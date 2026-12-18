@@ -1,0 +1,16 @@
+"""The common type of deferred values, including pending matrices."""
+
+from abc import ABCMeta
+
+from verin import _verin
+
+
+class LazyExpression(_verin.Expression, metaclass=ABCMeta):
+    """A deferred expression. ``evaluate()`` returns its computed value."""
+
+    __slots__ = ()
+
+
+LazyExpression.register(_verin._LazyExpression)
+LazyExpression.register(_verin._LazyMatrix)
+LazyExpression.register(_verin._LazySolution)

@@ -5,6 +5,8 @@ from __future__ import annotations
 
 from typing import TYPE_CHECKING
 
+from datetime import timedelta
+
 from verin import _verin
 from verin._characters import Character
 from verin._characters import _character_table
@@ -19,14 +21,15 @@ class ParsingMethods:
     __slots__ = ()
 
     @staticmethod
-    def parse(text: str, *, hold: bool = False) -> Expression:
+    def parse(text: str, *, hold: bool = False, budget: timedelta | dict[str, int | timedelta] | None = None) -> Expression:
         """Reads math text into an expression, resolving names in the workspace.
 
         Args:
             text: Math text, not Python code.
             hold: Keeps the expression exactly as written.
+            budget: Time and/or process memory caps for this call.
         """
-        return _verin.call("parse", text, hold)
+        return _verin.call("parse", text, hold, budget=budget)
 
 
 EXPRESSION_METHODS = (ParsingMethods,)
@@ -34,13 +37,14 @@ EXPRESSION_METHODS = (ParsingMethods,)
 CONDITION_METHODS = ()
 
 
-def characters(group: str | None = None, *, search: str | None = None) -> list[Character]:
+def characters(group: str | None = None, *, search: str | None = None, budget: timedelta | dict[str, int | timedelta] | None = None) -> list[Character]:
     """Lists the special characters accepted by the parser, optionally filtered by group and search text.
 
     Args:
         group: An exact character group, or None for every group.
         search: Case-insensitive text in the name, LaTeX, or meaning.
+        budget: Time and/or process memory caps for this call.
     """
-    return _character_table(_verin.call("characters", group, search))
+    return _character_table(_verin.call("characters", group, search, budget=budget))
 
 __all__ = ["ParsingMethods", "characters"]

@@ -125,13 +125,6 @@ def _definedness(self: Solution) -> Condition:
     return _verin.call("solution_definedness", self)
 
 
-def _solve(self: Expression, *unknowns: Expression, method: str = "auto") -> Solution:
-    """Every solution of this equation (a conjunction for a system, a bare
-    expression meaning ``= 0``) for the unknowns; other symbols are
-    parameters. With no unknowns, the expression's one symbol."""
-    return _verin.call("solve", self, list(unknowns), method)
-
-
 for _name in ("solution", "solution_set", "general_solution", "free_unknowns",
               "introduced_symbols", "is_finite", "is_complete", "__len__", "__iter__",
               "__getitem__"):
@@ -139,6 +132,5 @@ for _name in ("solution", "solution_set", "general_solution", "free_unknowns",
 Solution._solution = lambda self: self  # type: ignore[attr-defined]
 Solution.cases = property(_cases)  # type: ignore[attr-defined]
 Solution.definedness = property(_definedness)  # type: ignore[attr-defined]
-Expression.solve = _solve  # type: ignore[method-assign]
 
 __all__ = ["Case", "Solution"]

@@ -9,17 +9,17 @@ use std::sync::Arc;
 use pyo3::exceptions::PyKeyboardInterrupt;
 use pyo3::prelude::*;
 use verin::{
-    CancelToken, Clock, Ctx, Error, ErrorKind, Expr, InterruptKind, Limits, NodeKind, Run,
-    Settings, Workspace,
+    CancelToken, Clock, Ctx, Error, ErrorKind, Expr, InterruptKind, Limits, NodeKind, Run, Settings,
 };
 
 use crate::classes;
 use crate::thread::{CachedRun, STATE, ThreadState};
+use crate::workspaces::Workspace;
 use crate::{errors, interrupts, panics, settings};
 
 /// A `Run` for one call: limits from the settings, a clock started now,
 /// this thread's cancellation token, and the workspace's memory accounting.
-fn run_for(settings: &Settings, workspace: &Workspace, cancel: CancelToken) -> Run {
+fn run_for(settings: &Settings, workspace: &verin::Workspace, cancel: CancelToken) -> Run {
     Run::new(
         Limits {
             time_limit: settings.time_limit,
@@ -47,7 +47,11 @@ fn with_run<R>(
     let run = match &cached {
         Some(run) => run,
         None => {
-            built = run_for(&settings, workspace, interrupts::token(state.main.get()));
+            built = run_for(
+                &settings,
+                &workspace.read(),
+                interrupts::token(state.main.get()),
+            );
             &built
         }
     };
@@ -88,7 +92,11 @@ fn rebuild_run(state: &ThreadState, settings: &Arc<Settings>, workspace: &Arc<Wo
         *cached = Some(CachedRun {
             settings: settings.clone(),
             workspace: Arc::downgrade(workspace),
-            run: run_for(settings, workspace, interrupts::token(state.main.get())),
+            run: run_for(
+                settings,
+                &workspace.read(),
+                interrupts::token(state.main.get()),
+            ),
         });
     }
 }
@@ -128,7 +136,9 @@ where
 {
     with_run(state, settings, workspace, |settings, run| {
         let caught = panics::catch(state, || {
-            workspace.run(settings, run, |ctx| body(ctx).map_err(failed))
+            workspace
+                .read()
+                .run(settings, run, |ctx| body(ctx).map_err(failed))
         });
         caught.unwrap_or_else(|message| Err(panicked(message)))
     })

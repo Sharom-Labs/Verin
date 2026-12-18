@@ -22,7 +22,6 @@ from verin._verin import (
     FunctionCall,
     InfiniteValue,
     Integer,
-    LazyExpression,
     Matrix,
     Number,
     Operator,
@@ -41,7 +40,9 @@ from verin._operations import (
 )
 from verin import errors as _errors
 from verin.errors import *  # noqa: F403
+from verin._operations._services import WorkspaceMethods
 from verin._predicates import Unknown
+from verin._lazy import LazyExpression
 from verin import _interrupts
 from verin._reports import Evidence, Report, Step
 
@@ -67,6 +68,7 @@ def _mix_in(target: type, mixins: tuple[type, ...]) -> None:
 
 from verin._incomplete import _expression_html
 
+_mix_in(Workspace, (WorkspaceMethods,))
 _mix_in(Expression, EXPRESSION_METHODS)
 Expression._repr_html_ = _expression_html
 _mix_in(Condition, CONDITION_METHODS)

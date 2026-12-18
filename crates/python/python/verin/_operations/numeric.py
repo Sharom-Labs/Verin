@@ -5,6 +5,8 @@ from __future__ import annotations
 
 from typing import TYPE_CHECKING
 
+from datetime import timedelta
+
 from verin import _verin
 
 if TYPE_CHECKING:
@@ -16,14 +18,15 @@ class NumericMethods:
 
     __slots__ = ()
 
-    def numeric(self, *, digits: int | None = None, bits: int | None = None) -> Approximation:
+    def numeric(self, *, digits: int | None = None, bits: int | None = None, budget: timedelta | dict[str, int | timedelta] | None = None) -> Approximation:
         """Computes an approximation with guaranteed digits, independent of the rounding setting.
 
         Args:
             digits: Significant decimal digits; give digits or bits, not both.
             bits: Significant binary bits; defaults to the precision in settings.
+            budget: Time and/or process memory caps for this call.
         """
-        return _verin.call("numeric", self, digits, bits)
+        return _verin.call("numeric", self, digits, bits, budget=budget)
 
 
 EXPRESSION_METHODS = (NumericMethods,)
@@ -36,15 +39,16 @@ class NumericFloatMethods:
 
     __slots__ = ()
 
-    def __new__(cls, value: Expression, *, digits: int | None = None, bits: int | None = None) -> Float:
+    def __new__(cls, value: Expression, *, digits: int | None = None, bits: int | None = None, budget: timedelta | dict[str, int | timedelta] | None = None) -> Float:
         """Rounds a closed real value once, at the requested precision and in the current rounding mode.
 
         Args:
             value: A closed real value.
             digits: Significant decimal digits; give digits or bits, not both.
             bits: Significant binary bits; defaults to the precision in settings.
+            budget: Time and/or process memory caps for this call.
         """
-        return _verin.call("float", value, digits, bits)
+        return _verin.call("float", value, digits, bits, budget=budget)
 
 
 FLOAT_METHODS = (NumericFloatMethods,)
@@ -64,12 +68,13 @@ class NumericApproximationMethods:
 APPROXIMATION_METHODS = (NumericApproximationMethods,)
 
 
-def exact(text: str) -> Expression:
+def exact(text: str, *, budget: timedelta | dict[str, int | timedelta] | None = None) -> Expression:
     """Reads a decimal literal exactly, without going through a floating-point value.
 
     Args:
         text: A decimal literal, not an expression.
+        budget: Time and/or process memory caps for this call.
     """
-    return _verin.call("exact", text)
+    return _verin.call("exact", text, budget=budget)
 
 __all__ = ["NumericMethods", "NumericFloatMethods", "NumericApproximationMethods", "exact"]

@@ -5,10 +5,13 @@ from __future__ import annotations
 
 from typing import Literal, TYPE_CHECKING
 
+from datetime import timedelta
+
 from verin import _verin
+from verin._predicates import _WithLazy
 
 if TYPE_CHECKING:
-    from verin import Expression
+    from verin import Expression, LazyExpression
 
 
 class IntegrationMethods:
@@ -16,14 +19,28 @@ class IntegrationMethods:
 
     __slots__ = ()
 
-    def integrate(self, variable: Expression, *, method: Literal["auto", "power_rule", "hermite", "risch", "rubi"] = "auto") -> Expression:
+    @_WithLazy
+    def integrate(self, variable: Expression, *, method: Literal["auto", "power_rule", "hermite", "risch", "rubi"] = "auto", budget: timedelta | dict[str, int | timedelta] | None = None) -> Expression:
         """Returns an antiderivative of this expression with respect to `variable`, or the integral unevaluated where no method finds one.
 
         Args:
             variable: The symbol to integrate with respect to; other symbols are parameters.
             method: How to integrate: `"auto"` tries every method; `"power_rule"` integrates term by term with the power rule (`c·xⁿ`, symbolic `n` split at `n = −1`); `"hermite"` integrates rational functions of the variable by Hermite reduction and the Rothstein–Trager logarithmic part; `"risch"` uses differential towers, including the rational base case; `"rubi"` applies Rubi's rules that Lean certifies in the variable's domain (OpenSymbolicRules), in order.
+            budget: Time and/or process memory caps for this call.
         """
-        return _verin.call("integrate", self, variable, method)
+        return _verin.call("integrate", self, variable, method, budget=budget)
+
+    @integrate._deferred
+    def integrate(self, variable: Expression, *, method: Literal["auto", "power_rule", "hermite", "risch", "rubi"] = "auto", budget: timedelta | dict[str, int | timedelta] | None = None) -> LazyExpression[Expression]:
+        """[deferred] Deferred: computed when observed.
+        Returns an antiderivative of this expression with respect to `variable`, or the integral unevaluated where no method finds one.
+
+        Args:
+            variable: The symbol to integrate with respect to; other symbols are parameters.
+            method: How to integrate: `"auto"` tries every method; `"power_rule"` integrates term by term with the power rule (`c·xⁿ`, symbolic `n` split at `n = −1`); `"hermite"` integrates rational functions of the variable by Hermite reduction and the Rothstein–Trager logarithmic part; `"risch"` uses differential towers, including the rational base case; `"rubi"` applies Rubi's rules that Lean certifies in the variable's domain (OpenSymbolicRules), in order.
+            budget: Time and/or process memory caps for this call.
+        """
+        return _verin._defer("integrate", self, variable, method, budget=budget)
 
 
 EXPRESSION_METHODS = (IntegrationMethods,)

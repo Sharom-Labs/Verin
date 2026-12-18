@@ -5,11 +5,14 @@ from __future__ import annotations
 
 from typing import TYPE_CHECKING
 
+from datetime import timedelta
+
 from verin import _verin
+from verin._predicates import _WithLazy
 
 if TYPE_CHECKING:
     from verin import Condition, Expression, LazyExpression
-from verin._predicates import _Unknown, _decision, _WithLazy
+from verin._predicates import _Unknown, _decision
 
 
 class ConditionsMethods:
@@ -17,83 +20,100 @@ class ConditionsMethods:
 
     __slots__ = ()
 
-    def equal_to(self, other: Expression) -> Condition:
+    def equal_to(self, other: Expression, *, budget: timedelta | dict[str, int | timedelta] | None = None) -> Condition:
         """Returns the condition that this expression equals `other`.
 
         Args:
             other: The right side.
+            budget: Time and/or process memory caps for this call.
         """
-        return _verin.call("equal_to", self, other)
+        return _verin.call("equal_to", self, other, budget=budget)
 
-    def not_equal_to(self, other: Expression) -> Condition:
+    def not_equal_to(self, other: Expression, *, budget: timedelta | dict[str, int | timedelta] | None = None) -> Condition:
         """Returns the condition that this expression does not equal `other`.
 
         Args:
             other: The right side.
+            budget: Time and/or process memory caps for this call.
         """
-        return _verin.call("not_equal_to", self, other)
+        return _verin.call("not_equal_to", self, other, budget=budget)
 
-    def less_than(self, other: Expression) -> Condition:
+    def less_than(self, other: Expression, *, budget: timedelta | dict[str, int | timedelta] | None = None) -> Condition:
         """Returns the condition that this expression is less than `other`.
 
         Args:
             other: The right side.
+            budget: Time and/or process memory caps for this call.
         """
-        return _verin.call("less_than", self, other)
+        return _verin.call("less_than", self, other, budget=budget)
 
-    def less_than_or_equal_to(self, other: Expression) -> Condition:
+    def less_than_or_equal_to(self, other: Expression, *, budget: timedelta | dict[str, int | timedelta] | None = None) -> Condition:
         """Returns the condition that this expression is less than or equal to `other`.
 
         Args:
             other: The right side.
+            budget: Time and/or process memory caps for this call.
         """
-        return _verin.call("less_than_or_equal_to", self, other)
+        return _verin.call("less_than_or_equal_to", self, other, budget=budget)
 
-    def greater_than(self, other: Expression) -> Condition:
+    def greater_than(self, other: Expression, *, budget: timedelta | dict[str, int | timedelta] | None = None) -> Condition:
         """Returns the condition that this expression is greater than `other`.
 
         Args:
             other: The right side.
+            budget: Time and/or process memory caps for this call.
         """
-        return _verin.call("greater_than", self, other)
+        return _verin.call("greater_than", self, other, budget=budget)
 
-    def greater_than_or_equal_to(self, other: Expression) -> Condition:
+    def greater_than_or_equal_to(self, other: Expression, *, budget: timedelta | dict[str, int | timedelta] | None = None) -> Condition:
         """Returns the condition that this expression is greater than or equal to `other`.
 
         Args:
             other: The right side.
+            budget: Time and/or process memory caps for this call.
         """
-        return _verin.call("greater_than_or_equal_to", self, other)
+        return _verin.call("greater_than_or_equal_to", self, other, budget=budget)
 
-    def element_of(self, set: Expression) -> Condition:
+    def element_of(self, set: Expression, *, budget: timedelta | dict[str, int | timedelta] | None = None) -> Condition:
         """Returns the condition that this expression is an element of `set`.
 
         Args:
             set: The set, such as `Reals` or an `Interval`.
+            budget: Time and/or process memory caps for this call.
         """
-        return _verin.call("element_of", self, set)
+        return _verin.call("element_of", self, set, budget=budget)
 
-    def allows(self, condition: Condition) -> bool | _Unknown:
+    def allows(self, condition: Condition, *, budget: timedelta | dict[str, int | timedelta] | None = None) -> bool | _Unknown:
         """Whether the condition can hold where this expression is defined, including its guards. Returns Unknown when undecided.
 
         Args:
             condition: The condition to decide.
+            budget: Time and/or process memory caps for this call.
         """
-        return _decision(_verin.call("allows", self, condition))
+        return _decision(_verin.call("allows", self, condition, budget=budget))
 
     @_WithLazy
-    def assume(self, condition: Condition, *, refine: bool = False) -> Expression:
+    def assume(self, condition: Condition, *, refine: bool = False, budget: timedelta | dict[str, int | timedelta] | None = None) -> Expression:
         """Returns this value restricted to where `condition` holds, with the rewrites the condition enables applied.
 
         Args:
             condition: The condition to attach, such as `x >= 0`.
             refine: Also apply targeted rewrites enabled by the new facts.
+            budget: Time and/or process memory caps for this call.
         """
-        return _verin.call("assume", self, condition, refine)
+        return _verin.call("assume", self, condition, refine, budget=budget)
 
     @assume._deferred
-    def assume(self, condition: Condition, *, refine: bool = False) -> LazyExpression:
-        return _verin._defer("assume", self, condition, refine)
+    def assume(self, condition: Condition, *, refine: bool = False, budget: timedelta | dict[str, int | timedelta] | None = None) -> LazyExpression[Expression]:
+        """[deferred] Deferred: computed when observed.
+        Returns this value restricted to where `condition` holds, with the rewrites the condition enables applied.
+
+        Args:
+            condition: The condition to attach, such as `x >= 0`.
+            refine: Also apply targeted rewrites enabled by the new facts.
+            budget: Time and/or process memory caps for this call.
+        """
+        return _verin._defer("assume", self, condition, refine, budget=budget)
 
 
 EXPRESSION_METHODS = (ConditionsMethods,)
@@ -104,21 +124,30 @@ class ConditionsConditionMethods:
 
     __slots__ = ()
 
-    def implies(self, other: Condition) -> Condition:
+    def implies(self, other: Condition, *, budget: timedelta | dict[str, int | timedelta] | None = None) -> Condition:
         """Returns the condition that this condition implies `other`.
 
         Args:
             other: The conclusion.
+            budget: Time and/or process memory caps for this call.
         """
-        return _verin.call("implies", self, other)
+        return _verin.call("implies", self, other, budget=budget)
 
-    def always(self) -> bool | _Unknown:
-        """Whether the condition holds everywhere it is defined. False requires a counterexample. Returns Unknown when undecided."""
-        return _decision(_verin.call("always", self))
+    def always(self, *, budget: timedelta | dict[str, int | timedelta] | None = None) -> bool | _Unknown:
+        """Whether the condition holds everywhere it is defined. False requires a counterexample. Returns Unknown when undecided.
 
-    def sometimes(self) -> bool | _Unknown:
-        """Whether the condition holds at some point of its defined domain. True requires a witness. Returns Unknown when undecided."""
-        return _decision(_verin.call("sometimes", self))
+        Args:
+            budget: Time and/or process memory caps for this call.
+        """
+        return _decision(_verin.call("always", self, budget=budget))
+
+    def sometimes(self, *, budget: timedelta | dict[str, int | timedelta] | None = None) -> bool | _Unknown:
+        """Whether the condition holds at some point of its defined domain. True requires a witness. Returns Unknown when undecided.
+
+        Args:
+            budget: Time and/or process memory caps for this call.
+        """
+        return _decision(_verin.call("sometimes", self, budget=budget))
 
 
 CONDITION_METHODS = (ConditionsConditionMethods,)

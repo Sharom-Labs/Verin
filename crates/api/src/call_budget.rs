@@ -63,7 +63,6 @@ impl CallBudget {
     }
 }
 
-
 /// The raw outcome shared by typed and dynamic binding calls. The operation
 /// signature determines how a typed binding transports an incomplete call.
 #[doc(hidden)]
@@ -81,7 +80,32 @@ pub fn run_operation(
     args: &[Value],
     budget: CallBudget,
 ) -> Result<CallOutcome, Error> {
-    match ctx.with_call_budget(budget.time, budget.memory, |inner| inner.call(operation, args)) {
+    run_with(ctx, operation, args, budget, |inner| {
+        inner.call(operation, args)
+    })
+}
+
+/// Like [`run_operation`], observing lazy operands through the normal rules.
+#[doc(hidden)]
+pub fn run_observing_operation(
+    ctx: &Ctx<'_>,
+    operation: OperationId,
+    args: &[Value],
+    budget: CallBudget,
+) -> Result<CallOutcome, Error> {
+    run_with(ctx, operation, args, budget, |inner| {
+        inner.call_observing(operation, args.to_vec())
+    })
+}
+
+fn run_with(
+    ctx: &Ctx<'_>,
+    operation: OperationId,
+    args: &[Value],
+    budget: CallBudget,
+    body: impl FnOnce(&Ctx<'_>) -> Result<Value, Error>,
+) -> Result<CallOutcome, Error> {
+    match ctx.with_call_budget(budget.time, budget.memory, body) {
         Ok(value) => Ok(CallOutcome::Value(value)),
         Err(error) => {
             let resource = match &error.kind {
@@ -111,12 +135,16 @@ pub fn defer_operation(
     args: Vec<Value>,
     budget: CallBudget,
 ) -> Result<Expr, Error> {
-    let (operation, arguments) = if budget == CallBudget::default() {
-        (operation, args)
-    } else {
+    if budget == CallBudget::default() {
+        return ctx.defer_operation(operation, args);
+    }
+    let (operation, arguments) = {
         let mut limits = Vec::new();
         let pair = |key: &str, value| {
-            Value::List(vec![Value::Text(key.into()), Value::Integer(Integer::from_i128(value))])
+            Value::List(vec![
+                Value::Text(key.into()),
+                Value::Integer(Integer::from_i128(value)),
+            ])
         };
         if let Some(time) = budget.time {
             limits.push(pair("time", time.as_nanos() as i128));
@@ -125,7 +153,8 @@ pub fn defer_operation(
             limits.push(pair("memory", i128::from(memory)));
         }
         (
-            ctx.operation(RESUME_BUDGETED).ok_or_else(|| pending_error("missing registry entry"))?,
+            ctx.operation(RESUME_BUDGETED)
+                .ok_or_else(|| pending_error("missing registry entry"))?,
             vec![
                 Value::Text(ctx.registry().operation_name(operation).into()),
                 Value::List(args),
@@ -145,14 +174,19 @@ pub(crate) fn pending_body(ctx: &Ctx<'_>, args: &[Value]) -> Result<Value, Error
     let [Value::Text(name), Value::List(args), budget] = args else {
         return Err(pending_error("invalid arguments"));
     };
-    let operation = ctx.operation(name).filter(|_| name != RESUME_BUDGETED)
+    let operation = ctx
+        .operation(name)
+        .filter(|_| name != RESUME_BUDGETED)
         .ok_or_else(|| pending_error("unknown operation"))?;
-    match run_operation(ctx, operation, args, CallBudget::from_value(budget)?)? {
+    match run_observing_operation(ctx, operation, args, CallBudget::from_value(budget)?)? {
         CallOutcome::Incomplete(e) => Ok(Value::Expr(e)),
         CallOutcome::Value(value) => Ok(value),
     }
 }
 
 fn pending_error(message: &str) -> Error {
-    Error::new(ErrorKind::Internal, format!("budgeted pending call: {message}"))
+    Error::new(
+        ErrorKind::Internal,
+        format!("budgeted pending call: {message}"),
+    )
 }

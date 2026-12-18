@@ -22,7 +22,7 @@ pub fn registry() -> Arc<Registry> {
                     .finish(
                         &[
                             verin_parsing::OPERATIONS,
-                            &["to_text"],
+                            verin_printing::OPERATIONS,
                             verin_elementary_functions::OPERATIONS,
                         ]
                         .concat(),

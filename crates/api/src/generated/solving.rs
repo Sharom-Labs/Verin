@@ -14,17 +14,17 @@ pub(crate) const CACHEABLE_OPERATIONS: &[&str] = &["solve"];
 
 /// The declared parameter types of this area's operations, for bindings.
 pub(crate) const OPERATION_SIGNATURES: &[crate::OperationSignature] = &[
-    crate::OperationSignature { name: "solve", parameters: &[crate::ParameterType::Expression, crate::ParameterType::List(&crate::ParameterType::Expression), crate::ParameterType::Choice(&["auto", "gauss", "groebner", "polynomial", "inverse"])] },
-    crate::OperationSignature { name: "when", parameters: &[crate::ParameterType::Expression, crate::ParameterType::Condition] },
-    crate::OperationSignature { name: "solution_cases", parameters: &[crate::ParameterType::Expression] },
-    crate::OperationSignature { name: "solution_values", parameters: &[crate::ParameterType::Expression] },
-    crate::OperationSignature { name: "solution_unknowns", parameters: &[crate::ParameterType::Expression] },
-    crate::OperationSignature { name: "solution_set", parameters: &[crate::ParameterType::Expression] },
-    crate::OperationSignature { name: "solution_is_finite", parameters: &[crate::ParameterType::Expression] },
-    crate::OperationSignature { name: "solution_free_unknowns", parameters: &[crate::ParameterType::Expression] },
-    crate::OperationSignature { name: "solution_introduced_symbols", parameters: &[crate::ParameterType::Expression] },
-    crate::OperationSignature { name: "solution_general", parameters: &[crate::ParameterType::Expression] },
-    crate::OperationSignature { name: "solution_definedness", parameters: &[crate::ParameterType::Expression] },
+    crate::OperationSignature { name: "solve", parameters: &[crate::ParameterType::Expression, crate::ParameterType::List(&crate::ParameterType::Expression), crate::ParameterType::Choice(&["auto", "gauss", "groebner", "polynomial", "inverse"])], pending_class: crate::PendingClass::Solution },
+    crate::OperationSignature { name: "when", parameters: &[crate::ParameterType::Expression, crate::ParameterType::Condition], pending_class: crate::PendingClass::Expression },
+    crate::OperationSignature { name: "solution_cases", parameters: &[crate::ParameterType::Expression], pending_class: crate::PendingClass::Expression },
+    crate::OperationSignature { name: "solution_values", parameters: &[crate::ParameterType::Expression], pending_class: crate::PendingClass::Expression },
+    crate::OperationSignature { name: "solution_unknowns", parameters: &[crate::ParameterType::Expression], pending_class: crate::PendingClass::Expression },
+    crate::OperationSignature { name: "solution_set", parameters: &[crate::ParameterType::Expression], pending_class: crate::PendingClass::Expression },
+    crate::OperationSignature { name: "solution_is_finite", parameters: &[crate::ParameterType::Expression], pending_class: crate::PendingClass::Expression },
+    crate::OperationSignature { name: "solution_free_unknowns", parameters: &[crate::ParameterType::Expression], pending_class: crate::PendingClass::Expression },
+    crate::OperationSignature { name: "solution_introduced_symbols", parameters: &[crate::ParameterType::Expression], pending_class: crate::PendingClass::Expression },
+    crate::OperationSignature { name: "solution_general", parameters: &[crate::ParameterType::Expression], pending_class: crate::PendingClass::Expression },
+    crate::OperationSignature { name: "solution_definedness", parameters: &[crate::ParameterType::Expression], pending_class: crate::PendingClass::Expression },
 ];
 
 static SOLVE: OperationCache = OperationCache::new("solve");

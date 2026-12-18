@@ -6,10 +6,11 @@ use std::sync::Arc;
 
 use pyo3::prelude::*;
 use pyo3::sync::PyOnceLock;
-use verin::{Error, ErrorKind, InterruptKind, Workspace};
+use verin::{Error, ErrorKind, InterruptKind};
 
 use crate::classes::{self, Kind};
 use crate::workspaces;
+use crate::workspaces::Workspace;
 
 /// The `verin.errors` class for an error kind.
 fn class_name(kind: &ErrorKind) -> &'static str {

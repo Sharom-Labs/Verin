@@ -14,8 +14,8 @@ pub(crate) const CACHEABLE_OPERATIONS: &[&str] = &[];
 
 /// The declared parameter types of this area's operations, for bindings.
 pub(crate) const OPERATION_SIGNATURES: &[crate::OperationSignature] = &[
-    crate::OperationSignature { name: "parse", parameters: &[crate::ParameterType::Text, crate::ParameterType::Bool] },
-    crate::OperationSignature { name: "characters", parameters: &[crate::ParameterType::Optional(&crate::ParameterType::Text), crate::ParameterType::Optional(&crate::ParameterType::Text)] },
+    crate::OperationSignature { name: "parse", parameters: &[crate::ParameterType::Text, crate::ParameterType::Bool], pending_class: crate::PendingClass::Expression },
+    crate::OperationSignature { name: "characters", parameters: &[crate::ParameterType::Optional(&crate::ParameterType::Text), crate::ParameterType::Optional(&crate::ParameterType::Text)], pending_class: crate::PendingClass::Expression },
 ];
 
 static PARSE: OperationCache = OperationCache::new("parse");

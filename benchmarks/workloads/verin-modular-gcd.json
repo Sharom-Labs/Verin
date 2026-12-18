@@ -44,7 +44,13 @@
    "expected": {
     "text": "verified gcd"
    },
-   "references": {}
+   "references": {
+    "mathematica": {
+     "run": "mathematica-15.0.0-multivariate-gcd-height-2026-12-18",
+     "instructions": 24873874,
+     "seconds": 0.0044675
+    }
+   }
   },
   {
    "id": "verin:gcd:height-medium",
@@ -63,7 +69,13 @@
    "expected": {
     "text": "verified gcd"
    },
-   "references": {}
+   "references": {
+    "mathematica": {
+     "run": "mathematica-15.0.0-multivariate-gcd-height-2026-12-18",
+     "instructions": 66754364,
+     "seconds": 0.024855
+    }
+   }
   },
   {
    "id": "verin:gcd:height-large",
@@ -82,7 +94,13 @@
    "expected": {
     "text": "verified gcd"
    },
-   "references": {}
+   "references": {
+    "mathematica": {
+     "run": "mathematica-15.0.0-multivariate-gcd-height-2026-12-18",
+     "instructions": 136821040,
+     "seconds": 0.052556
+    }
+   }
   }
  ]
 }

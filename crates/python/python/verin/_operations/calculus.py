@@ -5,10 +5,13 @@ from __future__ import annotations
 
 from typing import Literal, TYPE_CHECKING
 
+from datetime import timedelta
+
 from verin import _verin
+from verin._predicates import _WithLazy
 
 if TYPE_CHECKING:
-    from verin import Expression, NoLimit
+    from verin import Expression, LazyExpression, Matrix, NoLimit
 
 
 class CalculusMethods:
@@ -16,24 +19,52 @@ class CalculusMethods:
 
     __slots__ = ()
 
-    def derivative(self, variable: Expression, order: int = 1) -> Expression:
+    @_WithLazy
+    def derivative(self, variable: Expression, order: int = 1, *, budget: timedelta | dict[str, int | timedelta] | None = None) -> Expression:
         """Returns the derivative of this expression with respect to `variable`, `order` times.
 
         Args:
             variable: The symbol to differentiate with respect to, or a call of an undefined function such as `q(t)` (or of its derivative), taken as an independent variable; other symbols are constants.
             order: How many times to differentiate, at least 0.
+            budget: Time and/or process memory caps for this call.
         """
-        return _verin.call("derivative", self, variable, order)
+        return _verin.call("derivative", self, variable, order, budget=budget)
 
-    def jacobian(self, variables: list[Expression]) -> Expression:
+    @derivative._deferred
+    def derivative(self, variable: Expression, order: int = 1, *, budget: timedelta | dict[str, int | timedelta] | None = None) -> LazyExpression[Expression]:
+        """[deferred] Deferred: computed when observed.
+        Returns the derivative of this expression with respect to `variable`, `order` times.
+
+        Args:
+            variable: The symbol to differentiate with respect to, or a call of an undefined function such as `q(t)` (or of its derivative), taken as an independent variable; other symbols are constants.
+            order: How many times to differentiate, at least 0.
+            budget: Time and/or process memory caps for this call.
+        """
+        return _verin._defer("derivative", self, variable, order, budget=budget)
+
+    @_WithLazy
+    def jacobian(self, variables: list[Expression], *, budget: timedelta | dict[str, int | timedelta] | None = None) -> Matrix:
         """Returns the Jacobian matrix of this vector of expressions with respect to `variables`.
 
         Args:
             variables: The symbols (or calls of undefined functions such as `q(t)`, taken as independent variables) to differentiate with respect to, one column each.
+            budget: Time and/or process memory caps for this call.
         """
-        return _verin.call("jacobian", self, variables)
+        return _verin.call("jacobian", self, variables, budget=budget)
 
-    def series_expansion(self, variable: Expression, *, at: Expression | None = None, up_to: Expression | None = None, side: Literal["both", "left", "right"] = "both") -> Expression:
+    @jacobian._deferred
+    def jacobian(self, variables: list[Expression], *, budget: timedelta | dict[str, int | timedelta] | None = None) -> LazyExpression[Matrix]:
+        """[deferred] Deferred: computed when observed.
+        Returns the Jacobian matrix of this vector of expressions with respect to `variables`.
+
+        Args:
+            variables: The symbols (or calls of undefined functions such as `q(t)`, taken as independent variables) to differentiate with respect to, one column each.
+            budget: Time and/or process memory caps for this call.
+        """
+        return _verin._defer("jacobian", self, variables, budget=budget)
+
+    @_WithLazy
+    def series_expansion(self, variable: Expression, *, at: Expression | None = None, up_to: Expression | None = None, side: Literal["both", "left", "right"] = "both", budget: timedelta | dict[str, int | timedelta] | None = None) -> Expression:
         """Returns the series expansion of this expression in `variable` around `at`, with its big-O remainder: Taylor, Laurent, and Puiseux terms through the power `up_to`.
 
         Args:
@@ -41,43 +72,86 @@ class CalculusMethods:
             at: The point to expand around (default 0), or `infinity` or `-infinity` for an asymptotic expansion along the reals in powers of `1/variable`.
             up_to: The highest power to keep, inclusive: an integer, or a rational for Puiseux terms. Pass `infinity` for coefficients on demand. Omitting the order raises.
             side: Which side of `at` the expansion holds on: "both" (a neighborhood; along the reals for a real variable), "right" (values above `at`, in powers of `x - at`), or "left" (values below `at`, in powers of `at - x`).
+            budget: Time and/or process memory caps for this call.
         """
-        return _verin.call("series_expansion", self, variable, at, up_to, side)
+        return _verin.call("series_expansion", self, variable, at, up_to, side, budget=budget)
 
-    def without_big_o(self) -> Expression:
-        """Returns the known terms of this series expansion as an expression, dropping its big-O remainder on purpose."""
-        return _verin.call("without_big_o", self)
+    @series_expansion._deferred
+    def series_expansion(self, variable: Expression, *, at: Expression | None = None, up_to: Expression | None = None, side: Literal["both", "left", "right"] = "both", budget: timedelta | dict[str, int | timedelta] | None = None) -> LazyExpression[Expression]:
+        """[deferred] Deferred: computed when observed.
+        Returns the series expansion of this expression in `variable` around `at`, with its big-O remainder: Taylor, Laurent, and Puiseux terms through the power `up_to`.
 
-    def big_o(self) -> Expression:
-        """Returns the big-O remainder of this series expansion, such as O(x⁶): the asymptotic order of the terms not kept, not an error bound at a point."""
-        return _verin.call("big_o", self)
+        Args:
+            variable: The symbol to expand in.
+            at: The point to expand around (default 0), or `infinity` or `-infinity` for an asymptotic expansion along the reals in powers of `1/variable`.
+            up_to: The highest power to keep, inclusive: an integer, or a rational for Puiseux terms. Pass `infinity` for coefficients on demand. Omitting the order raises.
+            side: Which side of `at` the expansion holds on: "both" (a neighborhood; along the reals for a real variable), "right" (values above `at`, in powers of `x - at`), or "left" (values below `at`, in powers of `at - x`).
+            budget: Time and/or process memory caps for this call.
+        """
+        return _verin._defer("series_expansion", self, variable, at, up_to, side, budget=budget)
 
-    def up_to(self) -> Expression:
-        """Returns the inclusive cutoff of this series expansion: the highest power whose coefficient is known."""
-        return _verin.call("up_to", self)
+    def without_big_o(self, *, budget: timedelta | dict[str, int | timedelta] | None = None) -> Expression:
+        """Returns the known terms of this series expansion as an expression, dropping its big-O remainder on purpose.
+
+        Args:
+            budget: Time and/or process memory caps for this call.
+        """
+        return _verin.call("without_big_o", self, budget=budget)
+
+    def big_o(self, *, budget: timedelta | dict[str, int | timedelta] | None = None) -> Expression:
+        """Returns the big-O remainder of this series expansion, such as O(x⁶): the asymptotic order of the terms not kept, not an error bound at a point.
+
+        Args:
+            budget: Time and/or process memory caps for this call.
+        """
+        return _verin.call("big_o", self, budget=budget)
+
+    def up_to(self, *, budget: timedelta | dict[str, int | timedelta] | None = None) -> Expression:
+        """Returns the inclusive cutoff of this series expansion: the highest power whose coefficient is known.
+
+        Args:
+            budget: Time and/or process memory caps for this call.
+        """
+        return _verin.call("up_to", self, budget=budget)
 
     @property
     def general_term(self) -> Expression | None:
         """The general term of an infinite series, when known."""
         return _verin.call("general_term", self)
 
-    def coefficient_of(self, power: Expression) -> Expression:
+    def coefficient_of(self, power: Expression, *, budget: timedelta | dict[str, int | timedelta] | None = None) -> Expression:
         """Returns the coefficient of `power` in this series expansion: zero for a power below the remainder that does not occur; raises for a power at or beyond the remainder, where the coefficient is not known.
 
         Args:
             power: A power of the expansion variable `t`, such as `x**3`, `x**Rational(1, 2)`, or `1` (with `t = x - a` at a point `a`).
+            budget: Time and/or process memory caps for this call.
         """
-        return _verin.call("coefficient_of", self, power)
+        return _verin.call("coefficient_of", self, power, budget=budget)
 
-    def limit(self, variable: Expression, *, to: Expression | None = None, side: Literal["both", "left", "right"] = "both") -> Expression:
+    @_WithLazy
+    def limit(self, variable: Expression, *, to: Expression | None = None, side: Literal["both", "left", "right"] = "both", budget: timedelta | dict[str, int | timedelta] | None = None) -> Expression:
         """Returns the limit of this expression as `variable` approaches `to`: a value, an infinity, a piecewise value when a parameter's sign decides it, `no_limit(...)` when the limit provably does not exist, or the unevaluated `limit(...)` when no method decides it.
 
         Args:
             variable: The symbol that moves; its domain matters: a real variable approaches along the reals, an integer one gives the limit of a sequence.
             to: The point approached: a value, `infinity`, or `-infinity`. Required.
             side: Which side to approach from: "both" (the two-sided limit: along the reals for a real variable, through a punctured neighborhood for a complex one), "left" (from below), or "right" (from above).
+            budget: Time and/or process memory caps for this call.
         """
-        return _verin.call("limit", self, variable, to, side)
+        return _verin.call("limit", self, variable, to, side, budget=budget)
+
+    @limit._deferred
+    def limit(self, variable: Expression, *, to: Expression | None = None, side: Literal["both", "left", "right"] = "both", budget: timedelta | dict[str, int | timedelta] | None = None) -> LazyExpression[Expression]:
+        """[deferred] Deferred: computed when observed.
+        Returns the limit of this expression as `variable` approaches `to`: a value, an infinity, a piecewise value when a parameter's sign decides it, `no_limit(...)` when the limit provably does not exist, or the unevaluated `limit(...)` when no method decides it.
+
+        Args:
+            variable: The symbol that moves; its domain matters: a real variable approaches along the reals, an integer one gives the limit of a sequence.
+            to: The point approached: a value, `infinity`, or `-infinity`. Required.
+            side: Which side to approach from: "both" (the two-sided limit: along the reals for a real variable, through a punctured neighborhood for a complex one), "left" (from below), or "right" (from above).
+            budget: Time and/or process memory caps for this call.
+        """
+        return _verin._defer("limit", self, variable, to, side, budget=budget)
 
 
 EXPRESSION_METHODS = (CalculusMethods,)

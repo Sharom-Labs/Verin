@@ -21,19 +21,18 @@ mod generated;
 mod call_budget;
 mod incomplete;
 
-pub use call_budget::{CallBudget, CallOutcome, defer_operation, run_operation};
 #[doc(hidden)]
 pub use call_budget::RESUME_BUDGETED as BUDGETED_PENDING_OPERATION;
+pub use call_budget::{
+    CallBudget, CallOutcome, defer_operation, run_observing_operation, run_operation,
+};
 pub use incomplete::register_incomplete_calls;
 pub use verin_kernel::{Report, ReportEvidence, ReportStep};
 
 use std::collections::HashMap;
-use std::sync::{Arc, OnceLock};
+use std::sync::OnceLock;
 
-use verin_kernel::{
-    Certificate, Ctx, Error, ErrorKind, Expr, Facts, Integer, OperationId, PendingSpec, Truth,
-    Value,
-};
+use verin_kernel::{Certificate, Ctx, Error, ErrorKind, Expr, Integer, OperationId, Truth, Value};
 
 pub use generated::*;
 
@@ -119,6 +118,15 @@ pub use verin_kernel::{Budget, Cost};
 pub struct OperationSignature {
     pub name: &'static str,
     pub parameters: &'static [ParameterType],
+    pub pending_class: PendingClass,
+}
+
+/// The concrete binding class promised before a deferred result is known.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum PendingClass {
+    Expression,
+    Matrix,
+    Solution,
 }
 
 /// The declared signature of the operation `name`, if it is declared.
@@ -198,13 +206,7 @@ fn lazy_call(
     operation: &OperationCache,
     arguments: Vec<Value>,
 ) -> Result<Expr, Error> {
-    ctx.pending(PendingSpec {
-        operation: operation.resolve(ctx)?,
-        arguments,
-        settings: Arc::clone(ctx.settings()),
-        // Nothing is known before it runs, until declarations can name a facts hook.
-        facts: Facts::default(),
-    })
+    ctx.defer_operation(operation.resolve(ctx)?, arguments)
 }
 
 // Result conversions. An implementation that returns the wrong kind of value

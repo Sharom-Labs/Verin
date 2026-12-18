@@ -5,6 +5,8 @@ from __future__ import annotations
 
 from typing import TYPE_CHECKING
 
+from datetime import timedelta
+
 from verin import _verin
 
 if TYPE_CHECKING:
@@ -21,22 +23,24 @@ class SetsOperatorMethods:
     __slots__ = ()
 
     @staticmethod
-    def from_formula(f: Expression, name: str | None = None) -> Operator:
+    def from_formula(f: Expression, name: str | None = None, *, budget: timedelta | dict[str, int | timedelta] | None = None) -> Operator:
         """Constructs a named or anonymous operator from a formula.
 
         Args:
             f: A unary formula from functions to functions.
             name: The optional name of the operator.
+            budget: Time and/or process memory caps for this call.
         """
-        return _verin.call("operator.from_formula", f, name)
+        return _verin.call("operator.from_formula", f, name, budget=budget)
 
-    def __call__(self, f: Expression) -> Expression:
+    def __call__(self, f: Expression, *, budget: timedelta | dict[str, int | timedelta] | None = None) -> Expression:
         """Applies the operator to a function.
 
         Args:
             f: The input function.
+            budget: Time and/or process memory caps for this call.
         """
-        return _verin.call("operator.apply", self, f)
+        return _verin.call("operator.apply", self, f, budget=budget)
 
     @property
     def is_linear(self) -> Truth:

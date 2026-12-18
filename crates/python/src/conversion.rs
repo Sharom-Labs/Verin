@@ -6,11 +6,12 @@ use pyo3::IntoPyObjectExt;
 use pyo3::exceptions::{PyNotImplementedError, PyTypeError};
 use pyo3::prelude::*;
 use pyo3::types::{PyBool, PyDelta, PyDeltaAccess, PyDict, PyInt, PyList, PyString, PyTuple};
-use verin::{Ctx, Error, Expr, Integer, Truth, Value, Workspace};
+use verin::{Ctx, Error, Expr, Integer, Truth, Value};
 
 use crate::classes::Described;
 use crate::expression::Expression;
 use crate::workspaces;
+use crate::workspaces::Workspace;
 
 /// An expression from Python: its handle, and its workspace when that is
 /// not the workspace of the call (it is then copied in, if it can be).
@@ -31,7 +32,10 @@ impl Handle {
 
     pub(crate) fn resolve(self, ctx: &Ctx<'_>) -> Result<Expr, Error> {
         match self.foreign {
-            None => Ok(self.handle),
+            None => {
+                ctx.check_handle(self.handle)?;
+                Ok(self.handle)
+            }
             Some(source) => workspaces::import(ctx, &source, self.handle),
         }
     }
@@ -292,7 +296,9 @@ fn duration_nanos(object: &Bound<'_, PyAny>) -> PyResult<Integer> {
         .cast::<PyDelta>()
         .map_err(|_| PyTypeError::new_err("the time budget must be a datetime.timedelta"))?;
     let seconds = i128::from(delta.get_days()) * 86_400 + i128::from(delta.get_seconds());
-    Ok(Integer::from_i128(seconds * 1_000_000_000 + i128::from(delta.get_microseconds()) * 1_000))
+    Ok(Integer::from_i128(
+        seconds * 1_000_000_000 + i128::from(delta.get_microseconds()) * 1_000,
+    ))
 }
 
 pub(crate) fn call_budget(object: Option<&Bound<'_, PyAny>>) -> PyResult<verin::CallBudget> {
@@ -311,10 +317,17 @@ pub(crate) fn call_budget(object: Option<&Bound<'_, PyAny>>) -> PyResult<verin::
                 "memory" => python_integer(&value)?.ok_or_else(|| {
                     PyTypeError::new_err("the memory budget must be an integer in bytes")
                 })?,
-                _ => return Err(crate::errors::to_python(object.py(), Error::new(
-                    verin::ErrorKind::InvalidArgument { parameter: "budget".into() },
-                    "budget keys are time and memory",
-                ))),
+                _ => {
+                    return Err(crate::errors::to_python(
+                        object.py(),
+                        Error::new(
+                            verin::ErrorKind::InvalidArgument {
+                                parameter: "budget".into(),
+                            },
+                            "budget keys are time and memory",
+                        ),
+                    ));
+                }
             };
             limits.push(limit(key, value));
         }

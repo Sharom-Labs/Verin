@@ -147,19 +147,41 @@ pub unsafe extern "C" fn verin_context_set_{name}(ctx: *const Context, v: {ffi})
     let python = format!(
         "/// Immutable settings overlay for a with scope.\n#[pyfunction]\n#[pyo3(signature=(*{signature}))]\n#[allow(clippy::too_many_arguments)]\npub(crate) fn settings(py:Python<'_>,{args})->PyResult<PythonSettings>{{\n{body}Ok(PythonSettings{{changes,text:text.join(\", \")}})\n}}\n"
     );
+    let mut python_services = String::from("class WorkspaceMethods:\n    __slots__ = ()\n");
+    let mut python_service_types = String::from("class WorkspaceMethods:\n");
     for &(name, kind) in SERVICES {
         service(name, kind, &mut services, &mut c);
+        if matches!(kind, Service::Restart) {
+            let method = name.strip_prefix("workspace_").unwrap();
+            writeln!(python_services, "\n    def {method}(self) -> None:\n        \"\"\"Starts a new generation; values from before restart raise StaleExpression.\"\"\"\n        self._restart()").unwrap();
+            writeln!(python_service_types, "    def {method}(self) -> None: ...").unwrap();
+        }
     }
     let files = [
         ("crates/session/src/generated/settings.rs", native),
         ("crates/python/src/generated/settings.rs", python),
         ("crates/c/src/generated/limits.rs", limits),
         ("crates/c/src/generated/services.rs", services),
+        (
+            "crates/python/python/verin/_operations/_services.py",
+            python_services,
+        ),
+        (
+            "crates/python/python/verin/_operations/_services.pyi",
+            python_service_types,
+        ),
     ]
     .into_iter()
     .map(|(path, s)| OutputFile {
         path: path.into(),
-        contents: format!("{BANNER}{s}"),
+        contents: format!(
+            "{}{s}",
+            if path.ends_with(".py") || path.ends_with(".pyi") {
+                crate::python::HEADER
+            } else {
+                BANNER
+            }
+        ),
     })
     .collect();
     Generated { header: c, files }
