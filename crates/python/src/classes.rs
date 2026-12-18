@@ -299,7 +299,7 @@ fn class_of(ctx: &Ctx<'_>, e: Expr, node: NodeKind) -> Result<Kind, Error> {
         {
             Some(
                 "matrix_add" | "matrix_multiply" | "matrix_exp" | "matrix_power" | "inverse"
-                | "transpose",
+                | "transpose" | "linear_solve",
             ) => Kind::Matrix,
             Some("PolynomialRing") => Kind::PolynomialRing,
             Some("Indeterminate") => Kind::Indeterminate,

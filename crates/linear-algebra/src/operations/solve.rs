@@ -23,6 +23,9 @@ use crate::symbolic::berkowitz::{
 use crate::symbolic::{cancel, divide, dot, integer, is_zero, negate, nonzero_condition, subtract};
 
 pub(crate) fn linear_solve_operation(ctx: &Ctx<'_>, arguments: &[Value]) -> Result<Value, Error> {
+    if let Some(v) = crate::deferred::shortcut(ctx, "linear_solve", arguments)? {
+        return Ok(Value::Expr(v));
+    }
     let (matrix, mut guards) = matrix_argument(ctx, "linear_solve", arguments, 0)?;
     let (right, right_guards) = matrix_argument(ctx, "linear_solve", arguments, 1)?;
     guards.extend(right_guards);

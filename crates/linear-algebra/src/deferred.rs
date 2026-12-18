@@ -53,6 +53,7 @@ pub(super) fn register(
         ("matrix_add", 2),
         ("matrix_multiply", 2),
         ("matrix_power", 2),
+        ("linear_solve", 2),
         ("matrix_exp", 1),
         ("trace", 1),
         ("determinant", 1),
@@ -89,12 +90,41 @@ fn square(ctx: &Ctx<'_>, e: Expr) -> Result<Shape, Error> {
     }
     Ok(s)
 }
+// Intersect upward-closed entry domains, dropping refinements that do not
+// survive the operation. An inverse over inferred integer entries can have
+// rational entries. A determinant need not preserve nonnegativity.
+fn entries(ctx: &Ctx<'_>, name: &str, args: &[Expr]) -> verin_kernel::StandardDomain {
+    use verin_kernel::StandardDomain as D;
+    let Some(&a) = args.first() else { return D(0) };
+    let Ok(facts) = ctx.facts(a) else { return D(0) };
+    let mut d = facts.domain.standard.0;
+    if matches!(name, "matrix_add" | "matrix_multiply" | "linear_solve")
+        && let Some(&b) = args.get(1)
+    {
+        let Ok(other) = ctx.facts(b) else { return D(0) };
+        d &= other.domain.standard.0;
+    }
+    if !matches!(name, "entry" | "transpose") {
+        d &= !D::NATURALS;
+    }
+    if matches!(
+        name,
+        "inverse" | "linear_solve" | "matrix_power" | "matrix_exp" | "exp"
+    ) {
+        d &= !D::INTEGERS;
+    }
+    if matches!(name, "matrix_exp" | "exp") {
+        d &= !D::RATIONALS;
+    }
+    D(d)
+}
 fn symbolic_facts(ctx: &Ctx<'_>, f: FunctionId, args: &[Expr]) -> Facts {
     let mut facts = Facts::default();
     let Some(desc) = ctx.registry().function_descriptor(f) else {
         return facts;
     };
     let name = desc.name.as_str();
+    facts.domain.standard = entries(ctx, name, args);
     if matches!(name, "entry" | "trace" | "determinant") {
         facts.bits = FactBits(FactBits::SCALAR);
         return facts;
@@ -110,6 +140,9 @@ fn symbolic_facts(ctx: &Ctx<'_>, f: FunctionId, args: &[Expr]) -> Facts {
         } else {
             s = Some(b)
         }
+    }
+    if name == "linear_solve" {
+        s = shape(ctx, args[1]).ok().flatten()
     }
     if name == "transpose"
         && let Some(a) = &mut s
@@ -143,6 +176,7 @@ fn pending(ctx: &Ctx<'_>, op: &str, args: &[Value]) -> Result<Value, Error> {
     }
     let s = square(ctx, e)?;
     let mut facts = Facts::default();
+    facts.domain.standard = entries(ctx, op, &[e]);
     if op != "determinant" {
         facts.domain.shape = Some(s)
     } else {
@@ -291,10 +325,7 @@ pub(super) fn shortcut(ctx: &Ctx<'_>, op: &str, args: &[Value]) -> Result<Option
     if op == "matrix_multiply" {
         let b = expression(op, args, 1)?;
         if shape(ctx, b)?.is_some() {
-            if let Some(base) = get(ctx, a, INVERSE)?
-                && explicit(ctx, split_guards(ctx, base)?.0)?
-                && explicit(ctx, split_guards(ctx, b)?.0)?
-            {
+            if let Some(base) = get(ctx, a, INVERSE)? {
                 // linear_solve also accepts singular systems; an inverse never does.
                 let (_, g) = det_guard(ctx, base)?;
                 return Ok(Some(with_guards(
@@ -326,11 +357,19 @@ pub(super) fn shortcut(ctx: &Ctx<'_>, op: &str, args: &[Value]) -> Result<Option
     }
     let x = ctx.force(a)?;
     let (value, _) = split_guards(ctx, x)?;
-    if matches!(op, "matrix_add" | "matrix_multiply") {
+    if matches!(op, "matrix_add" | "matrix_multiply" | "linear_solve") {
         let y = ctx.force(expression(op, args, 1)?)?;
         let (right, _) = split_guards(ctx, y)?;
         let (s, t) = (shape(ctx, x)?, shape(ctx, y)?);
         if (s.is_some() && !explicit(ctx, value)?) || (t.is_some() && !explicit(ctx, right)?) {
+            if op == "linear_solve" {
+                let left = square(ctx, x)?;
+                if left.0.first() != t.as_ref().and_then(|s| s.0.first()) {
+                    return Err(mismatch());
+                }
+                let (_, guards) = det_guard(ctx, x)?;
+                return Ok(Some(with_guards(ctx, raw(ctx, op, &[x, y])?, &guards)?));
+            }
             if op == "matrix_add" && s != t {
                 return Err(mismatch());
             }

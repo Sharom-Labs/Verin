@@ -75,6 +75,8 @@ def test_matrix_symbols_check_shape_before_forcing():
     assert (a*b).shape() == [m, m]
     assert (b*a).shape() == [Integer(2), Integer(2)]
     assert (a*b).inverse().shape() == [m, m]
+    assert (a*b).inverse()*a == (a*b).linear_solve(a)
+    assert a[0, 1].element_of(Reals).always() is True
     symA, symB = a, b
     assert eval(repr(a[0, 1])) == a[0, 1]
     assert eval(repr((a*b).inverse())) == (a*b).inverse()

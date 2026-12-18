@@ -37,6 +37,13 @@ pub(crate) fn write(
             out.push_str("])");
             return Ok(true);
         }
+        ("linear_solve", [a, b]) if code => {
+            write_text(ctx, *a, form, out)?;
+            out.push_str(".linear_solve(");
+            write_text(ctx, *b, form, out)?;
+            out.push(')');
+            return Ok(true);
+        }
         ("matrix_exp", [a]) => {
             out.push_str("exp(");
             write_text(ctx, *a, form, out)?;
