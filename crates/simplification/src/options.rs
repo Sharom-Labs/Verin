@@ -1,6 +1,8 @@
 //! `simplify`'s options: which methods, how hard to look, how much work.
 
-use cedar_kernel::{Error, Value};
+use std::time::Duration;
+
+use cedar_kernel::{Error, FunctionId, Value};
 
 use crate::invalid;
 use crate::methods::{FAMILIES, METHODS};
@@ -23,6 +25,10 @@ pub struct Options {
     pub strategy: Strategy,
     /// Work units; `None` for the default, which grows with the input.
     pub budget: Option<u64>,
+    /// Optional wall-clock stop, measured by the enclosing run's clock.
+    pub time_budget: Option<Duration>,
+    /// Per-function overrides of the default operation-count weights.
+    pub weights: Vec<(FunctionId, u64)>,
 }
 
 impl Default for Options {
@@ -31,6 +37,8 @@ impl Default for Options {
             methods: (0..METHODS.len()).collect(),
             strategy: Strategy::Passes,
             budget: None,
+            time_budget: None,
+            weights: Vec::new(),
         }
     }
 }

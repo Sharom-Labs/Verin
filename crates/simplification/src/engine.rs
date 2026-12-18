@@ -4,7 +4,11 @@
 //! visited in argument order, methods in registry order, ties go to the
 //! earlier method, and nothing depends on handle values or threads.
 
-use cedar_kernel::{BuiltinFunction, Ctx, Error, Expr, FactBits, IdMap, NodeView, Value};
+use std::time::Duration;
+
+use cedar_kernel::{
+    BuiltinFunction, Ctx, Error, ErrorKind, Expr, FactBits, IdMap, NodeView, Value,
+};
 
 use crate::methods::{METHODS, Tools};
 use crate::options::{Options, Strategy};
@@ -16,6 +20,7 @@ pub fn simplify_with_report(
     e: Expr,
     options: &Options,
 ) -> Result<(Expr, Report), Error> {
+    let started = ctx.run().clock().elapsed();
     let e = ctx.force(e)?;
     let (value, guards) = match ctx.view(e)? {
         NodeView::Guarded { value, conditions } => (value, conditions.to_vec()),
@@ -29,15 +34,23 @@ pub fn simplify_with_report(
     }
     let mut engine = Engine {
         tools: Tools::new(ctx),
+        work_measure: crate::measure::Measure::new(ctx),
         methods: &options.methods,
         report: Report::default(),
         memo: IdMap::default(),
         infinite: IdMap::default(),
+        started,
+        time_budget: options.time_budget,
     };
-    let size = engine.tools.size(value)?;
-    engine.report.budget = options
-        .budget
-        .unwrap_or_else(|| 1_000u64.saturating_add(size.saturating_mul(64)));
+    engine.tools.measure.set_weights(&options.weights);
+    let size = engine.work_measure.size(ctx, value)?;
+    engine.report.budget = options.budget.unwrap_or_else(|| {
+        if options.time_budget.is_some() {
+            u64::MAX
+        } else {
+            1_000u64.saturating_add(size.saturating_mul(64))
+        }
+    });
     let mut current = engine.passes(value)?;
     if options.strategy == Strategy::Search {
         current = engine.search(current)?;
@@ -49,17 +62,21 @@ pub fn simplify_with_report(
     } else {
         ctx.guarded(current, &guards)?
     };
+    engine.report.elapsed = ctx.run().clock().elapsed().saturating_sub(started);
     Ok((result, engine.report))
 }
 
 struct Engine<'c, 'w, 'o> {
     tools: Tools<'c, 'w>,
+    work_measure: crate::measure::Measure,
     methods: &'o [usize],
     report: Report,
     /// Per sweep: each part's rewritten form, by (part, root).
     memo: IdMap<(Expr, bool), Expr>,
     /// Whether a part may be infinite, by part (facts never change).
     infinite: IdMap<Expr, bool>,
+    started: Duration,
+    time_budget: Option<Duration>,
 }
 
 impl Engine<'_, '_, '_> {
@@ -88,15 +105,24 @@ impl Engine<'_, '_, '_> {
     /// wins, and the passes' result is always a candidate.
     fn search(&mut self, start: Expr) -> Result<Expr, Error> {
         let ctx = self.tools.ctx;
-        if self.report.budget_exhausted {
+        if !self.spend(1) {
             return Ok(start);
         }
         let mark = self.report.steps.len();
-        let expanded = match ctx.call_named("expand", &[Value::Expr(start)])? {
-            Value::Expr(e) => ctx.force(e)?,
-            _ => return Ok(start),
+        let expand = |ctx: &Ctx<'_>| match ctx.call_named("expand", &[Value::Expr(start)])? {
+            Value::Expr(e) => ctx.force(e),
+            _ => Ok(start),
         };
-        if !self.spend(1) || expanded == start {
+        let expanded = if let Some(remaining) = self.remaining() {
+            let attempt = ctx.with_time_budget(remaining, expand);
+            let Some(expanded) = self.completed(attempt)? else {
+                return Ok(start);
+            };
+            expanded
+        } else {
+            expand(ctx)?
+        };
+        if expanded == start {
             return Ok(start);
         }
         self.report.steps.push(SimplifyStep {
@@ -118,7 +144,10 @@ impl Engine<'_, '_, '_> {
     /// Spends `units` of the budget; false (and marks it exhausted) when
     /// not enough is left.
     fn spend(&mut self, units: u64) -> bool {
-        if self.report.work.saturating_add(units) > self.report.budget {
+        if self.report.budget_exhausted
+            || self.remaining() == Some(Duration::ZERO)
+            || units > self.report.budget.saturating_sub(self.report.work)
+        {
             self.report.budget_exhausted = true;
             return false;
         }
@@ -126,7 +155,43 @@ impl Engine<'_, '_, '_> {
         true
     }
 
+    fn remaining(&self) -> Option<Duration> {
+        let elapsed = self
+            .tools
+            .ctx
+            .run()
+            .clock()
+            .elapsed()
+            .saturating_sub(self.started);
+        self.time_budget
+            .map(|budget| budget.saturating_sub(elapsed))
+    }
+
+    /// A deadline in a speculative operation discards only that proposal.
+    /// The enclosing workspace's own limits and cancellation still interrupt
+    /// the call, preserving the usual pending-value resume behavior.
+    fn completed<T>(&mut self, attempt: Result<T, Error>) -> Result<Option<T>, Error> {
+        match attempt {
+            Ok(value) => Ok(Some(value)),
+            Err(error) if matches!(error.kind, ErrorKind::LimitReached { .. }) => {
+                self.tools.ctx.check()?;
+                if self.remaining() == Some(Duration::ZERO) {
+                    self.report.budget_exhausted = true;
+                    Ok(None)
+                } else {
+                    Err(error)
+                }
+            }
+            Err(error) => Err(error),
+        }
+    }
+
     fn visit(&mut self, e: Expr, root: bool) -> Result<Expr, Error> {
+        if self.report.budget_exhausted || self.remaining() == Some(Duration::ZERO) {
+            self.tools.ctx.check()?;
+            self.report.budget_exhausted = true;
+            return Ok(e);
+        }
         if let Some(&done) = self.memo.get(&(e, root)) {
             return Ok(done);
         }
@@ -201,19 +266,33 @@ impl Engine<'_, '_, '_> {
                 return Ok(node);
             }
             let mut best: Option<(u64, usize, crate::rewrite::Rewrite)> = None;
+            let baseline = self.tools.size(value)?;
             for &index in self.methods {
                 let method = &METHODS[index];
                 let units = if method.heavy {
-                    1 + self.tools.size(value)? / 16
+                    1 + self.work_measure.size(ctx, value)? / 16
                 } else {
                     1
                 };
                 if !self.spend(units) {
                     break;
                 }
-                if let Some(rewrite) = (method.run)(&mut self.tools, value, root)? {
+                let proposal = if let Some(remaining) = self.remaining() {
+                    let attempt = ctx.with_time_budget(remaining, |bounded| {
+                        let mut tools = Tools::new(bounded);
+                        tools.measure.set_weights(self.tools.measure.weights());
+                        (method.run)(&mut tools, value, root)
+                    });
+                    let Some(proposal) = self.completed(attempt)? else {
+                        break;
+                    };
+                    proposal
+                } else {
+                    (method.run)(&mut self.tools, value, root)?
+                };
+                if let Some(rewrite) = proposal {
                     let size = self.tools.size(rewrite.output)?;
-                    if best.as_ref().is_none_or(|(s, _, _)| size < *s) {
+                    if size < baseline && best.as_ref().is_none_or(|(s, _, _)| size < *s) {
                         best = Some((size, index, rewrite));
                     }
                 }

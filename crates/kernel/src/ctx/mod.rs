@@ -90,6 +90,25 @@ impl<'w> Ctx<'w> {
         }
     }
 
+    /// Runs `body` with an operation-local deadline and the same workspace,
+    /// settings, assumptions and recording. The enclosing run is unchanged.
+    pub fn with_time_budget<R>(
+        &self,
+        duration: std::time::Duration,
+        body: impl FnOnce(&Ctx<'_>) -> R,
+    ) -> R {
+        let run = self.run.within(duration);
+        let ctx = Ctx {
+            workspace: self.workspace,
+            settings: self.settings.clone(),
+            run: &run,
+            recorder: self.recorder.clone(),
+            invocation: self.invocation,
+            assumed: self.assumed.clone(),
+        };
+        body(&ctx)
+    }
+
     /// Runs `body` with different settings (a nested scope).
     pub fn with_settings<R>(&self, settings: Arc<Settings>, body: impl FnOnce(&Ctx<'w>) -> R) -> R {
         body(&self.nested(settings, self.recorder.clone(), self.invocation))

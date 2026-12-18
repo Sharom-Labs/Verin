@@ -21,6 +21,7 @@ pub(crate) struct Measure {
     memo: IdMap<Expr, u64>,
     /// `matrix`, a container that counts nothing itself.
     matrix: Option<FunctionId>,
+    weights: Vec<(FunctionId, u64)>,
 }
 
 impl Measure {
@@ -28,7 +29,17 @@ impl Measure {
         Measure {
             memo: IdMap::default(),
             matrix: ctx.registry().function("matrix"),
+            weights: Vec::new(),
         }
+    }
+
+    pub(crate) fn weights(&self) -> &[(FunctionId, u64)] {
+        &self.weights
+    }
+
+    pub(crate) fn set_weights(&mut self, weights: &[(FunctionId, u64)]) {
+        self.weights = weights.to_vec();
+        self.memo = IdMap::default();
     }
 
     pub(crate) fn size(&mut self, ctx: &Ctx<'_>, e: Expr) -> Result<u64, Error> {
@@ -40,7 +51,7 @@ impl Measure {
                 function,
                 arguments,
             } => {
-                let own = if arguments.is_empty()
+                let own: u64 = if arguments.is_empty()
                     || function == BuiltinFunction::Tuple.id()
                     || function == BuiltinFunction::Hold.id()
                     || Some(function) == self.matrix
@@ -53,7 +64,11 @@ impl Measure {
                 } else {
                     1
                 };
-                let mut total = own;
+                let weight = self
+                    .weights
+                    .iter()
+                    .find_map(|(f, weight)| (*f == function).then_some(*weight));
+                let mut total = own.saturating_mul(weight.unwrap_or(1));
                 for &argument in arguments {
                     total = total.saturating_add(self.size(ctx, argument)?);
                 }

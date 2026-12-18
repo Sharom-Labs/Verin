@@ -30,6 +30,7 @@ pub struct Report {
     /// Work units spent, and the budget.
     pub work: u64,
     pub budget: u64,
+    pub elapsed: std::time::Duration,
 }
 
 /// Records the call's `rewrite_chain` certificate (kind and payload owned
