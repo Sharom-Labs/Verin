@@ -20,9 +20,9 @@ pub(crate) fn matching(
         return Ok(None);
     };
     if function == BuiltinFunction::Add.id() {
-        squares(tools, node)
+        squares(tools, node, true)
     } else if function == BuiltinFunction::Multiply.id() {
-        products(tools, node)
+        products(tools, node, true)
     } else {
         Ok(None)
     }
@@ -78,7 +78,11 @@ fn read_factor(tools: &Tools<'_, '_>, factor: Expr) -> Result<Option<(Kind, Expr
 
 /// In a sum: rewrite every even power of `sin u` through `cos u` (and the
 /// reverse, and both through `cos 2u`), keeping the smallest result.
-fn squares(tools: &mut Tools<'_, '_>, node: Expr) -> Result<Option<Rewrite>, Error> {
+pub(super) fn squares(
+    tools: &mut Tools<'_, '_>,
+    node: Expr,
+    hyperbolic: bool,
+) -> Result<Option<Rewrite>, Error> {
     let ctx = tools.ctx;
     let list = terms(ctx, node)?;
     // The arguments with an even power of one of the functions, first seen first.
@@ -86,6 +90,7 @@ fn squares(tools: &mut Tools<'_, '_>, node: Expr) -> Result<Option<Rewrite>, Err
     for &term in &list {
         for factor in factors(ctx, term)? {
             if let Some((kind, u, n)) = read_factor(tools, factor)?
+                && (hyperbolic || !kind.hyperbolic())
                 && n >= 2
                 && n % 2 == 0
                 && !arguments.contains(&(kind.hyperbolic(), u))
@@ -248,7 +253,11 @@ fn half_angle(tools: &mut Tools<'_, '_>, kind: Kind, u: Expr) -> Result<Vec<Expr
 
 /// In a product: `sin u · cos u` to `sin(2u)/2` (and the hyperbolic
 /// form), and `sin u · cos(u)⁻¹` to `tan u`.
-fn products(tools: &mut Tools<'_, '_>, node: Expr) -> Result<Option<Rewrite>, Error> {
+pub(super) fn products(
+    tools: &mut Tools<'_, '_>,
+    node: Expr,
+    hyperbolic: bool,
+) -> Result<Option<Rewrite>, Error> {
     let ctx = tools.ctx;
     let parts = factors(ctx, node)?;
     let mut read = Vec::with_capacity(parts.len());
@@ -260,7 +269,7 @@ fn products(tools: &mut Tools<'_, '_>, node: Expr) -> Result<Option<Rewrite>, Er
         let Some((kind, u, a)) = *first else { continue };
         let partner = match kind {
             Kind::Sin => Kind::Cos,
-            Kind::Sinh => Kind::Cosh,
+            Kind::Sinh if hyperbolic => Kind::Cosh,
             _ => continue,
         };
         let Some(j) = read

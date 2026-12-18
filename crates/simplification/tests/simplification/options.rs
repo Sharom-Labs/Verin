@@ -11,7 +11,7 @@ fn a_selection_narrows_the_methods() {
     };
     assert_eq!(simplified_with(&[], input, only_trig), "exp(x)·exp(y) + 1");
     let without_trig = SimplifyOptions {
-        method_exclude: methods(&["trig.matching"]),
+        method_exclude: methods(&["trig"]),
         ..SimplifyOptions::default()
     };
     assert_eq!(

@@ -1,7 +1,7 @@
 //! What each method simplifies, and what it leaves alone because a fact
 //! is missing.
 use crate::support::*;
-use cedar::SimplificationOperations;
+use cedar::{SimplificationOperations, SimplifyOptions};
 
 #[test]
 fn pythagorean_identities() {
@@ -74,4 +74,27 @@ fn rational_normalization_keeps_holes() {
 #[test]
 fn collecting_terms() {
     assert_eq!(simplified(&[], "a*x + b*x + c"), "c + x·(a + b)");
+}
+
+#[test]
+fn fu_contracts_circular_but_not_hyperbolic_angles() {
+    with_ctx(|ctx| {
+        for (input, expected) in [
+            ("3*sin(x) - 4*sin(x)^3", "sin(3*x)"),
+            ("sin(x)^4 - cos(x)^4 + cos(x)^2", "sin(x)^2"),
+            ("cos(x)*cos(y) + sin(x)*sin(y)", "cos(x-y)"),
+            ("cosh(x)^2 - sinh(x)^2", "cosh(x)^2 - sinh(x)^2"),
+        ] {
+            let options = SimplifyOptions {
+                method: methods(&["trig.fu"]),
+                ..Default::default()
+            };
+            assert_eq!(
+                ctx.simplify(parse(ctx, input), options)?,
+                parse(ctx, expected),
+                "{input}"
+            );
+        }
+        Ok(())
+    });
 }

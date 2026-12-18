@@ -46,6 +46,7 @@ module and a line.
 | Name | Status | What it does | Lean theorems (`Cedar.Rules.`) |
 |---|---|---|---|
 | `trig.matching` | approved name | `sin² = 1 − cos²` and the reverse (any even power, multiplied out), the same for `sinh`/`cosh`, power reduction `sin², cos² → cos 2u`, `sin·cos → sin(2u)/2` (also hyperbolic), `sin·cos⁻¹ → tan` | `simplifySinSquare`, `simplifyCosSquare`, `simplifySinSquareHalf`, `simplifyCosSquareHalf`, `simplifySinhSquare`, `simplifyCoshSquare`, `simplifySinCos`, `simplifySinhCosh`, `simplifyTan` |
+| `trig.fu` | approved name; first rule subset | Circular square reduction and double angles, angle-sum and angle-difference contraction (TR10i), and sine triple-angle contraction. Does not transform hyperbolic functions. | Euler-coordinate checking for affine angles |
 | `powers.combine` | approved name | `exp(a)^m·exp(b)^n → exp(m·a + n·b)` (integers `m`, `n`); `x^a·y^a → (x·y)^a` for nonnegative real `x`, `y` | `simplifyExpAdd`, `simplifyMultiplyPower` |
 | `powers.denest` | approved name | `(x^a)^b → x^(a·b)` for positive real `x`, real `a`; `√(x²) → |x|` for real `x` | `simplifyPowerPower`, `simplifySquareRootSquare` |
 | `logs` | approved name | `c·log a + c·log b → c·log(a·b)` when every argument but one is a positive real; `exp(Σ cᵢ log xᵢ + r) → Π xᵢ^cᵢ · exp(r)`, with `xᵢ ≠ 0` as a guard unless the facts prove it | `simplifyLogAddPositive`, `simplifyExpLog` |
@@ -54,7 +55,7 @@ module and a line.
 
 All theorems are in `lean/Cedar/Rules/Simplification.lean`, proved against
 Mathlib (the file compiles; it was checked with Lean v4.36.0 and the
-project's Mathlib). Not built yet from the approved list: `trig.fu`,
+project's Mathlib). Not built yet from the approved list: the remaining Fu chains,
 `radicals.*`, `gamma.*`, `bessel`, `kronecker`, `piecewise`, `components`,
 `uncommon_trig`, `method_custom=`, `checked=`, `cost=`.
 

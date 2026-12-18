@@ -7,6 +7,7 @@
 //! `powers.combine`, `powers.denest`, `logs`, `rational`); `terms` is a
 //! proposal.
 
+mod fu;
 mod logs;
 mod powers;
 mod rational;
@@ -46,6 +47,13 @@ pub static METHODS: &[Method] = &[
         description: "Pythagorean identities (also hyperbolic), power reduction to double angles, sin·cos to a double angle, sin/cos to tan.",
         run: trig::matching,
         heavy: false,
+    },
+    Method {
+        name: "trig.fu",
+        family: "trig",
+        description: "Circular trigonometric transformations, including angle addition and multiple angles.",
+        run: fu::simplify,
+        heavy: true,
     },
     Method {
         name: "powers.combine",
