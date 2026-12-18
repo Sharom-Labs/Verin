@@ -599,4 +599,84 @@ theorem zMultiplyOfSumProduct (n : Nat) (o : Order) (a b : ZS) (run : Exec)
     (sum : zSumPartial) (prod : zProductPartial run) : zMultiplySpec n o a b run :=
   zMultiplyOfAddProduct a b run (fun x y => zAddOfSum n o x y sum) prod
 
+theorem qMergeTop {s : Bool} (run : Exec) (sum : s = false → qSumPartial run)
+    (diff : s = true → qDifferencePartial run) (L R : Aeneas.Std.Slice (M × Q))
+    (hL : canonical ratValue Normal n o L.val) (hR : canonical ratValue Normal n o R.val)
+    (out : alloc.vec.Vec (M × Q)) (h : rational.core.merge L R s o run = ok (.Ok out)) :
+    canonical ratValue Normal n o out.val ∧
+      sparse ratValue n out.val = sparse ratValue n L.val + sign s (sparse ratValue n R.val) := by
+  unfold rational.core.merge at h
+  obtain ⟨k, _, h⟩ := bindOk h
+  refine qMergeLoop run sum diff L R hL hR _ 0#usize 0#usize (by simp) (by simp) ?_ out h
+  refine ⟨by simp [alloc.vec.Vec.with_capacity], by simp [alloc.vec.Vec.with_capacity], by
+    simp [alloc.vec.Vec.with_capacity], ?_⟩
+  cases s <;> simp [alloc.vec.Vec.with_capacity, sparse, sign]
+
+private theorem qCombine {s : Bool} (run : Exec) (sum : s = false → qSumPartial run)
+    (diff : s = true → qDifferencePartial run) (n : Nat) (o : Order) (a b : QS)
+    (ha : qRep n o (qValue n a) a) (hb : qRep n o (qValue n b) b) (out : QS)
+    (h : (do
+      let r ← rational.core.MultivariateRationalPolynomial.check_ring a b
+      let cf ← core.result.Result.Insts.CoreOpsTry.branch r
+      match cf with
+      | core.ops.control_flow.ControlFlow.Continue _ =>
+        let r1 ← rational.core.merge (alloc.vec.Vec.deref a.terms) (alloc.vec.Vec.deref b.terms) s a.order run
+        let cf1 ← core.result.Result.Insts.CoreOpsTry.branch r1
+        match cf1 with
+        | core.ops.control_flow.ControlFlow.Continue val =>
+          let mrp ← rational.core.MultivariateRationalPolynomial.with_terms a val
+          ok (core.result.Result.Ok mrp)
+        | core.ops.control_flow.ControlFlow.Break residual =>
+          core.result.Result.Insts.CoreOpsTry_traitFromResidualResult.from_residual
+            rational.MultivariateRationalPolynomial
+            cedar_polynomials.error.PolynomialError.Insts.CoreConvertFromInterrupt residual
+      | core.ops.control_flow.ControlFlow.Break residual =>
+        core.result.Result.Insts.CoreOpsTry_traitFromResidualResult.from_residual
+          rational.MultivariateRationalPolynomial
+          (core.convert.FromSame cedar_polynomials.error.PolynomialError) residual) = ok (.Ok out)) :
+    qRep n o (qValue n a + sign s (qValue n b)) out := by
+  obtain ⟨r, _, h⟩ := bindOk h
+  cases r with
+  | Err => simp [core.result.Result.Insts.CoreOpsTry.branch,
+      core.result.Result.Insts.CoreOpsTry_traitFromResidualResult.from_residual] at h
+  | Ok =>
+    simp only [core.result.Result.Insts.CoreOpsTry.branch, bind_ok, Std.bind_assoc] at h
+    obtain ⟨r1, hv, h⟩ := bindOk h
+    cases r1 with
+    | Err => simp [core.result.Result.Insts.CoreOpsTry_traitFromResidualResult.from_residual,
+        cedar_polynomials.error.PolynomialError.Insts.CoreConvertFromInterrupt.from] at h
+    | Ok v =>
+      simp only [rational.core.MultivariateRationalPolynomial.with_terms, bind_ok] at h
+      have e := core.result.Result.Ok.inj (Result.ok_injective h)
+      subst e
+      rw [ha.2.1] at hv
+      have m := qMergeTop run sum diff _ _
+        (by simpa [alloc.vec.Vec.deref, alloc.vec.Vec.val] using ha.2.2.1)
+        (by simpa [alloc.vec.Vec.deref, alloc.vec.Vec.val] using hb.2.2.1) v hv
+      refine ⟨ha.1, ha.2.1, m.1, ?_⟩
+      simp only [qValue] at m ⊢
+      simpa [alloc.vec.Vec.deref, alloc.vec.Vec.val] using m.2
+
+/-- Rational addition meets its contract, given partial correctness of the
+rational sum of two coefficients. -/
+theorem qAddOfSum (n : Nat) (o : Order) (a b : QS) (run : Exec) (sum : qSumPartial run) :
+    qAddSpec n o a b run := by
+  intro ha hb out h
+  have r := qCombine run (s := false) (fun _ => sum) (fun e => by cases e) n o a b ha hb out h
+  simpa [sign] using r
+
+/-- Rational subtraction meets its contract, given partial correctness of the
+rational difference of two coefficients. -/
+theorem qSubtractOfDifference (n : Nat) (o : Order) (a b : QS) (run : Exec)
+    (diff : qDifferencePartial run) : qSubtractSpec n o a b run := by
+  intro ha hb out h
+  have r := qCombine run (s := true) (fun e => by cases e) (fun _ => diff) n o a b ha hb out h
+  simpa [sign, sub_eq_add_neg] using r
+
+/-- Rational schoolbook multiplication meets its contract, given only partial
+correctness of the coefficient sum and product. -/
+theorem qMultiplyOfSumProduct (n : Nat) (o : Order) (a b : QS) (run : Exec)
+    (sum : qSumPartial run) (prod : qProductPartial run) : qMultiplySpec n o a b run :=
+  qMultiplyOfAddProduct a b run (fun x y => qAddOfSum n o x y run sum) prod
+
 end Cedar.Verified.Poly.Multivariate
