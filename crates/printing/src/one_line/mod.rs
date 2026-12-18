@@ -314,6 +314,9 @@ impl<'w> Printer<'_, 'w> {
                 {
                     return self.series(parts);
                 }
+                if crate::rings::write(self.ctx, self.out, function, arguments, false)? {
+                    return Ok(());
+                }
                 let descriptor = self.ctx.registry().function_descriptor(function);
                 if let Some(descriptor) = descriptor
                     && let Some(value) = numeric_value::read(self.ctx, &descriptor.name, arguments)?

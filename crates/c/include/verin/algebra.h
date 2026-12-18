@@ -11,11 +11,81 @@ extern "C" {
 #endif
 
 /*
+ * polynomial_ring: Returns a polynomial ring and its scoped indeterminate.
+ *   name (text): The name.
+ *   coefficient_domain (expression): The coefficient domain.
+ * Result (list[expression]): a verin_value, freed with verin_value_free.
+ * No claim: Ring construction and evaluation define their values.
+ * No certificate: No ring checker is registered.
+ */
+typedef struct verin_polynomial_ring_options {
+    size_t size; /* sizeof(verin_polynomial_ring_options), set by verin_polynomial_ring_options_init */
+} verin_polynomial_ring_options;
+void verin_polynomial_ring_options_init(verin_polynomial_ring_options* options);
+verin_status verin_polynomial_ring(verin_context* ctx, const char* name, size_t name_length, verin_expression coefficient_domain, const verin_polynomial_ring_options* options, verin_value** result);
+
+/*
+ * finite_field: Returns the finite field of prime power order q.
+ *   q (integer): The order of the field, a prime power.
+ * Result (expression): an expression.
+ * No claim: Ring construction and evaluation define their values.
+ * No certificate: No ring checker is registered.
+ */
+typedef struct verin_finite_field_options {
+    size_t size; /* sizeof(verin_finite_field_options), set by verin_finite_field_options_init */
+} verin_finite_field_options;
+void verin_finite_field_options_init(verin_finite_field_options* options);
+verin_status verin_finite_field(verin_context* ctx, int64_t q, const verin_finite_field_options* options, verin_expression* result);
+
+/*
+ * ring: Returns the polynomial ring of this indeterminate or ring expression.
+ *   expression (expression): The expression.
+ * Result (expression): an expression.
+ * No claim: Ring construction and evaluation define their values.
+ * No certificate: No ring checker is registered.
+ */
+typedef struct verin_ring_options {
+    size_t size; /* sizeof(verin_ring_options), set by verin_ring_options_init */
+} verin_ring_options;
+void verin_ring_options_init(verin_ring_options* options);
+verin_status verin_ring(verin_context* ctx, verin_expression expression, const verin_ring_options* options, verin_expression* result);
+
+/*
+ * polynomial_ring.apply: Converts an expression into this ring, completing the variable map by exact name.
+ *   ring (expression): The ring.
+ *   expression (expression): The expression.
+ * Result (expression): an expression.
+ * No claim: Ring construction and evaluation define their values.
+ * No certificate: No ring checker is registered.
+ */
+typedef struct verin_polynomial_ring_apply_options {
+    size_t size; /* sizeof(verin_polynomial_ring_apply_options), set by verin_polynomial_ring_apply_options_init */
+    const verin_value* variables; /* Map symbols to distinct generators. Unmapped names match exactly. Default: absent. NULL when absent. */
+} verin_polynomial_ring_apply_options;
+void verin_polynomial_ring_apply_options_init(verin_polynomial_ring_apply_options* options);
+verin_status verin_polynomial_ring_apply(verin_context* ctx, verin_expression ring, verin_expression expression, const verin_polynomial_ring_apply_options* options, verin_expression* result);
+
+/*
+ * polynomial_ring.evaluate: Evaluates this ring expression at the supplied value.
+ *   expression (expression): The expression.
+ *   values (expression): The values.
+ * Result (expression): an expression.
+ * No claim: Ring construction and evaluation define their values.
+ * No certificate: No ring checker is registered.
+ */
+typedef struct verin_polynomial_ring_evaluate_options {
+    size_t size; /* sizeof(verin_polynomial_ring_evaluate_options), set by verin_polynomial_ring_evaluate_options_init */
+} verin_polynomial_ring_evaluate_options;
+void verin_polynomial_ring_evaluate_options_init(verin_polynomial_ring_evaluate_options* options);
+verin_status verin_polynomial_ring_evaluate(verin_context* ctx, verin_expression expression, verin_expression values, const verin_polynomial_ring_evaluate_options* options, verin_expression* result);
+
+/*
  * expand: Returns this expression with products and nonnegative integer powers of sums multiplied out.
  *   expression (expression): The expression to expand.
  * Result (expression): an expression.
  * Claim (equivalence): The result equals `expression` wherever `expression` is defined, and is undefined (by its guards) wherever `expression` is.
  * Certificate: expansion, checked by polynomial_identity.
+ * Deferred: returns a pending value, computed when observed.
  */
 typedef struct verin_expand_options {
     size_t size; /* sizeof(verin_expand_options), set by verin_expand_options_init */

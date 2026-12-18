@@ -11,6 +11,21 @@ extern "C" {
 #endif
 
 /*
+ * exp: Returns the exponential of a scalar or a square matrix.
+ *   expression (expression): A scalar or square matrix.
+ * Result (expression): an expression.
+ * No claim: A matrix exponential may remain a symbolic function.
+ * No certificate: No matrix exponential checker is registered.
+ * Deferred: returns a pending value, computed when observed.
+ */
+typedef struct verin_exp_options {
+    size_t size; /* sizeof(verin_exp_options), set by verin_exp_options_init */
+} verin_exp_options;
+void verin_exp_options_init(verin_exp_options* options);
+verin_status verin_exp(verin_context* ctx, verin_expression expression, const verin_exp_options* options, verin_expression* result);
+verin_status verin_exp_lazy(verin_context* ctx, verin_expression expression, const verin_exp_options* options, verin_expression* result);
+
+/*
  * matrix: Returns the explicit matrix with these rows.
  *   rows (list[list[expression]]): The rows, each a list of entries of one common length.
  * Result (expression): an expression.

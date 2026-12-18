@@ -50,7 +50,7 @@ pub(crate) fn guarded_operation(
     arguments: &[Value],
     body: impl FnOnce(Expr) -> Result<(Expr, Vec<Expr>), Error>,
 ) -> Result<Value, Error> {
-    let e = one_expression(operation, arguments)?;
+    let e = ctx.force(one_expression(operation, arguments)?)?;
     let (value, mut guards) = split_guards(ctx, e)?;
     let (result, added) = body(value)?;
     guards.extend(added);

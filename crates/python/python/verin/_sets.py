@@ -23,6 +23,15 @@ NegativeReals: SetExpression = _verin.construct("NegativeReals")
 NonpositiveReals: SetExpression = _verin.construct("NonpositiveReals")
 
 
+def _power(self, exponent):
+    if isinstance(exponent, tuple):
+        exponent = _verin.construct("tuple", *exponent)
+    return Expression.__pow__(self, exponent)
+
+
+SetExpression.__pow__ = _power
+
+
 def _flag(value: "bool | Condition", parameter: str) -> Condition:
     if value is True:
         return Condition.true

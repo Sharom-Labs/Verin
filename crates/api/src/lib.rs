@@ -213,6 +213,25 @@ impl TypedCall for Resumable<'_, '_> {
     }
 }
 
+/// Shared creation path for generated bindings. Domain-specific checks and
+/// facts are owned by the area that registers the corresponding hook.
+#[doc(hidden)]
+pub fn deferred_call(
+    ctx: &Ctx<'_>,
+    operation: OperationId,
+    arguments: Vec<Value>,
+) -> Result<Expr, Error> {
+    // Scalar exp is eager, unlike the matrix operation of the same name.
+    if ctx.registry().operation_name(operation) == "exp"
+        && let [Value::Expr(e)] = arguments.as_slice()
+        && ctx.facts(*e)?.domain.shape.is_none()
+        && let Value::Expr(v) = ctx.call(operation, &arguments)?
+    {
+        return Ok(v);
+    }
+    ctx.defer_operation(operation, arguments)
+}
+
 // Result conversions. An implementation that returns the wrong kind of value
 // broke its declaration: a bug in Verin. Some are unused until an operation
 // returns that type.

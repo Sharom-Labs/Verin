@@ -140,6 +140,7 @@ static void structure_and_assume(Context *ctx) {
 static void recording(Context *ctx) {
     Expr input = parse(ctx, "(x+1)^3"), answer;
     OK(verin_expand(ctx, input, NULL, &answer));
+    OK(verin_evaluate(ctx, answer, &answer));
     Value *steps, *cert, *data;
     OK(verin_recorded_steps(ctx, &steps));
     assert(length(steps) > 0);
@@ -181,6 +182,7 @@ static void lazy(verin_workspace *ws, Context *ctx) {
         verin_value_free(v);
         assert(++count < 1000);
     }
+    OK(verin_evaluate(ctx, expected, &expected));
     assert(count > 0 && expression(field(v, "result")) == expected);
     verin_value_free(v);
     OK(verin_evaluate(ctx, pending, &forced));
@@ -197,6 +199,7 @@ static void lazy(verin_workspace *ws, Context *ctx) {
     OK(verin_context_set_memory_limit_engine(ctx, 0));
     OK(verin_resume(ctx, &v));
     OK(verin_expand(ctx, parse(ctx, "(x+4)^4"), NULL, &expected));
+    OK(verin_evaluate(ctx, expected, &expected));
     assert(expression(v) == expected);
     verin_value_free(v);
 }
@@ -215,6 +218,11 @@ static void resume(Context *ctx) {
     verin_value_free(symbols);
     for (int lazy_call = 0; lazy_call < 2; ++lazy_call) {
         Value *v;
+        /* The first evaluation memoizes its result. Interrupt a fresh call. */
+        if (lazy_call) {
+            input = parse(ctx, "(x+6)^5");
+            OK(verin_expand_lazy(ctx, input, NULL, &pending));
+        }
         OK(verin_context_set_memory_limit_engine(ctx, 1));
         verin_status status = lazy_call ? verin_evaluate(ctx, pending, &out)
                                        : verin_expand(ctx, input, NULL, &out);
@@ -229,6 +237,7 @@ static void resume(Context *ctx) {
         verin_value_free(parts);
         OK(verin_resume(ctx, &v));
         OK(verin_expand(ctx, input, NULL, &out));
+        OK(verin_evaluate(ctx, out, &out));
         assert(expression(v) == out);
         verin_value_free(v);
         assert(verin_resume(ctx, &v) == VERIN_USAGE_ERROR && !v);

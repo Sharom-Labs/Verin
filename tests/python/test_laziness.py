@@ -27,6 +27,7 @@ def test_deferred_operations_are_observationally_equivalent(tmp_path, operation,
         polynomial = x**2 - n**2
         matrix = Matrix([[n, 0], [0, 1]])
         default = {
+            "expand": lambda: x**2 + 2*n*x + n*n,
             "determinant": lambda: Integer(n),
             "inverse": lambda: Matrix([[Rational(1, n), 0], [0, 1]]),
             "matrix_power": lambda: Matrix([[n**3, 0], [0, 1]]),

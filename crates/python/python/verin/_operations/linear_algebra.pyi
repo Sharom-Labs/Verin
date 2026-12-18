@@ -51,6 +51,11 @@ class _AdjugateCall(Protocol):
     def lazy(self, *, budget: timedelta | dict[str, int | timedelta] | None = None) -> LazyExpression[Matrix | Expression]: ...
 
 
+class _ExpCall(Protocol):
+    def __call__(self, expression: Expression) -> LazyExpression[Expression]: ...
+    def lazy(self, expression: Expression) -> LazyExpression[Expression]: ...
+
+
 class LinearAlgebraMethods:
     @staticmethod
     def matrix(rows: list[list[Expression]], *, budget: timedelta | dict[str, int | timedelta] | None = None) -> Expression: ...
@@ -85,3 +90,6 @@ class LinearAlgebraMethods:
 EXPRESSION_METHODS: tuple[type, ...] = (LinearAlgebraMethods,)
 
 CONDITION_METHODS: tuple[type, ...] = ()
+
+
+exp: _ExpCall

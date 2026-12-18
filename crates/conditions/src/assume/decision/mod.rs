@@ -11,7 +11,8 @@ use verin_kernel::{
 };
 
 pub(super) fn register(builder: &mut RegistryBuilder) -> Result<(), RegistrationError> {
-    builder.operation("always", |ctx, args| query(ctx, args, Query::Always))?;
+    builder
+        .operation_with_structural_query("always", |ctx, args| query(ctx, args, Query::Always))?;
     builder.operation("sometimes", |ctx, args| query(ctx, args, Query::Sometimes))?;
     builder.operation("allows", |ctx, args| query(ctx, args, Query::Allows))
 }
@@ -98,6 +99,61 @@ fn query(ctx: &Ctx<'_>, args: &[Value], query: Query) -> Result<Value, Error> {
         }
     };
     let c = strip(ctx, ctx.force(input)?, &mut guards)?;
+    // Test equality to zero on the compact form. The condition itself
+    // keeps the original operands for printing and structural comparisons.
+    let c = if let NodeView::Call {
+        function,
+        arguments: [a, b],
+    } = ctx.view(c)?
+        && [
+            F::Equal,
+            F::NotEqual,
+            F::Less,
+            F::LessOrEqual,
+            F::Greater,
+            F::GreaterOrEqual,
+        ]
+        .iter()
+        .any(|f| function == f.id())
+        && (matches!(ctx.view(*a)?, NodeView::Pending(_))
+            || matches!(ctx.view(*b)?, NodeView::Pending(_)))
+    {
+        if let Some(f) = ctx.registry().function("matrix")
+            && let Some(key) = ctx.registry().property_key("determinant_comparison")
+            && let Some(verin_kernel::PropertyValue::Native(hook)) = ctx.property(f, key)
+            && let Value::Expr(answer) = hook(ctx, &[Value::Expr(c)])?
+        {
+            answer
+        } else {
+            let mut sides = [*a, *b];
+            for i in 0..2 {
+                if matches!(ctx.view(sides[i])?, NodeView::Pending(_)) {
+                    sides[i] = match verin_algebra::compact(ctx, sides[i])? {
+                        Some(e)
+                            if function == F::Equal.id()
+                                && matches!(ctx.view(sides[1-i])?,NodeView::Integer(n) if n.is_zero()) =>
+                        {
+                            let e = strip(ctx, e, &mut guards)?;
+                            if verin_algebra::compact_zero(ctx, e)? {
+                                sides[1 - i]
+                            } else {
+                                e
+                            }
+                        }
+                        _ => ctx.force(sides[i])?,
+                    };
+                }
+            }
+            if sides != [*a, *b] {
+                strip(ctx, ctx.construct(function, &sides)?, &mut guards)?
+            } else {
+                c
+            }
+        }
+    } else {
+        c
+    };
+    let c = verin_algebra::ring_equality(ctx, c)?;
     check_condition(ctx, c)?;
     let wanted = if matches!(query, Query::Always) {
         Truth::False

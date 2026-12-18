@@ -187,7 +187,7 @@ pub fn defer_operation(
     budget: CallBudget,
 ) -> Result<Expr, Error> {
     if budget == CallBudget::default() {
-        return ctx.defer_operation(operation, args);
+        return crate::deferred_call(ctx, operation, args);
     }
     let (operation, arguments) = {
         let mut limits = Vec::new();

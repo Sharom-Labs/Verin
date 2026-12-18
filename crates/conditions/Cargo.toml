@@ -10,6 +10,7 @@ publish = false
 test = false
 
 [dependencies]
+verin-algebra.workspace = true
 verin-core-functions.workspace = true
 verin-kernel.workspace = true
 

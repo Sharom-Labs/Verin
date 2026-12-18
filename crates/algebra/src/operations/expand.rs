@@ -14,6 +14,13 @@ use super::{guarded_operation, split_guards, with_guards};
 use crate::convert::{Generators, Mode, expanded};
 
 pub(crate) fn expand_operation(ctx: &Ctx<'_>, arguments: &[Value]) -> Result<Value, Error> {
+    // Coefficient vectors are already expanded. Do not issue a polynomial
+    // identity certificate over the rationals for a different ring.
+    if let [Value::Expr(e)] = arguments
+        && crate::scoped::owner(ctx, split_guards(ctx, ctx.force(*e)?)?.0)?.is_some()
+    {
+        return Ok(Value::Expr(ctx.force(*e)?));
+    }
     guarded_operation(ctx, "expand", "expansion", arguments, |value| {
         Ok((expand(ctx, value, &mut IdMap::default())?, Vec::new()))
     })

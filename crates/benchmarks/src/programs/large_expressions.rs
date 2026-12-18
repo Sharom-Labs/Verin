@@ -163,10 +163,10 @@ fn cube(ctx: &Ctx<'_>, setup: &Setup) -> Result<Expr, Error> {
         &Integer::ZERO,
         EntryOptions::default(),
     )?;
-    ctx.expand(
+    ctx.force(ctx.expand(
         ctx.power(first, integer(ctx, 3)?)?,
         ExpandOptions::default(),
-    )
+    )?)
 }
 
 /// `func_matrix.subs(dict(zip(funcs, syms)))`.
