@@ -290,3 +290,72 @@ fn r6_a_reflexive_equation_of_an_undefined_side() {
     });
 }
 
+/// The engine's own answers, checked by the operation's checker.
+fn engine_level(ctx: &Ctx<'_>, name: &str, inputs: &[Value]) -> Result<EvidenceLevel, Error> {
+    let output = ctx.call_named(name, inputs)?;
+    let output = match output {
+        Value::Expr(e) => Value::Expr(ctx.force(e)?),
+        other => other,
+    };
+    checked(ctx, name, inputs, output)
+}
+
+#[test]
+fn r2_r3_the_engines_normalized_answers_stay_proved() {
+    with_ctx(|ctx| {
+        let x = symbol(ctx, "x");
+        let y = symbol(ctx, "y");
+        let i = ctx.power(int(ctx, -1), fraction(ctx, 1, 2))?;
+        let pairs = [
+            (
+                times(ctx, fraction(ctx, 1, 2), x),
+                times(ctx, fraction(ctx, 1, 3), x),
+            ),
+            (times(ctx, int(ctx, -2), x), times(ctx, int(ctx, -4), x)),
+            (
+                times(ctx, fraction(ctx, 1, 2), x),
+                times(ctx, times(ctx, i, fraction(ctx, 1, 3)), x),
+            ),
+            (int(ctx, 6), int(ctx, 4)),
+            (
+                add(ctx, &[power(ctx, x, 2), int(ctx, 1)]),
+                add(ctx, &[x, times(ctx, int(ctx, -1), i)]),
+            ),
+            (
+                add(
+                    ctx,
+                    &[power(ctx, x, 2), times(ctx, int(ctx, -1), power(ctx, y, 2))],
+                ),
+                add(
+                    ctx,
+                    &[times(ctx, int(ctx, 3), y), times(ctx, int(ctx, -3), x)],
+                ),
+            ),
+        ];
+        for (a, b) in pairs {
+            assert_eq!(
+                engine_level(ctx, "gcd", &exprs(&[a, b]))?,
+                EvidenceLevel::CedarProved
+            );
+        }
+        let x4_minus_1 = add(ctx, &[power(ctx, x, 4), int(ctx, -1)]);
+        let xy = add(ctx, &[times(ctx, x, y), times(ctx, int(ctx, 2), x)]);
+        for e in [x4_minus_1, xy] {
+            assert_eq!(
+                engine_level(ctx, "factor", &[Value::Expr(e)])?,
+                EvidenceLevel::CedarProved
+            );
+        }
+        let x2_minus_y2 = add(
+            ctx,
+            &[power(ctx, x, 2), times(ctx, int(ctx, -1), power(ctx, y, 2))],
+        );
+        let x_minus_y = add(ctx, &[x, times(ctx, int(ctx, -1), y)]);
+        let quotient = times(ctx, x2_minus_y2, ctx.power(x_minus_y, int(ctx, -1))?);
+        assert_eq!(
+            engine_level(ctx, "cancel", &[Value::Expr(quotient)])?,
+            EvidenceLevel::CedarProved
+        );
+        Ok(())
+    });
+}

@@ -55,6 +55,45 @@ fn cancellations_of_inverted_denominators_are_proved_exactly() {
 }
 
 #[test]
+fn identities_in_function_atoms_do_not_certify_factorization_or_lowest_terms() {
+    with_checked_ctx(|ctx| {
+        for (operation, input) in [
+            ("factor", "sin(x)**2 - 1"),
+            ("cancel", "(sin(x)**2 - 1)/(sin(x)**2 - 2*sin(x) + 1)"),
+        ] {
+            let e = parse(ctx, input);
+            let Value::Expr(result) = ctx.call_named(operation, &[Value::Expr(e)])? else {
+                panic!("{operation} did not return an expression");
+            };
+            assert_eq!(
+                checked(ctx, operation, &[e], result)?,
+                EvidenceLevel::Inconclusive,
+                "{operation}({input})"
+            );
+        }
+        Ok(())
+    });
+    // A cancellation with a constant denominator needs no coprimality
+    // test over function atoms.
+    assert_proved("cancel", "(sin(x)**2 - 1)/(sin(x) - 1)");
+}
+
+#[test]
+fn an_expanded_repeated_multivariate_factor_is_not_a_certified_factorization() {
+    with_checked_ctx(|ctx| {
+        let input = parse(ctx, "(x*y + 1)**2");
+        let repeated = parse(ctx, "x**2*y**2 + 2*x*y + 1");
+        assert_eq!(
+            checked(ctx, "factor", &[input], repeated)?,
+            EvidenceLevel::Inconclusive
+        );
+        Ok(())
+    });
+    // The engine's factored answer keeps the multiplicity as an exponent.
+    assert_proved("factor", "x**2*y**2 + 2*x*y + 1");
+}
+
+#[test]
 fn common_denominators_are_proved_exactly() {
     assert_proved("together", "1/x+1/y");
 }
