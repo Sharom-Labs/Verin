@@ -85,6 +85,7 @@ pub(crate) fn simplify_impl(
         keep_steps: !resumable || ctx.recording(),
         time_budget: options.time_budget,
         memory_budget: options.memory_budget,
+        accepted: value,
     };
     if !options.weights.is_empty() {
         engine.tools.measure.set_weights(&options.weights);
@@ -109,29 +110,45 @@ pub(crate) fn simplify_impl(
     } else {
         value
     };
-    let mut current = engine.passes(start, resumable)?;
-    while options.strategy != Strategy::Passes && !engine.report.budget_exhausted {
-        let winner = engine.explore(value, current, options.strategy)?;
-        if options.strategy != Strategy::Portfolio || winner == current {
-            current = winner;
-            break;
+    engine.accepted = start;
+    let attempt = (|| {
+        let mut current = engine.passes(start, resumable)?;
+        while options.strategy != Strategy::Passes && !engine.report.budget_exhausted {
+            let winner = engine.explore(value, current, options.strategy)?;
+            if options.strategy != Strategy::Portfolio || winner == current {
+                current = winner;
+                break;
+            }
+            // A beam win can expose a cheap pass. Close under both phases before
+            // declaring a fixed point, without resetting the caller's budget.
+            current = engine.passes(winner, false)?;
         }
-        // A beam win can expose a cheap pass. Close under both phases before
-        // declaring a fixed point, without resetting the caller's budget.
-        current = engine.passes(winner, false)?;
-    }
-    if !options.custom.is_empty() && !engine.report.budget_exhausted {
+        if !options.custom.is_empty() && !engine.report.budget_exhausted {
+            ctx.check()?;
+            current = engine.apply_custom(current, &options.custom, options.checked)?;
+            if options.checked {
+                engine.accepted = current;
+            }
+        }
         ctx.check()?;
-        current = engine.apply_custom(current, &options.custom, options.checked)?;
-    }
-    ctx.check()?;
-    let result = if current == value {
-        e
-    } else if guards.is_empty() {
-        current
-    } else {
-        ctx.guarded(current, guards)?
-    };
+        if current == value {
+            Ok(e)
+        } else if guards.is_empty() {
+            Ok(current)
+        } else {
+            ctx.guarded(current, guards)
+        }
+    })();
+    let result = attempt.map_err(|error| {
+        if !resumable || engine.accepted == value {
+            return error;
+        }
+        verin_incomplete::publish_partial(ctx, error, |ctx, reason| {
+            let best = ctx.guarded(engine.accepted, guards)?;
+            let part = verin_incomplete::build(ctx, reason, "simplify", &[best])?;
+            Ok((part, part))
+        })
+    })?;
     engine.report.elapsed = elapsed();
     Ok((result, engine.report))
 }
@@ -168,6 +185,8 @@ struct Engine<'c, 'w, 'o> {
     keep_steps: bool,
     time_budget: Option<Duration>,
     memory_budget: Option<u64>,
+    /// The last accepted whole form, never a speculative expansion.
+    accepted: Expr,
 }
 
 impl Engine<'_, '_, '_> {
@@ -187,6 +206,7 @@ impl Engine<'_, '_, '_> {
             }
             current = next;
             current_size = next_size;
+            self.accepted = current;
             if self.report.budget_exhausted {
                 return Ok(current);
             }

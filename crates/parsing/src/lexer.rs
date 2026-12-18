@@ -96,6 +96,8 @@ impl Lexer<'_> {
             '[' => Kind::OpenBracket,
             ']' => Kind::CloseBracket,
             ',' => Kind::Comma,
+            '.' => Kind::Dot,
+            '"' => return self.quoted(start),
             '=' => match self.peek(0) {
                 Some('=') => {
                     return Err(self.source.error(
@@ -147,6 +149,43 @@ impl Lexer<'_> {
             _ => return self.special(c, start),
         };
         Ok(simple)
+    }
+
+    fn quoted(&mut self, start: usize) -> Result<Kind, Error> {
+        let mut text = String::new();
+        let invalid = |end| {
+            self.source
+                .error(start, end, "expected quoted text with valid escapes")
+        };
+        loop {
+            let c = self.peek(0).ok_or_else(|| invalid(self.position))?;
+            self.position += 1;
+            match c {
+                '"' => return Ok(Kind::Text(text)),
+                '\\' => {
+                    let escape = self.peek(0).ok_or_else(|| invalid(self.position))?;
+                    self.position += 1;
+                    text.push(match escape {
+                        '"' | '\\' => escape,
+                        'n' => '\n',
+                        'u' => {
+                            let mut code = 0;
+                            for _ in 0..4 {
+                                let digit = self
+                                    .peek(0)
+                                    .and_then(|c| c.to_digit(16))
+                                    .ok_or_else(|| invalid(self.position))?;
+                                self.position += 1;
+                                code = code * 16 + digit;
+                            }
+                            char::from_u32(code).ok_or_else(|| invalid(self.position))?
+                        }
+                        _ => return Err(invalid(self.position)),
+                    });
+                }
+                c => text.push(c),
+            }
+        }
     }
 
     /// A non-ASCII character, through the table.

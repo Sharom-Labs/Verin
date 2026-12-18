@@ -28,8 +28,10 @@ Rust `ctx.simplify(e, SimplifyOptions { .. })`, C and Python generated).
   budget is not accepted. With no caller limit, simplify runs to its
   strategy's own stopping rule; there is no default work, time, or memory
   cap. An explicit operation budget returns the best result reached as an
-  incomplete answer (`is_complete()` is false), with a time or memory
-  reason. The existing report still exposes the best form and says
+  incomplete answer (`is_complete()` is false). It prints as
+  `incomplete("time limit", simplify(best))` or the corresponding
+  `"memory limit"` marker, and can be evaluated to continue. The existing
+  report still exposes the best form and says
   `budget_exhausted`. The memory budget is checked
   at simplification checkpoints, not on each allocation. Workspace
   limits and cancellation still flow through the existing run context.

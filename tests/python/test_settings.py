@@ -117,3 +117,87 @@ def test_invalid_values_raise():
         settings(threads=True)
     with pytest.raises(TypeError):
         settings(precision=10)
+
+
+@pytest.mark.parametrize("power", [12, 20, 40])
+def test_stopped_factor_prints_and_round_trips_as_an_inert_invocation(power, capsys):
+    x = Expression.parse("x")
+    source = x**power - 1
+    stopped = source.factor(budget=timedelta(0))
+    expected = f'incomplete("time limit", factor({source}))'
+    assert str(stopped) == expected
+    stopped.print()
+    assert capsys.readouterr().out == expected + "\n"
+    assert Expression.parse(expected) == stopped
+    assert eval(repr(stopped), {"Expression": Expression}) == stopped
+    assert_time_limit(stopped)
+    assert str(stopped) in repr(stopped).replace(r'\"', '"')
+    assert stopped.incomplete_parts()[0].hint not in repr(stopped)
+    with settings(time_limit=1):
+        assert stopped.evaluate() == source.factor()
+
+
+def test_the_scoped_timeout_prints_a_reason_before_the_factor_call(capsys):
+    x = Expression.parse("x")
+    polynomial = x**40 - 1
+    with settings(time_limit=0.000001):
+        stopped = polynomial.factor()
+    stopped.print()
+    assert capsys.readouterr().out == 'incomplete("time limit", factor(x⁴⁰ - 1))\n'
+    assert_time_limit(stopped)
+
+
+def test_stopped_integration_formats_the_method_as_text_not_an_integer():
+    x = Expression.parse("x")
+    source = Expression.parse("exp(x^2)")
+    for method, spelling in [("auto", ""), ("power_rule", ', "power_rule"')]:
+        stopped = source.integrate(x, method=method, budget=timedelta(0))
+        assert str(stopped) == f'incomplete("time limit", integral({source}, x{spelling}))'
+        assert eval(repr(stopped), {"Expression": Expression}) == stopped
+        assert_time_limit(stopped)
+
+
+def test_incomplete_reason_spelling_is_exact_and_the_head_is_inert():
+    stopped = Expression.parse('incomplete("interrupted", _exp(x))')
+    assert str(stopped) == 'incomplete("interrupted", _exp(x))'
+    assert not stopped.is_complete()
+    assert stopped.incomplete_parts()[0].reason == "interrupted"
+    assert eval(repr(stopped), {"Expression": Expression}) == stopped
+    with pytest.raises(UnknownName, match="time limit") as error:
+        Expression.parse('incomplete("time lmit", factor(x))')
+    assert error.value.suggestions == ["time limit"]
+
+
+@pytest.mark.slow
+@pytest.mark.parametrize("operation", ["factor", "integrate"])
+def test_a_resource_stop_keeps_earned_work_and_continues_only_the_remainder(operation):
+    x = Expression.parse("x")
+    if operation == "factor":
+        source = x**41 - x
+        run = source.factor
+        expected_part = 'incomplete("time limit", factor(x⁴⁰ - 1))'
+        expected = f"x·{expected_part}"
+    else:
+        source = Expression.parse("1 + x^3 + exp(x)*x^7 + 1/(x^5 + 1)")
+
+        def run(**kwargs):
+            return source.integrate(x, **kwargs)
+
+        expected_part = 'incomplete("time limit", integral(exp(x)·x⁷ + 1/(x⁵ + 1), x))'
+        expected = f"x⁴/4 + x + {expected_part}"
+    # Catch the window after cheap progress and before the expensive tail.
+    # Try several deadlines rather than pin a platform's absolute timings.
+    for us in [100, 175, 300, 550, 900, 1500, 2500]:
+        stopped = run(budget=timedelta(microseconds=us))
+        if str(stopped) == expected:
+            break
+    else:
+        pytest.fail(f"expected a stopped result with completed pieces; last result: {stopped}")
+    (part,) = stopped.incomplete_parts()
+    assert str(part.part) == expected_part
+    assert part.reason == "time_limit"
+    restored = eval(repr(stopped), {"Expression": Expression, "x": x})
+    assert restored == stopped
+    with settings(time_limit=1):
+        continued = restored.evaluate()
+    assert continued == run().evaluate()

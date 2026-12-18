@@ -20,12 +20,13 @@ use crate::guards::removed_definedness;
 use crate::ring::{IntegerPolynomial, primitive_form, to_rational};
 
 pub(crate) fn factor_operation(ctx: &Ctx<'_>, arguments: &[Value]) -> Result<Value, Error> {
+    let original = super::one_expression("factor", arguments)?;
     guarded_operation(ctx, "factor", "factorization", arguments, |value| {
-        factor(ctx, value)
+        factor(ctx, value, original == value)
     })
 }
 
-pub(crate) fn factor(ctx: &Ctx<'_>, e: Expr) -> Result<(Expr, Vec<Expr>), Error> {
+fn factor(ctx: &Ctx<'_>, e: Expr, unguarded: bool) -> Result<(Expr, Vec<Expr>), Error> {
     let generators = Generators::of(ctx, &[e], Mode::Fraction)?;
     let fraction = to_fraction(ctx, &generators, e)?;
     let (numerator_content, numerator) = primitive_form(ctx, &fraction.numerator)?;
@@ -41,7 +42,16 @@ pub(crate) fn factor(ctx: &Ctx<'_>, e: Expr) -> Result<(Expr, Vec<Expr>), Error>
         return Ok((ctx.integer(Integer::ZERO)?, guards));
     }
     let (denominator_content, denominator) = primitive_form(ctx, &fraction.denominator)?;
-    let (numerator_unit, numerator_factors) = factor_polynomial(ctx, &numerator)?;
+    let (numerator_unit, numerator_factors) = if unguarded
+        && ctx.run().limits().time_limit.is_some()
+        && fraction.nonzero.is_empty()
+        && denominator.total_degree() == Some(0)
+        && denominator_content == Rational::ONE
+    {
+        factor_with_progress(ctx, &generators, &numerator, &numerator_content)?
+    } else {
+        factor_polynomial(ctx, &numerator)?
+    };
     let (denominator_unit, denominator_factors) = factor_polynomial(ctx, &denominator)?;
     let run = ctx.run();
     let scale = numerator_content
@@ -78,6 +88,46 @@ pub(crate) fn factor(ctx: &Ctx<'_>, e: Expr) -> Result<(Expr, Vec<Expr>), Error>
     Ok((product(ctx, &parts)?, guards))
 }
 
+fn factor_with_progress(
+    ctx: &Ctx<'_>,
+    generators: &Generators,
+    polynomial: &IntegerPolynomial,
+    content: &Rational,
+) -> Result<(Integer, Vec<(IntegerPolynomial, u32)>), Error> {
+    let mut factors = Vec::new();
+    let mut remaining = None;
+    let result = polynomial.factor_with_progress(
+        ctx.run(),
+        Some(&mut |factor, rest| {
+            factors.push(factor);
+            remaining = Some(rest);
+        }),
+    );
+    match result {
+        Ok(factorization) => Ok(factors_of(factorization)),
+        Err(error) => {
+            let error = from_polynomial(error);
+            let Some(remaining) = remaining else {
+                return Err(error);
+            };
+            Err(verin_incomplete::publish_partial(
+                ctx,
+                error,
+                |ctx, reason| {
+                    let mut parts = vec![ctx.rational(content.clone())?];
+                    for factor in &factors {
+                        parts.push(factor_power(ctx, generators, factor, 1)?);
+                    }
+                    let remainder = factor_power(ctx, generators, &remaining, 1)?;
+                    let part = verin_incomplete::build(ctx, reason, "factor", &[remainder])?;
+                    parts.push(part);
+                    Ok((product(ctx, &parts)?, part))
+                },
+            ))
+        }
+    }
+}
+
 fn factor_power(
     ctx: &Ctx<'_>,
     generators: &Generators,
@@ -98,10 +148,16 @@ pub(crate) fn factor_polynomial(
     polynomial: &IntegerPolynomial,
 ) -> Result<(Integer, Vec<(IntegerPolynomial, u32)>), Error> {
     let factorization = polynomial.factor(ctx.run()).map_err(from_polynomial)?;
+    Ok(factors_of(factorization))
+}
+
+fn factors_of(
+    factorization: verin_polynomials::MultivariateIntegerFactorization,
+) -> (Integer, Vec<(IntegerPolynomial, u32)>) {
     let factors = factorization
         .factors
         .into_iter()
         .map(|(factor, multiplicity)| (factor, u32::try_from(multiplicity).unwrap_or(u32::MAX)))
         .collect();
-    Ok((factorization.content, factors))
+    (factorization.content, factors)
 }

@@ -85,10 +85,19 @@ fn visit(
                             "memory_limit",
                             "Try the call again with a larger memory budget or scope memory limit.",
                         ),
+                        PropertyValue::Text(reason) if reason == "interrupted" => (
+                            "interrupted",
+                            "Try the call again when it can run to completion.",
+                        ),
                         _ => (NO_METHOD, NO_METHOD_HINT),
                     };
                     if incomplete(e, reason, hint).is_break() {
                         return Ok(ControlFlow::Break(()));
+                    }
+                    // A resource marker owns its diagnostic inputs, which
+                    // may themselves describe work that never started.
+                    if reason != NO_METHOD {
+                        continue;
                     }
                 }
                 stack.extend(arguments.iter().rev().copied());

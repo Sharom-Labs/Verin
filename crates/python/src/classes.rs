@@ -101,26 +101,6 @@ macro_rules! lazy_class {
                     .call1((iterator,))
                     .map(Bound::unbind)
             }
-
-            /// Computes this deferred value and returns its result.
-            fn evaluate(slf: &Bound<'_, Self>, py: Python<'_>) -> PyResult<Py<PyAny>> {
-                let expression = slf.cast::<Expression>()?.get();
-                let handle = expression.handle;
-                crate::engine::run_expression(py, &expression.workspace, move |ctx| {
-                    let outcome = verin::run_intrinsic(
-                        ctx,
-                        "evaluate",
-                        &[verin::Value::Expr(handle)],
-                        Default::default(),
-                        |ctx| ctx.force_tree(handle).map(verin::Value::Expr),
-                    )?;
-                    match outcome {
-                        verin::CallOutcome::Value(verin::Value::Expr(e))
-                        | verin::CallOutcome::Incomplete(e) => Ok(e),
-                        _ => unreachable!("evaluation always returns an expression"),
-                    }
-                })
-            }
         }
     };
 }
@@ -368,6 +348,19 @@ fn class_of(ctx: &Ctx<'_>, e: Expr, node: NodeKind) -> Result<Kind, Error> {
         }
         NodeKind::Call(function) if Some(function) == no_limit_head() => Kind::NoLimit,
         NodeKind::Call(function) if Some(function) == rule_head() => Kind::Rule,
+        NodeKind::Call(function)
+            if ctx
+                .registry()
+                .property_key("unevaluated_operation")
+                .is_some_and(|key| {
+                    matches!(
+                        ctx.property(function, key),
+                        Some(verin::PropertyValue::Text(_))
+                    )
+                }) =>
+        {
+            Kind::Expression
+        }
         NodeKind::Call(function) => match ctx
             .registry()
             .function_descriptor(function)

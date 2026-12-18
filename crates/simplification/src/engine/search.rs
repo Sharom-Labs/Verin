@@ -647,6 +647,9 @@ impl Engine<'_, '_, '_> {
         let cost = self.tools.size(candidate)?;
         let checked = self.check_candidate(baseline, candidate)?;
         let wins = checked && cost < self.tools.size(best)?;
+        if wins {
+            self.accepted = candidate;
+        }
         if let Some(started) = started {
             let elapsed = ctx.run().clock().elapsed().saturating_sub(started);
             self.report.trace.push(ReportStep {

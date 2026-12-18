@@ -18,6 +18,11 @@ def test_exhausted_budget_returns_the_best_form_so_far(budget, reason, strategy)
     report = expression.simplify.report(budget=budget, strategy=strategy)
     assert report.result == expression and report.budget_exhausted
     best = expression.simplify(budget=budget, strategy=strategy)
+    label = reason.replace("_", " ")
+    assert str(best) == f'incomplete("{label}", simplify({expression}))'
+    assert eval(repr(best), {"Expression": Expression}) == best
+    assert best.evaluate() == Integer(1)
+    assert best.simplify(budget=timedelta(seconds=1)) == Integer(1)
     for result in [best, expression.simplify.lazy(budget=budget, strategy=strategy)]:
         assert not result.is_complete()
         (part,) = result.incomplete_parts()

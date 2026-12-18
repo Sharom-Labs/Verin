@@ -2,29 +2,13 @@
 //! describes the original invocation without evaluating any of its inputs.
 
 use verin_kernel::{
-    BuiltinFunction, Ctx, Decorations, Error, ErrorKind, Expr, FunctionDescriptor, FunctionId,
-    FunctionProperties, Integer, PropertyValue, RegistrationError, RegistryBuilder, SymbolOptions,
-    Truth, Value,
+    BuiltinFunction, Ctx, Error, ErrorKind, Expr, Integer, PropertyValue, RegistrationError,
+    RegistryBuilder, Truth, Value,
 };
 
+pub(crate) use verin_incomplete::Reason as Resource;
 const TIME: &str = "time_limit";
 const MEMORY: &str = "memory_limit";
-const UNCOMPUTED: &str = "uncomputed";
-
-#[derive(Clone, Copy)]
-pub(crate) enum Resource {
-    Time,
-    Memory,
-}
-
-impl Resource {
-    fn reason(self) -> &'static str {
-        match self {
-            Self::Time => TIME,
-            Self::Memory => MEMORY,
-        }
-    }
-}
 
 /// Registers the inert expression heads used by the shared dispatch path.
 #[doc(hidden)]
@@ -34,7 +18,6 @@ pub fn register_incomplete_calls(builder: &mut RegistryBuilder) -> Result<(), Re
         "simplify",
         "call again with a larger limit to continue simplifying",
     )?;
-    let key = builder.property_key("unevaluated_operation");
     builder.fact_slot(verin_kernel::FactSlotDescriptor {
         name: crate::call_budget::BUDGET_SOURCE.into(),
         hook: |_, _| Ok(None),
@@ -43,31 +26,7 @@ pub fn register_incomplete_calls(builder: &mut RegistryBuilder) -> Result<(), Re
         crate::call_budget::RESUME_BUDGETED,
         crate::call_budget::pending_body,
     )?;
-    for resource in [Resource::Time, Resource::Memory] {
-        let head = register_head(builder, resource.reason(), Some(1))?;
-        builder.function_property(head, key, PropertyValue::Text(resource.reason().into()))?;
-    }
-    register_head(builder, UNCOMPUTED, None)?;
-    Ok(())
-}
-
-fn register_head(
-    builder: &mut RegistryBuilder,
-    name: &str,
-    arity: Option<u32>,
-) -> Result<FunctionId, RegistrationError> {
-    builder.function(FunctionDescriptor {
-        name: name.into(),
-        decorations: Decorations::default(),
-        arity,
-        properties: FunctionProperties {
-            holds_arguments: true,
-            keeps_argument_guards: true,
-            ..FunctionProperties::default()
-        },
-        construct: None,
-        facts: None,
-    })
+    verin_incomplete::register(builder)
 }
 
 pub(crate) fn interrupted_call(
@@ -76,38 +35,16 @@ pub(crate) fn interrupted_call(
     arguments: &[Value],
     resource: Resource,
 ) -> Result<Expr, Error> {
-    fn lookup(ctx: &Ctx<'_>, name: &str) -> Result<FunctionId, Error> {
-        ctx.registry().function(name).ok_or_else(|| {
-            Error::new(
-                ErrorKind::Internal,
-                format!("missing inert call head `{name}`"),
-            )
-        })
-    }
-    let mut inputs = Vec::with_capacity(arguments.len());
-    for argument in arguments {
-        inputs.push(input(ctx, argument)?);
-    }
-    let call = diagnostic_call(ctx, name, inputs)?;
-    ctx.construct(lookup(ctx, resource.reason())?, &[call])
-}
-
-/// A held identifier distinguishes the operation without registering a new
-/// expression head for every declaration. It is never dispatched.
-fn diagnostic_call(ctx: &Ctx<'_>, name: &str, inputs: Vec<Expr>) -> Result<Expr, Error> {
-    let name = format!("uncomputed_{}", name.replace('_', "__").replace('.', "_"));
-    let name = match ctx.existing_symbol(&name, &Decorations::default()) {
-        Some(symbol) => symbol,
-        None => ctx.symbol(&name, SymbolOptions::default())?,
+    let arguments = if name == "simplify" {
+        &arguments[..arguments.len().min(1)]
+    } else {
+        arguments
     };
-    let head = ctx
-        .registry()
-        .function(UNCOMPUTED)
-        .ok_or_else(|| Error::new(ErrorKind::Internal, "missing inert call head `uncomputed`"))?;
-    let mut args = Vec::with_capacity(inputs.len() + 1);
-    args.push(name);
-    args.extend(inputs);
-    ctx.construct(head, &args)
+    let inputs = arguments
+        .iter()
+        .map(|value| input(ctx, value))
+        .collect::<Result<Vec<_>, _>>()?;
+    verin_incomplete::build(ctx, resource, name, &inputs)
 }
 
 /// A diagnostic is data, not another observation of the stopped plan.
@@ -122,10 +59,15 @@ fn describe_pending(ctx: &Ctx<'_>, e: Expr, remaining: &mut usize) -> Result<Exp
         return Ok(e);
     }
     if let Some(id) = ctx.pending_operation(crate::pending_budget_source(ctx, e)?)? {
-        return diagnostic_call(ctx, ctx.registry().operation_name(id), Vec::new());
+        return verin_incomplete::build(
+            ctx,
+            Resource::Interrupted,
+            ctx.registry().operation_name(id),
+            &[],
+        );
     }
     if *remaining == 0 {
-        return diagnostic_call(ctx, "expression", Vec::new());
+        return verin_incomplete::build(ctx, Resource::Interrupted, "expression", &[]);
     }
     *remaining -= 1;
     let (name, children) = match ctx.view(e)? {
@@ -157,8 +99,8 @@ fn describe_pending(ctx: &Ctx<'_>, e: Expr, remaining: &mut usize) -> Result<Exp
     let children = children
         .into_iter()
         .map(|e| describe_pending(ctx, e, remaining))
-        .collect::<Result<_, _>>()?;
-    diagnostic_call(ctx, name, children)
+        .collect::<Result<Vec<_>, _>>()?;
+    verin_incomplete::build(ctx, Resource::Interrupted, name, &children)
 }
 
 fn input(ctx: &Ctx<'_>, value: &Value) -> Result<Expr, Error> {
@@ -167,20 +109,7 @@ fn input(ctx: &Ctx<'_>, value: &Value) -> Result<Expr, Error> {
     match value {
         Value::Expr(expression) => input_expression(ctx, *expression),
         Value::Integer(value) => ctx.integer(value.clone()),
-        Value::Text(text) => {
-            // There is no text leaf. Preserve the UTF-8 bytes in one exact
-            // integer, with a high sentinel to preserve trailing zero bytes.
-            let bytes: Vec<_> = text.bytes().chain([1]).collect();
-            let limbs = bytes
-                .chunks(8)
-                .map(|chunk| {
-                    let mut limb = [0; 8];
-                    limb[..chunk.len()].copy_from_slice(chunk);
-                    u64::from_le_bytes(limb)
-                })
-                .collect();
-            ctx.integer(Integer::from_sign_and_limbs(false, limbs))
-        }
+        Value::Text(text) => verin_incomplete::text(ctx, text),
         Value::Bool(value) => number(i64::from(*value)),
         Value::Truth(Truth::True) => number(1),
         Value::Truth(Truth::False) => number(0),

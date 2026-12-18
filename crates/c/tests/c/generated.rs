@@ -196,6 +196,12 @@ fn simplify_time_and_memory_budgets_return_an_incomplete_best_form() {
                 verin_simplify(session.ctx, input, &options, &mut result),
                 OK
             );
+            let marker = if key == c"time" {
+                r#"incomplete("time limit", simplify(sin(x)^2 + cos(x)^2))"#
+            } else {
+                r#"incomplete("memory limit", simplify(sin(x)^2 + cos(x)^2))"#
+            };
+            assert_eq!(result, session.parse(marker));
             let (mut complete, mut resumed) = (true, 0);
             assert_eq!(
                 verin_is_complete(session.ctx, result, std::ptr::null(), &mut complete),
@@ -206,6 +212,8 @@ fn simplify_time_and_memory_budgets_return_an_incomplete_best_form() {
                 verin_simplify(session.ctx, result, std::ptr::null(), &mut resumed),
                 OK
             );
+            assert_eq!(resumed, session.integer(1));
+            assert_eq!(verin_evaluate(session.ctx, result, &mut resumed), OK);
             assert_eq!(resumed, session.integer(1));
             for value in [name, pair, budget] {
                 verin_value_free(value);

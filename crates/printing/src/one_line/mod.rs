@@ -16,6 +16,14 @@ use crate::structure::{
 use crate::units;
 
 pub(crate) fn write(ctx: &Ctx<'_>, e: Expr, out: &mut String) -> Result<(), Error> {
+    write_form(ctx, e, out, false)
+}
+
+pub(crate) fn write_reconstruction(ctx: &Ctx<'_>, e: Expr, out: &mut String) -> Result<(), Error> {
+    write_form(ctx, e, out, true)
+}
+
+fn write_form(ctx: &Ctx<'_>, e: Expr, out: &mut String, reconstruct: bool) -> Result<(), Error> {
     Printer {
         ctx,
         out,
@@ -23,6 +31,7 @@ pub(crate) fn write(ctx: &Ctx<'_>, e: Expr, out: &mut String) -> Result<(), Erro
         units: units::anywhere(ctx, e)?,
         in_units: false,
         series_head: None,
+        reconstruct,
     }
     .expression(e, level::GUARD)
 }
@@ -37,6 +46,7 @@ struct Printer<'c, 'w> {
     in_units: bool,
     /// The series head's identifier, looked up once per print.
     series_head: Option<Option<FunctionId>>,
+    reconstruct: bool,
 }
 
 /// `√`, `∛`, `∜` for exponents 1/2, 1/3, 1/4.
@@ -73,7 +83,7 @@ fn imaginary_unit_registered(ctx: &Ctx<'_>) -> bool {
 impl<'w> Printer<'_, 'w> {
     /// Prints `e`, in parentheses if it binds more loosely than `required`.
     fn expression(&mut self, e: Expr, required: u8) -> Result<(), Error> {
-        let (e, view) = resolve(self.ctx, e, true)?;
+        let (e, view) = resolve(self.ctx, e, !self.reconstruct)?;
         if self.level(&view)? < required {
             self.out.push('(');
             self.node(e, view)?;
@@ -221,6 +231,30 @@ impl<'w> Printer<'_, 'w> {
     }
 
     fn call(&mut self, e: Expr, function: FunctionId, arguments: &'w [Expr]) -> Result<(), Error> {
+        if let Some(invocation) = verin_incomplete::view(self.ctx, e, function, arguments)? {
+            use crate::code::name::write_string;
+            self.out.push_str("incomplete(");
+            write_string(invocation.reason.label(), self.out);
+            self.out.push_str(", ");
+            self.out.push_str(invocation.display_name());
+            self.out.push('(');
+            for index in 0..invocation.display_len(self.ctx)? {
+                if index != 0 {
+                    self.out.push_str(", ");
+                }
+                if let Some(text) = invocation.input_text(self.ctx, index)? {
+                    write_string(&text, self.out);
+                } else {
+                    self.expression(invocation.inputs[index], level::GUARD)?;
+                }
+            }
+            self.out.push_str("))");
+            return Ok(());
+        }
+        if let Some(text) = verin_incomplete::read_text(self.ctx, e)? {
+            crate::code::name::write_string(&text, self.out);
+            return Ok(());
+        }
         if self.units
             && let Some(units::Display { coefficient, .. }) = units::display(self.ctx, e)?
         {
