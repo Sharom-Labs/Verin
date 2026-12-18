@@ -49,9 +49,8 @@ pub const OPERATIONS: &[Operation] = &[
         result: Type::Float,
         lazy: LazyForm::No,
         cacheable: false,
-        claim: Claim::Kind {
-            kind: "correctly_rounded",
-            statement: "The result is `value` rounded once to the requested precision under the current rounding mode.",
+        claim: Claim::None {
+            reason: "Rounding computes a new numerical value rather than proving an exact equality.",
         },
         certificate: GUARANTEE,
         documentation: "Rounds a closed real value once, at the requested precision and in the current rounding mode.",
@@ -68,9 +67,8 @@ pub const OPERATIONS: &[Operation] = &[
         result: Type::Approximation,
         lazy: LazyForm::No,
         cacheable: false,
-        claim: Claim::Kind {
-            kind: "guaranteed_enclosure",
-            statement: "The result's enclosure contains `expression` and suffices for the requested precision.",
+        claim: Claim::None {
+            reason: "The enclosure carries a numerical guarantee, not a formal claim.",
         },
         certificate: GUARANTEE,
         documentation: "Computes an approximation with guaranteed digits, independent of the rounding setting.",

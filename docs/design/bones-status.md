@@ -66,8 +66,7 @@ proof that the behavior has an independent C test.
    approved.
 3. **Larger foundations.** Predicate decisions and targeted assumptions;
    a unified bounded/steppable/resumable computation and evidence surface;
-   API for exact numeric literals, rounded `Float` and guaranteed
-   `Approximation`; public polynomial-ring/indeterminate semantics and
+   public polynomial-ring/indeterminate semantics and
    matrix symbols/default-deferred shortcuts. The engines already have
    relevant parts, but implementing the full contracts is not a binding fix.
 4. **Algorithms and proof coverage.** Keep the existing Lean gate green; do

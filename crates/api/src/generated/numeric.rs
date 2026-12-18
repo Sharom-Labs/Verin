@@ -98,7 +98,7 @@ pub trait NumericOperations {
     ///
     /// - `value`: A closed real value.
     ///
-    /// Claim (`correctly_rounded`): The result is `value` rounded once to the requested precision under the current rounding mode.
+    /// No claim: Rounding computes a new numerical value rather than proving an exact equality.
     /// No certificate: A numerical guarantee is not a formal proof certificate.
     fn float(&self, value: Expr, options: FloatOptions) -> Result<Expr, Error>;
 
@@ -106,7 +106,7 @@ pub trait NumericOperations {
     ///
     /// - `expression`: A closed real expression.
     ///
-    /// Claim (`guaranteed_enclosure`): The result's enclosure contains `expression` and suffices for the requested precision.
+    /// No claim: The enclosure carries a numerical guarantee, not a formal claim.
     /// No certificate: A numerical guarantee is not a formal proof certificate.
     fn numeric(&self, expression: Expr, options: NumericOptions) -> Result<Expr, Error>;
 

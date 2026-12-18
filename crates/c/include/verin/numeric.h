@@ -27,7 +27,7 @@ verin_status verin_exact(verin_context* ctx, const char* text, size_t text_lengt
  * float: Rounds a closed real value once, at the requested precision and in the current rounding mode.
  *   value (expression): A closed real value.
  * Result (float): an expression.
- * Claim (correctly_rounded): The result is `value` rounded once to the requested precision under the current rounding mode.
+ * No claim: Rounding computes a new numerical value rather than proving an exact equality.
  * No certificate: A numerical guarantee is not a formal proof certificate.
  */
 typedef struct verin_float_options {
@@ -42,7 +42,7 @@ verin_status verin_float(verin_context* ctx, verin_expression value, const verin
  * numeric: Computes an approximation with guaranteed digits, independent of the rounding setting.
  *   expression (expression): A closed real expression.
  * Result (approximation): an expression.
- * Claim (guaranteed_enclosure): The result's enclosure contains `expression` and suffices for the requested precision.
+ * No claim: The enclosure carries a numerical guarantee, not a formal claim.
  * No certificate: A numerical guarantee is not a formal proof certificate.
  */
 typedef struct verin_numeric_options {

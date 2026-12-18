@@ -40,8 +40,9 @@ such as `exp(0)` are recognized first.
   straight into exact rationals. Bare decimals are still not expression
   syntax; a Python `float` is not an exact literal.
 - `Float(value, bits=…)` (or `digits=…`) stores a binary dyadic and its
-  precision. Explicit `digits` selects $\lceil n\log_2(10)\rceil$ bits. Arithmetic on rounded operands uses
-  the active precision and rounding. Exact operands are not first rounded
+  precision. Explicit `digits` selects $\lceil n\log_2(10)\rceil$ bits.
+  Arithmetic on rounded operands uses the active precision and rounding.
+  Exact operands are not first rounded
   to that precision. A closed elementary call refines its guaranteed
   enclosure until both endpoints round to the same value, or declines.
 - `value.numeric(bits=…)` (or `digits=…`) returns an `Approximation` of

@@ -97,3 +97,12 @@ def test_binary_midpoints_round_in_the_requested_direction(whole, mode):
     b = Float(Rational(1 if whole > 0 else -1, 8), bits=5)
     with settings(bits=3, rounding=mode):
         assert a + b == Float(Rational(expected, 4))
+
+
+def test_arithmetic_identity_still_uses_current_precision():
+    from verin import Expression, Float, settings
+
+    value = Float(Rational(17, 16), bits=5)
+    with settings(bits=3):
+        assert value + 0 == Float(1)
+        assert Expression.parse(f"{value} + 0") == Float(1)

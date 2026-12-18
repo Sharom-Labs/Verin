@@ -532,7 +532,7 @@ impl<'w> Parser<'_, 'w, '_> {
         }
         match terms.as_slice() {
             [only] => Ok(*only),
-            _ => self.construct(BuiltinFunction::Add, &terms),
+            _ => self.finish_arithmetic(BuiltinFunction::Add, "add", &terms),
         }
     }
 
@@ -600,8 +600,25 @@ impl<'w> Parser<'_, 'w, '_> {
         }
         match factors.as_slice() {
             [only] => Ok(*only),
-            _ => self.construct(BuiltinFunction::Multiply, &factors),
+            _ => self.finish_arithmetic(BuiltinFunction::Multiply, "multiply", &factors),
         }
+    }
+
+    fn finish_arithmetic(
+        &self,
+        combine: BuiltinFunction,
+        operation: &'static str,
+        arguments: &[Expr],
+    ) -> Result<Expr, Error> {
+        // A symbolic identity (such as +0) still performs a numerical
+        // rounding when one of its operands is a Float.
+        if !self.hold
+            && let Some(value) =
+                verin_core_functions::rounded_arithmetic(self.ctx, operation, arguments)?
+        {
+            return Ok(value);
+        }
+        self.construct(combine, arguments)
     }
 
     /// Subtraction and division must not round the negated term or
