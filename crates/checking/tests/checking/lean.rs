@@ -50,7 +50,7 @@ fn certified(
 }
 
 fn expand(ctx: &Ctx<'_>, e: Expr) -> Result<Expr, Error> {
-    ctx.expand(e, ExpandOptions::default())
+    ctx.force(ctx.expand(e, ExpandOptions::default())?)
 }
 
 fn together(ctx: &Ctx<'_>, e: Expr) -> Result<Expr, Error> {

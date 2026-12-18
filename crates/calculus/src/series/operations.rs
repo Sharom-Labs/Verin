@@ -246,6 +246,9 @@ pub(crate) fn coefficient_of_operation(ctx: &Ctx<'_>, arguments: &[Value]) -> Re
             "coefficient_of takes a series expansion and a power",
         ));
     };
+    if let Some(p) = verin_algebra::compact(ctx, *series)? {
+        return verin_algebra::polynomial_coefficient(ctx, p, *power).map(Value::Expr);
+    }
     if matches!(ctx.view(*series)?, NodeView::Pending(_))
         && let Some(coefficient) = infinite::coefficient(ctx, *series, *power)?
     {

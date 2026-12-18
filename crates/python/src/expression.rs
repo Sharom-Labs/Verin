@@ -94,6 +94,7 @@ fn apply_arithmetic(
         };
         return Ok((value, ctx.node_kind(value)?));
     }
+    let (a, b) = (ctx.force(a)?, ctx.force(b)?);
     if let Some(value) = verin::rounded_binary(ctx, operation, a, b)? {
         return Ok((value, ctx.node_kind(value)?));
     }

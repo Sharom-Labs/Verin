@@ -403,6 +403,8 @@ pub trait AlgebraOperations {
     ///
     /// Claim (`equivalence`): The result equals `expression` wherever `expression` is defined, and is undefined (by its guards) wherever `expression` is.
     /// Certificate: `expansion`, checked by `polynomial_identity`.
+    ///
+    /// Deferred: returns a pending value, computed when observed.
     fn expand(&self, expression: Expr, options: ExpandOptions) -> Result<Expr, Error>;
 
     /// Returns this expression as a product of powers of polynomials over the rationals.
@@ -568,8 +570,7 @@ macro_rules! methods { () => {
 
     fn expand(&self, expression: Expr, options: ExpandOptions) -> Result<Expr, Error> {
         let ExpandOptions {} = options;
-        let result = self.call(EXPAND.resolve(self)?, &[Value::Expr(expression)])?;
-        into_expression("expand", result)
+        lazy_call(self, &EXPAND, vec![Value::Expr(expression)])
     }
 
     fn factor(&self, expression: Expr, options: FactorOptions) -> Result<Expr, Error> {

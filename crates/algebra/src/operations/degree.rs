@@ -24,7 +24,25 @@ pub(crate) fn degree_operation(ctx: &Ctx<'_>, arguments: &[Value]) -> Result<Val
         };
         variable_expressions.push(*variable);
     }
-    let (value, _) = split_guards(ctx, *expression)?;
+    let compact = crate::compact(ctx, *expression)?;
+    let (value, _) = split_guards(
+        ctx,
+        match compact {
+            Some(e) => e,
+            None => ctx.force(*expression)?,
+        },
+    )?;
+    if compact.is_some()
+        && !ctx.recording()
+        && variable_expressions.iter().enumerate().all(|(i, v)| {
+            matches!(ctx.view(*v), Ok(verin_kernel::NodeView::Symbol(_)))
+                && !variable_expressions[..i].contains(v)
+        })
+        && let Some(d) =
+            crate::compact::degree(ctx, value, &variable_expressions, &mut Default::default())?
+    {
+        return Ok(Value::Integer(Integer::from_u64(d)));
+    }
     if let Some(d) = crate::scoped::degree(ctx, value, &variable_expressions)? {
         return Ok(d);
     }

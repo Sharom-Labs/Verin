@@ -147,15 +147,36 @@ impl OperationCache {
     }
 }
 
+// Preflight can be interrupted before a pending handle exists. Preserve the
+// converted arguments for the C session just as for an eager dispatch.
+trait DeferredContext {
+    fn defer(&self, operation: &OperationCache, arguments: Vec<Value>) -> Result<Expr, Error>;
+}
+impl DeferredContext for Ctx<'_> {
+    fn defer(&self, operation: &OperationCache, arguments: Vec<Value>) -> Result<Expr, Error> {
+        deferred_call(self, operation.resolve(self)?, arguments)
+    }
+}
+impl DeferredContext for Resumable<'_, '_> {
+    fn defer(&self, operation: &OperationCache, arguments: Vec<Value>) -> Result<Expr, Error> {
+        let id = operation.resolve(self.ctx)?;
+        if let Err(e) = self.ctx.check() {
+            (self.interrupted)(id, &arguments);
+            return Err(e.into());
+        }
+        deferred_call(self.ctx, id, arguments)
+    }
+}
+
 /// Creates a pending value that computes `operation` with the current
 /// settings when observed.
 #[allow(dead_code)]
 fn lazy_call(
-    ctx: &Ctx<'_>,
+    ctx: &impl DeferredContext,
     operation: &OperationCache,
     arguments: Vec<Value>,
 ) -> Result<Expr, Error> {
-    deferred_call(ctx, operation.resolve(ctx)?, arguments)
+    ctx.defer(operation, arguments)
 }
 
 /// Shared creation path for generated bindings. Domain-specific checks and
@@ -174,12 +195,20 @@ pub fn deferred_call(
     {
         return Ok(value);
     }
+    ctx.check()?;
+    let mut facts = Facts::default();
+    if name == "expand"
+        && let [Value::Expr(e)] = arguments.as_slice()
+        && let Some(id) = ctx.fact_slot("expand.source")
+    {
+        facts.domain = ctx.facts(*e)?.domain.clone();
+        facts.slots.push((id, verin_kernel::FactValue(e.to_bits())));
+    }
     ctx.pending(PendingSpec {
         operation,
         arguments,
         settings: Arc::clone(ctx.settings()),
-        // Nothing is known before it runs, until declarations can name a facts hook.
-        facts: Facts::default(),
+        facts,
     })
 }
 

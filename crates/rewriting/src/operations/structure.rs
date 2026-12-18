@@ -74,6 +74,7 @@ fn substitute_operation(ctx: &Ctx<'_>, arguments: &[Value]) -> Result<Value, Err
         ));
     };
     let e = expression(e, "expression")?;
+    let e = verin_algebra::compact(ctx, e)?.unwrap_or(e);
     Ok(Value::Expr(substitute(ctx, e, &pairs(replacements)?)?))
 }
 

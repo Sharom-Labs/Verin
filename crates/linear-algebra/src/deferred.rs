@@ -148,6 +148,12 @@ fn pending(ctx: &Ctx<'_>, op: &str, args: &[Value]) -> Result<Value, Error> {
         "inverse" => {
             // Reject small, provably singular inputs at creation without elimination.
             let (a, _) = split_guards(ctx, e)?;
+            if explicit(ctx, a)? && ctx.may_be_infinite(a)? {
+                return Err(Error::new(
+                    ErrorKind::NotPolynomial,
+                    "inverse requires finite entries; use a finite entry domain",
+                ));
+            }
             if explicit(ctx, a)?
                 && let Some(Shape(dims)) = shape(ctx, a)?
                 && matches!(ctx.view(dims[0])?,NodeView::Integer(n) if n.to_i64().is_some_and(|x|x<=2))

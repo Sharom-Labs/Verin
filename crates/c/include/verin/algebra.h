@@ -85,6 +85,7 @@ verin_status verin_polynomial_ring_evaluate(verin_context* ctx, verin_expression
  * Result (expression): an expression.
  * Claim (equivalence): The result equals `expression` wherever `expression` is defined, and is undefined (by its guards) wherever `expression` is.
  * Certificate: expansion, checked by polynomial_identity.
+ * Deferred: returns a pending value, computed when observed.
  */
 typedef struct verin_expand_options {
     size_t size; /* sizeof(verin_expand_options), set by verin_expand_options_init */

@@ -8,6 +8,9 @@
 //! it removes.
 
 mod certificates;
+mod compact;
+#[doc(hidden)]
+pub use compact::{compact, polynomial_coefficient};
 mod convert;
 mod error;
 mod guards;
@@ -44,6 +47,10 @@ pub const OPERATIONS: &[&str] = &[
 /// Registers this area's operations.
 pub fn register(builder: &mut RegistryBuilder) -> Result<(), RegistrationError> {
     scoped::register(builder)?;
+    builder.fact_slot(verin_kernel::FactSlotDescriptor {
+        name: "expand.source".into(),
+        hook: |_, _| Ok(None),
+    })?;
     builder.operation("expand", operations::expand::expand_operation)?;
     builder.operation("factor", operations::factor::factor_operation)?;
     builder.operation("cancel", operations::cancel::cancel_operation)?;

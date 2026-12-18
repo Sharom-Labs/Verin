@@ -98,6 +98,33 @@ fn query(ctx: &Ctx<'_>, args: &[Value], query: Query) -> Result<Value, Error> {
         }
     };
     let c = strip(ctx, ctx.force(input)?, &mut guards)?;
+    // Test equality to zero on the compact form. The condition itself
+    // keeps the original operands for printing and structural comparisons.
+    let c = if let NodeView::Call {
+        function,
+        arguments: [a, b],
+    } = ctx.view(c)?
+        && function == F::Equal.id()
+    {
+        let mut sides = [*a, *b];
+        for i in 0..2 {
+            if matches!(ctx.view(sides[i])?, NodeView::Pending(_)) {
+                sides[i] = match verin_algebra::compact(ctx, sides[i])? {
+                    Some(e) if matches!(ctx.view(sides[1-i])?,NodeView::Integer(n) if n.is_zero()) => {
+                        e
+                    }
+                    _ => ctx.force(sides[i])?,
+                };
+            }
+        }
+        if sides != [*a, *b] {
+            strip(ctx, ctx.construct_builtin(F::Equal, &sides)?, &mut guards)?
+        } else {
+            c
+        }
+    } else {
+        c
+    };
     check_condition(ctx, c)?;
     let wanted = if matches!(query, Query::Always) {
         Truth::False

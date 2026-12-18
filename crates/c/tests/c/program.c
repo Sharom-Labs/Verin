@@ -138,6 +138,7 @@ int main(void) {
     CHECK(verin_operation_call(ctx, "expand", 6, arguments, 1, &result) == VERIN_OK);
     verin_expression generic = VERIN_NO_EXPRESSION;
     CHECK(verin_value_expression(result, &generic) == VERIN_OK);
+    CHECK(verin_evaluate(ctx, expanded, &expanded) == VERIN_OK);
     CHECK(generic == expanded);
 
     /* Serialized values move between workspaces. */

@@ -116,7 +116,7 @@ pub const OPERATIONS: &[Operation] = &[
             "The expression to expand.",
         )],
         result: Type::Expression,
-        lazy: LazyForm::Yes,
+        lazy: LazyForm::DeferredByDefault,
         cacheable: true,
         claim: Claim::Kind {
             kind: "equivalence",

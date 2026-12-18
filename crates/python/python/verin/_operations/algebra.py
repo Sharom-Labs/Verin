@@ -8,7 +8,7 @@ from typing import Literal, TYPE_CHECKING
 from verin import _verin
 
 if TYPE_CHECKING:
-    from verin import Expression
+    from verin import Expression, LazyExpression
 
 
 class AlgebraMethods:
@@ -16,9 +16,9 @@ class AlgebraMethods:
 
     __slots__ = ()
 
-    def expand(self) -> Expression:
-        """Returns this expression with products and nonnegative integer powers of sums multiplied out."""
-        return _verin.call("expand", self)
+    def expand(self) -> LazyExpression:
+        """Deferred. Returns this expression with products and nonnegative integer powers of sums multiplied out."""
+        return _verin._defer("expand", self)
 
     def factor(self) -> Expression:
         """Returns this expression as a product of powers of polynomials over the rationals."""
