@@ -177,14 +177,30 @@ def _owner(ring):
     return ring
 
 
-def _polynomial_ring(cls, name, *, coefficient_domain):
-    ring, x = _algebra.polynomial_ring(name, coefficient_domain)
-    return _owner(ring), x
+def _polynomial_ring(cls, *names, coefficient_domain):
+    """Return the ring and its indeterminates, in the given order."""
+    if len(names) == 1 and isinstance(names[0], tuple):
+        names = names[0]
+    ring, *indeterminates = _algebra.polynomial_ring(tuple(names), coefficient_domain)
+    return (_owner(ring), *indeterminates)
+
+
+def _evaluate_polynomial(self, values, *extra):
+    from collections.abc import Mapping
+
+    if extra or isinstance(values, (list, tuple)):
+        raise TypeError("pass a single mapping, such as p({x: 2, y: 5})")
+    if isinstance(values, Mapping):
+        # The engine diagnoses foreign keys with the actual ring's names.
+        # Unrepresentable Python keys are invalid keys too.
+        values = {key if isinstance(key, Expression) else None: value
+                  for key, value in values.items()}
+    return _algebra._RINGELEMENT_METHODS[0].__call__(self, values)
 
 
 PolynomialRing.__new__ = staticmethod(_polynomial_ring)
 PolynomialRing.__call__ = _algebra.POLYNOMIALRING_METHODS[0].__call__
-_RingElement.__call__ = _algebra._RINGELEMENT_METHODS[0].__call__
+_RingElement.__call__ = _evaluate_polynomial
 _RingElement.ring = property(lambda p: _owner(_algebra._RINGELEMENT_METHODS[0].ring.fget(p)))
 
 from verin import _matrices  # noqa: E402, F401

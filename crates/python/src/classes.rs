@@ -327,12 +327,12 @@ fn class_of(ctx: &Ctx<'_>, e: Expr, node: NodeKind) -> Result<Kind, Error> {
             .map(|d| d.name.as_str())
         {
             Some(
-                "matrix_add" | "matrix_multiply" | "matrix_exp" | "matrix_power" | "inverse"
-                | "transpose" | "linear_solve",
+                "matrix_in_ring" | "matrix_add" | "matrix_multiply" | "matrix_exp" | "matrix_power"
+                | "inverse" | "transpose" | "linear_solve",
             ) => Kind::Matrix,
             Some("PolynomialRing") => Kind::PolynomialRing,
             Some("Indeterminate") => Kind::Indeterminate,
-            Some("ring_element") => Kind::RingElement,
+            Some("ring_element" | "ring_partial") => Kind::RingElement,
             Some("FiniteField" | "Rationals" | "Reals" | "Complexes") => Kind::Field,
             Some("Integers") => Kind::Ring,
             _ => call_kind(function),

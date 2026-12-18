@@ -33,11 +33,19 @@ pub const OPERATIONS: &[Operation] = &[
         style: CallStyle::Static {
             on: Type::Expression,
         },
-        parameters: &[Parameter::required(
-            "rows",
-            Type::List(&Type::List(&Type::Expression)),
-            "The rows, each a list of entries of one common length.",
-        )],
+        parameters: &[
+            Parameter::required(
+                "rows",
+                Type::MatrixInput,
+                "An existing matrix, or rows of one common length.",
+            ),
+            Parameter::keyword(
+                "entry_domain",
+                Type::Optional(&Type::Expression),
+                DefaultValue::Nothing,
+                "The explicit entry ring; omitted for ordinary inference.",
+            ),
+        ],
         result: Type::Expression,
         lazy: LazyForm::No,
         cacheable: false,
@@ -47,7 +55,7 @@ pub const OPERATIONS: &[Operation] = &[
         certificate: Certification::None {
             reason: "There is no claim to certify.",
         },
-        documentation: "Returns the explicit matrix with these rows.",
+        documentation: "Returns an explicit matrix, optionally in a specified entry ring.",
     },
     Operation {
         name: "identity_matrix",

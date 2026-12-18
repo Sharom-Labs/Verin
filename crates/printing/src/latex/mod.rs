@@ -329,6 +329,11 @@ impl<'w> Printer<'_, 'w> {
         }
         if descriptor.decorations.is_empty() {
             match (descriptor.name.as_str(), arguments) {
+                ("matrix_in_ring", [domain, body]) => {
+                    self.expression(*body, level::ATOM)?;
+                    self.out.push_str(r"\;\text{over}\;");
+                    return self.expression(*domain, level::ATOM);
+                }
                 ("matrix", _) => {
                     return match crate::structure::matrix_rows(self.ctx, arguments)? {
                         Some(rows) => self.matrix(&rows),
@@ -363,10 +368,15 @@ impl<'w> Printer<'_, 'w> {
                     return Ok(());
                 }
                 ("PolynomialRing", [domain, label]) => {
-                    if let Some(label) = crate::rings::read_label(self.ctx, *label)? {
+                    if let Some(labels) = crate::rings::read_labels(self.ctx, *label)? {
                         self.expression(*domain, level::ATOM)?;
                         self.out.push_str(r"\left[");
-                        name::write_name(&label, &Default::default(), false, self.out);
+                        for (i, label) in labels.iter().enumerate() {
+                            if i != 0 {
+                                self.out.push_str(", ");
+                            }
+                            name::write_name(label, &Default::default(), false, self.out);
+                        }
                         self.out.push_str(r"\right]");
                         return Ok(());
                     }

@@ -1135,3 +1135,10 @@ the user, in priority order:
 4. *Rust names (proposed):* `ThreadBudget` (`process`, `new`, `limit`,
    `available`, `map_in_order`, `first_in_order`), `first_in_order`,
    `Run::child`, `DEFAULT_THREADS`.
+
+## Matrix entry domain (provisional 2026-12-18)
+
+Revisit whether `entry_domain=` should remain on the matrix value. The
+current design uses `Matrix(rows, entry_domain=R)` and
+`Matrix(M, entry_domain=R)`, not a per-operation option. See
+[matrices](expressions-and-types.md#matrices).

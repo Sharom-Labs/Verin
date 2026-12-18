@@ -47,7 +47,14 @@ pub(super) fn result_helpers(kind: Type, names: &mut BTreeSet<&'static str>) {
         Type::Nothing => {
             names.insert("into_nothing");
         }
-        Type::Cost | Type::Budget | Type::UnitTarget | Type::FloatInput | Type::DecimalLiteral => {
+        Type::RingNames
+        | Type::RingValues
+        | Type::MatrixInput
+        | Type::Cost
+        | Type::Budget
+        | Type::UnitTarget
+        | Type::FloatInput
+        | Type::DecimalLiteral => {
             unreachable!("input-only results are rejected by validation")
         }
         Type::Choice(_) => unreachable!("choice results are rejected by validation"),
@@ -167,6 +174,9 @@ pub(super) fn to_value(kind: Type, expression: &str, place: Place) -> String {
             to_value(*from, "key", place),
             to_value(*to, "value", place)
         ),
+        Type::RingNames | Type::RingValues | Type::MatrixInput => {
+            format!("{expression}.into_value()")
+        }
         Type::UnitTarget | Type::FloatInput if reference => format!("{expression}.clone()"),
         Type::UnitTarget | Type::FloatInput => expression.to_owned(),
         Type::Nothing => unreachable!("`Nothing` is only a result type"),
@@ -201,7 +211,14 @@ pub(super) fn from_value(operation: &Operation, kind: Type, expression: &str) ->
         Type::Report => format!("Report::from_value({name}, {expression})"),
         Type::IncompletePart => format!("IncompletePart::from_value({name}, {expression})"),
         Type::Nothing => format!("into_nothing({name}, {expression})"),
-        Type::Cost | Type::Budget | Type::UnitTarget | Type::FloatInput | Type::DecimalLiteral => {
+        Type::RingNames
+        | Type::RingValues
+        | Type::MatrixInput
+        | Type::Cost
+        | Type::Budget
+        | Type::UnitTarget
+        | Type::FloatInput
+        | Type::DecimalLiteral => {
             unreachable!("input-only results are rejected by validation")
         }
         Type::Choice(_) => unreachable!("choice results are rejected by validation"),

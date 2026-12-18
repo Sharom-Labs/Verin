@@ -24,6 +24,16 @@ fn shape(ctx: &Ctx<'_>, matrix: Expr) -> Result<Option<[Expr; 2]>, Error> {
 
 pub(crate) fn facts(ctx: &Ctx<'_>, operation: &str, arguments: &[Value]) -> Result<Facts, Error> {
     let matrix = expression(operation, arguments, 0)?;
+    let domain = crate::matrix::strict::domain_of(ctx, matrix)?;
+    if operation == "linear_solve" {
+        let other = crate::matrix::strict::domain_of(ctx, expression(operation, arguments, 1)?)?;
+        if domain != other && domain.or(other).is_some() {
+            return Err(invalid(
+                "entry_domain",
+                "use Matrix(M, entry_domain=...) to move both matrices into a common ring",
+            ));
+        }
+    }
     let invertible = operation == "inverse"
         || (operation == "matrix_power"
             && matches!(arguments.get(1), Some(Value::Integer(n)) if n.is_negative()));
@@ -68,6 +78,9 @@ pub(crate) fn facts(ctx: &Ctx<'_>, operation: &str, arguments: &[Value]) -> Resu
     let mut facts = Facts::default();
     if let Some(dimensions) = result {
         facts.domain.shape = Some(Shape(dimensions.to_vec()));
+        if let Some(domain) = domain {
+            crate::matrix::strict::annotate(ctx, &mut facts, domain);
+        }
     } else {
         facts.bits.0 |= FactBits::SCALAR;
     }

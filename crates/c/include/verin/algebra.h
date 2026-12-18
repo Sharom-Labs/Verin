@@ -11,8 +11,8 @@ extern "C" {
 #endif
 
 /*
- * polynomial_ring: Returns a polynomial ring and its scoped indeterminate.
- *   name (text): The name.
+ * polynomial_ring: Returns a polynomial ring followed by its scoped indeterminates in order.
+ *   names (ring_names): The ordered indeterminate names.
  *   coefficient_domain (expression): The coefficient domain.
  * Result (list[expression]): a verin_value, freed with verin_value_free.
  * No claim: Ring construction and evaluation define their values.
@@ -23,7 +23,7 @@ typedef struct verin_polynomial_ring_options {
     const verin_call_budget* budget; /* NULL inherits the scope limits. */
 } verin_polynomial_ring_options;
 void verin_polynomial_ring_options_init(verin_polynomial_ring_options* options);
-verin_status verin_polynomial_ring(verin_context* ctx, const char* name, size_t name_length, verin_expression coefficient_domain, const verin_polynomial_ring_options* options, verin_value** result);
+verin_status verin_polynomial_ring(verin_context* ctx, const verin_value* names, verin_expression coefficient_domain, const verin_polynomial_ring_options* options, verin_value** result);
 
 /*
  * finite_field: Returns the finite field of prime power order q.
@@ -70,9 +70,9 @@ void verin_polynomial_ring_apply_options_init(verin_polynomial_ring_apply_option
 verin_status verin_polynomial_ring_apply(verin_context* ctx, verin_expression ring, verin_expression expression, const verin_polynomial_ring_apply_options* options, verin_expression* result);
 
 /*
- * polynomial_ring.evaluate: Evaluates this ring expression at the supplied value.
+ * polynomial_ring.evaluate: Evaluates this ring expression at the supplied points, retaining its ring for a partial mapping.
  *   expression (expression): The expression.
- *   values (expression): The values.
+ *   values (ring_values): A mapping from indeterminates to values, or a single point for a one-variable ring.
  * Result (expression): an expression.
  * No claim: Ring construction and evaluation define their values.
  * No certificate: No ring checker is registered.
@@ -82,7 +82,7 @@ typedef struct verin_polynomial_ring_evaluate_options {
     const verin_call_budget* budget; /* NULL inherits the scope limits. */
 } verin_polynomial_ring_evaluate_options;
 void verin_polynomial_ring_evaluate_options_init(verin_polynomial_ring_evaluate_options* options);
-verin_status verin_polynomial_ring_evaluate(verin_context* ctx, verin_expression expression, verin_expression values, const verin_polynomial_ring_evaluate_options* options, verin_expression* result);
+verin_status verin_polynomial_ring_evaluate(verin_context* ctx, verin_expression expression, const verin_value* values, const verin_polynomial_ring_evaluate_options* options, verin_expression* result);
 
 /*
  * expand: Returns this expression with products and nonnegative integer powers of sums multiplied out.

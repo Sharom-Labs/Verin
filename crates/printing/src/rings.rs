@@ -17,6 +17,43 @@ pub(crate) fn write(
     // names of the registered calls. Keep products in their original order.
     let form = if code { Form::Code } else { Form::OneLine };
     match (desc.name.as_str(), args) {
+        ("ring_partial", [ring, value, indices]) => {
+            write_text(ctx, *value, form, out)?;
+            if code && let NodeView::Call { arguments, .. } = ctx.view(*indices)? {
+                out.push_str("({");
+                for (j, &index) in arguments.iter().enumerate() {
+                    let NodeView::Integer(i) = ctx.view(index)? else {
+                        return Ok(false);
+                    };
+                    let Some(i) = i.to_i64() else {
+                        return Ok(false);
+                    };
+                    if j > 0 {
+                        out.push_str(", ");
+                    }
+                    write_text(ctx, *ring, form, out)?;
+                    // The ring code selects item 0; select the generator instead.
+                    if out.ends_with("[0]") {
+                        out.truncate(out.len() - 3);
+                    }
+                    out.push_str(&format!("[{}]: 0", i + 1));
+                }
+                out.push_str("})");
+            }
+            return Ok(true);
+        }
+        ("matrix_in_ring", [domain, body]) => {
+            if code {
+                out.push_str("Matrix(");
+            }
+            write_text(ctx, *body, form, out)?;
+            out.push_str(if code { ", entry_domain=" } else { " over " });
+            write_text(ctx, *domain, form, out)?;
+            if code {
+                out.push(')');
+            }
+            return Ok(true);
+        }
         ("matrix", rows) if code => {
             out.push_str("Matrix([");
             for (i, &row) in rows.iter().enumerate() {
@@ -103,7 +140,13 @@ pub(crate) fn write(
         _ => return Ok(false),
     };
     let [domain, chars] = r else { return Ok(false) };
-    let Some(name) = read_label(ctx, *chars)? else {
+    let Some(labels) = read_labels(ctx, *chars)? else {
+        return Ok(false);
+    };
+    if labels.len() > 1 {
+        return write_several(ctx, out, desc.name.as_str(), cs, *domain, &labels, code);
+    }
+    let [name] = labels.as_slice() else {
         return Ok(false);
     };
     let mut ring = format!("PolynomialRing({name:?}, coefficient_domain=");
@@ -116,7 +159,11 @@ pub(crate) fn write(
         }
         return Ok(true);
     };
-    let x = if code { format!("{ring}[1]") } else { name };
+    let x = if code {
+        format!("{ring}[1]")
+    } else {
+        name.to_owned()
+    };
     if cs.is_empty() {
         out.push_str(&x);
         return Ok(true);
@@ -196,4 +243,121 @@ pub(crate) fn read_label(
         name.push(c)
     }
     Ok(Some(name))
+}
+
+/// The original one-variable encoding stores one tuple of characters; a
+/// several-variable ring stores a tuple of these labels in written order.
+pub(crate) fn read_labels(ctx: &Ctx<'_>, value: Expr) -> Result<Option<Vec<String>>, Error> {
+    if let Some(name) = read_label(ctx, value)? {
+        return Ok(Some(vec![name]));
+    }
+    let NodeView::Call { arguments, .. } = ctx.view(value)? else {
+        return Ok(None);
+    };
+    let mut result = Vec::new();
+    for &arg in arguments {
+        let Some(label) = read_label(ctx, arg)? else {
+            return Ok(None);
+        };
+        result.push(label);
+    }
+    Ok(Some(result))
+}
+
+fn write_several(
+    ctx: &Ctx<'_>,
+    out: &mut String,
+    head: &str,
+    terms: Option<&[Expr]>,
+    domain: Expr,
+    labels: &[String],
+    code: bool,
+) -> Result<bool, Error> {
+    let form = if code { Form::Code } else { Form::OneLine };
+    let names = labels
+        .iter()
+        .map(|s| format!("{s:?}"))
+        .collect::<Vec<_>>()
+        .join(", ");
+    let mut ring = format!("PolynomialRing({names}, coefficient_domain=");
+    write_text(ctx, domain, form, &mut ring)?;
+    ring.push(')');
+    let Some(terms) = terms else {
+        out.push_str(&ring);
+        if code {
+            out.push_str("[0]");
+        }
+        return Ok(true);
+    };
+    let generator = |i: usize| {
+        if code {
+            format!("{ring}[{}]", i + 1)
+        } else {
+            labels[i].clone()
+        }
+    };
+    let natural = |v: Expr| -> Result<Option<usize>, Error> {
+        Ok(match ctx.view(v)? {
+            NodeView::Integer(n) => n.to_i64().and_then(|n| usize::try_from(n).ok()),
+            _ => None,
+        })
+    };
+    if head == "Indeterminate" {
+        let [index] = terms else {
+            return Ok(false);
+        };
+        let Some(i) = natural(*index)?.filter(|&i| i < labels.len()) else {
+            return Ok(false);
+        };
+        out.push_str(&generator(i));
+        return Ok(true);
+    }
+    let mut printed = Vec::new();
+    for &term in terms.iter().rev() {
+        let NodeView::Call {
+            arguments: [c, powers @ ..],
+            ..
+        } = ctx.view(term)?
+        else {
+            return Ok(false);
+        };
+        if powers.len() != labels.len() {
+            return Ok(false);
+        }
+        let mut factors = Vec::new();
+        for (i, &v) in powers.iter().enumerate() {
+            let Some(n) = natural(v)? else {
+                return Ok(false);
+            };
+            if n > 0 {
+                let mut x = generator(i);
+                if n > 1 {
+                    x.push_str(if code { "**" } else { "^" });
+                    x.push_str(&n.to_string());
+                }
+                factors.push(x);
+            }
+        }
+        if factors.is_empty() || natural(*c)? != Some(1) {
+            let mut coefficient = String::new();
+            write_text(ctx, *c, form, &mut coefficient)?;
+            if factors.is_empty() && code {
+                coefficient = format!("{ring}[0]({coefficient})");
+            } else if !factors.is_empty()
+                && (coefficient.contains(" + ") || coefficient.contains(" - "))
+            {
+                coefficient = format!("({coefficient})");
+            }
+            factors.insert(0, coefficient);
+        }
+        printed.push(factors.join(if code { "*" } else { "·" }));
+    }
+    if code || printed.len() > 1 {
+        out.push('(');
+    }
+    out.push_str(&printed.join(" + "));
+    if code || printed.len() > 1 {
+        out.push(')');
+    }
+    Ok(true)
 }
