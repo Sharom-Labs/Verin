@@ -266,6 +266,7 @@ import all Cedar.Verified.Poly.Horner
 import all Cedar.Verified.Poly.IntegerSum
 import all Cedar.Verified.Poly.Invariant
 import all Cedar.Verified.Poly.Loops
+import all Cedar.Verified.Poly.Merge
 import all Cedar.Verified.Poly.ModProduct
 import all Cedar.Verified.Poly.ModSum
 import all Cedar.Verified.Poly.Monomial
@@ -277,6 +278,7 @@ import all Cedar.Verified.Poly.RationalSum
 import all Cedar.Verified.Poly.Reject
 import all Cedar.Verified.Poly.Residue
 import all Cedar.Verified.Poly.Row
+import all Cedar.Verified.Poly.Scale
 import all Cedar.Verified.Poly.Schoolbook
 import all Cedar.Verified.Poly.Stage
 import all Cedar.Verified.Poly.SubRow
