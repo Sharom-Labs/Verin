@@ -96,6 +96,16 @@ pub(in crate::checkers) fn polynomial(
     Ok(Some(f.numerator.real))
 }
 fn cofactors(target: &Q, generators: &[Q], run: &Run) -> Result<Vec<Q>, PolynomialError> {
+    // A single defining relation already forms a Gröbner basis. In
+    // particular, no Buchberger search is needed for one radical.
+    if generators.len() == 1 {
+        let (qs, r) = target.reduce(generators, run)?;
+        return if r.is_zero() {
+            Ok(qs)
+        } else {
+            Err(PolynomialError::Undecided)
+        };
+    }
     let gb = Q::groebner_basis_with_cofactors(generators, run)?;
     let (qs, r) = target.reduce(&gb.basis, run)?;
     if !r.is_zero() {

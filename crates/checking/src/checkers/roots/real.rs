@@ -7,7 +7,7 @@ use crate::checkers::solutions::{
 use crate::core::{
     closed::{Kind, Op},
     isolation::{self, Chain, Interval, Rows},
-    solutions::horner,
+    solutions::{horner, substitute},
 };
 use cedar_arithmetic::Rational as Q;
 use cedar_execution::Run;
@@ -45,12 +45,17 @@ pub(super) fn check(
             return Ok(false);
         }
         let p = pack(&P::from_integer_polynomial(q), &mut lits);
-        for _ in 0..m {
-            let Some(h) = attempt(horner(&p, true, &lits, run))? else {
-                return Ok(false);
-            };
-            product = Kind::Binary(Op::Multiply, Box::new(h.tree), Box::new(product));
+        let Some(h) = attempt(horner(&p, true, &lits, run))? else {
+            return Ok(false);
+        };
+        for _ in 1..m {
+            product = Kind::Binary(
+                Op::Multiply,
+                Box::new(substitute(&h.tree, &[])),
+                Box::new(product),
+            );
         }
+        product = Kind::Binary(Op::Multiply, Box::new(h.tree), Box::new(product));
     }
     let mut rows = Rows::End;
     for (q, a) in ordered.into_iter().rev() {

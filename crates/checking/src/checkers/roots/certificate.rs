@@ -196,12 +196,20 @@ fn check(ctx: &Ctx<'_>, payload: &[Expr]) -> Result<Option<Checked>, Error> {
         return Ok(None);
     }
     let mut exact = proved;
+    // Multiplicities repeat the very same claim. A different expression
+    // or a different position still needs its own identification proof.
+    let mut last_proved = None;
     for (&value, &(factor, index)) in values.iter().zip(&targets) {
         if exact {
+            let key = (value, factor, index);
+            if last_proved == Some(key) {
+                continue;
+            }
             let f = &parsed[factor];
             if matches!(ctx.view(value)?,NodeView::Call{function,arguments:&[l,k]} if Some(function)==ctx.registry().function("root") && l==f.lambda && small(ctx,k)?==Some(index as i64))
                 || super::tower::identifies(ctx, value, &f.polynomial, &interval(&f.boxes[index]))?
             {
+                last_proved = Some(key);
                 continue;
             }
             exact = false;
