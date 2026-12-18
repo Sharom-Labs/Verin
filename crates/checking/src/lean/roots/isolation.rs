@@ -64,26 +64,50 @@ struct Entry {
     multiplicity: usize,
     value: Option<Expr>,
 }
+/// A payload index or count: nonnegative, else refused (never a panic).
+fn natural(ctx: &Ctx<'_>, e: Expr) -> Result<usize, Error> {
+    usize::try_from(integer(ctx, e)?).map_err(|_| unsupported("negative root index"))
+}
 fn entries(ctx: &Ctx<'_>, p: &[Expr]) -> Result<Vec<Entry>, Error> {
+    let &[_, selection, values, order, ..] = p else {
+        return Err(unsupported("root isolation payload"));
+    };
     let mut entries = vec![];
-    for &pair in tuple(ctx, p[3])? {
-        let indices = tuple(ctx, pair)?;
-        let f = tuple(ctx, p[4 + integer(ctx, indices[0])? as usize])?;
-        let bounds = tuple(ctx, f[2 + integer(ctx, indices[1])? as usize])?;
+    for &pair in tuple(ctx, order)? {
+        let &[factor, index] = tuple(ctx, pair)? else {
+            return Err(unsupported("root order entry"));
+        };
+        let index = natural(ctx, index)?;
+        let factor = p
+            .get(natural(ctx, factor)?.saturating_add(4))
+            .ok_or_else(|| unsupported("root order names a missing factor"))?;
+        let f = tuple(ctx, *factor)?;
+        let &[lambda, multiplicity, ref boxes @ ..] = f else {
+            return Err(unsupported("root factor"));
+        };
+        let bounds = tuple(
+            ctx,
+            *boxes
+                .get(index)
+                .ok_or_else(|| unsupported("root order names a missing box"))?,
+        )?;
         let area = bounds
             .iter()
             .map(|&e| number(ctx, e)?.ok_or_else(|| unsupported("irrational endpoint")))
             .collect::<Result<_, _>>()?;
         entries.push(Entry {
-            index: integer(ctx, indices[1])? as usize,
-            p: polynomial(ctx, f[0])?,
+            index,
+            p: polynomial(ctx, lambda)?,
             area,
-            multiplicity: integer(ctx, f[1])? as usize,
+            multiplicity: natural(ctx, multiplicity)?,
             value: None,
         });
     }
-    let choice = integer(ctx, p[1])?;
-    let mut values = tuple(ctx, p[2])?.iter();
+    let choice = integer(ctx, selection)?;
+    if choice < -2 {
+        return Err(unsupported("root selection"));
+    }
+    let mut values = tuple(ctx, values)?.iter();
     let mut k = 0;
     for t in &mut entries {
         for _ in 0..t.multiplicity {
@@ -98,6 +122,9 @@ fn entries(ctx: &Ctx<'_>, p: &[Expr]) -> Result<Vec<Entry>, Error> {
             }
             k += 1;
         }
+    }
+    if values.next().is_some() {
+        return Err(unsupported("more root values than selected roots"));
     }
     Ok(entries)
 }
@@ -186,23 +213,46 @@ fn witness(ctx: &Ctx<'_>, e: &Entry) -> Result<Expr, Error> {
         _ => Err(unsupported("unselected higher-degree root")),
     }
 }
+/// The root index `j` of a listed formal root `root(p, j)` of `p`.
+fn root_index(ctx: &Ctx<'_>, p: &P, value: Expr, count: usize) -> Result<usize, Error> {
+    let NodeView::Call {
+        function,
+        arguments: &[lambda, j],
+    } = ctx.view(value)?
+    else {
+        return Err(unsupported("explicit and formal root mixture"));
+    };
+    if Some(function) != ctx.registry().function("root") {
+        return Err(unsupported("explicit and formal root mixture"));
+    }
+    if polynomial(ctx, lambda)? != *p {
+        return Err(unsupported("a formal root of another polynomial"));
+    }
+    let j = natural(ctx, j)?;
+    if j >= count {
+        return Err(unsupported("formal root index out of range"));
+    }
+    Ok(j)
+}
 // A formal root node is the indexed member of the ordered list, not a
 // free constant satisfying a polynomial equation. Every coordinate is
-// pinned by a unique box; the multiset equality proves completeness.
+// pinned by a unique box; the multiset equality proves completeness. The
+// listed values enter the statement by their root indices: `root(p, j)`
+// is `y{j}`, and the list must be the selected part of the ascending one.
 fn real_nodes(ctx: &Ctx<'_>, p: &P, es: &[Entry], choice: i64) -> Result<LeanClaim, Error> {
     let mut facts = vec![];
     let mut names = vec![];
     let mut conditions = vec![];
     let mut proof = String::new();
     let f = poly(p, "ℝ");
+    // (position in the ascending list, root index of the listed value)
+    let mut listed = vec![];
     for (i, e) in es.iter().enumerate() {
         if e.multiplicity != 1 || e.p != *p || e.index != i || e.area.len() != 2 {
             return Err(unsupported("mixed or multiple formal roots"));
         }
-        if let Some(x) = e.value
-            && !matches!(ctx.view(x)?,NodeView::Call{function,..} if Some(function)==ctx.registry().function("root"))
-        {
-            return Err(unsupported("explicit and formal root mixture"));
+        if let Some(x) = e.value {
+            listed.push((i, root_index(ctx, p, x, es.len())?));
         }
         interval(ctx, e, &mut facts)?;
         names.push(format!("y{i}"));
@@ -236,9 +286,23 @@ have complete := Cedar.Replay.complete nz deg asc (by
     let mut witnesses = names.clone();
     witnesses.extend((0..es.len()).map(|i| format!("box{i}")));
     if choice >= 0 {
-        conditions.push(format!("{list}[{choice}]? = some y{choice}"));
-        witnesses.push("rfl".into());
+        let &[(position, j)] = listed.as_slice() else {
+            return Err(unsupported("one selected root"));
+        };
+        if position as i64 != choice {
+            return Err(unsupported("the selected root is not the listed one"));
+        }
+        conditions.push(format!("{list}[{choice}]? = some y{j}"));
+    } else {
+        let values: Vec<String> = listed.iter().map(|(_, j)| format!("y{j}")).collect();
+        let selected: Vec<String> = listed.iter().map(|(i, _)| format!("y{i}")).collect();
+        conditions.push(format!(
+            "[{}] = [{}]",
+            values.join(", "),
+            selected.join(", ")
+        ));
     }
+    witnesses.push("rfl".into());
     writeln!(proof, "exact ⟨{},asc,complete⟩", witnesses.join(", ")).unwrap();
     facts.push((
         format!(
@@ -314,7 +378,10 @@ pub(super) fn claim(ctx: &Ctx<'_>, payload: &[Expr]) -> Result<LeanClaim, Error>
     let index = integer(ctx, payload[1])?;
     let list = format!("([{}] : List ℂ)", ordered.join(", "));
     if index >= 0 {
-        let v = &ordered[index as usize];
+        let v = usize::try_from(index)
+            .ok()
+            .and_then(|i| ordered.get(i))
+            .ok_or_else(|| unsupported("root index out of range"))?;
         facts.push((format!("{list}[{index}]? = some {v}"), "rfl".into()));
     } else if index == -2 {
         facts.push((

@@ -18,6 +18,7 @@ pub mod translation;
 
 pub use cache::VerdictCache;
 pub use claims::{LeanClaim, Verdict};
+pub use output::standard_axioms_only;
 pub use project::{LeanProject, PROJECT_VARIABLE};
 pub use run::{Checked, check};
 

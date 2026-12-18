@@ -12,7 +12,9 @@ total with the recent median.
                                  checked-out branch advances only if the gate passes
     gate.py --detail             also print the per-step table and recent gates
     gate.py --show [N]           print the last N gates (default 10); run nothing
-    gate.py --lean-build DIR     also check out the gated commit in DIR and run `lake build` there (off by default)
+    gate.py --lean-build DIR     also check out the gated commit in DIR (a clean checkout's
+                                 `lean/`) and run `lake build` and the audit there; required
+                                 when lean/ or an extraction model changed since the base
     gate.py --jobs N             build jobs and test workers (default 2)
     gate.py --no-skip            run every extraction check, even unchanged ones
     gate.py --restart-baselines  landing on main: this run's test numbers replace
@@ -26,6 +28,11 @@ checkout returns to it. A conflicted merge stays in place on the detached
 HEAD with a note in the worktree's git directory: resolve, commit, and
 `just gate` lands it the same way.
 
+Lean: when anything under lean/ (extraction models included) differs from
+the base (the branch a landing moves, else the merge base with main), the
+gate fails unless `--lean-build` ran the Lean build and its audit. Changes
+outside lean/ need no Lean build, so those gates stay fast.
+
 An extraction check whose inputs are byte for byte those of an earlier
 passing check is skipped (see extract_cache.py). Extractions run one at a
 time on the machine (see machine_lock.py).
@@ -37,6 +44,7 @@ object per gate, beside the test runner's baselines: never committed
 """
 
 import argparse
+import contextlib
 import json
 import os
 import platform
@@ -49,7 +57,7 @@ from datetime import datetime, timezone
 from pathlib import Path
 
 from extract_cache import EXTRACTIONS, Fingerprints, passed_before, record_pass
-from machine_lock import held_elsewhere
+from machine_lock import held_elsewhere, machine_lock
 
 ROOT = Path(__file__).resolve().parent.parent
 RECENT = 9  # gates the trend's median is over
@@ -64,6 +72,17 @@ REGENERATED = [
     ("crates/format/src/theorems/known.rs", "`just lean-theorems`"),
     ("lean/Cedar/Audit.lean", "`just lean-theorems` (imports only)"),
 ]
+# Paths whose change needs the Lean build and audit: the Lean project and
+# the extraction models (inside it today; named in case they move).
+LEAN_PATHS = sorted({"lean", *(output for _, _, output in EXTRACTIONS.values())})
+# The `lake build` targets: the library, and the audit by name so it runs
+# even if the library stopped importing it.
+LEAN_TARGETS = ["Cedar", "Cedar.Audit"]
+# Build outputs a `--lean-build` checkout may hold; anything else uncommitted
+# there would be built along with the gated commit.
+LEAN_OUTPUTS = {".lake", "lake-packages"}
+# What `git hash-object -t tree /dev/null` prints: the base when there is no main.
+EMPTY_TREE = "4b825dc642cb6eb9a060e54bf8d69288fbee4904"
 
 
 def git(*arguments: str) -> str:
@@ -139,7 +158,7 @@ def steps(
         ("test-python", [*uv, "just/python.py", "test"], ROOT),
     ]
     if lean_build is not None:
-        listed.append(("lean-build", ["lake", "build"], lean_build))
+        listed.append(("lean-build", ["lake", "build", *LEAN_TARGETS], lean_build))
         listed.append(("lean-translation-test", [
             "cargo", "test", "-q", "-p", "cedar-lean", "--test", "lean",
             "translation::printed_ast_round_trips_through_lean", "--",
@@ -410,10 +429,6 @@ def run_gate(arguments: argparse.Namespace) -> int:
         return 1
     elif landing:
         print(f"landing {landing['merged']} onto {landing['branch']} (resolved merge)")
-    if landing:
-        lean_changed = git("diff", "--name-only", landing["before"], "HEAD", "--", "lean")
-        if lean_changed and arguments.lean_build is None:
-            print("note: lean/ changed; pass --lean-build DIR to include a lake build")
     try:
         return gate_steps(arguments, history, started, recorded, landing)
     finally:
@@ -421,21 +436,98 @@ def run_gate(arguments: argparse.Namespace) -> int:
             restore(landing)  # failed or interrupted: the branch never moved
 
 
+def lean_base(landing: dict | None) -> str:
+    """What the Lean requirement compares with: the commit a landing moves,
+    else the merge base with main (the empty tree when there is no main, so
+    everything counts as changed)."""
+    if landing:
+        return landing["before"]
+    base = subprocess.run(
+        ["git", "merge-base", "HEAD", "main"], cwd=ROOT, capture_output=True, text=True
+    )
+    return base.stdout.strip() if base.returncode == 0 and base.stdout.strip() else EMPTY_TREE
+
+
+def lean_changes(landing: dict | None) -> list[str]:
+    """The Lean files (models included) the gated commit changes since the
+    base, then any uncommitted ones, each marked."""
+    committed = git("diff", "--name-only", lean_base(landing), "HEAD", "--", *LEAN_PATHS)
+    uncommitted = git("status", "--porcelain", "--", *LEAN_PATHS)
+    return committed.splitlines() + [f"uncommitted: {line}" for line in uncommitted.splitlines()]
+
+
+def lean_directory_problem(directory: Path) -> str | None:
+    """Why `directory` cannot hold the Lean build of the gated commit, or
+    None. `git checkout --detach` would carry uncommitted edits and untracked
+    files into the build, so the checkout must be clean apart from Lake's
+    build outputs, and `directory` must be its `lean/` folder."""
+    def run(*arguments: str) -> subprocess.CompletedProcess:
+        return subprocess.run(
+            ["git", "-C", str(directory), *arguments], capture_output=True, text=True
+        )
+    if not directory.is_dir():
+        return f"--lean-build {directory}: no such directory"
+    prefix = run("rev-parse", "--show-prefix")
+    if prefix.returncode != 0:
+        return f"--lean-build {directory} is not in a git checkout:\n{prefix.stderr.strip()}"
+    if prefix.stdout.strip() != "lean/":
+        return f"--lean-build {directory} is not the `lean/` folder of a checkout"
+    status = run("status", "--porcelain")
+    if status.returncode != 0:
+        return f"git status failed in {directory}:\n{status.stderr.strip()}"
+    dirty = [
+        line for line in status.stdout.splitlines()
+        if not LEAN_OUTPUTS & set(line[3:].strip('"').split("/"))
+    ]
+    if dirty:
+        listing = "\n".join(f"  {line}" for line in dirty[:20])
+        more = f"\n  ... and {len(dirty) - 20} more" if len(dirty) > 20 else ""
+        return (
+            f"--lean-build {directory}: its checkout has uncommitted changes, which the build "
+            f"would include; commit, stash or remove them:\n{listing}{more}"
+        )
+    return None
+
+
+def lean_preflight(arguments: argparse.Namespace, landing: dict | None) -> tuple[str | None, bool]:
+    """A reason the gate cannot pass before any step runs, and whether this
+    gate must include the Lean build and audit."""
+    changed = lean_changes(landing)
+    required = bool(changed)
+    listing = "\n".join(f"  {name}" for name in changed[:20])
+    if any(name.startswith("uncommitted: ") for name in changed):
+        return (
+            "uncommitted changes under lean/: the Lean build checks the committed HEAD only; "
+            f"commit them first:\n{listing}"
+        ), required
+    if required and arguments.lean_build is None:
+        return (
+            "lean/ (or an extraction model) changed since the base, so the Lean build and audit "
+            "must run: pass --lean-build DIR (the `lean/` folder of a clean checkout with Mathlib "
+            f"built):\n{listing}"
+        ), required
+    if arguments.lean_build is not None:
+        return lean_directory_problem(arguments.lean_build), required
+    return None, required
+
+
 def gate_steps(
     arguments: argparse.Namespace, history: list[dict], started: float,
     recorded: list[dict], landing: dict | None,
 ) -> int:
-    if arguments.lean_build is not None:
-        # Build the gated commit's Lean files, not whatever DIR has checked out.
-        commit = git("rev-parse", "HEAD")
-        subprocess.run(["git", "checkout", "-q", "--detach", commit], cwd=arguments.lean_build, check=True)
-    report = target_directory() / "test-runner" / "report.json"
-    environ = environment(arguments.jobs)
     failed = None
     output = ""
+    problem, lean_required = lean_preflight(arguments, landing)
+    if problem:
+        failed, output = "lean-preflight", problem
+        print("  lean-preflight ... FAILED", flush=True)
+        recorded.append({"name": failed, "seconds": 0.0, "ok": False})
+    report = target_directory() / "test-runner" / "report.json"
+    environ = environment(arguments.jobs)
     common = common_directory()
     onto = landing["branch"] if landing else None
-    for name, command, directory in steps(
+    lean_lock = contextlib.ExitStack()
+    for name, command, directory in [] if failed else steps(
         arguments.jobs, arguments.lean_build, report, onto, arguments.restart_baselines
     ):
         fingerprint = None
@@ -452,6 +544,15 @@ def gate_steps(
             command = [*command, "--gate-cache", str(common)]
         if name in EXTRACTIONS and held_elsewhere("extract"):
             print(f"  {name}: another extraction holds the machine lock; waiting for it")
+        if name == "lean-build":
+            # Every gate shares DIR. Hold the clone-wide lock from checking out
+            # the gated commit until this gate's Lean steps end, so another
+            # gate cannot switch DIR to its own commit in between.
+            if held_elsewhere("lean-build"):
+                print("  lean-build: another gate holds the Lean checkout; waiting for it")
+            lean_lock.enter_context(machine_lock("lean-build"))
+            commit = git("rev-parse", "HEAD")
+            subprocess.run(["git", "checkout", "-q", "--detach", commit], cwd=arguments.lean_build, check=True)
         print(f"  {name} ...", end="", flush=True)
         step_environment = environ
         if name == "lean-translation-test":
@@ -477,6 +578,11 @@ def gate_steps(
         if result.returncode != 0:
             failed, output = name, result.stdout
             break
+    lean_lock.close()
+    built = any(s["name"] == "lean-build" and s["ok"] and not s.get("skipped") for s in recorded)
+    if lean_required and failed is None and not built:
+        # A positive requirement: the build must have run, not merely been asked for.
+        failed, output = "lean-build", "lean/ changed, but no Lean build and audit ran in this gate"
     gated = git("rev-parse", "HEAD")
     landed = failed is None and landing is not None and land(landing)
     gate = {
@@ -534,7 +640,11 @@ def main() -> int:
         "--show", metavar="N", nargs="?", type=int, const=10,
         help="print the last N gates (default 10) and the latest's steps; run nothing",
     )
-    parser.add_argument("--lean-build", metavar="DIR", type=Path, help="also `lake build` in DIR")
+    parser.add_argument(
+        "--lean-build", metavar="DIR", type=Path,
+        help="also build the gated commit's Lean project and audit in DIR (a clean checkout's lean/); "
+        "required when lean/ changed",
+    )
     parser.add_argument("--jobs", type=int, default=2, help="build jobs and test workers")
     parser.add_argument(
         "--no-skip", action="store_true", help="run extraction checks even when their inputs are unchanged"

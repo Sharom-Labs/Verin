@@ -336,10 +336,14 @@ import Lean.Util.CollectAxioms
 import Lean.Elab.Command
 
 /-! The same transitive query as `#print axioms`, applied to every exported
-    rule and counterexample. Import all so opaque proof bodies are visible.
+    rule and counterexample. The imports are `import all` because the scan
+    below reads each module's declarations: under a plain import a module
+    lists only its public ones, and a public theorem appears as an axiom
+    (its proof is not exported), so private theorems and private axioms
+    would go unseen. (`collectAxioms` itself follows dependencies either way.)
     `just lean-theorems` writes the imports above: every module under
     lean/Cedar, sorted. -/
-open Lean Elab Command
+open Lean Elab Command Meta
 
 run_cmd do
   let allowed := #[``propext, ``Classical.choice, ``Quot.sound]
@@ -360,6 +364,11 @@ run_cmd do
     `cedar_arithmetic.alloc.vec.Vec.Insts.CoreHashHash.hash,
     `cedar_arithmetic.cedar_execution.run.Run,
     `cedar_arithmetic.cedar_execution.run.Run.check]
+  -- The externals that declare types; every other one is a function into
+  -- Aeneas's `Result`. Both shapes are inhabited whatever the arguments
+  -- (`PUnit`, `Result.div`), so the externals cannot prove `False`.
+  let externalTypes := #[`cedar_arithmetic.core.mem.maybe_uninit.MaybeUninit,
+    `cedar_arithmetic.core.time.Duration, `cedar_arithmetic.cedar_execution.run.Run]
   let mut arithmetic : NameSet := {}
   let mut generated : NameSet := {}
   let mut seen : Array Name := #[]
@@ -381,6 +390,16 @@ run_cmd do
       if info.isAxiom then
         unless mod == `Cedar.Extracted.Arithmetic.Model && externals.contains info.name do
           throwError "Cedar declares an unexpected axiom: {info.name}"
+        let declaresType := externalTypes.contains info.name
+        let shaped ← liftTermElabM <| forallTelescope info.type fun _ body => pure <|
+          if declaresType then
+            match body with
+            | .sort level => level.isNeverZero
+            | _ => false
+          else body.getAppFn.isConstOf ``Aeneas.Std.Result
+        unless shaped do
+          throwError "External {info.name} does not have the expected shape \
+            ({if declaresType then "a type" else "a function into Result"}): {info.type}"
         seen := seen.push info.name
       if info.isTheorem then
         names := names.push info.name

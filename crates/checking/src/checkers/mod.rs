@@ -381,6 +381,16 @@ pub fn first_refuted(ctx: &Ctx<'_>, steps: &[ConstructionStep]) -> Result<Option
     Ok(None)
 }
 
+/// Whether `certificate.claim` is the statement its payload proves (see
+/// `claim_is_bound`); `false` for an unregistered kind. Lean replay asks
+/// the same before stating a theorem from the payload.
+pub(crate) fn claim_bound(ctx: &Ctx<'_>, certificate: &Certificate) -> Result<bool, Error> {
+    match ctx.registry().certificate_kind_descriptor(certificate.kind) {
+        Some(descriptor) => claim_is_bound(ctx, descriptor.name.as_str(), certificate),
+        None => Ok(false),
+    }
+}
+
 /// Whether `certificate.claim` is the statement its payload proves, as the
 /// producers state it: by default the tuple of the payload, otherwise the
 /// kind's own selection of payload items. A payload checker checks only

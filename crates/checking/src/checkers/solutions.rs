@@ -583,7 +583,7 @@ pub(crate) fn union_parts(ctx: &Ctx<'_>, set: Expr) -> Result<Vec<Expr>, Error> 
     })
 }
 
-fn finite_members(ctx: &Ctx<'_>, set: Expr) -> Result<Option<Vec<Expr>>, Error> {
+pub(crate) fn finite_members(ctx: &Ctx<'_>, set: Expr) -> Result<Option<Vec<Expr>>, Error> {
     Ok(named(ctx, set, "FiniteSet")?.map(<[Expr]>::to_vec))
 }
 
