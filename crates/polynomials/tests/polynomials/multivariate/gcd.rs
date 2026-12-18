@@ -254,10 +254,11 @@ fn many_variables_of_one_monomial() {
 
 fn modular_inputs() -> (Polynomial, Polynomial, Polynomial) {
     let linear = sparse(3, "1+x+y+z");
-    let four = product(&[&linear, &linear, &linear, &linear]);
+    // This degree and coefficient height reach both image batch paths.
+    let seventh = product(&[&linear; 7]);
     let big = Integer::ONE.shift_left(6400);
-    let common = four
-        .add(&Polynomial::constant(3, four.order(), big))
+    let common = seventh
+        .add(&Polynomial::constant(3, seventh.order(), big))
         .unwrap();
     let left = sparse(3, "1+x+y");
     let right = sparse(3, "2+x+y");

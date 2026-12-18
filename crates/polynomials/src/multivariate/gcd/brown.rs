@@ -122,7 +122,9 @@ pub(crate) fn brown_gcd(
     }
 }
 
-const PRIME_BATCH_WORK: usize = 1 << 13;
+// Instruction sweep (`cedar:gcd:height-*`): dispatch at degree five
+// added work; keep prime batches for the degree-eight-sized grids.
+const PRIME_BATCH_WORK: usize = 1 << 17;
 
 fn maximum_bits(poly: &MultivariateIntegerPolynomial) -> u64 {
     poly.terms()

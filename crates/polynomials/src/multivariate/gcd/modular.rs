@@ -27,7 +27,8 @@ const MAXIMUM_POINTS: u64 = 1 << 16;
 /// Grain is independent of the thread count. Neither a prime task nor a
 /// point task starts another map: only one axis of Brown runs in parallel.
 pub(super) const IMAGE_BATCH: usize = 4;
-const POINT_BATCH_WORK: usize = 1 << 13;
+// The degree-five height-sweep case is too small to amortize dispatch.
+const POINT_BATCH_WORK: usize = 1 << 15;
 
 type Image = (
     ModularMultivariate,
