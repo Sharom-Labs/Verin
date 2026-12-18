@@ -8,6 +8,32 @@ use verin_c::*;
 use crate::support::{Session, take_text};
 
 #[test]
+fn elementary_constructors_match_mathematical_notation() {
+    let session = Session::new();
+    let x = session.symbol("x");
+    let mut result = 0;
+    macro_rules! check {
+        ($operation:ident, $notation:literal $(, $argument:expr)?) => {{
+            assert_eq!(
+                unsafe { $operation(session.ctx, $($argument,)? std::ptr::null(), &mut result) },
+                OK,
+                "{}",
+                session.message(),
+            );
+            assert_eq!(result, session.parse($notation));
+        }};
+    }
+    check!(verin_log, "log(x)", x);
+    check!(verin_sin, "sin(x)", x);
+    check!(verin_cos, "cos(x)", x);
+    check!(verin_tan, "tan(x)", x);
+    check!(verin_sqrt, "x^(1/2)", x);
+    check!(verin_pi, "π");
+    check!(verin_e, "E");
+    check!(verin_i, "(-1)^(1/2)");
+}
+
+#[test]
 fn options_start_from_their_init_function() {
     let session = Session::new();
     let e = session.parse("x^3");

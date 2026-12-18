@@ -10,7 +10,7 @@ pub const OPERATIONS: &[Operation] = &[
     Operation {
         name: "exp",
         area: Area::LinearAlgebra,
-        style: CallStyle::Function,
+        style: CallStyle::MathFunction,
         parameters: &[Parameter::required(
             "expression",
             Type::Expression,

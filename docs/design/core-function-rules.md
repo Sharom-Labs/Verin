@@ -6,6 +6,9 @@ the separate `Sqrt` name. This is construction, not a decision procedure or a
 complete algebraic normal form. See [conditions](construction-and-conditions.md),
 [numbers](numbers.md) and [principles](principles.md).
 
+Python's `from verin import sqrt` constructs the same power as the parser:
+`sqrt(x)` is `x**Rational(1, 2)`, with the principal branch below.
+
 ## Meaning and definedness
 
 For `x ≠ 0` use Mathlib's principal complex power `exp(log(x) a)`, with

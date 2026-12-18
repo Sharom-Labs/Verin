@@ -3,6 +3,7 @@ from typing import Protocol
 
 from datetime import timedelta
 
+from verin._verin import _ExactOperand
 from verin import Condition, Expression, LazyExpression, Matrix
 
 
@@ -52,8 +53,8 @@ class _AdjugateCall(Protocol):
 
 
 class _ExpCall(Protocol):
-    def __call__(self, expression: Expression, *, budget: timedelta | dict[str, int | timedelta] | None = None) -> LazyExpression[Expression]: ...
-    def lazy(self, expression: Expression, *, budget: timedelta | dict[str, int | timedelta] | None = None) -> LazyExpression[Expression]: ...
+    def __call__(self, expression: _ExactOperand, *, budget: timedelta | dict[str, int | timedelta] | None = None) -> LazyExpression[Expression]: ...
+    def lazy(self, expression: _ExactOperand, *, budget: timedelta | dict[str, int | timedelta] | None = None) -> LazyExpression[Expression]: ...
 
 
 class LinearAlgebraMethods:

@@ -38,7 +38,7 @@ Approved 2026-12-16 unless noted.
 - **Equations and conditions:** `=` means equality (`equal_to`); `<`, `≤`,
   `≠`, and the rest give conditions.
 - `parse(text, hold=True)` keeps the expression exactly as written.
-- `3 + 4*I` is exact.
+- `3 + 4*I` is exact, both in math text and in Python with `from verin import I`.
 - Unicode such as `ℝ` and `≤` is understood. `characters(group=None, *,
   search=None)` (approved 2026-12-12) shows every special character the parser
   accepts, with its name, LaTeX command, and meaning, built from the parser's

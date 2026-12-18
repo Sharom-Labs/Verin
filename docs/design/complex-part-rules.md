@@ -9,6 +9,9 @@ scalars. Same standard of care as the [core](core-function-rules.md) and
 theorem in `lean/Verin/Rules/ComplexParts.lean`, and the wrong versions are
 refuted in `lean/Verin/MustFail/ComplexParts.lean`.
 
+Use Python's built-in `abs(z)` or `z.magnitude()` for the approved magnitude
+operation; there is no separate `verin.abs` export.
+
 ## Meaning and definedness
 
 | Verin | Lean (Mathlib) | Defined |

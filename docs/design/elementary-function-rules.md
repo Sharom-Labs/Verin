@@ -14,6 +14,31 @@ condition, a guard where definedness is lost, and a Lean theorem in
 `real_part`, `imaginary_part`, `sign`, `phase`) live in the same crate and
 have their own page: [complex-part rules](complex-part-rules.md).
 
+## Python constructors
+
+Import `exp`, `log`, `sin`, `cos`, `tan`, and `sqrt` from `verin`. They accept
+Verin expressions, Python integers, and exact `fractions.Fraction` operands.
+Use `Float(value, read_as="printed")` to interpret a Python float by its
+printed decimal, or `read_as="stored"` to preserve its stored binary value.
+The constants `pi`, `E`, and `I` are exact Verin values, not floating-point
+approximations. `exp` retains its deferred-by-default behavior (including
+matrix exponentials); the other five constructors are eager.
+
+```python
+from fractions import Fraction
+from verin import E, I, Integer, Symbol, log, pi, sin, sqrt
+
+x = Symbol("x")
+assert sin(pi / 2) == Integer(1)
+assert sqrt(Fraction(9, 4)) == sqrt(9) / 2
+assert log(E) == Integer(1)
+assert sqrt(-1) == I
+d = sin(x).derivative(x)
+```
+
+The same declarations provide typed Rust and C constructors. Inverse,
+hyperbolic, and reciprocal spellings remain pending as Python exports.
+
 ## Meaning and definedness
 
 | Verin | Lean (Mathlib) | Defined |

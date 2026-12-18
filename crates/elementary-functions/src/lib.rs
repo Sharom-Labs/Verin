@@ -34,6 +34,9 @@ mod inverse;
 mod logarithm;
 mod named_facts;
 mod names;
+#[rustfmt::skip]
+#[path = "generated/notation.rs"]
+mod notation;
 mod parity;
 mod reciprocal;
 mod roots;
@@ -42,8 +45,9 @@ mod trigonometric;
 mod uncommon;
 
 use verin_kernel::{
-    BuiltinFunction, ConstructRule, Decorations, FactsRule, FunctionDescriptor, FunctionProperties,
-    Implementation, PropertyValue, RegistrationError, RegistryBuilder,
+    BuiltinFunction, ConstructRule, Ctx, Decorations, Error, ErrorKind, FactsRule,
+    FunctionDescriptor, FunctionProperties, Implementation, PropertyValue, RegistrationError,
+    RegistryBuilder, Value,
 };
 
 /// The per-function property holding a guaranteed enclosure, a
@@ -77,10 +81,46 @@ pub const TOTAL: &str = "total";
 /// `exp(u)` for every `u` and the two spellings are one node.
 pub const EXPONENTIAL_BASE: &str = "exponential_base";
 
-/// The operations [`register`] adds (the complex-component builders), for
-/// registries built from a subset of crates (tests): pass them to
-/// `RegistryBuilder::finish`.
-pub const OPERATIONS: &[&str] = complex_parts::OPERATIONS;
+pub use notation::OPERATIONS;
+
+fn construct_notation(
+    ctx: &Ctx<'_>,
+    name: &str,
+    arity: usize,
+    args: &[Value],
+) -> Result<Value, Error> {
+    let wrong_arguments = || {
+        Error::new(
+            ErrorKind::InvalidArgument {
+                parameter: "expression".into(),
+            },
+            format!("{name} takes {arity} expression argument(s)"),
+        )
+    };
+    if args.len() != arity {
+        return Err(wrong_arguments());
+    }
+    let head = ctx.registry().function(name).ok_or_else(|| {
+        Error::new(
+            ErrorKind::Internal,
+            format!("{name} has no registered function"),
+        )
+    })?;
+    let expression = |value: &Value| match value {
+        Value::Expr(e) => Ok(*e),
+        _ => Err(wrong_arguments()),
+    };
+    // The current notation is nullary or unary; keep these allocation-free.
+    let result = match args {
+        [] => ctx.construct(head, &[]),
+        [value] => ctx.construct(head, &[expression(value)?]),
+        _ => {
+            let operands = args.iter().map(expression).collect::<Result<Vec<_>, _>>()?;
+            ctx.construct(head, &operands)
+        }
+    }?;
+    Ok(Value::Expr(result))
+}
 
 /// Registers the functions, constants, and their enclosures.
 pub fn register(builder: &mut RegistryBuilder) -> Result<(), RegistrationError> {
@@ -163,7 +203,8 @@ pub fn register(builder: &mut RegistryBuilder) -> Result<(), RegistrationError> 
         builder.function(descriptor(name, 1, Some(construct), None))?;
     }
     uncommon::register(builder, total)?;
-    complex_parts::register(builder, key, total)
+    complex_parts::register(builder, key, total)?;
+    notation::register(builder)
 }
 
 /// The inverse trigonometric and hyperbolic functions: named functions
