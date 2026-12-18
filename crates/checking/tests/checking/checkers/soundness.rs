@@ -422,3 +422,28 @@ fn b6_an_interval_is_not_a_checked_solution_set() {
         Ok(())
     });
 }
+
+#[test]
+fn b11_a_result_only_atom_keeps_its_domain() {
+    with_ctx(|ctx| {
+        let x = symbol(ctx, "x");
+        let y = symbol(ctx, "y");
+        let log = call(ctx, "log", &[y]);
+        // prem(x^2, x - 1, x) = 1, claimed as 1 + log(y)*D with D an
+        // unexpanded zero: undefined at y = 0.
+        let d = hidden_zero(ctx, x, 1);
+        let claimed = add(ctx, &[int(ctx, 1), times(ctx, log, d)]);
+        let x_minus_1 = add(ctx, &[x, int(ctx, -1)]);
+        assert!(not_proved(checked(
+            ctx,
+            "pseudo_remainder",
+            &[
+                Value::Expr(power(ctx, x, 2)),
+                Value::Expr(x_minus_1),
+                Value::Expr(x)
+            ],
+            Value::Expr(claimed)
+        )));
+        Ok(())
+    });
+}
