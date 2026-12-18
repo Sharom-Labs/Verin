@@ -93,10 +93,26 @@ So `sqrt(t**2).assume(t >= 0)` is `t  (t ≥ 0)`, exactly the `t` that
 through one kernel hook the sets crate registers
 (`RegistryBuilder::domain_facts`); the kernel never looks inside sets.
 
-Not yet: later operations do not rebuild their other operands under the
-guards a value carries (`sqrt(t**2).assume(t >= 0) + sqrt(t**2)` keeps the
-second root); `refine=True`, `allows`, and conditions beyond those listed
-(`|`, `~`, quantifiers) imply nothing and stay as plain guards.
+**Status (2026-12-18).** `assume` is cacheable and has `refine=False`
+by default. `e.assume(c, refine=True)` additionally replaces constrained
+finite scalar subexpressions equated to exact literals and reduces
+`sqrt(t**2)` to `-t` for a finite nonpositive `t`. For example,
+`(x + 1).assume(x.equal_to(3), refine=True)` gives 4 guarded by `x = 3`.
+The original expression is unchanged. Old guards provide context, not a
+request to refine unrelated parts. Rebuilding respects holds, binders,
+short-circuit conditions and ordered piecewise branches. In particular a
+reciprocal on an excluded branch is not evaluated.
+
+The canonical guard list doubles as the immutable work list for `simplify`:
+it runs targeted refinement before its ordinary passes. This can revisit a
+retained guard on a later uncached simplification; it does not mark a shared
+expression as simplified for all its users. Pending calls capture settings;
+`e.assume.lazy(c, refine=True).evaluate()` runs the same operation. Rust has
+`ctx.lazy().assume` and C has `verin_assume_lazy` and `verin_evaluate`.
+These are the assumption forms, not general Python tracing or stepping.
+
+Whether a guard on one operand should immediately rebuild *other* operands
+is an [open question](open-questions.md). No ambient facts are installed.
 
 ## Deciding conditions (approved 2026-12-16)
 
@@ -113,6 +129,30 @@ second root); `refine=True`, `allows`, and conditions beyond those listed
   `.always()` and `.sometimes()`. This may be revisited with real users.
 - A Python `bool` passed where a condition is expected raises a teaching error
   (usually a mistaken `==` instead of `.equal_to(...)`).
+
+**Status (2026-12-18).** `always`, `sometimes` and `allows` are generated
+in Rust, Python and C from the conditions declarations. They return `Truth`,
+Python booleans or `Unknown`, and `verin_truth` respectively. Test
+`answer is Unknown` in Python before using a possibly undecided answer as a
+boolean. `allows` tries the restriction without changing the target and also
+requires a witness to be in the target's defined domain.
+
+- Uniform facts and contradictions can establish `always() == True` or
+  `sometimes() == False`. The engine uses exact comparisons, signs,
+  membership, logical connectives, retained guards and rational bounds.
+  Negating an inequality by reversing it requires real operands.
+- The opposite answers require a witness or counterexample, not just lack of
+  a proof. The bounded search tries exact rationals for up to two symbols,
+  checks each declared domain and every guard at the same point, and
+  rejects poles. Missing such a point is inconclusive. General quantifier
+  elimination and arbitrary function evaluation are not assumed.
+- For example `(x > 0).always()` is false (take 0), while
+  `(x > 0).sometimes()` is true (take 1) for a default symbol. A parameter
+  region cannot be discarded just because its condition is not universal.
+- There is no independent predicate checker. Evidence for these decisions
+  is `unsupported` (`inconclusive` for `Unknown`); a stronger requested
+  minimum raises `InsufficientEvidence` with the reason. Restriction still
+  uses the existing checker, not a new proof rule.
 
 ## Holding evaluation (approved 2026-12-16)
 

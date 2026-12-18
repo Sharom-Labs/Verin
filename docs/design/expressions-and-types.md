@@ -87,6 +87,10 @@ and `Condition.false` (printed lowercase). Equations are written
 `lhs.equal_to(rhs)`; `==` stays Python's structural comparison. See
 [construction and conditions](construction-and-conditions.md).
 
+**Status (2026-12-18):** `Condition.always()` and `Condition.sometimes()`
+return Python booleans or `Unknown`, as does `Expression.allows(condition)`.
+Neither a condition nor `Unknown` converts implicitly to a boolean.
+
 ## Rings and polynomials
 
 - There is no `Polynomial` type. Ordinary polynomial algebra on expressions
