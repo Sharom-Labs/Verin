@@ -36,7 +36,7 @@ pub fn registry() -> Arc<Registry> {
                     builder.function(descriptor).unwrap();
                 }
             }
-            Arc::new(builder.finish(&["parse", "to_text"]).unwrap())
+            Arc::new(builder.finish(&["parse", "to_text", "characters"]).unwrap())
         })
         .clone()
 }

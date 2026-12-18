@@ -5,7 +5,7 @@ invalid input. The methods are tested in Rust
 
 import pytest
 
-from verin import Expression, InvalidArgument, Reals, Symbol, Workspace, infinity
+from verin import Expression, Integer, InvalidArgument, NoLimit, Reals, Symbol, Workspace, infinity
 
 x = Symbol("x")
 
@@ -35,9 +35,24 @@ def test_a_proved_nonexistence_is_a_value():
         t = Symbol("t", domain=Reals)
         result = (1 / t).limit(t, to=0)
         assert str(result) == "no_limit(1/t, t, 0, one_sided_limits(-∞, ∞))"
+        assert isinstance(result, NoLimit)
+        assert not isinstance(result, BaseException)
+        assert (result.left, result.right, result.bounds) == (parse("-∞"), parse("∞"), None)
         assert result.is_complete()
-        assert Expression.parse(str(result)) == result
+        read = Expression.parse(str(result))
+        assert read == result
+        assert isinstance(read, NoLimit)
+        assert read.right == parse("∞")
 
+
+
+def test_oscillation_exposes_bounds_rather_than_one_sided_limits():
+    with Workspace():
+        t = Symbol("t", domain=Reals)
+        result = parse("sin(t)").limit(t, to=infinity)
+        assert isinstance(result, NoLimit)
+        assert result.bounds == [Integer(-1), Integer(1)]
+        assert result.left is None and result.right is None
 
 def test_an_undecided_limit_is_unevaluated():
     result = parse("exp(a*x)").limit(x, to=infinity)

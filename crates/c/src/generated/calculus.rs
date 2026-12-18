@@ -18,6 +18,27 @@ use crate::{calls, raw};
 /// The operations' descriptions, for `verin_operation_call` and `verin_declared_operation_*`.
 pub(crate) const OPERATIONS: &[OperationInfo] = &[
     OperationInfo {
+        name: c"no_limit.left",
+        parameters: &[
+            ParameterInfo { name: c"answer", kind: c"no_limit", default: None },
+        ],
+        result: c"optional[expression]",
+    },
+    OperationInfo {
+        name: c"no_limit.right",
+        parameters: &[
+            ParameterInfo { name: c"answer", kind: c"no_limit", default: None },
+        ],
+        result: c"optional[expression]",
+    },
+    OperationInfo {
+        name: c"no_limit.bounds",
+        parameters: &[
+            ParameterInfo { name: c"answer", kind: c"no_limit", default: None },
+        ],
+        result: c"optional[list[expression]]",
+    },
+    OperationInfo {
         name: c"derivative",
         parameters: &[
             ParameterInfo { name: c"expression", kind: c"expression", default: None },
@@ -85,6 +106,165 @@ pub(crate) const OPERATIONS: &[OperationInfo] = &[
         result: c"expression",
     },
 ];
+
+/// Options for `no_limit.left`. Start from `verin_no_limit_left_options_init`.
+#[repr(C)]
+pub struct verin_no_limit_left_options {
+    /// The struct's size, set by the init function.
+    pub size: usize,
+}
+
+/// Fills `options` with the declared defaults.
+///
+/// # Safety
+///
+/// `options` is null or valid for one write of `verin_no_limit_left_options`.
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn verin_no_limit_left_options_init(options: *mut verin_no_limit_left_options) {
+    let defaults = verin_no_limit_left_options {
+        size: size_of::<verin_no_limit_left_options>(),
+    };
+    // SAFETY: `options` is null or writable, as the header's contract requires.
+    unsafe { raw::clear(options, defaults) }
+}
+
+/// `verin_no_limit_left_options` (null for the defaults) as the typed API's options.
+///
+/// # Safety
+///
+/// `options` is null or an initialized `verin_no_limit_left_options` of at least its `size` bytes.
+unsafe fn no_limit_left_options(ctx: &Ctx<'_>, options: *const verin_no_limit_left_options) -> Result<NoLimitLeftOptions, Error> {
+    let _ = (ctx, options);
+    Ok(NoLimitLeftOptions::default())
+}
+
+/// The limit from the left, or None without one-sided evidence.
+///
+/// # Safety
+///
+/// The header's contract: `ctx` is null or a live context used by this thread only; pointer arguments are null or valid for their documented use.
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn verin_no_limit_left(
+    ctx: *const Context,
+    answer: u64,
+    options: *const verin_no_limit_left_options,
+    result: *mut u64,
+) -> Status {
+    // SAFETY: every pointer is null or valid for its documented use, as the header's contract requires of the caller.
+    unsafe {
+        calls::optional_expression(ctx, result, |ctx| {
+            let answer = Expr::from_bits(answer);
+            let options = no_limit_left_options(ctx, options)?;
+            ctx.no_limit_left(answer, options)
+        })
+    }
+}
+
+/// Options for `no_limit.right`. Start from `verin_no_limit_right_options_init`.
+#[repr(C)]
+pub struct verin_no_limit_right_options {
+    /// The struct's size, set by the init function.
+    pub size: usize,
+}
+
+/// Fills `options` with the declared defaults.
+///
+/// # Safety
+///
+/// `options` is null or valid for one write of `verin_no_limit_right_options`.
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn verin_no_limit_right_options_init(options: *mut verin_no_limit_right_options) {
+    let defaults = verin_no_limit_right_options {
+        size: size_of::<verin_no_limit_right_options>(),
+    };
+    // SAFETY: `options` is null or writable, as the header's contract requires.
+    unsafe { raw::clear(options, defaults) }
+}
+
+/// `verin_no_limit_right_options` (null for the defaults) as the typed API's options.
+///
+/// # Safety
+///
+/// `options` is null or an initialized `verin_no_limit_right_options` of at least its `size` bytes.
+unsafe fn no_limit_right_options(ctx: &Ctx<'_>, options: *const verin_no_limit_right_options) -> Result<NoLimitRightOptions, Error> {
+    let _ = (ctx, options);
+    Ok(NoLimitRightOptions::default())
+}
+
+/// The limit from the right, or None without one-sided evidence.
+///
+/// # Safety
+///
+/// The header's contract: `ctx` is null or a live context used by this thread only; pointer arguments are null or valid for their documented use.
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn verin_no_limit_right(
+    ctx: *const Context,
+    answer: u64,
+    options: *const verin_no_limit_right_options,
+    result: *mut u64,
+) -> Status {
+    // SAFETY: every pointer is null or valid for its documented use, as the header's contract requires of the caller.
+    unsafe {
+        calls::optional_expression(ctx, result, |ctx| {
+            let answer = Expr::from_bits(answer);
+            let options = no_limit_right_options(ctx, options)?;
+            ctx.no_limit_right(answer, options)
+        })
+    }
+}
+
+/// Options for `no_limit.bounds`. Start from `verin_no_limit_bounds_options_init`.
+#[repr(C)]
+pub struct verin_no_limit_bounds_options {
+    /// The struct's size, set by the init function.
+    pub size: usize,
+}
+
+/// Fills `options` with the declared defaults.
+///
+/// # Safety
+///
+/// `options` is null or valid for one write of `verin_no_limit_bounds_options`.
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn verin_no_limit_bounds_options_init(options: *mut verin_no_limit_bounds_options) {
+    let defaults = verin_no_limit_bounds_options {
+        size: size_of::<verin_no_limit_bounds_options>(),
+    };
+    // SAFETY: `options` is null or writable, as the header's contract requires.
+    unsafe { raw::clear(options, defaults) }
+}
+
+/// `verin_no_limit_bounds_options` (null for the defaults) as the typed API's options.
+///
+/// # Safety
+///
+/// `options` is null or an initialized `verin_no_limit_bounds_options` of at least its `size` bytes.
+unsafe fn no_limit_bounds_options(ctx: &Ctx<'_>, options: *const verin_no_limit_bounds_options) -> Result<NoLimitBoundsOptions, Error> {
+    let _ = (ctx, options);
+    Ok(NoLimitBoundsOptions::default())
+}
+
+/// The lower and upper oscillation bounds, or None without oscillation evidence.
+///
+/// # Safety
+///
+/// The header's contract: `ctx` is null or a live context used by this thread only; pointer arguments are null or valid for their documented use.
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn verin_no_limit_bounds(
+    ctx: *const Context,
+    answer: u64,
+    options: *const verin_no_limit_bounds_options,
+    result: *mut *mut Value,
+) -> Status {
+    // SAFETY: every pointer is null or valid for its documented use, as the header's contract requires of the caller.
+    unsafe {
+        calls::value(ctx, result, |ctx| {
+            let answer = Expr::from_bits(answer);
+            let options = no_limit_bounds_options(ctx, options)?;
+            Ok(ctx.no_limit_bounds(answer, options)?.into_value())
+        })
+    }
+}
 
 /// Options for `derivative`. Start from `verin_derivative_options_init`.
 #[repr(C)]

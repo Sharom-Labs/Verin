@@ -75,6 +75,18 @@ impl Parameter {
         }
     }
 
+    /// A required argument passed by keyword in Python.
+    pub const fn required_keyword(
+        name: &'static str,
+        kind: Type,
+        documentation: &'static str,
+    ) -> Parameter {
+        Parameter {
+            keyword_only: true,
+            ..Self::required(name, kind, documentation)
+        }
+    }
+
     /// An option that may also be passed by position in Python.
     pub const fn option(
         name: &'static str,

@@ -4,16 +4,19 @@
 
 use verin_kernel::{Ctx, Error, Expr, Integer, Value};
 
-use crate::{Lazy, OperationCache, into_expression, lazy_call};
+use crate::{Lazy, OperationCache, into_expression, into_list, lazy_call};
 
 /// The operations this area declares, for `RegistryBuilder::finish`.
-pub(crate) const OPERATION_NAMES: &[&str] = &["derivative", "jacobian", "series_expansion", "without_big_o", "big_o", "up_to", "coefficient_of", "limit"];
+pub(crate) const OPERATION_NAMES: &[&str] = &["no_limit.left", "no_limit.right", "no_limit.bounds", "derivative", "jacobian", "series_expansion", "without_big_o", "big_o", "up_to", "coefficient_of", "limit"];
 
 /// The operations whose calls may be answered from a result cache.
 pub(crate) const CACHEABLE_OPERATIONS: &[&str] = &["derivative", "jacobian", "series_expansion", "limit"];
 
 /// The declared parameter types of this area's operations, for bindings.
 pub(crate) const OPERATION_SIGNATURES: &[crate::OperationSignature] = &[
+    crate::OperationSignature { name: "no_limit.left", parameters: &[crate::ParameterType::Expression] },
+    crate::OperationSignature { name: "no_limit.right", parameters: &[crate::ParameterType::Expression] },
+    crate::OperationSignature { name: "no_limit.bounds", parameters: &[crate::ParameterType::Expression] },
     crate::OperationSignature { name: "derivative", parameters: &[crate::ParameterType::Expression, crate::ParameterType::Expression, crate::ParameterType::Integer] },
     crate::OperationSignature { name: "jacobian", parameters: &[crate::ParameterType::Expression, crate::ParameterType::List(&crate::ParameterType::Expression)] },
     crate::OperationSignature { name: "series_expansion", parameters: &[crate::ParameterType::Expression, crate::ParameterType::Expression, crate::ParameterType::Optional(&crate::ParameterType::Expression), crate::ParameterType::Optional(&crate::ParameterType::Expression), crate::ParameterType::Choice(&["both", "left", "right"])] },
@@ -23,6 +26,12 @@ pub(crate) const OPERATION_SIGNATURES: &[crate::OperationSignature] = &[
     crate::OperationSignature { name: "coefficient_of", parameters: &[crate::ParameterType::Expression, crate::ParameterType::Expression] },
     crate::OperationSignature { name: "limit", parameters: &[crate::ParameterType::Expression, crate::ParameterType::Expression, crate::ParameterType::Optional(&crate::ParameterType::Expression), crate::ParameterType::Choice(&["both", "left", "right"])] },
 ];
+
+static NO_LIMIT_LEFT: OperationCache = OperationCache::new("no_limit.left");
+
+static NO_LIMIT_RIGHT: OperationCache = OperationCache::new("no_limit.right");
+
+static NO_LIMIT_BOUNDS: OperationCache = OperationCache::new("no_limit.bounds");
 
 static DERIVATIVE: OperationCache = OperationCache::new("derivative");
 
@@ -39,6 +48,36 @@ static UP_TO: OperationCache = OperationCache::new("up_to");
 static COEFFICIENT_OF: OperationCache = OperationCache::new("coefficient_of");
 
 static LIMIT: OperationCache = OperationCache::new("limit");
+
+/// Options for `no_limit.left`.
+#[derive(Clone, Debug, PartialEq)]
+pub struct NoLimitLeftOptions {}
+
+impl Default for NoLimitLeftOptions {
+    fn default() -> NoLimitLeftOptions {
+        NoLimitLeftOptions {}
+    }
+}
+
+/// Options for `no_limit.right`.
+#[derive(Clone, Debug, PartialEq)]
+pub struct NoLimitRightOptions {}
+
+impl Default for NoLimitRightOptions {
+    fn default() -> NoLimitRightOptions {
+        NoLimitRightOptions {}
+    }
+}
+
+/// Options for `no_limit.bounds`.
+#[derive(Clone, Debug, PartialEq)]
+pub struct NoLimitBoundsOptions {}
+
+impl Default for NoLimitBoundsOptions {
+    fn default() -> NoLimitBoundsOptions {
+        NoLimitBoundsOptions {}
+    }
+}
 
 /// Options for `derivative`.
 #[derive(Clone, Debug, PartialEq)]
@@ -204,6 +243,30 @@ impl Default for LimitOptions {
 
 /// Operations owned by `verin-calculus`, as methods on [`Ctx`].
 pub trait CalculusOperations {
+    /// The limit from the left, or None without one-sided evidence.
+    ///
+    /// - `answer`: A proved nonexistence result.
+    ///
+    /// No claim: Reads evidence carried by the value.
+    /// No certificate: This only reads an existing value.
+    fn no_limit_left(&self, answer: Expr, options: NoLimitLeftOptions) -> Result<Option<Expr>, Error>;
+
+    /// The limit from the right, or None without one-sided evidence.
+    ///
+    /// - `answer`: A proved nonexistence result.
+    ///
+    /// No claim: Reads evidence carried by the value.
+    /// No certificate: This only reads an existing value.
+    fn no_limit_right(&self, answer: Expr, options: NoLimitRightOptions) -> Result<Option<Expr>, Error>;
+
+    /// The lower and upper oscillation bounds, or None without oscillation evidence.
+    ///
+    /// - `answer`: A proved nonexistence result.
+    ///
+    /// No claim: Reads evidence carried by the value.
+    /// No certificate: This only reads an existing value.
+    fn no_limit_bounds(&self, answer: Expr, options: NoLimitBoundsOptions) -> Result<Option<Vec<Expr>>, Error>;
+
     /// Returns the derivative of this expression with respect to `variable`, `order` times.
     ///
     /// - `expression`: The expression to differentiate; an explicit matrix is differentiated entry by entry.
@@ -275,6 +338,24 @@ pub trait CalculusOperations {
 }
 
 macro_rules! methods { () => {
+    fn no_limit_left(&self, answer: Expr, options: NoLimitLeftOptions) -> Result<Option<Expr>, Error> {
+        let NoLimitLeftOptions {} = options;
+        let result = self.call(NO_LIMIT_LEFT.resolve(self)?, &[Value::Expr(answer)])?;
+        match result { Value::Nothing => Ok(None), value => into_expression("no_limit.left", value).map(Some) }
+    }
+
+    fn no_limit_right(&self, answer: Expr, options: NoLimitRightOptions) -> Result<Option<Expr>, Error> {
+        let NoLimitRightOptions {} = options;
+        let result = self.call(NO_LIMIT_RIGHT.resolve(self)?, &[Value::Expr(answer)])?;
+        match result { Value::Nothing => Ok(None), value => into_expression("no_limit.right", value).map(Some) }
+    }
+
+    fn no_limit_bounds(&self, answer: Expr, options: NoLimitBoundsOptions) -> Result<Option<Vec<Expr>>, Error> {
+        let NoLimitBoundsOptions {} = options;
+        let result = self.call(NO_LIMIT_BOUNDS.resolve(self)?, &[Value::Expr(answer)])?;
+        match result { Value::Nothing => Ok(None), value => { let items: Result<Vec<_>, Error> = into_list("no_limit.bounds", value)?.into_iter().map(|item| into_expression("no_limit.bounds", item)).collect(); items.map(Some) } }
+    }
+
     fn derivative(&self, expression: Expr, variable: Expr, options: DerivativeOptions) -> Result<Expr, Error> {
         let DerivativeOptions { order } = options;
         let result = self.call(DERIVATIVE.resolve(self)?, &[

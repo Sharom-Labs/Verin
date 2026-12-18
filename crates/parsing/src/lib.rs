@@ -18,7 +18,8 @@ pub use characters::{CHARACTERS, Character, Meaning, Operator, character};
 
 /// Registers the `parse` operation.
 pub fn register(builder: &mut RegistryBuilder) -> Result<(), RegistrationError> {
-    builder.operation("parse", parse_operation)
+    builder.operation("parse", parse_operation)?;
+    builder.operation("characters", characters::catalogue)
 }
 
 /// Reads `text`. With `hold`, every number and name is held, so nothing

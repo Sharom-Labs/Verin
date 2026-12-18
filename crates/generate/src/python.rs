@@ -27,6 +27,8 @@ const RECEIVERS: &[&str] = &[
     "OffsetScale",
     "Float",
     "Approximation",
+    "NoLimit",
+    "Rule",
 ];
 
 pub fn outputs(areas: &[(Area, Vec<&Operation>)]) -> Vec<OutputFile> {
@@ -187,6 +189,8 @@ fn class_name(kind: Type) -> &'static str {
         Type::OffsetScale => "OffsetScale",
         Type::Float => "Float",
         Type::Approximation => "Approximation",
+        Type::NoLimit => "NoLimit",
+        Type::Rule => "Rule",
         _ => "Expression",
     }
 }
@@ -237,6 +241,12 @@ fn imports(operations: &[&Operation], stub: bool) -> String {
             out.push_str("\nif TYPE_CHECKING:\n    from verin.units import QuantityKind\n");
         }
     }
+    if operations.iter().any(|op| op.name == "characters") {
+        out.push_str("from verin._characters import Character\n");
+        if !stub {
+            out.push_str("from verin._characters import _character_table\n");
+        }
+    }
     if !classes.is_empty() {
         let classes = classes.into_iter().collect::<Vec<_>>().join(", ");
         if stub {
@@ -253,7 +263,7 @@ fn names(kind: Type, typing: &mut BTreeSet<&'static str>, classes: &mut BTreeSet
         Type::Expression | Type::OffsetScale | Type::UnitTarget => {
             classes.insert("Expression");
         }
-        Type::Float | Type::Approximation => {
+        Type::Float | Type::Approximation | Type::NoLimit | Type::Rule => {
             classes.insert(class_name(kind));
         }
         Type::Condition => {
@@ -298,7 +308,12 @@ fn write_function(out: &mut String, operation: &Operation, method: bool, indent:
             parameters.push("*".to_owned());
             keyword_marker = true;
         }
-        let mut text = format!("{}: {}", parameter.name, hint(parameter.kind));
+        let kind = if operation.name == "replace_matching" && parameter.name == "pattern" {
+            "Expression | list[Rule]".to_owned()
+        } else {
+            hint(parameter.kind)
+        };
+        let mut text = format!("{}: {}", parameter.name, kind);
         if let Some(default) = parameter.default {
             write!(text, " = {}", default_value(default)).unwrap();
         }
@@ -313,6 +328,10 @@ fn write_function(out: &mut String, operation: &Operation, method: bool, indent:
         "__new__".to_owned()
     } else if operation.style == CallStyle::Callable {
         "__call__".to_owned()
+    } else if on(operation) == Some("NoLimit") {
+        identifier(operation)
+            .trim_start_matches("no_limit_")
+            .to_owned()
     } else if on(operation) == Some("Operator") {
         identifier(operation)
             .trim_start_matches("operator_")
@@ -328,7 +347,11 @@ fn write_function(out: &mut String, operation: &Operation, method: bool, indent:
         "{indent}def {}({}) -> {}:",
         name,
         parameters.join(", "),
-        hint(operation.result)
+        if operation.name == "characters" {
+            "list[Character]".to_owned()
+        } else {
+            hint(operation.result)
+        }
     );
     if stub {
         writeln!(out, "{header} ...").unwrap();
@@ -338,7 +361,12 @@ fn write_function(out: &mut String, operation: &Operation, method: bool, indent:
     write_docstring(out, operation, method, indent);
     let mut call = vec![format!("{:?}", operation.name)];
     call.extend(arguments);
-    writeln!(out, "{indent}    return _verin.call({})", call.join(", ")).unwrap();
+    let dispatch = format!("_verin.call({})", call.join(", "));
+    if operation.name == "characters" {
+        writeln!(out, "{indent}    return _character_table({dispatch})").unwrap();
+    } else {
+        writeln!(out, "{indent}    return {dispatch}").unwrap();
+    }
 }
 
 fn write_docstring(out: &mut String, operation: &Operation, method: bool, indent: &str) {
@@ -381,7 +409,9 @@ fn hint(kind: Type) -> String {
         Type::QuantityKind => "QuantityKind | Expression".to_owned(),
         Type::UnitTarget => "Expression | ModuleType".to_owned(),
         Type::Condition => "Condition".to_owned(),
-        Type::Float | Type::Approximation => class_name(kind).to_owned(),
+        Type::Float | Type::Approximation | Type::NoLimit | Type::Rule => {
+            class_name(kind).to_owned()
+        }
         Type::Operator => "Operator".to_owned(),
         Type::Bool => "bool".to_owned(),
         Type::Truth => "Truth".to_owned(),

@@ -11,7 +11,7 @@
 
 use verin_kernel::{
     Ctx, Decorations, Error, ErrorKind, Expr, FunctionDescriptor, FunctionId, FunctionProperties,
-    Integer, PropertyValue, RegistrationError, RegistryBuilder,
+    Integer, NodeView, PropertyValue, RegistrationError, RegistryBuilder, Value,
 };
 use verin_rewriting::UNEVALUATED_OPERATION;
 
@@ -45,6 +45,14 @@ pub(crate) fn register(builder: &mut RegistryBuilder) -> Result<(), Registration
     plain(builder, NO_LIMIT, None)?;
     plain(builder, ONE_SIDED_LIMITS, Some(2))?;
     plain(builder, OSCILLATION_BOUNDS, Some(2))?;
+    builder.operation("no_limit.left", |ctx, args| side_evidence(ctx, args, 0))?;
+    builder.operation("no_limit.right", |ctx, args| side_evidence(ctx, args, 1))?;
+    builder.operation("no_limit.bounds", |ctx, args| {
+        Ok(match evidence_parts(ctx, args, OSCILLATION_BOUNDS)? {
+            Some(parts) => Value::List(parts.into_iter().map(Value::Expr).collect()),
+            None => Value::Nothing,
+        })
+    })?;
     Ok(())
 }
 
@@ -98,4 +106,33 @@ pub(crate) fn no_limit(
         }
     });
     ctx.construct(function(ctx, NO_LIMIT)?, &arguments)
+}
+
+fn side_evidence(ctx: &Ctx<'_>, args: &[Value], index: usize) -> Result<Value, Error> {
+    Ok(evidence_parts(ctx, args, ONE_SIDED_LIMITS)?
+        .map_or(Value::Nothing, |parts| Value::Expr(parts[index])))
+}
+
+fn evidence_parts(ctx: &Ctx<'_>, args: &[Value], kind: &str) -> Result<Option<[Expr; 2]>, Error> {
+    let invalid = || crate::invalid("answer", "expected a NoLimit result with evidence");
+    let &[Value::Expr(mut answer)] = args else {
+        return Err(invalid());
+    };
+    let evidence = loop {
+        match ctx.view(answer)? {
+            NodeView::Guarded { value, .. } => answer = value,
+            NodeView::Call {
+                function: head,
+                arguments: [_, _, _, evidence] | [_, _, _, _, evidence],
+            } if head == function(ctx, NO_LIMIT)? => break *evidence,
+            _ => return Err(invalid()),
+        }
+    };
+    Ok(match ctx.view(evidence)? {
+        NodeView::Call {
+            function: head,
+            arguments: [lo, hi],
+        } if head == function(ctx, kind)? => Some([*lo, *hi]),
+        _ => None,
+    })
 }

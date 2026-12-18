@@ -15,7 +15,7 @@
 //! primary  = integer | slot | name [ "(" arguments ")" ] | "(" implies ")"
 //!          | "(" [ implies { "," implies } [","] ] ")"             tuple
 //!          | "(" slots "↦" implies ")"                              lambda
-//! slots    = slot { "," slot } | "(" slot { "," slot } ")"         #1 to #n, in order
+//! slots    = slot { "," slot } | "(" [ slot { "," slot } ] ")"     #1 to #n, in order
 //!          | ("√" | "∛" | "∜") primary
 //!          | "|" sum "|"                                           magnitude, abs(sum)
 //! ```
@@ -186,20 +186,25 @@ impl<'w> Parser<'_, 'w, '_> {
         let grouped = kind(self.position) == Some(&Kind::Open);
         let mut ahead = self.position + usize::from(grouped);
         let mut arity = 0;
-        loop {
-            match kind(ahead) {
-                Some(Kind::Slot(number)) if *number == arity + 1 => arity += 1,
-                _ => return Ok(None),
-            }
+        // The printer spells a zero-argument lambda `(() ↦ body)`.
+        if grouped && kind(ahead) == Some(&Kind::Close) && kind(ahead + 1) == Some(&Kind::MapsTo) {
             ahead += 1;
-            match (kind(ahead), grouped) {
-                (Some(Kind::Comma), _) => ahead += 1,
-                (Some(Kind::MapsTo), false) => break,
-                (Some(Kind::Close), true) if kind(ahead + 1) == Some(&Kind::MapsTo) => {
-                    ahead += 1;
-                    break;
+        } else {
+            loop {
+                match kind(ahead) {
+                    Some(Kind::Slot(number)) if *number == arity + 1 => arity += 1,
+                    _ => return Ok(None),
                 }
-                _ => return Ok(None),
+                ahead += 1;
+                match (kind(ahead), grouped) {
+                    (Some(Kind::Comma), _) => ahead += 1,
+                    (Some(Kind::MapsTo), false) => break,
+                    (Some(Kind::Close), true) if kind(ahead + 1) == Some(&Kind::MapsTo) => {
+                        ahead += 1;
+                        break;
+                    }
+                    _ => return Ok(None),
+                }
             }
         }
         self.position = ahead + 1;
