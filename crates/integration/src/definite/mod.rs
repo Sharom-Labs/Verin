@@ -2,8 +2,14 @@
 
 use verin_kernel::{
     BuiltinFunction as B, Ctx, Error, Expr, FactSlotDescriptor, FactValue, Facts, NodeView,
-    RegistrationError, RegistryBuilder, Value, binder,
+    RegistrationError, RegistryBuilder, Value,
 };
+
+mod continuity;
+mod path;
+mod symbolic;
+
+use verin_rewriting::binder;
 
 const SLOTS: [&str; 3] = [
     "integrate.numeric_body",
@@ -94,7 +100,7 @@ pub(super) fn pending_facts(
     Ok(facts)
 }
 
-fn scoped(
+pub(super) fn scoped(
     ctx: &Ctx<'_>,
     body: Expr,
     variables: &[(Expr, Option<Expr>)],
@@ -119,21 +125,28 @@ fn scoped(
     )
 }
 
-pub(super) fn integrate(
-    ctx: &Ctx<'_>,
-    body: Expr,
-    variable: Expr,
-    _method: &str,
-    over: &Value,
-) -> Result<Expr, Error> {
+pub(super) fn integrate(ctx: &Ctx<'_>, body: Expr, variable: Expr, method: &str, over: &Value) -> Result<Expr, Error> {
     let variables = variables(ctx, variable)?;
     let over = region(ctx, over)?;
-    scoped(
-        ctx,
-        ctx.force_tree(body)?,
-        &variables,
-        ctx.force_tree(over)?,
-    )
+    let body = ctx.force_tree(body)?;
+    let over = ctx.force_tree(over)?;
+    let problem = scoped(ctx, body, &variables, over)?;
+    let names = variables.iter().map(|&(name, _)| name).collect::<Vec<_>>();
+    if let [(variable, domain)] = variables.as_slice()
+        && let Some(path) = path::Path::read(ctx, over)?
+        && let Some(value) = symbolic::integrate(ctx, body, *variable, *domain, path, problem, method)?
+    {
+        return if matches!(ctx.view(value)?, NodeView::Call { function, .. } if ctx.registry().function("no_limit") == Some(function)) {
+            binder::with_names(ctx, value, &names)
+        } else { Ok(value) };
+    }
+    binder::with_names(ctx, problem, &names)
+}
+
+pub(super) fn named_node(ctx: &Ctx<'_>, body: Expr, variable: Expr, over: Expr) -> Result<Expr, Error> {
+    let variables = variables(ctx, variable)?;
+    let names = variables.iter().map(|&(name, _)| name).collect::<Vec<_>>();
+    binder::with_names(ctx, scoped(ctx, body, &variables, over)?, &names)
 }
 
 /// Obtain the numerical source without running the symbolic integrator.
@@ -152,11 +165,5 @@ pub fn pending_integral(ctx: &Ctx<'_>, e: Expr) -> Result<Option<Expr>, Error> {
     }) else {
         return Ok(None);
     };
-    scoped(
-        ctx,
-        ctx.force_tree(body)?,
-        &variables(ctx, variable)?,
-        ctx.force_tree(over)?,
-    )
-    .map(Some)
+    named_node(ctx, ctx.force_tree(body)?, variable, ctx.force_tree(over)?).map(Some)
 }

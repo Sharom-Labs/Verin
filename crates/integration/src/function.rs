@@ -50,6 +50,7 @@ fn validate(call: &mut Construction<'_, '_>) -> Result<RuleOutcome, Error> {
         {
             Ok(RuleOutcome::Keep)
         }
+        [body, variable, over] => Ok(RuleOutcome::Replace(crate::definite::named_node(call.ctx(), *body, *variable, *over)?)),
         _ => Err(crate::invalid(
             "expression",
             "an integral needs an integrand and a variable, or a bound integrand and its region",
