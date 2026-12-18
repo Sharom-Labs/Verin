@@ -93,7 +93,7 @@ impl Coordinates {
     }
 
     fn visit(&mut self, depth: usize) -> bool {
-        if depth == MAX_DEPTH || self.remaining == 0 {
+        if depth >= MAX_DEPTH || self.remaining == 0 {
             return false;
         }
         self.remaining -= 1;
@@ -128,19 +128,28 @@ impl Coordinates {
         })
     }
 
-    // Only a proposal: the extracted reader independently checks all
-    // scaled coefficients for integrality, including the imaginary part.
-    fn scale(&mut self, q: &Gaussian) -> bool {
-        let Some(d) = q
-            .real
-            .denominator()
-            .to_i64()
-            .filter(|d| *d > 0 && *d <= MAX_FREQUENCY)
-        else {
-            return false;
-        };
-        self.denominator = self.denominator / gcd(self.denominator, d) * d;
-        self.denominator <= MAX_FREQUENCY
+    // Products accumulate denominators along a path, sums take their lcm.
+    // This is only a proposal: the extracted reader rejects fractional modes.
+    fn propose(&mut self, x: &Linear, path: i64) -> bool {
+        match x {
+            Linear::Basis(_) => {
+                self.denominator = self.denominator / gcd(self.denominator, path) * path;
+                self.denominator <= MAX_FREQUENCY
+            }
+            Linear::Sum(a, b) => self.propose(a, path) && self.propose(b, path),
+            Linear::Scale(q, a) => {
+                // Literals are rational or I (both denominators one for I).
+                let Some(d) = q
+                    .real
+                    .denominator()
+                    .to_i64()
+                    .filter(|d| *d > 0 && *d <= MAX_FREQUENCY)
+                else {
+                    return false;
+                };
+                path * d <= MAX_FREQUENCY && self.propose(a, path * d)
+            }
+        }
     }
 
     fn linear(&mut self, ctx: &Ctx<'_>, e: Expr, depth: usize) -> Result<Option<Linear>, Error> {
@@ -148,9 +157,7 @@ impl Coordinates {
             return Ok(None);
         }
         if let Some(q) = Self::literal(ctx, Input::Expr(e))? {
-            return Ok(self
-                .scale(&q)
-                .then(|| Linear::Scale(q, Box::new(Linear::Basis(0)))));
+            return Ok(Some(Linear::Scale(q, Box::new(Linear::Basis(0)))));
         }
         match ctx.view(e)? {
             NodeView::Symbol(_) => Ok(self.symbol(ctx, Input::Expr(e))?.map(Linear::Basis)),
@@ -158,12 +165,12 @@ impl Coordinates {
                 function,
                 arguments,
             } if function == B::Add.id() => {
-                if arguments.len() > MAX_DEPTH {
+                if depth + arguments.len() > MAX_DEPTH {
                     return Ok(None);
                 }
                 let mut sum = None;
                 for &term in arguments {
-                    let Some(x) = self.linear(ctx, term, depth + 1)? else {
+                    let Some(x) = self.linear(ctx, term, depth + arguments.len())? else {
                         return Ok(None);
                     };
                     sum = Some(match sum {
@@ -177,19 +184,16 @@ impl Coordinates {
                 function,
                 arguments,
             } if function == B::Multiply.id() => {
-                if arguments.len() > MAX_DEPTH {
+                if depth + arguments.len() > MAX_DEPTH {
                     return Ok(None);
                 }
                 let mut base = None;
                 let mut factors = Vec::new();
                 for &term in arguments {
                     if let Some(q) = Self::literal(ctx, Input::Expr(term))? {
-                        if !self.scale(&q) {
-                            return Ok(None);
-                        }
                         factors.push(q);
                     } else if base.is_none() {
-                        let Some(x) = self.linear(ctx, term, depth + 1)? else {
+                        let Some(x) = self.linear(ctx, term, depth + arguments.len())? else {
                             return Ok(None);
                         };
                         base = Some(x);
@@ -236,12 +240,13 @@ impl Coordinates {
                 function,
                 arguments,
             } if function == B::Add.id() || function == B::Multiply.id() => {
-                if arguments.len() > MAX_DEPTH {
+                if depth + arguments.len() > MAX_DEPTH {
                     return Ok(None);
                 }
                 let mut out = None;
                 for &arg in arguments {
-                    let Some(x) = self.lower(ctx, Input::Expr(arg), depth + 1)? else {
+                    let Some(x) = self.lower(ctx, Input::Expr(arg), depth + arguments.len())?
+                    else {
                         return Ok(None);
                     };
                     out = Some(match out {
@@ -259,8 +264,11 @@ impl Coordinates {
                 let Some(w) = self.wave(function) else {
                     return Ok(None);
                 };
+                let Some(x) = self.linear(ctx, arg, depth + 1)? else {
+                    return Ok(None);
+                };
                 self.waves = true;
-                Ok(self.linear(ctx, arg, depth + 1)?.map(|x| Term::Wave(w, x)))
+                Ok(self.propose(&x, 1).then_some(Term::Wave(w, x)))
             }
             _ => Ok(None),
         }
@@ -325,6 +333,7 @@ fn exact(
         Err(_) => Ok(false),
     }
 }
+
 pub(in crate::checkers) fn identity(ctx: &Ctx<'_>, left: Expr, right: Expr) -> Result<bool, Error> {
     let (l, lg) = split(ctx, left)?;
     let (r, rg) = split(ctx, right)?;
