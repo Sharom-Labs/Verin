@@ -200,6 +200,18 @@ int main(void) {
     CHECK(verin_value_expression(verin_value_list_item(shape, 0), &evaluated) == VERIN_OK && evaluated == two);
     verin_value_free(shape);
 
+    /* Rectangular echelon forms expose shape before evaluation. */
+    verin_expression three, rectangular, echelon;
+    CHECK(verin_integer(ctx, 3, &three) == VERIN_OK);
+    CHECK(verin_zero_matrix(ctx, 2, 3, NULL, &rectangular) == VERIN_OK);
+    CHECK(verin_echelon_form_lazy(ctx, rectangular, NULL, &echelon) == VERIN_OK);
+    CHECK(verin_shape(ctx, echelon, NULL, &shape) == VERIN_OK);
+    CHECK(verin_value_list_length(shape) == 2);
+    CHECK(verin_value_expression(verin_value_list_item(shape, 0), &evaluated) == VERIN_OK && evaluated == two);
+    CHECK(verin_value_expression(verin_value_list_item(shape, 1), &evaluated) == VERIN_OK && evaluated == three);
+    verin_value_free(shape);
+    CHECK(verin_evaluate(ctx, echelon, &evaluated) == VERIN_OK && evaluated == rectangular);
+
     /* Decimal text is not first converted to a C double. */
     verin_expression tenth = VERIN_NO_EXPRESSION;
     CHECK(verin_exact(ctx, "1e-1", VERIN_NUL_TERMINATED, NULL, &tenth) == VERIN_OK);

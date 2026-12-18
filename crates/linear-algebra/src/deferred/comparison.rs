@@ -96,6 +96,43 @@ fn compare(
             upper = upper.multiply(&norm, ctx.run())?
         }
     }
+    let mut upper_triangular = true;
+    let mut lower_triangular = true;
+    for (i, row) in entries.chunks_exact(n).enumerate() {
+        upper_triangular &= row[..i].iter().all(Integer::is_zero);
+        lower_triangular &= row[i + 1..].iter().all(Integer::is_zero);
+        if !upper_triangular && !lower_triangular {
+            break;
+        }
+    }
+    if upper_triangular || lower_triangular {
+        let diagonal = (0..n).map(|i| &entries[i * (n + 1)]);
+        if diagonal.clone().any(Integer::is_zero) {
+            return Ok(Some(Integer::ZERO.cmp(target)));
+        }
+        // Bound the multiplication by the target's magnitude. Once beyond
+        // it, any remaining nonzero integer factors can only keep it there.
+        let mut magnitude = Integer::ONE;
+        let target_magnitude = target.abs();
+        for entry in diagonal {
+            if magnitude > target_magnitude {
+                break;
+            }
+            magnitude = magnitude.multiply(&entry.abs(), ctx.run())?;
+        }
+        let order = if negative != target.is_negative() {
+            if negative {
+                Ordering::Less
+            } else {
+                Ordering::Greater
+            }
+        } else if negative {
+            target_magnitude.cmp(&magnitude)
+        } else {
+            magnitude.cmp(&target_magnitude)
+        };
+        return Ok(Some(order));
+    }
     // Hadamard and ||row||₂ ≤ ||row||₁. For strict diagonal dominance
     // scaling every off-diagonal entry continuously to zero preserves rank.
     if target.abs() > upper {

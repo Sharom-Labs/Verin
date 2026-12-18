@@ -44,7 +44,7 @@ pub(crate) fn facts(ctx: &Ctx<'_>, operation: &str, arguments: &[Value]) -> Resu
         return Ok(Facts::default());
     };
     let result = match operation {
-        "row_reduce" => Some([rows, columns]),
+        "row_reduce" | "echelon_form" => Some([rows, columns]),
         "linear_solve" => {
             let Some([right_rows, right_columns]) =
                 shape(ctx, expression(operation, arguments, 1)?)?
@@ -67,7 +67,11 @@ pub(crate) fn facts(ctx: &Ctx<'_>, operation: &str, arguments: &[Value]) -> Resu
                 ));
             }
             if invertible {
-                check_tiny_inverse(ctx, matrix)?;
+                if domain.is_some() {
+                    crate::matrix::strict::check_tiny_inverse(ctx, matrix)?;
+                } else {
+                    check_tiny_inverse(ctx, matrix)?;
+                }
             }
             match operation {
                 "determinant" | "characteristic_polynomial" => None,
