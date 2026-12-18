@@ -19,6 +19,7 @@
 //! listed before their body.
 
 mod complete;
+mod description;
 mod free_symbols;
 mod operation_count;
 mod repeated;
@@ -30,6 +31,7 @@ use crate::functions::Functions;
 
 pub(crate) use complete::incomplete_parts;
 pub use complete::{UNEVALUATED_OPERATION, is_complete};
+pub(crate) use description::describe;
 pub use free_symbols::free_symbols;
 pub use operation_count::operation_count;
 pub use repeated::{LiftedExpression, lift_repeated};

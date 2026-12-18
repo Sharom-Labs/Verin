@@ -43,7 +43,7 @@ impl Bounds {
     }
 }
 
-fn literal(ctx: &Ctx<'_>, e: Expr) -> Result<Option<Rational>, Error> {
+pub(super) fn literal(ctx: &Ctx<'_>, e: Expr) -> Result<Option<Rational>, Error> {
     Ok(match ctx.view(e)? {
         NodeView::Integer(n) => Some(Rational::from_integer(n.clone())),
         NodeView::Rational(q) => Some(q.clone()),

@@ -298,6 +298,10 @@ impl Store {
         lock(&self.symbol_index).get(key).copied()
     }
 
+    pub(crate) fn published_symbols(&self) -> Vec<Expr> {
+        lock(&self.symbol_index).values().copied().collect()
+    }
+
     /// Stores a symbol definition and returns its identifier. The caller
     /// interns its node, then publishes it with `publish_symbol`.
     pub(crate) fn push_symbol(&self, record: SymbolRecord) -> Result<SymbolId, Error> {
