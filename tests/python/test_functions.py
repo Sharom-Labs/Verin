@@ -135,7 +135,7 @@ def test_operator_composition_is_application_in_order():
         composed = a * b
         assert isinstance(composed, Operator)
         assert composed(q1) == a(b(q1))
-        assert eval(repr(composed)) == composed
+        assert eval(repr(composed), globals() | locals()) == composed
     assert (identity * derivative) * replace == identity * (derivative * replace)
     assert (derivative * derivative)(q1)(t) == q1(t).derivative(t, 2)
 
@@ -174,8 +174,8 @@ def test_operator_linearity_and_code_for_constant_maps():
     assert Operator.from_formula(lambda f: zero).is_linear is True
     constant = Operator.from_formula(lambda f: one)
     assert constant.is_linear is False
-    assert eval(repr(constant)) == constant
+    assert eval(repr(constant), globals() | locals()) == constant
     _operator_input = Function("_operator_input", arity=1)
     captured = Operator.from_formula(lambda f: _operator_input)
     assert captured(q1) == _operator_input
-    assert eval(repr(captured)) == captured
+    assert eval(repr(captured), globals() | locals()) == captured
