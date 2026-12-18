@@ -205,7 +205,7 @@ fn equality(ctx: &Ctx<'_>, e: Expr, result: Expr, q: &Poly) -> Result<Level, Err
     })
 }
 
-fn verify(ctx: &Ctx<'_>, payload: &[Expr]) -> Result<Level, Error> {
+pub(crate) fn validated(ctx: &Ctx<'_>, payload: &[Expr]) -> Result<Option<Level>, Error> {
     let &[
         e,
         variable,
@@ -216,44 +216,44 @@ fn verify(ctx: &Ctx<'_>, payload: &[Expr]) -> Result<Level, Error> {
         ref lifts @ ..,
     ] = payload
     else {
-        return Ok(Level::Failed);
+        return Ok(None);
     };
     let (Some(ann), Some(q)) = (read_lambda(ctx, relation)?, read_lambda(ctx, polynomial)?) else {
-        return Ok(Level::Failed);
+        return Ok(None);
     };
     let NodeView::Integer(p) = ctx.view(prime)? else {
-        return Ok(Level::Failed);
+        return Ok(None);
     };
     let Some(p) = p.to_i64().and_then(|i| u64::try_from(i).ok()) else {
-        return Ok(Level::Failed);
+        return Ok(None);
     };
     let mut parts = vec![];
     for &l in lifts {
         let Some(g) = read_lambda(ctx, l)? else {
-            return Ok(Level::Failed);
+            return Ok(None);
         };
         parts.push(g);
     }
     if !irreducible::check(ctx, &q, p, &parts)? || !proves_root(ctx, e, &ann, &q)? {
-        return Ok(Level::Failed);
+        return Ok(None);
     }
     if matches!(ctx.view(variable)?,NodeView::Integer(i) if i.is_zero()) {
         let r = quotient::annihilator(ctx, result)?;
         if !proves_root(ctx, result, &r, &q)? || !same_root(ctx, &q, e, result)? {
-            return Ok(Level::Failed);
+            return Ok(None);
         }
-        equality(ctx, e, result, &q)
+        equality(ctx, e, result, &q).map(Some)
     } else {
         if !canonical_polynomial(ctx, result, variable, &q)? {
-            return Ok(Level::Failed);
+            return Ok(None);
         }
-        minimal(ctx, e, &q)
+        minimal(ctx, e, &q).map(Some)
     }
 }
 
 pub(crate) fn certificate(ctx: &Ctx<'_>, payload: &[Expr]) -> Result<Level, Error> {
-    match verify(ctx, payload) {
-        Ok(level) => Ok(level),
+    match validated(ctx, payload) {
+        Ok(level) => Ok(level.unwrap_or(Level::Failed)),
         Err(e)
             if matches!(
                 e.kind,

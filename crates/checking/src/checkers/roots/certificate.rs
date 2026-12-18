@@ -44,13 +44,25 @@ pub(crate) fn check_isolation_payload(
     payload: &[Expr],
 ) -> Result<EvidenceLevel, Error> {
     match check(ctx, payload)? {
-        Some(level) => Ok(level),
+        Some(Checked::Validated(level)) => Ok(level),
+        Some(Checked::Undecided) => Ok(EvidenceLevel::Inconclusive),
         None => Ok(EvidenceLevel::Failed),
     }
 }
 
+enum Checked {
+    Undecided,
+    Validated(EvidenceLevel),
+}
+
+/// Every witness must pass, even for shapes where only the independent
+/// Lean proof can establish the result. A declined check is not enough.
+pub(crate) fn isolation_replay_ready(ctx: &Ctx<'_>, payload: &[Expr]) -> Result<bool, Error> {
+    Ok(matches!(check(ctx, payload)?, Some(Checked::Validated(_))))
+}
+
 /// `None` when the payload is malformed or a part of it is false.
-fn check(ctx: &Ctx<'_>, payload: &[Expr]) -> Result<Option<EvidenceLevel>, Error> {
+fn check(ctx: &Ctx<'_>, payload: &[Expr]) -> Result<Option<Checked>, Error> {
     let run = ctx.run();
     let &[whole, selection, values, order, ref factors @ ..] = payload else {
         return Ok(None);
@@ -128,7 +140,7 @@ fn check(ctx: &Ctx<'_>, payload: &[Expr]) -> Result<Option<EvidenceLevel>, Error
                 match one_root(&factor.polynomial, area, ctx)? {
                     Some(true) => {}
                     Some(false) => return Ok(None),
-                    None => return Ok(Some(EvidenceLevel::Inconclusive)),
+                    None => return Ok(Some(Checked::Undecided)),
                 }
             }
         }
@@ -147,12 +159,12 @@ fn check(ctx: &Ctx<'_>, payload: &[Expr]) -> Result<Option<EvidenceLevel>, Error
                         &second.polynomial,
                         second_box,
                     )? {
-                        return Ok(Some(EvidenceLevel::Inconclusive));
+                        return Ok(Some(Checked::Undecided));
                     }
                 }
                 Some(true) => {}
                 Some(false) => return Ok(None),
-                None => return Ok(Some(EvidenceLevel::Inconclusive)),
+                None => return Ok(Some(Checked::Undecided)),
             }
         }
     }
@@ -197,14 +209,14 @@ fn check(ctx: &Ctx<'_>, payload: &[Expr]) -> Result<Option<EvidenceLevel>, Error
         match stands_for(ctx, value, &parsed[factor], index)? {
             Some(true) => {}
             Some(false) => return Ok(None),
-            None => return Ok(Some(EvidenceLevel::Inconclusive)),
+            None => return Ok(Some(Checked::Undecided)),
         }
     }
-    Ok(Some(if exact {
+    Ok(Some(Checked::Validated(if exact {
         EvidenceLevel::CedarProved
     } else {
         EvidenceLevel::Inconclusive
-    }))
+    })))
 }
 fn interval(a: &RationalBox) -> Interval {
     Interval {
