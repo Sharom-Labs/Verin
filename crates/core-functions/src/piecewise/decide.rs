@@ -16,6 +16,7 @@ use crate::facts::{nonnegative, nonpositive, nonzero};
 
 /// Decides `condition` from facts.
 pub fn decide(ctx: &Ctx<'_>, condition: Expr) -> Result<Truth, Error> {
+    ctx.check()?;
     use BuiltinFunction as F;
     let NodeView::Call {
         function,
@@ -149,7 +150,38 @@ fn order(ctx: &Ctx<'_>, left: Expr, right: Expr, or_equal: bool) -> Result<Truth
 /// crate describes the set. Exact numbers are decided either way; other
 /// values only when their facts prove membership.
 fn membership(ctx: &Ctx<'_>, element: Expr, set: Expr) -> Result<Truth, Error> {
-    let Some(set_facts) = ctx.domain_facts(set).ok().flatten() else {
+    if ctx.facts(element)?.domain.custom == Some(set) {
+        return Ok(Truth::True);
+    }
+    // Member facts are necessary, not sufficient, for intervals and plug-in
+    // sets. Only the standard sets are characterized by these bits.
+    let NodeView::Call {
+        function,
+        arguments: [],
+    } = ctx.view(set)?
+    else {
+        return Ok(Truth::Unknown);
+    };
+    let Some(descriptor) = ctx.registry().function_descriptor(function) else {
+        return Ok(Truth::Unknown);
+    };
+    if !descriptor.decorations.is_empty()
+        || !matches!(
+            descriptor.name.as_str(),
+            "Naturals"
+                | "Integers"
+                | "Rationals"
+                | "Reals"
+                | "Complexes"
+                | "PositiveReals"
+                | "NegativeReals"
+                | "NonpositiveReals"
+                | "NonnegativeReals"
+        )
+    {
+        return Ok(Truth::Unknown);
+    }
+    let Some(set_facts) = ctx.domain_facts(set)? else {
         return Ok(Truth::Unknown);
     };
     if set_facts.domain.custom.is_some() || set_facts.domain.shape.is_some() {

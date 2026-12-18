@@ -13,6 +13,7 @@
 //! 4. All conjuncts are attached to the result as guards: the facts hold
 //!    only where they do.
 
+mod decision;
 mod facts;
 mod implied;
 mod rebuild;
@@ -27,13 +28,17 @@ use implied::implications;
 use rebuild::Rebuild;
 
 pub(crate) fn register(builder: &mut RegistryBuilder) -> Result<(), RegistrationError> {
+    decision::register(builder)?;
     builder.operation("assume", operation)
 }
 
 fn operation(ctx: &Ctx<'_>, arguments: &[Value]) -> Result<Value, Error> {
     match arguments {
-        [Value::Expr(expression), Value::Expr(condition)] => {
-            assume(ctx, *expression, *condition).map(Value::Expr)
+        [Value::Expr(expression), Value::Expr(condition), tail @ ..]
+            if matches!(tail, [] | [Value::Bool(_)]) =>
+        {
+            let refine = matches!(tail, [Value::Bool(true)]);
+            assume(ctx, ctx.force(*expression)?, ctx.force(*condition)?, refine).map(Value::Expr)
         }
         _ => Err(Error::new(
             ErrorKind::InvalidArgument {
@@ -44,7 +49,7 @@ fn operation(ctx: &Ctx<'_>, arguments: &[Value]) -> Result<Value, Error> {
     }
 }
 
-fn assume(ctx: &Ctx<'_>, expression: Expr, condition: Expr) -> Result<Expr, Error> {
+fn assume(ctx: &Ctx<'_>, expression: Expr, condition: Expr, refine: bool) -> Result<Expr, Error> {
     let mut guards = Vec::new();
     let value = strip(ctx, expression, &mut guards)?;
     // Guards floated out of the new condition are themselves new premises.
@@ -60,6 +65,9 @@ fn assume(ctx: &Ctx<'_>, expression: Expr, condition: Expr) -> Result<Expr, Erro
     let stored = |e: Expr| ctx.facts(e).map(|facts| Known::of(&facts).closed());
     let mut kept = Vec::with_capacity(new.len());
     for conjunct in new {
+        if verin_core_functions::decide(ctx, conjunct)? == verin_kernel::Truth::False {
+            return Err(contradiction(conjunct));
+        }
         if !proved(ctx, conjunct, &stored)? {
             kept.push(conjunct);
         }
@@ -88,24 +96,79 @@ fn assume(ctx: &Ctx<'_>, expression: Expr, condition: Expr) -> Result<Expr, Erro
         }
     }
     all.extend_from_slice(&kept);
+    if decision::incompatible(ctx, &all)? {
+        return Err(contradiction(condition));
+    }
+    rebuild_under(ctx, value, &all, &kept, refine)
+}
+
+/// The canonical guard list is also the immutable work list. Unlike a
+/// mutable dirty bit, it survives sharing, serialization and cache replay.
+#[doc(hidden)]
+pub fn refine_guarded(ctx: &Ctx<'_>, e: Expr) -> Result<Expr, Error> {
+    let NodeView::Guarded { value, conditions } = ctx.view(e)? else {
+        return Ok(e);
+    };
+    let mut parts = Vec::new();
+    for &g in conditions {
+        conjuncts(ctx, g, &mut parts)?;
+    }
+    if parts.is_empty() {
+        return Ok(e);
+    }
+    rebuild_under(ctx, value, &parts, &parts, true)
+}
+
+fn rebuild_under(
+    ctx: &Ctx<'_>,
+    value: Expr,
+    all: &[Expr],
+    kept: &[Expr],
+    refine: bool,
+) -> Result<Expr, Error> {
     let mut assumed = Vec::new();
-    for (key, known) in implied_facts(ctx, &all, &kept)? {
+    for (key, known) in implied_facts(ctx, all, kept)? {
         // Only expressions whose facts grew need the scoped view.
-        if known != stored(key)? {
+        if known != Known::of(&*ctx.facts(key)?).closed() {
             assumed.push((key, known));
         }
     }
-    let rebuilt = if assumed.is_empty() {
-        value
-    } else {
-        let keys: IdSet<Expr> = assumed.iter().map(|(key, _)| *key).collect();
-        let entries: Vec<_> = assumed
-            .iter()
-            .map(|(key, known)| (*key, known.to_facts()))
-            .collect();
-        ctx.with_assumed_facts(&entries, |ctx| Rebuild::new(&keys).run(ctx, value))?
-    };
-    ctx.guarded(rebuilt, &all)
+    let mut keys: IdSet<Expr> = assumed.iter().map(|(key, _)| *key).collect();
+    let mut replacements = verin_kernel::IdMap::default();
+    if refine {
+        for &part in kept {
+            ctx.check()?;
+            if let NodeView::Call {
+                function,
+                arguments: [a, b],
+            } = ctx.view(part)?
+                && function == BuiltinFunction::Equal.id()
+            {
+                for (key, literal) in [(*a, *b), (*b, *a)] {
+                    if matches!(
+                        ctx.view(literal)?,
+                        NodeView::Integer(_) | NodeView::Rational(_)
+                    ) && matches!(ctx.view(key)?, NodeView::Symbol(_) | NodeView::Call { .. })
+                        && ctx.facts(key)?.is_finite_scalar()
+                    {
+                        keys.insert(key);
+                        replacements.insert(key, literal);
+                    }
+                }
+            }
+        }
+    }
+    if keys.is_empty() {
+        return ctx.guarded(value, all);
+    }
+    let entries: Vec<_> = assumed
+        .iter()
+        .map(|(key, known)| (*key, known.to_facts()))
+        .collect();
+    let rebuilt = ctx.with_assumed_facts(&entries, |ctx| {
+        Rebuild::new(&keys, refine, replacements).run(ctx, value)
+    })?;
+    ctx.guarded(rebuilt, all)
 }
 
 /// The value inside a guard, adding the guard's conditions to `guards`.
@@ -245,6 +308,7 @@ fn implied_facts(
     for _ in 0..3 {
         let mut changed = false;
         for &condition in conditions {
+            ctx.check()?;
             let current = |e: Expr| -> Result<Known, Error> {
                 let stored = Known::of(&*ctx.facts(e)?);
                 Ok(match table.iter().find(|(key, _)| *key == e) {

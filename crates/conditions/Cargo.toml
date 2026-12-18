@@ -10,6 +10,7 @@ publish = false
 test = false
 
 [dependencies]
+verin-core-functions.workspace = true
 verin-kernel.workspace = true
 
 [lints]
@@ -17,7 +18,6 @@ workspace = true
 
 [dev-dependencies]
 verin-api.workspace = true
-verin-core-functions.workspace = true
 verin-execution.workspace = true
 verin-sets.workspace = true
 verin-test-support.workspace = true

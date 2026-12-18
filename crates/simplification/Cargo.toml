@@ -10,6 +10,7 @@ publish = false
 test = false
 
 [dependencies]
+verin-conditions.workspace = true
 verin-kernel.workspace = true
 
 [dev-dependencies]
