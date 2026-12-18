@@ -102,7 +102,7 @@ pub(crate) fn solve(
                             impossible = true;
                             break;
                         }
-                        Truth::Unknown => return solver.unsolved(forms, vars),
+                        _ => return solver.unsolved(forms, vars),
                     }
                 }
                 let Some(p) = polynomial::read(ctx, f, &[eliminate])? else {

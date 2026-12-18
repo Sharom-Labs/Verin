@@ -164,8 +164,8 @@ pub(crate) fn solve(
                             "the initial point must lie in the specified region",
                         ));
                     }
-                    Truth::Unknown => return Ok(None),
                     Truth::True => {}
+                    _ => return Ok(None),
                 }
             }
             primitive = build::subtract(ctx, primitive, polynomial::expression(ctx, &p, &[*t])?)?;
