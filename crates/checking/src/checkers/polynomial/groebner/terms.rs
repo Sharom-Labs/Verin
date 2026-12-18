@@ -105,7 +105,7 @@ impl Terms {
     ) -> Result<Terms, Error> {
         let mut terms = self.list.clone();
         for (exponents, value) in &other.list {
-            let shifted = exponents.iter().zip(monomial).map(|(a, b)| a + b).collect();
+            let shifted = add_exponents(exponents, monomial)?;
             terms.push((shifted, value.multiply(factor, ctx.run())?));
         }
         Terms::new(terms, order, ctx)
@@ -122,7 +122,7 @@ impl Terms {
         for (a, x) in &self.list {
             ctx.check()?;
             for (b, y) in &other.list {
-                let product = a.iter().zip(b).map(|(p, q)| p + q).collect();
+                let product = add_exponents(a, b)?;
                 terms.push((product, x.multiply(y, ctx.run())?));
             }
         }
@@ -196,4 +196,20 @@ pub(crate) fn s_polynomial(
 /// Whether two monomials share no variable.
 pub(crate) fn coprime(a: &[u32], b: &[u32]) -> bool {
     a.iter().zip(b).all(|(x, y)| *x == 0 || *y == 0)
+}
+
+/// The exponents of a product. Overflow is an error, never a wrapped
+/// exponent (B12 in docs/design/checker-extraction.md).
+fn add_exponents(a: &[u32], b: &[u32]) -> Result<Vec<u32>, Error> {
+    a.iter()
+        .zip(b)
+        .map(|(p, q)| {
+            p.checked_add(*q).ok_or_else(|| {
+                Error::new(
+                    cedar_kernel::ErrorKind::InsufficientEvidence,
+                    "a Gröbner term's exponent is too large to check",
+                )
+            })
+        })
+        .collect()
 }

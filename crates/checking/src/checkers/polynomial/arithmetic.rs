@@ -13,6 +13,11 @@ use super::super::gaussian::Gaussian;
 
 /// Readings larger than this are left to sampling.
 pub(crate) const MAXIMUM_TERMS: usize = 20_000;
+/// The largest exponent of an atom in a reading. Far below `u32::MAX`, so
+/// that the few small shifts and sums made after reading (`shift`, the
+/// Gröbner term products) cannot wrap in release builds, where overflow is
+/// unchecked (B12 in docs/design/checker-extraction.md).
+pub(crate) const MAXIMUM_DEGREE: u32 = 1 << 24;
 
 #[derive(Clone, Debug, PartialEq)]
 pub(crate) struct Polynomial {
@@ -155,7 +160,7 @@ impl Polynomial {
                 let Some(exponents) = left
                     .iter()
                     .zip(right)
-                    .map(|(x, y)| x.checked_add(*y))
+                    .map(|(x, y)| x.checked_add(*y).filter(|&n| n <= MAXIMUM_DEGREE))
                     .collect::<Option<Vec<_>>>()
                 else {
                     return Ok(None);
@@ -188,6 +193,7 @@ impl Polynomial {
                     u64::from(e)
                         .checked_mul(exponent)
                         .and_then(|n| u32::try_from(n).ok())
+                        .filter(|&n| n <= MAXIMUM_DEGREE)
                 })
                 .collect::<Option<Vec<u32>>>();
             let Some(raised) = raised else {
@@ -344,7 +350,9 @@ impl Polynomial {
                 .iter()
                 .map(|(exponents, value)| {
                     let mut shifted = exponents.clone();
-                    shifted[index] += exponent;
+                    shifted[index] = shifted[index]
+                        .checked_add(exponent)
+                        .expect("reading degrees are at most MAXIMUM_DEGREE");
                     (shifted, value.clone())
                 })
                 .collect(),
