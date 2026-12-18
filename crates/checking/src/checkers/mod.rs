@@ -361,6 +361,50 @@ pub fn first_refuted(ctx: &Ctx<'_>, steps: &[ConstructionStep]) -> Result<Option
     Ok(None)
 }
 
+/// Whether `certificate.claim` is the statement its payload proves, as the
+/// producers state it: by default the tuple of the payload, otherwise the
+/// kind's own selection of payload items. A payload checker checks only
+/// the payload, so an unbound claim (`1 = 2` with a valid payload) must not
+/// inherit its level (B9 in docs/design/checker-extraction.md). The series
+/// and obstruction checkers compare the claim themselves.
+fn claim_is_bound(ctx: &Ctx<'_>, kind: &str, certificate: &Certificate) -> Result<bool, Error> {
+    let p = certificate.payload.as_slice();
+    let claim = certificate.claim;
+    if kind == derivatives::series::SERIES_EXPANSION || kind == derivatives::obstruction::KIND {
+        return Ok(true);
+    }
+    let tuple = |items: &[Expr]| ctx.construct_builtin(BuiltinFunction::Tuple, items);
+    if claim == tuple(p)? {
+        return Ok(true);
+    }
+    let selected: Option<Vec<Expr>> = match (kind, p) {
+        ("expansion" | "factorization", [input, result]) => {
+            return Ok(claim == ctx.construct_builtin(BuiltinFunction::Equal, &[*input, *result])?);
+        }
+        ("gcd_cofactors", [a, b, g, ..]) => Some(vec![*a, *b, *g]),
+        ("pseudo_division", [a, b, variable, remainder, _]) => {
+            Some(vec![*a, *b, *variable, *remainder])
+        }
+        ("subresultant_sequence", [a, b, variable, elements @ ..]) => {
+            Some(vec![*a, *b, *variable, tuple(elements)?])
+        }
+        ("groebner_basis", [polynomials, variables, _, _, basis, ..]) => {
+            Some(vec![*polynomials, *variables, *basis])
+        }
+        ("polynomial_reduction", [e, polynomials, variables, _, _, output, ..]) => {
+            Some(vec![*e, *polynomials, *variables, *output])
+        }
+        ("ideal_membership", [e, polynomials, variables, _, _, _, remainder, ..]) => {
+            Some(vec![*e, *polynomials, *variables, *remainder])
+        }
+        _ => None,
+    };
+    Ok(match selected {
+        Some(items) => claim == tuple(&items)?,
+        None => false,
+    })
+}
+
 /// Checks a certificate: its kind must be one this crate checks, every
 /// cited theorem must exist in Cedar's Lean library (otherwise `Failed`),
 /// every step must hold, and the level is the claim's.
@@ -381,7 +425,12 @@ pub fn check_certificate(ctx: &Ctx<'_>, certificate: &Certificate) -> Result<Evi
             .flat_map(|checks| checks.certificates)
             .find(|&&(kind, _)| kind == name);
         return match checker {
-            Some(&(_, Some(check))) => check(ctx, certificate),
+            Some(&(_, Some(check))) => {
+                if !claim_is_bound(ctx, name, certificate)? {
+                    return Ok(EvidenceLevel::Unsupported);
+                }
+                check(ctx, certificate)
+            }
             _ => Ok(EvidenceLevel::Unsupported),
         };
     }
