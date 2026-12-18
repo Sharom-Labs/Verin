@@ -88,6 +88,39 @@ int main(void) {
     check_text(ctx, sum, "x + 2");
     CHECK(sum == parse(ctx, "2 + x")); /* equal expressions, equal handles */
 
+    /* The C path shares the method and restriction contract. */
+    verin_solve_options solve_options;
+    verin_solve_options_init(&solve_options);
+    solve_options.method = VERIN_SOLVE_METHOD_LU;
+    verin_value *unknown = verin_value_new_expression(x), *unknowns = NULL, *answers = NULL;
+    const verin_value *variables[] = {unknown};
+    CHECK(verin_value_new_list(variables, 1, &unknowns) == VERIN_OK);
+    verin_expression answer, explicit_answer, root;
+    CHECK(verin_solve(ctx, sum, unknowns, &solve_options, &answer) == VERIN_OK);
+    CHECK(verin_explicit(ctx, answer, NULL, &explicit_answer) == VERIN_OK);
+    CHECK(verin_solution_values(ctx, explicit_answer, NULL, &answers) == VERIN_OK);
+    CHECK(verin_value_list_length(answers) == 1);
+    CHECK(verin_value_expression(verin_value_list_item(verin_value_list_item(answers, 0), 0), &root) == VERIN_OK);
+    check_text(ctx, root, "-2");
+    verin_value_free(answers);
+    verin_expression positive_set;
+    CHECK(verin_construct(ctx, "PositiveReals", VERIN_NUL_TERMINATED, NULL, 0, &positive_set) == VERIN_OK);
+    verin_value *positive = verin_value_new_expression(positive_set), *binding = NULL, *domains = NULL;
+    const verin_value *domain_entries[] = {unknown, positive};
+    CHECK(verin_value_new_list(domain_entries, 2, &binding) == VERIN_OK);
+    const verin_value *bindings[] = {binding};
+    CHECK(verin_value_new_list(bindings, 1, &domains) == VERIN_OK);
+    solve_options.domain = domains;
+    CHECK(verin_solve(ctx, sum, unknowns, &solve_options, &answer) == VERIN_OK);
+    CHECK(verin_solution_values(ctx, answer, NULL, &answers) == VERIN_OK);
+    CHECK(verin_value_list_length(answers) == 0);
+    verin_value_free(answers);
+    verin_value_free(domains);
+    verin_value_free(binding);
+    verin_value_free(positive);
+    verin_value_free(unknowns);
+    verin_value_free(unknown);
+
     /* Ring membership and evaluation are native, not Python wrapper state. */
     verin_value *pair = NULL;
     verin_expression field, ring, variable, owner, polynomial, evaluated;

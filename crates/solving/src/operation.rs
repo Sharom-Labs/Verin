@@ -10,8 +10,7 @@ use crate::polynomial::{self, Polynomial};
 use crate::value::{self, Case};
 use crate::{domain, equations, groebner, inverse, linear, rational, univariate};
 
-/// `method=` (`"auto"`, `"gauss"`, and `"groebner"` approved; the rest
-/// proposed).
+/// Algorithm selection, never a change in the equations.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub(crate) enum Method {
     Automatic,
@@ -19,9 +18,21 @@ pub(crate) enum Method {
     Groebner,
     Polynomial,
     Inverse,
+    Lu,
+    Resultant,
+    Separable,
 }
 
-pub(crate) const METHODS: &[&str] = &["auto", "gauss", "groebner", "polynomial", "inverse"];
+pub(crate) const METHODS: &[&str] = &[
+    "auto",
+    "gauss",
+    "groebner",
+    "polynomial",
+    "inverse",
+    "lu",
+    "resultant",
+    "separable",
+];
 
 impl Method {
     fn parse(text: &str) -> Result<Method, Error> {
@@ -31,6 +42,9 @@ impl Method {
             "groebner" => Method::Groebner,
             "polynomial" => Method::Polynomial,
             "inverse" => Method::Inverse,
+            "lu" => Method::Lu,
+            "resultant" => Method::Resultant,
+            "separable" => Method::Separable,
             _ => {
                 return Err(crate::invalid(
                     "method",
@@ -42,58 +56,134 @@ impl Method {
             }
         })
     }
-
-    pub(crate) fn allows(self, method: Method) -> bool {
-        self == Method::Automatic || self == method
-    }
 }
 
-/// `solve(expression, unknowns, method)`.
-pub(crate) fn solve_operation(ctx: &Ctx<'_>, arguments: &[Value]) -> Result<Value, Error> {
+fn selection(method: &Value, exclude: &Value) -> Result<(Method, u16), Error> {
+    let Value::Text(name) = method else {
+        return Err(crate::invalid("method", "choose a solve method by name"));
+    };
+    let method = Method::parse(name)?;
+    let mut excluded = 0;
+    match exclude {
+        Value::Nothing => {}
+        Value::List(names) => {
+            for name in names {
+                let Value::Text(name) = name else {
+                    return Err(crate::invalid("method_exclude", "exclude methods by name"));
+                };
+                let m = Method::parse(name)?;
+                excluded |= if m == Method::Automatic {
+                    u16::MAX
+                } else {
+                    1 << m as u16
+                };
+            }
+        }
+        _ => return Err(crate::invalid("method_exclude", "exclude methods by name")),
+    }
+    let selected = if method == Method::Automatic {
+        (1 << METHODS.len()) - 2
+    } else {
+        1 << method as u16
+    };
+    if selected & !excluded == 0 {
+        return Err(crate::invalid("method_exclude", "no methods left"));
+    }
+    Ok((method, excluded))
+}
+
+pub(crate) fn solve_operation(ctx: &Ctx<'_>, args: &[Value]) -> Result<Value, Error> {
     let [
         Value::Expr(expression),
-        Value::List(unknowns),
-        Value::Text(method),
-    ] = arguments
+        Value::List(vars),
+        method,
+        options @ ..,
+    ] = args
     else {
         return Err(crate::invalid(
             "expression",
-            "solve takes equations, a list of unknowns, and a method",
+            "solve takes equations, unknowns and a method",
         ));
     };
-    let method = Method::parse(method)?;
-    let input = equations::read(ctx, *expression)?;
-    let unknowns = unknown_arguments(ctx, unknowns, &input.forms)?;
+    // Legacy recorded calls have only the three original arguments.
+    let defaults = [const { Value::Nothing }; 6];
+    let [domain, given, over, modulus, for_all, exclude] = (if options.is_empty() {
+        &defaults[..]
+    } else {
+        options
+    }) else {
+        return Err(crate::invalid("expression", "invalid solve options"));
+    };
+    let (method, excluded) = selection(method, exclude)?;
+    let mut input = equations::read(ctx, *expression)?;
+    let unknowns = unknown_arguments(ctx, vars, &input.equations, for_all)?;
     let solver = Solver {
         ctx,
         method,
+        excluded,
         definedness: RefCell::new(Vec::new()),
     };
-    // The methods use the laws of a field on the equations' parts
-    // (`x + 1 - x` is `1`), which fail where a part may be infinite (a
-    // symbol in `ExtendedReals`, an infinity): the problem stays unsolved.
-    let mut infinite = false;
+    let restricted = crate::request::prepare(
+        ctx, &mut input, &unknowns, domain, given, over, modulus, for_all,
+    )?;
+    let mut unsupported = restricted || method == Method::Separable;
     for &form in &input.forms {
-        infinite = infinite || ctx.may_be_infinite(form)?;
+        unsupported = unsupported || ctx.may_be_infinite(form)?;
     }
-    let cases = if infinite {
-        let unsolved = crate::function::unsolved(ctx, &input.equations, &unknowns)?;
-        value::always(ctx, unsolved)?
+    let cases = if restricted
+        && solver.allows(Method::Separable)
+        && matches!(for_all, Value::Nothing)
+        && matches!(modulus, Value::Nothing)
+        && let Some(cases) = crate::separable::solve(ctx, &input, &unknowns, given, over)?
+    {
+        cases
+    } else if unsupported {
+        value::always(
+            ctx,
+            crate::function::unsolved(ctx, &input.equations, &unknowns)?,
+        )?
     } else {
-        solver.solve(&input.forms, &unknowns, 0)?
+        let cases = if input.local.is_empty() {
+            solver.solve(&input.forms, &unknowns, 0)?
+        } else {
+            let local = unknowns
+                .iter()
+                .map(|x| {
+                    input
+                        .local
+                        .iter()
+                        .find(|(v, _)| v == x)
+                        .map_or(*x, |(_, u)| *u)
+                })
+                .collect::<Vec<_>>();
+            let forms = input
+                .forms
+                .iter()
+                .map(|&f| verin_rewriting::substitute_exact(ctx, f, &input.local))
+                .collect::<Result<Vec<_>, _>>()?;
+            solver.solve(&forms, &local, 0)?
+        };
+        crate::request::filter(ctx, &input, &unknowns, cases)?
     };
     let mut result = value::solution(ctx, &input.equations, &unknowns, &cases)?;
     let mut guards = input.guards;
     for condition in solver.definedness.take() {
         if !guards.contains(&condition) {
-            guards.push(condition);
+            guards.push(condition)
         }
     }
     if !guards.is_empty() {
         result = ctx.guarded(result, &guards)?;
     }
-    if ctx.recording() {
-        crate::certificates::record(ctx, arguments, result)?;
+    // The existing certificate states the unqualified algebraic problem.
+    if ctx.recording()
+        && !restricted
+        && input.constraints.is_empty()
+        && [domain, given, over, modulus, for_all]
+            .iter()
+            .all(|v| matches!(v, Value::Nothing))
+    {
+        crate::certificates::record(ctx, args, result)?;
     }
     Ok(Value::Expr(result))
 }
@@ -102,6 +192,7 @@ fn unknown_arguments(
     ctx: &Ctx<'_>,
     unknowns: &[Value],
     forms: &[Expr],
+    for_all: &Value,
 ) -> Result<Vec<Expr>, Error> {
     let mut result: Vec<Expr> = Vec::new();
     for unknown in unknowns {
@@ -123,7 +214,7 @@ fn unknown_arguments(
         let mut symbols = Vec::new();
         for &form in forms {
             for symbol in verin_rewriting::free_symbols(ctx, form)? {
-                if !symbols.contains(&symbol) {
+                if !matches!(for_all, Value::Expr(x) if *x==symbol) && !symbols.contains(&symbol) {
                     symbols.push(symbol);
                 }
             }
@@ -150,6 +241,7 @@ fn unknown_arguments(
 pub(crate) struct Solver<'c, 'w> {
     pub(crate) ctx: &'c Ctx<'w>,
     pub(crate) method: Method,
+    excluded: u16,
     /// Where the equations are defined, as conditions on the parameters
     /// alone (`y ≠ 0` for `(x + 1)/y = 0`): attached to the solution as
     /// guards, not cases.
@@ -161,6 +253,10 @@ pub(crate) struct Solver<'c, 'w> {
 pub(crate) const DEEPEST_CASE: u32 = 3;
 
 impl Solver<'_, '_> {
+    pub(crate) fn allows(&self, m: Method) -> bool {
+        (self.method == Method::Automatic || self.method == m)
+            && self.excluded & (1 << m as u16) == 0
+    }
     /// The cases of `forms = 0` solved for `unknowns`.
     pub(crate) fn solve(
         &self,
@@ -317,23 +413,43 @@ impl Solver<'_, '_> {
         let ctx = self.ctx;
         let linear = polynomials.iter().all(|p| p.total_degree() <= 1);
         let parameters = parameters(ctx, forms, unknowns)?;
-        if linear && self.method.allows(Method::Gauss) {
+        if linear && (self.allows(Method::Gauss) || self.allows(Method::Lu)) {
             return linear::solve(self, forms, polynomials, unknowns, depth);
+        }
+        if self.method == Method::Resultant
+            || (unknowns.len() == 2
+                && self.allows(Method::Resultant)
+                && !self.allows(Method::Groebner))
+        {
+            if parameters.is_empty()
+                && domain::all_standard(ctx, unknowns)?
+                && unknowns.len() == 2
+                && polynomials
+                    .iter()
+                    .map(|p| p.is_rational(ctx))
+                    .collect::<Result<Vec<_>, _>>()?
+                    .into_iter()
+                    .all(|b| b)
+            {
+                return crate::resultant::solve(self, forms, unknowns, depth);
+            }
+            return self.unsolved(forms, unknowns);
         }
         if let Some(cases) = crate::blocks::solve(self, forms, unknowns, depth)? {
             return Ok(cases);
         }
-        if unknowns.len() == 1 && self.method.allows(Method::Polynomial) {
+        if unknowns.len() == 1 && self.allows(Method::Polynomial) {
             return univariate::solve(self, forms, polynomials, unknowns[0], depth);
         }
         if self.method == Method::Automatic
+            && self.allows(Method::Polynomial)
             && let Some(cases) =
                 crate::elimination::solve(self, forms, polynomials, unknowns, depth)?
         {
             return Ok(cases);
         }
         if parameters.is_empty()
-            && self.method.allows(Method::Groebner)
+            && self.allows(Method::Groebner)
             && domain::all_standard(ctx, unknowns)?
         {
             return groebner::solve(self, forms, polynomials, unknowns);
@@ -361,7 +477,7 @@ impl Solver<'_, '_> {
             return Ok(cases);
         }
         if let ([form], [unknown]) = (forms, unknowns)
-            && self.method.allows(Method::Inverse)
+            && self.allows(Method::Inverse)
             && let Some(cases) = inverse::solve(self, *form, *unknown, depth)?
         {
             return Ok(cases);

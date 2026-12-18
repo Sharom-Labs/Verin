@@ -35,6 +35,7 @@ fn class_name(kind: &ErrorKind) -> &'static str {
         ErrorKind::StaleHandle => "StaleExpression",
         ErrorKind::ShapeMismatch => "ShapeMismatch",
         ErrorKind::NotPolynomial => "NotPolynomial",
+        ErrorKind::InvalidArgument { parameter } if parameter == "solution" => "SolutionShapeError",
         ErrorKind::InvalidArgument { .. } => "InvalidArgument",
         ErrorKind::UnknownName { .. } => "UnknownName",
         ErrorKind::ClaimRefuted { .. } => "ClaimRefuted",

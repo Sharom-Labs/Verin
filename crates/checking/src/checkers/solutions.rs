@@ -36,6 +36,15 @@ pub(crate) fn check_solve(
     let [Value::Expr(equations), Value::List(unknowns), ..] = inputs else {
         return Ok(EvidenceLevel::Unsupported);
     };
+    // A proof of the unqualified equation says nothing about completeness
+    // under a domain, initial data, congruence or universal quantifier.
+    if let [_, _, _, domain, given, over, modulus, all, _] = inputs
+        && [domain, given, over, modulus, all]
+            .iter()
+            .any(|v| !matches!(v, Value::Nothing))
+    {
+        return Ok(EvidenceLevel::Unsupported);
+    }
     let Value::Expr(result) = output else {
         return Ok(EvidenceLevel::Unsupported);
     };

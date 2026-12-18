@@ -14,6 +14,7 @@ use crate::operation::Solver;
 use crate::polynomial::Polynomial;
 use crate::value::{self, Case};
 
+mod lu;
 mod numeric;
 
 /// A row of the augmented matrix: its nonzero entries `(column, value)`
@@ -71,7 +72,12 @@ pub(crate) fn solve(
         })
         .collect();
     let ordered: Vec<Expr> = order.iter().map(|&column| unknowns[column]).collect();
-    let (entries, guards) = if numbers {
+    let (entries, guards) = if !solver.allows(crate::operation::Method::Gauss) {
+        let Some(reduced) = lu::reduce(ctx, &permuted, n)? else {
+            return solver.unsolved(forms, unknowns);
+        };
+        reduced
+    } else if numbers {
         let reduced = numeric::reduce(ctx, rational_rows(ctx, &permuted)?, n + 1)?;
         (reduced, Vec::new())
     } else {

@@ -106,6 +106,10 @@ class InvalidArgument(UsageError):
     parameter = None
 
 
+class SolutionShapeError(InvalidArgument):
+    """A solution cannot be read in the requested shape."""
+
+
 class UnknownName(UsageError, LookupError):
     """A misspelled name; ``.suggestions`` holds the close exact names."""
 

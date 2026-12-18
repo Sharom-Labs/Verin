@@ -11,7 +11,8 @@
 //!   Complete: every common zero has its last coordinate among those
 //!   roots.
 //! - Positive-dimensional (infinitely many complex solutions, and the
-//!   system is not linear): unsolved.
+//!   basis is a polynomial graph): eliminate dependent coordinates and
+//!   range the remaining free coordinates over their declared domains.
 
 use verin_kernel::{Error, Expr, Value};
 
@@ -52,6 +53,16 @@ pub(crate) fn solve(
         Value::Bool(true)
     );
     if !zero_dimensional {
+        let mut polys = Vec::new();
+        for &b in &basis {
+            let Some(p) = polynomial::read(ctx, b, unknowns)? else {
+                return solver.unsolved(forms, unknowns);
+            };
+            polys.push(p);
+        }
+        if let Some(cases) = crate::elimination::solve(solver, &basis, &polys, unknowns, 0)? {
+            return crate::domain::restrict(solver, cases, forms, unknowns);
+        }
         return solver.unsolved(forms, unknowns);
     }
     let set = triangular(solver, forms, &basis, unknowns)?;
