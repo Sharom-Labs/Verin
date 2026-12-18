@@ -144,7 +144,7 @@ pub(crate) enum Coeffs {
     Last(usize),
     More(usize, Box<Coeffs>),
 }
-pub(super) struct Dual {
+pub(crate) struct Dual {
     pub(crate) tree: Kind,
     pub(crate) p: Pair,
     pub(crate) d: Pair,

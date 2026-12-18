@@ -54,7 +54,7 @@ fn at(p: &Coeffs, x: &Q, lits: &[Q], run: &Run) -> Check<Q> {
                 return Err(No);
             }
             let v = at(t, x, lits, run)?;
-            lits[*i].add(&x.multiply(&v, run)?, run)
+            Ok(lits[*i].add(&x.multiply(&v, run)?, run)?)
         }
     }
 }
@@ -216,7 +216,7 @@ fn rows(xs: &Rows, lits: &[Q], run: &Run) -> Check<usize> {
             if !isolate(p, chain, a, lits, run)? {
                 return Err(No);
             }
-            if let Rows::More(_, _, b, _) = tail.as_ref()
+            if let Rows::More(_, _, b, _) = &**tail
                 && !separated(a, b, run)?
             {
                 return Err(No);
