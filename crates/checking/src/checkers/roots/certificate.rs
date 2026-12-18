@@ -140,17 +140,13 @@ fn check(ctx: &Ctx<'_>, payload: &[Expr]) -> Result<Option<EvidenceLevel>, Error
                 None if !is_real(first_box) && !is_real(second_box) => {
                     // Cross-pair transition: last (positive) member to first
                     // (negative) member, with strictly increasing magnitude.
-                    if first_box.imaginary_lower <= Rational::ZERO
-                        || second_box.imaginary_upper >= Rational::ZERO
-                        || first_box.imaginary_upper > second_box.imaginary_upper.negate()
-                        || !super::ties::equal(
-                            ctx,
-                            &first.polynomial,
-                            first_box,
-                            &second.polynomial,
-                            second_box,
-                        )?
-                    {
+                    if !super::ties::transition(
+                        ctx,
+                        &first.polynomial,
+                        first_box,
+                        &second.polynomial,
+                        second_box,
+                    )? {
                         return Ok(Some(EvidenceLevel::Inconclusive));
                     }
                 }
