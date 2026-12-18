@@ -101,7 +101,6 @@ macro_rules! lazy_class {
                     .call1((iterator,))
                     .map(Bound::unbind)
             }
-
         }
     };
 }
