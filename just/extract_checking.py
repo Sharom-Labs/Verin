@@ -21,6 +21,7 @@ def link(text):
         if (name.startswith(("cedar_arithmetic.", "cedar_execution.", "cedar_polynomials."))
                 or name in ("core.time.Duration", "core.slice.raw.from_ref") or ".Insts.CoreFmtDebug" in name):
             continue
+        block = block.replace("core.slice.raw.from_ref", "cedar_polynomials.core.slice.raw.from_ref")
         block = block.replace("cedar_execution.", "cedar_arithmetic.cedar_execution.")
         block = block.replace("cedar_arithmetic.rational.Rational.numerator", "cedar_arithmetic.rational.Rational.impl.numerator")
         block = block.replace("cedar_arithmetic.rational.Rational.denominator", "cedar_arithmetic.rational.Rational.impl.denominator")

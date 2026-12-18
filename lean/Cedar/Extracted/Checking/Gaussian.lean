@@ -2614,8 +2614,8 @@ def core.claim.proves
         then
           let x ← core.claim.factor val.domain
           let y ← core.claim.factor val1.domain
-          let left ← core.slice.raw.from_ref x
-          let right ← core.slice.raw.from_ref y
+          let left ← cedar_polynomials.core.slice.raw.from_ref x
+          let right ← cedar_polynomials.core.slice.raw.from_ref y
           let r5 ← core.identity.vanish_together left right run
           let r6 ← core.claim.checked r5
           let cf3 ← core.result.Result.Insts.CoreOpsTry.branch r6

@@ -316,3 +316,46 @@ fn related_atoms_are_checked_at_points() {
         Ok(())
     });
 }
+
+#[test]
+fn an_unshared_guard_must_preserve_the_cancelled_pole() {
+    with_ctx(|ctx| {
+        let x = symbol(ctx, "x");
+        let input = polynomial(ctx, "x^2+-1");
+        let over = ctx.power(polynomial(ctx, "x+-1"), int(ctx, -1))?;
+        let fraction = ctx.multiply(input, over)?;
+        let sum = polynomial(ctx, "x+1");
+        let off = relation(ctx, BuiltinFunction::NotEqual, x, int(ctx, 1));
+        let guarded = assume(ctx, sum, off)?;
+        let inputs = [Value::Expr(fraction)];
+        assert_eq!(
+            checked(ctx, "expand", &inputs, &Value::Expr(guarded))?,
+            EvidenceLevel::CedarProved
+        );
+        assert!(!matches!(
+            checked(ctx, "expand", &inputs, &Value::Expr(sum)),
+            Ok(EvidenceLevel::CedarProved)
+        ));
+        Ok(())
+    });
+}
+
+#[test]
+fn heap_exponent_vectors_preserve_distinct_atom_indices() {
+    with_ctx(|ctx| {
+        let a = polynomial(ctx, "a+b+c+d+e+f+g+h");
+        let x = symbol(ctx, "x");
+        let product = ctx.multiply(a, x)?;
+        let expanded = polynomial(ctx, "a*x+b*x+c*x+d*x+e*x+f*x+g*x+h*x");
+        assert_eq!(
+            checked(
+                ctx,
+                "expand",
+                &[Value::Expr(product)],
+                &Value::Expr(expanded)
+            )?,
+            EvidenceLevel::CedarProved
+        );
+        Ok(())
+    });
+}
