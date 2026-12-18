@@ -84,9 +84,20 @@ is an integer. Structural and algebraic shortcuts are separate checks.
 Finite limit results are checked against the supplied Gaussian value by the
 same core. A zero-radius box does not earn exact evidence. The exact Taylor
 seed for sine and cosine at zero is proved; the leading-term and jet algorithms
-are not. Closed matrix entries and guards use extracted evaluation, not a
-proof of the matrix algorithm. See [Stage 2b](checker-extraction.md#stage-2b-as-built-exact-evaluation-of-closed-claims)
+are not. See [Stage 2b](checker-extraction.md#stage-2b-as-built-exact-evaluation-of-closed-claims)
 for the exact contracts and remaining trust. This is not per-claim Lean replay.
+
+For numbers-only matrices, `cedar_proved` uses the extracted exact entry
+and guard evaluator and the proved matrix core. Inverse and negative powers
+are checked by multiplication back to the identity. Linear solve certifies
+a solution, not uniqueness. Gauss–Jordan certifies the reduced form, pivots,
+rank and square determinant; the other checks use these results for bases,
+echelon form, cofactors and the adjugate. Nilpotency uses the dimension-th
+power. The adapter is trusted for claim binding, shape checks, entry and
+index order, and applying all the required comparisons. See
+[Stage 2a](checker-extraction.md#stage-2a-as-built-numbers-only-matrices).
+The symbolic characteristic polynomial and sampled or box-dependent
+results do not get this proof level.
 
 Every recorded step of the elementary-function rules checks at
 `numerically_checked` or better (slow test
