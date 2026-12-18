@@ -62,13 +62,17 @@ theorem eventuallyNe {u v : ℝ → ℝ} {t : ℝ}
 
 /-- A small guard solver first; only use general proof search after the
     usual conjunction, sign and field side conditions have been tried. -/
-macro "cedar_osr_atomic_guard" : tactic => `(tactic|
+macro "cedar_osr_total_guard" : tactic => `(tactic|
   first
   | assumption
   | trivial
-  | positivity
   | exact Real.cosh_pos _
   | exact (Real.cosh_pos _).ne'
+  | positivity)
+
+macro "cedar_osr_atomic_guard" : tactic => `(tactic|
+  first
+  | cedar_osr_total_guard
   | (solve | norm_num1)
   | (solve | grind only)
   | (norm_num at * <;> grind))
@@ -209,6 +213,11 @@ macro "cedar_osr_open_guard" : tactic => `(tactic|
 macro "cedar_osr_region " h:ident : tactic => `(tactic|
   first
   | assumption
+  | (apply Filter.Eventually.of_forall
+     intro v
+     repeat' apply And.intro
+     all_goals cedar_osr_total_guard
+     done)
   | (apply Filter.Eventually.mono $h; intro v hv; cedar_osr_conditions; done)
   | (repeat' apply Filter.Eventually.and
      all_goals cedar_osr_open_guard))
