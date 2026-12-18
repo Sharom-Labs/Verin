@@ -5,10 +5,12 @@
 use cedar_kernel::{Ctx, Error, EvidenceLevel, Expr};
 
 use super::{Expected, Problem, matches_outcome, refuted};
-use crate::checkers::evaluate::{Evaluation, Evaluator};
+use crate::checkers::closed::{self, Request};
+use crate::checkers::evaluate::Evaluation;
 use crate::checkers::gaussian::Gaussian;
 use crate::checkers::polynomial::arithmetic::Polynomial;
 use crate::checkers::polynomial::reading::Atoms;
+use crate::core::closed::Exact;
 
 /// The leading coefficient and degree of `p` in the atom `index`; `None`
 /// for zero or a coefficient that is not a number.
@@ -51,11 +53,11 @@ pub(super) fn check(
         Expected::ComplexInfinity
     };
     if let Expected::Value(Evaluation::Value(value)) = &expected {
-        let empty = cedar_kernel::IdMap::default();
-        let mut evaluator = Evaluator::new(ctx, &empty, None, 0);
-        return match evaluator.value(result)? {
-            Evaluation::Value(claimed) if claimed == *value => Ok(EvidenceLevel::CedarProved),
-            Evaluation::Value(_) => Err(refuted(claim)),
+        if closed::proves(ctx, &Request::Value(value, result))? {
+            return Ok(EvidenceLevel::CedarProved);
+        }
+        return match closed::evaluate(ctx, result)? {
+            Exact::Number(_) => Err(refuted(claim)),
             _ if super::infinity_sign(ctx, result)?.is_some() => Err(refuted(claim)),
             _ => Ok(EvidenceLevel::Unsupported),
         };
