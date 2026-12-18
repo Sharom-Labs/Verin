@@ -6,8 +6,13 @@ use super::gaussian::{Gaussian, PowerResult};
 use cedar_arithmetic::{ArithmeticError, Rational};
 use cedar_execution::Run;
 
-pub enum Relation {
+// Distinct type names keep Aeneas discriminant instances disjoint from translation.
+pub use ClosedKind as Kind;
+pub use Comparison as Relation;
+
+pub enum Comparison {
     Equal,
+    NotEqual,
     Less,
     LessEqual,
 }
@@ -20,7 +25,7 @@ pub enum Op {
     Compare(Relation, bool),
 }
 
-pub enum Kind {
+pub enum ClosedKind {
     Literal(usize),
     Atom(usize),
     Undefined,
@@ -74,6 +79,9 @@ fn power(
 fn truth(r: &Relation, x: &Gaussian, y: &Gaussian, run: &Run) -> Result<Exact, ArithmeticError> {
     if let Relation::Equal = r {
         return Ok(Exact::Boolean(x == y));
+    }
+    if let Relation::NotEqual = r {
+        return Ok(Exact::Boolean(!(x == y)));
     }
     if !x.is_real() || !y.is_real() {
         return Ok(Exact::Unknown);

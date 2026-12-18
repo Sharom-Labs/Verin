@@ -24,44 +24,45 @@ noncomputable section
 
 namespace cedar_checking
 
-/-- [cedar_checking::core::closed::Relation]
-    Source: 'crates/checking/src/core/closed.rs', lines 9:0-13:1
+/-- [cedar_checking::core::closed::Comparison]
+    Source: 'crates/checking/src/core/closed.rs', lines 13:0-18:1
     Visibility: public -/
 @[discriminant isize]
-inductive core.closed.Relation where
-| Equal : core.closed.Relation
-| Less : core.closed.Relation
-| LessEqual : core.closed.Relation
+inductive core.closed.Comparison where
+| Equal : core.closed.Comparison
+| NotEqual : core.closed.Comparison
+| Less : core.closed.Comparison
+| LessEqual : core.closed.Comparison
 
 /-- [cedar_checking::core::closed::Op]
-    Source: 'crates/checking/src/core/closed.rs', lines 15:0-21:1
+    Source: 'crates/checking/src/core/closed.rs', lines 20:0-26:1
     Visibility: public -/
 @[discriminant isize]
 inductive core.closed.Op where
 | Add : core.closed.Op
 | Multiply : core.closed.Op
 | Power : Option cedar_arithmetic.rational.Rational → core.closed.Op
-| Compare : core.closed.Relation → Bool → core.closed.Op
+| Compare : core.closed.Comparison → Bool → core.closed.Op
 
-/-- [cedar_checking::core::closed::Kind]
-    Source: 'crates/checking/src/core/closed.rs', lines 23:0-30:1
+/-- [cedar_checking::core::closed::ClosedKind]
+    Source: 'crates/checking/src/core/closed.rs', lines 28:0-35:1
     Visibility: public -/
 @[discriminant isize]
-inductive core.closed.Kind where
-| Literal : Std.Usize → core.closed.Kind
-| Atom : Std.Usize → core.closed.Kind
-| Undefined : core.closed.Kind
-| Boolean : Bool → core.closed.Kind
+inductive core.closed.ClosedKind where
+| Literal : Std.Usize → core.closed.ClosedKind
+| Atom : Std.Usize → core.closed.ClosedKind
+| Undefined : core.closed.ClosedKind
+| Boolean : Bool → core.closed.ClosedKind
 | Binary :
   core.closed.Op →
-  core.closed.Kind →
-  core.closed.Kind →
-  core.closed.Kind
+  core.closed.ClosedKind →
+  core.closed.ClosedKind →
+  core.closed.ClosedKind
 | Select :
-  core.closed.Kind →
-  core.closed.Kind →
-  core.closed.Kind →
-  core.closed.Kind
+  core.closed.ClosedKind →
+  core.closed.ClosedKind →
+  core.closed.ClosedKind →
+  core.closed.ClosedKind
 
 /-- [cedar_checking::core::gaussian::Gaussian]
     Source: 'crates/checking/src/core/gaussian.rs', lines 13:0-16:1
@@ -71,7 +72,7 @@ structure core.gaussian.Gaussian where
   imaginary : cedar_arithmetic.rational.Rational
 
 /-- [cedar_checking::core::closed::Exact]
-    Source: 'crates/checking/src/core/closed.rs', lines 32:0-37:1
+    Source: 'crates/checking/src/core/closed.rs', lines 37:0-42:1
     Visibility: public -/
 @[discriminant isize]
 inductive core.closed.Exact where
@@ -81,26 +82,29 @@ inductive core.closed.Exact where
 | Unknown : core.closed.Exact
 
 /-- [cedar_checking::core::closed::Property]
-    Source: 'crates/checking/src/core/closed.rs', lines 39:0-44:1
+    Source: 'crates/checking/src/core/closed.rs', lines 44:0-49:1
     Visibility: public -/
 @[discriminant isize]
 inductive core.closed.Property where
 | Equation :
-  core.closed.Kind →
-  core.closed.Kind →
-  core.closed.Kind →
+  core.closed.ClosedKind →
+  core.closed.ClosedKind →
+  core.closed.ClosedKind →
   core.closed.Property
 | Assume :
-  core.closed.Kind →
-  core.closed.Kind →
-  core.closed.Kind →
+  core.closed.ClosedKind →
+  core.closed.ClosedKind →
+  core.closed.ClosedKind →
   core.closed.Property
 | Step :
-  core.closed.Kind →
-  core.closed.Kind →
-  core.closed.Kind →
+  core.closed.ClosedKind →
+  core.closed.ClosedKind →
+  core.closed.ClosedKind →
   core.closed.Property
-| Value : core.gaussian.Gaussian → core.closed.Kind → core.closed.Property
+| Value :
+  core.gaussian.Gaussian →
+  core.closed.ClosedKind →
+  core.closed.Property
 
 /-- [cedar_checking::core::gaussian::{cedar_checking::core::gaussian::Gaussian}::is_real]:
     Source: 'crates/checking/src/core/gaussian.rs', lines 62:4-64:5
@@ -627,7 +631,7 @@ def core.gaussian.Gaussian.power_with_root
           else ok (core.result.Result.Ok core.gaussian.PowerResult.NotExact)
 
 /-- [cedar_checking::core::closed::power]:
-    Source: 'crates/checking/src/core/closed.rs', lines 46:0-72:1 -/
+    Source: 'crates/checking/src/core/closed.rs', lines 51:0-77:1 -/
 def core.closed.power
   (x : core.gaussian.Gaussian) (y : core.gaussian.Gaussian)
   (root : Option cedar_arithmetic.rational.Rational)
@@ -698,18 +702,21 @@ def core.gaussian.Gaussian.Insts.CoreCmpPartialEqGaussian : core.cmp.PartialEq
 }
 
 /-- [cedar_checking::core::closed::truth]:
-    Source: 'crates/checking/src/core/closed.rs', lines 74:0-88:1 -/
+    Source: 'crates/checking/src/core/closed.rs', lines 79:0-96:1 -/
 def core.closed.truth
-  (r : core.closed.Relation) (x : core.gaussian.Gaussian)
+  (r : core.closed.Comparison) (x : core.gaussian.Gaussian)
   (y : core.gaussian.Gaussian) (run : cedar_arithmetic.cedar_execution.run.Run) :
   Result (core.result.Result core.closed.Exact
     cedar_arithmetic.error.ArithmeticError)
   := do
   match r with
-  | core.closed.Relation.Equal =>
+  | core.closed.Comparison.Equal =>
     let b ← core.gaussian.Gaussian.Insts.CoreCmpPartialEqGaussian.eq x y
     ok (core.result.Result.Ok (core.closed.Exact.Boolean b))
-  | core.closed.Relation.Less =>
+  | core.closed.Comparison.NotEqual =>
+    let b ← core.gaussian.Gaussian.Insts.CoreCmpPartialEqGaussian.eq x y
+    ok (core.result.Result.Ok (core.closed.Exact.Boolean (¬ b)))
+  | core.closed.Comparison.Less =>
     let b ← core.gaussian.Gaussian.is_real x
     if b
     then
@@ -731,7 +738,7 @@ def core.closed.truth
             residual
       else ok (core.result.Result.Ok core.closed.Exact.Unknown)
     else ok (core.result.Result.Ok core.closed.Exact.Unknown)
-  | core.closed.Relation.LessEqual =>
+  | core.closed.Comparison.LessEqual =>
     let b ← core.gaussian.Gaussian.is_real x
     if b
     then
@@ -830,7 +837,7 @@ def core.gaussian.Gaussian.add
         residual
 
 /-- [cedar_checking::core::closed::apply]:
-    Source: 'crates/checking/src/core/closed.rs', lines 90:0-97:1 -/
+    Source: 'crates/checking/src/core/closed.rs', lines 98:0-105:1 -/
 def core.closed.apply
   (op : core.closed.Op) (x : core.gaussian.Gaussian)
   (y : core.gaussian.Gaussian) (run : cedar_arithmetic.cedar_execution.run.Run) :
@@ -862,7 +869,7 @@ def core.closed.apply
   | core.closed.Op.Compare r _ => core.closed.truth r x y run
 
 /-- [cedar_checking::core::closed::missing]:
-    Source: 'crates/checking/src/core/closed.rs', lines 99:0-104:1 -/
+    Source: 'crates/checking/src/core/closed.rs', lines 107:0-112:1 -/
 def core.closed.missing (op : core.closed.Op) : Result core.closed.Exact := do
   match op with
   | core.closed.Op.Add => ok core.closed.Exact.Undefined
@@ -874,7 +881,7 @@ def core.closed.missing (op : core.closed.Op) : Result core.closed.Exact := do
     else ok (core.closed.Exact.Boolean false)
 
 /-- [cedar_checking::core::closed::binary]:
-    Source: 'crates/checking/src/core/closed.rs', lines 106:0-112:1 -/
+    Source: 'crates/checking/src/core/closed.rs', lines 114:0-120:1 -/
 def core.closed.binary
   (op : core.closed.Op) (a : core.closed.Exact) (b : core.closed.Exact)
   (run : cedar_arithmetic.cedar_execution.run.Run) :
@@ -919,16 +926,17 @@ def core.closed.binary
       ok (core.result.Result.Ok core.closed.Exact.Unknown)
 
 /-- [cedar_checking::core::closed::eval]:
-    Source: 'crates/checking/src/core/closed.rs', lines 114:0-136:1
+    Source: 'crates/checking/src/core/closed.rs', lines 122:0-144:1
     Visibility: public -/
 def core.closed.eval
-  (e : core.closed.Kind) (literals : Slice cedar_arithmetic.rational.Rational)
+  (e : core.closed.ClosedKind)
+  (literals : Slice cedar_arithmetic.rational.Rational)
   (run : cedar_arithmetic.cedar_execution.run.Run) :
   Result (core.result.Result core.closed.Exact
     cedar_arithmetic.error.ArithmeticError)
   := do
   match e with
-  | core.closed.Kind.Literal i =>
+  | core.closed.ClosedKind.Literal i =>
     let i1 := Slice.len literals
     if i < i1
     then
@@ -938,13 +946,13 @@ def core.closed.eval
       let g ← core.gaussian.Gaussian.impl.real r1
       ok (core.result.Result.Ok (core.closed.Exact.Number g))
     else ok (core.result.Result.Ok core.closed.Exact.Unknown)
-  | core.closed.Kind.Atom _ =>
+  | core.closed.ClosedKind.Atom _ =>
     ok (core.result.Result.Ok core.closed.Exact.Unknown)
-  | core.closed.Kind.Undefined =>
+  | core.closed.ClosedKind.Undefined =>
     ok (core.result.Result.Ok core.closed.Exact.Undefined)
-  | core.closed.Kind.Boolean b =>
+  | core.closed.ClosedKind.Boolean b =>
     ok (core.result.Result.Ok (core.closed.Exact.Boolean b))
-  | core.closed.Kind.Binary op a b =>
+  | core.closed.ClosedKind.Binary op a b =>
     let r ← core.closed.eval a literals run
     let cf ← core.result.Result.Insts.CoreOpsTry.branch r
     match cf with
@@ -962,7 +970,7 @@ def core.closed.eval
       core.result.Result.Insts.CoreOpsTry_traitFromResidualResult.from_residual
         core.closed.Exact (core.convert.FromSame
         cedar_arithmetic.error.ArithmeticError) residual
-  | core.closed.Kind.Select c a b =>
+  | core.closed.ClosedKind.Select c a b =>
     let r ← core.closed.eval c literals run
     let cf ← core.result.Result.Insts.CoreOpsTry.branch r
     match cf with
@@ -985,7 +993,7 @@ def core.closed.eval
 partial_fixpoint
 
 /-- [cedar_checking::core::closed::agrees]:
-    Source: 'crates/checking/src/core/closed.rs', lines 138:0-143:1 -/
+    Source: 'crates/checking/src/core/closed.rs', lines 146:0-151:1 -/
 def core.closed.agrees
   (x : core.gaussian.Gaussian) (y : core.closed.Exact) : Result Bool := do
   match y with
@@ -996,10 +1004,11 @@ def core.closed.agrees
   | core.closed.Exact.Unknown => ok false
 
 /-- [cedar_checking::core::closed::equation]:
-    Source: 'crates/checking/src/core/closed.rs', lines 145:0-161:1 -/
+    Source: 'crates/checking/src/core/closed.rs', lines 153:0-169:1 -/
 def core.closed.equation
-  (c : core.closed.Kind) (a : core.closed.Kind) (b : core.closed.Kind)
-  (assume : Bool) (literals : Slice cedar_arithmetic.rational.Rational)
+  (c : core.closed.ClosedKind) (a : core.closed.ClosedKind)
+  (b : core.closed.ClosedKind) (assume : Bool)
+  (literals : Slice cedar_arithmetic.rational.Rational)
   (run : cedar_arithmetic.cedar_execution.run.Run) :
   Result (core.result.Result Bool cedar_arithmetic.error.ArithmeticError)
   := do
@@ -1060,7 +1069,7 @@ def core.closed.equation
       residual
 
 /-- [cedar_checking::core::closed::eval_property]:
-    Source: 'crates/checking/src/core/closed.rs', lines 163:0-175:1
+    Source: 'crates/checking/src/core/closed.rs', lines 171:0-183:1
     Visibility: public -/
 def core.closed.eval_property
   (p : core.closed.Property)
