@@ -295,7 +295,9 @@ import all Cedar.Verified.Single
 import all Cedar.Verified.Submul
 import all Cedar.Verified.Top
 import all Cedar.Verified.Translation.Algebra
+import all Cedar.Verified.Translation.Domains
 import all Cedar.Verified.Translation.Semantics
+import all Cedar.Verified.Translation.Values
 import all Cedar.Verified.Trig.Atan
 import all Cedar.Verified.Trig.Evaluate
 import all Cedar.Verified.Trig.Examples

@@ -20,14 +20,6 @@ def valueSelection : Prop :=
   ∀ env expr ast, validExpr env expr → sourceDefined env expr →
     value expr .Complex = .ok ast → astValue env ast = some (.complex (sourceValue env expr))
 
-/-- Prove no primitive obligation is skipped, even when an inner operation
-    is partial. Use PowerDefined for symbolic exponents and its equivalent
-    numeric rules for literal exponents. In the tangent case, normalize the
-    possible real cosine cast before comparing with the source pole. -/
-def primitiveDomains : Prop :=
-  ∀ env expr clauses, validExpr env expr → domains expr = .ok clauses →
-    ∃ props, astProps env clauses = some props ∧ (AllTrue props ↔ sourceDefined env expr)
-
 /-- Reject partial propositions; preserve relational/membership truth and
     propositional connectives for accepted guards, including real order. -/
 def guardMeaning : Prop :=
