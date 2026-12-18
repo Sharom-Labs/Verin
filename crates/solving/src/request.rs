@@ -313,6 +313,26 @@ pub(crate) fn prepare(
         {
             return Ok(true);
         }
+        // Cancellation can turn a denominator into a guard, e.g. x/x.
+        // Removing finitely many poles still leaves an infinite identity
+        // domain. Never leak the bound symbol into parameter definedness.
+        let mut parameters = Vec::new();
+        for &guard in &input.guards {
+            if !build::mentions(ctx, guard, &[*x])? {
+                parameters.push(guard);
+                continue;
+            }
+            let Some(&[l, r]) = build::builtin_arguments(ctx, guard, F::NotEqual)? else {
+                return Ok(true);
+            };
+            let Some(p) = polynomial::read(ctx, build::subtract(ctx, l, r)?, &[*x])? else {
+                return Ok(true);
+            };
+            if p.terms.is_empty() || !p.is_rational(ctx)? {
+                return Ok(true);
+            }
+        }
+        input.guards = parameters;
         let mut coeffs = vec![];
         for &form in &input.forms {
             let (num, den) = polynomial::fraction(ctx, form)?;

@@ -73,6 +73,13 @@ int main(void) {
     CHECK(verin_value_expression(verin_value_list_item(verin_value_list_item(answers, 0), 0), &root) == VERIN_OK);
     check_text(ctx, root, "-2");
     verin_value_free(answers);
+    verin_value *positive = verin_value_new_expression(parse(ctx, "PositiveReals"));
+    solve_options.domain = positive;
+    CHECK(verin_solve(ctx, sum, unknowns, &solve_options, &answer) == VERIN_OK);
+    CHECK(verin_solution_values(ctx, answer, NULL, &answers) == VERIN_OK);
+    CHECK(verin_value_list_length(answers) == 0);
+    verin_value_free(answers);
+    verin_value_free(positive);
     verin_value_free(unknowns);
     verin_value_free(unknown);
 

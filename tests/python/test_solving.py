@@ -160,3 +160,16 @@ def test_restricted_cases_partition_parameter_space_and_substitute_back(n):
     assert set(active) == {I(v) for v in (-1, 1) if v >= n and v != -n}
     for v in active:
         assert eq.substitute({x:v, p:n}).always()
+
+
+def test_exclusions_apply_to_automatic_substitution_too():
+    algebraic = ('gauss', 'lu', 'polynomial', 'groebner', 'resultant', 'inverse')
+    assert not (x - y).solve(x, y, method_exclude=algebraic).is_complete
+    with pytest.raises(ValueError, match='no methods left'):
+        (x - y).solve(x, y, method_exclude=(*algebraic, 'separable'))
+
+
+def test_cancellation_does_not_turn_the_identity_variable_into_a_parameter():
+    sol = (a - x/x).solve(a, for_all=x)
+    assert sol.solution == I(1)
+    assert sol.definedness.always() is True

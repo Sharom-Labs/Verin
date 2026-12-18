@@ -442,6 +442,7 @@ impl Solver<'_, '_> {
             return univariate::solve(self, forms, polynomials, unknowns[0], depth);
         }
         if self.method == Method::Automatic
+            && self.allows(Method::Polynomial)
             && let Some(cases) =
                 crate::elimination::solve(self, forms, polynomials, unknowns, depth)?
         {
