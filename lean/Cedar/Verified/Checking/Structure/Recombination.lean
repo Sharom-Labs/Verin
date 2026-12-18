@@ -135,4 +135,47 @@ theorem irreducible_of_recombination {f : ℤ[X]} (primitive : f.IsPrimitive)
   have nz : h ≠ 0 := fun z => primitive.ne_zero (by simp [eq,z])
   exact excluded c member (scaled_factor_divides_rat eq nz recovered)
 
+/-- Centering zero outside a dense vector's support preserves the same
+bounds. Consequently the coefficient-wise check is sufficient globally. -/
+theorem centered_map {m : ℕ} (pos : 0 < m) {a b : ℤ[X]}
+    (bound : ∀ i ≤ max a.natDegree b.natDegree,
+        -(m : ℤ) < 2*b.coeff i ∧ 2*b.coeff i ≤ m)
+    (residue : ∀ i ≤ max a.natDegree b.natDegree, (b.coeff i : ZMod m) = a.coeff i) :
+    (∀ i, -(m : ℤ) < 2*b.coeff i ∧ 2*b.coeff i ≤ m) ∧
+      b.map (Int.castRingHom (ZMod m)) = a.map (Int.castRingHom (ZMod m)) := by
+  have outside (i : ℕ) (hi : max a.natDegree b.natDegree < i) :
+      a.coeff i = 0 ∧ b.coeff i = 0 :=
+    ⟨coeff_eq_zero_of_natDegree_lt (by omega),coeff_eq_zero_of_natDegree_lt (by omega)⟩
+  constructor
+  · intro i
+    by_cases h : i ≤ max a.natDegree b.natDegree
+    · exact bound i h
+    · rw [(outside i (by omega)).2]
+      have mpos : (0 : ℤ) < m := by exact_mod_cast pos
+      omega
+  · ext i
+    simp only [coeff_map]
+    by_cases h : i ≤ max a.natDegree b.natDegree
+    · exact residue i h
+    · obtain ⟨ha,hb⟩ := outside i (by omega)
+      rw [ha,hb]
+
+/-- Any coefficient-wise centered representative has degree at most the
+source. If the source's leading coefficient survives reduction, its degree
+is unchanged, so degree pruning remains valid on centered products. -/
+theorem centered_natDegree {m : ℕ} (pos : 0 < m) {a b : ℤ[X]}
+    (bound : ∀ i, -(m : ℤ) < 2*b.coeff i ∧ 2*b.coeff i ≤ m)
+    (residue : b.map (Int.castRingHom (ZMod m)) = a.map (Int.castRingHom (ZMod m)))
+    (lc : (a.leadingCoeff : ZMod m) ≠ 0) : b.natDegree = a.natDegree := by
+  have mpos : (0 : ℤ) < m := by exact_mod_cast pos
+  apply le_antisymm
+  · apply natDegree_le_iff_coeff_eq_zero.mpr
+    intro i hi
+    have r := congrArg (fun p : (ZMod m)[X] => p.coeff i) residue
+    simp only [coeff_map,coeff_eq_zero_of_natDegree_lt hi] at r
+    exact centered_unique pos (bound i).1 (bound i).2 (by omega) (by omega) (by simpa using r)
+  · have e := natDegree_map_of_leadingCoeff_ne_zero (Int.castRingHom (ZMod m)) lc
+    rw [← e,← residue]
+    exact natDegree_map_le
+
 end Cedar.Verified.Checking.Structure

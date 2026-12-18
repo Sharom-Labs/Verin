@@ -834,12 +834,13 @@ reader's atom/coordinate correspondence and the product decomposition
 from the presented syntax. Integer content normalization is still an
 adapter check. The univariate branch proves linear irreducibility and
 bounded quadratic irreducibility by checking a negative discriminant or
-a discriminant strictly between consecutive integer squares. For monic
-quartics of the form `x^4 + b*x^2 + 1`, three such quadratic checks also
-prove irreducibility: one rules out linear factors and a product of even
-quadratics; the other two rule out equal constant terms `±1` in a product
-of quadratics with opposite linear coefficients. The square-root search
-is not trusted. `minimal_polynomial` uses the same
+a discriminant strictly between consecutive integer squares. For a monic
+quartic the extracted shift checker can verify a bounded integer translation
+to `x^4 + b*x^2 + c`. One quadratic check rules out linear factors and a
+product of even quadratics. Another rules out a common constant term if
+`c` is nonsquare; when `c` is a square, two checks handle the two possible
+signs of that term. Neither shift search nor square-root search is trusted.
+`minimal_polynomial` uses the same
 irreducibility replay, not a factorization returned by the engine as
 evidence. Outside the replay fragment the whole structure claim remains
 inconclusive. `irreducible_of_frobenius` and
@@ -858,11 +859,14 @@ to the nondivisibility conclusion. `centered_coefficient_sound` proves
 residue preservation and the half-open interval for the extracted scalar
 centering step. `modular_bezout_sound` proves the unit identity for the
 extracted modular Bézout replay used by the Frobenius and separability
-checks. `frobenius_step` and `frobenius_lift_bezout` show why identities
-for the reduced powers suffice. The remaining links are the modular
-power and reduction execution, the prime and prime-power checks, and
-coverage of the actual Rust subset traversal. Until then that path does
-not grant `CedarProved`.
+checks. `modular_reduction_sound` connects the extracted product, sum
+and coefficient comparisons to the actual congruence used during binary
+exponentiation. The `FrobeniusPrefix` invariant and `frobenius_binary_step`
+show why a finite chain of these checks suffices, and `centered_natDegree`
+justifies pruning by degree when the leading coefficient survives reduction.
+The remaining links include the Rust loops' coverage, the integer-to-field
+conversion, the prime and prime-power checks, and the actual lifted product
+and subset traversal. Until then this path does not grant `CedarProved`.
 
 The trusted boundary is decoding kernel objects, which the extracted
 code cannot inspect. The registry binds an operation's arguments or

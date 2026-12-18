@@ -246,6 +246,30 @@ fn r3_a_factorization_must_have_irreducible_factors() {
 }
 
 #[test]
+fn shifted_even_quartics_require_irreducibility_evidence() {
+    with_ctx(|ctx| {
+        let x = symbol(ctx, "x");
+        let quartic = |b, a| {
+            add(
+                ctx,
+                &[
+                    power(ctx, x, 4),
+                    times(ctx, int(ctx, 4), power(ctx, x, 3)),
+                    times(ctx, int(ctx, b), power(ctx, x, 2)),
+                    times(ctx, int(ctx, a), x),
+                    int(ctx, -1),
+                ],
+            )
+        };
+        let verdict = |p| checked(ctx, "factor", &[Value::Expr(p)], Value::Expr(p));
+        // With y = x + 1, these are y⁴ - 4y² + 2 and y⁴ - 3y² + 1.
+        assert_eq!(verdict(quartic(2, -4))?, EvidenceLevel::CedarProved);
+        assert!(not_proved(verdict(quartic(3, -2))));
+        Ok(())
+    });
+}
+
+#[test]
 fn r3_a_cancelled_fraction_must_be_in_lowest_terms() {
     with_ctx(|ctx| {
         let x = symbol(ctx, "x");

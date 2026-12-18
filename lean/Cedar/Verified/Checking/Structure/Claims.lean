@@ -78,6 +78,20 @@ inductive RationalReplay : ℚ[X] → Prop where
       cedar_checking.core.irreducible.quadratic 1#i64 0#i64 d k₃ = ok true →
       RationalReplay (X^4 + C (b.val : ℚ) * X^2 + 1)
 
+  | shifted_square {a b c d r B C' s lo hi k l h : I64} :
+      cedar_checking.core.irreducible.quartic_shift a b c d r = ok (some (B,C')) →
+      cedar_checking.core.irreducible.quartic_square_sides B C' s = ok (some (lo,hi)) →
+      cedar_checking.core.irreducible.quadratic 1#i64 B C' k = ok true →
+      cedar_checking.core.irreducible.quadratic 1#i64 0#i64 lo l = ok true →
+      cedar_checking.core.irreducible.quadratic 1#i64 0#i64 hi h = ok true →
+      RationalReplay (X^4+C (d.val : ℚ)*X^3+C (b.val : ℚ)*X^2+C (a.val : ℚ)*X+C (c.val : ℚ))
+  | shifted_nonsquare {a b c d r B C' nc k l : I64} :
+      cedar_checking.core.irreducible.quartic_shift a b c d r = ok (some (B,C')) →
+      nc.val = -C'.val →
+      cedar_checking.core.irreducible.quadratic 1#i64 B C' k = ok true →
+      cedar_checking.core.irreducible.quadratic 1#i64 0#i64 nc l = ok true →
+      RationalReplay (X^4+C (d.val : ℚ)*X^3+C (b.val : ℚ)*X^2+C (a.val : ℚ)*X+C (c.val : ℚ))
+
 theorem rational_sound {f : ℚ[X]} (h : RationalReplay f) : Irreducible f := by
   cases h with
   | linear h => exact linear_sound h
@@ -87,6 +101,10 @@ theorem rational_sound {f : ℚ[X]} (h : RationalReplay f) : Irreducible f := by
     · simpa using quadratic_sound h₁
     · simpa [ec] using quadratic_sound h₂
     · simpa [ed] using quadratic_sound h₃
+  | shifted_square shift sides mid low high =>
+    exact quartic_shift_sound shift (quartic_square_sides_sound sides mid low high)
+  | shifted_nonsquare shift neg mid side =>
+    exact quartic_shift_sound shift (quartic_nonsquare_sound neg mid side)
 
 /-- Interpret a rational univariate polynomial in the selected indeterminate. -/
 def atAxis (i : Fin n) (q : ℚ[X]) : GPoly n :=

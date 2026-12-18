@@ -79,4 +79,54 @@ theorem frobenius_lift_bezout {R : Type} [CommRing R] {f r s x : R[X]}
   refine ⟨a-b*k,b,?_⟩
   linear_combination ab + b*eq
 
+/-- A witnessed modular multiplication can be substituted for an exact
+product, even if the previous representatives have already been reduced. -/
+theorem frobenius_mul {R : Type} [CommRing R] {f a b a' b' r : R[X]}
+    (ha : f ∣ a-a') (hb : f ∣ b-b') (step : f ∣ a'*b'-r) : f ∣ a*b-r := by
+  have h₁ := dvd_mul_of_dvd_left ha b
+  have h₂ := dvd_mul_of_dvd_right hb a'
+  rw [show a*b-r = (a-a')*b + a'*(b-b') + (a'*b'-r) by ring]
+  exact dvd_add (dvd_add h₁ h₂) step
+
+/-- An accepted prefix of the Frobenius replay. `r` represents the latest
+power, and every positive degree through `i` has its own coprimality test. -/
+def FrobeniusPrefix {K : Type} [Field K] [Finite K] (f r : K[X]) (i : ℕ) : Prop :=
+  (f ∣ X ^ Nat.card K ^ i - r) ∧
+  ∀ j, 0 < j → j ≤ i → IsCoprime f (X ^ Nat.card K ^ j - X)
+
+theorem frobenius_prefix_start (f : K[X]) : FrobeniusPrefix f X 0 := by
+  refine ⟨by simp, fun j pos le => ?_⟩
+  omega
+
+theorem frobenius_prefix_extend {f r next : K[X]} {i : ℕ}
+    (prev : FrobeniusPrefix f r i) (power : f ∣ r ^ Nat.card K - next)
+    (unit : IsCoprime f (next-X)) : FrobeniusPrefix f next (i+1) := by
+  have e : f ∣ X ^ Nat.card K ^ (i+1) - next := by
+    rw [pow_succ (Nat.card K), pow_mul]
+    exact frobenius_step prev.1 power
+  refine ⟨e, fun j pos upper => ?_⟩
+  by_cases h : j ≤ i
+  · exact prev.2 j pos h
+  · have eq : j = i+1 := by omega
+    rw [eq]
+    exact frobenius_lift_bezout e unit
+
+theorem frobenius_prefix_irreducible {f r : K[X]} (degree : 0 < f.natDegree)
+    (replay : FrobeniusPrefix f r (f.natDegree / 2)) : Irreducible f := by
+  apply irreducible_of_frobenius degree
+  intro i pos bound
+  exact replay.2 i pos (by omega)
+
+/-- In the binary exponentiation loop, the next accumulator and squared
+base represent the same total power. The odd digit is supplied explicitly
+and checked against the previous exponent. -/
+theorem frobenius_binary_step {R : Type} [CommRing R] {f a acc base next : R[X]}
+    {k q : ℕ} {odd : Bool} (digit : k = 2*q + if odd then 1 else 0)
+    (square : f ∣ a*a-base) (accStep : f ∣ acc * (if odd then a else 1) - next) :
+    f ∣ acc*a^k - next*base^q := by
+  have hs : f ∣ (a*a)^q-base^q := square.trans (sub_dvd_pow_sub_pow (a*a) base q)
+  have h := frobenius_mul accStep hs (r := next*base^q) (by simp)
+  convert h using 1
+  cases odd <;> simp [digit, pow_add, pow_mul, pow_two, mul_pow, mul_assoc, mul_left_comm, mul_comm]
+
 end Cedar.Verified.Checking.Structure

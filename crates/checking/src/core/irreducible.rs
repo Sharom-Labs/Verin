@@ -48,3 +48,70 @@ pub(crate) fn modular_bezout(
     let coefficients = sum.coefficients();
     Ok(coefficients.len() == 1 && coefficients[0] == 1)
 }
+
+/// Coefficient comparison, with no dependence on the reduction algorithm.
+fn modular_equal(
+    p: &cedar_polynomials::ModularPolynomial,
+    q: &cedar_polynomials::ModularPolynomial,
+) -> bool {
+    let p = p.coefficients();
+    let q = q.coefficients();
+    if p.len() != q.len() {
+        return false;
+    }
+    let mut i = 0;
+    while i < p.len() {
+        if p[i] != q[i] {
+            return false;
+        }
+        i += 1;
+    }
+    true
+}
+
+/// Check a remainder proposed by modular division: `a*b = f*q + r`.
+pub(crate) fn modular_reduction(
+    a: &cedar_polynomials::ModularPolynomial,
+    b: &cedar_polynomials::ModularPolynomial,
+    f: &cedar_polynomials::ModularPolynomial,
+    q: &cedar_polynomials::ModularPolynomial,
+    r: &cedar_polynomials::ModularPolynomial,
+    run: &cedar_execution::Run,
+) -> Result<bool, cedar_polynomials::PolynomialError> {
+    let product = a.multiply(b, run)?;
+    let multiple = f.multiply(q, run)?;
+    let sum = multiple.add(r)?;
+    Ok(modular_equal(&product, &sum))
+}
+
+/// Check the exact integer shift to an even quartic and return its two
+/// nonleading coefficients. The caller may propose any shift.
+#[allow(clippy::manual_range_contains)] // Keep the extracted scalar comparisons explicit.
+pub(crate) fn quartic_shift(a: i64, b: i64, c: i64, d: i64, r: i64) -> Option<(i64, i64)> {
+    if a < -1_000_000_000
+        || a > 1_000_000_000
+        || b < -1_000_000_000
+        || b > 1_000_000_000
+        || c < -1_000_000_000
+        || c > 1_000_000_000
+        || r < -1000
+        || r > 1000
+        || d != -4 * r
+    {
+        return None;
+    }
+    let rr = r * r;
+    if a + 2 * b * r != 8 * rr * r {
+        return None;
+    }
+    Some((b - 6 * rr, c + a * r + b * rr - 3 * rr * rr))
+}
+
+/// Check the proposed square root before using the two repeated-constant cases.
+#[allow(clippy::manual_range_contains)] // Keep the extracted scalar comparisons explicit.
+pub(crate) fn quartic_square_sides(b: i64, c: i64, s: i64) -> Option<(i64, i64)> {
+    if b < -1_000_000_000 || b > 1_000_000_000 || s < 0 || s > 1_000_000_000 || s * s != c {
+        return None;
+    }
+    Some((b - 2 * s, b + 2 * s))
+}

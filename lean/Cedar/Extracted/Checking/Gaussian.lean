@@ -5248,6 +5248,175 @@ def core.irreducible.modular_bezout
       Bool (core.convert.FromSame cedar_polynomials.error.PolynomialError)
       residual
 
+/-- [cedar_checking::core::irreducible::modular_equal]: loop body 0:
+    Source: 'crates/checking/src/core/irreducible.rs', lines 63:4-70:1 -/
+@[rust_loop_body]
+def core.irreducible.modular_equal_loop.body
+  (p : Slice Std.U64) (q : Slice Std.U64) (i : Std.Usize) :
+  Result (ControlFlow Std.Usize Bool)
+  := do
+  let i1 := Slice.len p
+  if i < i1
+  then
+    let i2 ← Slice.index_usize p i
+    let i3 ← Slice.index_usize q i
+    if i2 != i3
+    then ok (done false)
+    else let i4 ← i + 1#usize
+         ok (cont i4)
+  else ok (done true)
+
+/-- [cedar_checking::core::irreducible::modular_equal]: loop 0:
+    Source: 'crates/checking/src/core/irreducible.rs', lines 63:4-70:1 -/
+@[rust_loop]
+def core.irreducible.modular_equal_loop
+  (p : Slice Std.U64) (q : Slice Std.U64) (i : Std.Usize) : Result Bool := do
+  loop
+    (fun i1 => core.irreducible.modular_equal_loop.body p q i1)
+    i
+
+/-- [cedar_checking::core::irreducible::modular_equal]:
+    Source: 'crates/checking/src/core/irreducible.rs', lines 53:0-70:1 -/
+def core.irreducible.modular_equal
+  (p : cedar_polynomials.univariate.modular.ModularPolynomial)
+  (q : cedar_polynomials.univariate.modular.ModularPolynomial) :
+  Result Bool
+  := do
+  let p1 ←
+    cedar_polynomials.univariate.modular.ModularPolynomial.impl.coefficients p
+  let q1 ←
+    cedar_polynomials.univariate.modular.ModularPolynomial.impl.coefficients q
+  let i := Slice.len p1
+  let i1 := Slice.len q1
+  if i != i1
+  then ok false
+  else core.irreducible.modular_equal_loop p1 q1 0#usize
+
+/-- [cedar_checking::core::irreducible::modular_reduction]:
+    Source: 'crates/checking/src/core/irreducible.rs', lines 73:0-85:1 -/
+def core.irreducible.modular_reduction
+  (a : cedar_polynomials.univariate.modular.ModularPolynomial)
+  (b : cedar_polynomials.univariate.modular.ModularPolynomial)
+  (f : cedar_polynomials.univariate.modular.ModularPolynomial)
+  (q : cedar_polynomials.univariate.modular.ModularPolynomial)
+  (r : cedar_polynomials.univariate.modular.ModularPolynomial)
+  (run : cedar_arithmetic.cedar_execution.run.Run) :
+  Result (core.result.Result Bool cedar_polynomials.error.PolynomialError)
+  := do
+  let r1 ←
+    cedar_polynomials.univariate.modular.arithmetic.ModularPolynomial.multiply
+      a b run
+  let cf ← core.result.Result.Insts.CoreOpsTry.branch r1
+  match cf with
+  | core.ops.control_flow.ControlFlow.Continue val =>
+    let r2 ←
+      cedar_polynomials.univariate.modular.arithmetic.ModularPolynomial.multiply
+        f q run
+    let cf1 ← core.result.Result.Insts.CoreOpsTry.branch r2
+    match cf1 with
+    | core.ops.control_flow.ControlFlow.Continue val1 =>
+      let r3 ←
+        cedar_polynomials.univariate.modular.arithmetic.ModularPolynomial.add
+          val1 r
+      let cf2 ← core.result.Result.Insts.CoreOpsTry.branch r3
+      match cf2 with
+      | core.ops.control_flow.ControlFlow.Continue val2 =>
+        let b1 ← core.irreducible.modular_equal val val2
+        ok (core.result.Result.Ok b1)
+      | core.ops.control_flow.ControlFlow.Break residual =>
+        core.result.Result.Insts.CoreOpsTry_traitFromResidualResult.from_residual
+          Bool (core.convert.FromSame cedar_polynomials.error.PolynomialError)
+          residual
+    | core.ops.control_flow.ControlFlow.Break residual =>
+      core.result.Result.Insts.CoreOpsTry_traitFromResidualResult.from_residual
+        Bool (core.convert.FromSame cedar_polynomials.error.PolynomialError)
+        residual
+  | core.ops.control_flow.ControlFlow.Break residual =>
+    core.result.Result.Insts.CoreOpsTry_traitFromResidualResult.from_residual
+      Bool (core.convert.FromSame cedar_polynomials.error.PolynomialError)
+      residual
+
+/-- [cedar_checking::core::irreducible::quartic_shift]:
+    Source: 'crates/checking/src/core/irreducible.rs', lines 90:0-108:1 -/
+def core.irreducible.quartic_shift
+  (a : Std.I64) (b : Std.I64) (c : Std.I64) (d : Std.I64) (r : Std.I64) :
+  Result (Option (Std.I64 × Std.I64))
+  := do
+  if a < (-1000000000)#i64
+  then ok none
+  else
+    if a > 1000000000#i64
+    then ok none
+    else
+      if b < (-1000000000)#i64
+      then ok none
+      else
+        if b > 1000000000#i64
+        then ok none
+        else
+          if c < (-1000000000)#i64
+          then ok none
+          else
+            if c > 1000000000#i64
+            then ok none
+            else
+              if r < (-1000)#i64
+              then ok none
+              else
+                if r > 1000#i64
+                then ok none
+                else
+                  let i ← (-4)#i64 * r
+                  if d != i
+                  then ok none
+                  else
+                    let rr ← r * r
+                    let i1 ← 2#i64 * b
+                    let i2 ← i1 * r
+                    let i3 ← a + i2
+                    let i4 ← 8#i64 * rr
+                    let i5 ← i4 * r
+                    if i3 != i5
+                    then ok none
+                    else
+                      let i6 ← 6#i64 * rr
+                      let i7 ← b - i6
+                      let i8 ← a * r
+                      let i9 ← c + i8
+                      let i10 ← b * rr
+                      let i11 ← i9 + i10
+                      let i12 ← 3#i64 * rr
+                      let i13 ← i12 * rr
+                      let i14 ← i11 - i13
+                      ok (some (i7, i14))
+
+/-- [cedar_checking::core::irreducible::quartic_square_sides]:
+    Source: 'crates/checking/src/core/irreducible.rs', lines 112:0-117:1 -/
+def core.irreducible.quartic_square_sides
+  (b : Std.I64) (c : Std.I64) (s : Std.I64) :
+  Result (Option (Std.I64 × Std.I64))
+  := do
+  if b < (-1000000000)#i64
+  then ok none
+  else
+    if b > 1000000000#i64
+    then ok none
+    else
+      if s < 0#i64
+      then ok none
+      else
+        if s > 1000000000#i64
+        then ok none
+        else
+          let i ← s * s
+          if i != c
+          then ok none
+          else
+            let i1 ← 2#i64 * s
+            let i2 ← b - i1
+            let i3 ← b + i1
+            ok (some (i2, i3))
+
 /-- [cedar_checking::core::lifted::LiftTree]
     Source: 'crates/checking/src/core/lifted.rs', lines 7:0-16:1 -/
 @[discriminant isize]

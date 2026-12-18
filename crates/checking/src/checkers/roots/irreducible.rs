@@ -46,6 +46,14 @@ fn coprime_modular(f: &Mod, g: &Mod, run: &Run) -> Result<bool, PolynomialError>
     crate::core::irreducible::modular_bezout(f, g, &a, &b, run)
 }
 
+/// The fast division may propose any quotient and remainder. Replay the
+/// actual congruence before relying on it; reduced degree is only for speed.
+fn multiply_reduce(a: &Mod, b: &Mod, f: &Mod, run: &Run) -> Result<Option<Mod>, PolynomialError> {
+    let (q, r) = a.multiply(b, run)?.divide_with_remainder(f, run)?;
+    let matches = crate::core::irreducible::modular_reduction(a, b, f, &q, &r, run)?;
+    Ok(matches.then_some(r))
+}
+
 /// No factor of degree i ≤ n/2: any such irreducible factor divides
 /// X^(p^i)−X. Work modulo f at every step.
 fn frobenius(f: &Mod, run: &Run) -> Result<bool, PolynomialError> {
@@ -57,11 +65,17 @@ fn frobenius(f: &Mod, run: &Run) -> Result<bool, PolynomialError> {
         power = Mod::constant(f.modulus(), 1);
         while k > 0 {
             if k & 1 != 0 {
-                power = power.multiply(&a, run)?.divide_with_remainder(f, run)?.1;
+                let Some(next) = multiply_reduce(&power, &a, f, run)? else {
+                    return Ok(false);
+                };
+                power = next;
             }
             k >>= 1;
             if k > 0 {
-                a = a.multiply(&a, run)?.divide_with_remainder(f, run)?.1;
+                let Some(next) = multiply_reduce(&a, &a, f, run)? else {
+                    return Ok(false);
+                };
+                a = next;
             }
         }
         if !coprime_modular(f, &power.subtract(&x)?, run)? {
@@ -152,6 +166,20 @@ fn proved_quadratic(a: i64, b: i64, c: i64) -> bool {
     crate::core::irreducible::quadratic(a, b, c, root)
 }
 
+fn proved_even_quartic(b: i64, c: i64) -> bool {
+    // This also bounds b and c before the derived coefficients below.
+    if !proved_quadratic(1, b, c) {
+        return false;
+    }
+    if c >= 0 {
+        let s = (c as u64).isqrt() as i64;
+        if let Some((lo, hi)) = crate::core::irreducible::quartic_square_sides(b, c, s) {
+            return proved_quadratic(1, 0, lo) && proved_quadratic(1, 0, hi);
+        }
+    }
+    proved_quadratic(1, 0, -c)
+}
+
 /// Only the cases with proved replay may raise evidence. The normalized
 /// dense coefficient vector comes from the integer polynomial reader.
 pub(crate) fn proved(f: &Poly) -> bool {
@@ -163,20 +191,16 @@ pub(crate) fn proved(f: &Poly) -> bool {
             };
             proved_quadratic(a, b, c)
         }
-        [one, zero, b, odd, monic]
-            if *one == Integer::ONE
-                && zero.is_zero()
-                && odd.is_zero()
-                && *monic == Integer::ONE =>
-        {
-            // X^4 + b X^2 + 1: a nontrivial factorization would give
-            // a root of at least one of these three quadratics.
-            let Some(b) = b.to_i64().filter(|b| b.unsigned_abs() <= 999_999_998) else {
+        [c, a, b, d, monic] if *monic == Integer::ONE => {
+            let (Some(a), Some(b), Some(c), Some(d)) =
+                (a.to_i64(), b.to_i64(), c.to_i64(), d.to_i64())
+            else {
                 return false;
             };
-            proved_quadratic(1, b, 1)
-                && proved_quadratic(1, 0, b - 2)
-                && proved_quadratic(1, 0, b + 2)
+            let Some((b, c)) = crate::core::irreducible::quartic_shift(a, b, c, d, -(d / 4)) else {
+                return false;
+            };
+            proved_even_quartic(b, c)
         }
         _ => false,
     }
