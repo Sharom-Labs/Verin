@@ -13,7 +13,7 @@ use verin_kernel::{
     Ctx, Error, ErrorKind, EvidenceLevel, Expr, IdMap, IdSet, NodeView, ReportStep,
 };
 
-use super::{Engine, enters, independent_check};
+use super::{Engine, enters};
 use crate::methods::{METHODS, Tools, search::Move};
 use crate::options::Strategy;
 use crate::report::SimplifyStep;
@@ -27,7 +27,6 @@ const STALLED_ROUNDS: usize = 2;
 #[derive(Default)]
 struct Checks {
     visits: usize,
-    verdicts: IdMap<(Expr, Expr), bool>,
 }
 
 impl Checks {
@@ -195,7 +194,7 @@ impl Engine<'_, '_, '_> {
                         // e-node, union, or result candidate follows from it.
                         continue;
                     }
-                    if !self.check_candidate(expr, output, &mut limits)? {
+                    if !self.check_candidate(expr, output)? {
                         continue;
                     }
                     let Some(other) = graph.add(self, output)? else {
@@ -204,7 +203,7 @@ impl Engine<'_, '_, '_> {
                     changed |= graph.union(id, other);
                     if graph.class(id) == graph.class(root) && seen.insert(output) {
                         best = self
-                            .compete("search", rule.name(), baseline, best, output, &mut limits)?
+                            .compete("search", rule.name(), baseline, best, output)?
                             .0;
                     }
                 }
@@ -242,14 +241,7 @@ impl Engine<'_, '_, '_> {
                             changed |= graph.union(id, new);
                             if graph.class(id) == graph.class(root) && seen.insert(rebuilt) {
                                 best = self
-                                    .compete(
-                                        "search",
-                                        "congruence",
-                                        baseline,
-                                        best,
-                                        rebuilt,
-                                        &mut limits,
-                                    )?
+                                    .compete("search", "congruence", baseline, best, rebuilt)?
                                     .0;
                             }
                         }
@@ -260,9 +252,7 @@ impl Engine<'_, '_, '_> {
             for &id in &graph.nodes[class].members {
                 let expr = graph.nodes[id].expr;
                 if expr != baseline && expr != input && seen.insert(expr) {
-                    best = self
-                        .compete("search", "e-graph", baseline, best, expr, &mut limits)?
-                        .0;
+                    best = self.compete("search", "e-graph", baseline, best, expr)?.0;
                 }
             }
             stalled = if best == previous { stalled + 1 } else { 0 };
@@ -347,7 +337,7 @@ impl Engine<'_, '_, '_> {
                     let Some(out) = self.propose(rule, part)? else {
                         continue;
                     };
-                    if !self.check_candidate(part, out, limits)? {
+                    if !self.check_candidate(part, out)? {
                         continue;
                     }
                     let Some(candidate) = replace(ctx, top, part, out, &mut IdMap::default())?
@@ -361,7 +351,7 @@ impl Engine<'_, '_, '_> {
                         break 'parts;
                     }
                     let (winner, checked) =
-                        self.compete("portfolio", label, baseline, best, candidate, limits)?;
+                        self.compete("portfolio", label, baseline, best, candidate)?;
                     best = winner;
                     let cost = self.tools.size(candidate)?;
                     let ceiling = self.tools.size(best)?;
@@ -386,19 +376,24 @@ impl Engine<'_, '_, '_> {
             return Ok(None);
         }
         let remaining = self.remaining();
-        let mut apply = |bounded: &Ctx<'_>| {
-            let mut tools = Tools::new(bounded);
-            tools.exploring = true;
-            tools.matching_selected = self.tools.matching_selected;
-            std::mem::swap(&mut tools.measure, &mut self.tools.measure);
-            let proposal = rule.run(&mut tools, input);
-            std::mem::swap(&mut tools.measure, &mut self.tools.measure);
-            bounded.check()?;
-            proposal
-        };
         let attempt = match remaining {
-            Some(remaining) => ctx.with_time_budget(remaining, apply),
-            None => apply(ctx),
+            Some(remaining) => ctx.with_time_budget(remaining, |bounded| {
+                let mut tools = Tools::new(bounded);
+                tools.exploring = true;
+                tools.matching_selected = self.tools.matching_selected;
+                std::mem::swap(&mut tools.measure, &mut self.tools.measure);
+                let proposal = rule.run(&mut tools, input);
+                std::mem::swap(&mut tools.measure, &mut self.tools.measure);
+                bounded.check()?;
+                proposal
+            }),
+            None => {
+                self.tools.exploring = true;
+                let proposal = rule.run(&mut self.tools, input);
+                self.tools.exploring = false;
+                ctx.check()?;
+                proposal
+            }
         };
         let attempt = match attempt {
             Err(e) if matches!(e.kind, ErrorKind::Undefined { .. }) => return Ok(None),
@@ -410,28 +405,21 @@ impl Engine<'_, '_, '_> {
         Ok((input != output).then_some(output))
     }
 
-    fn check_candidate(
-        &mut self,
-        input: Expr,
-        output: Expr,
-        limits: &mut Checks,
-    ) -> Result<bool, Error> {
+    fn check_candidate(&mut self, input: Expr, output: Expr) -> Result<bool, Error> {
         if input == output {
             return Ok(true);
         }
         if !self.room() {
             return Ok(false);
         }
-        if let Some(&verdict) = limits.verdicts.get(&(input, output)) {
-            return Ok(verdict);
-        }
         let ctx = self.tools.ctx;
-        let check = |bounded: &Ctx<'_>| {
-            let verdict = independent_check(bounded, input, output)?;
+        let remaining = self.remaining();
+        let mut check = |bounded: &Ctx<'_>| {
+            let verdict = self.equality.check(bounded, input, output)?;
             bounded.check()?;
             Ok(verdict)
         };
-        let attempt = match self.remaining() {
+        let attempt = match remaining {
             Some(remaining) => ctx.with_time_budget(remaining, check),
             None => check(ctx),
         };
@@ -445,15 +433,8 @@ impl Engine<'_, '_, '_> {
                 _ => &[][..],
             })
         };
-        let checked = verdict <= EvidenceLevel::VerinProved
-            || (verdict == EvidenceLevel::NumericallyChecked && guards(input)? == guards(output)?);
-        limits.verdicts.insert((input, output), checked);
-        // The exact checker establishes equality of both value and domain.
-        // This memo also covers the inverse edge of a proved local rule.
-        if verdict <= EvidenceLevel::VerinProved {
-            limits.verdicts.insert((output, input), true);
-        }
-        Ok(checked)
+        Ok(verdict <= EvidenceLevel::VerinProved
+            || (verdict == EvidenceLevel::NumericallyChecked && guards(input)? == guards(output)?))
     }
 
     fn compete(
@@ -463,7 +444,6 @@ impl Engine<'_, '_, '_> {
         baseline: Expr,
         best: Expr,
         candidate: Expr,
-        limits: &mut Checks,
     ) -> Result<(Expr, bool), Error> {
         if candidate == baseline || candidate == best {
             return Ok((best, true));
@@ -471,16 +451,8 @@ impl Engine<'_, '_, '_> {
         let ctx = self.tools.ctx;
         let started = self.diagnostic.then(|| ctx.run().clock().elapsed());
         let cost = self.tools.size(candidate)?;
-        let best_cost = self.tools.size(best)?;
-        let improves = cost < best_cost;
-        let fits_beam = strategy == "portfolio" && cost <= best_cost.saturating_add(best_cost / 5);
-        // Independent local checks have already admitted these rewrites.
-        // A rebuilt whole form that cannot win or enter a beam has no
-        // additional equality claim to certify. Diagnostic calls still
-        // inspect the same competitors as before.
-        let checked = (improves || fits_beam || self.diagnostic)
-            && self.check_candidate(baseline, candidate, limits)?;
-        let wins = checked && improves;
+        let checked = self.check_candidate(baseline, candidate)?;
+        let wins = checked && cost < self.tools.size(best)?;
         if let Some(started) = started {
             let elapsed = ctx.run().clock().elapsed().saturating_sub(started);
             self.report.trace.push(ReportStep {

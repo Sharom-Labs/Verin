@@ -7,7 +7,8 @@
 use std::time::Duration;
 
 use verin_kernel::{
-    BuiltinFunction, Ctx, Error, ErrorKind, Expr, FactBits, IdMap, NodeView, ReportStep, Value,
+    BuiltinFunction, Ctx, Error, ErrorKind, EvidenceLevel, Expr, FactBits, IdMap, NodeView,
+    ReportStep, Value,
 };
 
 use crate::methods::{METHODS, Tools};
@@ -69,6 +70,7 @@ pub(crate) fn simplify_impl(
         report: Report::default(),
         memo: IdMap::default(),
         infinite: IdMap::default(),
+        equality: EqualityCache::default(),
         started,
         diagnostic,
         time_budget: options.time_budget,
@@ -135,6 +137,7 @@ struct Engine<'c, 'w, 'o> {
     memo: IdMap<(Expr, bool), Expr>,
     /// Whether a part may be infinite, by part (facts never change).
     infinite: IdMap<Expr, bool>,
+    equality: EqualityCache,
     started: Duration,
     diagnostic: bool,
     time_budget: Option<Duration>,
@@ -327,12 +330,12 @@ impl Engine<'_, '_, '_> {
                         let mut tools = Tools::new(bounded);
                         std::mem::swap(&mut tools.measure, &mut self.tools.measure);
                         tools.matching_selected = self.tools.matching_selected;
-                        let proposal = checked_proposal(&mut tools, method, value, root).and_then(
-                            |proposal| {
-                                bounded.check()?;
-                                Ok(proposal)
-                            },
-                        );
+                        let proposal =
+                            checked_proposal(&mut tools, &mut self.equality, method, value, root)
+                                .and_then(|proposal| {
+                                    bounded.check()?;
+                                    Ok(proposal)
+                                });
                         std::mem::swap(&mut tools.measure, &mut self.tools.measure);
                         proposal
                     });
@@ -341,7 +344,8 @@ impl Engine<'_, '_, '_> {
                     };
                     proposal
                 } else {
-                    let proposal = checked_proposal(&mut self.tools, method, value, root)?;
+                    let proposal =
+                        checked_proposal(&mut self.tools, &mut self.equality, method, value, root)?;
                     if !self.room() {
                         break;
                     }
@@ -460,6 +464,7 @@ fn enters(ctx: &Ctx<'_>, function: verin_kernel::FunctionId) -> bool {
 /// older built-in rules retain their existing guard and evidence paths.
 fn checked_proposal(
     tools: &mut Tools<'_, '_>,
+    equality: &mut EqualityCache,
     method: &crate::methods::Method,
     input: Expr,
     root: bool,
@@ -480,7 +485,26 @@ fn checked_proposal(
     } else {
         E::NumericallyChecked
     };
-    Ok((independent_check(tools.ctx, input, proposal.output)? <= minimum).then_some(proposal))
+    Ok((equality.check(tools.ctx, input, proposal.output)? <= minimum).then_some(proposal))
+}
+
+/// Evidence depends on the pair and the enclosing assumptions, not on
+/// which strategy proposed it. Never reuse sampled evidence in reverse.
+#[derive(Default)]
+struct EqualityCache(IdMap<(Expr, Expr), EvidenceLevel>);
+
+impl EqualityCache {
+    fn check(&mut self, ctx: &Ctx<'_>, input: Expr, output: Expr) -> Result<EvidenceLevel, Error> {
+        if let Some(&level) = self.0.get(&(input, output)) {
+            return Ok(level);
+        }
+        let level = independent_check(ctx, input, output)?;
+        self.0.insert((input, output), level);
+        if level <= EvidenceLevel::VerinProved {
+            self.0.insert((output, input), level);
+        }
+        Ok(level)
+    }
 }
 
 fn independent_check(
