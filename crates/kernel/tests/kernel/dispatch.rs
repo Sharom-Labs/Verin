@@ -54,7 +54,7 @@ fn time_limits_interrupt_without_sleeping() {
     let err = ws.run(Arc::new(Settings::default()), &run, |ctx| {
         ctx.call_named("test.spin", &[]).unwrap_err()
     });
-    assert!(matches!(err.kind, ErrorKind::LimitReached { .. }));
+    assert!(matches!(err.kind, ErrorKind::Interrupted { .. }));
 }
 
 /// Collects recorded steps.
@@ -129,7 +129,7 @@ fn a_call_budget_stops_only_the_budgeted_dispatch() {
         assert!(matches!(
             result,
             Err(Error {
-                kind: ErrorKind::LimitReached { .. },
+                kind: ErrorKind::Interrupted { .. },
                 ..
             })
         ));
