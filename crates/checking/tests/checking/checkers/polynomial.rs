@@ -228,6 +228,34 @@ fn degrees_are_proved_and_wrong_ones_refuted() {
 }
 
 #[test]
+fn gaussian_expansion_is_proved_with_the_original_pole() {
+    with_ctx(|ctx| {
+        // (x + i)^2 / (x - 1) = (x^2 + 2ix - 1) / (x - 1), off x = 1.
+        let left = ctx.power(polynomial(ctx, "x+I"), int(ctx, 2))?;
+        let right = polynomial(ctx, "x^2+2*I*x+-1");
+        let reciprocal = ctx.power(polynomial(ctx, "x+-1"), int(ctx, -1))?;
+        let payload = vec![
+            ctx.multiply(left, reciprocal)?,
+            ctx.multiply(right, reciprocal)?,
+        ];
+        let claim = ctx.construct_builtin(BuiltinFunction::Tuple, &payload)?;
+        assert_eq!(
+            check_certificate(
+                ctx,
+                &Certificate {
+                    kind: ctx.registry().certificate_kind("expansion").unwrap(),
+                    claim,
+                    payload,
+                    cites: Vec::new(),
+                },
+            )?,
+            EvidenceLevel::CedarProved
+        );
+        Ok(())
+    });
+}
+
+#[test]
 fn gaussian_gcds_are_proved_and_wrong_ones_refuted() {
     with_ctx(|ctx| {
         let inputs = ["x^2+1", "x+-1*I"];

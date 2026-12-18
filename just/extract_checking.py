@@ -36,4 +36,5 @@ if __name__ == "__main__":
         "--start-from=crate::core::gaussian", "--start-from=crate::core::closed",
         "--start-from=crate::core::matrix",
         "--start-from=crate::core::identity",
+        "--start-from=crate::core::reading", "--start-from=crate::core::radical",
     ), link, __doc__)

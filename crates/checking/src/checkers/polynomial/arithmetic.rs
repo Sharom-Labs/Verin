@@ -7,7 +7,11 @@
 
 use std::collections::BTreeMap;
 
+use cedar_arithmetic::ArithmeticError;
+use cedar_execution::Run;
 use cedar_kernel::Error;
+
+use crate::core::{radical::RadicalAlgebra, reading::ReadingAlgebra};
 
 use super::super::gaussian::Gaussian;
 
@@ -73,6 +77,10 @@ impl Polynomial {
         Polynomial { width, terms }
     }
 
+    pub(super) fn width(&self) -> usize {
+        self.width
+    }
+
     pub(crate) fn is_zero(&self) -> bool {
         self.terms.is_empty()
     }
@@ -107,10 +115,10 @@ impl Polynomial {
         &mut self,
         exponents: Vec<u32>,
         value: Gaussian,
-        ctx: &cedar_kernel::Ctx<'_>,
-    ) -> Result<(), Error> {
+        run: &Run,
+    ) -> Result<(), ArithmeticError> {
         let sum = match self.terms.get(&exponents) {
-            Some(old) => old.add(&value, ctx.run())?,
+            Some(old) => old.add(&value, run)?,
             None => value,
         };
         if sum.is_zero() {
@@ -126,9 +134,13 @@ impl Polynomial {
         other: &Polynomial,
         ctx: &cedar_kernel::Ctx<'_>,
     ) -> Result<Polynomial, Error> {
+        Ok(self.add_in(other, ctx.run())?)
+    }
+
+    fn add_in(&self, other: &Polynomial, run: &Run) -> Result<Polynomial, ArithmeticError> {
         let mut result = self.clone();
         for (exponents, value) in &other.terms {
-            result.add_term(exponents.clone(), value.clone(), ctx)?;
+            result.add_term(exponents.clone(), value.clone(), run)?;
         }
         Ok(result)
     }
@@ -150,12 +162,20 @@ impl Polynomial {
         other: &Polynomial,
         ctx: &cedar_kernel::Ctx<'_>,
     ) -> Result<Option<Polynomial>, Error> {
+        Ok(self.multiply_in(other, ctx.run())?)
+    }
+
+    fn multiply_in(
+        &self,
+        other: &Polynomial,
+        run: &Run,
+    ) -> Result<Option<Polynomial>, ArithmeticError> {
         if self.terms.len().saturating_mul(other.terms.len()) > MAXIMUM_TERMS * 8 {
             return Ok(None);
         }
         let mut result = Polynomial::constant(self.width, Gaussian::ZERO);
         for (left, a) in &self.terms {
-            ctx.check()?;
+            run.check()?;
             for (right, b) in &other.terms {
                 let Some(exponents) = left
                     .iter()
@@ -165,7 +185,7 @@ impl Polynomial {
                 else {
                     return Ok(None);
                 };
-                result.add_term(exponents, a.multiply(b, ctx.run())?, ctx)?;
+                result.add_term(exponents, a.multiply(b, run)?, run)?;
             }
         }
         Ok((result.terms.len() <= MAXIMUM_TERMS).then_some(result))
@@ -176,6 +196,10 @@ impl Polynomial {
         exponent: u64,
         ctx: &cedar_kernel::Ctx<'_>,
     ) -> Result<Option<Polynomial>, Error> {
+        Ok(self.power_in(exponent, ctx.run())?)
+    }
+
+    fn power_in(&self, exponent: u64, run: &Run) -> Result<Option<Polynomial>, ArithmeticError> {
         if exponent == 0 || self.is_one() {
             return Ok(Some(Polynomial::constant(self.width, Gaussian::ONE)));
         }
@@ -185,7 +209,7 @@ impl Polynomial {
             // A monomial: no products of sums.
             let mut power = Gaussian::ONE;
             for _ in 0..exponent {
-                power = power.multiply(value, ctx.run())?;
+                power = power.multiply(value, run)?;
             }
             let raised = exponents
                 .iter()
@@ -208,7 +232,7 @@ impl Polynomial {
         }
         let mut result = self.clone();
         for _ in 1..exponent {
-            match result.multiply(self, ctx)? {
+            match result.multiply_in(self, run)? {
                 Some(product) => result = product,
                 None => return Ok(None),
             }
@@ -251,7 +275,7 @@ impl Polynomial {
                 else {
                     return Ok(None);
                 };
-                remainder.add_term(shifted, value.multiply(&factor, ctx.run())?, ctx)?;
+                remainder.add_term(shifted, value.multiply(&factor, ctx.run())?, ctx.run())?;
             }
             quotient.terms.insert(shift, factor.negate());
         }
@@ -364,5 +388,92 @@ impl Polynomial {
             total = total.add(&term, run)?;
         }
         Ok(total)
+    }
+}
+
+/// The temporary Stage 3b implementation of the polynomial interface.
+/// Stage 3a supplies a proved implementation, not a different reader.
+pub(super) struct ReadingPolynomials(pub usize);
+
+impl ReadingAlgebra<Polynomial> for ReadingPolynomials {
+    fn constant(&self, value: Gaussian) -> Polynomial {
+        Polynomial::constant(self.0, value)
+    }
+
+    fn variable(&self, index: usize) -> Option<Polynomial> {
+        (index < self.0).then(|| Polynomial::atom(self.0, index))
+    }
+
+    fn zero_polynomial(&self, value: &Polynomial) -> bool {
+        value.is_zero()
+    }
+
+    fn one_polynomial(&self, value: &Polynomial) -> bool {
+        value.is_one()
+    }
+
+    fn sum(
+        &self,
+        a: &Polynomial,
+        b: &Polynomial,
+        run: &Run,
+    ) -> Result<Polynomial, ArithmeticError> {
+        a.add_in(b, run)
+    }
+
+    fn product(
+        &self,
+        a: &Polynomial,
+        b: &Polynomial,
+        run: &Run,
+    ) -> Result<Option<Polynomial>, ArithmeticError> {
+        if a.is_one() {
+            Ok(Some(b.clone()))
+        } else if b.is_one() {
+            Ok(Some(a.clone()))
+        } else {
+            a.multiply_in(b, run)
+        }
+    }
+
+    fn natural_power(
+        &self,
+        a: &Polynomial,
+        n: u64,
+        run: &Run,
+    ) -> Result<Option<Polynomial>, ArithmeticError> {
+        a.power_in(n, run)
+    }
+}
+
+impl RadicalAlgebra<Polynomial> for ReadingPolynomials {
+    fn scaled_shift(
+        &self,
+        coefficient: &Polynomial,
+        factor: &Gaussian,
+        variable: usize,
+        exponent: u32,
+        run: &Run,
+    ) -> Result<Polynomial, ArithmeticError> {
+        run.check()?;
+        let mut terms = BTreeMap::new();
+        if !factor.is_zero() {
+            for (exponents, value) in &coefficient.terms {
+                let mut shifted = exponents.clone();
+                shifted[variable] = shifted[variable]
+                    .checked_add(exponent)
+                    .ok_or(ArithmeticError::ExponentOutOfRange)?;
+                let value = if factor == &Gaussian::ONE {
+                    value.clone()
+                } else {
+                    value.multiply(factor, run)?
+                };
+                terms.insert(shifted, value);
+            }
+        }
+        Ok(Polynomial {
+            terms,
+            width: self.0,
+        })
     }
 }

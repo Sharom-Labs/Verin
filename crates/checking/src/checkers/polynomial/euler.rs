@@ -421,9 +421,9 @@ impl Coordinates {
                         return Ok(None);
                     };
                     let next = if adding {
-                        reading::add(ctx, &value, &part)?
+                        reading::add(ctx, value, part)?
                     } else {
-                        reading::multiply(ctx, &value, &part)?
+                        reading::multiply(ctx, value, part)?
                     };
                     let Some(next) = next else {
                         return Ok(None);
@@ -458,7 +458,7 @@ impl Coordinates {
                 return Ok(None);
             };
             b.numerator = b.numerator.negate();
-            let Some(difference) = reading::add(ctx, &a, &b)? else {
+            let Some(difference) = reading::add(ctx, a, b)? else {
                 return Ok(None);
             };
             value.nonzero.extend(difference.nonzero);

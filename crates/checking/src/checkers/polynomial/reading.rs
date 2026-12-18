@@ -7,7 +7,9 @@ use cedar_arithmetic::Rational;
 use cedar_kernel::{BuiltinFunction, Ctx, Error, Expr, IdMap, IdSet, NodeView};
 
 use super::super::gaussian::Gaussian;
-use super::arithmetic::Polynomial;
+use super::arithmetic::{Polynomial, ReadingPolynomials};
+use crate::core::closed::{Kind, Op};
+use crate::core::reading::{self, Fraction, Restrictions};
 
 /// The atoms of some expressions, in first-seen order.
 pub(crate) struct Atoms {
@@ -83,59 +85,22 @@ impl Atoms {
     /// `e` as a fraction, or `None` when it is too large to read here or
     /// has an atom these atoms lack.
     pub(crate) fn read(&self, ctx: &Ctx<'_>, e: Expr) -> Result<Option<Reading>, Error> {
-        let width = self.list.len();
-        let one = || Polynomial::constant(width, Gaussian::ONE);
-        let whole = |numerator| Reading {
-            numerator,
-            denominator: one(),
-            nonzero: Vec::new(),
+        let mut tree = Tree {
+            ctx,
+            atoms: self,
+            literals: Vec::new(),
+            remaining: 8192,
         };
-        Ok(match ctx.view(e)? {
-            NodeView::Integer(value) => Some(whole(Polynomial::constant(
-                width,
-                Gaussian::real(Rational::from_integer(value.clone())),
-            ))),
-            NodeView::Rational(value) => Some(whole(Polynomial::constant(
-                width,
-                Gaussian::real(value.clone()),
-            ))),
-            NodeView::Call {
-                function,
-                arguments,
-            } if is_arithmetic(function) => {
-                if function == BuiltinFunction::Power.id() {
-                    match integer_exponent(ctx, arguments)? {
-                        Some(power) => self.read_power(ctx, arguments[0], power)?,
-                        None if is_imaginary_unit(ctx, arguments)? => {
-                            Some(whole(Polynomial::constant(width, Gaussian::UNIT)))
-                        }
-                        None => self.atom(e).map(whole),
-                    }
-                } else {
-                    let adding = function == BuiltinFunction::Add.id();
-                    let mut total = Some(whole(Polynomial::constant(
-                        width,
-                        if adding {
-                            Gaussian::ZERO
-                        } else {
-                            Gaussian::ONE
-                        },
-                    )));
-                    for &argument in arguments {
-                        let (Some(left), Some(right)) = (total, self.read(ctx, argument)?) else {
-                            return Ok(None);
-                        };
-                        total = if adding {
-                            add(ctx, &left, &right)?
-                        } else {
-                            multiply(ctx, &left, &right)?
-                        };
-                    }
-                    total
-                }
-            }
-            _ => self.atom(e).map(whole),
-        })
+        let Some(e) = tree.lower(e, 128)? else {
+            return Ok(None);
+        };
+        Ok(reading::read(
+            &ReadingPolynomials(self.list.len()),
+            &e,
+            &tree.literals,
+            ctx.run(),
+        )?
+        .map(flatten))
     }
 
     /// Whether an atom other than `variable` itself mentions `variable`:
@@ -211,59 +176,146 @@ impl Atoms {
                 .scale(&denominator.reciprocal(ctx.run())?, ctx)?,
         ))
     }
+}
 
-    fn atom(&self, e: Expr) -> Option<Polynomial> {
-        self.index
-            .get(&e)
-            .map(|&index| Polynomial::atom(self.list.len(), index))
+/// Only the translation of kernel handles is trusted. The lowered tree has
+/// the same meaning for partial atoms as the exact closed evaluator's tree.
+struct Tree<'a, 'w> {
+    ctx: &'a Ctx<'w>,
+    atoms: &'a Atoms,
+    literals: Vec<Rational>,
+    remaining: usize,
+}
+
+impl Tree<'_, '_> {
+    fn literal(&mut self, value: Rational) -> Kind {
+        let kind = Kind::Literal(self.literals.len());
+        self.literals.push(value);
+        kind
     }
 
-    fn read_power(&self, ctx: &Ctx<'_>, base: Expr, power: i64) -> Result<Option<Reading>, Error> {
-        let Some(base) = self.read(ctx, base)? else {
+    fn lower(&mut self, e: Expr, depth: usize) -> Result<Option<Kind>, Error> {
+        if depth == 0 || self.remaining == 0 {
             return Ok(None);
-        };
-        power_reading(ctx, base, power)
+        }
+        self.remaining -= 1;
+        self.ctx.check()?;
+        Ok(match self.ctx.view(e)? {
+            NodeView::Integer(n) => Some(self.literal(Rational::from_integer(n.clone()))),
+            NodeView::Rational(q) => Some(self.literal(q.clone())),
+            NodeView::Call {
+                function,
+                arguments,
+            } if function == BuiltinFunction::Add.id()
+                || function == BuiltinFunction::Multiply.id() =>
+            {
+                self.associative(arguments, function == BuiltinFunction::Add.id(), depth - 1)?
+            }
+            NodeView::Call {
+                function,
+                arguments,
+            } if function == BuiltinFunction::Power.id() => {
+                if integer_exponent(self.ctx, arguments)?.is_some() {
+                    let Some(base) = self.lower(arguments[0], depth - 1)? else {
+                        return Ok(None);
+                    };
+                    let Some(exponent) = self.lower(arguments[1], depth - 1)? else {
+                        return Ok(None);
+                    };
+                    Some(binary(Op::Power(None), base, exponent))
+                } else if is_imaginary_unit(self.ctx, arguments)? {
+                    let Some(base) = self.lower(arguments[0], depth - 1)? else {
+                        return Ok(None);
+                    };
+                    let Some(exponent) = self.lower(arguments[1], depth - 1)? else {
+                        return Ok(None);
+                    };
+                    Some(binary(Op::Power(Some(Rational::ONE)), base, exponent))
+                } else {
+                    self.atoms.index_of(e).map(Kind::Atom)
+                }
+            }
+            _ => self.atoms.index_of(e).map(Kind::Atom),
+        })
+    }
+
+    fn associative(
+        &mut self,
+        args: &[Expr],
+        sum: bool,
+        depth: usize,
+    ) -> Result<Option<Kind>, Error> {
+        match args {
+            [] => Ok(Some(self.literal(if sum {
+                Rational::ZERO
+            } else {
+                Rational::ONE
+            }))),
+            [arg] => self.lower(*arg, depth),
+            _ => {
+                // Balance a variadic node: the proof and stack depth do not
+                // depend linearly on the number of terms in a flat sum.
+                let (left, right) = args.split_at(args.len() / 2);
+                let Some(a) = self.associative(left, sum, depth)? else {
+                    return Ok(None);
+                };
+                let Some(b) = self.associative(right, sum, depth)? else {
+                    return Ok(None);
+                };
+                Ok(Some(binary(if sum { Op::Add } else { Op::Multiply }, a, b)))
+            }
+        }
     }
 }
 
+fn binary(op: Op, a: Kind, b: Kind) -> Kind {
+    Kind::Binary(op, Box::new(a), Box::new(b))
+}
+
+fn flatten(fraction: Fraction<Polynomial>) -> Reading {
+    let mut pending = vec![fraction.restrictions];
+    let mut nonzero = Vec::new();
+    while let Some(next) = pending.pop() {
+        match next {
+            Restrictions::Empty => {}
+            Restrictions::Both(a, b) => {
+                pending.push(*b);
+                pending.push(*a);
+            }
+            Restrictions::Nonzero(p, rest) => {
+                nonzero.push(p);
+                pending.push(*rest);
+            }
+        }
+    }
+    Reading {
+        numerator: fraction.numerator,
+        denominator: fraction.denominator,
+        nonzero,
+    }
+}
+
+fn fraction(reading: Reading) -> Fraction<Polynomial> {
+    let mut restrictions = Restrictions::Empty;
+    for p in reading.nonzero.into_iter().rev() {
+        restrictions = Restrictions::Nonzero(p, Box::new(restrictions));
+    }
+    Fraction {
+        numerator: reading.numerator,
+        denominator: reading.denominator,
+        restrictions,
+    }
+}
+
+// Euler coordinates still have their own (Stage 4a) tree adapter. They use
+// the same fraction rules, not a second native implementation of those rules.
 pub(super) fn power_reading(
     ctx: &Ctx<'_>,
     base: Reading,
     power: i64,
 ) -> Result<Option<Reading>, Error> {
-    let magnitude = power.unsigned_abs();
-    let (Some(top), Some(bottom)) = (
-        base.numerator.power(magnitude, ctx)?,
-        base.denominator.power(magnitude, ctx)?,
-    ) else {
-        return Ok(None);
-    };
-    let mut nonzero = base.nonzero;
-    if power >= 0 {
-        // Exponent zero does not make an undefined base defined.
-        if power == 0 && !base.denominator.is_one() {
-            nonzero.push(base.denominator);
-        }
-        return Ok(Some(Reading {
-            numerator: top,
-            denominator: bottom,
-            nonzero,
-        }));
-    }
-    // A reciprocal of the zero polynomial (an unexpanded zero such as
-    // `(x+1)^2 - x^2 - 2*x - 1`) is undefined everywhere: it must never
-    // become a zero denominator, which would make every cross product
-    // zero (docs/design/checker-extraction.md, B1). Not read here.
-    if base.numerator.is_zero() {
-        return Ok(None);
-    }
-    nonzero.push(base.denominator);
-    nonzero.push(base.numerator);
-    Ok(Some(Reading {
-        numerator: bottom,
-        denominator: top,
-        nonzero,
-    }))
+    let algebra = ReadingPolynomials(base.numerator.width());
+    Ok(reading::raised(&algebra, fraction(base), power, ctx.run())?.map(flatten))
 }
 
 pub(super) fn is_arithmetic(function: cedar_kernel::FunctionId) -> bool {
@@ -295,61 +347,18 @@ pub(super) fn integer_exponent(ctx: &Ctx<'_>, arguments: &[Expr]) -> Result<Opti
     })
 }
 
-pub(super) fn add(
-    ctx: &Ctx<'_>,
-    left: &Reading,
-    right: &Reading,
-) -> Result<Option<Reading>, Error> {
-    if left.denominator.is_one() && right.denominator.is_one() {
-        // Polynomials: no cross-multiplication.
-        let mut nonzero = left.nonzero.clone();
-        nonzero.extend(right.nonzero.iter().cloned());
-        return Ok(Some(Reading {
-            numerator: left.numerator.add(&right.numerator, ctx)?,
-            denominator: left.denominator.clone(),
-            nonzero,
-        }));
-    }
-    let (Some(a), Some(b), Some(denominator)) = (
-        left.numerator.multiply(&right.denominator, ctx)?,
-        right.numerator.multiply(&left.denominator, ctx)?,
-        left.denominator.multiply(&right.denominator, ctx)?,
-    ) else {
-        return Ok(None);
-    };
-    let mut nonzero = left.nonzero.clone();
-    nonzero.extend(right.nonzero.iter().cloned());
-    Ok(Some(Reading {
-        numerator: a.add(&b, ctx)?,
-        denominator,
-        nonzero,
-    }))
+pub(super) fn add(ctx: &Ctx<'_>, left: Reading, right: Reading) -> Result<Option<Reading>, Error> {
+    let algebra = ReadingPolynomials(left.numerator.width());
+    Ok(reading::sum(&algebra, fraction(left), fraction(right), ctx.run())?.map(flatten))
 }
 
 pub(super) fn multiply(
     ctx: &Ctx<'_>,
-    left: &Reading,
-    right: &Reading,
+    left: Reading,
+    right: Reading,
 ) -> Result<Option<Reading>, Error> {
-    let denominator = if right.denominator.is_one() {
-        Some(left.denominator.clone())
-    } else if left.denominator.is_one() {
-        Some(right.denominator.clone())
-    } else {
-        left.denominator.multiply(&right.denominator, ctx)?
-    };
-    let (Some(numerator), Some(denominator)) =
-        (left.numerator.multiply(&right.numerator, ctx)?, denominator)
-    else {
-        return Ok(None);
-    };
-    let mut nonzero = left.nonzero.clone();
-    nonzero.extend(right.nonzero.iter().cloned());
-    Ok(Some(Reading {
-        numerator,
-        denominator,
-        nonzero,
-    }))
+    let algebra = ReadingPolynomials(left.numerator.width());
+    Ok(reading::product(&algebra, fraction(left), fraction(right), ctx.run())?.map(flatten))
 }
 
 /// Whether `target` occurs in `e` (in arguments, heads, guards, or bodies).
