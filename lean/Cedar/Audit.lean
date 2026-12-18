@@ -275,6 +275,7 @@ import all Cedar.Verified.Poly.Monomial
 import all Cedar.Verified.Poly.Multivariate
 import all Cedar.Verified.Poly.PowerIndex
 import all Cedar.Verified.Poly.Product
+import all Cedar.Verified.Poly.ProductReady
 import all Cedar.Verified.Poly.Pseudo
 import all Cedar.Verified.Poly.RationalSum
 import all Cedar.Verified.Poly.Reject
