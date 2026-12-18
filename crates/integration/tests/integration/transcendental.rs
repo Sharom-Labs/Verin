@@ -17,7 +17,7 @@ fn certified(inputs: &[&str]) {
         });
         assert_eq!(
             evidence(&[], s),
-            EvidenceLevel::CedarProved,
+            EvidenceLevel::NumericallyChecked,
             "{s}: {}",
             integral(s)
         );
@@ -181,7 +181,7 @@ fn rational_waves() {
         assert!(!v.contains("integral(") && !v.contains('ⅈ'), "{s}: {v}");
         assert_eq!(
             evidence(&[("x", "Reals")], s),
-            EvidenceLevel::CedarProved,
+            EvidenceLevel::NumericallyChecked,
             "{s}: {v}"
         );
     }

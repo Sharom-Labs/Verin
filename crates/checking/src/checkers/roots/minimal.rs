@@ -8,7 +8,7 @@ use super::super::{
 };
 use super::{
     internal, irreducible, quotient,
-    reading::{lower, read_lambda, read_polynomial, upper},
+    reading::{lower, read_expanded, read_lambda, upper},
     widen,
 };
 use cedar_arithmetic::{Ball, Rational};
@@ -19,6 +19,7 @@ pub const KIND: &str = "algebraic_value";
 
 /// `KIND` is also the checker's name.
 pub(crate) const CHECKS: super::super::Checks = super::super::Checks {
+    verified: false,
     operations: &[
         ("minimal_polynomial", KIND, Some(operation)),
         ("to_root", KIND, Some(operation)),
@@ -245,7 +246,7 @@ pub(crate) fn operation(ctx: &Ctx<'_>, inputs: &[Value], output: &Value) -> Resu
     };
     let ann = quotient::annihilator(ctx, *e)?;
     let q = if let Some(Value::Expr(x)) = inputs.get(1) {
-        let Some(q) = read_polynomial(ctx, *result, *x)? else {
+        let Some(q) = read_expanded(ctx, *result, *x)? else {
             return Err(super::refuted(*result, "not a polynomial"));
         };
         if !canonical_polynomial(ctx, *result, *x, &q)? {

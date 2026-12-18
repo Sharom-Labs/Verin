@@ -45,6 +45,7 @@ pub const MATRIX_AT_POINTS: &str = "matrix_at_points";
 /// checks by name: their payloads are listed in `cedar-linear-algebra`'s
 /// `certificates` module.
 pub(crate) const CHECKS: Checks = Checks {
+    verified: false,
     operations: &[
         (
             "adjugate",

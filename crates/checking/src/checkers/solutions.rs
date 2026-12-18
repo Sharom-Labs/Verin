@@ -7,7 +7,7 @@
 //!
 //! - the residual is exactly zero after `expand` or `cancel`, or its
 //!   numerator lies in the ideal of the case condition's equations
-//!   (`is_in_ideal`): `CedarProved`;
+//!   (`is_in_ideal`): `NumericallyChecked` because this uses engine operations;
 //! - otherwise it is checked at sample points where the case's condition
 //!   holds (`implies(condition, residual = 0)`): `NumericallyChecked` at
 //!   best;
@@ -34,6 +34,7 @@ pub const SOLUTION_SET: &str = "solution_set";
 pub const SUBSTITUTE_SOLUTIONS: &str = "substitute_solutions";
 
 pub(crate) const CHECKS: super::Checks = super::Checks {
+    verified: false,
     operations: &[("solve", SUBSTITUTE_SOLUTIONS, Some(check_solve))],
     certificates: &[(SOLUTION_SET, Some(|ctx, c| check_payload(ctx, &c.payload)))],
 };
@@ -85,7 +86,8 @@ pub(crate) fn check_payload(ctx: &Ctx<'_>, payload: &[Expr]) -> Result<EvidenceL
     if unknowns.is_empty() {
         unknowns = tuple_items(ctx, listed)?;
     }
-    let mut level = EvidenceLevel::CedarProved;
+    let mut level = EvidenceLevel::NumericallyChecked;
+    let mut listed_member = false;
     let cases = read_cases(ctx, cases)?;
     for &(condition, set) in &cases {
         for part in union_parts(ctx, set)? {
@@ -111,6 +113,12 @@ pub(crate) fn check_payload(ctx: &Ctx<'_>, payload: &[Expr]) -> Result<EvidenceL
                 if values.len() != unknowns.len() {
                     return Ok(EvidenceLevel::Failed);
                 }
+                listed_member = true;
+                for (&unknown, &value) in unknowns.iter().zip(&values) {
+                    if !in_unknown_domain(ctx, unknown, value)? {
+                        return Ok(EvidenceLevel::Unsupported);
+                    }
+                }
                 let replacements: Vec<(Expr, Expr)> =
                     unknowns.iter().copied().zip(values).collect();
                 for &form in &forms {
@@ -130,8 +138,32 @@ pub(crate) fn check_payload(ctx: &Ctx<'_>, payload: &[Expr]) -> Result<EvidenceL
         (forms.as_slice(), unknowns.as_slice(), cases.as_slice())
     {
         level = worse(level, count_roots(ctx, *form, *unknown, *set)?);
+    } else if !listed_member {
+        // No member checks and no root count: an empty system answer has
+        // not been established, even if all the loops above succeeded.
+        return Ok(EvidenceLevel::Unsupported);
     }
     Ok(level)
+}
+
+/// An explicit domain is part of the equation. Substituting a zero
+/// residual says nothing about whether the proposed value belongs to it.
+fn in_unknown_domain(ctx: &Ctx<'_>, unknown: Expr, member: Expr) -> Result<bool, Error> {
+    let NodeView::Symbol(id) = ctx.view(unknown)? else {
+        return Ok(false);
+    };
+    let Some(domain) = ctx.symbol_definition(id)?.domain else {
+        return Ok(true);
+    };
+    let condition = ctx.construct_builtin(BuiltinFunction::Element, &[member, domain])?;
+    if matches!(ctx.view(condition)?, NodeView::Call { function, arguments: [] } if function == BuiltinFunction::True.id())
+    {
+        return Ok(true);
+    }
+    // Only the exact (point-free) evaluator may establish membership here.
+    let point = cedar_kernel::IdMap::default();
+    let mut evaluator = Evaluator::new(ctx, &point, None, 0);
+    Ok(evaluator.truth(condition)? == cedar_kernel::Truth::True)
 }
 
 fn refuted(ctx: &Ctx<'_>, form: Expr, element: Expr) -> Result<Error, Error> {

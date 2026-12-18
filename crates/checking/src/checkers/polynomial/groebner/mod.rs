@@ -49,6 +49,7 @@ pub const IDEAL_MEMBERSHIP: &str = "ideal_membership";
 
 /// The Gröbner basis operations and certificate kinds.
 pub(crate) const CHECKS: Checks = Checks {
+    verified: false,
     operations: &[
         (
             "groebner_basis",

@@ -35,6 +35,7 @@ pub const LIMIT: &str = "limit";
 pub const LIMIT_LEADING_TERMS: &str = "limit_leading_terms";
 
 pub(crate) const CHECKS: Checks = Checks {
+    verified: false,
     operations: &[("limit", LIMIT_LEADING_TERMS, Some(check_limit))],
     certificates: &[(
         LIMIT,

@@ -20,7 +20,7 @@
 //! Overlapping projections are resolved by `ties`, not assumed equal.
 
 use cedar_arithmetic::{Integer, Rational};
-use cedar_kernel::{BuiltinFunction, Ctx, Error, EvidenceLevel, Expr, IdMap, NodeView, Value};
+use cedar_kernel::{BuiltinFunction, Ctx, Error, EvidenceLevel, Expr, IdMap, NodeView};
 use cedar_polynomials::{ComplexBox as RationalBox, IntegerPolynomial};
 
 use super::super::evaluate::{Evaluation, Evaluator};
@@ -443,7 +443,7 @@ fn enclosed(ctx: &Ctx<'_>, value: Expr, area: &RationalBox) -> Result<Option<boo
     Ok(None)
 }
 
-/// Whether `polynomial(value)` expands to exactly zero.
+/// Whether `polynomial(value)` reduces independently to exactly zero.
 fn vanishes(ctx: &Ctx<'_>, polynomial: &IntegerPolynomial, value: Expr) -> Result<bool, Error> {
     let mut terms = Vec::with_capacity(polynomial.coefficients().len());
     for (power, coefficient) in polynomial.coefficients().iter().enumerate() {
@@ -461,9 +461,6 @@ fn vanishes(ctx: &Ctx<'_>, polynomial: &IntegerPolynomial, value: Expr) -> Resul
         });
     }
     let sum = ctx.construct_builtin(BuiltinFunction::Add, &terms)?;
-    let expanded = match ctx.call_named("expand", &[Value::Expr(sum)])? {
-        Value::Expr(expanded) => expanded,
-        _ => return Ok(false),
-    };
-    Ok(matches!(ctx.view(expanded)?, NodeView::Integer(value) if value.is_zero()))
+    let zero = ctx.integer(Integer::ZERO)?;
+    crate::checkers::polynomial::same_rational_function(ctx, sum, zero)
 }

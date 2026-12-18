@@ -14,6 +14,7 @@ use cedar_polynomials::RationalPolynomial as Poly;
 pub(crate) const KIND: &str = "not_elementary";
 
 pub(crate) const CHECKS: super::super::Checks = super::super::Checks {
+    verified: false,
     operations: &[],
     certificates: &[(KIND, Some(check))],
 };

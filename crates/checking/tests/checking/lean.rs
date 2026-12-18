@@ -278,3 +278,65 @@ fn certify_asks_for_lean_only_when_lean_certified_is_required() {
 mod algebra;
 
 mod simplification;
+
+#[test]
+fn polynomial_replay_does_not_bind_infinite_or_nonscalar_symbols_as_complex() {
+    with_ctx(|ctx| {
+        let zero = int(ctx, 0);
+        let infinity = ctx.construct_builtin(BuiltinFunction::Infinity, &[])?;
+        let closed = ctx.construct_builtin(BuiltinFunction::False, &[])?;
+        let interval = ctx.construct(
+            ctx.registry().function("Interval").unwrap(),
+            &[zero, infinity, closed, closed],
+        )?;
+        let functions = ctx.construct(
+            ctx.registry().function("Functions").unwrap(),
+            &[
+                ctx.construct(ctx.registry().function("Reals").unwrap(), &[])?,
+                int(ctx, 1),
+            ],
+        )?;
+        let interval_symbol = ctx.symbol(
+            "t",
+            SymbolOptions {
+                domain: Some(interval),
+                ..SymbolOptions::default()
+            },
+        )?;
+        let function_symbol = ctx.symbol(
+            "f",
+            SymbolOptions {
+                domain: Some(functions),
+                ..SymbolOptions::default()
+            },
+        )?;
+        for x in [
+            member(ctx, "r", "ExtendedReals"),
+            member(ctx, "z", "ExtendedComplexes"),
+            interval_symbol,
+            function_symbol,
+        ] {
+            // At infinity x*(x+1)-x² is an indeterminate difference,
+            // not x. On function symbols this is not a scalar ring claim.
+            let input = ctx.add(
+                ctx.multiply(x, ctx.add(x, int(ctx, 1))?)?,
+                ctx.multiply(int(ctx, -1), ctx.power(x, int(ctx, 2))?)?,
+            )?;
+            let certificate = Certificate {
+                kind: ctx.registry().certificate_kind("expansion").unwrap(),
+                payload: vec![input, x],
+                claim: relation(ctx, BuiltinFunction::Equal, input, x),
+                cites: Vec::new(),
+            };
+            assert!(lean_claim(ctx, &certificate).is_err(), "{x:?}");
+            assert!(
+                !matches!(
+                    cedar_checking::check_certificate(ctx, &certificate),
+                    Ok(EvidenceLevel::CedarProved | EvidenceLevel::LeanCertified)
+                ),
+                "{x:?}"
+            );
+        }
+        Ok(())
+    });
+}

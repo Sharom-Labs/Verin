@@ -12,6 +12,7 @@ pub mod certificate;
 pub mod checkers;
 pub mod lean;
 mod recording;
+mod scalars;
 
 use cedar_kernel::{RegistrationError, RegistryBuilder};
 
