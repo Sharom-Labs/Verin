@@ -744,6 +744,31 @@ Parallelism summary: stage 0 runs alone. Stage 1 runs alone. Then 2a ∥ 2b, the
 `poly-contract-proofs` lane's open contracts (multivariate `add`, single-term
 multiplication, and the division loop trace) are on the critical path for 3a.
 
+### Stage 3a interface to the reader
+
+`crates/checking/src/core/identity.rs` accepts `GaussianPolynomial { real,
+imaginary }`. Both fields are canonical `MultivariateRationalPolynomial`s
+in the **same** ring: width `n`, one monomial order (the adapter uses
+`Lexicographic`), and atom index `i` denoting variable `i` in every value
+and guard on both sides. Each field has its own sparse support. The
+meaning is `map(real) + C(I) * map(imaginary)`; `I` is a coefficient, not
+an extra variable. The order is an implementation choice, not a premise
+about variable values. The pair operations return `PolynomialError` on
+failure. A size refusal is `Undecided`, not an assertion of inequality.
+
+The reader provides numerator and denominator pairs and **all** nonzero
+obligations, not just poles still visible after cancellation. Compare
+`a/b` and `c/d` with `cross_products(a,b,c,d,run)`. For an unshared
+`a/b ≠ c/d` guard, append `cross_difference(a,b,c,d,run)` and keep both
+fractions' denominator and inherited restrictions. A zero obligation
+must decline the proof **before** discarding nonzero constants. Supply
+`Obstruction { polynomial, exponent }` for each remaining restriction;
+`exponent` is a positive witness hint, usually total degree. Check
+`vanish_together(left,right,run)` and the reverse. None of this compares
+atom definedness: the reader must separately account for partial atoms
+that disappeared from the polynomial. Shared guards can be left on both
+sides. Stage 3b owns tree traversal, not the coefficient representation.
+
 ### Stage 2a as built: numbers-only matrices
 
 `just extract-checking` now takes `core/matrix.rs` through the same locked
