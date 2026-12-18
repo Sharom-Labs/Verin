@@ -1,11 +1,10 @@
 //! Names in LaTeX: `\alpha`, `x_{1}`, `\hat{x}`, `{}^{14}_{6}C`, `\sin`.
 
 use verin_kernel::{
-    BuiltinFunction, Ctx, Decorations, Error, ErrorKind, FunctionDescriptor, FunctionId, Mark,
-    SymbolId,
+    Ctx, Decorations, Error, ErrorKind, FunctionDescriptor, FunctionId, Mark, SymbolId,
 };
 
-use crate::names::{greek_latex, standard_character};
+use crate::names::greek_latex;
 use crate::numbers::write_unsigned;
 
 /// Functions LaTeX has operator commands for.
@@ -25,7 +24,7 @@ pub(super) fn write_symbol(ctx: &Ctx<'_>, id: SymbolId, out: &mut String) -> Res
     Ok(())
 }
 
-pub(super) fn descriptor<'w>(
+pub(crate) fn descriptor<'w>(
     ctx: &Ctx<'w>,
     id: FunctionId,
 ) -> Result<&'w FunctionDescriptor, Error> {
@@ -38,20 +37,15 @@ pub(super) fn descriptor<'w>(
 }
 
 pub(super) fn write_function(ctx: &Ctx<'_>, id: FunctionId, out: &mut String) -> Result<(), Error> {
-    if id == BuiltinFunction::NegativeInfinity.id() {
-        out.push_str("-\\infty");
-        return Ok(());
-    }
-    if id == BuiltinFunction::ComplexInfinity.id() {
-        out.push_str("\\tilde{\\infty}");
-        return Ok(());
-    }
-    let descriptor = descriptor(ctx, id)?;
-    if descriptor.decorations.is_empty()
-        && let Some((_, latex)) = standard_character(&descriptor.name)
-    {
-        out.push_str(latex);
-        return Ok(());
+    write_head(descriptor(ctx, id)?, out)
+}
+
+pub(super) fn write_head(descriptor: &FunctionDescriptor, out: &mut String) -> Result<(), Error> {
+    if descriptor.decorations.is_empty() {
+        if let Some(latex) = super::notation::head(&descriptor.name) {
+            out.push_str(latex);
+            return Ok(());
+        }
     }
     write_name(&descriptor.name, &descriptor.decorations, true, out);
     Ok(())

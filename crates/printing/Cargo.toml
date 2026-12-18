@@ -10,6 +10,7 @@ publish = false
 test = false
 
 [dependencies]
+unicode-width = { version = "0.2.2", default-features = false }
 verin-execution.workspace = true
 verin-storage.workspace = true
 verin-kernel.workspace = true

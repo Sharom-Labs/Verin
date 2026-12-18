@@ -27,9 +27,21 @@ def test_x_over_x_prints_one_where_x_is_nonzero(capsys):
     assert result is quotient
 
 
-def test_print_takes_a_form(capsys):
-    (x + 1).print("code")
-    assert capsys.readouterr().out == "x + 1\n"
+@pytest.mark.parametrize(("form", "expected"), [("code", "x/2"), ("pretty", "x\n─\n2")])
+def test_print_takes_a_form(form, expected, capsys):
+    # See docs/design/printing-and-parsing.md, "Examples by binding".
+    e = Expression.parse("x/2")
+    assert Expression.parse(str(e)) == e
+    assert e.print(form) is e
+    assert capsys.readouterr().out == expected + "\n"
+    assert e.to_text(form) == expected
+
+
+def test_notebook_display_wraps_latex_without_changing_the_plain_forms():
+    e = x / 2
+    assert e._repr_latex_() == e._repr_markdown_() == "$$\n" + e.to_latex() + "\n$$"
+    assert Expression.parse(str(e)) == e
+    assert eval(repr(e), {"x": x}) == e
 
 
 def test_a_misspelled_form_raises_with_a_suggestion():

@@ -4,6 +4,7 @@
 
 mod extended_domains;
 mod numbers;
+mod printing;
 
 mod registry;
 mod slice;

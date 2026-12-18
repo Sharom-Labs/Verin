@@ -1,0 +1,192 @@
+//! Terminal cells and a baseline, not byte or scalar offsets. Keep trailing
+//! padding internally for composition, but omit it at the output boundary.
+
+use unicode_width::UnicodeWidthStr;
+
+pub(super) struct Layout {
+    rows: Vec<String>,
+    width: usize,
+    baseline: usize,
+}
+
+impl Layout {
+    pub(super) fn text(text: impl Into<String>) -> Self {
+        let mut text = text.into();
+        if text.chars().any(char::is_control) {
+            text = text
+                .chars()
+                .flat_map(|c| {
+                    if c.is_control() {
+                        c.escape_default().collect::<Vec<_>>()
+                    } else {
+                        vec![c]
+                    }
+                })
+                .collect();
+        }
+        Self::rows(vec![text], 0)
+    }
+
+    fn rows(rows: Vec<String>, baseline: usize) -> Self {
+        let width = rows.iter().map(|row| row.width()).max().unwrap_or(0);
+        Self {
+            rows,
+            width,
+            baseline,
+        }
+    }
+
+    pub(super) fn line(parts: impl IntoIterator<Item = Self>) -> Self {
+        let parts: Vec<_> = parts.into_iter().collect();
+        let above = parts.iter().map(|p| p.baseline).max().unwrap_or(0);
+        let below = parts
+            .iter()
+            .map(|p| p.rows.len() - p.baseline)
+            .max()
+            .unwrap_or(1);
+        let width = parts.iter().map(|p| p.width).sum();
+        let mut rows = vec![String::new(); above + below];
+        for part in parts {
+            let top = above - part.baseline;
+            for (i, row) in rows.iter_mut().enumerate() {
+                let source = i.checked_sub(top).and_then(|i| part.rows.get(i));
+                let used = source.map_or(0, |source| {
+                    row.push_str(source);
+                    source.width()
+                });
+                spaces(row, part.width - used);
+            }
+        }
+        Self {
+            rows,
+            width,
+            baseline: above,
+        }
+    }
+
+    pub(super) fn fraction(top: Self, bottom: Self) -> Self {
+        let bar = Self::text("─".repeat(top.width.max(bottom.width)));
+        Self::stack(vec![top, bar, bottom], 1)
+    }
+
+    pub(super) fn power(base: Self, exponent: Self) -> Self {
+        let height = exponent.rows.len() + base.rows.len();
+        let baseline = exponent.rows.len() + base.baseline;
+        let width = base.width + exponent.width;
+        let mut rows = Vec::with_capacity(height);
+        for exponent in exponent.rows {
+            rows.push(format!("{}{exponent}", " ".repeat(base.width)));
+        }
+        rows.extend(base.rows);
+        Self {
+            rows,
+            width,
+            baseline,
+        }
+    }
+
+    pub(super) fn radical(radicand: Self, index: &str) -> Self {
+        let height = radicand.rows.len();
+        let roof = Self::text("─".repeat(radicand.width));
+        let mut inside = Self::stack(vec![roof, radicand], 1);
+        let mut edge = vec![" "; height + 1];
+        edge[0] = "┌";
+        edge[1..height].fill("│");
+        edge[height] = "√";
+        let edge = Self::rows(
+            edge.into_iter().map(str::to_owned).collect(),
+            inside.baseline,
+        );
+        let index = Self::rows(vec![index.to_owned(), String::new()], 1);
+        inside = Self::line([index, edge, inside]);
+        inside
+    }
+
+    pub(super) fn stack(parts: Vec<Self>, anchor: usize) -> Self {
+        let width = parts.iter().map(|p| p.width).max().unwrap_or(0);
+        let mut rows = Vec::new();
+        let mut baseline = 0;
+        for (i, part) in parts.into_iter().enumerate() {
+            if i == anchor {
+                baseline = rows.len() + part.baseline;
+            }
+            let prefix = " ".repeat((width - part.width) / 2);
+            rows.extend(part.rows.into_iter().map(|row| format!("{prefix}{row}")));
+        }
+        Self {
+            rows,
+            width,
+            baseline,
+        }
+    }
+
+    pub(super) fn grid(cells: Vec<Vec<Self>>) -> Self {
+        let mut widths = vec![0; cells[0].len()];
+        for row in &cells {
+            for (width, cell) in widths.iter_mut().zip(row) {
+                *width = (*width).max(cell.width);
+            }
+        }
+        let rows = cells
+            .into_iter()
+            .map(|row| {
+                Self::line(row.into_iter().zip(&widths).enumerate().flat_map(
+                    |(column, (mut cell, width))| {
+                        let gap = Self::text(if column == 0 { "" } else { "  " });
+                        let left = Self::text(" ".repeat((width - cell.width) / 2));
+                        cell.width = width - left.width;
+                        [gap, left, cell]
+                    },
+                ))
+            })
+            .collect::<Vec<_>>();
+        let anchor = rows.len() / 2;
+        Self::stack(rows, anchor)
+    }
+
+    pub(super) fn fenced(self, left: [&str; 4], right: [&str; 4]) -> Self {
+        let side = |pieces: [&str; 4]| {
+            let height = self.rows.len();
+            if height == 1 {
+                return Self::text(pieces[0]);
+            }
+            let mut rows = vec![pieces[2].to_owned(); height];
+            rows[0] = pieces[1].to_owned();
+            rows[height - 1] = pieces[3].to_owned();
+            Self::rows(rows, self.baseline)
+        };
+        let (left, right) = (side(left), side(right));
+        Self::line([left, self, right])
+    }
+
+    pub(super) fn left_brace(self) -> Self {
+        let height = self.rows.len();
+        if height == 1 {
+            return Self::line([Self::text("{ "), self]);
+        }
+        let mut rows = vec!["⎪ ".to_owned(); height];
+        rows[0] = "⎧ ".into();
+        rows[height - 1] = "⎩ ".into();
+        if height > 2 {
+            rows[height / 2] = "⎨ ".into();
+        }
+        Self::line([Self::rows(rows, self.baseline), self])
+    }
+
+    pub(super) fn parens(self) -> Self {
+        self.fenced(["(", "⎛", "⎜", "⎝"], [")", "⎞", "⎟", "⎠"])
+    }
+
+    pub(super) fn write(self, out: &mut String) {
+        for (index, row) in self.rows.iter().enumerate() {
+            if index != 0 {
+                out.push('\n');
+            }
+            out.push_str(row.trim_end_matches(' '));
+        }
+    }
+}
+
+fn spaces(row: &mut String, count: usize) {
+    row.extend(std::iter::repeat_n(' ', count));
+}

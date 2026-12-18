@@ -99,3 +99,9 @@ fn every_checked_operation_keeps_its_checker_in_the_full_registry() {
         );
     }
 }
+
+#[test]
+fn every_bundled_head_has_an_explicit_latex_spelling() -> Result<(), Error> {
+    let _test = verin_test_support::start();
+    verin_printing::audit_standard_latex(&verin::registry())
+}

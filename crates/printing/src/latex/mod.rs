@@ -1,7 +1,9 @@
 //! LaTeX source: `\frac{x}{2} + \sqrt{2}`, `x^{2}`, `1 \quad \left(x \neq 0\right)`,
 //! matrices as `\begin{pmatrix} a & b \\ c & d \end{pmatrix}`.
 
-mod name;
+pub(crate) mod name;
+mod notation;
+mod special;
 
 use verin_kernel::{BuiltinFunction, Ctx, Error, Expr, FunctionId, Integer, NodeView};
 
@@ -12,6 +14,10 @@ use crate::structure::{
     Scratch, is_negative_term, is_reciprocal, number_sign, order_terms, resolve, split_product,
 };
 use crate::units;
+
+pub(crate) fn has_latex(name: &str) -> bool {
+    notation::head(name).is_some()
+}
 
 pub(crate) fn write(ctx: &Ctx<'_>, e: Expr, out: &mut String) -> Result<(), Error> {
     Printer {
@@ -47,11 +53,11 @@ impl<'w> Printer<'_, 'w> {
         let (e, view) = resolve(self.ctx, e, true)?;
         if self.level(&view)? < required {
             self.out.push_str("\\left(");
-            self.node(e, view)?;
+            self.node(e, view, level::GUARD)?;
             self.out.push_str("\\right)");
             Ok(())
         } else {
-            self.node(e, view)
+            self.node(e, view, required)
         }
     }
 
@@ -88,7 +94,7 @@ impl<'w> Printer<'_, 'w> {
         })
     }
 
-    fn node(&mut self, e: Expr, view: NodeView<'w>) -> Result<(), Error> {
+    fn node(&mut self, e: Expr, view: NodeView<'w>, required: u8) -> Result<(), Error> {
         match view {
             NodeView::Integer(value) => write_integer(self.out, value, false),
             NodeView::Rational(value) => {
@@ -116,7 +122,7 @@ impl<'w> Printer<'_, 'w> {
             NodeView::Call {
                 function,
                 arguments,
-            } => self.call(e, function, arguments)?,
+            } => self.call(e, function, arguments, required)?,
             NodeView::Apply { head, arguments } => {
                 self.head(head, arguments.len())?;
                 self.arguments(arguments)?;
@@ -196,7 +202,13 @@ impl<'w> Printer<'_, 'w> {
         Ok(())
     }
 
-    fn call(&mut self, e: Expr, function: FunctionId, arguments: &'w [Expr]) -> Result<(), Error> {
+    fn call(
+        &mut self,
+        e: Expr,
+        function: FunctionId,
+        arguments: &'w [Expr],
+        required: u8,
+    ) -> Result<(), Error> {
         if self.units
             && let Some(units::Display { coefficient, .. }) = units::display(self.ctx, e)?
         {
@@ -274,7 +286,7 @@ impl<'w> Printer<'_, 'w> {
                 self.out.push('}');
                 Ok(())
             }
-            _ => self.other_call(function, arguments),
+            _ => self.other_call(function, arguments, required),
         }
     }
 
@@ -302,7 +314,12 @@ impl<'w> Printer<'_, 'w> {
     /// `\operatorname{Im}(z)`, `\operatorname{sgn}(z)`, `\arg(z)`, others as
     /// named calls. One descriptor read decides, since every call printed
     /// asks.
-    fn other_call(&mut self, function: FunctionId, arguments: &'w [Expr]) -> Result<(), Error> {
+    fn other_call(
+        &mut self,
+        function: FunctionId,
+        arguments: &'w [Expr],
+        required: u8,
+    ) -> Result<(), Error> {
         if function == BuiltinFunction::Piecewise.id() {
             return self.piecewise(arguments);
         }
@@ -311,12 +328,38 @@ impl<'w> Printer<'_, 'w> {
             return self.numeric(value);
         }
         if descriptor.decorations.is_empty() {
-            let command = match (descriptor.name.as_str(), arguments) {
+            match (descriptor.name.as_str(), arguments) {
                 ("matrix", _) => {
-                    return match self.rows(arguments)? {
+                    return match crate::structure::matrix_rows(self.ctx, arguments)? {
                         Some(rows) => self.matrix(&rows),
                         None => self.named_call(function, arguments),
                     };
+                }
+                ("Interval", &[start, end, left, right]) => {
+                    return self.interval([start, end, left, right]);
+                }
+                ("ComplexInterval", &[real, imaginary]) => return self.rectangle(real, imaginary),
+                ("FiniteSet", _) => return self.finite_set(arguments),
+                ("Union", [_, _, ..]) => {
+                    return self.grouped(required, |p| {
+                        p.joined(arguments, r" \cup ", level::RELATION)
+                    });
+                }
+                ("ImageSet", [element, variables @ ..]) => {
+                    return self.image_set(*element, variables);
+                }
+                ("integral", [integrand, variable]) => {
+                    return self.grouped(required, |p| p.integral(*integrand, *variable));
+                }
+                ("limit", [_, _, _] | [_, _, _, _]) => {
+                    return self.grouped(required, |p| p.limit(arguments));
+                }
+                ("factorial", [operand]) => {
+                    return self.grouped(required, |p| {
+                        p.expression(*operand, level::ATOM)?;
+                        p.out.push('!');
+                        Ok(())
+                    });
                 }
                 ("conjugate", [operand]) => {
                     self.out.push_str("\\overline{");
@@ -324,53 +367,23 @@ impl<'w> Printer<'_, 'w> {
                     self.out.push('}');
                     return Ok(());
                 }
-                ("real_part", [_]) => "\\operatorname{Re}",
-                ("imaginary_part", [_]) => "\\operatorname{Im}",
-                ("sign", [_]) => "\\operatorname{sgn}",
-                ("phase", [_]) => "\\arg",
-                _ => {
-                    name::write_function(self.ctx, function, self.out)?;
-                    if descriptor.arity == Some(0) && arguments.is_empty() {
-                        return Ok(());
-                    }
-                    return self.arguments(arguments);
-                }
-            };
-            self.out.push_str(command);
-            return self.arguments(arguments);
+                _ => {}
+            }
         }
-        self.named_call(function, arguments)
+        if descriptor.arity == Some(0) && arguments.is_empty() {
+            return name::write_head(descriptor, self.out);
+        }
+        name::write_head(descriptor, self.out)?;
+        self.arguments(arguments)
     }
 
     fn named_call(&mut self, function: FunctionId, arguments: &'w [Expr]) -> Result<(), Error> {
-        name::write_function(self.ctx, function, self.out)?;
-        let nullary = name::descriptor(self.ctx, function)?.arity == Some(0);
-        if !(nullary && arguments.is_empty()) {
+        let descriptor = name::descriptor(self.ctx, function)?;
+        name::write_head(descriptor, self.out)?;
+        if descriptor.arity != Some(0) || !arguments.is_empty() {
             self.arguments(arguments)?;
         }
         Ok(())
-    }
-
-    /// A matrix's rows: every argument a tuple, all of one nonzero length.
-    fn rows(&self, arguments: &'w [Expr]) -> Result<Option<Vec<&'w [Expr]>>, Error> {
-        let mut rows = Vec::with_capacity(arguments.len());
-        for &row in arguments {
-            match self.ctx.view(row)? {
-                NodeView::Call {
-                    function,
-                    arguments: entries,
-                } if classify(function) == Operator::Tuple
-                    && !entries.is_empty()
-                    && rows
-                        .first()
-                        .is_none_or(|first: &&[Expr]| first.len() == entries.len()) =>
-                {
-                    rows.push(entries);
-                }
-                _ => return Ok(None),
-            }
-        }
-        Ok((!rows.is_empty()).then_some(rows))
     }
 
     /// `\begin{pmatrix} a & b \\ c & d \end{pmatrix}`.
