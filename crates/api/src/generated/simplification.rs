@@ -10,7 +10,7 @@ use crate::{Lazy, OperationCache, into_expression, lazy_call};
 pub(crate) const OPERATION_NAMES: &[&str] = &["simplify"];
 
 /// The operations whose calls may be answered from a result cache.
-pub(crate) const CACHEABLE_OPERATIONS: &[&str] = &[];
+pub(crate) const CACHEABLE_OPERATIONS: &[&str] = &["simplify"];
 
 /// The declared parameter types of this area's operations, for bindings.
 pub(crate) const OPERATION_SIGNATURES: &[crate::OperationSignature] = &[

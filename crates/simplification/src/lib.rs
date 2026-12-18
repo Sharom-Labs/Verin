@@ -30,7 +30,11 @@ pub use report::{Report, SimplifyStep};
 pub const OPERATIONS: &[&str] = &["simplify"];
 
 pub fn register(builder: &mut RegistryBuilder) -> Result<(), RegistrationError> {
-    builder.operation("simplify", operation::simplify_operation)
+    builder.operation_with_cache_filter(
+        "simplify",
+        operation::simplify_operation,
+        operation::deterministic,
+    )
 }
 
 pub(crate) fn invalid(parameter: &str, message: impl Into<String>) -> Error {

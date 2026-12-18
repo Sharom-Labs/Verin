@@ -19,3 +19,12 @@ pub(crate) fn simplify_operation(ctx: &Ctx<'_>, arguments: &[Value]) -> Result<V
     }
     Ok(Value::Expr(result))
 }
+
+/// Absent or exact work-unit stops are deterministic. Duration and combined
+/// budgets skip the result cache, even when the same call finished before.
+pub(crate) fn deterministic(arguments: &[Value]) -> bool {
+    matches!(
+        arguments.get(4),
+        None | Some(Value::Nothing | Value::Integer(_))
+    )
+}

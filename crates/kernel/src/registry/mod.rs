@@ -102,12 +102,15 @@ pub(crate) struct FunctionEntry {
     pub(crate) call_prefix: u128,
 }
 
+pub(crate) type CacheWhen = fn(&[crate::Value]) -> bool;
+
 pub(crate) struct OperationEntry {
     pub(crate) implementation: Implementation,
     /// Where this operation's checkers are in [`Registry`]'s flat list.
     pub(crate) checkers: (u32, u32),
     /// Calls go through the workspace's result cache, if one is attached.
     pub(crate) cacheable: bool,
+    pub(crate) cache_when: Option<CacheWhen>,
 }
 
 /// The frozen registry, shared by every workspace in the process.

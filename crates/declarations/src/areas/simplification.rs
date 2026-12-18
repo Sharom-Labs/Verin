@@ -37,7 +37,7 @@ pub const OPERATIONS: &[Operation] = &[Operation {
     ],
     result: Type::Expression,
     lazy: LazyForm::Yes,
-    cacheable: false,
+    cacheable: true,
     claim: Claim::Kind {
         kind: "equivalence",
         statement: "The result equals `expression` wherever `expression` is defined, and keeps its conditions: where a rewrite would define the result at more points, the result carries the lost definedness as a guard. It is never larger by the size measure.",
