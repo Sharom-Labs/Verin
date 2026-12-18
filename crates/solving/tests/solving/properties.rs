@@ -104,3 +104,21 @@ fn real_solutions_are_real_roots() {
         assert_eq!(level, expected, "{polynomial}");
     }
 }
+
+#[test]
+#[ignore = "slow: many factorizations and independent eliminations"]
+fn lu_and_gauss_describe_the_same_solution_space() {
+    let mut rng = Generator(90713);
+    for n in 1..=3 {
+        for _ in 0..32 {
+            let system = rng.linear_system(n);
+            let names = ["x", "y", "z"][..n].join(",");
+            with_ctx(|ctx| {
+                let lu = solve_with(ctx, &system, &names, "lu")?;
+                let gauss = solve_with(ctx, &system, &names, "gauss")?;
+                assert_eq!(lu, gauss, "{system}");
+                Ok(())
+            });
+        }
+    }
+}

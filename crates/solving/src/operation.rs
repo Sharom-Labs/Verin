@@ -245,7 +245,7 @@ pub(crate) struct Solver<'c, 'w> {
 pub(crate) const DEEPEST_CASE: u32 = 3;
 
 impl Solver<'_, '_> {
-    fn allows(&self, m: Method) -> bool {
+    pub(crate) fn allows(&self, m: Method) -> bool {
         (self.method == Method::Automatic || self.method == m)
             && self.excluded & (1 << m as u16) == 0
     }
@@ -405,7 +405,7 @@ impl Solver<'_, '_> {
         let ctx = self.ctx;
         let linear = polynomials.iter().all(|p| p.total_degree() <= 1);
         let parameters = parameters(ctx, forms, unknowns)?;
-        if linear && self.allows(Method::Gauss) {
+        if linear && (self.allows(Method::Gauss) || self.allows(Method::Lu)) {
             return linear::solve(self, forms, polynomials, unknowns, depth);
         }
         if let Some(cases) = crate::blocks::solve(self, forms, unknowns, depth)? {

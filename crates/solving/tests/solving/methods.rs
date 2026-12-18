@@ -13,6 +13,7 @@ fn with_method(input: &str, unknowns: &str, method: &str) -> String {
 #[test]
 fn every_applicable_method_gives_the_same_answer() {
     let linear = "x + y = 3 ∧ x - y = 1";
+    assert_eq!(with_method(linear, "x, y", "lu"), "FiniteSet((2, 1))");
     assert_eq!(with_method(linear, "x, y", "gauss"), "FiniteSet((2, 1))");
     assert_eq!(with_method(linear, "x, y", "groebner"), "FiniteSet((2, 1))");
 }
