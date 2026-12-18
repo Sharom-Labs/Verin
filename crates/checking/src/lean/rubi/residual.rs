@@ -100,7 +100,7 @@ pub(super) fn differentiate(terms: &mut Real<'_, '_>, value: Expr) -> Result<Str
                 } = terms.ctx.view(arg)?
                     && terms.ctx.registry().function("cosh") == Some(function)
                 {
-                    "log (Real.cosh_pos _).ne'"
+                    "log ((Real.cosh_pos _).ne')"
                 } else {
                     "log (by cedar_osr_conditions)"
                 }
