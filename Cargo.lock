@@ -556,6 +556,7 @@ dependencies = [
  "verin-core-functions",
  "verin-execution",
  "verin-kernel",
+ "verin-storage",
  "verin-test-support",
 ]
 

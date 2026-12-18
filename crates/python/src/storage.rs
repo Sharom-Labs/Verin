@@ -9,7 +9,9 @@ use pyo3::IntoPyObjectExt;
 use pyo3::exceptions::PyTypeError;
 use pyo3::prelude::*;
 use pyo3::types::{PyBool, PyBytes, PyDict, PyList, PyString, PyTuple};
-use verin::{Ctx, Error, Integer, Value, Workspace};
+use verin::{Ctx, Error, Integer, Value};
+
+use crate::workspaces::Workspace;
 use verin_storage::{CacheStatus, SaveOptions, SavedItem, load, process_cache, save};
 
 use crate::conversion::{Handle, Output, python_integer};
@@ -20,9 +22,9 @@ use crate::workspaces;
 /// A new workspace with the process's disk cache attached. Every workspace
 /// the binding creates comes from here.
 pub(crate) fn new_workspace() -> Arc<Workspace> {
-    let workspace = Arc::new(Workspace::new(verin::registry()));
+    let workspace = verin::Workspace::new(verin::registry());
     verin_storage::attach_process_cache(&workspace);
-    workspace
+    Arc::new(Workspace::new(workspace))
 }
 
 /// A Python value to save, converted without the engine.

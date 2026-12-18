@@ -64,3 +64,35 @@ Deferred operations are marked in three places: their return type is
 "deferred" badge and a first docstring line, and `value.is_deferred` reports
 whether a value is still pending. The `Matrix` page has a "Deferred
 operations" section.
+
+## As built: Python parity
+
+Generated methods and functions expose `.lazy(...)` wherever the operation
+has a lazy form. `simplify()` remains eager (including its existing `.report`
+variant); `simplify.lazy()` does no simplification until observation.
+`LazyExpression[T].evaluate()` gives `T`; a pending matrix is also a `Matrix`
+at runtime. `is_deferred` distinguishes work still pending from a memoized
+result, even when both references point to the same computation.
+
+### Matrix deferred operations
+
+`inverse()`, `determinant()`, `matrix_power(n)` (also `A ** n`),
+`cofactor_matrix()`, and `adjugate()` defer by default. Shape and cheap checks
+are available without running those operations. For example:
+
+```python
+from verin import Matrix
+
+A = Matrix([[2, 1], [0, 3]])
+B = A ** 5
+assert B.is_deferred
+B.shape()      # does not form the power
+B[0, 1]        # observes the value
+```
+
+The full structural-shortcut table above is not yet implemented. Expand,
+matrix exponentials and definite integrals and sums do not gain default
+laziness until their implementations can answer the intended shortcut
+queries. Stepping and lazy `.describe()` remain outside Python parity for
+now. Pending calls capture result settings; the current run supplies the
+execution budget and cancellation, as for Rust and C.

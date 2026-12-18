@@ -14,18 +14,18 @@ pub(crate) const CACHEABLE_OPERATIONS: &[&str] = &[];
 
 /// The declared parameter types of this area's operations, for bindings.
 pub(crate) const OPERATION_SIGNATURES: &[crate::OperationSignature] = &[
-    crate::OperationSignature { name: "hold", parameters: &[crate::ParameterType::Expression] },
-    crate::OperationSignature { name: "pattern_variable", parameters: &[crate::ParameterType::Text, crate::ParameterType::Optional(&crate::ParameterType::Expression), crate::ParameterType::Optional(&crate::ParameterType::Expression), crate::ParameterType::Optional(&crate::ParameterType::Expression)] },
-    crate::OperationSignature { name: "pattern_variables", parameters: &[crate::ParameterType::Text, crate::ParameterType::Optional(&crate::ParameterType::Expression), crate::ParameterType::Optional(&crate::ParameterType::Expression), crate::ParameterType::Optional(&crate::ParameterType::Expression)] },
-    crate::OperationSignature { name: "rule", parameters: &[crate::ParameterType::Expression, crate::ParameterType::Expression, crate::ParameterType::Optional(&crate::ParameterType::Condition)] },
-    crate::OperationSignature { name: "as_equation", parameters: &[crate::ParameterType::Expression] },
-    crate::OperationSignature { name: "replace_matching", parameters: &[crate::ParameterType::Expression, crate::ParameterType::List(&crate::ParameterType::Expression), crate::ParameterType::Optional(&crate::ParameterType::Expression), crate::ParameterType::Optional(&crate::ParameterType::Condition)] },
-    crate::OperationSignature { name: "free_symbols", parameters: &[crate::ParameterType::Expression] },
-    crate::OperationSignature { name: "is_complete", parameters: &[crate::ParameterType::Expression] },
-    crate::OperationSignature { name: "operation_count", parameters: &[crate::ParameterType::Expression, crate::ParameterType::Bool] },
-    crate::OperationSignature { name: "substitute", parameters: &[crate::ParameterType::Expression, crate::ParameterType::Mapping(&crate::ParameterType::Expression, &crate::ParameterType::Expression)] },
-    crate::OperationSignature { name: "substitute_exact", parameters: &[crate::ParameterType::Expression, crate::ParameterType::Mapping(&crate::ParameterType::Expression, &crate::ParameterType::Expression)] },
-    crate::OperationSignature { name: "lift_repeated", parameters: &[crate::ParameterType::Expression] },
+    crate::OperationSignature { name: "hold", parameters: &[crate::ParameterType::Expression], pending_class: crate::PendingClass::Expression },
+    crate::OperationSignature { name: "pattern_variable", parameters: &[crate::ParameterType::Text, crate::ParameterType::Optional(&crate::ParameterType::Expression), crate::ParameterType::Optional(&crate::ParameterType::Expression), crate::ParameterType::Optional(&crate::ParameterType::Expression)], pending_class: crate::PendingClass::Expression },
+    crate::OperationSignature { name: "pattern_variables", parameters: &[crate::ParameterType::Text, crate::ParameterType::Optional(&crate::ParameterType::Expression), crate::ParameterType::Optional(&crate::ParameterType::Expression), crate::ParameterType::Optional(&crate::ParameterType::Expression)], pending_class: crate::PendingClass::Expression },
+    crate::OperationSignature { name: "rule", parameters: &[crate::ParameterType::Expression, crate::ParameterType::Expression, crate::ParameterType::Optional(&crate::ParameterType::Condition)], pending_class: crate::PendingClass::Expression },
+    crate::OperationSignature { name: "as_equation", parameters: &[crate::ParameterType::Expression], pending_class: crate::PendingClass::Expression },
+    crate::OperationSignature { name: "replace_matching", parameters: &[crate::ParameterType::Expression, crate::ParameterType::List(&crate::ParameterType::Expression), crate::ParameterType::Optional(&crate::ParameterType::Expression), crate::ParameterType::Optional(&crate::ParameterType::Condition)], pending_class: crate::PendingClass::Expression },
+    crate::OperationSignature { name: "free_symbols", parameters: &[crate::ParameterType::Expression], pending_class: crate::PendingClass::Expression },
+    crate::OperationSignature { name: "is_complete", parameters: &[crate::ParameterType::Expression], pending_class: crate::PendingClass::Expression },
+    crate::OperationSignature { name: "operation_count", parameters: &[crate::ParameterType::Expression, crate::ParameterType::Bool], pending_class: crate::PendingClass::Expression },
+    crate::OperationSignature { name: "substitute", parameters: &[crate::ParameterType::Expression, crate::ParameterType::Mapping(&crate::ParameterType::Expression, &crate::ParameterType::Expression)], pending_class: crate::PendingClass::Expression },
+    crate::OperationSignature { name: "substitute_exact", parameters: &[crate::ParameterType::Expression, crate::ParameterType::Mapping(&crate::ParameterType::Expression, &crate::ParameterType::Expression)], pending_class: crate::PendingClass::Expression },
+    crate::OperationSignature { name: "lift_repeated", parameters: &[crate::ParameterType::Expression], pending_class: crate::PendingClass::Expression },
 ];
 
 static HOLD: OperationCache = OperationCache::new("hold");

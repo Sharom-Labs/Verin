@@ -16,7 +16,7 @@ pub fn registry() -> Arc<Registry> {
             verin_parsing::register(&mut builder).unwrap();
             let declared = [
                 verin_parsing::OPERATIONS,
-                &["to_text"],
+                verin_printing::OPERATIONS,
                 verin_elementary_functions::OPERATIONS,
                 verin_units::OPERATIONS,
             ]

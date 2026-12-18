@@ -8,6 +8,7 @@ pub(crate) mod determinant;
 pub(crate) mod echelon;
 pub(crate) mod inverse;
 pub(crate) mod nilpotent;
+pub(crate) mod pending;
 pub(crate) mod power;
 pub(crate) mod reduction;
 pub(crate) mod solve;

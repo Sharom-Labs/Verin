@@ -7,17 +7,20 @@ use verin_kernel::{Ctx, Error, Expr, Value};
 use crate::{OperationCache, into_text};
 
 /// The operations this area declares, for `RegistryBuilder::finish`.
-pub(crate) const OPERATION_NAMES: &[&str] = &["to_text"];
+pub(crate) const OPERATION_NAMES: &[&str] = &["to_text", "to_python"];
 
 /// The operations whose calls may be answered from a result cache.
 pub(crate) const CACHEABLE_OPERATIONS: &[&str] = &[];
 
 /// The declared parameter types of this area's operations, for bindings.
 pub(crate) const OPERATION_SIGNATURES: &[crate::OperationSignature] = &[
-    crate::OperationSignature { name: "to_text", parameters: &[crate::ParameterType::Expression, crate::ParameterType::Optional(&crate::ParameterType::Choice(&["pretty", "latex", "code"]))] },
+    crate::OperationSignature { name: "to_text", parameters: &[crate::ParameterType::Expression, crate::ParameterType::Optional(&crate::ParameterType::Choice(&["pretty", "latex", "code"]))], pending_class: crate::PendingClass::Expression },
+    crate::OperationSignature { name: "to_python", parameters: &[crate::ParameterType::Expression], pending_class: crate::PendingClass::Expression },
 ];
 
 static TO_TEXT: OperationCache = OperationCache::new("to_text");
+
+static TO_PYTHON: OperationCache = OperationCache::new("to_python");
 
 /// The choices for `to_text`'s `form`.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
@@ -63,6 +66,16 @@ impl Default for ToTextOptions {
     }
 }
 
+/// Options for `to_python`.
+#[derive(Clone, Debug, PartialEq)]
+pub struct ToPythonOptions {}
+
+impl Default for ToPythonOptions {
+    fn default() -> ToPythonOptions {
+        ToPythonOptions {}
+    }
+}
+
 /// Operations owned by `verin-printing`, as methods on [`Ctx`].
 pub trait PrintingOperations {
     /// Returns the expression as text in the chosen form (the engine side of str, print, and to_latex).
@@ -72,6 +85,14 @@ pub trait PrintingOperations {
     /// No claim: Printing returns text, which states nothing mathematical.
     /// No certificate: There is no claim to certify; that the one-line form parses back to the same expression is a tested property.
     fn to_text(&self, expression: Expr, options: ToTextOptions) -> Result<String, Error>;
+
+    /// Returns a self-contained Python script assigning the exact value to `result`, including the definitions of its symbols.
+    ///
+    /// - `expression`: The expression to export.
+    ///
+    /// No claim: An executable representation of a value is not a mathematical claim.
+    /// No certificate: Round-tripping the value is tested by executing the source in Python.
+    fn to_python(&self, expression: Expr, options: ToPythonOptions) -> Result<String, Error>;
 }
 
 macro_rules! methods { () => {
@@ -82,6 +103,12 @@ macro_rules! methods { () => {
             match form { Some(value) => Value::Text(value.name().to_owned()), None => Value::Nothing },
         ])?;
         into_text("to_text", result)
+    }
+
+    fn to_python(&self, expression: Expr, options: ToPythonOptions) -> Result<String, Error> {
+        let ToPythonOptions {} = options;
+        let result = self.call(TO_PYTHON.resolve(self)?, &[Value::Expr(expression)])?;
+        into_text("to_python", result)
     }
 } }
 

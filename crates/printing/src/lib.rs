@@ -22,9 +22,13 @@ use verin_kernel::{Ctx, Error, ErrorKind, Expr, RegistrationError, RegistryBuild
 
 pub use form::Form;
 
-/// Registers the `to_text` operation.
+/// The operation names installed by [`register`].
+pub const OPERATIONS: &[&str] = &["to_text", "to_python"];
+
+/// Registers the text and executable Python printers.
 pub fn register(builder: &mut RegistryBuilder) -> Result<(), RegistrationError> {
-    builder.operation("to_text", to_text_operation)
+    builder.operation("to_text", to_text_operation)?;
+    builder.operation("to_python", to_python_operation)
 }
 
 /// Appends `expression` in `form` to `out`. The fast path for bindings that
@@ -35,6 +39,7 @@ pub fn write_text(
     form: Form,
     out: &mut String,
 ) -> Result<(), Error> {
+    let expression = ctx.force_tree(expression)?;
     match form {
         Form::OneLine => one_line::write(ctx, expression, out),
         Form::Code => code::write(ctx, expression, out),
@@ -61,4 +66,16 @@ fn to_text_operation(ctx: &Ctx<'_>, arguments: &[Value]) -> Result<Value, Error>
     let mut out = String::new();
     write_text(ctx, *expression, form, &mut out)?;
     Ok(Value::Text(out))
+}
+
+fn to_python_operation(ctx: &Ctx<'_>, arguments: &[Value]) -> Result<Value, Error> {
+    let [Value::Expr(expression)] = arguments else {
+        return Err(Error::new(
+            ErrorKind::InvalidArgument {
+                parameter: "expression".into(),
+            },
+            "to_python takes an expression",
+        ));
+    };
+    code::script::render(ctx, *expression).map(Value::Text)
 }

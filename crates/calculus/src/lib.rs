@@ -57,9 +57,12 @@ pub fn register(builder: &mut RegistryBuilder) -> Result<(), RegistrationError> 
     )?;
     builder.operation("without_big_o", series::operations::without_big_o_operation)?;
     builder.operation("big_o", series::operations::big_o_operation)?;
-    builder.operation("up_to", series::operations::up_to_operation)?;
-    builder.operation("general_term", series::operations::general_term_operation)?;
-    builder.operation(
+    builder.operation_with_structural_query("up_to", series::operations::up_to_operation)?;
+    builder.operation_with_structural_query(
+        "general_term",
+        series::operations::general_term_operation,
+    )?;
+    builder.operation_with_structural_query(
         "coefficient_of",
         series::operations::coefficient_of_operation,
     )

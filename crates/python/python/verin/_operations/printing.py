@@ -24,6 +24,10 @@ class PrintingMethods:
         """
         return _verin.call("to_text", self, form)
 
+    def to_python(self) -> str:
+        """Returns a self-contained Python script assigning the exact value to `result`, including the definitions of its symbols."""
+        return _verin.call("to_python", self)
+
 
 EXPRESSION_METHODS = (PrintingMethods,)
 

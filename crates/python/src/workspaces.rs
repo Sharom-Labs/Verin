@@ -12,12 +12,69 @@
 //! That is what lets `Symbol("t", domain=PositiveReals)` work inside a
 //! `with Workspace():` block.
 
-use std::sync::{Arc, LazyLock};
+use std::ops::Deref;
+use std::sync::{Arc, LazyLock, RwLock, RwLockReadGuard};
 
 use pyo3::prelude::*;
-use verin::{Ctx, Error, ErrorKind, Expr, NodeView, Workspace};
+use verin::{Ctx, Error, ErrorKind, Expr, NodeView};
 
 use crate::scopes;
+
+/// A Python workspace outlives its generations. Calls hold a read lock;
+/// restart is nonblocking and replaces the store only between calls.
+pub(crate) struct Generation {
+    workspace: verin::Workspace,
+    epoch: u16,
+}
+
+impl Deref for Generation {
+    type Target = verin::Workspace;
+
+    fn deref(&self) -> &Self::Target {
+        &self.workspace
+    }
+}
+
+pub(crate) struct Workspace(RwLock<Generation>);
+
+impl Workspace {
+    pub(crate) fn new(workspace: verin::Workspace) -> Self {
+        Self(RwLock::new(Generation {
+            workspace,
+            epoch: 0,
+        }))
+    }
+
+    pub(crate) fn read(&self) -> RwLockReadGuard<'_, Generation> {
+        // Only restart writes, and never waits for a reader. Nested and
+        // cross-workspace reads cannot queue behind a waiting writer.
+        self.0
+            .read()
+            .unwrap_or_else(std::sync::PoisonError::into_inner)
+    }
+
+    fn restart(&self) -> Result<(), Error> {
+        let invalid = |message| {
+            Error::new(
+                ErrorKind::InvalidArgument {
+                    parameter: "workspace".into(),
+                },
+                message,
+            )
+        };
+        let mut generation = self
+            .0
+            .try_write()
+            .map_err(|_| invalid("finish the active workspace call before restart"))?;
+        let epoch = generation
+            .epoch
+            .checked_add(1)
+            .ok_or_else(|| invalid("generation exhausted; create a new workspace"))?;
+        generation.workspace.restart();
+        generation.epoch = epoch;
+        Ok(())
+    }
+}
 
 /// The process-default workspace.
 pub(crate) fn default() -> &'static Arc<Workspace> {
@@ -46,6 +103,14 @@ impl PythonWorkspace {
         }
     }
 
+    /// Discards this workspace's values and symbol definitions. Old values
+    /// raise StaleExpression; an active call must finish before restart.
+    fn _restart(&self, py: Python<'_>) -> PyResult<()> {
+        self.inner
+            .restart()
+            .map_err(|error| crate::errors::to_python(py, error))
+    }
+
     fn __enter__(slf: Py<Self>, py: Python<'_>) -> PyResult<Py<Self>> {
         scopes::enter_workspace(py, slf.get().inner.clone())?;
         Ok(slf)
@@ -65,7 +130,9 @@ impl PythonWorkspace {
 /// A handle from `source`, as a handle in `ctx`'s workspace: the same
 /// value, rebuilt there. Raises `WorkspaceMismatch` if it has a symbol.
 pub(crate) fn import(ctx: &Ctx<'_>, source: &Workspace, e: Expr) -> Result<Expr, Error> {
-    source.run(ctx.settings().clone(), ctx.run(), |from| copy(from, ctx, e))
+    source
+        .read()
+        .run(ctx.settings().clone(), ctx.run(), |from| copy(from, ctx, e))
 }
 
 fn copy(from: &Ctx<'_>, to: &Ctx<'_>, e: Expr) -> Result<Expr, Error> {

@@ -177,7 +177,7 @@ pub(crate) fn construct(
             })
         })
         .collect::<PyResult<Vec<Operand>>>()?;
-    let function = workspace.registry().function(name).ok_or_else(|| {
+    let function = verin::registry().function(name).ok_or_else(|| {
         crate::errors::to_python(
             py,
             Error::new(

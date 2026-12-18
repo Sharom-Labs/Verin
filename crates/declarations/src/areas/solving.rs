@@ -11,9 +11,9 @@ pub const OPERATIONS: &[Operation] = &[
                 Type::Expression,
                 "An equation `lhs.equal_to(rhs)`, a conjunction of equations (`eq1 & eq2`), or an expression meaning `expression = 0`.",
             ),
-            Parameter::required(
+            Parameter::variadic(
                 "unknowns",
-                Type::List(&Type::Expression),
+                &Type::Expression,
                 "The symbols to solve for, in the order of each solution's values; other symbols are parameters. Empty when the equations have exactly one symbol.",
             ),
             Parameter::keyword(
@@ -23,7 +23,7 @@ pub const OPERATIONS: &[Operation] = &[
                 "How to solve: `\"auto\"` picks a method; `\"gauss\"` eliminates a linear system (Gauss–Jordan); `\"groebner\"` solves a polynomial system through a lexicographic Gröbner basis; `\"polynomial\"` finds the roots of one polynomial in one unknown; `\"inverse\"` inverts one function of the unknown (`exp`, `log`, `sin`, `cos`, `tan`) with every branch. A method that does not apply leaves the equations unsolved.",
             ),
         ],
-        result: Type::Expression,
+        result: Type::Solution,
         lazy: LazyForm::Yes,
         cacheable: true,
         claim: Claim::Kind {

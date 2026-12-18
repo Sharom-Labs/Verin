@@ -68,6 +68,7 @@ fn check_operation(operation: &Operation, report: &mut impl FnMut(String)) {
 
     let mut parameter_names = BTreeSet::new();
     let mut seen_option = false;
+    let mut seen_variadic = false;
     for parameter in operation.parameters {
         if !parameter_names.insert(parameter.name) {
             report(format!("parameter `{}` is declared twice", parameter.name));
@@ -79,6 +80,24 @@ fn check_operation(operation: &Operation, report: &mut impl FnMut(String)) {
                 "required parameter `{}` comes after an option",
                 parameter.name
             ));
+        }
+        if seen_variadic && !parameter.keyword_only {
+            report(format!(
+                "`{}` must be keyword-only after Python positional varargs",
+                parameter.name
+            ));
+        }
+        if parameter.python_variadic {
+            if !matches!(parameter.kind, Type::List(_))
+                || parameter.default.is_some()
+                || parameter.keyword_only
+            {
+                report(format!(
+                    "Python varargs `{}` must be a required positional list",
+                    parameter.name
+                ));
+            }
+            seen_variadic = true;
         }
         check_parameter(parameter, report);
     }

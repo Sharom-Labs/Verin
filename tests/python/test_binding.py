@@ -137,3 +137,36 @@ def test_an_unknown_operation_suggests_the_closest_name():
     assert isinstance(error, UsageError)
     assert isinstance(error, ValueError)
     assert isinstance(error, LookupError)
+
+
+@pytest.mark.parametrize("case", ["exact", "guard", "function", "matrix", "operator"])
+def test_to_python_rebuilds_the_value_in_a_fresh_namespace_and_workspace(case):
+    from verin import Function, Matrix, Operator, Reals, Workspace
+
+    def sample():
+        # Python keywords and constructor names are ordinary symbol names;
+        # neither can shadow the generated script's names.
+        t = Symbol("class", decorations=Decorations(over="hat"), domain=Reals)
+        integer = Symbol("Integer")
+        if case == "exact":
+            return t**2 + Rational(5, 7) * integer
+        if case == "guard":
+            return integer / integer
+        if case == "function":
+            f = Function("f", arity=1, codomain=Reals)
+            return f(t) + Expression.parse("sin")(t)
+        if case == "matrix":
+            return Matrix([[1, 2], [3, 4]]).inverse()
+        return Operator.from_formula("shift", lambda f: f + t)
+
+    with Workspace():
+        original = sample()
+        source = original.to_python()
+        assert not original.is_deferred
+    with Workspace():
+        names = {}
+        exec(source, names)
+        rebuilt = names["result"]
+        assert isinstance(rebuilt, Expression)
+        assert not rebuilt.is_deferred
+        assert rebuilt == sample()

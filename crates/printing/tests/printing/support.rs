@@ -14,7 +14,7 @@ pub fn registry() -> Arc<Registry> {
             verin_core_functions::register(&mut builder).unwrap();
             verin_printing::register(&mut builder).unwrap();
             register_stand_ins(&mut builder);
-            Arc::new(builder.finish(&["to_text"]).unwrap())
+            Arc::new(builder.finish(verin_printing::OPERATIONS).unwrap())
         })
         .clone()
 }

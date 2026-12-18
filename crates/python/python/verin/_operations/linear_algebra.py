@@ -6,9 +6,10 @@ from __future__ import annotations
 from typing import TYPE_CHECKING
 
 from verin import _verin
+from verin._predicates import _WithLazy
 
 if TYPE_CHECKING:
-    from verin import Condition, Expression
+    from verin import Condition, Expression, LazyExpression, Matrix
 
 
 class LinearAlgebraMethods:
@@ -81,15 +82,32 @@ class LinearAlgebraMethods:
         """Returns the sum of the diagonal entries of a square matrix."""
         return _verin.call("trace", self)
 
-    def determinant(self) -> Expression:
-        """Returns the determinant of a square matrix."""
-        return _verin.call("determinant", self)
+    @_WithLazy
+    def determinant(self) -> LazyExpression[Expression]:
+        """[deferred] Deferred: computed when observed.
+        Returns the determinant of a square matrix."""
+        return _verin._defer("determinant", self)
 
-    def inverse(self) -> Expression:
-        """Returns the inverse of a square matrix, guarded by a nonzero determinant when symbolic; raises SingularMatrix when exactly singular."""
-        return _verin.call("inverse", self)
+    @determinant._deferred
+    def determinant(self) -> LazyExpression[Expression]:
+        """[deferred] Deferred: computed when observed.
+        Returns the determinant of a square matrix."""
+        return _verin._defer("determinant", self)
 
-    def linear_solve(self, right_side: Expression) -> Expression:
+    @_WithLazy
+    def inverse(self) -> LazyExpression[Matrix]:
+        """[deferred] Deferred: computed when observed.
+        Returns the inverse of a square matrix, guarded by a nonzero determinant when symbolic; raises SingularMatrix when exactly singular."""
+        return _verin._defer("inverse", self)
+
+    @inverse._deferred
+    def inverse(self) -> LazyExpression[Matrix]:
+        """[deferred] Deferred: computed when observed.
+        Returns the inverse of a square matrix, guarded by a nonzero determinant when symbolic; raises SingularMatrix when exactly singular."""
+        return _verin._defer("inverse", self)
+
+    @_WithLazy
+    def linear_solve(self, right_side: Expression) -> Matrix:
         """Returns every solution of `matrix * x = right_side`, with fresh parameters for a family; raises Undefined when there is none.
 
         Args:
@@ -97,9 +115,26 @@ class LinearAlgebraMethods:
         """
         return _verin.call("linear_solve", self, right_side)
 
-    def row_reduce(self) -> Expression:
+    @linear_solve._deferred
+    def linear_solve(self, right_side: Expression) -> LazyExpression[Matrix]:
+        """[deferred] Deferred: computed when observed.
+        Returns every solution of `matrix * x = right_side`, with fresh parameters for a family; raises Undefined when there is none.
+
+        Args:
+            right_side: A matrix with as many rows as `matrix`, usually one column.
+        """
+        return _verin._defer("linear_solve", self, right_side)
+
+    @_WithLazy
+    def row_reduce(self) -> Matrix:
         """Returns the reduced row echelon form of a matrix."""
         return _verin.call("row_reduce", self)
+
+    @row_reduce._deferred
+    def row_reduce(self) -> LazyExpression[Matrix]:
+        """[deferred] Deferred: computed when observed.
+        Returns the reduced row echelon form of a matrix."""
+        return _verin._defer("row_reduce", self)
 
     def pivot_columns(self) -> list[int]:
         """Returns the pivot columns of the reduced row echelon form, counted from 0."""
@@ -113,6 +148,7 @@ class LinearAlgebraMethods:
         """Returns a basis of the null space as column vectors."""
         return _verin.call("null_space", self)
 
+    @_WithLazy
     def characteristic_polynomial(self, variable: Expression) -> Expression:
         """Returns the characteristic polynomial `det(variable * I - matrix)` of a square matrix.
 
@@ -121,17 +157,46 @@ class LinearAlgebraMethods:
         """
         return _verin.call("characteristic_polynomial", self, variable)
 
-    def matrix_power(self, exponent: int) -> Expression:
-        """Returns the integer power of a square matrix; a negative exponent inverts, guarded by a nonzero determinant.
+    @characteristic_polynomial._deferred
+    def characteristic_polynomial(self, variable: Expression) -> LazyExpression[Expression]:
+        """[deferred] Deferred: computed when observed.
+        Returns the characteristic polynomial `det(variable * I - matrix)` of a square matrix.
+
+        Args:
+            variable: The polynomial's variable.
+        """
+        return _verin._defer("characteristic_polynomial", self, variable)
+
+    @_WithLazy
+    def matrix_power(self, exponent: int) -> LazyExpression[Matrix]:
+        """[deferred] Deferred: computed when observed.
+        Returns the integer power of a square matrix; a negative exponent inverts, guarded by a nonzero determinant.
 
         Args:
             exponent: The exponent; negative for powers of the inverse.
         """
-        return _verin.call("matrix_power", self, exponent)
+        return _verin._defer("matrix_power", self, exponent)
 
-    def echelon_form(self) -> Expression:
+    @matrix_power._deferred
+    def matrix_power(self, exponent: int) -> LazyExpression[Matrix]:
+        """[deferred] Deferred: computed when observed.
+        Returns the integer power of a square matrix; a negative exponent inverts, guarded by a nonzero determinant.
+
+        Args:
+            exponent: The exponent; negative for powers of the inverse.
+        """
+        return _verin._defer("matrix_power", self, exponent)
+
+    @_WithLazy
+    def echelon_form(self) -> Matrix:
         """Returns a row echelon form of a matrix, fraction-free where the entries allow; not the reduced form (see row_reduce)."""
         return _verin.call("echelon_form", self)
+
+    @echelon_form._deferred
+    def echelon_form(self) -> LazyExpression[Matrix]:
+        """[deferred] Deferred: computed when observed.
+        Returns a row echelon form of a matrix, fraction-free where the entries allow; not the reduced form (see row_reduce)."""
+        return _verin._defer("echelon_form", self)
 
     def row_space(self) -> list[Expression]:
         """Returns a basis of the row space as row vectors: the nonzero rows of echelon_form."""
@@ -150,13 +215,29 @@ class LinearAlgebraMethods:
         """
         return _verin.call("cofactor", self, row, column)
 
-    def cofactor_matrix(self) -> Expression:
-        """Returns the matrix of cofactors of a square matrix (the transpose of its adjugate)."""
-        return _verin.call("cofactor_matrix", self)
+    @_WithLazy
+    def cofactor_matrix(self) -> LazyExpression[Matrix]:
+        """[deferred] Deferred: computed when observed.
+        Returns the matrix of cofactors of a square matrix (the transpose of its adjugate)."""
+        return _verin._defer("cofactor_matrix", self)
 
-    def adjugate(self) -> Expression:
-        """Returns the adjugate (classical adjoint) of a square matrix."""
-        return _verin.call("adjugate", self)
+    @cofactor_matrix._deferred
+    def cofactor_matrix(self) -> LazyExpression[Matrix]:
+        """[deferred] Deferred: computed when observed.
+        Returns the matrix of cofactors of a square matrix (the transpose of its adjugate)."""
+        return _verin._defer("cofactor_matrix", self)
+
+    @_WithLazy
+    def adjugate(self) -> LazyExpression[Matrix]:
+        """[deferred] Deferred: computed when observed.
+        Returns the adjugate (classical adjoint) of a square matrix."""
+        return _verin._defer("adjugate", self)
+
+    @adjugate._deferred
+    def adjugate(self) -> LazyExpression[Matrix]:
+        """[deferred] Deferred: computed when observed.
+        Returns the adjugate (classical adjoint) of a square matrix."""
+        return _verin._defer("adjugate", self)
 
     def is_nilpotent(self) -> Condition:
         """Returns the condition that a square matrix is nilpotent: `True` or `False` for numbers, otherwise the vanishing of its characteristic coefficients."""
