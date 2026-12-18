@@ -160,4 +160,211 @@ theorem equalStep {s : Bool} {L R res : List (M × Z)} {i j : Nat}
     · exact headAbove hL.2 hi t ht
     · rw [same]; exact headAbove hR.2 hj t ht
 
+private theorem vecClone32 (v : alloc.vec.Vec U32) :
+    alloc.vec.CloneVec.clone core.clone.CloneU32 v ⦃ z => z = v ⦄ := by
+  unfold alloc.vec.CloneVec.clone
+  apply WP.spec_bind (Slice.clone_spec (by intros; rfl))
+  rintro s rfl
+  simp
+
+theorem monomialClone (m : M) : monomial.Monomial.Insts.CoreCloneClone.clone m = ok m := by
+  rcases m with ⟨⟨live, e⟩ | v⟩
+  · have h := core.array.CloneArray.clone_spec core.clone.CloneU32 e (by intros; rfl)
+    cases he : core.array.CloneArray.clone core.clone.CloneU32 e <;> simp [he, WP.spec_ok] at h
+    subst h
+    simp [monomial.Monomial.Insts.CoreCloneClone.clone, monomial.Exponents.Insts.CoreCloneClone.clone,
+      core.clone.impls.CloneU8.clone, lift, he]
+  · have h := vecClone32 v
+    cases he : alloc.vec.CloneVec.clone core.clone.CloneU32 v <;> simp [he, WP.spec_ok] at h
+    subst h
+    simp [monomial.Monomial.Insts.CoreCloneClone.clone, monomial.Exponents.Insts.CoreCloneClone.clone, he]
+
+theorem termClone (t : M × Z) :
+    core.clone.CloneTuple2.clone monomial.Monomial.Insts.CoreCloneClone
+      cedar_arithmetic.integer.Integer.Insts.CoreCloneClone t = ok t := by
+  rcases t with ⟨m, c⟩
+  simp [core.clone.CloneTuple2.clone, monomialClone, integer_clone]
+
+theorem sliceGet {α : Type} (s : Aeneas.Std.Slice α) (i : Usize) (h : i.val < s.val.length) :
+    Slice.index_usize s i = ok s.val[i.val] := by
+  simp [Slice.index_usize, Slice.getElem?_Usize_eq, h]
+
+private theorem bindOk {α β : Type} {x : Result α} {k : α → Result β} {y : β}
+    (h : Aeneas.Std.bind x k = ok y) : ∃ a, x = ok a ∧ k a = ok y := by
+  cases x <;> simp_all
+
+private theorem pushOk {α : Type} {v w : alloc.vec.Vec α} {x : α} (h : alloc.vec.Vec.push v x = ok w) :
+    w.val = v.val ++ [x] := by
+  unfold alloc.vec.Vec.push at h
+  dsimp only at h
+  split at h
+  · simp only [ok.injEq] at h
+    subst h
+    simp [alloc.vec.Vec.val, alloc.vec.Vec.from, Slice.from_val]
+  · simp at h
+
+private theorem okOfSpec {α : Type} {x : Result α} {p : α → Prop} (s : x ⦃ p ⦄) {y : α}
+    (h : x = ok y) : p y := by
+  rw [h] at s
+  simpa [WP.spec_ok] using s
+
+private theorem succOk {i j : Usize} (h : (i + 1#usize : Result Usize) = ok j) : j.val = i.val + 1 := by
+  have e := UScalar.add_equiv i 1#usize
+  rw [h] at e
+  simpa using e.2.1
+
+/-- Partial correctness of the integer sum and difference. -/
+def zSumPartial : Prop :=
+  ∀ x y z, valid x → valid y → cedar_arithmetic.integer.arithmetic.Integer.add x y = ok z →
+    valid z ∧ value z = value x + value y
+
+def zDifferencePartial : Prop :=
+  ∀ x y z, valid x → valid y → cedar_arithmetic.integer.arithmetic.Integer.subtract x y = ok z →
+    valid z ∧ value z = value x - value y
+
+/-- What the comparison of the two heads tells the merge. -/
+def headFacts (n : Nat) (o : Order) (L R : List (M × Z)) (i j : Nat) : Ordering → Prop
+  | .lt => ∃ hj : j < R.length, ∀ hi : i < L.length, lt o (power n L[i].1) (power n R[j].1)
+  | .eq => ∃ hi : i < L.length, ∃ hj : j < R.length, power n L[i].1 = power n R[j].1
+  | .gt => ∃ hi : i < L.length, ∀ hj : j < R.length, lt o (power n R[j].1) (power n L[i].1)
+
+theorem mergeLoop (sum : zSumPartial) (diff : zDifferencePartial) (s : Bool)
+    (L R : Aeneas.Std.Slice (M × Z))
+    (hL : canonical value valid n o L.val) (hR : canonical value valid n o R.val)
+    (res : alloc.vec.Vec (M × Z)) (i j : Usize) (hi : i.val ≤ L.val.length) (hj : j.val ≤ R.val.length)
+    (inv : MergeInv n o s L.val R.val res.val i.val j.val) (out : alloc.vec.Vec (M × Z))
+    (h : integer.core.merge_loop L R s o res i j = ok out) :
+    canonical value valid n o out.val ∧
+      sparse value n out.val = sparse value n L.val + sign s (sparse value n R.val) := by
+  unfold integer.core.merge_loop at h
+  rw [loop] at h
+  simp only [integer.core.merge_loop.body] at h
+  by_cases li : i < Slice.len L
+  · have li' : i.val < L.val.length := by scalar_tac
+    have ne : i ≠ Slice.len L := by scalar_tac
+    simp only [li, ne, ite_true, ite_false, Std.bind_assoc, bind_ok] at h
+    obtain ⟨cmp, hcmp, h⟩ := bindOk h
+    have facts : headFacts n o L.val R.val i.val j.val cmp := by
+      by_cases jR : j = Slice.len R
+      · simp only [jR, ite_true, ok.injEq] at hcmp
+        subst hcmp
+        exact ⟨li', fun hj' => by scalar_tac⟩
+      · have lj : j.val < R.val.length := by scalar_tac
+        simp only [jR, ite_false, sliceGet L i li', sliceGet R j lj, bind_ok, uncurry] at hcmp
+        have c := monomialCompare n o _ _ (hL.1 _ (List.getElem_mem li')).1
+          (hR.1 _ (List.getElem_mem lj)).1 cmp hcmp
+        cases cmp
+        · exact ⟨lj, fun _ => c⟩
+        · exact ⟨li', lj, c⟩
+        · exact ⟨li', fun _ => c⟩
+    cases cmp with
+    | lt =>
+      obtain ⟨lj, big⟩ := facts
+      simp only [sliceGet R j lj, uncurry, bind_ok, Std.bind_assoc, monomialClone] at h
+      obtain ⟨c, hc, h⟩ := bindOk h
+      have cf : valid c ∧ value c = if s then -value R.val[j.val].2 else value R.val[j.val].2 := by
+        have v := (hR.1 _ (List.getElem_mem lj)).2.1
+        cases s
+        · simp only [Bool.false_eq_true, ite_false, bind_ok, integer_clone, ok.injEq] at hc
+          subst hc; exact ⟨v, rfl⟩
+        · simp only [ite_true, bind_ok] at hc
+          have e := okOfSpec (negate_spec _ v) hc
+          exact ⟨e.1, by simpa using e.2⟩
+      obtain ⟨res1, hp, h⟩ := bindOk h
+      obtain ⟨j1, hj1, h⟩ := bindOk h
+      have next := rightStep hL hR inv lj big c cf.1 cf.2
+      rw [← pushOk hp] at next
+      rw [← succOk hj1] at next
+      have e1 := succOk hj1
+      exact mergeLoop sum diff s L R hL hR res1 i j1 hi (by rw [succOk hj1]; omega) next out (by
+        unfold integer.core.merge_loop
+        simpa only [integer.core.merge_loop.body, Std.bind_assoc, bind_ok, uncurry, monomialClone, termClone] using h)
+    | eq =>
+      obtain ⟨li2, lj, same⟩ := facts
+      simp only [sliceGet L i li', sliceGet R j lj, uncurry, bind_ok, Std.bind_assoc, monomialClone] at h
+      obtain ⟨c, hc, h⟩ := bindOk h
+      have vl := (hL.1 _ (List.getElem_mem li')).2.1
+      have vr := (hR.1 _ (List.getElem_mem lj)).2.1
+      have cf : valid c ∧ value c = value L.val[i.val].2 +
+          if s then -value R.val[j.val].2 else value R.val[j.val].2 := by
+        cases s
+        · simp only [Bool.false_eq_true, ite_false] at hc
+          have e := sum _ _ c vl vr hc
+          exact ⟨e.1, by simpa using e.2⟩
+        · simp only [ite_true] at hc
+          have e := diff _ _ c vl vr hc
+          exact ⟨e.1, by simp [e.2, sub_eq_add_neg]⟩
+      obtain ⟨b, hb, h⟩ := bindOk h
+      obtain ⟨res1, hr1, h⟩ := bindOk h
+      obtain ⟨i1, hi1, h⟩ := bindOk h
+      obtain ⟨j1, hj1, h⟩ := bindOk h
+      have next := equalStep hL hR inv li2 lj same c cf.1 cf.2
+      have eres : res1.val = if value c = 0 then res.val else res.val ++ [(L.val[i.val].1, c)] := by
+        rw [zero_eq c cf.1, ok.injEq] at hb
+        subst hb
+        by_cases z : value c = 0
+        · simp only [z, decide_true, ite_true, ok.injEq] at hr1 ⊢
+          rw [hr1]
+        · simp only [z, decide_false, Bool.false_eq_true, ite_false] at hr1 ⊢
+          exact pushOk hr1
+      rw [← eres] at next
+      rw [← succOk hi1, ← succOk hj1] at next
+      have e1 := succOk hi1
+      have e2 := succOk hj1
+      exact mergeLoop sum diff s L R hL hR res1 i1 j1 (by rw [succOk hi1]; omega)
+        (by rw [succOk hj1]; omega) next out (by
+        unfold integer.core.merge_loop
+        simpa only [integer.core.merge_loop.body, Std.bind_assoc, bind_ok, uncurry, monomialClone, termClone] using h)
+    | gt =>
+      obtain ⟨li2, big⟩ := facts
+      simp only [sliceGet L i li', bind_ok, Std.bind_assoc, termClone] at h
+      obtain ⟨res1, hp, h⟩ := bindOk h
+      obtain ⟨i1, hi1, h⟩ := bindOk h
+      have next := leftStep hL hR inv li2 big
+      rw [← pushOk hp] at next
+      rw [← succOk hi1] at next
+      have e1 := succOk hi1
+      exact mergeLoop sum diff s L R hL hR res1 i1 j (by rw [succOk hi1]; omega) hj next out (by
+        unfold integer.core.merge_loop
+        simpa only [integer.core.merge_loop.body, Std.bind_assoc, bind_ok, uncurry, monomialClone, termClone] using h)
+  · have ieq : i.val = L.val.length := by scalar_tac
+    simp only [li, ite_false] at h
+    by_cases lj0 : j < Slice.len R
+    · have lj' : j.val < R.val.length := by scalar_tac
+      have isL : i = Slice.len L := by scalar_tac
+      simp only [lj0, ite_true, Std.bind_assoc, bind_ok] at h
+      obtain ⟨cmp, hcmp, h⟩ := bindOk h
+      simp only [isL, ite_true, ok.injEq] at hcmp
+      subst hcmp
+      have facts : headFacts n o L.val R.val i.val j.val .lt :=
+        ⟨lj', fun hi' => absurd hi' (by omega)⟩
+      obtain ⟨lj, big⟩ := facts
+      simp only [sliceGet R j lj, uncurry, bind_ok, Std.bind_assoc, monomialClone] at h
+      obtain ⟨c, hc, h⟩ := bindOk h
+      have cf : valid c ∧ value c = if s then -value R.val[j.val].2 else value R.val[j.val].2 := by
+        have v := (hR.1 _ (List.getElem_mem lj)).2.1
+        cases s
+        · simp only [Bool.false_eq_true, ite_false, bind_ok, integer_clone, ok.injEq] at hc
+          subst hc; exact ⟨v, rfl⟩
+        · simp only [ite_true, bind_ok] at hc
+          have e := okOfSpec (negate_spec _ v) hc
+          exact ⟨e.1, by simpa using e.2⟩
+      obtain ⟨res1, hp, h⟩ := bindOk h
+      obtain ⟨j1, hj1, h⟩ := bindOk h
+      have next := rightStep hL hR inv lj big c cf.1 cf.2
+      rw [← pushOk hp] at next
+      rw [← succOk hj1] at next
+      have e1 := succOk hj1
+      exact mergeLoop sum diff s L R hL hR res1 i j1 hi (by rw [succOk hj1]; omega) next out (by
+        unfold integer.core.merge_loop
+        simpa only [integer.core.merge_loop.body, Std.bind_assoc, bind_ok, uncurry, monomialClone, termClone] using h)
+    · have jeq : j.val = R.val.length := by scalar_tac
+      simp only [lj0, ite_false, bind_ok, ok.injEq] at h
+      subst h
+      obtain ⟨A, B, _, D⟩ := inv
+      rw [ieq, jeq, List.take_length, List.take_length] at D
+      exact ⟨⟨A, B⟩, D⟩
+termination_by (L.val.length - i.val) + (R.val.length - j.val)
+decreasing_by all_goals omega
+
 end Cedar.Verified.Poly.Multivariate
