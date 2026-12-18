@@ -1,16 +1,16 @@
 //! A paused computation owns its worker and a reference to the generation.
 //! The rendezvous stops the worker *inside* the recorder, not after force.
 use crate::{fields, invalid, step};
-use verin::{
-    CancelToken, ConstructionRecord, Ctx, Error, ErrorKind, Expr, NodeView, OperationId, Recorder,
-    Settings, Step, Value, Workspace,
-};
-use verin_checking::{RecordedStep, Recording};
 use std::sync::{
     Arc, Mutex, RwLock,
     mpsc::{self, Receiver, SyncSender},
 };
 use std::thread::JoinHandle;
+use verin::{
+    CancelToken, ConstructionRecord, Ctx, Error, ErrorKind, Expr, NodeView, OperationId, Recorder,
+    Settings, Step, Value, Workspace,
+};
+use verin_checking::{RecordedStep, Recording};
 
 pub type Shared = Arc<RwLock<Generation>>;
 pub struct Generation {

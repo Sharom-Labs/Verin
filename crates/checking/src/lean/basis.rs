@@ -7,9 +7,9 @@ use crate::checkers::polynomial::groebner::{
     GROEBNER_BASIS, POLYNOMIAL_REDUCTION, Reader,
     terms::{Order, Terms, coprime, divides, s_polynomial},
 };
+use std::fmt::Write;
 use verin_kernel::{Certificate, Ctx, Error, Expr, NodeView, Rational};
 use verin_lean::LeanClaim;
-use std::fmt::Write;
 
 fn exponent(d: &[u32]) -> String {
     let mut a = format!("(0 : Fin {} →₀ ℕ)", d.len());

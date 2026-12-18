@@ -25,10 +25,10 @@
 mod record;
 mod running;
 
-pub use verin_execution::EngineMemory;
-pub use verin_test_counters::{CountingAllocator, ThreadAllocations, thread_allocations};
 pub use record::{MEASUREMENTS_VARIABLE, Measurement};
 pub use running::{RunningTest, start};
+pub use verin_execution::EngineMemory;
+pub use verin_test_counters::{CountingAllocator, ThreadAllocations, thread_allocations};
 
 #[global_allocator]
 static ALLOCATOR: CountingAllocator = CountingAllocator;

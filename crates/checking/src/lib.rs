@@ -17,13 +17,13 @@ mod scalars;
 
 use verin_kernel::{RegistrationError, RegistryBuilder};
 
-pub use verin_format::RecordedStep;
 pub use certificate::{
     EXPANSION, FACTORIZATION, GCD_COFACTORS, REWRITE_CHAIN, claim, rewrite_chain,
     rewrite_chain_steps,
 };
 pub use checkers::{check_certificate, check_claim, check_step, checked_operations, first_refuted};
 pub use recording::{Recording, record};
+pub use verin_format::RecordedStep;
 
 /// Registers the certificate kinds and the operations' checkers.
 pub fn register(builder: &mut RegistryBuilder) -> Result<(), RegistrationError> {

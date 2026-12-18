@@ -188,9 +188,9 @@ fn audit_answer(ctx: &Ctx<'_>, id: &str, c: &Certificate, answer: Expr) -> Resul
 #[test]
 #[ignore = "measurement: requires VERIN_RUBI_PROBLEMS and the opt-in Lean project"]
 fn lean_coverage_on_rubi_problems() {
+    use std::time::Duration;
     use verin_execution::{CancelToken, Clock, EngineMemory, Limits, Run};
     use verin_lean::VerdictCache;
-    use std::time::Duration;
     let (Some(path), Some(project)) = (
         std::env::var_os("VERIN_RUBI_PROBLEMS"),
         std::env::var_os("VERIN_LEAN_PROJECT"),

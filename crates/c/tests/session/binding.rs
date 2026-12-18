@@ -1,8 +1,8 @@
 //! Test-only instantiation of proposed session signatures.
 use crate::{Context, Status, WorkspaceHandle, context, panics, raw, status};
+use std::{ffi::c_char, sync::Arc};
 use verin::{Ctx, Error, Expr, Value, Workspace};
 use verin_session::{Session, settings};
-use std::{ffi::c_char, sync::Arc};
 
 fn restart(workspace: Option<&WorkspaceHandle>) -> Status {
     let Some(w) = workspace else {

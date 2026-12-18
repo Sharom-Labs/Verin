@@ -3,8 +3,8 @@
 //! hyperbolic pair; neither tan nor its reciprocal introduces a new atom.
 use super::{Agenda, Rubi};
 use crate::{dependence::Dependence, reading::integer_exponent};
-use verin_kernel::{BuiltinFunction as F, Ctx, Error, Expr, Integer, NodeView};
 use std::collections::BTreeMap;
+use verin_kernel::{BuiltinFunction as F, Ctx, Error, Expr, Integer, NodeView};
 
 type Terms = BTreeMap<(i32, i32), Expr>;
 

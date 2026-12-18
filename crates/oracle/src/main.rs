@@ -8,8 +8,8 @@ use std::process::ExitCode;
 use std::sync::mpsc::{self, Receiver};
 use std::time::Duration;
 
-use verin_execution::CancelToken;
 use serde_json::Value;
+use verin_execution::CancelToken;
 
 // The limit includes LF, on both sides of the connection.
 const FRAME_LIMIT: usize = 1 << 20;

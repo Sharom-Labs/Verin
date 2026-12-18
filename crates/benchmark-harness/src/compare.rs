@@ -15,10 +15,10 @@
 use std::path::{Path, PathBuf};
 use std::process::{Command, Stdio};
 
+use serde_json::{Value, json};
 use verin_test_runner::environment;
 use verin_test_runner::report::thousands;
 use verin_test_runner::statistics::median;
-use serde_json::{Value, json};
 
 use crate::definitions::{self, Workload};
 use crate::measurement::{self, Aggregate, ChildRun};

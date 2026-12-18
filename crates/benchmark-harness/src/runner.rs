@@ -7,6 +7,7 @@ use std::collections::BTreeMap;
 use std::path::{Path, PathBuf};
 use std::process::Command;
 
+use serde_json::{Value, json};
 use verin_test_runner::baselines::UpdateMode;
 use verin_test_runner::classification::{
     ContentionEstimate, Finding, Policy, classify_test, contention_factor, estimate_contention,
@@ -15,7 +16,6 @@ use verin_test_runner::classification::{
 use verin_test_runner::measurement::{Metrics, Observation, Tier};
 use verin_test_runner::report::{describe, thousands};
 use verin_test_runner::{calibration, environment};
-use serde_json::{Value, json};
 
 use crate::definitions::{self, Definitions, Workload};
 use crate::measurement::{self, Aggregate, ChildRun};

@@ -4,9 +4,9 @@
 
 use std::sync::Arc;
 
-use verin::{Error, ErrorKind, InterruptKind, Workspace};
 use pyo3::prelude::*;
 use pyo3::sync::PyOnceLock;
+use verin::{Error, ErrorKind, InterruptKind, Workspace};
 
 use crate::classes::{self, Kind};
 use crate::workspaces;
