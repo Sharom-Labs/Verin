@@ -1,4 +1,4 @@
-//! The `root_isolation` certificate. Only the extracted real path proves it.
+//! The `root_isolation` certificate, with Sturm intervals or contractive rectangles.
 //!
 //! Payload (format version 1, see `cedar-algebraic-numbers`'
 //! `certificates`): `[p, selection, tuple(values...), order, factor...]`.
@@ -8,7 +8,7 @@
 //!    the roots of `p` are the roots of the `q`, each of multiplicity `m`.
 //! 2. Each box holds exactly one root of its `q` (Sturm's count on a real
 //!    interval whose ends are not roots, an exact rational root, or a
-//!    winding count of one on a box off the real axis).
+//!    contraction on a box off the real axis).
 //! 3. Consecutive roots in `order` are in strict root order by their
 //!    boxes alone (separated real ranges, or a conjugate pair), so the
 //!    `Σ deg q` entries are distinct: every root of every `q` appears once,
@@ -21,7 +21,7 @@
 
 use cedar_arithmetic::{Integer, Rational};
 use cedar_kernel::{BuiltinFunction, Ctx, Error, ErrorKind, EvidenceLevel, Expr, IdMap, NodeView};
-use cedar_polynomials::{ComplexBox as RationalBox, IntegerPolynomial};
+use cedar_polynomials::{ComplexBox as RationalBox, IntegerPolynomial, RootLocation};
 
 use super::super::evaluate::{Evaluation, Evaluator};
 use super::internal;
@@ -97,18 +97,19 @@ fn check(ctx: &Ctx<'_>, payload: &[Expr]) -> Result<Option<Checked>, Error> {
         }
         next[factor] += 1;
     }
+    let factors = parsed
+        .iter()
+        .map(|f| (&f.polynomial, f.multiplicity))
+        .collect::<Vec<_>>();
     let proved = if order.iter().all(|&(f, i)| is_real(&parsed[f].boxes[i])) {
-        let factors = parsed
-            .iter()
-            .map(|f| (&f.polynomial, f.multiplicity))
-            .collect::<Vec<_>>();
         let rows = order
             .iter()
             .map(|&(f, i)| (&parsed[f].polynomial, interval(&parsed[f].boxes[i])))
             .collect();
         super::real::check(ctx, &polynomial, &factors, rows)?
     } else {
-        false
+        super::real::distinct_count(ctx, &polynomial, &factors)? == Some(order.len())
+            && complex_layout(ctx, &parsed, &order)?
     };
     if !proved {
         // Legacy diagnostics may reject malformed payloads but never
@@ -207,7 +208,11 @@ fn check(ctx: &Ctx<'_>, payload: &[Expr]) -> Result<Option<Checked>, Error> {
             }
             let f = &parsed[factor];
             if matches!(ctx.view(value)?,NodeView::Call{function,arguments:&[l,k]} if Some(function)==ctx.registry().function("root") && l==f.lambda && small(ctx,k)?==Some(index as i64))
-                || super::tower::identifies(ctx, value, &f.polynomial, &interval(&f.boxes[index]))?
+                || if is_real(&f.boxes[index]) {
+                    super::tower::identifies(ctx, value, &f.polynomial, &interval(&f.boxes[index]))?
+                } else {
+                    super::tower::identifies_complex(ctx, value, &f.polynomial, &f.boxes[index])?
+                }
             {
                 last_proved = Some(key);
                 continue;
@@ -226,6 +231,119 @@ fn check(ctx: &Ctx<'_>, payload: &[Expr]) -> Result<Option<Checked>, Error> {
         EvidenceLevel::Inconclusive
     })))
 }
+// Each factor has exactly its degree many pairwise disjoint original
+// regions. A checked root in a smaller rectangle therefore proves there
+// is exactly one in its original region, not merely one in the subbox.
+fn complex_layout(
+    ctx: &Ctx<'_>,
+    factors: &[Factor],
+    order: &[(usize, usize)],
+) -> Result<bool, Error> {
+    for f in factors {
+        for (i, a) in f.boxes.iter().enumerate() {
+            for b in &f.boxes[..i] {
+                let apart = if is_real(a) && is_real(b) {
+                    // A Sturm interval excludes endpoints. A point is closed.
+                    let (a, b) = if a.real_lower <= b.real_lower {
+                        (a, b)
+                    } else {
+                        (b, a)
+                    };
+                    a.real_upper <= b.real_lower && !(is_point(a) && is_point(b) && a == b)
+                } else {
+                    // Rectangle roots are strictly interior; real roots
+                    // have exactly zero imaginary coordinate.
+                    [
+                        (&a.real_upper, &b.real_lower),
+                        (&b.real_upper, &a.real_lower),
+                        (&a.imaginary_upper, &b.imaginary_lower),
+                        (&b.imaginary_upper, &a.imaginary_lower),
+                    ]
+                    .into_iter()
+                    .any(|(hi, lo)| hi <= lo)
+                };
+                if !apart {
+                    return Ok(false);
+                }
+            }
+            if is_real(a) {
+                if !super::real::singleton(ctx, &f.polynomial, &interval(a))? {
+                    return Ok(false);
+                }
+            } else if !f.boxes[..i].iter().any(|b| a == &b.conjugate())
+                && super::complex::singleton(ctx, &f.polynomial, a)?.is_none()
+            {
+                return Ok(false);
+            }
+        }
+    }
+    for pair in order.windows(2) {
+        let (f, g) = (&factors[pair[0].0], &factors[pair[1].0]);
+        let (a, b) = (&f.boxes[pair[0].1], &g.boxes[pair[1].1]);
+        match before(a, b, pair[0].0 == pair[1].0) {
+            Some(true) => (),
+            None if !is_real(a)
+                && !is_real(b)
+                && super::ties::transition(ctx, &f.polynomial, a, &g.polynomial, b)? => {}
+            _ => return Ok(false),
+        }
+    }
+    Ok(true)
+}
+
+/// Certify an indexed node using *all* boxes of its defining polynomial.
+/// The location chosen by the search carries no evidence of its index.
+pub(super) fn indexed(
+    ctx: &Ctx<'_>,
+    q: &IntegerPolynomial,
+    index: usize,
+) -> Result<Option<RationalBox>, Error> {
+    if q.degree().is_none_or(|n| index >= n) {
+        return Ok(None);
+    }
+    Ok(indexed_layout(ctx, q)?.and_then(|b| b.into_iter().nth(index)))
+}
+
+pub(crate) fn indexed_layout(
+    ctx: &Ctx<'_>,
+    q: &IntegerPolynomial,
+) -> Result<Option<Vec<RationalBox>>, Error> {
+    use crate::checkers::solutions::witness::proposal;
+    if !matches!(q.degree(), Some(1..=48))
+        || super::real::distinct_count(ctx, q, &[(q, 1)])? != q.degree()
+    {
+        return Ok(None);
+    }
+    let Some(areas) = proposal(q.isolate_roots(ctx.run()))? else {
+        return Ok(None);
+    };
+    if q.degree() != Some(areas.len()) {
+        return Ok(None);
+    }
+    let boxes = (0..areas.len())
+        .map(|i| match areas.location(i).unwrap() {
+            RootLocation::Real(a) => RationalBox {
+                real_lower: a.lower,
+                real_upper: a.upper,
+                imaginary_lower: Rational::ZERO,
+                imaginary_upper: Rational::ZERO,
+            },
+            RootLocation::Complex(a) => a,
+        })
+        .collect::<Vec<_>>();
+    let factor = Factor {
+        lambda: ctx.integer(Integer::ZERO)?,
+        polynomial: q.clone(),
+        multiplicity: 1,
+        boxes,
+    };
+    let order: Vec<_> = (0..factor.boxes.len()).map(|i| (0, i)).collect();
+    if !complex_layout(ctx, std::slice::from_ref(&factor), &order)? {
+        return Ok(None);
+    }
+    Ok(Some(factor.boxes))
+}
+
 fn interval(a: &RationalBox) -> Interval {
     Interval {
         lo: a.real_lower.clone(),

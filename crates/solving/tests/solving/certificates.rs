@@ -45,10 +45,12 @@ fn the_quadratic_formula_with_an_all_values_case_has_no_evidence() {
 }
 
 #[test]
-#[ignore = "slow: root values are checked by boxes"]
-fn root_values_are_checked() {
-    let level = evidence(&[], "x^3 - x - 1", "x");
-    assert!(level == EvidenceLevel::NumericallyChecked, "{level:?}");
+#[ignore = "slow: checks the indexed complex boxes as a complete set"]
+fn indexed_roots_are_proved_complete() {
+    assert_eq!(
+        evidence(&[], "x^3 - x - 1", "x"),
+        EvidenceLevel::CedarProved
+    );
 }
 
 #[test]

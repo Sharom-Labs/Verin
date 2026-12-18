@@ -176,7 +176,9 @@ fn complete(
         width: 1,
     }) = solution_trees(ctx, &[x], &args)?
     else {
-        return Ok(None);
+        return Ok((matching_header(ctx, form, header)?
+            && indexed_solution(ctx, form, x, roots, true)?)
+        .then_some(EvidenceLevel::CedarProved));
     };
     let Some(last) = values.pop() else {
         return Ok(None);
@@ -210,15 +212,90 @@ fn complete(
     }
     // The answer header repeats the input (a bare expression is recorded
     // as expression = 0). Never prove a set for a different problem.
+    Ok((matching_header(ctx, form, header)? && proved).then_some(EvidenceLevel::CedarProved))
+}
+
+fn matching_header(ctx: &Ctx<'_>, form: Expr, header: Expr) -> Result<bool, Error> {
     let fields = tuple_items(ctx, header)?;
-    let same = match fields.as_slice() {
+    Ok(match fields.as_slice() {
         [f] if *f == form => true,
         [f] => matches!(ctx.view(*f)?, NodeView::Call { function, arguments: &[l,r] }
             if function == BuiltinFunction::Equal.id() && l == form
                 && matches!(ctx.view(r)?,NodeView::Integer(z) if z.is_zero())),
         _ => false,
+    })
+}
+
+// Use exact isolation of one common defining polynomial. `count` checks
+// the input residual is that polynomial, including its domain. Indices
+// must be in range, and an exhaustive answer cannot reuse an index.
+fn indexed_solution(
+    ctx: &Ctx<'_>,
+    form: Expr,
+    x: Expr,
+    members: &[Expr],
+    exhaustive: bool,
+) -> Result<bool, Error> {
+    let mut polynomial = None;
+    let mut indices = Vec::with_capacity(members.len());
+    for &e in members {
+        let NodeView::Call {
+            function,
+            arguments: &[lambda, k],
+        } = ctx.view(e)?
+        else {
+            return Ok(false);
+        };
+        if Some(function) != ctx.registry().function("root") {
+            return Ok(false);
+        }
+        if polynomial.is_some_and(|p| p != lambda) {
+            return Ok(false);
+        }
+        polynomial = Some(lambda);
+        let NodeView::Integer(k) = ctx.view(k)? else {
+            return Ok(false);
+        };
+        let Some(index) = k.to_i64().and_then(|i| usize::try_from(i).ok()) else {
+            return Ok(false);
+        };
+        if indices.contains(&index) {
+            return Ok(false);
+        }
+        indices.push(index);
+    }
+    let Some(lambda) = polynomial else {
+        return Ok(false);
     };
-    Ok((same && proved).then_some(EvidenceLevel::CedarProved))
+    let Some(q) = super::roots::reading::read_lambda(ctx, lambda)? else {
+        return Ok(false);
+    };
+    let Some(n @ 1..=48) = q.degree() else {
+        return Ok(false);
+    };
+    if indices.iter().any(|&k| k >= n) || exhaustive && indices.len() != n {
+        return Ok(false);
+    }
+    let Some(SolutionTrees {
+        mut values,
+        mut literals,
+        width: 1,
+    }) = solution_trees(ctx, &[x], &[form])?
+    else {
+        return Ok(false);
+    };
+    let Some(e) = values.pop() else {
+        return Ok(false);
+    };
+    let e = difference(e, &mut literals);
+    let q_rat = cedar_polynomials::RationalPolynomial::from_integer_polynomial(&q);
+    let Some(w) = witness::proposal(witness::bezout(q_rat, &mut literals, ctx.run()))? else {
+        return Ok(false);
+    };
+    if attempt(core::count(e, &w, &literals, ctx.run()))? != Some(n) {
+        return Ok(false);
+    }
+    Ok(super::roots::indexed_layout(ctx, &q)?.is_some())
 }
 
 fn verified_member(
@@ -228,6 +305,11 @@ fn verified_member(
     vars: &[Expr],
     values: &[Expr],
 ) -> Result<bool, Error> {
+    if let [x] = vars
+        && indexed_solution(ctx, form, *x, values, false)?
+    {
+        return Ok(true);
+    }
     let mut args = values.to_vec();
     args.push(form);
     let conjuncts = match ctx.view(condition)? {

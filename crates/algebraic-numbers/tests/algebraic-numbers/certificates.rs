@@ -1,4 +1,4 @@
-//! Real certificates prove isolation; complex boxes need separate Lean replay.
+//! Exact root certificates with Sturm intervals and complex rectangles.
 
 use crate::engine::*;
 use cedar_checking::{RecordedStep, check_certificate, record};
@@ -78,10 +78,10 @@ fn all_roots_level(polynomial: &'static str, ties: bool) -> EvidenceLevel {
 }
 
 #[test]
-fn complex_nodes_need_replay() {
+fn complex_nodes_are_proved() {
     assert_eq!(
         all_roots_level("x^3 - x - 1", false),
-        EvidenceLevel::Inconclusive
+        EvidenceLevel::CedarProved
     );
 }
 
@@ -95,7 +95,7 @@ fn radicals_are_proved() {
 }
 
 #[test]
-fn real_selection_with_complex_boxes_needs_replay() {
+fn real_selection_with_complex_multiplicities_is_proved() {
     let level = certificate_level(
         false,
         |ctx| {
@@ -106,12 +106,12 @@ fn real_selection_with_complex_boxes_needs_replay() {
         },
         |_, _| Ok(()),
     );
-    assert_eq!(level, EvidenceLevel::Inconclusive);
+    assert_eq!(level, EvidenceLevel::CedarProved);
 }
 
 #[test]
 #[ignore = "slow: about 1 ms of certificate checking (budget is 1 ms)"]
-fn an_indexed_complex_root_needs_replay() {
+fn an_indexed_complex_root_is_proved() {
     let level = certificate_level(
         false,
         |ctx| {
@@ -120,16 +120,16 @@ fn an_indexed_complex_root_needs_replay() {
         },
         |_, _| Ok(()),
     );
-    assert_eq!(level, EvidenceLevel::Inconclusive);
+    assert_eq!(level, EvidenceLevel::CedarProved);
 }
 
 #[test]
 #[ignore = "slow: about 1.1 ms in debug builds"]
-fn equal_real_parts_of_different_pairs_need_replay() {
+fn equal_real_parts_of_different_pairs_are_ordered() {
     // ±ⅈ and ±2ⅈ: boxes cannot order ⅈ before -2ⅈ.
     assert_eq!(
         all_roots_level("(x^2 + 1)*(x^2 + 4)", true),
-        EvidenceLevel::Inconclusive
+        EvidenceLevel::CedarProved
     );
 }
 
@@ -159,11 +159,11 @@ fn a_swapped_value_fails() {
 
 #[test]
 #[ignore = "slow: four conjugate pairs sharing irrational real parts"]
-fn irrational_projections_need_replay() {
+fn irrational_projections_are_ordered() {
     // ±√2 ± i and ±√2 ± i√2. The tie is between different quartics.
     assert_eq!(
         all_roots_level("x^8-2*x^6+25*x^4-32*x^2+144", true),
-        EvidenceLevel::Inconclusive
+        EvidenceLevel::CedarProved
     );
 }
 
