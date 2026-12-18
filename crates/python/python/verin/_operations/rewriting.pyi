@@ -20,6 +20,9 @@ EXPRESSION_METHODS: tuple[type, ...] = (RewritingMethods,)
 CONDITION_METHODS: tuple[type, ...] = ()
 
 
+def hold(expression: Expression) -> Expression: ...
+
+
 def pattern_variable(name: str, *, domain: Expression | None = None, matches: Expression | None = None, default: Expression | None = None) -> Expression: ...
 
 
