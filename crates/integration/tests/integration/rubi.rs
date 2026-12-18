@@ -567,3 +567,23 @@ fn an_integer_recurrence_does_not_certify_a_fractional_match() {
     assert!(answer.starts_with("integral("), "{answer} {cites:?}");
     assert!(!cites.iter().any(|c| c.starts_with("Cedar.Rules.Rubi.")));
 }
+
+#[test]
+#[ignore = "slow: exercises Rubi chain search on a worker stack"]
+fn a_deep_reduction_returns_on_a_worker_stack() {
+    std::thread::Builder::new()
+        .stack_size(2 * 1024 * 1024)
+        .spawn(|| {
+            with_plain_ctx(|ctx| {
+                declare(ctx, REAL);
+                let input = parse(ctx, "(1+b*log(a*x))^60");
+                // An unevaluated remainder is allowed; exhausting the worker
+                // stack before returning either answer is not.
+                integrate_with(ctx, input, "x", "rubi")?;
+                Ok(())
+            });
+        })
+        .unwrap()
+        .join()
+        .unwrap();
+}
