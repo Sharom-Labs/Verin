@@ -137,6 +137,16 @@ def test_stopped_factor_prints_and_round_trips_as_an_inert_invocation(power, cap
         assert stopped.evaluate() == source.factor()
 
 
+def test_the_scoped_timeout_prints_a_reason_before_the_factor_call(capsys):
+    x = Expression.parse("x")
+    polynomial = x**40 - 1
+    with settings(time_limit=0.000001):
+        stopped = polynomial.factor()
+    stopped.print()
+    assert capsys.readouterr().out == 'incomplete("time limit", factor(x⁴⁰ - 1))\n'
+    assert_time_limit(stopped)
+
+
 def test_stopped_integration_formats_the_method_as_text_not_an_integer():
     x = Expression.parse("x")
     source = Expression.parse("exp(x^2)")

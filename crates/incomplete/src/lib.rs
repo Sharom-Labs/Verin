@@ -191,7 +191,11 @@ pub fn read_text(ctx: &Ctx<'_>, e: Expr) -> Result<Option<String>, Error> {
     else {
         return Ok(None);
     };
-    if Some(function) != ctx.registry().function(TEXT) {
+    if !ctx
+        .registry()
+        .function_descriptor(function)
+        .is_some_and(|head| head.name == TEXT)
+    {
         return Ok(None);
     }
     unpack_text(ctx, *number)
@@ -348,7 +352,17 @@ pub fn publish_partial(
     if ctx.registry().function(CALL).is_none() {
         return error;
     }
-    let run = verin_execution::Run::unlimited().within(std::time::Duration::from_millis(1));
+    let limits = verin_execution::Limits {
+        time_limit: Some(std::time::Duration::from_millis(1)),
+        ..*ctx.run().limits()
+    };
+    let run = verin_execution::Run::new(
+        limits,
+        verin_execution::Clock::system(),
+        verin_execution::CancelToken::new(),
+        ctx.run().engine_memory().clone(),
+        1,
+    );
     match ctx
         .workspace()
         .run(ctx.settings().clone(), &run, |ctx| finish(ctx, reason))
