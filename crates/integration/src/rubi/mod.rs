@@ -248,6 +248,8 @@ pub(crate) struct Citation {
 
 pub(crate) struct ReplayStep {
     pub rule: usize,
+    pub fractional: bool,
+    pub nonzero: Vec<Expr>,
     pub integrand: Expr,
     pub result: Expr,
     pub bindings: Vec<Expr>,
@@ -990,11 +992,19 @@ impl<'i, 'c, 'w> Rubi<'i, 'c, 'w> {
         }
         if ctx.recording() {
             let replay = (|| {
-                if fractional || self.domain != Domain::Real || !nonzero.is_empty() {
+                if self.domain != Domain::Real {
                     return None;
                 }
                 Some(Rc::new(ReplayStep {
                     rule: cedar_osr::data::integration_position(&rule.rule.id)?,
+                    fractional,
+                    nonzero: self
+                        .nonzero
+                        .borrow()
+                        .iter()
+                        .chain(&nonzero)
+                        .copied()
+                        .collect(),
                     integrand: f,
                     result: answer,
                     bindings: bindings.iter().copied().collect::<Option<Vec<_>>>()?,
