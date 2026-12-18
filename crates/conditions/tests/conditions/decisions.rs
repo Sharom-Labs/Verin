@@ -1,0 +1,143 @@
+//! Public decision contracts, including both directions of a decided claim.
+use crate::support::*;
+use verin_api::{AssumeOptions, ConditionsOperations, LazyCalls};
+use verin_kernel::{BuiltinFunction as F, Truth};
+
+#[test]
+fn witnesses_obey_all_guards_and_the_declared_domain() {
+    with_ctx(|ctx| {
+        let n = member(ctx, "n", "Naturals");
+        let zero = int(ctx, 0);
+        let positive = relation(ctx, F::Greater, n, zero);
+        assert_eq!(ctx.always(positive, Default::default())?, Truth::False);
+        assert_eq!(ctx.sometimes(positive, Default::default())?, Truth::True);
+        let domain = relation(ctx, F::NotEqual, n, zero);
+        let restricted = assume(ctx, positive, domain)?;
+        assert_eq!(ctx.always(restricted, Default::default())?, Truth::True);
+        assert_eq!(
+            ctx.allows(
+                quotient(ctx, n)?,
+                relation(ctx, F::Equal, n, zero),
+                Default::default()
+            )?,
+            Truth::False
+        );
+        Ok(())
+    });
+}
+
+#[test]
+fn incompatible_bounds_exclude_points_but_do_not_invent_them() {
+    with_ctx(|ctx| {
+        let x = member(ctx, "x", "Reals");
+        let above = relation(ctx, F::Greater, x, int(ctx, 5));
+        let below = relation(ctx, F::LessOrEqual, x, int(ctx, 4));
+        let impossible = ctx.construct_builtin(F::And, &[above, below])?;
+        assert_eq!(ctx.sometimes(impossible, Default::default())?, Truth::False);
+        let value = assume(ctx, x, above)?;
+        assert_eq!(ctx.allows(value, below, Default::default())?, Truth::False);
+        assert!(is_undefined(assume(ctx, value, below)));
+        Ok(())
+    });
+}
+
+#[test]
+fn refinement_is_local_even_when_an_older_fact_would_enable_a_rewrite() {
+    with_ctx(|ctx| {
+        let (x, y) = (symbol(ctx, "x"), symbol(ctx, "y"));
+        let root = root_of_square(ctx, y)?;
+        let earlier = relation(ctx, F::Less, y, int(ctx, 0));
+        let constrained = assume(ctx, ctx.add(x, root)?, earlier)?;
+        let later = relation(ctx, F::Equal, x, int(ctx, 3));
+        let pending = ctx
+            .lazy()
+            .assume(constrained, later, AssumeOptions { refine: true })?;
+        let (value, guards) = parts(ctx, ctx.force(pending)?);
+        assert_eq!(value, ctx.add(int(ctx, 3), root)?);
+        assert!(guards.contains(&earlier) && guards.contains(&later));
+        assert_eq!(root_of_square(ctx, y)?, root);
+        Ok(())
+    });
+}
+
+// The domain is finite. Independent integer enumeration checks universal
+// answers *and* every existential/counterexample claim, not just true ones.
+#[test]
+#[ignore = "slow: exhaustive integer-domain property"]
+fn decisions_agree_with_complete_sampling_on_guarded_integer_domains() {
+    with_ctx(|ctx| {
+        let x = member(ctx, "x", "Integers");
+        let mut witnessed = [false; 2];
+        for lo in -3..=0 {
+            for hi in 0..=3 {
+                let domain = ctx.construct_builtin(
+                    F::And,
+                    &[
+                        relation(ctx, F::GreaterOrEqual, x, int(ctx, lo)),
+                        relation(ctx, F::LessOrEqual, x, int(ctx, hi)),
+                    ],
+                )?;
+                for a in -2..=2 {
+                    let affine = ctx.add(ctx.multiply(int(ctx, a), x)?, int(ctx, 1))?;
+                    for b in -3..=3 {
+                        let test =
+                            assume(ctx, relation(ctx, F::Greater, affine, int(ctx, b)), domain)?;
+                        let samples = (lo..=hi).map(|n| a * n + 1 > b);
+                        for (i, (answer, expected)) in [
+                            (
+                                ctx.always(test, Default::default())?,
+                                samples.clone().all(|v| v),
+                            ),
+                            (
+                                ctx.sometimes(test, Default::default())?,
+                                samples.clone().any(|v| v),
+                            ),
+                        ]
+                        .into_iter()
+                        .enumerate()
+                        {
+                            if answer != Truth::Unknown {
+                                witnessed[i] = true;
+                                assert_eq!(
+                                    answer == Truth::True,
+                                    expected,
+                                    "{lo}..={hi}, {a}x + 1 > {b}"
+                                );
+                            }
+                        }
+                    }
+                }
+            }
+        }
+        assert!(witnessed.into_iter().all(|v| v));
+        Ok(())
+    });
+}
+
+#[test]
+#[ignore = "slow: all pairs of shared subexpressions and scoped replacements"]
+fn assumptions_never_change_an_unrelated_target() {
+    with_ctx(|ctx| {
+        let symbols: Vec<_> = (0..8).map(|i| symbol(ctx, &format!("x{i}"))).collect();
+        for &x in &symbols {
+            for &y in &symbols {
+                if x == y {
+                    continue;
+                }
+                let root = root_of_square(ctx, y)?;
+                for k in -3..=3 {
+                    let c = relation(ctx, F::Equal, x, int(ctx, k));
+                    let value = ctx.add(x, root)?;
+                    let restricted = ctx.assume(value, c, AssumeOptions { refine: true })?;
+                    assert_eq!(
+                        parts(ctx, restricted),
+                        (ctx.add(int(ctx, k), root)?, vec![c])
+                    );
+                    assert_eq!(ctx.add(x, root_of_square(ctx, y)?)?, value);
+                    assert_eq!(ctx.always(c, Default::default())?, Truth::False);
+                }
+            }
+        }
+        Ok(())
+    });
+}

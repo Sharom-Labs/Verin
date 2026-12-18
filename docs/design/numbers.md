@@ -34,6 +34,28 @@ such as `exp(0)` are recognized first.
 - `PrecisionNotReached` (formerly `NotCertified`) is raised when the requested
   guaranteed digits can't be reached.
 
+### Numeric stack as built
+
+- `exact("0.1")` reads signed base-ten integers and fixed-point decimals
+  straight into exact rationals. Bare decimals are still not expression
+  syntax; a Python `float` is not an exact literal.
+- `Float(value, bits=…)` (or `digits=…`) stores a binary dyadic and its
+  precision. Explicit `digits` selects $\lceil n\log_2(10)\rceil$ bits.
+  Arithmetic on rounded operands uses the active precision and rounding.
+  Exact operands are not first rounded
+  to that precision. A closed elementary call refines its guaranteed
+  enclosure until both endpoints round to the same value, or declines.
+- `value.numeric(bits=…)` (or `digits=…`) returns an `Approximation` of
+  a closed real value. Its `.enclosure` is a closed `Interval` with exact
+  endpoints. For an exact value the endpoints coincide. Otherwise the
+  engine requires both endpoints to round to the same requested number of
+  significant digits or bits in nearest-even mode, irrespective of the
+  caller's rounding setting. Unresolved values (including free symbols and
+  undefined functions) fail with `PrecisionNotReached`, not a sample.
+- All four entry points share the Rust/Python/C operation table. Neither
+  rounded nor guaranteed results are promoted to formal evidence.
+  One-line and Python code forms include the precision explicitly.
+
 ## Infinities
 
 `infinity`, `-infinity`, and `complex_infinity` are `InfiniteValue`s, not

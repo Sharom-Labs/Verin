@@ -33,13 +33,21 @@ pub(super) fn table(operations: &[&Operation]) -> String {
 fn parameter_type(kind: Type) -> String {
     let prefix = "crate::ParameterType::";
     match kind {
-        Type::Expression | Type::Operator | Type::OffsetScale | Type::QuantityKind => {
+        Type::Expression
+        | Type::Operator
+        | Type::Float
+        | Type::Approximation
+        | Type::OffsetScale
+        | Type::QuantityKind => {
             format!("{prefix}Expression")
         }
         Type::Condition => format!("{prefix}Condition"),
         Type::Bool => format!("{prefix}Bool"),
         Type::Truth => format!("{prefix}Truth"),
         Type::Integer => format!("{prefix}Integer"),
+        Type::Report => unreachable!("report parameters are rejected by validation"),
+        Type::Cost => format!("{prefix}Cost"),
+        Type::Budget => format!("{prefix}Budget"),
         Type::Text => format!("{prefix}Text"),
         Type::UnitTarget => format!("{prefix}UnitTarget"),
         Type::Certificate => format!("{prefix}Certificate"),

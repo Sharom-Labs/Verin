@@ -51,6 +51,7 @@ pub(crate) struct Evaluator<'c, 'w> {
     memory: IdMap<Expr, Evaluation>,
     /// The check's seed, from which undefined functions are sampled.
     pub(crate) seed: u128,
+    sample_functions: bool,
 }
 
 /// The precision comparisons of exact values pass along (unused by them).
@@ -74,7 +75,14 @@ impl<'c, 'w> Evaluator<'c, 'w> {
             enclosures: Enclosures::new(ctx),
             memory: IdMap::default(),
             seed,
+            sample_functions: true,
         }
+    }
+
+    /// Closed numeric evaluation must never invent values for undefined functions.
+    pub(crate) fn without_function_samples(mut self) -> Self {
+        self.sample_functions = false;
+        self
     }
 
     /// Seed a fresh evaluator with simultaneous solution values, including
@@ -305,7 +313,35 @@ impl<'c, 'w> Evaluator<'c, 'w> {
                     Some(precision) => classify(self.enclosures.call_constant(hook, e, precision))?,
                     None => Evaluation::Unknown,
                 },
-                None => self.call(function, arguments)?,
+                None => {
+                    let definition = self
+                        .ctx
+                        .registry()
+                        .property_key("elementary_definition")
+                        .and_then(|key| self.ctx.property(function, key));
+                    if let Some(verin_kernel::PropertyValue::Native(define)) = definition {
+                        let args: Vec<_> = arguments
+                            .iter()
+                            .copied()
+                            .map(verin_kernel::Value::Expr)
+                            .collect();
+                        match define(self.ctx, &args) {
+                            Ok(verin_kernel::Value::Expr(value)) => self.value(value)?,
+                            Err(error)
+                                if matches!(
+                                    error.kind,
+                                    verin_kernel::ErrorKind::Undefined { .. }
+                                ) =>
+                            {
+                                Evaluation::Undefined
+                            }
+                            Err(error) => return Err(error),
+                            _ => Evaluation::Unknown,
+                        }
+                    } else {
+                        self.call(function, arguments)?
+                    }
+                }
             },
             NodeView::Guarded { value, conditions } => match self.all(conditions)? {
                 Truth::True => self.value(value)?,
@@ -320,6 +356,9 @@ impl<'c, 'w> Evaluator<'c, 'w> {
     /// A call of an undefined function: its sampled polynomial at the
     /// arguments' values.
     fn application(&mut self, head: Expr, arguments: &[Expr]) -> Result<Evaluation, Error> {
+        if !self.sample_functions {
+            return Ok(Evaluation::Unknown);
+        }
         let Some(sampled) = sample(self.ctx, self.seed, head, arguments.len())? else {
             return Ok(Evaluation::Unknown);
         };

@@ -13,7 +13,9 @@
 
 mod boxes;
 mod closed;
+mod closed_numeric;
 mod compare;
+pub use closed_numeric::{RealEvaluation, evaluate_real};
 pub mod derivatives;
 mod enclosures;
 mod evaluate;
@@ -208,7 +210,10 @@ fn check_simplify(ctx: &Ctx<'_>, inputs: &[Value], output: &Value) -> Result<Evi
 /// `assume(expression, condition) = result`: equal where `expression` is
 /// defined and `condition` holds, and undefined where `condition` fails.
 fn check_assume(ctx: &Ctx<'_>, inputs: &[Value], output: &Value) -> Result<EvidenceLevel, Error> {
-    let [Value::Expr(expression), Value::Expr(condition)] = inputs else {
+    let [Value::Expr(expression), Value::Expr(condition), tail @ ..] = inputs else {
+        return Ok(EvidenceLevel::Unsupported);
+    };
+    if !matches!(tail, [] | [Value::Bool(_)]) {
         return Ok(EvidenceLevel::Unsupported);
     };
     let Value::Expr(result) = output else {

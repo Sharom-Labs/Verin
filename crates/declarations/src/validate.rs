@@ -99,6 +99,11 @@ fn check_operation(operation: &Operation, report: &mut impl FnMut(String)) {
                 report("static methods live on an expression class".to_owned());
             }
         }
+        CallStyle::Constructor { on } => {
+            if !on.is_expression() || operation.result != on {
+                report("a constructor must return an instance of its class".to_owned());
+            }
+        }
         CallStyle::Function => {}
     }
 
@@ -180,6 +185,9 @@ fn check_parameter(parameter: &Parameter, report: &mut impl FnMut(String)) {
 
 fn check_type(kind: Type, is_result: bool, report: &mut impl FnMut(String)) {
     match kind {
+        Type::Report if !is_result => report("a report is only a result type".to_owned()),
+        Type::Cost if is_result => report("a cost is only a parameter type".to_owned()),
+        Type::Budget if is_result => report("a budget is only a parameter type".to_owned()),
         Type::UnitTarget if is_result => {
             report("a unit target is only a parameter type".to_owned())
         }

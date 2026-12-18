@@ -13,6 +13,7 @@
 //! 4. All conjuncts are attached to the result as guards: the facts hold
 //!    only where they do.
 
+mod decision;
 mod facts;
 mod implied;
 mod rebuild;
@@ -27,24 +28,28 @@ use implied::implications;
 use rebuild::Rebuild;
 
 pub(crate) fn register(builder: &mut RegistryBuilder) -> Result<(), RegistrationError> {
+    decision::register(builder)?;
     builder.operation("assume", operation)
 }
 
 fn operation(ctx: &Ctx<'_>, arguments: &[Value]) -> Result<Value, Error> {
     match arguments {
-        [Value::Expr(expression), Value::Expr(condition)] => {
-            assume(ctx, *expression, *condition).map(Value::Expr)
+        [Value::Expr(expression), Value::Expr(condition), tail @ ..]
+            if matches!(tail, [] | [Value::Bool(_)]) =>
+        {
+            let refine = matches!(tail, [Value::Bool(true)]);
+            assume(ctx, ctx.force(*expression)?, ctx.force(*condition)?, refine).map(Value::Expr)
         }
         _ => Err(Error::new(
             ErrorKind::InvalidArgument {
                 parameter: "condition".into(),
             },
-            "assume takes an expression and a condition",
+            "assume takes an expression and a condition such as x.equal_to(0), not a boolean; refine must be a boolean",
         )),
     }
 }
 
-fn assume(ctx: &Ctx<'_>, expression: Expr, condition: Expr) -> Result<Expr, Error> {
+fn assume(ctx: &Ctx<'_>, expression: Expr, condition: Expr, refine: bool) -> Result<Expr, Error> {
     let mut guards = Vec::new();
     let value = strip(ctx, expression, &mut guards)?;
     // Guards floated out of the new condition are themselves new premises.
@@ -60,12 +65,28 @@ fn assume(ctx: &Ctx<'_>, expression: Expr, condition: Expr) -> Result<Expr, Erro
     let stored = |e: Expr| ctx.facts(e).map(|facts| Known::of(&facts).closed());
     let mut kept = Vec::with_capacity(new.len());
     for conjunct in new {
-        if !proved(ctx, conjunct, &stored)? {
-            kept.push(conjunct);
+        if proved(ctx, conjunct, &stored)? {
+            continue;
         }
+        // Comparisons to zero are read exactly by the implication pass
+        // below. Do not build an auxiliary difference or record its steps.
+        if !sign_test(ctx, conjunct)? {
+            match verin_core_functions::decide(ctx, conjunct)? {
+                verin_kernel::Truth::False => return Err(contradiction(conjunct)),
+                verin_kernel::Truth::True if total_truth(ctx, conjunct, &stored)? => continue,
+                _ => {}
+            }
+        }
+        kept.push(conjunct);
     }
     if kept.is_empty() {
         return Ok(expression);
+    }
+    if guards.is_empty() {
+        if decision::incompatible(ctx, &kept)? {
+            return Err(contradiction(condition));
+        }
+        return rebuild_under(ctx, value, &kept, &kept, refine);
     }
     // Old guards the new conditions prove are dropped, as `x != 0` once
     // `x > 0` is attached: only the new conditions (which all stay) serve as
@@ -88,24 +109,94 @@ fn assume(ctx: &Ctx<'_>, expression: Expr, condition: Expr) -> Result<Expr, Erro
         }
     }
     all.extend_from_slice(&kept);
+    if decision::incompatible(ctx, &all)? {
+        return Err(contradiction(condition));
+    }
+    rebuild_under(ctx, value, &all, &kept, refine)
+}
+
+/// The canonical guard list is also the immutable work list. Unlike a
+/// mutable dirty bit, it survives sharing, serialization and cache replay.
+#[doc(hidden)]
+pub fn refine_guarded(ctx: &Ctx<'_>, e: Expr) -> Result<Expr, Error> {
+    let NodeView::Guarded { value, conditions } = ctx.view(e)? else {
+        return Ok(e);
+    };
+    let mut parts = Vec::new();
+    for &g in conditions {
+        conjuncts(ctx, g, &mut parts)?;
+    }
+    if parts.is_empty() {
+        return Ok(e);
+    }
+    rebuild_under(ctx, value, &parts, &parts, true)
+}
+
+fn rebuild_under(
+    ctx: &Ctx<'_>,
+    value: Expr,
+    all: &[Expr],
+    kept: &[Expr],
+    refine: bool,
+) -> Result<Expr, Error> {
     let mut assumed = Vec::new();
-    for (key, known) in implied_facts(ctx, &all, &kept)? {
+    for (key, known) in implied_facts(ctx, all, kept)? {
         // Only expressions whose facts grew need the scoped view.
-        if known != stored(key)? {
+        if known != Known::of(&*ctx.facts(key)?).closed() {
             assumed.push((key, known));
         }
     }
-    let rebuilt = if assumed.is_empty() {
-        value
+    // A newly attached fact must not opt earlier, unrelated restrictions
+    // in to heavy refinement. Older premises supply context, not targets.
+    let mut keys: IdSet<Expr> = if refine && kept.len() != all.len() {
+        implied_facts(ctx, kept, kept)?
+            .into_iter()
+            .map(|(key, _)| key)
+            .collect()
     } else {
-        let keys: IdSet<Expr> = assumed.iter().map(|(key, _)| *key).collect();
-        let entries: Vec<_> = assumed
-            .iter()
-            .map(|(key, known)| (*key, known.to_facts()))
-            .collect();
-        ctx.with_assumed_facts(&entries, |ctx| Rebuild::new(&keys).run(ctx, value))?
+        assumed.iter().map(|(key, _)| *key).collect()
     };
-    ctx.guarded(rebuilt, &all)
+    let mut replacements = verin_kernel::IdMap::default();
+    if refine {
+        for &part in kept {
+            ctx.check()?;
+            if let NodeView::Call {
+                function,
+                arguments: [a, b],
+            } = ctx.view(part)?
+                && function == BuiltinFunction::Equal.id()
+            {
+                for (key, literal) in [(*a, *b), (*b, *a)] {
+                    if matches!(
+                        ctx.view(literal)?,
+                        NodeView::Integer(_) | NodeView::Rational(_)
+                    ) && match ctx.view(key)? {
+                        NodeView::Symbol(_) => true,
+                        NodeView::Call { function, .. } => ctx
+                            .registry()
+                            .function_descriptor(function)
+                            .is_some_and(|f| !f.properties.holds_arguments),
+                        _ => false,
+                    } && ctx.facts(key)?.is_finite_scalar()
+                    {
+                        keys.insert(key);
+                        replacements.insert(key, literal);
+                    }
+                }
+            }
+        }
+    }
+    if keys.is_empty() {
+        return ctx.guarded(value, all);
+    }
+    let entries: Vec<_> = assumed
+        .iter()
+        .map(|(key, known)| (*key, known.to_facts()))
+        .collect();
+    let rebuilt = ctx.with_assumed_facts(&entries, |ctx| {
+        Rebuild::new(&keys, refine, replacements).run(ctx, value)
+    })?;
+    ctx.guarded(rebuilt, all)
 }
 
 /// The value inside a guard, adding the guard's conditions to `guards`.
@@ -122,16 +213,36 @@ fn strip(ctx: &Ctx<'_>, e: Expr, guards: &mut Vec<Expr>) -> Result<Expr, Error> 
 /// A number is not a condition: usually a value was passed where a
 /// relation such as `x.equal_to(0)` was meant.
 fn check_condition(ctx: &Ctx<'_>, condition: Expr) -> Result<(), Error> {
-    let facts = ctx.facts(condition)?;
-    if facts.domain.standard.0 != 0 || facts.bits.contains(verin_kernel::FactBits::SCALAR) {
-        return Err(Error::new(
-            ErrorKind::InvalidArgument {
-                parameter: "condition".into(),
-            },
-            "assume needs a condition, such as x.equal_to(0) or x >= 0, but was given a number",
-        ));
+    use BuiltinFunction as F;
+    if let NodeView::Call { function, .. } = ctx.view(condition)?
+        && [
+            F::Equal,
+            F::NotEqual,
+            F::Less,
+            F::LessOrEqual,
+            F::Greater,
+            F::GreaterOrEqual,
+            F::Element,
+            F::And,
+            F::Or,
+            F::Not,
+            F::Implies,
+            F::ForAll,
+            F::Exists,
+            F::True,
+            F::False,
+        ]
+        .iter()
+        .any(|f| f.id() == function)
+    {
+        return Ok(());
     }
-    Ok(())
+    Err(Error::new(
+        ErrorKind::InvalidArgument {
+            parameter: "condition".into(),
+        },
+        "expected a condition such as x.equal_to(0) or x >= 0, not a number or boolean",
+    ))
 }
 
 /// Splits nested `and`s; drops `true`; `false` raises.
@@ -156,6 +267,65 @@ fn conjuncts(ctx: &Ctx<'_>, condition: Expr, out: &mut Vec<Expr>) -> Result<(), 
     }
     out.push(condition);
     Ok(())
+}
+
+fn sign_test(ctx: &Ctx<'_>, part: Expr) -> Result<bool, Error> {
+    let NodeView::Call {
+        function,
+        arguments: [a, b],
+    } = ctx.view(part)?
+    else {
+        return Ok(false);
+    };
+    use BuiltinFunction as F;
+    Ok([
+        F::Equal,
+        F::NotEqual,
+        F::Less,
+        F::LessOrEqual,
+        F::Greater,
+        F::GreaterOrEqual,
+    ]
+    .iter()
+    .any(|f| f.id() == function)
+        && [a, b]
+            .iter()
+            .any(|e| matches!(ctx.view(**e),Ok(NodeView::Integer(n)) if n.is_zero())))
+}
+
+/// A decision is relative to defined inputs. Only erase a guard when
+/// its operands are independently known to be defined everywhere.
+fn total_truth(
+    ctx: &Ctx<'_>,
+    part: Expr,
+    stored: &dyn Fn(Expr) -> Result<Known, Error>,
+) -> Result<bool, Error> {
+    let NodeView::Call {
+        function,
+        arguments,
+    } = ctx.view(part)?
+    else {
+        return Ok(false);
+    };
+    use BuiltinFunction as F;
+    let operands = if function == F::Element.id() {
+        &arguments[..1]
+    } else if [
+        F::Equal,
+        F::NotEqual,
+        F::Less,
+        F::LessOrEqual,
+        F::Greater,
+        F::GreaterOrEqual,
+    ]
+    .iter()
+    .any(|f| f.id() == function)
+    {
+        arguments
+    } else {
+        return Ok(false);
+    };
+    defined(ctx, operands, stored)
 }
 
 /// Whether `facts` prove `condition`: an exact reading of it that the facts
@@ -245,6 +415,7 @@ fn implied_facts(
     for _ in 0..3 {
         let mut changed = false;
         for &condition in conditions {
+            ctx.check()?;
             let current = |e: Expr| -> Result<Known, Error> {
                 let stored = Known::of(&*ctx.facts(e)?);
                 Ok(match table.iter().find(|(key, _)| *key == e) {

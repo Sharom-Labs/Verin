@@ -8,6 +8,16 @@ pub mod infinite;
 mod multiply;
 mod piecewise;
 mod power;
+mod rounded;
+
+#[doc(hidden)]
+#[doc(hidden)]
+pub use rounded::arithmetic as rounded_arithmetic;
+pub use rounded::function as rounded_function;
+
+// Shared sufficient test, not an existential or universal quantifier.
+#[doc(hidden)]
+pub use piecewise::decide;
 
 use verin_kernel::{
     BuiltinFunction, Commutativity, Decorations, Error, Expr, FunctionDescriptor,

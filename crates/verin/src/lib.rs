@@ -23,6 +23,8 @@ pub use verin_execution::{
     CancelToken, Clock, EngineMemory, Interrupt, InterruptKind, Limits, Run,
 };
 pub use verin_kernel::*;
+#[doc(hidden)]
+pub use verin_numeric::{APPROXIMATION, Arithmetic, FLOAT, rounded_binary};
 
 /// The process registry: every crate's registrations, frozen once and
 /// shared by every workspace.
@@ -74,5 +76,6 @@ const REGISTRATIONS: &[Registration] = &[
     verin_simplification::register,
     verin_printing::register,
     verin_parsing::register,
+    verin_numeric::register,
     verin_checking::register,
 ];

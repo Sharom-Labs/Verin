@@ -3,6 +3,8 @@
 //! through the public Rust API.
 
 mod extended_domains;
+mod numbers;
+
 mod registry;
 mod slice;
 mod support;

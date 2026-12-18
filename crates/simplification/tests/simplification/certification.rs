@@ -37,3 +37,21 @@ fn rational_results_are_proved_exactly() {
     assert!(cites.is_empty());
     assert_eq!(level, EvidenceLevel::VerinProved);
 }
+
+#[test]
+fn fu_angle_addition_checks_in_euler_coordinates() {
+    with_ctx(|ctx| {
+        let input = parse(ctx, "sin(x)*cos(y) + cos(x)*sin(y)");
+        let expected = parse(ctx, "sin(x+y)");
+        let options = SimplifyOptions {
+            method: methods(&["trig.fu"]),
+            ..Default::default()
+        };
+        let (result, recording) = record(ctx, |ctx| ctx.simplify(input, options));
+        let result = result?;
+        assert_eq!(result, expected);
+        let (_, evidence) = recording.certify(ctx, result)?;
+        assert_eq!(evidence, EvidenceLevel::VerinProved);
+        Ok(())
+    });
+}

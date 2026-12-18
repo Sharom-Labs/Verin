@@ -15,6 +15,7 @@ pub struct SimplifyStep {
     pub output: Expr,
     pub theorems: Vec<RuleTheorem>,
     pub conditions: Vec<Expr>,
+    pub elapsed: std::time::Duration,
 }
 
 /// The report of one call.
@@ -24,12 +25,15 @@ pub struct Report {
     /// subject replaced by its output, parents rebuilt by construction)
     /// gives the result.
     pub steps: Vec<SimplifyStep>,
+    /// Candidate diagnostics, collected only for the declared report operation.
+    pub(crate) trace: Vec<verin_kernel::ReportStep>,
     /// Whether the budget ran out (the result is then the smallest form
     /// found so far).
     pub budget_exhausted: bool,
     /// Work units spent, and the budget.
     pub work: u64,
     pub budget: u64,
+    pub elapsed: std::time::Duration,
 }
 
 /// Records the call's `rewrite_chain` certificate (kind and payload owned

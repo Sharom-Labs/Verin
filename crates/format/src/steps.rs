@@ -258,6 +258,7 @@ pub(super) fn write_value(
             write_body(ctx, writer, out, certificate)?;
         }
         Value::Nothing => out.byte(7),
+        Value::CostFunction(_) => return Err(invalid("a host cost function cannot be serialized")),
     }
     Ok(())
 }

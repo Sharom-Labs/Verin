@@ -1,0 +1,272 @@
+//! Bounded, exact witnesses. These are *not* tests for an identity. Every
+//! intermediate must be defined, every symbol must admit its assigned value,
+//! and every retained guard must hold at the very same point.
+use verin_core_functions::decide;
+use verin_kernel::{
+    BuiltinFunction as F, Ctx, Error, ErrorKind, Expr, IdMap, IdSet, Integer, NodeView, Rational,
+    Truth,
+};
+
+pub(super) fn find(
+    ctx: &Ctx<'_>,
+    condition: Expr,
+    guards: &[Expr],
+    target: Option<Expr>,
+    wanted: Truth,
+) -> Result<bool, Error> {
+    let mut pending = guards.to_vec();
+    pending.extend(target);
+    pending.push(condition);
+    let mut seen = IdSet::default();
+    let mut symbols = Vec::new();
+    let mut points = Vec::new();
+    while let Some(e) = pending.pop() {
+        ctx.check()?;
+        if !seen.insert(e) {
+            continue;
+        }
+        if seen.len() > 128 {
+            return Ok(false);
+        }
+        match ctx.view(e)? {
+            NodeView::Symbol(id) => {
+                if symbols.len() == 2 {
+                    return Ok(false);
+                }
+                let domain = ctx.symbol_definition(id)?.domain;
+                if let Some(set) = domain {
+                    interval_points(ctx, set, &mut points)?;
+                }
+                symbols.push((e, domain));
+            }
+            NodeView::Integer(_) | NodeView::Rational(_) => {
+                if !number(ctx, e)? {
+                    return Ok(false);
+                }
+                if points.len() < 4 {
+                    points.push(e)
+                }
+            }
+            NodeView::Call {
+                function,
+                arguments,
+            } if function == F::Element.id() => {
+                interval_points(ctx, arguments[1], &mut points)?;
+                pending.push(arguments[0]);
+            }
+            NodeView::Call { arguments, .. } if arguments.len() <= 128 => {
+                pending.extend_from_slice(arguments)
+            }
+            _ => return Ok(false),
+        }
+    }
+    if !symbols.is_empty() {
+        // Try both sides of a boundary and interiors of narrow ranges.
+        let mut boundaries = points.clone();
+        boundaries.sort_by(|a, b| ctx.compare(*a, *b));
+        boundaries.dedup();
+        let half = ctx.rational(Rational::new(
+            Integer::ONE,
+            Integer::from_i64(2),
+            ctx.run(),
+        )?)?;
+        for n in [0, 1, -1, 2, -2] {
+            let x = ctx.integer(Integer::from_i64(n))?;
+            if !points.contains(&x) {
+                points.push(x)
+            }
+        }
+        points.push(half);
+        for &b in &boundaries {
+            for n in [-1, 1] {
+                let p = ctx.add(b, ctx.integer(Integer::from_i64(n))?)?;
+                if !points.contains(&p) {
+                    points.push(p)
+                }
+            }
+        }
+        for pair in boundaries.windows(2) {
+            let p = ctx.multiply(ctx.add(pair[0], pair[1])?, half)?;
+            if !points.contains(&p) {
+                points.push(p)
+            }
+        }
+    }
+    let mut choices = Vec::new();
+    for &(s, domain) in &symbols {
+        let mut allowed = Vec::new();
+        for &p in &points {
+            if let Some(set) = domain
+                && !member(ctx, p, set)?
+            {
+                continue;
+            }
+            allowed.push((s, p));
+        }
+        if allowed.is_empty() {
+            return Ok(false);
+        }
+        choices.push(allowed);
+    }
+    let count = choices.iter().map(Vec::len).product::<usize>();
+    for mut index in 0..count.min(128) {
+        ctx.check()?;
+        let mut values = IdMap::default();
+        for candidates in &choices {
+            let (s, p) = candidates[index % candidates.len()];
+            values.insert(s, p);
+            index /= candidates.len();
+        }
+        let mut eval = |e| evaluate(ctx, e, &mut values);
+        let mut check = || -> Result<bool, Error> {
+            for &g in guards {
+                let Some(g) = eval(g)? else { return Ok(false) };
+                if decide(ctx, g)? != Truth::True {
+                    return Ok(false);
+                }
+            }
+            if let Some(t) = target
+                && eval(t)?.is_none()
+            {
+                return Ok(false);
+            }
+            let Some(test) = eval(condition)? else {
+                return Ok(false);
+            };
+            Ok(decide(ctx, test)? == wanted)
+        };
+        match check() {
+            Ok(true) => return Ok(true),
+            Ok(false)
+            | Err(Error {
+                kind: ErrorKind::Undefined { .. },
+                ..
+            }) => {}
+            Err(e) => return Err(e),
+        }
+    }
+    Ok(false)
+}
+
+fn interval_points(ctx: &Ctx<'_>, set: Expr, points: &mut Vec<Expr>) -> Result<(), Error> {
+    if let NodeView::Call {
+        function,
+        arguments: [lo, hi, _, _],
+    } = ctx.view(set)?
+        && Some(function) == ctx.registry().function("Interval")
+        && number(ctx, *lo)?
+        && number(ctx, *hi)?
+        && points.len() < 4
+    {
+        points.extend([*lo, *hi]);
+    }
+    Ok(())
+}
+
+fn member(ctx: &Ctx<'_>, p: Expr, set: Expr) -> Result<bool, Error> {
+    Ok(decide(ctx, ctx.construct_builtin(F::Element, &[p, set])?)? == Truth::True)
+}
+
+fn number(ctx: &Ctx<'_>, e: Expr) -> Result<bool, Error> {
+    // Bound intermediate growth too: a small DAG can repeat squaring.
+    const BITS: u64 = 4096;
+    Ok(match ctx.view(e)? {
+        NodeView::Integer(n) => n.bit_length() <= BITS,
+        NodeView::Rational(q) => {
+            q.numerator().bit_length() <= BITS && q.denominator().bit_length() <= BITS
+        }
+        _ => false,
+    })
+}
+
+/// No opaque calls: even a known sign does not imply definedness. Only
+/// strict exact scalar arithmetic and total logical operations on it.
+fn evaluate(ctx: &Ctx<'_>, e: Expr, memo: &mut IdMap<Expr, Expr>) -> Result<Option<Expr>, Error> {
+    if let Some(&v) = memo.get(&e) {
+        return Ok(Some(v));
+    }
+    if number(ctx, e)? {
+        return Ok(Some(e));
+    }
+    let NodeView::Call {
+        function,
+        arguments,
+    } = ctx.view(e)?
+    else {
+        return Ok(None);
+    };
+    let is = |f: F| f.id() == function;
+    let arithmetic = is(F::Add) || is(F::Multiply) || is(F::Power);
+    if !arithmetic
+        && ![
+            F::Equal,
+            F::NotEqual,
+            F::Greater,
+            F::GreaterOrEqual,
+            F::Less,
+            F::LessOrEqual,
+            F::Element,
+            F::And,
+            F::Or,
+            F::Not,
+            F::Implies,
+            F::True,
+            F::False,
+        ]
+        .into_iter()
+        .any(is)
+    {
+        return Ok(None);
+    }
+    // A membership witness must also account for every free symbol in
+    // the set. Only closed numeric intervals and nullary sets qualify.
+    if is(F::Element) {
+        let Some(p) = evaluate(ctx, arguments[0], memo)? else {
+            return Ok(None);
+        };
+        if !number(ctx, p)? {
+            return Ok(None);
+        }
+        let set = arguments[1];
+        match ctx.view(set)? {
+            NodeView::Call { arguments: [], .. } => {}
+            NodeView::Call {
+                function,
+                arguments: [a, b, _, _],
+            } if Some(function) == ctx.registry().function("Interval")
+                && number(ctx, *a)?
+                && number(ctx, *b)? => {}
+            _ => return Ok(None),
+        }
+        return ctx.construct_builtin(F::Element, &[p, set]).map(Some);
+    }
+    let mut args = Vec::new();
+    for &arg in arguments {
+        let Some(v) = evaluate(ctx, arg, memo)? else {
+            return Ok(None);
+        };
+        if is(F::And) || is(F::Or) || is(F::Implies) {
+            let truth = decide(ctx, v)?;
+            if (is(F::And) && truth == Truth::False)
+                || (is(F::Or) && truth == Truth::True)
+                || (is(F::Implies) && args.is_empty() && truth == Truth::False)
+            {
+                return ctx
+                    .construct_builtin(if is(F::And) { F::False } else { F::True }, &[])
+                    .map(Some);
+            }
+        }
+        args.push(v);
+    }
+    if is(F::Power)
+        && !matches!(ctx.view(args[1])?,NodeView::Integer(n) if n.to_i128().is_some_and(|k|(-16..=16).contains(&k)))
+    {
+        return Ok(None);
+    }
+    let v = ctx.construct(function, &args)?;
+    if arithmetic && !number(ctx, v)? {
+        return Ok(None);
+    }
+    memo.insert(e, v);
+    Ok(Some(v))
+}

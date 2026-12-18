@@ -35,9 +35,12 @@ use pyo3::prelude::*;
 fn _verin(module: &Bound<'_, PyModule>) -> PyResult<()> {
     panics::install();
     module.add_class::<expression::Expression>()?;
+    module.add_class::<classes::LazyExpression>()?;
     module.add_class::<classes::Number>()?;
     module.add_class::<classes::Integer>()?;
     module.add_class::<classes::Rational>()?;
+    module.add_class::<classes::Float>()?;
+    module.add_class::<classes::Approximation>()?;
     module.add_class::<classes::Symbol>()?;
     module.add_class::<classes::Function>()?;
     module.add_class::<classes::FunctionCall>()?;
@@ -54,6 +57,7 @@ fn _verin(module: &Bound<'_, PyModule>) -> PyResult<()> {
     module.add_function(wrap_pyfunction!(constructors::construct, module)?)?;
     module.add_function(wrap_pyfunction!(constructors::_panic, module)?)?;
     module.add_function(wrap_pyfunction!(operations::call, module)?)?;
+    module.add_function(wrap_pyfunction!(operations::_defer, module)?)?;
     module.add_function(wrap_pyfunction!(settings::settings, module)?)?;
     module.add_function(wrap_pyfunction!(interrupts::_mark_main_thread, module)?)?;
     module.add_function(wrap_pyfunction!(interrupts::_interrupt, module)?)?;

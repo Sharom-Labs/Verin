@@ -260,6 +260,70 @@ impl<'w> Parser<'_, 'w, '_> {
         Ok(value)
     }
 
+    /// The one-line printer emits an explicit precision so reading a
+    /// finished number never picks up another workspace's defaults.
+    fn numeric(&mut self, name: &str) -> Result<Expr, Error> {
+        let operation = if name == "Float" { "float" } else { "numeric" };
+        self.nesting += 1;
+        let hold = std::mem::replace(&mut self.hold, false);
+        let parsed = self.numeric_arguments(operation);
+        self.hold = hold;
+        self.nesting -= 1;
+        self.leaf(parsed?)
+    }
+
+    fn numeric_arguments(&mut self, operation: &str) -> Result<Expr, Error> {
+        use verin_kernel::{ErrorKind, Value};
+        let source = self.item()?;
+        self.expect(Kind::Comma)?;
+        let option = self.take();
+        let Kind::Name { name, decorations } = option.kind else {
+            return Err(self
+                .source
+                .error(option.start, option.end, "give bits= or digits="));
+        };
+        if !decorations.is_empty() || !matches!(name.as_str(), "digits" | "bits") {
+            return Err(self
+                .source
+                .error(option.start, option.end, "give bits= or digits="));
+        }
+        self.expect(Kind::Equal)?;
+        let number = self.take();
+        let Kind::Integer(text) = number.kind else {
+            return Err(self.source.error(
+                number.start,
+                number.end,
+                "precision must be a positive integer",
+            ));
+        };
+        let precision =
+            Integer::parse_decimal(&text, self.ctx.run()).map_err(|error| match error {
+                verin_kernel::ParseIntegerError::Interrupted(interrupt) => Error::from(interrupt),
+                _ => self.source.error(
+                    number.start,
+                    number.end,
+                    "precision must be a positive integer",
+                ),
+            })?;
+        self.expect(Kind::Close)?;
+        let item = Value::Integer(precision);
+        let (digits, bits) = if name == "digits" {
+            (item, Value::Nothing)
+        } else {
+            (Value::Nothing, item)
+        };
+        match self
+            .ctx
+            .call_named(operation, &[Value::Expr(source), digits, bits])?
+        {
+            Value::Expr(value) => Ok(value),
+            _ => Err(Error::new(
+                ErrorKind::Internal,
+                "numeric operation did not return an expression",
+            )),
+        }
+    }
+
     /// After `Piecewise(`: `(value, condition)` pairs, then optionally
     /// `otherwise=value`, then `)`.
     fn piecewise(&mut self, start: usize) -> Result<Expr, Error> {
@@ -449,7 +513,16 @@ impl<'w> Parser<'_, 'w, '_> {
                     self.advance();
                     let index = terms.len();
                     let term = self.term(&mut remainder, index, true)?;
-                    terms.push(self.negate(term)?);
+                    if !self.hold
+                        && remainder.is_none()
+                        && let Some(value) =
+                            self.rounded_infix("subtract", &terms, term, BuiltinFunction::Add)?
+                    {
+                        terms.clear();
+                        terms.push(value);
+                    } else {
+                        terms.push(self.negate(term)?);
+                    }
                 }
                 _ => break,
             }
@@ -459,7 +532,7 @@ impl<'w> Parser<'_, 'w, '_> {
         }
         match terms.as_slice() {
             [only] => Ok(*only),
-            _ => self.construct(BuiltinFunction::Add, &terms),
+            _ => self.finish_arithmetic(BuiltinFunction::Add, "add", &terms),
         }
     }
 
@@ -495,8 +568,21 @@ impl<'w> Parser<'_, 'w, '_> {
                 Kind::Divide => {
                     self.advance();
                     let divisor = self.unary()?;
-                    let minus_one = self.ctx.integer(Integer::from_i64(-1))?;
-                    factors.push(self.construct(BuiltinFunction::Power, &[divisor, minus_one])?);
+                    if !self.hold
+                        && let Some(value) = self.rounded_infix(
+                            "divide",
+                            &factors,
+                            divisor,
+                            BuiltinFunction::Multiply,
+                        )?
+                    {
+                        factors.clear();
+                        factors.push(value);
+                    } else {
+                        let minus_one = self.ctx.integer(Integer::from_i64(-1))?;
+                        factors
+                            .push(self.construct(BuiltinFunction::Power, &[divisor, minus_one])?);
+                    }
                 }
                 // Units after a product: `3·x [kg·m/s²]` is `3·x·kg·m/s²`.
                 Kind::OpenBracket => {
@@ -514,8 +600,56 @@ impl<'w> Parser<'_, 'w, '_> {
         }
         match factors.as_slice() {
             [only] => Ok(*only),
-            _ => self.construct(BuiltinFunction::Multiply, &factors),
+            _ => self.finish_arithmetic(BuiltinFunction::Multiply, "multiply", &factors),
         }
+    }
+
+    fn finish_arithmetic(
+        &self,
+        combine: BuiltinFunction,
+        operation: &'static str,
+        arguments: &[Expr],
+    ) -> Result<Expr, Error> {
+        // A symbolic identity (such as +0) still performs a numerical
+        // rounding when one of its operands is a Float.
+        if !self.hold
+            && let Some(value) =
+                verin_core_functions::rounded_arithmetic(self.ctx, operation, arguments)?
+        {
+            return Ok(value);
+        }
+        self.construct(combine, arguments)
+    }
+
+    /// Subtraction and division must not round the negated term or
+    /// reciprocal before rounding the difference or quotient.
+    fn rounded_infix(
+        &self,
+        operation: &'static str,
+        preceding: &[Expr],
+        right: Expr,
+        combine: BuiltinFunction,
+    ) -> Result<Option<Expr>, Error> {
+        let Some(head) = self.ctx.registry().function("verin.internal.float") else {
+            return Ok(None);
+        };
+        let float = |value| {
+            self.ctx
+                .node_kind(value)
+                .map(|kind| kind == verin_kernel::NodeKind::Call(head))
+        };
+        let mut has_float = float(right)?;
+        for &value in preceding {
+            has_float |= float(value)?;
+        }
+        if !has_float {
+            return Ok(None);
+        }
+        let left = match preceding {
+            [only] => *only,
+            terms => self.construct(combine, terms)?,
+        };
+        verin_core_functions::rounded_arithmetic(self.ctx, operation, &[left, right])
     }
 
     /// `-e`: a literal number becomes its negative, anything else `-1·e`.
@@ -655,8 +789,21 @@ impl<'w> Parser<'_, 'w, '_> {
                 Kind::Divide => {
                     self.advance();
                     let divisor = self.unit_power()?;
-                    let minus_one = self.ctx.integer(Integer::from_i64(-1))?;
-                    factors.push(self.construct(BuiltinFunction::Power, &[divisor, minus_one])?);
+                    if !self.hold
+                        && let Some(value) = self.rounded_infix(
+                            "divide",
+                            &factors,
+                            divisor,
+                            BuiltinFunction::Multiply,
+                        )?
+                    {
+                        factors.clear();
+                        factors.push(value);
+                    } else {
+                        let minus_one = self.ctx.integer(Integer::from_i64(-1))?;
+                        factors
+                            .push(self.construct(BuiltinFunction::Power, &[divisor, minus_one])?);
+                    }
                 }
                 Kind::CloseBracket => {
                     self.advance();
@@ -728,8 +875,21 @@ impl<'w> Parser<'_, 'w, '_> {
                 Kind::Divide => {
                     self.advance();
                     let divisor = self.unit_power()?;
-                    let minus_one = self.ctx.integer(Integer::from_i64(-1))?;
-                    factors.push(self.construct(BuiltinFunction::Power, &[divisor, minus_one])?);
+                    if !self.hold
+                        && let Some(value) = self.rounded_infix(
+                            "divide",
+                            &factors,
+                            divisor,
+                            BuiltinFunction::Multiply,
+                        )?
+                    {
+                        factors.clear();
+                        factors.push(value);
+                    } else {
+                        let minus_one = self.ctx.integer(Integer::from_i64(-1))?;
+                        factors
+                            .push(self.construct(BuiltinFunction::Power, &[divisor, minus_one])?);
+                    }
                 }
                 Kind::Name { .. } | Kind::Open => factors.push(self.unit_power()?),
                 Kind::Close => break,
@@ -782,6 +942,16 @@ impl<'w> Parser<'_, 'w, '_> {
                     self.advance();
                     if name == "Piecewise" && decorations.is_empty() {
                         return self.piecewise(token.start);
+                    }
+                    if decorations.is_empty()
+                        && matches!(name.as_str(), "Float" | "numeric")
+                        && self
+                            .ctx
+                            .registry()
+                            .operation(if name == "Float" { "float" } else { "numeric" })
+                            .is_some()
+                    {
+                        return self.numeric(name);
                     }
                     if self.is_big_o(name, decorations) {
                         return self.big_o(name_position);

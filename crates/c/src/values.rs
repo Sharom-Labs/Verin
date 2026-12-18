@@ -4,7 +4,7 @@
 //! types, and for the generic entry point. Plus the conversions between
 //! values and the typed API's Rust types.
 
-use verin::{Certificate, Ctx, Error, Expr, Integer, NodeView, Truth, Value};
+use verin::{Certificate, Cost, Ctx, Error, Expr, Integer, NodeView, Truth, Value};
 
 use crate::raw::invalid;
 
@@ -18,7 +18,7 @@ pub fn kind(value: &Value) -> i32 {
         Value::Text(_) => 5,
         Value::List(_) => 6,
         Value::Certificate(_) => 7,
-        Value::Nothing => 8,
+        Value::Nothing | Value::CostFunction(_) => 8,
     }
 }
 
@@ -79,6 +79,7 @@ pub fn describe(value: &Value) -> &'static str {
         Value::Text(_) => "text",
         Value::List(_) => "a list",
         Value::Certificate(_) => "a certificate",
+        Value::CostFunction(_) => "an in-process callback",
         Value::Nothing => "nothing",
     }
 }
@@ -127,6 +128,13 @@ impl FromValue for Truth {
     }
 }
 
+impl FromValue for verin::Budget {
+    fn from_value(ctx: &Ctx<'_>, value: &Value, parameter: &str) -> Result<Self, Error> {
+        verin::Budget::from_value(ctx, value, parameter)?
+            .ok_or_else(|| mismatch(parameter, "a budget", value))
+    }
+}
+
 impl FromValue for Integer {
     fn from_value(ctx: &Ctx<'_>, value: &Value, parameter: &str) -> Result<Integer, Error> {
         match value {
@@ -134,6 +142,13 @@ impl FromValue for Integer {
             Value::Expr(e) => integer_of(ctx, *e, parameter),
             other => Err(mismatch(parameter, "an integer", other)),
         }
+    }
+}
+
+impl FromValue for Cost {
+    fn from_value(ctx: &Ctx<'_>, value: &Value, parameter: &str) -> Result<Cost, Error> {
+        let pairs = Vec::<(Expr, Integer)>::from_value(ctx, value, parameter)?;
+        Ok(Cost::Weights(pairs))
     }
 }
 

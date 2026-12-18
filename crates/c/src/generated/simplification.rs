@@ -24,9 +24,23 @@ pub(crate) const OPERATIONS: &[OperationInfo] = &[
             ParameterInfo { name: c"method", kind: c"optional[list[text]]", default: Some(DefaultValue::Nothing) },
             ParameterInfo { name: c"method_exclude", kind: c"optional[list[text]]", default: Some(DefaultValue::Nothing) },
             ParameterInfo { name: c"strategy", kind: c"choice[passes, search]", default: Some(DefaultValue::Text("passes")) },
-            ParameterInfo { name: c"budget", kind: c"optional[integer]", default: Some(DefaultValue::Nothing) },
+            ParameterInfo { name: c"budget", kind: c"optional[budget]", default: Some(DefaultValue::Nothing) },
+            ParameterInfo { name: c"cost", kind: c"optional[cost]", default: Some(DefaultValue::Nothing) },
         ],
         result: c"expression",
+    },
+    OperationInfo {
+        name: c"simplify.report",
+        parameters: &[
+            ParameterInfo { name: c"expression", kind: c"expression", default: None },
+            ParameterInfo { name: c"method", kind: c"optional[list[text]]", default: Some(DefaultValue::Nothing) },
+            ParameterInfo { name: c"method_exclude", kind: c"optional[list[text]]", default: Some(DefaultValue::Nothing) },
+            ParameterInfo { name: c"strategy", kind: c"choice[passes, search]", default: Some(DefaultValue::Text("passes")) },
+            ParameterInfo { name: c"budget", kind: c"optional[budget]", default: Some(DefaultValue::Nothing) },
+            ParameterInfo { name: c"cost", kind: c"optional[cost]", default: Some(DefaultValue::Nothing) },
+            ParameterInfo { name: c"minimum_evidence", kind: c"optional[choice[proved, checked, inconclusive, unsupported]]", default: Some(DefaultValue::Nothing) },
+        ],
+        result: c"report",
     },
 ];
 
@@ -41,8 +55,10 @@ pub struct verin_simplify_options {
     pub method_exclude: *const Value,
     /// `"passes"` repeats cheap passes until nothing shrinks (idempotent); `"search"` then also tries rewrites that first make the expression larger, keeping the best few forms, within the budget.
     pub strategy: i32,
-    /// Work units to spend (one per method tried on one part); absent, a budget that grows with the size of the input. When it runs out, the smallest form found so far is returned.
+    /// Work units, a timedelta, or a dict with work and time limits (in C, pass time in seconds). Absent, the work budget grows with the input. When either limit is reached, returns the best form found so far.
     pub budget: *const Value,
+    /// Nonnegative per-function weights merged with the operation count, or a callable giving a nonnegative integer cost for the whole expression.
+    pub cost: *const Value,
 }
 
 /// Fills `options` with the declared defaults.
@@ -58,6 +74,7 @@ pub unsafe extern "C" fn verin_simplify_options_init(options: *mut verin_simplif
         method_exclude: std::ptr::null(),
         strategy: 1,
         budget: std::ptr::null(),
+        cost: std::ptr::null(),
     };
     // SAFETY: `options` is null or writable, as the header's contract requires.
     unsafe { raw::clear(options, defaults) }
@@ -76,7 +93,8 @@ unsafe fn simplify_options(ctx: &Ctx<'_>, options: *const verin_simplify_options
         if let Some(pointer) = raw::field::<_, *const Value>(options, size, offset_of!(verin_simplify_options, method)) { chosen.method = optional_from::<Vec<String>>(ctx, raw::object(pointer), "method")?; }
         if let Some(pointer) = raw::field::<_, *const Value>(options, size, offset_of!(verin_simplify_options, method_exclude)) { chosen.method_exclude = optional_from::<Vec<String>>(ctx, raw::object(pointer), "method_exclude")?; }
         if let Some(number) = raw::field::<_, i32>(options, size, offset_of!(verin_simplify_options, strategy)) { chosen.strategy = required(simplify_strategy(number, "strategy")?, "strategy")?; }
-        if let Some(pointer) = raw::field::<_, *const Value>(options, size, offset_of!(verin_simplify_options, budget)) { chosen.budget = optional_from::<Integer>(ctx, raw::object(pointer), "budget")?; }
+        if let Some(pointer) = raw::field::<_, *const Value>(options, size, offset_of!(verin_simplify_options, budget)) { chosen.budget = optional_from::<crate::Budget>(ctx, raw::object(pointer), "budget")?; }
+        if let Some(pointer) = raw::field::<_, *const Value>(options, size, offset_of!(verin_simplify_options, cost)) { chosen.cost = optional_from::<crate::Cost>(ctx, raw::object(pointer), "cost")?; }
     }
     Ok(chosen)
 }
@@ -133,6 +151,109 @@ pub unsafe extern "C" fn verin_simplify_lazy(
             let expression = Expr::from_bits(expression);
             let options = simplify_options(ctx, options)?;
             ctx.lazy().simplify(expression, options)
+        })
+    }
+}
+
+/// Options for `simplify.report`. Start from `verin_simplify_report_options_init`.
+#[repr(C)]
+pub struct verin_simplify_report_options {
+    /// The struct's size, set by the init function.
+    pub size: usize,
+    /// The methods to use: family names (`"rational"`, `"terms"`, `"powers"`, `"logs"`, `"trig"`) select every method of the family, dotted names (`"trig.matching"`) one. Absent, or `"auto"`, selects every built-in method. Order and overlap do not matter.
+    pub method: *const Value,
+    /// Methods to remove from the selection, named as in `method`; the exclusion wins.
+    pub method_exclude: *const Value,
+    /// `"passes"` repeats cheap passes until nothing shrinks (idempotent); `"search"` then also tries rewrites that first make the expression larger, keeping the best few forms, within the budget.
+    pub strategy: i32,
+    /// Work units, a timedelta, or a dict with work and time limits (in C, pass time in seconds). Absent, the work budget grows with the input. When either limit is reached, returns the best form found so far.
+    pub budget: *const Value,
+    /// Nonnegative per-function weights merged with the operation count, or a callable giving a nonnegative integer cost for the whole expression.
+    pub cost: *const Value,
+    /// The weakest independent check to accept. Omit to return the trace without evidence.
+    pub minimum_evidence: i32,
+}
+
+/// Fills `options` with the declared defaults.
+///
+/// # Safety
+///
+/// `options` is null or valid for one write of `verin_simplify_report_options`.
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn verin_simplify_report_options_init(options: *mut verin_simplify_report_options) {
+    let defaults = verin_simplify_report_options {
+        size: size_of::<verin_simplify_report_options>(),
+        method: std::ptr::null(),
+        method_exclude: std::ptr::null(),
+        strategy: 1,
+        budget: std::ptr::null(),
+        cost: std::ptr::null(),
+        minimum_evidence: 0,
+    };
+    // SAFETY: `options` is null or writable, as the header's contract requires.
+    unsafe { raw::clear(options, defaults) }
+}
+
+/// `verin_simplify_report_options` (null for the defaults) as the typed API's options.
+///
+/// # Safety
+///
+/// `options` is null or an initialized `verin_simplify_report_options` of at least its `size` bytes.
+unsafe fn simplify_report_options(ctx: &Ctx<'_>, options: *const verin_simplify_report_options) -> Result<SimplifyReportOptions, Error> {
+    let mut chosen = SimplifyReportOptions::default();
+    // SAFETY: fields are read only within the struct's `size`, as the header's contract requires.
+    unsafe {
+        let size = raw::options_size(options);
+        if let Some(pointer) = raw::field::<_, *const Value>(options, size, offset_of!(verin_simplify_report_options, method)) { chosen.method = optional_from::<Vec<String>>(ctx, raw::object(pointer), "method")?; }
+        if let Some(pointer) = raw::field::<_, *const Value>(options, size, offset_of!(verin_simplify_report_options, method_exclude)) { chosen.method_exclude = optional_from::<Vec<String>>(ctx, raw::object(pointer), "method_exclude")?; }
+        if let Some(number) = raw::field::<_, i32>(options, size, offset_of!(verin_simplify_report_options, strategy)) { chosen.strategy = required(simplify_report_strategy(number, "strategy")?, "strategy")?; }
+        if let Some(pointer) = raw::field::<_, *const Value>(options, size, offset_of!(verin_simplify_report_options, budget)) { chosen.budget = optional_from::<crate::Budget>(ctx, raw::object(pointer), "budget")?; }
+        if let Some(pointer) = raw::field::<_, *const Value>(options, size, offset_of!(verin_simplify_report_options, cost)) { chosen.cost = optional_from::<crate::Cost>(ctx, raw::object(pointer), "cost")?; }
+        if let Some(number) = raw::field::<_, i32>(options, size, offset_of!(verin_simplify_report_options, minimum_evidence)) { chosen.minimum_evidence = simplify_report_minimum_evidence(number, "minimum_evidence")?; }
+    }
+    Ok(chosen)
+}
+
+/// `verin_simplify_report_strategy` as a choice of `simplify.report`'s `strategy` (0: absent).
+fn simplify_report_strategy(number: i32, parameter: &str) -> Result<Option<SimplifyReportStrategy>, Error> {
+    match number {
+        0 => Ok(None),
+        1 => Ok(Some(SimplifyReportStrategy::Passes)),
+        2 => Ok(Some(SimplifyReportStrategy::Search)),
+        other => Err(raw::invalid(parameter, format!("`{parameter}` is {other}, not one of the VERIN_SIMPLIFY_REPORT_STRATEGY_* constants"))),
+    }
+}
+
+/// `verin_simplify_report_minimum_evidence` as a choice of `simplify.report`'s `minimum_evidence` (0: absent).
+fn simplify_report_minimum_evidence(number: i32, parameter: &str) -> Result<Option<SimplifyReportMinimumEvidence>, Error> {
+    match number {
+        0 => Ok(None),
+        1 => Ok(Some(SimplifyReportMinimumEvidence::Proved)),
+        2 => Ok(Some(SimplifyReportMinimumEvidence::Checked)),
+        3 => Ok(Some(SimplifyReportMinimumEvidence::Inconclusive)),
+        4 => Ok(Some(SimplifyReportMinimumEvidence::Unsupported)),
+        other => Err(raw::invalid(parameter, format!("`{parameter}` is {other}, not one of the VERIN_SIMPLIFY_REPORT_MINIMUM_EVIDENCE_* constants"))),
+    }
+}
+
+/// Simplify and report the steps, the budget outcome, and optionally independent evidence.
+///
+/// # Safety
+///
+/// The header's contract: `ctx` is null or a live context used by this thread only; pointer arguments are null or valid for their documented use.
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn verin_simplify_report(
+    ctx: *const Context,
+    expression: u64,
+    options: *const verin_simplify_report_options,
+    result: *mut *mut Value,
+) -> Status {
+    // SAFETY: every pointer is null or valid for its documented use, as the header's contract requires of the caller.
+    unsafe {
+        calls::value(ctx, result, |ctx| {
+            let expression = Expr::from_bits(expression);
+            let options = simplify_report_options(ctx, options)?;
+            Ok(ctx.simplify_report(expression, options)?.into_value())
         })
     }
 }

@@ -26,6 +26,7 @@ pub const OPERATIONS: &[&str] = &[
     "big_o",
     "up_to",
     "coefficient_of",
+    "general_term",
     "limit",
 ];
 
@@ -42,16 +43,19 @@ pub fn register(builder: &mut RegistryBuilder) -> Result<(), RegistrationError> 
     builder.operation("derivative", derivative::derivative_operation)?;
     builder.operation("jacobian", jacobian::jacobian_operation)?;
     series::node::register(builder)?;
+    series::register_general_term(builder)?;
     series::reading::register(builder)?;
     limit::heads::register(builder)?;
     builder.operation("limit", limit::operation::limit_operation)?;
-    builder.operation(
+    builder.operation_with_cache_filter(
         "series_expansion",
         series::operations::series_expansion_operation,
+        series::operations::finite_call,
     )?;
     builder.operation("without_big_o", series::operations::without_big_o_operation)?;
     builder.operation("big_o", series::operations::big_o_operation)?;
     builder.operation("up_to", series::operations::up_to_operation)?;
+    builder.operation("general_term", series::operations::general_term_operation)?;
     builder.operation(
         "coefficient_of",
         series::operations::coefficient_of_operation,

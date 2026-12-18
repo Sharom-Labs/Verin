@@ -123,6 +123,46 @@ void verin_implies_options_init(verin_implies_options* options);
 verin_status verin_implies(verin_context* ctx, verin_expression condition, verin_expression other, const verin_implies_options* options, verin_expression* result);
 
 /*
+ * always: Whether the condition holds everywhere it is defined. False requires a counterexample. Returns Unknown when undecided.
+ *   condition (condition): The condition to decide.
+ * Result (truth): a verin_truth.
+ * Claim (always): Whether the condition holds everywhere it is defined. False requires a counterexample. Unknown asserts nothing.
+ * No certificate: Decisions use sufficient facts or an exact witness; there is no independent predicate checker yet.
+ */
+typedef struct verin_always_options {
+    size_t size; /* sizeof(verin_always_options), set by verin_always_options_init */
+} verin_always_options;
+void verin_always_options_init(verin_always_options* options);
+verin_status verin_always(verin_context* ctx, verin_expression condition, const verin_always_options* options, verin_truth* result);
+
+/*
+ * sometimes: Whether the condition holds at some point of its defined domain. True requires a witness. Returns Unknown when undecided.
+ *   condition (condition): The condition to decide.
+ * Result (truth): a verin_truth.
+ * Claim (sometimes): Whether the condition holds at some point of its defined domain. True requires a witness. Unknown asserts nothing.
+ * No certificate: Decisions use sufficient facts or an exact witness; there is no independent predicate checker yet.
+ */
+typedef struct verin_sometimes_options {
+    size_t size; /* sizeof(verin_sometimes_options), set by verin_sometimes_options_init */
+} verin_sometimes_options;
+void verin_sometimes_options_init(verin_sometimes_options* options);
+verin_status verin_sometimes(verin_context* ctx, verin_expression condition, const verin_sometimes_options* options, verin_truth* result);
+
+/*
+ * allows: Whether the condition can hold where this expression is defined, including its guards. Returns Unknown when undecided.
+ *   expression (expression): The value whose domain to restrict.
+ *   condition (condition): The condition to decide.
+ * Result (truth): a verin_truth.
+ * Claim (allows): Whether the condition can hold where this expression is defined, including its guards. Unknown asserts nothing.
+ * No certificate: Decisions use sufficient facts or an exact witness; there is no independent predicate checker yet.
+ */
+typedef struct verin_allows_options {
+    size_t size; /* sizeof(verin_allows_options), set by verin_allows_options_init */
+} verin_allows_options;
+void verin_allows_options_init(verin_allows_options* options);
+verin_status verin_allows(verin_context* ctx, verin_expression expression, verin_expression condition, const verin_allows_options* options, verin_truth* result);
+
+/*
  * assume: Returns this value restricted to where `condition` holds, with the rewrites the condition enables applied.
  *   expression (expression): The value to restrict.
  *   condition (condition): The condition to attach, such as `x >= 0`.
@@ -132,9 +172,11 @@ verin_status verin_implies(verin_context* ctx, verin_expression condition, verin
  */
 typedef struct verin_assume_options {
     size_t size; /* sizeof(verin_assume_options), set by verin_assume_options_init */
+    bool refine; /* Also apply targeted rewrites enabled by the new facts. Default: false. */
 } verin_assume_options;
 void verin_assume_options_init(verin_assume_options* options);
 verin_status verin_assume(verin_context* ctx, verin_expression expression, verin_expression condition, const verin_assume_options* options, verin_expression* result);
+verin_status verin_assume_lazy(verin_context* ctx, verin_expression expression, verin_expression condition, const verin_assume_options* options, verin_expression* result);
 
 #ifdef __cplusplus
 }

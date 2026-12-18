@@ -103,8 +103,10 @@ becomes false is never built (`Piecewise((1/x, x ≠ 0), otherwise=5)` at `x = 0
    `¬c`.
 4. The remaining branches are constructed again.
 
-Not yet: `.assume` rebuilds a piecewise value's parts in any order (a branch made undefined by
-the assumed facts raises instead of dropping).
+**Assumptions (2026-12-18):** `.assume` checks conditions in order, skips
+proved-false branches before rebuilding their values and stops at a proved-true
+branch. A potentially selected but undefined value stays on its branch rather
+than falling through to a later value.
 
 ## Evaluation at points and enclosures
 

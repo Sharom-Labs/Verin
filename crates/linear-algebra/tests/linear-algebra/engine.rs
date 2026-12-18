@@ -41,7 +41,7 @@ pub fn registry() -> Arc<Registry> {
                 verin_algebra::OPERATIONS,
                 verin_linear_algebra::OPERATIONS,
                 verin_rewriting::OPERATION_NAMES,
-                &["simplify"],
+                verin_simplification::OPERATIONS,
                 &["to_text"],
                 &["parse"],
             ]
