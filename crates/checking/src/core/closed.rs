@@ -54,6 +54,17 @@ fn power(
     root: &Option<Rational>,
     run: &Run,
 ) -> Result<Exact, ArithmeticError> {
+    // Decide the domain at zero before narrowing the exponent or declining
+    // non-real powers. Cedar admits 0^0 and 0^w for positive real part.
+    if x.is_zero() {
+        if y.is_zero() {
+            return Ok(Exact::Number(Gaussian::ONE));
+        }
+        if y.real.is_zero() || y.real.numerator().is_negative() {
+            return Ok(Exact::Undefined);
+        }
+        return Ok(Exact::Number(Gaussian::ZERO));
+    }
     if !y.is_real() {
         return Ok(Exact::Unknown);
     }

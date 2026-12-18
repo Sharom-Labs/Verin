@@ -77,3 +77,36 @@ fn closed_polynomial_values_match_native_integer_arithmetic() {
     }
     test.finish();
 }
+
+#[test]
+fn zero_base_uses_the_real_part_of_the_complex_exponent() {
+    let test = cedar_test_support::start();
+    let run = Run::unlimited();
+    let table = [
+        Rational::ZERO,
+        Rational::from_integer(Integer::from_i64(-1)),
+        Rational::new(Integer::ONE, Integer::from_i64(2), &run).unwrap(),
+        Rational::ONE,
+    ];
+    let i = || {
+        binary(
+            Op::Power(Some(Rational::ONE)),
+            Kind::Literal(1),
+            Kind::Literal(2),
+        )
+    };
+    let raise = |exponent| {
+        eval(
+            &binary(Op::Power(None), Kind::Literal(0), exponent),
+            &table,
+            &run,
+        )
+        .unwrap()
+    };
+    assert!(matches!(raise(i()), Exact::Undefined));
+    assert!(
+        matches!(raise(binary(Op::Add,Kind::Literal(3),i())),Exact::Number(z) if z==Gaussian::ZERO)
+    );
+    assert!(matches!(raise(Kind::Literal(0)),Exact::Number(z) if z==Gaussian::ONE));
+    test.finish();
+}

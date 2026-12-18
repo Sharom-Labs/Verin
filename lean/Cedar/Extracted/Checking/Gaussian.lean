@@ -631,7 +631,7 @@ def core.gaussian.Gaussian.power_with_root
           else ok (core.result.Result.Ok core.gaussian.PowerResult.NotExact)
 
 /-- [cedar_checking::core::closed::power]:
-    Source: 'crates/checking/src/core/closed.rs', lines 51:0-77:1 -/
+    Source: 'crates/checking/src/core/closed.rs', lines 51:0-88:1 -/
 def core.closed.power
   (x : core.gaussian.Gaussian) (y : core.gaussian.Gaussian)
   (root : Option cedar_arithmetic.rational.Rational)
@@ -639,43 +639,64 @@ def core.closed.power
   Result (core.result.Result core.closed.Exact
     cedar_arithmetic.error.ArithmeticError)
   := do
-  let b ← core.gaussian.Gaussian.is_real y
+  let b ← core.gaussian.Gaussian.is_zero x
   if b
   then
-    let i ← cedar_arithmetic.rational.Rational.impl.numerator y.real
-    let o ← cedar_arithmetic.integer.Integer.to_i64 i
-    match o with
-    | none => ok (core.result.Result.Ok core.closed.Exact.Unknown)
-    | some p =>
-      let i1 ← cedar_arithmetic.rational.Rational.impl.denominator y.real
-      let o1 ← cedar_arithmetic.integer.Integer.to_i64 i1
-      match o1 with
+    let b1 ← core.gaussian.Gaussian.is_zero y
+    if b1
+    then
+      let g ← core.gaussian.Gaussian.ONE
+      ok (core.result.Result.Ok (core.closed.Exact.Number g))
+    else
+      let b2 ← cedar_arithmetic.rational.Rational.is_zero y.real
+      if b2
+      then ok (core.result.Result.Ok core.closed.Exact.Undefined)
+      else
+        let i ← cedar_arithmetic.rational.Rational.impl.numerator y.real
+        let b3 ← cedar_arithmetic.integer.Integer.is_negative i
+        if b3
+        then ok (core.result.Result.Ok core.closed.Exact.Undefined)
+        else
+          let g ← core.gaussian.Gaussian.ZERO
+          ok (core.result.Result.Ok (core.closed.Exact.Number g))
+  else
+    let b1 ← core.gaussian.Gaussian.is_real y
+    if b1
+    then
+      let i ← cedar_arithmetic.rational.Rational.impl.numerator y.real
+      let o ← cedar_arithmetic.integer.Integer.to_i64 i
+      match o with
       | none => ok (core.result.Result.Ok core.closed.Exact.Unknown)
-      | some q =>
-        let proposal ←
-          match root with
-          | none => ok none
-          | some v =>
-            do
-            let r ←
-              cedar_arithmetic.rational.Rational.Insts.CoreCloneClone.clone v
-            ok (some r)
-        let r ← core.gaussian.Gaussian.power_with_root x p q proposal run
-        let cf ← core.result.Result.Insts.CoreOpsTry.branch r
-        match cf with
-        | core.ops.control_flow.ControlFlow.Continue val =>
-          match val with
-          | core.gaussian.PowerResult.Value v =>
-            ok (core.result.Result.Ok (core.closed.Exact.Number v))
-          | core.gaussian.PowerResult.Undefined =>
-            ok (core.result.Result.Ok core.closed.Exact.Undefined)
-          | core.gaussian.PowerResult.NotExact =>
-            ok (core.result.Result.Ok core.closed.Exact.Unknown)
-        | core.ops.control_flow.ControlFlow.Break residual =>
-          core.result.Result.Insts.CoreOpsTry_traitFromResidualResult.from_residual
-            core.closed.Exact (core.convert.FromSame
-            cedar_arithmetic.error.ArithmeticError) residual
-  else ok (core.result.Result.Ok core.closed.Exact.Unknown)
+      | some p =>
+        let i1 ← cedar_arithmetic.rational.Rational.impl.denominator y.real
+        let o1 ← cedar_arithmetic.integer.Integer.to_i64 i1
+        match o1 with
+        | none => ok (core.result.Result.Ok core.closed.Exact.Unknown)
+        | some q =>
+          let proposal ←
+            match root with
+            | none => ok none
+            | some v =>
+              do
+              let r ←
+                cedar_arithmetic.rational.Rational.Insts.CoreCloneClone.clone v
+              ok (some r)
+          let r ← core.gaussian.Gaussian.power_with_root x p q proposal run
+          let cf ← core.result.Result.Insts.CoreOpsTry.branch r
+          match cf with
+          | core.ops.control_flow.ControlFlow.Continue val =>
+            match val with
+            | core.gaussian.PowerResult.Value v =>
+              ok (core.result.Result.Ok (core.closed.Exact.Number v))
+            | core.gaussian.PowerResult.Undefined =>
+              ok (core.result.Result.Ok core.closed.Exact.Undefined)
+            | core.gaussian.PowerResult.NotExact =>
+              ok (core.result.Result.Ok core.closed.Exact.Unknown)
+          | core.ops.control_flow.ControlFlow.Break residual =>
+            core.result.Result.Insts.CoreOpsTry_traitFromResidualResult.from_residual
+              core.closed.Exact (core.convert.FromSame
+              cedar_arithmetic.error.ArithmeticError) residual
+    else ok (core.result.Result.Ok core.closed.Exact.Unknown)
 
 /-- [cedar_checking::core::gaussian::{impl core::cmp::PartialEq<cedar_checking::core::gaussian::Gaussian> for cedar_checking::core::gaussian::Gaussian}::eq]:
     Source: 'crates/checking/src/core/gaussian.rs', lines 12:23-12:32
@@ -702,7 +723,7 @@ def core.gaussian.Gaussian.Insts.CoreCmpPartialEqGaussian : core.cmp.PartialEq
 }
 
 /-- [cedar_checking::core::closed::truth]:
-    Source: 'crates/checking/src/core/closed.rs', lines 79:0-96:1 -/
+    Source: 'crates/checking/src/core/closed.rs', lines 90:0-107:1 -/
 def core.closed.truth
   (r : core.closed.Comparison) (x : core.gaussian.Gaussian)
   (y : core.gaussian.Gaussian) (run : cedar_arithmetic.cedar_execution.run.Run) :
@@ -837,7 +858,7 @@ def core.gaussian.Gaussian.add
         residual
 
 /-- [cedar_checking::core::closed::apply]:
-    Source: 'crates/checking/src/core/closed.rs', lines 98:0-105:1 -/
+    Source: 'crates/checking/src/core/closed.rs', lines 109:0-116:1 -/
 def core.closed.apply
   (op : core.closed.Op) (x : core.gaussian.Gaussian)
   (y : core.gaussian.Gaussian) (run : cedar_arithmetic.cedar_execution.run.Run) :
@@ -869,7 +890,7 @@ def core.closed.apply
   | core.closed.Op.Compare r _ => core.closed.truth r x y run
 
 /-- [cedar_checking::core::closed::missing]:
-    Source: 'crates/checking/src/core/closed.rs', lines 107:0-112:1 -/
+    Source: 'crates/checking/src/core/closed.rs', lines 118:0-123:1 -/
 def core.closed.missing (op : core.closed.Op) : Result core.closed.Exact := do
   match op with
   | core.closed.Op.Add => ok core.closed.Exact.Undefined
@@ -881,7 +902,7 @@ def core.closed.missing (op : core.closed.Op) : Result core.closed.Exact := do
     else ok (core.closed.Exact.Boolean false)
 
 /-- [cedar_checking::core::closed::binary]:
-    Source: 'crates/checking/src/core/closed.rs', lines 114:0-120:1 -/
+    Source: 'crates/checking/src/core/closed.rs', lines 125:0-131:1 -/
 def core.closed.binary
   (op : core.closed.Op) (a : core.closed.Exact) (b : core.closed.Exact)
   (run : cedar_arithmetic.cedar_execution.run.Run) :
@@ -926,7 +947,7 @@ def core.closed.binary
       ok (core.result.Result.Ok core.closed.Exact.Unknown)
 
 /-- [cedar_checking::core::closed::eval]:
-    Source: 'crates/checking/src/core/closed.rs', lines 122:0-144:1
+    Source: 'crates/checking/src/core/closed.rs', lines 133:0-155:1
     Visibility: public -/
 def core.closed.eval
   (e : core.closed.ClosedKind)
@@ -993,7 +1014,7 @@ def core.closed.eval
 partial_fixpoint
 
 /-- [cedar_checking::core::closed::agrees]:
-    Source: 'crates/checking/src/core/closed.rs', lines 146:0-151:1 -/
+    Source: 'crates/checking/src/core/closed.rs', lines 157:0-162:1 -/
 def core.closed.agrees
   (x : core.gaussian.Gaussian) (y : core.closed.Exact) : Result Bool := do
   match y with
@@ -1004,7 +1025,7 @@ def core.closed.agrees
   | core.closed.Exact.Unknown => ok false
 
 /-- [cedar_checking::core::closed::equation]:
-    Source: 'crates/checking/src/core/closed.rs', lines 153:0-169:1 -/
+    Source: 'crates/checking/src/core/closed.rs', lines 164:0-180:1 -/
 def core.closed.equation
   (c : core.closed.ClosedKind) (a : core.closed.ClosedKind)
   (b : core.closed.ClosedKind) (assume : Bool)
@@ -1069,7 +1090,7 @@ def core.closed.equation
       residual
 
 /-- [cedar_checking::core::closed::eval_property]:
-    Source: 'crates/checking/src/core/closed.rs', lines 171:0-183:1
+    Source: 'crates/checking/src/core/closed.rs', lines 182:0-194:1
     Visibility: public -/
 def core.closed.eval_property
   (p : core.closed.Property)

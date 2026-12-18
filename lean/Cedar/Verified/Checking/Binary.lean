@@ -15,8 +15,33 @@ private theorem powerSound {x y : Gaussian} (hx : Canonical x) (hy : Canonical y
     (root : Option Rational) (hr : ∀ r ∈ root, Normal r) (run : Exec) {z}
     (h : power x y root run = ok (.Ok z)) :
     Sound (interpret (.Power root) (denote x) (denote y)) z := by
-  simp only [power,real_test y hy.2,Rational.impl.numerator,Rational.impl.denominator,
+  simp only [power,zeroEq _ hx,zeroEq _ hy,isZero _ hy.1,ratNeg _ hy.1,one_mk,zero_mk,
+    real_test y hy.2,Rational.impl.numerator,Rational.impl.denominator,
     bind_ok,decide_eq_true_eq,core.result.Result.Insts.CoreOpsTry.branch] at h
+  split at h
+  · rename_i xz
+    rw [xz]
+    split at h
+    · rename_i yz
+      simp at h; subst z
+      refine ⟨⟨gOne_b.1.1,gOne_b.2.1⟩,?_⟩
+      simp [interpret,yz,Cedar.Rules.PowerDefined,gOne_v]
+    rename_i ynz
+    have pos : 0 < (denote y).re ↔ 0 < ratValue y.real := by simp [denote]
+    split at h
+    · rename_i yz
+      simp at h; subst z
+      simp [Sound,interpret,Cedar.Rules.PowerDefined,ynz,pos,yz]
+    rename_i rnz
+    split at h
+    · rename_i neg
+      simp at h; subst z
+      simp [Sound,interpret,Cedar.Rules.PowerDefined,ynz,pos,neg.le]
+    rename_i nneg
+    simp at h; subst z
+    have hp := pos.mpr (_root_.lt_of_le_of_ne (le_of_not_gt nneg) (Ne.symm rnz))
+    refine ⟨⟨gZero_b.1.1,gZero_b.2.1⟩,?_⟩
+    simp [interpret,Cedar.Rules.PowerDefined,hp,Cedar.Rules.baseZero _ hp,gZero_v]
   split at h
   case isFalse => simp at h; subst z; trivial
   rename_i yr

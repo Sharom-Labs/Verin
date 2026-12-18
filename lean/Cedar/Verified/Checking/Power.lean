@@ -42,7 +42,7 @@ private theorem naturalOk {x z : Gaussian} (hx : Canonical x) (k : U64) (run : E
       exact ⟨nz,by dsimp at *; rw [ez,ev,← eq,pow_succ',mul_assoc]⟩
     · simp at hc
 
-private theorem zeroEq (x : Gaussian) (hx : Canonical x) :
+theorem zeroEq (x : Gaussian) (hx : Canonical x) :
     Gaussian.is_zero x = ok (decide (denote x = 0)) :=
   zero_test (m := max (width x.real) (width x.imaginary)) x
     ⟨⟨hx.1,Nat.le_max_left _ _⟩,⟨hx.2,Nat.le_max_right _ _⟩⟩
