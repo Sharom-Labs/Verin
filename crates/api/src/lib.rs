@@ -21,7 +21,9 @@ mod generated;
 mod call_budget;
 mod incomplete;
 
-pub use call_budget::CallBudget;
+pub use call_budget::{CallBudget, CallOutcome, defer_operation, run_operation};
+#[doc(hidden)]
+pub use call_budget::RESUME_BUDGETED as BUDGETED_PENDING_OPERATION;
 pub use incomplete::register_incomplete_calls;
 pub use verin_kernel::{Report, ReportEvidence, ReportStep};
 

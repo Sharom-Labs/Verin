@@ -209,6 +209,14 @@ fn class_name(kind: Type) -> &'static str {
     }
 }
 
+// A Python property has no argument slot. Its operation still uses the
+// shared dispatch and inherits the scope limits. Lane C owns the removal
+// of the old simplify-specific `budget` parameter.
+fn budget_keyword(operation: &Operation) -> bool {
+    operation.style != CallStyle::Property
+        && operation.parameters.iter().all(|parameter| parameter.name != "budget")
+}
+
 fn imports(operations: &[&Operation], stub: bool) -> String {
     let mut typing = BTreeSet::new();
     let mut classes = BTreeSet::new();
@@ -241,7 +249,7 @@ fn imports(operations: &[&Operation], stub: bool) -> String {
         .unwrap();
     }
     if operations.iter().any(|op| {
-        op.parameters
+        budget_keyword(op) || op.parameters
             .iter()
             .any(|p| matches!(p.kind, Type::Budget | Type::Optional(Type::Budget)))
     }) {
@@ -375,6 +383,13 @@ fn write_function(out: &mut String, operation: &Operation, method: bool, indent:
             parameter.name.to_owned()
         });
     }
+    if budget_keyword(operation) {
+        if !keyword_marker {
+            parameters.push("*".to_owned());
+        }
+        parameters.push("budget: timedelta | dict[str, int | timedelta] | None = None".to_owned());
+        arguments.push("budget=budget".to_owned());
+    }
     let name = if constructor {
         "__new__".to_owned()
     } else if operation.style == CallStyle::Callable {
@@ -455,7 +470,7 @@ fn write_docstring(out: &mut String, operation: &Operation, method: bool, indent
         .iter()
         .skip(usize::from(method))
         .collect();
-    if documented.is_empty() {
+    if documented.is_empty() && !budget_keyword(operation) {
         writeln!(
             out,
             "{indent}    \"\"\"{}\"\"\"",
@@ -479,6 +494,9 @@ fn write_docstring(out: &mut String, operation: &Operation, method: bool, indent
             escape(parameter.documentation)
         )
         .unwrap();
+    }
+    if budget_keyword(operation) {
+        writeln!(out, "{indent}        budget: Time and/or process memory caps for this call.").unwrap();
     }
     writeln!(out, "{indent}    \"\"\"").unwrap();
 }

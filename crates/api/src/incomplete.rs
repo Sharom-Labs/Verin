@@ -29,6 +29,7 @@ impl Resource {
 #[doc(hidden)]
 pub fn register_incomplete_calls(builder: &mut RegistryBuilder) -> Result<(), RegistrationError> {
     let key = builder.property_key("unevaluated_operation");
+    builder.operation(crate::call_budget::RESUME_BUDGETED, crate::call_budget::pending_body)?;
     for resource in [Resource::Time, Resource::Memory] {
         let head = register_head(builder, resource.reason(), Some(1))?;
         builder.function_property(head, key, PropertyValue::Text(resource.reason().into()))?;
@@ -62,7 +63,6 @@ fn call_head(name: &str) -> String {
     format!("uncomputed_{}", name.replace('_', "__").replace('.', "_"))
 }
 
-#[allow(dead_code)] // Called by the shared budgeted dispatch once the context cap lands.
 pub(crate) fn interrupted_call(
     ctx: &Ctx<'_>,
     operation: OperationId,

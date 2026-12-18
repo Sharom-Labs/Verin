@@ -52,7 +52,9 @@ pub fn build_registry() -> Result<Registry, RegistrationError> {
     for operation in verin_api::cacheable_operations() {
         builder.cacheable(operation);
     }
-    builder.finish(&verin_api::declared_operations())
+    let mut operations = verin_api::declared_operations();
+    operations.push(verin_api::BUDGETED_PENDING_OPERATION);
+    builder.finish(&operations)
 }
 
 type Registration = fn(&mut RegistryBuilder) -> Result<(), RegistrationError>;

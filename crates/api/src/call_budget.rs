@@ -3,6 +3,11 @@
 
 use std::time::Duration;
 
+use verin_execution::InterruptKind;
+use verin_kernel::{Ctx, Error, ErrorKind, Expr, Facts, Integer, OperationId, PendingSpec, Value};
+
+use crate::incomplete::{Resource, interrupted_call};
+
 /// Caps in addition to the enclosing scope's resource limits. `None` leaves
 /// that resource governed by the scope; zero is an explicit cap.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
@@ -56,4 +61,98 @@ impl CallBudget {
         }
         Ok(budget)
     }
+}
+
+
+/// The raw outcome shared by typed and dynamic binding calls. The operation
+/// signature determines how a typed binding transports an incomplete call.
+#[doc(hidden)]
+pub enum CallOutcome {
+    Value(Value),
+    Incomplete(Expr),
+}
+
+/// Applies resource controls around the original dispatch, leaving its value
+/// and settings key unchanged so the operation can reuse its checkpoint.
+#[doc(hidden)]
+pub fn run_operation(
+    ctx: &Ctx<'_>,
+    operation: OperationId,
+    args: &[Value],
+    budget: CallBudget,
+) -> Result<CallOutcome, Error> {
+    match ctx.with_call_budget(budget.time, budget.memory, |inner| inner.call(operation, args)) {
+        Ok(value) => Ok(CallOutcome::Value(value)),
+        Err(error) => {
+            let resource = match &error.kind {
+                ErrorKind::LimitReached { interrupt, .. } => match interrupt.kind {
+                    InterruptKind::TimeLimit { .. } => Resource::Time,
+                    InterruptKind::MemoryLimit { .. } | InterruptKind::EngineMemoryLimit { .. } => {
+                        Resource::Memory
+                    }
+                    InterruptKind::Cancelled => return Err(error),
+                },
+                _ => return Err(error),
+            };
+            interrupted_call(ctx, operation, args, resource).map(CallOutcome::Incomplete)
+        }
+    }
+}
+
+/// A private dispatch target for pending calls that carry explicit caps.
+/// Keeping caps in the pending specification distinguishes pending values
+/// without putting them in the original operation's cache key.
+pub const RESUME_BUDGETED: &str = "_verin_budgeted_pending";
+
+#[doc(hidden)]
+pub fn defer_operation(
+    ctx: &Ctx<'_>,
+    operation: OperationId,
+    args: Vec<Value>,
+    budget: CallBudget,
+) -> Result<Expr, Error> {
+    let (operation, arguments) = if budget == CallBudget::default() {
+        (operation, args)
+    } else {
+        let mut limits = Vec::new();
+        let pair = |key: &str, value| {
+            Value::List(vec![Value::Text(key.into()), Value::Integer(Integer::from_i128(value))])
+        };
+        if let Some(time) = budget.time {
+            limits.push(pair("time", time.as_nanos() as i128));
+        }
+        if let Some(memory) = budget.memory {
+            limits.push(pair("memory", i128::from(memory)));
+        }
+        (
+            ctx.operation(RESUME_BUDGETED).ok_or_else(|| pending_error("missing registry entry"))?,
+            vec![
+                Value::Text(ctx.registry().operation_name(operation).into()),
+                Value::List(args),
+                Value::List(limits),
+            ],
+        )
+    };
+    ctx.pending(PendingSpec {
+        operation,
+        arguments,
+        settings: ctx.settings().clone(),
+        facts: Facts::default(),
+    })
+}
+
+pub(crate) fn pending_body(ctx: &Ctx<'_>, args: &[Value]) -> Result<Value, Error> {
+    let [Value::Text(name), Value::List(args), budget] = args else {
+        return Err(pending_error("invalid arguments"));
+    };
+    let operation = ctx.operation(name).filter(|_| name != RESUME_BUDGETED)
+        .ok_or_else(|| pending_error("unknown operation"))?;
+    match run_operation(ctx, operation, args, CallBudget::from_value(budget)?)? {
+        CallOutcome::Incomplete(e) => Ok(Value::Expr(e)),
+        CallOutcome::Value(value) => Ok(value),
+    }
+}
+
+fn pending_error(message: &str) -> Error {
+    Error::new(ErrorKind::Internal, format!("budgeted pending call: {message}"))
 }
