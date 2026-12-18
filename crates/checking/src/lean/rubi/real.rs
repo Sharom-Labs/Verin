@@ -82,6 +82,9 @@ impl<'c, 'w> Real<'c, 'w> {
                     .function_descriptor(function)
                     .map_or("", |d| d.name.as_str());
                 match arguments {
+                    args if is(B::Piecewise) => {
+                        return super::pieces::render(self, args, x, domain);
+                    }
                     args if is(B::Add) || is(B::Multiply) => {
                         let op = if is(B::Add) { " + " } else { " * " };
                         let terms = args
@@ -108,9 +111,9 @@ impl<'c, 'w> Real<'c, 'w> {
                                 format!("(Real.sqrt {base})")
                             }
                             _ => {
-                                return Err(unsupported(
-                                    "a noninteger or symbolic exponent in real Rubi replay",
-                                ));
+                                let power = self.value(power, "", domain)?;
+                                push(&mut domain.real_only, format!("(0 : ℝ) < {base}"));
+                                format!("({base} ^ {power})")
                             }
                         }
                     }
@@ -142,6 +145,16 @@ impl<'c, 'w> Real<'c, 'w> {
                                 "Real.tan"
                             }
                             "arctan" => "Real.arctan",
+                            "arsinh" => "Real.arsinh",
+                            "arcosh" => {
+                                push(&mut domain.real_only, format!("(1 : ℝ) ≤ {a}"));
+                                "Real.arcosh"
+                            }
+                            "artanh" => {
+                                push(&mut domain.real_only, format!("(-1 : ℝ) < {a}"));
+                                push(&mut domain.real_only, format!("{a} < (1 : ℝ)"));
+                                "Real.artanh"
+                            }
                             "sinh" => "Real.sinh",
                             "cosh" => "Real.cosh",
                             "tanh" => "Real.tanh",
@@ -192,7 +205,12 @@ impl<'c, 'w> Real<'c, 'w> {
         .find_map(|(bit, p)| facts.contains(bit).then_some(p)))
     }
 
-    fn condition(&mut self, e: Expr, x: &str, domain: &mut Domain) -> Result<String, Error> {
+    pub(super) fn condition(
+        &mut self,
+        e: Expr,
+        x: &str,
+        domain: &mut Domain,
+    ) -> Result<String, Error> {
         let NodeView::Call {
             function,
             arguments,
