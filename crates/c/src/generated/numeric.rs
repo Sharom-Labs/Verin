@@ -20,16 +20,17 @@ pub(crate) const OPERATIONS: &[OperationInfo] = &[
     OperationInfo {
         name: c"exact",
         parameters: &[
-            ParameterInfo { name: c"text", kind: c"text", default: None },
+            ParameterInfo { name: c"value", kind: c"decimal_literal", default: None },
         ],
         result: c"expression",
     },
     OperationInfo {
         name: c"float",
         parameters: &[
-            ParameterInfo { name: c"value", kind: c"expression", default: None },
+            ParameterInfo { name: c"value", kind: c"float_input", default: None },
             ParameterInfo { name: c"digits", kind: c"optional[integer]", default: Some(DefaultValue::Nothing) },
             ParameterInfo { name: c"bits", kind: c"optional[integer]", default: Some(DefaultValue::Nothing) },
+            ParameterInfo { name: c"read_as", kind: c"optional[choice[printed, stored]]", default: Some(DefaultValue::Nothing) },
         ],
         result: c"float",
     },
@@ -46,6 +47,28 @@ pub(crate) const OPERATIONS: &[OperationInfo] = &[
         name: c"enclosure",
         parameters: &[
             ParameterInfo { name: c"approximation", kind: c"approximation", default: None },
+        ],
+        result: c"enclosure",
+    },
+    OperationInfo {
+        name: c"complex_interval",
+        parameters: &[
+            ParameterInfo { name: c"real", kind: c"expression", default: None },
+            ParameterInfo { name: c"imaginary", kind: c"expression", default: None },
+        ],
+        result: c"complex_interval",
+    },
+    OperationInfo {
+        name: c"complex_interval_real",
+        parameters: &[
+            ParameterInfo { name: c"rectangle", kind: c"complex_interval", default: None },
+        ],
+        result: c"expression",
+    },
+    OperationInfo {
+        name: c"complex_interval_imaginary",
+        parameters: &[
+            ParameterInfo { name: c"rectangle", kind: c"complex_interval", default: None },
         ],
         result: c"expression",
     },
@@ -82,7 +105,7 @@ unsafe fn exact_options(ctx: &Ctx<'_>, options: *const verin_exact_options) -> R
     Ok(ExactOptions::default())
 }
 
-/// Reads a decimal literal exactly, without going through a floating-point value.
+/// Reads decimal text exactly, including exponents. A Python float is read as printed.
 ///
 /// # Safety
 ///
@@ -90,17 +113,17 @@ unsafe fn exact_options(ctx: &Ctx<'_>, options: *const verin_exact_options) -> R
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn verin_exact(
     ctx: *const Context,
-    text: *const c_char,
-    text_length: usize,
+    value: *const c_char,
+    value_length: usize,
     options: *const verin_exact_options,
     result: *mut u64,
 ) -> Status {
     // SAFETY: every pointer is null or valid for its documented use, as the header's contract requires of the caller.
     unsafe {
         calls::expression(ctx, result, |ctx| {
-            let text = raw::text(text, text_length, "text")?;
+            let value = raw::text(value, value_length, "value")?;
             let options = exact_options(ctx, options)?;
-            ctx.exact(text, options)
+            ctx.exact(value, options)
         })
     }
 }
@@ -114,6 +137,8 @@ pub struct verin_float_options {
     pub digits: *const Value,
     /// Significant binary bits; defaults to the precision in settings.
     pub bits: *const Value,
+    /// Required for text or a host float. Choose its decimal reading or its stored binary value.
+    pub read_as: i32,
 }
 
 /// Fills `options` with the declared defaults.
@@ -127,6 +152,7 @@ pub unsafe extern "C" fn verin_float_options_init(options: *mut verin_float_opti
         size: size_of::<verin_float_options>(),
         digits: std::ptr::null(),
         bits: std::ptr::null(),
+        read_as: 0,
     };
     // SAFETY: `options` is null or writable, as the header's contract requires.
     unsafe { raw::clear(options, defaults) }
@@ -144,8 +170,19 @@ unsafe fn float_options(ctx: &Ctx<'_>, options: *const verin_float_options) -> R
         let size = raw::options_size(options);
         if let Some(pointer) = raw::field::<_, *const Value>(options, size, offset_of!(verin_float_options, digits)) { chosen.digits = optional_from::<Integer>(ctx, raw::object(pointer), "digits")?; }
         if let Some(pointer) = raw::field::<_, *const Value>(options, size, offset_of!(verin_float_options, bits)) { chosen.bits = optional_from::<Integer>(ctx, raw::object(pointer), "bits")?; }
+        if let Some(number) = raw::field::<_, i32>(options, size, offset_of!(verin_float_options, read_as)) { chosen.read_as = float_read_as(number, "read_as")?; }
     }
     Ok(chosen)
+}
+
+/// `verin_float_read_as` as a choice of `float`'s `read_as` (0: absent).
+fn float_read_as(number: i32, parameter: &str) -> Result<Option<FloatReadAs>, Error> {
+    match number {
+        0 => Ok(None),
+        1 => Ok(Some(FloatReadAs::Printed)),
+        2 => Ok(Some(FloatReadAs::Stored)),
+        other => Err(raw::invalid(parameter, format!("`{parameter}` is {other}, not one of the VERIN_FLOAT_READ_AS_* constants"))),
+    }
 }
 
 /// Rounds a closed real value once, at the requested precision and in the current rounding mode.
@@ -156,14 +193,14 @@ unsafe fn float_options(ctx: &Ctx<'_>, options: *const verin_float_options) -> R
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn verin_float(
     ctx: *const Context,
-    value: u64,
+    value: *const Value,
     options: *const verin_float_options,
     result: *mut u64,
 ) -> Status {
     // SAFETY: every pointer is null or valid for its documented use, as the header's contract requires of the caller.
     unsafe {
         calls::expression(ctx, result, |ctx| {
-            let value = Expr::from_bits(value);
+            let value = required_from::<Value>(ctx, raw::object(value), "value")?;
             let options = float_options(ctx, options)?;
             ctx.float(value, options)
         })
@@ -266,7 +303,7 @@ unsafe fn enclosure_options(ctx: &Ctx<'_>, options: *const verin_enclosure_optio
     Ok(EnclosureOptions::default())
 }
 
-/// The closed interval of exact endpoints containing the value.
+/// A closed real interval or a complex rectangle with exact endpoints.
 ///
 /// # Safety
 ///
@@ -284,6 +321,167 @@ pub unsafe extern "C" fn verin_enclosure(
             let approximation = Expr::from_bits(approximation);
             let options = enclosure_options(ctx, options)?;
             ctx.enclosure(approximation, options)
+        })
+    }
+}
+
+/// Options for `complex_interval`. Start from `verin_complex_interval_options_init`.
+#[repr(C)]
+pub struct verin_complex_interval_options {
+    /// The struct's size, set by the init function.
+    pub size: usize,
+}
+
+/// Fills `options` with the declared defaults.
+///
+/// # Safety
+///
+/// `options` is null or valid for one write of `verin_complex_interval_options`.
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn verin_complex_interval_options_init(options: *mut verin_complex_interval_options) {
+    let defaults = verin_complex_interval_options {
+        size: size_of::<verin_complex_interval_options>(),
+    };
+    // SAFETY: `options` is null or writable, as the header's contract requires.
+    unsafe { raw::clear(options, defaults) }
+}
+
+/// `verin_complex_interval_options` (null for the defaults) as the typed API's options.
+///
+/// # Safety
+///
+/// `options` is null or an initialized `verin_complex_interval_options` of at least its `size` bytes.
+unsafe fn complex_interval_options(ctx: &Ctx<'_>, options: *const verin_complex_interval_options) -> Result<ComplexIntervalOptions, Error> {
+    let _ = (ctx, options);
+    Ok(ComplexIntervalOptions::default())
+}
+
+/// Constructs the rectangle given by two real intervals.
+///
+/// # Safety
+///
+/// The header's contract: `ctx` is null or a live context used by this thread only; pointer arguments are null or valid for their documented use.
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn verin_complex_interval(
+    ctx: *const Context,
+    real: u64,
+    imaginary: u64,
+    options: *const verin_complex_interval_options,
+    result: *mut u64,
+) -> Status {
+    // SAFETY: every pointer is null or valid for its documented use, as the header's contract requires of the caller.
+    unsafe {
+        calls::expression(ctx, result, |ctx| {
+            let real = Expr::from_bits(real);
+            let imaginary = Expr::from_bits(imaginary);
+            let options = complex_interval_options(ctx, options)?;
+            ctx.complex_interval(real, imaginary, options)
+        })
+    }
+}
+
+/// Options for `complex_interval_real`. Start from `verin_complex_interval_real_options_init`.
+#[repr(C)]
+pub struct verin_complex_interval_real_options {
+    /// The struct's size, set by the init function.
+    pub size: usize,
+}
+
+/// Fills `options` with the declared defaults.
+///
+/// # Safety
+///
+/// `options` is null or valid for one write of `verin_complex_interval_real_options`.
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn verin_complex_interval_real_options_init(options: *mut verin_complex_interval_real_options) {
+    let defaults = verin_complex_interval_real_options {
+        size: size_of::<verin_complex_interval_real_options>(),
+    };
+    // SAFETY: `options` is null or writable, as the header's contract requires.
+    unsafe { raw::clear(options, defaults) }
+}
+
+/// `verin_complex_interval_real_options` (null for the defaults) as the typed API's options.
+///
+/// # Safety
+///
+/// `options` is null or an initialized `verin_complex_interval_real_options` of at least its `size` bytes.
+unsafe fn complex_interval_real_options(ctx: &Ctx<'_>, options: *const verin_complex_interval_real_options) -> Result<ComplexIntervalRealOptions, Error> {
+    let _ = (ctx, options);
+    Ok(ComplexIntervalRealOptions::default())
+}
+
+/// The real component Interval.
+///
+/// # Safety
+///
+/// The header's contract: `ctx` is null or a live context used by this thread only; pointer arguments are null or valid for their documented use.
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn verin_complex_interval_real(
+    ctx: *const Context,
+    rectangle: u64,
+    options: *const verin_complex_interval_real_options,
+    result: *mut u64,
+) -> Status {
+    // SAFETY: every pointer is null or valid for its documented use, as the header's contract requires of the caller.
+    unsafe {
+        calls::expression(ctx, result, |ctx| {
+            let rectangle = Expr::from_bits(rectangle);
+            let options = complex_interval_real_options(ctx, options)?;
+            ctx.complex_interval_real(rectangle, options)
+        })
+    }
+}
+
+/// Options for `complex_interval_imaginary`. Start from `verin_complex_interval_imaginary_options_init`.
+#[repr(C)]
+pub struct verin_complex_interval_imaginary_options {
+    /// The struct's size, set by the init function.
+    pub size: usize,
+}
+
+/// Fills `options` with the declared defaults.
+///
+/// # Safety
+///
+/// `options` is null or valid for one write of `verin_complex_interval_imaginary_options`.
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn verin_complex_interval_imaginary_options_init(options: *mut verin_complex_interval_imaginary_options) {
+    let defaults = verin_complex_interval_imaginary_options {
+        size: size_of::<verin_complex_interval_imaginary_options>(),
+    };
+    // SAFETY: `options` is null or writable, as the header's contract requires.
+    unsafe { raw::clear(options, defaults) }
+}
+
+/// `verin_complex_interval_imaginary_options` (null for the defaults) as the typed API's options.
+///
+/// # Safety
+///
+/// `options` is null or an initialized `verin_complex_interval_imaginary_options` of at least its `size` bytes.
+unsafe fn complex_interval_imaginary_options(ctx: &Ctx<'_>, options: *const verin_complex_interval_imaginary_options) -> Result<ComplexIntervalImaginaryOptions, Error> {
+    let _ = (ctx, options);
+    Ok(ComplexIntervalImaginaryOptions::default())
+}
+
+/// The imaginary component Interval.
+///
+/// # Safety
+///
+/// The header's contract: `ctx` is null or a live context used by this thread only; pointer arguments are null or valid for their documented use.
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn verin_complex_interval_imaginary(
+    ctx: *const Context,
+    rectangle: u64,
+    options: *const verin_complex_interval_imaginary_options,
+    result: *mut u64,
+) -> Status {
+    // SAFETY: every pointer is null or valid for its documented use, as the header's contract requires of the caller.
+    unsafe {
+        calls::expression(ctx, result, |ctx| {
+            let rectangle = Expr::from_bits(rectangle);
+            let options = complex_interval_imaginary_options(ctx, options)?;
+            ctx.complex_interval_imaginary(rectangle, options)
         })
     }
 }

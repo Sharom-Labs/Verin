@@ -317,10 +317,13 @@ impl<'w> Parser<'_, 'w, '_> {
         } else {
             (Value::Nothing, item)
         };
-        match self
-            .ctx
-            .call_named(operation, &[Value::Expr(source), digits, bits])?
-        {
+        let arguments = [Value::Expr(source), digits, bits, Value::Nothing];
+        let arguments = if operation == "float" {
+            &arguments[..]
+        } else {
+            &arguments[..3]
+        };
+        match self.ctx.call_named(operation, arguments)? {
             Value::Expr(value) => Ok(value),
             _ => Err(Error::new(
                 ErrorKind::Internal,

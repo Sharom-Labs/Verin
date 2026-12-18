@@ -13,6 +13,7 @@ from verin import _verin
 from verin._characters import Character
 from verin._verin import (
     Approximation,
+    ComplexInterval,
     NoLimit,
     Rule,
     Condition,
@@ -60,7 +61,7 @@ Ring.register(PolynomialRing)
 
 
 from verin._operations import (
-    APPROXIMATION_METHODS, CONDITION_METHODS, EXPRESSION_METHODS, FLOAT_METHODS,
+    APPROXIMATION_METHODS, COMPLEXINTERVAL_METHODS, CONDITION_METHODS, EXPRESSION_METHODS, FLOAT_METHODS,
     OPERATOR_METHODS, OFFSETSCALE_METHODS, NOLIMIT_METHODS, RULE_METHODS,
 )
 from verin import errors as _errors
@@ -96,6 +97,7 @@ _mix_in(Expression, EXPRESSION_METHODS)
 _mix_in(Condition, CONDITION_METHODS)
 _mix_in(Float, FLOAT_METHODS)
 _mix_in(Approximation, APPROXIMATION_METHODS)
+_mix_in(ComplexInterval, COMPLEXINTERVAL_METHODS)
 _mix_in(NoLimit, NOLIMIT_METHODS)
 _mix_in(Rule, RULE_METHODS)
 _mix_in(Operator, OPERATOR_METHODS)
@@ -204,6 +206,7 @@ class Decorations:
 
 __all__ = [
     "Approximation",
+    "ComplexInterval",
     "NoLimit",
     "Rule",
     "Case",

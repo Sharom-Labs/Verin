@@ -28,6 +28,7 @@ const RECEIVERS: &[&str] = &[
     "Approximation",
     "PolynomialRing",
     "_RingElement",
+    "ComplexInterval",
     "NoLimit",
     "Rule",
 ];
@@ -250,6 +251,7 @@ fn class_name(kind: Type) -> &'static str {
         Type::OffsetScale => "OffsetScale",
         Type::Float => "Float",
         Type::Approximation => "Approximation",
+        Type::ComplexInterval => "ComplexInterval",
         Type::NoLimit => "NoLimit",
         Type::Rule => "Rule",
         _ => "Expression",
@@ -346,10 +348,14 @@ fn imports(operations: &[&Operation], stub: bool) -> String {
 
 fn names(kind: Type, typing: &mut BTreeSet<&'static str>, classes: &mut BTreeSet<&'static str>) {
     match kind {
-        Type::Expression | Type::OffsetScale | Type::UnitTarget => {
+        Type::Expression | Type::OffsetScale | Type::UnitTarget | Type::FloatInput => {
             classes.insert("Expression");
         }
+        Type::Enclosure => {
+            classes.extend(["SetExpression", "ComplexInterval"]);
+        }
         Type::Float
+        | Type::ComplexInterval
         | Type::Approximation
         | Type::Matrix
         | Type::Solution
@@ -386,6 +392,7 @@ fn names(kind: Type, typing: &mut BTreeSet<&'static str>, classes: &mut BTreeSet
         | Type::Bool
         | Type::Integer
         | Type::Text
+        | Type::DecimalLiteral
         | Type::Nothing
         | Type::QuantityKind => {}
     }
@@ -456,6 +463,10 @@ fn write_function(
         "__new__".to_owned()
     } else if operation.style == CallStyle::Callable {
         "__call__".to_owned()
+    } else if on(operation) == Some("ComplexInterval") {
+        identifier(operation)
+            .trim_start_matches("complex_interval_")
+            .to_owned()
     } else if on(operation) == Some("NoLimit") {
         identifier(operation)
             .trim_start_matches("no_limit_")
@@ -603,6 +614,10 @@ fn hint(kind: Type) -> String {
         Type::QuantityKind => "QuantityKind | Expression".to_owned(),
         Type::UnitTarget => "Expression | ModuleType".to_owned(),
         Type::Condition => "Condition".to_owned(),
+        Type::Enclosure => "SetExpression | ComplexInterval".to_owned(),
+        Type::DecimalLiteral => "str | float".to_owned(),
+        Type::FloatInput => "Expression | int | str | float".to_owned(),
+        Type::ComplexInterval => "ComplexInterval".to_owned(),
         Type::Float
         | Type::Approximation
         | Type::Matrix

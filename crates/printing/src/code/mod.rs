@@ -433,6 +433,16 @@ impl<'w> Printer<'_, 'w> {
                 if let Some(value) = numeric_value::read(self.ctx, &descriptor.name, arguments)? {
                     return self.numeric(value);
                 }
+                if descriptor.name == "ComplexInterval"
+                    && let [real, imaginary] = arguments
+                {
+                    self.out.push_str("ComplexInterval(real=");
+                    self.expression(*real, level::OR)?;
+                    self.out.push_str(", imaginary=");
+                    self.expression(*imaginary, level::OR)?;
+                    self.out.push(')');
+                    return Ok(());
+                }
                 if descriptor.name == "rule"
                     && let [lambda] = arguments
                     && let NodeView::Lambda { body, .. } = self.ctx.view(*lambda)?

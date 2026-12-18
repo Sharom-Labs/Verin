@@ -126,7 +126,7 @@ fn request_precision(ctx: &Ctx<'_>, request: Expr) -> Result<precision::Precisio
     }
 }
 
-fn build(ctx: &Ctx<'_>, name: &str, args: &[Expr]) -> Result<Expr, Error> {
+pub(crate) fn build(ctx: &Ctx<'_>, name: &str, args: &[Expr]) -> Result<Expr, Error> {
     let function = ctx
         .registry()
         .function(name)
@@ -196,13 +196,26 @@ fn enclosure_for(
     source: Expr,
     precision: precision::Precision,
 ) -> Result<Expr, Error> {
-    let (lo, hi) = crate::evaluate::bound(ctx, source, precision)?;
+    use crate::evaluate::Bounds;
     let closed = ctx.construct_builtin(verin_kernel::BuiltinFunction::False, &[])?;
-    build(
-        ctx,
-        "Interval",
-        &[ctx.rational(lo)?, ctx.rational(hi)?, closed, closed],
-    )
+    let interval = |(lo, hi)| {
+        build(
+            ctx,
+            "Interval",
+            &[ctx.rational(lo)?, ctx.rational(hi)?, closed, closed],
+        )
+    };
+    match crate::evaluate::bound(ctx, source, precision)? {
+        Bounds::Real(part) => interval(part),
+        Bounds::Complex(parts) => {
+            let [real, imaginary] = *parts;
+            build(
+                ctx,
+                crate::rectangle::COMPLEX_INTERVAL,
+                &[interval(real)?, interval(imaginary)?],
+            )
+        }
+    }
 }
 
 /// Materializing a dyadic with an arbitrary exponent can need an arbitrary

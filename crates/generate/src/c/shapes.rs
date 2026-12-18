@@ -44,6 +44,8 @@ pub fn argument(kind: Type) -> Argument {
         | Type::Operator
         | Type::Float
         | Type::Approximation
+        | Type::ComplexInterval
+        | Type::Enclosure
         | Type::NoLimit
         | Type::Rule
         | Type::OffsetScale
@@ -51,7 +53,7 @@ pub fn argument(kind: Type) -> Argument {
         Type::Integer => Argument::Integer,
         Type::Bool => Argument::Bool,
         Type::Truth => Argument::Truth,
-        Type::Text => Argument::Text { optional: false },
+        Type::Text | Type::DecimalLiteral => Argument::Text { optional: false },
         Type::Choice(choices) => Argument::Choice {
             optional: false,
             choices,
@@ -64,6 +66,8 @@ pub fn argument(kind: Type) -> Argument {
             | Type::Operator
             | Type::Float
             | Type::Approximation
+            | Type::ComplexInterval
+            | Type::Enclosure
             | Type::NoLimit
             | Type::Rule
             | Type::OffsetScale
@@ -82,6 +86,7 @@ pub fn argument(kind: Type) -> Argument {
         | Type::Mapping(..)
         | Type::Certificate
         | Type::Nothing
+        | Type::FloatInput
         | Type::UnitTarget => Argument::Value { optional: false },
     }
 }
@@ -111,6 +116,8 @@ pub fn output(kind: Type) -> Output {
         | Type::Operator
         | Type::Float
         | Type::Approximation
+        | Type::ComplexInterval
+        | Type::Enclosure
         | Type::NoLimit
         | Type::Rule
         | Type::OffsetScale
@@ -130,6 +137,8 @@ pub fn output(kind: Type) -> Output {
             | Type::Operator
             | Type::Float
             | Type::Approximation
+            | Type::ComplexInterval
+            | Type::Enclosure
             | Type::NoLimit
             | Type::Rule
             | Type::OffsetScale
@@ -171,6 +180,10 @@ pub fn spelling(kind: Type) -> String {
         Type::OffsetScale => "offset_scale".to_owned(),
         Type::QuantityKind => "quantity_kind".to_owned(),
         Type::UnitTarget => "unit_target".to_owned(),
+        Type::DecimalLiteral => "decimal_literal".to_owned(),
+        Type::FloatInput => "float_input".to_owned(),
+        Type::ComplexInterval => "complex_interval".to_owned(),
+        Type::Enclosure => "enclosure".to_owned(),
         Type::Certificate => "certificate".to_owned(),
         Type::Nothing => "nothing".to_owned(),
         Type::List(inner) => format!("list[{}]", spelling(*inner)),

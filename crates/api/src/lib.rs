@@ -49,6 +49,8 @@ pub fn cacheable_operations() -> Vec<&'static str> {
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum ParameterType {
     UnitTarget,
+    DecimalLiteral,
+    FloatInput,
     Expression,
     Condition,
     Bool,
