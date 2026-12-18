@@ -10,8 +10,8 @@
 //! interval (it lies in one, since it is a root); then Sturm counts of `G`
 //! decide membership and sameness.
 
-use cedar_arithmetic::{Integer, Rational};
-use cedar_execution::Run;
+use verin_arithmetic::{Integer, Rational};
+use verin_execution::Run;
 
 use super::{ComplexBox, RealInterval};
 use crate::{

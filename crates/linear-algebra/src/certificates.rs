@@ -1,5 +1,5 @@
 //! Certificates for results, recorded as steps while recording is on.
-//! Kinds and formats belong to `cedar-checking`; nothing here runs when
+//! Kinds and formats belong to `verin-checking`; nothing here runs when
 //! recording is off.
 //!
 //! Payloads (format version 1):
@@ -12,7 +12,7 @@
 //! - `kernel_vectors`: `[matrix, vector...]`;
 //! - `characteristic_polynomial`: `[matrix, variable, polynomial]`.
 
-use cedar_kernel::{BuiltinFunction, Certificate, Ctx, Error, Expr, Step, Value};
+use verin_kernel::{BuiltinFunction, Certificate, Ctx, Error, Expr, Step, Value};
 
 /// Records `operation(inputs) = output` with a certificate of `kind`
 /// whose claim is `tuple(inputs..., output)`.

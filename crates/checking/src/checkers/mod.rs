@@ -4,12 +4,12 @@
 //! `"enclosure"` registry property, irrational powers).
 //!
 //! Evidence levels: a structurally trivial claim (`e = e`) is
-//! `CedarProved`; a claim with no symbols decided by one exact evaluation
-//! is `CedarProved`, by boxes only `NumericallyChecked`; otherwise agreeing
+//! `VerinProved`; a claim with no symbols decided by one exact evaluation
+//! is `VerinProved`, by boxes only `NumericallyChecked`; otherwise agreeing
 //! sample points (exact, or overlapping narrow boxes) give
 //! `NumericallyChecked`, and too few points `Inconclusive`. A failing point
 //! (unequal exact values, or disjoint boxes where both sides are defined)
-//! raises `ClaimRefuted`: a bug in Cedar.
+//! raises `ClaimRefuted`: a bug in Verin.
 
 mod boxes;
 mod closed;
@@ -30,7 +30,7 @@ pub mod solutions;
 mod truth;
 mod undefined;
 
-use cedar_kernel::{
+use verin_kernel::{
     BuiltinFunction, Certificate, Checker, ConstructionStep, Ctx, Error, EvidenceLevel, Expr,
     NodeView, RegistrationError, RegistryBuilder, Truth, Value,
 };
@@ -38,7 +38,7 @@ use cedar_kernel::{
 use crate::certificate::{
     REWRITE_CHAIN, claim, rewrite_chain, rewrite_chain_steps, step_conditions,
 };
-use cedar_format::theorems::is_known_theorem;
+use verin_format::theorems::is_known_theorem;
 use closed::Request;
 use compare::{Agreement, agreement};
 use evaluate::{Evaluation, Evaluator};
@@ -51,7 +51,7 @@ pub(crate) type CertificateChecker = fn(&Ctx<'_>, &Certificate) -> Result<Eviden
 /// Taylor sampling cannot replace the extracted derivative proof, even for constants.
 fn sampled_evidence(level: EvidenceLevel) -> EvidenceLevel {
     match level {
-        EvidenceLevel::CedarProved => EvidenceLevel::NumericallyChecked,
+        EvidenceLevel::VerinProved => EvidenceLevel::NumericallyChecked,
         other => other,
     }
 }
@@ -105,7 +105,7 @@ pub const SYLVESTER_DETERMINANTS: &str = "sylvester_determinants";
 pub const DEGREE_COUNT: &str = "degree_count";
 
 /// The rewriting checks of this module, and `convert_units`, registered by
-/// cedar-units, which owns the catalogue's exact scales (see
+/// verin-units, which owns the catalogue's exact scales (see
 /// docs/design/units.md).
 const CHECKS: Checks = Checks {
     verified: false,
@@ -181,14 +181,14 @@ fn check_simplify(ctx: &Ctx<'_>, inputs: &[Value], output: &Value) -> Result<Evi
         return Ok(EvidenceLevel::Unsupported);
     };
     if expression == result {
-        return Ok(EvidenceLevel::CedarProved);
+        return Ok(EvidenceLevel::VerinProved);
     }
     // Exactly, when both sides read as the same rational function of the
     // same atoms with the same domain (rational normalization, collecting).
     if polynomial::exact_identity(ctx, *expression, *result)?
         || polynomial::euler::identity(ctx, *expression, *result)?
     {
-        return Ok(EvidenceLevel::CedarProved);
+        return Ok(EvidenceLevel::VerinProved);
     }
     let roots = [*expression, *result];
     let outcome = check_property(
@@ -231,7 +231,7 @@ fn check_assume(ctx: &Ctx<'_>, inputs: &[Value], output: &Value) -> Result<Evide
 
 /// `replace_matching(expression, rules, ...) = result`: equal given the
 /// rules' equations. User rules need not be true, so a point where the two
-/// sides differ refutes a rule, not Cedar: the level is then
+/// sides differ refutes a rule, not Verin: the level is then
 /// `Inconclusive`, never `ClaimRefuted`.
 fn check_replace_matching(
     ctx: &Ctx<'_>,
@@ -242,7 +242,7 @@ fn check_replace_matching(
         return Ok(EvidenceLevel::Unsupported);
     };
     if expression == result {
-        return Ok(EvidenceLevel::CedarProved);
+        return Ok(EvidenceLevel::VerinProved);
     }
     let roots = [*expression, *result];
     let outcome = check_property(
@@ -336,7 +336,7 @@ pub fn check_claim(ctx: &Ctx<'_>, claim: Expr) -> Result<EvidenceLevel, Error> {
     // defined value at some point is required (R6 in
     // docs/design/checker-extraction.md). Otherwise it is sampled.
     if left == right && defined_somewhere(ctx, left)? {
-        return Ok(EvidenceLevel::CedarProved);
+        return Ok(EvidenceLevel::VerinProved);
     }
     let roots = [claim];
     let outcome = check_property(ctx, &roots, Request::Equation(guards, given, left, right))?;
@@ -353,7 +353,7 @@ fn defined_somewhere(ctx: &Ctx<'_>, e: Expr) -> Result<bool, Error> {
 pub fn check_step(ctx: &Ctx<'_>, step: &ConstructionStep) -> Result<EvidenceLevel, Error> {
     let conditions = step_conditions(ctx, step)?;
     if polynomial::euler::step(ctx, step.function, &step.arguments, step.output)? {
-        return Ok(EvidenceLevel::CedarProved);
+        return Ok(EvidenceLevel::VerinProved);
     }
     let mut roots = step.arguments.clone();
     roots.push(step.output);
@@ -372,7 +372,7 @@ pub fn first_refuted(ctx: &Ctx<'_>, steps: &[ConstructionStep]) -> Result<Option
         match check_step(ctx, step) {
             Ok(_) => {}
             Err(Error {
-                kind: cedar_kernel::ErrorKind::ClaimRefuted { .. },
+                kind: verin_kernel::ErrorKind::ClaimRefuted { .. },
                 ..
             }) => return Ok(Some(index)),
             Err(error) => return Err(error),
@@ -460,7 +460,7 @@ fn claim_is_bound(ctx: &Ctx<'_>, kind: &str, certificate: &Certificate) -> Resul
 }
 
 /// Checks a certificate: its kind must be one this crate checks, every
-/// cited theorem must exist in Cedar's Lean library (otherwise `Failed`),
+/// cited theorem must exist in Verin's Lean library (otherwise `Failed`),
 /// every step must hold, and the level is the claim's.
 ///
 /// `expansion` and `factorization` payloads are `[input, result]`, checked
@@ -500,7 +500,7 @@ pub fn check_certificate(ctx: &Ctx<'_>, certificate: &Certificate) -> Result<Evi
     }
     let mut exact_steps = true;
     for step in rewrite_chain_steps(ctx, certificate)? {
-        exact_steps &= check_step(ctx, &step)? == EvidenceLevel::CedarProved;
+        exact_steps &= check_step(ctx, &step)? == EvidenceLevel::VerinProved;
     }
     // An identity is exact when both sides represent the same rational
     // function with the same domain. Prefer the original operands; building
@@ -510,7 +510,7 @@ pub fn check_certificate(ctx: &Ctx<'_>, certificate: &Certificate) -> Result<Evi
         if polynomial::exact_identity(ctx, left, right)?
             || (exact_steps && polynomial::euler::identity(ctx, left, right)?)
         {
-            return Ok(EvidenceLevel::CedarProved);
+            return Ok(EvidenceLevel::VerinProved);
         }
     } else {
         let (statement, guards) = split_guards(ctx, certificate.claim)?;
@@ -528,7 +528,7 @@ pub fn check_certificate(ctx: &Ctx<'_>, certificate: &Certificate) -> Result<Evi
             if polynomial::exact_identity(ctx, left, right)?
                 || (exact_steps && polynomial::euler::identity(ctx, left, right)?)
             {
-                return Ok(EvidenceLevel::CedarProved);
+                return Ok(EvidenceLevel::VerinProved);
             }
         }
     }

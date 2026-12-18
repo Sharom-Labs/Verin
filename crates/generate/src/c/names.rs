@@ -1,35 +1,35 @@
 //! C names, derived mechanically from declared names.
 
-use cedar_declarations::{Operation, Parameter};
+use verin_declarations::{Operation, Parameter};
 
 use crate::names::identifier;
 
-/// `cedar_simplify`.
+/// `verin_simplify`.
 pub fn function(operation: &Operation) -> String {
-    format!("cedar_{}", identifier(operation))
+    format!("verin_{}", identifier(operation))
 }
 
-/// `cedar_simplify_lazy`.
+/// `verin_simplify_lazy`.
 pub fn lazy_function(operation: &Operation) -> String {
-    format!("cedar_{}_lazy", identifier(operation))
+    format!("verin_{}_lazy", identifier(operation))
 }
 
-/// `cedar_to_text_options`.
+/// `verin_to_text_options`.
 pub fn options_struct(operation: &Operation) -> String {
-    format!("cedar_{}_options", identifier(operation))
+    format!("verin_{}_options", identifier(operation))
 }
 
-/// `cedar_to_text_options_init`.
+/// `verin_to_text_options_init`.
 pub fn options_init(operation: &Operation) -> String {
-    format!("cedar_{}_options_init", identifier(operation))
+    format!("verin_{}_options_init", identifier(operation))
 }
 
-/// The choice type: `cedar_to_text_form`.
+/// The choice type: `verin_to_text_form`.
 pub fn choice_type(operation: &Operation, parameter: &Parameter) -> String {
-    format!("cedar_{}_{}", identifier(operation), parameter.name)
+    format!("verin_{}_{}", identifier(operation), parameter.name)
 }
 
-/// A choice constant: `CEDAR_TO_TEXT_FORM_LATEX`.
+/// A choice constant: `VERIN_TO_TEXT_FORM_LATEX`.
 pub fn choice_constant(operation: &Operation, parameter: &Parameter, choice: &str) -> String {
     format!(
         "{}_{}",
@@ -38,7 +38,7 @@ pub fn choice_constant(operation: &Operation, parameter: &Parameter, choice: &st
     )
 }
 
-/// The constant for an absent optional choice: `CEDAR_TO_TEXT_FORM_ABSENT`.
+/// The constant for an absent optional choice: `VERIN_TO_TEXT_FORM_ABSENT`.
 pub fn choice_absent(operation: &Operation, parameter: &Parameter) -> String {
     format!(
         "{}_ABSENT",
@@ -63,7 +63,7 @@ pub fn all(operation: &Operation) -> Vec<String> {
         options_struct(operation),
         options_init(operation),
     ];
-    if operation.lazy != cedar_declarations::LazyForm::No {
+    if operation.lazy != verin_declarations::LazyForm::No {
         names.push(lazy_function(operation));
     }
     for parameter in operation.parameters {
@@ -82,7 +82,7 @@ pub fn all(operation: &Operation) -> Vec<String> {
     names
 }
 
-/// Every `cedar_` and `CEDAR_` identifier in the hand-written core of the
+/// Every `verin_` and `VERIN_` identifier in the hand-written core of the
 /// header (found once per process). An operation whose C names would
 /// collide with one is rejected.
 pub fn core_names() -> &'static std::collections::BTreeSet<String> {
@@ -95,7 +95,7 @@ pub fn core_names() -> &'static std::collections::BTreeSet<String> {
         let mut index = 0;
         while index < bytes.len() {
             let rest = &bytes[index..];
-            let starts = (rest.starts_with(b"cedar_") || rest.starts_with(b"CEDAR_"))
+            let starts = (rest.starts_with(b"verin_") || rest.starts_with(b"VERIN_"))
                 && (index == 0 || !identifier(bytes[index - 1]));
             if !starts {
                 index += 1;

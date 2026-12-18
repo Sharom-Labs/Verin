@@ -1,7 +1,7 @@
 //! Division, greatest common divisors, resultants, and square-free
 //! decomposition over a field.
 
-use cedar_kernel::Error;
+use verin_kernel::Error;
 
 use super::{Bezout, Pair, Polynomial, derivative, monic, multiply, scale, subtract};
 use crate::field::Field;
@@ -14,7 +14,7 @@ pub(crate) fn divide_with_remainder<K: Field>(
 ) -> Result<Pair<K::Element>, Error> {
     let Some(divisor_degree) = b.degree() else {
         return Err(Error::new(
-            cedar_kernel::ErrorKind::Internal,
+            verin_kernel::ErrorKind::Internal,
             "polynomial division by zero",
         ));
     };

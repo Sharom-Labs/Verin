@@ -4,7 +4,7 @@ tested in Rust; this file only tests what the binding adds."""
 
 import pytest
 
-from cedar import (
+from verin import (
     Decorations,
     Expression,
     Integer,
@@ -12,9 +12,9 @@ from cedar import (
     Symbol,
     Undefined,
     UnknownName,
-    _cedar,
+    _verin,
 )
-from cedar.errors import CedarError, MathematicalError, UsageError
+from verin.errors import VerinError, MathematicalError, UsageError
 
 x = Symbol("x")
 y = Symbol("y")
@@ -90,15 +90,15 @@ def test_other_python_values_are_not_operands():
 
 def test_generated_methods_reach_the_engine():
     assert x.simplify() == x
-    assert x.equal_to(2) == _cedar.call("equal_to", x, Integer(2))
+    assert x.equal_to(2) == _verin.call("equal_to", x, Integer(2))
     assert str(x.equal_to(2)) == "x = 2"
     assert x.to_text("code") == "x"
 
 
 def test_the_generic_entry_point_converts_python_values():
-    assert _cedar.call("equal_to", x, 2) == x.equal_to(Integer(2))
+    assert _verin.call("equal_to", x, 2) == x.equal_to(Integer(2))
     with pytest.raises(TypeError):
-        _cedar.call("simplify", object())
+        _verin.call("simplify", object())
 
 
 def test_to_latex():
@@ -122,7 +122,7 @@ def test_division_by_zero_is_undefined():
         Rational(1, 0)
     error = raised.value
     assert isinstance(error, MathematicalError)
-    assert isinstance(error, CedarError)
+    assert isinstance(error, VerinError)
     assert isinstance(error, ArithmeticError)
     assert isinstance(error, ValueError)
     assert isinstance(error.condition, Expression)
@@ -130,7 +130,7 @@ def test_division_by_zero_is_undefined():
 
 def test_an_unknown_operation_suggests_the_closest_name():
     with pytest.raises(UnknownName) as raised:
-        _cedar.call("simplfy", x)
+        _verin.call("simplfy", x)
     error = raised.value
     assert error.name == "simplfy"
     assert error.suggestions == ["simplify"]

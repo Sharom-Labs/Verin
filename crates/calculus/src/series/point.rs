@@ -11,7 +11,7 @@
 //! On a one-sided path `t` is a positive real, so `t^v` is a positive real
 //! and splitting it off a power or a logarithm never changes the branch.
 
-use cedar_kernel::{BuiltinFunction, Ctx, Error, Expr, Integer};
+use verin_kernel::{BuiltinFunction, Ctx, Error, Expr, Integer};
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub(crate) enum Side {

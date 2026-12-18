@@ -4,7 +4,7 @@ Rust (crates/elementary-functions/tests)."""
 
 import pytest
 
-from cedar import Expression, Symbol, Undefined
+from verin import Expression, Symbol, Undefined
 
 x = Symbol("x")
 

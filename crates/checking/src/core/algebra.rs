@@ -1,7 +1,7 @@
 //! Algebra certificate checks on the Stage 3 polynomial interface.
 
-use cedar_arithmetic::ArithmeticError;
-use cedar_execution::Run;
+use verin_arithmetic::ArithmeticError;
+use verin_execution::Run;
 
 use super::reading::ReadingAlgebra;
 

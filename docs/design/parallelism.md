@@ -134,7 +134,7 @@ they are single constructions, always below every threshold.
 
 ## Pool
 
-**Measured** (`crates/cedar/examples/parallel_determinant.rs`,
+**Measured** (`crates/verin/examples/parallel_determinant.rs`,
 [measurements](../measurements/2026-12-17-parallel-determinant.md)), on a
 loaded machine only, so inconclusive: starting scoped threads per call cost
 23 to 29 µs for one worker and 67 to 140 µs for four; dispatching to
@@ -178,7 +178,7 @@ measurements show what starting threads costs against real workloads.
 
 **Why not rayon.** Rayon would bring work stealing and a tuned pool, but a
 thread waiting in `join` runs *unrelated* stolen tasks on its own stack.
-Cedar keeps per-thread state that must not be re-entered by an unrelated
+Verin keeps per-thread state that must not be re-entered by an unrelated
 task: the recording buffer (`recording/mod.rs:169`), per-thread caches held
 across calls (`algebraic-numbers/src/cache.rs:18`, a `RefCell` of `Rc`s;
 `elementary-functions/src/enclosure/complex.rs:68`), and the Python binding's
@@ -308,7 +308,7 @@ Workers check the caller's `Run`, so:
 **Decided 2026-12-17 by the user:** "for now default to 2 simply so we can
 test parallelism while keeping things under control". The default is 2
 everywhere: Python, Rust, and C (`Settings::default()`), `Run::unlimited()`,
-the test runner, and `just bench` (`cedar_execution::DEFAULT_THREADS`). So
+the test runner, and `just bench` (`verin_execution::DEFAULT_THREADS`). So
 every parallel site is exercised by the ordinary tests and benchmarks;
 regular-tier tests stay below the sites' thresholds and so run on one
 thread in practice. The property tests that compare 1, 2, and 4 threads
@@ -318,7 +318,7 @@ Considered before the decision, for later: the performance cores for
 Python users (efficiency cores take fewer chunks, but a large task that
 lands on one finishes last and sets the wall time), 1 for Rust and C
 embedders (a library starting threads its host did not ask for), and an
-environment variable `CEDAR_THREADS` (still proposed) to override the
+environment variable `VERIN_THREADS` (still proposed) to override the
 default.
 
 ## Where it pays
@@ -375,7 +375,7 @@ change.
    independent; the checker evaluates expressions. *Change:* worker contexts.
 7. **Lean replay.** Claims are already batched into one Lean process per
    call. Several processes on chunks would help large batches, but each loads
-   Mathlib (gigabytes), so at most two. *Change:* only in `cedar-lean`.
+   Mathlib (gigabytes), so at most two. *Change:* only in `verin-lean`.
 8. **Simplification candidates.** Independent rewrites scored and compared:
    the best by `(score, position)`. *Change:* worker contexts.
 9. **Integration term by term.** Each term of a sum is independent, but the
@@ -421,7 +421,7 @@ Not blockers, recorded so nobody rediscovers them:
 
 ## Prototype: the multi-modular determinant
 
-`cedar_linear_algebra::exact::multimodular` (built on this branch): the
+`verin_linear_algebra::exact::multimodular` (built on this branch): the
 determinant modulo the `k` largest primes below `2^63`, with `k` from twice
 Hadamard's bound, combined in prime order by Garner's method into the
 symmetric range. Primes run through `map_in_order` on `run.threads()`

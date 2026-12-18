@@ -1,6 +1,6 @@
 //! Which nodes become definitions, in what order, and the rebuilt result.
 
-use cedar_kernel::{BuiltinFunction, Ctx, Error, Expr, FunctionId, NodeView, SymbolOptions};
+use verin_kernel::{BuiltinFunction, Ctx, Error, Expr, FunctionId, NodeView, SymbolOptions};
 
 use super::LiftedExpression;
 use super::graph::{Graph, Shape};

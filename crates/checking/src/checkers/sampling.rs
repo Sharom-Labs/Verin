@@ -1,13 +1,13 @@
 //! The sampling loop shared by every exact checker.
 
-use cedar_arithmetic::Integer;
-use cedar_kernel::{BuiltinFunction, Ctx, Error, ErrorKind, EvidenceLevel, Expr, IdMap, SymbolId};
+use verin_arithmetic::Integer;
+use verin_kernel::{BuiltinFunction, Ctx, Error, ErrorKind, EvidenceLevel, Expr, IdMap, SymbolId};
 
 use super::closed::{self, Request};
 use super::evaluate::{Evaluation, Evaluator};
 use super::gaussian::Gaussian;
 use super::points::{Sampler, symbols, symbols_and_functions};
-use cedar_kernel::Truth;
+use verin_kernel::Truth;
 
 /// Stop after this many points agree.
 const ENOUGH_POINTS: usize = 8;
@@ -44,7 +44,7 @@ pub(crate) enum Outcome {
 
 /// Tests `property` at deterministic sample points for the symbols of
 /// `roots`. With no symbols at all, one exact evaluation decides the claim
-/// for every value: `CedarProved`; one agreement of boxes is only
+/// for every value: `VerinProved`; one agreement of boxes is only
 /// `NumericallyChecked`. Otherwise agreeing points (exact or boxes) give
 /// `NumericallyChecked`: only at samples. Points are evaluated exactly
 /// first; those that need boxes are evaluated afterwards (only while too few
@@ -107,7 +107,7 @@ fn sample(
         && let Some(request) = request
         && closed::proves(ctx, request)?
     {
-        return Ok(Outcome::Level(EvidenceLevel::CedarProved));
+        return Ok(Outcome::Level(EvidenceLevel::VerinProved));
     }
     let seed = roots
         .iter()
@@ -129,7 +129,7 @@ fn sample(
             Verdict::Holds => {
                 agreed += 1;
                 if closed_exact {
-                    return Ok(Outcome::Level(EvidenceLevel::CedarProved));
+                    return Ok(Outcome::Level(EvidenceLevel::VerinProved));
                 }
             }
             Verdict::Fails => return Ok(Outcome::Refuted(point)),
@@ -226,7 +226,7 @@ pub(crate) fn refuted(
 
 /// `a + b i` as an expression, with `i` written `(-1)^(1/2)`.
 fn expression(ctx: &Ctx<'_>, value: &Gaussian) -> Result<Expr, Error> {
-    let leaf = |value: &cedar_arithmetic::Rational| {
+    let leaf = |value: &verin_arithmetic::Rational| {
         if value.is_integer() {
             ctx.integer(value.numerator().clone())
         } else {
@@ -237,7 +237,7 @@ fn expression(ctx: &Ctx<'_>, value: &Gaussian) -> Result<Expr, Error> {
     if value.is_real() {
         return Ok(real);
     }
-    let half = cedar_arithmetic::Rational::new(Integer::ONE, Integer::from_i64(2), ctx.run())?;
+    let half = verin_arithmetic::Rational::new(Integer::ONE, Integer::from_i64(2), ctx.run())?;
     let unit = ctx.power(ctx.integer(Integer::from_i64(-1))?, ctx.rational(half)?)?;
     let imaginary = ctx.multiply(leaf(&value.imaginary)?, unit)?;
     ctx.add(real, imaginary)

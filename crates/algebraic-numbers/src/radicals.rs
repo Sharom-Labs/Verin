@@ -2,8 +2,8 @@
 //! form: degree 1 (a rational), degree 2 (the quadratic formula), and
 //! binomials `a x^n + b` (`|b/a|^(1/n)` times a power of `-1`).
 
-use cedar_kernel::{Ctx, Error, Expr, Integer, Rational};
-use cedar_polynomials::IntegerPolynomial;
+use verin_kernel::{Ctx, Error, Expr, Integer, Rational};
+use verin_polynomials::IntegerPolynomial;
 
 /// The radical form of root `index` of the irreducible `polynomial`, if it
 /// has one.

@@ -3,8 +3,8 @@
 //! forms the `sin`, `cos`, and `tan` tables construct (`(1/2)·2^(1/2)`,
 //! `(1/3)·3^(1/2)`, ...), recognized by structure.
 
-use cedar_arithmetic::Rational;
-use cedar_kernel::{BuiltinFunction, Ctx, Error, Expr, NodeView};
+use verin_arithmetic::Rational;
+use verin_kernel::{BuiltinFunction, Ctx, Error, Expr, NodeView};
 
 use crate::facts::number;
 
@@ -28,11 +28,11 @@ impl Special {
     /// The angle in `[0, π/2]` whose `sin` is this value.
     pub(crate) fn sine_angle(self) -> Option<TableAngle> {
         Some(match self {
-            Special::Zero => ((0, 1), "Cedar.Rules.sinZero"),
-            Special::Half => ((1, 6), "Cedar.Rules.sinPiDivSix"),
-            Special::HalfRootTwo => ((1, 4), "Cedar.Rules.sinPiDivFour"),
-            Special::HalfRootThree => ((1, 3), "Cedar.Rules.sinPiDivThree"),
-            Special::One => ((1, 2), "Cedar.Rules.sinPiDivTwo"),
+            Special::Zero => ((0, 1), "Verin.Rules.sinZero"),
+            Special::Half => ((1, 6), "Verin.Rules.sinPiDivSix"),
+            Special::HalfRootTwo => ((1, 4), "Verin.Rules.sinPiDivFour"),
+            Special::HalfRootThree => ((1, 3), "Verin.Rules.sinPiDivThree"),
+            Special::One => ((1, 2), "Verin.Rules.sinPiDivTwo"),
             Special::ThirdRootThree | Special::RootThree => return None,
         })
     }
@@ -40,11 +40,11 @@ impl Special {
     /// The angle in `[0, π/2]` whose `cos` is this value.
     pub(crate) fn cosine_angle(self) -> Option<TableAngle> {
         Some(match self {
-            Special::One => ((0, 1), "Cedar.Rules.cosZero"),
-            Special::HalfRootThree => ((1, 6), "Cedar.Rules.cosPiDivSix"),
-            Special::HalfRootTwo => ((1, 4), "Cedar.Rules.cosPiDivFour"),
-            Special::Half => ((1, 3), "Cedar.Rules.cosPiDivThree"),
-            Special::Zero => ((1, 2), "Cedar.Rules.cosPiDivTwo"),
+            Special::One => ((0, 1), "Verin.Rules.cosZero"),
+            Special::HalfRootThree => ((1, 6), "Verin.Rules.cosPiDivSix"),
+            Special::HalfRootTwo => ((1, 4), "Verin.Rules.cosPiDivFour"),
+            Special::Half => ((1, 3), "Verin.Rules.cosPiDivThree"),
+            Special::Zero => ((1, 2), "Verin.Rules.cosPiDivTwo"),
             Special::ThirdRootThree | Special::RootThree => return None,
         })
     }
@@ -52,10 +52,10 @@ impl Special {
     /// The angle in `[0, π/2)` whose `tan` is this value.
     pub(crate) fn tangent_angle(self) -> Option<TableAngle> {
         Some(match self {
-            Special::Zero => ((0, 1), "Cedar.Rules.tanZero"),
-            Special::ThirdRootThree => ((1, 6), "Cedar.Rules.tanPiDivSix"),
-            Special::One => ((1, 4), "Cedar.Rules.tanPiDivFour"),
-            Special::RootThree => ((1, 3), "Cedar.Rules.tanPiDivThree"),
+            Special::Zero => ((0, 1), "Verin.Rules.tanZero"),
+            Special::ThirdRootThree => ((1, 6), "Verin.Rules.tanPiDivSix"),
+            Special::One => ((1, 4), "Verin.Rules.tanPiDivFour"),
+            Special::RootThree => ((1, 3), "Verin.Rules.tanPiDivThree"),
             Special::Half | Special::HalfRootTwo | Special::HalfRootThree => return None,
         })
     }

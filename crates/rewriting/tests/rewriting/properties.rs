@@ -2,7 +2,7 @@
 //! matching finds every match, and the decision tree agrees with linear
 //! trial.
 
-use cedar_kernel::*;
+use verin_kernel::*;
 
 use crate::support::*;
 

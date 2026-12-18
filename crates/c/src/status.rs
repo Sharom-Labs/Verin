@@ -6,9 +6,9 @@
 //! `kind / 100` is its category. The numbers are part of the ABI: never
 //! renumber, only add.
 
-use cedar::{ErrorKind, InterruptKind};
+use verin::{ErrorKind, InterruptKind};
 
-/// `cedar_status` in C.
+/// `verin_status` in C.
 pub type Status = i32;
 
 pub const OK: Status = 0;

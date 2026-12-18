@@ -17,7 +17,7 @@
 //! A requirement the result states itself (it still contains `1/h`) is not
 //! repeated as a guard.
 
-use cedar_kernel::{
+use verin_kernel::{
     BuiltinFunction, Ctx, Error, Expr, FactBits, FunctionId, IdMap, Integer, NodeView,
     StandardDomain,
 };
@@ -208,7 +208,7 @@ fn require_real(ctx: &Ctx<'_>, x: Expr, found: &mut Vec<Expr>) -> Result<(), Err
     }
     let reals = ctx.registry().function("Reals").ok_or_else(|| {
         Error::new(
-            cedar_kernel::ErrorKind::Internal,
+            verin_kernel::ErrorKind::Internal,
             "internal error: the set 'Reals' is not registered; please report this bug",
         )
     })?;

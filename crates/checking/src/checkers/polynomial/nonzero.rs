@@ -11,7 +11,7 @@
 //! is nonzero; any other atom must be shown nonzero by its value at a
 //! sample point, exactly or by a box excluding zero.
 
-use cedar_kernel::{Ctx, Error, Expr, NodeView};
+use verin_kernel::{Ctx, Error, Expr, NodeView};
 
 use super::super::evaluate::Evaluation;
 use super::super::gaussian::Gaussian;

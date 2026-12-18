@@ -10,7 +10,7 @@
 
 use std::sync::Mutex;
 
-use cedar_kernel::{
+use verin_kernel::{
     BuiltinFunction, Ctx, Decorations, Error, ErrorKind, Expr, FactBits, Facts, FunctionDescriptor,
     FunctionId, FunctionProperties, RegistrationError, RegistryBuilder,
 };
@@ -63,7 +63,7 @@ fn pattern_variable_facts(ctx: &Ctx<'_>, _function: FunctionId, arguments: &[Exp
 pub(crate) fn is_absent(ctx: &Ctx<'_>, e: Expr) -> bool {
     matches!(
         ctx.view(e),
-        Ok(cedar_kernel::NodeView::Call { function, arguments })
+        Ok(verin_kernel::NodeView::Call { function, arguments })
             if function == BuiltinFunction::Tuple.id() && arguments.is_empty()
     )
 }
@@ -93,7 +93,7 @@ impl Functions {
             registry.function(name).ok_or_else(|| {
                 Error::new(
                     ErrorKind::Internal,
-                    format!("'{name}' is not registered; register cedar-rewriting"),
+                    format!("'{name}' is not registered; register verin-rewriting"),
                 )
             })
         };

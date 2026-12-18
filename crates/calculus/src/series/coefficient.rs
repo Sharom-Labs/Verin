@@ -10,7 +10,7 @@
 
 use std::rc::Rc;
 
-use cedar_kernel::{
+use verin_kernel::{
     BuiltinFunction, Ctx, Error, Expr, FactBits, Integer, Rational, StandardDomain,
 };
 

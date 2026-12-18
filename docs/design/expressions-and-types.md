@@ -61,7 +61,7 @@ result costs one node read (about 100 instructions on `x + y`).
   **As built:** `Operator` is a `Function` backed by a distinct engine value.
   `Operator.from_formula(lambda f: f)` captures a symbolic formula once;
   `Operator.from_formula("D", lambda f: derivative_of(f, 1))` uses the
-  existing partial-derivative head. A unary Cedar lambda can also supply the
+  existing partial-derivative head. A unary Verin lambda can also supply the
   formula. Named operators have one formula per workspace; an incompatible
   redeclaration raises `NameConflict`. Anonymous operators compare by their
   canonical formula, including the ordered, flattened sequence of a

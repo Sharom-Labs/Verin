@@ -1,4 +1,4 @@
-use cedar_kernel::*;
+use verin_kernel::*;
 
 use crate::support::*;
 
@@ -24,7 +24,7 @@ fn arithmetic_with_ascii_and_unicode_operators() {
         assert_eq!(parse(ctx, "-7"), integer(ctx, -7));
         let big = Integer::parse_decimal(
             "123456789012345678901234567890",
-            &cedar_execution::Run::unlimited(),
+            &verin_execution::Run::unlimited(),
         )
         .unwrap();
         assert_eq!(

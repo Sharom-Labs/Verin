@@ -1,9 +1,9 @@
-use cedar_kernel::*;
+use verin_kernel::*;
 
 use crate::support::*;
 
 fn convert(ctx: &Ctx<'_>, value: Expr, target: Expr) -> Result<Expr, Error> {
-    cedar_units::convert_units(ctx, value, target)
+    verin_units::convert_units(ctx, value, target)
 }
 
 #[test]

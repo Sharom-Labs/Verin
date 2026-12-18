@@ -1,5 +1,5 @@
-use cedar_checking::{REWRITE_CHAIN, record, rewrite_chain, rewrite_chain_steps};
-use cedar_kernel::*;
+use verin_checking::{REWRITE_CHAIN, record, rewrite_chain, rewrite_chain_steps};
+use verin_kernel::*;
 
 use crate::support::*;
 
@@ -23,13 +23,13 @@ fn steps_survive_a_rewrite_chain_unchanged() {
             ctx,
             vec![x, int(ctx, 0)],
             int(ctx, 1),
-            &["Cedar.Rules.exponentZero"],
+            &["Verin.Rules.exponentZero"],
         );
         guarded.conditions = vec![relation(ctx, BuiltinFunction::NotEqual, y, int(ctx, 0))];
         let steps = vec![
-            step(ctx, vec![x, int(ctx, 1)], x, &["Cedar.Rules.exponentOne"]),
+            step(ctx, vec![x, int(ctx, 1)], x, &["Verin.Rules.exponentOne"]),
             guarded,
-            step(ctx, vec![y, int(ctx, 1)], y, &["Cedar.Rules.exponentOne"]),
+            step(ctx, vec![y, int(ctx, 1)], y, &["Verin.Rules.exponentOne"]),
         ];
         let claim = relation(ctx, BuiltinFunction::Equal, x, x);
         let certificate = rewrite_chain(ctx, claim, &steps)?;
@@ -42,8 +42,8 @@ fn steps_survive_a_rewrite_chain_unchanged() {
         assert_eq!(
             certificate.cites,
             vec![
-                theorem("Cedar.Rules.exponentOne"),
-                theorem("Cedar.Rules.exponentZero")
+                theorem("Verin.Rules.exponentOne"),
+                theorem("Verin.Rules.exponentZero")
             ]
         );
         assert_eq!(rewrite_chain_steps(ctx, &certificate)?, steps);
@@ -58,7 +58,7 @@ fn the_kind_is_registered_with_its_format_version() {
     let descriptor = registry.certificate_kind_descriptor(kind).unwrap();
     assert_eq!(
         descriptor.format_version,
-        cedar_checking::certificate::REWRITE_CHAIN_VERSION
+        verin_checking::certificate::REWRITE_CHAIN_VERSION
     );
 }
 
@@ -74,7 +74,7 @@ fn a_simplify_certificate_claims_equality() {
             relation(ctx, BuiltinFunction::Equal, x, result)
         );
         assert!(certificate.payload.is_empty());
-        assert_eq!(level, EvidenceLevel::CedarProved);
+        assert_eq!(level, EvidenceLevel::VerinProved);
         Ok(())
     });
 }
@@ -123,7 +123,7 @@ fn a_replace_matching_claim_is_conditional_on_its_rules() {
             panic!("a placeholder is an expression")
         };
         let subject = ctx.power(x, int(ctx, 2))?;
-        // A false rule: applying it must not count as a bug in Cedar.
+        // A false rule: applying it must not count as a bug in Verin.
         let arguments = [
             Value::Expr(subject),
             Value::List(vec![Value::Expr(ctx.power(a, int(ctx, 2))?)]),
@@ -146,7 +146,7 @@ fn a_replace_matching_claim_is_conditional_on_its_rules() {
             panic!("the claim is a call")
         };
         assert_eq!(function, BuiltinFunction::Implies.id());
-        assert_ne!(level, EvidenceLevel::CedarProved);
+        assert_ne!(level, EvidenceLevel::VerinProved);
         Ok(())
     });
 }

@@ -3,7 +3,7 @@
 //! `I**2 = -1`, `√2**2 = 2`, and so on.
 //! The zero polynomial has no degree (`Undefined`).
 
-use cedar_kernel::{BuiltinFunction, Ctx, Error, ErrorKind, Expr, Integer, NodeKind, Value};
+use verin_kernel::{BuiltinFunction, Ctx, Error, ErrorKind, Expr, Integer, NodeKind, Value};
 
 use super::split_guards;
 use crate::convert::{Generators, Mode, to_polynomial};

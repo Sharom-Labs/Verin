@@ -1,11 +1,11 @@
-//! Unit atoms, for every form. A plug-in (`cedar-units`) registers its unit
+//! Unit atoms, for every form. A plug-in (`verin-units`) registers its unit
 //! head with the `unit_name` property, which gives an atom's symbol; this
 //! crate knows nothing else about units.
 //!
 //! Units are found cheaply: a node without any registered fact slot value
 //! (every unit-free node) is never looked at further.
 
-use cedar_kernel::{BuiltinFunction, Ctx, Error, Expr, FactBits, NodeView, PropertyValue, Value};
+use verin_kernel::{BuiltinFunction, Ctx, Error, Expr, FactBits, NodeView, PropertyValue, Value};
 
 /// The property a unit head carries.
 const UNIT_NAME: &str = "unit_name";

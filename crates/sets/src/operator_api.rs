@@ -1,6 +1,6 @@
 //! Dispatch adapters for the shared operator schema.
 
-use cedar_kernel::{Ctx, Error, NodeView, RegistrationError, RegistryBuilder, Value};
+use verin_kernel::{Ctx, Error, NodeView, RegistrationError, RegistryBuilder, Value};
 
 pub(super) fn register(builder: &mut RegistryBuilder) -> Result<(), RegistrationError> {
     builder.operation("operator.from_formula", from_formula)?;

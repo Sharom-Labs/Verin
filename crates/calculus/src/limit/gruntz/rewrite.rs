@@ -8,8 +8,8 @@
 //! `ω`. Elements are rewritten innermost first, so an element inside
 //! `h - c·G` is already replaced when its container is built.
 
-use cedar_kernel::{BuiltinFunction, Expr, IdSet, Integer, NodeView};
-use cedar_rewriting::substitute_exact;
+use verin_kernel::{BuiltinFunction, Expr, IdSet, Integer, NodeView};
+use verin_rewriting::substitute_exact;
 
 use super::Gruntz;
 use crate::limit::outcome::{Outcome, Stop};
@@ -55,7 +55,7 @@ impl Gruntz<'_, '_> {
             let power = ctx.power(self.omega, c)?;
             replacements.push((element, ctx.multiply(exponential, power)?));
         }
-        self.cite("Cedar.Rules.gruntzRewrite");
+        self.cite("Verin.Rules.gruntzRewrite");
         Ok((substitute_exact(ctx, e, &replacements)?, g))
     }
 
@@ -77,7 +77,7 @@ impl Gruntz<'_, '_> {
 }
 
 pub(super) fn push_children(
-    ctx: &cedar_kernel::Ctx<'_>,
+    ctx: &verin_kernel::Ctx<'_>,
     node: Expr,
     stack: &mut Vec<Expr>,
 ) -> Result<(), Stop> {

@@ -4,7 +4,7 @@ See the [code-derived trust inventory](trust-inventory.md) for exact evidence by
 
 **Staged plan.** Stage 1, [Stage 2a](#stage-2a-as-built-numbers-only-matrices) and [Stage 2b](#stage-2b-as-built-exact-evaluation-of-closed-claims) are implemented. The inventory and risks below describe the original baseline. This is the plan for extracting the exact checkers in
 `crates/checking` into Lean with Aeneas and proving them sound. Afterwards
-`cedar_proved` means "checked by code proved correct in Lean", not "checked by
+`verin_proved` means "checked by code proved correct in Lean", not "checked by
 trusted Rust". The plan builds on the four existing extraction targets
 (`just extract-arithmetic`, `extract-elementary`, `extract-polynomials`, and
 `extract-lean-translation`) and follows their rules
@@ -34,7 +34,7 @@ them before any extraction starts.
 - *Input:* `D = (x+1)^2 - x^2 - 2*x - 1` and `E = (x+2)^2 - x^2 - 4*x - 4`.
   Construction only collects like terms, so both stay unexpanded.
   - An `expansion` certificate with payload `[x, x*E/D]` gives
-    `cedar_proved`, although the right side is undefined everywhere.
+    `verin_proved`, although the right side is undefined everywhere.
   - The same holds for the `simplify(x) = x*E/D` checker (`mod.rs:162`), for
     `expand`/`factor`/`cancel`/`together`, and for `x` against
     `x.assume((x+1)^2 - x^2 - 2*x - 1 != 0)`: that guard's difference reads
@@ -56,7 +56,7 @@ them before any extraction starts.
   never compared.
 - *Input:* `1/x` against `(1/x).assume(x*(log(y)+1) - x*log(y) != 0)`. The
   guard reads as `x`, so both sides have zero set `{x = 0}`, which gives
-  `cedar_proved`. But the right side is undefined at `y = 0`, because a
+  `verin_proved`. But the right side is undefined at `y = 0`, because a
   relation with an undefined side is False (`truth.rs:93`).
 - *Fix:* require every atom of every guard to be an atom of both values, or
   emit the atom's own definedness as an obligation.
@@ -65,21 +65,21 @@ them before any extraction starts.
 
 - *Where:* `points.rs:107-110` leaves declared functions out of `symbols`. A
   claim whose only free content is `f(...)` therefore takes the closed-claim
-  path, with one attempt, and gets `cedar_proved` from one *random
+  path, with one attempt, and gets `verin_proved` from one *random
   polynomial sample* of `f` (`undefined.rs:57`).
 - *Cause:* integer-valued codomains are sampled as one constant
   (`undefined.rs:99-101`).
 - *Input:* `f` declared in `Functions(Integers, Integers)`. Both
   `check_claim(f(0) = f(1))` and `simplify(f(0) - f(1)) = 0` give
-  `cedar_proved`.
+  `verin_proved`.
 - *Also in calculus* (from the planning agent): `limits/mod.rs:154,162` uses
   the same `symbols()`, so a sampled cubic decides `g`. Let
   `N = g(4x) - 4g(3x) + 6g(2x) - 4g(x) + g(0)`, which is zero for every cubic.
-  - `limit((N + x^4)/x^4, x, 0) = 1` gives `cedar_proved`; for `g(t) = t^4`
+  - `limit((N + x^4)/x^4, x, 0) = 1` gives `verin_proved`; for `g(t) = t^4`
     the true value is 25.
   - `series_expansion(N, x, 0, 4)` with all coefficients zero also gives
-    `cedar_proved`.
-- *Fix:* return `cedar_proved` at `sampling.rs:104` only when the roots apply
+    `verin_proved`.
+- *Fix:* return `verin_proved` at `sampling.rs:104` only when the roots apply
   no declared function, and do the same in `limits`.
 
 **B4. `convert_units` multiplies exponents through non-unit atoms. Traced. Severity: medium.**
@@ -88,7 +88,7 @@ them before any extraction starts.
   into `base` with the exponents multiplied, and `Multiply` is split under a
   fractional power.
 - *Input:* `convert_units(sqrt(x^2)*km, m) = 1000*x*m` and
-  `sqrt(x*y)*m → sqrt(x)*sqrt(y)*m` both give `cedar_proved`. Both are false
+  `sqrt(x*y)*m → sqrt(x)*sqrt(y)*m` both give `verin_proved`. Both are false
   for negative `x`, or for `x = y = -1`.
 - *Fix:* allow a non-integer combined exponent only on unit and π keys and on
   positive atoms.
@@ -98,7 +98,7 @@ them before any extraction starts.
 - *Where:* `gaussian.rs:133` uses `exponent.abs()`, which wraps in release
   (the workspace profiles do not set `overflow-checks`). The loop at `:142` is
   then empty and returns `1`. `boxes.rs` has the same pattern.
-- *Input:* `check_claim(2^(-9223372036854775808) = 1)` gives `cedar_proved`.
+- *Input:* `check_claim(2^(-9223372036854775808) = 1)` gives `verin_proved`.
 - *Fix:* use `unsigned_abs`, or compare against `-64..=64` before taking the
   absolute value.
 
@@ -106,9 +106,9 @@ them before any extraction starts.
 
 - Only listed elements are checked; completeness is checked only for one
   complex unknown and one finite set (`solutions.rs:287`). Example: with `x`
-  declared real, `solve(x^2 - 1, x) = {1}` gives `cedar_proved`.
+  declared real, `solve(x^2 - 1, x) = {1}` gives `verin_proved`.
 - Set parts that are not `FiniteSet` or `ImageSet` are skipped and the level
-  stays `cedar_proved` (`:87-90`). Example: equations `x - 5`, result
+  stays `verin_proved` (`:87-90`). Example: equations `x - 5`, result
   `Interval(0, 1)`.
 - *Likely* (it depends on construction keeping the forms):
   - Pairwise-equal members pass the completeness count. Example:
@@ -120,7 +120,7 @@ them before any extraction starts.
 
 **B7. An unevaluated `limit` result is accepted whatever its arguments. Traced.**
 
-- *Where:* `limits/mod.rs:146` returns `cedar_proved` when the result is any
+- *Where:* `limits/mod.rs:146` returns `verin_proved` when the result is any
   `limit(...)` call.
 - *Input:* `limit(sin(x)/x, x, 0)` answered by `limit(cos(x), x, 7)`.
 - *Fix:* require the arguments to be exactly the problem's.
@@ -131,7 +131,7 @@ them before any extraction starts.
   and `:47-52`), even when `e` contains the variable. `degree.rs` and
   `InVariable` (`variable.rs:29`) read "the variable is not an atom" as "the
   variable does not occur".
-- *Inputs (from the planning agent):* all of these give `cedar_proved`:
+- *Inputs (from the planning agent):* all of these give `verin_proved`:
   - `degree(x^5000, [x]) = 0`. The true answer 5000 is *refuted*;
   - `pseudo_remainder(x^5000, x - 1, x) = x^5000`;
   - `resultant(x^5000 + 1, x - 1, x) = x^5000 + 1`;
@@ -153,21 +153,21 @@ them before any extraction starts.
   (`certificate/mod.rs:151`), `series_expansion` (`series.rs:152`), and the
   obstruction (`obstruction.rs:106`) bind them.
 - *Input:* a `Certificate` built by a caller or read from bytes that pairs
-  the claim `1 = 2` with the valid payload `[x, x]` gives `cedar_proved`.
+  the claim `1 = 2` with the valid payload `[x, x]` gives `verin_proved`.
 - *Fix:* recompute the claim from the payload and compare.
 
 **B10. Determinant of a non-square matrix. Traced. Severity: low.**
 
 `check_determinant` (`matrices/mod.rs:318`) never checks squareness, and
 `row_reduce` returns 0 for non-square input. A `determinant` certificate for a
-2×3 matrix with value 0 gives `cedar_proved`.
+2×3 matrix with value 0 gives `verin_proved`.
 
 **B11. The domain of result-only atoms is unchecked in `variable::decide`. Likely.**
 
 - *Where:* `variable.rs:116-134` reads the result through atoms that include
   the result's own atoms.
 - *Input:* a result `R + log(y)*D`, with `D` an unexpanded zero, reads as `R`
-  and gives `cedar_proved`, although it is undefined at `y = 0`. `gcd` and
+  and gives `verin_proved`, although it is undefined at `y = 0`. `gcd` and
   `degree` read the same way.
 - This depends on construction keeping `log(y)*D` unexpanded.
 
@@ -177,7 +177,7 @@ them before any extraction starts.
 check, so they wrap in release. Aeneas turns these into proof obligations
 anyway.
 
-**B13. The Taylor constant shortcut assumes continuity. Traced. `cedar_proved` likely.**
+**B13. The Taylor constant shortcut assumes continuity. Traced. `verin_proved` likely.**
 
 - *Where:* `derivatives/taylor.rs:176-184` returns a constant jet whenever
   every argument jet has zero derivatives up to the order. It exempts only
@@ -187,7 +187,7 @@ anyway.
   - The jet of `x^8` at order 6 is zero, so the jet of `sign` is the constant
     `sign(0) = 0`.
   - `limits/jets.rs:66-76` turns zero-radius boxes back into exact values.
-    The result is `cedar_proved` if `sign`'s enclosure at exactly 0 has zero
+    The result is `verin_proved` if `sign`'s enclosure at exactly 0 has zero
     radius, and a wrong `numerically_checked` otherwise.
 - *Fix:* take the shortcut only for functions known to be analytic (or
   locally Lipschitz) at the point.
@@ -198,7 +198,7 @@ anyway.
   `derivative`. The variable-exponent power rule
   (`crates/calculus/src/derivative/rules.rs:85`) emits `base^(-1)`.
 - *Input:* with `D = (x+1)^3 - x^3 - 3*x^2 - 3*x - 1` (zero, unexpanded) and
-  `x` positive, the claim `integrate(1, x) = D^x` gives `cedar_proved`.
+  `x` positive, the claim `integrate(1, x) = D^x` gives `verin_proved`.
   - The derivative `D^x·(log D + x·D′·D^(-1))` reads as `0/0` (B1), so
     `same_rational_function` returns true.
   - But `F = 0^x = 0` for `x > 0`, so `F′ = 0 ≠ 1`.
@@ -251,9 +251,9 @@ anyway.
   is defined at some point; otherwise the checker does not prove it by
   reflexivity.
 
-## What changes for `cedar_proved`
+## What changes for `verin_proved`
 
-Today a `cedar_proved` verdict trusts every line between the expression DAG and
+Today a `verin_proved` verdict trusts every line between the expression DAG and
 the `true` that a checker returns:
 
 - the atom collection;
@@ -282,8 +282,8 @@ After this plan, the parts fall into three groups:
   and every fast path that only *proposes* an answer, such as a candidate root
   or a candidate certificate that a proved core then re-checks.
 
-`cedar_proved` is granted only when a proved core says yes. No engine operation
-may sit on a `cedar_proved` path. Code that calls `ctx.call_named` gets
+`verin_proved` is granted only when a proved core says yes. No engine operation
+may sit on a `verin_proved` path. Code that calls `ctx.call_named` gets
 `numerically_checked` at best, or it is replaced by a core.
 
 ### Transition (open question)
@@ -291,7 +291,7 @@ may sit on a `cedar_proved` path. Code that calls `ctx.call_named` gets
 Each `Checks` entry gains a `verified: bool`. Until a checker's core is
 extracted, the options are:
 
-- **(a)** It keeps `cedar_proved`, and the evidence trace lists the trusted
+- **(a)** It keeps `verin_proved`, and the evidence trace lists the trusted
   Rust components, so the remaining trust stays visible and shrinks lane by
   lane.
 - **(b)** It is reported as `numerically_checked` until its core lands.
@@ -301,16 +301,16 @@ call engine operations.** This needs approval because it changes what users see.
 
 ## The adapter/core split, as the translation did it
 
-`cedar-lean::translation` is the template
+`verin-lean::translation` is the template
 ([architecture](architecture.md#expression-translation-as-built)):
 
 - `translation::core` is a pure tree transformation over `Items`/`Kind` with
   atom IDs.
-- The adapter in `cedar-checking` reads handles, facts, and literals.
-- `Cedar.Verified.Translation.Semantics` gives the Aeneas types a meaning:
+- The adapter in `verin-checking` reads handles, facts, and literals.
+- `Verin.Verified.Translation.Semantics` gives the Aeneas types a meaning:
   `Env` maps literal IDs to `ℚ` and symbol IDs to real or complex values.
   `sourceValue`, `sourceDefined`, and `sourceDenotation` give each tree a
-  partial value, with `Cedar.Rules.PowerDefined` and the pole conditions for
+  partial value, with `Verin.Rules.PowerDefined` and the pole conditions for
   `log` and `tan`.
 - `Preservation.lean` proves the core.
 
@@ -330,7 +330,7 @@ denotation and one adapter contract:
    literals while the semantics still names them.
 3. **One denotation.** Checker theorems are stated against
    `sourceDenotation env e guards : Option ℂ`, with principal `Complex.log` and
-   `cpow`, Cedar's `PowerDefined` (so `0^(negative)` has no value, unlike
+   `cpow`, Verin's `PowerDefined` (so `0^(negative)` has no value, unlike
    Mathlib's total `cpow`), and the declared sorts of symbols. Claims are
    compared as *partial values*: both sides undefined at the same points, and
    equal where defined.
@@ -353,11 +353,11 @@ denotation and one adapter contract:
 
 A new extraction target, `just extract-checking` (`just/extract_checking.py`,
 following `extract_lean_translation.py`), starts from `crate::core::*` in
-`cedar-checking`. It links the arithmetic, polynomial, and translation models
+`verin-checking`. It links the arithmetic, polynomial, and translation models
 the way `extract_polynomials.py` links arithmetic: drop the re-extracted
 dependencies and resolve them at the root. The output goes to
-`lean/Cedar/Extracted/Checking/Model.lean`, with proofs in
-`lean/Cedar/Verified/Checking/`.
+`lean/Verin/Extracted/Checking/Model.lean`, with proofs in
+`lean/Verin/Verified/Checking/`.
 
 ## Shared trust roots
 
@@ -367,14 +367,14 @@ rest.
 | Root | File | What it is | Aeneas obstacles | Restructuring |
 |---|---|---|---|---|
 | Gaussian rationals | `checkers/gaussian.rs` (231 lines) | `a + b i` over `Rational`: add, multiply, divide, reciprocal, integer power, principal rational power with exact roots | `i64::abs` (wraps on `i64::MIN`, bug B5), `checked_pow` on `i128`, `Option` chains, `?` inside the power loop | Plain struct over the extracted `Rational`. Split `power` into a verified integer-power loop (`unsigned_abs` is opaque in Aeneas, so use explicit `u64` arithmetic) and a native root *search*. The search proposes `r`; the core accepts only if `r^q = |x|` exactly, `r > 0`, and the branch rule holds (real positive base, or `q = 2` with a negative base) |
-| Reference polynomial | `checkers/polynomial/arithmetic.rs` (373) | Sparse multivariate polynomial over Gaussian rationals in a `BTreeMap<Vec<u32>, Gaussian>`, with schoolbook product and one-divisor lexicographic division | `BTreeMap` (no Aeneas model), `last_key_value`, `zip`/`map`/`collect::<Option<_>>`, `u32::MAX` folds | Replace with the extracted multivariate core. A Gaussian polynomial is a pair `(re, im)` of `MultivariateRationalPolynomial` in lexicographic order (`cedar_polynomials::multivariate::rational::core`, already extracted, contracts in `Cedar.Verified.Poly.Multivariate`). `(a+bi)(c+di)` is four extracted products and two sums. Division by one divisor reuses the ordered division routine, whose trace already proves multiply-back and a reduced remainder. Once both are proved, independence from `cedar-polynomials` is no longer a safety argument, so sharing the code costs nothing |
+| Reference polynomial | `checkers/polynomial/arithmetic.rs` (373) | Sparse multivariate polynomial over Gaussian rationals in a `BTreeMap<Vec<u32>, Gaussian>`, with schoolbook product and one-divisor lexicographic division | `BTreeMap` (no Aeneas model), `last_key_value`, `zip`/`map`/`collect::<Option<_>>`, `u32::MAX` folds | Replace with the extracted multivariate core. A Gaussian polynomial is a pair `(re, im)` of `MultivariateRationalPolynomial` in lexicographic order (`verin_polynomials::multivariate::rational::core`, already extracted, contracts in `Verin.Verified.Poly.Multivariate`). `(a+bi)(c+di)` is four extracted products and two sums. Division by one divisor reuses the ordered division routine, whose trace already proves multiply-back and a reduced remainder. Once both are proved, independence from `verin-polynomials` is no longer a safety argument, so sharing the code costs nothing |
 | Readings | `checkers/polynomial/reading.rs` (288) | Expression → `numerator / denominator` plus a list of polynomials that must be nonzero | `IdMap`/`IdSet` atom index, `Vec::pop` worklist, recursion through `ctx.view` | The adapter collects atoms (a sorted `Vec` of handles, IDs by position) and builds the tree. The core reads the tree by structural recursion into the pair-of-polynomials form. Every zero test (`is_constant` and the like) must reject the zero polynomial; see B1 |
-| Exact evaluator | `checkers/evaluate.rs` (356), `truth.rs` (242), `undefined.rs` (231), `piecewise.rs` (107), `sampling.rs` (155) | Value of an expression at a Gaussian point, or `Undefined`; truth of conditions; the no-symbol `cedar_proved` rule (`sampling.rs:104`) | Memo `IdMap` (`evaluate.rs:49`), mutual recursion `compute`/`call`/`truth`/`piecewise`/`application` through `Ctx`, the `impl FnMut` property (`sampling.rs:54`), registry hook function pointers for enclosures (`enclosures.rs:115,143`), `as_chunks`, `sort_by(ctx.compare)` | Split the exact path (Gaussian only, structural recursion over the tree, no memo, since the adapter's tree is already shared) from the box path. Only the exact path can grant `cedar_proved`: track `used_boxes` and count `Holds` as exact only when no box decided a guard, a piecewise branch, or a comparison (today a box can decide `pi > 3` and the exact comparison afterwards still counts; see Risks). Defunctionalize the property closure into `enum Property { Equation, Assume, Step, Matrix(..) }` with one `eval_property`. Declared-function samples are not exact values (B3) |
+| Exact evaluator | `checkers/evaluate.rs` (356), `truth.rs` (242), `undefined.rs` (231), `piecewise.rs` (107), `sampling.rs` (155) | Value of an expression at a Gaussian point, or `Undefined`; truth of conditions; the no-symbol `verin_proved` rule (`sampling.rs:104`) | Memo `IdMap` (`evaluate.rs:49`), mutual recursion `compute`/`call`/`truth`/`piecewise`/`application` through `Ctx`, the `impl FnMut` property (`sampling.rs:54`), registry hook function pointers for enclosures (`enclosures.rs:115,143`), `as_chunks`, `sort_by(ctx.compare)` | Split the exact path (Gaussian only, structural recursion over the tree, no memo, since the adapter's tree is already shared) from the box path. Only the exact path can grant `verin_proved`: track `used_boxes` and count `Holds` as exact only when no box decided a guard, a piecewise branch, or a comparison (today a box can decide `pi > 3` and the exact comparison afterwards still counts; see Risks). Defunctionalize the property closure into `enum Property { Equation, Assume, Step, Matrix(..) }` with one `eval_property`. Declared-function samples are not exact values (B3) |
 | Gauss-Jordan | `checkers/matrices/arithmetic.rs` (133) | Row reduction with pivot search, determinant, and multiplication of point matrices over Gaussian rationals | `Vec::swap`, iterator `find`/`zip`/`all`, nested `Vec<Vec<_>>` indexing | Flat row-major `Vec<Gaussian>` with `(rows, columns)`, one loop per helper, swaps as explicit index moves |
 
 ## Inventory
 
-Every path that can return `CedarProved`. "Engine" marks a path that calls an
+Every path that can return `VerinProved`. "Engine" marks a path that calls an
 engine operation and so trusts code outside the checker.
 
 ### Framework and closed claims (`checkers/mod.rs`, `sampling.rs`, `evaluate.rs`)
@@ -388,7 +388,7 @@ engine operation and so trusts code outside the checker.
 
 ### Matrices (`checkers/matrices/`), numbers only
 
-All of these reach `cedar_proved` only through the closed-claim rule: the entries
+All of these reach `verin_proved` only through the closed-claim rule: the entries
 contain no symbols, and they are evaluated exactly to Gaussian rationals
 (`matrix_at`, `mod.rs:155`). With symbols they are `numerically_checked`.
 
@@ -399,7 +399,7 @@ contain no symbols, and they are evaluated exactly to Gaussian rationals
 | `linear_solve` | `A·X = B` (a solution, not uniqueness) | `mod.rs:346` |
 | `row_reduce`, `rank`, `pivot_columns` | equal to Gauss-Jordan's rref, pivot count, or pivot list | `mod.rs:374`, `:400`, `:422` |
 | `null_space` | `A v = 0` for each vector, the vectors are independent, and their count is the nullity | `mod.rs:457` |
-| `characteristic_polynomial` | never `cedar_proved`: `t` is a symbol | `mod.rs:510` |
+| `characteristic_polynomial` | never `verin_proved`: `t` is a symbol | `mod.rs:510` |
 | `matrix_power`, `is_nilpotent` | repeated product (and inverse for k < 0); `cond ↔ A^n = 0` | `power.rs`, `nilpotent.rs` |
 | `cofactor`, `cofactor_matrix`, `adjugate` | each entry is the signed minor determinant | `cofactors.rs` |
 | `echelon_form`, `row_space`, `column_space`, transforms | echelon shape plus equal rref; pivot columns; `T A = R` with `T` invertible | `spaces.rs`, `mod.rs:606` |
@@ -412,9 +412,9 @@ Restructure as in the Gauss-Jordan root.
 ### Solutions (`checkers/solutions.rs`), extracted
 
 **One meaning of a proved answer.** A `solve` result or a bound
-`solution_set` certificate gets `cedar_proved` only for equality of sets.
-`Cedar.Verified.Checking.Solutions.solve_sound` in
-`lean/Cedar/Verified/Checking/Solutions/Solve.lean` proves for the actual
+`solution_set` certificate gets `verin_proved` only for equality of sets.
+`Verin.Verified.Checking.Solutions.solve_sound` in
+`lean/Verin/Verified/Checking/Solutions/Solve.lean` proves for the actual
 `core/solutions.rs::solve` call, with no polynomial dictionary hypothesis:
 
 - each listed expression denotes a number;
@@ -428,7 +428,7 @@ that search finds every certificate.
 
 **Completeness certificate.** `checkers/solutions/witness.rs` takes a
 rational polynomial candidate and runs extended Euclid on
-`cedar_polynomials::RationalPolynomial`. It proposes six constant-first
+`verin_polynomials::RationalPolynomial`. It proposes six constant-first
 coefficient sequences `p,g,a,b,s,t`. The extracted checker rebuilds them
 from rational literal slots. `horner_sound` proves that the same fold gives
 the expression tree, polynomial, formal derivative and, for `p,g` with
@@ -550,8 +550,8 @@ Restructuring follows the shared roots:
 #### Stage 6 as built: root isolation and algebraic values
 
 The extracted Rust is in `crates/checking/src/core/isolation.rs`, linked
-in `Cedar.Extracted.Checking.Gaussian`. Proofs below are in
-`lean/Cedar/Verified/Checking/Isolation/`. Search, including the elimination
+in `Verin.Extracted.Checking.Gaussian`. Proofs below are in
+`lean/Verin/Verified/Checking/Isolation/`. Search, including the elimination
 in `roots/quotient.rs`, is untrusted. Neither the engine's `expand` nor a
 factorization returned by the engine decides these claims.
 
@@ -560,10 +560,10 @@ in literal slots. `sequence_sound` checks `p + r = k·q` in the Gaussian
 polynomial ring for every adjacent pair, strict degree decrease and an
 actual zero last remainder. `starts` identifies the second entry with the
 formal derivative computed by the extracted dual Horner fold. These facts
-instantiate `Cedar.Theory.Sturm.Chain` with positive multiplier one.
+instantiate `Verin.Theory.Sturm.Chain` with positive multiplier one.
 `variations_sound` evaluates by rational Horner and skips zero entries,
 retaining the last nonzero sign. `isolate_sound` uses
-`Cedar.Rules.realRootIsolationCertificate`: a point must itself be a zero;
+`Verin.Rules.realRootIsolationCertificate`: a point must itself be a zero;
 a nondegenerate interval has ordered, root-free ends and a variation drop
 of exactly one. This also proves strict interior membership. Two adjacent
 boxes may touch, but two identical points cannot pass `separated_sound`.
@@ -629,7 +629,7 @@ independent per-claim Lean replay still checks its own winding-based
 witness; it neither supplies premises to, nor is required by, the extracted
 contraction path. If the exact path declines, legacy diagnostics may
 refute a payload or validate it for that independent replay, but cannot
-promote it to `cedar_proved`.
+promote it to `verin_proved`.
 
 **Quotient tower.** `roots/tower.rs` presents each extension by a new
 slot and its defining equation. Repeated occurrences share slots. For a
@@ -677,10 +677,10 @@ These checks do not replace or require the [per-claim Lean replay](certification
 
 | # | Path | Decides | Entry | Builds on |
 |---|---|---|---|---|
-| 10 | `derivative`, `jacobian` (`taylor_at_points`) | **not exact for a symbol variable**: jets of the input are compared with the result at sample points (`numerically_checked`). `cedar_proved` only through the closed-claim rule, when the variable is an application such as `g(0)` and no symbol is free (which hits B3) | `derivatives/mod.rs:66`, `:93`, `:139`, `:160` → `check_claims` `:259` → `sampling.rs:104`; jets in `taylor.rs` | jets over Gaussian and boxes, `IdMap` memo, constant shortcut (B13) |
+| 10 | `derivative`, `jacobian` (`taylor_at_points`) | **not exact for a symbol variable**: jets of the input are compared with the result at sample points (`numerically_checked`). `verin_proved` only through the closed-claim rule, when the variable is an application such as `g(0)` and no symbol is free (which hits B3) | `derivatives/mod.rs:66`, `:93`, `:139`, `:160` → `check_claims` `:259` → `sampling.rs:104`; jets in `taylor.rs` | jets over Gaussian and boxes, `IdMap` memo, constant shortcut (B13) |
 | 11a | antiderivative, closed | no free symbols: jets of `F` at one exact point | `antiderivative.rs:86` → `sampling.rs:104` | jets, closed-claim rule |
 | 11 | antiderivative, exact | `F′` (from the **engine** `derivative`, `antiderivative.rs:121`) and `f`, with guards dropped and `log|u|` read as `log u` for real `u`, are the same rational function (`same_rational_function`), optionally after the Euler normalization `normalize` (`:257`) | `antiderivative.rs:64`, verdict `:83`; `exactly` `:112` | engine `derivative` and construction, #3 (B14) |
-| 12 | non-elementarity (obstruction) | an integral has no elementary antiderivative, by Liouville-type obstructions for `t = exp(U/V)` or `log(U/V)`: an exponential preimage witness, log limited integration, or a normal simple pole (a Wronskian nonvanishing test, square-freeness, and degree conditions on the certificate's `A`, `D`, `p`, `q`); the planning agent traced the three cases as sound | `obstruction.rs:92`, verdict `:180` | `cedar_polynomials::RationalPolynomial` (derivative, multiply, `divide_with_remainder`), #3 |
+| 12 | non-elementarity (obstruction) | an integral has no elementary antiderivative, by Liouville-type obstructions for `t = exp(U/V)` or `log(U/V)`: an exponential preimage witness, log limited integration, or a normal simple pole (a Wronskian nonvanishing test, square-freeness, and degree conditions on the certificate's `A`, `D`, `p`, `q`); the planning agent traced the three cases as sound | `obstruction.rs:92`, verdict `:180` | `verin_polynomials::RationalPolynomial` (derivative, multiply, `divide_with_remainder`), #3 |
 | 13 | series, exact | the claimed expansion's sparse jets, with valuations, log weights, and symbolic coefficients (parameters as formal indeterminates), equal the exactly computed ones along the path `a ± t` or `±1/t` | `series.rs:169-174` → `series/exact.rs:333` `verify` | Gaussian, `BTreeMap<Key, Gaussian>` jets with `split_off` (`jet.rs:48,98`), `Expr::to_bits` keys (`exact.rs:226,407`), fuel-bounded reader (`exact.rs:197`, good for Aeneas) |
 | 14 | series, closed | Taylor coefficients at a numeric centre by forward-mode jets, with a closed exact evaluation | `series.rs:227` → `sampling.rs:104` | jets, closed-claim rule (B3, B13) |
 | 15 | limits of rational functions at `±∞` | from the leading coefficients and degrees of numerator and denominator in the one atom | `limits/rational.rs:21`, verdicts `:57`, `:64` | Reading, Gaussian, Evaluator |
@@ -707,7 +707,7 @@ Restructuring:
 
 ## Soundness statements
 
-All statements use `Cedar.Verified.Translation.Semantics`, extended with
+All statements use `Verin.Verified.Translation.Semantics`, extended with
 partial atoms. `⟦e⟧ρ : Option ℂ` is `sourceDenotation`, and `ρ ⊨ wf` says that
 `ρ` respects declared sorts and the adapter's attested facts. `OnOk` makes
 every statement partial. Below, `Γ` is a guard list and `e ≐ f` abbreviates
@@ -833,7 +833,7 @@ means one Pi or Claude lane; stages on separate lines can run at the same time.
   the claim from the payload and requires handle equality with
   `certificate.claim`, or returns `Failed`. This is one helper beside
   `claims::claim`, called from each kind's checker.
-- Add `verified` to `Checks`. Make `cedar_proved` unreachable from any path
+- Add `verified` to `Checks`. Make `verin_proved` unreachable from any path
   that calls `ctx.call_named` (solve, antiderivative, and others; see the
   inventory), so those paths become `numerically_checked` or keep a recorded
   exception pending open question 1.
@@ -841,7 +841,7 @@ means one Pi or Claude lane; stages on separate lines can run at the same time.
 **Stage 1: Gaussian rationals. The smallest trust-root win; one lane.**
 
 - Move `gaussian.rs` to `core/gaussian.rs`, then create `just extract-checking`
-  and `Cedar.Verified.Checking.Gaussian`.
+  and `Verin.Verified.Checking.Gaussian`.
 - Prove `add`, `multiply`, `reciprocal`, `divide`, `integer_power`, and the
   branch rule of `power`, with root search as a native proposal.
 - This is about 230 lines on top of an already-proved `Rational`, and every
@@ -861,7 +861,7 @@ means one Pi or Claude lane; stages on separate lines can run at the same time.
   and `matrix_power` (multiply-back only), then Gauss-Jordan, which covers
   `determinant`, `rank`, `row_reduce`, `pivot_columns`, `null_space`, the
   cofactors, and the spaces. These are the first whole operations whose
-  `cedar_proved` is fully proved.
+  `verin_proved` is fully proved.
 - **2b, the exact evaluator for closed claims.** Build the tree adapter, with
   `Kind::Atom` and the literal table. Then the structural exact evaluator over
   it, `truth` for exact comparisons, and the defunctionalized `Property`.
@@ -874,7 +874,7 @@ means one Pi or Claude lane; stages on separate lines can run at the same time.
 - **3a.** Represent Gaussian polynomials as pairs of extracted
   `MultivariateRationalPolynomial`s. Prove `vanish_together` and the cross
   products, which needs the open `add` and single-term contracts of
-  `Cedar.Verified.Poly.Multivariate` that the polynomial lane is proving now.
+  `Verin.Verified.Poly.Multivariate` that the polynomial lane is proving now.
   Coordinate with the `poly-contract-proofs` worktree and do not duplicate it.
 - **3b.** The reading core over the tree, with `reading_spec`.
 - Once both land, `expand`, `factor`, `cancel`, `together`, exact `simplify`,
@@ -919,7 +919,7 @@ means one Pi or Claude lane; stages on separate lines can run at the same time.
 - **Roots, minimal polynomials, and Gröbner bases** already reach
   `lean_certified` through replay for most shapes (root isolation, algebraic
   values, Gröbner certificates). Extracting their exact checkers buys little
-  where Lean is installed, so do it last, or make their `cedar_proved` require
+  where Lean is installed, so do it last, or make their `verin_proved` require
   the replay to succeed.
 - **Obstruction** is not scheduled (open question 4).
 
@@ -953,7 +953,7 @@ atom definedness: the reader must separately account for partial atoms
 that disappeared from the polynomial. Shared guards can be left on both
 sides. Stage 3b owns tree traversal, not the coefficient representation.
 
-The theorems in `Cedar.Verified.Checking.Identity` apply to returning
+The theorems in `Verin.Verified.Checking.Identity` apply to returning
 calls of the extracted Rust, not to an idealized test. `Valid` requires
 both canonical rational coordinates at one arity and order. `poly` embeds
 them in Mathlib's `MvPolynomial (Fin n) ℚ(i)` (`Dense.QI`). `divideExact`
@@ -968,7 +968,7 @@ three successful checks. It makes no claim about a refused witness.
 
 ### Stages 3a and 3b together: the exact identity verdict
 
-`Cedar.Verified.Checking.Claim.expand_sound` starts with **one successful
+`Verin.Verified.Checking.Claim.expand_sound` starts with **one successful
 Rust call**, `core::claim::proves(width, left, right, literals, run)`.
 For every complex value `z`, the left guarded subject denotes `z` iff the
 right one does, in every partial environment consistent with the literal
@@ -990,7 +990,7 @@ bypass actual division. `readerIdentity` remains a generic interface for
 other readers; `expand_sound` needs no caller-supplied algebra laws.
 
 `expand`, `together` and a bound `expansion` certificate grant
-`CedarProved` only on this verdict, even for identical handles. Closed
+`VerinProved` only on this verdict, even for identical handles. Closed
 sample agreement in their fallback gives numerical evidence, not this
 proof. The theorem also covers the rational identity branch of `simplify`
 and the exact rational ending of `rewrite_chain`. It proves the identity
@@ -1078,11 +1078,11 @@ trusted, not any polynomial computation on them.
 
 `just extract-checking` now takes `core/matrix.rs` through the same locked
 Charon/Aeneas run and two cache stages as Gaussian arithmetic and closed
-claims. The generated code is in `Cedar.Extracted.Checking.Gaussian`.
+claims. The generated code is in `Verin.Extracted.Checking.Gaussian`.
 `checkers/matrices/` calls that Rust code, not a second implementation of
-elimination. The constructors in `cedar-linear-algebra` remain independent.
+elimination. The constructors in `verin-linear-algebra` remain independent.
 
-**What the theorems say.** In `lean/Cedar/Verified/Checking/`, `Storage`
+**What the theorems say.** In `lean/Verin/Verified/Checking/`, `Storage`
 relates flat row-major storage, including its dimensions and canonical
 rational coordinates, to Mathlib matrices. It proves the common `build`
 loop given a specification for its cell function. `Products` proves the
@@ -1096,7 +1096,7 @@ singular matrix.
 step swaps a nonzero pivot into place, normalizes its row and clears its
 column. `Pivot` factors the simultaneous update as a permutation and a
 rank-one change to the identity. `rowReduce` (namespace
-`Cedar.Verified.Checking.Dense`, file `Reduction.lean`) tracks the
+`Verin.Verified.Checking.Dense`, file `Reduction.lean`) tracks the
 invertible left factor and its reciprocal determinant. `Form` in `Echelon.lean`
 characterizes RREF rather than comparing with another implementation:
 strictly increasing pivots, leading ones in unit columns, zeros before
@@ -1133,7 +1133,7 @@ cover the arithmetic and predicates, not registry dispatch, the decoding
 of handles, the adapter loops or evidence bookkeeping. Closed entries and
 guards have the [Stage 2b](#stage-2b-as-built-exact-evaluation-of-closed-claims)
 contract. Exact acceptance requires no free symbols or sampled functions;
-box-dependent decisions and agreement at samples cannot earn `cedar_proved`.
+box-dependent decisions and agreement at samples cannot earn `verin_proved`.
 The 15 operations in `matrices::ADJUGATE` and `matrices::EXACT` are marked
 verified for this exact path. `characteristic_polynomial` requires a
 symbolic indeterminate and remains separate and unverified.
@@ -1141,9 +1141,9 @@ symbolic indeterminate and remains separate and unverified.
 ### Stage 2b as built: exact evaluation of closed claims
 
 `just extract-checking` extracts `core/closed.rs` together with Stage 1
-into `Cedar.Extracted.Checking.Gaussian`. It uses the same extraction lock,
+into `Verin.Extracted.Checking.Gaussian`. It uses the same extraction lock,
 source and LLBC cache entries, and arithmetic linkage. The proofs below are
-in `lean/Cedar/Verified/Checking/` and apply to the generated functions.
+in `lean/Verin/Verified/Checking/` and apply to the generated functions.
 
 **Adapter contract.** `checkers/closed.rs` reads the actual claim or raw
 construction step, including conditions and guards. Trust the kernel views,
@@ -1173,7 +1173,7 @@ negation of a possibly undefined equality.
 **Proved.** `eval_sound` and `truth_sound` interpret exact numbers in ℂ and
 exact decisions as propositions. `Undefined` proves absence of a value;
 `Unknown` proves nothing. Arithmetic uses principal `cpow` with
-`Cedar.Rules.PowerDefined`, including `0^0 = 1` and the positive-real-part
+`Verin.Rules.PowerDefined`, including `0^0 = 1` and the positive-real-part
 rule at zero. Nonzero bases use real rational exponents fitting the Stage 1
 interface; roots and integer powers may decline. `Arithmetic.lean` and
 `Power.lean` extend Stage 1 to returning calls using the rational partial
@@ -1211,7 +1211,7 @@ not Stage 2b decisions; no whole operation gains `Checks::verified` here.
 `core/reading.rs` reads the Stage 2b tree into a numerator, a denominator,
 and a tree of nonzero obligations. The native checker uses this same Rust
 core; `just extract-checking` links its Lean translation to the Stage 1
-arithmetic and Stage 2b evaluator. `Cedar.Verified.Checking.Reading.reading_spec`
+arithmetic and Stage 2b evaluator. `Verin.Verified.Checking.Reading.reading_spec`
 proves that a successful read preserves both value and domain for arbitrary
 partial atoms. The atom-definedness condition is separate: an atom can
 cancel out of the polynomial without becoming defined. Raising to zero
@@ -1219,7 +1219,7 @@ keeps the base's domain; a reciprocal of an identically zero polynomial
 is declined. Nonzero obligations and denominators are nonzero *as
 polynomials*, not necessarily at every point.
 
-`Cedar.Verified.Checking.Reading.radical_spec` proves that the extracted
+`Verin.Verified.Checking.Reading.radical_spec` proves that the extracted
 constant-radical reduction preserves the expanded polynomial's value under
 `r^d = a`; the principal complex power satisfies this relation for positive
 `d`, even on the branch cut. The adapter still selects the atom and supplies
@@ -1239,7 +1239,7 @@ stage changes neither evidence levels nor the meaning of `lean_certified`.
 
 ### Stage 4a as built: Euler identities
 
-`core/euler.rs` is the executable part. `Cedar.Verified.Checking.Euler`
+`core/euler.rs` is the executable part. `Verin.Verified.Checking.Euler`
 proves two contracts for its extraction:
 
 - `euler_read_spec`: a successful `form` returns a numerator, denominator,
@@ -1366,7 +1366,7 @@ not inferred from that block. A `log(u)` slot similarly names its value,
 but the slope is `u′/u`. No engine differentiation, normalization or
 construction is used to derive an exact answer.
 
-In `Cedar.Verified.Checking.Derivative`, `analytic` proves `HasDerivAt`
+In `Verin.Verified.Checking.Derivative`, `analytic` proves `HasDerivAt`
 for the independently defined source function and `locally_defined`
 shows that the strict nonzero conditions hold in a neighbourhood. These
 conditions include the bases of negative powers and all nested poles,
@@ -1404,7 +1404,7 @@ This does not extend to a composite or a real path along the cut.
 
 Both operations and their bound certificates use these checks. The
 `taylor_at_points` fallback (including higher orders, guarded matrices, `log|u|`,
-and unsupported powers) can refute but cannot award `cedar_proved`.
+and unsupported powers) can refute but cannot award `verin_proved`.
 This does not change `lean_certified`.
 
 ### First matrix derivatives and Jacobians
@@ -1439,8 +1439,8 @@ fails. Both the operation checker and bound certificate use this path.
 `core/jet.rs` is the extracted comparison, shared by `series_expansion`
 (`taylor_coefficients`) and `limit` (`limit_leading_terms`), including
 bound certificates. It does not call the producing engine. The Lean modules
-are in `lean/Cedar/Verified/Checking/Jet/` (namespace
-`Cedar.Verified.Checking.Jet`). These are partial correctness theorems about
+are in `lean/Verin/Verified/Checking/Jet/` (namespace
+`Verin.Verified.Checking.Jet`). These are partial correctness theorems about
 successful returns, not guarantees that all true statements pass.
 
 **The series statement.** Use `t=x-a` on a punctured complex disk, `x-a`
@@ -1535,7 +1535,7 @@ kernel parser, the header packing or the Rust adapter itself.
 **Outside the proof.** Native `series/{jet,exact}.rs` remains useful for
 valuation proposals, wider symbolic comparisons, refutation and the public
 `exact_leading` helper. Neither its agreement nor the older forward-mode
-Taylor/box path can grant `cedar_proved`, even at a closed centre or zero
+Taylor/box path can grant `verin_proved`, even at a closed centre or zero
 box radius. Such checks are at most `numerically_checked`; insufficient
 precision, unresolved cuts, unsupported shapes, declared functions and
 guards can instead give no decision. In particular `log(x)` at 2 still uses
@@ -1570,7 +1570,7 @@ process at check time. The two fragments need not coincide.
   translation's adapter so there is one contract to audit, and keep its
   output small enough to print and diff in tests.
 - **Semantics mismatch with Mathlib.** `cpow` is total in Mathlib
-  (`0^(-1) = 0`, `log 0 = 0`, `tan` at poles), while Cedar has no junk
+  (`0^(-1) = 0`, `log 0 = 0`, `tan` at poles), while Verin has no junk
   values. Every theorem must go through `sourceDenotation` with
   `PowerDefined` and the pole conditions, never through a total function.
   Guards with partial operands are False in the evaluator (`truth.rs:93`), and
@@ -1586,7 +1586,7 @@ process at check time. The two fragments need not coincide.
 - **Integer overflow.** Release builds wrap (no `overflow-checks` in the
   workspace profiles). Aeneas models wrapping as failure, so extracted code is
   safe, but the remaining native code is not (B5). Turning on
-  `overflow-checks` for `cedar-checking` in release is a cheap, measurable
+  `overflow-checks` for `verin-checking` in release is a cheap, measurable
   fence (benchmark veto as usual).
 - **Aeneas coverage.** No `BTreeMap` or hash map model; `Vec::pop`,
   `truncate`, `unsigned_abs`, and the `Ordering` helpers are opaque.
@@ -1602,7 +1602,7 @@ process at check time. The two fragments need not coincide.
   materialized tree may cost more than today's code. Exact checks run by
   default, so measure with `just bench --compare`. A native fast path may stay
   with a property test against the core, provided that only the core's answer
-  can grant `cedar_proved`.
+  can grant `verin_proved`.
 - **Vacuous antiderivatives.** The antiderivative claim reads "where `f` is
   defined, `F`'s guards hold, and `F` is differentiable, `F′ = f`". A nowhere
   defined `F` (anything containing `D^(-1)` with `D ≡ 0`) satisfies it for
@@ -1621,12 +1621,12 @@ process at check time. The two fragments need not coincide.
 
 ## Open questions
 
-1. **Transition evidence** (above): keep `cedar_proved` for unextracted
+1. **Transition evidence** (above): keep `verin_proved` for unextracted
    checkers, with the trust listed in the trace, or demote them?
-2. **Solve's meaning (resolved).** `cedar_proved` requires set equality.
+2. **Solve's meaning (resolved).** `verin_proved` requires set equality.
    Member-only checks get at most `numerically_checked`.
 3. **Unevaluated results.** Should an unevaluated `limit(...)` or `solve(...)`
-   result carry `cedar_proved` at all? It claims nothing beyond `e = e`, and
+   result carry `verin_proved` at all? It claims nothing beyond `e = e`, and
    only when its arguments are the problem's (B7).
 4. **Non-elementarity.** `derivatives/obstruction.rs` proves that integrals are
    not elementary. Its soundness theorem needs Liouville/Risch structure

@@ -7,8 +7,8 @@ from datetime import timedelta
 
 import pytest
 
-from cedar import Rational, Settings, TimeLimitReached, UnknownName, settings
-from cedar.errors import LimitReached
+from verin import Rational, Settings, TimeLimitReached, UnknownName, settings
+from verin.errors import LimitReached
 
 
 def slow_operands(bits=2_000_000):

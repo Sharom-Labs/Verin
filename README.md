@@ -1,8 +1,8 @@
-# Cedar
+# Verin
 
-Cedar is a working name (a placeholder; the final name is still to be chosen).
+Verin is a working name (a placeholder; the final name is still to be chosen).
 
-Cedar is a native-first computer algebra system with a Rust core, Python and C
+Verin is a native-first computer algebra system with a Rust core, Python and C
 interfaces, and Lean certificates for its answers. It succeeds the symrs engine,
 which continues separately as a fast SymPy backend and serves here as a
 reference implementation only.

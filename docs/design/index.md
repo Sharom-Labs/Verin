@@ -1,4 +1,4 @@
-# Cedar design
+# Verin design
 
 Every page records decisions with the date they were approved. Anything marked
 **proposed** or **open** is not decided yet.
@@ -13,7 +13,7 @@ Every page records decisions with the date they were approved. Anything marked
 | [Evaluation and laziness](evaluation-and-laziness.md) | Eager by default, `.lazy()`, deferred operations, `.evaluate()` |
 | [Settings, workspaces, and the cache](settings-workspaces-cache.md) | `settings`, `Workspace`, the disk cache, `save` and `load`, limits |
 | [Printing and parsing](printing-and-parsing.md) | `str`, `repr`, LaTeX, `Expression.parse`, decorations |
-| [Core function rules](core-function-rules.md) | Add, multiply, power: each rule, its validity condition, guard, and Lean theorem (`lean/Cedar/Rules`) |
+| [Core function rules](core-function-rules.md) | Add, multiply, power: each rule, its validity condition, guard, and Lean theorem (`lean/Verin/Rules`) |
 | [Complex-part rules](complex-part-rules.md) | `abs`, `conjugate`, `real_part`, `imaginary_part`, `sign`, `phase`: rules, facts, Lean theorems, enclosures, derivatives (as built, names pending approval) |
 | [Elementary function rules](elementary-function-rules.md) | `exp`, `log`, `sin`, `cos`, `tan`, `sqrt`, `pi`, `E`, `I`: rules, facts, Lean theorems, enclosures (as built, pending approval) |
 | [Piecewise values](piecewise.md) | `Piecewise(..., otherwise=...)`: canonical form, guards on branches, substitution, evaluation, derivatives, printing, completeness (as built on the `piecewise` branch, names pending approval) |

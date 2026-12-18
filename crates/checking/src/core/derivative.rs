@@ -3,8 +3,8 @@
 //! not a constant function. Its slope is computed from the argument.
 use super::euler::{self, Linear, Side, Term, Wave};
 use super::gaussian::Gaussian;
-use cedar_arithmetic::ArithmeticError;
-use cedar_execution::Run;
+use verin_arithmetic::ArithmeticError;
+use verin_execution::Run;
 
 pub(crate) enum Oscillation {
     Exp,

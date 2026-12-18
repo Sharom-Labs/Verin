@@ -1,7 +1,7 @@
 //! Each relation builder constructs its built-in condition, undecided.
 
-use cedar_api::*;
-use cedar_kernel::*;
+use verin_api::*;
+use verin_kernel::*;
 
 use crate::support::*;
 

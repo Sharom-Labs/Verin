@@ -1,7 +1,7 @@
 //! Arithmetic kernels shared by the complex component hooks.
 use super::intervals::{Result, clamp_nonnegative, root};
-use cedar_arithmetic::{ArithmeticError, Ball};
-use cedar_execution::Run;
+use verin_arithmetic::{ArithmeticError, Ball};
+use verin_execution::Run;
 
 pub(crate) fn magnitude(x: &Ball, y: &Ball, bits: u64, run: &Run) -> Result<Ball> {
     let working = bits + 8;

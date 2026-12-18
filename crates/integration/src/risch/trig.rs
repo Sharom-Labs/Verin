@@ -1,6 +1,6 @@
 //! Real basis for the Laurent monomial z=exp(iu) or exp(u).
 use super::*;
-use cedar_kernel::{FunctionId, IdSet};
+use verin_kernel::{FunctionId, IdSet};
 pub(super) fn head(ctx: &Ctx<'_>, f: FunctionId) -> Option<(bool, bool)> {
     if f == B::Sin.id() {
         Some((true, false))
@@ -101,7 +101,7 @@ impl Wave<'_, '_, '_> {
         let sin = b.divide(b.multiply(&[two, y])?, d)?;
         let cos = b.divide(b.add(&[one, square])?, d)?;
         let transformed =
-            cedar_rewriting::substitute_exact(ctx, e, &[(self.s, sin), (self.c, cos)])?;
+            verin_rewriting::substitute_exact(ctx, e, &[(self.s, sin), (self.c, cos)])?;
         let differential = b.divide(b.multiply(&[two, transformed])?, d)?;
         let differential = match ctx.view(differential)? {
             NodeView::Guarded { value, .. } => value,
@@ -242,7 +242,7 @@ fn harmonics(
     if replacements.is_empty() {
         return Ok(None);
     }
-    let reduced = cedar_rewriting::substitute_exact(ctx, e, &replacements)?;
+    let reduced = verin_rewriting::substitute_exact(ctx, e, &replacements)?;
     integrate(b, reduced)
 }
 
@@ -309,7 +309,7 @@ pub(super) fn integrate(b: &Builder<'_, '_>, e: Expr) -> Result<Option<Expr>, Er
     let s = b.function(if hyper { "sinh" } else { "sin" }, u)?;
     let c = b.function(if hyper { "cosh" } else { "cos" }, u)?;
     let e = if let Some(t) = tan {
-        cedar_rewriting::substitute_exact(ctx, e, &[(t, b.divide(s, c)?)])?
+        verin_rewriting::substitute_exact(ctx, e, &[(t, b.divide(s, c)?)])?
     } else {
         e
     };
@@ -331,7 +331,7 @@ pub(super) fn integrate(b: &Builder<'_, '_>, e: Expr) -> Result<Option<Expr>, Er
             .facts(u)?
             .domain
             .standard
-            .contains(cedar_kernel::StandardDomain::REALS);
+            .contains(verin_kernel::StandardDomain::REALS);
     let w = Wave {
         b,
         s,

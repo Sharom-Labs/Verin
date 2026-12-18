@@ -1,11 +1,11 @@
 use crate::engine::Integer;
-use cedar_linear_algebra::exact::integer::determinant;
+use verin_linear_algebra::exact::integer::determinant;
 
 use super::{integer_entries, run};
 
 #[test]
 fn bareiss_determinants() {
-    let _test = cedar_test_support::start();
+    let _test = verin_test_support::start();
     let run = run();
     assert_eq!(determinant(0, vec![], &run).unwrap(), Integer::ONE);
     assert_eq!(
@@ -29,7 +29,7 @@ fn bareiss_determinants() {
 
 #[test]
 fn bareiss_stays_exact_on_large_entries() {
-    let _test = cedar_test_support::start();
+    let _test = verin_test_support::start();
     let run = run();
     // det [[a, b], [c, d]] with entries near 2^62.
     let big = 1i64 << 62;

@@ -1,5 +1,5 @@
 [package]
-name = "cedar-arithmetic"
+name = "verin-arithmetic"
 version.workspace = true
 edition.workspace = true
 license.workspace = true
@@ -10,7 +10,7 @@ publish = false
 test = false
 
 [dependencies]
-cedar-execution.workspace = true
+verin-execution.workspace = true
 
 [lints]
 workspace = true

@@ -1,4 +1,4 @@
-# Every build of Cedar uses exactly this Rust (installed by rustup on first use).
+# Every build of Verin uses exactly this Rust (installed by rustup on first use).
 # Update deliberately: bump the version, fix new lints, and land it through `just gate`.
 [toolchain]
 channel = "1.100.1"

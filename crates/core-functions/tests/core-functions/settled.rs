@@ -246,7 +246,7 @@ fn run_case(registry: &Arc<Registry>, case: &Case, shortcut: bool) -> Outcome {
 
 fn registry() -> Arc<Registry> {
     let mut builder = RegistryBuilder::new();
-    cedar_core_functions::register(&mut builder).unwrap();
+    verin_core_functions::register(&mut builder).unwrap();
     Arc::new(builder.finish(&[]).unwrap())
 }
 

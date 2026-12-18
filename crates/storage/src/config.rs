@@ -15,10 +15,10 @@ pub const DEFAULT_SIZE_LIMIT: u64 = 1_000_000_000;
 pub const DEFAULT_MINIMUM_WORK: Duration = Duration::from_secs(1);
 
 /// Turns the cache off (`off`) or leaves it on (`on`, the default).
-pub const CACHE_VARIABLE: &str = "CEDAR_CACHE";
+pub const CACHE_VARIABLE: &str = "VERIN_CACHE";
 
 /// Replaces the platform cache folder.
-pub const DIRECTORY_VARIABLE: &str = "CEDAR_CACHE_DIRECTORY";
+pub const DIRECTORY_VARIABLE: &str = "VERIN_CACHE_DIRECTORY";
 
 #[derive(Clone, Debug)]
 pub struct CacheConfig {
@@ -47,7 +47,7 @@ impl CacheConfig {
     }
 
     /// The configuration the environment asks for, or why the cache is off
-    /// or unusable. `CEDAR_CACHE=off` turns it off; any value other than
+    /// or unusable. `VERIN_CACHE=off` turns it off; any value other than
     /// `on` or `off` is refused (a misspelling never silently works).
     pub fn from_environment() -> Result<CacheConfig, Refusal> {
         match std::env::var(CACHE_VARIABLE) {
@@ -85,22 +85,22 @@ pub enum Refusal {
     Unusable(String),
 }
 
-/// The platform cache folder: `~/Library/Caches/cedar` on macOS,
-/// `$XDG_CACHE_HOME/cedar` or `~/.cache/cedar` elsewhere on Unix, and
-/// `%LOCALAPPDATA%\cedar` on Windows.
+/// The platform cache folder: `~/Library/Caches/verin` on macOS,
+/// `$XDG_CACHE_HOME/verin` or `~/.cache/verin` elsewhere on Unix, and
+/// `%LOCALAPPDATA%\verin` on Windows.
 pub fn platform_folder() -> Option<PathBuf> {
     let variable = |name: &str| std::env::var_os(name).filter(|value| !value.is_empty());
     if cfg!(windows) {
-        return variable("LOCALAPPDATA").map(|base| PathBuf::from(base).join("cedar"));
+        return variable("LOCALAPPDATA").map(|base| PathBuf::from(base).join("verin"));
     }
     if cfg!(target_family = "wasm") {
         return None;
     }
     if cfg!(target_os = "macos") {
-        return variable("HOME").map(|home| PathBuf::from(home).join("Library/Caches/cedar"));
+        return variable("HOME").map(|home| PathBuf::from(home).join("Library/Caches/verin"));
     }
     variable("XDG_CACHE_HOME")
         .map(PathBuf::from)
         .or_else(|| variable("HOME").map(|home| PathBuf::from(home).join(".cache")))
-        .map(|base| base.join("cedar"))
+        .map(|base| base.join("verin"))
 }

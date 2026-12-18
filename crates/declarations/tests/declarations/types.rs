@@ -1,4 +1,4 @@
-use cedar_declarations::{DefaultValue, Type};
+use verin_declarations::{DefaultValue, Type};
 
 #[test]
 fn defaults_must_fit_their_type() {

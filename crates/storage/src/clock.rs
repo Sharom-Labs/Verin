@@ -4,7 +4,7 @@
 use std::sync::Arc;
 use std::time::{Duration, SystemTime, UNIX_EPOCH};
 
-use cedar_execution::FakeClock;
+use verin_execution::FakeClock;
 
 /// The system date, or a fake one for tests: the Unix epoch plus the fake
 /// clock's elapsed time, so tests control every date and never sleep.

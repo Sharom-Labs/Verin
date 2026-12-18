@@ -23,20 +23,20 @@ KEPT = 50  # passing fingerprints kept per step
 # Step name: (extracted package, script, committed output).
 EXTRACTIONS = {
     "extract-arithmetic": (
-        "cedar-arithmetic", "just/extract_arithmetic.py", "lean/Cedar/Extracted/Arithmetic/Model.lean"
+        "verin-arithmetic", "just/extract_arithmetic.py", "lean/Verin/Extracted/Arithmetic/Model.lean"
     ),
     "extract-polynomials": (
-        "cedar-polynomials", "just/extract_polynomials.py", "lean/Cedar/Extracted/Polynomials/Model.lean"
+        "verin-polynomials", "just/extract_polynomials.py", "lean/Verin/Extracted/Polynomials/Model.lean"
     ),
     "extract-elementary": (
-        "cedar-elementary-functions", "just/extract_elementary.py",
-        "lean/Cedar/Extracted/Elementary/Model.lean",
+        "verin-elementary-functions", "just/extract_elementary.py",
+        "lean/Verin/Extracted/Elementary/Model.lean",
     ),
     "extract-lean-translation": (
-        "cedar-lean", "just/extract_lean_translation.py", "lean/Cedar/Extracted/Translation/Model.lean"
+        "verin-lean", "just/extract_lean_translation.py", "lean/Verin/Extracted/Translation/Model.lean"
     ),
     "extract-checking": (
-        "cedar-checking", "just/extract_checking.py", "lean/Cedar/Extracted/Checking/Gaussian.lean"
+        "verin-checking", "just/extract_checking.py", "lean/Verin/Extracted/Checking/Gaussian.lean"
     ),
 }
 CONFIGURATION = ("Cargo.toml", "Cargo.lock", "rust-toolchain", "rust-toolchain.toml")
@@ -157,7 +157,7 @@ class Fingerprints:
             ).stdout
             digest = hashlib.sha256(self.shared)
             _add(digest, b"step", step.encode())
-            for directory in (ROOT / "crates", ROOT / "crates" / package.removeprefix("cedar-")):
+            for directory in (ROOT / "crates", ROOT / "crates" / package.removeprefix("verin-")):
                 for name in CARGO_CONFIG:
                     config = directory / ".cargo" / name
                     _add_config(digest, str(config.relative_to(ROOT)).encode(), config)

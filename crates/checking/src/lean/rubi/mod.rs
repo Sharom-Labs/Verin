@@ -9,14 +9,14 @@ mod residual;
 
 use std::{collections::HashSet, fmt::Write};
 
-use cedar_kernel::{BuiltinFunction as B, Certificate, Ctx, Error, Expr, NodeView};
-use cedar_lean::LeanClaim;
-use cedar_osr::{Domain as OSRDomain, Term, data::integration_entries};
+use verin_kernel::{BuiltinFunction as B, Certificate, Ctx, Error, Expr, NodeView};
+use verin_lean::LeanClaim;
+use verin_osr::{Domain as OSRDomain, Term, data::integration_entries};
 
 use super::{Coverage, statement::conjunction, terms::unsupported};
 use real::{Domain, Real};
 
-pub(crate) const IMPORT: &str = "CedarOSR.Replay";
+pub(crate) const IMPORT: &str = "VerinOSR.Replay";
 
 struct Step<'a> {
     citation: &'a str,
@@ -75,7 +75,7 @@ fn read<'a>(ctx: &Ctx<'_>, certificate: &Certificate, e: Expr) -> Result<Step<'a
     let extension = if fractional {
         Some(
             extensions::extension(&rule.id)
-                .ok_or_else(|| unsupported("no real replay for this Cedar extension"))?,
+                .ok_or_else(|| unsupported("no real replay for this Verin extension"))?,
         )
     } else {
         None
@@ -149,8 +149,8 @@ fn read<'a>(ctx: &Ctx<'_>, certificate: &Certificate, e: Expr) -> Result<Step<'a
     })
 }
 
-const V: &str = "cedar_v";
-const T: &str = "cedar_t";
+const V: &str = "verin_v";
+const T: &str = "verin_t";
 
 fn region(at: &str, predicates: &[String]) -> String {
     format!(
@@ -183,13 +183,13 @@ fn rendered_derivative(
 fn env(bindings: &[(&str, String)]) -> String {
     let entries = bindings
         .iter()
-        .map(|(name, value)| format!("if cedar_key = \"{name}\" then {value} else "))
+        .map(|(name, value)| format!("if verin_key = \"{name}\" then {value} else "))
         .collect::<String>();
-    format!("fun cedar_key : String => {entries}0")
+    format!("fun verin_key : String => {entries}0")
 }
 
 fn transport(out: &mut String, indent: &str, raw: &str) {
-    writeln!(out, "{indent}apply Cedar.OSRReplay.transport ({raw})\n{indent}· filter_upwards [cedar_region] with cedar_v cedar_guard; cedar_osr_identity\n{indent}· cedar_osr_identity").unwrap();
+    writeln!(out, "{indent}apply Verin.OSRReplay.transport ({raw})\n{indent}· filter_upwards [verin_region] with verin_v verin_guard; verin_osr_identity\n{indent}· verin_osr_identity").unwrap();
 }
 
 fn step_proof(
@@ -209,7 +209,7 @@ fn step_proof(
         rendered_derivative(terms, step.integrand, step.result, &step.nonzero, guards)?;
     writeln!(
         out,
-        "  have cedar_d{index} ({T} : ℝ) (cedar_region : {domain}) : {statement} := by\n    have cedar_point := Filter.Eventually.self_of_nhds cedar_region"
+        "  have verin_d{index} ({T} : ℝ) (verin_region : {domain}) : {statement} := by\n    have verin_point := Filter.Eventually.self_of_nhds verin_region"
     ).unwrap();
     let mut children = Vec::new();
     for (hole, &[f, value, at]) in step.residuals.iter().enumerate() {
@@ -221,19 +221,19 @@ fn step_proof(
             .find(|(_, s)| s.integrand == f && s.result == value)
             .map(|(i, _)| i)
         {
-            format!("cedar_d{child}")
+            format!("verin_d{child}")
         } else {
             // An algorithm may close a residual. Check its actual derivative.
-            let name = format!("cedar_residual{hole}");
+            let name = format!("verin_residual{hole}");
             let (claim, region) = rendered_derivative(terms, f, value, &[], Domain::default())?;
-            writeln!(out, "    have {name} ({T} : ℝ) (cedar_region : {region}) : {claim} := by\n      have cedar_point := Filter.Eventually.self_of_nhds cedar_region").unwrap();
+            writeln!(out, "    have {name} ({T} : ℝ) (verin_region : {region}) : {claim} := by\n      have verin_point := Filter.Eventually.self_of_nhds verin_region").unwrap();
             pieces::prove_residual(terms, out, f, value, &steps[index + 1..], index + 1)?;
             name
         };
         let at = terms.value(at, T, &mut Domain::default())?;
         children.push((
             format!("(fun {V} : ℝ => {primitive})"),
-            format!("({name} {at} (by cedar_osr_region cedar_region))"),
+            format!("({name} {at} (by verin_osr_region verin_region))"),
         ));
     }
     if let Some(extension) = step.extension {
@@ -243,13 +243,13 @@ fn step_proof(
     }
     let env = env(&bindings);
     let cite = format!("{} \"{}\"", step.citation, step.rule);
-    writeln!(out, "    cedar_osr_cite {cite} as cedar_holds, cedar_rule").unwrap();
-    writeln!(out, "    let cedar_env : String → ℝ := {env}").unwrap();
-    writeln!(out, "    have cedar_raw := cedar_holds cedar_env (by cedar_osr_reduce {cite} <;> cedar_osr_defined) {T} (by\n      filter_upwards [cedar_region] with cedar_v cedar_guard\n      cedar_osr_reduce {cite} <;> cedar_osr_defined)").unwrap();
+    writeln!(out, "    verin_osr_cite {cite} as verin_holds, verin_rule").unwrap();
+    writeln!(out, "    let verin_env : String → ℝ := {env}").unwrap();
+    writeln!(out, "    have verin_raw := verin_holds verin_env (by verin_osr_reduce {cite} <;> verin_osr_defined) {T} (by\n      filter_upwards [verin_region] with verin_v verin_guard\n      verin_osr_reduce {cite} <;> verin_osr_defined)").unwrap();
     if step.residuals.is_empty() {
         writeln!(
             out,
-            "    have cedar_deriv := cedar_raw.2\n    cedar_osr_reduce {cite} at cedar_deriv"
+            "    have verin_deriv := verin_raw.2\n    verin_osr_reduce {cite} at verin_deriv"
         )
         .unwrap();
     } else {
@@ -257,32 +257,32 @@ fn step_proof(
         for (hole, (function, _)) in children.iter().enumerate() {
             write!(
                 phi,
-                "if cedar_key = (cedar_rule.integrals[{hole}]!).1 then {function} cedar_v else "
+                "if verin_key = (verin_rule.integrals[{hole}]!).1 then {function} verin_v else "
             )
             .unwrap();
         }
         writeln!(
             out,
-            "    let cedar_phi : String → ℝ → ℝ := fun cedar_key cedar_v => {phi}0"
+            "    let verin_phi : String → ℝ → ℝ := fun verin_key verin_v => {phi}0"
         )
         .unwrap();
-        writeln!(out, "    have cedar_deriv := (cedar_raw.2 cedar_phi (by\n      intro cedar_hole cedar_mem\n      cedar_osr_reduce {cite} at cedar_mem\n      rcases cedar_mem with {}\n      all_goals cedar_osr_reduce {cite}\n      all_goals first {})).2", vec!["rfl"; step.residuals.len()].join(" | "), children.iter().map(|(_, p)| format!("| cedar_osr_residual {p} on cedar_region")).collect::<Vec<_>>().join(" ")).unwrap();
-        writeln!(out, "    cedar_osr_reduce {cite} at cedar_deriv").unwrap();
+        writeln!(out, "    have verin_deriv := (verin_raw.2 verin_phi (by\n      intro verin_hole verin_mem\n      verin_osr_reduce {cite} at verin_mem\n      rcases verin_mem with {}\n      all_goals verin_osr_reduce {cite}\n      all_goals first {})).2", vec!["rfl"; step.residuals.len()].join(" | "), children.iter().map(|(_, p)| format!("| verin_osr_residual {p} on verin_region")).collect::<Vec<_>>().join(" ")).unwrap();
+        writeln!(out, "    verin_osr_reduce {cite} at verin_deriv").unwrap();
     }
     // Congruence checks only need the reduced derivative, not the raw OSR
     // rule and environment. Leave any scaffolding the reduced type uses.
     for name in [
-        "cedar_raw",
-        "cedar_phi",
-        "cedar_env",
-        "cedar_rule",
-        "cedar_holds",
+        "verin_raw",
+        "verin_phi",
+        "verin_env",
+        "verin_rule",
+        "verin_holds",
     ] {
-        if name != "cedar_phi" || !step.residuals.is_empty() {
+        if name != "verin_phi" || !step.residuals.is_empty() {
             writeln!(out, "    try clear {name}").unwrap();
         }
     }
-    transport(out, "    ", "cedar_deriv");
+    transport(out, "    ", "verin_deriv");
     Ok(())
 }
 
@@ -290,7 +290,7 @@ fn step_proof(
 /// search does. `transport` later checks the equality with the actual answer.
 fn compose(terms: &mut Real<'_, '_>, f: Expr, steps: &[Step<'_>]) -> Result<String, Error> {
     if let Some(i) = steps.iter().position(|s| s.integrand == f) {
-        return Ok(format!("cedar_d{i} {T} (by cedar_osr_region cedar_region)"));
+        return Ok(format!("verin_d{i} {T} (by verin_osr_region verin_region)"));
     }
     if let NodeView::Guarded { value, .. } = terms.ctx.view(f)? {
         return compose(terms, value, steps);
@@ -354,7 +354,7 @@ pub(super) fn claim(
     if certificate
         .cites
         .iter()
-        .filter(|c| c.0.starts_with("OSR.") || c.0.starts_with("Cedar.Rules.Rubi."))
+        .filter(|c| c.0.starts_with("OSR.") || c.0.starts_with("Verin.Rules.Rubi."))
         .any(|c| !steps.iter().any(|s| c.0 == s.citation))
     {
         return Err(unsupported(
@@ -367,7 +367,7 @@ pub(super) fn claim(
     terms.value(f, V, &mut guards)?;
     let primitive = terms.value(result, V, &mut guards)?;
     let mut proof = String::from("  classical\n");
-    proof.push_str("  have cedar_point := Filter.Eventually.self_of_nhds cedar_region\n");
+    proof.push_str("  have verin_point := Filter.Eventually.self_of_nhds verin_region\n");
     for i in (0..steps.len()).rev() {
         step_proof(&mut terms, &mut proof, i, &steps)?;
     }
@@ -377,10 +377,10 @@ pub(super) fn claim(
         .iter()
         .enumerate()
         .map(|(i, &e)| {
-            let name = format!("cedar_param{i}");
+            let name = format!("verin_param{i}");
             let mut binder = format!("({name} : ℝ) ");
             if let Some(sign) = terms.sign(e, &name)? {
-                write!(binder, "(cedar_sign{i} : {sign}) ").unwrap();
+                write!(binder, "(verin_sign{i} : {sign}) ").unwrap();
             }
             Ok(binder)
         })
@@ -388,7 +388,7 @@ pub(super) fn claim(
     let make_claim = |guards: &[String]| LeanClaim {
         imports: vec![IMPORT.into()],
         statement: format!(
-            "{parameters}({T} : ℝ) (cedar_region : {}) : {}",
+            "{parameters}({T} : ℝ) (verin_region : {}) : {}",
             region(T, guards),
             derivative(&integrand, &primitive, T)
         ),

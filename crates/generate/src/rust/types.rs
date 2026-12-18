@@ -2,11 +2,11 @@
 
 use std::collections::BTreeSet;
 
-use cedar_declarations::{Operation, Parameter, Type};
+use verin_declarations::{Operation, Parameter, Type};
 
 use crate::names::{choice_enum, options_struct};
 
-/// The `cedar-kernel` types a signature with this type needs imported.
+/// The `verin-kernel` types a signature with this type needs imported.
 pub(super) fn kernel_names(kind: Type, names: &mut BTreeSet<&'static str>) {
     match kind {
         Type::Expression
@@ -20,7 +20,7 @@ pub(super) fn kernel_names(kind: Type, names: &mut BTreeSet<&'static str>) {
         Type::Truth => {
             names.insert("Truth");
         }
-        // Needs `cedar-kernel` to re-export `Integer` (an open question).
+        // Needs `verin-kernel` to re-export `Integer` (an open question).
         Type::Integer => {
             names.insert("Integer");
         }

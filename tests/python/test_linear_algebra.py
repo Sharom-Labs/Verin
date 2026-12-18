@@ -4,7 +4,7 @@ guards in results. The mathematics is tested in Rust
 
 import pytest
 
-from cedar import Expression, Matrix, ShapeMismatch, SingularMatrix, Symbol
+from verin import Expression, Matrix, ShapeMismatch, SingularMatrix, Symbol
 
 
 def test_matrices_have_their_own_class():

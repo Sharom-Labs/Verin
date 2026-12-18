@@ -1,6 +1,6 @@
 //! `∞`, `-∞`, and `complex_infinity` in every form.
 
-use cedar_kernel::*;
+use verin_kernel::*;
 
 use crate::support::*;
 

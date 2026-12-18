@@ -12,8 +12,8 @@
 //! symmetric residues modulo the primes' product (more than twice the
 //! bound) are exactly the coefficients.
 
-use cedar_execution::Run;
-use cedar_kernel::{Error, Integer};
+use verin_execution::Run;
+use verin_kernel::{Error, Integer};
 
 use super::gaussian::Gaussian;
 use super::polynomial::{Layout, Polynomial};
@@ -95,7 +95,7 @@ fn bound_bits(n: usize, base: &[Polynomial], exponent: u64) -> Option<u64> {
 fn residue(value: &Wide, prime: u64) -> u64 {
     match value {
         Wide::Small(small) => small.rem_euclid(i128::from(prime)) as u64,
-        Wide::Big(big) => cedar_number_theory::remainder_u64(big, prime),
+        Wide::Big(big) => verin_number_theory::remainder_u64(big, prime),
     }
 }
 

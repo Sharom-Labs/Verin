@@ -5,7 +5,7 @@ use crate::{
     checks::{self, dimension_of},
     conversion, quantities,
 };
-use cedar_kernel::{Ctx, Error, Expr, RegistrationError, RegistryBuilder};
+use verin_kernel::{Ctx, Error, Expr, RegistrationError, RegistryBuilder};
 
 /// Check the output dimension of an ordinary differentiation or integration.
 /// Zero is polymorphic. Unregistered units or unit-free inputs need no check.
@@ -22,7 +22,7 @@ fn check_calculus_dimension(
         return Ok(());
     }
     let checked = ctx.force(result)?;
-    let checked = if let cedar_kernel::NodeView::Guarded { value, .. } = ctx.view(checked)? {
+    let checked = if let verin_kernel::NodeView::Guarded { value, .. } = ctx.view(checked)? {
         value
     } else {
         checked
@@ -56,7 +56,7 @@ fn coherent_reading(ctx: &Ctx<'_>, value: Expr) -> Result<Expr, Error> {
 /// Domain restriction for a solution candidate. `None` leaves ordinary
 /// (non-quantity) domain membership to the solver's usual path.
 fn solution_membership(ctx: &Ctx<'_>, value: Expr, unknown: Expr) -> Result<Option<Expr>, Error> {
-    use cedar_kernel::{BuiltinFunction as B, NodeView};
+    use verin_kernel::{BuiltinFunction as B, NodeView};
     if dimension_of(ctx, value)?.is_none() && dimension_of(ctx, unknown)?.is_none() {
         return Ok(None);
     }
@@ -83,10 +83,10 @@ fn solution_membership(ctx: &Ctx<'_>, value: Expr, unknown: Expr) -> Result<Opti
 
 pub(crate) fn register(
     builder: &mut RegistryBuilder,
-    carrier: cedar_kernel::FunctionId,
+    carrier: verin_kernel::FunctionId,
 ) -> Result<(), RegistrationError> {
-    use cedar_kernel::{PropertyValue, Value};
-    use cedar_rewriting::unit_hooks as hooks;
+    use verin_kernel::{PropertyValue, Value};
+    use verin_rewriting::unit_hooks as hooks;
     let check = builder.property_key(hooks::CHECK_CALCULUS);
     builder.function_property(
         carrier,

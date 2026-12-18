@@ -4,14 +4,14 @@
 //! `ComplexOrder`. Real binders and functions are cast into ℂ when used
 //! as complex values.
 
-use cedar_lean::translation::{
+use verin_lean::translation::{
     self as model, Arithmetic, Ast, Atom, Condition, Connective, Domain, Function, Items, Kind,
     Relation, Sort,
 };
 
 use std::collections::BTreeMap;
 
-use cedar_kernel::{
+use verin_kernel::{
     BuiltinFunction, Ctx, Error, ErrorKind, Expr, FactBits, IdMap, Mark, NodeView, StandardDomain,
     SymbolId,
 };
@@ -67,7 +67,7 @@ impl<'c, 'w> Terms<'c, 'w> {
         // Only names that are plain Lean identifiers and cannot capture
         // anything the script refers to; others are numbered.
         if !is_safe_name(&name) || self.variables.contains_key(&name) {
-            name = format!("cedar_symbol_{}", self.variables.len() + 1);
+            name = format!("verin_symbol_{}", self.variables.len() + 1);
         }
         self.variables.insert(name.clone(), symbol);
         self.names.insert(symbol, name.clone());
@@ -81,7 +81,7 @@ impl<'c, 'w> Terms<'c, 'w> {
             return Err(unsupported("expected distinct solution variables"));
         }
         self.require_finite_symbol(e)?;
-        let name = format!("cedar_unknown_{i}");
+        let name = format!("verin_unknown_{i}");
         self.names.insert(e, name.clone());
         Ok(name)
     }
@@ -106,7 +106,7 @@ impl<'c, 'w> Terms<'c, 'w> {
             && !self
                 .names
                 .get(&symbol)
-                .is_some_and(|name| name.starts_with("cedar_unknown_")))
+                .is_some_and(|name| name.starts_with("verin_unknown_")))
     }
 
     fn tree(&mut self, expr: Expr) -> Result<model::Expr, Error> {
@@ -140,7 +140,7 @@ impl<'c, 'w> Terms<'c, 'w> {
 
     fn call_tree(
         &mut self,
-        function: cedar_kernel::FunctionId,
+        function: verin_kernel::FunctionId,
         args: &[Expr],
     ) -> Result<model::Expr, Error> {
         let is = |b: BuiltinFunction| function == b.id();
@@ -175,7 +175,7 @@ impl<'c, 'w> Terms<'c, 'w> {
         })
     }
 
-    fn function(&self, id: cedar_kernel::FunctionId) -> Option<Function> {
+    fn function(&self, id: verin_kernel::FunctionId) -> Option<Function> {
         use BuiltinFunction as B;
         [
             (B::Sin, Function::Sin),
@@ -308,7 +308,7 @@ impl<'c, 'w> Terms<'c, 'w> {
 
     pub(super) fn call_side(
         &mut self,
-        function: cedar_kernel::FunctionId,
+        function: verin_kernel::FunctionId,
         args: &[Expr],
     ) -> Result<super::statement::Side, Error> {
         // Raw rewrite-step inputs are not constructed (which could apply
@@ -416,8 +416,8 @@ const RESERVED: &[&str] = &[
     "variable",
     "where",
     "with",
-    "Cedar",
-    "CedarCertificate",
+    "Verin",
+    "VerinCertificate",
     "Complex",
     "Real",
     "Nat",
@@ -429,7 +429,7 @@ const RESERVED: &[&str] = &[
 
 /// Whether `name` can be a Lean binder as written: ASCII letters, digits,
 /// `_`, primes, and Greek letters Lean treats as letters, starting with a
-/// letter; not reserved, and not in the `cedar_` namespace of the
+/// letter; not reserved, and not in the `verin_` namespace of the
 /// script's own names.
 fn is_safe_name(name: &str) -> bool {
     let greek = |c: char| {
@@ -441,7 +441,7 @@ fn is_safe_name(name: &str) -> bool {
             .chars()
             .all(|c| letter(c) || c.is_ascii_digit() || c == '_' || c == '\'')
         && !RESERVED.contains(&name)
-        && !name.starts_with("cedar_")
+        && !name.starts_with("verin_")
 }
 
 fn mark_name(mark: Mark) -> &'static str {

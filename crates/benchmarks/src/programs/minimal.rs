@@ -1,7 +1,7 @@
 //! Adapted from SymPy 1.14.0 test_minpoly_issue_23677 (BSD-3-Clause).
 use super::symbol;
 use crate::session::Session;
-use cedar::*;
+use verin::*;
 
 pub fn cubic_pair(session: &Session<'_, '_>) -> Result<String, Error> {
     let ctx = session.ctx();

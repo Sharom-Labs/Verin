@@ -1,6 +1,6 @@
 //! Counts the objects the C caller owns (workspaces, contexts, values,
 //! text, and bytes), so a program or test can check that it freed
-//! everything: `cedar_live_objects()` is 0 again once it has.
+//! everything: `verin_live_objects()` is 0 again once it has.
 
 use std::sync::atomic::{AtomicU64, Ordering};
 

@@ -10,7 +10,7 @@
 //! span its column space wherever the last pivot `D_r` (a minor in those
 //! columns) is nonzero.
 
-use cedar_kernel::{Ctx, Error, Expr, Integer};
+use verin_kernel::{Ctx, Error, Expr, Integer};
 
 use super::elimination::eliminate;
 use super::{Reach, read_matrix};

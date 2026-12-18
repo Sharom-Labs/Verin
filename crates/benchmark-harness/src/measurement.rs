@@ -4,7 +4,7 @@ use std::collections::BTreeMap;
 use std::path::Path;
 use std::process::Command;
 
-use cedar_test_runner::statistics::median;
+use verin_test_runner::statistics::median;
 use serde_json::{Value, json};
 
 /// What one measured region cost.
@@ -112,15 +112,15 @@ pub fn run_child(
 ) -> Result<ChildRun, String> {
     let mut command = Command::new(executable);
     if let Some(threads) = threads {
-        command.env("CEDAR_BENCH_THREADS", threads.to_string());
+        command.env("VERIN_BENCH_THREADS", threads.to_string());
     } else {
-        command.env_remove("CEDAR_BENCH_THREADS");
+        command.env_remove("VERIN_BENCH_THREADS");
     }
     let output = command
         .arg("child")
         .arg(repeats.to_string())
         .args(ids)
-        .env("CEDAR_CACHE", "off")
+        .env("VERIN_CACHE", "off")
         .output()
         .map_err(|error| format!("cannot start {}: {error}", executable.display()))?;
     if !output.status.success() {

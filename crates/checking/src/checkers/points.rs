@@ -2,8 +2,8 @@
 //! each symbol's domain and sign facts, seeded by the content of what is
 //! checked so results are identical on every run and thread count.
 
-use cedar_arithmetic::{Integer, Rational};
-use cedar_kernel::{Ctx, Error, Expr, IdHasher, IdMap, IdSet, NodeView, StandardDomain, SymbolId};
+use verin_arithmetic::{Integer, Rational};
+use verin_kernel::{Ctx, Error, Expr, IdHasher, IdMap, IdSet, NodeView, StandardDomain, SymbolId};
 
 use super::gaussian::Gaussian;
 use super::truth::satisfies;

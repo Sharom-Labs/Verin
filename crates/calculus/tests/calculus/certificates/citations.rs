@@ -2,8 +2,8 @@
 //! computing it. A reference to an additional, inapplicable rule is a bug too.
 use crate::engine::*;
 use crate::support::*;
-use cedar_checking::{RecordedStep, record};
-use cedar_format::theorems::is_known_theorem;
+use verin_checking::{RecordedStep, record};
+use verin_format::theorems::is_known_theorem;
 
 fn cites(ctx: &Ctx<'_>, input: &str, variable: &str, expected: &[&str]) -> Result<(), Error> {
     let e = parse(ctx, input);
@@ -23,7 +23,7 @@ fn cites(ctx: &Ctx<'_>, input: &str, variable: &str, expected: &[&str]) -> Resul
         .iter()
         .map(|t| {
             assert!(is_known_theorem(&t.0), "{}", t.0);
-            t.0.strip_prefix("Cedar.Rules.derivative").unwrap()
+            t.0.strip_prefix("Verin.Rules.derivative").unwrap()
         })
         .collect();
     let mut wanted = expected.to_vec();

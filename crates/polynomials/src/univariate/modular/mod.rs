@@ -4,8 +4,8 @@ mod arithmetic;
 mod division;
 mod gcd;
 
-use cedar_arithmetic::Integer;
-use cedar_number_theory::{Modulus, remainder_u64};
+use verin_arithmetic::Integer;
+use verin_number_theory::{Modulus, remainder_u64};
 
 use crate::IntegerPolynomial;
 

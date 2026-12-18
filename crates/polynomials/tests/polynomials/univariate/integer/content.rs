@@ -1,7 +1,7 @@
 //! Content and primitive part.
 
-use cedar_arithmetic::Integer;
-use cedar_polynomials::IntegerPolynomial;
+use verin_arithmetic::Integer;
+use verin_polynomials::IntegerPolynomial;
 
 use crate::support::{CASES, Generator, integer, polynomial, run};
 

@@ -2,8 +2,8 @@
 //! lifting round-trips exactly, free symbols of a substitution, and
 //! operation-count additivity.
 
-use cedar_kernel::*;
-use cedar_rewriting::{free_symbols, lift_repeated, operation_count, substitute};
+use verin_kernel::*;
+use verin_rewriting::{free_symbols, lift_repeated, operation_count, substitute};
 
 use super::tuple;
 use crate::support::*;

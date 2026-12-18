@@ -1,8 +1,8 @@
 //! Claims with transcendental functions, checked with guaranteed boxes
 //! through the functions' `"enclosure"` registry property.
 
-use cedar_checking::{check_claim, check_step};
-use cedar_kernel::*;
+use verin_checking::{check_claim, check_step};
+use verin_kernel::*;
 
 use super::is_refuted;
 use crate::support::*;
@@ -139,7 +139,7 @@ fn symbol_free_claims_decided_by_boxes_are_only_numerically_checked() {
         let pi = constant(ctx, "pi");
         assert_eq!(
             check_claim(ctx, equal(ctx, pi, pi))?,
-            EvidenceLevel::CedarProved
+            EvidenceLevel::VerinProved
         );
         Ok(())
     });
@@ -153,7 +153,7 @@ fn irrational_powers_are_principal_boxes() {
         let half = fraction(ctx, 1, 2);
         let root = |n| ctx.power(int(ctx, n), half).unwrap();
         let claim = equal(ctx, ctx.multiply(root(2), root(3))?, root(6));
-        assert_eq!(check_claim(ctx, claim)?, EvidenceLevel::CedarProved);
+        assert_eq!(check_claim(ctx, claim)?, EvidenceLevel::VerinProved);
         // (1 + 2^(1/2))^2 = 3 + 2·2^(1/2) needs the boxes.
         let square = ctx.power(ctx.add(int(ctx, 1), root(2))?, int(ctx, 2))?;
         let expanded = ctx.add(int(ctx, 3), ctx.multiply(int(ctx, 2), root(2))?)?;
@@ -185,7 +185,7 @@ fn guards_are_decided_by_boxes() {
             output,
             conditions: Vec::new(),
             assumed: Vec::new(),
-            theorems: vec![RuleTheorem("Cedar.Rules.keep".into())],
+            theorems: vec![RuleTheorem("Verin.Rules.keep".into())],
         };
         // cos x < 2 always holds for real x: the guarded output is defined.
         let below = relation(ctx, BuiltinFunction::Less, cosine, int(ctx, 2));
@@ -213,14 +213,14 @@ fn a_box_decided_branch_does_not_prove_an_exact_number() {
             output: one,
             conditions: vec![],
             assumed: vec![],
-            theorems: vec![RuleTheorem("Cedar.Rules.keep".into())],
+            theorems: vec![RuleTheorem("Verin.Rules.keep".into())],
         };
         assert_eq!(
             check_step(ctx, &step(above))?,
             EvidenceLevel::NumericallyChecked
         );
         let exact = relation(ctx, BuiltinFunction::Greater, two, one);
-        assert_eq!(check_step(ctx, &step(exact))?, EvidenceLevel::CedarProved);
+        assert_eq!(check_step(ctx, &step(exact))?, EvidenceLevel::VerinProved);
         Ok(())
     });
 }

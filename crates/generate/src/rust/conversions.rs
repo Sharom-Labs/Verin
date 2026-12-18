@@ -2,9 +2,9 @@
 
 use std::collections::BTreeSet;
 
-use cedar_declarations::{Operation, Type};
+use verin_declarations::{Operation, Type};
 
-/// The conversion helpers in `cedar-api`'s `lib.rs` that a result of this
+/// The conversion helpers in `verin-api`'s `lib.rs` that a result of this
 /// type needs imported.
 pub(super) fn result_helpers(kind: Type, names: &mut BTreeSet<&'static str>) {
     match kind {

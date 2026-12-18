@@ -7,7 +7,7 @@
 //! still divide the result's denominator need no guard: the result is
 //! already undefined there.
 
-use cedar_kernel::{BuiltinFunction, Ctx, Error, Expr, Integer, Rational};
+use verin_kernel::{BuiltinFunction, Ctx, Error, Expr, Integer, Rational};
 
 use crate::convert::{Generators, to_expression};
 use crate::error::from_polynomial;

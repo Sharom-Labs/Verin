@@ -2,9 +2,9 @@ use std::cmp::Ordering;
 use std::collections::HashMap;
 use std::sync::{Arc, OnceLock};
 
-use cedar_arithmetic::{Ball, Dyadic, Integer, Rational};
-use cedar_execution::Run;
-use cedar_kernel::*;
+use verin_arithmetic::{Ball, Dyadic, Integer, Rational};
+use verin_execution::Run;
+use verin_kernel::*;
 
 /// Kernel, core functions, sets, printing, parsing, and elementary functions.
 pub fn registry() -> Arc<Registry> {
@@ -12,17 +12,17 @@ pub fn registry() -> Arc<Registry> {
     REGISTRY
         .get_or_init(|| {
             let mut builder = RegistryBuilder::new();
-            cedar_core_functions::register(&mut builder).unwrap();
-            cedar_sets::register(&mut builder).unwrap();
-            cedar_elementary_functions::register(&mut builder).unwrap();
-            cedar_printing::register(&mut builder).unwrap();
-            cedar_parsing::register(&mut builder).unwrap();
+            verin_core_functions::register(&mut builder).unwrap();
+            verin_sets::register(&mut builder).unwrap();
+            verin_elementary_functions::register(&mut builder).unwrap();
+            verin_printing::register(&mut builder).unwrap();
+            verin_parsing::register(&mut builder).unwrap();
             Arc::new(
                 builder
                     .finish(
                         &[
                             &["parse", "to_text"],
-                            cedar_elementary_functions::OPERATIONS,
+                            verin_elementary_functions::OPERATIONS,
                         ]
                         .concat(),
                     )
@@ -38,7 +38,7 @@ pub fn with_ctx<R>(body: impl FnOnce(&Ctx<'_>) -> Result<R, Error>) -> R {
 }
 
 pub fn with_settings<R>(settings: Settings, body: impl FnOnce(&Ctx<'_>) -> Result<R, Error>) -> R {
-    let test = cedar_test_support::start();
+    let test = verin_test_support::start();
     let workspace = Workspace::new(registry());
     test.track_engine_memory(workspace.engine_memory());
     let run = Run::unlimited();
@@ -140,12 +140,12 @@ pub fn is_undefined(result: Result<Expr, Error>) -> bool {
 
 pub fn line(ctx: &Ctx<'_>, e: Expr) -> String {
     let mut out = String::new();
-    cedar_printing::write_text(ctx, e, cedar_printing::Form::OneLine, &mut out).unwrap();
+    verin_printing::write_text(ctx, e, verin_printing::Form::OneLine, &mut out).unwrap();
     out
 }
 
 pub fn parse(ctx: &Ctx<'_>, text: &str) -> Expr {
-    cedar_parsing::parse(ctx, text, false).unwrap()
+    verin_parsing::parse(ctx, text, false).unwrap()
 }
 
 /// A complex box: every `a + b i` with `a` in `real`, `b` in `imaginary`.
@@ -293,7 +293,7 @@ pub fn reference(text: &str) -> Ball {
     let (radius, _) = Dyadic::from_rational(
         &tolerance,
         30,
-        cedar_arithmetic::Rounding::TowardPositiveInfinity,
+        verin_arithmetic::Rounding::TowardPositiveInfinity,
         &run,
     )
     .unwrap();

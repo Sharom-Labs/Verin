@@ -1,8 +1,8 @@
 //! Real root isolation by Descartes' rule of signs with bisection, and
 //! refinement by bisection on signs.
 
-use cedar_arithmetic::{Integer, Rational};
-use cedar_execution::Run;
+use verin_arithmetic::{Integer, Rational};
+use verin_execution::Run;
 
 use super::RealInterval;
 use super::descartes::{

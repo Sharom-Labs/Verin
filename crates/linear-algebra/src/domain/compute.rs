@@ -7,7 +7,7 @@
 //! `ℚ(ⅈ)` as `a + b·ⅈ`, and other quotients in lowest terms exactly as
 //! `cancel` writes them (see `lowest_terms`).
 
-use cedar_kernel::{Ctx, Error, ErrorKind, Expr, Integer, NodeView, Rational};
+use verin_kernel::{Ctx, Error, ErrorKind, Expr, Integer, NodeView, Rational};
 
 use super::elimination::{Elimination, eliminate, is_constant_multiple};
 use super::lowest_terms::Ring;
@@ -114,7 +114,7 @@ pub(crate) fn characteristic_polynomial(
     Ok(Some(match parts.as_slice() {
         [] => ctx.integer(Integer::ZERO)?,
         [only] => *only,
-        _ => ctx.construct_builtin(cedar_kernel::BuiltinFunction::Add, &parts)?,
+        _ => ctx.construct_builtin(verin_kernel::BuiltinFunction::Add, &parts)?,
     }))
 }
 

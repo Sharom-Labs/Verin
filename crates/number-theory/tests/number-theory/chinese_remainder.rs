@@ -1,7 +1,7 @@
 //! The Chinese remainder theorem.
 
-use cedar_arithmetic::Integer;
-use cedar_number_theory::{NumberTheoryError, chinese_remainder};
+use verin_arithmetic::Integer;
+use verin_number_theory::{NumberTheoryError, chinese_remainder};
 
 use crate::support::{CASES, Generator, integer, run};
 

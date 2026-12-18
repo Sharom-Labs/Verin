@@ -73,8 +73,8 @@ fn dropping_subtrees_keeps_nested_domains() {
 /// doesn't (as `log`); `nonzero` is total and never zero (as `exp` too).
 fn with_functions(body: fn(&Ctx<'_>, [FunctionId; 3]) -> Result<(), Error>) {
     let mut builder = RegistryBuilder::new();
-    cedar_core_functions::register(&mut builder).unwrap();
-    let key = builder.property_key(cedar_core_functions::TOTAL);
+    verin_core_functions::register(&mut builder).unwrap();
+    let key = builder.property_key(verin_core_functions::TOTAL);
     let mut ids = Vec::new();
     for (name, total, bits) in [
         ("total", true, FactBits::SCALAR),

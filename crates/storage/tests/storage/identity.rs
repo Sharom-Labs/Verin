@@ -1,14 +1,14 @@
 //! The build identity: deterministic for the same sources and registry,
 //! and another build never reads this one's entries.
 
-use cedar_execution::FakeClock;
-use cedar_storage::{BuildIdentity, CacheConfig, DiskCache};
+use verin_execution::FakeClock;
+use verin_storage::{BuildIdentity, CacheConfig, DiskCache};
 
 use crate::support::*;
 
 #[test]
 fn identities_follow_the_source_stamp_and_the_registry() {
-    let _test = cedar_test_support::start();
+    let _test = verin_test_support::start();
     let identity = BuildIdentity::new("stamp", &registry());
     assert_eq!(identity, BuildIdentity::new("stamp", &registry()));
     assert_ne!(identity, BuildIdentity::new("other stamp", &registry()));

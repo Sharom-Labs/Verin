@@ -11,7 +11,7 @@
 //!   `adj A = (−1)^(n−1)·(N^(n−1) + c_1·N^(n−2) + ... + c_(n−1)·I) / d^(n−1)`,
 //!   by Horner's rule on matrices.
 
-use cedar_kernel::{Ctx, Error, Expr, Integer};
+use verin_kernel::{Ctx, Error, Expr, Integer};
 
 use super::berkowitz::characteristic_coefficients;
 use super::elimination::eliminate;

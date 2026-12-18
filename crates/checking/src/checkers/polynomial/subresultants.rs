@@ -7,11 +7,11 @@
 //! every element must be the determinantal subresultant `S_j` (the
 //! determinant of the Sylvester submatrix with a polynomial last column),
 //! and the next one after the last element must vanish. Exactly when the
-//! bounded determinant computation succeeds (`CedarProved`), otherwise at
+//! bounded determinant computation succeeds (`VerinProved`), otherwise at
 //! sample points, the main variable included (`NumericallyChecked`).
 
-use cedar_arithmetic::Integer;
-use cedar_kernel::{BuiltinFunction, Ctx, Error, EvidenceLevel, Expr, Value};
+use verin_arithmetic::Integer;
+use verin_kernel::{BuiltinFunction, Ctx, Error, EvidenceLevel, Expr, Value};
 
 use super::arithmetic::Polynomial;
 use super::resultant::at;
@@ -105,7 +105,7 @@ fn check(
                 && given.iter().all(|g| guards.contains(g));
         }
         return if same {
-            Ok(EvidenceLevel::CedarProved)
+            Ok(EvidenceLevel::VerinProved)
         } else {
             Err(refuted_exactly(claim()?, what))
         };

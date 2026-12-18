@@ -1,7 +1,7 @@
 //! `sinh`, `cosh`, `tanh`: real points (small, large), every quadrant, the
 //! poles of `tanh`, saturation, and argument radii.
 
-use cedar_arithmetic::{Ball, Dyadic, Integer};
+use verin_arithmetic::{Ball, Dyadic, Integer};
 
 use super::boxes::*;
 use crate::*;

@@ -517,7 +517,7 @@ impl<'w> Ctx<'w> {
     fn identity_value(&self, identity: IdentityValue) -> Result<Expr, Error> {
         match identity {
             IdentityValue::Integer(value) => {
-                self.integer(cedar_arithmetic::Integer::from_i64(value))
+                self.integer(verin_arithmetic::Integer::from_i64(value))
             }
             IdentityValue::Expr(e) => Ok(e),
         }

@@ -1,8 +1,8 @@
 //! Exact values of the inverse functions at the special points: the
 //! angle whose `sin`, `cos`, or `tan` is a table value.
 
-use cedar_arithmetic::{Integer, Rational};
-use cedar_kernel::{BuiltinFunction, Construction, Error, Expr};
+use verin_arithmetic::{Integer, Rational};
+use verin_kernel::{BuiltinFunction, Construction, Error, Expr};
 
 use crate::angles::leaf;
 use crate::constants::{imaginary, pi};
@@ -19,16 +19,16 @@ pub(super) fn value(
 ) -> Result<Option<Expr>, Error> {
     let ctx = construction.ctx();
     let (angle, rule) = match named {
-        Named::Arcsin => (value.sine_angle(), "Cedar.Rules.arcsinSin"),
-        Named::Arccos => (value.cosine_angle(), "Cedar.Rules.arccosCos"),
-        Named::Arctan => (value.tangent_angle(), "Cedar.Rules.arctanTan"),
-        Named::Arcosh => (value.cosine_angle(), "Cedar.Rules.arcoshCos"),
+        Named::Arcsin => (value.sine_angle(), "Verin.Rules.arcsinSin"),
+        Named::Arccos => (value.cosine_angle(), "Verin.Rules.arccosCos"),
+        Named::Arctan => (value.tangent_angle(), "Verin.Rules.arctanTan"),
+        Named::Arcosh => (value.cosine_angle(), "Verin.Rules.arcoshCos"),
         Named::Arsinh if value == Special::Zero => {
-            construction.cite("Cedar.Rules.arsinhZero");
+            construction.cite("Verin.Rules.arsinhZero");
             return Ok(Some(ctx.integer(Integer::ZERO)?));
         }
         Named::Artanh if value == Special::Zero => {
-            construction.cite("Cedar.Rules.artanhZero");
+            construction.cite("Verin.Rules.artanhZero");
             return Ok(Some(ctx.integer(Integer::ZERO)?));
         }
         _ => return Ok(None),
@@ -44,12 +44,12 @@ pub(super) fn value(
     construction.cite(rule);
     if negated {
         // cos(π - θ) = -cos θ.
-        construction.cite("Cedar.Rules.cosSupplement");
+        construction.cite("Verin.Rules.cosSupplement");
         q = Rational::from_integer(Integer::ONE).subtract(&q, ctx.run())?;
     }
     construction.cite(theorem);
     if value.radical() {
-        construction.cite("Cedar.Rules.squareRootReal");
+        construction.cite("Verin.Rules.squareRootReal");
     }
     if q.is_zero() {
         return Ok(Some(ctx.integer(Integer::ZERO)?));

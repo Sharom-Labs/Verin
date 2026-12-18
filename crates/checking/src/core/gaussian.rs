@@ -2,8 +2,8 @@
 //! in. Written independently of the construction rules' arithmetic, so a
 //! bug has to exist in both to slip through.
 
-use cedar_arithmetic::{ArithmeticError, Integer, Rational};
-use cedar_execution::Run;
+use verin_arithmetic::{ArithmeticError, Integer, Rational};
+use verin_execution::Run;
 
 /// Exponents beyond this, and roots of values beyond `i64`, are not
 /// evaluated: the point is skipped instead.

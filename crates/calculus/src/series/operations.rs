@@ -2,7 +2,7 @@
 //! `SeriesExpansion` answers (`without_big_o`, `big_o`, `up_to`,
 //! `coefficient_of`).
 
-use cedar_kernel::{BuiltinFunction, Ctx, Error, Expr, Integer, NodeView, Rational, Value};
+use verin_kernel::{BuiltinFunction, Ctx, Error, Expr, Integer, NodeView, Rational, Value};
 
 use super::coefficient::Arithmetic;
 use super::node::{self, Stored};
@@ -36,7 +36,7 @@ pub(crate) fn series_expansion_operation(
         ));
     };
     if !matches!(ctx.view(*variable)?, NodeView::Symbol(_))
-        || cedar_sets::derivative_of::is_declared_function(ctx, *variable)?
+        || verin_sets::derivative_of::is_declared_function(ctx, *variable)?
     {
         return Err(crate::invalid(
             "variable",

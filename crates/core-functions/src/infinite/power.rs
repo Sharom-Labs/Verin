@@ -15,8 +15,8 @@
 
 use super::{Infinite, infinite, undefined, value};
 use crate::{facts, guards};
-use cedar_arithmetic::Integer;
-use cedar_kernel::{Construction, Error, Expr, FactBits, NodeView, RuleOutcome};
+use verin_arithmetic::Integer;
+use verin_kernel::{Construction, Error, Expr, FactBits, NodeView, RuleOutcome};
 
 pub fn power(
     construction: &mut Construction<'_, '_>,
@@ -28,11 +28,11 @@ pub fn power(
         (Some(atom), None) => infinite_base(construction, atom, base, exponent),
         (None, Some(atom)) => infinite_exponent(construction, base, atom),
         (Some(Infinite::Positive), Some(Infinite::Positive)) => {
-            construction.cite("Cedar.Rules.infinityPowerInfinity");
+            construction.cite("Verin.Rules.infinityPowerInfinity");
             Ok(RuleOutcome::Replace(base))
         }
         (Some(Infinite::Positive), Some(Infinite::Negative)) => {
-            construction.cite("Cedar.Rules.infinityPowerNegativeInfinity");
+            construction.cite("Verin.Rules.infinityPowerNegativeInfinity");
             Ok(RuleOutcome::Replace(ctx.integer(Integer::ZERO)?))
         }
         _ => Ok(RuleOutcome::Keep),
@@ -53,21 +53,21 @@ fn infinite_base(
     if let NodeView::Integer(n) = ctx.view(exponent)? {
         if n.is_zero() {
             construction.cite(match atom {
-                Infinite::Negative => "Cedar.Rules.negativeInfinityPowerZero",
-                _ => "Cedar.Rules.infinityPowerZero",
+                Infinite::Negative => "Verin.Rules.negativeInfinityPowerZero",
+                _ => "Verin.Rules.infinityPowerZero",
             });
             return Ok(RuleOutcome::Replace(ctx.integer(Integer::ONE)?));
         }
         if *n == Integer::ONE {
-            construction.cite("Cedar.Rules.exponentOne");
+            construction.cite("Verin.Rules.exponentOne");
             return Ok(RuleOutcome::Replace(base));
         }
         if atom == Infinite::Negative && n.signum() > 0 {
             let even = crate::exact::even(ctx, n)?;
             construction.cite(if even {
-                "Cedar.Rules.negativeInfinityEvenPower"
+                "Verin.Rules.negativeInfinityEvenPower"
             } else {
-                "Cedar.Rules.negativeInfinityOddPower"
+                "Verin.Rules.negativeInfinityOddPower"
             });
             let result = if even {
                 Infinite::Positive
@@ -97,16 +97,16 @@ fn infinite_base(
     }
     if negative {
         construction.cite(match atom {
-            Infinite::Positive => "Cedar.Rules.infinityRealPowerNegative",
-            Infinite::Negative => "Cedar.Rules.negativeInfinityRealPowerNegative",
-            Infinite::Complex => "Cedar.Rules.complexInfinityRealPowerNegative",
+            Infinite::Positive => "Verin.Rules.infinityRealPowerNegative",
+            Infinite::Negative => "Verin.Rules.negativeInfinityRealPowerNegative",
+            Infinite::Complex => "Verin.Rules.complexInfinityRealPowerNegative",
         });
         return Ok(RuleOutcome::Replace(ctx.integer(Integer::ZERO)?));
     }
     construction.cite(match atom {
-        Infinite::Complex => "Cedar.Rules.complexInfinityRealPowerPositive",
-        _ if integer => "Cedar.Rules.infinityPower",
-        _ => "Cedar.Rules.infinityRealPowerPositive",
+        Infinite::Complex => "Verin.Rules.complexInfinityRealPowerPositive",
+        _ if integer => "Verin.Rules.infinityPower",
+        _ => "Verin.Rules.infinityRealPowerPositive",
     });
     Ok(RuleOutcome::Replace(base))
 }
@@ -128,7 +128,7 @@ fn infinite_exponent(
         if !upward {
             return Err(undefined("0 to the power -infinity is undefined"));
         }
-        construction.cite("Cedar.Rules.zeroPowerInfinity");
+        construction.cite("Verin.Rules.zeroPowerInfinity");
         return Ok(RuleOutcome::Replace(base));
     }
     let one = crate::exact::integer(1);
@@ -137,10 +137,10 @@ fn infinite_exponent(
     }
     let above = r > one;
     construction.cite(match (upward, above) {
-        (true, true) => "Cedar.Rules.powerInfinityAboveOne",
-        (true, false) => "Cedar.Rules.powerInfinityBelowOne",
-        (false, true) => "Cedar.Rules.powerNegativeInfinityAboveOne",
-        (false, false) => "Cedar.Rules.powerNegativeInfinityBelowOne",
+        (true, true) => "Verin.Rules.powerInfinityAboveOne",
+        (true, false) => "Verin.Rules.powerInfinityBelowOne",
+        (false, true) => "Verin.Rules.powerNegativeInfinityAboveOne",
+        (false, false) => "Verin.Rules.powerNegativeInfinityBelowOne",
     });
     Ok(RuleOutcome::Replace(if upward == above {
         value(ctx, Infinite::Positive)?

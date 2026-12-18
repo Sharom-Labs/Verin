@@ -5,7 +5,7 @@
 use std::cmp::Ordering;
 use std::collections::BTreeMap;
 
-use cedar_kernel::{
+use verin_kernel::{
     BuiltinFunction, Ctx, Error, EvidenceLevel, Expr, FactBits, FunctionId, IdMap, NodeView, Value,
 };
 
@@ -102,7 +102,7 @@ pub(crate) fn check_lifted_payload(
         lifted::check(&Lexical, &left, &right, &values)
     };
     match answer {
-        Some(true) => Ok(EvidenceLevel::CedarProved),
+        Some(true) => Ok(EvidenceLevel::VerinProved),
         Some(false) => {
             let claim = ctx.construct_builtin(BuiltinFunction::Tuple, payload)?;
             Err(refuted_exactly(claim, "lifted definitions"))

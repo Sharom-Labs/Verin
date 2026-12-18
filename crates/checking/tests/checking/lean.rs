@@ -1,19 +1,19 @@
 //! Lean replay. Regular tier: the generated theorems' text, which is
 //! deterministic and states the claim exactly. Slow tier (needs
-//! `CEDAR_LEAN_PROJECT`, a Lean project of this repository with Mathlib
+//! `VERIN_LEAN_PROJECT`, a Lean project of this repository with Mathlib
 //! built): Lean accepts the theorems, rejects tampered ones, and
 //! `certify` reaches `lean_certified`.
 
 use std::path::PathBuf;
 use std::sync::Arc;
 
-use cedar_api::{AlgebraOperations, CancelOptions, ExpandOptions, FactorOptions, TogetherOptions};
-use cedar_checking::lean::{
+use verin_api::{AlgebraOperations, CancelOptions, ExpandOptions, FactorOptions, TogetherOptions};
+use verin_checking::lean::{
     LeanCertification, lean_certify, lean_certify_with, lean_claim, to_lean,
 };
-use cedar_checking::{record, rewrite_chain};
-use cedar_kernel::*;
-use cedar_lean::{Checked, LeanProject, Verdict, VerdictCache};
+use verin_checking::{record, rewrite_chain};
+use verin_kernel::*;
+use verin_lean::{Checked, LeanProject, Verdict, VerdictCache};
 
 use crate::support::*;
 
@@ -66,8 +66,8 @@ fn scripts_are_deterministic_and_cite_the_steps_theorems() {
         first.contains("theorem zero_exponent (x : ℂ) (y : ℂ)"),
         "{first}"
     );
-    assert!(first.contains("Cedar.Rules.exponentZero"), "{first}");
-    assert!(first.contains("import Cedar.Rules.Powers"));
+    assert!(first.contains("Verin.Rules.exponentZero"), "{first}");
+    assert!(first.contains("import Verin.Rules.Powers"));
 }
 
 #[test]
@@ -114,7 +114,7 @@ fn names_that_are_not_plain_identifiers_are_numbered() {
         let certificate = rewrite_chain(ctx, claim, &[])?;
         let lean = lean_claim(ctx, &certificate)?;
         assert!(
-            lean.statement.contains("(cedar_symbol_1 : ℂ)"),
+            lean.statement.contains("(verin_symbol_1 : ℂ)"),
             "{}",
             lean.statement
         );
@@ -133,7 +133,7 @@ fn unknown_theorems_have_no_script() {
             output: x,
             conditions: Vec::new(),
             assumed: Vec::new(),
-            theorems: vec![theorem("Cedar.Rules.noSuchTheorem")],
+            theorems: vec![theorem("Verin.Rules.noSuchTheorem")],
         };
         let claim = relation(ctx, BuiltinFunction::Equal, x, x);
         let certificate = rewrite_chain(ctx, claim, &[step])?;
@@ -189,15 +189,15 @@ fn an_expansion_whose_claim_is_not_its_payload_has_no_theorem() {
     });
 }
 
-/// The project named by `CEDAR_LEAN_PROJECT`, else this repository's
+/// The project named by `VERIN_LEAN_PROJECT`, else this repository's
 /// `lean/` when its Mathlib is built. Never a project without a built
 /// Mathlib: `lake` would fetch a 7 GB copy.
 fn lean_project() -> LeanProject {
-    let root = std::env::var_os("CEDAR_LEAN_PROJECT")
+    let root = std::env::var_os("VERIN_LEAN_PROJECT")
         .map(PathBuf::from)
         .unwrap_or_else(|| PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../../lean"));
     LeanProject::at(&root)
-        .expect("set CEDAR_LEAN_PROJECT to a Lean project of this repository with Mathlib built")
+        .expect("set VERIN_LEAN_PROJECT to a Lean project of this repository with Mathlib built")
 }
 
 /// Certificates of each kind Lean replay covers.
@@ -241,7 +241,7 @@ fn lean_certifies_identities_cancellations_and_rewrite_chains() {
         assert_eq!(*level, EvidenceLevel::LeanCertified, "{reason:?}");
     }
     // Standalone files run too (as `.to_lean()` users would).
-    let scratch = std::env::temp_dir().join(format!("cedar-lean-scripts-{}", std::process::id()));
+    let scratch = std::env::temp_dir().join(format!("verin-lean-scripts-{}", std::process::id()));
     std::fs::create_dir_all(&scratch).unwrap();
     for (name, script) in scripts {
         let file = scratch.join(format!("{name}.lean"));
@@ -281,7 +281,7 @@ fn lean_rejects_a_tampered_certificate() {
         certificate.claim = relation(ctx, BuiltinFunction::Equal, certificate.payload[0], wrong);
         Ok(vec![honest, lean_claim(ctx, &certificate)?])
     });
-    let checked = cedar_lean::check(&project, &claims, None).unwrap();
+    let checked = verin_lean::check(&project, &claims, None).unwrap();
     assert_eq!(checked.verdicts[0], Verdict::Accepted);
     assert!(matches!(checked.verdicts[1], Verdict::Rejected(_)));
 }
@@ -290,7 +290,7 @@ fn lean_rejects_a_tampered_certificate() {
 #[ignore = "slow: runs Lean"]
 fn certify_reaches_lean_certified_when_asked_and_repeats_are_cached() {
     let project = lean_project();
-    let folder = std::env::temp_dir().join(format!("cedar-lean-certify-{}", std::process::id()));
+    let folder = std::env::temp_dir().join(format!("verin-lean-certify-{}", std::process::id()));
     let _ = std::fs::remove_dir_all(&folder);
     let cache = VerdictCache::in_directory(&folder);
     for expected_runs in [1, 0] {
@@ -303,7 +303,7 @@ fn certify_reaches_lean_certified_when_asked_and_repeats_are_cached() {
     }
     let _ = std::fs::remove_dir_all(&folder);
     // Through the settings: `Recording::certify` with minimum_evidence.
-    if std::env::var_os("CEDAR_LEAN_PROJECT").is_some() {
+    if std::env::var_os("VERIN_LEAN_PROJECT").is_some() {
         let level = with_ctx(|ctx| {
             let settings = Arc::new(Settings {
                 minimum_evidence: Some(EvidenceLevel::LeanCertified),
@@ -323,7 +323,7 @@ fn certify_asks_for_lean_only_when_lean_certified_is_required() {
     with_ctx(|ctx| {
         let (result, recording) = record(ctx, |ctx| expand(ctx, square(ctx)?));
         let (_, level) = recording.certify(ctx, result?)?;
-        assert_eq!(level, EvidenceLevel::CedarProved);
+        assert_eq!(level, EvidenceLevel::VerinProved);
         Ok(())
     });
 }
@@ -384,15 +384,15 @@ fn polynomial_replay_does_not_bind_infinite_or_nonscalar_symbols_as_complex() {
             assert!(lean_claim(ctx, &certificate).is_err(), "{x:?}");
             assert!(
                 !matches!(
-                    cedar_checking::check_certificate(ctx, &certificate),
-                    Ok(EvidenceLevel::CedarProved | EvidenceLevel::LeanCertified)
+                    verin_checking::check_certificate(ctx, &certificate),
+                    Ok(EvidenceLevel::VerinProved | EvidenceLevel::LeanCertified)
                 ),
                 "{x:?}"
             );
             let raised = raised_by_acceptance(ctx, &[certificate])?;
             assert!(!matches!(
                 raised.levels[0],
-                EvidenceLevel::CedarProved | EvidenceLevel::LeanCertified
+                EvidenceLevel::VerinProved | EvidenceLevel::LeanCertified
             ));
         }
         Ok(())

@@ -1,8 +1,8 @@
 //! Between the public polynomial types and the working representation.
 
-use cedar_arithmetic::{Integer, Rational};
-use cedar_execution::Run;
-use cedar_number_theory::{Modulus, remainder_u64};
+use verin_arithmetic::{Integer, Rational};
+use verin_execution::Run;
+use verin_number_theory::{Modulus, remainder_u64};
 
 use crate::{
     Monomial, MonomialOrder, MultivariateIntegerPolynomial, MultivariateRationalPolynomial,

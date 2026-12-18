@@ -1,5 +1,5 @@
 //! One declaration per public operation: pure data, read only by
-//! `cedar-generate` at build time. No engine crate depends on this crate.
+//! `verin-generate` at build time. No engine crate depends on this crate.
 //!
 //! A declaration states an operation's exact name, the area that owns it,
 //! its parameters (with types, defaults, and documentation), its result
@@ -9,7 +9,7 @@
 //! functions and documentation skeletons.
 //!
 //! ```
-//! use cedar_declarations::*;
+//! use verin_declarations::*;
 //!
 //! const SIMPLIFY: Operation = Operation {
 //!     name: "simplify",

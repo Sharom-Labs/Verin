@@ -1,7 +1,7 @@
 //! Sparse multivariate polynomials over the rationals.
 
-use cedar_arithmetic::Rational;
-use cedar_polynomials::{Monomial, MonomialOrder, MultivariateRationalPolynomial};
+use verin_arithmetic::Rational;
+use verin_polynomials::{Monomial, MonomialOrder, MultivariateRationalPolynomial};
 
 use crate::support::{CASES, Generator, rational, run};
 

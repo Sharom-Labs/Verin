@@ -3,9 +3,9 @@
 
 use std::sync::{Arc, Mutex};
 
-use cedar_execution::Run;
-use cedar_kernel::*;
-use cedar_rewriting::{PatternVariableOptions, RuleEntry, RuleSet};
+use verin_execution::Run;
+use verin_kernel::*;
+use verin_rewriting::{PatternVariableOptions, RuleEntry, RuleSet};
 
 /// Unknown functions for tests: `f`, `g`, `h` (one argument or more), and
 /// `integrate` (two arguments), plus `log` on its built-in identifier.
@@ -40,9 +40,9 @@ fn plain(name: &str) -> FunctionDescriptor {
 
 pub fn build_registry(extra_functions: usize) -> Arc<Registry> {
     let mut builder = RegistryBuilder::new();
-    cedar_core_functions::register(&mut builder).unwrap();
-    cedar_sets::register(&mut builder).unwrap();
-    cedar_rewriting::register(&mut builder).unwrap();
+    verin_core_functions::register(&mut builder).unwrap();
+    verin_sets::register(&mut builder).unwrap();
+    verin_rewriting::register(&mut builder).unwrap();
     for name in TEST_FUNCTIONS {
         builder.function(plain(name)).unwrap();
     }
@@ -51,14 +51,14 @@ pub fn build_registry(extra_functions: usize) -> Arc<Registry> {
         .unwrap();
     // An operation's unevaluated result, as `integrate` will return.
     let unsolved = builder.function(plain("unsolved")).unwrap();
-    let key = builder.property_key(cedar_rewriting::UNEVALUATED_OPERATION);
+    let key = builder.property_key(verin_rewriting::UNEVALUATED_OPERATION);
     builder
         .function_property(unsolved, key, PropertyValue::Flag(true))
         .unwrap();
     for index in 0..extra_functions {
         builder.function(plain(&format!("u{index}"))).unwrap();
     }
-    Arc::new(builder.finish(cedar_rewriting::OPERATION_NAMES).unwrap())
+    Arc::new(builder.finish(verin_rewriting::OPERATION_NAMES).unwrap())
 }
 
 pub fn registry() -> Arc<Registry> {
@@ -72,7 +72,7 @@ pub fn with_ctx<R>(body: impl FnOnce(&Ctx<'_>) -> Result<R, Error>) -> R {
 }
 
 pub fn with_settings<R>(settings: Settings, body: impl FnOnce(&Ctx<'_>) -> Result<R, Error>) -> R {
-    let test = cedar_test_support::start();
+    let test = verin_test_support::start();
     let workspace = Workspace::new(registry());
     test.track_engine_memory(workspace.engine_memory());
     let run = Run::unlimited();
@@ -132,7 +132,7 @@ pub fn relation(ctx: &Ctx<'_>, function: BuiltinFunction, left: Expr, right: Exp
 }
 
 pub fn placeholder(ctx: &Ctx<'_>, name: &str) -> Expr {
-    cedar_rewriting::pattern_variable(ctx, name, PatternVariableOptions::default()).unwrap()
+    verin_rewriting::pattern_variable(ctx, name, PatternVariableOptions::default()).unwrap()
 }
 
 /// A placeholder with a default value.
@@ -141,7 +141,7 @@ pub fn optional(ctx: &Ctx<'_>, name: &str, default: i64) -> Expr {
         default: Some(int(ctx, default)),
         ..PatternVariableOptions::default()
     };
-    cedar_rewriting::pattern_variable(ctx, name, options).unwrap()
+    verin_rewriting::pattern_variable(ctx, name, options).unwrap()
 }
 
 pub fn placeholder_in(ctx: &Ctx<'_>, name: &str, domain: &str) -> Expr {
@@ -149,15 +149,15 @@ pub fn placeholder_in(ctx: &Ctx<'_>, name: &str, domain: &str) -> Expr {
         domain: Some(set(ctx, domain)),
         ..PatternVariableOptions::default()
     };
-    cedar_rewriting::pattern_variable(ctx, name, options).unwrap()
+    verin_rewriting::pattern_variable(ctx, name, options).unwrap()
 }
 
 pub fn rule(ctx: &Ctx<'_>, pattern: Expr, becomes: Expr) -> Expr {
-    cedar_rewriting::rule(ctx, pattern, becomes, None).unwrap()
+    verin_rewriting::rule(ctx, pattern, becomes, None).unwrap()
 }
 
 pub fn rule_where(ctx: &Ctx<'_>, pattern: Expr, becomes: Expr, condition: Expr) -> Expr {
-    cedar_rewriting::rule(ctx, pattern, becomes, Some(condition)).unwrap()
+    verin_rewriting::rule(ctx, pattern, becomes, Some(condition)).unwrap()
 }
 
 pub fn rule_set(ctx: &Ctx<'_>, rules: &[Expr]) -> RuleSet {

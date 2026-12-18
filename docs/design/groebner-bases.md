@@ -43,7 +43,7 @@ Part of the first stage ("polynomials: rings, factoring, gcd, Gröbner bases",
 Rust: `ctx.groebner_basis(&polynomials, &variables, GroebnerBasisOptions {
 order: GroebnerBasisOrder::GradedReverseLexicographic, ..Default::default() })`
 (generated; the per-operation enum names are pending approval like the other
-generated type names). In `cedar-polynomials`:
+generated type names). In `verin-polynomials`:
 `MultivariateRationalPolynomial::{groebner_basis,
 groebner_basis_with_cofactors, reduce}`, `MultivariateIntegerPolynomial::
 {groebner_basis, groebner_basis_modulo, reduce_modulo}`,
@@ -99,7 +99,7 @@ systems.
 
 ## Certification
 
-Certificate kinds (registered by `cedar-checking`, format version 1) and the
+Certificate kinds (registered by `verin-checking`, format version 1) and the
 checker `buchberger_criterion`:
 
 | Kind | Payload |
@@ -114,7 +114,7 @@ reverse lexicographic basis.
 The checker reads every expression with its own reference arithmetic
 (Gaussian-rational terms, its own order comparison written from the
 definitions, its own division and S-polynomials; nothing from
-`cedar-polynomials`) and confirms, for a basis claim:
+`verin-polynomials`) and confirms, for a basis claim:
 
 1. elements nonzero, normalized (positive leading coefficient; monic or a
    primitive integer polynomial), sorted by decreasing leading monomial, and
@@ -129,22 +129,22 @@ These are native diagnostics, not a Lean proof of the checker. Even with
 cofactors, success is `Inconclusive`; without them the direct checker
 can check only 1–3. A failing step can still raise `ClaimRefuted`. `reduce`
 repeats division and `polynomial_reduction` checks the supplied quotients.
-Neither path grants `CedarProved`. `is_in_ideal` records a normal remainder;
+Neither path grants `VerinProved`. `is_in_ideal` records a normal remainder;
 `is_zero_dimensional` records the basis, not the dimension conclusion.
 Supported rational certificates can reach `LeanCertified` by separate
 per-claim replay. Modular inputs are `Unsupported` by these checkers.
 See the [trust inventory](trust-inventory.md).
 
-**Lean.** [`buchberger`](../../lean/Cedar/Theory/Buchberger.lean) proves
+**Lean.** [`buchberger`](../../lean/Verin/Theory/Buchberger.lean) proves
 Buchberger's criterion for every Mathlib `MonomialOrder` over a field.
 Choose a representation of a nonzero ideal member with least possible
 maximum summand degree. If the leading contributions cancel, rewrite each
 against a common pivot using a shifted S-polynomial. This gives a strictly
-smaller maximum, a contradiction. [`Reduction`](../../lean/Cedar/Theory/Reduction.lean)
+smaller maximum, a contradiction. [`Reduction`](../../lean/Verin/Theory/Reduction.lean)
 connects zero-remainder traces to these representations and proves the
 product criterion for pairs skipped by the checker.
 
-Complete rational certificates cite [`groebnerBasisCertificate`](../../lean/Cedar/Rules/Groebner.lean)
+Complete rational certificates cite [`groebnerBasisCertificate`](../../lean/Verin/Rules/Groebner.lean)
 for the ideal equality, Gröbner property and uniqueness up to scaling;
 `idealMembershipCertificate` uses the quotient identity and reduced remainder
 to prove the membership equivalence. Sorting and scalar normalization are
@@ -164,7 +164,7 @@ groebner/known.rs`). symrs references: its `groebner` from Python, retired
 instructions around the call, median of 5 fresh processes (run
 `symrs-3cf6e06-groebner-2026-12-17`).
 
-| Workload | Cedar instructions | symrs | Cedar faster |
+| Workload | Verin instructions | symrs | Verin faster |
 |---|---|---|---|
 | coloring, 23 edges (lex) | 38.2 M | 567.7 M | 14.9× |
 | coloring, 24 edges (lex) | 36.0 M | 570.1 M | 15.8× |

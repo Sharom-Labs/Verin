@@ -11,9 +11,9 @@
 //! undefined anywhere up to the order (a branch point, an essential
 //! singularity, a cut the path leaves) says nothing.
 
-use cedar_kernel::IdMap;
+use verin_kernel::IdMap;
 
-use cedar_kernel::{BuiltinFunction, Ctx, Error, EvidenceLevel, Expr, Integer, NodeView};
+use verin_kernel::{BuiltinFunction, Ctx, Error, EvidenceLevel, Expr, Integer, NodeView};
 
 use super::{Expected, Problem, matches_outcome, refuted};
 use crate::checkers::closed;
@@ -142,15 +142,15 @@ pub(super) fn check(
     // Try an extracted proof before the numerical evaluator. Even the
     // order, cancellation and pole direction from the hint are rechecked.
     if matches!(closed::evaluate(ctx, result)?, Exact::Number(_)) {
-        if finite(ctx, problem, result)? == EvidenceLevel::CedarProved {
-            return Ok(EvidenceLevel::CedarProved);
+        if finite(ctx, problem, result)? == EvidenceLevel::VerinProved {
+            return Ok(EvidenceLevel::VerinProved);
         }
     } else if let Some((n, c)) = pole_hint(ctx, problem.expression, problem.variable, problem.to)? {
         let sign = c.is_real().then(|| c.real.signum() as i8);
         let expected = problem.pole(n as i64, sign);
-        if pole(ctx, problem, n, &c, &expected)? == EvidenceLevel::CedarProved {
+        if pole(ctx, problem, n, &c, &expected)? == EvidenceLevel::VerinProved {
             return if matches_outcome(ctx, &expected, result)? {
-                Ok(EvidenceLevel::CedarProved)
+                Ok(EvidenceLevel::VerinProved)
             } else {
                 Err(refuted(claim))
             };
@@ -248,7 +248,7 @@ fn compare(
 
 fn level(proved: bool) -> EvidenceLevel {
     if proved {
-        EvidenceLevel::CedarProved
+        EvidenceLevel::VerinProved
     } else {
         EvidenceLevel::NumericallyChecked
     }
@@ -286,7 +286,7 @@ pub(super) fn pole(
             c.clone()
         };
         match jet::pole(&e, n, &lead, &dir, ctx.run()) {
-            Err(cedar_arithmetic::ArithmeticError::NotDetermined) => Ok(false),
+            Err(verin_arithmetic::ArithmeticError::NotDetermined) => Ok(false),
             v => Ok(v?),
         }
     };

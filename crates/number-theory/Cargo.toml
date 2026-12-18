@@ -1,5 +1,5 @@
 [package]
-name = "cedar-number-theory"
+name = "verin-number-theory"
 version.workspace = true
 edition.workspace = true
 license.workspace = true
@@ -10,11 +10,11 @@ publish = false
 test = false
 
 [dependencies]
-cedar-arithmetic.workspace = true
-cedar-execution.workspace = true
+verin-arithmetic.workspace = true
+verin-execution.workspace = true
 
 [dev-dependencies]
-cedar-test-support.workspace = true
+verin-test-support.workspace = true
 
 [lints]
 workspace = true

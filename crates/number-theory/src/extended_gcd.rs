@@ -1,7 +1,7 @@
 //! Extended Euclidean algorithm: gcd with Bézout coefficients.
 
-use cedar_arithmetic::Integer;
-use cedar_execution::{Interrupt, Run};
+use verin_arithmetic::Integer;
+use verin_execution::{Interrupt, Run};
 
 use crate::integers;
 

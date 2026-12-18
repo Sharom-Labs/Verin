@@ -14,9 +14,9 @@
 //! Determinants of matrices with many independent symbols are typically
 //! linear in each symbol, so the test settles them without a gcd.
 
-use cedar_execution::Run;
-use cedar_kernel::{Error, Integer};
-use cedar_polynomials::{Monomial, MultivariateIntegerPolynomial, PolynomialError};
+use verin_execution::Run;
+use verin_kernel::{Error, Integer};
+use verin_polynomials::{Monomial, MultivariateIntegerPolynomial, PolynomialError};
 
 /// Nesting depth: each level removes one variable, and a few suffice for
 /// the polynomials met in practice.

@@ -5,9 +5,9 @@ mod minimal;
 use super::polynomial::{binds, tuple};
 use super::terms::unsupported;
 use crate::checkers::roots::reading::{number, read_lambda};
-use cedar_kernel::{BuiltinFunction, Certificate, Ctx, Error, Expr, NodeView, Rational};
-use cedar_lean::LeanClaim;
-use cedar_polynomials::RationalPolynomial as P;
+use verin_kernel::{BuiltinFunction, Certificate, Ctx, Error, Expr, NodeView, Rational};
+use verin_lean::LeanClaim;
+use verin_polynomials::RationalPolynomial as P;
 
 fn q(x: &Rational) -> String {
     if x.is_integer() {
@@ -152,7 +152,7 @@ fn script(facts: Vec<(String, String)>) -> LeanClaim {
         super::statement::anonymous(&names)
     ));
     LeanClaim {
-        imports: vec!["Cedar.Replay.Minimal".into()],
+        imports: vec!["Verin.Replay.Minimal".into()],
         statement: format!(":\n    {}", props.join(" ∧\n    ")),
         proof,
     }

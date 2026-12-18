@@ -1,13 +1,13 @@
 //! Expression algorithms ask the optional units plug-in about dimensional
 //! meaning through registry properties, without linking to the plug-in.
 
-use cedar_kernel::{Ctx, Error, ErrorKind, Expr, FactBits, Integer, PropertyValue, Value};
+use verin_kernel::{Ctx, Error, ErrorKind, Expr, FactBits, Integer, PropertyValue, Value};
 
 pub const CHECK_CALCULUS: &str = "unit_check_calculus";
 pub const COHERENT_READING: &str = "unit_coherent_reading";
 pub const SOLUTION_MEMBERSHIP: &str = "unit_solution_membership";
 
-fn hook<'w>(ctx: &Ctx<'w>, key: &str) -> Option<cedar_kernel::Implementation> {
+fn hook<'w>(ctx: &Ctx<'w>, key: &str) -> Option<verin_kernel::Implementation> {
     let carrier = ctx.registry().function("Unit")?;
     let property = ctx.registry().property_key(key)?;
     match ctx.property(carrier, property)? {

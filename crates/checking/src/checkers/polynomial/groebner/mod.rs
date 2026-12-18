@@ -13,7 +13,7 @@
 //! successful diagnostic remains inconclusive: the Rust term arithmetic,
 //! pair traversal and division algorithm have not been extracted.
 //!
-//! `Cedar.Rules.groebnerBasisCertificate` proves the basis implication of
+//! `Verin.Rules.groebnerBasisCertificate` proves the basis implication of
 //! these checks, including the skipped pairs; `idealMembershipCertificate`
 //! also uses the multiply-back and normality tests from `check_division`.
 //!
@@ -22,7 +22,7 @@
 
 pub(crate) mod terms;
 
-use cedar_kernel::{BuiltinFunction, Ctx, Error, EvidenceLevel, Expr, Integer, NodeView, Value};
+use verin_kernel::{BuiltinFunction, Ctx, Error, EvidenceLevel, Expr, Integer, NodeView, Value};
 
 use super::super::Checks;
 use super::reading::Atoms;

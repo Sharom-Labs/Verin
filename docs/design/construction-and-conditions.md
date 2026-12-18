@@ -62,7 +62,7 @@ by zero raises; a guard proved false raises `Undefined`. There is no `nan`.
 on conditions: a node's facts are computed once and hold wherever it is
 defined, so `t >= 0` cannot be written onto `t`. Instead:
 
-1. `e.assume(c)` (in `cedar-conditions`) splits `e`'s guards and `c` into
+1. `e.assume(c)` (in `verin-conditions`) splits `e`'s guards and `c` into
    conjuncts. New conjuncts the domains already prove are dropped; old guards
    the new conjuncts prove are dropped too (`x ≠ 0` once `x > 0` is attached).
    Only the new conjuncts, which always stay, serve as proof, so two guards

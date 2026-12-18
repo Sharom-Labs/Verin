@@ -1,7 +1,7 @@
 //! Square-free decomposition by Yun's algorithm (Yun 1976).
 
-use cedar_arithmetic::Integer;
-use cedar_execution::Run;
+use verin_arithmetic::Integer;
+use verin_execution::Run;
 
 use super::IntegerPolynomial;
 use crate::PolynomialError;

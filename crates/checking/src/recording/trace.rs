@@ -1,6 +1,6 @@
 //! Finding the steps behind a result, by search.
 
-use cedar_kernel::{
+use verin_kernel::{
     Certificate, ConstructionStep, Ctx, Error, ErrorKind, EvidenceLevel, Expr, IdSet, NodeView,
     Value,
 };
@@ -117,8 +117,8 @@ impl Recording {
     ///
     /// When the settings ask for `minimum_evidence` `lean_certified`, the
     /// claim is also checked by Lean in the project named by
-    /// `CEDAR_LEAN_PROJECT` (raising `InsufficientEvidence` with
-    /// instructions when it is not set), with verdicts cached where Cedar's
+    /// `VERIN_LEAN_PROJECT` (raising `InsufficientEvidence` with
+    /// instructions when it is not set), with verdicts cached where Verin's
     /// disk cache lives. Otherwise Lean is never involved.
     pub fn certify(
         &self,
@@ -141,16 +141,16 @@ fn certify_with_lean(ctx: &Ctx<'_>, certificate: &Certificate) -> Result<Evidenc
         Error::new(
             ErrorKind::InsufficientEvidence,
             format!(
-                "lean_certified needs Lean: {why}. Build Cedar's Lean project (`lake build` in its \
+                "lean_certified needs Lean: {why}. Build Verin's Lean project (`lake build` in its \
                  `lean/` folder) and set {} to that folder",
-                cedar_lean::PROJECT_VARIABLE
+                verin_lean::PROJECT_VARIABLE
             ),
         )
     };
-    let project = cedar_lean::LeanProject::from_environment()
+    let project = verin_lean::LeanProject::from_environment()
         .map_err(|error| missing(error.0))?
-        .ok_or_else(|| missing(format!("{} is not set", cedar_lean::PROJECT_VARIABLE)))?;
-    let cache = cedar_lean::VerdictCache::from_environment();
+        .ok_or_else(|| missing(format!("{} is not set", verin_lean::PROJECT_VARIABLE)))?;
+    let cache = verin_lean::VerdictCache::from_environment();
     let certification = crate::lean::lean_certify(
         ctx,
         std::slice::from_ref(certificate),

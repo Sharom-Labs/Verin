@@ -38,8 +38,8 @@ mod sparse;
 
 mod wide;
 
-use cedar_execution::Run;
-use cedar_kernel::{BuiltinFunction, Ctx, Error, Expr, Integer, Rational};
+use verin_execution::Run;
+use verin_kernel::{BuiltinFunction, Ctx, Error, Expr, Integer, Rational};
 
 pub(crate) use gaussian::Gaussian;
 use polynomial::{Arithmetic, Layout, Polynomial};

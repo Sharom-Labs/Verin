@@ -1,14 +1,14 @@
-//! `cedar_value`: an owned engine `Value` (an expression handle, a bool, a
+//! `verin_value`: an owned engine `Value` (an expression handle, a bool, a
 //! truth value, an exact integer, text, a list, a certificate, or nothing),
 //! for arguments and results the typed signatures don't spell out in C
 //! types, and for the generic entry point. Plus the conversions between
 //! values and the typed API's Rust types.
 
-use cedar::{Certificate, Ctx, Error, Expr, Integer, NodeView, Truth, Value};
+use verin::{Certificate, Ctx, Error, Expr, Integer, NodeView, Truth, Value};
 
 use crate::raw::invalid;
 
-/// `cedar_value_kind` numbers (part of the ABI).
+/// `verin_value_kind` numbers (part of the ABI).
 pub fn kind(value: &Value) -> i32 {
     match value {
         Value::Expr(_) => 1,
@@ -22,7 +22,7 @@ pub fn kind(value: &Value) -> i32 {
     }
 }
 
-/// `cedar_truth` numbers.
+/// `verin_truth` numbers.
 pub fn truth_number(truth: Truth) -> i32 {
     match truth {
         Truth::False => 0,
@@ -39,13 +39,13 @@ pub fn truth(number: i32, parameter: &str) -> Result<Truth, Error> {
         other => Err(invalid(
             parameter,
             format!(
-                "`{parameter}` is {other}, not a truth value (CEDAR_FALSE, CEDAR_TRUE, or CEDAR_UNKNOWN)"
+                "`{parameter}` is {other}, not a truth value (VERIN_FALSE, VERIN_TRUE, or VERIN_UNKNOWN)"
             ),
         )),
     }
 }
 
-/// An expression handle from C, where 0 (`CEDAR_NO_EXPRESSION`) means
+/// An expression handle from C, where 0 (`VERIN_NO_EXPRESSION`) means
 /// absent. The all-zero handle is never valid, since no workspace has
 /// identifier 0.
 pub fn optional_expression(bits: u64) -> Option<Expr> {
@@ -83,12 +83,12 @@ pub fn describe(value: &Value) -> &'static str {
     }
 }
 
-/// A typed API argument from a `cedar_value`.
+/// A typed API argument from a `verin_value`.
 pub trait FromValue: Sized {
     fn from_value(ctx: &Ctx<'_>, value: &Value, parameter: &str) -> Result<Self, Error>;
 }
 
-/// A typed API result as a `cedar_value`.
+/// A typed API result as a `verin_value`.
 pub trait IntoValue {
     fn into_value(self) -> Value;
 }
@@ -256,7 +256,7 @@ pub fn required<T>(value: Option<T>, parameter: &str) -> Result<T, Error> {
     })
 }
 
-/// A required `cedar_value` argument as the typed API's type.
+/// A required `verin_value` argument as the typed API's type.
 pub fn required_from<T: FromValue>(
     ctx: &Ctx<'_>,
     value: Option<&Value>,
@@ -271,7 +271,7 @@ pub fn required_from<T: FromValue>(
     }
 }
 
-/// An optional `cedar_value` argument: null or a nothing value is absent.
+/// An optional `verin_value` argument: null or a nothing value is absent.
 #[allow(dead_code)] // until an operation declares this type
 pub fn optional_from<T: FromValue>(
     ctx: &Ctx<'_>,

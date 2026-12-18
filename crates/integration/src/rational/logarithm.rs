@@ -7,7 +7,7 @@
 //! `R` is found by evaluation at `t = 0, 1, …, deg d` and interpolation,
 //! so only resultants over `K` are needed.
 
-use cedar_kernel::Error;
+use verin_kernel::Error;
 
 use super::Factoring;
 use crate::field::{ExtensionField, Field};

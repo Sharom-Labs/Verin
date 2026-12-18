@@ -270,14 +270,14 @@ fn radii_widen_arsinh_and_arcosh() {
 fn astronomical_boxes_are_refused() {
     with_ctx(|ctx| {
         // 2^(2^21), and 1 ± 2^-(2^21): ends spelled out in millions of bits.
-        let huge = cedar_arithmetic::Dyadic::power_of_two(1 << 21);
-        let argument = Region::real(cedar_arithmetic::Ball::from_dyadic(huge));
+        let huge = verin_arithmetic::Dyadic::power_of_two(1 << 21);
+        let argument = Region::real(verin_arithmetic::Ball::from_dyadic(huge));
         assert!(is_not_determined(&single(ctx, "arcosh", &argument, 64)));
         let fine = Region::real(interval(ctx, "1", -(1 << 21)));
         assert!(is_not_determined(&single(ctx, "arsinh", &fine, 64)));
         // 2^100 is ordinary.
-        let large = cedar_arithmetic::Dyadic::power_of_two(100);
-        let argument = Region::real(cedar_arithmetic::Ball::from_dyadic(large));
+        let large = verin_arithmetic::Dyadic::power_of_two(100);
+        let argument = Region::real(verin_arithmetic::Ball::from_dyadic(large));
         let value = single(ctx, "arsinh", &argument, 64)?;
         // log(2^101 + 2^-101 + ...) = 101 log 2 (mpmath).
         assert!(holds(&value.real, "70.007865236554476251140444267275"));

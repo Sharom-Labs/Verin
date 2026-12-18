@@ -1,8 +1,8 @@
 //! Ring operations, evaluation, and differentiation: the Aeneas-targeted
 //! core.
 
-use cedar_arithmetic::Rational;
-use cedar_execution::{Interrupt, Run};
+use verin_arithmetic::Rational;
+use verin_execution::{Interrupt, Run};
 
 use super::rows::add_scaled_row;
 use super::{RationalPolynomial, normalized_length};
@@ -114,7 +114,7 @@ impl RationalPolynomial {
         let mut result = Vec::with_capacity(self.coefficients.len() - 1);
         let mut index = 1;
         while index < self.coefficients.len() {
-            let power = Rational::from_integer(cedar_arithmetic::Integer::from_u64(index as u64));
+            let power = Rational::from_integer(verin_arithmetic::Integer::from_u64(index as u64));
             result.push(self.coefficients[index].multiply(&power, run)?);
             index += 1;
         }

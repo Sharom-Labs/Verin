@@ -4,7 +4,7 @@
 
 1. **Correctness** outranks everything. A computer algebra system with bugs is
    not worth much.
-2. **Certification** is Cedar's identity: every result should be certifiable,
+2. **Certification** is Verin's identity: every result should be certifiable,
    and certified on request. Design never takes a shortcut that makes a result
    uncertifiable.
 3. **Speed** must be competitive with Mathematica and Sage: parity on heavy
@@ -17,9 +17,9 @@ moves behind an opt-in.
 
 ## Follow Lean and Mathlib (approved 2026-12-16)
 
-- Cedar follows Lean and Mathlib's mathematical structure: types and domains,
+- Verin follows Lean and Mathlib's mathematical structure: types and domains,
   rings and fields, extended reals for infinities, matrices over a ring.
-- **No junk values, ever.** Lean defines `x/0 = 0` for convenience; Cedar never
+- **No junk values, ever.** Lean defines `x/0 = 0` for convenience; Verin never
   does. Undefined values raise or carry a guard, and certificates prove
   definedness.
 - **Where it is a real convention, follow Lean unless there is a good reason not
@@ -57,9 +57,9 @@ allowed only for one of these reasons:
    and `binomial`; calling one builds a `FunctionCall`.
 2. **Symmetric in several arguments:** `maximum`, `minimum`, `gcd`, `lcm`,
    `multinomial`.
-3. **No Cedar value to call a method on:** strings and plain Python numbers, as
+3. **No Verin value to call a method on:** strings and plain Python numbers, as
    in `exact("0.1")`, `recognize(3.14159)`, and number theory on integers.
-   These also accept Cedar values.
+   These also accept Verin values.
 4. **Workspace and environment:** `settings`, `save`, `load`, `use_cache`,
    `cache_status`, `characters`.
 5. **Builders for several objects at once:** `pattern_variables`, `as_set`.

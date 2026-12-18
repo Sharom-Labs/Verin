@@ -5,7 +5,7 @@
 //! - [`rewrite_chain`] turns recorded steps into a certificate; the
 //!   [`checkers`] confirm certificates and operation results by exact
 //!   evaluation; [`lean`] writes a Lean proof script for a certificate.
-//!   `cedar-format` writes and reads certificates and steps as versioned
+//!   `verin-format` writes and reads certificates and steps as versioned
 //!   bytes and lists the theorems a certificate may cite.
 
 pub mod certificate;
@@ -15,9 +15,9 @@ pub mod lean;
 mod recording;
 mod scalars;
 
-use cedar_kernel::{RegistrationError, RegistryBuilder};
+use verin_kernel::{RegistrationError, RegistryBuilder};
 
-pub use cedar_format::RecordedStep;
+pub use verin_format::RecordedStep;
 pub use certificate::{
     EXPANSION, FACTORIZATION, GCD_COFACTORS, REWRITE_CHAIN, claim, rewrite_chain,
     rewrite_chain_steps,

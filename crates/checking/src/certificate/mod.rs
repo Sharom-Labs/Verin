@@ -17,8 +17,8 @@ mod claims;
 
 pub(crate) use assumed::step_conditions;
 
-use cedar_arithmetic::Integer;
-use cedar_kernel::{
+use verin_arithmetic::Integer;
+use verin_kernel::{
     BuiltinFunction, Certificate, CertificateKindDescriptor, ConstructionStep, Ctx, Error,
     ErrorKind, Expr, NodeView, RegistrationError, RegistryBuilder, RuleTheorem,
 };

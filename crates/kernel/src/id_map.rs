@@ -1,4 +1,4 @@
-//! Maps and sets keyed by identifiers Cedar assigns (handles, symbol and
+//! Maps and sets keyed by identifiers Verin assigns (handles, symbol and
 //! function identifiers, indices, exponent vectors), with a fixed-seed
 //! multiplicative hash.
 //!
@@ -14,10 +14,10 @@
 use std::collections::{HashMap, HashSet};
 use std::hash::{BuildHasher, Hasher};
 
-/// A map keyed by Cedar-assigned identifiers.
+/// A map keyed by Verin-assigned identifiers.
 pub type IdMap<K, V> = HashMap<K, V, IdHasher>;
 
-/// A set of Cedar-assigned identifiers.
+/// A set of Verin-assigned identifiers.
 pub type IdSet<T> = HashSet<T, IdHasher>;
 
 /// Builds [`IdHash`]es; the same seed in every process.

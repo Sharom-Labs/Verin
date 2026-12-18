@@ -44,7 +44,7 @@ fn verdict(
 }
 
 fn proved(input: &str, to: &str, side: LimitSide) -> bool {
-    verdict(&[], input, to, side, None) == Ok(EvidenceLevel::CedarProved)
+    verdict(&[], input, to, side, None) == Ok(EvidenceLevel::VerinProved)
 }
 
 fn refuted(input: &str, to: &str, side: LimitSide, claimed: &str) -> bool {
@@ -74,7 +74,7 @@ fn poles_prove_their_direction() {
     assert!(proved("1/x", "0", LimitSide::Both));
     assert_eq!(
         verdict(&[("x", "Reals")], "1/x", "0", LimitSide::Both, None),
-        Ok(EvidenceLevel::CedarProved)
+        Ok(EvidenceLevel::VerinProved)
     );
 }
 
@@ -96,7 +96,7 @@ fn opposite_poles_must_name_the_same_problem() {
 fn left_and_right_analytic_poles_replay_after_cancellation() {
     assert_eq!(
         verdict(&[], "(exp(x)-1)/x^4", "0", LimitSide::Left, None),
-        Ok(EvidenceLevel::CedarProved)
+        Ok(EvidenceLevel::VerinProved)
     );
     assert!(proved("(cos(x)-1)/x^4", "0", LimitSide::Right));
     assert!(refuted("(exp(x)-1)/x^4", "0", LimitSide::Left, "infinity"));
@@ -179,7 +179,7 @@ fn the_engine_s_answers_are_confirmed() {
         assert!(
             matches!(
                 level,
-                Ok(EvidenceLevel::CedarProved | EvidenceLevel::NumericallyChecked)
+                Ok(EvidenceLevel::VerinProved | EvidenceLevel::NumericallyChecked)
             ),
             "{input} at {to}: {level:?}"
         );

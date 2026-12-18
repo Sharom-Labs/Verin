@@ -2,9 +2,9 @@ use std::sync::Arc;
 use std::sync::atomic::{AtomicUsize, Ordering};
 use std::time::Duration;
 
-use cedar_arithmetic::Integer;
-use cedar_execution::{CancelToken, Clock, EngineMemory, FakeClock, Limits, Run};
-use cedar_kernel::*;
+use verin_arithmetic::Integer;
+use verin_execution::{CancelToken, Clock, EngineMemory, FakeClock, Limits, Run};
+use verin_kernel::*;
 
 use crate::support::*;
 

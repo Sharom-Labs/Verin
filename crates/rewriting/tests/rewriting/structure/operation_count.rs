@@ -1,5 +1,5 @@
-use cedar_kernel::*;
-use cedar_rewriting::operation_count;
+use verin_kernel::*;
+use verin_rewriting::operation_count;
 
 use super::{divide, subtract, tuple};
 use crate::support::*;

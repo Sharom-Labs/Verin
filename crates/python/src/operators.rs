@@ -1,6 +1,6 @@
 //! Binding for the fixed operator constructor and structural property.
 
-use cedar::{OperatorFromFormulaOptions, SetsOperations};
+use verin::{OperatorFromFormulaOptions, SetsOperations};
 use pyo3::exceptions::PyTypeError;
 use pyo3::prelude::*;
 
@@ -13,7 +13,7 @@ use crate::{engine, workspaces};
 impl Operator {
     /// Builds a function-to-function operator from a unary formula. A
     /// Python callable is called once with a symbolic function argument.
-    /// A unary Cedar lambda is also accepted. Supply a name first to
+    /// A unary Verin lambda is also accepted. Supply a name first to
     /// declare a named operator in the current workspace.
     #[staticmethod]
     #[pyo3(signature = (name=None, f=None))]

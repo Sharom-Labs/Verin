@@ -8,8 +8,8 @@
 //!
 //! Verification candidate, written in the Aeneas style.
 
-use cedar_execution::Run;
-use cedar_kernel::{Error, ErrorKind, Integer};
+use verin_execution::Run;
+use verin_kernel::{Error, ErrorKind, Integer};
 
 /// The first row at or below `start` with a nonzero entry in `column`.
 fn find_pivot(size: usize, entries: &[Integer], start: usize, column: usize) -> Option<usize> {

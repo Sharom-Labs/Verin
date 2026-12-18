@@ -2,7 +2,7 @@
 //! numerator and denominator, read as polynomials over the Gaussian
 //! rationals (exactly, independently of the engine's expansions).
 
-use cedar_kernel::{Ctx, Error, EvidenceLevel, Expr};
+use verin_kernel::{Ctx, Error, EvidenceLevel, Expr};
 
 use super::{Expected, Problem, matches_outcome, refuted};
 use crate::checkers::closed::{self, Request};

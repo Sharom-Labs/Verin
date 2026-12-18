@@ -9,7 +9,7 @@
 
 use std::fmt;
 
-use cedar_kernel::FactValue;
+use verin_kernel::FactValue;
 
 /// The SI base dimensions, in the SI Brochure's order.
 pub const BASE_NAMES: [&str; 7] = [

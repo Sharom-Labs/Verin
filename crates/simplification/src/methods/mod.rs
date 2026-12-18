@@ -13,7 +13,7 @@ mod rational;
 mod terms;
 mod trig;
 
-use cedar_kernel::{Ctx, Error, Expr, FunctionId};
+use verin_kernel::{Ctx, Error, Expr, FunctionId};
 
 use crate::measure::Measure;
 use crate::rewrite::Rewrite;

@@ -3,8 +3,8 @@
 //! 64 bits more precisely at the argument's centre and corners, and the
 //! same sweep must catch a deliberately too narrow radius.
 
-use cedar_arithmetic::{Ball, Dyadic, Integer};
-use cedar_execution::Run;
+use verin_arithmetic::{Ball, Dyadic, Integer};
+use verin_execution::Run;
 
 use super::reference;
 use crate::*;

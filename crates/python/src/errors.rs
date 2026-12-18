@@ -1,17 +1,17 @@
-//! Maps engine errors to the Python exception hierarchy in `cedar.errors`
+//! Maps engine errors to the Python exception hierarchy in `verin.errors`
 //! (docs/design/errors.md). The classes are plain Python, so each can also
 //! inherit the matching built-in.
 
 use std::sync::Arc;
 
-use cedar::{Error, ErrorKind, InterruptKind, Workspace};
+use verin::{Error, ErrorKind, InterruptKind, Workspace};
 use pyo3::prelude::*;
 use pyo3::sync::PyOnceLock;
 
 use crate::classes::{self, Kind};
 use crate::workspaces;
 
-/// The `cedar.errors` class for an error kind.
+/// The `verin.errors` class for an error kind.
 fn class_name(kind: &ErrorKind) -> &'static str {
     match kind {
         ErrorKind::Undefined { .. } => "Undefined",
@@ -45,7 +45,7 @@ fn class_name(kind: &ErrorKind) -> &'static str {
 fn errors_module(py: Python<'_>) -> PyResult<&Bound<'_, PyModule>> {
     static MODULE: PyOnceLock<Py<PyModule>> = PyOnceLock::new();
     MODULE
-        .get_or_try_init(py, || Ok(py.import("cedar.errors")?.unbind()))
+        .get_or_try_init(py, || Ok(py.import("verin.errors")?.unbind()))
         .map(|module| module.bind(py))
 }
 
@@ -101,14 +101,14 @@ fn build(py: Python<'_>, error: Error, workspace: &Arc<Workspace>) -> PyResult<P
     Ok(PyErr::from_value(exception))
 }
 
-/// A panic inside the engine: a bug in Cedar, raised as `InternalError`
+/// A panic inside the engine: a bug in Verin, raised as `InternalError`
 /// with the panic's message and location.
 pub(crate) fn internal(py: Python<'_>, detail: String) -> PyErr {
     to_python(
         py,
         Error::new(
             ErrorKind::Internal,
-            format!("a bug in Cedar: {detail}; please report it"),
+            format!("a bug in Verin: {detail}; please report it"),
         ),
     )
 }

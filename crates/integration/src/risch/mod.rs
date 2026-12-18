@@ -17,7 +17,7 @@ use crate::{
     polynomial::{self as p, Polynomial},
     rational, reading,
 };
-use cedar_kernel::{BuiltinFunction as B, Ctx, Error, Expr, Integer, NodeView, Value};
+use verin_kernel::{BuiltinFunction as B, Ctx, Error, Expr, Integer, NodeView, Value};
 type P = Polynomial<F>;
 
 fn args(ctx: &Ctx<'_>, e: Expr, head: B) -> Result<Vec<Expr>, Error> {
@@ -75,7 +75,7 @@ fn logarithmic(b: &Builder<'_, '_>, e: Expr) -> Result<Option<Expr>, Error> {
                         .facts(d)?
                         .domain
                         .standard
-                        .contains(cedar_kernel::StandardDomain::REALS);
+                        .contains(verin_kernel::StandardDomain::REALS);
                 return b.logarithm(d, real).map(Some);
             }
         }

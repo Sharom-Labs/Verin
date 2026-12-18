@@ -3,7 +3,7 @@ and the generated methods `conjugate`, `real_part`, `imaginary_part`,
 `sign`, and `phase`. The mathematics is tested in Rust
 (crates/elementary-functions/tests)."""
 
-from cedar import Expression, Reals, Symbol
+from verin import Expression, Reals, Symbol
 
 z = Symbol("z")
 r = Symbol("r", domain=Reals)

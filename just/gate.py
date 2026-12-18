@@ -67,18 +67,18 @@ TAIL = 300  # lines of a failing step's output to print
 # Files a command writes: after a conflict in one, rerun the command.
 REGENERATED = [
     ("crates/api/src/generated/", "`just generate`"),
-    ("crates/python/python/cedar/_operations/", "`just generate`"),
+    ("crates/python/python/verin/_operations/", "`just generate`"),
     ("crates/c/src/generated/", "`just generate`"),
     ("crates/c/include/", "`just generate`"),
     ("crates/format/src/theorems/known.rs", "`just lean-theorems`"),
-    ("lean/Cedar/Audit.lean", "`just lean-theorems` (imports only)"),
+    ("lean/Verin/Audit.lean", "`just lean-theorems` (imports only)"),
 ]
 # Paths whose change needs the Lean build and audit: the Lean project and
 # the extraction models (inside it today; named in case they move).
 LEAN_PATHS = sorted({"lean", *(output for _, _, output in EXTRACTIONS.values())})
 # The `lake build` targets: the library, and the audit by name so it runs
 # even if the library stopped importing it.
-LEAN_TARGETS = ["Cedar", "Cedar.Audit"]
+LEAN_TARGETS = ["Verin", "Verin.Audit"]
 # Build outputs a `--lean-build` checkout may hold; anything else uncommitted
 # there would be built along with the gated commit.
 LEAN_OUTPUTS = {".lake", "lake-packages"}
@@ -135,7 +135,7 @@ def steps(
         ("fmt", ["cargo", "fmt", "--all", "--check"], ROOT),
         ("foundation-freeze", [*uv, "just/foundation_freeze.py", foundation_base or lean_base(None)], ROOT),
         ("lean-theorems", [*uv, "just/lean_theorems.py", "--check"], ROOT),
-        ("generate", ["cargo", "run", "-q", "-p", "cedar-generate", "--", "--check"], ROOT),
+        ("generate", ["cargo", "run", "-q", "-p", "verin-generate", "--", "--check"], ROOT),
         ("extract-cache-tests", [*uv, "python", "-m", "unittest", "discover", "-s", "just/tests"], ROOT),
         ("extract-arithmetic", [*uv, "just/extract_arithmetic.py", "--check"], ROOT),
         ("extract-polynomials", [*uv, "just/extract_polynomials.py", "--check"], ROOT),
@@ -150,7 +150,7 @@ def steps(
         (
             "test",
             [
-                "cargo", "run", "-q", "-p", "cedar-test-runner", "--",
+                "cargo", "run", "-q", "-p", "verin-test-runner", "--",
                 "--workers", str(jobs), "--report", str(report), *baselines,
             ],
             ROOT,
@@ -162,7 +162,7 @@ def steps(
     if lean_build is not None:
         listed.append(("lean-build", ["lake", "build", *LEAN_TARGETS], lean_build))
         listed.append(("lean-translation-test", [
-            "cargo", "test", "-q", "-p", "cedar-lean", "--test", "lean",
+            "cargo", "test", "-q", "-p", "verin-lean", "--test", "lean",
             "translation::printed_ast_round_trips_through_lean", "--",
             "--ignored", "--exact", "--test-threads", str(jobs),
         ], ROOT))
@@ -564,7 +564,7 @@ def gate_steps(
         print(f"  {name} ...", end="", flush=True)
         step_environment = environ
         if name == "lean-translation-test":
-            step_environment = {**environ, "CEDAR_LEAN_PROJECT": str(arguments.lean_build.resolve())}
+            step_environment = {**environ, "VERIN_LEAN_PROJECT": str(arguments.lean_build.resolve())}
         result = subprocess.run(
             command, cwd=directory, env=step_environment, stdout=subprocess.PIPE,
             stderr=subprocess.STDOUT, text=True, errors="replace",

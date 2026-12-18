@@ -1,6 +1,6 @@
 //! Arithmetic modulo a machine word.
 
-use cedar_number_theory::Modulus;
+use verin_number_theory::Modulus;
 
 use crate::support::{CASES, Generator, MANY_CASES};
 
@@ -104,9 +104,9 @@ fn inverses_exist_exactly_for_units() {
                 Some(inverse) => {
                     assert!(inverse < m.value());
                     assert_eq!(m.multiply(a, inverse), m.reduce(1));
-                    assert_eq!(cedar_number_theory::gcd_u64(a, m.value()), 1);
+                    assert_eq!(verin_number_theory::gcd_u64(a, m.value()), 1);
                 }
-                None => assert_ne!(cedar_number_theory::gcd_u64(a, m.value()), 1),
+                None => assert_ne!(verin_number_theory::gcd_u64(a, m.value()), 1),
             }
         }
     }

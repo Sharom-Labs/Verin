@@ -1,6 +1,6 @@
 //! `simplify`'s options: which methods, how hard to look, how much work.
 
-use cedar_kernel::{Error, Value};
+use verin_kernel::{Error, Value};
 
 use crate::invalid;
 use crate::methods::{FAMILIES, METHODS};

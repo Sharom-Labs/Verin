@@ -1,6 +1,6 @@
 # Generated files are compared byte for byte by `just generate --check`.
 crates/api/src/generated/** text eol=lf
-crates/python/python/cedar/_operations/** text eol=lf
+crates/python/python/verin/_operations/** text eol=lf
 
 # Append-only design lists: when two branches both add at the end, keep both
 # sides' lines instead of conflicting. Never use union on code: it keeps both

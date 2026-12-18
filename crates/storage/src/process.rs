@@ -3,7 +3,7 @@
 
 use std::sync::{Arc, OnceLock};
 
-use cedar_kernel::Workspace;
+use verin_kernel::Workspace;
 
 use crate::cache::DiskCache;
 

@@ -2,8 +2,8 @@
 
 use std::time::Duration;
 
-use cedar_arithmetic::Integer;
-use cedar_execution::{CancelToken, Clock, EngineMemory, FakeClock, Limits, Run};
+use verin_arithmetic::Integer;
+use verin_execution::{CancelToken, Clock, EngineMemory, FakeClock, Limits, Run};
 
 /// Property-test cases per test in the regular tier (debug build, < 1 ms).
 pub const CASES: usize = 24;

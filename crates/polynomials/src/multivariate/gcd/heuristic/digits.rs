@@ -1,8 +1,8 @@
 //! Evaluation of one variable at an integer and its inverse, reading a
 //! polynomial back from the balanced base-`point` digits of its values.
 
-use cedar_arithmetic::Integer;
-use cedar_execution::Run;
+use verin_arithmetic::Integer;
+use verin_execution::Run;
 
 use crate::{MonomialOrder, MultivariateIntegerPolynomial, PolynomialError};
 

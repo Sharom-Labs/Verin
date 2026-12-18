@@ -1,6 +1,6 @@
-use cedar_osr::format::ruleset::read_ruleset_value;
-use cedar_osr::reference::{Selection, conditions, eligible, rewrite};
-use cedar_osr::{Domain, RuleSet};
+use verin_osr::format::ruleset::read_ruleset_value;
+use verin_osr::reference::{Selection, conditions, eligible, rewrite};
+use verin_osr::{Domain, RuleSet};
 
 use crate::support::*;
 

@@ -1,4 +1,4 @@
-use cedar_execution::{Interrupt, Run};
+use verin_execution::{Interrupt, Run};
 
 use super::{
     LIMB_BASE, checkpoint, compare, copy_range, is_less, leading_zero_bits, shift_left,

@@ -1,7 +1,7 @@
 //! `parse(to_text(e)) == e`: the parser reads everything the one-line form
 //! prints, for seeded random expressions.
 
-use cedar_kernel::*;
+use verin_kernel::*;
 
 use crate::support::*;
 

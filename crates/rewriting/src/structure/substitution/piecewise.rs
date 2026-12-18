@@ -14,7 +14,7 @@
 //!    inputs choose no branch).
 //! 4. The remaining branches are constructed again with their new values.
 
-use cedar_kernel::{BuiltinFunction, Error, ErrorKind, Expr, Integer, NodeView};
+use verin_kernel::{BuiltinFunction, Error, ErrorKind, Expr, Integer, NodeView};
 
 use super::Rebuild;
 
@@ -110,7 +110,7 @@ impl Rebuild<'_, '_> {
     }
 }
 
-fn is_true(ctx: &cedar_kernel::Ctx<'_>, e: Expr) -> Result<bool, Error> {
+fn is_true(ctx: &verin_kernel::Ctx<'_>, e: Expr) -> Result<bool, Error> {
     Ok(matches!(
         ctx.view(e)?,
         NodeView::Call { function, arguments }

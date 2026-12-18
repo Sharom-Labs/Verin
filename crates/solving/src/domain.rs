@@ -1,7 +1,7 @@
 //! Following the unknowns' domains: a symbol declared real is solved over
 //! the reals, one in another set only gets solutions in that set.
 
-use cedar_kernel::{BuiltinFunction, Ctx, Error, Expr, NodeView, Truth};
+use verin_kernel::{BuiltinFunction, Ctx, Error, Expr, NodeView, Truth};
 
 use crate::build;
 use crate::operation::Solver;
@@ -46,7 +46,7 @@ pub(crate) fn all_standard(ctx: &Ctx<'_>, unknowns: &[Expr]) -> Result<bool, Err
 /// The condition that `value` lies in `unknown`'s domain (`true` for the
 /// complex numbers: every value built is a finite complex number).
 pub(crate) fn membership(ctx: &Ctx<'_>, value: Expr, unknown: Expr) -> Result<Expr, Error> {
-    if let Some(condition) = cedar_rewriting::unit_hooks::solution_membership(ctx, value, unknown)?
+    if let Some(condition) = verin_rewriting::unit_hooks::solution_membership(ctx, value, unknown)?
     {
         return Ok(condition);
     }

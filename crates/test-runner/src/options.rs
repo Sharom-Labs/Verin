@@ -6,7 +6,7 @@ use crate::baselines::UpdateMode;
 use crate::measurement::Tier;
 
 pub const USAGE: &str = "\
-usage: cedar-test-runner [options]
+usage: verin-test-runner [options]
 
   --tier regular|slow      which tier to run (default regular)
   --changed BASE           only crates changed since the merge base with BASE,

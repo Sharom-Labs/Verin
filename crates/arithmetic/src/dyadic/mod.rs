@@ -13,7 +13,7 @@ pub(crate) use scaled::Scaled;
 
 use std::cmp::Ordering;
 
-use cedar_execution::Run;
+use verin_execution::Run;
 
 use crate::magnitude;
 use crate::{ArithmeticError, Integer, Rational};

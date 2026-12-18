@@ -12,7 +12,7 @@ const POLYS: &str = "sympy-bench:benchmarks.polys:";
 
 /// `benchmarks/polys.py`: each class's `time_op[k]` for its three sizes
 /// times the implementations `expr`, `dense`, and `sparse` (`k = 3 * size
-/// + implementation`), all three running the same Cedar program.
+/// + implementation`), all three running the same Verin program.
 pub(crate) fn programs() -> Vec<(String, Program)> {
     let classes: [(&str, [Program; 3]); 11] = [
         (

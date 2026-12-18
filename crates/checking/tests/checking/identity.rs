@@ -1,10 +1,10 @@
 //! The identity core must distinguish equal values from equal partial functions.
-use cedar_arithmetic::Rational;
-use cedar_checking::core::identity::{
+use verin_arithmetic::Rational;
+use verin_checking::core::identity::{
     GaussianPolynomial as Pair, Obstruction, cross_products, vanish_together,
 };
-use cedar_execution::Run;
-use cedar_polynomials::{
+use verin_execution::Run;
+use verin_polynomials::{
     MonomialOrder::Lexicographic, MultivariateRationalPolynomial as Q, PolynomialError,
 };
 
@@ -23,7 +23,7 @@ fn factor(p: Pair, k: u64) -> Obstruction {
 
 #[test]
 fn conjugate_factors_have_different_zero_sets() {
-    let test = cedar_test_support::start();
+    let test = verin_test_support::start();
     let run = Run::unlimited();
     let left = [factor(linear(Rational::ONE), 1)];
     let right = [factor(linear(Rational::ONE.negate()), 1)];
@@ -42,7 +42,7 @@ fn conjugate_factors_have_different_zero_sets() {
 
 #[test]
 fn a_product_of_repeated_factors_has_the_same_zeros_as_its_factors() {
-    let test = cedar_test_support::start();
+    let test = verin_test_support::start();
     let run = Run::unlimited();
     let x = linear(Rational::ZERO);
     let p = linear(Rational::ONE);

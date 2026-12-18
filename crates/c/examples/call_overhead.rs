@@ -5,12 +5,12 @@
 //! - Rust inside one call scope (`ctx.add(x, y)` with `ctx` held), and with
 //!   a scope entered per call (`workspace.run(..., |ctx| ctx.add(x, y))`),
 //!   which is what each C call does;
-//! - the typed C function (`cedar_add`, `cedar_expand`, `cedar_to_text`
+//! - the typed C function (`verin_add`, `verin_expand`, `verin_to_text`
 //!   with the text freed);
-//! - the generic entry point (`cedar_operation_call`), with its argument
+//! - the generic entry point (`verin_operation_call`), with its argument
 //!   and result values made and freed.
 //!
-//! Run with `cargo run --release -p cedar-c --example call_overhead`. Needs
+//! Run with `cargo run --release -p verin-c --example call_overhead`. Needs
 //! hardware instruction counters (macOS on Apple Silicon). The C functions
 //! are called from Rust here; a C caller adds only its own call instruction.
 
@@ -21,9 +21,9 @@
 use std::hint::black_box;
 use std::sync::Arc;
 
-use cedar::*;
-use cedar_c::*;
-use cedar_test_counters::process_counters;
+use verin::*;
+use verin_c::*;
+use verin_test_counters::process_counters;
 
 const CALLS: u64 = 20_000;
 const ROUNDS: usize = 15;
@@ -61,15 +61,15 @@ fn row(name: &str, rust: f64, scoped: f64, typed: f64, generic: Option<f64>) {
 }
 
 fn main() {
-    cedar_use_cache(false);
+    verin_use_cache(false);
     let empty = measure(|| black_box(()));
     println!("empty loop body: {empty:.0} instructions per iteration (included below)\n");
 
     let mut workspace = std::ptr::null_mut();
     let mut ctx = std::ptr::null_mut();
     unsafe {
-        assert_eq!(cedar_workspace_new(&mut workspace), OK);
-        assert_eq!(cedar_context_new(workspace, &mut ctx), OK);
+        assert_eq!(verin_workspace_new(&mut workspace), OK);
+        assert_eq!(verin_context_new(workspace, &mut ctx), OK);
     }
     let shared: Arc<Workspace> = unsafe { &*workspace }.workspace.clone();
     let settings = Arc::new(Settings::default());
@@ -108,7 +108,7 @@ fn main() {
     let typed = measure(|| {
         let mut result = 0;
         unsafe {
-            cedar_add(
+            verin_add(
                 ctx,
                 black_box(x.to_bits()),
                 black_box(y.to_bits()),
@@ -140,7 +140,7 @@ fn main() {
     let typed = measure(|| {
         let mut result = 0;
         unsafe {
-            cedar_expand(
+            verin_expand(
                 ctx,
                 black_box(small.to_bits()),
                 std::ptr::null(),
@@ -150,10 +150,10 @@ fn main() {
         black_box(result);
     });
     let generic = measure(|| unsafe {
-        let argument = cedar_value_new_expression(small.to_bits());
+        let argument = verin_value_new_expression(small.to_bits());
         let arguments = [argument.cast_const()];
         let mut result = std::ptr::null_mut();
-        cedar_operation_call(
+        verin_operation_call(
             ctx,
             c"expand".as_ptr(),
             6,
@@ -162,8 +162,8 @@ fn main() {
             &mut result,
         );
         black_box(result);
-        cedar_value_free(result);
-        cedar_value_free(argument);
+        verin_value_free(result);
+        verin_value_free(argument);
     });
     row("expand", rust, scoped, typed, Some(generic));
 
@@ -189,7 +189,7 @@ fn main() {
         let mut text = std::ptr::null_mut();
         let mut length = 0;
         unsafe {
-            cedar_to_text(
+            verin_to_text(
                 ctx,
                 black_box(small.to_bits()),
                 std::ptr::null(),
@@ -197,13 +197,13 @@ fn main() {
                 &mut length,
             );
             black_box(length);
-            cedar_text_free(text);
+            verin_text_free(text);
         }
     });
     row("to_text", rust, scoped, typed, None);
 
     unsafe {
-        cedar_context_free(ctx);
-        cedar_workspace_free(workspace);
+        verin_context_free(ctx);
+        verin_workspace_free(workspace);
     }
 }

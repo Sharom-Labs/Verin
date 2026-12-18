@@ -22,8 +22,8 @@ mod point_angle;
 mod square_root;
 mod trigonometric;
 
-use cedar_arithmetic::{Ball, Dyadic, Integer};
-use cedar_kernel::{Ctx, Error, ErrorKind, Value};
+use verin_arithmetic::{Ball, Dyadic, Integer};
+use verin_kernel::{Ctx, Error, ErrorKind, Value};
 
 use complex::Complex;
 pub(crate) use hooks::{arccos, arcosh, arcsin, arctan, arctan2, arsinh, artanh, cosh, sinh, tanh};
@@ -101,7 +101,7 @@ fn encode(value: &Complex) -> Value {
 fn unary(
     ctx: &Ctx<'_>,
     arguments: &[Value],
-    function: fn(&Complex, u64, &cedar_execution::Run) -> Result<Complex, Error>,
+    function: fn(&Complex, u64, &verin_execution::Run) -> Result<Complex, Error>,
 ) -> Result<Value, Error> {
     let bits = precision(arguments.first())?;
     let [_, argument] = arguments else {
@@ -113,7 +113,7 @@ fn unary(
 fn nullary(
     ctx: &Ctx<'_>,
     arguments: &[Value],
-    constant: fn(u64, &cedar_execution::Run) -> Result<Complex, Error>,
+    constant: fn(u64, &verin_execution::Run) -> Result<Complex, Error>,
 ) -> Result<Value, Error> {
     let bits = precision(arguments.first())?;
     if arguments.len() != 1 {

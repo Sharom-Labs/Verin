@@ -7,7 +7,7 @@ mod power;
 
 use std::cmp::Ordering;
 
-use cedar_arithmetic::Integer;
+use verin_arithmetic::Integer;
 
 use crate::support::{CASES, Generator, assert_canonical, from_limbs, integer, run};
 

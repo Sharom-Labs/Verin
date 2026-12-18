@@ -11,8 +11,8 @@
 
 use std::cmp::Ordering;
 
-use cedar_arithmetic::{Integer, Rational};
-use cedar_execution::Run;
+use verin_arithmetic::{Integer, Rational};
+use verin_execution::Run;
 
 use super::edges::segment_parts;
 use super::gaussian::Gaussian;

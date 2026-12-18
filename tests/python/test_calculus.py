@@ -4,7 +4,7 @@ tested in Rust (crates/calculus/tests)."""
 
 import pytest
 
-from cedar import Expression, InvalidArgument, Matrix, PositiveReals, ShapeMismatch, Symbol
+from verin import Expression, InvalidArgument, Matrix, PositiveReals, ShapeMismatch, Symbol
 
 x = Symbol("x")
 y = Symbol("y")

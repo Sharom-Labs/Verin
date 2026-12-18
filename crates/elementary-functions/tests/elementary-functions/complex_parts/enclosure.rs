@@ -1,4 +1,4 @@
-use cedar_arithmetic::{Ball, Dyadic};
+use verin_arithmetic::{Ball, Dyadic};
 
 use super::*;
 

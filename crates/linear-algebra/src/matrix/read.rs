@@ -1,6 +1,6 @@
 //! Reading an explicit matrix out of an expression.
 
-use cedar_kernel::{Ctx, Error, ErrorKind, Expr, NodeView};
+use verin_kernel::{Ctx, Error, ErrorKind, Expr, NodeView};
 
 use super::{matrix_function, row_entries};
 

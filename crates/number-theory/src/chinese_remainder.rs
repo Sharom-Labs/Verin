@@ -1,7 +1,7 @@
 //! The Chinese remainder theorem, for moduli that need not be coprime.
 
-use cedar_arithmetic::Integer;
-use cedar_execution::Run;
+use verin_arithmetic::Integer;
+use verin_execution::Run;
 
 use crate::NumberTheoryError;
 use crate::extended_gcd::extended_gcd;

@@ -16,11 +16,11 @@ fn target_directory() -> PathBuf {
 
 fn library_name() -> &'static str {
     if cfg!(target_os = "macos") {
-        "libcedar_c.dylib"
+        "libverin_c.dylib"
     } else if cfg!(windows) {
-        "cedar_c.dll"
+        "verin_c.dll"
     } else {
-        "libcedar_c.so"
+        "libverin_c.so"
     }
 }
 
@@ -42,18 +42,18 @@ fn a_c_program_uses_the_api_end_to_end() {
     let target = target_directory();
     let libraries = target.join("debug");
     let built = Command::new(env!("CARGO"))
-        .args(["build", "--quiet", "--package", "cedar-c-library"])
+        .args(["build", "--quiet", "--package", "verin-c-library"])
         .env("CARGO_TARGET_DIR", &target)
         .status()
         .unwrap();
-    assert!(built.success(), "could not build the cedar-c library");
+    assert!(built.success(), "could not build the verin-c library");
     assert!(
         libraries.join(library_name()).exists(),
         "the library is not built at {}",
         libraries.display()
     );
     let output_directory =
-        std::env::temp_dir().join(format!("cedar-c-program-{}", std::process::id()));
+        std::env::temp_dir().join(format!("verin-c-program-{}", std::process::id()));
     std::fs::create_dir_all(&output_directory).unwrap();
     let program = output_directory.join("program");
     let compiled = Command::new("cc")
@@ -63,7 +63,7 @@ fn a_c_program_uses_the_api_end_to_end() {
         .arg(crate_root.join("tests/c/program.c"))
         .arg("-L")
         .arg(&libraries)
-        .arg("-lcedar_c")
+        .arg("-lverin_c")
         .arg(format!("-Wl,-rpath,{}", libraries.display()))
         .arg("-o")
         .arg(&program)
@@ -75,7 +75,7 @@ fn a_c_program_uses_the_api_end_to_end() {
         String::from_utf8_lossy(&compiled.stderr)
     );
     let ran = Command::new(&program)
-        .env("CEDAR_CACHE", "off")
+        .env("VERIN_CACHE", "off")
         .output()
         .unwrap();
     std::fs::remove_dir_all(&output_directory).ok();

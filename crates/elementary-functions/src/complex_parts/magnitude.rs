@@ -12,8 +12,8 @@
 //! | `abs(sign z) → 1` | `z` nonzero; keeps `z`'s definedness | `absSignNonzero` |
 //! | `abs(s) → abs(-s)` | sum `s` leading with a negative term | `absNegate` |
 
-use cedar_arithmetic::Rational;
-use cedar_kernel::{
+use verin_arithmetic::Rational;
+use verin_kernel::{
     BuiltinFunction, Construction, Error, FactBits, Integer, NodeView, RuleOutcome,
 };
 
@@ -31,7 +31,7 @@ pub(crate) fn construct(construction: &mut Construction<'_, '_>) -> Result<RuleO
     let argument = *argument;
     let facts = ctx.facts(argument)?;
     if !eligible(&facts) {
-        if facts.bits.contains(cedar_kernel::FactBits::HAS_INFINITY) {
+        if facts.bits.contains(verin_kernel::FactBits::HAS_INFINITY) {
             return crate::infinite::at_infinity(
                 construction,
                 crate::infinite::Function::Magnitude,
@@ -45,20 +45,20 @@ pub(crate) fn construct(construction: &mut Construction<'_, '_>) -> Result<RuleO
             .bits
             .contains(FactBits::NONNEGATIVE | FactBits::POSITIVE | FactBits::ZERO)
         {
-            construction.cite("Cedar.Rules.absNonnegative");
+            construction.cite("Verin.Rules.absNonnegative");
             return Ok(RuleOutcome::Replace(argument));
         }
         if facts
             .bits
             .contains(FactBits::NONPOSITIVE | FactBits::NEGATIVE)
         {
-            construction.cite("Cedar.Rules.absNonpositive");
+            construction.cite("Verin.Rules.absNonpositive");
             let minus_one = ctx.integer(Integer::from_i64(-1))?;
             return Ok(RuleOutcome::Replace(ctx.multiply(minus_one, argument)?));
         }
     }
     if let Some(value) = gaussian::read(ctx, argument)? {
-        construction.cite("Cedar.Rules.absGaussian");
+        construction.cite("Verin.Rules.absGaussian");
         let run = ctx.run();
         let square = value
             .real
@@ -84,7 +84,7 @@ pub(crate) fn construct(construction: &mut Construction<'_, '_>) -> Result<RuleO
             }
             factors.push(build(ctx, Component::Magnitude, factor)?);
         }
-        construction.cite("Cedar.Rules.absMultiply");
+        construction.cite("Verin.Rules.absMultiply");
         return Ok(RuleOutcome::Replace(
             ctx.construct_builtin(BuiltinFunction::Multiply, &factors)?,
         ));
@@ -96,12 +96,12 @@ pub(crate) fn construct(construction: &mut Construction<'_, '_>) -> Result<RuleO
         if !real(&*ctx.facts(*exponent)?) || !eligible(&*ctx.facts(*base)?) {
             return Ok(RuleOutcome::Keep);
         }
-        construction.cite("Cedar.Rules.absRealPower");
+        construction.cite("Verin.Rules.absRealPower");
         let magnitude = build(ctx, Component::Magnitude, *base)?;
         return Ok(RuleOutcome::Replace(ctx.power(magnitude, *exponent)?));
     }
     if function == BuiltinFunction::Exp.id() {
-        construction.cite("Cedar.Rules.absExp");
+        construction.cite("Verin.Rules.absExp");
         let real_part = build(ctx, Component::RealPart, arguments[0])?;
         return Ok(RuleOutcome::Replace(
             ctx.construct_builtin(BuiltinFunction::Exp, &[real_part])?,
@@ -109,7 +109,7 @@ pub(crate) fn construct(construction: &mut Construction<'_, '_>) -> Result<RuleO
     }
     if function == BuiltinFunction::Add.id() {
         if let Some(negated) = negated_sum(ctx, argument)? {
-            construction.cite("Cedar.Rules.absNegate");
+            construction.cite("Verin.Rules.absNegate");
             return Ok(RuleOutcome::Replace(build(
                 ctx,
                 Component::Magnitude,
@@ -120,7 +120,7 @@ pub(crate) fn construct(construction: &mut Construction<'_, '_>) -> Result<RuleO
     }
     match part_of(ctx, function) {
         Some(Component::Conjugate) => {
-            construction.cite("Cedar.Rules.absConjugate");
+            construction.cite("Verin.Rules.absConjugate");
             Ok(RuleOutcome::Replace(build(
                 ctx,
                 Component::Magnitude,
@@ -131,7 +131,7 @@ pub(crate) fn construct(construction: &mut Construction<'_, '_>) -> Result<RuleO
             if nonzero(ctx.facts(arguments[0])?.bits)
                 && require_defined(construction, arguments[0])? =>
         {
-            construction.cite("Cedar.Rules.absSignNonzero");
+            construction.cite("Verin.Rules.absSignNonzero");
             Ok(RuleOutcome::Replace(ctx.integer(Integer::ONE)?))
         }
         _ => Ok(RuleOutcome::Keep),

@@ -10,7 +10,7 @@
 
 mod signature;
 
-use cedar_kernel::{Ctx, Error, ErrorKind, Expr, Integer, NodeView, Rational};
+use verin_kernel::{Ctx, Error, ErrorKind, Expr, Integer, NodeView, Rational};
 
 use crate::atoms::{self, unit_of};
 use crate::catalogue::{self, Group, Scale, Unit};
@@ -133,7 +133,7 @@ fn is_unit_product(ctx: &Ctx<'_>, e: Expr) -> Result<bool, Error> {
         NodeView::Call {
             function,
             arguments,
-        } if function == cedar_kernel::BuiltinFunction::Multiply.id() => {
+        } if function == verin_kernel::BuiltinFunction::Multiply.id() => {
             let mut all = true;
             for &argument in arguments {
                 all &= is_unit_product(ctx, argument)?;
@@ -143,7 +143,7 @@ fn is_unit_product(ctx: &Ctx<'_>, e: Expr) -> Result<bool, Error> {
         NodeView::Call {
             function,
             arguments: [base, exponent],
-        } if function == cedar_kernel::BuiltinFunction::Power.id() => {
+        } if function == verin_kernel::BuiltinFunction::Power.id() => {
             matches!(
                 ctx.view(*exponent)?,
                 NodeView::Integer(_) | NodeView::Rational(_)
@@ -168,7 +168,7 @@ pub(crate) fn si_coefficient(ctx: &Ctx<'_>, e: Expr) -> Result<Expr, Error> {
     if let Some(unit) = unit_of(ctx, e)? {
         return unit_scale(ctx, unit);
     }
-    use cedar_kernel::BuiltinFunction as B;
+    use verin_kernel::BuiltinFunction as B;
     match ctx.view(e)? {
         NodeView::Call {
             function,
@@ -231,7 +231,7 @@ fn unit_scale(ctx: &Ctx<'_>, unit: Unit) -> Result<Expr, Error> {
         let pi = ctx.registry().function("pi").ok_or_else(|| {
             Error::new(
                 ErrorKind::Internal,
-                "angle units need pi; register cedar-elementary-functions",
+                "angle units need pi; register verin-elementary-functions",
             )
         })?;
         return ctx.multiply(scale, ctx.construct(pi, &[])?);

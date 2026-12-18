@@ -1,13 +1,13 @@
 use std::time::Duration;
 
-use cedar_execution::{CancelToken, Clock, EngineMemory, Limits, Run};
-use cedar_kernel::{ErrorKind, Integer, Rational};
-use cedar_linear_algebra::exact::integer;
-use cedar_linear_algebra::exact::multimodular::{
+use verin_execution::{CancelToken, Clock, EngineMemory, Limits, Run};
+use verin_kernel::{ErrorKind, Integer, Rational};
+use verin_linear_algebra::exact::integer;
+use verin_linear_algebra::exact::multimodular::{
     determinant, determinant_with_threshold, primes, primes_needed,
 };
 
-use cedar_linear_algebra::exact::rational::{
+use verin_linear_algebra::exact::rational::{
     RationalMatrix, inverse, rank_multimodular, solve_multimodular,
 };
 
@@ -54,7 +54,7 @@ fn run_with_threads(threads: usize) -> Run {
 
 #[test]
 fn known_determinants() {
-    let _test = cedar_test_support::start();
+    let _test = verin_test_support::start();
     let run = run();
     assert_eq!(determinant(0, &[], &run).unwrap(), Integer::ONE);
     assert_eq!(
@@ -73,7 +73,7 @@ fn known_determinants() {
 
 #[test]
 fn enough_primes_for_twice_the_hadamard_bound() {
-    let _test = cedar_test_support::start();
+    let _test = verin_test_support::start();
     let run = run();
     // One 62-bit prime covers small matrices.
     assert_eq!(
@@ -93,7 +93,7 @@ fn enough_primes_for_twice_the_hadamard_bound() {
 
 #[test]
 fn agrees_with_bareiss() {
-    let _test = cedar_test_support::start();
+    let _test = verin_test_support::start();
     let run = run();
     let mut random = Random(0x5eed_0101);
     for size in 1..5 {
@@ -233,7 +233,7 @@ fn exact_linear_algebra_is_independent_of_thread_count() {
 
 #[test]
 fn primes_dividing_a_pivot_minor_do_not_decide_rank_or_solve() {
-    let _test = cedar_test_support::start();
+    let _test = verin_test_support::start();
     let run = run_with_threads(1);
     let first_prime = Integer::from_u64(9_223_372_036_854_775_783);
     let mut matrix = RationalMatrix::identity(2);

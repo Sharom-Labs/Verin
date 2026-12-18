@@ -16,7 +16,7 @@
 //! expansions at branch points (`arccos(1 - x)` at `0` is a Puiseux
 //! series in `√x`) come from the power rule's branch handling.
 
-use cedar_kernel::{BuiltinFunction, Error, Expr, FunctionId, Integer, Rational};
+use verin_kernel::{BuiltinFunction, Error, Expr, FunctionId, Integer, Rational};
 
 use super::coefficient::Coefficient;
 use super::expand::Expander;
@@ -153,8 +153,8 @@ impl Expander<'_, '_> {
         bound: Bound,
     ) -> Result<Series, Error> {
         if b.valuation().is_none() {
-            return Err(cedar_kernel::Error::new(
-                cedar_kernel::ErrorKind::PrecisionNotReached,
+            return Err(verin_kernel::Error::new(
+                verin_kernel::ErrorKind::PrecisionNotReached,
                 "series_expansion could not find the leading term of a denominator",
             ));
         }
@@ -167,8 +167,8 @@ impl Expander<'_, '_> {
     pub(crate) fn logarithm_of(&mut self, u: Expr, bound: Bound) -> Result<Series, Error> {
         let series = self.with_valuation(u, bound)?;
         if series.is_zero_exactly() {
-            return Err(cedar_kernel::Error::new(
-                cedar_kernel::ErrorKind::Undefined { condition: None },
+            return Err(verin_kernel::Error::new(
+                verin_kernel::ErrorKind::Undefined { condition: None },
                 "series_expansion: log(0) is undefined",
             ));
         }
@@ -304,8 +304,8 @@ impl Expander<'_, '_> {
         bound: Bound,
     ) -> Result<Series, Error> {
         if b.valuation().is_none() {
-            return Err(cedar_kernel::Error::new(
-                cedar_kernel::ErrorKind::PrecisionNotReached,
+            return Err(verin_kernel::Error::new(
+                verin_kernel::ErrorKind::PrecisionNotReached,
                 "series_expansion could not find the leading term of the argument of a root",
             ));
         }

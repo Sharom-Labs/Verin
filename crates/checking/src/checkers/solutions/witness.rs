@@ -6,10 +6,10 @@ use crate::core::{
     reading,
     solutions::{Coeffs, Combination, Witness},
 };
-use cedar_arithmetic::{Integer, Rational};
-use cedar_execution::Run;
-use cedar_kernel::{Ctx, Error};
-use cedar_polynomials::{
+use verin_arithmetic::{Integer, Rational};
+use verin_execution::Run;
+use verin_kernel::{Ctx, Error};
+use verin_polynomials::{
     MultivariateRationalPolynomial as Q, PolynomialError, RationalPolynomial as P,
 };
 

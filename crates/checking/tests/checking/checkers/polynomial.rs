@@ -2,9 +2,9 @@
 //! remainders, resultants, discriminants, subresultants), degrees, and
 //! gcds over the Gaussian rationals, on hand-computed results.
 
-use cedar_api::{AlgebraOperations, ResultantOptions};
-use cedar_checking::check_certificate;
-use cedar_kernel::*;
+use verin_api::{AlgebraOperations, ResultantOptions};
+use verin_checking::check_certificate;
+use verin_kernel::*;
 
 use super::is_refuted;
 use crate::support::*;
@@ -103,7 +103,7 @@ fn symbolic_resultants_are_proved_and_a_wrong_sign_refuted() {
         let inputs = ["x^2+y", "x+-1", "x"];
         assert_eq!(
             level(ctx, "resultant", &inputs, "y+1")?,
-            EvidenceLevel::CedarProved
+            EvidenceLevel::VerinProved
         );
         assert!(refuted_at_a_point(level(
             ctx,
@@ -113,12 +113,12 @@ fn symbolic_resultants_are_proved_and_a_wrong_sign_refuted() {
         )));
         assert_eq!(
             level(ctx, "resultant", &["x^2+y", "0", "x"], "0")?,
-            EvidenceLevel::CedarProved
+            EvidenceLevel::VerinProved
         );
         let payload = ["x^2+y", "x+-1", "x", "y+1"];
         assert_eq!(
             certificate(ctx, "resultant", &payload)?,
-            EvidenceLevel::CedarProved
+            EvidenceLevel::VerinProved
         );
         Ok(())
     });
@@ -134,7 +134,7 @@ fn symbolic_resultant_survives_a_swap_after_a_nonunit_pivot() {
         for (g, expected) in [("I*a*x^2+x+1", "I*a"), (f, "0")] {
             assert_eq!(
                 level(ctx, "resultant", &[f, g, "x"], expected)?,
-                EvidenceLevel::CedarProved,
+                EvidenceLevel::VerinProved,
             );
         }
         Ok(())
@@ -154,7 +154,7 @@ fn gaussian_resultants_from_the_engine_check_in_both_orders() {
             let inputs = [Value::Expr(a), Value::Expr(b), Value::Expr(x)];
             assert_eq!(
                 checked(ctx, "resultant", &inputs, &Value::Expr(r))?,
-                EvidenceLevel::CedarProved,
+                EvidenceLevel::VerinProved,
             );
         }
         Ok(())
@@ -167,7 +167,7 @@ fn discriminants_are_proved_over_symbolic_and_gaussian_coefficients() {
         let inputs = ["x^2+b*x+c", "x"];
         assert_eq!(
             level(ctx, "discriminant", &inputs, "b^2+-4*c")?,
-            EvidenceLevel::CedarProved
+            EvidenceLevel::VerinProved
         );
         assert!(refuted_at_a_point(level(
             ctx,
@@ -177,12 +177,12 @@ fn discriminants_are_proved_over_symbolic_and_gaussian_coefficients() {
         )));
         assert_eq!(
             level(ctx, "discriminant", &["2*x^2+3*x+4", "x"], "-23")?,
-            EvidenceLevel::CedarProved
+            EvidenceLevel::VerinProved
         );
         // a x^3 + d: -27 a^2 d^2.
         assert_eq!(
             level(ctx, "discriminant", &["a*x^3+d", "x"], "-27*a^2*d^2")?,
-            EvidenceLevel::CedarProved
+            EvidenceLevel::VerinProved
         );
         Ok(())
     });
@@ -195,7 +195,7 @@ fn pseudo_remainders_are_proved_and_wrong_ones_refuted() {
         let inputs = ["x^2+1", "2*x+1", "x"];
         assert_eq!(
             level(ctx, "pseudo_remainder", &inputs, "5")?,
-            EvidenceLevel::CedarProved
+            EvidenceLevel::VerinProved
         );
         assert!(refuted_at_a_point(level(
             ctx,
@@ -211,7 +211,7 @@ fn pseudo_remainders_are_proved_and_wrong_ones_refuted() {
         ] {
             assert_eq!(
                 certificate(ctx, "pseudo_division", &payload)?,
-                EvidenceLevel::CedarProved
+                EvidenceLevel::VerinProved
             );
         }
         let wrong_quotient = ["x^2+1", "2*x+1", "x", "5", "2*x+1"];
@@ -224,7 +224,7 @@ fn pseudo_remainders_are_proved_and_wrong_ones_refuted() {
         let short = ["x+1", "x^2+1", "x", "x+1", "0"];
         assert_eq!(
             certificate(ctx, "pseudo_division", &short)?,
-            EvidenceLevel::CedarProved
+            EvidenceLevel::VerinProved
         );
         let wrong_short = ["x+1", "x^2+1", "x", "x+1", "1"];
         assert!(is_refuted(certificate(
@@ -245,7 +245,7 @@ fn subresultant_sequences_check_every_member_and_termination() {
         let right = sequence(&["x^2", "x+y", "y^2"]);
         assert_eq!(
             checked(ctx, "subresultants", &inputs, &right)?,
-            EvidenceLevel::CedarProved
+            EvidenceLevel::VerinProved
         );
         let negated = sequence(&["x^2", "x+y", "-1*y^2"]);
         assert!(refuted_at_a_point(checked(
@@ -270,7 +270,7 @@ fn subresultant_sequences_check_every_member_and_termination() {
         let right = sequence(&["x^3+1", "x^2+1", "1+-1*x", "2"]);
         assert_eq!(
             checked(ctx, "subresultants", &inputs, &right)?,
-            EvidenceLevel::CedarProved
+            EvidenceLevel::VerinProved
         );
         let wrong = sequence(&["x^3+1", "x^2+1", "1+x", "2"]);
         assert!(refuted_at_a_point(checked(
@@ -292,7 +292,7 @@ fn symbolic_subresultants_include_every_coefficient_of_the_last_column() {
         let sequence = |s1| Value::List(expressions(ctx, &["x^3+y", "x^2+1", s1, "y^2+1"]));
         assert_eq!(
             checked(ctx, "subresultants", &inputs, &sequence("y+-1*x"))?,
-            EvidenceLevel::CedarProved
+            EvidenceLevel::VerinProved
         );
         assert!(refuted_at_a_point(checked(
             ctx,
@@ -314,7 +314,7 @@ fn degrees_are_proved_and_wrong_ones_refuted() {
         let three = Value::Integer(Integer::from_i64(3));
         assert_eq!(
             checked(ctx, "degree", &inputs, &three)?,
-            EvidenceLevel::CedarProved
+            EvidenceLevel::VerinProved
         );
         let four = Value::Integer(Integer::from_i64(4));
         assert!(is_refuted(checked(ctx, "degree", &inputs, &four)));
@@ -344,7 +344,7 @@ fn gaussian_expansion_is_proved_with_the_original_pole() {
                     cites: Vec::new(),
                 },
             )?,
-            EvidenceLevel::CedarProved
+            EvidenceLevel::VerinProved
         );
         Ok(())
     });
@@ -356,20 +356,20 @@ fn gaussian_gcds_are_proved_and_wrong_ones_refuted() {
         let inputs = ["x^2+1", "x+-1*I"];
         assert_eq!(
             level(ctx, "gcd", &inputs, "x+-1*I")?,
-            EvidenceLevel::CedarProved
+            EvidenceLevel::VerinProved
         );
         assert!(is_refuted(level(ctx, "gcd", &inputs, "x+I")));
         let payload = ["x^2+1", "x+-1*I", "x+-1*I", "x+I", "1"];
         assert_eq!(
             certificate(ctx, "gcd_cofactors", &payload)?,
-            EvidenceLevel::CedarProved
+            EvidenceLevel::VerinProved
         );
         // (x^2 + 1) - x*x = 1 is a Bézout witness; changing the sign
         // must invalidate the certificate even though multiply-back holds.
         let bezout = ["x^2+1", "x", "1", "x^2+1", "x", "1", "-x"];
         assert_eq!(
             certificate(ctx, "gcd_cofactors", &bezout)?,
-            EvidenceLevel::CedarProved
+            EvidenceLevel::VerinProved
         );
         let wrong = ["x^2+1", "x", "1", "x^2+1", "x", "1", "x"];
         assert!(is_refuted(certificate(ctx, "gcd_cofactors", &wrong)));
@@ -434,11 +434,11 @@ fn an_unshared_guard_must_preserve_the_cancelled_pole() {
         let inputs = [Value::Expr(fraction)];
         assert_eq!(
             checked(ctx, "expand", &inputs, &Value::Expr(guarded))?,
-            EvidenceLevel::CedarProved
+            EvidenceLevel::VerinProved
         );
         assert!(!matches!(
             checked(ctx, "expand", &inputs, &Value::Expr(sum)),
-            Ok(EvidenceLevel::CedarProved)
+            Ok(EvidenceLevel::VerinProved)
         ));
         Ok(())
     });
@@ -458,7 +458,7 @@ fn heap_exponent_vectors_preserve_distinct_atom_indices() {
                 &[Value::Expr(product)],
                 &Value::Expr(expanded)
             )?,
-            EvidenceLevel::CedarProved
+            EvidenceLevel::VerinProved
         );
         Ok(())
     });
@@ -469,7 +469,7 @@ fn shared_variables_do_not_require_the_cofactors_to_generate_one() {
     with_ctx(|ctx| {
         // x+y and x-y vanish together at the origin, but have no common factor.
         let inputs = ["x^2+x*y", "x^2+-1*x*y"];
-        assert_eq!(level(ctx, "gcd", &inputs, "x")?, EvidenceLevel::CedarProved);
+        assert_eq!(level(ctx, "gcd", &inputs, "x")?, EvidenceLevel::VerinProved);
         Ok(())
     });
 }

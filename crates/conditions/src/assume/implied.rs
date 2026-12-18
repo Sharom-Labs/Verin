@@ -4,7 +4,7 @@
 //! only when every value satisfying the condition has it. Conditions this
 //! does not understand imply nothing (they stay attached as guards).
 
-use cedar_kernel::{BuiltinFunction, Ctx, Error, Expr, FactBits, NodeView};
+use verin_kernel::{BuiltinFunction, Ctx, Error, Expr, FactBits, NodeView};
 
 use super::facts::Known;
 
@@ -108,7 +108,7 @@ fn order(
     let mut out = Vec::new();
     let mut facts = Known::default();
     if above.real() && below.finite() {
-        facts.standard |= cedar_kernel::StandardDomain::REALS;
+        facts.standard |= verin_kernel::StandardDomain::REALS;
     }
     if above.nonpositive() {
         facts.bits |= FactBits::NONPOSITIVE;
@@ -125,7 +125,7 @@ fn order(
     }
     let mut facts = Known::default();
     if below.real() && above.finite() {
-        facts.standard |= cedar_kernel::StandardDomain::REALS;
+        facts.standard |= verin_kernel::StandardDomain::REALS;
     }
     if below.nonnegative() {
         facts.bits |= FactBits::NONNEGATIVE;

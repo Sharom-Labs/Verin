@@ -11,7 +11,7 @@
 //! Cayley-Hamilton adjugate, like `inverse`; everything else eliminates the
 //! augmented matrix `[A | b]`.
 
-use cedar_kernel::{Ctx, Error, ErrorKind, Expr, Value};
+use verin_kernel::{Ctx, Error, ErrorKind, Expr, Value};
 
 use super::reduction::{Reduced, reduce};
 use super::{from_rational, matrix_argument, rational_matrix};

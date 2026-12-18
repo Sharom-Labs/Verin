@@ -8,7 +8,7 @@
 //! (gcd, square-free decomposition, factorization) instead return data a
 //! checker can multiply back. A factorization product check does not prove
 //! irreducibility; see [`IrreducibilityEvidence`].
-//! Long computations take a [`Run`](cedar_execution::Run).
+//! Long computations take a [`Run`](verin_execution::Run).
 //!
 //! Every type keeps a unique normal form, so derived equality and hashing
 //! are value equality and hashing.

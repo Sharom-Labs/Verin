@@ -1,8 +1,8 @@
 //! Greatest common divisors of multivariate integer polynomials.
 
-use cedar_arithmetic::Integer;
-use cedar_execution::{CancelToken, Clock, EngineMemory, InterruptKind, Limits, Run};
-use cedar_polynomials::{Monomial, MonomialOrder, MultivariateIntegerPolynomial, PolynomialError};
+use verin_arithmetic::Integer;
+use verin_execution::{CancelToken, Clock, EngineMemory, InterruptKind, Limits, Run};
+use verin_polynomials::{Monomial, MonomialOrder, MultivariateIntegerPolynomial, PolynomialError};
 
 use crate::support::{CASES, Generator, expired_run, integer, product, run, sparse};
 

@@ -2,8 +2,8 @@
 
 import pytest
 
-from cedar import Expression, InvalidArgument, NameConflict, Rational, Symbol, UnknownName, units
-from cedar.units.si import Bq, Hz, cycle, kg, km, m, rad, s
+from verin import Expression, InvalidArgument, NameConflict, Rational, Symbol, UnknownName, units
+from verin.units.si import Bq, Hz, cycle, kg, km, m, rad, s
 
 
 def test_conversion_is_exact():
@@ -90,7 +90,7 @@ def test_celsius_is_an_exact_display_view_of_kelvin():
 
 
 def test_temperature_differences_do_not_pick_up_an_affine_offset():
-    from cedar import Integer
+    from verin import Integer
 
     celsius, kelvin = units.temperature.celsius, units.temperature.K
     change = celsius.difference(5)

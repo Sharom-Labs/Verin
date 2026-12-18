@@ -12,9 +12,9 @@
 //! / (cosh 2x + cos 2y)` (a real denominator, zero exactly at the poles
 //! `iπ/2 + kπi`).
 
-use cedar_arithmetic::{ArithmeticError, Ball, Dyadic, Integer};
-use cedar_execution::Run;
-use cedar_kernel::Error;
+use verin_arithmetic::{ArithmeticError, Ball, Dyadic, Integer};
+use verin_execution::Run;
+use verin_kernel::Error;
 
 use super::balls::{GUARD, one, relative_bits, scale};
 use super::complex::Complex;

@@ -1,5 +1,5 @@
 [package]
-name = "cedar-lean"
+name = "verin-lean"
 version.workspace = true
 edition.workspace = true
 license.workspace = true
@@ -12,7 +12,7 @@ test = false
 [dependencies]
 
 [dev-dependencies]
-cedar-test-support.workspace = true
+verin-test-support.workspace = true
 
 [lints]
 workspace = true

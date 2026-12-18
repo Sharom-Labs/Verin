@@ -3,8 +3,8 @@
 The approved design is the symrs units design (approved 2026-12-11, in the
 symrs repository: `docs/design/units.md`, tracker T0563): dimensions,
 dimension systems, quantity kinds, units, and unit systems, with quantities as
-ordinary expressions. This page records what the Cedar bones build of it, and
-where Cedar's own approved designs changed how. Every name below that the
+ordinary expressions. This page records what the Verin bones build of it, and
+where Verin's own approved designs changed how. Every name below that the
 symrs design did not approve is a proposal, listed in
 [open questions](open-questions.md#units-2026-12-17).
 
@@ -15,7 +15,7 @@ units, `quantity=` on `Symbol`, and `.convert_units` within SI.
 
 ## How it plugs in
 
-`cedar-units` registers through `RegistryBuilder` like any area. The kernel
+`verin-units` registers through `RegistryBuilder` like any area. The kernel
 knows nothing about units; it changed in one generic way (its own commit):
 a contains bit, `HAS_SLOT_VALUE`, so registered slot hooks run only on
 symbols and on nodes below which some slot value exists (see "Speed").
@@ -25,9 +25,9 @@ symbols and on nodes below which some slot value exists (see "Speed").
   no slot value. The slot hook raises when dimensions don't fit, so
   `kg + m` is an error at construction (errors, not warnings).
   *Why a slot and not a kernel bit:* the symrs design put a units bit into
-  the kernel's child-flag pass. Cedar's architecture keeps units out of the
+  the kernel's child-flag pass. Verin's architecture keeps units out of the
   kernel and gives plug-ins registered fact slots for exactly this, so the
-  slot is the Cedar-consistent option (recorded as a conflict). Unit-free
+  slot is the Verin-consistent option (recorded as a conflict). Unit-free
   work pays one bit test per new node (see "Speed").
 - **Unit atoms are calls `Unit(code)`** of a function the crate registers: a
   positive real constant (so `sqrt(m²) = m` and `0·kg = 0` by the ordinary
@@ -38,11 +38,11 @@ symbols and on nodes below which some slot value exists (see "Speed").
   stays a variable.
 - **Kinds are sets.** `Quantities(kind, values)` is the set of quantities of a
   kind whose value in coherent SI units lies in `values`. A `quantity=` symbol
-  is a symbol whose domain is that set, which is Cedar's (and Lean's) reading
+  is a symbol whose domain is that set, which is Verin's (and Lean's) reading
   of a symbol: a variable plus a membership hypothesis, `m ∈ masses`. So
   `quantity=` needed no new symbol field, one name keeps one kind (another
   kind is a `NameConflict`, as another domain is), and the C API makes
-  quantity symbols with `cedar_symbol` and a domain. `Quantities(kind)` takes
+  quantity symbols with `verin_symbol` and a domain. `Quantities(kind)` takes
   the kind's default values (non-negative for mass, absolute temperature,
   amount of substance, and luminous intensity; the reals otherwise, as
   approved); `Quantities(kind_set, values)` narrows them, which is how
@@ -121,7 +121,7 @@ certificate kind `unit_conversion`. Its checker reads both sides as exact
 monomials (a rational coefficient times atoms to rational powers, every unit
 expanded from the catalogue with its prefix as a power of ten) without
 building any expression. The extracted reader proves equality and definedness
-when it returns a match (`CedarProved`). It distributes fractional powers
+when it returns a match (`VerinProved`). It distributes fractional powers
 only across nonnegative factors, and declines when a negative power could
 have a zero base. Sums, opaque calls, and scales the reader cannot represent
 exactly also give `Unsupported`. System targets, kind annotations, and affine
@@ -146,8 +146,8 @@ unit-free printing costs one facts read per print.
 
 ## Python
 
-`from cedar import units`: `units.si` holds every unit by symbol
-(`from cedar.units.si import kg, m, s`, micro as `μ`); `units.mass`,
+`from verin import units`: `units.si` holds every unit by symbol
+(`from verin.units.si import kg, m, s`, micro as `μ`); `units.mass`,
 `units.length`, ... are kinds, each holding its units as attributes
 (`units.length.km`), its set (`.set`), and its signed partner
 (`.difference`). `Symbol("m", quantity=units.mass)` makes a mass

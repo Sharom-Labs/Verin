@@ -2,9 +2,9 @@
 //! widening results, and the error settling shared by the enclosures of the
 //! inverse and hyperbolic functions.
 
-use cedar_arithmetic::{ArithmeticError, Ball, Dyadic, Rounding};
-use cedar_execution::Run;
-use cedar_kernel::{Error, ErrorKind};
+use verin_arithmetic::{ArithmeticError, Ball, Dyadic, Rounding};
+use verin_execution::Run;
+use verin_kernel::{Error, ErrorKind};
 
 use super::complex::Complex;
 
@@ -89,7 +89,7 @@ pub(crate) fn is_real(z: &Complex) -> bool {
 /// The ball is the single point `value`.
 pub(crate) fn is_exactly(x: &Ball, value: i64) -> bool {
     x.is_exact()
-        && *x.midpoint() == Dyadic::from_integer(&cedar_arithmetic::Integer::from_i64(value))
+        && *x.midpoint() == Dyadic::from_integer(&verin_arithmetic::Integer::from_i64(value))
 }
 
 /// The points of `x` at or above zero, for a quantity known to be

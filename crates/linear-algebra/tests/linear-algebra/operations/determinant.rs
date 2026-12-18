@@ -56,7 +56,7 @@ fn determinant_on_threads(rows: &[Vec<i64>], threads: usize) -> (String, u128, V
         recording: true,
         ..Settings::default()
     });
-    let recording = Arc::new(cedar_checking::Recording::new());
+    let recording = Arc::new(verin_checking::Recording::new());
     workspace.run(settings, &run, |ctx| {
         let rows: Vec<&[i64]> = rows.iter().map(Vec::as_slice).collect();
         let m = integers(ctx, &rows);
@@ -67,11 +67,11 @@ fn determinant_on_threads(rows: &[Vec<i64>], threads: usize) -> (String, u128, V
             .steps()
             .into_iter()
             .map(|step| match step {
-                cedar_checking::RecordedStep::Operation(step) => match step.output {
+                verin_checking::RecordedStep::Operation(step) => match step.output {
                     Value::Expr(e) => (true, ctx.content_hash(e)),
                     _ => (true, 0),
                 },
-                cedar_checking::RecordedStep::Construction(step) => {
+                verin_checking::RecordedStep::Construction(step) => {
                     (false, ctx.content_hash(step.output))
                 }
             })

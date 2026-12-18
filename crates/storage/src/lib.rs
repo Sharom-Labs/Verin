@@ -11,7 +11,7 @@
 //!
 //! Formats: `CACH` (one cache entry, `src/entry.rs`) and `WORK` (a save
 //! file, `src/save/format.rs`), both on the shared header and value
-//! encoding of `cedar_format`.
+//! encoding of `verin_format`.
 
 mod cache;
 mod clock;
@@ -25,7 +25,7 @@ mod save;
 mod status;
 mod workspace;
 
-use cedar_kernel::{Error, ErrorKind};
+use verin_kernel::{Error, ErrorKind};
 
 pub use cache::DiskCache;
 pub use clock::WallClock;

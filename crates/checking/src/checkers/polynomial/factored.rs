@@ -6,9 +6,9 @@
 //! are coprime. Only symbols count as independent atoms here (`√2` can be
 //! related to other atoms, R1), so other atoms are never decided.
 
-use cedar_arithmetic::Integer;
-use cedar_kernel::{BuiltinFunction, Ctx, Error, Expr, NodeView};
-use cedar_polynomials::IntegerPolynomial;
+use verin_arithmetic::Integer;
+use verin_kernel::{BuiltinFunction, Ctx, Error, Expr, NodeView};
+use verin_polynomials::IntegerPolynomial;
 
 use super::super::roots::irreducible;
 use super::arithmetic::Polynomial;

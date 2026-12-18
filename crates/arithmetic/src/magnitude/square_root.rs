@@ -1,6 +1,6 @@
 //! Integer square roots.
 
-use cedar_execution::{Interrupt, Run};
+use verin_execution::{Interrupt, Run};
 
 use super::{
     add, bit_length, compare, divide, is_equal, is_less, multiply, shift_left, shift_right,

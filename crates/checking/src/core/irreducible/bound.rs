@@ -1,7 +1,7 @@
 //! Compute an exact prime power past the recombination bound.
 
-use cedar_arithmetic::{ArithmeticError, Integer};
-use cedar_execution::Run;
+use verin_arithmetic::{ArithmeticError, Integer};
+use verin_execution::Run;
 
 fn coefficient_norm(coefficients: &[Integer]) -> Integer {
     let mut norm = Integer::ZERO;

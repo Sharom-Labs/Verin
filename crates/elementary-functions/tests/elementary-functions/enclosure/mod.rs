@@ -212,9 +212,9 @@ fn wide_arguments_widen_the_result() {
     with_ctx(|ctx| {
         // exp over [1 - 2^-10, 1 + 2^-10] contains exp(1) and is about
         // e·2^-10 wide.
-        let center = cedar_arithmetic::Dyadic::ONE;
-        let radius = cedar_arithmetic::Dyadic::power_of_two(-10);
-        let argument = Region::real(cedar_arithmetic::Ball::new(center, &radius).unwrap());
+        let center = verin_arithmetic::Dyadic::ONE;
+        let radius = verin_arithmetic::Dyadic::power_of_two(-10);
+        let argument = Region::real(verin_arithmetic::Ball::new(center, &radius).unwrap());
         let exp = ctx.registry().function("exp").unwrap();
         let value = enclose(ctx, exp, &[argument], 32)?;
         let expected = reference("2.718281828459045235360287471352662497757247093699959574966968");
@@ -239,10 +239,10 @@ fn poles_and_cuts_are_never_junk() {
             })
         ));
         // A box crossing the negative real axis cannot be decided.
-        let radius = cedar_arithmetic::Dyadic::power_of_two(-8);
+        let radius = verin_arithmetic::Dyadic::power_of_two(-8);
         let crossing = Region {
-            real: cedar_arithmetic::Ball::from_integer(&Integer::from_i64(-1), 64).unwrap(),
-            imaginary: cedar_arithmetic::Ball::new(cedar_arithmetic::Dyadic::ZERO, &radius)
+            real: verin_arithmetic::Ball::from_integer(&Integer::from_i64(-1), 64).unwrap(),
+            imaginary: verin_arithmetic::Ball::new(verin_arithmetic::Dyadic::ZERO, &radius)
                 .unwrap(),
         };
         assert!(matches!(
@@ -253,9 +253,9 @@ fn poles_and_cuts_are_never_junk() {
             })
         ));
         // tan near π/2: a box around 1.5707963 contains the pole.
-        let near_pole = cedar_arithmetic::Ball::new(
-            cedar_arithmetic::Dyadic::from_parts(Integer::from_i64(201), -7).unwrap(),
-            &cedar_arithmetic::Dyadic::power_of_two(-4),
+        let near_pole = verin_arithmetic::Ball::new(
+            verin_arithmetic::Dyadic::from_parts(Integer::from_i64(201), -7).unwrap(),
+            &verin_arithmetic::Dyadic::power_of_two(-4),
         )
         .unwrap();
         let tan = ctx.registry().function("tan").unwrap();
@@ -297,8 +297,8 @@ fn malformed_calls_are_usage_errors() {
 
 fn rejects_unrepresentable_top(name: &str) {
     with_ctx(|ctx| {
-        let huge = cedar_arithmetic::Dyadic::power_of_two(i64::MAX);
-        let argument = Region::real(cedar_arithmetic::Ball::from_dyadic(huge));
+        let huge = verin_arithmetic::Dyadic::power_of_two(i64::MAX);
+        let argument = Region::real(verin_arithmetic::Ball::from_dyadic(huge));
         assert!(matches!(
             enclose_named(ctx, name, &[argument]),
             Err(Error {

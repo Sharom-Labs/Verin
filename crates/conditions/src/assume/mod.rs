@@ -17,7 +17,7 @@ mod facts;
 mod implied;
 mod rebuild;
 
-use cedar_kernel::{
+use verin_kernel::{
     BuiltinFunction, Ctx, Error, ErrorKind, Expr, IdSet, NodeView, RegistrationError,
     RegistryBuilder, Value,
 };
@@ -123,7 +123,7 @@ fn strip(ctx: &Ctx<'_>, e: Expr, guards: &mut Vec<Expr>) -> Result<Expr, Error> 
 /// relation such as `x.equal_to(0)` was meant.
 fn check_condition(ctx: &Ctx<'_>, condition: Expr) -> Result<(), Error> {
     let facts = ctx.facts(condition)?;
-    if facts.domain.standard.0 != 0 || facts.bits.contains(cedar_kernel::FactBits::SCALAR) {
+    if facts.domain.standard.0 != 0 || facts.bits.contains(verin_kernel::FactBits::SCALAR) {
         return Err(Error::new(
             ErrorKind::InvalidArgument {
                 parameter: "condition".into(),
@@ -208,7 +208,7 @@ fn defined(
             } => {
                 ctx.check()?;
                 if function == BuiltinFunction::Power.id() {
-                    if !facts(arguments[0])?.has(cedar_kernel::FactBits::NONZERO)
+                    if !facts(arguments[0])?.has(verin_kernel::FactBits::NONZERO)
                         && !facts(arguments[1])?.nonnegative()
                     {
                         return Ok(false);

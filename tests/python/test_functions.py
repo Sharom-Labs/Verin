@@ -4,7 +4,7 @@ mathematics is tested in Rust (crates/calculus/tests)."""
 
 import pytest
 
-from cedar import (
+from verin import (
     Complexes,
     Expression,
     Function,
@@ -90,7 +90,7 @@ def test_substituting_calls():
 
 
 def test_saving_and_loading(tmp_path):
-    path = tmp_path / "work.cedar"
+    path = tmp_path / "work.verin"
     with Workspace() as workspace:
         p = Function("p", arity=1, codomain=Reals)
         s = Symbol("s")
@@ -102,7 +102,7 @@ def test_saving_and_loading(tmp_path):
 
 
 def test_operator_identity_and_named_declarations():
-    from cedar import Operator
+    from verin import Operator
 
     identity = Operator.from_formula(lambda f: f)
     assert isinstance(identity, Function)
@@ -121,7 +121,7 @@ def test_operator_identity_and_named_declarations():
 
 
 def test_operator_composition_is_application_in_order():
-    from cedar import Operator
+    from verin import Operator
 
     sin = Expression.parse("sin(t)").function
 
@@ -141,7 +141,7 @@ def test_operator_composition_is_application_in_order():
 
 
 def test_a_composition_does_not_hide_an_undefined_intermediate():
-    from cedar import Operator
+    from verin import Operator
 
     sin = Expression.parse("sin(t)").function
 
@@ -152,9 +152,9 @@ def test_a_composition_does_not_hide_an_undefined_intermediate():
 
 
 def test_operator_save_load_preserves_type_and_application(tmp_path):
-    from cedar import Operator
+    from verin import Operator
 
-    path = tmp_path / "operators.cedar"
+    path = tmp_path / "operators.verin"
     with Workspace() as workspace:
         derivative = Operator.from_formula("D", lambda f: derivative_of(f, 1))
         workspace.save(path, derivative=derivative, second=derivative * derivative)
@@ -167,7 +167,7 @@ def test_operator_save_load_preserves_type_and_application(tmp_path):
 
 
 def test_operator_linearity_and_code_for_constant_maps():
-    from cedar import Operator
+    from verin import Operator
 
     zero = Expression.parse("(#1 ↦ 0)")
     one = Expression.parse("(#1 ↦ 1)")

@@ -1,8 +1,8 @@
 //! Primitive encodings: unsigned LEB128 variable-length integers, byte
 //! strings with a length prefix, and arbitrary-precision integers.
 
-use cedar_arithmetic::Integer;
-use cedar_kernel::Error;
+use verin_arithmetic::Integer;
+use verin_kernel::Error;
 
 use super::invalid;
 

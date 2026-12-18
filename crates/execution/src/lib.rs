@@ -1,7 +1,7 @@
 //! Cancellation, progress, time and memory limits, checkpoints, and parallel
 //! maps with identical results on any number of threads.
 //!
-//! Everything long-running in Cedar receives a [`Run`] and calls
+//! Everything long-running in Verin receives a [`Run`] and calls
 //! [`Run::check`] at regular points. That is where cancellation, time limits,
 //! and memory limits take effect, so no computation can hang a session.
 //!

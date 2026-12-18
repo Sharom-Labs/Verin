@@ -10,7 +10,7 @@ use std::cell::Cell;
 use std::future::{Future, poll_fn};
 use std::task::{Context, Poll, Waker};
 
-use cedar_kernel::{Error, Expr};
+use verin_kernel::{Error, Expr};
 
 use super::Rubi;
 

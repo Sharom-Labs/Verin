@@ -13,8 +13,8 @@
 
 use std::collections::BinaryHeap;
 
-use cedar_execution::Run;
-use cedar_kernel::{Error, ErrorKind};
+use verin_execution::Run;
+use verin_kernel::{Error, ErrorKind};
 
 use super::gaussian::Gaussian;
 use super::sparse::Sparse;

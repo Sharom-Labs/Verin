@@ -10,7 +10,7 @@ mod pseudo_division;
 mod recursive;
 mod subresultants;
 
-use cedar_execution::Run;
+use verin_execution::Run;
 
 use crate::multivariate::exact_division::divide_exactly;
 use crate::{MultivariateIntegerPolynomial, PolynomialError};

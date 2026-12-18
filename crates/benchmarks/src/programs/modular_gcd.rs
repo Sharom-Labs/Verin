@@ -1,7 +1,7 @@
 //! Multivariate GCDs with known coprime cofactors. The height sweep
 //! drives Brown's fallback; the n=4 trial is the Mathematica comparison.
 
-use cedar::*;
+use verin::*;
 
 use crate::session::{Program, Session};
 
@@ -41,7 +41,7 @@ fn height_large(session: &Session<'_, '_>) -> Result<String, Error> {
 
 pub(crate) fn programs() -> Vec<(String, Program)> {
     super::prefixed(
-        "cedar:gcd:",
+        "verin:gcd:",
         &[
             ("mathematica-trial", mathematica_trial),
             ("height-small", height_small),

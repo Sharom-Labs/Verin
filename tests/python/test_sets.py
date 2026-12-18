@@ -2,8 +2,8 @@
 
 import pytest
 
-import cedar
-from cedar import (
+import verin
+from verin import (
     Condition,
     Interval,
     NameConflict,
@@ -31,7 +31,7 @@ STANDARD = [
 
 @pytest.mark.parametrize("name", STANDARD)
 def test_each_standard_set_is_a_set_value_that_round_trips(name):
-    value = getattr(cedar, name)
+    value = getattr(verin, name)
     assert isinstance(value, SetExpression)
     assert eval(repr(value), {name: value}) == value
 

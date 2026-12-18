@@ -3,7 +3,7 @@
 
 import pytest
 
-from cedar import (
+from verin import (
     Condition,
     Integer,
     Interval,

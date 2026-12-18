@@ -3,7 +3,7 @@
 //! `n = −1`. A symbolic `n` gives the complete case split
 //! `Piecewise((c x^(n+1)/(n+1), n ≠ −1), otherwise=c log(x))`.
 
-use cedar_kernel::{BuiltinFunction, Error, Expr, NodeView};
+use verin_kernel::{BuiltinFunction, Error, Expr, NodeView};
 
 use crate::dependence::Dependence;
 use crate::operation::Integrator;
@@ -57,7 +57,7 @@ pub(crate) fn integrate(
     let minus_one = builder.integer(-1)?;
     let logarithm = || -> Result<Expr, Error> {
         let real = integrator.is_real(x)?;
-        let reading = cedar_rewriting::unit_hooks::coherent_reading(ctx, x)?;
+        let reading = verin_rewriting::unit_hooks::coherent_reading(ctx, x)?;
         let value = builder.multiply(&[c, builder.logarithm(reading, real)?])?;
         integrator.with_derivative_guards(value)
     };

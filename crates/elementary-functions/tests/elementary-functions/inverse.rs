@@ -17,7 +17,7 @@ fn check(ctx: &Ctx<'_>, cases: &[(&str, &str)]) {
 
 fn undefined(ctx: &Ctx<'_>, text: &str) -> bool {
     matches!(
-        cedar_parsing::parse(ctx, text, false),
+        verin_parsing::parse(ctx, text, false),
         Err(Error {
             kind: ErrorKind::Undefined { .. },
             ..

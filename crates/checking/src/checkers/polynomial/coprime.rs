@@ -9,7 +9,7 @@
 //! related (`√2` reads as an atom), so nothing is decided over them (R1 in
 //! docs/design/checker-extraction.md).
 
-use cedar_kernel::{Ctx, Error, Expr, NodeView};
+use verin_kernel::{Ctx, Error, Expr, NodeView};
 
 use super::super::gaussian::Gaussian;
 use super::arithmetic::Polynomial;

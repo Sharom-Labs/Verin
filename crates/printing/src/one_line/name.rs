@@ -1,7 +1,7 @@
 //! Names in the one-line form: Greek letters, subscripts, combining marks,
 //! left scripts, and primes.
 
-use cedar_kernel::{BuiltinFunction, Ctx, Decorations, Error, ErrorKind, FunctionId, SymbolId};
+use verin_kernel::{BuiltinFunction, Ctx, Decorations, Error, ErrorKind, FunctionId, SymbolId};
 
 use crate::names::{
     combining_above, combining_below, greek_letter, split_subscript, standard_character, subscript,

@@ -4,7 +4,7 @@
 //! sign of `u - 1`; anything else has the sign of its leading coefficient
 //! in the most rapidly varying scale.
 
-use cedar_kernel::{BuiltinFunction, Expr, Integer, NodeView};
+use verin_kernel::{BuiltinFunction, Expr, Integer, NodeView};
 
 use super::{Gruntz, Lead};
 use crate::limit::outcome::{Stop, constant_sign, is_real};

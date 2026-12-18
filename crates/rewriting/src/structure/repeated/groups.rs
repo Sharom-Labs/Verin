@@ -16,7 +16,7 @@
 //! by definition. Together this makes substituting the definitions back
 //! give the input node exactly.
 
-use cedar_kernel::{BuiltinFunction, Ctx, Error, Expr, FactBits, FunctionId};
+use verin_kernel::{BuiltinFunction, Ctx, Error, Expr, FactBits, FunctionId};
 
 use super::graph::{Graph, Node, Shape};
 

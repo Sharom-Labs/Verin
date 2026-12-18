@@ -5,7 +5,7 @@
 
 use std::fmt::Write as _;
 
-use cedar_declarations::{Operation, Type};
+use verin_declarations::{Operation, Type};
 
 pub(super) fn table(operations: &[&Operation]) -> String {
     let mut out = String::from(

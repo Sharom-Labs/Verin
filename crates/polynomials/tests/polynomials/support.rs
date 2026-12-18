@@ -3,10 +3,10 @@
 use std::hash::{DefaultHasher, Hash, Hasher};
 use std::time::Duration;
 
-use cedar_arithmetic::{Integer, Rational};
-use cedar_execution::{CancelToken, Clock, EngineMemory, FakeClock, Limits, Run};
-use cedar_number_theory::Modulus;
-use cedar_polynomials::{IntegerPolynomial, ModularPolynomial, RationalPolynomial};
+use verin_arithmetic::{Integer, Rational};
+use verin_execution::{CancelToken, Clock, EngineMemory, FakeClock, Limits, Run};
+use verin_number_theory::Modulus;
+use verin_polynomials::{IntegerPolynomial, ModularPolynomial, RationalPolynomial};
 
 /// Property-test cases per test in the regular tier (debug build, < 1 ms).
 pub const CASES: usize = 12;
@@ -159,7 +159,7 @@ impl Generator {
     }
 }
 
-use cedar_polynomials::{
+use verin_polynomials::{
     Monomial, MonomialOrder, MultivariateIntegerPolynomial, MultivariateRationalPolynomial,
 };
 

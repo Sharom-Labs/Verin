@@ -1,7 +1,7 @@
 //! `characteristic_polynomial`: `det(variable·I − matrix)` by Berkowitz,
 //! division-free (exact core for numbers-only matrices).
 
-use cedar_kernel::{Ctx, Error, Expr, Value};
+use verin_kernel::{Ctx, Error, Expr, Value};
 
 use super::{expression, matrix_argument, not_square, rational_expression, rational_matrix};
 use crate::exact;

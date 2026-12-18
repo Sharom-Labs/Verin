@@ -7,8 +7,8 @@
 //! otherwise branch is the unevaluated integral: the value is total and
 //! nothing in it is false.
 
-use cedar_kernel::{BuiltinFunction, Error, ErrorKind, Expr, Integer, NodeView, Rational};
-use cedar_polynomials::MultivariateIntegerPolynomial as Polynomial;
+use verin_kernel::{BuiltinFunction, Error, ErrorKind, Expr, Integer, NodeView, Rational};
+use verin_polynomials::MultivariateIntegerPolynomial as Polynomial;
 
 use crate::build::Builder;
 use crate::operation::{DEEPEST_CASE, Integrator};
@@ -50,7 +50,7 @@ pub(crate) fn split(
                 // for every `x`: no branch is needed (the generic value is
                 // undefined there too).
                 let special =
-                    match cedar_rewriting::substitute(ctx, integrand, &[(parameter, value)]) {
+                    match verin_rewriting::substitute(ctx, integrand, &[(parameter, value)]) {
                         Ok(special) => special,
                         Err(error) if matches!(error.kind, ErrorKind::Undefined { .. }) => {
                             continue;
@@ -86,7 +86,7 @@ pub(crate) fn split(
 /// variables and a linear polynomial is its own, without factoring.
 fn irreducible_factors(
     c: &Polynomial,
-    ctx: &cedar_kernel::Ctx<'_>,
+    ctx: &verin_kernel::Ctx<'_>,
 ) -> Result<Vec<Polynomial>, Error> {
     let count = c.variable_count();
     if let [(monomial, _)] = c.terms() {

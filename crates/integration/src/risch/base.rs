@@ -2,8 +2,8 @@
 //! Convert to dense polynomials only for Euclidean algorithms in x.
 use super::*;
 use crate::{field::RationalField, polynomial::Pair};
-use cedar_kernel::Rational;
-use cedar_polynomials::MultivariateIntegerPolynomial;
+use verin_kernel::Rational;
+use verin_polynomials::MultivariateIntegerPolynomial;
 
 fn dense(k: &RationalField<'_, '_>, p: &MultivariateIntegerPolynomial) -> Polynomial<Rational> {
     let mut v = Vec::new();

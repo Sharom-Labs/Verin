@@ -7,7 +7,7 @@
 //! a guard unless the result's denominator still excludes its zeros.
 //! `cancel((x**2 - 1)/(x - 1))` is `x + 1  (x ≠ 1)`.
 
-use cedar_kernel::{BuiltinFunction, Ctx, Error, Expr, Integer, Rational, Value};
+use verin_kernel::{BuiltinFunction, Ctx, Error, Expr, Integer, Rational, Value};
 
 use super::{one_expression, split_guards, with_guards};
 use crate::convert::{Fraction, Generators, Mode, product, to_expression, to_fraction};

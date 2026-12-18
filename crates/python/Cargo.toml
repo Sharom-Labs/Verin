@@ -1,5 +1,5 @@
 [package]
-name = "cedar-python"
+name = "verin-python"
 version.workspace = true
 edition.workspace = true
 license.workspace = true
@@ -7,14 +7,14 @@ publish = false
 
 # Tests live in tests/ (one binary per crate); no unit-test target.
 [lib]
-name = "_cedar"
+name = "_verin"
 crate-type = ["cdylib"]
 test = false
 
 [dependencies]
-cedar.workspace = true
-cedar-storage.workspace = true
-cedar-units.workspace = true
+verin.workspace = true
+verin-storage.workspace = true
+verin-units.workspace = true
 pyo3 = { version = "0.30", features = ["abi3-py311"] }
 
 [lints]

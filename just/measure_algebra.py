@@ -6,9 +6,9 @@
 `proc_pid_rusage`), in a fresh process per sample after a warm-up on small
 inputs, median of the samples.
 
-    python measure_algebra.py cedar|symrs [samples]
+    python measure_algebra.py verin|symrs [samples]
 
-Run Cedar from a release build with `CEDAR_CACHE=off`; run symrs with its own
+Run Verin from a release build with `VERIN_CACHE=off`; run symrs with its own
 interpreter. Only the operation call is counted: building the input is not.
 """
 
@@ -66,8 +66,8 @@ def instructions() -> int:
 
 
 def one(library: str, name: str) -> int:
-    if library == "cedar":
-        from cedar import Symbol, gcd
+    if library == "verin":
+        from verin import Symbol, gcd
     else:
         from symrs import Symbol, gcd
     x, y, z = Symbol("x"), Symbol("y"), Symbol("z")

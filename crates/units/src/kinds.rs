@@ -7,7 +7,7 @@
 //! negative. Kinds that share a dimension (frequency and activity, absorbed
 //! and equivalent dose) are told apart by their group.
 
-use cedar_kernel::{Error, ErrorKind};
+use verin_kernel::{Error, ErrorKind};
 
 use crate::catalogue::{Entry, Group};
 use crate::dimension::Dimension;

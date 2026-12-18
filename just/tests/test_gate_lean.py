@@ -26,7 +26,7 @@ class LeanRequirement(unittest.TestCase):
             shutil.copyfile(DRIVER / module, root / "just" / module)
         self.write_driver(build_step=True)
         (root / "lean").mkdir()
-        (root / "lean" / "Cedar.lean").write_text("-- library\n", encoding="utf-8")
+        (root / "lean" / "Verin.lean").write_text("-- library\n", encoding="utf-8")
         (root / "readme.txt").write_text("Documentation\n", encoding="utf-8")
         self.git("add", ".")
         self.git("commit", "-qm", "Base")
@@ -42,7 +42,7 @@ class LeanRequirement(unittest.TestCase):
         self.assertEqual(self.steps(), ["check"])
 
     def test_a_lean_change_fails_without_the_lean_build(self):
-        self.commit("lean/Cedar.lean", "theorem t : True := sorry\n")
+        self.commit("lean/Verin.lean", "theorem t : True := sorry\n")
         result = self.gate()
         self.assertNotEqual(result.returncode, 0)
         self.assertIn("--lean-build", result.stdout)
@@ -50,7 +50,7 @@ class LeanRequirement(unittest.TestCase):
         self.assertEqual(self.steps(), ["lean-preflight"])  # before any other step
 
     def test_a_lean_change_passes_with_the_lean_build_of_the_gated_commit(self):
-        self.commit("lean/Cedar.lean", "theorem t : True := trivial\n")
+        self.commit("lean/Verin.lean", "theorem t : True := trivial\n")
         result = self.gate("--lean-build", str(self.lean_dir))
         self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
         self.assertEqual(self.steps(), ["check", "lean-build"])
@@ -62,7 +62,7 @@ class LeanRequirement(unittest.TestCase):
         # A gate whose steps lost the Lean build still fails when lean/ changed.
         self.write_driver(build_step=False)
         self.git("commit", "-qam", "Drop the build step")
-        self.commit("lean/Cedar.lean", "theorem t : True := trivial\n")
+        self.commit("lean/Verin.lean", "theorem t : True := trivial\n")
         result = self.gate("--lean-build", str(self.lean_dir))
         self.assertNotEqual(result.returncode, 0)
         self.assertEqual(self.last()["failed"], "lean-build")
@@ -75,7 +75,7 @@ class LeanRequirement(unittest.TestCase):
         self.assertEqual(self.last()["failed"], "lean-preflight")
 
     def test_a_dirty_build_directory_is_refused(self):
-        self.commit("lean/Cedar.lean", "theorem t : True := trivial\n")
+        self.commit("lean/Verin.lean", "theorem t : True := trivial\n")
         before = self.git("-C", str(self.other), "rev-parse", "HEAD")
         stray = self.lean_dir / "Stray.lean"
         stray.write_text("axiom bad : False\n", encoding="utf-8")
@@ -86,24 +86,24 @@ class LeanRequirement(unittest.TestCase):
         # Nothing was checked out over the stray file.
         self.assertEqual(self.git("-C", str(self.other), "rev-parse", "HEAD"), before)
         stray.unlink()
-        (self.lean_dir / "Cedar.lean").write_text("-- edited\n", encoding="utf-8")
+        (self.lean_dir / "Verin.lean").write_text("-- edited\n", encoding="utf-8")
         self.assertNotEqual(self.gate("--lean-build", str(self.lean_dir)).returncode, 0)
 
     def test_lake_build_outputs_do_not_make_the_directory_dirty(self):
-        self.commit("lean/Cedar.lean", "theorem t : True := trivial\n")
+        self.commit("lean/Verin.lean", "theorem t : True := trivial\n")
         (self.lean_dir / ".lake" / "build").mkdir(parents=True)
-        (self.lean_dir / ".lake" / "build" / "Cedar.olean").write_bytes(b"built")
+        (self.lean_dir / ".lake" / "build" / "Verin.olean").write_bytes(b"built")
         result = self.gate("--lean-build", str(self.lean_dir))
         self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
 
     def test_the_build_directory_must_be_a_checkouts_lean_folder(self):
-        self.commit("lean/Cedar.lean", "theorem t : True := trivial\n")
+        self.commit("lean/Verin.lean", "theorem t : True := trivial\n")
         result = self.gate("--lean-build", str(self.other))
         self.assertNotEqual(result.returncode, 0)
         self.assertIn("not the `lean/` folder", result.stdout)
 
     def test_a_landing_with_lean_changes_needs_the_lean_build(self):
-        self.commit("lean/Cedar.lean", "theorem t : True := trivial\n")
+        self.commit("lean/Verin.lean", "theorem t : True := trivial\n")
         self.git("switch", "-q", "main")
         before = self.git("rev-parse", "HEAD")
         result = self.gate("--merge", "candidate")

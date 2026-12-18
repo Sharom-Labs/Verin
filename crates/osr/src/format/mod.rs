@@ -3,8 +3,8 @@
 //! OSR v1 is a pilot (`1.0.0-alpha.1`); when its format changes, this
 //! module changes and nothing else does. Readers check what the schema
 //! states (`json`, `openmath`, `ruleset`) and the consumer rules of
-//! V1-C-001; the compact form (`compact`) is Cedar's own lossless
-//! notation for the fields Cedar uses, written by `just osr-import` for
+//! V1-C-001; the compact form (`compact`) is Verin's own lossless
+//! notation for the fields Verin uses, written by `just osr-import` for
 //! the pinned rule data.
 
 pub mod compact;

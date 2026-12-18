@@ -16,7 +16,7 @@ mod rust;
 use std::collections::BTreeSet;
 use std::path::{Path, PathBuf};
 
-use cedar_declarations::{Area, Operation, Problem, validate};
+use verin_declarations::{Area, Operation, Problem, validate};
 
 pub use files::{GENERATED_DIRECTORIES, Mode, OutputFile, Report, synchronize};
 
@@ -90,7 +90,7 @@ pub fn default_root() -> PathBuf {
     Path::new(env!("CARGO_MANIFEST_DIR")).join("..").join("..")
 }
 
-/// The command line: `cedar-generate [--check] [--root <path>]`. Returns the
+/// The command line: `verin-generate [--check] [--root <path>]`. Returns the
 /// process exit code.
 pub fn run(arguments: &[String], operations: &[&Operation]) -> u8 {
     let mut mode = Mode::Write;
@@ -102,12 +102,12 @@ pub fn run(arguments: &[String], operations: &[&Operation]) -> u8 {
             "--root" => match arguments.next() {
                 Some(path) => root = PathBuf::from(path),
                 None => {
-                    eprintln!("cedar-generate: `--root` needs a path");
+                    eprintln!("verin-generate: `--root` needs a path");
                     return 2;
                 }
             },
             "--help" => {
-                println!("usage: cedar-generate [--check] [--root <path>]");
+                println!("usage: verin-generate [--check] [--root <path>]");
                 println!("  --check   change nothing; fail if any generated file is out of date");
                 println!(
                     "  --root    the repository root (default: the one this tool was built from)"
@@ -116,7 +116,7 @@ pub fn run(arguments: &[String], operations: &[&Operation]) -> u8 {
             }
             other => {
                 eprintln!(
-                    "cedar-generate: unknown argument `{other}`; the arguments are `--check`, `--root <path>`, and `--help`"
+                    "verin-generate: unknown argument `{other}`; the arguments are `--check`, `--root <path>`, and `--help`"
                 );
                 return 2;
             }
@@ -126,7 +126,7 @@ pub fn run(arguments: &[String], operations: &[&Operation]) -> u8 {
         Ok(files) => files,
         Err(problems) => {
             for problem in problems {
-                eprintln!("cedar-generate: invalid declaration {problem}");
+                eprintln!("verin-generate: invalid declaration {problem}");
             }
             return 1;
         }
@@ -134,7 +134,7 @@ pub fn run(arguments: &[String], operations: &[&Operation]) -> u8 {
     let report = match synchronize(&root, &files, mode) {
         Ok(report) => report,
         Err(error) => {
-            eprintln!("cedar-generate: {error}");
+            eprintln!("verin-generate: {error}");
             return 1;
         }
     };
@@ -148,7 +148,7 @@ pub fn run(arguments: &[String], operations: &[&Operation]) -> u8 {
                 eprintln!("stale: {path}");
             }
             eprintln!(
-                "cedar-generate: generated files differ from the declarations; run `just generate`"
+                "verin-generate: generated files differ from the declarations; run `just generate`"
             );
             1
         }
@@ -160,7 +160,7 @@ pub fn run(arguments: &[String], operations: &[&Operation]) -> u8 {
                 println!("removed {path}");
             }
             println!(
-                "cedar-generate: {} written, {} removed, {} unchanged",
+                "verin-generate: {} written, {} removed, {} unchanged",
                 report.changed.len(),
                 report.stale.len(),
                 report.unchanged

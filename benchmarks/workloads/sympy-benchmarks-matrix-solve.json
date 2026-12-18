@@ -16,7 +16,7 @@
     "language": "rust",
     "function": "matrix_solve::rank_3_0"
    },
-   "translation": "rank(); Cedar's rank is the rank over the field of the entries (generic rank for symbolic entries). The matrix is built in setup, as the original builds it in setup; its symbol positions are the original's (filtered by row and column at most n, as written there).",
+   "translation": "rank(); Verin's rank is the rank over the field of the entries (generic rank for symbolic entries). The matrix is built in setup, as the original builds it in setup; its symbol positions are the original's (filtered by row and column at most n, as written there).",
    "expected": {
     "text": "3"
    },
@@ -47,7 +47,7 @@
     "language": "rust",
     "function": "matrix_solve::row_reduce_3_0"
    },
-   "translation": "rref() returns the reduced form and its pivots; Cedar computes row_reduce and pivot_columns, guarded by its symbolic pivots. The matrix is built in setup, as the original builds it in setup; its symbol positions are the original's (filtered by row and column at most n, as written there).",
+   "translation": "rref() returns the reduced form and its pivots; Verin computes row_reduce and pivot_columns, guarded by its symbolic pivots. The matrix is built in setup, as the original builds it in setup; its symbol positions are the original's (filtered by row and column at most n, as written there).",
    "expected": {
     "text": "matrix((1, 0, 0), (0, 1, 0), (0, 0, 1)); pivots 0, 1, 2"
    },
@@ -78,7 +78,7 @@
     "language": "rust",
     "function": "matrix_solve::determinant_3_0"
    },
-   "translation": "det() (SymPy's default method); the method is not an option in Cedar: determinant uses Bareiss over the integers or over polynomials, expanded. The matrix is built in setup, as the original builds it in setup; its symbol positions are the original's (filtered by row and column at most n, as written there).",
+   "translation": "det() (SymPy's default method); the method is not an option in Verin: determinant uses Bareiss over the integers or over polynomials, expanded. The matrix is built in setup, as the original builds it in setup; its symbol positions are the original's (filtered by row and column at most n, as written there).",
    "expected": {
     "text": "12"
    },
@@ -109,7 +109,7 @@
     "language": "rust",
     "function": "matrix_solve::determinant_3_0"
    },
-   "translation": "det(method='bareiss'); the method is not an option in Cedar: determinant uses Bareiss over the integers or over polynomials, expanded. The matrix is built in setup, as the original builds it in setup; its symbol positions are the original's (filtered by row and column at most n, as written there).",
+   "translation": "det(method='bareiss'); the method is not an option in Verin: determinant uses Bareiss over the integers or over polynomials, expanded. The matrix is built in setup, as the original builds it in setup; its symbol positions are the original's (filtered by row and column at most n, as written there).",
    "expected": {
     "text": "12"
    },
@@ -140,7 +140,7 @@
     "language": "rust",
     "function": "matrix_solve::determinant_3_0"
    },
-   "translation": "det(method='berkowitz'); the method is not an option in Cedar: determinant uses Bareiss over the integers or over polynomials, expanded. The matrix is built in setup, as the original builds it in setup; its symbol positions are the original's (filtered by row and column at most n, as written there).",
+   "translation": "det(method='berkowitz'); the method is not an option in Verin: determinant uses Bareiss over the integers or over polynomials, expanded. The matrix is built in setup, as the original builds it in setup; its symbol positions are the original's (filtered by row and column at most n, as written there).",
    "expected": {
     "text": "12"
    },
@@ -171,7 +171,7 @@
     "language": "rust",
     "function": "matrix_solve::rank_3_2"
    },
-   "translation": "rank(); Cedar's rank is the rank over the field of the entries (generic rank for symbolic entries). The matrix is built in setup, as the original builds it in setup; its symbol positions are the original's (filtered by row and column at most n, as written there).",
+   "translation": "rank(); Verin's rank is the rank over the field of the entries (generic rank for symbolic entries). The matrix is built in setup, as the original builds it in setup; its symbol positions are the original's (filtered by row and column at most n, as written there).",
    "expected": {
     "text": "3"
    },
@@ -202,7 +202,7 @@
     "language": "rust",
     "function": "matrix_solve::row_reduce_3_2"
    },
-   "translation": "rref() returns the reduced form and its pivots; Cedar computes row_reduce and pivot_columns, guarded by its symbolic pivots. The matrix is built in setup, as the original builds it in setup; its symbol positions are the original's (filtered by row and column at most n, as written there).",
+   "translation": "rref() returns the reduced form and its pivots; Verin computes row_reduce and pivot_columns, guarded by its symbolic pivots. The matrix is built in setup, as the original builds it in setup; its symbol positions are the original's (filtered by row and column at most n, as written there).",
    "expected": {
     "text": "matrix((1, 0, 0), (0, 1, 0), (0, 0, 1))  (9\u00b7x\u00b2 - 107\u00b7x + 570 \u2260 0); pivots 0, 1, 2"
    },
@@ -233,7 +233,7 @@
     "language": "rust",
     "function": "matrix_solve::determinant_3_2"
    },
-   "translation": "det() (SymPy's default method); the method is not an option in Cedar: determinant uses Bareiss over the integers or over polynomials, expanded. The matrix is built in setup, as the original builds it in setup; its symbol positions are the original's (filtered by row and column at most n, as written there).",
+   "translation": "det() (SymPy's default method); the method is not an option in Verin: determinant uses Bareiss over the integers or over polynomials, expanded. The matrix is built in setup, as the original builds it in setup; its symbol positions are the original's (filtered by row and column at most n, as written there).",
    "expected": {
     "text": "9\u00b7x\u00b2 - 107\u00b7x + 570"
    },
@@ -264,7 +264,7 @@
     "language": "rust",
     "function": "matrix_solve::determinant_3_2"
    },
-   "translation": "det(method='bareiss'); the method is not an option in Cedar: determinant uses Bareiss over the integers or over polynomials, expanded. The matrix is built in setup, as the original builds it in setup; its symbol positions are the original's (filtered by row and column at most n, as written there).",
+   "translation": "det(method='bareiss'); the method is not an option in Verin: determinant uses Bareiss over the integers or over polynomials, expanded. The matrix is built in setup, as the original builds it in setup; its symbol positions are the original's (filtered by row and column at most n, as written there).",
    "expected": {
     "text": "9\u00b7x\u00b2 - 107\u00b7x + 570"
    },
@@ -295,7 +295,7 @@
     "language": "rust",
     "function": "matrix_solve::determinant_3_2"
    },
-   "translation": "det(method='berkowitz'); the method is not an option in Cedar: determinant uses Bareiss over the integers or over polynomials, expanded. The matrix is built in setup, as the original builds it in setup; its symbol positions are the original's (filtered by row and column at most n, as written there).",
+   "translation": "det(method='berkowitz'); the method is not an option in Verin: determinant uses Bareiss over the integers or over polynomials, expanded. The matrix is built in setup, as the original builds it in setup; its symbol positions are the original's (filtered by row and column at most n, as written there).",
    "expected": {
     "text": "9\u00b7x\u00b2 - 107\u00b7x + 570"
    },
@@ -326,7 +326,7 @@
     "language": "rust",
     "function": "matrix_solve::rank_3_5"
    },
-   "translation": "rank(); Cedar's rank is the rank over the field of the entries (generic rank for symbolic entries). The matrix is built in setup, as the original builds it in setup; its symbol positions are the original's (filtered by row and column at most n, as written there).",
+   "translation": "rank(); Verin's rank is the rank over the field of the entries (generic rank for symbolic entries). The matrix is built in setup, as the original builds it in setup; its symbol positions are the original's (filtered by row and column at most n, as written there).",
    "expected": {
     "text": "3"
    },
@@ -357,7 +357,7 @@
     "language": "rust",
     "function": "matrix_solve::row_reduce_3_5"
    },
-   "translation": "rref() returns the reduced form and its pivots; Cedar computes row_reduce and pivot_columns, guarded by its symbolic pivots. The matrix is built in setup, as the original builds it in setup; its symbol positions are the original's (filtered by row and column at most n, as written there).",
+   "translation": "rref() returns the reduced form and its pivots; Verin computes row_reduce and pivot_columns, guarded by its symbolic pivots. The matrix is built in setup, as the original builds it in setup; its symbol positions are the original's (filtered by row and column at most n, as written there).",
    "expected": {
     "text": "matrix((1, 0, 0), (0, 1, 0), (0, 0, 1))  (x\u00b2 + 63\u00b7x - 330 \u2260 0); pivots 0, 1, 2"
    },
@@ -388,7 +388,7 @@
     "language": "rust",
     "function": "matrix_solve::determinant_3_5"
    },
-   "translation": "det() (SymPy's default method); the method is not an option in Cedar: determinant uses Bareiss over the integers or over polynomials, expanded. The matrix is built in setup, as the original builds it in setup; its symbol positions are the original's (filtered by row and column at most n, as written there).",
+   "translation": "det() (SymPy's default method); the method is not an option in Verin: determinant uses Bareiss over the integers or over polynomials, expanded. The matrix is built in setup, as the original builds it in setup; its symbol positions are the original's (filtered by row and column at most n, as written there).",
    "expected": {
     "text": "x\u00b2 + 63\u00b7x - 330"
    },
@@ -419,7 +419,7 @@
     "language": "rust",
     "function": "matrix_solve::determinant_3_5"
    },
-   "translation": "det(method='bareiss'); the method is not an option in Cedar: determinant uses Bareiss over the integers or over polynomials, expanded. The matrix is built in setup, as the original builds it in setup; its symbol positions are the original's (filtered by row and column at most n, as written there).",
+   "translation": "det(method='bareiss'); the method is not an option in Verin: determinant uses Bareiss over the integers or over polynomials, expanded. The matrix is built in setup, as the original builds it in setup; its symbol positions are the original's (filtered by row and column at most n, as written there).",
    "expected": {
     "text": "x\u00b2 + 63\u00b7x - 330"
    },
@@ -450,7 +450,7 @@
     "language": "rust",
     "function": "matrix_solve::determinant_3_5"
    },
-   "translation": "det(method='berkowitz'); the method is not an option in Cedar: determinant uses Bareiss over the integers or over polynomials, expanded. The matrix is built in setup, as the original builds it in setup; its symbol positions are the original's (filtered by row and column at most n, as written there).",
+   "translation": "det(method='berkowitz'); the method is not an option in Verin: determinant uses Bareiss over the integers or over polynomials, expanded. The matrix is built in setup, as the original builds it in setup; its symbol positions are the original's (filtered by row and column at most n, as written there).",
    "expected": {
     "text": "x\u00b2 + 63\u00b7x - 330"
    },
@@ -481,7 +481,7 @@
     "language": "rust",
     "function": "matrix_solve::rank_4_0"
    },
-   "translation": "rank(); Cedar's rank is the rank over the field of the entries (generic rank for symbolic entries). The matrix is built in setup, as the original builds it in setup; its symbol positions are the original's (filtered by row and column at most n, as written there).",
+   "translation": "rank(); Verin's rank is the rank over the field of the entries (generic rank for symbolic entries). The matrix is built in setup, as the original builds it in setup; its symbol positions are the original's (filtered by row and column at most n, as written there).",
    "expected": {
     "text": "4"
    },
@@ -512,7 +512,7 @@
     "language": "rust",
     "function": "matrix_solve::row_reduce_4_0"
    },
-   "translation": "rref() returns the reduced form and its pivots; Cedar computes row_reduce and pivot_columns, guarded by its symbolic pivots. The matrix is built in setup, as the original builds it in setup; its symbol positions are the original's (filtered by row and column at most n, as written there).",
+   "translation": "rref() returns the reduced form and its pivots; Verin computes row_reduce and pivot_columns, guarded by its symbolic pivots. The matrix is built in setup, as the original builds it in setup; its symbol positions are the original's (filtered by row and column at most n, as written there).",
    "expected": {
     "text": "matrix((1, 0, 0, 0), (0, 1, 0, 0), (0, 0, 1, 0), (0, 0, 0, 1)); pivots 0, 1, 2, 3"
    },
@@ -543,7 +543,7 @@
     "language": "rust",
     "function": "matrix_solve::determinant_4_0"
    },
-   "translation": "det() (SymPy's default method); the method is not an option in Cedar: determinant uses Bareiss over the integers or over polynomials, expanded. The matrix is built in setup, as the original builds it in setup; its symbol positions are the original's (filtered by row and column at most n, as written there).",
+   "translation": "det() (SymPy's default method); the method is not an option in Verin: determinant uses Bareiss over the integers or over polynomials, expanded. The matrix is built in setup, as the original builds it in setup; its symbol positions are the original's (filtered by row and column at most n, as written there).",
    "expected": {
     "text": "3976"
    },
@@ -574,7 +574,7 @@
     "language": "rust",
     "function": "matrix_solve::determinant_4_0"
    },
-   "translation": "det(method='bareiss'); the method is not an option in Cedar: determinant uses Bareiss over the integers or over polynomials, expanded. The matrix is built in setup, as the original builds it in setup; its symbol positions are the original's (filtered by row and column at most n, as written there).",
+   "translation": "det(method='bareiss'); the method is not an option in Verin: determinant uses Bareiss over the integers or over polynomials, expanded. The matrix is built in setup, as the original builds it in setup; its symbol positions are the original's (filtered by row and column at most n, as written there).",
    "expected": {
     "text": "3976"
    },
@@ -605,7 +605,7 @@
     "language": "rust",
     "function": "matrix_solve::determinant_4_0"
    },
-   "translation": "det(method='berkowitz'); the method is not an option in Cedar: determinant uses Bareiss over the integers or over polynomials, expanded. The matrix is built in setup, as the original builds it in setup; its symbol positions are the original's (filtered by row and column at most n, as written there).",
+   "translation": "det(method='berkowitz'); the method is not an option in Verin: determinant uses Bareiss over the integers or over polynomials, expanded. The matrix is built in setup, as the original builds it in setup; its symbol positions are the original's (filtered by row and column at most n, as written there).",
    "expected": {
     "text": "3976"
    },
@@ -636,7 +636,7 @@
     "language": "rust",
     "function": "matrix_solve::rank_4_2"
    },
-   "translation": "rank(); Cedar's rank is the rank over the field of the entries (generic rank for symbolic entries). The matrix is built in setup, as the original builds it in setup; its symbol positions are the original's (filtered by row and column at most n, as written there).",
+   "translation": "rank(); Verin's rank is the rank over the field of the entries (generic rank for symbolic entries). The matrix is built in setup, as the original builds it in setup; its symbol positions are the original's (filtered by row and column at most n, as written there).",
    "expected": {
     "text": "4"
    },
@@ -667,7 +667,7 @@
     "language": "rust",
     "function": "matrix_solve::row_reduce_4_2"
    },
-   "translation": "rref() returns the reduced form and its pivots; Cedar computes row_reduce and pivot_columns, guarded by its symbolic pivots. The matrix is built in setup, as the original builds it in setup; its symbol positions are the original's (filtered by row and column at most n, as written there).",
+   "translation": "rref() returns the reduced form and its pivots; Verin computes row_reduce and pivot_columns, guarded by its symbolic pivots. The matrix is built in setup, as the original builds it in setup; its symbol positions are the original's (filtered by row and column at most n, as written there).",
    "expected": {
     "text": "matrix((1, 0, 0, 0), (0, 1, 0, 0), (0, 0, 1, 0), (0, 0, 0, 1))  (7\u00b7x\u00b2 - 338\u00b7x + 5695 \u2260 0); pivots 0, 1, 2, 3"
    },
@@ -698,7 +698,7 @@
     "language": "rust",
     "function": "matrix_solve::determinant_4_2"
    },
-   "translation": "det() (SymPy's default method); the method is not an option in Cedar: determinant uses Bareiss over the integers or over polynomials, expanded. The matrix is built in setup, as the original builds it in setup; its symbol positions are the original's (filtered by row and column at most n, as written there).",
+   "translation": "det() (SymPy's default method); the method is not an option in Verin: determinant uses Bareiss over the integers or over polynomials, expanded. The matrix is built in setup, as the original builds it in setup; its symbol positions are the original's (filtered by row and column at most n, as written there).",
    "expected": {
     "text": "7\u00b7x\u00b2 - 338\u00b7x + 5695"
    },
@@ -729,7 +729,7 @@
     "language": "rust",
     "function": "matrix_solve::determinant_4_2"
    },
-   "translation": "det(method='bareiss'); the method is not an option in Cedar: determinant uses Bareiss over the integers or over polynomials, expanded. The matrix is built in setup, as the original builds it in setup; its symbol positions are the original's (filtered by row and column at most n, as written there).",
+   "translation": "det(method='bareiss'); the method is not an option in Verin: determinant uses Bareiss over the integers or over polynomials, expanded. The matrix is built in setup, as the original builds it in setup; its symbol positions are the original's (filtered by row and column at most n, as written there).",
    "expected": {
     "text": "7\u00b7x\u00b2 - 338\u00b7x + 5695"
    },
@@ -760,7 +760,7 @@
     "language": "rust",
     "function": "matrix_solve::determinant_4_2"
    },
-   "translation": "det(method='berkowitz'); the method is not an option in Cedar: determinant uses Bareiss over the integers or over polynomials, expanded. The matrix is built in setup, as the original builds it in setup; its symbol positions are the original's (filtered by row and column at most n, as written there).",
+   "translation": "det(method='berkowitz'); the method is not an option in Verin: determinant uses Bareiss over the integers or over polynomials, expanded. The matrix is built in setup, as the original builds it in setup; its symbol positions are the original's (filtered by row and column at most n, as written there).",
    "expected": {
     "text": "7\u00b7x\u00b2 - 338\u00b7x + 5695"
    },
@@ -791,7 +791,7 @@
     "language": "rust",
     "function": "matrix_solve::rank_4_5"
    },
-   "translation": "rank(); Cedar's rank is the rank over the field of the entries (generic rank for symbolic entries). The matrix is built in setup, as the original builds it in setup; its symbol positions are the original's (filtered by row and column at most n, as written there).",
+   "translation": "rank(); Verin's rank is the rank over the field of the entries (generic rank for symbolic entries). The matrix is built in setup, as the original builds it in setup; its symbol positions are the original's (filtered by row and column at most n, as written there).",
    "expected": {
     "text": "4"
    },
@@ -822,7 +822,7 @@
     "language": "rust",
     "function": "matrix_solve::row_reduce_4_5"
    },
-   "translation": "rref() returns the reduced form and its pivots; Cedar computes row_reduce and pivot_columns, guarded by its symbolic pivots. The matrix is built in setup, as the original builds it in setup; its symbol positions are the original's (filtered by row and column at most n, as written there).",
+   "translation": "rref() returns the reduced form and its pivots; Verin computes row_reduce and pivot_columns, guarded by its symbolic pivots. The matrix is built in setup, as the original builds it in setup; its symbol positions are the original's (filtered by row and column at most n, as written there).",
    "expected": {
     "text": "matrix((1, 0, 0, 0), (0, 1, 0, 0), (0, 0, 1, 0), (0, 0, 0, 1))  (9\u00b7x\u00b2 + 397\u00b7x - 605 \u2260 0); pivots 0, 1, 2, 3"
    },
@@ -853,7 +853,7 @@
     "language": "rust",
     "function": "matrix_solve::determinant_4_5"
    },
-   "translation": "det() (SymPy's default method); the method is not an option in Cedar: determinant uses Bareiss over the integers or over polynomials, expanded. The matrix is built in setup, as the original builds it in setup; its symbol positions are the original's (filtered by row and column at most n, as written there).",
+   "translation": "det() (SymPy's default method); the method is not an option in Verin: determinant uses Bareiss over the integers or over polynomials, expanded. The matrix is built in setup, as the original builds it in setup; its symbol positions are the original's (filtered by row and column at most n, as written there).",
    "expected": {
     "text": "9\u00b7x\u00b2 + 397\u00b7x - 605"
    },
@@ -884,7 +884,7 @@
     "language": "rust",
     "function": "matrix_solve::determinant_4_5"
    },
-   "translation": "det(method='bareiss'); the method is not an option in Cedar: determinant uses Bareiss over the integers or over polynomials, expanded. The matrix is built in setup, as the original builds it in setup; its symbol positions are the original's (filtered by row and column at most n, as written there).",
+   "translation": "det(method='bareiss'); the method is not an option in Verin: determinant uses Bareiss over the integers or over polynomials, expanded. The matrix is built in setup, as the original builds it in setup; its symbol positions are the original's (filtered by row and column at most n, as written there).",
    "expected": {
     "text": "9\u00b7x\u00b2 + 397\u00b7x - 605"
    },
@@ -915,7 +915,7 @@
     "language": "rust",
     "function": "matrix_solve::determinant_4_5"
    },
-   "translation": "det(method='berkowitz'); the method is not an option in Cedar: determinant uses Bareiss over the integers or over polynomials, expanded. The matrix is built in setup, as the original builds it in setup; its symbol positions are the original's (filtered by row and column at most n, as written there).",
+   "translation": "det(method='berkowitz'); the method is not an option in Verin: determinant uses Bareiss over the integers or over polynomials, expanded. The matrix is built in setup, as the original builds it in setup; its symbol positions are the original's (filtered by row and column at most n, as written there).",
    "expected": {
     "text": "9\u00b7x\u00b2 + 397\u00b7x - 605"
    },
@@ -946,7 +946,7 @@
     "language": "rust",
     "function": "matrix_solve::rank_6_0"
    },
-   "translation": "rank(); Cedar's rank is the rank over the field of the entries (generic rank for symbolic entries). The matrix is built in setup, as the original builds it in setup; its symbol positions are the original's (filtered by row and column at most n, as written there).",
+   "translation": "rank(); Verin's rank is the rank over the field of the entries (generic rank for symbolic entries). The matrix is built in setup, as the original builds it in setup; its symbol positions are the original's (filtered by row and column at most n, as written there).",
    "expected": {
     "text": "6"
    },
@@ -977,7 +977,7 @@
     "language": "rust",
     "function": "matrix_solve::row_reduce_6_0"
    },
-   "translation": "rref() returns the reduced form and its pivots; Cedar computes row_reduce and pivot_columns, guarded by its symbolic pivots. The matrix is built in setup, as the original builds it in setup; its symbol positions are the original's (filtered by row and column at most n, as written there).",
+   "translation": "rref() returns the reduced form and its pivots; Verin computes row_reduce and pivot_columns, guarded by its symbolic pivots. The matrix is built in setup, as the original builds it in setup; its symbol positions are the original's (filtered by row and column at most n, as written there).",
    "expected": {
     "text": "matrix((1, 0, 0, 0, 0, 0), (0, 1, 0, 0, 0, 0), (0, 0, 1, 0, 0, 0), (0, 0, 0, 1, 0, 0), (0, 0, 0, 0, 1, 0), (0, 0, 0, 0, 0, 1)); pivots 0, 1, 2, 3, 4, 5"
    },
@@ -1008,7 +1008,7 @@
     "language": "rust",
     "function": "matrix_solve::determinant_6_0"
    },
-   "translation": "det() (SymPy's default method); the method is not an option in Cedar: determinant uses Bareiss over the integers or over polynomials, expanded. The matrix is built in setup, as the original builds it in setup; its symbol positions are the original's (filtered by row and column at most n, as written there).",
+   "translation": "det() (SymPy's default method); the method is not an option in Verin: determinant uses Bareiss over the integers or over polynomials, expanded. The matrix is built in setup, as the original builds it in setup; its symbol positions are the original's (filtered by row and column at most n, as written there).",
    "expected": {
     "text": "56560"
    },
@@ -1039,7 +1039,7 @@
     "language": "rust",
     "function": "matrix_solve::determinant_6_0"
    },
-   "translation": "det(method='bareiss'); the method is not an option in Cedar: determinant uses Bareiss over the integers or over polynomials, expanded. The matrix is built in setup, as the original builds it in setup; its symbol positions are the original's (filtered by row and column at most n, as written there).",
+   "translation": "det(method='bareiss'); the method is not an option in Verin: determinant uses Bareiss over the integers or over polynomials, expanded. The matrix is built in setup, as the original builds it in setup; its symbol positions are the original's (filtered by row and column at most n, as written there).",
    "expected": {
     "text": "56560"
    },
@@ -1070,7 +1070,7 @@
     "language": "rust",
     "function": "matrix_solve::determinant_6_0"
    },
-   "translation": "det(method='berkowitz'); the method is not an option in Cedar: determinant uses Bareiss over the integers or over polynomials, expanded. The matrix is built in setup, as the original builds it in setup; its symbol positions are the original's (filtered by row and column at most n, as written there).",
+   "translation": "det(method='berkowitz'); the method is not an option in Verin: determinant uses Bareiss over the integers or over polynomials, expanded. The matrix is built in setup, as the original builds it in setup; its symbol positions are the original's (filtered by row and column at most n, as written there).",
    "expected": {
     "text": "56560"
    },
@@ -1101,7 +1101,7 @@
     "language": "rust",
     "function": "matrix_solve::rank_6_2"
    },
-   "translation": "rank(); Cedar's rank is the rank over the field of the entries (generic rank for symbolic entries). The matrix is built in setup, as the original builds it in setup; its symbol positions are the original's (filtered by row and column at most n, as written there).",
+   "translation": "rank(); Verin's rank is the rank over the field of the entries (generic rank for symbolic entries). The matrix is built in setup, as the original builds it in setup; its symbol positions are the original's (filtered by row and column at most n, as written there).",
    "expected": {
     "text": "6"
    },
@@ -1132,7 +1132,7 @@
     "language": "rust",
     "function": "matrix_solve::row_reduce_6_2"
    },
-   "translation": "rref() returns the reduced form and its pivots; Cedar computes row_reduce and pivot_columns, guarded by its symbolic pivots. The matrix is built in setup, as the original builds it in setup; its symbol positions are the original's (filtered by row and column at most n, as written there).",
+   "translation": "rref() returns the reduced form and its pivots; Verin computes row_reduce and pivot_columns, guarded by its symbolic pivots. The matrix is built in setup, as the original builds it in setup; its symbol positions are the original's (filtered by row and column at most n, as written there).",
    "expected": {
     "text": "matrix((1, 0, 0, 0, 0, 0), (0, 1, 0, 0, 0, 0), (0, 0, 1, 0, 0, 0), (0, 0, 0, 1, 0, 0), (0, 0, 0, 0, 1, 0), (0, 0, 0, 0, 0, 1))  (181\u00b7x\u00b2 - 4958\u00b7x + 57049 \u2260 0); pivots 0, 1, 2, 3, 4, 5"
    },
@@ -1163,7 +1163,7 @@
     "language": "rust",
     "function": "matrix_solve::determinant_6_2"
    },
-   "translation": "det() (SymPy's default method); the method is not an option in Cedar: determinant uses Bareiss over the integers or over polynomials, expanded. The matrix is built in setup, as the original builds it in setup; its symbol positions are the original's (filtered by row and column at most n, as written there).",
+   "translation": "det() (SymPy's default method); the method is not an option in Verin: determinant uses Bareiss over the integers or over polynomials, expanded. The matrix is built in setup, as the original builds it in setup; its symbol positions are the original's (filtered by row and column at most n, as written there).",
    "expected": {
     "text": "181\u00b7x\u00b2 - 4958\u00b7x + 57049"
    },
@@ -1194,7 +1194,7 @@
     "language": "rust",
     "function": "matrix_solve::determinant_6_2"
    },
-   "translation": "det(method='bareiss'); the method is not an option in Cedar: determinant uses Bareiss over the integers or over polynomials, expanded. The matrix is built in setup, as the original builds it in setup; its symbol positions are the original's (filtered by row and column at most n, as written there).",
+   "translation": "det(method='bareiss'); the method is not an option in Verin: determinant uses Bareiss over the integers or over polynomials, expanded. The matrix is built in setup, as the original builds it in setup; its symbol positions are the original's (filtered by row and column at most n, as written there).",
    "expected": {
     "text": "181\u00b7x\u00b2 - 4958\u00b7x + 57049"
    },
@@ -1225,7 +1225,7 @@
     "language": "rust",
     "function": "matrix_solve::determinant_6_2"
    },
-   "translation": "det(method='berkowitz'); the method is not an option in Cedar: determinant uses Bareiss over the integers or over polynomials, expanded. The matrix is built in setup, as the original builds it in setup; its symbol positions are the original's (filtered by row and column at most n, as written there).",
+   "translation": "det(method='berkowitz'); the method is not an option in Verin: determinant uses Bareiss over the integers or over polynomials, expanded. The matrix is built in setup, as the original builds it in setup; its symbol positions are the original's (filtered by row and column at most n, as written there).",
    "expected": {
     "text": "181\u00b7x\u00b2 - 4958\u00b7x + 57049"
    },
@@ -1256,7 +1256,7 @@
     "language": "rust",
     "function": "matrix_solve::rank_6_5"
    },
-   "translation": "rank(); Cedar's rank is the rank over the field of the entries (generic rank for symbolic entries). The matrix is built in setup, as the original builds it in setup; its symbol positions are the original's (filtered by row and column at most n, as written there).",
+   "translation": "rank(); Verin's rank is the rank over the field of the entries (generic rank for symbolic entries). The matrix is built in setup, as the original builds it in setup; its symbol positions are the original's (filtered by row and column at most n, as written there).",
    "expected": {
     "text": "6"
    },
@@ -1287,7 +1287,7 @@
     "language": "rust",
     "function": "matrix_solve::row_reduce_6_5"
    },
-   "translation": "rref() returns the reduced form and its pivots; Cedar computes row_reduce and pivot_columns, guarded by its symbolic pivots. The matrix is built in setup, as the original builds it in setup; its symbol positions are the original's (filtered by row and column at most n, as written there).",
+   "translation": "rref() returns the reduced form and its pivots; Verin computes row_reduce and pivot_columns, guarded by its symbolic pivots. The matrix is built in setup, as the original builds it in setup; its symbol positions are the original's (filtered by row and column at most n, as written there).",
    "expected": {
     "fnv1a64": "ff99fe28d976bccf",
     "length": 201,
@@ -1320,7 +1320,7 @@
     "language": "rust",
     "function": "matrix_solve::determinant_6_5"
    },
-   "translation": "det() (SymPy's default method); the method is not an option in Cedar: determinant uses Bareiss over the integers or over polynomials, expanded. The matrix is built in setup, as the original builds it in setup; its symbol positions are the original's (filtered by row and column at most n, as written there).",
+   "translation": "det() (SymPy's default method); the method is not an option in Verin: determinant uses Bareiss over the integers or over polynomials, expanded. The matrix is built in setup, as the original builds it in setup; its symbol positions are the original's (filtered by row and column at most n, as written there).",
    "expected": {
     "text": "-233\u00b7x\u00b3 + 5434\u00b7x\u00b2 - 37119\u00b7x + 76102"
    },
@@ -1351,7 +1351,7 @@
     "language": "rust",
     "function": "matrix_solve::determinant_6_5"
    },
-   "translation": "det(method='bareiss'); the method is not an option in Cedar: determinant uses Bareiss over the integers or over polynomials, expanded. The matrix is built in setup, as the original builds it in setup; its symbol positions are the original's (filtered by row and column at most n, as written there).",
+   "translation": "det(method='bareiss'); the method is not an option in Verin: determinant uses Bareiss over the integers or over polynomials, expanded. The matrix is built in setup, as the original builds it in setup; its symbol positions are the original's (filtered by row and column at most n, as written there).",
    "expected": {
     "text": "-233\u00b7x\u00b3 + 5434\u00b7x\u00b2 - 37119\u00b7x + 76102"
    },
@@ -1382,7 +1382,7 @@
     "language": "rust",
     "function": "matrix_solve::determinant_6_5"
    },
-   "translation": "det(method='berkowitz'); the method is not an option in Cedar: determinant uses Bareiss over the integers or over polynomials, expanded. The matrix is built in setup, as the original builds it in setup; its symbol positions are the original's (filtered by row and column at most n, as written there).",
+   "translation": "det(method='berkowitz'); the method is not an option in Verin: determinant uses Bareiss over the integers or over polynomials, expanded. The matrix is built in setup, as the original builds it in setup; its symbol positions are the original's (filtered by row and column at most n, as written there).",
    "expected": {
     "text": "-233\u00b7x\u00b3 + 5434\u00b7x\u00b2 - 37119\u00b7x + 76102"
    },
@@ -1413,7 +1413,7 @@
     "language": "rust",
     "function": "matrix_solve::rank_10_0"
    },
-   "translation": "rank(); Cedar's rank is the rank over the field of the entries (generic rank for symbolic entries). The matrix is built in setup, as the original builds it in setup; its symbol positions are the original's (filtered by row and column at most n, as written there).",
+   "translation": "rank(); Verin's rank is the rank over the field of the entries (generic rank for symbolic entries). The matrix is built in setup, as the original builds it in setup; its symbol positions are the original's (filtered by row and column at most n, as written there).",
    "expected": {
     "text": "10"
    },
@@ -1444,7 +1444,7 @@
     "language": "rust",
     "function": "matrix_solve::row_reduce_10_0"
    },
-   "translation": "rref() returns the reduced form and its pivots; Cedar computes row_reduce and pivot_columns, guarded by its symbolic pivots. The matrix is built in setup, as the original builds it in setup; its symbol positions are the original's (filtered by row and column at most n, as written there).",
+   "translation": "rref() returns the reduced form and its pivots; Verin computes row_reduce and pivot_columns, guarded by its symbolic pivots. The matrix is built in setup, as the original builds it in setup; its symbol positions are the original's (filtered by row and column at most n, as written there).",
    "expected": {
     "fnv1a64": "29615144127319ce",
     "length": 363,
@@ -1477,7 +1477,7 @@
     "language": "rust",
     "function": "matrix_solve::determinant_10_0"
    },
-   "translation": "det() (SymPy's default method); the method is not an option in Cedar: determinant uses Bareiss over the integers or over polynomials, expanded. The matrix is built in setup, as the original builds it in setup; its symbol positions are the original's (filtered by row and column at most n, as written there).",
+   "translation": "det() (SymPy's default method); the method is not an option in Verin: determinant uses Bareiss over the integers or over polynomials, expanded. The matrix is built in setup, as the original builds it in setup; its symbol positions are the original's (filtered by row and column at most n, as written there).",
    "expected": {
     "text": "-605244978"
    },
@@ -1508,7 +1508,7 @@
     "language": "rust",
     "function": "matrix_solve::determinant_10_0"
    },
-   "translation": "det(method='bareiss'); the method is not an option in Cedar: determinant uses Bareiss over the integers or over polynomials, expanded. The matrix is built in setup, as the original builds it in setup; its symbol positions are the original's (filtered by row and column at most n, as written there).",
+   "translation": "det(method='bareiss'); the method is not an option in Verin: determinant uses Bareiss over the integers or over polynomials, expanded. The matrix is built in setup, as the original builds it in setup; its symbol positions are the original's (filtered by row and column at most n, as written there).",
    "expected": {
     "text": "-605244978"
    },
@@ -1539,7 +1539,7 @@
     "language": "rust",
     "function": "matrix_solve::determinant_10_0"
    },
-   "translation": "det(method='berkowitz'); the method is not an option in Cedar: determinant uses Bareiss over the integers or over polynomials, expanded. The matrix is built in setup, as the original builds it in setup; its symbol positions are the original's (filtered by row and column at most n, as written there).",
+   "translation": "det(method='berkowitz'); the method is not an option in Verin: determinant uses Bareiss over the integers or over polynomials, expanded. The matrix is built in setup, as the original builds it in setup; its symbol positions are the original's (filtered by row and column at most n, as written there).",
    "expected": {
     "text": "-605244978"
    },
@@ -1570,7 +1570,7 @@
     "language": "rust",
     "function": "matrix_solve::rank_10_2"
    },
-   "translation": "rank(); Cedar's rank is the rank over the field of the entries (generic rank for symbolic entries). The matrix is built in setup, as the original builds it in setup; its symbol positions are the original's (filtered by row and column at most n, as written there).",
+   "translation": "rank(); Verin's rank is the rank over the field of the entries (generic rank for symbolic entries). The matrix is built in setup, as the original builds it in setup; its symbol positions are the original's (filtered by row and column at most n, as written there).",
    "expected": {
     "text": "10"
    },
@@ -1601,7 +1601,7 @@
     "language": "rust",
     "function": "matrix_solve::row_reduce_10_2"
    },
-   "translation": "rref() returns the reduced form and its pivots; Cedar computes row_reduce and pivot_columns, guarded by its symbolic pivots. The matrix is built in setup, as the original builds it in setup; its symbol positions are the original's (filtered by row and column at most n, as written there).",
+   "translation": "rref() returns the reduced form and its pivots; Verin computes row_reduce and pivot_columns, guarded by its symbolic pivots. The matrix is built in setup, as the original builds it in setup; its symbol positions are the original's (filtered by row and column at most n, as written there).",
    "expected": {
     "fnv1a64": "4210f76b83c69c4d",
     "length": 414,
@@ -1634,7 +1634,7 @@
     "language": "rust",
     "function": "matrix_solve::determinant_10_2"
    },
-   "translation": "det() (SymPy's default method); the method is not an option in Cedar: determinant uses Bareiss over the integers or over polynomials, expanded. The matrix is built in setup, as the original builds it in setup; its symbol positions are the original's (filtered by row and column at most n, as written there).",
+   "translation": "det() (SymPy's default method); the method is not an option in Verin: determinant uses Bareiss over the integers or over polynomials, expanded. The matrix is built in setup, as the original builds it in setup; its symbol positions are the original's (filtered by row and column at most n, as written there).",
    "expected": {
     "text": "-8150103\u00b7x\u00b2 - 413463897\u00b7x + 2932954182"
    },
@@ -1665,7 +1665,7 @@
     "language": "rust",
     "function": "matrix_solve::determinant_10_2"
    },
-   "translation": "det(method='bareiss'); the method is not an option in Cedar: determinant uses Bareiss over the integers or over polynomials, expanded. The matrix is built in setup, as the original builds it in setup; its symbol positions are the original's (filtered by row and column at most n, as written there).",
+   "translation": "det(method='bareiss'); the method is not an option in Verin: determinant uses Bareiss over the integers or over polynomials, expanded. The matrix is built in setup, as the original builds it in setup; its symbol positions are the original's (filtered by row and column at most n, as written there).",
    "expected": {
     "text": "-8150103\u00b7x\u00b2 - 413463897\u00b7x + 2932954182"
    },
@@ -1696,7 +1696,7 @@
     "language": "rust",
     "function": "matrix_solve::determinant_10_2"
    },
-   "translation": "det(method='berkowitz'); the method is not an option in Cedar: determinant uses Bareiss over the integers or over polynomials, expanded. The matrix is built in setup, as the original builds it in setup; its symbol positions are the original's (filtered by row and column at most n, as written there).",
+   "translation": "det(method='berkowitz'); the method is not an option in Verin: determinant uses Bareiss over the integers or over polynomials, expanded. The matrix is built in setup, as the original builds it in setup; its symbol positions are the original's (filtered by row and column at most n, as written there).",
    "expected": {
     "text": "-8150103\u00b7x\u00b2 - 413463897\u00b7x + 2932954182"
    },
@@ -1727,7 +1727,7 @@
     "language": "rust",
     "function": "matrix_solve::rank_10_5"
    },
-   "translation": "rank(); Cedar's rank is the rank over the field of the entries (generic rank for symbolic entries). The matrix is built in setup, as the original builds it in setup; its symbol positions are the original's (filtered by row and column at most n, as written there).",
+   "translation": "rank(); Verin's rank is the rank over the field of the entries (generic rank for symbolic entries). The matrix is built in setup, as the original builds it in setup; its symbol positions are the original's (filtered by row and column at most n, as written there).",
    "expected": {
     "text": "10"
    },
@@ -1758,7 +1758,7 @@
     "language": "rust",
     "function": "matrix_solve::row_reduce_10_5"
    },
-   "translation": "rref() returns the reduced form and its pivots; Cedar computes row_reduce and pivot_columns, guarded by its symbolic pivots. The matrix is built in setup, as the original builds it in setup; its symbol positions are the original's (filtered by row and column at most n, as written there).",
+   "translation": "rref() returns the reduced form and its pivots; Verin computes row_reduce and pivot_columns, guarded by its symbolic pivots. The matrix is built in setup, as the original builds it in setup; its symbol positions are the original's (filtered by row and column at most n, as written there).",
    "expected": {
     "fnv1a64": "9e06abe5a6f633c7",
     "length": 440,
@@ -1791,7 +1791,7 @@
     "language": "rust",
     "function": "matrix_solve::determinant_10_5"
    },
-   "translation": "det() (SymPy's default method); the method is not an option in Cedar: determinant uses Bareiss over the integers or over polynomials, expanded. The matrix is built in setup, as the original builds it in setup; its symbol positions are the original's (filtered by row and column at most n, as written there).",
+   "translation": "det() (SymPy's default method); the method is not an option in Verin: determinant uses Bareiss over the integers or over polynomials, expanded. The matrix is built in setup, as the original builds it in setup; its symbol positions are the original's (filtered by row and column at most n, as written there).",
    "expected": {
     "text": "41739\u00b7x\u2074 + 191767\u00b7x\u00b3 - 13093544\u00b7x\u00b2 - 85490671\u00b7x + 840337925"
    },
@@ -1822,7 +1822,7 @@
     "language": "rust",
     "function": "matrix_solve::determinant_10_5"
    },
-   "translation": "det(method='bareiss'); the method is not an option in Cedar: determinant uses Bareiss over the integers or over polynomials, expanded. The matrix is built in setup, as the original builds it in setup; its symbol positions are the original's (filtered by row and column at most n, as written there).",
+   "translation": "det(method='bareiss'); the method is not an option in Verin: determinant uses Bareiss over the integers or over polynomials, expanded. The matrix is built in setup, as the original builds it in setup; its symbol positions are the original's (filtered by row and column at most n, as written there).",
    "expected": {
     "text": "41739\u00b7x\u2074 + 191767\u00b7x\u00b3 - 13093544\u00b7x\u00b2 - 85490671\u00b7x + 840337925"
    },
@@ -1853,7 +1853,7 @@
     "language": "rust",
     "function": "matrix_solve::determinant_10_5"
    },
-   "translation": "det(method='berkowitz'); the method is not an option in Cedar: determinant uses Bareiss over the integers or over polynomials, expanded. The matrix is built in setup, as the original builds it in setup; its symbol positions are the original's (filtered by row and column at most n, as written there).",
+   "translation": "det(method='berkowitz'); the method is not an option in Verin: determinant uses Bareiss over the integers or over polynomials, expanded. The matrix is built in setup, as the original builds it in setup; its symbol positions are the original's (filtered by row and column at most n, as written there).",
    "expected": {
     "text": "41739\u00b7x\u2074 + 191767\u00b7x\u00b3 - 13093544\u00b7x\u00b2 - 85490671\u00b7x + 840337925"
    },
@@ -2390,7 +2390,7 @@
     "language": "rust",
     "function": "matrix_solve::solve"
    },
-   "translation": "A.solve(b, method='GE'); the method is not an option in Cedar: linear_solve returns the unique solution, guarded by determinant != 0. The matrices are built in setup.",
+   "translation": "A.solve(b, method='GE'); the method is not an option in Verin: linear_solve returns the unique solution, guarded by determinant != 0. The matrices are built in setup.",
    "expected": {
     "fnv1a64": "efbbefa8ea05dea5",
     "length": 704,
@@ -2423,7 +2423,7 @@
     "language": "rust",
     "function": "matrix_solve::solve_symmetric"
    },
-   "translation": "A_sym.solve(b, method='GE'); the method is not an option in Cedar: linear_solve returns the unique solution, guarded by determinant != 0. The matrices are built in setup.",
+   "translation": "A_sym.solve(b, method='GE'); the method is not an option in Verin: linear_solve returns the unique solution, guarded by determinant != 0. The matrices are built in setup.",
    "expected": {
     "fnv1a64": "69555e4ba8bf4ecd",
     "length": 607,
@@ -2456,7 +2456,7 @@
     "language": "rust",
     "function": "matrix_solve::solve"
    },
-   "translation": "A.solve(b, method='LU'); the method is not an option in Cedar: linear_solve returns the unique solution, guarded by determinant != 0. The matrices are built in setup.",
+   "translation": "A.solve(b, method='LU'); the method is not an option in Verin: linear_solve returns the unique solution, guarded by determinant != 0. The matrices are built in setup.",
    "expected": {
     "fnv1a64": "efbbefa8ea05dea5",
     "length": 704,
@@ -2489,7 +2489,7 @@
     "language": "rust",
     "function": "matrix_solve::solve_symmetric"
    },
-   "translation": "A_sym.solve(b, method='LU'); the method is not an option in Cedar: linear_solve returns the unique solution, guarded by determinant != 0. The matrices are built in setup.",
+   "translation": "A_sym.solve(b, method='LU'); the method is not an option in Verin: linear_solve returns the unique solution, guarded by determinant != 0. The matrices are built in setup.",
    "expected": {
     "fnv1a64": "69555e4ba8bf4ecd",
     "length": 607,
@@ -2522,7 +2522,7 @@
     "language": "rust",
     "function": "matrix_solve::solve"
    },
-   "translation": "A.solve(b, method='ADJ'); the method is not an option in Cedar: linear_solve returns the unique solution, guarded by determinant != 0. The matrices are built in setup.",
+   "translation": "A.solve(b, method='ADJ'); the method is not an option in Verin: linear_solve returns the unique solution, guarded by determinant != 0. The matrices are built in setup.",
    "expected": {
     "fnv1a64": "efbbefa8ea05dea5",
     "length": 704,
@@ -2555,7 +2555,7 @@
     "language": "rust",
     "function": "matrix_solve::solve_symmetric"
    },
-   "translation": "A_sym.solve(b, method='ADJ'); the method is not an option in Cedar: linear_solve returns the unique solution, guarded by determinant != 0. The matrices are built in setup.",
+   "translation": "A_sym.solve(b, method='ADJ'); the method is not an option in Verin: linear_solve returns the unique solution, guarded by determinant != 0. The matrices are built in setup.",
    "expected": {
     "fnv1a64": "69555e4ba8bf4ecd",
     "length": 607,
@@ -2588,7 +2588,7 @@
     "language": "rust",
     "function": "matrix_solve::solve"
    },
-   "translation": "A.LUsolve(b): Cedar's linear_solve returns the unique solution, guarded by determinant != 0. The matrices are built in setup.",
+   "translation": "A.LUsolve(b): Verin's linear_solve returns the unique solution, guarded by determinant != 0. The matrices are built in setup.",
    "expected": {
     "fnv1a64": "efbbefa8ea05dea5",
     "length": 704,
@@ -2621,7 +2621,7 @@
     "language": "rust",
     "function": "matrix_solve::solve_symmetric"
    },
-   "translation": "A_sym.cholesky_solve(b) solves A_sym x = b (SymPy factors A_sym, or its normal equations when it is not Hermitian); Cedar's linear_solve returns the same unique solution, guarded by determinant != 0. The matrices are built in setup.",
+   "translation": "A_sym.cholesky_solve(b) solves A_sym x = b (SymPy factors A_sym, or its normal equations when it is not Hermitian); Verin's linear_solve returns the same unique solution, guarded by determinant != 0. The matrices are built in setup.",
    "expected": {
     "fnv1a64": "69555e4ba8bf4ecd",
     "length": 607,
@@ -2654,7 +2654,7 @@
     "language": "rust",
     "function": "matrix_solve::solve_symmetric"
    },
-   "translation": "A_sym.LDLsolve(b) solves A_sym x = b (SymPy factors A_sym, or its normal equations when it is not Hermitian); Cedar's linear_solve returns the same unique solution, guarded by determinant != 0. The matrices are built in setup.",
+   "translation": "A_sym.LDLsolve(b) solves A_sym x = b (SymPy factors A_sym, or its normal equations when it is not Hermitian); Verin's linear_solve returns the same unique solution, guarded by determinant != 0. The matrices are built in setup.",
    "expected": {
     "fnv1a64": "69555e4ba8bf4ecd",
     "length": 607,

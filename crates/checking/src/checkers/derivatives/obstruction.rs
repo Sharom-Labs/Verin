@@ -6,10 +6,10 @@
 //! nonzero correction to b has degree at least deg(p'd). This checker
 //! uses neither the integrator's field representation nor its solver.
 use super::super::polynomial::same_rational_function;
-use cedar_kernel::{
+use verin_kernel::{
     BuiltinFunction as B, Certificate, Ctx, Error, EvidenceLevel as Level, Expr, NodeView, Rational,
 };
-use cedar_polynomials::RationalPolynomial as Poly;
+use verin_polynomials::RationalPolynomial as Poly;
 
 pub(crate) const KIND: &str = "not_elementary";
 
@@ -41,7 +41,7 @@ fn polynomial(ctx: &Ctx<'_>, e: Expr) -> Result<Option<Poly>, Error> {
 }
 fn expression(ctx: &Ctx<'_>, x: Expr, p: &Poly) -> Result<Expr, Error> {
     if p.is_zero() {
-        return ctx.integer(cedar_kernel::Integer::ZERO);
+        return ctx.integer(verin_kernel::Integer::ZERO);
     }
     let mut terms = vec![];
     for (n, c) in p.coefficients().iter().enumerate() {
@@ -53,7 +53,7 @@ fn expression(ctx: &Ctx<'_>, x: Expr, p: &Poly) -> Result<Expr, Error> {
             terms.push(coefficient);
             continue;
         }
-        let power = ctx.power(x, ctx.integer(cedar_kernel::Integer::from_i64(n as i64))?)?;
+        let power = ctx.power(x, ctx.integer(verin_kernel::Integer::from_i64(n as i64))?)?;
         terms.push(ctx.construct_builtin(B::Multiply, &[coefficient, power])?);
     }
     ctx.construct_builtin(B::Add, &terms)
@@ -72,8 +72,8 @@ fn squarefree(ctx: &Ctx<'_>, p: &Poly) -> Result<bool, Error> {
         let (_, r) = a
             .divide_with_remainder(&b, ctx.run())
             .map_err(|e| match e {
-                cedar_polynomials::PolynomialError::Interrupted(i) => i.into(),
-                _ => Error::new(cedar_kernel::ErrorKind::Internal, e.to_string()),
+                verin_polynomials::PolynomialError::Interrupted(i) => i.into(),
+                _ => Error::new(verin_kernel::ErrorKind::Internal, e.to_string()),
             })?;
         a = b;
         b = r;
@@ -168,7 +168,7 @@ pub(crate) fn check(ctx: &Ctx<'_>, cert: &Certificate) -> Result<Level, Error> {
                 .subtract(&k.multiply(&wronskian(ctx, p, q)?, run)?, run)?;
             let n = a.multiply(&k, run)?.multiply(&q2, run)?;
             let den = d.multiply(&delta, run)?;
-            let minus = ctx.integer(cedar_kernel::Integer::from_i64(-1))?;
+            let minus = ctx.integer(verin_kernel::Integer::from_i64(-1))?;
             let factor =
                 ctx.construct_builtin(B::Add, &[mul(&[t, at(q)?])?, mul(&[minus, at(p)?])?])?;
             !den.is_zero()

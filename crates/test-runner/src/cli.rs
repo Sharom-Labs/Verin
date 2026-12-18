@@ -1,4 +1,4 @@
-//! The `cedar-test-runner` command: options and the run itself.
+//! The `verin-test-runner` command: options and the run itself.
 
 use std::collections::{BTreeMap, BTreeSet};
 use std::path::PathBuf;
@@ -26,7 +26,7 @@ pub fn main() -> ExitCode {
         Ok(options) => options,
         Err(message) => {
             if !message.is_empty() {
-                eprintln!("cedar-test-runner: {message}\n");
+                eprintln!("verin-test-runner: {message}\n");
             }
             eprint!("{USAGE}");
             return ExitCode::from(2);
@@ -36,7 +36,7 @@ pub fn main() -> ExitCode {
         Ok(false) => ExitCode::SUCCESS,
         Ok(true) => ExitCode::FAILURE,
         Err(message) => {
-            eprintln!("cedar-test-runner: {message}");
+            eprintln!("verin-test-runner: {message}");
             ExitCode::from(2)
         }
     }
@@ -80,7 +80,7 @@ fn run(options: &Options) -> Result<bool, String> {
         let files = environment::changed_files(&workspace_root, base)?;
         let selection = select(&graph, &workspace_root, &files, &NoBehavioralDependents);
         if selection.selected.is_empty() {
-            println!("cedar-test-runner: no crate changed since {base}; nothing to test");
+            println!("verin-test-runner: no crate changed since {base}; nothing to test");
             return Ok(false);
         }
         let scope = if selection.everything {
@@ -410,7 +410,7 @@ fn run(options: &Options) -> Result<bool, String> {
         packages,
         tests: tests.into_iter().map(|(test, _)| test).collect(),
         skipped,
-        instruction_counts: cedar_test_counters::process_counters()
+        instruction_counts: verin_test_counters::process_counters()
             .instructions
             .is_some(),
         contention,

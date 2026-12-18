@@ -5,8 +5,8 @@
 
 use std::cmp::Ordering;
 
-use cedar_arithmetic::{Integer, Rational};
-use cedar_kernel::{Ctx, Error, Expr, FactBits, Facts, StandardDomain};
+use verin_arithmetic::{Integer, Rational};
+use verin_kernel::{Ctx, Error, Expr, FactBits, Facts, StandardDomain};
 
 use crate::facts::{MARKERS, eligible, number, real, with_bits};
 use crate::names::Named;
@@ -72,13 +72,13 @@ fn one_argument(
     let complex = with_bits(0, 0);
     let is_real = real(source);
     Ok(match named {
-        // Cedar.Rules.arctanReal, arctanPositive, arctanNegative;
+        // Verin.Rules.arctanReal, arctanPositive, arctanNegative;
         // sinhReal, sinhPositive, sinhNegative; tanhReal, tanhPositive,
         // tanhNegative; arsinhReal, arsinhPositive, arsinhNegative.
         Named::Arctan | Named::Sinh | Named::Tanh | Named::Arsinh if is_real => {
             real_with(sign(source))
         }
-        // Cedar.Rules.coshPositive.
+        // Verin.Rules.coshPositive.
         Named::Cosh if is_real => real_with(POSITIVE),
         Named::Arcsin | Named::Arccos | Named::Arcosh | Named::Artanh => {
             match number(ctx, argument)? {
@@ -102,17 +102,17 @@ fn exact(named: Named, value: &Rational) -> Facts {
         _ => 0,
     };
     match named {
-        // Cedar.Rules.arcsinPositive, arcsinNegative.
+        // Verin.Rules.arcsinPositive, arcsinNegative.
         Named::Arcsin if closed => real_with(signed),
-        // Cedar.Rules.arccosNonnegative, arccosPositive.
+        // Verin.Rules.arccosNonnegative, arccosPositive.
         Named::Arccos if closed => real_with(if against(1) == Ordering::Less {
             POSITIVE
         } else {
             FactBits::NONNEGATIVE
         }),
-        // Cedar.Rules.artanhPositive, artanhNegative (open interval).
+        // Verin.Rules.artanhPositive, artanhNegative (open interval).
         Named::Artanh if open => real_with(signed),
-        // Cedar.Rules.arcoshNonnegative, arcoshPositive.
+        // Verin.Rules.arcoshNonnegative, arcoshPositive.
         Named::Arcosh => match against(1) {
             Ordering::Greater => real_with(POSITIVE),
             Ordering::Equal => real_with(FactBits::NONNEGATIVE),

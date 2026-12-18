@@ -3,8 +3,8 @@
 use std::sync::Arc;
 use std::thread;
 
-use cedar_execution::Run;
-use cedar_kernel::*;
+use verin_execution::Run;
+use verin_kernel::*;
 
 use crate::support::*;
 
@@ -60,7 +60,7 @@ fn hashes(workspace: &Workspace, threads: usize) -> Vec<u128> {
 #[test]
 #[ignore = "slow: spawns 17 threads"]
 fn one_and_sixteen_threads_agree() {
-    let test = cedar_test_support::start();
+    let test = verin_test_support::start();
     let one = Workspace::new(registry());
     let sixteen = Workspace::new(registry());
     test.track_engine_memory(one.engine_memory());

@@ -2,7 +2,7 @@ mod ids;
 
 use std::sync::{Arc, OnceLock};
 
-use cedar_execution::{EngineMemory, Run};
+use verin_execution::{EngineMemory, Run};
 
 use crate::store::{NodeRecord, Store};
 use crate::{Ctx, Error, ErrorKind, Expr, Registry, ResultCache, Settings, WorkspaceId};
@@ -65,7 +65,7 @@ impl Workspace {
     }
 
     /// Attaches the result cache that calls to cacheable operations consult
-    /// (implemented by `cedar-storage`). Once per workspace: returns the
+    /// (implemented by `verin-storage`). Once per workspace: returns the
     /// cache back if one is already attached. Without one, nothing is
     /// cached.
     pub fn attach_result_cache(

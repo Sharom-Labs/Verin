@@ -1,6 +1,6 @@
 use std::time::Duration;
 
-use cedar_execution::{Interrupt, InterruptKind};
+use verin_execution::{Interrupt, InterruptKind};
 
 #[test]
 fn messages_say_how_to_resume() {

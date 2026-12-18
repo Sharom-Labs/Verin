@@ -2,7 +2,7 @@
 //! accessors (structural reads, no solving). Each takes a solution value,
 //! the result of `solve`, or one case of it from `solution_cases`.
 
-use cedar_kernel::{BuiltinFunction, Ctx, Error, Expr, Truth, Value};
+use verin_kernel::{BuiltinFunction, Ctx, Error, Expr, Truth, Value};
 
 use crate::build;
 use crate::value::{self, Case, Parts};

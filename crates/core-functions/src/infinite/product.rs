@@ -11,7 +11,7 @@
 use super::{Infinite, finite_real_sign, infinite, undefined, value};
 use crate::buffer::Buffer;
 use crate::{facts, guards};
-use cedar_kernel::{Construction, Error, Expr, FactBits, RuleOutcome};
+use verin_kernel::{Construction, Error, Expr, FactBits, RuleOutcome};
 
 pub fn product(construction: &mut Construction<'_, '_>) -> Result<RuleOutcome, Error> {
     let ctx = construction.ctx();
@@ -94,18 +94,18 @@ pub fn product(construction: &mut Construction<'_, '_>) -> Result<RuleOutcome, E
 
 fn cite(construction: &Construction<'_, '_>, signs: (bool, bool), several: bool, complex: bool) {
     if complex {
-        construction.cite("Cedar.Rules.complexInfinityMultiply");
+        construction.cite("Verin.Rules.complexInfinityMultiply");
         if several {
-            construction.cite("Cedar.Rules.complexInfinityMultiplyInfinity");
+            construction.cite("Verin.Rules.complexInfinityMultiplyInfinity");
         }
         return;
     }
     if signs.0 {
-        construction.cite("Cedar.Rules.infinityMultiplyPositive");
-        construction.cite("Cedar.Rules.negativeInfinityMultiplyPositive");
+        construction.cite("Verin.Rules.infinityMultiplyPositive");
+        construction.cite("Verin.Rules.negativeInfinityMultiplyPositive");
     }
     if signs.1 {
-        construction.cite("Cedar.Rules.infinityMultiplyNegative");
-        construction.cite("Cedar.Rules.negativeInfinityMultiplyNegative");
+        construction.cite("Verin.Rules.infinityMultiplyNegative");
+        construction.cite("Verin.Rules.negativeInfinityMultiplyNegative");
     }
 }

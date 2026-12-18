@@ -11,9 +11,9 @@ use super::{
     reading::{lower, read_expanded, read_lambda, upper},
     widen,
 };
-use cedar_arithmetic::{Ball, Rational};
-use cedar_kernel::{Ctx, Error, ErrorKind, EvidenceLevel as Level, Expr, IdMap, NodeView, Value};
-use cedar_polynomials::{ComplexBox as Area, IntegerPolynomial as Poly};
+use verin_arithmetic::{Ball, Rational};
+use verin_kernel::{Ctx, Error, ErrorKind, EvidenceLevel as Level, Expr, IdMap, NodeView, Value};
+use verin_polynomials::{ComplexBox as Area, IntegerPolynomial as Poly};
 
 pub const KIND: &str = "algebraic_value";
 
@@ -110,7 +110,7 @@ fn proves_root(ctx: &Ctx<'_>, e: Expr, ann: &Poly, q: &Poly) -> Result<bool, Err
     while rest.degree() >= q.degree() {
         match rest.divide_exact(q, run) {
             Ok(r) => rest = r,
-            Err(cedar_polynomials::PolynomialError::NotDivisible) => break,
+            Err(verin_polynomials::PolynomialError::NotDivisible) => break,
             Err(e) => return Err(internal(e)),
         }
     }
@@ -176,12 +176,12 @@ fn canonical_polynomial(ctx: &Ctx<'_>, result: Expr, x: Expr, q: &Poly) -> Resul
                 k,
                 ctx.power(
                     x,
-                    ctx.integer(cedar_arithmetic::Integer::from_i64(i as i64))?,
+                    ctx.integer(verin_arithmetic::Integer::from_i64(i as i64))?,
                 )?,
             )?
         });
     }
-    Ok(result == ctx.construct_builtin(cedar_kernel::BuiltinFunction::Add, &terms)?)
+    Ok(result == ctx.construct_builtin(verin_kernel::BuiltinFunction::Add, &terms)?)
 }
 
 // Minimality needs both extracted quotient membership and proved
@@ -195,7 +195,7 @@ fn minimal(
 ) -> Result<Level, Error> {
     Ok(
         if super::tower::vanishes(ctx, e, q)?.is_some() && irreducible()? {
-            Level::CedarProved
+            Level::VerinProved
         } else {
             Level::Inconclusive
         },
@@ -203,7 +203,7 @@ fn minimal(
 }
 fn equality(ctx: &Ctx<'_>, e: Expr, result: Expr, q: &Poly) -> Result<Level, Error> {
     Ok(if super::tower::same(ctx, e, result, q)? {
-        Level::CedarProved
+        Level::VerinProved
     } else {
         Level::Inconclusive
     })
@@ -291,7 +291,7 @@ pub(crate) fn operation(ctx: &Ctx<'_>, inputs: &[Value], output: &Value) -> Resu
         };
         if !canonical_polynomial(ctx, *result, *x, &q)?
             || q.leading_coefficient().is_negative()
-            || q.content(ctx.run())? != cedar_arithmetic::Integer::ONE
+            || q.content(ctx.run())? != verin_arithmetic::Integer::ONE
         {
             return Err(super::refuted(*result, "not the normalized polynomial"));
         }
@@ -303,7 +303,7 @@ pub(crate) fn operation(ctx: &Ctx<'_>, inputs: &[Value], output: &Value) -> Resu
     } else {
         let q = quotient::annihilator(ctx, *result)?;
         let level = equality(ctx, *e, *result, &q)?;
-        if level == Level::CedarProved {
+        if level == Level::VerinProved {
             return Ok(level);
         }
         // Failure to obtain a proof does not refute equality. Only

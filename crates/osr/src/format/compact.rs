@@ -1,6 +1,6 @@
-//! Cedar's compact, line-based notation for OSR v1 rule sets: the fields
+//! Verin's compact, line-based notation for OSR v1 rule sets: the fields
 //! of `model` and nothing else, about a tenth of the OpenMath JSON's size.
-//! It is how Cedar ships pinned rule data (`data/`), written by
+//! It is how Verin ships pinned rule data (`data/`), written by
 //! `just osr-import` from the pinned OSR file and read back without JSON.
 //!
 //! Terms: `12`, `-1`, `$x` (variable), `arith1#pi` (symbol),

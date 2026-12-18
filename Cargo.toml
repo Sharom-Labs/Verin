@@ -8,41 +8,41 @@ edition = "2024"
 license = "MIT OR Apache-2.0 OR BSD-3-Clause"
 
 [workspace.dependencies]
-cedar-algebra = { path = "crates/algebra" }
-cedar-algebraic-numbers = { path = "crates/algebraic-numbers" }
-cedar-api = { path = "crates/api" }
-cedar-arithmetic = { path = "crates/arithmetic" }
-cedar-calculus = { path = "crates/calculus" }
-cedar = { path = "crates/cedar" }
-cedar-checking = { path = "crates/checking" }
-cedar-conditions = { path = "crates/conditions" }
-cedar-core-functions = { path = "crates/core-functions" }
-cedar-declarations = { path = "crates/declarations" }
-cedar-elementary-functions = { path = "crates/elementary-functions" }
-cedar-execution = { path = "crates/execution" }
-cedar-format = { path = "crates/format" }
-cedar-integration = { path = "crates/integration" }
-cedar-kernel = { path = "crates/kernel" }
-cedar-lean = { path = "crates/lean" }
-cedar-linear-algebra = { path = "crates/linear-algebra" }
-cedar-number-theory = { path = "crates/number-theory" }
-cedar-osr = { path = "crates/osr" }
-cedar-parsing = { path = "crates/parsing" }
-cedar-polynomials = { path = "crates/polynomials" }
-cedar-printing = { path = "crates/printing" }
-cedar-rewriting = { path = "crates/rewriting" }
-cedar-sets = { path = "crates/sets" }
-cedar-simplification = { path = "crates/simplification" }
-cedar-solving = { path = "crates/solving" }
-cedar-storage = { path = "crates/storage" }
-cedar-test-counters = { path = "crates/test-counters" }
-cedar-test-runner = { path = "crates/test-runner" }
-cedar-test-support = { path = "crates/test-support" }
-cedar-units = { path = "crates/units" }
+verin-algebra = { path = "crates/algebra" }
+verin-algebraic-numbers = { path = "crates/algebraic-numbers" }
+verin-api = { path = "crates/api" }
+verin-arithmetic = { path = "crates/arithmetic" }
+verin-calculus = { path = "crates/calculus" }
+verin = { path = "crates/verin" }
+verin-checking = { path = "crates/checking" }
+verin-conditions = { path = "crates/conditions" }
+verin-core-functions = { path = "crates/core-functions" }
+verin-declarations = { path = "crates/declarations" }
+verin-elementary-functions = { path = "crates/elementary-functions" }
+verin-execution = { path = "crates/execution" }
+verin-format = { path = "crates/format" }
+verin-integration = { path = "crates/integration" }
+verin-kernel = { path = "crates/kernel" }
+verin-lean = { path = "crates/lean" }
+verin-linear-algebra = { path = "crates/linear-algebra" }
+verin-number-theory = { path = "crates/number-theory" }
+verin-osr = { path = "crates/osr" }
+verin-parsing = { path = "crates/parsing" }
+verin-polynomials = { path = "crates/polynomials" }
+verin-printing = { path = "crates/printing" }
+verin-rewriting = { path = "crates/rewriting" }
+verin-sets = { path = "crates/sets" }
+verin-simplification = { path = "crates/simplification" }
+verin-solving = { path = "crates/solving" }
+verin-storage = { path = "crates/storage" }
+verin-test-counters = { path = "crates/test-counters" }
+verin-test-runner = { path = "crates/test-runner" }
+verin-test-support = { path = "crates/test-support" }
+verin-units = { path = "crates/units" }
 
 # Every crate inherits these with `[lints] workspace = true`, except
-# `cedar-test-counters` (dev-only) and the macOS RSS probe in
-# `cedar-execution`; both have local audited unsafe boundaries.
+# `verin-test-counters` (dev-only) and the macOS RSS probe in
+# `verin-execution`; both have local audited unsafe boundaries.
 [workspace.lints.rust]
 unsafe_code = "forbid"
 
@@ -51,20 +51,20 @@ debug = "line-tables-only"
 
 # Frozen foundation crates are rarely rebuilt, so dev and test builds compile them
 # optimized: every test that does big-number or ball arithmetic runs much faster.
-[profile.dev.package.cedar-arithmetic]
+[profile.dev.package.verin-arithmetic]
 opt-level = 2
 
 # The engine's hot crates build at opt-level 1 for tests: a third fewer test
 # instructions, every regular test under 0.8 ms, no measurable cost to an
 # edit, about 18% on a full rebuild; variables in these crates may be
 # optimized out in a debugger (docs/measurements/2026-12-17-build-speed.md).
-[profile.dev.package.cedar-kernel]
+[profile.dev.package.verin-kernel]
 opt-level = 1
 
-[profile.dev.package.cedar-core-functions]
+[profile.dev.package.verin-core-functions]
 opt-level = 1
 
-[profile.dev.package.cedar-polynomials]
+[profile.dev.package.verin-polynomials]
 opt-level = 1
 
 # OSR files are large JSON (the Rubi set is 70 MB); reading them unoptimized
@@ -72,13 +72,13 @@ opt-level = 1
 [profile.dev.package.serde_json]
 opt-level = 2
 
-[profile.dev.package.cedar-osr]
+[profile.dev.package.verin-osr]
 opt-level = 2
 
 # The generator's tests each generate whole sets of files (Rust, Python, and
 # C), which in an unoptimized build costs most of their 1 ms budget; the
 # crate is small and rarely rebuilt, so it builds optimized.
-[profile.dev.package.cedar-generate]
+[profile.dev.package.verin-generate]
 opt-level = 2
 
 # One codegen unit for linear algebra's release build: its hot loops call the
@@ -86,16 +86,16 @@ opt-level = 2
 # their codegen unit, so with the default partitioning any new code in the
 # crate could move them apart and slow existing workloads by 2–5% (found
 # 2026-12-17 by paired A/B against main).
-[profile.release.package.cedar-linear-algebra]
+[profile.release.package.verin-linear-algebra]
 codegen-units = 1
 
 # The same for construction (found 2026-12-17 by paired A/B: new code in
 # guards.rs, never run by the workload, slowed collecting a 5,000-term sum by
 # 2.3%). Printing is faster with the default partitioning.
-[profile.release.package.cedar-core-functions]
+[profile.release.package.verin-core-functions]
 codegen-units = 1
 
 # The same for integration (found 2026-12-17 by paired A/B: Rubi's module,
 # never run by the Risch workloads, slowed TimeIntegrationRisch02 by 5–7%).
-[profile.release.package.cedar-integration]
+[profile.release.package.verin-integration]
 codegen-units = 1

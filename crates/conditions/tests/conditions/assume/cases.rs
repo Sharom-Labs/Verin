@@ -1,7 +1,7 @@
 //! The cases from the kernel plan: a fact declared up front and the same
 //! fact assumed later give the same result.
 
-use cedar_kernel::*;
+use verin_kernel::*;
 
 use crate::support::*;
 

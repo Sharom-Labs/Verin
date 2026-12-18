@@ -8,7 +8,7 @@
 
 mod piecewise;
 
-use cedar_kernel::{BuiltinFunction, Ctx, Error, ErrorKind, Expr, IdMap, IdSet, NodeView};
+use verin_kernel::{BuiltinFunction, Ctx, Error, ErrorKind, Expr, IdMap, IdSet, NodeView};
 
 use super::Heads;
 use super::free_symbols::collect;
@@ -199,7 +199,7 @@ impl Rebuild<'_, '_> {
     fn binder(
         &mut self,
         e: Expr,
-        function: cedar_kernel::FunctionId,
+        function: verin_kernel::FunctionId,
         arguments: &[Expr],
     ) -> Result<Expr, Error> {
         let ctx = self.ctx;

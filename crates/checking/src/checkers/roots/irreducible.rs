@@ -4,11 +4,11 @@
 //! out every possible proper integral divisor up to half degree.
 use super::internal;
 use crate::core::irreducible::{bound, capacity::bounded, field as replay, image, lifted, prime};
-use cedar_arithmetic::Integer;
-use cedar_execution::Run;
-use cedar_kernel::{Ctx, Error};
-use cedar_number_theory::Modulus;
-use cedar_polynomials::{IntegerPolynomial as Poly, ModularPolynomial as Mod, PolynomialError};
+use verin_arithmetic::Integer;
+use verin_execution::Run;
+use verin_kernel::{Ctx, Error};
+use verin_number_theory::Modulus;
+use verin_polynomials::{IntegerPolynomial as Poly, ModularPolynomial as Mod, PolynomialError};
 
 /// If f=gh over Z and a=lc(f)>0 then a*g/lc(g) is integral. Each
 /// coefficient is at most 2^deg(g) M(f) ≤ 2^deg(g) ||f||₁ in magnitude
@@ -22,7 +22,7 @@ pub fn modulus(f: &Poly, field: Modulus, run: &Run) -> Result<Integer, Error> {
     )?
     .ok_or_else(|| {
         Error::new(
-            cedar_kernel::ErrorKind::Internal,
+            verin_kernel::ErrorKind::Internal,
             "lifting needs a prime modulus",
         )
     })

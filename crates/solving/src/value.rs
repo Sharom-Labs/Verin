@@ -1,6 +1,6 @@
 //! The value `solve` returns, and the sets in its cases.
 
-use cedar_kernel::{BuiltinFunction, Ctx, Error, Expr, NodeView};
+use verin_kernel::{BuiltinFunction, Ctx, Error, Expr, NodeView};
 
 use crate::build::{self, call, is_call};
 use crate::function::{SOLUTION, UNSOLVED};

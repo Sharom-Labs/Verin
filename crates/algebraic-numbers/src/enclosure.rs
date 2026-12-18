@@ -2,8 +2,8 @@
 //! isolating interval or box refined below `2^-precision`, rounded outward
 //! to dyadic midpoint and radius.
 
-use cedar_kernel::{Ctx, Error, Integer, NodeView, Rational, Value};
-use cedar_polynomials::RootLocation;
+use verin_kernel::{Ctx, Error, Integer, NodeView, Rational, Value};
+use verin_polynomials::RootLocation;
 
 use crate::function::root_parts;
 use crate::{invalid, polynomial_error};

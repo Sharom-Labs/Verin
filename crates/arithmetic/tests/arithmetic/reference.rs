@@ -4,8 +4,8 @@
 
 use std::cmp::Ordering;
 
-use cedar_arithmetic::{Dyadic, Integer, Rational, Rounding};
-use cedar_execution::Run;
+use verin_arithmetic::{Dyadic, Integer, Rational, Rounding};
+use verin_execution::Run;
 
 pub const ROUNDINGS: [Rounding; 4] = [
     Rounding::Nearest,

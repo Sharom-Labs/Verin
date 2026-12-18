@@ -1,6 +1,6 @@
 //! The promises: never larger, idempotent, equal at points.
 use crate::support::*;
-use cedar::*;
+use verin::*;
 
 const INPUTS: &[&str] = &[
     "sin(x)^2 + cos(x)^2",
@@ -21,7 +21,7 @@ fn never_larger_and_idempotent() {
             let twice = ctx.simplify(once, SimplifyOptions::default())?;
             assert_eq!(text(ctx, once), text(ctx, twice), "{input}");
             assert!(
-                cedar_simplification::size(ctx, once)? <= cedar_simplification::size(ctx, e)?,
+                verin_simplification::size(ctx, once)? <= verin_simplification::size(ctx, e)?,
                 "{input}"
             );
         }

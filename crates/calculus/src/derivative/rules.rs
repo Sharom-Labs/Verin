@@ -16,7 +16,7 @@
 //! with a constant exponent that is not an integer, and a power with both
 //! parts varying hold off the cut of `log` only (see [`super::cuts`]).
 
-use cedar_kernel::{BuiltinFunction, Error, Expr, FunctionId, Integer};
+use verin_kernel::{BuiltinFunction, Error, Expr, FunctionId, Integer};
 
 use super::Differentiator;
 
@@ -69,7 +69,7 @@ impl Differentiator<'_, '_> {
         let exponent_derivative = self.node(exponent)?;
         let logarithm = ctx.construct_builtin(BuiltinFunction::Log, &[base])?;
         if !base_varies {
-            self.cite("Cedar.Rules.derivativeConstantBase");
+            self.cite("Verin.Rules.derivativeConstantBase");
             if exponent_derivative == self.zero {
                 self.definedness.add_term(ctx, e)?;
                 return Ok(self.zero);
@@ -79,8 +79,8 @@ impl Differentiator<'_, '_> {
         let base_derivative = self.node(base)?;
         let cut = self.off_cut(base, base)?;
         self.cite(match cut {
-            super::cuts::Cut::RealPath => "Cedar.Rules.derivativePowerRealPath",
-            _ => "Cedar.Rules.derivativePowerSlitPlane",
+            super::cuts::Cut::RealPath => "Verin.Rules.derivativePowerRealPath",
+            _ => "Verin.Rules.derivativePowerSlitPlane",
         });
         let reciprocal = ctx.power(base, self.integer(-1)?)?;
         let from_exponent = self.multiply(&[exponent_derivative, logarithm])?;
@@ -105,12 +105,12 @@ impl Differentiator<'_, '_> {
         let real_log = function == Elementary::Log
             && self.off_cut(argument, argument)? == super::cuts::Cut::RealPath;
         self.cite(match function {
-            Elementary::Exp => "Cedar.Rules.derivativeExp",
-            Elementary::Log if real_log => "Cedar.Rules.derivativeLogRealPath",
-            Elementary::Log => "Cedar.Rules.derivativeLogSlitPlane",
-            Elementary::Sin => "Cedar.Rules.derivativeSin",
-            Elementary::Cos => "Cedar.Rules.derivativeCos",
-            Elementary::Tan => "Cedar.Rules.derivativeTan",
+            Elementary::Exp => "Verin.Rules.derivativeExp",
+            Elementary::Log if real_log => "Verin.Rules.derivativeLogRealPath",
+            Elementary::Log => "Verin.Rules.derivativeLogSlitPlane",
+            Elementary::Sin => "Verin.Rules.derivativeSin",
+            Elementary::Cos => "Verin.Rules.derivativeCos",
+            Elementary::Tan => "Verin.Rules.derivativeTan",
         });
         let outer = match function {
             Elementary::Exp => e,

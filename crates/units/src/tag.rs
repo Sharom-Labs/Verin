@@ -1,6 +1,6 @@
 //! An explicit kind assertion on a quantity whose dimension is known.
 
-use cedar_kernel::{
+use verin_kernel::{
     Construction, Ctx, Decorations, Error, Expr, FunctionDescriptor, FunctionId,
     FunctionProperties, Integer, NodeView, RegistrationError, RegistryBuilder, RuleOutcome,
 };
@@ -31,13 +31,13 @@ pub(crate) fn register(builder: &mut RegistryBuilder) -> Result<(), Registration
     builder.function_property(
         id,
         key,
-        cedar_kernel::PropertyValue::Native(|ctx, args| {
-            let [cedar_kernel::Value::Expr(e)] = args else {
-                return Ok(cedar_kernel::Value::Nothing);
+        verin_kernel::PropertyValue::Native(|ctx, args| {
+            let [verin_kernel::Value::Expr(e)] = args else {
+                return Ok(verin_kernel::Value::Nothing);
             };
             Ok(
-                read(ctx, *e)?.map_or(cedar_kernel::Value::Nothing, |(_, kind)| {
-                    cedar_kernel::Value::Text(kind.name.into())
+                read(ctx, *e)?.map_or(verin_kernel::Value::Nothing, |(_, kind)| {
+                    verin_kernel::Value::Text(kind.name.into())
                 }),
             )
         }),

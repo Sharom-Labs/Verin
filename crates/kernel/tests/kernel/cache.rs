@@ -3,8 +3,8 @@
 use std::sync::atomic::{AtomicUsize, Ordering};
 use std::sync::{Arc, Mutex};
 
-use cedar_execution::Run;
-use cedar_kernel::*;
+use verin_execution::Run;
+use verin_kernel::*;
 
 use crate::support::*;
 
@@ -51,7 +51,7 @@ fn with_cache<R>(cache: Arc<Counting>, body: impl FnOnce(&Ctx<'_>) -> R) -> R {
 
 #[test]
 fn only_cacheable_operations_consult_the_cache() {
-    let _test = cedar_test_support::start();
+    let _test = verin_test_support::start();
     let cache = Arc::new(Counting::default());
     with_cache(cache.clone(), |ctx| {
         let x = sym(ctx, "x");
@@ -66,7 +66,7 @@ fn only_cacheable_operations_consult_the_cache() {
 
 #[test]
 fn calls_inside_assumed_scopes_bypass_the_cache() {
-    let _test = cedar_test_support::start();
+    let _test = verin_test_support::start();
     let cache = Arc::new(Counting::default());
     with_cache(cache.clone(), |ctx| {
         let x = sym(ctx, "x");
@@ -79,7 +79,7 @@ fn calls_inside_assumed_scopes_bypass_the_cache() {
 
 #[test]
 fn cache_keys_follow_structure_and_result_settings_only() {
-    let _test = cedar_test_support::start();
+    let _test = verin_test_support::start();
     let key = |settings: Settings, name: &str| {
         let ws = Workspace::new(cached_registry());
         ws.run(Arc::new(settings), &Run::unlimited(), |ctx| {
@@ -116,7 +116,7 @@ fn unknown_cacheable_operations_fail_registration() {
 
 #[test]
 fn fingerprints_follow_declarations_not_registration_order() {
-    let _test = cedar_test_support::start();
+    let _test = verin_test_support::start();
     let plain = registry().fingerprint();
     assert_eq!(plain, registry().fingerprint());
     assert_ne!(plain, cached_registry().fingerprint());

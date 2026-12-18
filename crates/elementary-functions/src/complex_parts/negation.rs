@@ -6,7 +6,7 @@
 //! leads with a positive coefficient (terms with equal factors have been
 //! collected). The negative one is negated, so the rule never loops.
 
-use cedar_kernel::{BuiltinFunction, Ctx, Error, Expr, Integer, NodeView};
+use verin_kernel::{BuiltinFunction, Ctx, Error, Expr, Integer, NodeView};
 
 use crate::facts::number;
 

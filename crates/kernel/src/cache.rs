@@ -1,4 +1,4 @@
-//! The result-cache hook. `cedar-storage` implements it; a host attaches one
+//! The result-cache hook. `verin-storage` implements it; a host attaches one
 //! to a workspace ([`Workspace::attach_result_cache`](crate::Workspace::attach_result_cache)).
 //! [`Ctx::call`](crate::Ctx::call) consults it only for operations
 //! registered as cacheable, outside `.assume` scopes, so every other call

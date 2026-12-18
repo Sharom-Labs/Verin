@@ -8,7 +8,7 @@
 
 mod name;
 
-use cedar_kernel::{BuiltinFunction, Ctx, Error, Expr, FunctionId, IdSet, Integer, NodeView};
+use verin_kernel::{BuiltinFunction, Ctx, Error, Expr, FunctionId, IdSet, Integer, NodeView};
 
 use crate::numbers::{small, write_integer};
 use crate::operators::{Operator, Relation, classify};

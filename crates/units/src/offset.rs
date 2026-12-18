@@ -2,7 +2,7 @@
 //! (`20·celsius` raises). Once built, a temperature is stored in kelvin, so
 //! ordinary arithmetic is right: k_B·T, n·R·T, and averages all work.
 
-use cedar_kernel::{Ctx, Error, ErrorKind, Expr, Integer, Rational};
+use verin_kernel::{Ctx, Error, ErrorKind, Expr, Integer, Rational};
 
 use crate::atoms::{self, unit_of};
 use crate::catalogue::{self, Scale};
@@ -38,10 +38,10 @@ fn difference_kind(ctx: &Ctx<'_>, change: Expr) -> Result<Expr, Error> {
 /// depend on the unit that two otherwise equal temperatures were written in.
 pub(crate) fn temperature_sum(
     ctx: &Ctx<'_>,
-    arguments: &[cedar_kernel::Value],
-) -> Result<cedar_kernel::Value, Error> {
+    arguments: &[verin_kernel::Value],
+) -> Result<verin_kernel::Value, Error> {
     use super::{catalogue::Group, conversion::Signature};
-    use cedar_kernel::{BuiltinFunction, NodeView, Value};
+    use verin_kernel::{BuiltinFunction, NodeView, Value};
     let [Value::Expr(left), Value::Expr(right)] = arguments else {
         return Ok(Value::Nothing);
     };
@@ -119,9 +119,9 @@ fn offset_of(ctx: &Ctx<'_>, scale: Expr) -> Result<Expr, Error> {
 const DISPLAY: &str = "QuantityDisplay";
 
 pub(crate) fn register(
-    builder: &mut cedar_kernel::RegistryBuilder,
-) -> Result<(), cedar_kernel::RegistrationError> {
-    use cedar_kernel::{
+    builder: &mut verin_kernel::RegistryBuilder,
+) -> Result<(), verin_kernel::RegistrationError> {
+    use verin_kernel::{
         Decorations, FactBits, FunctionDescriptor, FunctionProperties, PropertyValue, RuleOutcome,
     };
     let id = builder.function(FunctionDescriptor {
@@ -148,7 +148,7 @@ pub(crate) fn register(
     })?;
     let combine = builder.property_key("combine_slotted_sum");
     builder.function_property(
-        cedar_kernel::BuiltinFunction::Add.id(),
+        verin_kernel::BuiltinFunction::Add.id(),
         combine,
         PropertyValue::Native(temperature_sum),
     )?;
@@ -156,12 +156,12 @@ pub(crate) fn register(
     builder.function_property(id, property, PropertyValue::Formula(coefficient_formula))
 }
 
-pub(crate) fn is_display(ctx: &Ctx<'_>, function: cedar_kernel::FunctionId) -> bool {
+pub(crate) fn is_display(ctx: &Ctx<'_>, function: verin_kernel::FunctionId) -> bool {
     ctx.registry().function(DISPLAY) == Some(function)
 }
 
 pub(crate) fn display_parts(ctx: &Ctx<'_>, e: Expr) -> Result<Option<(Expr, Expr)>, Error> {
-    if let cedar_kernel::NodeView::Call {
+    if let verin_kernel::NodeView::Call {
         function,
         arguments: [value, scale],
     } = ctx.view(e)?

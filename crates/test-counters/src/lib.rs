@@ -11,7 +11,7 @@
 //!   so lazy page-ins (and macOS code-signature checks) are not counted in a
 //!   measured region.
 //!
-//! Nothing here is linked by the engine. `cedar-test-support` builds the safe
+//! Nothing here is linked by the engine. `verin-test-support` builds the safe
 //! measurement API on top and installs the allocator in test binaries.
 
 mod allocator;

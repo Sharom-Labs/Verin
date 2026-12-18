@@ -1,6 +1,6 @@
 //! `root_of`, `all_roots`, and `real_roots` (names proposed).
 
-use cedar_kernel::{Ctx, Error, Expr, Integer, Value};
+use verin_kernel::{Ctx, Error, Expr, Integer, Value};
 
 use crate::certificates::Selection;
 use crate::function::root_function;

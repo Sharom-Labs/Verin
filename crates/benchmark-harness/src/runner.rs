@@ -7,14 +7,14 @@ use std::collections::BTreeMap;
 use std::path::{Path, PathBuf};
 use std::process::Command;
 
-use cedar_test_runner::baselines::UpdateMode;
-use cedar_test_runner::classification::{
+use verin_test_runner::baselines::UpdateMode;
+use verin_test_runner::classification::{
     ContentionEstimate, Finding, Policy, classify_test, contention_factor, estimate_contention,
     neighbor_ratios, wall_ratio,
 };
-use cedar_test_runner::measurement::{Metrics, Observation, Tier};
-use cedar_test_runner::report::{describe, thousands};
-use cedar_test_runner::{calibration, environment};
+use verin_test_runner::measurement::{Metrics, Observation, Tier};
+use verin_test_runner::report::{describe, thousands};
+use verin_test_runner::{calibration, environment};
 use serde_json::{Value, json};
 
 use crate::definitions::{self, Definitions, Workload};
@@ -243,7 +243,7 @@ pub fn run(options: &Options, programs: &[String], default_threads: usize) -> Re
     } else {
         format!("{machine}-threads-{threads}.json")
     };
-    let baselines_path = machine_directory(&root, "cedar-benchmark-baselines").join(filename);
+    let baselines_path = machine_directory(&root, "verin-benchmark-baselines").join(filename);
     let mut store = environment::load_baselines(&baselines_path, &machine);
 
     let executable = std::env::current_exe().map_err(|error| error.to_string())?;
@@ -253,7 +253,7 @@ pub fn run(options: &Options, programs: &[String], default_threads: usize) -> Re
     let mut quiet = quiet_before;
     for round in 0..options.rounds() {
         eprintln!(
-            "cedar-benchmarks: process {} of {} ({} workloads, {} runs each)",
+            "verin-benchmarks: process {} of {} ({} workloads, {} runs each)",
             round + 1,
             options.rounds(),
             ids.len(),
@@ -307,7 +307,7 @@ pub fn run(options: &Options, programs: &[String], default_threads: usize) -> Re
                 .aggregate
                 .wall_nanoseconds
                 .filter(|_| quiet)
-                .map(|wall| cedar_test_runner::classification::calibrate(wall, contention_now)),
+                .map(|wall| verin_test_runner::classification::calibrate(wall, contention_now)),
             instructions: report.aggregate.instructions,
             engine_peak_bytes: report.aggregate.engine_peak_bytes,
             ..Metrics::default()
@@ -389,7 +389,7 @@ pub fn run(options: &Options, programs: &[String], default_threads: usize) -> Re
         mode,
         threads,
     );
-    let results_directory = machine_directory(&root, "cedar-benchmark-results").join(&machine);
+    let results_directory = machine_directory(&root, "verin-benchmark-results").join(&machine);
     std::fs::create_dir_all(&results_directory).map_err(|error| error.to_string())?;
     let result_path = results_directory.join(format!("{}.json", dated_name(&commit)));
     let text = serde_json::to_string_pretty(&result).map_err(|error| error.to_string())?;
@@ -472,12 +472,12 @@ pub fn table(
                 .instructions_per_cycle()
                 .map_or("–".to_string(), |ipc| format!("{ipc:.2}")),
             match (quiet, aggregate.wall_nanoseconds) {
-                (true, Some(wall)) => cedar_test_runner::report::duration(wall),
+                (true, Some(wall)) => verin_test_runner::report::duration(wall),
                 _ => "busy".to_string(),
             },
             aggregate
                 .cpu_nanoseconds
-                .map_or("–".to_string(), cedar_test_runner::report::duration),
+                .map_or("–".to_string(), verin_test_runner::report::duration),
             aggregate
                 .parallel_efficiency(threads)
                 .filter(|_| quiet)
@@ -496,7 +496,7 @@ pub fn table(
     let _ = writeln!(
         out,
         "\ninstructions: median per workload, measurement floor subtracted; ÷symrs and ÷SymPy are\n\
-         Cedar over the stored reference (below 1: Cedar does less work); references have their\n\
+         Verin over the stored reference (below 1: Verin does less work); references have their\n\
          harness floor subtracted. Machine {} (calibration {:.2}x){}.",
         if contention.contended {
             "busy"
@@ -570,7 +570,7 @@ fn result_json(
         .collect();
     json!({
         "format": definitions::FORMAT,
-        "kind": "cedar-benchmark-result",
+        "kind": "verin-benchmark-result",
         "commit": commit,
         "uncommitted_changes": dirty,
         "machine": machine,

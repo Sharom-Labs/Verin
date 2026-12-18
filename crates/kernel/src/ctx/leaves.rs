@@ -1,4 +1,4 @@
-use cedar_arithmetic::{Integer, Rational};
+use verin_arithmetic::{Integer, Rational};
 
 use super::facts::{integer_facts, rational_facts};
 use super::hashing::{internal, rational_hash};

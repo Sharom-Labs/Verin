@@ -9,13 +9,13 @@
 //! stored exponent and the order (stored implicitly: `q` is the
 //! denominator of `order - start` over the number of coefficients). `side`
 //! is `-1`, `0`, or `1`; the point `∞` is written as the side `2`
-//! (`-∞` as `-2`) with `a = 0`, until Cedar has infinite values.
+//! (`-∞` as `-2`) with `a = 0`, until Verin has infinite values.
 //!
 //! The form is dense so reading a stored series back into the engine costs
 //! one pass, and canonical: trailing structure is fixed by `order`, leading
 //! zero coefficients are never stored, so equal series are the same node.
 
-use cedar_kernel::{
+use verin_kernel::{
     Ctx, Decorations, Error, ErrorKind, Expr, FunctionDescriptor, FunctionId, FunctionProperties,
     Integer, NodeView, Rational, RegistrationError, RegistryBuilder,
 };

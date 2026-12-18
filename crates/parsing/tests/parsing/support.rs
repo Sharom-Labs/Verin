@@ -1,8 +1,8 @@
 use std::sync::{Arc, OnceLock};
 
-use cedar_api::{ParseOptions, ParsingOperations, PrintingOperations, ToTextOptions};
-use cedar_execution::Run;
-use cedar_kernel::*;
+use verin_api::{ParseOptions, ParsingOperations, PrintingOperations, ToTextOptions};
+use verin_execution::Run;
+use verin_kernel::*;
 
 /// Kernel, core functions, printing, parsing, and stand-ins: `sin`, the
 /// constant `pi`, `f` of any arity, and `for_all`-style names come from core.
@@ -11,9 +11,9 @@ pub fn registry() -> Arc<Registry> {
     REGISTRY
         .get_or_init(|| {
             let mut builder = RegistryBuilder::new();
-            cedar_core_functions::register(&mut builder).unwrap();
-            cedar_printing::register(&mut builder).unwrap();
-            cedar_parsing::register(&mut builder).unwrap();
+            verin_core_functions::register(&mut builder).unwrap();
+            verin_printing::register(&mut builder).unwrap();
+            verin_parsing::register(&mut builder).unwrap();
             for (name, arity) in [
                 ("sin", Some(1)),
                 ("pi", Some(0)),
@@ -51,7 +51,7 @@ fn scalar(_: &Ctx<'_>, _: FunctionId, _: &[Expr]) -> Facts {
 
 /// Runs `body` in a fresh workspace, measured and leak-checked.
 pub fn with_ctx<R>(body: impl FnOnce(&Ctx<'_>) -> Result<R, Error>) -> R {
-    let test = cedar_test_support::start();
+    let test = verin_test_support::start();
     let workspace = Workspace::new(registry());
     test.track_engine_memory(workspace.engine_memory());
     let run = Run::unlimited();

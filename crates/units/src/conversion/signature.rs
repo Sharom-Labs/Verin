@@ -1,6 +1,6 @@
 //! Exact dimensions plus the information that a bare dimension cannot convey.
 
-use cedar_kernel::{BuiltinFunction, Ctx, Error, Expr, NodeView};
+use verin_kernel::{BuiltinFunction, Ctx, Error, Expr, NodeView};
 
 use crate::atoms::unit_of;
 use crate::catalogue::Group;

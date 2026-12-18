@@ -1,7 +1,7 @@
 use std::sync::Arc;
 
-use cedar_arithmetic::{Integer, Rational};
-use cedar_kernel::*;
+use verin_arithmetic::{Integer, Rational};
+use verin_kernel::*;
 
 use crate::support::*;
 

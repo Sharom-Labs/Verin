@@ -1,7 +1,7 @@
 //! The `substitute_back` checker of `lift_repeated`.
 
-use cedar_api::{LinearAlgebraOperations, MatrixOptions};
-use cedar_kernel::*;
+use verin_api::{LinearAlgebraOperations, MatrixOptions};
+use verin_kernel::*;
 
 use super::is_refuted;
 use crate::support::*;
@@ -33,10 +33,10 @@ fn definitions_that_give_the_input_back_are_proved() {
         let reduced = ctx.multiply(call(ctx, "f", &[s]), call(ctx, "g", &[s]))?;
         assert_eq!(
             checked(ctx, input, &[reduced, s, sum])?,
-            EvidenceLevel::CedarProved
+            EvidenceLevel::VerinProved
         );
         // Nothing lifted: the expression itself.
-        assert_eq!(checked(ctx, input, &[input])?, EvidenceLevel::CedarProved);
+        assert_eq!(checked(ctx, input, &[input])?, EvidenceLevel::VerinProved);
         Ok(())
     });
 }
@@ -74,7 +74,7 @@ fn substitution_reorders_sums_but_not_function_arguments() {
         let reduced = call(ctx, "f", &[ctx.add(s, t)?, s]);
         assert_eq!(
             checked(ctx, input, &[reduced, s, y, t, x])?,
-            EvidenceLevel::CedarProved
+            EvidenceLevel::VerinProved
         );
         let wrong = call(ctx, "f", &[s, ctx.add(s, t)?]);
         assert!(is_refuted(checked(ctx, input, &[wrong, s, y, t, x])));
@@ -120,7 +120,7 @@ fn shared_parts_of_flat_sums_substitute_back() {
             ctx.construct_builtin(BuiltinFunction::Tuple, &[ctx.add(s, c)?, ctx.add(s, d)?])?;
         assert_eq!(
             checked(ctx, input, &[reduced, s, part])?,
-            EvidenceLevel::CedarProved
+            EvidenceLevel::VerinProved
         );
         Ok(())
     });

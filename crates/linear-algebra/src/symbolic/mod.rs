@@ -17,7 +17,7 @@
 pub(crate) mod berkowitz;
 pub(crate) mod elimination;
 
-use cedar_kernel::{BuiltinFunction, Ctx, Error, ErrorKind, Expr, Integer, NodeView, Value};
+use verin_kernel::{BuiltinFunction, Ctx, Error, ErrorKind, Expr, Integer, NodeView, Value};
 
 use crate::matrix::split_guards;
 

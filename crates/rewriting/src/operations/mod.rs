@@ -1,7 +1,7 @@
 //! The dispatched operations: values in, values out. Arguments arrive in
 //! declaration order (see `crates/declarations/src/areas/rewriting.rs`).
 
-use cedar_kernel::{Ctx, Error, ErrorKind, Expr, RegistrationError, RegistryBuilder, Value};
+use verin_kernel::{Ctx, Error, ErrorKind, Expr, RegistrationError, RegistryBuilder, Value};
 
 use crate::replace::{Order, ReplaceOptions, replace_matching};
 use crate::rule::{as_equation, is_rule, rule};

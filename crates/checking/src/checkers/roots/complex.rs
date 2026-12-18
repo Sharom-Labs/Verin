@@ -13,10 +13,10 @@ use crate::core::{
         contains,
     },
 };
-use cedar_arithmetic::{ArithmeticError, Integer, Rational as Q};
-use cedar_execution::Run;
-use cedar_kernel::{Ctx, Error};
-use cedar_polynomials::{ComplexBox, IntegerPolynomial as Poly, RationalPolynomial};
+use verin_arithmetic::{ArithmeticError, Integer, Rational as Q};
+use verin_execution::Run;
+use verin_kernel::{Ctx, Error};
+use verin_polynomials::{ComplexBox, IntegerPolynomial as Poly, RationalPolynomial};
 
 fn midpoint(a: &Q, b: &Q, run: &Run) -> Result<Q, ArithmeticError> {
     a.add(b, run)?

@@ -1,5 +1,5 @@
-use cedar_test_runner::statistics::{median, median_f64};
-use cedar_test_support::start;
+use verin_test_runner::statistics::{median, median_f64};
+use verin_test_support::start;
 
 #[test]
 fn integer_medians_take_the_lower_middle() {

@@ -1,5 +1,5 @@
 use super::*;
-use cedar_api::{
+use verin_api::{
     CalculusOperations, LimitOptions, LimitSide, SeriesExpansionOptions, SeriesExpansionSide,
 };
 
@@ -152,7 +152,7 @@ fn series_and_limit_replay() {
         wrong.payload[5] = ctx.construct(function, &args)?;
         wrong.claim = ctx.construct_builtin(BuiltinFunction::Tuple, &wrong.payload)?;
         assert!(matches!(
-            cedar_checking::check_certificate(ctx, &wrong),
+            verin_checking::check_certificate(ctx, &wrong),
             Err(Error {
                 kind: ErrorKind::ClaimRefuted { .. },
                 ..
@@ -161,7 +161,7 @@ fn series_and_limit_replay() {
         let mut pole = limits[4].clone();
         pole.payload[4] = ctx.construct_builtin(BuiltinFunction::NegativeInfinity, &[])?;
         pole.claim = ctx.construct_builtin(BuiltinFunction::Tuple, &pole.payload)?;
-        let rejected = cedar_lean::check(
+        let rejected = verin_lean::check(
             &lean_project(),
             &[lean_claim(ctx, &wrong)?, lean_claim(ctx, &pole)?],
             None,

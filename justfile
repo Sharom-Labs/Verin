@@ -3,24 +3,24 @@
 check:
     cargo check --workspace --all-targets
 
-# Options pass through, e.g. `just test -p cedar-kernel` or `--workers 2`.
+# Options pass through, e.g. `just test -p verin-kernel` or `--workers 2`.
 # Regular tier: each test under 1 ms, judged against this machine's baselines.
 test *options:
-    cargo run --quiet --package cedar-test-runner -- {{options}}
+    cargo run --quiet --package verin-test-runner -- {{options}}
 
 # Slow tier: tests marked `#[ignore = "slow"]` (or `"slow: why"`).
 test-slow *options:
-    cargo run --quiet --package cedar-test-runner -- --tier slow {{options}}
+    cargo run --quiet --package verin-test-runner -- --tier slow {{options}}
 
 # Tests of crates changed since the merge base with `base`, plus dependents.
 test-changed base="main" *options:
-    cargo run --quiet --package cedar-test-runner -- --changed {{base}} {{options}}
+    cargo run --quiet --package verin-test-runner -- --changed {{base}} {{options}}
 
 # Real-workload benchmarks (release; instructions, wall time when quiet), judged
 # against this machine's baselines and stored symrs/SymPy numbers.
 # `--compare COMMIT` runs a paired A/B; `--only TEXT` selects workloads.
 bench *options:
-    cargo run --release --quiet --package cedar-benchmarks -- {{options}}
+    cargo run --release --quiet --package verin-benchmarks -- {{options}}
 
 fmt:
     cargo fmt --all
@@ -36,7 +36,7 @@ gate *options:
 
 # Write the API and bindings from the declarations (--check: fail if out of date)
 generate *arguments:
-    cargo run --quiet --package cedar-generate -- {{arguments}}
+    cargo run --quiet --package verin-generate -- {{arguments}}
 
 # Build the Python extension into .venv and run the Python suite (tests/python)
 test-python *options:
@@ -71,10 +71,14 @@ osr-import clone *options:
     uv run just/osr_import.py {{clone}} {{options}}
 
 # Run OpenSymbolicRules Conformance suites (`<suite>.cases.json` files)
-# against Cedar's OSR reference engine.
+# against Verin's OSR reference engine.
 osr-conformance +cases:
-    cargo run --release --quiet --package cedar-osr --bin osr-rules -- conformance {{cases}}
+    cargo run --release --quiet --package verin-osr --bin osr-rules -- conformance {{cases}}
 
 # Release instruction crossover for the dense exact linear algebra kernels.
 bench-linear-algebra *sizes:
-    cargo run --release --quiet -p cedar --example parallel_linear_algebra -- {{sizes}}
+    cargo run --release --quiet -p verin --example parallel_linear_algebra -- {{sizes}}
+
+# Rename local sources, or verify the rename after regenerating artifacts.
+rename-verin *options:
+    uv run just/rename_verin.py {{options}}

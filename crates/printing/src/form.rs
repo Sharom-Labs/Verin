@@ -1,4 +1,4 @@
-use cedar_kernel::{Error, ErrorKind, Value};
+use verin_kernel::{Error, ErrorKind, Value};
 
 /// The forms `to_text` writes.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]

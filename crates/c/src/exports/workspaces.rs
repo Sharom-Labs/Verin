@@ -8,13 +8,13 @@ use crate::raw;
 use crate::status::{self, Status};
 
 /// Creates a workspace (with the process's disk cache attached). Free it
-/// with `cedar_workspace_free`.
+/// with `verin_workspace_free`.
 ///
 /// # Safety
 ///
 /// `result` is null or valid for one write.
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn cedar_workspace_new(result: *mut *mut WorkspaceHandle) -> Status {
+pub unsafe extern "C" fn verin_workspace_new(result: *mut *mut WorkspaceHandle) -> Status {
     // SAFETY: `result` is null or writable, per the contract.
     unsafe {
         raw::clear(result, std::ptr::null_mut());
@@ -37,23 +37,23 @@ pub unsafe extern "C" fn cedar_workspace_new(result: *mut *mut WorkspaceHandle) 
 ///
 /// # Safety
 ///
-/// `workspace` is null or a workspace from `cedar_workspace_new` not yet
+/// `workspace` is null or a workspace from `verin_workspace_new` not yet
 /// freed.
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn cedar_workspace_free(workspace: *mut WorkspaceHandle) {
+pub unsafe extern "C" fn verin_workspace_free(workspace: *mut WorkspaceHandle) {
     // SAFETY: as the contract states.
     drop(unsafe { raw::from_raw(workspace) });
 }
 
 /// Opens a context on a workspace: one thread's way into it. Free it with
-/// `cedar_context_free`.
+/// `verin_context_free`.
 ///
 /// # Safety
 ///
 /// `workspace` is null or a live workspace; `result` is null or valid for
 /// one write.
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn cedar_context_new(
+pub unsafe extern "C" fn verin_context_new(
     workspace: *const WorkspaceHandle,
     result: *mut *mut Context,
 ) -> Status {
@@ -75,10 +75,10 @@ pub unsafe extern "C" fn cedar_context_new(
 ///
 /// # Safety
 ///
-/// `ctx` is null or a context from `cedar_context_new` not yet freed, with
+/// `ctx` is null or a context from `verin_context_new` not yet freed, with
 /// no call running on it.
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn cedar_context_free(ctx: *mut Context) {
+pub unsafe extern "C" fn verin_context_free(ctx: *mut Context) {
     // SAFETY: as the contract states.
     drop(unsafe { raw::from_raw(ctx) });
 }
@@ -90,7 +90,7 @@ pub unsafe extern "C" fn cedar_context_free(ctx: *mut Context) {
 ///
 /// `ctx` is null or a live context.
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn cedar_context_error(ctx: *const Context) -> *const ErrorRecord {
+pub unsafe extern "C" fn verin_context_error(ctx: *const Context) -> *const ErrorRecord {
     // SAFETY: null or live, per the contract.
     match unsafe { raw::object(ctx) } {
         Some(context) => context.error(),
@@ -99,27 +99,27 @@ pub unsafe extern "C" fn cedar_context_error(ctx: *const Context) -> *const Erro
 }
 
 /// Cancels the call running on this context, if one is: it stops at its
-/// next check and returns `CEDAR_LIMIT_REACHED` with kind
-/// `CEDAR_ERROR_CANCELLED`. Callable from any thread and from a signal
+/// next check and returns `VERIN_LIMIT_REACHED` with kind
+/// `VERIN_ERROR_CANCELLED`. Callable from any thread and from a signal
 /// handler. Returns whether a call was running.
 ///
 /// # Safety
 ///
 /// `ctx` is null or a live context.
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn cedar_context_cancel(ctx: *const Context) -> bool {
+pub unsafe extern "C" fn verin_context_cancel(ctx: *const Context) -> bool {
     // SAFETY: null or live, per the contract.
     unsafe { raw::object(ctx) }.is_some_and(Context::cancel)
 }
 
 /// Sets the time limit for each later call on this context, in seconds; 0
-/// removes it. A call that reaches it returns `CEDAR_LIMIT_REACHED`.
+/// removes it. A call that reaches it returns `VERIN_LIMIT_REACHED`.
 ///
 /// # Safety
 ///
 /// `ctx` is null or a live context.
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn cedar_context_set_time_limit(ctx: *const Context, seconds: f64) -> Status {
+pub unsafe extern "C" fn verin_context_set_time_limit(ctx: *const Context, seconds: f64) -> Status {
     let Ok(limit) = context::time_limit(seconds) else {
         return status::USAGE_ERROR;
     };
@@ -137,7 +137,7 @@ pub unsafe extern "C" fn cedar_context_set_time_limit(ctx: *const Context, secon
 ///
 /// `ctx` is null or a live context.
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn cedar_context_set_memory_limit(ctx: *const Context, bytes: u64) -> Status {
+pub unsafe extern "C" fn verin_context_set_memory_limit(ctx: *const Context, bytes: u64) -> Status {
     // SAFETY: null or live, per the contract.
     match unsafe { raw::object(ctx) } {
         Some(context) => context
@@ -153,7 +153,7 @@ pub unsafe extern "C" fn cedar_context_set_memory_limit(ctx: *const Context, byt
 ///
 /// `ctx` is null or a live context.
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn cedar_context_set_memory_limit_engine(
+pub unsafe extern "C" fn verin_context_set_memory_limit_engine(
     ctx: *const Context,
     bytes: u64,
 ) -> Status {

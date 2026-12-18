@@ -15,7 +15,7 @@
 use super::{Infinite, infinite, undefined, value};
 use crate::buffer::Buffer;
 use crate::{facts, guards};
-use cedar_kernel::{Construction, Error, Expr, RuleOutcome};
+use verin_kernel::{Construction, Error, Expr, RuleOutcome};
 
 pub fn sum(construction: &mut Construction<'_, '_>) -> Result<RuleOutcome, Error> {
     let ctx = construction.ctx();
@@ -62,23 +62,23 @@ pub fn sum(construction: &mut Construction<'_, '_>) -> Result<RuleOutcome, Error
     if absorbable && guards::preserve(construction, others.as_slice())? {
         if atoms > 1 {
             construction.cite(match atom {
-                Infinite::Positive => "Cedar.Rules.infinityAddInfinity",
-                _ => "Cedar.Rules.negativeInfinityAddNegativeInfinity",
+                Infinite::Positive => "Verin.Rules.infinityAddInfinity",
+                _ => "Verin.Rules.negativeInfinityAddNegativeInfinity",
             });
         }
         if !others.is_empty() {
             construction.cite(match atom {
-                Infinite::Positive => "Cedar.Rules.infinityAddReal",
-                Infinite::Negative => "Cedar.Rules.negativeInfinityAddReal",
-                Infinite::Complex => "Cedar.Rules.complexInfinityAdd",
+                Infinite::Positive => "Verin.Rules.infinityAddReal",
+                Infinite::Negative => "Verin.Rules.negativeInfinityAddReal",
+                Infinite::Complex => "Verin.Rules.complexInfinityAdd",
             });
         }
         return Ok(RuleOutcome::Replace(value(ctx, atom)?));
     }
     if atoms > 1 {
         construction.cite(match atom {
-            Infinite::Positive => "Cedar.Rules.infinityAddInfinity",
-            _ => "Cedar.Rules.negativeInfinityAddNegativeInfinity",
+            Infinite::Positive => "Verin.Rules.infinityAddInfinity",
+            _ => "Verin.Rules.negativeInfinityAddNegativeInfinity",
         });
         others.push(value(ctx, atom)?);
         return Ok(RuleOutcome::Rebuild(others.as_slice().to_vec()));

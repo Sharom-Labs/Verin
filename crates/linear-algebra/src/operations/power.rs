@@ -8,7 +8,7 @@
 //!   `determinant ≠ 0` (an exactly singular matrix raises
 //!   `SingularMatrix`).
 
-use cedar_kernel::{Ctx, Error, Expr, Value};
+use verin_kernel::{Ctx, Error, Expr, Value};
 
 use super::determinant::determinant_of;
 use super::inverse::inverse_of;

@@ -35,22 +35,22 @@ pub(crate) fn quadratic(a: i64, b: i64, c: i64, k: i64) -> bool {
 
 /// Choose the unique representative in the half-open interval (-m/2, m/2].
 pub(crate) fn centered_coefficient(
-    x: &cedar_arithmetic::Integer,
-    m: &cedar_arithmetic::Integer,
-    run: &cedar_execution::Run,
-) -> Result<cedar_arithmetic::Integer, cedar_arithmetic::ArithmeticError> {
+    x: &verin_arithmetic::Integer,
+    m: &verin_arithmetic::Integer,
+    run: &verin_execution::Run,
+) -> Result<verin_arithmetic::Integer, verin_arithmetic::ArithmeticError> {
     let (_, r) = x.divide_floor(m, run)?;
     Ok(if r.add(&r) > *m { r.subtract(m) } else { r })
 }
 
 /// Replay a modular Bézout identity independently of the multiplier search.
 pub(crate) fn modular_bezout(
-    p: &cedar_polynomials::ModularPolynomial,
-    q: &cedar_polynomials::ModularPolynomial,
-    a: &cedar_polynomials::ModularPolynomial,
-    b: &cedar_polynomials::ModularPolynomial,
-    run: &cedar_execution::Run,
-) -> Result<bool, cedar_polynomials::PolynomialError> {
+    p: &verin_polynomials::ModularPolynomial,
+    q: &verin_polynomials::ModularPolynomial,
+    a: &verin_polynomials::ModularPolynomial,
+    b: &verin_polynomials::ModularPolynomial,
+    run: &verin_execution::Run,
+) -> Result<bool, verin_polynomials::PolynomialError> {
     let u = p.multiply(a, run)?;
     let v = q.multiply(b, run)?;
     let sum = u.add(&v)?;
@@ -60,8 +60,8 @@ pub(crate) fn modular_bezout(
 
 /// Coefficient comparison, with no dependence on the reduction algorithm.
 fn modular_equal(
-    p: &cedar_polynomials::ModularPolynomial,
-    q: &cedar_polynomials::ModularPolynomial,
+    p: &verin_polynomials::ModularPolynomial,
+    q: &verin_polynomials::ModularPolynomial,
 ) -> bool {
     let p = p.coefficients();
     let q = q.coefficients();
@@ -80,13 +80,13 @@ fn modular_equal(
 
 /// Check a remainder proposed by modular division: `a*b = f*q + r`.
 pub(crate) fn modular_reduction(
-    a: &cedar_polynomials::ModularPolynomial,
-    b: &cedar_polynomials::ModularPolynomial,
-    f: &cedar_polynomials::ModularPolynomial,
-    q: &cedar_polynomials::ModularPolynomial,
-    r: &cedar_polynomials::ModularPolynomial,
-    run: &cedar_execution::Run,
-) -> Result<bool, cedar_polynomials::PolynomialError> {
+    a: &verin_polynomials::ModularPolynomial,
+    b: &verin_polynomials::ModularPolynomial,
+    f: &verin_polynomials::ModularPolynomial,
+    q: &verin_polynomials::ModularPolynomial,
+    r: &verin_polynomials::ModularPolynomial,
+    run: &verin_execution::Run,
+) -> Result<bool, verin_polynomials::PolynomialError> {
     let product = a.multiply(b, run)?;
     let multiple = f.multiply(q, run)?;
     let sum = multiple.add(r)?;

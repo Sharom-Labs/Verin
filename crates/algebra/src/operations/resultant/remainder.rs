@@ -1,6 +1,6 @@
 //! `pseudo_remainder(a, b, variable)` and `subresultants(a, b, variable)`.
 
-use cedar_kernel::{Ctx, Error, ErrorKind, Expr, Value};
+use verin_kernel::{Ctx, Error, ErrorKind, Expr, Value};
 
 use super::{Reading, power};
 use crate::certificates::record;
@@ -62,7 +62,7 @@ pub(crate) fn pseudo_remainder_operation(
     if ctx.recording() {
         let quotient = match quotient {
             Some(quotient) => quotient,
-            None => ctx.integer(cedar_kernel::Integer::ZERO)?,
+            None => ctx.integer(verin_kernel::Integer::ZERO)?,
         };
         let payload = vec![a, b, variable, output, quotient];
         record(
@@ -139,12 +139,12 @@ pub(crate) fn subresultants_operation(ctx: &Ctx<'_>, arguments: &[Value]) -> Res
         }
         payload.extend_from_slice(&elements);
         let claim = ctx.construct_builtin(
-            cedar_kernel::BuiltinFunction::Tuple,
+            verin_kernel::BuiltinFunction::Tuple,
             &[
                 a,
                 b,
                 variable,
-                ctx.construct_builtin(cedar_kernel::BuiltinFunction::Tuple, &elements)?,
+                ctx.construct_builtin(verin_kernel::BuiltinFunction::Tuple, &elements)?,
             ],
         )?;
         let inputs = vec![Value::Expr(a), Value::Expr(b), Value::Expr(variable)];
@@ -166,7 +166,7 @@ pub(crate) fn subresultants_operation(ctx: &Ctx<'_>, arguments: &[Value]) -> Res
 /// for now.
 fn check_degree(
     reading: &Reading,
-    rational: &cedar_polynomials::MultivariateRationalPolynomial,
+    rational: &verin_polynomials::MultivariateRationalPolynomial,
     expected: usize,
 ) -> Result<(), Error> {
     let degree = rational

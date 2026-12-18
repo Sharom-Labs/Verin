@@ -1,7 +1,7 @@
 //! `matrix_add`, `matrix_multiply`, and `trace`: entries built by
 //! construction (not expanded).
 
-use cedar_kernel::{Ctx, Error, ErrorKind, Expr, NodeView, Rational, Value};
+use verin_kernel::{Ctx, Error, ErrorKind, Expr, NodeView, Rational, Value};
 
 use super::{expression, matrix_argument, not_square, rational_expression};
 use crate::matrix::{build, read_dense, split_guards, with_guards};

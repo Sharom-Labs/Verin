@@ -1,11 +1,11 @@
 //! The certificate of an antiderivative, recorded as a step while
 //! recording is on. Kind `antiderivative` (format version 1, owned by
-//! `cedar-checking`), with the claim `tuple(integrand, variable, result)`:
+//! `verin-checking`), with the claim `tuple(integrand, variable, result)`:
 //! wherever the result's guards hold and the result is differentiable, its
 //! derivative is the integrand. The payload starts with those three values;
 //! a recorded Rubi answer may append a witness for Lean replay.
 
-use cedar_kernel::{
+use verin_kernel::{
     BuiltinFunction, Certificate, Ctx, Error, Expr, Integer, NodeView, RuleTheorem, StandardDomain,
     Step, Value,
 };
@@ -71,7 +71,7 @@ pub(crate) fn record(
             .collect::<Result<Vec<_>, Error>>()?;
         payload.push(tuple(&steps)?);
     }
-    let mut cites = vec![RuleTheorem("Cedar.Rules.antiderivativeCertificate".into())];
+    let mut cites = vec![RuleTheorem("Verin.Rules.antiderivativeCertificate".into())];
     if ctx
         .facts(variable)?
         .domain
@@ -79,10 +79,10 @@ pub(crate) fn record(
         .contains(StandardDomain::REALS)
         && uses_log_abs(ctx, result)?
     {
-        cites.push(RuleTheorem("Cedar.Rules.antiderivativeLogAbs".into()));
+        cites.push(RuleTheorem("Verin.Rules.antiderivativeLogAbs".into()));
     }
     // `method="rubi"`: the Lean theorems of the OSR rules applied
-    // (`OSR.` for v1, `Cedar.Rules.Rubi.` for extended powers), each
+    // (`OSR.` for v1, `Verin.Rules.Rubi.` for extended powers), each
     // once, in order of first use.
     for citation in citations {
         let theorem = RuleTheorem(citation.theorem.into());

@@ -6,9 +6,9 @@
 //!
 //! Verification candidate, written in the Aeneas style.
 
-use cedar_execution::{Interrupt, Run};
-use cedar_kernel::Integer;
-use cedar_number_theory::{Modulus, remainder_u64};
+use verin_execution::{Interrupt, Run};
+use verin_kernel::Integer;
+use verin_number_theory::{Modulus, remainder_u64};
 
 /// A dense matrix over `Z/pZ`, row-major, entries reduced.
 #[derive(Clone, Debug, PartialEq, Eq)]

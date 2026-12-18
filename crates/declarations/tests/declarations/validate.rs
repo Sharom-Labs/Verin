@@ -1,4 +1,4 @@
-use cedar_declarations::*;
+use verin_declarations::*;
 
 const VALID: Operation = Operation {
     name: "sample",

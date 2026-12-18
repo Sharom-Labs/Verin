@@ -1,17 +1,17 @@
 # Complex-part rules
 
-Scope: `cedar-elementary-functions` (`src/complex_parts/`, as built
+Scope: `verin-elementary-functions` (`src/complex_parts/`, as built
 2026-12-17; every name except `magnitude`/`abs` is pending approval, see
 [open questions](open-questions.md)). The magnitude `abs`, `conjugate`,
 `real_part`, `imaginary_part`, `sign`, and `phase` over finite complex
 scalars. Same standard of care as the [core](core-function-rules.md) and
 [elementary](elementary-function-rules.md) rules: every rule cites a Lean
-theorem in `lean/Cedar/Rules/ComplexParts.lean`, and the wrong versions are
-refuted in `lean/Cedar/MustFail/ComplexParts.lean`.
+theorem in `lean/Verin/Rules/ComplexParts.lean`, and the wrong versions are
+refuted in `lean/Verin/MustFail/ComplexParts.lean`.
 
 ## Meaning and definedness
 
-| Cedar | Lean (Mathlib) | Defined |
+| Verin | Lean (Mathlib) | Defined |
 |---|---|---|
 | `abs z` (`|z|`, the built-in `Magnitude`) | `(‖z‖ : ℂ)` (`absValue`) | everywhere |
 | `conjugate z` | `starRingEnd ℂ z` | everywhere |

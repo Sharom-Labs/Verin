@@ -4,8 +4,8 @@
 
 use std::borrow::Cow;
 
-use cedar_execution::Run;
-use cedar_kernel::{Error, Integer};
+use verin_execution::Run;
+use verin_kernel::{Error, Integer};
 
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub(crate) enum Wide {

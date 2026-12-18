@@ -59,7 +59,7 @@ c14 = Symbol("C", decorations=Decorations(left_superscript="14", left_subscript=
   name registry keys on name plus decorations.
 - **Decorations never carry meaning.** A dot doesn't make a time derivative,
   an arrow doesn't make a vector, and the number of underlines means nothing
-  to Cedar. Meaning comes from domains and definitions. Showing derivatives
+  to Verin. Meaning comes from domains and definitions. Showing derivatives
   in Newton's dot notation is a separate printing option.
 - Fields: `over=` (`"hat"`, `"bar"`, `"tilde"`, `"dot"`, `"double_dot"`,
   `"arrow"`, `"check"`, `"breve"`, `"ring"`), `under=` (`"line"`, `"tilde"`,
@@ -73,7 +73,7 @@ c14 = Symbol("C", decorations=Decorations(left_superscript="14", left_subscript=
 
 ## As built (2026-12-17, details pending approval)
 
-`cedar-printing` registers `to_text`; `cedar-parsing` registers `parse` and
+`verin-printing` registers `to_text`; `verin-parsing` registers `parse` and
 exposes the character table (`CHARACTERS`) that `characters()` will be built
 from. The lexer reads every non-ASCII character only through that table.
 

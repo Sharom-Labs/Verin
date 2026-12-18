@@ -13,7 +13,7 @@
 
 ## Crates (approved 2026-12-16)
 
-The first stage has 31 crates, each named `cedar-<name>` (names only need to
+The first stage has 31 crates, each named `verin-<name>` (names only need to
 be clear and unambiguous). From the bottom:
 
 | Layer | Crates |
@@ -24,7 +24,7 @@ be clear and unambiguous). From the bottom:
 | Libraries and services | `rewriting`, `printing`, `parsing`, `format` (the binary formats), `storage`, `lean`, `checking` |
 | Plug-ins | `units` |
 | Areas | `sets`, `numeric`, `algebra`, `elementary-functions`, `conditions`, `linear-algebra`, `calculus`, `simplification`, `solving`, `integration` |
-| Public API | `cedar-api` (generated typed methods), `cedar` (tiny: links the areas) |
+| Public API | `verin-api` (generated typed methods), `verin` (tiny: links the areas) |
 | Build time | `declarations`, `generate` |
 | Bindings | `python` plus the generated Python layer, `c`, `webassembly`, `hints`; later `sympy`; the Lean package (not Rust) |
 
@@ -46,9 +46,9 @@ direction.
   crate, each function's guaranteed-precision algorithms live in the area that
   owns the function, and the recorder, checkers, and certificate formats live
   in `checking`, called through `ctx`.
-- **The top costs the same at 100 operations or 10,000.** `cedar-api` holds the
+- **The top costs the same at 100 operations or 10,000.** `verin-api` holds the
   generated typed methods, one file per area, calling through the dispatch
-  table, so it depends only on the kernel. `cedar` only links the areas, runs
+  table, so it depends only on the kernel. `verin` only links the areas, runs
   their registrations, and checks that each declared operation has exactly one
   implementation. The Python layer (methods, signatures, type hints,
   docstrings) is generated Python over one native entry point; operators,
@@ -83,7 +83,7 @@ direction.
 **Kernel change (2026-12-17, undefined functions):** one hook,
 `RegistryBuilder::application_facts` (`ApplicationFactsHook`), called when an
 application node (`f(t)` for a non-named head) is first built, gives it
-facts or rejects its arguments. `cedar-sets` registers it and reads the
+facts or rejects its arguments. `verin-sets` registers it and reads the
 head's declared domain (`Functions(codomain, arity)`); before, applications
 had no facts at all (not even scalar). The hook's presence is part of the
 registry fingerprint. Nothing else in the kernel changed: declared functions
@@ -122,23 +122,23 @@ One mechanical mapping, generated from the declarations:
 
 | Python | Rust | C |
 |---|---|---|
-| `e.simplify(method="trig")` | `ctx.simplify(e, SimplifyOptions { method: Trig, ..Default::default() })?` | `cedar_simplify(ctx, e, &options, &result)` |
-| `e.simplify.lazy()` | `ctx.lazy().simplify(e, options)?` | `cedar_simplify_lazy(ctx, e, &options, &result)` |
-| `x + y` | `ctx.add(&x, &y)?` | `cedar_add(ctx, x, y, &result)` |
+| `e.simplify(method="trig")` | `ctx.simplify(e, SimplifyOptions { method: Trig, ..Default::default() })?` | `verin_simplify(ctx, e, &options, &result)` |
+| `e.simplify.lazy()` | `ctx.lazy().simplify(e, options)?` | `verin_simplify_lazy(ctx, e, &options, &result)` |
+| `x + y` | `ctx.add(&x, &y)?` | `verin_add(ctx, x, y, &result)` |
 
 - Everything in Rust goes through `ctx`.
 - Options are plain structs with defaults; C gets init functions.
 - **Errors are values.** Rust returns `Result<T, Error>`, with `Error`
   mirroring the [error tree](errors.md) and carrying structured data. C
   returns a status code and a queryable error handle. Panics are reserved for
-  bugs in Cedar and become `InternalError` at the boundary; they never crash
+  bugs in Verin and become `InternalError` at the boundary; they never crash
   the host program.
 - **C handles are plain 64-bit values** encoding the workspace, the node
   index, and the generation. Nothing is reference counted or freed; a handle
   from before `restart()` is rejected. Only workspaces and lazy computations
   being stepped need closing.
 - Published C functions never change signature; new behavior arrives as new
-  functions. A generic `cedar_operation_call` lets other languages wrap
+  functions. A generic `verin_operation_call` lets other languages wrap
   everything from the declarations. No stability is promised yet.
 - One `ctx` per thread; workspaces are shared safely; results are identical
   for any number of threads.
@@ -176,7 +176,7 @@ certificate kind, and checkers. A Rust generator program (run by
 
 - the Rust API methods;
 - the Python layer and type hints;
-- the C functions, the header, and a generic `cedar_operation_call`;
+- the C functions, the header, and a generic `verin_operation_call`;
 - documentation page skeletons;
 - cross-binding reachability tests.
 
@@ -184,11 +184,11 @@ Generated output is committed with a do-not-edit header, and the gate runs
 `just generate --check`. Crate names are open.
 
 **As built (2026-12-17):** one file per area in `crates/declarations/src/areas/`;
-generated Rust is one extension trait per area on `Ctx` (`use cedar_api::*`),
+generated Rust is one extension trait per area on `Ctx` (`use verin_api::*`),
 every operation has an options struct even when empty, expressions pass by value
 (`Expr` is a `Copy` handle), and only changed files are rewritten so unchanged
 areas never rebuild. Python calls one native entry point,
-`_cedar.call(name, ...)`. `str`, `repr`, and `print(form)` are binding-level
+`_verin.call(name, ...)`. `str`, `repr`, and `print(form)` are binding-level
 methods over the `to_text` operation (name pending approval), so `print` can keep
 its approved shape: print, then return the expression. Rust type names
 (`<Area>Operations`, `<Operation>Options`, `LazyCalls`, `Lazy`) are pending
@@ -211,7 +211,7 @@ approval.
 
 ## Repository (approved 2026-12-16)
 
-Cedar lives in a fresh repository. The symrs codebase is reference only.
+Verin lives in a fresh repository. The symrs codebase is reference only.
 
 Branches land through the merge gate: see [landing a branch](../landing.md).
 
@@ -263,7 +263,7 @@ packed chunked multiplication above the parallel threshold, with this reference.
 The packed sorting and heap paths remain native; separate tests compare them
 with the unpacked path. Internal modular search arithmetic and the
 exact-quotient heap used in GCD searches are outside these roots. The contracts
-in `Cedar.Verified.Poly.Multivariate` interpret sparse terms as Mathlib
+in `Verin.Verified.Poly.Multivariate` interpret sparse terms as Mathlib
 `MvPolynomial`s. The partial correctness proofs cover monomial comparison
 (all three orders), product, divisibility, exact **monomial** division
 (`monomialDivide`), the zero vector and accessors. Over both integers and
@@ -291,7 +291,7 @@ coefficient limbs and require a ready run where applicable. Schoolbook
 multiplication budgets all pairs of terms and one extra limb per row addition.
 These success guarantees do not extend to polynomial division.
 
-The model links Cedar's integers, rationals, errors, and checkpoints to the
+The model links Verin's integers, rationals, errors, and checkpoints to the
 existing arithmetic model. Its remaining library glue is definitional:
 `mem::take` uses the default and returns the old value, `Option::cloned` clones
 the present value, `slice::first` and `slice::from_ref` are list head and
@@ -303,7 +303,7 @@ opaque declarations in the arithmetic model, not new polynomial axioms.
 
 ### Expression translation (as built)
 
-`cedar-lean::translation` lowers a small tree to Lean value and proposition
+`verin-lean::translation` lowers a small tree to Lean value and proposition
 ASTs. An expression side carries its ordinary value and its separate domain
 obligations. The checking adapter reads handles, declared symbol sorts and
 intrinsic sign facts, attests the exact atom payloads, and builds ordered,
@@ -314,22 +314,22 @@ power. It refuses partial operands in guards rather than letting Lean's
 arithmetic totalization change a proposition's meaning.
 
 `just extract-lean-translation --check` checks the extract used by
-`Cedar.Verified.Translation`. The [preservation proof](../../lean/Cedar/Verified/Translation/Preservation.lean)
+`Verin.Verified.Translation`. The [preservation proof](../../lean/Verin/Verified/Translation/Preservation.lean)
 shows that the extracted core returns on every finite input. The
-[liveness proof](../../lean/Cedar/Verified/Translation/Liveness.lean)
+[liveness proof](../../lean/Verin/Verified/Translation/Liveness.lean)
 shows that it accepts every expression when the operands in its guards
 emit no domain obligations, including when there are no guards. Under the
-[adapter contract](../../lean/Cedar/Verified/Translation/Semantics.lean),
+[adapter contract](../../lean/Verin/Verified/Translation/Semantics.lean),
 successful translation produces well-typed obligations whose conjunction
 is equivalent to the source domain, including guards. On that domain the
 value agrees, so the two partial denotations are equal. This theorem covers
 the core, not the adapter that supplies the facts or the AST printer.
 Certificate-specific goal and
-tactic assembly remain in `cedar-checking`.
+tactic assembly remain in `verin-checking`.
 
 The small printer is trusted separately. It needs exact signed decimal
 numerals (a nonzero denominator for a rational), safe single-token Lean
-names with collision-free scope and a reserved `cedar_` prefix, and the
+names with collision-free scope and a reserved `verin_` prefix, and the
 fixed Mathlib notation and `ComplexOrder` context of replay. Parentheses
 preserve AST boundaries; associative groups print as the same ordered chain
 regardless of tree balance. The printer must not capture a source variable
@@ -385,7 +385,7 @@ proposition ASTs elaborate to independently written reference terms.
 ### Test runner as built (2026-12-17)
 
 `just test` (regular tier), `just test-slow`, `just test-changed [base]`. Tests opt
-into measurement with `cedar_test_support::start()`; `#[ignore = "slow: why"]`
+into measurement with `verin_test_support::start()`; `#[ignore = "slow: why"]`
 puts a test in the slow tier. Instruction counts and per-thread allocation
 counts work on Apple Silicon; Linux gets wall time until perf counters are added.
 Baselines are machine-specific and live in the shared git directory (a window
@@ -463,10 +463,10 @@ paired A/B, an A/A noise floor, references never rerun, disk cache off).
   first missing area it needs and its stored numbers, so an area's landing
   shows what to add). Non-redistributable sources are referenced by pointer
   only; programs are our own code.
-- **Programs are Rust** against the `cedar` crate (`crates/benchmarks/src/programs/`),
+- **Programs are Rust** against the `verin` crate (`crates/benchmarks/src/programs/`),
   keyed by the same id; every run checks one program per definition. The
   rest of the harness (definitions, runner, measurement, comparison) is the
-  engine-free `cedar-benchmark-harness`, so an engine edit rebuilds only the
+  engine-free `verin-benchmark-harness`, so an engine edit rebuilds only the
   programs and the command, not the harness or its tests.
   Rust was chosen over Python as the primary language so the count is the
   engine's work with no binding in it, and so the harness can reuse the test
@@ -479,26 +479,26 @@ paired A/B, an A/A noise floor, references never rerun, disk cache off).
   the stored expectation on every run (exact text, or length and FNV-1a hash for
   long results). Each run gets a fresh workspace, so nothing interned earlier
   makes it cheaper; no result cache is attached and children run with
-  `CEDAR_CACHE=off`.
-- **Counting reuses the test runner.** `cedar-test-counters` (the audited test-only
+  `VERIN_CACHE=off`.
+- **Counting reuses the test runner.** `verin-test-counters` (the audited test-only
   crate, now also reporting cycles, for an instructions-per-cycle column) gives
   the counts; the empty region's cost (about 5,740 instructions on macOS) is
   measured per process and subtracted. The harness does not link
-  `cedar-test-support`, whose counting allocator would add instructions to every
+  `verin-test-support`, whose counting allocator would add instructions to every
   engine allocation, so allocation counts are not reported; engine-accounted
   peak bytes are.
 - **Child processes:** the runner starts `--rounds` processes (default 3) that
   each run every selected workload `--repeats` times (default 9) after a warm-up
   run; the median over all samples is the result, and the spread of the
   per-process medians is shown.
-- **Judging:** per-machine baselines in `<git-common-dir>/cedar-benchmark-baselines/`
+- **Judging:** per-machine baselines in `<git-common-dir>/verin-benchmark-baselines/`
   (rolling median of 9 on `main`, new workloads only elsewhere), classified with
   the test runner's `classify_test` and contention estimate (calibration loop
   before and after). An instruction increase over 5% plus 300 instructions fails,
   as does a wrong result or an error; wall time is calibrated, shown only when
   the machine is quiet, and never fails while instructions are flat. Reference
-  columns divide Cedar's count by each stored reference net of its harness floor.
-- **Results:** a dated JSON per run in `<git-common-dir>/cedar-benchmark-results/<machine>/`
+  columns divide Verin's count by each stored reference net of its harness floor.
+- **Results:** a dated JSON per run in `<git-common-dir>/verin-benchmark-results/<machine>/`
   (`--result PATH` for a copy), never committed.
 - **Paired A/B:** `just bench --compare COMMIT` exports COMMIT with `git archive`
   under `target/benchmarks/compare/`, copies this checkout's harness crates over

@@ -1,8 +1,8 @@
 //! The elementary-function rules' recorded steps are checked with boxes:
 //! each at `NumericallyChecked` or better, none `Inconclusive`.
 
-use cedar_checking::{RecordedStep, check_step, record};
-use cedar_kernel::*;
+use verin_checking::{RecordedStep, check_step, record};
+use verin_kernel::*;
 
 use crate::support::*;
 
@@ -40,7 +40,7 @@ fn checked_steps(
             matches!(
                 level,
                 EvidenceLevel::NumericallyChecked
-                    | EvidenceLevel::CedarProved
+                    | EvidenceLevel::VerinProved
                     | EvidenceLevel::LeanCertified
             ),
             "{names:?} checked only {level:?}"
@@ -52,7 +52,7 @@ fn checked_steps(
 
 fn assert_cited(cited: &[String], expected: &[&str]) {
     for name in expected {
-        let full = format!("Cedar.Rules.{name}");
+        let full = format!("Verin.Rules.{name}");
         assert!(cited.contains(&full), "{full} not cited: {cited:?}");
     }
 }
@@ -182,7 +182,7 @@ fn wrong_rule_steps_are_refuted() {
             output,
             conditions: Vec::new(),
             assumed: Vec::new(),
-            theorems: vec![RuleTheorem("Cedar.Rules.keep".into())],
+            theorems: vec![RuleTheorem("Verin.Rules.keep".into())],
         };
         // sin(π/3) is not 1/2 (that is sin(π/6)).
         let table = step(

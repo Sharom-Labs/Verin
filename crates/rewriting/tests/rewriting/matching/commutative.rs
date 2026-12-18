@@ -1,6 +1,6 @@
 //! Associative-commutative matching for `add` and `multiply`.
 
-use cedar_kernel::*;
+use verin_kernel::*;
 
 use crate::support::*;
 

@@ -1,5 +1,5 @@
 [package]
-name = "cedar-linear-algebra"
+name = "verin-linear-algebra"
 version.workspace = true
 edition.workspace = true
 license.workspace = true
@@ -10,24 +10,24 @@ publish = false
 test = false
 
 [dependencies]
-cedar-execution.workspace = true
-cedar-kernel.workspace = true
-cedar-number-theory.workspace = true
-cedar-polynomials.workspace = true
+verin-execution.workspace = true
+verin-kernel.workspace = true
+verin-number-theory.workspace = true
+verin-polynomials.workspace = true
 
 [dev-dependencies]
-cedar-algebra.workspace = true
-cedar-api.workspace = true
-cedar-checking.workspace = true
-cedar-conditions.workspace = true
-cedar-core-functions.workspace = true
-cedar-elementary-functions.workspace = true
-cedar-parsing.workspace = true
-cedar-printing.workspace = true
-cedar-rewriting.workspace = true
-cedar-sets.workspace = true
-cedar-simplification.workspace = true
-cedar-test-support.workspace = true
+verin-algebra.workspace = true
+verin-api.workspace = true
+verin-checking.workspace = true
+verin-conditions.workspace = true
+verin-core-functions.workspace = true
+verin-elementary-functions.workspace = true
+verin-parsing.workspace = true
+verin-printing.workspace = true
+verin-rewriting.workspace = true
+verin-sets.workspace = true
+verin-simplification.workspace = true
+verin-test-support.workspace = true
 
 [lints]
 workspace = true

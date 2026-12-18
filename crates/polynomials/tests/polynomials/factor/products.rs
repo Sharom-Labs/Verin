@@ -1,5 +1,5 @@
 use crate::support::{Generator, integer, polynomial, run};
-use cedar_polynomials::IntegerPolynomial;
+use verin_polynomials::IntegerPolynomial;
 
 fn seeded_products(cases: usize, max_degree: u64, max_factors: u64) {
     let run = run();
@@ -75,7 +75,7 @@ fn incompatible_modular_degrees_exclude_every_split() {
     assert_eq!(result.factors, vec![(input, 1)]);
     assert!(matches!(
         result.evidence.as_slice(),
-        [cedar_polynomials::IrreducibilityEvidence::DegreePatterns { .. }]
+        [verin_polynomials::IrreducibilityEvidence::DegreePatterns { .. }]
     ));
 }
 

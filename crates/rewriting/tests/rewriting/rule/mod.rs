@@ -2,8 +2,8 @@
 
 mod equation;
 
-use cedar_kernel::*;
-use cedar_rewriting::is_rule;
+use verin_kernel::*;
+use verin_rewriting::is_rule;
 
 use crate::support::*;
 
@@ -62,7 +62,7 @@ fn two_placeholders_with_one_name_raise() {
         let a = placeholder(ctx, "a");
         let real_a = placeholder_in(ctx, "a", "Reals");
         let pattern = call(ctx, "f", &[a, real_a]);
-        assert!(cedar_rewriting::rule(ctx, pattern, a, None).is_err());
+        assert!(verin_rewriting::rule(ctx, pattern, a, None).is_err());
         Ok(())
     });
 }
@@ -72,10 +72,10 @@ fn a_placeholder_the_pattern_does_not_bind_raises() {
     with_ctx(|ctx| {
         let (a, b) = (placeholder(ctx, "a"), placeholder(ctx, "b"));
         let pattern = call(ctx, "f", &[a]);
-        let error = cedar_rewriting::rule(ctx, pattern, b, None).unwrap_err();
+        let error = verin_rewriting::rule(ctx, pattern, b, None).unwrap_err();
         assert!(error.message.contains("'b'"), "{}", error.message);
         let condition = relation(ctx, BuiltinFunction::Greater, b, int(ctx, 0));
-        assert!(cedar_rewriting::rule(ctx, pattern, a, Some(condition)).is_err());
+        assert!(verin_rewriting::rule(ctx, pattern, a, Some(condition)).is_err());
         Ok(())
     });
 }
@@ -96,7 +96,7 @@ fn a_bound_rule_part_cannot_be_reused_as_a_pattern() {
         let NodeView::Lambda { body, .. } = ctx.view(lambda)? else {
             panic!("a rule holds a lambda");
         };
-        assert!(cedar_rewriting::rule(ctx, body, body, None).is_err());
+        assert!(verin_rewriting::rule(ctx, body, body, None).is_err());
         Ok(())
     });
 }

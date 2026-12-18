@@ -1,7 +1,7 @@
 //! Exact root certificates with Sturm intervals and complex rectangles.
 
 use crate::engine::*;
-use cedar_checking::{RecordedStep, check_certificate, record};
+use verin_checking::{RecordedStep, check_certificate, record};
 
 use crate::support::*;
 
@@ -47,16 +47,16 @@ fn certificate_level(
             }
         }
         for t in &certificate.cites {
-            assert!(cedar_format::theorems::is_known_theorem(&t.0));
+            assert!(verin_format::theorems::is_known_theorem(&t.0));
         }
         let cited = |name: &str| certificate.cites.iter().any(|t| t.0 == name);
-        assert_eq!(cited("Cedar.Rules.realRootIsolationCertificate"), real);
+        assert_eq!(cited("Verin.Rules.realRootIsolationCertificate"), real);
         assert_eq!(
-            cited("Cedar.Rules.complexRootIsolationCertificate"),
+            cited("Verin.Rules.complexRootIsolationCertificate"),
             complex
         );
-        assert_eq!(cited("Cedar.Rules.conjugatePairSum"), ties);
-        assert_eq!(cited("Cedar.Rules.equalRealPartOrder"), ties);
+        assert_eq!(cited("Verin.Rules.conjugatePairSum"), ties);
+        assert_eq!(cited("Verin.Rules.equalRealPartOrder"), ties);
         tamper(ctx, &mut certificate.payload)?;
         // Exercise the checker, not the unrelated claim-binding guard.
         certificate.claim = ctx.construct_builtin(BuiltinFunction::Tuple, &certificate.payload)?;
@@ -81,7 +81,7 @@ fn all_roots_level(polynomial: &'static str, ties: bool) -> EvidenceLevel {
 fn complex_nodes_are_proved() {
     assert_eq!(
         all_roots_level("x^3 - x - 1", false),
-        EvidenceLevel::CedarProved
+        EvidenceLevel::VerinProved
     );
 }
 
@@ -118,7 +118,7 @@ fn radicals_are_proved() {
     // Roots (1 ± √5)/2.
     assert_eq!(
         all_roots_level("x^2 - x - 1", false),
-        EvidenceLevel::CedarProved
+        EvidenceLevel::VerinProved
     );
 }
 
@@ -134,7 +134,7 @@ fn real_selection_with_complex_multiplicities_is_proved() {
         },
         |_, _| Ok(()),
     );
-    assert_eq!(level, EvidenceLevel::CedarProved);
+    assert_eq!(level, EvidenceLevel::VerinProved);
 }
 
 #[test]
@@ -148,7 +148,7 @@ fn an_indexed_complex_root_is_proved() {
         },
         |_, _| Ok(()),
     );
-    assert_eq!(level, EvidenceLevel::CedarProved);
+    assert_eq!(level, EvidenceLevel::VerinProved);
 }
 
 #[test]
@@ -157,7 +157,7 @@ fn equal_real_parts_of_different_pairs_are_ordered() {
     // ±ⅈ and ±2ⅈ: boxes cannot order ⅈ before -2ⅈ.
     assert_eq!(
         all_roots_level("(x^2 + 1)*(x^2 + 4)", true),
-        EvidenceLevel::CedarProved
+        EvidenceLevel::VerinProved
     );
 }
 
@@ -191,7 +191,7 @@ fn irrational_projections_are_ordered() {
     // ±√2 ± i and ±√2 ± i√2. The tie is between different quartics.
     assert_eq!(
         all_roots_level("x^8-2*x^6+25*x^4-32*x^2+144", true),
-        EvidenceLevel::CedarProved
+        EvidenceLevel::VerinProved
     );
 }
 
@@ -199,14 +199,14 @@ fn irrational_projections_are_ordered() {
 fn repeated_real_factors_give_the_ordered_multiset() {
     assert_eq!(
         all_roots_level("(2*x-1)*(x^2-2)^2", false),
-        EvidenceLevel::CedarProved
+        EvidenceLevel::VerinProved
     );
 }
 #[test]
 fn all_real_cubic_nodes_are_proved() {
     assert_eq!(
         all_roots_level("x^3-3*x+1", false),
-        EvidenceLevel::CedarProved
+        EvidenceLevel::VerinProved
     );
 }
 
@@ -238,7 +238,7 @@ fn intervals(p: &'static str, boxes: &[(&str, &str)]) -> EvidenceLevel {
 fn strict_boxes_can_touch_at_a_zero_of_the_derivative() {
     assert_eq!(
         intervals("x^2-2", &[("-2", "0"), ("0", "2")]),
-        EvidenceLevel::CedarProved
+        EvidenceLevel::VerinProved
     );
 }
 

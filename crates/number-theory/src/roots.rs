@@ -2,8 +2,8 @@
 
 use std::cmp::Ordering;
 
-use cedar_arithmetic::Integer;
-use cedar_execution::{Interrupt, Run};
+use verin_arithmetic::Integer;
+use verin_execution::{Interrupt, Run};
 
 use crate::NumberTheoryError;
 use crate::integers::{self, power_of_two};

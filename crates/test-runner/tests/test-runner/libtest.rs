@@ -1,7 +1,7 @@
 use std::time::{Duration, Instant};
 
-use cedar_test_runner::libtest::{Outcome, Progress, ProgressParser, failure_output, parse_list};
-use cedar_test_support::start;
+use verin_test_runner::libtest::{Outcome, Progress, ProgressParser, failure_output, parse_list};
+use verin_test_support::start;
 
 #[test]
 fn lists_keep_tests_and_drop_benchmarks() {

@@ -9,7 +9,7 @@
 //! with `method="gauss"`). Equations are built in setup, as the originals
 //! build them in `setup`.
 
-use cedar::*;
+use verin::*;
 
 use super::{integer, symbol, text};
 use crate::session::{Program, Session};

@@ -2,10 +2,10 @@
 //! checks definitional equality against an independently constructed term.
 //! A mere parser success would miss changed precedence or captured names.
 
-use cedar_lean::translation::{
+use verin_lean::translation::{
     Arithmetic, Ast, Atom, Connective, Domain, Function, Items, Sort, print,
 };
-use cedar_lean::{LeanClaim, Verdict, check};
+use verin_lean::{LeanClaim, Verdict, check};
 
 fn resolve(id: usize) -> Result<Atom, std::convert::Infallible> {
     Ok(match id {
@@ -92,8 +92,8 @@ fn term(seed: u64, depth: u8) -> (Ast, String) {
 fn claim(statement: String, tactic: &str) -> LeanClaim {
     LeanClaim {
         imports: vec![
-            "Cedar.Rules.Simplification".into(),
-            "Cedar.Rules.Domains".into(),
+            "Verin.Rules.Simplification".into(),
+            "Verin.Rules.Domains".into(),
         ],
         statement: format!("(n : ℂ) (α' : ℝ) : {statement}"),
         proof: format!("  {tactic}\n"),
@@ -120,7 +120,7 @@ fn printed_ast_round_trips_through_lean() {
             ),
         );
         let printed = print(&obligation, &mut resolve).unwrap();
-        claims.push(claim(format!("{printed} ↔ And (∃ k : ℕ, n = (k : ℂ)) (Not (Cedar.Rules.PowerDefined ({expected}) n))"), "rfl"));
+        claims.push(claim(format!("{printed} ↔ And (∃ k : ℕ, n = (k : ℂ)) (Not (Verin.Rules.PowerDefined ({expected}) n))"), "rfl"));
     }
     let results = check(&project, &claims, None).unwrap();
     for (claim, verdict) in claims.iter().zip(results.verdicts) {

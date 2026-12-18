@@ -1,7 +1,7 @@
 //! Conditions the rules attach when a rewrite loses a requirement.
 
-use cedar_arithmetic::Integer;
-use cedar_kernel::{BuiltinFunction, Construction, Error, ErrorKind, Expr, FactBits};
+use verin_arithmetic::Integer;
+use verin_kernel::{BuiltinFunction, Construction, Error, ErrorKind, Expr, FactBits};
 
 use crate::facts::nonzero;
 

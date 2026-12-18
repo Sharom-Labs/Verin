@@ -2,9 +2,9 @@
 //! are monic; only the root needs an inverse of the input's leading term.
 
 use crate::{IntegerPolynomial, ModularPolynomial, PolynomialError};
-use cedar_arithmetic::Integer;
-use cedar_execution::Run;
-use cedar_number_theory::remainder_u64;
+use verin_arithmetic::Integer;
+use verin_execution::Run;
+use verin_number_theory::remainder_u64;
 
 pub(super) fn centered(
     value: &Integer,

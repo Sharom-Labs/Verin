@@ -10,7 +10,7 @@ use crate::claims::{LeanClaim, Verdict};
 use crate::hash::{Hasher, hex};
 
 /// The format version of a verdict file.
-const VERSION: &str = "cedar lean verdict 1";
+const VERSION: &str = "verin lean verdict 1";
 
 /// A folder of cached verdicts.
 #[derive(Clone, Debug)]
@@ -19,33 +19,33 @@ pub struct VerdictCache {
 }
 
 impl VerdictCache {
-    /// The cache below `directory` (a Cedar cache folder).
+    /// The cache below `directory` (a Verin cache folder).
     pub fn in_directory(directory: &Path) -> VerdictCache {
         VerdictCache {
             folder: directory.join("lean-verdicts-v1"),
         }
     }
 
-    /// The cache where Cedar's disk cache lives: `CEDAR_CACHE_DIRECTORY`,
-    /// else the platform cache folder; `None` when `CEDAR_CACHE=off` (or
+    /// The cache where Verin's disk cache lives: `VERIN_CACHE_DIRECTORY`,
+    /// else the platform cache folder; `None` when `VERIN_CACHE=off` (or
     /// any value other than `on`) or there is no folder. The same
-    /// variables as the result cache in `cedar-storage`.
+    /// variables as the result cache in `verin-storage`.
     pub fn from_environment() -> Option<VerdictCache> {
-        if std::env::var("CEDAR_CACHE").is_ok_and(|value| value != "on") {
+        if std::env::var("VERIN_CACHE").is_ok_and(|value| value != "on") {
             return None;
         }
         let variable = |name: &str| std::env::var_os(name).filter(|value| !value.is_empty());
-        let directory = if let Some(directory) = variable("CEDAR_CACHE_DIRECTORY") {
+        let directory = if let Some(directory) = variable("VERIN_CACHE_DIRECTORY") {
             PathBuf::from(directory)
         } else if cfg!(windows) {
-            PathBuf::from(variable("LOCALAPPDATA")?).join("cedar")
+            PathBuf::from(variable("LOCALAPPDATA")?).join("verin")
         } else if cfg!(target_os = "macos") {
-            PathBuf::from(variable("HOME")?).join("Library/Caches/cedar")
+            PathBuf::from(variable("HOME")?).join("Library/Caches/verin")
         } else {
             variable("XDG_CACHE_HOME")
                 .map(PathBuf::from)
                 .or_else(|| variable("HOME").map(|home| PathBuf::from(home).join(".cache")))?
-                .join("cedar")
+                .join("verin")
         };
         Some(VerdictCache::in_directory(&directory))
     }

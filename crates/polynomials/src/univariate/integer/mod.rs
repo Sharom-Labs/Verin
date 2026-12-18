@@ -9,7 +9,7 @@ mod kronecker;
 mod rows;
 mod square_free;
 
-use cedar_arithmetic::Integer;
+use verin_arithmetic::Integer;
 
 /// A polynomial in one variable with integer coefficients, stored densely
 /// from the constant term up.

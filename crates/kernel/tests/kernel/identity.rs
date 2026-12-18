@@ -2,9 +2,9 @@ use std::sync::Arc;
 
 use std::cmp::Ordering;
 
-use cedar_arithmetic::{Integer, Rational};
-use cedar_execution::Run;
-use cedar_kernel::*;
+use verin_arithmetic::{Integer, Rational};
+use verin_execution::Run;
+use verin_kernel::*;
 
 use crate::support::*;
 

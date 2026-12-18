@@ -5,8 +5,8 @@
 //! loops, every inner loop in its own helper with no early exit, at most one
 //! fallible loop per function.
 
-use cedar_execution::Run;
-use cedar_kernel::{Error, Integer, Rational};
+use verin_execution::Run;
+use verin_kernel::{Error, Integer, Rational};
 
 /// A dense matrix of rationals, row-major.
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -348,7 +348,7 @@ fn scale_integer_row(
 /// From this size on, integer determinants are computed modulo many primes
 /// (in parallel when the run has threads) instead of by Bareiss
 /// elimination. Measured 2026-12-17 (`parallel_determinant` in
-/// `crates/cedar/examples`): the multi-modular method takes fewer
+/// `crates/verin/examples`): the multi-modular method takes fewer
 /// instructions and cycles from size 20 to 24 on, for single-digit and
 /// 64-bit entries alike, and below that more cycles (its 128-bit
 /// remainders run at a lower IPC).

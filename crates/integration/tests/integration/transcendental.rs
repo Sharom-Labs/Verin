@@ -1,8 +1,8 @@
 use crate::engine::*;
 use crate::support::*;
-use cedar_checking::{RecordedStep, check_certificate, record};
+use verin_checking::{RecordedStep, check_certificate, record};
 
-use EvidenceLevel::{CedarProved, NumericallyChecked};
+use EvidenceLevel::{VerinProved, NumericallyChecked};
 
 fn certified(expected: EvidenceLevel, inputs: &[&str]) {
     for &s in inputs {
@@ -24,7 +24,7 @@ fn certified(expected: EvidenceLevel, inputs: &[&str]) {
 #[ignore = "slow: differential tower reductions and certificate replay"]
 fn tower() {
     certified(
-        CedarProved,
+        VerinProved,
         &[
             "exp(x)",
             "x*exp(x)",
@@ -89,7 +89,7 @@ fn obstruction_is_not_a_search_failure() {
 #[ignore = "slow: polynomial and cyclic Risch equations"]
 fn modes() {
     certified(
-        CedarProved,
+        VerinProved,
         &[
             "sin(x)",
             "cos(x)",
@@ -119,7 +119,7 @@ fn modes() {
 #[ignore = "slow: Laurent powers"]
 fn waves() {
     certified(
-        CedarProved,
+        VerinProved,
         &[
             "sin(x)^7*cos(x)^4",
             "tan(x)^7*sec(x)^4",
@@ -138,7 +138,7 @@ fn waves() {
 #[ignore = "slow: pullbacks"]
 fn nested() {
     certified(
-        CedarProved,
+        VerinProved,
         &[
             "exp(exp(x))*exp(x)",
             "log(log(x))/(x*log(x))",
@@ -180,7 +180,7 @@ fn singular_frequency() {
 #[ignore = "slow: rational trig"]
 fn rational_waves() {
     for (s, complex, real) in [
-        ("1/(1+cos(x))", CedarProved, CedarProved),
+        ("1/(1+cos(x))", VerinProved, VerinProved),
         ("1/(2+cos(x))", NumericallyChecked, NumericallyChecked),
         ("1/(cosh(x)+2)", NumericallyChecked, NumericallyChecked),
         (
@@ -188,8 +188,8 @@ fn rational_waves() {
             NumericallyChecked,
             NumericallyChecked,
         ),
-        ("1/(1+sin(x))", CedarProved, CedarProved),
-        ("sin(x)/(1+cos(x)^2)", CedarProved, NumericallyChecked),
+        ("1/(1+sin(x))", VerinProved, VerinProved),
+        ("sin(x)/(1+cos(x)^2)", VerinProved, NumericallyChecked),
         (
             "3/(5+sin(x)+cos(x))",
             NumericallyChecked,

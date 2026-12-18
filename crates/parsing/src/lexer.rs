@@ -1,7 +1,7 @@
 //! Splits text into tokens. Every non-ASCII character is looked up in the
 //! character table; nothing else gives one meaning.
 
-use cedar_kernel::{Decorations, Error};
+use verin_kernel::{Decorations, Error};
 
 use crate::characters::{Meaning, Operator, character};
 use crate::source::Source;

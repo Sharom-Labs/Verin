@@ -1,8 +1,8 @@
 //! Lean replay: check certificates' claims with Lean, many in one Lean
 //! process, verdicts cached on disk by content.
 
-use cedar_kernel::{Certificate, Ctx, Error, ErrorKind, EvidenceLevel};
-use cedar_lean::{Checked, LeanClaim, LeanError, LeanProject, Verdict, VerdictCache, check};
+use verin_kernel::{Certificate, Ctx, Error, ErrorKind, EvidenceLevel};
+use verin_lean::{Checked, LeanClaim, LeanError, LeanProject, Verdict, VerdictCache, check};
 
 use super::{Coverage, theorem};
 use crate::checkers::check_certificate;
@@ -11,7 +11,7 @@ use crate::checkers::check_certificate;
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct LeanCertification {
     /// Per certificate: `LeanCertified` when Lean accepted a theorem that
-    /// implies its whole claim, otherwise the level Cedar's own checker
+    /// implies its whole claim, otherwise the level Verin's own checker
     /// reached.
     pub levels: Vec<EvidenceLevel>,
     /// Per certificate, why it did not reach `LeanCertified` (no Lean form
@@ -23,9 +23,9 @@ pub struct LeanCertification {
     pub lean_runs: usize,
 }
 
-/// Checks each certificate with Cedar's checker, then its claim with Lean
+/// Checks each certificate with Verin's checker, then its claim with Lean
 /// in `project` (all claims in one batch), using `cache` for verdicts.
-/// A `ClaimRefuted` from Cedar's checker is raised as always; failing to run
+/// A `ClaimRefuted` from Verin's checker is raised as always; failing to run
 /// Lean at all raises `InsufficientEvidence` with Lean's message.
 pub fn lean_certify(
     ctx: &Ctx<'_>,
@@ -37,10 +37,10 @@ pub fn lean_certify(
 }
 
 /// [`lean_certify`] with `lean` checking the theorems in place of
-/// [`cedar_lean::check`] (another runner, or none in tests).
+/// [`verin_lean::check`] (another runner, or none in tests).
 ///
 /// Lean's acceptance raises a certificate to `LeanCertified` only when
-/// its theorem implies the whole claim: never for a certificate Cedar's
+/// its theorem implies the whole claim: never for a certificate Verin's
 /// checker failed, one whose claim is not the statement its payload
 /// proves (no theorem is stated), or one whose theorem proves only part
 /// of the claim (a solution set not proved complete).
@@ -58,7 +58,7 @@ pub fn lean_certify_with(
         let level = check_certificate(ctx, certificate)?;
         levels.push(level);
         if level == EvidenceLevel::Failed {
-            reasons.push(Some("Cedar's checker failed the certificate".into()));
+            reasons.push(Some("Verin's checker failed the certificate".into()));
             continue;
         }
         match theorem(ctx, certificate) {
@@ -104,7 +104,7 @@ pub fn lean_certify_with(
         match verdict {
             Verdict::Accepted if !covers_claim(ctx, &certificates[index], levels[index]) => {
                 reasons[index] = Some(
-                    "Lean proved only part of the claim, and Cedar's checker did not prove the rest"
+                    "Lean proved only part of the claim, and Verin's checker did not prove the rest"
                         .into(),
                 );
             }
@@ -129,11 +129,11 @@ pub fn lean_certify_with(
     })
 }
 
-/// Whether Lean's statement for `certificate`, with Cedar's own `level`,
+/// Whether Lean's statement for `certificate`, with Verin's own `level`,
 /// covers its whole claim. For a gcd the statement is divisibility and a
 /// Bézout identity, not the normalization; for a factorization it is the
 /// identity, not the factors' irreducibility; a `cancel`'s gcd likewise.
-/// Those parts are exact computations Cedar's checker makes, so Lean's
+/// Those parts are exact computations Verin's checker makes, so Lean's
 /// verdict counts only when that checker proved the claim (R2 and R3 in
 /// docs/design/checker-extraction.md).
 fn covers_claim(ctx: &Ctx<'_>, certificate: &Certificate, level: EvidenceLevel) -> bool {
@@ -143,5 +143,5 @@ fn covers_claim(ctx: &Ctx<'_>, certificate: &Certificate, level: EvidenceLevel) 
     ]
     .iter()
     .any(|&kind| ctx.registry().certificate_kind(kind) == Some(certificate.kind));
-    !partial || level == EvidenceLevel::CedarProved
+    !partial || level == EvidenceLevel::VerinProved
 }

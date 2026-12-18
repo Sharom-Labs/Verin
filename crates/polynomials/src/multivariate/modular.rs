@@ -6,9 +6,9 @@
 
 use std::cmp::Ordering;
 
-use cedar_arithmetic::Integer;
-use cedar_execution::Run;
-use cedar_number_theory::{Modulus, remainder_u64};
+use verin_arithmetic::Integer;
+use verin_execution::Run;
+use verin_number_theory::{Modulus, remainder_u64};
 
 use super::{Monomial, MonomialOrder, MultivariateIntegerPolynomial};
 use crate::{ModularPolynomial, PolynomialError};

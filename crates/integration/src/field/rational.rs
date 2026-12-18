@@ -1,6 +1,6 @@
 //! The rationals.
 
-use cedar_kernel::{Ctx, Error, Integer, Rational};
+use verin_kernel::{Ctx, Error, Integer, Rational};
 
 use super::Field;
 

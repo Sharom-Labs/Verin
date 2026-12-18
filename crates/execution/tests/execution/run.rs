@@ -1,7 +1,7 @@
 use std::sync::Arc;
 use std::sync::atomic::{AtomicBool, Ordering};
 
-use cedar_execution::{
+use verin_execution::{
     CancelToken, Clock, DEFAULT_THREADS, EngineMemory, InterruptKind, Limits, Run,
 };
 

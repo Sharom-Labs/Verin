@@ -1,18 +1,18 @@
 {
  "format": 1,
- "description": "Corpus items Cedar cannot run yet, each with the first missing area it needs. When an area lands, translate its items into benchmarks/workloads/ and remove them here.",
+ "description": "Corpus items Verin cannot run yet, each with the first missing area it needs. When an area lands, translate its items into benchmarks/workloads/ and remove them here.",
  "areas": {
-  "algebra": "expand, factor, cancel, together, apart, collect, gcd of expressions (cedar-algebra; landed 2026-12-17: items left here use parts not tried or missing)",
+  "algebra": "expand, factor, cancel, together, apart, collect, gcd of expressions (verin-algebra; landed 2026-12-17: items left here use parts not tried or missing)",
   "algebra-options": "expand hints and variants not declared yet (log=, multinomial=, modulus=, frac=, expand_power_base, force=)",
   "polynomials": "Poly and polynomial rings, resultants, Groebner bases, minimal polynomials, root isolation",
-  "calculus": "limits, series, sums and products (cedar-calculus; derivative and jacobian landed 2026-12-17; derivatives of undefined functions such as q1(t) 2026-12-17)",
-  "integration": "indefinite and definite integrals, integral transforms (cedar-integration; Rubi)",
+  "calculus": "limits, series, sums and products (verin-calculus; derivative and jacobian landed 2026-12-17; derivatives of undefined functions such as q1(t) 2026-12-17)",
+  "integration": "indefinite and definite integrals, integral transforms (verin-integration; Rubi)",
   "differential-equations": "ODE and PDE solving, checkodesol",
-  "solving": "solve, solveset, linsolve, nonlinsolve, diophantine, polynomial roots (cedar-solving)",
-  "simplification": "simplify and its relatives (trigsimp, nsimplify, ...) (cedar-simplification)",
-  "linear-algebra": "matrices: arithmetic, determinants, rref, eigenvalues, decompositions, solving (cedar-linear-algebra)",
-  "number-theory-operations": "number theory reachable through the API (factorint, residues, primitive roots, ecm, binomial mod); the cedar-number-theory crate has kernels but no declared operations",
-  "numeric": "floats and evalf, numeric root finding (cedar-numeric)",
+  "solving": "solve, solveset, linsolve, nonlinsolve, diophantine, polynomial roots (verin-solving)",
+  "simplification": "simplify and its relatives (trigsimp, nsimplify, ...) (verin-simplification)",
+  "linear-algebra": "matrices: arithmetic, determinants, rref, eigenvalues, decompositions, solving (verin-linear-algebra)",
+  "number-theory-operations": "number theory reachable through the API (factorint, residues, primitive roots, ecm, binomial mod); the verin-number-theory crate has kernels but no declared operations",
+  "numeric": "floats and evalf, numeric root finding (verin-numeric)",
   "elementary-functions": "elementary functions not on main yet (abs; arctan2 and the inverse trigonometric and hyperbolic functions landed on elementary-2 2026-12-17)",
   "special-functions": "special functions and hypergeometric machinery (gamma, Bessel, Meijer G, hyperexpand)",
   "decision-queries": "is_integer, is_finite, ask/Q queries and refine",
@@ -5571,7 +5571,7 @@
      "seconds": 0.00021025
     }
    },
-   "note": "Needs expand to split logarithms (SymPy's default log=True): log(t**2) = 2*log(t) and log(t**2/4) = 2*log(t) - 2*log(2) for positive t. The rules are sound under positivity, but Cedar's expand is declared as multiplying out only, with the polynomial_identity checker, which cannot check log identities; a log-expanding expand needs its own claim and a checker step citing the Lean rules."
+   "note": "Needs expand to split logarithms (SymPy's default log=True): log(t**2) = 2*log(t) and log(t**2/4) = 2*log(t) - 2*log(2) for positive t. The rules are sound under positivity, but Verin's expand is declared as multiplying out only, with the polynomial_identity checker, which cannot check log identities; a log-expanding expand needs its own claim and a checker step citing the Lean rules."
   },
   {
    "id": "sympy-bench:benchmarks.core.expand:TimeExpand.time_expand_modulus[0]",

@@ -16,7 +16,7 @@
     "language": "rust",
     "function": "simplification::issue_17141_slow"
    },
-   "translation": "Setup explicitly rewrites arccos(1+i) through the principal logarithm, then times Cedar simplify, as the test times simplify after rewrite(log). The expected logarithmic power follows independently from cos(pi/2+i log w)=(w-1/w)/(2i) at w=sqrt(1-2i)-1+i and the principal arccos range; see docs/design/simplify.md. No general inverse-trig-to-log rewrite is assumed.",
+   "translation": "Setup explicitly rewrites arccos(1+i) through the principal logarithm, then times Verin simplify, as the test times simplify after rewrite(log). The expected logarithmic power follows independently from cos(pi/2+i log w)=(w-1/w)/(2i) at w=sqrt(1-2i)-1+i and the principal arccos range; see docs/design/simplify.md. No general inverse-trig-to-log rewrite is assumed.",
    "expected": {
     "text": "2^((2·log(ⅈ + √(-2·ⅈ + 1) - 1)·ⅈ + π)²/4)"
    },

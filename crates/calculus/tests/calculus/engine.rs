@@ -1,29 +1,29 @@
-//! The engine as these tests see it: the API the `cedar` crate re-exports,
+//! The engine as these tests see it: the API the `verin` crate re-exports,
 //! and a registry of only the areas the tests use (core-functions, elementary-functions, sets, conditions, algebra, linear-algebra, calculus, rewriting, simplification, printing, parsing, checking).
-//! Not the `cedar` crate itself, which links every area: an edit to an
+//! Not the `verin` crate itself, which links every area: an edit to an
 //! area not listed here does not rebuild these tests.
 
 use std::sync::{Arc, OnceLock};
 
-pub use cedar_api::*;
-pub use cedar_execution::Run;
-pub use cedar_kernel::*;
+pub use verin_api::*;
+pub use verin_execution::Run;
+pub use verin_kernel::*;
 
 type Registration = fn(&mut RegistryBuilder) -> Result<(), RegistrationError>;
 
 const AREAS: &[Registration] = &[
-    cedar_core_functions::register,
-    cedar_elementary_functions::register,
-    cedar_sets::register,
-    cedar_conditions::register,
-    cedar_algebra::register,
-    cedar_linear_algebra::register,
-    cedar_calculus::register,
-    cedar_rewriting::register,
-    cedar_simplification::register,
-    cedar_printing::register,
-    cedar_parsing::register,
-    cedar_checking::register,
+    verin_core_functions::register,
+    verin_elementary_functions::register,
+    verin_sets::register,
+    verin_conditions::register,
+    verin_algebra::register,
+    verin_linear_algebra::register,
+    verin_calculus::register,
+    verin_rewriting::register,
+    verin_simplification::register,
+    verin_printing::register,
+    verin_parsing::register,
+    verin_checking::register,
 ];
 
 /// Cached: generated operation handles remember the registry they last
@@ -37,18 +37,18 @@ pub fn registry() -> Arc<Registry> {
                 register(&mut builder).unwrap();
             }
             let operations: Vec<&str> = [
-                cedar_elementary_functions::OPERATIONS,
-                cedar_conditions::OPERATIONS,
-                cedar_algebra::OPERATIONS,
-                cedar_linear_algebra::OPERATIONS,
-                cedar_calculus::OPERATIONS,
-                cedar_rewriting::OPERATION_NAMES,
+                verin_elementary_functions::OPERATIONS,
+                verin_conditions::OPERATIONS,
+                verin_algebra::OPERATIONS,
+                verin_linear_algebra::OPERATIONS,
+                verin_calculus::OPERATIONS,
+                verin_rewriting::OPERATION_NAMES,
                 &["simplify"],
                 &["to_text"],
                 &["parse"],
             ]
             .concat();
-            for operation in cedar_api::cacheable_operations() {
+            for operation in verin_api::cacheable_operations() {
                 if operations.contains(&operation) {
                     builder.cacheable(operation);
                 }
