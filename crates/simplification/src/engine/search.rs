@@ -28,6 +28,7 @@ const STALLED_ROUNDS: usize = 2;
 struct Checks {
     visits: usize,
     proposals: IdMap<(Expr, usize), Option<Expr>>,
+    replacements: IdMap<(Expr, Expr, Expr), Option<Expr>>,
 }
 
 impl Checks {
@@ -145,6 +146,11 @@ impl Engine<'_, '_, '_> {
         strategy: Strategy,
     ) -> Result<Expr, Error> {
         if self.tools.size(baseline)? == 0 || self.methods.is_empty() || !self.room() {
+            return Ok(baseline);
+        }
+        if (strategy == Strategy::Portfolio || input == baseline)
+            && children(self.tools.ctx, baseline)?.is_empty()
+        {
             return Ok(baseline);
         }
         let mut moves = Vec::new();
@@ -324,6 +330,7 @@ impl Engine<'_, '_, '_> {
             let mut forward = Beam::new(best);
             let mut reverse = Beam::new(best);
             let mut stalled = 0;
+            let mut first_layer = true;
             while (!forward.next.is_empty() || !reverse.next.is_empty()) && self.room() {
                 let previous = best;
                 best = self.beam_step(
@@ -334,6 +341,15 @@ impl Engine<'_, '_, '_> {
                     best,
                     &mut limits,
                 )?;
+                // Both beams start at the same expression and have only
+                // order (not moves) to distinguish them. If the first order
+                // made no proposals at all, the reverse order has nothing
+                // to check. Do not use lack of a winner here: a new exact
+                // fact may make a previously unproved proposal admissible.
+                if first_layer && !self.diagnostic && !forward.proposed {
+                    break;
+                }
+                first_layer = false;
                 best = self.beam_step(
                     &mut reverse,
                     moves.iter().copied().enumerate().rev(),
@@ -396,11 +412,20 @@ impl Engine<'_, '_, '_> {
                     let Some(out) = proposal else {
                         continue;
                     };
+                    beam.proposed = true;
                     if !self.check_candidate(part, out)? {
                         continue;
                     }
-                    let Some(candidate) = replace(ctx, top, part, out, &mut IdMap::default())?
-                    else {
+                    let candidate = if top == part {
+                        Some(out)
+                    } else if let Some(&known) = limits.replacements.get(&(top, part, out)) {
+                        known
+                    } else {
+                        let rebuilt = replace(ctx, top, part, out, &mut IdMap::default())?;
+                        limits.replacements.insert((top, part, out), rebuilt);
+                        rebuilt
+                    };
+                    let Some(candidate) = candidate else {
                         continue;
                     };
                     if !beam.seen.insert(candidate) {
@@ -566,6 +591,7 @@ impl Engine<'_, '_, '_> {
 }
 
 struct Beam {
+    proposed: bool,
     next: Vec<Expr>,
     seen: IdSet<Expr>,
 }
@@ -575,6 +601,7 @@ impl Beam {
         let mut seen = IdSet::default();
         seen.insert(e);
         Self {
+            proposed: false,
             next: vec![e],
             seen,
         }
@@ -638,20 +665,27 @@ fn replace(
     if original.is_empty() {
         return Ok(Some(node));
     }
-    let mut args = Vec::with_capacity(original.len());
-    for &arg in original {
-        let Some(arg) = replace(ctx, arg, part, out, memo)? else {
+    let mut args: Option<Vec<Expr>> = None;
+    for (i, &arg) in original.iter().enumerate() {
+        let Some(new_arg) = replace(ctx, arg, part, out, memo)? else {
             return Ok(None);
         };
-        args.push(arg);
+        if let Some(args) = &mut args {
+            args.push(new_arg);
+        } else if new_arg != arg {
+            let mut changed = Vec::with_capacity(original.len());
+            changed.extend_from_slice(&original[..i]);
+            changed.push(new_arg);
+            args = Some(changed);
+        }
     }
-    let changed = if args == original {
-        node
-    } else {
+    let changed = if let Some(args) = args {
         let Some(changed) = rebuild(ctx, node, &args)? else {
             return Ok(None);
         };
         changed
+    } else {
+        node
     };
     memo.insert(node, changed);
     Ok(Some(changed))
