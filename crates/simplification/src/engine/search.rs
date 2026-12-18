@@ -27,6 +27,7 @@ const STALLED_ROUNDS: usize = 2;
 #[derive(Default)]
 struct Checks {
     visits: usize,
+    proposals: IdMap<(Expr, usize), Option<Expr>>,
 }
 
 impl Checks {
@@ -175,10 +176,16 @@ impl Engine<'_, '_, '_> {
                     break 'round;
                 }
                 let expr = graph.nodes[id].expr;
-                if children(ctx, expr)?.is_empty() || self.may_be_infinite(expr)? {
+                let NodeView::Call { function, .. } = ctx.view(expr)? else {
+                    continue;
+                };
+                if graph.nodes[id].children.is_empty() || self.may_be_infinite(expr)? {
                     continue;
                 }
                 for &rule in moves {
+                    if !rule.applies(function) {
+                        continue;
+                    }
                     if !limits.visit(self)? {
                         break 'round;
                     }
@@ -282,7 +289,7 @@ impl Engine<'_, '_, '_> {
                 let previous = best;
                 best = self.beam_step(
                     &mut forward,
-                    moves.iter().copied(),
+                    moves.iter().copied().enumerate(),
                     "forward",
                     baseline,
                     best,
@@ -290,7 +297,7 @@ impl Engine<'_, '_, '_> {
                 )?;
                 best = self.beam_step(
                     &mut reverse,
-                    moves.iter().rev().copied(),
+                    moves.iter().copied().enumerate().rev(),
                     "reverse",
                     baseline,
                     best,
@@ -313,7 +320,7 @@ impl Engine<'_, '_, '_> {
     fn beam_step(
         &mut self,
         beam: &mut Beam,
-        rules: impl Iterator<Item = Move> + Clone,
+        rules: impl Iterator<Item = (usize, Move)> + Clone,
         label: &str,
         baseline: Expr,
         mut best: Expr,
@@ -327,14 +334,27 @@ impl Engine<'_, '_, '_> {
                 if !limits.visit(self)? {
                     break;
                 }
+                let NodeView::Call { function, .. } = ctx.view(part)? else {
+                    continue;
+                };
                 if self.may_be_infinite(part)? {
                     continue;
                 }
-                for rule in rules.clone() {
+                for (index, rule) in rules.clone() {
+                    if !rule.applies(function) {
+                        continue;
+                    }
                     if !limits.visit(self)? {
                         break 'parts;
                     }
-                    let Some(out) = self.propose(rule, part)? else {
+                    let proposal = if let Some(&known) = limits.proposals.get(&(part, index)) {
+                        known
+                    } else {
+                        let proposal = self.propose(rule, part)?;
+                        limits.proposals.insert((part, index), proposal);
+                        proposal
+                    };
+                    let Some(out) = proposal else {
                         continue;
                     };
                     if !self.check_candidate(part, out)? {
@@ -372,7 +392,7 @@ impl Engine<'_, '_, '_> {
 
     fn propose(&mut self, rule: Move, input: Expr) -> Result<Option<Expr>, Error> {
         let ctx = self.tools.ctx;
-        if !rule.applies(ctx, input)? || !self.room() {
+        if !self.room() {
             return Ok(None);
         }
         let remaining = self.remaining();

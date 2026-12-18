@@ -1,7 +1,7 @@
 //! Local checked-rule moves. Unlike a Fu pass they never call whole-tree
 //! expansion, factorization, cancellation, or another simplifier.
 
-use verin_kernel::{BuiltinFunction as B, Error, Expr, NodeView};
+use verin_kernel::{BuiltinFunction as B, Error, Expr, FunctionId, NodeView};
 
 use super::{Method, Tools, fu_chains};
 use crate::rewrite::{integer, power_parts, sign, small_integer, sum};
@@ -51,12 +51,9 @@ impl Move {
         }
     }
 
-    pub(crate) fn applies(self, ctx: &verin_kernel::Ctx<'_>, e: Expr) -> Result<bool, Error> {
-        let NodeView::Call { function, .. } = ctx.view(e)? else {
-            return Ok(false);
-        };
+    pub(crate) fn applies(self, function: FunctionId) -> bool {
         let is = |b: B| function == b.id();
-        Ok(match self {
+        match self {
             Self::Guarded(m) => match m.name {
                 "trig" => is(B::Add),
                 "trig.matching" => is(B::Add) || is(B::Multiply),
@@ -70,7 +67,7 @@ impl Move {
             Self::SumToProduct => is(B::Add),
             Self::LogOfExp | Self::LogOfPower => is(B::Log),
             Self::Distribute => is(B::Multiply) || is(B::Power),
-        })
+        }
     }
 
     pub(crate) fn run(self, tools: &mut Tools<'_, '_>, e: Expr) -> Result<Expr, Error> {
