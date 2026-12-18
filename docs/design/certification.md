@@ -79,6 +79,28 @@ Enclosure calls cost about 5 to 25 µs in test builds (they were about
 0.5 ms); box tests within the 1 ms budget are in the regular tier, the rest
 (1 to 2 ms, mostly the checker's own box evaluation) in the slow tier.
 
+### The library's axiom policy (`Cedar/Audit.lean`)
+
+`lake build` in `lean/` runs the audit, which collects the axioms of every
+theorem in Cedar's Lean library transitively (as `#print axioms` does) and
+allows:
+
+- everywhere: `propext`, `Classical.choice`, and `Quot.sound`;
+- for theorems in the `Cedar.Verified` modules and the extracted elementary model:
+  also the arithmetic model's execution externals,
+  `cedar_execution.run.Run`, `Run.check`, and `core.time.Duration` (the
+  extracted definitions mention the interrupt check even on paths that never
+  call it);
+- for theorems generated in the extracted arithmetic and polynomial models:
+  also the Aeneas externals the arithmetic model declares for Rust library
+  functions it does not translate (`Display::fmt`, `Hash::hash` instances,
+  `MaybeUninit`, `Duration`, `Run`, `Run.check`).
+
+No other axiom may be declared anywhere in `Cedar`, and those externals only
+in `Cedar.Extracted.Arithmetic.Model`. Each must have an inhabited shape (a
+type, or a function into Aeneas's `Result`), so they cannot prove `False`.
+The claims Lean checks at run time, below, get only the first three.
+
 ### As built: Lean replay (2026-12-17)
 
 Results of these kinds now reach `lean_certified`: Lean checks a theorem
@@ -110,8 +132,12 @@ stating the result's own claim, generated from its certificate
   argument stays complex. Domain facts come from declarations, not from
   scoped assumptions that would escape the claim being proved.
 - **Never claimed unless Lean said so:** `lean_certified` only when Lean
-  exited 0 on a file holding the theorem, and `#print axioms` lists only
-  `propext`, `Classical.choice`, and `Quot.sound` (as `Audit.lean`). Claims
+  exited 0 on a file holding the theorem, and its `#print axioms` report,
+  which must be the only report line for that theorem's name in Lean's
+  output, lists only `propext`, `Classical.choice`, and `Quot.sound`. The
+  Lean project must be built up to date with its sources (`lake build
+  --no-build` succeeds), since Lean loads the compiled files, not the
+  sources the cache identity hashes. Claims
   are refused before Lean if they contain `sorry`, `axiom`, `native_decide`,
   options, commands (`#`), anything that prints, or any declaration but the
   one theorem; symbol names that are not
@@ -122,8 +148,18 @@ stating the result's own claim, generated from its certificate
   never decides acceptance.
 - **Cache:** verdicts in `lean-verdicts-v1/` under the disk cache's folder,
   keyed by the theorem's full text and the Lean project's identity (Lean
-  commit, `lake-manifest.json`, the project's Cedar sources); the entry
-  holds the text, and a hit must match it. Only final verdicts are stored.
+  commit, `lean-toolchain`, `lake-manifest.json`, the lakefile, and the
+  project's Cedar sources: `Cedar.lean` and everything under `Cedar/`); the
+  entry holds the text, and a hit must match it. Only final verdicts are
+  stored. Not in the identity: the Aeneas Lean library, a path dependency
+  (`require aeneas from "../../../tools/aeneas/backends/lean"` in
+  `lean/lakefile.lean`) that `lake-manifest.json` does not pin to a
+  commit; whatever Aeneas checkout sits beside the clone is what the
+  project builds against.
+- **Freshness cost:** the up-to-date check takes about 3 s on Cedar's
+  project (mostly Lake reading Mathlib's traces); it runs beside `lake env`
+  (about 1.5 s), and once per process while the sources and the build's
+  traces are unchanged.
 - **When:** `Recording::certify` runs Lean only when the settings'
   `minimum_evidence` is `lean_certified`; otherwise nothing changes (one
   comparison). The Lean project is named by `CEDAR_LEAN_PROJECT` (proposed);
