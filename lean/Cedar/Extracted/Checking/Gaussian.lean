@@ -5084,6 +5084,451 @@ def core.identity.GaussianPolynomial.scale
       core.identity.GaussianPolynomial (core.convert.FromSame
       cedar_polynomials.error.PolynomialError) residual
 
+/-- [cedar_checking::core::jet::Mono]
+    Source: 'crates/checking/src/core/jet.rs', lines 12:0-17:1 -/
+structure core.jet.Mono where
+  degree : Std.Usize
+  logs : Std.Usize
+  param : Std.Usize
+  scalar : core.gaussian.Gaussian
+
+/-- [cedar_checking::core::jet::Sparse]
+    Source: 'crates/checking/src/core/jet.rs', lines 19:0-22:1 -/
+@[discriminant isize]
+inductive core.jet.Sparse where
+| End : core.jet.Sparse
+| More : core.jet.Mono → core.jet.Sparse → core.jet.Sparse
+
+/-- [cedar_checking::core::jet::Germ]
+    Source: 'crates/checking/src/core/jet.rs', lines 25:0-33:1 -/
+@[discriminant isize]
+inductive core.jet.Germ where
+| Leaf : core.jet.Mono → core.jet.Germ
+| Add : core.jet.Germ → core.jet.Germ → core.jet.Germ
+| Mul : core.jet.Germ → core.jet.Germ → core.jet.Germ
+| Remove : Std.Usize → core.jet.Germ → core.jet.Germ
+| Compose : Bool → core.jet.Germ → core.jet.Germ
+
+/-- [cedar_checking::core::jet::cons]:
+    Source: 'crates/checking/src/core/jet.rs', lines 35:0-40:1 -/
+def core.jet.cons
+  (m : core.jet.Mono) (tail : core.jet.Sparse) :
+  Result (core.result.Result core.jet.Sparse
+    cedar_arithmetic.error.ArithmeticError)
+  := do
+  let b ← core.gaussian.Gaussian.is_zero m.scalar
+  if b
+  then ok (core.result.Result.Ok tail)
+  else ok (core.result.Result.Ok (core.jet.Sparse.More m tail))
+
+/-- [cedar_checking::core::jet::insert]:
+    Source: 'crates/checking/src/core/jet.rs', lines 41:0-56:1 -/
+def core.jet.insert
+  (m : core.jet.Mono) (s : core.jet.Sparse) (fuel : Std.Usize)
+  (run : cedar_arithmetic.cedar_execution.run.Run) :
+  Result (core.result.Result core.jet.Sparse
+    cedar_arithmetic.error.ArithmeticError)
+  := do
+  if fuel = 0#usize
+  then
+    ok (core.result.Result.Err
+      cedar_arithmetic.error.ArithmeticError.NotDetermined)
+  else
+    match s with
+    | core.jet.Sparse.End => core.jet.cons m core.jet.Sparse.End
+    | core.jet.Sparse.More a tail =>
+      if m.degree = a.degree
+      then
+        if m.logs = a.logs
+        then
+          if m.param = a.param
+          then
+            let r ← core.gaussian.Gaussian.add m.scalar a.scalar run
+            let cf ← core.result.Result.Insts.CoreOpsTry.branch r
+            match cf with
+            | core.ops.control_flow.ControlFlow.Continue val =>
+              core.jet.cons { m with scalar := val } tail
+            | core.ops.control_flow.ControlFlow.Break residual =>
+              core.result.Result.Insts.CoreOpsTry_traitFromResidualResult.from_residual
+                core.jet.Sparse (core.convert.FromSame
+                cedar_arithmetic.error.ArithmeticError) residual
+          else
+            let i ← fuel - 1#usize
+            let r ← core.jet.insert m tail i run
+            let cf ← core.result.Result.Insts.CoreOpsTry.branch r
+            match cf with
+            | core.ops.control_flow.ControlFlow.Continue val =>
+              ok (core.result.Result.Ok (core.jet.Sparse.More a val))
+            | core.ops.control_flow.ControlFlow.Break residual =>
+              core.result.Result.Insts.CoreOpsTry_traitFromResidualResult.from_residual
+                core.jet.Sparse (core.convert.FromSame
+                cedar_arithmetic.error.ArithmeticError) residual
+        else
+          let i ← fuel - 1#usize
+          let r ← core.jet.insert m tail i run
+          let cf ← core.result.Result.Insts.CoreOpsTry.branch r
+          match cf with
+          | core.ops.control_flow.ControlFlow.Continue val =>
+            ok (core.result.Result.Ok (core.jet.Sparse.More a val))
+          | core.ops.control_flow.ControlFlow.Break residual =>
+            core.result.Result.Insts.CoreOpsTry_traitFromResidualResult.from_residual
+              core.jet.Sparse (core.convert.FromSame
+              cedar_arithmetic.error.ArithmeticError) residual
+      else
+        let i ← fuel - 1#usize
+        let r ← core.jet.insert m tail i run
+        let cf ← core.result.Result.Insts.CoreOpsTry.branch r
+        match cf with
+        | core.ops.control_flow.ControlFlow.Continue val =>
+          ok (core.result.Result.Ok (core.jet.Sparse.More a val))
+        | core.ops.control_flow.ControlFlow.Break residual =>
+          core.result.Result.Insts.CoreOpsTry_traitFromResidualResult.from_residual
+            core.jet.Sparse (core.convert.FromSame
+            cedar_arithmetic.error.ArithmeticError) residual
+partial_fixpoint
+
+/-- [cedar_checking::core::jet::sum]:
+    Source: 'crates/checking/src/core/jet.rs', lines 57:0-62:1 -/
+def core.jet.sum
+  (a : core.jet.Sparse) (b : core.jet.Sparse) (run : cedar_arithmetic.cedar_execution.run.Run) :
+  Result (core.result.Result core.jet.Sparse
+    cedar_arithmetic.error.ArithmeticError)
+  := do
+  match a with
+  | core.jet.Sparse.End => ok (core.result.Result.Ok b)
+  | core.jet.Sparse.More x r =>
+    let r1 ← core.jet.insert x b 128#usize run
+    let cf ← core.result.Result.Insts.CoreOpsTry.branch r1
+    match cf with
+    | core.ops.control_flow.ControlFlow.Continue val => core.jet.sum r val run
+    | core.ops.control_flow.ControlFlow.Break residual =>
+      core.result.Result.Insts.CoreOpsTry_traitFromResidualResult.from_residual
+        core.jet.Sparse (core.convert.FromSame
+        cedar_arithmetic.error.ArithmeticError) residual
+partial_fixpoint
+
+/-- [cedar_checking::core::jet::unit]:
+    Source: 'crates/checking/src/core/jet.rs', lines 63:0-70:1 -/
+def core.jet.unit (c : core.gaussian.Gaussian) : Result core.jet.Mono := do
+  ok { degree := 0#usize, logs := 0#usize, param := 0#usize, scalar := c }
+
+/-- [cedar_checking::core::jet::row]:
+    Source: 'crates/checking/src/core/jet.rs', lines 71:0-88:1 -/
+def core.jet.row
+  (x : core.jet.Mono) (b : core.jet.Sparse) (out : core.jet.Sparse)
+  (cap : Std.Usize) (run : cedar_arithmetic.cedar_execution.run.Run) :
+  Result (core.result.Result core.jet.Sparse
+    cedar_arithmetic.error.ArithmeticError)
+  := do
+  match b with
+  | core.jet.Sparse.End => ok (core.result.Result.Ok out)
+  | core.jet.Sparse.More y r =>
+    let degree ← x.degree + y.degree
+    if degree >= cap
+    then core.jet.row x r out cap run
+    else
+      let i ← x.logs + y.logs
+      let i1 ← x.param + y.param
+      let r1 ← core.gaussian.Gaussian.multiply x.scalar y.scalar run
+      let cf ← core.result.Result.Insts.CoreOpsTry.branch r1
+      match cf with
+      | core.ops.control_flow.ControlFlow.Continue val =>
+        let r2 ←
+          core.jet.insert { degree, logs := i, param := i1, scalar := val } out
+            128#usize run
+        let cf1 ← core.result.Result.Insts.CoreOpsTry.branch r2
+        match cf1 with
+        | core.ops.control_flow.ControlFlow.Continue val1 =>
+          core.jet.row x r val1 cap run
+        | core.ops.control_flow.ControlFlow.Break residual =>
+          core.result.Result.Insts.CoreOpsTry_traitFromResidualResult.from_residual
+            core.jet.Sparse (core.convert.FromSame
+            cedar_arithmetic.error.ArithmeticError) residual
+      | core.ops.control_flow.ControlFlow.Break residual =>
+        core.result.Result.Insts.CoreOpsTry_traitFromResidualResult.from_residual
+          core.jet.Sparse (core.convert.FromSame
+          cedar_arithmetic.error.ArithmeticError) residual
+partial_fixpoint
+
+/-- [cedar_checking::core::jet::product]:
+    Source: 'crates/checking/src/core/jet.rs', lines 89:0-94:1 -/
+def core.jet.product
+  (a : core.jet.Sparse) (b : core.jet.Sparse) (out : core.jet.Sparse)
+  (cap : Std.Usize) (run : cedar_arithmetic.cedar_execution.run.Run) :
+  Result (core.result.Result core.jet.Sparse
+    cedar_arithmetic.error.ArithmeticError)
+  := do
+  match a with
+  | core.jet.Sparse.End => ok (core.result.Result.Ok out)
+  | core.jet.Sparse.More x r =>
+    let r1 ← core.jet.row x b out cap run
+    let cf ← core.result.Result.Insts.CoreOpsTry.branch r1
+    match cf with
+    | core.ops.control_flow.ControlFlow.Continue val =>
+      core.jet.product r b val cap run
+    | core.ops.control_flow.ControlFlow.Break residual =>
+      core.result.Result.Insts.CoreOpsTry_traitFromResidualResult.from_residual
+        core.jet.Sparse (core.convert.FromSame
+        cedar_arithmetic.error.ArithmeticError) residual
+partial_fixpoint
+
+/-- [cedar_checking::core::jet::remove]:
+    Source: 'crates/checking/src/core/jet.rs', lines 95:0-111:1 -/
+def core.jet.remove
+  (k : Std.Usize) (a : core.jet.Sparse) :
+  Result (core.result.Result core.jet.Sparse
+    cedar_arithmetic.error.ArithmeticError)
+  := do
+  match a with
+  | core.jet.Sparse.End => ok (core.result.Result.Ok core.jet.Sparse.End)
+  | core.jet.Sparse.More x r =>
+    if x.degree < k
+    then
+      ok (core.result.Result.Err
+        cedar_arithmetic.error.ArithmeticError.NotDetermined)
+    else
+      let i ← x.degree - k
+      let r1 ← core.jet.remove k r
+      let cf ← core.result.Result.Insts.CoreOpsTry.branch r1
+      match cf with
+      | core.ops.control_flow.ControlFlow.Continue val =>
+        ok (core.result.Result.Ok (core.jet.Sparse.More { x with degree := i }
+          val))
+      | core.ops.control_flow.ControlFlow.Break residual =>
+        core.result.Result.Insts.CoreOpsTry_traitFromResidualResult.from_residual
+          core.jet.Sparse (core.convert.FromSame
+          cedar_arithmetic.error.ArithmeticError) residual
+partial_fixpoint
+
+/-- [cedar_checking::core::jet::fits]:
+    Source: 'crates/checking/src/core/jet.rs', lines 112:0-125:1 -/
+def core.jet.fits
+  (a : core.jet.Sparse) (k : Std.Usize) (l : Std.Usize) : Result Bool := do
+  match a with
+  | core.jet.Sparse.End => ok true
+  | core.jet.Sparse.More x r =>
+    if x.degree < k
+    then ok false
+    else
+      if x.degree = k
+      then if x.logs > l
+           then ok false
+           else core.jet.fits r k l
+      else core.jet.fits r k l
+partial_fixpoint
+
+/-- [cedar_checking::core::jet::State]
+    Source: 'crates/checking/src/core/jet.rs', lines 126:0-130:1 -/
+structure core.jet.State where
+  power : core.jet.Sparse
+  weight : core.gaussian.Gaussian
+  total : core.jet.Sparse
+
+/-- [cedar_checking::core::jet::taylor]:
+    Source: 'crates/checking/src/core/jet.rs', lines 133:0-161:1 -/
+def core.jet.taylor
+  (log : Bool) (u : core.jet.Sparse) (n : Std.I64) (cap : Std.Usize)
+  (run : cedar_arithmetic.cedar_execution.run.Run) :
+  Result (core.result.Result core.jet.State
+    cedar_arithmetic.error.ArithmeticError)
+  := do
+  if n = 0#i64
+  then
+    let total ←
+      if log
+      then ok core.jet.Sparse.End
+      else
+        do
+        let g ← core.gaussian.Gaussian.ONE
+        let m ← core.jet.unit g
+        ok (core.jet.Sparse.More m core.jet.Sparse.End)
+    let g ← core.gaussian.Gaussian.ONE
+    let m ← core.jet.unit g
+    ok (core.result.Result.Ok
+      {
+        power := (core.jet.Sparse.More m core.jet.Sparse.End),
+        weight := g,
+        total
+      })
+  else
+    let i ← n - 1#i64
+    let r ← core.jet.taylor log u i cap run
+    let cf ← core.result.Result.Insts.CoreOpsTry.branch r
+    match cf with
+    | core.ops.control_flow.ControlFlow.Continue val =>
+      let r1 ← core.jet.product val.power u core.jet.Sparse.End cap run
+      let cf1 ← core.result.Result.Insts.CoreOpsTry.branch r1
+      match cf1 with
+      | core.ops.control_flow.ControlFlow.Continue val1 =>
+        let c ←
+          if log
+          then core.gaussian.Gaussian.from_i64 (-1)#i64
+          else ok val.weight
+        let g ← core.gaussian.Gaussian.from_i64 n
+        let r2 ← core.gaussian.Gaussian.reciprocal g run
+        let cf2 ← core.result.Result.Insts.CoreOpsTry.branch r2
+        match cf2 with
+        | core.ops.control_flow.ControlFlow.Continue val2 =>
+          let r3 ← core.gaussian.Gaussian.multiply c val2 run
+          let cf3 ← core.result.Result.Insts.CoreOpsTry.branch r3
+          match cf3 with
+          | core.ops.control_flow.ControlFlow.Continue val3 =>
+            let g1 ← core.gaussian.Gaussian.Insts.CoreCloneClone.clone val3
+            let m ← core.jet.unit g1
+            let r4 ← core.jet.row m val1 val.total cap run
+            let cf4 ← core.result.Result.Insts.CoreOpsTry.branch r4
+            match cf4 with
+            | core.ops.control_flow.ControlFlow.Continue val4 =>
+              ok (core.result.Result.Ok
+                { power := val1, weight := val3, total := val4 })
+            | core.ops.control_flow.ControlFlow.Break residual =>
+              core.result.Result.Insts.CoreOpsTry_traitFromResidualResult.from_residual
+                core.jet.State (core.convert.FromSame
+                cedar_arithmetic.error.ArithmeticError) residual
+          | core.ops.control_flow.ControlFlow.Break residual =>
+            core.result.Result.Insts.CoreOpsTry_traitFromResidualResult.from_residual
+              core.jet.State (core.convert.FromSame
+              cedar_arithmetic.error.ArithmeticError) residual
+        | core.ops.control_flow.ControlFlow.Break residual =>
+          core.result.Result.Insts.CoreOpsTry_traitFromResidualResult.from_residual
+            core.jet.State (core.convert.FromSame
+            cedar_arithmetic.error.ArithmeticError) residual
+      | core.ops.control_flow.ControlFlow.Break residual =>
+        core.result.Result.Insts.CoreOpsTry_traitFromResidualResult.from_residual
+          core.jet.State (core.convert.FromSame
+          cedar_arithmetic.error.ArithmeticError) residual
+    | core.ops.control_flow.ControlFlow.Break residual =>
+      core.result.Result.Insts.CoreOpsTry_traitFromResidualResult.from_residual
+        core.jet.State (core.convert.FromSame
+        cedar_arithmetic.error.ArithmeticError) residual
+partial_fixpoint
+
+/-- [cedar_checking::core::jet::read]:
+    Source: 'crates/checking/src/core/jet.rs', lines 162:0-185:1 -/
+def core.jet.read
+  (e : core.jet.Germ) (cap : Std.Usize) (run : cedar_arithmetic.cedar_execution.run.Run) :
+  Result (core.result.Result core.jet.Sparse
+    cedar_arithmetic.error.ArithmeticError)
+  := do
+  match e with
+  | core.jet.Germ.Leaf x =>
+    let g ← core.gaussian.Gaussian.Insts.CoreCloneClone.clone x.scalar
+    core.jet.cons { x with scalar := g } core.jet.Sparse.End
+  | core.jet.Germ.Add a b =>
+    let r ← core.jet.read a cap run
+    let cf ← core.result.Result.Insts.CoreOpsTry.branch r
+    match cf with
+    | core.ops.control_flow.ControlFlow.Continue val =>
+      let r1 ← core.jet.read b cap run
+      let cf1 ← core.result.Result.Insts.CoreOpsTry.branch r1
+      match cf1 with
+      | core.ops.control_flow.ControlFlow.Continue val1 =>
+        core.jet.sum val val1 run
+      | core.ops.control_flow.ControlFlow.Break residual =>
+        core.result.Result.Insts.CoreOpsTry_traitFromResidualResult.from_residual
+          core.jet.Sparse (core.convert.FromSame
+          cedar_arithmetic.error.ArithmeticError) residual
+    | core.ops.control_flow.ControlFlow.Break residual =>
+      core.result.Result.Insts.CoreOpsTry_traitFromResidualResult.from_residual
+        core.jet.Sparse (core.convert.FromSame
+        cedar_arithmetic.error.ArithmeticError) residual
+  | core.jet.Germ.Mul a b =>
+    let r ← core.jet.read a cap run
+    let cf ← core.result.Result.Insts.CoreOpsTry.branch r
+    match cf with
+    | core.ops.control_flow.ControlFlow.Continue val =>
+      let r1 ← core.jet.read b cap run
+      let cf1 ← core.result.Result.Insts.CoreOpsTry.branch r1
+      match cf1 with
+      | core.ops.control_flow.ControlFlow.Continue val1 =>
+        core.jet.product val val1 core.jet.Sparse.End cap run
+      | core.ops.control_flow.ControlFlow.Break residual =>
+        core.result.Result.Insts.CoreOpsTry_traitFromResidualResult.from_residual
+          core.jet.Sparse (core.convert.FromSame
+          cedar_arithmetic.error.ArithmeticError) residual
+    | core.ops.control_flow.ControlFlow.Break residual =>
+      core.result.Result.Insts.CoreOpsTry_traitFromResidualResult.from_residual
+        core.jet.Sparse (core.convert.FromSame
+        cedar_arithmetic.error.ArithmeticError) residual
+  | core.jet.Germ.Remove k a =>
+    let i ← cap + k
+    let r ← core.jet.read a i run
+    let cf ← core.result.Result.Insts.CoreOpsTry.branch r
+    match cf with
+    | core.ops.control_flow.ControlFlow.Continue val => core.jet.remove k val
+    | core.ops.control_flow.ControlFlow.Break residual =>
+      core.result.Result.Insts.CoreOpsTry_traitFromResidualResult.from_residual
+        core.jet.Sparse (core.convert.FromSame
+        cedar_arithmetic.error.ArithmeticError) residual
+  | core.jet.Germ.Compose log a =>
+    if cap > 128#usize
+    then
+      ok (core.result.Result.Err
+        cedar_arithmetic.error.ArithmeticError.NotDetermined)
+    else
+      let r ← core.jet.read a cap run
+      let cf ← core.result.Result.Insts.CoreOpsTry.branch r
+      match cf with
+      | core.ops.control_flow.ControlFlow.Continue val =>
+        let b ← core.jet.fits val 1#usize core.num.Usize.MAX
+        if b
+        then
+          let i ← lift (UScalar.hcast .I64 cap)
+          let r1 ← core.jet.taylor log val i cap run
+          let cf1 ← core.result.Result.Insts.CoreOpsTry.branch r1
+          match cf1 with
+          | core.ops.control_flow.ControlFlow.Continue val1 =>
+            ok (core.result.Result.Ok val1.total)
+          | core.ops.control_flow.ControlFlow.Break residual =>
+            core.result.Result.Insts.CoreOpsTry_traitFromResidualResult.from_residual
+              core.jet.Sparse (core.convert.FromSame
+              cedar_arithmetic.error.ArithmeticError) residual
+        else
+          ok (core.result.Result.Err
+            cedar_arithmetic.error.ArithmeticError.NotDetermined)
+      | core.ops.control_flow.ControlFlow.Break residual =>
+        core.result.Result.Insts.CoreOpsTry_traitFromResidualResult.from_residual
+          core.jet.Sparse (core.convert.FromSame
+          cedar_arithmetic.error.ArithmeticError) residual
+partial_fixpoint
+
+/-- [cedar_checking::core::jet::check]:
+    Source: 'crates/checking/src/core/jet.rs', lines 187:0-193:1 -/
+def core.jet.check
+  (source : core.jet.Germ) (claimed : core.jet.Germ) (k : Std.Usize)
+  (l : Std.Usize) (run : cedar_arithmetic.cedar_execution.run.Run) :
+  Result (core.result.Result Bool cedar_arithmetic.error.ArithmeticError)
+  := do
+  let cap ← k + 1#usize
+  let r ← core.jet.read source cap run
+  let cf ← core.result.Result.Insts.CoreOpsTry.branch r
+  match cf with
+  | core.ops.control_flow.ControlFlow.Continue val =>
+    let r1 ← core.jet.read claimed cap run
+    let cf1 ← core.result.Result.Insts.CoreOpsTry.branch r1
+    match cf1 with
+    | core.ops.control_flow.ControlFlow.Continue val1 =>
+      let g ← core.gaussian.Gaussian.from_i64 (-1)#i64
+      let m ← core.jet.unit g
+      let r2 ← core.jet.row m val1 val cap run
+      let cf2 ← core.result.Result.Insts.CoreOpsTry.branch r2
+      match cf2 with
+      | core.ops.control_flow.ControlFlow.Continue val2 =>
+        let b ← core.jet.fits val2 k l
+        ok (core.result.Result.Ok b)
+      | core.ops.control_flow.ControlFlow.Break residual =>
+        core.result.Result.Insts.CoreOpsTry_traitFromResidualResult.from_residual
+          Bool (core.convert.FromSame cedar_arithmetic.error.ArithmeticError)
+          residual
+    | core.ops.control_flow.ControlFlow.Break residual =>
+      core.result.Result.Insts.CoreOpsTry_traitFromResidualResult.from_residual
+        Bool (core.convert.FromSame cedar_arithmetic.error.ArithmeticError)
+        residual
+  | core.ops.control_flow.ControlFlow.Break residual =>
+    core.result.Result.Insts.CoreOpsTry_traitFromResidualResult.from_residual
+      Bool (core.convert.FromSame cedar_arithmetic.error.ArithmeticError)
+      residual
+
 /-- [cedar_checking::core::lifted::LiftTree]
     Source: 'crates/checking/src/core/lifted.rs', lines 7:0-16:1 -/
 @[discriminant isize]
