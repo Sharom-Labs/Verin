@@ -426,10 +426,13 @@ pub fn check_certificate(ctx: &Ctx<'_>, certificate: &Certificate) -> Result<Evi
             .find(|&&(kind, _)| kind == name);
         return match checker {
             Some(&(_, Some(check))) => {
+                // A refuted payload is reported as such; a verified one
+                // lends its level only to the claim it proves.
+                let level = check(ctx, certificate)?;
                 if !claim_is_bound(ctx, name, certificate)? {
                     return Ok(EvidenceLevel::Unsupported);
                 }
-                check(ctx, certificate)
+                Ok(level)
             }
             _ => Ok(EvidenceLevel::Unsupported),
         };

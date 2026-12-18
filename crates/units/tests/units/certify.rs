@@ -48,3 +48,32 @@ fn a_wrong_coefficient_is_refuted() {
         Ok(())
     });
 }
+
+/// B4 in docs/design/checker-extraction.md: fractional powers do not
+/// distribute over values that may be negative.
+#[test]
+fn fractional_powers_of_signed_values_are_not_proved() {
+    with_ctx(|ctx| {
+        let (km, m) = (unit(ctx, "km"), unit(ctx, "m"));
+        let x = ctx.symbol("x", SymbolOptions::default())?;
+        let y = ctx.symbol("y", SymbolOptions::default())?;
+        let half = ctx.rational(Rational::new(
+            Integer::from_i64(1),
+            Integer::from_i64(2),
+            ctx.run(),
+        )?)?;
+        // sqrt(x^2)*km -> 1000*x*m is false for negative x.
+        let root = ctx.power(ctx.power(x, int(ctx, 2))?, half)?;
+        let value = ctx.multiply(root, km)?;
+        let wrong = ctx.multiply(ctx.multiply(int(ctx, 1000), x)?, m)?;
+        assert_ne!(verdict(ctx, value, m, wrong), EvidenceLevel::CedarProved);
+        // sqrt(x*y)*m -> sqrt(x)*sqrt(y)*m is false at x = y = -1.
+        let value = ctx.multiply(ctx.power(ctx.multiply(x, y)?, half)?, m)?;
+        let split = ctx.multiply(
+            ctx.multiply(ctx.power(x, half)?, ctx.power(y, half)?)?,
+            m,
+        )?;
+        assert_ne!(verdict(ctx, value, m, split), EvidenceLevel::CedarProved);
+        Ok(())
+    });
+}

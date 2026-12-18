@@ -156,8 +156,10 @@ pub(crate) fn is_zero_dimensional_operation(
             tuple(&elements)?,
             cofactors,
         ];
-        let truth = ctx.integer(Integer::from_i64(i64::from(answer)))?;
-        let claim = tuple(&[payload[0], payload[1], truth])?;
+        // The payload proves the basis; the answer read from it is not
+        // part of what the certificate checker checks, so the claim is the
+        // basis (B9 in docs/design/checker-extraction.md).
+        let claim = tuple(&[payload[0], payload[1], payload[4]])?;
         crate::certificates::record_step(
             ctx,
             OPERATION,
