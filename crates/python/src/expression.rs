@@ -140,6 +140,13 @@ impl Expression {
 }
 
 impl Expression {
+    fn identity(&self, py: Python<'_>) -> PyResult<Expr> {
+        let e = self.observed(py)?;
+        engine::run_attached(py, &self.workspace, move |ctx| {
+            Ok(verin::binder::names(ctx, e)?.map_or(e, |(value, _)| value))
+        })
+    }
+
     fn observed(&self, py: Python<'_>) -> PyResult<Expr> {
         let e = self.handle;
         let pending = self
@@ -281,7 +288,7 @@ impl Expression {
                 let Ok(other) = other.cast::<Expression>() else {
                     return Ok(py.NotImplemented());
                 };
-                let equal = self.observed(py)? == other.get().observed(py)?;
+                let equal = self.identity(py)? == other.get().identity(py)?;
                 return (equal == matches!(op, CompareOp::Eq)).into_py_any(py);
             }
             CompareOp::Lt => BuiltinFunction::Less,
@@ -294,7 +301,7 @@ impl Expression {
 
     /// From the content hash: the same on every run for the same build.
     fn __hash__(&self, py: Python<'_>) -> PyResult<u64> {
-        let e = self.observed(py)?;
+        let e = self.identity(py)?;
         let stored = self.hash.load(Ordering::Relaxed);
         if stored != 0 {
             return Ok(stored);

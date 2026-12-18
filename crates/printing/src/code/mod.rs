@@ -227,19 +227,11 @@ impl<'w> Printer<'_, 'w> {
                 crate::numbers::write_unsigned(self.out, u64::from(index));
                 self.out.push(')');
             }
-            NodeView::Lambda { arity, body } => {
-                if self.operator_parameter.is_some() {
-                    let mut math = String::new();
-                    crate::one_line::write(self.ctx, e, &mut math)?;
-                    self.out.push_str("Expression.parse(");
-                    name::write_string(&math, self.out);
-                    self.out.push(')');
-                    return Ok(());
-                }
-                self.out.push_str("Lambda(");
-                crate::numbers::write_unsigned(self.out, u64::from(arity));
-                self.out.push_str(", ");
-                self.expression(body, level::OR)?;
+            NodeView::Lambda { .. } => {
+                let mut math = String::new();
+                crate::one_line::write(self.ctx, e, &mut math)?;
+                self.out.push_str("Expression.parse(");
+                name::write_string(&math, self.out);
                 self.out.push(')');
             }
             NodeView::Call {
@@ -333,7 +325,9 @@ impl<'w> Printer<'_, 'w> {
     }
 
     fn call(&mut self, e: Expr, function: FunctionId, arguments: &'w [Expr]) -> Result<(), Error> {
-        if verin_incomplete::view(self.ctx, e, function, arguments)?.is_some() {
+        if verin_rewriting::binder::names(self.ctx, e)?.is_some()
+            || verin_incomplete::view(self.ctx, e, function, arguments)?.is_some()
+        {
             let mut text = String::new();
             crate::one_line::write_reconstruction(self.ctx, e, &mut text)?;
             self.out.push_str("Expression.parse(");
@@ -497,7 +491,13 @@ impl<'w> Printer<'_, 'w> {
                 }
                 if matches!(
                     descriptor.name.as_str(),
-                    "no_limit" | "time_limit" | "memory_limit" | "uncomputed"
+                    "root"
+                        | "root_sum"
+                        | "RootSum"
+                        | "no_limit"
+                        | "time_limit"
+                        | "memory_limit"
+                        | "uncomputed"
                 ) {
                     // These inert heads have no corresponding Python callable.
                     let mut text = String::new();

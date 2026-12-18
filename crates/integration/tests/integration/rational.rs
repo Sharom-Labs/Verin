@@ -36,7 +36,7 @@ fn quadratic_residues_give_radicals() {
 fn higher_residues_give_root_values() {
     let result = integral("1/(x**3 + x + 1)");
     assert!(result.starts_with(
-        "log(x - 62·root((#1 ↦ -3·#1 + 31·#1³ - 1), 0)²/9 + 31·root((#1 ↦ -3·#1 + 31·#1³ - 1), 0)/9 + 4/9)·root((#1 ↦ -3·#1 + 31·#1³ - 1), 0)"
+        "log(x - 62·root((t ↦ -3·t + 31·t³ - 1), 0)²/9 + 31·root((t ↦ -3·t + 31·t³ - 1), 0)/9 + 4/9)·root((t ↦ -3·t + 31·t³ - 1), 0)"
     ));
     assert_eq!(result.matches("root((").count(), 15);
 }

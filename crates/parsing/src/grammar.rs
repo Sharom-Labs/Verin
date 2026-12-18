@@ -14,8 +14,8 @@
 //! postfix  = primary { superscript }
 //! primary  = integer | slot | name [ "(" arguments ")" ] | "(" implies ")"
 //!          | "(" [ implies { "," implies } [","] ] ")"             tuple
-//!          | "(" slots "↦" implies ")"                              lambda
-//! slots    = slot { "," slot } | "(" [ slot { "," slot } ] ")"     #1 to #n, in order
+//!          | "(" parameters "↦" implies ")"                              lambda
+//! parameters = name { "," name } | "(" [ name { "," name } ] ")"
 //!          | ("√" | "∛" | "∜") primary
 //!          | "|" sum "|"                                           magnitude, abs(sum)
 //! ```
@@ -45,6 +45,7 @@ pub(crate) fn parse(ctx: &Ctx<'_>, text: &str, hold: bool) -> Result<Expr, Error
         hold,
         diagnostic: false,
         names: HashMap::new(),
+        binders: Vec::new(),
         nesting: 0,
         side_marks: false,
         big_o: None,
@@ -62,6 +63,7 @@ struct Parser<'c, 'w, 's> {
     diagnostic: bool,
     /// Undecorated names resolved so far.
     names: HashMap<String, Expr>,
+    binders: Vec<Option<(String, Decorations)>>,
     /// Lists and magnitudes around the current position: a series'
     /// remainder is read only outside them.
     nesting: usize,
@@ -179,22 +181,27 @@ impl<'w> Parser<'_, 'w, '_> {
         Ok(value)
     }
 
-    /// Items separated by commas up to `close`, which is consumed.
-    /// After `(`: a lambda `(#1, ..., #n ↦ body)` or, as printed,
-    /// `((#1, ..., #n) ↦ body)`, when the slots `#1` to `#n` and `↦` come
-    /// next; otherwise nothing is consumed.
+    /// Read named lexical parameters, or the legacy ordered slot syntax.
+    /// Only commit after seeing the arrow, so ordinary tuples still parse.
     fn lambda(&mut self, open: &Token) -> Result<Option<Expr>, Error> {
         let kind = |at: usize| self.tokens.get(at).map(|token| &token.kind);
         let grouped = kind(self.position) == Some(&Kind::Open);
         let mut ahead = self.position + usize::from(grouped);
-        let mut arity = 0;
-        // The printer spells a zero-argument lambda `(() ↦ body)`.
+        let mut parameters = Vec::new();
+        let named = matches!(kind(ahead), Some(Kind::Name { .. }));
         if grouped && kind(ahead) == Some(&Kind::Close) && kind(ahead + 1) == Some(&Kind::MapsTo) {
             ahead += 1;
         } else {
             loop {
                 match kind(ahead) {
-                    Some(Kind::Slot(number)) if *number == arity + 1 => arity += 1,
+                    Some(Kind::Name { name, decorations }) if named => {
+                        parameters.push(Some((name.clone(), decorations.clone())))
+                    }
+                    Some(Kind::Slot(number))
+                        if !named && *number as usize == parameters.len() + 1 =>
+                    {
+                        parameters.push(None)
+                    }
                     _ => return Ok(None),
                 }
                 ahead += 1;
@@ -209,14 +216,30 @@ impl<'w> Parser<'_, 'w, '_> {
                 }
             }
         }
-        self.position = ahead + 1;
-        let body = self.implies()?;
-        if self.peek().kind != Kind::Close {
-            let next = self.peek().clone();
+        if named
+            && parameters
+                .iter()
+                .enumerate()
+                .any(|(i, v)| parameters[..i].contains(v))
+        {
             return Err(self.source.error(
                 open.start,
-                next.end,
-                "a lambda (#1 ↦ body) needs its closing ')'",
+                self.tokens[ahead].end,
+                "lambda parameters must be distinct",
+            ));
+        }
+        let arity = parameters.len() as u32;
+        self.position = ahead + 1;
+        let previous = self.binders.len();
+        self.binders.extend(parameters.into_iter().rev());
+        let body = self.implies();
+        self.binders.truncate(previous);
+        let body = body?;
+        if self.peek().kind != Kind::Close {
+            return Err(self.source.error(
+                open.start,
+                self.peek().end,
+                "a lambda (t ↦ body) needs its closing ')'",
             ));
         }
         self.advance();
@@ -746,6 +769,7 @@ impl<'w> Parser<'_, 'w, '_> {
             hold: self.hold,
             diagnostic: self.diagnostic,
             names: HashMap::new(),
+            binders: self.binders.clone(),
             nesting: 1,
             side_marks: false,
             big_o: None,
@@ -1023,6 +1047,19 @@ impl<'w> Parser<'_, 'w, '_> {
                 ref name,
                 ref decorations,
             } => {
+                if let Some(index) = self.binders.iter().rev().position(|entry| {
+                    entry
+                        .as_ref()
+                        .is_some_and(|(n, d)| n == name && d == decorations)
+                }) {
+                    let value = self.ctx.slot(index as u32)?;
+                    if self.peek().kind == Kind::Open && self.peek().spaces == 0 {
+                        self.advance();
+                        let args = self.list(Kind::Close)?;
+                        return self.ctx.apply(value, &args);
+                    }
+                    return self.leaf(value);
+                }
                 let next = self.peek();
                 if next.kind == Kind::Open && next.spaces == 0 {
                     let name_position = self.position - 1;
@@ -1070,7 +1107,19 @@ impl<'w> Parser<'_, 'w, '_> {
                 )?;
                 self.leaf(value)
             }
-            Kind::Slot(number) => self.ctx.slot(number - 1),
+            Kind::Slot(number) => {
+                let named = self
+                    .binders
+                    .iter()
+                    .rev()
+                    .take_while(|v| v.is_some())
+                    .count() as u32;
+                let index = (number - 1).checked_add(named).ok_or_else(|| {
+                    self.source
+                        .error(token.start, token.end, "slot is too large")
+                })?;
+                self.ctx.slot(index)
+            }
             Kind::OpenBracket => self.units(&token),
             Kind::Open => {
                 if let Some(lambda) = self.lambda(&token)? {

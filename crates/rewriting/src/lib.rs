@@ -24,6 +24,8 @@
 //! matching for functions registered as such (`add`, `multiply`); see
 //! `matching` for the search and its cost.
 
+#[doc(hidden)]
+pub mod binder;
 mod conditions;
 mod functions;
 mod matching;

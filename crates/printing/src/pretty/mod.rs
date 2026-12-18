@@ -17,6 +17,7 @@ pub(crate) fn write(ctx: &Ctx<'_>, e: Expr, out: &mut String) -> Result<(), Erro
     Printer {
         ctx,
         scratch: Scratch::default(),
+        slots: Vec::new(),
         units: crate::units::anywhere(ctx, e)?,
     }
     .expression(e, level::GUARD)?
@@ -27,6 +28,7 @@ pub(crate) fn write(ctx: &Ctx<'_>, e: Expr, out: &mut String) -> Result<(), Erro
 struct Printer<'c, 'w> {
     ctx: &'c Ctx<'w>,
     scratch: Scratch,
+    slots: Vec<String>,
     units: bool,
 }
 
@@ -83,7 +85,12 @@ impl<'w> Printer<'_, 'w> {
                     // Applied derivatives have a useful prime/partial spelling.
                     let mut text = String::new();
                     if let Some(count) = partials.primes(arguments.len()) {
-                        crate::one_line::write(self.ctx, partials.base, &mut text)?;
+                        crate::one_line::write_with_slots(
+                            self.ctx,
+                            partials.base,
+                            &mut text,
+                            &self.slots,
+                        )?;
                         crate::derivatives::write_primes(count, &mut text);
                     } else {
                         for &position in &partials.positions {
@@ -94,7 +101,12 @@ impl<'w> Printer<'_, 'w> {
                                 crate::names::subscript_digit,
                             );
                         }
-                        crate::one_line::write(self.ctx, partials.base, &mut text)?;
+                        crate::one_line::write_with_slots(
+                            self.ctx,
+                            partials.base,
+                            &mut text,
+                            &self.slots,
+                        )?;
                     }
                     L::text(text)
                 } else {
@@ -107,19 +119,24 @@ impl<'w> Printer<'_, 'w> {
                 L::text("  "),
                 self.list(conditions, ", ", level::IMPLIES)?.parens(),
             ]),
+            NodeView::Slot(index) if (index as usize) < self.slots.len() => {
+                L::text(self.slots[self.slots.len() - 1 - index as usize].clone())
+            }
             NodeView::Lambda { arity, body } => {
-                let slots = (1..=arity)
-                    .map(|i| format!("#{i}"))
-                    .collect::<Vec<_>>()
-                    .join(", ");
+                let names = crate::bound::fresh(self.ctx, body, arity, &self.slots)?;
+                let head = names.join(", ");
+                let depth = self.slots.len();
+                self.slots.extend(names.into_iter().rev());
+                let body = self.expression(body, level::IMPLIES)?;
+                self.slots.truncate(depth);
                 L::line([
                     L::text(if arity == 1 {
-                        slots
+                        head
                     } else {
-                        format!("({slots})")
+                        format!("({head})")
                     }),
                     L::text(" ↦ "),
-                    self.expression(body, level::IMPLIES)?,
+                    body,
                 ])
                 .parens()
             }
@@ -141,7 +158,7 @@ impl<'w> Printer<'_, 'w> {
 
     fn one_line(&self, e: Expr) -> Result<L, Error> {
         let mut text = String::new();
-        crate::one_line::write(self.ctx, e, &mut text)?;
+        crate::one_line::write_with_slots(self.ctx, e, &mut text, &self.slots)?;
         Ok(L::text(text))
     }
 
@@ -160,6 +177,32 @@ impl<'w> Printer<'_, 'w> {
         if verin_incomplete::view(self.ctx, e, function, args)?.is_some() {
             return self.one_line(e);
         }
+        match crate::bound::view(self.ctx, e)? {
+            Some(crate::bound::View::Fold {
+                head,
+                body,
+                indices,
+                over,
+            }) => {
+                let operator = match head {
+                    "sum" => "∑",
+                    "product" => "∏",
+                    _ => "∫",
+                };
+                let bounds = L::line([
+                    self.expression(indices, level::GUARD)?,
+                    L::text(" ∈ "),
+                    self.expression(over, level::GUARD)?,
+                ]);
+                return Ok(L::line([
+                    L::stack(vec![L::text(operator), bounds], 0),
+                    L::text(" "),
+                    self.expression(body, level::GUARD)?.parens(),
+                ]));
+            }
+            Some(crate::bound::View::Outcome { .. }) => return self.one_line(e),
+            None => {}
+        }
         if self.units && crate::units::may_have_units(self.ctx, e)? {
             // Keep unit brackets and display quantities as in the one-line
             // form, but allow surrounding calls, sums and matrices to lay out.
@@ -172,7 +215,7 @@ impl<'w> Printer<'_, 'w> {
                 return self.one_line(e);
             }
         }
-        if let [lambda, over] = args
+        if let [lambda, over, ..] = args
             && (self.ctx.registry().function("sum") == Some(function)
                 || self.ctx.registry().function("product") == Some(function))
             && let NodeView::Lambda { arity: 1, body } = self.ctx.view(*lambda)?
@@ -182,11 +225,18 @@ impl<'w> Printer<'_, 'w> {
             } else {
                 "∏"
             };
-            let bounds = L::line([L::text("#1 ∈ "), self.expression(*over, level::GUARD)?]);
+            let names = crate::bound::fresh(self.ctx, body, 1, &self.slots)?;
+            let bounds = L::line([
+                L::text(format!("{} ∈ ", names[0])),
+                self.expression(*over, level::GUARD)?,
+            ]);
+            self.slots.extend(names);
+            let body = self.expression(body, level::GUARD)?;
+            self.slots.pop();
             return Ok(L::line([
                 L::stack(vec![L::text(name), bounds], 0),
                 L::text(" "),
-                self.expression(body, level::GUARD)?.parens(),
+                body.parens(),
             ]));
         }
         match (classify(function), args) {

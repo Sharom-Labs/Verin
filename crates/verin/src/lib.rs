@@ -27,6 +27,8 @@ pub use verin_kernel::*;
 pub use verin_numeric::{
     APPROXIMATION, Arithmetic, COMPLEX_INTERVAL, FLOAT, float_ratio, rounded_binary,
 };
+#[doc(hidden)]
+pub use verin_rewriting::binder;
 
 /// Shared operator dispatch for C and Python. Inspect shape before forcing
 /// either operand: otherwise a pending inverse cannot turn into a solve.

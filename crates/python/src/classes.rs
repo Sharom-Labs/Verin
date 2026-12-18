@@ -249,7 +249,11 @@ impl Described {
     ) -> Result<Described, Error> {
         Ok(Described {
             handle,
-            kind: class_of(ctx, handle, node)?,
+            kind: if verin::binder::names(ctx, handle)?.is_some() {
+                kind_of(ctx, handle)?
+            } else {
+                class_of(ctx, handle, node)?
+            },
         })
     }
 
@@ -334,6 +338,7 @@ fn any<T>(object: PyResult<Py<T>>) -> PyResult<Py<PyAny>> {
 /// The class a value belongs in. Cheap: one node read for most values.
 #[inline]
 pub(crate) fn kind_of(ctx: &Ctx<'_>, e: Expr) -> Result<Kind, Error> {
+    let e = verin::binder::names(ctx, e)?.map_or(e, |(value, _)| value);
     class_of(ctx, e, ctx.node_kind(e)?)
 }
 

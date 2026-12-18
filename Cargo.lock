@@ -532,6 +532,7 @@ dependencies = [
  "verin-calculus",
  "verin-checking",
  "verin-kernel",
+ "verin-rewriting",
 ]
 
 [[package]]
@@ -585,6 +586,7 @@ dependencies = [
  "verin-execution",
  "verin-incomplete",
  "verin-kernel",
+ "verin-rewriting",
  "verin-storage",
  "verin-test-support",
 ]

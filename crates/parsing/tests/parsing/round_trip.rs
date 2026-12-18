@@ -153,6 +153,8 @@ fn printed_examples_round_trip() {
             "Piecewise((x, x > 1), otherwise=(1/y  (y ≠ 0)))",
             "Piecewise((1, x > 0), otherwise=2) + 1",
             "(#1 ↦ #1² + 1)",
+            "(u ↦ (v ↦ t + u·v))",
+            "((t, u) ↦ (v ↦ (t + u)·v + #1))",
             "((#1, #2) ↦ #1 + 2·#2)",
             "f((#1 ↦ -y + #1), #1)",
         ] {

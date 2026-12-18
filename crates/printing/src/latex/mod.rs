@@ -24,6 +24,7 @@ pub(crate) fn write(ctx: &Ctx<'_>, e: Expr, out: &mut String) -> Result<(), Erro
         ctx,
         out,
         scratch: Scratch::default(),
+        slots: Vec::new(),
         units: units::anywhere(ctx, e)?,
     }
     .expression(e, level::GUARD)
@@ -33,6 +34,7 @@ struct Printer<'c, 'w> {
     ctx: &'c Ctx<'w>,
     out: &'c mut String,
     scratch: Scratch,
+    slots: Vec<String>,
     /// Whether the printed expression holds units at all.
     units: bool,
 }
@@ -103,21 +105,30 @@ impl<'w> Printer<'_, 'w> {
             NodeView::Symbol(id) => name::write_symbol(self.ctx, id, self.out)?,
             NodeView::Function(id) => name::write_function(self.ctx, id, self.out)?,
             NodeView::Slot(index) => {
-                self.out.push_str("\\#");
-                write_unsigned(self.out, u64::from(index) + 1);
+                if (index as usize) < self.slots.len() {
+                    self.out
+                        .push_str(&self.slots[self.slots.len() - 1 - index as usize]);
+                } else {
+                    self.out.push_str(r"\#");
+                    write_unsigned(self.out, u64::from(index) + 1 - self.slots.len() as u64);
+                }
             }
             NodeView::Lambda { arity, body } => {
-                self.out.push_str("\\left(");
-                for index in 0..arity {
-                    if index > 0 {
-                        self.out.push_str(", ");
-                    }
-                    self.out.push_str("\\#");
-                    write_unsigned(self.out, u64::from(index) + 1);
+                let names = crate::bound::fresh(self.ctx, body, arity, &self.slots)?;
+                self.out.push_str(r"\left(");
+                if arity != 1 {
+                    self.out.push('(');
                 }
-                self.out.push_str(" \\mapsto ");
+                self.out.push_str(&names.join(", "));
+                if arity != 1 {
+                    self.out.push(')');
+                }
+                self.out.push_str(r" \mapsto ");
+                let depth = self.slots.len();
+                self.slots.extend(names.into_iter().rev());
                 self.expression(body, level::IMPLIES)?;
-                self.out.push_str("\\right)");
+                self.slots.truncate(depth);
+                self.out.push_str(r"\right)");
             }
             NodeView::Call {
                 function,
@@ -247,6 +258,42 @@ impl<'w> Printer<'_, 'w> {
             }
             self.out.push_str(r"\right)\right)");
             return Ok(());
+        }
+        match crate::bound::view(self.ctx, e)? {
+            Some(crate::bound::View::Fold {
+                head,
+                body,
+                indices,
+                over,
+            }) => {
+                return self.grouped(required, |p| {
+                    p.out.push_str(match head {
+                        "sum" => r"\sum_{",
+                        "product" => r"\prod_{",
+                        _ => r"\int_{",
+                    });
+                    p.expression(indices, level::GUARD)?;
+                    p.out.push_str(r"\,\in\,");
+                    p.expression(over, level::GUARD)?;
+                    p.out.push_str(r"}\left(");
+                    p.expression(body, level::GUARD)?;
+                    p.out.push_str(r"\right)");
+                    Ok(())
+                });
+            }
+            Some(crate::bound::View::Outcome { problem, evidence }) => {
+                return self.grouped(required, |p| {
+                    p.out.push_str(r"\operatorname{NoLimit}\left(");
+                    p.expression(problem, level::GUARD)?;
+                    for &part in evidence {
+                        p.out.push_str(", ");
+                        p.expression(part, level::GUARD)?;
+                    }
+                    p.out.push_str(r"\right)");
+                    Ok(())
+                });
+            }
+            None => {}
         }
         if self.units
             && let Some(units::Display {
@@ -445,24 +492,29 @@ impl<'w> Printer<'_, 'w> {
                 ("ImageSet", [element, variables @ ..]) => {
                     return self.image_set(*element, variables);
                 }
-                (name @ ("sum" | "product"), [lambda, over]) => {
+                (name @ ("sum" | "product" | "integral"), [lambda, over, ..]) => {
                     if let NodeView::Lambda { arity: 1, body } = self.ctx.view(*lambda)? {
                         return self.grouped(required, |p| {
-                            p.out.push_str(if name == "sum" {
-                                r"\sum_{\#1\,\in\,"
-                            } else {
-                                r"\prod_{\#1\,\in\,"
+                            let names = crate::bound::fresh(p.ctx, body, 1, &p.slots)?;
+                            p.out.push_str(match name {
+                                "sum" => r"\sum_{",
+                                "product" => r"\prod_{",
+                                _ => r"\int_{",
                             });
+                            p.out.push_str(&names[0]);
+                            p.out.push_str(r"\,\in\,");
                             p.expression(*over, level::GUARD)?;
                             p.out.push_str(r"}\left(");
+                            p.slots.extend(names);
                             p.expression(body, level::GUARD)?;
+                            p.slots.pop();
                             p.out.push_str(r"\right)");
                             Ok(())
                         });
                     }
-                }
-                ("integral", [integrand, variable]) => {
-                    return self.grouped(required, |p| p.integral(*integrand, *variable));
+                    if name == "integral" {
+                        return self.grouped(required, |p| p.integral(*lambda, *over));
+                    }
                 }
                 ("limit", [_, _, _] | [_, _, _, _]) => {
                     return self.grouped(required, |p| p.limit(arguments));

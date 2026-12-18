@@ -1,0 +1,180 @@
+//! A lexical binder's presentation uses the caller's names, unless doing
+//! so after a substitution would capture a free symbol.
+
+use verin_kernel::{BuiltinFunction as B, Ctx, Error, Expr, IdSet, NodeView, SymbolOptions};
+use verin_rewriting::binder;
+
+pub(crate) enum View<'w> {
+    Fold {
+        head: &'w str,
+        body: Expr,
+        indices: Expr,
+        over: Expr,
+    },
+    Outcome {
+        problem: Expr,
+        evidence: &'w [Expr],
+    },
+}
+
+pub(crate) fn view<'w>(ctx: &Ctx<'w>, e: Expr) -> Result<Option<View<'w>>, Error> {
+    let Some((value, names)) = binder::names(ctx, e)? else {
+        return Ok(None);
+    };
+    let NodeView::Call {
+        function,
+        arguments,
+    } = ctx.view(value)?
+    else {
+        return Ok(None);
+    };
+    let head = ctx
+        .registry()
+        .function_descriptor(function)
+        .expect("registered binder")
+        .name
+        .as_str();
+    if head == "no_limit"
+        && let [problem, evidence @ ..] = arguments
+    {
+        return Ok(Some(View::Outcome {
+            problem: binder::with_names(ctx, *problem, names)?,
+            evidence,
+        }));
+    }
+    if !matches!(head, "sum" | "product" | "integral") {
+        return Ok(None);
+    }
+    let [lambda, over, ..] = arguments else {
+        return Ok(None);
+    };
+    let NodeView::Lambda { arity, body } = ctx.view(*lambda)? else {
+        return Ok(None);
+    };
+    if arity as usize != names.len() {
+        return Ok(None);
+    }
+    let symbols = displayed_names(ctx, body, names)?;
+    let body = binder::instantiate(ctx, *lambda, &symbols)?;
+    let indices = match symbols.as_slice() {
+        [only] => *only,
+        _ => ctx.construct_builtin(B::Tuple, &symbols)?,
+    };
+    Ok(Some(View::Fold {
+        head,
+        body,
+        indices,
+        over: *over,
+    }))
+}
+
+fn displayed_names(ctx: &Ctx<'_>, body: Expr, names: &[Expr]) -> Result<Vec<Expr>, Error> {
+    let mut occupied = IdSet::default();
+    let mut seen = IdSet::default();
+    let mut stack = vec![body];
+    while let Some(e) = stack.pop() {
+        if !seen.insert(e) {
+            continue;
+        }
+        if seen.len().is_multiple_of(256) {
+            ctx.check()?;
+        }
+        if let Some((value, _)) = binder::names(ctx, e)? {
+            stack.push(value);
+            continue;
+        }
+        match ctx.view(e)? {
+            NodeView::Symbol(id) => {
+                occupied.insert(id);
+            }
+            NodeView::Call { arguments, .. } => stack.extend_from_slice(arguments),
+            NodeView::Apply { head, arguments } => {
+                stack.push(head);
+                stack.extend_from_slice(arguments);
+            }
+            NodeView::Lambda { body, .. } => stack.push(body),
+            NodeView::Guarded { value, conditions } => {
+                stack.push(value);
+                stack.extend_from_slice(conditions);
+            }
+            _ => {}
+        }
+    }
+    names.iter().map(|&symbol| {
+        let NodeView::Symbol(id) = ctx.view(symbol)? else { unreachable!("validated names") };
+        if !occupied.contains(&id) { return Ok(symbol); }
+        let definition = ctx.symbol_definition(id)?;
+        let decorations = definition.decorations.clone();
+        let mut name = format!("{}_bound", definition.name);
+        while ctx.existing_symbol(&name, &decorations).is_some_and(|s| {
+            matches!(ctx.view(s), Ok(NodeView::Symbol(id)) if occupied.contains(&id) || ctx.symbol_definition(id).is_ok_and(|d| d.domain != definition.domain)) || names.contains(&s)
+        }) || ctx.registry().function(&name).is_some() {
+            ctx.check()?;
+            name.push('_');
+        }
+        let shown = ctx.symbol(&name, SymbolOptions { decorations, domain: definition.domain })?;
+        if let NodeView::Symbol(id) = ctx.view(shown)? { occupied.insert(id); }
+        Ok(shown)
+    }).collect()
+}
+
+/// Names for a nameless lambda. The enclosing names and all printed free
+/// names in the body are reserved, so a nested lambda cannot capture either.
+pub(crate) fn fresh(
+    ctx: &Ctx<'_>,
+    body: Expr,
+    arity: u32,
+    enclosing: &[String],
+) -> Result<Vec<String>, Error> {
+    use std::collections::HashSet;
+    let mut occupied: HashSet<&str> = enclosing.iter().map(String::as_str).collect();
+    let mut seen = IdSet::default();
+    let mut stack = vec![body];
+    while let Some(e) = stack.pop() {
+        if !seen.insert(e) {
+            continue;
+        }
+        if seen.len().is_multiple_of(256) {
+            ctx.check()?;
+        }
+        match ctx.view(e)? {
+            NodeView::Symbol(id) => {
+                occupied.insert(ctx.symbol_definition(id)?.name);
+            }
+            NodeView::Function(id) => {
+                if let Some(d) = ctx.registry().function_descriptor(id) {
+                    occupied.insert(&d.name);
+                }
+            }
+            NodeView::Call {
+                function,
+                arguments,
+            } => {
+                if let Some(d) = ctx.registry().function_descriptor(function) {
+                    occupied.insert(&d.name);
+                }
+                stack.extend_from_slice(arguments);
+            }
+            NodeView::Apply { head, arguments } => {
+                stack.push(head);
+                stack.extend_from_slice(arguments);
+            }
+            NodeView::Guarded { value, conditions } => {
+                stack.push(value);
+                stack.extend_from_slice(conditions);
+            }
+            NodeView::Lambda { body, .. } | NodeView::Operator { formula: body, .. } => {
+                stack.push(body)
+            }
+            _ => {}
+        }
+    }
+    let candidates = ["t", "u", "v", "w"]
+        .into_iter()
+        .map(str::to_owned)
+        .chain((1..).map(|i| format!("t{i}")));
+    Ok(candidates
+        .filter(|n| !occupied.contains(n.as_str()) && ctx.registry().function(n).is_none())
+        .take(arity as usize)
+        .collect())
+}

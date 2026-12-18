@@ -86,7 +86,12 @@ pub(crate) fn numeric_source(ctx: &Ctx<'_>, source: Expr) -> Result<Expr, Error>
     if let Some(sum) = verin_calculus::pending_sum(ctx, source)? {
         return Ok(sum);
     }
-    ctx.force(ctx.force_tree(source)?)
+    let source = ctx.force_tree(source)?;
+    if verin_rewriting::binder::names(ctx, source)?.is_some() {
+        Ok(source)
+    } else {
+        ctx.force(source)
+    }
 }
 
 fn refine<T>(

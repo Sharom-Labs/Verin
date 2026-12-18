@@ -16,18 +16,34 @@ use crate::structure::{
 use crate::units;
 
 pub(crate) fn write(ctx: &Ctx<'_>, e: Expr, out: &mut String) -> Result<(), Error> {
-    write_form(ctx, e, out, false)
+    write_with_slots(ctx, e, out, &[])
+}
+
+pub(crate) fn write_with_slots(
+    ctx: &Ctx<'_>,
+    e: Expr,
+    out: &mut String,
+    slots: &[String],
+) -> Result<(), Error> {
+    write_form(ctx, e, out, slots, false)
 }
 
 pub(crate) fn write_reconstruction(ctx: &Ctx<'_>, e: Expr, out: &mut String) -> Result<(), Error> {
-    write_form(ctx, e, out, true)
+    write_form(ctx, e, out, &[], true)
 }
 
-fn write_form(ctx: &Ctx<'_>, e: Expr, out: &mut String, reconstruct: bool) -> Result<(), Error> {
+fn write_form(
+    ctx: &Ctx<'_>,
+    e: Expr,
+    out: &mut String,
+    slots: &[String],
+    reconstruct: bool,
+) -> Result<(), Error> {
     Printer {
         ctx,
         out,
         scratch: Scratch::default(),
+        slots: slots.to_vec(),
         units: units::anywhere(ctx, e)?,
         in_units: false,
         series_head: None,
@@ -40,6 +56,7 @@ struct Printer<'c, 'w> {
     ctx: &'c Ctx<'w>,
     out: &'c mut String,
     scratch: Scratch,
+    slots: Vec<String>,
     /// Whether the printed expression holds units at all.
     units: bool,
     /// Inside `[...]`: unit atoms print as bare symbols.
@@ -134,26 +151,29 @@ impl<'w> Printer<'_, 'w> {
             NodeView::Symbol(id) => name::write_symbol(self.ctx, id, self.out)?,
             NodeView::Function(id) => name::write_function(self.ctx, id, self.out)?,
             NodeView::Slot(index) => {
-                self.out.push('#');
-                write_unsigned(self.out, u64::from(index) + 1);
+                if (index as usize) < self.slots.len() {
+                    self.out
+                        .push_str(&self.slots[self.slots.len() - 1 - index as usize]);
+                } else {
+                    self.out.push('#');
+                    write_unsigned(self.out, u64::from(index) + 1 - self.slots.len() as u64);
+                }
             }
             NodeView::Lambda { arity, body } => {
+                let names = crate::bound::fresh(self.ctx, body, arity, &self.slots)?;
                 self.out.push('(');
                 if arity != 1 {
                     self.out.push('(');
                 }
-                for index in 0..arity {
-                    if index > 0 {
-                        self.out.push_str(", ");
-                    }
-                    self.out.push('#');
-                    write_unsigned(self.out, u64::from(index) + 1);
-                }
+                self.out.push_str(&names.join(", "));
                 if arity != 1 {
                     self.out.push(')');
                 }
                 self.out.push_str(" ↦ ");
+                let depth = self.slots.len();
+                self.slots.extend(names.into_iter().rev());
                 self.expression(body, level::IMPLIES)?;
+                self.slots.truncate(depth);
                 self.out.push(')');
             }
             NodeView::Call {
@@ -254,6 +274,24 @@ impl<'w> Printer<'_, 'w> {
         if let Some(text) = verin_incomplete::read_text(self.ctx, e)? {
             crate::code::name::write_string(&text, self.out);
             return Ok(());
+        }
+        match crate::bound::view(self.ctx, e)? {
+            Some(crate::bound::View::Fold {
+                head,
+                body,
+                indices,
+                over,
+            }) => {
+                self.out.push_str(head);
+                return self.arguments(&[body, indices, over]);
+            }
+            Some(crate::bound::View::Outcome { problem, evidence }) => {
+                let mut parts = vec![problem];
+                parts.extend_from_slice(evidence);
+                self.out.push_str("no_limit");
+                return self.arguments(&parts);
+            }
+            None => {}
         }
         if self.units
             && let Some(units::Display {
