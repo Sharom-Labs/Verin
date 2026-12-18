@@ -96,8 +96,11 @@ fn specialize(ctx: &Ctx<'_>, e: Expr, test: Expr, yes: bool) -> Result<Expr, Err
             arguments,
         } if function == B::Piecewise.id() => {
             let mut args = Vec::new();
-            for pair in arguments.chunks_exact(2) {
-                let (value, guard) = (pair[0], pair[1]);
+            let (pairs, remainder) = arguments.as_chunks::<2>();
+            if !remainder.is_empty() {
+                return Err(unsupported("invalid Rubi case pairs"));
+            }
+            for &[value, guard] in pairs {
                 if guard == test && !yes {
                     continue;
                 }

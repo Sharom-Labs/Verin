@@ -47,10 +47,10 @@ fn unpack(ctx: &Ctx<'_>, e: Expr) -> Result<Expr, Error> {
 }
 
 fn read<'a>(ctx: &Ctx<'_>, certificate: &Certificate, e: Expr) -> Result<Step<'a>, Error> {
-    let (index, integrand, result, bindings, residuals, nonzero, fractional) = match tuple(ctx, e)?
+    let (index, integrand, result, bindings, residuals, nonzero, fractional) = match *tuple(ctx, e)?
     {
-        &[i, f, y, bs, rs] => (i, f, y, bs, rs, &[][..], false),
-        &[i, f, y, bs, rs, nz, ext] => {
+        [i, f, y, bs, rs] => (i, f, y, bs, rs, &[][..], false),
+        [i, f, y, bs, rs, nz, ext] => {
             let NodeView::Integer(ext) = ctx.view(ext)? else {
                 return Err(unsupported("invalid Rubi extension flag"));
             };
