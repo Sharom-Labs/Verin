@@ -179,17 +179,15 @@ impl Engine<'_, '_, '_> {
         let Some(root) = graph.add(self, baseline)? else {
             return Ok(best);
         };
-        let seed = if input == baseline {
-            root
-        } else {
+        if input != baseline {
             let Some(seed) = graph.add(self, input)? else {
                 return Ok(best);
             };
-            if self.check_candidate(input, baseline, &mut limits)? {
-                graph.union(root, seed);
-            }
-            seed
-        };
+            // Seed the graph with the equivalence already established by
+            // the passes. This is not new evidence; any new result must
+            // still pass the independent check against the pass result.
+            graph.union(root, seed);
+        }
         let start = self.report.trace.len();
         let mut seen = IdSet::default();
         let mut cursor = 0;
@@ -213,9 +211,21 @@ impl Engine<'_, '_, '_> {
                     if !limits.visit(self) {
                         break 'round;
                     }
-                    let Some(output) = self.propose(rule, expr, &mut limits)? else {
+                    let Some(output) = self.propose(rule, expr)? else {
                         continue;
                     };
+                    if graph
+                        .ids
+                        .get(&output)
+                        .is_some_and(|&other| graph.class(other) == graph.class(id))
+                    {
+                        // The graph already knows this equality. No new
+                        // e-node, union, or result candidate follows from it.
+                        continue;
+                    }
+                    if !self.check_candidate(expr, output, &mut limits)? {
+                        continue;
+                    }
                     if !limits.applied(self) {
                         break 'round;
                     }
@@ -223,10 +233,7 @@ impl Engine<'_, '_, '_> {
                         break 'round;
                     };
                     changed |= graph.union(id, other);
-                    if (graph.class(id) == graph.class(root)
-                        || graph.class(id) == graph.class(seed))
-                        && seen.insert(output)
-                    {
+                    if graph.class(id) == graph.class(root) && seen.insert(output) {
                         best = self
                             .compete("search", rule.name(), baseline, best, output, &mut limits)?
                             .0;
@@ -264,10 +271,7 @@ impl Engine<'_, '_, '_> {
                                 break 'round;
                             };
                             changed |= graph.union(id, new);
-                            if (graph.class(id) == graph.class(root)
-                                || graph.class(id) == graph.class(seed))
-                                && seen.insert(rebuilt)
-                            {
+                            if graph.class(id) == graph.class(root) && seen.insert(rebuilt) {
                                 best = self
                                     .compete(
                                         "search",
@@ -283,18 +287,13 @@ impl Engine<'_, '_, '_> {
                     }
                 }
             }
-            let root_class = graph.class(root);
-            let seed_class = graph.class(seed);
-            for class in
-                std::iter::once(root_class).chain((seed_class != root_class).then_some(seed_class))
-            {
-                for &id in &graph.nodes[class].members {
-                    let expr = graph.nodes[id].expr;
-                    if expr != baseline && expr != input && seen.insert(expr) {
-                        best = self
-                            .compete("search", "e-graph", baseline, best, expr, &mut limits)?
-                            .0;
-                    }
+            let class = graph.class(root);
+            for &id in &graph.nodes[class].members {
+                let expr = graph.nodes[id].expr;
+                if expr != baseline && expr != input && seen.insert(expr) {
+                    best = self
+                        .compete("search", "e-graph", baseline, best, expr, &mut limits)?
+                        .0;
                 }
             }
             if !self.spend(0)
@@ -375,9 +374,12 @@ impl Engine<'_, '_, '_> {
                     if !limits.visit(self) {
                         break 'parts;
                     }
-                    let Some(out) = self.propose(rule, part, limits)? else {
+                    let Some(out) = self.propose(rule, part)? else {
                         continue;
                     };
+                    if !self.check_candidate(part, out, limits)? {
+                        continue;
+                    }
                     if !limits.applied(self) {
                         break 'parts;
                     }
@@ -411,12 +413,7 @@ impl Engine<'_, '_, '_> {
         Ok(best)
     }
 
-    fn propose(
-        &mut self,
-        rule: Move,
-        input: Expr,
-        limits: &mut Limits,
-    ) -> Result<Option<Expr>, Error> {
+    fn propose(&mut self, rule: Move, input: Expr) -> Result<Option<Expr>, Error> {
         let ctx = self.tools.ctx;
         if !rule.applies(ctx, input)? || !self.spend(1) {
             return Ok(None);
@@ -439,10 +436,7 @@ impl Engine<'_, '_, '_> {
         let Some(output) = self.completed(attempt)? else {
             return Ok(None);
         };
-        if input == output || !self.check_candidate(input, output, limits)? {
-            return Ok(None);
-        }
-        Ok(Some(output))
+        Ok((input != output).then_some(output))
     }
 
     fn check_candidate(
