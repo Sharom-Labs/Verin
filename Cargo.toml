@@ -41,8 +41,8 @@ cedar-test-support = { path = "crates/test-support" }
 cedar-units = { path = "crates/units" }
 
 # Every crate inherits these with `[lints] workspace = true`, except
-# `cedar-test-counters`: the single audited unsafe exception (dev-only; see
-# its Cargo.toml).
+# `cedar-test-counters` (dev-only) and the macOS RSS probe in
+# `cedar-execution`; both have local audited unsafe boundaries.
 [workspace.lints.rust]
 unsafe_code = "forbid"
 

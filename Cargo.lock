@@ -227,6 +227,9 @@ dependencies = [
 [[package]]
 name = "cedar-execution"
 version = "0.0.0"
+dependencies = [
+ "libc",
+]
 
 [[package]]
 name = "cedar-format"
