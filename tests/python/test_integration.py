@@ -135,12 +135,13 @@ def test_divergence_reports_a_singular_endpoint_and_never_a_principal_value(sour
     assert eval(repr(answer), {"Expression": Expression}) == answer
 
 
-def test_definite_integral_carries_parameter_cases_to_the_endpoints():
+@pytest.mark.parametrize("bounds, sign", [((1, 2), 1), ((2, 1), -1)])
+def test_definite_integral_carries_parameter_cases_to_the_endpoints(bounds, sign):
     parameter = Symbol("integral_power", domain=Reals)
-    result = (r**parameter).integrate(r, over=(1, 2)).evaluate()
+    result = (r**parameter).integrate(r, over=bounds).evaluate()
     assert result.is_complete()
-    assert result.substitute({parameter: Expression.parse("-1")}) == Expression.parse("log(2)")
-    assert result.substitute({parameter: Expression.parse("2")}) == Expression.parse("7/3")
+    assert result.substitute({parameter: Expression.parse("-1")}) == sign * Expression.parse("log(2)")
+    assert result.substitute({parameter: Expression.parse("2")}) == sign * Expression.parse("7/3")
 
 
 def test_a_partial_definite_integral_keeps_its_unevaluated_part():

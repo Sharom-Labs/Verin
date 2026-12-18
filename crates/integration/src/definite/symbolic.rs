@@ -31,6 +31,7 @@ pub(super) fn integrate(
         };
     }
     let reverse = ia > ib || (ia == ib && ia == 0 && proved(ctx, B::Greater, path.a, path.b)?);
+    let oriented = path;
     if reverse {
         if path.set {
             return ctx.integer(Integer::ZERO).map(Some);
@@ -77,8 +78,8 @@ pub(super) fn integrate(
     };
     let f = body(ctx, input)?;
     if ia == 0 && ib == 0 {
-        if let Some(result) = proper(ctx, f, primitive, variable, path, problem, &[])? {
-            return signed(ctx, result, reverse).map(Some);
+        if let Some(result) = proper(ctx, f, primitive, variable, oriented, problem, &[])? {
+            return Ok(Some(result));
         }
         if continuous(ctx, f, path, false)? {
             let retained = partial_sum(ctx, variable, path, primitive)?;
