@@ -130,6 +130,32 @@ bypass the cache for a diagnostic, set `LAKE_ARTIFACT_CACHE=false` and
 `LAKE_CACHE_DIR` to the empty string (and `LAKE_NO_CACHE=true` to avoid remote
 prebuilt caches).
 
+## Nightly checks
+
+Run `nice -n 15 just nightly` (or `just nightly` on Windows). This takes a
+snapshot of local `main` without fetching, and only switches the dedicated
+`lean-check-nightly` worktree beside the clone's lane worktrees. It refuses
+local changes or an attached branch there. Preinstall the pinned toolchains,
+UV dependencies and compiled Lake packages locally; the checkout links its
+packages to `lean-rules/lean/.lake/packages` and never cleans that directory.
+On Windows the account must be allowed to create directory symlinks.
+
+Nightly disables both local and remote Lake artifact caching. It removes
+its own previous Lean build and runs a clean build and the axiom audit,
+followed by the slow checker/Lean crates under the Lean checkout lock. The
+remaining Rust slow tier follows, without updating gate baselines. Python's
+`slow` marker selects its nightly tier (regular runs exclude it); a checkout
+with none reports that explicitly. All five extraction comparisons run
+without the gate's cache. The Angreal integration is reported unavailable
+until the offline `just test-angreal` recipe exists on `main`.
+
+The steps run serially, with `LEAN_NUM_THREADS=1` and no exemption from the
+load governor. The UTC-dated report and `latest.md` are written beneath
+`nightly/` beside the worktrees; individual logs live under the nightly
+checkout's `target/nightly/`. A failed step makes the run exit nonzero;
+independent steps continue. The recipe does not schedule itself, push, or
+send notifications.
+
 ## Timing history
 
 Each gate appends one JSON line to
