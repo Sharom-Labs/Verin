@@ -3,11 +3,13 @@
 
 use verin_kernel::{
     BuiltinFunction, Ctx, Decorations, Error, ErrorKind, Expr, FunctionDescriptor, FunctionId,
-    FunctionProperties, Integer, PropertyValue, RegistrationError, RegistryBuilder, Truth, Value,
+    FunctionProperties, Integer, PropertyValue, RegistrationError, RegistryBuilder, SymbolOptions,
+    Truth, Value,
 };
 
 const TIME: &str = "time_limit";
 const MEMORY: &str = "memory_limit";
+const UNCOMPUTED: &str = "uncomputed";
 
 #[derive(Clone, Copy)]
 pub(crate) enum Resource {
@@ -41,12 +43,7 @@ pub fn register_incomplete_calls(builder: &mut RegistryBuilder) -> Result<(), Re
         let head = register_head(builder, resource.reason(), Some(1))?;
         builder.function_property(head, key, PropertyValue::Text(resource.reason().into()))?;
     }
-    for name in crate::declared_operations()
-        .into_iter()
-        .chain(["rational", "evaluate", "step", "save", "load"])
-    {
-        register_head(builder, &call_head(name), None)?;
-    }
+    register_head(builder, UNCOMPUTED, None)?;
     Ok(())
 }
 
@@ -69,11 +66,6 @@ fn register_head(
     })
 }
 
-fn call_head(name: &str) -> String {
-    // Operation names can contain dots, which are not expression identifiers.
-    format!("uncomputed_{}", name.replace('_', "__").replace('.', "_"))
-}
-
 pub(crate) fn interrupted_call(
     ctx: &Ctx<'_>,
     name: &str,
@@ -88,12 +80,19 @@ pub(crate) fn interrupted_call(
             )
         })
     }
-    let head = lookup(ctx, &call_head(name))?;
-    let arguments = arguments
-        .iter()
-        .map(|value| input(ctx, value))
-        .collect::<Result<Vec<_>, _>>()?;
-    let call = ctx.construct(head, &arguments)?;
+    // A held identifier distinguishes the operation without registering a
+    // new expression head for every declaration. It is never dispatched.
+    let name = format!("uncomputed_{}", name.replace('_', "__").replace('.', "_"));
+    let name = match ctx.existing_symbol(&name, &Decorations::default()) {
+        Some(symbol) => symbol,
+        None => ctx.symbol(&name, SymbolOptions::default())?,
+    };
+    let mut inputs = Vec::with_capacity(arguments.len() + 1);
+    inputs.push(name);
+    for argument in arguments {
+        inputs.push(input(ctx, argument)?);
+    }
+    let call = ctx.construct(lookup(ctx, UNCOMPUTED)?, &inputs)?;
     ctx.construct(lookup(ctx, resource.reason())?, &[call])
 }
 

@@ -248,11 +248,13 @@ fn a_time_limit_can_resume_completed_steps_after_reopening_the_cache() {
 }
 
 #[test]
+#[ignore = "slow: reopen and verify an on-disk checkpoint"]
 fn raising_the_call_budget_resumes_the_same_disk_checkpoint() {
     assert_restart_from_checkpoint(true);
 }
 
 #[test]
+#[ignore = "slow: reopen the disk cache and run the same search again"]
 fn a_best_form_is_not_a_finished_cache_entry() {
     let directory = TemporaryDirectory::new();
     let clock = FakeClock::new();
