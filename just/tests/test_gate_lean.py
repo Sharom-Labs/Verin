@@ -22,7 +22,7 @@ class LeanRequirement(unittest.TestCase):
         self.git("config", "user.name", "Gate test")
         self.git("config", "user.email", "gate-test@example.invalid")
         (root / "just").mkdir()
-        for module in ("extract_cache.py", "machine_lock.py"):
+        for module in ("extract_cache.py", "lean_environment.py", "machine_lock.py"):
             shutil.copyfile(DRIVER / module, root / "just" / module)
         self.write_driver(build_step=True)
         (root / "lean").mkdir()

@@ -1,6 +1,7 @@
 """Run a model extraction under the shared lock, with separately timed stages."""
 
 import argparse
+import os
 import subprocess
 import time
 from pathlib import Path
@@ -9,6 +10,7 @@ from tempfile import TemporaryDirectory
 from extract_cache import (
     EXTRACTIONS, ROOT, llbc_fingerprint, normalize_llbc, passed_before, record_pass,
 )
+from lean_environment import artifact_cache
 from machine_lock import machine_lock
 from toolchain import problem as toolchain_problem
 
@@ -26,13 +28,14 @@ def extract(step, flags, transform, description):
     output = ROOT / output
     cwd = ROOT / "crates" / package.removeprefix("verin-")
     (ROOT / "target").mkdir(exist_ok=True)
+    environment = artifact_cache(dict(os.environ))
     with machine_lock("extract"), TemporaryDirectory(dir=ROOT / "target") as directory:
         work = Path(directory)
         llbc = work / "model.llbc"
         charon = time.perf_counter()
         subprocess.run(
             ["charon", "cargo", "--preset=aeneas", *flags, "--dest-file", llbc],
-            cwd=cwd, check=True,
+            cwd=cwd, env=environment, check=True,
         )
         charon_seconds = time.perf_counter() - charon
         key = None
@@ -43,7 +46,8 @@ def extract(step, flags, transform, description):
                 print(f"Charon {charon_seconds:.3f}s; Aeneas skipped: LLBC unchanged since a passing check")
                 return
         aeneas = time.perf_counter()
-        subprocess.run(["aeneas", "-backend", "lean", llbc, "-dest", work], check=True)
+        subprocess.run(["aeneas", "-backend", "lean", llbc, "-dest", work],
+                       env=environment, check=True)
         compare = time.perf_counter()
         model = transform((work / "Model.lean").read_text(encoding="utf-8"))
         if args.check:
