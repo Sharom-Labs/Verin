@@ -291,16 +291,15 @@ pub(crate) fn operation(ctx: &Ctx<'_>, inputs: &[Value], output: &Value) -> Resu
         if level == Level::CedarProved {
             return Ok(level);
         }
-        let ann = quotient::annihilator(ctx, *e)?;
-        if !same_root(ctx, &ann, *e, *result)? {
-            if let (Some(a), Some(b)) = (area(ctx, *e, 128)?, area(ctx, *result, 128)?)
-                && (a.real_upper < b.real_lower
-                    || b.real_upper < a.real_lower
-                    || a.imaginary_upper < b.imaginary_lower
-                    || b.imaginary_upper < a.imaginary_lower)
-            {
-                return Err(super::refuted(*result, "different algebraic value"));
-            }
+        // Failure to obtain a proof does not refute equality. Only
+        // disjoint guaranteed enclosures do, without a winding count.
+        if let (Some(a), Some(b)) = (area(ctx, *e, 128)?, area(ctx, *result, 128)?)
+            && (a.real_upper < b.real_lower
+                || b.real_upper < a.real_lower
+                || a.imaginary_upper < b.imaginary_lower
+                || b.imaginary_upper < a.imaginary_lower)
+        {
+            return Err(super::refuted(*result, "different algebraic value"));
         }
         Ok(level)
     }

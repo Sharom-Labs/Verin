@@ -62,7 +62,11 @@ fn algebraic_examples() {
             } else {
                 EvidenceLevel::Inconclusive
             };
-            let eq_level = if linear || matches!(s, "sqrt(2)+sqrt(3)" | "sqrt(2+sqrt(2))" | "sqrt(2)*sqrt(3)+sqrt(6)") {
+            let eq_level = if linear
+                || matches!(
+                    s,
+                    "sqrt(2)+sqrt(3)" | "sqrt(2+sqrt(2))" | "sqrt(2)*sqrt(3)+sqrt(6)"
+                ) {
                 EvidenceLevel::CedarProved
             } else {
                 EvidenceLevel::Inconclusive
