@@ -620,4 +620,38 @@ theorem monomialDivide (n : Nat) (a b : M) : monomialDivideSpec n a b := by
     rw [Finsupp.add_apply, powerEntry, powerEntry, powerEntry, ex, ← el, ← er]
     exact entries i.val i.2
 
+/-- `zeros` builds the valid zero exponent vector of the requested arity. -/
+theorem monomialZeros (n : Usize) : zeroExponentsSpec n := by
+  intro m hp
+  unfold monomial.Monomial.zeros at hp
+  split at hp
+  · rename_i big
+    obtain ⟨v, hv, hp⟩ := bindOk hp
+    simp only [ok.injEq] at hp
+    subst hp
+    have lv := okOfSpec (alloc.vec.from_elem_global_spec core.clone.CloneU32 0#u32 n (by rfl)) hv
+    have big' : 7 < n.val := by simpa [monomial.INLINE] using big
+    have ev : exponents ⟨.Heap v⟩ = List.replicate n.val 0#u32 := by
+      simpa [exponents, alloc.vec.Vec.val] using lv.1
+    refine ⟨⟨by rw [ev]; simp, big'⟩, Finsupp.ext fun i => ?_⟩
+    rw [powerEntry, ev]
+    simp [entry, i.2]
+  · rename_i small
+    simp only [lift, bind_ok, ok.injEq] at hp
+    subst hp
+    have small' : n.val ≤ 7 := by
+      have : ¬ 7 < n.val := by simpa [monomial.INLINE] using small
+      omega
+    have cn : (UScalar.cast UScalarTy.U8 n).val = n.val := by
+      rw [UScalar.cast_val_eq]; exact Nat.mod_eq_of_lt (by simp; omega)
+    have ev : exponents ⟨.Inline (UScalar.cast UScalarTy.U8 n) (Array.repeat 7#usize 0#u32)⟩ =
+        List.replicate n.val 0#u32 := by
+      simp only [exponents, cn, Array.repeat_val]
+      rw [List.take_replicate]
+      congr 1
+      exact Nat.min_eq_left (by simp; omega)
+    refine ⟨⟨by rw [ev]; simp, by simp only [cn]; exact small'⟩, Finsupp.ext fun i => ?_⟩
+    rw [powerEntry, ev]
+    simp [entry, i.2]
+
 end Cedar.Verified.Poly.Multivariate
