@@ -77,27 +77,6 @@ impl InVariable {
         Ok(total)
     }
 
-    /// Whether an atom with a domain of its own (`log(y)`, not a symbol)
-    /// occurs in `e` but cancels out of its reading `read`: `e` is then
-    /// undefined where that atom is, which the reading no longer shows
-    /// (B11 in docs/design/checker-extraction.md).
-    fn cancels_atom(&self, ctx: &Ctx<'_>, e: Expr, read: &Polynomial) -> Result<bool, Error> {
-        for &atom in &Atoms::of(ctx, &[e])?.list {
-            if matches!(ctx.view(atom)?, NodeView::Symbol(_)) {
-                continue;
-            }
-            let survives = self
-                .atoms
-                .index_of(atom)
-                .and_then(|index| read.degree_in(index))
-                .is_some_and(|degree| degree > 0);
-            if !survives {
-                return Ok(true);
-            }
-        }
-        Ok(false)
-    }
-
     pub(crate) fn width(&self) -> usize {
         self.atoms.list.len()
     }
@@ -148,8 +127,7 @@ pub(crate) fn decide(
                 && guards.iter().all(|guard| claim.given.contains(guard))
                 && claim.given.iter().all(|guard| guards.contains(guard));
             match reading.polynomial(ctx, value)? {
-                Some(read) if &read == expected && !reading.cancels_atom(ctx, value, &read)? => {}
-                Some(read) if &read == expected => same = false,
+                Some(read) if &read == expected => {}
                 Some(_) => {
                     same = false;
                     definitely_wrong = true;

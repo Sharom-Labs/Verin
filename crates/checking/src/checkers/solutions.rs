@@ -17,11 +17,16 @@
 //! Completeness is the method's claim, not checked here, with one
 //! exception checked exactly: one polynomial with rational coefficients
 //! in one complex unknown, answered by one finite set, must list as many
-//! values as it has distinct roots (`deg p − deg gcd(p, p′)`); the values
-//! are distinct canonical nodes, so distinct numbers. The unevaluated
+//! values as it has distinct roots (`deg p − deg gcd(p, p′)`), and the
+//! values must be proved pairwise different (distinct nodes can be equal
+//! numbers). Whether `CedarProved` should claim completeness elsewhere is
+//! open question 2 of docs/design/checker-extraction.md. The unevaluated
 //! `solve(...)` parts claim nothing.
 
 use cedar_kernel::{BuiltinFunction, Ctx, Error, ErrorKind, EvidenceLevel, Expr, NodeView, Value};
+
+use super::compare::{Agreement, agreement};
+use super::evaluate::Evaluator;
 
 /// The certificate kind (proposed name).
 pub const SOLUTION_SET: &str = "solution_set";
@@ -238,7 +243,14 @@ fn in_condition_ideal(
     let Some(together) = checker_result(ctx.force(together))? else {
         return Ok(None);
     };
+    // Only a residual with no denominator and no guards is decided by its
+    // numerator: a denominator may vanish on the case's variety, and the
+    // residual is then undefined there (B6 in
+    // docs/design/checker-extraction.md).
     let numerator = numerator(ctx, together)?;
+    if numerator != together {
+        return Ok(None);
+    }
     let mut variables = free_symbols(ctx, numerator)?;
     for &g in &generators {
         for symbol in free_symbols(ctx, g)? {
@@ -364,7 +376,14 @@ fn count_roots(
         return Ok(EvidenceLevel::Unsupported);
     };
     if members.len() == distinct {
-        return Ok(EvidenceLevel::CedarProved);
+        // Two forms of one root (`3 + sqrt(2)` and `(1 + sqrt(2))^2 -
+        // sqrt(2)`) would pass the count with a root missing: the members
+        // must be proved pairwise different (B6).
+        return Ok(if pairwise_different(ctx, &members)? {
+            EvidenceLevel::CedarProved
+        } else {
+            EvidenceLevel::Unsupported
+        });
     }
     if !complex {
         return Ok(EvidenceLevel::Unsupported);
@@ -383,6 +402,33 @@ fn count_roots(
     ))
 }
 
+/// Whether the closed values `members` are certainly pairwise different:
+/// unequal exact values or disjoint boxes, at rising precision.
+fn pairwise_different(ctx: &Ctx<'_>, members: &[Expr]) -> Result<bool, Error> {
+    if members.len() < 2 {
+        return Ok(true);
+    }
+    let point = cedar_kernel::IdMap::default();
+    'precision: for precision in [64, 128, 256] {
+        let mut evaluator = Evaluator::new(ctx, &point, Some(precision), 0);
+        let mut values = Vec::with_capacity(members.len());
+        for &member in members {
+            values.push(evaluator.value(member)?);
+        }
+        for (i, left) in values.iter().enumerate() {
+            for right in &values[i + 1..] {
+                match agreement(left, right, precision, ctx.run())? {
+                    Agreement::Different => {}
+                    Agreement::Equal | Agreement::Consistent => return Ok(false),
+                    Agreement::Undecided => continue 'precision,
+                }
+            }
+        }
+        return Ok(true);
+    }
+    Ok(false)
+}
+
 fn worse(a: EvidenceLevel, b: EvidenceLevel) -> EvidenceLevel {
     fn rank(level: EvidenceLevel) -> u8 {
         match level {
@@ -397,11 +443,9 @@ fn worse(a: EvidenceLevel, b: EvidenceLevel) -> EvidenceLevel {
     if rank(b) > rank(a) { b } else { a }
 }
 
+/// Whether `e` is exactly zero. A guarded zero is zero only where its
+/// guards hold, so it is not (B6 in docs/design/checker-extraction.md).
 fn is_zero(ctx: &Ctx<'_>, e: Expr) -> Result<bool, Error> {
-    let e = match ctx.view(e)? {
-        NodeView::Guarded { value, .. } => value,
-        _ => e,
-    };
     Ok(matches!(ctx.view(e)?, NodeView::Integer(n) if n.is_zero()))
 }
 

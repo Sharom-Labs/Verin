@@ -479,3 +479,87 @@ fn b6_a_parametric_solution_set_missing_a_root_is_not_proved() {
         Ok(())
     });
 }
+
+#[test]
+fn b6_two_forms_of_one_root_do_not_pass_the_count() {
+    with_ctx(|ctx| {
+        let x = symbol(ctx, "x");
+        // x^2 - 6x + 7 has roots 3 ± sqrt(2); the answer lists 3 + sqrt(2)
+        // twice, the second time as (1 + sqrt(2))^2 - sqrt(2).
+        let equation = add(
+            ctx,
+            &[power(ctx, x, 2), times(ctx, int(ctx, -6), x), int(ctx, 7)],
+        );
+        let root2 = ctx.power(int(ctx, 2), fraction(ctx, 1, 2))?;
+        let first = add(ctx, &[int(ctx, 3), root2]);
+        let second = add(
+            ctx,
+            &[
+                power(ctx, add(ctx, &[int(ctx, 1), root2]), 2),
+                times(ctx, int(ctx, -1), root2),
+            ],
+        );
+        assert_ne!(first, second);
+        let members = call(ctx, "FiniteSet", &[first, second]);
+        let answer = solve_answered(ctx, equation, x, members)?;
+        assert!(not_proved(solve_level(ctx, equation, x, answer)));
+        Ok(())
+    });
+}
+
+#[test]
+fn b6_a_guarded_zero_residual_is_not_exactly_zero() {
+    with_ctx(|ctx| {
+        let x = symbol(ctx, "x");
+        let y = symbol(ctx, "y");
+        // x = 0 answered by {0 where y != 0}: at y = 0 the root is missing.
+        let guard = relation(ctx, BuiltinFunction::NotEqual, y, int(ctx, 0));
+        let Ok(guarded) = assume(ctx, int(ctx, 0), guard) else {
+            return Ok(());
+        };
+        let members = call(ctx, "FiniteSet", &[guarded]);
+        let answer = solve_answered(ctx, x, x, members)?;
+        assert!(not_proved(solve_level(ctx, x, x, answer)));
+        Ok(())
+    });
+}
+
+#[test]
+fn b6_a_residual_denominator_may_vanish_on_the_case() {
+    with_ctx(|ctx| {
+        let x = symbol(ctx, "x");
+        let a = symbol(ctx, "a");
+        let b = symbol(ctx, "b");
+        // x = 0 where a = 0, answered by {a/(a + b)}: its numerator lies in
+        // the ideal of a, but it is undefined at a = b = 0.
+        let value = times(ctx, a, ctx.power(add(ctx, &[a, b]), int(ctx, -1))?);
+        let members = call(ctx, "FiniteSet", &[value]);
+        let condition = relation(ctx, BuiltinFunction::Equal, a, int(ctx, 0));
+        let cases = ctx.construct_builtin(BuiltinFunction::Piecewise, &[members, condition])?;
+        let answer = solve_answered(ctx, x, x, cases)?;
+        assert!(not_proved(solve_level(ctx, x, x, answer)));
+        Ok(())
+    });
+}
+
+#[test]
+fn b11_a_gcd_result_only_atom_keeps_its_domain() {
+    with_ctx(|ctx| {
+        let x = symbol(ctx, "x");
+        let y = symbol(ctx, "y");
+        let log = call(ctx, "log", &[y]);
+        // gcd(x^2 - 1, x - 1) = x - 1, claimed as x - 1 + log(y)*D with D
+        // an unexpanded zero: undefined at y = 0.
+        let d = hidden_zero(ctx, x, 1);
+        let x_minus_1 = add(ctx, &[x, int(ctx, -1)]);
+        let claimed = add(ctx, &[x_minus_1, times(ctx, log, d)]);
+        let square = add(ctx, &[power(ctx, x, 2), int(ctx, -1)]);
+        assert!(not_proved(checked(
+            ctx,
+            "gcd",
+            &[Value::Expr(square), Value::Expr(x_minus_1)],
+            Value::Expr(claimed)
+        )));
+        Ok(())
+    });
+}

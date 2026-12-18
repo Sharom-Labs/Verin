@@ -144,6 +144,33 @@ impl Atoms {
         Ok(false)
     }
 
+    /// Whether an atom with a domain of its own (`log(y)`, not a symbol)
+    /// occurs in `e` but cancels out of its reading `read`: `e` is then
+    /// undefined where that atom is, which the polynomial no longer shows
+    /// (B11 in docs/design/checker-extraction.md).
+    fn cancels_atom(&self, ctx: &Ctx<'_>, e: Expr, read: &Polynomial) -> Result<bool, Error> {
+        let mut only_symbols = true;
+        for &atom in &self.list {
+            only_symbols &= matches!(ctx.view(atom)?, NodeView::Symbol(_));
+        }
+        if only_symbols {
+            return Ok(false);
+        }
+        for &atom in &Atoms::of(ctx, &[e])?.list {
+            if matches!(ctx.view(atom)?, NodeView::Symbol(_)) {
+                continue;
+            }
+            let survives = self
+                .index_of(atom)
+                .and_then(|index| read.degree_in(index))
+                .is_some_and(|degree| degree > 0);
+            if !survives {
+                return Ok(true);
+            }
+        }
+        Ok(false)
+    }
+
     /// The index of atom `e`, if it is one.
     pub(crate) fn index_of(&self, e: Expr) -> Option<usize> {
         self.index.get(&e).copied()
@@ -159,6 +186,9 @@ impl Atoms {
             return Ok(None);
         };
         if !reading.nonzero.is_empty() || denominator.is_zero() {
+            return Ok(None);
+        }
+        if self.cancels_atom(ctx, e, &reading.numerator)? {
             return Ok(None);
         }
         if denominator == Gaussian::ONE {
