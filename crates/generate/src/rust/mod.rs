@@ -175,7 +175,8 @@ fn area_file(area: Area, operations: &[&Operation]) -> String {
     }
     out.push_str("}\n");
 
-    writeln!(out, "\nimpl {trait_name} for Ctx<'_> {{").unwrap();
+    // Both receivers use exactly the same typed conversion and dispatch.
+    out.push_str("\nmacro_rules! methods { () => {\n");
     for (index, operation) in operations.iter().enumerate() {
         if index > 0 {
             out.push('\n');
@@ -207,7 +208,13 @@ fn area_file(area: Area, operations: &[&Operation]) -> String {
         }
         out.push_str("    }\n");
     }
-    out.push_str("}\n");
+    out.push_str("} }\n");
+    writeln!(out, "\nimpl {trait_name} for Ctx<'_> {{ methods!(); }}").unwrap();
+    writeln!(
+        out,
+        "impl {trait_name} for crate::Resumable<'_, '_> {{ methods!(); }}"
+    )
+    .unwrap();
 
     let lazy: Vec<&&Operation> = operations
         .iter()

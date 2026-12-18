@@ -31,7 +31,7 @@ HEAD with a note in the worktree's git directory: resolve, commit, and
 Lean: when anything under lean/ (extraction models included) differs from
 the base (the branch a landing moves, else the merge base with main), the
 gate fails unless `--lean-build` ran the Lean build and its audit. Changes
-outside lean/ need no Lean build, so those gates stay fast.
+outside lean/ need no Verin Lean build. Angreal's client test runs in every gate.
 
 An extraction check whose inputs are byte for byte those of an earlier
 passing check is skipped (see extract_cache.py). Extractions run one at a
@@ -69,6 +69,8 @@ REGENERATED = [
     ("crates/api/src/generated/", "`just generate`"),
     ("crates/python/python/verin/_operations/", "`just generate`"),
     ("crates/c/src/generated/", "`just generate`"),
+    ("crates/python/src/generated/", "`just generate`"),
+    ("crates/session/src/generated/", "`just generate`"),
     ("crates/c/include/", "`just generate`"),
     ("crates/format/src/theorems/known.rs", "`just lean-theorems`"),
     ("lean/Verin/Audit.lean", "`just lean-theorems` (imports only)"),
@@ -155,9 +157,14 @@ def steps(
             ],
             ROOT,
         ),
+        # Run both C programs against the installed ABI outside the fast tier.
+        ("test-c", ["cargo", "test", "-q", "-p", "verin-c", "--test", "c",
+                    "--", "program::", "header::", "--ignored", "--test-threads", "1"], ROOT),
         # Documentation examples (the test runner builds test targets only).
         ("doc-tests", ["cargo", "test", "-q", "--doc", "--workspace"], ROOT),
         ("test-python", [*uv, "just/python.py", "test"], ROOT),
+        ("oracle-build", ["cargo", "build", "-q", "--bin", "verin-oracle"], ROOT),
+        ("angreal", [sys.executable, "just/angreal.py", str(target_directory() / "debug")], ROOT),
     ]
     if lean_build is not None:
         listed.append(("lean-build", ["lake", "build", *LEAN_TARGETS], lean_build))

@@ -125,6 +125,11 @@ second root); `refine=True`, `allows`, and conditions beyond those listed
   `e.substitute_exact({hold(x): x})` releases one.
 - `Expression.parse(text, hold=True)` keeps a whole typed expression as written.
 
+**Status:** `hold(x)` is available directly in Python (including `repr` round
+trips), as `ctx.hold` in Rust and `verin_hold` in C, generated from one
+declaration. Parsing and `substitute_exact` can make and release individual
+holds. The general `.evaluate()` that releases all holds is not built.
+
 ## Describing a value (approved 2026-12-16)
 
 `e.describe()` describes the value as it is now: what it is, its domain and

@@ -88,7 +88,7 @@ pub trait SetsOperations {
     fn operator_is_linear(&self, operator: Expr, options: OperatorIsLinearOptions) -> Result<Truth, Error>;
 }
 
-impl SetsOperations for Ctx<'_> {
+macro_rules! methods { () => {
     fn operator_from_formula(&self, f: Expr, options: OperatorFromFormulaOptions) -> Result<Expr, Error> {
         let OperatorFromFormulaOptions { name } = options;
         let result = self.call(OPERATOR_FROM_FORMULA.resolve(self)?, &[
@@ -112,4 +112,7 @@ impl SetsOperations for Ctx<'_> {
         let result = self.call(OPERATOR_IS_LINEAR.resolve(self)?, &[Value::Expr(operator)])?;
         into_truth("operator.is_linear", result)
     }
-}
+} }
+
+impl SetsOperations for Ctx<'_> { methods!(); }
+impl SetsOperations for crate::Resumable<'_, '_> { methods!(); }

@@ -61,7 +61,7 @@ pub fn all() -> &'static [&'static OperationInfo] {
     })
 }
 
-fn by_name(name: &str) -> Option<&'static OperationInfo> {
+pub(crate) fn by_name(name: &str) -> Option<&'static OperationInfo> {
     static BY_NAME: OnceLock<HashMap<&'static str, &'static OperationInfo>> = OnceLock::new();
     BY_NAME
         .get_or_init(|| {
@@ -79,7 +79,11 @@ fn by_name(name: &str) -> Option<&'static OperationInfo> {
 /// against its declared type, with integers accepted for expressions and
 /// integer expressions for integers. An undeclared name raises
 /// `UnknownName` with suggestions.
-pub fn call(ctx: &Ctx<'_>, name: &str, arguments: &[&Value]) -> Result<Value, Error> {
+pub fn call(
+    ctx: &verin::Resumable<'_, '_>,
+    name: &str,
+    arguments: &[&Value],
+) -> Result<Value, Error> {
     let (Some(info), Some(signature)) = (by_name(name), verin::operation_signature(name)) else {
         let values: Vec<Value> = arguments.iter().map(|value| (*value).clone()).collect();
         return ctx.call_named(name, &values);

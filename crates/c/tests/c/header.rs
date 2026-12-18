@@ -5,45 +5,37 @@ use std::collections::BTreeSet;
 use std::fs;
 use std::path::Path;
 
-fn names_after(text: &str, marker: &str) -> BTreeSet<String> {
-    text.match_indices(marker)
-        .map(|(at, _)| {
-            text[at + marker.len()..]
-                .chars()
-                .take_while(|character| character.is_ascii_alphanumeric() || *character == '_')
-                .collect()
-        })
+// Check the linked ABI, including exports produced by Rust macros. This
+// also catches proposals accidentally linked into the production library.
+fn exported() -> BTreeSet<String> {
+    let libraries = super::program::build();
+    let (flags, name) = if cfg!(target_os = "macos") {
+        (vec!["-gU"], "libverin_c.dylib")
+    } else {
+        (vec!["-D", "--defined-only"], "libverin_c.so")
+    };
+    let symbols = std::process::Command::new("nm")
+        .args(flags)
+        .arg(libraries.join(name))
+        .output()
+        .unwrap();
+    assert!(
+        symbols.status.success(),
+        "{}",
+        String::from_utf8_lossy(&symbols.stderr)
+    );
+    String::from_utf8(symbols.stdout)
+        .unwrap()
+        .lines()
+        .filter_map(|line| line.split_whitespace().last())
+        .map(|name| name.trim_start_matches('_'))
+        .filter(|name| name.starts_with("verin_"))
+        .map(str::to_owned)
         .collect()
 }
 
-fn exported(directory: &Path, names: &mut BTreeSet<String>) {
-    for entry in fs::read_dir(directory).unwrap() {
-        let path = entry.unwrap().path();
-        if path.is_dir() {
-            exported(&path, names);
-        } else if path.extension().is_some_and(|extension| extension == "rs") {
-            let text = fs::read_to_string(&path).unwrap();
-            for marker in ["extern \"C\" fn ", "extern \"C\" fn $name"] {
-                names.extend(
-                    names_after(&text, marker)
-                        .into_iter()
-                        .filter(|name| name.starts_with("verin_")),
-                );
-            }
-            // The arithmetic exports are written through a macro:
-            // `verin_add, |ctx, a, b| ...`.
-            for line in text.lines() {
-                let line = line.trim();
-                if line.starts_with("verin_") && line.contains(", |ctx") {
-                    names.extend(line.split(',').next().map(str::to_owned));
-                }
-            }
-        }
-    }
-}
-
 #[test]
-#[ignore = "slow: reads the header and every source file (several milliseconds)"]
+#[ignore = "slow: links and reads the shared library"]
 fn the_header_declares_every_export_and_nothing_else() {
     let root = Path::new(env!("CARGO_MANIFEST_DIR"));
     let mut header = fs::read_to_string(root.join("include/verin.h")).unwrap();
@@ -65,8 +57,7 @@ fn the_header_declares_every_export_and_nothing_else() {
             (name.starts_with("verin_") && line.contains('(')).then(|| name.to_owned())
         })
         .collect();
-    let mut exports = BTreeSet::new();
-    exported(&root.join("src"), &mut exports);
+    let exports = exported();
     let missing: Vec<_> = exports.difference(&declared).collect();
     let extra: Vec<_> = declared.difference(&exports).collect();
     assert!(

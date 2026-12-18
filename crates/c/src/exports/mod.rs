@@ -8,6 +8,7 @@ mod expressions;
 mod library;
 mod operations;
 mod serialization;
+mod session;
 mod values;
 mod workspaces;
 
@@ -16,5 +17,6 @@ pub use expressions::*;
 pub use library::*;
 pub use operations::*;
 pub use serialization::*;
+pub use session::*;
 pub use values::*;
 pub use workspaces::*;

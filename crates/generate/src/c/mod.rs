@@ -22,7 +22,26 @@ use crate::OutputFile;
 
 /// The hand-written core of the header: everything before the generated
 /// operations.
-pub const CORE_HEADER: &str = include_str!("core.h");
+pub static CORE_HEADER: std::sync::LazyLock<String> = std::sync::LazyLock::new(|| {
+    use verin_declarations::session::{SETTINGS, Setting};
+    let mut limits = Vec::new();
+    for &(name, kind) in SETTINGS {
+        let argument = match kind {
+            Setting::Seconds => "double seconds",
+            Setting::Bytes => "uint64_t bytes",
+            _ => continue,
+        };
+        limits.push(format!(
+            "verin_status verin_context_set_{name}(verin_context* ctx, {argument});"
+        ));
+    }
+    include_str!("core.h")
+        .replace("/* generated limit setters */", &limits.join("\n"))
+        .replace(
+            "/* generated session services */",
+            crate::session::GENERATED.header.trim_end(),
+        )
+});
 
 pub fn outputs(areas: &[(Area, Vec<&Operation>)]) -> Vec<OutputFile> {
     let mut files = rust::outputs(areas);

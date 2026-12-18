@@ -292,7 +292,7 @@ pub trait SolvingOperations {
     fn solution_definedness(&self, expression: Expr, options: SolutionDefinednessOptions) -> Result<Expr, Error>;
 }
 
-impl SolvingOperations for Ctx<'_> {
+macro_rules! methods { () => {
     fn solve(&self, expression: Expr, unknowns: &[Expr], options: SolveOptions) -> Result<Expr, Error> {
         let SolveOptions { method } = options;
         let result = self.call(SOLVE.resolve(self)?, &[
@@ -365,7 +365,10 @@ impl SolvingOperations for Ctx<'_> {
         let result = self.call(SOLUTION_DEFINEDNESS.resolve(self)?, &[Value::Expr(expression)])?;
         into_expression("solution_definedness", result)
     }
-}
+} }
+
+impl SolvingOperations for Ctx<'_> { methods!(); }
+impl SolvingOperations for crate::Resumable<'_, '_> { methods!(); }
 
 impl Lazy<'_, '_> {
     /// Like [`SolvingOperations::solve`], but returns a pending value that is computed when observed.

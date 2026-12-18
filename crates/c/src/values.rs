@@ -79,8 +79,8 @@ pub fn describe(value: &Value) -> &'static str {
         Value::Text(_) => "text",
         Value::List(_) => "a list",
         Value::Certificate(_) => "a certificate",
-        Value::Nothing => "nothing",
         Value::CostFunction(_) => "an in-process callback",
+        Value::Nothing => "nothing",
     }
 }
 
