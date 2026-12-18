@@ -12,6 +12,7 @@ fn rust(operations: &[&'static verin_declarations::Operation], area: &str) -> St
 
 #[test]
 fn operations_are_methods_on_ctx_with_an_options_struct() {
+    let _test = verin_test_support::start();
     let printing = rust(&seed(), "printing");
     assert!(printing.contains("pub trait PrintingOperations {"));
     assert!(printing.contains("impl PrintingOperations for Ctx<'_> {"));
@@ -25,6 +26,7 @@ fn operations_are_methods_on_ctx_with_an_options_struct() {
 
 #[test]
 fn operations_without_options_still_take_an_options_struct() {
+    let _test = verin_test_support::start();
     let conditions = rust(&seed(), "conditions");
     assert!(conditions.contains("fn equal_to(&self, expression: Expr, other: Expr, options: EqualToOptions) -> Result<Expr, Error>"));
     assert!(conditions.contains("pub struct EqualToOptions {}"));
@@ -32,6 +34,7 @@ fn operations_without_options_still_take_an_options_struct() {
 
 #[test]
 fn calls_go_through_a_cached_operation_identifier() {
+    let _test = verin_test_support::start();
     let simplification = rust(&seed(), "simplification");
     assert!(
         simplification
@@ -47,6 +50,7 @@ fn calls_go_through_a_cached_operation_identifier() {
 
 #[test]
 fn choices_become_enums_with_their_exact_names() {
+    let _test = verin_test_support::start();
     let printing = rust(&seed(), "printing");
     assert!(printing.contains("pub enum ToTextForm {\n    Pretty,\n    Latex,\n    Code,\n}"));
     assert!(printing.contains("ToTextForm::Latex => \"latex\","));
@@ -55,6 +59,7 @@ fn choices_become_enums_with_their_exact_names() {
 
 #[test]
 fn lazy_forms_are_methods_on_lazy() {
+    let _test = verin_test_support::start();
     let simplification = rust(&seed(), "simplification");
     assert!(simplification.contains("impl Lazy<'_, '_> {"));
     assert!(simplification.contains(
@@ -69,6 +74,7 @@ fn lazy_forms_are_methods_on_lazy() {
 
 #[test]
 fn deferred_operations_return_pending_values_by_default() {
+    let _test = verin_test_support::start();
     let conditions = rust(&[&DEFERRED], "conditions");
     assert!(
         conditions
@@ -80,6 +86,7 @@ fn deferred_operations_return_pending_values_by_default() {
 
 #[test]
 fn arguments_borrow_what_is_not_copy() {
+    let _test = verin_test_support::start();
     let algebra = rust(&[&RICH], "algebra");
     assert!(algebra.contains("fn sample_rich(&self, text: &str, variables: &[Expr], flag: bool, options: SampleRichOptions) -> Result<Vec<Expr>, Error>"));
     assert!(algebra.contains("Value::Text(text.to_owned()),"));
@@ -91,6 +98,7 @@ fn arguments_borrow_what_is_not_copy() {
 
 #[test]
 fn options_are_owned_and_spell_out_their_defaults() {
+    let _test = verin_test_support::start();
     let algebra = rust(&[&RICH], "algebra");
     assert!(algebra.contains("pub method: SampleRichMethod,"));
     assert!(algebra.contains("pub names: Option<Vec<String>>,"));
@@ -103,12 +111,14 @@ fn options_are_owned_and_spell_out_their_defaults() {
 
 #[test]
 fn list_results_convert_each_item() {
+    let _test = verin_test_support::start();
     let algebra = rust(&[&RICH], "algebra");
     assert!(algebra.contains("into_list(\"sample.rich\", result)?.into_iter().map(|item| into_expression(\"sample.rich\", item)).collect()"));
 }
 
 #[test]
 fn the_module_file_lists_areas_and_their_operation_names() {
+    let _test = verin_test_support::start();
     let module = file(&generated(&seed()), "crates/api/src/generated/mod.rs").to_owned();
     assert!(module.contains("mod simplification;"));
     assert!(module.contains("pub use simplification::*;"));
@@ -120,6 +130,7 @@ fn the_module_file_lists_areas_and_their_operation_names() {
 
 #[test]
 fn each_area_lists_its_parameter_types_for_bindings() {
+    let _test = verin_test_support::start();
     let algebra = rust(&[&RICH], "algebra");
     assert!(algebra.contains(
         "crate::OperationSignature { name: \"sample.rich\", parameters: &[crate::ParameterType::Text, crate::ParameterType::List(&crate::ParameterType::Expression), crate::ParameterType::Bool"

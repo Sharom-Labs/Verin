@@ -10,6 +10,7 @@ fn arguments(list: &[&str]) -> Vec<String> {
 
 #[test]
 fn invalid_declarations_fail_without_writing() {
+    let _test = verin_test_support::start();
     let root = TemporaryRoot::new();
     let broken = verin_declarations::Operation {
         documentation: "",
@@ -27,6 +28,7 @@ fn invalid_declarations_fail_without_writing() {
 
 #[test]
 fn unknown_arguments_are_usage_errors() {
+    let _test = verin_test_support::start();
     assert_eq!(run(&arguments(&["--chek"]), &seed()), 2);
     assert_eq!(run(&arguments(&["--root"]), &seed()), 2);
 }

@@ -12,6 +12,7 @@ fn piecewise(ctx: &Ctx<'_>, arguments: &[Expr]) -> Result<Expr, Error> {
 }
 #[test]
 fn a_branch_proved_false_is_dropped_and_one_proved_true_ends_the_value() {
+    let _test = verin_test_support::start();
     with_context(|ctx| {
         let (x, truth) = (symbol(ctx, "x"), constant(ctx, BuiltinFunction::True));
         let (one, two, three) = (integer(ctx, 1), integer(ctx, 2), integer(ctx, 3));
@@ -28,6 +29,7 @@ fn a_branch_proved_false_is_dropped_and_one_proved_true_ends_the_value() {
 
 #[test]
 fn no_branch_left_is_undefined_and_odd_arguments_are_refused() {
+    let _test = verin_test_support::start();
     with_context(|ctx| {
         let (one, two) = (integer(ctx, 1), integer(ctx, 2));
         let false_ = relation(ctx, BuiltinFunction::Equal, one, two);
@@ -41,6 +43,7 @@ fn no_branch_left_is_undefined_and_odd_arguments_are_refused() {
 
 #[test]
 fn repeated_conditions_are_dropped_and_adjacent_equal_values_merge() {
+    let _test = verin_test_support::start();
     with_context(|ctx| {
         let (x, truth) = (symbol(ctx, "x"), constant(ctx, BuiltinFunction::True));
         let (one, two) = (integer(ctx, 1), integer(ctx, 2));
@@ -65,6 +68,7 @@ fn repeated_conditions_are_dropped_and_adjacent_equal_values_merge() {
 
 #[test]
 fn total_inner_piecewise_values_are_spliced_in_order() {
+    let _test = verin_test_support::start();
     with_context(|ctx| {
         let (x, y, truth) = (
             symbol(ctx, "x"),
@@ -96,6 +100,7 @@ fn total_inner_piecewise_values_are_spliced_in_order() {
 
 #[test]
 fn guards_stay_on_their_branch_unless_every_input_needs_them() {
+    let _test = verin_test_support::start();
     with_context(|ctx| {
         let (x, y, truth) = (
             symbol(ctx, "x"),
@@ -136,6 +141,7 @@ fn guards_stay_on_their_branch_unless_every_input_needs_them() {
 
 #[test]
 fn facts_decide_conditions_and_the_whole_has_what_every_branch_has() {
+    let _test = verin_test_support::start();
     with_context(|ctx| {
         let (x, truth) = (symbol(ctx, "x"), constant(ctx, BuiltinFunction::True));
         let (zero, one) = (integer(ctx, 0), integer(ctx, 1));

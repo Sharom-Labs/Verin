@@ -7,6 +7,7 @@ use crate::support::*;
 
 #[test]
 fn generation_is_deterministic() {
+    let _test = verin_test_support::start();
     // Exercise all output formats and more than one area without regenerating
     // the full declaration fixture twice.
     let operations = [&EXTRA, &RICH];
@@ -18,6 +19,7 @@ fn generation_is_deterministic() {
 
 #[test]
 fn every_file_says_it_is_generated() {
+    let _test = verin_test_support::start();
     for file in generate(&seed()).unwrap() {
         let first = file.contents.lines().next().unwrap();
         assert!(
@@ -31,6 +33,7 @@ fn every_file_says_it_is_generated() {
 
 #[test]
 fn every_file_is_in_a_generated_directory() {
+    let _test = verin_test_support::start();
     for file in generate(&seed()).unwrap() {
         assert!(
             GENERATED_DIRECTORIES
@@ -44,6 +47,7 @@ fn every_file_is_in_a_generated_directory() {
 
 #[test]
 fn files_are_split_by_area() {
+    let _test = verin_test_support::start();
     let paths: BTreeSet<String> = generate(&seed())
         .unwrap()
         .into_iter()
@@ -85,6 +89,7 @@ fn files_are_split_by_area() {
 
 #[test]
 fn adding_an_operation_rewrites_only_its_own_area() {
+    let _test = verin_test_support::start();
     // One declaration per populated area is enough to exercise isolation.
     let seed = seed();
     let mut operations: Vec<_> = [
@@ -128,6 +133,7 @@ fn adding_an_operation_rewrites_only_its_own_area() {
 
 #[test]
 fn invalid_declarations_are_reported_not_generated() {
+    let _test = verin_test_support::start();
     let broken = Operation {
         documentation: "",
         ..EXTRA
@@ -139,6 +145,7 @@ fn invalid_declarations_are_reported_not_generated() {
 
 #[test]
 fn names_that_ctx_already_has_are_rejected() {
+    let _test = verin_test_support::start();
     for name in ["force", "power", "lazy"] {
         let problems = generate(&[&Operation { name, ..EXTRA }]).unwrap_err();
         assert!(
@@ -150,6 +157,7 @@ fn names_that_ctx_already_has_are_rejected() {
 
 #[test]
 fn generated_rust_type_names_must_not_collide() {
+    let _test = verin_test_support::start();
     // `print` with a choice parameter `form_options` would generate
     // `PrintFormOptions`, the options struct of `print_form`.
     const PRINT: Operation = Operation {
@@ -178,6 +186,7 @@ fn generated_rust_type_names_must_not_collide() {
 
 #[test]
 fn choice_results_are_not_supported_yet() {
+    let _test = verin_test_support::start();
     let operation = Operation {
         result: Type::Choice(&["yes"]),
         lazy: LazyForm::No,

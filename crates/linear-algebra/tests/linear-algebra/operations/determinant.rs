@@ -114,6 +114,7 @@ fn large_determinants_are_identical_on_any_number_of_threads() {
 /// (A kernel contract, kept here until the kernel's worker contexts land.)
 #[test]
 fn contexts_can_be_shared_with_workers() {
+    let _test = verin_test_support::start();
     fn shareable<T: Send + Sync>() {}
     shareable::<Ctx<'static>>();
     shareable::<Workspace>();

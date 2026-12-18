@@ -18,6 +18,7 @@ fn times(ctx: &Ctx<'_>, factors: &[Expr]) -> Expr {
 
 #[test]
 fn negative_rational_bases_split_off_a_power_of_minus_one() {
+    let _test = verin_test_support::start();
     with_context(|ctx| {
         let i = minus_one_power(ctx, 1, 2);
         let minus_four = integer(ctx, -4);
@@ -64,6 +65,7 @@ fn negative_rational_bases_split_off_a_power_of_minus_one() {
 
 #[test]
 fn nonpositive_bases_by_facts_split_too() {
+    let _test = verin_test_support::start();
     with_context(|ctx| {
         let i = minus_one_power(ctx, 1, 2);
         // -√2 - 3 is a negative real by facts.
@@ -98,6 +100,7 @@ fn nonpositive_bases_by_facts_split_too() {
 
 #[test]
 fn towers_over_reduced_powers_of_minus_one_multiply() {
+    let _test = verin_test_support::start();
     with_context(|ctx| {
         let i = minus_one_power(ctx, 1, 2);
         assert_eq!(power(ctx, i, 1, 2), minus_one_power(ctx, 1, 4));

@@ -6,6 +6,7 @@ use crate::support::{expired_run, run};
 
 #[test]
 fn small_limits() {
+    let _test = verin_test_support::start();
     let run = run();
     assert!(primes_up_to(0, &run).unwrap().is_empty());
     assert!(primes_up_to(1, &run).unwrap().is_empty());
@@ -20,6 +21,7 @@ fn small_limits() {
 
 #[test]
 fn agrees_with_the_primality_test() {
+    let _test = verin_test_support::start();
     let primes = primes_up_to(3_000, &run()).unwrap();
     let expected: Vec<u64> = (0..=3_000).filter(|&n| is_prime_u64(n)).collect();
     assert_eq!(primes, expected);
@@ -34,5 +36,6 @@ fn prime_count_to_one_million() {
 
 #[test]
 fn stops_when_the_run_expires() {
+    let _test = verin_test_support::start();
     assert!(primes_up_to(1_000_000, &expired_run()).is_err());
 }

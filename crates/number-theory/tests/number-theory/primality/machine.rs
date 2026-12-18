@@ -39,6 +39,7 @@ const HARD_COMPOSITES: [u64; 14] = [
 
 #[test]
 fn small_values() {
+    let _test = verin_test_support::start();
     let primes: Vec<u64> = (0..60).filter(|&n| is_prime_u64(n)).collect();
     assert_eq!(
         primes,
@@ -50,6 +51,7 @@ fn small_values() {
 
 #[test]
 fn primes_near_the_top() {
+    let _test = verin_test_support::start();
     for prime in PRIMES_BELOW_2_64 {
         assert!(is_prime_u64(prime), "{prime}");
     }
@@ -62,6 +64,7 @@ fn primes_near_the_top() {
 
 #[test]
 fn hard_composites() {
+    let _test = verin_test_support::start();
     for n in HARD_COMPOSITES {
         assert!(!is_prime_u64(n), "{n}");
     }
@@ -84,6 +87,7 @@ fn is_prime_by_trial_division(n: u64) -> bool {
 
 #[test]
 fn agrees_with_trial_division_below_two_thousand() {
+    let _test = verin_test_support::start();
     for n in 0..2_000 {
         assert_eq!(is_prime_u64(n), is_prime_by_trial_division(n), "{n}");
     }

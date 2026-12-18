@@ -7,6 +7,7 @@ use crate::support::{CASES, Generator, expired_run, integer, run};
 
 #[test]
 fn known_values() {
+    let _test = verin_test_support::start();
     assert_eq!(gcd_u64(0, 0), 0);
     assert_eq!(gcd_u64(12, 18), 6);
     assert_eq!(gcd_u64(u64::MAX, 0), u64::MAX);
@@ -23,6 +24,7 @@ fn known_values() {
 
 #[test]
 fn bezout_identity_on_machine_words() {
+    let _test = verin_test_support::start();
     let mut generator = Generator::new(10);
     for _ in 0..CASES * 4 {
         let a = generator.sized_u64();
@@ -40,6 +42,7 @@ fn bezout_identity_on_machine_words() {
 
 #[test]
 fn bezout_identity_on_integers() {
+    let _test = verin_test_support::start();
     let mut generator = Generator::new(11);
     let run = run();
     for _ in 0..CASES {
@@ -58,6 +61,7 @@ fn bezout_identity_on_integers() {
 
 #[test]
 fn stops_when_the_run_expires() {
+    let _test = verin_test_support::start();
     let a = integer(1 << 100).add(&Integer::ONE);
     assert!(extended_gcd(&a, &integer(3 << 90), &expired_run()).is_err());
 }

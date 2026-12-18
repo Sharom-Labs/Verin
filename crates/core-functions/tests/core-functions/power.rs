@@ -2,6 +2,7 @@ use super::*;
 
 #[test]
 fn zero_and_unit_bases() {
+    let _test = verin_test_support::start();
     with_context(|ctx| {
         let zero = integer(ctx, 0);
         let one = integer(ctx, 1);
@@ -27,6 +28,7 @@ fn zero_and_unit_bases() {
 
 #[test]
 fn principal_square_root_needs_a_nonnegative_base() {
+    let _test = verin_test_support::start();
     with_context(|ctx| {
         let x = symbol(ctx, "x");
         let two = integer(ctx, 2);
@@ -54,6 +56,7 @@ fn principal_square_root_needs_a_nonnegative_base() {
 
 #[test]
 fn integer_outer_power_distributes_but_square_root_does_not() {
+    let _test = verin_test_support::start();
     with_context(|ctx| {
         let x = symbol(ctx, "x");
         let y = symbol(ctx, "y");
@@ -75,6 +78,7 @@ fn integer_outer_power_distributes_but_square_root_does_not() {
 
 #[test]
 fn real_alone_is_insufficient_but_a_real_square_is_nonnegative() {
+    let _test = verin_test_support::start();
     // A registered real-valued function supplies the domain without a sets crate.
     let mut builder = RegistryBuilder::new();
     verin_core_functions::register(&mut builder).unwrap();

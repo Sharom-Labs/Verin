@@ -19,3 +19,4 @@ workspace = true
 
 [dev-dependencies]
 verin-execution.workspace = true
+verin-test-support.workspace = true

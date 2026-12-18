@@ -10,6 +10,7 @@ use crate::support::{Generator, LARGE_PRIME, hash_of, modulus, polynomial};
 
 #[test]
 fn normal_form_reduces_and_drops_trailing_zeros() {
+    let _test = verin_test_support::start();
     let seven = modulus(7);
     let p = ModularPolynomial::new(seven, vec![8, 14, 21]);
     assert_eq!(p, ModularPolynomial::new(seven, vec![1]));
@@ -27,6 +28,7 @@ fn normal_form_reduces_and_drops_trailing_zeros() {
 
 #[test]
 fn integer_images_and_symmetric_lifts() {
+    let _test = verin_test_support::start();
     let seven = modulus(7);
     let p = polynomial(&[-1, 3, -10]);
     let image = ModularPolynomial::from_integer_polynomial(&p, seven);

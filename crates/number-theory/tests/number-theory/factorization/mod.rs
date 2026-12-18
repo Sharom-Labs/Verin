@@ -8,6 +8,7 @@ use crate::support::{CASES, Generator, MANY_CASES, run};
 
 #[test]
 fn known_factorizations() {
+    let _test = verin_test_support::start();
     let run = run();
     assert_eq!(factor_u64(1, &run).unwrap().factors(), []);
     assert_eq!(factor_u64(2, &run).unwrap().factors(), [(2, 1)]);
@@ -48,6 +49,7 @@ fn known_factorizations() {
 
 #[test]
 fn random_factorizations_check() {
+    let _test = verin_test_support::start();
     let run = run();
     let mut generator = Generator::new(70);
     for _ in 0..CASES {
@@ -61,6 +63,7 @@ fn random_factorizations_check() {
 
 #[test]
 fn check_rejects_wrong_factorizations() {
+    let _test = verin_test_support::start();
     let run = run();
     let good = factor_u64(360, &run).unwrap();
     assert!(good.check());

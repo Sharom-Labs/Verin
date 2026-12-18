@@ -33,6 +33,7 @@ fn random(generator: &mut Generator, count: usize) -> Gaussian {
 
 #[test]
 fn common_gaussian_factors() {
+    let _test = verin_test_support::start();
     // x^2 + 1 = (x + i)(x - i).
     let a = gaussian(1, "x^2 + 1", "0");
     let b = gaussian(1, "x", "-1");
@@ -48,6 +49,7 @@ fn common_gaussian_factors() {
 
 #[test]
 fn integer_inputs_agree_with_the_integer_gcd() {
+    let _test = verin_test_support::start();
     let a = gaussian(2, "x^2 - y^2", "0");
     let b = gaussian(2, "x^2 + 2*x*y + y^2", "0");
     assert_eq!(assert_gcd(&a, &b), gaussian(2, "x + y", "0"));
@@ -55,6 +57,7 @@ fn integer_inputs_agree_with_the_integer_gcd() {
 
 #[test]
 fn zeros() {
+    let _test = verin_test_support::start();
     let zero = Gaussian::zero(1, MonomialOrder::Lexicographic);
     let a = gaussian(1, "-x", "1");
     assert_eq!(assert_gcd(&zero, &a), gaussian(1, "x", "-1"));
@@ -64,6 +67,7 @@ fn zeros() {
 
 #[test]
 fn products_with_a_common_factor() {
+    let _test = verin_test_support::start();
     common_factor_cases(1, 2);
 }
 
@@ -103,6 +107,7 @@ fn the_benchmark_shape() {
 
 #[test]
 fn interrupted_runs_stop() {
+    let _test = verin_test_support::start();
     let a = gaussian(1, "x^2 + 1", "0");
     let b = gaussian(1, "x", "-1");
     assert!(a.gcd(&b, &expired_run()).is_err());

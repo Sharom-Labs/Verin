@@ -14,6 +14,7 @@ use crate::support::{hash_of, integer, polynomial};
 
 #[test]
 fn normal_form_drops_trailing_zeros() {
+    let _test = verin_test_support::start();
     let padded = IntegerPolynomial::new(vec![integer(1), integer(2), Integer::ZERO, Integer::ZERO]);
     let plain = polynomial(&[1, 2]);
     assert_eq!(padded, plain);
@@ -31,6 +32,7 @@ fn normal_form_drops_trailing_zeros() {
 
 #[test]
 fn accessors() {
+    let _test = verin_test_support::start();
     let p = polynomial(&[3, 0, -5]);
     assert_eq!(p.coefficient(0), integer(3));
     assert_eq!(p.coefficient(2), integer(-5));

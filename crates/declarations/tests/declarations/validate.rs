@@ -40,11 +40,13 @@ fn assert_rejected(operation: Operation, fragment: &str) {
 
 #[test]
 fn a_valid_declaration_has_no_problems() {
+    let _test = verin_test_support::start();
     assert_eq!(problems(VALID), Vec::<String>::new());
 }
 
 #[test]
 fn names_are_unique() {
+    let _test = verin_test_support::start();
     let problems = validate(&[&VALID, &VALID]);
     assert_eq!(problems.len(), 1);
     assert_eq!(problems[0].operation, "sample");
@@ -53,6 +55,7 @@ fn names_are_unique() {
 
 #[test]
 fn names_are_snake_case_words_with_optional_dotted_prefixes() {
+    let _test = verin_test_support::start();
     assert!(
         problems(Operation {
             name: "lean.install",
@@ -85,6 +88,7 @@ fn names_are_snake_case_words_with_optional_dotted_prefixes() {
 
 #[test]
 fn names_are_not_reserved_words() {
+    let _test = verin_test_support::start();
     assert_rejected(
         Operation {
             name: "type",
@@ -103,6 +107,7 @@ fn names_are_not_reserved_words() {
 
 #[test]
 fn documentation_is_one_line_ending_with_a_period() {
+    let _test = verin_test_support::start();
     assert_rejected(
         Operation {
             documentation: "",
@@ -128,6 +133,7 @@ fn documentation_is_one_line_ending_with_a_period() {
 
 #[test]
 fn every_answer_is_checkable_or_says_why_not() {
+    let _test = verin_test_support::start();
     let unexplained = Operation {
         claim: Claim::None { reason: "" },
         certificate: Certification::None {
@@ -145,6 +151,7 @@ fn every_answer_is_checkable_or_says_why_not() {
 
 #[test]
 fn an_operation_without_a_claim_has_no_certificate() {
+    let _test = verin_test_support::start();
     let operation = Operation {
         claim: Claim::None {
             reason: "Nothing to claim.",
@@ -156,6 +163,7 @@ fn an_operation_without_a_claim_has_no_certificate() {
 
 #[test]
 fn required_parameters_come_before_options() {
+    let _test = verin_test_support::start();
     const PARAMETERS: &[Parameter] = &[
         Parameter::keyword("flag", Type::Bool, DefaultValue::Bool(false), "A flag."),
         Parameter::required("expression", Type::Expression, "The input."),
@@ -172,6 +180,7 @@ fn required_parameters_come_before_options() {
 
 #[test]
 fn parameters_are_unique_snake_case_and_not_reserved() {
+    let _test = verin_test_support::start();
     const PARAMETERS: &[Parameter] = &[
         Parameter::required("expression", Type::Expression, "The input."),
         Parameter::required("expression", Type::Expression, "The input again."),
@@ -201,6 +210,7 @@ fn parameters_are_unique_snake_case_and_not_reserved() {
 
 #[test]
 fn defaults_fit_their_parameter() {
+    let _test = verin_test_support::start();
     const PARAMETERS: &[Parameter] = &[
         Parameter::required("expression", Type::Expression, "The input."),
         Parameter::option(
@@ -221,6 +231,7 @@ fn defaults_fit_their_parameter() {
 
 #[test]
 fn choices_are_unique_snake_case_names() {
+    let _test = verin_test_support::start();
     const PARAMETERS: &[Parameter] = &[
         Parameter::required("expression", Type::Expression, "The input."),
         Parameter::option(
@@ -248,6 +259,7 @@ fn choices_are_unique_snake_case_names() {
 
 #[test]
 fn methods_are_called_on_an_expression() {
+    let _test = verin_test_support::start();
     const PARAMETERS: &[Parameter] = &[Parameter::required("text", Type::Text, "Some text.")];
     assert_rejected(
         Operation {
@@ -268,6 +280,7 @@ fn methods_are_called_on_an_expression() {
 
 #[test]
 fn static_methods_live_on_expression_classes() {
+    let _test = verin_test_support::start();
     assert_rejected(
         Operation {
             style: CallStyle::Static { on: Type::Text },
@@ -279,6 +292,7 @@ fn static_methods_live_on_expression_classes() {
 
 #[test]
 fn only_expression_results_have_lazy_forms() {
+    let _test = verin_test_support::start();
     assert_rejected(
         Operation {
             result: Type::Text,
@@ -299,6 +313,7 @@ fn only_expression_results_have_lazy_forms() {
 
 #[test]
 fn nothing_is_only_a_result() {
+    let _test = verin_test_support::start();
     const PARAMETERS: &[Parameter] = &[
         Parameter::required("expression", Type::Expression, "The input."),
         Parameter::required("nothing", Type::Nothing, "Nothing."),
@@ -323,6 +338,7 @@ fn nothing_is_only_a_result() {
 
 #[test]
 fn nested_optionals_are_rejected() {
+    let _test = verin_test_support::start();
     let result = Type::Optional(&Type::Optional(&Type::Expression));
     assert_rejected(
         Operation {
@@ -337,6 +353,7 @@ fn nested_optionals_are_rejected() {
 
 #[test]
 fn a_required_keyword_parameter_needs_no_default() {
+    let _test = verin_test_support::start();
     const PARAMETERS: &[Parameter] = &[
         Parameter::required("expression", Type::Expression, "The input."),
         Parameter::required_keyword("becomes", Type::Expression, "The replacement."),
@@ -352,6 +369,7 @@ fn a_required_keyword_parameter_needs_no_default() {
 
 #[test]
 fn cacheable_operations_return_something() {
+    let _test = verin_test_support::start();
     assert_rejected(
         Operation {
             result: Type::Nothing,

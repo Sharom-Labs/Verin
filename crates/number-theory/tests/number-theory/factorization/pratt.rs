@@ -6,6 +6,7 @@ use crate::support::{CASES, Generator, run};
 
 #[test]
 fn certificates_exist_exactly_for_primes() {
+    let _test = verin_test_support::start();
     let run = run();
     for n in 0..200 {
         let certificate = PrattCertificate::new(n, &run).unwrap();
@@ -19,6 +20,7 @@ fn certificates_exist_exactly_for_primes() {
 
 #[test]
 fn large_primes_certify() {
+    let _test = verin_test_support::start();
     let run = run();
     for prime in [18_446_744_073_709_551_557, (1 << 61) - 1, 1_000_003] {
         let certificate = PrattCertificate::new(prime, &run).unwrap().unwrap();
@@ -34,6 +36,7 @@ fn large_primes_certify() {
 
 #[test]
 fn random_primes_certify() {
+    let _test = verin_test_support::start();
     let run = run();
     let mut generator = Generator::new(80);
     let mut found = 0;
@@ -48,6 +51,7 @@ fn random_primes_certify() {
 
 #[test]
 fn check_rejects_wrong_certificates() {
+    let _test = verin_test_support::start();
     let two = PrattCertificate::from_parts(2, 1, vec![]);
     let three = PrattCertificate::from_parts(3, 2, vec![two.clone()]);
     assert!(two.check() && three.check());

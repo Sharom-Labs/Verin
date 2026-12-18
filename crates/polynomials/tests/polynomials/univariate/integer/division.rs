@@ -7,6 +7,7 @@ use crate::support::{CASES, Generator, polynomial, run};
 
 #[test]
 fn product_divided_by_a_factor_is_the_other_factor() {
+    let _test = verin_test_support::start();
     let run = run();
     let mut generator = Generator::new(110);
     for _ in 0..CASES {
@@ -22,6 +23,7 @@ fn product_divided_by_a_factor_is_the_other_factor() {
 
 #[test]
 fn division_identity_for_monic_divisors() {
+    let _test = verin_test_support::start();
     let run = run();
     let mut generator = Generator::new(111);
     for _ in 0..CASES {
@@ -43,6 +45,7 @@ fn division_identity_for_monic_divisors() {
 
 #[test]
 fn pseudo_division_identity() {
+    let _test = verin_test_support::start();
     let run = run();
     let mut generator = Generator::new(112);
     for _ in 0..CASES {
@@ -67,6 +70,7 @@ fn pseudo_division_identity() {
 
 #[test]
 fn inexact_and_zero_divisions_are_errors() {
+    let _test = verin_test_support::start();
     let run = run();
     let x_squared_plus_one = polynomial(&[1, 0, 1]);
     let two_x = polynomial(&[0, 2]);

@@ -11,5 +11,8 @@ test = false
 
 [dependencies]
 
+[dev-dependencies]
+verin-test-support.workspace = true
+
 [lints]
 workspace = true

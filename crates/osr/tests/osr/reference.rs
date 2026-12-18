@@ -35,6 +35,7 @@ fn run(rules: &RuleSet, domain: Domain, input: &str) -> (String, Vec<String>) {
 
 #[test]
 fn the_power_rule_applies_where_its_condition_is_decided_true() {
+    let _test = verin_test_support::start();
     let rules = rules();
     let (result, trace) = run(
         &rules,
@@ -59,12 +60,14 @@ fn the_power_rule_applies_where_its_condition_is_decided_true() {
 
 #[test]
 fn independence_is_checked_against_the_bound_variable() {
+    let _test = verin_test_support::start();
     let input = "calculus1#int(fns1#lambda[$t](arith1#power($t,$t)))";
     assert_eq!(run(&rules(), Domain::Real, input).1, Vec::<String>::new());
 }
 
 #[test]
 fn refuted_and_conditional_field_rules_are_not_eligible() {
+    let _test = verin_test_support::start();
     let rules = rules();
     let complex = Selection {
         domain: Domain::Complex,
@@ -80,6 +83,7 @@ fn refuted_and_conditional_field_rules_are_not_eligible() {
 
 #[test]
 fn rewriting_is_outermost_leftmost_and_syntactic() {
+    let _test = verin_test_support::start();
     let rules = rules();
     let input = "arith1#times(arith1#plus(arith1#power(transc1#sin($a),2),arith1#power(transc1#cos($a),2)),arith1#plus(arith1#power(transc1#sin($b),2),arith1#power(transc1#cos($b),2)))";
     let (result, trace) = run(&rules, Domain::Real, input);
@@ -92,6 +96,7 @@ fn rewriting_is_outermost_leftmost_and_syntactic() {
 
 #[test]
 fn conditions_decide_closed_rational_arithmetic_only() {
+    let _test = verin_test_support::start();
     let decide = |text: &str| conditions::decide(&term(text));
     assert_eq!(decide("relation1#neq(3,-1)"), Some(true));
     assert_eq!(
