@@ -4,6 +4,8 @@ import json
 from pathlib import Path
 import subprocess
 import sys
+import time
+from argparse import Namespace
 from tempfile import TemporaryDirectory
 import unittest
 from unittest.mock import patch
@@ -11,6 +13,7 @@ from unittest.mock import patch
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 import extract_cache as cache
 import extract_model as model
+import gate
 
 
 class ExtractionCache(unittest.TestCase):
@@ -28,7 +31,7 @@ class ExtractionCache(unittest.TestCase):
                       for name in ('charon', 'charon-driver', 'aeneas')}
         self.enterContext(patch.object(cache, 'ROOT', self.root))
         self.enterContext(patch.object(model, 'ROOT', self.root))
-        self.enterContext(patch.object(cache.shutil, 'which', side_effect=self.tools.get))
+        self.enterContext(patch.object(cache.shutil, 'which', side_effect=lambda name, **_: self.tools.get(name)))
         self.enterContext(patch('machine_lock._lock_path',
                                 side_effect=lambda name: self.root / f'{name}.lock'))
         self.commands = []
@@ -88,6 +91,51 @@ class ExtractionCache(unittest.TestCase):
         self.source.write_text('2', encoding='utf-8')
         self.check(['charon', 'aeneas'])
         self.check(['charon'])
+
+    def test_lockfile_only_change_rechecks_charon_but_reuses_aeneas_pass(self):
+        lockfile = self.put('Cargo.lock', '# first resolution\n')
+        source = str(self.source.relative_to(self.root)).encode()
+        listing = subprocess.CompletedProcess([], 0, stdout=source + b"\0")
+
+        def source_key():
+            with (patch.object(cache, '_run', return_value=str(self.root / 'toolchain')),
+                  patch.object(cache.Fingerprints, '_graph'),
+                  patch.object(cache.Fingerprints, '_crate_directories', return_value=[self.source.parent]),
+                  patch.object(cache.subprocess, 'run', return_value=listing)):
+                return cache.Fingerprints({}).of(self.step)
+
+        old = source_key()
+        self.assertIsNotNone(old)
+        cache.record_pass(self.common, self.step, old)
+        self.check(['charon', 'aeneas'])
+        lockfile.write_text('# second resolution\n', encoding='utf-8')
+        new = source_key()
+        self.assertIsNotNone(new)
+        self.assertFalse(cache.passed_before(self.common, self.step, new))
+        self.check(['charon'])
+
+    def test_gate_reuses_aeneas_pass_when_source_key_is_unavailable(self):
+        self.check(['charon', 'aeneas'])
+        self.commands.clear()
+
+        def run(command, **kwargs):
+            if command[0] == self.step:
+                with patch.object(sys, 'argv', command):
+                    model.extract(self.step, (), lambda text: text, 'test extraction')
+                return subprocess.CompletedProcess(command, 0, stdout='')
+            return self.run_tool(command, **kwargs)
+
+        args = Namespace(jobs=2, lean_build=None, restart_baselines=False,
+                         no_skip=False, detail=False)
+        with (patch.object(gate, 'steps', return_value=[(self.step, [self.step, '--check'], self.root)]),
+              patch.object(gate, 'common_directory', return_value=self.common),
+              patch.object(gate, 'git', return_value='head'),
+              patch.object(gate, 'append_history'),
+              patch.object(cache.Fingerprints, '__init__', return_value=None),
+              patch.object(cache.Fingerprints, 'of', return_value=None),
+              patch.object(gate.subprocess, 'run', side_effect=run)):
+            self.assertEqual(gate.gate_steps(args, [], time.perf_counter(), [], None), 0)
+        self.assertEqual(self.commands, ['charon'])
 
     def test_tool_and_model_changes_invalidate_a_pass(self):
         self.check(['charon', 'aeneas'])

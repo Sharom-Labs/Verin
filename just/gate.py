@@ -440,7 +440,8 @@ def gate_steps(
                 print(f"  {name} ... skipped: inputs unchanged since a passing check ({seconds(elapsed)})")
                 recorded.append({"name": name, "seconds": round(elapsed, 2), "ok": True, "skipped": True})
                 continue
-        if fingerprint is not None:
+            # The LLBC stage can prove a hit even if source fingerprinting
+            # was unavailable (for example, offline Cargo metadata failed).
             command = [*command, "--gate-cache", str(common)]
         if name in EXTRACTIONS and held_elsewhere("extract"):
             print(f"  {name}: another extraction holds the machine lock; waiting for it")
@@ -455,12 +456,14 @@ def gate_steps(
                 record_pass(common, name, fingerprint)
         elapsed = time.perf_counter() - begun
         detail = ""
+        record = {"name": name, "seconds": round(elapsed, 2), "ok": result.returncode == 0}
         if name in EXTRACTIONS and result.returncode == 0:
             timings = result.stdout.rstrip().splitlines()[-1:]
             if timings and timings[0].startswith("Charon "):
+                record["detail"] = timings[0]
                 detail = f" ({timings[0]})"
         print(f" {seconds(elapsed)}{detail}" + ("" if result.returncode == 0 else "  FAILED"), flush=True)
-        recorded.append({"name": name, "seconds": round(elapsed, 2), "ok": result.returncode == 0})
+        recorded.append(record)
         if result.returncode != 0:
             failed, output = name, result.stdout
             break
