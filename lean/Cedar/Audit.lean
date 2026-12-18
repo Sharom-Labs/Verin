@@ -266,6 +266,7 @@ import all Cedar.Verified.Poly.Examples
 import all Cedar.Verified.Poly.Horner
 import all Cedar.Verified.Poly.IntegerSum
 import all Cedar.Verified.Poly.Invariant
+import all Cedar.Verified.Poly.Leading
 import all Cedar.Verified.Poly.Loops
 import all Cedar.Verified.Poly.Merge
 import all Cedar.Verified.Poly.ModProduct
