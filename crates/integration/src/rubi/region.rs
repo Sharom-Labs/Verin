@@ -64,7 +64,56 @@ pub(crate) fn conditions(
             }
         }
     }
+    if domain == Domain::Real && incompatible_square_bounds(ctx, &kept)? {
+        return Ok(None);
+    }
     Ok(Some(kept))
+}
+
+/// Refuse an empty real region when one guard puts `u` outside the open
+/// unit interval and another requires `1 - u² > 0` (for example, an
+/// inverse hyperbolic cosine paired with a reciprocal square root).
+pub(super) fn incompatible_square_bounds(ctx: &Ctx<'_>, guards: &[Expr]) -> Result<bool, Error> {
+    if guards.len() < 2 {
+        return Ok(false);
+    }
+    let one = ctx.integer(Integer::ONE)?;
+    let minus_one = ctx.integer(Integer::from_i64(-1))?;
+    for &condition in guards {
+        let NodeView::Call {
+            function,
+            arguments: &[left, right],
+        } = ctx.view(condition)?
+        else {
+            continue;
+        };
+        let (greater, lesser) = if function == BuiltinFunction::Greater.id()
+            || function == BuiltinFunction::GreaterOrEqual.id()
+        {
+            (left, right)
+        } else if function == BuiltinFunction::Less.id()
+            || function == BuiltinFunction::LessOrEqual.id()
+        {
+            (right, left)
+        } else {
+            continue;
+        };
+        let u = if lesser == one {
+            greater
+        } else if greater == minus_one {
+            lesser
+        } else {
+            continue;
+        };
+        let square = ctx.power(u, ctx.integer(Integer::from_i64(2))?)?;
+        let difference = ctx.add(one, ctx.multiply(minus_one, square)?)?;
+        let zero = ctx.integer(Integer::ZERO)?;
+        let positive = ctx.construct_builtin(BuiltinFunction::Greater, &[difference, zero])?;
+        if guards.contains(&positive) {
+            return Ok(true);
+        }
+    }
+    Ok(false)
 }
 
 fn collect(

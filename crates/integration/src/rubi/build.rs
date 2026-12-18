@@ -66,6 +66,9 @@ impl TermBuilder<'_, '_, '_> {
                 let builtin = |f: BuiltinFunction| ctx.construct_builtin(f, &built).map(Some);
                 match (head.cd.as_str(), head.name.as_str(), built.as_slice()) {
                     ("arith1", "plus", [a, b]) => Some(ctx.add(*a, *b)?),
+                    ("arith1", "minus", [a, b]) => {
+                        Some(ctx.add(*a, ctx.multiply(self.integer(-1)?, *b)?)?)
+                    }
                     ("arith1", "times", [a, b]) => Some(ctx.multiply(*a, *b)?),
                     ("arith1", "power", [a, b]) => Some(ctx.power(*a, *b)?),
                     ("arith1", "root", [a, _]) if arguments[1] == Term::Integer(2) => {

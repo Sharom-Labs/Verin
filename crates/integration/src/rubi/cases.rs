@@ -30,13 +30,11 @@ use crate::operation::DEEPEST_CASE;
 type Branches = Vec<(Expr, Expr)>;
 
 impl Rubi<'_, '_, '_> {
-    /// `u` when the undecided `condition` is `u ≠ 0` with `u` free of the
-    /// variable (a condition the integral can split on).
-    pub(super) fn nonzero(&self, condition: Expr) -> Result<Option<Expr>, Error> {
+    /// `u` when `condition` is `u ≠ 0` with `u` free of the variable.
+    /// Strip a nonzero numeric coefficient so that e.g. `b ≠ 0` and
+    /// `2b ≠ 0` describe the same premise.
+    pub(super) fn nonzero_parameter(&self, condition: Expr) -> Result<Option<Expr>, Error> {
         let ctx = self.ctx();
-        if self.splits.get() >= DEEPEST_CASE {
-            return Ok(None);
-        }
         let NodeView::Call {
             function,
             arguments: &[left, right],
@@ -57,6 +55,21 @@ impl Rubi<'_, '_, '_> {
         };
         if self.mentions_variable(difference)? {
             return Ok(None);
+        }
+        if let NodeView::Call {
+            function,
+            arguments,
+        } = ctx.view(difference)?
+            && function == BuiltinFunction::Multiply.id()
+            && let [first, rest @ ..] = arguments
+            && matches!(
+                ctx.view(*first)?,
+                NodeView::Integer(_) | NodeView::Rational(_)
+            )
+        {
+            return ctx
+                .construct_builtin(BuiltinFunction::Multiply, rest)
+                .map(Some);
         }
         Ok(Some(difference))
     }
@@ -147,7 +160,11 @@ impl Rubi<'_, '_, '_> {
             Err(error) => return Err(error),
         };
         self.splits.set(self.splits.get() + 1);
+        // A replacement can change a premise (e.g. p ≠ 0 to 0 ≠ 0).
+        // Do not carry the old assumptions into this coordinate.
+        let previous = self.nonzero.take();
         let found = self.anything(special, depth + 1);
+        self.nonzero.replace(previous);
         self.splits.set(self.splits.get() - 1);
         match found? {
             Some(value) => Ok(Some(value)),

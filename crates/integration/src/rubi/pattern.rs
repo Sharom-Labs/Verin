@@ -181,6 +181,10 @@ pub(crate) fn compile(term: &Term, bound: &str, variables: &[String]) -> Option<
                 .collect::<Option<_>>()?;
             match (head.cd.as_str(), head.name.as_str(), compiled.as_slice()) {
                 ("arith1", "plus", _) => sum(compiled)?,
+                ("arith1", "minus", [a, b]) => sum(vec![
+                    a.clone(),
+                    product(vec![Pattern::Number(Number::integer(-1)), b.clone()])?,
+                ])?,
                 ("arith1", "times", _) => product(compiled)?,
                 ("arith1", "power", [base, exponent]) => power(base.clone(), exponent.clone())?,
                 ("arith1", "root", [radicand, Pattern::Number(n)]) if *n == Number::integer(2) => {
