@@ -204,8 +204,12 @@ stating the result's own claim, generated from its certificate
 proofs used by the generated theorem. These are not extra trusted checks.
 The same runner and axiom policy apply. The theorems for `gcd`, Gröbner bases,
 rational limits and root isolation state the inputs as Cedar's polynomial
-reading (`checkers/polynomial/reading.rs`) normalizes them, not as the
-claimed expressions, so for those labels that reading is trusted too. For non-expression results (lists
+reading normalizes them, not as the claimed expressions. The core reading
+rules and constant-radical reduction are extracted and proved in
+[Stage 3b](checker-extraction.md#stage-3b-as-built-strict-polynomial-reading),
+conditional on the polynomial algebra laws. The kernel-to-tree adapter,
+polynomial implementation and binding to the replay data are still trusted.
+For non-expression results (lists
 and booleans), pass the recorded operation step's certificate to
 `lean_certify`. A refused translation or rejected theorem cannot upgrade
 the original evidence.

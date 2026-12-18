@@ -744,6 +744,35 @@ Parallelism summary: stage 0 runs alone. Stage 1 runs alone. Then 2a ∥ 2b, the
 `poly-contract-proofs` lane's open contracts (multivariate `add`, single-term
 multiplication, and the division loop trace) are on the critical path for 3a.
 
+### Stage 3b as built: strict polynomial reading
+
+`core/reading.rs` reads the Stage 2b tree into a numerator, a denominator,
+and a tree of nonzero obligations. The native checker uses this same Rust
+core; `just extract-checking` links its Lean translation to the Stage 1
+arithmetic and Stage 2b evaluator. `Cedar.Verified.Checking.Reading.reading_spec`
+proves that a successful read preserves both value and domain for arbitrary
+partial atoms. The atom-definedness condition is separate: an atom can
+cancel out of the polynomial without becoming defined. Raising to zero
+keeps the base's domain; a reciprocal of an identically zero polynomial
+is declined. Nonzero obligations and denominators are nonzero *as
+polynomials*, not necessarily at every point.
+
+`Cedar.Verified.Checking.Reading.radical_spec` proves that the extracted
+constant-radical reduction preserves the expanded polynomial's value under
+`r^d = a`; the principal complex power satisfies this relation for positive
+`d`, even on the branch cut. The adapter still selects the atom and supplies
+the coefficient expansion. The trigonometric and hyperbolic reductions are
+not part of this theorem.
+
+The contracts are parameterized by polynomial evaluation and the returning
+operations in `AlgebraSpec` and `ShiftSpec`. Until Stage 3a discharges these
+laws for the runtime representation, polynomial arithmetic, coefficient
+extraction, cross products and comparison of zero sets remain trusted.
+The kernel adapter is still trusted to lower handles, bind literal and atom
+indices, and pass the right guards and domain checks. Stage 4a's Euler
+adapter shares the fraction operations but not the tree-level proof. This
+stage changes neither evidence levels nor the meaning of `lean_certified`.
+
 ### Stage 2b as built: exact evaluation of closed claims
 
 `just extract-checking` extracts `core/closed.rs` together with Stage 1
