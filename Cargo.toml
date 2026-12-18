@@ -41,8 +41,8 @@ verin-test-support = { path = "crates/test-support" }
 verin-units = { path = "crates/units" }
 
 # Every crate inherits these with `[lints] workspace = true`, except
-# `verin-test-counters`: the single audited unsafe exception (dev-only; see
-# its Cargo.toml).
+# `verin-test-counters` (dev-only) and the macOS RSS probe in
+# `verin-execution`; both have local audited unsafe boundaries.
 [workspace.lints.rust]
 unsafe_code = "forbid"
 

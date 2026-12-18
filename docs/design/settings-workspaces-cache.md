@@ -17,7 +17,7 @@ Approved 2026-12-16.
 
 ## Limits
 
-- `memory_limit` limits the whole process, sampled at the points where
+- `memory_limit` limits the whole process’s current resident memory (Linux and macOS), sampled at the points where
   cancellation is checked.
 - `memory_limit_engine` limits memory the engine allocates and tracks itself.
 - Hitting a limit raises an error that says which limit was hit and what was

@@ -41,7 +41,31 @@ pub(crate) const OPERATIONS: &[OperationInfo] = &[
         name: c"convert_units",
         parameters: &[
             ParameterInfo { name: c"expression", kind: c"expression", default: None },
-            ParameterInfo { name: c"target", kind: c"expression", default: None },
+            ParameterInfo { name: c"target", kind: c"unit_target", default: None },
+        ],
+        result: c"expression",
+    },
+    OperationInfo {
+        name: c"as_kind",
+        parameters: &[
+            ParameterInfo { name: c"expression", kind: c"expression", default: None },
+            ParameterInfo { name: c"kind", kind: c"quantity_kind", default: None },
+        ],
+        result: c"expression",
+    },
+    OperationInfo {
+        name: c"temperature_at",
+        parameters: &[
+            ParameterInfo { name: c"scale", kind: c"offset_scale", default: None },
+            ParameterInfo { name: c"value", kind: c"expression", default: None },
+        ],
+        result: c"expression",
+    },
+    OperationInfo {
+        name: c"temperature_difference",
+        parameters: &[
+            ParameterInfo { name: c"scale", kind: c"offset_scale", default: None },
+            ParameterInfo { name: c"value", kind: c"expression", default: None },
         ],
         result: c"expression",
     },
@@ -237,7 +261,7 @@ unsafe fn convert_units_options(ctx: &Ctx<'_>, options: *const verin_convert_uni
     Ok(ConvertUnitsOptions::default())
 }
 
-/// Returns the quantity as an exact coefficient times `target`, within SI; converting across kinds that share a dimension (Hz and Bq, Hz and rad/s) raises.
+/// Converts exactly within SI, accepting an explicit unit, a coherent system target, or Celsius for display; incompatible dimensions and kinds raise.
 ///
 /// # Safety
 ///
@@ -246,7 +270,7 @@ unsafe fn convert_units_options(ctx: &Ctx<'_>, options: *const verin_convert_uni
 pub unsafe extern "C" fn verin_convert_units(
     ctx: *const Context,
     expression: u64,
-    target: u64,
+    target: *const Value,
     options: *const verin_convert_units_options,
     result: *mut u64,
 ) -> Status {
@@ -254,9 +278,174 @@ pub unsafe extern "C" fn verin_convert_units(
     unsafe {
         calls::expression(ctx, result, |ctx| {
             let expression = Expr::from_bits(expression);
-            let target = Expr::from_bits(target);
+            let target = required_from::<Value>(ctx, raw::object(target), "target")?;
             let options = convert_units_options(ctx, options)?;
             ctx.convert_units(expression, target, options)
+        })
+    }
+}
+
+/// Options for `as_kind`. Start from `verin_as_kind_options_init`.
+#[repr(C)]
+pub struct verin_as_kind_options {
+    /// The struct's size, set by the init function.
+    pub size: usize,
+}
+
+/// Fills `options` with the declared defaults.
+///
+/// # Safety
+///
+/// `options` is null or valid for one write of `verin_as_kind_options`.
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn verin_as_kind_options_init(options: *mut verin_as_kind_options) {
+    let defaults = verin_as_kind_options {
+        size: size_of::<verin_as_kind_options>(),
+    };
+    // SAFETY: `options` is null or writable, as the header's contract requires.
+    unsafe { raw::clear(options, defaults) }
+}
+
+/// `verin_as_kind_options` (null for the defaults) as the typed API's options.
+///
+/// # Safety
+///
+/// `options` is null or an initialized `verin_as_kind_options` of at least its `size` bytes.
+unsafe fn as_kind_options(ctx: &Ctx<'_>, options: *const verin_as_kind_options) -> Result<AsKindOptions, Error> {
+    let _ = (ctx, options);
+    Ok(AsKindOptions::default())
+}
+
+/// States the kind of a quantity of matching dimension whose kind is not already known, without changing its value.
+///
+/// # Safety
+///
+/// The header's contract: `ctx` is null or a live context used by this thread only; pointer arguments are null or valid for their documented use.
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn verin_as_kind(
+    ctx: *const Context,
+    expression: u64,
+    kind: u64,
+    options: *const verin_as_kind_options,
+    result: *mut u64,
+) -> Status {
+    // SAFETY: every pointer is null or valid for its documented use, as the header's contract requires of the caller.
+    unsafe {
+        calls::expression(ctx, result, |ctx| {
+            let expression = Expr::from_bits(expression);
+            let kind = Expr::from_bits(kind);
+            let options = as_kind_options(ctx, options)?;
+            ctx.as_kind(expression, kind, options)
+        })
+    }
+}
+
+/// Options for `temperature_at`. Start from `verin_temperature_at_options_init`.
+#[repr(C)]
+pub struct verin_temperature_at_options {
+    /// The struct's size, set by the init function.
+    pub size: usize,
+}
+
+/// Fills `options` with the declared defaults.
+///
+/// # Safety
+///
+/// `options` is null or valid for one write of `verin_temperature_at_options`.
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn verin_temperature_at_options_init(options: *mut verin_temperature_at_options) {
+    let defaults = verin_temperature_at_options {
+        size: size_of::<verin_temperature_at_options>(),
+    };
+    // SAFETY: `options` is null or writable, as the header's contract requires.
+    unsafe { raw::clear(options, defaults) }
+}
+
+/// `verin_temperature_at_options` (null for the defaults) as the typed API's options.
+///
+/// # Safety
+///
+/// `options` is null or an initialized `verin_temperature_at_options` of at least its `size` bytes.
+unsafe fn temperature_at_options(ctx: &Ctx<'_>, options: *const verin_temperature_at_options) -> Result<TemperatureAtOptions, Error> {
+    let _ = (ctx, options);
+    Ok(TemperatureAtOptions::default())
+}
+
+/// Constructs an absolute temperature in kelvin.
+///
+/// # Safety
+///
+/// The header's contract: `ctx` is null or a live context used by this thread only; pointer arguments are null or valid for their documented use.
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn verin_temperature_at(
+    ctx: *const Context,
+    scale: u64,
+    value: u64,
+    options: *const verin_temperature_at_options,
+    result: *mut u64,
+) -> Status {
+    // SAFETY: every pointer is null or valid for its documented use, as the header's contract requires of the caller.
+    unsafe {
+        calls::expression(ctx, result, |ctx| {
+            let scale = Expr::from_bits(scale);
+            let value = Expr::from_bits(value);
+            let options = temperature_at_options(ctx, options)?;
+            ctx.temperature_at(scale, value, options)
+        })
+    }
+}
+
+/// Options for `temperature_difference`. Start from `verin_temperature_difference_options_init`.
+#[repr(C)]
+pub struct verin_temperature_difference_options {
+    /// The struct's size, set by the init function.
+    pub size: usize,
+}
+
+/// Fills `options` with the declared defaults.
+///
+/// # Safety
+///
+/// `options` is null or valid for one write of `verin_temperature_difference_options`.
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn verin_temperature_difference_options_init(options: *mut verin_temperature_difference_options) {
+    let defaults = verin_temperature_difference_options {
+        size: size_of::<verin_temperature_difference_options>(),
+    };
+    // SAFETY: `options` is null or writable, as the header's contract requires.
+    unsafe { raw::clear(options, defaults) }
+}
+
+/// `verin_temperature_difference_options` (null for the defaults) as the typed API's options.
+///
+/// # Safety
+///
+/// `options` is null or an initialized `verin_temperature_difference_options` of at least its `size` bytes.
+unsafe fn temperature_difference_options(ctx: &Ctx<'_>, options: *const verin_temperature_difference_options) -> Result<TemperatureDifferenceOptions, Error> {
+    let _ = (ctx, options);
+    Ok(TemperatureDifferenceOptions::default())
+}
+
+/// Constructs a temperature difference in kelvin.
+///
+/// # Safety
+///
+/// The header's contract: `ctx` is null or a live context used by this thread only; pointer arguments are null or valid for their documented use.
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn verin_temperature_difference(
+    ctx: *const Context,
+    scale: u64,
+    value: u64,
+    options: *const verin_temperature_difference_options,
+    result: *mut u64,
+) -> Status {
+    // SAFETY: every pointer is null or valid for its documented use, as the header's contract requires of the caller.
+    unsafe {
+        calls::expression(ctx, result, |ctx| {
+            let scale = Expr::from_bits(scale);
+            let value = Expr::from_bits(value);
+            let options = temperature_difference_options(ctx, options)?;
+            ctx.temperature_difference(scale, value, options)
         })
     }
 }

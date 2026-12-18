@@ -124,7 +124,7 @@ def environment(jobs: int) -> dict[str, str]:
 
 def steps(
     jobs: int, lean_build: Path | None, report: Path, onto: str | None = None,
-    restart: bool = False,
+    restart: bool = False, foundation_base: str | None = None,
 ) -> list[tuple[str, list[str], Path]]:
     """Cheap checks first, so a stale file fails in seconds, not after the build.
     `onto` is the branch a landing moves: the test runner updates baselines as
@@ -133,6 +133,7 @@ def steps(
     baselines = ["--baselines", "restart" if restart else "rolling"] if onto == "main" else []
     listed = [
         ("fmt", ["cargo", "fmt", "--all", "--check"], ROOT),
+        ("foundation-freeze", [*uv, "just/foundation_freeze.py", foundation_base or lean_base(None)], ROOT),
         ("lean-theorems", [*uv, "just/lean_theorems.py", "--check"], ROOT),
         ("generate", ["cargo", "run", "-q", "-p", "verin-generate", "--", "--check"], ROOT),
         ("extract-cache-tests", [*uv, "python", "-m", "unittest", "discover", "-s", "just/tests"], ROOT),
@@ -529,7 +530,8 @@ def gate_steps(
     onto = landing["branch"] if landing else None
     lean_lock = contextlib.ExitStack()
     for name, command, directory in [] if failed else steps(
-        arguments.jobs, arguments.lean_build, report, onto, arguments.restart_baselines
+        arguments.jobs, arguments.lean_build, report, onto, arguments.restart_baselines,
+        landing["before"] if landing else None,
     ):
         fingerprint = None
         begun = time.perf_counter()

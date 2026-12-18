@@ -11,5 +11,14 @@ test = false
 
 [dependencies]
 
-[lints]
-workspace = true
+[target.'cfg(target_os = "macos")'.dependencies]
+libc = "0.2"
+
+# Deny unsafe code throughout execution except for the audited Darwin RSS call.
+[lints.rust]
+unsafe_code = "deny"
+unsafe_op_in_unsafe_fn = "forbid"
+
+[lints.clippy]
+undocumented_unsafe_blocks = "deny"
+multiple_unsafe_ops_per_block = "deny"

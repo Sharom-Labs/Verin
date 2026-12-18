@@ -45,6 +45,7 @@ pub(crate) enum Kind {
     SetExpression,
     Matrix,
     Solution,
+    OffsetScale,
 }
 
 /// Every number.
@@ -96,6 +97,10 @@ pub(crate) struct Matrix {}
 /// a set of solutions (its accessors are set from Python).
 #[pyclass(module = "verin", name = "Solution", extends = Expression, frozen)]
 pub(crate) struct Solution {}
+
+/// Affine scale; its methods are generated from the units declarations.
+#[pyclass(module = "verin", name = "_OffsetScale", extends = Expression, frozen)]
+pub(crate) struct OffsetScale {}
 
 /// A result handle with its class, decided inside the engine call.
 pub(crate) struct Described {
@@ -158,6 +163,7 @@ pub(crate) fn wrap(
         Kind::SetExpression => any(Py::new(py, base.add_subclass(SetExpression {}))),
         Kind::Matrix => any(Py::new(py, base.add_subclass(Matrix {}))),
         Kind::Solution => any(Py::new(py, base.add_subclass(Solution {}))),
+        Kind::OffsetScale => any(Py::new(py, base.add_subclass(OffsetScale {}))),
     }
 }
 
@@ -175,6 +181,7 @@ pub(crate) fn kind_of(ctx: &Ctx<'_>, e: Expr) -> Result<Kind, Error> {
 #[inline]
 fn class_of(ctx: &Ctx<'_>, e: Expr, node: NodeKind) -> Result<Kind, Error> {
     Ok(match node {
+        NodeKind::Call(function) if Some(function) == unit_function() => unit_kind(ctx, e)?,
         NodeKind::Call(function) => call_kind(function),
         NodeKind::Integer => Kind::Integer,
         NodeKind::Rational => Kind::Rational,
@@ -196,6 +203,20 @@ fn symbol_kind(ctx: &Ctx<'_>, e: Expr) -> Result<Kind, Error> {
     Ok(match ctx.node_kind(set)? {
         NodeKind::Call(function) if Some(function) == function_space() => Kind::Function,
         _ => Kind::Symbol,
+    })
+}
+
+fn unit_function() -> Option<FunctionId> {
+    static ID: OnceLock<Option<FunctionId>> = OnceLock::new();
+    *ID.get_or_init(|| verin::registry().function("Unit"))
+}
+
+#[cold]
+fn unit_kind(ctx: &Ctx<'_>, e: Expr) -> Result<Kind, Error> {
+    Ok(if verin_units::is_offset_scale(ctx, e)? {
+        Kind::OffsetScale
+    } else {
+        Kind::Expression
     })
 }
 

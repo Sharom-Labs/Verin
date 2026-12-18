@@ -93,6 +93,12 @@ pub trait IntoValue {
     fn into_value(self) -> Value;
 }
 
+impl FromValue for Value {
+    fn from_value(_: &Ctx<'_>, value: &Value, _: &str) -> Result<Self, Error> {
+        Ok(value.clone())
+    }
+}
+
 impl FromValue for Expr {
     fn from_value(ctx: &Ctx<'_>, value: &Value, parameter: &str) -> Result<Expr, Error> {
         match value {

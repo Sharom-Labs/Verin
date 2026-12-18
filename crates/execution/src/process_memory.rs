@@ -2,14 +2,9 @@ use std::sync::Arc;
 use std::sync::atomic::{AtomicU64, Ordering};
 use std::time::Instant;
 
-/// The process's resident memory in bytes, if this platform can report it
-/// without `unsafe` code or outside crates.
-///
-/// - Linux: read from `/proc/self/status` (`VmRSS`).
-/// - macOS and others: `None`. The resident size is only available through
-///   `task_info` (a foreign call, so `unsafe`) or by spawning `ps`, which is
-///   far too slow for a checkpoint. Until one of those is approved,
-///   `memory_limit` is not enforced there; `memory_limit_engine` still is.
+/// The process's current resident memory in bytes, where available.
+/// Linux reads `VmRSS`; macOS asks the kernel for its own task information.
+/// Other platforms, or a failed sample, return `None`.
 pub fn process_resident_memory() -> Option<u64> {
     resident_memory_for_platform()
 }
@@ -26,7 +21,35 @@ fn resident_memory_for_platform() -> Option<u64> {
     None
 }
 
-#[cfg(not(target_os = "linux"))]
+#[cfg(target_os = "macos")]
+#[allow(unsafe_code, reason = "proc_pidinfo is the Darwin API for current RSS")]
+fn resident_memory_for_platform() -> Option<u64> {
+    use std::mem::{MaybeUninit, size_of};
+
+    let mut info = MaybeUninit::<libc::proc_taskinfo>::uninit();
+    let size = i32::try_from(size_of::<libc::proc_taskinfo>()).ok()?;
+    let pid = i32::try_from(std::process::id()).ok()?;
+    // SAFETY: The flavor uses exactly a proc_taskinfo buffer; its pointer is
+    // aligned, writable for `size` bytes, and valid for this synchronous call.
+    let written = unsafe {
+        libc::proc_pidinfo(
+            pid,
+            libc::PROC_PIDTASKINFO,
+            0,
+            info.as_mut_ptr().cast(),
+            size,
+        )
+    };
+    if written != size {
+        return None;
+    }
+    // SAFETY: A complete successful PROC_PIDTASKINFO reply initialized all
+    // fields of this C struct. Short replies are rejected above.
+    let info = unsafe { info.assume_init() };
+    Some(info.pti_resident_size)
+}
+
+#[cfg(not(any(target_os = "linux", target_os = "macos")))]
 fn resident_memory_for_platform() -> Option<u64> {
     None
 }

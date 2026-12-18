@@ -46,6 +46,10 @@ pub(crate) fn all_standard(ctx: &Ctx<'_>, unknowns: &[Expr]) -> Result<bool, Err
 /// The condition that `value` lies in `unknown`'s domain (`true` for the
 /// complex numbers: every value built is a finite complex number).
 pub(crate) fn membership(ctx: &Ctx<'_>, value: Expr, unknown: Expr) -> Result<Expr, Error> {
+    if let Some(condition) = verin_rewriting::unit_hooks::solution_membership(ctx, value, unknown)?
+    {
+        return Ok(condition);
+    }
     let set = match of(ctx, unknown)? {
         Domain::Complexes => return build::truth(ctx, true),
         Domain::Reals => build::call(ctx, "Reals", &[])?,
