@@ -1302,9 +1302,36 @@ excludes the cut, so a matching cut guard on the answer is justified.
 This does not extend to a composite or a real path along the cut.
 
 Both operations and their bound certificates use these checks. The
-`taylor_at_points` fallback (including higher orders, matrices, `log|u|`,
+`taylor_at_points` fallback (including higher orders, guarded matrices, `log|u|`,
 and unsupported powers) can refute but cannot award `cedar_proved`.
-Jacobians remain separate. This does not change `lean_certified`.
+This does not change `lean_certified`.
+
+### First matrix derivatives and Jacobians
+
+The same extracted `core/derivative.rs` now checks an entire rectangular
+`Grid`. `derivatives::exact_grid` lowers unguarded entries in row-major
+order. For a Jacobian the source must be a vector, either orientation;
+row `i` uses function `i` and column `j` varies the `j`th declared symbol.
+For the derivative of a matrix the source has the same shape and every
+entry varies the same symbol. Each cell has its own coordinates, with
+that symbol at slot one. No engine derivative is used to check a cell.
+
+`Derivative/Grid.lean` proves `grid_sound`: success requires precisely
+rows times columns entries, each correct. Checked multiplication and
+countdown reject overflow, missing and extra entries. `cut_free` discharges
+only trees with no slit obligation. `Presents` is the decoder contract:
+at a source point the selected slot denotes the requested coordinate, the
+input represents the appropriate slice wherever defined, and a value of
+the encoded answer represents the corresponding result entry. It does not
+assume any answer is defined. `jacobian_sound` gives every partial along
+`Function.update x j z`; `matrix_derivative_sound` gives `HasDerivAt` of
+the whole matrix-valued map in the product norm. Neither needs to infer a
+total derivative from mere existence of partials.
+
+The proof path accepts 1–128 cells (a recursion bound). A guard on the
+matrix, a logarithmic slit, an applied variable, or any unsupported cell
+leaves the entire claim to the numerical fallback. A mismatched rectangle
+fails. Both the operation checker and bound certificate use this path.
 
 ### Stage 6 as built: series and limit jets
 

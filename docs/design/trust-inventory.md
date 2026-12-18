@@ -11,7 +11,7 @@ Run `git grep -nE 'CedarProved|LeanCertified' -- 'crates/*/src/*.rs'` and
 `git grep -nE 'checker_if_registered|\.checker\(' -- 'crates/*/src/*.rs'`.
 Follow `crates/checking/src/checkers/mod.rs::ALL` through both fields of
 `Checks`, plus the separate `rewrite_chain` branch and `units/src/certify.rs`.
-Trace `check_at_points` and `check_property` **back to their closures**;
+The tables cover 46 operations and 37 kinds. Trace `check_at_points` and `check_property` **back to their closures**;
 searching for a level in an operation's own file misses almost all matrices.
 Check producer `certificates.rs` files against `certificate/claims.rs`,
 `recording/trace.rs::certificate` and `claim_is_bound`. Finally follow
@@ -85,7 +85,11 @@ boundary below is part of **each** row using it, including certificate rows.
   `core/derivative::{check,primitive}` (`derivative_sound`, `direct_log_sound`,
   `antiderivative_sound`). Trust E0, `Coordinates::source`, differentiation
   slot 1, chain slots, `slit_guard`, `discharge`, positivity and real/complex
-  facts. No engine differentiator. **J**: U `series/exact::header`,
+  facts. No engine differentiator. **G** extends T with U `rows`,
+  `exact_grid` and `euler/derivative::partial`, trusting row-major source
+  and answer slots and column-variable assignment (`Presents`). P `grid_sound`
+  checks count and each partial including `cut_free`; `jacobian_sound` and
+  `matrix_derivative_sound` give the analytic results. **J**: U `series/exact::header`,
   `Path::read`, `chart::{series,scaled}`, local-variable changes, side,
   exponents, logs, coefficient and truncation decoding; P `jet::check`
   (`series_sound`, `series_path_sound`, `both_sides_sound`). Native sparse
@@ -150,8 +154,8 @@ boundary below is part of **each** row using it, including certificate rows.
 | `reduce` | U B `check_reduce` | deterministic divisor order and recomputation | I rational; U/S modular |
 | `is_in_ideal` | U `check_through_certificate` | B; recorded zero remainder encodes membership | I; `ideal_membership` |
 | `is_zero_dimensional` | U `check_through_certificate` | B; leading monomial criterion outside claim | I; records **basis only** |
-| `derivative` | `derivatives::check_derivative_claim`, P T | first scalar only; matrix flattening, `with` guards, Taylor fallback | C first polynomial; N higher/matrix |
-| `jacobian` | U `check_jacobian_claim`, T sampler | row-major functions, column variables, guards, entry pairing | N even for polynomials on baseline |
+| `derivative` | `derivatives::check_derivative_claim`, P T/G `matrix_derivative_sound` | same variable per entry, `with` guards on fallback | C first scalar or unguarded polynomial matrix; N higher |
+| `jacobian` | P `check_jacobian_claim`, G `jacobian_sound` | row-major functions, column variables, guards, entry pairing | C unguarded polynomial/trig; N guarded |
 | `integrate` | `antiderivative::check`, P T | U `avoids_identically_zero_poles`, `same_rational_function` rejection only | C polynomial primitive; N/I wider; `antiderivative` |
 | `series_expansion` | `series::check_claim`, P J | `read`, `mentions`, guards, S | C supported local jets; N symbolic fallback |
 | `limit` | `limits::check`, P J `limit_sound`, `limit_pole_sound` | `rational::{leading,check}`, `jets::{finite,pole}`, `closed::finite_jet`, sign, parity, outcome and side matching, U reflexive unevaluated problem | C rational/poles; N/I Taylor fallback |
@@ -202,8 +206,8 @@ producer payload, not a hand-made equation with a different kind tag.
 | `groebner_basis` | U B `check_groebner_payload` | R `basis::claim`, `basis`, `trace`, pair reduction, cofactor identities | I; L supported ℚ bases |
 | `polynomial_reduction` | U B `check_reduction_payload` | R `basis::claim`, quotient multiply-back and reducedness, not a deterministic algorithm theorem | I; L supported divisions |
 | `ideal_membership` | U B `check_membership_payload` | R `basis::claim`, basis plus normal remainder, not an independent Boolean field | I; L supported ideals |
-| `derivative` | P T `check_derivative_payload`, `derivative_sound` | order bound and variable decoding | C first scalar; N higher |
-| `jacobian` | U T `check_jacobian_payload` | variable list and dimensions | N on baseline |
+| `derivative` | P T `check_derivative_payload`, `derivative_sound` | order bound and variable decoding | C scalar or matrix first; N higher |
+| `jacobian` | P G `check_jacobian_payload`, `jacobian_sound` | variable tuple and dimensions | C polynomial; N slit |
 | `antiderivative` | P T `check_antiderivative_payload`, `antiderivative_sound` | canonical first three fields; R `rubi::{read,compose,step_proof,claim}`, rule environments and branch coverage | C simple; L covered Rubi proofs |
 | `not_elementary` | U `obstruction::check` | rebuild polynomial expressions, `construct_builtin`, `same_rational_function`, Wronskians, square-free test and Liouville case split | I even for exp(−x²) |
 | `series_expansion` | P J `check_series_payload`, `series_path_sound` | internal statement check; R `series::{read,split,proof,claim}` | C local jet; L supported paths |
@@ -248,8 +252,9 @@ producer payload, not a hand-made equation with a different kind tag.
    matters to L because `covers_claim` relies on C. This is the separate
    factor-structure lane, not covered by `expand_sound`.
 
-Outside the assigned factor and OSR work, the broadest everyday gap is
+Outside the assigned factor and OSR work, the broadest everyday gap was
 first differentiation of vectors and matrices: even a polynomial Jacobian
-has no exact path. It shares a scalar calculus with ordinary `derivative`
-and needs no new user witness. This takes priority over the specialized
-Gröbner and complex-rectangle paths, which already have per-claim replay.
+had no exact path. The [grid checker](checker-extraction.md#first-matrix-derivatives-and-jacobians)
+now covers these inputs without a new user witness. This took priority over
+specialized Gröbner and complex-rectangle paths, which already have per-claim
+replay.
