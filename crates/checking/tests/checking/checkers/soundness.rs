@@ -689,3 +689,31 @@ fn an_empty_answer_to_a_solvable_system_is_not_accepted() {
         Ok(())
     });
 }
+
+#[test]
+fn a_zero_radius_box_in_a_limit_is_still_numerical() {
+    with_ctx(|ctx| {
+        let x = symbol(ctx, "x");
+        let zero = int(ctx, 0);
+        let one = int(ctx, 1);
+        let limit = |expression| {
+            checked(
+                ctx,
+                "limit",
+                &[
+                    Value::Expr(expression),
+                    Value::Expr(x),
+                    Value::Expr(zero),
+                    Value::Text("both".into()),
+                ],
+                Value::Expr(one),
+            )
+        };
+        assert_eq!(
+            limit(call(ctx, "exp", &[x]))?,
+            EvidenceLevel::NumericallyChecked
+        );
+        assert_eq!(limit(ctx.add(one, x)?)?, EvidenceLevel::CedarProved);
+        Ok(())
+    });
+}

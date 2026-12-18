@@ -4,6 +4,7 @@ mod support;
 
 mod certificate;
 mod checkers;
+mod closed;
 mod cost;
 mod format;
 mod gaussian;
