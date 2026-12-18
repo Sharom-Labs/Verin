@@ -219,8 +219,21 @@ macro "cedar_osr_open_guard" : tactic => `(tactic|
   | (apply Cedar.OSRReplay.eventuallyNe <;> first | fun_prop | cedar_osr_conditions)
   | (apply Filter.Eventually.of_forall; intro v; cedar_osr_conditions))
 
+/-- Prove the real branch of `log (cosh _)` without unifying unrelated
+    neighbourhood predicates through `Eventually`. -/
+elab "cedar_osr_cosh_region" : tactic => withMainContext do
+  let target ← getMainTarget
+  let #[_, .lam _ _ body _, _] := target.getAppArgs
+    | throwError "not a cosh region"
+  unless target.isAppOfArity ``Filter.Eventually 3 && body.isAppOfArity ``And 2 &&
+      ((body.getArg! 1).getAppArgs.back?.any (·.isAppOfArity ``Real.cosh 1)) do
+    throwError "not a cosh region"
+  evalTactic (← `(tactic| exact Filter.Eventually.of_forall
+    (fun _ => ⟨(Real.cosh_pos _).ne', Real.cosh_pos _⟩)))
+
 macro "cedar_osr_region " h:ident : tactic => `(tactic|
   first
+  | cedar_osr_cosh_region
   | assumption
   | (apply Filter.Eventually.of_forall
      intro v
