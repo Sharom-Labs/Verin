@@ -18,13 +18,13 @@ private theorem bindOk {α β : Type} {x : Result α} {k : α → Result β} {y 
 
 /-- Partial correctness of the integer product: whenever it returns a value,
 that value is a valid integer equal to the product. -/
-def zProductPartial (run : Exec) : Prop :=
+@[expose] def zProductPartial (run : Exec) : Prop :=
   ∀ x y z, valid x → valid y →
     cedar_arithmetic.integer.arithmetic.Integer.multiply x y run = ok (.Ok z) →
     valid z ∧ value z = value x * value y
 
 /-- Partial correctness of the rational product. -/
-def qProductPartial (run : Exec) : Prop :=
+@[expose] def qProductPartial (run : Exec) : Prop :=
   ∀ x y z, Normal x → Normal y →
     cedar_arithmetic.rational.Rational.multiply x y run = ok (.Ok z) →
     Normal z ∧ ratValue z = ratValue x * ratValue y
