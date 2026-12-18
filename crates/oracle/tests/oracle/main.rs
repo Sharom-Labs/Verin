@@ -49,7 +49,18 @@ impl Client {
     }
 
     fn receive(&self) -> Value {
-        let line = self.output.recv_timeout(WAIT).expect("one prompt response");
+        self.receive_within(WAIT)
+    }
+
+    fn receive_within(&self, deadline: Duration) -> Value {
+        let line = self
+            .output
+            .recv_timeout(deadline)
+            .expect("one prompt response");
+        assert!(
+            line.len() < 1 << 20,
+            "oracle response exceeded the client frame limit"
+        );
         assert!(
             line.starts_with('{'),
             "stdout must start with a JSON object: {line:?}"
@@ -244,9 +255,22 @@ fn malformed_payload_and_frame_are_error_values() {
     client.close();
 
     let mut client = Client::spawn(&[]);
-    let wrong = client.exchange(json!({"protocol":"angreal/999", "type":"hello", "id":"wrong"}));
+    client.send(b"{\"protocol\":\"angreal/999\",\"type\":\"hello\",\"id\":\"wrong\"}\n");
+    let wrong = client.receive();
     assert_eq!(wrong["type"], "hello_result");
+    assert_eq!(wrong["id"], "");
     assert_eq!(wrong["error"]["code"], "invalid_input");
+    client.close();
+
+    let mut client = Client::spawn(&[]);
+    client.hello();
+    client.send(b"{\"protocol\":\"angreal/999\",\"type\":\"request\",\"id\":\"wrong\",\"kind\":\"ideal_membership\"}\n");
+    let wrong = client.receive();
+    assert_eq!(
+        (wrong["id"].as_str(), wrong["kind"].as_str()),
+        (Some(""), Some(""))
+    );
+    error(wrong, "invalid_input");
     client.close();
 }
 
@@ -255,7 +279,7 @@ fn malformed_payload_and_frame_are_error_values() {
 fn deadline_is_an_error_and_client_cancellation_discards_the_child() {
     // Expanding the quotient of x^N by x - 1 would take N steps.
     let hard = json!({"variables":1, "hypotheses":[[["-1",[]],["1",[[0,1]]]]],
-        "goal":[["1",[[0,100000000]]]]});
+        "goal":[["1",[[0,900000]]]]});
     let mut client = Client::spawn(&["--timeout-ms", "10"]);
     client.hello();
     let reply = client.request("deadline", hard.clone());
@@ -271,16 +295,17 @@ fn deadline_is_an_error_and_client_cancellation_discards_the_child() {
 
     let mut cancelled = Client::spawn(&[]);
     cancelled.hello();
-    // The client cancels an outstanding request by killing the child, not
-    // by putting a second message on the same stream.
+    // The client leaves with the solve in flight, keeping stdout open so
+    // a broken response pipe cannot mask failure to notice stdin EOF.
     let work = request("cancel", hard);
     cancelled.send(format!("{work}\n").as_bytes());
-    cancelled.child.kill().unwrap();
-    assert!(!cancelled.child.wait().unwrap().success());
+    std::thread::sleep(Duration::from_millis(25));
+    cancelled.input.take();
     assert_eq!(
-        cancelled.output.recv_timeout(WAIT),
+        cancelled.output.recv_timeout(Duration::from_secs(2)),
         Err(RecvTimeoutError::Disconnected)
     );
+    assert!(cancelled.child.wait().unwrap().success());
 
     let mut replacement = Client::spawn(&[]);
     replacement.hello();
@@ -294,4 +319,181 @@ fn deadline_is_an_error_and_client_cancellation_discards_the_child() {
         json!([[["1", [[0, 1]]]]])
     );
     replacement.close();
+}
+
+#[test]
+#[ignore = "slow: expands a large cofactor in an oracle process"]
+fn certificates_that_do_not_fit_report_a_correlated_resource_limit() {
+    let mut client = Client::spawn(&[]);
+    client.hello();
+    // The coprime integers each fit in 4,096 bytes, but their ratio does not.
+    let digits = format!("1{}", "0".repeat(3000));
+    let next = format!("1{}1", "0".repeat(2999));
+    let coefficient = client.request(
+        "large rational",
+        json!({"variables":0,
+        "goal":[[digits, []]], "hypotheses":[[[next, []]]]}),
+    );
+    assert!(
+        coefficient["error"]["message"]
+            .as_str()
+            .unwrap()
+            .contains("4096"),
+        "{coefficient}"
+    );
+    error(coefficient, "resource_limit");
+
+    // x^80,000 - 1 divided by x - 1 needs 80,000 short coefficients.
+    let frame = client.request(
+        "large certificate",
+        json!({"variables":1,
+        "goal":[["-1", []],["1",[[0,80_000]]]], "hypotheses":[[["-1",[]],["1",[[0,1]]]]]}),
+    );
+    assert!(
+        frame["error"]["message"]
+            .as_str()
+            .unwrap()
+            .contains("1 MiB"),
+        "{frame}"
+    );
+    error(frame, "resource_limit");
+
+    // Exercise the final frame writer independently of the cofactor size
+    // estimate: a valid request whose long ID only fits without the proof.
+    let small = json!({"variables":1,"hypotheses":[[["-1",[]],["1",[[0,1]]]]],"goal":[["-1",[]],["1",[[0,30]]]]});
+    let empty_id = request("", small.clone()).to_string().len();
+    let id = "7".repeat((1 << 20) - empty_id - 1);
+    let reply = client.request(&id, small);
+    assert!(
+        reply["error"]["message"]
+            .as_str()
+            .unwrap()
+            .contains("1 MiB"),
+        "expected a frame-limit error"
+    );
+    error(reply, "resource_limit");
+    assert_eq!(
+        client.request(
+            "still alive",
+            json!({"variables":0,"hypotheses":[],"goal":[]})
+        )["status"],
+        "ok"
+    );
+    client.close();
+}
+
+#[test]
+#[ignore = "slow: starts an oracle process and sends a large frame"]
+fn unrepresentable_echo_gets_a_bounded_uncorrelated_error() {
+    let mut client = Client::spawn(&[]);
+    client.hello();
+    let mut message = json!({"protocol":"angreal/0","type":"request","id":"x","kind":""});
+    let spare = (1 << 20) - message.to_string().len() - 1;
+    message["kind"] = json!("k".repeat(spare));
+    client.send(format!("{message}\n").as_bytes());
+    let reply = client.receive();
+    assert_eq!(
+        (reply["id"].as_str(), reply["kind"].as_str()),
+        (Some(""), Some(""))
+    );
+    error(reply, "resource_limit");
+    client.close();
+}
+
+#[test]
+#[ignore = "slow: starts an oracle process"]
+fn excessive_goal_degree_is_refused_before_expanding_a_quotient() {
+    let mut client = Client::spawn(&["--timeout-ms", "250"]);
+    client.hello();
+    for (powers, diagnostic) in [
+        (
+            json!([[0, u32::MAX]]),
+            "goal reduction is limited to total degree",
+        ),
+        (
+            json!([[0, u32::MAX], [1, 1]]),
+            "monomial total degree exceeds 2^32 - 1",
+        ),
+    ] {
+        let reply = client.request(
+            "degree",
+            json!({"variables":2,
+            "goal":[["-1", []],["1",powers]], "hypotheses":[[["-1",[]],["1",[[0,1]]]]]}),
+        );
+        assert!(
+            reply["error"]["message"]
+                .as_str()
+                .unwrap_or_default()
+                .contains(diagnostic),
+            "{reply}"
+        );
+        error(reply, "resource_limit");
+    }
+    // Both input monomials fit individually; their LCM in Buchberger's
+    // algorithm does not. This must be an error rather than a process panic.
+    let reply = client.request(
+        "lcm",
+        json!({"variables":2, "goal":[["1",[]]],
+        "hypotheses":[[["1",[[0,u32::MAX - 1],[1,1]]]],[["1",[[0,1],[1,u32::MAX - 1]]]]]}),
+    );
+    assert!(
+        reply["error"]["message"]
+            .as_str()
+            .unwrap_or_default()
+            .contains("total degree"),
+        "{reply}"
+    );
+    error(reply, "resource_limit");
+    client.close();
+}
+
+#[cfg(any(target_os = "macos", target_os = "linux"))]
+#[test]
+#[ignore = "slow: starts an oracle and waits for an RSS sample"]
+fn the_process_memory_budget_is_enforced() {
+    let mut client = Client::spawn(&["--memory-mib", "1"]);
+    client.hello();
+    let reply = client.request(
+        "memory",
+        json!({"variables":1,
+        "hypotheses":[[["-2", []],["1",[[0,1]]]]], "goal":[["1",[[0,900_000]]]]}),
+    );
+    assert!(
+        reply["error"]["message"]
+            .as_str()
+            .unwrap_or_default()
+            .contains("memory limit of 1048576 bytes"),
+        "{reply}"
+    );
+    error(reply, "resource_limit");
+    client.close();
+}
+
+#[test]
+#[ignore = "slow: exercises the default eight-second deadline"]
+fn default_deadline_leaves_time_to_reply_before_the_client_times_out() {
+    let mut client = Client::spawn(&[]);
+    client.hello();
+    // Dividing the x term has many steps; each preserves the larger y
+    // terms. This takes time without requiring a huge working polynomial.
+    let mut goal = vec![json!(["1", [[0, 900_000]]])];
+    goal.extend((1_000_000..1_004_000).map(|e| json!(["1", [[1, e]]])));
+    let message = request(
+        "default deadline",
+        json!({"variables":2,"goal":goal,
+        "hypotheses":[[["-1",[]],["1",[[0,1]]]]]}),
+    );
+    client.send(format!("{message}\n").as_bytes());
+    let reply = client.receive_within(Duration::from_secs(10));
+    assert_eq!(reply["id"], message["id"]);
+    assert_eq!(reply["kind"], KIND);
+    assert!(
+        reply["error"]["message"]
+            .as_str()
+            .unwrap_or_default()
+            .contains("time limit of 8s"),
+        "{reply}"
+    );
+    error(reply, "resource_limit");
+    client.close();
 }
