@@ -159,11 +159,11 @@ stating the result's own claim, generated from its certificate
   commit, `lean-toolchain`, `lake-manifest.json`, the lakefile, and the
   project's Cedar sources: `Cedar.lean` and everything under `Cedar/`); the
   entry holds the text, and a hit must match it. Only final verdicts are
-  stored. Not in the identity: the Aeneas Lean library, a path dependency
-  (`require aeneas from "../../../tools/aeneas/backends/lean"` in
-  `lean/lakefile.lean`) that `lake-manifest.json` does not pin to a
-  commit; whatever Aeneas checkout sits beside the clone is what the
-  project builds against.
+  stored. The Aeneas Lean library is pinned to one commit in
+  `lean/lakefile.lean` and `lake-manifest.json`, so it is part of the
+  identity; extraction refuses to run unless the Charon and Aeneas on PATH
+  are built from that commit and the Charon commit it names
+  (`just/toolchain.py`).
 - **Freshness cost:** the up-to-date check takes about 3 s on Cedar's
   project (mostly Lake reading Mathlib's traces); it runs beside `lake env`
   (about 1.5 s), and once per process while the sources and the build's

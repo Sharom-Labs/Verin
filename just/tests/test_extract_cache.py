@@ -36,6 +36,8 @@ class ExtractionCache(unittest.TestCase):
                                 side_effect=lambda name: self.root / f'{name}.lock'))
         self.commands = []
         self.enterContext(patch.object(model.subprocess, 'run', side_effect=self.run_tool))
+        # The fake tools are not git checkouts; test_toolchain covers the pin check.
+        self.enterContext(patch.object(model, 'toolchain_problem', return_value=None))
         self.lean = 'lean\n'
 
     def put(self, name, value):

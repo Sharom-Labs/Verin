@@ -1,5 +1,8 @@
+use std::cell::RefCell;
+use std::collections::HashMap;
 use std::fs;
 use std::path::{Path, PathBuf};
+use std::rc::Rc;
 use std::sync::atomic::{AtomicU32, Ordering};
 
 use cedar_declarations::*;
@@ -151,4 +154,25 @@ impl Drop for TemporaryRoot {
     fn drop(&mut self) {
         let _ = fs::remove_dir_all(&self.0);
     }
+}
+
+thread_local! {
+    static GENERATED: RefCell<HashMap<Vec<usize>, Rc<Vec<cedar_generate::OutputFile>>>> =
+        RefCell::new(HashMap::new());
+}
+
+/// `generate(operations)`, computed once per set of operations in a test:
+/// several assertions read different files of the same generation.
+pub fn generated(operations: &[&'static Operation]) -> Rc<Vec<cedar_generate::OutputFile>> {
+    let key = operations
+        .iter()
+        .map(|operation| *operation as *const Operation as usize)
+        .collect();
+    GENERATED.with(|cache| {
+        cache
+            .borrow_mut()
+            .entry(key)
+            .or_insert_with(|| Rc::new(cedar_generate::generate(operations).unwrap()))
+            .clone()
+    })
 }

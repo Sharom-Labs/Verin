@@ -5,7 +5,7 @@ use crate::support::*;
 
 fn header(operations: &[&'static Operation], area: &str) -> String {
     file(
-        &generate(operations).unwrap(),
+        &generated(operations),
         &format!("crates/c/include/cedar/{area}.h"),
     )
     .to_owned()
@@ -13,7 +13,7 @@ fn header(operations: &[&'static Operation], area: &str) -> String {
 
 fn rust(operations: &[&'static Operation], area: &str) -> String {
     file(
-        &generate(operations).unwrap(),
+        &generated(operations),
         &format!("crates/c/src/generated/{area}.rs"),
     )
     .to_owned()
@@ -76,13 +76,13 @@ fn every_operation_is_described_for_the_generic_entry_point() {
     let printing = rust(&seed(), "printing");
     assert!(printing.contains("ParameterInfo { name: c\"form\", kind: c\"optional[choice[pretty, latex, code]]\", default: Some(DefaultValue::Nothing) },"));
     assert!(printing.contains("result: c\"text\","));
-    let module = file(&generate(&seed()).unwrap(), "crates/c/src/generated/mod.rs").to_owned();
+    let module = file(&generated(&seed()), "crates/c/src/generated/mod.rs").to_owned();
     assert!(module.contains("    printing::OPERATIONS,"));
 }
 
 #[test]
 fn the_header_includes_each_area_after_the_core() {
-    let files = generate(&seed()).unwrap();
+    let files = generated(&seed());
     let cedar = file(&files, "crates/c/include/cedar.h");
     let core = cedar.find("cedar_status cedar_operation_call(").unwrap();
     let printing = cedar.find("#include \"cedar/printing.h\"").unwrap();
