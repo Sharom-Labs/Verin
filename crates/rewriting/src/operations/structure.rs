@@ -50,8 +50,8 @@ fn incomplete_parts_operation(ctx: &Ctx<'_>, arguments: &[Value]) -> Result<Valu
             .map(|entry| {
                 Value::List(vec![
                     Value::Expr(entry.part),
-                    Value::Text(entry.reason.into()),
-                    Value::Text(entry.hint.into()),
+                    Value::Text(entry.reason),
+                    Value::Text(entry.hint),
                 ])
             })
             .collect(),

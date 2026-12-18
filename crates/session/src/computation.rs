@@ -71,7 +71,7 @@ fn evaluate(ctx: &Ctx<'_>, e: Expr) -> Result<CallOutcome, Error> {
         "evaluate",
         &[Value::Expr(e)],
         Default::default(),
-        |ctx| ctx.force(e).map(Value::Expr),
+        |ctx| ctx.force_tree(e).map(Value::Expr),
     )
 }
 

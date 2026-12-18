@@ -27,6 +27,11 @@ impl Resource {
 /// Registers the inert expression heads used by the shared dispatch path.
 #[doc(hidden)]
 pub fn register_incomplete_calls(builder: &mut RegistryBuilder) -> Result<(), RegistrationError> {
+    verin_kernel::register_incomplete_best(
+        builder,
+        "simplify",
+        "Call again with a larger limit to continue simplifying.",
+    )?;
     let key = builder.property_key("unevaluated_operation");
     builder.operation(
         crate::call_budget::RESUME_BUDGETED,

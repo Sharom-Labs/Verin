@@ -252,6 +252,43 @@ fn raising_the_call_budget_resumes_the_same_disk_checkpoint() {
     assert_restart_from_checkpoint(true);
 }
 
+#[test]
+fn a_best_form_is_not_a_finished_cache_entry() {
+    let directory = TemporaryDirectory::new();
+    let clock = FakeClock::new();
+    let open = || {
+        verin_storage::DiskCache::new(CacheConfig {
+            minimum_work: Duration::ZERO,
+            ..config(directory.path(), &clock)
+        })
+    };
+    let storage = open();
+    let workspace = workspace_with(registry(), &storage);
+    run(&workspace, &clock, |ctx| {
+        let best = symbol(ctx, "x");
+        let args = [Value::Expr(best)];
+        let partial = ctx.with_call_budget(Some(Duration::from_secs(1)), None, |ctx| {
+            ctx.call_named("test.best", &args)
+        })?;
+        let Value::Expr(partial) = partial else {
+            panic!("expected a mathematical value")
+        };
+        assert_eq!(ctx.force(partial)?, best);
+        assert!(ctx.incomplete_best_info(partial)?.is_some());
+        Ok(())
+    });
+    let reopened = open();
+    let workspace = workspace_with(registry(), &reopened);
+    run(&workspace, &clock, |ctx| {
+        let best = symbol(ctx, "x");
+        assert_eq!(
+            ctx.call_named("test.best", &[Value::Expr(best)])?,
+            Value::Expr(best)
+        );
+        Ok(())
+    });
+}
+
 fn assert_restart_from_checkpoint(call_budget: bool) {
     use verin_execution::{CancelToken, Clock, EngineMemory, Limits, Run};
     let directory = TemporaryDirectory::new();

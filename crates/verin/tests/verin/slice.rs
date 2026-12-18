@@ -170,3 +170,67 @@ fn resource_exhaustion_preserves_typed_incomplete_results() {
         Ok(())
     });
 }
+
+#[test]
+fn a_stopped_search_can_publish_its_best_valid_expression() -> Result<(), Error> {
+    use std::sync::Arc;
+    use std::time::Duration;
+
+    fn best(ctx: &Ctx<'_>, arguments: &[Value]) -> Result<Value, Error> {
+        let [Value::Expr(value), Value::Bool(memory)] = arguments else {
+            unreachable!("the stub takes a valid form and which resource to exhaust");
+        };
+        let time = (!memory).then_some(Duration::ZERO);
+        ctx.with_call_budget(time, memory.then_some(0), |limited| {
+            let stop = limited.check().unwrap_err();
+            let limit = match stop.kind {
+                InterruptKind::TimeLimit { .. } => IncompleteLimit::Time,
+                InterruptKind::MemoryLimit { .. } | InterruptKind::EngineMemoryLimit { .. } => {
+                    IncompleteLimit::Memory
+                }
+                InterruptKind::Cancelled => return Err(stop.into()),
+            };
+            limited
+                .incomplete_best("test.best", *value, limit)
+                .map(Value::Expr)
+        })
+    }
+
+    let mut registry = RegistryBuilder::new();
+    verin_core_functions::register(&mut registry).unwrap();
+    verin_rewriting::register(&mut registry).unwrap();
+    verin_printing::register(&mut registry).unwrap();
+    register_incomplete_best(&mut registry, "test.best", "Retry with a larger limit.").unwrap();
+    registry.operation("test.best", best).unwrap();
+    let operations: Vec<_> = verin_rewriting::OPERATION_NAMES
+        .iter()
+        .chain(verin_printing::OPERATIONS)
+        .copied()
+        .chain(["test.best"])
+        .collect();
+    let workspace = Workspace::new(Arc::new(registry.finish(&operations).unwrap()));
+    workspace.run(Arc::new(Settings::default()), &Run::unlimited(), |ctx| {
+        let value = integer(ctx, 7)?;
+        for (memory, reason) in [(false, "time_limit"), (true, "memory_limit")] {
+            let Value::Expr(partial) =
+                ctx.call_named("test.best", &[Value::Expr(value), Value::Bool(memory)])?
+            else {
+                panic!("best-so-far is an ordinary expression result");
+            };
+            assert!(!ctx.is_complete(partial, Default::default())?);
+            let parts = ctx.incomplete_parts(partial, Default::default())?;
+            let [part] = parts.as_slice() else {
+                panic!("one diagnostic for the search")
+            };
+            assert_eq!(part.part, partial);
+            assert_eq!(part.reason, reason);
+            let description = ctx.describe(partial, Default::default())?;
+            assert!(description.contains(reason) && description.contains(&part.hint));
+            assert_eq!(line(ctx, partial)?, line(ctx, value)?);
+            assert_eq!(code(ctx, partial)?, code(ctx, value)?);
+            assert_eq!(ctx.add(partial, integer(ctx, 5)?)?, integer(ctx, 12)?);
+            assert_eq!(ctx.force(partial)?, value);
+        }
+        Ok(())
+    })
+}

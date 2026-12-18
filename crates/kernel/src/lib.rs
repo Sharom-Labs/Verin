@@ -42,6 +42,7 @@ mod handle;
 mod handles;
 mod hash;
 mod id_map;
+mod incomplete;
 mod node;
 mod pending;
 mod registry;
@@ -73,6 +74,8 @@ pub use function::{
 };
 pub use handle::{Expr, WorkspaceId};
 pub use id_map::{IdHash, IdHasher, IdMap, IdSet};
+#[doc(hidden)]
+pub use incomplete::{IncompleteBest, IncompleteLimit, register_incomplete_best};
 pub use node::{NodeKind, NodeView};
 pub use pending::{PendingId, PendingSpec};
 pub use registry::{
