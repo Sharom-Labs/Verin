@@ -58,6 +58,13 @@ int main(void) {
     check_text(ctx, sum, "x + 2");
     CHECK(sum == parse(ctx, "2 + x")); /* equal expressions, equal handles */
 
+    /* A held summand prints transparently but is not collected with x. */
+    verin_expression held = VERIN_NO_EXPRESSION, held_sum = VERIN_NO_EXPRESSION;
+    CHECK(verin_hold(ctx, x, NULL, &held) == VERIN_OK);
+    CHECK(verin_add(ctx, held, x, &held_sum) == VERIN_OK);
+    check_text(ctx, held_sum, "x + x");
+    CHECK(held_sum == parse(ctx, "hold(x) + x"));
+
     /* A typed operation with options. */
     verin_expression cube = parse(ctx, "(x + 1)^3"), expanded, derivative;
     CHECK(verin_expand(ctx, cube, NULL, &expanded) == VERIN_OK);
@@ -67,6 +74,18 @@ int main(void) {
     order.order = 2;
     CHECK(verin_derivative(ctx, expanded, x, &order, &derivative) == VERIN_OK);
     check_text(ctx, derivative, "6·x + 6");
+
+    /* The generated Rubi choice reaches certified rules, and the result
+       can be differentiated again without converting it to text. */
+    verin_integrate_options integration;
+    verin_integrate_options_init(&integration);
+    integration.method = VERIN_INTEGRATE_METHOD_RUBI;
+    verin_expression monomial = parse(ctx, "x^3");
+    verin_expression primitive = VERIN_NO_EXPRESSION, back = VERIN_NO_EXPRESSION;
+    CHECK(verin_integrate(ctx, monomial, x, &integration, &primitive) == VERIN_OK);
+    CHECK(primitive == parse(ctx, "x^4/4"));
+    CHECK(verin_derivative(ctx, primitive, x, NULL, &back) == VERIN_OK);
+    CHECK(back == monomial);
 
     verin_to_text_options latex;
     verin_to_text_options_init(&latex);

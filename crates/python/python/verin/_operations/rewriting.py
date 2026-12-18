@@ -75,6 +75,15 @@ EXPRESSION_METHODS = (RewritingMethods,)
 CONDITION_METHODS = ()
 
 
+def hold(expression: Expression) -> Expression:
+    """Marks a piece to leave uncombined, without changing its mathematical value.
+
+    Args:
+        expression: The piece to leave uncombined.
+    """
+    return _verin.call("hold", expression)
+
+
 def pattern_variable(name: str, *, domain: Expression | None = None, matches: Expression | None = None, default: Expression | None = None) -> Expression:
     """Returns a placeholder for patterns, never registered as a workspace name.
 
@@ -109,4 +118,4 @@ def rule(pattern: Expression, becomes: Expression, *, condition: Condition | Non
     """
     return _verin.call("rule", pattern, becomes, condition)
 
-__all__ = ["RewritingMethods", "pattern_variable", "pattern_variables", "rule"]
+__all__ = ["RewritingMethods", "hold", "pattern_variable", "pattern_variables", "rule"]

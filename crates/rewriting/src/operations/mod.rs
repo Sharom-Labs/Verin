@@ -1,7 +1,9 @@
 //! The dispatched operations: values in, values out. Arguments arrive in
 //! declaration order (see `crates/declarations/src/areas/rewriting.rs`).
 
-use verin_kernel::{Ctx, Error, ErrorKind, Expr, RegistrationError, RegistryBuilder, Value};
+use verin_kernel::{
+    BuiltinFunction, Ctx, Error, ErrorKind, Expr, RegistrationError, RegistryBuilder, Value,
+};
 
 use crate::replace::{Order, ReplaceOptions, replace_matching};
 use crate::rule::{as_equation, is_rule, rule};
@@ -13,6 +15,7 @@ mod structure;
 pub(crate) const NAMES: &[&str] = &[
     "as_equation",
     "free_symbols",
+    "hold",
     "is_complete",
     "lift_repeated",
     "operation_count",
@@ -26,6 +29,7 @@ pub(crate) const NAMES: &[&str] = &[
 
 pub(crate) fn register(builder: &mut RegistryBuilder) -> Result<(), RegistrationError> {
     builder.operation("as_equation", as_equation_operation)?;
+    builder.operation("hold", hold_operation)?;
     builder.operation("pattern_variable", pattern_variable_operation)?;
     builder.operation("pattern_variables", pattern_variables_operation)?;
     builder.operation("replace_matching", replace_matching_operation)?;
@@ -72,6 +76,14 @@ fn placeholder_options(values: &[Value]) -> Result<PatternVariableOptions, Error
         matches: optional(matches, "matches")?,
         default: optional(default, "default")?,
     })
+}
+
+fn hold_operation(ctx: &Ctx<'_>, arguments: &[Value]) -> Result<Value, Error> {
+    let [piece] = arguments else {
+        return Err(invalid("expression", "hold takes one expression"));
+    };
+    ctx.construct_builtin(BuiltinFunction::Hold, &[expression(piece, "expression")?])
+        .map(Value::Expr)
 }
 
 fn pattern_variable_operation(ctx: &Ctx<'_>, arguments: &[Value]) -> Result<Value, Error> {

@@ -24,6 +24,26 @@ const NO_CERTIFICATE: &str = "There is no claim to certify.";
 
 pub const OPERATIONS: &[Operation] = &[
     Operation {
+        name: "hold",
+        area: Area::Rewriting,
+        style: CallStyle::Function,
+        parameters: &[Parameter::required(
+            "expression",
+            Type::Expression,
+            "The piece to leave uncombined.",
+        )],
+        result: Type::Expression,
+        lazy: LazyForm::No,
+        cacheable: false,
+        claim: Claim::None {
+            reason: "Constructs a hold, an identity used to preserve form rather than a new mathematical result.",
+        },
+        certificate: Certification::None {
+            reason: "This is representation only; a hold is Lean's identity function.",
+        },
+        documentation: "Marks a piece to leave uncombined, without changing its mathematical value.",
+    },
+    Operation {
         name: "pattern_variable",
         area: Area::Rewriting,
         style: CallStyle::Function,

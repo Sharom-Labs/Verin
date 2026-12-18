@@ -46,8 +46,9 @@ A case Verin can't solve is a branch whose value is the **unevaluated integral**
   remaining part under its condition).
 - Never Mathematica's generic answer without a condition.
 
-Piecewise values are part of the bones (they are mentioned by guards in
-[construction and conditions](construction-and-conditions.md) but not yet built).
+[Piecewise values](piecewise.md) are built and carry partial integration
+answers. Their guards stay on the branch that uses them (see
+[construction and conditions](construction-and-conditions.md)).
 
 ## Following the variable's domain (approved 2026-12-17)
 

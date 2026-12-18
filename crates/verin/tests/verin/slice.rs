@@ -34,6 +34,17 @@ fn x_over_x_is_one_where_x_is_nonzero() {
 }
 
 #[test]
+fn hold_leaves_a_piece_uncombined() {
+    with_ctx(|ctx| {
+        let x = symbol(ctx, "x")?;
+        let value = ctx.add(ctx.hold(x, HoldOptions::default())?, x)?;
+        assert_ne!(value, ctx.add(x, x)?);
+        assert_eq!(value, ctx.parse("hold(x) + x", ParseOptions::default())?);
+        Ok(())
+    });
+}
+
+#[test]
 fn simplify_returns_its_input_for_now() {
     with_ctx(|ctx| {
         let x = symbol(ctx, "x")?;

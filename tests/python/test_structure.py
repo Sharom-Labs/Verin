@@ -44,6 +44,10 @@ def test_lift_repeated_returns_the_reduced_expression_then_definitions():
 
 
 def test_substitute_exact_releases_a_hold():
-    held = Expression.parse("hold(x)")
-    assert str(Expression.parse("hold(x) + x")) == "x + x"
-    assert Expression.parse("hold(x) + x").substitute_exact({held: x}) == 2 * x
+    from verin import hold
+
+    held = hold(x)
+    value = held + x
+    assert str(value) == "x + x"
+    assert eval(repr(value), {"hold": hold, "x": x}) == value
+    assert value.substitute_exact({held: x}) == 2 * x

@@ -33,6 +33,8 @@ Cheap checks first, so a stale file fails in seconds rather than after a build:
 | `test` | `just test --workers N` (regular tier; its report gives the build and run split) |
 | `doc-tests` | `cargo test -q --doc --workspace` (examples in documentation comments; the test runner builds test targets only) |
 | `test-python` | `just test-python` |
+| `oracle-build` | `cargo build -q --bin verin-oracle` |
+| `angreal` | `just test-verin` in the [prepared Angreal checkout](design/angreal-oracle.md#gate-integration) (`ANGREAL_DIR`), using the binary just built |
 | `lean-preflight` | Only shown when it fails: see "The Lean build" below |
 | `lean-build` | `lake build Verin Verin.Audit` in `--lean-build DIR`, when given (the library and its axiom audit) |
 | `lean-translation-test` | Printer round trips elaborated by Lean in that built project |
@@ -47,7 +49,8 @@ branch a landing moves, otherwise the merge base with `main`. Without
 `--lean-build DIR` such a gate fails before its first step, and it also
 fails if no `lean-build` step ran and passed, so a `sorry`, a new axiom, or a
 regenerated model the proofs do not cover cannot land on a printed note.
-Changes outside `lean/` need no Lean build and gate as fast as before.
+Changes outside `lean/` need no Verin Lean build. The separate Angreal
+client test runs even without `--lean-build`.
 
 The gate refuses, before it checks anything out:
 

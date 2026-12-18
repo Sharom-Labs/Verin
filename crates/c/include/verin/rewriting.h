@@ -11,6 +11,19 @@ extern "C" {
 #endif
 
 /*
+ * hold: Marks a piece to leave uncombined, without changing its mathematical value.
+ *   expression (expression): The piece to leave uncombined.
+ * Result (expression): an expression.
+ * No claim: Constructs a hold, an identity used to preserve form rather than a new mathematical result.
+ * No certificate: This is representation only; a hold is Lean's identity function.
+ */
+typedef struct verin_hold_options {
+    size_t size; /* sizeof(verin_hold_options), set by verin_hold_options_init */
+} verin_hold_options;
+void verin_hold_options_init(verin_hold_options* options);
+verin_status verin_hold(verin_context* ctx, verin_expression expression, const verin_hold_options* options, verin_expression* result);
+
+/*
  * pattern_variable: Returns a placeholder for patterns, never registered as a workspace name.
  *   name (text): The placeholder's name, unique within a rule.
  * Result (expression): an expression.
