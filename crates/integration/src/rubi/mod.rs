@@ -17,9 +17,10 @@
 //! - **Residual integrals** are integrated by the same method, then
 //!   evaluated at their argument; a rule whose residual integral is not
 //!   found is not used.
-//! - **Budgets:** shallow search first, with a bounded deeper pass for
-//!   integer powers if a shallow limit blocked alternatives. Both passes
-//!   share work and application budgets. An integrand met again inside its own residuals cannot run
+//! - **Budgets:** a shallow search with the rules as written first; only
+//!   without a complete answer, integer powers are searched again with
+//!   neutral factors, then deeper if a shallow limit blocked alternatives.
+//!   All passes share work and application budgets. An integrand met again inside its own residuals cannot run
 //!   another rule. Subproblems are remembered within a call, in their scope.
 //!
 //! Every applied rule's Lean theorem is recorded for the certificate. The
@@ -378,29 +379,57 @@ impl<'i, 'c, 'w> Rubi<'i, 'c, 'w> {
     /// search does not improve it. Only retry if the shallow limits
     /// left an alternative unexplored.
     pub(crate) fn search(&self, f: Expr) -> Result<Option<Expr>, Error> {
-        self.neutral.set(self.integer_powers(f)?);
-        let found = self.integrate(f, 0)?;
-        if !self.retry.get()
-            || self.exhausted()
-            || match found {
-                Some(value) => cedar_rewriting::is_complete(self.ctx(), value)?,
-                None => false,
+        let complete = |found: Option<Expr>| -> Result<bool, Error> {
+            match found {
+                Some(value) => cedar_rewriting::is_complete(self.ctx(), value),
+                None => Ok(false),
             }
-        {
+        };
+        // First the plain search: rules as written, no neutral factors.
+        // What it solves keeps its answer (and its cost). Expanded matching
+        // is for the v1 integer-power fragment; there the plain search gets
+        // a quarter of the applications, so a long fruitless plain search
+        // cannot use up the run before neutral factors are tried.
+        let integer = self.integer_powers(f)?;
+        if integer {
+            self.step_limit.set(self.most_steps / 4);
+        }
+        let found = self.integrate(f, 0);
+        self.step_limit.set(self.most_steps);
+        let found = found?;
+        // Do not spend a second search on noninteger powers (which only
+        // selected Cedar specializations handle).
+        if complete(found)? || self.exhausted() || !integer {
             return Ok(found);
         }
-        // Expanded matching is for the v1 integer-power fragment. Do not
-        // spend a second search on noninteger powers (which only selected
-        // Cedar specializations handle).
-        if !self.neutral.get() {
-            return Ok(found);
-        }
+        // Then neutral factors, and a deeper pass if a shallow limit cut
+        // off an alternative. Complete answers stay valid; refusals and
+        // partial answers may improve with more matches, so they go.
         let cited = self.citations.take();
-        self.depth_limit.set(DEEPEST);
-        if let Some(value) = self.integrate(f, 0)?
-            && (found.is_none() || cedar_rewriting::is_complete(self.ctx(), value)?)
-        {
-            return Ok(Some(value));
+        let mut kept = HashMap::new();
+        for (key, entry) in self.memo.take() {
+            if let Some((value, _)) = &entry
+                && cedar_rewriting::is_complete(self.ctx(), *value)?
+            {
+                kept.insert(key, entry);
+            }
+        }
+        self.memo.replace(kept);
+        self.neutral.set(true);
+        self.retry.set(false);
+        let mut better = self.integrate(f, 0)?;
+        if !complete(better)? && self.retry.get() && !self.exhausted() {
+            let shallow = self.citations.take();
+            self.depth_limit.set(DEEPEST);
+            match self.integrate(f, 0)? {
+                Some(value) if better.is_none() || complete(Some(value))? => better = Some(value),
+                _ => {
+                    self.citations.replace(shallow);
+                }
+            }
+        }
+        if better.is_some() && (found.is_none() || complete(better)?) {
+            return Ok(better);
         }
         self.citations.replace(cited);
         Ok(found)
