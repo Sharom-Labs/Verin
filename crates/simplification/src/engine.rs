@@ -632,14 +632,25 @@ impl EqualityCache {
     }
 
     fn check(&mut self, ctx: &Ctx<'_>, input: Expr, output: Expr) -> Result<EvidenceLevel, Error> {
+        if let Some(exact) = &self.exact
+            && exact.root(input).0 == exact.root(output).0
+        {
+            return Ok(EvidenceLevel::VerinProved);
+        }
         if let Some(&level) = self.pairs.get(&(input, output)) {
             return Ok(level);
         }
         let level = independent_check(ctx, input, output)?;
-        self.pairs.insert((input, output), level);
-        if level <= EvidenceLevel::VerinProved {
-            self.pairs.insert((output, input), level);
+        if level <= EvidenceLevel::VerinProved && self.exact.is_some() {
+            // The exact class already records both directions of this
+            // fact. Keep the pair table for other verdicts instead of
+            // duplicating every proved edge there.
             self.join_exact(input, output);
+        } else {
+            self.pairs.insert((input, output), level);
+            if level <= EvidenceLevel::VerinProved {
+                self.pairs.insert((output, input), level);
+            }
         }
         Ok(level)
     }
