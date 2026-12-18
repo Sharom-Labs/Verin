@@ -1,6 +1,6 @@
 module
 
-public import Cedar.Verified.Dispatch
+public import Cedar.Verified.Multiply
 
 /-! Run readiness from a successful product. Every branch of the magnitude
     product that consults the run checks it before any other work, so a
@@ -109,5 +109,45 @@ theorem multiplyReady (a b : View) (run : Run) {v : Words}
       have c : ¬ Slice.len a ≥ Slice.len b := by scalar_tac
       simp only [core.slice.Slice.is_empty, c, ite_false, bind_ok, uncurry]
       simp only [one, ite_true]
+
+private theorem okOf {α : Type} {x : Result α} {p : α → Prop} (s : x ⦃ p ⦄) {y : α}
+    (h : x = ok y) : p y := by
+  rw [h] at s
+  simpa [WP.spec_ok] using s
+
+/-- The integer product is correct whenever it returns `Ok`, for any run:
+readiness of the run is no longer assumed, only the limb-count bound. -/
+theorem integerProductOk (x y : integer.Integer) (hx : valid x) (hy : valid y)
+    (run : cedar_execution.run.Run) (size : limbs x + limbs y < Usize.max) {z : integer.Integer}
+    (h : integer.arithmetic.Integer.multiply x y run = ok (.Ok z)) :
+    valid z ∧ value z = value x * value y := by
+  by_cases hr : ready (some run)
+  · obtain ⟨z', e, r⟩ := okOf (multiply_spec x y hx hy run hr size) h
+    cases e
+    exact r
+  unfold integer.arithmetic.Integer.multiply at h
+  have same : integer.arithmetic.Integer.multiply_checked x y (some run) =
+      integer.arithmetic.Integer.multiply_checked x y none := by
+    rcases x with ⟨i | ⟨b, v⟩⟩ <;> rcases y with ⟨j | ⟨c, w⟩⟩
+    · simp only [integer.arithmetic.Integer.multiply_checked]
+    all_goals
+      simp only [integer.arithmetic.Integer.multiply_checked] at h ⊢
+      obtain ⟨⟨p, q⟩, hp, h⟩ := bindOk h
+      simp only [uncurry] at h
+      obtain ⟨⟨p', q'⟩, hp', h⟩ := bindOk h
+      simp only [uncurry] at h
+      obtain ⟨r, hm, h⟩ := bindOk h
+      cases r with
+      | Err e =>
+        simp [core.result.Result.Insts.CoreOpsTry.branch,
+          core.result.Result.Insts.CoreOpsTry_traitFromResidualResult.from_residual] at h
+      | Ok u =>
+        rcases multiplyReady p p' (some run) hm with r | meq
+        · exact absurd r hr
+        · simp only [hp, hp', bind_ok, uncurry, meq]
+  rw [same] at h
+  obtain ⟨z', e, r⟩ := okOf (fullMultiplication x y none hx hy rfl size) h
+  cases e
+  exact r
 
 end Cedar.Verified
