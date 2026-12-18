@@ -40,7 +40,7 @@ pub enum RecordedStep {
 
 /// The first bytes of every Verin binary format. The high first byte and
 /// the CR LF catch text-mode transfers, as in PNG.
-pub const MAGIC: [u8; 8] = [0x89, b'C', b'E', b'D', b'A', b'R', b'\r', b'\n'];
+pub const MAGIC: [u8; 8] = *b"\x89VERIN\r\n";
 
 /// Tag and version of the certificate format.
 pub const CERTIFICATE_TAG: [u8; 4] = *b"CERT";

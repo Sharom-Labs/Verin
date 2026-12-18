@@ -46,6 +46,14 @@ EXCLUDED_FILES = {
 EXCLUDED_TREES = ("docs/measurements/", "crates/osr/data/")
 REWRITE_EXCEPTIONS = {"crates/osr/data/NOTICE.md"}
 OLD_WORKSPACE_CRATE = Path("crates/cedar")
+# Exact wire-magic spellings that do not contain the contiguous name. These
+# are a product marker, not checksum data or a payload/layout version.
+ENCODED_NAMES = {
+    "crates/format/src/lib.rs": {
+        r"[0x89, b'C', b'E', b'D', b'A', b'R', b'\r', b'\n']": r'*b"\x89VERIN\r\n"',
+    },
+    "docs/design/formats.md": {"89 43 45 44 41 52 0D 0A": "89 56 45 52 49 4E 0D 0A"},
+}
 # Move these modules to Verin but do not rewrite their contents. The actual
 # five generators replace them from the renamed Rust crates. The hand-written
 # Checking/Loop.lean intentionally is not in this list.
@@ -150,7 +158,7 @@ def plan(root: Path) -> tuple[list[Change], list[str], set[Path]]:
         contents = None
         if remaining(dst):
             raise ValueError(f"{dst}: unmapped spelling in path")
-        if re.search(rb"cedar", payload, re.IGNORECASE):
+        if dst in ENCODED_NAMES or re.search(rb"cedar", payload, re.IGNORECASE):
             try:
                 text = payload.decode("utf-8")
             except UnicodeDecodeError as error:
@@ -160,6 +168,8 @@ def plan(root: Path) -> tuple[list[Change], list[str], set[Path]]:
                     pending.append(f"{dst}: regenerate with `just {step}`")
             else:
                 updated = rewrite(text)
+                for old_name, new_name in ENCODED_NAMES.get(dst, {}).items():
+                    updated = updated.replace(old_name, new_name)
                 if remaining(updated):
                     raise ValueError(f"{dst}: unmapped spelling in text")
                 if updated != text:

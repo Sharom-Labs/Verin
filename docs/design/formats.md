@@ -8,7 +8,7 @@ the C API's serialized values) follows.
 ## Rules
 
 1. **One header for every binary format,** 16 bytes:
-   - bytes 0–7: the Verin magic `89 43 45 44 41 52 0D 0A` (`\x89VERIN\r\n`);
+   - bytes 0–7: the Verin magic `89 56 45 52 49 4E 0D 0A` (`\x89VERIN\r\n`);
    - bytes 8–11: a four-letter ASCII tag naming the format (`CERT`, `STEP`);
    - bytes 12–15: the format version, a little-endian `u32`, starting at 1.
 

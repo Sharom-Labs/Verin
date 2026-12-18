@@ -77,6 +77,18 @@ class RenameVerin(unittest.TestCase):
         model.write_bytes(b"import Verin.Rules.Example\n")
         self.assertEqual(self.rename("--check")[0], 0)
 
+    def test_renames_only_the_product_marker_in_the_wire_header(self):
+        alphabet = ", ".join(f"b'{letter}'" for letter in OLD.upper())
+        rust = self.put("crates/format/src/lib.rs", (
+            f"[0x89, {alphabet}, " + r"b'\r', b'\n']" + "\n"
+        ).encode())
+        md = self.put("docs/design/formats.md", b"before `89 43 45 44 41 52 0D 0A` after\n")
+        self.assertEqual(self.rename("--check")[0], 1)
+        self.assertEqual(self.rename()[0], 0)
+        self.assertEqual(rust.read_bytes(), rb'*b"\x89VERIN\r\n"' + b"\n")
+        self.assertEqual(md.read_bytes(), b"before `89 56 45 52 49 4E 0D 0A` after\n")
+        self.assertEqual(self.rename("--check")[0], 0)
+
     def test_refuses_collision_before_touching_an_unrelated_edit(self):
         other = self.put("a.rs", f"use {OLD}::Expr;\n".encode())
         old = self.put(f"crates/{OLD}/Cargo.toml", b"old\n")
