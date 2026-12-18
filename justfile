@@ -1,5 +1,12 @@
 # Routine commands. Recipes longer than three lines call a script in just/.
 
+# Use Lake's shared local artifacts for tooling, including replay launched by
+# Rust tests. Nightly and diagnostics can explicitly opt out.
+export LAKE_ARTIFACT_CACHE := env_var_or_default("LAKE_ARTIFACT_CACHE", "true")
+export LAKE_CACHE_DIR := env_var_or_default("LAKE_CACHE_DIR", home_directory() / ".cache" / "verin-lake")
+export LAKE_RESTORE_ARTIFACTS := env_var_or_default("LAKE_RESTORE_ARTIFACTS", "true")
+export LAKE_NO_CACHE := env_var_or_default("LAKE_NO_CACHE", "true")
+
 check:
     cargo check --workspace --all-targets
 

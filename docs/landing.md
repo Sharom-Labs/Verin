@@ -117,7 +117,7 @@ and C files; `just lean-theorems` for `known.rs` and the audit's imports).
 
 ## Shared Lean artifacts
 
-The gate and extraction drivers enable Lake's local, input-keyed artifact
+The `just` recipes, gate, and extraction drivers enable Lake's local, input-keyed artifact
 cache at `~/.cache/verin-lake`. They also restore artifacts into each checkout
 so replay can load them directly from `LEAN_PATH`. This is tooling environment
 only; the Lean package does not opt downstream builds into this cache.
