@@ -76,10 +76,19 @@ class with_report:
     def __call__(self, *args, **kwargs):
         return self._call(*args, **kwargs)
 
+    def with_options(self, **options):
+        """Bind keyword defaults for the next call or report."""
+        return type(self)(partial(self._call, **options), partial(self.report, **options))
+
     def __get__(self, instance, owner=None):
         if instance is None:
             return self
         call = partial(self._call, instance)
         update_wrapper(call, self._call.__get__(instance, owner))
-        call.report = self.report.__get__(instance, owner)
+        call.report = partial(self.report, instance)
+
+        def with_options(**options):
+            return self.with_options(**options).__get__(instance, owner)
+
+        call.with_options = with_options
         return call

@@ -10,6 +10,7 @@ use super::super::gaussian::Gaussian;
 use super::arithmetic::{Polynomial, ReadingPolynomials};
 use crate::core::closed::{Kind, Op};
 use crate::core::reading::{self, Fraction, Restrictions};
+use crate::scalars::AtomTable;
 
 /// The atoms of some expressions, in first-seen order.
 pub(crate) struct Atoms {
@@ -87,7 +88,7 @@ impl Atoms {
     pub(crate) fn read(&self, ctx: &Ctx<'_>, e: Expr) -> Result<Option<Reading>, Error> {
         let mut tree = Tree {
             ctx,
-            atoms: self,
+            atoms: TreeAtoms::Known(self),
             literals: Vec::new(),
             remaining: 8192,
         };
@@ -182,9 +183,32 @@ impl Atoms {
 /// the same meaning for partial atoms as the exact closed evaluator's tree.
 struct Tree<'a, 'w> {
     ctx: &'a Ctx<'w>,
-    atoms: &'a Atoms,
+    atoms: TreeAtoms<'a>,
     literals: Vec<Rational>,
     remaining: usize,
+}
+
+/// An unguarded equality can number atoms as it lowers the values. When
+/// lowering guards, use only atoms already present in the two values.
+enum TreeAtoms<'a> {
+    Known(&'a Atoms),
+    Discover(AtomTable),
+}
+
+impl TreeAtoms<'_> {
+    fn atom(&mut self, e: Expr) -> Option<Kind> {
+        match self {
+            Self::Known(atoms) => atoms.index_of(e).map(Kind::Atom),
+            Self::Discover(atoms) => Some(Kind::Atom(atoms.intern(e))),
+        }
+    }
+
+    fn len(&self) -> usize {
+        match self {
+            Self::Known(atoms) => atoms.list.len(),
+            Self::Discover(atoms) => atoms.len(),
+        }
+    }
 }
 
 impl Tree<'_, '_> {
@@ -232,10 +256,10 @@ impl Tree<'_, '_> {
                     };
                     Some(binary(Op::Power(Some(Rational::ONE)), base, exponent))
                 } else {
-                    self.atoms.index_of(e).map(Kind::Atom)
+                    self.atoms.atom(e)
                 }
             }
-            _ => self.atoms.index_of(e).map(Kind::Atom),
+            _ => self.atoms.atom(e),
         })
     }
 
@@ -399,10 +423,18 @@ pub(super) fn prove_identity(ctx: &Ctx<'_>, input: Expr, result: Expr) -> Result
         }
         // Every unshared guard atom must occur in a value. Missing indices
         // decline lowering; the core checks coverage in both directions.
-        let atoms = Atoms::of(ctx, &[l, r])?;
+        // When the guards are identical, lowering ignores them and there
+        // is no need for a separate traversal to discover the atoms.
+        let known;
+        let atoms = if lg == rg {
+            TreeAtoms::Discover(AtomTable::default())
+        } else {
+            known = Atoms::of(ctx, &[l, r])?;
+            TreeAtoms::Known(&known)
+        };
         let mut tree = Tree {
             ctx,
-            atoms: &atoms,
+            atoms,
             literals: Vec::new(),
             remaining: 16384,
         };
@@ -412,7 +444,7 @@ pub(super) fn prove_identity(ctx: &Ctx<'_>, input: Expr, result: Expr) -> Result
         ) else {
             return Ok(false);
         };
-        proves(atoms.list.len(), &a, &b, &tree.literals, ctx.run())
+        proves(tree.atoms.len(), &a, &b, &tree.literals, ctx.run())
     };
     match answer {
         Ok(b) => Ok(b),

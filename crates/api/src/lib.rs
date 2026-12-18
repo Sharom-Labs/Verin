@@ -92,9 +92,131 @@ pub enum ParameterType {
     Choice(&'static [&'static str]),
     Budget,
     Cost,
+    RewriteMethod,
 }
 
-pub use verin_kernel::{Budget, Cost};
+pub use verin_kernel::Cost;
+
+/// Optional time or memory limits for one computation.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Budget {
+    Time(std::time::Duration),
+    Memory(u64),
+    Both {
+        time: std::time::Duration,
+        memory: u64,
+    },
+}
+
+impl Budget {
+    /// Decode a binding's time-and-memory budget.
+    #[doc(hidden)]
+    pub fn from_value(
+        ctx: &Ctx<'_>,
+        value: &Value,
+        parameter: &str,
+    ) -> Result<Option<Self>, Error> {
+        let malformed = || {
+            Error::new(
+                verin_kernel::ErrorKind::InvalidArgument {
+                    parameter: parameter.to_owned(),
+                },
+                "budget takes a nonnegative duration or a mapping of time and memory limits (memory in bytes)",
+            )
+        };
+        let time = |value: &Value| {
+            let entry = Value::List(vec![Value::List(vec![
+                Value::Text("time".to_owned()),
+                value.clone(),
+            ])]);
+            match verin_kernel::Budget::from_value(ctx, &entry, parameter)
+                .map_err(|_| malformed())?
+            {
+                Some(verin_kernel::Budget::Time(time)) => Ok(time),
+                _ => Err(malformed()),
+            }
+        };
+        let Value::List(items) = value else {
+            return if matches!(value, Value::Nothing) {
+                Ok(None)
+            } else {
+                Err(malformed())
+            };
+        };
+        if matches!(items.first(), Some(Value::Text(_))) {
+            return Ok(Some(Self::Time(time(value)?)));
+        }
+        let mut duration = None;
+        let mut memory = None;
+        for entry in items {
+            let Value::List(pair) = entry else {
+                return Err(malformed());
+            };
+            match pair.as_slice() {
+                [Value::Text(key), value] if key == "time" && duration.is_none() => {
+                    duration = Some(time(value)?);
+                }
+                [Value::Text(key), Value::Integer(n)] if key == "memory" && memory.is_none() => {
+                    memory = Some(
+                        n.to_i128()
+                            .and_then(|n| u64::try_from(n).ok())
+                            .ok_or_else(malformed)?,
+                    );
+                }
+                _ => return Err(malformed()),
+            }
+        }
+        Ok(Some(match (duration, memory) {
+            (Some(time), Some(memory)) => Self::Both { time, memory },
+            (Some(time), None) => Self::Time(time),
+            (None, Some(memory)) => Self::Memory(memory),
+            (None, None) => return Err(malformed()),
+        }))
+    }
+
+    pub fn into_value(self) -> Value {
+        let time = |d: std::time::Duration| {
+            Value::List(vec![
+                Value::Text("duration_nanoseconds".to_owned()),
+                Value::Integer(verin_kernel::Integer::from_i128(d.as_nanos() as i128)),
+            ])
+        };
+        let memory = |n: u64| Value::Integer(verin_kernel::Integer::from_u64(n));
+        let entry = |name: &str, limit| Value::List(vec![Value::Text(name.to_owned()), limit]);
+        match self {
+            Self::Time(d) => time(d),
+            Self::Memory(n) => Value::List(vec![entry("memory", memory(n))]),
+            Self::Both { time: d, memory: n } => {
+                Value::List(vec![entry("time", time(d)), entry("memory", memory(n))])
+            }
+        }
+    }
+}
+
+/// A per-call `method_custom` entry: an ordered set of symbolic rules or
+/// an eager in-process function returning a candidate (or no proposal).
+#[derive(Clone, Debug, PartialEq)]
+pub struct CustomMethod(Value);
+
+impl CustomMethod {
+    pub fn rules(rules: Vec<Expr>) -> Self {
+        Self(Value::List(rules.into_iter().map(Value::Expr).collect()))
+    }
+
+    pub fn callable(
+        f: impl Fn(&Ctx<'_>, Expr) -> Result<Option<Expr>, Error> + Send + Sync + 'static,
+    ) -> Self {
+        // The dispatch carrier already handles in-process 64-bit callbacks.
+        // RewriteMethod interprets their bits as an expression handle, not
+        // a cost. Zero is not a valid expression handle.
+        Self(Cost::measure(move |ctx, e| Ok(f(ctx, e)?.map_or(0, Expr::to_bits))).into_value())
+    }
+
+    #[doc(hidden)]
+    pub fn into_value(self) -> Value {
+        self.0
+    }
+}
 
 /// An operation's name and its parameters' declared types, in order.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]

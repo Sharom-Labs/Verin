@@ -5,7 +5,8 @@ use verin_kernel::{BuiltinFunction as B, Ctx, Error, Expr, FactBits, NodeView, V
 
 use super::{Tools, trig};
 use crate::rewrite::{
-    Rewrite, argument_of, factors, integer, power_parts, product, small_integer, sum, terms,
+    Rewrite, argument_of, arguments_of, factor_slice, factors, integer, power_parts, product,
+    small_integer, sum, terms,
 };
 
 #[derive(Clone, Copy, PartialEq, Eq)]
@@ -103,34 +104,28 @@ fn pair(ctx: &Ctx<'_>, f: Wave, a: Expr, g: Wave, b: Expr) -> Result<Option<Expr
     }))
 }
 
-fn multiply_to_sum(ctx: &Ctx<'_>, e: Expr) -> Result<Expr, Error> {
-    let mut factors = factors(ctx, e)?;
+pub(super) fn multiply_to_sum(ctx: &Ctx<'_>, e: Expr) -> Result<Expr, Error> {
+    let factors = factor_slice(ctx, &e)?;
     if factors.len() > 16 {
         return Ok(e);
     }
     // A power of two supplies a pair even after canonical construction
     // combines the equal factors.
-    let mut split = false;
-    for k in 0..factors.len() {
-        let (base, exponent) = power_parts(ctx, factors[k])?;
+    for (k, &factor) in factors.iter().enumerate() {
+        let (base, exponent) = power_parts(ctx, factor)?;
         if let Some(exponent) = exponent
-            && matches!(small_integer(ctx, exponent)?, Some(2..=4))
+            && let Some(n @ 2..=4) = small_integer(ctx, exponent)?
             && let Some((kind, angle)) = wave(ctx, base)?
             && kind != Wave::Tan
+            && let Some(replacement) = pair(ctx, kind, angle, kind, angle)?
         {
-            let n = small_integer(ctx, exponent)?.unwrap_or(2);
-            if let Some(replacement) = pair(ctx, kind, angle, kind, angle)? {
-                factors[k] = replacement;
-                if n > 2 {
-                    factors.push(ctx.power(base, integer(ctx, n - 2)?)?);
-                }
-                split = true;
-                break;
+            let mut factors = factors.to_vec();
+            factors[k] = replacement;
+            if n > 2 {
+                factors.push(ctx.power(base, integer(ctx, n - 2)?)?);
             }
+            return product(ctx, &factors);
         }
-    }
-    if split {
-        return product(ctx, &factors);
     }
     let mut first = None;
     for (j, &right) in factors.iter().enumerate() {
@@ -139,6 +134,7 @@ fn multiply_to_sum(ctx: &Ctx<'_>, e: Expr) -> Result<Expr, Error> {
         };
         if let Some((i, f, a)) = first {
             if let Some(replacement) = pair(ctx, f, a, g, b)? {
+                let mut factors = factors.to_vec();
                 factors[i] = replacement;
                 factors.remove(j);
                 return product(ctx, &factors);
@@ -152,20 +148,23 @@ fn multiply_to_sum(ctx: &Ctx<'_>, e: Expr) -> Result<Expr, Error> {
 
 /// TR9. Equal or opposite coefficients are enough for the pair formula;
 /// leave heterogeneous terms for the next matching pass.
-fn sum_to_product(ctx: &Ctx<'_>, e: Expr) -> Result<Expr, Error> {
+pub(super) fn sum_to_product(ctx: &Ctx<'_>, e: Expr) -> Result<Expr, Error> {
     fn read(ctx: &Ctx<'_>, e: Expr) -> Result<Option<(Wave, Expr, Expr)>, Error> {
-        let mut parts = factors(ctx, e)?;
-        for i in 0..parts.len() {
-            if let Some((kind, angle)) = wave(ctx, parts[i])?
+        let parts = factor_slice(ctx, &e)?;
+        for (i, &part) in parts.iter().enumerate() {
+            if let Some((kind, angle)) = wave(ctx, part)?
                 && kind != Wave::Tan
             {
+                let mut parts = parts.to_vec();
                 parts.remove(i);
                 return Ok(Some((kind, angle, product(ctx, &parts)?)));
             }
         }
         Ok(None)
     }
-    let list = terms(ctx, e)?;
+    let Some(list) = arguments_of(ctx, e, B::Add.id())? else {
+        return Ok(e);
+    };
     if !(2..=16).contains(&list.len()) {
         return Ok(e);
     }
@@ -201,7 +200,7 @@ fn sum_to_product(ctx: &Ctx<'_>, e: Expr) -> Result<Expr, Error> {
                     tail.call(ctx, gap)?,
                 ],
             )?;
-            let mut out = list.clone();
+            let mut out = list.to_vec();
             out[i] = fused;
             out.remove(j);
             return sum(ctx, &out);
@@ -211,20 +210,20 @@ fn sum_to_product(ctx: &Ctx<'_>, e: Expr) -> Result<Expr, Error> {
 }
 
 /// TR10–12. A two-term angle or a double angle, avoiding artificial poles.
-fn expand_angle(ctx: &Ctx<'_>, e: Expr) -> Result<Expr, Error> {
+pub(super) fn expand_angle(ctx: &Ctx<'_>, e: Expr) -> Result<Expr, Error> {
     let Some((kind, u)) = wave(ctx, e)? else {
         return Ok(e);
     };
-    let args = terms(ctx, u)?;
-    let (a, b) = match args.as_slice() {
-        &[a, b] => (a, b),
+    let (a, b) = match arguments_of(ctx, u, B::Add.id())? {
+        Some(&[a, b]) => (a, b),
         _ => {
-            let mut factors = factors(ctx, u)?;
+            let factors = factor_slice(ctx, &u)?;
             let Some(position) = factors.iter().position(
                 |&f| matches!(ctx.view(f), Ok(NodeView::Integer(n)) if n.to_i64() == Some(2)),
             ) else {
                 return Ok(e);
             };
+            let mut factors = factors.to_vec();
             factors.remove(position);
             let a = product(ctx, &factors)?;
             (a, a)
@@ -243,7 +242,11 @@ fn expand_angle(ctx: &Ctx<'_>, e: Expr) -> Result<Expr, Error> {
         );
     }
     let (sa, ca) = (Wave::Sin.call(ctx, a)?, Wave::Cos.call(ctx, a)?);
-    let (sb, cb) = (Wave::Sin.call(ctx, b)?, Wave::Cos.call(ctx, b)?);
+    let (sb, cb) = if a == b {
+        (sa, ca)
+    } else {
+        (Wave::Sin.call(ctx, b)?, Wave::Cos.call(ctx, b)?)
+    };
     if kind == Wave::Sin {
         ctx.add(ctx.multiply(sa, cb)?, ctx.multiply(ca, sb)?)
     } else {

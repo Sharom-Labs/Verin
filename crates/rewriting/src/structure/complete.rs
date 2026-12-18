@@ -113,7 +113,9 @@ fn visit(
             NodeView::Lambda { body, .. } | NodeView::Operator { formula: body, .. } => {
                 stack.push(body)
             }
-            NodeView::Pending(_) => match ctx.force(e) {
+            // Observe the result without stripping presentation metadata:
+            // a valid best-so-far value can still carry a limit reason.
+            NodeView::Pending(_) => match ctx.force_tree(e) {
                 Ok(observed) => stack.push(observed),
                 Err(Error {
                     kind:

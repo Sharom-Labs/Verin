@@ -6,7 +6,8 @@ use pyo3::IntoPyObjectExt;
 use pyo3::exceptions::{PyNotImplementedError, PyTypeError};
 use pyo3::prelude::*;
 use pyo3::types::{
-    PyBool, PyBytes, PyDelta, PyDeltaAccess, PyDict, PyFloat, PyInt, PyList, PyString, PyTuple,
+    PyBool, PyBytes, PyDelta, PyDeltaAccess, PyDict, PyFloat, PyFrozenSet, PyInt, PyList, PySet,
+    PyString, PyTuple,
 };
 use verin::{Ctx, Error, Expr, Integer, Truth, Value};
 
@@ -202,6 +203,7 @@ pub(crate) enum Argument {
     List(Vec<Argument>),
     CostFunction(Py<PyAny>),
     Function(&'static str),
+    RewriteFunction(Py<PyAny>),
 }
 
 impl Argument {
@@ -272,6 +274,39 @@ impl Argument {
                                         .to_owned(),
                                 )
                             })
+                    })
+                })
+                .into_value()
+            }
+            Argument::RewriteFunction(callable) => {
+                let workspace = home.clone();
+                verin::CustomMethod::callable(move |ctx, e| {
+                    let described = Described::of(ctx, e)?;
+                    Python::attach(|py| {
+                        let invalid = |message: String| {
+                            Error::new(
+                                verin::ErrorKind::InvalidArgument {
+                                    parameter: "method_custom".into(),
+                                },
+                                message,
+                            )
+                        };
+                        let e = described
+                            .wrap(py, workspace.clone())
+                            .map_err(|err| invalid(err.to_string()))?;
+                        let output = callable
+                            .bind(py)
+                            .call1((e,))
+                            .map_err(|err| invalid(format!("custom method raised: {err}")))?;
+                        if output.is_none() {
+                            return Ok(None);
+                        }
+                        let expression = output.cast::<Expression>().map_err(|_| {
+                            invalid("a custom method must return an expression or None".to_owned())
+                        })?;
+                        Handle::of(expression.get(), &workspace)
+                            .resolve(ctx)
+                            .map(Some)
                     })
                 })
                 .into_value()
@@ -359,20 +394,17 @@ pub(crate) fn budget(object: &Bound<'_, PyAny>) -> PyResult<Argument> {
     }
     let value = if object.is_none() {
         Value::Nothing
-    } else if let Some(work) = python_integer(object)? {
-        Value::Integer(work)
     } else if let Ok(dict) = object.cast::<PyDict>() {
         let mut pairs = Vec::with_capacity(dict.len());
         for (key, value) in dict.iter() {
             let key = key.cast::<PyString>()?.to_str()?;
-            let limit =
-                match key {
-                    "work" => Value::Integer(python_integer(&value)?.ok_or_else(|| {
-                        PyTypeError::new_err("the work budget must be an integer")
-                    })?),
-                    "time" => duration(&value)?,
-                    _ => Value::Nothing, // the engine rejects unknown keys
-                };
+            let limit = match key {
+                "memory" => Value::Integer(python_integer(&value)?.ok_or_else(|| {
+                    PyTypeError::new_err("the memory budget must be an integer number of bytes")
+                })?),
+                "time" => duration(&value)?,
+                _ => Value::Nothing, // the engine rejects unknown keys
+            };
             pairs.push(Value::List(vec![Value::Text(key.to_owned()), limit]));
         }
         Value::List(pairs)
@@ -380,6 +412,53 @@ pub(crate) fn budget(object: &Bound<'_, PyAny>) -> PyResult<Argument> {
         duration(object)?
     };
     Ok(Argument::Ready(value))
+}
+
+/// A named mapping of callables or ordered iterables of symbolic rules.
+pub(crate) fn custom_methods(object: &Bound<'_, PyAny>) -> PyResult<Argument> {
+    if object.is_none() {
+        return Ok(Argument::Ready(Value::Nothing));
+    }
+    let methods = object.cast::<PyDict>().map_err(|_| {
+        PyTypeError::new_err(
+            "method_custom takes a dict of names to ordered rule sets or callables",
+        )
+    })?;
+    let mut pairs = Vec::with_capacity(methods.len());
+    for (name, method) in methods.iter() {
+        let name = name.cast::<PyString>()?.to_str()?.to_owned();
+        let method = if method.is_callable() {
+            Argument::RewriteFunction(method.unbind())
+        } else {
+            if method.is_instance_of::<PySet>()
+                || method.is_instance_of::<PyFrozenSet>()
+                || method.is_instance_of::<PyString>()
+                || method.is_instance_of::<PyDict>()
+            {
+                return Err(PyTypeError::new_err(
+                    "a custom rule set must be an ordered iterable of rules",
+                ));
+            }
+            Argument::List(
+                method
+                    .try_iter()?
+                    .map(|rule| {
+                        let rule = rule?;
+                        let rule = rule.cast::<Expression>().map_err(|_| {
+                            PyTypeError::new_err("create each custom rule with verin.Rule")
+                        })?;
+                        let rule = rule.get();
+                        Ok(Argument::Expression(rule.handle, rule.workspace.clone()))
+                    })
+                    .collect::<PyResult<_>>()?,
+            )
+        };
+        pairs.push(Argument::List(vec![
+            Argument::Ready(Value::Text(name)),
+            method,
+        ]));
+    }
+    Ok(Argument::List(pairs))
 }
 
 fn duration_nanos(object: &Bound<'_, PyAny>) -> PyResult<Integer> {

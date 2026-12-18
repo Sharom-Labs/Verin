@@ -7,18 +7,24 @@
 use verin_kernel::{BuiltinFunction, Error, Expr, NodeView};
 
 use super::Tools;
-use crate::rewrite::{Rewrite, argument_of, factors, integer, product, relation, sign, sum, terms};
+use crate::rewrite::{
+    Rewrite, argument_of, factor_slice, integer, product, relation, sign, sum, terms,
+};
 
 pub(crate) fn logs(
     tools: &mut Tools<'_, '_>,
     node: Expr,
     _root: bool,
 ) -> Result<Option<Rewrite>, Error> {
-    let NodeView::Call { function, .. } = tools.ctx.view(node)? else {
+    let NodeView::Call {
+        function,
+        arguments,
+    } = tools.ctx.view(node)?
+    else {
         return Ok(None);
     };
     if function == BuiltinFunction::Add.id() {
-        combine(tools, node)
+        combine(tools, node, arguments)
     } else if function == BuiltinFunction::Exp.id() {
         exp_of_log(tools, node)
     } else {
@@ -30,23 +36,46 @@ pub(crate) fn logs(
 /// the other factors, 1 when there are none).
 fn log_term(tools: &Tools<'_, '_>, term: Expr) -> Result<Option<(Expr, Expr)>, Error> {
     let ctx = tools.ctx;
-    let parts = factors(ctx, term)?;
+    let parts = factor_slice(ctx, &term)?;
     for (i, &factor) in parts.iter().enumerate() {
         if let Some(a) = argument_of(ctx, factor, BuiltinFunction::Log.id())? {
-            let mut rest = parts.clone();
-            rest.remove(i);
-            return Ok(Some((product(ctx, &rest)?, a)));
+            let coefficient = match parts {
+                [_] => integer(ctx, 1)?,
+                [x, y] => {
+                    if i == 0 {
+                        *y
+                    } else {
+                        *x
+                    }
+                }
+                _ => {
+                    let mut rest = parts.to_vec();
+                    rest.remove(i);
+                    product(ctx, &rest)?
+                }
+            };
+            return Ok(Some((coefficient, a)));
         }
     }
     Ok(None)
 }
 
-fn combine(tools: &mut Tools<'_, '_>, node: Expr) -> Result<Option<Rewrite>, Error> {
+fn combine(tools: &mut Tools<'_, '_>, node: Expr, list: &[Expr]) -> Result<Option<Rewrite>, Error> {
     let ctx = tools.ctx;
-    let list = terms(ctx, node)?;
-    let mut read = Vec::with_capacity(list.len());
-    for &term in &list {
-        read.push(log_term(tools, term)?);
+    let many;
+    let pair;
+    let read = if let [a, b] = list {
+        pair = [log_term(tools, *a)?, log_term(tools, *b)?];
+        &pair[..]
+    } else {
+        many = list
+            .iter()
+            .map(|&term| log_term(tools, term))
+            .collect::<Result<Vec<_>, _>>()?;
+        &many[..]
+    };
+    if read.iter().flatten().take(2).count() < 2 {
+        return Ok(None);
     }
     let mut used = vec![false; list.len()];
     let mut out = Vec::new();

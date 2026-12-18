@@ -163,47 +163,73 @@ fn list_results_and_mapping_arguments_are_values() {
 }
 
 #[test]
-fn simplify_a_zero_second_budget_marks_the_original_as_unfinished() {
+fn simplify_time_and_memory_budgets_return_an_incomplete_best_form() {
     let session = Session::new();
     let input = session.parse("sin(x)^2 + cos(x)^2");
     let zero = verin_value_new_integer(0);
-    let mut name = std::ptr::null_mut();
-    let mut pair = std::ptr::null_mut();
-    let mut budget = std::ptr::null_mut();
     let mut result = 0;
     unsafe {
-        assert_eq!(verin_value_new_text(c"time".as_ptr(), 4, &mut name), OK);
-        assert_eq!(
-            verin_value_new_list(
-                [name.cast_const(), zero.cast_const()].as_ptr(),
-                2,
-                &mut pair
-            ),
-            OK
-        );
-        assert_eq!(verin_value_new_list(&pair.cast_const(), 1, &mut budget), OK);
         let mut options = MaybeUninit::<verin_simplify_options>::uninit();
         verin_simplify_options_init(options.as_mut_ptr());
         let mut options = options.assume_init();
-        options.budget = budget;
+        for key in [c"time", c"memory"] {
+            let (mut name, mut pair, mut budget) = (
+                std::ptr::null_mut(),
+                std::ptr::null_mut(),
+                std::ptr::null_mut(),
+            );
+            assert_eq!(
+                verin_value_new_text(key.as_ptr(), key.to_bytes().len(), &mut name),
+                OK
+            );
+            assert_eq!(
+                verin_value_new_list(
+                    [name.cast_const(), zero.cast_const()].as_ptr(),
+                    2,
+                    &mut pair
+                ),
+                OK
+            );
+            assert_eq!(verin_value_new_list(&pair.cast_const(), 1, &mut budget), OK);
+            options.budget = budget;
+            assert_eq!(
+                verin_simplify(session.ctx, input, &options, &mut result),
+                OK
+            );
+            let marker = if key == c"time" {
+                r#"incomplete("time limit", simplify(sin(x)^2 + cos(x)^2))"#
+            } else {
+                r#"incomplete("memory limit", simplify(sin(x)^2 + cos(x)^2))"#
+            };
+            assert_eq!(result, session.parse(marker));
+            let (mut complete, mut resumed) = (true, 0);
+            assert_eq!(
+                verin_is_complete(session.ctx, result, std::ptr::null(), &mut complete),
+                OK
+            );
+            assert!(!complete);
+            assert_eq!(
+                verin_simplify(session.ctx, result, std::ptr::null(), &mut resumed),
+                OK
+            );
+            assert_eq!(resumed, session.integer(1));
+            assert_eq!(verin_evaluate(session.ctx, result, &mut resumed), OK);
+            assert_eq!(resumed, session.integer(1));
+            for value in [name, pair, budget] {
+                verin_value_free(value);
+            }
+        }
+        options.budget = zero;
         assert_eq!(
             verin_simplify(session.ctx, input, &options, &mut result),
-            OK
+            USAGE_ERROR
         );
-        assert_eq!(
-            result,
-            session.parse(r#"incomplete("time limit", simplify(sin(x)^2 + cos(x)^2))"#)
-        );
-        assert_eq!(verin_evaluate(session.ctx, result, &mut result), OK);
-        assert_eq!(result, session.integer(1));
+        verin_value_free(zero);
         assert_eq!(
             verin_simplify(session.ctx, input, std::ptr::null(), &mut result),
             OK
         );
         assert_eq!(result, session.integer(1));
-        for value in [zero, name, pair, budget] {
-            verin_value_free(value);
-        }
     }
 }
 
@@ -415,5 +441,48 @@ fn a_matrix_pattern_does_not_rewrite_scalars() {
         }
         verin_value_free(pattern);
         verin_value_free(item);
+    }
+}
+
+#[test]
+fn simplify_applies_an_ordered_custom_rule_set_from_c() {
+    let session = Session::new();
+    let input = session.parse("sin(x)");
+    let output = session.symbol("x");
+    unsafe {
+        let mut rule = 0;
+        assert_eq!(
+            verin_rule(session.ctx, input, output, std::ptr::null(), &mut rule),
+            OK
+        );
+        let rule = verin_value_new_expression(rule);
+        let mut name = std::ptr::null_mut();
+        assert_eq!(verin_value_new_text(c"example".as_ptr(), 7, &mut name), OK);
+        let list = |items: &[*const _]| {
+            let mut result = std::ptr::null_mut();
+            assert_eq!(
+                verin_value_new_list(items.as_ptr(), items.len(), &mut result),
+                OK
+            );
+            result
+        };
+        let rules = list(&[rule]);
+        let entry = list(&[name, rules]);
+        let methods = list(&[entry]);
+        let mut options = MaybeUninit::<verin_simplify_options>::uninit();
+        verin_simplify_options_init(options.as_mut_ptr());
+        let mut options = options.assume_init();
+        options.method_custom = methods;
+        let mut result = 0;
+        assert_eq!(
+            verin_simplify(session.ctx, input, &options, &mut result),
+            OK,
+            "{}",
+            session.message()
+        );
+        assert_eq!(result, output);
+        for value in [rule, name, rules, entry, methods] {
+            verin_value_free(value);
+        }
     }
 }

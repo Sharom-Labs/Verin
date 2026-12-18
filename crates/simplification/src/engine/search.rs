@@ -1,0 +1,822 @@
+//! Opt-in exploration after the cheap fixed-point passes.
+//!
+//! E-nodes are concrete, canonical Verin expressions. Union-find records
+//! their e-classes; rebuilding parents transports those equivalences through
+//! congruence using the engine's own canonical constructors. We materialize
+//! representatives incrementally rather than expanding a Cartesian product.
+//! The portfolio instead keeps small beams of *whole* representatives, in
+//! deterministic round-robin order.
+
+use std::time::Duration;
+
+use verin_kernel::{
+    BuiltinFunction, Ctx, Error, ErrorKind, EvidenceLevel, Expr, IdMap, IdSet, NodeView, ReportStep,
+};
+
+use super::{Engine, enters};
+use crate::methods::{METHODS, Tools, search::Move};
+use crate::options::Strategy;
+use crate::report::SimplifyStep;
+
+const WIDTH: usize = 3;
+// A layer can expose a rewrite in its parent without improving the root yet.
+// Allow that lookahead, but do not keep growing equivalent representatives
+// when the extraction cost has stopped decreasing.
+const STALLED_ROUNDS: usize = 2;
+
+#[derive(Default)]
+struct Checks {
+    visits: usize,
+    proposals: IdMap<(Expr, usize), Expr>,
+    replacements: IdMap<(Expr, Expr, Expr), Option<Expr>>,
+}
+
+impl Checks {
+    fn visit(&mut self, engine: &mut Engine<'_, '_, '_>) -> Result<bool, Error> {
+        self.visits = (self.visits + 1) % 32;
+        if self.visits == 1 {
+            engine.tools.ctx.check()?;
+            return Ok(engine.room());
+        }
+        Ok(true)
+    }
+}
+
+struct Node {
+    expr: Expr,
+    children: Vec<usize>,
+    parent: usize,
+    /// A class root is its implicit first member. Singleton classes need
+    /// no allocation and have nothing to transport to a parent.
+    members: Vec<usize>,
+}
+
+#[derive(Default)]
+struct Graph {
+    ids: IdMap<Expr, usize>,
+    nodes: Vec<Node>,
+    transported: IdSet<(usize, usize, usize)>,
+    cycle_stack: Vec<usize>,
+    cycle_seen: IdSet<usize>,
+}
+
+impl Graph {
+    fn add(&mut self, engine: &mut Engine<'_, '_, '_>, expr: Expr) -> Result<Option<usize>, Error> {
+        if let Some(&id) = self.ids.get(&expr) {
+            return Ok(Some(id));
+        }
+        let kids = children(engine.tools.ctx, expr)?;
+        let mut ids = Vec::new();
+        for &child in kids {
+            let Some(id) = self.add(engine, child)? else {
+                return Ok(None);
+            };
+            ids.push(id);
+        }
+        if !engine.room() {
+            return Ok(None);
+        }
+        let id = self.nodes.len();
+        self.ids.insert(expr, id);
+        self.nodes.push(Node {
+            expr,
+            children: ids,
+            parent: id,
+            members: Vec::new(),
+        });
+        Ok(Some(id))
+    }
+
+    fn class(&self, mut id: usize) -> usize {
+        while self.nodes[id].parent != id {
+            id = self.nodes[id].parent;
+        }
+        id
+    }
+
+    /// A cyclic equation stays in the graph; do not unroll it into larger
+    /// and larger concrete representatives during congruence rebuilding.
+    fn would_unroll(&mut self, parent: usize, replacement: usize) -> bool {
+        let target = self.class(parent);
+        self.cycle_stack.clear();
+        self.cycle_stack.push(replacement);
+        self.cycle_seen.clear();
+        while let Some(id) = self.cycle_stack.pop() {
+            if self.class(id) == target {
+                return true;
+            }
+            if self.cycle_seen.insert(id) {
+                self.cycle_stack
+                    .extend(self.nodes[id].children.iter().copied());
+            }
+        }
+        false
+    }
+
+    fn member(&self, class: usize, index: usize) -> usize {
+        if index == 0 {
+            class
+        } else {
+            self.nodes[class].members[index - 1]
+        }
+    }
+
+    fn union(&mut self, left: usize, right: usize) -> bool {
+        let (mut a, mut b) = (self.class(left), self.class(right));
+        if a == b {
+            return false;
+        }
+        if self.nodes[a].members.len() < self.nodes[b].members.len() {
+            std::mem::swap(&mut a, &mut b);
+        }
+        self.nodes[b].parent = a;
+        let members = std::mem::take(&mut self.nodes[b].members);
+        self.nodes[a].members.push(b);
+        self.nodes[a].members.extend(members);
+        true
+    }
+}
+
+impl Engine<'_, '_, '_> {
+    pub(super) fn explore(
+        &mut self,
+        input: Expr,
+        baseline: Expr,
+        strategy: Strategy,
+    ) -> Result<Expr, Error> {
+        let cost = self.tools.size(baseline)?;
+        if cost == 0 || self.methods.is_empty() || !self.room() {
+            return Ok(baseline);
+        }
+        if input == baseline
+            && matches!(cost, 2 | 3)
+            && crate::methods::search::inert_powers(self.tools.ctx, baseline)?
+        {
+            self.room();
+            return Ok(baseline);
+        }
+        if self.tools.measure.is_default()
+            && ((cost <= 3
+                && super::stop::at_extraction_floor(self.tools.ctx, input, baseline, cost)?)
+                || (input != baseline
+                    && super::stop::at_read_once_floor(self.tools.ctx, input, baseline, cost)?))
+        {
+            self.room();
+            return Ok(baseline);
+        }
+        if strategy == Strategy::Search
+            && cost == 3
+            && self.tools.measure.is_default()
+            && matches!(self.methods, [method] if METHODS[*method].name == "trig.fu")
+            && super::stop::at_fu_wave_floor(self.tools.ctx, input, baseline)?
+        {
+            self.room();
+            return Ok(baseline);
+        }
+        if (strategy == Strategy::Portfolio || input == baseline)
+            && cost <= 8
+            && self.tools.measure.is_default()
+            && matches!(self.methods, [method] if METHODS[*method].name == "trig.fu")
+            && !may_have_circular_wave(self.tools.ctx, baseline, 16)?
+        {
+            self.room();
+            return Ok(baseline);
+        }
+        if (strategy == Strategy::Portfolio || input == baseline)
+            && children(self.tools.ctx, baseline)?.is_empty()
+        {
+            return Ok(baseline);
+        }
+        let mut moves = Vec::new();
+        for &method in self.methods {
+            Move::for_method(&METHODS[method], &mut moves);
+        }
+        if moves.is_empty() {
+            return Ok(baseline);
+        }
+        match strategy {
+            Strategy::Search => self.saturate(input, baseline, &moves),
+            Strategy::Portfolio => self.portfolio(baseline, &moves),
+            Strategy::Passes => unreachable!(),
+        }
+    }
+
+    fn saturate(&mut self, input: Expr, baseline: Expr, moves: &[Move]) -> Result<Expr, Error> {
+        let ctx = self.tools.ctx;
+        let mut graph = Graph::default();
+        let mut limits = Checks::default();
+        let mut best = baseline;
+        let Some(root) = graph.add(self, baseline)? else {
+            return Ok(best);
+        };
+        let mut seed_checked = input == baseline;
+        if input != baseline {
+            let Some(seed) = graph.add(self, input)? else {
+                return Ok(best);
+            };
+            // Seed the graph with the equivalence already established by
+            // the passes. This is not new evidence; any new result must
+            // still pass the independent check against the pass result.
+            graph.union(root, seed);
+        }
+        let start = self.report.trace.len();
+        let mut seen = IdSet::default();
+        let mut cursor = 0;
+        let mut stalled = 0;
+        'round: loop {
+            let previous = best;
+            let mut changed = false;
+            let end = graph.nodes.len();
+            for id in cursor..end {
+                if !limits.visit(self)? {
+                    break 'round;
+                }
+                let expr = graph.nodes[id].expr;
+                let NodeView::Call { function, .. } = ctx.view(expr)? else {
+                    continue;
+                };
+                if graph.nodes[id].children.is_empty() || self.may_be_infinite(expr)? {
+                    continue;
+                }
+                for &rule in moves {
+                    if !rule.applies(function) {
+                        continue;
+                    }
+                    if !limits.visit(self)? {
+                        break 'round;
+                    }
+                    let Some(output) = self.propose(rule, expr)? else {
+                        continue;
+                    };
+                    if graph
+                        .ids
+                        .get(&output)
+                        .is_some_and(|&other| graph.class(other) == graph.class(id))
+                    {
+                        // The graph already knows this equality. No new
+                        // e-node, union, or result candidate follows from it.
+                        continue;
+                    }
+                    if !self.check_candidate(expr, output)? {
+                        continue;
+                    }
+                    let Some(other) = graph.add(self, output)? else {
+                        break 'round;
+                    };
+                    changed |= graph.union(id, other);
+                    if graph.class(id) == graph.class(root) && seen.insert(output) {
+                        if !seed_checked && expr == input {
+                            seed_checked = true;
+                            self.check_candidate(input, baseline)?;
+                        }
+                        best = self
+                            .compete("search", rule.name(), baseline, best, output)?
+                            .0;
+                        if self.tools.size(best)? == 0 {
+                            break 'round;
+                        }
+                    }
+                }
+            }
+            cursor = end;
+            for id in 0..end {
+                if !limits.visit(self)? {
+                    break 'round;
+                }
+                for pos in 0..graph.nodes[id].children.len() {
+                    let child = graph.nodes[id].children[pos];
+                    let class = graph.class(child);
+                    if graph.nodes[class].members.is_empty() {
+                        continue;
+                    }
+                    for member in 0..=graph.nodes[class].members.len() {
+                        if !limits.visit(self)? {
+                            break 'round;
+                        }
+                        // A canonical rebuild can collapse into the child
+                        // class. If a union moved that class, resume with
+                        // its new members in the next round.
+                        if graph.nodes[class].parent != class {
+                            break;
+                        }
+                        let other = graph.member(class, member);
+                        if other == child
+                            || !graph.transported.insert((id, pos, other))
+                            || graph.would_unroll(id, other)
+                        {
+                            continue;
+                        }
+                        if !self.room() {
+                            break 'round;
+                        }
+                        let expr = graph.nodes[id].expr;
+                        let args = graph.nodes[id]
+                            .children
+                            .iter()
+                            .enumerate()
+                            .map(|(i, &old)| graph.nodes[if i == pos { other } else { old }].expr)
+                            .collect::<Vec<_>>();
+                        if let Some(rebuilt) =
+                            self.rebuild_candidate(|bounded| rebuild(bounded, expr, &args))?
+                        {
+                            if self.equality.in_arithmetic_context(ctx, expr, rebuilt)? {
+                                self.equality.join_exact(expr, rebuilt);
+                                if !seed_checked && expr == input {
+                                    seed_checked = true;
+                                    self.check_candidate(input, baseline)?;
+                                }
+                            }
+                            let Some(new) = graph.add(self, rebuilt)? else {
+                                break 'round;
+                            };
+                            changed |= graph.union(id, new);
+                            if graph.class(id) == graph.class(root) && seen.insert(rebuilt) {
+                                best = self
+                                    .compete("search", "congruence", baseline, best, rebuilt)?
+                                    .0;
+                                if self.tools.size(best)? == 0 {
+                                    break 'round;
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+            let class = graph.class(root);
+            for member in 0..=graph.nodes[class].members.len() {
+                let expr = graph.nodes[graph.member(class, member)].expr;
+                if expr != baseline && expr != input && seen.insert(expr) {
+                    best = self.compete("search", "e-graph", baseline, best, expr)?.0;
+                    if self.tools.size(best)? == 0 {
+                        break 'round;
+                    }
+                }
+            }
+            stalled = if best == previous { stalled + 1 } else { 0 };
+            if !self.room()
+                || stalled == STALLED_ROUNDS
+                || self.tools.size(best)? == 0
+                || (!changed && cursor == graph.nodes.len())
+            {
+                break;
+            }
+        }
+        self.mark_winner(start, best);
+        self.record_winner("search", baseline, best);
+        Ok(best)
+    }
+
+    fn portfolio(&mut self, baseline: Expr, moves: &[Move]) -> Result<Expr, Error> {
+        let mut best = baseline;
+        let start = self.report.trace.len();
+        let mut limits = Checks::default();
+        loop {
+            let old_best = best;
+            let mut forward = Beam::new(best);
+            let mut reverse: Option<Beam> = None;
+            let mut stalled = 0;
+            while (forward.has_next() || reverse.as_ref().is_some_and(Beam::has_next))
+                && self.room()
+            {
+                let previous = best;
+                best = self.beam_step(
+                    &mut forward,
+                    moves.iter().copied().enumerate(),
+                    "forward",
+                    baseline,
+                    best,
+                    &mut limits,
+                )?;
+                // On the shared seed, the other order cannot help if
+                // every proposal was either identical or checked and too
+                // large. A failed check is different: a later move may
+                // have supplied an exact fact that makes it admissible.
+                if reverse.is_none() && !self.diagnostic && !forward.order_sensitive {
+                    break;
+                }
+                if self.tools.size(best)? == 0 {
+                    break;
+                }
+                best = self.beam_step(
+                    reverse.get_or_insert_with(|| Beam::new(old_best)),
+                    moves.iter().copied().enumerate().rev(),
+                    "reverse",
+                    baseline,
+                    best,
+                    &mut limits,
+                )?;
+                stalled = if best == previous { stalled + 1 } else { 0 };
+                if stalled == STALLED_ROUNDS || self.tools.size(best)? == 0 {
+                    break;
+                }
+            }
+            if best == old_best || self.report.budget_exhausted || self.tools.size(best)? == 0 {
+                break;
+            }
+        }
+        self.mark_winner(start, best);
+        self.record_winner("portfolio", baseline, best);
+        Ok(best)
+    }
+
+    fn beam_step(
+        &mut self,
+        beam: &mut Beam,
+        rules: impl Iterator<Item = (usize, Move)> + Clone,
+        label: &str,
+        baseline: Expr,
+        mut best: Expr,
+        limits: &mut Checks,
+    ) -> Result<Expr, Error> {
+        let ctx = self.tools.ctx;
+        let mut next: [Option<(u64, Expr)>; WIDTH] = [None; WIDTH];
+        let mut seen = IdSet::default();
+        let mut pending = Vec::new();
+        for top in std::mem::take(&mut beam.next).into_iter().flatten() {
+            // Visit calls in preorder without accumulating a second copy of
+            // the traversal. Check the local budget even between calls (e.g.
+            // while walking a wide layer of atoms).
+            seen.clear();
+            pending.clear();
+            pending.push(top);
+            'parts: while let Some(part) = pending.pop() {
+                if !limits.visit(self)? {
+                    break;
+                }
+                let function = match ctx.view(part)? {
+                    NodeView::Call {
+                        function,
+                        arguments,
+                    } if enters(ctx, function) && seen.insert(part) => {
+                        pending.extend(arguments.iter().rev().copied());
+                        function
+                    }
+                    NodeView::Apply { arguments, .. } if seen.insert(part) => {
+                        pending.extend(arguments.iter().rev().copied());
+                        continue;
+                    }
+                    _ => continue,
+                };
+                if self.may_be_infinite(part)? {
+                    continue;
+                }
+                for (index, rule) in rules.clone() {
+                    if !rule.applies(function) {
+                        continue;
+                    }
+                    if !limits.visit(self)? {
+                        break 'parts;
+                    }
+                    let out = if let Some(&known) = limits.proposals.get(&(part, index)) {
+                        known
+                    } else {
+                        let Some(out) = self.propose(rule, part)? else {
+                            continue;
+                        };
+                        limits.proposals.insert((part, index), out);
+                        out
+                    };
+                    if !self.check_candidate(part, out)? {
+                        beam.order_sensitive = true;
+                        continue;
+                    }
+                    let candidate = if top == part {
+                        Some(out)
+                    } else if let Some(&known) = limits.replacements.get(&(top, part, out)) {
+                        known
+                    } else {
+                        let rebuilt = self.rebuild_candidate(|bounded| {
+                            replace(bounded, top, part, out, &mut IdMap::default())
+                        })?;
+                        limits.replacements.insert((top, part, out), rebuilt);
+                        rebuilt
+                    };
+                    let Some(candidate) = candidate else {
+                        continue;
+                    };
+                    if candidate == beam.seed || !beam.seen.insert(candidate) {
+                        continue;
+                    }
+                    if !self.room() {
+                        break 'parts;
+                    }
+                    let (winner, checked) =
+                        self.compete("portfolio", label, baseline, best, candidate)?;
+                    best = winner;
+                    let ceiling = self.tools.size(best)?;
+                    if ceiling == 0 {
+                        return Ok(best);
+                    }
+                    let cost = self.tools.size(candidate)?;
+                    let fits = cost <= ceiling.saturating_add(ceiling / 5);
+                    if !checked || fits {
+                        beam.order_sensitive = true;
+                    }
+                    if checked && fits {
+                        // Insert after ties (first seen wins). No discarded
+                        // entry can become eligible when the ceiling falls:
+                        // every retained entry is at least as cheap.
+                        if let Some(i) = next
+                            .iter()
+                            .position(|slot| slot.is_none_or(|(old, _)| cost < old))
+                        {
+                            next[i..].rotate_right(1);
+                            next[i] = Some((cost, candidate));
+                        }
+                    }
+                }
+            }
+        }
+        let ceiling = self.tools.size(best)?;
+        beam.next = next.map(|slot| {
+            slot.filter(|&(cost, _)| cost <= ceiling.saturating_add(ceiling / 5))
+                .map(|(_, expr)| expr)
+        });
+        Ok(best)
+    }
+
+    fn rebuild_candidate(
+        &mut self,
+        rebuild: impl FnOnce(&Ctx<'_>) -> Result<Option<Expr>, Error>,
+    ) -> Result<Option<Expr>, Error> {
+        let ctx = self.tools.ctx;
+        if let Some(remaining) = self.remaining() {
+            // Canonical parent constructors can do real work as well as
+            // the local rules and checker. A deadline inside reconstruction
+            // discards the speculative form, not an earlier incumbent.
+            let attempt = ctx.with_time_budget(remaining, |bounded| {
+                let result = rebuild(bounded)?;
+                bounded.check()?;
+                Ok(result)
+            });
+            Ok(self.completed(attempt)?.flatten())
+        } else {
+            rebuild(ctx)
+        }
+    }
+
+    fn propose(&mut self, rule: Move, input: Expr) -> Result<Option<Expr>, Error> {
+        let ctx = self.tools.ctx;
+        if !self.room() {
+            return Ok(None);
+        }
+        let remaining = self.remaining();
+        let attempt = match remaining {
+            Some(remaining) => ctx.with_time_budget(remaining, |bounded| {
+                let mut tools = Tools::new(bounded);
+                tools.exploring = true;
+                tools.matching_selected = self.tools.matching_selected;
+                std::mem::swap(&mut tools.measure, &mut self.tools.measure);
+                let proposal = rule.run(&mut tools, input);
+                std::mem::swap(&mut tools.measure, &mut self.tools.measure);
+                bounded.check()?;
+                proposal
+            }),
+            None => {
+                self.tools.exploring = true;
+                let proposal = rule.run(&mut self.tools, input);
+                self.tools.exploring = false;
+                ctx.check()?;
+                proposal
+            }
+        };
+        let attempt = match attempt {
+            Err(e) if matches!(e.kind, ErrorKind::Undefined { .. }) => return Ok(None),
+            other => other,
+        };
+        let Some(output) = self.completed(attempt)? else {
+            return Ok(None);
+        };
+        Ok((input != output).then_some(output))
+    }
+
+    fn check_candidate(&mut self, input: Expr, output: Expr) -> Result<bool, Error> {
+        if input == output {
+            return Ok(true);
+        }
+        if !self.room() {
+            return Ok(false);
+        }
+        let ctx = self.tools.ctx;
+        let remaining = self.remaining();
+        let mut check = |bounded: &Ctx<'_>| {
+            // Fall back to the full independent exact-first checker when
+            // no domain-preserving child proof fits this particular pair.
+            let verdict = if self
+                .equality
+                .in_arithmetic_context(bounded, input, output)?
+            {
+                EvidenceLevel::VerinProved
+            } else {
+                self.equality.check(bounded, input, output)?
+            };
+            bounded.check()?;
+            Ok(verdict)
+        };
+        let attempt = match remaining {
+            Some(remaining) => ctx.with_time_budget(remaining, check),
+            None => check(ctx),
+        };
+        let Some(verdict) = self.completed(attempt)? else {
+            return Ok(false);
+        };
+        // Samples alone must not admit a change in explicit obstructions.
+        let guards = |expr| {
+            Ok::<_, Error>(match ctx.view(expr)? {
+                NodeView::Guarded { conditions, .. } => conditions,
+                _ => &[][..],
+            })
+        };
+        Ok(verdict <= EvidenceLevel::VerinProved
+            || (verdict == EvidenceLevel::NumericallyChecked && guards(input)? == guards(output)?))
+    }
+
+    fn compete(
+        &mut self,
+        strategy: &'static str,
+        rule: &str,
+        baseline: Expr,
+        best: Expr,
+        candidate: Expr,
+    ) -> Result<(Expr, bool), Error> {
+        if candidate == baseline || candidate == best {
+            return Ok((best, true));
+        }
+        let ctx = self.tools.ctx;
+        let started = self.diagnostic.then(|| ctx.run().clock().elapsed());
+        let cost = self.tools.size(candidate)?;
+        let checked = self.check_candidate(baseline, candidate)?;
+        let wins = checked && cost < self.tools.size(best)?;
+        if wins {
+            self.accepted = candidate;
+        }
+        if let Some(started) = started {
+            let elapsed = ctx.run().clock().elapsed().saturating_sub(started);
+            self.report.trace.push(ReportStep {
+                method: strategy.to_owned(),
+                rule: rule.to_owned(),
+                before: baseline,
+                after: Some(candidate),
+                size_before: self.tools.size(baseline)?,
+                size_after: cost,
+                elapsed,
+                accepted: wins,
+                conditions: Vec::new(),
+                evidence: None,
+            });
+        }
+        Ok((if wins { candidate } else { best }, checked))
+    }
+
+    fn record_winner(&mut self, method: &'static str, baseline: Expr, winner: Expr) {
+        if self.keep_steps && baseline != winner {
+            self.report.steps.push(SimplifyStep {
+                method: method.into(),
+                subject: baseline,
+                output: winner,
+                theorems: Vec::new(),
+                conditions: Vec::new(),
+                elapsed: Duration::ZERO,
+            });
+        }
+    }
+
+    fn mark_winner(&mut self, start: usize, winner: Expr) {
+        let mut marked = false;
+        for step in &mut self.report.trace[start..] {
+            step.accepted &= !marked && step.after == Some(winner);
+            if step.accepted {
+                marked = true;
+            } else {
+                step.after = None;
+            }
+        }
+    }
+}
+
+struct Beam {
+    seed: Expr,
+    order_sensitive: bool,
+    // Same fixed width as the sorted candidates in a layer. The occupied
+    // entries form a prefix: filtering removes only the expensive tail.
+    next: [Option<Expr>; WIDTH],
+    seen: IdSet<Expr>,
+}
+
+impl Beam {
+    fn new(e: Expr) -> Self {
+        let mut next = [None; WIDTH];
+        next[0] = Some(e);
+        Self {
+            seed: e,
+            order_sensitive: false,
+            next,
+            seen: IdSet::default(),
+        }
+    }
+
+    fn has_next(&self) -> bool {
+        self.next[0].is_some()
+    }
+}
+
+/// Every local Fu move needs a circular wave in the expression it visits.
+/// This shortcut is only an applicability test; if walking a deep tree
+/// would be costly, decline the shortcut and run the full strategy.
+fn may_have_circular_wave(ctx: &Ctx<'_>, e: Expr, depth: usize) -> Result<bool, Error> {
+    if depth == 0 {
+        return Ok(true);
+    }
+    let args = match ctx.view(e)? {
+        NodeView::Call {
+            function,
+            arguments,
+        } if enters(ctx, function) => {
+            let circular = [
+                BuiltinFunction::Sin,
+                BuiltinFunction::Cos,
+                BuiltinFunction::Tan,
+            ];
+            if circular.iter().any(|b| b.id() == function) {
+                return Ok(true);
+            }
+            arguments
+        }
+        NodeView::Apply { arguments, .. } => arguments,
+        _ => return Ok(false),
+    };
+    for &arg in args {
+        if may_have_circular_wave(ctx, arg, depth - 1)? {
+            return Ok(true);
+        }
+    }
+    Ok(false)
+}
+
+fn children<'w>(ctx: &Ctx<'w>, e: Expr) -> Result<&'w [Expr], Error> {
+    Ok(match ctx.view(e)? {
+        NodeView::Call {
+            function,
+            arguments,
+        } if enters(ctx, function) => arguments,
+        NodeView::Apply { arguments, .. } => arguments,
+        // Treat guards as opaque. Rebuilding them must never move their
+        // conditions into a different scope.
+        _ => &[],
+    })
+}
+
+fn rebuild(ctx: &Ctx<'_>, input: Expr, args: &[Expr]) -> Result<Option<Expr>, Error> {
+    let constructed = match ctx.view(input)? {
+        NodeView::Call { function, .. } => ctx.construct(function, args),
+        NodeView::Apply { head, .. } => ctx.apply(head, args),
+        _ => return Ok(None),
+    };
+    match constructed {
+        Err(error) if matches!(error.kind, ErrorKind::Undefined { .. }) => Ok(None),
+        other => other.map(Some),
+    }
+}
+
+fn replace(
+    ctx: &Ctx<'_>,
+    node: Expr,
+    part: Expr,
+    out: Expr,
+    memo: &mut IdMap<Expr, Expr>,
+) -> Result<Option<Expr>, Error> {
+    if node == part {
+        return Ok(Some(out));
+    }
+    if let Some(&known) = memo.get(&node) {
+        return Ok(Some(known));
+    }
+    let original = children(ctx, node)?;
+    if original.is_empty() {
+        return Ok(Some(node));
+    }
+    let mut args: Option<Vec<Expr>> = None;
+    for (i, &arg) in original.iter().enumerate() {
+        let Some(new_arg) = replace(ctx, arg, part, out, memo)? else {
+            return Ok(None);
+        };
+        if let Some(args) = &mut args {
+            args.push(new_arg);
+        } else if new_arg != arg {
+            let mut changed = Vec::with_capacity(original.len());
+            changed.extend_from_slice(&original[..i]);
+            changed.push(new_arg);
+            args = Some(changed);
+        }
+    }
+    let changed = if let Some(args) = args {
+        let Some(changed) = rebuild(ctx, node, &args)? else {
+            return Ok(None);
+        };
+        changed
+    } else {
+        node
+    };
+    memo.insert(node, changed);
+    Ok(Some(changed))
+}

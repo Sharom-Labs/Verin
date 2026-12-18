@@ -43,4 +43,4 @@ pub use generated::*;
 pub use raw::NUL_TERMINATED;
 pub use status::*;
 
-pub(crate) use verin::{Budget, Cost};
+pub(crate) use verin::{Budget, Cost, CustomMethod};

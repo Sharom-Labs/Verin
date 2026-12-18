@@ -70,6 +70,7 @@ fn parameter_type(kind: Type) -> String {
         Type::Report | Type::IncompletePart => {
             unreachable!("report parameters are rejected by validation")
         }
+        Type::RewriteMethod => format!("{prefix}RewriteMethod"),
         Type::Cost => format!("{prefix}Cost"),
         Type::Budget => format!("{prefix}Budget"),
         Type::Text => format!("{prefix}Text"),

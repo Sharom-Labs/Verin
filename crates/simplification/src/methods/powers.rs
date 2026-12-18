@@ -1,10 +1,10 @@
 //! `powers.combine` and `powers.denest`, each only where it is valid.
 
-use verin_kernel::{BuiltinFunction, Error, Expr, NodeView};
+use verin_kernel::{BuiltinFunction, Error, Expr};
 
 use super::Tools;
 use crate::rewrite::{
-    Rewrite, argument_of, factors, power_parts, product, sign, small_integer, sum,
+    Rewrite, argument_of, arguments_of, power_parts, product, sign, small_integer, sum,
 };
 
 /// In a product: `exp(a)^m·exp(b)^n` to `exp(m·a + n·b)` for integers
@@ -16,28 +16,35 @@ pub(crate) fn combine(
     _root: bool,
 ) -> Result<Option<Rewrite>, Error> {
     let ctx = tools.ctx;
-    if argument_of_multiply(tools, node)?.is_none() {
+    let Some(parts) = arguments_of(ctx, node, BuiltinFunction::Multiply.id())? else {
         return Ok(None);
-    }
-    let parts = factors(ctx, node)?;
+    };
     let mut candidates = Vec::new();
-    // Exponentials.
-    let mut exponents = Vec::new();
-    let mut rest = Vec::new();
-    for &factor in &parts {
+    // Gather only actual exponentials; ordinary products need no temporary
+    // argument lists and a lone exponential has nothing to combine with.
+    let mut exponentials = Vec::new();
+    for (position, &factor) in parts.iter().enumerate() {
         let (base, exponent) = power_parts(ctx, factor)?;
-        let multiple = match exponent {
-            Some(e) => small_integer(ctx, e)?,
-            None => Some(1),
-        };
-        match (argument_of(ctx, base, BuiltinFunction::Exp.id())?, multiple) {
-            (Some(a), Some(m)) => {
-                exponents.push(ctx.multiply(crate::rewrite::integer(ctx, m)?, a)?);
+        if let Some(a) = argument_of(ctx, base, BuiltinFunction::Exp.id())? {
+            let multiple = match exponent {
+                Some(e) => small_integer(ctx, e)?,
+                None => Some(1),
+            };
+            if let Some(m) = multiple {
+                exponentials.push((position, a, m));
             }
-            _ => rest.push(factor),
         }
     }
-    if exponents.len() >= 2 {
+    if exponentials.len() >= 2 {
+        let mut rest = Vec::with_capacity(parts.len() - exponentials.len() + 1);
+        let mut exponents = Vec::with_capacity(exponentials.len());
+        let mut previous = 0;
+        for (position, a, m) in exponentials {
+            rest.extend_from_slice(&parts[previous..position]);
+            exponents.push(ctx.multiply(crate::rewrite::integer(ctx, m)?, a)?);
+            previous = position + 1;
+        }
+        rest.extend_from_slice(&parts[previous..]);
         let exponent = sum(ctx, &exponents)?;
         rest.push(ctx.construct_builtin(BuiltinFunction::Exp, &[exponent])?);
         candidates.push(Rewrite::new(
@@ -88,13 +95,6 @@ pub(crate) fn combine(
         }
     }
     tools.best(node, candidates)
-}
-
-fn argument_of_multiply(tools: &Tools<'_, '_>, node: Expr) -> Result<Option<()>, Error> {
-    Ok(match tools.ctx.view(node)? {
-        NodeView::Call { function, .. } if function == BuiltinFunction::Multiply.id() => Some(()),
-        _ => None,
-    })
 }
 
 /// `(x^a)^b` to `x^(a·b)` for a positive real `x` and a real `a`, and

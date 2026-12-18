@@ -145,6 +145,12 @@ impl FromValue for Integer {
     }
 }
 
+impl FromValue for verin::CustomMethod {
+    fn from_value(ctx: &Ctx<'_>, value: &Value, parameter: &str) -> Result<Self, Error> {
+        Vec::<Expr>::from_value(ctx, value, parameter).map(verin::CustomMethod::rules)
+    }
+}
+
 impl FromValue for Cost {
     fn from_value(ctx: &Ctx<'_>, value: &Value, parameter: &str) -> Result<Cost, Error> {
         let pairs = Vec::<(Expr, Integer)>::from_value(ctx, value, parameter)?;

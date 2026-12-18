@@ -1,6 +1,6 @@
 use crate::*;
 
-const SIMPLIFY_PARAMETERS: [Parameter; 6] = [
+const SIMPLIFY_PARAMETERS: [Parameter; 8] = [
     Parameter::required(
         "expression",
         Type::Expression,
@@ -20,21 +20,33 @@ const SIMPLIFY_PARAMETERS: [Parameter; 6] = [
     ),
     Parameter::keyword(
         "strategy",
-        Type::Choice(&["passes", "search"]),
+        Type::Choice(&["passes", "portfolio", "search"]),
         DefaultValue::Choice("passes"),
-        "`\"passes\"` repeats cheap passes until nothing shrinks (idempotent); `\"search\"` then also tries rewrites that first make the expression larger, keeping the best few forms, within the budget.",
+        "`\"passes\"` repeats cheap passes until nothing shrinks (idempotent); `\"portfolio\"` compares bounded beams in different rule orders; `\"search\"` explores an e-graph of checked rewrites until saturation or two rounds without a smaller result.",
     ),
     Parameter::keyword(
         "budget",
         Type::Optional(&Type::Budget),
         DefaultValue::Nothing,
-        "Work units, a timedelta, or a dict with work and time limits (in C, pass time in seconds). Absent, the work budget grows with the input. When either limit is reached, returns the best form found so far.",
+        "A timedelta or a dict with time and memory limits (memory is tracked engine bytes; in C, pass time in seconds). If supplied and reached, returns the best form found so far. Otherwise the strategy runs to its own stopping rule.",
     ),
     Parameter::keyword(
         "cost",
         Type::Optional(&Type::Cost),
         DefaultValue::Nothing,
         "Nonnegative per-function weights merged with the operation count, or a callable giving a nonnegative integer cost for the whole expression.",
+    ),
+    Parameter::keyword(
+        "method_custom",
+        Type::Optional(&Type::Mapping(&Type::Text, &Type::RewriteMethod)),
+        DefaultValue::Nothing,
+        "Per-call named rule sets or candidate functions. Names are prefixed with `custom.`. In C, pass ordered rule sets only.",
+    ),
+    Parameter::keyword(
+        "checked",
+        Type::Bool,
+        DefaultValue::Bool(false),
+        "Require independent exact checking of each custom rewrite; otherwise the result is conditional on the custom methods it used.",
     ),
 ];
 
@@ -49,7 +61,7 @@ pub const OPERATIONS: &[Operation] = &[
         cacheable: true,
         claim: Claim::Kind {
             kind: "equivalence",
-            statement: "The result equals `expression` wherever `expression` is defined, and keeps its conditions: where a rewrite would define the result at more points, the result carries the lost definedness as a guard. It is never larger by the size measure.",
+            statement: "The result equals `expression` wherever `expression` is defined, and keeps its conditions: where a rewrite would define the result at more points, the result carries the lost definedness as a guard. It is never larger by the size measure. If an unchecked custom method was used, equality is conditional on that method.",
         },
         certificate: Certification::Kind {
             kind: "rewrite_chain",
@@ -77,15 +89,17 @@ pub const OPERATIONS: &[Operation] = &[
                     "unsupported",
                 ])),
                 DefaultValue::Nothing,
-                "The weakest independent check to accept. Omit to return the trace without evidence.",
+                "The weakest independent check to accept. Omit to return the trace without requested evidence.",
             ),
+            SIMPLIFY_PARAMETERS[6],
+            SIMPLIFY_PARAMETERS[7],
         ],
         result: Type::Report,
         lazy: LazyForm::No,
         cacheable: false,
         claim: Claim::Kind {
             kind: "equivalence",
-            statement: "The report's result is a simplification of its input, with the same domain of definition.",
+            statement: "The report's result is a simplification of its input, with the same domain of definition, conditional on any unchecked custom methods the report names.",
         },
         certificate: Certification::None {
             reason: "The result's evidence is supplied by the same checker as simplify; the trace itself is diagnostic.",

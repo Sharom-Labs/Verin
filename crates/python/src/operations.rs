@@ -56,6 +56,10 @@ fn invoke(
             {
                 Ok(Argument::CostFunction(argument.unbind()))
             }
+            Some(ParameterType::Optional(ParameterType::Mapping(
+                ParameterType::Text,
+                ParameterType::RewriteMethod,
+            ))) => conversion::custom_methods(&argument),
             Some(ParameterType::DecimalLiteral) => conversion::literal_argument(&argument, false),
             Some(ParameterType::FloatInput) => conversion::literal_argument(&argument, true),
             Some(ParameterType::Optional(ParameterType::PatternMatch))

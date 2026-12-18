@@ -21,7 +21,7 @@ pub(crate) struct Measure {
     memo: IdMap<Expr, u64>,
     /// `matrix`, a container that counts nothing itself.
     matrix: Option<FunctionId>,
-    elementary_definition: Option<verin_kernel::PropertyKey>,
+    pub(crate) elementary_definition: Option<verin_kernel::PropertyKey>,
     weights: Vec<(FunctionId, u64)>,
     callback: Option<CostFunction>,
 }
@@ -108,7 +108,10 @@ impl Measure {
             NodeView::Guarded { value, .. } => self.size(ctx, value)?,
             NodeView::Lambda { body, .. } => self.size(ctx, body)?,
             NodeView::Pending(_) => self.size(ctx, ctx.force(e)?)?,
-            _ => 0,
+            // Leaves require no traversal. Leave space for subtrees that
+            // actually benefit from memoization. Callback costs are cached
+            // even for leaves (and may give them nonzero costs).
+            _ => return Ok(0),
         };
         self.memo.insert(e, size);
         Ok(size)

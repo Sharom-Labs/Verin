@@ -16,7 +16,7 @@ pub fn register_incomplete_calls(builder: &mut RegistryBuilder) -> Result<(), Re
     verin_kernel::register_incomplete_best(
         builder,
         "simplify",
-        "Call again with a larger limit to continue simplifying.",
+        "call again with a larger limit to continue simplifying",
     )?;
     builder.fact_slot(verin_kernel::FactSlotDescriptor {
         name: crate::call_budget::BUDGET_SOURCE.into(),

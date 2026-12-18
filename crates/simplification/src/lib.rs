@@ -6,7 +6,7 @@
 //!   prove them.
 //! - [`measure`]: the size measure "simpler" means.
 //! - [`engine`]: the passes (bottom-up sweeps until nothing shrinks) and the
-//!   bounded search, with the budget's work units.
+//!   structurally terminating search strategies.
 //! - [`report`]: the steps taken and whether the budget ran out, and their
 //!   recording as a `rewrite_chain` certificate.
 

@@ -66,14 +66,15 @@ pub(crate) fn terms(ctx: &Ctx<'_>, e: Expr) -> Result<Vec<Expr>, Error> {
     })
 }
 
+/// Read factors without allocating; a non-product is its own single factor.
+pub(crate) fn factor_slice<'a>(ctx: &Ctx<'a>, e: &'a Expr) -> Result<&'a [Expr], Error> {
+    Ok(arguments_of(ctx, *e, BuiltinFunction::Multiply.id())?
+        .unwrap_or_else(|| std::slice::from_ref(e)))
+}
+
 /// The factors of a product (a single factor otherwise).
 pub(crate) fn factors(ctx: &Ctx<'_>, e: Expr) -> Result<Vec<Expr>, Error> {
-    Ok(
-        match arguments_of(ctx, e, BuiltinFunction::Multiply.id())? {
-            Some(arguments) => arguments.to_vec(),
-            None => vec![e],
-        },
-    )
+    Ok(factor_slice(ctx, &e)?.to_vec())
 }
 
 /// `(base, exponent)` of a power; `(e, None)` for anything else.

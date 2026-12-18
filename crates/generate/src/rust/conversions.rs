@@ -48,7 +48,8 @@ pub(super) fn result_helpers(kind: Type, names: &mut BTreeSet<&'static str>) {
         Type::Nothing => {
             names.insert("into_nothing");
         }
-        Type::RingNames
+        Type::RewriteMethod
+        | Type::RingNames
         | Type::RingValues
         | Type::ExpressionOrTuple
         | Type::MatrixInput
@@ -158,7 +159,7 @@ pub(super) fn to_value(kind: Type, expression: &str, place: Place) -> String {
         Type::Report | Type::IncompletePart => {
             unreachable!("report parameters are rejected by validation")
         }
-        Type::Cost | Type::Budget => format!("{expression}.into_value()"),
+        Type::RewriteMethod | Type::Cost | Type::Budget => format!("{expression}.into_value()"),
         Type::List(inner) if reference => format!(
             "Value::List({expression}.iter().map(|item| {}).collect())",
             to_value(*inner, "item", Place::Reference)
@@ -215,7 +216,8 @@ pub(super) fn from_value(operation: &Operation, kind: Type, expression: &str) ->
         Type::Report => format!("Report::from_value({name}, {expression})"),
         Type::IncompletePart => format!("IncompletePart::from_value({name}, {expression})"),
         Type::Nothing => format!("into_nothing({name}, {expression})"),
-        Type::RingNames
+        Type::RewriteMethod
+        | Type::RingNames
         | Type::RingValues
         | Type::ExpressionOrTuple
         | Type::MatrixInput

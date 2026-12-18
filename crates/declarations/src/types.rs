@@ -59,6 +59,8 @@ pub enum Type {
     Budget,
     /// Function weights or an in-process callable. Only as a parameter.
     Cost,
+    /// An ordered rule set or an in-process expression-to-expression callback.
+    RewriteMethod,
     /// `Value::Text`.
     Text,
     /// `Value::List`, every element of the given type.

@@ -175,9 +175,14 @@ fn convert(
         (ParameterType::Expression | ParameterType::Condition, Value::Integer(integer)) => {
             Value::Expr(ctx.integer(integer.clone())?)
         }
-        (ParameterType::Budget, Value::Integer(_) | Value::Expr(_) | Value::List(_)) => {
-            value.clone()
-        }
+        (ParameterType::Budget, Value::List(_)) => value.clone(),
+        (ParameterType::RewriteMethod, Value::List(_)) => convert(
+            ctx,
+            value,
+            ParameterType::List(&ParameterType::Expression),
+            parameter,
+            name,
+        )?,
         (ParameterType::Cost, Value::List(_)) => {
             crate::values::FromValue::from_value(ctx, value, name).map(verin::Cost::into_value)?
         }

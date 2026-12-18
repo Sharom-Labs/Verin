@@ -200,6 +200,9 @@ fn check_type(kind: Type, is_result: bool, report: &mut impl FnMut(String)) {
         Type::Report | Type::IncompletePart if !is_result => {
             report("a record is only a result type".to_owned())
         }
+        Type::RewriteMethod if is_result => {
+            report("a rewrite method is only a parameter type".to_owned())
+        }
         Type::Cost if is_result => report("a cost is only a parameter type".to_owned()),
         Type::Budget if is_result => report("a budget is only a parameter type".to_owned()),
         Type::DecimalLiteral | Type::FloatInput if is_result => {
