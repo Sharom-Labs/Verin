@@ -11,6 +11,7 @@ mod form;
 mod latex;
 mod names;
 mod numbers;
+mod numeric_value;
 mod one_line;
 mod operators;
 mod piecewise;

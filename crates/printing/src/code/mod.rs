@@ -11,6 +11,7 @@ mod name;
 use verin_kernel::{BuiltinFunction, Ctx, Error, Expr, FunctionId, IdSet, Integer, NodeView};
 
 use crate::numbers::{small, write_integer};
+use crate::numeric_value::{self, Number};
 use crate::operators::{Operator, Relation, classify};
 use crate::structure::{
     Scratch, is_negative_term, is_reciprocal, number_sign, order_terms, resolve, split_product,
@@ -300,6 +301,36 @@ impl<'w> Printer<'_, 'w> {
         Ok(())
     }
 
+    #[cold]
+    fn numeric(&mut self, value: Number) -> Result<(), Error> {
+        let (option, precision) = match value {
+            Number::Float(numerator, denominator, bits) => {
+                self.out.push_str("Float(");
+                if denominator == Integer::ONE {
+                    write_integer(self.out, &numerator, false);
+                } else {
+                    self.out.push_str("Rational(");
+                    write_integer(self.out, &numerator, false);
+                    self.out.push_str(", ");
+                    write_integer(self.out, &denominator, false);
+                    self.out.push(')');
+                }
+                self.out.push_str(", ");
+                ("bits", bits)
+            }
+            Number::Approximation(source, option, amount) => {
+                self.receiver(source)?;
+                self.out.push_str(".numeric(");
+                (option, amount)
+            }
+        };
+        self.out.push_str(option);
+        self.out.push('=');
+        crate::numbers::write_unsigned(self.out, precision);
+        self.out.push(')');
+        Ok(())
+    }
+
     fn call(&mut self, e: Expr, function: FunctionId, arguments: &'w [Expr]) -> Result<(), Error> {
         if self.units
             && let Some(units::Display { value, scale, .. }) = units::display(self.ctx, e)?
@@ -394,8 +425,12 @@ impl<'w> Printer<'_, 'w> {
                 if function == BuiltinFunction::Piecewise.id() {
                     return self.piecewise(arguments);
                 }
+                let descriptor = name::descriptor(self.ctx, function)?;
+                if let Some(value) = numeric_value::read(self.ctx, &descriptor.name, arguments)? {
+                    return self.numeric(value);
+                }
                 name::write_function(self.ctx, function, self.out)?;
-                let nullary = name::descriptor(self.ctx, function)?.arity == Some(0);
+                let nullary = descriptor.arity == Some(0);
                 if !(nullary && arguments.is_empty()) {
                     self.arguments(arguments)?;
                 }

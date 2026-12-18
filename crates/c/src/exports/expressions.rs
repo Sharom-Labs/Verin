@@ -188,7 +188,7 @@ fn divide(ctx: &Ctx<'_>, a: Expr, b: Expr) -> Result<Expr, Error> {
 
 /// One arithmetic export: two expressions in, one out.
 macro_rules! binary {
-    ($(#[$documentation:meta])* $name:ident, |$ctx:ident, $a:ident, $b:ident| $body:expr) => {
+    ($(#[$documentation:meta])* $name:ident, $operation:ident, |$ctx:ident, $a:ident, $b:ident| $body:expr) => {
         $(#[$documentation])*
         ///
         /// # Safety
@@ -200,6 +200,9 @@ macro_rules! binary {
             unsafe {
                 calls::expression(ctx, result, |$ctx| {
                     let ($a, $b) = (Expr::from_bits(a), Expr::from_bits(b));
+                    if let Some(value) = verin::rounded_binary($ctx, verin::Arithmetic::$operation, $a, $b)? {
+                        return Ok(value);
+                    }
                     $body
                 })
             }
@@ -210,26 +213,31 @@ macro_rules! binary {
 binary!(
     /// `a + b`.
     verin_add,
+    Add,
     |ctx, a, b| ctx.add(a, b)
 );
 binary!(
     /// `a - b`: `a + (-1) * b`.
     verin_subtract,
+    Subtract,
     |ctx, a, b| ctx.add(a, ctx.multiply(minus_one(ctx)?, b)?)
 );
 binary!(
     /// `a * b`.
     verin_multiply,
+    Multiply,
     |ctx, a, b| ctx.multiply(a, b)
 );
 binary!(
     /// `a / b`: `a * b^-1`; exact division by zero is `Undefined`.
     verin_divide,
+    Divide,
     |ctx, a, b| divide(ctx, a, b)
 );
 binary!(
     /// `a ^ b`.
     verin_power,
+    Power,
     |ctx, a, b| ctx.power(a, b)
 );
 

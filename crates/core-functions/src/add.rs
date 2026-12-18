@@ -124,7 +124,7 @@ fn term_key(ctx: &Ctx<'_>, expression: Expr) -> Result<Option<u64>, Error> {
 
 /// Whether two terms have equal factors (otherwise the collection changes
 /// nothing), or `None` when a term contains an infinity.
-fn may_combine(ctx: &Ctx<'_>, arguments: &[Expr]) -> Result<(Option<bool>, bool), Error> {
+fn may_combine(ctx: &Ctx<'_>, arguments: &[Expr]) -> Result<(Option<bool>, bool, bool), Error> {
     let mut inline = [0u64; INLINE_KEYS];
     let mut heap = Vec::new();
     let keys: &mut [u64] = if arguments.len() <= INLINE_KEYS {
@@ -135,19 +135,25 @@ fn may_combine(ctx: &Ctx<'_>, arguments: &[Expr]) -> Result<(Option<bool>, bool)
     };
     let mut count = 0;
     let mut slotted_pair = arguments.len() == 2;
+    let mut ineligible = false;
     for &argument in arguments {
         let facts = ctx.facts(argument)?;
         slotted_pair &= facts.bits.contains(FactBits::HAS_SLOT_VALUE);
         if !facts::eligible(&facts) {
+            ineligible = true;
             if facts.bits.contains(FactBits::HAS_INFINITY) {
-                return Ok((None, false));
+                return Ok((None, false, false));
             }
         } else if let Some(key) = term_key(ctx, argument)? {
             keys[count] = key;
             count += 1;
         }
     }
-    Ok((Some(has_duplicate(&mut keys[..count])), slotted_pair))
+    Ok((
+        Some(has_duplicate(&mut keys[..count])),
+        slotted_pair,
+        ineligible,
+    ))
 }
 
 pub fn construct(construction: &mut Construction<'_, '_>) -> Result<RuleOutcome, Error> {
@@ -158,7 +164,14 @@ pub fn construct(construction: &mut Construction<'_, '_>) -> Result<RuleOutcome,
         positions[..added.len()].copy_from_slice(added);
         return add_to_settled(construction, &positions[..added.len()]);
     }
-    let (combine, slotted_pair) = may_combine(construction.ctx(), construction.arguments())?;
+    let (combine, slotted_pair, ineligible) =
+        may_combine(construction.ctx(), construction.arguments())?;
+    if ineligible
+        && let Some(result) =
+            crate::rounded::arithmetic(construction.ctx(), "add", construction.arguments())?
+    {
+        return Ok(RuleOutcome::Replace(result));
+    }
     if slotted_pair
         && let Some(result) = combine_slotted_pair(construction.ctx(), construction.arguments())?
     {

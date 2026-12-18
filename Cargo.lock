@@ -195,6 +195,7 @@ dependencies = [
  "verin-kernel",
  "verin-lean",
  "verin-linear-algebra",
+ "verin-numeric",
  "verin-parsing",
  "verin-printing",
  "verin-rewriting",
@@ -502,6 +503,11 @@ dependencies = [
 [[package]]
 name = "verin-numeric"
 version = "0.0.0"
+dependencies = [
+ "verin-arithmetic",
+ "verin-checking",
+ "verin-kernel",
+]
 
 [[package]]
 name = "verin-oracle"

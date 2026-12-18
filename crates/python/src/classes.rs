@@ -37,6 +37,8 @@ pub(crate) enum Kind {
     LazyExpression,
     Integer,
     Rational,
+    Float,
+    Approximation,
     Symbol,
     InfiniteValue,
     Function,
@@ -76,6 +78,14 @@ pub(crate) struct Integer {}
 /// An exact rational that is not an integer, in lowest terms.
 #[pyclass(module = "verin", name = "Rational", extends = Number, frozen)]
 pub(crate) struct Rational {}
+
+/// A correctly rounded binary floating-point value.
+#[pyclass(module = "verin", name = "Float", extends = Number, frozen)]
+pub(crate) struct Float {}
+
+/// A number known to guaranteed digits.
+#[pyclass(module = "verin", name = "Approximation", extends = Number, frozen)]
+pub(crate) struct Approximation {}
 
 /// A value in its domain (by default `Complexes`).
 #[pyclass(module = "verin", name = "Symbol", extends = Expression, frozen)]
@@ -169,6 +179,14 @@ pub(crate) fn wrap(
             py,
             base.add_subclass(Number {}).add_subclass(Rational {}),
         )),
+        Kind::Float => any(Py::new(
+            py,
+            base.add_subclass(Number {}).add_subclass(Float {}),
+        )),
+        Kind::Approximation => any(Py::new(
+            py,
+            base.add_subclass(Number {}).add_subclass(Approximation {}),
+        )),
         Kind::Symbol => any(Py::new(py, base.add_subclass(Symbol {}))),
         Kind::InfiniteValue => any(Py::new(py, base.add_subclass(InfiniteValue {}))),
         Kind::Function => any(Py::new(py, base.add_subclass(Function {}))),
@@ -200,6 +218,10 @@ pub(crate) fn kind_of(ctx: &Ctx<'_>, e: Expr) -> Result<Kind, Error> {
 fn class_of(ctx: &Ctx<'_>, e: Expr, node: NodeKind) -> Result<Kind, Error> {
     Ok(match node {
         NodeKind::Call(function) if Some(function) == unit_function() => unit_kind(ctx, e)?,
+        NodeKind::Call(function) if Some(function) == numeric_float() => Kind::Float,
+        NodeKind::Call(function) if Some(function) == numeric_approximation() => {
+            Kind::Approximation
+        }
         NodeKind::Call(function) => call_kind(function),
         NodeKind::Integer => Kind::Integer,
         NodeKind::Rational => Kind::Rational,
@@ -223,6 +245,16 @@ fn symbol_kind(ctx: &Ctx<'_>, e: Expr) -> Result<Kind, Error> {
         NodeKind::Call(function) if Some(function) == function_space() => Kind::Function,
         _ => Kind::Symbol,
     })
+}
+
+fn numeric_float() -> Option<FunctionId> {
+    static ID: OnceLock<Option<FunctionId>> = OnceLock::new();
+    *ID.get_or_init(|| verin::registry().function(verin::FLOAT))
+}
+
+fn numeric_approximation() -> Option<FunctionId> {
+    static ID: OnceLock<Option<FunctionId>> = OnceLock::new();
+    *ID.get_or_init(|| verin::registry().function(verin::APPROXIMATION))
 }
 
 fn unit_function() -> Option<FunctionId> {
