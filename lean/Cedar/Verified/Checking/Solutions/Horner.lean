@@ -27,7 +27,7 @@ structure HornerSpec (env : Environment) (nz : Bool) (p : ℂ[X])
     evalPair 1#usize (atRoot env z) o.d = p.derivative.eval z ∧
     source (atRoot env z) o.tree = .number (p.eval z)
 
-private theorem coefficient_ok {i : Usize} {g : Gaussian} (table : Table env lits)
+theorem coefficient_ok {i : Usize} {g : Gaussian} (table : Table env lits)
     (h : coefficient i lits = ok (.Ok g)) : Canonical g ∧ denote g = env.literal i := by
   simp only [coefficient] at h
   split at h
