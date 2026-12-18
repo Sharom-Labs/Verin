@@ -96,3 +96,88 @@ pub fn equal(
     }
     Ok(false)
 }
+
+/// Check (X−Y)·s(X+Y) in (p(X),p(Y)). This verifies the proposed
+/// projection polynomial without trusting Newton sums or dividing by a
+/// possibly zero difference. Only nonreal conjugates use the conclusion.
+fn projects(ctx: &Ctx<'_>, p: &Poly, s: &Poly) -> Result<bool, Error> {
+    use crate::checkers::solutions::{
+        attempt,
+        witness::{combination, pack},
+    };
+    use crate::core::{
+        closed::{Kind, Op},
+        solutions::{horner, residual, substitute},
+    };
+    use cedar_polynomials::RationalPolynomial as P;
+    let run = ctx.run();
+    let mut lits = vec![cedar_arithmetic::Rational::ONE.negate()];
+    let mut tree = |p: &Poly| {
+        let a = pack(&P::from_integer_polynomial(p), &mut lits);
+        attempt(horner(&a, true, &lits, run))
+    };
+    let (Some(h), Some(k)) = (tree(p)?, tree(s)?) else {
+        return Ok(false);
+    };
+    let bin = |op, l, r| Kind::Binary(op, Box::new(l), Box::new(r));
+    let sum = bin(Op::Add, Kind::Atom(0), Kind::Atom(1));
+    let diff = bin(
+        Op::Add,
+        Kind::Atom(0),
+        bin(Op::Multiply, Kind::Literal(0), Kind::Atom(1)),
+    );
+    let d = bin(Op::Multiply, diff, substitute(&k.tree, &[sum]));
+    let other = substitute(&h.tree, &[Kind::Atom(1)]);
+    let Some(c) = combination(ctx, 2, &d, vec![h.tree, other], &mut lits)? else {
+        return Ok(false);
+    };
+    Ok(attempt(residual(2, d, c, &lits, run))? == Some(true))
+}
+
+/// Secondary order inside a certified projection. Unlike the search
+/// above, use only the original enclosures. This implication alone cannot
+/// verify the winding/count premise for the two rectangles.
+pub(super) fn transition(
+    ctx: &Ctx<'_>,
+    p: &Poly,
+    a: &ComplexBox,
+    q: &Poly,
+    b: &ComplexBox,
+) -> Result<bool, Error> {
+    use crate::checkers::solutions::attempt;
+    use crate::core::isolation::{Interval, separated};
+    use cedar_arithmetic::Rational as Q;
+    if !matches!(p.degree(), Some(2..=5))
+        || !matches!(q.degree(), Some(2..=5))
+        || a.imaginary_lower <= Q::ZERO
+        || b.imaginary_upper >= Q::ZERO
+    {
+        return Ok(false);
+    }
+    let run = ctx.run();
+    let first = Interval {
+        lo: a.imaginary_lower.clone(),
+        hi: a.imaginary_upper.clone(),
+    };
+    let second = Interval {
+        lo: b.imaginary_upper.negate(),
+        hi: b.imaginary_lower.negate(),
+    };
+    if attempt(separated(&first, &second, run))? != Some(true) {
+        return Ok(false);
+    }
+    let mut s = pair_sums(ctx, p)?;
+    if p != q {
+        s = s.multiply(&pair_sums(ctx, q)?, run)?;
+    }
+    let s = s.square_free_part(run).map_err(internal)?;
+    let l = (&a.real_lower).min(&b.real_lower);
+    let r = (&a.real_upper).max(&b.real_upper);
+    let hull = Interval {
+        lo: l.add(l, run)?,
+        hi: r.add(r, run)?,
+    };
+    Ok(super::real::singleton(ctx, &s, &hull)?
+        && projects(ctx, p, &s)?
+        && (p == q || projects(ctx, q, &s)?))
+}

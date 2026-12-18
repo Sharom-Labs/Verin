@@ -21,10 +21,12 @@ pub mod irreducible;
 pub mod minimal;
 pub mod quotient;
 pub(crate) mod reading;
+mod real;
 pub mod ties;
+mod tower;
 pub mod witness;
 
-pub(crate) use certificate::check_isolation_payload;
+pub(crate) use certificate::{check_isolation_payload, isolation_replay_ready};
 use reading::{lower, read_polynomial, upper};
 
 /// The checker's name, as the declarations spell it.

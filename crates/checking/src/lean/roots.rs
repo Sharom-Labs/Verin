@@ -5,9 +5,7 @@ mod minimal;
 use super::polynomial::{binds, tuple};
 use super::terms::unsupported;
 use crate::checkers::roots::reading::{number, read_lambda};
-use cedar_kernel::{
-    BuiltinFunction, Certificate, Ctx, Error, EvidenceLevel, Expr, NodeView, Rational,
-};
+use cedar_kernel::{BuiltinFunction, Certificate, Ctx, Error, Expr, NodeView, Rational};
 use cedar_lean::LeanClaim;
 use cedar_polynomials::RationalPolynomial as P;
 
@@ -163,7 +161,14 @@ pub(super) fn claim(ctx: &Ctx<'_>, c: &Certificate, isolation: bool) -> Result<L
     binds(ctx, c, &c.payload)?;
     // Never promote a malformed witness (including the modular lift data
     // when the Lean proof instead uses a discriminant).
-    if crate::checkers::check_certificate(ctx, c)? != EvidenceLevel::CedarProved {
+    // Witness validation and proof level are distinct: the kernel can
+    // check a winding or irreducibility proof outside the extracted path.
+    let ready = if isolation {
+        crate::checkers::roots::isolation_replay_ready(ctx, &c.payload)?
+    } else {
+        crate::checkers::roots::minimal::validated(ctx, &c.payload)?.is_some()
+    };
+    if !ready {
         return Err(unsupported("unverified root or factor witnesses"));
     }
     if isolation {
