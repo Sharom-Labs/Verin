@@ -27,7 +27,7 @@ pub fn truth_number(truth: Truth) -> i32 {
     match truth {
         Truth::False => 0,
         Truth::True => 1,
-        Truth::Unknown => 2,
+        _ => 2,
     }
 }
 

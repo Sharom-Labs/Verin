@@ -29,6 +29,7 @@ fn kept(ctx: &Ctx<'_>, base: i64, top: i64, bottom: i64) -> Expr {
 
 #[test]
 fn square_factors_come_out_of_roots() {
+    let _test = verin_test_support::start();
     with_context(|ctx| {
         let root_three = kept(ctx, 3, 1, 2);
         let root_two = kept(ctx, 2, 1, 2);
@@ -55,6 +56,7 @@ fn square_factors_come_out_of_roots() {
 
 #[test]
 fn perfect_power_bases_rescale_the_exponent() {
+    let _test = verin_test_support::start();
     with_context(|ctx| {
         let root_two = kept(ctx, 2, 1, 2);
         assert_eq!(root(ctx, 4, 1, 4), root_two);
@@ -67,6 +69,7 @@ fn perfect_power_bases_rescale_the_exponent() {
 
 #[test]
 fn denominators_are_rationalized() {
+    let _test = verin_test_support::start();
     with_context(|ctx| {
         let root_two = kept(ctx, 2, 1, 2);
         let half = fraction(ctx, 1, 2);
@@ -84,6 +87,7 @@ fn denominators_are_rationalized() {
 
 #[test]
 fn atoms_with_different_exponents_split() {
+    let _test = verin_test_support::start();
     with_context(|ctx| {
         // 12^(1/3) = 2^(2/3) 3^(1/3).
         assert_eq!(
@@ -96,6 +100,7 @@ fn atoms_with_different_exponents_split() {
 
 #[test]
 fn products_merge_equal_exponents_and_shared_atoms() {
+    let _test = verin_test_support::start();
     with_context(|ctx| {
         let root_two = kept(ctx, 2, 1, 2);
         let root_three = kept(ctx, 3, 1, 2);
@@ -128,6 +133,7 @@ fn products_merge_equal_exponents_and_shared_atoms() {
 
 #[test]
 fn rational_powers_distribute_over_positive_radical_products() {
+    let _test = verin_test_support::start();
     with_context(|ctx| {
         // (2√3)^(1/2) = 2^(1/2) 3^(1/4).
         let base = times(ctx, &[integer(ctx, 2), kept(ctx, 3, 1, 2)]);
@@ -148,6 +154,7 @@ fn rational_powers_distribute_over_positive_radical_products() {
 
 #[test]
 fn negative_bases_reach_the_positive_canonical_form() {
+    let _test = verin_test_support::start();
     with_context(|ctx| {
         let i = root(ctx, -1, 1, 2);
         assert_eq!(
@@ -167,6 +174,7 @@ fn big(ctx: &Ctx<'_>, value: &Integer) -> Expr {
 
 #[test]
 fn large_bases_use_trial_division_and_perfect_powers() {
+    let _test = verin_test_support::start();
     with_context(|ctx| {
         let run = ctx.run();
         let two = Integer::from_i64(2);

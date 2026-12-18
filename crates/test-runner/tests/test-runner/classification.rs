@@ -208,10 +208,17 @@ fn without_counters_a_lone_slowdown_is_a_regression() {
         &policy,
     );
     assert_eq!(kinds(&findings), ["lone_slowdown"]);
+
+    let busy_worker = Observation {
+        contention: 1.4,
+        ..observed(Tier::Regular, current)
+    };
+    let findings = classify_test(&busy_worker, Some(&baseline), Some(1.05), &policy);
+    assert_eq!(kinds(&findings), ["contended"]);
 }
 
 #[test]
-fn an_unmeasured_test_is_judged_by_the_budget_alone() {
+fn a_wall_only_test_has_a_budget_only_when_its_worker_is_quiet() {
     let _test = start();
     let policy = Policy::default();
     let unmeasured = |wall| Observation {
@@ -225,6 +232,16 @@ fn an_unmeasured_test_is_judged_by_the_budget_alone() {
     assert_eq!(kinds(&findings), ["unmeasured"]);
     let findings = classify_test(&unmeasured(1_200_000), Some(&baseline), Some(1.0), &policy);
     assert_eq!(kinds(&findings), ["over_budget", "unmeasured"]);
+    assert!(findings.iter().any(|finding| finding.fails(&policy)));
+
+    // The rest of the run can look quiet even if this worker is loaded.
+    let loaded = Observation {
+        contention: 1.4,
+        ..unmeasured(1_200_000)
+    };
+    let findings = classify_test(&loaded, Some(&baseline), Some(1.0), &policy);
+    assert_eq!(kinds(&findings), ["contended_budget", "unmeasured"]);
+    assert!(!findings.iter().any(|finding| finding.fails(&policy)));
 }
 
 #[test]

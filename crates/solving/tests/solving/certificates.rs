@@ -5,6 +5,7 @@ use crate::support::*;
 
 #[test]
 fn rational_solutions_are_checked() {
+    let _test = verin_test_support::start();
     assert_eq!(evidence(&[], "x^2 - 4", "x"), EvidenceLevel::VerinProved);
     assert_eq!(
         evidence(&[], "x + y = 3 ∧ x - y = 1", "x, y"),
@@ -14,11 +15,13 @@ fn rational_solutions_are_checked() {
 
 #[test]
 fn exact_nonreal_members_are_distinct_complex_roots() {
+    let _test = verin_test_support::start();
     assert_eq!(evidence(&[], "x^2 + 1", "x"), EvidenceLevel::VerinProved);
 }
 
 #[test]
 fn parameter_cases_are_checked() {
+    let _test = verin_test_support::start();
     assert_eq!(
         evidence(&[], "a*x - 1", "x"),
         EvidenceLevel::NumericallyChecked
@@ -27,6 +30,7 @@ fn parameter_cases_are_checked() {
 
 #[test]
 fn radicals_are_checked() {
+    let _test = verin_test_support::start();
     assert_eq!(
         evidence(&[], "x^2 - 2", "x"),
         EvidenceLevel::NumericallyChecked
@@ -62,6 +66,7 @@ fn families_are_checked() {
 
 #[test]
 fn a_wrong_solution_is_refuted() {
+    let _test = verin_test_support::start();
     let verdict = check_answer("x^2 - 4", "x", "x^2 - 9");
     assert!(
         matches!(&verdict, Err(e) if matches!(e.kind, ErrorKind::ClaimRefuted { .. })),
@@ -71,6 +76,7 @@ fn a_wrong_solution_is_refuted() {
 
 #[test]
 fn a_missing_root_is_refuted() {
+    let _test = verin_test_support::start();
     let verdict = check_answer("x^2 - 4", "x", "x - 2");
     assert!(
         matches!(&verdict, Err(e) if matches!(e.kind, ErrorKind::ClaimRefuted { .. })),
@@ -145,6 +151,7 @@ fn degree(
 
 #[test]
 fn root_count_does_not_require_registered_engine_operations() {
+    let _test = verin_test_support::start();
     use crate::engine::Implementation;
     let operations: [(&str, Implementation); 3] =
         [("degree", degree), ("derivative", one), ("gcd", one)];
@@ -164,6 +171,7 @@ fn root_count_does_not_require_registered_engine_operations() {
 
 #[test]
 fn a_failing_engine_degree_operation_cannot_affect_the_checked_count() {
+    let _test = verin_test_support::start();
     use crate::engine::*;
     fn not_polynomial(_: &Ctx<'_>, _: &[Value]) -> Result<Value, Error> {
         Err(Error::new(
@@ -187,6 +195,7 @@ fn a_failing_engine_degree_operation_cannot_affect_the_checked_count() {
 
 #[test]
 fn resource_errors_inside_root_counting_propagate() {
+    let _test = verin_test_support::start();
     use verin_execution::{CancelToken, Clock, EngineMemory, InterruptKind, Limits, Run};
     let token = CancelToken::new();
     token.cancel();
@@ -221,11 +230,11 @@ fn resource_errors_inside_root_counting_propagate() {
     );
     for (i, run) in [cancelled, timed, limited].iter().enumerate() {
         let error = check_with_operations(run, &[]).unwrap_err();
-        let ErrorKind::LimitReached { interrupt, .. } = error.kind else {
+        let Some(interrupt) = error.kind.interruption() else {
             panic!("{error:?}")
         };
         assert!(matches!(
-            (i, interrupt.kind),
+            (i, &interrupt.kind),
             (0, InterruptKind::Cancelled)
                 | (1, InterruptKind::TimeLimit { .. })
                 | (2, InterruptKind::EngineMemoryLimit { .. })
@@ -235,6 +244,7 @@ fn resource_errors_inside_root_counting_propagate() {
 
 #[test]
 fn repeated_factors_count_once_even_with_a_nonmonic_polynomial() {
+    let _test = verin_test_support::start();
     let input = "(2*x-1)^3*(x+3)^2";
     assert_eq!(evidence(&[], input, "x"), EvidenceLevel::VerinProved);
     assert!(

@@ -2,6 +2,7 @@ use super::*;
 
 #[test]
 fn exact_folding_and_principal_roots() {
+    let _test = verin_test_support::start();
     with_context(|ctx| {
         let third = fraction(ctx, 1, 3);
         assert_eq!(ctx.add(third, fraction(ctx, 2, 3))?, integer(ctx, 1));
@@ -42,6 +43,7 @@ fn exact_folding_and_principal_roots() {
 
 #[test]
 fn exact_bit_boundary() {
+    let _test = verin_test_support::start();
     with_context(|ctx| {
         let two = integer(ctx, 2);
         let NodeView::Integer(value) = ctx.view(ctx.power(two, integer(ctx, 9999))?)? else {

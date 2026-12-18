@@ -25,6 +25,7 @@ fn factor_list(factorization: &MultivariateIntegerFactorization) -> Vec<(Polynom
 
 #[test]
 fn difference_of_squares() {
+    let _test = verin_test_support::start();
     let factorization = assert_factors(&sparse(2, "x^2 - y^2"));
     assert_eq!(factorization.content, integer(1));
     assert_eq!(
@@ -35,6 +36,7 @@ fn difference_of_squares() {
 
 #[test]
 fn contents_signs_and_multiplicities() {
+    let _test = verin_test_support::start();
     let input = product(&[
         &sparse(3, "-2*y - 2"),
         &sparse(3, "x + y"),
@@ -60,6 +62,7 @@ fn contents_signs_and_multiplicities() {
 
 #[test]
 fn irreducible_polynomials_stay_whole() {
+    let _test = verin_test_support::start();
     let input = sparse(3, "x^3 + y^3 + z^3 + x*y*z + 1");
     let factorization = assert_factors(&input);
     assert_eq!(factor_list(&factorization), vec![(input, 1)]);
@@ -71,6 +74,7 @@ fn irreducible_polynomials_stay_whole() {
 
 #[test]
 fn a_polynomial_leading_coefficient() {
+    let _test = verin_test_support::start();
     let a = sparse(2, "y*x + 3");
     let b = sparse(2, "y*x^2 - 2");
     let factorization = assert_factors(&product(&[&a, &b]));
@@ -93,6 +97,7 @@ fn non_monic_leading_coefficients() {
 
 #[test]
 fn constants_and_zero() {
+    let _test = verin_test_support::start();
     let zero = Polynomial::zero(2, MonomialOrder::Lexicographic);
     let factorization = assert_factors(&zero);
     assert_eq!(factorization.content, integer(0));
@@ -103,6 +108,7 @@ fn constants_and_zero() {
 
 #[test]
 fn univariate_factors_keep_their_evidence() {
+    let _test = verin_test_support::start();
     let factorization = assert_factors(&sparse(2, "y^4 - 1"));
     assert_eq!(factorization.factors.len(), 3);
     assert!(matches!(
@@ -113,6 +119,7 @@ fn univariate_factors_keep_their_evidence() {
 
 #[test]
 fn graded_order_is_kept() {
+    let _test = verin_test_support::start();
     let order = MonomialOrder::GradedReverseLexicographic;
     let input = sparse(2, "x^2 - y^2").with_order(order);
     let factorization = assert_factors(&input);
@@ -121,6 +128,7 @@ fn graded_order_is_kept() {
 
 #[test]
 fn checks_reject_wrong_records() {
+    let _test = verin_test_support::start();
     let input = sparse(2, "x^2 - y^2");
     let mut factorization = input.factor(&run()).unwrap();
     factorization.factors[0].1 = 2;
@@ -129,6 +137,7 @@ fn checks_reject_wrong_records() {
 
 #[test]
 fn cancellation_is_reported() {
+    let _test = verin_test_support::start();
     let input = sparse(2, "x^2 - y^2");
     assert!(matches!(
         input.factor(&expired_run()),
@@ -138,6 +147,7 @@ fn cancellation_is_reported() {
 
 #[test]
 fn powers_of_a_sum_minus_one() {
+    let _test = verin_test_support::start();
     // (x + y)^3 - 1 = (s - 1)(s^2 + s + 1) with s = x + y.
     let s = sparse(2, "x + y");
     let input = product(&[&s, &s, &s]).subtract(&sparse(2, "1")).unwrap();
@@ -201,6 +211,7 @@ fn property_sweep() {
 /// they are distributed to the image factors (Wang).
 #[test]
 fn leading_coefficients_with_several_factors() {
+    let _test = verin_test_support::start();
     let a = sparse(3, "y^2*x^2 + y + x");
     let b = sparse(3, "z^2*x^2 - z + 1");
     let factorization = assert_factors(&product(&[&a, &b]));

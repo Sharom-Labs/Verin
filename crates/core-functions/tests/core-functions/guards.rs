@@ -14,6 +14,7 @@ fn guarded(ctx: &Ctx<'_>, expression: Expr, expected: Expr, base: Expr) {
 
 #[test]
 fn cancelling_negative_exponents_preserves_the_pole() {
+    let _test = verin_test_support::start();
     with_context(|ctx| {
         let x = symbol(ctx, "x");
         let one = integer(ctx, 1);
@@ -46,6 +47,7 @@ fn cancelling_negative_exponents_preserves_the_pole() {
 
 #[test]
 fn dropping_subtrees_keeps_nested_domains() {
+    let _test = verin_test_support::start();
     with_context(|ctx| {
         let x = symbol(ctx, "x");
         let one = integer(ctx, 1);
@@ -123,6 +125,7 @@ fn complex_facts(bits: u32) -> Facts {
 
 #[test]
 fn a_total_call_drops_like_a_symbol() {
+    let _test = verin_test_support::start();
     with_functions(|ctx, [total, partial, nonzero]| {
         let x = symbol(ctx, "x");
         let (zero, one, minus_one) = (integer(ctx, 0), integer(ctx, 1), integer(ctx, -1));

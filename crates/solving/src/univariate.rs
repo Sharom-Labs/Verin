@@ -144,7 +144,7 @@ fn rational(
             match domain::admits(ctx, root, unknown)? {
                 Truth::True => {}
                 Truth::False => continue,
-                Truth::Unknown => return solver.unsolved(forms, &unknowns),
+                _ => return solver.unsolved(forms, &unknowns),
             }
         }
         distinct.push(root);
@@ -234,7 +234,7 @@ pub(crate) fn filter(
                     match vanishes_at(ctx, others, unknowns, member)? {
                         Truth::True => kept.push(member),
                         Truth::False => {}
-                        Truth::Unknown => undecided = true,
+                        _ => undecided = true,
                     }
                 }
                 if undecided {
@@ -272,7 +272,7 @@ pub(crate) fn vanishes_at(
         match build::decide(ctx, build::equal(ctx, at, zero)?)? {
             Truth::True => {}
             Truth::False => return Ok(Truth::False),
-            Truth::Unknown => result = Truth::Unknown,
+            _ => result = Truth::Unknown,
         }
     }
     Ok(result)

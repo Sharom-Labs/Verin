@@ -53,6 +53,7 @@ fn steps_survive_a_rewrite_chain_unchanged() {
 
 #[test]
 fn the_kind_is_registered_with_its_format_version() {
+    let _test = verin_test_support::start();
     let registry = registry();
     let kind = registry.certificate_kind(REWRITE_CHAIN).unwrap();
     let descriptor = registry.certificate_kind_descriptor(kind).unwrap();

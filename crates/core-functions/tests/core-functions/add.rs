@@ -2,6 +2,7 @@ use super::*;
 
 #[test]
 fn like_products_share_a_rational_coefficient() {
+    let _test = verin_test_support::start();
     with_context(|ctx| {
         let x = symbol(ctx, "x");
         let y = symbol(ctx, "y");
@@ -21,6 +22,7 @@ fn like_products_share_a_rational_coefficient() {
 
 #[test]
 fn held_term_does_not_join_unheld_terms() {
+    let _test = verin_test_support::start();
     with_context(|ctx| {
         let x = symbol(ctx, "x");
         let held = ctx.construct_builtin(BuiltinFunction::Hold, &[x])?;

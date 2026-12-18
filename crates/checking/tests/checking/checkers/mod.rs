@@ -265,6 +265,7 @@ fn operation_checkers_confirm_results_and_refute_wrong_ones() {
 
 #[test]
 fn every_declared_certificate_kind_and_checker_is_registered() {
+    let _test = verin_test_support::start();
     let registry = registry();
     for operation in operations() {
         let Certification::Kind { kind, checker } = operation.certificate else {

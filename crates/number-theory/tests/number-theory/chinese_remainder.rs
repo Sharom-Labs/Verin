@@ -11,6 +11,7 @@ fn floor_mod(value: &Integer, modulus: &Integer) -> Integer {
 
 #[test]
 fn known_systems() {
+    let _test = verin_test_support::start();
     let run = run();
     let result = chinese_remainder(
         &[integer(2), integer(3), integer(2)],
@@ -41,6 +42,7 @@ fn known_systems() {
 /// The solution satisfies every congruence and lies in 0..lcm.
 #[test]
 fn solutions_satisfy_every_congruence() {
+    let _test = verin_test_support::start();
     let run = run();
     let mut generator = Generator::new(60);
     for _ in 0..CASES {

@@ -60,6 +60,7 @@ fn continuous_values(seed: u64, count: usize) {
 
 #[test]
 fn the_limit_of_a_continuous_expression_is_its_value() {
+    let _test = verin_test_support::start();
     continuous_values(7, 4);
 }
 
@@ -89,6 +90,7 @@ fn products(factors: &[&str]) {
 
 #[test]
 fn the_limit_of_a_product_is_the_product_of_limits() {
+    let _test = verin_test_support::start();
     products(&["sin(x)/x", "(x**2 - 4)/(x - 2)"]);
 }
 
@@ -105,6 +107,7 @@ fn the_limit_of_a_product_is_the_product_of_limits_for_more_factors() {
 
 #[test]
 fn one_sided_limits_onto_a_cut_are_the_principal_value() {
+    let _test = verin_test_support::start();
     for a in ["-1", "-2", "-1/3", "-5"] {
         for side in [LimitSide::Left, LimitSide::Right] {
             with_plain_ctx(|ctx| {

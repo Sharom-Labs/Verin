@@ -42,13 +42,6 @@ pub fn kind(kind: &ErrorKind) -> (i32, &'static std::ffi::CStr) {
         ErrorKind::SolutionNotFound => (201, c"SolutionNotFound"),
         ErrorKind::IntegralNotFound => (202, c"IntegralNotFound"),
         ErrorKind::RewriteNotFound => (203, c"RewriteNotFound"),
-        ErrorKind::LimitReached { interrupt, .. } => match interrupt.kind {
-            InterruptKind::TimeLimit { .. } => (301, c"TimeLimitReached"),
-            InterruptKind::MemoryLimit { .. } | InterruptKind::EngineMemoryLimit { .. } => {
-                (302, c"MemoryLimitReached")
-            }
-            InterruptKind::Cancelled => (303, c"Cancelled"),
-        },
         ErrorKind::PrecisionNotReached => (401, c"PrecisionNotReached"),
         ErrorKind::InsufficientEvidence => (402, c"InsufficientEvidence"),
         ErrorKind::NameConflict { .. } => (501, c"NameConflict"),
@@ -63,6 +56,17 @@ pub fn kind(kind: &ErrorKind) -> (i32, &'static std::ffi::CStr) {
         ErrorKind::UnknownName { .. } => (507, c"UnknownName"),
         ErrorKind::ClaimRefuted { .. } => (601, c"ClaimRefuted"),
         ErrorKind::Internal => (600, c"InternalError"),
+        other => match other
+            .interruption()
+            .expect("error kind must have a binding translation")
+            .kind
+        {
+            InterruptKind::TimeLimit { .. } => (301, c"TimeLimitReached"),
+            InterruptKind::MemoryLimit { .. } | InterruptKind::EngineMemoryLimit { .. } => {
+                (302, c"MemoryLimitReached")
+            }
+            InterruptKind::Cancelled => (303, c"Cancelled"),
+        },
     }
 }
 

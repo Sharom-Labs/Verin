@@ -149,10 +149,7 @@ pub(super) fn coefficient(ctx: &Ctx<'_>, series: Expr, power: Expr) -> Result<Op
                 })
             };
             let prefix = match compute(chunk) {
-                Err(error)
-                    if chunk != numerator
-                        && !matches!(error.kind, ErrorKind::LimitReached { .. }) =>
-                {
+                Err(error) if chunk != numerator && error.kind.interruption().is_none() => {
                     compute(numerator)?
                 }
                 Ok(prefix) if chunk != numerator && prefix.has_guards => compute(numerator)?,

@@ -7,6 +7,7 @@ use crate::support::{CASES, Generator, rational, run};
 
 #[test]
 fn ring_laws() {
+    let _test = verin_test_support::start();
     let run = run();
     let mut generator = Generator::new(420);
     for _ in 0..CASES / 2 {
@@ -43,6 +44,7 @@ fn ring_laws() {
 /// monomial of a divisor.
 #[test]
 fn division_by_a_list() {
+    let _test = verin_test_support::start();
     let run = run();
     let mut generator = Generator::new(421);
     for _ in 0..CASES / 2 {
@@ -75,6 +77,7 @@ fn division_by_a_list() {
 /// divided by (x y - 1, y^2 - 1) in lex order.
 #[test]
 fn textbook_division() {
+    let _test = verin_test_support::start();
     let run = run();
     let lex = MonomialOrder::Lexicographic;
     let t = |exponents: &[u32], value: i64| (Monomial::new(exponents.to_vec()), rational(value, 1));

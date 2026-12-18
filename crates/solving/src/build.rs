@@ -147,9 +147,7 @@ pub(crate) fn simplify_value(ctx: &Ctx<'_>, e: Expr) -> Result<Expr, Error> {
     }
     match operation(ctx, "to_root", &[Value::Expr(e)]) {
         Ok(value) => Ok(value),
-        Err(error) if matches!(error.kind, verin_kernel::ErrorKind::LimitReached { .. }) => {
-            Err(error)
-        }
+        Err(error) if error.kind.interruption().is_some() => Err(error),
         // Outside what `to_root` reads, or past its budget: as built.
         Err(_) => Ok(e),
     }
@@ -192,7 +190,7 @@ pub(crate) fn conjunction(ctx: &Ctx<'_>, parts: &[Expr]) -> Result<Option<Expr>,
             match decide(ctx, conjunct)? {
                 Truth::True => {}
                 Truth::False => return Ok(None),
-                Truth::Unknown => {
+                _ => {
                     if !kept.contains(&conjunct) {
                         kept.push(conjunct);
                     }

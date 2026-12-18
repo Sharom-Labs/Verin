@@ -24,6 +24,7 @@ fn check_gcd(a: &IntegerPolynomial, b: &IntegerPolynomial) -> IntegerPolynomial 
 
 #[test]
 fn known_gcds() {
+    let _test = verin_test_support::start();
     let run = run();
     // gcd(x^2 - 1, x^2 + 2x + 1) = x + 1
     let (g, left, right) = polynomial(&[-1, 0, 1])
@@ -58,6 +59,7 @@ fn known_gcds() {
 
 #[test]
 fn common_factors_are_found() {
+    let _test = verin_test_support::start();
     let run = run();
     let mut generator = Generator::new(140);
     for _ in 0..CASES / 2 {
@@ -80,6 +82,7 @@ fn common_factors_are_found() {
 
 #[test]
 fn large_coefficients_need_several_primes() {
+    let _test = verin_test_support::start();
     let run = run();
     let mut generator = Generator::new(141);
     for _ in 0..2 {
@@ -97,6 +100,7 @@ fn large_coefficients_need_several_primes() {
 
 #[test]
 fn stops_when_the_run_expires() {
+    let _test = verin_test_support::start();
     let a = polynomial(&[-1, 0, 1]);
     let b = polynomial(&[1, 2, 1]);
     assert!(a.gcd(&b, &expired_run()).is_err());

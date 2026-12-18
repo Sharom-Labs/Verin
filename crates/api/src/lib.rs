@@ -422,13 +422,10 @@ impl<'w> std::ops::Deref for Resumable<'_, 'w> {
 impl Resumable<'_, '_> {
     pub fn call(&self, operation: OperationId, arguments: &[Value]) -> Result<Value, Error> {
         let result = self.ctx.call(operation, arguments);
-        if matches!(
-            &result,
-            Err(Error {
-                kind: ErrorKind::LimitReached { .. },
-                ..
-            })
-        ) {
+        if result
+            .as_ref()
+            .is_err_and(|error| error.kind.interruption().is_some())
+        {
             (self.interrupted)(operation, arguments);
         }
         result

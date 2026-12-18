@@ -7,6 +7,7 @@ use verin_polynomials::{IntegerPolynomial, PolynomialError, RationalPolynomial};
 
 #[test]
 fn constants_including_zero() {
+    let _test = verin_test_support::start();
     let run = run();
     for value in [0, 1, -1, 17, -54] {
         let input = polynomial(&[value]);
@@ -24,6 +25,7 @@ fn constants_including_zero() {
 
 #[test]
 fn signed_content_multiplicities_and_factor_order() {
+    let _test = verin_test_support::start();
     let run = run();
     // -6 x (x-2)^2 (3x+1)^2
     let input = polynomial(&[0, -24, -120, -78, 180, -54]);
@@ -47,6 +49,7 @@ fn signed_content_multiplicities_and_factor_order() {
 
 #[test]
 fn rational_normalization() {
+    let _test = verin_test_support::start();
     let run = run();
     // -3/7 (x - 1/2) (x + 2/3)
     let input = rational_polynomial(&[(1, 7), (-1, 14), (-3, 7)]);
@@ -66,6 +69,7 @@ fn rational_normalization() {
 
 #[test]
 fn expired_runs_interrupt_search_and_check() {
+    let _test = verin_test_support::start();
     let expired = expired_run();
     let input = polynomial(&[-1, 0, 1]);
     assert!(matches!(

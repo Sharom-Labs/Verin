@@ -7,6 +7,7 @@ use crate::support::{CASES, Generator, polynomial, rational, rational_polynomial
 
 #[test]
 fn content_and_primitive_part() {
+    let _test = verin_test_support::start();
     let run = run();
     let p = rational_polynomial(&[(-1, 2), (1, 3)]);
     let (content, primitive) = p.content_and_primitive_part(&run).unwrap();
@@ -38,6 +39,7 @@ fn content_and_primitive_part() {
 
 #[test]
 fn gcds_are_monic_and_multiply_back() {
+    let _test = verin_test_support::start();
     let run = run();
     let mut generator = Generator::new(321);
     for _ in 0..CASES / 2 {
@@ -70,6 +72,7 @@ fn gcds_are_monic_and_multiply_back() {
 
 #[test]
 fn square_free_decomposition() {
+    let _test = verin_test_support::start();
     let run = run();
     // (3/2) (x - 1/2)^2 (x + 1)
     let factor = rational_polynomial(&[(-1, 2), (1, 1)]);

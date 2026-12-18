@@ -31,8 +31,8 @@ pub enum UpdateMode {
     /// after a change that moves all numbers at once, such as a build
     /// profile), so the baselines switch in one run instead of a window.
     Restart,
-    /// Record only tests that have no baseline yet (runs on branches), so
-    /// a branch never moves main's numbers.
+    /// Record missing baselines (including new metrics for an existing
+    /// test). A branch never moves main's existing numbers.
     NewTestsOnly,
     Never,
 }
@@ -81,6 +81,18 @@ impl TestBaseline {
         }
     }
 
+    /// Fill gaps, e.g. when a test that recorded only wall time gains a
+    /// guard. Keep all previously sampled metrics unchanged.
+    fn fill_missing(&mut self, metrics: &Metrics) {
+        for metric in Metric::ALL {
+            if let Some(value) = metric.of(metrics) {
+                self.samples
+                    .entry(metric.name())
+                    .or_insert_with(|| vec![value]);
+            }
+        }
+    }
+
     /// The samples recorded for `metric`, oldest first.
     pub fn samples(&self, metric: Metric) -> &[u64] {
         self.samples.get(metric.name()).map_or(&[], Vec::as_slice)
@@ -124,13 +136,17 @@ impl BaselineStore {
         for (test_id, metrics) in results {
             match mode {
                 UpdateMode::Never => return,
-                UpdateMode::NewTestsOnly if self.tests.contains_key(test_id) => continue,
+                UpdateMode::NewTestsOnly => self
+                    .tests
+                    .entry(test_id.to_string())
+                    .or_default()
+                    .fill_missing(metrics),
                 UpdateMode::Restart => {
                     let mut fresh = TestBaseline::default();
                     fresh.push(metrics);
                     self.tests.insert(test_id.to_string(), fresh);
                 }
-                _ => self
+                UpdateMode::Rolling => self
                     .tests
                     .entry(test_id.to_string())
                     .or_default()

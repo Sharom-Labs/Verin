@@ -6,6 +6,7 @@ use crate::support::{CASES, Generator, LARGE_PRIME, SMALL_PRIME, modulus, run};
 
 #[test]
 fn cofactors_multiply_back_and_are_coprime() {
+    let _test = verin_test_support::start();
     let run = run();
     let mut generator = Generator::new(230);
     for _ in 0..CASES {
@@ -40,6 +41,7 @@ fn cofactors_multiply_back_and_are_coprime() {
 
 #[test]
 fn bezout_coefficients() {
+    let _test = verin_test_support::start();
     let run = run();
     let mut generator = Generator::new(231);
     for _ in 0..CASES {
@@ -59,6 +61,7 @@ fn bezout_coefficients() {
 
 #[test]
 fn composite_moduli_can_fail() {
+    let _test = verin_test_support::start();
     let run = run();
     let four = modulus(4);
     let a = ModularPolynomial::new(four, vec![1, 0, 1]);

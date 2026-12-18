@@ -2,6 +2,7 @@ use super::*;
 
 #[test]
 fn order_facts_do_not_leak_to_complex_squares() {
+    let _test = verin_test_support::start();
     with_context(|ctx| {
         let two = integer(ctx, 2);
         let half = fraction(ctx, 1, 2);

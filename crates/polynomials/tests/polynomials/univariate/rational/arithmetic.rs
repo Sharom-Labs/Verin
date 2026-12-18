@@ -7,6 +7,7 @@ use crate::support::{CASES, Generator, expired_run, rational, rational_polynomia
 
 #[test]
 fn ring_laws() {
+    let _test = verin_test_support::start();
     let run = run();
     let mut generator = Generator::new(300);
     for _ in 0..CASES / 2 {
@@ -46,6 +47,7 @@ fn ring_laws() {
 
 #[test]
 fn known_values() {
+    let _test = verin_test_support::start();
     let run = run();
     let half_x_plus_one = rational_polynomial(&[(1, 1), (1, 2)]);
     assert_eq!(
@@ -72,6 +74,7 @@ fn known_values() {
 
 #[test]
 fn stops_when_the_run_expires() {
+    let _test = verin_test_support::start();
     let p = rational_polynomial(&[(1, 2), (1, 3)]);
     assert!(p.multiply(&p, &expired_run()).is_err());
 }

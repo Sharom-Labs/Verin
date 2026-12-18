@@ -7,6 +7,7 @@ use crate::support::{CASES, Generator, integer, run};
 
 #[test]
 fn matches_floor_division() {
+    let _test = verin_test_support::start();
     let mut generator = Generator::new(20);
     let run = run();
     for _ in 0..CASES {
@@ -28,5 +29,6 @@ fn matches_floor_division() {
 #[test]
 #[should_panic(expected = "remainder by zero")]
 fn zero_modulus_is_a_bug() {
+    let _test = verin_test_support::start();
     remainder_u64(&integer(5), 0);
 }

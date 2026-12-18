@@ -49,14 +49,14 @@ impl From<Error> for Stop {
 /// Errors that end the whole call: everything else a method raises means
 /// only that this method cannot decide the limit.
 pub(crate) fn is_fatal(error: &Error) -> bool {
-    matches!(
-        error.kind,
-        ErrorKind::LimitReached { .. }
-            | ErrorKind::Internal
-            | ErrorKind::ClaimRefuted { .. }
-            | ErrorKind::WorkspaceMismatch
-            | ErrorKind::StaleHandle
-    )
+    error.kind.interruption().is_some()
+        || matches!(
+            error.kind,
+            ErrorKind::Internal
+                | ErrorKind::ClaimRefuted { .. }
+                | ErrorKind::WorkspaceMismatch
+                | ErrorKind::StaleHandle
+        )
 }
 
 /// `Ok(Some(value))`, `Ok(None)` when a method gave up, or the fatal error.

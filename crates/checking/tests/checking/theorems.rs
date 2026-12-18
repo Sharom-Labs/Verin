@@ -82,6 +82,7 @@ fn every_theorem_core_functions_cite_exists() {
 
 #[test]
 fn unknown_names_are_not_theorems() {
+    let _test = verin_test_support::start();
     assert!(is_known_theorem("Verin.Rules.exponentOne"));
     assert!(!is_known_theorem("Verin.Rules.exponentOn"));
     assert!(!is_known_theorem("exponentOne"));

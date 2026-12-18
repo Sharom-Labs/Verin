@@ -148,6 +148,7 @@ const POINTS: [[i64; 3]; 3] = [[0, 2, -3], [0, -1, 5], [0, 7, 1]];
 
 #[test]
 fn pseudo_division_identity() {
+    let _test = verin_test_support::start();
     pseudo_division_identity_cases(3);
 }
 
@@ -191,6 +192,7 @@ fn pseudo_division_identity_cases(cases: usize) {
 
 #[test]
 fn pseudo_division_by_higher_degree_returns_dividend() {
+    let _test = verin_test_support::start();
     let a = sparse(2, "x*y + 1");
     let b = sparse(2, "x^2 + y");
     let (q, r) = a.pseudo_divide(&b, 0, &run()).unwrap();
@@ -202,6 +204,7 @@ fn pseudo_division_by_higher_degree_returns_dividend() {
 
 #[test]
 fn pseudo_remainder_in_another_variable() {
+    let _test = verin_test_support::start();
     // In y: a = x*y^2 + 1, b = 2*y + x; prem = 4a - q*b = x^3 + 4.
     let a = sparse(2, "x*y^2 + 1");
     let b = sparse(2, "2*y + x");
@@ -238,6 +241,7 @@ fn assert_against_sylvester(a: &Polynomial, b: &Polynomial, points: usize) {
 
 #[test]
 fn subresultants_and_resultant_match_sylvester_determinants() {
+    let _test = verin_test_support::start();
     sylvester_cases(2, 1);
 }
 
@@ -260,6 +264,7 @@ fn sylvester_cases(cases: usize, points: usize) {
 
 #[test]
 fn defective_sequences_match_sylvester_determinants() {
+    let _test = verin_test_support::start();
     // A degree gap of two: x^4 + y and x^3 + y leave the remainder
     // y - x*y of degree 1, below deg b - 1 (an abnormal step).
     let a = sparse(2, "x^4 + y");
@@ -283,6 +288,7 @@ fn knuth_example_matches_sylvester_determinants() {
 
 #[test]
 fn resultant_vanishes_exactly_with_a_common_factor() {
+    let _test = verin_test_support::start();
     common_factor_cases(2);
 }
 
@@ -310,6 +316,7 @@ fn common_factor_cases(cases: usize) {
 
 #[test]
 fn resultant_edge_cases() {
+    let _test = verin_test_support::start();
     let zero = Polynomial::zero(2, MonomialOrder::Lexicographic);
     let a = sparse(2, "x^2*y + 1");
     assert!(a.resultant(&zero, 0, &run()).unwrap().is_zero());
@@ -331,6 +338,7 @@ fn resultant_edge_cases() {
 
 #[test]
 fn subresultant_edge_cases() {
+    let _test = verin_test_support::start();
     let zero = Polynomial::zero(2, MonomialOrder::Lexicographic);
     let a = sparse(2, "x^2*y + 1");
     assert!(zero.subresultants(&zero, 0, &run()).unwrap().is_empty());
@@ -342,6 +350,7 @@ fn subresultant_edge_cases() {
 
 #[test]
 fn discriminants() {
+    let _test = verin_test_support::start();
     let quadratic = sparse(3, "x^2 + y*x + z");
     assert_eq!(
         quadratic.discriminant(0, &run()).unwrap().unwrap(),
@@ -374,6 +383,7 @@ fn discriminants() {
 
 #[test]
 fn interrupted_runs_stop() {
+    let _test = verin_test_support::start();
     let a = sparse(2, "x^4 + y*x + 1");
     let b = sparse(2, "x^3 + y");
     assert!(a.subresultants(&b, 0, &expired_run()).is_err());

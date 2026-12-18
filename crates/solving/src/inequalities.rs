@@ -66,7 +66,7 @@ fn cuts(ctx: &Ctx<'_>, test: Expr, x: Expr, points: &mut Vec<Expr>) -> Result<bo
             match build::decide(ctx, ctx.construct_builtin(F::Less, &[points[i], root])?)? {
                 Truth::True => i += 1,
                 Truth::False => break,
-                Truth::Unknown => return Ok(false),
+                _ => return Ok(false),
             }
         }
         if points.get(i) != Some(&root) {
@@ -113,7 +113,7 @@ pub(crate) fn restrict(
         match build::decide(ctx, at)? {
             Truth::True => included.push(true),
             Truth::False => included.push(false),
-            Truth::Unknown => return Ok(None),
+            _ => return Ok(None),
         }
     }
     let mut sets = vec![];

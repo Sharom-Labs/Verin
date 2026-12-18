@@ -16,6 +16,7 @@ fn m(exponents: &[u32]) -> Monomial {
 /// Examples from Cox, Little, and O'Shea, section 2.2.
 #[test]
 fn known_comparisons() {
+    let _test = verin_test_support::start();
     assert_eq!(
         m(&[1, 2, 0]).compare(&m(&[0, 3, 4]), LEX),
         Ordering::Greater
@@ -50,6 +51,7 @@ fn known_comparisons() {
 /// Total, transitive, and compatible with multiplication; 1 is least.
 #[test]
 fn orders_are_monomial_orders() {
+    let _test = verin_test_support::start();
     let mut generator = Generator::new(400);
     for _ in 0..CASES * 4 {
         let order = generator.order();
@@ -70,6 +72,7 @@ fn orders_are_monomial_orders() {
 
 #[test]
 fn division_and_degrees() {
+    let _test = verin_test_support::start();
     let a = m(&[2, 1, 0]);
     let b = m(&[1, 1, 0]);
     assert!(b.divides(&a));

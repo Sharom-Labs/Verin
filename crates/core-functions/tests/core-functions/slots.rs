@@ -3,6 +3,7 @@ use super::*;
 
 #[test]
 fn a_lambda_body_is_canonical() {
+    let _test = verin_test_support::start();
     with_context(|ctx| {
         let slot = ctx.slot(0)?;
         let (zero, one, minus_one) = (integer(ctx, 0), integer(ctx, 1), integer(ctx, -1));
@@ -72,6 +73,7 @@ fn same_shape(ctx: &Ctx<'_>, left: Expr, right: Expr, slot: Expr, x: Expr) -> bo
 /// shape: a lambda body is as canonical as any expression.
 #[test]
 fn slot_expressions_take_the_shape_of_symbol_expressions() {
+    let _test = verin_test_support::start();
     with_context(|ctx| {
         let (slot, x) = (ctx.slot(0)?, symbol(ctx, "x"));
         let mut generator = Generator(0x5107);

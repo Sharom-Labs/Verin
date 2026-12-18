@@ -33,6 +33,7 @@ fn check_ring_laws(a: &IntegerPolynomial, b: &IntegerPolynomial, c: &IntegerPoly
 
 #[test]
 fn ring_laws_on_random_polynomials() {
+    let _test = verin_test_support::start();
     let mut generator = Generator::new(100);
     for _ in 0..CASES {
         let a = generator.polynomial(5, 2);
@@ -44,6 +45,7 @@ fn ring_laws_on_random_polynomials() {
 
 #[test]
 fn known_products() {
+    let _test = verin_test_support::start();
     let run = run();
     // (x + 1)(x - 1) = x^2 - 1
     assert_eq!(
@@ -68,6 +70,7 @@ fn known_products() {
 /// schoolbook method, including all-negative and carry-heavy coefficients.
 #[test]
 fn kronecker_matches_schoolbook() {
+    let _test = verin_test_support::start();
     let run = run();
     let mut generator = Generator::new(101);
     for case in 0..4 {
@@ -102,6 +105,7 @@ fn kronecker_matches_schoolbook() {
 
 #[test]
 fn stops_when_the_run_expires() {
+    let _test = verin_test_support::start();
     let p = IntegerPolynomial::new(vec![integer(3); 40]);
     assert!(p.multiply(&p, &expired_run()).is_err());
     assert!(p.multiply_schoolbook(&p, &expired_run()).is_err());

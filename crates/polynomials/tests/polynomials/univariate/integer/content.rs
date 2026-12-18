@@ -7,6 +7,7 @@ use crate::support::{CASES, Generator, integer, polynomial, run};
 
 #[test]
 fn content_times_primitive_part_is_the_polynomial() {
+    let _test = verin_test_support::start();
     let run = run();
     let mut generator = Generator::new(130);
     for _ in 0..CASES {
