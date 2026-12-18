@@ -4305,6 +4305,60 @@ def core.derivative.check
       (Option core.derivative.Needs) (core.convert.FromSame
       cedar_arithmetic.error.ArithmeticError) residual
 
+/-- [cedar_checking::core::euler::agrees]:
+    Source: 'crates/checking/src/core/euler.rs', lines 244:0-252:1 -/
+def core.euler.agrees
+  (width : Std.Usize) (d : core.gaussian.Gaussian) (l : core.euler.Term)
+  (r : core.euler.Side) (run : cedar_arithmetic.cedar_execution.run.Run) :
+  Result (core.result.Result Bool cedar_arithmetic.error.ArithmeticError)
+  := do
+  let b ← core.gaussian.Gaussian.is_zero d
+  if b
+  then ok (core.result.Result.Ok false)
+  else
+    let r1 ← core.euler.form width d l run
+    let cf ← core.result.Result.Insts.CoreOpsTry.branch r1
+    match cf with
+    | core.ops.control_flow.ControlFlow.Continue val =>
+      let r2 ← core.euler.inspect width d r run
+      let cf1 ← core.result.Result.Insts.CoreOpsTry.branch r2
+      match cf1 with
+      | core.ops.control_flow.ControlFlow.Continue val1 =>
+        let r3 ←
+          core.identity.cross_products val.top val.bottom val1.top val1.bottom
+            run
+        core.claim.checked r3
+      | core.ops.control_flow.ControlFlow.Break residual =>
+        core.result.Result.Insts.CoreOpsTry_traitFromResidualResult.from_residual
+          Bool (core.convert.FromSame cedar_arithmetic.error.ArithmeticError)
+          residual
+    | core.ops.control_flow.ControlFlow.Break residual =>
+      core.result.Result.Insts.CoreOpsTry_traitFromResidualResult.from_residual
+        Bool (core.convert.FromSame cedar_arithmetic.error.ArithmeticError)
+        residual
+
+/-- [cedar_checking::core::derivative::primitive]:
+    Source: 'crates/checking/src/core/derivative.rs', lines 161:0-173:1 -/
+def core.derivative.primitive
+  (width : Std.Usize) (d : core.gaussian.Gaussian) (e : core.derivative.Input)
+  (integrand : core.euler.Side) (run : cedar_arithmetic.cedar_execution.run.Run) :
+  Result (core.result.Result (Option core.derivative.Needs)
+    cedar_arithmetic.error.ArithmeticError)
+  := do
+  let t ← core.derivative.slope e
+  let r ← core.euler.agrees width d t integrand run
+  let cf ← core.result.Result.Insts.CoreOpsTry.branch r
+  match cf with
+  | core.ops.control_flow.ControlFlow.Continue val =>
+    if val
+    then let n ← core.derivative.needs e
+         ok (core.result.Result.Ok (some n))
+    else ok (core.result.Result.Ok none)
+  | core.ops.control_flow.ControlFlow.Break residual =>
+    core.result.Result.Insts.CoreOpsTry_traitFromResidualResult.from_residual
+      (Option core.derivative.Needs) (core.convert.FromSame
+      cedar_arithmetic.error.ArithmeticError) residual
+
 /-- Trait implementation: [cedar_checking::core::gaussian::{impl core::clone::Clone for cedar_checking::core::gaussian::Gaussian}]
     Source: 'crates/checking/src/core/gaussian.rs', lines 12:9-12:14 -/
 @[reducible]

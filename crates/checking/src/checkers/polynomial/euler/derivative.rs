@@ -4,7 +4,7 @@ use super::{B, Coordinates, Input, MAX_DEPTH, finite_symbol, reading, split};
 use crate::core::derivative::{self, Input as Source, Needs, Oscillation};
 use crate::core::gaussian::Gaussian;
 use cedar_arithmetic::ArithmeticError;
-use cedar_kernel::{Ctx, Error, Expr, FactBits, NodeView};
+use cedar_kernel::{Ctx, Error, Expr, FactBits, NodeView, StandardDomain};
 
 impl Coordinates {
     fn slot(&mut self, e: Expr) -> usize {
@@ -128,6 +128,29 @@ impl Coordinates {
     }
 }
 
+fn slit_guard(ctx: &Ctx<'_>, u: Expr, g: Expr) -> Result<bool, Error> {
+    if let NodeView::Call {
+        function,
+        arguments: &[member],
+    } = ctx.view(g)?
+        && function == B::Not.id()
+        && let NodeView::Call {
+            function,
+            arguments: &[arg, set],
+        } = ctx.view(member)?
+        && function == B::Element.id()
+        && arg == u
+        && let NodeView::Call {
+            function,
+            arguments: &[],
+        } = ctx.view(set)?
+        && Some(function) == ctx.registry().function("NonpositiveReals")
+    {
+        return Ok(true);
+    }
+    Ok(false)
+}
+
 // Only source assumptions may discharge a slit. An extra condition on
 // the answer could remove points where the derivative really exists.
 fn off_cut(ctx: &Ctx<'_>, u: Expr, guards: &[Expr]) -> Result<bool, Error> {
@@ -135,23 +158,7 @@ fn off_cut(ctx: &Ctx<'_>, u: Expr, guards: &[Expr]) -> Result<bool, Error> {
         return Ok(true);
     }
     for &g in guards {
-        if let NodeView::Call {
-            function,
-            arguments: &[member],
-        } = ctx.view(g)?
-            && function == B::Not.id()
-            && let NodeView::Call {
-                function,
-                arguments: &[arg, set],
-            } = ctx.view(member)?
-            && function == B::Element.id()
-            && arg == u
-            && let NodeView::Call {
-                function,
-                arguments: &[],
-            } = ctx.view(set)?
-            && Some(function) == ctx.registry().function("NonpositiveReals")
-        {
+        if slit_guard(ctx, u, g)? {
             return Ok(true);
         }
         if let NodeView::Call {
@@ -174,7 +181,13 @@ fn off_cut(ctx: &Ctx<'_>, u: Expr, guards: &[Expr]) -> Result<bool, Error> {
     Ok(false)
 }
 
+pub(in crate::checkers) enum Claim {
+    Derivative,
+    Primitive,
+}
+
 pub(in crate::checkers) fn exact(
+    claim: Claim,
     ctx: &Ctx<'_>,
     source: Expr,
     variable: Expr,
@@ -187,19 +200,40 @@ pub(in crate::checkers) fn exact(
     c.symbols.push(variable);
     let (a, ag) = split(ctx, source)?;
     let (b, bg) = split(ctx, answer)?;
-    let (Some(input), Some(result)) =
-        (c.source(ctx, a, 0)?, c.side(ctx, Input::Expr(b), &bg, &ag)?)
-    else {
+    let Some(input) = c.source(ctx, a, 0)? else {
         return Ok(false);
     };
-    match derivative::check(
-        3 * (c.symbols.len() + 1),
-        &Gaussian::from_i64(c.denominator),
-        &input,
-        result,
-        ctx.run(),
-    ) {
-        Ok(Some(needs)) => c.discharge(ctx, &ag, &needs),
+    // For the direct complex logarithm, differentiability itself excludes
+    // the cut (direct_log_sound). Not for a composite or a real path.
+    let direct = matches!(claim, Claim::Derivative)
+        && matches!(&input,Source::Log(_,u) if matches!(**u,Source::Symbol(1)))
+        && !ctx
+            .facts(variable)?
+            .domain
+            .standard
+            .contains(StandardDomain::REALS);
+    let mut given = ag;
+    if direct {
+        for &guard in &bg {
+            if slit_guard(ctx, variable, guard)? {
+                given.push(guard);
+            }
+        }
+    }
+    let Some(result) = c.side(ctx, Input::Expr(b), &bg, &given)? else {
+        return Ok(false);
+    };
+    let width = 3 * (c.symbols.len() + 1);
+    let d = Gaussian::from_i64(c.denominator);
+    let verdict = match claim {
+        Claim::Derivative => derivative::check(width, &d, &input, result, ctx.run()),
+        Claim::Primitive => derivative::primitive(width, &d, &input, &result, ctx.run()),
+    };
+    match verdict {
+        Ok(Some(Needs::Slit(i, tail))) if direct => {
+            Ok(matches!(&input,Source::Log(j,_) if i==*j) && matches!(*tail, Needs::None))
+        }
+        Ok(Some(needs)) => c.discharge(ctx, &given, &needs),
         Err(ArithmeticError::Interrupted(i)) => Err(i.into()),
         _ => Ok(false),
     }

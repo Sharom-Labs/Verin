@@ -2,6 +2,8 @@ module
 public import Cedar.Verified.Checking.Derivative.Slope
 public import Cedar.Verified.Checking.Derivative.Calculus
 import all Cedar.Verified.Checking.Gaussian
+import all Cedar.Verified.Checking.Euler.Identity
+import all Cedar.Verified.Checking.Claim.Identity
 
 @[expose] public noncomputable section
 open Aeneas Std Result cedar_checking.core.derivative
@@ -37,16 +39,43 @@ theorem derivative_sound (vd : Canonical d) (v : valid ρ args e) (va : legalSid
   have equality := euler_identity_sound vd (l := .Value t) r.valid vr hb ρ (tangent ρ e)
   exact ⟨locally_defined hd cut,_,(equality.mp (by simp [states,r.eq,numeric])).1,analytic hd cut⟩
 
-/-- In the other direction, the checked primitive differentiates to any
-    value of the integrand. No assumption about an engine derivative. -/
+/-- Value part of the Stage 3 comparison with both pole hypotheses
+    supplied by the two readings, not by matching domains. -/
+private theorem agreement {y z : ℂ} (vd : Canonical d) (r : Rep ρ t z)
+    (va : legalSide answer) (hy : states ρ answer y)
+    (h : cedar_checking.core.euler.agrees w d t answer run = ok (.Ok true)) : z = y := by
+  simp only [cedar_checking.core.euler.agrees,core.result.Result.Insts.CoreOpsTry.branch] at h
+  obtain ⟨b,hb,h⟩ := splitBind h
+  cases b
+  case true => simp at h
+  have hd := Euler.nonzero vd hb
+  simp only [Bool.false_eq_true,ite_false] at h
+  pair_return a,ha from h
+  pair_return b,hb from h
+  obtain ⟨c,hc,h⟩ := splitBind h
+  rw [checked_ok h] at hc
+  have l := euler_read_spec hd vd r.valid ρ ha
+  have u := inspect_ok hd vd va ρ hb
+  obtain ⟨na,ea⟩ := (l.spec z).mp (by simp [r.eq,numeric])
+  obtain ⟨nb,eb⟩ := (u.spec y).mp hy
+  rw [← ea,← eb,div_eq_div_iff (l.pole na) (u.pole nb)]
+  simp only [evalPair,← map_mul,(Identity.crossProducts l.top l.bottom u.top u.bottom hc).2.2]
+
+/-- Primitive and integrand may have different poles. No assumption
+    about an engine derivative, or about differentiability of the answer. -/
 theorem antiderivative_sound {primitive : Input} {integrand : Side} {y : ℂ}
     (vd : Canonical d) (v : valid ρ args primitive) (va : legalSide integrand)
-    (h : cedar_checking.core.derivative.check w d primitive integrand run = ok (.Ok (some n)))
+    (h : cedar_checking.core.derivative.primitive w d primitive integrand run = ok (.Ok (some n)))
     (hs : discharged args n) (hd : domain ρ primitive) (hy : states ρ integrand y) :
+    (∀ᶠ z in 𝓝 (ρ 1), domain (vary ρ z) primitive) ∧
     HasDerivAt (fun z => eval (vary ρ z) primitive) y (ρ 1) := by
-  obtain ⟨_,z,hz,dz⟩ := derivative_sound vd v va h hs hd
-  suffices z = y by rwa [← this]
-  clear va h
-  induction integrand with
-  | Value e => exact Option.some.inj (hz.symm.trans hy)
-  | UnlessEqual s l r ih => exact ih hy.1 hz.1
+  simp only [cedar_checking.core.derivative.primitive,core.result.Result.Insts.CoreOpsTry.branch] at h
+  obtain ⟨t,ht,h⟩ := splitBind h
+  pair_return b,hb from h
+  cases b
+  · simp at h
+  obtain ⟨k,hk,h⟩ := splitBind h
+  simp at h; subst k
+  have cut := needs_ok v hk hs
+  rw [← agreement vd (slope_ok v hd ht) va hy hb]
+  exact ⟨locally_defined hd cut,analytic hd cut⟩

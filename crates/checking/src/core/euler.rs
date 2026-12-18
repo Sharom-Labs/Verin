@@ -238,3 +238,15 @@ pub(crate) fn proves(width: usize, d: &Gaussian, l: &Side, r: &Side, run: &Run) 
     }
     checked(vanish_together(right, left, run))
 }
+
+/// For claims explicitly restricted to the intersection of two domains.
+/// Never use this for a derivative result: it could introduce new holes.
+pub(super) fn agrees(width: usize, d: &Gaussian, l: &Term, r: &Side, run: &Run) -> Checked<bool> {
+    if d.is_zero() {
+        return Ok(false);
+    }
+    let ring = Ring(width);
+    let a = form(&ring, d, l, run)?;
+    let b = inspect(&ring, d, r, run)?;
+    checked(cross_products(&a.top, &a.bottom, &b.top, &b.bottom, run))
+}

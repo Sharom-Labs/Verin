@@ -80,7 +80,13 @@ fn check(
     {
         return Ok(EvidenceLevel::Unsupported);
     }
-    if super::exact(ctx, result, variable, integrand)? {
+    if super::derivative::exact(
+        super::ExactClaim::Primitive,
+        ctx,
+        result,
+        variable,
+        integrand,
+    )? {
         return Ok(EvidenceLevel::CedarProved);
     }
     let roots = [integrand, variable, result];

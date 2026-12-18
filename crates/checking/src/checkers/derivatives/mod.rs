@@ -25,7 +25,7 @@ use cedar_kernel::{
 use super::Checks;
 use super::evaluate::Evaluator;
 use super::matrices::rows;
-use super::polynomial::euler::derivative::exact;
+use super::polynomial::euler::derivative::{self, Claim as ExactClaim};
 use super::sampling::{Verdict, check_at_points};
 use super::{agrees, finish, split_guards};
 use taylor::Taylor;
@@ -182,7 +182,7 @@ fn check_derivative_claim(
     result: Expr,
     statement: impl FnOnce() -> Result<Expr, Error>,
 ) -> Result<EvidenceLevel, Error> {
-    if order == 1 && exact(ctx, expression, variable, result)? {
+    if order == 1 && derivative::exact(ExactClaim::Derivative, ctx, expression, variable, result)? {
         return Ok(EvidenceLevel::CedarProved);
     }
     // A matrix is differentiated entry by entry; its guards apply to all.

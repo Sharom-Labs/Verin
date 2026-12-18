@@ -155,3 +155,19 @@ pub(crate) fn check(
         Ok(None)
     }
 }
+
+/// A primitive may extend through a hole in the integrand. Compare only
+/// where both readings are defined, still checking every branch obligation.
+pub(crate) fn primitive(
+    width: usize,
+    d: &Gaussian,
+    e: &Input,
+    integrand: &Side,
+    run: &Run,
+) -> Result<Option<Needs>, ArithmeticError> {
+    if euler::agrees(width, d, &slope(e), integrand, run)? {
+        Ok(Some(needs(e)))
+    } else {
+        Ok(None)
+    }
+}
