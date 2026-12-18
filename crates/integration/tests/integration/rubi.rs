@@ -89,6 +89,51 @@ fn real_answers_differentiate_back_and_cite_the_osr_theorems() {
 
 #[test]
 #[ignore = "slow: loads the pinned Rubi rules"]
+fn a_missing_factor_can_be_a_zero_power_in_a_certified_reduction() {
+    // The third affine factor in the rule may have exponent zero. The
+    // two-factor product still has a complete, exact antiderivative.
+    let input = "(x+3)^5*(2*x-1)^4";
+    with_plain_ctx(|ctx| {
+        declare(ctx, REAL);
+        let e = parse(ctx, input);
+        let answer = integrate_with(ctx, e, "x", "rubi")?;
+        assert!(ctx.is_complete(answer, IsCompleteOptions::default())?);
+        Ok(())
+    });
+    let (_, level, cites) = certified(REAL, input);
+    assert_eq!(level, EvidenceLevel::CedarProved);
+    assert!(
+        cites
+            .iter()
+            .any(|c| c.starts_with("OSR.") && c.ends_with("_real"))
+    );
+}
+
+#[test]
+#[ignore = "slow: loads the pinned Rubi rules"]
+fn a_residual_chain_keeps_its_domain_and_theorems() {
+    // Reduction of a log power repeats the same rule and terminates at a
+    // different one. The chain applies on the positive real axis only.
+    let (answer, level, cites) = certified(REAL, "log(x)^5");
+    assert_eq!(level, EvidenceLevel::CedarProved);
+    assert!(!answer.contains("integral("), "{answer}");
+    assert!(answer.contains("x > 0"), "{answer}");
+    assert!(
+        cites
+            .iter()
+            .any(|c| c == "OSR.IntegrationRec.logLinPow_real"),
+        "{cites:?}"
+    );
+    assert!(
+        cites
+            .iter()
+            .any(|c| c == "OSR.Integration.logMonomial_real"),
+        "{cites:?}"
+    );
+}
+
+#[test]
+#[ignore = "slow: loads the pinned Rubi rules"]
 fn an_undecided_condition_on_a_parameter_splits_the_cases() {
     // (a + b·x)^5 needs b ≠ 0, unknown for a real symbol b: the answer
     // holds for b ≠ 0, and b = 0 is integrated again.
@@ -174,6 +219,85 @@ fn a_misspelled_method_lists_rubi() {
     });
 }
 
+#[test]
+#[ignore = "slow: loads the pinned Rubi rules"]
+fn a_chain_on_an_empty_real_region_does_not_complete_the_integral() {
+    // A real arcosh rule requires a*x > 1, but its square-root denominator
+    // requires |a*x| < 1. The former false success had no point at which to
+    // apply. A future rule on a nonempty region may legitimately solve it.
+    with_plain_ctx(|ctx| {
+        declare(ctx, REAL);
+        let e = parse(ctx, "x^3*arcosh(a*x)^2/sqrt(1-a^2*x^2)");
+        let answer = integrate_with(ctx, e, "x", "rubi")?;
+        if ctx.is_complete(answer, IsCompleteOptions::default())? {
+            let check = ctx.registry().checkers(ctx.operation("integrate").unwrap())[0];
+            let level = check(
+                ctx,
+                &[Value::Expr(e), Value::Expr(parse(ctx, "x"))],
+                &Value::Expr(answer),
+            )?;
+            assert!(matches!(
+                level,
+                EvidenceLevel::CedarProved | EvidenceLevel::NumericallyChecked
+            ));
+        }
+        Ok(())
+    });
+}
+
+#[test]
+#[ignore = "slow: loads the pinned Rubi rules"]
+fn a_binomial_chain_differentiates_exactly_and_keeps_its_pole() {
+    // Rubi 1.1.2.2 #62, with a power-product reduction and several residuals
+    // even before the OSR extract gains the new lowering and resonance rules.
+    let input = "(a+b*x^2)^5/x^7";
+    with_plain_ctx(|ctx| {
+        declare(ctx, REAL);
+        let answer = integrate_with(ctx, parse(ctx, input), "x", "rubi")?;
+        assert!(ctx.is_complete(answer, IsCompleteOptions::default())?);
+        let NodeView::Guarded { conditions, .. } = ctx.view(answer)? else {
+            panic!("the primitive must retain its pole");
+        };
+        assert!(conditions.contains(&parse(ctx, "x != 0")));
+        Ok(())
+    });
+    let (_, level, cites) = certified(REAL, input);
+    assert_eq!(level, EvidenceLevel::CedarProved);
+    assert!(
+        cites.iter().filter(|c| c.starts_with("OSR.")).count() > 1,
+        "{cites:?}"
+    );
+}
+
+#[test]
+#[ignore = "slow: loads the pinned Rubi rules"]
+fn an_expensive_reduction_does_not_starve_a_quartic_substitution() {
+    // Rubi 1.2.2.2 #844: substituting x² leaves a rational residual.
+    let symbols = &[
+        ("x", "Reals"),
+        ("a", "Reals"),
+        ("b", "Reals"),
+        ("c", "Reals"),
+    ];
+    with_plain_ctx(|ctx| {
+        declare(ctx, symbols);
+        let e = parse(ctx, "(a+b*x^2+c*x^4)^3/x");
+        let answer = integrate_with(ctx, e, "x", "rubi")?;
+        assert!(ctx.is_complete(answer, IsCompleteOptions::default())?);
+        let check = ctx.registry().checkers(ctx.operation("integrate").unwrap())[0];
+        let level = check(
+            ctx,
+            &[Value::Expr(e), Value::Expr(parse(ctx, "x"))],
+            &Value::Expr(answer),
+        )?;
+        assert!(matches!(
+            level,
+            EvidenceLevel::CedarProved | EvidenceLevel::NumericallyChecked
+        ));
+        Ok(())
+    });
+}
+
 /// Coverage over Rubi's own test problems (not a test: a measurement).
 /// `CEDAR_RUBI_PROBLEMS` names a file of `id<TAB>symbols<TAB>integrand`
 /// lines (symbols real, `x` real); prints one line per problem and a summary.
@@ -190,9 +314,17 @@ fn coverage_on_rubi_problems() {
         .ok()
         .and_then(|s| s.parse().ok())
         .unwrap_or(2);
-    let (mut total, mut rubi_complete, mut auto_complete, mut only_rubi, mut refuted) =
-        (0, 0, 0, 0, 0);
-    let mut levels = std::collections::BTreeMap::new();
+    let mut solved = [0; 2];
+    let mut either = 0;
+    let mut only_rubi = 0;
+    let mut timeouts = 0;
+    let mut errors = 0;
+    let mut refuted = 0;
+    let mut levels = [
+        std::collections::BTreeMap::new(),
+        std::collections::BTreeMap::new(),
+    ];
+    let mut total = 0;
     for line in problems.lines() {
         let mut parts = line.split('\t');
         let (id, symbols, input) = (
@@ -201,76 +333,113 @@ fn coverage_on_rubi_problems() {
             parts.next().unwrap(),
         );
         total += 1;
-        let limits = Limits {
-            time_limit: Some(Duration::from_secs(seconds)),
-            ..Limits::default()
+        let new_run = || {
+            Run::new(
+                Limits {
+                    time_limit: Some(Duration::from_secs(seconds)),
+                    ..Limits::default()
+                },
+                Clock::system(),
+                CancelToken::new(),
+                EngineMemory::new(),
+                1,
+            )
         };
-        let run = Run::new(
-            limits,
-            Clock::system(),
-            CancelToken::new(),
-            EngineMemory::new(),
-            1,
-        );
         let workspace = Workspace::new(crate::engine::registry());
-        let outcome = workspace.run(std::sync::Arc::new(Settings::default()), &run, |ctx| {
+        let settings = std::sync::Arc::new(Settings::default());
+        // Keep the historical integration budget: one clock for both methods.
+        // Preserve the first answer if the second method hits the limit.
+        let (e, x) = workspace.run(settings.clone(), &Run::unlimited(), |ctx| {
             let mut declared = vec![("x", "Reals")];
-            declared.extend(
-                symbols
-                    .split(' ')
-                    .filter(|s| !s.is_empty())
-                    .map(|s| (s, "Reals")),
-            );
+            declared.extend(symbols.split_whitespace().map(|s| (s, "Reals")));
             declare(ctx, &declared);
-            let e = ctx.parse(input, ParseOptions::default())?;
-            let x = parse(ctx, "x");
-            let started = Instant::now();
-            let by_rubi = integrate_with(ctx, e, "x", "rubi")?;
-            let rubi_time = started.elapsed();
-            let rubi_done = ctx.is_complete(by_rubi, IsCompleteOptions::default())?;
-            let by_auto = integrate_with(ctx, e, "x", "auto")?;
-            let auto_done = ctx.is_complete(by_auto, IsCompleteOptions::default())?;
-            let level = if rubi_done {
-                let check = ctx.registry().checkers(ctx.operation("integrate").unwrap())[0];
-                format!(
-                    "{:?}",
-                    check(
-                        ctx,
-                        &[Value::Expr(e), Value::Expr(x), Value::Text("rubi".into())],
-                        &Value::Expr(by_rubi)
-                    )?
-                )
-            } else {
-                "-".into()
-            };
-            Ok::<_, Error>((rubi_done, auto_done, level, rubi_time, text(ctx, by_rubi)))
+            (parse(ctx, input), parse(ctx, "x"))
         });
-        match outcome {
-            Ok((rubi_done, auto_done, level, time, answer)) => {
-                rubi_complete += usize::from(rubi_done);
-                auto_complete += usize::from(auto_done);
-                only_rubi += usize::from(rubi_done && !auto_done);
-                *levels.entry(level.clone()).or_insert(0) += 1;
-                println!(
-                    "{id}\t{rubi_done}\t{auto_done}\t{level}\t{:.1}ms\t{input}\t{answer}",
-                    time.as_secs_f64() * 1e3
-                );
-            }
-            Err(error) => {
-                let message = format!("{error:?}");
-                if message.contains("Refuted") {
-                    refuted += 1;
+        let answers = workspace.run(settings.clone(), &new_run(), |ctx| {
+            [IntegrateMethod::Rubi, IntegrateMethod::Auto].map(|method| {
+                let started = Instant::now();
+                let answer = ctx
+                    .integrate(e, x, IntegrateOptions { method })
+                    .and_then(|value| ctx.force(value));
+                let elapsed = started.elapsed();
+                answer.and_then(|value| {
+                    Ok((
+                        value,
+                        ctx.is_complete(value, IsCompleteOptions::default())?,
+                        elapsed,
+                    ))
+                })
+            })
+        });
+        let mut done = [false; 2];
+        let mut row_timeout = false;
+        let mut times = [String::new(), String::new()];
+        let mut status = [String::new(), String::new()];
+        let mut evidence = ["-".to_string(), "-".to_string()];
+        let mut printed = String::new();
+        for (i, (method, answer)) in ["rubi", "auto"].into_iter().zip(answers).enumerate() {
+            match answer {
+                Ok((value, complete, elapsed)) => {
+                    status[i] = complete.to_string();
+                    done[i] = complete;
+                    solved[i] += usize::from(complete);
+                    times[i] = format!("{:.1}ms", elapsed.as_secs_f64() * 1e3);
+                    if i == 0 {
+                        printed = workspace
+                            .run(settings.clone(), &Run::unlimited(), |ctx| text(ctx, value));
+                    }
+                    if !complete {
+                        continue;
+                    }
+                    // Check independently, not out of the remaining solver time.
+                    // CedarProved is an exact derivative identity; the other
+                    // levels must not be counted as exact proofs.
+                    match workspace.run(settings.clone(), &new_run(), |ctx| {
+                        let check = ctx.registry().checkers(ctx.operation("integrate").unwrap())[0];
+                        check(
+                            ctx,
+                            &[Value::Expr(e), Value::Expr(x), Value::Text(method.into())],
+                            &Value::Expr(value),
+                        )
+                    }) {
+                        Ok(level) => {
+                            refuted += usize::from(level == EvidenceLevel::Failed);
+                            evidence[i] = format!("{level:?}");
+                        }
+                        Err(error) => {
+                            refuted +=
+                                usize::from(matches!(error.kind, ErrorKind::ClaimRefuted { .. }));
+                            evidence[i] = format!("check error: {:?}", error.kind);
+                        }
+                    }
+                    *levels[i].entry(evidence[i].clone()).or_insert(0) += 1;
                 }
-                println!(
-                    "{id}\terror\t\t\t\t{input}\t{}",
-                    message.lines().next().unwrap_or_default()
-                );
+                Err(error) => {
+                    refuted += usize::from(matches!(error.kind, ErrorKind::ClaimRefuted { .. }));
+                    let timeout = matches!(error.kind, ErrorKind::LimitReached { .. });
+                    row_timeout |= timeout;
+                    errors += usize::from(!timeout);
+                    status[i] = if timeout {
+                        "timeout".into()
+                    } else {
+                        format!("error: {:?}", error.kind)
+                    };
+                }
             }
         }
+        either += usize::from(done[0] || done[1]);
+        only_rubi += usize::from(done[0] && !done[1]);
+        timeouts += usize::from(row_timeout);
+        println!(
+            "{id}\t{}\t{}\t{}\t{}\t{input}\t{printed}\t{}\t{}",
+            status[0], status[1], evidence[0], times[0], evidence[1], times[1],
+        );
     }
     println!(
-        "SUMMARY total {total} rubi_complete {rubi_complete} auto_complete {auto_complete} only_rubi {only_rubi} refuted {refuted} levels {levels:?}"
+        "SUMMARY total {total} rubi_complete {} auto_complete {} only_rubi {only_rubi} either {either} timeouts {timeouts} errors {errors} refuted {refuted} rubi_levels {:?} auto_levels {:?}",
+        solved[0], solved[1], levels[0], levels[1],
     );
+    assert_eq!(refuted, 0, "an antiderivative failed its derivative check");
 }
 
 #[test]

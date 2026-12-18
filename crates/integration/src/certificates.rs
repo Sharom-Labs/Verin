@@ -38,8 +38,8 @@ pub(crate) fn record(
     // `method="rubi"`: the Lean theorems of the OSR rules applied
     // (`OSR.` for v1, `Cedar.Rules.Rubi.` for extended powers), each
     // once, in order of first use.
-    for citation in citations {
-        let theorem = RuleTheorem(citation.theorem.clone().into());
+    for &citation in citations {
+        let theorem = RuleTheorem(citation.into());
         if !cites.contains(&theorem) {
             cites.push(theorem);
         }

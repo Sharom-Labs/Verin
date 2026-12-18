@@ -15,6 +15,7 @@ pub(crate) struct State<'c, 'w> {
     pub(crate) variable: Expr,
     pub(crate) bindings: Vec<Option<Expr>>,
     pub(crate) budget: u32,
+    pub(crate) allow_neutral: bool,
 }
 
 type Continuation<'k, 'c, 'w> = dyn FnMut(&mut State<'c, 'w>) -> Result<bool, Error> + 'k;
@@ -58,6 +59,9 @@ pub(crate) fn match_pattern<'c, 'w>(
     }
     s.budget -= 1;
     let ctx = s.ctx;
+    if s.budget.is_multiple_of(1024) {
+        ctx.check()?;
+    }
     match pattern {
         Pattern::Variable(i) => match s.bindings[*i] {
             Some(bound) => {
@@ -242,6 +246,9 @@ fn match_parts<'c, 'w>(
         return match_pattern(s, part, value, next);
     }
     for i in 0..items.len() {
+        if s.budget == 0 {
+            return Ok(false);
+        }
         if used[i] {
             continue;
         }
@@ -267,5 +274,86 @@ fn match_parts<'c, 'w>(
             match_parts(s, operation, rest, items, used, next)
         });
     }
-    Ok(false)
+    // A missing product factor can be an integer power with exponent zero,
+    // or a power of 1. A missing affine summand can be 0 times its variable.
+    // Try these only after using actual items. The completed instance must
+    // still reconstruct and every original predicate must still pass.
+    if used.iter().filter(|&&u| !u).count() >= parts.len() {
+        return Ok(false);
+    }
+    match (operation, part) {
+        (BuiltinFunction::Multiply, Pattern::Power(base, exponent))
+            if matches!(exponent.as_ref(), Pattern::Variable(_))
+                || matches!(exponent.as_ref(), Pattern::Number(n) if n.denominator == 1) =>
+        {
+            if !s.allow_neutral {
+                return Ok(false);
+            }
+            let mut remaining =
+                |s: &mut State<'c, 'w>| match_parts(s, operation, rest, items, used, next);
+            match_power_identity(s, base, exponent, &mut remaining)
+        }
+        (BuiltinFunction::Add, Pattern::Product(c, factors))
+            if *c == Number::ONE
+                && matches!(
+                    factors.as_slice(),
+                    [Pattern::Variable(_), Pattern::Bound] | [Pattern::Bound, Pattern::Variable(_)]
+                ) =>
+        {
+            if !s.allow_neutral {
+                return Ok(false);
+            }
+            let coefficient = factors
+                .iter()
+                .find(|p| matches!(p, Pattern::Variable(_)))
+                .unwrap();
+            let zero = s.number(Number::ZERO)?;
+            match_pattern(s, coefficient, zero, &mut |s| {
+                match_parts(s, operation, rest, items, used, next)
+            })
+        }
+        _ => Ok(false),
+    }
+}
+
+fn match_power_identity<'c, 'w>(
+    s: &mut State<'c, 'w>,
+    base: &Pattern,
+    exponent: &Pattern,
+    next: &mut Continuation<'_, 'c, 'w>,
+) -> Result<bool, Error> {
+    if matches!(exponent, Pattern::Variable(_)) {
+        let zero = s.number(Number::ZERO)?;
+        if match_pattern(s, exponent, zero, &mut |s| {
+            if bound(base, &s.bindings) {
+                next(s)
+            } else {
+                // Choose the simplest monomial/affine base with concrete
+                // bindings. Any such instance must pass the rule's guards.
+                if match_pattern(s, base, s.variable, next)? {
+                    return Ok(true);
+                }
+                let one = s.number(Number::ONE)?;
+                match_pattern(s, base, one, next)
+            }
+        })? {
+            return Ok(true);
+        }
+    }
+    if !matches!(exponent, Pattern::Number(n) if n.denominator == 1) {
+        return Ok(false);
+    }
+    let one = s.number(Number::ONE)?;
+    match_pattern(s, base, one, next)
+}
+
+fn bound(pattern: &Pattern, bindings: &[Option<Expr>]) -> bool {
+    match pattern {
+        Pattern::Variable(i) => bindings[*i].is_some(),
+        Pattern::Power(base, exp) => bound(base, bindings) && bound(exp, bindings),
+        Pattern::Call(_, args) | Pattern::Sum(_, args) | Pattern::Product(_, args) => {
+            args.iter().all(|p| bound(p, bindings))
+        }
+        _ => true,
+    }
 }

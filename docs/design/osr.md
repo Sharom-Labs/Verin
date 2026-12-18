@@ -266,7 +266,7 @@ residual integrals (the reference does not rewrite inside them, V1-R-005c).
 The reference strategy is the contract for conformance, not a way to
 integrate: 1,657 of the 1,800 rules certified over ℝ reduce to residual
 integrals, which the reference never applies. Cedar's Rubi engine
-(`crates/integration/src/rubi/`) therefore differs in four ways, each sound
+(`crates/integration/src/rubi/`) therefore differs in five ways, each sound
 because every match is an instance of the rule's theorem:
 
 1. **Matching modulo associativity and commutativity**, against Cedar's
@@ -274,7 +274,9 @@ because every match is an instance of the rule's theorem:
    handles): sums and products flattened with their numeric part split off
    (`-3x` matches `-b·x` with `b = 3`), reciprocal spellings respelled
    (`sec u` as `(cos u)^-1`), integer powers of products distributed, and
-   Rubi's defaults (decision 5). **Every candidate match is confirmed** by
+   Rubi's defaults (decision 5). A missing product factor can also be an
+   integer power with exponent zero or base one; these instances are tried
+   after the factors actually present. **Every candidate match is confirmed** by
    rebuilding the pattern instance through construction and comparing it with
    the integrand node: the matcher can only miss matches, never accept a
    wrong one.
@@ -284,8 +286,9 @@ because every match is an instance of the rule's theorem:
    decided or covered by the parameter split below.
 3. **Residual integrals are integrated** (V1-R-005c requires an engine to
    continue inside them before applying such a rule): first by Rubi, then by
-   Cedar's algorithms; the antiderivative is evaluated at the residual's
-   argument by substitution. A rule whose residual integral stays unsolved is
+   Cedar's algorithms. A substitution that leaves a rational function is
+   tried by the rational algorithm first, in the new coordinate. The
+   antiderivative and its guards are evaluated at the residual's argument. A rule whose residual integral stays unsolved is
    not used (the next match, then the next rule, is tried). The rule's
    theorem holds for *every* antiderivative of the residual integrands, so
    who finds them does not matter.
@@ -303,25 +306,47 @@ because every match is an instance of the rule's theorem:
    #64), the one refutation in the first coverage run. Now the answer is
    `log|log x|  (x > 0, …)`.
 
-**Which rules are tried.** Before a rule is read, two tests on the index:
-the functions its pattern calls must all be called in the integrand, and,
-since every variable of every certified rule is free of `x` (all are
-constrained by `independent`), every function the integrand calls on an
-argument mentioning `x` must be one the pattern calls (a pattern variable
-could not absorb it). For `∫ exp(x²)` only rules calling `exp` alone are
-read.
+**Which rules are tried.** Before a rule is read, the index checks that the
+functions its pattern calls occur in the integrand. If every pattern
+variable is constrained to be independent of `x`, the pattern must also
+explicitly call every function that the integrand calls on arguments
+mentioning `x`. For example, a closed pattern can match `∫ exp(x²)` only
+if it calls `exp` and no other function.
 
-Budgets: depth 12, 2,000 rule applications per call, 4,096 candidate matches
-per rule and integrand; an integrand met again inside its own residual
-integrals is refused (Rubi has rules that rewrite into each other, such as
-the shifts between `cos` and `sin`). The answer gets the guards its
-derivative needs (`with_derivative_guards`, as every method).
+Integer-power searches can match missing neutral factors after trying
+actual factors. The search starts at depth 12. On this pass an individual
+root rule gets at most one eighth of the rule-application budget so it
+cannot starve other root rules. If the shallow limits blocked an alternative
+and there is no complete answer, an integer-power search can continue at
+depth 64. Both passes share the same allowances (2,000 rule applications, or 300 in `auto`, and a separate work
+allowance for matching attempts and algorithm fallbacks). Each match has at
+most 4,096 visits. The inner searches check the caller's cancellation token
+and limits; none starts a fresh run. An integrand met again inside its own
+residual integrals cannot start another rule search.
+
+Within a run, the integration variable and domain are fixed. A constructed
+integrand, its guards, the set of parameter premises already tested by
+ancestor rules, and case depth identify a subproblem. Construction gives the
+same key to associative products and to equivalent integer powers; if a
+cancellation needs a guard, that guard stays part of the subproblem. No
+fractional powers are distributed to normalize a key. Completed results
+replay their citations when reused, and cut-off failures are not memoized
+as refusals. After a substitution, a residual that is rational in the new
+coordinate goes to the ordinary algorithms first. The residual's guards are
+evaluated at its argument along with its primitive. The final answer also gets the guards its derivative needs
+(`with_derivative_guards`, as every method).
+
+A real region known to be empty refuses the candidate. In particular,
+`1 − u² > 0` is incompatible with `u ≥ 1` or `u ≤ −1`; the incompatible
+guards cannot turn a held integral into a complete answer.
 
 ### Case splits on undecided conditions
 
 A condition `u ≠ 0` on the parameters (free of `x`) that Cedar can neither
-prove nor refute does not stop the rule. Its answer holds where `u ≠ 0`; the
-points where `u = 0` get their own branches, found by solving `u = 0` for a
+prove nor refute does not stop the rule. Its generic path carries `u ≠ 0`
+into residual searches, which need not split on the same condition again.
+The premise does not carry over to a branch where a parameter is replaced.
+The points where `u = 0` get their own branches, found by solving `u = 0` for a
 parameter `p` in which `u` is linear (`u = k·p + r`, read off the terms of
 `u`): the integrand with `p = -r/k` is integrated again (by Rubi, else the
 algorithms, else unevaluated). When `k` is not a number, the points where

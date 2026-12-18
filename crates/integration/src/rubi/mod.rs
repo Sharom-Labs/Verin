@@ -17,11 +17,10 @@
 //! - **Residual integrals** are integrated by the same method, then
 //!   evaluated at their argument; a rule whose residual integral is not
 //!   found is not used.
-//! - **Budgets:** depth 12 and 2,000 rule applications per call (300 when
-//!   `auto` asks about what its algorithms left); an integrand met again
-//!   inside its own residual integrals is refused (rules that rewrite into
-//!   each other, as Rubi's `cos` to `sin` shifts). Answers and refusals are
-//!   remembered within a call.
+//! - **Budgets:** shallow search first, with a bounded deeper pass for
+//!   integer powers if a shallow limit blocked alternatives. Both passes
+//!   share work and application budgets. An integrand met again inside its own residuals cannot run
+//!   another rule. Subproblems are remembered within a call, in their scope.
 //!
 //! Every applied rule's Lean theorem is recorded for the certificate. The
 //! answer itself is certified like every antiderivative, by
@@ -37,10 +36,11 @@ pub mod survey;
 
 use std::cell::{Cell, RefCell};
 use std::collections::HashMap;
+use std::rc::Rc;
 use std::sync::OnceLock;
 
 use cedar_kernel::{
-    BuiltinFunction, Ctx, Error, Expr, FunctionId, NodeView, StandardDomain, Truth,
+    BuiltinFunction, Ctx, Error, ErrorKind, Expr, FunctionId, NodeView, StandardDomain, Truth,
 };
 use cedar_osr::data::Entry;
 use cedar_osr::{Domain, Rule, Term};
@@ -51,7 +51,10 @@ use build::TermBuilder;
 use matching::{State, match_pattern};
 use pattern::Pattern;
 
-const DEEPEST: u32 = 12;
+const SHALLOW: u32 = 12;
+const DEEPEST: u32 = 64;
+/// Candidate rules per application in the shared work allowance.
+const WORK_PER_STEP: u32 = 128;
 /// Rule applications per call of `method="rubi"`.
 pub(crate) const MOST_STEPS: u32 = 2_000;
 /// Rule applications when `auto` asks Rubi about what the algorithms
@@ -218,26 +221,43 @@ fn rules(domain: Domain) -> &'static [Slot] {
 /// `None` for a refusal.
 type Remembered = Option<(Expr, Vec<Citation>)>;
 
-/// A theorem an applied rule cites: the OSR rule id and its Lean theorem.
-#[derive(Clone, Debug, PartialEq, Eq)]
-pub(crate) struct Citation {
-    pub(crate) rule: String,
-    pub(crate) theorem: String,
+/// A run fixes the variable, its domain, and the ambient assumptions. Within
+/// it, the constructed (canonical, possibly guarded) integrand and the
+/// parameter premises in force identify a subproblem. Case depth affects
+/// whether the remaining conditions can be split.
+#[derive(Clone, PartialEq, Eq, Hash)]
+struct Goal {
+    integrand: Expr,
+    nonzero: Rc<[Expr]>,
+    splits: u32,
 }
+
+/// A Lean theorem an applied rule cites, in first-use order.
+pub(crate) type Citation = &'static str;
 
 pub(crate) struct Rubi<'i, 'c, 'w> {
     integrator: &'i Integrator<'c, 'w>,
     domain: Domain,
     steps: Cell<u32>,
     most_steps: u32,
+    step_limit: Cell<u32>,
+    work_left: Cell<u32>,
+    depth_limit: Cell<u32>,
+    /// Expand missing neutral factors only in the integer-power fragment.
+    neutral: Cell<bool>,
+    /// A shallow depth or per-rule slice cut off an alternative.
+    retry: Cell<bool>,
     /// The integrands being integrated, outermost first.
     active: RefCell<Vec<Expr>>,
     pub(crate) citations: RefCell<Vec<Citation>>,
     /// How many case splits enclose the current integrand.
     splits: Cell<u32>,
-    /// Integrals already found (with their citations) or refused, by
-    /// integrand and case depth.
-    memo: RefCell<HashMap<(Expr, u32), Remembered>>,
+    /// Canonical set of nonzero parameter expressions assumed by enclosing
+    /// rules, only on their generic branches.
+    nonzero: RefCell<Rc<[Expr]>>,
+    memo: RefCell<HashMap<Goal, Remembered>>,
+    /// Algorithms do not inspect the parameter premises of the rule search.
+    algorithm_memo: RefCell<HashMap<Expr, Option<Expr>>>,
     /// How many searches a budget or the loop check cut short.
     cutoffs: Cell<u32>,
 }
@@ -259,10 +279,17 @@ impl<'i, 'c, 'w> Rubi<'i, 'c, 'w> {
             domain,
             steps: Cell::new(0),
             most_steps,
+            step_limit: Cell::new(most_steps),
+            work_left: Cell::new(most_steps * WORK_PER_STEP),
+            depth_limit: Cell::new(SHALLOW),
+            neutral: Cell::new(false),
+            retry: Cell::new(false),
             active: RefCell::new(Vec::new()),
             citations: RefCell::new(Vec::new()),
             splits: Cell::new(0),
-            memo: RefCell::new(HashMap::new()),
+            nonzero: RefCell::default(),
+            memo: RefCell::default(),
+            algorithm_memo: RefCell::default(),
             cutoffs: Cell::new(0),
         })
     }
@@ -317,31 +344,137 @@ impl<'i, 'c, 'w> Rubi<'i, 'c, 'w> {
         Dependence::new(self.variable()).mentions(self.ctx(), e)
     }
 
-    /// An antiderivative of `f`, or `None`.
-    pub(crate) fn integrate(&self, f: Expr, depth: u32) -> Result<Option<Expr>, Error> {
-        self.ctx().check()?;
-        if depth > DEEPEST || self.steps.get() >= self.most_steps {
-            self.cutoffs.set(self.cutoffs.get() + 1);
-            return Ok(None);
+    fn integer_powers(&self, f: Expr) -> Result<bool, Error> {
+        let ctx = self.ctx();
+        let mut seen = cedar_kernel::IdSet::default();
+        let mut pending = vec![f];
+        while let Some(e) = pending.pop() {
+            if !seen.insert(e) {
+                continue;
+            }
+            if seen.len() % 1024 == 0 {
+                ctx.check()?;
+            }
+            match ctx.view(e)? {
+                NodeView::Call {
+                    function,
+                    arguments,
+                } => {
+                    if function == BuiltinFunction::Power.id()
+                        && !matches!(ctx.view(arguments[1])?, NodeView::Integer(_))
+                    {
+                        return Ok(false);
+                    }
+                    pending.extend_from_slice(arguments);
+                }
+                NodeView::Guarded { value, .. } => pending.push(value),
+                _ => {}
+            }
         }
-        // Rubi's search meets the same integrands again and again (by parts,
-        // case branches): an answer is remembered with what it cites, and a
-        // failure when no budget or loop check cut its search short.
-        let key = (f, self.splits.get());
+        Ok(true)
+    }
+
+    /// Find a completed chain, keeping the first shallow answer if a deeper
+    /// search does not improve it. Only retry if the shallow limits
+    /// left an alternative unexplored.
+    pub(crate) fn search(&self, f: Expr) -> Result<Option<Expr>, Error> {
+        self.neutral.set(self.integer_powers(f)?);
+        let found = self.integrate(f, 0)?;
+        if !self.retry.get()
+            || self.exhausted()
+            || match found {
+                Some(value) => cedar_rewriting::is_complete(self.ctx(), value)?,
+                None => false,
+            }
+        {
+            return Ok(found);
+        }
+        // Expanded matching is for the v1 integer-power fragment. Do not
+        // spend a second search on noninteger powers (which only selected
+        // Cedar specializations handle).
+        if !self.neutral.get() {
+            return Ok(found);
+        }
+        let cited = self.citations.take();
+        self.depth_limit.set(DEEPEST);
+        if let Some(value) = self.integrate(f, 0)?
+            && (found.is_none() || cedar_rewriting::is_complete(self.ctx(), value)?)
+        {
+            return Ok(Some(value));
+        }
+        self.citations.replace(cited);
+        Ok(found)
+    }
+
+    fn exhausted(&self) -> bool {
+        self.steps.get() >= self.step_limit.get() || self.work_left.get() == 0
+    }
+
+    /// Charge even an unsuccessful rule match or an algorithm fallback. A
+    /// single match separately has at most MATCH_BUDGET recursive visits.
+    fn charge(&self) -> Result<bool, Error> {
+        if self.exhausted() {
+            self.cutoffs.set(self.cutoffs.get() + 1);
+            return Ok(false);
+        }
+        let work = self.work_left.get();
+        self.work_left.set(work - 1);
+        if work.is_multiple_of(256) {
+            self.ctx().check()?;
+        }
+        Ok(true)
+    }
+
+    fn assuming<T>(&self, nonzero: &[Expr], body: impl FnOnce() -> T) -> T {
+        if nonzero.is_empty() {
+            return body();
+        }
+        let mut extended = self.nonzero.borrow().to_vec();
+        extended.extend_from_slice(nonzero);
+        extended.sort_unstable_by(|a, b| self.ctx().compare(*a, *b));
+        extended.dedup();
+        let previous = self.nonzero.replace(extended.into());
+        let result = body();
+        self.nonzero.replace(previous);
+        result
+    }
+
+    fn integrate(&self, f: Expr, depth: u32) -> Result<Option<Expr>, Error> {
+        self.ctx().check()?;
+        let key = Goal {
+            integrand: f,
+            nonzero: self.nonzero.borrow().clone(),
+            splits: self.splits.get(),
+        };
         if let Some(known) = self.memo.borrow().get(&key) {
             return Ok(known.as_ref().map(|(value, cited)| {
-                self.citations.borrow_mut().extend(cited.iter().cloned());
+                self.citations.borrow_mut().extend_from_slice(cited);
                 *value
             }));
+        }
+        if depth > self.depth_limit.get() || self.exhausted() {
+            if depth > self.depth_limit.get() {
+                self.retry.set(true);
+            }
+            self.cutoffs.set(self.cutoffs.get() + 1);
+            return Ok(None);
         }
         let mark = self.citations.borrow().len();
         let cutoffs = self.cutoffs.get();
         let found = self.integrate_anew(f, depth)?;
         let remembered = match found {
-            Some(value) => Some(Some((value, self.citations.borrow()[mark..].to_vec()))),
+            Some(value)
+                if self.cutoffs.get() == cutoffs
+                    || cedar_rewriting::is_complete(self.ctx(), value)? =>
+            {
+                Some(Some((value, self.citations.borrow()[mark..].to_vec())))
+            }
             None if self.cutoffs.get() == cutoffs => Some(None),
-            None => None,
+            _ => None,
         };
+        if found.is_none() {
+            self.citations.borrow_mut().truncate(mark);
+        }
         if let Some(remembered) = remembered {
             self.memo.borrow_mut().insert(key, remembered);
         }
@@ -354,7 +487,13 @@ impl<'i, 'c, 'w> Rubi<'i, 'c, 'w> {
         // substitution): its integral where the guards hold.
         if let NodeView::Guarded { value, conditions } = ctx.view(f)? {
             let conditions = conditions.to_vec();
-            return match self.integrate(value, depth)? {
+            let mut nonzero = Vec::new();
+            for &condition in &conditions {
+                if let Some(u) = self.nonzero_parameter(condition)? {
+                    nonzero.push(u);
+                }
+            }
+            return match self.assuming(&nonzero, || self.integrate(value, depth))? {
                 Some(found) => ctx.guarded(found, &conditions).map(Some),
                 None => Ok(None),
             };
@@ -431,6 +570,7 @@ impl<'i, 'c, 'w> Rubi<'i, 'c, 'w> {
             }
         }
         let foreign = covered_calls < on_variable.len();
+        let share = self.active.borrow().len() == 1 && self.depth_limit.get() == SHALLOW;
         let mut partial = None;
         for slot in rules(self.domain) {
             // Cheap tests before the rule is read: the pattern's calls must
@@ -441,13 +581,32 @@ impl<'i, 'c, 'w> Rubi<'i, 'c, 'w> {
             if !needed || !covered {
                 continue;
             }
+            if !self.charge()? {
+                break;
+            }
             let Some(rule) = slot.compiled(self.domain) else {
                 continue;
             };
             // A case split with an unevaluated branch is kept only if no
             // later rule gives a complete answer.
             let mark = self.citations.borrow().len();
-            match self.apply(rule, f, depth)? {
+            // One unproductive root rule must not consume the whole shallow
+            // pass before a simpler rule is considered. This slice still
+            // spends the same global budget; spent steps are not refunded.
+            let found = if share {
+                let limit = self.step_limit.get();
+                let slice = self.steps.get() + self.most_steps / 8;
+                self.step_limit.set(limit.min(slice));
+                let applied = self.apply(rule, f, depth);
+                if self.steps.get() == slice {
+                    self.retry.set(true);
+                }
+                self.step_limit.set(limit);
+                applied?
+            } else {
+                self.apply(rule, f, depth)?
+            };
+            match found {
                 Some(result) if cedar_rewriting::is_complete(ctx, result)? => {
                     return Ok(Some(result));
                 }
@@ -467,12 +626,34 @@ impl<'i, 'c, 'w> Rubi<'i, 'c, 'w> {
         }))
     }
 
-    /// A residual integral: by the rules, else by Cedar's algorithms
-    /// (`method="auto"` without Rubi), whose answer must be complete. The
-    /// rule's theorem holds for any antiderivative of the residual
-    /// integrand (V1-R-005c), whoever finds it.
-    fn residual(&self, integrand: Expr, depth: u32) -> Result<Option<Expr>, Error> {
-        match self.anything(integrand, depth)? {
+    /// A residual is solved in its own coordinate, then evaluated at the
+    /// argument by the caller; only a complete primitive can fill it.
+    fn residual(&self, f: Expr, at: Expr, depth: u32) -> Result<Option<Expr>, Error> {
+        let ctx = self.ctx();
+        // A substitution rule often turns its integrand into an ordinary
+        // rational function. Try that exact algorithm before searching for
+        // further reductions in the new coordinate.
+        if at != self.variable() {
+            let bare = match ctx.view(f)? {
+                NodeView::Guarded { value, .. } => value,
+                _ => f,
+            };
+            let mut dependence = Dependence::new(self.variable());
+            if crate::reading::parameters(ctx, &mut dependence, bare)?.is_some()
+                && let Some(value) = self.algorithms(f)?
+                && cedar_rewriting::is_complete(ctx, value)?
+            {
+                return Ok(Some(value));
+            }
+        }
+        let mark = self.citations.borrow().len();
+        if let Some(found) = self.integrate(f, depth)?
+            && cedar_rewriting::is_complete(self.ctx(), found)?
+        {
+            return Ok(Some(found));
+        }
+        self.citations.borrow_mut().truncate(mark);
+        match self.algorithms(f)? {
             Some(found) if cedar_rewriting::is_complete(self.ctx(), found)? => Ok(Some(found)),
             _ => Ok(None),
         }
@@ -483,33 +664,73 @@ impl<'i, 'c, 'w> Rubi<'i, 'c, 'w> {
         if let Some(found) = self.integrate(f, depth)? {
             return Ok(Some(found));
         }
+        self.algorithms(f)
+    }
+
+    fn algorithms(&self, f: Expr) -> Result<Option<Expr>, Error> {
+        if let Some(&known) = self.algorithm_memo.borrow().get(&f) {
+            return Ok(known);
+        }
+        if !self.charge()? {
+            return Ok(None);
+        }
         let algorithms = Integrator {
             ctx: self.ctx(),
             variable: self.variable(),
             method: crate::operation::Method::Algorithms,
             citations: Default::default(),
         };
-        algorithms.solve(f, 0)
+        let found = if let NodeView::Guarded { value, conditions } = self.ctx().view(f)? {
+            algorithms
+                .solve(value, 0)?
+                .map(|answer| self.ctx().guarded(answer, conditions))
+                .transpose()?
+        } else {
+            algorithms.solve(f, 0)?
+        };
+        self.algorithm_memo.borrow_mut().insert(f, found);
+        Ok(found)
     }
 
     /// `rule` applied to `f`: the first match that passes every check.
-    fn apply(&self, rule: &CompiledRule, f: Expr, depth: u32) -> Result<Option<Expr>, Error> {
+    fn apply(
+        &self,
+        rule: &'static CompiledRule<'static>,
+        f: Expr,
+        depth: u32,
+    ) -> Result<Option<Expr>, Error> {
         let ctx = self.ctx();
         let mut state = State {
             ctx,
             variable: self.variable(),
             bindings: vec![None; rule.names.len()],
             budget: MATCH_BUDGET,
+            allow_neutral: self.neutral.get(),
         };
         let mut result = None;
         match_pattern(&mut state, &rule.pattern, f, &mut |s| {
-            let bindings: Vec<Option<Expr>> = s.bindings.clone();
-            match self.accept(rule, f, &bindings, depth)? {
-                Some(value) => {
+            if self.exhausted() {
+                self.cutoffs.set(self.cutoffs.get() + 1);
+                return Ok(true);
+            }
+            let mark = self.citations.borrow().len();
+            match self.accept(rule, f, &s.bindings, depth) {
+                Ok(Some(value)) => {
                     result = Some(value);
                     Ok(true)
                 }
-                None => Ok(false),
+                // A candidate may become undefined during specialization
+                // (including when evaluating a residual at its argument).
+                // That refuses this candidate, not all alternatives.
+                Ok(None)
+                | Err(Error {
+                    kind: ErrorKind::Undefined { .. },
+                    ..
+                }) => {
+                    self.citations.borrow_mut().truncate(mark);
+                    Ok(false)
+                }
+                Err(error) => Err(error),
             }
         })?;
         if state.budget == 0 {
@@ -581,9 +802,12 @@ impl<'i, 'c, 'w> Rubi<'i, 'c, 'w> {
             match cedar_rewriting::decide_condition(ctx, condition)? {
                 Truth::True => {}
                 Truth::False => return Ok(None),
-                Truth::Unknown => match self.nonzero(condition)? {
-                    Some(u) => nonzero.push(u),
-                    None => return Ok(None),
+                Truth::Unknown => match self.nonzero_parameter(condition)? {
+                    Some(u) if self.nonzero.borrow().contains(&u) => {}
+                    Some(u) if self.splits.get() < crate::operation::DEEPEST_CASE => {
+                        nonzero.push(u)
+                    }
+                    _ => return Ok(None),
                 },
             }
         }
@@ -592,7 +816,7 @@ impl<'i, 'c, 'w> Rubi<'i, 'c, 'w> {
 
     fn accept(
         &self,
-        rule: &CompiledRule,
+        rule: &'static CompiledRule<'static>,
         f: Expr,
         bindings: &[Option<Expr>],
         depth: u32,
@@ -657,11 +881,9 @@ impl<'i, 'c, 'w> Rubi<'i, 'c, 'w> {
         };
         let replacement = TermBuilder { bound, ..builder };
         self.steps.set(self.steps.get() + 1);
-        let mark = self.citations.borrow().len();
-        self.citations.borrow_mut().push(Citation {
-            rule: rule.rule.id.clone(),
-            theorem: theorem.into(),
-        });
+        if ctx.recording() {
+            self.citations.borrow_mut().push(theorem);
+        }
         let mut residuals = |integrand: Expr, at: Expr| -> Result<Option<Expr>, Error> {
             // At p=1 the second factor of this residual is a power
             // of exponent zero. The outer slit-plane guard already covers
@@ -677,7 +899,7 @@ impl<'i, 'c, 'w> Rubi<'i, 'c, 'w> {
             } else {
                 integrand
             };
-            let Some(antiderivative) = self.residual(integrand, depth + 1)? else {
+            let Some(antiderivative) = self.residual(integrand, at, depth + 1)? else {
                 return Ok(None);
             };
             if at == self.variable() {
@@ -685,19 +907,23 @@ impl<'i, 'c, 'w> Rubi<'i, 'c, 'w> {
             }
             cedar_rewriting::substitute(ctx, antiderivative, &[(self.variable(), at)]).map(Some)
         };
-        let built = match replacement.build(body, &mut residuals)? {
-            // The theorem speaks where the pattern is defined: the answer
-            // carries that region as guards.
-            Some(value) if nonzero.is_empty() => Some(ctx.guarded(value, &conditions)?),
-            Some(value) => {
-                let answer = ctx.guarded(value, &conditions)?;
-                Some(self.split_nonzero(f, answer, &nonzero, depth)?)
-            }
-            None => None,
+        let Some(value) = self.assuming(&nonzero, || replacement.build(body, &mut residuals))?
+        else {
+            return Ok(None);
         };
-        if built.is_none() {
-            self.citations.borrow_mut().truncate(mark);
+        // Both the pattern's region and every residual's guard travel
+        // with the answer. Piecewise branches keep their own guards.
+        let answer = ctx.guarded(value, &conditions)?;
+        if self.domain == Domain::Real
+            && let NodeView::Guarded { conditions, .. } = ctx.view(answer)?
+            && region::incompatible_square_bounds(ctx, conditions)?
+        {
+            return Ok(None);
         }
-        Ok(built)
+        if nonzero.is_empty() {
+            Ok(Some(answer))
+        } else {
+            self.split_nonzero(f, answer, &nonzero, depth).map(Some)
+        }
     }
 }
