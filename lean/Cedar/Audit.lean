@@ -403,7 +403,11 @@ run_cmd do
         seen := seen.push info.name
       if info.isTheorem then
         names := names.push info.name
-        if (`Cedar.Verified).isPrefixOf mod || mod == `Cedar.Extracted.Elementary.Model then arithmetic := arithmetic.insert info.name
+        -- Gaussian's generated loop equations use the same execution model
+        -- as the verified theorems, not the broader arithmetic externals.
+        if (`Cedar.Verified).isPrefixOf mod || mod == `Cedar.Extracted.Elementary.Model ||
+            mod == `Cedar.Extracted.Checking.Gaussian then
+          arithmetic := arithmetic.insert info.name
         if mod == `Cedar.Extracted.Arithmetic.Model || mod == `Cedar.Extracted.Polynomials.Model then
           generated := generated.insert info.name
   unless seen.size == externals.size do throwError "Stale extraction external list"
