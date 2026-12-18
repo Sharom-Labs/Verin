@@ -5,7 +5,13 @@ use verin::*;
 use crate::support::with_ctx;
 
 fn text(ctx: &Ctx<'_>, e: Expr, form: ToTextForm) -> Result<String, Error> {
-    ctx.to_text(e, ToTextOptions { form: Some(form) })
+    ctx.to_text(
+        e,
+        ToTextOptions {
+            form: Some(form),
+            ..Default::default()
+        },
+    )
 }
 
 #[test]
@@ -17,6 +23,7 @@ fn a_pretty_fraction_and_its_one_line_round_trip() {
         assert_eq!(ctx.parse(&line, ParseOptions::default())?, e);
         let options = ToTextOptions {
             form: Some(ToTextForm::Pretty),
+            ..Default::default()
         };
         assert_eq!(ctx.to_text(e, options)?, "x\n─\n2");
         Ok(())
