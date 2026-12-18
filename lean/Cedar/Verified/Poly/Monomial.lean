@@ -546,4 +546,78 @@ theorem monomialDivides (n : Nat) (a b : M) : monomialDividesSpec n a b := by
   · intro all j hj
     simpa [powerEntry] using all ⟨j, hj⟩
 
+private theorem divideLoop (l r : Aeneas.Std.Slice U32) (n : Nat)
+    (hl : l.val.length = n) (hr : r.val.length = n)
+    (s : Aeneas.Std.Slice U32) (hs : s.val.length = n) (i : Usize)
+    (pre : ∀ j < i.val, entry s.val j + entry r.val j = entry l.val j) (out : Aeneas.Std.Slice U32)
+    (h : monomial.Monomial.divide_loop l r s i = ok out) :
+    out.val.length = n ∧ ∀ j < n, entry out.val j + entry r.val j = entry l.val j := by
+  unfold monomial.Monomial.divide_loop at h
+  rw [loop] at h
+  simp only [monomial.Monomial.divide_loop.body] at h
+  by_cases hi : i < Slice.len l
+  · simp only [hi, ite_true, Std.bind_assoc] at h
+    obtain ⟨x, hx, h⟩ := bindOk h
+    obtain ⟨y, hy, h⟩ := bindOk h
+    obtain ⟨_, ex⟩ := readSlice hx
+    obtain ⟨hin, ey⟩ := readSlice hy
+    obtain ⟨z, hz, h⟩ := bindOk h
+    have dz := subOk hz
+    obtain ⟨s', hs', h⟩ := bindOk h
+    obtain ⟨j, hj, h⟩ := bindOk h
+    have hj' : j.val = i.val + 1 := by simpa using addOk hj
+    have upd := okOfSpec (Slice.update_spec s i z (by simp; omega)) hs'
+    subst upd
+    have len : (s.set i z).val.length = n := by simp [Slice.set_val_eq, hs]
+    refine divideLoop l r n hl hr _ len j ?_ out (by
+      unfold monomial.Monomial.divide_loop
+      simpa only [monomial.Monomial.divide_loop.body, bind_ok] using h)
+    intro k hk
+    rcases Nat.lt_or_ge k i.val with hk' | hk'
+    · rw [← pre k hk']
+      simp [entry, Slice.set_val_eq, Nat.ne_of_gt hk']
+    · have : k = i.val := by omega
+      subst this
+      have iln : i.val < n := by omega
+      rw [ex, ey, dz]
+      simp [entry, Slice.set_val_eq, hs, iln]
+  · simp only [hi, ite_false, bind_ok, ok.injEq] at h
+    subst h
+    exact ⟨hs, fun j hj => pre j (by scalar_tac)⟩
+termination_by n - i.val
+decreasing_by omega
+
+/-- Exact monomial division: the quotient exponents, or `none` exactly when
+the divisor does not divide. -/
+theorem monomialDivide (n : Nat) (a b : M) : monomialDivideSpec n a b := by
+  intro ha hb out h
+  unfold monomial.Monomial.divide at h
+  obtain ⟨d, hd, h⟩ := bindOk h
+  have dv := monomialDivides n b a hb ha d hd
+  cases d
+  · simp only [Bool.false_eq_true, ite_false, ok.injEq] at h
+    subst h
+    intro hdiv
+    exact absurd (dv.mpr hdiv) (by simp)
+  · simp only [ite_true] at h
+    obtain ⟨l, hl, h⟩ := bindOk h
+    obtain ⟨r, hr, h⟩ := bindOk h
+    have el := implExponents hl
+    have er := implExponents hr
+    have ll : l.val.length = n := by rw [el]; exact ha.1
+    have lr : r.val.length = n := by rw [er]; exact hb.1
+    obtain ⟨p, hp, h⟩ := bindOk h
+    obtain ⟨⟨s, back⟩, hb', h⟩ := bindOk h
+    obtain ⟨e, he, h⟩ := bindOk h
+    simp only [ok.injEq] at h
+    subst h
+    have z := zerosBack hp hb'
+    have lenl : (Slice.len l).val = n := by simp [ll]
+    rw [lenl] at z
+    obtain ⟨elen, entries⟩ := divideLoop l r n ll lr s z.1 0#usize (fun j hj => by simp at hj) e he
+    obtain ⟨valid, ex⟩ := z.2 e elen
+    refine ⟨valid, Finsupp.ext fun i => ?_⟩
+    rw [Finsupp.add_apply, powerEntry, powerEntry, powerEntry, ex, ← el, ← er]
+    exact entries i.val i.2
+
 end Cedar.Verified.Poly.Multivariate
