@@ -8,9 +8,11 @@ from verin import Expression, Integer, InvalidArgument
 
 
 @pytest.mark.parametrize("budget", [0, timedelta(0), {"work": 1000, "time": timedelta(0)}])
-def test_exhausted_budget_returns_the_best_form_so_far(budget):
+@pytest.mark.parametrize("strategy", ["passes", "search", "portfolio"])
+def test_exhausted_budget_returns_the_best_form_so_far(budget, strategy):
     expression = Expression.parse("sin(x)^2 + cos(x)^2")
-    assert expression.simplify(budget=budget) == expression
+    report = expression.simplify.report(budget=budget, strategy=strategy)
+    assert report.result == expression and report.budget_exhausted
     assert expression.simplify() == Integer(1)
 
 
@@ -110,6 +112,24 @@ def test_search_can_grow_a_child_to_expose_a_smaller_whole_with_its_poles(strate
     assert any(step.accepted and step.after == report.result for step in report.steps)
     assert report.result.simplify(method="trig", strategy=strategy) == expected
     assert e.simplify(method="logs", strategy=strategy) == e
+
+
+@pytest.mark.parametrize("strategy", ["search", "portfolio"])
+def test_work_limited_search_is_independent_of_threads_and_construction_order(strategy):
+    from verin import settings
+
+    a = Expression.parse("sin(2*x)/(sin(x)*cos(x))")
+    b = Expression.parse("sin(2*x)/(cos(x)*sin(x))")
+    options = dict(method=["trig.matching", "trig.fu"], strategy=strategy, budget=24)
+    with settings(threads=1):
+        first = a.simplify.report(**options)
+    with settings(threads=4):
+        second = b.simplify.report(**options)
+    assert first.budget_exhausted and second.budget_exhausted
+    assert first.result == second.result
+    assert [(s.method, s.rule, s.accepted) for s in first.steps] == [
+        (s.method, s.rule, s.accepted) for s in second.steps
+    ]
 
 
 def test_named_custom_rules_are_scoped_to_the_call_and_named_in_evidence():

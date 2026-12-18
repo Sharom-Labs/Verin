@@ -176,14 +176,13 @@ impl Engine<'_, '_, '_> {
         let Some(root) = graph.add(self, baseline)? else {
             return Ok(best);
         };
-        if input != baseline {
-            if let Some(seed) = graph.add(self, input)? {
-                // The direct pass proof path remains the fallback. A seed
-                // joins its class only when independently checked.
-                if self.check_candidate(input, baseline)? {
-                    graph.union(root, seed);
-                }
-            }
+        // The direct pass proof path remains the fallback. A seed joins its
+        // class only when independently checked.
+        if input != baseline
+            && let Some(seed) = graph.add(self, input)?
+            && self.check_candidate(input, baseline)?
+        {
+            graph.union(root, seed);
         }
         if graph.nodes.len() > SUBJECT_LIMIT {
             self.report.budget_exhausted = true;
