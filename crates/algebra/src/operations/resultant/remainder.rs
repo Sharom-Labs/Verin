@@ -118,11 +118,15 @@ pub(crate) fn subresultants_operation(ctx: &Ctx<'_>, arguments: &[Value]) -> Res
                 power(ctx, f_content, n - j)?.multiply(&power(ctx, g_content, m - j)?, ctx.run())?
             }
         };
-        if reading.has_imaginary_unit() && index >= 1 {
+        let expression = if reading.has_numeric_roots() {
             let rational = reading.rational(ctx, &scale, element)?;
-            check_degree(&reading, &rational, degrees[index])?;
-        }
-        let expression = reading.expression_with(&mut builder, &scale, element)?;
+            if index >= 1 {
+                check_degree(&reading, &rational, degrees[index])?;
+            }
+            builder.rational(&rational)?
+        } else {
+            reading.expression_with(&mut builder, &scale, element)?
+        };
         items.push(Value::Expr(with_guards(ctx, expression, &reading.guards)?));
     }
     if ctx.recording() {
@@ -157,8 +161,9 @@ pub(crate) fn subresultants_operation(ctx: &Ctx<'_>, arguments: &[Value]) -> Res
     Ok(Value::List(items))
 }
 
-/// With `I`, a leading coefficient divisible by `I**2 + 1` would make the
-/// sequence over the Gaussian rationals differ in shape: refused for now.
+/// With a numeric root (`I`, `√2`), a leading coefficient divisible by its
+/// relation (`I**2 + 1`) would make the sequence differ in shape: refused
+/// for now.
 fn check_degree(
     reading: &Reading,
     rational: &cedar_polynomials::MultivariateRationalPolynomial,
@@ -168,15 +173,14 @@ fn check_degree(
         .terms()
         .iter()
         .map(|(monomial, _)| monomial.exponents()[reading.variable()] as usize)
-        .max()
-        .unwrap_or(0);
-    if degree == expected {
+        .max();
+    if degree == Some(expected) {
         return Ok(());
     }
     Err(Error::new(
         ErrorKind::InvalidArgument {
             parameter: "expression".into(),
         },
-        "subresultants with I: a leading coefficient vanishes at I**2 = -1, which is not supported yet",
+        "subresultants with a numeric root such as I or sqrt(2): a leading coefficient vanishes by its relation (I**2 = -1), which is not supported yet",
     ))
 }

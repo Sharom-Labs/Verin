@@ -149,7 +149,7 @@ fn rational_subresultants_scale_by_homogeneity() {
 #[test]
 fn the_variable_must_be_an_indeterminate() {
     with_ctx(|ctx| {
-        for variable in ["x**2", "2*x", "I", "x + y"] {
+        for variable in ["x**2", "2*x", "I", "sqrt(2)", "x + y"] {
             let result = resultant(ctx, "x**2 + 1", "x - 1", variable);
             assert!(
                 is_kind(result, |kind| matches!(
@@ -158,6 +158,64 @@ fn the_variable_must_be_an_indeterminate() {
                 )),
                 "{variable}"
             );
+        }
+        Ok(())
+    });
+}
+
+// This coefficient is exactly zero, but its unexpanded polynomial in
+// the generator t = sqrt(2) is t² - 2.
+const RADICAL_ZERO: &str = "((1 + sqrt(2))**2 - 3 - 2*sqrt(2))";
+
+#[test]
+fn a_vanishing_radical_coefficient_does_not_raise_the_divisors_degree() {
+    // The divisor is x, not a quadratic.
+    assert_result(
+        |ctx| pseudo_remainder(ctx, "x**2", &format!("{RADICAL_ZERO}*x**2 + x"), "x"),
+        "0",
+    );
+}
+
+#[test]
+fn a_vanishing_radical_coefficient_does_not_change_resultant_sign() {
+    // res(1, x) = 1, not the signed linear-linear resultant.
+    assert_result(
+        |ctx| resultant(ctx, &format!("{RADICAL_ZERO}*x + 1"), "x", "x"),
+        "1",
+    );
+}
+
+#[test]
+fn a_vanishing_radical_coefficient_uses_the_quadratic_discriminant() {
+    assert_result(
+        |ctx| discriminant(ctx, &format!("{RADICAL_ZERO}*x**3 + 2*x**2 + 1"), "x"),
+        "-8",
+    );
+}
+
+#[test]
+fn a_vanishing_radical_coefficient_does_not_reorder_the_subresultants() {
+    with_ctx(|ctx| {
+        let a = parse(ctx, "x**2 + 1");
+        let b = parse(ctx, &format!("{RADICAL_ZERO}*x**3 + x + 1"));
+        let sequence = ctx.subresultants(a, b, parse(ctx, "x"), SubresultantsOptions::default())?;
+        // The quadratic comes first and its remainder modulo x + 1 is 2.
+        assert_eq!(sequence, vec![a, parse(ctx, "x + 1"), parse(ctx, "2")]);
+        Ok(())
+    });
+}
+
+#[test]
+fn a_subresultant_that_disappears_after_radical_reduction_is_not_listed_as_nonzero() {
+    with_ctx(|ctx| {
+        let a = parse(ctx, "x**2 - 2");
+        let b = parse(ctx, "x - sqrt(2)");
+        let result = ctx.subresultants(a, b, parse(ctx, "x"), SubresultantsOptions::default());
+        // The two polynomials share x - sqrt(2). A sequence with an extra
+        // constant member from the formal calculation would be wrong.
+        match result {
+            Ok(sequence) => assert_eq!(sequence, vec![a, b]),
+            Err(error) => assert!(matches!(error.kind, ErrorKind::InvalidArgument { .. })),
         }
         Ok(())
     });
