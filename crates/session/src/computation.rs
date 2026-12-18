@@ -10,7 +10,7 @@ use std::thread::JoinHandle;
 use verin::{
     CallOutcome, CallResultKind, CancelToken, ConstructionRecord, Ctx, Error, ErrorKind, Expr,
     NodeView, OperationId, Recorder, Settings, Step, Value, Workspace, capture_interrupt,
-    run_intrinsic, run_operation,
+    evaluate_outcome, run_intrinsic, run_operation,
 };
 use verin_checking::{RecordedStep, Recording};
 
@@ -66,13 +66,7 @@ impl Invocation {
 }
 
 fn evaluate(ctx: &Ctx<'_>, e: Expr) -> Result<CallOutcome, Error> {
-    run_intrinsic(
-        ctx,
-        "evaluate",
-        &[Value::Expr(e)],
-        Default::default(),
-        |ctx| verin::evaluate_incomplete(ctx, e).map(Value::Expr),
-    )
+    evaluate_outcome(ctx, "evaluate", e)
 }
 
 fn save(

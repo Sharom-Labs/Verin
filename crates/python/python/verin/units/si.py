@@ -3,9 +3,8 @@ by symbol: ``from verin.units.si import kg, m, s``. The micro prefix is
 ``μ`` (``μm``); ``ohm``, ``degree``, ``arcminute``, ``arcsecond``,
 ``celsius``, ``percent``, and ``cycle`` are spelled out."""
 
-from verin._operations.units import unit, unit_catalogue
+from ._system import members
 
-_NAMES = [name for name, _ in unit_catalogue() if name]
-globals().update({name: unit(name) for name in _NAMES})
-
-__all__ = _NAMES
+_units = members("si")
+globals().update(_units)
+__all__ = list(_units)

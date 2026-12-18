@@ -376,6 +376,9 @@ fn names(kind: Type, typing: &mut BTreeSet<&'static str>, classes: &mut BTreeSet
         | Type::MatrixInput => {
             classes.insert("Expression");
         }
+        Type::PatternMatch => {
+            classes.extend(["Expression", "Matrix"]);
+        }
         Type::Enclosure => {
             classes.extend(["SetExpression", "ComplexInterval"]);
         }
@@ -685,6 +688,7 @@ fn hint(kind: Type) -> String {
     match kind {
         Type::Expression | Type::OffsetScale => "Expression".to_owned(),
         Type::QuantityKind => "QuantityKind | Expression".to_owned(),
+        Type::PatternMatch => "Expression | type[Matrix]".to_owned(),
         Type::UnitTarget => "Expression | ModuleType".to_owned(),
         Type::Condition => "Condition".to_owned(),
         Type::Enclosure => "SetExpression | ComplexInterval".to_owned(),

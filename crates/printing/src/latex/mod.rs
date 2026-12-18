@@ -249,14 +249,19 @@ impl<'w> Printer<'_, 'w> {
             return Ok(());
         }
         if self.units
-            && let Some(units::Display { coefficient, .. }) = units::display(self.ctx, e)?
+            && let Some(units::Display {
+                coefficient, scale, ..
+            }) = units::display(self.ctx, e)?
         {
             if let Some(decimal) = units::decimal(self.ctx, coefficient)? {
                 self.out.push_str(&decimal);
             } else {
                 self.expression(coefficient, level::PRODUCT)?;
             }
-            self.out.push_str(r"\,{}^{\circ}\mathrm{C}");
+            let symbol = units::temperature_symbol(self.ctx, scale)?;
+            self.out.push_str(r"\,{}^{\circ}\mathrm{");
+            self.out.push_str(symbol.trim_start_matches('°'));
+            self.out.push('}');
             return Ok(());
         }
         if self.units
@@ -321,7 +326,14 @@ impl<'w> Printer<'_, 'w> {
             {
                 // Units are upright.
                 self.out.push_str("\\mathrm{");
-                self.out.push_str(&name);
+                for piece in name.split_inclusive('_') {
+                    if let Some(stem) = piece.strip_suffix('_') {
+                        self.out.push_str(stem);
+                        self.out.push_str(r"\_");
+                    } else {
+                        self.out.push_str(piece);
+                    }
+                }
                 self.out.push('}');
                 Ok(())
             }

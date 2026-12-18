@@ -382,6 +382,69 @@ fn system_and_affine_unit_targets_work_from_c() {
 }
 
 #[test]
+fn a_named_unit_system_selects_its_own_gallon() {
+    let session = Session::new();
+    let quantity = session.parse("3 [imperial.gallon]");
+    let mut target = std::ptr::null_mut();
+    let mut result = 0;
+    unsafe {
+        assert_eq!(
+            verin_value_new_text(c"imperial".as_ptr(), 8, &mut target),
+            OK
+        );
+        assert_eq!(
+            verin_convert_units(session.ctx, quantity, target, std::ptr::null(), &mut result),
+            OK,
+            "{}",
+            session.message(),
+        );
+        verin_value_free(target);
+    }
+    assert_eq!(result, quantity);
+}
+
+#[test]
+fn a_matrix_pattern_does_not_rewrite_scalars() {
+    let session = Session::new();
+    let matrix = session.parse("matrix((1, 2), (3, 4))");
+    let number = session.integer(5);
+    let marker = session.integer(7);
+    let mut placeholder = 0;
+    let mut result = 0;
+    unsafe {
+        let mut options = MaybeUninit::<verin_pattern_variable_options>::uninit();
+        verin_pattern_variable_options_init(options.as_mut_ptr());
+        let mut options = options.assume_init();
+        options.matches = session.parse("matrix");
+        assert_eq!(
+            verin_pattern_variable(session.ctx, c"a".as_ptr(), 1, &options, &mut placeholder),
+            OK
+        );
+        let item = verin_value_new_expression(placeholder);
+        let mut pattern = std::ptr::null_mut();
+        assert_eq!(
+            verin_value_new_list(&item.cast_const(), 1, &mut pattern),
+            OK
+        );
+        let mut options = MaybeUninit::<verin_replace_matching_options>::uninit();
+        verin_replace_matching_options_init(options.as_mut_ptr());
+        let mut options = options.assume_init();
+        options.becomes = marker;
+        for (value, expected) in [(matrix, marker), (number, number)] {
+            assert_eq!(
+                verin_replace_matching(session.ctx, value, pattern, &options, &mut result),
+                OK,
+                "{}",
+                session.message()
+            );
+            assert_eq!(result, expected);
+        }
+        verin_value_free(pattern);
+        verin_value_free(item);
+    }
+}
+
+#[test]
 fn simplify_applies_an_ordered_custom_rule_set_from_c() {
     let session = Session::new();
     let input = session.parse("sin(x)");

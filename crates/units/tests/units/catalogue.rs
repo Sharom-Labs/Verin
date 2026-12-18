@@ -57,3 +57,30 @@ fn a_unit_is_a_positive_real_constant() {
         Ok(())
     });
 }
+
+#[test]
+fn nominal_astronomical_values_are_exact_physical_quantities() {
+    use verin_units::Nominal;
+    with_ctx(|ctx| {
+        let metre = unit(ctx, "m");
+        let second = unit(ctx, "s");
+        let kilometre = unit(ctx, "km");
+        let sun = Nominal::SolarRadius.quantity(ctx)?;
+        assert_eq!(
+            verin_units::convert_units(ctx, sun, kilometre)?,
+            ctx.multiply(int(ctx, 695_700), kilometre)?
+        );
+        let earth = Nominal::EarthMassParameter.quantity(ctx)?;
+        let parameter_unit = divide(
+            ctx,
+            ctx.power(metre, int(ctx, 3))?,
+            ctx.power(second, int(ctx, 2))?,
+        )?;
+        assert_eq!(
+            earth,
+            ctx.multiply(int(ctx, 398_600_400_000_000), parameter_unit)?
+        );
+        assert!(verin_units::convert_units(ctx, earth, unit(ctx, "kg")).is_err());
+        Ok(())
+    });
+}

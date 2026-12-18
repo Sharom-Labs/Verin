@@ -201,7 +201,7 @@ pub struct verin_pattern_variable_options {
     pub size: usize,
     /// The placeholder matches only pieces provably in this set; `Complexes` unless `matches` is given.
     pub domain: u64,
-    /// Restricts by head: a function such as `sin` matches only its calls.
+    /// Restricts by head (such as `sin`) or kind (such as `Matrix`). Native calls use the `matrix` function value for the matrix kind.
     pub matches: u64,
     /// The value taken when the piece is absent, as in Rubi's `a_.`.
     pub default_value: u64,
@@ -277,7 +277,7 @@ pub struct verin_pattern_variables_options {
     pub size: usize,
     /// The placeholder matches only pieces provably in this set; `Complexes` unless `matches` is given.
     pub domain: u64,
-    /// Restricts by head: a function such as `sin` matches only its calls.
+    /// Restricts by head (such as `sin`) or kind (such as `Matrix`). Native calls use the `matrix` function value for the matrix kind.
     pub matches: u64,
     /// The value taken when the piece is absent, as in Rubi's `a_.`.
     pub default_value: u64,

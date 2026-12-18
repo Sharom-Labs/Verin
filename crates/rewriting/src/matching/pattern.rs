@@ -31,6 +31,8 @@ pub(crate) enum Pattern {
 pub(crate) enum CallKind {
     /// Argument by argument.
     Ordered,
+    /// Associative but not commutative: bind consecutive arguments in order.
+    AssociativeOrdered,
     /// Commutative: any pairing of pattern and subject arguments.
     Commutative,
     /// Associative and commutative (`add`, `multiply`): a placeholder may
@@ -42,8 +44,14 @@ pub(crate) enum CallKind {
 #[derive(Clone, Debug)]
 pub(crate) struct Variable {
     pub(crate) domain: DomainTest,
-    pub(crate) head: Option<FunctionId>,
+    pub(crate) restrict: Option<Restriction>,
     pub(crate) default: Option<Expr>,
+}
+
+#[derive(Clone, Copy, Debug)]
+pub(crate) enum Restriction {
+    Head(FunctionId),
+    Matrix,
 }
 
 /// How a piece is proved to lie in a placeholder's domain.
@@ -143,16 +151,22 @@ pub(crate) fn compile(
                 Some(set) => domain_test(ctx, set)?,
                 None => DomainTest::Any,
             };
-            let head = match placeholder.matches {
+            let restrict = match placeholder.matches {
                 Some(matches) => match ctx.view(matches)? {
-                    NodeView::Function(function) => Some(function),
+                    NodeView::Function(function) => {
+                        Some(if Some(function) == ctx.registry().function("matrix") {
+                            Restriction::Matrix
+                        } else {
+                            Restriction::Head(function)
+                        })
+                    }
                     _ => return Err(unsupported()),
                 },
                 None => None,
             };
             *entry = Some(Variable {
                 domain,
-                head,
+                restrict,
                 default: placeholder.default,
             });
         }
@@ -169,7 +183,8 @@ pub(crate) fn compile(
                 .map(|d| d.properties)
                 .unwrap_or_default();
             let kind = match (properties.commutativity, properties.associative) {
-                (Commutativity::Never, _) => CallKind::Ordered,
+                (Commutativity::Never, true) => CallKind::AssociativeOrdered,
+                (Commutativity::Never, false) => CallKind::Ordered,
                 (_, true) => CallKind::AssociativeCommutative,
                 (_, false) => CallKind::Commutative,
             };
@@ -227,7 +242,7 @@ pub(crate) fn mandatory(arguments: &[Pattern], variables: &[Variable]) -> usize 
 pub(crate) fn skippable(arguments: &[Pattern], kind: CallKind, variables: &[Variable]) -> bool {
     let mandatory = mandatory(arguments, variables);
     match kind {
-        CallKind::Ordered => mandatory == 1 && arguments.len() > 1,
+        CallKind::Ordered | CallKind::AssociativeOrdered => mandatory == 1 && arguments.len() > 1,
         CallKind::Commutative => false,
         CallKind::AssociativeCommutative => mandatory < 2,
     }

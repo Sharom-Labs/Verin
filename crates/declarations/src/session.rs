@@ -59,7 +59,7 @@ pub enum Service {
     Read,
     Inspect,
     Value,
-    Evaluate,
+    Evaluate { documentation: &'static str },
     Save,
     Load,
 }
@@ -68,7 +68,12 @@ use Service::*;
 pub const SERVICES: &[(&str, Service)] = &[
     ("workspace_restart", Restart),
     ("context_settings", Read),
-    ("evaluate", Evaluate),
+    (
+        "evaluate",
+        Evaluate {
+            documentation: "Computes pending operations or continues stopped calls, and releases holds.",
+        },
+    ),
     ("step", Inspect),
     ("step_close", Close),
     ("resume", Read),

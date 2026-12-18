@@ -15,8 +15,8 @@ pub(crate) const CACHEABLE_OPERATIONS: &[&str] = &[];
 /// The declared parameter types of this area's operations, for bindings.
 pub(crate) const OPERATION_SIGNATURES: &[crate::OperationSignature] = &[
     crate::OperationSignature { name: "hold", parameters: &[crate::ParameterType::Expression], pending_class: crate::PendingClass::Expression, result: crate::CallResultKind::Expression },
-    crate::OperationSignature { name: "pattern_variable", parameters: &[crate::ParameterType::Text, crate::ParameterType::Optional(&crate::ParameterType::Expression), crate::ParameterType::Optional(&crate::ParameterType::Expression), crate::ParameterType::Optional(&crate::ParameterType::Expression)], pending_class: crate::PendingClass::Expression, result: crate::CallResultKind::Expression },
-    crate::OperationSignature { name: "pattern_variables", parameters: &[crate::ParameterType::Text, crate::ParameterType::Optional(&crate::ParameterType::Expression), crate::ParameterType::Optional(&crate::ParameterType::Expression), crate::ParameterType::Optional(&crate::ParameterType::Expression)], pending_class: crate::PendingClass::Expression, result: crate::CallResultKind::Other },
+    crate::OperationSignature { name: "pattern_variable", parameters: &[crate::ParameterType::Text, crate::ParameterType::Optional(&crate::ParameterType::Expression), crate::ParameterType::Optional(&crate::ParameterType::PatternMatch), crate::ParameterType::Optional(&crate::ParameterType::Expression)], pending_class: crate::PendingClass::Expression, result: crate::CallResultKind::Expression },
+    crate::OperationSignature { name: "pattern_variables", parameters: &[crate::ParameterType::Text, crate::ParameterType::Optional(&crate::ParameterType::Expression), crate::ParameterType::Optional(&crate::ParameterType::PatternMatch), crate::ParameterType::Optional(&crate::ParameterType::Expression)], pending_class: crate::PendingClass::Expression, result: crate::CallResultKind::Other },
     crate::OperationSignature { name: "rule", parameters: &[crate::ParameterType::Expression, crate::ParameterType::Expression, crate::ParameterType::Optional(&crate::ParameterType::Condition)], pending_class: crate::PendingClass::Expression, result: crate::CallResultKind::Expression },
     crate::OperationSignature { name: "as_equation", parameters: &[crate::ParameterType::Expression], pending_class: crate::PendingClass::Expression, result: crate::CallResultKind::Expression },
     crate::OperationSignature { name: "replace_matching", parameters: &[crate::ParameterType::Expression, crate::ParameterType::List(&crate::ParameterType::Expression), crate::ParameterType::Optional(&crate::ParameterType::Expression), crate::ParameterType::Optional(&crate::ParameterType::Condition)], pending_class: crate::PendingClass::Expression, result: crate::CallResultKind::Expression },
@@ -78,7 +78,7 @@ impl Default for HoldOptions {
 pub struct PatternVariableOptions {
     /// The placeholder matches only pieces provably in this set; `Complexes` unless `matches` is given.
     pub domain: Option<Expr>,
-    /// Restricts by head: a function such as `sin` matches only its calls.
+    /// Restricts by head (such as `sin`) or kind (such as `Matrix`). Native calls use the `matrix` function value for the matrix kind.
     pub matches: Option<Expr>,
     /// The value taken when the piece is absent, as in Rubi's `a_.`.
     pub default: Option<Expr>,
@@ -102,7 +102,7 @@ impl Default for PatternVariableOptions {
 pub struct PatternVariablesOptions {
     /// The placeholder matches only pieces provably in this set; `Complexes` unless `matches` is given.
     pub domain: Option<Expr>,
-    /// Restricts by head: a function such as `sin` matches only its calls.
+    /// Restricts by head (such as `sin`) or kind (such as `Matrix`). Native calls use the `matrix` function value for the matrix kind.
     pub matches: Option<Expr>,
     /// The value taken when the piece is absent, as in Rubi's `a_.`.
     pub default: Option<Expr>,

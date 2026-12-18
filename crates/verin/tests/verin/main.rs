@@ -2,6 +2,7 @@
 //! operation is implemented exactly once, and the end-to-end slice works
 //! through the public Rust API.
 
+mod evaluation;
 mod extended_domains;
 mod numbers;
 mod printing;

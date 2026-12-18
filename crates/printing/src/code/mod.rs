@@ -428,8 +428,11 @@ impl<'w> Printer<'_, 'w> {
                 && units::may_have_units(self.ctx, e)?
                 && let Some(name) = units::unit_name(self.ctx, e)? =>
             {
-                // The approved Python home of every SI unit.
-                self.out.push_str("units.si.");
+                self.out.push_str(if name.contains('.') {
+                    "units."
+                } else {
+                    "units.si."
+                });
                 self.out.push_str(&name);
                 Ok(())
             }
@@ -479,7 +482,14 @@ impl<'w> Printer<'_, 'w> {
                             self.out.push_str(", ");
                             self.out.push_str(option);
                             self.out.push('=');
-                            self.expression(*part, level::OR)?;
+                            if option == "matches"
+                                && let NodeView::Function(function) = self.ctx.view(*part)?
+                                && Some(function) == self.ctx.registry().function("matrix")
+                            {
+                                self.out.push_str("Matrix");
+                            } else {
+                                self.expression(*part, level::OR)?;
+                            }
                         }
                     }
                     self.out.push_str(")[0]");

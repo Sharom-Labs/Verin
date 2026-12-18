@@ -52,9 +52,9 @@ void verin_unit_catalogue_options_init(verin_unit_catalogue_options* options);
 verin_status verin_unit_catalogue(verin_context* ctx, const verin_unit_catalogue_options* options, verin_value** result);
 
 /*
- * convert_units: Converts exactly within SI, accepting an explicit unit, a coherent system target, or Celsius for display; incompatible dimensions and kinds raise.
+ * convert_units: Converts exactly within the SI dimension system, accepting explicit units, system preferences, or an absolute offset scale; incompatible dimensions and kinds raise.
  *   expression (expression): The quantity to convert.
- *   target (unit_target): A unit, a product of units such as `m/s`, or the system module `units.si`.
+ *   target (unit_target): A unit, a product of units such as `m/s`, or a system module such as `units.si` or `units.imperial`.
  * Result (expression): an expression.
  * Claim (equivalence): The result is `c * target` for an exact coefficient `c` free of units, equal to `expression`.
  * Certificate: unit_conversion, checked by unit_conversion.

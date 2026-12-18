@@ -148,7 +148,11 @@ pub unsafe extern "C" fn verin_context_set_{name}(ctx: *const Context, v: {ffi})
         "/// Immutable settings overlay for a with scope.\n#[pyfunction]\n#[pyo3(signature=(*{signature}))]\n#[allow(clippy::too_many_arguments)]\npub(crate) fn settings(py:Python<'_>,{args})->PyResult<PythonSettings>{{\n{body}Ok(PythonSettings{{changes,text:text.join(\", \")}})\n}}\n"
     );
     let mut python_services = String::from("class WorkspaceMethods:\n    __slots__ = ()\n");
-    let mut python_service_types = String::from("class WorkspaceMethods:\n");
+    let mut python_service_types =
+        String::from("from verin._verin import Expression\n\nclass WorkspaceMethods:\n");
+    let mut rust_api = String::from(
+        "use verin_kernel::{Ctx, Error, Expr, Value};\nuse crate::{CallOutcome, evaluate_outcome};\n",
+    );
     for &(name, kind) in SERVICES {
         service(name, kind, &mut services, &mut c);
         if matches!(kind, Service::Restart) {
@@ -156,9 +160,36 @@ pub unsafe extern "C" fn verin_context_set_{name}(ctx: *const Context, v: {ffi})
             writeln!(python_services, "\n    def {method}(self) -> None:\n        \"\"\"Starts a new generation; values from before restart raise StaleExpression.\"\"\"\n        self._restart()").unwrap();
             writeln!(python_service_types, "    def {method}(self) -> None: ...").unwrap();
         }
+        if let Service::Evaluate { documentation } = kind {
+            writeln!(python_services, "\n\nclass EvaluationMethods:\n    __slots__ = ()\n\n    def {name}(self):\n        \"\"\"{documentation}\"\"\"\n        return self._{name}()").unwrap();
+            writeln!(
+                python_service_types,
+                "\nclass EvaluationMethods:\n    def {name}(self) -> Expression: ..."
+            )
+            .unwrap();
+            writeln!(
+                rust_api,
+                r#"
+pub trait Evaluation {{
+    /// {documentation}
+    fn {name}(&self, expression: Expr) -> Result<Expr, Error>;
+}}
+
+impl Evaluation for Ctx<'_> {{
+    fn {name}(&self, expression: Expr) -> Result<Expr, Error> {{
+        match evaluate_outcome(self, "{name}", expression)? {{
+            CallOutcome::Value(Value::Expr(e)) | CallOutcome::Incomplete(e) => Ok(e),
+            _ => unreachable!("evaluation always returns an expression"),
+        }}
+    }}
+}}"#
+            )
+            .unwrap();
+        }
     }
     let files = [
         ("crates/session/src/generated/settings.rs", native),
+        ("crates/api/src/generated/services.rs", rust_api),
         ("crates/python/src/generated/settings.rs", python),
         ("crates/c/src/generated/limits.rs", limits),
         ("crates/c/src/generated/services.rs", services),
@@ -213,7 +244,7 @@ fn service(name: &str, kind: Service, rust: &mut String, c: &mut String) {
             "ctx: *const Context",
             "context::session_call(raw::object(ctx), |_, s, _| { s.close(); Ok(()) })".into(),
         ),
-        Evaluate => (
+        Evaluate { .. } => (
             "verin_context*, verin_expression, verin_expression*",
             "ctx: *const Context, e: u64, result: *mut u64",
             "evaluate(ctx, Expr::from_bits(e), result)".into(),

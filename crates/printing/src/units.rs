@@ -160,3 +160,16 @@ pub(crate) fn decimal(ctx: &Ctx<'_>, e: Expr) -> Result<Option<String>, Error> {
     }
     Ok(None)
 }
+
+/// The symbol of an absolute offset display; its unit atom remains qualified
+/// in executable code, where °C and °F are not standalone unit names.
+pub(crate) fn temperature_symbol(ctx: &Ctx<'_>, scale: Expr) -> Result<&'static str, Error> {
+    match unit_name(ctx, scale)?.as_deref() {
+        Some("celsius") => Ok("°C"),
+        Some("us_customary.fahrenheit") => Ok("°F"),
+        _ => Err(Error::new(
+            verin_kernel::ErrorKind::Internal,
+            "unknown offset display scale",
+        )),
+    }
+}

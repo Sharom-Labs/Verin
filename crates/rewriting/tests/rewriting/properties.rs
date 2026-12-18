@@ -146,6 +146,30 @@ fn associative_commutative_matching_finds_every_split_of_larger_sums() {
     check_splits(4..=6);
 }
 
+#[test]
+fn ordered_associative_splits_are_complete_and_rebuild_the_subject() {
+    with_ctx(|ctx| {
+        let (a, b) = (placeholder(ctx, "a"), placeholder(ctx, "b"));
+        let pattern = call(ctx, "chain", &[a, b]);
+        let rules = rule_set(ctx, &[rule(ctx, pattern, a)]);
+        let items = ["p", "q", "r", "s", "t", "u"].map(|name| symbol(ctx, name));
+        for n in 2..=items.len() {
+            let subject = call(ctx, "chain", &items[..n]);
+            let matches = rules.matches(ctx, 0, subject, n)?;
+            // Every cut between adjacent arguments gives exactly one match.
+            assert_eq!(matches.len(), n - 1);
+            for bindings in matches {
+                assert_eq!(rules.instantiate_pattern(ctx, 0, &bindings)?, subject);
+            }
+            // The indexed matcher must not discard calls of different arity.
+            let result = rules.rewrite(ctx, subject)?;
+            assert!(result.is_some());
+            assert_eq!(result, rules.rewrite_linear(ctx, subject)?);
+        }
+        Ok(())
+    });
+}
+
 fn check_tree(seed: u64, subjects: usize) {
     with_ctx(|ctx| {
         let mut generator = Generator::new(seed);
