@@ -19,6 +19,7 @@ from verin._verin import (
     Integer,
     Matrix,
     Number,
+    Operator,
     Rational,
     SetExpression,
     Settings,
@@ -27,7 +28,7 @@ from verin._verin import (
     Workspace,
     settings,
 )
-from verin._operations import CONDITION_METHODS, EXPRESSION_METHODS
+from verin._operations import CONDITION_METHODS, EXPRESSION_METHODS, OPERATOR_METHODS
 from verin import errors as _errors
 from verin.errors import *  # noqa: F403
 from verin import _interrupts
@@ -51,6 +52,7 @@ def _mix_in(target: type, mixins: tuple[type, ...]) -> None:
 
 _mix_in(Expression, EXPRESSION_METHODS)
 _mix_in(Condition, CONDITION_METHODS)
+_mix_in(Operator, OPERATOR_METHODS)
 
 # Generated free functions (such as `gcd`) are exported at the top level.
 from verin import _operations  # noqa: E402
@@ -134,6 +136,7 @@ __all__ = [
     "Integer",
     "Matrix",
     "Number",
+    "Operator",
     "Piecewise",
     "Rational",
     "SetExpression",

@@ -185,6 +185,66 @@ where `u ≠ 0`. These statements do not turn sampled checks into exact proofs.
 - `integral(f, x)` differentiated in a variable other than `x` is not simplified.
 - There is no definite integration or general heuristic search.
 
+## Rubi completion (2026-12-18)
+
+The [3,384-row real sample](osr-proof-queue.md#what-was-counted), release,
+two seconds, default depth 64. On `dee2467`, **266 complete, 3,086
+incomplete, 32 Rubi timeouts**. This is integration, not Lean replay.
+
+First blocker per incomplete problem, by top-level Rubi section. Take the
+first unsolved summand after linearity; among alternatives use the furthest
+stage reached, first reason there. Classify a held case or failed residual
+before a rejected binding. For earlier failures cross-check the full 4,096
+rules without executing them: prefer a missing proof when the only admissible
+hits are refuted, then a missing power proof. A hit need not give a primitive.
+
+| Section | No match | Data | Power | Reject | Unknown | Limit | Rebuild | Identity | Residual | Case | Total |
+|---|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|
+| 0 Independent | 27 | 2 | 15 | 3 | 0 | 2 | 2 | 3 | 4 | 0 | 58 |
+| 1 Algebraic | 87 | 105 | 477 | 16 | 45 | 39 | 0 | 142 | 153 | 28 | 1,092 |
+| 2 Exp | 27 | 5 | 15 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 47 |
+| 3 Log | 57 | 9 | 63 | 1 | 6 | 1 | 2 | 0 | 10 | 2 | 151 |
+| 4 Trig | 561 | 49 | 183 | 129 | 46 | 0 | 47 | 0 | 60 | 7 | 1,082 |
+| 5 Inverse trig | 44 | 28 | 59 | 15 | 10 | 0 | 0 | 0 | 23 | 1 | 180 |
+| 6 Hyperbolic | 155 | 0 | 15 | 36 | 2 | 0 | 21 | 0 | 22 | 0 | 251 |
+| 7 Inverse hyperbolic | 66 | 34 | 61 | 10 | 9 | 1 | 1 | 0 | 39 | 4 | 225 |
+| **Total** | 1,024 | 232 | 888 | 210 | 118 | 43 | 73 | 145 | 311 | 42 | 3,086 |
+
+- No match means no independent binding. Data: only unshipped real
+  counterexamples. Power: noninteger or symbolic exponent without a proof
+  for that rule (397 also pass the catalogue's other checks). Reject: 131
+  false predicates, 77 parameters not known real, two incompatible regions.
+- Unknown: 105 equalities (23 `a = 0`), nine integer memberships, two `≠`,
+  two `>`. Limit: 42 exhausted AC searches, one work cutoff, none primarily
+  depth. Rebuild: the pattern did not reconstruct; zero isolated replacement
+  construction or simplification failures. Identity: scale-one substitution
+  would repeat the question. Case: a parameter branch stayed unevaluated.
+- Residual: retry the first failed child in its own coordinate with a fresh
+  two seconds. `auto` finished 14 (ten repeated the parent); 297 stayed held.
+  None of the 311 completed with the algorithm-only leg of `auto` in
+  isolation. Calling those algorithms again is not the missing step.
+
+Two bounded changes of coordinates now follow the last failed profile pass
+on an unrestricted real symbol. Ordinary Laurent polynomials in the original
+variable can be collected after the first pass to avoid deep recurrences. For `u = a + b xⁿ`, rewrite `xⁿ⁻¹ P(xⁿ) uᵖ dx`
+as `P((u−a)/b) uᵖ du/(n b)`. Expand only the polynomial (degree ≤ 12),
+then apply the existing power rules, including logarithmic cases. For a
+common affine phase, collect at most 12 Laurent terms in sine and cosine
+(or their hyperbolic pair) and solve the unit-phase residuals. Retain poles
+before cancellation, split zero slopes and require positive bases for
+fractional powers. These are native linearity and substitution steps, not
+new OSR theorems. Child citations do not authorize whole-claim Lean replay.
+
+`coverage_on_rubi_problems` before → after (same sample and limits):
+**266 → 525 complete** (7.9% → 15.5%), 3,086 → 2,827 incomplete, 32 → 32
+Rubi timeouts. All previous completions survived. Median / nearest-rank p95
+among completions (integrate and force, not checking, rounded to 0.1 ms):
+**2.0 / 66.3 → 2.1 / 41.6 ms**. Different mixes, not paired speedups.
+The 259 gains were 126 trig, 98 algebraic, 33 hyperbolic and two independent.
+All 525 passed differentiation (60 exact, 465 numerical; no refutations).
+`auto` completed 354 → 580; the shared solver clock expired on 84 rows in
+both runs, including timeouts in `auto` after Rubi had returned.
+
 ## Transcendental integration (2026-12-17)
 
 `auto` and `risch` try a differential tower before falling back to linearity. For example,

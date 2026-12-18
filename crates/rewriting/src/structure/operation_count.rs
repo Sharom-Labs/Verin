@@ -69,7 +69,9 @@ fn own<'w>(ctx: &Ctx<'w>, heads: Heads, e: Expr) -> Result<(u64, Children<'w>), 
         }
         NodeView::Apply { head, arguments } => (1, Children(Some(head), arguments)),
         NodeView::Guarded { value, .. } => (0, Children(Some(value), &[])),
-        NodeView::Lambda { body, .. } => (0, Children(Some(body), &[])),
+        NodeView::Lambda { body, .. } | NodeView::Operator { formula: body, .. } => {
+            (0, Children(Some(body), &[]))
+        }
         NodeView::Pending(_) => (0, Children(Some(ctx.force(e)?), &[])),
         NodeView::Integer(_)
         | NodeView::Rational(_)

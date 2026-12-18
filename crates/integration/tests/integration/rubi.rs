@@ -628,3 +628,74 @@ fn on_worker_stack(body: impl FnOnce() + Send + 'static) {
         .join()
         .unwrap();
 }
+
+#[test]
+#[ignore = "slow: loads the pinned Rubi rules"]
+fn polynomial_multipliers_in_a_power_coordinate() {
+    for input in [
+        "x^4/sqrt(a+b*x)",
+        "x^5/(2+3*x^2)^(9/2)",
+        "(x^2+1)/(2+3*x)^3",
+    ] {
+        let (answer, level, cites) = certified(REAL, input);
+        assert!(!answer.contains("integral("), "{answer}");
+        assert!(
+            matches!(
+                level,
+                EvidenceLevel::NumericallyChecked | EvidenceLevel::VerinProved
+            ),
+            "{input}: {level:?}"
+        );
+        if input.contains('b') {
+            assert!(
+                answer.contains("b = 0") && answer.contains("b·x + a > 0"),
+                "{answer}"
+            );
+            assert!(
+                cites.iter().any(|t| t == "Verin.Rules.Rubi.power_real"),
+                "{cites:?}"
+            );
+        }
+    }
+}
+
+#[test]
+#[ignore = "slow: loads the pinned Rubi rules"]
+fn laurent_expansion_retains_poles_and_constant_phase_branches() {
+    for input in [
+        "(1/cos(x)-cos(x))^2",
+        "(a + b*cosh(a + b*x))^3",
+        "1/cos(a+b*x)^6",
+    ] {
+        let (answer, level, _) = certified(REAL, input);
+        assert!(!answer.contains("integral("), "{answer}");
+        assert!(
+            matches!(
+                level,
+                EvidenceLevel::NumericallyChecked | EvidenceLevel::VerinProved
+            ),
+            "{input}: {level:?}"
+        );
+        if input.contains('b') {
+            assert!(answer.contains("b = 0"), "{answer}");
+        }
+        if input.contains("1/cos(x)") {
+            assert!(answer.contains("cos(x) ≠ 0"), "{answer}");
+        }
+    }
+}
+
+#[test]
+#[ignore = "slow: loads the pinned Rubi rules"]
+fn neutral_factor_replay_survives_the_coordinate_fallback() {
+    // Rubi 1.1.1.3 #1440 has an OSR trace on the neutral-factor pass.
+    // The alternative affine expansion has no whole-trace translator.
+    with_plain_ctx(|ctx| {
+        declare(ctx, REAL);
+        let e = parse(ctx, "(1-2*x)^3/(3+5*x)^2");
+        let (result, trace) = record(ctx, |ctx| integrate_with(ctx, e, "x", "rubi"));
+        let certificate = trace.certificate(ctx, result?)?;
+        verin_checking::lean::lean_claim(ctx, &certificate)?;
+        Ok(())
+    });
+}

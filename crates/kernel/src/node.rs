@@ -39,6 +39,11 @@ pub enum NodeView<'w> {
     },
     /// A deferred value that has not been forced yet.
     Pending(PendingId),
+    /// A map from functions to functions.
+    Operator {
+        name: Option<&'w str>,
+        formula: Expr,
+    },
 }
 
 /// What kind of node a handle refers to, without its contents: the variant
@@ -58,6 +63,7 @@ pub enum NodeKind {
     Apply,
     Guarded,
     Pending,
+    Operator,
 }
 
 /// A stored node. Children are handles in the same workspace, which are
@@ -98,6 +104,10 @@ pub(crate) enum Node {
         conditions: Box<[Expr]>,
     },
     Pending(PendingId),
+    Operator {
+        name: Option<Box<str>>,
+        formula: Expr,
+    },
 }
 
 impl Node {
@@ -114,6 +124,7 @@ impl Node {
             Node::Apply { .. } => NodeKind::Apply,
             Node::Guarded { .. } => NodeKind::Guarded,
             Node::Pending(_) => NodeKind::Pending,
+            Node::Operator { .. } => NodeKind::Operator,
         }
     }
 
@@ -144,13 +155,17 @@ impl Node {
                 conditions,
             },
             Node::Pending(id) => NodeView::Pending(*id),
+            Node::Operator { name, formula } => NodeView::Operator {
+                name: name.as_deref(),
+                formula: *formula,
+            },
         }
     }
 
     /// The child handles, in order.
     pub(crate) fn children(&self) -> impl Iterator<Item = Expr> + '_ {
         let (first, rest): (Option<Expr>, &[Expr]) = match self {
-            Node::Lambda { body, .. } => (Some(*body), &[]),
+            Node::Lambda { body, .. } | Node::Operator { formula: body, .. } => (Some(*body), &[]),
             Node::Call { arguments, .. } => (None, arguments),
             Node::Apply { head, arguments } => (Some(*head), arguments),
             Node::Guarded { value, conditions } => (Some(*value), conditions),
@@ -173,6 +188,7 @@ impl Node {
                 arguments.len() as u64 * expr
             }
             Node::Guarded { conditions, .. } => conditions.len() as u64 * expr,
+            Node::Operator { name, .. } => name.as_ref().map_or(0, |name| name.len() as u64),
             _ => 0,
         }
     }

@@ -5,6 +5,7 @@ mod facts;
 mod guards;
 mod hashing;
 mod leaves;
+mod operators;
 mod order;
 mod pending;
 
@@ -15,8 +16,9 @@ use verin_execution::{Interrupt, Run};
 
 use crate::store::{NodeRecord, Store};
 use crate::{
-    BuiltinFunction, ConstructionRecord, Error, Expr, FactSlotId, FunctionId, NodeKind, NodeView,
-    OperationId, PropertyKey, PropertyValue, Recorder, Registry, Settings, Step, Workspace,
+    BuiltinFunction, Checkpoints, ConstructionRecord, Error, Expr, FactSlotId, FunctionId,
+    NodeKind, NodeView, OperationId, PropertyKey, PropertyValue, Recorder, Registry, Settings,
+    Step, Workspace,
 };
 
 /// The handle every engine function receives.
@@ -32,6 +34,7 @@ pub struct Ctx<'w> {
     /// Content key of the operation invocation in progress, from which fresh
     /// symbols derive their identity.
     invocation: u128,
+    checkpoints: Option<Arc<dyn Checkpoints>>,
     /// Facts implied by conditions, while `.assume` rebuilds an expression.
     assumed: Option<Arc<assumed::AssumedScope>>,
 }
@@ -44,6 +47,7 @@ impl<'w> Ctx<'w> {
             run,
             recorder: None,
             invocation: 0,
+            checkpoints: None,
             assumed: None,
         }
     }
@@ -86,6 +90,7 @@ impl<'w> Ctx<'w> {
             run: self.run,
             recorder,
             invocation,
+            checkpoints: None,
             assumed: self.assumed.clone(),
         }
     }
@@ -116,6 +121,39 @@ impl<'w> Ctx<'w> {
             Some(recorder.clone()),
             self.invocation,
         ))
+    }
+
+    /// Supplies a cache channel to the body of one dispatched operation.
+    #[doc(hidden)]
+    pub fn with_checkpoints<R>(
+        &self,
+        checkpoints: Arc<dyn Checkpoints>,
+        body: impl FnOnce(&Ctx<'w>) -> R,
+    ) -> R {
+        let mut ctx = self.nested(
+            self.settings.clone(),
+            self.recorder.clone(),
+            self.invocation,
+        );
+        ctx.checkpoints = Some(checkpoints);
+        body(&ctx)
+    }
+
+    /// Loads the last persisted state for the current operation, if any.
+    #[doc(hidden)]
+    pub fn load_checkpoint(&self) -> Result<Option<crate::Value>, Error> {
+        self.checkpoints
+            .as_ref()
+            .map_or(Ok(None), |channel| channel.load(self))
+    }
+
+    /// Offers state at a completed step boundary. Storage decides whether
+    /// enough time has elapsed to persist it.
+    #[doc(hidden)]
+    pub fn checkpoint(&self, state: impl FnOnce() -> crate::Value) {
+        if let Some(channel) = &self.checkpoints {
+            channel.save(self, &state());
+        }
     }
 
     #[inline]

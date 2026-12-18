@@ -115,6 +115,10 @@ pub enum CallStyle {
     /// A method on the first parameter, which must be an expression:
     /// `e.simplify()`.
     Method,
+    /// A read-only property on its only argument.
+    Property,
+    /// Applications of the receiver with `receiver(argument)`.
+    Callable,
     /// A static method on a class, for operations with no Verin value to
     /// call a method on: `Expression.parse(text)`.
     Static { on: Type },

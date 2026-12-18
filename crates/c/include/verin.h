@@ -319,6 +319,7 @@ verin_status verin_declared_operation_parameter_default(size_t operation, size_t
 #include "verin/printing.h"
 #include "verin/parsing.h"
 #include "verin/units.h"
+#include "verin/sets.h"
 #include "verin/algebra.h"
 #include "verin/algebraic_numbers.h"
 #include "verin/elementary_functions.h"

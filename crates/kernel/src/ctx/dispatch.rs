@@ -49,10 +49,21 @@ impl<'w> Ctx<'w> {
         // Results inside `.assume` depend on the assumed facts, which no key
         // covers: those calls are never cached.
         if self.assumed.is_some() {
-            return self.run_operation(entry, operation, arguments);
+            return self.run_operation(entry, operation, arguments, false);
         }
-        cache.call(self, operation, arguments, &mut |ctx| {
-            ctx.run_operation(entry, operation, arguments)
+        let scope;
+        let outer = if self.checkpoints.is_some() {
+            scope = self.nested(
+                self.settings.clone(),
+                self.recorder.clone(),
+                self.invocation,
+            );
+            &scope
+        } else {
+            self
+        };
+        cache.call(outer, operation, arguments, &mut |ctx| {
+            ctx.run_operation(entry, operation, arguments, true)
         })
     }
 
@@ -62,9 +73,13 @@ impl<'w> Ctx<'w> {
         entry: &OperationEntry,
         operation: OperationId,
         arguments: &[Value],
+        use_checkpoints: bool,
     ) -> Result<Value, Error> {
         let invocation = self.invocation_key(operation, arguments)?;
-        let inner = self.nested(self.settings.clone(), self.recorder.clone(), invocation);
+        let mut inner = self.nested(self.settings.clone(), self.recorder.clone(), invocation);
+        if use_checkpoints {
+            inner.checkpoints.clone_from(&self.checkpoints);
+        }
         let output = (entry.implementation)(&inner, arguments)?;
         self.record(|| Step {
             operation,

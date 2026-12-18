@@ -2,7 +2,7 @@
 
 use verin_kernel::{Ctx, Error, Value};
 
-use crate::engine::simplify_with_report;
+use crate::engine::simplify_impl;
 use crate::invalid;
 use crate::options::Options;
 
@@ -13,7 +13,7 @@ pub(crate) fn simplify_operation(ctx: &Ctx<'_>, arguments: &[Value]) -> Result<V
         return Err(invalid("expression", "simplify takes one expression"));
     };
     let options = Options::from_arguments(rest)?;
-    let (result, report) = simplify_with_report(ctx, *expression, &options)?;
+    let (result, report) = simplify_impl(ctx, *expression, &options, true)?;
     if ctx.recording() && result != *expression {
         crate::report::record(ctx, arguments, *expression, result, &report.steps)?;
     }

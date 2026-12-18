@@ -120,7 +120,7 @@ fn write_decorations(decorations: &Decorations, out: &mut String) {
 }
 
 /// A double-quoted Python string literal.
-fn write_string(text: &str, out: &mut String) {
+pub(super) fn write_string(text: &str, out: &mut String) {
     out.push('"');
     for c in text.chars() {
         match c {

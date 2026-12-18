@@ -83,6 +83,10 @@ fn copy(from: &Ctx<'_>, to: &Ctx<'_>, e: Expr) -> Result<Expr, Error> {
         )),
         NodeView::Function(function) => to.function_value(function),
         NodeView::Slot(index) => to.slot(index),
+        NodeView::Operator { name, formula } => {
+            let formula = copy(from, to, formula)?;
+            to.restore_operator(name, formula)
+        }
         NodeView::Lambda { arity, body } => {
             let body = copy(from, to, body)?;
             to.lambda(arity, body)

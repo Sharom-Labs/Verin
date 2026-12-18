@@ -480,7 +480,9 @@ regular gate does not build it; publishing the fork is the user's decision.
 ## `method="rubi"` and `method="auto"`
 
 - `method="rubi"` (built): linearity, then Rubi's certified rules; residual
-  integrals by Rubi, then by the algorithms. Anything else stays
+  integrals by Rubi, then by the algorithms. If a profile pass fails at
+  the top level, try [bounded changes of coordinates](integration.md#rubi-completion-2026-12-18)
+  and check all their residuals. Anything else stays
   unevaluated; no partial Rubi steps are kept.
 - `method="auto"` (built on `osr-2`; decision 3): the algorithms, then Rubi
   on the terms they leave unevaluated, keeping Rubi's answer only when it is

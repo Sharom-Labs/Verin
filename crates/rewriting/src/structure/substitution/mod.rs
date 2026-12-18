@@ -150,12 +150,24 @@ impl Rebuild<'_, '_> {
                     ctx.lambda(arity, new_body)?
                 }
             }
+            NodeView::Operator {
+                name: None,
+                formula,
+            } => {
+                let new = self.run(formula)?;
+                if new == formula {
+                    e
+                } else {
+                    ctx.restore_operator(None, new)?
+                }
+            }
             NodeView::Pending(_) => {
                 let forced = ctx.force(e)?;
                 let new = self.run(forced)?;
                 if new == forced { e } else { new }
             }
-            NodeView::Integer(_)
+            NodeView::Operator { .. }
+            | NodeView::Integer(_)
             | NodeView::Rational(_)
             | NodeView::Symbol(_)
             | NodeView::Function(_)

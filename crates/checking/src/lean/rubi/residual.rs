@@ -45,7 +45,29 @@ pub(super) fn differentiate(terms: &mut Real<'_, '_>, value: Expr) -> Result<Str
             format!("({base}).pow ({n} : ℕ)")
         });
     }
+    if let &[base, power] = arguments
+        && is(B::Power)
+    {
+        let inner = differentiate(terms, base)?;
+        let at = terms.value(power, "", &mut Domain::default())?;
+        return Ok(
+            if let NodeView::Rational(q) = terms.ctx.view(power)?
+                && q.numerator().to_i64() == Some(1)
+                && q.denominator().to_i64() == Some(2)
+            {
+                format!("({inner}).sqrt (by verin_osr_conditions)")
+            } else {
+                format!("({inner}).rpow_const (p := {at}) (by left; verin_osr_conditions)")
+            },
+        );
+    }
     if let &[arg] = arguments {
+        if is(B::Magnitude) {
+            let inner = differentiate(terms, arg)?;
+            return Ok(format!(
+                "(hasDerivAt_abs (by verin_osr_conditions)).comp {T} ({inner})"
+            ));
+        }
         let name = terms
             .ctx
             .registry()
@@ -58,6 +80,7 @@ pub(super) fn differentiate(terms: &mut Real<'_, '_>, value: Expr) -> Result<Str
             "sinh" => "sinh",
             "cosh" => "cosh",
             "arctan" => "arctan",
+            "sqrt" => "sqrt (by verin_osr_conditions)",
             "log" => {
                 if let NodeView::Call {
                     function,
@@ -70,7 +93,17 @@ pub(super) fn differentiate(terms: &mut Real<'_, '_>, value: Expr) -> Result<Str
                         "Verin.Rules.antiderivativeLogAbs ({inner}) (by verin_osr_conditions)"
                     ));
                 }
-                "log (by verin_osr_conditions)"
+                if let NodeView::Call {
+                    function,
+                    arguments: [_],
+                    ..
+                } = terms.ctx.view(arg)?
+                    && terms.ctx.registry().function("cosh") == Some(function)
+                {
+                    "log ((Real.cosh_pos _).ne')"
+                } else {
+                    "log (by verin_osr_conditions)"
+                }
             }
             _ => {
                 return Err(unsupported(format!(

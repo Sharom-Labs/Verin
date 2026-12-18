@@ -117,7 +117,7 @@ pub(crate) fn part<'w>(ctx: &Ctx<'w>, heads: Heads, e: Expr) -> Result<Part<'w>,
         }
         NodeView::Apply { head, arguments } => Part::Apply { head, arguments },
         NodeView::Guarded { value, conditions } => Part::Guarded { value, conditions },
-        NodeView::Lambda { .. } | NodeView::Pending(_) => Part::Opaque,
+        NodeView::Lambda { .. } | NodeView::Operator { .. } | NodeView::Pending(_) => Part::Opaque,
         NodeView::Integer(_)
         | NodeView::Rational(_)
         | NodeView::Symbol(_)

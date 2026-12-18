@@ -3,7 +3,7 @@ use crate::power::radical;
 use crate::{INLINE_KEYS, exact, facts, finish, guards, has_duplicate};
 use verin_arithmetic::{Integer, Rational};
 use verin_kernel::{
-    BuiltinFunction, Construction, Ctx, Error, Expr, FactBits, NodeView, RuleOutcome,
+    BuiltinFunction, Construction, Ctx, Error, Expr, FactBits, NodeKind, NodeView, RuleOutcome,
 };
 
 #[derive(Clone, Copy)]
@@ -187,6 +187,9 @@ pub fn construct(construction: &mut Construction<'_, '_>) -> Result<RuleOutcome,
             if facts.bits.contains(FactBits::HAS_INFINITY) {
                 return crate::infinite::product(construction);
             }
+            if ctx.node_kind(argument)? == NodeKind::Operator {
+                return compose_operators(ctx, construction.arguments());
+            }
             return Ok(RuleOutcome::Keep);
         }
     }
@@ -343,4 +346,22 @@ fn cite_merge(
         construction.cite("Verin.Rules.cancelInverse");
     }
     Ok(())
+}
+
+/// Composition is ordered, so this path never enters scalar product rules
+/// (in particular it cannot sort or combine equal factors).
+#[cold]
+fn compose_operators(ctx: &Ctx<'_>, arguments: &[Expr]) -> Result<RuleOutcome, Error> {
+    let [first, rest @ ..] = arguments else {
+        return Ok(RuleOutcome::Keep);
+    };
+    for &argument in arguments {
+        if ctx.node_kind(argument)? != NodeKind::Operator {
+            return Ok(RuleOutcome::Keep);
+        }
+    }
+    let result = rest
+        .iter()
+        .try_fold(*first, |left, &right| ctx.compose_operators(left, right))?;
+    Ok(RuleOutcome::Replace(result))
 }

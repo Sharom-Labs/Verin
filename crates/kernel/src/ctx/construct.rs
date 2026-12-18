@@ -579,6 +579,7 @@ impl<'w> Ctx<'w> {
         let arguments = self.strip_guards(arguments, &mut guards)?;
         let result = match self.view(head)? {
             NodeView::Function(function) => self.construct(function, &arguments)?,
+            NodeView::Operator { formula, .. } => self.apply_operator(formula, &arguments)?,
             NodeView::Lambda { arity, body } => {
                 if arity as usize != arguments.len() {
                     return Err(Error::new(

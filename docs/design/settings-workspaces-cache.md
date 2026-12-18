@@ -96,7 +96,7 @@ Python's own handler still runs. Operator fast paths keep the GIL and see Ctrl-C
   from the code before the edit. `just test-python` builds are stamped; release
   wheels must be.
 - **Store: files, not SQLite** (proposed). One file per entry,
-  `entries-v1/<first key byte>/<key>.entry`, written to a temporary file and
+  `entries-v3/<first key byte>/<key>.entry`, written to a temporary file and
   renamed into place. No dependency (SQLite would add a C build to a crate
   every binding links), no shared index to corrupt or lock, atomic under
   concurrent processes, and a crash leaves at most a damaged file, which its
@@ -106,13 +106,26 @@ Python's own handler still runs. Operator fast paths keep the GIL and see Ctrl-C
   cap. Per-shard directory listings kept in memory answer most misses without
   the file system (refreshed after ten seconds, so other processes' new
   entries are found soon after).
-- **Stored:** finished results of at least `minimum_work` (default one second on
-  the run's clock), with their steps when recorded. Inside a recording, an
-  entry without steps is recomputed and rewritten with them; a hit replays the
-  stored steps into the recording. Not stored: errors (negative results are not
-  built yet), results holding fresh symbols or pending values (the formats
-  cannot hold them yet), and calls with pending arguments. Checkpoints of long
-  computations are not built yet.
+- **Stored:** finished results, including unchanged expressions and definitive
+  mathematical/search errors, after at least `minimum_work` (default one second
+  on the run's clock), with their steps when recorded. Limits, cancellation,
+  evidence and workspace errors, and pending values are not finished results.
+  A recording without cached steps recomputes; a hit replays the stored steps.
+- **Fresh symbols** in disk entries and save files round-trip by invocation
+  content key, local index, decorations, and domain. Loading interns that
+  identity in the destination workspace, so a cached fresh symbol equals its
+  recomputed counterpart without colliding with a user-named symbol. No
+  workspace handles or display names are persisted as identities.
+- **Checkpoints:** a cacheable algorithm may offer plain-data state at completed
+  step boundaries. `simplify` does so after shrinking sweeps, keeping the
+  current expression and the work units already charged. Writes are throttled
+  by the same elapsed-time threshold. Checkpoints use a separate key and tag
+  under the same build and input validation; they are never returned as final
+  results. Repeating the call with a larger time or memory limit, even in a
+  new process, continues from the last stored boundary. Recordings start from
+  the original input to keep a complete trace. The checkpoint does not promise
+  progress inside an interrupted sweep or carry state between different
+  algorithm arguments, such as different `simplify` work budgets.
 - **Controls:** `use_cache(False)` and `use_cache(True)` (which re-reads the
   environment) for the whole process; `VERIN_CACHE=off` (any value other than
   `on` or `off` is refused, and the refusal is the status); `VERIN_CACHE_DIRECTORY`

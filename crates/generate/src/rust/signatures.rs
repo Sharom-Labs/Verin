@@ -33,7 +33,7 @@ pub(super) fn table(operations: &[&Operation]) -> String {
 fn parameter_type(kind: Type) -> String {
     let prefix = "crate::ParameterType::";
     match kind {
-        Type::Expression => format!("{prefix}Expression"),
+        Type::Expression | Type::Operator => format!("{prefix}Expression"),
         Type::Condition => format!("{prefix}Condition"),
         Type::Bool => format!("{prefix}Bool"),
         Type::Truth => format!("{prefix}Truth"),

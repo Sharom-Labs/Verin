@@ -61,6 +61,7 @@ const REGISTRATIONS: &[Registration] = &[
     verin_core_functions::register,
     verin_elementary_functions::register,
     verin_sets::register,
+    verin_sets::register_operations,
     verin_units::register,
     verin_conditions::register,
     verin_algebra::register,

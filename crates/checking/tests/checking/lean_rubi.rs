@@ -52,6 +52,9 @@ fn rubi_answers_reach_lean_certified() {
             "(2+3*x)^5",
             "(1+x^4)^3/x",
             "1/(x*log(x))",
+            "(a+b*x)^10",
+            "(2+3*x)^(1/3)",
+            "tanh(x)",
         ];
         let mut samples = inputs
             .iter()
@@ -97,7 +100,26 @@ fn rubi_answers_reach_lean_certified() {
         );
         let mut changed = lean_claim(ctx, &samples[0])?;
         changed.statement = changed.statement.replace("(3 : ℕ)", "(4 : ℕ)");
-        let report = check(&project, &[bad, changed], None).unwrap();
+        let mut wrong_case = certificate(ctx, "(a+b*x)^10")?;
+        let NodeView::Call {
+            function,
+            arguments,
+        } = ctx.view(wrong_case.payload[2])?
+        else {
+            panic!("the affine power must handle b = 0 separately");
+        };
+        assert_eq!(function, BuiltinFunction::Piecewise.id());
+        let mut cases = arguments.to_vec();
+        cases[0] = wrong_case.payload[1]; // derivative 1 is not a^10 when b = 0.
+        wrong_case.payload[2] = ctx.construct_builtin(BuiltinFunction::Piecewise, &cases)?;
+        wrong_case.claim =
+            ctx.construct_builtin(BuiltinFunction::Tuple, &wrong_case.payload[..3])?;
+        let report = check(
+            &project,
+            &[bad, changed, lean_claim(ctx, &wrong_case)?],
+            None,
+        )
+        .unwrap();
         assert!(
             report
                 .verdicts
@@ -130,6 +152,38 @@ fn rubi_recording_honours_minimum_lean_evidence() {
     });
 }
 
+fn audit_answer(ctx: &Ctx<'_>, id: &str, c: &Certificate, answer: Expr) -> Result<(), Error> {
+    let mut value = answer;
+    while let NodeView::Guarded { value: body, .. } = ctx.view(value)? {
+        value = body;
+    }
+    let shape = match ctx.view(value)? {
+        NodeView::Call {
+            function,
+            arguments: [held, ..],
+        } if Some(function) == ctx.registry().function("integral") => {
+            if Some(held) == c.payload.first() {
+                "held_original"
+            } else {
+                "held_reduced"
+            }
+        }
+        _ => "constructed",
+    };
+    let steps = match c.payload.get(3).map(|&e| ctx.view(e)).transpose()? {
+        Some(NodeView::Call {
+            function,
+            arguments,
+        }) if function == BuiltinFunction::Tuple.id() => arguments.len(),
+        _ => 0,
+    };
+    println!("shape\t{id}\t{shape}\t{steps}");
+    for citation in c.cites.iter().skip(1) {
+        println!("citation\t{id}\t{}", citation.0);
+    }
+    Ok(())
+}
+
 /// TSV format and per-input budget match the integration coverage survey.
 #[test]
 #[ignore = "measurement: requires VERIN_RUBI_PROBLEMS and the opt-in Lean project"]
@@ -153,6 +207,7 @@ fn lean_coverage_on_rubi_problems() {
         .and_then(|s| s.parse().ok())
         .unwrap_or(2);
     let problems = std::fs::read_to_string(path).unwrap();
+    let audit = std::env::var_os("VERIN_RUBI_AUDIT").is_some();
     let settings = Arc::new(Settings::default());
     let mut counts = std::collections::BTreeMap::<_, usize>::new();
     // A modest batch bounds the effect of expensive Lean tactics and keeps
@@ -191,6 +246,9 @@ fn lean_coverage_on_rubi_problems() {
                     let Some(&answer) = c.payload.get(2) else {
                         return Ok(None);
                     };
+                    if audit {
+                        audit_answer(ctx, id, &c, answer)?;
+                    }
                     if !ctx.is_complete(answer, IsCompleteOptions::default())? {
                         return Ok(None);
                     }

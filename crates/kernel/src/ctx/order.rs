@@ -24,6 +24,7 @@ fn rank(node: &Node) -> u8 {
         Node::Apply { .. } => 7,
         Node::Guarded { .. } => 8,
         Node::Pending(_) => 9,
+        Node::Operator { .. } => 10,
     }
 }
 
@@ -39,6 +40,7 @@ fn kind_rank(kind: NodeKind) -> u8 {
         NodeKind::Apply => 7,
         NodeKind::Guarded => 8,
         NodeKind::Pending => 9,
+        NodeKind::Operator => 10,
     }
 }
 
@@ -105,6 +107,16 @@ pub(super) fn compare(ctx: &Ctx<'_>, a: Expr, b: Expr) -> Ordering {
                     conditions: ys,
                 },
             ) => compare(ctx, *v, *w).then_with(|| compare_lists(ctx, xs, ys)),
+            (
+                Node::Operator {
+                    name: n,
+                    formula: f,
+                },
+                Node::Operator {
+                    name: m,
+                    formula: g,
+                },
+            ) => n.cmp(m).then_with(|| compare(ctx, *f, *g)),
             (Node::Pending(p), Node::Pending(q)) => {
                 let key = |id| ctx.store().pending(id).map(|entry| entry.key);
                 key(*p).cmp(&key(*q))

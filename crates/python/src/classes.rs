@@ -10,6 +10,7 @@
 //! ├── Symbol
 //! ├── InfiniteValue
 //! ├── Function
+//! │   └── Operator
 //! ├── FunctionCall
 //! ├── Condition
 //! ├── SetExpression
@@ -38,6 +39,7 @@ pub(crate) enum Kind {
     Symbol,
     InfiniteValue,
     Function,
+    Operator,
     FunctionCall,
     Condition,
     SetExpression,
@@ -66,8 +68,12 @@ pub(crate) struct Symbol {}
 pub(crate) struct InfiniteValue {}
 
 /// A function as a value, such as `sin` itself.
-#[pyclass(module = "verin", name = "Function", extends = Expression, frozen)]
+#[pyclass(module = "verin", name = "Function", extends = Expression, subclass, frozen)]
 pub(crate) struct Function {}
+
+/// A formula mapping functions to functions.
+#[pyclass(module = "verin", name = "Operator", extends = Function, frozen)]
+pub(crate) struct Operator {}
 
 /// A function applied to arguments, such as `sin(x)`.
 #[pyclass(module = "verin", name = "FunctionCall", extends = Expression, frozen)]
@@ -143,6 +149,10 @@ pub(crate) fn wrap(
         Kind::Symbol => any(Py::new(py, base.add_subclass(Symbol {}))),
         Kind::InfiniteValue => any(Py::new(py, base.add_subclass(InfiniteValue {}))),
         Kind::Function => any(Py::new(py, base.add_subclass(Function {}))),
+        Kind::Operator => any(Py::new(
+            py,
+            base.add_subclass(Function {}).add_subclass(Operator {}),
+        )),
         Kind::FunctionCall => any(Py::new(py, base.add_subclass(FunctionCall {}))),
         Kind::Condition => any(Py::new(py, base.add_subclass(Condition {}))),
         Kind::SetExpression => any(Py::new(py, base.add_subclass(SetExpression {}))),
@@ -170,6 +180,7 @@ fn class_of(ctx: &Ctx<'_>, e: Expr, node: NodeKind) -> Result<Kind, Error> {
         NodeKind::Rational => Kind::Rational,
         NodeKind::Symbol => symbol_kind(ctx, e)?,
         NodeKind::Function | NodeKind::Lambda => Kind::Function,
+        NodeKind::Operator => Kind::Operator,
         NodeKind::Apply => Kind::FunctionCall,
         NodeKind::Guarded => return guarded_kind(ctx, e),
         NodeKind::Slot | NodeKind::Pending => Kind::Expression,

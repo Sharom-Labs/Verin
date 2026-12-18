@@ -23,9 +23,19 @@ pub(crate) fn error_lines(output: &str, file: &str) -> Vec<usize> {
 
 /// Whether any error was reported without a position in `file`.
 pub(crate) fn has_unplaced_error(output: &str, file: &str) -> bool {
-    output
-        .lines()
-        .any(|line| line.contains("error") && !line.starts_with(file) && line.contains("error:"))
+    let mut nested = None;
+    for line in output.lines() {
+        if let Some(located) = line.strip_prefix(file) {
+            nested = located.split_once(": error: ").and_then(|(_, message)| {
+                (message.starts_with("Tactic `")
+                    && message.ends_with("failed with a nested error:"))
+                .then_some(message)
+            });
+        } else if line.contains("error:") && Some(line) != nested {
+            return true;
+        }
+    }
+    false
 }
 
 /// Whether Lean's `output` holds exactly one `#print axioms` report for

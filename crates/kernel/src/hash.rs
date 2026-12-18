@@ -42,6 +42,7 @@ pub(crate) mod tag {
     pub(crate) const INTEGER: u8 = 17;
     pub(crate) const CACHE_KEY: u8 = 18;
     pub(crate) const REGISTRY: u8 = 19;
+    pub(crate) const OPERATOR: u8 = 20;
 }
 
 /// Value tags, for invocation and pending keys. Append-only.

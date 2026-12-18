@@ -4,7 +4,7 @@ and the one generic entry point."""
 import os
 from collections.abc import Callable, Iterator, Sequence
 from datetime import timedelta
-from typing import Any, ClassVar, Literal
+from typing import Any, ClassVar, Literal, overload
 
 from verin import Decorations
 from verin._storage import SaveReport
@@ -62,6 +62,16 @@ class Function(Expression):
         codomain: SetExpression | None = None,
     ) -> Function: ...
     def __call__(self, *arguments: Expression | int) -> Expression: ...
+
+class Operator(Function):
+    @staticmethod
+    @overload
+    def from_formula(f: Function | Callable[[Function], Function]) -> Operator: ...
+    @staticmethod
+    @overload
+    def from_formula(name: str, f: Function | Callable[[Function], Function]) -> Operator: ...
+    @property
+    def is_linear(self) -> bool | None: ...
 
 class FunctionCall(Expression):
     @property

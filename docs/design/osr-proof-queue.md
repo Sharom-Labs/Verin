@@ -101,6 +101,34 @@ factor over the symbolic quadratic and solve the repeated-root branch.
 The latter blocks the inverse square root even after the affine branch
 has become elementary. Solving a generic branch alone is not completion.
 
+## Whole-claim replay: fractional instances absent from OSR v1
+
+This is a different queue from the integration misses above. In the
+3,384-row replay baseline, 118 **complete** answers were labelled “no
+replayable real OSR match.” Auditing the actual applied citations found
+106 answers with only certified real OSR citations: these are witness
+recording/replay gaps (principally discarded parameter branches), not
+missing theorems. One constant answer used no rule. The remaining 11
+answers used at least one provisional Verin fractional-power theorem
+(five also used real OSR rules).
+
+The queue below counts distinct affected sample IDs per rule. A row may
+use more than one rule. All six pinned rules already have certified real
+**integer-instance** OSR theorems; the missing statement is the guarded
+real **fractional-instance** theorem. Verin's local proofs can be replayed
+separately; they do not promote or change any pinned OSR theorem. The
+counts measure the need for those statements, not predicted new whole
+proofs.
+
+| Rule id without `integration.` | Fractional rows | Proof needed in OSR |
+|---|---:|---|
+| `rubi_1_1_3_2_r3_nondegenerate` | 6 | Direct binomial power, with positive fractional bases and nonzero resonance divisor |
+| `linear_power_nondegenerate` | 2 | Direct affine power on its real branch |
+| `power` | 2 | Direct power on the positive ray, excluding exponent −1 |
+| `linear_linear_power` | 1 | Two affine powers under resonance and the appropriate domain for each base |
+| `rubi_1_1_1_3_r26_nondegenerate` | 1 | Three affine powers with a certified residual on its own domain |
+| `rubi_1_1_1_3_r28_nondegenerate` | 1 | Three affine powers with a certified residual and nonzero divisor |
+
 ## Real counterexamples — do not enable
 
 691 refuted rules hit 1,095 sample misses and six panel misses (2,812

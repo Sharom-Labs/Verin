@@ -6,6 +6,7 @@ mod rewriting;
 mod printing;
 mod parsing;
 mod units;
+mod sets;
 mod algebra;
 mod algebraic_numbers;
 mod elementary_functions;
@@ -20,6 +21,7 @@ pub use rewriting::*;
 pub use printing::*;
 pub use parsing::*;
 pub use units::*;
+pub use sets::*;
 pub use algebra::*;
 pub use algebraic_numbers::*;
 pub use elementary_functions::*;
@@ -36,6 +38,7 @@ pub(crate) const OPERATION_NAMES: &[&[&str]] = &[
     printing::OPERATION_NAMES,
     parsing::OPERATION_NAMES,
     units::OPERATION_NAMES,
+    sets::OPERATION_NAMES,
     algebra::OPERATION_NAMES,
     algebraic_numbers::OPERATION_NAMES,
     elementary_functions::OPERATION_NAMES,
@@ -53,6 +56,7 @@ pub(crate) const CACHEABLE_OPERATIONS: &[&[&str]] = &[
     printing::CACHEABLE_OPERATIONS,
     parsing::CACHEABLE_OPERATIONS,
     units::CACHEABLE_OPERATIONS,
+    sets::CACHEABLE_OPERATIONS,
     algebra::CACHEABLE_OPERATIONS,
     algebraic_numbers::CACHEABLE_OPERATIONS,
     elementary_functions::CACHEABLE_OPERATIONS,
@@ -70,6 +74,7 @@ pub(crate) const OPERATION_SIGNATURES: &[&[crate::OperationSignature]] = &[
     printing::OPERATION_SIGNATURES,
     parsing::OPERATION_SIGNATURES,
     units::OPERATION_SIGNATURES,
+    sets::OPERATION_SIGNATURES,
     algebra::OPERATION_SIGNATURES,
     algebraic_numbers::OPERATION_SIGNATURES,
     elementary_functions::OPERATION_SIGNATURES,

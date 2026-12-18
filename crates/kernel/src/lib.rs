@@ -49,7 +49,7 @@ mod symbol;
 mod value;
 mod workspace;
 
-pub use cache::{Compute, ResultCache};
+pub use cache::{Checkpoints, Compute, ResultCache};
 pub use construction::{Construction, RuleOutcome};
 pub use ctx::Ctx;
 pub use decorations::{Decorations, Mark};
