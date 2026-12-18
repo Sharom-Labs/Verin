@@ -110,6 +110,16 @@ pub fn cases_text(ctx: &Ctx<'_>, solution: Expr) -> String {
 /// The evidence the `solve` checker gives for `input` solved for
 /// `unknowns` (with `symbols` declared first).
 pub fn evidence(symbols: &[(&str, &str)], input: &str, unknowns: &str) -> EvidenceLevel {
+    evidence_and_empty(symbols, input, unknowns).0
+}
+
+/// Check the actual answer once, distinguishing the absence of members
+/// (for which a member-only checker must return no evidence).
+pub fn evidence_and_empty(
+    symbols: &[(&str, &str)],
+    input: &str,
+    unknowns: &str,
+) -> (EvidenceLevel, bool) {
     with_plain_ctx(|ctx| {
         declare(ctx, symbols);
         let e = parse(ctx, input);
@@ -120,7 +130,9 @@ pub fn evidence(symbols: &[(&str, &str)], input: &str, unknowns: &str) -> Eviden
             .collect();
         let result = solve_with(ctx, input, unknowns, "auto")?;
         let check = ctx.registry().checkers(ctx.operation("solve").unwrap())[0];
-        check(
+        let empty = matches!(ctx.view(result)?,NodeView::Call{arguments:&[_,_,set],..}
+            if matches!(ctx.view(set)?,NodeView::Call{function,arguments:[]} if Some(function)==ctx.registry().function("FiniteSet")));
+        let level = check(
             ctx,
             &[
                 Value::Expr(e),
@@ -128,7 +140,8 @@ pub fn evidence(symbols: &[(&str, &str)], input: &str, unknowns: &str) -> Eviden
                 Value::Text("auto".into()),
             ],
             &Value::Expr(result),
-        )
+        )?;
+        Ok((level, empty))
     })
 }
 

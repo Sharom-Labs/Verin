@@ -50,6 +50,9 @@ pub(crate) struct AtomTable {
 }
 
 impl AtomTable {
+    pub(crate) fn len(&self) -> usize {
+        self.handles.len()
+    }
     pub(crate) fn intern(&mut self, e: Expr) -> usize {
         *self.ids.entry(e).or_insert_with(|| {
             let id = self.handles.len();

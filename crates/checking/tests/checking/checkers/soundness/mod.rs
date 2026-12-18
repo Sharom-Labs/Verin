@@ -531,6 +531,55 @@ fn b6_a_guarded_zero_residual_is_not_exactly_zero() {
 }
 
 #[test]
+fn a_case_combination_requires_definedness_on_the_variety() {
+    with_ctx(|ctx| {
+        let x = symbol(ctx, "x");
+        let a = symbol(ctx, "a");
+        let b = symbol(ctx, "b");
+        let c = symbol(ctx, "c");
+        let condition = relation(ctx, BuiltinFunction::Equal, a, b);
+        let diff = add(ctx, &[a, times(ctx, int(ctx, -1), b)]);
+        let verify = |value| {
+            let members = call(ctx, "FiniteSet", &[value]);
+            let cases = ctx.construct_builtin(BuiltinFunction::Piecewise, &[members, condition])?;
+            solve_level(ctx, x, x, solve_answered(ctx, x, x, cases)?)
+        };
+        // c(a-b) is in the case ideal, but dividing by the identically
+        // vanishing a²-b² would make the proposed member undefined.
+        let value = times(ctx, c, diff);
+        assert_eq!(verify(value)?, EvidenceLevel::NumericallyChecked);
+        let denominator = add(
+            ctx,
+            &[power(ctx, a, 2), times(ctx, int(ctx, -1), power(ctx, b, 2))],
+        );
+        assert!(not_accepted(verify(times(
+            ctx,
+            value,
+            power(ctx, denominator, -1)
+        ))));
+        Ok(())
+    });
+}
+
+#[test]
+fn a_pole_is_not_a_solution_even_when_its_numerator_vanishes() {
+    with_ctx(|ctx| {
+        let x = symbol(ctx, "x");
+        let xm1 = add(ctx, &[x, int(ctx, -1)]);
+        let x2m1 = add(ctx, &[power(ctx, x, 2), int(ctx, -1)]);
+        let e = times(ctx, x2m1, power(ctx, xm1, -1));
+        let roots = call(ctx, "FiniteSet", &[int(ctx, -1), int(ctx, 1)]);
+        let answer = call(
+            ctx,
+            "solution",
+            &[tuple(ctx, &[e]), tuple(ctx, &[x]), roots],
+        );
+        assert!(not_accepted(solve_level(ctx, e, x, answer)));
+        Ok(())
+    });
+}
+
+#[test]
 fn b6_a_residual_denominator_may_vanish_on_the_case() {
     with_ctx(|ctx| {
         let x = symbol(ctx, "x");

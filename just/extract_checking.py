@@ -43,5 +43,6 @@ if __name__ == "__main__":
         "--start-from=crate::core::algebra", "--start-from=crate::core::lifted",
         "--start-from=crate::core::derivative", "--start-from=crate::core::jet",
         "--start-from=crate::core::sylvester", "--start-from=crate::core::bareiss",
+        "--start-from=crate::core::solutions",
         "--start-from=crate::core::units",
     ), link, __doc__)

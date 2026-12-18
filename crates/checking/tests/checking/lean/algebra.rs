@@ -263,6 +263,10 @@ fn incomplete(ctx: &Ctx<'_>) -> Result<Certificate, Error> {
 fn a_solution_set_proved_complete_in_lean_is_raised() {
     with_ctx(|ctx| {
         let complete = solved(ctx, false)?;
+        assert_eq!(
+            cedar_checking::check_certificate(ctx, &complete)?,
+            EvidenceLevel::CedarProved
+        );
         let l = lean_claim(ctx, &complete)?;
         assert!(
             l.statement

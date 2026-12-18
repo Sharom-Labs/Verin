@@ -279,3 +279,43 @@ pub(super) fn finite_jet(
         v => Ok(v?),
     }
 }
+
+/// The solutions adapter reserves the initial atom slots for simultaneous
+/// substitution. Never hide a use of an unknown in an opaque subtree.
+pub(super) struct SolutionTrees {
+    pub values: Vec<Kind>,
+    pub literals: Vec<Rational>,
+    pub width: usize,
+}
+pub(super) fn solution_trees(
+    ctx: &Ctx<'_>,
+    unknowns: &[Expr],
+    args: &[Expr],
+) -> Result<Option<SolutionTrees>, Error> {
+    let mut tree = Tree::new(ctx);
+    tree.remaining = 1024;
+    for (i, &u) in unknowns.iter().enumerate() {
+        if tree.atoms.intern(u) != i {
+            return Ok(None);
+        }
+    }
+    let mut values = Vec::new();
+    for &e in args {
+        values.push(tree.read(e, DEPTH, Value)?);
+    }
+    if tree.refused {
+        return Ok(None);
+    }
+    let width = tree.atoms.len();
+    for i in 0..width {
+        let e = tree.atoms.handle(i);
+        if !matches!(ctx.view(e)?, NodeView::Symbol(_)) || !crate::scalars::finite_symbol(ctx, e)? {
+            return Ok(None);
+        }
+    }
+    Ok(Some(SolutionTrees {
+        values,
+        literals: tree.literals,
+        width,
+    }))
+}

@@ -13,5 +13,6 @@ pub(crate) mod lifted;
 pub mod matrix;
 pub(crate) mod radical;
 pub(crate) mod reading;
+pub(crate) mod solutions;
 pub(crate) mod sylvester;
 pub mod units;

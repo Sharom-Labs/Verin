@@ -1,18 +1,20 @@
 //! The `substitute_solutions` checker: residuals are checked under their case's condition.
-//! Engine-dependent checks do not grant proof-level evidence.
+//! Only the proved complete univariate fragment earns proof-level evidence.
 use crate::engine::{ErrorKind, EvidenceLevel};
 use crate::support::*;
 
 #[test]
 fn rational_solutions_are_checked() {
-    assert_eq!(
-        evidence(&[], "x^2 - 4", "x"),
-        EvidenceLevel::NumericallyChecked
-    );
+    assert_eq!(evidence(&[], "x^2 - 4", "x"), EvidenceLevel::CedarProved);
     assert_eq!(
         evidence(&[], "x + y = 3 ∧ x - y = 1", "x, y"),
         EvidenceLevel::NumericallyChecked
     );
+}
+
+#[test]
+fn exact_nonreal_members_are_distinct_complex_roots() {
+    assert_eq!(evidence(&[], "x^2 + 1", "x"), EvidenceLevel::CedarProved);
 }
 
 #[test]
@@ -77,6 +79,7 @@ fn a_missing_root_is_refuted() {
 /// A root that substitutes exactly, in a registry with selected checking
 /// operations missing or failing. This isolates completeness from solving.
 fn check_with_operations(
+    run: &cedar_execution::Run,
     operations: &[(&str, crate::engine::Implementation)],
 ) -> Result<EvidenceLevel, crate::engine::Error> {
     use crate::engine::*;
@@ -94,7 +97,7 @@ fn check_with_operations(
         names.push(name);
     }
     let workspace = Workspace::new(Arc::new(builder.finish(&names).unwrap()));
-    workspace.run(Arc::new(Settings::default()), &Run::unlimited(), |ctx| {
+    workspace.run(Arc::new(Settings::default()), run, |ctx| {
         let x = ctx.symbol("x", SymbolOptions::default())?;
         let zero = ctx.integer(Integer::ZERO)?;
         let unknowns = ctx.construct_builtin(BuiltinFunction::Tuple, &[x])?;
@@ -139,26 +142,26 @@ fn degree(
 }
 
 #[test]
-fn missing_root_count_operations_leave_evidence_unsupported() {
+fn root_count_does_not_require_registered_engine_operations() {
     use crate::engine::Implementation;
     let operations: [(&str, Implementation); 3] =
         [("degree", degree), ("derivative", one), ("gcd", one)];
     assert_eq!(
-        check_with_operations(&operations).unwrap(),
-        EvidenceLevel::NumericallyChecked
+        check_with_operations(&cedar_execution::Run::unlimited(), &operations).unwrap(),
+        EvidenceLevel::CedarProved
     );
     for missing in 0..operations.len() {
         let mut reduced = operations.to_vec();
         reduced.remove(missing);
         assert_eq!(
-            check_with_operations(&reduced).unwrap(),
-            EvidenceLevel::Unsupported
+            check_with_operations(&cedar_execution::Run::unlimited(), &reduced).unwrap(),
+            EvidenceLevel::CedarProved
         );
     }
 }
 
 #[test]
-fn a_failed_degree_check_is_not_evidence_of_completeness() {
+fn a_failing_engine_degree_operation_cannot_affect_the_checked_count() {
     use crate::engine::*;
     fn not_polynomial(_: &Ctx<'_>, _: &[Value]) -> Result<Value, Error> {
         Err(Error::new(
@@ -167,62 +170,72 @@ fn a_failed_degree_check_is_not_evidence_of_completeness() {
         ))
     }
     assert_eq!(
-        check_with_operations(&[
-            ("degree", not_polynomial),
-            ("derivative", one),
-            ("gcd", one)
-        ])
+        check_with_operations(
+            &cedar_execution::Run::unlimited(),
+            &[
+                ("degree", not_polynomial),
+                ("derivative", one),
+                ("gcd", one)
+            ]
+        )
         .unwrap(),
-        EvidenceLevel::Unsupported
+        EvidenceLevel::CedarProved
     );
 }
 
 #[test]
 fn resource_errors_inside_root_counting_propagate() {
-    use crate::engine::*;
-    use cedar_execution::{Interrupt, InterruptKind};
-    use std::time::Duration;
+    use cedar_execution::{CancelToken, Clock, EngineMemory, InterruptKind, Limits, Run};
+    let token = CancelToken::new();
+    token.cancel();
+    let memory = EngineMemory::new();
+    memory.allocate(2);
+    let cancelled = Run::new(
+        Limits::default(),
+        Clock::system(),
+        token,
+        EngineMemory::new(),
+        1,
+    );
+    let timed = Run::new(
+        Limits {
+            time_limit: Some(std::time::Duration::ZERO),
+            ..Limits::default()
+        },
+        Clock::system(),
+        CancelToken::new(),
+        EngineMemory::new(),
+        1,
+    );
+    let limited = Run::new(
+        Limits {
+            memory_limit_engine: Some(1),
+            ..Limits::default()
+        },
+        Clock::system(),
+        CancelToken::new(),
+        memory,
+        1,
+    );
+    for (i, run) in [cancelled, timed, limited].iter().enumerate() {
+        let error = check_with_operations(run, &[]).unwrap_err();
+        let ErrorKind::LimitReached { interrupt, .. } = error.kind else {
+            panic!("{error:?}")
+        };
+        assert!(matches!(
+            (i, interrupt.kind),
+            (0, InterruptKind::Cancelled)
+                | (1, InterruptKind::TimeLimit { .. })
+                | (2, InterruptKind::EngineMemoryLimit { .. })
+        ));
+    }
+}
 
-    const TIME: InterruptKind = InterruptKind::TimeLimit {
-        limit: Duration::from_millis(1),
-        elapsed: Duration::from_millis(2),
-    };
-    const MEMORY: InterruptKind = InterruptKind::MemoryLimit {
-        limit: 100,
-        measured: 200,
-    };
-    fn time_limit(_: &Ctx<'_>, _: &[Value]) -> Result<Value, Error> {
-        Err(Interrupt { kind: TIME }.into())
-    }
-    fn memory_limit(_: &Ctx<'_>, _: &[Value]) -> Result<Value, Error> {
-        Err(Interrupt { kind: MEMORY }.into())
-    }
-    fn cancelled(_: &Ctx<'_>, _: &[Value]) -> Result<Value, Error> {
-        let token = cedar_execution::CancelToken::new();
-        token.cancel();
-        let run = Run::new(
-            cedar_execution::Limits::default(),
-            cedar_execution::Clock::system(),
-            token,
-            cedar_execution::EngineMemory::new(),
-            1,
-        );
-        Err(run.check().unwrap_err().into())
-    }
-    let checks: [(&str, Implementation, InterruptKind); 3] = [
-        ("degree", time_limit, TIME),
-        ("derivative", cancelled, InterruptKind::Cancelled),
-        ("gcd", memory_limit, MEMORY),
-    ];
-    for (name, failing, expected) in checks {
-        let mut operations: [(&str, Implementation); 3] =
-            [("degree", degree), ("derivative", one), ("gcd", one)];
-        operations.iter_mut().find(|op| op.0 == name).unwrap().1 = failing;
-        let error = check_with_operations(&operations).unwrap_err();
-        assert!(
-            matches!(&error.kind, ErrorKind::LimitReached { interrupt, .. }
-                         if interrupt.kind == expected),
-            "{name}: {error:?}"
-        );
-    }
+#[test]
+fn repeated_factors_count_once_even_with_a_nonmonic_polynomial() {
+    let input = "(2*x-1)^3*(x+3)^2";
+    assert_eq!(evidence(&[], input, "x"), EvidenceLevel::CedarProved);
+    assert!(
+        matches!(check_answer(input,"x","2*x-1"),Err(e) if matches!(e.kind,ErrorKind::ClaimRefuted{..}))
+    );
 }
