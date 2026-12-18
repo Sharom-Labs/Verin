@@ -8,6 +8,7 @@
 //! measurement, comparison) is in `verin-benchmark-harness`, so an engine
 //! edit rebuilds only this crate.
 
+pub mod antiderivative;
 pub mod child;
 pub mod cli;
 pub mod programs;
