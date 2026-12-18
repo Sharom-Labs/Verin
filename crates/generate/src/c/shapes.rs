@@ -60,6 +60,7 @@ pub fn argument(kind: Type) -> Argument {
             _ => Argument::Value { optional: true },
         },
         Type::Report
+        | Type::Cost
         | Type::Budget
         | Type::List(_)
         | Type::Mapping(..)
@@ -121,6 +122,7 @@ pub fn spelling(kind: Type) -> String {
         Type::Truth => "truth".to_owned(),
         Type::Integer => "integer".to_owned(),
         Type::Report => "report".to_owned(),
+        Type::Cost => "cost".to_owned(),
         Type::Budget => "budget".to_owned(),
         Type::Text => "text".to_owned(),
         Type::Certificate => "certificate".to_owned(),

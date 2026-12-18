@@ -8,7 +8,7 @@
 //! rewrite is kept only when it makes this whole number strictly smaller,
 //! so the passes always stop.
 
-use cedar_kernel::{BuiltinFunction, Ctx, Error, Expr, FunctionId, IdMap, NodeView};
+use cedar_kernel::{BuiltinFunction, CostFunction, Ctx, Error, Expr, FunctionId, IdMap, NodeView};
 
 /// The size of `e` by the measure.
 pub fn size(ctx: &Ctx<'_>, e: Expr) -> Result<u64, Error> {
@@ -21,7 +21,9 @@ pub(crate) struct Measure {
     memo: IdMap<Expr, u64>,
     /// `matrix`, a container that counts nothing itself.
     matrix: Option<FunctionId>,
+    elementary_definition: Option<cedar_kernel::PropertyKey>,
     weights: Vec<(FunctionId, u64)>,
+    callback: Option<CostFunction>,
 }
 
 impl Measure {
@@ -29,12 +31,10 @@ impl Measure {
         Measure {
             memo: IdMap::default(),
             matrix: ctx.registry().function("matrix"),
+            elementary_definition: ctx.registry().property_key("elementary_definition"),
             weights: Vec::new(),
+            callback: None,
         }
-    }
-
-    pub(crate) fn weights(&self) -> &[(FunctionId, u64)] {
-        &self.weights
     }
 
     pub(crate) fn set_weights(&mut self, weights: &[(FunctionId, u64)]) {
@@ -42,8 +42,18 @@ impl Measure {
         self.memo = IdMap::default();
     }
 
+    pub(crate) fn set_callback(&mut self, callback: Option<CostFunction>) {
+        self.memo.clear();
+        self.callback = callback;
+    }
+
     pub(crate) fn size(&mut self, ctx: &Ctx<'_>, e: Expr) -> Result<u64, Error> {
         if let Some(&size) = self.memo.get(&e) {
+            return Ok(size);
+        }
+        if let Some(callback) = &self.callback {
+            let size = callback.measure(ctx, e)?;
+            self.memo.insert(e, size);
             return Ok(size);
         }
         let size = match ctx.view(e)? {
@@ -68,7 +78,17 @@ impl Measure {
                     .weights
                     .iter()
                     .find_map(|(f, weight)| (*f == function).then_some(*weight));
-                let mut total = own.saturating_mul(weight.unwrap_or(1));
+                let weight = weight.unwrap_or_else(|| {
+                    if self
+                        .elementary_definition
+                        .is_some_and(|key| ctx.property(function, key).is_some())
+                    {
+                        3
+                    } else {
+                        1
+                    }
+                });
+                let mut total = own.saturating_mul(weight);
                 for &argument in arguments {
                     total = total.saturating_add(self.size(ctx, argument)?);
                 }

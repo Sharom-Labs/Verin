@@ -16,10 +16,14 @@ pub(super) fn applies(
     head: FunctionId,
     terms: &[Expr],
 ) -> Result<bool, Error> {
-    if !tools.matching_selected {
-        return Ok(head == B::Add.id() || head == B::Multiply.id());
+    if !tools.matching_selected
+        && [B::Add, B::Multiply, B::Sin, B::Cos, B::Tan, B::Power]
+            .iter()
+            .any(|b| head == b.id())
+    {
+        return Ok(true);
     }
-    if head != B::Add.id() {
+    if head != B::Add.id() && head != B::Multiply.id() {
         return Ok(false);
     }
     let mut suitable = 0;
@@ -31,16 +35,19 @@ pub(super) fn applies(
         else {
             continue;
         };
-        if function != B::Multiply.id() {
-            continue;
-        }
-        for &factor in arguments {
+        let factors = if function == B::Multiply.id() {
+            arguments
+        } else {
+            std::slice::from_ref(&term)
+        };
+        for &factor in factors {
             if let NodeView::Call {
                 function,
                 arguments,
             } = tools.ctx.view(factor)?
                 && (function == B::Sin.id()
                     || function == B::Cos.id()
+                    || function == B::Tan.id()
                     || (function == B::Power.id()
                         && small_integer(tools.ctx, arguments[1])? == Some(3)
                         && argument_of(tools.ctx, arguments[0], B::Sin.id())?.is_some()))
@@ -69,13 +76,17 @@ pub(super) fn simplify(
     else {
         return Ok(None);
     };
-    if function == B::Multiply.id() {
-        return trig::products(tools, node, false);
-    }
-    if function != B::Add.id() {
-        return Ok(None);
-    }
     let mut candidates = Vec::new();
+    if function != B::Add.id() {
+        if function == B::Multiply.id()
+            && !tools.matching_selected
+            && let Some(rewrite) = trig::products(tools, node, false)?
+        {
+            candidates.push(rewrite);
+        }
+        super::fu_chains::propose(tools, node, &mut candidates)?;
+        return choose(tools, node, candidates);
+    }
     if !tools.matching_selected
         && let Some(rewrite) = trig::squares(tools, node, false)?
     {
@@ -115,7 +126,55 @@ pub(super) fn simplify(
             }
         }
     }
-    tools.best(node, candidates)
+    // A direct contraction is already cheaper and avoids speculative
+    // expansion on the usual angle-addition case.
+    if candidates.is_empty() {
+        super::fu_chains::propose(tools, node, &mut candidates)?;
+    }
+    choose(tools, node, candidates)
+}
+
+fn choose(
+    tools: &mut Tools<'_, '_>,
+    before: Expr,
+    candidates: Vec<Rewrite>,
+) -> Result<Option<Rewrite>, Error> {
+    fn waves(ctx: &Ctx<'_>, e: Expr, left: &mut u64) -> Result<u64, Error> {
+        if *left == 0 {
+            return Ok(0);
+        }
+        *left -= 1;
+        let NodeView::Call {
+            function,
+            arguments,
+        } = ctx.view(e)?
+        else {
+            return Ok(0);
+        };
+        let mut n = u64::from([B::Sin, B::Cos, B::Tan].iter().any(|b| function == b.id()));
+        for &arg in arguments {
+            n += waves(ctx, arg, left)?;
+        }
+        Ok(n)
+    }
+    if candidates.is_empty() {
+        return Ok(None);
+    }
+    let size = tools.size(before)?;
+    let mut best = None;
+    let mut score = (waves(tools.ctx, before, &mut 512)?, size);
+    for candidate in candidates {
+        let cost = tools.size(candidate.output)?;
+        if cost >= size {
+            continue;
+        }
+        let key = (waves(tools.ctx, candidate.output, &mut 512)?, cost);
+        if key < score {
+            score = key;
+            best = Some(candidate);
+        }
+    }
+    Ok(best)
 }
 
 #[derive(Clone, Copy, PartialEq, Eq)]

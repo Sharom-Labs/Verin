@@ -2,7 +2,7 @@
 
 use std::time::Duration;
 
-use cedar_kernel::{Budget, Ctx, Error, FunctionId, NodeView, Value};
+use cedar_kernel::{Budget, CostFunction, Ctx, Error, FunctionId, NodeView, Value};
 
 use crate::invalid;
 use crate::methods::{FAMILIES, METHODS};
@@ -18,7 +18,7 @@ pub enum Strategy {
 }
 
 /// The parsed options of one call.
-#[derive(Clone, Debug, PartialEq, Eq)]
+#[derive(Clone, Debug, PartialEq)]
 pub struct Options {
     /// Indices into [`METHODS`], in registry order (the order they run in).
     pub methods: Vec<usize>,
@@ -29,6 +29,7 @@ pub struct Options {
     pub time_budget: Option<Duration>,
     /// Per-function overrides of the default operation-count weights.
     pub weights: Vec<(FunctionId, u64)>,
+    pub cost_function: Option<CostFunction>,
 }
 
 impl Default for Options {
@@ -39,6 +40,7 @@ impl Default for Options {
             budget: None,
             time_budget: None,
             weights: Vec::new(),
+            cost_function: None,
         }
     }
 }
@@ -108,7 +110,10 @@ impl Options {
                 }
             }
         }
-        options.weights = weights(ctx, arguments.get(4))?;
+        match arguments.get(4) {
+            Some(Value::CostFunction(f)) => options.cost_function = Some(f.clone()),
+            other => options.weights = weights(ctx, other)?,
+        }
         if arguments.len() > 5 {
             return Err(invalid(
                 "expression",

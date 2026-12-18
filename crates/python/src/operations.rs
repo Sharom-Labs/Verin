@@ -29,6 +29,11 @@ pub(crate) fn call(
             Some(ParameterType::Budget | ParameterType::Optional(ParameterType::Budget)) => {
                 conversion::budget(&argument)
             }
+            Some(ParameterType::Cost | ParameterType::Optional(ParameterType::Cost))
+                if argument.is_callable() =>
+            {
+                Ok(Argument::CostFunction(argument.unbind()))
+            }
             _ => conversion::argument(&argument),
         })
         .collect::<PyResult<Vec<Argument>>>()?;
@@ -83,7 +88,7 @@ fn integer_parameters(name: &str, count: usize) -> Vec<IntegerAs> {
 
 fn takes_integer_values(kind: ParameterType) -> bool {
     match kind {
-        ParameterType::Integer | ParameterType::Budget => true,
+        ParameterType::Integer | ParameterType::Budget | ParameterType::Cost => true,
         ParameterType::List(inner) | ParameterType::Optional(inner) => takes_integer_values(*inner),
         ParameterType::Mapping(from, to) => {
             takes_integer_values(*from) || takes_integer_values(*to)

@@ -305,7 +305,35 @@ impl<'c, 'w> Evaluator<'c, 'w> {
                     Some(precision) => classify(self.enclosures.call_constant(hook, e, precision))?,
                     None => Evaluation::Unknown,
                 },
-                None => self.call(function, arguments)?,
+                None => {
+                    let definition = self
+                        .ctx
+                        .registry()
+                        .property_key("elementary_definition")
+                        .and_then(|key| self.ctx.property(function, key));
+                    if let Some(cedar_kernel::PropertyValue::Native(define)) = definition {
+                        let args: Vec<_> = arguments
+                            .iter()
+                            .copied()
+                            .map(cedar_kernel::Value::Expr)
+                            .collect();
+                        match define(self.ctx, &args) {
+                            Ok(cedar_kernel::Value::Expr(value)) => self.value(value)?,
+                            Err(error)
+                                if matches!(
+                                    error.kind,
+                                    cedar_kernel::ErrorKind::Undefined { .. }
+                                ) =>
+                            {
+                                Evaluation::Undefined
+                            }
+                            Err(error) => return Err(error),
+                            _ => Evaluation::Unknown,
+                        }
+                    } else {
+                        self.call(function, arguments)?
+                    }
+                }
             },
             NodeView::Guarded { value, conditions } => match self.all(conditions)? {
                 Truth::True => self.value(value)?,

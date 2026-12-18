@@ -275,6 +275,29 @@ impl Coordinates {
                 arguments: &[arg],
             } => {
                 let Some(w) = self.wave(function) else {
+                    let definition = ctx
+                        .registry()
+                        .property_key("elementary_definition")
+                        .and_then(|key| ctx.property(function, key));
+                    if let Some(cedar_kernel::PropertyValue::Native(define)) = definition {
+                        // The head denotes its registered definition. The
+                        // extracted checker still checks the lowered identity.
+                        return match define(ctx, &[cedar_kernel::Value::Expr(arg)]) {
+                            Ok(cedar_kernel::Value::Expr(e)) => {
+                                self.lower(ctx, Input::Expr(e), depth + 1)
+                            }
+                            Err(error)
+                                if matches!(
+                                    error.kind,
+                                    cedar_kernel::ErrorKind::Undefined { .. }
+                                ) =>
+                            {
+                                Ok(None)
+                            }
+                            Err(error) => Err(error),
+                            _ => Ok(None),
+                        };
+                    }
                     return Ok(None);
                 };
                 let Some(x) = self.linear(ctx, arg, depth + 1)? else {

@@ -68,7 +68,8 @@ pub(crate) fn simplify_impl(
     }
     let mut engine = Engine {
         tools: Tools::new(ctx),
-        work_measure: (!options.weights.is_empty()).then(|| crate::measure::Measure::new(ctx)),
+        work_measure: (!options.weights.is_empty() || options.cost_function.is_some())
+            .then(|| crate::measure::Measure::new(ctx)),
         methods: &options.methods,
         report: Report::default(),
         memo: IdMap::default(),
@@ -79,6 +80,9 @@ pub(crate) fn simplify_impl(
     };
     if !options.weights.is_empty() {
         engine.tools.measure.set_weights(&options.weights);
+    }
+    if let Some(callback) = &options.cost_function {
+        engine.tools.measure.set_callback(Some(callback.clone()));
     }
     engine.tools.matching_selected = options
         .methods
@@ -106,6 +110,7 @@ pub(crate) fn simplify_impl(
     if options.strategy == Strategy::Search {
         current = engine.search(current)?;
     }
+    ctx.check()?;
     let result = if current == value {
         e
     } else if guards.is_empty() {
@@ -359,17 +364,25 @@ impl Engine<'_, '_, '_> {
                 let started = self.diagnostic.then(|| ctx.run().clock().elapsed());
                 let proposal = if let Some(remaining) = self.remaining() {
                     let attempt = ctx.with_time_budget(remaining, |bounded| {
+                        // Reuse measured forms even in the bounded scope.
                         let mut tools = Tools::new(bounded);
-                        tools.measure.set_weights(self.tools.measure.weights());
+                        std::mem::swap(&mut tools.measure, &mut self.tools.measure);
                         tools.matching_selected = self.tools.matching_selected;
-                        (method.run)(&mut tools, value, root)
+                        let proposal = checked_proposal(&mut tools, method, value, root).and_then(
+                            |proposal| {
+                                bounded.check()?;
+                                Ok(proposal)
+                            },
+                        );
+                        std::mem::swap(&mut tools.measure, &mut self.tools.measure);
+                        proposal
                     });
                     let Some(proposal) = self.completed(attempt)? else {
                         break;
                     };
                     proposal
                 } else {
-                    (method.run)(&mut self.tools, value, root)?
+                    checked_proposal(&mut self.tools, method, value, root)?
                 };
                 if let Some(rewrite) = proposal {
                     let size = self.tools.size(rewrite.output)?;
@@ -458,4 +471,43 @@ fn enters(ctx: &Ctx<'_>, function: cedar_kernel::FunctionId) -> bool {
     let registry = ctx.registry();
     Some(function) != registry.function("rule")
         && Some(function) != registry.function("pattern_variable")
+}
+
+/// Novel trig chains and definition unfolding must pass the existing
+/// independent checker before the engine can consider their cost. The
+/// older built-in rules retain their existing guard and evidence paths.
+fn checked_proposal(
+    tools: &mut Tools<'_, '_>,
+    method: &crate::methods::Method,
+    input: Expr,
+    root: bool,
+) -> Result<Option<crate::rewrite::Rewrite>, Error> {
+    let proposal = (method.run)(tools, input, root);
+    if !matches!(method.name, "trig.fu" | "uncommon_trig") {
+        return proposal;
+    }
+    let Some(proposal) = (match proposal {
+        Err(error) if matches!(error.kind, ErrorKind::Undefined { .. }) => return Ok(None),
+        other => other?,
+    }) else {
+        return Ok(None);
+    };
+    use cedar_kernel::EvidenceLevel as E;
+    let ctx = tools.ctx;
+    let Some(operation) = ctx.operation("simplify") else {
+        return Ok(None);
+    };
+    let mut evidence = E::Unsupported;
+    for check in ctx.registry().checkers(operation) {
+        match check(ctx, &[Value::Expr(input)], &Value::Expr(proposal.output)) {
+            Ok(E::Failed)
+            | Err(Error {
+                kind: ErrorKind::ClaimRefuted { .. },
+                ..
+            }) => return Ok(None),
+            Ok(level) => evidence = evidence.min(level),
+            Err(error) => return Err(error),
+        }
+    }
+    Ok((evidence <= E::NumericallyChecked).then_some(proposal))
 }

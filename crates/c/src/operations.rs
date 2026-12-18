@@ -136,6 +136,9 @@ fn convert(
         (ParameterType::Budget, Value::Integer(_) | Value::Expr(_) | Value::List(_)) => {
             value.clone()
         }
+        (ParameterType::Cost, Value::List(_)) => {
+            crate::values::FromValue::from_value(ctx, value, name).map(cedar::Cost::into_value)?
+        }
         (ParameterType::Integer, Value::Expr(e)) => Value::Integer(integer_of(ctx, *e, name)?),
         (ParameterType::Choice(choices), Value::Text(text)) => {
             if !choices.contains(&text.as_str()) {

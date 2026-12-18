@@ -115,6 +115,7 @@ pub(crate) enum Argument {
     Expression(Expr, Arc<Workspace>),
     Integer(Integer),
     List(Vec<Argument>),
+    CostFunction(Py<PyAny>),
 }
 
 impl Argument {
@@ -146,6 +147,40 @@ impl Argument {
     ) -> Result<Value, Error> {
         Ok(match self {
             Argument::Ready(value) => value,
+            Argument::CostFunction(callable) => {
+                let workspace = home.clone();
+                cedar::Cost::measure(move |ctx, e| {
+                    let described = Described::of(ctx, e)?;
+                    Python::attach(|py| {
+                        let invalid = |message: String| {
+                            Error::new(
+                                cedar::ErrorKind::InvalidArgument {
+                                    parameter: "cost".to_owned(),
+                                },
+                                message,
+                            )
+                        };
+                        let e = described
+                            .wrap(py, workspace.clone())
+                            .map_err(|err| invalid(err.to_string()))?;
+                        let value = callable
+                            .bind(py)
+                            .call1((e,))
+                            .map_err(|err| invalid(format!("cost function raised: {err}")))?;
+                        python_integer(&value)
+                            .map_err(|err| invalid(err.to_string()))?
+                            .and_then(|n| n.to_i128())
+                            .and_then(|n| u64::try_from(n).ok())
+                            .ok_or_else(|| {
+                                invalid(
+                                    "cost must return a nonnegative integer fitting in 64 bits"
+                                        .to_owned(),
+                                )
+                            })
+                    })
+                })
+                .into_value()
+            }
             Argument::Expression(e, workspace) => {
                 let handle = Handle {
                     handle: e,
@@ -332,8 +367,10 @@ fn plain(py: Python<'_>, value: Value) -> PyResult<Py<PyAny>> {
         Value::Certificate(_) => Err(PyNotImplementedError::new_err(
             "certificates are not exposed to Python yet",
         )),
-        Value::Expr(_) | Value::List(_) => Err(PyNotImplementedError::new_err(
-            "an expression result was not classified; a bug in the binding",
-        )),
+        Value::Expr(_) | Value::List(_) | Value::CostFunction(_) => {
+            Err(PyNotImplementedError::new_err(
+                "an expression result was not classified; a bug in the binding",
+            ))
+        }
     }
 }

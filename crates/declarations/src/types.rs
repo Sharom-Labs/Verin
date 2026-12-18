@@ -27,6 +27,8 @@ pub enum Type {
     Integer,
     /// Work units, a duration, or both. Only as a parameter.
     Budget,
+    /// Function weights or an in-process callable. Only as a parameter.
+    Cost,
     /// `Value::Text`.
     Text,
     /// `Value::List`, every element of the given type.

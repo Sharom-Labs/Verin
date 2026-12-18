@@ -65,9 +65,10 @@ pub enum ParameterType {
     Mapping(&'static ParameterType, &'static ParameterType),
     Choice(&'static [&'static str]),
     Budget,
+    Cost,
 }
 
-pub use cedar_kernel::Budget;
+pub use cedar_kernel::{Budget, Cost};
 
 /// An operation's name and its parameters' declared types, in order.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]

@@ -31,6 +31,7 @@
 mod budget;
 mod cache;
 mod construction;
+mod cost;
 mod ctx;
 mod decorations;
 mod error;
@@ -57,6 +58,7 @@ pub use cache::{Checkpoints, Compute, ResultCache};
 /// `cedar-arithmetic` directly.
 pub use cedar_arithmetic::{Integer, ParseIntegerError, Rational};
 pub use construction::{Construction, RuleOutcome};
+pub use cost::{Cost, CostFunction};
 pub use ctx::Ctx;
 pub use decorations::{Decorations, Mark};
 pub use error::{Error, ErrorKind};

@@ -32,9 +32,9 @@ const SIMPLIFY_PARAMETERS: [Parameter; 6] = [
     ),
     Parameter::keyword(
         "cost",
-        Type::Optional(&Type::Mapping(&Type::Expression, &Type::Integer)),
+        Type::Optional(&Type::Cost),
         DefaultValue::Nothing,
-        "Nonnegative per-function weights, merged with the default operation count.",
+        "Nonnegative per-function weights merged with the operation count, or a callable giving a nonnegative integer cost for the whole expression.",
     ),
 ];
 

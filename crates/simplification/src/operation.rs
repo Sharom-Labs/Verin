@@ -6,7 +6,7 @@ use crate::engine::simplify_impl;
 use crate::invalid;
 use crate::options::Options;
 
-/// `simplify(expression, method, method_exclude, strategy, budget)`; the
+/// `simplify(expression, method, method_exclude, strategy, budget, cost)`; the
 /// options may be left off from the end.
 pub(crate) fn simplify_operation(ctx: &Ctx<'_>, arguments: &[Value]) -> Result<Value, Error> {
     let Some((Value::Expr(expression), rest)) = arguments.split_first() else {
@@ -26,7 +26,7 @@ pub(crate) fn deterministic(_: &Ctx<'_>, arguments: &[Value]) -> bool {
     matches!(
         arguments.get(4),
         None | Some(Value::Nothing | Value::Integer(_))
-    )
+    ) && !matches!(arguments.get(5), Some(Value::CostFunction(_)))
 }
 
 /// The report is kept out of the result cache: elapsed time is an observation
@@ -118,6 +118,7 @@ pub(crate) fn report_operation(ctx: &Ctx<'_>, arguments: &[Value]) -> Result<Val
     };
     let mut measure = Measure::new(ctx);
     measure.set_weights(&options.weights);
+    measure.set_callback(options.cost_function);
     let steps = report
         .steps
         .into_iter()

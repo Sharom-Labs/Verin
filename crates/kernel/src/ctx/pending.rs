@@ -19,6 +19,21 @@ impl<'w> Ctx<'w> {
     }
 
     fn make_pending(&self, spec: PendingSpec, stop: Option<&'static str>) -> Result<Expr, Error> {
+        fn contains_callback(value: &Value) -> bool {
+            match value {
+                Value::CostFunction(_) => true,
+                Value::List(items) => items.iter().any(contains_callback),
+                _ => false,
+            }
+        }
+        if spec.arguments.iter().any(contains_callback) {
+            return Err(Error::new(
+                ErrorKind::InvalidArgument {
+                    parameter: "cost".to_owned(),
+                },
+                "a callable cost needs an eager simplification",
+            ));
+        }
         let key = self.pending_key(&spec, stop)?;
         let mut facts = spec.facts.clone();
         facts.bits.0 |= FactBits::HAS_PENDING;

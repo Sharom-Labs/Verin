@@ -174,6 +174,9 @@ impl<'w> Ctx<'w> {
                 }
             }
             Value::Nothing => hasher.byte(value_tag::NOTHING),
+            // Callbacks do not participate in a result-cache or pending key.
+            // No address or host-dependent data enters the invocation key.
+            Value::CostFunction(_) => hasher.byte(255),
         }
         Ok(())
     }

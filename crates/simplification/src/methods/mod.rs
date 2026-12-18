@@ -8,11 +8,13 @@
 //! proposal.
 
 mod fu;
+mod fu_chains;
 mod logs;
 mod powers;
 mod rational;
 mod terms;
 mod trig;
+mod uncommon;
 
 use cedar_kernel::{Ctx, Error, Expr, FunctionId};
 
@@ -39,7 +41,14 @@ pub struct Method {
 }
 
 /// The families, in the order their methods run.
-pub const FAMILIES: &[&str] = &["trig", "powers", "logs", "rational", "terms"];
+pub const FAMILIES: &[&str] = &[
+    "trig",
+    "powers",
+    "logs",
+    "rational",
+    "terms",
+    "uncommon_trig",
+];
 
 /// Every built-in method, in the order they run (the order of a selection
 /// never matters).
@@ -59,6 +68,14 @@ pub static METHODS: &[Method] = &[
         run: fu::simplify,
         heavy: true,
         applies: Some(fu::applies),
+    },
+    Method {
+        name: "uncommon_trig",
+        family: "uncommon_trig",
+        description: "Unfold haversine-family definitions if the matching result is smaller.",
+        run: uncommon::simplify,
+        heavy: true,
+        applies: Some(uncommon::applies),
     },
     Method {
         name: "powers.combine",

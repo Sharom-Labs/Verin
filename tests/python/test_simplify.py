@@ -44,3 +44,22 @@ def test_report_marks_time_exhaustion_without_fabricating_steps():
     report = expression.simplify.report(budget=timedelta(0))
     assert report.result == expression
     assert report.budget_exhausted and not report.steps and report.evidence is None
+
+
+def test_callable_cost_controls_the_whole_expression():
+    expression = Expression.parse("sin(x)/cos(x)")
+    assert expression.simplify(cost=lambda _: 0) == expression
+    assert expression.simplify(cost=lambda form: len(str(form))) == Expression.parse("tan(x)")
+    assert expression.simplify.report(cost=lambda form: len(str(form))).result == Expression.parse("tan(x)")
+    with pytest.raises(InvalidArgument, match="nonnegative integer"):
+        expression.simplify(cost=lambda _: -1)
+
+
+@pytest.mark.parametrize(
+    ("input", "expected"),
+    [("versine(x)+cos(x)", "1"), ("haversine(2*x)", "sin(x)^2"), ("haversine(x)", "haversine(x)")],
+)
+def test_uncommon_trig_unfolds_only_when_the_result_is_smaller(input, expected):
+    expression = Expression.parse(input)
+    assert expression.simplify(method=["uncommon_trig"]) == Expression.parse(expected)
+    assert expression.simplify(method=["trig"]) == expression

@@ -25,7 +25,7 @@ pub(crate) const OPERATIONS: &[OperationInfo] = &[
             ParameterInfo { name: c"method_exclude", kind: c"optional[list[text]]", default: Some(DefaultValue::Nothing) },
             ParameterInfo { name: c"strategy", kind: c"choice[passes, search]", default: Some(DefaultValue::Text("passes")) },
             ParameterInfo { name: c"budget", kind: c"optional[budget]", default: Some(DefaultValue::Nothing) },
-            ParameterInfo { name: c"cost", kind: c"optional[mapping[expression, integer]]", default: Some(DefaultValue::Nothing) },
+            ParameterInfo { name: c"cost", kind: c"optional[cost]", default: Some(DefaultValue::Nothing) },
         ],
         result: c"expression",
     },
@@ -37,7 +37,7 @@ pub(crate) const OPERATIONS: &[OperationInfo] = &[
             ParameterInfo { name: c"method_exclude", kind: c"optional[list[text]]", default: Some(DefaultValue::Nothing) },
             ParameterInfo { name: c"strategy", kind: c"choice[passes, search]", default: Some(DefaultValue::Text("passes")) },
             ParameterInfo { name: c"budget", kind: c"optional[budget]", default: Some(DefaultValue::Nothing) },
-            ParameterInfo { name: c"cost", kind: c"optional[mapping[expression, integer]]", default: Some(DefaultValue::Nothing) },
+            ParameterInfo { name: c"cost", kind: c"optional[cost]", default: Some(DefaultValue::Nothing) },
             ParameterInfo { name: c"minimum_evidence", kind: c"optional[choice[proved, checked, inconclusive, unsupported]]", default: Some(DefaultValue::Nothing) },
         ],
         result: c"report",
@@ -57,7 +57,7 @@ pub struct cedar_simplify_options {
     pub strategy: i32,
     /// Work units, a timedelta, or a dict with work and time limits (in C, pass time in seconds). Absent, the work budget grows with the input. When either limit is reached, returns the best form found so far.
     pub budget: *const Value,
-    /// Nonnegative per-function weights, merged with the default operation count.
+    /// Nonnegative per-function weights merged with the operation count, or a callable giving a nonnegative integer cost for the whole expression.
     pub cost: *const Value,
 }
 
@@ -94,7 +94,7 @@ unsafe fn simplify_options(ctx: &Ctx<'_>, options: *const cedar_simplify_options
         if let Some(pointer) = raw::field::<_, *const Value>(options, size, offset_of!(cedar_simplify_options, method_exclude)) { chosen.method_exclude = optional_from::<Vec<String>>(ctx, raw::object(pointer), "method_exclude")?; }
         if let Some(number) = raw::field::<_, i32>(options, size, offset_of!(cedar_simplify_options, strategy)) { chosen.strategy = required(simplify_strategy(number, "strategy")?, "strategy")?; }
         if let Some(pointer) = raw::field::<_, *const Value>(options, size, offset_of!(cedar_simplify_options, budget)) { chosen.budget = optional_from::<crate::Budget>(ctx, raw::object(pointer), "budget")?; }
-        if let Some(pointer) = raw::field::<_, *const Value>(options, size, offset_of!(cedar_simplify_options, cost)) { chosen.cost = optional_from::<Vec<(Expr, Integer)>>(ctx, raw::object(pointer), "cost")?; }
+        if let Some(pointer) = raw::field::<_, *const Value>(options, size, offset_of!(cedar_simplify_options, cost)) { chosen.cost = optional_from::<crate::Cost>(ctx, raw::object(pointer), "cost")?; }
     }
     Ok(chosen)
 }
@@ -168,7 +168,7 @@ pub struct cedar_simplify_report_options {
     pub strategy: i32,
     /// Work units, a timedelta, or a dict with work and time limits (in C, pass time in seconds). Absent, the work budget grows with the input. When either limit is reached, returns the best form found so far.
     pub budget: *const Value,
-    /// Nonnegative per-function weights, merged with the default operation count.
+    /// Nonnegative per-function weights merged with the operation count, or a callable giving a nonnegative integer cost for the whole expression.
     pub cost: *const Value,
     /// The weakest independent check to accept. Omit to return the trace without evidence.
     pub minimum_evidence: i32,
@@ -208,7 +208,7 @@ unsafe fn simplify_report_options(ctx: &Ctx<'_>, options: *const cedar_simplify_
         if let Some(pointer) = raw::field::<_, *const Value>(options, size, offset_of!(cedar_simplify_report_options, method_exclude)) { chosen.method_exclude = optional_from::<Vec<String>>(ctx, raw::object(pointer), "method_exclude")?; }
         if let Some(number) = raw::field::<_, i32>(options, size, offset_of!(cedar_simplify_report_options, strategy)) { chosen.strategy = required(simplify_report_strategy(number, "strategy")?, "strategy")?; }
         if let Some(pointer) = raw::field::<_, *const Value>(options, size, offset_of!(cedar_simplify_report_options, budget)) { chosen.budget = optional_from::<crate::Budget>(ctx, raw::object(pointer), "budget")?; }
-        if let Some(pointer) = raw::field::<_, *const Value>(options, size, offset_of!(cedar_simplify_report_options, cost)) { chosen.cost = optional_from::<Vec<(Expr, Integer)>>(ctx, raw::object(pointer), "cost")?; }
+        if let Some(pointer) = raw::field::<_, *const Value>(options, size, offset_of!(cedar_simplify_report_options, cost)) { chosen.cost = optional_from::<crate::Cost>(ctx, raw::object(pointer), "cost")?; }
         if let Some(number) = raw::field::<_, i32>(options, size, offset_of!(cedar_simplify_report_options, minimum_evidence)) { chosen.minimum_evidence = simplify_report_minimum_evidence(number, "minimum_evidence")?; }
     }
     Ok(chosen)

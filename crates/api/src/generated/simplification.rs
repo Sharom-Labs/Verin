@@ -2,7 +2,7 @@
 
 //! Operations owned by `cedar-simplification`.
 
-use cedar_kernel::{Ctx, Error, Expr, Integer, Value};
+use cedar_kernel::{Ctx, Error, Expr, Value};
 
 use crate::{Lazy, OperationCache, Report, into_expression, lazy_call};
 
@@ -14,8 +14,8 @@ pub(crate) const CACHEABLE_OPERATIONS: &[&str] = &["simplify"];
 
 /// The declared parameter types of this area's operations, for bindings.
 pub(crate) const OPERATION_SIGNATURES: &[crate::OperationSignature] = &[
-    crate::OperationSignature { name: "simplify", parameters: &[crate::ParameterType::Expression, crate::ParameterType::Optional(&crate::ParameterType::List(&crate::ParameterType::Text)), crate::ParameterType::Optional(&crate::ParameterType::List(&crate::ParameterType::Text)), crate::ParameterType::Choice(&["passes", "search"]), crate::ParameterType::Optional(&crate::ParameterType::Budget), crate::ParameterType::Optional(&crate::ParameterType::Mapping(&crate::ParameterType::Expression, &crate::ParameterType::Integer))] },
-    crate::OperationSignature { name: "simplify.report", parameters: &[crate::ParameterType::Expression, crate::ParameterType::Optional(&crate::ParameterType::List(&crate::ParameterType::Text)), crate::ParameterType::Optional(&crate::ParameterType::List(&crate::ParameterType::Text)), crate::ParameterType::Choice(&["passes", "search"]), crate::ParameterType::Optional(&crate::ParameterType::Budget), crate::ParameterType::Optional(&crate::ParameterType::Mapping(&crate::ParameterType::Expression, &crate::ParameterType::Integer)), crate::ParameterType::Optional(&crate::ParameterType::Choice(&["proved", "checked", "inconclusive", "unsupported"]))] },
+    crate::OperationSignature { name: "simplify", parameters: &[crate::ParameterType::Expression, crate::ParameterType::Optional(&crate::ParameterType::List(&crate::ParameterType::Text)), crate::ParameterType::Optional(&crate::ParameterType::List(&crate::ParameterType::Text)), crate::ParameterType::Choice(&["passes", "search"]), crate::ParameterType::Optional(&crate::ParameterType::Budget), crate::ParameterType::Optional(&crate::ParameterType::Cost)] },
+    crate::OperationSignature { name: "simplify.report", parameters: &[crate::ParameterType::Expression, crate::ParameterType::Optional(&crate::ParameterType::List(&crate::ParameterType::Text)), crate::ParameterType::Optional(&crate::ParameterType::List(&crate::ParameterType::Text)), crate::ParameterType::Choice(&["passes", "search"]), crate::ParameterType::Optional(&crate::ParameterType::Budget), crate::ParameterType::Optional(&crate::ParameterType::Cost), crate::ParameterType::Optional(&crate::ParameterType::Choice(&["proved", "checked", "inconclusive", "unsupported"]))] },
 ];
 
 static SIMPLIFY: OperationCache = OperationCache::new("simplify");
@@ -59,8 +59,8 @@ pub struct SimplifyOptions {
     pub strategy: SimplifyStrategy,
     /// Work units, a timedelta, or a dict with work and time limits (in C, pass time in seconds). Absent, the work budget grows with the input. When either limit is reached, returns the best form found so far.
     pub budget: Option<crate::Budget>,
-    /// Nonnegative per-function weights, merged with the default operation count.
-    pub cost: Option<Vec<(Expr, Integer)>>,
+    /// Nonnegative per-function weights merged with the operation count, or a callable giving a nonnegative integer cost for the whole expression.
+    pub cost: Option<crate::Cost>,
 }
 
 impl Default for SimplifyOptions {
@@ -144,8 +144,8 @@ pub struct SimplifyReportOptions {
     pub strategy: SimplifyReportStrategy,
     /// Work units, a timedelta, or a dict with work and time limits (in C, pass time in seconds). Absent, the work budget grows with the input. When either limit is reached, returns the best form found so far.
     pub budget: Option<crate::Budget>,
-    /// Nonnegative per-function weights, merged with the default operation count.
-    pub cost: Option<Vec<(Expr, Integer)>>,
+    /// Nonnegative per-function weights merged with the operation count, or a callable giving a nonnegative integer cost for the whole expression.
+    pub cost: Option<crate::Cost>,
     /// The weakest independent check to accept. Omit to return the trace without evidence.
     pub minimum_evidence: Option<SimplifyReportMinimumEvidence>,
 }
@@ -191,7 +191,7 @@ impl SimplificationOperations for Ctx<'_> {
             match method_exclude { Some(value) => Value::List(value.into_iter().map(|item| Value::Text(item)).collect()), None => Value::Nothing },
             Value::Text(strategy.name().to_owned()),
             match budget { Some(value) => value.into_value(), None => Value::Nothing },
-            match cost { Some(value) => Value::List(value.into_iter().map(|(key, value)| Value::List(vec![Value::Expr(key), Value::Integer(value)])).collect()), None => Value::Nothing },
+            match cost { Some(value) => value.into_value(), None => Value::Nothing },
         ])?;
         into_expression("simplify", result)
     }
@@ -204,7 +204,7 @@ impl SimplificationOperations for Ctx<'_> {
             match method_exclude { Some(value) => Value::List(value.into_iter().map(|item| Value::Text(item)).collect()), None => Value::Nothing },
             Value::Text(strategy.name().to_owned()),
             match budget { Some(value) => value.into_value(), None => Value::Nothing },
-            match cost { Some(value) => Value::List(value.into_iter().map(|(key, value)| Value::List(vec![Value::Expr(key), Value::Integer(value)])).collect()), None => Value::Nothing },
+            match cost { Some(value) => value.into_value(), None => Value::Nothing },
             match minimum_evidence { Some(value) => Value::Text(value.name().to_owned()), None => Value::Nothing },
         ])?;
         Report::from_value("simplify.report", result)
@@ -223,7 +223,7 @@ impl Lazy<'_, '_> {
             match method_exclude { Some(value) => Value::List(value.into_iter().map(|item| Value::Text(item)).collect()), None => Value::Nothing },
             Value::Text(strategy.name().to_owned()),
             match budget { Some(value) => value.into_value(), None => Value::Nothing },
-            match cost { Some(value) => Value::List(value.into_iter().map(|(key, value)| Value::List(vec![Value::Expr(key), Value::Integer(value)])).collect()), None => Value::Nothing },
+            match cost { Some(value) => value.into_value(), None => Value::Nothing },
         ])
     }
 }
