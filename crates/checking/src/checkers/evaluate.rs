@@ -346,7 +346,7 @@ impl<'c, 'w> Evaluator<'c, 'w> {
             NodeView::Guarded { value, conditions } => match self.all(conditions)? {
                 Truth::True => self.value(value)?,
                 Truth::False => Evaluation::Undefined,
-                Truth::Unknown => Evaluation::Unknown,
+                _ => Evaluation::Unknown,
             },
             NodeView::Apply { head, arguments } => self.application(head, arguments)?,
             _ => Evaluation::Unknown,

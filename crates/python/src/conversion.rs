@@ -435,12 +435,17 @@ impl Output {
 }
 
 /// A result that is not an expression.
+// Temporary until the kernel's diagnostic truth variant is available.
+#[allow(unreachable_patterns)]
 fn plain(py: Python<'_>, value: Value) -> PyResult<Py<PyAny>> {
     match value {
         Value::Bool(b) => b.into_py_any(py),
         Value::Truth(Truth::True) => true.into_py_any(py),
         Value::Truth(Truth::False) => false.into_py_any(py),
         Value::Truth(Truth::Unknown) => Ok(py.None()),
+        Value::Truth(_) => Err(PyNotImplementedError::new_err(
+            "this truth carries an unsupported diagnostic",
+        )),
         Value::Integer(value) => match value.to_i64() {
             Some(small) => small.into_py_any(py),
             None => py

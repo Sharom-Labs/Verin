@@ -33,7 +33,7 @@ pub(crate) fn check(ctx: &Ctx<'_>, matrix: Expr, condition: Expr) -> Result<Evid
         let claimed = match evaluator.truth(condition)? {
             Truth::True => true,
             Truth::False => false,
-            Truth::Unknown => return Ok(Verdict::Skip),
+            _ => return Ok(Verdict::Skip),
         };
         let power = a.power(a.rows, run)?;
         Ok(holds(claimed == power.is_zero()))
