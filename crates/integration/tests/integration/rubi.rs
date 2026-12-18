@@ -658,3 +658,29 @@ fn polynomial_multipliers_in_a_power_coordinate() {
         }
     }
 }
+
+#[test]
+#[ignore = "slow: loads the pinned Rubi rules"]
+fn laurent_expansion_retains_poles_and_constant_phase_branches() {
+    for input in [
+        "(1/cos(x)-cos(x))^2",
+        "(a + b*cosh(a + b*x))^3",
+        "1/cos(a+b*x)^6",
+    ] {
+        let (answer, level, _) = certified(REAL, input);
+        assert!(!answer.contains("integral("), "{answer}");
+        assert!(
+            matches!(
+                level,
+                EvidenceLevel::NumericallyChecked | EvidenceLevel::CedarProved
+            ),
+            "{input}: {level:?}"
+        );
+        if input.contains('b') {
+            assert!(answer.contains("b = 0"), "{answer}");
+        }
+        if input.contains("1/cos(x)") {
+            assert!(answer.contains("cos(x) ≠ 0"), "{answer}");
+        }
+    }
+}

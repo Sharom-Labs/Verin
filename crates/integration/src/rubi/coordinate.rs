@@ -1,4 +1,4 @@
-//! A finite change of basis before rule matching. When u = a + b xⁿ,
+//! A finite change of basis after direct rule search. When u = a + b xⁿ,
 //! xⁿ⁻¹ P(xⁿ) uᵖ dx = P((u-a)/b) uᵖ du/(n b). Expand only the polynomial,
 //! never a fractional power of a product. Ask the ordinary rule search for
 //! the resulting powers, including the logarithmic resonance.
@@ -7,7 +7,6 @@ use crate::build::Builder;
 use crate::dependence::Dependence;
 use crate::reading::integer_exponent;
 use cedar_kernel::{BuiltinFunction as F, Error, Expr, NodeView, Truth};
-use cedar_osr::Domain;
 
 // Bound the expansion independently of the AC search. Coefficients stay
 // factored expressions, so their parameter domains are not cancelled away.
@@ -23,7 +22,7 @@ fn multiply(b: &Builder<'_, '_>, a: &[Expr], c: &[Expr]) -> Result<Vec<Expr>, Er
     Ok(out)
 }
 
-fn polynomial(
+pub(super) fn polynomial(
     b: &Builder<'_, '_>,
     dep: &mut Dependence,
     e: Expr,
@@ -38,7 +37,7 @@ fn polynomial(
         return Ok(Some(vec![b.integer(0)?, b.integer(1)?]));
     }
     if !dep.mentions(ctx, e)? {
-        return Ok(Some(vec![e]));
+        return Ok(ctx.facts(e)?.is_finite_scalar().then(|| vec![e]));
     }
     let NodeView::Call {
         function,
@@ -91,6 +90,47 @@ fn polynomial(
 }
 
 impl Rubi<'_, '_, '_> {
+    // The residual uses the original symbol as a dummy coordinate. Never
+    // let a sign, discrete domain or interval assumption on x migrate to u.
+    pub(super) fn real_coordinate(&self) -> Result<bool, Error> {
+        use cedar_kernel::{FactBits, StandardDomain};
+        let x = self.variable();
+        let facts = self.ctx().facts(x)?;
+        if let Some(domain) = facts.domain.custom
+            && !matches!(self.ctx().view(domain)?, NodeView::Call{function,arguments:[]} if Some(function)==self.ctx().registry().function("Reals"))
+        {
+            return Ok(false);
+        }
+        Ok(matches!(self.ctx().view(x)?, NodeView::Symbol(_))
+            && facts.is_finite_scalar()
+            && !facts.domain.standard.contains(StandardDomain::RATIONALS)
+            && !facts.bits.contains(
+                FactBits::POSITIVE
+                    | FactBits::NEGATIVE
+                    | FactBits::NONZERO
+                    | FactBits::NONPOSITIVE
+                    | FactBits::NONNEGATIVE
+                    | FactBits::ZERO,
+            ))
+    }
+
+    // None means that the substitution is unavailable, not an instruction
+    // to silently assume that the slope is nonzero.
+    pub(super) fn split_slope(&self, slope: Expr) -> Result<Option<bool>, Error> {
+        let ctx = self.ctx();
+        let zero = ctx.integer(cedar_kernel::Integer::ZERO)?;
+        let nz = ctx.construct_builtin(F::NotEqual, &[slope, zero])?;
+        let split = match cedar_rewriting::decide_condition(ctx, nz)? {
+            Truth::True => false,
+            Truth::False => return Ok(None),
+            Truth::Unknown => !self.nonzero.borrow().contains(&slope),
+        };
+        if split && self.splits.get() >= crate::operation::DEEPEST_CASE {
+            return Ok(None);
+        }
+        Ok(Some(split))
+    }
+
     pub(super) async fn in_power_coordinate(
         &self,
         agenda: &Agenda,
@@ -98,9 +138,6 @@ impl Rubi<'_, '_, '_> {
         depth: u32,
     ) -> Result<Option<Expr>, Error> {
         let ctx = self.ctx();
-        if self.domain != Domain::Real || self.exhausted() {
-            return Ok(None);
-        }
         let NodeView::Call {
             function,
             arguments,
@@ -159,15 +196,9 @@ impl Rubi<'_, '_, '_> {
         {
             return Ok(None);
         }
-        let nz = ctx.construct_builtin(F::NotEqual, &[slope, zero])?;
-        let split = match cedar_rewriting::decide_condition(ctx, nz)? {
-            Truth::True => false,
-            Truth::False => return Ok(None),
-            Truth::Unknown => !self.nonzero.borrow().contains(&slope),
-        };
-        if split && self.splits.get() >= crate::operation::DEEPEST_CASE {
+        let Some(split) = self.split_slope(slope)? else {
             return Ok(None);
-        }
+        };
         // Horner shift from xⁿ to (u-a)/b.
         let inverse = ctx.power(slope, b.integer(-1)?)?;
         let affine = [b.multiply(&[b.integer(-1)?, base[0], inverse])?, inverse];

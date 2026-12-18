@@ -37,6 +37,7 @@ mod matching;
 mod pattern;
 mod region;
 pub mod survey;
+mod wave;
 
 use std::cell::{Cell, RefCell};
 use std::collections::HashMap;
@@ -658,9 +659,14 @@ impl<'i, 'c, 'w> Rubi<'i, 'c, 'w> {
         // Once the original profile has failed, try a finite change of
         // coordinates. Never lose an earlier partial answer or record a
         // child rule as a replay of the whole change of variables.
-        if share && !self.exhausted() {
+        if share && self.domain == Domain::Real && !self.exhausted() && self.real_coordinate()? {
             let mark = self.citations.borrow().len();
-            match self.in_power_coordinate(agenda, f, depth).await {
+            let answer = if variable_bits == 0 && !foreign {
+                self.in_power_coordinate(agenda, f, depth).await
+            } else {
+                self.waves(agenda, f, depth).await
+            };
+            match answer {
                 Ok(Some(answer)) if cedar_rewriting::is_complete(ctx, answer)? => {
                     for citation in &mut self.citations.borrow_mut()[mark..] {
                         citation.replay = None;
