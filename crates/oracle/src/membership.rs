@@ -1,8 +1,8 @@
 //! Translate the wire format into the rational polynomial API. The oracle
 //! only proposes cofactors; the client checks the identity in Lean.
-use cedar_arithmetic::{ArithmeticError, Integer, ParseIntegerError, Rational};
-use cedar_execution::{Interrupt, Run};
-use cedar_polynomials::{
+use verin_arithmetic::{ArithmeticError, Integer, ParseIntegerError, Rational};
+use verin_execution::{Interrupt, Run};
+use verin_polynomials::{
     Monomial, MonomialOrder, MultivariateRationalPolynomial as Poly, PolynomialError,
 };
 use serde_json::Value;

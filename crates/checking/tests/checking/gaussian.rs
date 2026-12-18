@@ -1,9 +1,9 @@
 //! The real-only shortcuts agree with their independent complex-coordinate
 //! paths. A native proposal cannot authorize a different principal branch.
 
-use cedar_arithmetic::{Integer, Rational};
-use cedar_checking::core::gaussian::{Gaussian, PowerResult};
-use cedar_execution::Run;
+use verin_arithmetic::{Integer, Rational};
+use verin_checking::core::gaussian::{Gaussian, PowerResult};
+use verin_execution::Run;
 
 fn rational(n: i64, d: i64, run: &Run) -> Rational {
     Rational::new(Integer::from_i64(n), Integer::from_i64(d), run).unwrap()
@@ -11,7 +11,7 @@ fn rational(n: i64, d: i64, run: &Run) -> Rational {
 
 #[test]
 fn real_shortcuts_agree_with_complex_arithmetic() {
-    let test = cedar_test_support::start();
+    let test = verin_test_support::start();
     let run = Run::unlimited();
     for n in -3..=3 {
         for m in [-7, -1, 1, 7] {
@@ -43,7 +43,7 @@ fn real_shortcuts_agree_with_complex_arithmetic() {
 
 #[test]
 fn a_root_proposal_must_have_the_exact_magnitude_and_the_principal_sign() {
-    let test = cedar_test_support::start();
+    let test = verin_test_support::start();
     let run = Run::unlimited();
     for (n, d) in [(1, 3), (3, 2), (4, 5)] {
         let r = rational(n, d, &run);

@@ -5,7 +5,7 @@
 //! calling any `Function` builds a call (`q1(t)`, `sin(x)`); a
 //! `FunctionCall` has `.function` and `.arguments`.
 
-use cedar::{Ctx, Error, Expr, Integer as ExactInteger, NodeView, SymbolOptions};
+use verin::{Ctx, Error, Expr, Integer as ExactInteger, NodeView, SymbolOptions};
 use pyo3::exceptions::PyTypeError;
 use pyo3::prelude::*;
 use pyo3::types::PyTuple;
@@ -27,7 +27,7 @@ fn function_space(
     let named = |name: &str| {
         registry.function(name).ok_or_else(|| {
             Error::new(
-                cedar::ErrorKind::Internal,
+                verin::ErrorKind::Internal,
                 format!("the set {name} is not registered"),
             )
         })
@@ -38,7 +38,7 @@ fn function_space(
     };
     let arity = match arity {
         Some(n) => ctx.integer(n)?,
-        None => ctx.construct_builtin(cedar::BuiltinFunction::Tuple, &[])?,
+        None => ctx.construct_builtin(verin::BuiltinFunction::Tuple, &[])?,
     };
     ctx.construct(named("Functions")?, &[codomain, arity])
 }
@@ -129,7 +129,7 @@ fn parts(ctx: &Ctx<'_>, e: Expr) -> Result<(Expr, Vec<Expr>), Error> {
         NodeView::Apply { head, arguments } => Ok((head, arguments.to_vec())),
         NodeView::Guarded { value, .. } => parts(ctx, value),
         _ => Err(Error::new(
-            cedar::ErrorKind::InvalidArgument {
+            verin::ErrorKind::InvalidArgument {
                 parameter: "self".into(),
             },
             "this value is not a function call",

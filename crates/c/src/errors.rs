@@ -1,9 +1,9 @@
-//! `cedar_error`: the last error of a context, with its text ready as
+//! `verin_error`: the last error of a context, with its text ready as
 //! NUL-terminated strings so the accessors only hand out pointers.
 
 use std::ffi::{CStr, CString};
 
-use cedar::{Error, ErrorKind, Expr};
+use verin::{Error, ErrorKind, Expr};
 
 use crate::status::{self, Status};
 

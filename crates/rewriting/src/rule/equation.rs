@@ -1,6 +1,6 @@
 //! `rule.as_equation()`: what a rule would mean, as a condition.
 
-use cedar_kernel::{BuiltinFunction, Ctx, Error, Expr, SymbolOptions};
+use verin_kernel::{BuiltinFunction, Ctx, Error, Expr, SymbolOptions};
 
 use super::parts;
 use crate::functions::Functions;

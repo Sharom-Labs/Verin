@@ -1,6 +1,6 @@
 //! Which parts of an expression depend on the integration variable.
 
-use cedar_kernel::{Ctx, Error, Expr, IdMap, NodeView};
+use verin_kernel::{Ctx, Error, Expr, IdMap, NodeView};
 
 pub(crate) struct Dependence {
     variable: Expr,

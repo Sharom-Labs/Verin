@@ -1,14 +1,14 @@
 //! Keep the haversine family folded unless unfolding and one matching
 //! pass produce a cheaper equivalent expression.
 
-use cedar_kernel::{
+use verin_kernel::{
     BuiltinFunction as B, Ctx, Error, Expr, FunctionId, NodeView, PropertyValue, Value,
 };
 
 use super::{Tools, trig};
 use crate::rewrite::Rewrite;
 
-fn definition(ctx: &Ctx<'_>, f: FunctionId) -> Option<cedar_kernel::Implementation> {
+fn definition(ctx: &Ctx<'_>, f: FunctionId) -> Option<verin_kernel::Implementation> {
     let key = ctx.registry().property_key("elementary_definition")?;
     match ctx.property(f, key)? {
         PropertyValue::Native(define) => Some(*define),
@@ -98,7 +98,7 @@ pub(super) fn simplify(
 ) -> Result<Option<Rewrite>, Error> {
     let ctx = tools.ctx;
     let unfolded = match unfold(ctx, node, &mut 64) {
-        Err(error) if matches!(error.kind, cedar_kernel::ErrorKind::Undefined { .. }) => {
+        Err(error) if matches!(error.kind, verin_kernel::ErrorKind::Undefined { .. }) => {
             return Ok(None);
         }
         other => other?,

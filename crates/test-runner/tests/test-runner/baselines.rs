@@ -1,8 +1,8 @@
 use std::collections::BTreeSet;
 
-use cedar_test_runner::baselines::{BaselineStore, HISTORY, UpdateMode, WINDOW};
-use cedar_test_runner::measurement::{Metric, Metrics};
-use cedar_test_support::start;
+use verin_test_runner::baselines::{BaselineStore, HISTORY, UpdateMode, WINDOW};
+use verin_test_runner::measurement::{Metric, Metrics};
+use verin_test_support::start;
 
 fn wall(nanoseconds: u64) -> Metrics {
     Metrics {

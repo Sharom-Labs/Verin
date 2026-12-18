@@ -1,7 +1,7 @@
-//! A residual solved by Cedar's algebraic algorithms is a witness, not an
+//! A residual solved by Verin's algebraic algorithms is a witness, not an
 //! OSR theorem. Prove its derivative directly using the calculus rules.
 
-use cedar_kernel::{BuiltinFunction as B, Error, Expr, NodeView};
+use verin_kernel::{BuiltinFunction as B, Error, Expr, NodeView};
 
 use super::{Domain, Real, T, unsupported};
 
@@ -39,7 +39,7 @@ pub(super) fn differentiate(terms: &mut Real<'_, '_>, value: Expr) -> Result<Str
         let base = differentiate(terms, base)?;
         return Ok(if n.is_negative() {
             format!(
-                "(hasDerivAt_zpow ({n} : ℤ) {at} (by left; cedar_osr_conditions)).comp {T} ({base})"
+                "(hasDerivAt_zpow ({n} : ℤ) {at} (by left; verin_osr_conditions)).comp {T} ({base})"
             )
         } else {
             format!("({base}).pow ({n} : ℕ)")
@@ -55,9 +55,9 @@ pub(super) fn differentiate(terms: &mut Real<'_, '_>, value: Expr) -> Result<Str
                 && q.numerator().to_i64() == Some(1)
                 && q.denominator().to_i64() == Some(2)
             {
-                format!("({inner}).sqrt (by cedar_osr_conditions)")
+                format!("({inner}).sqrt (by verin_osr_conditions)")
             } else {
-                format!("({inner}).rpow_const (p := {at}) (by left; cedar_osr_conditions)")
+                format!("({inner}).rpow_const (p := {at}) (by left; verin_osr_conditions)")
             },
         );
     }
@@ -65,7 +65,7 @@ pub(super) fn differentiate(terms: &mut Real<'_, '_>, value: Expr) -> Result<Str
         if is(B::Magnitude) {
             let inner = differentiate(terms, arg)?;
             return Ok(format!(
-                "(hasDerivAt_abs (by cedar_osr_conditions)).comp {T} ({inner})"
+                "(hasDerivAt_abs (by verin_osr_conditions)).comp {T} ({inner})"
             ));
         }
         let name = terms
@@ -80,7 +80,7 @@ pub(super) fn differentiate(terms: &mut Real<'_, '_>, value: Expr) -> Result<Str
             "sinh" => "sinh",
             "cosh" => "cosh",
             "arctan" => "arctan",
-            "sqrt" => "sqrt (by cedar_osr_conditions)",
+            "sqrt" => "sqrt (by verin_osr_conditions)",
             "log" => {
                 if let NodeView::Call {
                     function,
@@ -90,7 +90,7 @@ pub(super) fn differentiate(terms: &mut Real<'_, '_>, value: Expr) -> Result<Str
                 {
                     let inner = differentiate(terms, inner)?;
                     return Ok(format!(
-                        "Cedar.Rules.antiderivativeLogAbs ({inner}) (by cedar_osr_conditions)"
+                        "Verin.Rules.antiderivativeLogAbs ({inner}) (by verin_osr_conditions)"
                     ));
                 }
                 if let NodeView::Call {
@@ -102,7 +102,7 @@ pub(super) fn differentiate(terms: &mut Real<'_, '_>, value: Expr) -> Result<Str
                 {
                     "log ((Real.cosh_pos _).ne')"
                 } else {
-                    "log (by cedar_osr_conditions)"
+                    "log (by verin_osr_conditions)"
                 }
             }
             _ => {

@@ -15,9 +15,9 @@ use crate::core::{
     isolation::{self as check, Interval},
     solutions::{horner, substitute},
 };
-use cedar_arithmetic::{Integer, Rational as Q};
-use cedar_kernel::{BuiltinFunction as B, Ctx, Error, Expr, NodeView};
-use cedar_polynomials::{ComplexBox, IntegerPolynomial as Poly, RationalPolynomial as P};
+use verin_arithmetic::{Integer, Rational as Q};
+use verin_kernel::{BuiltinFunction as B, Ctx, Error, Expr, NodeView};
+use verin_polynomials::{ComplexBox, IntegerPolynomial as Poly, RationalPolynomial as P};
 
 fn binary(op: Op, a: Kind, b: Kind) -> Kind {
     Kind::Binary(op, Box::new(a), Box::new(b))

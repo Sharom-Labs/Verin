@@ -111,12 +111,12 @@ fn printing_and_parsing() {
 fn latex_and_code_forms() {
     with_ctx(|ctx| {
         let x = symbol(ctx, "x");
-        let form = |e: Expr, form: cedar_printing::Form| {
+        let form = |e: Expr, form: verin_printing::Form| {
             let mut out = String::new();
-            cedar_printing::write_text(ctx, e, form, &mut out).unwrap();
+            verin_printing::write_text(ctx, e, form, &mut out).unwrap();
             out
         };
-        use cedar_printing::Form::{Code, Latex, OneLine};
+        use verin_printing::Form::{Code, Latex, OneLine};
         let cases = [
             (abs(ctx, x), "\\left|x\\right|", "abs(x)", "|x|"),
             (

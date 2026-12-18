@@ -1,20 +1,20 @@
 use std::sync::Arc;
 
-use cedar_api::{AssumeOptions, ConditionsOperations};
-use cedar_execution::Run;
-use cedar_kernel::*;
+use verin_api::{AssumeOptions, ConditionsOperations};
+use verin_execution::Run;
+use verin_kernel::*;
 
 pub fn registry() -> Arc<Registry> {
     let mut builder = RegistryBuilder::new();
-    cedar_core_functions::register(&mut builder).unwrap();
-    cedar_sets::register(&mut builder).unwrap();
-    cedar_conditions::register(&mut builder).unwrap();
-    Arc::new(builder.finish(cedar_conditions::OPERATIONS).unwrap())
+    verin_core_functions::register(&mut builder).unwrap();
+    verin_sets::register(&mut builder).unwrap();
+    verin_conditions::register(&mut builder).unwrap();
+    Arc::new(builder.finish(verin_conditions::OPERATIONS).unwrap())
 }
 
 /// Runs `body` in a fresh, measured workspace.
 pub fn with_ctx<R>(body: impl FnOnce(&Ctx<'_>) -> Result<R, Error>) -> R {
-    let test = cedar_test_support::start();
+    let test = verin_test_support::start();
     let workspace = Workspace::new(registry());
     test.track_engine_memory(workspace.engine_memory());
     let run = Run::unlimited();

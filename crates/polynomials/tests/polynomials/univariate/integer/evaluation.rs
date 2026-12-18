@@ -1,6 +1,6 @@
 //! Evaluation and differentiation.
 
-use cedar_polynomials::IntegerPolynomial;
+use verin_polynomials::IntegerPolynomial;
 
 use crate::support::{CASES, Generator, integer, polynomial, run};
 

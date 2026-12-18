@@ -1,6 +1,6 @@
 //! Square roots and integer powers of balls.
 
-use cedar_execution::Run;
+use verin_execution::Run;
 
 use super::{Ball, bounds};
 use crate::dyadic::Scaled;

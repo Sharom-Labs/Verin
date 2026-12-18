@@ -7,8 +7,8 @@
 //! The series is evaluated at the midpoint; `atan` has slope at most one,
 //! so the radius of the argument is added to the result's.
 
-use cedar_arithmetic::{ArithmeticError, Ball, Dyadic, Integer};
-use cedar_execution::Run;
+use verin_arithmetic::{ArithmeticError, Ball, Dyadic, Integer};
+use verin_execution::Run;
 
 use super::balls::{GUARD, relative_bits, widen};
 use super::constants::{CONSTANT_ERROR, inverse_tangent_of_eighth, pi};

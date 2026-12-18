@@ -6,7 +6,7 @@
 //! added to the graph. Every node always equals construction of its head
 //! over its children, which is what makes the result round-trip exactly.
 
-use cedar_kernel::{Ctx, Error, Expr, FunctionId, IdMap, NodeView};
+use verin_kernel::{Ctx, Error, Expr, FunctionId, IdMap, NodeView};
 
 use crate::structure::{Heads, Part, part};
 

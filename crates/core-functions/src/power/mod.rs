@@ -3,8 +3,8 @@ mod negative;
 pub mod radical;
 
 use crate::{exact, facts, guards};
-use cedar_arithmetic::{Integer, Rational};
-use cedar_kernel::{
+use verin_arithmetic::{Integer, Rational};
+use verin_kernel::{
     BuiltinFunction, Construction, Ctx, Error, Expr, FactBits, FunctionId, NodeView, PropertyValue,
     RuleOutcome,
 };
@@ -23,7 +23,7 @@ pub fn construct(construction: &mut Construction<'_, '_>) -> Result<RuleOutcome,
     } = base_view
         && exponential_base(ctx, function)
     {
-        construction.cite("Cedar.Rules.eulerPower");
+        construction.cite("Verin.Rules.eulerPower");
         return Ok(RuleOutcome::Replace(
             ctx.construct_builtin(BuiltinFunction::Exp, &[exponent])?,
         ));
@@ -37,15 +37,15 @@ pub fn construct(construction: &mut Construction<'_, '_>) -> Result<RuleOutcome,
         return Ok(RuleOutcome::Keep);
     }
     if matches!(ctx.view(exponent)?, NodeView::Integer(one) if *one == Integer::ONE) {
-        construction.cite("Cedar.Rules.exponentOne");
+        construction.cite("Verin.Rules.exponentOne");
         return Ok(RuleOutcome::Replace(base));
     }
     // The empty product is one even at zero. A pole inside an erased
     // argument still matters, e.g. (1/x)^0 requires x != 0.
     if index.bits.contains(FactBits::ZERO) {
         if guards::preserve(construction, &[base, exponent])? {
-            construction.cite("Cedar.Rules.exponentZero");
-            construction.cite("Cedar.Rules.zeroExponentValue");
+            construction.cite("Verin.Rules.exponentZero");
+            construction.cite("Verin.Rules.zeroExponentValue");
             return Ok(RuleOutcome::Replace(ctx.integer(Integer::ONE)?));
         }
         return Ok(RuleOutcome::Keep);
@@ -57,8 +57,8 @@ pub fn construct(construction: &mut Construction<'_, '_>) -> Result<RuleOutcome,
         if index.bits.contains(FactBits::POSITIVE)
             && guards::preserve(construction, &[base, exponent])?
         {
-            construction.cite("Cedar.Rules.baseZero");
-            construction.cite("Cedar.Rules.positiveDomain");
+            construction.cite("Verin.Rules.baseZero");
+            construction.cite("Verin.Rules.positiveDomain");
             return Ok(RuleOutcome::Replace(ctx.integer(Integer::ZERO)?));
         }
         return Ok(RuleOutcome::Keep);
@@ -66,7 +66,7 @@ pub fn construct(construction: &mut Construction<'_, '_>) -> Result<RuleOutcome,
     let exponent_view = ctx.view(exponent)?;
     if matches!(base_view, NodeView::Integer(one) if *one == Integer::ONE) {
         return Ok(if guards::preserve(construction, &[exponent])? {
-            construction.cite("Cedar.Rules.baseOne");
+            construction.cite("Verin.Rules.baseOne");
             RuleOutcome::Replace(base)
         } else {
             RuleOutcome::Keep
@@ -102,9 +102,9 @@ pub fn construct(construction: &mut Construction<'_, '_>) -> Result<RuleOutcome,
         for &factor in arguments {
             factors.push(ctx.power(factor, exponent)?)
         }
-        construction.cite("Cedar.Rules.distributePower");
-        construction.cite("Cedar.Rules.distributionDomain");
-        construction.cite("Cedar.Rules.integerDomain");
+        construction.cite("Verin.Rules.distributePower");
+        construction.cite("Verin.Rules.distributionDomain");
+        construction.cite("Verin.Rules.integerDomain");
         return Ok(RuleOutcome::Replace(
             ctx.construct_builtin(BuiltinFunction::Multiply, &factors)?,
         ));
@@ -129,27 +129,27 @@ pub fn construct(construction: &mut Construction<'_, '_>) -> Result<RuleOutcome,
             if first.bits.contains(FactBits::NEGATIVE) {
                 guards::require_nonzero(construction, arguments[0])?;
                 construction.cite(if integral {
-                    "Cedar.Rules.integerTower"
+                    "Verin.Rules.integerTower"
                 } else {
-                    "Cedar.Rules.guardedRealTower"
+                    "Verin.Rules.guardedRealTower"
                 });
-                construction.cite("Cedar.Rules.retainedPole");
+                construction.cite("Verin.Rules.retainedPole");
             } else if !first.bits.contains(FactBits::POSITIVE) || !facts::real(&index) {
                 // At zero we only rely on the sign law for real exponents.
                 return Ok(RuleOutcome::Keep);
             } else {
                 construction.cite(if integral {
-                    "Cedar.Rules.positiveIntegerTower"
+                    "Verin.Rules.positiveIntegerTower"
                 } else {
-                    "Cedar.Rules.nonnegativeTower"
+                    "Verin.Rules.nonnegativeTower"
                 });
-                construction.cite("Cedar.Rules.towerDomain");
+                construction.cite("Verin.Rules.towerDomain");
             }
         } else {
             construction.cite(if integral {
-                "Cedar.Rules.integerTower"
+                "Verin.Rules.integerTower"
             } else {
-                "Cedar.Rules.positiveTower"
+                "Verin.Rules.positiveTower"
             });
         }
         let combined = ctx.multiply(arguments[1], exponent)?;
@@ -216,10 +216,10 @@ fn integer_power(
 fn exact_power_theorem(value: &Rational, number: &Rational) -> &'static str {
     if *value == exact::integer(-1) {
         return match number.numerator().to_i64() {
-            Some(n) if n % 2 == 0 => "Cedar.Rules.evenMinusOne",
-            Some(_) => "Cedar.Rules.oddMinusOne",
-            None => "Cedar.Rules.rationalPower",
+            Some(n) if n % 2 == 0 => "Verin.Rules.evenMinusOne",
+            Some(_) => "Verin.Rules.oddMinusOne",
+            None => "Verin.Rules.rationalPower",
         };
     }
-    "Cedar.Rules.rationalPower"
+    "Verin.Rules.rationalPower"
 }

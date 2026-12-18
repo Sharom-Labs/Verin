@@ -2,7 +2,7 @@
 
 use std::sync::Arc;
 
-use cedar::{Ctx, Error, Expr, Integer, Truth, Value, Workspace};
+use verin::{Ctx, Error, Expr, Integer, Truth, Value, Workspace};
 use pyo3::IntoPyObjectExt;
 use pyo3::exceptions::{PyNotImplementedError, PyTypeError};
 use pyo3::prelude::*;
@@ -149,12 +149,12 @@ impl Argument {
             Argument::Ready(value) => value,
             Argument::CostFunction(callable) => {
                 let workspace = home.clone();
-                cedar::Cost::measure(move |ctx, e| {
+                verin::Cost::measure(move |ctx, e| {
                     let described = Described::of(ctx, e)?;
                     Python::attach(|py| {
                         let invalid = |message: String| {
                             Error::new(
-                                cedar::ErrorKind::InvalidArgument {
+                                verin::ErrorKind::InvalidArgument {
                                     parameter: "cost".to_owned(),
                                 },
                                 message,
@@ -300,7 +300,7 @@ pub(crate) fn argument(object: &Bound<'_, PyAny>) -> PyResult<Argument> {
     }
     let accepted: Vec<&str> = CONVERTERS.iter().map(|(name, _)| *name).collect();
     Err(PyTypeError::new_err(format!(
-        "cannot pass a {} to Cedar; accepted: {}",
+        "cannot pass a {} to Verin; accepted: {}",
         object.get_type().name()?,
         accepted.join(", ")
     )))

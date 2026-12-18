@@ -1,7 +1,7 @@
-use cedar_checking::checkers::checkers;
-use cedar_checking::{check_certificate, check_claim, check_step, first_refuted, rewrite_chain};
-use cedar_declarations::{Certification, operations};
-use cedar_kernel::*;
+use verin_checking::checkers::checkers;
+use verin_checking::{check_certificate, check_claim, check_step, first_refuted, rewrite_chain};
+use verin_declarations::{Certification, operations};
+use verin_kernel::*;
 
 use crate::support::*;
 
@@ -31,7 +31,7 @@ fn power_step(arguments: Vec<Expr>, output: Expr, conditions: Vec<Expr>) -> Cons
         output,
         conditions,
         assumed: Vec::new(),
-        theorems: vec![theorem("Cedar.Rules.keep")],
+        theorems: vec![theorem("Verin.Rules.keep")],
     }
 }
 
@@ -40,7 +40,7 @@ fn trivial_claims_are_proved_for_all_values() {
     with_ctx(|ctx| {
         let x = symbol(ctx, "x");
         let claim = relation(ctx, BuiltinFunction::Equal, x, x);
-        assert_eq!(check_claim(ctx, claim)?, EvidenceLevel::CedarProved);
+        assert_eq!(check_claim(ctx, claim)?, EvidenceLevel::VerinProved);
         Ok(())
     });
 }
@@ -100,7 +100,7 @@ fn square_roots_of_squares_are_refuted_off_the_nonnegative_reals() {
 fn powers_of_minus_one_are_checked_and_the_wrong_period_refuted() {
     with_ctx(|ctx| {
         let minus_one = int(ctx, -1);
-        let (result, recording) = cedar_checking::record(ctx, |ctx| -> Result<(), Error> {
+        let (result, recording) = verin_checking::record(ctx, |ctx| -> Result<(), Error> {
             for (top, bottom) in [(3, 2), (-1, 2), (7, 2), (5, 3), (-1, 3), (4, 3), (13, 6)] {
                 ctx.power(minus_one, fraction(ctx, top, bottom))?;
             }
@@ -109,22 +109,22 @@ fn powers_of_minus_one_are_checked_and_the_wrong_period_refuted() {
         result?;
         let mut cited = Vec::new();
         for step in recording.steps() {
-            let cedar_checking::RecordedStep::Construction(step) = step else {
+            let verin_checking::RecordedStep::Construction(step) = step else {
                 continue;
             };
             let level = check_step(ctx, &step)?;
             assert!(
                 matches!(
                     level,
-                    EvidenceLevel::NumericallyChecked | EvidenceLevel::CedarProved
+                    EvidenceLevel::NumericallyChecked | EvidenceLevel::VerinProved
                 ),
                 "{level:?}"
             );
             cited.extend(step.theorems.iter().map(|t| t.0.to_string()));
         }
         for name in [
-            "Cedar.Rules.evenShiftMinusOne",
-            "Cedar.Rules.oddShiftMinusOne",
+            "Verin.Rules.evenShiftMinusOne",
+            "Verin.Rules.oddShiftMinusOne",
         ] {
             assert!(cited.iter().any(|c| c == name), "{name} not cited");
         }
@@ -140,7 +140,7 @@ fn powers_of_minus_one_are_checked_and_the_wrong_period_refuted() {
 fn negative_bases_are_checked_and_the_negated_root_refuted() {
     with_ctx(|ctx| {
         let minus_one = int(ctx, -1);
-        let (result, recording) = cedar_checking::record(ctx, |ctx| -> Result<(), Error> {
+        let (result, recording) = verin_checking::record(ctx, |ctx| -> Result<(), Error> {
             for (base, top, bottom) in [(-4, 1, 2), (-8, 1, 3), (-2, 1, 2), (-4, 3, 2)] {
                 ctx.power(int(ctx, base), fraction(ctx, top, bottom))?;
             }
@@ -153,23 +153,23 @@ fn negative_bases_are_checked_and_the_negated_root_refuted() {
         result?;
         let mut cited = Vec::new();
         for step in recording.steps() {
-            let cedar_checking::RecordedStep::Construction(step) = step else {
+            let verin_checking::RecordedStep::Construction(step) = step else {
                 continue;
             };
             let level = check_step(ctx, &step)?;
             assert!(
                 matches!(
                     level,
-                    EvidenceLevel::NumericallyChecked | EvidenceLevel::CedarProved
+                    EvidenceLevel::NumericallyChecked | EvidenceLevel::VerinProved
                 ),
                 "{level:?}"
             );
             cited.extend(step.theorems.iter().map(|t| t.0.to_string()));
         }
         for name in [
-            "Cedar.Rules.negativeBase",
-            "Cedar.Rules.reducedMinusOneTower",
-            "Cedar.Rules.negatedMinusOneTower",
+            "Verin.Rules.negativeBase",
+            "Verin.Rules.reducedMinusOneTower",
+            "Verin.Rules.negatedMinusOneTower",
         ] {
             assert!(cited.iter().any(|c| c == name), "{name} not cited");
         }
@@ -209,7 +209,7 @@ fn certificates_citing_unknown_theorems_fail() {
     with_ctx(|ctx| {
         let x = symbol(ctx, "x");
         let mut step = power_step(vec![x, int(ctx, 1)], x, Vec::new());
-        step.theorems = vec![theorem("Cedar.Rules.noSuchTheorem")];
+        step.theorems = vec![theorem("Verin.Rules.noSuchTheorem")];
         let claim = relation(ctx, BuiltinFunction::Equal, x, x);
         let certificate = rewrite_chain(ctx, claim, &[step])?;
         assert_eq!(check_certificate(ctx, &certificate)?, EvidenceLevel::Failed);
@@ -240,7 +240,7 @@ fn operation_checkers_confirm_results_and_refute_wrong_ones() {
         let input = [Value::Expr(x)];
         assert_eq!(
             checker(ctx, &input, &Value::Expr(x))?,
-            EvidenceLevel::CedarProved
+            EvidenceLevel::VerinProved
         );
         let wrong = Value::Expr(ctx.multiply(int(ctx, 2), x)?);
         assert!(is_refuted(checker(ctx, &input, &wrong)));

@@ -4,8 +4,8 @@ use super::polynomial::binds;
 use super::terms::unsupported;
 use crate::checkers::polynomial::reading::Atoms;
 use crate::checkers::roots::reading::number;
-use cedar_kernel::{BuiltinFunction, Certificate, Ctx, Error, NodeView, Rational};
-use cedar_lean::LeanClaim;
+use verin_kernel::{BuiltinFunction, Certificate, Ctx, Error, NodeView, Rational};
+use verin_lean::LeanClaim;
 
 fn scalar(q: &Rational) -> String {
     format!("({} / {} : ℝ)", q.numerator(), q.denominator())
@@ -79,14 +79,14 @@ pub(super) fn claim(ctx: &Ctx<'_>, c: &Certificate) -> Result<LeanClaim, Error> 
     let (q, b) = &polys[1];
     Ok(LeanClaim {
         imports: vec![
-            "Cedar.Rules.Limits".into(),
+            "Verin.Rules.Limits".into(),
             "Mathlib.Tactic.FieldSimp".into(),
         ],
         statement: format!(
             ":\n    (Filter.Eventually (fun x : ℝ => {q} ≠ 0) Filter.{direction}) ∧\n    Filter.Tendsto (fun x : ℝ => {p} / {q}) Filter.{direction} (nhds {answer})"
         ),
         proof: format!(
-            "  refine Cedar.Rules.limitRational (p := fun x => {p}) (q := fun x => {q})
+            "  refine Verin.Rules.limitRational (p := fun x => {p}) (q := fun x => {q})
     tendsto_inv_{direction}_zero (Filter.eventually_ne_{direction} 0) {d}
     (fun t => {a}) (fun t => {b}) (by fun_prop) (by fun_prop) (by norm_num) ?_ ?_ (by norm_num)
   all_goals intro x hx; field_simp <;> ring1\n"

@@ -4,7 +4,7 @@
 //! polynomial, Katsura 3 and 4, Czichowski, cyclic 4), each in the orders
 //! SymPy tests.
 
-use cedar::*;
+use verin::*;
 
 use super::{symbol, text};
 use crate::session::Session;

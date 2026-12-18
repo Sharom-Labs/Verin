@@ -5,8 +5,8 @@
 
 use std::collections::{BinaryHeap, HashMap};
 
-use cedar_execution::Run;
-use cedar_kernel::{Error, ErrorKind};
+use verin_execution::Run;
+use verin_kernel::{Error, ErrorKind};
 
 use super::gaussian::Gaussian;
 use super::key_hash::KeyHasher;

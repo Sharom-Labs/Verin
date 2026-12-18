@@ -23,7 +23,7 @@
 //! An application of an undefined function (`f(t)`) may take quantities;
 //! its value has no known dimension yet, so it counts as dimensionless.
 
-use cedar_kernel::{
+use verin_kernel::{
     BuiltinFunction, Ctx, Error, ErrorKind, Expr, FactSlotDescriptor, FactSlotId, FactValue,
     FunctionId, NodeView, RegistrationError, RegistryBuilder,
 };

@@ -1,7 +1,7 @@
 //! Ring operations, evaluation, and differentiation.
 
-use cedar_number_theory::Modulus;
-use cedar_polynomials::{ModularPolynomial, PolynomialError};
+use verin_number_theory::Modulus;
+use verin_polynomials::{ModularPolynomial, PolynomialError};
 
 use crate::support::{CASES, Generator, LARGE_PRIME, SMALL_PRIME, expired_run, modulus, run};
 

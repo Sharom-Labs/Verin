@@ -6,7 +6,7 @@ use super::{Agenda, Rubi};
 use crate::build::Builder;
 use crate::dependence::Dependence;
 use crate::reading::integer_exponent;
-use cedar_kernel::{BuiltinFunction as F, Error, Expr, NodeView, Truth};
+use verin_kernel::{BuiltinFunction as F, Error, Expr, NodeView, Truth};
 
 // Bound the expansion independently of the AC search. Coefficients stay
 // factored expressions, so their parameter domains are not cancelled away.
@@ -93,7 +93,7 @@ impl Rubi<'_, '_, '_> {
     // The residual uses the original symbol as a dummy coordinate. Never
     // let a sign, discrete domain or interval assumption on x migrate to u.
     pub(super) fn real_coordinate(&self) -> Result<bool, Error> {
-        use cedar_kernel::{FactBits, StandardDomain};
+        use verin_kernel::{FactBits, StandardDomain};
         let x = self.variable();
         let facts = self.ctx().facts(x)?;
         if let Some(domain) = facts.domain.custom
@@ -118,9 +118,9 @@ impl Rubi<'_, '_, '_> {
     // to silently assume that the slope is nonzero.
     pub(super) fn split_slope(&self, slope: Expr) -> Result<Option<bool>, Error> {
         let ctx = self.ctx();
-        let zero = ctx.integer(cedar_kernel::Integer::ZERO)?;
+        let zero = ctx.integer(verin_kernel::Integer::ZERO)?;
         let nz = ctx.construct_builtin(F::NotEqual, &[slope, zero])?;
-        let split = match cedar_rewriting::decide_condition(ctx, nz)? {
+        let split = match verin_rewriting::decide_condition(ctx, nz)? {
             Truth::True => false,
             Truth::False => return Ok(None),
             Truth::Unknown => !self.nonzero.borrow().contains(&slope),
@@ -226,7 +226,7 @@ impl Rubi<'_, '_, '_> {
             let Some(answer) = agenda.solve(power, depth + 1).await? else {
                 return Ok(None);
             };
-            let at = cedar_rewriting::substitute(ctx, answer, &[(b.variable, u)])?;
+            let at = verin_rewriting::substitute(ctx, answer, &[(b.variable, u)])?;
             terms.push(ctx.multiply(c, at)?);
         }
         if terms.is_empty() {
@@ -239,7 +239,7 @@ impl Rubi<'_, '_, '_> {
             F::Greater
         };
         let guard = ctx.construct_builtin(region, &[u, zero])?;
-        if cedar_rewriting::decide_condition(ctx, guard)? == Truth::False {
+        if verin_rewriting::decide_condition(ctx, guard)? == Truth::False {
             return Ok(None);
         }
         let generic = ctx.guarded(generic, &[guard])?;

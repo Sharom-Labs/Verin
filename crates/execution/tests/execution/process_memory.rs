@@ -1,4 +1,4 @@
-use cedar_execution::process_resident_memory;
+use verin_execution::process_resident_memory;
 
 #[test]
 fn reports_where_the_platform_allows() {

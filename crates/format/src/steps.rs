@@ -20,7 +20,7 @@
 //! domain (0, or 1 and a node). Facts with a shape or fact-slot values
 //! cannot be written in version 1.
 
-use cedar_kernel::{
+use verin_kernel::{
     ConstructionStep, Ctx, DomainFact, Error, Expr, FactBits, Facts, RuleTheorem, StandardDomain,
     Step, Truth, Value,
 };

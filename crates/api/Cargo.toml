@@ -1,5 +1,5 @@
 [package]
-name = "cedar-api"
+name = "verin-api"
 version.workspace = true
 edition.workspace = true
 license.workspace = true
@@ -10,7 +10,7 @@ publish = false
 test = false
 
 [dependencies]
-cedar-kernel.workspace = true
+verin-kernel.workspace = true
 
 [lints]
 workspace = true

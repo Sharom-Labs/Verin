@@ -3,7 +3,7 @@
 //! decided gives no value (never a guess); a condition with an undefined
 //! side, or no condition holding, leaves the value undefined.
 
-use cedar_kernel::{BuiltinFunction, Error, Expr, NodeView, Truth};
+use verin_kernel::{BuiltinFunction, Error, Expr, NodeView, Truth};
 
 use super::evaluate::{Evaluation, Evaluator};
 
@@ -90,7 +90,7 @@ impl Evaluator<'_, '_> {
     /// Whether a side of a relation (or other condition call) is undefined.
     fn relation_has_undefined_side(
         &mut self,
-        function: cedar_kernel::FunctionId,
+        function: verin_kernel::FunctionId,
         arguments: &[Expr],
     ) -> Result<bool, Error> {
         for &argument in arguments {

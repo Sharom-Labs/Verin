@@ -1,4 +1,4 @@
-//! Rule sets as Cedar uses them: the fields of an OSR v1 rule set that
+//! Rule sets as Verin uses them: the fields of an OSR v1 rule set that
 //! matter for applying and citing rules. Informative fields (descriptions,
 //! findings, provenance, registry justifications) stay in the source file,
 //! which the pin identifies.

@@ -2,7 +2,7 @@
 //! repeats removed and nested connectives flattened, so spliced and merged
 //! branches stay small.
 
-use cedar_kernel::{BuiltinFunction, Ctx, Error, Expr, NodeView};
+use verin_kernel::{BuiltinFunction, Ctx, Error, Expr, NodeView};
 
 /// Whether `e` is the nullary built-in `constant` (`True` or `False`).
 pub fn is_constant(ctx: &Ctx<'_>, e: Expr, constant: BuiltinFunction) -> Result<bool, Error> {

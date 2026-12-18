@@ -2,7 +2,7 @@ use std::sync::Barrier;
 use std::sync::atomic::{AtomicUsize, Ordering};
 use std::time::Duration;
 
-use cedar_execution::{
+use verin_execution::{
     Interrupt, InterruptKind, Limits, Run, ThreadBudget, first_in_order, map_in_order,
 };
 

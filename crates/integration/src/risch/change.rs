@@ -1,7 +1,7 @@
 //! Lowering the derivation by an exact change of variable. No inverse
 //! substitution (in particular no log(exp(u)) = u assumption) is used.
 use super::*;
-use cedar_kernel::{IdSet, StandardDomain};
+use verin_kernel::{IdSet, StandardDomain};
 
 /// Divide out a known differential. Cancellation conditions on the
 /// temporary quotient are not needed: only use it when the remaining
@@ -94,7 +94,7 @@ pub(super) fn dependent(
             return Ok(None);
         }
     }
-    let reduced = cedar_rewriting::substitute_exact(ctx, e, &changes)?;
+    let reduced = verin_rewriting::substitute_exact(ctx, e, &changes)?;
     let reduced = match ctx.view(reduced)? {
         NodeView::Guarded { value, .. } => value,
         _ => reduced,

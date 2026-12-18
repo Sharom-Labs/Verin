@@ -1,13 +1,13 @@
-//! The generic entry point, `cedar_operation_call`, and the description of
+//! The generic entry point, `verin_operation_call`, and the description of
 //! every declared operation it reads (generated: names, parameter names,
-//! type spellings, and defaults), which `cedar_declared_operation_*` also hands to
-//! programs that wrap Cedar from the declarations.
+//! type spellings, and defaults), which `verin_declared_operation_*` also hands to
+//! programs that wrap Verin from the declarations.
 
 use std::collections::HashMap;
 use std::ffi::CStr;
 use std::sync::OnceLock;
 
-use cedar::{Ctx, Error, Integer, ParameterType, Value};
+use verin::{Ctx, Error, Integer, ParameterType, Value};
 
 use crate::raw::invalid;
 use crate::values::integer_of;
@@ -80,7 +80,7 @@ fn by_name(name: &str) -> Option<&'static OperationInfo> {
 /// integer expressions for integers. An undeclared name raises
 /// `UnknownName` with suggestions.
 pub fn call(ctx: &Ctx<'_>, name: &str, arguments: &[&Value]) -> Result<Value, Error> {
-    let (Some(info), Some(signature)) = (by_name(name), cedar::operation_signature(name)) else {
+    let (Some(info), Some(signature)) = (by_name(name), verin::operation_signature(name)) else {
         let values: Vec<Value> = arguments.iter().map(|value| (*value).clone()).collect();
         return ctx.call_named(name, &values);
     };
@@ -137,7 +137,7 @@ fn convert(
             value.clone()
         }
         (ParameterType::Cost, Value::List(_)) => {
-            crate::values::FromValue::from_value(ctx, value, name).map(cedar::Cost::into_value)?
+            crate::values::FromValue::from_value(ctx, value, name).map(verin::Cost::into_value)?
         }
         (ParameterType::Integer, Value::Expr(e)) => Value::Integer(integer_of(ctx, *e, name)?),
         (ParameterType::Choice(choices), Value::Text(text)) => {

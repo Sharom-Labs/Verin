@@ -255,7 +255,7 @@ impl RunReport {
         if unmeasured > 0 {
             let _ = writeln!(
                 out,
-                "  note: {unmeasured} tests have no measurement guard (cedar_test_support::start): wall time only"
+                "  note: {unmeasured} tests have no measurement guard (verin_test_support::start): wall time only"
             );
         }
         let new = self

@@ -9,11 +9,11 @@
 //! - `one_sided_limits(left, right)` and `oscillation_bounds(low, high)`:
 //!   the evidence.
 
-use cedar_kernel::{
+use verin_kernel::{
     Ctx, Decorations, Error, ErrorKind, Expr, FunctionDescriptor, FunctionId, FunctionProperties,
     Integer, PropertyValue, RegistrationError, RegistryBuilder,
 };
-use cedar_rewriting::UNEVALUATED_OPERATION;
+use verin_rewriting::UNEVALUATED_OPERATION;
 
 use super::outcome::Evidence;
 use crate::series::point::Side;

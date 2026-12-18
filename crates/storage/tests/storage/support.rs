@@ -7,9 +7,9 @@ use std::sync::atomic::{AtomicU64, Ordering};
 use std::sync::{Arc, OnceLock};
 use std::time::Duration;
 
-use cedar_execution::{CancelToken, Clock, EngineMemory, FakeClock, Limits, Run};
-use cedar_kernel::*;
-use cedar_storage::{CacheConfig, DiskCache, WallClock};
+use verin_execution::{CancelToken, Clock, EngineMemory, FakeClock, Limits, Run};
+use verin_kernel::*;
+use verin_storage::{CacheConfig, DiskCache, WallClock};
 
 thread_local! {
     /// How many times this thread ran a test operation's implementation.
@@ -103,8 +103,8 @@ pub const CACHEABLE: &[&str] = &[
 
 fn build(extra: Option<&'static str>) -> Registry {
     let mut builder = RegistryBuilder::new();
-    cedar_core_functions::register(&mut builder).unwrap();
-    cedar_sets::register(&mut builder).unwrap();
+    verin_core_functions::register(&mut builder).unwrap();
+    verin_sets::register(&mut builder).unwrap();
     builder.operation("test.double", slow_double).unwrap();
     builder.operation("test.quick", quick_identity).unwrap();
     builder.operation("test.fresh", fresh).unwrap();
@@ -143,7 +143,7 @@ impl TemporaryDirectory {
     pub fn new() -> TemporaryDirectory {
         static NEXT: AtomicU64 = AtomicU64::new(0);
         let path = std::env::temp_dir().join(format!(
-            "cedar-storage-test-{}-{}",
+            "verin-storage-test-{}-{}",
             std::process::id(),
             NEXT.fetch_add(1, Ordering::Relaxed)
         ));

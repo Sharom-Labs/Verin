@@ -16,7 +16,7 @@
     "language": "rust",
     "function": "matrix_spaces::echelon_form_a"
    },
-   "translation": "A.echelon_form() is a row echelon form; Cedar's echelon_form is fraction-free over the entries' polynomial ring (Bareiss below the pivots), so its rows may differ from SymPy's by nonzero factors; symbolic results carry the guards that each pivot is nonzero, where the form is row-equivalent to A. The matrix is built in setup, as the original builds it at import time.",
+   "translation": "A.echelon_form() is a row echelon form; Verin's echelon_form is fraction-free over the entries' polynomial ring (Bareiss below the pivots), so its rows may differ from SymPy's by nonzero factors; symbolic results carry the guards that each pivot is nonzero, where the form is row-equivalent to A. The matrix is built in setup, as the original builds it at import time.",
    "expected": {
     "text": "matrix((x + 1, -x + 1, x + 1, -x + 1, x + 1, -x + 1), (0, 4\u00b7x, 0, 4\u00b7x, 0, 4\u00b7x), (0, 0, 0, 0, 0, 0), (0, 0, 0, 0, 0, 0), (0, 0, 0, 0, 0, 0), (0, 0, 0, 0, 0, 0))  (x \u2260 0, x + 1 \u2260 0)"
    },
@@ -47,7 +47,7 @@
     "language": "rust",
     "function": "matrix_spaces::echelon_form_b"
    },
-   "translation": "B.echelon_form() is a row echelon form; Cedar's echelon_form is fraction-free over the entries' polynomial ring (Bareiss below the pivots), so its rows may differ from SymPy's by nonzero factors; symbolic results carry the guards that each pivot is nonzero, where the form is row-equivalent to B. The matrix is built in setup, as the original builds it at import time.",
+   "translation": "B.echelon_form() is a row echelon form; Verin's echelon_form is fraction-free over the entries' polynomial ring (Bareiss below the pivots), so its rows may differ from SymPy's by nonzero factors; symbolic results carry the guards that each pivot is nonzero, where the form is row-equivalent to B. The matrix is built in setup, as the original builds it at import time.",
    "expected": {
     "text": "matrix((x, x + 1, x + 2, x + 3, x + 4, x + 5), (0, -8, -16, -24, -32, -40), (0, 0, 0, 0, 0, 0), (0, 0, 0, 0, 0, 0), (0, 0, 0, 0, 0, 0), (0, 0, 0, 0, 0, 0))  (x \u2260 0)"
    },
@@ -78,7 +78,7 @@
     "language": "rust",
     "function": "matrix_spaces::echelon_form_c"
    },
-   "translation": "C.echelon_form() is a row echelon form; Cedar's echelon_form is fraction-free over the entries' polynomial ring (Bareiss below the pivots), so its rows may differ from SymPy's by nonzero factors; symbolic results carry the guards that each pivot is nonzero, where the form is row-equivalent to C. The matrix is built in setup, as the original builds it at import time.",
+   "translation": "C.echelon_form() is a row echelon form; Verin's echelon_form is fraction-free over the entries' polynomial ring (Bareiss below the pivots), so its rows may differ from SymPy's by nonzero factors; symbolic results carry the guards that each pivot is nonzero, where the form is row-equivalent to C. The matrix is built in setup, as the original builds it at import time.",
    "expected": {
     "fnv1a64": "209caff89248b95e",
     "length": 422,
@@ -111,7 +111,7 @@
     "language": "rust",
     "function": "matrix_spaces::echelon_form_d"
    },
-   "translation": "D.echelon_form() is a row echelon form; Cedar's echelon_form is fraction-free over the entries' polynomial ring (Bareiss below the pivots), so its rows may differ from SymPy's by nonzero factors; symbolic results carry the guards that each pivot is nonzero, where the form is row-equivalent to D. The matrix is built in setup, as the original builds it at import time.",
+   "translation": "D.echelon_form() is a row echelon form; Verin's echelon_form is fraction-free over the entries' polynomial ring (Bareiss below the pivots), so its rows may differ from SymPy's by nonzero factors; symbolic results carry the guards that each pivot is nonzero, where the form is row-equivalent to D. The matrix is built in setup, as the original builds it at import time.",
    "expected": {
     "fnv1a64": "aa7e2cd36b788fbd",
     "length": 14068,
@@ -144,7 +144,7 @@
     "language": "rust",
     "function": "matrix_spaces::row_space_a"
    },
-   "translation": "A.rowspace() is the list of nonzero rows of an echelon form; Cedar's row_space returns the nonzero rows of its echelon_form as 1 \u00d7 6 matrices, with the same guards. The matrix is built in setup, as the original builds it at import time.",
+   "translation": "A.rowspace() is the list of nonzero rows of an echelon form; Verin's row_space returns the nonzero rows of its echelon_form as 1 \u00d7 6 matrices, with the same guards. The matrix is built in setup, as the original builds it at import time.",
    "expected": {
     "text": "matrix((x + 1, -x + 1, x + 1, -x + 1, x + 1, -x + 1))  (x \u2260 0, x + 1 \u2260 0); matrix((0, 4\u00b7x, 0, 4\u00b7x, 0, 4\u00b7x))  (x \u2260 0, x + 1 \u2260 0)"
    },
@@ -175,7 +175,7 @@
     "language": "rust",
     "function": "matrix_spaces::row_space_b"
    },
-   "translation": "B.rowspace() is the list of nonzero rows of an echelon form; Cedar's row_space returns the nonzero rows of its echelon_form as 1 \u00d7 6 matrices, with the same guards. The matrix is built in setup, as the original builds it at import time.",
+   "translation": "B.rowspace() is the list of nonzero rows of an echelon form; Verin's row_space returns the nonzero rows of its echelon_form as 1 \u00d7 6 matrices, with the same guards. The matrix is built in setup, as the original builds it at import time.",
    "expected": {
     "text": "matrix((x, x + 1, x + 2, x + 3, x + 4, x + 5))  (x \u2260 0); matrix((0, -8, -16, -24, -32, -40))  (x \u2260 0)"
    },
@@ -206,7 +206,7 @@
     "language": "rust",
     "function": "matrix_spaces::row_space_c"
    },
-   "translation": "C.rowspace() is the list of nonzero rows of an echelon form; Cedar's row_space returns the nonzero rows of its echelon_form as 1 \u00d7 6 matrices, with the same guards. The matrix is built in setup, as the original builds it at import time.",
+   "translation": "C.rowspace() is the list of nonzero rows of an echelon form; Verin's row_space returns the nonzero rows of its echelon_form as 1 \u00d7 6 matrices, with the same guards. The matrix is built in setup, as the original builds it at import time.",
    "expected": {
     "fnv1a64": "5126e4da992b62a9",
     "length": 406,
@@ -239,7 +239,7 @@
     "language": "rust",
     "function": "matrix_spaces::row_space_d"
    },
-   "translation": "D.rowspace() is the list of nonzero rows of an echelon form; Cedar's row_space returns the nonzero rows of its echelon_form as 1 \u00d7 6 matrices, with the same guards. The matrix is built in setup, as the original builds it at import time.",
+   "translation": "D.rowspace() is the list of nonzero rows of an echelon form; Verin's row_space returns the nonzero rows of its echelon_form as 1 \u00d7 6 matrices, with the same guards. The matrix is built in setup, as the original builds it at import time.",
    "expected": {
     "fnv1a64": "8cc6c0ff82c5e70b",
     "length": 41413,
@@ -272,7 +272,7 @@
     "language": "rust",
     "function": "matrix_spaces::column_space_a"
    },
-   "translation": "A.columnspace() is the list of A's columns at its pivot columns; Cedar's column_space returns the same columns as 6 \u00d7 1 matrices, guarded by the last pivot being nonzero where symbolic. The matrix is built in setup, as the original builds it at import time.",
+   "translation": "A.columnspace() is the list of A's columns at its pivot columns; Verin's column_space returns the same columns as 6 \u00d7 1 matrices, guarded by the last pivot being nonzero where symbolic. The matrix is built in setup, as the original builds it at import time.",
    "expected": {
     "text": "matrix((x + 1,), (-x + 1,), (x + 1,), (-x + 1,), (x + 1,), (-x + 1,))  (x \u2260 0); matrix((-x + 1,), (x + 1,), (-x + 1,), (x + 1,), (-x + 1,), (x + 1,))  (x \u2260 0)"
    },
@@ -303,7 +303,7 @@
     "language": "rust",
     "function": "matrix_spaces::column_space_b"
    },
-   "translation": "B.columnspace() is the list of B's columns at its pivot columns; Cedar's column_space returns the same columns as 6 \u00d7 1 matrices, guarded by the last pivot being nonzero where symbolic. The matrix is built in setup, as the original builds it at import time.",
+   "translation": "B.columnspace() is the list of B's columns at its pivot columns; Verin's column_space returns the same columns as 6 \u00d7 1 matrices, guarded by the last pivot being nonzero where symbolic. The matrix is built in setup, as the original builds it at import time.",
    "expected": {
     "text": "matrix((x,), (x + 8,), (x + 16,), (x + 24,), (x + 32,), (x + 40,)); matrix((x + 1,), (x + 9,), (x + 17,), (x + 25,), (x + 33,), (x + 41,))"
    },
@@ -334,7 +334,7 @@
     "language": "rust",
     "function": "matrix_spaces::column_space_c"
    },
-   "translation": "C.columnspace() is the list of C's columns at its pivot columns; Cedar's column_space returns the same columns as 6 \u00d7 1 matrices, guarded by the last pivot being nonzero where symbolic. The matrix is built in setup, as the original builds it at import time.",
+   "translation": "C.columnspace() is the list of C's columns at its pivot columns; Verin's column_space returns the same columns as 6 \u00d7 1 matrices, guarded by the last pivot being nonzero where symbolic. The matrix is built in setup, as the original builds it at import time.",
    "expected": {
     "fnv1a64": "7bcfdc562170f4b0",
     "length": 536,
@@ -367,7 +367,7 @@
     "language": "rust",
     "function": "matrix_spaces::column_space_d"
    },
-   "translation": "D.columnspace() is the list of D's columns at its pivot columns; Cedar's column_space returns the same columns as 6 \u00d7 1 matrices, guarded by the last pivot being nonzero where symbolic. The matrix is built in setup, as the original builds it at import time.",
+   "translation": "D.columnspace() is the list of D's columns at its pivot columns; Verin's column_space returns the same columns as 6 \u00d7 1 matrices, guarded by the last pivot being nonzero where symbolic. The matrix is built in setup, as the original builds it at import time.",
    "expected": {
     "fnv1a64": "54df102131d9efb2",
     "length": 20104,
@@ -400,7 +400,7 @@
     "language": "rust",
     "function": "matrix_spaces::cofactor_a"
    },
-   "translation": "A.cofactor(0, 0) is the determinant of A without its first row and column; Cedar's cofactor(matrix, 0, 0) counts from 0 too, and returns it expanded. The matrix is built in setup, as the original builds it at import time.",
+   "translation": "A.cofactor(0, 0) is the determinant of A without its first row and column; Verin's cofactor(matrix, 0, 0) counts from 0 too, and returns it expanded. The matrix is built in setup, as the original builds it at import time.",
    "expected": {
     "text": "0"
    },
@@ -431,7 +431,7 @@
     "language": "rust",
     "function": "matrix_spaces::cofactor_b"
    },
-   "translation": "B.cofactor(0, 0) is the determinant of B without its first row and column; Cedar's cofactor(matrix, 0, 0) counts from 0 too, and returns it expanded. The matrix is built in setup, as the original builds it at import time.",
+   "translation": "B.cofactor(0, 0) is the determinant of B without its first row and column; Verin's cofactor(matrix, 0, 0) counts from 0 too, and returns it expanded. The matrix is built in setup, as the original builds it at import time.",
    "expected": {
     "text": "0"
    },
@@ -462,7 +462,7 @@
     "language": "rust",
     "function": "matrix_spaces::cofactor_c"
    },
-   "translation": "C.cofactor(0, 0) is the determinant of C without its first row and column; Cedar's cofactor(matrix, 0, 0) counts from 0 too, and returns it expanded. The matrix is built in setup, as the original builds it at import time.",
+   "translation": "C.cofactor(0, 0) is the determinant of C without its first row and column; Verin's cofactor(matrix, 0, 0) counts from 0 too, and returns it expanded. The matrix is built in setup, as the original builds it at import time.",
    "expected": {
     "text": "0"
    },
@@ -493,7 +493,7 @@
     "language": "rust",
     "function": "matrix_spaces::cofactor_d"
    },
-   "translation": "D.cofactor(0, 0) is the determinant of D without its first row and column; Cedar's cofactor(matrix, 0, 0) counts from 0 too, and returns it expanded. The matrix is built in setup, as the original builds it at import time.",
+   "translation": "D.cofactor(0, 0) is the determinant of D without its first row and column; Verin's cofactor(matrix, 0, 0) counts from 0 too, and returns it expanded. The matrix is built in setup, as the original builds it at import time.",
    "expected": {
     "fnv1a64": "749e70c2f3e4af26",
     "length": 2269,
@@ -526,7 +526,7 @@
     "language": "rust",
     "function": "matrix_spaces::cofactor_matrix_a"
    },
-   "translation": "A.cofactor_matrix() is the matrix of cofactors; Cedar's cofactor_matrix returns it with expanded entries (the transposed adjugate). The matrix is built in setup, as the original builds it at import time.",
+   "translation": "A.cofactor_matrix() is the matrix of cofactors; Verin's cofactor_matrix returns it with expanded entries (the transposed adjugate). The matrix is built in setup, as the original builds it at import time.",
    "expected": {
     "text": "matrix((0, 0, 0, 0, 0, 0), (0, 0, 0, 0, 0, 0), (0, 0, 0, 0, 0, 0), (0, 0, 0, 0, 0, 0), (0, 0, 0, 0, 0, 0), (0, 0, 0, 0, 0, 0))"
    },
@@ -557,7 +557,7 @@
     "language": "rust",
     "function": "matrix_spaces::cofactor_matrix_b"
    },
-   "translation": "B.cofactor_matrix() is the matrix of cofactors; Cedar's cofactor_matrix returns it with expanded entries (the transposed adjugate). The matrix is built in setup, as the original builds it at import time.",
+   "translation": "B.cofactor_matrix() is the matrix of cofactors; Verin's cofactor_matrix returns it with expanded entries (the transposed adjugate). The matrix is built in setup, as the original builds it at import time.",
    "expected": {
     "text": "matrix((0, 0, 0, 0, 0, 0), (0, 0, 0, 0, 0, 0), (0, 0, 0, 0, 0, 0), (0, 0, 0, 0, 0, 0), (0, 0, 0, 0, 0, 0), (0, 0, 0, 0, 0, 0))"
    },
@@ -588,7 +588,7 @@
     "language": "rust",
     "function": "matrix_spaces::cofactor_matrix_c"
    },
-   "translation": "C.cofactor_matrix() is the matrix of cofactors; Cedar's cofactor_matrix returns it with expanded entries (the transposed adjugate). The matrix is built in setup, as the original builds it at import time.",
+   "translation": "C.cofactor_matrix() is the matrix of cofactors; Verin's cofactor_matrix returns it with expanded entries (the transposed adjugate). The matrix is built in setup, as the original builds it at import time.",
    "expected": {
     "text": "matrix((0, 0, 0, 0, 0, 0), (0, 0, 0, 0, 0, 0), (0, 0, 0, 0, 0, 0), (0, 0, 0, 0, 0, 0), (0, 0, 0, 0, 0, 0), (0, 0, 0, 0, 0, 0))"
    },
@@ -619,7 +619,7 @@
     "language": "rust",
     "function": "matrix_spaces::cofactor_matrix_d"
    },
-   "translation": "D.cofactor_matrix() is the matrix of cofactors; Cedar's cofactor_matrix returns it with expanded entries (the transposed adjugate). The matrix is built in setup, as the original builds it at import time.",
+   "translation": "D.cofactor_matrix() is the matrix of cofactors; Verin's cofactor_matrix returns it with expanded entries (the transposed adjugate). The matrix is built in setup, as the original builds it at import time.",
    "expected": {
     "fnv1a64": "5549f20d8d01181e",
     "length": 69343,
@@ -652,7 +652,7 @@
     "language": "rust",
     "function": "matrix_spaces::is_nilpotent_a"
    },
-   "translation": "A.is_nilpotent() is a bool (SymPy answers False when the characteristic polynomial is not identically x**6); Cedar's is_nilpotent returns the condition, true or false for numbers and otherwise the vanishing of the characteristic coefficients. The matrix is built in setup, as the original builds it at import time.",
+   "translation": "A.is_nilpotent() is a bool (SymPy answers False when the characteristic polynomial is not identically x**6); Verin's is_nilpotent returns the condition, true or false for numbers and otherwise the vanishing of the characteristic coefficients. The matrix is built in setup, as the original builds it at import time.",
    "expected": {
     "text": "false"
    },
@@ -683,7 +683,7 @@
     "language": "rust",
     "function": "matrix_spaces::is_nilpotent_b"
    },
-   "translation": "B.is_nilpotent() is a bool (SymPy answers False when the characteristic polynomial is not identically x**6); Cedar's is_nilpotent returns the condition, true or false for numbers and otherwise the vanishing of the characteristic coefficients. The matrix is built in setup, as the original builds it at import time.",
+   "translation": "B.is_nilpotent() is a bool (SymPy answers False when the characteristic polynomial is not identically x**6); Verin's is_nilpotent returns the condition, true or false for numbers and otherwise the vanishing of the characteristic coefficients. The matrix is built in setup, as the original builds it at import time.",
    "expected": {
     "text": "false"
    },
@@ -714,7 +714,7 @@
     "language": "rust",
     "function": "matrix_spaces::is_nilpotent_c"
    },
-   "translation": "C.is_nilpotent() is a bool (SymPy answers False when the characteristic polynomial is not identically x**6); Cedar's is_nilpotent returns the condition, true or false for numbers and otherwise the vanishing of the characteristic coefficients. The matrix is built in setup, as the original builds it at import time.",
+   "translation": "C.is_nilpotent() is a bool (SymPy answers False when the characteristic polynomial is not identically x**6); Verin's is_nilpotent returns the condition, true or false for numbers and otherwise the vanishing of the characteristic coefficients. The matrix is built in setup, as the original builds it at import time.",
    "expected": {
     "text": "false"
    },
@@ -745,7 +745,7 @@
     "language": "rust",
     "function": "matrix_spaces::is_nilpotent_d"
    },
-   "translation": "D.is_nilpotent() is a bool (SymPy answers False when the characteristic polynomial is not identically x**6); Cedar's is_nilpotent returns the condition, true or false for numbers and otherwise the vanishing of the characteristic coefficients. The matrix is built in setup, as the original builds it at import time.",
+   "translation": "D.is_nilpotent() is a bool (SymPy answers False when the characteristic polynomial is not identically x**6); Verin's is_nilpotent returns the condition, true or false for numbers and otherwise the vanishing of the characteristic coefficients. The matrix is built in setup, as the original builds it at import time.",
    "expected": {
     "fnv1a64": "2d3a77e556fbaf34",
     "length": 6926,

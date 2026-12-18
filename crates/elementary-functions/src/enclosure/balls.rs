@@ -1,6 +1,6 @@
 //! Small helpers on balls shared by the enclosures.
 
-use cedar_arithmetic::{Ball, Dyadic};
+use verin_arithmetic::{Ball, Dyadic};
 
 use super::fixed::Result;
 

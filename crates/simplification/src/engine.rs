@@ -6,7 +6,7 @@
 
 use std::time::Duration;
 
-use cedar_kernel::{
+use verin_kernel::{
     BuiltinFunction, Ctx, Error, ErrorKind, Expr, FactBits, IdMap, Integer, NodeView, Value,
 };
 
@@ -458,7 +458,7 @@ impl Engine<'_, '_, '_> {
 /// Parts whose arguments are values to simplify: not `hold`, binders,
 /// tuples, piecewise values (their branches keep their own conditions),
 /// rules, or placeholders.
-fn enters(ctx: &Ctx<'_>, function: cedar_kernel::FunctionId) -> bool {
+fn enters(ctx: &Ctx<'_>, function: verin_kernel::FunctionId) -> bool {
     let excluded = [
         BuiltinFunction::Hold,
         BuiltinFunction::ForAll,
@@ -492,7 +492,7 @@ fn checked_proposal(
     }) else {
         return Ok(None);
     };
-    use cedar_kernel::EvidenceLevel as E;
+    use verin_kernel::EvidenceLevel as E;
     let ctx = tools.ctx;
     let Some(operation) = ctx.operation("simplify") else {
         return Ok(None);

@@ -1,7 +1,7 @@
 //! Ring operations: the Aeneas-targeted core.
 
-use cedar_arithmetic::Integer;
-use cedar_execution::{Interrupt, Run};
+use verin_arithmetic::Integer;
+use verin_execution::{Interrupt, Run};
 
 use super::rows::add_scaled_row;
 use super::{IntegerPolynomial, kronecker, normalized_length};

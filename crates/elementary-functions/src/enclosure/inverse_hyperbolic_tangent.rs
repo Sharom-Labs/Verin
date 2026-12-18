@@ -14,9 +14,9 @@
 //! `Im = (arg(1 + z) - arg(1 - z)) / 2`, with `Im(1 ± z) = ±y` exactly, so
 //! the box decides the side of each logarithm's cut exactly.
 
-use cedar_arithmetic::{ArithmeticError, Ball, Dyadic};
-use cedar_execution::Run;
-use cedar_kernel::Error;
+use verin_arithmetic::{ArithmeticError, Ball, Dyadic};
+use verin_execution::Run;
+use verin_kernel::Error;
 
 use super::balls::{GUARD, exact, one, relative_bits, scale};
 use super::complex::Complex;

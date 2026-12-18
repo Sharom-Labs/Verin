@@ -3,7 +3,7 @@
 //! build them in `setup`); the measured region is the differentiation and
 //! the assembly of the result matrix.
 
-use cedar::*;
+use verin::*;
 
 use super::text;
 use crate::session::Session;

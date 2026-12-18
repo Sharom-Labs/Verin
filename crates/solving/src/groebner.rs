@@ -13,7 +13,7 @@
 //! - Positive-dimensional (infinitely many complex solutions, and the
 //!   system is not linear): unsolved.
 
-use cedar_kernel::{Error, Expr, Value};
+use verin_kernel::{Error, Expr, Value};
 
 use crate::build::{self, mentions};
 use crate::operation::Solver;
@@ -147,7 +147,7 @@ fn triangular(
 /// unknown, `αᵢ` rational), the values `xᵢ = -rᵢ/αᵢ` as polynomials in
 /// the last unknown, in the unknowns' order.
 fn shape(
-    ctx: &cedar_kernel::Ctx<'_>,
+    ctx: &verin_kernel::Ctx<'_>,
     rest: &[Expr],
     others: &[Expr],
     last: Expr,

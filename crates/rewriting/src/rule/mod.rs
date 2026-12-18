@@ -3,7 +3,7 @@
 mod canonical;
 mod equation;
 
-use cedar_kernel::{BuiltinFunction, Ctx, Error, ErrorKind, Expr, IdHasher, IdMap, NodeView};
+use verin_kernel::{BuiltinFunction, Ctx, Error, ErrorKind, Expr, IdHasher, IdMap, NodeView};
 
 pub use equation::as_equation;
 

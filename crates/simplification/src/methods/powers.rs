@@ -1,6 +1,6 @@
 //! `powers.combine` and `powers.denest`, each only where it is valid.
 
-use cedar_kernel::{BuiltinFunction, Error, Expr, NodeView};
+use verin_kernel::{BuiltinFunction, Error, Expr, NodeView};
 
 use super::Tools;
 use crate::rewrite::{
@@ -42,7 +42,7 @@ pub(crate) fn combine(
         rest.push(ctx.construct_builtin(BuiltinFunction::Exp, &[exponent])?);
         candidates.push(Rewrite::new(
             product(ctx, &rest)?,
-            &["Cedar.Rules.simplifyExpAdd"],
+            &["Verin.Rules.simplifyExpAdd"],
         ));
     }
     // A common exponent over nonnegative real bases.
@@ -80,7 +80,7 @@ pub(crate) fn combine(
             candidates.push(
                 Rewrite::new(
                     product(ctx, &others)?,
-                    &["Cedar.Rules.simplifyMultiplyPower"],
+                    &["Verin.Rules.simplifyMultiplyPower"],
                 )
                 .with_conditions(conditions),
             );
@@ -119,7 +119,7 @@ pub(crate) fn denest(
         candidates.push(
             Rewrite::new(
                 ctx.power(x, ctx.multiply(a, b)?)?,
-                &["Cedar.Rules.simplifyPowerPower"],
+                &["Verin.Rules.simplifyPowerPower"],
             )
             .with_conditions(vec![condition]),
         );
@@ -128,7 +128,7 @@ pub(crate) fn denest(
         let magnitude = ctx.construct_builtin(BuiltinFunction::Magnitude, &[x])?;
         candidates.push(Rewrite::new(
             magnitude,
-            &["Cedar.Rules.simplifySquareRootSquare"],
+            &["Verin.Rules.simplifySquareRootSquare"],
         ));
     }
     tools.best(node, candidates)

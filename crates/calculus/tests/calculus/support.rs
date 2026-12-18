@@ -4,7 +4,7 @@ use crate::engine::*;
 
 /// Runs `body` in a fresh, measured workspace on the process registry.
 pub fn with_ctx<R>(body: impl FnOnce(&Ctx<'_>) -> Result<R, Error>) -> R {
-    let test = cedar_test_support::start();
+    let test = verin_test_support::start();
     let workspace = Workspace::new(crate::engine::registry());
     test.track_engine_memory(workspace.engine_memory());
     let run = Run::unlimited();

@@ -2,7 +2,7 @@
 
 As built on the `simplify` branch, 2026-12-17 (first checkpoint). The
 approved parts come from the symrs pages (`simplify-expand.md`, `limits.md`
-on budgets, `holes.md`, `methods/simplify-all.md`) and Cedar's decisions
+on budgets, `holes.md`, `methods/simplify-all.md`) and Verin's decisions
 (guards keep lost definedness, partial results live in values, `method=`
 says how). Everything marked **proposed** is listed in
 [open questions](open-questions.md#simplify-2026-12-17).
@@ -31,7 +31,7 @@ Rust `ctx.simplify(e, SimplifyOptions { .. })`, C and Python generated).
   integer or rational value); in Rust use `Budget::Work`, `Budget::Time`,
   or `Budget::Both`.
 - Plain `simplify` returns only the expression, as approved. The steps and
-  "did the budget run out" are in `cedar_simplification::simplify_with_report`
+  "did the budget run out" are in `verin_simplification::simplify_with_report`
   (Rust), and recording gives the certificate (below). A Python
   `simplify.report()` is not built.
 
@@ -43,7 +43,7 @@ looks at one part and may propose a rewrite with the theorems it cites and
 the side conditions the facts proved. Later algorithms plug in by adding a
 module and a line.
 
-| Name | Status | What it does | Lean theorems (`Cedar.Rules.`) |
+| Name | Status | What it does | Lean theorems (`Verin.Rules.`) |
 |---|---|---|---|
 | `trig.matching` | approved name | `sin² = 1 − cos²` and the reverse (any even power, multiplied out), the same for `sinh`/`cosh`, power reduction `sin², cos² → cos 2u`, `sin·cos → sin(2u)/2` (also hyperbolic), `sin·cos⁻¹ → tan` | `simplifySinSquare`, `simplifyCosSquare`, `simplifySinSquareHalf`, `simplifyCosSquareHalf`, `simplifySinhSquare`, `simplifyCoshSquare`, `simplifySinCos`, `simplifySinhCosh`, `simplifyTan` |
 | `trig.fu` | approved name; first rule subset | Circular square reduction and double angles, angle-sum and angle-difference contraction (TR10i), and sine triple-angle contraction. Does not transform hyperbolic functions. | Euler-coordinate checking for affine angles |
@@ -53,7 +53,7 @@ module and a line.
 | `rational` | approved name | rational normalization of a whole arithmetic tree: `cancel` where it divides (holes kept as guards), `factor` for a sum without division | none (ring identities) |
 | `terms` | **proposed** | collect terms sharing a factor: `a·x + b·x + c → c + x·(a + b)` | none (ring identity) |
 
-All theorems are in `lean/Cedar/Rules/Simplification.lean`, proved against
+All theorems are in `lean/Verin/Rules/Simplification.lean`, proved against
 Mathlib (the file compiles; it was checked with Lean v4.36.0 and the
 project's Mathlib). Not built yet from the approved list: the remaining Fu chains,
 `radicals.*`, `gamma.*`, `bessel`, `kronecker`, `piecewise`, `components`,
@@ -78,7 +78,7 @@ Examples (`crates/simplification/tests/simplification/methods.rs`):
 A rewrite fires only where its conditions are proved from facts (declared
 domains, or `.assume`); a missing fact means the part is left alone, never
 rewritten with a guessed branch. A rewrite that would define the result at
-more points carries the lost definedness as a guard (Cedar's holes:
+more points carries the lost definedness as a guard (Verin's holes:
 `x + 1  (x ≠ 1)`), so the result equals the input wherever the input is
 defined and is undefined exactly where the input is. The input's own guards
 are kept on the result. Conditions are never added to restrict where a
@@ -87,11 +87,11 @@ defined).
 
 ## The size measure
 
-"Simpler" is Cedar's operation count per occurrence (`operation_count`,
+"Simpler" is Verin's operation count per occurrence (`operation_count`,
 see [rewriting](rewriting.md)): a guarded value counts its value only. A
 rewrite is kept only when it makes this whole number strictly smaller, so
 the passes stop. This is the approved measure minus the haversine weights
-(Cedar has no haversine family yet); `cost=` is not built.
+(Verin has no haversine family yet); `cost=` is not built.
 
 ## Strategies and the budget
 
@@ -127,7 +127,7 @@ by construction) gives the result.
 
 | Level | How |
 |---|---|
-| `cedar_proved` | Both sides read as the same rational function with the same domain: ordinary rational normalization and collecting, or the Euler-coordinate check below. A trig/exp rewrite-chain check also requires exact evidence for the recorded steps. |
+| `verin_proved` | Both sides read as the same rational function with the same domain: ordinary rational normalization and collecting, or the Euler-coordinate check below. A trig/exp rewrite-chain check also requires exact evidence for the recorded steps. |
 | `numerically_checked` | Each step and the claim at sample points when the exact checks decline (for example, log steps). |
 | `lean_certified` | Lean replays the cited rules, checks equality of domains, and checks equality of values there. In particular `log x` needs `x ≠ 0` and `tan x` needs `cos x ≠ 0`. |
 

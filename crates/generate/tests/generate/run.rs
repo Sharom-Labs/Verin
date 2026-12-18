@@ -1,6 +1,6 @@
 use std::process::Command;
 
-use cedar_generate::run;
+use verin_generate::run;
 
 use crate::support::*;
 
@@ -11,7 +11,7 @@ fn arguments(list: &[&str]) -> Vec<String> {
 #[test]
 fn invalid_declarations_fail_without_writing() {
     let root = TemporaryRoot::new();
-    let broken = cedar_declarations::Operation {
+    let broken = verin_declarations::Operation {
         documentation: "",
         ..EXTRA
     };
@@ -37,7 +37,7 @@ fn unknown_arguments_are_usage_errors() {
 #[ignore = "slow: runs the binary"]
 fn end_to_end_the_binary_writes_then_checks_clean() {
     let root = TemporaryRoot::new();
-    let binary = env!("CARGO_BIN_EXE_cedar-generate");
+    let binary = env!("CARGO_BIN_EXE_verin-generate");
     let status = |extra: &[&str]| {
         Command::new(binary)
             .args(extra)

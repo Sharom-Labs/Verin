@@ -110,7 +110,7 @@
         "language": "rust",
         "function": "printing::binomial_text_10"
       },
-      "translation": "Setup builds the expanded sum term by term from binomial coefficients (Cedar's expand is not on main); the measured region, printing that sum, is the original's.",
+      "translation": "Setup builds the expanded sum term by term from binomial coefficients (Verin's expand is not on main); the measured region, printing that sum, is the original's.",
       "expected": {
         "text": "10·x·y⁹ + 10·y·x⁹ + 45·x²·y⁸ + 45·x⁸·y² + 120·x³·y⁷ + 120·x⁷·y³ + 210·x⁴·y⁶ + 210·x⁶·y⁴ + 252·x⁵·y⁵ + x¹⁰ + y¹⁰"
       },
@@ -141,7 +141,7 @@
         "language": "rust",
         "function": "printing::binomial_text_50"
       },
-      "translation": "Setup builds the expanded sum term by term from binomial coefficients (Cedar's expand is not on main); the measured region, printing that sum, is the original's.",
+      "translation": "Setup builds the expanded sum term by term from binomial coefficients (Verin's expand is not on main); the measured region, printing that sum, is the original's.",
       "expected": {
         "fnv1a64": "287baa83ce397d57",
         "length": 1425,
@@ -174,7 +174,7 @@
         "language": "rust",
         "function": "printing::binomial_text_500"
       },
-      "translation": "Setup builds the expanded sum term by term from binomial coefficients (Cedar's expand is not on main); the measured region, printing that sum, is the original's.",
+      "translation": "Setup builds the expanded sum term by term from binomial coefficients (Verin's expand is not on main); the measured region, printing that sum, is the original's.",
       "expected": {
         "fnv1a64": "e5479cfa10587925",
         "length": 65526,
@@ -301,7 +301,7 @@
         "language": "rust",
         "function": "printing::binomial_latex_10"
       },
-      "translation": "Setup builds the expanded sum term by term from binomial coefficients (Cedar's expand is not on main); the measured region, printing that sum, is the original's.",
+      "translation": "Setup builds the expanded sum term by term from binomial coefficients (Verin's expand is not on main); the measured region, printing that sum, is the original's.",
       "expected": {
         "text": "10 x y^{9} + 10 y x^{9} + 45 x^{2} y^{8} + 45 x^{8} y^{2} + 120 x^{3} y^{7} + 120 x^{7} y^{3} + 210 x^{4} y^{6} + 210 x^{6} y^{4} + 252 x^{5} y^{5} + x^{10} + y^{10}"
       },
@@ -332,7 +332,7 @@
         "language": "rust",
         "function": "printing::binomial_latex_50"
       },
-      "translation": "Setup builds the expanded sum term by term from binomial coefficients (Cedar's expand is not on main); the measured region, printing that sum, is the original's.",
+      "translation": "Setup builds the expanded sum term by term from binomial coefficients (Verin's expand is not on main); the measured region, printing that sum, is the original's.",
       "expected": {
         "fnv1a64": "308d0ee21eb2a03f",
         "length": 1349,
@@ -365,7 +365,7 @@
         "language": "rust",
         "function": "printing::binomial_latex_500"
       },
-      "translation": "Setup builds the expanded sum term by term from binomial coefficients (Cedar's expand is not on main); the measured region, printing that sum, is the original's.",
+      "translation": "Setup builds the expanded sum term by term from binomial coefficients (Verin's expand is not on main); the measured region, printing that sum, is the original's.",
       "expected": {
         "fnv1a64": "9917f1ffbb51f6a5",
         "length": 63156,
@@ -398,7 +398,7 @@
         "language": "rust",
         "function": "printing::matrix_text_10"
       },
-      "translation": "str(Matrix(10, 10, lambda i, j: x**(i + j))) is to_text in the one-line form (Cedar prints matrix((1, x, ...), ...) where SymPy prints Matrix([[1, x, ...], ...])). The matrix is built in setup.",
+      "translation": "str(Matrix(10, 10, lambda i, j: x**(i + j))) is to_text in the one-line form (Verin prints matrix((1, x, ...), ...) where SymPy prints Matrix([[1, x, ...], ...])). The matrix is built in setup.",
       "expected": {
         "fnv1a64": "83b81c416dce6072",
         "length": 679,
@@ -431,7 +431,7 @@
         "language": "rust",
         "function": "printing::matrix_latex_10"
       },
-      "translation": "latex(Matrix(10, 10, lambda i, j: x**(i + j))) is to_text in the LaTeX form; SymPy writes \\left[\\begin{matrix} ... \\end{matrix}\\right] (square brackets), Cedar \\begin{pmatrix} ... \\end{pmatrix} (parentheses, matching its one-line form). The matrix is built in setup.",
+      "translation": "latex(Matrix(10, 10, lambda i, j: x**(i + j))) is to_text in the LaTeX form; SymPy writes \\left[\\begin{matrix} ... \\end{matrix}\\right] (square brackets), Verin \\begin{pmatrix} ... \\end{pmatrix} (parentheses, matching its one-line form). The matrix is built in setup.",
       "expected": {
         "fnv1a64": "6d28c71ce12413b9",
         "length": 869,
@@ -464,7 +464,7 @@
         "language": "rust",
         "function": "printing::matrix_text_20"
       },
-      "translation": "str(Matrix(20, 20, lambda i, j: x**(i + j))) is to_text in the one-line form (Cedar prints matrix((1, x, ...), ...) where SymPy prints Matrix([[1, x, ...], ...])). The matrix is built in setup.",
+      "translation": "str(Matrix(20, 20, lambda i, j: x**(i + j))) is to_text in the one-line form (Verin prints matrix((1, x, ...), ...) where SymPy prints Matrix([[1, x, ...], ...])). The matrix is built in setup.",
       "expected": {
         "fnv1a64": "e38e1fbdfea2366d",
         "length": 3009,
@@ -497,7 +497,7 @@
         "language": "rust",
         "function": "printing::matrix_latex_20"
       },
-      "translation": "latex(Matrix(20, 20, lambda i, j: x**(i + j))) is to_text in the LaTeX form; SymPy writes \\left[\\begin{matrix} ... \\end{matrix}\\right] (square brackets), Cedar \\begin{pmatrix} ... \\end{pmatrix} (parentheses, matching its one-line form). The matrix is built in setup.",
+      "translation": "latex(Matrix(20, 20, lambda i, j: x**(i + j))) is to_text in the LaTeX form; SymPy writes \\left[\\begin{matrix} ... \\end{matrix}\\right] (square brackets), Verin \\begin{pmatrix} ... \\end{pmatrix} (parentheses, matching its one-line form). The matrix is built in setup.",
       "expected": {
         "fnv1a64": "172e0ef0c8557c54",
         "length": 3579,
@@ -530,7 +530,7 @@
         "language": "rust",
         "function": "printing::matrix_text_30"
       },
-      "translation": "str(Matrix(30, 30, lambda i, j: x**(i + j))) is to_text in the one-line form (Cedar prints matrix((1, x, ...), ...) where SymPy prints Matrix([[1, x, ...], ...])). The matrix is built in setup.",
+      "translation": "str(Matrix(30, 30, lambda i, j: x**(i + j))) is to_text in the one-line form (Verin prints matrix((1, x, ...), ...) where SymPy prints Matrix([[1, x, ...], ...])). The matrix is built in setup.",
       "expected": {
         "fnv1a64": "9e32abc6cf88ec96",
         "length": 7069,
@@ -563,7 +563,7 @@
         "language": "rust",
         "function": "printing::matrix_latex_30"
       },
-      "translation": "latex(Matrix(30, 30, lambda i, j: x**(i + j))) is to_text in the LaTeX form; SymPy writes \\left[\\begin{matrix} ... \\end{matrix}\\right] (square brackets), Cedar \\begin{pmatrix} ... \\end{pmatrix} (parentheses, matching its one-line form). The matrix is built in setup.",
+      "translation": "latex(Matrix(30, 30, lambda i, j: x**(i + j))) is to_text in the LaTeX form; SymPy writes \\left[\\begin{matrix} ... \\end{matrix}\\right] (square brackets), Verin \\begin{pmatrix} ... \\end{pmatrix} (parentheses, matching its one-line form). The matrix is built in setup.",
       "expected": {
         "fnv1a64": "89da03a5b555c75d",
         "length": 8089,
@@ -596,7 +596,7 @@
         "language": "rust",
         "function": "printing::nested_arctan2_text_2"
       },
-      "translation": "Setup builds atan2(e, e) n times from x, as the original; Cedar's name for atan2 is arctan2 (same argument order, y first), so the printed name differs from SymPy's. The measured region, printing, is the original's.",
+      "translation": "Setup builds atan2(e, e) n times from x, as the original; Verin's name for atan2 is arctan2 (same argument order, y first), so the printed name differs from SymPy's. The measured region, printing, is the original's.",
       "expected": {
         "text": "arctan2(arctan2(x, x), arctan2(x, x))"
       },
@@ -627,7 +627,7 @@
         "language": "rust",
         "function": "printing::nested_arctan2_text_5"
       },
-      "translation": "Setup builds atan2(e, e) n times from x, as the original; Cedar's name for atan2 is arctan2 (same argument order, y first), so the printed name differs from SymPy's. The measured region, printing, is the original's.",
+      "translation": "Setup builds atan2(e, e) n times from x, as the original; Verin's name for atan2 is arctan2 (same argument order, y first), so the printed name differs from SymPy's. The measured region, printing, is the original's.",
       "expected": {
         "fnv1a64": "e08b2f21fc5924b3",
         "length": 373,
@@ -660,7 +660,7 @@
         "language": "rust",
         "function": "printing::nested_arctan2_text_10"
       },
-      "translation": "Setup builds atan2(e, e) n times from x, as the original; Cedar's name for atan2 is arctan2 (same argument order, y first), so the printed name differs from SymPy's. The measured region, printing, is the original's.",
+      "translation": "Setup builds atan2(e, e) n times from x, as the original; Verin's name for atan2 is arctan2 (same argument order, y first), so the printed name differs from SymPy's. The measured region, printing, is the original's.",
       "expected": {
         "fnv1a64": "2466f172e3306213",
         "length": 12277,
@@ -693,7 +693,7 @@
         "language": "rust",
         "function": "printing::nested_arctan2_latex_2"
       },
-      "translation": "Setup builds atan2(e, e) n times from x, as the original; Cedar's name for atan2 is arctan2 (same argument order, y first), so the printed name differs from SymPy's. The measured region, printing, is the original's.",
+      "translation": "Setup builds atan2(e, e) n times from x, as the original; Verin's name for atan2 is arctan2 (same argument order, y first), so the printed name differs from SymPy's. The measured region, printing, is the original's.",
       "expected": {
         "text": "\\operatorname{arctan2}\\left(\\operatorname{arctan2}\\left(x, x\\right), \\operatorname{arctan2}\\left(x, x\\right)\\right)"
       },
@@ -724,7 +724,7 @@
         "language": "rust",
         "function": "printing::nested_arctan2_latex_5"
       },
-      "translation": "Setup builds atan2(e, e) n times from x, as the original; Cedar's name for atan2 is arctan2 (same argument order, y first), so the printed name differs from SymPy's. The measured region, printing, is the original's.",
+      "translation": "Setup builds atan2(e, e) n times from x, as the original; Verin's name for atan2 is arctan2 (same argument order, y first), so the printed name differs from SymPy's. The measured region, printing, is the original's.",
       "expected": {
         "fnv1a64": "5296f1e5f17f7b49",
         "length": 1179,
@@ -757,7 +757,7 @@
         "language": "rust",
         "function": "printing::nested_arctan2_latex_10"
       },
-      "translation": "Setup builds atan2(e, e) n times from x, as the original; Cedar's name for atan2 is arctan2 (same argument order, y first), so the printed name differs from SymPy's. The measured region, printing, is the original's.",
+      "translation": "Setup builds atan2(e, e) n times from x, as the original; Verin's name for atan2 is arctan2 (same argument order, y first), so the printed name differs from SymPy's. The measured region, printing, is the original's.",
       "expected": {
         "fnv1a64": "6f8daf631e66bf29",
         "length": 38875,

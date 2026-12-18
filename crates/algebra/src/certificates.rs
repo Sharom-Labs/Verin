@@ -1,8 +1,8 @@
 //! Certificates for results, recorded as steps while recording is on.
-//! Their kinds and formats are `cedar-checking`'s (see its
+//! Their kinds and formats are `verin-checking`'s (see its
 //! `check_certificate`); nothing here runs when recording is off.
 
-use cedar_kernel::{BuiltinFunction, Certificate, Ctx, Error, Expr, RuleTheorem, Step, Value};
+use verin_kernel::{BuiltinFunction, Certificate, Ctx, Error, Expr, RuleTheorem, Step, Value};
 
 /// Records `operation(inputs) = output` with a certificate of `kind`
 /// stating `claim` (default: `inputs[0] = output`) with `payload`.
@@ -52,13 +52,13 @@ pub(crate) fn record_step(
     // The dimension operation cites the basis subclaim, not a dimension theorem.
     let rules: &[&str] = match kind {
         "groebner_basis" if payload.len() == 6 => &[
-            "Cedar.Rules.buchbergerCriterion",
-            "Cedar.Rules.groebnerBasisCertificate",
+            "Verin.Rules.buchbergerCriterion",
+            "Verin.Rules.groebnerBasisCertificate",
         ],
         "ideal_membership" => &[
-            "Cedar.Rules.buchbergerCriterion",
-            "Cedar.Rules.groebnerBasisCertificate",
-            "Cedar.Rules.idealMembershipCertificate",
+            "Verin.Rules.buchbergerCriterion",
+            "Verin.Rules.groebnerBasisCertificate",
+            "Verin.Rules.idealMembershipCertificate",
         ],
         _ => &[],
     };

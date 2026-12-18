@@ -54,7 +54,7 @@ pub(crate) fn refuted(result: Result<EvidenceLevel, Error>) -> bool {
 fn computed_derivatives_check() {
     with_ctx(|ctx| {
         for (input, order, expected) in [
-            ("x**3*y + 1/(x + y)", 1, EvidenceLevel::CedarProved),
+            ("x**3*y + 1/(x + y)", 1, EvidenceLevel::VerinProved),
             ("x**3*y + 1/(x + y)", 2, EvidenceLevel::NumericallyChecked),
             ("(x**2 + 1)**(1/2)", 1, EvidenceLevel::NumericallyChecked),
         ] {
@@ -73,7 +73,7 @@ fn elementary_derivatives_check_with_boxes() {
     with_ctx(|ctx| {
         assert_eq!(
             check_derivative(ctx, "sin(x)", "x", 1, "cos(x)")?,
-            EvidenceLevel::CedarProved
+            EvidenceLevel::VerinProved
         );
         assert_eq!(
             check_derivative(ctx, "exp(x)*x", "x", 2, "exp(x)*x + 2*exp(x)")?,
@@ -87,7 +87,7 @@ fn proved_first(source: &str, answer: &str) {
     with_ctx(|ctx| {
         assert_eq!(
             check_derivative(ctx, source, "x", 1, answer)?,
-            EvidenceLevel::CedarProved,
+            EvidenceLevel::VerinProved,
             "{source}"
         );
         Ok(())
@@ -127,7 +127,7 @@ fn positive_facts_discharge_a_log_slit() {
         declare(ctx, &[("t", "PositiveReals")]);
         assert_eq!(
             check_derivative(ctx, "t*log(t)", "t", 1, "1 + log(t)")?,
-            EvidenceLevel::CedarProved
+            EvidenceLevel::VerinProved
         );
         Ok(())
     });
@@ -191,21 +191,21 @@ fn guarded_results_check_where_defined() {
 fn recorded_certificates_check() {
     with_ctx(|ctx| {
         let f = matrix(ctx, &[&["x*sin(y)"], &["x**2 + y"]]);
-        let (result, recording) = cedar_checking::record(ctx, |ctx| jacobian(ctx, f, &["x", "y"]));
+        let (result, recording) = verin_checking::record(ctx, |ctx| jacobian(ctx, f, &["x", "y"]));
         result?;
         let e = parse(ctx, "exp(x**2)");
-        let (result, second) = cedar_checking::record(ctx, |ctx| derivative_of(ctx, e, "x", 2));
+        let (result, second) = verin_checking::record(ctx, |ctx| derivative_of(ctx, e, "x", 2));
         result?;
         let steps = [recording.steps(), second.steps()].concat();
         let mut checked = 0;
         for step in steps {
-            if let cedar_checking::RecordedStep::Operation(step) = step
+            if let verin_checking::RecordedStep::Operation(step) = step
                 && let Some(certificate) = &step.certificate
             {
-                let level = cedar_checking::check_certificate(ctx, certificate)?;
+                let level = verin_checking::check_certificate(ctx, certificate)?;
                 let expected =
                     if Some(certificate.kind) == ctx.registry().certificate_kind("jacobian") {
-                        EvidenceLevel::CedarProved
+                        EvidenceLevel::VerinProved
                     } else {
                         EvidenceLevel::NumericallyChecked
                     };
@@ -231,7 +231,7 @@ fn a_wrong_jacobian_entry_is_refuted() {
         let right = matrix(ctx, &[&["y", "x"], &["1", "1"]]);
         assert_eq!(
             checkers[0](ctx, &inputs, &Value::Expr(right))?,
-            EvidenceLevel::CedarProved
+            EvidenceLevel::VerinProved
         );
         let wrong = matrix(ctx, &[&["y", "y"], &["1", "1"]]);
         assert!(refuted(checkers[0](ctx, &inputs, &Value::Expr(wrong))));
@@ -243,10 +243,10 @@ fn a_wrong_jacobian_entry_is_refuted() {
 fn certificates_cite_the_rules_used_across_terms_and_columns() {
     with_ctx(|ctx| {
         let f = parse(ctx, "sin(x)*x**x + arcsin(x)");
-        let (value, derivative) = cedar_checking::record(ctx, |ctx| derivative_of(ctx, f, "x", 1));
+        let (value, derivative) = verin_checking::record(ctx, |ctx| derivative_of(ctx, f, "x", 1));
         value?;
         let vector = matrix(ctx, &[&["exp(x)", "tanh(y)"]]);
-        let (value, jac) = cedar_checking::record(ctx, |ctx| jacobian(ctx, vector, &["x", "y"]));
+        let (value, jac) = verin_checking::record(ctx, |ctx| jacobian(ctx, vector, &["x", "y"]));
         value?;
         for (steps, rules) in [
             (
@@ -258,15 +258,15 @@ fn certificates_cite_the_rules_used_across_terms_and_columns() {
             let certificate = steps
                 .iter()
                 .find_map(|step| match step {
-                    cedar_checking::RecordedStep::Operation(op) => op.certificate.as_ref(),
+                    verin_checking::RecordedStep::Operation(op) => op.certificate.as_ref(),
                     _ => None,
                 })
                 .unwrap();
             for cite in &certificate.cites {
-                assert!(cedar_format::theorems::is_known_theorem(&cite.0));
+                assert!(verin_format::theorems::is_known_theorem(&cite.0));
             }
             for rule in rules {
-                let name = format!("Cedar.Rules.derivative{rule}");
+                let name = format!("Verin.Rules.derivative{rule}");
                 assert_eq!(
                     certificate.cites.iter().filter(|t| t.0 == name).count(),
                     1,
@@ -292,7 +292,7 @@ fn matrix_derivative_checks_every_entry_and_the_rectangular_shape() {
             Value::Integer(Integer::ONE),
         ];
         let level = |v| checker(ctx, &inputs, &Value::Expr(v));
-        assert_eq!(level(d)?, EvidenceLevel::CedarProved);
+        assert_eq!(level(d)?, EvidenceLevel::VerinProved);
         let wrong = matrix(ctx, &[&["y", "2*x", "1"], &["0", "3*x^2", "y"]]);
         assert!(refuted(level(wrong)));
         let transposed = matrix(ctx, &[&["y", "0"], &["2*x", "3*x^2"], &["1", "y^2"]]);
@@ -313,7 +313,7 @@ fn jacobian_uses_the_requested_column_order_for_a_row_vector() {
         let inputs = [Value::Expr(f), vars];
         let level = |v| checker(ctx, &inputs, &Value::Expr(v));
         let right = jacobian(ctx, f, &["y", "x"])?;
-        assert_eq!(level(right)?, EvidenceLevel::CedarProved);
+        assert_eq!(level(right)?, EvidenceLevel::VerinProved);
         let swapped = jacobian(ctx, f, &["x", "y"])?;
         assert!(refuted(level(swapped)));
         let short = matrix(ctx, &[&["x", "y"], &["1", "2*x"]]);

@@ -31,7 +31,7 @@ mod real;
 mod sturm;
 mod ties;
 
-use cedar_arithmetic::Rational;
+use verin_arithmetic::Rational;
 
 pub use order::{RootLocation, compare_roots};
 

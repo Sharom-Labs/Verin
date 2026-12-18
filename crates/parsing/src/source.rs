@@ -1,6 +1,6 @@
 //! The text being parsed, and errors that point into it.
 
-use cedar_kernel::{Error, ErrorKind};
+use verin_kernel::{Error, ErrorKind};
 
 pub(crate) struct Source {
     pub(crate) chars: Vec<char>,

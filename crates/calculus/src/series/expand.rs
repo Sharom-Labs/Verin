@@ -8,7 +8,7 @@
 //! is found when the result falls short, and the caller retries with
 //! padding (see [`super::series_of`]).
 
-use cedar_kernel::{BuiltinFunction, Ctx, Error, ErrorKind, Expr, FunctionId, IdMap, NodeView};
+use verin_kernel::{BuiltinFunction, Ctx, Error, ErrorKind, Expr, FunctionId, IdMap, NodeView};
 
 use super::coefficient::{Arithmetic, Coefficient};
 use super::point::{Place, Point, Side};
@@ -177,9 +177,9 @@ impl<'c, 'w> Expander<'c, 'w> {
             return self.expand(arguments[0], bound);
         }
         if is(BuiltinFunction::Sqrt) {
-            let half = Coefficient::Rational(cedar_kernel::Rational::new(
-                cedar_kernel::Integer::ONE,
-                cedar_kernel::Integer::from_i64(2),
+            let half = Coefficient::Rational(verin_kernel::Rational::new(
+                verin_kernel::Integer::ONE,
+                verin_kernel::Integer::from_i64(2),
                 self.ctx.run(),
             )?);
             let base = self.with_valuation(arguments[0], bound)?;
@@ -254,7 +254,7 @@ impl<'c, 'w> Expander<'c, 'w> {
     fn power(&mut self, base: Expr, exponent: Expr, bound: Bound) -> Result<Series, Error> {
         if self.mentions(exponent)? {
             // b^w = exp(w·log b).
-            self.cite("Cedar.Rules.seriesPowerAsExponential");
+            self.cite("Verin.Rules.seriesPowerAsExponential");
             let logarithm = self.logarithm_of(base, bound)?;
             let w = self.expand(exponent, bound)?;
             let product = Series::multiply(&self.arithmetic, &w, &logarithm)?;

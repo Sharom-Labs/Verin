@@ -1,7 +1,7 @@
 //! Placeholders: never workspace names, carrying their domain's facts.
 
-use cedar_kernel::*;
-use cedar_rewriting::{PatternVariableOptions, pattern_variable, pattern_variables};
+use verin_kernel::*;
+use verin_rewriting::{PatternVariableOptions, pattern_variable, pattern_variables};
 
 use crate::support::*;
 

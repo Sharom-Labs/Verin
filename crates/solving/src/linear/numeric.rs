@@ -2,7 +2,7 @@
 //! coefficients are all numbers: exact, with no case split, and skipping
 //! zero entries (sparse systems stay cheap).
 
-use cedar_kernel::{Ctx, Error, Integer, Rational};
+use verin_kernel::{Ctx, Error, Integer, Rational};
 
 /// A row's nonzero entries `(column, value)`, in column order.
 pub(super) type Sparse = Vec<(usize, Rational)>;

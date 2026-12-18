@@ -2,8 +2,8 @@
 //! the extracted sparse ring; no Euclidean or pseudodivision property of
 //! this search is required for the verdict.
 
-use cedar_kernel::{Ctx, Error};
-use cedar_polynomials::PolynomialError;
+use verin_kernel::{Ctx, Error};
+use verin_polynomials::PolynomialError;
 
 use super::arithmetic::Polynomial as Poly;
 use super::identity::CertificatePolynomials;

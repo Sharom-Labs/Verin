@@ -6,9 +6,9 @@ use std::hint::black_box;
 use std::sync::{Arc, OnceLock};
 use std::time::Instant;
 
-use cedar::{CancelToken, Clock, Ctx, EngineMemory, Error, Limits, Run, Settings, Workspace};
-use cedar_benchmark_harness::measurement::Sample;
-use cedar_test_counters::process_counters;
+use verin::{CancelToken, Clock, Ctx, EngineMemory, Error, Limits, Run, Settings, Workspace};
+use verin_benchmark_harness::measurement::Sample;
+use verin_test_counters::process_counters;
 
 /// The measuring side of a workload program.
 pub struct Session<'a, 'w> {
@@ -94,7 +94,7 @@ pub fn execute(program: Program) -> Result<Execution, String> {
 }
 
 pub fn execute_with_threads(program: Program, threads: usize) -> Result<Execution, String> {
-    let workspace = Workspace::new(cedar::registry());
+    let workspace = Workspace::new(verin::registry());
     let memory = workspace.engine_memory().clone();
     let run = Run::new(
         Limits::default(),

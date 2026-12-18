@@ -11,7 +11,7 @@
 //!
 //! Negative powers (rational functions) raise `NotPolynomial`.
 
-use cedar_kernel::{Ctx, Error, Expr, Rational, Value};
+use verin_kernel::{Ctx, Error, Expr, Rational, Value};
 
 use super::{split_guards, with_guards};
 use crate::convert::{Builder, Generators, Mode, read_primitive, to_expression, to_polynomial};
@@ -62,9 +62,9 @@ fn polynomial_gcd(
     let b = to_polynomial(ctx, &generators, right)?;
     let scaled = to_rational(ctx, &primitive_gcd)?
         .multiply(
-            &cedar_polynomials::MultivariateRationalPolynomial::constant(
+            &verin_polynomials::MultivariateRationalPolynomial::constant(
                 generators.count(),
-                cedar_polynomials::MonomialOrder::Lexicographic,
+                verin_polynomials::MonomialOrder::Lexicographic,
                 content,
             ),
             ctx.run(),

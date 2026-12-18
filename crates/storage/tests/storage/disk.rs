@@ -4,9 +4,9 @@
 use std::sync::Arc;
 use std::time::Duration;
 
-use cedar_execution::FakeClock;
-use cedar_kernel::*;
-use cedar_storage::{CacheConfig, DiskCache};
+use verin_execution::FakeClock;
+use verin_kernel::*;
+use verin_storage::{CacheConfig, DiskCache};
 
 use crate::support::*;
 

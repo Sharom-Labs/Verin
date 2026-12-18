@@ -1,4 +1,4 @@
-//! Contract tests for `cedar-test-runner`'s public pieces; modules mirror
+//! Contract tests for `verin-test-runner`'s public pieces; modules mirror
 //! `src/`. Classification and baselines are pure functions over recorded
 //! measurements, so fixtures here are plain numbers.
 

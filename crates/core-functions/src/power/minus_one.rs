@@ -2,14 +2,14 @@
 //! and towers over a reduced power of -1 multiply their exponents.
 
 use crate::{exact, facts};
-use cedar_arithmetic::{Integer, Rational};
-use cedar_kernel::{BuiltinFunction, Construction, Ctx, Error, Expr, NodeView, RuleOutcome};
+use verin_arithmetic::{Integer, Rational};
+use verin_kernel::{BuiltinFunction, Construction, Ctx, Error, Expr, NodeView, RuleOutcome};
 
 /// `(-1)^r` for a nonintegral rational `r = n + f`, `n = floor(r)`, `0 < f < 1`:
 /// the principal value is `exp(iπr)`, so `(-1)^r = (-1)^n (-1)^f`. The
 /// canonical form is `(-1)^f` for even `n` and `-(-1)^f` for odd `n`; `f`
 /// lies in `(0, 1)`, so `I = (-1)^(1/2)` and `-I = -(-1)^(1/2)`. Distinct
-/// canonical forms have distinct values (`Cedar.Rules.minusOneCanonical`).
+/// canonical forms have distinct values (`Verin.Rules.minusOneCanonical`).
 pub fn reduce(
     construction: &mut Construction<'_, '_>,
     base: Expr,
@@ -25,10 +25,10 @@ pub fn reduce(
     let fraction = Rational::new(remainder, number.denominator().clone(), ctx.run())?;
     let power = ctx.power(base, ctx.rational(fraction)?)?;
     Ok(RuleOutcome::Replace(if exact::even(ctx, &whole)? {
-        construction.cite("Cedar.Rules.evenShiftMinusOne");
+        construction.cite("Verin.Rules.evenShiftMinusOne");
         power
     } else {
-        construction.cite("Cedar.Rules.oddShiftMinusOne");
+        construction.cite("Verin.Rules.oddShiftMinusOne");
         ctx.multiply(base, power)?
     }))
 }
@@ -56,7 +56,7 @@ pub fn tower(
             if inner <= exact::integer(-1) || inner > exact::integer(1) {
                 return Ok(None);
             }
-            (inner, "Cedar.Rules.reducedMinusOneTower")
+            (inner, "Verin.Rules.reducedMinusOneTower")
         }
         NodeView::Call {
             function,
@@ -83,7 +83,7 @@ pub fn tower(
             }
             (
                 inner.subtract(&exact::integer(1), run)?,
-                "Cedar.Rules.negatedMinusOneTower",
+                "Verin.Rules.negatedMinusOneTower",
             )
         }
         _ => return Ok(None),

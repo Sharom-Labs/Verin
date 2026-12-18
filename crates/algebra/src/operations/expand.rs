@@ -8,7 +8,7 @@
 //! `x + 1  (x ≠ 0)`). A value containing an infinity, or a part that may
 //! be infinite (a symbol in `ExtendedReals`), is left as it is.
 
-use cedar_kernel::{BuiltinFunction, Ctx, Error, ErrorKind, Expr, IdMap, NodeView, Value};
+use verin_kernel::{BuiltinFunction, Ctx, Error, ErrorKind, Expr, IdMap, NodeView, Value};
 
 use super::{guarded_operation, split_guards, with_guards};
 use crate::convert::{Generators, Mode, expanded};
@@ -26,7 +26,7 @@ pub(crate) fn expand(ctx: &Ctx<'_>, e: Expr, memo: &mut IdMap<Expr, Expr>) -> Re
     if ctx
         .facts(e)?
         .bits
-        .contains(cedar_kernel::FactBits::HAS_INFINITY)
+        .contains(verin_kernel::FactBits::HAS_INFINITY)
     {
         return Ok(e);
     }
@@ -80,10 +80,10 @@ fn expand_generators(ctx: &Ctx<'_>, e: Expr, memo: &mut IdMap<Expr, Expr>) -> Re
                         .map_err(|_| crate::error::internal("exponent out of range"))?;
                     let positive = ctx.power(
                         base,
-                        ctx.integer(cedar_kernel::Integer::from_i64(magnitude))?,
+                        ctx.integer(verin_kernel::Integer::from_i64(magnitude))?,
                     )?;
                     let expanded = expand(ctx, positive, memo)?;
-                    ctx.power(expanded, ctx.integer(cedar_kernel::Integer::from_i64(-1))?)?
+                    ctx.power(expanded, ctx.integer(verin_kernel::Integer::from_i64(-1))?)?
                 }
                 _ => {
                     let new_base = expand(ctx, base, memo)?;
@@ -108,7 +108,7 @@ fn expand_generators(ctx: &Ctx<'_>, e: Expr, memo: &mut IdMap<Expr, Expr>) -> Re
     Ok(result)
 }
 
-fn holds_arguments(function: cedar_kernel::FunctionId) -> bool {
+fn holds_arguments(function: verin_kernel::FunctionId) -> bool {
     [
         BuiltinFunction::Hold,
         BuiltinFunction::Tuple,
@@ -122,7 +122,7 @@ fn holds_arguments(function: cedar_kernel::FunctionId) -> bool {
 fn rebuild(
     ctx: &Ctx<'_>,
     e: Expr,
-    function: cedar_kernel::FunctionId,
+    function: verin_kernel::FunctionId,
     arguments: &[Expr],
     mut map: impl FnMut(&Ctx<'_>, Expr, &mut IdMap<Expr, Expr>) -> Result<Expr, Error>,
     memo: &mut IdMap<Expr, Expr>,

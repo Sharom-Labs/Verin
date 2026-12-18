@@ -2,8 +2,8 @@
 
 use std::cmp::Ordering;
 
-use cedar_arithmetic::Integer;
-use cedar_polynomials::{Monomial, MonomialOrder, MultivariateIntegerPolynomial, PolynomialError};
+use verin_arithmetic::Integer;
+use verin_polynomials::{Monomial, MonomialOrder, MultivariateIntegerPolynomial, PolynomialError};
 
 use crate::support::{CASES, Generator, expired_run, hash_of, integer, run};
 
@@ -275,12 +275,12 @@ fn linear_power(coefficients: [i64; 4], power: u32) -> MultivariateIntegerPolyno
     result
 }
 
-fn run_on(threads: usize) -> cedar_execution::Run {
-    cedar_execution::Run::new(
-        cedar_execution::Limits::default(),
-        cedar_execution::Clock::system(),
-        cedar_execution::CancelToken::new(),
-        cedar_execution::EngineMemory::new(),
+fn run_on(threads: usize) -> verin_execution::Run {
+    verin_execution::Run::new(
+        verin_execution::Limits::default(),
+        verin_execution::Clock::system(),
+        verin_execution::CancelToken::new(),
+        verin_execution::EngineMemory::new(),
         threads,
     )
 }

@@ -50,7 +50,7 @@ fn gcd_replay() {
         c.payload[3] = int(ctx, 0);
         let claim = lean_claim(ctx, &c)?;
         assert!(matches!(
-            cedar_lean::check(&lean_project(), &[claim], None)
+            verin_lean::check(&lean_project(), &[claim], None)
                 .unwrap()
                 .verdicts[0],
             Verdict::Rejected(_)
@@ -69,7 +69,7 @@ fn operation<T>(
         .steps()
         .into_iter()
         .find_map(|s| match s {
-            cedar_checking::RecordedStep::Operation(s) => s
+            verin_checking::RecordedStep::Operation(s) => s
                 .certificate
                 .filter(|c| Some(c.kind) == ctx.registry().certificate_kind(kind)),
             _ => None,
@@ -167,7 +167,7 @@ fn basis_replay() {
             let claim = lean_claim(ctx, &c)?;
             assert!(
                 matches!(
-                    cedar_lean::check(&lean_project(), &[claim], None)
+                    verin_lean::check(&lean_project(), &[claim], None)
                         .unwrap()
                         .verdicts[0],
                     Verdict::Rejected(_)
@@ -180,7 +180,7 @@ fn basis_replay() {
 }
 mod roots;
 fn solved(ctx: &Ctx<'_>, param: bool) -> Result<Certificate, Error> {
-    use cedar_api::SolvingOperations;
+    use verin_api::SolvingOperations;
     let x = symbol(ctx, "x");
     let f = if param {
         ctx.add(ctx.multiply(symbol(ctx, "a"), x)?, int(ctx, -1))?
@@ -197,7 +197,7 @@ fn solution_equations_are_substituted_in_lean() {
         for param in [true, false] {
             let c = solved(ctx, param)?;
             let l = lean_claim(ctx, &c)?;
-            assert!(l.statement.contains("fun (cedar_unknown_0 : ℂ)"));
+            assert!(l.statement.contains("fun (verin_unknown_0 : ℂ)"));
             assert_eq!(l, lean_claim(ctx, &c)?);
             if param {
                 assert!(l.statement.contains("a ≠"), "{}", l.statement);
@@ -228,17 +228,17 @@ fn solution_replay_refuses_an_extended_unknown() {
         let raised = super::raised_by_acceptance(ctx, &[certificate])?;
         assert!(!matches!(
             raised.levels[0],
-            EvidenceLevel::CedarProved | EvidenceLevel::LeanCertified
+            EvidenceLevel::VerinProved | EvidenceLevel::LeanCertified
         ));
         Ok(())
     });
 }
 
 /// `solve(t^3 - t, t)` for a real `t`, answered `{0, 1}`: both are
-/// solutions, but -1 is missing. Cedar's checker counts roots only for a
+/// solutions, but -1 is missing. Verin's checker counts roots only for a
 /// complex unknown, so substitution alone must not reach `lean_certified`.
 fn incomplete(ctx: &Ctx<'_>) -> Result<Certificate, Error> {
-    use cedar_api::SolvingOperations;
+    use verin_api::SolvingOperations;
     let t = member(ctx, "t", "Reals");
     let f = ctx.add(ctx.power(t, int(ctx, 3))?, ctx.multiply(int(ctx, -1), t)?)?;
     let mut c = operation(ctx, "solution_set", |ctx| {
@@ -264,13 +264,13 @@ fn a_solution_set_proved_complete_in_lean_is_raised() {
     with_ctx(|ctx| {
         let complete = solved(ctx, false)?;
         assert_eq!(
-            cedar_checking::check_certificate(ctx, &complete)?,
-            EvidenceLevel::CedarProved
+            verin_checking::check_certificate(ctx, &complete)?,
+            EvidenceLevel::VerinProved
         );
         let l = lean_claim(ctx, &complete)?;
         assert!(
             l.statement
-                .contains("cedar_x → cedar_x = (-2 : ℂ) ∨ cedar_x = (2 : ℂ))"),
+                .contains("verin_x → verin_x = (-2 : ℂ) ∨ verin_x = (2 : ℂ))"),
             "{}",
             l.statement
         );
@@ -281,7 +281,7 @@ fn a_solution_set_proved_complete_in_lean_is_raised() {
 }
 /// Lean proves the substitution, which is not the whole claim.
 fn not_raised(ctx: &Ctx<'_>, c: Certificate) -> Result<(), Error> {
-    assert!(!lean_claim(ctx, &c)?.statement.contains("cedar_x →"));
+    assert!(!lean_claim(ctx, &c)?.statement.contains("verin_x →"));
     let raised = super::raised_by_acceptance(ctx, &[c])?;
     assert_ne!(raised.levels[0], EvidenceLevel::LeanCertified);
     assert!(raised.reasons[0].as_ref().unwrap().contains("complete"));
@@ -305,21 +305,21 @@ fn solution_replay() {
             if param {
                 // Lean proves the substitution, which is not the whole claim.
                 let l = lean_claim(ctx, &c)?;
-                let checked = cedar_lean::check(&project, &[l], None).unwrap();
+                let checked = verin_lean::check(&project, &[l], None).unwrap();
                 assert_eq!(checked.verdicts[0], Verdict::Accepted);
             } else {
                 accepts(ctx, &c)?;
                 // A missing root: Lean must reject the completeness claim.
                 let mut l = lean_claim(ctx, &c)?;
-                l.statement = l.statement.replacen(" ∨ cedar_x = (2 : ℂ))", ")", 1);
-                let checked = cedar_lean::check(&project, &[l], None).unwrap();
+                l.statement = l.statement.replacen(" ∨ verin_x = (2 : ℂ))", ")", 1);
+                let checked = verin_lean::check(&project, &[l], None).unwrap();
                 assert!(matches!(checked.verdicts[0], Verdict::Rejected(_)));
             }
             c.payload[0] = ctx.add(c.payload[0], int(ctx, 1))?;
             c.claim = ctx.construct_builtin(BuiltinFunction::Tuple, &c.payload)?;
             let l = lean_claim(ctx, &c)?;
             assert!(matches!(
-                cedar_lean::check(&project, &[l], None).unwrap().verdicts[0],
+                verin_lean::check(&project, &[l], None).unwrap().verdicts[0],
                 Verdict::Rejected(_)
             ));
         }
@@ -345,7 +345,7 @@ fn gcd_without_bezout() {
 #[test]
 #[ignore = "slow: runs Lean"]
 fn primitive_basis_and_positive_membership() {
-    use cedar_api::{GroebnerBasisOptions, GroebnerBasisOrder};
+    use verin_api::{GroebnerBasisOptions, GroebnerBasisOrder};
     with_ctx(|ctx| {
         let x = symbol(ctx, "x");
         let y = symbol(ctx, "y");
@@ -393,7 +393,7 @@ fn elimination_basis() {
 }
 
 fn rational_limit(ctx: &Ctx<'_>, to: BuiltinFunction, degree: i64) -> Result<Certificate, Error> {
-    use cedar_api::{CalculusOperations, LimitOptions};
+    use verin_api::{CalculusOperations, LimitOptions};
     let x = symbol(ctx, "x");
     let p = ctx.add(x, int(ctx, 1))?;
     let q = ctx.add(
@@ -439,7 +439,7 @@ fn limit_replay_checks_the_leading_quotient() {
         c.claim = ctx.construct_builtin(BuiltinFunction::Tuple, &c.payload)?;
         let claim = lean_claim(ctx, &c)?;
         assert!(matches!(
-            cedar_lean::check(&lean_project(), &[claim], None)
+            verin_lean::check(&lean_project(), &[claim], None)
                 .unwrap()
                 .verdicts[0],
             Verdict::Rejected(_)

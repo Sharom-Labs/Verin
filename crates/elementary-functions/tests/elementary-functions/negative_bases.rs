@@ -3,8 +3,8 @@
 //! guaranteed boxes), and equal values built by different routes are the
 //! same node.
 
-use cedar_checking::{RecordedStep, check_step, record};
-use cedar_format::theorems::is_known_theorem;
+use verin_checking::{RecordedStep, check_step, record};
+use verin_format::theorems::is_known_theorem;
 
 use super::*;
 
@@ -146,7 +146,7 @@ fn negative_bases_are_checked_and_canonical() {
             assert!(
                 matches!(
                     level,
-                    EvidenceLevel::NumericallyChecked | EvidenceLevel::CedarProved
+                    EvidenceLevel::NumericallyChecked | EvidenceLevel::VerinProved
                 ),
                 "{level:?}"
             );

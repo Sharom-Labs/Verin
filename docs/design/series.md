@@ -1,9 +1,9 @@
 # Series expansions
 
-As built 2026-12-17 in `cedar-calculus` (`crates/calculus/src/series/`) on the
+As built 2026-12-17 in `verin-calculus` (`crates/calculus/src/series/`) on the
 `series` branch. What is approved comes from the symrs design (the
 `series_expansion` and `SeriesExpansion` pages, approved 2026-12-09 to 12-12)
-and from Cedar's [evaluation and laziness](evaluation-and-laziness.md) and
+and from Verin's [evaluation and laziness](evaluation-and-laziness.md) and
 [derivatives](derivatives.md) pages; everything else here is **proposed**
 (see [open questions](open-questions.md#series-expansions-2026-12-17)).
 
@@ -19,8 +19,8 @@ and from Cedar's [evaluation and laziness](evaluation-and-laziness.md) and
 
 - **An order is required.** Without `up_to=` the call raises `InvalidArgument`
   naming `up_to`: an expansion with no order is unbounded, and unbounded
-  computations raise on evaluation unless given a stop (Cedar, approved
-  2026-12-16). This replaces symrs's default `up_to=5`; Cedar's decision is the
+  computations raise on evaluation unless given a stop (Verin, approved
+  2026-12-16). This replaces symrs's default `up_to=5`; Verin's decision is the
   newer one. Explicit `up_to=infinity` returns a deferred series, without
   expanding the source. `coefficient_of` supplies the finite stop, uses the
   ordinary expansion engine and shares a prefix among lookups. Trying to
@@ -187,12 +187,12 @@ and a real polynomial witness, not just a finite prefix of real coefficients.
 
 | Claim | Level |
 |---|---|
-| Extracted comparison of Taylor, Laurent, Puiseux or log jets, including one fixed polynomial parameter | `cedar_proved` |
+| Extracted comparison of Taylor, Laurent, Puiseux or log jets, including one fixed polynomial parameter | `verin_proved` |
 | Wider native symbolic agreement or ordinary Taylor fallback, including closed evaluations | at most `numerically_checked` |
 | Proven mismatch of a coefficient or log weight | `ClaimRefuted` |
 | Unresolved branch, symbolic denominator or insufficient precision without fallback | `unsupported` |
 
-`cedar_checking::checkers::derivatives::series::exact_leading` takes the
+`verin_checking::checkers::derivatives::series::exact_leading` takes the
 expression, variable, point, side (−1, 0, 1; 0 at infinity), and optionally
 a value for `log t`. It returns a formal leading exponent and terms by log
 degree, or `None` (not a proof of zero). A caller must check that a
@@ -203,20 +203,20 @@ fixed-parameter estimates alone do not do that.
 
 Lean branch rules:
 
-- `Cedar.Rules.seriesRealPath` — on a real path with real coefficients the
+- `Verin.Rules.seriesRealPath` — on a real path with real coefficients the
   principal `log`/power is continuous along the path, including on the cut;
-- `Cedar.Rules.seriesSlitPlane` — `c₀ ∈ slitPlane` gives an analytic branch
+- `Verin.Rules.seriesSlitPlane` — `c₀ ∈ slitPlane` gives an analytic branch
   near the point (Mathlib: `Complex.analyticAt_clog`, `analyticAt_cpow`);
-- `Cedar.Rules.seriesSplitPositive` — for `t > 0`, `(t^v·W)^p = t^(vp)·W^p`
+- `Verin.Rules.seriesSplitPositive` — for `t > 0`, `(t^v·W)^p = t^(vp)·W^p`
   and `log(t^v·W) = v·log t + log W` (Mathlib: `Complex.mul_cpow_ofReal_nonneg`,
   `Complex.log_mul_ofReal`);
-- `Cedar.Rules.seriesSplitNearPositiveAxis` — `W` analytic, real on the reals,
+- `Verin.Rules.seriesSplitNearPositiveAxis` — `W` analytic, real on the reals,
   `W(0) > 0`: `(t·W)^p = t^p·W^p` and `log(t·W) = log t + log W` for small
   `t ≠ 0`;
-- `Cedar.Rules.seriesPowerAsExponential` — `b^w = exp(w·log b)` (the
+- `Verin.Rules.seriesPowerAsExponential` — `b^w = exp(w·log b)` (the
   definition of `cpow` for `b ≠ 0`).
 
-`lean/Cedar/Rules/SeriesValuation.lean` transports `seriesRemainder` and
+`lean/Verin/Rules/SeriesValuation.lean` transports `seriesRemainder` and
 `seriesAlong` to weighted errors. Replay (`crates/checking/src/lean/series.rs`)
 proposes an analytic residual after removing the pole or fractional power.
 Lean checks the local identity and nonzero guards, then differentiates on a
@@ -230,7 +230,7 @@ Replay is a subset of exact checking: small jets (at most ten derivatives),
 common fractional shifts, supported analytic factors and provable domain
 conditions. An unknown leading coefficient cannot be used to direct a
 limit. A rejected or unsupported script does not raise evidence. See
-`lean/Cedar/MustFail/SeriesValuation.lean` for pole, log and parameter
+`lean/Verin/MustFail/SeriesValuation.lean` for pole, log and parameter
 counterexamples.
 
 ## Speed
@@ -249,7 +249,7 @@ test states. The symrs references for single expansions
 cheaper of symrs's `series(e, a, 0, n)` and `rs_series(e, a, n)` (always
 `rs_series`); the whole test's references are the slow-corpus run's.
 
-| Workload | Cedar | symrs | Cedar vs symrs |
+| Workload | Verin | symrs | Verin vs symrs |
 |---|---:|---:|---|
 | whole test (15 expansions) | 8,239,352 | 1,230,640,737 | 149× faster (SymPy: 4,644× faster) |
 | `sin(a)*cos(a)`, n=5 | 65,607 | 1,380,631 | 21× faster |

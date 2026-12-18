@@ -3,7 +3,7 @@
 
 mod euclid;
 
-use cedar_kernel::Error;
+use verin_kernel::Error;
 
 use crate::field::Field;
 

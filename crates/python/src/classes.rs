@@ -24,7 +24,7 @@
 
 use std::sync::{Arc, OnceLock};
 
-use cedar::{BuiltinFunction, Ctx, Error, Expr, FunctionId, NodeKind, NodeView, Workspace};
+use verin::{BuiltinFunction, Ctx, Error, Expr, FunctionId, NodeKind, NodeView, Workspace};
 use pyo3::PyClassInitializer;
 use pyo3::prelude::*;
 
@@ -48,53 +48,53 @@ pub(crate) enum Kind {
 }
 
 /// Every number.
-#[pyclass(module = "cedar", name = "Number", extends = Expression, subclass, frozen)]
+#[pyclass(module = "verin", name = "Number", extends = Expression, subclass, frozen)]
 pub(crate) struct Number {}
 
 /// An exact integer.
-#[pyclass(module = "cedar", name = "Integer", extends = Number, frozen)]
+#[pyclass(module = "verin", name = "Integer", extends = Number, frozen)]
 pub(crate) struct Integer {}
 
 /// An exact rational that is not an integer, in lowest terms.
-#[pyclass(module = "cedar", name = "Rational", extends = Number, frozen)]
+#[pyclass(module = "verin", name = "Rational", extends = Number, frozen)]
 pub(crate) struct Rational {}
 
 /// A value in its domain (by default `Complexes`).
-#[pyclass(module = "cedar", name = "Symbol", extends = Expression, frozen)]
+#[pyclass(module = "verin", name = "Symbol", extends = Expression, frozen)]
 pub(crate) struct Symbol {}
 
 /// `infinity`, `-infinity`, or `complex_infinity`: not a `Number`.
-#[pyclass(module = "cedar", name = "InfiniteValue", extends = Expression, frozen)]
+#[pyclass(module = "verin", name = "InfiniteValue", extends = Expression, frozen)]
 pub(crate) struct InfiniteValue {}
 
 /// A function as a value, such as `sin` itself.
-#[pyclass(module = "cedar", name = "Function", extends = Expression, subclass, frozen)]
+#[pyclass(module = "verin", name = "Function", extends = Expression, subclass, frozen)]
 pub(crate) struct Function {}
 
 /// A formula mapping functions to functions.
-#[pyclass(module = "cedar", name = "Operator", extends = Function, frozen)]
+#[pyclass(module = "verin", name = "Operator", extends = Function, frozen)]
 pub(crate) struct Operator {}
 
 /// A function applied to arguments, such as `sin(x)`.
-#[pyclass(module = "cedar", name = "FunctionCall", extends = Expression, frozen)]
+#[pyclass(module = "verin", name = "FunctionCall", extends = Expression, frozen)]
 pub(crate) struct FunctionCall {}
 
 /// Relations, logic, quantifiers, and `Condition.true` and `Condition.false`.
-#[pyclass(module = "cedar", name = "Condition", extends = Expression, frozen)]
+#[pyclass(module = "verin", name = "Condition", extends = Expression, frozen)]
 pub(crate) struct Condition {}
 
 /// Any set: `Reals`, `Interval(0, 1)`, ...
-#[pyclass(module = "cedar", name = "SetExpression", extends = Expression, frozen)]
+#[pyclass(module = "verin", name = "SetExpression", extends = Expression, frozen)]
 pub(crate) struct SetExpression {}
 
 /// An explicit matrix: `Matrix([[1, 2], [3, 4]])` (its constructor is set
 /// from Python). `*` is the matrix product.
-#[pyclass(module = "cedar", name = "Matrix", extends = Expression, frozen)]
+#[pyclass(module = "verin", name = "Matrix", extends = Expression, frozen)]
 pub(crate) struct Matrix {}
 
 /// Everything `solve` returns: cases covering every parameter value, each
 /// a set of solutions (its accessors are set from Python).
-#[pyclass(module = "cedar", name = "Solution", extends = Expression, frozen)]
+#[pyclass(module = "verin", name = "Solution", extends = Expression, frozen)]
 pub(crate) struct Solution {}
 
 /// A result handle with its class, decided inside the engine call.
@@ -201,12 +201,12 @@ fn symbol_kind(ctx: &Ctx<'_>, e: Expr) -> Result<Kind, Error> {
 
 fn function_space() -> Option<FunctionId> {
     static ID: OnceLock<Option<FunctionId>> = OnceLock::new();
-    *ID.get_or_init(|| cedar::registry().function("Functions"))
+    *ID.get_or_init(|| verin::registry().function("Functions"))
 }
 
 fn derivative_head() -> Option<FunctionId> {
     static ID: OnceLock<Option<FunctionId>> = OnceLock::new();
-    *ID.get_or_init(|| cedar::registry().function("derivative_of"))
+    *ID.get_or_init(|| verin::registry().function("derivative_of"))
 }
 
 /// A guarded value takes the class of the value it guards.
@@ -260,7 +260,7 @@ const SETS: &[&str] = &[
 fn set_functions() -> &'static [FunctionId] {
     static IDS: OnceLock<Vec<FunctionId>> = OnceLock::new();
     IDS.get_or_init(|| {
-        let registry = cedar::registry();
+        let registry = verin::registry();
         SETS.iter()
             .filter_map(|name| registry.function(name))
             .collect()
@@ -269,12 +269,12 @@ fn set_functions() -> &'static [FunctionId] {
 
 fn solution_function() -> Option<FunctionId> {
     static ID: OnceLock<Option<FunctionId>> = OnceLock::new();
-    *ID.get_or_init(|| cedar::registry().function("solution"))
+    *ID.get_or_init(|| verin::registry().function("solution"))
 }
 
 fn matrix_function() -> Option<FunctionId> {
     static ID: OnceLock<Option<FunctionId>> = OnceLock::new();
-    *ID.get_or_init(|| cedar::registry().function("matrix"))
+    *ID.get_or_init(|| verin::registry().function("matrix"))
 }
 
 #[inline]

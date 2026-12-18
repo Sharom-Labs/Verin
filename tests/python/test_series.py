@@ -4,7 +4,7 @@ The mathematics is tested in Rust (crates/calculus/tests/calculus/series)."""
 
 import pytest
 
-from cedar import Expression, InvalidArgument, Symbol
+from verin import Expression, InvalidArgument, Symbol
 
 x = Symbol("x")
 
@@ -33,7 +33,7 @@ def test_printed_series_parse_back():
 
 
 def test_lazy_series_does_not_need_a_finite_stop_to_read_a_coefficient():
-    from cedar import infinity
+    from verin import infinity
 
     s = Expression.parse("exp(x)").series_expansion(x, up_to=infinity)
     for power, coefficient in [(x**5, "1/120"), (x**2, "1/2"), (x**6, "1/720")]:
@@ -47,7 +47,7 @@ def test_lazy_series_does_not_need_a_finite_stop_to_read_a_coefficient():
     [("exp(x)", "x^3/6"), ("1/(1-x)", "x^3"), ("sin(x)", "-x^7/5040")],
 )
 def test_general_term_specializes_to_the_coefficient_times_its_power(source, term):
-    from cedar import infinity
+    from verin import infinity
 
     series = Expression.parse(source).series_expansion(x, up_to=infinity)
     formula = series.general_term
@@ -56,7 +56,7 @@ def test_general_term_specializes_to_the_coefficient_times_its_power(source, ter
 
 
 def test_general_term_does_not_guess_from_a_finite_prefix():
-    from cedar import infinity
+    from verin import infinity
 
     expression = Expression.parse("tanh(x^2)")
     assert expression.series_expansion(x, up_to=infinity).general_term is None

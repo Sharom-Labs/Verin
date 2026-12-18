@@ -1,6 +1,6 @@
-//! The public operations (declared in `cedar-declarations`, area `units`).
+//! The public operations (declared in `verin-declarations`, area `units`).
 
-use cedar_kernel::{Ctx, Error, ErrorKind, Expr, RegistrationError, RegistryBuilder, Value};
+use verin_kernel::{Ctx, Error, ErrorKind, Expr, RegistrationError, RegistryBuilder, Value};
 
 use crate::{atoms, catalogue, conversion, kinds, quantities};
 

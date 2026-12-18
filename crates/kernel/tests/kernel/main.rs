@@ -1,6 +1,6 @@
 //! Kernel contract tests: public behavior only. One test binary; modules
 //! mirror the kernel's concepts. They use a small test registry with toy
-//! rules (real rules live in `cedar-core-functions`).
+//! rules (real rules live in `verin-core-functions`).
 
 mod support;
 

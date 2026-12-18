@@ -54,7 +54,7 @@ impl Area {
         Area::Integration,
     ];
 
-    /// The crate name without the `cedar-` prefix, as in the workspace:
+    /// The crate name without the `verin-` prefix, as in the workspace:
     /// `elementary-functions`.
     pub fn crate_suffix(self) -> &'static str {
         match self {
@@ -79,9 +79,9 @@ impl Area {
         }
     }
 
-    /// The full crate name: `cedar-elementary-functions`.
+    /// The full crate name: `verin-elementary-functions`.
     pub fn crate_name(self) -> String {
-        format!("cedar-{}", self.crate_suffix())
+        format!("verin-{}", self.crate_suffix())
     }
 
     /// The area as a snake-case identifier, used for generated file and

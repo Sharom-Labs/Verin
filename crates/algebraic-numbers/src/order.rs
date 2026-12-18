@@ -3,8 +3,8 @@
 
 use std::cmp::Ordering;
 
-use cedar_kernel::{Ctx, Error, Rational};
-use cedar_polynomials::{IntegerPolynomial, RootLocation, compare_roots};
+use verin_kernel::{Ctx, Error, Rational};
+use verin_polynomials::{IntegerPolynomial, RootLocation, compare_roots};
 
 use crate::{cache, polynomial_error};
 
@@ -110,7 +110,7 @@ fn compare(
         if x.real_lower < y.real_upper
             && y.real_lower < x.real_upper
             && (x.imaginary_upper <= y.imaginary_lower || y.imaginary_upper <= x.imaginary_lower)
-            && cedar_checking::checkers::roots::ties::equal(ctx, p, x, q, y)?
+            && verin_checking::checkers::roots::ties::equal(ctx, p, x, q, y)?
         {
             return Ok(x.imaginary_lower.cmp(&y.imaginary_lower));
         }

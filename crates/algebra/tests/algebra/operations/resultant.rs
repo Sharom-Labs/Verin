@@ -1,8 +1,8 @@
 //! `pseudo_remainder`, `subresultants`, `resultant`, `discriminant`, and
 //! `gcd` with `I`.
 
-use cedar_api::*;
-use cedar_kernel::{Ctx, Error, ErrorKind, Expr};
+use verin_api::*;
+use verin_kernel::{Ctx, Error, ErrorKind, Expr};
 
 use crate::support::*;
 

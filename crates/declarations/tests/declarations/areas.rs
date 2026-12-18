@@ -1,4 +1,4 @@
-use cedar_declarations::{
+use verin_declarations::{
     Area, CallStyle, Certification, Claim, LazyForm, Type, operations, validate,
 };
 

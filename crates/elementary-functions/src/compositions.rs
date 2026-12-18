@@ -3,9 +3,9 @@
 //! `tan(arctan z) = z`, `tanh(artanh z) = z` where the inverse is defined
 //! (the rewrite loses `1 ± z² ≠ 0`, so it becomes a guard). The other order
 //! (`arcsin(sin z) = z`) holds only on a strip and is never applied
-//! (lean/Cedar/MustFail/InverseFunctions.lean).
+//! (lean/Verin/MustFail/InverseFunctions.lean).
 
-use cedar_kernel::{Construction, Error, Expr};
+use verin_kernel::{Construction, Error, Expr};
 
 use crate::guards::require_nonzero;
 use crate::inverse::one_plus_square;
@@ -34,12 +34,12 @@ pub(crate) fn inverse_argument(
         return Ok(None);
     };
     let (wanted, theorem, guard) = match outer {
-        Outer::Sine => (Named::Arcsin, "Cedar.Rules.sinArcsin", None),
-        Outer::Cosine => (Named::Arccos, "Cedar.Rules.cosArccos", None),
-        Outer::Tangent => (Named::Arctan, "Cedar.Rules.tanArctan", Some(1)),
-        Outer::HyperbolicSine => (Named::Arsinh, "Cedar.Rules.sinhArsinh", None),
-        Outer::HyperbolicCosine => (Named::Arcosh, "Cedar.Rules.coshArcosh", None),
-        Outer::HyperbolicTangent => (Named::Artanh, "Cedar.Rules.tanhArtanh", Some(-1)),
+        Outer::Sine => (Named::Arcsin, "Verin.Rules.sinArcsin", None),
+        Outer::Cosine => (Named::Arccos, "Verin.Rules.cosArccos", None),
+        Outer::Tangent => (Named::Arctan, "Verin.Rules.tanArctan", Some(1)),
+        Outer::HyperbolicSine => (Named::Arsinh, "Verin.Rules.sinhArsinh", None),
+        Outer::HyperbolicCosine => (Named::Arcosh, "Verin.Rules.coshArcosh", None),
+        Outer::HyperbolicTangent => (Named::Artanh, "Verin.Rules.tanhArtanh", Some(-1)),
     };
     if inner != wanted {
         return Ok(None);

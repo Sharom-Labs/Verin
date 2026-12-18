@@ -5,8 +5,8 @@ mod known;
 mod properties;
 mod reduce;
 
-use cedar_arithmetic::Rational;
-use cedar_polynomials::{
+use verin_arithmetic::Rational;
+use verin_polynomials::{
     MonomialOrder, MultivariateIntegerPolynomial, MultivariateRationalPolynomial,
 };
 

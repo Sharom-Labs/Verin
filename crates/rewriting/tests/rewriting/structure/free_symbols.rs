@@ -1,5 +1,5 @@
-use cedar_kernel::*;
-use cedar_rewriting::free_symbols;
+use verin_kernel::*;
+use verin_rewriting::free_symbols;
 
 use super::{applied, tuple};
 use crate::support::*;

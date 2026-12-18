@@ -1,6 +1,6 @@
 //! Greatest common divisors by Euclid's algorithm.
 
-use cedar_execution::Run;
+use verin_execution::Run;
 
 use super::ModularPolynomial;
 use crate::PolynomialError;

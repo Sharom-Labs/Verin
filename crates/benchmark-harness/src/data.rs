@@ -1,6 +1,6 @@
 //! Data files of non-redistributable sources, read from a local checkout
 //! named by an environment variable: the repository stores only their
-//! paths. `CEDAR_SYMPY_BENCHMARKS` names a checkout of sympy_benchmarks at
+//! paths. `VERIN_SYMPY_BENCHMARKS` names a checkout of sympy_benchmarks at
 //! the workloads' revision.
 
 use std::path::PathBuf;
@@ -8,7 +8,7 @@ use std::path::PathBuf;
 use crate::definitions::Workload;
 
 /// The environment variable naming the sympy_benchmarks checkout.
-pub const SYMPY_BENCHMARKS: &str = "CEDAR_SYMPY_BENCHMARKS";
+pub const SYMPY_BENCHMARKS: &str = "VERIN_SYMPY_BENCHMARKS";
 
 /// The path of `relative` in the sympy_benchmarks checkout, if it is
 /// configured and the file exists.
@@ -38,7 +38,7 @@ pub fn available(workloads: Vec<&Workload>) -> Vec<&Workload> {
             });
     if !skipped.is_empty() {
         eprintln!(
-            "cedar-benchmarks: skipping {} workloads whose data needs {SYMPY_BENCHMARKS} (a sympy_benchmarks checkout)",
+            "verin-benchmarks: skipping {} workloads whose data needs {SYMPY_BENCHMARKS} (a sympy_benchmarks checkout)",
             skipped.len()
         );
     }

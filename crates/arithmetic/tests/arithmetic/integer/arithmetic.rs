@@ -1,7 +1,7 @@
 //! Addition, subtraction, multiplication, and floor division.
 
-use cedar_arithmetic::{ArithmeticError, Integer};
-use cedar_execution::InterruptKind;
+use verin_arithmetic::{ArithmeticError, Integer};
+use verin_execution::InterruptKind;
 
 use crate::support::{
     CASES, Generator, MANY_CASES, expired_run, from_limbs, integer, parse, run, unexpired_run,

@@ -2,8 +2,8 @@
 //! first variable present, with the content in that variable decomposed
 //! recursively. The gcd's cofactors make every division exact.
 
-use cedar_arithmetic::Integer;
-use cedar_execution::Run;
+use verin_arithmetic::Integer;
+use verin_execution::Run;
 
 use super::variables::{divide_coefficients, is_constant};
 use super::{Monomial, MultivariateIntegerPolynomial};

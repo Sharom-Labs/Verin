@@ -1,20 +1,20 @@
 //! Must-fail tests for the soundness bugs in
 //! `docs/design/checker-extraction.md` (B1-B14): each false claim must not
-//! be `CedarProved` or `LeanCertified`. Refusing or refuting it is fine.
+//! be `VerinProved` or `LeanCertified`. Refusing or refuting it is fine.
 
 mod third_review;
 
-use cedar_checking::{check_certificate, check_claim};
-use cedar_kernel::*;
+use verin_checking::{check_certificate, check_claim};
+use verin_kernel::*;
 
 use crate::support::*;
 
 /// Whether `result` does not claim a proof: any level below
-/// `CedarProved`, or an error (refuted, unsupported input).
+/// `VerinProved`, or an error (refuted, unsupported input).
 fn not_proved(result: Result<EvidenceLevel, Error>) -> bool {
     !matches!(
         result,
-        Ok(EvidenceLevel::CedarProved | EvidenceLevel::LeanCertified)
+        Ok(EvidenceLevel::VerinProved | EvidenceLevel::LeanCertified)
     )
 }
 
@@ -625,7 +625,7 @@ fn not_accepted(result: Result<EvidenceLevel, Error>) -> bool {
     !matches!(
         result,
         Ok(EvidenceLevel::NumericallyChecked
-            | EvidenceLevel::CedarProved
+            | EvidenceLevel::VerinProved
             | EvidenceLevel::LeanCertified)
     )
 }
@@ -766,8 +766,8 @@ fn a_zero_radius_box_in_a_limit_is_still_numerical() {
             limit(call(ctx, "cosh", &[x]))?,
             EvidenceLevel::NumericallyChecked
         );
-        assert_eq!(limit(call(ctx, "exp", &[x]))?, EvidenceLevel::CedarProved);
-        assert_eq!(limit(ctx.add(one, x)?)?, EvidenceLevel::CedarProved);
+        assert_eq!(limit(call(ctx, "exp", &[x]))?, EvidenceLevel::VerinProved);
+        assert_eq!(limit(ctx.add(one, x)?)?, EvidenceLevel::VerinProved);
         Ok(())
     });
 }

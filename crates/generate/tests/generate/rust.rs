@@ -1,8 +1,8 @@
-use cedar_generate::generate;
+use verin_generate::generate;
 
 use crate::support::*;
 
-fn rust(operations: &[&'static cedar_declarations::Operation], area: &str) -> String {
+fn rust(operations: &[&'static verin_declarations::Operation], area: &str) -> String {
     file(
         &generated(operations),
         &format!("crates/api/src/generated/{area}.rs"),

@@ -2,8 +2,8 @@
 //! possible, and as guaranteed complex boxes where not (calls of functions
 //! with an enclosure, irrational powers). Conditions are in `truth`.
 
-use cedar_arithmetic::{Ball, Dyadic, Rational};
-use cedar_kernel::{
+use verin_arithmetic::{Ball, Dyadic, Rational};
+use verin_kernel::{
     BuiltinFunction, Ctx, Error, Expr, FunctionId, IdMap, NodeView, SymbolId, Truth,
 };
 
@@ -311,18 +311,18 @@ impl<'c, 'w> Evaluator<'c, 'w> {
                         .registry()
                         .property_key("elementary_definition")
                         .and_then(|key| self.ctx.property(function, key));
-                    if let Some(cedar_kernel::PropertyValue::Native(define)) = definition {
+                    if let Some(verin_kernel::PropertyValue::Native(define)) = definition {
                         let args: Vec<_> = arguments
                             .iter()
                             .copied()
-                            .map(cedar_kernel::Value::Expr)
+                            .map(verin_kernel::Value::Expr)
                             .collect();
                         match define(self.ctx, &args) {
-                            Ok(cedar_kernel::Value::Expr(value)) => self.value(value)?,
+                            Ok(verin_kernel::Value::Expr(value)) => self.value(value)?,
                             Err(error)
                                 if matches!(
                                     error.kind,
-                                    cedar_kernel::ErrorKind::Undefined { .. }
+                                    verin_kernel::ErrorKind::Undefined { .. }
                                 ) =>
                             {
                                 Evaluation::Undefined

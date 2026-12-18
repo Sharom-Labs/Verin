@@ -2,8 +2,8 @@
 
 import pytest
 
-from cedar import Expression, InvalidArgument, NameConflict, Symbol, UnknownName, units
-from cedar.units.si import Bq, Hz, cycle, kg, km, m, rad, s
+from verin import Expression, InvalidArgument, NameConflict, Symbol, UnknownName, units
+from verin.units.si import Bq, Hz, cycle, kg, km, m, rad, s
 
 
 def test_conversion_is_exact():

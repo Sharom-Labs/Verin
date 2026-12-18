@@ -66,9 +66,9 @@ fn assert_same(ctx: &Ctx<'_>, a: Expr, b: Expr, what: &str) -> bool {
     let claim = ctx
         .construct_builtin(BuiltinFunction::Equal, &[a, b])
         .unwrap();
-    match cedar_checking::check_claim(ctx, claim) {
+    match verin_checking::check_claim(ctx, claim) {
         Ok(level) => {
-            level == EvidenceLevel::NumericallyChecked || level == EvidenceLevel::CedarProved
+            level == EvidenceLevel::NumericallyChecked || level == EvidenceLevel::VerinProved
         }
         Err(error) => panic!("{what}: {} vs {}: {error:?}", text(ctx, a), text(ctx, b)),
     }

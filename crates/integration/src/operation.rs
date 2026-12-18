@@ -1,7 +1,7 @@
 //! The `integrate` operation: methods in order, the unevaluated integral
 //! when none succeeds, and the guards an antiderivative needs.
 
-use cedar_kernel::{Ctx, Error, Expr, Integer, NodeView, StandardDomain, Value};
+use verin_kernel::{Ctx, Error, Expr, Integer, NodeView, StandardDomain, Value};
 
 use crate::build::{self, Builder};
 use crate::dependence::Dependence;
@@ -23,13 +23,13 @@ fn may_need_guards(ctx: &Ctx<'_>, e: Expr, seen: &mut Vec<Expr>) -> Result<bool,
             function,
             arguments,
         } => {
-            let builtin = |b: cedar_kernel::BuiltinFunction| function == b.id();
-            let arithmetic = builtin(cedar_kernel::BuiltinFunction::Add)
-                || builtin(cedar_kernel::BuiltinFunction::Exp)
-                || builtin(cedar_kernel::BuiltinFunction::Sin)
-                || builtin(cedar_kernel::BuiltinFunction::Cos)
-                || builtin(cedar_kernel::BuiltinFunction::Multiply)
-                || (builtin(cedar_kernel::BuiltinFunction::Power)
+            let builtin = |b: verin_kernel::BuiltinFunction| function == b.id();
+            let arithmetic = builtin(verin_kernel::BuiltinFunction::Add)
+                || builtin(verin_kernel::BuiltinFunction::Exp)
+                || builtin(verin_kernel::BuiltinFunction::Sin)
+                || builtin(verin_kernel::BuiltinFunction::Cos)
+                || builtin(verin_kernel::BuiltinFunction::Multiply)
+                || (builtin(verin_kernel::BuiltinFunction::Power)
                     && matches!(ctx.view(arguments[1])?, NodeView::Integer(_)));
             if !arithmetic {
                 let is_root = ctx
@@ -256,7 +256,7 @@ impl Integrator<'_, '_> {
             NodeView::Call {
                 function,
                 arguments,
-            } if function == cedar_kernel::BuiltinFunction::Add.id() => arguments.to_vec(),
+            } if function == verin_kernel::BuiltinFunction::Add.id() => arguments.to_vec(),
             _ => vec![e],
         };
         let mut known = Vec::new();
@@ -331,7 +331,7 @@ impl Integrator<'_, '_> {
         let Some(found) = rubi.search(e)? else {
             return Ok(None);
         };
-        if !cedar_rewriting::is_complete(self.ctx, found)? {
+        if !verin_rewriting::is_complete(self.ctx, found)? {
             return Ok(None);
         }
         self.citations.borrow_mut().extend(rubi.citations.take());

@@ -3,7 +3,7 @@
 
 use std::mem::MaybeUninit;
 
-use cedar_c::*;
+use verin_c::*;
 
 use crate::support::{Session, take_text};
 
@@ -14,19 +14,19 @@ fn options_start_from_their_init_function() {
     let x = session.symbol("x");
     let mut result = 0;
     unsafe {
-        let mut options = MaybeUninit::<cedar_derivative_options>::uninit();
-        cedar_derivative_options_init(options.as_mut_ptr());
+        let mut options = MaybeUninit::<verin_derivative_options>::uninit();
+        verin_derivative_options_init(options.as_mut_ptr());
         let mut options = options.assume_init();
         assert_eq!(options.order, 1);
         options.order = 2;
         assert_eq!(
-            cedar_derivative(session.ctx, e, x, &options, &mut result),
+            verin_derivative(session.ctx, e, x, &options, &mut result),
             OK
         );
         assert_eq!(result, session.parse("6*x"));
         // NULL options are the defaults.
         assert_eq!(
-            cedar_derivative(session.ctx, e, x, std::ptr::null(), &mut result),
+            verin_derivative(session.ctx, e, x, std::ptr::null(), &mut result),
             OK
         );
         assert_eq!(result, session.parse("3*x^2"));
@@ -34,7 +34,7 @@ fn options_start_from_their_init_function() {
         // the fields it lacks keep their defaults.
         options.size = size_of::<usize>();
         assert_eq!(
-            cedar_derivative(session.ctx, e, x, &options, &mut result),
+            verin_derivative(session.ctx, e, x, &options, &mut result),
             OK
         );
         assert_eq!(result, session.parse("3*x^2"));
@@ -45,27 +45,27 @@ fn options_start_from_their_init_function() {
 fn choices_are_numbered_constants() {
     let session = Session::new();
     let e = session.parse("x^2");
-    let mut options = MaybeUninit::<cedar_to_text_options>::uninit();
+    let mut options = MaybeUninit::<verin_to_text_options>::uninit();
     let mut text = std::ptr::null_mut();
     let mut length = 0;
     unsafe {
-        cedar_to_text_options_init(options.as_mut_ptr());
+        verin_to_text_options_init(options.as_mut_ptr());
         let mut options = options.assume_init();
         assert_eq!(options.form, 0, "absent");
-        options.form = 2; // CEDAR_TO_TEXT_FORM_LATEX
+        options.form = 2; // VERIN_TO_TEXT_FORM_LATEX
         assert_eq!(
-            cedar_to_text(session.ctx, e, &options, &mut text, &mut length),
+            verin_to_text(session.ctx, e, &options, &mut text, &mut length),
             OK
         );
         assert_eq!(take_text(text, length), "x^{2}");
         options.form = 9;
         assert_eq!(
-            cedar_to_text(session.ctx, e, &options, &mut text, &mut length),
+            verin_to_text(session.ctx, e, &options, &mut text, &mut length),
             USAGE_ERROR
         );
         assert!(text.is_null());
         assert!(
-            session.message().contains("CEDAR_TO_TEXT_FORM_"),
+            session.message().contains("VERIN_TO_TEXT_FORM_"),
             "{}",
             session.message()
         );
@@ -80,7 +80,7 @@ fn the_lazy_form_returns_a_pending_value() {
     let mut pending = 0;
     unsafe {
         assert_eq!(
-            cedar_derivative_lazy(session.ctx, e, x, std::ptr::null(), &mut pending),
+            verin_derivative_lazy(session.ctx, e, x, std::ptr::null(), &mut pending),
             OK
         );
     }
@@ -94,16 +94,16 @@ fn integer_arguments_and_results() {
     let mut result = 0;
     unsafe {
         assert_eq!(
-            cedar_entry(session.ctx, m, 1, 0, std::ptr::null(), &mut result),
+            verin_entry(session.ctx, m, 1, 0, std::ptr::null(), &mut result),
             OK
         );
         assert_eq!(result, session.integer(3));
         let p = session.parse("x^5 + x");
-        let x = cedar_value_new_expression(session.symbol("x"));
+        let x = verin_value_new_expression(session.symbol("x"));
         let mut variables = std::ptr::null_mut();
-        cedar_value_new_list(&x.cast_const(), 1, &mut variables);
+        verin_value_new_list(&x.cast_const(), 1, &mut variables);
         assert_eq!(
-            cedar_degree(session.ctx, p, variables, std::ptr::null(), &mut result),
+            verin_degree(session.ctx, p, variables, std::ptr::null(), &mut result),
             OK,
             "{}",
             session.message()
@@ -113,8 +113,8 @@ fn integer_arguments_and_results() {
             session.integer(5),
             "an integer result is an integer expression"
         );
-        cedar_value_free(x);
-        cedar_value_free(variables);
+        verin_value_free(x);
+        verin_value_free(variables);
     }
 }
 
@@ -125,29 +125,29 @@ fn list_results_and_mapping_arguments_are_values() {
     unsafe {
         let mut symbols = std::ptr::null_mut();
         assert_eq!(
-            cedar_free_symbols(session.ctx, e, std::ptr::null(), &mut symbols),
+            verin_free_symbols(session.ctx, e, std::ptr::null(), &mut symbols),
             OK
         );
-        assert_eq!(cedar_value_list_length(symbols), 2);
-        cedar_value_free(symbols);
+        assert_eq!(verin_value_list_length(symbols), 2);
+        verin_value_free(symbols);
 
         // substitute(x + y, {x: 2})
-        let from = cedar_value_new_expression(session.symbol("x"));
-        let to = cedar_value_new_integer(2);
+        let from = verin_value_new_expression(session.symbol("x"));
+        let to = verin_value_new_integer(2);
         let mut pair = std::ptr::null_mut();
-        cedar_value_new_list([from.cast_const(), to.cast_const()].as_ptr(), 2, &mut pair);
+        verin_value_new_list([from.cast_const(), to.cast_const()].as_ptr(), 2, &mut pair);
         let mut mapping = std::ptr::null_mut();
-        cedar_value_new_list(&pair.cast_const(), 1, &mut mapping);
+        verin_value_new_list(&pair.cast_const(), 1, &mut mapping);
         let mut result = 0;
         assert_eq!(
-            cedar_substitute(session.ctx, e, mapping, std::ptr::null(), &mut result),
+            verin_substitute(session.ctx, e, mapping, std::ptr::null(), &mut result),
             OK,
             "{}",
             session.message()
         );
         assert_eq!(result, session.parse("y + 2"));
         assert_eq!(
-            cedar_substitute(
+            verin_substitute(
                 session.ctx,
                 e,
                 std::ptr::null(),
@@ -157,7 +157,7 @@ fn list_results_and_mapping_arguments_are_values() {
             USAGE_ERROR
         );
         for value in [from, to, pair, mapping] {
-            cedar_value_free(value);
+            verin_value_free(value);
         }
     }
 }
@@ -166,38 +166,38 @@ fn list_results_and_mapping_arguments_are_values() {
 fn simplify_a_zero_second_budget_returns_the_original_expression() {
     let session = Session::new();
     let input = session.parse("sin(x)^2 + cos(x)^2");
-    let zero = cedar_value_new_integer(0);
+    let zero = verin_value_new_integer(0);
     let mut name = std::ptr::null_mut();
     let mut pair = std::ptr::null_mut();
     let mut budget = std::ptr::null_mut();
     let mut result = 0;
     unsafe {
-        assert_eq!(cedar_value_new_text(c"time".as_ptr(), 4, &mut name), OK);
+        assert_eq!(verin_value_new_text(c"time".as_ptr(), 4, &mut name), OK);
         assert_eq!(
-            cedar_value_new_list(
+            verin_value_new_list(
                 [name.cast_const(), zero.cast_const()].as_ptr(),
                 2,
                 &mut pair
             ),
             OK
         );
-        assert_eq!(cedar_value_new_list(&pair.cast_const(), 1, &mut budget), OK);
-        let mut options = MaybeUninit::<cedar_simplify_options>::uninit();
-        cedar_simplify_options_init(options.as_mut_ptr());
+        assert_eq!(verin_value_new_list(&pair.cast_const(), 1, &mut budget), OK);
+        let mut options = MaybeUninit::<verin_simplify_options>::uninit();
+        verin_simplify_options_init(options.as_mut_ptr());
         let mut options = options.assume_init();
         options.budget = budget;
         assert_eq!(
-            cedar_simplify(session.ctx, input, &options, &mut result),
+            verin_simplify(session.ctx, input, &options, &mut result),
             OK
         );
         assert_eq!(result, input);
         assert_eq!(
-            cedar_simplify(session.ctx, input, std::ptr::null(), &mut result),
+            verin_simplify(session.ctx, input, std::ptr::null(), &mut result),
             OK
         );
         assert_eq!(result, session.integer(1));
         for value in [zero, name, pair, budget] {
-            cedar_value_free(value);
+            verin_value_free(value);
         }
     }
 }
@@ -211,20 +211,20 @@ fn operators_apply_and_compose_through_the_c_api() {
     let mut linear = 0;
     unsafe {
         assert_eq!(
-            cedar_operator_from_formula(session.ctx, identity, std::ptr::null(), &mut operator),
+            verin_operator_from_formula(session.ctx, identity, std::ptr::null(), &mut operator),
             OK
         );
         assert_eq!(
-            cedar_multiply(session.ctx, operator, operator, &mut square),
+            verin_multiply(session.ctx, operator, operator, &mut square),
             OK
         );
         assert_eq!(
-            cedar_operator_apply(session.ctx, square, f, std::ptr::null(), &mut output),
+            verin_operator_apply(session.ctx, square, f, std::ptr::null(), &mut output),
             OK
         );
         assert_eq!(output, f);
         assert_eq!(
-            cedar_operator_is_linear(session.ctx, square, std::ptr::null(), &mut linear),
+            verin_operator_is_linear(session.ctx, square, std::ptr::null(), &mut linear),
             OK
         );
         assert_eq!(linear, 1);

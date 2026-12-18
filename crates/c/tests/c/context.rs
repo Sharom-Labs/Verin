@@ -1,22 +1,22 @@
 use std::sync::Arc;
 
-use cedar::{Error, ErrorKind, Workspace};
-use cedar_c::*;
+use verin::{Error, ErrorKind, Workspace};
+use verin_c::*;
 
 use crate::support::{Session, borrowed};
 
 #[test]
 fn a_panic_in_the_engine_becomes_an_internal_error() {
-    let _test = cedar_test_support::start();
-    let context = Context::new(Arc::new(Workspace::new(cedar::registry())));
+    let _test = verin_test_support::start();
+    let context = Context::new(Arc::new(Workspace::new(verin::registry())));
     let status = call(Some(&context), |_| -> Result<(), Error> {
         panic!("deliberate")
     });
     assert_eq!(status, INTERNAL_ERROR);
     let error = context.error();
-    assert_eq!(unsafe { cedar_error_kind(error) }, 600);
-    let message = borrowed(unsafe { cedar_error_message(error, std::ptr::null_mut()) });
-    assert!(message.contains("a bug in Cedar: deliberate"), "{message}");
+    assert_eq!(unsafe { verin_error_kind(error) }, 600);
+    let message = borrowed(unsafe { verin_error_message(error, std::ptr::null_mut()) });
+    assert!(message.contains("a bug in Verin: deliberate"), "{message}");
     // The context still works afterwards.
     assert_eq!(call(Some(&context), |_| Ok(())), OK);
     assert!(context.error().is_null());
@@ -29,7 +29,7 @@ fn a_context_already_in_a_call_refuses_another() {
     let context = unsafe { &*ctx };
     let status = call(Some(context), |_| {
         let mut result = 0;
-        let inner = unsafe { cedar_integer(ctx, 1, &mut result) };
+        let inner = unsafe { verin_integer(ctx, 1, &mut result) };
         assert_eq!(inner, USAGE_ERROR);
         Ok(())
     });
@@ -38,8 +38,8 @@ fn a_context_already_in_a_call_refuses_another() {
 
 #[test]
 fn errors_carry_their_category_kind_and_message() {
-    let _test = cedar_test_support::start();
-    let context = Context::new(Arc::new(Workspace::new(cedar::registry())));
+    let _test = verin_test_support::start();
+    let context = Context::new(Arc::new(Workspace::new(verin::registry())));
     let status = call(Some(&context), |_| {
         Err(Error::new(
             ErrorKind::UnknownName {
@@ -52,20 +52,20 @@ fn errors_carry_their_category_kind_and_message() {
     assert_eq!(status, USAGE_ERROR);
     let error = context.error();
     unsafe {
-        assert_eq!(cedar_error_category(error), USAGE_ERROR);
-        assert_eq!(cedar_error_kind(error), 507);
-        assert_eq!(borrowed(cedar_error_kind_name(error)), "UnknownName");
+        assert_eq!(verin_error_category(error), USAGE_ERROR);
+        assert_eq!(verin_error_kind(error), 507);
+        assert_eq!(borrowed(verin_error_kind_name(error)), "UnknownName");
         let mut length = 0;
-        assert_eq!(borrowed(cedar_error_name(error, &mut length)), "simplfy");
+        assert_eq!(borrowed(verin_error_name(error, &mut length)), "simplfy");
         assert_eq!(length, 7);
-        assert_eq!(cedar_error_suggestion_count(error), 1);
+        assert_eq!(verin_error_suggestion_count(error), 1);
         assert_eq!(
-            borrowed(cedar_error_suggestion(error, 0, std::ptr::null_mut())),
+            borrowed(verin_error_suggestion(error, 0, std::ptr::null_mut())),
             "simplify"
         );
-        assert!(cedar_error_suggestion(error, 1, std::ptr::null_mut()).is_null());
-        assert!(cedar_error_parameter(error, std::ptr::null_mut()).is_null());
-        assert_eq!(cedar_error_condition(error), 0);
+        assert!(verin_error_suggestion(error, 1, std::ptr::null_mut()).is_null());
+        assert!(verin_error_parameter(error, std::ptr::null_mut()).is_null());
+        assert_eq!(verin_error_condition(error), 0);
     }
 }
 
@@ -74,19 +74,19 @@ fn a_tiny_time_limit_is_reached_and_removing_it_works_again() {
     let session = Session::new();
     let x = session.symbol("x");
     unsafe {
-        assert_eq!(cedar_context_set_time_limit(session.ctx, 1e-9), OK);
+        assert_eq!(verin_context_set_time_limit(session.ctx, 1e-9), OK);
         let mut result = 0;
-        let status = cedar_expand(session.ctx, x, std::ptr::null(), &mut result);
+        let status = verin_expand(session.ctx, x, std::ptr::null(), &mut result);
         assert_eq!(status, LIMIT_REACHED, "{}", session.message());
         assert_eq!(session.kind(), 301);
         assert_eq!(result, 0);
-        assert_eq!(cedar_context_set_time_limit(session.ctx, 0.0), OK);
+        assert_eq!(verin_context_set_time_limit(session.ctx, 0.0), OK);
         assert_eq!(
-            cedar_expand(session.ctx, x, std::ptr::null(), &mut result),
+            verin_expand(session.ctx, x, std::ptr::null(), &mut result),
             OK
         );
         assert_eq!(result, x);
-        assert_eq!(cedar_context_set_time_limit(session.ctx, -1.0), USAGE_ERROR);
+        assert_eq!(verin_context_set_time_limit(session.ctx, -1.0), USAGE_ERROR);
     }
 }
 
@@ -95,21 +95,21 @@ fn the_engine_memory_limit_is_checked() {
     let session = Session::new();
     let x = session.symbol("x");
     unsafe {
-        assert_eq!(cedar_context_set_memory_limit_engine(session.ctx, 1), OK);
+        assert_eq!(verin_context_set_memory_limit_engine(session.ctx, 1), OK);
         let mut result = 0;
-        let status = cedar_expand(session.ctx, x, std::ptr::null(), &mut result);
+        let status = verin_expand(session.ctx, x, std::ptr::null(), &mut result);
         assert_eq!(status, LIMIT_REACHED);
         assert_eq!(session.kind(), 302);
-        assert_eq!(cedar_context_set_memory_limit_engine(session.ctx, 0), OK);
-        assert_eq!(cedar_context_set_memory_limit(session.ctx, 0), OK);
+        assert_eq!(verin_context_set_memory_limit_engine(session.ctx, 0), OK);
+        assert_eq!(verin_context_set_memory_limit(session.ctx, 0), OK);
     }
 }
 
 #[test]
 fn cancelling_with_no_call_running_does_nothing() {
     let session = Session::new();
-    assert!(!unsafe { cedar_context_cancel(session.ctx) });
-    assert!(!unsafe { cedar_context_cancel(std::ptr::null_mut()) });
+    assert!(!unsafe { verin_context_cancel(session.ctx) });
+    assert!(!unsafe { verin_context_cancel(std::ptr::null_mut()) });
     let x = session.symbol("x");
     assert_ne!(x, 0);
 }
@@ -125,14 +125,14 @@ fn a_call_cancelled_from_another_thread_stops() {
     let canceller = std::thread::spawn(move || {
         let ctx = ctx as *mut Context;
         loop {
-            if unsafe { cedar_context_cancel(ctx) } {
+            if unsafe { verin_context_cancel(ctx) } {
                 return;
             }
             std::thread::yield_now();
         }
     });
     let mut result = 0;
-    let status = unsafe { cedar_expand(session.ctx, big, std::ptr::null(), &mut result) };
+    let status = unsafe { verin_expand(session.ctx, big, std::ptr::null(), &mut result) };
     canceller.join().unwrap();
     assert_eq!(status, LIMIT_REACHED, "{}", session.message());
     assert_eq!(session.kind(), 303);

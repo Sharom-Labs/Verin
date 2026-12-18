@@ -1,7 +1,7 @@
 //! The haversine-family heads keep their written form. Their definitions
 //! are also used by the numerical evaluator and the simplification method.
 
-use cedar_kernel::{
+use verin_kernel::{
     BuiltinFunction as B, Ctx, Error, ErrorKind, Facts, Implementation, Integer, PropertyKey,
     PropertyValue, Rational, RegistrationError, RegistryBuilder, Value,
 };
@@ -28,7 +28,7 @@ pub(super) fn register(
     Ok(())
 }
 
-fn domain(ctx: &Ctx<'_>, _: cedar_kernel::FunctionId, args: &[cedar_kernel::Expr]) -> Facts {
+fn domain(ctx: &Ctx<'_>, _: verin_kernel::FunctionId, args: &[verin_kernel::Expr]) -> Facts {
     // These functions take finite complex scalars. Definedness for the
     // non-entire heads comes from the definition, not from a TOTAL flag.
     let [z] = args else {
@@ -41,7 +41,7 @@ fn domain(ctx: &Ctx<'_>, _: cedar_kernel::FunctionId, args: &[cedar_kernel::Expr
     }
 }
 
-fn input(args: &[Value]) -> Result<cedar_kernel::Expr, Error> {
+fn input(args: &[Value]) -> Result<verin_kernel::Expr, Error> {
     match args {
         [Value::Expr(z)] => Ok(*z),
         _ => Err(Error::new(
@@ -51,7 +51,7 @@ fn input(args: &[Value]) -> Result<cedar_kernel::Expr, Error> {
     }
 }
 
-fn half(ctx: &Ctx<'_>, z: cedar_kernel::Expr) -> Result<cedar_kernel::Expr, Error> {
+fn half(ctx: &Ctx<'_>, z: verin_kernel::Expr) -> Result<verin_kernel::Expr, Error> {
     let half = Rational::new(Integer::ONE, Integer::from_i64(2), ctx.run())?;
     ctx.multiply(ctx.rational(half)?, z)
 }

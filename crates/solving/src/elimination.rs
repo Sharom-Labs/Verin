@@ -4,7 +4,7 @@
 //! the other equations, they are solved for the remaining unknowns, and
 //! `u` is computed back from each solution.
 
-use cedar_kernel::{Ctx, Error, Expr, NodeView};
+use verin_kernel::{Ctx, Error, Expr, NodeView};
 
 use crate::build;
 use crate::operation::Solver;

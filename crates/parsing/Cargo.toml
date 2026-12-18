@@ -1,5 +1,5 @@
 [package]
-name = "cedar-parsing"
+name = "verin-parsing"
 version.workspace = true
 edition.workspace = true
 license.workspace = true
@@ -10,14 +10,14 @@ publish = false
 test = false
 
 [dependencies]
-cedar-kernel.workspace = true
+verin-kernel.workspace = true
 
 [lints]
 workspace = true
 
 [dev-dependencies]
-cedar-api.workspace = true
-cedar-core-functions.workspace = true
-cedar-execution.workspace = true
-cedar-printing.workspace = true
-cedar-test-support.workspace = true
+verin-api.workspace = true
+verin-core-functions.workspace = true
+verin-execution.workspace = true
+verin-printing.workspace = true
+verin-test-support.workspace = true

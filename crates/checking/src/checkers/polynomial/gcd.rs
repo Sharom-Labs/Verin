@@ -14,8 +14,8 @@
 //! generator order) has a positive real part and a nonnegative imaginary
 //! part.
 
-use cedar_arithmetic::Rational;
-use cedar_kernel::{BuiltinFunction, Ctx, Error, ErrorKind, EvidenceLevel, Expr, Value};
+use verin_arithmetic::Rational;
+use verin_kernel::{BuiltinFunction, Ctx, Error, ErrorKind, EvidenceLevel, Expr, Value};
 
 use super::super::gaussian::Gaussian;
 use super::arithmetic::Polynomial;
@@ -168,7 +168,7 @@ fn replay(
     }
 }
 
-/// `CedarProved` when `g`, a gcd of `a` and `b` with cofactors `qa` and
+/// `VerinProved` when `g`, a gcd of `a` and `b` with cofactors `qa` and
 /// `qb`, is normalized as claimed (see the module notes); refuted
 /// otherwise, since the gcd is unique once normalized.
 fn normalized(
@@ -178,7 +178,7 @@ fn normalized(
     refuted: impl FnOnce() -> Result<Error, Error>,
 ) -> Result<EvidenceLevel, Error> {
     if g.is_zero() {
-        return Ok(EvidenceLevel::CedarProved);
+        return Ok(EvidenceLevel::VerinProved);
     }
     let scale = Gaussian::real(Rational::from_integer(content::denominator(ctx, &[a, b])?));
     let scaled = g.scale(&scale, ctx)?;
@@ -190,7 +190,7 @@ fn normalized(
         && lead.real.signum() > 0
         && lead.imaginary.signum() >= 0
     {
-        Ok(EvidenceLevel::CedarProved)
+        Ok(EvidenceLevel::VerinProved)
     } else {
         Err(refuted()?)
     }
@@ -203,6 +203,6 @@ fn refuted(ctx: &Ctx<'_>, a: Expr, b: Expr, g: Expr, why: &str) -> Result<Error,
             claim,
             counterexample: None,
         },
-        format!("a greatest common divisor failed its exact check: {why}; this is a bug in Cedar"),
+        format!("a greatest common divisor failed its exact check: {why}; this is a bug in Verin"),
     ))
 }

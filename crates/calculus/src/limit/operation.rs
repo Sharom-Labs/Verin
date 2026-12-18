@@ -3,10 +3,10 @@
 //! parameter's sign, `no_limit(...)` for a proved nonexistence, or the
 //! unevaluated `limit(...)`.
 
-use cedar_kernel::{
+use verin_kernel::{
     BuiltinFunction, Ctx, Error, Expr, Integer, NodeView, StandardDomain, SymbolOptions, Value,
 };
-use cedar_rewriting::substitute_exact;
+use verin_rewriting::substitute_exact;
 
 use super::outcome::{Outcome, Stop};
 use super::{Answer, Problem, compute, heads, mentions};
@@ -30,7 +30,7 @@ pub(crate) fn limit_operation(ctx: &Ctx<'_>, arguments: &[Value]) -> Result<Valu
         ));
     };
     if !matches!(ctx.view(*variable)?, NodeView::Symbol(_))
-        || cedar_sets::derivative_of::is_declared_function(ctx, *variable)?
+        || verin_sets::derivative_of::is_declared_function(ctx, *variable)?
     {
         return Err(crate::invalid(
             "variable",
@@ -144,7 +144,7 @@ fn decide(
         }
         Err(Stop::Undecided) => unevaluated(ctx, e, to, problem)?,
         Err(Stop::NeedsSign(parameter)) if depth < SPLIT_DEPTH => {
-            cites.push("Cedar.Rules.limitCases");
+            cites.push("Verin.Rules.limitCases");
             split(ctx, e, to, problem, parameter, depth, cites)?
         }
         Err(Stop::NeedsSign(_)) => unevaluated(ctx, e, to, problem)?,
@@ -226,7 +226,7 @@ fn split(
         } else {
             let function = ctx.registry().function(set).ok_or_else(|| {
                 Error::new(
-                    cedar_kernel::ErrorKind::Internal,
+                    verin_kernel::ErrorKind::Internal,
                     format!(
                         "internal error: the set '{set}' is not registered; please report this bug"
                     ),
@@ -261,7 +261,7 @@ fn split(
             Ok(value) => value,
             // The input is undefined for these parameter values (`1/a` at
             // `a = 0`): no branch is given there.
-            Err(error) if matches!(error.kind, cedar_kernel::ErrorKind::Undefined { .. }) => {
+            Err(error) if matches!(error.kind, verin_kernel::ErrorKind::Undefined { .. }) => {
                 continue;
             }
             Err(error) => return Err(error),

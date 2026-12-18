@@ -3,7 +3,7 @@ requires = ["maturin>=1.9,<2"]
 build-backend = "maturin"
 
 [project]
-name = "cedar"
+name = "verin"
 description = "A computer algebra system"
 requires-python = ">=3.11"
 license = "MIT OR Apache-2.0 OR BSD-3-Clause"
@@ -11,5 +11,5 @@ dynamic = ["version"]
 
 [tool.maturin]
 python-source = "python"
-module-name = "cedar._cedar"
+module-name = "verin._verin"
 features = ["pyo3/extension-module"]

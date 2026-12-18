@@ -11,9 +11,9 @@
 //! Unlike Bareiss elimination, whose entries grow to the size of the
 //! determinant, every elimination step here is machine-word arithmetic.
 
-use cedar_execution::{Interrupt, Run, map_in_order};
-use cedar_kernel::{Error, Integer};
-use cedar_number_theory::{Modulus, is_prime_u64};
+use verin_execution::{Interrupt, Run, map_in_order};
+use verin_kernel::{Error, Integer};
+use verin_number_theory::{Modulus, is_prime_u64};
 
 use super::modular::ModularMatrix;
 

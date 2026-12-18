@@ -17,9 +17,9 @@ use crate::cargo::TestBinary;
 use crate::libtest::{Outcome, Progress, ProgressParser, failure_output, parse_list};
 use crate::measurement::GuardRecord;
 
-/// The variable `cedar-test-support` reads (kept in sync with
-/// `cedar_test_support::MEASUREMENTS_VARIABLE`).
-pub const MEASUREMENTS_VARIABLE: &str = "CEDAR_TEST_MEASUREMENTS";
+/// The variable `verin-test-support` reads (kept in sync with
+/// `verin_test_support::MEASUREMENTS_VARIABLE`).
+pub const MEASUREMENTS_VARIABLE: &str = "VERIN_TEST_MEASUREMENTS";
 
 /// Tests of one binary to run in one process.
 #[derive(Clone, Debug, PartialEq, Eq, PartialOrd, Ord)]

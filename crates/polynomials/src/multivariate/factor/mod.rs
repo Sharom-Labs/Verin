@@ -11,8 +11,8 @@ mod wang;
 
 use std::cmp::Ordering;
 
-use cedar_arithmetic::Integer;
-use cedar_execution::Run;
+use verin_arithmetic::Integer;
+use verin_execution::Run;
 
 use super::variables::{degrees, is_constant, restore_variables, select_variables};
 use super::{Monomial, MonomialOrder, MultivariateIntegerPolynomial};

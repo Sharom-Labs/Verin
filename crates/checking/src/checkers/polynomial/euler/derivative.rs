@@ -3,8 +3,8 @@
 use super::{B, Coordinates, Input, MAX_DEPTH, finite_symbol, reading, split};
 use crate::core::derivative::{self, Input as Source, Needs, Oscillation};
 use crate::core::gaussian::Gaussian;
-use cedar_arithmetic::ArithmeticError;
-use cedar_kernel::{Ctx, Error, Expr, FactBits, NodeView, StandardDomain};
+use verin_arithmetic::ArithmeticError;
+use verin_kernel::{Ctx, Error, Expr, FactBits, NodeView, StandardDomain};
 
 impl Coordinates {
     fn slot(&mut self, e: Expr) -> usize {

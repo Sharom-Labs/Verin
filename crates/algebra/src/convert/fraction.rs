@@ -1,7 +1,7 @@
 //! Second pass, fraction reading: an expression as a ratio of polynomials.
 
-use cedar_kernel::{BuiltinFunction, Ctx, Error, ErrorKind, Expr, IdMap, NodeView, Rational};
-use cedar_polynomials::MultivariateRationalPolynomial as Polynomial;
+use verin_kernel::{BuiltinFunction, Ctx, Error, ErrorKind, Expr, IdMap, NodeView, Rational};
+use verin_polynomials::MultivariateRationalPolynomial as Polynomial;
 
 use super::polynomial::{constant, monomial, power_of};
 use super::{Exponent, Generators, Mode, exponent};

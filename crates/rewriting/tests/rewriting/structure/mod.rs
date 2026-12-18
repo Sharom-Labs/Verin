@@ -8,11 +8,11 @@ mod properties;
 mod repeated;
 mod substitution;
 
-use cedar_kernel::*;
+use verin_kernel::*;
 
 use crate::support::*;
 
-/// `x - y` as Cedar builds it: `x + (-1)·y`.
+/// `x - y` as Verin builds it: `x + (-1)·y`.
 pub fn subtract(ctx: &Ctx<'_>, a: Expr, b: Expr) -> Expr {
     add(ctx, &[a, multiply(ctx, &[int(ctx, -1), b])])
 }

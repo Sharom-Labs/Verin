@@ -1,8 +1,8 @@
 //! Exact values at the special angles `0, π/6, π/4, π/3, π/2`, reached
 //! from `[0, π]` by the supplement `π - x`.
 
-use cedar_arithmetic::{Integer, Rational};
-use cedar_kernel::{Construction, Ctx, Error, Expr};
+use verin_arithmetic::{Integer, Rational};
+use verin_kernel::{Construction, Ctx, Error, Expr};
 
 use super::Kind;
 use crate::guards::undefined;
@@ -37,9 +37,9 @@ pub(super) fn value(
     }
     if supplement {
         construction.cite(if kind == Kind::Sine {
-            "Cedar.Rules.sinSupplement"
+            "Verin.Rules.sinSupplement"
         } else {
-            "Cedar.Rules.cosSupplement"
+            "Verin.Rules.cosSupplement"
         });
     }
     construction.cite(theorem(kind, index));
@@ -53,7 +53,7 @@ pub(super) fn value(
     };
     if radicand > 1 {
         // The table's √2 and √3 are Mathlib's real square roots.
-        construction.cite("Cedar.Rules.squareRootReal");
+        construction.cite("Verin.Rules.squareRootReal");
     }
     let mut result = ctx.multiply(
         number(ctx, numerator, denominator)?,
@@ -76,24 +76,24 @@ fn position(ctx: &Ctx<'_>, angle: &Rational) -> Result<Option<usize>, Error> {
 
 fn theorem(kind: Kind, index: usize) -> &'static str {
     const SINE: [&str; 5] = [
-        "Cedar.Rules.sinZero",
-        "Cedar.Rules.sinPiDivSix",
-        "Cedar.Rules.sinPiDivFour",
-        "Cedar.Rules.sinPiDivThree",
-        "Cedar.Rules.sinPiDivTwo",
+        "Verin.Rules.sinZero",
+        "Verin.Rules.sinPiDivSix",
+        "Verin.Rules.sinPiDivFour",
+        "Verin.Rules.sinPiDivThree",
+        "Verin.Rules.sinPiDivTwo",
     ];
     const COSINE: [&str; 5] = [
-        "Cedar.Rules.cosZero",
-        "Cedar.Rules.cosPiDivSix",
-        "Cedar.Rules.cosPiDivFour",
-        "Cedar.Rules.cosPiDivThree",
-        "Cedar.Rules.cosPiDivTwo",
+        "Verin.Rules.cosZero",
+        "Verin.Rules.cosPiDivSix",
+        "Verin.Rules.cosPiDivFour",
+        "Verin.Rules.cosPiDivThree",
+        "Verin.Rules.cosPiDivTwo",
     ];
     const TANGENT: [&str; 4] = [
-        "Cedar.Rules.tanZero",
-        "Cedar.Rules.tanPiDivSix",
-        "Cedar.Rules.tanPiDivFour",
-        "Cedar.Rules.tanPiDivThree",
+        "Verin.Rules.tanZero",
+        "Verin.Rules.tanPiDivSix",
+        "Verin.Rules.tanPiDivFour",
+        "Verin.Rules.tanPiDivThree",
     ];
     match kind {
         Kind::Sine => SINE[index],

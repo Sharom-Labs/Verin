@@ -3,7 +3,7 @@ use std::io::Write;
 
 /// The environment variable naming the file the runner reads measurements
 /// from (one JSON object per line). Unset under plain `cargo test`.
-pub const MEASUREMENTS_VARIABLE: &str = "CEDAR_TEST_MEASUREMENTS";
+pub const MEASUREMENTS_VARIABLE: &str = "VERIN_TEST_MEASUREMENTS";
 
 /// What one test cost, as measured between [`crate::start`] and its end.
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
@@ -67,7 +67,7 @@ impl Measurement {
             .and_then(|mut file| file.write_all(line.as_bytes()));
         if let Err(error) = written {
             eprintln!(
-                "cedar-test-support: cannot append to {}: {error}",
+                "verin-test-support: cannot append to {}: {error}",
                 path.to_string_lossy()
             );
         }

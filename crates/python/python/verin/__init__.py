@@ -1,0 +1,160 @@
+"""Verin: a computer algebra system.
+
+```python
+from verin import Symbol
+x = Symbol("x")
+(x / x).print()  # 1  (x ≠ 0)
+```
+"""
+
+from dataclasses import dataclass
+
+from verin import _verin
+from verin._verin import (
+    Condition,
+    Expression,
+    Function,
+    FunctionCall,
+    InfiniteValue,
+    Integer,
+    Matrix,
+    Number,
+    Operator,
+    Rational,
+    SetExpression,
+    Settings,
+    Solution,
+    Symbol,
+    Workspace,
+    settings,
+)
+from verin._operations import CONDITION_METHODS, EXPRESSION_METHODS, OPERATOR_METHODS
+from verin import errors as _errors
+from verin.errors import *  # noqa: F403
+from verin import _interrupts
+from verin._reports import Evidence, Report, Step
+
+_interrupts.install()
+
+
+def _mix_in(target: type, mixins: tuple[type, ...]) -> None:
+    """Copies the generated methods onto the native class.
+
+    The native class cannot have Python base classes, and native fast paths
+    create its instances directly, so the generated mixins are applied by
+    copying their attributes. A name defined natively is never replaced.
+    """
+    for mixin in mixins:
+        for name, value in vars(mixin).items():
+            if name.startswith("__") or hasattr(target, name):
+                continue
+            setattr(target, name, value)
+
+
+_mix_in(Expression, EXPRESSION_METHODS)
+_mix_in(Condition, CONDITION_METHODS)
+_mix_in(Operator, OPERATOR_METHODS)
+
+# Generated free functions (such as `gcd`) are exported at the top level.
+from verin import _operations  # noqa: E402
+
+_FREE_FUNCTIONS = [
+    name
+    for module in vars(_operations).values()
+    if isinstance(module, type(_operations))
+    for name in getattr(module, "__all__", ())
+    if not name.endswith("Methods")
+]
+globals().update({name: getattr(_operations, name) for name in _FREE_FUNCTIONS})
+
+
+def _rational(cls: type, numerator: int, denominator: int) -> "Rational | Integer":
+    return _verin.rational(numerator, denominator)
+
+
+# `Rational(4, 2)` is the Integer 2, so its constructor is set here: a
+# native constructor must return its own class.
+Rational.__new__ = staticmethod(_rational)  # type: ignore[method-assign]
+Rational.__new__.__doc__ = _verin.rational.__doc__
+
+Condition.true = _verin.construct("true")  # type: ignore[attr-defined]
+infinity: InfiniteValue = _verin.construct("infinity")
+"""`+∞`, the extended reals' top (Lean's `EReal` `⊤`); `-infinity` is `-∞`."""
+complex_infinity: InfiniteValue = _verin.construct("complex_infinity")
+"""The one unsigned point at infinity of the extended complex plane."""
+Condition.false = _verin.construct("false")  # type: ignore[attr-defined]
+
+from verin import _storage  # noqa: E402
+from verin._storage import (  # noqa: E402
+    CacheStatus,
+    SavedWork,
+    SaveReport,
+    cache_status,
+    load,
+    save,
+    use_cache,
+)
+
+Workspace.save = _storage._workspace_save  # type: ignore[attr-defined]
+
+
+def derivative_of(function: Function, position: int) -> Function:
+    """The partial derivative of ``function`` along its argument at
+    ``position``, counted from 1: ``derivative_of(q, 1)(t)`` is ``q′(t)``,
+    ``derivative_of(f, 2)(x, y)`` is ``∂₂f(x, y)``. Derivatives of calls
+    build these heads; this spelling is the code form that reads them back."""
+    return _verin.construct("derivative_of", function, position)
+
+from verin import _matrices  # noqa: E402, F401
+from verin._piecewise import Piecewise  # noqa: E402
+from verin._solutions import Case  # noqa: E402
+from verin import _sets  # noqa: E402
+from verin._sets import *  # noqa: E402, F403
+from verin import units  # noqa: E402
+
+
+@dataclass(frozen=True)
+class Decorations:
+    """Accents and side scripts on a symbol: part of its identity, never of
+    its meaning. ``over=`` and ``under=`` take one mark or a sequence, stacked
+    from the symbol outward."""
+
+    over: str | tuple[str, ...] | None = None
+    under: str | tuple[str, ...] | None = None
+    left_superscript: str | None = None
+    left_subscript: str | None = None
+    primes: int = 0
+
+
+__all__ = [
+    "Case",
+    "Condition",
+    "Decorations",
+    "Expression",
+    "Evidence",
+    "Report",
+    "Step",
+    "Function",
+    "FunctionCall",
+    "InfiniteValue",
+    "Integer",
+    "Matrix",
+    "Number",
+    "Operator",
+    "Piecewise",
+    "Rational",
+    "SetExpression",
+    "Settings",
+    "Solution",
+    "Symbol",
+    "Workspace",
+    "complex_infinity",
+    "derivative_of",
+    "infinity",
+    "settings",
+    "units",
+    *_FREE_FUNCTIONS,
+    *_storage.__all__,
+    *_sets.__all__,
+    *_errors.__all__,
+]

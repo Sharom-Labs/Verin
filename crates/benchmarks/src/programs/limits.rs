@@ -3,7 +3,7 @@
 //! each `gruntz(e, x, oo)`, as `e.limit(x, to=infinity)`. Inputs are built
 //! in setup; the measured region is the nineteen limits.
 
-use cedar::*;
+use verin::*;
 
 use super::{symbol, text};
 use crate::session::Session;

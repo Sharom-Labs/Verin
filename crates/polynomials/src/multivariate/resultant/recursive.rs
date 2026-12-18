@@ -3,8 +3,8 @@
 //! variable's exponent zeroed, the variable count kept). The zero
 //! polynomial has no coefficients; otherwise the last one is nonzero.
 
-use cedar_arithmetic::Integer;
-use cedar_execution::Run;
+use verin_arithmetic::Integer;
+use verin_execution::Run;
 
 use crate::multivariate::exact_division::divide_exactly;
 use crate::{

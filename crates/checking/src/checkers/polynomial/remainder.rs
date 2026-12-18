@@ -7,7 +7,7 @@
 //! out. Without one, fraction-free elimination proposes a quotient for
 //! the same extracted check. Sampling alone never proves the claim.
 
-use cedar_kernel::{Ctx, Error, EvidenceLevel, Expr, Value};
+use verin_kernel::{Ctx, Error, EvidenceLevel, Expr, Value};
 
 use super::super::gaussian::Gaussian;
 use super::arithmetic::Polynomial;
@@ -39,7 +39,7 @@ pub(crate) fn check_pseudo_division_payload(
     let &[a, b, variable, r, q] = payload else {
         return Ok(EvidenceLevel::Failed);
     };
-    let claim = || ctx.construct_builtin(cedar_kernel::BuiltinFunction::Tuple, payload);
+    let claim = || ctx.construct_builtin(verin_kernel::BuiltinFunction::Tuple, payload);
     check(ctx, a, b, variable, r, Some(q), claim)
 }
 
@@ -112,7 +112,7 @@ fn check(
             _ => short_quotient(ctx, &reading, &pa, r_value, &q)?,
         };
         match answer {
-            Some(true) => return Ok(EvidenceLevel::CedarProved),
+            Some(true) => return Ok(EvidenceLevel::VerinProved),
             Some(false) if supplied && reading.atoms.only_symbols(ctx)? => {
                 return Err(refuted_exactly(claim()?, "a pseudo-division"));
             }

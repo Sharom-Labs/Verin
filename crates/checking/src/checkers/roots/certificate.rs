@@ -1,6 +1,6 @@
 //! The `root_isolation` certificate, with Sturm intervals or contractive rectangles.
 //!
-//! Payload (format version 1, see `cedar-algebraic-numbers`'
+//! Payload (format version 1, see `verin-algebraic-numbers`'
 //! `certificates`): `[p, selection, tuple(values...), order, factor...]`.
 //! Each step below is exact, so together they prove the claim:
 //!
@@ -19,9 +19,9 @@
 //!
 //! Overlapping projections are resolved by `ties`, not assumed equal.
 
-use cedar_arithmetic::{Integer, Rational};
-use cedar_kernel::{BuiltinFunction, Ctx, Error, ErrorKind, EvidenceLevel, Expr, IdMap, NodeView};
-use cedar_polynomials::{ComplexBox as RationalBox, IntegerPolynomial};
+use verin_arithmetic::{Integer, Rational};
+use verin_kernel::{BuiltinFunction, Ctx, Error, ErrorKind, EvidenceLevel, Expr, IdMap, NodeView};
+use verin_polynomials::{ComplexBox as RationalBox, IntegerPolynomial};
 
 use super::super::evaluate::{Evaluation, Evaluator};
 use super::internal;
@@ -226,7 +226,7 @@ fn check(ctx: &Ctx<'_>, payload: &[Expr]) -> Result<Option<Checked>, Error> {
         }
     }
     Ok(Some(Checked::Validated(if exact {
-        EvidenceLevel::CedarProved
+        EvidenceLevel::VerinProved
     } else {
         EvidenceLevel::Inconclusive
     })))
@@ -495,8 +495,8 @@ fn is_point(area: &RationalBox) -> bool {
 
 /// Whether the box holds exactly one root of the square-free `polynomial`;
 /// `None` when a count is undefined (a root on the boundary).
-/// The two box implications are Cedar.Rules.realRootIsolationCertificate
-/// and Cedar.Rules.complexRootIsolationCertificate. The other payload checks
+/// The two box implications are Verin.Rules.realRootIsolationCertificate
+/// and Verin.Rules.complexRootIsolationCertificate. The other payload checks
 /// (factorization, order and value identification) remain independent.
 fn one_root(
     polynomial: &IntegerPolynomial,

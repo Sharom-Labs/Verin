@@ -16,7 +16,7 @@
         "language": "rust",
         "function": "many_generators::degree_1"
       },
-      "translation": "The original measures Poly(x, xs) for x = xs[n // 2] of n = 1 symbols. Cedar has no polynomial type at the expression level (design: expressions and types, rings and polynomials); the closest operation that reads an expression as a polynomial in given generators is degree(x, xs), which is measured instead.",
+      "translation": "The original measures Poly(x, xs) for x = xs[n // 2] of n = 1 symbols. Verin has no polynomial type at the expression level (design: expressions and types, rings and polynomials); the closest operation that reads an expression as a polynomial in given generators is degree(x, xs), which is measured instead.",
       "expected": {
         "text": "1"
       },
@@ -47,7 +47,7 @@
         "language": "rust",
         "function": "many_generators::degree_10"
       },
-      "translation": "The original measures Poly(x, xs) for x = xs[n // 2] of n = 10 symbols. Cedar has no polynomial type at the expression level (design: expressions and types, rings and polynomials); the closest operation that reads an expression as a polynomial in given generators is degree(x, xs), which is measured instead.",
+      "translation": "The original measures Poly(x, xs) for x = xs[n // 2] of n = 10 symbols. Verin has no polynomial type at the expression level (design: expressions and types, rings and polynomials); the closest operation that reads an expression as a polynomial in given generators is degree(x, xs), which is measured instead.",
       "expected": {
         "text": "1"
       },
@@ -78,7 +78,7 @@
         "language": "rust",
         "function": "many_generators::degree_100"
       },
-      "translation": "The original measures Poly(x, xs) for x = xs[n // 2] of n = 100 symbols. Cedar has no polynomial type at the expression level (design: expressions and types, rings and polynomials); the closest operation that reads an expression as a polynomial in given generators is degree(x, xs), which is measured instead.",
+      "translation": "The original measures Poly(x, xs) for x = xs[n // 2] of n = 100 symbols. Verin has no polynomial type at the expression level (design: expressions and types, rings and polynomials); the closest operation that reads an expression as a polynomial in given generators is degree(x, xs), which is measured instead.",
       "expected": {
         "text": "1"
       },
@@ -109,7 +109,7 @@
         "language": "rust",
         "function": "many_generators::degree_500"
       },
-      "translation": "The original measures Poly(x, xs) for x = xs[n // 2] of n = 500 symbols. Cedar has no polynomial type at the expression level (design: expressions and types, rings and polynomials); the closest operation that reads an expression as a polynomial in given generators is degree(x, xs), which is measured instead.",
+      "translation": "The original measures Poly(x, xs) for x = xs[n // 2] of n = 500 symbols. Verin has no polynomial type at the expression level (design: expressions and types, rings and polynomials); the closest operation that reads an expression as a polynomial in given generators is degree(x, xs), which is measured instead.",
       "expected": {
         "text": "1"
       },
@@ -140,7 +140,7 @@
         "language": "rust",
         "function": "many_generators::is_linear_1"
       },
-      "translation": "The original measures .is_linear of the Poly(x, xs) built in setup (n = 1). Cedar has no polynomial type; the program measures degree(x, xs) <= 1, which includes reading x as a polynomial (the original's setup).",
+      "translation": "The original measures .is_linear of the Poly(x, xs) built in setup (n = 1). Verin has no polynomial type; the program measures degree(x, xs) <= 1, which includes reading x as a polynomial (the original's setup).",
       "expected": {
         "text": "true"
       },
@@ -171,7 +171,7 @@
         "language": "rust",
         "function": "many_generators::is_linear_10"
       },
-      "translation": "The original measures .is_linear of the Poly(x, xs) built in setup (n = 10). Cedar has no polynomial type; the program measures degree(x, xs) <= 1, which includes reading x as a polynomial (the original's setup).",
+      "translation": "The original measures .is_linear of the Poly(x, xs) built in setup (n = 10). Verin has no polynomial type; the program measures degree(x, xs) <= 1, which includes reading x as a polynomial (the original's setup).",
       "expected": {
         "text": "true"
       },
@@ -202,7 +202,7 @@
         "language": "rust",
         "function": "many_generators::is_linear_100"
       },
-      "translation": "The original measures .is_linear of the Poly(x, xs) built in setup (n = 100). Cedar has no polynomial type; the program measures degree(x, xs) <= 1, which includes reading x as a polynomial (the original's setup).",
+      "translation": "The original measures .is_linear of the Poly(x, xs) built in setup (n = 100). Verin has no polynomial type; the program measures degree(x, xs) <= 1, which includes reading x as a polynomial (the original's setup).",
       "expected": {
         "text": "true"
       },
@@ -233,7 +233,7 @@
         "language": "rust",
         "function": "many_generators::is_linear_500"
       },
-      "translation": "The original measures .is_linear of the Poly(x, xs) built in setup (n = 500). Cedar has no polynomial type; the program measures degree(x, xs) <= 1, which includes reading x as a polynomial (the original's setup).",
+      "translation": "The original measures .is_linear of the Poly(x, xs) built in setup (n = 500). Verin has no polynomial type; the program measures degree(x, xs) <= 1, which includes reading x as a polynomial (the original's setup).",
       "expected": {
         "text": "true"
       },
@@ -264,7 +264,7 @@
         "language": "rust",
         "function": "remainder_sequences::pseudo_remainder_linear_dense_1"
       },
-      "translation": "The expr variant of prem(f, g, x), mapped to Cedar's pseudo_remainder. Cedar has no polynomial type at the expression level (design: expressions and types, rings and polynomials), so all three variants run the same Cedar operation on the unexpanded products as the original builds them (setup), and the measured region includes reading them as polynomials.",
+      "translation": "The expr variant of prem(f, g, x), mapped to Verin's pseudo_remainder. Verin has no polynomial type at the expression level (design: expressions and types, rings and polynomials), so all three variants run the same Verin operation on the unexpanded products as the original builds them (setup), and the measured region includes reading them as polynomials.",
       "expected": {
         "text": "-8·x²·y1² - 4·x·y1³ - 4·y1·x³ - 24·y1·x² - 16·x·y1² - 8·x³ - 20·x·y1 - 16·x² - 8·x"
       },
@@ -295,7 +295,7 @@
         "language": "rust",
         "function": "remainder_sequences::pseudo_remainder_linear_dense_1"
       },
-      "translation": "The dense variant (SymPy's Poly, built from the expressions in setup) of prem(f, g, x), mapped to Cedar's pseudo_remainder. Cedar has no polynomial type at the expression level (design: expressions and types, rings and polynomials), so all three variants run the same Cedar operation on the unexpanded products as the original builds them (setup), and the measured region includes reading them as polynomials.",
+      "translation": "The dense variant (SymPy's Poly, built from the expressions in setup) of prem(f, g, x), mapped to Verin's pseudo_remainder. Verin has no polynomial type at the expression level (design: expressions and types, rings and polynomials), so all three variants run the same Verin operation on the unexpanded products as the original builds them (setup), and the measured region includes reading them as polynomials.",
       "expected": {
         "text": "-8·x²·y1² - 4·x·y1³ - 4·y1·x³ - 24·y1·x² - 16·x·y1² - 8·x³ - 20·x·y1 - 16·x² - 8·x"
       },
@@ -326,7 +326,7 @@
         "language": "rust",
         "function": "remainder_sequences::pseudo_remainder_linear_dense_1"
       },
-      "translation": "The sparse variant (SymPy's polynomial ring elements, built in setup) of prem(f, g, x), mapped to Cedar's pseudo_remainder. Cedar has no polynomial type at the expression level (design: expressions and types, rings and polynomials), so all three variants run the same Cedar operation on the unexpanded products as the original builds them (setup), and the measured region includes reading them as polynomials.",
+      "translation": "The sparse variant (SymPy's polynomial ring elements, built in setup) of prem(f, g, x), mapped to Verin's pseudo_remainder. Verin has no polynomial type at the expression level (design: expressions and types, rings and polynomials), so all three variants run the same Verin operation on the unexpanded products as the original builds them (setup), and the measured region includes reading them as polynomials.",
       "expected": {
         "text": "-8·x²·y1² - 4·x·y1³ - 4·y1·x³ - 24·y1·x² - 16·x·y1² - 8·x³ - 20·x·y1 - 16·x² - 8·x"
       },
@@ -357,7 +357,7 @@
         "language": "rust",
         "function": "remainder_sequences::pseudo_remainder_linear_dense_3"
       },
-      "translation": "The expr variant of prem(f, g, x), mapped to Cedar's pseudo_remainder. Cedar has no polynomial type at the expression level (design: expressions and types, rings and polynomials), so all three variants run the same Cedar operation on the unexpanded products as the original builds them (setup), and the measured region includes reading them as polynomials.",
+      "translation": "The expr variant of prem(f, g, x), mapped to Verin's pseudo_remainder. Verin has no polynomial type at the expression level (design: expressions and types, rings and polynomials), so all three variants run the same Verin operation on the unexpanded products as the original builds them (setup), and the measured region includes reading them as polynomials.",
       "expected": {
         "fnv1a64": "3f4e39b2cfbef5c2",
         "length": 497,
@@ -390,7 +390,7 @@
         "language": "rust",
         "function": "remainder_sequences::pseudo_remainder_linear_dense_3"
       },
-      "translation": "The dense variant (SymPy's Poly, built from the expressions in setup) of prem(f, g, x), mapped to Cedar's pseudo_remainder. Cedar has no polynomial type at the expression level (design: expressions and types, rings and polynomials), so all three variants run the same Cedar operation on the unexpanded products as the original builds them (setup), and the measured region includes reading them as polynomials.",
+      "translation": "The dense variant (SymPy's Poly, built from the expressions in setup) of prem(f, g, x), mapped to Verin's pseudo_remainder. Verin has no polynomial type at the expression level (design: expressions and types, rings and polynomials), so all three variants run the same Verin operation on the unexpanded products as the original builds them (setup), and the measured region includes reading them as polynomials.",
       "expected": {
         "fnv1a64": "3f4e39b2cfbef5c2",
         "length": 497,
@@ -423,7 +423,7 @@
         "language": "rust",
         "function": "remainder_sequences::pseudo_remainder_linear_dense_3"
       },
-      "translation": "The sparse variant (SymPy's polynomial ring elements, built in setup) of prem(f, g, x), mapped to Cedar's pseudo_remainder. Cedar has no polynomial type at the expression level (design: expressions and types, rings and polynomials), so all three variants run the same Cedar operation on the unexpanded products as the original builds them (setup), and the measured region includes reading them as polynomials.",
+      "translation": "The sparse variant (SymPy's polynomial ring elements, built in setup) of prem(f, g, x), mapped to Verin's pseudo_remainder. Verin has no polynomial type at the expression level (design: expressions and types, rings and polynomials), so all three variants run the same Verin operation on the unexpanded products as the original builds them (setup), and the measured region includes reading them as polynomials.",
       "expected": {
         "fnv1a64": "3f4e39b2cfbef5c2",
         "length": 497,
@@ -456,7 +456,7 @@
         "language": "rust",
         "function": "remainder_sequences::pseudo_remainder_linear_dense_5"
       },
-      "translation": "The expr variant of prem(f, g, x), mapped to Cedar's pseudo_remainder. Cedar has no polynomial type at the expression level (design: expressions and types, rings and polynomials), so all three variants run the same Cedar operation on the unexpanded products as the original builds them (setup), and the measured region includes reading them as polynomials.",
+      "translation": "The expr variant of prem(f, g, x), mapped to Verin's pseudo_remainder. Verin has no polynomial type at the expression level (design: expressions and types, rings and polynomials), so all three variants run the same Verin operation on the unexpanded products as the original builds them (setup), and the measured region includes reading them as polynomials.",
       "expected": {
         "fnv1a64": "cb87abeecd5d2d14",
         "length": 1329,
@@ -489,7 +489,7 @@
         "language": "rust",
         "function": "remainder_sequences::pseudo_remainder_linear_dense_5"
       },
-      "translation": "The dense variant (SymPy's Poly, built from the expressions in setup) of prem(f, g, x), mapped to Cedar's pseudo_remainder. Cedar has no polynomial type at the expression level (design: expressions and types, rings and polynomials), so all three variants run the same Cedar operation on the unexpanded products as the original builds them (setup), and the measured region includes reading them as polynomials.",
+      "translation": "The dense variant (SymPy's Poly, built from the expressions in setup) of prem(f, g, x), mapped to Verin's pseudo_remainder. Verin has no polynomial type at the expression level (design: expressions and types, rings and polynomials), so all three variants run the same Verin operation on the unexpanded products as the original builds them (setup), and the measured region includes reading them as polynomials.",
       "expected": {
         "fnv1a64": "cb87abeecd5d2d14",
         "length": 1329,
@@ -522,7 +522,7 @@
         "language": "rust",
         "function": "remainder_sequences::pseudo_remainder_linear_dense_5"
       },
-      "translation": "The sparse variant (SymPy's polynomial ring elements, built in setup) of prem(f, g, x), mapped to Cedar's pseudo_remainder. Cedar has no polynomial type at the expression level (design: expressions and types, rings and polynomials), so all three variants run the same Cedar operation on the unexpanded products as the original builds them (setup), and the measured region includes reading them as polynomials.",
+      "translation": "The sparse variant (SymPy's polynomial ring elements, built in setup) of prem(f, g, x), mapped to Verin's pseudo_remainder. Verin has no polynomial type at the expression level (design: expressions and types, rings and polynomials), so all three variants run the same Verin operation on the unexpanded products as the original builds them (setup), and the measured region includes reading them as polynomials.",
       "expected": {
         "fnv1a64": "cb87abeecd5d2d14",
         "length": 1329,
@@ -555,7 +555,7 @@
         "language": "rust",
         "function": "remainder_sequences::pseudo_remainder_quadratic_non_monic_1"
       },
-      "translation": "The expr variant of prem(f, g, x), mapped to Cedar's pseudo_remainder. Cedar has no polynomial type at the expression level (design: expressions and types, rings and polynomials), so all three variants run the same Cedar operation on the unexpanded products as the original builds them (setup), and the measured region includes reading them as polynomials.",
+      "translation": "The expr variant of prem(f, g, x), mapped to Verin's pseudo_remainder. Verin has no polynomial type at the expression level (design: expressions and types, rings and polynomials), so all three variants run the same Verin operation on the unexpanded products as the original builds them (setup), and the measured region includes reading them as polynomials.",
       "expected": {
         "text": "-x²·y1⁸ - 4·x³·y1⁵ - x²·y1⁶ - 4·x²·y1⁴ - y1⁶ - 4·x·y1³ - y1⁴ - 4·y1²"
       },
@@ -586,7 +586,7 @@
         "language": "rust",
         "function": "remainder_sequences::pseudo_remainder_quadratic_non_monic_1"
       },
-      "translation": "The dense variant (SymPy's Poly, built from the expressions in setup) of prem(f, g, x), mapped to Cedar's pseudo_remainder. Cedar has no polynomial type at the expression level (design: expressions and types, rings and polynomials), so all three variants run the same Cedar operation on the unexpanded products as the original builds them (setup), and the measured region includes reading them as polynomials.",
+      "translation": "The dense variant (SymPy's Poly, built from the expressions in setup) of prem(f, g, x), mapped to Verin's pseudo_remainder. Verin has no polynomial type at the expression level (design: expressions and types, rings and polynomials), so all three variants run the same Verin operation on the unexpanded products as the original builds them (setup), and the measured region includes reading them as polynomials.",
       "expected": {
         "text": "-x²·y1⁸ - 4·x³·y1⁵ - x²·y1⁶ - 4·x²·y1⁴ - y1⁶ - 4·x·y1³ - y1⁴ - 4·y1²"
       },
@@ -617,7 +617,7 @@
         "language": "rust",
         "function": "remainder_sequences::pseudo_remainder_quadratic_non_monic_1"
       },
-      "translation": "The sparse variant (SymPy's polynomial ring elements, built in setup) of prem(f, g, x), mapped to Cedar's pseudo_remainder. Cedar has no polynomial type at the expression level (design: expressions and types, rings and polynomials), so all three variants run the same Cedar operation on the unexpanded products as the original builds them (setup), and the measured region includes reading them as polynomials.",
+      "translation": "The sparse variant (SymPy's polynomial ring elements, built in setup) of prem(f, g, x), mapped to Verin's pseudo_remainder. Verin has no polynomial type at the expression level (design: expressions and types, rings and polynomials), so all three variants run the same Verin operation on the unexpanded products as the original builds them (setup), and the measured region includes reading them as polynomials.",
       "expected": {
         "text": "-x²·y1⁸ - 4·x³·y1⁵ - x²·y1⁶ - 4·x²·y1⁴ - y1⁶ - 4·x·y1³ - y1⁴ - 4·y1²"
       },
@@ -648,7 +648,7 @@
         "language": "rust",
         "function": "remainder_sequences::pseudo_remainder_quadratic_non_monic_3"
       },
-      "translation": "The expr variant of prem(f, g, x), mapped to Cedar's pseudo_remainder. Cedar has no polynomial type at the expression level (design: expressions and types, rings and polynomials), so all three variants run the same Cedar operation on the unexpanded products as the original builds them (setup), and the measured region includes reading them as polynomials.",
+      "translation": "The expr variant of prem(f, g, x), mapped to Verin's pseudo_remainder. Verin has no polynomial type at the expression level (design: expressions and types, rings and polynomials), so all three variants run the same Verin operation on the unexpanded products as the original builds them (setup), and the measured region includes reading them as polynomials.",
       "expected": {
         "fnv1a64": "3e841c06dd8d5f9b",
         "length": 752,
@@ -681,7 +681,7 @@
         "language": "rust",
         "function": "remainder_sequences::pseudo_remainder_quadratic_non_monic_3"
       },
-      "translation": "The dense variant (SymPy's Poly, built from the expressions in setup) of prem(f, g, x), mapped to Cedar's pseudo_remainder. Cedar has no polynomial type at the expression level (design: expressions and types, rings and polynomials), so all three variants run the same Cedar operation on the unexpanded products as the original builds them (setup), and the measured region includes reading them as polynomials.",
+      "translation": "The dense variant (SymPy's Poly, built from the expressions in setup) of prem(f, g, x), mapped to Verin's pseudo_remainder. Verin has no polynomial type at the expression level (design: expressions and types, rings and polynomials), so all three variants run the same Verin operation on the unexpanded products as the original builds them (setup), and the measured region includes reading them as polynomials.",
       "expected": {
         "fnv1a64": "3e841c06dd8d5f9b",
         "length": 752,
@@ -714,7 +714,7 @@
         "language": "rust",
         "function": "remainder_sequences::pseudo_remainder_quadratic_non_monic_3"
       },
-      "translation": "The sparse variant (SymPy's polynomial ring elements, built in setup) of prem(f, g, x), mapped to Cedar's pseudo_remainder. Cedar has no polynomial type at the expression level (design: expressions and types, rings and polynomials), so all three variants run the same Cedar operation on the unexpanded products as the original builds them (setup), and the measured region includes reading them as polynomials.",
+      "translation": "The sparse variant (SymPy's polynomial ring elements, built in setup) of prem(f, g, x), mapped to Verin's pseudo_remainder. Verin has no polynomial type at the expression level (design: expressions and types, rings and polynomials), so all three variants run the same Verin operation on the unexpanded products as the original builds them (setup), and the measured region includes reading them as polynomials.",
       "expected": {
         "fnv1a64": "3e841c06dd8d5f9b",
         "length": 752,
@@ -747,7 +747,7 @@
         "language": "rust",
         "function": "remainder_sequences::pseudo_remainder_quadratic_non_monic_5"
       },
-      "translation": "The expr variant of prem(f, g, x), mapped to Cedar's pseudo_remainder. Cedar has no polynomial type at the expression level (design: expressions and types, rings and polynomials), so all three variants run the same Cedar operation on the unexpanded products as the original builds them (setup), and the measured region includes reading them as polynomials.",
+      "translation": "The expr variant of prem(f, g, x), mapped to Verin's pseudo_remainder. Verin has no polynomial type at the expression level (design: expressions and types, rings and polynomials), so all three variants run the same Verin operation on the unexpanded products as the original builds them (setup), and the measured region includes reading them as polynomials.",
       "expected": {
         "fnv1a64": "b162d739646eb187",
         "length": 2549,
@@ -780,7 +780,7 @@
         "language": "rust",
         "function": "remainder_sequences::pseudo_remainder_quadratic_non_monic_5"
       },
-      "translation": "The dense variant (SymPy's Poly, built from the expressions in setup) of prem(f, g, x), mapped to Cedar's pseudo_remainder. Cedar has no polynomial type at the expression level (design: expressions and types, rings and polynomials), so all three variants run the same Cedar operation on the unexpanded products as the original builds them (setup), and the measured region includes reading them as polynomials.",
+      "translation": "The dense variant (SymPy's Poly, built from the expressions in setup) of prem(f, g, x), mapped to Verin's pseudo_remainder. Verin has no polynomial type at the expression level (design: expressions and types, rings and polynomials), so all three variants run the same Verin operation on the unexpanded products as the original builds them (setup), and the measured region includes reading them as polynomials.",
       "expected": {
         "fnv1a64": "b162d739646eb187",
         "length": 2549,
@@ -813,7 +813,7 @@
         "language": "rust",
         "function": "remainder_sequences::pseudo_remainder_quadratic_non_monic_5"
       },
-      "translation": "The sparse variant (SymPy's polynomial ring elements, built in setup) of prem(f, g, x), mapped to Cedar's pseudo_remainder. Cedar has no polynomial type at the expression level (design: expressions and types, rings and polynomials), so all three variants run the same Cedar operation on the unexpanded products as the original builds them (setup), and the measured region includes reading them as polynomials.",
+      "translation": "The sparse variant (SymPy's polynomial ring elements, built in setup) of prem(f, g, x), mapped to Verin's pseudo_remainder. Verin has no polynomial type at the expression level (design: expressions and types, rings and polynomials), so all three variants run the same Verin operation on the unexpanded products as the original builds them (setup), and the measured region includes reading them as polynomials.",
       "expected": {
         "fnv1a64": "b162d739646eb187",
         "length": 2549,
@@ -846,7 +846,7 @@
         "language": "rust",
         "function": "remainder_sequences::subresultants_linear_dense_1"
       },
-      "translation": "The expr variant of subresultants(f, g, x), mapped to Cedar's subresultants. Cedar has no polynomial type at the expression level (design: expressions and types, rings and polynomials), so all three variants run the same Cedar operation on the unexpanded products as the original builds them (setup), and the measured region includes reading them as polynomials. The result text joins the sequence's elements with '; '.",
+      "translation": "The expr variant of subresultants(f, g, x), mapped to Verin's subresultants. Verin has no polynomial type at the expression level (design: expressions and types, rings and polynomials), so all three variants run the same Verin operation on the unexpanded products as the original builds them (setup), and the measured region includes reading them as polynomials. The result text joins the sequence's elements with '; '.",
       "expected": {
         "fnv1a64": "fa1c3df97edd1400",
         "length": 629,
@@ -879,7 +879,7 @@
         "language": "rust",
         "function": "remainder_sequences::subresultants_linear_dense_1"
       },
-      "translation": "The dense variant (SymPy's Poly, built from the expressions in setup) of subresultants(f, g, x), mapped to Cedar's subresultants. Cedar has no polynomial type at the expression level (design: expressions and types, rings and polynomials), so all three variants run the same Cedar operation on the unexpanded products as the original builds them (setup), and the measured region includes reading them as polynomials. The result text joins the sequence's elements with '; '.",
+      "translation": "The dense variant (SymPy's Poly, built from the expressions in setup) of subresultants(f, g, x), mapped to Verin's subresultants. Verin has no polynomial type at the expression level (design: expressions and types, rings and polynomials), so all three variants run the same Verin operation on the unexpanded products as the original builds them (setup), and the measured region includes reading them as polynomials. The result text joins the sequence's elements with '; '.",
       "expected": {
         "fnv1a64": "fa1c3df97edd1400",
         "length": 629,
@@ -912,7 +912,7 @@
         "language": "rust",
         "function": "remainder_sequences::subresultants_linear_dense_1"
       },
-      "translation": "The sparse variant (SymPy's polynomial ring elements, built in setup) of subresultants(f, g, x), mapped to Cedar's subresultants. Cedar has no polynomial type at the expression level (design: expressions and types, rings and polynomials), so all three variants run the same Cedar operation on the unexpanded products as the original builds them (setup), and the measured region includes reading them as polynomials. The result text joins the sequence's elements with '; '.",
+      "translation": "The sparse variant (SymPy's polynomial ring elements, built in setup) of subresultants(f, g, x), mapped to Verin's subresultants. Verin has no polynomial type at the expression level (design: expressions and types, rings and polynomials), so all three variants run the same Verin operation on the unexpanded products as the original builds them (setup), and the measured region includes reading them as polynomials. The result text joins the sequence's elements with '; '.",
       "expected": {
         "fnv1a64": "fa1c3df97edd1400",
         "length": 629,
@@ -945,7 +945,7 @@
         "language": "rust",
         "function": "remainder_sequences::subresultants_linear_dense_2"
       },
-      "translation": "The expr variant of subresultants(f, g, x), mapped to Cedar's subresultants. Cedar has no polynomial type at the expression level (design: expressions and types, rings and polynomials), so all three variants run the same Cedar operation on the unexpanded products as the original builds them (setup), and the measured region includes reading them as polynomials. The result text joins the sequence's elements with '; '.",
+      "translation": "The expr variant of subresultants(f, g, x), mapped to Verin's subresultants. Verin has no polynomial type at the expression level (design: expressions and types, rings and polynomials), so all three variants run the same Verin operation on the unexpanded products as the original builds them (setup), and the measured region includes reading them as polynomials. The result text joins the sequence's elements with '; '.",
       "expected": {
         "fnv1a64": "1a135a8530db0c7f",
         "length": 2070,
@@ -978,7 +978,7 @@
         "language": "rust",
         "function": "remainder_sequences::subresultants_linear_dense_2"
       },
-      "translation": "The dense variant (SymPy's Poly, built from the expressions in setup) of subresultants(f, g, x), mapped to Cedar's subresultants. Cedar has no polynomial type at the expression level (design: expressions and types, rings and polynomials), so all three variants run the same Cedar operation on the unexpanded products as the original builds them (setup), and the measured region includes reading them as polynomials. The result text joins the sequence's elements with '; '.",
+      "translation": "The dense variant (SymPy's Poly, built from the expressions in setup) of subresultants(f, g, x), mapped to Verin's subresultants. Verin has no polynomial type at the expression level (design: expressions and types, rings and polynomials), so all three variants run the same Verin operation on the unexpanded products as the original builds them (setup), and the measured region includes reading them as polynomials. The result text joins the sequence's elements with '; '.",
       "expected": {
         "fnv1a64": "1a135a8530db0c7f",
         "length": 2070,
@@ -1011,7 +1011,7 @@
         "language": "rust",
         "function": "remainder_sequences::subresultants_linear_dense_2"
       },
-      "translation": "The sparse variant (SymPy's polynomial ring elements, built in setup) of subresultants(f, g, x), mapped to Cedar's subresultants. Cedar has no polynomial type at the expression level (design: expressions and types, rings and polynomials), so all three variants run the same Cedar operation on the unexpanded products as the original builds them (setup), and the measured region includes reading them as polynomials. The result text joins the sequence's elements with '; '.",
+      "translation": "The sparse variant (SymPy's polynomial ring elements, built in setup) of subresultants(f, g, x), mapped to Verin's subresultants. Verin has no polynomial type at the expression level (design: expressions and types, rings and polynomials), so all three variants run the same Verin operation on the unexpanded products as the original builds them (setup), and the measured region includes reading them as polynomials. The result text joins the sequence's elements with '; '.",
       "expected": {
         "fnv1a64": "1a135a8530db0c7f",
         "length": 2070,
@@ -1044,7 +1044,7 @@
         "language": "rust",
         "function": "remainder_sequences::subresultants_linear_dense_3"
       },
-      "translation": "The expr variant of subresultants(f, g, x), mapped to Cedar's subresultants. Cedar has no polynomial type at the expression level (design: expressions and types, rings and polynomials), so all three variants run the same Cedar operation on the unexpanded products as the original builds them (setup), and the measured region includes reading them as polynomials. The result text joins the sequence's elements with '; '.",
+      "translation": "The expr variant of subresultants(f, g, x), mapped to Verin's subresultants. Verin has no polynomial type at the expression level (design: expressions and types, rings and polynomials), so all three variants run the same Verin operation on the unexpanded products as the original builds them (setup), and the measured region includes reading them as polynomials. The result text joins the sequence's elements with '; '.",
       "expected": {
         "fnv1a64": "ce17993353b24290",
         "length": 5402,
@@ -1077,7 +1077,7 @@
         "language": "rust",
         "function": "remainder_sequences::subresultants_linear_dense_3"
       },
-      "translation": "The dense variant (SymPy's Poly, built from the expressions in setup) of subresultants(f, g, x), mapped to Cedar's subresultants. Cedar has no polynomial type at the expression level (design: expressions and types, rings and polynomials), so all three variants run the same Cedar operation on the unexpanded products as the original builds them (setup), and the measured region includes reading them as polynomials. The result text joins the sequence's elements with '; '.",
+      "translation": "The dense variant (SymPy's Poly, built from the expressions in setup) of subresultants(f, g, x), mapped to Verin's subresultants. Verin has no polynomial type at the expression level (design: expressions and types, rings and polynomials), so all three variants run the same Verin operation on the unexpanded products as the original builds them (setup), and the measured region includes reading them as polynomials. The result text joins the sequence's elements with '; '.",
       "expected": {
         "fnv1a64": "ce17993353b24290",
         "length": 5402,
@@ -1110,7 +1110,7 @@
         "language": "rust",
         "function": "remainder_sequences::subresultants_linear_dense_3"
       },
-      "translation": "The sparse variant (SymPy's polynomial ring elements, built in setup) of subresultants(f, g, x), mapped to Cedar's subresultants. Cedar has no polynomial type at the expression level (design: expressions and types, rings and polynomials), so all three variants run the same Cedar operation on the unexpanded products as the original builds them (setup), and the measured region includes reading them as polynomials. The result text joins the sequence's elements with '; '.",
+      "translation": "The sparse variant (SymPy's polynomial ring elements, built in setup) of subresultants(f, g, x), mapped to Verin's subresultants. Verin has no polynomial type at the expression level (design: expressions and types, rings and polynomials), so all three variants run the same Verin operation on the unexpanded products as the original builds them (setup), and the measured region includes reading them as polynomials. The result text joins the sequence's elements with '; '.",
       "expected": {
         "fnv1a64": "ce17993353b24290",
         "length": 5402,
@@ -1143,7 +1143,7 @@
         "language": "rust",
         "function": "remainder_sequences::subresultants_quadratic_non_monic_1"
       },
-      "translation": "The expr variant of subresultants(f, g, x), mapped to Cedar's subresultants. Cedar has no polynomial type at the expression level (design: expressions and types, rings and polynomials), so all three variants run the same Cedar operation on the unexpanded products as the original builds them (setup), and the measured region includes reading them as polynomials. The result text joins the sequence's elements with '; '.",
+      "translation": "The expr variant of subresultants(f, g, x), mapped to Verin's subresultants. Verin has no polynomial type at the expression level (design: expressions and types, rings and polynomials), so all three variants run the same Verin operation on the unexpanded products as the original builds them (setup), and the measured region includes reading them as polynomials. The result text joins the sequence's elements with '; '.",
       "expected": {
         "fnv1a64": "d29a15ce7e6c6b62",
         "length": 349,
@@ -1176,7 +1176,7 @@
         "language": "rust",
         "function": "remainder_sequences::subresultants_quadratic_non_monic_1"
       },
-      "translation": "The dense variant (SymPy's Poly, built from the expressions in setup) of subresultants(f, g, x), mapped to Cedar's subresultants. Cedar has no polynomial type at the expression level (design: expressions and types, rings and polynomials), so all three variants run the same Cedar operation on the unexpanded products as the original builds them (setup), and the measured region includes reading them as polynomials. The result text joins the sequence's elements with '; '.",
+      "translation": "The dense variant (SymPy's Poly, built from the expressions in setup) of subresultants(f, g, x), mapped to Verin's subresultants. Verin has no polynomial type at the expression level (design: expressions and types, rings and polynomials), so all three variants run the same Verin operation on the unexpanded products as the original builds them (setup), and the measured region includes reading them as polynomials. The result text joins the sequence's elements with '; '.",
       "expected": {
         "fnv1a64": "d29a15ce7e6c6b62",
         "length": 349,
@@ -1209,7 +1209,7 @@
         "language": "rust",
         "function": "remainder_sequences::subresultants_quadratic_non_monic_1"
       },
-      "translation": "The sparse variant (SymPy's polynomial ring elements, built in setup) of subresultants(f, g, x), mapped to Cedar's subresultants. Cedar has no polynomial type at the expression level (design: expressions and types, rings and polynomials), so all three variants run the same Cedar operation on the unexpanded products as the original builds them (setup), and the measured region includes reading them as polynomials. The result text joins the sequence's elements with '; '.",
+      "translation": "The sparse variant (SymPy's polynomial ring elements, built in setup) of subresultants(f, g, x), mapped to Verin's subresultants. Verin has no polynomial type at the expression level (design: expressions and types, rings and polynomials), so all three variants run the same Verin operation on the unexpanded products as the original builds them (setup), and the measured region includes reading them as polynomials. The result text joins the sequence's elements with '; '.",
       "expected": {
         "fnv1a64": "d29a15ce7e6c6b62",
         "length": 349,
@@ -1242,7 +1242,7 @@
         "language": "rust",
         "function": "remainder_sequences::subresultants_quadratic_non_monic_2"
       },
-      "translation": "The expr variant of subresultants(f, g, x), mapped to Cedar's subresultants. Cedar has no polynomial type at the expression level (design: expressions and types, rings and polynomials), so all three variants run the same Cedar operation on the unexpanded products as the original builds them (setup), and the measured region includes reading them as polynomials. The result text joins the sequence's elements with '; '.",
+      "translation": "The expr variant of subresultants(f, g, x), mapped to Verin's subresultants. Verin has no polynomial type at the expression level (design: expressions and types, rings and polynomials), so all three variants run the same Verin operation on the unexpanded products as the original builds them (setup), and the measured region includes reading them as polynomials. The result text joins the sequence's elements with '; '.",
       "expected": {
         "fnv1a64": "b89022c3c81fda5a",
         "length": 1356,
@@ -1275,7 +1275,7 @@
         "language": "rust",
         "function": "remainder_sequences::subresultants_quadratic_non_monic_2"
       },
-      "translation": "The dense variant (SymPy's Poly, built from the expressions in setup) of subresultants(f, g, x), mapped to Cedar's subresultants. Cedar has no polynomial type at the expression level (design: expressions and types, rings and polynomials), so all three variants run the same Cedar operation on the unexpanded products as the original builds them (setup), and the measured region includes reading them as polynomials. The result text joins the sequence's elements with '; '.",
+      "translation": "The dense variant (SymPy's Poly, built from the expressions in setup) of subresultants(f, g, x), mapped to Verin's subresultants. Verin has no polynomial type at the expression level (design: expressions and types, rings and polynomials), so all three variants run the same Verin operation on the unexpanded products as the original builds them (setup), and the measured region includes reading them as polynomials. The result text joins the sequence's elements with '; '.",
       "expected": {
         "fnv1a64": "b89022c3c81fda5a",
         "length": 1356,
@@ -1308,7 +1308,7 @@
         "language": "rust",
         "function": "remainder_sequences::subresultants_quadratic_non_monic_2"
       },
-      "translation": "The sparse variant (SymPy's polynomial ring elements, built in setup) of subresultants(f, g, x), mapped to Cedar's subresultants. Cedar has no polynomial type at the expression level (design: expressions and types, rings and polynomials), so all three variants run the same Cedar operation on the unexpanded products as the original builds them (setup), and the measured region includes reading them as polynomials. The result text joins the sequence's elements with '; '.",
+      "translation": "The sparse variant (SymPy's polynomial ring elements, built in setup) of subresultants(f, g, x), mapped to Verin's subresultants. Verin has no polynomial type at the expression level (design: expressions and types, rings and polynomials), so all three variants run the same Verin operation on the unexpanded products as the original builds them (setup), and the measured region includes reading them as polynomials. The result text joins the sequence's elements with '; '.",
       "expected": {
         "fnv1a64": "b89022c3c81fda5a",
         "length": 1356,
@@ -1341,7 +1341,7 @@
         "language": "rust",
         "function": "remainder_sequences::subresultants_quadratic_non_monic_3"
       },
-      "translation": "The expr variant of subresultants(f, g, x), mapped to Cedar's subresultants. Cedar has no polynomial type at the expression level (design: expressions and types, rings and polynomials), so all three variants run the same Cedar operation on the unexpanded products as the original builds them (setup), and the measured region includes reading them as polynomials. The result text joins the sequence's elements with '; '.",
+      "translation": "The expr variant of subresultants(f, g, x), mapped to Verin's subresultants. Verin has no polynomial type at the expression level (design: expressions and types, rings and polynomials), so all three variants run the same Verin operation on the unexpanded products as the original builds them (setup), and the measured region includes reading them as polynomials. The result text joins the sequence's elements with '; '.",
       "expected": {
         "fnv1a64": "59aef98a9602e5f6",
         "length": 3925,
@@ -1374,7 +1374,7 @@
         "language": "rust",
         "function": "remainder_sequences::subresultants_quadratic_non_monic_3"
       },
-      "translation": "The dense variant (SymPy's Poly, built from the expressions in setup) of subresultants(f, g, x), mapped to Cedar's subresultants. Cedar has no polynomial type at the expression level (design: expressions and types, rings and polynomials), so all three variants run the same Cedar operation on the unexpanded products as the original builds them (setup), and the measured region includes reading them as polynomials. The result text joins the sequence's elements with '; '.",
+      "translation": "The dense variant (SymPy's Poly, built from the expressions in setup) of subresultants(f, g, x), mapped to Verin's subresultants. Verin has no polynomial type at the expression level (design: expressions and types, rings and polynomials), so all three variants run the same Verin operation on the unexpanded products as the original builds them (setup), and the measured region includes reading them as polynomials. The result text joins the sequence's elements with '; '.",
       "expected": {
         "fnv1a64": "59aef98a9602e5f6",
         "length": 3925,
@@ -1407,7 +1407,7 @@
         "language": "rust",
         "function": "remainder_sequences::subresultants_quadratic_non_monic_3"
       },
-      "translation": "The sparse variant (SymPy's polynomial ring elements, built in setup) of subresultants(f, g, x), mapped to Cedar's subresultants. Cedar has no polynomial type at the expression level (design: expressions and types, rings and polynomials), so all three variants run the same Cedar operation on the unexpanded products as the original builds them (setup), and the measured region includes reading them as polynomials. The result text joins the sequence's elements with '; '.",
+      "translation": "The sparse variant (SymPy's polynomial ring elements, built in setup) of subresultants(f, g, x), mapped to Verin's subresultants. Verin has no polynomial type at the expression level (design: expressions and types, rings and polynomials), so all three variants run the same Verin operation on the unexpanded products as the original builds them (setup), and the measured region includes reading them as polynomials. The result text joins the sequence's elements with '; '.",
       "expected": {
         "fnv1a64": "59aef98a9602e5f6",
         "length": 3925,
@@ -1440,7 +1440,7 @@
         "language": "rust",
         "function": "remainder_sequences::subresultants_sparse_high_degree_1"
       },
-      "translation": "The expr variant of subresultants(f, g, x), mapped to Cedar's subresultants. Cedar has no polynomial type at the expression level (design: expressions and types, rings and polynomials), so all three variants run the same Cedar operation on the unexpanded products as the original builds them (setup), and the measured region includes reading them as polynomials. The result text joins the sequence's elements with '; '.",
+      "translation": "The expr variant of subresultants(f, g, x), mapped to Verin's subresultants. Verin has no polynomial type at the expression level (design: expressions and types, rings and polynomials), so all three variants run the same Verin operation on the unexpanded products as the original builds them (setup), and the measured region includes reading them as polynomials. The result text joins the sequence's elements with '; '.",
       "expected": {
         "text": "2·x²·y1² + x⁴ + y1⁴ - x² - y1² - 2; 2·x²·y1² + x⁴ + y1⁴ + 3·x² + 3·y1² + 2; 4·x² + 4·y1² + 4"
       },
@@ -1471,7 +1471,7 @@
         "language": "rust",
         "function": "remainder_sequences::subresultants_sparse_high_degree_1"
       },
-      "translation": "The dense variant (SymPy's Poly, built from the expressions in setup) of subresultants(f, g, x), mapped to Cedar's subresultants. Cedar has no polynomial type at the expression level (design: expressions and types, rings and polynomials), so all three variants run the same Cedar operation on the unexpanded products as the original builds them (setup), and the measured region includes reading them as polynomials. The result text joins the sequence's elements with '; '.",
+      "translation": "The dense variant (SymPy's Poly, built from the expressions in setup) of subresultants(f, g, x), mapped to Verin's subresultants. Verin has no polynomial type at the expression level (design: expressions and types, rings and polynomials), so all three variants run the same Verin operation on the unexpanded products as the original builds them (setup), and the measured region includes reading them as polynomials. The result text joins the sequence's elements with '; '.",
       "expected": {
         "text": "2·x²·y1² + x⁴ + y1⁴ - x² - y1² - 2; 2·x²·y1² + x⁴ + y1⁴ + 3·x² + 3·y1² + 2; 4·x² + 4·y1² + 4"
       },
@@ -1502,7 +1502,7 @@
         "language": "rust",
         "function": "remainder_sequences::subresultants_sparse_high_degree_1"
       },
-      "translation": "The sparse variant (SymPy's polynomial ring elements, built in setup) of subresultants(f, g, x), mapped to Cedar's subresultants. Cedar has no polynomial type at the expression level (design: expressions and types, rings and polynomials), so all three variants run the same Cedar operation on the unexpanded products as the original builds them (setup), and the measured region includes reading them as polynomials. The result text joins the sequence's elements with '; '.",
+      "translation": "The sparse variant (SymPy's polynomial ring elements, built in setup) of subresultants(f, g, x), mapped to Verin's subresultants. Verin has no polynomial type at the expression level (design: expressions and types, rings and polynomials), so all three variants run the same Verin operation on the unexpanded products as the original builds them (setup), and the measured region includes reading them as polynomials. The result text joins the sequence's elements with '; '.",
       "expected": {
         "text": "2·x²·y1² + x⁴ + y1⁴ - x² - y1² - 2; 2·x²·y1² + x⁴ + y1⁴ + 3·x² + 3·y1² + 2; 4·x² + 4·y1² + 4"
       },
@@ -1533,7 +1533,7 @@
         "language": "rust",
         "function": "remainder_sequences::subresultants_sparse_high_degree_3"
       },
-      "translation": "The expr variant of subresultants(f, g, x), mapped to Cedar's subresultants. Cedar has no polynomial type at the expression level (design: expressions and types, rings and polynomials), so all three variants run the same Cedar operation on the unexpanded products as the original builds them (setup), and the measured region includes reading them as polynomials. The result text joins the sequence's elements with '; '.",
+      "translation": "The expr variant of subresultants(f, g, x), mapped to Verin's subresultants. Verin has no polynomial type at the expression level (design: expressions and types, rings and polynomials), so all three variants run the same Verin operation on the unexpanded products as the original builds them (setup), and the measured region includes reading them as polynomials. The result text joins the sequence's elements with '; '.",
       "expected": {
         "fnv1a64": "8407c3f35247d776",
         "length": 396,
@@ -1566,7 +1566,7 @@
         "language": "rust",
         "function": "remainder_sequences::subresultants_sparse_high_degree_3"
       },
-      "translation": "The dense variant (SymPy's Poly, built from the expressions in setup) of subresultants(f, g, x), mapped to Cedar's subresultants. Cedar has no polynomial type at the expression level (design: expressions and types, rings and polynomials), so all three variants run the same Cedar operation on the unexpanded products as the original builds them (setup), and the measured region includes reading them as polynomials. The result text joins the sequence's elements with '; '.",
+      "translation": "The dense variant (SymPy's Poly, built from the expressions in setup) of subresultants(f, g, x), mapped to Verin's subresultants. Verin has no polynomial type at the expression level (design: expressions and types, rings and polynomials), so all three variants run the same Verin operation on the unexpanded products as the original builds them (setup), and the measured region includes reading them as polynomials. The result text joins the sequence's elements with '; '.",
       "expected": {
         "fnv1a64": "8407c3f35247d776",
         "length": 396,
@@ -1599,7 +1599,7 @@
         "language": "rust",
         "function": "remainder_sequences::subresultants_sparse_high_degree_3"
       },
-      "translation": "The sparse variant (SymPy's polynomial ring elements, built in setup) of subresultants(f, g, x), mapped to Cedar's subresultants. Cedar has no polynomial type at the expression level (design: expressions and types, rings and polynomials), so all three variants run the same Cedar operation on the unexpanded products as the original builds them (setup), and the measured region includes reading them as polynomials. The result text joins the sequence's elements with '; '.",
+      "translation": "The sparse variant (SymPy's polynomial ring elements, built in setup) of subresultants(f, g, x), mapped to Verin's subresultants. Verin has no polynomial type at the expression level (design: expressions and types, rings and polynomials), so all three variants run the same Verin operation on the unexpanded products as the original builds them (setup), and the measured region includes reading them as polynomials. The result text joins the sequence's elements with '; '.",
       "expected": {
         "fnv1a64": "8407c3f35247d776",
         "length": 396,
@@ -1632,7 +1632,7 @@
         "language": "rust",
         "function": "remainder_sequences::subresultants_sparse_high_degree_5"
       },
-      "translation": "The expr variant of subresultants(f, g, x), mapped to Cedar's subresultants. Cedar has no polynomial type at the expression level (design: expressions and types, rings and polynomials), so all three variants run the same Cedar operation on the unexpanded products as the original builds them (setup), and the measured region includes reading them as polynomials. The result text joins the sequence's elements with '; '.",
+      "translation": "The expr variant of subresultants(f, g, x), mapped to Verin's subresultants. Verin has no polynomial type at the expression level (design: expressions and types, rings and polynomials), so all three variants run the same Verin operation on the unexpanded products as the original builds them (setup), and the measured region includes reading them as polynomials. The result text joins the sequence's elements with '; '.",
       "expected": {
         "fnv1a64": "91f3a353493be0e9",
         "length": 820,
@@ -1665,7 +1665,7 @@
         "language": "rust",
         "function": "remainder_sequences::subresultants_sparse_high_degree_5"
       },
-      "translation": "The dense variant (SymPy's Poly, built from the expressions in setup) of subresultants(f, g, x), mapped to Cedar's subresultants. Cedar has no polynomial type at the expression level (design: expressions and types, rings and polynomials), so all three variants run the same Cedar operation on the unexpanded products as the original builds them (setup), and the measured region includes reading them as polynomials. The result text joins the sequence's elements with '; '.",
+      "translation": "The dense variant (SymPy's Poly, built from the expressions in setup) of subresultants(f, g, x), mapped to Verin's subresultants. Verin has no polynomial type at the expression level (design: expressions and types, rings and polynomials), so all three variants run the same Verin operation on the unexpanded products as the original builds them (setup), and the measured region includes reading them as polynomials. The result text joins the sequence's elements with '; '.",
       "expected": {
         "fnv1a64": "91f3a353493be0e9",
         "length": 820,
@@ -1698,7 +1698,7 @@
         "language": "rust",
         "function": "remainder_sequences::subresultants_sparse_high_degree_5"
       },
-      "translation": "The sparse variant (SymPy's polynomial ring elements, built in setup) of subresultants(f, g, x), mapped to Cedar's subresultants. Cedar has no polynomial type at the expression level (design: expressions and types, rings and polynomials), so all three variants run the same Cedar operation on the unexpanded products as the original builds them (setup), and the measured region includes reading them as polynomials. The result text joins the sequence's elements with '; '.",
+      "translation": "The sparse variant (SymPy's polynomial ring elements, built in setup) of subresultants(f, g, x), mapped to Verin's subresultants. Verin has no polynomial type at the expression level (design: expressions and types, rings and polynomials), so all three variants run the same Verin operation on the unexpanded products as the original builds them (setup), and the measured region includes reading them as polynomials. The result text joins the sequence's elements with '; '.",
       "expected": {
         "fnv1a64": "91f3a353493be0e9",
         "length": 820,
@@ -1731,7 +1731,7 @@
         "language": "rust",
         "function": "remainder_sequences::subresultants_sparse_non_monic_1"
       },
-      "translation": "The expr variant of subresultants(f, g, x), mapped to Cedar's subresultants. Cedar has no polynomial type at the expression level (design: expressions and types, rings and polynomials), so all three variants run the same Cedar operation on the unexpanded products as the original builds them (setup), and the measured region includes reading them as polynomials. The result text joins the sequence's elements with '; '.",
+      "translation": "The expr variant of subresultants(f, g, x), mapped to Verin's subresultants. Verin has no polynomial type at the expression level (design: expressions and types, rings and polynomials), so all three variants run the same Verin operation on the unexpanded products as the original builds them (setup), and the measured region includes reading them as polynomials. The result text joins the sequence's elements with '; '.",
       "expected": {
         "text": "x²·y1² + 2·x·y1 - 3; x²·y1² - 4·x·y1 + 3; -6·x·y1³ + 6·y1²"
       },
@@ -1762,7 +1762,7 @@
         "language": "rust",
         "function": "remainder_sequences::subresultants_sparse_non_monic_1"
       },
-      "translation": "The dense variant (SymPy's Poly, built from the expressions in setup) of subresultants(f, g, x), mapped to Cedar's subresultants. Cedar has no polynomial type at the expression level (design: expressions and types, rings and polynomials), so all three variants run the same Cedar operation on the unexpanded products as the original builds them (setup), and the measured region includes reading them as polynomials. The result text joins the sequence's elements with '; '.",
+      "translation": "The dense variant (SymPy's Poly, built from the expressions in setup) of subresultants(f, g, x), mapped to Verin's subresultants. Verin has no polynomial type at the expression level (design: expressions and types, rings and polynomials), so all three variants run the same Verin operation on the unexpanded products as the original builds them (setup), and the measured region includes reading them as polynomials. The result text joins the sequence's elements with '; '.",
       "expected": {
         "text": "x²·y1² + 2·x·y1 - 3; x²·y1² - 4·x·y1 + 3; -6·x·y1³ + 6·y1²"
       },
@@ -1793,7 +1793,7 @@
         "language": "rust",
         "function": "remainder_sequences::subresultants_sparse_non_monic_1"
       },
-      "translation": "The sparse variant (SymPy's polynomial ring elements, built in setup) of subresultants(f, g, x), mapped to Cedar's subresultants. Cedar has no polynomial type at the expression level (design: expressions and types, rings and polynomials), so all three variants run the same Cedar operation on the unexpanded products as the original builds them (setup), and the measured region includes reading them as polynomials. The result text joins the sequence's elements with '; '.",
+      "translation": "The sparse variant (SymPy's polynomial ring elements, built in setup) of subresultants(f, g, x), mapped to Verin's subresultants. Verin has no polynomial type at the expression level (design: expressions and types, rings and polynomials), so all three variants run the same Verin operation on the unexpanded products as the original builds them (setup), and the measured region includes reading them as polynomials. The result text joins the sequence's elements with '; '.",
       "expected": {
         "text": "x²·y1² + 2·x·y1 - 3; x²·y1² - 4·x·y1 + 3; -6·x·y1³ + 6·y1²"
       },
@@ -1824,7 +1824,7 @@
         "language": "rust",
         "function": "remainder_sequences::subresultants_sparse_non_monic_3"
       },
-      "translation": "The expr variant of subresultants(f, g, x), mapped to Cedar's subresultants. Cedar has no polynomial type at the expression level (design: expressions and types, rings and polynomials), so all three variants run the same Cedar operation on the unexpanded products as the original builds them (setup), and the measured region includes reading them as polynomials. The result text joins the sequence's elements with '; '.",
+      "translation": "The expr variant of subresultants(f, g, x), mapped to Verin's subresultants. Verin has no polynomial type at the expression level (design: expressions and types, rings and polynomials), so all three variants run the same Verin operation on the unexpanded products as the original builds them (setup), and the measured region includes reading them as polynomials. The result text joins the sequence's elements with '; '.",
       "expected": {
         "text": "x²·y1²·y2²·y3² + 2·x·y1·y2·y3 - 3; x²·y1²·y2²·y3² - 4·x·y1·y2·y3 + 3; -6·x·y1³·y2³·y3³ + 6·y1²·y2²·y3²"
       },
@@ -1855,7 +1855,7 @@
         "language": "rust",
         "function": "remainder_sequences::subresultants_sparse_non_monic_3"
       },
-      "translation": "The dense variant (SymPy's Poly, built from the expressions in setup) of subresultants(f, g, x), mapped to Cedar's subresultants. Cedar has no polynomial type at the expression level (design: expressions and types, rings and polynomials), so all three variants run the same Cedar operation on the unexpanded products as the original builds them (setup), and the measured region includes reading them as polynomials. The result text joins the sequence's elements with '; '.",
+      "translation": "The dense variant (SymPy's Poly, built from the expressions in setup) of subresultants(f, g, x), mapped to Verin's subresultants. Verin has no polynomial type at the expression level (design: expressions and types, rings and polynomials), so all three variants run the same Verin operation on the unexpanded products as the original builds them (setup), and the measured region includes reading them as polynomials. The result text joins the sequence's elements with '; '.",
       "expected": {
         "text": "x²·y1²·y2²·y3² + 2·x·y1·y2·y3 - 3; x²·y1²·y2²·y3² - 4·x·y1·y2·y3 + 3; -6·x·y1³·y2³·y3³ + 6·y1²·y2²·y3²"
       },
@@ -1886,7 +1886,7 @@
         "language": "rust",
         "function": "remainder_sequences::subresultants_sparse_non_monic_3"
       },
-      "translation": "The sparse variant (SymPy's polynomial ring elements, built in setup) of subresultants(f, g, x), mapped to Cedar's subresultants. Cedar has no polynomial type at the expression level (design: expressions and types, rings and polynomials), so all three variants run the same Cedar operation on the unexpanded products as the original builds them (setup), and the measured region includes reading them as polynomials. The result text joins the sequence's elements with '; '.",
+      "translation": "The sparse variant (SymPy's polynomial ring elements, built in setup) of subresultants(f, g, x), mapped to Verin's subresultants. Verin has no polynomial type at the expression level (design: expressions and types, rings and polynomials), so all three variants run the same Verin operation on the unexpanded products as the original builds them (setup), and the measured region includes reading them as polynomials. The result text joins the sequence's elements with '; '.",
       "expected": {
         "text": "x²·y1²·y2²·y3² + 2·x·y1·y2·y3 - 3; x²·y1²·y2²·y3² - 4·x·y1·y2·y3 + 3; -6·x·y1³·y2³·y3³ + 6·y1²·y2²·y3²"
       },
@@ -1917,7 +1917,7 @@
         "language": "rust",
         "function": "remainder_sequences::subresultants_sparse_non_monic_5"
       },
-      "translation": "The expr variant of subresultants(f, g, x), mapped to Cedar's subresultants. Cedar has no polynomial type at the expression level (design: expressions and types, rings and polynomials), so all three variants run the same Cedar operation on the unexpanded products as the original builds them (setup), and the measured region includes reading them as polynomials. The result text joins the sequence's elements with '; '.",
+      "translation": "The expr variant of subresultants(f, g, x), mapped to Verin's subresultants. Verin has no polynomial type at the expression level (design: expressions and types, rings and polynomials), so all three variants run the same Verin operation on the unexpanded products as the original builds them (setup), and the measured region includes reading them as polynomials. The result text joins the sequence's elements with '; '.",
       "expected": {
         "fnv1a64": "10507eab7b74eec5",
         "length": 201,
@@ -1950,7 +1950,7 @@
         "language": "rust",
         "function": "remainder_sequences::subresultants_sparse_non_monic_5"
       },
-      "translation": "The dense variant (SymPy's Poly, built from the expressions in setup) of subresultants(f, g, x), mapped to Cedar's subresultants. Cedar has no polynomial type at the expression level (design: expressions and types, rings and polynomials), so all three variants run the same Cedar operation on the unexpanded products as the original builds them (setup), and the measured region includes reading them as polynomials. The result text joins the sequence's elements with '; '.",
+      "translation": "The dense variant (SymPy's Poly, built from the expressions in setup) of subresultants(f, g, x), mapped to Verin's subresultants. Verin has no polynomial type at the expression level (design: expressions and types, rings and polynomials), so all three variants run the same Verin operation on the unexpanded products as the original builds them (setup), and the measured region includes reading them as polynomials. The result text joins the sequence's elements with '; '.",
       "expected": {
         "fnv1a64": "10507eab7b74eec5",
         "length": 201,
@@ -1983,7 +1983,7 @@
         "language": "rust",
         "function": "remainder_sequences::subresultants_sparse_non_monic_5"
       },
-      "translation": "The sparse variant (SymPy's polynomial ring elements, built in setup) of subresultants(f, g, x), mapped to Cedar's subresultants. Cedar has no polynomial type at the expression level (design: expressions and types, rings and polynomials), so all three variants run the same Cedar operation on the unexpanded products as the original builds them (setup), and the measured region includes reading them as polynomials. The result text joins the sequence's elements with '; '.",
+      "translation": "The sparse variant (SymPy's polynomial ring elements, built in setup) of subresultants(f, g, x), mapped to Verin's subresultants. Verin has no polynomial type at the expression level (design: expressions and types, rings and polynomials), so all three variants run the same Verin operation on the unexpanded products as the original builds them (setup), and the measured region includes reading them as polynomials. The result text joins the sequence's elements with '; '.",
       "expected": {
         "fnv1a64": "10507eab7b74eec5",
         "length": 201,

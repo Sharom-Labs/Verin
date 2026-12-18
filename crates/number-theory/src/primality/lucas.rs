@@ -1,8 +1,8 @@
 //! The strong Lucas probable-prime test with Selfridge's parameters
 //! (Baillie and Wagstaff 1980, method A).
 
-use cedar_arithmetic::Integer;
-use cedar_execution::{Interrupt, Run};
+use verin_arithmetic::Integer;
+use verin_execution::{Interrupt, Run};
 
 use crate::integers;
 use crate::residue::remainder_u64;

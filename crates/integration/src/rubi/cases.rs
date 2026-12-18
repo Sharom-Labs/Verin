@@ -21,7 +21,7 @@
 //! (`1/a` at `a = 0`) are left out: the integrand has no antiderivative to
 //! give on them.
 
-use cedar_kernel::{BuiltinFunction, Ctx, Error, ErrorKind, Expr, Integer, NodeView};
+use verin_kernel::{BuiltinFunction, Ctx, Error, ErrorKind, Expr, Integer, NodeView};
 
 use super::{Agenda, Rubi};
 use crate::operation::DEEPEST_CASE;
@@ -129,7 +129,7 @@ impl Rubi<'_, '_, '_> {
             return Ok(None);
         }
         let mut ladder = Vec::new();
-        let mut seen = cedar_kernel::IdSet::default();
+        let mut seen = verin_kernel::IdSet::default();
         loop {
             ctx.check()?;
             if !seen.insert(u) {
@@ -172,7 +172,7 @@ impl Rubi<'_, '_, '_> {
         depth: u32,
     ) -> Result<Option<Expr>, Error> {
         let ctx = self.ctx();
-        let special = match cedar_rewriting::substitute(ctx, f, replacements) {
+        let special = match verin_rewriting::substitute(ctx, f, replacements) {
             Ok(special) => special,
             Err(error) if matches!(error.kind, ErrorKind::Undefined { .. }) => return Ok(None),
             Err(error) => return Err(error),

@@ -5,7 +5,7 @@
 //! `TimeIsNilpotent`). The matrices are built in setup, as the original
 //! builds them at import time; only the operation is measured.
 
-use cedar::*;
+use verin::*;
 
 use super::linear_algebra::six;
 use super::text;

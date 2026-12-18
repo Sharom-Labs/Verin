@@ -1,5 +1,5 @@
 use super::*;
-use cedar_api::AlgebraicNumbersOperations;
+use verin_api::AlgebraicNumbersOperations;
 fn cases(ctx: &Ctx<'_>) -> Result<Vec<Certificate>, Error> {
     let x = symbol(ctx, "x");
     let x2 = ctx.power(x, int(ctx, 2))?;
@@ -95,7 +95,7 @@ fn a_minimal_polynomial_is_stated_of_the_result_in_normal_form() {
         let l = lean_claim(ctx, &two_thirds(ctx)?)?;
         let g = "(Polynomial.C ((3) : ℤ) * Polynomial.X + Polynomial.C ((-2) : ℤ))";
         for expected in [
-            "∀ cedar_unknown_0 : ℂ, ((-2 : ℂ) + ((3 : ℂ) * cedar_unknown_0)) = Polynomial.aeval cedar_unknown_0 ".to_string(),
+            "∀ verin_unknown_0 : ℂ, ((-2 : ℂ) + ((3 : ℂ) * verin_unknown_0)) = Polynomial.aeval verin_unknown_0 ".to_string(),
             format!("Polynomial.map (Int.castRingHom ℚ) {g} = "),
             format!("0 < Polynomial.leadingCoeff {g}"),
             format!("Polynomial.IsPrimitive {g}"),
@@ -158,14 +158,14 @@ fn ordered_boxes_and_minimal_polynomials() {
             assert_eq!(l.refusal(), None);
             let expected = match i {
                 0 | 11 => "realRootIsolationCertificate",
-                1 => "Cedar.Replay.rectangle",
-                2 => "Cedar.Replay.tie",
+                1 => "Verin.Replay.rectangle",
+                2 => "Verin.Replay.tie",
                 3 | 9 => "minimalPolynomialCertificate",
                 4 | 8 => "toRootCertificate",
                 5 => "[1]?",
                 6 => "filter",
                 7 => "^2",
-                _ => "Cedar.Replay.complete",
+                _ => "Verin.Replay.complete",
             };
             assert!(l.proof.contains(expected), "{expected}");
         }
@@ -213,7 +213,7 @@ fn roots_replay() {
             "{:?}",
             result.reasons
         );
-        // Bypass the Cedar checker as well: the Lean kernel must reject a
+        // Bypass the Verin checker as well: the Lean kernel must reject a
         // false splitting, minimal-polynomial assertion or root identification.
         let mut false_claims = vec![];
         for c in &inputs[..5] {
@@ -245,7 +245,7 @@ fn roots_replay() {
             .statement
             .replace("[y0, y1, y2] = [y0, y1, y2]", "[y1, y0, y2] = [y0, y1, y2]");
         false_claims.push(l);
-        let verdicts = cedar_lean::check(&lean_project(), &false_claims, None)
+        let verdicts = verin_lean::check(&lean_project(), &false_claims, None)
             .unwrap()
             .verdicts;
         assert!(verdicts.iter().all(|v| matches!(v, Verdict::Rejected(_))));

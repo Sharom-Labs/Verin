@@ -11,7 +11,7 @@ last.
 Why `integrate` first: every antiderivative is certified the same way whatever method found
 it (differentiate and compare, through `derivative` and the `taylor_at_points` checker); the
 result is one expression plus conditions; the first algorithms (polynomials, rational
-functions by Hermite reduction and Lazard–Rioboo–Trager) use machinery Cedar already has.
+functions by Hermite reduction and Lazard–Rioboo–Trager) use machinery Verin already has.
 
 ## When no method succeeds
 
@@ -25,7 +25,7 @@ does not raise.
 `integrate` returns a **complete case split**: a piecewise value whose branches cover every
 input. `∫ xⁿ dx` is `log(x)` for `n = -1` and `x^(n+1)/(n+1)` otherwise.
 
-A case Cedar can't solve is a branch whose value is the **unevaluated integral** itself:
+A case Verin can't solve is a branch whose value is the **unevaluated integral** itself:
 
 ```
 ∫ xⁿ dx = ⎧ x^(n+1)/(n+1)    if n ≠ −1
@@ -52,7 +52,7 @@ Piecewise values are part of the bones (they are mentioned by guards in
 ## Following the variable's domain (approved 2026-12-17)
 
 Antiderivatives follow the variable's domain; ignoring it is a correctness bug. `∫ 1/x dx` is
-`log(|x|)` for a real `x` and `log(x)` for a complex `x` (Cedar's default). Whether formulas
+`log(|x|)` for a real `x` and `log(x)` for a complex `x` (Verin's default). Whether formulas
 valid only off a branch cut carry a guard is decided once for `derivative` and `integrate`
 together (open question).
 
@@ -73,7 +73,7 @@ it (`x > 0`; real `x` takes `log(|x|)`). `derivative` carries them as built 2026
 
 ## As built (2026-12-17)
 
-Crate `crates/integration` (`cedar-integration`), the operation `integrate(e, x, method=)`
+Crate `crates/integration` (`verin-integration`), the operation `integrate(e, x, method=)`
 declared in `crates/declarations/src/areas/integration.rs`, with generated Rust, C, and
 Python bindings. Names are proposals (see [open questions](open-questions.md)).
 
@@ -144,7 +144,7 @@ is the operation's `taylor_at_points` checker:
 - First it tries an exact proof. It differentiates `F` (through `derivative`), rewrites
   `log(|u|)` as `log(u)` for real `u` on a real path **only in a constant linear
   combination** (the derivatives agree, not the values), and compares with `f` as rational
-  functions (`same_rational_function`). Success gives `CedarProved`. This covers
+  functions (`same_rational_function`). Success gives `VerinProved`. This covers
   polynomials, rational logarithms and `ⅈ`. For a radical atom `r = a^(1/d)` with
   rational `a`, reduce the cross difference by `r^d = a`. This proves e.g. the
   real quartic `1/(x⁴ + 1)` exactly, including both logarithms and both arctangents.
@@ -152,7 +152,7 @@ is the operation's `taylor_at_points` checker:
   agree, skipping points where `f` is undefined. Success gives `NumericallyChecked`. This
   covers `root(…)` values, symbolic `n`, and parameter branches.
 
-**Lean.** `Cedar.Rules.Integration` models an indefinite integral on a connected
+**Lean.** `Verin.Rules.Integration` models an indefinite integral on a connected
 open component as a primitive plus an arbitrary constant. `derivativeIntegral` is
 cited when differentiating `integral(f, x)` in `x`. `integralRealPath` gives existence
 for a continuous integrand by the fundamental theorem of calculus; `integralComplexDisk`
@@ -164,9 +164,9 @@ continuous integrand, differentiable answer and equality of derivatives imply a
 primitive unique up to a constant), and `antiderivativeLogAbs` for real `log(|u|)`
 where `u ≠ 0`. These statements do not turn sampled checks into exact proofs.
 
-**Speed** (instructions, Cedar against stored symrs references):
+**Speed** (instructions, Verin against stored symrs references):
 
-| Workload | Cedar | symrs | |
+| Workload | Verin | symrs | |
 |---|---:|---:|---|
 | `TimeIntegrationRisch02.time_doit[0]` (∫ 0) | 6,971 | 76,206 | 11× faster |
 | `TimeIntegrationRisch02.time_doit_risch[0]` | 6,319 | 56,074 | 9× faster |
@@ -332,7 +332,7 @@ the obstruction checker is not extracted and returns `inconclusive` on success.
   residue `(A/D)/(Dt|ₜ₌ᵣ−Dr)`. A nonzero denominator and nonconstant quotient contradict
   Liouville. Examples: `1/log(x)` and `1/(x+exp(x))`.
 
-This is `CedarProved`, not `LeanCertified`. Formalizing the negative implication would
+This is `VerinProved`, not `LeanCertified`. Formalizing the negative implication would
 require Liouville's theorem for elementary extensions with algebraically closed constants,
 trace/norm descent, the monomial structure tests, and the pole and degree arguments above.
 The existing Lean citations are for the **positive derivative claim only**. Unrecognized

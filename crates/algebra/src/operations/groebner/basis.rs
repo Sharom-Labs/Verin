@@ -1,8 +1,8 @@
 //! `groebner_basis(polynomials, variables, order=, modulus=)`.
 
-use cedar_kernel::{BuiltinFunction, Ctx, Error, Expr, Integer, Rational, Value};
-use cedar_number_theory::Modulus;
-use cedar_polynomials::{MultivariateIntegerPolynomial, MultivariateRationalPolynomial};
+use verin_kernel::{BuiltinFunction, Ctx, Error, Expr, Integer, Rational, Value};
+use verin_number_theory::Modulus;
+use verin_polynomials::{MultivariateIntegerPolynomial, MultivariateRationalPolynomial};
 
 use super::{Ideal, cleared_with_factor, expressions, modulus, order, order_code};
 use crate::convert::Builder;

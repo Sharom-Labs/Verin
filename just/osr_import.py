@@ -4,7 +4,7 @@
 # ///
 """Writes crates/osr/data/integration/integration.osr.txt: the Rubi rules
 of a local OpenSymbolicRules/Integration clone (v1/integration.osr.json)
-that are certified in some domain, in Cedar's compact form, pinned by the
+that are certified in some domain, in Verin's compact form, pinned by the
 clone's commit and the source file's SHA-256. No network: the clone must
 already be on disk.
 
@@ -53,7 +53,7 @@ def main() -> int:
         written = Path(scratch) / "integration.osr.txt"
         subprocess.run(
             [
-                "cargo", "run", "--release", "--quiet", "--package", "cedar-osr",
+                "cargo", "run", "--release", "--quiet", "--package", "verin-osr",
                 "--bin", "osr-rules", "--", "import", str(source), str(written),
                 "repository=OpenSymbolicRules/Integration",
                 f"commit={commit}",

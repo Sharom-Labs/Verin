@@ -15,9 +15,9 @@
 //! | `real_part(conjugate z) → real_part z`, `imaginary_part(conjugate z) → -imaginary_part z` | always | `realPartConjugate`, `imaginaryPartConjugate` |
 //!
 //! Products of two non-real factors are kept: `real_part(z w)` is not
-//! `real_part(z) real_part(w)` (`Cedar.MustFail.realPartNotMultiplicative`).
+//! `real_part(z) real_part(w)` (`Verin.MustFail.realPartNotMultiplicative`).
 
-use cedar_kernel::{BuiltinFunction, Construction, Error, Expr, Integer, NodeView, RuleOutcome};
+use verin_kernel::{BuiltinFunction, Construction, Error, Expr, Integer, NodeView, RuleOutcome};
 
 use super::definedness::require_defined;
 use super::gaussian;
@@ -43,21 +43,21 @@ pub(crate) fn construct_imaginary(
 fn theorems(part: Component) -> [&'static str; 6] {
     if part == Component::RealPart {
         [
-            "Cedar.Rules.realPartReal",
-            "Cedar.Rules.realPartGaussian",
-            "Cedar.Rules.realPartAdd",
-            "Cedar.Rules.realPartRealFactor",
-            "Cedar.Rules.realPartImaginaryFactor",
-            "Cedar.Rules.realPartConjugate",
+            "Verin.Rules.realPartReal",
+            "Verin.Rules.realPartGaussian",
+            "Verin.Rules.realPartAdd",
+            "Verin.Rules.realPartRealFactor",
+            "Verin.Rules.realPartImaginaryFactor",
+            "Verin.Rules.realPartConjugate",
         ]
     } else {
         [
-            "Cedar.Rules.imaginaryPartReal",
-            "Cedar.Rules.imaginaryPartGaussian",
-            "Cedar.Rules.imaginaryPartAdd",
-            "Cedar.Rules.imaginaryPartRealFactor",
-            "Cedar.Rules.imaginaryPartImaginaryFactor",
-            "Cedar.Rules.imaginaryPartConjugate",
+            "Verin.Rules.imaginaryPartReal",
+            "Verin.Rules.imaginaryPartGaussian",
+            "Verin.Rules.imaginaryPartAdd",
+            "Verin.Rules.imaginaryPartRealFactor",
+            "Verin.Rules.imaginaryPartImaginaryFactor",
+            "Verin.Rules.imaginaryPartConjugate",
         ]
     }
 }

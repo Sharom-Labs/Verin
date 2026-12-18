@@ -10,7 +10,7 @@
 mod entries;
 mod prefixes;
 
-use cedar_kernel::{Error, ErrorKind};
+use verin_kernel::{Error, ErrorKind};
 
 use crate::dimension::Dimension;
 

@@ -2,8 +2,8 @@
 //! every chosen point of the inputs lies in the result, and radii never
 //! grow with precision.
 
-use cedar_arithmetic::{ArithmeticError, Ball, Dyadic};
-use cedar_execution::Run;
+use verin_arithmetic::{ArithmeticError, Ball, Dyadic};
+use verin_execution::Run;
 
 use super::{ball, ball_with_points};
 use crate::support::{CASES, FEW_CASES, Generator, MANY_CASES, rational, run};

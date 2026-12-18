@@ -2,8 +2,8 @@
 //! Facts are sufficient conditions that hold wherever the call is defined;
 //! missing evidence means no claim.
 
-use cedar_arithmetic::{Integer, Rational};
-use cedar_kernel::{
+use verin_arithmetic::{Integer, Rational};
+use verin_kernel::{
     BuiltinFunction, Ctx, Error, Expr, FactBits, Facts, FunctionId, NodeView, StandardDomain,
 };
 
@@ -77,7 +77,7 @@ fn infer(ctx: &Ctx<'_>, function: FunctionId, arguments: &[Expr]) -> Result<Fact
     let is_real = real(&source_unmarked);
     let is = |builtin: BuiltinFunction| function == builtin.id();
     let mut facts = if is(BuiltinFunction::Exp) {
-        // Cedar.Rules.expNonzero, Cedar.Rules.expPositive.
+        // Verin.Rules.expNonzero, Verin.Rules.expPositive.
         if is_real {
             with_bits(StandardDomain::REALS, POSITIVE)
         } else {
@@ -86,7 +86,7 @@ fn infer(ctx: &Ctx<'_>, function: FunctionId, arguments: &[Expr]) -> Result<Fact
     } else if is(BuiltinFunction::Log) {
         logarithm(ctx, *argument, &source_unmarked)?
     } else if is_real {
-        // Cedar.Rules.sinReal, Cedar.Rules.cosReal, Cedar.Rules.tanReal.
+        // Verin.Rules.sinReal, Verin.Rules.cosReal, Verin.Rules.tanReal.
         with_bits(StandardDomain::REALS, 0)
     } else {
         with_bits(0, 0)
@@ -95,9 +95,9 @@ fn infer(ctx: &Ctx<'_>, function: FunctionId, arguments: &[Expr]) -> Result<Fact
     Ok(facts)
 }
 
-/// `log x` is real for positive real `x` (Cedar.Rules.logReal); for an
-/// exact rational its sign follows `x` against one (Cedar.Rules.logPositive,
-/// Cedar.Rules.logNegative).
+/// `log x` is real for positive real `x` (Verin.Rules.logReal); for an
+/// exact rational its sign follows `x` against one (Verin.Rules.logPositive,
+/// Verin.Rules.logNegative).
 fn logarithm(ctx: &Ctx<'_>, argument: Expr, source: &Facts) -> Result<Facts, Error> {
     if !(real(source) && source.bits.contains(FactBits::POSITIVE)) {
         return Ok(with_bits(0, 0));

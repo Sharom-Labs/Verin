@@ -1,5 +1,5 @@
-use cedar_arithmetic::{Integer, Rational};
-use cedar_kernel::{Ctx, Error, Expr, NodeView};
+use verin_arithmetic::{Integer, Rational};
+use verin_kernel::{Ctx, Error, Expr, NodeView};
 
 pub const LIMIT: u64 = 10_000;
 
@@ -115,10 +115,10 @@ pub fn even(ctx: &Ctx<'_>, value: &Integer) -> Result<bool, Error> {
 
 /// A division by zero here would be a bug in the caller's checks; interrupts
 /// pass through unchanged.
-fn unexpected(error: cedar_arithmetic::ArithmeticError, what: &str) -> Error {
+fn unexpected(error: verin_arithmetic::ArithmeticError, what: &str) -> Error {
     match error {
-        cedar_arithmetic::ArithmeticError::DivisionByZero => {
-            Error::new(cedar_kernel::ErrorKind::Internal, what)
+        verin_arithmetic::ArithmeticError::DivisionByZero => {
+            Error::new(verin_kernel::ErrorKind::Internal, what)
         }
         other => Error::from(other),
     }

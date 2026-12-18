@@ -2,8 +2,8 @@
 
 use std::cmp::Ordering;
 
-use cedar_arithmetic::{ArithmeticError, Integer, Rational};
-use cedar_execution::InterruptKind;
+use verin_arithmetic::{ArithmeticError, Integer, Rational};
+use verin_execution::InterruptKind;
 
 use crate::support::{
     CASES, Generator, MANY_CASES, assert_rational_canonical, expired_run, integer, rational, run,

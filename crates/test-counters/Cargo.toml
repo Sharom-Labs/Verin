@@ -1,5 +1,5 @@
 [package]
-name = "cedar-test-counters"
+name = "verin-test-counters"
 version.workspace = true
 edition.workspace = true
 license.workspace = true
@@ -18,7 +18,7 @@ test = false
 # implementation and the operating-system counter calls cannot be written
 # without `unsafe`. It is linked only by test binaries and the test runner,
 # never by the engine. Every unsafe block carries a `SAFETY:` comment (enforced
-# below). Keep it tiny: anything that can be safe lives in `cedar-test-support`.
+# below). Keep it tiny: anything that can be safe lives in `verin-test-support`.
 [lints.rust]
 unsafe_op_in_unsafe_fn = "forbid"
 missing_docs = "warn"

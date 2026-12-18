@@ -2,7 +2,7 @@
 //! exact name, then an existing symbol, then a new symbol with the default
 //! domain. An unknown function call raises with suggestions.
 
-use cedar_kernel::{Ctx, Decorations, Error, ErrorKind, Expr, SymbolOptions};
+use verin_kernel::{Ctx, Decorations, Error, ErrorKind, Expr, SymbolOptions};
 
 use crate::source::Source;
 
@@ -139,7 +139,7 @@ pub(crate) fn derivative(ctx: &Ctx<'_>, function: Expr, position: u64) -> Result
             "derivatives of functions need the calculus area, which is not loaded",
         ));
     };
-    let position = ctx.integer(cedar_kernel::Integer::from_i64(position as i64))?;
+    let position = ctx.integer(verin_kernel::Integer::from_i64(position as i64))?;
     ctx.construct(derivative_of, &[function, position])
 }
 
@@ -159,8 +159,8 @@ pub(crate) fn unit(
             "units in brackets need the units plug-in, which this registry does not have",
         ));
     }
-    match ctx.call_named("unit", &[cedar_kernel::Value::Text(name.to_string())]) {
-        Ok(cedar_kernel::Value::Expr(e)) => Ok(e),
+    match ctx.call_named("unit", &[verin_kernel::Value::Text(name.to_string())]) {
+        Ok(verin_kernel::Value::Expr(e)) => Ok(e),
         Ok(_) => Err(source.error(
             token.start,
             token.end,

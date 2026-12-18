@@ -1,7 +1,7 @@
 //! One proposed rewrite of one part, and the helpers methods share for
 //! reading and building sums, products, and powers.
 
-use cedar_kernel::{
+use verin_kernel::{
     BuiltinFunction, Ctx, Error, Expr, FactBits, FunctionId, Integer, NodeView, RuleTheorem,
     StandardDomain,
 };
@@ -157,7 +157,7 @@ pub(crate) fn relation(
 
 /// The exact number `1/2`.
 pub(crate) fn half(ctx: &Ctx<'_>) -> Result<Expr, Error> {
-    let value = cedar_kernel::Rational::new(Integer::from_i64(1), Integer::from_i64(2), ctx.run())
-        .map_err(|error| Error::new(cedar_kernel::ErrorKind::Internal, error.to_string()))?;
+    let value = verin_kernel::Rational::new(Integer::from_i64(1), Integer::from_i64(2), ctx.run())
+        .map_err(|error| Error::new(verin_kernel::ErrorKind::Internal, error.to_string()))?;
     ctx.rational(value)
 }

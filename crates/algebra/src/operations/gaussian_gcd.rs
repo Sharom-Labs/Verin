@@ -5,8 +5,8 @@
 //! times the gcd of the primitive parts, its leading coefficient with a
 //! positive real part and a nonnegative imaginary part.
 
-use cedar_kernel::{Ctx, Error, Expr, Integer};
-use cedar_polynomials::{
+use verin_kernel::{Ctx, Error, Expr, Integer};
+use verin_polynomials::{
     MonomialOrder, MultivariateGaussianPolynomial as GaussianPolynomial,
     MultivariateIntegerPolynomial,
 };

@@ -1,6 +1,6 @@
 //! The size measure: what "simpler" means.
 //!
-//! The measure is Cedar's operation count (`operation_count`, per
+//! The measure is Verin's operation count (`operation_count`, per
 //! occurrence): a sum of `n` terms is `n - 1` operations, a product of
 //! `n` factors `n - 1`, a power one, every other call or application one;
 //! numbers, symbols, and containers none; a guarded value counts its value
@@ -8,7 +8,7 @@
 //! rewrite is kept only when it makes this whole number strictly smaller,
 //! so the passes always stop.
 
-use cedar_kernel::{BuiltinFunction, CostFunction, Ctx, Error, Expr, FunctionId, IdMap, NodeView};
+use verin_kernel::{BuiltinFunction, CostFunction, Ctx, Error, Expr, FunctionId, IdMap, NodeView};
 
 /// The size of `e` by the measure.
 pub fn size(ctx: &Ctx<'_>, e: Expr) -> Result<u64, Error> {
@@ -21,7 +21,7 @@ pub(crate) struct Measure {
     memo: IdMap<Expr, u64>,
     /// `matrix`, a container that counts nothing itself.
     matrix: Option<FunctionId>,
-    elementary_definition: Option<cedar_kernel::PropertyKey>,
+    elementary_definition: Option<verin_kernel::PropertyKey>,
     weights: Vec<(FunctionId, u64)>,
     callback: Option<CostFunction>,
 }

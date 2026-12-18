@@ -9,8 +9,8 @@
 //! which is within `2^-(precision + GUARD)` of `x` relatively once `M² <=
 //! 2^-(precision + GUARD)`.
 
-use cedar_arithmetic::{Ball, Dyadic};
-use cedar_execution::Run;
+use verin_arithmetic::{Ball, Dyadic};
+use verin_execution::Run;
 
 use super::balls::{GUARD, top, zero};
 use super::intervals::{Result, magnitude, spread};

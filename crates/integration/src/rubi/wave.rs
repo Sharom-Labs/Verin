@@ -3,7 +3,7 @@
 //! hyperbolic pair; neither tan nor its reciprocal introduces a new atom.
 use super::{Agenda, Rubi};
 use crate::{dependence::Dependence, reading::integer_exponent};
-use cedar_kernel::{BuiltinFunction as F, Ctx, Error, Expr, Integer, NodeView};
+use verin_kernel::{BuiltinFunction as F, Ctx, Error, Expr, Integer, NodeView};
 use std::collections::BTreeMap;
 
 type Terms = BTreeMap<(i32, i32), Expr>;
@@ -184,7 +184,7 @@ impl Rubi<'_, '_, '_> {
             let Some(primitive) = self.residual(agenda, term, u, depth + 1).await? else {
                 return Ok(None);
             };
-            let at = cedar_rewriting::substitute(ctx, primitive, &[(x, u)])?;
+            let at = verin_rewriting::substitute(ctx, primitive, &[(x, u)])?;
             parts.push(ctx.multiply(coefficient, at)?);
         }
         let generic = b.divide(b.add(&parts)?, slope)?;
@@ -193,10 +193,10 @@ impl Rubi<'_, '_, '_> {
         let mut guards = Vec::new();
         for pole in expansion.poles {
             let guard = ctx.construct_builtin(F::NotEqual, &[pole, b.integer(0)?])?;
-            match cedar_rewriting::decide_condition(ctx, guard)? {
-                cedar_kernel::Truth::True => {}
-                cedar_kernel::Truth::False => return Ok(None),
-                cedar_kernel::Truth::Unknown => guards.push(guard),
+            match verin_rewriting::decide_condition(ctx, guard)? {
+                verin_kernel::Truth::True => {}
+                verin_kernel::Truth::False => return Ok(None),
+                verin_kernel::Truth::Unknown => guards.push(guard),
             }
         }
         let generic = ctx.guarded(generic, &guards)?;

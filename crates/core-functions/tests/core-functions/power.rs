@@ -77,7 +77,7 @@ fn integer_outer_power_distributes_but_square_root_does_not() {
 fn real_alone_is_insufficient_but_a_real_square_is_nonnegative() {
     // A registered real-valued function supplies the domain without a sets crate.
     let mut builder = RegistryBuilder::new();
-    cedar_core_functions::register(&mut builder).unwrap();
+    verin_core_functions::register(&mut builder).unwrap();
     let real = builder
         .function(FunctionDescriptor {
             name: "real_part".into(),

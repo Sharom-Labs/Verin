@@ -1,8 +1,8 @@
 //! Dense integer arithmetic for the lifted recombination.
 
-use cedar_arithmetic::{ArithmeticError, Integer};
-use cedar_execution::Run;
-use cedar_polynomials::{IntegerPolynomial, PolynomialError};
+use verin_arithmetic::{ArithmeticError, Integer};
+use verin_execution::Run;
+use verin_polynomials::{IntegerPolynomial, PolynomialError};
 
 use super::capacity::bounded;
 

@@ -3,7 +3,7 @@
 //! integrands are built in setup, as the originals build them in `setup`;
 //! the measured region is `integrate`.
 
-use cedar::*;
+use verin::*;
 
 use super::{symbol, text};
 use crate::session::Session;

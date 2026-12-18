@@ -4,7 +4,7 @@
 
 use std::fmt::Write;
 
-use cedar_kernel::{BuiltinFunction as B, Ctx, Expr, NodeView};
+use verin_kernel::{BuiltinFunction as B, Ctx, Expr, NodeView};
 
 use super::{Domain, Error, Real, Step, T, compose, residual, transport, unsupported};
 use crate::lean::statement::{conjunction, push};
@@ -194,12 +194,12 @@ impl Finish<'_, '_, '_, '_> {
                 .remaining
                 .checked_sub(1)
                 .ok_or_else(|| unsupported("too many Rubi case paths"))?;
-            let name = format!("cedar_case{}", self.remaining);
+            let name = format!("verin_case{}", self.remaining);
             let test = self.terms.condition(guard, "", &mut Domain::default())?;
             writeln!(self.out, "{indent}by_cases {name} : {test}").unwrap();
             for yes in [true, false] {
                 let direction = if yes { "left" } else { "right" };
-                writeln!(self.out, "{indent}· simp only [ite_eq_{direction} {name}] at cedar_region ⊢\n{indent}  have cedar_point := Filter.Eventually.self_of_nhds cedar_region").unwrap();
+                writeln!(self.out, "{indent}· simp only [ite_eq_{direction} {name}] at verin_region ⊢\n{indent}  have verin_point := Filter.Eventually.self_of_nhds verin_region").unwrap();
                 let result = specialize(ctx, value, guard, yes)?;
                 self.prove(result, &format!("{indent}  "), true)?;
             }
@@ -210,7 +210,7 @@ impl Finish<'_, '_, '_, '_> {
             self.terms.value(self.f, super::V, &mut guards)?;
             self.terms.value(value, super::V, &mut guards)?;
             if guards.all() != guards.explicit {
-                writeln!(self.out, "{indent}have cedar_region : {} := by cedar_osr_region cedar_region\n{indent}have cedar_point := Filter.Eventually.self_of_nhds cedar_region", super::region(T, &guards.all())).unwrap();
+                writeln!(self.out, "{indent}have verin_region : {} := by verin_osr_region verin_region\n{indent}have verin_point := Filter.Eventually.self_of_nhds verin_region", super::region(T, &guards.all())).unwrap();
             }
         }
         let raw = if branch {
@@ -224,7 +224,7 @@ impl Finish<'_, '_, '_, '_> {
                 .find(|(_, s)| guarded_value(ctx, s.result).is_ok_and(|e| e == target))
             {
                 format!(
-                    "cedar_d{} {T} (by cedar_osr_region cedar_region)",
+                    "verin_d{} {T} (by verin_osr_region verin_region)",
                     self.offset + i
                 )
             } else {

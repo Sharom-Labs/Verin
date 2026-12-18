@@ -7,7 +7,7 @@
 //! | `row_space` | the vectors are `1 × n`, and stacked they have the input's reduced form (zero rows dropped) |
 //! | `column_space` | the vectors are the input's columns at its pivot columns there |
 
-use cedar_kernel::{BuiltinFunction, Ctx, Error, EvidenceLevel, Expr, Value};
+use verin_kernel::{BuiltinFunction, Ctx, Error, EvidenceLevel, Expr, Value};
 
 use super::super::sampling::{Verdict, check_at_points};
 use super::arithmetic::{PointMatrix, row_reduce};

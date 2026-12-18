@@ -16,7 +16,7 @@
     "language": "rust",
     "function": "groebner::coloring_23_edges"
    },
-   "translation": "groebner(F_1, R) over QQ in lex order, x1 > ... > x12. SymPy's test_benchmark_coloring states the expected basis; Cedar's matches it element for element. The inputs are parsed outside the measured region; the region is one groebner_basis call (reading the expressions as polynomials, the basis, and building the result). The result text joins the elements with '; '. Expected bases were checked against SymPy's stored answers (crates/polynomials/tests/polynomials/groebner/known.rs).",
+   "translation": "groebner(F_1, R) over QQ in lex order, x1 > ... > x12. SymPy's test_benchmark_coloring states the expected basis; Verin's matches it element for element. The inputs are parsed outside the measured region; the region is one groebner_basis call (reading the expressions as polynomials, the basis, and building the result). The result text joins the elements with '; '. Expected bases were checked against SymPy's stored answers (crates/polynomials/tests/polynomials/groebner/known.rs).",
    "expected": {
     "text": "x1 + x11 + x12; x2 - x11; x3 - x12; x4 - x12; x11 + x12 + x5; x6 - x11; x7 - x12; x11 + x12 + x8; x9 - x11; x10 + x11 + x12; x11·x12 + x11² + x12²; x12³ - 1"
    },
@@ -66,7 +66,7 @@
     "language": "rust",
     "function": "groebner::minimal_polynomial"
    },
-   "translation": "groebner(F, R) over QQ in lex x > y > z. SymPy's basis is monic over QQ; Cedar returns the same elements scaled to primitive integer polynomials (checked in crates/polynomials tests, groebner::known). The inputs are parsed outside the measured region; the region is one groebner_basis call (reading the expressions as polynomials, the basis, and building the result). The result text joins the elements with '; '. Expected bases were checked against SymPy's stored answers (crates/polynomials/tests/polynomials/groebner/known.rs).",
+   "translation": "groebner(F, R) over QQ in lex x > y > z. SymPy's basis is monic over QQ; Verin returns the same elements scaled to primitive integer polynomials (checked in crates/polynomials tests, groebner::known). The inputs are parsed outside the measured region; the region is one groebner_basis call (reading the expressions as polynomials, the basis, and building the result). The result text joins the elements with '; '. Expected bases were checked against SymPy's stored answers (crates/polynomials/tests/polynomials/groebner/known.rs).",
    "expected": {
     "fnv1a64": "21b20081b4e59c02",
     "length": 202,
@@ -93,7 +93,7 @@
     "language": "rust",
     "function": "groebner::katsura_3_lexicographic"
    },
-   "translation": "The lex half of the test, over ZZ in SymPy (primitive integer elements, as in Cedar). The inputs are parsed outside the measured region; the region is one groebner_basis call (reading the expressions as polynomials, the basis, and building the result). The result text joins the elements with '; '. Expected bases were checked against SymPy's stored answers (crates/polynomials/tests/polynomials/groebner/known.rs).",
+   "translation": "The lex half of the test, over ZZ in SymPy (primitive integer elements, as in Verin). The inputs are parsed outside the measured region; the region is one groebner_basis call (reading the expressions as polynomials, the basis, and building the result). The result text joins the elements with '; '. Expected bases were checked against SymPy's stored answers (crates/polynomials/tests/polynomials/groebner/known.rs).",
    "expected": {
     "text": "-420·x2³ + 158·x2² + 7·x0 + 8·x2 - 7; 210·x2³ - 79·x2² + 3·x2 + 7·x1; 84·x2⁴ - 40·x2³ + x2² + x2"
    },
@@ -118,7 +118,7 @@
     "language": "rust",
     "function": "groebner::katsura_3_graded"
    },
-   "translation": "The grlex half of the test; SymPy lists some elements with a negative leading coefficient, Cedar makes it positive. The inputs are parsed outside the measured region; the region is one groebner_basis call (reading the expressions as polynomials, the basis, and building the result). The result text joins the elements with '; '. Expected bases were checked against SymPy's stored answers (crates/polynomials/tests/polynomials/groebner/known.rs).",
+   "translation": "The grlex half of the test; SymPy lists some elements with a negative leading coefficient, Verin makes it positive. The inputs are parsed outside the measured region; the region is one groebner_basis call (reading the expressions as polynomials, the basis, and building the result). The result text joins the elements with '; '. Expected bases were checked against SymPy's stored answers (crates/polynomials/tests/polynomials/groebner/known.rs).",
    "expected": {
     "text": "210·x2³ - 79·x2² + 3·x2 + 7·x1; -3·x2² + 5·x1² + x2 - x1; 10·x1·x2 + 12·x2² - 4·x2 - x1; x0 + 2·x1 + 2·x2 - 1"
    },
@@ -224,7 +224,7 @@
     "language": "rust",
     "function": "groebner::czichowski_graded"
    },
-   "translation": "The grlex half of the test; SymPy lists the elements in another order, Cedar sorts by decreasing leading monomial. The inputs are parsed outside the measured region; the region is one groebner_basis call (reading the expressions as polynomials, the basis, and building the result). The result text joins the elements with '; '. Expected bases were checked against SymPy's stored answers (crates/polynomials/tests/polynomials/groebner/known.rs).",
+   "translation": "The grlex half of the test; SymPy lists the elements in another order, Verin sorts by decreasing leading monomial. The inputs are parsed outside the measured region; the region is one groebner_basis call (reading the expressions as polynomials, the basis, and building the result). The result text joins the elements with '; '. Expected bases were checked against SymPy's stored answers (crates/polynomials/tests/polynomials/groebner/known.rs).",
    "expected": {
     "fnv1a64": "1ce0c7fc7fd0d2e8",
     "length": 1991,

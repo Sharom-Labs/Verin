@@ -23,7 +23,7 @@ mod reading;
 mod risch;
 mod rubi;
 
-use cedar_kernel::{Error, ErrorKind, RegistrationError, RegistryBuilder};
+use verin_kernel::{Error, ErrorKind, RegistrationError, RegistryBuilder};
 
 pub use function::INTEGRAL;
 
@@ -51,10 +51,10 @@ pub(crate) fn internal(message: &str) -> Error {
     Error::new(ErrorKind::Internal, message)
 }
 
-/// A polynomial error as a Cedar error.
-pub(crate) fn polynomial_error(error: cedar_polynomials::PolynomialError) -> Error {
+/// A polynomial error as a Verin error.
+pub(crate) fn polynomial_error(error: verin_polynomials::PolynomialError) -> Error {
     match error {
-        cedar_polynomials::PolynomialError::Interrupted(interrupt) => interrupt.into(),
+        verin_polynomials::PolynomialError::Interrupted(interrupt) => interrupt.into(),
         other => Error::new(ErrorKind::Internal, other.to_string()),
     }
 }

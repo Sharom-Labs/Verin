@@ -3,7 +3,7 @@
 
 use std::cmp::Ordering;
 
-use cedar_arithmetic::{ArithmeticError, Dyadic, Float, Integer, Rounding};
+use verin_arithmetic::{ArithmeticError, Dyadic, Float, Integer, Rounding};
 
 use crate::reference::{ROUNDINGS, assert_correctly_rounded};
 use crate::support::{FEW_CASES, Generator, integer, rational, run};

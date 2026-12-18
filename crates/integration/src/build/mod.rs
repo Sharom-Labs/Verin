@@ -10,7 +10,7 @@ mod elements;
 pub(crate) mod logarithms;
 mod real;
 
-use cedar_kernel::{BuiltinFunction, Ctx, Error, Expr, Integer, Rational};
+use verin_kernel::{BuiltinFunction, Ctx, Error, Expr, Integer, Rational};
 
 use crate::polynomial::Polynomial;
 use crate::rational::Antiderivative;

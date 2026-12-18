@@ -1,7 +1,7 @@
 //! Closed terms are derived only from recognized complete germs, never
 //! inferred by extrapolating a finite list of coefficients.
 
-use cedar_kernel::{
+use verin_kernel::{
     BuiltinFunction as B, Construction, Ctx, Decorations, Error, ErrorKind, Expr,
     FunctionDescriptor, FunctionProperties, Integer, NodeView, Rational, RegistrationError,
     RegistryBuilder, RuleOutcome, SymbolOptions,

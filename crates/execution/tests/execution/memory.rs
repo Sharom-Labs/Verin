@@ -1,4 +1,4 @@
-use cedar_execution::EngineMemory;
+use verin_execution::EngineMemory;
 
 #[test]
 fn tracks_current_and_peak_bytes() {

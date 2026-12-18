@@ -1,6 +1,6 @@
 //! A construction-heavy workload for measuring what recording costs.
 
-use cedar_kernel::*;
+use verin_kernel::*;
 
 use crate::support::*;
 

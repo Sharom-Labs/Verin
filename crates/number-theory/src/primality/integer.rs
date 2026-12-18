@@ -1,7 +1,7 @@
 //! Baillie–PSW probable-prime test for arbitrary integers.
 
-use cedar_arithmetic::Integer;
-use cedar_execution::{Interrupt, Run};
+use verin_arithmetic::Integer;
+use verin_execution::{Interrupt, Run};
 
 use super::lucas::strong_lucas_probable_prime;
 use super::{Primality, SMALL_PRIMES, is_prime_u64};

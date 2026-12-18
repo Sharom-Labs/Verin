@@ -2,7 +2,7 @@
 //! LaTeX command, and meaning. The lexer reads characters only through this
 //! table, so `characters()` built from it is complete by construction.
 
-use cedar_kernel::Mark;
+use verin_kernel::Mark;
 
 /// One special character.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]

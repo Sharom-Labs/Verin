@@ -1,6 +1,6 @@
 //! Division with remainder.
 
-use cedar_polynomials::{ModularPolynomial, PolynomialError};
+use verin_polynomials::{ModularPolynomial, PolynomialError};
 
 use crate::support::{CASES, Generator, LARGE_PRIME, SMALL_PRIME, modulus, run};
 

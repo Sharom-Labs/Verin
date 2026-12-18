@@ -5,7 +5,7 @@
 //!
 //! 1. the cache entry format version;
 //! 2. the engine version (`CARGO_PKG_VERSION`);
-//! 3. the source stamp: `CEDAR_SOURCE_STAMP` as it was when this crate was
+//! 3. the source stamp: `VERIN_SOURCE_STAMP` as it was when this crate was
 //!    compiled (Cargo rebuilds the crate when it changes). Builds made by
 //!    `just test-python` and release builds set it to a hash of every
 //!    tracked source file (`just/source_stamp.py`), so identical sources
@@ -20,7 +20,7 @@
 //! build could otherwise serve answers computed by the code before the
 //! edit. Its cache is unavailable, and `cache_status()` says why.
 
-use cedar_kernel::Registry;
+use verin_kernel::Registry;
 
 use crate::entry::ENTRY_VERSION;
 use crate::hash::Hasher;
@@ -31,7 +31,7 @@ use crate::hash::Hasher;
 pub struct BuildIdentity(pub u128);
 
 /// The source stamp compiled into this build, if any.
-pub const SOURCE_STAMP: Option<&str> = option_env!("CEDAR_SOURCE_STAMP");
+pub const SOURCE_STAMP: Option<&str> = option_env!("VERIN_SOURCE_STAMP");
 
 /// The engine version.
 pub const ENGINE_VERSION: &str = env!("CARGO_PKG_VERSION");
@@ -44,8 +44,8 @@ impl BuildIdentity {
         hasher.bytes(ENGINE_VERSION.as_bytes());
         hasher.bytes(source_stamp.as_bytes());
         hasher.u128(registry.fingerprint());
-        hasher.word(cedar_format::theorems::KNOWN_THEOREMS.len() as u64);
-        for theorem in cedar_format::theorems::KNOWN_THEOREMS {
+        hasher.word(verin_format::theorems::KNOWN_THEOREMS.len() as u64);
+        for theorem in verin_format::theorems::KNOWN_THEOREMS {
             hasher.bytes(theorem.as_bytes());
         }
         BuildIdentity(hasher.finish())
@@ -56,7 +56,7 @@ impl BuildIdentity {
         match SOURCE_STAMP {
             Some(stamp) if !stamp.is_empty() => Ok(BuildIdentity::new(stamp, registry)),
             _ => Err(
-                "this build has no source stamp (CEDAR_SOURCE_STAMP was not set when it was \
+                "this build has no source stamp (VERIN_SOURCE_STAMP was not set when it was \
                  compiled), so its results could be confused with those of an edited build"
                     .to_string(),
             ),

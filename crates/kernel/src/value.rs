@@ -1,4 +1,4 @@
-use cedar_arithmetic::Integer;
+use verin_arithmetic::Integer;
 
 use crate::{Certificate, CostFunction, Expr};
 

@@ -1,12 +1,12 @@
-use cedar_test_runner::classification::{ContentionEstimate, Finding, Policy};
-use cedar_test_runner::libtest::Outcome;
-use cedar_test_runner::measurement::{Metrics, Observation, TestKey, Tier};
-use cedar_test_runner::report::{RunReport, TestReport, bytes, duration, thousands};
-use cedar_test_support::start;
+use verin_test_runner::classification::{ContentionEstimate, Finding, Policy};
+use verin_test_runner::libtest::Outcome;
+use verin_test_runner::measurement::{Metrics, Observation, TestKey, Tier};
+use verin_test_runner::report::{RunReport, TestReport, bytes, duration, thousands};
+use verin_test_support::start;
 
 fn test(name: &str, wall: u64, outcome: Outcome, findings: Vec<Finding>) -> TestReport {
     TestReport {
-        key: TestKey::new("cedar-x", "x", name),
+        key: TestKey::new("verin-x", "x", name),
         outcome,
         observation: Observation {
             tier: Tier::Regular,
@@ -30,10 +30,10 @@ fn run(tests: Vec<TestReport>) -> RunReport {
     RunReport {
         tier: Tier::Regular,
         scope: "all crates".into(),
-        packages: vec!["cedar-x".into()],
+        packages: vec!["verin-x".into()],
         tests,
         skipped: vec![(
-            "cedar-x/x::later".into(),
+            "verin-x/x::later".into(),
             Some("kernel not implemented yet".into()),
         )],
         contention: ContentionEstimate {
@@ -73,15 +73,15 @@ fn the_summary_lists_slowest_tests_and_failures() {
         "{summary}"
     );
     let heavy = summary
-        .find("2.50 ms  cedar-x/x::heavy")
+        .find("2.50 ms  verin-x/x::heavy")
         .expect("slowest listed");
-    let quick = summary.find("20.0 us  cedar-x/x::quick").expect("listed");
+    let quick = summary.find("20.0 us  verin-x/x::quick").expect("listed");
     assert!(heavy < quick, "slowest first");
     assert!(
-        summary.contains("cedar-x/x::heavy: median 2.50 ms over the 1.00 ms budget"),
+        summary.contains("verin-x/x::heavy: median 2.50 ms over the 1.00 ms budget"),
         "{summary}"
     );
-    assert!(summary.contains("cedar-x/x::broken: failed"), "{summary}");
+    assert!(summary.contains("verin-x/x::broken: failed"), "{summary}");
     assert!(summary.trim_end().ends_with("FAILED"));
     assert!(report.failed(&policy));
 }
@@ -110,12 +110,12 @@ fn contention_and_flagged_regressions_do_not_fail_the_run() {
     let summary = report.summary(&policy);
     assert!(
         summary.contains(
-            "regressions (flagged):\n  cedar-x/x::b: instructions 100,000 -> 200,000 (+100.0%)"
+            "regressions (flagged):\n  verin-x/x::b: instructions 100,000 -> 200,000 (+100.0%)"
         ),
         "{summary}"
     );
     assert!(
-        summary.contains("slower but explained by contention:\n  cedar-x/x::a: 2.00x slower"),
+        summary.contains("slower but explained by contention:\n  verin-x/x::a: 2.00x slower"),
         "{summary}"
     );
     assert!(summary.trim_end().ends_with("ok"));
@@ -137,7 +137,7 @@ fn the_json_report_carries_every_test_and_finding() {
     assert_eq!(json["failed"], false);
     assert_eq!(json["counts"]["passed"], 1);
     assert_eq!(json["edit_to_test_milliseconds"], 3_400);
-    assert_eq!(json["tests"][0]["id"], "cedar-x/x::a");
+    assert_eq!(json["tests"][0]["id"], "verin-x/x::a");
     assert_eq!(json["tests"][0]["metrics"]["wall_nanoseconds"], 300_000);
     assert_eq!(json["tests"][0]["findings"][0]["kind"], "new_test");
     assert_eq!(json["skipped"][0]["reason"], "kernel not implemented yet");

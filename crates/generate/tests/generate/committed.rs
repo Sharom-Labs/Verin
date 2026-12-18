@@ -1,4 +1,4 @@
-use cedar_generate::{Mode, default_root, generate, synchronize};
+use verin_generate::{Mode, default_root, generate, synchronize};
 
 /// The same check as `just generate --check`, so `cargo test` catches a
 /// forgotten regeneration too.
@@ -7,7 +7,7 @@ use cedar_generate::{Mode, default_root, generate, synchronize};
 fn committed_output_matches_the_declarations() {
     let report = synchronize(
         &default_root(),
-        &generate(&cedar_declarations::operations()).unwrap(),
+        &generate(&verin_declarations::operations()).unwrap(),
         Mode::Check,
     )
     .unwrap();

@@ -1,6 +1,6 @@
 //! Method selection, strategies, and budgets.
 use crate::support::*;
-use cedar::*;
+use verin::*;
 
 #[test]
 fn a_selection_narrows_the_methods() {
@@ -56,10 +56,10 @@ fn a_budget_returns_the_best_form_so_far() {
             budget: Some(0),
             ..Options::default()
         };
-        let (result, report) = cedar_simplification::simplify_with_report(ctx, e, &options)?;
+        let (result, report) = verin_simplification::simplify_with_report(ctx, e, &options)?;
         assert_eq!(result, e);
         assert!(report.budget_exhausted);
-        let (_, report) = cedar_simplification::simplify_with_report(ctx, e, &Options::default())?;
+        let (_, report) = verin_simplification::simplify_with_report(ctx, e, &Options::default())?;
         assert!(!report.budget_exhausted);
         assert_eq!(
             report.steps.iter().map(|s| s.method).collect::<Vec<_>>(),
@@ -78,18 +78,18 @@ fn search_is_never_larger_than_the_passes() {
     assert_eq!(simplified_with(&[], "(x + 1)^2 - x^2", options), "2·x + 1");
 }
 
-use cedar_simplification::Options;
+use verin_simplification::Options;
 
 #[test]
 fn a_zero_duration_returns_the_input_without_trying_search() {
     with_ctx(|ctx| {
         let e = parse(ctx, "(x + 1)^2 - x^2");
         let options = Options {
-            strategy: cedar_simplification::Strategy::Search,
+            strategy: verin_simplification::Strategy::Search,
             time_budget: Some(std::time::Duration::ZERO),
             ..Options::default()
         };
-        let (result, report) = cedar_simplification::simplify_with_report(ctx, e, &options)?;
+        let (result, report) = verin_simplification::simplify_with_report(ctx, e, &options)?;
         assert_eq!(result, e);
         assert!(report.budget_exhausted);
         assert!(report.steps.is_empty());
@@ -103,14 +103,14 @@ fn function_weights_can_keep_separate_exponentials() {
         let input = parse(ctx, "exp(x)*exp(y)");
         let combined = parse(ctx, "exp(x + y)");
         let (actual, _) =
-            cedar_simplification::simplify_with_report(ctx, input, &Options::default())?;
+            verin_simplification::simplify_with_report(ctx, input, &Options::default())?;
         assert_eq!(actual, combined);
-        let add = cedar_kernel::BuiltinFunction::Add.id();
+        let add = verin_kernel::BuiltinFunction::Add.id();
         let options = Options {
             weights: vec![(add, 3)],
             ..Options::default()
         };
-        let (actual, _) = cedar_simplification::simplify_with_report(ctx, input, &options)?;
+        let (actual, _) = verin_simplification::simplify_with_report(ctx, input, &options)?;
         assert_eq!(actual, input);
         Ok(())
     });

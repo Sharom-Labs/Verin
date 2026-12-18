@@ -1,9 +1,9 @@
 //! Boundary between the reference reader and the extracted pair arithmetic.
 //! The reader supplies one atom table for all operands, including the guards.
-use cedar_arithmetic::{ArithmeticError, Rational};
-use cedar_execution::Run;
-use cedar_kernel::{Ctx, Error};
-use cedar_polynomials::{
+use verin_arithmetic::{ArithmeticError, Rational};
+use verin_execution::Run;
+use verin_kernel::{Ctx, Error};
+use verin_polynomials::{
     Monomial, MonomialOrder::Lexicographic, MultivariateRationalPolynomial as Q, PolynomialError,
 };
 

@@ -1,7 +1,7 @@
 //! Following the unknowns' domains: a symbol declared real is solved over
 //! the reals, one in another set only gets solutions in that set.
 
-use cedar_kernel::{BuiltinFunction, Ctx, Error, Expr, NodeView, Truth};
+use verin_kernel::{BuiltinFunction, Ctx, Error, Expr, NodeView, Truth};
 
 use crate::build;
 use crate::operation::Solver;

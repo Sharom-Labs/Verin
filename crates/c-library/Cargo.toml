@@ -1,21 +1,21 @@
 [package]
-name = "cedar-c-library"
+name = "verin-c-library"
 version.workspace = true
 edition.workspace = true
 license.workspace = true
 publish = false
-description = "The shared library C programs link (libcedar_c): the C API of `cedar-c`, nothing else."
+description = "The shared library C programs link (libverin_c): the C API of `verin-c`, nothing else."
 
-# Its own crate so that only `cargo build -p cedar-c-library` links the
-# shared library, not every build of `cedar-c`'s tests.
+# Its own crate so that only `cargo build -p verin-c-library` links the
+# shared library, not every build of `verin-c`'s tests.
 [lib]
-name = "cedar_c"
+name = "verin_c"
 crate-type = ["cdylib"]
 test = false
 doctest = false
 
 [dependencies]
-cedar-c-api = { package = "cedar-c", path = "../c" }
+verin-c-api = { package = "verin-c", path = "../c" }
 
 [lints]
 workspace = true

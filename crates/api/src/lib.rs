@@ -1,13 +1,13 @@
 //! The public Rust API: typed methods on [`Ctx`] that call through the
 //! dispatch table. Everything under `generated/` is written by
-//! `just generate` from `cedar-declarations`; this file is the only
+//! `just generate` from `verin-declarations`; this file is the only
 //! hand-written part.
 //!
 //! The mapping is mechanical: `e.simplify()` in Python is
 //! `ctx.simplify(e, SimplifyOptions { ..Default::default() })?` here, and
 //! `e.simplify.lazy()` is `ctx.lazy().simplify(e, options)?`. Each area's
 //! operations are an extension trait on `Ctx` (`SimplificationOperations`),
-//! because `Ctx` lives in the kernel; `use cedar_api::*` brings them all in.
+//! because `Ctx` lives in the kernel; `use verin_api::*` brings them all in.
 //!
 //! Depends on the kernel only, so this crate costs the same at 100
 //! operations or 10,000.
@@ -18,12 +18,12 @@
 #[allow(clippy::derivable_impls, clippy::redundant_closure)]
 mod generated;
 
-pub use cedar_kernel::{Report, ReportEvidence, ReportStep};
+pub use verin_kernel::{Report, ReportEvidence, ReportStep};
 
 use std::collections::HashMap;
 use std::sync::{Arc, OnceLock};
 
-use cedar_kernel::{
+use verin_kernel::{
     Certificate, Ctx, Error, ErrorKind, Expr, Facts, Integer, OperationId, PendingSpec, Truth,
     Value,
 };
@@ -68,7 +68,7 @@ pub enum ParameterType {
     Cost,
 }
 
-pub use cedar_kernel::{Budget, Cost};
+pub use verin_kernel::{Budget, Cost};
 
 /// An operation's name and its parameters' declared types, in order.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -138,7 +138,7 @@ impl OperationCache {
         let id = ctx.operation(self.name).ok_or_else(|| {
             Error::new(
                 ErrorKind::Internal,
-                format!("operation `{}` is declared but not registered; was the engine set up by `cedar`?", self.name),
+                format!("operation `{}` is declared but not registered; was the engine set up by `verin`?", self.name),
             )
         })?;
         let _ = self.resolved.set((registry, id));
@@ -164,7 +164,7 @@ fn lazy_call(
 }
 
 // Result conversions. An implementation that returns the wrong kind of value
-// broke its declaration: a bug in Cedar. Some are unused until an operation
+// broke its declaration: a bug in Verin. Some are unused until an operation
 // returns that type.
 
 fn mismatch(operation: &str, expected: &str, value: &Value) -> Error {

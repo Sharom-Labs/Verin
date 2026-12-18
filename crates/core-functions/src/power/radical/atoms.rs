@@ -6,9 +6,9 @@
 
 use std::sync::OnceLock;
 
-use cedar_arithmetic::{Integer, Rational};
-use cedar_kernel::{Ctx, Error, ErrorKind};
-use cedar_number_theory::{NumberTheoryError, factor_u64, gcd_u64, remainder_u64};
+use verin_arithmetic::{Integer, Rational};
+use verin_kernel::{Ctx, Error, ErrorKind};
+use verin_number_theory::{NumberTheoryError, factor_u64, gcd_u64, remainder_u64};
 
 /// Trial division beyond 64 bits uses the primes below this bound. A
 /// cofactor below the bound squared is then prime, and one that fits in 64
@@ -141,7 +141,7 @@ fn factor(ctx: &Ctx<'_>, value: &Integer) -> Result<Vec<(Integer, u32, bool)>, E
             return factor_word(ctx, small, found);
         }
     }
-    match cedar_number_theory::perfect_power(&remaining, ctx.run())? {
+    match verin_number_theory::perfect_power(&remaining, ctx.run())? {
         Some((root, exponent)) => found.push((root, exponent, false)),
         None => found.push((remaining, 1, false)),
     }

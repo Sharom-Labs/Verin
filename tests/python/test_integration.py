@@ -4,7 +4,7 @@ unevaluated result, and its derivative. The mathematics is tested in Rust
 
 import pytest
 
-from cedar import Expression, InvalidArgument, Reals, Symbol
+from verin import Expression, InvalidArgument, Reals, Symbol
 
 x = Symbol("x")
 r = Symbol("r", domain=Reals)

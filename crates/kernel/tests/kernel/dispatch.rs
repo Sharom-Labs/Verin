@@ -1,8 +1,8 @@
 use std::sync::{Arc, Mutex};
 use std::time::Duration;
 
-use cedar_execution::{CancelToken, Clock, EngineMemory, FakeClock, Limits, Run};
-use cedar_kernel::*;
+use verin_execution::{CancelToken, Clock, EngineMemory, FakeClock, Limits, Run};
+use verin_kernel::*;
 
 use crate::support::*;
 

@@ -16,9 +16,9 @@ pub(crate) use basis::groebner_basis_operation;
 pub(crate) use ideal::{is_in_ideal_operation, is_zero_dimensional_operation};
 pub(crate) use reduce::reduce_operation;
 
-use cedar_kernel::{Ctx, Error, ErrorKind, Expr, Integer, Rational, Value};
-use cedar_number_theory::{Modulus, is_prime_u64};
-use cedar_polynomials::{
+use verin_kernel::{Ctx, Error, ErrorKind, Expr, Integer, Rational, Value};
+use verin_number_theory::{Modulus, is_prime_u64};
+use verin_polynomials::{
     Monomial, MonomialOrder, MultivariateIntegerPolynomial, MultivariateRationalPolynomial,
 };
 

@@ -2,8 +2,8 @@
 
 use std::sync::Arc;
 
-use cedar_kernel::*;
-use cedar_rewriting::{Order, ReplaceOptions, replace_matching};
+use verin_kernel::*;
+use verin_rewriting::{Order, ReplaceOptions, replace_matching};
 
 use crate::support::*;
 
@@ -105,7 +105,7 @@ fn each_rewrite_is_recorded_citing_library_theorems() {
     with_settings(settings, move |ctx| {
         ctx.with_recorder(recorder, |ctx| {
             let x = symbol(ctx, "x");
-            let library = library(ctx, f_to_g(ctx), "Cedar.Rules.example");
+            let library = library(ctx, f_to_g(ctx), "Verin.Rules.example");
             let nested = call(
                 ctx,
                 "h",
@@ -118,5 +118,5 @@ fn each_rewrite_is_recorded_citing_library_theorems() {
     let steps = steps.0.lock().unwrap();
     let rewrites: Vec<&Step> = steps.iter().filter(|step| step.rule.is_some()).collect();
     assert_eq!(rewrites.len(), 2);
-    assert_eq!(rewrites[0].rule.as_ref().unwrap().0, "Cedar.Rules.example");
+    assert_eq!(rewrites[0].rule.as_ref().unwrap().0, "Verin.Rules.example");
 }

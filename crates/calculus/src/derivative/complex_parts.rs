@@ -21,7 +21,7 @@
 //! an argument not known to be real) the input is not
 //! complex-differentiable and `derivative` raises `InvalidArgument`.
 
-use cedar_kernel::{
+use verin_kernel::{
     BuiltinFunction, Ctx, Error, ErrorKind, Expr, FunctionId, Integer, StandardDomain,
 };
 
@@ -131,12 +131,12 @@ impl Differentiator<'_, '_> {
         let real_argument = is_real(ctx, argument)?;
         match component {
             Component::Magnitude if real_argument => {
-                self.cite("Cedar.Rules.derivativeRealAbs");
+                self.cite("Verin.Rules.derivativeRealAbs");
                 let sign = apply(ctx, Component::Sign, argument)?;
                 return self.multiply(&[sign, inner]);
             }
             Component::Sign if real_argument => {
-                self.cite("Cedar.Rules.derivativeRealSign");
+                self.cite("Verin.Rules.derivativeRealSign");
                 self.definedness.add_term(ctx, argument)?;
                 return Ok(self.zero);
             }
@@ -148,13 +148,13 @@ impl Differentiator<'_, '_> {
         let real_phase = component == Component::Phase
             && self.off_cut(argument, argument)? == super::cuts::Cut::RealPath;
         self.cite(match component {
-            Component::Magnitude => "Cedar.Rules.derivativeAbs",
-            Component::Sign => "Cedar.Rules.derivativeSign",
-            Component::Conjugate => "Cedar.Rules.derivativeConjugate",
-            Component::RealPart => "Cedar.Rules.derivativeRealPart",
-            Component::ImaginaryPart => "Cedar.Rules.derivativeImaginaryPart",
-            Component::Phase if real_phase => "Cedar.Rules.derivativePhaseRealPath",
-            Component::Phase => "Cedar.Rules.derivativePhaseSlitPlane",
+            Component::Magnitude => "Verin.Rules.derivativeAbs",
+            Component::Sign => "Verin.Rules.derivativeSign",
+            Component::Conjugate => "Verin.Rules.derivativeConjugate",
+            Component::RealPart => "Verin.Rules.derivativeRealPart",
+            Component::ImaginaryPart => "Verin.Rules.derivativeImaginaryPart",
+            Component::Phase if real_phase => "Verin.Rules.derivativePhaseRealPath",
+            Component::Phase => "Verin.Rules.derivativePhaseSlitPlane",
         });
         let minus_one = ctx.integer(Integer::from_i64(-1))?;
         match component {

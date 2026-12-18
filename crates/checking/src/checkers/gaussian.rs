@@ -1,9 +1,9 @@
 //! Native proposal for the exact checker's principal power. Gaussian
 //! arithmetic and validation of every real root proposal are in the core.
 
-use cedar_arithmetic::{Integer, Rational};
-use cedar_execution::Run;
-use cedar_kernel::Error;
+use verin_arithmetic::{Integer, Rational};
+use verin_execution::Run;
+use verin_kernel::Error;
 
 pub(crate) use crate::core::gaussian::{Gaussian, PowerResult};
 

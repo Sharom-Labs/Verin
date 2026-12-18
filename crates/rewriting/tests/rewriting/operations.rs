@@ -1,6 +1,6 @@
 //! The dispatched operations, as the bindings call them.
 
-use cedar_kernel::*;
+use verin_kernel::*;
 
 use crate::support::*;
 

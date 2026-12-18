@@ -2,7 +2,7 @@
 
 use std::time::Duration;
 
-use cedar_kernel::{Budget, CostFunction, Ctx, Error, FunctionId, NodeView, Value};
+use verin_kernel::{Budget, CostFunction, Ctx, Error, FunctionId, NodeView, Value};
 
 use crate::invalid;
 use crate::methods::{FAMILIES, METHODS};

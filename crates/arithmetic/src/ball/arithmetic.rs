@@ -1,6 +1,6 @@
 //! Sums, differences, products, and quotients of balls.
 
-use cedar_execution::Run;
+use verin_execution::Run;
 
 use super::{Ball, bounds};
 use crate::{ArithmeticError, Dyadic, Rounding};

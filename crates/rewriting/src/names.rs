@@ -6,7 +6,7 @@
 //! its UTF-8 bytes, least significant first, below a sentinel byte `1`, so
 //! every name has exactly one encoding and names never collide.
 
-use cedar_kernel::{Ctx, Error, ErrorKind, Expr, Integer, NodeView};
+use verin_kernel::{Ctx, Error, ErrorKind, Expr, Integer, NodeView};
 
 pub(crate) fn encode(ctx: &Ctx<'_>, name: &str) -> Result<Expr, Error> {
     if name.is_empty() || name.chars().any(char::is_whitespace) {

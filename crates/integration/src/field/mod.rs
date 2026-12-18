@@ -12,7 +12,7 @@ mod extension;
 mod parameters;
 mod rational;
 
-use cedar_kernel::{Ctx, Error, ErrorKind};
+use verin_kernel::{Ctx, Error, ErrorKind};
 
 pub(crate) use extension::ExtensionField;
 pub(crate) use parameters::{ParameterField, ParameterFraction};

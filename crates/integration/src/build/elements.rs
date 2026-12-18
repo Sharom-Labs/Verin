@@ -1,7 +1,7 @@
 //! Field elements as expressions.
 
-use cedar_kernel::{Error, Expr, Integer, Rational};
-use cedar_polynomials::MultivariateIntegerPolynomial;
+use verin_kernel::{Error, Expr, Integer, Rational};
+use verin_polynomials::MultivariateIntegerPolynomial;
 
 use super::Builder;
 use crate::field::{Field, ParameterField, ParameterFraction, RationalField};

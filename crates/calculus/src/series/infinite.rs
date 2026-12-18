@@ -4,7 +4,7 @@
 
 use std::sync::Mutex;
 
-use cedar_kernel::{
+use verin_kernel::{
     BuiltinFunction, Ctx, Error, ErrorKind, Expr, Facts, Integer, NodeView, PendingSpec, Rational,
     Value,
 };
@@ -16,7 +16,7 @@ pub(super) fn is_infinity(ctx: &Ctx<'_>, e: Expr) -> bool {
     matches!(ctx.view(e), Ok(NodeView::Call { function, arguments: [] }) if function == BuiltinFunction::Infinity.id())
 }
 
-fn operation(ctx: &Ctx<'_>) -> Result<cedar_kernel::OperationId, Error> {
+fn operation(ctx: &Ctx<'_>) -> Result<verin_kernel::OperationId, Error> {
     ctx.operation("series_expansion").ok_or_else(internal)
 }
 

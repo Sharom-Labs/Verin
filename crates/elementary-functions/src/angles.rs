@@ -1,8 +1,8 @@
 //! Splitting an argument into multiples of `π` (or of `π i`, for `exp`)
 //! and the rest, for exact values and periodicity.
 
-use cedar_arithmetic::{Integer, Rational};
-use cedar_kernel::{BuiltinFunction, Ctx, Error, Expr, NodeView};
+use verin_arithmetic::{Integer, Rational};
+use verin_kernel::{BuiltinFunction, Ctx, Error, Expr, NodeView};
 
 use crate::constants::{is_imaginary_unit, is_pi};
 use crate::facts::{integral, number};

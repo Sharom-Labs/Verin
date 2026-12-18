@@ -3,9 +3,9 @@
 //! Here guards and ordered branches are explicit, and opaque atoms have no
 //! assumed value or domain. The adapter never samples or calls the engine.
 
-use cedar_arithmetic::Rational;
-use cedar_kernel::NodeView;
-use cedar_kernel::{BuiltinFunction as B, ConstructionStep, Ctx, Error, Expr, FunctionId};
+use verin_arithmetic::Rational;
+use verin_kernel::NodeView;
+use verin_kernel::{BuiltinFunction as B, ConstructionStep, Ctx, Error, Expr, FunctionId};
 
 use super::gaussian::{Gaussian, rational_root};
 use crate::core::closed::{Exact, Kind, Op, Property, Relation, eval, eval_property};
@@ -275,7 +275,7 @@ pub(super) fn finite_jet(
         return Ok(false);
     }
     match crate::core::jet::finite(e, &answer, &t.literals, ctx.run()) {
-        Err(cedar_arithmetic::ArithmeticError::NotDetermined) => Ok(false),
+        Err(verin_arithmetic::ArithmeticError::NotDetermined) => Ok(false),
         v => Ok(v?),
     }
 }

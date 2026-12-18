@@ -6,7 +6,7 @@
 //! are exponents in units of `1/q`; the recurrences hold in the index
 //! variable `s = t^(1/q)`, so they serve Puiseux series unchanged.
 
-use cedar_kernel::Error;
+use verin_kernel::Error;
 
 use super::coefficient::{Arithmetic, Coefficient};
 use super::truncated::{Bound, EXACT, Series};

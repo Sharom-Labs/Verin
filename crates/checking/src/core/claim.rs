@@ -6,9 +6,9 @@ use super::identity::{
     GaussianPolynomial as Pair, Obstruction, cross_difference, cross_products, vanish_together,
 };
 use super::reading::{self, ReadingAlgebra, Restrictions};
-use cedar_arithmetic::{ArithmeticError, Rational};
-use cedar_execution::Run;
-use cedar_polynomials::{
+use verin_arithmetic::{ArithmeticError, Rational};
+use verin_execution::Run;
+use verin_polynomials::{
     MonomialOrder::Lexicographic, MultivariateRationalPolynomial as Q, PolynomialError,
 };
 

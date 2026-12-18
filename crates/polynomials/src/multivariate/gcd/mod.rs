@@ -13,8 +13,8 @@ pub(crate) mod modular;
 
 pub(crate) use brown::combine;
 
-use cedar_arithmetic::Integer;
-use cedar_execution::Run;
+use verin_arithmetic::Integer;
+use verin_execution::Run;
 
 use super::variables::{
     degrees, divide_coefficients, is_constant, restore_variables, scale, select_variables,

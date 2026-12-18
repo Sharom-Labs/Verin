@@ -1,11 +1,11 @@
 //! Running Lean on claims: refusals (regular tier), and Lean's verdicts,
 //! the axiom check, retries, and the cache (slow tier: needs
-//! `CEDAR_LEAN_PROJECT`, a Lean project of this repository with Mathlib
+//! `VERIN_LEAN_PROJECT`, a Lean project of this repository with Mathlib
 //! built).
 
 use std::path::PathBuf;
 
-use cedar_lean::{LeanClaim, LeanProject, Verdict, VerdictCache, check, standard_axioms_only};
+use verin_lean::{LeanClaim, LeanProject, Verdict, VerdictCache, check, standard_axioms_only};
 
 fn claim(statement: &str, proof: &str) -> LeanClaim {
     LeanClaim {
@@ -17,7 +17,7 @@ fn claim(statement: &str, proof: &str) -> LeanClaim {
 
 #[test]
 fn claims_that_could_change_their_meaning_are_refused() {
-    let test = cedar_test_support::start();
+    let test = verin_test_support::start();
     assert!(claim("(x : ℤ) : x + 0 = x", "sorry").refusal().is_some());
     assert!(claim("(x : ℤ) : x = x", "rfl\nend Foo").refusal().is_some());
     assert!(
@@ -44,9 +44,9 @@ fn claims_that_could_change_their_meaning_are_refused() {
 
 #[test]
 fn an_axiom_report_counts_only_when_it_is_the_one_line_for_its_claim() {
-    let test = cedar_test_support::start();
-    let name = "CedarCertificate.claim_0123456789abcdef";
-    let neighbour = "CedarCertificate.claim_fedcba9876543210";
+    let test = verin_test_support::start();
+    let name = "VerinCertificate.claim_0123456789abcdef";
+    let neighbour = "VerinCertificate.claim_fedcba9876543210";
     let standard = format!("'{name}' depends on axioms: [propext, Classical.choice, Quot.sound]");
     let none = format!("'{name}' does not depend on any axioms");
     let unsound = format!("'{name}' depends on axioms: [propext, sorryAx]");
@@ -82,18 +82,18 @@ fn an_axiom_report_counts_only_when_it_is_the_one_line_for_its_claim() {
     test.finish();
 }
 
-/// The project named by `CEDAR_LEAN_PROJECT`, else this repository's
+/// The project named by `VERIN_LEAN_PROJECT`, else this repository's
 /// `lean/` when its Mathlib is built.
 fn project() -> LeanProject {
-    let root = std::env::var_os("CEDAR_LEAN_PROJECT")
+    let root = std::env::var_os("VERIN_LEAN_PROJECT")
         .map(PathBuf::from)
         .unwrap_or_else(|| PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../../lean"));
-    LeanProject::at(&root).expect("set CEDAR_LEAN_PROJECT to a built Lean project of Cedar")
+    LeanProject::at(&root).expect("set VERIN_LEAN_PROJECT to a built Lean project of Verin")
 }
 
 fn scratch_cache(name: &str) -> (VerdictCache, PathBuf) {
     let folder =
-        std::env::temp_dir().join(format!("cedar-lean-test-{name}-{}", std::process::id()));
+        std::env::temp_dir().join(format!("verin-lean-test-{name}-{}", std::process::id()));
     let _ = std::fs::remove_dir_all(&folder);
     (VerdictCache::in_directory(&folder), folder)
 }
@@ -129,20 +129,20 @@ fn lean_accepts_true_claims_and_rejects_false_ones_and_extra_axioms() {
     let _ = std::fs::remove_dir_all(folder);
 }
 
-/// A minimal project shaped like Cedar's (no packages; an empty Mathlib
+/// A minimal project shaped like Verin's (no packages; an empty Mathlib
 /// build folder satisfies the check that Mathlib is built).
 fn tiny_project(name: &str) -> PathBuf {
-    let root = std::env::temp_dir().join(format!("cedar-lean-test-{name}-{}", std::process::id()));
+    let root = std::env::temp_dir().join(format!("verin-lean-test-{name}-{}", std::process::id()));
     let _ = std::fs::remove_dir_all(&root);
     std::fs::create_dir_all(root.join(".lake/packages/mathlib/.lake/build")).unwrap();
-    std::fs::create_dir_all(root.join("Cedar")).unwrap();
+    std::fs::create_dir_all(root.join("Verin")).unwrap();
     let toolchain = PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../../lean/lean-toolchain");
     std::fs::copy(toolchain, root.join("lean-toolchain")).unwrap();
     let lakefile =
-        "import Lake\nopen Lake DSL\n\npackage cedar\n\n@[default_target]\nlean_lib Cedar\n";
+        "import Lake\nopen Lake DSL\n\npackage verin\n\n@[default_target]\nlean_lib Verin\n";
     std::fs::write(root.join("lakefile.lean"), lakefile).unwrap();
-    std::fs::write(root.join("Cedar/Basic.lean"), "def one : Nat := 1\n").unwrap();
-    std::fs::write(root.join("Cedar.lean"), "import Cedar.Basic\n").unwrap();
+    std::fs::write(root.join("Verin/Basic.lean"), "def one : Nat := 1\n").unwrap();
+    std::fs::write(root.join("Verin.lean"), "import Verin.Basic\n").unwrap();
     root
 }
 
@@ -168,13 +168,13 @@ fn a_project_whose_build_is_stale_is_refused() {
     lake_build(&root);
     assert!(LeanProject::at(&root).is_ok());
     // A source edit, in the library or in its root file, makes it stale.
-    std::fs::write(root.join("Cedar/Basic.lean"), "def one : Nat := 2\n").unwrap();
+    std::fs::write(root.join("Verin/Basic.lean"), "def one : Nat := 2\n").unwrap();
     assert!(refused(&root));
     lake_build(&root);
     assert!(LeanProject::at(&root).is_ok());
     std::fs::write(
-        root.join("Cedar.lean"),
-        "import Cedar.Basic\ndef two : Nat := 2\n",
+        root.join("Verin.lean"),
+        "import Verin.Basic\ndef two : Nat := 2\n",
     )
     .unwrap();
     assert!(refused(&root));

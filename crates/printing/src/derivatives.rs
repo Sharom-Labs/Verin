@@ -3,7 +3,7 @@
 //! call has one argument and `∂₁f(x, y)` otherwise; the head alone keeps
 //! its plain call form, `derivative_of(f, 1)`.
 
-use cedar_kernel::{Ctx, Error, Expr, NodeView};
+use verin_kernel::{Ctx, Error, Expr, NodeView};
 
 /// The registered name of the derivative head.
 const DERIVATIVE_OF: &str = "derivative_of";

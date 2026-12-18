@@ -36,8 +36,8 @@
 
 mod digits;
 
-use cedar_arithmetic::Integer;
-use cedar_execution::Run;
+use verin_arithmetic::Integer;
+use verin_execution::Run;
 
 use crate::multivariate::exact_division::divide_exactly;
 use crate::multivariate::variables::{divide_coefficients, height, leading_coefficient, scale};

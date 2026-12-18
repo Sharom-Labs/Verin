@@ -2,7 +2,7 @@
 //! set ℕ. As in Lean, `Naturals` contains 0, `Complexes` holds the finite
 //! complex numbers, and `ExtendedReals` adds the two infinities (`EReal`).
 
-use cedar_kernel::{
+use verin_kernel::{
     Decorations, DomainFact, FactBits, Facts, FunctionDescriptor, FunctionProperties,
     RegistrationError, RegistryBuilder, StandardDomain,
 };

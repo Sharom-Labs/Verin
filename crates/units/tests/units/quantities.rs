@@ -1,4 +1,4 @@
-use cedar_kernel::*;
+use verin_kernel::*;
 
 use crate::support::*;
 
@@ -26,7 +26,7 @@ fn a_mass_is_nonnegative_and_a_length_is_real() {
 #[test]
 fn values_may_be_narrowed_and_integrality_is_not_claimed() {
     with_ctx(|ctx| {
-        let kind = cedar_units::quantity_kind(ctx, "length")?;
+        let kind = verin_units::quantity_kind(ctx, "length")?;
         let quantities = ctx.registry().function("Quantities").unwrap();
         let naturals = ctx.construct(quantities, &[kind, set(ctx, "Naturals")])?;
         let n = ctx.symbol(
@@ -60,7 +60,7 @@ fn one_name_keeps_one_kind() {
 #[test]
 fn unknown_kinds_raise_with_suggestions() {
     with_ctx(|ctx| {
-        let error = cedar_units::quantity_kind(ctx, "masss").unwrap_err();
+        let error = verin_units::quantity_kind(ctx, "masss").unwrap_err();
         let ErrorKind::UnknownName { suggestions, .. } = &error.kind else {
             panic!("{error:?}");
         };
@@ -84,7 +84,7 @@ fn a_difference_kind_is_signed_with_the_same_dimension() {
             dimension(ctx, change),
             Some(dimension_from([0, 1, 0, 0, 0, 0, 0]))
         );
-        assert!(cedar_units::quantity_kind(ctx, "mass.diference").is_err());
+        assert!(verin_units::quantity_kind(ctx, "mass.diference").is_err());
         Ok(())
     });
 }

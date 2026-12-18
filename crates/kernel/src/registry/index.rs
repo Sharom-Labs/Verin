@@ -5,7 +5,7 @@
 //! themselves (names, descriptors) stay in the tables that own them, and a
 //! lookup confirms a hash match by comparing the entry itself, so two keys
 //! with the same hash are both kept and found. Hashes are deterministic (no
-//! per-process seed): the keys are Cedar's own names, never untrusted input.
+//! per-process seed): the keys are Verin's own names, never untrusted input.
 
 use crate::hash::mix64;
 

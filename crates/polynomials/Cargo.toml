@@ -1,5 +1,5 @@
 [package]
-name = "cedar-polynomials"
+name = "verin-polynomials"
 version.workspace = true
 edition.workspace = true
 license.workspace = true
@@ -10,12 +10,12 @@ publish = false
 test = false
 
 [dependencies]
-cedar-arithmetic.workspace = true
-cedar-number-theory.workspace = true
-cedar-execution.workspace = true
+verin-arithmetic.workspace = true
+verin-number-theory.workspace = true
+verin-execution.workspace = true
 
 [dev-dependencies]
-cedar-test-support.workspace = true
+verin-test-support.workspace = true
 
 [lints]
 workspace = true

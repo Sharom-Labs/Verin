@@ -21,8 +21,8 @@ mod pairs;
 mod reduction;
 mod sparse;
 
-use cedar_execution::Run;
-use cedar_number_theory::Modulus;
+use verin_execution::Run;
+use verin_number_theory::Modulus;
 
 use crate::{
     Monomial, MonomialOrder, MultivariateIntegerPolynomial, MultivariateRationalPolynomial,

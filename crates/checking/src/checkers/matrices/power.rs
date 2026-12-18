@@ -2,7 +2,7 @@
 //! hold, the result equals the input multiplied out at that point (for a
 //! negative exponent, the inverse of the positive power).
 
-use cedar_kernel::{BuiltinFunction, Ctx, Error, EvidenceLevel, Expr, Integer, Value};
+use verin_kernel::{BuiltinFunction, Ctx, Error, EvidenceLevel, Expr, Integer, Value};
 
 use super::super::sampling::{Verdict, check_at_points};
 use super::{holds, input_at, output_at};
@@ -25,7 +25,7 @@ pub(crate) fn check_payload(ctx: &Ctx<'_>, payload: &[Expr]) -> Result<EvidenceL
     let [matrix, exponent, result] = payload else {
         return Ok(EvidenceLevel::Failed);
     };
-    let cedar_kernel::NodeView::Integer(exponent) = ctx.view(*exponent)? else {
+    let verin_kernel::NodeView::Integer(exponent) = ctx.view(*exponent)? else {
         return Ok(EvidenceLevel::Failed);
     };
     let exponent = exponent.clone();

@@ -1,6 +1,6 @@
 //! Which conditions imply which facts, and which are dropped as proved.
 
-use cedar_kernel::*;
+use verin_kernel::*;
 
 use crate::support::*;
 

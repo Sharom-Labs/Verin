@@ -33,7 +33,7 @@ mod recurrences;
 mod symbolic;
 mod truncated;
 
-use cedar_kernel::{Ctx, Error, ErrorKind, Expr, NodeView};
+use verin_kernel::{Ctx, Error, ErrorKind, Expr, NodeView};
 
 use expand::Expander;
 pub(crate) use point::Place;

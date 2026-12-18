@@ -1,6 +1,6 @@
 //! Factorization of multivariate integer polynomials.
 
-use cedar_polynomials::{
+use verin_polynomials::{
     Monomial, MonomialOrder, MultivariateIntegerFactorization, MultivariateIntegerPolynomial,
     MultivariateIrreducibilityEvidence, PolynomialError,
 };

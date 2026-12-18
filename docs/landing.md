@@ -34,7 +34,7 @@ Cheap checks first, so a stale file fails in seconds rather than after a build:
 | `doc-tests` | `cargo test -q --doc --workspace` (examples in documentation comments; the test runner builds test targets only) |
 | `test-python` | `just test-python` |
 | `lean-preflight` | Only shown when it fails: see "The Lean build" below |
-| `lean-build` | `lake build Cedar Cedar.Audit` in `--lean-build DIR`, when given (the library and its axiom audit) |
+| `lean-build` | `lake build Verin Verin.Audit` in `--lean-build DIR`, when given (the library and its axiom audit) |
 | `lean-translation-test` | Printer round trips elaborated by Lean in that built project |
 
 The gate stops at the first failing step and prints that step's output.
@@ -149,8 +149,8 @@ conflict only when they insert into the same gap. Keep new entries in order.
   `ALL`. Kinds are registered and certificates dispatched from these tables.
 - **Benchmark programs** (`crates/benchmarks/src/programs`): each module lists
   its own workload ids in `programs()`; `programs::MODULES` lists the modules.
-- **Lean audit imports** (`lean/Cedar/Audit.lean`): written by
-  `just lean-theorems` from the files under `lean/Cedar`. Add the Lean module and
+- **Lean audit imports** (`lean/Verin/Audit.lean`): written by
+  `just lean-theorems` from the files under `lean/Verin`. Add the Lean module and
   run it; the gate checks the list is current.
 - **Design pages** (`docs/design/open-questions.md` and `docs/design/index.md`)
   merge with git's `union` driver (`.gitattributes`): when two branches both

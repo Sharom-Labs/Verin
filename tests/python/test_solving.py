@@ -3,7 +3,7 @@ solving itself is tested in Rust (crates/solving)."""
 
 import pytest
 
-from cedar import Case, Expression, InvalidArgument, Integer, Solution, Symbol
+from verin import Case, Expression, InvalidArgument, Integer, Solution, Symbol
 
 x, y, a, b = Symbol("x"), Symbol("y"), Symbol("a"), Symbol("b")
 I = Integer

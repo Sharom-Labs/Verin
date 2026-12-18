@@ -3,8 +3,8 @@
 
 pub(in crate::checkers) mod derivative;
 
-use cedar_arithmetic::{ArithmeticError, Rational};
-use cedar_kernel::{
+use verin_arithmetic::{ArithmeticError, Rational};
+use verin_kernel::{
     BuiltinFunction as B, Ctx, Error, Expr, FactBits, FunctionId, NodeView, StandardDomain,
 };
 
@@ -279,17 +279,17 @@ impl Coordinates {
                         .registry()
                         .property_key("elementary_definition")
                         .and_then(|key| ctx.property(function, key));
-                    if let Some(cedar_kernel::PropertyValue::Native(define)) = definition {
+                    if let Some(verin_kernel::PropertyValue::Native(define)) = definition {
                         // The head denotes its registered definition. The
                         // extracted checker still checks the lowered identity.
-                        return match define(ctx, &[cedar_kernel::Value::Expr(arg)]) {
-                            Ok(cedar_kernel::Value::Expr(e)) => {
+                        return match define(ctx, &[verin_kernel::Value::Expr(arg)]) {
+                            Ok(verin_kernel::Value::Expr(e)) => {
                                 self.lower(ctx, Input::Expr(e), depth + 1)
                             }
                             Err(error)
                                 if matches!(
                                     error.kind,
-                                    cedar_kernel::ErrorKind::Undefined { .. }
+                                    verin_kernel::ErrorKind::Undefined { .. }
                                 ) =>
                             {
                                 Ok(None)

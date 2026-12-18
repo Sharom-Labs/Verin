@@ -2,7 +2,7 @@
 //! (`20·celsius` raises). Once built, a temperature is stored in kelvin, so
 //! ordinary arithmetic is right: k_B·T, n·R·T, and averages all work.
 
-use cedar_kernel::{Ctx, Error, ErrorKind, Expr, Integer, Rational};
+use verin_kernel::{Ctx, Error, ErrorKind, Expr, Integer, Rational};
 
 use crate::atoms::{self, unit_of};
 use crate::catalogue::{self, Scale};

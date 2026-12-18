@@ -1,11 +1,11 @@
-//! Matching a compiled OSR pattern against a Cedar expression, modulo
+//! Matching a compiled OSR pattern against a Verin expression, modulo
 //! associativity and commutativity of sums and products, with numeric
 //! constants and coefficients split off (`-3x` matches `-b·x` with
 //! `b = 3`). The search is complete for the shapes it knows and bounded;
 //! each candidate is passed to a continuation, which confirms it (the
 //! instance must rebuild to the integrand) or asks for the next one.
 
-use cedar_kernel::{BuiltinFunction, Ctx, Error, Expr, FunctionId, Integer, NodeView, Rational};
+use verin_kernel::{BuiltinFunction, Ctx, Error, Expr, FunctionId, Integer, NodeView, Rational};
 
 use super::pattern::{Number, Pattern};
 

@@ -4,8 +4,8 @@
 use std::hash::{DefaultHasher, Hash, Hasher};
 use std::time::Duration;
 
-use cedar_arithmetic::{Dyadic, Integer, Rational};
-use cedar_execution::{CancelToken, Clock, EngineMemory, FakeClock, Limits, Run};
+use verin_arithmetic::{Dyadic, Integer, Rational};
+use verin_execution::{CancelToken, Clock, EngineMemory, FakeClock, Limits, Run};
 
 /// Property-test cases per test in the regular tier (each test must stay
 /// well under 1 ms in a debug build).

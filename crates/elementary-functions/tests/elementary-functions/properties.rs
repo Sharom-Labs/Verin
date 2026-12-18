@@ -198,7 +198,7 @@ fn random_expression(ctx: &Ctx<'_>, generator: &mut Generator, depth: u32) -> Ex
     built.unwrap_or(a)
 }
 
-/// `E^u` and `exp(u)` are one node for every `u` (`Cedar.Rules.eulerPower`).
+/// `E^u` and `exp(u)` are one node for every `u` (`Verin.Rules.eulerPower`).
 #[test]
 fn powers_of_e_are_exponentials() {
     with_ctx(|ctx| {

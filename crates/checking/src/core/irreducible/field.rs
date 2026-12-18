@@ -1,8 +1,8 @@
 //! The finite-field check trusts neither the division remainder nor the
 //! extended Euclidean algorithm. Their outputs are just hints to replay.
 
-use cedar_execution::Run;
-use cedar_polynomials::{ModularPolynomial as Mod, PolynomialError};
+use verin_execution::Run;
+use verin_polynomials::{ModularPolynomial as Mod, PolynomialError};
 
 use super::frobenius::{self, Frobenius};
 use super::{modular_bezout, modular_reduction};

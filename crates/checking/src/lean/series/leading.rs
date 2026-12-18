@@ -68,8 +68,8 @@ pub(in crate::lean) fn limit(ctx: &Ctx<'_>, c: &Certificate) -> Result<LeanClaim
         } = script.proof(&input, &[(Q::ZERO, answer.clone())], &r, 0)?;
         let raw = &input.raw;
         steps.push_str(&format!("refine ⟨domain, ?_⟩
-apply Cedar.Rules.seriesFinite (F := fun t => {raw}) (t := id) (r := {}) Filter.tendsto_id (by norm_num)
-simpa only [Cedar.Rules.SeriesError,id_eq,mul_one] using bound",scalar(&r)));
+apply Verin.Rules.seriesFinite (F := fun t => {raw}) (t := id) (r := {}) Filter.tendsto_id (by norm_num)
+simpa only [Verin.Rules.SeriesError,id_eq,mul_one] using bound",scalar(&r)));
         (
             format!(
                 ":\n    {domain} ∧ Filter.Tendsto (fun t : ℂ => {raw}) {NE} (nhds ({answer} : ℂ))"
@@ -100,12 +100,12 @@ simpa only [Cedar.Rules.SeriesError,id_eq,mul_one] using bound",scalar(&r)));
   change 0 < t at ht
   change t < 1 at h1
   norm_num [Complex.ofReal_exp, Complex.ofReal_sin, Complex.ofReal_cos, Complex.ofReal_cpow ht.le, Complex.ofReal_log ht.le, Complex.ofReal_log (show 0 ≤ 1 + t by linarith), Complex.ofReal_log (show 0 ≤ 1 + -t by linarith)]
-have small := Cedar.Rules.seriesLeading (F := {error}) (f := fun t => {re}) (c := {coeff}) (e := {exp}) (k := {k}) (r := {}) (by norm_num) (by
+have small := Verin.Rules.seriesLeading (F := {error}) (f := fun t => {re}) (c := {coeff}) (e := {exp}) (k := {k}) (r := {}) (by norm_num) (by
   filter_upwards [realPath,self_mem_nhdsWithin] with t hv ht
   change 0 < t at ht
   simp only [Complex.ofReal_sub,Complex.ofReal_mul,Complex.ofReal_pow,Complex.ofReal_log ht.le,Complex.ofReal_cpow ht.le,← hv]
   norm_num [Complex.cpow_neg, Complex.cpow_ofNat] <;> ring1) bound
-have lead := Cedar.Rules.limitLeadingTerm small
+have lead := Verin.Rules.limitLeadingTerm small
 refine ⟨domain,realPath,?_⟩\n",scalar(&r)));
         let (raw, source) = if direction.abs() == 2 {
             let positive = direction == 2;
@@ -117,7 +117,7 @@ refine ⟨domain,realPath,?_⟩\n",scalar(&r)));
             let raw = real(&Script::new(ctx, &original).read(f)?.raw);
             let leg = if positive { 1 } else { 2 };
             steps.push_str(&format!(
-                "apply (Cedar.Rules.limitAtInfinity (f := fun t => {raw})).{leg}\n"
+                "apply (Verin.Rules.limitAtInfinity (f := fun t => {raw})).{leg}\n"
             ));
             (
                 raw,

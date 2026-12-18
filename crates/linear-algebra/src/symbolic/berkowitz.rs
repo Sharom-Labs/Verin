@@ -2,7 +2,7 @@
 //! steps as `exact::berkowitz`, every product expanded), and the
 //! Cayley-Hamilton adjugate built from it.
 
-use cedar_kernel::{Ctx, Error, Expr};
+use verin_kernel::{Ctx, Error, Expr};
 
 use super::{dot, expand, integer, negate, sum};
 

@@ -2,7 +2,7 @@
 //! workload. The runner starts children (of this build or another, for a
 //! paired comparison) and reads their lines.
 
-use cedar_benchmark_harness::measurement::sample_json;
+use verin_benchmark_harness::measurement::sample_json;
 use serde_json::{Value, json};
 
 use crate::programs;
@@ -12,14 +12,14 @@ use crate::session;
 /// unmeasured warm-up run, plus the empty program for the measurement
 /// floor, and prints the JSON lines. No ids means every program.
 pub fn run(ids: &[String], repeats: usize) -> Result<(), String> {
-    let threads = match std::env::var("CEDAR_BENCH_THREADS") {
+    let threads = match std::env::var("VERIN_BENCH_THREADS") {
         Ok(value) => value
             .parse::<usize>()
             .ok()
             .filter(|&value| value > 0)
-            .ok_or("CEDAR_BENCH_THREADS must be a positive whole number")?,
-        Err(std::env::VarError::NotPresent) => cedar::Settings::default().threads,
-        Err(_) => return Err("CEDAR_BENCH_THREADS is not valid UTF-8".into()),
+            .ok_or("VERIN_BENCH_THREADS must be a positive whole number")?,
+        Err(std::env::VarError::NotPresent) => verin::Settings::default().threads,
+        Err(_) => return Err("VERIN_BENCH_THREADS is not valid UTF-8".into()),
     };
     let every: Vec<String>;
     let ids = if ids.is_empty() {

@@ -5,7 +5,7 @@ mod division;
 mod integer_form;
 mod rows;
 
-use cedar_arithmetic::{Integer, Rational};
+use verin_arithmetic::{Integer, Rational};
 
 use crate::IntegerPolynomial;
 

@@ -1,8 +1,8 @@
 //! Printing and parsing quantities: the one-line form puts units in
 //! brackets, the approved text syntax, so it parses back.
 
-use cedar_kernel::*;
-use cedar_printing::Form;
+use verin_kernel::*;
+use verin_printing::Form;
 
 use crate::support::*;
 

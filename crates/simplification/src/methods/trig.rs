@@ -4,7 +4,7 @@
 //! so none needs a condition (`tan` keeps its domain: `sin·cos⁻¹` is
 //! defined exactly where `tan` is).
 
-use cedar_kernel::{BuiltinFunction, Error, Expr, FunctionId, NodeView};
+use verin_kernel::{BuiltinFunction, Error, Expr, FunctionId, NodeView};
 
 use super::Tools;
 use crate::rewrite::{
@@ -106,12 +106,12 @@ pub(super) fn squares(
                 (
                     Kind::Sinh,
                     Substitution::Square,
-                    "Cedar.Rules.simplifySinhSquare",
+                    "Verin.Rules.simplifySinhSquare",
                 ),
                 (
                     Kind::Cosh,
                     Substitution::Square,
-                    "Cedar.Rules.simplifyCoshSquare",
+                    "Verin.Rules.simplifyCoshSquare",
                 ),
             ]
         } else {
@@ -119,17 +119,17 @@ pub(super) fn squares(
                 (
                     Kind::Sin,
                     Substitution::Square,
-                    "Cedar.Rules.simplifySinSquare",
+                    "Verin.Rules.simplifySinSquare",
                 ),
                 (
                     Kind::Cos,
                     Substitution::Square,
-                    "Cedar.Rules.simplifyCosSquare",
+                    "Verin.Rules.simplifyCosSquare",
                 ),
                 (
                     Kind::Sin,
                     Substitution::Half,
-                    "Cedar.Rules.simplifySinSquareHalf",
+                    "Verin.Rules.simplifySinSquareHalf",
                 ),
             ]
         };
@@ -137,7 +137,7 @@ pub(super) fn squares(
             if let Some(output) = substitute(tools, &list, kind, u, substitution)? {
                 let mut theorems = vec![theorem];
                 if substitution == Substitution::Half {
-                    theorems.push("Cedar.Rules.simplifyCosSquareHalf");
+                    theorems.push("Verin.Rules.simplifyCosSquareHalf");
                 }
                 candidates.push(Rewrite::new(output, &theorems));
             }
@@ -300,9 +300,9 @@ pub(super) fn products(
             let half = crate::rewrite::half(ctx)?;
             let double = call(ctx, f, &[ctx.multiply(integer(ctx, 2)?, u)?])?;
             let theorem = if kind == Kind::Sin {
-                "Cedar.Rules.simplifySinCos"
+                "Verin.Rules.simplifySinCos"
             } else {
-                "Cedar.Rules.simplifySinhCosh"
+                "Verin.Rules.simplifySinhCosh"
             };
             candidates.push(Rewrite::new(
                 rebuild(a - 1, b - 1, &[half, double])?,
@@ -315,7 +315,7 @@ pub(super) fn products(
             let tan = ctx.power(tan, integer(ctx, m)?)?;
             candidates.push(Rewrite::new(
                 rebuild(a - m, b + m, &[tan])?,
-                &["Cedar.Rules.simplifyTan"],
+                &["Verin.Rules.simplifyTan"],
             ));
         }
     }

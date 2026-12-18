@@ -1,6 +1,6 @@
 {
  "format": 1,
- "description": "SymPy's benchmark suite: slow_benchmarks/matrices.py, the operations cedar-linear-algebra runs",
+ "description": "SymPy's benchmark suite: slow_benchmarks/matrices.py, the operations verin-linear-algebra runs",
  "workloads": [
   {
    "id": "sympy-bench:slow_benchmarks.matrices:TimeDetBerkowitz.time_A[0]",
@@ -16,7 +16,7 @@
     "language": "rust",
     "function": "linear_algebra::determinant_a"
    },
-   "translation": "SymPy's method='berkowitz' is not an option in Cedar: determinant uses fraction-free Bareiss, over the integers for numbers-only matrices and over polynomials with Gaussian integer coefficients for symbolic and complex ones; the result is expanded. The matrix is built in setup, as the original builds it at import time.",
+   "translation": "SymPy's method='berkowitz' is not an option in Verin: determinant uses fraction-free Bareiss, over the integers for numbers-only matrices and over polynomials with Gaussian integer coefficients for symbolic and complex ones; the result is expanded. The matrix is built in setup, as the original builds it at import time.",
    "expected": {
     "text": "0"
    },
@@ -47,7 +47,7 @@
     "language": "rust",
     "function": "linear_algebra::determinant_b"
    },
-   "translation": "SymPy's method='berkowitz' is not an option in Cedar: determinant uses fraction-free Bareiss, over the integers for numbers-only matrices and over polynomials with Gaussian integer coefficients for symbolic and complex ones; the result is expanded. The matrix is built in setup, as the original builds it at import time.",
+   "translation": "SymPy's method='berkowitz' is not an option in Verin: determinant uses fraction-free Bareiss, over the integers for numbers-only matrices and over polynomials with Gaussian integer coefficients for symbolic and complex ones; the result is expanded. The matrix is built in setup, as the original builds it at import time.",
    "expected": {
     "text": "0"
    },
@@ -78,7 +78,7 @@
     "language": "rust",
     "function": "linear_algebra::determinant_c"
    },
-   "translation": "SymPy's method='berkowitz' is not an option in Cedar: determinant uses fraction-free Bareiss, over the integers for numbers-only matrices and over polynomials with Gaussian integer coefficients for symbolic and complex ones; the result is expanded. The matrix is built in setup, as the original builds it at import time.",
+   "translation": "SymPy's method='berkowitz' is not an option in Verin: determinant uses fraction-free Bareiss, over the integers for numbers-only matrices and over polynomials with Gaussian integer coefficients for symbolic and complex ones; the result is expanded. The matrix is built in setup, as the original builds it at import time.",
    "expected": {
     "text": "0"
    },
@@ -109,7 +109,7 @@
     "language": "rust",
     "function": "linear_algebra::determinant_d"
    },
-   "translation": "SymPy's method='berkowitz' is not an option in Cedar: determinant uses fraction-free Bareiss, over the integers for numbers-only matrices and over polynomials with Gaussian integer coefficients for symbolic and complex ones; the result is expanded. The matrix is built in setup, as the original builds it at import time.",
+   "translation": "SymPy's method='berkowitz' is not an option in Verin: determinant uses fraction-free Bareiss, over the integers for numbers-only matrices and over polynomials with Gaussian integer coefficients for symbolic and complex ones; the result is expanded. The matrix is built in setup, as the original builds it at import time.",
    "expected": {
     "fnv1a64": "a65ac2bc80c30c5e",
     "length": 3911,
@@ -142,7 +142,7 @@
     "language": "rust",
     "function": "linear_algebra::determinant_a"
    },
-   "translation": "SymPy's method='bareiss' is not an option in Cedar: determinant uses fraction-free Bareiss, over the integers for numbers-only matrices and over polynomials with Gaussian integer coefficients for symbolic and complex ones; the result is expanded. The matrix is built in setup, as the original builds it at import time.",
+   "translation": "SymPy's method='bareiss' is not an option in Verin: determinant uses fraction-free Bareiss, over the integers for numbers-only matrices and over polynomials with Gaussian integer coefficients for symbolic and complex ones; the result is expanded. The matrix is built in setup, as the original builds it at import time.",
    "expected": {
     "text": "0"
    },
@@ -173,7 +173,7 @@
     "language": "rust",
     "function": "linear_algebra::determinant_b"
    },
-   "translation": "SymPy's method='bareiss' is not an option in Cedar: determinant uses fraction-free Bareiss, over the integers for numbers-only matrices and over polynomials with Gaussian integer coefficients for symbolic and complex ones; the result is expanded. The matrix is built in setup, as the original builds it at import time.",
+   "translation": "SymPy's method='bareiss' is not an option in Verin: determinant uses fraction-free Bareiss, over the integers for numbers-only matrices and over polynomials with Gaussian integer coefficients for symbolic and complex ones; the result is expanded. The matrix is built in setup, as the original builds it at import time.",
    "expected": {
     "text": "0"
    },
@@ -204,7 +204,7 @@
     "language": "rust",
     "function": "linear_algebra::determinant_c"
    },
-   "translation": "SymPy's method='bareiss' is not an option in Cedar: determinant uses fraction-free Bareiss, over the integers for numbers-only matrices and over polynomials with Gaussian integer coefficients for symbolic and complex ones; the result is expanded. The matrix is built in setup, as the original builds it at import time.",
+   "translation": "SymPy's method='bareiss' is not an option in Verin: determinant uses fraction-free Bareiss, over the integers for numbers-only matrices and over polynomials with Gaussian integer coefficients for symbolic and complex ones; the result is expanded. The matrix is built in setup, as the original builds it at import time.",
    "expected": {
     "text": "0"
    },
@@ -235,7 +235,7 @@
     "language": "rust",
     "function": "linear_algebra::determinant_d"
    },
-   "translation": "SymPy's method='bareiss' is not an option in Cedar: determinant uses fraction-free Bareiss, over the integers for numbers-only matrices and over polynomials with Gaussian integer coefficients for symbolic and complex ones; the result is expanded. The matrix is built in setup, as the original builds it at import time.",
+   "translation": "SymPy's method='bareiss' is not an option in Verin: determinant uses fraction-free Bareiss, over the integers for numbers-only matrices and over polynomials with Gaussian integer coefficients for symbolic and complex ones; the result is expanded. The matrix is built in setup, as the original builds it at import time.",
    "expected": {
     "fnv1a64": "a65ac2bc80c30c5e",
     "length": 3911,
@@ -268,7 +268,7 @@
     "language": "rust",
     "function": "linear_algebra::determinant_a"
    },
-   "translation": "SymPy's method='lu' is not an option in Cedar: determinant uses fraction-free Bareiss, over the integers for numbers-only matrices and over polynomials with Gaussian integer coefficients for symbolic and complex ones; the result is expanded. The matrix is built in setup, as the original builds it at import time.",
+   "translation": "SymPy's method='lu' is not an option in Verin: determinant uses fraction-free Bareiss, over the integers for numbers-only matrices and over polynomials with Gaussian integer coefficients for symbolic and complex ones; the result is expanded. The matrix is built in setup, as the original builds it at import time.",
    "expected": {
     "text": "0"
    },
@@ -299,7 +299,7 @@
     "language": "rust",
     "function": "linear_algebra::determinant_b"
    },
-   "translation": "SymPy's method='lu' is not an option in Cedar: determinant uses fraction-free Bareiss, over the integers for numbers-only matrices and over polynomials with Gaussian integer coefficients for symbolic and complex ones; the result is expanded. The matrix is built in setup, as the original builds it at import time.",
+   "translation": "SymPy's method='lu' is not an option in Verin: determinant uses fraction-free Bareiss, over the integers for numbers-only matrices and over polynomials with Gaussian integer coefficients for symbolic and complex ones; the result is expanded. The matrix is built in setup, as the original builds it at import time.",
    "expected": {
     "text": "0"
    },
@@ -330,7 +330,7 @@
     "language": "rust",
     "function": "linear_algebra::determinant_c"
    },
-   "translation": "SymPy's method='lu' is not an option in Cedar: determinant uses fraction-free Bareiss, over the integers for numbers-only matrices and over polynomials with Gaussian integer coefficients for symbolic and complex ones; the result is expanded. The matrix is built in setup, as the original builds it at import time.",
+   "translation": "SymPy's method='lu' is not an option in Verin: determinant uses fraction-free Bareiss, over the integers for numbers-only matrices and over polynomials with Gaussian integer coefficients for symbolic and complex ones; the result is expanded. The matrix is built in setup, as the original builds it at import time.",
    "expected": {
     "text": "0"
    },
@@ -361,7 +361,7 @@
     "language": "rust",
     "function": "linear_algebra::determinant_d"
    },
-   "translation": "SymPy's method='lu' is not an option in Cedar: determinant uses fraction-free Bareiss, over the integers for numbers-only matrices and over polynomials with Gaussian integer coefficients for symbolic and complex ones; the result is expanded. The matrix is built in setup, as the original builds it at import time.",
+   "translation": "SymPy's method='lu' is not an option in Verin: determinant uses fraction-free Bareiss, over the integers for numbers-only matrices and over polynomials with Gaussian integer coefficients for symbolic and complex ones; the result is expanded. The matrix is built in setup, as the original builds it at import time.",
    "expected": {
     "fnv1a64": "a65ac2bc80c30c5e",
     "length": 3911,
@@ -904,7 +904,7 @@
     "language": "rust",
     "function": "linear_algebra::inverse_a"
    },
-   "translation": "SymPy's method='GE' is not an option in Cedar: inverse uses Gauss-Jordan for numbers-only matrices and fraction-free Gauss-Jordan over polynomials with Gaussian integer coefficients for symbolic and complex ones; symbolic results carry the guard determinant != 0. The matrix is built in setup, as the original builds it at import time.",
+   "translation": "SymPy's method='GE' is not an option in Verin: inverse uses Gauss-Jordan for numbers-only matrices and fraction-free Gauss-Jordan over polynomials with Gaussian integer coefficients for symbolic and complex ones; symbolic results carry the guard determinant != 0. The matrix is built in setup, as the original builds it at import time.",
    "expected": {
     "fnv1a64": "a045a4b2e820dca4",
     "length": 247,
@@ -937,7 +937,7 @@
     "language": "rust",
     "function": "linear_algebra::inverse_b"
    },
-   "translation": "SymPy's method='GE' is not an option in Cedar: inverse uses Gauss-Jordan for numbers-only matrices and fraction-free Gauss-Jordan over polynomials with Gaussian integer coefficients for symbolic and complex ones; symbolic results carry the guard determinant != 0. The matrix is built in setup, as the original builds it at import time.",
+   "translation": "SymPy's method='GE' is not an option in Verin: inverse uses Gauss-Jordan for numbers-only matrices and fraction-free Gauss-Jordan over polynomials with Gaussian integer coefficients for symbolic and complex ones; symbolic results carry the guard determinant != 0. The matrix is built in setup, as the original builds it at import time.",
    "expected": {
     "fnv1a64": "2e033d3595556b8d",
     "length": 307,
@@ -970,7 +970,7 @@
     "language": "rust",
     "function": "linear_algebra::inverse_c"
    },
-   "translation": "SymPy's method='GE' is not an option in Cedar: inverse uses Gauss-Jordan for numbers-only matrices and fraction-free Gauss-Jordan over polynomials with Gaussian integer coefficients for symbolic and complex ones; symbolic results carry the guard determinant != 0. The matrix is built in setup, as the original builds it at import time.",
+   "translation": "SymPy's method='GE' is not an option in Verin: inverse uses Gauss-Jordan for numbers-only matrices and fraction-free Gauss-Jordan over polynomials with Gaussian integer coefficients for symbolic and complex ones; symbolic results carry the guard determinant != 0. The matrix is built in setup, as the original builds it at import time.",
    "expected": {
     "fnv1a64": "858aa571a4a30369",
     "length": 618,
@@ -1003,7 +1003,7 @@
     "language": "rust",
     "function": "linear_algebra::inverse_d"
    },
-   "translation": "SymPy's method='GE' is not an option in Cedar: inverse uses Gauss-Jordan for numbers-only matrices and fraction-free Gauss-Jordan over polynomials with Gaussian integer coefficients for symbolic and complex ones; symbolic results carry the guard determinant != 0. The matrix is built in setup, as the original builds it at import time.",
+   "translation": "SymPy's method='GE' is not an option in Verin: inverse uses Gauss-Jordan for numbers-only matrices and fraction-free Gauss-Jordan over polynomials with Gaussian integer coefficients for symbolic and complex ones; symbolic results carry the guard determinant != 0. The matrix is built in setup, as the original builds it at import time.",
    "expected": {
     "fnv1a64": "167646a67596be68",
     "length": 1549,
@@ -1036,7 +1036,7 @@
     "language": "rust",
     "function": "linear_algebra::inverse_a"
    },
-   "translation": "SymPy's method='LU' is not an option in Cedar: inverse uses Gauss-Jordan for numbers-only matrices and fraction-free Gauss-Jordan over polynomials with Gaussian integer coefficients for symbolic and complex ones; symbolic results carry the guard determinant != 0. The matrix is built in setup, as the original builds it at import time.",
+   "translation": "SymPy's method='LU' is not an option in Verin: inverse uses Gauss-Jordan for numbers-only matrices and fraction-free Gauss-Jordan over polynomials with Gaussian integer coefficients for symbolic and complex ones; symbolic results carry the guard determinant != 0. The matrix is built in setup, as the original builds it at import time.",
    "expected": {
     "fnv1a64": "a045a4b2e820dca4",
     "length": 247,
@@ -1069,7 +1069,7 @@
     "language": "rust",
     "function": "linear_algebra::inverse_b"
    },
-   "translation": "SymPy's method='LU' is not an option in Cedar: inverse uses Gauss-Jordan for numbers-only matrices and fraction-free Gauss-Jordan over polynomials with Gaussian integer coefficients for symbolic and complex ones; symbolic results carry the guard determinant != 0. The matrix is built in setup, as the original builds it at import time.",
+   "translation": "SymPy's method='LU' is not an option in Verin: inverse uses Gauss-Jordan for numbers-only matrices and fraction-free Gauss-Jordan over polynomials with Gaussian integer coefficients for symbolic and complex ones; symbolic results carry the guard determinant != 0. The matrix is built in setup, as the original builds it at import time.",
    "expected": {
     "fnv1a64": "2e033d3595556b8d",
     "length": 307,
@@ -1102,7 +1102,7 @@
     "language": "rust",
     "function": "linear_algebra::inverse_c"
    },
-   "translation": "SymPy's method='LU' is not an option in Cedar: inverse uses Gauss-Jordan for numbers-only matrices and fraction-free Gauss-Jordan over polynomials with Gaussian integer coefficients for symbolic and complex ones; symbolic results carry the guard determinant != 0. The matrix is built in setup, as the original builds it at import time.",
+   "translation": "SymPy's method='LU' is not an option in Verin: inverse uses Gauss-Jordan for numbers-only matrices and fraction-free Gauss-Jordan over polynomials with Gaussian integer coefficients for symbolic and complex ones; symbolic results carry the guard determinant != 0. The matrix is built in setup, as the original builds it at import time.",
    "expected": {
     "fnv1a64": "858aa571a4a30369",
     "length": 618,
@@ -1135,7 +1135,7 @@
     "language": "rust",
     "function": "linear_algebra::inverse_d"
    },
-   "translation": "SymPy's method='LU' is not an option in Cedar: inverse uses Gauss-Jordan for numbers-only matrices and fraction-free Gauss-Jordan over polynomials with Gaussian integer coefficients for symbolic and complex ones; symbolic results carry the guard determinant != 0. The matrix is built in setup, as the original builds it at import time.",
+   "translation": "SymPy's method='LU' is not an option in Verin: inverse uses Gauss-Jordan for numbers-only matrices and fraction-free Gauss-Jordan over polynomials with Gaussian integer coefficients for symbolic and complex ones; symbolic results carry the guard determinant != 0. The matrix is built in setup, as the original builds it at import time.",
    "expected": {
     "fnv1a64": "167646a67596be68",
     "length": 1549,
@@ -1168,7 +1168,7 @@
     "language": "rust",
     "function": "linear_algebra::solve_a"
    },
-   "translation": "gauss_jordan_solve(O4) returns the solution and its parameters; Cedar's linear_solve returns the solution (unique here, guarded by determinant != 0). The matrix is built in setup, as the original builds it at import time.",
+   "translation": "gauss_jordan_solve(O4) returns the solution and its parameters; Verin's linear_solve returns the solution (unique here, guarded by determinant != 0). The matrix is built in setup, as the original builds it at import time.",
    "expected": {
     "text": "matrix(((x + 1)/(4\u00b7x),), ((x - 1)/(4\u00b7x),), ((x + 1)/(4\u00b7x),), (1/(x + 1),))  (4\u00b7x\u00b3 + 8\u00b7x\u00b2 + 4\u00b7x \u2260 0)"
    },
@@ -1199,7 +1199,7 @@
     "language": "rust",
     "function": "linear_algebra::solve_b"
    },
-   "translation": "gauss_jordan_solve(O4) returns the solution and its parameters; Cedar's linear_solve returns the solution (unique here, guarded by determinant != 0). The matrix is built in setup, as the original builds it at import time.",
+   "translation": "gauss_jordan_solve(O4) returns the solution and its parameters; Verin's linear_solve returns the solution (unique here, guarded by determinant != 0). The matrix is built in setup, as the original builds it at import time.",
    "expected": {
     "text": "matrix(((-x\u00b2 - 20\u00b7x - 227)/(8\u00b7(x + 27)),), ((x\u00b2 + 19\u00b7x + 216)/(8\u00b7(x + 27)),), ((-x\u00b3 - 36\u00b7x\u00b2 - 531\u00b7x - 3456)/(8\u00b7(x\u00b2 + 45\u00b7x + 486)),), (1/(x + 27),))  (-8\u00b7x\u00b2 - 360\u00b7x - 3888 \u2260 0)"
    },
@@ -1230,7 +1230,7 @@
     "language": "rust",
     "function": "linear_algebra::solve_c"
    },
-   "translation": "gauss_jordan_solve(O4) returns the solution and its parameters; Cedar's linear_solve returns the solution (unique here, guarded by determinant != 0). The matrix is built in setup, as the original builds it at import time.",
+   "translation": "gauss_jordan_solve(O4) returns the solution and its parameters; Verin's linear_solve returns the solution (unique here, guarded by determinant != 0). The matrix is built in setup, as the original builds it at import time.",
    "expected": {
     "fnv1a64": "b8c44bcedd086887",
     "length": 274,
@@ -1263,7 +1263,7 @@
     "language": "rust",
     "function": "linear_algebra::solve_d"
    },
-   "translation": "gauss_jordan_solve(O4) returns the solution and its parameters; Cedar's linear_solve returns the solution (unique here, guarded by determinant != 0). The matrix is built in setup, as the original builds it at import time.",
+   "translation": "gauss_jordan_solve(O4) returns the solution and its parameters; Verin's linear_solve returns the solution (unique here, guarded by determinant != 0). The matrix is built in setup, as the original builds it at import time.",
    "expected": {
     "fnv1a64": "ccff258e0170a75f",
     "length": 1178,
@@ -1296,7 +1296,7 @@
     "language": "rust",
     "function": "linear_algebra::solve_a"
    },
-   "translation": "LUsolve(O4); Cedar's linear_solve returns the unique solution, guarded by determinant != 0. The matrix is built in setup, as the original builds it at import time.",
+   "translation": "LUsolve(O4); Verin's linear_solve returns the unique solution, guarded by determinant != 0. The matrix is built in setup, as the original builds it at import time.",
    "expected": {
     "text": "matrix(((x + 1)/(4\u00b7x),), ((x - 1)/(4\u00b7x),), ((x + 1)/(4\u00b7x),), (1/(x + 1),))  (4\u00b7x\u00b3 + 8\u00b7x\u00b2 + 4\u00b7x \u2260 0)"
    },
@@ -1327,7 +1327,7 @@
     "language": "rust",
     "function": "linear_algebra::solve_b"
    },
-   "translation": "LUsolve(O4); Cedar's linear_solve returns the unique solution, guarded by determinant != 0. The matrix is built in setup, as the original builds it at import time.",
+   "translation": "LUsolve(O4); Verin's linear_solve returns the unique solution, guarded by determinant != 0. The matrix is built in setup, as the original builds it at import time.",
    "expected": {
     "text": "matrix(((-x\u00b2 - 20\u00b7x - 227)/(8\u00b7(x + 27)),), ((x\u00b2 + 19\u00b7x + 216)/(8\u00b7(x + 27)),), ((-x\u00b3 - 36\u00b7x\u00b2 - 531\u00b7x - 3456)/(8\u00b7(x\u00b2 + 45\u00b7x + 486)),), (1/(x + 27),))  (-8\u00b7x\u00b2 - 360\u00b7x - 3888 \u2260 0)"
    },
@@ -1358,7 +1358,7 @@
     "language": "rust",
     "function": "linear_algebra::solve_c"
    },
-   "translation": "LUsolve(O4); Cedar's linear_solve returns the unique solution, guarded by determinant != 0. The matrix is built in setup, as the original builds it at import time.",
+   "translation": "LUsolve(O4); Verin's linear_solve returns the unique solution, guarded by determinant != 0. The matrix is built in setup, as the original builds it at import time.",
    "expected": {
     "fnv1a64": "b8c44bcedd086887",
     "length": 274,
@@ -1391,7 +1391,7 @@
     "language": "rust",
     "function": "linear_algebra::solve_d"
    },
-   "translation": "LUsolve(O4); Cedar's linear_solve returns the unique solution, guarded by determinant != 0. The matrix is built in setup, as the original builds it at import time.",
+   "translation": "LUsolve(O4); Verin's linear_solve returns the unique solution, guarded by determinant != 0. The matrix is built in setup, as the original builds it at import time.",
    "expected": {
     "fnv1a64": "ccff258e0170a75f",
     "length": 1178,
@@ -1424,7 +1424,7 @@
     "language": "rust",
     "function": "linear_algebra::inverse_a"
    },
-   "translation": "AD.inv(method='ADJ') is the inverse; the method is not an option in Cedar: inverse uses fraction-free Gauss-Jordan (whose last block is the adjugate before the division by the determinant), and symbolic results carry the guard determinant != 0. The matrix is built in setup, as the original builds it at import time.",
+   "translation": "AD.inv(method='ADJ') is the inverse; the method is not an option in Verin: inverse uses fraction-free Gauss-Jordan (whose last block is the adjugate before the division by the determinant), and symbolic results carry the guard determinant != 0. The matrix is built in setup, as the original builds it at import time.",
    "expected": {
     "fnv1a64": "a045a4b2e820dca4",
     "length": 247,
@@ -1457,7 +1457,7 @@
     "language": "rust",
     "function": "linear_algebra::inverse_a"
    },
-   "translation": "ADS.inv(method='CH') on the sparse copy is the inverse (SymPy's 'CH' and 'LDL' solve M x = I through a factorization, of the normal equations when M is not Hermitian); the method is not an option in Cedar: inverse uses fraction-free Gauss-Jordan, and symbolic results carry the guard determinant != 0. The sparse and dense copies are the same Cedar matrix. The matrix is built in setup, as the original builds it at import time.",
+   "translation": "ADS.inv(method='CH') on the sparse copy is the inverse (SymPy's 'CH' and 'LDL' solve M x = I through a factorization, of the normal equations when M is not Hermitian); the method is not an option in Verin: inverse uses fraction-free Gauss-Jordan, and symbolic results carry the guard determinant != 0. The sparse and dense copies are the same Verin matrix. The matrix is built in setup, as the original builds it at import time.",
    "expected": {
     "fnv1a64": "a045a4b2e820dca4",
     "length": 247,
@@ -1490,7 +1490,7 @@
     "language": "rust",
     "function": "linear_algebra::inverse_a"
    },
-   "translation": "ADS.inv(method='LDL') on the sparse copy is the inverse (SymPy's 'CH' and 'LDL' solve M x = I through a factorization, of the normal equations when M is not Hermitian); the method is not an option in Cedar: inverse uses fraction-free Gauss-Jordan, and symbolic results carry the guard determinant != 0. The sparse and dense copies are the same Cedar matrix. The matrix is built in setup, as the original builds it at import time.",
+   "translation": "ADS.inv(method='LDL') on the sparse copy is the inverse (SymPy's 'CH' and 'LDL' solve M x = I through a factorization, of the normal equations when M is not Hermitian); the method is not an option in Verin: inverse uses fraction-free Gauss-Jordan, and symbolic results carry the guard determinant != 0. The sparse and dense copies are the same Verin matrix. The matrix is built in setup, as the original builds it at import time.",
    "expected": {
     "fnv1a64": "a045a4b2e820dca4",
     "length": 247,
@@ -1523,7 +1523,7 @@
     "language": "rust",
     "function": "linear_algebra::solve_a"
    },
-   "translation": "cholesky_solve(O4) solves AD x = O4 (SymPy factors the normal equations, since AD is not Hermitian); Cedar's linear_solve returns the same unique solution, guarded by determinant != 0. The matrix is built in setup, as the original builds it at import time.",
+   "translation": "cholesky_solve(O4) solves AD x = O4 (SymPy factors the normal equations, since AD is not Hermitian); Verin's linear_solve returns the same unique solution, guarded by determinant != 0. The matrix is built in setup, as the original builds it at import time.",
    "expected": {
     "text": "matrix(((x + 1)/(4\u00b7x),), ((x - 1)/(4\u00b7x),), ((x + 1)/(4\u00b7x),), (1/(x + 1),))  (4\u00b7x\u00b3 + 8\u00b7x\u00b2 + 4\u00b7x \u2260 0)"
    },
@@ -1554,7 +1554,7 @@
     "language": "rust",
     "function": "linear_algebra::solve_a"
    },
-   "translation": "LDLsolve(O4) solves AD x = O4 (SymPy factors the normal equations, since AD is not Hermitian); Cedar's linear_solve returns the same unique solution, guarded by determinant != 0. The matrix is built in setup, as the original builds it at import time.",
+   "translation": "LDLsolve(O4) solves AD x = O4 (SymPy factors the normal equations, since AD is not Hermitian); Verin's linear_solve returns the same unique solution, guarded by determinant != 0. The matrix is built in setup, as the original builds it at import time.",
    "expected": {
     "text": "matrix(((x + 1)/(4\u00b7x),), ((x - 1)/(4\u00b7x),), ((x + 1)/(4\u00b7x),), (1/(x + 1),))  (4\u00b7x\u00b3 + 8\u00b7x\u00b2 + 4\u00b7x \u2260 0)"
    },
@@ -1585,7 +1585,7 @@
     "language": "rust",
     "function": "linear_algebra::inverse_b"
    },
-   "translation": "BD.inv(method='ADJ') is the inverse; the method is not an option in Cedar: inverse uses fraction-free Gauss-Jordan (whose last block is the adjugate before the division by the determinant), and symbolic results carry the guard determinant != 0. The matrix is built in setup, as the original builds it at import time.",
+   "translation": "BD.inv(method='ADJ') is the inverse; the method is not an option in Verin: inverse uses fraction-free Gauss-Jordan (whose last block is the adjugate before the division by the determinant), and symbolic results carry the guard determinant != 0. The matrix is built in setup, as the original builds it at import time.",
    "expected": {
     "fnv1a64": "2e033d3595556b8d",
     "length": 307,
@@ -1618,7 +1618,7 @@
     "language": "rust",
     "function": "linear_algebra::inverse_b"
    },
-   "translation": "BDS.inv(method='CH') on the sparse copy is the inverse (SymPy's 'CH' and 'LDL' solve M x = I through a factorization, of the normal equations when M is not Hermitian); the method is not an option in Cedar: inverse uses fraction-free Gauss-Jordan, and symbolic results carry the guard determinant != 0. The sparse and dense copies are the same Cedar matrix. The matrix is built in setup, as the original builds it at import time.",
+   "translation": "BDS.inv(method='CH') on the sparse copy is the inverse (SymPy's 'CH' and 'LDL' solve M x = I through a factorization, of the normal equations when M is not Hermitian); the method is not an option in Verin: inverse uses fraction-free Gauss-Jordan, and symbolic results carry the guard determinant != 0. The sparse and dense copies are the same Verin matrix. The matrix is built in setup, as the original builds it at import time.",
    "expected": {
     "fnv1a64": "2e033d3595556b8d",
     "length": 307,
@@ -1651,7 +1651,7 @@
     "language": "rust",
     "function": "linear_algebra::inverse_b"
    },
-   "translation": "BDS.inv(method='LDL') on the sparse copy is the inverse (SymPy's 'CH' and 'LDL' solve M x = I through a factorization, of the normal equations when M is not Hermitian); the method is not an option in Cedar: inverse uses fraction-free Gauss-Jordan, and symbolic results carry the guard determinant != 0. The sparse and dense copies are the same Cedar matrix. The matrix is built in setup, as the original builds it at import time.",
+   "translation": "BDS.inv(method='LDL') on the sparse copy is the inverse (SymPy's 'CH' and 'LDL' solve M x = I through a factorization, of the normal equations when M is not Hermitian); the method is not an option in Verin: inverse uses fraction-free Gauss-Jordan, and symbolic results carry the guard determinant != 0. The sparse and dense copies are the same Verin matrix. The matrix is built in setup, as the original builds it at import time.",
    "expected": {
     "fnv1a64": "2e033d3595556b8d",
     "length": 307,
@@ -1684,7 +1684,7 @@
     "language": "rust",
     "function": "linear_algebra::solve_b"
    },
-   "translation": "cholesky_solve(O4) solves BD x = O4 (SymPy factors the normal equations, since BD is not Hermitian); Cedar's linear_solve returns the same unique solution, guarded by determinant != 0. The matrix is built in setup, as the original builds it at import time.",
+   "translation": "cholesky_solve(O4) solves BD x = O4 (SymPy factors the normal equations, since BD is not Hermitian); Verin's linear_solve returns the same unique solution, guarded by determinant != 0. The matrix is built in setup, as the original builds it at import time.",
    "expected": {
     "text": "matrix(((-x\u00b2 - 20\u00b7x - 227)/(8\u00b7(x + 27)),), ((x\u00b2 + 19\u00b7x + 216)/(8\u00b7(x + 27)),), ((-x\u00b3 - 36\u00b7x\u00b2 - 531\u00b7x - 3456)/(8\u00b7(x\u00b2 + 45\u00b7x + 486)),), (1/(x + 27),))  (-8\u00b7x\u00b2 - 360\u00b7x - 3888 \u2260 0)"
    },
@@ -1715,7 +1715,7 @@
     "language": "rust",
     "function": "linear_algebra::solve_b"
    },
-   "translation": "LDLsolve(O4) solves BD x = O4 (SymPy factors the normal equations, since BD is not Hermitian); Cedar's linear_solve returns the same unique solution, guarded by determinant != 0. The matrix is built in setup, as the original builds it at import time.",
+   "translation": "LDLsolve(O4) solves BD x = O4 (SymPy factors the normal equations, since BD is not Hermitian); Verin's linear_solve returns the same unique solution, guarded by determinant != 0. The matrix is built in setup, as the original builds it at import time.",
    "expected": {
     "text": "matrix(((-x\u00b2 - 20\u00b7x - 227)/(8\u00b7(x + 27)),), ((x\u00b2 + 19\u00b7x + 216)/(8\u00b7(x + 27)),), ((-x\u00b3 - 36\u00b7x\u00b2 - 531\u00b7x - 3456)/(8\u00b7(x\u00b2 + 45\u00b7x + 486)),), (1/(x + 27),))  (-8\u00b7x\u00b2 - 360\u00b7x - 3888 \u2260 0)"
    },
@@ -1746,7 +1746,7 @@
     "language": "rust",
     "function": "linear_algebra::inverse_c"
    },
-   "translation": "CD.inv(method='ADJ') is the inverse; the method is not an option in Cedar: inverse uses fraction-free Gauss-Jordan (whose last block is the adjugate before the division by the determinant), and symbolic results carry the guard determinant != 0. The matrix is built in setup, as the original builds it at import time.",
+   "translation": "CD.inv(method='ADJ') is the inverse; the method is not an option in Verin: inverse uses fraction-free Gauss-Jordan (whose last block is the adjugate before the division by the determinant), and symbolic results carry the guard determinant != 0. The matrix is built in setup, as the original builds it at import time.",
    "expected": {
     "fnv1a64": "858aa571a4a30369",
     "length": 618,
@@ -1779,7 +1779,7 @@
     "language": "rust",
     "function": "linear_algebra::inverse_c"
    },
-   "translation": "CDS.inv(method='CH') on the sparse copy is the inverse (SymPy's 'CH' and 'LDL' solve M x = I through a factorization, of the normal equations when M is not Hermitian); the method is not an option in Cedar: inverse uses fraction-free Gauss-Jordan, and symbolic results carry the guard determinant != 0. The sparse and dense copies are the same Cedar matrix. The matrix is built in setup, as the original builds it at import time.",
+   "translation": "CDS.inv(method='CH') on the sparse copy is the inverse (SymPy's 'CH' and 'LDL' solve M x = I through a factorization, of the normal equations when M is not Hermitian); the method is not an option in Verin: inverse uses fraction-free Gauss-Jordan, and symbolic results carry the guard determinant != 0. The sparse and dense copies are the same Verin matrix. The matrix is built in setup, as the original builds it at import time.",
    "expected": {
     "fnv1a64": "858aa571a4a30369",
     "length": 618,
@@ -1812,7 +1812,7 @@
     "language": "rust",
     "function": "linear_algebra::inverse_c"
    },
-   "translation": "CDS.inv(method='LDL') on the sparse copy is the inverse (SymPy's 'CH' and 'LDL' solve M x = I through a factorization, of the normal equations when M is not Hermitian); the method is not an option in Cedar: inverse uses fraction-free Gauss-Jordan, and symbolic results carry the guard determinant != 0. The sparse and dense copies are the same Cedar matrix. The matrix is built in setup, as the original builds it at import time.",
+   "translation": "CDS.inv(method='LDL') on the sparse copy is the inverse (SymPy's 'CH' and 'LDL' solve M x = I through a factorization, of the normal equations when M is not Hermitian); the method is not an option in Verin: inverse uses fraction-free Gauss-Jordan, and symbolic results carry the guard determinant != 0. The sparse and dense copies are the same Verin matrix. The matrix is built in setup, as the original builds it at import time.",
    "expected": {
     "fnv1a64": "858aa571a4a30369",
     "length": 618,
@@ -1845,7 +1845,7 @@
     "language": "rust",
     "function": "linear_algebra::solve_c"
    },
-   "translation": "cholesky_solve(O4) solves CD x = O4 (SymPy factors the normal equations, since CD is not Hermitian); Cedar's linear_solve returns the same unique solution, guarded by determinant != 0. SymPy and symrs both fail on this item, so it has no reference numbers. The matrix is built in setup, as the original builds it at import time.",
+   "translation": "cholesky_solve(O4) solves CD x = O4 (SymPy factors the normal equations, since CD is not Hermitian); Verin's linear_solve returns the same unique solution, guarded by determinant != 0. SymPy and symrs both fail on this item, so it has no reference numbers. The matrix is built in setup, as the original builds it at import time.",
    "expected": {
     "fnv1a64": "b8c44bcedd086887",
     "length": 274,
@@ -1876,7 +1876,7 @@
     "language": "rust",
     "function": "linear_algebra::solve_c"
    },
-   "translation": "LDLsolve(O4) solves CD x = O4 (SymPy factors the normal equations, since CD is not Hermitian); Cedar's linear_solve returns the same unique solution, guarded by determinant != 0. SymPy and symrs both fail on this item, so it has no reference numbers. The matrix is built in setup, as the original builds it at import time.",
+   "translation": "LDLsolve(O4) solves CD x = O4 (SymPy factors the normal equations, since CD is not Hermitian); Verin's linear_solve returns the same unique solution, guarded by determinant != 0. SymPy and symrs both fail on this item, so it has no reference numbers. The matrix is built in setup, as the original builds it at import time.",
    "expected": {
     "fnv1a64": "b8c44bcedd086887",
     "length": 274,
@@ -1907,7 +1907,7 @@
     "language": "rust",
     "function": "linear_algebra::inverse_d"
    },
-   "translation": "DD.inv(method='ADJ') is the inverse; the method is not an option in Cedar: inverse uses fraction-free Gauss-Jordan (whose last block is the adjugate before the division by the determinant), and symbolic results carry the guard determinant != 0. The matrix is built in setup, as the original builds it at import time.",
+   "translation": "DD.inv(method='ADJ') is the inverse; the method is not an option in Verin: inverse uses fraction-free Gauss-Jordan (whose last block is the adjugate before the division by the determinant), and symbolic results carry the guard determinant != 0. The matrix is built in setup, as the original builds it at import time.",
    "expected": {
     "fnv1a64": "167646a67596be68",
     "length": 1549,
@@ -1940,7 +1940,7 @@
     "language": "rust",
     "function": "linear_algebra::inverse_d"
    },
-   "translation": "DDS.inv(method='CH') on the sparse copy is the inverse (SymPy's 'CH' and 'LDL' solve M x = I through a factorization, of the normal equations when M is not Hermitian); the method is not an option in Cedar: inverse uses fraction-free Gauss-Jordan, and symbolic results carry the guard determinant != 0. The sparse and dense copies are the same Cedar matrix. The matrix is built in setup, as the original builds it at import time.",
+   "translation": "DDS.inv(method='CH') on the sparse copy is the inverse (SymPy's 'CH' and 'LDL' solve M x = I through a factorization, of the normal equations when M is not Hermitian); the method is not an option in Verin: inverse uses fraction-free Gauss-Jordan, and symbolic results carry the guard determinant != 0. The sparse and dense copies are the same Verin matrix. The matrix is built in setup, as the original builds it at import time.",
    "expected": {
     "fnv1a64": "167646a67596be68",
     "length": 1549,
@@ -1973,7 +1973,7 @@
     "language": "rust",
     "function": "linear_algebra::inverse_d"
    },
-   "translation": "DDS.inv(method='LDL') on the sparse copy is the inverse (SymPy's 'CH' and 'LDL' solve M x = I through a factorization, of the normal equations when M is not Hermitian); the method is not an option in Cedar: inverse uses fraction-free Gauss-Jordan, and symbolic results carry the guard determinant != 0. The sparse and dense copies are the same Cedar matrix. The matrix is built in setup, as the original builds it at import time.",
+   "translation": "DDS.inv(method='LDL') on the sparse copy is the inverse (SymPy's 'CH' and 'LDL' solve M x = I through a factorization, of the normal equations when M is not Hermitian); the method is not an option in Verin: inverse uses fraction-free Gauss-Jordan, and symbolic results carry the guard determinant != 0. The sparse and dense copies are the same Verin matrix. The matrix is built in setup, as the original builds it at import time.",
    "expected": {
     "fnv1a64": "167646a67596be68",
     "length": 1549,
@@ -2006,7 +2006,7 @@
     "language": "rust",
     "function": "linear_algebra::solve_d"
    },
-   "translation": "cholesky_solve(O4) solves DD x = O4 (SymPy factors the normal equations, since DD is not Hermitian); Cedar's linear_solve returns the same unique solution, guarded by determinant != 0. The matrix is built in setup, as the original builds it at import time.",
+   "translation": "cholesky_solve(O4) solves DD x = O4 (SymPy factors the normal equations, since DD is not Hermitian); Verin's linear_solve returns the same unique solution, guarded by determinant != 0. The matrix is built in setup, as the original builds it at import time.",
    "expected": {
     "fnv1a64": "ccff258e0170a75f",
     "length": 1178,
@@ -2039,7 +2039,7 @@
     "language": "rust",
     "function": "linear_algebra::solve_d"
    },
-   "translation": "LDLsolve(O4) solves DD x = O4 (SymPy factors the normal equations, since DD is not Hermitian); Cedar's linear_solve returns the same unique solution, guarded by determinant != 0. The matrix is built in setup, as the original builds it at import time.",
+   "translation": "LDLsolve(O4) solves DD x = O4 (SymPy factors the normal equations, since DD is not Hermitian); Verin's linear_solve returns the same unique solution, guarded by determinant != 0. The matrix is built in setup, as the original builds it at import time.",
    "expected": {
     "fnv1a64": "ccff258e0170a75f",
     "length": 1178,

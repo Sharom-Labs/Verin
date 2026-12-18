@@ -57,7 +57,7 @@ fn check(seed: u64, count: usize, real: bool) {
         assert!(
             matches!(
                 level,
-                EvidenceLevel::NumericallyChecked | EvidenceLevel::CedarProved
+                EvidenceLevel::NumericallyChecked | EvidenceLevel::VerinProved
             ),
             "{input}: {level:?}"
         );
@@ -104,7 +104,7 @@ fn elementary_tower_derivatives_are_recovered() {
                 assert!(
                     matches!(
                         level,
-                        EvidenceLevel::NumericallyChecked | EvidenceLevel::CedarProved
+                        EvidenceLevel::NumericallyChecked | EvidenceLevel::VerinProved
                     ),
                     "{input}: {}",
                     text(ctx, v)

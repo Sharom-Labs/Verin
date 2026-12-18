@@ -14,7 +14,7 @@
 //!   function properties, certificate kinds, and checkers. Nothing above the
 //!   kernel is compiled against another area: calls go through [`Ctx::call`].
 //! - [`Ctx`] is the handle every engine function receives: the settings in
-//!   effect, the [`Run`](cedar_execution::Run) (limits, cancellation), the
+//!   effect, the [`Run`](verin_execution::Run) (limits, cancellation), the
 //!   recording hook, and access to the workspace.
 //! - Construction ([`Ctx::construct`]) runs the generic canonical forms
 //!   (associative flattening, commutative sorting, identity removal), then the
@@ -55,8 +55,8 @@ mod workspace;
 pub use budget::Budget;
 pub use cache::{Checkpoints, Compute, ResultCache};
 /// Re-exported so generated API code can name them without depending on
-/// `cedar-arithmetic` directly.
-pub use cedar_arithmetic::{Integer, ParseIntegerError, Rational};
+/// `verin-arithmetic` directly.
+pub use verin_arithmetic::{Integer, ParseIntegerError, Rational};
 pub use construction::{Construction, RuleOutcome};
 pub use cost::{Cost, CostFunction};
 pub use ctx::Ctx;

@@ -1,7 +1,7 @@
 //! Circular angle transformations from Fu's rule system. Additive rules
 //! can cancel across terms; run them on the sum before comparing costs.
 
-use cedar_kernel::{BuiltinFunction as B, Ctx, Error, Expr, FunctionId, NodeView};
+use verin_kernel::{BuiltinFunction as B, Ctx, Error, Expr, FunctionId, NodeView};
 
 use super::{Tools, trig};
 use crate::rewrite::{

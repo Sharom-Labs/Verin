@@ -18,7 +18,7 @@ pub(crate) mod taylor;
 
 pub use antiderivative::ANTIDERIVATIVE;
 
-use cedar_kernel::{
+use verin_kernel::{
     BuiltinFunction, Ctx, Error, EvidenceLevel, Expr, NodeView, StandardDomain, Value,
 };
 
@@ -175,7 +175,7 @@ pub(crate) fn check_jacobian_payload(
     else {
         return Ok(EvidenceLevel::Failed);
     };
-    if function != cedar_kernel::BuiltinFunction::Tuple.id() {
+    if function != verin_kernel::BuiltinFunction::Tuple.id() {
         return Ok(EvidenceLevel::Failed);
     }
     check_jacobian_claim(ctx, matrix, arguments, result, || Ok(statement))
@@ -190,7 +190,7 @@ fn check_derivative_claim(
     statement: impl FnOnce() -> Result<Expr, Error>,
 ) -> Result<EvidenceLevel, Error> {
     if order == 1 && derivative::exact(ExactClaim::Derivative, ctx, expression, variable, result)? {
-        return Ok(EvidenceLevel::CedarProved);
+        return Ok(EvidenceLevel::VerinProved);
     }
     // A matrix is differentiated entry by entry; its guards apply to all.
     let (input_value, input_guards) = split_guards(ctx, expression)?;
@@ -218,7 +218,7 @@ fn check_derivative_claim(
                     inputs.iter().zip(&outputs).map(|(&f, &y)| (f, variable, y)),
                 )?
             {
-                return Ok(EvidenceLevel::CedarProved);
+                return Ok(EvidenceLevel::VerinProved);
             }
             let mut claims = Vec::with_capacity(inputs.len());
             for (input, output) in inputs.into_iter().zip(outputs) {
@@ -278,7 +278,7 @@ fn check_jacobian_claim(
             }),
         )?
     {
-        return Ok(EvidenceLevel::CedarProved);
+        return Ok(EvidenceLevel::VerinProved);
     }
     let mut claims = Vec::with_capacity(functions.len() * n);
     for (function, row) in functions.iter().zip(&output_rows) {
@@ -317,7 +317,7 @@ fn exact_grid(
     }
     match grid(rows, columns, cells, ctx.run()) {
         Ok(v) => Ok(v),
-        Err(cedar_arithmetic::ArithmeticError::Interrupted(i)) => Err(i.into()),
+        Err(verin_arithmetic::ArithmeticError::Interrupted(i)) => Err(i.into()),
         Err(_) => Ok(false),
     }
 }

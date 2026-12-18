@@ -1,10 +1,10 @@
 //! The certificate of a solution, recorded as a step while recording is
-//! on. Kind `solution_set` (format version 1, owned by `cedar-checking`),
+//! on. Kind `solution_set` (format version 1, owned by `verin-checking`),
 //! payload `[equations, tuple(unknowns...), result]`, stated as the claim
 //! `tuple(payload...)`: every solution the result lists satisfies the
 //! equations under its case's condition.
 
-use cedar_kernel::{BuiltinFunction, Certificate, Ctx, Error, Expr, Step, Value};
+use verin_kernel::{BuiltinFunction, Certificate, Ctx, Error, Expr, Step, Value};
 
 pub(crate) fn record(ctx: &Ctx<'_>, inputs: &[Value], result: Expr) -> Result<(), Error> {
     let (Some(operation), Some(kind)) = (

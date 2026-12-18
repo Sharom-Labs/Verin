@@ -1,8 +1,8 @@
 //! Explicit matrices, read and built through the registry's `matrix`
-//! function (owned by `cedar-linear-algebra`; areas never compile against
+//! function (owned by `verin-linear-algebra`; areas never compile against
 //! each other): `matrix(tuple(row...), ...)`.
 
-use cedar_kernel::{BuiltinFunction, Ctx, Error, ErrorKind, Expr, FunctionId, NodeView};
+use verin_kernel::{BuiltinFunction, Ctx, Error, ErrorKind, Expr, FunctionId, NodeView};
 
 /// The registered `matrix` function's exact name.
 const MATRIX: &str = "matrix";

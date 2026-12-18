@@ -1,10 +1,10 @@
 //! SymPy's `benchmarks/polys.py`: `prem(f, g, x)` and
 //! `subresultants(f, g, x)` of the gcd examples. The `dense` and `sparse`
 //! variants measure SymPy's `Poly` and polynomial ring representations;
-//! Cedar has no polynomial type at the expression level, so all three run
+//! Verin has no polynomial type at the expression level, so all three run
 //! the same operation on expressions.
 
-use cedar::*;
+use verin::*;
 
 use super::examples::{
     Example, linear_dense_quadratic, quadratic_non_monic, sparse_high_degree,

@@ -4,7 +4,7 @@ use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
 use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
 use std::time::Duration;
 
-use cedar_kernel::{Ctx, Registry, Workspace};
+use verin_kernel::{Ctx, Registry, Workspace};
 
 use crate::config::{CacheConfig, Refusal};
 use crate::disk::{DiskStore, SweepReport};

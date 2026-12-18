@@ -7,7 +7,7 @@
 //! a pivot are free, and the answer is a family over them. Symbolic pivots
 //! are divided by under guards `p ≠ 0`, which become the case split.
 
-use cedar_kernel::{BuiltinFunction, Ctx, Error, Expr, NodeView, Value};
+use verin_kernel::{BuiltinFunction, Ctx, Error, Expr, NodeView, Value};
 
 use crate::build::{self, builtin_arguments};
 use crate::operation::Solver;

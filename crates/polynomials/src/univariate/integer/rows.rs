@@ -2,8 +2,8 @@
 //! yet translate an early return (such as `?`) from an inner loop, so inner
 //! loops live in these helpers.
 
-use cedar_arithmetic::Integer;
-use cedar_execution::{Interrupt, Run};
+use verin_arithmetic::Integer;
+use verin_execution::{Interrupt, Run};
 
 /// `target[offset + j] += factor * row[j]` for every `j`.
 pub(crate) fn add_scaled_row(

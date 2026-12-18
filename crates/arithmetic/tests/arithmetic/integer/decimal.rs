@@ -1,7 +1,7 @@
 //! Decimal parsing and printing.
 
-use cedar_arithmetic::{Integer, ParseIntegerError};
-use cedar_execution::InterruptKind;
+use verin_arithmetic::{Integer, ParseIntegerError};
+use verin_execution::InterruptKind;
 
 use crate::support::{
     CASES, Generator, MANY_CASES, assert_canonical, expired_run, from_limbs, integer, run,

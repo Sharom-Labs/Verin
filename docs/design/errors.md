@@ -3,7 +3,7 @@
 Approved 2026-12-16.
 
 ```
-CedarError                          root (renamed with the project)
+VerinError                          root (renamed with the project)
 ├── MathematicalError               the answer provably doesn't exist
 │   ├── Undefined                   x/0 exact, infinity - infinity, a guard proved false,
 │   │                               a value outside a function's domain
@@ -26,7 +26,7 @@ CedarError                          root (renamed with the project)
 │   ├── WorkspaceMismatch
 │   ├── ShapeMismatch
 │   └── NotPolynomial
-└── InternalError                   a bug in Cedar
+└── InternalError                   a bug in Verin
     └── ClaimRefuted                a checker proved our own answer wrong
 ```
 

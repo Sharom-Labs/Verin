@@ -1,7 +1,7 @@
 //! Where a matrix over the entry domain is nilpotent: where every
 //! characteristic coefficient `c_1, ..., c_n` vanishes.
 
-use cedar_kernel::{Ctx, Error, Expr};
+use verin_kernel::{Ctx, Error, Expr};
 
 use super::berkowitz::characteristic_coefficients;
 use super::{Reach, read_matrix};

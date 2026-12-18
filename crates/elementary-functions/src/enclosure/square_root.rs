@@ -10,8 +10,8 @@
 //! (`a < 0`, `b` reaching both below zero and to zero or above) cannot be
 //! decided.
 
-use cedar_arithmetic::{ArithmeticError, Ball, Dyadic, Rounding};
-use cedar_execution::Run;
+use verin_arithmetic::{ArithmeticError, Ball, Dyadic, Rounding};
+use verin_execution::Run;
 
 use super::balls::{scale, zero};
 use super::complex::Complex;

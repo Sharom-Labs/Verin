@@ -1,23 +1,23 @@
 use std::sync::Arc;
 
-use cedar_execution::Run;
-use cedar_kernel::*;
+use verin_execution::Run;
+use verin_kernel::*;
 
 pub fn registry() -> Arc<Registry> {
     static REGISTRY: std::sync::OnceLock<Arc<Registry>> = std::sync::OnceLock::new();
     REGISTRY
         .get_or_init(|| {
             let mut builder = RegistryBuilder::new();
-            cedar_core_functions::register(&mut builder).unwrap();
-            cedar_elementary_functions::register(&mut builder).unwrap();
-            cedar_sets::register(&mut builder).unwrap();
-            cedar_units::register(&mut builder).unwrap();
-            cedar_printing::register(&mut builder).unwrap();
-            cedar_parsing::register(&mut builder).unwrap();
+            verin_core_functions::register(&mut builder).unwrap();
+            verin_elementary_functions::register(&mut builder).unwrap();
+            verin_sets::register(&mut builder).unwrap();
+            verin_units::register(&mut builder).unwrap();
+            verin_printing::register(&mut builder).unwrap();
+            verin_parsing::register(&mut builder).unwrap();
             let declared = [
                 &["parse", "to_text"],
-                cedar_elementary_functions::OPERATIONS,
-                cedar_units::OPERATIONS,
+                verin_elementary_functions::OPERATIONS,
+                verin_units::OPERATIONS,
             ]
             .concat();
             Arc::new(builder.finish(&declared).unwrap())
@@ -28,7 +28,7 @@ pub fn registry() -> Arc<Registry> {
 /// Runs `body` in a fresh, measured workspace with core functions,
 /// elementary functions, sets, and units.
 pub fn with_ctx<R>(body: impl FnOnce(&Ctx<'_>) -> Result<R, Error>) -> R {
-    let test = cedar_test_support::start();
+    let test = verin_test_support::start();
     let workspace = Workspace::new(registry());
     test.track_engine_memory(workspace.engine_memory());
     let run = Run::unlimited();
@@ -55,7 +55,7 @@ pub fn fraction(ctx: &Ctx<'_>, numerator: i64, denominator: i64) -> Expr {
 }
 
 pub fn unit(ctx: &Ctx<'_>, name: &str) -> Expr {
-    cedar_units::unit(ctx, name).unwrap()
+    verin_units::unit(ctx, name).unwrap()
 }
 
 pub fn divide(ctx: &Ctx<'_>, a: Expr, b: Expr) -> Result<Expr, Error> {
@@ -77,7 +77,7 @@ pub fn set(ctx: &Ctx<'_>, name: &str) -> Expr {
 
 /// A symbol whose domain is a quantity kind's set.
 pub fn quantity(ctx: &Ctx<'_>, name: &str, kind: &str) -> Result<Expr, Error> {
-    let domain = cedar_units::quantity_kind(ctx, kind)?;
+    let domain = verin_units::quantity_kind(ctx, kind)?;
     ctx.symbol(
         name,
         SymbolOptions {
@@ -87,14 +87,14 @@ pub fn quantity(ctx: &Ctx<'_>, name: &str, kind: &str) -> Result<Expr, Error> {
     )
 }
 
-pub fn dimension(ctx: &Ctx<'_>, e: Expr) -> Option<cedar_units::Dimension> {
-    cedar_units::dimension_of(ctx, e).unwrap()
+pub fn dimension(ctx: &Ctx<'_>, e: Expr) -> Option<verin_units::Dimension> {
+    verin_units::dimension_of(ctx, e).unwrap()
 }
 
 /// Exponents of length, mass, time, current, temperature, amount, and
 /// luminous intensity.
-pub fn dimension_from(exponents: [i32; 7]) -> cedar_units::Dimension {
-    cedar_units::Dimension::from_integers(exponents)
+pub fn dimension_from(exponents: [i32; 7]) -> verin_units::Dimension {
+    verin_units::Dimension::from_integers(exponents)
 }
 
 pub fn is_dimension_error(error: &Error) -> bool {
@@ -125,12 +125,12 @@ impl Random {
     }
 }
 
-pub fn text(ctx: &Ctx<'_>, e: Expr, form: cedar_printing::Form) -> String {
+pub fn text(ctx: &Ctx<'_>, e: Expr, form: verin_printing::Form) -> String {
     let mut out = String::new();
-    cedar_printing::write_text(ctx, e, form, &mut out).unwrap();
+    verin_printing::write_text(ctx, e, form, &mut out).unwrap();
     out
 }
 
 pub fn parse(ctx: &Ctx<'_>, text: &str) -> Result<Expr, Error> {
-    cedar_parsing::parse(ctx, text, false)
+    verin_parsing::parse(ctx, text, false)
 }

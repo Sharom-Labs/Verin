@@ -3,4 +3,4 @@ a temporary folder), whatever runs it."""
 
 import os
 
-os.environ.setdefault("CEDAR_CACHE", "off")
+os.environ.setdefault("VERIN_CACHE", "off")

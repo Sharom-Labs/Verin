@@ -1,8 +1,8 @@
 //! Integer factorization, primality, and modular arithmetic.
 //!
 //! Plain monomorphic Rust with simple loops, no outside crates, and no
-//! `unsafe`, in the style of `cedar-arithmetic`. Long computations take a
-//! [`Run`](cedar_execution::Run) so they can be cancelled. Search results
+//! `unsafe`, in the style of `verin-arithmetic`. Long computations take a
+//! [`Run`](verin_execution::Run) so they can be cancelled. Search results
 //! come with data a checker can verify cheaply: factorizations multiply back
 //! and name primes, and the deterministic primality test for `u64` is exact.
 

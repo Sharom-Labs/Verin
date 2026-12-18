@@ -18,8 +18,8 @@
 //! A kept call has no facts (its argument has no finite domain), so no
 //! rule ever reads a finite claim off it.
 
-use cedar_arithmetic::{Integer, Rational};
-use cedar_kernel::{BuiltinFunction, Construction, Error, Expr, NodeView, RuleOutcome};
+use verin_arithmetic::{Integer, Rational};
+use verin_kernel::{BuiltinFunction, Construction, Error, Expr, NodeView, RuleOutcome};
 
 use crate::constants::pi;
 use crate::guards::undefined;
@@ -78,11 +78,11 @@ pub(crate) fn at_infinity(
     let infinity = |which: BuiltinFunction| ctx.construct_builtin(which, &[]);
     let (theorem, value) = match (function, point) {
         (Function::Exp, Infinite::Positive) => (
-            "Cedar.Rules.expInfinity",
+            "Verin.Rules.expInfinity",
             infinity(BuiltinFunction::Infinity)?,
         ),
         (Function::Exp, Infinite::Negative) => (
-            "Cedar.Rules.expNegativeInfinity",
+            "Verin.Rules.expNegativeInfinity",
             ctx.integer(Integer::ZERO)?,
         ),
         (Function::Exp | Function::Circular, Infinite::Complex) => {
@@ -97,9 +97,9 @@ pub(crate) fn at_infinity(
                 "sin, cos, and tan oscillate without a limit at an infinity, so their value there is undefined",
             ));
         }
-        (Function::Log, Infinite::Positive) => ("Cedar.Rules.logInfinity", argument),
+        (Function::Log, Infinite::Positive) => ("Verin.Rules.logInfinity", argument),
         (Function::Magnitude, _) => (
-            "Cedar.Rules.magnitudeInfinity",
+            "Verin.Rules.magnitudeInfinity",
             infinity(BuiltinFunction::Infinity)?,
         ),
         (Function::Named(Named::Arctan), Infinite::Positive | Infinite::Negative) => {
@@ -109,30 +109,30 @@ pub(crate) fn at_infinity(
                 ctx.run(),
             )?;
             let theorem = if point == Infinite::Positive {
-                "Cedar.Rules.arctanInfinity"
+                "Verin.Rules.arctanInfinity"
             } else {
-                "Cedar.Rules.arctanNegativeInfinity"
+                "Verin.Rules.arctanNegativeInfinity"
             };
             (theorem, ctx.multiply(ctx.rational(half)?, pi(ctx)?)?)
         }
         (Function::Named(Named::Tanh), Infinite::Positive) => {
-            ("Cedar.Rules.tanhInfinity", ctx.integer(Integer::ONE)?)
+            ("Verin.Rules.tanhInfinity", ctx.integer(Integer::ONE)?)
         }
         (Function::Named(Named::Tanh), Infinite::Negative) => (
-            "Cedar.Rules.tanhNegativeInfinity",
+            "Verin.Rules.tanhNegativeInfinity",
             ctx.integer(Integer::from_i64(-1))?,
         ),
         (Function::Named(Named::Sinh), Infinite::Positive) => {
-            ("Cedar.Rules.sinhInfinity", argument)
+            ("Verin.Rules.sinhInfinity", argument)
         }
         (Function::Named(Named::Sinh), Infinite::Negative) => {
-            ("Cedar.Rules.sinhNegativeInfinity", argument)
+            ("Verin.Rules.sinhNegativeInfinity", argument)
         }
         (Function::Named(Named::Cosh), Infinite::Positive) => {
-            ("Cedar.Rules.coshInfinity", argument)
+            ("Verin.Rules.coshInfinity", argument)
         }
         (Function::Named(Named::Cosh), Infinite::Negative) => (
-            "Cedar.Rules.coshNegativeInfinity",
+            "Verin.Rules.coshNegativeInfinity",
             infinity(BuiltinFunction::Infinity)?,
         ),
         _ => return Ok(RuleOutcome::Keep),

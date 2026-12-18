@@ -1,6 +1,6 @@
 # Derivatives
 
-As built 2026-12-17 in `cedar-calculus`; every name here is **proposed**
+As built 2026-12-17 in `verin-calculus`; every name here is **proposed**
 (see [open questions](open-questions.md)).
 
 ## Operations
@@ -73,12 +73,12 @@ the actual path. In particular `b^w` with varying exponent uses the
 principal `log b` even though that logarithm is not an input node. A
 nonzero base alone does not ensure this continuity, and neither does
 differentiability of the final expression.
-`Cedar.Rules.derivativePowerSlitPlane` supplies a sufficient checkable
+`Verin.Rules.derivativePowerSlitPlane` supplies a sufficient checkable
 hypothesis for a varying power: the base has positive real part or nonzero
 imaginary part at the point. Continuity of the base then keeps it off the
 logarithm cut in a neighborhood.
 
-[Off-cut rules](../../lean/Cedar/Rules/CutDerivatives.lean) derive branch
+[Off-cut rules](../../lean/Verin/Rules/CutDerivatives.lean) derive branch
 continuity from the argument at the point. For `z = a + ib` the guards are:
 
 | Branch | Open domain for differentiation |
@@ -90,7 +90,7 @@ continuity from the argument at the point. For `z = a + ib` the guards are:
 
 The angle rules are for real paths. These guards exclude the singular
 endpoints as well as the rays. A path that stays on a cut may still admit
-the [path rules](../../lean/Cedar/Rules/InverseDerivatives.lean) if its
+the [path rules](../../lean/Verin/Rules/InverseDerivatives.lean) if its
 branch continuity is proved separately. A fixed nonzero base needs no cut
 check when only the exponent varies.
 
@@ -98,8 +98,8 @@ For example, take real `t` and `b(t) = exp(i(t² − π))`. Then `b(0) = −1`
 and `b′(0) = 0`. For small nonzero `t`, `log b(t) = i(t² − π)`, so
 `b(t)^t` has derivative `−iπ` at zero. The symbolic formula uses
 `log(−1) = +iπ` instead. See
-[`derivativePowerAcrossCut`](../../lean/Cedar/MustFail/Derivatives.lean)
-and the [local hypotheses](../../lean/Cedar/Rules/Derivatives.lean)
+[`derivativePowerAcrossCut`](../../lean/Verin/MustFail/Derivatives.lean)
+and the [local hypotheses](../../lean/Verin/Rules/Derivatives.lean)
 (`branch : ContinuousAt (fun t => log (u t)) x` and its analogues).
 
 ### Branch cuts (as built 2026-12-17)
@@ -112,7 +112,7 @@ guard is `¬(w ∈ NonpositiveReals)`, which is Mathlib's `w ∈ slitPlane`
 the open slit plane nearby, so the branch is continuous along any path
 (`ContinuousAt.clog`):
 
-The table gives the cited names in `Cedar.Rules`. The middle column applies
+The table gives the cited names in `Verin.Rules`. The middle column applies
 both to a recorded guard and to a guard discharged by positivity of `w`.
 The last column applies when, instead, the variable and argument are real
 by their facts: `u` must stay real **on a neighborhood**, not just have a
@@ -133,9 +133,9 @@ real value at the point. For powers this requirement is on the base alone.
 | `phase(u)` (real parameter) | `u`: `derivativePhaseSlitPlane` | `derivativePhaseRealPath`, `u ≠ 0` |
 | `arctan2(y, x)` | `x + iy`: `derivativeArctan2OffCut` | see below |
 
-[Guard equivalences](../../lean/Cedar/Theory/DerivativeGuards.lean) prove
+[Guard equivalences](../../lean/Verin/Theory/DerivativeGuards.lean) prove
 that each `w` gives exactly the open domain above. The [real-path
-rules](../../lean/Cedar/Rules/PathDerivatives.lean) use continuity of log
+rules](../../lean/Verin/Rules/PathDerivatives.lean) use continuity of log
 from the closed upper half-plane. For `arcosh` the two roots of real
 arguments lie in the closed first quadrant, so their product has
 nonnegative imaginary part. Remaining nonzero conditions may already be
@@ -199,7 +199,7 @@ Jacobian share one memo per variable. Results are built by ordinary
 construction, once per node, so they come out canonical without a second
 pass. The requirement walk visits each dropped node once per call.
 
-| Workload | Cedar instructions | symrs | ÷symrs |
+| Workload | Verin instructions | symrs | ÷symrs |
 |---|---|---|---|
 | `GriewankBabyExampleDerivatives.time_jacobian` | 126,516 | 9,156,490 | 0.014 |
 | `GriewankLighthouseExampleDerivatives.time_jacobian` | 244,372 | 4,291,321 | 0.057 |
@@ -266,7 +266,7 @@ is checked by the jet of `F` against `f`, never by the symbolic
 - **A declared function is a symbol in a function space.**
   `Function("q1", arity=1, codomain=Reals)` is the symbol `q1` with domain
   `Functions(Reals, 1)` (`Functions(codomain, arity)`, a set in
-  `cedar-sets`; any arity is `tuple()`). So it shares the symbol table and
+  `verin-sets`; any arity is `tuple()`). So it shares the symbol table and
   everything built on it: identity by name and decorations, `NameConflict`
   against a symbol or a differently declared function of that name, the
   content hash (and so cache keys) covering the declaration, and saving
@@ -276,28 +276,28 @@ is checked by the jet of `F` against `f`, never by the symbolic
   node matches touched) and registering functions at run time (the
   registry is shared by every workspace and frozen).
 - **Calls get the codomain's facts** through the kernel's
-  application-facts hook, registered by `cedar-sets` (the one kernel
+  application-facts hook, registered by `verin-sets` (the one kernel
   change: see [architecture](architecture.md)): `q1(t)` is a finite
   complex scalar by default, real for `codomain=Reals`, so `q1(t) - q1(t)`
   is `0` and products of calls commute. A declared arity is enforced
   (`InvalidArgument`). A declared function is total (as `f : ℂ → ℂ` in
   Lean), so construction may cancel its calls without a guard (theorem
-  `Cedar.Rules.applicationDomain`). A plain symbol applied as a head
+  `Verin.Rules.applicationDomain`). A plain symbol applied as a head
   (`f(t)` read for an unknown `f` before this change) keeps no facts.
 - **Derivatives.** `f(u₁, ..., uₖ)′ = Σ ∂ᵢf(u)·uᵢ′`, where `∂ᵢf` is the
-  head `derivative_of(f, i)` (a function registered by `cedar-calculus`,
+  head `derivative_of(f, i)` (a function registered by `verin-calculus`,
   `i` counted from 1 as written in `∂₁f`). `q1(t).derivative(t)` is
   `q1′(t)`, higher orders nest (`q1″(t)`), and nested partials are kept in
   one order (inner positions never exceed outer ones), since mixed
   partials commute under the appropriate smoothness hypothesis.
-  The [cited rules](../../lean/Cedar/Rules/FunctionDerivatives.lean) are
+  The [cited rules](../../lean/Verin/Rules/FunctionDerivatives.lean) are
   conditional: `derivativeApplication` assumes joint Fréchet differentiability
   of the declared function (or derivative head) at the argument tuple over
   the relevant field, and a derivative for each argument. `derivativeCoordinate`
   identifies each partial with varying that coordinate alone. When inserting
   an index reorders k nested partials, `derivativePartialsPerm` assumes Cᵏ
   of the original function there (C² for two). **These are assumptions of
-  the certificate, not facts Cedar infers from the declaration.** Totality,
+  the certificate, not facts Verin infers from the declaration.** Totality,
   codomain facts and successful Taylor samples do not establish them.
   `∂ᵢf` lies in `f`'s function space with
   codomain `Reals` if `f`'s values are real and `Complexes` otherwise.
@@ -321,7 +321,7 @@ is checked by the jet of `F` against `f`, never by the symbolic
   factor, a partial taken at the wrong point or along the wrong argument,
   or a call variable that is not independent raises `ClaimRefuted`.
 
-| Workload | Cedar instructions | symrs | Cedar vs symrs |
+| Workload | Verin instructions | symrs | Verin vs symrs |
 |---|---|---|---|
 | `TimeLargeExpressionOperations.time_jacobian_wrt_functions` | 2,822,164 | 87,594,296 | 31x fewer |
 | `TimeLargeExpressionOperations.time_manual_jacobian_wrt_functions` | 7,446,844 | 129,740,899 | 17x fewer |
@@ -332,6 +332,6 @@ is checked by the jet of `F` against `f`, never by the symbolic
 `derivative` with `order` and chaining; `Matrix.jacobian(X)` maps to
 `jacobian(v, [variables])`; `y.diff(Matrix([x1, x2]))` (a gradient column)
 is a column built from `derivative` calls. SymPy keeps `Derivative(f(x), x)`
-unevaluated for undefined functions and returns no guards; Cedar's
+unevaluated for undefined functions and returns no guards; Verin's
 `q1′(t)` is SymPy's `Derivative(q1(t), t)`, and `∂₁f(x, y)` is
 `Derivative(f(x, y), x)`. SymPy's `Function('q1')` is `Function("q1")`.

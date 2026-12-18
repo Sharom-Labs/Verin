@@ -13,7 +13,7 @@
 //! Several equations in the unknown: the first is solved and its
 //! solutions kept where the others are decided to vanish.
 
-use cedar_kernel::{BuiltinFunction, Ctx, Error, Expr, Truth, Value};
+use verin_kernel::{BuiltinFunction, Ctx, Error, Expr, Truth, Value};
 
 use crate::build;
 use crate::domain::{self, Domain};

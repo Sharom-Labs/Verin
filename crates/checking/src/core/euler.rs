@@ -6,8 +6,8 @@ use super::identity::{
     GaussianPolynomial as Pair, cross_difference, cross_products, vanish_together,
 };
 use super::reading::{self, Fraction, ReadingAlgebra, Restrictions};
-use cedar_arithmetic::{ArithmeticError, Rational};
-use cedar_execution::Run;
+use verin_arithmetic::{ArithmeticError, Rational};
+use verin_execution::Run;
 
 type Checked<T> = Result<T, ArithmeticError>;
 use ArithmeticError::NotDetermined as Decline;

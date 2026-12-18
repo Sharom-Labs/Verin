@@ -1,7 +1,7 @@
 //! Native fast paths on `Condition`: `&`, `|`, `~`, and `bool`, which
 //! raises (docs/design/construction-and-conditions.md).
 
-use cedar::BuiltinFunction;
+use verin::BuiltinFunction;
 use pyo3::prelude::*;
 use pyo3::types::PyBool;
 

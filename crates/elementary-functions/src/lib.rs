@@ -41,7 +41,7 @@ mod special;
 mod trigonometric;
 mod uncommon;
 
-use cedar_kernel::{
+use verin_kernel::{
     BuiltinFunction, ConstructRule, Decorations, FactsRule, FunctionDescriptor, FunctionProperties,
     Implementation, PropertyValue, RegistrationError, RegistryBuilder,
 };
@@ -171,8 +171,8 @@ pub fn register(builder: &mut RegistryBuilder) -> Result<(), RegistrationError> 
 /// rule and its enclosure.
 fn register_named(
     builder: &mut RegistryBuilder,
-    key: cedar_kernel::PropertyKey,
-    total: cedar_kernel::PropertyKey,
+    key: verin_kernel::PropertyKey,
+    total: verin_kernel::PropertyKey,
 ) -> Result<(), RegistrationError> {
     use names::Named;
     type Entry = (Named, ConstructRule, FactsRule, Implementation);

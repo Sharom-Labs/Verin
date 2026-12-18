@@ -1,7 +1,7 @@
 //! Content and primitive part.
 
-use cedar_arithmetic::Integer;
-use cedar_execution::{Interrupt, Run};
+use verin_arithmetic::Integer;
+use verin_execution::{Interrupt, Run};
 
 use super::IntegerPolynomial;
 
@@ -43,7 +43,7 @@ impl IntegerPolynomial {
         while index < self.coefficients.len() {
             let (quotient, _) = match self.coefficients[index].divide_floor(divisor, run) {
                 Ok(pair) => pair,
-                Err(cedar_arithmetic::ArithmeticError::Interrupted(interrupt)) => {
+                Err(verin_arithmetic::ArithmeticError::Interrupted(interrupt)) => {
                     return Err(interrupt);
                 }
                 Err(_) => (Integer::ZERO, Integer::ZERO),

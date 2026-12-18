@@ -1,8 +1,8 @@
 //! The extracted decision must not use totalized values or guess at atoms.
-use cedar_arithmetic::{Integer, Rational};
-use cedar_checking::core::closed::{Exact, Kind, Op, Property, Relation, eval, eval_property};
-use cedar_checking::core::gaussian::Gaussian;
-use cedar_execution::Run;
+use verin_arithmetic::{Integer, Rational};
+use verin_checking::core::closed::{Exact, Kind, Op, Property, Relation, eval, eval_property};
+use verin_checking::core::gaussian::Gaussian;
+use verin_execution::Run;
 
 fn binary(op: Op, x: Kind, y: Kind) -> Kind {
     Kind::Binary(op, Box::new(x), Box::new(y))
@@ -10,7 +10,7 @@ fn binary(op: Op, x: Kind, y: Kind) -> Kind {
 
 #[test]
 fn undefined_comparisons_and_unknown_atoms_are_distinct() {
-    let test = cedar_test_support::start();
+    let test = verin_test_support::start();
     let run = Run::unlimited();
     let table = [
         Rational::ZERO,
@@ -52,7 +52,7 @@ fn undefined_comparisons_and_unknown_atoms_are_distinct() {
 
 #[test]
 fn closed_polynomial_values_match_native_integer_arithmetic() {
-    let test = cedar_test_support::start();
+    let test = verin_test_support::start();
     let run = Run::unlimited();
     for x in -5..=5 {
         let table = [x, 2, 3].map(|i| Rational::from_integer(Integer::from_i64(i)));
@@ -80,7 +80,7 @@ fn closed_polynomial_values_match_native_integer_arithmetic() {
 
 #[test]
 fn zero_base_uses_the_real_part_of_the_complex_exponent() {
-    let test = cedar_test_support::start();
+    let test = verin_test_support::start();
     let run = Run::unlimited();
     let table = [
         Rational::ZERO,

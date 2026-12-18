@@ -7,7 +7,7 @@
 //! `1/(1/(x + 1) + 1)`, its factors become guards (`x + 1 ≠ 0`). A value
 //! with a part that may be infinite is left as built.
 
-use cedar_kernel::{BuiltinFunction, Ctx, Error, Expr, IdMap, Integer, NodeView, Value};
+use verin_kernel::{BuiltinFunction, Ctx, Error, Expr, IdMap, Integer, NodeView, Value};
 
 use super::guarded_operation;
 use crate::convert::{Exponent, exponent, product, sum};
@@ -295,5 +295,5 @@ fn union(conditions: &mut Vec<Expr>, more: &[Expr]) {
 }
 
 fn too_large() -> Error {
-    crate::error::from_polynomial(cedar_polynomials::PolynomialError::ExponentOverflow)
+    crate::error::from_polynomial(verin_polynomials::PolynomialError::ExponentOverflow)
 }

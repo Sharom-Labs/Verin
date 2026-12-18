@@ -1,7 +1,7 @@
 //! `as_equation`: for all placeholders, if `where` holds, pattern = becomes.
 
-use cedar_kernel::*;
-use cedar_rewriting::as_equation;
+use verin_kernel::*;
+use verin_rewriting::as_equation;
 
 use crate::support::*;
 

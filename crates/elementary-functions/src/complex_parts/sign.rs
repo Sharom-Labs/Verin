@@ -10,8 +10,8 @@
 //! | `sign(sign z) → sign z` | always | `signIdempotent` |
 //! | `sign(s) → -sign(-s)` | sum `s` leading with a negative term | `signNegate` |
 
-use cedar_arithmetic::Rational;
-use cedar_kernel::{
+use verin_arithmetic::Rational;
+use verin_kernel::{
     BuiltinFunction, Construction, Error, FactBits, Integer, NodeView, RuleOutcome,
 };
 
@@ -36,11 +36,11 @@ pub(crate) fn construct(construction: &mut Construction<'_, '_>) -> Result<RuleO
     if real(&facts) {
         let bits = facts.bits;
         let known = if bits.contains(FactBits::POSITIVE) {
-            Some((1, "Cedar.Rules.signPositive"))
+            Some((1, "Verin.Rules.signPositive"))
         } else if bits.contains(FactBits::NEGATIVE) {
-            Some((-1, "Cedar.Rules.signNegative"))
+            Some((-1, "Verin.Rules.signNegative"))
         } else if bits.contains(FactBits::ZERO) {
-            Some((0, "Cedar.Rules.signZero"))
+            Some((0, "Verin.Rules.signZero"))
         } else {
             None
         };
@@ -52,7 +52,7 @@ pub(crate) fn construct(construction: &mut Construction<'_, '_>) -> Result<RuleO
         }
     }
     if let Some(value) = gaussian::read(ctx, argument)? {
-        construction.cite("Cedar.Rules.signGaussian");
+        construction.cite("Verin.Rules.signGaussian");
         let run = ctx.run();
         let square = value
             .real
@@ -82,7 +82,7 @@ pub(crate) fn construct(construction: &mut Construction<'_, '_>) -> Result<RuleO
             }
             factors.push(build(ctx, Component::Sign, factor)?);
         }
-        construction.cite("Cedar.Rules.signMultiply");
+        construction.cite("Verin.Rules.signMultiply");
         return Ok(RuleOutcome::Replace(
             ctx.construct_builtin(BuiltinFunction::Multiply, &factors)?,
         ));
@@ -93,14 +93,14 @@ pub(crate) fn construct(construction: &mut Construction<'_, '_>) -> Result<RuleO
         };
         let minus_one = matches!(ctx.view(*base)?, NodeView::Integer(n) if n.to_i64() == Some(-1));
         if minus_one && real(&*ctx.facts(*exponent)?) {
-            construction.cite("Cedar.Rules.signMinusOnePower");
+            construction.cite("Verin.Rules.signMinusOnePower");
             return Ok(RuleOutcome::Replace(argument));
         }
         return Ok(RuleOutcome::Keep);
     }
     if function == BuiltinFunction::Add.id() {
         if let Some(negated) = negated_sum(ctx, argument)? {
-            construction.cite("Cedar.Rules.signNegate");
+            construction.cite("Verin.Rules.signNegate");
             let inner = build(ctx, Component::Sign, negated)?;
             let minus_one = ctx.integer(Integer::from_i64(-1))?;
             return Ok(RuleOutcome::Replace(ctx.multiply(minus_one, inner)?));
@@ -108,7 +108,7 @@ pub(crate) fn construct(construction: &mut Construction<'_, '_>) -> Result<RuleO
         return Ok(RuleOutcome::Keep);
     }
     if part_of(ctx, function) == Some(Component::Sign) {
-        construction.cite("Cedar.Rules.signIdempotent");
+        construction.cite("Verin.Rules.signIdempotent");
         return Ok(RuleOutcome::Replace(argument));
     }
     Ok(RuleOutcome::Keep)

@@ -1,14 +1,14 @@
-use cedar_test_runner::execution::{
+use verin_test_runner::execution::{
     MEASUREMENTS_VARIABLE, chunks, plan_jobs, read_records, solo_job,
 };
-use cedar_test_support::{Measurement, start};
+use verin_test_support::{Measurement, start};
 
 #[test]
 fn the_measurements_variable_matches_test_support() {
     let _test = start();
     assert_eq!(
         MEASUREMENTS_VARIABLE,
-        cedar_test_support::MEASUREMENTS_VARIABLE
+        verin_test_support::MEASUREMENTS_VARIABLE
     );
 }
 
@@ -85,7 +85,7 @@ fn several_guards_in_one_test_add_up() {
         .to_json_line()
     };
     let path = std::env::temp_dir().join(format!(
-        "cedar-test-runner-records-{}.jsonl",
+        "verin-test-runner-records-{}.jsonl",
         std::process::id()
     ));
     std::fs::write(

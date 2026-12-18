@@ -1,4 +1,4 @@
-use cedar_kernel::{
+use verin_kernel::{
     BuiltinFunction, Ctx, Error, ErrorKind, RegistrationError, RegistryBuilder, Value,
 };
 

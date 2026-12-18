@@ -10,8 +10,8 @@
 //! not computed: callers guard the whole result by its determinant or
 //! pivots, which every denominator divides.
 
-use cedar_kernel::{BuiltinFunction, Ctx, Error, ErrorKind, Expr, Integer, Rational};
-use cedar_polynomials::{Monomial, MonomialOrder, MultivariateIntegerPolynomial, PolynomialError};
+use verin_kernel::{BuiltinFunction, Ctx, Error, ErrorKind, Expr, Integer, Rational};
+use verin_polynomials::{Monomial, MonomialOrder, MultivariateIntegerPolynomial, PolynomialError};
 
 use super::denominator::Denominator;
 use super::irreducible::{divides, is_irreducible};

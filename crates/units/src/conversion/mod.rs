@@ -10,7 +10,7 @@
 
 mod signature;
 
-use cedar_kernel::{Ctx, Error, ErrorKind, Expr, Integer, NodeView, Rational};
+use verin_kernel::{Ctx, Error, ErrorKind, Expr, Integer, NodeView, Rational};
 
 use crate::atoms::{self, unit_of};
 use crate::catalogue::{self, Scale, Unit};
@@ -62,7 +62,7 @@ fn is_unit_product(ctx: &Ctx<'_>, e: Expr) -> Result<bool, Error> {
         NodeView::Call {
             function,
             arguments,
-        } if function == cedar_kernel::BuiltinFunction::Multiply.id() => {
+        } if function == verin_kernel::BuiltinFunction::Multiply.id() => {
             let mut all = true;
             for &argument in arguments {
                 all &= is_unit_product(ctx, argument)?;
@@ -72,7 +72,7 @@ fn is_unit_product(ctx: &Ctx<'_>, e: Expr) -> Result<bool, Error> {
         NodeView::Call {
             function,
             arguments: [base, exponent],
-        } if function == cedar_kernel::BuiltinFunction::Power.id() => {
+        } if function == verin_kernel::BuiltinFunction::Power.id() => {
             matches!(
                 ctx.view(*exponent)?,
                 NodeView::Integer(_) | NodeView::Rational(_)
@@ -144,7 +144,7 @@ fn expand(ctx: &Ctx<'_>, unit: Unit) -> Result<Expr, Error> {
         let pi = ctx.registry().function("pi").ok_or_else(|| {
             Error::new(
                 ErrorKind::Internal,
-                "angle units need pi; register cedar-elementary-functions",
+                "angle units need pi; register verin-elementary-functions",
             )
         })?;
         factors.push(ctx.construct(pi, &[])?);

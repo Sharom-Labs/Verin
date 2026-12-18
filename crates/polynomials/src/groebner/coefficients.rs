@@ -2,9 +2,9 @@
 //! (a field), integers modulo a prime (a field), and the integers used
 //! fraction-free for bases over the rationals.
 
-use cedar_arithmetic::{Integer, Rational};
-use cedar_execution::Run;
-use cedar_number_theory::Modulus;
+use verin_arithmetic::{Integer, Rational};
+use verin_execution::Run;
+use verin_number_theory::Modulus;
 
 use crate::PolynomialError;
 

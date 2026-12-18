@@ -1,5 +1,5 @@
-//! `cedar-benchmarks`: see the library documentation and `--help`.
+//! `verin-benchmarks`: see the library documentation and `--help`.
 
 fn main() -> std::process::ExitCode {
-    cedar_benchmarks::cli::main()
+    verin_benchmarks::cli::main()
 }

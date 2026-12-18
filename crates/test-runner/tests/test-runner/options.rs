@@ -1,9 +1,9 @@
 use std::path::PathBuf;
 
-use cedar_test_runner::baselines::UpdateMode;
-use cedar_test_runner::measurement::Tier;
-use cedar_test_runner::options::Options;
-use cedar_test_support::start;
+use verin_test_runner::baselines::UpdateMode;
+use verin_test_runner::measurement::Tier;
+use verin_test_runner::options::Options;
+use verin_test_support::start;
 
 fn parse(arguments: &[&str]) -> Result<Options, String> {
     Options::parse(arguments.iter().map(|a| a.to_string()))

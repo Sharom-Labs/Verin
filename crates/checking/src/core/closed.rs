@@ -3,8 +3,8 @@
 //! a power is a proposal, never evidence (see `Gaussian::power_with_root`).
 
 use super::gaussian::{Gaussian, PowerResult};
-use cedar_arithmetic::{ArithmeticError, Rational};
-use cedar_execution::Run;
+use verin_arithmetic::{ArithmeticError, Rational};
+use verin_execution::Run;
 
 // Distinct type names keep Aeneas discriminant instances disjoint from translation.
 pub use ClosedKind as Kind;
@@ -55,7 +55,7 @@ fn power(
     run: &Run,
 ) -> Result<Exact, ArithmeticError> {
     // Decide the domain at zero before narrowing the exponent or declining
-    // non-real powers. Cedar admits 0^0 and 0^w for positive real part.
+    // non-real powers. Verin admits 0^0 and 0^w for positive real part.
     if x.is_zero() {
         if y.is_zero() {
             return Ok(Exact::Number(Gaussian::ONE));

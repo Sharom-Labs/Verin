@@ -6,8 +6,8 @@
 //! only when the ball excludes zero, so an answer is never a guess; a
 //! constant that is zero (or too close to it) stays undecided.
 
-use cedar_arithmetic::{Ball, Dyadic, Integer};
-use cedar_kernel::{
+use verin_arithmetic::{Ball, Dyadic, Integer};
+use verin_kernel::{
     BuiltinFunction, Ctx, Error, ErrorKind, Expr, FactBits, FunctionId, NodeView, PropertyValue,
     StandardDomain, Value,
 };
@@ -47,7 +47,7 @@ fn is_real(ctx: &Ctx<'_>, e: Expr) -> Result<bool, Error> {
         .contains(StandardDomain::REALS))
 }
 
-fn arithmetic(error: cedar_arithmetic::ArithmeticError) -> Error {
+fn arithmetic(error: verin_arithmetic::ArithmeticError) -> Error {
     Error::from(error)
 }
 

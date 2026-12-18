@@ -5,7 +5,7 @@
 //! so no division by `c` is needed; the remaining power of `c` is applied
 //! at the end. For `m < n` the quotient is zero and the remainder `a`.
 
-use cedar_execution::Run;
+use verin_execution::Run;
 
 use super::recursive::{Coefficients, degree, leading, power, scale, trim};
 use crate::{MultivariateIntegerPolynomial as Polynomial, PolynomialError};

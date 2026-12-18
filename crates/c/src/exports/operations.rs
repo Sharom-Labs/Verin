@@ -4,7 +4,7 @@
 
 use std::ffi::{CStr, c_char};
 
-use cedar::Value;
+use verin::Value;
 
 use crate::calls;
 use crate::context::Context;
@@ -14,7 +14,7 @@ use crate::status::{self, Status};
 
 /// Calls the declared operation `name` with `count` arguments in
 /// declaration order; options left off the end take their defaults. The
-/// result is a value, freed with `cedar_value_free`.
+/// result is a value, freed with `verin_value_free`.
 ///
 /// # Safety
 ///
@@ -22,7 +22,7 @@ use crate::status::{self, Status};
 /// NUL-terminated); `arguments` is null or valid for `count` live values;
 /// `result` is null or writable.
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn cedar_operation_call(
+pub unsafe extern "C" fn verin_operation_call(
     ctx: *const Context,
     name: *const c_char,
     name_length: usize,
@@ -50,7 +50,7 @@ pub unsafe extern "C" fn cedar_operation_call(
 
 /// How many operations are declared.
 #[unsafe(no_mangle)]
-pub extern "C" fn cedar_declared_operation_count() -> usize {
+pub extern "C" fn verin_declared_operation_count() -> usize {
     operations::all().len()
 }
 
@@ -83,7 +83,7 @@ unsafe fn static_text(text: Option<&'static CStr>, length: *mut usize) -> *const
 ///
 /// `length` is null or writable.
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn cedar_declared_operation_name(
+pub unsafe extern "C" fn verin_declared_operation_name(
     index: usize,
     length: *mut usize,
 ) -> *const c_char {
@@ -98,7 +98,7 @@ pub unsafe extern "C" fn cedar_declared_operation_name(
 ///
 /// `length` is null or writable.
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn cedar_declared_operation_result_type(
+pub unsafe extern "C" fn verin_declared_operation_result_type(
     index: usize,
     length: *mut usize,
 ) -> *const c_char {
@@ -108,7 +108,7 @@ pub unsafe extern "C" fn cedar_declared_operation_result_type(
 
 /// How many parameters operation `index` has (0 past the end).
 #[unsafe(no_mangle)]
-pub extern "C" fn cedar_declared_operation_parameter_count(index: usize) -> usize {
+pub extern "C" fn verin_declared_operation_parameter_count(index: usize) -> usize {
     operation(index).map_or(0, |operation| operation.parameters.len())
 }
 
@@ -118,7 +118,7 @@ pub extern "C" fn cedar_declared_operation_parameter_count(index: usize) -> usiz
 ///
 /// `length` is null or writable.
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn cedar_declared_operation_parameter_name(
+pub unsafe extern "C" fn verin_declared_operation_parameter_name(
     operation: usize,
     parameter: usize,
     length: *mut usize,
@@ -139,7 +139,7 @@ pub unsafe extern "C" fn cedar_declared_operation_parameter_name(
 ///
 /// `length` is null or writable.
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn cedar_declared_operation_parameter_type(
+pub unsafe extern "C" fn verin_declared_operation_parameter_type(
     operation: usize,
     parameter: usize,
     length: *mut usize,
@@ -153,15 +153,15 @@ pub unsafe extern "C" fn cedar_declared_operation_parameter_type(
     }
 }
 
-/// A parameter's default as a new value (freed with `cedar_value_free`),
-/// or null in `result` for a required parameter. `CEDAR_USAGE_ERROR` past
+/// A parameter's default as a new value (freed with `verin_value_free`),
+/// or null in `result` for a required parameter. `VERIN_USAGE_ERROR` past
 /// the end.
 ///
 /// # Safety
 ///
 /// `result` is null or writable.
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn cedar_declared_operation_parameter_default(
+pub unsafe extern "C" fn verin_declared_operation_parameter_default(
     operation: usize,
     parameter: usize,
     result: *mut *mut Value,

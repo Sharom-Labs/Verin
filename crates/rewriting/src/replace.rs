@@ -1,6 +1,6 @@
 //! `replace_matching`: applying a rule set throughout an expression.
 
-use cedar_kernel::{Ctx, Error, ErrorKind, Expr, IdMap, NodeView, OperationId, Step, Value};
+use verin_kernel::{Ctx, Error, ErrorKind, Expr, IdMap, NodeView, OperationId, Step, Value};
 
 use crate::functions::Functions;
 use crate::rule_set::{RuleSet, Signatures};

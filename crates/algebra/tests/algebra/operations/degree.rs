@@ -1,7 +1,7 @@
 //! `degree(expression, variables)`.
 
-use cedar_api::*;
-use cedar_kernel::{Ctx, Error, ErrorKind, Integer};
+use verin_api::*;
+use verin_kernel::{Ctx, Error, ErrorKind, Integer};
 
 use crate::support::*;
 

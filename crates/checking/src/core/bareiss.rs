@@ -1,8 +1,8 @@
 //! Fraction-free elimination over the Stage 3a Gaussian polynomial ring.
 //! Storage is row-major; bounds or a failed exact division decline a check.
 
-use cedar_execution::Run;
-use cedar_polynomials::PolynomialError;
+use verin_execution::Run;
+use verin_polynomials::PolynomialError;
 
 use super::identity::GaussianPolynomial as Poly;
 

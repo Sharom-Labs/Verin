@@ -5,9 +5,9 @@
 //! record it) so the `factor` checker can search for one too.
 use super::internal as polynomial_error;
 use super::irreducible::{centered, modulus};
-use cedar_kernel::{Ctx, Error, Integer};
-use cedar_number_theory::{Modulus, is_prime_u64};
-use cedar_polynomials::{IntegerPolynomial as Poly, ModularPolynomial as Mod, PolynomialError};
+use verin_kernel::{Ctx, Error, Integer};
+use verin_number_theory::{Modulus, is_prime_u64};
+use verin_polynomials::{IntegerPolynomial as Poly, ModularPolynomial as Mod, PolynomialError};
 
 fn split(ctx: &Ctx<'_>, f: &Mod) -> Result<Vec<Mod>, PolynomialError> {
     let run = ctx.run();
@@ -113,7 +113,7 @@ pub fn witness(ctx: &Ctx<'_>, f: &Poly) -> Result<(u64, Vec<Poly>), Error> {
         .map_err(polynomial_error)?
         .ok_or_else(|| {
             Error::new(
-                cedar_kernel::ErrorKind::InsufficientEvidence,
+                verin_kernel::ErrorKind::InsufficientEvidence,
                 "no square-free modular image found",
             )
         })?;

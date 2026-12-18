@@ -7,8 +7,8 @@
 //! `L^n p(z(t)) = Σ c_j (S + t D)^j L^(n-j)`, computed by Horner's rule in
 //! Gaussian-integer arithmetic (no fractions to reduce).
 
-use cedar_arithmetic::{Integer, Rational};
-use cedar_execution::Run;
+use verin_arithmetic::{Integer, Rational};
+use verin_execution::Run;
 
 use super::gaussian::Gaussian;
 use crate::{IntegerPolynomial, PolynomialError};

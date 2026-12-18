@@ -1,4 +1,4 @@
-//! Cedar's real-power theorems are not OSR's integer-power theorems.
+//! Verin's real-power theorems are not OSR's integer-power theorems.
 //! Select the exact published statement and check its premises separately.
 
 use super::{Error, T, unsupported};
@@ -13,7 +13,7 @@ macro_rules! entries {
     ($id:expr, $(($rule:literal, $theorem:literal, $before:literal, $after:literal)),* $(,)?) => {
         match $id {
             $(concat!("integration.", $rule) => Some(&Extension {
-                citation: concat!("Cedar.Rules.Rubi.", $theorem, "_real"),
+                citation: concat!("Verin.Rules.Rubi.", $theorem, "_real"),
                 before_point: $before,
                 after_point: $after,
             }),)*
@@ -115,27 +115,27 @@ pub(super) fn application(
     for param in params {
         let argument = match param {
             'X' => T.into(),
-            'P' => "(by cedar_osr_extension_guard)".into(),
+            'P' => "(by verin_osr_extension_guard)".into(),
             'F' => {
                 args.extend(functions.by_ref().map(|(f, _)| f.clone()));
                 continue;
             }
             'R' => {
                 let Some((f, proof)) = children.next() else {
-                    return Err(unsupported("missing residual in Cedar Rubi extension"));
+                    return Err(unsupported("missing residual in Verin Rubi extension"));
                 };
                 if !functions_first {
                     let _ = functions.next();
                     args.push(f.clone());
                 }
-                format!("(by cedar_osr_residual {proof} on cedar_region)")
+                format!("(by verin_osr_residual {proof} on verin_region)")
             }
             name => {
                 let Some((_, value)) = bindings
                     .iter()
                     .find(|(p, _)| p.starts_with(name) && p.len() == 1)
                 else {
-                    return Err(unsupported("missing parameter in Cedar Rubi extension"));
+                    return Err(unsupported("missing parameter in Verin Rubi extension"));
                 };
                 value.clone()
             }
@@ -143,7 +143,7 @@ pub(super) fn application(
         args.push(argument);
     }
     if children.next().is_some() {
-        return Err(unsupported("unexpected residual in Cedar Rubi extension"));
+        return Err(unsupported("unexpected residual in Verin Rubi extension"));
     }
     Ok(format!("{} {}", extension.citation, args.join(" ")))
 }

@@ -1,6 +1,6 @@
 //! `matrix`, `identity_matrix`, `zero_matrix`, `shape`, `entry`, `transpose`.
 
-use cedar_kernel::{Ctx, Error, ErrorKind, Expr, Value};
+use verin_kernel::{Ctx, Error, ErrorKind, Expr, Value};
 
 use super::{expression, invalid, matrix_argument, size};
 use crate::matrix::{build, with_guards};

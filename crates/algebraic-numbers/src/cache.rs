@@ -7,8 +7,8 @@ use std::cell::RefCell;
 use std::collections::HashMap;
 use std::rc::Rc;
 
-use cedar_kernel::{Ctx, Error};
-use cedar_polynomials::{IntegerPolynomial, RootIsolation};
+use verin_kernel::{Ctx, Error};
+use verin_polynomials::{IntegerPolynomial, RootIsolation};
 
 use crate::polynomial_error;
 

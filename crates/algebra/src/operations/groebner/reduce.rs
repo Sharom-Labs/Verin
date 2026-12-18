@@ -1,7 +1,7 @@
 //! `reduce(expression, polynomials, variables, order=, modulus=)`.
 
-use cedar_kernel::{BuiltinFunction, Ctx, Error, Expr, Integer, Value};
-use cedar_polynomials::PolynomialError;
+use verin_kernel::{BuiltinFunction, Ctx, Error, Expr, Integer, Value};
+use verin_polynomials::PolynomialError;
 
 use super::{Ideal, expressions, modulus, order, order_code};
 use crate::convert::Builder;
@@ -94,7 +94,7 @@ pub(crate) fn reduce_operation(ctx: &Ctx<'_>, arguments: &[Value]) -> Result<Val
 
 fn division_by_zero() -> Error {
     Error::new(
-        cedar_kernel::ErrorKind::Undefined { condition: None },
+        verin_kernel::ErrorKind::Undefined { condition: None },
         "reduce by a zero polynomial (modulo the modulus, if given) is undefined",
     )
 }

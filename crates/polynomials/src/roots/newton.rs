@@ -6,8 +6,8 @@
 //! root, so that root is the one. Newton's convergence is never trusted:
 //! when the check fails the caller bisects and tries again.
 
-use cedar_arithmetic::{Integer, Rational};
-use cedar_execution::Run;
+use verin_arithmetic::{Integer, Rational};
+use verin_execution::Run;
 
 use super::gaussian::Gaussian;
 use super::{ComplexBox, RealInterval};

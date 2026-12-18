@@ -1,6 +1,6 @@
 //! `resultant(a, b, variable)` and `discriminant(a, variable)`.
 
-use cedar_kernel::{Ctx, Error, ErrorKind, Expr, Rational, Value};
+use verin_kernel::{Ctx, Error, ErrorKind, Expr, Rational, Value};
 
 use super::{Reading, power};
 use crate::certificates::record;
@@ -86,7 +86,7 @@ fn finish(
     ctx: &Ctx<'_>,
     reading: &Reading,
     scale: &Rational,
-    polynomial: &cedar_polynomials::MultivariateIntegerPolynomial,
+    polynomial: &verin_polynomials::MultivariateIntegerPolynomial,
 ) -> Result<Expr, Error> {
     let result: Expr = reading.expression(ctx, scale, polynomial)?;
     with_guards(ctx, result, &reading.guards)

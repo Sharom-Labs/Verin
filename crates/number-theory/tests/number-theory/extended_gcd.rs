@@ -1,7 +1,7 @@
 //! Greatest common divisors with Bézout coefficients.
 
-use cedar_arithmetic::Integer;
-use cedar_number_theory::{extended_gcd, extended_gcd_u64, gcd_u64};
+use verin_arithmetic::Integer;
+use verin_number_theory::{extended_gcd, extended_gcd_u64, gcd_u64};
 
 use crate::support::{CASES, Generator, expired_run, integer, run};
 

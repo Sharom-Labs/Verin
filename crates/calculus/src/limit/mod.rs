@@ -26,8 +26,8 @@ pub(crate) mod heads;
 pub(crate) mod operation;
 pub(crate) mod outcome;
 
-use cedar_kernel::{BuiltinFunction, Ctx, Error, Expr, IdMap, Integer, NodeView};
-use cedar_rewriting::substitute_exact;
+use verin_kernel::{BuiltinFunction, Ctx, Error, Expr, IdMap, Integer, NodeView};
+use verin_rewriting::substitute_exact;
 
 use crate::derivative::dependence::Dependence;
 use crate::series::point::{Place, Point, Side};
@@ -82,7 +82,7 @@ pub(crate) fn compute(ctx: &Ctx<'_>, e: Expr, problem: Problem) -> Result<Answer
                 return Ok(Answer {
                     outcome: Outcome::Value(value),
                     conditions,
-                    cites: vec!["Cedar.Rules.limitContinuous"],
+                    cites: vec!["Verin.Rules.limitContinuous"],
                 });
             }
             match problem.side {
@@ -118,7 +118,7 @@ fn from_expansion(
             |(outcome, guards)| Answer {
                 outcome,
                 conditions: guards,
-                cites: vec!["Cedar.Rules.limitLeadingTerm"],
+                cites: vec!["Verin.Rules.limitLeadingTerm"],
             },
         ),
     )
@@ -148,7 +148,7 @@ fn two_sided(ctx: &Ctx<'_>, e: Expr, problem: Problem, a: Expr) -> Result<Answer
             .copied()
             .filter(|c| !left.cites.contains(c)),
     );
-    cites.push("Cedar.Rules.limitTwoSided");
+    cites.push("Verin.Rules.limitTwoSided");
     let outcome = match (&left.outcome, &right.outcome) {
         (Outcome::NoLimit(evidence), _) | (_, Outcome::NoLimit(evidence)) => {
             Outcome::NoLimit(evidence.clone())
@@ -158,9 +158,9 @@ fn two_sided(ctx: &Ctx<'_>, e: Expr, problem: Problem, a: Expr) -> Result<Answer
             if !differ(ctx, l, r)? {
                 return Err(Stop::Undecided);
             }
-            cites.push("Cedar.Rules.limitDifferentSides");
+            cites.push("Verin.Rules.limitDifferentSides");
             if !problem.real_variable {
-                cites.push("Cedar.Rules.limitComplexRestriction");
+                cites.push("Verin.Rules.limitComplexRestriction");
             }
             let left = l.infinity_or_value(ctx)?.expect("not a no-limit");
             let right = r.infinity_or_value(ctx)?.expect("not a no-limit");
@@ -182,7 +182,7 @@ fn differ(ctx: &Ctx<'_>, a: &Outcome, b: &Outcome) -> Result<bool, Stop> {
             let difference = ctx.add(*p, ctx.multiply(minus_one, *q)?)?;
             ctx.facts(difference)?
                 .bits
-                .contains(cedar_kernel::FactBits::NONZERO)
+                .contains(verin_kernel::FactBits::NONZERO)
                 || matches!(ctx.view(difference)?, NodeView::Integer(n) if n.signum() != 0)
                 || matches!(ctx.view(difference)?, NodeView::Rational(q) if q.signum() != 0)
         }
@@ -256,7 +256,7 @@ fn at_positive_infinity(
     match method.limit(f) {
         Ok(outcome) => {
             let mut cites = method.cites;
-            cites.push("Cedar.Rules.limitGruntz");
+            cites.push("Verin.Rules.limitGruntz");
             Ok(Answer {
                 outcome,
                 conditions: Vec::new(),
@@ -291,8 +291,8 @@ fn oscillation(method: &mut gruntz::Gruntz<'_, '_>, f: Expr) -> Result<Answer, S
             outcome: Outcome::NoLimit(Evidence::Oscillation { low, high }),
             conditions: Vec::new(),
             cites: vec![
-                "Cedar.Rules.limitOscillation",
-                "Cedar.Rules.limitOscillationBounds",
+                "Verin.Rules.limitOscillation",
+                "Verin.Rules.limitOscillationBounds",
             ],
         });
     }
@@ -303,7 +303,7 @@ fn oscillation(method: &mut gruntz::Gruntz<'_, '_>, f: Expr) -> Result<Answer, S
 /// powers, `exp`, `log`, and `sqrt` only: an exp-log function, continuous
 /// on a tail wherever it is real and unbounded (Hardy's field). Divergence
 /// alone does not make `sin(u)` oscillate: `sin(2π·floor(x))` is `0` on
-/// every integer step (`Cedar.Rules.limitOscillation` needs continuity).
+/// every integer step (`Verin.Rules.limitOscillation` needs continuity).
 fn exp_log(ctx: &Ctx<'_>, u: Expr) -> Result<bool, Error> {
     let mut stack = vec![u];
     while let Some(node) = stack.pop() {

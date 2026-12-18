@@ -1,7 +1,7 @@
 //! What a call did: its steps, whether the budget ran out, and the
 //! `rewrite_chain` certificate recorded while recording is on.
 
-use cedar_kernel::{
+use verin_kernel::{
     BuiltinFunction, Certificate, Ctx, Error, Expr, Integer, NodeView, RuleTheorem, Step, Value,
 };
 
@@ -35,7 +35,7 @@ pub struct Report {
 }
 
 /// Records the call's `rewrite_chain` certificate (kind and payload owned
-/// by `cedar-checking`; payload format version 1: one
+/// by `verin-checking`; payload format version 1: one
 /// `tuple(function, tuple(arguments), output, tuple(conditions),
 /// tuple(theorem indices))` per step, after `tuple(input, result, input guards, result guards)`).
 pub(crate) fn record(

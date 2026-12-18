@@ -1,12 +1,12 @@
 //! Saving, loading, and the disk cache from Python. The Python layer
-//! (`cedar/_storage.py`) finds the values, writes and reads the files, and
+//! (`verin/_storage.py`) finds the values, writes and reads the files, and
 //! builds the read-only mapping; this module converts values and calls
-//! `cedar-storage`.
+//! `verin-storage`.
 
 use std::sync::Arc;
 
-use cedar::{Ctx, Error, Integer, Value, Workspace};
-use cedar_storage::{CacheStatus, SaveOptions, SavedItem, load, process_cache, save};
+use verin::{Ctx, Error, Integer, Value, Workspace};
+use verin_storage::{CacheStatus, SaveOptions, SavedItem, load, process_cache, save};
 use pyo3::IntoPyObjectExt;
 use pyo3::exceptions::PyTypeError;
 use pyo3::prelude::*;
@@ -20,8 +20,8 @@ use crate::workspaces;
 /// A new workspace with the process's disk cache attached. Every workspace
 /// the binding creates comes from here.
 pub(crate) fn new_workspace() -> Arc<Workspace> {
-    let workspace = Arc::new(Workspace::new(cedar::registry()));
-    cedar_storage::attach_process_cache(&workspace);
+    let workspace = Arc::new(Workspace::new(verin::registry()));
+    verin_storage::attach_process_cache(&workspace);
     workspace
 }
 
@@ -72,7 +72,7 @@ impl Object {
                 .map(Object::Mapping);
         }
         Err(PyTypeError::new_err(format!(
-            "cannot save a {}; Cedar saves its own values, and lists, tuples, and dictionaries \
+            "cannot save a {}; Verin saves its own values, and lists, tuples, and dictionaries \
              of them with ints, strings, booleans, and None",
             object.get_type().name()?
         )))
@@ -241,7 +241,7 @@ pub(crate) fn use_cache(enabled: bool) {
 pub(crate) fn _cache_status(
     py: Python<'_>,
 ) -> (String, Option<String>, Option<String>, u64, u64, u64) {
-    let status = py.detach(|| process_cache().status(&cedar::registry()));
+    let status = py.detach(|| process_cache().status(&verin::registry()));
     let statistics = process_cache().statistics();
     let (state, directory, reason) = match status {
         CacheStatus::Active { directory, .. } => {

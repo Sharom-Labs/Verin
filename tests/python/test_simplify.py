@@ -4,7 +4,7 @@ from datetime import timedelta
 
 import pytest
 
-from cedar import Expression, Integer, InvalidArgument
+from verin import Expression, Integer, InvalidArgument
 
 
 @pytest.mark.parametrize("budget", [0, timedelta(0), {"work": 1000, "time": timedelta(0)}])

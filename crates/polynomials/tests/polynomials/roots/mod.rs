@@ -2,8 +2,8 @@
 //! independent Sturm and winding counts), are disjoint, and come in root
 //! order.
 
-use cedar_arithmetic::Rational;
-use cedar_polynomials::{ComplexBox, IntegerPolynomial, RealInterval, RootIsolation};
+use verin_arithmetic::Rational;
+use verin_polynomials::{ComplexBox, IntegerPolynomial, RealInterval, RootIsolation};
 
 use crate::support::{CASES, Generator, polynomial, rational, run};
 
@@ -60,7 +60,7 @@ fn disjoint(a: &ComplexBox, b: &ComplexBox) -> bool {
 
 #[test]
 fn square_root_of_two_is_isolated_and_refined() {
-    let _guard = cedar_test_support::start();
+    let _guard = verin_test_support::start();
     let p = polynomial(&[-2, 0, 1]);
     let isolation = isolate(&p);
     assert_isolation(&p, &isolation);
@@ -75,7 +75,7 @@ fn square_root_of_two_is_isolated_and_refined() {
 
 #[test]
 fn rational_roots_are_exact_or_isolated() {
-    let _guard = cedar_test_support::start();
+    let _guard = verin_test_support::start();
     // (x - 1)(x - 2)(x - 3)(2x + 1)
     let p = polynomial(&[-6, 11, -6, 1])
         .multiply(&polynomial(&[1, 2]), &run())
@@ -95,7 +95,7 @@ fn rational_roots_are_exact_or_isolated() {
 
 #[test]
 fn zero_is_an_exact_root() {
-    let _guard = cedar_test_support::start();
+    let _guard = verin_test_support::start();
     let p = polynomial(&[0, -2, 0, 1]);
     let isolation = isolate(&p);
     assert_isolation(&p, &isolation);
@@ -110,7 +110,7 @@ fn zero_is_an_exact_root() {
 
 #[test]
 fn cube_root_of_two_has_a_conjugate_pair() {
-    let _guard = cedar_test_support::start();
+    let _guard = verin_test_support::start();
     let p = polynomial(&[-2, 0, 0, 1]);
     let isolation = isolate(&p);
     assert_isolation(&p, &isolation);
@@ -122,7 +122,7 @@ fn cube_root_of_two_has_a_conjugate_pair() {
 
 #[test]
 fn equal_real_parts_order_by_imaginary_magnitude() {
-    let _guard = cedar_test_support::start();
+    let _guard = verin_test_support::start();
     // x^4 + 4x^2 + 2: roots ±i·sqrt(2 ∓ sqrt(2)), all with real part 0.
     let p = polynomial(&[2, 0, 4, 0, 1]);
     let isolation = isolate(&p);
@@ -134,7 +134,7 @@ fn equal_real_parts_order_by_imaginary_magnitude() {
 
 #[test]
 fn roots_of_unity_order_by_real_part() {
-    let _guard = cedar_test_support::start();
+    let _guard = verin_test_support::start();
     // x^4 + 1: real parts -1/√2 (first pair) and 1/√2.
     let p = polynomial(&[1, 0, 0, 0, 1]);
     let isolation = isolate(&p);
@@ -145,7 +145,7 @@ fn roots_of_unity_order_by_real_part() {
 
 #[test]
 fn refined_boxes_still_isolate() {
-    let _guard = cedar_test_support::start();
+    let _guard = verin_test_support::start();
     let p = polynomial(&[-1, -1, 0, 1]);
     let isolation = isolate(&p);
     let area = p
@@ -158,7 +158,7 @@ fn refined_boxes_still_isolate() {
 
 #[test]
 fn random_square_free_polynomials_are_isolated() {
-    let _guard = cedar_test_support::start();
+    let _guard = verin_test_support::start();
     let mut generator = Generator::new(0x0a1b_2c3d);
     let mut done = 0;
     // A third of the usual cases keeps the debug build under 1 ms.
@@ -176,7 +176,7 @@ fn random_square_free_polynomials_are_isolated() {
 
 #[test]
 fn high_precision_refinement_keeps_one_root() {
-    let _guard = cedar_test_support::start();
+    let _guard = verin_test_support::start();
     let p = polynomial(&[-1, -1, 0, 1]);
     let isolation = isolate(&p);
     let real = p.refine_real_root(&isolation.real[0], 200, &run()).unwrap();
@@ -198,13 +198,13 @@ fn high_precision_refinement_keeps_one_root() {
 }
 
 fn power_of_two(bits: u64) -> Rational {
-    Rational::from_integer(cedar_arithmetic::Integer::ONE.shift_left(bits))
+    Rational::from_integer(verin_arithmetic::Integer::ONE.shift_left(bits))
 }
 
 #[test]
 #[ignore = "slow: the exact tie test takes a degree-64 resultant (about 140 ms in debug)"]
 fn irrational_equal_real_parts_are_decided_exactly() {
-    let _guard = cedar_test_support::start();
+    let _guard = verin_test_support::start();
     // Roots ±√2 ± ⅈ and ±√2 ± ⅈ√2: pairs share the irrational real parts ±√2.
     let p = polynomial(&[144, 0, -32, 0, 25, 0, -2, 0, 1]);
     let isolation = isolate(&p);

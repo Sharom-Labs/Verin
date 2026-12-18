@@ -4,7 +4,7 @@ are tested in Rust (crates/core-functions/tests/core-functions/infinities.rs).""
 
 import pytest
 
-from cedar import (
+from verin import (
     Expression,
     ExtendedComplexes,
     ExtendedReals,

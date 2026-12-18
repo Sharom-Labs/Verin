@@ -1,7 +1,7 @@
 use std::sync::Arc;
 
-use cedar_checking::{RecordedStep, Recording, record};
-use cedar_kernel::*;
+use verin_checking::{RecordedStep, Recording, record};
+use verin_kernel::*;
 
 use crate::support::*;
 
@@ -27,7 +27,7 @@ fn construction_rules_are_recorded_with_the_theorems_they_cite() {
         assert_eq!(steps[0].function, BuiltinFunction::Power.id());
         assert_eq!(steps[0].arguments, vec![x, one]);
         assert_eq!(steps[0].output, x);
-        assert_eq!(steps[0].theorems, vec![theorem("Cedar.Rules.exponentOne")]);
+        assert_eq!(steps[0].theorems, vec![theorem("Verin.Rules.exponentOne")]);
         Ok(())
     });
 }
@@ -81,7 +81,7 @@ fn a_trace_holds_only_the_steps_that_built_the_result() {
         let (sum, _) = results?;
         let trace = constructions(&recording.trace(ctx, sum)?);
         // x * x → x^2, not y^1 → y.
-        assert_eq!(cited(&trace), vec!["Cedar.Rules.squareFactor"]);
+        assert_eq!(cited(&trace), vec!["Verin.Rules.squareFactor"]);
         assert_eq!(recording.len(), 2);
         Ok(())
     });
@@ -89,7 +89,7 @@ fn a_trace_holds_only_the_steps_that_built_the_result() {
 
 #[test]
 fn several_threads_record_into_one_recording() {
-    let test = cedar_test_support::start();
+    let test = verin_test_support::start();
     let workspace = Workspace::new(registry());
     test.track_engine_memory(workspace.engine_memory());
     let recording = Arc::new(Recording::new());
@@ -102,7 +102,7 @@ fn several_threads_record_into_one_recording() {
             let (workspace, recording, settings) =
                 (&workspace, recording.clone(), settings.clone());
             scope.spawn(move || {
-                let run = cedar_execution::Run::unlimited();
+                let run = verin_execution::Run::unlimited();
                 workspace.run(settings, &run, |ctx| {
                     ctx.with_recorder(recording, |ctx| {
                         let s = symbol(ctx, name);

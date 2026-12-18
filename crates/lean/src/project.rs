@@ -1,4 +1,4 @@
-//! The Lean project claims are checked in: a Lean project with Cedar's Lean
+//! The Lean project claims are checked in: a Lean project with Verin's Lean
 //! library and Mathlib built (this repository's `lean/`, after
 //! `lake build`). Found once through `lake env`, then Lean runs directly.
 //!
@@ -16,10 +16,10 @@ use crate::LeanError;
 use crate::hash::{Hasher, hex};
 
 /// Names the Lean project to check claims in (proposed name).
-pub const PROJECT_VARIABLE: &str = "CEDAR_LEAN_PROJECT";
+pub const PROJECT_VARIABLE: &str = "VERIN_LEAN_PROJECT";
 
 /// The local OSR fork used by the optional Rubi proof project.
-pub const OSR_VARIABLE: &str = "CEDAR_OSR_LEAN";
+pub const OSR_VARIABLE: &str = "VERIN_OSR_LEAN";
 
 /// A built Lean project, ready to check files in.
 #[derive(Clone, Debug)]
@@ -33,13 +33,13 @@ pub struct LeanProject {
     /// Identifies everything a verdict depends on besides the claim: the
     /// Lean commit, the package versions (`lake-manifest.json`), the Lake
     /// configuration, and the source of the project's own library
-    /// (`Cedar.lean` and everything below `Cedar/`), whose build is current.
+    /// (`Verin.lean` and everything below `Verin/`), whose build is current.
     pub(crate) identity: String,
     pub(crate) osr_replay: bool,
 }
 
 impl LeanProject {
-    /// The project named by `CEDAR_LEAN_PROJECT`, or `None` when it is not
+    /// The project named by `VERIN_LEAN_PROJECT`, or `None` when it is not
     /// set. An error when it is set but unusable.
     pub fn from_environment() -> Result<Option<LeanProject>, LeanError> {
         match std::env::var_os(PROJECT_VARIABLE) {
@@ -56,7 +56,7 @@ impl LeanProject {
     pub fn at(root: &Path) -> Result<LeanProject, LeanError> {
         if !root.join("lakefile.lean").is_file() && !root.join("lakefile.toml").is_file() {
             return Err(LeanError(format!(
-                "{} is not a Lean project (no lakefile); set {PROJECT_VARIABLE} to Cedar's `lean/` folder after `lake build`",
+                "{} is not a Lean project (no lakefile); set {PROJECT_VARIABLE} to Verin's `lean/` folder after `lake build`",
                 root.display()
             )));
         }
@@ -76,7 +76,7 @@ impl LeanProject {
             None => source_hash(root),
         };
         let stamp = (root.to_path_buf(), sources.clone(), build_stamp(root));
-        // The freshness check (about 3 s on Cedar's project, mostly Lake
+        // The freshness check (about 3 s on Verin's project, mostly Lake
         // reading Mathlib's traces) runs beside `lake env` (about 1.5 s),
         // once per process for the same sources and build outputs.
         let freshness = if CURRENT.lock().is_ok_and(|current| current.contains(&stamp)) {
@@ -219,7 +219,7 @@ fn cannot_run_lake(error: std::io::Error) -> LeanError {
 }
 
 /// The project's inputs besides the Lean commit: toolchain, package
-/// versions, Lake configuration, and every source of Cedar's library.
+/// versions, Lake configuration, and every source of Verin's library.
 fn source_hash(root: &Path) -> String {
     let mut hasher = Hasher::new();
     for file in [
@@ -227,7 +227,7 @@ fn source_hash(root: &Path) -> String {
         "lake-manifest.json",
         "lakefile.lean",
         "lakefile.toml",
-        "Cedar.lean",
+        "Verin.lean",
     ] {
         // Absent and empty differ: a configuration file may be either.
         match std::fs::read(root.join(file)) {
@@ -239,8 +239,8 @@ fn source_hash(root: &Path) -> String {
         }
     }
     let mut sources = Vec::new();
-    collect_sources(&root.join("Cedar"), &mut sources);
-    collect_sources(&root.join("CedarOSR"), &mut sources);
+    collect_sources(&root.join("Verin"), &mut sources);
+    collect_sources(&root.join("VerinOSR"), &mut sources);
     sources.sort();
     for source in &sources {
         let relative = source.strip_prefix(root).unwrap_or(source);

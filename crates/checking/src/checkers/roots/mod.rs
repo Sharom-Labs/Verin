@@ -9,9 +9,9 @@
 //! `numerically_checked` (the boxes are guaranteed, but a value inside an
 //! isolating box is shown equal to the root only up to the box's width).
 
-use cedar_arithmetic::{Integer, Rational};
-use cedar_kernel::{Ctx, Error, ErrorKind, EvidenceLevel, Expr, IdMap, Value};
-use cedar_polynomials::{ComplexBox as RationalBox, IntegerPolynomial};
+use verin_arithmetic::{Integer, Rational};
+use verin_kernel::{Ctx, Error, ErrorKind, EvidenceLevel, Expr, IdMap, Value};
+use verin_polynomials::{ComplexBox as RationalBox, IntegerPolynomial};
 
 use super::Checks;
 use super::evaluate::{Evaluation, Evaluator};
@@ -80,7 +80,7 @@ pub(crate) fn check_roots(
     let run = ctx.run();
     let square_free = match read.square_free_part(run) {
         Ok(polynomial) => polynomial,
-        Err(cedar_polynomials::PolynomialError::Interrupted(interrupt)) => {
+        Err(verin_polynomials::PolynomialError::Interrupted(interrupt)) => {
             return Err(interrupt.into());
         }
         Err(_) => return Ok(EvidenceLevel::Unsupported),
@@ -171,9 +171,9 @@ pub(super) fn located(
     Ok(None)
 }
 
-pub(super) fn internal(error: cedar_polynomials::PolynomialError) -> Error {
+pub(super) fn internal(error: verin_polynomials::PolynomialError) -> Error {
     match error {
-        cedar_polynomials::PolynomialError::Interrupted(i) => i.into(),
+        verin_polynomials::PolynomialError::Interrupted(i) => i.into(),
         other => Error::new(ErrorKind::Internal, other.to_string()),
     }
 }
@@ -181,7 +181,7 @@ pub(super) fn internal(error: cedar_polynomials::PolynomialError) -> Error {
 fn widen(
     area: &RationalBox,
     precision: u64,
-    run: &cedar_execution::Run,
+    run: &verin_execution::Run,
 ) -> Result<RationalBox, Error> {
     let epsilon = Rational::new(Integer::ONE, Integer::ONE.shift_left(precision), run)?;
     Ok(RationalBox {

@@ -12,7 +12,7 @@ mod resolve;
 mod source;
 mod token;
 
-use cedar_kernel::{Ctx, Error, ErrorKind, Expr, RegistrationError, RegistryBuilder, Value};
+use verin_kernel::{Ctx, Error, ErrorKind, Expr, RegistrationError, RegistryBuilder, Value};
 
 pub use characters::{CHARACTERS, Character, Meaning, Operator, character};
 

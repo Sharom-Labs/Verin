@@ -1,6 +1,6 @@
 //! The `simplify` operation: arguments, the engine, and recording.
 
-use cedar_kernel::{Ctx, Error, Value};
+use verin_kernel::{Ctx, Error, Value};
 
 use crate::engine::simplify_impl;
 use crate::invalid;
@@ -33,7 +33,7 @@ pub(crate) fn deterministic(_: &Ctx<'_>, arguments: &[Value]) -> bool {
 /// of this call, not a mathematical property of its result.
 pub(crate) fn report_operation(ctx: &Ctx<'_>, arguments: &[Value]) -> Result<Value, Error> {
     use crate::measure::Measure;
-    use cedar_kernel::{ErrorKind, EvidenceLevel as E, Report, ReportEvidence, ReportStep};
+    use verin_kernel::{ErrorKind, EvidenceLevel as E, Report, ReportEvidence, ReportStep};
 
     let started = ctx.run().clock().elapsed();
     let [Value::Expr(expression), rest @ ..] = arguments else {
@@ -56,7 +56,7 @@ pub(crate) fn report_operation(ctx: &Ctx<'_>, arguments: &[Value]) -> Result<Val
     let minimum = match minimum {
         Value::Nothing => None,
         Value::Text(choice) => Some(match choice.as_str() {
-            "proved" | "checked" => E::CedarProved,
+            "proved" | "checked" => E::VerinProved,
             "inconclusive" => E::Inconclusive,
             "unsupported" => E::Unsupported,
             _ => {
@@ -99,7 +99,7 @@ pub(crate) fn report_operation(ctx: &Ctx<'_>, arguments: &[Value]) -> Result<Val
             ));
         }
         let (name, method) = match level {
-            E::CedarProved | E::LeanCertified => ("proved", "exact"),
+            E::VerinProved | E::LeanCertified => ("proved", "exact"),
             E::NumericallyChecked => ("inconclusive", "sampled"),
             E::Inconclusive => ("inconclusive", "inconclusive"),
             E::Unsupported | E::Failed => ("unsupported", "unsupported"),

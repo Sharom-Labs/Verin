@@ -1,5 +1,5 @@
 //! SymPy's benchmark suite: `slow_benchmarks/matrices.py`, the operations
-//! Cedar's linear algebra runs (determinants, characteristic polynomials,
+//! Verin's linear algebra runs (determinants, characteristic polynomials,
 //! row reduction, rank, null spaces, inverses, and linear solves) on the
 //! suite's matrices at their sizes: `A`, `B`, `C`, `D` are the leading
 //! `6 × 6` blocks of the suite's `8 × 8` matrices, `AD` to `DD` its `4 × 4`
@@ -8,7 +8,7 @@
 //! The matrices are built in setup, as the original builds them at import
 //! time; only the operation is measured.
 
-use cedar::*;
+use verin::*;
 
 use super::{integer, symbol, text};
 use crate::session::Session;

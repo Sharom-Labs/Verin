@@ -1,7 +1,7 @@
 //! Bounded intermediate moves of the Fu strategy. Growing forms are only
 //! intermediates: the outer cost still decides whether to accept a result.
 
-use cedar_kernel::{BuiltinFunction as B, Ctx, Error, Expr, FactBits, NodeView, Value};
+use verin_kernel::{BuiltinFunction as B, Ctx, Error, Expr, FactBits, NodeView, Value};
 
 use super::{Tools, trig};
 use crate::rewrite::{

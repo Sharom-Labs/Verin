@@ -1,8 +1,8 @@
-//! The real fragment shared by Cedar expressions and OSR's interpretation.
+//! The real fragment shared by Verin expressions and OSR's interpretation.
 //! Every partial operation adds its domain predicate; no junk value becomes
 //! a valid solution by using Lean's total functions at a pole.
 
-use cedar_kernel::{
+use verin_kernel::{
     BuiltinFunction as B, Ctx, Error, Expr, FactBits, IdMap, NodeView, StandardDomain,
 };
 
@@ -58,7 +58,7 @@ impl<'c, 'w> Real<'c, 'w> {
                 if let Some(name) = self.names.get(&e) {
                     name.clone()
                 } else {
-                    let name = format!("cedar_param{}", self.parameters.len());
+                    let name = format!("verin_param{}", self.parameters.len());
                     self.parameters.push(e);
                     self.names.insert(e, name.clone());
                     name

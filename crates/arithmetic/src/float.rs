@@ -2,7 +2,7 @@
 
 use std::cmp::Ordering;
 
-use cedar_execution::Run;
+use verin_execution::Run;
 
 use crate::{ArithmeticError, Dyadic, Integer, Rational, Rounding};
 
@@ -16,7 +16,7 @@ type Rounded = Result<(Float, Ordering), ArithmeticError>;
 /// direction, and returns the exact result rounded once, with how it
 /// compares with the exact result (`Equal` when exact; MPFR's ternary
 /// value). There are no infinities, NaNs, or signed zeros: infinities are
-/// not numbers in Cedar, and undefined operations are errors.
+/// not numbers in Verin, and undefined operations are errors.
 #[derive(Clone, Debug)]
 pub struct Float {
     value: Dyadic,

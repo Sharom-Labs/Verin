@@ -5,7 +5,7 @@ mod rounded;
 
 use std::cmp::Ordering;
 
-use cedar_arithmetic::{ArithmeticError, Dyadic, Integer, Rational};
+use verin_arithmetic::{ArithmeticError, Dyadic, Integer, Rational};
 
 use crate::reference::power_of_two;
 use crate::support::{CASES, Generator, integer, rational, run};

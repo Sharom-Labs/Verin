@@ -2,8 +2,8 @@
 //! coefficient in the engine's order: what a gcd's normalization is
 //! checked with (R2 in docs/design/checker-extraction.md).
 
-use cedar_arithmetic::Integer;
-use cedar_kernel::{Ctx, Error, Expr};
+use verin_arithmetic::Integer;
+use verin_kernel::{Ctx, Error, Expr};
 
 use super::super::gaussian::Gaussian;
 use super::arithmetic::Polynomial;

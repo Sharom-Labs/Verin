@@ -1,5 +1,5 @@
-use cedar_osr::Domain;
-use cedar_osr::data;
+use verin_osr::Domain;
+use verin_osr::data;
 
 #[test]
 #[ignore = "slow: reads the 3 MB pinned rule file (about 30 ms in debug builds)"]
@@ -27,7 +27,7 @@ fn the_pinned_integration_rules_read_and_match_their_header() {
             .all(|r| r.is_certified(Domain::Real) || r.is_certified(Domain::Complex))
     );
     assert_eq!(rules.profiles["default"].len(), rules.rules.len());
-    assert_eq!(header["osr_format"], cedar_osr::format::SUPPORTED_FORMAT);
+    assert_eq!(header["osr_format"], verin_osr::format::SUPPORTED_FORMAT);
 }
 
 #[test]

@@ -1,7 +1,7 @@
 //! Content and primitive part, gcd, and square-free decomposition.
 
-use cedar_arithmetic::Rational;
-use cedar_polynomials::{IntegerPolynomial, RationalPolynomial};
+use verin_arithmetic::Rational;
+use verin_polynomials::{IntegerPolynomial, RationalPolynomial};
 
 use crate::support::{CASES, Generator, polynomial, rational, rational_polynomial, run};
 
@@ -24,7 +24,7 @@ fn content_and_primitive_part() {
             assert!(content.signum() > 0);
             assert_eq!(
                 primitive.content(&run).unwrap(),
-                cedar_arithmetic::Integer::ONE
+                verin_arithmetic::Integer::ONE
             );
         }
     }

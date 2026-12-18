@@ -1,6 +1,6 @@
 //! One logarithm term `Σ (α | q(α) = 0) α log(s(α, x))` as an expression.
 
-use cedar_kernel::{BuiltinFunction, Error, ErrorKind, Expr, Integer, Rational};
+use verin_kernel::{BuiltinFunction, Error, ErrorKind, Expr, Integer, Rational};
 
 use super::arctangent;
 use super::{Builder, Expressible, polynomial};
@@ -214,8 +214,8 @@ fn arctangents_in_extension<K: Expressible>(
 
 fn rational_of(builder: &Builder<'_, '_>, e: Expr) -> Result<Option<Rational>, Error> {
     Ok(match builder.ctx.view(e)? {
-        cedar_kernel::NodeView::Integer(value) => Some(Rational::from_integer(value.clone())),
-        cedar_kernel::NodeView::Rational(value) => Some(value.clone()),
+        verin_kernel::NodeView::Integer(value) => Some(Rational::from_integer(value.clone())),
+        verin_kernel::NodeView::Rational(value) => Some(value.clone()),
         _ => None,
     })
 }
@@ -256,7 +256,7 @@ fn higher<K: Expressible>(
     let lambda = ctx.lambda(1, builder.polynomial_at(&body, slot)?)?;
     let degree = q.len() - 1;
     let real_count = if builder.real {
-        let (_, p) = cedar_polynomials::RationalPolynomial::new(q)
+        let (_, p) = verin_polynomials::RationalPolynomial::new(q)
             .content_and_primitive_part(ctx.run())
             .map_err(crate::polynomial_error)?;
         p.real_root_count(None, None, ctx.run())

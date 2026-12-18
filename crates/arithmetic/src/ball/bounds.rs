@@ -2,7 +2,7 @@
 
 use std::cmp::Ordering;
 
-use cedar_execution::Run;
+use verin_execution::Run;
 
 use super::RADIUS_PRECISION;
 use crate::{ArithmeticError, Dyadic, Rounding};

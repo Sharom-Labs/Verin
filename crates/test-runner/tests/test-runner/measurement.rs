@@ -1,5 +1,5 @@
-use cedar_test_runner::measurement::{GuardRecord, Metric, Metrics, TestKey, Tier};
-use cedar_test_support::{Measurement, start};
+use verin_test_runner::measurement::{GuardRecord, Metric, Metrics, TestKey, Tier};
+use verin_test_support::{Measurement, start};
 
 #[test]
 fn ignore_reasons_choose_the_tier() {
@@ -18,8 +18,8 @@ fn ignore_reasons_choose_the_tier() {
 fn keys_name_package_target_and_test() {
     let _test = start();
     assert_eq!(
-        TestKey::new("cedar-kernel", "kernel", "guards::a").id(),
-        "cedar-kernel/kernel::guards::a"
+        TestKey::new("verin-kernel", "kernel", "guards::a").id(),
+        "verin-kernel/kernel::guards::a"
     );
 }
 

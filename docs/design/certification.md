@@ -10,11 +10,11 @@ operation lands with its Lean certificate whenever one is possible.
 | Level | Meaning | Whom you trust |
 |---|---|---|
 | `lean_certified` | Lean's kernel accepted the proof | Lean's kernel only |
-| `cedar_proved` | Cedar's independent exact checker confirmed it for all values | Cedar |
-| `numerically_checked` | confirmed at sample points with guaranteed error bounds | Cedar; probabilistic |
+| `verin_proved` | Verin's independent exact checker confirmed it for all values | Verin |
+| `numerically_checked` | confirmed at sample points with guaranteed error bounds | Verin; probabilistic |
 | `inconclusive`, `unsupported`, `failed` | as named | |
 
-`cedar_proved` is renamed with the project before any release.
+`verin_proved` is renamed with the project before any release.
 
 ## Checkers
 
@@ -30,11 +30,11 @@ evaluation, and the level is `numerically_checked`.
 - `settings(minimum_evidence=...)` raises `InsufficientEvidence` (carrying the
   result and its evidence) when the level isn't reached.
 - `ClaimRefuted` is raised whenever a checker proves an answer wrong. It is an
-  internal error: a bug in Cedar.
+  internal error: a bug in Verin.
 
 ### As built: sample-point checkers (2026-12-17)
 
-`cedar-checking` checks a claim (`left = right`, possibly under guards or
+`verin-checking` checks a claim (`left = right`, possibly under guards or
 `implies(given, ...)`) or a recorded construction step at deterministic
 sample points: small complex rationals drawn from each symbol's domain and
 sign facts (sometimes beyond `2π`, two in three complex values off the real
@@ -67,15 +67,15 @@ line), seeded by the claim's content.
 
 | Claim | Level |
 |---|---|
-| Structurally trivial (`e = e`) | `cedar_proved` |
-| No symbols or declared functions, decided by the exact property core | `cedar_proved` |
-| No symbols, decided only by boxes | `numerically_checked`, never `cedar_proved` |
+| Structurally trivial (`e = e`) | `verin_proved` |
+| No symbols or declared functions, decided by the exact property core | `verin_proved` |
+| No symbols, decided only by boxes | `numerically_checked`, never `verin_proved` |
 | At least 4 agreeing points (exact or boxes; up to 8 are tried) | `numerically_checked` |
 | Fewer | `inconclusive` |
 | Any failing point | `ClaimRefuted` (for `replace_matching`, whose user rules need not be true: `inconclusive`) |
 
 For the closed evaluation path of `simplify`, `assume`, `replace_matching`,
-claims and steps, only the extracted `eval_property` can grant `cedar_proved`.
+claims and steps, only the extracted `eval_property` can grant `verin_proved`.
 Lean proves its positive decisions for normalized literal tables and arbitrary
 partial atoms. The adapter is trusted to read the right handles, builtin
 operations, guards, branches and literals. A root proposal must pass an exact
@@ -89,7 +89,7 @@ seed for sine and cosine at zero is proved; the leading-term and jet algorithms
 are not. See [Stage 2b](checker-extraction.md#stage-2b-as-built-exact-evaluation-of-closed-claims)
 for the exact contracts and remaining trust. This is not per-claim Lean replay.
 
-For numbers-only matrices, `cedar_proved` uses the extracted exact entry
+For numbers-only matrices, `verin_proved` uses the extracted exact entry
 and guard evaluator and the proved matrix core. Inverse and negative powers
 are checked by multiplication back to the identity. Linear solve certifies
 a solution, not uniqueness. Gauss–Jordan certifies the reduced form, pivots,
@@ -108,16 +108,16 @@ Enclosure calls cost about 5 to 25 µs in test builds (they were about
 0.5 ms); box tests within the 1 ms budget are in the regular tier, the rest
 (1 to 2 ms, mostly the checker's own box evaluation) in the slow tier.
 
-### The library's axiom policy (`Cedar/Audit.lean`)
+### The library's axiom policy (`Verin/Audit.lean`)
 
 `lake build` in `lean/` runs the audit, which collects the axioms of every
-theorem in Cedar's Lean library transitively (as `#print axioms` does) and
+theorem in Verin's Lean library transitively (as `#print axioms` does) and
 allows:
 
 - everywhere: `propext`, `Classical.choice`, and `Quot.sound`;
-- for theorems in the `Cedar.Verified` modules and the extracted elementary model:
+- for theorems in the `Verin.Verified` modules and the extracted elementary model:
   also the arithmetic model's execution externals,
-  `cedar_execution.run.Run`, `Run.check`, and `core.time.Duration` (the
+  `verin_execution.run.Run`, `Run.check`, and `core.time.Duration` (the
   extracted definitions mention the interrupt check even on paths that never
   call it);
 - for theorems generated in the extracted arithmetic and polynomial models:
@@ -125,15 +125,15 @@ allows:
   functions it does not translate (`Display::fmt`, `Hash::hash` instances,
   `MaybeUninit`, `Duration`, `Run`, `Run.check`).
 
-No other axiom may be declared anywhere in `Cedar`, and those externals only
-in `Cedar.Extracted.Arithmetic.Model`. Each must have an inhabited shape (a
+No other axiom may be declared anywhere in `Verin`, and those externals only
+in `Verin.Extracted.Arithmetic.Model`. Each must have an inhabited shape (a
 type, or a function into Aeneas's `Result`), so they cannot prove `False`.
 The claims Lean checks at run time, below, get only the first three.
 
 ### Extracted root and algebraic-value checks
 
 The [Stage 6 checker](checker-extraction.md#stage-6-as-built-real-isolation-and-algebraic-values)
-can give `cedar_proved` without running Lean for complete real isolation,
+can give `verin_proved` without running Lean for complete real isolation,
 quotient-certified conversions with a common real singleton, and minimal
 polynomials with a proved irreducibility verdict. Complex rectangles still
 need the separate replay below. A successful tower reduction alone does
@@ -143,7 +143,7 @@ not prove minimality, nor do overlapping enclosures prove equality.
 
 Results of these kinds now reach `lean_certified`: Lean checks a theorem
 stating the result's own claim, generated from its certificate
-(`cedar_checking::lean`), run by `cedar-lean`.
+(`verin_checking::lean`), run by `verin-lean`.
 
 | Certificate | Operations | Lean statement | Proof |
 |---|---|---|---|
@@ -160,7 +160,7 @@ stating the result's own claim, generated from its certificate
 | `solution_set` | `solve` | substitution, including definedness, under exhaustive disjoint cases; completeness (`∀ x, equation x → x = r₁ ∨ …`) where Lean can prove it | β reduction, `ring1`, `field_simp`, `grind`; `linear_combination` for completeness |
 
 - **Exact, no junk values.** Each side's definedness is spelled out: every
-  power `b^a` needs `Cedar.Rules.PowerDefined b a` (for a number `a < 0`:
+  power `b^a` needs `Verin.Rules.PowerDefined b a` (for a number `a < 0`:
   `b ≠ 0`), `log x` needs `x ≠ 0`, `tan x` needs `cos x ≠ 0`, and
   every guard holds. Lean's totalized values at poles never decide a claim.
   Powers are Mathlib's principal `cpow`; the proof rewrites integer
@@ -172,9 +172,9 @@ stating the result's own claim, generated from its certificate
 - **Only for the whole claim (2026-12-17):** Lean's acceptance raises a
   certificate to `lean_certified` only when the theorem implies the whole
   claim. A theorem stated from the payload exists only when the claim is
-  the statement the payload proves (the same binding Cedar's checker
+  the statement the payload proves (the same binding Verin's checker
   requires): an `expansion` claiming `x = x + 1` with the payload
-  `[x(x+1), x²+x]` has no theorem. A certificate Cedar's checker failed is
+  `[x(x+1), x²+x]` has no theorem. A certificate Verin's checker failed is
   never raised. A theorem that proves only part of the claim (a solution
   set without completeness) raises nothing.
 - **Never claimed unless Lean said so:** `lean_certified` only when Lean
@@ -187,7 +187,7 @@ stating the result's own claim, generated from its certificate
   are refused before Lean if they contain `sorry`, `axiom`, `native_decide`,
   options, commands (`#`), anything that prints, or any declaration but the
   one theorem; symbol names that are not
-  plain identifiers (or are keywords) become `cedar_symbol_N`.
+  plain identifiers (or are keywords) become `verin_symbol_N`.
 - **Batches:** all claims of one call go in one file and one Lean process
   (Lean and Mathlib load in seconds; a claim checks in milliseconds). If
   some fail, the others are checked again alone, so a failing neighbour
@@ -195,20 +195,20 @@ stating the result's own claim, generated from its certificate
 - **Cache:** verdicts in `lean-verdicts-v1/` under the disk cache's folder,
   keyed by the theorem's full text and the Lean project's identity (Lean
   commit, `lean-toolchain`, `lake-manifest.json`, the lakefile, and the
-  project's Cedar sources: `Cedar.lean` and everything under `Cedar/`); the
+  project's Verin sources: `Verin.lean` and everything under `Verin/`); the
   entry holds the text, and a hit must match it. Only final verdicts are
   stored. The Aeneas Lean library is pinned to one commit in
   `lean/lakefile.lean` and `lake-manifest.json`, so it is part of the
   identity; extraction refuses to run unless the Charon and Aeneas on PATH
   are built from that commit and the Charon commit it names
   (`just/toolchain.py`).
-- **Freshness cost:** the up-to-date check takes about 3 s on Cedar's
+- **Freshness cost:** the up-to-date check takes about 3 s on Verin's
   project (mostly Lake reading Mathlib's traces); it runs beside `lake env`
   (about 1.5 s), and once per process while the sources and the build's
   traces are unchanged.
 - **When:** `Recording::certify` runs Lean only when the settings'
   `minimum_evidence` is `lean_certified`; otherwise nothing changes (one
-  comparison). The Lean project is named by `CEDAR_LEAN_PROJECT` (proposed);
+  comparison). The Lean project is named by `VERIN_LEAN_PROJECT` (proposed);
   without it, `InsufficientEvidence` with the instructions. The Rust entry
   point for many certificates at once is `lean_certify`
   (`lean_certify_with` takes the Lean check as a function).
@@ -216,16 +216,16 @@ stating the result's own claim, generated from its certificate
   cold (13 s when Mathlib's files are not in the OS cache), almost all of
   it Lean and Mathlib loading; ten more in one run, 3.0 s (about 0.1 s per
   claim beyond startup); a repeat from the cache, 0.4 to 0.6 ms per claim,
-  Cedar's own check included. With replay off, `just bench --compare`
+  Verin's own check included. With replay off, `just bench --compare`
   against main shows no change (geometric mean 1.004, the flagged items
   "same" when rerun).
 
 #### Algebraic replay and its limits
 
-`crates/checking/src/lean/` emits the data; `lean/Cedar/Replay/` supplies
+`crates/checking/src/lean/` emits the data; `lean/Verin/Replay/` supplies
 proofs used by the generated theorem. These are not extra trusted checks.
 The same runner and axiom policy apply. The theorems for `gcd`, Gröbner bases,
-rational limits and root isolation state the inputs as Cedar's polynomial
+rational limits and root isolation state the inputs as Verin's polynomial
 reading normalizes them, not as the claimed expressions. The core reading
 rules and constant-radical reduction are extracted and proved in
 [Stage 3b](checker-extraction.md#stage-3b-as-built-strict-polynomial-reading),
@@ -285,7 +285,7 @@ the original evidence.
   cases, whose listed solutions are distinct rationals that split it
   (`p = c ∏ (x − rᵢ)^mᵢ`; the proof turns `p(x) = 0` into
   `(∏ (x − rᵢ))^M = 0`). Anywhere else Lean proves only the substitution,
-  and the level stays what Cedar's checker reached: `cedar_proved` at
+  and the level stays what Verin's checker reached: `verin_proved` at
   most. The [extracted solutions checker](checker-extraction.md#solutions-checkerssolutionsrs-extracted)
   requires set equality too: a Bézout-witnessed square-free count, exact
   distinctness and defined zero residuals for a finite univariate answer.
@@ -314,7 +314,7 @@ Other gaps:
   squares, kernel vectors, linear solutions. Lean checks them with standard
   tactics (`ring`, `linear_combination`, `norm_num`, `nlinarith`).
 - **Rewriting:** every built-in rule (construction, simplification, `.assume`
-  rewrites, Rubi) has a Lean theorem in Cedar's Lean library, proved against
+  rewrites, Rubi) has a Lean theorem in Verin's Lean library, proved against
   Mathlib and checked in tests. A certificate for a rewrite chain cites those
   theorems. Rules without a proof are allowed, but results that use them can't
   reach `lean_certified`, and the unproved rules form a tracked to-do list.
@@ -356,22 +356,22 @@ Other gaps:
 
 Real `method="rubi"` certificates that replay against OSR use the separate
 [`lean-osr/`](../../lean-osr/README.md) project. This is opt-in: installing
-Cedar or building its regular Lean library does not fetch the fork. A
+Verin or building its regular Lean library does not fetch the fork. A
 citation is not a proof of the answer, and proof of a narrower region
 never upgrades a whole antiderivative certificate.
 
 ## The bridge works both ways
 
-- **Cedar to Lean:** certificates are structured data, consumed both by
+- **Verin to Lean:** certificates are structured data, consumed both by
   generated standalone Lean files and by Lean tactics.
-- **Lean to Cedar (revised 2026-12-17):** through Angreal, a separate Lean
+- **Lean to Verin (revised 2026-12-17):** through Angreal, a separate Lean
   package in its own repository (Angreal) that connects Lean to any
   untrusted oracle. Its tactics read a goal, ask an oracle out of process (a
-  persistent local Cedar process over standard input and output, or a web
+  persistent local Verin process over standard input and output, or a web
   server, which is opt-in), and turn the certificate into a proof that Lean's
   kernel checks; the certificate is written into the source, so finished
   proofs need no oracle. In-process linking through Lean's FFI is only a later
-  fast path. Cedar's Lean library depends on Angreal, never the reverse. A
+  fast path. Verin's Lean library depends on Angreal, never the reverse. A
   local replacement for `polyrith` is the first tactic. Earlier design (in
   process, no subprocess) dropped because a crash in linked code takes down
   the editor and a process boundary is what other systems can use.

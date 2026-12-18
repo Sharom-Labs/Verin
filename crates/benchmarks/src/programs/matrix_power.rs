@@ -4,7 +4,7 @@
 //! matrices). Matrices are built in setup, as the originals build them at
 //! import time.
 
-use cedar::*;
+use verin::*;
 
 use super::linear_algebra::{parsed, rows_of, six};
 use super::{integer, symbol, text};

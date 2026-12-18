@@ -2,7 +2,7 @@
 //! modular algorithms (heuristic gcd, then Brown's dense modular gcd;
 //! one variable goes to the dense univariate algorithm).
 
-use cedar_kernel::{Ctx, Error};
+use verin_kernel::{Ctx, Error};
 
 use super::IntegerPolynomial;
 use crate::error::from_polynomial;

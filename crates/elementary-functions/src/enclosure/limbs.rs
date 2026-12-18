@@ -9,7 +9,7 @@
 //! refused with `NotDetermined` instead of losing its high bits, so a wrong
 //! size can cost precision but never soundness.
 
-use cedar_arithmetic::{ArithmeticError, Integer};
+use verin_arithmetic::{ArithmeticError, Integer};
 
 use super::fixed::Result;
 

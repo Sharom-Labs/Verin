@@ -1,4 +1,4 @@
-use cedar_declarations::Area;
+use verin_declarations::Area;
 
 #[test]
 fn every_area_is_listed_once() {
@@ -13,7 +13,7 @@ fn every_area_is_listed_once() {
 fn names_follow_the_crate_names() {
     assert_eq!(
         Area::ElementaryFunctions.crate_name(),
-        "cedar-elementary-functions"
+        "verin-elementary-functions"
     );
     assert_eq!(
         Area::ElementaryFunctions.module_name(),

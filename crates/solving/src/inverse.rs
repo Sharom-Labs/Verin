@@ -7,7 +7,7 @@
 //! fresh integer symbol `n`. A kernel without a complete inverse here, or
 //! an inner answer that is not one finite set, stays unsolved.
 
-use cedar_kernel::{
+use verin_kernel::{
     BuiltinFunction, Ctx, Error, Expr, NodeView, StandardDomain, SymbolOptions, Truth,
 };
 
@@ -34,7 +34,7 @@ pub(crate) fn solve(
     let (kernel, in_stand_in) = match kernels.as_slice() {
         [kernel] => (
             *kernel,
-            cedar_rewriting::substitute_exact(ctx, form, &[(*kernel, stand_in)])?,
+            verin_rewriting::substitute_exact(ctx, form, &[(*kernel, stand_in)])?,
         ),
         _ => match common_exponential(ctx, form, &kernels, stand_in)? {
             Some(found) => found,
@@ -114,7 +114,7 @@ fn common_exponential(
         let ratio = build::operation(
             ctx,
             "cancel",
-            &[cedar_kernel::Value::Expr(build::divide(
+            &[verin_kernel::Value::Expr(build::divide(
                 ctx, argument, first,
             )?)],
         )?;
@@ -159,7 +159,7 @@ fn common_exponential(
         lowest = lowest.min(power);
         replacements.push((kernel, ctx.power(stand_in, build::integer(ctx, power)?)?));
     }
-    let mut in_stand_in = cedar_rewriting::substitute_exact(ctx, form, &replacements)?;
+    let mut in_stand_in = verin_rewriting::substitute_exact(ctx, form, &replacements)?;
     if lowest < 0 {
         let lift = ctx.power(stand_in, build::integer(ctx, -lowest)?)?;
         in_stand_in = build::expand(ctx, build::multiply(ctx, &[in_stand_in, lift])?)?;

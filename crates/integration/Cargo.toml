@@ -1,5 +1,5 @@
 [package]
-name = "cedar-integration"
+name = "verin-integration"
 version.workspace = true
 edition.workspace = true
 license.workspace = true
@@ -10,27 +10,27 @@ publish = false
 test = false
 
 [dependencies]
-cedar-kernel.workspace = true
-cedar-polynomials.workspace = true
-cedar-rewriting.workspace = true
-cedar-osr.workspace = true
+verin-kernel.workspace = true
+verin-polynomials.workspace = true
+verin-rewriting.workspace = true
+verin-osr.workspace = true
 
 [dev-dependencies]
-cedar-algebra.workspace = true
-cedar-algebraic-numbers.workspace = true
-cedar-api.workspace = true
-cedar-calculus.workspace = true
-cedar-checking.workspace = true
-cedar-conditions.workspace = true
-cedar-core-functions.workspace = true
-cedar-elementary-functions.workspace = true
-cedar-execution.workspace = true
-cedar-format.workspace = true
-cedar-parsing.workspace = true
-cedar-printing.workspace = true
-cedar-sets.workspace = true
-cedar-simplification.workspace = true
-cedar-test-support.workspace = true
+verin-algebra.workspace = true
+verin-algebraic-numbers.workspace = true
+verin-api.workspace = true
+verin-calculus.workspace = true
+verin-checking.workspace = true
+verin-conditions.workspace = true
+verin-core-functions.workspace = true
+verin-elementary-functions.workspace = true
+verin-execution.workspace = true
+verin-format.workspace = true
+verin-parsing.workspace = true
+verin-printing.workspace = true
+verin-sets.workspace = true
+verin-simplification.workspace = true
+verin-test-support.workspace = true
 
 [lints]
 workspace = true

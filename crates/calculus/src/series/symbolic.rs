@@ -11,7 +11,7 @@
 
 use std::cmp::Ordering;
 
-use cedar_kernel::{BuiltinFunction, Ctx, Error, Expr, Integer, NodeView, Rational};
+use verin_kernel::{BuiltinFunction, Ctx, Error, Expr, Integer, NodeView, Rational};
 
 /// Atoms with positive exponents, sorted by handle (an internal order only:
 /// printing goes through construction, which orders canonically).

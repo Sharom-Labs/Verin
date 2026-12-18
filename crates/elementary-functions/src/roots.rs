@@ -1,8 +1,8 @@
 //! `sqrt(t)` is `t^(1/2)` (Mathlib's principal power), so it never exists
 //! as a node of its own: the core power rules decide everything about it.
 
-use cedar_arithmetic::{Integer, Rational};
-use cedar_kernel::{Construction, Error, RuleOutcome};
+use verin_arithmetic::{Integer, Rational};
+use verin_kernel::{Construction, Error, RuleOutcome};
 
 pub(crate) fn construct(construction: &mut Construction<'_, '_>) -> Result<RuleOutcome, Error> {
     let ctx = construction.ctx();

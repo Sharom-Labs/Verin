@@ -10,7 +10,7 @@
 //! a number `a`, and the expansion is two-sided. The printer writes the
 //! approach whenever that is not enough.
 
-use cedar_kernel::{
+use verin_kernel::{
     BuiltinFunction, Construction, Ctx, Decorations, Error, ErrorKind, Expr, FunctionDescriptor,
     FunctionProperties, Integer, NodeView, RegistrationError, RegistryBuilder, RuleOutcome,
 };

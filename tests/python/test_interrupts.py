@@ -10,8 +10,8 @@ from contextlib import contextmanager
 
 import pytest
 
-from cedar import Cancelled, Rational, _cedar
-from cedar.errors import LimitReached
+from verin import Cancelled, Rational, _verin
+from verin.errors import LimitReached
 
 
 def slow_operands():
@@ -21,11 +21,11 @@ def slow_operands():
 
 @contextmanager
 def interrupt_inside_engine(interrupt):
-    _cedar._set_test_interrupt(interrupt)
+    _verin._set_test_interrupt(interrupt)
     try:
         yield
     finally:
-        _cedar._set_test_interrupt(None)
+        _verin._set_test_interrupt(None)
 
 
 @pytest.mark.parametrize(

@@ -5,8 +5,8 @@ use crate::{Expr, Facts, FunctionId, OperationId, Value};
 pub enum EvidenceLevel {
     /// Lean's kernel accepted the proof.
     LeanCertified,
-    /// Cedar's independent exact checker confirmed it for all values.
-    CedarProved,
+    /// Verin's independent exact checker confirmed it for all values.
+    VerinProved,
     /// Confirmed at sample points with guaranteed error bounds.
     NumericallyChecked,
     Inconclusive,
@@ -18,7 +18,7 @@ pub enum EvidenceLevel {
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
 pub struct CertificateKindId(pub(crate) u16);
 
-/// A certificate kind, registered by `cedar-checking`: its exact name and
+/// A certificate kind, registered by `verin-checking`: its exact name and
 /// the format version of its payload.
 #[derive(Clone, Debug)]
 pub struct CertificateKindDescriptor {
@@ -26,8 +26,8 @@ pub struct CertificateKindDescriptor {
     pub format_version: u32,
 }
 
-/// The name of a theorem in Cedar's Lean library, such as
-/// `Cedar.Rules.exponentOne`. Borrowed when the name is a constant (as rules
+/// The name of a theorem in Verin's Lean library, such as
+/// `Verin.Rules.exponentOne`. Borrowed when the name is a constant (as rules
 /// cite them), so recording a citation never allocates.
 #[derive(Clone, Debug, PartialEq, Eq, Hash, PartialOrd, Ord)]
 pub struct RuleTheorem(pub std::borrow::Cow<'static, str>);
