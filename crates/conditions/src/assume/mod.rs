@@ -68,7 +68,7 @@ fn assume(ctx: &Ctx<'_>, expression: Expr, condition: Expr, refine: bool) -> Res
         if verin_core_functions::decide(ctx, conjunct)? == verin_kernel::Truth::False {
             return Err(contradiction(conjunct));
         }
-        if !proved(ctx, conjunct, &stored)? {
+        if !proved(ctx, conjunct, &stored)? && !total_truth(ctx, conjunct, &stored)? {
             kept.push(conjunct);
         }
     }
@@ -133,7 +133,16 @@ fn rebuild_under(
             assumed.push((key, known));
         }
     }
-    let mut keys: IdSet<Expr> = assumed.iter().map(|(key, _)| *key).collect();
+    // A newly attached fact must not opt earlier, unrelated restrictions
+    // in to heavy refinement. Older premises supply context, not targets.
+    let mut keys: IdSet<Expr> = if refine && kept.len() != all.len() {
+        implied_facts(ctx, kept, kept)?
+            .into_iter()
+            .map(|(key, _)| key)
+            .collect()
+    } else {
+        assumed.iter().map(|(key, _)| *key).collect()
+    };
     let mut replacements = verin_kernel::IdMap::default();
     if refine {
         for &part in kept {
@@ -185,16 +194,36 @@ fn strip(ctx: &Ctx<'_>, e: Expr, guards: &mut Vec<Expr>) -> Result<Expr, Error> 
 /// A number is not a condition: usually a value was passed where a
 /// relation such as `x.equal_to(0)` was meant.
 fn check_condition(ctx: &Ctx<'_>, condition: Expr) -> Result<(), Error> {
-    let facts = ctx.facts(condition)?;
-    if facts.domain.standard.0 != 0 || facts.bits.contains(verin_kernel::FactBits::SCALAR) {
-        return Err(Error::new(
-            ErrorKind::InvalidArgument {
-                parameter: "condition".into(),
-            },
-            "assume needs a condition, such as x.equal_to(0) or x >= 0, but was given a number",
-        ));
+    use BuiltinFunction as F;
+    if let NodeView::Call { function, .. } = ctx.view(condition)?
+        && [
+            F::Equal,
+            F::NotEqual,
+            F::Less,
+            F::LessOrEqual,
+            F::Greater,
+            F::GreaterOrEqual,
+            F::Element,
+            F::And,
+            F::Or,
+            F::Not,
+            F::Implies,
+            F::ForAll,
+            F::Exists,
+            F::True,
+            F::False,
+        ]
+        .iter()
+        .any(|f| f.id() == function)
+    {
+        return Ok(());
     }
-    Ok(())
+    Err(Error::new(
+        ErrorKind::InvalidArgument {
+            parameter: "condition".into(),
+        },
+        "expected a condition such as x.equal_to(0) or x >= 0, not a number or boolean",
+    ))
 }
 
 /// Splits nested `and`s; drops `true`; `false` raises.
@@ -219,6 +248,42 @@ fn conjuncts(ctx: &Ctx<'_>, condition: Expr, out: &mut Vec<Expr>) -> Result<(), 
     }
     out.push(condition);
     Ok(())
+}
+
+/// A decision is relative to defined inputs. Only erase a guard when
+/// its operands are independently known to be defined everywhere.
+fn total_truth(
+    ctx: &Ctx<'_>,
+    part: Expr,
+    stored: &dyn Fn(Expr) -> Result<Known, Error>,
+) -> Result<bool, Error> {
+    let NodeView::Call {
+        function,
+        arguments,
+    } = ctx.view(part)?
+    else {
+        return Ok(false);
+    };
+    use BuiltinFunction as F;
+    let operands = if function == F::Element.id() {
+        &arguments[..1]
+    } else if [
+        F::Equal,
+        F::NotEqual,
+        F::Less,
+        F::LessOrEqual,
+        F::Greater,
+        F::GreaterOrEqual,
+    ]
+    .iter()
+    .any(|f| f.id() == function)
+    {
+        arguments
+    } else {
+        return Ok(false);
+    };
+    Ok(defined(ctx, operands, stored)?
+        && verin_core_functions::decide(ctx, part)? == verin_kernel::Truth::True)
 }
 
 /// Whether `facts` prove `condition`: an exact reading of it that the facts

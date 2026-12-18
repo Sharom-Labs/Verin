@@ -153,6 +153,22 @@ fn membership(ctx: &Ctx<'_>, element: Expr, set: Expr) -> Result<Truth, Error> {
     if ctx.facts(element)?.domain.custom == Some(set) {
         return Ok(Truth::True);
     }
+    if let NodeView::Call {
+        function,
+        arguments: [lo, hi, left, right],
+    } = ctx.view(set)?
+        && Some(function) == ctx.registry().function("Interval")
+        && let (Some(a), Some(x), Some(b)) =
+            (exact(ctx, *lo)?, exact(ctx, element)?, exact(ctx, *hi)?)
+    {
+        let (l, r) = (decide(ctx, *left)?, decide(ctx, *right)?);
+        if l != Truth::Unknown && r != Truth::Unknown {
+            return Ok(decided(
+                (a < x || (l == Truth::False && a == x))
+                    && (x < b || (r == Truth::False && x == b)),
+            ));
+        }
+    }
     // Member facts are necessary, not sufficient, for intervals and plug-in
     // sets. Only the standard sets are characterized by these bits.
     let NodeView::Call {

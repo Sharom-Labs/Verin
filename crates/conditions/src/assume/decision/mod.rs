@@ -1,10 +1,12 @@
 //! A uniform answer holds throughout the defined domain, which may be
 //! empty. Only a checked point can prove existence (or refute universality).
+mod bounds;
 mod witness;
 use super::{check_condition, conjuncts, implied_facts, strip};
+pub(super) use bounds::incompatible;
 use verin_core_functions::decide;
 use verin_kernel::{
-    BuiltinFunction as F, Ctx, Error, ErrorKind, Expr, NodeView, RegistrationError,
+    BuiltinFunction as F, Ctx, Error, ErrorKind, EvidenceLevel, Expr, NodeView, RegistrationError,
     RegistryBuilder, Truth, Value,
 };
 
@@ -21,6 +23,51 @@ enum Query {
     Allows,
 }
 
+/// The reason distinguishes evidence of absence from absence of evidence.
+/// No predicate checker is registered. Do not treat the engine's own exact
+/// evaluation as an independent certificate, even at a concrete point.
+enum Reason {
+    Excluded,
+    Witness,
+    Undecided,
+}
+
+impl Query {
+    fn answer(self, ctx: &Ctx<'_>, reason: Reason) -> Result<Value, Error> {
+        let universal = matches!(self, Self::Always);
+        let (truth, evidence, why) = match reason {
+            Reason::Excluded => (
+                if universal { Truth::True } else { Truth::False },
+                EvidenceLevel::Unsupported,
+                "domain facts or a contradiction exclude the opposite answer",
+            ),
+            Reason::Witness => (
+                if universal { Truth::False } else { Truth::True },
+                EvidenceLevel::Unsupported,
+                "an exact point satisfies the domain and guards",
+            ),
+            Reason::Undecided => (
+                Truth::Unknown,
+                EvidenceLevel::Inconclusive,
+                "neither a uniform fact nor an exact point decided the question",
+            ),
+        };
+        if ctx
+            .settings()
+            .minimum_evidence
+            .is_some_and(|minimum| evidence > minimum)
+        {
+            return Err(Error::new(
+                ErrorKind::InsufficientEvidence,
+                format!(
+                    "{truth:?}: {why}; predicate evidence is {evidence:?} (no independent checker)"
+                ),
+            ));
+        }
+        Ok(Value::Truth(truth))
+    }
+}
+
 fn query(ctx: &Ctx<'_>, args: &[Value], query: Query) -> Result<Value, Error> {
     let mut guards = Vec::new();
     let mut target = None;
@@ -34,7 +81,7 @@ fn query(ctx: &Ctx<'_>, args: &[Value], query: Query) -> Result<Value, Error> {
                 Err(Error {
                     kind: ErrorKind::Undefined { .. },
                     ..
-                }) => return Ok(Value::Truth(Truth::False)),
+                }) => return query.answer(ctx, Reason::Excluded),
                 Err(error) => return Err(error),
                 Ok(_) => {}
             }
@@ -57,19 +104,14 @@ fn query(ctx: &Ctx<'_>, args: &[Value], query: Query) -> Result<Value, Error> {
     } else {
         Truth::True
     };
-    let answer = if excludes(ctx, c, &guards, wanted)? {
-        // No witness, by contradiction or a uniform decision.
-        if wanted == Truth::True {
-            Truth::False
-        } else {
-            Truth::True
-        }
+    let reason = if excludes(ctx, c, &guards, wanted)? {
+        Reason::Excluded
     } else if witness::find(ctx, c, &guards, target, wanted)? {
-        wanted
+        Reason::Witness
     } else {
-        Truth::Unknown
+        Reason::Undecided
     };
-    Ok(Value::Truth(answer))
+    query.answer(ctx, reason)
 }
 
 /// A failed proof is *not* evidence of a counterexample. To rule out a
@@ -78,6 +120,24 @@ fn excludes(ctx: &Ctx<'_>, c: Expr, guards: &[Expr], wanted: Truth) -> Result<bo
     let mut parts = Vec::new();
     for &g in guards {
         conjuncts(ctx, g, &mut parts)?;
+    }
+    if let NodeView::Call {
+        function,
+        arguments: [left, right],
+    } = ctx.view(c)?
+        && function == F::Implies.id()
+        && wanted == Truth::False
+    {
+        // A counterexample needs a true premise and a false conclusion.
+        let mut under = guards.to_vec();
+        under.push(*left);
+        return match excludes(ctx, *right, &under, wanted) {
+            Err(Error {
+                kind: ErrorKind::Undefined { .. },
+                ..
+            }) => Ok(true),
+            r => r,
+        };
     }
     let uniform = |ctx: &Ctx<'_>| -> Result<bool, Error> {
         let truth = if parts.contains(&c) {
@@ -106,12 +166,7 @@ fn excludes(ctx: &Ctx<'_>, c: Expr, guards: &[Expr], wanted: Truth) -> Result<bo
         }
     }
     // Conjunctions can be contradictory even when no atom has a fixed sign.
-    let premise = if wanted == Truth::True {
-        c
-    } else {
-        ctx.construct_builtin(F::Not, &[c])?
-    };
-    let proof = conjuncts(ctx, premise, &mut parts).and_then(|()| {
+    let proof = require(ctx, c, wanted == Truth::True, &mut parts).and_then(|()| {
         if parts.is_empty() {
             return Ok(false);
         }
@@ -127,18 +182,61 @@ fn excludes(ctx: &Ctx<'_>, c: Expr, guards: &[Expr], wanted: Truth) -> Result<bo
     }
 }
 
-pub(super) fn incompatible(ctx: &Ctx<'_>, parts: &[Expr]) -> Result<bool, Error> {
-    for &part in parts {
-        ctx.check()?;
-        if let NodeView::Call {
-            function,
-            arguments: [arg],
-        } = ctx.view(part)?
-            && function == F::Not.id()
-            && parts.contains(arg)
-        {
-            return Ok(true);
+/// Necessary conjuncts of a potential witness. Reversing an order is
+/// sound only on a total order; incomparable complex values are not reals.
+fn require(ctx: &Ctx<'_>, c: Expr, positive: bool, out: &mut Vec<Expr>) -> Result<(), Error> {
+    ctx.check()?;
+    if let NodeView::Call {
+        function,
+        arguments,
+    } = ctx.view(c)?
+    {
+        if function == F::Not.id() {
+            return require(ctx, arguments[0], !positive, out);
+        }
+        if function == if positive { F::And } else { F::Or }.id() {
+            for &part in arguments {
+                require(ctx, part, positive, out)?;
+            }
+            return Ok(());
+        }
+        if !positive && let &[a, b] = arguments {
+            let opposite = if function == F::Equal.id() {
+                Some(F::NotEqual)
+            } else if function == F::NotEqual.id() {
+                Some(F::Equal)
+            } else if ctx
+                .facts(a)?
+                .domain
+                .standard
+                .contains(verin_kernel::StandardDomain::REALS)
+                && ctx
+                    .facts(b)?
+                    .domain
+                    .standard
+                    .contains(verin_kernel::StandardDomain::REALS)
+            {
+                [
+                    (F::Greater, F::LessOrEqual),
+                    (F::GreaterOrEqual, F::Less),
+                    (F::Less, F::GreaterOrEqual),
+                    (F::LessOrEqual, F::Greater),
+                ]
+                .into_iter()
+                .find_map(|(f, other)| (f.id() == function).then_some(other))
+            } else {
+                None
+            };
+            if let Some(op) = opposite {
+                out.push(ctx.construct_builtin(op, arguments)?);
+                return Ok(());
+            }
         }
     }
-    Ok(false)
+    if positive {
+        conjuncts(ctx, c, out)
+    } else {
+        out.push(ctx.construct_builtin(F::Not, &[c])?);
+        Ok(())
+    }
 }

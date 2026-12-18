@@ -33,7 +33,11 @@ pub(super) fn find(
                 if symbols.len() == 2 {
                     return Ok(false);
                 }
-                symbols.push((e, ctx.symbol_definition(id)?.domain));
+                let domain = ctx.symbol_definition(id)?.domain;
+                if let Some(set) = domain {
+                    interval_points(ctx, set, &mut points)?;
+                }
+                symbols.push((e, domain));
             }
             NodeView::Integer(_) | NodeView::Rational(_) => {
                 if points.len() < 4 {
@@ -43,23 +47,45 @@ pub(super) fn find(
             NodeView::Call {
                 function,
                 arguments,
-            } if function == F::Element.id() => pending.push(arguments[0]),
+            } if function == F::Element.id() => {
+                interval_points(ctx, arguments[1], &mut points)?;
+                pending.push(arguments[0]);
+            }
             NodeView::Call { arguments, .. } => pending.extend_from_slice(arguments),
             _ => return Ok(false),
         }
     }
     if !symbols.is_empty() {
+        // Try both sides of a boundary and interiors of narrow ranges.
+        let mut boundaries = points.clone();
+        boundaries.sort_by(|a, b| ctx.compare(*a, *b));
+        boundaries.dedup();
+        let half = ctx.rational(Rational::new(
+            Integer::ONE,
+            Integer::from_i64(2),
+            ctx.run(),
+        )?)?;
         for n in [0, 1, -1, 2, -2] {
             let x = ctx.integer(Integer::from_i64(n))?;
             if !points.contains(&x) {
                 points.push(x)
             }
         }
-        points.push(ctx.rational(Rational::new(
-            Integer::ONE,
-            Integer::from_i64(2),
-            ctx.run(),
-        )?)?);
+        points.push(half);
+        for &b in &boundaries {
+            for n in [-1, 1] {
+                let p = ctx.add(b, ctx.integer(Integer::from_i64(n))?)?;
+                if !points.contains(&p) {
+                    points.push(p)
+                }
+            }
+        }
+        for pair in boundaries.windows(2) {
+            let p = ctx.multiply(ctx.add(pair[0], pair[1])?, half)?;
+            if !points.contains(&p) {
+                points.push(p)
+            }
+        }
     }
     let mut choices = Vec::new();
     for &(s, domain) in &symbols {
@@ -78,7 +104,7 @@ pub(super) fn find(
         choices.push(allowed);
     }
     let count = choices.iter().map(Vec::len).product::<usize>();
-    for mut index in 0..count {
+    for mut index in 0..count.min(128) {
         ctx.check()?;
         let mut values = IdMap::default();
         for candidates in &choices {
@@ -117,28 +143,22 @@ pub(super) fn find(
     Ok(false)
 }
 
-fn member(ctx: &Ctx<'_>, p: Expr, set: Expr) -> Result<bool, Error> {
+fn interval_points(ctx: &Ctx<'_>, set: Expr, points: &mut Vec<Expr>) -> Result<(), Error> {
     if let NodeView::Call {
         function,
-        arguments: [lo, hi, left, right],
+        arguments: [lo, hi, _, _],
     } = ctx.view(set)?
         && Some(function) == ctx.registry().function("Interval")
+        && number(ctx, *lo)?
+        && number(ctx, *hi)?
+        && points.len() < 4
     {
-        for (a, b, open) in [(*lo, p, *left), (p, *hi, *right)] {
-            if !number(ctx, a)? || !number(ctx, b)? {
-                return Ok(false);
-            }
-            let op = if decide(ctx, open)? == Truth::True {
-                F::Less
-            } else {
-                F::LessOrEqual
-            };
-            if decide(ctx, ctx.construct_builtin(op, &[a, b])?)? != Truth::True {
-                return Ok(false);
-            }
-        }
-        return Ok(true);
+        points.extend([*lo, *hi]);
     }
+    Ok(())
+}
+
+fn member(ctx: &Ctx<'_>, p: Expr, set: Expr) -> Result<bool, Error> {
     Ok(decide(ctx, ctx.construct_builtin(F::Element, &[p, set])?)? == Truth::True)
 }
 
@@ -188,12 +208,30 @@ fn evaluate(ctx: &Ctx<'_>, e: Expr, memo: &mut IdMap<Expr, Expr>) -> Result<Opti
     {
         return Ok(None);
     }
-    let mut args = Vec::new();
-    for (i, &arg) in arguments.iter().enumerate() {
-        if is(F::Element) && i == 1 {
-            args.push(arg);
-            continue;
+    // A membership witness must also account for every free symbol in
+    // the set. Only closed numeric intervals and nullary sets qualify.
+    if is(F::Element) {
+        let Some(p) = evaluate(ctx, arguments[0], memo)? else {
+            return Ok(None);
+        };
+        if !number(ctx, p)? {
+            return Ok(None);
         }
+        let set = arguments[1];
+        match ctx.view(set)? {
+            NodeView::Call { arguments: [], .. } => {}
+            NodeView::Call {
+                function,
+                arguments: [a, b, _, _],
+            } if Some(function) == ctx.registry().function("Interval")
+                && number(ctx, *a)?
+                && number(ctx, *b)? => {}
+            _ => return Ok(None),
+        }
+        return ctx.construct_builtin(F::Element, &[p, set]).map(Some);
+    }
+    let mut args = Vec::new();
+    for &arg in arguments {
         let Some(v) = evaluate(ctx, arg, memo)? else {
             return Ok(None);
         };

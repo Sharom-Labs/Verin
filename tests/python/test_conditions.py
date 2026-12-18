@@ -175,3 +175,24 @@ def test_assume_does_not_evaluate_the_dead_pole():
     value = Piecewise((1 / x, x.not_equal_to(0)), otherwise=7)
     zero = x.equal_to(0)
     assert value.assume(zero) == Integer(7).assume(zero)
+
+
+def test_decisions_respect_open_intervals_and_relative_complements():
+    u = Symbol("u_decision", domain=Interval(10, 11, True, True))
+    assert (u > 10).always() is True
+    assert (u < 11).sometimes() is True
+    assert u.allows(u.equal_to(10)) is False
+    assert ((u > 10) | (u <= 10)).always() is True
+    assert (x > 0).implies(x >= 0).always() is True
+    assert (x > 100).sometimes() is True
+    assert Integer(12).element_of(Interval(10, 11)).sometimes() is False
+
+
+def test_decisions_fail_closed_under_evidence_requirements():
+    from verin import InsufficientEvidence, settings
+
+    with settings(minimum_evidence="verin_proved"):
+        with pytest.raises(InsufficientEvidence, match="exact point"):
+            (x > 0).sometimes()
+        with pytest.raises(InsufficientEvidence, match="domain facts"):
+            x.equal_to(x).always()
