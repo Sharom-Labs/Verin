@@ -86,6 +86,12 @@ pub(crate) struct PendingEntry {
     pub(crate) key: u128,
     /// Set once, when first forced.
     pub(crate) result: OnceLock<Expr>,
+    pub(crate) unbounded: Option<Box<UnboundedPending>>,
+}
+
+pub(crate) struct UnboundedPending {
+    pub(crate) stop: &'static str,
+    pub(crate) state: OnceLock<Box<dyn std::any::Any + Send + Sync>>,
 }
 
 pub(crate) struct Store {
@@ -331,6 +337,7 @@ impl Store {
         &self,
         key: u128,
         spec: PendingSpec,
+        stop: Option<&'static str>,
         create: impl FnOnce(PendingId) -> Result<Expr, Error>,
     ) -> Result<Expr, Error> {
         let mut index = lock(&self.pending_index);
@@ -339,11 +346,22 @@ impl Store {
         }
         let bytes = facts_heap_bytes(&spec.facts)
             + spec.arguments.len() as u64 * std::mem::size_of::<crate::Value>() as u64
-            + TABLE_ENTRY_BYTES;
+            + TABLE_ENTRY_BYTES
+            + if stop.is_some() {
+                std::mem::size_of::<UnboundedPending>() as u64
+            } else {
+                0
+            };
         let entry = PendingEntry {
             spec,
             key,
             result: OnceLock::new(),
+            unbounded: stop.map(|stop| {
+                Box::new(UnboundedPending {
+                    stop,
+                    state: OnceLock::new(),
+                })
+            }),
         };
         let (slot, chunk_bytes) = self
             .pendings
