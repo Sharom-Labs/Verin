@@ -230,6 +230,33 @@ pub(crate) fn _load(
     Ok((names, values, version, date, carried, imported))
 }
 
+/// Reconstructs a pickle in the current workspace, just like an explicit
+/// merge. The pickle payload is data only; do not unpickle untrusted objects.
+#[pyfunction]
+pub(crate) fn _unpickle_expression(
+    py: Python<'_>,
+    data: &Bound<'_, PyBytes>,
+) -> PyResult<Py<PyAny>> {
+    let workspace = workspaces::current(py)?;
+    let data = data.as_bytes().to_vec();
+    let output = engine::run(py, &workspace, move |ctx| {
+        let e = verin_storage::decode_expression(ctx, &data)?;
+        Output::of(ctx, Value::Expr(e))
+    })?;
+    output.into_python(py, &workspace)
+}
+
+pub(crate) fn pickle_expression<'py>(
+    py: Python<'py>,
+    e: &Expression,
+) -> PyResult<Bound<'py, PyBytes>> {
+    let handle = e.handle;
+    let data = engine::run(py, &e.workspace, move |ctx| {
+        verin_storage::encode_expression(ctx, handle)
+    })?;
+    Ok(PyBytes::new(py, &data))
+}
+
 /// Turns the disk cache on or off for the whole process.
 #[pyfunction]
 pub(crate) fn use_cache(enabled: bool) {

@@ -374,7 +374,7 @@ pub trait RewritingOperations {
     /// No certificate: Reports the parts observed in the answer.
     fn incomplete_parts(&self, expression: Expr, options: IncompletePartsOptions) -> Result<Vec<IncompletePart>, Error>;
 
-    /// Describes this answer, including each incomplete part, its reason, and what to try next.
+    /// Describes this value as it is now: its kind, known domain and facts, guards, and any incomplete parts. This does not replay its history or certify it.
     ///
     /// - `expression`: The answer to describe.
     ///

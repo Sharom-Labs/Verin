@@ -5,6 +5,21 @@ use verin_kernel::*;
 use crate::support::*;
 
 #[test]
+fn the_workspace_symbol_snapshot_includes_unreferenced_definitions_in_canonical_order() {
+    with_ctx(|ctx| {
+        let z = sym(ctx, "z");
+        let fresh = ctx.fresh_symbol(1, SymbolOptions::default())?;
+        let a = sym(ctx, "a");
+        let before = ctx.workspace_symbols();
+        assert_eq!(before, vec![a, z, fresh]);
+        let b = sym(ctx, "b");
+        assert_eq!(before, vec![a, z, fresh]);
+        assert_eq!(ctx.workspace_symbols(), vec![a, b, z, fresh]);
+        Ok(())
+    });
+}
+
+#[test]
 fn one_name_means_one_symbol() {
     with_ctx(|ctx| {
         assert_eq!(sym(ctx, "x"), sym(ctx, "x"));

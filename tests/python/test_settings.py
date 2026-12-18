@@ -37,6 +37,20 @@ def test_zero_call_time_budget_returns_an_incomplete_rational():
     assert Rational(2, 3, budget={"time": timedelta(seconds=1)}).is_complete()
 
 
+
+def test_lazy_call_budget_covers_its_deferred_operands():
+    from verin import Integer, Symbol
+
+    x = Symbol("budget_operand")
+    inner = (x + 1).expand.lazy()
+    outer = inner.derivative.lazy(x, budget=timedelta(0))
+    assert_time_limit(outer.evaluate())
+    assert_time_limit(outer)
+
+    assert outer.is_deferred and inner.is_deferred
+    assert inner.derivative.lazy(x, budget=timedelta(seconds=1)).evaluate() == Integer(1)
+
+
 def test_a_time_limit_ends_with_its_block():
     operands = rational_operands()
     with settings(time_limit=timedelta(microseconds=1)):

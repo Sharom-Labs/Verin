@@ -37,6 +37,10 @@ changed.
   `Cancelled`. See [finding incomplete parts](evaluation-and-laziness.md#incomplete-results).
 - Retrying with a larger budget resumes from the disk-cache checkpoint when
   one exists. The budget does not change the mathematical inputs to the cache.
+  An explicit limit on a lazy call covers observation of its deferred operands
+  as well as the outer operation. Interrupted observations are not memoized as
+  final answers. The approved C `verin_resume` retries the original pending
+  invocation with the context's current limits and the captured result settings.
 
 For a time-only cap, pass `budget=timedelta(seconds=1)`. To cap both resources,
 pass `budget={"time": timedelta(seconds=1), "memory": 500_000_000}`. The
@@ -201,4 +205,12 @@ the rest. `load(path, *, merge=False)` returns `SavedWork` (proposed), a
 read-only `Mapping` with `names`, `unpack`, `engine_version`, `date` (UTC),
 `cache_entries`, and `cache_entries_imported`; `merge=True` (proposed) loads
 into the current workspace and raises `NameConflict` on a symbol defined
-differently there. `pickle` support is not built yet.
+differently there. A workspace save includes otherwise unreferenced
+published symbols, with canonical identities and domains. They are not
+reported as saved labels; an explicit merge checks their definitions too.
+Python pickle stores a single expression in the same
+`WORK` format, without cache entries or unrelated symbols. It forces pending
+values just as saving does. `pickle.loads` restores into the current
+workspace so related expressions in one pickle can be used together; enter
+`with Workspace():` for isolation. As with any Python pickle, load only
+trusted pickles; use `load` for the data-only file interface.

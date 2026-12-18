@@ -42,6 +42,48 @@ fn incompatible_bounds_exclude_points_but_do_not_invent_them() {
 }
 
 #[test]
+fn a_strict_order_cycle_excludes_every_real_point() {
+    with_ctx(|ctx| {
+        let [x, y, z] = ["x", "y", "z"].map(|name| member(ctx, name, "Reals"));
+        let below = relation(ctx, F::Less, x, y);
+        let middle = relation(ctx, F::LessOrEqual, y, z);
+        let back = relation(ctx, F::LessOrEqual, z, x);
+        let impossible = ctx.construct_builtin(F::And, &[below, middle, back])?;
+        assert_eq!(ctx.sometimes(impossible, Default::default())?, Truth::False);
+        let value = assume(ctx, x, below)?;
+        let closing = ctx.construct_builtin(F::And, &[middle, back])?;
+        assert_eq!(
+            ctx.allows(value, closing, Default::default())?,
+            Truth::False
+        );
+        assert!(is_undefined(assume(ctx, value, closing)));
+        assert_eq!(
+            ctx.always(relation(ctx, F::Less, x, z), Default::default())?,
+            Truth::False
+        );
+        Ok(())
+    });
+}
+
+#[test]
+fn weak_order_cycles_allow_equality() {
+    with_ctx(|ctx| {
+        let x = member(ctx, "x", "Reals");
+        let y = member(ctx, "y", "Reals");
+        let conditions = ctx.construct_builtin(
+            F::And,
+            &[
+                relation(ctx, F::LessOrEqual, x, y),
+                relation(ctx, F::LessOrEqual, y, x),
+            ],
+        )?;
+        assert_eq!(ctx.sometimes(conditions, Default::default())?, Truth::True);
+        assert_eq!(parts(ctx, assume(ctx, x, conditions)?).0, x);
+        Ok(())
+    });
+}
+
+#[test]
 fn refinement_is_local_even_when_an_older_fact_would_enable_a_rewrite() {
     with_ctx(|ctx| {
         let (x, y) = (symbol(ctx, "x"), symbol(ctx, "y"));

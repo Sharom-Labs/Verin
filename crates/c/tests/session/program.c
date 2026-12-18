@@ -118,6 +118,10 @@ static void structure_and_assume(Context *ctx) {
     assert(expression(item(field(v, "arguments"), 0)) == x);
     assert(expression(item(field(v, "arguments"), 1)) == condition);
     verin_value_free(v);
+    char *description;
+    OK(verin_describe(ctx, guarded, NULL, &description, NULL));
+    assert(strstr(description, "Guards:") && strstr(description, "no evidence attached"));
+    verin_text_free(description);
     verin_truth answer;
     OK(verin_always(ctx, condition, NULL, &answer));
     assert(answer == VERIN_FALSE);
@@ -135,6 +139,19 @@ static void structure_and_assume(Context *ctx) {
     OK(verin_assume(ctx, parse(ctx, "-x"), negative, NULL, &expected));
     assert(result == expected);
     assert(parse(ctx, "sqrt(x^2)") == root && root != x);
+}
+
+static void real_order(Context *ctx) {
+    verin_symbol_options options;
+    verin_symbol_options_init(&options);
+    options.domain = parse(ctx, "Reals");
+    Expr u, v;
+    OK(verin_symbol(ctx, "order_u", N, &options, &u));
+    OK(verin_symbol(ctx, "order_v", N, &options, &v));
+    Expr impossible = parse(ctx, "(order_u > order_v) ∧ (order_v >= order_u)");
+    verin_truth answer;
+    OK(verin_sometimes(ctx, impossible, NULL, &answer));
+    assert(answer == VERIN_FALSE);
 }
 
 static void recording(Context *ctx) {
@@ -254,9 +271,33 @@ static void resume(Context *ctx) {
     }
 }
 
+static void resume_budgeted_lazy(Context *ctx) {
+    Expr input = parse(ctx, "(x+7)^5"), pending, partial, expected;
+    const verin_call_budget budget = {VERIN_BUDGET_TIME, 0, 0};
+    verin_expand_options options;
+    verin_expand_options_init(&options);
+    options.budget = &budget;
+    OK(verin_expand_lazy(ctx, input, &options, &pending));
+    OK(verin_evaluate(ctx, pending, &partial));
+    bool complete;
+    OK(verin_is_complete(ctx, partial, NULL, &complete));
+    assert(!complete);
+    Value *value;
+    /* Retry discards the old call cap but honors the new enclosing cap. */
+    OK(verin_context_set_memory_limit_engine(ctx, 1));
+    assert(verin_resume(ctx, &value) == VERIN_INCOMPLETE && !value);
+    OK(verin_context_set_memory_limit_engine(ctx, 0));
+    OK(verin_resume(ctx, &value));
+    OK(verin_expand(ctx, input, NULL, &expected));
+    OK(verin_evaluate(ctx, expected, &expected));
+    assert(expression(value) == expected);
+    verin_value_free(value);
+}
+
 static void persistence(Context *ctx) {
     const char *path = "session.work";
     Expr pending;
+    (void)parse(ctx, "unlabelled_symbol");
     OK(verin_expand_lazy(ctx, parse(ctx, "(x+1)^2"), NULL, &pending));
     Value *name, *e = verin_value_new_expression(pending), *pair, *labels, *report;
     OK(verin_value_new_text("poly", N, &name));
@@ -280,8 +321,8 @@ static void persistence(Context *ctx) {
     verin_symbol_options options;
     verin_symbol_options_init(&options);
     options.domain = parse(fresh, "Reals");
-    Expr real_x;
-    OK(verin_symbol(fresh, "x", N, &options, &real_x));
+    Expr incompatible;
+    OK(verin_symbol(fresh, "unlabelled_symbol", N, &options, &incompatible));
     assert(verin_load_into(fresh, path, N, &loaded) == VERIN_USAGE_ERROR && !loaded);
     assert(verin_error_kind(verin_context_error(fresh)) == VERIN_ERROR_NAME_CONFLICT);
     OK(verin_workspace_restart(other));
@@ -303,9 +344,11 @@ int main(void) {
     OK(verin_context_new(ws, &b));
     settings(a, b);
     structure_and_assume(b);
+    real_order(b);
     recording(a);
     lazy(ws, b);
     resume(b);
+    resume_budgeted_lazy(b);
     persistence(b);
     Expr x = parse(a, "x");
     OK(verin_workspace_restart(ws));

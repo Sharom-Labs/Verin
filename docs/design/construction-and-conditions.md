@@ -140,6 +140,9 @@ requires a witness to be in the target's defined domain.
 - Uniform facts and contradictions can establish `always() == True` or
   `sometimes() == False`. The engine uses exact comparisons, signs,
   membership, logical connectives, retained guards and rational bounds.
+  Sign facts propagate through chains without depending on conjunct order.
+  A cycle of real order constraints is contradictory if it contains a
+  strict inequality; a cycle of weak inequalities may hold at equality.
   Negating an inequality by reversing it requires real operands.
 - The opposite answers require a witness or counterexample, not just lack of
   a proof. The bounded search tries exact rationals for up to two symbols,
@@ -176,3 +179,9 @@ holds. The general `.evaluate()` that releases all holds is not built.
 facts, its guards, and its evidence level. This matches the approved
 `describe()` on sequences and operators. History comes from recording (see
 [certification](certification.md)).
+
+
+**Status.** The shared Rust, Python and C operation returns the value and its
+current kind, known domain and facts, outer guards, and any incomplete parts.
+It labels the absence of attached evidence without judging a separate
+operation report or granting a proof claim.

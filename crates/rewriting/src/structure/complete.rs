@@ -3,7 +3,7 @@
 
 use std::ops::ControlFlow;
 
-use verin_kernel::{Ctx, Error, Expr, IdSet, IncompletePart, NodeView, PropertyValue};
+use verin_kernel::{Ctx, Error, ErrorKind, Expr, IdSet, IncompletePart, NodeView, PropertyValue};
 
 /// The registry property that marks a function whose calls are an
 /// operation's unevaluated result.
@@ -91,7 +91,17 @@ fn visit(
             NodeView::Lambda { body, .. } | NodeView::Operator { formula: body, .. } => {
                 stack.push(body)
             }
-            NodeView::Pending(_) => stack.push(ctx.force(e)?),
+            NodeView::Pending(_) => match ctx.force(e) {
+                Ok(observed) => stack.push(observed),
+                Err(Error {
+                    kind:
+                        ErrorKind::Incomplete {
+                            expression: part, ..
+                        },
+                    ..
+                }) => stack.push(part),
+                Err(error) => return Err(error),
+            },
             NodeView::Integer(_)
             | NodeView::Rational(_)
             | NodeView::Symbol(_)

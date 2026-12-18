@@ -66,6 +66,16 @@ impl<'w> Ctx<'w> {
         })
     }
 
+    /// Snapshot of the current generation's published symbols, in canonical
+    /// identity order. Includes fresh symbols even when no result refers to
+    /// them. This is a data-format hook, not an operation in the public schema.
+    #[doc(hidden)]
+    pub fn workspace_symbols(&self) -> Vec<Expr> {
+        let mut symbols = self.store().published_symbols();
+        symbols.sort_unstable_by(|&a, &b| self.compare(a, b));
+        symbols
+    }
+
     /// A symbol whose identity derives from the current invocation and
     /// `local_index`: identical calls give identical fresh symbols anywhere,
     /// and no global counter exists.

@@ -143,6 +143,24 @@ def test_decisions_distinguish_witnesses_from_universal_facts():
         bool(answer)
 
 
+@pytest.mark.parametrize("a,b", [(0, 0), (1, 0), (-3, 4)])
+def test_symbolic_bounds_transmit_contradictions(a, b):
+    from verin import Undefined
+
+    u = Symbol("cycle_u", domain=Reals)
+    v = Symbol("cycle_v", domain=Reals)
+    if a <= b:
+        limit = (u <= a) & (v >= b)
+        assert (limit & (u > v)).sometimes() is False
+        restricted = u.assume(limit)
+        assert restricted.allows(u > v) is False
+        with pytest.raises(Undefined):
+            restricted.assume(u > v)
+    else:
+        # A strict order can hold when the bounds leave a gap.
+        assert ((u <= a) & (v >= b) & (u > v)).sometimes() is True
+
+
 @pytest.mark.parametrize("equal", [True, False])
 def test_a_stopped_predicate_does_not_assert_either_decision(equal):
     from datetime import timedelta
@@ -216,3 +234,15 @@ def test_a_decisive_prefix_does_not_require_a_defined_suffix():
     zero = x.equal_to(0)
     c = zero | (1 / x > 0)
     assert c.assume(zero, refine=True).sometimes() is True
+
+
+def test_describe_reports_a_values_domain_facts_and_guard():
+    from verin import PositiveReals, Symbol
+
+    x = Symbol("describe_condition_x", domain=PositiveReals)
+    condition = x < 10
+    description = x.assume(condition).describe()
+    assert str(PositiveReals) in description
+    assert "positive" in description
+    assert str(condition) in description.split("Guards:", 1)[1]
+    assert "no evidence attached" in description
