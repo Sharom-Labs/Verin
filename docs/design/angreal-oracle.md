@@ -6,19 +6,26 @@ Build the `verin-oracle` binary from the `verin-oracle` crate:
 cargo build --release -p verin-oracle
 ```
 
-Point the Angreal client at `target/release/verin-oracle` (with `.exe` on
-Windows). The binary needs no network, Lean installation, or runtime data
-files. It speaks Angreal v0 newline-delimited JSON on standard input and
-output and stays alive for multiple sequential requests after `hello`.
+Put `target/release` first on PATH for Angreal (including the editor).
+Verin is its default local oracle. The binary needs no network, Lean
+installation or runtime data files. The normative versioned protocol is
+Angreal's `docs/design/protocol.md`, not a second schema here.
 
-A session looks like this, with the client sending the first and third lines:
+## Gate integration
 
-```json
-{"protocol":"angreal/0","type":"hello","id":"hello"}
-{"protocol":"angreal/0","type":"hello_result","id":"hello","oracle":{"name":"verin","version":"2+verin-0.0.0","capabilities":["ideal_membership"]}}
-{"protocol":"angreal/0","type":"request","id":"example","kind":"ideal_membership","input":{"variables":1,"hypotheses":[[["1",[[0,1]]]]],"goal":[["1",[[0,2]]]]}}
-{"protocol":"angreal/0","type":"response","id":"example","kind":"ideal_membership","status":"ok","certificate":{"cofactors":[[["1",[[0,1]]]]]}}
-```
+Prepare a clean Angreal checkout at `b04c77c7d28800f26307d9226acef19ba250c4b4`
+with its pinned Lean toolchain and Lake dependencies built (`just build` in
+Angreal). Set `ANGREAL_DIR` to its absolute path. The default in the lane
+layout is `<worktree>/../../angreal/main`. The gate does not fetch or switch
+that checkout. Update the pin in `just/angreal.py` with this page when
+adopting a new client revision.
+
+Every gate builds `verin-oracle`, puts this build's debug binary directory
+first on PATH, and runs Angreal's `just test-verin` under a shared lock.
+`Tests/Verin.lean` disables the oracle cache and exercises discovery, the
+handshake, search, decoding and Lean replay of equality, divisibility and
+Bézout certificates, including rejected and missing witnesses. No Sage is
+needed. This client test is independent of the Verin `--lean-build` tier.
 
 ## Certificates and trust
 
