@@ -10,7 +10,7 @@
 use std::time::Duration;
 
 use verin_kernel::{
-    Ctx, Error, ErrorKind, EvidenceLevel, Expr, IdMap, IdSet, NodeView, ReportStep,
+    Ctx, Error, ErrorKind, EvidenceLevel, Expr, FunctionId, IdMap, IdSet, NodeView, ReportStep,
 };
 
 use super::{Engine, enters};
@@ -27,7 +27,7 @@ const STALLED_ROUNDS: usize = 2;
 #[derive(Default)]
 struct Checks {
     visits: usize,
-    proposals: IdMap<(Expr, usize), Option<Expr>>,
+    proposals: IdMap<(Expr, usize), Expr>,
     replacements: IdMap<(Expr, Expr, Expr), Option<Expr>>,
 }
 
@@ -415,14 +415,11 @@ impl Engine<'_, '_, '_> {
         let ctx = self.tools.ctx;
         let mut next = Vec::new();
         for top in std::mem::take(&mut beam.next) {
-            let parts = distinct_parts(ctx, top)?;
-            'parts: for part in parts {
+            let parts = distinct_calls(ctx, top)?;
+            'parts: for (part, function) in parts {
                 if !limits.visit(self)? {
                     break;
                 }
-                let NodeView::Call { function, .. } = ctx.view(part)? else {
-                    continue;
-                };
                 if self.may_be_infinite(part)? {
                     continue;
                 }
@@ -433,15 +430,14 @@ impl Engine<'_, '_, '_> {
                     if !limits.visit(self)? {
                         break 'parts;
                     }
-                    let proposal = if let Some(&known) = limits.proposals.get(&(part, index)) {
+                    let out = if let Some(&known) = limits.proposals.get(&(part, index)) {
                         known
                     } else {
-                        let proposal = self.propose(rule, part)?;
-                        limits.proposals.insert((part, index), proposal);
-                        proposal
-                    };
-                    let Some(out) = proposal else {
-                        continue;
+                        let Some(out) = self.propose(rule, part)? else {
+                            continue;
+                        };
+                        limits.proposals.insert((part, index), out);
+                        out
                     };
                     if !self.check_candidate(part, out)? {
                         beam.order_sensitive = true;
@@ -692,19 +688,30 @@ fn rebuild(ctx: &Ctx<'_>, input: Expr, args: &[Expr]) -> Result<Option<Expr>, Er
     }
 }
 
-fn distinct_parts(ctx: &Ctx<'_>, start: Expr) -> Result<Vec<Expr>, Error> {
+fn distinct_calls(ctx: &Ctx<'_>, start: Expr) -> Result<Vec<(Expr, FunctionId)>, Error> {
     let mut seen = IdSet::default();
     let mut work = vec![start];
-    let mut parts = Vec::new();
+    let mut calls = Vec::new();
     while let Some(e) = work.pop() {
         ctx.check()?;
-        if !seen.insert(e) {
-            continue;
-        }
-        parts.push(e);
-        work.extend(children(ctx, e)?.iter().rev().copied());
+        let arguments = match ctx.view(e)? {
+            NodeView::Call {
+                function,
+                arguments,
+            } if enters(ctx, function) => {
+                if !seen.insert(e) {
+                    continue;
+                }
+                calls.push((e, function));
+                arguments
+            }
+            NodeView::Apply { arguments, .. } if seen.insert(e) => arguments,
+            // No local rule runs on atoms or changes an opaque head.
+            _ => continue,
+        };
+        work.extend(arguments.iter().rev().copied());
     }
-    Ok(parts)
+    Ok(calls)
 }
 
 fn replace(
