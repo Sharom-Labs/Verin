@@ -1,5 +1,5 @@
 use crate::support::{polynomial, run};
-use cedar_polynomials::IrreducibilityEvidence;
+use verin_polynomials::IrreducibilityEvidence;
 
 // Minimal polynomials of sums of square roots of the first k primes.
 // The Galois group has exponent two, so no single good prime proves

@@ -1,5 +1,5 @@
 [package]
-name = "cedar-session"
+name = "verin-session"
 version.workspace = true
 edition.workspace = true
 license.workspace = true
@@ -10,9 +10,9 @@ description = "Internal session services for language bindings"
 test = false
 
 [dependencies]
-cedar.workspace = true
-cedar-checking.workspace = true
-cedar-storage.workspace = true
+verin.workspace = true
+verin-checking.workspace = true
+verin-storage.workspace = true
 
 [lints]
 workspace = true

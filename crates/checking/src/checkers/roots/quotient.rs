@@ -6,10 +6,10 @@ use super::{
     internal,
     reading::{number, read_lambda},
 };
-use cedar_arithmetic::Rational as Q;
-use cedar_execution::Run;
-use cedar_kernel::{BuiltinFunction as B, Ctx, Error, ErrorKind, Expr, IdMap, NodeView};
-use cedar_polynomials::{IntegerPolynomial as Poly, RationalPolynomial};
+use verin_arithmetic::Rational as Q;
+use verin_execution::Run;
+use verin_kernel::{BuiltinFunction as B, Ctx, Error, ErrorKind, Expr, IdMap, NodeView};
+use verin_polynomials::{IntegerPolynomial as Poly, RationalPolynomial};
 
 // Dense elimination is quadratic in space. Fail explicitly rather than
 // allocating a product of arbitrary user-supplied degrees.

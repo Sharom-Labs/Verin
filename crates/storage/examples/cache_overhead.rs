@@ -6,7 +6,7 @@
 //! - with the cache on: a miss whose result is not written (under the
 //!   minimum work), and a hit.
 //!
-//! Run with `cargo run --release -p cedar-storage --example cache_overhead`.
+//! Run with `cargo run --release -p verin-storage --example cache_overhead`.
 //! Needs hardware instruction counters (macOS on Apple Silicon). The disk
 //! paths make system calls (the process counters may include their kernel
 //! instructions), so wall time is printed too.
@@ -15,10 +15,10 @@ use std::hint::black_box;
 use std::sync::Arc;
 use std::time::{Duration, Instant};
 
-use cedar_execution::Run;
-use cedar_kernel::*;
-use cedar_storage::{CacheConfig, DiskCache};
-use cedar_test_counters::process_counters;
+use verin_execution::Run;
+use verin_kernel::*;
+use verin_storage::{CacheConfig, DiskCache};
+use verin_test_counters::process_counters;
 
 const CALLS: u64 = 2_000;
 const ROUNDS: usize = 9;
@@ -29,7 +29,7 @@ fn identity(_ctx: &Ctx<'_>, arguments: &[Value]) -> Result<Value, Error> {
 
 fn registry() -> Arc<Registry> {
     let mut builder = RegistryBuilder::new();
-    cedar_core_functions::register(&mut builder).unwrap();
+    verin_core_functions::register(&mut builder).unwrap();
     builder.operation("bench.plain", identity).unwrap();
     builder.operation("bench.cacheable", identity).unwrap();
     builder.cacheable("bench.cacheable");
@@ -72,7 +72,7 @@ fn row(name: &str, workspace: &Workspace, operation: &str) {
 
 fn main() {
     let registry = registry();
-    let folder = std::env::temp_dir().join(format!("cedar-cache-overhead-{}", std::process::id()));
+    let folder = std::env::temp_dir().join(format!("verin-cache-overhead-{}", std::process::id()));
     let config = |minimum_work| CacheConfig {
         minimum_work,
         source_stamp: Some("measurement".into()),

@@ -6,8 +6,8 @@ use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Mutex};
 use std::time::Duration;
 
-use cedar_format::RecordedStep;
-use cedar_kernel::{
+use verin_format::RecordedStep;
+use verin_kernel::{
     Checkpoints, Compute, ConstructionRecord, Ctx, Error, ErrorKind, OperationId, Recorder,
     ResultCache, Step, Value,
 };

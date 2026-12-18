@@ -13,7 +13,7 @@
 //! of unknown exponent, an unknown function, `tan`) vetoes the rule: the
 //! call is kept.
 
-use cedar_kernel::{
+use verin_kernel::{
     BuiltinFunction, Construction, Ctx, Error, Expr, FactBits, IdSet, Integer, NodeView,
     PropertyValue,
 };

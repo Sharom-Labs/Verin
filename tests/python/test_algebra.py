@@ -4,7 +4,7 @@ is tested in Rust (crates/algebra/tests)."""
 
 import pytest
 
-from cedar import Expression, Integer, NotPolynomial, Rational, Symbol, gcd
+from verin import Expression, Integer, NotPolynomial, Rational, Symbol, gcd
 
 x = Symbol("x")
 y = Symbol("y")
@@ -66,20 +66,20 @@ z = Symbol("z")
 
 
 def test_pseudo_remainder_is_a_free_function():
-    from cedar import pseudo_remainder
+    from verin import pseudo_remainder
 
     # 4 (x^2 + 1) = (2x - 1)(2x + 1) + 5.
     assert str(pseudo_remainder(x**2 + 1, 2 * x + 1, x)) == "5"
 
 
 def test_resultant_eliminates_the_variable():
-    from cedar import resultant
+    from verin import resultant
 
     assert resultant(x**2 - y, x - z, x) == (z**2 - y).expand()
 
 
 def test_subresultants_returns_a_list_starting_with_the_larger_degree():
-    from cedar import subresultants
+    from verin import subresultants
 
     sequence = subresultants(x - 1, x**2 + 1, x)
     assert isinstance(sequence, list)
@@ -92,7 +92,7 @@ def test_discriminant_is_a_method():
 
 
 def test_discriminant_of_a_constant_raises():
-    from cedar import InvalidArgument
+    from verin import InvalidArgument
 
     with pytest.raises(InvalidArgument):
         (y + 1).discriminant(x)
@@ -108,7 +108,7 @@ def test_degree_counts_the_given_variables():
 
 
 def test_groebner_basis_is_a_free_function_with_keyword_options():
-    from cedar import groebner_basis
+    from verin import groebner_basis
 
     x, y = Symbol("x"), Symbol("y")
     polynomials = [x * y - 2 * y, 2 * y**2 - x**2]
@@ -121,7 +121,7 @@ def test_groebner_basis_is_a_free_function_with_keyword_options():
 
 
 def test_reduce_and_ideal_membership_are_methods():
-    from cedar import is_zero_dimensional
+    from verin import is_zero_dimensional
 
     x, y = Symbol("x"), Symbol("y")
     ideal = [x**2 + y**2 - 1, x - y]

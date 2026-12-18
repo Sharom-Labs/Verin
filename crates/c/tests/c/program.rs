@@ -17,7 +17,7 @@ fn target_directory() -> PathBuf {
 #[test]
 #[ignore = "slow: compiles and runs a C program (about a second)"]
 fn a_c_program_uses_the_api_end_to_end() {
-    exercise("c", "cedar_c", &["--package", "cedar-c-library"], false);
+    exercise("c", "verin_c", &["--package", "verin-c-library"], false);
 }
 
 #[test]
@@ -26,7 +26,7 @@ fn session_contract() {
     exercise(
         "session",
         "session_contract",
-        &["--package", "cedar-c", "--example", "session_contract"],
+        &["--package", "verin-c", "--example", "session_contract"],
         true,
     );
 }
@@ -46,7 +46,7 @@ pub(super) fn build(args: &[&str], example: bool) -> PathBuf {
         .env("CARGO_TARGET_DIR", &target)
         .status()
         .unwrap();
-    assert!(built.success(), "could not build the cedar-c library");
+    assert!(built.success(), "could not build the verin-c library");
 
     libraries
 }
@@ -55,7 +55,7 @@ fn exercise(suite: &str, library: &str, args: &[&str], example: bool) {
     let crate_root = Path::new(env!("CARGO_MANIFEST_DIR"));
     let libraries = build(args, example);
     let output_directory =
-        std::env::temp_dir().join(format!("cedar-c-{suite}-{}", std::process::id()));
+        std::env::temp_dir().join(format!("verin-c-{suite}-{}", std::process::id()));
     std::fs::create_dir_all(&output_directory).unwrap();
     let program = output_directory.join("program");
     let compiled = Command::new("cc")
@@ -78,7 +78,7 @@ fn exercise(suite: &str, library: &str, args: &[&str], example: bool) {
     );
     let ran = Command::new(&program)
         .current_dir(&output_directory)
-        .env("CEDAR_CACHE", "off")
+        .env("VERIN_CACHE", "off")
         .output()
         .unwrap();
     std::fs::remove_dir_all(&output_directory).ok();

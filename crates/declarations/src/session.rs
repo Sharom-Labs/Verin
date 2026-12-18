@@ -37,7 +37,7 @@ pub const SETTINGS: &[(&str, Setting)] = &[
             "EvidenceLevel",
             &[
                 ("lean_certified", "LeanCertified"),
-                ("cedar_proved", "CedarProved"),
+                ("verin_proved", "VerinProved"),
                 ("numerically_checked", "NumericallyChecked"),
                 ("inconclusive", "Inconclusive"),
                 ("unsupported", "Unsupported"),

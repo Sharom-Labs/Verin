@@ -1,7 +1,7 @@
 //! Facts of a root node: real (with its sign) or not, nonzero, scalar.
 
-use cedar_kernel::{Ctx, Error, Expr, FactBits, Facts, FunctionId, StandardDomain};
-use cedar_polynomials::RootLocation;
+use verin_kernel::{Ctx, Error, Expr, FactBits, Facts, FunctionId, StandardDomain};
+use verin_polynomials::RootLocation;
 
 use crate::function::root_parts;
 

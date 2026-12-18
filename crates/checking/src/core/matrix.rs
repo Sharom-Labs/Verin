@@ -2,8 +2,8 @@
 //! checks dimensions. Each pivot reads a frozen matrix, so eliminating one
 //! row never changes the data used to eliminate another.
 use super::gaussian::Gaussian;
-use cedar_arithmetic::ArithmeticError;
-use cedar_execution::Run;
+use verin_arithmetic::ArithmeticError;
+use verin_execution::Run;
 
 pub struct PointMatrix {
     pub rows: usize,

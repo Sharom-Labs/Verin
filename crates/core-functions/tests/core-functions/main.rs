@@ -13,14 +13,14 @@ mod radicals;
 mod settled;
 mod slots;
 
-use cedar_arithmetic::{Integer, Rational};
-use cedar_execution::Run;
-use cedar_kernel::*;
+use verin_arithmetic::{Integer, Rational};
+use verin_execution::Run;
+use verin_kernel::*;
 use std::sync::Arc;
 
 fn with_context(body: fn(&Ctx<'_>) -> Result<(), Error>) {
     let mut builder = RegistryBuilder::new();
-    cedar_core_functions::register(&mut builder).unwrap();
+    verin_core_functions::register(&mut builder).unwrap();
     let workspace = Workspace::new(Arc::new(builder.finish(&[]).unwrap()));
     workspace
         .run(Arc::new(Settings::default()), &Run::unlimited(), body)

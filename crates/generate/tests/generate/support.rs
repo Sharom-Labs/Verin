@@ -5,7 +5,7 @@ use std::path::{Path, PathBuf};
 use std::rc::Rc;
 use std::sync::atomic::{AtomicU32, Ordering};
 
-use cedar_declarations::*;
+use verin_declarations::*;
 
 /// A second simplification operation, for tests of what one more
 /// declaration changes.
@@ -114,7 +114,7 @@ pub fn seed() -> Vec<&'static Operation> {
 }
 
 /// The contents of the generated file at `path`.
-pub fn file<'a>(files: &'a [cedar_generate::OutputFile], path: &str) -> &'a str {
+pub fn file<'a>(files: &'a [verin_generate::OutputFile], path: &str) -> &'a str {
     &files
         .iter()
         .find(|file| file.path == path)
@@ -129,7 +129,7 @@ impl TemporaryRoot {
     pub fn new() -> TemporaryRoot {
         static NEXT: AtomicU32 = AtomicU32::new(0);
         let name = format!(
-            "cedar-generate-test-{}-{}",
+            "verin-generate-test-{}-{}",
             std::process::id(),
             NEXT.fetch_add(1, Ordering::Relaxed)
         );
@@ -157,13 +157,13 @@ impl Drop for TemporaryRoot {
 }
 
 thread_local! {
-    static GENERATED: RefCell<HashMap<Vec<usize>, Rc<Vec<cedar_generate::OutputFile>>>> =
+    static GENERATED: RefCell<HashMap<Vec<usize>, Rc<Vec<verin_generate::OutputFile>>>> =
         RefCell::new(HashMap::new());
 }
 
 /// `generate(operations)`, computed once per set of operations in a test:
 /// several assertions read different files of the same generation.
-pub fn generated(operations: &[&'static Operation]) -> Rc<Vec<cedar_generate::OutputFile>> {
+pub fn generated(operations: &[&'static Operation]) -> Rc<Vec<verin_generate::OutputFile>> {
     let key = operations
         .iter()
         .map(|operation| *operation as *const Operation as usize)
@@ -172,7 +172,7 @@ pub fn generated(operations: &[&'static Operation]) -> Rc<Vec<cedar_generate::Ou
         cache
             .borrow_mut()
             .entry(key)
-            .or_insert_with(|| Rc::new(cedar_generate::generate(operations).unwrap()))
+            .or_insert_with(|| Rc::new(verin_generate::generate(operations).unwrap()))
             .clone()
     })
 }

@@ -1,10 +1,10 @@
 //! Bases stored from SymPy's `test_groebnertools.py` and `test_polytools.py`
 //! (SymPy 1.14, BSD licensed), with the generators renamed `x, y, z, w`.
 
-use cedar_polynomials::{
+use verin_polynomials::{
     MonomialOrder, MultivariateIntegerPolynomial, MultivariateRationalPolynomial, PolynomialError,
 };
-use cedar_test_support::start;
+use verin_test_support::start;
 
 use super::{parse, parse_all, to_rational};
 use crate::support::{expired_run, modulus, run};
@@ -114,10 +114,10 @@ fn minimal_polynomial_over_the_rationals_is_monic() {
     for (actual, expected) in result.iter().zip(&expected_integer) {
         let leading = expected.terms()[0].1.clone();
         let scale =
-            cedar_arithmetic::Rational::new(cedar_arithmetic::Integer::ONE, leading, &run())
+            verin_arithmetic::Rational::new(verin_arithmetic::Integer::ONE, leading, &run())
                 .unwrap();
         let monic = to_rational(expected)
-            .multiply_by_term(&cedar_polynomials::Monomial::one(3), &scale, &run())
+            .multiply_by_term(&verin_polynomials::Monomial::one(3), &scale, &run())
             .unwrap();
         assert_eq!(actual, &monic);
     }

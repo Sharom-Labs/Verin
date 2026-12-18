@@ -18,7 +18,7 @@
 //! | `is_nilpotent` | the condition holds exactly where the `n`-th power is zero |
 //!
 //! A numbers-only matrix has no symbols, so one exact point decides the
-//! claim: `CedarProved`. With symbols, agreeing points give
+//! claim: `VerinProved`. With symbols, agreeing points give
 //! `NumericallyChecked`. A box can never supply an exact matrix entry.
 
 pub(crate) mod arithmetic;
@@ -27,7 +27,7 @@ mod nilpotent;
 mod power;
 mod spaces;
 
-use cedar_kernel::{
+use verin_kernel::{
     BuiltinFunction, Certificate, Ctx, Error, EvidenceLevel, Expr, NodeView, Truth, Value,
 };
 
@@ -41,7 +41,7 @@ use arithmetic::{PointMatrix, row_reduce};
 pub const MATRIX_AT_POINTS: &str = "matrix_at_points";
 
 /// The linear-algebra operations, and the certificate kinds this module
-/// checks by name: their payloads are listed in `cedar-linear-algebra`'s
+/// checks by name: their payloads are listed in `verin-linear-algebra`'s
 /// `certificates` module.
 pub(crate) const ADJUGATE: Checks = Checks {
     verified: true,
@@ -285,7 +285,7 @@ fn matrix_claim(
 ) -> Result<Expr, Error> {
     let Some((mut items, result)) = expressions(inputs, output) else {
         return Err(Error::new(
-            cedar_kernel::ErrorKind::InvalidArgument {
+            verin_kernel::ErrorKind::InvalidArgument {
                 parameter: "operation".into(),
             },
             format!("there is no claim for a call of '{operation}' with these values"),

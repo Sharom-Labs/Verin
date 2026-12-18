@@ -8,8 +8,8 @@
 
 use std::cmp::Ordering;
 
-use cedar_arithmetic::{ArithmeticError, Ball, Dyadic, Integer, Rounding};
-use cedar_execution::Run;
+use verin_arithmetic::{ArithmeticError, Ball, Dyadic, Integer, Rounding};
+use verin_execution::Run;
 
 use super::balls::{GUARD, exact, relative_bits, widen};
 use super::constants::{log_term, logarithm_of_two};

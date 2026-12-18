@@ -3,7 +3,7 @@
 //! `Set.Ioo`, and the rest, an interval with `start > end` is empty, not an
 //! error.
 
-use cedar_kernel::{
+use verin_kernel::{
     BuiltinFunction, Construction, Ctx, Decorations, DomainFact, Error, ErrorKind, Expr, FactBits,
     Facts, FunctionDescriptor, FunctionProperties, NodeView, RegistrationError, RegistryBuilder,
     RuleOutcome, StandardDomain,

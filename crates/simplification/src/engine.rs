@@ -4,7 +4,7 @@
 //! visited in argument order, methods in registry order, ties go to the
 //! earlier method, and nothing depends on handle values or threads.
 
-use cedar_kernel::{BuiltinFunction, Ctx, Error, Expr, FactBits, IdMap, Integer, NodeView, Value};
+use verin_kernel::{BuiltinFunction, Ctx, Error, Expr, FactBits, IdMap, Integer, NodeView, Value};
 
 use crate::methods::{METHODS, Tools};
 use crate::options::{Options, Strategy};
@@ -304,7 +304,7 @@ impl Engine<'_, '_, '_> {
 /// Parts whose arguments are values to simplify: not `hold`, binders,
 /// tuples, piecewise values (their branches keep their own conditions),
 /// rules, or placeholders.
-fn enters(ctx: &Ctx<'_>, function: cedar_kernel::FunctionId) -> bool {
+fn enters(ctx: &Ctx<'_>, function: verin_kernel::FunctionId) -> bool {
     let excluded = [
         BuiltinFunction::Hold,
         BuiltinFunction::ForAll,

@@ -17,7 +17,7 @@ mod piecewise;
 mod structure;
 mod units;
 
-use cedar_kernel::{Ctx, Error, ErrorKind, Expr, RegistrationError, RegistryBuilder, Value};
+use verin_kernel::{Ctx, Error, ErrorKind, Expr, RegistrationError, RegistryBuilder, Value};
 
 pub use form::Form;
 

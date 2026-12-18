@@ -1,6 +1,6 @@
 //! Check the fixed storage envelope of the integer replay kernels.
 
-use cedar_polynomials::IntegerPolynomial;
+use verin_polynomials::IntegerPolynomial;
 
 pub(crate) fn bounded(p: &IntegerPolynomial, length: usize, bits: u64) -> bool {
     let coefficients = p.coefficients();

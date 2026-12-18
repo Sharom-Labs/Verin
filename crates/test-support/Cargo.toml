@@ -1,5 +1,5 @@
 [package]
-name = "cedar-test-support"
+name = "verin-test-support"
 version.workspace = true
 edition.workspace = true
 license.workspace = true
@@ -11,8 +11,8 @@ description = "Dev-only: per-test measurement and leak checks, linked by test bi
 test = false
 
 [dependencies]
-cedar-execution.workspace = true
-cedar-test-counters.workspace = true
+verin-execution.workspace = true
+verin-test-counters.workspace = true
 
 [lints]
 workspace = true

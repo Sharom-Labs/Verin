@@ -37,14 +37,14 @@ fn numeric_results_are_proved_exactly() {
         for (operation, inputs, output) in cases {
             assert_eq!(
                 check(ctx, operation, &inputs, &output)?,
-                EvidenceLevel::CedarProved,
+                EvidenceLevel::VerinProved,
                 "{operation}"
             );
         }
         let rank = ctx.rank(a, RankOptions::default())?;
         assert_eq!(
             check(ctx, "rank", &[expr(a)], &Value::Integer(rank))?,
-            EvidenceLevel::CedarProved
+            EvidenceLevel::VerinProved
         );
         Ok(())
     });
@@ -74,7 +74,7 @@ fn null_spaces_and_families_check_with_their_parameters() {
         let basis: Vec<Value> = null_space(ctx, a)?.into_iter().map(expr).collect();
         assert_eq!(
             check(ctx, "null_space", &[expr(a)], &Value::List(basis))?,
-            EvidenceLevel::CedarProved
+            EvidenceLevel::VerinProved
         );
         let b = integers(ctx, &[&[1], &[2]]);
         let family = solve(ctx, a, b)?;
@@ -128,15 +128,15 @@ fn row_reduction_certificates_carry_an_invertible_transform() {
             cites: Vec::new(),
         };
         assert_eq!(
-            cedar_checking::check_certificate(ctx, &certificate)?,
-            EvidenceLevel::CedarProved
+            verin_checking::check_certificate(ctx, &certificate)?,
+            EvidenceLevel::VerinProved
         );
         let singular = integers(ctx, &[&[1, 0], &[0, 0]]);
         let bad = Certificate {
             payload: vec![a, reduced, singular],
             ..certificate
         };
-        assert!(cedar_checking::check_certificate(ctx, &bad).is_err());
+        assert!(verin_checking::check_certificate(ctx, &bad).is_err());
         Ok(())
     });
 }
@@ -179,7 +179,7 @@ fn powers_echelon_forms_and_cofactors_are_proved_exactly() {
         for (operation, inputs, output) in cases {
             assert_eq!(
                 check(ctx, operation, &inputs, &output)?,
-                EvidenceLevel::CedarProved,
+                EvidenceLevel::VerinProved,
                 "{operation}"
             );
         }
@@ -193,7 +193,7 @@ fn powers_echelon_forms_and_cofactors_are_proved_exactly() {
                 &[expr(invertible), minus_two],
                 &expr(inverse_square)
             )?,
-            EvidenceLevel::CedarProved
+            EvidenceLevel::VerinProved
         );
         Ok(())
     });
@@ -260,7 +260,7 @@ fn nilpotency_conditions_are_checked_and_wrong_ones_refuted() {
         let claimed = is_nilpotent(ctx, hidden)?;
         assert_eq!(
             check(ctx, "is_nilpotent", &[expr(hidden)], &expr(claimed))?,
-            EvidenceLevel::CedarProved
+            EvidenceLevel::VerinProved
         );
         let s = matrix(ctx, &[&["a", "1"], &["0", "a"]]);
         let condition = is_nilpotent(ctx, s)?;
@@ -292,7 +292,7 @@ fn singleton_cofactor_uses_the_empty_determinant() {
         let one = integers(ctx, &[&[1]]);
         assert_eq!(
             check(ctx, "adjugate", &[expr(a)], &expr(one))?,
-            EvidenceLevel::CedarProved
+            EvidenceLevel::VerinProved
         );
         Ok(())
     });

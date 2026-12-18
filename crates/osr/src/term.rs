@@ -2,7 +2,7 @@
 //!
 //! Only symbols, variables, integers, applications of a symbol, bindings by
 //! a symbol, and residual integrals exist. Nothing here knows JSON or
-//! Cedar; `format` reads files into terms, and the Cedar bridge maps terms
+//! Verin; `format` reads files into terms, and the Verin bridge maps terms
 //! to expressions.
 
 use std::collections::BTreeSet;

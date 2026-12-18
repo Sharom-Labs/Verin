@@ -7,7 +7,7 @@
 
 use std::cell::RefCell;
 
-use cedar_kernel::{Ctx, Error, ErrorKind, EvidenceLevel, Expr, IdMap, NodeView, Truth};
+use verin_kernel::{Ctx, Error, ErrorKind, EvidenceLevel, Expr, IdMap, NodeView, Truth};
 
 use super::super::evaluate::Evaluation;
 use super::super::gaussian::Gaussian;
@@ -110,7 +110,7 @@ pub(crate) struct Expected<'a> {
     pub roots: Vec<Expr>,
 }
 
-/// Decides the claim: `CedarProved` when the expected polynomials, computed
+/// Decides the claim: `VerinProved` when the expected polynomials, computed
 /// exactly, equal the results' readings and the results keep exactly the
 /// inputs' guards; otherwise at sample points, where `at_point` gives the
 /// expected values from the atoms' values (`None` skips the point).
@@ -142,7 +142,7 @@ pub(crate) fn decide(
             }
         }
         if same && guards_kept {
-            return Ok(EvidenceLevel::CedarProved);
+            return Ok(EvidenceLevel::VerinProved);
         }
         definitely_wrong = (definitely_wrong || expected.len() != claim.results.len())
             && reading.atoms.only_symbols(ctx)?;

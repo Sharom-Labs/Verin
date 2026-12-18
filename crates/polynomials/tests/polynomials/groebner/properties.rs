@@ -3,10 +3,10 @@
 //! (Buchberger's criterion), the basis is reduced, permuting the inputs
 //! changes nothing, and the cofactors multiply back.
 
-use cedar_polynomials::{
+use verin_polynomials::{
     Monomial, MonomialOrder, MultivariateIntegerPolynomial, MultivariateRationalPolynomial,
 };
-use cedar_test_support::start;
+use verin_test_support::start;
 
 use super::to_rational;
 use crate::support::{Generator, run};
@@ -81,7 +81,7 @@ fn basis_is_reduced_and_closed_under_s_polynomials() {
             let (leading, coefficient) = g.leading_term().unwrap();
             assert!(
                 coefficient.is_integer()
-                    && coefficient.numerator() == &cedar_arithmetic::Integer::ONE
+                    && coefficient.numerator() == &verin_arithmetic::Integer::ONE
             );
             for (j, other) in basis.iter().enumerate() {
                 if i == j {
@@ -98,7 +98,7 @@ fn basis_is_reduced_and_closed_under_s_polynomials() {
                         .map(|(a, b)| *a.max(b))
                         .collect(),
                 );
-                let one = cedar_arithmetic::Rational::ONE;
+                let one = verin_arithmetic::Rational::ONE;
                 let left = g
                     .multiply_by_term(&lcm.divide(leading).unwrap(), &one, &run)
                     .unwrap();

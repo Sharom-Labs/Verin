@@ -2,8 +2,8 @@
 //! Gaussian rationals. Use the smaller point core for constant inputs or
 //! when sampling after exact replay declines.
 
-use cedar_kernel::{Ctx, Error};
-use cedar_polynomials::PolynomialError;
+use verin_kernel::{Ctx, Error};
+use verin_polynomials::PolynomialError;
 
 use super::super::gaussian::Gaussian;
 use super::arithmetic::Polynomial;

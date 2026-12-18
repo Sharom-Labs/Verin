@@ -5,8 +5,8 @@
 //! its coefficients' sign variations and has the same parity. Zero and one
 //! variations are exact counts.
 
-use cedar_arithmetic::Integer;
-use cedar_execution::{Interrupt, Run};
+use verin_arithmetic::Integer;
+use verin_execution::{Interrupt, Run};
 
 use crate::PolynomialError;
 

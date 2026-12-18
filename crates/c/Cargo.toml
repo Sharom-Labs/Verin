@@ -1,15 +1,15 @@
 [package]
-name = "cedar-c"
+name = "verin-c"
 version.workspace = true
 edition.workspace = true
 license.workspace = true
 publish = false
-description = "The C API: hand-written core plus functions generated from the declarations (include/cedar.h)."
+description = "The C API: hand-written core plus functions generated from the declarations (include/verin.h)."
 
 # Tests live in tests/ (one binary per crate); no unit-test target.
 [lib]
-name = "cedar_c"
-# The shared library C programs link is built by `cedar-c-library`, so
+name = "verin_c"
+# The shared library C programs link is built by `verin-c-library`, so
 # building this crate's tests does not link it on every edit.
 test = false
 
@@ -20,14 +20,14 @@ crate-type = ["cdylib"]
 test = false
 
 [dependencies]
-cedar-session.workspace = true
-cedar-format.workspace = true
-cedar-storage.workspace = true
-cedar.workspace = true
+verin-session.workspace = true
+verin-format.workspace = true
+verin-storage.workspace = true
+verin.workspace = true
 
 [dev-dependencies]
-cedar-test-counters.workspace = true
-cedar-test-support.workspace = true
+verin-test-counters.workspace = true
+verin-test-support.workspace = true
 
 # The C boundary is the one engine crate that needs `unsafe`: every exported
 # function reads and writes through pointers the C caller passes. It does not

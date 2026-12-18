@@ -3,7 +3,7 @@
 //! functions and their inverses (names pending approval). Named functions
 //! have identity by name, so a node is recognized through its descriptor.
 
-use cedar_kernel::{Ctx, Error, ErrorKind, Expr, FunctionId, NodeView};
+use verin_kernel::{Ctx, Error, ErrorKind, Expr, FunctionId, NodeView};
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub(crate) enum Named {

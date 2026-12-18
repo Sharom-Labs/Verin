@@ -2,7 +2,7 @@
 //! Gaussian integers, so `M^k = N^k / d^k`, with `N^k` by repeated squaring
 //! (binary powering) and every entry written back expanded once.
 
-use cedar_kernel::{Ctx, Error, Expr, Integer};
+use verin_kernel::{Ctx, Error, Expr, Integer};
 
 use super::polynomial::{Arithmetic, Polynomial};
 use super::{Reach, read_matrix};

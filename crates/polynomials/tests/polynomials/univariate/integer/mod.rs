@@ -7,8 +7,8 @@ mod evaluation;
 mod gcd;
 mod square_free;
 
-use cedar_arithmetic::Integer;
-use cedar_polynomials::IntegerPolynomial;
+use verin_arithmetic::Integer;
+use verin_polynomials::IntegerPolynomial;
 
 use crate::support::{hash_of, integer, polynomial};
 

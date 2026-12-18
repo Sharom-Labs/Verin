@@ -1,6 +1,6 @@
 //! Names in LaTeX: `\alpha`, `x_{1}`, `\hat{x}`, `{}^{14}_{6}C`, `\sin`.
 
-use cedar_kernel::{
+use verin_kernel::{
     BuiltinFunction, Ctx, Decorations, Error, ErrorKind, FunctionDescriptor, FunctionId, Mark,
     SymbolId,
 };

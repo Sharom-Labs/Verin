@@ -1,11 +1,11 @@
-//! `cedar_value`: making, reading, and freeing values. Values are plain
+//! `verin_value`: making, reading, and freeing values. Values are plain
 //! data owned by the program (expressions inside them are handles into
 //! their workspace), so these functions need no context. A failed
-//! constructor returns `CEDAR_USAGE_ERROR` with no error object.
+//! constructor returns `VERIN_USAGE_ERROR` with no error object.
 
 use std::ffi::c_char;
 
-use cedar::{Integer, Run, Value};
+use verin::{Integer, Run, Value};
 
 use crate::exports::text_buffer;
 use crate::raw;
@@ -26,19 +26,19 @@ unsafe fn give(value: Value, result: *mut *mut Value) -> Status {
 
 /// A value holding an expression handle.
 #[unsafe(no_mangle)]
-pub extern "C" fn cedar_value_new_expression(expression: u64) -> *mut Value {
-    raw::into_raw(Value::Expr(cedar::Expr::from_bits(expression)))
+pub extern "C" fn verin_value_new_expression(expression: u64) -> *mut Value {
+    raw::into_raw(Value::Expr(verin::Expr::from_bits(expression)))
 }
 
 #[unsafe(no_mangle)]
-pub extern "C" fn cedar_value_new_bool(value: bool) -> *mut Value {
+pub extern "C" fn verin_value_new_bool(value: bool) -> *mut Value {
     raw::into_raw(Value::Bool(value))
 }
 
-/// A truth value; null for a number that is not `CEDAR_FALSE`,
-/// `CEDAR_TRUE`, or `CEDAR_UNKNOWN`.
+/// A truth value; null for a number that is not `VERIN_FALSE`,
+/// `VERIN_TRUE`, or `VERIN_UNKNOWN`.
 #[unsafe(no_mangle)]
-pub extern "C" fn cedar_value_new_truth(value: i32) -> *mut Value {
+pub extern "C" fn verin_value_new_truth(value: i32) -> *mut Value {
     match truth(value, "value") {
         Ok(truth) => raw::into_raw(Value::Truth(truth)),
         Err(_) => std::ptr::null_mut(),
@@ -47,7 +47,7 @@ pub extern "C" fn cedar_value_new_truth(value: i32) -> *mut Value {
 
 /// An exact integer.
 #[unsafe(no_mangle)]
-pub extern "C" fn cedar_value_new_integer(value: i64) -> *mut Value {
+pub extern "C" fn verin_value_new_integer(value: i64) -> *mut Value {
     raw::into_raw(Value::Integer(Integer::from_i64(value)))
 }
 
@@ -58,7 +58,7 @@ pub extern "C" fn cedar_value_new_integer(value: i64) -> *mut Value {
 /// `text` is valid for `length` bytes (or NUL-terminated); `result` is null
 /// or writable.
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn cedar_value_new_integer_from_text(
+pub unsafe extern "C" fn verin_value_new_integer_from_text(
     text: *const c_char,
     length: usize,
     result: *mut *mut Value,
@@ -80,9 +80,9 @@ pub unsafe extern "C" fn cedar_value_new_integer_from_text(
 ///
 /// # Safety
 ///
-/// As for `cedar_value_new_integer_from_text`.
+/// As for `verin_value_new_integer_from_text`.
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn cedar_value_new_text(
+pub unsafe extern "C" fn verin_value_new_text(
     text: *const c_char,
     length: usize,
     result: *mut *mut Value,
@@ -99,7 +99,7 @@ pub unsafe extern "C" fn cedar_value_new_text(
 
 /// No value: an absent optional argument.
 #[unsafe(no_mangle)]
-pub extern "C" fn cedar_value_new_nothing() -> *mut Value {
+pub extern "C" fn verin_value_new_nothing() -> *mut Value {
     raw::into_raw(Value::Nothing)
 }
 
@@ -110,7 +110,7 @@ pub extern "C" fn cedar_value_new_nothing() -> *mut Value {
 /// `items` is null or valid for `count` values, each live; `result` is
 /// null or writable.
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn cedar_value_new_list(
+pub unsafe extern "C" fn verin_value_new_list(
     items: *const *const Value,
     count: usize,
     result: *mut *mut Value,
@@ -133,30 +133,30 @@ pub unsafe extern "C" fn cedar_value_new_list(
 }
 
 /// Frees a value; null is ignored. Items borrowed from it with
-/// `cedar_value_list_item` go with it.
+/// `verin_value_list_item` go with it.
 ///
 /// # Safety
 ///
-/// `value` is null or a value Cedar returned (not a borrowed list item),
+/// `value` is null or a value Verin returned (not a borrowed list item),
 /// not yet freed.
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn cedar_value_free(value: *mut Value) {
+pub unsafe extern "C" fn verin_value_free(value: *mut Value) {
     // SAFETY: as the contract states.
     drop(unsafe { raw::from_raw(value) });
 }
 
-/// What the value holds: `CEDAR_VALUE_EXPRESSION`, ...; 0 for null.
+/// What the value holds: `VERIN_VALUE_EXPRESSION`, ...; 0 for null.
 ///
 /// # Safety
 ///
 /// `value` is null or live.
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn cedar_value_kind(value: *const Value) -> i32 {
+pub unsafe extern "C" fn verin_value_kind(value: *const Value) -> i32 {
     // SAFETY: null or live, per the contract.
     unsafe { raw::object(value) }.map_or(0, values::kind)
 }
 
-/// Reads one kind of value; `CEDAR_USAGE_ERROR` for another kind.
+/// Reads one kind of value; `VERIN_USAGE_ERROR` for another kind.
 ///
 /// # Safety
 ///
@@ -186,7 +186,7 @@ unsafe fn read<T>(
 ///
 /// `value` is null or live; `result` is null or writable.
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn cedar_value_expression(value: *const Value, result: *mut u64) -> Status {
+pub unsafe extern "C" fn verin_value_expression(value: *const Value, result: *mut u64) -> Status {
     // SAFETY: as the contract states.
     unsafe {
         read(value, result, |value| match value {
@@ -198,9 +198,9 @@ pub unsafe extern "C" fn cedar_value_expression(value: *const Value, result: *mu
 
 /// # Safety
 ///
-/// As for `cedar_value_expression`.
+/// As for `verin_value_expression`.
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn cedar_value_bool(value: *const Value, result: *mut bool) -> Status {
+pub unsafe extern "C" fn verin_value_bool(value: *const Value, result: *mut bool) -> Status {
     // SAFETY: as the contract states.
     unsafe {
         read(value, result, |value| match value {
@@ -212,9 +212,9 @@ pub unsafe extern "C" fn cedar_value_bool(value: *const Value, result: *mut bool
 
 /// # Safety
 ///
-/// As for `cedar_value_expression`.
+/// As for `verin_value_expression`.
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn cedar_value_truth(value: *const Value, result: *mut i32) -> Status {
+pub unsafe extern "C" fn verin_value_truth(value: *const Value, result: *mut i32) -> Status {
     // SAFETY: as the contract states.
     unsafe {
         read(value, result, |value| match value {
@@ -224,14 +224,14 @@ pub unsafe extern "C" fn cedar_value_truth(value: *const Value, result: *mut i32
     }
 }
 
-/// An integer value that fits in 64 bits (otherwise `CEDAR_USAGE_ERROR`:
-/// read it with `cedar_value_text`).
+/// An integer value that fits in 64 bits (otherwise `VERIN_USAGE_ERROR`:
+/// read it with `verin_value_text`).
 ///
 /// # Safety
 ///
-/// As for `cedar_value_expression`.
+/// As for `verin_value_expression`.
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn cedar_value_integer(value: *const Value, result: *mut i64) -> Status {
+pub unsafe extern "C" fn verin_value_integer(value: *const Value, result: *mut i64) -> Status {
     // SAFETY: as the contract states.
     unsafe {
         read(value, result, |value| match value {
@@ -242,13 +242,13 @@ pub unsafe extern "C" fn cedar_value_integer(value: *const Value, result: *mut i
 }
 
 /// The text of a text value, or an integer value in decimal: a copy,
-/// NUL-terminated, freed with `cedar_text_free`.
+/// NUL-terminated, freed with `verin_text_free`.
 ///
 /// # Safety
 ///
 /// `value` is null or live; `result` and `length` are null or writable.
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn cedar_value_text(
+pub unsafe extern "C" fn verin_value_text(
     value: *const Value,
     result: *mut *mut c_char,
     length: *mut usize,
@@ -278,7 +278,7 @@ pub unsafe extern "C" fn cedar_value_text(
 ///
 /// `value` is null or live.
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn cedar_value_list_length(value: *const Value) -> usize {
+pub unsafe extern "C" fn verin_value_list_length(value: *const Value) -> usize {
     // SAFETY: null or live, per the contract.
     match unsafe { raw::object(value) } {
         Some(Value::List(items)) => items.len(),
@@ -293,7 +293,7 @@ pub unsafe extern "C" fn cedar_value_list_length(value: *const Value) -> usize {
 ///
 /// `value` is null or live.
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn cedar_value_list_item(value: *const Value, index: usize) -> *const Value {
+pub unsafe extern "C" fn verin_value_list_item(value: *const Value, index: usize) -> *const Value {
     // SAFETY: null or live, per the contract.
     match unsafe { raw::object(value) } {
         Some(Value::List(items)) => items

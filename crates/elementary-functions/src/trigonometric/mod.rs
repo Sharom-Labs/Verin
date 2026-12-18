@@ -3,8 +3,8 @@
 
 mod values;
 
-use cedar_arithmetic::{Integer, Rational};
-use cedar_kernel::{
+use verin_arithmetic::{Integer, Rational};
+use verin_kernel::{
     BuiltinFunction, Construction, Ctx, Error, Expr, FactBits, FunctionId, RuleOutcome,
 };
 
@@ -60,7 +60,7 @@ pub(crate) fn construct(construction: &mut Construction<'_, '_>) -> Result<RuleO
     let argument = *argument;
     let facts = ctx.facts(argument)?;
     if !eligible(&facts) {
-        if facts.bits.contains(cedar_kernel::FactBits::HAS_INFINITY) {
+        if facts.bits.contains(verin_kernel::FactBits::HAS_INFINITY) {
             return crate::infinite::at_infinity(
                 construction,
                 crate::infinite::Function::Circular,
@@ -111,12 +111,12 @@ fn periodic(
     let shifted = angle.dropped || !periods.is_zero();
     if shifted {
         construction.cite(match kind {
-            Kind::Sine => "Cedar.Rules.sinPeriodic",
-            Kind::Cosine => "Cedar.Rules.cosPeriodic",
-            Kind::Tangent => "Cedar.Rules.tanPeriodic",
+            Kind::Sine => "Verin.Rules.sinPeriodic",
+            Kind::Cosine => "Verin.Rules.cosPeriodic",
+            Kind::Tangent => "Verin.Rules.tanPeriodic",
         });
         if angle.dropped {
-            construction.cite("Cedar.Rules.integerMultiply");
+            construction.cite("Verin.Rules.integerMultiply");
         }
     }
     if !angle.rest.is_empty() {
@@ -126,9 +126,9 @@ fn periodic(
         }
         if kind != Kind::Tangent && multiple == Rational::from_integer(Integer::ONE) {
             construction.cite(if kind == Kind::Sine {
-                "Cedar.Rules.sinAntiperiodic"
+                "Verin.Rules.sinAntiperiodic"
             } else {
-                "Cedar.Rules.cosAntiperiodic"
+                "Verin.Rules.cosAntiperiodic"
             });
             return Ok(Some(RuleOutcome::Replace(negate(
                 ctx,
@@ -179,9 +179,9 @@ fn odd_or_even(
 ) -> Result<RuleOutcome, Error> {
     let ctx = construction.ctx();
     construction.cite(match kind {
-        Kind::Sine => "Cedar.Rules.sinNegate",
-        Kind::Cosine => "Cedar.Rules.cosNegate",
-        Kind::Tangent => "Cedar.Rules.tanNegate",
+        Kind::Sine => "Verin.Rules.sinNegate",
+        Kind::Cosine => "Verin.Rules.cosNegate",
+        Kind::Tangent => "Verin.Rules.tanNegate",
     });
     let value = call(ctx, kind, positive)?;
     Ok(RuleOutcome::Replace(if kind.odd() {

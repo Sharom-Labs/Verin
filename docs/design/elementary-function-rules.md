@@ -1,6 +1,6 @@
 # Elementary function rules
 
-Scope: `cedar-elementary-functions` (as built 2026-12-17, names pending
+Scope: `verin-elementary-functions` (as built 2026-12-17, names pending
 approval where marked). `exp`, `log`, `sin`, `cos`, `tan`, `sqrt`, the
 inverse trigonometric functions `arcsin`, `arccos`, `arctan`, `arctan2`, the
 hyperbolic functions `sinh`, `cosh`, `tanh` and their inverses `arsinh`,
@@ -9,14 +9,14 @@ functions](#inverse-trigonometric-and-hyperbolic-functions)), and the
 constants `pi`, `E`, `I`, over finite complex scalars. Same standard of care
 as the [core rules](core-function-rules.md): every rule has a validity
 condition, a guard where definedness is lost, and a Lean theorem in
-`lean/Cedar/Rules/Elementary.lean`. See also [numbers](numbers.md) and
+`lean/Verin/Rules/Elementary.lean`. See also [numbers](numbers.md) and
 [principles](principles.md). The complex parts (`abs`, `conjugate`,
 `real_part`, `imaginary_part`, `sign`, `phase`) live in the same crate and
 have their own page: [complex-part rules](complex-part-rules.md).
 
 ## Meaning and definedness
 
-| Cedar | Lean (Mathlib) | Defined |
+| Verin | Lean (Mathlib) | Defined |
 |---|---|---|
 | `exp z` | `Complex.exp z` | everywhere |
 | `log z` | `Complex.log z`, principal: `-π < Im(log z) ≤ π`, the negative real axis has argument **+π** | `z ≠ 0` (`logValue`, `LogDefined`) |
@@ -28,7 +28,7 @@ have their own page: [complex-part rules](complex-part-rules.md).
 | `I` | `(-1 : ℂ) ^ (1/2 : ℂ)`, equal to `Complex.I` (`imaginaryUnit`) | — |
 
 Mathlib totalizes `log 0 = 0` and `tan` at the poles of `cos` (`tan (π/2) =
-0`). Both are junk values, so Cedar does not follow them: `logValue` and
+0`). Both are junk values, so Verin does not follow them: `logValue` and
 `tanValue` return `none` there, construction of `log(0)` or `tan(π/2)` raises
 `Undefined`, and a rewrite that loses `z ≠ 0` adds the guard. A call such as
 `log(x)` for unknown `x` is kept with no guard: like `x^-1`, the node itself is
@@ -66,28 +66,28 @@ omitted when the facts prove it and `Undefined` when they refute it.
 
 | Input → result | Required evidence | Extra guard | Lean certificate steps |
 |---|---|---|---|
-| `exp(0) → 1` | Argument proved zero | — | `Cedar.Rules.expZero` |
-| `exp(1) → E` | Exact one | — | `Cedar.Rules.expOne` |
-| `E^u → exp(u)` (core's power rule) | Any `u`: the base is the constant `E` | — | `Cedar.Rules.eulerPower` |
-| `exp(log x) → x` | Any `x` (log already excludes zero) | `N(x)` | `Cedar.Rules.expLog`, `Cedar.Rules.logDomain` |
-| `exp(z + 2πik) → exp(z)` | Exact rational multiples of `πi` reduced into `(-1, 1]`; symbolic terms `c·n·π·i` with `c` an even integer and all other factors integral by facts | — | `Cedar.Rules.expPeriodic` (`Cedar.Rules.integerMultiply` for symbolic `n`) |
-| `exp(z + πi) → -exp(z)` | Remaining multiple exactly 1, `z` not empty | — | `Cedar.Rules.expAntiperiodic` |
-| `exp(qπi) → (-1)^q` | Pure exact rational multiple `q` (after the period reduction); power construction reduces `(-1)^q` to `±(-1)^f`, so `exp(πi/2) → I`, `exp(-πi/2) → -I`, `exp(πi/3) → (-1)^(1/3)`, `exp(πi) → -1` | — | `Cedar.Rules.expMinusOnePower` |
-| Otherwise keep | | — | `Cedar.Rules.keep` |
+| `exp(0) → 1` | Argument proved zero | — | `Verin.Rules.expZero` |
+| `exp(1) → E` | Exact one | — | `Verin.Rules.expOne` |
+| `E^u → exp(u)` (core's power rule) | Any `u`: the base is the constant `E` | — | `Verin.Rules.eulerPower` |
+| `exp(log x) → x` | Any `x` (log already excludes zero) | `N(x)` | `Verin.Rules.expLog`, `Verin.Rules.logDomain` |
+| `exp(z + 2πik) → exp(z)` | Exact rational multiples of `πi` reduced into `(-1, 1]`; symbolic terms `c·n·π·i` with `c` an even integer and all other factors integral by facts | — | `Verin.Rules.expPeriodic` (`Verin.Rules.integerMultiply` for symbolic `n`) |
+| `exp(z + πi) → -exp(z)` | Remaining multiple exactly 1, `z` not empty | — | `Verin.Rules.expAntiperiodic` |
+| `exp(qπi) → (-1)^q` | Pure exact rational multiple `q` (after the period reduction); power construction reduces `(-1)^q` to `±(-1)^f`, so `exp(πi/2) → I`, `exp(-πi/2) → -I`, `exp(πi/3) → (-1)^(1/3)`, `exp(πi) → -1` | — | `Verin.Rules.expMinusOnePower` |
+| Otherwise keep | | — | `Verin.Rules.keep` |
 
 ## log
 
 | Input → result | Required evidence | Extra guard | Lean certificate steps |
 |---|---|---|---|
-| `log(0) → Undefined` | Argument proved zero | Failed `N(0)` | `Cedar.Rules.rejectLogZero` |
-| `log(1) → 0` | Exact one | — | `Cedar.Rules.logOne` |
-| `log(-1) → π·I` | Exact minus one (argument +π) | — | `Cedar.Rules.logMinusOne` |
-| `log(E) → 1` | The constant `E` | — | `Cedar.Rules.logE` |
-| `log((-1)^f) → fπi` | Rational `-1 < f ≤ 1` (canonical `0 < f < 1`); so `log(I) → πi/2` | — | `Cedar.Rules.logMinusOnePower` |
-| `log(-(-1)^f) → (f-1)πi` | Rational `0 < f ≤ 2`; so `log(-I) → -πi/2` | — | `Cedar.Rules.logNegatedMinusOnePower` |
-| `log(exp z) → z` | `z` real by facts | — | `Cedar.Rules.logExpReal` |
-| `log(exp(r + qπi)) → r + qπi` | Every other term real by facts, `-1 < q ≤ 1` exact rational | — | `Cedar.Rules.logExpShift`, `Cedar.Rules.realAdd` |
-| Otherwise keep (also `log(exp z)` for complex `z`) | | — | `Cedar.Rules.keep` |
+| `log(0) → Undefined` | Argument proved zero | Failed `N(0)` | `Verin.Rules.rejectLogZero` |
+| `log(1) → 0` | Exact one | — | `Verin.Rules.logOne` |
+| `log(-1) → π·I` | Exact minus one (argument +π) | — | `Verin.Rules.logMinusOne` |
+| `log(E) → 1` | The constant `E` | — | `Verin.Rules.logE` |
+| `log((-1)^f) → fπi` | Rational `-1 < f ≤ 1` (canonical `0 < f < 1`); so `log(I) → πi/2` | — | `Verin.Rules.logMinusOnePower` |
+| `log(-(-1)^f) → (f-1)πi` | Rational `0 < f ≤ 2`; so `log(-I) → -πi/2` | — | `Verin.Rules.logNegatedMinusOnePower` |
+| `log(exp z) → z` | `z` real by facts | — | `Verin.Rules.logExpReal` |
+| `log(exp(r + qπi)) → r + qπi` | Every other term real by facts, `-1 < q ≤ 1` exact rational | — | `Verin.Rules.logExpShift`, `Verin.Rules.realAdd` |
+| Otherwise keep (also `log(exp z)` for complex `z`) | | — | `Verin.Rules.keep` |
 
 `log(exp z) = z` holds exactly when `-π < Im z ≤ π`; facts can prove that only
 through reality, or through an explicit rational multiple of `πi` (which
@@ -98,13 +98,13 @@ gives `r - πi/2`).
 
 | Input → result | Required evidence | Extra guard | Lean certificate steps |
 |---|---|---|---|
-| `sin(0) → 0`, `cos(0) → 1`, `tan(0) → 0` | Argument proved zero | — | `Cedar.Rules.sinZero`, `Cedar.Rules.cosZero`, `Cedar.Rules.tanZero` |
-| `f(z + 2πk) → f(z)` (`tan`: `πk`) | Exact rational multiples of `π` reduced into `(-1, 1]` (`tan`: `(-1/2, 1/2]`); symbolic `c·n·π` with `c` a multiple of the period and integral factors | — | `Cedar.Rules.sinPeriodic`, `Cedar.Rules.cosPeriodic`, `Cedar.Rules.tanPeriodic` (`Cedar.Rules.integerMultiply`) |
-| `sin(z + π) → -sin z`, `cos(z + π) → -cos z` | Remaining multiple exactly 1, other terms present | — | `Cedar.Rules.sinAntiperiodic`, `Cedar.Rules.cosAntiperiodic` |
-| `f(-a) → ±f(a)` (odd `sin`, `tan`; even `cos`) | `a` a negative number, a product with a negative rational coefficient, or a negative multiple of `π` | — | `Cedar.Rules.sinNegate`, `Cedar.Rules.cosNegate`, `Cedar.Rules.tanNegate` |
-| `f(qπ)` for `q` in `{0, 1/6, 1/4, 1/3, 1/2}` → table value | After reduction; `sin`/`cos` reach `(1/2, 1]` through the supplement | — | `Cedar.Rules.sinPiDivSix`, `Cedar.Rules.sinPiDivFour`, `Cedar.Rules.sinPiDivThree`, `Cedar.Rules.sinPiDivTwo`, `Cedar.Rules.cosPiDivSix`, `Cedar.Rules.cosPiDivFour`, `Cedar.Rules.cosPiDivThree`, `Cedar.Rules.cosPiDivTwo`, `Cedar.Rules.tanPiDivSix`, `Cedar.Rules.tanPiDivFour`, `Cedar.Rules.tanPiDivThree`, `Cedar.Rules.sinSupplement`, `Cedar.Rules.cosSupplement`, `Cedar.Rules.squareRootReal` |
-| `tan(π/2 + kπ) → Undefined` | After reduction, exactly `1/2` | Raises (cos is zero) | `Cedar.Rules.tanPole` |
-| Otherwise keep (an unlisted reduced angle such as `sin(2π/5)` stays) | | — | `Cedar.Rules.keep` |
+| `sin(0) → 0`, `cos(0) → 1`, `tan(0) → 0` | Argument proved zero | — | `Verin.Rules.sinZero`, `Verin.Rules.cosZero`, `Verin.Rules.tanZero` |
+| `f(z + 2πk) → f(z)` (`tan`: `πk`) | Exact rational multiples of `π` reduced into `(-1, 1]` (`tan`: `(-1/2, 1/2]`); symbolic `c·n·π` with `c` a multiple of the period and integral factors | — | `Verin.Rules.sinPeriodic`, `Verin.Rules.cosPeriodic`, `Verin.Rules.tanPeriodic` (`Verin.Rules.integerMultiply`) |
+| `sin(z + π) → -sin z`, `cos(z + π) → -cos z` | Remaining multiple exactly 1, other terms present | — | `Verin.Rules.sinAntiperiodic`, `Verin.Rules.cosAntiperiodic` |
+| `f(-a) → ±f(a)` (odd `sin`, `tan`; even `cos`) | `a` a negative number, a product with a negative rational coefficient, or a negative multiple of `π` | — | `Verin.Rules.sinNegate`, `Verin.Rules.cosNegate`, `Verin.Rules.tanNegate` |
+| `f(qπ)` for `q` in `{0, 1/6, 1/4, 1/3, 1/2}` → table value | After reduction; `sin`/`cos` reach `(1/2, 1]` through the supplement | — | `Verin.Rules.sinPiDivSix`, `Verin.Rules.sinPiDivFour`, `Verin.Rules.sinPiDivThree`, `Verin.Rules.sinPiDivTwo`, `Verin.Rules.cosPiDivSix`, `Verin.Rules.cosPiDivFour`, `Verin.Rules.cosPiDivThree`, `Verin.Rules.cosPiDivTwo`, `Verin.Rules.tanPiDivSix`, `Verin.Rules.tanPiDivFour`, `Verin.Rules.tanPiDivThree`, `Verin.Rules.sinSupplement`, `Verin.Rules.cosSupplement`, `Verin.Rules.squareRootReal` |
+| `tan(π/2 + kπ) → Undefined` | After reduction, exactly `1/2` | Raises (cos is zero) | `Verin.Rules.tanPole` |
+| Otherwise keep (an unlisted reduced angle such as `sin(2π/5)` stays) | | — | `Verin.Rules.keep` |
 
 Table values: `sin(π/6) = 1/2`, `sin(π/4) = (1/2)·√2`, `sin(π/3) = (1/2)·√3`,
 `tan(π/6) = (1/3)·√3`, `tan(π/3) = √3`, with `√n` the power `n^(1/2)` and the
@@ -119,18 +119,18 @@ Markers (pattern, pending, hold) propagate as in the core table.
 
 | Fact | Sufficient condition | Lean certificate steps |
 |---|---|---|
-| `exp z` nonzero | Always | `Cedar.Rules.expNonzero` |
-| `exp z` positive real | `z` real | `Cedar.Rules.expPositive` |
-| `sin z`, `cos z`, `tan z` real | `z` real (`tan`: where defined) | `Cedar.Rules.sinReal`, `Cedar.Rules.cosReal`, `Cedar.Rules.tanReal` |
-| `log z` real | `z` positive real | `Cedar.Rules.logReal` |
-| `log z` positive / negative | `z` an exact rational above / below one | `Cedar.Rules.logPositive`, `Cedar.Rules.logNegative` |
-| `pi`, `E` positive real | Always | `Cedar.Rules.piPositive`, `Cedar.Rules.eulerPositive` |
+| `exp z` nonzero | Always | `Verin.Rules.expNonzero` |
+| `exp z` positive real | `z` real | `Verin.Rules.expPositive` |
+| `sin z`, `cos z`, `tan z` real | `z` real (`tan`: where defined) | `Verin.Rules.sinReal`, `Verin.Rules.cosReal`, `Verin.Rules.tanReal` |
+| `log z` real | `z` positive real | `Verin.Rules.logReal` |
+| `log z` positive / negative | `z` an exact rational above / below one | `Verin.Rules.logPositive`, `Verin.Rules.logNegative` |
+| `pi`, `E` positive real | Always | `Verin.Rules.piPositive`, `Verin.Rules.eulerPositive` |
 
 Facts cannot express `-1 ≤ sin x ≤ 1`; nothing is claimed about it.
 
 ## Counterexamples
 
-`lean/Cedar/MustFail/Elementary.lean` proves that these tempting rules are
+`lean/Verin/MustFail/Elementary.lean` proves that these tempting rules are
 false, so the table above must never contain them: `log(xy) = log x + log y`
 even for nonzero `x, y` (`logProduct`, at `x = y = -1`); `log(exp z) = z` for
 all `z` (`logExpUnrestricted`, at `2πi`); `log(x²) = 2 log x`
@@ -202,9 +202,9 @@ kernel change was needed; rules recognize a call through its descriptor.
 
 Mathlib has only real `arcsin`, `arccos`, `arsinh`, `arcosh`, `artanh` and a
 complex `arctan` that is not odd on its lower cut (`MustFail.mathlibArctanNotOdd`),
-so Cedar defines each through the principal `log` (argument in `(-π, π]`)
+so Verin defines each through the principal `log` (argument in `(-π, π]`)
 and the principal square root `√t = t^(1/2)`, in
-`lean/Cedar/Rules/InverseTrigonometric.lean` and `Hyperbolic.lean`. These are
+`lean/Verin/Rules/InverseTrigonometric.lean` and `Hyperbolic.lean`. These are
 Kahan's formulas ("Branch cuts for complex elementary functions", 1987),
 which give the same cuts as DLMF §4.23 and §4.37 and, on the cuts, the values
 of counterclockwise continuity (the same rule that puts `log(-1) = πi`). SymPy
@@ -212,7 +212,7 @@ and mpmath give the same values everywhere, cuts included (checked at `±2`,
 `±2i`, `i/2` for all six). Mathematica documents the same cut sets; its
 values on the cuts were not checked here.
 
-| Cedar | Definition | Defined | Cuts (value on the cut) |
+| Verin | Definition | Defined | Cuts (value on the cut) |
 |---|---|---|---|
 | `arcsin z` | `-i log(iz + √(1 - z²))` | everywhere | `(-∞, -1)`, `(1, ∞)` (from above on the left, from below on the right) |
 | `arccos z` | `π/2 - arcsin z` | everywhere | as `arcsin` |
@@ -269,7 +269,7 @@ Not folded (kept as calls): other inverse values (`arcsin(1/3)`), `sinh` of
 imaginary multiples of `π` (`sinh(πi/2) = i` would need the `sin` table
 through `i`; later), periodicity of the hyperbolic functions in `2πi`, and
 `arsinh(sinh z)`-style compositions, which hold only on a strip:
-`lean/Cedar/MustFail/InverseFunctions.lean` refutes `arcsin(sin z) = z`
+`lean/Verin/MustFail/InverseFunctions.lean` refutes `arcsin(sin z) = z`
 (`arcsinSinUnrestricted`, at `π`), `arccos(cos z) = z` (at `2π`),
 `arctan(tan z) = z` (at `π`), `arsinh(sinh z) = z` (at `πi`),
 `arcosh(cosh z) = z` (at `2πi`), `artanh(tanh z) = z` (at `πi`),

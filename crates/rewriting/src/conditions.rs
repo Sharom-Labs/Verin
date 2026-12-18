@@ -5,7 +5,7 @@
 //! decides. Otherwise this file decides from build-time facts alone, using
 //! sufficient conditions only, so `True` is always a proof.
 
-use cedar_kernel::{
+use verin_kernel::{
     BuiltinFunction, Ctx, Error, ErrorKind, Expr, FactBits, Integer, NodeView, Truth, Value,
 };
 

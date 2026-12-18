@@ -1,9 +1,9 @@
-use cedar_test_runner::classification::{
+use verin_test_runner::classification::{
     Finding, Policy, calibrate, classify_test, contention_factor, edit_to_test_slide,
     estimate_contention, neighbor_ratios,
 };
-use cedar_test_runner::measurement::{Metric, Metrics, Observation, Tier};
-use cedar_test_support::start;
+use verin_test_runner::measurement::{Metric, Metrics, Observation, Tier};
+use verin_test_support::start;
 
 fn metrics(wall: u64, instructions: Option<u64>, allocations: u64) -> Metrics {
     Metrics {

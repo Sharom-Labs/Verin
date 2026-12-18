@@ -1,10 +1,10 @@
 //! SymPy's benchmark suite: `benchmarks/core/expand.py` (expand without
 //! options) and `benchmarks/polys.py` (gcd of expressions). The `dense`
 //! and `sparse` variants of a gcd measure SymPy's `Poly` and polynomial
-//! ring representations; Cedar has no polynomial type at the expression
+//! ring representations; Verin has no polynomial type at the expression
 //! level, so all three run the same gcd of expressions.
 
-use cedar::*;
+use verin::*;
 
 use super::examples::{
     Example, gaussian_integer, linear_dense_quadratic, quadratic_non_monic, sparse_high_degree,

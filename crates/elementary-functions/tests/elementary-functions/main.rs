@@ -16,6 +16,6 @@ mod roots;
 mod support;
 mod trigonometric;
 
-pub use cedar_arithmetic::{Integer, Rational};
-pub use cedar_kernel::*;
+pub use verin_arithmetic::{Integer, Rational};
+pub use verin_kernel::*;
 pub use support::*;

@@ -1,12 +1,12 @@
 use std::sync::Arc;
 
-use cedar_checking::{RecordedStep, record, rewrite_chain};
-use cedar_execution::Run;
-use cedar_format::{
+use verin_checking::{RecordedStep, record, rewrite_chain};
+use verin_execution::Run;
+use verin_format::{
     CERTIFICATE_TAG, CERTIFICATE_VERSION, MAGIC, ValueReader, ValueWriter, body, header,
     read_certificate, read_steps, write_certificate, write_steps,
 };
-use cedar_kernel::*;
+use verin_kernel::*;
 
 use crate::support::*;
 
@@ -39,7 +39,7 @@ fn sample(ctx: &Ctx<'_>) -> Result<Certificate, Error> {
         output: int(ctx, 1),
         conditions: vec![relation(ctx, BuiltinFunction::NotEqual, x, int(ctx, 0))],
         assumed: Vec::new(),
-        theorems: vec![theorem("Cedar.Rules.cancelInverse")],
+        theorems: vec![theorem("Verin.Rules.cancelInverse")],
     };
     let mut certificate = rewrite_chain(ctx, claim, &[step])?;
     certificate.payload.push(lambda);
@@ -67,7 +67,7 @@ fn certificates_round_trip_and_rewrite_to_the_same_bytes() {
 fn the_bytes_do_not_depend_on_the_workspace() {
     let first = with_ctx(|ctx| write_certificate(ctx, &sample(ctx)?));
     // A second workspace that interned other things first.
-    let test = cedar_test_support::start();
+    let test = verin_test_support::start();
     let workspace = Workspace::new(registry());
     test.track_engine_memory(workspace.engine_memory());
     let run = Run::unlimited();
@@ -124,7 +124,7 @@ fn recorded_steps_round_trip_with_their_assumed_facts() {
         let steps = recording.steps();
         assert!(steps.iter().any(|step| matches!(
             step,
-            cedar_checking::RecordedStep::Construction(step) if !step.assumed.is_empty()
+            verin_checking::RecordedStep::Construction(step) if !step.assumed.is_empty()
         )));
         let bytes = write_steps(ctx, &steps)?;
         assert_eq!(read_steps(ctx, &bytes)?, steps);

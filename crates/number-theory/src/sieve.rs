@@ -1,6 +1,6 @@
 //! The sieve of Eratosthenes.
 
-use cedar_execution::{Interrupt, Run};
+use verin_execution::{Interrupt, Run};
 
 /// Sieve entries between two cancellation checks.
 const ENTRIES_PER_CHECK: usize = 1 << 16;

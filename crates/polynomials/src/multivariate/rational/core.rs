@@ -2,8 +2,8 @@
 
 use std::cmp::Ordering;
 
-use cedar_arithmetic::Rational;
-use cedar_execution::{Interrupt, Run};
+use verin_arithmetic::Rational;
+use verin_execution::{Interrupt, Run};
 
 use super::MultivariateRationalPolynomial;
 use crate::{Monomial, MonomialOrder, PolynomialError};

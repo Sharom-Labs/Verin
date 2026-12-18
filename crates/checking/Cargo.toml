@@ -1,5 +1,5 @@
 [package]
-name = "cedar-checking"
+name = "verin-checking"
 version.workspace = true
 edition.workspace = true
 license.workspace = true
@@ -10,34 +10,34 @@ publish = false
 test = false
 
 [dependencies]
-cedar-arithmetic.workspace = true
-cedar-execution.workspace = true
-cedar-format.workspace = true
-cedar-kernel.workspace = true
-cedar-lean.workspace = true
-cedar-number-theory.workspace = true
-cedar-osr.workspace = true
-cedar-polynomials.workspace = true
+verin-arithmetic.workspace = true
+verin-execution.workspace = true
+verin-format.workspace = true
+verin-kernel.workspace = true
+verin-lean.workspace = true
+verin-number-theory.workspace = true
+verin-osr.workspace = true
+verin-polynomials.workspace = true
 
 [dev-dependencies]
-cedar-algebra.workspace = true
-cedar-algebraic-numbers.workspace = true
-cedar-api.workspace = true
-cedar-calculus.workspace = true
-cedar-conditions.workspace = true
-cedar-core-functions.workspace = true
-cedar-declarations.workspace = true
-cedar-elementary-functions.workspace = true
-cedar-integration.workspace = true
-cedar-linear-algebra.workspace = true
-cedar-parsing.workspace = true
-cedar-rewriting.workspace = true
-cedar-sets.workspace = true
-cedar-simplification.workspace = true
-cedar-solving.workspace = true
-cedar-test-counters.workspace = true
-cedar-test-support.workspace = true
-cedar-units.workspace = true
+verin-algebra.workspace = true
+verin-algebraic-numbers.workspace = true
+verin-api.workspace = true
+verin-calculus.workspace = true
+verin-conditions.workspace = true
+verin-core-functions.workspace = true
+verin-declarations.workspace = true
+verin-elementary-functions.workspace = true
+verin-integration.workspace = true
+verin-linear-algebra.workspace = true
+verin-parsing.workspace = true
+verin-rewriting.workspace = true
+verin-sets.workspace = true
+verin-simplification.workspace = true
+verin-solving.workspace = true
+verin-test-counters.workspace = true
+verin-test-support.workspace = true
+verin-units.workspace = true
 
 [lints]
 workspace = true

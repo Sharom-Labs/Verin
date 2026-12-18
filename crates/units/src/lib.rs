@@ -23,7 +23,7 @@ mod operations;
 mod quantities;
 mod suggest;
 
-use cedar_kernel::{Ctx, Error, Expr, RegistrationError, RegistryBuilder};
+use verin_kernel::{Ctx, Error, Expr, RegistrationError, RegistryBuilder};
 
 pub use checks::dimension_of;
 pub use conversion::convert_units;

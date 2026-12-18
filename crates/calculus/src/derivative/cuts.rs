@@ -28,7 +28,7 @@
 //! trigonometric and hyperbolic functions, and a constant base `c^v` have
 //! no cut.
 
-use cedar_kernel::{BuiltinFunction, Error, ErrorKind, Expr, FactBits, Integer, StandardDomain};
+use verin_kernel::{BuiltinFunction, Error, ErrorKind, Expr, FactBits, Integer, StandardDomain};
 
 use super::Differentiator;
 
@@ -67,11 +67,11 @@ impl Differentiator<'_, '_> {
     pub(super) fn constant_exponent_cut(&mut self, u: Expr, exponent: Expr) -> Result<(), Error> {
         let ctx = self.ctx;
         let value = ctx.view(exponent)?;
-        if let cedar_kernel::NodeView::Integer(n) = value {
+        if let verin_kernel::NodeView::Integer(n) = value {
             self.cite(if n.is_negative() {
-                "Cedar.Rules.derivativeIntegerPower"
+                "Verin.Rules.derivativeIntegerPower"
             } else {
-                "Cedar.Rules.derivativeNaturalPower"
+                "Verin.Rules.derivativeNaturalPower"
             });
             return Ok(());
         }
@@ -80,23 +80,23 @@ impl Differentiator<'_, '_> {
             // An integer parameter of unknown sign may specialize to a
             // natural number (including at a zero base).
             if facts.bits.0 & (FactBits::NONNEGATIVE | FactBits::POSITIVE) == 0 {
-                self.cite("Cedar.Rules.derivativeIntegerPower");
+                self.cite("Verin.Rules.derivativeIntegerPower");
             }
             if facts.bits.0 & FactBits::NEGATIVE == 0 {
-                self.cite("Cedar.Rules.derivativeNaturalPower");
+                self.cite("Verin.Rules.derivativeNaturalPower");
             }
             return Ok(());
         }
         if self.off_cut(u, u)? == Cut::RealPath {
             self.definedness.require_nonzero(ctx, u)?;
-            self.cite("Cedar.Rules.derivativeConstantExponentRealPath");
+            self.cite("Verin.Rules.derivativeConstantExponentRealPath");
         } else if self.cites.is_some() {
-            let sqrt = matches!(value, cedar_kernel::NodeView::Rational(q)
+            let sqrt = matches!(value, verin_kernel::NodeView::Rational(q)
                 if q.numerator().to_i64() == Some(1) && q.denominator().to_i64() == Some(2));
             self.cite(if sqrt {
-                "Cedar.Rules.derivativeSqrtSlitPlane"
+                "Verin.Rules.derivativeSqrtSlitPlane"
             } else {
-                "Cedar.Rules.derivativeConstantExponentSlitPlane"
+                "Verin.Rules.derivativeConstantExponentSlitPlane"
             });
         }
         Ok(())
@@ -107,10 +107,10 @@ impl Differentiator<'_, '_> {
     pub(super) fn arctan2_cut(&mut self, y: Expr, x: Expr) -> Result<(), Error> {
         let ctx = self.ctx;
         if !self.mentions(y)? {
-            self.cite("Cedar.Rules.derivativeArctan2FixedY");
+            self.cite("Verin.Rules.derivativeArctan2FixedY");
             return Ok(());
         }
-        self.cite("Cedar.Rules.derivativeArctan2OffCut");
+        self.cite("Verin.Rules.derivativeArctan2OffCut");
         let nonzero = FactBits::NONZERO | FactBits::POSITIVE | FactBits::NEGATIVE;
         if ctx.facts(x)?.bits.0 & FactBits::POSITIVE != 0 || ctx.facts(y)?.bits.0 & nonzero != 0 {
             return Ok(());

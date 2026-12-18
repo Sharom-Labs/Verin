@@ -5,8 +5,8 @@
 //! `cot z = cos z · (sin z)^-1`, not `(tan z)^-1`: it is defined (zero) where
 //! `cos z` vanishes.
 
-use cedar_arithmetic::Integer;
-use cedar_kernel::{BuiltinFunction, ConstructRule, Construction, Ctx, Error, Expr, RuleOutcome};
+use verin_arithmetic::Integer;
+use verin_kernel::{BuiltinFunction, ConstructRule, Construction, Ctx, Error, Expr, RuleOutcome};
 
 use crate::names::Named;
 

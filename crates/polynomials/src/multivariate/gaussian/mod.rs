@@ -9,8 +9,8 @@
 mod gcd;
 mod integer;
 
-use cedar_arithmetic::Integer;
-use cedar_execution::Run;
+use verin_arithmetic::Integer;
+use verin_execution::Run;
 
 use super::exact_division::divide_exactly;
 use super::variables::{divide_coefficients, scale};

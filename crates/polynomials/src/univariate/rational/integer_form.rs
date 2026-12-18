@@ -1,8 +1,8 @@
 //! Content and primitive part over the integers, and the algorithms that
 //! work through them: gcd and square-free decomposition.
 
-use cedar_arithmetic::{Integer, Rational};
-use cedar_execution::Run;
+use verin_arithmetic::{Integer, Rational};
+use verin_execution::Run;
 
 use super::RationalPolynomial;
 use crate::{IntegerPolynomial, PolynomialError};

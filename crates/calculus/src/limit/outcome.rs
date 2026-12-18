@@ -3,7 +3,7 @@
 //! (undecided, a parameter whose sign decides the answer, or an error that
 //! must reach the caller).
 
-use cedar_kernel::{BuiltinFunction, Ctx, Error, ErrorKind, Expr, FactBits, NodeView};
+use verin_kernel::{BuiltinFunction, Ctx, Error, ErrorKind, Expr, FactBits, NodeView};
 
 #[derive(Clone, Debug, PartialEq)]
 pub(crate) enum Outcome {
@@ -138,7 +138,7 @@ pub(crate) fn constant_sign(ctx: &Ctx<'_>, c: Expr) -> Result<i8, Stop> {
     let real = facts
         .domain
         .standard
-        .contains(cedar_kernel::StandardDomain::REALS);
+        .contains(verin_kernel::StandardDomain::REALS);
     if real && matches!(ctx.view(c)?, NodeView::Symbol(_)) {
         return Err(Stop::NeedsSign(c));
     }
@@ -154,5 +154,5 @@ pub(crate) fn is_real(ctx: &Ctx<'_>, c: Expr) -> Result<bool, Error> {
         .facts(c)?
         .domain
         .standard
-        .contains(cedar_kernel::StandardDomain::REALS))
+        .contains(verin_kernel::StandardDomain::REALS))
 }

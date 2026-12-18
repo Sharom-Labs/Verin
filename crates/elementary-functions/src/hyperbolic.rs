@@ -2,8 +2,8 @@
 //! zero): values at zero, parity, at the logarithm of a nonzero rational
 //! (`exp(log r) = r`, so `cosh(log 2) = 5/4`), and after their inverses.
 
-use cedar_arithmetic::{Integer, Rational};
-use cedar_kernel::{
+use verin_arithmetic::{Integer, Rational};
+use verin_kernel::{
     BuiltinFunction, Construction, Ctx, Error, Expr, FactBits, NodeView, RuleOutcome,
 };
 
@@ -24,7 +24,7 @@ pub(crate) fn construct(
     let argument = *argument;
     let facts = ctx.facts(argument)?;
     if !eligible(&facts) {
-        if facts.bits.contains(cedar_kernel::FactBits::HAS_INFINITY) {
+        if facts.bits.contains(verin_kernel::FactBits::HAS_INFINITY) {
             return crate::infinite::at_infinity(
                 construction,
                 crate::infinite::Function::Named(named),
@@ -35,9 +35,9 @@ pub(crate) fn construct(
     }
     if facts.bits.contains(FactBits::ZERO) {
         let (value, theorem) = match named {
-            Named::Cosh => (1, "Cedar.Rules.coshZero"),
-            Named::Sinh => (0, "Cedar.Rules.sinhZero"),
-            _ => (0, "Cedar.Rules.tanhZero"),
+            Named::Cosh => (1, "Verin.Rules.coshZero"),
+            Named::Sinh => (0, "Verin.Rules.sinhZero"),
+            _ => (0, "Verin.Rules.tanhZero"),
         };
         construction.cite(theorem);
         return Ok(RuleOutcome::Replace(ctx.integer(Integer::from_i64(value))?));
@@ -60,15 +60,15 @@ pub(crate) fn construct(
     let value = named.call(ctx, &[positive])?;
     Ok(RuleOutcome::Replace(match named {
         Named::Cosh => {
-            construction.cite("Cedar.Rules.coshNegate");
+            construction.cite("Verin.Rules.coshNegate");
             value
         }
         Named::Sinh => {
-            construction.cite("Cedar.Rules.sinhNegate");
+            construction.cite("Verin.Rules.sinhNegate");
             negate(ctx, value)?
         }
         _ => {
-            construction.cite("Cedar.Rules.tanhNegate");
+            construction.cite("Verin.Rules.tanhNegate");
             negate(ctx, value)?
         }
     }))
@@ -100,15 +100,15 @@ fn at_logarithm(
     let inverse = one.divide(r, run)?;
     let value = match named {
         Named::Sinh => {
-            construction.cite("Cedar.Rules.sinhLog");
+            construction.cite("Verin.Rules.sinhLog");
             r.subtract(&inverse, run)?.multiply(&half, run)?
         }
         Named::Cosh => {
-            construction.cite("Cedar.Rules.coshLog");
+            construction.cite("Verin.Rules.coshLog");
             r.add(&inverse, run)?.multiply(&half, run)?
         }
         _ => {
-            construction.cite("Cedar.Rules.tanhLog");
+            construction.cite("Verin.Rules.tanhLog");
             let square = r.multiply(r, run)?;
             square
                 .subtract(&one, run)?

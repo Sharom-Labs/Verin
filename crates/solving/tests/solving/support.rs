@@ -4,7 +4,7 @@ use crate::engine::*;
 
 /// Runs `body` in a fresh, measured workspace on the process registry.
 pub fn with_ctx<R>(body: impl FnOnce(&Ctx<'_>) -> Result<R, Error>) -> R {
-    let test = cedar_test_support::start();
+    let test = verin_test_support::start();
     let workspace = Workspace::new(crate::engine::registry());
     test.track_engine_memory(workspace.engine_memory());
     let run = Run::unlimited();
@@ -172,6 +172,6 @@ pub fn check_answer(input: &str, unknowns: &str, answer: &str) -> Result<Evidenc
 pub fn complete(input: &str, unknowns: &str) -> bool {
     with_ctx(|ctx| {
         let result = solve_with(ctx, input, unknowns, "auto")?;
-        cedar_rewriting::is_complete(ctx, result)
+        verin_rewriting::is_complete(ctx, result)
     })
 }

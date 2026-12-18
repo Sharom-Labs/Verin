@@ -4,7 +4,7 @@
 
 use std::cmp::Ordering;
 
-use cedar_kernel::{BuiltinFunction, Error, Expr, FactBits, NodeView, StandardDomain, Truth};
+use verin_kernel::{BuiltinFunction, Error, Expr, FactBits, NodeView, StandardDomain, Truth};
 
 use super::boxes::ComplexBox;
 use super::compare::{Agreement, agreement, order, sign};

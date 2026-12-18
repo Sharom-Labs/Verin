@@ -1,6 +1,6 @@
 //! Powers by repeated squaring.
 
-use cedar_execution::{Interrupt, Run};
+use verin_execution::{Interrupt, Run};
 
 use super::{Integer, Representation};
 

@@ -1,8 +1,8 @@
 //! Recorded constructions cite only theorems of the Lean library, and the
 //! exact checker refutes none of them.
 
-use cedar_checking::{RecordedStep, check_step, record};
-use cedar_format::theorems::is_known_theorem;
+use verin_checking::{RecordedStep, check_step, record};
+use verin_format::theorems::is_known_theorem;
 
 use super::*;
 
@@ -46,18 +46,18 @@ fn rules_cite_known_theorems() {
             check_step(ctx, &step)?;
         }
         for expected in [
-            "Cedar.Rules.expLog",
-            "Cedar.Rules.expOne",
-            "Cedar.Rules.logExpReal",
-            "Cedar.Rules.logMinusOne",
-            "Cedar.Rules.sinSupplement",
-            "Cedar.Rules.sinPiDivSix",
-            "Cedar.Rules.cosNegate",
-            "Cedar.Rules.tanPeriodic",
-            "Cedar.Rules.tanPiDivThree",
-            "Cedar.Rules.sinAntiperiodic",
-            "Cedar.Rules.expMinusOnePower",
-            "Cedar.Rules.imaginaryUnit",
+            "Verin.Rules.expLog",
+            "Verin.Rules.expOne",
+            "Verin.Rules.logExpReal",
+            "Verin.Rules.logMinusOne",
+            "Verin.Rules.sinSupplement",
+            "Verin.Rules.sinPiDivSix",
+            "Verin.Rules.cosNegate",
+            "Verin.Rules.tanPeriodic",
+            "Verin.Rules.tanPiDivThree",
+            "Verin.Rules.sinAntiperiodic",
+            "Verin.Rules.expMinusOnePower",
+            "Verin.Rules.imaginaryUnit",
         ] {
             assert!(
                 cited.iter().any(|name| name == expected),
@@ -104,7 +104,7 @@ fn inverse_function_rules_cite_known_theorems_and_check() {
         ];
         let (result, recording) = record(ctx, |ctx| -> Result<(), Error> {
             for text in texts {
-                cedar_parsing::parse(ctx, text, false)?;
+                verin_parsing::parse(ctx, text, false)?;
             }
             let arctan2 = ctx.registry().function("arctan2").unwrap();
             ctx.construct(arctan2, &[r, p])?;
@@ -127,31 +127,31 @@ fn inverse_function_rules_cite_known_theorems_and_check() {
             check_step(ctx, &step)?;
         }
         for expected in [
-            "Cedar.Rules.arcsinSin",
-            "Cedar.Rules.arcsinNegate",
-            "Cedar.Rules.arccosCos",
-            "Cedar.Rules.arccosNegate",
-            "Cedar.Rules.arctanTan",
-            "Cedar.Rules.arctan2UpperLeft",
-            "Cedar.Rules.arctan2LowerLeft",
-            "Cedar.Rules.arctan2Up",
-            "Cedar.Rules.arctan2RightHalf",
-            "Cedar.Rules.arcoshCos",
-            "Cedar.Rules.cosSupplement",
-            "Cedar.Rules.artanhNegate",
-            "Cedar.Rules.arsinhNegate",
-            "Cedar.Rules.sinhNegate",
-            "Cedar.Rules.coshNegate",
-            "Cedar.Rules.tanhNegate",
-            "Cedar.Rules.coshLog",
-            "Cedar.Rules.sinhLog",
-            "Cedar.Rules.tanhLog",
-            "Cedar.Rules.sinArcsin",
-            "Cedar.Rules.cosArccos",
-            "Cedar.Rules.tanArctan",
-            "Cedar.Rules.sinhArsinh",
-            "Cedar.Rules.coshArcosh",
-            "Cedar.Rules.tanhArtanh",
+            "Verin.Rules.arcsinSin",
+            "Verin.Rules.arcsinNegate",
+            "Verin.Rules.arccosCos",
+            "Verin.Rules.arccosNegate",
+            "Verin.Rules.arctanTan",
+            "Verin.Rules.arctan2UpperLeft",
+            "Verin.Rules.arctan2LowerLeft",
+            "Verin.Rules.arctan2Up",
+            "Verin.Rules.arctan2RightHalf",
+            "Verin.Rules.arcoshCos",
+            "Verin.Rules.cosSupplement",
+            "Verin.Rules.artanhNegate",
+            "Verin.Rules.arsinhNegate",
+            "Verin.Rules.sinhNegate",
+            "Verin.Rules.coshNegate",
+            "Verin.Rules.tanhNegate",
+            "Verin.Rules.coshLog",
+            "Verin.Rules.sinhLog",
+            "Verin.Rules.tanhLog",
+            "Verin.Rules.sinArcsin",
+            "Verin.Rules.cosArccos",
+            "Verin.Rules.tanArctan",
+            "Verin.Rules.sinhArsinh",
+            "Verin.Rules.coshArcosh",
+            "Verin.Rules.tanhArtanh",
         ] {
             assert!(
                 cited.iter().any(|name| name == expected),

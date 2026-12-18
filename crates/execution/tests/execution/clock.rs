@@ -1,6 +1,6 @@
 use std::time::Duration;
 
-use cedar_execution::{Clock, FakeClock};
+use verin_execution::{Clock, FakeClock};
 
 #[test]
 fn fake_clock_moves_only_when_advanced() {

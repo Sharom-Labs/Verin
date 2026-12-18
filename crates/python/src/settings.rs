@@ -5,7 +5,7 @@
 use std::sync::{Arc, LazyLock};
 use std::time::Duration;
 
-use cedar::{Error, ErrorKind, Settings};
+use verin::{Error, ErrorKind, Settings};
 use pyo3::exceptions::{PyTypeError, PyValueError};
 use pyo3::prelude::*;
 use pyo3::types::{PyBool, PyFloat, PyInt};
@@ -27,12 +27,12 @@ pub(crate) fn current(py: Python<'_>) -> PyResult<Arc<Settings>> {
     Ok(scopes::settings(py)?.unwrap_or_else(|| defaults().clone()))
 }
 
-use cedar_session::settings::*;
+use verin_session::settings::*;
 include!("generated/settings.rs");
 
 /// Settings for a `with` block, made by `settings(...)`. Immutable: the
 /// same value can be entered any number of times, from any thread.
-#[pyclass(module = "cedar", name = "Settings", frozen)]
+#[pyclass(module = "verin", name = "Settings", frozen)]
 pub(crate) struct PythonSettings {
     changes: Changes,
     /// The arguments as given, for `repr`.

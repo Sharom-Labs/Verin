@@ -1,7 +1,7 @@
 use crate::buffer::Buffer;
 use crate::facts;
-use cedar_arithmetic::Integer;
-use cedar_kernel::{
+use verin_arithmetic::Integer;
+use verin_kernel::{
     BuiltinFunction, Construction, Ctx, Error, ErrorKind, Expr, FactBits, FunctionId, IdSet,
     NodeView, PropertyKey, PropertyValue, StandardDomain,
 };
@@ -118,17 +118,17 @@ pub fn preserve(
         }
     }
     if !requirements.is_empty() {
-        construction.cite("Cedar.Rules.nonpositiveDomain");
+        construction.cite("Verin.Rules.nonpositiveDomain");
     }
     if applications {
-        construction.cite("Cedar.Rules.applicationDomain");
+        construction.cite("Verin.Rules.applicationDomain");
     }
     if logarithms {
-        construction.cite("Cedar.Rules.logDomain");
+        construction.cite("Verin.Rules.logDomain");
     }
     // D(t) composes the local domain steps over the erased trees.
-    construction.cite("Cedar.Rules.binaryDomain");
-    construction.cite("Cedar.Rules.powerDomain");
+    construction.cite("Verin.Rules.binaryDomain");
+    construction.cite("Verin.Rules.powerDomain");
     for base in requirements {
         require_nonzero(construction, base)?;
     }

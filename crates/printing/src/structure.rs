@@ -4,7 +4,7 @@
 
 use std::ops::Range;
 
-use cedar_kernel::{BuiltinFunction, Ctx, Error, Expr, Integer, NodeView};
+use verin_kernel::{BuiltinFunction, Ctx, Error, Expr, Integer, NodeView};
 
 use crate::numbers::{is_negative, is_one, small};
 

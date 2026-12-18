@@ -1,8 +1,8 @@
 use std::sync::Arc;
 
-use cedar_arithmetic::Integer;
-use cedar_execution::Run;
-use cedar_kernel::*;
+use verin_arithmetic::Integer;
+use verin_execution::Run;
+use verin_kernel::*;
 
 /// Toy rule for Multiply: `a * a**-1` becomes `1` and requires `a ≠ 0`.
 fn toy_multiply(c: &mut Construction<'_, '_>) -> Result<RuleOutcome, Error> {
@@ -44,7 +44,7 @@ fn double(ctx: &Ctx<'_>, args: &[Value]) -> Result<Value, Error> {
 fn spin(ctx: &Ctx<'_>, _args: &[Value]) -> Result<Value, Error> {
     loop {
         ctx.check()?;
-        if let cedar_execution::Clock::Fake(clock) = ctx.run().clock() {
+        if let verin_execution::Clock::Fake(clock) = ctx.run().clock() {
             clock.advance(std::time::Duration::from_millis(100));
         }
     }
@@ -116,7 +116,7 @@ pub fn with_registry<R>(
     registry: Arc<Registry>,
     body: impl FnOnce(&Ctx<'_>) -> Result<R, Error>,
 ) -> R {
-    let test = cedar_test_support::start();
+    let test = verin_test_support::start();
     let ws = Workspace::new(registry);
     test.track_engine_memory(ws.engine_memory());
     let run = Run::unlimited();

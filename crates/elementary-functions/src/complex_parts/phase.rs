@@ -11,8 +11,8 @@
 //! | `phase(a + bⅈ) → arctan2(b, a)` | exact rationals `a`, `b ≠ 0` (`arctan2` then folds) | `phaseGaussian` |
 //! | `phase(c·w) → phase(w)` | `c` the product of the positive real factors; keeps their definedness | `phasePositiveFactor` |
 
-use cedar_arithmetic::Rational;
-use cedar_kernel::{
+use verin_arithmetic::Rational;
+use verin_kernel::{
     BuiltinFunction, Construction, Error, ErrorKind, Expr, FactBits, Integer, NodeView, RuleOutcome,
 };
 
@@ -24,7 +24,7 @@ use crate::facts::{eligible, number, real};
 use crate::names::Named;
 
 /// `f` for the canonical `(-1)^f`, `0 < f < 1`.
-fn minus_one_exponent(e: Expr, ctx: &cedar_kernel::Ctx<'_>) -> Result<Option<Rational>, Error> {
+fn minus_one_exponent(e: Expr, ctx: &verin_kernel::Ctx<'_>) -> Result<Option<Rational>, Error> {
     let NodeView::Call {
         function,
         arguments: [base, exponent],
@@ -51,7 +51,7 @@ pub(crate) fn construct(construction: &mut Construction<'_, '_>) -> Result<RuleO
         return Ok(RuleOutcome::Keep);
     }
     if facts.bits.contains(FactBits::ZERO) {
-        construction.cite("Cedar.Rules.rejectPhaseZero");
+        construction.cite("Verin.Rules.rejectPhaseZero");
         return Err(Error::new(
             ErrorKind::Undefined { condition: None },
             "phase is undefined at zero",
@@ -59,17 +59,17 @@ pub(crate) fn construct(construction: &mut Construction<'_, '_>) -> Result<RuleO
     }
     if real(&facts) {
         if facts.bits.contains(FactBits::POSITIVE) && require_defined(construction, argument)? {
-            construction.cite("Cedar.Rules.phasePositive");
+            construction.cite("Verin.Rules.phasePositive");
             return Ok(RuleOutcome::Replace(ctx.integer(Integer::ZERO)?));
         }
         if facts.bits.contains(FactBits::NEGATIVE) && require_defined(construction, argument)? {
-            construction.cite("Cedar.Rules.phaseNegative");
+            construction.cite("Verin.Rules.phaseNegative");
             return Ok(RuleOutcome::Replace(pi(ctx)?));
         }
         return Ok(RuleOutcome::Keep);
     }
     if let Some(f) = minus_one_exponent(argument, ctx)? {
-        construction.cite("Cedar.Rules.phaseMinusOnePower");
+        construction.cite("Verin.Rules.phaseMinusOnePower");
         return Ok(RuleOutcome::Replace(
             ctx.multiply(leaf(ctx, &f)?, pi(ctx)?)?,
         ));
@@ -87,7 +87,7 @@ pub(crate) fn construct(construction: &mut Construction<'_, '_>) -> Result<RuleO
         let Some(arctan2) = ctx.registry().function(Named::Arctan2.name()) else {
             return Ok(RuleOutcome::Keep);
         };
-        construction.cite("Cedar.Rules.phaseGaussian");
+        construction.cite("Verin.Rules.phaseGaussian");
         let b = leaf(ctx, &value.imaginary)?;
         let a = leaf(ctx, &value.real)?;
         return Ok(RuleOutcome::Replace(ctx.construct(arctan2, &[b, a])?));
@@ -100,10 +100,10 @@ pub(crate) fn construct(construction: &mut Construction<'_, '_>) -> Result<RuleO
         && let (Some(c), Some(f)) = (number(ctx, *coefficient)?, minus_one_exponent(*unit, ctx)?)
     {
         let angle = if c.signum() > 0 {
-            construction.cite("Cedar.Rules.phaseMinusOnePower");
+            construction.cite("Verin.Rules.phaseMinusOnePower");
             f
         } else {
-            construction.cite("Cedar.Rules.phaseNegatedMinusOnePower");
+            construction.cite("Verin.Rules.phaseNegatedMinusOnePower");
             f.subtract(&Rational::ONE, ctx.run())?
         };
         return Ok(RuleOutcome::Replace(
@@ -130,7 +130,7 @@ pub(crate) fn construct(construction: &mut Construction<'_, '_>) -> Result<RuleO
     if !require_defined(construction, dropped)? {
         return Ok(RuleOutcome::Keep);
     }
-    construction.cite("Cedar.Rules.phasePositiveFactor");
+    construction.cite("Verin.Rules.phasePositiveFactor");
     let inner = match rest.as_slice() {
         [only] => *only,
         _ => ctx.construct_builtin(BuiltinFunction::Multiply, &rest)?,

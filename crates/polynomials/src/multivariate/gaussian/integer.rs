@@ -2,8 +2,8 @@
 //! Euclid's algorithm with nearest-integer quotients (the Gaussian
 //! integers are a Euclidean domain under the norm `a^2 + b^2`).
 
-use cedar_arithmetic::Integer;
-use cedar_execution::Run;
+use verin_arithmetic::Integer;
+use verin_execution::Run;
 
 use crate::PolynomialError;
 

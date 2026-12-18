@@ -3,7 +3,7 @@
 //! non-arithmetic parts as independent atoms.
 //!
 //! An identity between the two readings holds after substituting any
-//! values for the atoms, so it is `CedarProved`. Definedness is proved
+//! values for the atoms, so it is `VerinProved`. Definedness is proved
 //! too: both sides must be undefined at the same places, which holds when
 //! each polynomial that must stay nonzero on one side divides a power of
 //! the product of the other side's (Hilbert's Nullstellensatz for
@@ -30,7 +30,7 @@ mod subresultants;
 mod sylvester;
 mod variable;
 
-use cedar_kernel::{BuiltinFunction, Ctx, Error, EvidenceLevel, Expr, NodeView, Value};
+use verin_kernel::{BuiltinFunction, Ctx, Error, EvidenceLevel, Expr, NodeView, Value};
 
 use super::evaluate::Evaluation;
 use super::sampling::{Verdict, check_at_points};
@@ -116,7 +116,7 @@ pub(crate) const CHECKS: Checks = Checks {
 /// an identity with equal domains.
 fn check_identity_certificate(
     ctx: &Ctx<'_>,
-    certificate: &cedar_kernel::Certificate,
+    certificate: &verin_kernel::Certificate,
 ) -> Result<EvidenceLevel, Error> {
     let &[input, result] = certificate.payload.as_slice() else {
         return Ok(EvidenceLevel::Failed);
@@ -128,7 +128,7 @@ fn check_identity_certificate(
 /// also factored as claimed (R3 in docs/design/checker-extraction.md).
 fn check_factorization_certificate(
     ctx: &Ctx<'_>,
-    certificate: &cedar_kernel::Certificate,
+    certificate: &verin_kernel::Certificate,
 ) -> Result<EvidenceLevel, Error> {
     let level = check_identity_certificate(ctx, certificate)?;
     let &[_, result] = certificate.payload.as_slice() else {
@@ -144,7 +144,7 @@ fn structure(
     shown: impl FnOnce() -> Result<bool, Error>,
 ) -> Result<EvidenceLevel, Error> {
     Ok(match level {
-        EvidenceLevel::CedarProved if !shown()? => EvidenceLevel::Inconclusive,
+        EvidenceLevel::VerinProved if !shown()? => EvidenceLevel::Inconclusive,
         level => level,
     })
 }
@@ -171,7 +171,7 @@ fn value_expression(ctx: &Ctx<'_>, value: &Value) -> Result<Expr, Error> {
             ctx.construct_builtin(BuiltinFunction::Tuple, &parts)
         }
         _ => Err(Error::new(
-            cedar_kernel::ErrorKind::InvalidArgument {
+            verin_kernel::ErrorKind::InvalidArgument {
                 parameter: "value".into(),
             },
             "a claim can only state expressions, integers, and lists of them",
@@ -249,7 +249,7 @@ pub(crate) fn identity(
     claim: impl FnOnce() -> Result<Expr, Error>,
 ) -> Result<EvidenceLevel, Error> {
     if exact_identity(ctx, input, result)? {
-        return Ok(EvidenceLevel::CedarProved);
+        return Ok(EvidenceLevel::VerinProved);
     }
     if !crate::scalars::finite_symbols(ctx, &[input, result])? {
         return Ok(EvidenceLevel::Unsupported);
@@ -266,7 +266,7 @@ pub(crate) fn identity(
     })?;
     // An exact sample (even closed) is not the identity-core theorem.
     match super::finish(ctx, outcome, &roots, claim, "an algebraic identity")? {
-        EvidenceLevel::CedarProved => Ok(EvidenceLevel::NumericallyChecked),
+        EvidenceLevel::VerinProved => Ok(EvidenceLevel::NumericallyChecked),
         level => Ok(level),
     }
 }
@@ -356,7 +356,7 @@ fn reduce_relations(
         let NodeView::Rational(q) = ctx.view(power)? else {
             continue;
         };
-        if q.numerator() != &cedar_kernel::Integer::ONE {
+        if q.numerator() != &verin_kernel::Integer::ONE {
             continue;
         }
         let Some(d) = q
@@ -373,7 +373,7 @@ fn reduce_relations(
             continue;
         }
         let a = super::gaussian::Gaussian::real(match ctx.view(base)? {
-            NodeView::Integer(v) => cedar_kernel::Rational::from_integer(v.clone()),
+            NodeView::Integer(v) => verin_kernel::Rational::from_integer(v.clone()),
             NodeView::Rational(v) => v.clone(),
             _ => continue,
         });

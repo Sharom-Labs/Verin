@@ -7,7 +7,7 @@
 //! `domain::adjugate`); outside the entry domain, Cayley-Hamilton on
 //! expressions. Entries are expanded; the matrix's guards carry over.
 
-use cedar_kernel::{Ctx, Error, Expr, Value};
+use verin_kernel::{Ctx, Error, Expr, Value};
 
 use super::determinant::determinant_of;
 use super::{expression, invalid, matrix_argument, not_square, size};

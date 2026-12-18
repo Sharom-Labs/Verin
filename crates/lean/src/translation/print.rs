@@ -2,7 +2,7 @@
 //!
 //! The resolver must supply exact signed decimal numerals (nonzero
 //! denominator) and single, already-disambiguated Lean identifier tokens.
-//! It must reserve `cedar_member` for membership and resolve names
+//! It must reserve `verin_member` for membership and resolve names
 //! consistently across values, conditions and binders. The
 //! printer emits no escaped user text. Operators have fixed Lean notation;
 //! parentheses preserve tree boundaries, and n-ary chains use Lean's normal
@@ -143,8 +143,8 @@ fn write<E>(
                 }
                 Ok(atom)
             })?;
-            let n = if captures_n { "cedar_member" } else { "n" };
-            let q = if captures_q { "cedar_member" } else { "q" };
+            let n = if captures_n { "verin_member" } else { "n" };
+            let q = if captures_q { "verin_member" } else { "q" };
             match domain {
                 Domain::Complexes => text.push_str("True"),
                 Domain::Reals => write!(text, "({member}.im = 0)").unwrap(),
@@ -163,7 +163,7 @@ fn write<E>(
             text.push_str(" ≠ 0)");
         }
         Ast::PowerDefined(base, exponent) => {
-            text.push_str("(Cedar.Rules.PowerDefined ");
+            text.push_str("(Verin.Rules.PowerDefined ");
             write(base, text, resolve)?;
             text.push(' ');
             write(exponent, text, resolve)?;

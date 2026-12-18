@@ -1,6 +1,6 @@
 //! Pratt primality certificates (Pratt 1975) for `u64` primes.
 
-use cedar_execution::Run;
+use verin_execution::Run;
 
 use super::factor_u64;
 use crate::NumberTheoryError;

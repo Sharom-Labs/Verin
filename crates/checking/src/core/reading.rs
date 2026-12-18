@@ -2,8 +2,8 @@
 //! representation is a parameter: this module decides which products,
 //! powers and nonzero conditions to emit, not how to store a polynomial.
 
-use cedar_arithmetic::{ArithmeticError, Rational};
-use cedar_execution::Run;
+use verin_arithmetic::{ArithmeticError, Rational};
+use verin_execution::Run;
 
 use super::closed::{self, Exact, Kind, Op};
 use super::gaussian::Gaussian;

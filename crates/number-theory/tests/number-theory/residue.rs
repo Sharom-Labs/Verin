@@ -1,7 +1,7 @@
 //! Remainders of integers by machine words.
 
-use cedar_arithmetic::Integer;
-use cedar_number_theory::remainder_u64;
+use verin_arithmetic::Integer;
+use verin_number_theory::remainder_u64;
 
 use crate::support::{CASES, Generator, integer, run};
 

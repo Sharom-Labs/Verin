@@ -1,6 +1,6 @@
 //! Greatest common divisors over the Gaussian integers.
 
-use cedar_polynomials::{MonomialOrder, MultivariateGaussianPolynomial};
+use verin_polynomials::{MonomialOrder, MultivariateGaussianPolynomial};
 
 use crate::support::{Generator, MANY_CASES, expired_run, run, sparse};
 

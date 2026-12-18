@@ -18,7 +18,7 @@ pub mod options;
 mod report;
 mod rewrite;
 
-use cedar_kernel::{Error, ErrorKind, RegistrationError, RegistryBuilder};
+use verin_kernel::{Error, ErrorKind, RegistrationError, RegistryBuilder};
 
 pub use engine::simplify_with_report;
 pub use measure::size;

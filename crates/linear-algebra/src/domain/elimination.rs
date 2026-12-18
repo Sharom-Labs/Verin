@@ -9,7 +9,7 @@
 //! equal to the last pivot `D`, so the reduced row echelon form is the
 //! result divided by `D`.
 
-use cedar_kernel::Error;
+use verin_kernel::Error;
 
 use super::polynomial::{Arithmetic, Polynomial};
 
@@ -147,7 +147,7 @@ fn update_row(
 
 fn not_exact() -> Error {
     Error::new(
-        cedar_kernel::ErrorKind::Internal,
+        verin_kernel::ErrorKind::Internal,
         "a fraction-free elimination step did not divide exactly; please report this bug",
     )
 }

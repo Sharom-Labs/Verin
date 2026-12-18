@@ -5,7 +5,7 @@ from datetime import datetime
 
 import pytest
 
-from cedar import (
+from verin import (
     NameConflict,
     Reals,
     SavedWork,
@@ -27,9 +27,9 @@ def test_save_captures_the_calling_scope_and_load_returns_a_mapping(tmp_path):
         pair = (F, 3)
         substitution = {x: 2}
         notes = ["label", True, None, F]
-        plain = 7  # not a Cedar value: ignored
+        plain = 7  # not a Verin value: ignored
         mixed = [F, 1.5]  # a float cannot be saved: skipped and reported
-        report = save(tmp_path / "work.cedar")
+        report = save(tmp_path / "work.verin")
         return report, F, t, x
 
     with Workspace():
@@ -38,7 +38,7 @@ def test_save_captures_the_calling_scope_and_load_returns_a_mapping(tmp_path):
     assert report.skipped == {"mixed": "contains a float"}
     assert "skipped mixed" in str(report)
 
-    loaded = load(tmp_path / "work.cedar")
+    loaded = load(tmp_path / "work.verin")
     assert isinstance(loaded, SavedWork)
     assert loaded.names == report.captured
     assert len(loaded) == 6 and "F" in loaded
@@ -62,42 +62,42 @@ def test_save_captures_the_calling_scope_and_load_returns_a_mapping(tmp_path):
 
 def test_labels_select_and_rename(tmp_path):
     x = Symbol("x")
-    report = save(tmp_path / "one.cedar", square=x**2, include_cache=False)
+    report = save(tmp_path / "one.verin", square=x**2, include_cache=False)
     assert report.captured == ("square",)
-    assert load(tmp_path / "one.cedar").names == ("square",)
+    assert load(tmp_path / "one.verin").names == ("square",)
     with pytest.raises(TypeError, match="float"):
-        save(tmp_path / "bad.cedar", number=1.5)
+        save(tmp_path / "bad.verin", number=1.5)
 
 
 def test_merging_shares_symbols_and_raises_on_a_conflict(tmp_path):
     with Workspace() as workspace:
         t = Symbol("t", domain=Reals)
-        workspace.save(tmp_path / "t.cedar", value=t + 1)
-        merged = load(tmp_path / "t.cedar", merge=True)
+        workspace.save(tmp_path / "t.verin", value=t + 1)
+        merged = load(tmp_path / "t.verin", merge=True)
         assert merged["value"] == t + 1
     with Workspace():
         Symbol("t")  # complex here, real in the file
         with pytest.raises(NameConflict):
-            load(tmp_path / "t.cedar", merge=True)
-        assert str(load(tmp_path / "t.cedar")["value"]) == "t + 1"
+            load(tmp_path / "t.verin", merge=True)
+        assert str(load(tmp_path / "t.verin")["value"]) == "t + 1"
 
 
 def test_a_damaged_file_raises(tmp_path):
     x = Symbol("x")
-    save(tmp_path / "x.cedar", value=x)
-    data = (tmp_path / "x.cedar").read_bytes()
-    (tmp_path / "x.cedar").write_bytes(data[:-2])
+    save(tmp_path / "x.verin", value=x)
+    data = (tmp_path / "x.verin").read_bytes()
+    (tmp_path / "x.verin").write_bytes(data[:-2])
     with pytest.raises(ValueError):
-        load(tmp_path / "x.cedar")
+        load(tmp_path / "x.verin")
     with pytest.raises(FileNotFoundError):
-        load(tmp_path / "missing.cedar")
+        load(tmp_path / "missing.verin")
 
 
 @pytest.fixture
 def cache_folder(tmp_path):
-    saved = {name: os.environ.get(name) for name in ("CEDAR_CACHE", "CEDAR_CACHE_DIRECTORY")}
-    os.environ["CEDAR_CACHE"] = "on"
-    os.environ["CEDAR_CACHE_DIRECTORY"] = str(tmp_path)
+    saved = {name: os.environ.get(name) for name in ("VERIN_CACHE", "VERIN_CACHE_DIRECTORY")}
+    os.environ["VERIN_CACHE"] = "on"
+    os.environ["VERIN_CACHE_DIRECTORY"] = str(tmp_path)
     use_cache(True)
     try:
         yield tmp_path
@@ -118,16 +118,16 @@ def test_cache_status_explains_and_use_cache_turns_it_off(cache_folder):
     status = cache_status()
     assert not status.active
     assert "use_cache(False)" in str(status)
-    os.environ["CEDAR_CACHE"] = "of"
+    os.environ["VERIN_CACHE"] = "of"
     use_cache(True)
     status = cache_status()
     assert status.state == "unavailable"
     assert "'on' or 'off'" in status.reason
-    os.environ["CEDAR_CACHE"] = "off"
+    os.environ["VERIN_CACHE"] = "off"
     use_cache(True)
     assert cache_status().state == "off"
 
 
 def test_the_suite_runs_with_the_cache_off():
-    assert os.environ.get("CEDAR_CACHE") == "off"
+    assert os.environ.get("VERIN_CACHE") == "off"
     assert cache_status().state == "off"

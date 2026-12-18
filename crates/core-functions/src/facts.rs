@@ -1,5 +1,5 @@
 use crate::exact;
-use cedar_kernel::{
+use verin_kernel::{
     BuiltinFunction, Ctx, Error, Expr, FactBits, Facts, FunctionId, StandardDomain,
 };
 

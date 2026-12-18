@@ -1,6 +1,6 @@
 //! First pass: find the generators and the root order of each base.
 
-use cedar_kernel::{BuiltinFunction, Ctx, Error, Expr, FactBits, IdMap, IdSet, NodeView};
+use verin_kernel::{BuiltinFunction, Ctx, Error, Expr, FactBits, IdMap, IdSet, NodeView};
 
 use super::{Exponent, Key, Mode, exponent};
 use crate::error::not_polynomial;
@@ -117,12 +117,12 @@ fn insert(ctx: &Ctx<'_>, roots: &mut IdMap<Key, u32>, key: Key, order: u32) -> R
         });
     }
     let entry = roots.entry(key).or_insert(1);
-    let gcd = cedar_number_theory::gcd_u64(u64::from(*entry), u64::from(order));
+    let gcd = verin_number_theory::gcd_u64(u64::from(*entry), u64::from(order));
     let lcm = u64::from(*entry) / gcd * u64::from(order);
     *entry = u32::try_from(lcm).map_err(|_| too_large())?;
     Ok(())
 }
 
 fn too_large() -> Error {
-    crate::error::from_polynomial(cedar_polynomials::PolynomialError::ExponentOverflow)
+    crate::error::from_polynomial(verin_polynomials::PolynomialError::ExponentOverflow)
 }

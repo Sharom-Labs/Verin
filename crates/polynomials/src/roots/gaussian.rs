@@ -1,6 +1,6 @@
 //! Complex rationals: points and directions of segments.
 
-use cedar_arithmetic::Rational;
+use verin_arithmetic::Rational;
 
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub(super) struct Gaussian {

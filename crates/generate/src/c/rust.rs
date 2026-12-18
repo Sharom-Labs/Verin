@@ -1,11 +1,11 @@
-//! The Rust side of the C functions, in `cedar-c`: one file per area with
+//! The Rust side of the C functions, in `verin-c`: one file per area with
 //! each operation's options struct (`#[repr(C)]`, mirroring the header),
 //! its init function, the typed function and its lazy form, and the
 //! operation's description for the generic entry point.
 
 use std::fmt::Write as _;
 
-use cedar_declarations::{Area, DefaultValue, LazyForm, Operation, Parameter, Type};
+use verin_declarations::{Area, DefaultValue, LazyForm, Operation, Parameter, Type};
 
 use super::names;
 use super::shapes::{self, Argument, Output};
@@ -63,14 +63,14 @@ fn area_file(area: Area, operations: &[&Operation]) -> String {
     .unwrap();
     out.push_str("#![allow(unused_imports)]\n\n");
     out.push_str("use std::ffi::c_char;\nuse std::mem::offset_of;\n\n");
-    out.push_str("use cedar::*;\n\n");
+    out.push_str("use verin::*;\n\n");
     out.push_str("use crate::context::Context;\n");
     out.push_str("use crate::operations::{DefaultValue, OperationInfo, ParameterInfo};\n");
     out.push_str("use crate::status::Status;\n");
     out.push_str("use crate::values::{FromValue, IntoValue, optional_expression, optional_from, required, required_from, truth};\n");
     out.push_str("use crate::{calls, raw};\n");
 
-    out.push_str("\n/// The operations' descriptions, for `cedar_operation_call` and `cedar_declared_operation_*`.\n");
+    out.push_str("\n/// The operations' descriptions, for `verin_operation_call` and `verin_declared_operation_*`.\n");
     out.push_str("pub(crate) const OPERATIONS: &[OperationInfo] = &[\n");
     for operation in operations {
         description(&mut out, operation);

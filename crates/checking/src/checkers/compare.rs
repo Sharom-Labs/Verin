@@ -4,9 +4,9 @@
 
 use std::cmp::Ordering;
 
-use cedar_arithmetic::{Ball, Dyadic};
-use cedar_execution::Run;
-use cedar_kernel::Error;
+use verin_arithmetic::{Ball, Dyadic};
+use verin_execution::Run;
+use verin_kernel::Error;
 
 use super::boxes::ComplexBox;
 use super::evaluate::Evaluation;

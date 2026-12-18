@@ -1,13 +1,13 @@
 //! The C surface, from the same declarations (the "Rust and C surface"
 //! design): per operation an options struct with an init function, a typed
-//! function `cedar_<name>(ctx, arguments..., options, result...)` returning
-//! a status, and `cedar_<name>_lazy` for operations with a lazy form; plus
-//! the operation descriptions the generic `cedar_operation_call` reads.
+//! function `verin_<name>(ctx, arguments..., options, result...)` returning
+//! a status, and `verin_<name>_lazy` for operations with a lazy form; plus
+//! the operation descriptions the generic `verin_operation_call` reads.
 //!
 //! Outputs: the Rust in `crates/c/src/generated/` (one file per area, like
 //! the Rust API and the Python layer), and the header
-//! `crates/c/include/cedar.h` (the hand-written core in `core.h` beside this
-//! file, then an include of each area's `cedar/<area>.h`).
+//! `crates/c/include/verin.h` (the hand-written core in `core.h` beside this
+//! file, then an include of each area's `verin/<area>.h`).
 
 mod header;
 mod names;
@@ -16,14 +16,14 @@ mod shapes;
 
 use std::collections::BTreeSet;
 
-use cedar_declarations::{Area, Operation};
+use verin_declarations::{Area, Operation};
 
 use crate::OutputFile;
 
 /// The hand-written core of the header: everything before the generated
 /// operations.
 pub static CORE_HEADER: std::sync::LazyLock<String> = std::sync::LazyLock::new(|| {
-    use cedar_declarations::session::{SETTINGS, Setting};
+    use verin_declarations::session::{SETTINGS, Setting};
     let mut limits = Vec::new();
     for &(name, kind) in SETTINGS {
         let argument = match kind {
@@ -32,7 +32,7 @@ pub static CORE_HEADER: std::sync::LazyLock<String> = std::sync::LazyLock::new(|
             _ => continue,
         };
         limits.push(format!(
-            "cedar_status cedar_context_set_{name}(cedar_context* ctx, {argument});"
+            "verin_status verin_context_set_{name}(verin_context* ctx, {argument});"
         ));
     }
     include_str!("core.h").replace("/* generated limit setters */", &limits.join("\n"))
@@ -65,7 +65,7 @@ pub fn name_problems(operations: &[&Operation]) -> Vec<(String, String)> {
                 problems.push((
                     operation.name.to_owned(),
                     format!(
-                        "the C name `{name}` is already defined by the hand-written core of cedar.h"
+                        "the C name `{name}` is already defined by the hand-written core of verin.h"
                     ),
                 ));
             } else if !seen.insert(name.clone()) {

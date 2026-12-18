@@ -1,6 +1,6 @@
 //! The decision tree finds the same first rule as trying every rule.
 
-use cedar_kernel::*;
+use verin_kernel::*;
 
 use crate::support::*;
 

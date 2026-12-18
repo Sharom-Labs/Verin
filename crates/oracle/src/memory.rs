@@ -2,7 +2,7 @@
 //! checkpoints enforce Linux RSS directly, but intentionally don't shell
 //! out to `ps` on the hot path. Sample independently of those checkpoints.
 
-use cedar_execution::Run;
+use verin_execution::Run;
 
 use crate::protocol::Failure;
 

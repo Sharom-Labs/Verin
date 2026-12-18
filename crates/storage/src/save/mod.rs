@@ -12,7 +12,7 @@ mod item;
 
 use std::collections::HashSet;
 
-use cedar_kernel::{Ctx, Error, ErrorKind};
+use verin_kernel::{Ctx, Error, ErrorKind};
 
 pub use format::{WORK_TAG, WORK_VERSION};
 pub use item::SavedItem;

@@ -1,26 +1,26 @@
 [package]
-name = "cedar-test-runner"
+name = "verin-test-runner"
 version.workspace = true
 edition.workspace = true
 license.workspace = true
 publish = false
-description = "Dev-only: Cedar's test runner (timing, baselines, contention, memory)."
+description = "Dev-only: Verin's test runner (timing, baselines, contention, memory)."
 
 # Tests live in tests/ (one binary per crate); no unit-test target.
 [lib]
 test = false
 
 [[bin]]
-name = "cedar-test-runner"
+name = "verin-test-runner"
 path = "src/main.rs"
 test = false
 
 [dependencies]
-cedar-test-counters.workspace = true
+verin-test-counters.workspace = true
 serde_json = "1"
 
 [dev-dependencies]
-cedar-test-support.workspace = true
+verin-test-support.workspace = true
 
 [lints]
 workspace = true

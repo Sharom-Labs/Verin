@@ -1,5 +1,5 @@
 [package]
-name = "cedar-units"
+name = "verin-units"
 version.workspace = true
 edition.workspace = true
 license.workspace = true
@@ -10,18 +10,18 @@ publish = false
 test = false
 
 [dependencies]
-cedar-kernel.workspace = true
-cedar-checking.workspace = true
-cedar-arithmetic.workspace = true
+verin-kernel.workspace = true
+verin-checking.workspace = true
+verin-arithmetic.workspace = true
 
 [lints]
 workspace = true
 
 [dev-dependencies]
-cedar-core-functions.workspace = true
-cedar-elementary-functions.workspace = true
-cedar-execution.workspace = true
-cedar-parsing.workspace = true
-cedar-printing.workspace = true
-cedar-sets.workspace = true
-cedar-test-support.workspace = true
+verin-core-functions.workspace = true
+verin-elementary-functions.workspace = true
+verin-execution.workspace = true
+verin-parsing.workspace = true
+verin-printing.workspace = true
+verin-sets.workspace = true
+verin-test-support.workspace = true

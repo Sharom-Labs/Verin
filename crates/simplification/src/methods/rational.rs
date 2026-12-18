@@ -3,7 +3,7 @@
 //! kept as a guard) where the tree divides, `factor` where it is a sum
 //! without division. The smaller result is proposed.
 
-use cedar_kernel::{BuiltinFunction, Error, Expr, NodeView, Value};
+use verin_kernel::{BuiltinFunction, Error, Expr, NodeView, Value};
 
 use super::Tools;
 use crate::rewrite::Rewrite;

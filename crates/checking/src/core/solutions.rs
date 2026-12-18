@@ -8,8 +8,8 @@ use super::gaussian::Gaussian;
 use super::identity::GaussianPolynomial as Pair;
 use super::reading::ReadingAlgebra;
 use ArithmeticError::NotDetermined as Decline;
-use cedar_arithmetic::{ArithmeticError, Rational};
-use cedar_execution::Run;
+use verin_arithmetic::{ArithmeticError, Rational};
+use verin_execution::Run;
 type Check<T> = Result<T, ArithmeticError>;
 
 fn copy(op: &Op) -> Op {

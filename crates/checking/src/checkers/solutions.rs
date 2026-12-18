@@ -11,8 +11,8 @@ use crate::core::{
     solutions::{self as core, Members},
 };
 use EvidenceLevel::{NumericallyChecked, Unsupported};
-use cedar_arithmetic::{ArithmeticError, Integer, Rational};
-use cedar_kernel::{BuiltinFunction, Ctx, Error, ErrorKind, EvidenceLevel, Expr, NodeView, Value};
+use verin_arithmetic::{ArithmeticError, Integer, Rational};
+use verin_kernel::{BuiltinFunction, Ctx, Error, ErrorKind, EvidenceLevel, Expr, NodeView, Value};
 
 use super::compare::{Agreement, agreement};
 use super::evaluate::Evaluator;
@@ -178,7 +178,7 @@ fn complete(
     else {
         return Ok((matching_header(ctx, form, header)?
             && indexed_solution(ctx, form, x, roots, true)?)
-        .then_some(EvidenceLevel::CedarProved));
+        .then_some(EvidenceLevel::VerinProved));
     };
     let Some(last) = values.pop() else {
         return Ok(None);
@@ -212,7 +212,7 @@ fn complete(
     }
     // The answer header repeats the input (a bare expression is recorded
     // as expression = 0). Never prove a set for a different problem.
-    Ok((matching_header(ctx, form, header)? && proved).then_some(EvidenceLevel::CedarProved))
+    Ok((matching_header(ctx, form, header)? && proved).then_some(EvidenceLevel::VerinProved))
 }
 
 fn matching_header(ctx: &Ctx<'_>, form: Expr, header: Expr) -> Result<bool, Error> {
@@ -288,7 +288,7 @@ fn indexed_solution(
         return Ok(false);
     };
     let e = difference(e, &mut literals);
-    let q_rat = cedar_polynomials::RationalPolynomial::from_integer_polynomial(&q);
+    let q_rat = verin_polynomials::RationalPolynomial::from_integer_polynomial(&q);
     let Some(w) = witness::proposal(witness::bezout(q_rat, &mut literals, ctx.run()))? else {
         return Ok(false);
     };
@@ -390,7 +390,7 @@ fn sample(
         roots.push(form);
     }
     let outcome = super::sampling::check_at_points(ctx, &roots, |ev| {
-        if ev.truth(condition)? != cedar_kernel::Truth::True {
+        if ev.truth(condition)? != verin_kernel::Truth::True {
             return Ok(Verdict::Skip);
         }
 
@@ -447,16 +447,16 @@ fn in_unknown_domain(ctx: &Ctx<'_>, unknown: Expr, member: Expr) -> Result<bool,
     }
     // This path is numerical only. Membership must hold for the whole
     // enclosure, not just its midpoint (e.g. a real irrational root).
-    let point = cedar_kernel::IdMap::default();
+    let point = verin_kernel::IdMap::default();
     let mut evaluator = Evaluator::new(ctx, &point, Some(128), 0);
-    Ok(evaluator.truth(condition)? == cedar_kernel::Truth::True)
+    Ok(evaluator.truth(condition)? == verin_kernel::Truth::True)
 }
 
 fn worse(a: EvidenceLevel, b: EvidenceLevel) -> EvidenceLevel {
     fn rank(level: EvidenceLevel) -> u8 {
         match level {
             EvidenceLevel::LeanCertified => 0,
-            EvidenceLevel::CedarProved => 1,
+            EvidenceLevel::VerinProved => 1,
             EvidenceLevel::NumericallyChecked => 2,
             EvidenceLevel::Inconclusive => 3,
             EvidenceLevel::Unsupported => 4,

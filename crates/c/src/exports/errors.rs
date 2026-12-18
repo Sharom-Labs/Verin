@@ -1,4 +1,4 @@
-//! Reading a `cedar_error`. Every accessor accepts null (and then returns
+//! Reading a `verin_error`. Every accessor accepts null (and then returns
 //! 0, null, or the empty answer), and every string it returns is owned by
 //! the error: NUL-terminated, valid until the next call on its context.
 
@@ -26,21 +26,21 @@ unsafe fn string(text: Option<&CStr>, length: *mut usize) -> *const c_char {
 ///
 /// # Safety
 ///
-/// `error` is null or an error from `cedar_context_error` still valid.
+/// `error` is null or an error from `verin_context_error` still valid.
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn cedar_error_category(error: *const ErrorRecord) -> Status {
+pub unsafe extern "C" fn verin_error_category(error: *const ErrorRecord) -> Status {
     // SAFETY: null or valid, per the contract.
     unsafe { raw::object(error) }.map_or(0, ErrorRecord::category)
 }
 
-/// The error's kind (`CEDAR_ERROR_UNDEFINED`, ...); `kind / 100` is its
+/// The error's kind (`VERIN_ERROR_UNDEFINED`, ...); `kind / 100` is its
 /// category.
 ///
 /// # Safety
 ///
-/// As for `cedar_error_category`.
+/// As for `verin_error_category`.
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn cedar_error_kind(error: *const ErrorRecord) -> i32 {
+pub unsafe extern "C" fn verin_error_kind(error: *const ErrorRecord) -> i32 {
     // SAFETY: null or valid, per the contract.
     unsafe { raw::object(error) }.map_or(0, ErrorRecord::kind)
 }
@@ -49,9 +49,9 @@ pub unsafe extern "C" fn cedar_error_kind(error: *const ErrorRecord) -> i32 {
 ///
 /// # Safety
 ///
-/// As for `cedar_error_category`.
+/// As for `verin_error_category`.
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn cedar_error_kind_name(error: *const ErrorRecord) -> *const c_char {
+pub unsafe extern "C" fn verin_error_kind_name(error: *const ErrorRecord) -> *const c_char {
     // SAFETY: null or valid, per the contract.
     unsafe { raw::object(error) }.map_or(std::ptr::null(), |error| error.kind_name().as_ptr())
 }
@@ -60,9 +60,9 @@ pub unsafe extern "C" fn cedar_error_kind_name(error: *const ErrorRecord) -> *co
 ///
 /// # Safety
 ///
-/// As for `cedar_error_category`; `length` is null or valid for one write.
+/// As for `verin_error_category`; `length` is null or valid for one write.
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn cedar_error_message(
+pub unsafe extern "C" fn verin_error_message(
     error: *const ErrorRecord,
     length: *mut usize,
 ) -> *const c_char {
@@ -79,9 +79,9 @@ pub unsafe extern "C" fn cedar_error_message(
 ///
 /// # Safety
 ///
-/// As for `cedar_error_message`.
+/// As for `verin_error_message`.
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn cedar_error_name(
+pub unsafe extern "C" fn verin_error_name(
     error: *const ErrorRecord,
     length: *mut usize,
 ) -> *const c_char {
@@ -98,9 +98,9 @@ pub unsafe extern "C" fn cedar_error_name(
 ///
 /// # Safety
 ///
-/// As for `cedar_error_message`.
+/// As for `verin_error_message`.
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn cedar_error_parameter(
+pub unsafe extern "C" fn verin_error_parameter(
     error: *const ErrorRecord,
     length: *mut usize,
 ) -> *const c_char {
@@ -117,9 +117,9 @@ pub unsafe extern "C" fn cedar_error_parameter(
 ///
 /// # Safety
 ///
-/// As for `cedar_error_category`.
+/// As for `verin_error_category`.
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn cedar_error_suggestion_count(error: *const ErrorRecord) -> usize {
+pub unsafe extern "C" fn verin_error_suggestion_count(error: *const ErrorRecord) -> usize {
     // SAFETY: null or valid, per the contract.
     unsafe { raw::object(error) }.map_or(0, |error| error.suggestions.len())
 }
@@ -128,9 +128,9 @@ pub unsafe extern "C" fn cedar_error_suggestion_count(error: *const ErrorRecord)
 ///
 /// # Safety
 ///
-/// As for `cedar_error_message`.
+/// As for `verin_error_message`.
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn cedar_error_suggestion(
+pub unsafe extern "C" fn verin_error_suggestion(
     error: *const ErrorRecord,
     index: usize,
     length: *mut usize,
@@ -150,9 +150,9 @@ pub unsafe extern "C" fn cedar_error_suggestion(
 ///
 /// # Safety
 ///
-/// As for `cedar_error_category`.
+/// As for `verin_error_category`.
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn cedar_error_condition(error: *const ErrorRecord) -> u64 {
+pub unsafe extern "C" fn verin_error_condition(error: *const ErrorRecord) -> u64 {
     // SAFETY: null or valid, per the contract.
     unsafe { raw::object(error) }
         .and_then(ErrorRecord::condition)
@@ -163,9 +163,9 @@ pub unsafe extern "C" fn cedar_error_condition(error: *const ErrorRecord) -> u64
 ///
 /// # Safety
 ///
-/// As for `cedar_error_category`.
+/// As for `verin_error_category`.
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn cedar_error_claim(error: *const ErrorRecord) -> u64 {
+pub unsafe extern "C" fn verin_error_claim(error: *const ErrorRecord) -> u64 {
     // SAFETY: null or valid, per the contract.
     unsafe { raw::object(error) }
         .and_then(ErrorRecord::claim)
@@ -176,9 +176,9 @@ pub unsafe extern "C" fn cedar_error_claim(error: *const ErrorRecord) -> u64 {
 ///
 /// # Safety
 ///
-/// As for `cedar_error_category`.
+/// As for `verin_error_category`.
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn cedar_error_counterexample(error: *const ErrorRecord) -> u64 {
+pub unsafe extern "C" fn verin_error_counterexample(error: *const ErrorRecord) -> u64 {
     // SAFETY: null or valid, per the contract.
     unsafe { raw::object(error) }
         .and_then(ErrorRecord::counterexample)

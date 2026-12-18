@@ -23,7 +23,7 @@ mod symbolic;
 
 pub use matrix::MATRIX;
 
-use cedar_kernel::{RegistrationError, RegistryBuilder};
+use verin_kernel::{RegistrationError, RegistryBuilder};
 
 /// The operations [`register`] adds, for registries built from a subset of
 /// crates (tests): pass them to `RegistryBuilder::finish`.

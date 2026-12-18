@@ -1,7 +1,7 @@
 //! The structural operations: free symbols, operation counts,
 //! substitution, and lifting repeated parts.
 
-use cedar_kernel::{Ctx, Error, Expr, RegistrationError, RegistryBuilder, Value};
+use verin_kernel::{Ctx, Error, Expr, RegistrationError, RegistryBuilder, Value};
 
 use super::{expression, invalid};
 use crate::structure::{

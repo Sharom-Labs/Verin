@@ -129,7 +129,7 @@ impl Metric {
     }
 }
 
-/// What a test's measurement guard (`cedar_test_support::start`) wrote.
+/// What a test's measurement guard (`verin_test_support::start`) wrote.
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub struct GuardRecord {
     pub test: String,

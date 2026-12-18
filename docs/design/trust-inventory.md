@@ -7,7 +7,7 @@ proves its **claim**, not necessarily the operation that recorded it.
 
 ## How to reproduce the census
 
-Run `git grep -nE 'CedarProved|LeanCertified' -- 'crates/*/src/*.rs'` and
+Run `git grep -nE 'VerinProved|LeanCertified' -- 'crates/*/src/*.rs'` and
 `git grep -nE 'checker_if_registered|\.checker\(' -- 'crates/*/src/*.rs'`.
 Follow `crates/checking/src/checkers/mod.rs::ALL` through both fields of
 `Checks`, plus the separate `rewrite_chain` branch and `units/src/certify.rs`.
@@ -20,11 +20,11 @@ The enum, Python setting parser, benchmark expectation, minimum threshold,
 `solutions::worse`, `sampled_evidence` and `covers_claim` don't mint evidence.
 
 Paths below start in `crates/checking/src/checkers/` unless specified.
-Theorem names are searchable under `lean/Cedar/Verified/Checking/`.
+Theorem names are searchable under `lean/Verin/Verified/Checking/`.
 **P** = extracted and proved for the named decision; **U** = unextracted;
 **R** = U Rust
 statement/proof generator, checked per claim by Lean, *not* a proof of the
-generator. **C**, **L**, **N**, **I**, **U/S** mean `cedar_proved`,
+generator. **C**, **L**, **N**, **I**, **U/S** mean `verin_proved`,
 `lean_certified`, `numerically_checked`, `inconclusive`, `unsupported`.
 L is optional, never the ordinary operation checker. Results are for correct
 inputs in the indicated fragment; a refutation is not a fallback. A named
@@ -150,11 +150,11 @@ This does not mean all adapters are proved.
   check_division}`, `terms::{compare,leading,add_multiple,multiply,divides,
   remainder,s_polynomial,coprime,add_exponents}`,
   primitive content, sortedness, cofactor rows and modulus. Abstract
-  `Cedar.Rules.buchbergerCriterion` is not a proof of this Rust traversal.
+  `Verin.Rules.buchbergerCriterion` is not a proof of this Rust traversal.
 - **R** (all L rows): U `check_certificate`, `claim_is_bound`, registry kind,
   `lean::theorem`, `Terms`, binder/domain translation, definedness, imports,
   proof text, `Coverage`, `covers_claim`, slot ordering, project, verdict cache
-  and `cedar_lean::check` (or the supplied callback to `lean_certify_with`).
+  and `verin_lean::check` (or the supplied callback to `lean_certify_with`).
   `Terms::{local,release,require_finite_symbol,real_symbol,variable,tree,
   call_tree,condition_tree,domain,render,condition,side,call_side,render_side,
   partial_guard}`, `binders` and `domain_hypotheses` connect source to
@@ -180,7 +180,7 @@ These are Rust interfaces rather than additional operation names.
 | `check_step` | P E0 `step` or C0 | `assumed::step_conditions`, raw arguments, function ID and output; C Euler/closed, N sampled |
 | `check_certificate` | U dispatch, P cores as below | `claim_is_bound`, kind and cite handling; never grants L |
 | `Recording::certify` | U `certificate`, `trace_before`, `certify_with_lean` | C via certificate, L only with Lean requested, project and successful R |
-| `lean_certify` | R `lean_certify_with` | project and cache; L only on covering acceptance, otherwise retains Cedar level |
+| `lean_certify` | R `lean_certify_with` | project and cache; L only on covering acceptance, otherwise retains Verin level |
 | `lean_certify_with` | R supplied runner | **trust the callback**: an accepted verdict is not independently rerun |
 
 ## Public operations

@@ -1,6 +1,6 @@
 //! Every generated name derives mechanically from a declared name.
 
-use cedar_declarations::{Area, Operation, Parameter};
+use verin_declarations::{Area, Operation, Parameter};
 
 /// The Rust and Python identifier for an operation: dots become
 /// underscores (`lean.install` becomes `lean_install`).

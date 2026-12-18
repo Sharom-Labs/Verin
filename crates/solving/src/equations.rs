@@ -1,7 +1,7 @@
 //! Reading what to solve: equations (`lhs = rhs`), conjunctions of them,
 //! or a bare expression meaning `expression = 0`.
 
-use cedar_kernel::{BuiltinFunction, Ctx, Error, Expr, NodeView};
+use verin_kernel::{BuiltinFunction, Ctx, Error, Expr, NodeView};
 
 use crate::build::{self, builtin_arguments, is_builtin};
 

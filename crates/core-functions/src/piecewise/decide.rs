@@ -7,8 +7,8 @@
 
 use std::cmp::Ordering;
 
-use cedar_arithmetic::{Integer, Rational};
-use cedar_kernel::{
+use verin_arithmetic::{Integer, Rational};
+use verin_kernel::{
     BuiltinFunction, Ctx, Error, ErrorKind, Expr, FactBits, NodeView, StandardDomain, Truth,
 };
 

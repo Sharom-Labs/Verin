@@ -1,11 +1,11 @@
-//! The command-line options of `cedar-benchmarks` (`just bench`).
+//! The command-line options of `verin-benchmarks` (`just bench`).
 
 use std::path::PathBuf;
 
-use cedar_test_runner::baselines::UpdateMode;
+use verin_test_runner::baselines::UpdateMode;
 
 pub const USAGE: &str = "\
-usage: cedar-benchmarks [options]
+usage: verin-benchmarks [options]
 
   --compare COMMIT    paired A/B: build COMMIT's engine with this checkout's
                       harness and programs, then alternate processes of the

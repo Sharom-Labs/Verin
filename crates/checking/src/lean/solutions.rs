@@ -1,6 +1,6 @@
 //! The solution_set theorem substitutes every listed solution into the
 //! original equations. Keep the original equation in a lambda: beta
-//! reduction, not Cedar's simplifying substitution, plugs in the values.
+//! reduction, not Verin's simplifying substitution, plugs in the values.
 //! Definedness is a conclusion, never a free assumption.
 //!
 //! A solve result claims the complete solution set, so the theorem covers
@@ -15,9 +15,9 @@ use super::{Terms, binders, domain_hypotheses, imports, unsupported};
 use crate::checkers::polynomial::reading::Atoms;
 use crate::checkers::roots::reading::number;
 use crate::checkers::solutions::{finite_members, read_cases, set_elements, union_parts};
-use cedar_kernel::{BuiltinFunction, Certificate, Ctx, Error, Expr, NodeView, Rational};
-use cedar_lean::LeanClaim;
-use cedar_polynomials::RationalPolynomial as P;
+use verin_kernel::{BuiltinFunction, Certificate, Ctx, Error, Expr, NodeView, Rational};
+use verin_lean::LeanClaim;
+use verin_polynomials::RationalPolynomial as P;
 
 fn equation(
     ctx: &Ctx<'_>,
@@ -223,7 +223,7 @@ fn completeness(
             function,
             arguments: &[left, right],
         } if function == BuiltinFunction::Equal.id() => {
-            let minus = ctx.integer(cedar_kernel::Integer::from_i64(-1))?;
+            let minus = ctx.integer(verin_kernel::Integer::from_i64(-1))?;
             let negated = ctx.construct_builtin(BuiltinFunction::Multiply, &[minus, right])?;
             ctx.construct_builtin(BuiltinFunction::Add, &[left, negated])?
         }
@@ -276,7 +276,7 @@ fn completeness(
     }
     let scale = rest.leading_coefficient().reciprocal()?;
     let most = *multiplicities.iter().max().unwrap_or(&1);
-    let x = "cedar_x";
+    let x = "verin_x";
     let linear: Vec<String> = roots
         .iter()
         .map(|r| format!("({x} - {})", rational(r)))
@@ -300,13 +300,13 @@ fn completeness(
         String::new()
     };
     let tactic = format!(
-        "intro {x} cedar_holds
-    have cedar_equation := cedar_holds{projection}
-    beta_reduce at cedar_equation
-    try simp only [{POWERS}] at cedar_equation
-    have cedar_product : {} = 0 := by
-      linear_combination {exponent}({factor}) * cedar_equation
-    simp only [mul_eq_zero, sub_eq_zero] at cedar_product
+        "intro {x} verin_holds
+    have verin_equation := verin_holds{projection}
+    beta_reduce at verin_equation
+    try simp only [{POWERS}] at verin_equation
+    have verin_product : {} = 0 := by
+      linear_combination {exponent}({factor}) * verin_equation
+    simp only [mul_eq_zero, sub_eq_zero] at verin_product
     tauto
 ",
         linear.join(" * ")

@@ -2,7 +2,7 @@
 //! (BSD-3-Clause). The explicit rewrite is setup, not part of the measured
 //! simplify call.
 
-use cedar::*;
+use verin::*;
 
 use super::text;
 use crate::session::{Program, Session};

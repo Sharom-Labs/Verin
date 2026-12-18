@@ -11,8 +11,8 @@
 //! built symbolically, and the code shares nothing with the symbolic rules
 //! it checks, so a wrong rule or a wrong canonical form is refuted.
 
-use cedar_arithmetic::{Integer, Rational};
-use cedar_kernel::{
+use verin_arithmetic::{Integer, Rational};
+use verin_kernel::{
     BuiltinFunction, Ctx, Error, Expr, FunctionId, IdMap, NodeView, StandardDomain, Truth,
 };
 

@@ -16,8 +16,8 @@ mod remainder;
 pub(crate) use eliminant::{discriminant_operation, resultant_operation};
 pub(crate) use remainder::{pseudo_remainder_operation, subresultants_operation};
 
-use cedar_kernel::{Ctx, Error, Expr, Rational};
-use cedar_polynomials::{MonomialOrder, MultivariateRationalPolynomial as RationalPolynomial};
+use verin_kernel::{Ctx, Error, Expr, Rational};
+use verin_polynomials::{MonomialOrder, MultivariateRationalPolynomial as RationalPolynomial};
 
 use super::split_guards;
 use crate::convert::{Builder, Generators, Mode, read_primitive, to_polynomials};

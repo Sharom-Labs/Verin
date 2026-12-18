@@ -2,7 +2,7 @@
 //! algorithm (The Art of Computer Programming, volume 2, section 4.5.2,
 //! algorithm L) above that.
 
-use cedar_execution::{Interrupt, Run};
+use verin_execution::{Interrupt, Run};
 
 use super::{Integer, Representation};
 use crate::magnitude;

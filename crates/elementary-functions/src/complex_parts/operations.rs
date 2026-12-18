@@ -2,7 +2,7 @@
 //! and `x.magnitude()`), `conjugate`, `real_part`, `imaginary_part`,
 //! `sign`, and `phase`.
 
-use cedar_kernel::{Ctx, Error, ErrorKind, RegistrationError, RegistryBuilder, Value};
+use verin_kernel::{Ctx, Error, ErrorKind, RegistrationError, RegistryBuilder, Value};
 
 use super::{Component, build};
 

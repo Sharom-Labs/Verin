@@ -1,6 +1,6 @@
 //! The `resultant` and `discriminant` checkers and certificates: the
 //! Sylvester determinant, exactly for bounded Gaussian polynomial matrices
-//! (`CedarProved`), otherwise at sample points (`NumericallyChecked`).
+//! (`VerinProved`), otherwise at sample points (`NumericallyChecked`).
 //!
 //! `res(a, b)` is the determinant of the Sylvester matrix of `a` (degree
 //! `m`) and `b` (degree `n`), `a`'s rows first, and zero when either is
@@ -8,8 +8,8 @@
 //! `lc(f) disc(f) = (-1)^(m (m - 1) / 2) res(f, f')`, with `f'` of formal
 //! degree `m - 1`. Points where `lc(f)` vanishes are skipped.
 
-use cedar_arithmetic::Integer;
-use cedar_kernel::{BuiltinFunction, Ctx, Error, EvidenceLevel, Expr, Value};
+use verin_arithmetic::Integer;
+use verin_kernel::{BuiltinFunction, Ctx, Error, EvidenceLevel, Expr, Value};
 
 use super::super::gaussian::Gaussian;
 use super::arithmetic::Polynomial;
@@ -180,7 +180,7 @@ fn discriminant(
 
 /// `n` as a Gaussian rational.
 fn count(n: usize) -> Gaussian {
-    Gaussian::real(cedar_arithmetic::Rational::from_integer(Integer::from_u64(
+    Gaussian::real(verin_arithmetic::Rational::from_integer(Integer::from_u64(
         n as u64,
     )))
 }

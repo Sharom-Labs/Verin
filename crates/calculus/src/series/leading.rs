@@ -8,7 +8,7 @@
 //! short of the bound asked for; only an expansion with no nonzero
 //! coefficient and a remainder not beyond `t⁰` is retried with padding.
 
-use cedar_kernel::{Ctx, Error, ErrorKind, Expr, NodeView};
+use verin_kernel::{Ctx, Error, ErrorKind, Expr, NodeView};
 
 use super::coefficient::Coefficient;
 use super::expand::Expander;

@@ -6,8 +6,8 @@ mod functions;
 
 use std::cmp::Ordering;
 
-use cedar_arithmetic::{ArithmeticError, Ball, Dyadic, Integer, Rational};
-use cedar_execution::Run;
+use verin_arithmetic::{ArithmeticError, Ball, Dyadic, Integer, Rational};
+use verin_execution::Run;
 
 use crate::reference::power_of_two;
 use crate::support::{CASES, Generator, integer, rational, run};

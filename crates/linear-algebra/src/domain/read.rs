@@ -14,7 +14,7 @@
 
 use std::collections::BTreeMap;
 
-use cedar_kernel::{BuiltinFunction, Ctx, Error, Expr, Integer, NodeView, Rational};
+use verin_kernel::{BuiltinFunction, Ctx, Error, Expr, Integer, NodeView, Rational};
 
 /// Exponents (indexed by variable, trailing zeros trimmed) to a Gaussian
 /// rational coefficient `(re, im)`, nonzero.

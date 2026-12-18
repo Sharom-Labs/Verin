@@ -2,7 +2,7 @@
 //! and the steradian (an angle is not a plain number) and the groups that
 //! share a dimension (Hz is not Bq, Gy is not Sv).
 
-use cedar_kernel::{BuiltinFunction, Ctx, Error, ErrorKind, Expr, NodeView};
+use verin_kernel::{BuiltinFunction, Ctx, Error, ErrorKind, Expr, NodeView};
 
 use crate::atoms::unit_of;
 use crate::catalogue::Group;

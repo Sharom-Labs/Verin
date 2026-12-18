@@ -1,4 +1,4 @@
-//! Engine panics (bugs in Cedar) become `InternalError` silently: the
+//! Engine panics (bugs in Verin) become `InternalError` silently: the
 //! panic hook keeps the message for the exception instead of printing it.
 //! Panics outside engine calls go to the previous hook as before.
 

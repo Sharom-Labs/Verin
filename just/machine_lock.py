@@ -5,7 +5,7 @@
 """A lock shared by every worktree of the clone: `with machine_lock("extract"):`
 lets one holder run at a time and makes the others wait, saying so.
 
-The lock file is `<git-common-dir>/cedar-<name>.lock` (outside every
+The lock file is `<git-common-dir>/verin-<name>.lock` (outside every
 worktree, never committed). It is an OS file lock (`fcntl.flock`, or
 `msvcrt.locking` on Windows), so it is released when the holder exits, even
 if it crashes.

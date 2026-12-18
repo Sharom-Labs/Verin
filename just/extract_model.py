@@ -24,7 +24,7 @@ def extract(step, flags, transform, description):
         parser.exit(1, f"toolchain: {wrong}\n")
     package, _, output = EXTRACTIONS[step]
     output = ROOT / output
-    cwd = ROOT / "crates" / package.removeprefix("cedar-")
+    cwd = ROOT / "crates" / package.removeprefix("verin-")
     (ROOT / "target").mkdir(exist_ok=True)
     with machine_lock("extract"), TemporaryDirectory(dir=ROOT / "target") as directory:
         work = Path(directory)

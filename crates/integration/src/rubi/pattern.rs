@@ -1,8 +1,8 @@
-//! An OSR integrand pattern compiled for matching Cedar expressions:
+//! An OSR integrand pattern compiled for matching Verin expressions:
 //! process-wide data (no workspace handles), built once per process.
 //!
 //! OSR patterns are binary, left-nested, and spelled with OpenMath
-//! symbols; Cedar's canonical forms are n-ary sums and products with one
+//! symbols; Verin's canonical forms are n-ary sums and products with one
 //! numeric coefficient, reciprocal spellings as powers (`sec u` is
 //! `(cos u)^-1`), and `sqrt u` as `u^(1/2)`. Compiling flattens and
 //! respells the pattern so that it meets those forms. A pattern that
@@ -10,7 +10,7 @@
 //! rebuilding the instance through construction and comparing it with the
 //! integrand (see `matching`), so the matcher never decides soundness.
 
-use cedar_osr::Term;
+use verin_osr::Term;
 
 /// A fraction with a positive denominator, in lowest terms.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -79,7 +79,7 @@ impl Number {
     }
 }
 
-/// A Cedar function a pattern calls, by its registered name.
+/// A Verin function a pattern calls, by its registered name.
 pub(crate) type FunctionName = &'static str;
 
 #[derive(Clone, Debug, PartialEq)]
@@ -101,8 +101,8 @@ pub(crate) enum Pattern {
     Product(Number, Vec<Pattern>),
 }
 
-/// The Cedar name of an OpenMath function symbol of the fragment, for the
-/// functions Cedar has as nodes.
+/// The Verin name of an OpenMath function symbol of the fragment, for the
+/// functions Verin has as nodes.
 pub(crate) fn function_name(cd: &str, name: &str) -> Option<FunctionName> {
     Some(match (cd, name) {
         ("transc1", "ln") => "log",
@@ -124,7 +124,7 @@ pub(crate) fn function_name(cd: &str, name: &str) -> Option<FunctionName> {
     })
 }
 
-/// Every Cedar function a pattern can call, for sets of them as bits.
+/// Every Verin function a pattern can call, for sets of them as bits.
 pub(crate) const FUNCTIONS: [FunctionName; 15] = [
     "log", "exp", "sin", "cos", "tan", "arcsin", "arccos", "arctan", "sinh", "cosh", "tanh",
     "arsinh", "arcosh", "artanh", "abs",
@@ -139,7 +139,7 @@ fn bit(f: FunctionName) -> u32 {
     1 << index
 }
 
-/// The Cedar functions a pattern symbol `cd#name` compiles to calls of, as
+/// The Verin functions a pattern symbol `cd#name` compiles to calls of, as
 /// bits of [`FUNCTIONS`].
 pub(crate) fn call_bits(cd: &str, name: &str) -> u32 {
     if let Some(f) = function_name(cd, name) {
@@ -152,7 +152,7 @@ pub(crate) fn call_bits(cd: &str, name: &str) -> u32 {
 }
 
 /// Reciprocal spellings: `sec u = (cos u)^-1`; `cot u = cos u · (sin u)^-1`
-/// (numerator, denominator; Cedar's construction writes them so).
+/// (numerator, denominator; Verin's construction writes them so).
 fn spelling(cd: &str, name: &str) -> Option<(Option<FunctionName>, FunctionName)> {
     Some(match (cd, name) {
         ("transc1", "sec") => (None, "cos"),
@@ -167,7 +167,7 @@ fn spelling(cd: &str, name: &str) -> Option<(Option<FunctionName>, FunctionName)
 
 /// Compiles `term` (inside `int(λx. ·)`, `bound` the name of `x`), with
 /// `variables` the rule's variables other than `x`. `None` when the term
-/// uses something without a Cedar form (the rule is then not used).
+/// uses something without a Verin form (the rule is then not used).
 pub(crate) fn compile(term: &Term, bound: &str, variables: &[String]) -> Option<Pattern> {
     let pattern = match term {
         Term::Variable(name) if name == bound => Pattern::Bound,
@@ -259,7 +259,7 @@ fn product(parts: Vec<Pattern>) -> Option<Pattern> {
 }
 
 /// Integer powers of numbers fold, integer powers of products distribute,
-/// and integer powers of integer powers multiply, as Cedar's construction
+/// and integer powers of integer powers multiply, as Verin's construction
 /// does for integer exponents.
 fn power(base: Pattern, exponent: Pattern) -> Option<Pattern> {
     let integer = match &exponent {
@@ -286,7 +286,7 @@ fn power(base: Pattern, exponent: Pattern) -> Option<Pattern> {
         },
         // (u^e)^k = u^(e·k) for integers e and k: a symbolic k must be an
         // integer for the rule to apply (V1-E-005), so `sec(u)^n` matches
-        // Cedar's `cos(u)^(-n)`.
+        // Verin's `cos(u)^(-n)`.
         (Pattern::Power(inner, inner_exponent), None) if matches!(*inner_exponent, Pattern::Number(e) if e.denominator == 1) =>
         {
             let Pattern::Number(e) = *inner_exponent else {

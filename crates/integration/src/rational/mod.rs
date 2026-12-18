@@ -11,7 +11,7 @@ mod factoring;
 pub(crate) mod hermite;
 pub(crate) mod logarithm;
 
-use cedar_kernel::Error;
+use verin_kernel::Error;
 
 use crate::field::Field;
 use crate::polynomial::{self, Pair, Polynomial};

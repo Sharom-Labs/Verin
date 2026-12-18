@@ -52,7 +52,7 @@ pub enum PropertyValue {
 }
 
 /// Receives recorded steps when recording is on. Implemented by
-/// `cedar-checking`; recording never changes an answer.
+/// `verin-checking`; recording never changes an answer.
 pub trait Recorder: Send + Sync {
     fn record(&self, step: Step);
 

@@ -1,11 +1,11 @@
 //! A paused computation owns its worker and a reference to the generation.
 //! The rendezvous stops the worker *inside* the recorder, not after force.
 use crate::{fields, invalid, step};
-use cedar::{
+use verin::{
     CancelToken, ConstructionRecord, Ctx, Error, ErrorKind, Expr, NodeView, OperationId, Recorder,
     Settings, Step, Value, Workspace,
 };
-use cedar_checking::{RecordedStep, Recording};
+use verin_checking::{RecordedStep, Recording};
 use std::sync::{
     Arc, Mutex, RwLock,
     mpsc::{self, Receiver, SyncSender},
@@ -140,7 +140,7 @@ impl Session {
         match &invocation.request {
             Request::Force(e) => Some(*e),
             Request::Call(id, args) if expression(ctx.registry().operation_name(*id)) => ctx
-                .pending(cedar::PendingSpec {
+                .pending(verin::PendingSpec {
                     operation: *id,
                     arguments: args.clone(),
                     settings: invocation.settings.clone(),

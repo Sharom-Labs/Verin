@@ -1,7 +1,7 @@
 use std::fmt;
 
-use cedar_arithmetic::ArithmeticError;
-use cedar_execution::Interrupt;
+use verin_arithmetic::ArithmeticError;
+use verin_execution::Interrupt;
 
 /// Why a polynomial operation gave no result.
 #[derive(Clone, Debug, PartialEq, Eq)]

@@ -1,4 +1,4 @@
-//! The Cedar programs of the workloads defined in `benchmarks/workloads/`,
+//! The Verin programs of the workloads defined in `benchmarks/workloads/`,
 //! keyed by workload id. Every definition has exactly one program here and
 //! every program a definition (checked by the runner and by a test).
 
@@ -29,7 +29,7 @@ mod simplification;
 mod solving;
 mod transcendental;
 
-use cedar::*;
+use verin::*;
 
 use crate::session::Program;
 

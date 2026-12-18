@@ -17,9 +17,9 @@
 //! real-valued holomorphic function is locally constant).
 //!
 //! It lives with the function spaces rather than with the derivative engine
-//! in `cedar-calculus`, which calls it only on its cold paths.
+//! in `verin-calculus`, which calls it only on its cold paths.
 
-use cedar_kernel::{
+use verin_kernel::{
     Construction, Ctx, Decorations, Error, Expr, Facts, FunctionDescriptor, FunctionId,
     FunctionProperties, Integer, NodeView, RegistrationError, RegistryBuilder, RuleOutcome,
     StandardDomain,

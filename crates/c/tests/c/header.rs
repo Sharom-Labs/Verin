@@ -8,11 +8,11 @@ use std::path::Path;
 // Check the linked ABI, including exports produced by Rust macros. This
 // also catches proposals accidentally linked into the production library.
 fn exported() -> BTreeSet<String> {
-    let libraries = super::program::build(&["--package", "cedar-c-library"], false);
+    let libraries = super::program::build(&["--package", "verin-c-library"], false);
     let (flags, name) = if cfg!(target_os = "macos") {
-        (vec!["-gU"], "libcedar_c.dylib")
+        (vec!["-gU"], "libverin_c.dylib")
     } else {
-        (vec!["-D", "--defined-only"], "libcedar_c.so")
+        (vec!["-D", "--defined-only"], "libverin_c.so")
     };
     let symbols = std::process::Command::new("nm")
         .args(flags)
@@ -29,7 +29,7 @@ fn exported() -> BTreeSet<String> {
         .lines()
         .filter_map(|line| line.split_whitespace().last())
         .map(|name| name.trim_start_matches('_'))
-        .filter(|name| name.starts_with("cedar_"))
+        .filter(|name| name.starts_with("verin_"))
         .map(str::to_owned)
         .collect()
 }
@@ -38,8 +38,8 @@ fn exported() -> BTreeSet<String> {
 #[ignore = "slow: links and reads the shared library"]
 fn the_header_declares_every_export_and_nothing_else() {
     let root = Path::new(env!("CARGO_MANIFEST_DIR"));
-    let mut header = fs::read_to_string(root.join("include/cedar.h")).unwrap();
-    for entry in fs::read_dir(root.join("include/cedar")).unwrap() {
+    let mut header = fs::read_to_string(root.join("include/verin.h")).unwrap();
+    for entry in fs::read_dir(root.join("include/verin")).unwrap() {
         header.push_str(&fs::read_to_string(entry.unwrap().path()).unwrap());
     }
     let declared: BTreeSet<String> = header
@@ -54,7 +54,7 @@ fn the_header_declares_every_export_and_nothing_else() {
         .filter_map(|line| {
             let before = line.split('(').next()?;
             let name = before.rsplit([' ', '*']).next()?;
-            (name.starts_with("cedar_") && line.contains('(')).then(|| name.to_owned())
+            (name.starts_with("verin_") && line.contains('(')).then(|| name.to_owned())
         })
         .collect();
     let exports = exported();

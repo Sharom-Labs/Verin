@@ -1,8 +1,8 @@
 use std::sync::{Arc, OnceLock};
 
-use cedar_api::{PrintingOperations, ToTextForm, ToTextOptions};
-use cedar_execution::Run;
-use cedar_kernel::*;
+use verin_api::{PrintingOperations, ToTextForm, ToTextOptions};
+use verin_execution::Run;
+use verin_kernel::*;
 
 /// Kernel, core functions, printing, and a few stand-in functions: `sin`,
 /// the constant `pi`, `f` and `matrix` of any arity, and a decorated `g`.
@@ -11,8 +11,8 @@ pub fn registry() -> Arc<Registry> {
     REGISTRY
         .get_or_init(|| {
             let mut builder = RegistryBuilder::new();
-            cedar_core_functions::register(&mut builder).unwrap();
-            cedar_printing::register(&mut builder).unwrap();
+            verin_core_functions::register(&mut builder).unwrap();
+            verin_printing::register(&mut builder).unwrap();
             register_stand_ins(&mut builder);
             Arc::new(builder.finish(&["to_text"]).unwrap())
         })
@@ -66,7 +66,7 @@ pub fn register_stand_ins(builder: &mut RegistryBuilder) {
 
 /// Runs `body` in a fresh workspace, measured and leak-checked.
 pub fn with_ctx<R>(body: impl FnOnce(&Ctx<'_>) -> Result<R, Error>) -> R {
-    let test = cedar_test_support::start();
+    let test = verin_test_support::start();
     let workspace = Workspace::new(registry());
     test.track_engine_memory(workspace.engine_memory());
     let run = Run::unlimited();

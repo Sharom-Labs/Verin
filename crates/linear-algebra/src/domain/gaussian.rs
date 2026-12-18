@@ -1,8 +1,8 @@
 //! Gaussian integers `re + im·ⅈ`, the coefficients of the entry domain.
 //! Real values (`im = 0`) take the cheaper real paths.
 
-use cedar_execution::Run;
-use cedar_kernel::Error;
+use verin_execution::Run;
+use verin_kernel::Error;
 
 use super::wide::Wide;
 

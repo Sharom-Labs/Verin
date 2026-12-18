@@ -1,9 +1,9 @@
 //! Check a proposed image over the prime field without trusting the
 //! converter's machine-word remainder implementation.
 
-use cedar_arithmetic::{ArithmeticError, Integer};
-use cedar_execution::Run;
-use cedar_polynomials::{IntegerPolynomial, ModularPolynomial};
+use verin_arithmetic::{ArithmeticError, Integer};
+use verin_execution::Run;
+use verin_polynomials::{IntegerPolynomial, ModularPolynomial};
 
 pub(crate) fn matches(
     source: &IntegerPolynomial,

@@ -10,7 +10,7 @@ pub(crate) mod groebner;
 pub(crate) mod resultant;
 pub(crate) mod together;
 
-use cedar_kernel::{Ctx, Error, Expr, NodeView, Value};
+use verin_kernel::{Ctx, Error, Expr, NodeView, Value};
 
 use crate::error::invalid_arguments;
 

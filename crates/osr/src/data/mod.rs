@@ -1,4 +1,4 @@
-//! The pinned rule data Cedar ships, in the compact form
+//! The pinned rule data Verin ships, in the compact form
 //! (`format::compact`), written by `just osr-import` from a pinned OSR
 //! file. Each file's header records where it came from: repository,
 //! commit, path, the file's SHA-256, and the selection.

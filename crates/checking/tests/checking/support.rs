@@ -1,40 +1,40 @@
 use std::sync::Arc;
 
-use cedar_api::{AssumeOptions, ConditionsOperations, SimplificationOperations, SimplifyOptions};
-use cedar_execution::Run;
-use cedar_kernel::*;
+use verin_api::{AssumeOptions, ConditionsOperations, SimplificationOperations, SimplifyOptions};
+use verin_execution::Run;
+use verin_kernel::*;
 
 pub fn registry() -> Arc<Registry> {
     static REGISTRY: std::sync::OnceLock<Arc<Registry>> = std::sync::OnceLock::new();
     REGISTRY
         .get_or_init(|| {
             let mut builder = RegistryBuilder::new();
-            cedar_core_functions::register(&mut builder).unwrap();
-            cedar_sets::register(&mut builder).unwrap();
-            cedar_elementary_functions::register(&mut builder).unwrap();
-            cedar_conditions::register(&mut builder).unwrap();
-            cedar_simplification::register(&mut builder).unwrap();
-            cedar_rewriting::register(&mut builder).unwrap();
-            cedar_algebra::register(&mut builder).unwrap();
-            cedar_algebraic_numbers::register(&mut builder).unwrap();
-            cedar_linear_algebra::register(&mut builder).unwrap();
-            cedar_calculus::register(&mut builder).unwrap();
-            cedar_solving::register(&mut builder).unwrap();
-            cedar_integration::register(&mut builder).unwrap();
-            cedar_units::register(&mut builder).unwrap();
-            cedar_checking::register(&mut builder).unwrap();
+            verin_core_functions::register(&mut builder).unwrap();
+            verin_sets::register(&mut builder).unwrap();
+            verin_elementary_functions::register(&mut builder).unwrap();
+            verin_conditions::register(&mut builder).unwrap();
+            verin_simplification::register(&mut builder).unwrap();
+            verin_rewriting::register(&mut builder).unwrap();
+            verin_algebra::register(&mut builder).unwrap();
+            verin_algebraic_numbers::register(&mut builder).unwrap();
+            verin_linear_algebra::register(&mut builder).unwrap();
+            verin_calculus::register(&mut builder).unwrap();
+            verin_solving::register(&mut builder).unwrap();
+            verin_integration::register(&mut builder).unwrap();
+            verin_units::register(&mut builder).unwrap();
+            verin_checking::register(&mut builder).unwrap();
             let operations = [
-                cedar_conditions::OPERATIONS,
+                verin_conditions::OPERATIONS,
                 &["simplify"],
-                cedar_rewriting::OPERATION_NAMES,
-                cedar_algebra::OPERATIONS,
-                cedar_algebraic_numbers::OPERATIONS,
-                cedar_linear_algebra::OPERATIONS,
-                cedar_calculus::OPERATIONS,
-                cedar_solving::OPERATIONS,
-                cedar_integration::OPERATIONS,
-                cedar_elementary_functions::OPERATIONS,
-                cedar_units::OPERATIONS,
+                verin_rewriting::OPERATION_NAMES,
+                verin_algebra::OPERATIONS,
+                verin_algebraic_numbers::OPERATIONS,
+                verin_linear_algebra::OPERATIONS,
+                verin_calculus::OPERATIONS,
+                verin_solving::OPERATIONS,
+                verin_integration::OPERATIONS,
+                verin_elementary_functions::OPERATIONS,
+                verin_units::OPERATIONS,
             ]
             .concat();
             Arc::new(builder.finish(&operations).unwrap())
@@ -44,7 +44,7 @@ pub fn registry() -> Arc<Registry> {
 
 /// Runs `body` in a fresh, measured workspace.
 pub fn with_ctx<R>(body: impl FnOnce(&Ctx<'_>) -> Result<R, Error>) -> R {
-    let test = cedar_test_support::start();
+    let test = verin_test_support::start();
     let workspace = Workspace::new(registry());
     test.track_engine_memory(workspace.engine_memory());
     let run = Run::unlimited();

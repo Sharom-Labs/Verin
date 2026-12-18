@@ -1,7 +1,7 @@
 //! Helpers for the enclosures of the inverse and hyperbolic functions:
 //! stored reference rows, boxes, and the expected refusals.
 
-use cedar_arithmetic::{Ball, Dyadic, Integer};
+use verin_arithmetic::{Ball, Dyadic, Integer};
 
 use crate::*;
 

@@ -1,5 +1,5 @@
 [package]
-name = "cedar-numeric"
+name = "verin-numeric"
 version.workspace = true
 edition.workspace = true
 license.workspace = true

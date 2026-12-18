@@ -1,6 +1,6 @@
 //! What the rebuild enters and what it leaves alone.
 
-use cedar_kernel::*;
+use verin_kernel::*;
 
 use crate::support::*;
 

@@ -1,10 +1,10 @@
 //! SymPy's benchmark suite, `benchmarks/matrices.py`: `TimeMatrixGetItem`
 //! reads every entry of a `5 × 5` zero matrix, `m[i, j]` row by row. Its
-//! four classes (mutable and immutable, dense and sparse) are one Cedar
+//! four classes (mutable and immutable, dense and sparse) are one Verin
 //! matrix. The matrix is built in setup, as the original's `setup` builds
 //! it.
 
-use cedar::*;
+use verin::*;
 
 use super::integer;
 use crate::session::{Program, Session};

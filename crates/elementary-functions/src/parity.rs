@@ -1,8 +1,8 @@
 //! Signs of arguments, for the parity rules: `f(-a) = ±f(a)` when the
 //! argument is visibly negative.
 
-use cedar_arithmetic::Integer;
-use cedar_kernel::{BuiltinFunction, Ctx, Error, Expr, NodeView};
+use verin_arithmetic::Integer;
+use verin_kernel::{BuiltinFunction, Ctx, Error, Expr, NodeView};
 
 use crate::facts::number;
 

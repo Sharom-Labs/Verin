@@ -1,10 +1,10 @@
 use std::collections::BTreeSet;
 use std::path::{Path, PathBuf};
 
-use cedar_test_runner::selection::{
+use verin_test_runner::selection::{
     BehavioralDependents, NoBehavioralDependents, PackageGraph, select,
 };
-use cedar_test_support::start;
+use verin_test_support::start;
 use serde_json::json;
 
 /// execution <- kernel <- core-functions; kernel <- api; docs-only crate.
@@ -102,8 +102,8 @@ fn the_graph_comes_from_cargo_metadata() {
     let metadata = json!({
         "workspace_members": ["id-kernel", "id-execution"],
         "packages": [
-            {"id": "id-kernel", "name": "cedar-kernel", "manifest_path": "/w/crates/kernel/Cargo.toml"},
-            {"id": "id-execution", "name": "cedar-execution", "manifest_path": "/w/crates/execution/Cargo.toml"},
+            {"id": "id-kernel", "name": "verin-kernel", "manifest_path": "/w/crates/kernel/Cargo.toml"},
+            {"id": "id-execution", "name": "verin-execution", "manifest_path": "/w/crates/execution/Cargo.toml"},
             {"id": "id-serde", "name": "serde", "manifest_path": "/registry/serde/Cargo.toml"}
         ],
         "resolve": {"nodes": [
@@ -115,15 +115,15 @@ fn the_graph_comes_from_cargo_metadata() {
     let graph = PackageGraph::from_metadata(&metadata).unwrap();
     assert_eq!(
         graph.directories.keys().collect::<Vec<_>>(),
-        ["cedar-execution", "cedar-kernel"]
+        ["verin-execution", "verin-kernel"]
     );
     assert_eq!(
-        names(&graph.dependencies["cedar-kernel"]),
-        ["cedar-execution"]
+        names(&graph.dependencies["verin-kernel"]),
+        ["verin-execution"]
     );
     assert_eq!(
         graph.package_of(Path::new("/w/crates/kernel/tests/kernel/main.rs")),
-        Some("cedar-kernel")
+        Some("verin-kernel")
     );
     assert_eq!(graph.package_of(Path::new("/w/README.md")), None);
 }

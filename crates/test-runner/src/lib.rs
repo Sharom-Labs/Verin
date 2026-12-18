@@ -1,4 +1,4 @@
-//! Cedar's dev-only test runner.
+//! Verin's dev-only test runner.
 //!
 //! Builds the workspace's test binaries, runs each regular-tier test with
 //! one test thread per worker process, and judges what it measured:
@@ -14,7 +14,7 @@
 //!
 //! Writing tests for it:
 //!
-//! - start each test with `let test = cedar_test_support::start();` (and
+//! - start each test with `let test = verin_test_support::start();` (and
 //!   `test.track_engine_memory(workspace.engine_memory())` once it has a
 //!   workspace); without the guard only wall time is known;
 //! - `#[ignore = "slow"]` (or `"slow: why"`) puts a test in the slow tier,

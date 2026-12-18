@@ -1,7 +1,7 @@
 //! Reading an expression as a polynomial in the unknowns, with
 //! coefficients free of them (expressions in the parameters).
 
-use cedar_kernel::{BuiltinFunction, Ctx, Error, Expr, NodeView};
+use verin_kernel::{BuiltinFunction, Ctx, Error, Expr, NodeView};
 
 use crate::build::{self, builtin_arguments, mentions};
 
@@ -187,7 +187,7 @@ pub(crate) fn expression(ctx: &Ctx<'_>, p: &Polynomial, unknowns: &[Expr]) -> Re
 /// with negative integer exponents, after `together` when `e` is not a
 /// polynomial in `unknowns`.
 pub(crate) fn fraction(ctx: &Ctx<'_>, e: Expr) -> Result<(Expr, Expr), Error> {
-    let together = build::operation(ctx, "together", &[cedar_kernel::Value::Expr(e)])?;
+    let together = build::operation(ctx, "together", &[verin_kernel::Value::Expr(e)])?;
     let together = match ctx.view(together)? {
         NodeView::Guarded { value, .. } => value,
         _ => together,

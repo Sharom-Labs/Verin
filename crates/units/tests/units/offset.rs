@@ -5,12 +5,12 @@ fn celsius_values_are_built_explicitly_in_kelvin() {
     with_ctx(|ctx| {
         let celsius = unit(ctx, "celsius");
         let kelvin = unit(ctx, "K");
-        let room = cedar_units::temperature_at(ctx, celsius, int(ctx, 20))?;
+        let room = verin_units::temperature_at(ctx, celsius, int(ctx, 20))?;
         assert_eq!(room, ctx.multiply(fraction(ctx, 5863, 20), kelvin)?);
-        let change = cedar_units::temperature_difference(ctx, celsius, int(ctx, 5))?;
+        let change = verin_units::temperature_difference(ctx, celsius, int(ctx, 5))?;
         assert_eq!(change, ctx.multiply(int(ctx, 5), kelvin)?);
         // Only offset scales build temperatures this way.
-        assert!(cedar_units::temperature_at(ctx, kelvin, int(ctx, 20)).is_err());
+        assert!(verin_units::temperature_at(ctx, kelvin, int(ctx, 20)).is_err());
         Ok(())
     });
 }

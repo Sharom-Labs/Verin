@@ -119,7 +119,7 @@ pub enum CallStyle {
     Property,
     /// Applications of the receiver with `receiver(argument)`.
     Callable,
-    /// A static method on a class, for operations with no Cedar value to
+    /// A static method on a class, for operations with no Verin value to
     /// call a method on: `Expression.parse(text)`.
     Static { on: Type },
     /// A free function, allowed only for the reasons the principles list.
@@ -155,9 +155,9 @@ pub enum Claim {
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Certification {
     Kind {
-        /// The certificate kind, as registered by `cedar-checking`.
+        /// The certificate kind, as registered by `verin-checking`.
         kind: &'static str,
-        /// The checker in `cedar-checking` that confirms the claim
+        /// The checker in `verin-checking` that confirms the claim
         /// independently of the code that produced it.
         checker: &'static str,
     },

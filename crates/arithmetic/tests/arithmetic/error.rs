@@ -1,5 +1,5 @@
-use cedar_arithmetic::ArithmeticError;
-use cedar_execution::{Interrupt, InterruptKind};
+use verin_arithmetic::ArithmeticError;
+use verin_execution::{Interrupt, InterruptKind};
 
 #[test]
 fn interrupts_convert_into_arithmetic_errors() {

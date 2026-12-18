@@ -1,6 +1,6 @@
 use super::{fields, invalid, list, number, text};
-use cedar::{Ctx, Decorations, Error, Expr, FunctionId, NodeView, RuleTheorem, Value};
-use cedar_checking::RecordedStep;
+use verin::{Ctx, Decorations, Error, Expr, FunctionId, NodeView, RuleTheorem, Value};
+use verin_checking::RecordedStep;
 
 fn expressions(es: &[Expr]) -> Value {
     list(es.iter().copied().map(Value::Expr))
@@ -19,7 +19,7 @@ fn function(ctx: &Ctx<'_>, id: FunctionId) -> Result<Value, Error> {
     ]))
 }
 fn decorations(d: &Decorations) -> Value {
-    let marks = |ms: &[cedar::Mark]| list(ms.iter().map(|m| text(&format!("{m:?}"))));
+    let marks = |ms: &[verin::Mark]| list(ms.iter().map(|m| text(&format!("{m:?}"))));
     fields([
         ("over", marks(&d.over)),
         ("under", marks(&d.under)),

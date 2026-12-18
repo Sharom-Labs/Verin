@@ -6,10 +6,10 @@ use crate::checkers::{
     derivatives::series::{Path, expansion},
     roots::reading::number,
 };
-use cedar_kernel::{
+use verin_kernel::{
     BuiltinFunction as B, Certificate, Ctx, Error, Expr, Integer, NodeView, Rational as Q,
 };
-use cedar_lean::LeanClaim;
+use verin_lean::LeanClaim;
 
 mod leading;
 pub(super) use leading::limit;
@@ -242,7 +242,7 @@ impl<'a, 'w> Script<'a, 'w> {
                 None => format!("{name}.1"),
             };
             let fact = format!(
-                "have {name} := Cedar.Rules.seriesSplitNearPositiveAxis (W := fun t => {}) (by apply Cedar.Replay.Series.analytic; cedar_derivative) (by filter_upwards with t; norm_num) (by norm_num)\n",
+                "have {name} := Verin.Rules.seriesSplitNearPositiveAxis (W := fun t => {}) (by apply Verin.Replay.Series.analytic; verin_derivative) (by filter_upwards with t; norm_num) (by norm_num)\n",
                 u.body
             );
             self.splits.push((
@@ -254,11 +254,11 @@ impl<'a, 'w> Script<'a, 'w> {
     }
 }
 
-const ANALYTIC: &str = "apply Cedar.Replay.Series.analytic; cedar_derivative";
+const ANALYTIC: &str = "apply Verin.Replay.Series.analytic; verin_derivative";
 const NE: &str = "(nhdsWithin (0:ℂ) {0}ᶜ)";
 fn imports() -> Vec<String> {
     vec![
-        "Cedar.Replay.Series".into(),
+        "Verin.Replay.Series".into(),
         "Mathlib.Tactic.FieldSimp".into(),
     ]
 }
@@ -295,7 +295,7 @@ impl Script<'_, '_> {
         let mut facts = vec!["self_mem_nhdsWithin".to_string()];
         let mut vars = vec!["ht".to_string()];
         for (i, u) in self.units.iter().enumerate() {
-            steps.push_str(&format!("have unit{i} := Cedar.Replay.Series.unit (a := fun t => {u}) (by {ANALYTIC}) (by norm_num)\n"));
+            steps.push_str(&format!("have unit{i} := Verin.Replay.Series.unit (a := fun t => {u}) (by {ANALYTIC}) (by norm_num)\n"));
             facts.push(format!("unit{i}"));
             vars.push(format!("h{i}"));
         }
@@ -330,16 +330,16 @@ impl Script<'_, '_> {
             ""
         };
         steps.push_str(&format!(
-            "have bound : Cedar.Rules.SeriesError {error} {} {k} := by\n  ",
+            "have bound : Verin.Rules.SeriesError {error} {} {k} := by\n  ",
             scalar(r)
         ));
         if k > 0 {
-            steps.push_str("apply Cedar.Rules.seriesWeakenLog _ (Nat.zero_le _)\n  ");
+            steps.push_str("apply Verin.Rules.seriesWeakenLog _ (Nat.zero_le _)\n  ");
         }
         steps.push_str(&format!(
-            "apply Cedar.Rules.seriesLocal (n := {n}) (p := {}) (fun t => {residual})
+            "apply Verin.Rules.seriesLocal (n := {n}) (p := {}) (fun t => {residual})
   · {norm}{ANALYTIC}
-  · {norm}cedar_zeros
+  · {norm}verin_zeros
   · norm_num
   · {}",
             scalar(&p),
@@ -402,23 +402,23 @@ pub(super) fn claim(ctx: &Ctx<'_>, c: &Certificate) -> Result<LeanClaim, Error> 
         let restrict = if s.path.side == 0 {
             ""
         } else {
-            "apply Cedar.Rules.seriesRestrict\n"
+            "apply Verin.Rules.seriesRestrict\n"
         };
         return Ok(LeanClaim {
             imports: imports(),
             statement: format!(
-                ": Filter.Eventually (fun t : ℂ => t ≠ 0) {NE} ∧ Cedar.Rules.{rule} {error} {n} {k}"
+                ": Filter.Eventually (fun t : ℂ => t ≠ 0) {NE} ∧ Verin.Rules.{rule} {error} {n} {k}"
             ),
             proof: indent(&format!(
                 "refine ⟨self_mem_nhdsWithin,?_⟩
-{restrict}apply Cedar.Rules.seriesLogCompose (n := {n}) (fun t => {})
+{restrict}apply Verin.Rules.seriesLogCompose (n := {n}) (fun t => {})
 · {ANALYTIC}
-· cedar_zeros
+· verin_zeros
 · norm_num
 · norm_num
 · filter_upwards [self_mem_nhdsWithin] with t ht
   change t ≠ 0 at ht
-  rw [Cedar.Rules.seriesPowerAsExponential ht]
+  rw [Verin.Rules.seriesPowerAsExponential ht]
   ring1",
                 body.join(" - ")
             )),
@@ -444,10 +444,10 @@ pub(super) fn claim(ctx: &Ctx<'_>, c: &Certificate) -> Result<LeanClaim, Error> 
     let logs = s.logs;
     let tail = if s.path.side == 0 {
         steps.push_str("exact ⟨domain,bound⟩");
-        format!("Cedar.Rules.SeriesError {error} {order} {logs}")
+        format!("Verin.Rules.SeriesError {error} {order} {logs}")
     } else {
-        steps.push_str("exact ⟨domain,Cedar.Rules.seriesRestrict bound⟩");
-        format!("Cedar.Rules.SeriesRight {error} {order} {logs}")
+        steps.push_str("exact ⟨domain,Verin.Rules.seriesRestrict bound⟩");
+        format!("Verin.Rules.SeriesRight {error} {order} {logs}")
     };
     Ok(LeanClaim {
         imports: imports(),

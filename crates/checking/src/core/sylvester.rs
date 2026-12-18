@@ -1,8 +1,8 @@
 //! Determinantal subresultants over the Gaussian rationals. Vectors are
 //! supplied as one-column matrices, with coefficients lowest first.
 
-use cedar_arithmetic::ArithmeticError;
-use cedar_execution::Run;
+use verin_arithmetic::ArithmeticError;
+use verin_execution::Run;
 
 use super::gaussian::Gaussian;
 use super::matrix::{Grid, PointMatrix, build, row_reduce};

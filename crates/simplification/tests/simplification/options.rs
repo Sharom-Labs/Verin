@@ -1,6 +1,6 @@
 //! Method selection, strategies, and budgets.
 use crate::support::*;
-use cedar::*;
+use verin::*;
 
 #[test]
 fn a_selection_narrows_the_methods() {
@@ -56,10 +56,10 @@ fn a_budget_returns_the_best_form_so_far() {
             budget: Some(0),
             ..Options::default()
         };
-        let (result, report) = cedar_simplification::simplify_with_report(ctx, e, &options)?;
+        let (result, report) = verin_simplification::simplify_with_report(ctx, e, &options)?;
         assert_eq!(result, e);
         assert!(report.budget_exhausted);
-        let (_, report) = cedar_simplification::simplify_with_report(ctx, e, &Options::default())?;
+        let (_, report) = verin_simplification::simplify_with_report(ctx, e, &Options::default())?;
         assert!(!report.budget_exhausted);
         assert_eq!(
             report.steps.iter().map(|s| s.method).collect::<Vec<_>>(),
@@ -78,4 +78,4 @@ fn search_is_never_larger_than_the_passes() {
     assert_eq!(simplified_with(&[], "(x + 1)^2 - x^2", options), "2·x + 1");
 }
 
-use cedar_simplification::Options;
+use verin_simplification::Options;

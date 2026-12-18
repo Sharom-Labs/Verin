@@ -1,7 +1,7 @@
 //! Explicit labels (no host stack inspection), same WORK format as Python.
 use super::{fields, invalid, list, number, text};
-use cedar::{Ctx, Error, Value};
-use cedar_storage::{SaveOptions, SavedItem};
+use verin::{Ctx, Error, Value};
+use verin_storage::{SaveOptions, SavedItem};
 use std::{
     fs,
     io::Write,
@@ -37,7 +37,7 @@ pub fn save(
         };
         items.push((name.clone(), SavedItem::Value(value.clone())));
     }
-    let saved = cedar_storage::save(
+    let saved = verin_storage::save(
         ctx,
         &items,
         &SaveOptions {
@@ -83,7 +83,7 @@ fn value(item: &SavedItem) -> Value {
 /// for isolation, or the existing one to merge (rejects conflicting symbols).
 pub fn load(ctx: &Ctx<'_>, path: &str) -> Result<Value, Error> {
     ctx.check()?;
-    let saved = cedar_storage::load(ctx, &fs::read(path).map_err(io_error)?)?;
+    let saved = verin_storage::load(ctx, &fs::read(path).map_err(io_error)?)?;
     Ok(fields([
         (
             "items",

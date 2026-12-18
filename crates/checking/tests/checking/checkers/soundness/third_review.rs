@@ -1,9 +1,9 @@
 //! Must-fail tests from the third review of the exact checkers (R1-R6 in
 //! `docs/design/checker-extraction.md`): each false claim must not be
-//! `CedarProved` or `LeanCertified`.
+//! `VerinProved` or `LeanCertified`.
 
-use cedar_checking::check_claim;
-use cedar_kernel::*;
+use verin_checking::check_claim;
+use verin_kernel::*;
 
 use super::{add, certificate, checked, not_proved, power, times, tuple};
 use crate::support::*;
@@ -233,7 +233,7 @@ fn r3_a_factorization_must_have_irreducible_factors() {
             &[times(ctx, int(ctx, 2), power(ctx, x, 2)), x, int(ctx, -2)],
         );
         assert!(not_proved(factor(nonmonic, nonmonic)));
-        assert_eq!(factor(positive, positive)?, EvidenceLevel::CedarProved);
+        assert_eq!(factor(positive, positive)?, EvidenceLevel::VerinProved);
         let payload = vec![x4_minus_1, product];
         assert!(not_proved(certificate(
             ctx,
@@ -263,7 +263,7 @@ fn check_scaled_quartic(b: i64, expect_proof: bool) {
             certificate(ctx, "factorization", tuple(ctx, &payload), payload),
         ] {
             if expect_proof {
-                assert_eq!(verdict?, EvidenceLevel::CedarProved);
+                assert_eq!(verdict?, EvidenceLevel::VerinProved);
             } else {
                 assert!(not_proved(verdict));
             }
@@ -303,7 +303,7 @@ fn shifted_even_quartics_require_irreducibility_evidence() {
         };
         let verdict = |p| checked(ctx, "factor", &[Value::Expr(p)], Value::Expr(p));
         // With y = x + 1, these are y⁴ - 4y² + 2 and y⁴ - 3y² + 1.
-        assert_eq!(verdict(quartic(2, -4))?, EvidenceLevel::CedarProved);
+        assert_eq!(verdict(quartic(2, -4))?, EvidenceLevel::VerinProved);
         assert!(not_proved(verdict(quartic(3, -2))));
         Ok(())
     });
@@ -410,7 +410,7 @@ fn r2_the_engines_normalized_gcds_stay_proved() {
         for (a, b) in pairs {
             assert_eq!(
                 engine_level(ctx, "gcd", &exprs(&[a, b]))?,
-                EvidenceLevel::CedarProved
+                EvidenceLevel::VerinProved
             );
         }
         Ok(())
@@ -427,7 +427,7 @@ fn r3_the_engines_factorizations_stay_proved() {
         for e in [x4_minus_1, xy] {
             assert_eq!(
                 engine_level(ctx, "factor", &[Value::Expr(e)])?,
-                EvidenceLevel::CedarProved
+                EvidenceLevel::VerinProved
             );
         }
         Ok(())
@@ -447,7 +447,7 @@ fn r3_the_engines_cancellations_stay_proved() {
         let quotient = times(ctx, x2_minus_y2, ctx.power(x_minus_y, int(ctx, -1))?);
         assert_eq!(
             engine_level(ctx, "cancel", &[Value::Expr(quotient)])?,
-            EvidenceLevel::CedarProved
+            EvidenceLevel::VerinProved
         );
         Ok(())
     });
@@ -461,7 +461,7 @@ fn r3_coprime_does_not_require_a_global_bezout_identity() {
         let f = times(ctx, x, ctx.power(y, int(ctx, -1))?);
         assert_eq!(
             checked(ctx, "cancel", &[Value::Expr(f)], Value::Expr(f))?,
-            EvidenceLevel::CedarProved
+            EvidenceLevel::VerinProved
         );
         Ok(())
     });
@@ -484,7 +484,7 @@ fn r3_squarefree_factors_must_show_multiplicity() {
         let square = power(ctx, base, 2);
         let check = |result| checked(ctx, "factor", &[Value::Expr(expanded)], Value::Expr(result));
         assert!(not_proved(check(expanded)));
-        assert_eq!(check(square)?, EvidenceLevel::CedarProved);
+        assert_eq!(check(square)?, EvidenceLevel::VerinProved);
         Ok(())
     });
 }

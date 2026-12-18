@@ -16,9 +16,9 @@
 //! whose root cuts are the cut of `arcosh`, met from above, with `Im(z ∓
 //! 1) = Im z` exactly.
 
-use cedar_arithmetic::{Ball, Dyadic};
-use cedar_execution::Run;
-use cedar_kernel::Error;
+use verin_arithmetic::{Ball, Dyadic};
+use verin_execution::Run;
+use verin_kernel::Error;
 
 use super::balls::{GUARD, exact, one, relative_bits, scale, zero};
 use super::complex::Complex;

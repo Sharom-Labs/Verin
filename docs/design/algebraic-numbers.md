@@ -1,6 +1,6 @@
 # Algebraic numbers
 
-Direction approved 2026-12-17: Cedar gets a first-class exact value for "the
+Direction approved 2026-12-17: Verin gets a first-class exact value for "the
 k-th root of an integer polynomial p", certified by an isolating interval
 (real roots) or box (non-real roots), like SymPy's `CRootOf` and
 Mathematica's `Root`. **Everything below is proposed** (built on the
@@ -55,7 +55,7 @@ Construction of `root(f, k)`:
    - Everything else of degree ≥ 3 stays a root value. Cardano and Ferrari
      forms are not produced: they are large, they hide which root is meant
      (casus irreducibilis needs complex radicals for real roots), and they
-     would need a canonical form for nested radicals that Cedar does not
+     would need a canonical form for nested radicals that Verin does not
      have.
 4. Otherwise the lambda is rewritten into its canonical body if needed, and
    the node is kept.
@@ -77,11 +77,11 @@ the bounded `N` of a root of unity in a field of degree `deg p`) and fold to
   Mathematica's "real part, then imaginary part" whenever at most two
   non-real roots share a real part, and keeps pairs adjacent when more do
   (`x⁴ + 4x² + 2`: `-ⅈa, ⅈa, -ⅈb, ⅈb` with `a < b`).
-- **Index from 0**, as SymPy and as Cedar's own `entry` and `cofactor`
+- **Index from 0**, as SymPy and as Verin's own `entry` and `cofactor`
   (Mathematica counts from 1). Roots count with multiplicity, as in both
   systems, so the indices of a degree-n polynomial are `0..n-1`.
 
-## Isolation and refinement (built, `cedar-polynomials`, `src/roots/`)
+## Isolation and refinement (built, `verin-polynomials`, `src/roots/`)
 
 - **Real roots:** Descartes' rule of signs with bisection (Vincent, Collins,
   Akritas) on the polynomial scaled into `(0, 1)` (Cauchy bound), exact
@@ -152,7 +152,7 @@ has no zero root) and scalar.
 ## Comparison and sign (proposed; sign built, comparison partly)
 
 - Sign is a fact (above). Ordering two algebraic numbers is
-  `compare_roots` in `cedar-polynomials`: refine both until disjoint.
+  `compare_roots` in `verin-polynomials`: refine both until disjoint.
   Termination: equal values are the same node (canonical form), so two
   distinct root nodes of distinct irreducible polynomials are distinct
   numbers and refinement separates them; roots of one polynomial compare by
@@ -193,7 +193,7 @@ to 6144 bits. Unsupported inputs or exhausted budgets raise, not guess.
 
 ## Certification (built)
 
-- **Operation checker `root_counts`** (in `cedar-checking`, independent of
+- **Operation checker `root_counts`** (in `verin-checking`, independent of
   any certificate): reads the polynomial again from the input, evaluates
   every result to a guaranteed box, and requires Sturm's count (real) or
   the winding count (complex) of the square-free part to find a root in
@@ -213,7 +213,7 @@ to 6144 bits. Unsupported inputs or exhausted budgets raise, not guess.
   present and distinct; each value is its root (a root node of that factor
   and index, or a value whose guaranteed box lies in the root's box and
   that `q` sends to exactly zero by quotient reduction). Level:
-  `cedar_proved` only for fully real layouts passing the [extracted
+  `verin_proved` only for fully real layouts passing the [extracted
   checker](checker-extraction.md#stage-6-as-built-real-isolation-and-algebraic-values).
   Winding and tie diagnostics alone are inconclusive; the separate
   per-claim Lean replay can certify complex layouts.
@@ -225,7 +225,7 @@ to 6144 bits. Unsupported inputs or exhausted budgets raise, not guess.
   nonreal root and its conjugate give a root at twice its real part.
   Require one distinct real root of the product in the doubled hull by
   Sturm, refining as necessary. No payload change. `conjugatePairSum`
-  and `equalRealPartOrder` in `Cedar.Rules.AlgebraicNumbers` justify the
+  and `equalRealPartOrder` in `Verin.Rules.AlgebraicNumbers` justify the
   projection and comparison given the sum, count and enclosure facts.
 - **`algebraic_value`:** payload `[input, variable or 0, result,
   annihilator, factor, prime, lifted factors…]`, polynomials encoded as
@@ -244,7 +244,7 @@ to 6144 bits. Unsupported inputs or exhausted budgets raise, not guess.
   the extracted path instead rechecks direct triangular-ideal membership,
   real bounds and the strict singleton in Lean-proved Rust. The old
   modular search does not by itself prove irreducibility.
-- **Lean (built, `lean/Cedar/Rules/RootIsolation.lean`):**
+- **Lean (built, `lean/Verin/Rules/RootIsolation.lean`):**
   `signChangeRoot` (a sign change gives a root inside, by the intermediate
   value theorem), `descartesAtMostOne` (Mathlib's
   `roots_countP_pos_le_signVariations` from `RuleOfSigns`: at most one
@@ -254,14 +254,14 @@ to 6144 bits. Unsupported inputs or exhausted budgets raise, not guess.
   zeroes the whole chain, the degenerate case the search refuses), and
   `sturmChainStart`. Must-fail: `signChangeNotIsolating` (`x³ − x` on
   `(−2, 2)`: a sign change alone does not isolate).
-- **Counting rules.** [`sturmDistinctRoots`](../../lean/Cedar/Rules/RootIsolation.lean)
+- **Counting rules.** [`sturmDistinctRoots`](../../lean/Verin/Rules/RootIsolation.lean)
   counts distinct roots in `(a,b]` by variation drop. At a multiple root
   use the right limit, not the all-zero list (`sturmRawAtMultiple`). At
   simple endpoints and nonroots `sturmVariations` uses ordinary variations.
   The real box rule handles exact points or count one with root-free ends.
   Positive rescaling of each signed remainder, including the content removal
   in the integer chain, preserves the signs.
-- **Rectangles.** [`rectangleRootCount`](../../lean/Cedar/Rules/Winding.lean)
+- **Rectangles.** [`rectangleRootCount`](../../lean/Verin/Rules/Winding.lean)
   proves that the four signed edge indices sum to twice the interior root
   count with multiplicity. The proof constructs a continuous doubled angle
   from the Sturm variations, cancels the corner terms and computes the turn

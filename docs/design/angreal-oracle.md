@@ -1,9 +1,9 @@
 # Local Angreal v0 oracle (proposed names)
 
-Build the `verin-oracle` binary from the `cedar-oracle` crate:
+Build the `verin-oracle` binary from the `verin-oracle` crate:
 
 ```sh
-cargo build --release -p cedar-oracle
+cargo build --release -p verin-oracle
 ```
 
 Point the Angreal client at `target/release/verin-oracle` (with `.exe` on
@@ -15,7 +15,7 @@ A session looks like this, with the client sending the first and third lines:
 
 ```json
 {"protocol":"angreal/0","type":"hello","id":"hello"}
-{"protocol":"angreal/0","type":"hello_result","id":"hello","oracle":{"name":"verin","version":"2+cedar-0.0.0","capabilities":["ideal_membership"]}}
+{"protocol":"angreal/0","type":"hello_result","id":"hello","oracle":{"name":"verin","version":"2+verin-0.0.0","capabilities":["ideal_membership"]}}
 {"protocol":"angreal/0","type":"request","id":"example","kind":"ideal_membership","input":{"variables":1,"hypotheses":[[["1",[[0,1]]]]],"goal":[["1",[[0,2]]]]}}
 {"protocol":"angreal/0","type":"response","id":"example","kind":"ideal_membership","status":"ok","certificate":{"cofactors":[[["1",[[0,1]]]]]}}
 ```
@@ -23,7 +23,7 @@ A session looks like this, with the client sending the first and third lines:
 ## Certificates and trust
 
 The only capability is `ideal_membership` over ℚ. The oracle obtains a
-[Gröbner basis with cofactors](groebner-bases.md) from Cedar's public
+[Gröbner basis with cofactors](groebner-bases.md) from Verin's public
 polynomial API and divides the goal by the basis. For zero remainder, it
 composes the quotients with the basis cofactors and sends one sparse cofactor
 per **original** hypothesis. This is the witness Angreal checks in Lean;

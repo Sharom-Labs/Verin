@@ -1,5 +1,5 @@
 [package]
-name = "cedar-osr"
+name = "verin-osr"
 version.workspace = true
 edition.workspace = true
 license.workspace = true
@@ -16,7 +16,7 @@ path = "src/bin/osr-rules.rs"
 test = false
 
 # serde_json is already in the workspace (benchmarks, test runner). Only the
-# OSR file reader uses it; the pinned rule data Cedar ships is read from the
+# OSR file reader uses it; the pinned rule data Verin ships is read from the
 # compact form without JSON.
 [dependencies]
 serde_json = "1"

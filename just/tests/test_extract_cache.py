@@ -22,7 +22,7 @@ class ExtractionCache(unittest.TestCase):
         self.common = self.root / 'git-common'
         self.step = 'extract-elementary'
         package, script, self.output = cache.EXTRACTIONS[self.step]
-        self.source = self.put(f'crates/{package.removeprefix("cedar-")}/lib.rs', '1')
+        self.source = self.put(f'crates/{package.removeprefix("verin-")}/lib.rs', '1')
         self.kernel = self.put('crates/kernel/lib.rs', 'original kernel source')
         self.put(self.output, 'lean\n')
         for file in (script, *cache.DRIVER_FILES):

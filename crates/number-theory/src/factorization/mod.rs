@@ -5,7 +5,7 @@ mod rho;
 
 pub use pratt::PrattCertificate;
 
-use cedar_execution::Run;
+use verin_execution::Run;
 
 use crate::NumberTheoryError;
 use crate::primality::{SMALL_PRIMES, is_prime_u64};

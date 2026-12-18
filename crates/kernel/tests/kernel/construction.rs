@@ -1,6 +1,6 @@
 use std::sync::Arc;
 
-use cedar_kernel::*;
+use verin_kernel::*;
 
 use crate::support::*;
 
@@ -57,7 +57,7 @@ fn slots_are_scalar_complex_like_symbols() {
 
 /// Drops a leading zero argument by asking to rebuild.
 fn drop_leading_zero(c: &mut Construction<'_, '_>) -> Result<RuleOutcome, Error> {
-    let zero = c.ctx().integer(cedar_arithmetic::Integer::ZERO)?;
+    let zero = c.ctx().integer(verin_arithmetic::Integer::ZERO)?;
     match c.arguments() {
         [first, rest @ ..] if *first == zero && !rest.is_empty() => {
             c.cite("Test.dropZero");
@@ -70,7 +70,7 @@ fn drop_leading_zero(c: &mut Construction<'_, '_>) -> Result<RuleOutcome, Error>
 /// Keeps the call but requires its first argument to be nonzero.
 fn keep_with_guard(c: &mut Construction<'_, '_>) -> Result<RuleOutcome, Error> {
     let ctx = c.ctx();
-    let zero = ctx.integer(cedar_arithmetic::Integer::ZERO)?;
+    let zero = ctx.integer(verin_arithmetic::Integer::ZERO)?;
     let condition = ctx.construct_builtin(BuiltinFunction::NotEqual, &[c.arguments()[0], zero])?;
     c.require(condition);
     Ok(RuleOutcome::Keep)

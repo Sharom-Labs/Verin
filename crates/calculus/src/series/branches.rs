@@ -25,7 +25,7 @@
 //! `arg t + arg W` stays in `(-π, π]` for small `t`); anything else depends
 //! on the side, and the call raises asking for `side=`.
 
-use cedar_kernel::{BuiltinFunction, Error, ErrorKind, Expr, StandardDomain};
+use verin_kernel::{BuiltinFunction, Error, ErrorKind, Expr, StandardDomain};
 
 use super::coefficient::Coefficient;
 use super::expand::Expander;
@@ -67,7 +67,7 @@ impl Expander<'_, '_> {
             return Ok(());
         }
         if self.real_path()? && self.real_coefficients(s)? {
-            self.cite("Cedar.Rules.seriesRealPath");
+            self.cite("Verin.Rules.seriesRealPath");
             return Ok(());
         }
         if self.arithmetic.is_on_cut(c0) {
@@ -82,7 +82,7 @@ impl Expander<'_, '_> {
         }
         let w = self.arithmetic.to_expr(c0)?;
         let guard = off_cut(self, w)?;
-        self.cite("Cedar.Rules.seriesSlitPlane");
+        self.cite("Verin.Rules.seriesSlitPlane");
         self.guard(guard);
         Ok(())
     }
@@ -104,7 +104,7 @@ impl Expander<'_, '_> {
     /// the side.
     fn split_branch_point(&mut self, s: &Series, function: &str) -> Result<(), Error> {
         if self.place.one_sided() {
-            self.cite("Cedar.Rules.seriesSplitPositive");
+            self.cite("Verin.Rules.seriesSplitPositive");
             return Ok(());
         }
         let q = s.denominator;
@@ -118,7 +118,7 @@ impl Expander<'_, '_> {
             && self.arithmetic.is_positive(&s.coefficients[0])?
             && self.real_coefficients(s)?
         {
-            self.cite("Cedar.Rules.seriesSplitNearPositiveAxis");
+            self.cite("Verin.Rules.seriesSplitNearPositiveAxis");
             return Ok(());
         }
         Err(Error::new(

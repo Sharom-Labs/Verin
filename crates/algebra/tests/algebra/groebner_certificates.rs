@@ -1,8 +1,8 @@
 //! Successful diagnostics are not proofs, even with cofactors. Bad
 //! witnesses and wrong answers must still be refuted.
 
-use cedar_checking::{RecordedStep, check_certificate, record};
-use cedar_kernel::*;
+use verin_checking::{RecordedStep, check_certificate, record};
+use verin_kernel::*;
 
 use crate::operations::groebner::{list, modulus};
 use crate::support::*;
@@ -44,15 +44,15 @@ fn certificate_level(
         assert_eq!(certificates.len(), 1, "{operation}");
         let cites = &certificates[0].cites;
         for t in cites {
-            assert!(cedar_format::theorems::is_known_theorem(&t.0));
+            assert!(verin_format::theorems::is_known_theorem(&t.0));
         }
         let cited = |name: &str| cites.iter().any(|t| t.0 == name);
         if operation != "reduce" {
-            assert!(cited("Cedar.Rules.groebnerBasisCertificate"));
-            assert!(cited("Cedar.Rules.buchbergerCriterion"));
+            assert!(cited("Verin.Rules.groebnerBasisCertificate"));
+            assert!(cited("Verin.Rules.buchbergerCriterion"));
         }
         assert_eq!(
-            cited("Cedar.Rules.idealMembershipCertificate"),
+            cited("Verin.Rules.idealMembershipCertificate"),
             operation == "is_in_ideal"
         );
         check_certificate(ctx, &certificates[0])

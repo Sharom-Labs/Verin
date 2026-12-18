@@ -2,7 +2,7 @@
 //! factor, `a·x + b·x + c` to `(a + b)·x + c`. A ring identity, so it
 //! needs no condition and cites no theorem (Lean proves it by `ring`).
 
-use cedar_kernel::{BuiltinFunction, Error, Expr, NodeView};
+use verin_kernel::{BuiltinFunction, Error, Expr, NodeView};
 
 use super::Tools;
 use crate::rewrite::{Rewrite, factors, is_number, product, sum, terms};

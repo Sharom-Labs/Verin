@@ -6,8 +6,8 @@ mod trace;
 use std::cell::RefCell;
 use std::sync::{Arc, Mutex, Weak};
 
-use cedar_format::RecordedStep;
-use cedar_kernel::{
+use verin_format::RecordedStep;
+use verin_kernel::{
     ConstructionRecord, ConstructionStep, Ctx, Expr, Facts, FunctionId, Recorder, RuleTheorem,
     Settings, Step,
 };

@@ -1,8 +1,8 @@
 //! `log`, Mathlib's principal `Complex.log` but undefined at zero: exact
 //! values and `log(exp z) = z` where `-π < Im z ≤ π` is provable.
 
-use cedar_arithmetic::{Integer, Rational};
-use cedar_kernel::{
+use verin_arithmetic::{Integer, Rational};
+use verin_kernel::{
     BuiltinFunction, Construction, Ctx, Error, Expr, FactBits, NodeView, RuleOutcome,
 };
 
@@ -19,7 +19,7 @@ pub(crate) fn construct(construction: &mut Construction<'_, '_>) -> Result<RuleO
     let argument = *argument;
     let facts = ctx.facts(argument)?;
     if !eligible(&facts) {
-        if facts.bits.contains(cedar_kernel::FactBits::HAS_INFINITY) {
+        if facts.bits.contains(verin_kernel::FactBits::HAS_INFINITY) {
             return crate::infinite::at_infinity(
                 construction,
                 crate::infinite::Function::Log,
@@ -35,11 +35,11 @@ pub(crate) fn construct(construction: &mut Construction<'_, '_>) -> Result<RuleO
     }
     if let Some(value) = number(ctx, argument)? {
         if value == Rational::from_integer(Integer::ONE) {
-            construction.cite("Cedar.Rules.logOne");
+            construction.cite("Verin.Rules.logOne");
             return Ok(RuleOutcome::Replace(ctx.integer(Integer::ZERO)?));
         }
         if value == Rational::from_integer(Integer::from_i64(-1)) {
-            construction.cite("Cedar.Rules.logMinusOne");
+            construction.cite("Verin.Rules.logMinusOne");
             return Ok(RuleOutcome::Replace(
                 ctx.multiply(pi(ctx)?, imaginary(ctx)?)?,
             ));
@@ -47,7 +47,7 @@ pub(crate) fn construct(construction: &mut Construction<'_, '_>) -> Result<RuleO
         return Ok(RuleOutcome::Keep);
     }
     if constant(ctx, argument)? == Some(Constant::Euler) {
-        construction.cite("Cedar.Rules.logE");
+        construction.cite("Verin.Rules.logE");
         return Ok(RuleOutcome::Replace(ctx.integer(Integer::ONE)?));
     }
     if let Some((multiple, theorem)) = minus_one_angle(ctx, argument)? {
@@ -69,7 +69,7 @@ pub(crate) fn construct(construction: &mut Construction<'_, '_>) -> Result<RuleO
     }
     let exponent = *exponent;
     if real(&*ctx.facts(exponent)?) {
-        construction.cite("Cedar.Rules.logExpReal");
+        construction.cite("Verin.Rules.logExpReal");
         return Ok(RuleOutcome::Replace(exponent));
     }
     // exponent = real terms + q·π·i with -1 < q ≤ 1: its imaginary part is
@@ -88,8 +88,8 @@ pub(crate) fn construct(construction: &mut Construction<'_, '_>) -> Result<RuleO
             return Ok(RuleOutcome::Keep);
         }
     }
-    construction.cite("Cedar.Rules.logExpShift");
-    construction.cite("Cedar.Rules.realAdd");
+    construction.cite("Verin.Rules.logExpShift");
+    construction.cite("Verin.Rules.realAdd");
     Ok(RuleOutcome::Replace(exponent))
 }
 
@@ -103,7 +103,7 @@ fn minus_one_angle(
     let one = Rational::from_integer(Integer::ONE);
     if let Some(f) = minus_one_exponent(ctx, argument)? {
         let inside = f > one.negate() && f <= one;
-        return Ok(inside.then_some((f, "Cedar.Rules.logMinusOnePower")));
+        return Ok(inside.then_some((f, "Verin.Rules.logMinusOnePower")));
     }
     let NodeView::Call {
         function,
@@ -122,7 +122,7 @@ fn minus_one_angle(
         return Ok(None);
     }
     let shifted = f.subtract(&one, ctx.run())?;
-    Ok(Some((shifted, "Cedar.Rules.logNegatedMinusOnePower")))
+    Ok(Some((shifted, "Verin.Rules.logNegatedMinusOnePower")))
 }
 
 /// The rational exponent `f` when `e` is `(-1)^f`.

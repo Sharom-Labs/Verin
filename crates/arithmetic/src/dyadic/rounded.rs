@@ -9,7 +9,7 @@
 
 use std::cmp::Ordering;
 
-use cedar_execution::Run;
+use verin_execution::Run;
 
 use super::{Dyadic, Scaled};
 use crate::{ArithmeticError, Integer, Rational, Rounding};

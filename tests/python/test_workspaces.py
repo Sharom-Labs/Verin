@@ -2,7 +2,7 @@
 
 import pytest
 
-from cedar import (
+from verin import (
     Condition,
     PositiveReals,
     Rational,

@@ -26,7 +26,7 @@ mod decide;
 mod facts;
 mod logic;
 
-use cedar_kernel::{
+use verin_kernel::{
     BuiltinFunction, Construction, Ctx, Decorations, Error, ErrorKind, Expr, FunctionDescriptor,
     FunctionProperties, NodeView, RegistrationError, RegistryBuilder, RuleOutcome, Truth,
 };
@@ -85,7 +85,7 @@ fn construct(construction: &mut Construction<'_, '_>) -> Result<RuleOutcome, Err
     if let [only] = branches.as_slice()
         && is_true(ctx, Some(only.condition))?
     {
-        construction.cite("Cedar.Rules.piecewiseOtherwiseOnly");
+        construction.cite("Verin.Rules.piecewiseOtherwiseOnly");
         return Ok(RuleOutcome::Replace(only.value));
     }
     if !changed {
@@ -165,9 +165,9 @@ fn splice(
         }
     }
     construction.cite(if last {
-        "Cedar.Rules.piecewiseSpliceLast"
+        "Verin.Rules.piecewiseSpliceLast"
     } else {
-        "Cedar.Rules.piecewiseSpliceTotal"
+        "Verin.Rules.piecewiseSpliceTotal"
     });
     let mut spliced = Vec::with_capacity(arguments.len());
     for pair in arguments.as_chunks::<2>().0.iter() {
@@ -188,7 +188,7 @@ fn add_decided(
 ) -> Result<bool, Error> {
     let ctx = construction.ctx();
     if branches.iter().any(|branch| branch.condition == condition) {
-        construction.cite("Cedar.Rules.piecewiseDropRepeated");
+        construction.cite("Verin.Rules.piecewiseDropRepeated");
         return Ok(true);
     }
     let (plain, guards) = match ctx.view(condition)? {
@@ -199,15 +199,15 @@ fn add_decided(
         // A guarded condition proved false still needs its guards where
         // it is reached, so its branch stays.
         Truth::False if guards.is_none() => {
-            construction.cite("Cedar.Rules.piecewiseDropFalse");
+            construction.cite("Verin.Rules.piecewiseDropFalse");
             Ok(true)
         }
         Truth::True => {
             let truth = ctx.construct_builtin(BuiltinFunction::True, &[])?;
             if truth != condition {
                 construction.cite(match guards {
-                    Some(_) => "Cedar.Rules.piecewiseEndGuardedTrue",
-                    None => "Cedar.Rules.piecewiseEndTrue",
+                    Some(_) => "Verin.Rules.piecewiseEndGuardedTrue",
+                    None => "Verin.Rules.piecewiseEndTrue",
                 });
             }
             // Reached, the condition must be defined: its guards go to the
@@ -241,7 +241,7 @@ fn merge_adjacent(
         match kept.last_mut() {
             Some(last) if last.value == branch.value => {
                 last.condition = logic::disjunction(ctx, last.condition, branch.condition)?;
-                construction.cite("Cedar.Rules.piecewiseMergeAdjacent");
+                construction.cite("Verin.Rules.piecewiseMergeAdjacent");
                 changed = true;
             }
             _ => kept.push(branch),
@@ -265,7 +265,7 @@ fn float_guards(
         for &condition in conditions {
             construction.require(condition);
         }
-        construction.cite("Cedar.Rules.piecewiseFloatFirstGuard");
+        construction.cite("Verin.Rules.piecewiseFloatFirstGuard");
         branches[0].condition = value;
         changed = true;
     }
@@ -299,6 +299,6 @@ fn float_guards(
     for condition in common {
         construction.require(condition);
     }
-    construction.cite("Cedar.Rules.piecewiseFloatCommonGuard");
+    construction.cite("Verin.Rules.piecewiseFloatCommonGuard");
     Ok(true)
 }

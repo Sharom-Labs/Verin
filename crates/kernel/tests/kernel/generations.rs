@@ -1,7 +1,7 @@
 use std::sync::Arc;
 
-use cedar_execution::{EngineMemory, Run};
-use cedar_kernel::*;
+use verin_execution::{EngineMemory, Run};
+use verin_kernel::*;
 
 use crate::support::*;
 

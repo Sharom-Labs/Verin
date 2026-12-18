@@ -1,8 +1,8 @@
 //! Choosing and reordering variables, and small helpers on integer
 //! polynomials shared by the gcd and factorization searches.
 
-use cedar_arithmetic::Integer;
-use cedar_execution::Run;
+use verin_arithmetic::Integer;
+use verin_execution::Run;
 
 use super::{Monomial, MonomialOrder, MultivariateIntegerPolynomial};
 use crate::PolynomialError;

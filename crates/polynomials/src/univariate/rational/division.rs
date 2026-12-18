@@ -1,7 +1,7 @@
 //! Division with remainder over a field: the Aeneas-targeted core.
 
-use cedar_arithmetic::Rational;
-use cedar_execution::Run;
+use verin_arithmetic::Rational;
+use verin_execution::Run;
 
 use super::rows::subtract_scaled_row;
 use super::{RationalPolynomial, normalized_length};

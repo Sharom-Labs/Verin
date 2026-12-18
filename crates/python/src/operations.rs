@@ -1,13 +1,13 @@
 //! The one generic entry point the generated Python layer calls.
 
-use cedar::ParameterType;
+use verin::ParameterType;
 use pyo3::prelude::*;
 use pyo3::types::PyTuple;
 
 use crate::conversion::{self, Argument, IntegerAs, Output};
 use crate::{engine, workspaces};
 
-/// `_cedar.call(name, *arguments)`: calls a declared operation by exact
+/// `_verin.call(name, *arguments)`: calls a declared operation by exact
 /// name. Arguments arrive in declaration order (the generated layer fills in
 /// defaults); unknown names raise `UnknownName` with suggestions.
 ///
@@ -65,7 +65,7 @@ pub(crate) fn call(
 /// from its declared type. An unknown name raises later, in the engine.
 fn integer_parameters(name: &str, count: usize) -> Vec<IntegerAs> {
     let declared =
-        cedar::operation_signature(name).map_or(&[][..], |signature| signature.parameters);
+        verin::operation_signature(name).map_or(&[][..], |signature| signature.parameters);
     (0..count)
         .map(|index| match declared.get(index) {
             Some(kind) if takes_integer_values(*kind) => IntegerAs::Value,

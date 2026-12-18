@@ -4,8 +4,8 @@
 
 use super::{IrreducibilityEvidence, Piece, lift, prime};
 use crate::{IntegerPolynomial, PolynomialError};
-use cedar_arithmetic::Integer;
-use cedar_execution::Run;
+use verin_arithmetic::Integer;
+use verin_execution::Run;
 
 /// Advance a fixed-size combination without a machine-word mask limit.
 fn advance(indices: &mut [usize], count: usize, run: &Run) -> Result<bool, PolynomialError> {

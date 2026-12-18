@@ -2,7 +2,7 @@
 mod computation;
 mod inspect;
 mod work;
-use cedar::{Error, ErrorKind, Integer, Value};
+use verin::{Error, ErrorKind, Integer, Value};
 pub use computation::{Generation, Session, Shared};
 pub use inspect::{certificate, step, structure};
 use work::{load, save};

@@ -1,29 +1,29 @@
 [package]
-name = "cedar-benchmarks"
+name = "verin-benchmarks"
 version.workspace = true
 edition.workspace = true
 license.workspace = true
 publish = false
 description = "Dev-only: the real-workload benchmark programs and the `just bench` command."
 
-# No tests: the harness's tests are in `cedar-benchmark-harness`, which does
+# No tests: the harness's tests are in `verin-benchmark-harness`, which does
 # not link the engine; the programs are checked by every `just bench` run.
 [lib]
 test = false
 
 [[bin]]
-name = "cedar-benchmarks"
+name = "verin-benchmarks"
 path = "src/main.rs"
 test = false
 
-# Not `cedar-test-support`, whose counting allocator would add instructions
+# Not `verin-test-support`, whose counting allocator would add instructions
 # to every allocation the engine makes. The harness is a path dependency so
 # `just bench --compare` can overlay it on commits from before it was split
 # off (their workspace does not list it).
 [dependencies]
-cedar.workspace = true
-cedar-benchmark-harness = { path = "../benchmark-harness" }
-cedar-test-counters.workspace = true
+verin.workspace = true
+verin-benchmark-harness = { path = "../benchmark-harness" }
+verin-test-counters.workspace = true
 serde_json = "1"
 
 [lints]

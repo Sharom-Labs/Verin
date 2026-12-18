@@ -3,9 +3,9 @@
 //! Conformance suites check: outermost-leftmost, one rewrite per step,
 //! rules in profile order, syntactic matching on OSR terms.
 //!
-//! This engine works on OSR terms only and exists to show that Cedar
-//! reads rule sets exactly as OSR means them (conformance). Cedar's own
-//! use of the rules (Rubi integration) matches Cedar expressions modulo
+//! This engine works on OSR terms only and exists to show that Verin
+//! reads rule sets exactly as OSR means them (conformance). Verin's own
+//! use of the rules (Rubi integration) matches Verin expressions modulo
 //! associativity and commutativity; see docs/design/osr.md.
 
 pub mod conditions;

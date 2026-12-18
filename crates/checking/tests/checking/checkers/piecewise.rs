@@ -1,8 +1,8 @@
 //! Piecewise values at points: recorded canonical-form steps check, and a
 //! claim that chooses the wrong branch is refuted.
 
-use cedar_checking::{RecordedStep, check_claim, check_step, record};
-use cedar_kernel::*;
+use verin_checking::{RecordedStep, check_claim, check_step, record};
+use verin_kernel::*;
 
 use super::is_refuted;
 use crate::support::*;
@@ -49,7 +49,7 @@ fn canonical_form_steps_check_at_points() {
             "piecewiseSpliceTotal",
         ] {
             assert!(
-                cited.contains(&format!("Cedar.Rules.{name}")),
+                cited.contains(&format!("Verin.Rules.{name}")),
                 "{name}: {cited:?}"
             );
         }

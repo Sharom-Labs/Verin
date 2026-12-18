@@ -1,5 +1,5 @@
 //! Certificates for results, recorded as steps while recording is on.
-//! Kinds and formats belong to `cedar-checking`; nothing here runs when
+//! Kinds and formats belong to `verin-checking`; nothing here runs when
 //! recording is off.
 //!
 //! Payloads (format version 1), stated as the claim `tuple(payload...)`:
@@ -8,7 +8,7 @@
 //! - `series_expansion`: `[expression, variable, at, up_to, side, result]`;
 //! - `limit`: `[expression, variable, to, side, result]`.
 
-use cedar_kernel::{
+use verin_kernel::{
     BuiltinFunction, Certificate, Ctx, Error, Expr, Integer, RuleTheorem, Step, Value,
 };
 

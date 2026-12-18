@@ -12,7 +12,7 @@
 mod commutative;
 pub(crate) mod pattern;
 
-use cedar_kernel::{Ctx, Error, Expr, NodeView};
+use verin_kernel::{Ctx, Error, Expr, NodeView};
 
 pub(crate) use pattern::{CallKind, Pattern, Variable};
 
@@ -251,7 +251,7 @@ impl<'c, 'w> Matcher<'c, 'w> {
             Pattern::Literal(e) => Ok(*e),
             Pattern::Variable(index) => self.bindings[*index as usize].ok_or_else(|| {
                 Error::new(
-                    cedar_kernel::ErrorKind::Internal,
+                    verin_kernel::ErrorKind::Internal,
                     "instantiating a pattern with an unbound placeholder",
                 )
             }),

@@ -2,14 +2,14 @@
 //! (`I` is a coefficient, not an atom): dense exponent vectors in a
 //! `BTreeMap` (derived order: lexicographic, first atom most significant),
 //! schoolbook products, and one-divisor division. Independent of
-//! `cedar-polynomials` and of `cedar-algebra`'s conversion, so a bug has
+//! `verin-polynomials` and of `verin-algebra`'s conversion, so a bug has
 //! to exist in both to slip through.
 
 use std::collections::BTreeMap;
 
-use cedar_arithmetic::ArithmeticError;
-use cedar_execution::Run;
-use cedar_kernel::Error;
+use verin_arithmetic::ArithmeticError;
+use verin_execution::Run;
+use verin_kernel::Error;
 
 use crate::core::{radical::RadicalAlgebra, reading::ReadingAlgebra};
 
@@ -76,7 +76,7 @@ impl Polynomial {
                 m.exponents().to_vec(),
                 Gaussian {
                     real: real.clone(),
-                    imaginary: cedar_arithmetic::Rational::ZERO,
+                    imaginary: verin_arithmetic::Rational::ZERO,
                 },
             );
         }
@@ -131,7 +131,7 @@ impl Polynomial {
     pub(crate) fn add(
         &self,
         other: &Polynomial,
-        ctx: &cedar_kernel::Ctx<'_>,
+        ctx: &verin_kernel::Ctx<'_>,
     ) -> Result<Polynomial, Error> {
         Ok(self.add_in(other, ctx.run())?)
     }
@@ -159,7 +159,7 @@ impl Polynomial {
     pub(crate) fn multiply(
         &self,
         other: &Polynomial,
-        ctx: &cedar_kernel::Ctx<'_>,
+        ctx: &verin_kernel::Ctx<'_>,
     ) -> Result<Option<Polynomial>, Error> {
         Ok(self.multiply_in(other, ctx.run())?)
     }
@@ -238,7 +238,7 @@ impl Polynomial {
     pub(crate) fn divide(
         &self,
         dividend: &Polynomial,
-        ctx: &cedar_kernel::Ctx<'_>,
+        ctx: &verin_kernel::Ctx<'_>,
     ) -> Result<Option<(Polynomial, Polynomial)>, Error> {
         let Some((lead, lead_value)) = self.terms.last_key_value() else {
             return Ok(None);
@@ -283,7 +283,7 @@ impl Polynomial {
     pub(crate) fn scale(
         &self,
         factor: &Gaussian,
-        ctx: &cedar_kernel::Ctx<'_>,
+        ctx: &verin_kernel::Ctx<'_>,
     ) -> Result<Polynomial, Error> {
         let mut terms = BTreeMap::new();
         if !factor.is_zero() {
@@ -339,7 +339,7 @@ impl Polynomial {
     pub(super) fn derivative_in(
         &self,
         axis: usize,
-        ctx: &cedar_kernel::Ctx<'_>,
+        ctx: &verin_kernel::Ctx<'_>,
     ) -> Result<Self, Error> {
         let mut terms = BTreeMap::new();
         for (m, c) in &self.terms {
@@ -395,7 +395,7 @@ impl Polynomial {
     pub(crate) fn evaluate(
         &self,
         values: &[Gaussian],
-        ctx: &cedar_kernel::Ctx<'_>,
+        ctx: &verin_kernel::Ctx<'_>,
     ) -> Result<Gaussian, Error> {
         let run = ctx.run();
         let mut total = Gaussian::ZERO;

@@ -2,7 +2,7 @@
 //! (rows cleared of denominators), Berkowitz on expressions otherwise.
 //! The result is expanded; the matrix's guards carry over.
 
-use cedar_kernel::{Ctx, Error, Expr, Value};
+use verin_kernel::{Ctx, Error, Expr, Value};
 
 use super::{matrix_argument, not_square, rational_expression, rational_matrix};
 use crate::exact;

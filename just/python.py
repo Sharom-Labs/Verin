@@ -60,7 +60,7 @@ def build(*options: str) -> None:
         "--manifest-path",
         ROOT / "crates" / "python" / "Cargo.toml",
         VIRTUAL_ENV=str(VENV),
-        CEDAR_SOURCE_STAMP=source_stamp(),
+        VERIN_SOURCE_STAMP=source_stamp(),
     )
 
 
@@ -72,12 +72,12 @@ def main() -> None:
         # temporary folder.
         run(
             BIN / "python", "-m", "pytest", "-q", ROOT / "tests" / "python", *arguments,
-            CEDAR_CACHE="off",
+            VERIN_CACHE="off",
         )
     elif task == "measure":
         build("--release")
         # Every timing harness runs with the disk cache off.
-        run(BIN / "python", ROOT / "just" / "measure_python_calls.py", *arguments, CEDAR_CACHE="off")
+        run(BIN / "python", ROOT / "just" / "measure_python_calls.py", *arguments, VERIN_CACHE="off")
     else:
         sys.exit(f"unknown task '{task}'; the tasks are 'test' and 'measure'")
 

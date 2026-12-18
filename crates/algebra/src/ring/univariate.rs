@@ -1,7 +1,7 @@
 //! The univariate fast path: polynomials in one variable go to the core's
 //! dense polynomials and its modular algorithms.
 
-use cedar_polynomials::{IntegerPolynomial as DensePolynomial, Monomial, MonomialOrder};
+use verin_polynomials::{IntegerPolynomial as DensePolynomial, Monomial, MonomialOrder};
 
 use super::IntegerPolynomial;
 
@@ -32,7 +32,7 @@ pub(crate) fn as_univariate(polynomial: &IntegerPolynomial, index: usize) -> Den
         .terms()
         .first()
         .map_or(0, |(monomial, _)| monomial.exponents()[index] as usize);
-    let mut coefficients = vec![cedar_kernel::Integer::ZERO; degree + 1];
+    let mut coefficients = vec![verin_kernel::Integer::ZERO; degree + 1];
     for (monomial, coefficient) in polynomial.terms() {
         coefficients[monomial.exponents()[index] as usize] = coefficient.clone();
     }

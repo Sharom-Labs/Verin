@@ -1,7 +1,7 @@
 //! Ring operations, evaluation, and differentiation.
 
-use cedar_arithmetic::Rational;
-use cedar_polynomials::RationalPolynomial;
+use verin_arithmetic::Rational;
+use verin_polynomials::RationalPolynomial;
 
 use crate::support::{CASES, Generator, expired_run, rational, rational_polynomial, run};
 

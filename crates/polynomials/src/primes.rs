@@ -1,6 +1,6 @@
 //! The 63-bit primes the modular algorithms work with, largest first.
 
-use cedar_number_theory::is_prime_u64;
+use verin_number_theory::is_prime_u64;
 
 /// Where the search for primes starts: `2^63 - 1`, so sums of two
 /// residues never overflow.

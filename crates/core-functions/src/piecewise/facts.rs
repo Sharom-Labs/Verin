@@ -1,7 +1,7 @@
 //! Facts of a piecewise value: what every branch value has. Its value at
 //! any point where it is defined is one of them.
 
-use cedar_kernel::{Ctx, Expr, FactBits, Facts, FunctionId, StandardDomain};
+use verin_kernel::{Ctx, Expr, FactBits, Facts, FunctionId, StandardDomain};
 
 /// Facts about the value; the kernel adds the markers its parts contain.
 const PROPERTY_BITS: u32 = FactBits::POSITIVE

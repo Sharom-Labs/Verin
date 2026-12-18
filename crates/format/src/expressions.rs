@@ -25,7 +25,7 @@
 //! the number of primes (one byte). Pending values cannot be written; fresh
 //! symbols and operators require an enclosing format that opts in.
 
-use cedar_kernel::{
+use verin_kernel::{
     Ctx, Decorations, Error, Expr, FreshOrigin, FunctionId, IdMap, Mark, NodeView, SymbolOptions,
 };
 
@@ -310,7 +310,7 @@ impl ExpressionReader {
             1 => {
                 let numerator = input.integer()?;
                 let denominator = input.integer()?;
-                let value = cedar_arithmetic::Rational::new(
+                let value = verin_arithmetic::Rational::new(
                     numerator.clone(),
                     denominator.clone(),
                     ctx.run(),

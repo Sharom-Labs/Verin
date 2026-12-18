@@ -2,8 +2,8 @@
 
 `integration/integration.osr.txt` is derived from
 `v1/integration.osr.json` of OpenSymbolicRules/Integration (the commit and
-the file's SHA-256 are in its header), converted to Cedar's compact form by
-`just osr-import`: the rules certified in some domain, with the fields Cedar
+the file's SHA-256 are in its header), converted to Verin's compact form by
+`just osr-import`: the rules certified in some domain, with the fields Verin
 uses (ids, priorities, variables, independence constraints, patterns,
 replacements, conditions, and verification records). The rules derive from
 Rubi (Rule-based integration) by Albert D. Rich. Both works are under the MIT

@@ -3,7 +3,7 @@ mod products;
 mod swinnerton_dyer;
 
 use crate::support::{expired_run, integer, polynomial, rational, rational_polynomial, run};
-use cedar_polynomials::{IntegerPolynomial, PolynomialError, RationalPolynomial};
+use verin_polynomials::{IntegerPolynomial, PolynomialError, RationalPolynomial};
 
 #[test]
 fn constants_including_zero() {

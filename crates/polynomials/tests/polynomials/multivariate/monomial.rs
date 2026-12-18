@@ -2,7 +2,7 @@
 
 use std::cmp::Ordering;
 
-use cedar_polynomials::{Monomial, MonomialOrder, PolynomialError};
+use verin_polynomials::{Monomial, MonomialOrder, PolynomialError};
 
 use crate::support::{CASES, Generator};
 

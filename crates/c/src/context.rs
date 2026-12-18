@@ -1,4 +1,4 @@
-//! `cedar_workspace` and `cedar_context`: the two objects a C program opens
+//! `verin_workspace` and `verin_context`: the two objects a C program opens
 //! and closes.
 //!
 //! A workspace holds every expression (handles are plain 64-bit values,
@@ -11,14 +11,14 @@ use std::sync::atomic::{AtomicBool, AtomicU8, Ordering};
 use std::sync::{Arc, Mutex, TryLockError};
 use std::time::Duration;
 
-use cedar::{CancelToken, Clock, Ctx, Error, ErrorKind, Limits, Run, Settings, Workspace};
+use verin::{CancelToken, Clock, Ctx, Error, ErrorKind, Limits, Run, Settings, Workspace};
 
 use crate::errors::ErrorRecord;
 use crate::panics;
 use crate::status::{self, Status};
-use cedar_session::{Generation, Session, Shared, settings::Changes};
+use verin_session::{Generation, Session, Shared, settings::Changes};
 
-/// `cedar_workspace`: shared by every context opened on it, so it lives
+/// `verin_workspace`: shared by every context opened on it, so it lives
 /// until the program has freed it and every one of its contexts.
 pub struct WorkspaceHandle {
     pub workspace: Shared,
@@ -28,8 +28,8 @@ impl WorkspaceHandle {
     /// A new workspace with the process's disk cache attached, as in
     /// Python.
     pub fn new() -> WorkspaceHandle {
-        let workspace = Arc::new(Workspace::new(cedar::registry()));
-        cedar_storage::attach_process_cache(&workspace);
+        let workspace = Arc::new(Workspace::new(verin::registry()));
+        verin_storage::attach_process_cache(&workspace);
         WorkspaceHandle {
             workspace: Generation::shared(workspace),
         }
@@ -46,7 +46,7 @@ const IDLE: u8 = 0;
 const RUNNING: u8 = 1;
 const INTERRUPTED: u8 = 2;
 
-/// `cedar_context`.
+/// `verin_context`.
 pub struct Context {
     workspace: Shared,
     /// Idle, running a call, or running one that was cancelled.
@@ -154,7 +154,7 @@ impl Context {
 }
 
 /// Runs one engine call on `context`: settings and run, panics caught,
-/// the error (if any) recorded for `cedar_context_error`. Returns its
+/// the error (if any) recorded for `verin_context_error`. Returns its
 /// status. A null context, or one another thread is using right now, is a
 /// usage error with no error object (there is nowhere to put one).
 pub fn call(context: Option<&Context>, body: impl FnOnce(&Ctx<'_>) -> Result<(), Error>) -> Status {
@@ -238,7 +238,7 @@ fn finish(state: &mut State, outcome: Result<Result<(), Error>, String>) -> Stat
         Ok(Err(error)) => error,
         Err(message) => Error::new(
             ErrorKind::Internal,
-            format!("a bug in Cedar: {message}; please report it"),
+            format!("a bug in Verin: {message}; please report it"),
         ),
     };
     let record = Box::new(ErrorRecord::new(error));

@@ -1,7 +1,7 @@
 //! Division: the Aeneas-targeted core.
 
-use cedar_arithmetic::Integer;
-use cedar_execution::Run;
+use verin_arithmetic::Integer;
+use verin_execution::Run;
 
 use super::rows::{scale_prefix, subtract_scaled_row};
 use super::{IntegerPolynomial, normalized_length};

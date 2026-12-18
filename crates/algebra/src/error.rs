@@ -1,10 +1,10 @@
 //! Errors this area raises, built in one place so messages stay consistent.
 
-use cedar_kernel::{Error, ErrorKind};
-use cedar_polynomials::PolynomialError;
+use verin_kernel::{Error, ErrorKind};
+use verin_polynomials::PolynomialError;
 
 /// A polynomial error from the polynomial core. Interruptions keep their
-/// kind (time, memory, cancel); anything else is a bug in Cedar, since this
+/// kind (time, memory, cancel); anything else is a bug in Verin, since this
 /// area only asks for operations whose preconditions it has checked.
 pub(crate) fn from_polynomial(error: PolynomialError) -> Error {
     match error {

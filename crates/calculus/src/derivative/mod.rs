@@ -22,7 +22,7 @@ mod named_rules;
 mod piecewise;
 mod rules;
 
-use cedar_kernel::{BuiltinFunction, Ctx, Error, ErrorKind, Expr, IdMap, Integer, NodeView, Value};
+use verin_kernel::{BuiltinFunction, Ctx, Error, ErrorKind, Expr, IdMap, Integer, NodeView, Value};
 
 pub(crate) use definedness::Definedness;
 use dependence::Dependence;
@@ -41,7 +41,7 @@ pub(crate) struct Differentiator<'c, 'w> {
     /// The named elementary functions met so far.
     named_functions: NamedFunctions,
     /// Only operation recording collects a deduplicated list of rule references.
-    pub(crate) cites: Option<Vec<cedar_kernel::RuleTheorem>>,
+    pub(crate) cites: Option<Vec<verin_kernel::RuleTheorem>>,
     /// `NonpositiveReals()`, once a cut needs it.
     nonpositive_reals: Option<Expr>,
     zero: Expr,
@@ -79,7 +79,7 @@ impl<'c, 'w> Differentiator<'c, 'w> {
             self.variable = index;
         }
         if !self.mentions(e)? {
-            self.cite("Cedar.Rules.derivativeConstant");
+            self.cite("Verin.Rules.derivativeConstant");
             self.definedness.add_term(self.ctx, e)?;
             return Ok(self.zero);
         }
@@ -103,12 +103,12 @@ impl<'c, 'w> Differentiator<'c, 'w> {
         let result = match self.ctx.view(e)? {
             // The only symbol that mentions the variable is the variable.
             NodeView::Symbol(_) => {
-                self.cite("Cedar.Rules.derivativeVariable");
+                self.cite("Verin.Rules.derivativeVariable");
                 self.one
             }
             // A call variable such as `q(t)`, an independent variable.
             NodeView::Apply { .. } if e == self.dependence.variable(self.variable) => {
-                self.cite("Cedar.Rules.derivativeVariable");
+                self.cite("Verin.Rules.derivativeVariable");
                 self.one
             }
             NodeView::Apply { head, arguments } => self.application(e, head, arguments)?,
@@ -143,16 +143,16 @@ impl<'c, 'w> Differentiator<'c, 'w> {
     fn call(
         &mut self,
         e: Expr,
-        function: cedar_kernel::FunctionId,
+        function: verin_kernel::FunctionId,
         arguments: &[Expr],
     ) -> Result<Expr, Error> {
         let is = |builtin: BuiltinFunction| function == builtin.id();
         if is(BuiltinFunction::Add) {
-            self.cite("Cedar.Rules.derivativeSum");
+            self.cite("Verin.Rules.derivativeSum");
             return self.sum(arguments);
         }
         if is(BuiltinFunction::Multiply) {
-            self.cite("Cedar.Rules.derivativeProduct");
+            self.cite("Verin.Rules.derivativeProduct");
             return self.product(arguments);
         }
         if is(BuiltinFunction::Power) {
@@ -170,7 +170,7 @@ impl<'c, 'w> Differentiator<'c, 'w> {
         match self.named_functions.of(self.ctx, function) {
             Some(named) => self.named(e, named, arguments),
             None if is_integral(self.ctx, function, arguments, self.current_variable()) => {
-                self.cite("Cedar.Rules.derivativeIntegral");
+                self.cite("Verin.Rules.derivativeIntegral");
                 // `integral(f, x)′ = f`: the unevaluated antiderivative.
                 Ok(arguments[0])
             }
@@ -239,11 +239,11 @@ impl<'c, 'w> Differentiator<'c, 'w> {
     }
 }
 
-/// `integral(f, x)` (registered by `cedar-integration`, the unevaluated
+/// `integral(f, x)` (registered by `verin-integration`, the unevaluated
 /// result of `integrate`) with `x` the variable of differentiation.
 fn is_integral(
     ctx: &Ctx<'_>,
-    function: cedar_kernel::FunctionId,
+    function: verin_kernel::FunctionId,
     arguments: &[Expr],
     variable: Expr,
 ) -> bool {
@@ -295,14 +295,14 @@ pub(crate) fn variable_argument(
         )
     };
     match ctx.view(e)? {
-        NodeView::Symbol(_) if cedar_sets::derivative_of::is_declared_function(ctx, e)? => {
+        NodeView::Symbol(_) if verin_sets::derivative_of::is_declared_function(ctx, e)? => {
             Err(invalid(format!(
                 "{operation} differentiates with respect to values, and this is a function; differentiate with respect to a call of it, such as q(t)"
             )))
         }
         NodeView::Symbol(_) => Ok(e),
         NodeView::Apply { head, .. }
-            if cedar_sets::derivative_of::is_differentiable_head(ctx, head)? =>
+            if verin_sets::derivative_of::is_differentiable_head(ctx, head)? =>
         {
             Ok(e)
         }
@@ -353,7 +353,7 @@ pub(crate) fn derivative(
     expression: Expr,
     variable: Expr,
     order: u32,
-) -> Result<(Expr, Vec<cedar_kernel::RuleTheorem>), Error> {
+) -> Result<(Expr, Vec<verin_kernel::RuleTheorem>), Error> {
     if order == 0 {
         return Ok((expression, Vec::new()));
     }

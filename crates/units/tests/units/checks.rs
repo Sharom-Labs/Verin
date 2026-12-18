@@ -1,4 +1,4 @@
-use cedar_kernel::*;
+use verin_kernel::*;
 
 use crate::support::*;
 
@@ -88,7 +88,7 @@ fn powers_of_quantities_need_rational_exponents() {
         let root = ctx.power(m, fraction(ctx, 3, 2))?;
         assert_eq!(
             dimension(ctx, root),
-            cedar_units::Dimension::base(0).power(3, 2)
+            verin_units::Dimension::base(0).power(3, 2)
         );
         Ok(())
     });

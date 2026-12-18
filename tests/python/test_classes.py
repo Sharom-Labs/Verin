@@ -3,7 +3,7 @@ and generated methods attach to the right classes."""
 
 import pytest
 
-from cedar import (
+from verin import (
     Condition,
     Expression,
     Function,

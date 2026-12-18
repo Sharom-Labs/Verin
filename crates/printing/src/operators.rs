@@ -1,7 +1,7 @@
 //! Which built-in function a call is, for the operators every form prints
 //! specially. Anything else prints as a call by its registered name.
 
-use cedar_kernel::{BuiltinFunction, FunctionId};
+use verin_kernel::{BuiltinFunction, FunctionId};
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub(crate) enum Operator {

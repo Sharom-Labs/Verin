@@ -1,7 +1,7 @@
 //! Sign and number-set facts as one value, closed under the implications
 //! between them, with a test for contradictions.
 
-use cedar_kernel::{FactBits, Facts, StandardDomain};
+use verin_kernel::{FactBits, Facts, StandardDomain};
 
 /// The part of [`Facts`] conditions can imply: standard-domain membership
 /// and sign bits (plus `SCALAR`).
@@ -147,7 +147,7 @@ impl Known {
             || both(FactBits::ZERO, FactBits::NONZERO)
     }
 
-    /// As kernel facts, for [`cedar_kernel::Ctx::with_assumed_facts`].
+    /// As kernel facts, for [`verin_kernel::Ctx::with_assumed_facts`].
     pub fn to_facts(self) -> Facts {
         let mut facts = Facts::default();
         facts.domain.standard = StandardDomain(self.standard);

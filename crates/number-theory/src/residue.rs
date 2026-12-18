@@ -1,6 +1,6 @@
 //! Remainders of arbitrary integers by machine-word moduli.
 
-use cedar_arithmetic::Integer;
+use verin_arithmetic::Integer;
 
 /// `value mod modulus` in `0..modulus`, for a nonzero modulus (the result
 /// is non-negative even when `value` is negative). Linear in the size of

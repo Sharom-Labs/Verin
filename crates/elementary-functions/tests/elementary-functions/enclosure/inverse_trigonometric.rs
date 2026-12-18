@@ -259,7 +259,7 @@ fn branch_points_stay_accurate() {
         // arccos(1 - 2^-20) ≈ 2^-9.5, relatively accurate; arcsin(±1) = ±π/2,
         // arccos(1) = 0 exactly.
         let near = named(ctx, "arccos", &[point(ctx, ARCCOS[2].1, "0")], 64)?;
-        assert!(*near.real.radius() < cedar_arithmetic::Dyadic::power_of_two(-10 - 56));
+        assert!(*near.real.radius() < verin_arithmetic::Dyadic::power_of_two(-10 - 56));
         let one = named(ctx, "arccos", &[point(ctx, "1", "0")], 64)?;
         assert!(one.real.is_exact() && one.real.midpoint().is_zero());
         let top = named(ctx, "arcsin", &[point(ctx, "1", "0")], 64)?;
@@ -300,9 +300,9 @@ fn radii_widen_arcsin_and_arccos() {
         assert!(holds(&wide.real, "0") && !holds(&wide.real, ARCCOS[0].3));
         // A complex box holds its corners' values.
         let center = point(ctx, "0.5", "0.75");
-        let spread = cedar_arithmetic::Ball::new(
-            cedar_arithmetic::Dyadic::ZERO,
-            &cedar_arithmetic::Dyadic::power_of_two(-20),
+        let spread = verin_arithmetic::Ball::new(
+            verin_arithmetic::Dyadic::ZERO,
+            &verin_arithmetic::Dyadic::power_of_two(-20),
         )
         .unwrap();
         let widened = Region {
@@ -319,16 +319,16 @@ fn radii_widen_arcsin_and_arccos() {
 #[test]
 fn small_arguments_stay_relative() {
     with_ctx(|ctx| {
-        let tiny = cedar_arithmetic::Dyadic::power_of_two(-40);
-        let argument = Region::real(cedar_arithmetic::Ball::from_dyadic(tiny.clone()));
-        let limit = cedar_arithmetic::Dyadic::power_of_two(-40 - 56);
+        let tiny = verin_arithmetic::Dyadic::power_of_two(-40);
+        let argument = Region::real(verin_arithmetic::Ball::from_dyadic(tiny.clone()));
+        let limit = verin_arithmetic::Dyadic::power_of_two(-40 - 56);
         for function in ["arcsin", "arctan", "arsinh", "artanh", "sinh", "tanh"] {
             let value = single(ctx, function, &argument, 64)?;
             assert!(*value.real.radius() < limit, "{function}: {value:?}");
             // |f(x) - x| <= |x|³ = 2^-120 for each of them.
-            let near = cedar_arithmetic::Ball::new(
+            let near = verin_arithmetic::Ball::new(
                 tiny.clone(),
-                &cedar_arithmetic::Dyadic::power_of_two(-120),
+                &verin_arithmetic::Dyadic::power_of_two(-120),
             )
             .unwrap();
             assert!(Region::real(near).overlaps(&value), "{function}: {value:?}");

@@ -1,8 +1,8 @@
 //! The disk cache: status, turning it off, and an unusable folder.
 
-use cedar_execution::FakeClock;
-use cedar_kernel::*;
-use cedar_storage::{CacheConfig, CacheStatus, DiskCache};
+use verin_execution::FakeClock;
+use verin_kernel::*;
+use verin_storage::{CacheConfig, CacheStatus, DiskCache};
 
 use crate::support::*;
 
@@ -56,7 +56,7 @@ fn turned_off_every_call_computes() {
 
 #[test]
 fn an_unusable_folder_means_running_uncached() {
-    let _test = cedar_test_support::start();
+    let _test = verin_test_support::start();
     let clock = FakeClock::new();
     // A folder below a file can never be created.
     let file = std::env::current_exe().unwrap();
@@ -78,8 +78,8 @@ fn an_unusable_folder_means_running_uncached() {
 
 #[test]
 fn a_build_without_a_source_stamp_has_no_cache() {
-    let _test = cedar_test_support::start();
-    if cedar_storage::SOURCE_STAMP.is_some() {
+    let _test = verin_test_support::start();
+    if verin_storage::SOURCE_STAMP.is_some() {
         return;
     }
     let clock = FakeClock::new();
@@ -90,12 +90,12 @@ fn a_build_without_a_source_stamp_has_no_cache() {
     });
     // The folder check fails first here; the identity is checked on its own.
     assert!(!cache.status(&registry()).is_active());
-    assert!(cedar_storage::BuildIdentity::current(&registry()).is_err());
+    assert!(verin_storage::BuildIdentity::current(&registry()).is_err());
 }
 
 #[test]
 fn a_second_attach_is_refused() {
-    let _test = cedar_test_support::start();
+    let _test = verin_test_support::start();
     let clock = FakeClock::new();
     let cache = cache(std::path::Path::new("unused"), &clock);
     let workspace = Workspace::new(registry());

@@ -3,7 +3,7 @@
 //! field per irreducible factor. No random choices, even in characteristic 2.
 
 use crate::{ModularPolynomial, PolynomialError};
-use cedar_execution::Run;
+use verin_execution::Run;
 
 fn product_modulo(
     left: &ModularPolynomial,

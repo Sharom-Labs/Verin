@@ -3,7 +3,7 @@
 //! inverse: [`super::not_a_field`]). Elements are polynomials in `t` of
 //! degree below `deg q`.
 
-use cedar_kernel::{Ctx, Error};
+use verin_kernel::{Ctx, Error};
 
 use super::{Field, not_a_field};
 use crate::polynomial::{self, Polynomial};

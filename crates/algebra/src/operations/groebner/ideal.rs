@@ -2,9 +2,9 @@
 //! `is_zero_dimensional(polynomials, variables, modulus=)`, both decided
 //! by a reduced Gröbner basis in graded reverse lexicographic order.
 
-use cedar_kernel::{BuiltinFunction, Ctx, Error, Expr, Integer, Value};
-use cedar_number_theory::Modulus;
-use cedar_polynomials::{
+use verin_kernel::{BuiltinFunction, Ctx, Error, Expr, Integer, Value};
+use verin_number_theory::Modulus;
+use verin_polynomials::{
     MonomialOrder, MultivariateIntegerPolynomial, MultivariateRationalPolynomial,
     is_zero_dimensional,
 };

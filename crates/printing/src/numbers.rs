@@ -1,6 +1,6 @@
 //! Decimal output for integers, without a heap allocation for small values.
 
-use cedar_kernel::{Integer, Rational};
+use verin_kernel::{Integer, Rational};
 
 pub(crate) fn is_negative(value: &Integer) -> bool {
     value.is_negative()

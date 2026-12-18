@@ -4,10 +4,10 @@
 use std::sync::Arc;
 use std::time::Duration;
 
-use cedar_checking::{RecordedStep, record};
-use cedar_execution::FakeClock;
-use cedar_kernel::*;
-use cedar_storage::CacheConfig;
+use verin_checking::{RecordedStep, record};
+use verin_execution::FakeClock;
+use verin_kernel::*;
+use verin_storage::CacheConfig;
 
 use crate::support::*;
 
@@ -77,7 +77,7 @@ fn different_arguments_or_result_settings_are_different_entries() {
 fn short_calls_are_not_stored() {
     let directory = TemporaryDirectory::new();
     let clock = FakeClock::new();
-    let cache = cedar_storage::DiskCache::new(CacheConfig {
+    let cache = verin_storage::DiskCache::new(CacheConfig {
         minimum_work: Duration::from_secs(1),
         ..config(directory.path(), &clock)
     });
@@ -105,7 +105,7 @@ fn short_calls_are_not_stored() {
 #[test]
 #[ignore = "slow: several disk entries and a transfer between caches"]
 fn fresh_unevaluated_and_negative_outcomes_equal_recomputation_after_load() {
-    use cedar_storage::{SaveOptions, SavedItem, load, save};
+    use verin_storage::{SaveOptions, SavedItem, load, save};
     let source = TemporaryDirectory::new();
     let destination = TemporaryDirectory::new();
     let clock = FakeClock::new();
@@ -244,11 +244,11 @@ fn inside_a_recording_an_entry_without_steps_is_recomputed() {
 #[test]
 #[ignore = "slow: restart from disk checkpoints"]
 fn a_time_limit_can_resume_completed_steps_after_reopening_the_cache() {
-    use cedar_execution::{CancelToken, Clock, EngineMemory, Limits, Run};
+    use verin_execution::{CancelToken, Clock, EngineMemory, Limits, Run};
     let directory = TemporaryDirectory::new();
     let clock = FakeClock::new();
     let open = || {
-        cedar_storage::DiskCache::new(CacheConfig {
+        verin_storage::DiskCache::new(CacheConfig {
             minimum_work: Duration::from_secs(1),
             ..config(directory.path(), &clock)
         })

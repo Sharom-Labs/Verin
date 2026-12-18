@@ -21,7 +21,7 @@
 //! `-t + t`, with `t` possibly undefined, does not.
 //!
 //! Negated sums are not shared: `-(a - b)` and `b - a` are different nodes
-//! in Cedar's canonical form, so sharing them would break the contract
+//! in Verin's canonical form, so sharing them would break the contract
 //! below.
 //!
 //! **The contract:** substituting the definitions back into the result's
@@ -39,7 +39,7 @@ mod graph;
 mod groups;
 mod plan;
 
-use cedar_kernel::{Ctx, Error, Expr, Value};
+use verin_kernel::{Ctx, Error, Expr, Value};
 
 use super::Heads;
 use graph::Graph;
@@ -99,7 +99,7 @@ pub fn lift_repeated(ctx: &Ctx<'_>, e: Expr) -> Result<LiftedExpression, Error> 
     loop {
         let (order, uses) = plan::walk(&graph, root).ok_or_else(|| {
             Error::new(
-                cedar_kernel::ErrorKind::Internal,
+                verin_kernel::ErrorKind::Internal,
                 "an expression's graph has a cycle; please report this bug",
             )
         })?;

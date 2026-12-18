@@ -3,9 +3,9 @@
 
 use std::sync::Arc;
 
-use cedar_execution::{FakeClock, Run};
-use cedar_kernel::*;
-use cedar_storage::{
+use verin_execution::{FakeClock, Run};
+use verin_kernel::*;
+use verin_storage::{
     SaveOptions, Saved, SavedItem, SavedWork, WORK_TAG, WORK_VERSION, WallClock, load, save,
 };
 
@@ -55,7 +55,7 @@ fn sample(ctx: &Ctx<'_>) -> Result<Vec<(String, SavedItem)>, Error> {
 }
 
 fn in_workspace<R>(body: impl FnOnce(&Ctx<'_>) -> Result<R, Error>) -> R {
-    let test = cedar_test_support::start();
+    let test = verin_test_support::start();
     let workspace = Workspace::new(registry());
     test.track_engine_memory(workspace.engine_memory());
     let result = workspace
@@ -85,7 +85,7 @@ fn values_round_trip_into_a_fresh_workspace() {
             ["F", "one", "pair", "substitution", "notes"]
         );
         assert_eq!(work.saved_at, 1_800_000_000);
-        assert_eq!(work.engine_version, cedar_storage::ENGINE_VERSION);
+        assert_eq!(work.engine_version, verin_storage::ENGINE_VERSION);
         assert_eq!(work.items(), sample(ctx)?.as_slice());
         assert!(work.get("missing").is_none());
         // Saving what was loaded gives the same bytes.

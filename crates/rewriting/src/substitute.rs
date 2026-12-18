@@ -1,6 +1,6 @@
 //! Rebuilding an expression with its placeholders replaced.
 
-use cedar_kernel::{Ctx, Error, Expr, FactBits, IdMap, NodeView};
+use verin_kernel::{Ctx, Error, Expr, FactBits, IdMap, NodeView};
 
 use crate::functions::Functions;
 

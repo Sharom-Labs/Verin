@@ -6,7 +6,7 @@
 //! each variable the rows share one memo of derivatives (the entries of a
 //! real Jacobian share most of their subexpressions).
 
-use cedar_kernel::{Ctx, Error, ErrorKind, Expr, Value};
+use verin_kernel::{Ctx, Error, ErrorKind, Expr, Value};
 
 use crate::derivative::dependence::VARIABLES_PER_MASK;
 use crate::derivative::{Definedness, Differentiator, guard, strip, variable_argument};
@@ -42,7 +42,7 @@ pub(crate) fn jacobian(
     ctx: &Ctx<'_>,
     matrix: Expr,
     variables: &[Expr],
-) -> Result<(Expr, Vec<cedar_kernel::RuleTheorem>), Error> {
+) -> Result<(Expr, Vec<verin_kernel::RuleTheorem>), Error> {
     let mut cites = ctx.recording().then(Vec::new);
     let mut definedness = Definedness::default();
     let value = ctx.force(strip(ctx, &mut definedness, matrix)?)?;

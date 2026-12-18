@@ -1,0 +1,39 @@
+[package]
+name = "verin"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+publish = false
+
+# Tests live in tests/ (one binary per crate); no unit-test target.
+[lib]
+test = false
+
+[dependencies]
+verin-api.workspace = true
+verin-execution.workspace = true
+verin-kernel.workspace = true
+verin-core-functions.workspace = true
+verin-checking.workspace = true
+verin-rewriting.workspace = true
+verin-printing.workspace = true
+verin-parsing.workspace = true
+verin-lean.workspace = true
+verin-units.workspace = true
+verin-sets.workspace = true
+verin-algebra.workspace = true
+verin-algebraic-numbers.workspace = true
+verin-elementary-functions.workspace = true
+verin-conditions.workspace = true
+verin-linear-algebra.workspace = true
+verin-calculus.workspace = true
+verin-simplification.workspace = true
+verin-solving.workspace = true
+verin-integration.workspace = true
+
+[dev-dependencies]
+verin-test-counters.workspace = true
+verin-test-support.workspace = true
+
+[lints]
+workspace = true

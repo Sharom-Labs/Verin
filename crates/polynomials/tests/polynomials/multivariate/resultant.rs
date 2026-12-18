@@ -3,8 +3,8 @@
 //! pseudo-division identity, and Sylvester-matrix determinants of the
 //! inputs specialized at integer points.
 
-use cedar_arithmetic::Integer;
-use cedar_polynomials::{MonomialOrder, MultivariateIntegerPolynomial};
+use verin_arithmetic::Integer;
+use verin_polynomials::{MonomialOrder, MultivariateIntegerPolynomial};
 
 use crate::support::{Generator, MANY_CASES, expired_run, integer, product, run, sparse};
 
@@ -174,7 +174,7 @@ fn pseudo_division_identity_cases(cases: usize) {
                 .map(|(monomial, c)| {
                     let mut exponents = monomial.exponents().to_vec();
                     exponents[0] = 0;
-                    (cedar_polynomials::Monomial::new(exponents), c.clone())
+                    (verin_polynomials::Monomial::new(exponents), c.clone())
                 })
                 .collect(),
         )

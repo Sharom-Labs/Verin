@@ -1,7 +1,7 @@
 //! Powers.
 
-use cedar_arithmetic::Integer;
-use cedar_execution::InterruptKind;
+use verin_arithmetic::Integer;
+use verin_execution::InterruptKind;
 
 use crate::support::{CASES, Generator, expired_run, from_limbs, integer, run};
 

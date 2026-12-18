@@ -2,8 +2,8 @@
 //! possible, and as guaranteed complex boxes where not (calls of functions
 //! with an enclosure, irrational powers). Conditions are in `truth`.
 
-use cedar_arithmetic::{Ball, Dyadic, Rational};
-use cedar_kernel::{
+use verin_arithmetic::{Ball, Dyadic, Rational};
+use verin_kernel::{
     BuiltinFunction, Ctx, Error, Expr, FunctionId, IdMap, NodeView, SymbolId, Truth,
 };
 

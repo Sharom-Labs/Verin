@@ -1,7 +1,7 @@
 //! The domain-facts hook: what every member of a declared symbol domain
 //! provably is. Only claims that hold for every member are made.
 
-use cedar_kernel::{Ctx, Error, ErrorKind, Expr, Facts, NodeView, PropertyValue};
+use verin_kernel::{Ctx, Error, ErrorKind, Expr, Facts, NodeView, PropertyValue};
 
 use crate::{functions, interval, standard};
 

@@ -1,8 +1,8 @@
 //! Canonical radicals: every recorded construction step is checked (exactly
 //! or with boxes), and wrong canonical forms are refuted.
 
-use cedar_checking::{RecordedStep, check_step, record};
-use cedar_kernel::*;
+use verin_checking::{RecordedStep, check_step, record};
+use verin_kernel::*;
 
 use super::{is_refuted, power_step};
 use crate::support::*;
@@ -23,7 +23,7 @@ fn checked_citations(
         assert!(
             matches!(
                 level,
-                EvidenceLevel::NumericallyChecked | EvidenceLevel::CedarProved
+                EvidenceLevel::NumericallyChecked | EvidenceLevel::VerinProved
             ),
             "{level:?}"
         );
@@ -43,10 +43,10 @@ fn canonical_radical_steps_are_checked() {
             Ok(())
         })?;
         for name in [
-            "Cedar.Rules.positiveProductPower",
-            "Cedar.Rules.positiveIntegerPart",
-            "Cedar.Rules.positiveInversePower",
-            "Cedar.Rules.positiveTower",
+            "Verin.Rules.positiveProductPower",
+            "Verin.Rules.positiveIntegerPart",
+            "Verin.Rules.positiveInversePower",
+            "Verin.Rules.positiveTower",
         ] {
             assert!(cited.iter().any(|c| c == name), "{name} not cited");
         }
@@ -67,8 +67,8 @@ fn radical_product_steps_are_checked() {
             Ok(())
         })?;
         for name in [
-            "Cedar.Rules.positiveProductPower",
-            "Cedar.Rules.mergePowers",
+            "Verin.Rules.positiveProductPower",
+            "Verin.Rules.mergePowers",
         ] {
             assert!(cited.iter().any(|c| c == name), "{name} not cited");
         }

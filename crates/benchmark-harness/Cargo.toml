@@ -1,5 +1,5 @@
 [package]
-name = "cedar-benchmark-harness"
+name = "verin-benchmark-harness"
 version.workspace = true
 edition.workspace = true
 license.workspace = true
@@ -12,14 +12,14 @@ test = false
 
 # The harness reuses the test runner's counting, statistics, baselines, and
 # contention logic rather than keeping a second copy. It does not link the
-# engine, so an engine edit rebuilds only the programs (`cedar-benchmarks`),
+# engine, so an engine edit rebuilds only the programs (`verin-benchmarks`),
 # not the harness or its tests.
 [dependencies]
-cedar-test-runner.workspace = true
+verin-test-runner.workspace = true
 serde_json = "1"
 
 [dev-dependencies]
-cedar-test-support.workspace = true
+verin-test-support.workspace = true
 
 [lints]
 workspace = true

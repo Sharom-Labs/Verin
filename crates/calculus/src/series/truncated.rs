@@ -9,7 +9,7 @@
 //! factor. An exact series (a polynomial in `t`, such as the variable
 //! itself) has no remainder: `order` is [`EXACT`].
 
-use cedar_kernel::Error;
+use verin_kernel::Error;
 
 use super::coefficient::{Arithmetic, Coefficient};
 

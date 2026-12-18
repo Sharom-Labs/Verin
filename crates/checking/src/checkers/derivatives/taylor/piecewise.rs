@@ -6,7 +6,7 @@
 //! the real line only). Otherwise the point is skipped: there the
 //! derivative of the value need not be the chosen branch's.
 
-use cedar_kernel::{BuiltinFunction, Error, Expr, IdSet, NodeView, Truth};
+use verin_kernel::{BuiltinFunction, Error, Expr, IdSet, NodeView, Truth};
 
 use super::{Jet, Taylor};
 use crate::checkers::compare::{Agreement, agreement};

@@ -1,7 +1,7 @@
 //! Dense checker contracts, independent of the construction algorithms.
-use cedar_checking::core::gaussian::Gaussian as G;
-use cedar_checking::core::matrix::{PointMatrix, row_reduce};
-use cedar_execution::Run;
+use verin_checking::core::gaussian::Gaussian as G;
+use verin_checking::core::matrix::{PointMatrix, row_reduce};
+use verin_execution::Run;
 
 fn dense(columns: usize, entries: Vec<G>) -> PointMatrix {
     PointMatrix {
@@ -13,7 +13,7 @@ fn dense(columns: usize, entries: Vec<G>) -> PointMatrix {
 
 #[test]
 fn imaginary_pivot_swap_changes_the_sign_without_conjugating() {
-    let test = cedar_test_support::start();
+    let test = verin_test_support::start();
     let run = Run::unlimited();
     // [0 1; i 1] has determinant -i and inverse [i -i; 1 0].
     let a = dense(2, vec![G::ZERO, G::ONE, G::UNIT, G::ONE]);
@@ -26,7 +26,7 @@ fn imaginary_pivot_swap_changes_the_sign_without_conjugating() {
 
 #[test]
 fn skipped_columns_preserve_free_coordinates_and_terminal_zero_rows() {
-    let test = cedar_test_support::start();
+    let test = verin_test_support::start();
     let a = dense(
         4,
         [0, 0, 0, 2, 0, 1, 3, 4, 0, 2, 6, 8]

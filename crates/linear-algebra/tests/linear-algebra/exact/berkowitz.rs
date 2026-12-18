@@ -1,10 +1,10 @@
-use cedar_linear_algebra::exact::berkowitz::characteristic_polynomial;
+use verin_linear_algebra::exact::berkowitz::characteristic_polynomial;
 
 use super::{integer_matrix, rational, run};
 
 #[test]
 fn characteristic_polynomials_are_monic_with_trace_and_determinant() {
-    let _test = cedar_test_support::start();
+    let _test = verin_test_support::start();
     let run = run();
     let a = integer_matrix(2, 2, &[1, 2, 3, 4]);
     let coefficients = characteristic_polynomial(&a, &run).unwrap();

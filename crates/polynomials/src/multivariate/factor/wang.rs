@@ -15,9 +15,9 @@
 //! modulus past the coefficient bound without a match, means the image
 //! split more than `F`: the search moves on to further points.
 
-use cedar_arithmetic::Integer;
-use cedar_execution::Run;
-use cedar_number_theory::{Modulus, remainder_u64};
+use verin_arithmetic::Integer;
+use verin_execution::Run;
+use verin_number_theory::{Modulus, remainder_u64};
 
 use super::hensel::{Lifting, lift};
 use super::leading::{LeadingFactors, distribute, leading_factors, values};

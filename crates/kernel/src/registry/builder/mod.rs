@@ -19,7 +19,7 @@ const FIRST_OPERATIONS: usize = 32;
 ///
 /// Each crate above the kernel exports
 /// `pub fn register(builder: &mut RegistryBuilder) -> Result<(), RegistrationError>`,
-/// and the `cedar` crate calls them all, then [`RegistryBuilder::finish`].
+/// and the `verin` crate calls them all, then [`RegistryBuilder::finish`].
 ///
 /// Every registration costs a hash and a probe, with no allocation beyond
 /// the tables' amortized growth; names are stored back to back.

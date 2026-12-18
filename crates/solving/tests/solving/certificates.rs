@@ -5,7 +5,7 @@ use crate::support::*;
 
 #[test]
 fn rational_solutions_are_checked() {
-    assert_eq!(evidence(&[], "x^2 - 4", "x"), EvidenceLevel::CedarProved);
+    assert_eq!(evidence(&[], "x^2 - 4", "x"), EvidenceLevel::VerinProved);
     assert_eq!(
         evidence(&[], "x + y = 3 ∧ x - y = 1", "x, y"),
         EvidenceLevel::NumericallyChecked
@@ -14,7 +14,7 @@ fn rational_solutions_are_checked() {
 
 #[test]
 fn exact_nonreal_members_are_distinct_complex_roots() {
-    assert_eq!(evidence(&[], "x^2 + 1", "x"), EvidenceLevel::CedarProved);
+    assert_eq!(evidence(&[], "x^2 + 1", "x"), EvidenceLevel::VerinProved);
 }
 
 #[test]
@@ -49,7 +49,7 @@ fn the_quadratic_formula_with_an_all_values_case_has_no_evidence() {
 fn indexed_roots_are_proved_complete() {
     assert_eq!(
         evidence(&[], "x^3 - x - 1", "x"),
-        EvidenceLevel::CedarProved
+        EvidenceLevel::VerinProved
     );
 }
 
@@ -81,19 +81,19 @@ fn a_missing_root_is_refuted() {
 /// A root that substitutes exactly, in a registry with selected checking
 /// operations missing or failing. This isolates completeness from solving.
 fn check_with_operations(
-    run: &cedar_execution::Run,
+    run: &verin_execution::Run,
     operations: &[(&str, crate::engine::Implementation)],
 ) -> Result<EvidenceLevel, crate::engine::Error> {
     use crate::engine::*;
     use std::sync::Arc;
 
     let mut builder = RegistryBuilder::new();
-    cedar_core_functions::register(&mut builder).unwrap();
-    cedar_sets::register(&mut builder).unwrap();
-    cedar_rewriting::register(&mut builder).unwrap();
-    cedar_solving::register(&mut builder).unwrap();
-    cedar_checking::register(&mut builder).unwrap();
-    let mut names = [cedar_rewriting::OPERATION_NAMES, cedar_solving::OPERATIONS].concat();
+    verin_core_functions::register(&mut builder).unwrap();
+    verin_sets::register(&mut builder).unwrap();
+    verin_rewriting::register(&mut builder).unwrap();
+    verin_solving::register(&mut builder).unwrap();
+    verin_checking::register(&mut builder).unwrap();
+    let mut names = [verin_rewriting::OPERATION_NAMES, verin_solving::OPERATIONS].concat();
     for &(name, implementation) in operations {
         builder.operation(name, implementation).unwrap();
         names.push(name);
@@ -149,15 +149,15 @@ fn root_count_does_not_require_registered_engine_operations() {
     let operations: [(&str, Implementation); 3] =
         [("degree", degree), ("derivative", one), ("gcd", one)];
     assert_eq!(
-        check_with_operations(&cedar_execution::Run::unlimited(), &operations).unwrap(),
-        EvidenceLevel::CedarProved
+        check_with_operations(&verin_execution::Run::unlimited(), &operations).unwrap(),
+        EvidenceLevel::VerinProved
     );
     for missing in 0..operations.len() {
         let mut reduced = operations.to_vec();
         reduced.remove(missing);
         assert_eq!(
-            check_with_operations(&cedar_execution::Run::unlimited(), &reduced).unwrap(),
-            EvidenceLevel::CedarProved
+            check_with_operations(&verin_execution::Run::unlimited(), &reduced).unwrap(),
+            EvidenceLevel::VerinProved
         );
     }
 }
@@ -173,7 +173,7 @@ fn a_failing_engine_degree_operation_cannot_affect_the_checked_count() {
     }
     assert_eq!(
         check_with_operations(
-            &cedar_execution::Run::unlimited(),
+            &verin_execution::Run::unlimited(),
             &[
                 ("degree", not_polynomial),
                 ("derivative", one),
@@ -181,13 +181,13 @@ fn a_failing_engine_degree_operation_cannot_affect_the_checked_count() {
             ]
         )
         .unwrap(),
-        EvidenceLevel::CedarProved
+        EvidenceLevel::VerinProved
     );
 }
 
 #[test]
 fn resource_errors_inside_root_counting_propagate() {
-    use cedar_execution::{CancelToken, Clock, EngineMemory, InterruptKind, Limits, Run};
+    use verin_execution::{CancelToken, Clock, EngineMemory, InterruptKind, Limits, Run};
     let token = CancelToken::new();
     token.cancel();
     let memory = EngineMemory::new();
@@ -236,7 +236,7 @@ fn resource_errors_inside_root_counting_propagate() {
 #[test]
 fn repeated_factors_count_once_even_with_a_nonmonic_polynomial() {
     let input = "(2*x-1)^3*(x+3)^2";
-    assert_eq!(evidence(&[], input, "x"), EvidenceLevel::CedarProved);
+    assert_eq!(evidence(&[], input, "x"), EvidenceLevel::VerinProved);
     assert!(
         matches!(check_answer(input,"x","2*x-1"),Err(e) if matches!(e.kind,ErrorKind::ClaimRefuted{..}))
     );

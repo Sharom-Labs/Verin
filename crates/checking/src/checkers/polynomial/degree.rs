@@ -1,10 +1,10 @@
 //! The `degree` checker and certificate: the reference reading recomputes
-//! the total degree in the listed variables exactly (`CedarProved`), or
+//! the total degree in the listed variables exactly (`VerinProved`), or
 //! refutes it.
 
 use std::collections::BTreeMap;
 
-use cedar_kernel::{BuiltinFunction, Ctx, Error, EvidenceLevel, Expr, NodeView, Value};
+use verin_kernel::{BuiltinFunction, Ctx, Error, EvidenceLevel, Expr, NodeView, Value};
 
 use super::super::gaussian::Gaussian;
 use super::arithmetic::Polynomial;
@@ -111,7 +111,7 @@ fn check(
     if u64::try_from(claimed)
         .is_ok_and(|claimed| algebra::degree_certificate(&orders, Some(degree), claimed))
     {
-        Ok(EvidenceLevel::CedarProved)
+        Ok(EvidenceLevel::VerinProved)
     } else {
         Err(refuted_exactly(claim()?, "a degree"))
     }

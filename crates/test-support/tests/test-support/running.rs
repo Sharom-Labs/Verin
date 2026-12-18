@@ -1,6 +1,6 @@
 use std::hint::black_box;
 
-use cedar_test_support::{EngineMemory, start};
+use verin_test_support::{EngineMemory, start};
 
 #[test]
 fn allocations_on_the_test_thread_are_counted() {
@@ -78,15 +78,15 @@ fn loaded_executable_pages_stay_loaded() {
     // signature-checked touch pays. The count is per
     // process, so under plain `cargo test` other test threads add to it:
     // the cheapest of several loads is the one to judge.
-    let pages = cedar_test_counters::load_executable_pages();
+    let pages = verin_test_counters::load_executable_pages();
     if cfg!(target_os = "macos") {
         assert!(pages > 0);
     }
     let cheapest = (0..20)
         .filter_map(|_| {
-            let before = cedar_test_counters::process_counters().instructions?;
-            assert_eq!(cedar_test_counters::load_executable_pages(), pages);
-            let after = cedar_test_counters::process_counters().instructions?;
+            let before = verin_test_counters::process_counters().instructions?;
+            assert_eq!(verin_test_counters::load_executable_pages(), pages);
+            let after = verin_test_counters::process_counters().instructions?;
             Some(after - before)
         })
         .min();

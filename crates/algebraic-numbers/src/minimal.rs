@@ -6,16 +6,16 @@ use crate::{
     invalid, polynomial_error,
     reading::{expression, lambda_of, polynomial_in},
 };
-use cedar_checking::checkers::roots::{
+use verin_checking::checkers::roots::{
     minimal::{KIND, area, select},
     quotient::annihilator,
     witness::witness,
 };
-use cedar_kernel::{
+use verin_kernel::{
     BuiltinFunction, Certificate, Ctx, Error, ErrorKind, Expr, Integer, NodeView, Rational,
     RuleTheorem, Step, Value,
 };
-use cedar_polynomials::{ComplexBox, IntegerPolynomial as Poly, RootLocation};
+use verin_polynomials::{ComplexBox, IntegerPolynomial as Poly, RootLocation};
 
 pub(crate) fn polynomial(ctx: &Ctx<'_>, args: &[Value]) -> Result<Value, Error> {
     let x = expression(args, 1, "variable")?;
@@ -71,10 +71,10 @@ fn compose(ctx: &Ctx<'_>, args: &[Value], variable: Option<Expr>) -> Result<Valu
         }
         let claim = ctx.construct_builtin(BuiltinFunction::Tuple, &payload)?;
         let mut cites = vec![RuleTheorem(
-            "Cedar.Rules.minimalPolynomialCertificate".into(),
+            "Verin.Rules.minimalPolynomialCertificate".into(),
         )];
         if variable.is_none() {
-            cites.push(RuleTheorem("Cedar.Rules.toRootCertificate".into()));
+            cites.push(RuleTheorem("Verin.Rules.toRootCertificate".into()));
         }
         ctx.record(|| Step {
             operation,

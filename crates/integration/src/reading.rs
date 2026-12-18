@@ -5,7 +5,7 @@
 //! indeterminates holds for every value of them, so the reading is valid
 //! whatever the parameters are.
 
-use cedar_kernel::{BuiltinFunction, Ctx, Error, ErrorKind, Expr, IdMap, NodeView};
+use verin_kernel::{BuiltinFunction, Ctx, Error, ErrorKind, Expr, IdMap, NodeView};
 
 use crate::dependence::Dependence;
 use crate::field::{Field, ParameterField, ParameterFraction};
@@ -127,7 +127,7 @@ impl Reader<'_, '_, '_> {
         let ctx = k.ctx;
         let result = match ctx.view(e)? {
             NodeView::Integer(value) => {
-                self.constant(k.rational(&cedar_kernel::Rational::from_integer(value.clone())))
+                self.constant(k.rational(&verin_kernel::Rational::from_integer(value.clone())))
             }
             NodeView::Rational(value) => self.constant(k.rational(value)),
             _ if e == self.variable => Fraction {

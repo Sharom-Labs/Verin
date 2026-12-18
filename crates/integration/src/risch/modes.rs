@@ -4,7 +4,7 @@
 //! no complex coefficients or branch choices in the real answer.
 use super::*;
 use crate::field::RationalField;
-use cedar_kernel::Rational;
+use verin_kernel::Rational;
 
 fn polynomial(b: &Builder<'_, '_>, e: Expr) -> Result<Option<Vec<Rational>>, Error> {
     let ctx = b.ctx;

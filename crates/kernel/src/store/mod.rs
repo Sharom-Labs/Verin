@@ -9,7 +9,7 @@ use std::collections::HashMap;
 use std::sync::atomic::{AtomicU8, AtomicU32, AtomicU64, Ordering};
 use std::sync::{Mutex, MutexGuard, OnceLock};
 
-use cedar_execution::EngineMemory;
+use verin_execution::EngineMemory;
 
 use crate::node::Node;
 use crate::{Decorations, Error, ErrorKind, Expr, Facts, PendingId, PendingSpec, SymbolId};
@@ -203,7 +203,7 @@ impl Store {
     /// The index of the stored rational `value`, if any.
     pub(crate) fn find_rational(
         &self,
-        value: &cedar_arithmetic::Rational,
+        value: &verin_arithmetic::Rational,
         hash: u128,
     ) -> Option<u32> {
         self.intern.find(hash as u64, |index| {

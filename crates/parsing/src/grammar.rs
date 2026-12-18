@@ -27,7 +27,7 @@ mod big_o;
 
 use std::collections::HashMap;
 
-use cedar_kernel::{BuiltinFunction, Ctx, Decorations, Error, Expr, Integer, NodeView};
+use verin_kernel::{BuiltinFunction, Ctx, Decorations, Error, Expr, Integer, NodeView};
 
 use crate::lexer::tokenize;
 use crate::resolve;
@@ -758,7 +758,7 @@ impl<'w> Parser<'_, 'w, '_> {
                     Err(_) => {
                         Integer::parse_decimal(digits, self.ctx.run()).map_err(
                             |error| match error {
-                                cedar_kernel::ParseIntegerError::Interrupted(interrupt) => {
+                                verin_kernel::ParseIntegerError::Interrupted(interrupt) => {
                                     Error::from(interrupt)
                                 }
                                 _ => self.source.error(

@@ -5,7 +5,7 @@
 //! write each claim as a [`LeanClaim`]: a theorem statement and its proof.
 //! A claim is accepted only when Lean exits 0 on a file holding it and
 //! reports that its proof uses only Lean's standard axioms (`propext`,
-//! `Classical.choice`, `Quot.sound`), as `Cedar/Audit.lean` demands of the
+//! `Classical.choice`, `Quot.sound`), as `Verin/Audit.lean` demands of the
 //! rule library: no `sorry`, no extra axioms, no `native_decide`.
 
 mod cache;

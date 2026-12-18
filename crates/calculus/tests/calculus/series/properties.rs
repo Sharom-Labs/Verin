@@ -89,13 +89,13 @@ fn taylor_claims_are_proved_without_parameters() {
             let s = series(ctx, input, "0", up_to, SeriesExpansionSide::Both)?;
             assert_eq!(
                 checker(ctx, input, up_to, s)?,
-                EvidenceLevel::CedarProved,
+                EvidenceLevel::VerinProved,
                 "{input}"
             );
         }
         // exp at a vanishing argument now has an exact jet.
         let s = series(ctx, "exp(x)", "0", "4", SeriesExpansionSide::Both)?;
-        assert_eq!(checker(ctx, "exp(x)", "4", s)?, EvidenceLevel::CedarProved);
+        assert_eq!(checker(ctx, "exp(x)", "4", s)?, EvidenceLevel::VerinProved);
         Ok(())
     });
 }
@@ -191,12 +191,12 @@ fn exact_valuations_log_coefficients_and_parameters() {
             ("log(1+1/x)", "infinity", "3", Both),
         ] {
             let (res, r) =
-                cedar_checking::record(ctx, |ctx| series(ctx, input, point, order, side));
+                verin_checking::record(ctx, |ctx| series(ctx, input, point, order, side));
             let value = res?;
             let cert = r.certificate(ctx, value)?;
             assert_eq!(
-                cedar_checking::check_certificate(ctx, &cert)?,
-                EvidenceLevel::CedarProved,
+                verin_checking::check_certificate(ctx, &cert)?,
+                EvidenceLevel::VerinProved,
                 "{input}: {}",
                 crate::support::text(ctx, value)
             );
@@ -211,7 +211,7 @@ fn the_log_weight_at_the_cutoff_is_inclusive() {
         let correct = parse(ctx, "truncated_series(x, 0, 0, 2, 2, 2)");
         assert_eq!(
             checker(ctx, "x^2*log(x)^2", "1", correct)?,
-            EvidenceLevel::CedarProved
+            EvidenceLevel::VerinProved
         );
         Ok(())
     });
@@ -228,7 +228,7 @@ fn cancellation_preserves_all_coefficients_before_the_cutoff() {
                 let result = series(ctx, &input, "0", &bound, SeriesExpansionSide::Both)?;
                 assert_eq!(
                     checker(ctx, &input, &bound, result)?,
-                    EvidenceLevel::CedarProved,
+                    EvidenceLevel::VerinProved,
                     "{input} through {bound}"
                 );
             }
@@ -254,7 +254,7 @@ fn a_missing_log_at_the_remainder_order_is_refuted() {
 
 #[test]
 fn a_gruntz_log_override_specializes_the_leading_coefficient() {
-    use cedar_checking::checkers::derivatives::series::exact_leading;
+    use verin_checking::checkers::derivatives::series::exact_leading;
     with_ctx(|ctx| {
         let lead = exact_leading(
             ctx,

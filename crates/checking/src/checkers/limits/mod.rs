@@ -14,7 +14,7 @@
 //!
 //! The expected outcome (a value, `±∞`, `complex_infinity`, or a
 //! nonexistence with its one-sided limits) is compared with the claim:
-//! `cedar_proved` requires replay through the extracted finite or pole
+//! `verin_proved` requires replay through the extracted finite or pole
 //! checker. Boxes and unreplayed arithmetic give at most numerical
 //! evidence. A disagreement refutes. Inputs with parameters,
 //! guarded or piecewise results, and the other methods (Gruntz, oscillation,
@@ -24,7 +24,7 @@
 mod jets;
 mod rational;
 
-use cedar_kernel::{BuiltinFunction, Ctx, Error, EvidenceLevel, Expr, NodeView, Value};
+use verin_kernel::{BuiltinFunction, Ctx, Error, EvidenceLevel, Expr, NodeView, Value};
 
 use super::Checks;
 use super::evaluate::Evaluation;
@@ -114,7 +114,7 @@ pub(crate) fn check_limit(
         "both" => 0,
         _ => return Ok(EvidenceLevel::Unsupported),
     };
-    let side_code = ctx.integer(cedar_kernel::Integer::from_i64(i64::from(side)))?;
+    let side_code = ctx.integer(verin_kernel::Integer::from_i64(i64::from(side)))?;
     let claim = ctx.construct_builtin(
         BuiltinFunction::Tuple,
         &[*expression, *variable, *to, side_code, *result],
@@ -161,7 +161,7 @@ fn check(
         };
         return Ok(
             if side_matches && arguments[..3] == [expression, variable, to] {
-                EvidenceLevel::CedarProved
+                EvidenceLevel::VerinProved
             } else {
                 EvidenceLevel::Unsupported
             },
@@ -206,7 +206,7 @@ fn check(
         .facts(variable)?
         .domain
         .standard
-        .contains(cedar_kernel::StandardDomain::REALS);
+        .contains(verin_kernel::StandardDomain::REALS);
     let problem = Problem {
         expression,
         variable,
@@ -224,7 +224,7 @@ fn check(
 /// The claim disagrees with the exact leading terms.
 pub(super) fn refuted(claim: Expr) -> Error {
     Error::new(
-        cedar_kernel::ErrorKind::ClaimRefuted {
+        verin_kernel::ErrorKind::ClaimRefuted {
             claim,
             counterexample: None,
         },

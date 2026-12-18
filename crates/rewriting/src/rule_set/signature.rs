@@ -9,7 +9,7 @@
 
 use std::hash::{DefaultHasher, Hash, Hasher};
 
-use cedar_kernel::{Ctx, Error, Expr, FunctionId, IdMap, NodeView};
+use verin_kernel::{Ctx, Error, Expr, FunctionId, IdMap, NodeView};
 
 pub(crate) use crate::matching::pattern::{mandatory, skippable};
 use crate::matching::{Pattern, Variable};

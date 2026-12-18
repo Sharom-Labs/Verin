@@ -4,8 +4,8 @@ mod arithmetic;
 mod division;
 mod integer_form;
 
-use cedar_arithmetic::Rational;
-use cedar_polynomials::RationalPolynomial;
+use verin_arithmetic::Rational;
+use verin_polynomials::RationalPolynomial;
 
 use crate::support::{hash_of, polynomial, rational, rational_polynomial};
 

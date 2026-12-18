@@ -1,6 +1,6 @@
 //! Gruntz's algorithm for limits of exp-log functions at `+∞` (D. Gruntz,
 //! *On computing limits in a symbolic manipulation system*, ETH Zürich
-//! 1996), on Cedar's series engine.
+//! 1996), on Verin's series engine.
 //!
 //! For `f(y)`, `y → +∞`, `y` a positive real symbol:
 //!
@@ -24,7 +24,7 @@ mod mrv;
 mod rewrite;
 mod sign;
 
-use cedar_kernel::{Ctx, Error, Expr, IdMap, Integer, NodeView, SymbolOptions};
+use verin_kernel::{Ctx, Error, Expr, IdMap, Integer, NodeView, SymbolOptions};
 
 use super::outcome::{Outcome, Stop, constant_sign};
 use crate::derivative::dependence::Dependence;
@@ -64,7 +64,7 @@ pub(crate) struct Gruntz<'c, 'w> {
 pub(crate) fn positive_symbol(ctx: &Ctx<'_>, index: u32) -> Result<Expr, Error> {
     let set = ctx.registry().function("PositiveReals").ok_or_else(|| {
         Error::new(
-            cedar_kernel::ErrorKind::Internal,
+            verin_kernel::ErrorKind::Internal,
             "internal error: the set 'PositiveReals' is not registered; please report this bug",
         )
     })?;
@@ -119,7 +119,7 @@ impl<'c, 'w> Gruntz<'c, 'w> {
                     return Err(Stop::Undecided);
                 }
             }
-            self.cite("Cedar.Rules.limitEventuallyNonzero");
+            self.cite("Verin.Rules.limitEventuallyNonzero");
             return self.limit(value);
         }
         self.ctx.check().map_err(Error::from)?;
@@ -186,8 +186,8 @@ impl<'c, 'w> Gruntz<'c, 'w> {
     fn move_up(&mut self, e: Expr) -> Result<Expr, Stop> {
         let exp_y = self
             .ctx
-            .construct_builtin(cedar_kernel::BuiltinFunction::Exp, &[self.y])?;
-        Ok(cedar_rewriting::substitute_exact(
+            .construct_builtin(verin_kernel::BuiltinFunction::Exp, &[self.y])?;
+        Ok(verin_rewriting::substitute_exact(
             self.ctx,
             e,
             &[(self.y, exp_y)],
@@ -212,7 +212,7 @@ impl<'c, 'w> Gruntz<'c, 'w> {
                         Err(Stop::Error(error)) => return Err(Stop::Error(error)),
                         Err(_) => return Err(Stop::Undecided),
                     };
-                    self.cite("Cedar.Rules.limitGeneralizedLeadingTerm");
+                    self.cite("Verin.Rules.limitGeneralizedLeadingTerm");
                     Ok(Lead::Term {
                         coefficient: term.coefficient,
                         numerator: i64::from(sign),
@@ -251,7 +251,7 @@ impl<'c, 'w> Gruntz<'c, 'w> {
             [single] => *single,
             _ => self
                 .ctx
-                .construct_builtin(cedar_kernel::BuiltinFunction::Add, &parts)?,
+                .construct_builtin(verin_kernel::BuiltinFunction::Add, &parts)?,
         };
         if is_zero(self.ctx, coefficient)? {
             // log ω cancelled: the term is not the leading one.

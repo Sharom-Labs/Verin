@@ -1,5 +1,5 @@
 use crate::support::{polynomial, run};
-use cedar_polynomials::IntegerPolynomial;
+use verin_polynomials::IntegerPolynomial;
 
 // Φ₁ through Φ₃₀, constant first. The factorization of x^n - 1 contains
 // exactly the entries whose index divides n, each once.

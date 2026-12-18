@@ -1,7 +1,7 @@
 //! `pi`, `E`, and `I`: recognizing and building them, and their facts.
 
-use cedar_arithmetic::{Integer, Rational};
-use cedar_kernel::{
+use verin_arithmetic::{Integer, Rational};
+use verin_kernel::{
     BuiltinFunction, Construction, Ctx, Error, ErrorKind, Expr, FactBits, Facts, FunctionId,
     NodeView, RuleOutcome, StandardDomain,
 };
@@ -91,7 +91,7 @@ pub(crate) fn imaginary(ctx: &Ctx<'_>) -> Result<Expr, Error> {
 pub(crate) fn imaginary_unit(
     construction: &mut Construction<'_, '_>,
 ) -> Result<RuleOutcome, Error> {
-    construction.cite("Cedar.Rules.imaginaryUnit");
+    construction.cite("Verin.Rules.imaginaryUnit");
     Ok(RuleOutcome::Replace(imaginary(construction.ctx())?))
 }
 

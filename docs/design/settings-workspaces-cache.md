@@ -51,8 +51,8 @@ Python's own handler still runs. Operator fast paths keep the GIL and see Ctrl-C
 
 ## The disk cache
 
-- **On by default,** in the platform cache folder (`~/Library/Caches/cedar`,
-  `~/.cache/cedar`, `%LOCALAPPDATA%\cedar`, browser storage for WebAssembly).
+- **On by default,** in the platform cache folder (`~/Library/Caches/verin`,
+  `~/.cache/verin`, `%LOCALAPPDATA%\verin`, browser storage for WebAssembly).
 - SQLite, data only, with a 1 GB default cap and least-recently-used eviction.
 - **Keys** are content hashes of the operation, its canonical inputs, the
   settings that affect the result, and the engine build. An upgrade never
@@ -79,7 +79,7 @@ Python's own handler still runs. Operator fast paths keep the GIL and see Ctrl-C
   `cacheable` (a new declaration field; `simplify` is the only one so far), and
   never inside `.assume` scopes, whose results depend on assumed facts no key
   covers. The kernel holds the hook (`ResultCache`, attached once per workspace
-  with `Workspace::attach_result_cache`); `cedar-storage` implements it, so the
+  with `Workspace::attach_result_cache`); `verin-storage` implements it, so the
   kernel never compiles against storage. Cost with no cache: +4 instructions per
   `ctx.call` (882 → 886, paired, release build); a cacheable operation without a
   cache attached, +10; with the cache attached but turned off, about +140; a
@@ -90,7 +90,7 @@ Python's own handler still runs. Operator fast paths keep the GIL and see Ctrl-C
   A hit is also checked against the stored operation name and arguments, so even
   a key collision is a miss, never a wrong answer.
 - **Build identity:** a hash of the entry format version, the engine version,
-  the source stamp (`CEDAR_SOURCE_STAMP`, compiled in: a hash of every tracked
+  the source stamp (`VERIN_SOURCE_STAMP`, compiled in: a hash of every tracked
   file under `crates/`, `lean/`, `Cargo.toml`, and `Cargo.lock`, computed by
   `just/source_stamp.py`), the registry's fingerprint (declared operations,
   functions, certificate kinds, fact slots, properties), and the Lean theorem
@@ -131,11 +131,11 @@ Python's own handler still runs. Operator fast paths keep the GIL and see Ctrl-C
   progress inside an interrupted sweep or carry state between different
   algorithm arguments, such as different `simplify` work budgets.
 - **Controls:** `use_cache(False)` and `use_cache(True)` (which re-reads the
-  environment) for the whole process; `CEDAR_CACHE=off` (any value other than
-  `on` or `off` is refused, and the refusal is the status); `CEDAR_CACHE_DIRECTORY`
+  environment) for the whole process; `VERIN_CACHE=off` (any value other than
+  `on` or `off` is refused, and the refusal is the status); `VERIN_CACHE_DIRECTORY`
   replaces the platform folder. The environment's `off` wins over
   `use_cache(True)`, so a benchmark harness stays uncached whatever a notebook
-  says. `just test-python` and `just measure-python` run with `CEDAR_CACHE=off`;
+  says. `just test-python` and `just measure-python` run with `VERIN_CACHE=off`;
   Rust tests attach no cache unless they test it, in a temporary folder.
 - **Status:** `cache_status()` returns a `CacheStatus` (`state`: `"active"`,
   `"off"`, or `"unavailable"`; `directory`; `reason`; and this process's
@@ -146,7 +146,7 @@ Python's own handler still runs. Operator fast paths keep the GIL and see Ctrl-C
 The cache makes everyday persistence automatic: rerunning a notebook is
 instant. Explicit saving is for moving, sharing, and archiving work.
 
-- `ws.save(path)` saves the caller's Cedar variables by name (and plain
+- `ws.save(path)` saves the caller's Verin variables by name (and plain
   containers of them), found by inspecting the calling scope, and reports
   what it captured and skipped. `ws.save(path, label=value)` selects or
   renames.
@@ -165,8 +165,8 @@ instant. Explicit saving is for moving, sharing, and archiving work.
 
 **As built (2026-12-17; names marked proposed need approval):** the `WORK`
 format ([formats](formats.md)). `ws.save(path, *, include_cache=True, **labels)`
-and `save(...)` (the current workspace) find Cedar variables in the calling
-scope (names not starting with `_`; values that are Cedar expressions or
+and `save(...)` (the current workspace) find Verin variables in the calling
+scope (names not starting with `_`; values that are Verin expressions or
 lists, tuples, and dictionaries holding at least one, with ints, strings,
 booleans, and `None` beside them) and return a `SaveReport` (proposed) with
 `captured`, `skipped` (name: reason, such as "contains a float" or "belongs to

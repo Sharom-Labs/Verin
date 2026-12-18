@@ -10,7 +10,7 @@
 //! answer, where every factor is nonzero, comes first. The cases never overlap and
 //! cover every parameter value.
 
-use cedar_kernel::{BuiltinFunction, Ctx, Error, Expr, NodeView, Value};
+use verin_kernel::{BuiltinFunction, Ctx, Error, Expr, NodeView, Value};
 
 use crate::build::{self, builtin_arguments};
 use crate::operation::{DEEPEST_CASE, Solver};
@@ -169,7 +169,7 @@ fn irreducible_factors(ctx: &Ctx<'_>, p: Expr) -> Result<Vec<Expr>, Error> {
             Some(&[base, exponent]) if matches!(ctx.view(exponent)?, NodeView::Integer(_)) => base,
             _ => part,
         };
-        if !cedar_rewriting::free_symbols(ctx, base)?.is_empty() && !result.contains(&base) {
+        if !verin_rewriting::free_symbols(ctx, base)?.is_empty() && !result.contains(&base) {
             result.push(base);
         }
     }
@@ -179,7 +179,7 @@ fn irreducible_factors(ctx: &Ctx<'_>, p: Expr) -> Result<Vec<Expr>, Error> {
 /// `f = 0` solved for a parameter symbol in which `f` is linear with a
 /// rational coefficient: `(parameter, value)`.
 fn solve_linear(ctx: &Ctx<'_>, f: Expr) -> Result<Option<(Expr, Expr)>, Error> {
-    for symbol in cedar_rewriting::free_symbols(ctx, f)? {
+    for symbol in verin_rewriting::free_symbols(ctx, f)? {
         let Some(p) = polynomial::read(ctx, f, &[symbol])? else {
             continue;
         };

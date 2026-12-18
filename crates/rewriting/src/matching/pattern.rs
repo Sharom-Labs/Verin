@@ -1,6 +1,6 @@
 //! Patterns compiled for matching.
 
-use cedar_kernel::{
+use verin_kernel::{
     Commutativity, Ctx, Error, ErrorKind, Expr, FactBits, FunctionId, NodeView, StandardDomain,
 };
 

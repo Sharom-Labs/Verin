@@ -3,8 +3,8 @@
 
 use super::berlekamp;
 use crate::{IntegerPolynomial, ModularPolynomial, PolynomialError};
-use cedar_execution::Run;
-use cedar_number_theory::{Modulus, is_prime_u64};
+use verin_execution::Run;
+use verin_number_theory::{Modulus, is_prime_u64};
 
 pub(super) struct Reduction {
     pub factors: Vec<ModularPolynomial>,

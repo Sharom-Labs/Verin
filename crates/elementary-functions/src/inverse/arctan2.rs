@@ -5,8 +5,8 @@
 
 use std::cmp::Ordering;
 
-use cedar_arithmetic::{Integer, Rational};
-use cedar_kernel::{Construction, Error, Expr, FactBits, RuleOutcome};
+use verin_arithmetic::{Integer, Rational};
+use verin_kernel::{Construction, Error, Expr, FactBits, RuleOutcome};
 
 use crate::angles::leaf;
 use crate::constants::pi;
@@ -38,7 +38,7 @@ pub(crate) fn construct(construction: &mut Construction<'_, '_>) -> Result<RuleO
     // arctan(y/x). Without y real the rewrite would be defined where the
     // input is not.
     if real(&x_facts) && x_facts.bits.contains(FactBits::POSITIVE) && real(&y_facts) {
-        construction.cite("Cedar.Rules.arctan2RightHalf");
+        construction.cite("Verin.Rules.arctan2RightHalf");
         let ratio = ctx.multiply(y, ctx.power(x, ctx.integer(Integer::from_i64(-1))?)?)?;
         return Ok(RuleOutcome::Replace(Named::Arctan.call(ctx, &[ratio])?));
     }
@@ -56,10 +56,10 @@ fn exact(
         let half = Rational::new(Integer::ONE, Integer::from_i64(2), ctx.run())?;
         let right = ctx.multiply(leaf(ctx, &half)?, pi(ctx)?)?;
         return Ok(if b.signum() > 0 {
-            construction.cite("Cedar.Rules.arctan2Up");
+            construction.cite("Verin.Rules.arctan2Up");
             right
         } else {
-            construction.cite("Cedar.Rules.arctan2Down");
+            construction.cite("Verin.Rules.arctan2Down");
             negate(ctx, right)?
         });
     }
@@ -67,15 +67,15 @@ fn exact(
     let angle = Named::Arctan.call(ctx, &[leaf(ctx, &ratio)?])?;
     match (a.signum().cmp(&0), b.signum() >= 0) {
         (Ordering::Greater, _) => {
-            construction.cite("Cedar.Rules.arctan2RightHalf");
+            construction.cite("Verin.Rules.arctan2RightHalf");
             Ok(angle)
         }
         (_, true) => {
-            construction.cite("Cedar.Rules.arctan2UpperLeft");
+            construction.cite("Verin.Rules.arctan2UpperLeft");
             ctx.add(angle, pi(ctx)?)
         }
         (_, false) => {
-            construction.cite("Cedar.Rules.arctan2LowerLeft");
+            construction.cite("Verin.Rules.arctan2LowerLeft");
             ctx.add(angle, negate(ctx, pi(ctx)?)?)
         }
     }

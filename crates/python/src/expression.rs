@@ -1,12 +1,12 @@
 //! The `Expression` class: a 64-bit handle and its workspace, plus the
 //! fixed native fast paths (operators, comparisons, hashing, printing).
-//! Generated methods are copied onto it by `cedar/__init__.py`; the
+//! Generated methods are copied onto it by `verin/__init__.py`; the
 //! subclasses are in [`crate::classes`].
 
 use std::sync::Arc;
 use std::sync::atomic::{AtomicU64, Ordering};
 
-use cedar::{
+use verin::{
     BuiltinFunction, Ctx, Error, ErrorKind, Expr, Integer, NodeKind, PrintingOperations,
     ToTextForm, ToTextOptions, Workspace,
 };
@@ -19,7 +19,7 @@ use crate::{engine, errors};
 
 /// Every mathematical object. Values are immutable and interned, so `==`
 /// is structural and cheap. Each keeps its workspace alive.
-#[pyclass(module = "cedar", name = "Expression", subclass, frozen)]
+#[pyclass(module = "verin", name = "Expression", subclass, frozen)]
 pub(crate) struct Expression {
     pub(crate) handle: Expr,
     pub(crate) workspace: Arc<Workspace>,

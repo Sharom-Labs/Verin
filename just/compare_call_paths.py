@@ -11,8 +11,8 @@ def measure(stmt, names):
         a = ins(); exec(code, names); s.append((ins() - a) / CALLS)
     return statistics.median(s)
 lib = sys.argv[1]
-if lib == "cedar":
-    from cedar import Symbol
+if lib == "verin":
+    from verin import Symbol
 else:
     from symrs import Symbol
 x, y = Symbol("x"), Symbol("y"); s = x + y; big = (x + 1)**2 * (y + 2) + x*y/3

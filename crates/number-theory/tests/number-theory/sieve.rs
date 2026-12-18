@@ -1,6 +1,6 @@
 //! The sieve of Eratosthenes.
 
-use cedar_number_theory::{is_prime_u64, primes_up_to};
+use verin_number_theory::{is_prime_u64, primes_up_to};
 
 use crate::support::{expired_run, run};
 

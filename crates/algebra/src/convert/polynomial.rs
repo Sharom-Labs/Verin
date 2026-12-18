@@ -5,8 +5,8 @@
 
 use std::rc::Rc;
 
-use cedar_kernel::{BuiltinFunction, Ctx, Error, Expr, IdMap, Integer, NodeView, Rational};
-use cedar_polynomials::{
+use verin_kernel::{BuiltinFunction, Ctx, Error, Expr, IdMap, Integer, NodeView, Rational};
+use verin_polynomials::{
     Monomial, MonomialOrder, MultivariateIntegerPolynomial as IntegerPolynomial,
     MultivariateRationalPolynomial as Polynomial,
 };

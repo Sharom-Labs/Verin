@@ -1,7 +1,7 @@
 use crate::buffer::Buffer;
 use crate::{INLINE_KEYS, KEY_START, exact, facts, finish, guards, has_duplicate, mix_key};
-use cedar_arithmetic::{Integer, Rational};
-use cedar_kernel::{
+use verin_arithmetic::{Integer, Rational};
+use verin_kernel::{
     BuiltinFunction, Construction, Ctx, Error, Expr, FactBits, NodeKind, NodeView, RuleOutcome,
 };
 use std::cmp::Ordering;
@@ -202,7 +202,7 @@ pub(crate) fn collect_all(construction: &mut Construction<'_, '_>) -> Result<Rul
         }
     }
     if result.is_empty() {
-        construction.cite("Cedar.Rules.emptySum");
+        construction.cite("Verin.Rules.emptySum");
         return Ok(RuleOutcome::Replace(ctx.integer(Integer::ZERO)?));
     }
     finish(result.as_slice(), changed)
@@ -249,12 +249,12 @@ fn collect(
         return Ok(Collected::Kept);
     }
     if !factors.is_empty() {
-        construction.cite("Cedar.Rules.collectTerms");
-        construction.cite("Cedar.Rules.implicitCoefficient");
+        construction.cite("Verin.Rules.collectTerms");
+        construction.cite("Verin.Rules.implicitCoefficient");
     }
-    construction.cite("Cedar.Rules.rationalAdd");
+    construction.cite("Verin.Rules.rationalAdd");
     if sum.numerator().is_zero() {
-        construction.cite("Cedar.Rules.eraseTerms");
+        construction.cite("Verin.Rules.eraseTerms");
         return Ok(Collected::Into(None));
     }
     factors.push(exact::leaf(ctx, sum)?);
@@ -409,7 +409,7 @@ fn add_to_settled(
     removed.sort_unstable();
     let count = arguments.len() - removed.len() + collected.as_slice().len();
     if count == 0 {
-        construction.cite("Cedar.Rules.emptySum");
+        construction.cite("Verin.Rules.emptySum");
         return Ok(RuleOutcome::Replace(ctx.integer(Integer::ZERO)?));
     }
     let mut result = Vec::with_capacity(count);

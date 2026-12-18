@@ -4,9 +4,9 @@
 //! Chinese remainder theorem, confirmed by exact division. The confirming
 //! divisions give the cofactors, so the result multiplies back.
 
-use cedar_arithmetic::Integer;
-use cedar_execution::Run;
-use cedar_number_theory::{Modulus, remainder_u64};
+use verin_arithmetic::Integer;
+use verin_execution::Run;
+use verin_number_theory::{Modulus, remainder_u64};
 
 use super::IntegerPolynomial;
 use crate::primes::{FIRST_PRIME_CANDIDATE, previous_prime};

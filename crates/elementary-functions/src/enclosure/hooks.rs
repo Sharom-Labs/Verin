@@ -6,9 +6,9 @@
 //! `2^(2^20)` either way) is refused as undecidable rather than spelled out
 //! in millions of bits.
 
-use cedar_arithmetic::{ArithmeticError, Ball};
-use cedar_execution::Run;
-use cedar_kernel::{Ctx, Error, Value};
+use verin_arithmetic::{ArithmeticError, Ball};
+use verin_execution::Run;
+use verin_kernel::{Ctx, Error, Value};
 
 use super::balls::top;
 use super::complex::Complex;

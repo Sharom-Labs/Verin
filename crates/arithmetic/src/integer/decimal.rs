@@ -7,7 +7,7 @@
 //! large constant factor (both remain quadratic until division is
 //! subquadratic).
 
-use cedar_execution::{Interrupt, Run};
+use verin_execution::{Interrupt, Run};
 
 use super::{Integer, Representation};
 use crate::magnitude;

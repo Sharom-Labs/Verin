@@ -30,7 +30,7 @@ pub(super) fn claim(ctx: &Ctx<'_>, p: &[Expr]) -> Result<LeanClaim, Error> {
         q(&f.coefficient(0)),
     );
     let irr = if quadratic {
-        "exact Cedar.Replay.quadraticIrreducible _ _ _ (by norm_num) (by rw [Rat.isSquare_iff]; decide +kernel)"
+        "exact Verin.Replay.quadraticIrreducible _ _ _ (by norm_num) (by rw [Rat.isSquare_iff]; decide +kernel)"
     } else {
         "apply Polynomial.irreducible_of_degree_eq_one; compute_degree!"
     };
@@ -50,7 +50,7 @@ pub(super) fn claim(ctx: &Ctx<'_>, p: &[Expr]) -> Result<LeanClaim, Error> {
                 "Polynomial.aeval {z} {f} = 0 ∧ {f} * Polynomial.C {f}.leadingCoeff⁻¹ = minpoly ℚ {z}"
             ),
             format!(
-                "exact Cedar.Rules.minimalPolynomialCertificate (box := {{{z}}}) (Set.mem_singleton _) fact1 fact2 (by simpa using fact3) fact0"
+                "exact Verin.Rules.minimalPolynomialCertificate (box := {{{z}}}) (Set.mem_singleton _) fact1 fact2 (by simpa using fact3) fact0"
             ),
         ),
     ];
@@ -86,8 +86,8 @@ pub(super) fn claim(ctx: &Ctx<'_>, p: &[Expr]) -> Result<LeanClaim, Error> {
             facts.push((
                 format!("{z} = {w}"),
                 format!(
-                    "apply Cedar.Rules.toRootCertificate fact6 fact7 fact4.1 fact5
-apply Cedar.Replay.quadraticUnique {a} {b} {c} _ {z} fact6 fact4.1
+                    "apply Verin.Rules.toRootCertificate fact6 fact7 fact4.1 fact5
+apply Verin.Replay.quadraticUnique {a} {b} {c} _ {z} fact6 fact4.1
 rintro y ⟨l,r,d,u⟩ h
 have hz := fact6
 simp only [Set.mem_setOf_eq] at hz
@@ -98,7 +98,7 @@ linarith"
                 ),
             ));
         } else {
-            facts.push((format!("{z} = {w}"),format!("refine Cedar.Rules.toRootCertificate (box := {{{z}}}) (Set.mem_singleton _) ?_ fact4.1 fact5 ?_
+            facts.push((format!("{z} = {w}"),format!("refine Verin.Rules.toRootCertificate (box := {{{z}}}) (Set.mem_singleton _) ?_ fact4.1 fact5 ?_
 · simp only [Set.mem_singleton_iff] <;> {EVAL}
 · exact ⟨_, ⟨Set.mem_singleton _,fact4.1⟩, fun _ h => Set.mem_singleton_iff.mp h.1⟩")));
         }
@@ -180,7 +180,7 @@ fn normalization(
     let powers = crate::lean::statement::POWERS;
     let coefficient_lemmas = "Polynomial.coeff_add, Polynomial.coeff_C_mul, Polynomial.coeff_X_pow, Polynomial.coeff_C, Polynomial.coeff_X";
     let mut primitive =
-        String::from("intro cedar_d cedar_divides\nobtain ⟨cedar_q, cedar_h⟩ := cedar_divides\n");
+        String::from("intro verin_d verin_divides\nobtain ⟨verin_q, verin_h⟩ := verin_divides\n");
     let mut combination = vec![];
     let mut cofactor = vec![];
     for (i, (&c, &u)) in coefficients.iter().zip(&bezout).enumerate() {
@@ -188,17 +188,17 @@ fn normalization(
             continue;
         }
         primitive.push_str(&format!(
-            "have cedar_c{i} : ({c} : ℤ) = cedar_d * cedar_q.coeff {i} := by
-  have cedar_at := congrArg (fun p : Polynomial ℤ => p.coeff {i}) cedar_h
-  simp [{coefficient_lemmas}] at cedar_at
+            "have verin_c{i} : ({c} : ℤ) = verin_d * verin_q.coeff {i} := by
+  have verin_at := congrArg (fun p : Polynomial ℤ => p.coeff {i}) verin_h
+  simp [{coefficient_lemmas}] at verin_at
   linarith
 "
         ));
-        combination.push(format!("({}) * cedar_c{i}", -u));
-        cofactor.push(format!("({u}) * cedar_q.coeff {i}"));
+        combination.push(format!("({}) * verin_c{i}", -u));
+        cofactor.push(format!("({u}) * verin_q.coeff {i}"));
     }
     primitive.push_str(&format!(
-        "exact IsUnit.of_mul_eq_one (a := cedar_d) ({}) (by linear_combination {})",
+        "exact IsUnit.of_mul_eq_one (a := verin_d) ({}) (by linear_combination {})",
         cofactor.join(" + "),
         combination.join(" + ")
     ));

@@ -7,8 +7,8 @@ use crate::checkers::polynomial::groebner::{
     GROEBNER_BASIS, POLYNOMIAL_REDUCTION, Reader,
     terms::{Order, Terms, coprime, divides, s_polynomial},
 };
-use cedar_kernel::{Certificate, Ctx, Error, Expr, NodeView, Rational};
-use cedar_lean::LeanClaim;
+use verin_kernel::{Certificate, Ctx, Error, Expr, NodeView, Rational};
+use verin_lean::LeanClaim;
 use std::fmt::Write;
 
 fn exponent(d: &[u32]) -> String {
@@ -37,7 +37,7 @@ fn index(a: &[u32], b: &[u32]) -> usize {
 const NUM: &str = "norm_num [Finsupp.single_apply, Finsupp.sup_apply, Finsupp.tsub_apply]";
 fn less(o: Order, a: &[u32], b: &[u32]) -> String {
     let lex = format!(
-        "exact Cedar.Replay.lexLt {} (by intro j; fin_cases j <;> {NUM}) (by {NUM})",
+        "exact Verin.Replay.lexLt {} (by intro j; fin_cases j <;> {NUM}) (by {NUM})",
         index(a, b)
     );
     match o {
@@ -63,19 +63,19 @@ fn less(o: Order, a: &[u32], b: &[u32]) -> String {
                 })
                 .unwrap_or(0);
             let simp =
-                "norm_num [Cedar.Replay.prefixSum, Finset.sum_range_succ, Finsupp.single_apply]";
+                "norm_num [Verin.Replay.prefixSum, Finset.sum_range_succ, Finsupp.single_apply]";
             format!(
-                "exact Cedar.Replay.grevLt {k} (by intro j; fin_cases j <;> {simp}) (by {simp})"
+                "exact Verin.Replay.grevLt {k} (by intro j; fin_cases j <;> {simp}) (by {simp})"
             )
         }
     }
 }
 fn head(o: Order, p: &Terms) -> String {
-    let mut proof = "(Cedar.Replay.single _ _ (by norm_num))".to_string();
+    let mut proof = "(Verin.Replay.single _ _ (by norm_num))".to_string();
     for w in p.list.windows(2).rev() {
         let lt = less(o, &w[1].0, &w[0].0);
         proof = format!(
-            "(Cedar.Replay.cons (e := {}) (b := {}) (by norm_num) {proof} (by {lt}))",
+            "(Verin.Replay.cons (e := {}) (b := {}) (by norm_num) {proof} (by {lt}))",
             exponent(&w[1].0),
             rat(&w[1].1.real)
         );
@@ -90,13 +90,13 @@ fn avoid(p: &Terms, d: &[u32]) -> Result<String, Error> {
             .zip(e)
             .position(|(a, b)| a > b)
             .ok_or_else(|| unsupported("a reducible term"))?;
-        let a = format!("(Cedar.Replay.avoidSingle {i} (by {NUM}))");
+        let a = format!("(Verin.Replay.avoidSingle {i} (by {NUM}))");
         tail = Some(match tail {
             None => a,
-            Some(t) => format!("(Cedar.Replay.avoidAdd {a} {t})"),
+            Some(t) => format!("(Verin.Replay.avoidAdd {a} {t})"),
         });
     }
-    Ok(tail.unwrap_or_else(|| "(by simp [Cedar.Replay.Avoid,r])".into()))
+    Ok(tail.unwrap_or_else(|| "(by simp [Verin.Replay.Avoid,r])".into()))
 }
 fn nested(items: Vec<String>) -> String {
     items
@@ -113,8 +113,8 @@ fn all(name: &str, items: Vec<String>) -> String {
 fn combo(q: &[Terms], prefix: &str) -> String {
     q.iter()
         .enumerate()
-        .map(|(i, t)| format!("(Cedar.Replay.oneTerm {} mem{prefix}{i})", poly(t)))
-        .reduce(|a, b| format!("(Cedar.Replay.plus {a} {b})"))
+        .map(|(i, t)| format!("(Verin.Replay.oneTerm {} mem{prefix}{i})", poly(t)))
+        .reduce(|a, b| format!("(Verin.Replay.plus {a} {b})"))
         .unwrap()
 }
 const RING: &str = "simp only [MvPolynomial.monomial_add_single, MvPolynomial.monomial_zero']; apply MvPolynomial.funext; intro v; simp only [map_add, map_mul, map_sub, map_pow, map_zero, map_one, MvPolynomial.eval_C, MvPolynomial.eval_X] <;> ring1";
@@ -148,16 +148,16 @@ impl Script<'_, '_> {
         }
         for (j, (p, i, s)) in steps.iter().enumerate().rev() {
             let next = if j + 1 == steps.len() {
-                "Cedar.Theory.Groebner.ReducesToZero.done".into()
+                "Verin.Theory.Groebner.ReducesToZero.done".into()
             } else {
                 format!("{label}{}", j + 1)
             };
             let (d, a) = &p.list[0];
             writeln!(
                 self.proof,
-                "  have {label}{j} : Cedar.Theory.Groebner.ReducesToZero m G {} := by
-    have hp : Cedar.Replay.Head m {} {} {} := {}
-    exact Cedar.Replay.step (s := {}) hp hg{i} memg{i}
+                "  have {label}{j} : Verin.Theory.Groebner.ReducesToZero m G {} := by
+    have hp : Verin.Replay.Head m {} {} {} := {}
+    exact Verin.Replay.step (s := {}) hp hg{i} memg{i}
       (by rw [Finsupp.le_def]; intro k; fin_cases k <;> {NUM})
       (by ext k; fin_cases k <;> {NUM})
       (by dsimp only [g{i}]; {RING}) {next}",
@@ -173,7 +173,7 @@ impl Script<'_, '_> {
         if steps.is_empty() {
             writeln!(
                 self.proof,
-                "  have {label}0 : Cedar.Theory.Groebner.ReducesToZero m G 0 := .done"
+                "  have {label}0 : Verin.Theory.Groebner.ReducesToZero m G 0 := .done"
             )
             .unwrap();
         }
@@ -212,8 +212,8 @@ impl Script<'_, '_> {
                         e.iter().zip(d).map(|(x, y)| y.saturating_sub(*x)).collect();
                     let label = format!("pair{i}_{j}_");
                     self.trace(&label, s.clone())?;
-                    writeln!(self.proof,"  have {label}eq : Cedar.Theory.Groebner.sPolynomial m g{i} g{j} = {} := by
-    rw [Cedar.Replay.pair (s := {}) (t := {}) hg{i} hg{j} (by ext k; fin_cases k <;> {NUM}) (by ext k; fin_cases k <;> {NUM})]
+                    writeln!(self.proof,"  have {label}eq : Verin.Theory.Groebner.sPolynomial m g{i} g{j} = {} := by
+    rw [Verin.Replay.pair (s := {}) (t := {}) hg{i} hg{j} (by ext k; fin_cases k <;> {NUM}) (by ext k; fin_cases k <;> {NUM})]
     dsimp only [g{i},g{j}]; {RING}
   rw [← {label}eq] at {label}0",poly(&s),exponent(&left),exponent(&right)).unwrap();
                 }
@@ -224,7 +224,7 @@ impl Script<'_, '_> {
             reduced.push(nested(red));
             writeln!(
                 self.proof,
-                "  have co{i} : Cedar.Replay.Combo F g{i} := by
+                "  have co{i} : Verin.Replay.Combo F g{i} := by
     have t := {}
     convert t using 1
     dsimp only [{}]; {RING}",
@@ -238,9 +238,9 @@ impl Script<'_, '_> {
         };
         writeln!(
             self.proof,
-            "  have basis : Cedar.Rules.CheckedBasis m F G := by
+            "  have basis : Verin.Rules.CheckedBasis m F G := by
     refine ⟨{}, ?_, {}, {}, {}⟩
-    unfold Cedar.Theory.Groebner.Reduced
+    unfold Verin.Theory.Groebner.Reduced
     simp only [Finset.mem_coe]
     exact {}",
             all("G", seq("hg", ".nz", n)),
@@ -321,7 +321,7 @@ pub(super) fn claim(ctx: &Ctx<'_>, c: &Certificate) -> Result<LeanClaim, Error> 
     let m = match order {
         Order::Lexicographic => "MonomialOrder.lex",
         Order::GradedLexicographic => "MonomialOrder.degLex",
-        Order::GradedReverseLexicographic => "Cedar.Replay.grevlex",
+        Order::GradedReverseLexicographic => "Verin.Replay.grevlex",
     };
     let ty = format!("MvPolynomial (Fin {n}) ℚ");
     let mut defs = vec![(
@@ -364,7 +364,7 @@ pub(super) fn claim(ctx: &Ctx<'_>, c: &Certificate) -> Result<LeanClaim, Error> 
         let (d, q) = &p.list[0];
         writeln!(
             sc.proof,
-            "  have hg{i} : Cedar.Replay.Head m g{i} {} {} := {}",
+            "  have hg{i} : Verin.Replay.Head m g{i} {} {} := {}",
             exponent(d),
             rat(&q.real),
             head(order, p)
@@ -439,7 +439,7 @@ pub(super) fn claim(ctx: &Ctx<'_>, c: &Certificate) -> Result<LeanClaim, Error> 
   have back : p = r + ∑ g ∈ G, q g * g := by
     rw [← hq]; dsimp only [p,r,{}]; {RING}
   have normal : {normal} := by
-    have h : ∀ g ∈ G, Cedar.Replay.Avoid (m.degree g) r := {}
+    have h : ∀ g ∈ G, Verin.Replay.Avoid (m.degree g) r := {}
     exact fun a ha g hg => h g hg a ha",
             combo(&q, "g"),
             sc.unfold,
@@ -448,12 +448,12 @@ pub(super) fn claim(ctx: &Ctx<'_>, c: &Certificate) -> Result<LeanClaim, Error> 
         .unwrap();
         if rows.is_some() {
             statement.push_str("    (p ∈ Ideal.span (F : Set _) ↔ r = 0) ∧ ");
-            sc.proof.push_str("  have iff_mem := Cedar.Rules.idealMembershipCertificate m basis p r q back normal\n");
+            sc.proof.push_str("  have iff_mem := Verin.Rules.idealMembershipCertificate m basis p r q back normal\n");
             if let Some((d, a)) = r.leading() {
                 statement.push_str("p ∉ Ideal.span (F : Set _)");
                 writeln!(
                     sc.proof,
-                    "  have hr : Cedar.Replay.Head m r {} {} := {}
+                    "  have hr : Verin.Replay.Head m r {} {} := {}
   exact ⟨iff_mem,fun h => hr.nz (iff_mem.mp h)⟩",
                     exponent(d),
                     rat(&a.real),
@@ -475,10 +475,10 @@ pub(super) fn claim(ctx: &Ctx<'_>, c: &Certificate) -> Result<LeanClaim, Error> 
     } else {
         statement.push_str(
             "    Ideal.span (F : Set _) = Ideal.span (G : Set _) ∧
-    Cedar.Theory.Groebner.IsGroebnerBasis m (G : Set _) (Ideal.span (F : Set _)) ∧
-    Cedar.Theory.Groebner.Reduced m (G : Set _) ∧ (∀ g ∈ G, g ≠ 0)",
+    Verin.Theory.Groebner.IsGroebnerBasis m (G : Set _) (Ideal.span (F : Set _)) ∧
+    Verin.Theory.Groebner.Reduced m (G : Set _) ∧ (∀ g ∈ G, g ≠ 0)",
         );
-        sc.proof.push_str("  have h := Cedar.Rules.groebnerBasisCertificate m basis\n  exact ⟨h.1,h.2.1,basis.reduced,basis.nonzero⟩\n");
+        sc.proof.push_str("  have h := Verin.Rules.groebnerBasisCertificate m basis\n  exact ⟨h.1,h.2.1,basis.reduced,basis.nonzero⟩\n");
     }
     if !checks.is_empty() {
         statement = format!("{} ∧ ({statement})", presentation.join(" ∧ "));
@@ -499,7 +499,7 @@ pub(super) fn claim(ctx: &Ctx<'_>, c: &Certificate) -> Result<LeanClaim, Error> 
     let statement = format!(":\n    {statement}");
     proof.push_str(&sc.proof);
     Ok(LeanClaim {
-        imports: vec!["Cedar.Replay.Basis".into()],
+        imports: vec!["Verin.Replay.Basis".into()],
         statement,
         proof,
     })
@@ -543,12 +543,12 @@ pub(super) fn cofactors(
     let proof = format!(
         "  have l : {x} = {g} * {left} := by {RING}
   have r : {y} = {g} * {right} := by {RING}
-  have u : Cedar.Replay.Head MonomialOrder.lex {left} {} {} := {}
-  have v : Cedar.Replay.Head MonomialOrder.lex {right} {} {} := {}
-  have prime := Cedar.Replay.relativelyPrime u v (by intro i; fin_cases i <;> {NUM})
+  have u : Verin.Replay.Head MonomialOrder.lex {left} {} {} := {}
+  have v : Verin.Replay.Head MonomialOrder.lex {right} {} {} := {}
+  have prime := Verin.Replay.relativelyPrime u v (by intro i; fin_cases i <;> {NUM})
   refine ⟨⟨_, l⟩, ⟨_, r⟩, ?_⟩
   rw [l,r]
-  exact Cedar.Replay.greatest prime {g}\n",
+  exact Verin.Replay.greatest prime {g}\n",
         exponent(d),
         rat(&a.real),
         head(order, u),
@@ -557,7 +557,7 @@ pub(super) fn cofactors(
         head(order, v)
     );
     Ok(LeanClaim {
-        imports: vec!["Cedar.Replay.Basis".into()],
+        imports: vec!["Verin.Replay.Basis".into()],
         statement: format!(":\n    {g} ∣ {x} ∧ {g} ∣ {y} ∧ ∀ k, k ∣ {x} → k ∣ {y} → k ∣ {g}"),
         proof,
     })

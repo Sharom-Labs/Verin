@@ -2,8 +2,8 @@
 
 use std::cmp::Ordering;
 
-use cedar_arithmetic::Integer;
-use cedar_execution::Run;
+use verin_arithmetic::Integer;
+use verin_execution::Run;
 
 use super::MultivariateIntegerPolynomial;
 use crate::{Monomial, MonomialOrder, PolynomialError};

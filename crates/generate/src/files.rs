@@ -46,10 +46,10 @@ pub const GENERATED_DIRECTORIES: &[&str] = &[
     "crates/python/src/generated",
     "crates/session/src/generated",
     "crates/c/tests/session/generated",
-    "crates/python/python/cedar/_operations",
+    "crates/python/python/verin/_operations",
     "crates/c/src/generated",
     "crates/c/include",
-    "crates/c/include/cedar",
+    "crates/c/include/verin",
 ];
 
 /// Brings the files under `root` in line with `files`, rewriting only

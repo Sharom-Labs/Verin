@@ -11,7 +11,7 @@
 //! Strings are a byte length then UTF-8. Writing the same certificate
 //! always gives the same bytes.
 
-use cedar_kernel::{Certificate, Ctx, Error, RuleTheorem};
+use verin_kernel::{Certificate, Ctx, Error, RuleTheorem};
 
 use super::expressions::{ExpressionReader, ExpressionWriter, list};
 use super::primitives::{Decoder, Encoder};

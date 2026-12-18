@@ -1,8 +1,8 @@
 //! Polynomials between expressions and `IntegerPolynomial`: the anonymous
 //! function `#1 ↦ p(#1)` of a root node, and user polynomials in a symbol.
 
-use cedar_kernel::{BuiltinFunction, Ctx, Error, Expr, Integer, NodeView, Rational, Value};
-use cedar_polynomials::IntegerPolynomial;
+use verin_kernel::{BuiltinFunction, Ctx, Error, Expr, Integer, NodeView, Rational, Value};
+use verin_polynomials::IntegerPolynomial;
 
 use crate::invalid;
 

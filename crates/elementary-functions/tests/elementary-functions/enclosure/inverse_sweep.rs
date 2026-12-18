@@ -5,7 +5,7 @@
 //! the principal range, a box holds the values at its corners, and a point
 //! on a cut agrees with the limit from its stated side only.
 
-use cedar_arithmetic::{Ball, Dyadic, Integer};
+use verin_arithmetic::{Ball, Dyadic, Integer};
 
 use super::boxes::*;
 use crate::*;
@@ -54,7 +54,7 @@ impl Random {
     }
 }
 
-fn product(a: &Region, b: &Region, run: &cedar_execution::Run) -> Region {
+fn product(a: &Region, b: &Region, run: &verin_execution::Run) -> Region {
     let w = PRECISION_BITS + 32;
     let times = |x: &Ball, y: &Ball| x.multiply(y, w, run).unwrap();
     Region {
@@ -95,7 +95,7 @@ fn at_most(ball: &Ball, limit: f64) -> bool {
     let bound = Ball::from_rational(
         &decimal(&format!("{limit:.12}")),
         64,
-        &cedar_execution::Run::unlimited(),
+        &verin_execution::Run::unlimited(),
     )
     .unwrap();
     !matches!(ball.compare(&bound), Some(std::cmp::Ordering::Greater))

@@ -1,7 +1,7 @@
 //! Factoring the Rothstein–Trager resultant over the coefficient field.
 
-use cedar_kernel::{Error, Integer, Rational};
-use cedar_polynomials::{
+use verin_kernel::{Error, Integer, Rational};
+use verin_polynomials::{
     Monomial, MonomialOrder, MultivariateIntegerPolynomial, RationalPolynomial,
 };
 

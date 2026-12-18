@@ -1,6 +1,6 @@
 use std::fmt;
 
-use cedar_execution::Interrupt;
+use verin_execution::Interrupt;
 
 /// Why a number-theory operation gave no result.
 #[derive(Clone, Debug, PartialEq, Eq)]

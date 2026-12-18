@@ -133,7 +133,7 @@ count `deg p − deg gcd(p, p′)`. Fewer members than that count refute the cla
 
 | Result of checking | Evidence |
 |---|---|
-| Defined, distinct roots and proved complete count | `CedarProved` |
+| Defined, distinct roots and proved complete count | `VerinProved` |
 | Members only: exact residual, checked case cofactors, or samples | At most `NumericallyChecked` (completeness unchecked) |
 | Unreadable part or empty answer without a count | `Unsupported` |
 | Witnessed undefined or nonzero residual under the case | `ClaimRefuted` |
@@ -158,7 +158,7 @@ answers when it proves completeness, not merely substitution.
 SymPy's `benchmarks/solve.py` solve classes, unblocked (24 workloads in
 `benchmarks/workloads/sympy-benchmarks-solving.json`). `linsolve` is `method="gauss"`.
 Expected results are stored, never recomputed by SymPy.
-Cedar also gives the `y = 0` case of `TimeRationalSystemSymbol`, which SymPy drops.
+Verin also gives the `y = 0` case of `TimeRationalSystemSymbol`, which SymPy drops.
 Not unblocked: `TimeSolveLinSys189x49` (a ring-level API), `TimeSparseSystem`'s matrix
 forms (`linear_eq_to_matrix`, `linsolve` of a matrix), and the solver test-suite and
 Stack Overflow items (inequalities, radicals, Lambert W, and more).
