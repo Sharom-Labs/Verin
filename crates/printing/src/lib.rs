@@ -22,7 +22,10 @@ use verin_kernel::{Ctx, Error, ErrorKind, Expr, RegistrationError, RegistryBuild
 
 pub use form::Form;
 
-/// Registers the `to_text` operation.
+/// The operation names installed by [`register`].
+pub const OPERATIONS: &[&str] = &["to_text", "to_python"];
+
+/// Registers the text and executable Python printers.
 pub fn register(builder: &mut RegistryBuilder) -> Result<(), RegistrationError> {
     builder.operation("to_text", to_text_operation)?;
     builder.operation("to_python", to_python_operation)

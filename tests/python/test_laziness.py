@@ -62,9 +62,6 @@ def test_deferred_operations_are_observationally_equivalent(tmp_path, operation,
             args = (polynomial, x - n) if operation == "gcd" else (polynomial, x - n, x)
         else:
             call = getattr(obj, operation)
-        if operation == "replace_matching":
-            args = ([x],)
-
         lazy = call.lazy(*args, **kwargs)
         result_class = (
             Matrix if operation in {"inverse", "matrix_power", "adjugate", "cofactor_matrix",

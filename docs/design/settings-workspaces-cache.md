@@ -25,7 +25,6 @@ pending values raise `StaleExpression`. Restart is nonblocking and refuses
 while an engine call in the workspace is active. Other workspaces are not
 changed.
 
-
 ## Limits
 
 - `memory_limit` limits the whole process’s current resident memory (Linux and macOS), sampled at the points where
