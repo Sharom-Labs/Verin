@@ -97,8 +97,6 @@ pub(crate) fn check(ctx: &Ctx<'_>, f: &Poly, p: u64, parts: &[Poly]) -> Result<b
         return Ok(false);
     }
     let m = modulus(f, field, run)?;
-    let a = Poly::constant(f.leading_coefficient());
-    let mut product = a.clone();
     for g in parts {
         let reduction = Mod::from_integer_polynomial(g, field);
         if !image::matches(g, &reduction, p, run)?
@@ -106,12 +104,8 @@ pub(crate) fn check(ctx: &Ctx<'_>, f: &Poly, p: u64, parts: &[Poly]) -> Result<b
         {
             return Ok(false);
         }
-        product = lifted::centered_product(&product, g, &m, run).map_err(internal)?;
     }
-    if product != *f {
-        return Ok(false);
-    }
-    lifted::excludes(f, &m, run, parts, &a, n / 2).map_err(internal)
+    lifted::accepts(f, parts, &m, n / 2, run).map_err(internal)
 }
 
 /// Check a quadratic using a square-root hint. Bound this untrusted

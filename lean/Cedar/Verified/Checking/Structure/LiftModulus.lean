@@ -102,7 +102,7 @@ theorem coefficient_norm_sound (xs : Aeneas.Std.Slice Integer) (fit : Fits valid
       subst n
       refine ⟨hn,?_⟩
       rw [en,prefixNorm,List.take_of_length_le len,dense_coefficient_norm]
-      simp [Nat.cast_list_sum,Function.comp_def,Int.natCast_natAbs]
+      simp [Nat.cast_list_sum,Function.comp_def]
   · rintro ⟨n,i⟩ ⟨next,j⟩ z step ih eq ⟨hn,en⟩
     unfold coefficient_norm_loop.body at step
     by_cases live : i < xs.len

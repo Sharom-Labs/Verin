@@ -80,3 +80,34 @@ pub(crate) fn excludes(
 ) -> Result<bool, PolynomialError> {
     super::traversal::excludes(&Exclusion { f, m, run }, parts, initial, half, 0)
 }
+/// Verify all the centered products with a single bounded-memory fold.
+pub(crate) fn matches_product(
+    f: &IntegerPolynomial,
+    initial: &IntegerPolynomial,
+    parts: &[IntegerPolynomial],
+    m: &Integer,
+    run: &Run,
+) -> Result<bool, PolynomialError> {
+    let mut product = initial.clone();
+    let mut i = 0;
+    while i < parts.len() {
+        product = centered_product(&product, &parts[i], m, run)?;
+        i += 1;
+    }
+    Ok(product == *f)
+}
+
+/// Replay the complete integer recombination layer after field checks.
+pub(crate) fn accepts(
+    f: &IntegerPolynomial,
+    parts: &[IntegerPolynomial],
+    m: &Integer,
+    half: usize,
+    run: &Run,
+) -> Result<bool, PolynomialError> {
+    let initial = IntegerPolynomial::constant(f.leading_coefficient());
+    if !matches_product(f, &initial, parts, m, run)? {
+        return Ok(false);
+    }
+    excludes(f, m, run, parts, &initial, half)
+}

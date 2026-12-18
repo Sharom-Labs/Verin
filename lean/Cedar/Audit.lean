@@ -251,6 +251,7 @@ import all Cedar.Verified.Checking.Structure.FrobeniusReplay
 import all Cedar.Verified.Checking.Structure.Hensel
 import all Cedar.Verified.Checking.Structure.IntegerImage
 import all Cedar.Verified.Checking.Structure.LiftModulus
+import all Cedar.Verified.Checking.Structure.LiftedProductReplay
 import all Cedar.Verified.Checking.Structure.LiftedReplay
 import all Cedar.Verified.Checking.Structure.LiftedTraversal
 import all Cedar.Verified.Checking.Structure.Mignotte
@@ -262,6 +263,7 @@ import all Cedar.Verified.Checking.Structure.Recombination
 import all Cedar.Verified.Checking.Structure.Sparse
 import all Cedar.Verified.Checking.Structure.Traversal
 import all Cedar.Verified.Checking.Structure.Zassenhaus
+import all Cedar.Verified.Checking.Structure.ZassenhausReplay
 import all Cedar.Verified.Checking.Translation
 import all Cedar.Verified.Checking.Truth
 import all Cedar.Verified.Checking.Units
