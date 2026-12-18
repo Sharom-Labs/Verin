@@ -37,8 +37,7 @@ and from Cedar's [evaluation and laziness](evaluation-and-laziness.md) and
   `1 - 1/x + 1/x² + O(1/x³, x → ∞)`. `side` must stay `"both"` there (the
   approach has one side); `at=complex_infinity` raises `InvalidArgument` (no
   direction). The stored node still writes the point as side code `±2` with
-  `a = 0`. The `taylor_coefficients` checker does not check expansions at
-  infinity yet (they are reported unsupported, not passed).
+  `a = 0`. The extracted checker uses the same reciprocal charts.
 
 ## The value
 
@@ -161,7 +160,7 @@ Claim kind and certificate kind `series_expansion`, payload
 `taylor_coefficients` (`crates/checking/src/checkers/derivatives/series.rs`).
 The checker binds the tuple to the payload, checks the local coordinate
 and that the stored order exceeds `up_to`, then compares against an
-independent sparse jet (`derivatives/series/{exact,jet}.rs`). A term is
+independent sparse jet (`core/jet.rs`, [Stage 6](checker-extraction.md#stage-6-as-built-series-and-limit-jets)). A term is
 indexed by a rational valuation, a natural log degree and a monomial in
 parameters. Parameters are fixed during the expansion. For example,
 `exp(a*x)/x` has a simple pole with coefficient 1 and constant term `a`;
@@ -173,14 +172,14 @@ never creates precision. The checker composes scalar Maclaurin polynomials
 by multiplication of jets, independently of the producer's differential
 recurrences. It computes **past** the remainder order: a term at that
 order is allowed only if its log degree fits the stated log weight.
-A positive real leading scalar allows principal splitting on positive
+The extracted path uses leading scalar one for principal splits on positive
 paths. On a punctured disk a nontrivial split also requires valuation one
 and a real polynomial witness, not just a finite prefix of real coefficients.
 
 | Claim | Level |
 |---|---|
-| Matching exact Taylor, Laurent, Puiseux or log jet, including polynomial parameters | `cedar_proved` |
-| Ordinary Taylor fallback with sampled parameters or enclosures | at most `numerically_checked` |
+| Extracted comparison of Taylor, Laurent, Puiseux or log jets, including one fixed polynomial parameter | `cedar_proved` |
+| Wider native symbolic agreement or ordinary Taylor fallback, including closed evaluations | at most `numerically_checked` |
 | Proven mismatch of a coefficient or log weight | `ClaimRefuted` |
 | Unresolved branch, symbolic denominator or insufficient precision without fallback | `unsupported` |
 

@@ -953,8 +953,8 @@ sampling for `simplify`, `assume`, `replace_matching`, claims and steps.
 The sampler still refutes incorrect results. The entire box pass is numerical,
 even if a guard selects a rational literal. Other closed point checks,
 including matrices, use extracted values and guards but have separate
-property logic. Finite limit comparisons in `limits/rational` and
-`limits/jets` use `Value`; finite jet centres use the evaluator. A jet pass
+property logic. Finite jet centres and Stage 6 targets use the evaluator;
+`limits/rational` also uses `Value` for its native comparison. A jet pass
 with enclosures cannot give exact evidence even at zero radius. The exact
 sine/cosine seed at zero has its own `sineCosineOk` theorem. This does **not**
 prove the leading-term methods, Taylor recurrence, matrix operations,
@@ -1161,6 +1161,121 @@ Both operations and their bound certificates use these checks. The
 `taylor_at_points` fallback (including higher orders, matrices, `log|u|`,
 and unsupported powers) can refute but cannot award `cedar_proved`.
 Jacobians remain separate. This does not change `lean_certified`.
+
+### Stage 6 as built: series and limit jets
+
+`core/jet.rs` is the extracted comparison, shared by `series_expansion`
+(`taylor_coefficients`) and `limit` (`limit_leading_terms`), including
+bound certificates. It does not call the producing engine. The Lean modules
+are in `lean/Cedar/Verified/Checking/Jet/` (namespace
+`Cedar.Verified.Checking.Jet`). These are partial correctness theorems about
+successful returns, not guarantees that all true statements pass.
+
+**The series statement.** Use `t=x-a` on a punctured complex disk, `x-a`
+or `a-x` positive on the right or left, and `1/x` or `-1/x` positive at
+`+∞` or `-∞`. Put `z=t^(1/d)` (principal), `L=log t`. With `P` the
+stored dense sum, `expansion_sound` concludes eventual definedness of
+both readings and
+
+```
+f - P =O (‖t‖^order · ‖log t‖^logs)
+```
+
+on the stated path. This is the norm convention of `SeriesError` and
+`SeriesRight`. The order is **exclusive**, strictly greater than `up_to`;
+this is not little-o, analytic continuation, or an assertion about the value
+at the centre. Parameters are fixed, not uniform in a varying parameter.
+`series_sound` proves the result for the actual extracted input trees;
+`series_path_sound` specializes the scale to the principal chart, proving
+that every fixed log power grows more slowly than any negative power.
+
+- The checker works on nonnegative integral degrees after clearing a common
+  Laurent factor `z^j`. At requested tick `k` the printed order is `(j+k)/d`.
+  A `Tail n` is O(z^n L^N) for *some* natural N. `Sparse`, `Product` and
+  `Read` prove addition, convolution, collecting like keys and cancellation
+  with this invariant. `Remove m` requests m extra degrees and rejects any
+  surviving lower terms. The final subtraction keeps precision `k+1` and
+  inspects **all** terms of degree k for excess log powers. For example,
+  `x² log² x` at zero fits `O(x² log² x)` but not `O(x²)`.
+- `Taylor` proves the returned coefficient recurrence against the finite
+  Mathlib sums for exp(u) and log(1−u). `Composition` uses Stage 5's
+  `Derivative.analytic` on a neighbourhood to bound the effect of an
+  unknown tail via strict differentiation, and Mathlib remainder bounds
+  for the polynomial argument. `fits` forces the argument u to vanish.
+  In particular, a proposed unit `b/(c z^m)` must tend to one, even when
+  the denominator of the original expression vanishes at the point.
+  Logarithms of units are eventually off the slit. A pole or branch at the
+  centre is allowed; the proof needs a punctured neighbourhood only.
+
+**Limits.** `finite` evaluates the actual answer with Stage 2b `closed::eval`
+and compares the scaled input against that constant to O(z), with d=1.
+`pole` requires a positive proposed order p, checks the sign or nonzeroness
+of c using Stage 2b `truth`, and verifies `z^p f = c + O(z)`. No native
+valuation, zero test on boxes, or native leading coefficient is trusted.
+`limit_sound` and `limit_pole_sound` prove `Filter.Tendsto` for those calls;
+`finite_limit_sound` and `infinite_limit_sound` transfer the results to the
+decoded function, including its domain. For every pole the modulus tends to
+infinity (`Bornology.cobounded ℂ`); in a signed direction the real part also
+tends to `atTop` or `atBot` on a positive coordinate. The left coordinate
+reverses odd powers, including the corresponding sign change at −∞. A
+complex two-sided pole has no signed assertion. A real two-sided pole needs
+**both** oriented checks: equal signs give the common infinity, opposite
+signs witness `no_limit` with the two specified sides of the same problem
+(`both_sides_sound`).
+A literally unchanged `limit(...)` still claims only reflexivity (B7), not
+convergence. It must repeat the input, variable, point and side exactly.
+
+**Fragment and adapter contract.** `series/exact/chart.rs` reads rational
+centres (also the signed reciprocal charts), rational literals, the bound
+variable and at most one other scalar symbol, sums, products, nonzero
+integer powers of magnitude at most 64, and exp/sin/cos/tan with vanishing
+arguments. It reads log and non-integral powers around a checked unit with
+leading scalar one; other nonzero leading scalars are allowed for integral
+reciprocals. Variable exponents use `exp(exponent · log(base))` where the
+product tends to zero. Polynomial coefficients may contain powers of the
+local log (at infinity `log(±x) = −L`). All exponents used must land on
+the selected lattice: d is the largest denominator among the stored powers
+and order, at most 64. Limits use d=1, no parameters or input guards;
+finite points use the sparse reader for pole proposals, and at infinity
+the existing univariate rational reader proposes the result. The header,
+reader and arithmetic budgets can decline earlier: 512 handle visits,
+64 input depth and fan-in, 96 stored coefficients on the proof path,
+absolute shift and shift differences ≤256, insert search fuel 128,
+Taylor precision ≤128 ticks including extra degrees. The native hint
+reader also has independent precision and work limits.
+
+As in Stage 5, Lean does not implement `Ctx::view`. Rust must bind the
+payload, decode scalar tags, variable identities, side and real-path facts,
+integer lattice indices, literal values, power/guard syntax and log basis,
+and wire the two compared trees to the correct handles. The precise
+interface is `Reads`: given the regularity **proved by the check**, the
+original partial expression is defined and equals `z^j` times the tree on
+the path. `Decode` and `Unit` give compositional rules for the shifts,
+products, Euler formulas and principal powers. An integer power doesn't
+split a principal log across arbitrary factors. For a nontrivial principal
+split one needs a positive ray, or valuation **one** and a real polynomial
+in the two-sided case. `Branch.simple_log` uses the checked unit limit to
+identify the slope and strict differentiation against the conjugate to
+justify the latter split even for tangential approaches. Real coefficients
+in just a *prefix* would not suffice. This boundary is not a proof of the
+kernel parser, the header packing or the Rust adapter itself.
+
+**Outside the proof.** Native `series/{jet,exact}.rs` remains useful for
+valuation proposals, wider symbolic comparisons, refutation and the public
+`exact_leading` helper. Neither its agreement nor the older forward-mode
+Taylor/box path can grant `cedar_proved`, even at a closed centre or zero
+box radius. Such checks are at most `numerically_checked`; insufficient
+precision, unresolved cuts, unsupported shapes, declared functions and
+guards can instead give no decision. In particular `log(x)` at 2 still uses
+boxes; `exp(x)` at zero now has a separate exact proof. There is no general
+Gruntz, oscillation or varying-parameter theorem here.
+
+**Separate Lean replay.** `src/lean/series.rs` and `series/leading.rs` are
+unchanged. They generate proofs for *individual* claims (including leading
+terms for limits), proving their own branch and error obligations, with
+`exact_leading` only proposing a term. That can give `lean_certified`.
+Stage 6 instead proves the extracted algorithm once and requires no Lean
+process at check time. The two fragments need not coincide.
 
 ## Risks
 
