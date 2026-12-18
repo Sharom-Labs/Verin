@@ -21,6 +21,17 @@ pub fn simplify_with_report(
     options: &Options,
 ) -> Result<(Expr, Report), Error> {
     let started = ctx.run().clock().elapsed();
+    ctx.check()?;
+    if options.time_budget == Some(Duration::ZERO) {
+        return Ok((
+            e,
+            Report {
+                budget: options.budget.unwrap_or(u64::MAX),
+                budget_exhausted: true,
+                ..Report::default()
+            },
+        ));
+    }
     let e = ctx.force(e)?;
     let (value, guards) = match ctx.view(e)? {
         NodeView::Guarded { value, conditions } => (value, conditions.to_vec()),
@@ -30,7 +41,20 @@ pub fn simplify_with_report(
         ctx.view(value)?,
         NodeView::Call { .. } | NodeView::Apply { .. }
     ) {
-        return Ok((e, Report::default()));
+        return Ok((
+            e,
+            Report {
+                budget: options.budget.unwrap_or_else(|| {
+                    if options.time_budget.is_some() {
+                        u64::MAX
+                    } else {
+                        1_000
+                    }
+                }),
+                elapsed: ctx.run().clock().elapsed().saturating_sub(started),
+                ..Report::default()
+            },
+        ));
     }
     let mut engine = Engine {
         tools: Tools::new(ctx),
@@ -156,6 +180,7 @@ impl Engine<'_, '_, '_> {
     }
 
     fn remaining(&self) -> Option<Duration> {
+        let budget = self.time_budget?;
         let elapsed = self
             .tools
             .ctx
@@ -163,8 +188,7 @@ impl Engine<'_, '_, '_> {
             .clock()
             .elapsed()
             .saturating_sub(self.started);
-        self.time_budget
-            .map(|budget| budget.saturating_sub(elapsed))
+        Some(budget.saturating_sub(elapsed))
     }
 
     /// A deadline in a speculative operation discards only that proposal.

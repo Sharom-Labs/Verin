@@ -25,7 +25,7 @@ typedef struct cedar_simplify_options {
     const cedar_value* method; /* The methods to use: family names (`"rational"`, `"terms"`, `"powers"`, `"logs"`, `"trig"`) select every method of the family, dotted names (`"trig.matching"`) one. Absent, or `"auto"`, selects every built-in method. Order and overlap do not matter. Default: absent. NULL when absent. */
     const cedar_value* method_exclude; /* Methods to remove from the selection, named as in `method`; the exclusion wins. Default: absent. NULL when absent. */
     cedar_simplify_strategy strategy; /* `"passes"` repeats cheap passes until nothing shrinks (idempotent); `"search"` then also tries rewrites that first make the expression larger, keeping the best few forms, within the budget. Default: CEDAR_SIMPLIFY_STRATEGY_PASSES. */
-    const cedar_value* budget; /* Work units to spend (one per method tried on one part); absent, a budget that grows with the size of the input. When it runs out, the smallest form found so far is returned. Default: absent. NULL when absent. */
+    const cedar_value* budget; /* Work units, a timedelta, or a dict with work and time limits (in C, pass time in seconds). Absent, the work budget grows with the input. When either limit is reached, returns the best form found so far. Default: absent. NULL when absent. */
 } cedar_simplify_options;
 void cedar_simplify_options_init(cedar_simplify_options* options);
 cedar_status cedar_simplify(cedar_context* ctx, cedar_expression expression, const cedar_simplify_options* options, cedar_expression* result);

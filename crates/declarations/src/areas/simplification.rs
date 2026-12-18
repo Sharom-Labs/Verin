@@ -30,14 +30,14 @@ pub const OPERATIONS: &[Operation] = &[Operation {
         ),
         Parameter::keyword(
             "budget",
-            Type::Optional(&Type::Integer),
+            Type::Optional(&Type::Budget),
             DefaultValue::Nothing,
-            "Work units to spend (one per method tried on one part); absent, a budget that grows with the size of the input. When it runs out, the smallest form found so far is returned.",
+            "Work units, a timedelta, or a dict with work and time limits (in C, pass time in seconds). Absent, the work budget grows with the input. When either limit is reached, returns the best form found so far.",
         ),
     ],
     result: Type::Expression,
     lazy: LazyForm::Yes,
-    cacheable: true,
+    cacheable: false,
     claim: Claim::Kind {
         kind: "equivalence",
         statement: "The result equals `expression` wherever `expression` is defined, and keeps its conditions: where a rewrite would define the result at more points, the result carries the lost definedness as a guard. It is never larger by the size measure.",

@@ -121,6 +121,13 @@ impl FromValue for Truth {
     }
 }
 
+impl FromValue for cedar::Budget {
+    fn from_value(ctx: &Ctx<'_>, value: &Value, parameter: &str) -> Result<Self, Error> {
+        cedar::Budget::from_value(ctx, value, parameter)?
+            .ok_or_else(|| mismatch(parameter, "a budget", value))
+    }
+}
+
 impl FromValue for Integer {
     fn from_value(ctx: &Ctx<'_>, value: &Value, parameter: &str) -> Result<Integer, Error> {
         match value {

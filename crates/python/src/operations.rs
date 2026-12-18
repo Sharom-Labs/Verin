@@ -21,9 +21,16 @@ pub(crate) fn call(
     name: &str,
     arguments: &Bound<'_, PyTuple>,
 ) -> PyResult<Py<PyAny>> {
+    let declared = cedar::operation_signature(name).map_or(&[][..], |s| s.parameters);
     let arguments = arguments
         .iter()
-        .map(|argument| conversion::argument(&argument))
+        .enumerate()
+        .map(|(index, argument)| match declared.get(index) {
+            Some(ParameterType::Budget | ParameterType::Optional(ParameterType::Budget)) => {
+                conversion::budget(&argument)
+            }
+            _ => conversion::argument(&argument),
+        })
         .collect::<PyResult<Vec<Argument>>>()?;
     let workspace = match arguments.iter().find_map(Argument::workspace) {
         Some(workspace) => workspace.clone(),
@@ -76,7 +83,7 @@ fn integer_parameters(name: &str, count: usize) -> Vec<IntegerAs> {
 
 fn takes_integer_values(kind: ParameterType) -> bool {
     match kind {
-        ParameterType::Integer => true,
+        ParameterType::Integer | ParameterType::Budget => true,
         ParameterType::List(inner) | ParameterType::Optional(inner) => takes_integer_values(*inner),
         ParameterType::Mapping(from, to) => {
             takes_integer_values(*from) || takes_integer_values(*to)

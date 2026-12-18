@@ -185,6 +185,13 @@ fn imports(operations: &[&Operation], stub: bool) -> String {
         )
         .unwrap();
     }
+    if operations.iter().any(|op| {
+        op.parameters
+            .iter()
+            .any(|p| matches!(p.kind, Type::Budget | Type::Optional(Type::Budget)))
+    }) {
+        out.push_str("from datetime import timedelta\n\n");
+    }
     if !stub {
         out.push_str("from cedar import _cedar\n");
     }
@@ -221,7 +228,7 @@ fn names(kind: Type, typing: &mut BTreeSet<&'static str>, classes: &mut BTreeSet
             names(*from, typing, classes);
             names(*to, typing, classes);
         }
-        Type::Bool | Type::Integer | Type::Text | Type::Nothing => {}
+        Type::Budget | Type::Bool | Type::Integer | Type::Text | Type::Nothing => {}
     }
 }
 
@@ -304,6 +311,7 @@ fn hint(kind: Type) -> String {
         Type::Bool => "bool".to_owned(),
         Type::Truth => "Truth".to_owned(),
         Type::Integer => "int".to_owned(),
+        Type::Budget => "int | timedelta | dict[str, int | timedelta]".to_owned(),
         Type::Text => "str".to_owned(),
         Type::Certificate => "Certificate".to_owned(),
         Type::Nothing => "None".to_owned(),

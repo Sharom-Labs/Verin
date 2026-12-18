@@ -23,6 +23,8 @@ pub enum Type {
     Truth,
     /// An exact integer: `Value::Integer`.
     Integer,
+    /// Work units, a duration, or both. Only as a parameter.
+    Budget,
     /// `Value::Text`.
     Text,
     /// `Value::List`, every element of the given type.

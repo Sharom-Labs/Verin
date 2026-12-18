@@ -2,7 +2,7 @@
 
 use std::time::Duration;
 
-use cedar_kernel::{Error, FunctionId, Value};
+use cedar_kernel::{Budget, Ctx, Error, FunctionId, Value};
 
 use crate::invalid;
 use crate::methods::{FAMILIES, METHODS};
@@ -47,7 +47,7 @@ impl Options {
     /// Reads the operation's arguments after the expression: `method`,
     /// `method_exclude`, `strategy`, `budget`, each optional (a call with
     /// fewer arguments takes the defaults of the rest).
-    pub fn from_arguments(arguments: &[Value]) -> Result<Options, Error> {
+    pub fn from_arguments(ctx: &Ctx<'_>, arguments: &[Value]) -> Result<Options, Error> {
         let mut options = Options::default();
         if let Some(method) = arguments.first()
             && let Some(names) = names("method", method)?
@@ -98,21 +98,15 @@ impl Options {
             };
         }
         if let Some(budget) = arguments.get(3) {
-            options.budget = match budget {
-                Value::Nothing => None,
-                Value::Integer(n) => {
-                    if n.is_negative() {
-                        return Err(invalid("budget", "a budget cannot be negative"));
-                    }
-                    Some(
-                        n.to_i128()
-                            .map_or(u64::MAX, |n| u64::try_from(n).unwrap_or(u64::MAX)),
-                    )
+            match Budget::from_value(ctx, budget, "budget")? {
+                None => {}
+                Some(Budget::Work(work)) => options.budget = Some(work),
+                Some(Budget::Time(time)) => options.time_budget = Some(time),
+                Some(Budget::Both { work, time }) => {
+                    options.budget = Some(work);
+                    options.time_budget = Some(time);
                 }
-                _ => {
-                    return Err(invalid("budget", "budget is a whole number of work units"));
-                }
-            };
+            }
         }
         if arguments.len() > 4 {
             return Err(invalid(

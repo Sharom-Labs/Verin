@@ -22,8 +22,14 @@ Rust `ctx.simplify(e, SimplifyOptions { .. })`, C and Python generated).
 - `method_exclude`: removes methods after expanding names; exclusion wins.
 - `strategy`: `"passes"` (approved) or `"search"` (approved; first version
   only, below).
-- `budget`: work units (approved as a number); the `timedelta` and dict
-  forms are not built (Cedar's declarations have no duration type yet).
+- `budget`: a number of work units, a `datetime.timedelta`, or a dict
+  with `work` and `time` limits. The first limit reached stops the search.
+  The time budget uses the same monotonic clock as the workspace limit, but
+  exhausting the budget returns the best result so far; hitting a workspace
+  limit still interrupts the computation. Work limits are reproducible;
+  wall-clock limits are not. In C the time part is in seconds (an exact
+  integer or rational value); in Rust use `Budget::Work`, `Budget::Time`,
+  or `Budget::Both`.
 - Plain `simplify` returns only the expression, as approved. The steps and
   "did the budget run out" are in `cedar_simplification::simplify_with_report`
   (Rust), and recording gives the certificate (below). A Python

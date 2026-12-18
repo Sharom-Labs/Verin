@@ -161,3 +161,43 @@ fn list_results_and_mapping_arguments_are_values() {
         }
     }
 }
+
+#[test]
+fn simplify_a_zero_second_budget_returns_the_original_expression() {
+    let session = Session::new();
+    let input = session.parse("sin(x)^2 + cos(x)^2");
+    let zero = cedar_value_new_integer(0);
+    let mut name = std::ptr::null_mut();
+    let mut pair = std::ptr::null_mut();
+    let mut budget = std::ptr::null_mut();
+    let mut result = 0;
+    unsafe {
+        assert_eq!(cedar_value_new_text(c"time".as_ptr(), 4, &mut name), OK);
+        assert_eq!(
+            cedar_value_new_list(
+                [name.cast_const(), zero.cast_const()].as_ptr(),
+                2,
+                &mut pair
+            ),
+            OK
+        );
+        assert_eq!(cedar_value_new_list(&pair.cast_const(), 1, &mut budget), OK);
+        let mut options = MaybeUninit::<cedar_simplify_options>::uninit();
+        cedar_simplify_options_init(options.as_mut_ptr());
+        let mut options = options.assume_init();
+        options.budget = budget;
+        assert_eq!(
+            cedar_simplify(session.ctx, input, &options, &mut result),
+            OK
+        );
+        assert_eq!(result, input);
+        assert_eq!(
+            cedar_simplify(session.ctx, input, std::ptr::null(), &mut result),
+            OK
+        );
+        assert_eq!(result, session.integer(1));
+        for value in [zero, name, pair, budget] {
+            cedar_value_free(value);
+        }
+    }
+}

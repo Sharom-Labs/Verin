@@ -12,7 +12,7 @@ pub(crate) fn simplify_operation(ctx: &Ctx<'_>, arguments: &[Value]) -> Result<V
     let Some((Value::Expr(expression), rest)) = arguments.split_first() else {
         return Err(invalid("expression", "simplify takes one expression"));
     };
-    let options = Options::from_arguments(rest)?;
+    let options = Options::from_arguments(ctx, rest)?;
     let (result, report) = simplify_with_report(ctx, *expression, &options)?;
     if ctx.recording() && result != *expression {
         crate::report::record(ctx, arguments, *expression, result, &report.steps)?;

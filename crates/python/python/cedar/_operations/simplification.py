@@ -5,6 +5,8 @@ from __future__ import annotations
 
 from typing import Literal, TYPE_CHECKING
 
+from datetime import timedelta
+
 from cedar import _cedar
 
 if TYPE_CHECKING:
@@ -16,14 +18,14 @@ class SimplificationMethods:
 
     __slots__ = ()
 
-    def simplify(self, *, method: list[str] | None = None, method_exclude: list[str] | None = None, strategy: Literal["passes", "search"] = "passes", budget: int | None = None) -> Expression:
+    def simplify(self, *, method: list[str] | None = None, method_exclude: list[str] | None = None, strategy: Literal["passes", "search"] = "passes", budget: int | timedelta | dict[str, int | timedelta] | None = None) -> Expression:
         """Returns a simpler expression equal to this one.
 
         Args:
             method: The methods to use: family names (`"rational"`, `"terms"`, `"powers"`, `"logs"`, `"trig"`) select every method of the family, dotted names (`"trig.matching"`) one. Absent, or `"auto"`, selects every built-in method. Order and overlap do not matter.
             method_exclude: Methods to remove from the selection, named as in `method`; the exclusion wins.
             strategy: `"passes"` repeats cheap passes until nothing shrinks (idempotent); `"search"` then also tries rewrites that first make the expression larger, keeping the best few forms, within the budget.
-            budget: Work units to spend (one per method tried on one part); absent, a budget that grows with the size of the input. When it runs out, the smallest form found so far is returned.
+            budget: Work units, a timedelta, or a dict with work and time limits (in C, pass time in seconds). Absent, the work budget grows with the input. When either limit is reached, returns the best form found so far.
         """
         return _cedar.call("simplify", self, method, method_exclude, strategy, budget)
 

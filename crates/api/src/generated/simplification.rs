@@ -2,7 +2,7 @@
 
 //! Operations owned by `cedar-simplification`.
 
-use cedar_kernel::{Ctx, Error, Expr, Integer, Value};
+use cedar_kernel::{Ctx, Error, Expr, Value};
 
 use crate::{Lazy, OperationCache, into_expression, lazy_call};
 
@@ -10,11 +10,11 @@ use crate::{Lazy, OperationCache, into_expression, lazy_call};
 pub(crate) const OPERATION_NAMES: &[&str] = &["simplify"];
 
 /// The operations whose calls may be answered from a result cache.
-pub(crate) const CACHEABLE_OPERATIONS: &[&str] = &["simplify"];
+pub(crate) const CACHEABLE_OPERATIONS: &[&str] = &[];
 
 /// The declared parameter types of this area's operations, for bindings.
 pub(crate) const OPERATION_SIGNATURES: &[crate::OperationSignature] = &[
-    crate::OperationSignature { name: "simplify", parameters: &[crate::ParameterType::Expression, crate::ParameterType::Optional(&crate::ParameterType::List(&crate::ParameterType::Text)), crate::ParameterType::Optional(&crate::ParameterType::List(&crate::ParameterType::Text)), crate::ParameterType::Choice(&["passes", "search"]), crate::ParameterType::Optional(&crate::ParameterType::Integer)] },
+    crate::OperationSignature { name: "simplify", parameters: &[crate::ParameterType::Expression, crate::ParameterType::Optional(&crate::ParameterType::List(&crate::ParameterType::Text)), crate::ParameterType::Optional(&crate::ParameterType::List(&crate::ParameterType::Text)), crate::ParameterType::Choice(&["passes", "search"]), crate::ParameterType::Optional(&crate::ParameterType::Budget)] },
 ];
 
 static SIMPLIFY: OperationCache = OperationCache::new("simplify");
@@ -54,8 +54,8 @@ pub struct SimplifyOptions {
     pub method_exclude: Option<Vec<String>>,
     /// `"passes"` repeats cheap passes until nothing shrinks (idempotent); `"search"` then also tries rewrites that first make the expression larger, keeping the best few forms, within the budget.
     pub strategy: SimplifyStrategy,
-    /// Work units to spend (one per method tried on one part); absent, a budget that grows with the size of the input. When it runs out, the smallest form found so far is returned.
-    pub budget: Option<Integer>,
+    /// Work units, a timedelta, or a dict with work and time limits (in C, pass time in seconds). Absent, the work budget grows with the input. When either limit is reached, returns the best form found so far.
+    pub budget: Option<crate::Budget>,
 }
 
 impl Default for SimplifyOptions {
@@ -88,7 +88,7 @@ impl SimplificationOperations for Ctx<'_> {
             match method { Some(value) => Value::List(value.into_iter().map(|item| Value::Text(item)).collect()), None => Value::Nothing },
             match method_exclude { Some(value) => Value::List(value.into_iter().map(|item| Value::Text(item)).collect()), None => Value::Nothing },
             Value::Text(strategy.name().to_owned()),
-            match budget { Some(value) => Value::Integer(value), None => Value::Nothing },
+            match budget { Some(value) => value.into_value(), None => Value::Nothing },
         ])?;
         into_expression("simplify", result)
     }
@@ -105,7 +105,7 @@ impl Lazy<'_, '_> {
             match method { Some(value) => Value::List(value.into_iter().map(|item| Value::Text(item)).collect()), None => Value::Nothing },
             match method_exclude { Some(value) => Value::List(value.into_iter().map(|item| Value::Text(item)).collect()), None => Value::Nothing },
             Value::Text(strategy.name().to_owned()),
-            match budget { Some(value) => Value::Integer(value), None => Value::Nothing },
+            match budget { Some(value) => value.into_value(), None => Value::Nothing },
         ])
     }
 }

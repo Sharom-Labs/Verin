@@ -24,7 +24,7 @@ pub(crate) const OPERATIONS: &[OperationInfo] = &[
             ParameterInfo { name: c"method", kind: c"optional[list[text]]", default: Some(DefaultValue::Nothing) },
             ParameterInfo { name: c"method_exclude", kind: c"optional[list[text]]", default: Some(DefaultValue::Nothing) },
             ParameterInfo { name: c"strategy", kind: c"choice[passes, search]", default: Some(DefaultValue::Text("passes")) },
-            ParameterInfo { name: c"budget", kind: c"optional[integer]", default: Some(DefaultValue::Nothing) },
+            ParameterInfo { name: c"budget", kind: c"optional[budget]", default: Some(DefaultValue::Nothing) },
         ],
         result: c"expression",
     },
@@ -41,7 +41,7 @@ pub struct cedar_simplify_options {
     pub method_exclude: *const Value,
     /// `"passes"` repeats cheap passes until nothing shrinks (idempotent); `"search"` then also tries rewrites that first make the expression larger, keeping the best few forms, within the budget.
     pub strategy: i32,
-    /// Work units to spend (one per method tried on one part); absent, a budget that grows with the size of the input. When it runs out, the smallest form found so far is returned.
+    /// Work units, a timedelta, or a dict with work and time limits (in C, pass time in seconds). Absent, the work budget grows with the input. When either limit is reached, returns the best form found so far.
     pub budget: *const Value,
 }
 
@@ -76,7 +76,7 @@ unsafe fn simplify_options(ctx: &Ctx<'_>, options: *const cedar_simplify_options
         if let Some(pointer) = raw::field::<_, *const Value>(options, size, offset_of!(cedar_simplify_options, method)) { chosen.method = optional_from::<Vec<String>>(ctx, raw::object(pointer), "method")?; }
         if let Some(pointer) = raw::field::<_, *const Value>(options, size, offset_of!(cedar_simplify_options, method_exclude)) { chosen.method_exclude = optional_from::<Vec<String>>(ctx, raw::object(pointer), "method_exclude")?; }
         if let Some(number) = raw::field::<_, i32>(options, size, offset_of!(cedar_simplify_options, strategy)) { chosen.strategy = required(simplify_strategy(number, "strategy")?, "strategy")?; }
-        if let Some(pointer) = raw::field::<_, *const Value>(options, size, offset_of!(cedar_simplify_options, budget)) { chosen.budget = optional_from::<Integer>(ctx, raw::object(pointer), "budget")?; }
+        if let Some(pointer) = raw::field::<_, *const Value>(options, size, offset_of!(cedar_simplify_options, budget)) { chosen.budget = optional_from::<crate::Budget>(ctx, raw::object(pointer), "budget")?; }
     }
     Ok(chosen)
 }
