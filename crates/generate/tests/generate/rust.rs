@@ -4,7 +4,7 @@ use crate::support::*;
 
 fn rust(operations: &[&'static cedar_declarations::Operation], area: &str) -> String {
     file(
-        &generate(operations).unwrap(),
+        &generated(operations),
         &format!("crates/api/src/generated/{area}.rs"),
     )
     .to_owned()
@@ -109,11 +109,7 @@ fn list_results_convert_each_item() {
 
 #[test]
 fn the_module_file_lists_areas_and_their_operation_names() {
-    let module = file(
-        &generate(&seed()).unwrap(),
-        "crates/api/src/generated/mod.rs",
-    )
-    .to_owned();
+    let module = file(&generated(&seed()), "crates/api/src/generated/mod.rs").to_owned();
     assert!(module.contains("mod simplification;"));
     assert!(module.contains("pub use simplification::*;"));
     assert!(module.contains("    simplification::OPERATION_NAMES,"));
