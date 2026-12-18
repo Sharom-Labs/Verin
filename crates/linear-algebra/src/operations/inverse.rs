@@ -17,7 +17,7 @@ use crate::symbolic::berkowitz::{
 };
 use crate::symbolic::{cancel, divide, is_zero, negate, nonzero_condition};
 
-pub(super) fn singular() -> Error {
+pub(crate) fn singular() -> Error {
     Error::new(
         ErrorKind::SingularMatrix,
         "the matrix is singular (its determinant is 0), so it has no inverse; linear_solve and null_space handle singular systems",
@@ -25,6 +25,10 @@ pub(super) fn singular() -> Error {
 }
 
 pub(crate) fn inverse_operation(ctx: &Ctx<'_>, arguments: &[Value]) -> Result<Value, Error> {
+    if let Some(v) = crate::deferred::shortcut(ctx, "inverse", arguments)? {
+        return Ok(Value::Expr(v));
+    }
+
     let (dense, mut guards) = matrix_argument(ctx, "inverse", arguments, 0)?;
     if !dense.is_square() {
         return Err(not_square("inverse", &dense));
@@ -42,6 +46,28 @@ pub(crate) fn inverse_operation(ctx: &Ctx<'_>, arguments: &[Value]) -> Result<Va
 /// The inverse and the guards it needs.
 pub(crate) fn inverse_of(ctx: &Ctx<'_>, dense: &Dense) -> Result<(Expr, Vec<Expr>), Error> {
     if let Some(matrix) = rational_matrix(ctx, dense)? {
+        // A two-row inverse needs only one reciprocal and the scaled
+        // adjugate, not a reduced matrix, a transform and a pivot list.
+        if matrix.rows == 2 && matrix.columns == 2 {
+            let e = &matrix.entries;
+            let run = ctx.run();
+            let det = e[0]
+                .multiply(&e[3], run)?
+                .subtract(&e[1].multiply(&e[2], run)?, run)?;
+            if det.is_zero() {
+                return Err(singular());
+            }
+            let scale = det.reciprocal()?;
+            let mut inverse = matrix;
+            inverse.entries.swap(0, 3);
+            for (i, v) in inverse.entries.iter_mut().enumerate() {
+                *v = v.multiply(&scale, ctx.run())?;
+                if i == 1 || i == 2 {
+                    *v = v.negate()
+                }
+            }
+            return Ok((from_rational(ctx, &inverse)?, Vec::new()));
+        }
         let inverse = exact::rational::inverse(&matrix, ctx.run())?.ok_or_else(singular)?;
         return Ok((from_rational(ctx, &inverse)?, Vec::new()));
     }

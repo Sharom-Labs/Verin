@@ -26,6 +26,8 @@ const RECEIVERS: &[&str] = &[
     "OffsetScale",
     "Float",
     "Approximation",
+    "PolynomialRing",
+    "_RingElement",
     "ComplexInterval",
     "NoLimit",
     "Rule",
@@ -210,7 +212,9 @@ fn module_file(area: Area, operations: &[&Operation], stub: bool) -> String {
             "",
             stub,
         );
-        exported.push(identifier(operation));
+        if !matches!(operation.name, "polynomial_ring" | "finite_field") {
+            exported.push(identifier(operation));
+        }
     }
 
     if !stub {
@@ -224,6 +228,11 @@ fn module_file(area: Area, operations: &[&Operation], stub: bool) -> String {
 
 /// The class an operation is a method (or static method) of, if any.
 fn on(operation: &Operation) -> Option<&'static str> {
+    match operation.name {
+        "polynomial_ring.apply" => return Some("PolynomialRing"),
+        "polynomial_ring.evaluate" | "ring" => return Some("_RingElement"),
+        _ => {}
+    }
     match operation.style {
         CallStyle::Method | CallStyle::Property | CallStyle::Callable => {
             Some(class_name(operation.parameters[0].kind))
@@ -421,6 +430,11 @@ fn python_parameters(operation: &Operation, method: bool) -> (Vec<String>, Vec<S
             hint(parameter.kind)
         };
         let mut text = format!("{}: {}", parameter.name, kind);
+        if matches!(operation.name, "polynomial_ring.apply" | "degree")
+            && parameter.name == "variables"
+        {
+            text.push_str(" | Expression");
+        }
         if let Some(default) = parameter.default {
             write!(text, " = {}", default_value(default)).unwrap();
         }
@@ -520,6 +534,12 @@ fn write_function(
     let mut call = vec![format!("{:?}", operation.name)];
     call.extend(arguments);
     let arguments = call.join(", ");
+    if operation.name == "degree" {
+        writeln!(out,"{indent}    if not isinstance(variables, (list, tuple)):\n{indent}        variables = [variables]").unwrap();
+    }
+    if operation.name == "polynomial_ring.apply" {
+        writeln!(out,"{indent}    if variables is not None and not isinstance(variables, dict):\n{indent}        variables = {{variables: _verin.construct(\"Indeterminate\", self)}}").unwrap();
+    }
     let entry = if deferred { "_defer" } else { "call" };
     let dispatch = format!("_verin.{entry}({arguments})");
     if operation.name == "characters" {

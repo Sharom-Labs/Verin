@@ -118,7 +118,10 @@ fn independent_square_classes() {
             );
             assert_eq!(ctx.factor(mp, FactorOptions::default())?, mp);
             let at = ctx.substitute(mp, &[(x, e)], SubstituteOptions::default())?;
-            assert_eq!(ctx.expand(at, ExpandOptions::default())?, parse(ctx, "0"));
+            assert_eq!(
+                ctx.force(ctx.expand(at, ExpandOptions::default())?)?,
+                parse(ctx, "0")
+            );
             let (r, _) = certified(ctx, e, true, EvidenceLevel::VerinProved)?;
             // Two distinct roots of the same quartic, opposite sign changes.
             let negative = ctx.multiply(parse(ctx, "-1"), r)?;

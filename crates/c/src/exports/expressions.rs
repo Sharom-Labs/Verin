@@ -6,7 +6,7 @@
 
 use std::ffi::c_char;
 
-use verin::{BuiltinFunction, Ctx, Error, ErrorKind, Expr, Integer, Rational, SymbolOptions};
+use verin::{Ctx, Error, ErrorKind, Expr, Integer, Rational, SymbolOptions};
 
 use crate::calls;
 use crate::context::Context;
@@ -200,6 +200,8 @@ macro_rules! binary {
             unsafe {
                 calls::expression(ctx, result, |$ctx| {
                     let ($a, $b) = (Expr::from_bits(a), Expr::from_bits(b));
+                    if let Some(value)=verin::matrix_binary($ctx,verin::Arithmetic::$operation,$a,$b)?{return Ok(value)}
+                    let ($a,$b)=($ctx.force($a)?,$ctx.force($b)?);
                     if let Some(value) = verin::rounded_binary($ctx, verin::Arithmetic::$operation, $a, $b)? {
                         return Ok(value);
                     }
@@ -251,10 +253,12 @@ pub unsafe extern "C" fn verin_negate(ctx: *const Context, a: u64, result: *mut 
     // SAFETY: the pointers are null or valid, per the contract.
     unsafe {
         calls::expression(ctx, result, |ctx| {
-            ctx.construct(
-                BuiltinFunction::Multiply.id(),
-                &[minus_one(ctx)?, Expr::from_bits(a)],
-            )
+            let e = Expr::from_bits(a);
+            let minus = minus_one(ctx)?;
+            if let Some(value) = verin::matrix_binary(ctx, verin::Arithmetic::Multiply, minus, e)? {
+                return Ok(value);
+            }
+            ctx.multiply(minus, ctx.force(e)?)
         })
     }
 }

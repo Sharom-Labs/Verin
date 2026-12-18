@@ -3,7 +3,7 @@ use verin_kernel::{
 };
 
 pub fn register(builder: &mut RegistryBuilder) -> Result<(), RegistrationError> {
-    builder.operation("equal_to", equal_to)
+    builder.operation_with_structural_query("equal_to", equal_to)
 }
 
 fn equal_to(ctx: &Ctx<'_>, arguments: &[Value]) -> Result<Value, Error> {

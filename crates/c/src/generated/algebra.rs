@@ -18,6 +18,45 @@ use crate::{calls, raw};
 /// The operations' descriptions, for `verin_operation_call` and `verin_declared_operation_*`.
 pub(crate) const OPERATIONS: &[OperationInfo] = &[
     OperationInfo {
+        name: c"polynomial_ring",
+        parameters: &[
+            ParameterInfo { name: c"name", kind: c"text", default: None },
+            ParameterInfo { name: c"coefficient_domain", kind: c"expression", default: None },
+        ],
+        result: c"list[expression]",
+    },
+    OperationInfo {
+        name: c"finite_field",
+        parameters: &[
+            ParameterInfo { name: c"q", kind: c"integer", default: None },
+        ],
+        result: c"expression",
+    },
+    OperationInfo {
+        name: c"ring",
+        parameters: &[
+            ParameterInfo { name: c"expression", kind: c"expression", default: None },
+        ],
+        result: c"expression",
+    },
+    OperationInfo {
+        name: c"polynomial_ring.apply",
+        parameters: &[
+            ParameterInfo { name: c"ring", kind: c"expression", default: None },
+            ParameterInfo { name: c"expression", kind: c"expression", default: None },
+            ParameterInfo { name: c"variables", kind: c"optional[mapping[expression, expression]]", default: Some(DefaultValue::Nothing) },
+        ],
+        result: c"expression",
+    },
+    OperationInfo {
+        name: c"polynomial_ring.evaluate",
+        parameters: &[
+            ParameterInfo { name: c"expression", kind: c"expression", default: None },
+            ParameterInfo { name: c"values", kind: c"expression", default: None },
+        ],
+        result: c"expression",
+    },
+    OperationInfo {
         name: c"expand",
         parameters: &[
             ParameterInfo { name: c"expression", kind: c"expression", default: None },
@@ -137,6 +176,286 @@ pub(crate) const OPERATIONS: &[OperationInfo] = &[
         result: c"bool",
     },
 ];
+
+/// Options for `polynomial_ring`. Start from `verin_polynomial_ring_options_init`.
+#[repr(C)]
+pub struct verin_polynomial_ring_options {
+    /// The struct's size, set by the init function.
+    pub size: usize,
+}
+
+/// Fills `options` with the declared defaults.
+///
+/// # Safety
+///
+/// `options` is null or valid for one write of `verin_polynomial_ring_options`.
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn verin_polynomial_ring_options_init(options: *mut verin_polynomial_ring_options) {
+    let defaults = verin_polynomial_ring_options {
+        size: size_of::<verin_polynomial_ring_options>(),
+    };
+    // SAFETY: `options` is null or writable, as the header's contract requires.
+    unsafe { raw::clear(options, defaults) }
+}
+
+/// `verin_polynomial_ring_options` (null for the defaults) as the typed API's options.
+///
+/// # Safety
+///
+/// `options` is null or an initialized `verin_polynomial_ring_options` of at least its `size` bytes.
+unsafe fn polynomial_ring_options(ctx: &Ctx<'_>, options: *const verin_polynomial_ring_options) -> Result<PolynomialRingOptions, Error> {
+    let _ = (ctx, options);
+    Ok(PolynomialRingOptions::default())
+}
+
+/// Returns a polynomial ring and its scoped indeterminate.
+///
+/// # Safety
+///
+/// The header's contract: `ctx` is null or a live context used by this thread only; pointer arguments are null or valid for their documented use.
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn verin_polynomial_ring(
+    ctx: *const Context,
+    name: *const c_char,
+    name_length: usize,
+    coefficient_domain: u64,
+    options: *const verin_polynomial_ring_options,
+    result: *mut *mut Value,
+) -> Status {
+    // SAFETY: every pointer is null or valid for its documented use, as the header's contract requires of the caller.
+    unsafe {
+        calls::value(ctx, result, |ctx| {
+            let name = raw::text(name, name_length, "name")?;
+            let coefficient_domain = Expr::from_bits(coefficient_domain);
+            let options = polynomial_ring_options(ctx, options)?;
+            Ok(ctx.polynomial_ring(name, coefficient_domain, options)?.into_value())
+        })
+    }
+}
+
+/// Options for `finite_field`. Start from `verin_finite_field_options_init`.
+#[repr(C)]
+pub struct verin_finite_field_options {
+    /// The struct's size, set by the init function.
+    pub size: usize,
+}
+
+/// Fills `options` with the declared defaults.
+///
+/// # Safety
+///
+/// `options` is null or valid for one write of `verin_finite_field_options`.
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn verin_finite_field_options_init(options: *mut verin_finite_field_options) {
+    let defaults = verin_finite_field_options {
+        size: size_of::<verin_finite_field_options>(),
+    };
+    // SAFETY: `options` is null or writable, as the header's contract requires.
+    unsafe { raw::clear(options, defaults) }
+}
+
+/// `verin_finite_field_options` (null for the defaults) as the typed API's options.
+///
+/// # Safety
+///
+/// `options` is null or an initialized `verin_finite_field_options` of at least its `size` bytes.
+unsafe fn finite_field_options(ctx: &Ctx<'_>, options: *const verin_finite_field_options) -> Result<FiniteFieldOptions, Error> {
+    let _ = (ctx, options);
+    Ok(FiniteFieldOptions::default())
+}
+
+/// Returns the finite field of prime power order q.
+///
+/// # Safety
+///
+/// The header's contract: `ctx` is null or a live context used by this thread only; pointer arguments are null or valid for their documented use.
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn verin_finite_field(
+    ctx: *const Context,
+    q: i64,
+    options: *const verin_finite_field_options,
+    result: *mut u64,
+) -> Status {
+    // SAFETY: every pointer is null or valid for its documented use, as the header's contract requires of the caller.
+    unsafe {
+        calls::expression(ctx, result, |ctx| {
+            let q = Integer::from_i64(q);
+            let options = finite_field_options(ctx, options)?;
+            ctx.finite_field(&q, options)
+        })
+    }
+}
+
+/// Options for `ring`. Start from `verin_ring_options_init`.
+#[repr(C)]
+pub struct verin_ring_options {
+    /// The struct's size, set by the init function.
+    pub size: usize,
+}
+
+/// Fills `options` with the declared defaults.
+///
+/// # Safety
+///
+/// `options` is null or valid for one write of `verin_ring_options`.
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn verin_ring_options_init(options: *mut verin_ring_options) {
+    let defaults = verin_ring_options {
+        size: size_of::<verin_ring_options>(),
+    };
+    // SAFETY: `options` is null or writable, as the header's contract requires.
+    unsafe { raw::clear(options, defaults) }
+}
+
+/// `verin_ring_options` (null for the defaults) as the typed API's options.
+///
+/// # Safety
+///
+/// `options` is null or an initialized `verin_ring_options` of at least its `size` bytes.
+unsafe fn ring_options(ctx: &Ctx<'_>, options: *const verin_ring_options) -> Result<RingOptions, Error> {
+    let _ = (ctx, options);
+    Ok(RingOptions::default())
+}
+
+/// Returns the polynomial ring of this indeterminate or ring expression.
+///
+/// # Safety
+///
+/// The header's contract: `ctx` is null or a live context used by this thread only; pointer arguments are null or valid for their documented use.
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn verin_ring(
+    ctx: *const Context,
+    expression: u64,
+    options: *const verin_ring_options,
+    result: *mut u64,
+) -> Status {
+    // SAFETY: every pointer is null or valid for its documented use, as the header's contract requires of the caller.
+    unsafe {
+        calls::expression(ctx, result, |ctx| {
+            let expression = Expr::from_bits(expression);
+            let options = ring_options(ctx, options)?;
+            ctx.ring(expression, options)
+        })
+    }
+}
+
+/// Options for `polynomial_ring.apply`. Start from `verin_polynomial_ring_apply_options_init`.
+#[repr(C)]
+pub struct verin_polynomial_ring_apply_options {
+    /// The struct's size, set by the init function.
+    pub size: usize,
+    /// Map symbols to distinct generators. Unmapped names match exactly.
+    pub variables: *const Value,
+}
+
+/// Fills `options` with the declared defaults.
+///
+/// # Safety
+///
+/// `options` is null or valid for one write of `verin_polynomial_ring_apply_options`.
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn verin_polynomial_ring_apply_options_init(options: *mut verin_polynomial_ring_apply_options) {
+    let defaults = verin_polynomial_ring_apply_options {
+        size: size_of::<verin_polynomial_ring_apply_options>(),
+        variables: std::ptr::null(),
+    };
+    // SAFETY: `options` is null or writable, as the header's contract requires.
+    unsafe { raw::clear(options, defaults) }
+}
+
+/// `verin_polynomial_ring_apply_options` (null for the defaults) as the typed API's options.
+///
+/// # Safety
+///
+/// `options` is null or an initialized `verin_polynomial_ring_apply_options` of at least its `size` bytes.
+unsafe fn polynomial_ring_apply_options(ctx: &Ctx<'_>, options: *const verin_polynomial_ring_apply_options) -> Result<PolynomialRingApplyOptions, Error> {
+    let mut chosen = PolynomialRingApplyOptions::default();
+    // SAFETY: fields are read only within the struct's `size`, as the header's contract requires.
+    unsafe {
+        let size = raw::options_size(options);
+        if let Some(pointer) = raw::field::<_, *const Value>(options, size, offset_of!(verin_polynomial_ring_apply_options, variables)) { chosen.variables = optional_from::<Vec<(Expr, Expr)>>(ctx, raw::object(pointer), "variables")?; }
+    }
+    Ok(chosen)
+}
+
+/// Converts an expression into this ring, completing the variable map by exact name.
+///
+/// # Safety
+///
+/// The header's contract: `ctx` is null or a live context used by this thread only; pointer arguments are null or valid for their documented use.
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn verin_polynomial_ring_apply(
+    ctx: *const Context,
+    ring: u64,
+    expression: u64,
+    options: *const verin_polynomial_ring_apply_options,
+    result: *mut u64,
+) -> Status {
+    // SAFETY: every pointer is null or valid for its documented use, as the header's contract requires of the caller.
+    unsafe {
+        calls::expression(ctx, result, |ctx| {
+            let ring = Expr::from_bits(ring);
+            let expression = Expr::from_bits(expression);
+            let options = polynomial_ring_apply_options(ctx, options)?;
+            ctx.polynomial_ring_apply(ring, expression, options)
+        })
+    }
+}
+
+/// Options for `polynomial_ring.evaluate`. Start from `verin_polynomial_ring_evaluate_options_init`.
+#[repr(C)]
+pub struct verin_polynomial_ring_evaluate_options {
+    /// The struct's size, set by the init function.
+    pub size: usize,
+}
+
+/// Fills `options` with the declared defaults.
+///
+/// # Safety
+///
+/// `options` is null or valid for one write of `verin_polynomial_ring_evaluate_options`.
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn verin_polynomial_ring_evaluate_options_init(options: *mut verin_polynomial_ring_evaluate_options) {
+    let defaults = verin_polynomial_ring_evaluate_options {
+        size: size_of::<verin_polynomial_ring_evaluate_options>(),
+    };
+    // SAFETY: `options` is null or writable, as the header's contract requires.
+    unsafe { raw::clear(options, defaults) }
+}
+
+/// `verin_polynomial_ring_evaluate_options` (null for the defaults) as the typed API's options.
+///
+/// # Safety
+///
+/// `options` is null or an initialized `verin_polynomial_ring_evaluate_options` of at least its `size` bytes.
+unsafe fn polynomial_ring_evaluate_options(ctx: &Ctx<'_>, options: *const verin_polynomial_ring_evaluate_options) -> Result<PolynomialRingEvaluateOptions, Error> {
+    let _ = (ctx, options);
+    Ok(PolynomialRingEvaluateOptions::default())
+}
+
+/// Evaluates this ring expression at the supplied value.
+///
+/// # Safety
+///
+/// The header's contract: `ctx` is null or a live context used by this thread only; pointer arguments are null or valid for their documented use.
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn verin_polynomial_ring_evaluate(
+    ctx: *const Context,
+    expression: u64,
+    values: u64,
+    options: *const verin_polynomial_ring_evaluate_options,
+    result: *mut u64,
+) -> Status {
+    // SAFETY: every pointer is null or valid for its documented use, as the header's contract requires of the caller.
+    unsafe {
+        calls::expression(ctx, result, |ctx| {
+            let expression = Expr::from_bits(expression);
+            let values = Expr::from_bits(values);
+            let options = polynomial_ring_evaluate_options(ctx, options)?;
+            ctx.polynomial_ring_evaluate(expression, values, options)
+        })
+    }
+}
 
 /// Options for `expand`. Start from `verin_expand_options_init`.
 #[repr(C)]

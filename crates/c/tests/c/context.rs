@@ -85,7 +85,9 @@ fn a_tiny_time_limit_is_reached_and_removing_it_works_again() {
             verin_expand(session.ctx, x, std::ptr::null(), &mut result),
             OK
         );
-        assert_eq!(result, x);
+        let mut observed = 0;
+        assert_eq!(verin_evaluate(session.ctx, result, &mut observed), OK);
+        assert_eq!(observed, x);
         assert_eq!(verin_context_set_time_limit(session.ctx, -1.0), USAGE_ERROR);
     }
 }
@@ -124,7 +126,9 @@ fn a_workspace_call_returns_the_process_memory_limit_as_an_error() {
             verin_expand(session.ctx, x, std::ptr::null(), &mut result),
             OK
         );
-        assert_eq!(result, x);
+        let mut observed = 0;
+        assert_eq!(verin_evaluate(session.ctx, result, &mut observed), OK);
+        assert_eq!(observed, x);
     }
 }
 
@@ -144,6 +148,11 @@ fn cancelling_with_no_call_running_does_nothing() {
 fn a_call_cancelled_from_another_thread_stops() {
     let session = Session::new();
     let big = session.parse("(a + b + c + d + e + f + g + h)^40");
+    let mut pending = 0;
+    assert_eq!(
+        unsafe { verin_expand(session.ctx, big, std::ptr::null(), &mut pending) },
+        OK
+    );
     let ctx = session.ctx as usize;
     let canceller = std::thread::spawn(move || {
         let ctx = ctx as *mut Context;
@@ -155,7 +164,7 @@ fn a_call_cancelled_from_another_thread_stops() {
         }
     });
     let mut result = 0;
-    let status = unsafe { verin_expand(session.ctx, big, std::ptr::null(), &mut result) };
+    let status = unsafe { verin_evaluate(session.ctx, pending, &mut result) };
     canceller.join().unwrap();
     assert_eq!(status, LIMIT_REACHED, "{}", session.message());
     assert_eq!(session.kind(), 303);

@@ -22,16 +22,6 @@ fn shape(ctx: &Ctx<'_>, matrix: Expr) -> Result<Option<[Expr; 2]>, Error> {
     ))
 }
 
-fn reject_different(ctx: &Ctx<'_>, a: Expr, b: Expr, message: String) -> Result<(), Error> {
-    if a != b
-        && matches!(ctx.view(a)?, NodeView::Integer(_))
-        && matches!(ctx.view(b)?, NodeView::Integer(_))
-    {
-        return Err(Error::new(ErrorKind::ShapeMismatch, message));
-    }
-    Ok(())
-}
-
 pub(crate) fn facts(ctx: &Ctx<'_>, operation: &str, arguments: &[Value]) -> Result<Facts, Error> {
     let matrix = expression(operation, arguments, 0)?;
     let invertible = operation == "inverse"
@@ -51,21 +41,21 @@ pub(crate) fn facts(ctx: &Ctx<'_>, operation: &str, arguments: &[Value]) -> Resu
             else {
                 return Ok(Facts::default());
             };
-            reject_different(
-                ctx,
-                rows,
-                right_rows,
-                "the right side and the matrix must have the same number of rows".into(),
-            )?;
+            if rows != right_rows {
+                return Err(Error::new(
+                    ErrorKind::ShapeMismatch,
+                    "the right side and the matrix must have the same number of rows",
+                ));
+            }
             Some([columns, right_columns])
         }
         _ => {
-            reject_different(
-                ctx,
-                rows,
-                columns,
-                format!("{operation} needs a square matrix"),
-            )?;
+            if rows != columns {
+                return Err(Error::new(
+                    ErrorKind::ShapeMismatch,
+                    format!("{operation} needs a square matrix"),
+                ));
+            }
             if invertible {
                 check_tiny_inverse(ctx, matrix)?;
             }
@@ -80,6 +70,12 @@ pub(crate) fn facts(ctx: &Ctx<'_>, operation: &str, arguments: &[Value]) -> Resu
         facts.domain.shape = Some(Shape(dimensions.to_vec()));
     } else {
         facts.bits.0 |= FactBits::SCALAR;
+    }
+    if matches!(
+        operation,
+        "inverse" | "matrix_power" | "determinant" | "exp"
+    ) {
+        crate::deferred::annotate(ctx, operation, matrix, arguments, &mut facts)?;
     }
     Ok(facts)
 }

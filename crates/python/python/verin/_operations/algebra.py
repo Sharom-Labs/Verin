@@ -18,9 +18,10 @@ class AlgebraMethods:
     __slots__ = ()
 
     @_WithLazy
-    def expand(self) -> Expression:
-        """Returns this expression with products and nonnegative integer powers of sums multiplied out."""
-        return _verin.call("expand", self)
+    def expand(self) -> LazyExpression[Expression]:
+        """[deferred] Deferred: computed when observed.
+        Returns this expression with products and nonnegative integer powers of sums multiplied out."""
+        return _verin._defer("expand", self)
 
     @expand._deferred
     def expand(self) -> LazyExpression[Expression]:
@@ -80,12 +81,14 @@ class AlgebraMethods:
         """
         return _verin._defer("discriminant", self, variable)
 
-    def degree(self, variables: list[Expression]) -> int:
+    def degree(self, variables: list[Expression] | Expression) -> int:
         """Returns the total degree of a polynomial in `variables`.
 
         Args:
             variables: The variables to count; other symbols are coefficients.
         """
+        if not isinstance(variables, (list, tuple)):
+            variables = [variables]
         return _verin.call("degree", self, variables)
 
     @_WithLazy
@@ -127,6 +130,67 @@ class AlgebraMethods:
 EXPRESSION_METHODS = (AlgebraMethods,)
 
 CONDITION_METHODS = ()
+
+
+class AlgebraPolynomialRingMethods:
+    """`PolynomialRing` methods owned by `verin-algebra`."""
+
+    __slots__ = ()
+
+    def __call__(self, expression: Expression, *, variables: dict[Expression, Expression] | None | Expression = None) -> Expression:
+        """Converts an expression into this ring, completing the variable map by exact name.
+
+        Args:
+            expression: The expression.
+            variables: Map symbols to distinct generators. Unmapped names match exactly.
+        """
+        if variables is not None and not isinstance(variables, dict):
+            variables = {variables: _verin.construct("Indeterminate", self)}
+        return _verin.call("polynomial_ring.apply", self, expression, variables)
+
+
+POLYNOMIALRING_METHODS = (AlgebraPolynomialRingMethods,)
+
+
+class Algebra_RingElementMethods:
+    """`_RingElement` methods owned by `verin-algebra`."""
+
+    __slots__ = ()
+
+    @property
+    def ring(self) -> Expression:
+        """Returns the polynomial ring of this indeterminate or ring expression."""
+        return _verin.call("ring", self)
+
+    def __call__(self, values: Expression) -> Expression:
+        """Evaluates this ring expression at the supplied value.
+
+        Args:
+            values: The values.
+        """
+        return _verin.call("polynomial_ring.evaluate", self, values)
+
+
+_RINGELEMENT_METHODS = (Algebra_RingElementMethods,)
+
+
+def polynomial_ring(name: str, coefficient_domain: Expression) -> list[Expression]:
+    """Returns a polynomial ring and its scoped indeterminate.
+
+    Args:
+        name: The name.
+        coefficient_domain: The coefficient domain.
+    """
+    return _verin.call("polynomial_ring", name, coefficient_domain)
+
+
+def finite_field(q: int) -> Expression:
+    """Returns the finite field of prime power order q.
+
+    Args:
+        q: The order of the field, a prime power.
+    """
+    return _verin.call("finite_field", q)
 
 
 @_WithLazy
@@ -232,4 +296,4 @@ def is_zero_dimensional(polynomials: list[Expression], variables: list[Expressio
     """
     return _verin.call("is_zero_dimensional", polynomials, variables, modulus)
 
-__all__ = ["AlgebraMethods", "gcd", "pseudo_remainder", "subresultants", "resultant", "groebner_basis", "is_zero_dimensional"]
+__all__ = ["AlgebraMethods", "AlgebraPolynomialRingMethods", "Algebra_RingElementMethods", "gcd", "pseudo_remainder", "subresultants", "resultant", "groebner_basis", "is_zero_dimensional"]

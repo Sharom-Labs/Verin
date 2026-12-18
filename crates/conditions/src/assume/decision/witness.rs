@@ -261,6 +261,16 @@ fn evaluate(ctx: &Ctx<'_>, e: Expr, memo: &mut IdMap<Expr, Expr>) -> Result<Opti
     if is(F::Power)
         && !matches!(ctx.view(args[1])?,NodeView::Integer(n) if n.to_i128().is_some_and(|k|(-16..=16).contains(&k)))
     {
+        // Large nonnegative powers of 0 and ±1 have bounded exact values.
+        if let (NodeView::Integer(x), NodeView::Integer(n)) =
+            (ctx.view(args[0])?, ctx.view(args[1])?)
+            && let Some(n) = n.to_i64().filter(|n| *n > 0)
+            && let Some(x) = x.to_i64().filter(|v| (-1..=1).contains(v))
+        {
+            return ctx
+                .integer(Integer::from_i64(if x == -1 && n % 2 == 0 { 1 } else { x }))
+                .map(Some);
+        }
         return Ok(None);
     }
     let v = ctx.construct(function, &args)?;

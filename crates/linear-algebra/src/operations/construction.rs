@@ -75,6 +75,10 @@ pub(crate) fn shape_operation(ctx: &Ctx<'_>, arguments: &[Value]) -> Result<Valu
 }
 
 pub(crate) fn entry_operation(ctx: &Ctx<'_>, arguments: &[Value]) -> Result<Value, Error> {
+    if let Some(v) = crate::deferred::shortcut(ctx, "entry", arguments)? {
+        return Ok(Value::Expr(v));
+    }
+
     let (dense, guards) = matrix_argument(ctx, "entry", arguments, 0)?;
     let row = size(arguments, 1, "row")?;
     let column = size(arguments, 2, "column")?;
@@ -95,6 +99,10 @@ pub(crate) fn entry_operation(ctx: &Ctx<'_>, arguments: &[Value]) -> Result<Valu
 }
 
 pub(crate) fn transpose_operation(ctx: &Ctx<'_>, arguments: &[Value]) -> Result<Value, Error> {
+    if let Some(v) = crate::deferred::shortcut(ctx, "transpose", arguments)? {
+        return Ok(Value::Expr(v));
+    }
+
     let (dense, guards) = matrix_argument(ctx, "transpose", arguments, 0)?;
     let mut entries: Vec<Expr> = Vec::with_capacity(dense.entries.len());
     for column in 0..dense.columns {

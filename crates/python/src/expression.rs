@@ -64,6 +64,10 @@ fn apply_arithmetic(
     /// Subtraction is adding the product with -1; division is multiplying
     /// by the power -1.
     use BuiltinFunction::{Add, Multiply, Power};
+    if let Some(value) = verin::matrix_binary(ctx, operation, a, b)? {
+        return Ok((value, ctx.node_kind(value)?));
+    }
+    let (a, b) = (ctx.force(a)?, ctx.force(b)?);
     if let Some(value) = verin::rounded_binary(ctx, operation, a, b)? {
         return Ok((value, ctx.node_kind(value)?));
     }
@@ -112,14 +116,12 @@ impl Expression {
         };
         let own = self.handle;
         engine::run_constructed_attached(py, &self.workspace, move |ctx| {
-            let own = ctx.force_tree(own)?;
-            let other = ctx.force_tree(other.resolve(ctx)?)?;
-            build(ctx, relation, own, other)
+            build(ctx, relation, own, other.resolve(ctx)?)
         })
     }
 
     fn text(&self, py: Python<'_>, form: Option<ToTextForm>) -> PyResult<String> {
-        let e = self.handle;
+        let e = self.observed(py)?;
         engine::run(py, &self.workspace, move |ctx| {
             ctx.to_text(e, ToTextOptions { form })
         })
@@ -232,12 +234,7 @@ impl Expression {
     fn __neg__(&self, py: Python<'_>) -> PyResult<Py<PyAny>> {
         let e = self.handle;
         engine::run_constructed_attached(py, &self.workspace, move |ctx| {
-            build(
-                ctx,
-                BuiltinFunction::Multiply,
-                minus_one(ctx)?,
-                ctx.force_tree(e)?,
-            )
+            apply_arithmetic(verin::Arithmetic::Multiply, ctx, minus_one(ctx)?, e)
         })
     }
 
