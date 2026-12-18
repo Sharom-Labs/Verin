@@ -61,6 +61,10 @@ direction.
 - **The foundation is frozen after the bones.** `execution`, `arithmetic`, and
   `kernel` rebuild nearly everything when edited. The kernel's interface is
   designed first, kept narrow and opaque, and each change to it lands alone.
+  The gate checks the three crate trees against `just/foundation-freeze.json`.
+  An intentional change needs a reviewed update to that crate’s Git tree ID
+  (`git rev-parse HEAD:crates/<crate>`), in a landing of its own. The check
+  rejects uncommitted foundation inputs and bundled repins.
 - **Tests follow behavior, not compilation.** Through `ctx`, a change can alter
   another crate's results without rebuilding it, so the gate selects tests
   from compile-time dependents and `ctx` callers (found in the source).
