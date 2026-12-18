@@ -153,3 +153,32 @@ fn a_reciprocal_is_nonzero_only_where_defined() {
         Ok(())
     });
 }
+
+#[test]
+fn sign_facts_follow_guard_chains_in_either_order() {
+    with_ctx(|ctx| {
+        let chain: Vec<_> = (0..6)
+            .map(|i| member(ctx, &format!("x{i}"), "Reals"))
+            .collect();
+        let mut guards: Vec<_> = chain
+            .windows(2)
+            .map(|w| relation(ctx, BuiltinFunction::Greater, w[0], w[1]))
+            .collect();
+        guards.push(relation(
+            ctx,
+            BuiltinFunction::Greater,
+            chain[5],
+            int(ctx, 0),
+        ));
+        let root = root_of_square(ctx, chain[0])?;
+        for reverse in [false, true] {
+            if reverse {
+                guards.reverse();
+            }
+            let c = ctx.construct_builtin(BuiltinFunction::And, &guards)?;
+            assert_eq!(parts(ctx, assume(ctx, root, c)?).0, chain[0]);
+        }
+        assert_eq!(root_of_square(ctx, chain[0])?, root);
+        Ok(())
+    });
+}
