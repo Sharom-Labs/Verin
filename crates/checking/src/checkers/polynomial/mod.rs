@@ -342,10 +342,25 @@ pub(crate) fn exact_identity(ctx: &Ctx<'_>, input: Expr, result: Expr) -> Result
         return Ok(false);
     }
     let mut guard_roots: Vec<Expr> = vec![input_value];
-    for &guard in input_guards.iter().chain(&result_guards) {
+    let mut unshared_roots: Vec<Expr> = vec![input_value];
+    for (&guard, other) in input_guards
+        .iter()
+        .map(|g| (g, &result_guards))
+        .chain(result_guards.iter().map(|g| (g, &input_guards)))
+    {
         if let Some((left, right)) = not_equal(ctx, guard)? {
             guard_roots.extend([left, right]);
+            if !other.contains(&guard) {
+                unshared_roots.extend([left, right]);
+            }
         }
+    }
+    // An atom only in one side's guard (`log(y)` in
+    // `x*(log(y)+1) - x*log(y) != 0`) can cancel out of the guard's
+    // reading, and its own domain would go uncompared (B2 in
+    // docs/design/checker-extraction.md): not decided here.
+    if Atoms::of(ctx, &unshared_roots)?.list.len() != input_atoms.list.len() {
+        return Ok(false);
     }
     let atoms = Atoms::of(ctx, &guard_roots)?;
     let (Some(left), Some(right)) = (

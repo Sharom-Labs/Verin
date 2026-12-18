@@ -177,8 +177,15 @@ impl Taylor {
         for &argument in arguments {
             jets.push(self.jet(evaluator, argument)?);
         }
+        // A constant jet in, a constant jet out holds only where the
+        // function is analytic: zero derivatives up to the order do not make
+        // a varying argument constant, so `sign(x^8)` is not `sign(0)` near
+        // 0. Functions not known to be analytic (cuts, components such as
+        // `sign`, anything unrecognised) never take the shortcut while an
+        // argument varies (B13 in docs/design/checker-extraction.md).
         if jets.iter().all(|jet| jet[1..].iter().all(is_zero))
-            && !(self.has_cut(evaluator.ctx, function)
+            && !((self.has_cut(evaluator.ctx, function)
+                || !self.analytic(evaluator.ctx, function))
                 && self.any_varies(evaluator.ctx, arguments)?)
         {
             return Ok(self.constant(evaluator.value(e)?));
@@ -337,6 +344,25 @@ impl Taylor {
                 .of(ctx, function)
                 .is_some_and(|named| !matches!(named, Named::Sinh | Named::Cosh | Named::Tanh))
             || (self.real && Component::of(ctx, function) == Some(Component::Phase))
+    }
+
+    /// Whether `function` is analytic wherever it is defined and has no
+    /// cut, apart from what `has_cut` reports.
+    fn analytic(&mut self, ctx: &Ctx<'_>, function: FunctionId) -> bool {
+        [
+            BuiltinFunction::Add,
+            BuiltinFunction::Multiply,
+            BuiltinFunction::Power,
+            BuiltinFunction::Hold,
+            BuiltinFunction::Exp,
+            BuiltinFunction::Log,
+            BuiltinFunction::Sin,
+            BuiltinFunction::Cos,
+            BuiltinFunction::Tan,
+        ]
+        .iter()
+        .any(|b| function == b.id())
+            || self.named.of(ctx, function).is_some()
     }
 
     fn any_varies(&mut self, ctx: &Ctx<'_>, arguments: &[Expr]) -> Result<bool, Error> {
