@@ -51,7 +51,9 @@ pub(crate) fn check_antiderivative_payload(
     payload: &[Expr],
     statement: Expr,
 ) -> Result<EvidenceLevel, Error> {
-    let &[integrand, variable, result] = payload else {
+    let (&[integrand, variable, result], 3 | 4) =
+        (payload.get(..3).unwrap_or_default(), payload.len())
+    else {
         return Ok(EvidenceLevel::Failed);
     };
     check(ctx, integrand, variable, result, || Ok(statement))

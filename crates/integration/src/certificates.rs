@@ -1,12 +1,13 @@
 //! The certificate of an antiderivative, recorded as a step while
 //! recording is on. Kind `antiderivative` (format version 1, owned by
-//! `cedar-checking`), payload `[integrand, variable, result]`, stated as
-//! the claim `tuple(payload...)`: wherever the result's guards hold and
-//! the result is differentiable, its derivative is the integrand.
+//! `cedar-checking`), with the claim `tuple(integrand, variable, result)`:
+//! wherever the result's guards hold and the result is differentiable, its
+//! derivative is the integrand. The payload starts with those three values;
+//! a recorded Rubi answer may append a witness for Lean replay.
 
 use cedar_kernel::{
-    BuiltinFunction, Certificate, Ctx, Error, Expr, NodeView, RuleTheorem, StandardDomain, Step,
-    Value,
+    BuiltinFunction, Certificate, Ctx, Error, Expr, Integer, NodeView, RuleTheorem, StandardDomain,
+    Step, Value,
 };
 
 pub(crate) fn record(
@@ -16,6 +17,7 @@ pub(crate) fn record(
     variable: Expr,
     result: Expr,
     citations: &[crate::rubi::Citation],
+    rubi: bool,
 ) -> Result<(), Error> {
     let (Some(operation), Some(kind)) = (
         ctx.operation("integrate"),
@@ -23,8 +25,43 @@ pub(crate) fn record(
     ) else {
         return Ok(());
     };
-    let payload = vec![integrand, variable, result];
-    let claim = ctx.construct_builtin(BuiltinFunction::Tuple, &payload)?;
+    let tuple = |items: &[Expr]| ctx.construct_builtin(BuiltinFunction::Tuple, items);
+    let mut payload = vec![integrand, variable, result];
+    let claim = tuple(&payload)?;
+    // Tuples lift guards. Encode each step value with its own conditions so
+    // a parent's guard is not accidentally used at a substituted coordinate.
+    let pack = |e| match ctx.view(e)? {
+        NodeView::Guarded { value, conditions } => tuple(&[value, tuple(conditions)?]),
+        _ => tuple(&[e, tuple(&[])?]),
+    };
+    if rubi && !citations.is_empty() && citations.iter().all(|c| c.replay.is_some()) {
+        let steps = citations
+            .iter()
+            .filter_map(|c| c.replay.as_ref())
+            .map(|step| {
+                let residuals = step
+                    .residuals
+                    .iter()
+                    .map(|&[f, value, at]| tuple(&[pack(f)?, pack(value)?, pack(at)?]))
+                    .collect::<Result<Vec<_>, _>>()?;
+                tuple(&[
+                    ctx.integer(Integer::from_i64(step.rule as i64))?,
+                    pack(step.integrand)?,
+                    pack(step.result)?,
+                    tuple(
+                        &step
+                            .bindings
+                            .iter()
+                            .copied()
+                            .map(pack)
+                            .collect::<Result<Vec<_>, _>>()?,
+                    )?,
+                    tuple(&residuals)?,
+                ])
+            })
+            .collect::<Result<Vec<_>, Error>>()?;
+        payload.push(tuple(&steps)?);
+    }
     let mut cites = vec![RuleTheorem("Cedar.Rules.antiderivativeCertificate".into())];
     if ctx
         .facts(variable)?
@@ -38,8 +75,8 @@ pub(crate) fn record(
     // `method="rubi"`: the Lean theorems of the OSR rules applied
     // (`OSR.` for v1, `Cedar.Rules.Rubi.` for extended powers), each
     // once, in order of first use.
-    for &citation in citations {
-        let theorem = RuleTheorem(citation.into());
+    for citation in citations {
+        let theorem = RuleTheorem(citation.theorem.into());
         if !cites.contains(&theorem) {
             cites.push(theorem);
         }

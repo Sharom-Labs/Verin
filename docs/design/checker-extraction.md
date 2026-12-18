@@ -100,7 +100,7 @@ them before any extraction starts.
 - *Fix:* use `unsigned_abs`, or compare against `-64..=64` before taking the
   absolute value.
 
-**B6. `solve`'s `cedar_proved` claims more than it checks. Traced unless marked.**
+**B6. `solve` claimed more than it checked. Fixed; original findings below.**
 
 - Only listed elements are checked; completeness is checked only for one
   complex unknown and one finite set (`solutions.rs:287`). Example: with `x`
@@ -407,24 +407,92 @@ Builds on: Gaussian and `Rational` only. Blockers: closures passed to
 `run_check` (`mod.rs:247`), `Vec<Vec<_>>`, `Vec::swap`, and iterator chains.
 Restructure as in the Gauss-Jordan root.
 
-### Solutions (`checkers/solutions.rs`), Engine
+### Solutions (`checkers/solutions.rs`), extracted
 
-| Path | Decides | Entry |
-|---|---|---|
-| residual exactly zero | each listed element substitutes to 0 by `is_zero` (drops guards, B6), engine `expand`/`cancel` (`:142-162`), or numerator in the ideal of the case's equations by engine `together` + `is_in_ideal` (`:196-243`; denominator ignored, B6) | `check_payload` `:58`, `residual_level` `:136` |
-| completeness, one case | one rational polynomial, one complex unknown, one `FiniteSet`: member count = `deg p − deg gcd(p, p′)`, by engine `degree`, `derivative`, and `gcd` | `count_roots` `:287` |
-| every other shape | `cedar_proved` without a completeness check; unreadable set parts are skipped (`:87-90`) | B6 |
+**One meaning of a proved answer.** A `solve` result or a bound
+`solution_set` certificate gets `cedar_proved` only for equality of sets.
+`Cedar.Verified.Checking.Solutions.solve_sound` in
+`lean/Cedar/Verified/Checking/Solutions/Solve.lean` proves for the actual
+`core/solutions.rs::solve` call, with no polynomial dictionary hypothesis:
 
-Engine operations on the path: `substitute` (`:103`, `:511`), `expand`,
-`cancel`, `together`, `is_in_ideal`, `free_symbols`, `degree`, `derivative`,
-`gcd`, and `force`. Only `is_zero`, `numerator`, `read_forms`, `read_cases`,
-`set_elements`, and the fallback `check_claim` belong to the checker.
-Restructuring: substitute in the core (tree substitution over the adapter's
-tree), use the identity core for the residual, and check ideal membership
-from a cofactor certificate (the engine proposes cofactors, the core
-multiplies back). Check completeness from an extracted square-free count over
-`cedar-polynomials`' univariate core, plus *pairwise distinctness* of members
-(an exact nonzero difference).
+- each listed expression denotes a number;
+- the finite set of those values is exactly
+  `{z : ℂ | sourceDenotation (atRoot env z) e = some 0}`.
+
+The right side requires **definedness**, not equality wherever both sides
+happen to exist. No root multiplicity or ordering is part of the answer.
+The theorem is partial correctness of a successful check; it does not say
+that search finds every certificate.
+
+**Completeness certificate.** `checkers/solutions/witness.rs` takes a
+rational polynomial candidate and runs extended Euclid on
+`cedar_polynomials::RationalPolynomial`. It proposes six constant-first
+coefficient sequences `p,g,a,b,s,t`. The extracted checker rebuilds them
+from rational literal slots. `horner_sound` proves that the same fold gives
+the expression tree, polynomial, formal derivative and, for `p,g` with
+checked nonzero last coefficient, exact degree. Its recurrence on `c+X·q`
+is `q+X·q′`, independent of the derivative used by search.
+
+`count_sound` checks the original equation against the Horner expression
+with Stage 3 `expand_sound` (including domains), then instantiates Stage
+4b `gcd_cofactors_spec` with the concrete Gaussian polynomial ring. Equality
+is subtraction and the proved zero test. It requires **all three** identities
+`p=g·a`, `p′=g·b`, `s·p+t·p′=g`. The last rules out a merely common divisor;
+no monic convention or engine gcd is trusted. This uses the same Bézout
+criterion as the factor/cancel work, but needs the full repeated factor,
+not just a yes/no coprimality test. `distinct_count` in `Roots.lean` proves
+that at each root of multiplicity m, g has multiplicity exactly m−1:
+divisibility gives the upper bound via the derivative, Bézout the lower.
+There are no other roots of g. Since both polynomials split over ℂ, the
+number of distinct roots is `natDegree p − natDegree g`. This also handles
+nonzero constants with empty answers. A shorter list refutes the answer.
+
+`members_sound` uses Stage 2b exact evaluation for each member and the
+substituted residual, and checks every pair by a nonzero **exact difference**.
+Distinct handles or separated boxes are not enough. The verified cardinality
+and inclusion now imply equality. Neither a successful membership check
+alone nor the untrusted Euclidean search can return a proof.
+
+**Other answers: solutions verified, completeness unchecked.** The same
+simultaneous substitution walks both children, guards and selections of the
+closed tree. Unlike sequential lifted definitions, the replacements see the
+original environment (`substitute_sound`). For symbolic residuals, the
+adapter collects equalities from the case conjunction. The polynomial
+library proposes a Gröbner basis with cofactors, reduces the residual and
+composes the quotients back to the **original** generators. `residual_sound`
+uses `expand_sound` to compare the substituted expression to that sum of
+products. A checked zero with total symbol padding handles direct identities
+and preserves strict atom coverage. `combination_zero` proves vanishing on
+the case variety, assuming defined zero generators and defined cofactors.
+The adapter uses total polynomial trees for these and for replacements on
+this path. A zero numerator over a vanishing denominator cannot match a
+defined sum. A guard the reader cannot justify is not stripped.
+
+A successful member-only check is capped at `numerically_checked`, even if
+all the residuals passed exactly. Remaining cases use the sampler with a
+fresh evaluation cache seeded by simultaneous values (possibly enclosures),
+checking both sides under the condition. Domain membership must also pass.
+A witnessed wrong or undefined solution refutes; no usable checks, empty
+answers without a count, unreadable set parts (including an unevaluated
+remainder), or unhandled top-level guards give no positive evidence. The
+checker does not infer exhaustive cases or completeness for systems,
+restricted domains, symbolic parameters or families.
+
+**Adapter boundary.** Rust binds the solution head, input equation and
+unknown tuple, decodes equality as left minus right, interns distinct
+unknown symbols first, maps literals and guard syntax as in Stage 2b, and
+reads every member. Only finite scalar symbols may occupy atom slots, not
+opaque calls hiding an unknown. The proof path requires one explicit
+complex unknown (default or `Complexes`), one equation, one unconditional
+`FiniteSet`, no other symbols, and a matching answer header. It accepts
+exactly evaluable Gaussian rational members; irrational radicals and
+algebraic root objects generally require boxes. Current search limits include
+48 degrees, 64 listed values, 1,024 tree visits and depth 64 per lowering.
+Case search is limited to 16 slots, 12 generators and 32 terms per proposed
+cofactor. Budget refusal is not a disproof. No dispatched engine operation
+is used for these decisions. The separate per-claim Lean replay described
+in [certification](certification.md) can still give `lean_certified` when
+it establishes its own completeness theorem.
 
 ### Other checkers
 
@@ -1341,12 +1409,13 @@ process at check time. The two fragments need not coincide.
   compared with its payload. Stating the Lean theorems first, as partial
   denotations with partial atoms, would have exposed each of these, so state
   each theorem before porting its code.
-- **Engine operations inside checkers.** `solutions.rs` (`substitute`,
+- **Engine operations inside checkers.** The former `solutions.rs` (`substitute`,
   `expand`, `cancel`, `together`, `is_in_ideal`, `degree`, `derivative`,
   `gcd`), the former `antiderivative.rs` path (`derivative`, and engine normalization), and
   `lifted.rs` (`construct`) make the engine part of the trust base. Proving
   the checker core proves nothing about those calls. Stage 0 fences them, and
-  stages 4b and 5 replace the lifted and antiderivative calls.
+  stages 4b and 5 replace the lifted and antiderivative calls. The solutions
+  core above replaces the remaining solve calls.
 - **Adapter trust.** The adapter is still trusted: atom identity, literal
   values, declared sorts, and sign facts. Keep it shared with the Lean
   translation's adapter so there is one contract to audit, and keep its
@@ -1405,11 +1474,8 @@ process at check time. The two fragments need not coincide.
 
 1. **Transition evidence** (above): keep `cedar_proved` for unextracted
    checkers, with the trust listed in the trace, or demote them?
-2. **Solve's meaning.** `cedar_proved` for `solve` currently means that "every
-   listed element is a solution" and, in one case, that the count is right. It
-   does not mean that the result is the solution set (B6). Should the level
-   attach to the weaker claim, with a stated claim kind, or should
-   `cedar_proved` wait for a completeness certificate?
+2. **Solve's meaning (resolved).** `cedar_proved` requires set equality.
+   Member-only checks get at most `numerically_checked`.
 3. **Unevaluated results.** Should an unevaluated `limit(...)` or `solve(...)`
    result carry `cedar_proved` at all? It claims nothing beyond `e = e`, and
    only when its arguments are the problem's (B7).

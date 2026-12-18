@@ -52,6 +52,10 @@ pub fn check(
     for (index, claim) in claims.iter().enumerate() {
         if let Some(reason) = claim.refusal() {
             verdicts[index] = Some(Verdict::Rejected(reason));
+        } else if !project.osr_replay && claim.imports.iter().any(|m| m == "CedarOSR.Replay") {
+            verdicts[index] = Some(Verdict::Rejected(
+                "Rubi replay needs the opt-in lean-osr project (CEDAR_OSR_LEAN)".into(),
+            ));
         } else if let Some(verdict) = cache.and_then(|cache| cache.get(&project.identity, claim)) {
             verdicts[index] = Some(verdict);
             cached += 1;

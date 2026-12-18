@@ -275,9 +275,12 @@ the original evidence.
   (`p = c ∏ (x − rᵢ)^mᵢ`; the proof turns `p(x) = 0` into
   `(∏ (x − rᵢ))^M = 0`). Anywhere else Lean proves only the substitution,
   and the level stays what Cedar's checker reached: `cedar_proved` at
-  most, which proves completeness only as its own checker says
-  (`checkers/solutions.rs`). Substituting into the original expression in
-  Lean retains denominators even if Cedar would cancel them.
+  most. The [extracted solutions checker](checker-extraction.md#solutions-checkerssolutionsrs-extracted)
+  requires set equality too: a Bézout-witnessed square-free count, exact
+  distinctness and defined zero residuals for a finite univariate answer.
+  All other positive checks mean **solutions verified, completeness
+  unchecked** and are capped at `numerically_checked`. Both paths retain
+  the original denominators.
   Unknown-domain facts are obligations. Empty-only and unsolved sets, and
   identities needing further algebraic relations or non-arithmetic
   functions, may have no proof.
@@ -339,6 +342,12 @@ Other gaps:
 - One persistent Lean process per session keeps Mathlib loaded.
 - Verdicts are cached, keyed by the certificate's hash and the pinned Lean and
   Mathlib versions.
+
+Real `method="rubi"` certificates that replay against OSR use the separate
+[`lean-osr/`](../../lean-osr/README.md) project. This is opt-in: installing
+Cedar or building its regular Lean library does not fetch the fork. A
+citation is not a proof of the answer, and proof of a narrower region
+never upgrades a whole antiderivative certificate.
 
 ## The bridge works both ways
 

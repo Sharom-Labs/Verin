@@ -16,6 +16,7 @@ cedar-format.workspace = true
 cedar-kernel.workspace = true
 cedar-lean.workspace = true
 cedar-number-theory.workspace = true
+cedar-osr.workspace = true
 cedar-polynomials.workspace = true
 
 [dev-dependencies]

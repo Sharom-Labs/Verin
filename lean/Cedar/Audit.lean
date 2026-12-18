@@ -230,6 +230,13 @@ import all Cedar.Verified.Checking.Reading.Powers
 import all Cedar.Verified.Checking.Reading.Radical
 import all Cedar.Verified.Checking.Reduction
 import all Cedar.Verified.Checking.Semantics
+import all Cedar.Verified.Checking.Solutions.Count
+import all Cedar.Verified.Checking.Solutions.Horner
+import all Cedar.Verified.Checking.Solutions.Ideal
+import all Cedar.Verified.Checking.Solutions.Members
+import all Cedar.Verified.Checking.Solutions.Roots
+import all Cedar.Verified.Checking.Solutions.Solve
+import all Cedar.Verified.Checking.Solutions.Substitution
 import all Cedar.Verified.Checking.SpaceClaims
 import all Cedar.Verified.Checking.Staircase
 import all Cedar.Verified.Checking.Storage

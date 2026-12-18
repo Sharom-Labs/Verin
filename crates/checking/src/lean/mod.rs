@@ -34,6 +34,7 @@ mod limits;
 mod polynomial;
 mod replay;
 mod roots;
+mod rubi;
 mod series;
 mod solutions;
 mod statement;
@@ -94,6 +95,8 @@ pub fn lean_claim(ctx: &Ctx<'_>, certificate: &Certificate) -> Result<LeanClaim,
 pub(crate) enum Coverage {
     /// The theorem implies the whole claim.
     Whole,
+    /// Also try an explicitly narrower theorem, without raising evidence.
+    WithFallback(Box<LeanClaim>),
     /// It implies only part of the claim (why not the rest): Lean's
     /// acceptance raises no level.
     Partial(String),
@@ -132,6 +135,12 @@ pub(crate) fn theorem(
         return Err(unsupported(
             "its claim is not the statement its payload proves",
         ));
+    }
+    if kind(crate::checkers::derivatives::ANTIDERIVATIVE) {
+        if !crate::checkers::claim_bound(ctx, certificate)? {
+            return Err(unsupported("the Rubi claim does not bind its payload"));
+        }
+        return rubi::claim(ctx, certificate);
     }
     let whole = |claim: LeanClaim| Ok((claim, Coverage::Whole));
     if kind(crate::checkers::derivatives::series::SERIES_EXPANSION) {

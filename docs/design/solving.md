@@ -124,22 +124,22 @@ and `SolutionShapeError` (the shape errors are `InvalidArgument` until it exists
 
 ## Certification
 
-Certificate kind `solution_set` (**proposed**), checker `substitute_solutions`
-(**proposed**), payload `[equations, tuple(unknowns), result]`. For every listed solution
-(each member of a finite set, the element of a family for every value of its symbols) and
-every equation, read again from the input:
+Certificate kind `solution_set`, checker `substitute_solutions`, payload
+`[equations, tuple(unknowns), result]`. The [extracted checker](checker-extraction.md#solutions-checkerssolutionsrs-extracted)
+proves set equality for a single rational polynomial in one complex unknown
+with an unconditional finite set of exactly evaluable roots. It verifies
+substitution, pairwise nonzero differences and a Bézout certificate for the
+count `deg p − deg gcd(p, p′)`. Fewer members than that count refute the claim.
 
-| Residual after substitution | Evidence |
+| Result of checking | Evidence |
 |---|---|
-| exactly zero after `expand` or `cancel` | `CedarProved` |
-| its numerator lies in the ideal of the case condition's equations (`is_in_ideal`) | `CedarProved` |
-| zero at sample points where the case condition holds | `NumericallyChecked` |
-| undefined, or nonzero at a point | `ClaimRefuted` |
+| Defined, distinct roots and proved complete count | `CedarProved` |
+| Members only: exact residual, checked case cofactors, or samples | At most `NumericallyChecked` (completeness unchecked) |
+| Unreadable part or empty answer without a count | `Unsupported` |
+| Witnessed undefined or nonzero residual under the case | `ClaimRefuted` |
 
-Completeness is the method's claim. The checker proves it in one shape: one polynomial
-with rational coefficients in one complex unknown answered by one finite set must list
-`deg p − deg gcd(p, p′)` values (its distinct roots); fewer raises `ClaimRefuted`. Which
-methods prove completeness by construction:
+The following are the **methods' arguments** for completeness, not additional
+checker proofs:
 
 | Method | Complete because |
 |---|---|
@@ -150,14 +150,14 @@ methods prove completeness by construction:
 | `"inverse"` | Every branch of the inverse, with the integer families. |
 | fractions, products, blocks | Each part complete; members are dropped only where the equation is undefined. |
 
-The `solve` workloads below are all `CedarProved` by this checker. Lean replay of
-`solution_set` certificates is not built.
+Independent [Lean replay](certification.md) can also certify individual
+answers when it proves completeness, not merely substitution.
 
 ## Workloads
 
 SymPy's `benchmarks/solve.py` solve classes, unblocked (24 workloads in
 `benchmarks/workloads/sympy-benchmarks-solving.json`). `linsolve` is `method="gauss"`.
-Expected results were verified by the checker (`CedarProved`), never recomputed by SymPy.
+Expected results are stored, never recomputed by SymPy.
 Cedar also gives the `y = 0` case of `TimeRationalSystemSymbol`, which SymPy drops.
 Not unblocked: `TimeSolveLinSys189x49` (a ring-level API), `TimeSparseSystem`'s matrix
 forms (`linear_eq_to_matrix`, `linsolve` of a matrix), and the solver test-suite and

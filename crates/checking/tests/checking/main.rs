@@ -11,6 +11,8 @@ mod gaussian;
 mod identity;
 
 mod lean;
+mod lean_rubi;
+
 mod matrix;
 mod recording;
 mod theorems;

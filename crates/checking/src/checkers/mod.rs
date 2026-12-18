@@ -402,6 +402,12 @@ fn claim_is_bound(ctx: &Ctx<'_>, kind: &str, certificate: &Certificate) -> Resul
         return Ok(true);
     }
     let p = certificate.payload.as_slice();
+    if kind == derivatives::ANTIDERIVATIVE {
+        // Tuple construction lifts argument guards; compare the canonical
+        // claim, including those guards, rather than only its bare tuple.
+        return Ok(matches!(p.len(), 3 | 4)
+            && ctx.construct_builtin(BuiltinFunction::Tuple, &p[..3])? == certificate.claim);
+    }
     let NodeView::Call {
         function,
         arguments: claimed,

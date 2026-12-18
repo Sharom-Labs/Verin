@@ -237,8 +237,21 @@ struct Goal {
     splits: u32,
 }
 
-/// A Lean theorem an applied rule cites, in first-use order.
-pub(crate) type Citation = &'static str;
+/// A successful rule application, in first-use order (including residuals).
+#[derive(Clone)]
+pub(crate) struct Citation {
+    pub theorem: &'static str,
+    pub replay: Option<Rc<ReplayStep>>,
+}
+
+pub(crate) struct ReplayStep {
+    pub rule: usize,
+    pub integrand: Expr,
+    pub result: Expr,
+    pub bindings: Vec<Expr>,
+    /// (integrand in the residual coordinate, primitive, argument).
+    pub residuals: Vec<[Expr; 3]>,
+}
 
 pub(crate) struct Rubi<'i, 'c, 'w> {
     integrator: &'i Integrator<'c, 'w>,
@@ -920,12 +933,18 @@ impl<'i, 'c, 'w> Rubi<'i, 'c, 'w> {
         };
         let replacement = TermBuilder { bound, ..builder };
         self.steps.set(self.steps.get() + 1);
-        if ctx.recording() {
-            self.citations.borrow_mut().push(theorem);
-        }
+        let mark = self.citations.borrow().len();
+        let mut residuals = Vec::new();
         let previous = self.assuming(&nonzero);
         let value = self
-            .replacement(agenda, replacement, body, log_parts.then_some(rule), depth)
+            .replacement(
+                agenda,
+                replacement,
+                body,
+                log_parts.then_some(rule),
+                depth,
+                &mut residuals,
+            )
             .await;
         self.nonzero.replace(previous);
         let Some(value) = value? else {
@@ -939,6 +958,23 @@ impl<'i, 'c, 'w> Rubi<'i, 'c, 'w> {
             && region::incompatible_square_bounds(ctx, conditions)?
         {
             return Ok(None);
+        }
+        if ctx.recording() {
+            let replay = (|| {
+                if fractional || self.domain != Domain::Real || !nonzero.is_empty() {
+                    return None;
+                }
+                Some(Rc::new(ReplayStep {
+                    rule: cedar_osr::data::integration_position(&rule.rule.id)?,
+                    integrand: f,
+                    result: answer,
+                    bindings: bindings.iter().copied().collect::<Option<Vec<_>>>()?,
+                    residuals,
+                }))
+            })();
+            self.citations
+                .borrow_mut()
+                .insert(mark, Citation { theorem, replay });
         }
         if nonzero.is_empty() {
             Ok(Some(answer))
@@ -959,6 +995,7 @@ impl<'i, 'c, 'w> Rubi<'i, 'c, 'w> {
         body: &Term,
         log_parts: Option<&CompiledRule<'_>>,
         depth: u32,
+        residuals: &mut Vec<[Expr; 3]>,
     ) -> Result<Option<Expr>, Error> {
         let ctx = self.ctx();
         let mut answers = Vec::new();
@@ -995,6 +1032,9 @@ impl<'i, 'c, 'w> Rubi<'i, 'c, 'w> {
             let Some(primitive) = self.residual(agenda, integrand, at, depth + 1).await? else {
                 return Ok(None);
             };
+            if ctx.recording() {
+                residuals.push([integrand, primitive, at]);
+            }
             answers.push(if at == self.variable() {
                 primitive
             } else {

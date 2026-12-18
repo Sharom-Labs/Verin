@@ -18,6 +18,9 @@ use crate::hash::{Hasher, hex};
 /// Names the Lean project to check claims in (proposed name).
 pub const PROJECT_VARIABLE: &str = "CEDAR_LEAN_PROJECT";
 
+/// The local OSR fork used by the optional Rubi proof project.
+pub const OSR_VARIABLE: &str = "CEDAR_OSR_LEAN";
+
 /// A built Lean project, ready to check files in.
 #[derive(Clone, Debug)]
 pub struct LeanProject {
@@ -32,6 +35,7 @@ pub struct LeanProject {
     /// configuration, and the source of the project's own library
     /// (`Cedar.lean` and everything below `Cedar/`), whose build is current.
     pub(crate) identity: String,
+    pub(crate) osr_replay: bool,
 }
 
 impl LeanProject {
@@ -62,7 +66,15 @@ impl LeanProject {
                 root.display()
             )));
         }
-        let sources = source_hash(root);
+        let osr = replay_dependency(root)?;
+        let sources = match &osr {
+            Some((_, revision)) => format!(
+                "{}:{}:{revision}",
+                source_hash(root),
+                source_hash(&root.join("../lean"))
+            ),
+            None => source_hash(root),
+        };
         let stamp = (root.to_path_buf(), sources.clone(), build_stamp(root));
         // The freshness check (about 3 s on Cedar's project, mostly Lake
         // reading Mathlib's traces) runs beside `lake env` (about 1.5 s),
@@ -122,6 +134,19 @@ impl LeanProject {
                 "`lake env` did not name the Lean executable and module path".into(),
             ));
         };
+        if let Some((osr, _)) = &osr {
+            let library = osr
+                .join(".lake/build/lib/lean")
+                .canonicalize()
+                .map_err(|e| LeanError(format!("OSR Lean build is unavailable: {e}")))?;
+            if !std::env::split_paths(&OsString::from(&lean_path))
+                .any(|p| p.canonicalize().is_ok_and(|p| p == library))
+            {
+                return Err(LeanError(format!(
+                    "the Lake manifest does not use {OSR_VARIABLE}; refresh the opt-in project"
+                )));
+            }
+        }
         let mut hasher = Hasher::new();
         hasher.text(&variable("LEAN_GITHASH").unwrap_or_default());
         hasher.text(&sources);
@@ -130,8 +155,57 @@ impl LeanProject {
             lean: PathBuf::from(lean),
             lean_path: OsString::from(lean_path),
             identity: hex(hasher.finish()),
+            osr_replay: osr.is_some(),
         })
     }
+}
+
+/// The opt-in project pins the checked OSR source. Without this check the
+/// manifest would identify only its path, so a changed local OSR theorem
+/// could inherit verdicts from a different checkout at that path.
+fn replay_dependency(root: &Path) -> Result<Option<(PathBuf, String)>, LeanError> {
+    let pin = root.join("osr-revision");
+    if !pin.is_file() {
+        return Ok(None);
+    }
+    let path = std::env::var_os(OSR_VARIABLE)
+        .filter(|v| !v.is_empty())
+        .map(PathBuf::from)
+        .ok_or_else(|| {
+            LeanError(format!(
+                "set {OSR_VARIABLE} to the local OSR fork for Rubi replay"
+            ))
+        })?;
+    let expected =
+        std::fs::read_to_string(pin).map_err(|e| LeanError(format!("cannot read OSR pin: {e}")))?;
+    let git = |args: &[&str]| {
+        Command::new("git")
+            .args(args)
+            .current_dir(&path)
+            .output()
+            .map_err(|e| LeanError(format!("cannot check OSR revision: {e}")))
+    };
+    let head = git(&["rev-parse", "HEAD"])?;
+    let clean = git(&[
+        "diff",
+        "--quiet",
+        "HEAD",
+        "--",
+        "OSR",
+        "OSR.lean",
+        "lakefile.lean",
+        "lakefile.toml",
+        "lake-manifest.json",
+        "lean-toolchain",
+    ])?;
+    let revision = String::from_utf8_lossy(&head.stdout);
+    if !head.status.success() || revision.trim() != expected.trim() || !clean.status.success() {
+        return Err(LeanError(format!(
+            "Rubi replay requires the unmodified OSR sources at {} in {OSR_VARIABLE}",
+            expected.trim()
+        )));
+    }
+    Ok(Some((path, revision.trim().to_string())))
 }
 
 /// Projects (root, [`source_hash`], [`build_stamp`]) whose build was found
@@ -166,6 +240,7 @@ fn source_hash(root: &Path) -> String {
     }
     let mut sources = Vec::new();
     collect_sources(&root.join("Cedar"), &mut sources);
+    collect_sources(&root.join("CedarOSR"), &mut sources);
     sources.sort();
     for source in &sources {
         let relative = source.strip_prefix(root).unwrap_or(source);
