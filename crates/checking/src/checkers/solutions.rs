@@ -312,8 +312,11 @@ fn count_roots(
     let Some(symbols) = checker_result(free_symbols(ctx, form))? else {
         return Ok(EvidenceLevel::Unsupported);
     };
+    // With parameters the number of distinct roots depends on their values
+    // (`x^2 - a` at `a = 0`), so completeness is not decided here (B6 in
+    // docs/design/checker-extraction.md).
     if symbols.iter().any(|&symbol| symbol != unknown) {
-        return Ok(EvidenceLevel::CedarProved);
+        return Ok(EvidenceLevel::Unsupported);
     }
     let degree = |e| {
         ctx.call_named(

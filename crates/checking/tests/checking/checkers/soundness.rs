@@ -463,3 +463,19 @@ fn b11_a_result_only_atom_keeps_its_domain() {
         Ok(())
     });
 }
+
+#[test]
+fn b6_a_parametric_solution_set_missing_a_root_is_not_proved() {
+    with_ctx(|ctx| {
+        let x = symbol(ctx, "x");
+        let a = symbol(ctx, "a");
+        // x^2 - a answered by {sqrt(a)}, without -sqrt(a).
+        let equation = add(ctx, &[power(ctx, x, 2), times(ctx, int(ctx, -1), a)]);
+        let half = fraction(ctx, 1, 2);
+        let root = ctx.power(a, half)?;
+        let only_one = call(ctx, "FiniteSet", &[root]);
+        let answer = solve_answered(ctx, equation, x, only_one)?;
+        assert!(not_proved(solve_level(ctx, equation, x, answer)));
+        Ok(())
+    });
+}
