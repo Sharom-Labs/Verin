@@ -46,7 +46,11 @@ impl Gaussian {
 }
 
 /// The positive `degree`-th root of a positive rational, if it is rational.
-fn rational_root(value: &Rational, degree: u32, run: &Run) -> Result<Option<Rational>, Error> {
+pub(super) fn rational_root(
+    value: &Rational,
+    degree: u32,
+    run: &Run,
+) -> Result<Option<Rational>, Error> {
     let (Some(numerator), Some(denominator)) = (
         integer_root(value.numerator(), degree),
         integer_root(value.denominator(), degree),

@@ -3,9 +3,11 @@
 use cedar_arithmetic::Integer;
 use cedar_kernel::{BuiltinFunction, Ctx, Error, ErrorKind, EvidenceLevel, Expr, IdMap, SymbolId};
 
-use super::evaluate::Evaluator;
+use super::closed::{self, Request};
+use super::evaluate::{Evaluation, Evaluator};
 use super::gaussian::Gaussian;
 use super::points::{Sampler, symbols, symbols_and_functions};
+use cedar_kernel::Truth;
 
 /// Stop after this many points agree.
 const ENOUGH_POINTS: usize = 8;
@@ -51,15 +53,68 @@ pub(crate) enum Outcome {
 pub(crate) fn check_at_points(
     ctx: &Ctx<'_>,
     roots: &[Expr],
+    property: impl FnMut(&mut Evaluator<'_, '_>) -> Result<Verdict, Error>,
+) -> Result<Outcome, Error> {
+    sample(ctx, roots, None, property)
+}
+
+/// Closed scalar claims take their exact verdict only from the extracted
+/// property. Sampling remains useful for refutations and numerical evidence.
+pub(super) fn check_property(
+    ctx: &Ctx<'_>,
+    roots: &[Expr],
+    request: Request<'_>,
+) -> Result<Outcome, Error> {
+    sample(ctx, roots, Some(&request), |ev| match request {
+        Request::Equation(guards, given, left, right) => {
+            let mut holds = ev.all(guards)?;
+            if let (Truth::True, Some(c)) = (holds, given) {
+                holds = ev.truth(c)?;
+            }
+            super::equation_at_point(ev, holds, left, right)
+        }
+        Request::Assume(condition, left, right) => {
+            let holds = ev.truth(condition)?;
+            if holds == Truth::False {
+                return Ok(match ev.value(right)? {
+                    value if value.is_value() => Verdict::Fails,
+                    Evaluation::Undecided => Verdict::Undecided,
+                    _ => Verdict::Skip,
+                });
+            }
+            super::equation_at_point(ev, holds, left, right)
+        }
+        Request::Step(conditions, step) => {
+            if ev.all(conditions)? != Truth::True {
+                return Ok(Verdict::Skip);
+            }
+            let expected = ev.call(step.function, &step.arguments)?;
+            super::agrees(ev, &expected, step.output)
+        }
+        Request::Value(x, e) => super::agrees(ev, &Evaluation::Value(x.clone()), e),
+    })
+}
+
+fn sample(
+    ctx: &Ctx<'_>,
+    roots: &[Expr],
+    request: Option<&Request<'_>>,
     mut property: impl FnMut(&mut Evaluator<'_, '_>) -> Result<Verdict, Error>,
 ) -> Result<Outcome, Error> {
     let (symbols, functions) = symbols_and_functions(ctx, roots)?;
+    let closed = symbols.is_empty() && !functions;
+    if closed
+        && let Some(request) = request
+        && closed::proves(ctx, request)?
+    {
+        return Ok(Outcome::Level(EvidenceLevel::CedarProved));
+    }
     let seed = roots
         .iter()
         .fold(0u128, |seed, &e| seed.rotate_left(7) ^ ctx.content_hash(e));
     let mut sampler = Sampler::new(seed);
     let mut agreed = 0;
-    let mut exactly = 0;
+    let closed_exact = closed && request.is_none();
     // Points exact evaluation could not decide but boxes may, for the
     // second pass: exact points are cheaper, so they come first.
     let mut deferred = Vec::new();
@@ -69,10 +124,13 @@ pub(crate) fn check_at_points(
             continue;
         };
         let mut evaluator = Evaluator::new(ctx, &point, None, seed);
+        evaluator.closed_exact = closed_exact;
         match property(&mut evaluator)? {
             Verdict::Holds => {
                 agreed += 1;
-                exactly += 1;
+                if closed_exact {
+                    return Ok(Outcome::Level(EvidenceLevel::CedarProved));
+                }
             }
             Verdict::Fails => return Ok(Outcome::Refuted(point)),
             _ if evaluator.needed_boxes() => deferred.push(point),
@@ -89,11 +147,8 @@ pub(crate) fn check_at_points(
         for precision in PRECISIONS {
             let mut evaluator = Evaluator::new(ctx, &point, Some(precision), seed);
             match property(&mut evaluator)? {
-                Verdict::Holds => {
-                    agreed += 1;
-                    exactly += 1;
-                }
-                Verdict::HoldsApproximately => agreed += 1,
+                // Even an exact-looking value may depend on a box-decided branch.
+                Verdict::Holds | Verdict::HoldsApproximately => agreed += 1,
                 Verdict::Fails => return Ok(Outcome::Refuted(point)),
                 Verdict::Undecided => continue,
                 Verdict::Skip => {}
@@ -102,9 +157,7 @@ pub(crate) fn check_at_points(
         }
     }
     Ok(Outcome::Level(
-        if symbols.is_empty() && exactly == 1 && !functions {
-            EvidenceLevel::CedarProved
-        } else if agreed >= MINIMUM_POINTS || (symbols.is_empty() && agreed == 1) {
+        if agreed >= MINIMUM_POINTS || (symbols.is_empty() && agreed == 1) {
             EvidenceLevel::NumericallyChecked
         } else {
             EvidenceLevel::Inconclusive

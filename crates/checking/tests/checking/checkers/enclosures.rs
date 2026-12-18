@@ -198,3 +198,29 @@ fn guards_are_decided_by_boxes() {
         Ok(())
     });
 }
+
+#[test]
+fn a_box_decided_branch_does_not_prove_an_exact_number() {
+    with_ctx(|ctx| {
+        let one = int(ctx, 1);
+        let two = int(ctx, 2);
+        let pi = constant(ctx, "pi");
+        let above = relation(ctx, BuiltinFunction::Greater, pi, int(ctx, 3));
+        let yes = ctx.construct_builtin(BuiltinFunction::True, &[])?;
+        let step = |condition| ConstructionStep {
+            function: BuiltinFunction::Piecewise.id(),
+            arguments: vec![one, condition, two, yes],
+            output: one,
+            conditions: vec![],
+            assumed: vec![],
+            theorems: vec![RuleTheorem("Cedar.Rules.keep".into())],
+        };
+        assert_eq!(
+            check_step(ctx, &step(above))?,
+            EvidenceLevel::NumericallyChecked
+        );
+        let exact = relation(ctx, BuiltinFunction::Greater, two, one);
+        assert_eq!(check_step(ctx, &step(exact))?, EvidenceLevel::CedarProved);
+        Ok(())
+    });
+}

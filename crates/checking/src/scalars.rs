@@ -2,7 +2,7 @@
 //! the Lean adapter. A domain that merely contains finite numbers (such
 //! as ExtendedReals) is not evidence that every member is finite.
 
-use cedar_kernel::{Ctx, Error, Expr, FactBits, IdSet, NodeView, StandardDomain};
+use cedar_kernel::{Ctx, Error, Expr, FactBits, IdMap, IdSet, NodeView, StandardDomain};
 
 pub(crate) fn finite_symbol(ctx: &Ctx<'_>, symbol: Expr) -> Result<bool, Error> {
     let facts = ctx.stored_facts(symbol)?;
@@ -39,4 +39,26 @@ pub(crate) fn finite_symbols(ctx: &Ctx<'_>, roots: &[Expr]) -> Result<bool, Erro
         }
     }
     Ok(true)
+}
+
+/// Handle interning shared by the Lean and exact-checker tree adapters.
+/// IDs are local to a single translation, not hashes of expression content.
+#[derive(Default)]
+pub(crate) struct AtomTable {
+    ids: IdMap<Expr, usize>,
+    handles: Vec<Expr>,
+}
+
+impl AtomTable {
+    pub(crate) fn intern(&mut self, e: Expr) -> usize {
+        *self.ids.entry(e).or_insert_with(|| {
+            let id = self.handles.len();
+            self.handles.push(e);
+            id
+        })
+    }
+
+    pub(crate) fn handle(&self, id: usize) -> Expr {
+        self.handles[id]
+    }
 }

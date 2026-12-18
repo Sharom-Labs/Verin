@@ -483,8 +483,17 @@ impl Taylor {
 
     /// `s_k = (1/k) Σ j u_j c_(k-j)`, `c_k = -(1/k) Σ j u_j s_(k-j)`.
     fn sine_cosine(&self, evaluator: &mut Evaluator<'_, '_>, u: &Jet) -> Result<(Jet, Jet), Error> {
-        let mut sine = vec![evaluator.apply(builtin(BuiltinFunction::Sin), vec![u[0].clone()])?];
-        let mut cosine = vec![evaluator.apply(builtin(BuiltinFunction::Cos), vec![u[0].clone()])?];
+        let (s, c) = if let Evaluation::Value(x) = &u[0]
+            && let Some((s, c)) = crate::core::closed::sine_cosine(x)
+        {
+            (Evaluation::Value(s), Evaluation::Value(c))
+        } else {
+            (
+                evaluator.apply(builtin(BuiltinFunction::Sin), vec![u[0].clone()])?,
+                evaluator.apply(builtin(BuiltinFunction::Cos), vec![u[0].clone()])?,
+            )
+        };
+        let (mut sine, mut cosine) = (vec![s], vec![c]);
         for k in 1..=self.order {
             let (mut for_sine, mut for_cosine) = (Vec::new(), Vec::new());
             for j in 1..=k {

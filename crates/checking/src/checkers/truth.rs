@@ -32,6 +32,15 @@ impl Evaluator<'_, '_> {
     /// Decides a condition at this point. A comparison with an undefined
     /// side is false: it is not a statement about any value.
     pub(crate) fn truth(&mut self, condition: Expr) -> Result<Truth, Error> {
+        if self.closed_exact {
+            return Ok(match super::closed::guard(self.ctx, condition)? {
+                crate::core::closed::Exact::Boolean(b) => decided(b),
+                _ => {
+                    self.note_needed_boxes();
+                    Truth::Unknown
+                }
+            });
+        }
         let (function, arguments) = match self.ctx.view(condition)? {
             NodeView::Call {
                 function,
