@@ -357,3 +357,68 @@ fn b14_an_antiderivative_is_not_proved_through_a_zero_reciprocal() {
         Ok(())
     });
 }
+
+/// `solve(equation, [x])` with its solution cases replaced by `cases`.
+fn solve_answered(ctx: &Ctx<'_>, equation: Expr, x: Expr, cases: Expr) -> Result<Expr, Error> {
+    let Value::Expr(solved) =
+        ctx.call_named(
+        "solve",
+        &[
+            Value::Expr(equation),
+            Value::List(vec![Value::Expr(x)]),
+            Value::Text("auto".into()),
+        ],
+    )?
+    else {
+        panic!("solve gives an expression");
+    };
+    let solved = ctx.force(solved)?;
+    let NodeView::Call {
+        function,
+        arguments: &[first, listed, _],
+    } = ctx.view(solved)?
+    else {
+        panic!("a solution has three parts");
+    };
+    ctx.construct(function, &[first, listed, cases])
+}
+
+fn solve_level(ctx: &Ctx<'_>, equation: Expr, x: Expr, answer: Expr) -> Result<EvidenceLevel, Error> {
+    checked(
+        ctx,
+        "solve",
+        &[
+            Value::Expr(equation),
+            Value::List(vec![Value::Expr(x)]),
+            Value::Text("auto".into()),
+        ],
+        Value::Expr(answer),
+    )
+}
+
+#[test]
+fn b6_a_real_solution_set_missing_a_root_is_not_proved() {
+    with_ctx(|ctx| {
+        let x = member(ctx, "x", "Reals");
+        let equation = add(ctx, &[power(ctx, x, 2), int(ctx, -1)]);
+        let only_one = call(ctx, "FiniteSet", &[int(ctx, 1)]);
+        let answer = solve_answered(ctx, equation, x, only_one)?;
+        assert!(not_proved(solve_level(ctx, equation, x, answer)));
+        Ok(())
+    });
+}
+
+#[test]
+fn b6_an_interval_is_not_a_checked_solution_set() {
+    with_ctx(|ctx| {
+        let x = symbol(ctx, "x");
+        let equation = add(ctx, &[x, int(ctx, -5)]);
+        let interval = {
+            let closed = ctx.construct_builtin(BuiltinFunction::False, &[])?;
+            call(ctx, "Interval", &[int(ctx, 0), int(ctx, 1), closed, closed])
+        };
+        let answer = solve_answered(ctx, equation, x, interval)?;
+        assert!(not_proved(solve_level(ctx, equation, x, answer)));
+        Ok(())
+    });
+}
