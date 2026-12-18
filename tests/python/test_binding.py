@@ -211,3 +211,12 @@ def test_pretty_radical_preserves_its_index_and_entire_radicand(degree, index):
     assert roof == index + "┌" + "─" * len("x + 1")
     assert base == " " * len(index) + "√x + 1"
     assert Expression.parse(str(e)) == e
+
+
+def test_notebook_treats_newlines_and_angle_brackets_in_names_as_math_text():
+    e = Symbol("note\n\n<tag>")
+    assert e._repr_markdown_().splitlines() == [
+        "$$",
+        r"\mathit{note\mathtt{\backslash n}\mathtt{\backslash n}\lt{}tag\gt{}}",
+        "$$",
+    ]

@@ -92,7 +92,7 @@ pub(super) fn head(name: &str) -> Option<&'static str> {
         "PolynomialRing" => r"\operatorname{PolynomialRing}",
         "Indeterminate" => r"\operatorname{Indeterminate}",
         "ring_element" => r"\operatorname{RingElement}",
-        "root" => r"\operatorname{Root}",
+        "root" => r"\operatorname{root}",
         "integral" => r"\int",
         "limit" => r"\lim",
         "no_limit" => r"\operatorname{NoLimit}",

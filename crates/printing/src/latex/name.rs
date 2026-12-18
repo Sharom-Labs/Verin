@@ -184,6 +184,19 @@ fn write_escaped(text: &str, out: &mut String) {
                 out.push('\\');
                 out.push(c);
             }
+            '<' => out.push_str(r"\lt{}"),
+            '>' => out.push_str(r"\gt{}"),
+            ' ' => out.push_str(r"\ "),
+            '\n' => out.push_str(r"\mathtt{\backslash n}"),
+            '\r' => out.push_str(r"\mathtt{\backslash r}"),
+            '\t' => out.push_str(r"\mathtt{\backslash t}"),
+            c if c.is_control() || matches!(c, '\u{2028}' | '\u{2029}') => {
+                use std::fmt::Write;
+                // Names are math text, not Markdown block boundaries or
+                // literal HTML. Keep unusual whitespace visible in LaTeX.
+                write!(out, r"\mathtt{{\backslash u{:04x}}}", u32::from(c))
+                    .expect("writing to a String cannot fail");
+            }
             '~' => out.push_str("\\textasciitilde{}"),
             '^' => out.push_str("\\textasciicircum{}"),
             '\\' => out.push_str("\\textbackslash{}"),

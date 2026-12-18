@@ -12,17 +12,17 @@ pub(super) struct Layout {
 impl Layout {
     pub(super) fn text(text: impl Into<String>) -> Self {
         let mut text = text.into();
-        if text.chars().any(char::is_control) {
-            text = text
-                .chars()
-                .flat_map(|c| {
-                    if c.is_control() {
-                        c.escape_default().collect::<Vec<_>>()
-                    } else {
-                        vec![c]
-                    }
-                })
-                .collect();
+        let needs_escaping = |c: char| c.is_control() || matches!(c, '\u{2028}' | '\u{2029}');
+        if text.chars().any(needs_escaping) {
+            let mut escaped = String::with_capacity(text.len());
+            for c in text.chars() {
+                if needs_escaping(c) {
+                    escaped.extend(c.escape_default());
+                } else {
+                    escaped.push(c);
+                }
+            }
+            text = escaped;
         }
         Self::rows(vec![text], 0)
     }
