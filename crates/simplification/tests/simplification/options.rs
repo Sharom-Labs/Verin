@@ -189,35 +189,58 @@ fn workspace_timeout_is_not_swallowed_as_an_operation_budget() {
 
 #[test]
 fn an_expired_exploration_does_not_publish_its_candidate() {
+    assert_expired_exploration(
+        SimplifyStrategy::Search,
+        Some(SimplifyReportStrategy::Search),
+    );
+}
+
+#[test]
+fn an_expired_portfolio_report_keeps_the_incumbent() {
+    assert_expired_exploration(
+        SimplifyStrategy::Portfolio,
+        Some(SimplifyReportStrategy::Portfolio),
+    );
+}
+
+#[test]
+fn an_expired_search_publishes_one_incomplete_part() {
+    assert_expired_exploration(SimplifyStrategy::Search, None);
+}
+
+#[test]
+fn an_expired_portfolio_publishes_one_incomplete_part() {
+    assert_expired_exploration(SimplifyStrategy::Portfolio, None);
+}
+
+fn assert_expired_exploration(strategy: SimplifyStrategy, report: Option<SimplifyReportStrategy>) {
     use std::{sync::Arc, time::Duration};
 
     let test = verin_test_support::start();
     let workspace = Workspace::new(verin::registry());
     test.track_engine_memory(workspace.engine_memory());
     let deadline = Duration::from_secs(1);
-    for strategy in [
-        SimplifyReportStrategy::Search,
-        SimplifyReportStrategy::Portfolio,
-    ] {
-        let Clock::Fake(clock) = Clock::Fake(Default::default()) else {
-            unreachable!()
-        };
-        let run = Run::new(
-            Limits::default(),
-            Clock::Fake(clock.clone()),
-            CancelToken::new(),
-            workspace.engine_memory().clone(),
-            1,
-        );
-        workspace
-            .run(Arc::new(Settings::default()), &run, |ctx| {
-                let input = parse(ctx, "sin(2*x)/(sin(x)*cos(x))");
-                let cost = Cost::measure(move |ctx, expr| {
-                    if matches!(ctx.view(expr)?, NodeView::Guarded { .. }) {
-                        clock.advance(deadline);
-                    }
-                    verin_simplification::size(ctx, expr)
-                });
+    let Clock::Fake(clock) = Clock::Fake(Default::default()) else {
+        unreachable!()
+    };
+    let run = Run::new(
+        Limits::default(),
+        Clock::Fake(clock.clone()),
+        CancelToken::new(),
+        workspace.engine_memory().clone(),
+        1,
+    );
+    workspace
+        .run(Arc::new(Settings::default()), &run, |ctx| {
+            let input = parse(ctx, "sin(y)^2+cos(y)^2+sin(2*x)/(sin(x)*cos(x))");
+            let incumbent = parse(ctx, "1+sin(2*x)/(sin(x)*cos(x))");
+            let cost = Cost::measure(move |ctx, expr| {
+                if matches!(ctx.view(expr)?, NodeView::Guarded { .. }) {
+                    clock.advance(deadline);
+                }
+                verin_simplification::size(ctx, expr)
+            });
+            if let Some(strategy) = report {
                 let report = ctx.simplify_report(
                     input,
                     SimplifyReportOptions {
@@ -229,17 +252,36 @@ fn an_expired_exploration_does_not_publish_its_candidate() {
                     },
                 )?;
                 assert!(report.budget_exhausted);
-                assert_eq!(report.result, input);
+                assert_eq!(report.result, incumbent);
                 assert!(
                     report
                         .steps
                         .iter()
-                        .all(|step| !step.accepted && step.after.is_none())
+                        .all(|step| step.method == "trig.matching"
+                            || (!step.accepted && step.after.is_none()))
                 );
-                Ok::<_, Error>(())
-            })
-            .unwrap();
-    }
+            } else {
+                let stopped = ctx.simplify(
+                    input,
+                    SimplifyOptions {
+                        method: methods(&["trig"]),
+                        budget: Some(Budget::Time(deadline)),
+                        cost: Some(cost),
+                        strategy,
+                        ..Default::default()
+                    },
+                )?;
+                assert_eq!(ctx.force(stopped)?, incumbent);
+                let parts = ctx.incomplete_parts(stopped, Default::default())?;
+                let [part] = parts.as_slice() else {
+                    panic!("expected one incomplete part: {parts:?}")
+                };
+                assert_eq!(part.part, stopped);
+                assert_eq!(part.reason, "time_limit");
+            }
+            Ok::<_, Error>(())
+        })
+        .unwrap();
     drop(workspace);
     test.finish();
 }
