@@ -1,6 +1,7 @@
 module
 public import Cedar.Verified.Checking.Structure.Derivative
 public import Cedar.Verified.Checking.Structure.Biquadratic
+public import Cedar.Verified.Checking.Structure.ZassenhausReplay
 public import Cedar.Verified.Checking.Claim.Identity
 public import Cedar.Rules.AlgebraicNumbers
 import all Cedar.Extracted.Checking.Gaussian
@@ -91,9 +92,12 @@ inductive RationalReplay : ℚ[X] → Prop where
       cedar_checking.core.irreducible.quadratic 1#i64 B C' k = ok true →
       cedar_checking.core.irreducible.quadratic 1#i64 0#i64 nc l = ok true →
       RationalReplay (X^4+C (d.val : ℚ)*X^3+C (b.val : ℚ)*X^2+C (a.val : ℚ)*X+C (c.val : ℚ))
+  | zassenhaus {f : Poly.ZP} : ZassenhausReplay f →
+      RationalReplay ((Poly.zVal f).map (Int.castRingHom ℚ))
+  | neg {f : ℚ[X]} : RationalReplay f → RationalReplay (-f)
 
 theorem rational_sound {f : ℚ[X]} (h : RationalReplay f) : Irreducible f := by
-  cases h with
+  induction h with
   | linear h => exact linear_sound h
   | quadratic h => exact quadratic_sound h
   | biquadratic ec ed h₁ h₂ h₃ =>
@@ -105,6 +109,10 @@ theorem rational_sound {f : ℚ[X]} (h : RationalReplay f) : Irreducible f := by
     exact quartic_shift_sound shift (quartic_square_sides_sound sides mid low high)
   | shifted_nonsquare shift neg mid side =>
     exact quartic_shift_sound shift (quartic_nonsquare_sound neg mid side)
+  | zassenhaus h => exact h.sound
+  | neg _ ih =>
+    rw [← neg_one_mul, irreducible_isUnit_mul (isUnit_one.neg : IsUnit (-1 : ℚ[X]))]
+    exact ih
 
 /-- Interpret a rational univariate polynomial in the selected indeterminate. -/
 def atAxis (i : Fin n) (q : ℚ[X]) : GPoly n :=

@@ -1,4 +1,5 @@
 module
+public import Cedar.Verified.Checking.Structure.CapacityReplay
 public import Cedar.Verified.Checking.Structure.Center
 public import Cedar.Verified.Poly.Construct
 public import Cedar.Verified.Checking.Structure.PseudoReject
@@ -167,46 +168,56 @@ theorem centered_sound {m : ℕ} {modu : Z} (hv : valid modu)
 used both by lifted product replay and by subset extensions. -/
 theorem centered_product_sound {m : ℕ} {modu : Z} (vm : valid modu)
     (size : limbs modu < Usize.max) (mv : value modu = (m : ℤ)) (pos : 0 < m)
-    (run : Exec) (readyRun : ready (some run)) {l r out : ZP} {a b : ℕ}
-    (hl : Fits (ZB a) l.coefficients.val) (hr : Fits (ZB b) r.coefficients.val)
-    (cap : workspace (rowCost a b l.coefficients.val.length))
-    (sz : l.coefficients.val.length+r.coefficients.val.length+4096 ≤ Usize.max)
-    (room : ∀ p, cedar_polynomials.univariate.integer.arithmetic.IntegerPolynomial.multiply_schoolbook l r run =
-      ok (.Ok p) → Fits (fun x => valid x ∧ limbs x < Usize.max) p.coefficients.val)
+    (run : Exec) (readyRun : ready (some run)) {l r out : ZP}
+    (vl : zValid l) (vr : zValid r)
     (accepted : centered_product l r modu run = ok (.Ok out)) :
     zValid out ∧ (∀ i, -(m : ℤ) < 2*(zVal out).coeff i ∧ 2*(zVal out).coeff i ≤ m) ∧
     (zVal out).map (Int.castRingHom (ZMod m)) = (zVal l * zVal r).map (Int.castRingHom (ZMod m)) := by
   simp only [centered_product,core.result.Result.Insts.CoreOpsTry.branch] at accepted
+  obtain ⟨bl,hbl,accepted⟩ := splitBind accepted
+  cases bl with
+  | false => simp at accepted
+  | true => skip
+  obtain ⟨br,hbr,accepted⟩ := splitBind accepted
+  cases br with
+  | false => simp at accepted
+  | true => skip
+  obtain ⟨ll,fitL⟩ := bounded_sound vl hbl
+  obtain ⟨lr,fitR⟩ := bounded_sound vr hbr
+  obtain ⟨cap,sz⟩ := fixed_product_room ll lr
   obtain ⟨p,hp,accepted⟩ := Checking.passed accepted (by simp
     [core.result.Result.Insts.CoreOpsTry_traitFromResidualResult.from_residual,
      cedar_polynomials.error.PolynomialError.Insts.CoreConvertFromInterrupt.from])
   simp only [bind_ok] at accepted
+  obtain ⟨bp,hbp,accepted⟩ := splitBind accepted
+  cases bp with
+  | false => simp at accepted
+  | true => skip
   obtain ⟨c,hc,accepted⟩ := Checking.passed accepted (by
     intro e
     cases e <;> simp [core.result.Result.Insts.CoreOpsTry_traitFromResidualResult.from_residual,
       cedar_polynomials.error.PolynomialError.Insts.CoreConvertFromArithmeticError.from])
   have ec : c = out := by simpa using accepted
   subst c
-  obtain ⟨_,eq,_,prod⟩ := post (zSchoolbook l r hl hr cap sz run readyRun) hp
+  obtain ⟨_,eq,validP,prod⟩ := post (zSchoolbook l r fitL fitR cap sz run readyRun) hp
   cases eq
-  obtain ⟨valid,bound,residue⟩ := centered_sound vm size mv pos run readyRun p out (room p hp) hc
+  have fitP := (bounded_sound validP hbp).2
+  have storage : Fits (fun x => valid x ∧ limbs x < Usize.max) p.coefficients.val := by
+    intro i hi
+    obtain ⟨hv,capP⟩ := fitP i hi
+    have wide := min_usize_max
+    exact ⟨hv,by change limbs p.coefficients.val[i] ≤ 129 at capP; omega⟩
+  obtain ⟨valid,bound,residue⟩ := centered_sound vm size mv pos run readyRun p out storage hc
   exact ⟨valid,bound,prod ▸ residue⟩
 
 /-- A successful extension keeps the degree budget, centers the exact
 product without changing its residue, and proves rational nondivisibility. -/
 theorem extend_and_exclude_sound {m : ℕ} {modu : Z} (vm : valid modu) (large : 1 < m)
     (size : limbs modu < Usize.max) (mv : value modu = (m : ℤ))
-    (run : Exec) (readyRun : ready (some run)) {f l r out : ZP} {a b c : ℕ}
-    (hf : Fits (ZB c) f.coefficients.val) (tf : trimmed value f.coefficients.val)
-    (hl : Fits (ZB a) l.coefficients.val) (hr : Fits (ZB b) r.coefficients.val)
-    (cap : workspace (rowCost a b l.coefficients.val.length))
-    (sz : l.coefficients.val.length+r.coefficients.val.length+4096 ≤ Usize.max)
-    (room : ∀ p, cedar_polynomials.univariate.integer.arithmetic.IntegerPolynomial.multiply_schoolbook l r run =
-      ok (.Ok p) → Fits (fun x => valid x ∧ limbs x < Usize.max) p.coefficients.val)
+    (run : Exec) (readyRun : ready (some run)) {f l r out : ZP}
+    (vf : zValid f) (vl : zValid l) (vr : zValid r)
+    (platform : System.Platform.numBits = 64 ∨ f.coefficients.val.length ≤ 21)
     (left : IsUnit ((zVal l).leadingCoeff : ZMod m)) (right : IsUnit ((zVal r).leadingCoeff : ZMod m))
-    (division : ∀ q, centered_product l r modu run = ok (.Ok q) →
-      ∃ d, Fits (ZB d) q.coefficients.val ∧
-        workspace (allowance c d (pivots f.coefficients.val.length q.coefficients.val.length)))
     (accepted : extend_and_exclude f l r modu run = ok (.Ok (some out))) :
     zValid out ∧ (zVal out).natDegree = (zVal l).natDegree + (zVal r).natDegree ∧
     IsUnit ((zVal out).leadingCoeff : ZMod m) ∧
@@ -217,6 +228,14 @@ theorem extend_and_exclude_sound {m : ℕ} {modu : Z} (vm : valid modu) (large :
   obtain ⟨p,hp,accepted⟩ := Checking.passed accepted (by simp
     [core.result.Result.Insts.CoreOpsTry_traitFromResidualResult.from_residual])
   simp only [bind_ok] at accepted
+  obtain ⟨bf,hbf,accepted⟩ := splitBind accepted
+  cases bf with
+  | false => simp at accepted
+  | true => skip
+  obtain ⟨bc,hbc,accepted⟩ := splitBind accepted
+  cases bc with
+  | false => simp at accepted
+  | true => skip
   obtain ⟨⟨q,remainder⟩,hd,accepted⟩ := Checking.passed accepted (by simp
     [core.result.Result.Insts.CoreOpsTry_traitFromResidualResult.from_residual])
   simp only [bind_ok, cedar_polynomials.univariate.integer.IntegerPolynomial.is_zero,
@@ -228,15 +247,17 @@ theorem extend_and_exclude_sound {m : ℕ} {modu : Z} (vm : valid modu) (large :
   · simp only [empty,decide_false,Bool.false_eq_true,ite_false] at accepted
     have equal : p = out := by simpa using accepted
     subst p
-    obtain ⟨d,fit,budget⟩ := division out hp
     obtain ⟨valid,bound,residue⟩ := centered_product_sound vm size mv (by omega)
-      run readyRun hl hr cap sz room hp
+      run readyRun vl vr hp
+    obtain ⟨lenF,fitF⟩ := bounded_sound vf hbf
+    have fit := (bounded_sound valid hbc).2
+    have budget := fixed_division_room (b := out.coefficients.val.length) lenF platform
     obtain ⟨degree,unit⟩ := centered_product_degree large left right bound residue
     have nz : zVal out ≠ 0 := by
       let : Nontrivial (ZMod m) := ZMod.nontrivial_iff.mpr (by omega)
       exact fun h => unit.ne_zero (by simp [h])
     have hrem : remainder.coefficients.val ≠ [] := by simpa using empty
     exact ⟨valid,degree,unit,bound,residue,
-      pseudo_divide_excludes f out q remainder hf fit tf valid.2 budget run readyRun nz hd hrem⟩
+      pseudo_divide_excludes f out q remainder fitF fit vf.2 valid.2 budget run readyRun nz hd hrem⟩
 
 end Cedar.Verified.Checking.Structure

@@ -242,9 +242,11 @@ import all Cedar.Verified.Checking.Staircase
 import all Cedar.Verified.Checking.Storage
 import all Cedar.Verified.Checking.Structure.Algebra
 import all Cedar.Verified.Checking.Structure.Biquadratic
+import all Cedar.Verified.Checking.Structure.CapacityReplay
 import all Cedar.Verified.Checking.Structure.Center
 import all Cedar.Verified.Checking.Structure.Claims
 import all Cedar.Verified.Checking.Structure.Derivative
+import all Cedar.Verified.Checking.Structure.FieldCapacity
 import all Cedar.Verified.Checking.Structure.FieldReplay
 import all Cedar.Verified.Checking.Structure.FiniteField
 import all Cedar.Verified.Checking.Structure.FrobeniusReplay

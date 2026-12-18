@@ -4,6 +4,8 @@ use cedar_arithmetic::{ArithmeticError, Integer};
 use cedar_execution::Run;
 use cedar_polynomials::{IntegerPolynomial, PolynomialError};
 
+use super::capacity::bounded;
+
 pub(crate) fn centered(
     polynomial: &IntegerPolynomial,
     modulus: &Integer,
@@ -25,9 +27,15 @@ pub(crate) fn centered_product(
     modulus: &Integer,
     run: &Run,
 ) -> Result<IntegerPolynomial, PolynomialError> {
+    if !bounded(left, 33, 4096) || !bounded(right, 33, 4096) {
+        return Err(PolynomialError::Undecided);
+    }
     // Use the verified dense schoolbook path independently of the
     // multiplication algorithm selected by the witness producer.
     let product = left.multiply_schoolbook(right, run)?;
+    if !bounded(&product, 65, 8192) {
+        return Err(PolynomialError::Undecided);
+    }
     Ok(centered(&product, modulus, run)?)
 }
 
@@ -39,6 +47,9 @@ pub(crate) fn extend_and_exclude(
     run: &Run,
 ) -> Result<Option<IntegerPolynomial>, PolynomialError> {
     let candidate = centered_product(left, right, modulus, run)?;
+    if !bounded(f, 33, 2048) || !bounded(&candidate, 65, 4096) {
+        return Err(PolynomialError::Undecided);
+    }
     let (_, remainder) = f.pseudo_divide(&candidate, run)?;
     if remainder.is_zero() {
         return Ok(None);

@@ -5288,39 +5288,143 @@ def core.irreducible.bound.lift_modulus
     let m ← cedar_arithmetic.integer.Integer.Insts.CoreCloneClone.clone prime
     core.irreducible.bound.lift_modulus_loop run prime target m
 
-/-- Trait declaration: [cedar_checking::core::irreducible::field::FieldHints]
-    Source: 'crates/checking/src/core/irreducible/field.rs', lines 10:0-19:1 -/
-structure core.irreducible.field.FieldHints (Self : Type _) where
-  reduction : Self → cedar_polynomials.univariate.modular.ModularPolynomial
-    → cedar_polynomials.univariate.modular.ModularPolynomial →
-    cedar_polynomials.univariate.modular.ModularPolynomial →
-    cedar_arithmetic.cedar_execution.run.Run → Result (core.result.Result
-    (cedar_polynomials.univariate.modular.ModularPolynomial ×
-    cedar_polynomials.univariate.modular.ModularPolynomial)
-    cedar_polynomials.error.PolynomialError)
-  cofactors : Self → cedar_polynomials.univariate.modular.ModularPolynomial
-    → cedar_polynomials.univariate.modular.ModularPolynomial →
-    cedar_arithmetic.cedar_execution.run.Run → Result (core.result.Result
-    (cedar_polynomials.univariate.modular.ModularPolynomial ×
-    cedar_polynomials.univariate.modular.ModularPolynomial)
-    cedar_polynomials.error.PolynomialError)
+/-- [cedar_checking::core::irreducible::capacity::bounded]: loop body 0:
+    Source: 'crates/checking/src/core/irreducible/capacity.rs', lines 11:4-18:1 -/
+@[rust_loop_body]
+def core.irreducible.capacity.bounded_loop.body
+  (bits : Std.U64) (coefficients : Slice cedar_arithmetic.integer.Integer)
+  (i : Std.Usize) :
+  Result (ControlFlow Std.Usize Bool)
+  := do
+  let i1 := Slice.len coefficients
+  if i < i1
+  then
+    let i2 ← Slice.index_usize coefficients i
+    let i3 ← cedar_arithmetic.integer.Integer.bit_length i2
+    if i3 > bits
+    then ok (done false)
+    else let i4 ← i + 1#usize
+         ok (cont i4)
+  else ok (done true)
 
-/-- [cedar_checking::core::irreducible::field::FieldTest]
-    Source: 'crates/checking/src/core/irreducible/field.rs', lines 21:0-25:1 -/
-structure core.irreducible.field.FieldTest (H : Type _) where
-  f : cedar_polynomials.univariate.modular.ModularPolynomial
-  hints : H
-  run : cedar_arithmetic.cedar_execution.run.Run
+/-- [cedar_checking::core::irreducible::capacity::bounded]: loop 0:
+    Source: 'crates/checking/src/core/irreducible/capacity.rs', lines 11:4-18:1 -/
+@[rust_loop]
+def core.irreducible.capacity.bounded_loop
+  (bits : Std.U64) (coefficients : Slice cedar_arithmetic.integer.Integer)
+  (i : Std.Usize) :
+  Result Bool
+  := do
+  loop
+    (fun i1 => core.irreducible.capacity.bounded_loop.body bits coefficients
+      i1)
+    i
 
-/-- Trait declaration: [cedar_checking::core::irreducible::frobenius::Frobenius]
-    Source: 'crates/checking/src/core/irreducible/frobenius.rs', lines 3:0-7:1 -/
-structure core.irreducible.frobenius.Frobenius (Self : Type _) (P : Type _) (E
-  : Type _) where
-  product : Self → P → P → Result (core.result.Result (Option P) E)
-  coprime_difference : Self → P → P → Result (core.result.Result Bool E)
+/-- [cedar_checking::core::irreducible::capacity::bounded]:
+    Source: 'crates/checking/src/core/irreducible/capacity.rs', lines 5:0-18:1 -/
+def core.irreducible.capacity.bounded
+  (p : cedar_polynomials.univariate.integer.IntegerPolynomial)
+  (length : Std.Usize) (bits : Std.U64) :
+  Result Bool
+  := do
+  let coefficients ←
+    cedar_polynomials.univariate.integer.IntegerPolynomial.impl.coefficients p
+  let i := Slice.len coefficients
+  if i > length
+  then ok false
+  else core.irreducible.capacity.bounded_loop bits coefficients 0#usize
+
+/-- [cedar_checking::core::irreducible::field::canonical]: loop body 0:
+    Source: 'crates/checking/src/core/irreducible/field.rs', lines 22:4-29:1 -/
+@[rust_loop_body]
+def core.irreducible.field.canonical_loop0.body
+  (p : Std.U64) (coefficients : Slice Std.U64) (length : Std.Usize)
+  (i : Std.Usize) :
+  Result (ControlFlow Std.Usize Bool)
+  := do
+  if i < length
+  then
+    let i1 ← Slice.index_usize coefficients i
+    if i1 >= p
+    then ok (done false)
+    else let i2 ← i + 1#usize
+         ok (cont i2)
+  else ok (done true)
+
+/-- [cedar_checking::core::irreducible::field::canonical]: loop 0:
+    Source: 'crates/checking/src/core/irreducible/field.rs', lines 22:4-29:1 -/
+@[rust_loop]
+def core.irreducible.field.canonical_loop0
+  (p : Std.U64) (coefficients : Slice Std.U64) (length : Std.Usize)
+  (i : Std.Usize) :
+  Result Bool
+  := do
+  loop
+    (fun i1 => core.irreducible.field.canonical_loop0.body p coefficients
+      length i1)
+    i
+
+/-- [cedar_checking::core::irreducible::field::canonical]: loop body 1:
+    Source: 'crates/checking/src/core/irreducible/field.rs', lines 22:4-29:1 -/
+@[rust_loop_body]
+def core.irreducible.field.canonical_loop1.body
+  (p : Std.U64) (coefficients : Slice Std.U64) (length : Std.Usize)
+  (i : Std.Usize) :
+  Result (ControlFlow Std.Usize Bool)
+  := do
+  if i < length
+  then
+    let i1 ← Slice.index_usize coefficients i
+    if i1 >= p
+    then ok (done false)
+    else let i2 ← i + 1#usize
+         ok (cont i2)
+  else ok (done true)
+
+/-- [cedar_checking::core::irreducible::field::canonical]: loop 1:
+    Source: 'crates/checking/src/core/irreducible/field.rs', lines 22:4-29:1 -/
+@[rust_loop]
+def core.irreducible.field.canonical_loop1
+  (p : Std.U64) (coefficients : Slice Std.U64) (length : Std.Usize)
+  (i : Std.Usize) :
+  Result Bool
+  := do
+  loop
+    (fun i1 => core.irreducible.field.canonical_loop1.body p coefficients
+      length i1)
+    i
+
+/-- [cedar_checking::core::irreducible::field::canonical]:
+    Source: 'crates/checking/src/core/irreducible/field.rs', lines 12:0-29:1 -/
+def core.irreducible.field.canonical
+  (f : cedar_polynomials.univariate.modular.ModularPolynomial) (p : Std.U64) :
+  Result Bool
+  := do
+  let coefficients ←
+    cedar_polynomials.univariate.modular.ModularPolynomial.impl.coefficients f
+  let m ←
+    cedar_polynomials.univariate.modular.ModularPolynomial.impl.modulus f
+  let i ← cedar_polynomials.cedar_number_theory.modular.Modulus.impl.value m
+  if i != p
+  then ok false
+  else
+    let i1 := Slice.len coefficients
+    if i1 > 65#usize
+    then ok false
+    else
+      let length := Slice.len coefficients
+      if length > 0#usize
+      then
+        let i2 ← length - 1#usize
+        let i3 ← Slice.index_usize coefficients i2
+        if i3 = 0#u64
+        then ok false
+        else
+          core.irreducible.field.canonical_loop0 p coefficients length 0#usize
+      else core.irreducible.field.canonical_loop1 p coefficients length 0#usize
 
 /-- [cedar_checking::core::irreducible::modular_bezout]:
-    Source: 'crates/checking/src/core/irreducible.rs', lines 46:0-58:1 -/
+    Source: 'crates/checking/src/core/irreducible.rs', lines 47:0-59:1 -/
 def core.irreducible.modular_bezout
   (p : cedar_polynomials.univariate.modular.ModularPolynomial)
   (q : cedar_polynomials.univariate.modular.ModularPolynomial)
@@ -5369,8 +5473,77 @@ def core.irreducible.modular_bezout
       Bool (core.convert.FromSame cedar_polynomials.error.PolynomialError)
       residual
 
+/-- [cedar_checking::core::irreducible::field::checked_bezout]:
+    Source: 'crates/checking/src/core/irreducible/field.rs', lines 31:0-37:1 -/
+def core.irreducible.field.checked_bezout
+  (f : cedar_polynomials.univariate.modular.ModularPolynomial)
+  (d : cedar_polynomials.univariate.modular.ModularPolynomial)
+  (a : cedar_polynomials.univariate.modular.ModularPolynomial)
+  (b : cedar_polynomials.univariate.modular.ModularPolynomial)
+  (run : cedar_arithmetic.cedar_execution.run.Run) :
+  Result (core.result.Result Bool cedar_polynomials.error.PolynomialError)
+  := do
+  let m ←
+    cedar_polynomials.univariate.modular.ModularPolynomial.impl.modulus f
+  let p ← cedar_polynomials.cedar_number_theory.modular.Modulus.impl.value m
+  let b1 ← core.irreducible.field.canonical f p
+  if b1
+  then
+    let b2 ← core.irreducible.field.canonical d p
+    if b2
+    then
+      let b3 ← core.irreducible.field.canonical a p
+      if b3
+      then
+        let b4 ← core.irreducible.field.canonical b p
+        if b4
+        then core.irreducible.modular_bezout f d a b run
+        else
+          ok (core.result.Result.Err
+            cedar_polynomials.error.PolynomialError.Undecided)
+      else
+        ok (core.result.Result.Err
+          cedar_polynomials.error.PolynomialError.Undecided)
+    else
+      ok (core.result.Result.Err
+        cedar_polynomials.error.PolynomialError.Undecided)
+  else
+    ok (core.result.Result.Err
+      cedar_polynomials.error.PolynomialError.Undecided)
+
+/-- Trait declaration: [cedar_checking::core::irreducible::field::FieldHints]
+    Source: 'crates/checking/src/core/irreducible/field.rs', lines 39:0-48:1 -/
+structure core.irreducible.field.FieldHints (Self : Type _) where
+  reduction : Self → cedar_polynomials.univariate.modular.ModularPolynomial
+    → cedar_polynomials.univariate.modular.ModularPolynomial →
+    cedar_polynomials.univariate.modular.ModularPolynomial →
+    cedar_arithmetic.cedar_execution.run.Run → Result (core.result.Result
+    (cedar_polynomials.univariate.modular.ModularPolynomial ×
+    cedar_polynomials.univariate.modular.ModularPolynomial)
+    cedar_polynomials.error.PolynomialError)
+  cofactors : Self → cedar_polynomials.univariate.modular.ModularPolynomial
+    → cedar_polynomials.univariate.modular.ModularPolynomial →
+    cedar_arithmetic.cedar_execution.run.Run → Result (core.result.Result
+    (cedar_polynomials.univariate.modular.ModularPolynomial ×
+    cedar_polynomials.univariate.modular.ModularPolynomial)
+    cedar_polynomials.error.PolynomialError)
+
+/-- [cedar_checking::core::irreducible::field::FieldTest]
+    Source: 'crates/checking/src/core/irreducible/field.rs', lines 50:0-54:1 -/
+structure core.irreducible.field.FieldTest (H : Type _) where
+  f : cedar_polynomials.univariate.modular.ModularPolynomial
+  hints : H
+  run : cedar_arithmetic.cedar_execution.run.Run
+
+/-- Trait declaration: [cedar_checking::core::irreducible::frobenius::Frobenius]
+    Source: 'crates/checking/src/core/irreducible/frobenius.rs', lines 3:0-7:1 -/
+structure core.irreducible.frobenius.Frobenius (Self : Type _) (P : Type _) (E
+  : Type _) where
+  product : Self → P → P → Result (core.result.Result (Option P) E)
+  coprime_difference : Self → P → P → Result (core.result.Result Bool E)
+
 /-- [cedar_checking::core::irreducible::field::{impl cedar_checking::core::irreducible::frobenius::Frobenius<cedar_polynomials::univariate::modular::ModularPolynomial, cedar_polynomials::error::PolynomialError> for cedar_checking::core::irreducible::field::FieldTest<'_0, H>}::coprime_difference]:
-    Source: 'crates/checking/src/core/irreducible/field.rs', lines 37:4-41:5 -/
+    Source: 'crates/checking/src/core/irreducible/field.rs', lines 75:4-79:5 -/
 def
   core.irreducible.field.FieldTest.Insts.Cedar_checkingCoreIrreducibleFrobeniusFrobeniusModularPolynomialPolynomialError.coprime_difference
   {H : Type _} (FieldHintsInst : core.irreducible.field.FieldHints H)
@@ -5390,7 +5563,7 @@ def
     match cf1 with
     | core.ops.control_flow.ControlFlow.Continue val1 =>
       let (a, b) := val1
-      core.irreducible.modular_bezout self.f val a b self.run
+      core.irreducible.field.checked_bezout self.f val a b self.run
     | core.ops.control_flow.ControlFlow.Break residual =>
       core.result.Result.Insts.CoreOpsTry_traitFromResidualResult.from_residual
         Bool (core.convert.FromSame cedar_polynomials.error.PolynomialError)
@@ -5401,7 +5574,7 @@ def
       residual
 
 /-- [cedar_checking::core::irreducible::modular_equal]: loop body 0:
-    Source: 'crates/checking/src/core/irreducible.rs', lines 71:4-78:1 -/
+    Source: 'crates/checking/src/core/irreducible.rs', lines 72:4-79:1 -/
 @[rust_loop_body]
 def core.irreducible.modular_equal_loop.body
   (p : Slice Std.U64) (q : Slice Std.U64) (i : Std.Usize) :
@@ -5419,7 +5592,7 @@ def core.irreducible.modular_equal_loop.body
   else ok (done true)
 
 /-- [cedar_checking::core::irreducible::modular_equal]: loop 0:
-    Source: 'crates/checking/src/core/irreducible.rs', lines 71:4-78:1 -/
+    Source: 'crates/checking/src/core/irreducible.rs', lines 72:4-79:1 -/
 @[rust_loop]
 def core.irreducible.modular_equal_loop
   (p : Slice Std.U64) (q : Slice Std.U64) (i : Std.Usize) : Result Bool := do
@@ -5428,7 +5601,7 @@ def core.irreducible.modular_equal_loop
     i
 
 /-- [cedar_checking::core::irreducible::modular_equal]:
-    Source: 'crates/checking/src/core/irreducible.rs', lines 61:0-78:1 -/
+    Source: 'crates/checking/src/core/irreducible.rs', lines 62:0-79:1 -/
 def core.irreducible.modular_equal
   (p : cedar_polynomials.univariate.modular.ModularPolynomial)
   (q : cedar_polynomials.univariate.modular.ModularPolynomial) :
@@ -5445,7 +5618,7 @@ def core.irreducible.modular_equal
   else core.irreducible.modular_equal_loop p1 q1 0#usize
 
 /-- [cedar_checking::core::irreducible::modular_reduction]:
-    Source: 'crates/checking/src/core/irreducible.rs', lines 81:0-93:1 -/
+    Source: 'crates/checking/src/core/irreducible.rs', lines 82:0-94:1 -/
 def core.irreducible.modular_reduction
   (a : cedar_polynomials.univariate.modular.ModularPolynomial)
   (b : cedar_polynomials.univariate.modular.ModularPolynomial)
@@ -5489,7 +5662,7 @@ def core.irreducible.modular_reduction
       residual
 
 /-- [cedar_checking::core::irreducible::field::{impl cedar_checking::core::irreducible::frobenius::Frobenius<cedar_polynomials::univariate::modular::ModularPolynomial, cedar_polynomials::error::PolynomialError> for cedar_checking::core::irreducible::field::FieldTest<'_0, H>}::product]:
-    Source: 'crates/checking/src/core/irreducible/field.rs', lines 28:4-35:5 -/
+    Source: 'crates/checking/src/core/irreducible/field.rs', lines 57:4-73:5 -/
 def
   core.irreducible.field.FieldTest.Insts.Cedar_checkingCoreIrreducibleFrobeniusFrobeniusModularPolynomialPolynomialError.product
   {H : Type _} (FieldHintsInst : core.irreducible.field.FieldHints H)
@@ -5505,25 +5678,61 @@ def
   match cf with
   | core.ops.control_flow.ControlFlow.Continue val =>
     let (q, r1) := val
-    let r2 ← core.irreducible.modular_reduction a b self.f q r1 self.run
-    let cf1 ← core.result.Result.Insts.CoreOpsTry.branch r2
-    match cf1 with
-    | core.ops.control_flow.ControlFlow.Continue val1 =>
-      if val1
-      then ok (core.result.Result.Ok (some r1))
-      else ok (core.result.Result.Ok none)
-    | core.ops.control_flow.ControlFlow.Break residual =>
-      core.result.Result.Insts.CoreOpsTry_traitFromResidualResult.from_residual
-        (Option cedar_polynomials.univariate.modular.ModularPolynomial)
-        (core.convert.FromSame cedar_polynomials.error.PolynomialError)
-        residual
+    let m ←
+      cedar_polynomials.univariate.modular.ModularPolynomial.impl.modulus
+        self.f
+    let p ← cedar_polynomials.cedar_number_theory.modular.Modulus.impl.value m
+    let b1 ← core.irreducible.field.canonical a p
+    if b1
+    then
+      let b2 ← core.irreducible.field.canonical b p
+      if b2
+      then
+        let b3 ← core.irreducible.field.canonical self.f p
+        if b3
+        then
+          let b4 ← core.irreducible.field.canonical q p
+          if b4
+          then
+            let b5 ← core.irreducible.field.canonical r1 p
+            if b5
+            then
+              let r2 ←
+                core.irreducible.modular_reduction a b self.f q r1 self.run
+              let cf1 ← core.result.Result.Insts.CoreOpsTry.branch r2
+              match cf1 with
+              | core.ops.control_flow.ControlFlow.Continue val1 =>
+                if val1
+                then ok (core.result.Result.Ok (some r1))
+                else ok (core.result.Result.Ok none)
+              | core.ops.control_flow.ControlFlow.Break residual =>
+                core.result.Result.Insts.CoreOpsTry_traitFromResidualResult.from_residual
+                  (Option
+                  cedar_polynomials.univariate.modular.ModularPolynomial)
+                  (core.convert.FromSame
+                  cedar_polynomials.error.PolynomialError) residual
+            else
+              ok (core.result.Result.Err
+                cedar_polynomials.error.PolynomialError.Undecided)
+          else
+            ok (core.result.Result.Err
+              cedar_polynomials.error.PolynomialError.Undecided)
+        else
+          ok (core.result.Result.Err
+            cedar_polynomials.error.PolynomialError.Undecided)
+      else
+        ok (core.result.Result.Err
+          cedar_polynomials.error.PolynomialError.Undecided)
+    else
+      ok (core.result.Result.Err
+        cedar_polynomials.error.PolynomialError.Undecided)
   | core.ops.control_flow.ControlFlow.Break residual =>
     core.result.Result.Insts.CoreOpsTry_traitFromResidualResult.from_residual
       (Option cedar_polynomials.univariate.modular.ModularPolynomial)
       (core.convert.FromSame cedar_polynomials.error.PolynomialError) residual
 
 /-- Trait implementation: [cedar_checking::core::irreducible::field::{impl cedar_checking::core::irreducible::frobenius::Frobenius<cedar_polynomials::univariate::modular::ModularPolynomial, cedar_polynomials::error::PolynomialError> for cedar_checking::core::irreducible::field::FieldTest<'_0, H>}]
-    Source: 'crates/checking/src/core/irreducible/field.rs', lines 27:0-42:1 -/
+    Source: 'crates/checking/src/core/irreducible/field.rs', lines 56:0-80:1 -/
 @[reducible]
 def
   core.irreducible.field.FieldTest.Insts.Cedar_checkingCoreIrreducibleFrobeniusFrobeniusModularPolynomialPolynomialError
@@ -5696,7 +5905,7 @@ def core.irreducible.frobenius.accepts
     one «variable» characteristic tests current
 
 /-- [cedar_checking::core::irreducible::field::accepts]:
-    Source: 'crates/checking/src/core/irreducible/field.rs', lines 44:0-60:1 -/
+    Source: 'crates/checking/src/core/irreducible/field.rs', lines 82:0-98:1 -/
 def core.irreducible.field.accepts
   {H : Type _} (FieldHintsInst : core.irreducible.field.FieldHints H)
   (f : cedar_polynomials.univariate.modular.ModularPolynomial)
@@ -5712,7 +5921,7 @@ def core.irreducible.field.accepts
     FieldHintsInst) { f, hints, run } one «variable» characteristic tests
 
 /-- [cedar_checking::core::irreducible::field::separable]:
-    Source: 'crates/checking/src/core/irreducible/field.rs', lines 62:0-70:1 -/
+    Source: 'crates/checking/src/core/irreducible/field.rs', lines 100:0-108:1 -/
 def core.irreducible.field.separable
   {H : Type _} (FieldHintsInst : core.irreducible.field.FieldHints H)
   (f : cedar_polynomials.univariate.modular.ModularPolynomial) (hints : H)
@@ -5727,7 +5936,7 @@ def core.irreducible.field.separable
   match cf with
   | core.ops.control_flow.ControlFlow.Continue val =>
     let (a, b) := val
-    core.irreducible.modular_bezout f derivative a b run
+    core.irreducible.field.checked_bezout f derivative a b run
   | core.ops.control_flow.ControlFlow.Break residual =>
     core.result.Result.Insts.CoreOpsTry_traitFromResidualResult.from_residual
       Bool (core.convert.FromSame cedar_polynomials.error.PolynomialError)
@@ -5903,7 +6112,7 @@ def core.irreducible.image.matches
               image1 field 0#usize true
 
 /-- [cedar_checking::core::irreducible::centered_coefficient]:
-    Source: 'crates/checking/src/core/irreducible.rs', lines 36:0-43:1 -/
+    Source: 'crates/checking/src/core/irreducible.rs', lines 37:0-44:1 -/
 def core.irreducible.centered_coefficient
   (x : cedar_arithmetic.integer.Integer) (m : cedar_arithmetic.integer.Integer)
   (run : cedar_arithmetic.cedar_execution.run.Run) :
@@ -5930,7 +6139,7 @@ def core.irreducible.centered_coefficient
       cedar_arithmetic.error.ArithmeticError) residual
 
 /-- [cedar_checking::core::irreducible::lifted::centered]: loop body 0:
-    Source: 'crates/checking/src/core/irreducible/lifted.rs', lines 15:4-20:1 -/
+    Source: 'crates/checking/src/core/irreducible/lifted.rs', lines 17:4-22:1 -/
 @[rust_loop_body]
 def core.irreducible.lifted.centered_loop.body
   (modulus : cedar_arithmetic.integer.Integer) (run : cedar_arithmetic.cedar_execution.run.Run)
@@ -5966,7 +6175,7 @@ def core.irreducible.lifted.centered_loop.body
     ok (done (core.result.Result.Ok ip))
 
 /-- [cedar_checking::core::irreducible::lifted::centered]: loop 0:
-    Source: 'crates/checking/src/core/irreducible/lifted.rs', lines 15:4-20:1 -/
+    Source: 'crates/checking/src/core/irreducible/lifted.rs', lines 17:4-22:1 -/
 @[rust_loop]
 def core.irreducible.lifted.centered_loop
   (modulus : cedar_arithmetic.integer.Integer) (run : cedar_arithmetic.cedar_execution.run.Run)
@@ -5983,7 +6192,7 @@ def core.irreducible.lifted.centered_loop
     (coefficients, i)
 
 /-- [cedar_checking::core::irreducible::lifted::centered]:
-    Source: 'crates/checking/src/core/irreducible/lifted.rs', lines 7:0-20:1 -/
+    Source: 'crates/checking/src/core/irreducible/lifted.rs', lines 9:0-22:1 -/
 def core.irreducible.lifted.centered
   (polynomial : cedar_polynomials.univariate.integer.IntegerPolynomial)
   (modulus : cedar_arithmetic.integer.Integer) (run : cedar_arithmetic.cedar_execution.run.Run)
@@ -5999,7 +6208,7 @@ def core.irreducible.lifted.centered
     cedar_arithmetic.integer.Integer) 0#usize
 
 /-- [cedar_checking::core::irreducible::lifted::centered_product]:
-    Source: 'crates/checking/src/core/irreducible/lifted.rs', lines 22:0-32:1 -/
+    Source: 'crates/checking/src/core/irreducible/lifted.rs', lines 24:0-40:1 -/
 def core.irreducible.lifted.centered_product
   (left : cedar_polynomials.univariate.integer.IntegerPolynomial)
   (right : cedar_polynomials.univariate.integer.IntegerPolynomial)
@@ -6009,30 +6218,48 @@ def core.irreducible.lifted.centered_product
     cedar_polynomials.univariate.integer.IntegerPolynomial
     cedar_polynomials.error.PolynomialError)
   := do
-  let r ←
-    cedar_polynomials.univariate.integer.arithmetic.IntegerPolynomial.multiply_schoolbook
-      left right run
-  let cf ← core.result.Result.Insts.CoreOpsTry.branch r
-  match cf with
-  | core.ops.control_flow.ControlFlow.Continue val =>
-    let r1 ← core.irreducible.lifted.centered val modulus run
-    let cf1 ← core.result.Result.Insts.CoreOpsTry.branch r1
-    match cf1 with
-    | core.ops.control_flow.ControlFlow.Continue val1 =>
-      ok (core.result.Result.Ok val1)
-    | core.ops.control_flow.ControlFlow.Break residual =>
-      core.result.Result.Insts.CoreOpsTry_traitFromResidualResult.from_residual
-        cedar_polynomials.univariate.integer.IntegerPolynomial
-        cedar_polynomials.error.PolynomialError.Insts.CoreConvertFromArithmeticError
-        residual
-  | core.ops.control_flow.ControlFlow.Break residual =>
-    core.result.Result.Insts.CoreOpsTry_traitFromResidualResult.from_residual
-      cedar_polynomials.univariate.integer.IntegerPolynomial
-      cedar_polynomials.error.PolynomialError.Insts.CoreConvertFromInterrupt
-      residual
+  let b ← core.irreducible.capacity.bounded left 33#usize 4096#u64
+  if b
+  then
+    let b1 ← core.irreducible.capacity.bounded right 33#usize 4096#u64
+    if b1
+    then
+      let r ←
+        cedar_polynomials.univariate.integer.arithmetic.IntegerPolynomial.multiply_schoolbook
+          left right run
+      let cf ← core.result.Result.Insts.CoreOpsTry.branch r
+      match cf with
+      | core.ops.control_flow.ControlFlow.Continue val =>
+        let b2 ← core.irreducible.capacity.bounded val 65#usize 8192#u64
+        if b2
+        then
+          let r1 ← core.irreducible.lifted.centered val modulus run
+          let cf1 ← core.result.Result.Insts.CoreOpsTry.branch r1
+          match cf1 with
+          | core.ops.control_flow.ControlFlow.Continue val1 =>
+            ok (core.result.Result.Ok val1)
+          | core.ops.control_flow.ControlFlow.Break residual =>
+            core.result.Result.Insts.CoreOpsTry_traitFromResidualResult.from_residual
+              cedar_polynomials.univariate.integer.IntegerPolynomial
+              cedar_polynomials.error.PolynomialError.Insts.CoreConvertFromArithmeticError
+              residual
+        else
+          ok (core.result.Result.Err
+            cedar_polynomials.error.PolynomialError.Undecided)
+      | core.ops.control_flow.ControlFlow.Break residual =>
+        core.result.Result.Insts.CoreOpsTry_traitFromResidualResult.from_residual
+          cedar_polynomials.univariate.integer.IntegerPolynomial
+          cedar_polynomials.error.PolynomialError.Insts.CoreConvertFromInterrupt
+          residual
+    else
+      ok (core.result.Result.Err
+        cedar_polynomials.error.PolynomialError.Undecided)
+  else
+    ok (core.result.Result.Err
+      cedar_polynomials.error.PolynomialError.Undecided)
 
 /-- [cedar_checking::core::irreducible::lifted::extend_and_exclude]:
-    Source: 'crates/checking/src/core/irreducible/lifted.rs', lines 34:0-47:1 -/
+    Source: 'crates/checking/src/core/irreducible/lifted.rs', lines 42:0-58:1 -/
 def core.irreducible.lifted.extend_and_exclude
   (f : cedar_polynomials.univariate.integer.IntegerPolynomial)
   (left : cedar_polynomials.univariate.integer.IntegerPolynomial)
@@ -6047,31 +6274,43 @@ def core.irreducible.lifted.extend_and_exclude
   let cf ← core.result.Result.Insts.CoreOpsTry.branch r
   match cf with
   | core.ops.control_flow.ControlFlow.Continue val =>
-    let r1 ←
-      cedar_polynomials.univariate.integer.division.IntegerPolynomial.pseudo_divide
-        f val run
-    let cf1 ← core.result.Result.Insts.CoreOpsTry.branch r1
-    match cf1 with
-    | core.ops.control_flow.ControlFlow.Continue val1 =>
-      let (_, remainder) := val1
-      let b ←
-        cedar_polynomials.univariate.integer.IntegerPolynomial.is_zero
-          remainder
-      if b
-      then ok (core.result.Result.Ok none)
-      else ok (core.result.Result.Ok (some val))
-    | core.ops.control_flow.ControlFlow.Break residual =>
-      core.result.Result.Insts.CoreOpsTry_traitFromResidualResult.from_residual
-        (Option cedar_polynomials.univariate.integer.IntegerPolynomial)
-        (core.convert.FromSame cedar_polynomials.error.PolynomialError)
-        residual
+    let b ← core.irreducible.capacity.bounded f 33#usize 2048#u64
+    if b
+    then
+      let b1 ← core.irreducible.capacity.bounded val 65#usize 4096#u64
+      if b1
+      then
+        let r1 ←
+          cedar_polynomials.univariate.integer.division.IntegerPolynomial.pseudo_divide
+            f val run
+        let cf1 ← core.result.Result.Insts.CoreOpsTry.branch r1
+        match cf1 with
+        | core.ops.control_flow.ControlFlow.Continue val1 =>
+          let (_, remainder) := val1
+          let b2 ←
+            cedar_polynomials.univariate.integer.IntegerPolynomial.is_zero
+              remainder
+          if b2
+          then ok (core.result.Result.Ok none)
+          else ok (core.result.Result.Ok (some val))
+        | core.ops.control_flow.ControlFlow.Break residual =>
+          core.result.Result.Insts.CoreOpsTry_traitFromResidualResult.from_residual
+            (Option cedar_polynomials.univariate.integer.IntegerPolynomial)
+            (core.convert.FromSame cedar_polynomials.error.PolynomialError)
+            residual
+      else
+        ok (core.result.Result.Err
+          cedar_polynomials.error.PolynomialError.Undecided)
+    else
+      ok (core.result.Result.Err
+        cedar_polynomials.error.PolynomialError.Undecided)
   | core.ops.control_flow.ControlFlow.Break residual =>
     core.result.Result.Insts.CoreOpsTry_traitFromResidualResult.from_residual
       (Option cedar_polynomials.univariate.integer.IntegerPolynomial)
       (core.convert.FromSame cedar_polynomials.error.PolynomialError) residual
 
 /-- [cedar_checking::core::irreducible::lifted::Exclusion]
-    Source: 'crates/checking/src/core/irreducible/lifted.rs', lines 48:0-52:1 -/
+    Source: 'crates/checking/src/core/irreducible/lifted.rs', lines 59:0-63:1 -/
 structure core.irreducible.lifted.Exclusion where
   f : cedar_polynomials.univariate.integer.IntegerPolynomial
   m : cedar_arithmetic.integer.Integer
@@ -6087,7 +6326,7 @@ structure core.irreducible.traversal.Recombination (Self : Type _) (P : Type _)
     P) E)
 
 /-- [cedar_checking::core::irreducible::lifted::{impl cedar_checking::core::irreducible::traversal::Recombination<cedar_polynomials::univariate::integer::IntegerPolynomial, cedar_polynomials::error::PolynomialError> for cedar_checking::core::irreducible::lifted::Exclusion<'_0>}::extend_and_exclude]:
-    Source: 'crates/checking/src/core/irreducible/lifted.rs', lines 64:4-70:5 -/
+    Source: 'crates/checking/src/core/irreducible/lifted.rs', lines 75:4-81:5 -/
 def
   core.irreducible.lifted.Exclusion.Insts.Cedar_checkingCoreIrreducibleTraversalRecombinationIntegerPolynomialPolynomialError.extend_and_exclude
   (self : core.irreducible.lifted.Exclusion)
@@ -6101,7 +6340,7 @@ def
     self.run
 
 /-- [cedar_checking::core::irreducible::lifted::{impl cedar_checking::core::irreducible::traversal::Recombination<cedar_polynomials::univariate::integer::IntegerPolynomial, cedar_polynomials::error::PolynomialError> for cedar_checking::core::irreducible::lifted::Exclusion<'_0>}::degree]:
-    Source: 'crates/checking/src/core/irreducible/lifted.rs', lines 60:4-62:5 -/
+    Source: 'crates/checking/src/core/irreducible/lifted.rs', lines 71:4-73:5 -/
 def
   core.irreducible.lifted.Exclusion.Insts.Cedar_checkingCoreIrreducibleTraversalRecombinationIntegerPolynomialPolynomialError.degree
   (self : core.irreducible.lifted.Exclusion)
@@ -6112,7 +6351,7 @@ def
   ok (core.option.Option.unwrap_or o 0#usize)
 
 /-- [cedar_checking::core::irreducible::lifted::{impl cedar_checking::core::irreducible::traversal::Recombination<cedar_polynomials::univariate::integer::IntegerPolynomial, cedar_polynomials::error::PolynomialError> for cedar_checking::core::irreducible::lifted::Exclusion<'_0>}::check]:
-    Source: 'crates/checking/src/core/irreducible/lifted.rs', lines 55:4-58:5 -/
+    Source: 'crates/checking/src/core/irreducible/lifted.rs', lines 66:4-69:5 -/
 def
   core.irreducible.lifted.Exclusion.Insts.Cedar_checkingCoreIrreducibleTraversalRecombinationIntegerPolynomialPolynomialError.check
   (self : core.irreducible.lifted.Exclusion) :
@@ -6130,7 +6369,7 @@ def
       residual
 
 /-- Trait implementation: [cedar_checking::core::irreducible::lifted::{impl cedar_checking::core::irreducible::traversal::Recombination<cedar_polynomials::univariate::integer::IntegerPolynomial, cedar_polynomials::error::PolynomialError> for cedar_checking::core::irreducible::lifted::Exclusion<'_0>}]
-    Source: 'crates/checking/src/core/irreducible/lifted.rs', lines 54:0-71:1 -/
+    Source: 'crates/checking/src/core/irreducible/lifted.rs', lines 65:0-82:1 -/
 @[reducible]
 def
   core.irreducible.lifted.Exclusion.Insts.Cedar_checkingCoreIrreducibleTraversalRecombinationIntegerPolynomialPolynomialError
@@ -6240,7 +6479,7 @@ partial_fixpoint
 end
 
 /-- [cedar_checking::core::irreducible::lifted::excludes]:
-    Source: 'crates/checking/src/core/irreducible/lifted.rs', lines 73:0-82:1 -/
+    Source: 'crates/checking/src/core/irreducible/lifted.rs', lines 84:0-93:1 -/
 def core.irreducible.lifted.excludes
   (f : cedar_polynomials.univariate.integer.IntegerPolynomial)
   (m : cedar_arithmetic.integer.Integer) (run : cedar_arithmetic.cedar_execution.run.Run)
@@ -6254,7 +6493,7 @@ def core.irreducible.lifted.excludes
     { f, m, run } parts initial half 0#usize
 
 /-- [cedar_checking::core::irreducible::lifted::matches_product]: loop body 0:
-    Source: 'crates/checking/src/core/irreducible/lifted.rs', lines 93:4-98:1 -/
+    Source: 'crates/checking/src/core/irreducible/lifted.rs', lines 104:4-109:1 -/
 @[rust_loop_body]
 def core.irreducible.lifted.matches_product_loop.body
   (f : cedar_polynomials.univariate.integer.IntegerPolynomial)
@@ -6289,7 +6528,7 @@ def core.irreducible.lifted.matches_product_loop.body
     ok (done (core.result.Result.Ok b))
 
 /-- [cedar_checking::core::irreducible::lifted::matches_product]: loop 0:
-    Source: 'crates/checking/src/core/irreducible/lifted.rs', lines 93:4-98:1 -/
+    Source: 'crates/checking/src/core/irreducible/lifted.rs', lines 104:4-109:1 -/
 @[rust_loop]
 def core.irreducible.lifted.matches_product_loop
   (f : cedar_polynomials.univariate.integer.IntegerPolynomial)
@@ -6305,7 +6544,7 @@ def core.irreducible.lifted.matches_product_loop
     (product, i)
 
 /-- [cedar_checking::core::irreducible::lifted::matches_product]:
-    Source: 'crates/checking/src/core/irreducible/lifted.rs', lines 84:0-98:1 -/
+    Source: 'crates/checking/src/core/irreducible/lifted.rs', lines 95:0-109:1 -/
 def core.irreducible.lifted.matches_product
   (f : cedar_polynomials.univariate.integer.IntegerPolynomial)
   (initial : cedar_polynomials.univariate.integer.IntegerPolynomial)
@@ -6319,7 +6558,7 @@ def core.irreducible.lifted.matches_product
   core.irreducible.lifted.matches_product_loop f parts m run product 0#usize
 
 /-- [cedar_checking::core::irreducible::lifted::accepts]:
-    Source: 'crates/checking/src/core/irreducible/lifted.rs', lines 101:0-113:1 -/
+    Source: 'crates/checking/src/core/irreducible/lifted.rs', lines 112:0-124:1 -/
 def core.irreducible.lifted.accepts
   (f : cedar_polynomials.univariate.integer.IntegerPolynomial)
   (parts : Slice cedar_polynomials.univariate.integer.IntegerPolynomial)
@@ -6379,7 +6618,7 @@ def core.irreducible.prime.small_prime (p : Std.U64) : Result Bool := do
     else core.irreducible.prime.small_prime_loop p 2#u64
 
 /-- [cedar_checking::core::irreducible::quadratic]:
-    Source: 'crates/checking/src/core/irreducible.rs', lines 14:0-33:1 -/
+    Source: 'crates/checking/src/core/irreducible.rs', lines 15:0-34:1 -/
 def core.irreducible.quadratic
   (a : Std.I64) (b : Std.I64) (c : Std.I64) (k : Std.I64) : Result Bool := do
   if a = 0#i64
@@ -6425,7 +6664,7 @@ def core.irreducible.quadratic
                       else ok false
 
 /-- [cedar_checking::core::irreducible::quartic_shift]:
-    Source: 'crates/checking/src/core/irreducible.rs', lines 98:0-116:1 -/
+    Source: 'crates/checking/src/core/irreducible.rs', lines 99:0-117:1 -/
 def core.irreducible.quartic_shift
   (a : Std.I64) (b : Std.I64) (c : Std.I64) (d : Std.I64) (r : Std.I64) :
   Result (Option (Std.I64 × Std.I64))
@@ -6479,7 +6718,7 @@ def core.irreducible.quartic_shift
                       ok (some (i7, i14))
 
 /-- [cedar_checking::core::irreducible::quartic_square_sides]:
-    Source: 'crates/checking/src/core/irreducible.rs', lines 120:0-125:1 -/
+    Source: 'crates/checking/src/core/irreducible.rs', lines 121:0-126:1 -/
 def core.irreducible.quartic_square_sides
   (b : Std.I64) (c : Std.I64) (s : Std.I64) :
   Result (Option (Std.I64 × Std.I64))

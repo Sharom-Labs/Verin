@@ -102,21 +102,24 @@ fn proper_factor(ctx: &Ctx<'_>, width: usize, p: &Polynomial) -> Result<bool, Er
         return Ok(false);
     }
     match p.used_atoms().as_slice() {
-        &[k] => Ok(irreducible_in(p, k)),
+        &[k] => irreducible_in(ctx, p, k),
         _ => bezout::square_free(ctx, width, p),
     }
 }
 
 /// Re-read the coefficients in the only symbol, without relying on the
 /// factorizer's output to imply irreducibility.
-fn irreducible_in(p: &Polynomial, k: usize) -> bool {
-    if p.degree_in(k).is_none_or(|degree| degree > 4) {
-        return false;
+fn irreducible_in(ctx: &Ctx<'_>, p: &Polynomial, k: usize) -> Result<bool, Error> {
+    if p.degree_in(k).is_none_or(|degree| degree > 32) {
+        return Ok(false);
     }
     let coefficients = p
         .coefficients_in(k)
         .into_iter()
         .map(|c| c.constant_value().map(|v| v.real.numerator().clone()))
         .collect::<Option<Vec<_>>>();
-    coefficients.is_some_and(|c| irreducible::proved(&IntegerPolynomial::new(c)))
+    let Some(coefficients) = coefficients else {
+        return Ok(false);
+    };
+    irreducible::proved_with_search(ctx, &IntegerPolynomial::new(coefficients))
 }

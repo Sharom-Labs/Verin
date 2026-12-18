@@ -213,7 +213,8 @@ fn verify(ctx: &Ctx<'_>, payload: &[Expr]) -> Result<Level, Error> {
         };
         parts.push(g);
     }
-    if !irreducible::check(ctx, &q, p, &parts)? || !proves_root(ctx, e, &ann, &q)? {
+    let replay = irreducible::check(ctx, &q, p, &parts)?;
+    if replay == irreducible::Replay::Refuted || !proves_root(ctx, e, &ann, &q)? {
         return Ok(Level::Failed);
     }
     let correct = if matches!(ctx.view(variable)?,NodeView::Integer(i) if i.is_zero()) {
@@ -224,7 +225,7 @@ fn verify(ctx: &Ctx<'_>, payload: &[Expr]) -> Result<Level, Error> {
     };
     Ok(if !correct {
         Level::Failed
-    } else if irreducible::proved(&q) {
+    } else if replay == irreducible::Replay::Proved {
         Level::CedarProved
     } else {
         Level::Inconclusive
@@ -271,7 +272,7 @@ pub(crate) fn operation(ctx: &Ctx<'_>, inputs: &[Value], output: &Value) -> Resu
     if !proves_root(ctx, *e, &ann, &q)? {
         return Err(super::refuted(*result, "not the minimal polynomial"));
     }
-    Ok(if irreducible::proved(&q) {
+    Ok(if irreducible::proved_with_search(ctx, &q)? {
         Level::CedarProved
     } else {
         Level::Inconclusive

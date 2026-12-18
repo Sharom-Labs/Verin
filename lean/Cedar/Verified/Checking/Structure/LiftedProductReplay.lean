@@ -34,13 +34,12 @@ private def liftedMap (m : ℕ) (p : ZP) := (zVal p).map (Int.castRingHom (ZMod 
 
 private theorem centered_mult_step {m : ℕ} (large : 1 < m)
     {modu : Z} (vm : valid modu) (size : limbs modu < Usize.max) (mv : value modu = (m : ℤ))
-    {run : Exec} (hr : ready (some run)) {f l r v : ZP}
-    (vl : LiftedValid m l) (vr : LiftedValid m r) (space : LiftedRoom f l r modu run)
+    {run : Exec} (hr : ready (some run)) {l r v : ZP}
+    (vl : LiftedValid m l) (vr : LiftedValid m r)
     (checked : centered_product l r modu run = ok (.Ok v)) :
     LiftedValid m v ∧ liftedMap m v = liftedMap m l * liftedMap m r := by
-  obtain ⟨a,b,_,fitl,fitr,_,cap,_⟩ := space.fits
   obtain ⟨validV,range,residue⟩ := centered_product_sound vm size mv (by omega) run hr
-    fitl fitr cap space.lengths space.product checked
+    vl.1 vr.1 checked
   have unit := (centered_product_degree large vl.2 vr.2 range residue).2
   exact ⟨⟨validV,unit⟩,residue.trans (Polynomial.map_mul _)⟩
 
@@ -48,7 +47,6 @@ private theorem matches_product_loop_sound {m : ℕ} (large : 1 < m)
     {modu : Z} (vm : valid modu) (size : limbs modu < Usize.max) (mv : value modu = (m : ℤ))
     {run : Exec} (hr : ready (some run)) {f acc : ZP} (va : LiftedValid m acc)
     (parts : Aeneas.Std.Slice ZP) (vp : ∀ q ∈ parts.val, LiftedValid m q)
-    (space : ∀ l r, LiftedValid m l → LiftedValid m r → LiftedRoom f l r modu run)
     (i : Usize) (checked : matches_product_loop f parts modu run acc i = ok (.Ok true)) :
     liftedMap m f = liftedMap m acc * ((parts.val.drop i.val).map (liftedMap m)).prod := by
   unfold matches_product_loop at checked
@@ -92,7 +90,7 @@ private theorem matches_product_loop_sound {m : ℕ} (large : 1 < m)
       have add := UScalar.add_equiv i 1#usize
       rw [hk] at add
       have step : k.val = i.val+1 := add.2.1
-      obtain ⟨validNext,residue⟩ := centered_mult_step large vm size mv hr va vg (space _ _ va vg) hn
+      obtain ⟨validNext,residue⟩ := centered_mult_step large vm size mv hr va vg hn
       change liftedMap m f = liftedMap m a * ((parts.val.drop i.val).map (liftedMap m)).prod
       rw [List.drop_eq_getElem_cons idx,eg,List.map_cons,List.prod_cons,← step,
         ih eq validNext,residue,mul_assoc]
@@ -106,7 +104,6 @@ theorem matches_product_sound {m : ℕ} (large : 1 < m)
     {modu : Z} (vm : valid modu) (size : limbs modu < Usize.max) (mv : value modu = (m : ℤ))
     {run : Exec} (hr : ready (some run)) {f init : ZP} (vi : LiftedValid m init)
     (parts : Aeneas.Std.Slice ZP) (vp : ∀ q ∈ parts.val, LiftedValid m q)
-    (space : ∀ l r, LiftedValid m l → LiftedValid m r → LiftedRoom f l r modu run)
     (checked : matches_product f init parts modu run = ok (.Ok true)) :
     (zVal f).map (Int.castRingHom (ZMod m)) =
       ((zVal init) * (parts.val.map zVal).prod).map (Int.castRingHom (ZMod m)) := by
@@ -114,7 +111,7 @@ theorem matches_product_sound {m : ℕ} (large : 1 < m)
   obtain ⟨copy,hc,checked⟩ := splitBind checked
   have e := post (zClonePoly init) hc
   subst copy
-  have h := matches_product_loop_sound large vm size mv hr vi parts vp space 0#usize checked
+  have h := matches_product_loop_sound large vm size mv hr vi parts vp 0#usize checked
   simp only [show (0#usize).val = 0 from rfl,List.drop_zero] at h
   rw [Polynomial.map_mul,Polynomial.map_list_prod,List.map_map]
   exact h
@@ -125,7 +122,7 @@ theorem lifted_accepts_sound {p k : ℕ} [Fact p.Prime] (hk : 0 < k)
     {modu : Z} (vm : valid modu) (size : limbs modu < Usize.max) (mv : value modu = (↑(p^k : ℕ) : ℤ))
     {run : Exec} (readyRun : ready (some run)) {f : ZP} (tf : zValid f)
     {n : ℕ} (fits : Fits (ZB n) f.coefficients.val)
-    (room : ∀ l r, LiftedValid (p^k) l → LiftedValid (p^k) r → LiftedRoom f l r modu run)
+    (platform : System.Platform.numBits = 64 ∨ f.coefficients.val.length ≤ 21)
     (parts : Aeneas.Std.Slice ZP) (half : Usize)
     (positive : 0 < (zVal f).natDegree) (cap : half.val = (zVal f).natDegree / 2)
     (lc : ((zVal f).leadingCoeff : ZMod p) ≠ 0)
@@ -159,9 +156,9 @@ theorem lifted_accepts_sound {p k : ℕ} [Fact p.Prime] (hk : 0 < k)
   | false => simp at accepted
   | true =>
     simp only [bind_ok] at accepted
-    have prod := (matches_product_sound big vm size mv readyRun initValid parts partValid room hproduct).symm
+    have prod := (matches_product_sound big vm size mv readyRun initValid parts partValid hproduct).symm
     rw [iz] at prod
-    exact lifted_excludes_sound hk vm size mv readyRun tf room parts half positive cap lc vi iz
+    exact lifted_excludes_sound hk vm size mv readyRun tf platform parts half positive cap lc vi iz
       vp monic irr sep prod bound accepted
 
 end Cedar.Verified.Checking.Structure

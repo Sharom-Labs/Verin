@@ -245,6 +245,46 @@ fn r3_a_factorization_must_have_irreducible_factors() {
     });
 }
 
+/// The same candidate is presented as an unsplit factor in each public route.
+fn check_scaled_quartic(b: i64, expect_proof: bool) {
+    with_ctx(|ctx| {
+        let x = symbol(ctx, "x");
+        let f = add(
+            ctx,
+            &[
+                times(ctx, int(ctx, 16), power(ctx, x, 4)),
+                times(ctx, int(ctx, b), power(ctx, x, 2)),
+                int(ctx, 1),
+            ],
+        );
+        let payload = vec![f, f];
+        for verdict in [
+            checked(ctx, "factor", &[Value::Expr(f)], Value::Expr(f)),
+            certificate(ctx, "factorization", tuple(ctx, &payload), payload),
+        ] {
+            if expect_proof {
+                assert_eq!(verdict?, EvidenceLevel::CedarProved);
+            } else {
+                assert!(not_proved(verdict));
+            }
+        }
+        Ok(())
+    });
+}
+
+#[test]
+fn scaled_lifts_prove_nonmonic_factorizations() {
+    // Substitute 2*x into x^4 - 10*x^2 + 1. Its Galois group is the
+    // Klein four group, so no good prime gives an irreducible image.
+    check_scaled_quartic(-40, true);
+}
+
+#[test]
+fn scaled_lifts_cannot_prove_an_unsplit_product() {
+    // The two rational quadratics 4*x^2 ± 6*x + 1 multiply to this polynomial.
+    check_scaled_quartic(-28, false);
+}
+
 #[test]
 fn shifted_even_quartics_require_irreducibility_evidence() {
     with_ctx(|ctx| {

@@ -908,35 +908,38 @@ to `x^4 + b*x^2 + c`. One quadratic check rules out linear factors and a
 product of even quadratics. Another rules out a common constant term if
 `c` is nonsquare; when `c` is a square, two checks handle the two possible
 signs of that term. Neither shift search nor square-root search is trusted.
-`minimal_polynomial` uses the same
-irreducibility replay, not a factorization returned by the engine as
-evidence. Outside the replay fragment the whole structure claim remains
-inconclusive. `irreducible_of_frobenius` and
-`irreducible_rat_of_reduction` prove the mathematical finite-field and
-reduction criteria, not the existing Rust modular and Zassenhaus execution.
-The mathematical recombination proof covers the scaled Mignotte bound
-(`mignotte_scaled_factor`), uniqueness of the centered representative
-(`centered_unique` and `recover_candidate`), selection of an ordered subset
-over the residue field (`monic_subset`), and uniqueness of a two-factor
-Hensel lift (`hensel_unique`). `irreducible_of_recombination` reduces
-irreducibility to coverage of those residues by actual candidates and
-nondivisibility over ℚ. `zassenhaus_of_replay` derives coverage from the
-scaled product congruence and witnesses for the visited small subsets.
-`pseudo_divide_excludes` connects the extracted pseudo-division kernel
-to the nondivisibility conclusion. `centered_coefficient_sound` proves
-residue preservation and the half-open interval for the extracted scalar
-centering step. `modular_bezout_sound` proves the unit identity for the
-extracted modular Bézout replay used by the Frobenius and separability
-checks. The extracted formal derivative and subtraction link to those
-unit checks in `modular_separable_sound` and `modular_frobenius_test_sound`.
-`modular_reduction_sound` connects the extracted product, sum
-and coefficient comparisons to the actual congruence used during binary
-exponentiation. The `FrobeniusPrefix` invariant and `frobenius_binary_step`
-show why a finite chain of these checks suffices, and `centered_natDegree`
-justifies pruning by degree when the leading coefficient survives reduction.
-The remaining links include the Rust loops' coverage, the integer-to-field
-conversion, the prime and prime-power checks, and the actual lifted product
-and subset traversal. Until then this path does not grant `CedarProved`.
+For other univariate cases, the checker can replay a Zassenhaus witness.
+`ZassenhausReplay.sound` proves irreducibility over ℚ and feeds the same
+`RationalReplay` used by `factor_sound`, `factorization_sound` and
+`minimal_replay_sound`. The extracted code checks a prime by bounded trial
+division, matches the coefficient images (including implicit zeros), and
+checks that the degree is preserved and the reduction is separable. It
+checks irreducibility of each monic lifted factor's residue by running all
+Frobenius tests through half its degree. The hint producer's division and
+extended GCD outputs are checked for canonical representation and size,
+then used only if their modular product and Bézout identities replay.
+
+The modulus replay computes an exact prime power strictly above twice
+the scaled Mignotte bound. `lifted_accepts_sound` checks the scaled product
+congruence and replays the centered products of every nonempty ordered
+subset through half the input degree. A nonzero pseudo-remainder excludes
+rational divisibility. The Mignotte bound, uniqueness of the centered
+representative and of the Hensel lift, and ordered-subset coverage show
+that this cannot miss a proper rational factor. Recombination uses the
+checked prime and prime power; the Hensel iterations that produce a hint
+do not have to be trusted.
+
+The bounded general path currently admits primes at most 1,000,000,
+input degree at most 32 on 64-bit indices (20 on 32-bit indices), and
+input coefficients at most 2,048 bits. Per-call storage checks cover
+intermediate products and pseudo-division. The expression adapter still
+reads dense polynomials, connects the degree and monicity checks to those
+readings, and supplies the field constants and the run context. For an
+operation without lifts, the checker searches primes through 251 for
+hints; it returns `Inconclusive` if it cannot prove the answer. A minimal
+polynomial can still be *proposed* by the engine's factorization, but only
+replay can establish its irreducibility. The existing separately proved
+linear, quadratic and shifted-even quartic paths do not require a lift.
 
 The trusted boundary is decoding kernel objects, which the extracted
 code cannot inspect. The registry binds an operation's arguments or

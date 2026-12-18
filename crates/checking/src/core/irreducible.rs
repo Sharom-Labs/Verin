@@ -1,6 +1,7 @@
 //! Arithmetic replay for rational irreducibility certificates.
 
 pub(crate) mod bound;
+pub(crate) mod capacity;
 pub(crate) mod field;
 pub(crate) mod frobenius;
 pub(crate) mod image;
