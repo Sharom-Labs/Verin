@@ -23,6 +23,25 @@ impl<'w> Printer<'_, 'w> {
         Ok(())
     }
 
+    pub(super) fn matrix_script(
+        &mut self,
+        base: Expr,
+        script: Option<Expr>,
+        suffix: &str,
+    ) -> Result<(), Error> {
+        // A visible group keeps e.g. (A^T)^2 different from A^(T^2).
+        self.out.push_str(r"\left(");
+        self.expression(base, level::GUARD)?;
+        self.out.push_str(r"\right)^{");
+        if let Some(script) = script {
+            self.expression(script, level::GUARD)?;
+        } else {
+            self.out.push_str(suffix);
+        }
+        self.out.push('}');
+        Ok(())
+    }
+
     #[cold]
     pub(super) fn interval(&mut self, args: [Expr; 4]) -> Result<(), Error> {
         let [start, end, left, right] = args;

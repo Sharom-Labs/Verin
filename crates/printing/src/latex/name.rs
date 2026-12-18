@@ -37,18 +37,18 @@ pub(crate) fn descriptor<'w>(
 }
 
 pub(super) fn write_function(ctx: &Ctx<'_>, id: FunctionId, out: &mut String) -> Result<(), Error> {
-    write_head(descriptor(ctx, id)?, out)
+    write_head(descriptor(ctx, id)?, out);
+    Ok(())
 }
 
-pub(super) fn write_head(descriptor: &FunctionDescriptor, out: &mut String) -> Result<(), Error> {
-    if descriptor.decorations.is_empty() {
-        if let Some(latex) = super::notation::head(&descriptor.name) {
-            out.push_str(latex);
-            return Ok(());
-        }
+pub(super) fn write_head(descriptor: &FunctionDescriptor, out: &mut String) {
+    if descriptor.decorations.is_empty()
+        && let Some(latex) = super::notation::head(&descriptor.name)
+    {
+        out.push_str(latex);
+    } else {
+        write_name(&descriptor.name, &descriptor.decorations, true, out);
     }
-    write_name(&descriptor.name, &descriptor.decorations, true, out);
-    Ok(())
 }
 
 pub(super) fn write_name(name: &str, decorations: &Decorations, function: bool, out: &mut String) {

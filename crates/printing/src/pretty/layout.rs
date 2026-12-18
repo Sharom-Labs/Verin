@@ -44,7 +44,7 @@ impl Layout {
             .map(|p| p.rows.len() - p.baseline)
             .max()
             .unwrap_or(1);
-        let width = parts.iter().map(|p| p.width).sum();
+        let width: usize = parts.iter().map(|p| p.width).sum();
         let mut rows = vec![String::new(); above + below];
         for part in parts {
             let top = above - part.baseline;
@@ -54,14 +54,14 @@ impl Layout {
                     row.push_str(source);
                     source.width()
                 });
-                spaces(row, part.width - used);
+                spaces(row, part.width.saturating_sub(used));
             }
         }
-        Self {
-            rows,
-            width,
-            baseline: above,
-        }
+        // A user name can contain a Unicode variation selector or joiner.
+        // Measure the joined result too, not just its component widths.
+        let mut joined = Self::rows(rows, above);
+        joined.width = joined.width.max(width);
+        joined
     }
 
     pub(super) fn fraction(top: Self, bottom: Self) -> Self {
@@ -88,7 +88,7 @@ impl Layout {
     pub(super) fn radical(radicand: Self, index: &str) -> Self {
         let height = radicand.rows.len();
         let roof = Self::text("─".repeat(radicand.width));
-        let mut inside = Self::stack(vec![roof, radicand], 1);
+        let inside = Self::stack(vec![roof, radicand], 1);
         let mut edge = vec![" "; height + 1];
         edge[0] = "┌";
         edge[1..height].fill("│");
@@ -98,8 +98,7 @@ impl Layout {
             inside.baseline,
         );
         let index = Self::rows(vec![index.to_owned(), String::new()], 1);
-        inside = Self::line([index, edge, inside]);
-        inside
+        Self::line([index, edge, inside])
     }
 
     pub(super) fn stack(parts: Vec<Self>, anchor: usize) -> Self {

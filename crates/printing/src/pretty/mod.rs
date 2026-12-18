@@ -158,8 +158,16 @@ impl<'w> Printer<'_, 'w> {
 
     fn call(&mut self, e: Expr, function: FunctionId, args: &'w [Expr]) -> Result<L, Error> {
         if self.units && crate::units::may_have_units(self.ctx, e)? {
-            // Preserve the unit grouping, display units, and kind as in str.
-            return self.one_line(e);
+            // Keep unit brackets and display quantities as in the one-line
+            // form, but allow surrounding calls, sums and matrices to lay out.
+            let unit = crate::units::is_unit_factor(self.ctx, e)?
+                || crate::units::display(self.ctx, e)?.is_some()
+                || crate::units::kind(self.ctx, e)?.is_some()
+                || (function == B::Multiply.id()
+                    && crate::units::split_units(self.ctx, args)?.is_some());
+            if unit {
+                return self.one_line(e);
+            }
         }
         match (classify(function), args) {
             (Operator::Add, _) => self.sum(args),
@@ -228,6 +236,19 @@ impl<'w> Printer<'_, 'w> {
                             L::grid(cells).fenced(["[", "⎡", "⎢", "⎣"], ["]", "⎤", "⎥", "⎦"])
                         );
                     }
+                }
+                (op @ ("matrix_add" | "matrix_multiply"), [_, _]) => {
+                    let separator = if op == "matrix_add" { " + " } else { "·" };
+                    return Ok(self.list(args, separator, level::POWER)?.parens());
+                }
+                ("matrix_power", [base, exponent]) => {
+                    return Ok(L::power(
+                        self.expression(*base, level::ATOM)?.parens(),
+                        self.expression(*exponent, level::GUARD)?,
+                    ));
+                }
+                ("PolynomialRing" | "Indeterminate" | "ring_element", _) => {
+                    return self.one_line(e);
                 }
                 ("integral", [integrand, variable]) => {
                     return Ok(L::line([

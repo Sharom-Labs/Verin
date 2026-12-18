@@ -332,8 +332,44 @@ impl<'w> Printer<'_, 'w> {
                 ("matrix", _) => {
                     return match crate::structure::matrix_rows(self.ctx, arguments)? {
                         Some(rows) => self.matrix(&rows),
-                        None => self.named_call(function, arguments),
+                        None => self.named_call(descriptor, arguments),
                     };
+                }
+                (op @ ("matrix_add" | "matrix_multiply"), [_, _]) => {
+                    let (separator, binding) = if op == "matrix_add" {
+                        (" + ", level::PRODUCT)
+                    } else {
+                        (r" \cdot ", level::POWER)
+                    };
+                    return self.grouped(required, |p| p.joined(arguments, separator, binding));
+                }
+                ("matrix_power", [base, exponent]) => {
+                    return self.matrix_script(*base, Some(*exponent), "");
+                }
+                ("transpose", [base]) => return self.matrix_script(*base, None, r"\mathsf{T}"),
+                ("inverse", [base]) => return self.matrix_script(*base, None, "-1"),
+                ("entry", [base, row, column]) => {
+                    self.out.push('{');
+                    self.expression(*base, level::ATOM)?;
+                    self.out.push_str("}_{");
+                    self.joined(&[*row, *column], ", ", level::IMPLIES)?;
+                    self.out.push('}');
+                    return Ok(());
+                }
+                ("FiniteField", [size]) => {
+                    self.out.push_str(r"\mathbb{F}_{");
+                    self.expression(*size, level::GUARD)?;
+                    self.out.push('}');
+                    return Ok(());
+                }
+                ("PolynomialRing", [domain, label]) => {
+                    if let Some(label) = crate::rings::read_label(self.ctx, *label)? {
+                        self.expression(*domain, level::ATOM)?;
+                        self.out.push_str(r"\left[");
+                        name::write_name(&label, &Default::default(), false, self.out);
+                        self.out.push_str(r"\right]");
+                        return Ok(());
+                    }
                 }
                 ("Interval", &[start, end, left, right]) => {
                     return self.interval([start, end, left, right]);
@@ -370,16 +406,15 @@ impl<'w> Printer<'_, 'w> {
                 _ => {}
             }
         }
-        if descriptor.arity == Some(0) && arguments.is_empty() {
-            return name::write_head(descriptor, self.out);
-        }
-        name::write_head(descriptor, self.out)?;
-        self.arguments(arguments)
+        self.named_call(descriptor, arguments)
     }
 
-    fn named_call(&mut self, function: FunctionId, arguments: &'w [Expr]) -> Result<(), Error> {
-        let descriptor = name::descriptor(self.ctx, function)?;
-        name::write_head(descriptor, self.out)?;
+    fn named_call(
+        &mut self,
+        descriptor: &verin_kernel::FunctionDescriptor,
+        arguments: &'w [Expr],
+    ) -> Result<(), Error> {
+        name::write_head(descriptor, self.out);
         if descriptor.arity != Some(0) || !arguments.is_empty() {
             self.arguments(arguments)?;
         }
@@ -550,6 +585,14 @@ impl<'w> Printer<'_, 'w> {
                 _ => None,
             };
             if let Some(index) = index {
+                if index == 2
+                    && !negated
+                    && crate::one_line::is_imaginary_unit(self.ctx, &[base, exponent])?
+                {
+                    self.out.push('i');
+                    return Ok(());
+                }
+
                 self.out.push_str("\\sqrt");
                 if index != 2 {
                     self.out.push('[');

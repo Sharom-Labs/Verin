@@ -182,3 +182,32 @@ def test_to_python_rebuilds_the_value_in_a_fresh_namespace_and_workspace(case):
         assert isinstance(rebuilt, Expression)
         assert not rebuilt.is_deferred
         assert rebuilt == sample()
+
+
+@pytest.mark.parametrize("label", ["z", "界", "界界", "界界界"])
+def test_pretty_matrix_aligns_columns_in_terminal_cells(label):
+    from unicodedata import combining, east_asian_width
+    from verin import Matrix
+
+    wide = Symbol(label, decorations=Decorations(over="hat"))
+    rendered = Matrix([[wide / 2, 5], [x, 7]]).to_text("pretty")
+    # Independently count the display columns occupied before the right
+    # bracket. The wide character spans two columns; the hat spans none.
+    def columns(text):
+        return sum(0 if combining(c) else 2 if east_asian_width(c) in {"F", "W"} else 1 for c in text)
+
+    top, bar, bottom, last = rendered.splitlines()
+    assert wide.to_text() in top and "2" in bottom
+    assert "─" * columns(wide.to_text()) in bar
+    assert "5" in bar and "x" in last and "7" in last
+    assert len({columns(row) for row in (top, bar, bottom, last)}) == 1
+    assert columns(bar[: bar.index("5")]) == columns(last[: last.index("7")])
+
+
+@pytest.mark.parametrize(("degree", "index"), [(2, ""), (3, "3"), (5, "5")])
+def test_pretty_radical_preserves_its_index_and_entire_radicand(degree, index):
+    e = (x + 1) ** Rational(1, degree)
+    roof, base = e.to_text("pretty").splitlines()
+    assert roof == index + "┌" + "─" * len("x + 1")
+    assert base == " " * len(index) + "√x + 1"
+    assert Expression.parse(str(e)) == e
