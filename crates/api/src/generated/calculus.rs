@@ -4,7 +4,7 @@
 
 use verin_kernel::{Ctx, Error, Expr, Integer, Value};
 
-use crate::{CallBudget, Lazy, OperationCache, into_expression, into_list, lazy_call, typed_call};
+use crate::{CallBudget, Lazy, OperationCache, TypedCall, into_expression, into_list, lazy_call};
 
 /// The operations this area declares, for `RegistryBuilder::finish`.
 pub(crate) const OPERATION_NAMES: &[&str] = &["no_limit.left", "no_limit.right", "no_limit.bounds", "derivative", "jacobian", "series_expansion", "without_big_o", "big_o", "up_to", "general_term", "coefficient_of", "limit"];
@@ -415,25 +415,25 @@ pub trait CalculusOperations {
 macro_rules! methods { () => {
     fn no_limit_left(&self, answer: Expr, options: NoLimitLeftOptions) -> Result<Option<Expr>, Error> {
         let NoLimitLeftOptions { budget } = options;
-        let result = typed_call(self, &NO_LIMIT_LEFT, &[Value::Expr(answer)], budget, crate::CallResultKind::Other)?;
+        let result = self.typed_call(&NO_LIMIT_LEFT, &[Value::Expr(answer)], budget, crate::CallResultKind::Other)?;
         match result { Value::Nothing => Ok(None), value => into_expression("no_limit.left", value).map(Some) }
     }
 
     fn no_limit_right(&self, answer: Expr, options: NoLimitRightOptions) -> Result<Option<Expr>, Error> {
         let NoLimitRightOptions { budget } = options;
-        let result = typed_call(self, &NO_LIMIT_RIGHT, &[Value::Expr(answer)], budget, crate::CallResultKind::Other)?;
+        let result = self.typed_call(&NO_LIMIT_RIGHT, &[Value::Expr(answer)], budget, crate::CallResultKind::Other)?;
         match result { Value::Nothing => Ok(None), value => into_expression("no_limit.right", value).map(Some) }
     }
 
     fn no_limit_bounds(&self, answer: Expr, options: NoLimitBoundsOptions) -> Result<Option<Vec<Expr>>, Error> {
         let NoLimitBoundsOptions { budget } = options;
-        let result = typed_call(self, &NO_LIMIT_BOUNDS, &[Value::Expr(answer)], budget, crate::CallResultKind::Other)?;
+        let result = self.typed_call(&NO_LIMIT_BOUNDS, &[Value::Expr(answer)], budget, crate::CallResultKind::Other)?;
         match result { Value::Nothing => Ok(None), value => { let items: Result<Vec<_>, Error> = into_list("no_limit.bounds", value)?.into_iter().map(|item| into_expression("no_limit.bounds", item)).collect(); items.map(Some) } }
     }
 
     fn derivative(&self, expression: Expr, variable: Expr, options: DerivativeOptions) -> Result<Expr, Error> {
         let DerivativeOptions { order, budget } = options;
-        let result = typed_call(self, &DERIVATIVE, &[
+        let result = self.typed_call(&DERIVATIVE, &[
             Value::Expr(expression),
             Value::Expr(variable),
             Value::Integer(order),
@@ -443,7 +443,7 @@ macro_rules! methods { () => {
 
     fn jacobian(&self, matrix: Expr, variables: &[Expr], options: JacobianOptions) -> Result<Expr, Error> {
         let JacobianOptions { budget } = options;
-        let result = typed_call(self, &JACOBIAN, &[
+        let result = self.typed_call(&JACOBIAN, &[
             Value::Expr(matrix),
             Value::List(variables.iter().map(|item| Value::Expr(*item)).collect()),
         ], budget, crate::CallResultKind::Expression)?;
@@ -452,7 +452,7 @@ macro_rules! methods { () => {
 
     fn series_expansion(&self, expression: Expr, variable: Expr, options: SeriesExpansionOptions) -> Result<Expr, Error> {
         let SeriesExpansionOptions { at, up_to, side, budget } = options;
-        let result = typed_call(self, &SERIES_EXPANSION, &[
+        let result = self.typed_call(&SERIES_EXPANSION, &[
             Value::Expr(expression),
             Value::Expr(variable),
             match at { Some(value) => Value::Expr(value), None => Value::Nothing },
@@ -464,31 +464,31 @@ macro_rules! methods { () => {
 
     fn without_big_o(&self, series: Expr, options: WithoutBigOOptions) -> Result<Expr, Error> {
         let WithoutBigOOptions { budget } = options;
-        let result = typed_call(self, &WITHOUT_BIG_O, &[Value::Expr(series)], budget, crate::CallResultKind::Expression)?;
+        let result = self.typed_call(&WITHOUT_BIG_O, &[Value::Expr(series)], budget, crate::CallResultKind::Expression)?;
         into_expression("without_big_o", result)
     }
 
     fn big_o(&self, series: Expr, options: BigOOptions) -> Result<Expr, Error> {
         let BigOOptions { budget } = options;
-        let result = typed_call(self, &BIG_O, &[Value::Expr(series)], budget, crate::CallResultKind::Expression)?;
+        let result = self.typed_call(&BIG_O, &[Value::Expr(series)], budget, crate::CallResultKind::Expression)?;
         into_expression("big_o", result)
     }
 
     fn up_to(&self, series: Expr, options: UpToOptions) -> Result<Expr, Error> {
         let UpToOptions { budget } = options;
-        let result = typed_call(self, &UP_TO, &[Value::Expr(series)], budget, crate::CallResultKind::Expression)?;
+        let result = self.typed_call(&UP_TO, &[Value::Expr(series)], budget, crate::CallResultKind::Expression)?;
         into_expression("up_to", result)
     }
 
     fn general_term(&self, series: Expr, options: GeneralTermOptions) -> Result<Option<Expr>, Error> {
         let GeneralTermOptions { budget } = options;
-        let result = typed_call(self, &GENERAL_TERM, &[Value::Expr(series)], budget, crate::CallResultKind::Other)?;
+        let result = self.typed_call(&GENERAL_TERM, &[Value::Expr(series)], budget, crate::CallResultKind::Other)?;
         match result { Value::Nothing => Ok(None), value => into_expression("general_term", value).map(Some) }
     }
 
     fn coefficient_of(&self, series: Expr, power: Expr, options: CoefficientOfOptions) -> Result<Expr, Error> {
         let CoefficientOfOptions { budget } = options;
-        let result = typed_call(self, &COEFFICIENT_OF, &[
+        let result = self.typed_call(&COEFFICIENT_OF, &[
             Value::Expr(series),
             Value::Expr(power),
         ], budget, crate::CallResultKind::Expression)?;
@@ -497,7 +497,7 @@ macro_rules! methods { () => {
 
     fn limit(&self, expression: Expr, variable: Expr, options: LimitOptions) -> Result<Expr, Error> {
         let LimitOptions { to, side, budget } = options;
-        let result = typed_call(self, &LIMIT, &[
+        let result = self.typed_call(&LIMIT, &[
             Value::Expr(expression),
             Value::Expr(variable),
             match to { Some(value) => Value::Expr(value), None => Value::Nothing },

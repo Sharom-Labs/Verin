@@ -4,7 +4,7 @@
 
 use verin_kernel::{Ctx, Error, Expr, Integer, Value};
 
-use crate::{CallBudget, OperationCache, into_expression, into_list, typed_call};
+use crate::{CallBudget, OperationCache, TypedCall, into_expression, into_list};
 
 /// The operations this area declares, for `RegistryBuilder::finish`.
 pub(crate) const OPERATION_NAMES: &[&str] = &["root_of", "all_roots", "real_roots", "minimal_polynomial", "to_root"];
@@ -157,7 +157,7 @@ pub trait AlgebraicNumbersOperations {
 macro_rules! methods { () => {
     fn root_of(&self, polynomial: Expr, variable: Expr, index: &Integer, options: RootOfOptions) -> Result<Expr, Error> {
         let RootOfOptions { budget } = options;
-        let result = typed_call(self, &ROOT_OF, &[
+        let result = self.typed_call(&ROOT_OF, &[
             Value::Expr(polynomial),
             Value::Expr(variable),
             Value::Integer(index.clone()),
@@ -167,7 +167,7 @@ macro_rules! methods { () => {
 
     fn all_roots(&self, polynomial: Expr, variable: Expr, options: AllRootsOptions) -> Result<Vec<Expr>, Error> {
         let AllRootsOptions { budget } = options;
-        let result = typed_call(self, &ALL_ROOTS, &[
+        let result = self.typed_call(&ALL_ROOTS, &[
             Value::Expr(polynomial),
             Value::Expr(variable),
         ], budget, crate::CallResultKind::Other)?;
@@ -176,7 +176,7 @@ macro_rules! methods { () => {
 
     fn real_roots(&self, polynomial: Expr, variable: Expr, options: RealRootsOptions) -> Result<Vec<Expr>, Error> {
         let RealRootsOptions { budget } = options;
-        let result = typed_call(self, &REAL_ROOTS, &[
+        let result = self.typed_call(&REAL_ROOTS, &[
             Value::Expr(polynomial),
             Value::Expr(variable),
         ], budget, crate::CallResultKind::Other)?;
@@ -185,7 +185,7 @@ macro_rules! methods { () => {
 
     fn minimal_polynomial(&self, expression: Expr, variable: Expr, options: MinimalPolynomialOptions) -> Result<Expr, Error> {
         let MinimalPolynomialOptions { budget } = options;
-        let result = typed_call(self, &MINIMAL_POLYNOMIAL, &[
+        let result = self.typed_call(&MINIMAL_POLYNOMIAL, &[
             Value::Expr(expression),
             Value::Expr(variable),
         ], budget, crate::CallResultKind::Expression)?;
@@ -194,7 +194,7 @@ macro_rules! methods { () => {
 
     fn to_root(&self, expression: Expr, options: ToRootOptions) -> Result<Expr, Error> {
         let ToRootOptions { budget } = options;
-        let result = typed_call(self, &TO_ROOT, &[Value::Expr(expression)], budget, crate::CallResultKind::Expression)?;
+        let result = self.typed_call(&TO_ROOT, &[Value::Expr(expression)], budget, crate::CallResultKind::Expression)?;
         into_expression("to_root", result)
     }
 } }

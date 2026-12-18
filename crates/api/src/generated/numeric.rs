@@ -4,7 +4,7 @@
 
 use verin_kernel::{Ctx, Error, Expr, Integer, Value};
 
-use crate::{CallBudget, OperationCache, into_expression, typed_call};
+use crate::{CallBudget, OperationCache, TypedCall, into_expression};
 
 /// The operations this area declares, for `RegistryBuilder::finish`.
 pub(crate) const OPERATION_NAMES: &[&str] = &["exact", "float", "numeric", "enclosure"];
@@ -138,13 +138,13 @@ pub trait NumericOperations {
 macro_rules! methods { () => {
     fn exact(&self, text: &str, options: ExactOptions) -> Result<Expr, Error> {
         let ExactOptions { budget } = options;
-        let result = typed_call(self, &EXACT, &[Value::Text(text.to_owned())], budget, crate::CallResultKind::Expression)?;
+        let result = self.typed_call(&EXACT, &[Value::Text(text.to_owned())], budget, crate::CallResultKind::Expression)?;
         into_expression("exact", result)
     }
 
     fn float(&self, value: Expr, options: FloatOptions) -> Result<Expr, Error> {
         let FloatOptions { digits, bits, budget } = options;
-        let result = typed_call(self, &FLOAT, &[
+        let result = self.typed_call(&FLOAT, &[
             Value::Expr(value),
             match digits { Some(value) => Value::Integer(value), None => Value::Nothing },
             match bits { Some(value) => Value::Integer(value), None => Value::Nothing },
@@ -154,7 +154,7 @@ macro_rules! methods { () => {
 
     fn numeric(&self, expression: Expr, options: NumericOptions) -> Result<Expr, Error> {
         let NumericOptions { digits, bits, budget } = options;
-        let result = typed_call(self, &NUMERIC, &[
+        let result = self.typed_call(&NUMERIC, &[
             Value::Expr(expression),
             match digits { Some(value) => Value::Integer(value), None => Value::Nothing },
             match bits { Some(value) => Value::Integer(value), None => Value::Nothing },
@@ -164,7 +164,7 @@ macro_rules! methods { () => {
 
     fn enclosure(&self, approximation: Expr, options: EnclosureOptions) -> Result<Expr, Error> {
         let EnclosureOptions { budget } = options;
-        let result = typed_call(self, &ENCLOSURE, &[Value::Expr(approximation)], budget, crate::CallResultKind::Expression)?;
+        let result = self.typed_call(&ENCLOSURE, &[Value::Expr(approximation)], budget, crate::CallResultKind::Expression)?;
         into_expression("enclosure", result)
     }
 } }

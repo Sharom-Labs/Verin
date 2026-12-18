@@ -4,7 +4,7 @@
 
 use verin_kernel::{Ctx, Error, Expr, Truth, Value};
 
-use crate::{CallBudget, OperationCache, into_expression, into_truth, typed_call};
+use crate::{CallBudget, OperationCache, TypedCall, into_expression, into_truth};
 
 /// The operations this area declares, for `RegistryBuilder::finish`.
 pub(crate) const OPERATION_NAMES: &[&str] = &["operator.from_formula", "operator.apply", "operator.is_linear"];
@@ -104,7 +104,7 @@ pub trait SetsOperations {
 macro_rules! methods { () => {
     fn operator_from_formula(&self, f: Expr, options: OperatorFromFormulaOptions) -> Result<Expr, Error> {
         let OperatorFromFormulaOptions { name, budget } = options;
-        let result = typed_call(self, &OPERATOR_FROM_FORMULA, &[
+        let result = self.typed_call(&OPERATOR_FROM_FORMULA, &[
             Value::Expr(f),
             match name { Some(value) => Value::Text(value), None => Value::Nothing },
         ], budget, crate::CallResultKind::Expression)?;
@@ -113,7 +113,7 @@ macro_rules! methods { () => {
 
     fn operator_apply(&self, operator: Expr, f: Expr, options: OperatorApplyOptions) -> Result<Expr, Error> {
         let OperatorApplyOptions { budget } = options;
-        let result = typed_call(self, &OPERATOR_APPLY, &[
+        let result = self.typed_call(&OPERATOR_APPLY, &[
             Value::Expr(operator),
             Value::Expr(f),
         ], budget, crate::CallResultKind::Expression)?;
@@ -122,7 +122,7 @@ macro_rules! methods { () => {
 
     fn operator_is_linear(&self, operator: Expr, options: OperatorIsLinearOptions) -> Result<Truth, Error> {
         let OperatorIsLinearOptions { budget } = options;
-        let result = typed_call(self, &OPERATOR_IS_LINEAR, &[Value::Expr(operator)], budget, crate::CallResultKind::Truth)?;
+        let result = self.typed_call(&OPERATOR_IS_LINEAR, &[Value::Expr(operator)], budget, crate::CallResultKind::Truth)?;
         into_truth("operator.is_linear", result)
     }
 } }

@@ -92,8 +92,8 @@ _FREE_FUNCTIONS = [
 globals().update({name: getattr(_operations, name) for name in _FREE_FUNCTIONS})
 
 
-def _rational(cls: type, numerator: int, denominator: int) -> "Rational | Integer":
-    return _verin.rational(numerator, denominator)
+def _rational(cls: type, numerator: int, denominator: int, *, budget=None) -> Expression:
+    return _verin.rational(numerator, denominator, budget=budget)
 
 
 # `Rational(4, 2)` is the Integer 2, so its constructor is set here: a

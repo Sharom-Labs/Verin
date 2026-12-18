@@ -116,7 +116,7 @@ pub fn call(
     }
     match ctx.operation(name) {
         Some(operation) => {
-            let result = verin::run_operation(ctx, operation, &values, budget)?;
+            let result = ctx.operation_outcome(operation, &values, budget)?;
             let kind = if signature.result == verin::CallResultKind::Expression {
                 verin::CallResultKind::Expression
             } else {

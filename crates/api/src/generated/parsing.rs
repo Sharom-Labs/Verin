@@ -4,7 +4,7 @@
 
 use verin_kernel::{Ctx, Error, Expr, Value};
 
-use crate::{CallBudget, OperationCache, into_expression, into_list, into_text, typed_call};
+use crate::{CallBudget, OperationCache, TypedCall, into_expression, into_list, into_text};
 
 /// The operations this area declares, for `RegistryBuilder::finish`.
 pub(crate) const OPERATION_NAMES: &[&str] = &["parse", "characters"];
@@ -81,7 +81,7 @@ pub trait ParsingOperations {
 macro_rules! methods { () => {
     fn parse(&self, text: &str, options: ParseOptions) -> Result<Expr, Error> {
         let ParseOptions { hold, budget } = options;
-        let result = typed_call(self, &PARSE, &[
+        let result = self.typed_call(&PARSE, &[
             Value::Text(text.to_owned()),
             Value::Bool(hold),
         ], budget, crate::CallResultKind::Expression)?;
@@ -90,7 +90,7 @@ macro_rules! methods { () => {
 
     fn characters(&self, options: CharactersOptions) -> Result<Vec<Vec<String>>, Error> {
         let CharactersOptions { group, search, budget } = options;
-        let result = typed_call(self, &CHARACTERS, &[
+        let result = self.typed_call(&CHARACTERS, &[
             match group { Some(value) => Value::Text(value), None => Value::Nothing },
             match search { Some(value) => Value::Text(value), None => Value::Nothing },
         ], budget, crate::CallResultKind::Other)?;

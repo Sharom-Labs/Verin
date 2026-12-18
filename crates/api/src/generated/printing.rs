@@ -4,7 +4,7 @@
 
 use verin_kernel::{Ctx, Error, Expr, Value};
 
-use crate::{CallBudget, OperationCache, into_text, typed_call};
+use crate::{CallBudget, OperationCache, TypedCall, into_text};
 
 /// The operations this area declares, for `RegistryBuilder::finish`.
 pub(crate) const OPERATION_NAMES: &[&str] = &["to_text", "to_python"];
@@ -106,7 +106,7 @@ pub trait PrintingOperations {
 macro_rules! methods { () => {
     fn to_text(&self, expression: Expr, options: ToTextOptions) -> Result<String, Error> {
         let ToTextOptions { form, budget } = options;
-        let result = typed_call(self, &TO_TEXT, &[
+        let result = self.typed_call(&TO_TEXT, &[
             Value::Expr(expression),
             match form { Some(value) => Value::Text(value.name().to_owned()), None => Value::Nothing },
         ], budget, crate::CallResultKind::Other)?;
@@ -115,7 +115,7 @@ macro_rules! methods { () => {
 
     fn to_python(&self, expression: Expr, options: ToPythonOptions) -> Result<String, Error> {
         let ToPythonOptions { budget } = options;
-        let result = typed_call(self, &TO_PYTHON, &[Value::Expr(expression)], budget, crate::CallResultKind::Other)?;
+        let result = self.typed_call(&TO_PYTHON, &[Value::Expr(expression)], budget, crate::CallResultKind::Other)?;
         into_text("to_python", result)
     }
 } }

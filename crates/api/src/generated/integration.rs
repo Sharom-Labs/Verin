@@ -4,7 +4,7 @@
 
 use verin_kernel::{Ctx, Error, Expr, Value};
 
-use crate::{CallBudget, Lazy, OperationCache, into_expression, lazy_call, typed_call};
+use crate::{CallBudget, Lazy, OperationCache, TypedCall, into_expression, lazy_call};
 
 /// The operations this area declares, for `RegistryBuilder::finish`.
 pub(crate) const OPERATION_NAMES: &[&str] = &["integrate"];
@@ -87,7 +87,7 @@ pub trait IntegrationOperations {
 macro_rules! methods { () => {
     fn integrate(&self, expression: Expr, variable: Expr, options: IntegrateOptions) -> Result<Expr, Error> {
         let IntegrateOptions { method, budget } = options;
-        let result = typed_call(self, &INTEGRATE, &[
+        let result = self.typed_call(&INTEGRATE, &[
             Value::Expr(expression),
             Value::Expr(variable),
             Value::Text(method.name().to_owned()),

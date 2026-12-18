@@ -3,8 +3,7 @@
 
 use verin_kernel::{
     BuiltinFunction, Ctx, Decorations, Error, ErrorKind, Expr, FunctionDescriptor, FunctionId,
-    FunctionProperties, Integer, OperationId, PropertyValue, RegistrationError, RegistryBuilder,
-    Truth, Value,
+    FunctionProperties, Integer, PropertyValue, RegistrationError, RegistryBuilder, Truth, Value,
 };
 
 const TIME: &str = "time_limit";
@@ -37,7 +36,7 @@ pub fn register_incomplete_calls(builder: &mut RegistryBuilder) -> Result<(), Re
         let head = register_head(builder, resource.reason(), Some(1))?;
         builder.function_property(head, key, PropertyValue::Text(resource.reason().into()))?;
     }
-    for name in crate::declared_operations() {
+    for name in crate::declared_operations().into_iter().chain(["rational"]) {
         register_head(builder, &call_head(name), None)?;
     }
     Ok(())
@@ -68,7 +67,7 @@ fn call_head(name: &str) -> String {
 
 pub(crate) fn interrupted_call(
     ctx: &Ctx<'_>,
-    operation: OperationId,
+    name: &str,
     arguments: &[Value],
     resource: Resource,
 ) -> Result<Expr, Error> {
@@ -80,7 +79,6 @@ pub(crate) fn interrupted_call(
             )
         })
     }
-    let name = ctx.registry().operation_name(operation);
     let head = lookup(ctx, &call_head(name))?;
     let arguments = arguments
         .iter()

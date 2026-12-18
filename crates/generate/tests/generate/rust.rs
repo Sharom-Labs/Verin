@@ -39,7 +39,7 @@ fn calls_go_through_a_cached_operation_identifier() {
     );
     assert!(
         simplification
-            .contains("typed_call(self, &SIMPLIFY, &[\n            Value::Expr(expression),")
+            .contains("self.typed_call(&SIMPLIFY, &[\n            Value::Expr(expression),")
     );
     assert!(simplification.contains("into_expression(\"simplify\", result)"));
 }

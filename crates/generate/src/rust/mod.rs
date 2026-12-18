@@ -195,7 +195,7 @@ fn area_file(area: Area, operations: &[&Operation]) -> String {
         } else {
             writeln!(
                 out,
-                "        let result = typed_call(self, &{}, &{}, {}, {})?;",
+                "        let result = self.typed_call(&{}, &{}, {}, {})?;",
                 cache_static(operation),
                 arguments,
                 budget(operation),
@@ -261,7 +261,7 @@ fn imports(operations: &[&Operation]) -> String {
         .iter()
         .any(|op| op.lazy != LazyForm::DeferredByDefault)
     {
-        local.insert("typed_call");
+        local.insert("TypedCall");
     }
     for operation in operations {
         let types = operation

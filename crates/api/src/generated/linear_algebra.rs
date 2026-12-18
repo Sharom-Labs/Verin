@@ -4,7 +4,7 @@
 
 use verin_kernel::{Ctx, Error, Expr, Integer, Value};
 
-use crate::{CallBudget, Lazy, OperationCache, into_expression, into_integer, into_list, lazy_call, typed_call};
+use crate::{CallBudget, Lazy, OperationCache, TypedCall, into_expression, into_integer, into_list, lazy_call};
 
 /// The operations this area declares, for `RegistryBuilder::finish`.
 pub(crate) const OPERATION_NAMES: &[&str] = &["matrix", "identity_matrix", "zero_matrix", "shape", "entry", "transpose", "matrix_add", "matrix_multiply", "trace", "determinant", "inverse", "linear_solve", "row_reduce", "pivot_columns", "rank", "null_space", "characteristic_polynomial", "matrix_power", "echelon_form", "row_space", "column_space", "cofactor", "cofactor_matrix", "adjugate", "is_nilpotent"];
@@ -692,19 +692,19 @@ pub trait LinearAlgebraOperations {
 macro_rules! methods { () => {
     fn matrix(&self, rows: &[Vec<Expr>], options: MatrixOptions) -> Result<Expr, Error> {
         let MatrixOptions { budget } = options;
-        let result = typed_call(self, &MATRIX, &[Value::List(rows.iter().map(|item| Value::List(item.iter().map(|item| Value::Expr(*item)).collect())).collect())], budget, crate::CallResultKind::Expression)?;
+        let result = self.typed_call(&MATRIX, &[Value::List(rows.iter().map(|item| Value::List(item.iter().map(|item| Value::Expr(*item)).collect())).collect())], budget, crate::CallResultKind::Expression)?;
         into_expression("matrix", result)
     }
 
     fn identity_matrix(&self, size: &Integer, options: IdentityMatrixOptions) -> Result<Expr, Error> {
         let IdentityMatrixOptions { budget } = options;
-        let result = typed_call(self, &IDENTITY_MATRIX, &[Value::Integer(size.clone())], budget, crate::CallResultKind::Expression)?;
+        let result = self.typed_call(&IDENTITY_MATRIX, &[Value::Integer(size.clone())], budget, crate::CallResultKind::Expression)?;
         into_expression("identity_matrix", result)
     }
 
     fn zero_matrix(&self, rows: &Integer, columns: &Integer, options: ZeroMatrixOptions) -> Result<Expr, Error> {
         let ZeroMatrixOptions { budget } = options;
-        let result = typed_call(self, &ZERO_MATRIX, &[
+        let result = self.typed_call(&ZERO_MATRIX, &[
             Value::Integer(rows.clone()),
             Value::Integer(columns.clone()),
         ], budget, crate::CallResultKind::Expression)?;
@@ -713,13 +713,13 @@ macro_rules! methods { () => {
 
     fn shape(&self, matrix: Expr, options: ShapeOptions) -> Result<Vec<Expr>, Error> {
         let ShapeOptions { budget } = options;
-        let result = typed_call(self, &SHAPE, &[Value::Expr(matrix)], budget, crate::CallResultKind::Other)?;
+        let result = self.typed_call(&SHAPE, &[Value::Expr(matrix)], budget, crate::CallResultKind::Other)?;
         into_list("shape", result)?.into_iter().map(|item| into_expression("shape", item)).collect()
     }
 
     fn entry(&self, matrix: Expr, row: &Integer, column: &Integer, options: EntryOptions) -> Result<Expr, Error> {
         let EntryOptions { budget } = options;
-        let result = typed_call(self, &ENTRY, &[
+        let result = self.typed_call(&ENTRY, &[
             Value::Expr(matrix),
             Value::Integer(row.clone()),
             Value::Integer(column.clone()),
@@ -729,13 +729,13 @@ macro_rules! methods { () => {
 
     fn transpose(&self, matrix: Expr, options: TransposeOptions) -> Result<Expr, Error> {
         let TransposeOptions { budget } = options;
-        let result = typed_call(self, &TRANSPOSE, &[Value::Expr(matrix)], budget, crate::CallResultKind::Expression)?;
+        let result = self.typed_call(&TRANSPOSE, &[Value::Expr(matrix)], budget, crate::CallResultKind::Expression)?;
         into_expression("transpose", result)
     }
 
     fn matrix_add(&self, matrix: Expr, other: Expr, options: MatrixAddOptions) -> Result<Expr, Error> {
         let MatrixAddOptions { budget } = options;
-        let result = typed_call(self, &MATRIX_ADD, &[
+        let result = self.typed_call(&MATRIX_ADD, &[
             Value::Expr(matrix),
             Value::Expr(other),
         ], budget, crate::CallResultKind::Expression)?;
@@ -744,7 +744,7 @@ macro_rules! methods { () => {
 
     fn matrix_multiply(&self, matrix: Expr, other: Expr, options: MatrixMultiplyOptions) -> Result<Expr, Error> {
         let MatrixMultiplyOptions { budget } = options;
-        let result = typed_call(self, &MATRIX_MULTIPLY, &[
+        let result = self.typed_call(&MATRIX_MULTIPLY, &[
             Value::Expr(matrix),
             Value::Expr(other),
         ], budget, crate::CallResultKind::Expression)?;
@@ -753,7 +753,7 @@ macro_rules! methods { () => {
 
     fn trace(&self, matrix: Expr, options: TraceOptions) -> Result<Expr, Error> {
         let TraceOptions { budget } = options;
-        let result = typed_call(self, &TRACE, &[Value::Expr(matrix)], budget, crate::CallResultKind::Expression)?;
+        let result = self.typed_call(&TRACE, &[Value::Expr(matrix)], budget, crate::CallResultKind::Expression)?;
         into_expression("trace", result)
     }
 
@@ -769,7 +769,7 @@ macro_rules! methods { () => {
 
     fn linear_solve(&self, matrix: Expr, right_side: Expr, options: LinearSolveOptions) -> Result<Expr, Error> {
         let LinearSolveOptions { budget } = options;
-        let result = typed_call(self, &LINEAR_SOLVE, &[
+        let result = self.typed_call(&LINEAR_SOLVE, &[
             Value::Expr(matrix),
             Value::Expr(right_side),
         ], budget, crate::CallResultKind::Expression)?;
@@ -778,31 +778,31 @@ macro_rules! methods { () => {
 
     fn row_reduce(&self, matrix: Expr, options: RowReduceOptions) -> Result<Expr, Error> {
         let RowReduceOptions { budget } = options;
-        let result = typed_call(self, &ROW_REDUCE, &[Value::Expr(matrix)], budget, crate::CallResultKind::Expression)?;
+        let result = self.typed_call(&ROW_REDUCE, &[Value::Expr(matrix)], budget, crate::CallResultKind::Expression)?;
         into_expression("row_reduce", result)
     }
 
     fn pivot_columns(&self, matrix: Expr, options: PivotColumnsOptions) -> Result<Vec<Integer>, Error> {
         let PivotColumnsOptions { budget } = options;
-        let result = typed_call(self, &PIVOT_COLUMNS, &[Value::Expr(matrix)], budget, crate::CallResultKind::Other)?;
+        let result = self.typed_call(&PIVOT_COLUMNS, &[Value::Expr(matrix)], budget, crate::CallResultKind::Other)?;
         into_list("pivot_columns", result)?.into_iter().map(|item| into_integer("pivot_columns", item)).collect()
     }
 
     fn rank(&self, matrix: Expr, options: RankOptions) -> Result<Integer, Error> {
         let RankOptions { budget } = options;
-        let result = typed_call(self, &RANK, &[Value::Expr(matrix)], budget, crate::CallResultKind::Other)?;
+        let result = self.typed_call(&RANK, &[Value::Expr(matrix)], budget, crate::CallResultKind::Other)?;
         into_integer("rank", result)
     }
 
     fn null_space(&self, matrix: Expr, options: NullSpaceOptions) -> Result<Vec<Expr>, Error> {
         let NullSpaceOptions { budget } = options;
-        let result = typed_call(self, &NULL_SPACE, &[Value::Expr(matrix)], budget, crate::CallResultKind::Other)?;
+        let result = self.typed_call(&NULL_SPACE, &[Value::Expr(matrix)], budget, crate::CallResultKind::Other)?;
         into_list("null_space", result)?.into_iter().map(|item| into_expression("null_space", item)).collect()
     }
 
     fn characteristic_polynomial(&self, matrix: Expr, variable: Expr, options: CharacteristicPolynomialOptions) -> Result<Expr, Error> {
         let CharacteristicPolynomialOptions { budget } = options;
-        let result = typed_call(self, &CHARACTERISTIC_POLYNOMIAL, &[
+        let result = self.typed_call(&CHARACTERISTIC_POLYNOMIAL, &[
             Value::Expr(matrix),
             Value::Expr(variable),
         ], budget, crate::CallResultKind::Expression)?;
@@ -819,25 +819,25 @@ macro_rules! methods { () => {
 
     fn echelon_form(&self, matrix: Expr, options: EchelonFormOptions) -> Result<Expr, Error> {
         let EchelonFormOptions { budget } = options;
-        let result = typed_call(self, &ECHELON_FORM, &[Value::Expr(matrix)], budget, crate::CallResultKind::Expression)?;
+        let result = self.typed_call(&ECHELON_FORM, &[Value::Expr(matrix)], budget, crate::CallResultKind::Expression)?;
         into_expression("echelon_form", result)
     }
 
     fn row_space(&self, matrix: Expr, options: RowSpaceOptions) -> Result<Vec<Expr>, Error> {
         let RowSpaceOptions { budget } = options;
-        let result = typed_call(self, &ROW_SPACE, &[Value::Expr(matrix)], budget, crate::CallResultKind::Other)?;
+        let result = self.typed_call(&ROW_SPACE, &[Value::Expr(matrix)], budget, crate::CallResultKind::Other)?;
         into_list("row_space", result)?.into_iter().map(|item| into_expression("row_space", item)).collect()
     }
 
     fn column_space(&self, matrix: Expr, options: ColumnSpaceOptions) -> Result<Vec<Expr>, Error> {
         let ColumnSpaceOptions { budget } = options;
-        let result = typed_call(self, &COLUMN_SPACE, &[Value::Expr(matrix)], budget, crate::CallResultKind::Other)?;
+        let result = self.typed_call(&COLUMN_SPACE, &[Value::Expr(matrix)], budget, crate::CallResultKind::Other)?;
         into_list("column_space", result)?.into_iter().map(|item| into_expression("column_space", item)).collect()
     }
 
     fn cofactor(&self, matrix: Expr, row: &Integer, column: &Integer, options: CofactorOptions) -> Result<Expr, Error> {
         let CofactorOptions { budget } = options;
-        let result = typed_call(self, &COFACTOR, &[
+        let result = self.typed_call(&COFACTOR, &[
             Value::Expr(matrix),
             Value::Integer(row.clone()),
             Value::Integer(column.clone()),
@@ -857,7 +857,7 @@ macro_rules! methods { () => {
 
     fn is_nilpotent(&self, matrix: Expr, options: IsNilpotentOptions) -> Result<Expr, Error> {
         let IsNilpotentOptions { budget } = options;
-        let result = typed_call(self, &IS_NILPOTENT, &[Value::Expr(matrix)], budget, crate::CallResultKind::Expression)?;
+        let result = self.typed_call(&IS_NILPOTENT, &[Value::Expr(matrix)], budget, crate::CallResultKind::Expression)?;
         into_expression("is_nilpotent", result)
     }
 } }

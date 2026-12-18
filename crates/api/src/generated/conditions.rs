@@ -4,7 +4,7 @@
 
 use verin_kernel::{Ctx, Error, Expr, Truth, Value};
 
-use crate::{CallBudget, Lazy, OperationCache, into_expression, into_truth, lazy_call, typed_call};
+use crate::{CallBudget, Lazy, OperationCache, TypedCall, into_expression, into_truth, lazy_call};
 
 /// The operations this area declares, for `RegistryBuilder::finish`.
 pub(crate) const OPERATION_NAMES: &[&str] = &["equal_to", "not_equal_to", "less_than", "less_than_or_equal_to", "greater_than", "greater_than_or_equal_to", "element_of", "implies", "always", "sometimes", "allows", "assume"];
@@ -347,7 +347,7 @@ pub trait ConditionsOperations {
 macro_rules! methods { () => {
     fn equal_to(&self, expression: Expr, other: Expr, options: EqualToOptions) -> Result<Expr, Error> {
         let EqualToOptions { budget } = options;
-        let result = typed_call(self, &EQUAL_TO, &[
+        let result = self.typed_call(&EQUAL_TO, &[
             Value::Expr(expression),
             Value::Expr(other),
         ], budget, crate::CallResultKind::Expression)?;
@@ -356,7 +356,7 @@ macro_rules! methods { () => {
 
     fn not_equal_to(&self, expression: Expr, other: Expr, options: NotEqualToOptions) -> Result<Expr, Error> {
         let NotEqualToOptions { budget } = options;
-        let result = typed_call(self, &NOT_EQUAL_TO, &[
+        let result = self.typed_call(&NOT_EQUAL_TO, &[
             Value::Expr(expression),
             Value::Expr(other),
         ], budget, crate::CallResultKind::Expression)?;
@@ -365,7 +365,7 @@ macro_rules! methods { () => {
 
     fn less_than(&self, expression: Expr, other: Expr, options: LessThanOptions) -> Result<Expr, Error> {
         let LessThanOptions { budget } = options;
-        let result = typed_call(self, &LESS_THAN, &[
+        let result = self.typed_call(&LESS_THAN, &[
             Value::Expr(expression),
             Value::Expr(other),
         ], budget, crate::CallResultKind::Expression)?;
@@ -374,7 +374,7 @@ macro_rules! methods { () => {
 
     fn less_than_or_equal_to(&self, expression: Expr, other: Expr, options: LessThanOrEqualToOptions) -> Result<Expr, Error> {
         let LessThanOrEqualToOptions { budget } = options;
-        let result = typed_call(self, &LESS_THAN_OR_EQUAL_TO, &[
+        let result = self.typed_call(&LESS_THAN_OR_EQUAL_TO, &[
             Value::Expr(expression),
             Value::Expr(other),
         ], budget, crate::CallResultKind::Expression)?;
@@ -383,7 +383,7 @@ macro_rules! methods { () => {
 
     fn greater_than(&self, expression: Expr, other: Expr, options: GreaterThanOptions) -> Result<Expr, Error> {
         let GreaterThanOptions { budget } = options;
-        let result = typed_call(self, &GREATER_THAN, &[
+        let result = self.typed_call(&GREATER_THAN, &[
             Value::Expr(expression),
             Value::Expr(other),
         ], budget, crate::CallResultKind::Expression)?;
@@ -392,7 +392,7 @@ macro_rules! methods { () => {
 
     fn greater_than_or_equal_to(&self, expression: Expr, other: Expr, options: GreaterThanOrEqualToOptions) -> Result<Expr, Error> {
         let GreaterThanOrEqualToOptions { budget } = options;
-        let result = typed_call(self, &GREATER_THAN_OR_EQUAL_TO, &[
+        let result = self.typed_call(&GREATER_THAN_OR_EQUAL_TO, &[
             Value::Expr(expression),
             Value::Expr(other),
         ], budget, crate::CallResultKind::Expression)?;
@@ -401,7 +401,7 @@ macro_rules! methods { () => {
 
     fn element_of(&self, expression: Expr, set: Expr, options: ElementOfOptions) -> Result<Expr, Error> {
         let ElementOfOptions { budget } = options;
-        let result = typed_call(self, &ELEMENT_OF, &[
+        let result = self.typed_call(&ELEMENT_OF, &[
             Value::Expr(expression),
             Value::Expr(set),
         ], budget, crate::CallResultKind::Expression)?;
@@ -410,7 +410,7 @@ macro_rules! methods { () => {
 
     fn implies(&self, condition: Expr, other: Expr, options: ImpliesOptions) -> Result<Expr, Error> {
         let ImpliesOptions { budget } = options;
-        let result = typed_call(self, &IMPLIES, &[
+        let result = self.typed_call(&IMPLIES, &[
             Value::Expr(condition),
             Value::Expr(other),
         ], budget, crate::CallResultKind::Expression)?;
@@ -419,19 +419,19 @@ macro_rules! methods { () => {
 
     fn always(&self, condition: Expr, options: AlwaysOptions) -> Result<Truth, Error> {
         let AlwaysOptions { budget } = options;
-        let result = typed_call(self, &ALWAYS, &[Value::Expr(condition)], budget, crate::CallResultKind::Truth)?;
+        let result = self.typed_call(&ALWAYS, &[Value::Expr(condition)], budget, crate::CallResultKind::Truth)?;
         into_truth("always", result)
     }
 
     fn sometimes(&self, condition: Expr, options: SometimesOptions) -> Result<Truth, Error> {
         let SometimesOptions { budget } = options;
-        let result = typed_call(self, &SOMETIMES, &[Value::Expr(condition)], budget, crate::CallResultKind::Truth)?;
+        let result = self.typed_call(&SOMETIMES, &[Value::Expr(condition)], budget, crate::CallResultKind::Truth)?;
         into_truth("sometimes", result)
     }
 
     fn allows(&self, expression: Expr, condition: Expr, options: AllowsOptions) -> Result<Truth, Error> {
         let AllowsOptions { budget } = options;
-        let result = typed_call(self, &ALLOWS, &[
+        let result = self.typed_call(&ALLOWS, &[
             Value::Expr(expression),
             Value::Expr(condition),
         ], budget, crate::CallResultKind::Truth)?;
@@ -440,7 +440,7 @@ macro_rules! methods { () => {
 
     fn assume(&self, expression: Expr, condition: Expr, options: AssumeOptions) -> Result<Expr, Error> {
         let AssumeOptions { refine, budget } = options;
-        let result = typed_call(self, &ASSUME, &[
+        let result = self.typed_call(&ASSUME, &[
             Value::Expr(expression),
             Value::Expr(condition),
             Value::Bool(refine),

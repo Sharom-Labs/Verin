@@ -4,7 +4,7 @@
 
 use verin_kernel::{Ctx, Error, Expr, Value};
 
-use crate::{CallBudget, Lazy, OperationCache, Report, into_expression, lazy_call, typed_call};
+use crate::{CallBudget, Lazy, OperationCache, Report, TypedCall, into_expression, lazy_call};
 
 /// The operations this area declares, for `RegistryBuilder::finish`.
 pub(crate) const OPERATION_NAMES: &[&str] = &["simplify", "simplify.report"];
@@ -185,7 +185,7 @@ pub trait SimplificationOperations {
 macro_rules! methods { () => {
     fn simplify(&self, expression: Expr, options: SimplifyOptions) -> Result<Expr, Error> {
         let SimplifyOptions { method, method_exclude, strategy, budget, cost } = options;
-        let result = typed_call(self, &SIMPLIFY, &[
+        let result = self.typed_call(&SIMPLIFY, &[
             Value::Expr(expression),
             match method { Some(value) => Value::List(value.into_iter().map(|item| Value::Text(item)).collect()), None => Value::Nothing },
             match method_exclude { Some(value) => Value::List(value.into_iter().map(|item| Value::Text(item)).collect()), None => Value::Nothing },
@@ -198,7 +198,7 @@ macro_rules! methods { () => {
 
     fn simplify_report(&self, expression: Expr, options: SimplifyReportOptions) -> Result<Report, Error> {
         let SimplifyReportOptions { method, method_exclude, strategy, budget, cost, minimum_evidence } = options;
-        let result = typed_call(self, &SIMPLIFY_REPORT, &[
+        let result = self.typed_call(&SIMPLIFY_REPORT, &[
             Value::Expr(expression),
             match method { Some(value) => Value::List(value.into_iter().map(|item| Value::Text(item)).collect()), None => Value::Nothing },
             match method_exclude { Some(value) => Value::List(value.into_iter().map(|item| Value::Text(item)).collect()), None => Value::Nothing },

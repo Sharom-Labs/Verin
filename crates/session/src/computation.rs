@@ -119,7 +119,8 @@ impl Session {
             body(ctx, self)
         };
         let interrupted = self.journal.interrupted.take();
-        if limited(&result) {
+        if interrupted.is_some() || limited(&result) {
+            // Even an OK expression result can represent an interrupted call.
             // Never attach an older invocation to an unrelated limit.
             self.resume = interrupted;
         }

@@ -4,7 +4,7 @@
 
 use verin_kernel::{Ctx, Error, Expr, Truth, Value};
 
-use crate::{CallBudget, Lazy, OperationCache, into_expression, into_list, into_truth, lazy_call, typed_call};
+use crate::{CallBudget, Lazy, OperationCache, TypedCall, into_expression, into_list, into_truth, lazy_call};
 
 /// The operations this area declares, for `RegistryBuilder::finish`.
 pub(crate) const OPERATION_NAMES: &[&str] = &["solve", "when", "solution_cases", "solution_values", "solution_unknowns", "solution_set", "solution_is_finite", "solution_free_unknowns", "solution_introduced_symbols", "solution_general", "solution_definedness"];
@@ -348,7 +348,7 @@ pub trait SolvingOperations {
 macro_rules! methods { () => {
     fn solve(&self, expression: Expr, unknowns: &[Expr], options: SolveOptions) -> Result<Expr, Error> {
         let SolveOptions { method, budget } = options;
-        let result = typed_call(self, &SOLVE, &[
+        let result = self.typed_call(&SOLVE, &[
             Value::Expr(expression),
             Value::List(unknowns.iter().map(|item| Value::Expr(*item)).collect()),
             Value::Text(method.name().to_owned()),
@@ -358,7 +358,7 @@ macro_rules! methods { () => {
 
     fn when(&self, expression: Expr, condition: Expr, options: WhenOptions) -> Result<Expr, Error> {
         let WhenOptions { budget } = options;
-        let result = typed_call(self, &WHEN, &[
+        let result = self.typed_call(&WHEN, &[
             Value::Expr(expression),
             Value::Expr(condition),
         ], budget, crate::CallResultKind::Expression)?;
@@ -367,55 +367,55 @@ macro_rules! methods { () => {
 
     fn solution_cases(&self, expression: Expr, options: SolutionCasesOptions) -> Result<Vec<Vec<Expr>>, Error> {
         let SolutionCasesOptions { budget } = options;
-        let result = typed_call(self, &SOLUTION_CASES, &[Value::Expr(expression)], budget, crate::CallResultKind::Other)?;
+        let result = self.typed_call(&SOLUTION_CASES, &[Value::Expr(expression)], budget, crate::CallResultKind::Other)?;
         into_list("solution_cases", result)?.into_iter().map(|item| into_list("solution_cases", item)?.into_iter().map(|item| into_expression("solution_cases", item)).collect()).collect()
     }
 
     fn solution_values(&self, expression: Expr, options: SolutionValuesOptions) -> Result<Vec<Vec<Expr>>, Error> {
         let SolutionValuesOptions { budget } = options;
-        let result = typed_call(self, &SOLUTION_VALUES, &[Value::Expr(expression)], budget, crate::CallResultKind::Other)?;
+        let result = self.typed_call(&SOLUTION_VALUES, &[Value::Expr(expression)], budget, crate::CallResultKind::Other)?;
         into_list("solution_values", result)?.into_iter().map(|item| into_list("solution_values", item)?.into_iter().map(|item| into_expression("solution_values", item)).collect()).collect()
     }
 
     fn solution_unknowns(&self, expression: Expr, options: SolutionUnknownsOptions) -> Result<Vec<Expr>, Error> {
         let SolutionUnknownsOptions { budget } = options;
-        let result = typed_call(self, &SOLUTION_UNKNOWNS, &[Value::Expr(expression)], budget, crate::CallResultKind::Other)?;
+        let result = self.typed_call(&SOLUTION_UNKNOWNS, &[Value::Expr(expression)], budget, crate::CallResultKind::Other)?;
         into_list("solution_unknowns", result)?.into_iter().map(|item| into_expression("solution_unknowns", item)).collect()
     }
 
     fn solution_set(&self, expression: Expr, options: SolutionSetOptions) -> Result<Expr, Error> {
         let SolutionSetOptions { budget } = options;
-        let result = typed_call(self, &SOLUTION_SET, &[Value::Expr(expression)], budget, crate::CallResultKind::Expression)?;
+        let result = self.typed_call(&SOLUTION_SET, &[Value::Expr(expression)], budget, crate::CallResultKind::Expression)?;
         into_expression("solution_set", result)
     }
 
     fn solution_is_finite(&self, expression: Expr, options: SolutionIsFiniteOptions) -> Result<Truth, Error> {
         let SolutionIsFiniteOptions { budget } = options;
-        let result = typed_call(self, &SOLUTION_IS_FINITE, &[Value::Expr(expression)], budget, crate::CallResultKind::Truth)?;
+        let result = self.typed_call(&SOLUTION_IS_FINITE, &[Value::Expr(expression)], budget, crate::CallResultKind::Truth)?;
         into_truth("solution_is_finite", result)
     }
 
     fn solution_free_unknowns(&self, expression: Expr, options: SolutionFreeUnknownsOptions) -> Result<Vec<Expr>, Error> {
         let SolutionFreeUnknownsOptions { budget } = options;
-        let result = typed_call(self, &SOLUTION_FREE_UNKNOWNS, &[Value::Expr(expression)], budget, crate::CallResultKind::Other)?;
+        let result = self.typed_call(&SOLUTION_FREE_UNKNOWNS, &[Value::Expr(expression)], budget, crate::CallResultKind::Other)?;
         into_list("solution_free_unknowns", result)?.into_iter().map(|item| into_expression("solution_free_unknowns", item)).collect()
     }
 
     fn solution_introduced_symbols(&self, expression: Expr, options: SolutionIntroducedSymbolsOptions) -> Result<Vec<Expr>, Error> {
         let SolutionIntroducedSymbolsOptions { budget } = options;
-        let result = typed_call(self, &SOLUTION_INTRODUCED_SYMBOLS, &[Value::Expr(expression)], budget, crate::CallResultKind::Other)?;
+        let result = self.typed_call(&SOLUTION_INTRODUCED_SYMBOLS, &[Value::Expr(expression)], budget, crate::CallResultKind::Other)?;
         into_list("solution_introduced_symbols", result)?.into_iter().map(|item| into_expression("solution_introduced_symbols", item)).collect()
     }
 
     fn solution_general(&self, expression: Expr, options: SolutionGeneralOptions) -> Result<Vec<Vec<Expr>>, Error> {
         let SolutionGeneralOptions { budget } = options;
-        let result = typed_call(self, &SOLUTION_GENERAL, &[Value::Expr(expression)], budget, crate::CallResultKind::Other)?;
+        let result = self.typed_call(&SOLUTION_GENERAL, &[Value::Expr(expression)], budget, crate::CallResultKind::Other)?;
         into_list("solution_general", result)?.into_iter().map(|item| into_list("solution_general", item)?.into_iter().map(|item| into_expression("solution_general", item)).collect()).collect()
     }
 
     fn solution_definedness(&self, expression: Expr, options: SolutionDefinednessOptions) -> Result<Expr, Error> {
         let SolutionDefinednessOptions { budget } = options;
-        let result = typed_call(self, &SOLUTION_DEFINEDNESS, &[Value::Expr(expression)], budget, crate::CallResultKind::Expression)?;
+        let result = self.typed_call(&SOLUTION_DEFINEDNESS, &[Value::Expr(expression)], budget, crate::CallResultKind::Expression)?;
         into_expression("solution_definedness", result)
     }
 } }

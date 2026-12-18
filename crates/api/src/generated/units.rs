@@ -4,7 +4,7 @@
 
 use verin_kernel::{Ctx, Error, Expr, Value};
 
-use crate::{CallBudget, OperationCache, into_expression, into_list, into_text, typed_call};
+use crate::{CallBudget, OperationCache, TypedCall, into_expression, into_list, into_text};
 
 /// The operations this area declares, for `RegistryBuilder::finish`.
 pub(crate) const OPERATION_NAMES: &[&str] = &["unit", "quantity_kind", "unit_catalogue", "convert_units", "as_kind", "temperature_at", "temperature_difference"];
@@ -206,26 +206,26 @@ pub trait UnitsOperations {
 macro_rules! methods { () => {
     fn unit(&self, name: &str, options: UnitOptions) -> Result<Expr, Error> {
         let UnitOptions { budget } = options;
-        let result = typed_call(self, &UNIT, &[Value::Text(name.to_owned())], budget, crate::CallResultKind::Expression)?;
+        let result = self.typed_call(&UNIT, &[Value::Text(name.to_owned())], budget, crate::CallResultKind::Expression)?;
         into_expression("unit", result)
     }
 
     fn quantity_kind(&self, name: &str, options: QuantityKindOptions) -> Result<Expr, Error> {
         let QuantityKindOptions { budget } = options;
-        let result = typed_call(self, &QUANTITY_KIND, &[Value::Text(name.to_owned())], budget, crate::CallResultKind::Expression)?;
+        let result = self.typed_call(&QUANTITY_KIND, &[Value::Text(name.to_owned())], budget, crate::CallResultKind::Expression)?;
         into_expression("quantity_kind", result)
     }
 
     fn unit_catalogue(&self, options: UnitCatalogueOptions) -> Result<Vec<Vec<String>>, Error> {
         let UnitCatalogueOptions { budget } = options;
-        let result = typed_call(self, &UNIT_CATALOGUE, &[
+        let result = self.typed_call(&UNIT_CATALOGUE, &[
         ], budget, crate::CallResultKind::Other)?;
         into_list("unit_catalogue", result)?.into_iter().map(|item| into_list("unit_catalogue", item)?.into_iter().map(|item| into_text("unit_catalogue", item)).collect()).collect()
     }
 
     fn convert_units(&self, expression: Expr, target: Value, options: ConvertUnitsOptions) -> Result<Expr, Error> {
         let ConvertUnitsOptions { budget } = options;
-        let result = typed_call(self, &CONVERT_UNITS, &[
+        let result = self.typed_call(&CONVERT_UNITS, &[
             Value::Expr(expression),
             target,
         ], budget, crate::CallResultKind::Expression)?;
@@ -234,7 +234,7 @@ macro_rules! methods { () => {
 
     fn as_kind(&self, expression: Expr, kind: Expr, options: AsKindOptions) -> Result<Expr, Error> {
         let AsKindOptions { budget } = options;
-        let result = typed_call(self, &AS_KIND, &[
+        let result = self.typed_call(&AS_KIND, &[
             Value::Expr(expression),
             Value::Expr(kind),
         ], budget, crate::CallResultKind::Expression)?;
@@ -243,7 +243,7 @@ macro_rules! methods { () => {
 
     fn temperature_at(&self, scale: Expr, value: Expr, options: TemperatureAtOptions) -> Result<Expr, Error> {
         let TemperatureAtOptions { budget } = options;
-        let result = typed_call(self, &TEMPERATURE_AT, &[
+        let result = self.typed_call(&TEMPERATURE_AT, &[
             Value::Expr(scale),
             Value::Expr(value),
         ], budget, crate::CallResultKind::Expression)?;
@@ -252,7 +252,7 @@ macro_rules! methods { () => {
 
     fn temperature_difference(&self, scale: Expr, value: Expr, options: TemperatureDifferenceOptions) -> Result<Expr, Error> {
         let TemperatureDifferenceOptions { budget } = options;
-        let result = typed_call(self, &TEMPERATURE_DIFFERENCE, &[
+        let result = self.typed_call(&TEMPERATURE_DIFFERENCE, &[
             Value::Expr(scale),
             Value::Expr(value),
         ], budget, crate::CallResultKind::Expression)?;

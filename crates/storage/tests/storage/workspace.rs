@@ -244,6 +244,16 @@ fn inside_a_recording_an_entry_without_steps_is_recomputed() {
 #[test]
 #[ignore = "slow: restart from disk checkpoints"]
 fn a_time_limit_can_resume_completed_steps_after_reopening_the_cache() {
+    assert_restart_from_checkpoint(false);
+}
+
+#[test]
+#[ignore = "slow: restart from disk checkpoints"]
+fn raising_the_call_budget_resumes_the_same_disk_checkpoint() {
+    assert_restart_from_checkpoint(true);
+}
+
+fn assert_restart_from_checkpoint(call_budget: bool) {
     use verin_execution::{CancelToken, Clock, EngineMemory, Limits, Run};
     let directory = TemporaryDirectory::new();
     let clock = FakeClock::new();
@@ -259,7 +269,7 @@ fn a_time_limit_can_resume_completed_steps_after_reopening_the_cache() {
         let workspace = workspace_with(registry(), &storage);
         let limited = Run::new(
             Limits {
-                time_limit: Some(Duration::from_secs(3)),
+                time_limit: (!call_budget).then_some(Duration::from_secs(3)),
                 ..Limits::default()
             },
             Clock::Fake(clock.clone()),
@@ -269,7 +279,10 @@ fn a_time_limit_can_resume_completed_steps_after_reopening_the_cache() {
         );
         let before = computed();
         let error = workspace
-            .run(Arc::new(Settings::default()), &limited, call)
+            .run(Arc::new(Settings::default()), &limited, |ctx| {
+                let time = call_budget.then_some(Duration::from_secs(3));
+                ctx.with_call_budget(time, None, call)
+            })
             .unwrap_err();
         assert!(matches!(error.kind, ErrorKind::LimitReached { .. }));
         assert_eq!(computed() - before, 3);
@@ -277,7 +290,10 @@ fn a_time_limit_can_resume_completed_steps_after_reopening_the_cache() {
     let storage = open();
     let workspace = workspace_with(registry(), &storage);
     let before = computed();
-    let resumed = run(&workspace, &clock, call);
+    let resumed = run(&workspace, &clock, |ctx| {
+        let time = call_budget.then_some(Duration::from_secs(10));
+        ctx.with_call_budget(time, None, call)
+    });
     assert_eq!(computed() - before, 4);
     assert_eq!(resumed, Value::Integer(Integer::from_i64(28)));
     storage.set_enabled(false);

@@ -4,7 +4,7 @@
 
 use verin_kernel::{Ctx, Error, Expr, Value};
 
-use crate::{CallBudget, OperationCache, into_expression, typed_call};
+use crate::{CallBudget, OperationCache, TypedCall, into_expression};
 
 /// The operations this area declares, for `RegistryBuilder::finish`.
 pub(crate) const OPERATION_NAMES: &[&str] = &["magnitude", "conjugate", "real_part", "imaginary_part", "sign", "phase"];
@@ -178,37 +178,37 @@ pub trait ElementaryFunctionsOperations {
 macro_rules! methods { () => {
     fn magnitude(&self, expression: Expr, options: MagnitudeOptions) -> Result<Expr, Error> {
         let MagnitudeOptions { budget } = options;
-        let result = typed_call(self, &MAGNITUDE, &[Value::Expr(expression)], budget, crate::CallResultKind::Expression)?;
+        let result = self.typed_call(&MAGNITUDE, &[Value::Expr(expression)], budget, crate::CallResultKind::Expression)?;
         into_expression("magnitude", result)
     }
 
     fn conjugate(&self, expression: Expr, options: ConjugateOptions) -> Result<Expr, Error> {
         let ConjugateOptions { budget } = options;
-        let result = typed_call(self, &CONJUGATE, &[Value::Expr(expression)], budget, crate::CallResultKind::Expression)?;
+        let result = self.typed_call(&CONJUGATE, &[Value::Expr(expression)], budget, crate::CallResultKind::Expression)?;
         into_expression("conjugate", result)
     }
 
     fn real_part(&self, expression: Expr, options: RealPartOptions) -> Result<Expr, Error> {
         let RealPartOptions { budget } = options;
-        let result = typed_call(self, &REAL_PART, &[Value::Expr(expression)], budget, crate::CallResultKind::Expression)?;
+        let result = self.typed_call(&REAL_PART, &[Value::Expr(expression)], budget, crate::CallResultKind::Expression)?;
         into_expression("real_part", result)
     }
 
     fn imaginary_part(&self, expression: Expr, options: ImaginaryPartOptions) -> Result<Expr, Error> {
         let ImaginaryPartOptions { budget } = options;
-        let result = typed_call(self, &IMAGINARY_PART, &[Value::Expr(expression)], budget, crate::CallResultKind::Expression)?;
+        let result = self.typed_call(&IMAGINARY_PART, &[Value::Expr(expression)], budget, crate::CallResultKind::Expression)?;
         into_expression("imaginary_part", result)
     }
 
     fn sign(&self, expression: Expr, options: SignOptions) -> Result<Expr, Error> {
         let SignOptions { budget } = options;
-        let result = typed_call(self, &SIGN, &[Value::Expr(expression)], budget, crate::CallResultKind::Expression)?;
+        let result = self.typed_call(&SIGN, &[Value::Expr(expression)], budget, crate::CallResultKind::Expression)?;
         into_expression("sign", result)
     }
 
     fn phase(&self, expression: Expr, options: PhaseOptions) -> Result<Expr, Error> {
         let PhaseOptions { budget } = options;
-        let result = typed_call(self, &PHASE, &[Value::Expr(expression)], budget, crate::CallResultKind::Expression)?;
+        let result = self.typed_call(&PHASE, &[Value::Expr(expression)], budget, crate::CallResultKind::Expression)?;
         into_expression("phase", result)
     }
 } }

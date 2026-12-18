@@ -24,8 +24,8 @@ mod incomplete;
 #[doc(hidden)]
 pub use call_budget::RESUME_BUDGETED as BUDGETED_PENDING_OPERATION;
 pub use call_budget::{
-    CallBudget, CallOutcome, CallResultKind, defer_operation, run_observing_operation,
-    run_operation,
+    CallBudget, CallOutcome, CallResultKind, defer_operation, run_intrinsic,
+    run_observing_operation, run_operation,
 };
 pub use incomplete::{TruthCompleteness, incomplete_error, register_incomplete_calls};
 pub use verin_kernel::{IncompletePart, Report, ReportEvidence, ReportStep};
@@ -176,14 +176,39 @@ fn lazy_call(
     defer_operation(ctx, operation.resolve(ctx)?, arguments, budget)
 }
 
-fn typed_call(
-    ctx: &Ctx<'_>,
-    operation: &OperationCache,
-    arguments: &[Value],
-    budget: CallBudget,
-    kind: CallResultKind,
-) -> Result<Value, Error> {
-    run_operation(ctx, operation.resolve(ctx)?, arguments, budget)?.into_typed(ctx, kind)
+trait TypedCall {
+    fn typed_call(
+        &self,
+        operation: &OperationCache,
+        arguments: &[Value],
+        budget: CallBudget,
+        kind: CallResultKind,
+    ) -> Result<Value, Error>;
+}
+
+impl TypedCall for Ctx<'_> {
+    fn typed_call(
+        &self,
+        operation: &OperationCache,
+        arguments: &[Value],
+        budget: CallBudget,
+        kind: CallResultKind,
+    ) -> Result<Value, Error> {
+        run_operation(self, operation.resolve(self)?, arguments, budget)?.into_typed(self, kind)
+    }
+}
+
+impl TypedCall for Resumable<'_, '_> {
+    fn typed_call(
+        &self,
+        operation: &OperationCache,
+        arguments: &[Value],
+        budget: CallBudget,
+        kind: CallResultKind,
+    ) -> Result<Value, Error> {
+        self.operation_outcome(operation.resolve(self)?, arguments, budget)?
+            .into_typed(self, kind)
+    }
 }
 
 // Result conversions. An implementation that returns the wrong kind of value
@@ -278,6 +303,20 @@ impl<'w> std::ops::Deref for Resumable<'_, 'w> {
 }
 
 impl Resumable<'_, '_> {
+    #[doc(hidden)]
+    pub fn operation_outcome(
+        &self,
+        operation: OperationId,
+        arguments: &[Value],
+        budget: CallBudget,
+    ) -> Result<CallOutcome, Error> {
+        let outcome = run_operation(self.ctx, operation, arguments, budget)?;
+        if matches!(outcome, CallOutcome::Incomplete(_)) {
+            (self.interrupted)(operation, arguments);
+        }
+        Ok(outcome)
+    }
+
     pub fn call(&self, operation: OperationId, arguments: &[Value]) -> Result<Value, Error> {
         let result = self.ctx.call(operation, arguments);
         if matches!(

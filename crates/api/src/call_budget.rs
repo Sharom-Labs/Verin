@@ -105,9 +105,13 @@ pub fn run_operation(
     args: &[Value],
     budget: CallBudget,
 ) -> Result<CallOutcome, Error> {
-    run_with(ctx, operation, args, budget, |inner| {
-        inner.call(operation, args)
-    })
+    run_intrinsic(
+        ctx,
+        ctx.registry().operation_name(operation),
+        args,
+        budget,
+        |inner| inner.call(operation, args),
+    )
 }
 
 /// Like [`run_operation`], observing lazy operands through the normal rules.
@@ -118,19 +122,29 @@ pub fn run_observing_operation(
     args: &[Value],
     budget: CallBudget,
 ) -> Result<CallOutcome, Error> {
-    run_with(ctx, operation, args, budget, |inner| {
-        inner.call_observing(operation, args.to_vec())
-    })
+    run_intrinsic(
+        ctx,
+        ctx.registry().operation_name(operation),
+        args,
+        budget,
+        |inner| inner.call_observing(operation, args.to_vec()),
+    )
 }
 
-fn run_with(
+/// Shared resource handling for a fixed constructor outside the declaration
+/// table. Only registered inert heads may be used here.
+#[doc(hidden)]
+pub fn run_intrinsic(
     ctx: &Ctx<'_>,
-    operation: OperationId,
+    name: &str,
     args: &[Value],
     budget: CallBudget,
     body: impl FnOnce(&Ctx<'_>) -> Result<Value, Error>,
 ) -> Result<CallOutcome, Error> {
-    match ctx.with_call_budget(budget.time, budget.memory, body) {
+    match ctx.with_call_budget(budget.time, budget.memory, |inner| {
+        inner.check()?;
+        body(inner)
+    }) {
         Ok(value) => Ok(CallOutcome::Value(value)),
         Err(error) => {
             let resource = match &error.kind {
@@ -143,7 +157,7 @@ fn run_with(
                 },
                 _ => return Err(error),
             };
-            interrupted_call(ctx, operation, args, resource).map(CallOutcome::Incomplete)
+            interrupted_call(ctx, name, args, resource).map(CallOutcome::Incomplete)
         }
     }
 }

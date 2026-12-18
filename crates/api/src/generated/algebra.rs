@@ -4,7 +4,7 @@
 
 use verin_kernel::{Ctx, Error, Expr, Integer, Value};
 
-use crate::{CallBudget, Lazy, OperationCache, into_bool, into_expression, into_integer, into_list, lazy_call, typed_call};
+use crate::{CallBudget, Lazy, OperationCache, TypedCall, into_bool, into_expression, into_integer, into_list, lazy_call};
 
 /// The operations this area declares, for `RegistryBuilder::finish`.
 pub(crate) const OPERATION_NAMES: &[&str] = &["expand", "factor", "cancel", "together", "gcd", "pseudo_remainder", "subresultants", "resultant", "discriminant", "degree", "groebner_basis", "reduce", "is_in_ideal", "is_zero_dimensional"];
@@ -477,31 +477,31 @@ pub trait AlgebraOperations {
 macro_rules! methods { () => {
     fn expand(&self, expression: Expr, options: ExpandOptions) -> Result<Expr, Error> {
         let ExpandOptions { budget } = options;
-        let result = typed_call(self, &EXPAND, &[Value::Expr(expression)], budget, crate::CallResultKind::Expression)?;
+        let result = self.typed_call(&EXPAND, &[Value::Expr(expression)], budget, crate::CallResultKind::Expression)?;
         into_expression("expand", result)
     }
 
     fn factor(&self, expression: Expr, options: FactorOptions) -> Result<Expr, Error> {
         let FactorOptions { budget } = options;
-        let result = typed_call(self, &FACTOR, &[Value::Expr(expression)], budget, crate::CallResultKind::Expression)?;
+        let result = self.typed_call(&FACTOR, &[Value::Expr(expression)], budget, crate::CallResultKind::Expression)?;
         into_expression("factor", result)
     }
 
     fn cancel(&self, expression: Expr, options: CancelOptions) -> Result<Expr, Error> {
         let CancelOptions { budget } = options;
-        let result = typed_call(self, &CANCEL, &[Value::Expr(expression)], budget, crate::CallResultKind::Expression)?;
+        let result = self.typed_call(&CANCEL, &[Value::Expr(expression)], budget, crate::CallResultKind::Expression)?;
         into_expression("cancel", result)
     }
 
     fn together(&self, expression: Expr, options: TogetherOptions) -> Result<Expr, Error> {
         let TogetherOptions { budget } = options;
-        let result = typed_call(self, &TOGETHER, &[Value::Expr(expression)], budget, crate::CallResultKind::Expression)?;
+        let result = self.typed_call(&TOGETHER, &[Value::Expr(expression)], budget, crate::CallResultKind::Expression)?;
         into_expression("together", result)
     }
 
     fn gcd(&self, expression: Expr, other: Expr, options: GcdOptions) -> Result<Expr, Error> {
         let GcdOptions { budget } = options;
-        let result = typed_call(self, &GCD, &[
+        let result = self.typed_call(&GCD, &[
             Value::Expr(expression),
             Value::Expr(other),
         ], budget, crate::CallResultKind::Expression)?;
@@ -510,7 +510,7 @@ macro_rules! methods { () => {
 
     fn pseudo_remainder(&self, expression: Expr, other: Expr, variable: Expr, options: PseudoRemainderOptions) -> Result<Expr, Error> {
         let PseudoRemainderOptions { budget } = options;
-        let result = typed_call(self, &PSEUDO_REMAINDER, &[
+        let result = self.typed_call(&PSEUDO_REMAINDER, &[
             Value::Expr(expression),
             Value::Expr(other),
             Value::Expr(variable),
@@ -520,7 +520,7 @@ macro_rules! methods { () => {
 
     fn subresultants(&self, expression: Expr, other: Expr, variable: Expr, options: SubresultantsOptions) -> Result<Vec<Expr>, Error> {
         let SubresultantsOptions { budget } = options;
-        let result = typed_call(self, &SUBRESULTANTS, &[
+        let result = self.typed_call(&SUBRESULTANTS, &[
             Value::Expr(expression),
             Value::Expr(other),
             Value::Expr(variable),
@@ -530,7 +530,7 @@ macro_rules! methods { () => {
 
     fn resultant(&self, expression: Expr, other: Expr, variable: Expr, options: ResultantOptions) -> Result<Expr, Error> {
         let ResultantOptions { budget } = options;
-        let result = typed_call(self, &RESULTANT, &[
+        let result = self.typed_call(&RESULTANT, &[
             Value::Expr(expression),
             Value::Expr(other),
             Value::Expr(variable),
@@ -540,7 +540,7 @@ macro_rules! methods { () => {
 
     fn discriminant(&self, expression: Expr, variable: Expr, options: DiscriminantOptions) -> Result<Expr, Error> {
         let DiscriminantOptions { budget } = options;
-        let result = typed_call(self, &DISCRIMINANT, &[
+        let result = self.typed_call(&DISCRIMINANT, &[
             Value::Expr(expression),
             Value::Expr(variable),
         ], budget, crate::CallResultKind::Expression)?;
@@ -549,7 +549,7 @@ macro_rules! methods { () => {
 
     fn degree(&self, expression: Expr, variables: &[Expr], options: DegreeOptions) -> Result<Integer, Error> {
         let DegreeOptions { budget } = options;
-        let result = typed_call(self, &DEGREE, &[
+        let result = self.typed_call(&DEGREE, &[
             Value::Expr(expression),
             Value::List(variables.iter().map(|item| Value::Expr(*item)).collect()),
         ], budget, crate::CallResultKind::Other)?;
@@ -558,7 +558,7 @@ macro_rules! methods { () => {
 
     fn groebner_basis(&self, polynomials: &[Expr], variables: &[Expr], options: GroebnerBasisOptions) -> Result<Vec<Expr>, Error> {
         let GroebnerBasisOptions { order, modulus, budget } = options;
-        let result = typed_call(self, &GROEBNER_BASIS, &[
+        let result = self.typed_call(&GROEBNER_BASIS, &[
             Value::List(polynomials.iter().map(|item| Value::Expr(*item)).collect()),
             Value::List(variables.iter().map(|item| Value::Expr(*item)).collect()),
             Value::Text(order.name().to_owned()),
@@ -569,7 +569,7 @@ macro_rules! methods { () => {
 
     fn reduce(&self, expression: Expr, polynomials: &[Expr], variables: &[Expr], options: ReduceOptions) -> Result<Expr, Error> {
         let ReduceOptions { order, modulus, budget } = options;
-        let result = typed_call(self, &REDUCE, &[
+        let result = self.typed_call(&REDUCE, &[
             Value::Expr(expression),
             Value::List(polynomials.iter().map(|item| Value::Expr(*item)).collect()),
             Value::List(variables.iter().map(|item| Value::Expr(*item)).collect()),
@@ -581,7 +581,7 @@ macro_rules! methods { () => {
 
     fn is_in_ideal(&self, expression: Expr, polynomials: &[Expr], variables: &[Expr], options: IsInIdealOptions) -> Result<bool, Error> {
         let IsInIdealOptions { modulus, budget } = options;
-        let result = typed_call(self, &IS_IN_IDEAL, &[
+        let result = self.typed_call(&IS_IN_IDEAL, &[
             Value::Expr(expression),
             Value::List(polynomials.iter().map(|item| Value::Expr(*item)).collect()),
             Value::List(variables.iter().map(|item| Value::Expr(*item)).collect()),
@@ -592,7 +592,7 @@ macro_rules! methods { () => {
 
     fn is_zero_dimensional(&self, polynomials: &[Expr], variables: &[Expr], options: IsZeroDimensionalOptions) -> Result<bool, Error> {
         let IsZeroDimensionalOptions { modulus, budget } = options;
-        let result = typed_call(self, &IS_ZERO_DIMENSIONAL, &[
+        let result = self.typed_call(&IS_ZERO_DIMENSIONAL, &[
             Value::List(polynomials.iter().map(|item| Value::Expr(*item)).collect()),
             Value::List(variables.iter().map(|item| Value::Expr(*item)).collect()),
             match modulus { Some(value) => Value::Integer(value), None => Value::Nothing },

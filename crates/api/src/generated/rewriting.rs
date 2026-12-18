@@ -4,7 +4,7 @@
 
 use verin_kernel::{Ctx, Error, Expr, Integer, Value};
 
-use crate::{CallBudget, IncompletePart, Lazy, OperationCache, into_bool, into_expression, into_integer, into_list, into_text, lazy_call, typed_call};
+use crate::{CallBudget, IncompletePart, Lazy, OperationCache, TypedCall, into_bool, into_expression, into_integer, into_list, into_text, lazy_call};
 
 /// The operations this area declares, for `RegistryBuilder::finish`.
 pub(crate) const OPERATION_NAMES: &[&str] = &["hold", "pattern_variable", "pattern_variables", "rule", "as_equation", "replace_matching", "free_symbols", "is_complete", "incomplete_parts", "describe", "operation_count", "substitute", "substitute_exact", "lift_repeated"];
@@ -420,13 +420,13 @@ pub trait RewritingOperations {
 macro_rules! methods { () => {
     fn hold(&self, expression: Expr, options: HoldOptions) -> Result<Expr, Error> {
         let HoldOptions { budget } = options;
-        let result = typed_call(self, &HOLD, &[Value::Expr(expression)], budget, crate::CallResultKind::Expression)?;
+        let result = self.typed_call(&HOLD, &[Value::Expr(expression)], budget, crate::CallResultKind::Expression)?;
         into_expression("hold", result)
     }
 
     fn pattern_variable(&self, name: &str, options: PatternVariableOptions) -> Result<Expr, Error> {
         let PatternVariableOptions { domain, matches, default, budget } = options;
-        let result = typed_call(self, &PATTERN_VARIABLE, &[
+        let result = self.typed_call(&PATTERN_VARIABLE, &[
             Value::Text(name.to_owned()),
             match domain { Some(value) => Value::Expr(value), None => Value::Nothing },
             match matches { Some(value) => Value::Expr(value), None => Value::Nothing },
@@ -437,7 +437,7 @@ macro_rules! methods { () => {
 
     fn pattern_variables(&self, names: &str, options: PatternVariablesOptions) -> Result<Vec<Expr>, Error> {
         let PatternVariablesOptions { domain, matches, default, budget } = options;
-        let result = typed_call(self, &PATTERN_VARIABLES, &[
+        let result = self.typed_call(&PATTERN_VARIABLES, &[
             Value::Text(names.to_owned()),
             match domain { Some(value) => Value::Expr(value), None => Value::Nothing },
             match matches { Some(value) => Value::Expr(value), None => Value::Nothing },
@@ -448,7 +448,7 @@ macro_rules! methods { () => {
 
     fn rule(&self, pattern: Expr, becomes: Expr, options: RuleOptions) -> Result<Expr, Error> {
         let RuleOptions { r#where, budget } = options;
-        let result = typed_call(self, &RULE, &[
+        let result = self.typed_call(&RULE, &[
             Value::Expr(pattern),
             Value::Expr(becomes),
             match r#where { Some(value) => Value::Expr(value), None => Value::Nothing },
@@ -458,13 +458,13 @@ macro_rules! methods { () => {
 
     fn as_equation(&self, rule: Expr, options: AsEquationOptions) -> Result<Expr, Error> {
         let AsEquationOptions { budget } = options;
-        let result = typed_call(self, &AS_EQUATION, &[Value::Expr(rule)], budget, crate::CallResultKind::Expression)?;
+        let result = self.typed_call(&AS_EQUATION, &[Value::Expr(rule)], budget, crate::CallResultKind::Expression)?;
         into_expression("as_equation", result)
     }
 
     fn replace_matching(&self, expression: Expr, pattern: &[Expr], options: ReplaceMatchingOptions) -> Result<Expr, Error> {
         let ReplaceMatchingOptions { becomes, r#where, budget } = options;
-        let result = typed_call(self, &REPLACE_MATCHING, &[
+        let result = self.typed_call(&REPLACE_MATCHING, &[
             Value::Expr(expression),
             Value::List(pattern.iter().map(|item| Value::Expr(*item)).collect()),
             match becomes { Some(value) => Value::Expr(value), None => Value::Nothing },
@@ -475,31 +475,31 @@ macro_rules! methods { () => {
 
     fn free_symbols(&self, expression: Expr, options: FreeSymbolsOptions) -> Result<Vec<Expr>, Error> {
         let FreeSymbolsOptions { budget } = options;
-        let result = typed_call(self, &FREE_SYMBOLS, &[Value::Expr(expression)], budget, crate::CallResultKind::Other)?;
+        let result = self.typed_call(&FREE_SYMBOLS, &[Value::Expr(expression)], budget, crate::CallResultKind::Other)?;
         into_list("free_symbols", result)?.into_iter().map(|item| into_expression("free_symbols", item)).collect()
     }
 
     fn is_complete(&self, expression: Expr, options: IsCompleteOptions) -> Result<bool, Error> {
         let IsCompleteOptions { budget } = options;
-        let result = typed_call(self, &IS_COMPLETE, &[Value::Expr(expression)], budget, crate::CallResultKind::Other)?;
+        let result = self.typed_call(&IS_COMPLETE, &[Value::Expr(expression)], budget, crate::CallResultKind::Other)?;
         into_bool("is_complete", result)
     }
 
     fn incomplete_parts(&self, expression: Expr, options: IncompletePartsOptions) -> Result<Vec<IncompletePart>, Error> {
         let IncompletePartsOptions { budget } = options;
-        let result = typed_call(self, &INCOMPLETE_PARTS, &[Value::Expr(expression)], budget, crate::CallResultKind::Other)?;
+        let result = self.typed_call(&INCOMPLETE_PARTS, &[Value::Expr(expression)], budget, crate::CallResultKind::Other)?;
         into_list("incomplete_parts", result)?.into_iter().map(|item| IncompletePart::from_value("incomplete_parts", item)).collect()
     }
 
     fn describe(&self, expression: Expr, options: DescribeOptions) -> Result<String, Error> {
         let DescribeOptions { budget } = options;
-        let result = typed_call(self, &DESCRIBE, &[Value::Expr(expression)], budget, crate::CallResultKind::Other)?;
+        let result = self.typed_call(&DESCRIBE, &[Value::Expr(expression)], budget, crate::CallResultKind::Other)?;
         into_text("describe", result)
     }
 
     fn operation_count(&self, expression: Expr, options: OperationCountOptions) -> Result<Integer, Error> {
         let OperationCountOptions { unique, budget } = options;
-        let result = typed_call(self, &OPERATION_COUNT, &[
+        let result = self.typed_call(&OPERATION_COUNT, &[
             Value::Expr(expression),
             Value::Bool(unique),
         ], budget, crate::CallResultKind::Other)?;
@@ -508,7 +508,7 @@ macro_rules! methods { () => {
 
     fn substitute(&self, expression: Expr, replacements: &[(Expr, Expr)], options: SubstituteOptions) -> Result<Expr, Error> {
         let SubstituteOptions { budget } = options;
-        let result = typed_call(self, &SUBSTITUTE, &[
+        let result = self.typed_call(&SUBSTITUTE, &[
             Value::Expr(expression),
             Value::List(replacements.iter().map(|(key, value)| Value::List(vec![Value::Expr(*key), Value::Expr(*value)])).collect()),
         ], budget, crate::CallResultKind::Expression)?;
@@ -517,7 +517,7 @@ macro_rules! methods { () => {
 
     fn substitute_exact(&self, expression: Expr, replacements: &[(Expr, Expr)], options: SubstituteExactOptions) -> Result<Expr, Error> {
         let SubstituteExactOptions { budget } = options;
-        let result = typed_call(self, &SUBSTITUTE_EXACT, &[
+        let result = self.typed_call(&SUBSTITUTE_EXACT, &[
             Value::Expr(expression),
             Value::List(replacements.iter().map(|(key, value)| Value::List(vec![Value::Expr(*key), Value::Expr(*value)])).collect()),
         ], budget, crate::CallResultKind::Expression)?;
@@ -526,7 +526,7 @@ macro_rules! methods { () => {
 
     fn lift_repeated(&self, expression: Expr, options: LiftRepeatedOptions) -> Result<Vec<Expr>, Error> {
         let LiftRepeatedOptions { budget } = options;
-        let result = typed_call(self, &LIFT_REPEATED, &[Value::Expr(expression)], budget, crate::CallResultKind::Other)?;
+        let result = self.typed_call(&LIFT_REPEATED, &[Value::Expr(expression)], budget, crate::CallResultKind::Other)?;
         into_list("lift_repeated", result)?.into_iter().map(|item| into_expression("lift_repeated", item)).collect()
     }
 } }
