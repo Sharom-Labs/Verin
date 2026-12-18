@@ -3,6 +3,7 @@ import Cedar.Rules.Rubi.Reductions
 import Cedar.Rules.Rubi.Binomial
 import OSR.Integration
 import Mathlib.Analysis.Calculus.Deriv.ZPow
+import Mathlib.Analysis.Calculus.Deriv.Abs
 import Mathlib.Tactic.NormNum
 import Mathlib.Tactic.FunProp
 import Mathlib.Tactic.Ring
@@ -62,8 +63,15 @@ theorem eventuallyNe {u v : ℝ → ℝ} {t : ℝ}
 /-- A small guard solver first; only use general proof search after the
     usual conjunction, sign and field side conditions have been tried. -/
 macro "cedar_osr_conditions" : tactic => `(tactic|
-  first | assumption | trivial | positivity | (solve | norm_num1) | (solve | grind only)
-        | (norm_num at * <;> grind))
+  first
+  | assumption
+  | trivial
+  | positivity
+  | exact Real.cosh_pos _
+  | exact (Real.cosh_pos _).ne'
+  | (solve | norm_num1)
+  | (solve | grind only)
+  | (norm_num at * <;> grind))
 
 /-- Use exact classical field identities only, never numeric sampling. -/
 macro "cedar_osr_identity" : tactic => `(tactic|
@@ -74,6 +82,7 @@ macro "cedar_osr_identity" : tactic => `(tactic|
        Int.negOfNat_eq, Int.ofNat_eq_natCast, zpow_neg_one, zpow_natCast, zpow_neg, zpow_negSucc,
        pow_one, pow_zero, one_mul, mul_one, zero_add, add_zero, realRpowInt]) <;>
       first
+      | ac_rfl
       | ring1
       | (congr 1 <;> ring1)
       | (simp (disch := positivity) only [Real.tan_eq_sin_div_cos, Real.tanh_eq_sinh_div_cosh,
@@ -81,7 +90,8 @@ macro "cedar_osr_identity" : tactic => `(tactic|
           first | ring1 | (field_simp (disch := cedar_osr_conditions) <;> ring1))
       | (field_simp (disch := cedar_osr_conditions) <;> ring1)
       | (simp only [← Real.sqrt_eq_rpow, div_eq_mul_inv, mul_inv_rev] <;>
-          norm_num1 <;> (first | ring1 | (field_simp (disch := cedar_osr_conditions) <;> ring1)))
+          norm_num1 <;> simp only [zpow_one, pow_one] <;>
+          (first | ac_rfl | ring1 | (field_simp (disch := cedar_osr_conditions) <;> ring1)))
       | (ring_nf (config := { recursive := true }) <;>
           (first | rfl | (simp only [Real.sin_neg, Real.cos_neg] <;> ring1)))
       | grind only))
