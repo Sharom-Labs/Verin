@@ -68,7 +68,8 @@ fn signed_infinity(ctx: &Ctx<'_>, e: Expr) -> Result<bool, Error> {
 /// nonnegative, and positive if the start is positive or excluded. The same
 /// holds downward from `end`. An endpoint `±∞` is open (members are real)
 /// or closed (members are extended reals). Nothing more is claimed: an
-/// endpoint that is not proved real gives only that members are scalars.
+/// endpoint that is not proved real gives only that members are scalars,
+/// finite ones when both bounds are finite (or an excluded infinity).
 pub(crate) fn member_facts(ctx: &Ctx<'_>, arguments: &[Expr]) -> Result<Facts, Error> {
     let mut facts = Facts {
         domain: DomainFact::default(),
@@ -88,6 +89,15 @@ pub(crate) fn member_facts(ctx: &Ctx<'_>, arguments: &[Expr]) -> Result<Facts, E
     let end = ctx.facts(*end)?;
     let real = |facts: &Facts| facts.domain.standard.contains(StandardDomain::REALS);
     if !(real(&start) || start_infinite) || !(real(&end) || end_infinite) {
+        // Not proved real, but a member between finite bounds is finite
+        // (`a ≤ z ≤ b < ∞`), as is one below an excluded `∞`.
+        let bounded = |facts: &Facts, infinite: bool, open: bool| {
+            facts.is_finite_scalar() || (infinite && open)
+        };
+        if bounded(&start, start_infinite, left_open) && bounded(&end, end_infinite, right_open) {
+            facts.domain.standard =
+                StandardDomain(StandardDomain::COMPLEXES | StandardDomain::EXTENDED_COMPLEXES);
+        }
         return Ok(facts);
     }
     let closed_at_infinity = (start_infinite && !left_open) || (end_infinite && !right_open);

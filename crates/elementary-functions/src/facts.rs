@@ -11,24 +11,17 @@ pub(crate) const MARKERS: u32 = FactBits::HAS_HOLD
     | FactBits::HAS_PATTERN_VARIABLE
     | FactBits::HAS_PENDING
     | FactBits::HAS_INFINITY;
-const FINITE: u16 = StandardDomain::NATURALS
-    | StandardDomain::INTEGERS
-    | StandardDomain::RATIONALS
-    | StandardDomain::REALS
-    | StandardDomain::COMPLEXES;
 const REAL: u16 = StandardDomain::NATURALS
     | StandardDomain::INTEGERS
     | StandardDomain::RATIONALS
     | StandardDomain::REALS;
 
-/// A finite complex scalar without markers: the arguments the rules
-/// handle. Anything else (matrices, infinities, patterns, holds, pending
-/// values) is kept as it is.
+/// A finite complex scalar ([`Facts::is_finite_scalar`]) without markers:
+/// the arguments the rules handle. Anything else (matrices, infinities,
+/// values that may be infinite, patterns, holds, pending values) is kept
+/// as it is.
 pub(crate) fn eligible(facts: &Facts) -> bool {
-    facts.bits.contains(FactBits::SCALAR)
-        && facts.domain.shape.is_none()
-        && facts.domain.standard.0 & FINITE != 0
-        && !facts.bits.contains(MARKERS)
+    facts.is_finite_scalar() && !facts.bits.contains(MARKERS)
 }
 
 pub(crate) fn real(facts: &Facts) -> bool {

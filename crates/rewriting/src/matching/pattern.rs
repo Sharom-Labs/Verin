@@ -68,7 +68,8 @@ const RATIONAL: u16 = INTEGER | StandardDomain::RATIONALS;
 const REAL: u16 = RATIONAL | StandardDomain::REALS;
 const COMPLEX: u16 = REAL | StandardDomain::COMPLEXES;
 const EXTENDED_REAL: u16 = REAL | StandardDomain::EXTENDED_REALS;
-const EXTENDED_COMPLEX: u16 = COMPLEX | EXTENDED_REAL | StandardDomain::EXTENDED_COMPLEXES;
+// ExtendedComplexes adds complex infinity to ℂ, not the signed infinities.
+const EXTENDED_COMPLEX: u16 = COMPLEX | StandardDomain::EXTENDED_COMPLEXES;
 const POSITIVE: u32 = FactBits::POSITIVE;
 const NONNEGATIVE: u32 = FactBits::POSITIVE | FactBits::NONNEGATIVE | FactBits::ZERO;
 const NEGATIVE: u32 = FactBits::NEGATIVE;

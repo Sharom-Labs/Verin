@@ -157,3 +157,45 @@ fn facts_rules_decide_and_containment_propagates() {
         Ok(())
     });
 }
+
+#[test]
+fn only_a_scalar_in_a_finite_set_without_infinities_is_a_finite_scalar() {
+    let finite = Facts {
+        domain: DomainFact {
+            standard: StandardDomain(StandardDomain::REALS | StandardDomain::EXTENDED_REALS),
+            ..DomainFact::default()
+        },
+        bits: FactBits(FactBits::SCALAR),
+        slots: Vec::new(),
+    };
+    assert!(finite.is_finite_scalar());
+    let mut extended = finite.clone();
+    extended.domain.standard = StandardDomain(StandardDomain::EXTENDED_REALS);
+    assert!(!extended.is_finite_scalar());
+    let mut infinite = finite.clone();
+    infinite.bits.0 |= FactBits::HAS_INFINITY;
+    assert!(!infinite.is_finite_scalar());
+    let mut not_scalar = finite.clone();
+    not_scalar.bits = FactBits(0);
+    assert!(!not_scalar.is_finite_scalar());
+    let mut matrix = finite;
+    matrix.domain.shape = Some(Shape(Vec::new()));
+    assert!(!matrix.is_finite_scalar());
+}
+
+#[test]
+fn a_scalar_not_proved_finite_may_be_infinite_wherever_it_occurs() {
+    with_registry(extended(), |ctx| {
+        let x = sym(ctx, "x");
+        assert!(!ctx.may_be_infinite(x)?);
+        // A positive scalar in no number set: nothing proves it finite.
+        let norm = ctx.construct(ctx.registry().function("norm").unwrap(), &[x])?;
+        assert!(ctx.may_be_infinite(norm)?);
+        // A part with no facts is entered.
+        let forbidden = ctx.registry().function("forbidden").unwrap();
+        assert!(!ctx.may_be_infinite(ctx.construct(forbidden, &[int(ctx, 2)])?)?);
+        let sum = ctx.add(norm, x)?;
+        assert!(ctx.may_be_infinite(sum)?);
+        Ok(())
+    });
+}

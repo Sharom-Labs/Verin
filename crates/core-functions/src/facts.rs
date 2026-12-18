@@ -58,9 +58,11 @@ pub fn integral(facts: &Facts) -> bool {
     domain(facts) & StandardDomain::INTEGERS != 0
 }
 
+/// A finite complex scalar ([`Facts::is_finite_scalar`]) without markers:
+/// the values the finite-scalar rules handle.
 #[inline]
 pub fn eligible(facts: &Facts) -> bool {
-    domain(facts) != 0 && !facts.bits.contains(MARKERS)
+    facts.is_finite_scalar() && !facts.bits.contains(MARKERS)
 }
 
 fn signed(zero: bool, nonnull: bool, above: bool, below: bool) -> u32 {
