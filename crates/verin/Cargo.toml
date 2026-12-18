@@ -17,6 +17,7 @@ verin-core-functions.workspace = true
 verin-checking.workspace = true
 verin-rewriting.workspace = true
 verin-printing.workspace = true
+verin-numeric.workspace = true
 verin-parsing.workspace = true
 verin-lean.workspace = true
 verin-units.workspace = true

@@ -78,7 +78,3 @@ osr-conformance +cases:
 # Release instruction crossover for the dense exact linear algebra kernels.
 bench-linear-algebra *sizes:
     cargo run --release --quiet -p verin --example parallel_linear_algebra -- {{sizes}}
-
-# Rename local sources, or verify the rename after regenerating artifacts.
-rename-verin *options:
-    uv run just/rename_verin.py {{options}}

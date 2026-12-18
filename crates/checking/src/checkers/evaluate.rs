@@ -51,6 +51,7 @@ pub(crate) struct Evaluator<'c, 'w> {
     memory: IdMap<Expr, Evaluation>,
     /// The check's seed, from which undefined functions are sampled.
     pub(crate) seed: u128,
+    sample_functions: bool,
 }
 
 /// The precision comparisons of exact values pass along (unused by them).
@@ -74,7 +75,14 @@ impl<'c, 'w> Evaluator<'c, 'w> {
             enclosures: Enclosures::new(ctx),
             memory: IdMap::default(),
             seed,
+            sample_functions: true,
         }
+    }
+
+    /// Closed numeric evaluation must never invent values for undefined functions.
+    pub(crate) fn without_function_samples(mut self) -> Self {
+        self.sample_functions = false;
+        self
     }
 
     /// Seed a fresh evaluator with simultaneous solution values, including
@@ -348,6 +356,9 @@ impl<'c, 'w> Evaluator<'c, 'w> {
     /// A call of an undefined function: its sampled polynomial at the
     /// arguments' values.
     fn application(&mut self, head: Expr, arguments: &[Expr]) -> Result<Evaluation, Error> {
+        if !self.sample_functions {
+            return Ok(Evaluation::Unknown);
+        }
         let Some(sampled) = sample(self.ctx, self.seed, head, arguments.len())? else {
             return Ok(Evaluation::Unknown);
         };

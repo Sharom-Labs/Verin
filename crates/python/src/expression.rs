@@ -39,15 +39,6 @@ impl Expression {
     }
 }
 
-#[derive(Clone, Copy)]
-enum Arithmetic {
-    Add,
-    Subtract,
-    Multiply,
-    Divide,
-    Power,
-}
-
 fn minus_one(ctx: &Ctx<'_>) -> Result<Expr, Error> {
     ctx.integer(Integer::from_i64(-1))
 }
@@ -63,18 +54,24 @@ fn build(
     ctx.construct_with_kind(function.id(), &[a, b])
 }
 
-impl Arithmetic {
+fn apply_arithmetic(
+    operation: verin::Arithmetic,
+    ctx: &Ctx<'_>,
+    a: Expr,
+    b: Expr,
+) -> Result<(Expr, NodeKind), Error> {
     /// Subtraction is adding the product with -1; division is multiplying
     /// by the power -1.
-    fn apply(self, ctx: &Ctx<'_>, a: Expr, b: Expr) -> Result<(Expr, NodeKind), Error> {
-        use BuiltinFunction::{Add, Multiply, Power};
-        match self {
-            Arithmetic::Add => build(ctx, Add, a, b),
-            Arithmetic::Subtract => build(ctx, Add, a, ctx.multiply(minus_one(ctx)?, b)?),
-            Arithmetic::Multiply => build(ctx, Multiply, a, b),
-            Arithmetic::Divide => build(ctx, Multiply, a, ctx.power(b, minus_one(ctx)?)?),
-            Arithmetic::Power => build(ctx, Power, a, b),
-        }
+    use BuiltinFunction::{Add, Multiply, Power};
+    if let Some(value) = verin::rounded_binary(ctx, operation, a, b)? {
+        return Ok((value, ctx.node_kind(value)?));
+    }
+    match operation {
+        verin::Arithmetic::Add => build(ctx, Add, a, b),
+        verin::Arithmetic::Subtract => build(ctx, Add, a, ctx.multiply(minus_one(ctx)?, b)?),
+        verin::Arithmetic::Multiply => build(ctx, Multiply, a, b),
+        verin::Arithmetic::Divide => build(ctx, Multiply, a, ctx.power(b, minus_one(ctx)?)?),
+        verin::Arithmetic::Power => build(ctx, Power, a, b),
     }
 }
 
@@ -83,7 +80,7 @@ impl Expression {
         &self,
         py: Python<'_>,
         other: &Bound<'_, PyAny>,
-        operation: Arithmetic,
+        operation: verin::Arithmetic,
         reflected: bool,
     ) -> PyResult<Py<PyAny>> {
         let Some(other) = conversion::operand(other, &self.workspace)? else {
@@ -97,7 +94,7 @@ impl Expression {
             } else {
                 (own, other)
             };
-            operation.apply(ctx, a, b)
+            apply_arithmetic(operation, ctx, a, b)
         })
     }
 
@@ -159,35 +156,35 @@ fn form(py: Python<'_>, name: Option<&str>) -> PyResult<Option<ToTextForm>> {
 #[pymethods]
 impl Expression {
     fn __add__(&self, py: Python<'_>, other: &Bound<'_, PyAny>) -> PyResult<Py<PyAny>> {
-        self.arithmetic(py, other, Arithmetic::Add, false)
+        self.arithmetic(py, other, verin::Arithmetic::Add, false)
     }
 
     fn __radd__(&self, py: Python<'_>, other: &Bound<'_, PyAny>) -> PyResult<Py<PyAny>> {
-        self.arithmetic(py, other, Arithmetic::Add, true)
+        self.arithmetic(py, other, verin::Arithmetic::Add, true)
     }
 
     fn __sub__(&self, py: Python<'_>, other: &Bound<'_, PyAny>) -> PyResult<Py<PyAny>> {
-        self.arithmetic(py, other, Arithmetic::Subtract, false)
+        self.arithmetic(py, other, verin::Arithmetic::Subtract, false)
     }
 
     fn __rsub__(&self, py: Python<'_>, other: &Bound<'_, PyAny>) -> PyResult<Py<PyAny>> {
-        self.arithmetic(py, other, Arithmetic::Subtract, true)
+        self.arithmetic(py, other, verin::Arithmetic::Subtract, true)
     }
 
     fn __mul__(&self, py: Python<'_>, other: &Bound<'_, PyAny>) -> PyResult<Py<PyAny>> {
-        self.arithmetic(py, other, Arithmetic::Multiply, false)
+        self.arithmetic(py, other, verin::Arithmetic::Multiply, false)
     }
 
     fn __rmul__(&self, py: Python<'_>, other: &Bound<'_, PyAny>) -> PyResult<Py<PyAny>> {
-        self.arithmetic(py, other, Arithmetic::Multiply, true)
+        self.arithmetic(py, other, verin::Arithmetic::Multiply, true)
     }
 
     fn __truediv__(&self, py: Python<'_>, other: &Bound<'_, PyAny>) -> PyResult<Py<PyAny>> {
-        self.arithmetic(py, other, Arithmetic::Divide, false)
+        self.arithmetic(py, other, verin::Arithmetic::Divide, false)
     }
 
     fn __rtruediv__(&self, py: Python<'_>, other: &Bound<'_, PyAny>) -> PyResult<Py<PyAny>> {
-        self.arithmetic(py, other, Arithmetic::Divide, true)
+        self.arithmetic(py, other, verin::Arithmetic::Divide, true)
     }
 
     fn __pow__(
@@ -199,7 +196,7 @@ impl Expression {
         if modulo.is_some_and(|m| !m.is_none()) {
             return Ok(py.NotImplemented());
         }
-        self.arithmetic(py, other, Arithmetic::Power, false)
+        self.arithmetic(py, other, verin::Arithmetic::Power, false)
     }
 
     fn __rpow__(
@@ -211,7 +208,7 @@ impl Expression {
         if modulo.is_some_and(|m| !m.is_none()) {
             return Ok(py.NotImplemented());
         }
-        self.arithmetic(py, other, Arithmetic::Power, true)
+        self.arithmetic(py, other, verin::Arithmetic::Power, true)
     }
 
     fn __neg__(&self, py: Python<'_>) -> PyResult<Py<PyAny>> {

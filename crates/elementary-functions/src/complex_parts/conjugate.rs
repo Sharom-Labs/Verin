@@ -30,6 +30,13 @@ pub(crate) fn construct(construction: &mut Construction<'_, '_>) -> Result<RuleO
     let argument = *argument;
     let facts = ctx.facts(argument)?;
     if !eligible(&facts) {
+        if let Some(result) = verin_core_functions::rounded_function(
+            ctx,
+            construction.function(),
+            construction.arguments(),
+        )? {
+            return Ok(RuleOutcome::Replace(result));
+        }
         return Ok(RuleOutcome::Keep);
     }
     if real(&facts) {

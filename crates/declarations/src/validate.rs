@@ -99,6 +99,11 @@ fn check_operation(operation: &Operation, report: &mut impl FnMut(String)) {
                 report("static methods live on an expression class".to_owned());
             }
         }
+        CallStyle::Constructor { on } => {
+            if !on.is_expression() || operation.result != on {
+                report("a constructor must return an instance of its class".to_owned());
+            }
+        }
         CallStyle::Function => {}
     }
 

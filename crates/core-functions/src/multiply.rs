@@ -187,6 +187,11 @@ pub fn construct(construction: &mut Construction<'_, '_>) -> Result<RuleOutcome,
             if facts.bits.contains(FactBits::HAS_INFINITY) {
                 return crate::infinite::product(construction);
             }
+            if let Some(result) =
+                crate::rounded::arithmetic(ctx, "multiply", construction.arguments())?
+            {
+                return Ok(RuleOutcome::Replace(result));
+            }
             if ctx.node_kind(argument)? == NodeKind::Operator {
                 return compose_operators(ctx, construction.arguments());
             }

@@ -40,6 +40,8 @@ pub fn argument(kind: Type) -> Argument {
         Type::Expression
         | Type::Condition
         | Type::Operator
+        | Type::Float
+        | Type::Approximation
         | Type::OffsetScale
         | Type::QuantityKind => Argument::Expression { optional: false },
         Type::Integer => Argument::Integer,
@@ -54,6 +56,8 @@ pub fn argument(kind: Type) -> Argument {
             Type::Expression
             | Type::Condition
             | Type::Operator
+            | Type::Float
+            | Type::Approximation
             | Type::OffsetScale
             | Type::QuantityKind => Argument::Expression { optional: true },
             Type::Text => Argument::Text { optional: true },
@@ -95,6 +99,8 @@ pub fn output(kind: Type) -> Output {
         Type::Expression
         | Type::Condition
         | Type::Operator
+        | Type::Float
+        | Type::Approximation
         | Type::OffsetScale
         | Type::QuantityKind => Output::Expression {
             optional: false,
@@ -108,6 +114,8 @@ pub fn output(kind: Type) -> Output {
             Type::Expression
             | Type::Condition
             | Type::Operator
+            | Type::Float
+            | Type::Approximation
             | Type::OffsetScale
             | Type::QuantityKind,
         ) => Output::Expression {
@@ -140,6 +148,8 @@ pub fn spelling(kind: Type) -> String {
         Type::Cost => "cost".to_owned(),
         Type::Budget => "budget".to_owned(),
         Type::Text => "text".to_owned(),
+        Type::Float => "float".to_owned(),
+        Type::Approximation => "approximation".to_owned(),
         Type::OffsetScale => "offset_scale".to_owned(),
         Type::QuantityKind => "quantity_kind".to_owned(),
         Type::UnitTarget => "unit_target".to_owned(),

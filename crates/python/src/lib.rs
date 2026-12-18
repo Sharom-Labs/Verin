@@ -38,6 +38,8 @@ fn _verin(module: &Bound<'_, PyModule>) -> PyResult<()> {
     module.add_class::<classes::Number>()?;
     module.add_class::<classes::Integer>()?;
     module.add_class::<classes::Rational>()?;
+    module.add_class::<classes::Float>()?;
+    module.add_class::<classes::Approximation>()?;
     module.add_class::<classes::Symbol>()?;
     module.add_class::<classes::Function>()?;
     module.add_class::<classes::FunctionCall>()?;

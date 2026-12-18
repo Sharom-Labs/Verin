@@ -11,6 +11,8 @@ pub(super) fn result_helpers(kind: Type, names: &mut BTreeSet<&'static str>) {
         Type::Expression
         | Type::Condition
         | Type::Operator
+        | Type::Float
+        | Type::Approximation
         | Type::OffsetScale
         | Type::QuantityKind => {
             names.insert("into_expression");
@@ -97,6 +99,8 @@ pub(super) fn to_value(kind: Type, expression: &str, place: Place) -> String {
         Type::Expression
         | Type::Condition
         | Type::Operator
+        | Type::Float
+        | Type::Approximation
         | Type::OffsetScale
         | Type::QuantityKind => format!(
             "Value::Expr({}{expression})",
@@ -153,6 +157,8 @@ pub(super) fn from_value(operation: &Operation, kind: Type, expression: &str) ->
         Type::Expression
         | Type::Condition
         | Type::Operator
+        | Type::Float
+        | Type::Approximation
         | Type::OffsetScale
         | Type::QuantityKind => {
             format!("into_expression({name}, {expression})")
