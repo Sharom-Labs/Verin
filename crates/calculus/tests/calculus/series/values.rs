@@ -128,3 +128,19 @@ fn unbounded_coefficients_agree_with_the_finite_expansion() {
         Ok(())
     });
 }
+
+#[test]
+fn a_warm_lazy_prefix_still_has_a_finite_certificate_when_recorded() {
+    with_ctx(|ctx| {
+        let lazy = both(ctx, "1/(1-x)", "infinity");
+        let finite = both(ctx, "1/(1-x)", "1");
+        let x = parse(ctx, "x");
+        let warm = ctx.coefficient_of(lazy, x, Default::default())?;
+        let (coefficient, recording) =
+            verin_checking::record(ctx, |ctx| ctx.coefficient_of(lazy, x, Default::default()));
+        assert_eq!(coefficient?, warm);
+        let (_, evidence) = recording.certify(ctx, finite)?;
+        assert_eq!(evidence, EvidenceLevel::VerinProved);
+        Ok(())
+    });
+}

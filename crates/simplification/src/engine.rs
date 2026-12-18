@@ -191,7 +191,11 @@ impl Engine<'_, '_, '_> {
             _ => Ok(start),
         };
         let expanded = if let Some(remaining) = self.remaining() {
-            let attempt = ctx.with_time_budget(remaining, expand);
+            let attempt = ctx.with_time_budget(remaining, |bounded| {
+                let value = expand(bounded)?;
+                bounded.check()?;
+                Ok(value)
+            });
             let Some(expanded) = self.completed(attempt)? else {
                 return Ok(start);
             };
@@ -276,7 +280,13 @@ impl Engine<'_, '_, '_> {
     fn completed<T>(&mut self, attempt: Result<T, Error>) -> Result<Option<T>, Error> {
         match attempt {
             Ok(value) => Ok(Some(value)),
-            Err(error) if matches!(error.kind, ErrorKind::LimitReached { .. }) => {
+            Err(error)
+                if matches!(
+                    &error.kind,
+                    ErrorKind::LimitReached { interrupt, .. }
+                        if matches!(interrupt.kind, verin_execution::InterruptKind::TimeLimit { .. })
+                ) =>
+            {
                 self.tools.ctx.check()?;
                 if self.remaining() == Some(Duration::ZERO) {
                     self.report.budget_exhausted = true;
