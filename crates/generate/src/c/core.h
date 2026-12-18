@@ -156,9 +156,7 @@ const cedar_error* cedar_context_error(const cedar_context* ctx);
  * reaches one returns CEDAR_LIMIT_REACHED. The time limit is in seconds;
  * memory_limit is the whole process's (sampled where calls check for
  * cancellation), memory_limit_engine the memory the engine tracks itself. */
-cedar_status cedar_context_set_time_limit(cedar_context* ctx, double seconds);
-cedar_status cedar_context_set_memory_limit(cedar_context* ctx, uint64_t bytes);
-cedar_status cedar_context_set_memory_limit_engine(cedar_context* ctx, uint64_t bytes);
+/* generated limit setters */
 
 /* Cancels the call running on this context, if any: it stops at its next
  * check and returns CEDAR_LIMIT_REACHED (kind CEDAR_ERROR_CANCELLED). Safe

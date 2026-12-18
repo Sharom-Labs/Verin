@@ -65,6 +65,8 @@ static void settings(Context *ctx, Context *other) {
     assert(cedar_context_set_rounding(ctx, -1) == CEDAR_USAGE_ERROR);
     assert(!strcmp(cedar_error_parameter(cedar_context_error(ctx), NULL), "rounding"));
     assert(cedar_context_set_threads(ctx, 0) == CEDAR_USAGE_ERROR);
+    assert(cedar_context_set_time_limit(ctx, -1) == CEDAR_USAGE_ERROR);
+    assert(!strcmp(cedar_error_parameter(cedar_context_error(ctx), NULL), "time_limit"));
     OK(cedar_context_settings(ctx, &v));
     assert(!cedar_context_error(ctx));
     assert(integer(field(v, "bits")) == 80 && integer(field(v, "threads")) == 1);
@@ -161,11 +163,29 @@ static void lazy(cedar_workspace *ws, Context *ctx) {
     assert(field(v, "step"));
     cedar_value_free(v);
     OK(cedar_step_close(ctx));
+    OK(cedar_expand_lazy(ctx, parse(ctx, "(x+4)^4"), NULL, &pending));
+    OK(cedar_context_set_memory_limit_engine(ctx, 1));
+    assert(cedar_step(ctx, pending, &v) == CEDAR_LIMIT_REACHED && !v);
+    assert(cedar_error_resume(cedar_context_error(ctx)) == pending);
+    OK(cedar_context_set_memory_limit_engine(ctx, 0));
+    OK(cedar_resume(ctx, &v));
+    OK(cedar_expand(ctx, parse(ctx, "(x+4)^4"), NULL, &expected));
+    assert(expression(v) == expected);
+    cedar_value_free(v);
 }
 
 static void resume(Context *ctx) {
     Expr input = parse(ctx, "(x+5)^5"), pending, out = input;
     OK(cedar_expand_lazy(ctx, input, NULL, &pending));
+    /* A list result must stay a list, not an invalid pending expression. */
+    Value *symbols;
+    OK(cedar_context_set_memory_limit_engine(ctx, 1));
+    assert(cedar_free_symbols(ctx, input, NULL, &symbols) == CEDAR_LIMIT_REACHED && !symbols);
+    assert(!cedar_error_resume(cedar_context_error(ctx)));
+    OK(cedar_context_set_memory_limit_engine(ctx, 0));
+    OK(cedar_resume(ctx, &symbols));
+    assert(length(symbols) == 1 && expression(item(symbols, 0)) == parse(ctx, "x"));
+    cedar_value_free(symbols);
     for (int lazy_call = 0; lazy_call < 2; ++lazy_call) {
         Value *v;
         OK(cedar_context_set_memory_limit_engine(ctx, 1));
@@ -209,8 +229,16 @@ static void persistence(Context *ctx) {
     Context *fresh;
     OK(cedar_workspace_new(&other));
     OK(cedar_context_new(other, &fresh));
-    cedar_workspace_free(other);
     Value *loaded;
+    cedar_symbol_options options;
+    cedar_symbol_options_init(&options);
+    options.domain = parse(fresh, "Reals");
+    Expr real_x;
+    OK(cedar_symbol(fresh, "x", N, &options, &real_x));
+    assert(cedar_load_into(fresh, path, N, &loaded) == CEDAR_USAGE_ERROR && !loaded);
+    assert(cedar_error_kind(cedar_context_error(fresh)) == CEDAR_ERROR_NAME_CONFLICT);
+    OK(cedar_workspace_restart(other));
+    cedar_workspace_free(other);
     OK(cedar_load_into(fresh, path, N, &loaded));
     assert(expression(field(field(loaded, "items"), "poly")) == parse(fresh, "x^2+2*x+1"));
     assert(field(loaded, "engine_version") && field(loaded, "saved_at"));
