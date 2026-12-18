@@ -153,6 +153,7 @@ import all Cedar.Verified.Box.Log
 import all Cedar.Verified.Cancellation
 import all Cedar.Verified.Capacity
 import all Cedar.Verified.Checking.Algebra.Certificates
+import all Cedar.Verified.Checking.Algebra.Gcd
 import all Cedar.Verified.Checking.Algebra.Lifted
 import all Cedar.Verified.Checking.Algebra.Sylvester
 import all Cedar.Verified.Checking.Arithmetic

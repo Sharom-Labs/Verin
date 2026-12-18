@@ -1,5 +1,7 @@
 # Checker extraction (proposed 2026-12-17)
 
+See the [code-derived trust inventory](trust-inventory.md) for exact evidence by operation and certificate kind, including the remaining trusted adapters.
+
 **Staged plan.** Stage 1, [Stage 2a](#stage-2a-as-built-numbers-only-matrices) and [Stage 2b](#stage-2b-as-built-exact-evaluation-of-closed-claims) are implemented. The inventory and risks below describe the original baseline. This is the plan for extracting the exact checkers in
 `crates/checking` into Lean with Aeneas and proving them sound. Afterwards
 `cedar_proved` means "checked by code proved correct in Lean", not "checked by

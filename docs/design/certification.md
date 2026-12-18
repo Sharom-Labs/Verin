@@ -1,5 +1,7 @@
 # Certification
 
+See the [code-derived trust inventory](trust-inventory.md) for exact evidence by operation and certificate kind, including the remaining trusted adapters.
+
 Approved 2026-12-16. Lean certification is part of the first stage: each
 operation lands with its Lean certificate whenever one is possible.
 
