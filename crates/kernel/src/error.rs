@@ -3,7 +3,44 @@ use std::fmt;
 use verin_arithmetic::ArithmeticError;
 use verin_execution::Interrupt;
 
-use crate::{Expr, PendingId};
+use crate::{Expr, PendingId, Value};
+
+/// An unevaluated part and the information needed to retry it.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct IncompletePart {
+    pub part: Expr,
+    pub reason: String,
+    pub hint: String,
+}
+
+impl IncompletePart {
+    #[doc(hidden)]
+    pub fn from_value(operation: &str, value: Value) -> Result<Self, Error> {
+        if let Value::List(mut fields) = value
+            && fields.len() == 3
+            && let (Value::Text(hint), Value::Text(reason), Value::Expr(part)) = (
+                fields.pop().unwrap(),
+                fields.pop().unwrap(),
+                fields.pop().unwrap(),
+            )
+        {
+            return Ok(Self { part, reason, hint });
+        }
+        Err(Error::new(
+            ErrorKind::Internal,
+            format!("operation `{operation}` returned a malformed incomplete part"),
+        ))
+    }
+
+    #[doc(hidden)]
+    pub fn into_value(self) -> Value {
+        Value::List(vec![
+            Value::Expr(self.part),
+            Value::Text(self.reason),
+            Value::Text(self.hint),
+        ])
+    }
+}
 
 /// Every error Verin raises. Mirrors the public hierarchy; each also maps to
 /// the matching Python built-in exception in the binding.
@@ -31,6 +68,11 @@ pub enum ErrorKind {
     LimitReached {
         interrupt: Interrupt,
         resume: Option<PendingId>,
+    },
+    /// An incomplete value for a call whose typed success cannot hold an expression.
+    Incomplete {
+        expression: Expr,
+        parts: Vec<IncompletePart>,
     },
     // EvidenceError: the answer cannot be vouched for as asked.
     PrecisionNotReached,
