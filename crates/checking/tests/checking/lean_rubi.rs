@@ -1,5 +1,7 @@
 //! Opt-in integration of the recorded Rubi answer with the pinned Lean OSR library.
 
+use std::sync::Arc;
+
 use cedar_api::{IsCompleteOptions, RewritingOperations};
 use cedar_checking::lean::{lean_certify, lean_claim};
 use cedar_checking::{Recording, record};
@@ -8,7 +10,7 @@ use cedar_lean::{LeanProject, Verdict, check};
 
 use crate::support::{member, with_ctx};
 
-fn recorded(ctx: &Ctx<'_>, input: &str) -> Result<(Expr, Recording), Error> {
+fn recorded(ctx: &Ctx<'_>, input: &str) -> Result<(Expr, Arc<Recording>), Error> {
     let x = member(ctx, "x", "Reals");
     let e = cedar_parsing::parse(ctx, input, false)?;
     let (answer, trace) = record(ctx, |ctx| {
@@ -115,7 +117,7 @@ fn rubi_recording_honours_minimum_lean_evidence() {
         return;
     }
     with_ctx(|ctx| {
-        let settings = std::sync::Arc::new(Settings {
+        let settings = Arc::new(Settings {
             minimum_evidence: Some(EvidenceLevel::LeanCertified),
             ..Settings::clone(ctx.settings())
         });
@@ -133,7 +135,7 @@ fn rubi_recording_honours_minimum_lean_evidence() {
 fn lean_coverage_on_rubi_problems() {
     use cedar_execution::{CancelToken, Clock, EngineMemory, Limits, Run};
     use cedar_lean::VerdictCache;
-    use std::{sync::Arc, time::Duration};
+    use std::time::Duration;
     let (Some(path), Some(project)) = (
         std::env::var_os("CEDAR_RUBI_PROBLEMS"),
         std::env::var_os("CEDAR_LEAN_PROJECT"),
