@@ -287,13 +287,22 @@ impl<'w> Ctx<'w> {
         for &argument in arguments {
             let mut record = self.record_of(argument)?;
             let mut value = argument;
-            if let Node::Guarded {
-                value: inner,
-                conditions,
-            } = &record.node
-            {
-                guards.extend_from_slice(conditions);
-                value = *inner;
+            loop {
+                if let Node::Guarded {
+                    value: inner,
+                    conditions,
+                } = &record.node
+                {
+                    guards.extend_from_slice(conditions);
+                    value = *inner;
+                } else if record.facts.bits.contains(FactBits::PRESENTATION)
+                    && let Node::Call { arguments, .. } = &record.node
+                    && let Some(inner) = arguments.first()
+                {
+                    value = *inner;
+                } else {
+                    break;
+                }
                 record = self.record_of(value)?;
             }
             match &record.node {

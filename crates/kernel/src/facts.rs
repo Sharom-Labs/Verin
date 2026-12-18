@@ -57,6 +57,12 @@ impl FactBits {
     /// where their laws fail (`∞ - ∞`, `0·∞`). Set by the infinities'
     /// facts rule; the kernel propagates it to every ancestor.
     pub const HAS_INFINITY: u32 = 1 << 11;
+    /// This call is a presentation view of its first argument. It can
+    /// carry printing data in later arguments, but ordinary construction
+    /// and forcing consume the underlying value, not the presentation.
+    /// A registered function may set this on its own facts; it does not
+    /// propagate to ancestors.
+    pub const PRESENTATION: u32 = 1 << 12;
 
     pub fn contains(self, flag: u32) -> bool {
         self.0 & flag != 0
