@@ -255,7 +255,10 @@ The packed sorting and heap paths remain native; separate tests compare them
 with the unpacked path. Internal modular search arithmetic and the
 exact-quotient heap used in GCD searches are outside these roots. The contracts
 in `Cedar.Verified.Poly.Multivariate` interpret sparse terms as Mathlib
-`MvPolynomial`s.
+`MvPolynomial`s. Proved so far: a division trace implies the multiply-back
+identity and a fully reduced remainder, and the extracted schoolbook product
+meets its contract whenever addition and single-term multiplication meet
+theirs. Those two contracts, and the division loop's trace, are still open.
 
 The model links Cedar's integers, rationals, errors, and checkpoints to the
 existing arithmetic model. Its remaining library glue is definitional:
