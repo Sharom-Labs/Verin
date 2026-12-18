@@ -206,6 +206,38 @@ fn exact_valuations_log_coefficients_and_parameters() {
 }
 
 #[test]
+fn the_log_weight_at_the_cutoff_is_inclusive() {
+    with_ctx(|ctx| {
+        let correct = parse(ctx, "truncated_series(x, 0, 0, 2, 2, 2)");
+        assert_eq!(
+            checker(ctx, "x^2*log(x)^2", "1", correct)?,
+            EvidenceLevel::CedarProved
+        );
+        Ok(())
+    });
+}
+
+#[test]
+#[ignore = "slow: property over Laurent shifts and truncation orders"]
+fn cancellation_preserves_all_coefficients_before_the_cutoff() {
+    with_ctx(|ctx| {
+        for m in 1..=6 {
+            let input = format!("(exp(x)-1)/x^{m}");
+            for order in [1, 3, 5] {
+                let bound = order.to_string();
+                let result = series(ctx, &input, "0", &bound, SeriesExpansionSide::Both)?;
+                assert_eq!(
+                    checker(ctx, &input, &bound, result)?,
+                    EvidenceLevel::CedarProved,
+                    "{input} through {bound}"
+                );
+            }
+        }
+        Ok(())
+    });
+}
+
+#[test]
 fn a_missing_log_at_the_remainder_order_is_refuted() {
     with_ctx(|ctx| {
         let wrong = parse(ctx, "truncated_series(x, 0, 0, 2, 2, 0)");

@@ -1,7 +1,9 @@
+mod chart;
 use super::jet::Stop::Unsupported;
 use super::jet::{Check, Jet, Key, Outer, Stop, int};
 use crate::checkers::{gaussian::Gaussian as G, roots::reading::number};
 use cedar_kernel::{BuiltinFunction as B, Ctx, Error, Expr, NodeView, Rational as Q};
+pub(in crate::checkers) use chart::{proved, scaled};
 
 pub(super) fn optional<T>(v: Check<T>) -> Result<Option<T>, Error> {
     match v {
@@ -470,4 +472,38 @@ pub(crate) fn log_scalar(ctx: &Ctx<'_>, path: &Path, c: Expr, k: u32) -> Result<
         .get(&key)
         .filter(|a| a.is_real() && j.terms.len() == 1)
         .map(|a| a.real.clone()))
+}
+
+/// Candidate for a pole at a finite point, always in the x-a coordinate.
+/// Even a truncated or incorrectly normalized proposal is harmless: the
+/// extracted checker must independently recover it after scaling.
+pub(in crate::checkers) fn pole_hint(
+    ctx: &Ctx<'_>,
+    e: Expr,
+    x: Expr,
+    to: Expr,
+) -> Result<Option<(usize, G)>, Error> {
+    optional((|| {
+        let path = Path::read(ctx, x, to, 0)?;
+        let mut r = Reader {
+            ctx,
+            path: &path,
+            cap: int(26),
+            remaining: 1024,
+        };
+        let j = r.read(e, false, 0)?;
+        let (k, c) = j.terms.first_key_value().ok_or(Unsupported)?;
+        if k.power.signum() >= 0 || !k.power.is_integer() || k.log != 0 || !k.parameters.is_empty()
+        {
+            return Err(Unsupported);
+        }
+        Ok((
+            k.power
+                .numerator()
+                .to_i64()
+                .ok_or(Unsupported)?
+                .unsigned_abs() as usize,
+            c.clone(),
+        ))
+    })())
 }

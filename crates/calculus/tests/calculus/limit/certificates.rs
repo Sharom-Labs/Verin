@@ -78,6 +78,30 @@ fn poles_prove_their_direction() {
 }
 
 #[test]
+fn opposite_poles_must_name_the_same_problem() {
+    assert_eq!(
+        verdict(
+            &[("x", "Reals")],
+            "1/x",
+            "0",
+            LimitSide::Both,
+            Some("no_limit(x, x, 0, one_sided_limits(-infinity, infinity))")
+        ),
+        Ok(EvidenceLevel::Unsupported)
+    );
+}
+
+#[test]
+fn left_and_right_analytic_poles_replay_after_cancellation() {
+    assert_eq!(
+        verdict(&[], "(exp(x)-1)/x^4", "0", LimitSide::Left, None),
+        Ok(EvidenceLevel::CedarProved)
+    );
+    assert!(proved("(cos(x)-1)/x^4", "0", LimitSide::Right));
+    assert!(refuted("(exp(x)-1)/x^4", "0", LimitSide::Left, "infinity"));
+}
+
+#[test]
 fn rational_functions_at_infinity_are_proved() {
     assert!(proved("(x + 1)/(2*x + 3)", "infinity", LimitSide::Both));
     assert!(proved("(x**3 + 1)/(x + 3)", "-infinity", LimitSide::Both));

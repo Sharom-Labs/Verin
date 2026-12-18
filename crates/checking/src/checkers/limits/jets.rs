@@ -14,7 +14,7 @@ use cedar_kernel::IdMap;
 use cedar_kernel::{BuiltinFunction, Ctx, Error, EvidenceLevel, Expr, Integer, NodeView};
 
 use super::{Expected, Problem, matches_outcome, refuted};
-use crate::checkers::closed::{self, Request};
+use crate::checkers::closed;
 use crate::checkers::compare::{Agreement, agreement};
 use crate::checkers::derivatives::taylor::Taylor;
 use crate::checkers::evaluate::{Evaluation, Evaluator};
@@ -83,8 +83,9 @@ fn split(ctx: &Ctx<'_>, e: Expr) -> Result<(Expr, Expr), Error> {
             && let NodeView::Integer(n) = ctx.view(exponent)?
             && let Some(n) = n.to_i64()
             && n < 0
+            && let Some(m) = n.checked_neg()
         {
-            let positive = ctx.integer(Integer::from_i64(-n))?;
+            let positive = ctx.integer(Integer::from_i64(m))?;
             bottom.push(ctx.power(base, positive)?);
         } else {
             top.push(factor);
@@ -134,6 +135,23 @@ pub(super) fn check(
     if problem.real_path() && !point.imaginary.is_zero() {
         return Ok(EvidenceLevel::Unsupported);
     }
+    // Try an extracted proof before the numerical evaluator. Even the
+    // order, cancellation and pole direction from the hint are rechecked.
+    if matches!(closed::evaluate(ctx, result)?, Exact::Number(_)) {
+        if finite(ctx, problem, result)? == EvidenceLevel::CedarProved {
+            return Ok(EvidenceLevel::CedarProved);
+        }
+    } else if let Some((n, c)) = pole_hint(ctx, problem.expression, problem.variable, problem.to)? {
+        let sign = c.is_real().then(|| c.real.signum() as i8);
+        let expected = problem.pole(n as i64, sign);
+        if pole(ctx, problem, n, &c, &expected)? == EvidenceLevel::CedarProved {
+            return if matches_outcome(ctx, &expected, result)? {
+                Ok(EvidenceLevel::CedarProved)
+            } else {
+                Err(refuted(claim))
+            };
+        }
+    }
     let (top, bottom) = split(ctx, problem.expression)?;
     let mut at = IdMap::default();
     at.insert(variable, point);
@@ -178,11 +196,7 @@ pub(super) fn check(
             };
             let expected = problem.pole((n - m) as i64, direction);
             return if matches_outcome(ctx, &expected, result)? {
-                Ok(if precision.is_none() {
-                    EvidenceLevel::CedarProved
-                } else {
-                    EvidenceLevel::NumericallyChecked
-                })
+                Ok(EvidenceLevel::NumericallyChecked)
             } else {
                 Err(refuted(claim))
             };
@@ -204,12 +218,6 @@ fn compare(
     let Expected::Value(value) = expected else {
         return Ok(EvidenceLevel::Unsupported);
     };
-    if precision.is_none()
-        && let Evaluation::Value(x) = value
-        && closed::proves(ctx, &Request::Value(x, result))?
-    {
-        return Ok(EvidenceLevel::CedarProved);
-    }
     let claimed = evaluator.value(result)?;
     if !matches!(claimed, Evaluation::Value(_) | Evaluation::Approximate(_)) {
         // An infinity or a nonexistence where the leading terms give a
@@ -232,4 +240,62 @@ fn compare(
         Agreement::Different => return Err(refuted(claim)),
         Agreement::Undecided => EvidenceLevel::Inconclusive,
     })
+}
+
+use crate::checkers::derivatives::series::{pole_hint, scaled};
+use crate::core::jet::{self, Direction};
+
+fn level(proved: bool) -> EvidenceLevel {
+    if proved {
+        EvidenceLevel::CedarProved
+    } else {
+        EvidenceLevel::NumericallyChecked
+    }
+}
+
+pub(super) fn finite(ctx: &Ctx<'_>, p: &Problem, result: Expr) -> Result<EvidenceLevel, Error> {
+    let Some(e) = scaled(ctx, p.expression, p.variable, p.to, i64::from(p.side), 0)? else {
+        return Ok(level(false));
+    };
+    Ok(level(closed::finite_jet(ctx, &e, result)?))
+}
+
+/// Signed poles on the left use z=a-x, so the proposed coefficient
+/// changes sign for odd order. The extracted checker verifies it again.
+pub(super) fn pole(
+    ctx: &Ctx<'_>,
+    p: &Problem,
+    n: usize,
+    c: &Gaussian,
+    expected: &Expected,
+) -> Result<EvidenceLevel, Error> {
+    let verify = |side: i8, sign: i8| -> Result<bool, Error> {
+        let Some(e) = scaled(ctx, p.expression, p.variable, p.to, i64::from(side), n)? else {
+            return Ok(false);
+        };
+        let dir = match sign {
+            1 => Direction::Positive,
+            -1 => Direction::Negative,
+            _ => Direction::Unsigned,
+        };
+        let neg = side < 0 || super::infinity_sign(ctx, p.to)? == Some(-1);
+        let lead = if neg && n % 2 == 1 {
+            c.negate()
+        } else {
+            c.clone()
+        };
+        match jet::pole(&e, n, &lead, &dir, ctx.run()) {
+            Err(cedar_arithmetic::ArithmeticError::NotDetermined) => Ok(false),
+            v => Ok(v?),
+        }
+    };
+    Ok(level(match expected {
+        Expected::Value(_) => false,
+        Expected::ComplexInfinity => verify(p.side, 0)?,
+        Expected::NoLimit { left, right } => verify(-1, *left)? && verify(1, *right)?,
+        Expected::Infinite(s) if p.side == 0 && super::infinity_sign(ctx, p.to)?.is_none() => {
+            verify(-1, *s)? && verify(1, *s)?
+        }
+        Expected::Infinite(s) => verify(p.side, *s)?,
+    }))
 }
