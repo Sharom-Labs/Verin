@@ -22,13 +22,15 @@ The enum, Python setting parser, benchmark expectation, minimum threshold,
 Paths below start in `crates/checking/src/checkers/` unless specified.
 Theorem names are searchable under `lean/Cedar/Verified/Checking/`.
 **P** = extracted and proved for the named decision; **U** = unextracted;
-**E** = extracted but no theorem for the indicated wrapper. **R** = U Rust
+**R** = U Rust
 statement/proof generator, checked per claim by Lean, *not* a proof of the
 generator. **C**, **L**, **N**, **I**, **U/S** mean `cedar_proved`,
 `lean_certified`, `numerically_checked`, `inconclusive`, `unsupported`.
 L is optional, never the ordinary operation checker. Results are for correct
 inputs in the indicated fragment; a refutation is not a fallback. A named
 boundary below is part of **each** row using it, including certificate rows.
+No surviving C route relies on an extracted but unproved decision kernel.
+This does not mean all adapters are proved.
 
 ## Shared code and adapter obligations
 
@@ -38,24 +40,31 @@ boundary below is part of **each** row using it, including certificate rows.
   slot assignment and shape/index checks. Trust that these represent the
   actual claim, that guards are preserved and that equality of canonical
   storage reflects equality of values. `construct_builtin`, `guarded`,
-  `integer`, `slot` and tuple construction can normalize terms. Errors,
+  `integer`, `rational`, `slot`, `function_value` and tuple construction
+  can normalize terms. `check`, `run` and `registry` thread execution and
+  resolve the names used by the readers. Errors,
   budgets and `Run::check` may stop a check, not prove one. Extraction also
   trusts the Rust→Charon→Aeneas link and external execution types. No
   theorem here verifies the dispatcher, FFI, recorder or kernel interner.
 - **C0**: `sampling::sample` → `closed::proves` → core closed evaluator
   (`closed_claim_sound`, `eval_sound`). U: `symbols_and_functions`, tree
-  lowering, condition/guard lists, call tags, comparison and literal tables.
+  lowering (`closed::{read,call,all,binary,select,literal,opaque,proposal}`),
+  condition/guard lists, call tags, comparison and literal tables.
   With no request the *other* closed shortcut trusts the callback's verdict;
   `evaluate::Evaluator` and `truth` use closed evaluation there. **S** is the
   nonproof path: `points::Sampler`, content hashes, symbol/domain facts,
   function samples, `Evaluator`, `piecewise`, `undefined`, registry enclosure
-  hooks, boxes, `agreement`, `finish`. Closed boxes are not exact. An
+  hooks (`property`), `domain_facts`, `compare` for symbol sort, boxes,
+  `agreement`, `finish`. `sampling::refuted` may call `power`, `multiply`,
+  `add` for counterexamples. Closed boxes are not exact. An
   `at_some_point` nonzero/definedness witness is an adapter premise, not
   proof that a sampled identity holds everywhere.
 - **I0**: `polynomial/reading::prove_identity` → `core/claim::proves`
   (`expand_sound`). U: `split`, finite-symbol filter, `Atoms::of`, `Tree`,
   `lower_subject`, shared guard removal, partial opaque atom identity,
-  radical and domain interpretation. **E0**: `polynomial/euler::exact`
+  radical and domain interpretation (`literal`, `lower`, `associative`,
+  `integer_exponent`, `is_imaginary_unit`, `mentions`, `flatten`, `hides`,
+  `cancels_atom` for polynomial reads). **E0**: `polynomial/euler::exact`
   (`euler_identity_sound`), U `Coordinates::{literal,symbol,linear,propose,
   lower,side}`, frequency denominator, finite-domain and guard matching.
   Rust `same_rational_function`, `valid_denominators` and `reduce_relations`
@@ -76,8 +85,9 @@ boundary below is part of **each** row using it, including certificate rows.
   row-major packing, signs, dimensions, vector orientations, index decoding,
   loop coverage and equality/Boolean assembly. P `Stores.read`, `rowReduce`,
   `Reduction.rank`, `multiply`, `identity`. Products and elimination are
-  proved; E Boolean glue such as `solves`/`inverse_of` is not a separate
-  semantic theorem. Trust it to compare exactly the indicated products.
+  proved, including the Boolean comparisons (`Comparison.lean`: `same`,
+  `solves`, `inverse`, `zero`, `checkPower`). Trust the caller to compare
+  the right matrices with matching shapes, not the arithmetic.
   Typical **M result**: C on closed rational matrices, N on evaluable symbolic
   matrices, I or U/S if not enough points. No tuple replay in Lean.
 - **T**: U `derivatives::check_claims`, `components`, Taylor coefficients,
@@ -90,10 +100,13 @@ boundary below is part of **each** row using it, including certificate rows.
   and answer slots and column-variable assignment (`Presents`). P `grid_sound`
   checks count and each partial including `cut_free`; `jacobian_sound` and
   `matrix_derivative_sound` give the analytic results. **J**: U `series/exact::header`,
-  `Path::read`, `chart::{series,scaled}`, local-variable changes, side,
+  `Path::read`, `chart::{series,scaled,unit,degree,at,read,circular,check}`,
+  local-variable changes, side,
   exponents, logs, coefficient and truncation decoding; P `jet::check`
   (`series_sound`, `series_path_sound`, `both_sides_sound`). Native sparse
   `exact::verify`, `pole_hint` and Taylor results alone cannot raise to C.
+  `exact::{basis,leading}` rebuild coordinates via `add`, `multiply`, `power`;
+  `jets::split` constructs positive powers for the Taylor fallback.
 - **Z**: U `solutions::{read_forms,read_cases,union_parts,set_elements,
   difference,complete,verified_member}`, `closed::solution_trees`, unknown
   and domain checks, simultaneous bindings and header. `witness::{dense,
@@ -125,17 +138,29 @@ boundary below is part of **each** row using it, including certificate rows.
   enclosure traces with syntax. `minimal::{canonical_polynomial,proves_root,
   same_root,area}`, `quotient::annihilator`, square-free
   parts, gcd, winding, tie and ball diagnostics may reject or propose, not
-  authorize C. P `root_isolation_sound`, `isolate_sound`, `annuls_sound`,
+  authorize C. These use `certificate::{coprime,is_real,is_point,enclosed,
+  vanishes}`, `quotient::{dependence,horner,adjoin,root,power,read,vanishes}`,
+  `reading::{dyadic,lower,upper,number,add_at}`, `ties::{pair_sums,projects,
+  transition}` and `minimal::possible`;
+  `canonical_polynomial` rebuilds terms with `multiply`, `power` and Add.
+  P `root_isolation_sound`, `isolate_sound`, `annuls_sound`,
   `Enclosed.sound`, `identifies`, `to_root_sound`. `transition_sound` and
   `mirror_sound` assume actual enclosing rectangles.
 - **B**: U `polynomial/groebner::{Reader,decide_basis,check_basis,normalized,
-  check_division}`, `terms` ordering, products, S-pairs and remainder,
+  check_division}`, `terms::{compare,leading,add_multiple,multiply,divides,
+  remainder,s_polynomial,coprime,add_exponents}`,
   primitive content, sortedness, cofactor rows and modulus. Abstract
   `Cedar.Rules.buchbergerCriterion` is not a proof of this Rust traversal.
 - **R** (all L rows): U `check_certificate`, `claim_is_bound`, registry kind,
   `lean::theorem`, `Terms`, binder/domain translation, definedness, imports,
   proof text, `Coverage`, `covers_claim`, slot ordering, project, verdict cache
   and `cedar_lean::check` (or the supplied callback to `lean_certify_with`).
+  `Terms::{local,release,require_finite_symbol,real_symbol,variable,tree,
+  call_tree,condition_tree,domain,render,condition,side,call_side,render_side,
+  partial_guard}`, `binders` and `domain_hypotheses` connect source to
+  propositions. `lean/series` uses `add` to match the shifted variable;
+  `lean/roots/isolation::witness` calls `power`, `add`, `multiply` for
+  radical witnesses. Neither is an engine call to solve the problem.
   Trust statement fidelity, cache and runner. Lean checks the emitted
   statement, not that it was the right statement. `Failed` stops; `Partial`
   and narrow fallback successes do not upgrade. GCD and factorization need
@@ -144,6 +169,19 @@ boundary below is part of **each** row using it, including certificate rows.
   kind's normal tuple payload. `Recording::certificate` searches matching
   operation, inputs and output, otherwise builds a rewrite chain for the
   supported claim names only.
+
+## Public evidence entry points
+
+These are Rust interfaces rather than additional operation names.
+
+| Entry | Deciding path | Boundary and typical result |
+|---|---|---|
+| `check_claim` | `split_guards`, P C0 or reflexivity (`Eq.refl`) | S `defined_somewhere` for equal handles; C closed/reflexive, N symbolic |
+| `check_step` | P E0 `step` or C0 | `assumed::step_conditions`, raw arguments, function ID and output; C Euler/closed, N sampled |
+| `check_certificate` | U dispatch, P cores as below | `claim_is_bound`, kind and cite handling; never grants L |
+| `Recording::certify` | U `certificate`, `trace_before`, `certify_with_lean` | C via certificate, L only with Lean requested, project and successful R |
+| `lean_certify` | R `lean_certify_with` | project and cache; L only on covering acceptance, otherwise retains Cedar level |
+| `lean_certify_with` | R supplied runner | **trust the callback**: an accepted verdict is not independently rerun |
 
 ## Public operations
 
@@ -158,7 +196,7 @@ boundary below is part of **each** row using it, including certificate rows.
 | `together` | `polynomial::check_together`, P I0 | `check_one`, guards and S | C rational; `expansion` |
 | `factor` | `check_factor`, P I0 + `factor_sound` | A+F; primitive content, powers, pair coverage | C supported primitive factors; I outside replay; `factorization` |
 | `cancel` | `check_cancel`, P I0 + `cancel_sound` | A+F; match presented numerator and denominator | C checked lowest terms; `gcd_cofactors` only claims the internal gcd |
-| `gcd` | `polynomial/gcd::replay`, P `gcd_cofactors_spec`, `gcd_of_identities`, `gcd_disjoint`, `gcd_relative` | A+F; division proposals, disjoint supports, `normalized`, `content::{denominator,integral,coprime_contents,leading}` and generator order; `coprime` refutation only | C Bézout/disjoint, I otherwise |
+| `gcd` | `polynomial/gcd::replay`, P `gcd_cofactors_spec`, `gcd_of_identities`, `gcd_disjoint`, `gcd_relative` | A+F; `divide`, disjoint supports, `normalized`, `content::{denominator,integral,coprime_contents,gaussian_gcd,nearest,is_unit,leading}` and `ctx.compare` generator order; `coprime` refutation only | C Bézout/disjoint, I otherwise |
 | `degree` | `degree::check`, P `degree_spec` | A; `orders`, `shown_degree`, variable set and leading witness | C symbols; U/S hidden variable |
 | `pseudo_remainder` | `remainder::check`, P `pseudo_division_spec`, `short_pseudo_spec` | A; U `remainder` proposes quotient, `by_quotient` packs leading coefficient; S | C bounded division; N/I fallback |
 | `resultant` | `resultant::resultant`, P D | A+D, `exact_resultant`, zero convention | C small dense or symbolic; N/I large |
@@ -180,9 +218,9 @@ boundary below is part of **each** row using it, including certificate rows.
 | `minimal_polynomial` | `roots/minimal::operation`, P Q `minimal_tower_replay_sound` | Q+F; sign/content and variable, irreducibility required | C rational or supported radical; I if either check declines |
 | `to_root` | `roots/minimal::operation`, P Q `to_root_sound` | Q; common singleton, disjoint area refutation | C real radical; I complex |
 | `determinant` | P M `check_determinant`, `determinant` | scalar equality, square shape | M result |
-| `inverse` | P M `check_inverse`, `multiply`, `identity` | E `inverse_of`; square inverse criterion | M result |
-| `linear_solve` | P M `check_linear_solve`, `multiply` | E `solves`, AX=B, not uniqueness | M result |
-| `matrix_power` | P M `power::check`, `power` | E `check_power`, signed exponent and inverse case | M result |
+| `inverse` | P M `check_inverse`, `inverse` | `inverse_of`; square inverse criterion | M result |
+| `linear_solve` | P M `check_linear_solve`, `solves` | right-hand side, AX=B, not uniqueness | M result |
+| `matrix_power` | P M `power::check`, `checkPower` | `check_power`, signed exponent and inverse case | M result |
 | `is_nilpotent` | P M `nilpotent::check`, `nilpotent` | condition truth, dimension exponent, zero comparison | M result |
 | `row_reduce` | P M `check_row_reduce`, `rref` | matrix equality | M result |
 | `echelon_form` | P M `spaces::check_echelon`, `echelonForm` | shape and echelon comparison | M result |
@@ -220,19 +258,19 @@ producer payload, not a hand-made equation with a different kind tag.
 | `groebner_basis` | U B `check_groebner_payload` | R `basis::claim`, `basis`, `trace`, pair reduction, cofactor identities | I; L supported ℚ bases |
 | `polynomial_reduction` | U B `check_reduction_payload` | R `basis::claim`, quotient multiply-back and reducedness, not a deterministic algorithm theorem | I; L supported divisions |
 | `ideal_membership` | U B `check_membership_payload` | R `basis::claim`, basis plus normal remainder, not an independent Boolean field | I; L supported ideals |
-| `derivative` | P T `check_derivative_payload`, `derivative_sound` | order bound and variable decoding | C scalar or matrix first; N higher |
+| `derivative` | P T/G `check_derivative_payload`, `derivative_sound`, `matrix_derivative_sound` | order bound and variable decoding | C scalar or matrix first; N higher |
 | `jacobian` | P G `check_jacobian_payload`, `jacobian_sound` | variable tuple and dimensions | C polynomial; N slit |
 | `antiderivative` | P T `check_antiderivative_payload`, `antiderivative_sound` | canonical first three fields; R `rubi::{read,compose,step_proof,claim}`, rule environments and branch coverage | C simple; L covered Rubi proofs |
-| `not_elementary` | U `obstruction::check` | rebuild polynomial expressions, `construct_builtin`, `same_rational_function`, Wronskians, square-free test and Liouville case split | I even for exp(−x²) |
+| `not_elementary` | U `obstruction::check` | `polynomial`, `expression` (`power`, `construct_builtin`), `value`, `same_rational_function`, `wronskian`, `squarefree` and Liouville case split | I even for exp(−x²) |
 | `series_expansion` | P J `check_series_payload`, `series_path_sound` | internal statement check; R `series::{read,split,proof,claim}` | C local jet; L supported paths |
 | `limit` | P `limits::check`, `limit_sound`, `limit_pole_sound` | side code; R `limits::claim` or `series/leading::limit` | C simple poles; L supported paths |
 | `solution_set` | P Z `solve_sound` | R `solutions::claim` calls `ctx.force` on result and input; `equation`, `completeness`, domain binders | C complete complex polynomial; L whole sets only |
-| `root_isolation` | P Q `certificate::check`, `root_isolation_sound` | R `roots::claim`, `isolation_replay_ready`, `roots/isolation` Sturm, winding and ordering proof generation | C fully real; I mixed; L supported complex rectangles |
-| `algebraic_value` | P Q `minimal::replay`, `minimal_tower_replay_sound`, `to_root_sound` | Q+F; unlike direct conversion, both payload modes require proved lifts or special case; R `roots::claim`, `validated`, `roots/minimal` | C supported radicals; L supported nonlinear |
+| `root_isolation` | P Q `certificate::check`, `root_isolation_sound` | R `roots::claim`, `isolation_replay_ready`, `roots/isolation::{entries,sturm,interval,real,complex,witness,root_index,real_nodes}` | C fully real; I mixed; L supported complex rectangles |
+| `algebraic_value` | P Q `minimal::replay`, `minimal_tower_replay_sound`, `to_root_sound` | Q+F; unlike direct conversion, both payload modes require proved lifts or special case; R `roots::claim`, `validated`, `roots/minimal::{claim,extended_gcd,normalization}` | C supported radicals; L supported nonlinear |
 | `determinant` | P M `determinant` | `matrices::check_certificate` → same scalar | M result |
-| `inverse` | P M `multiply`, `identity` | same square product | M result |
-| `linear_solution` | P M `multiply` | same matrix/right side/candidate | M result |
-| `matrix_power` | P M `power` | `power::check_payload` integer exponent | M result |
+| `inverse` | P M `inverse` | same square product | M result |
+| `linear_solution` | P M `solves` | same matrix/right side/candidate | M result |
+| `matrix_power` | P M `checkPower` | `power::check_payload` integer exponent | M result |
 | `is_nilpotent` | P M `nilpotent` | same truth decoding | M result |
 | `row_reduction` | P M `rref`, `determinant`, `multiply` | same or `check_transform`: invertible T, TA=R, R reduced | M result |
 | `echelon_form` | P M `echelonForm` | same shape | M result |
@@ -258,7 +296,8 @@ producer payload, not a hand-made equation with a different kind tag.
    the characteristic variable precludes closed success.
 4. **F4 — unwitnessed division**. Both `pseudo_remainder` and `gcd` could
    grant C on native recomputation. They now recheck proposed witnesses
-   with the extracted certificate kernels. GCD also uses `relative_sound` for local witnesses, or accepts two nonzero
+   with the extracted certificate kernels. GCD also uses `relative_sound`
+   for local witnesses, or accepts two nonzero
    cofactors with disjoint symbol support, by `gcd_disjoint`. Specialization
    by itself never raises evidence. Normalization remains an adapter premise.
 5. **F5 — factor structure**. On the baseline `factor`, `factorization` and
