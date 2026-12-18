@@ -68,3 +68,108 @@ def test_unknowns_default_to_the_one_symbol_and_methods_are_checked():
         (x + y).solve()
     with pytest.raises(ValueError, match="gauss"):
         (x - 1).solve(x, method="guass")
+
+
+def test_solve_options_restrict_the_problem_not_the_symbol():
+    from verin import Reals, PositiveReals, NegativeReals, Interval, SolutionShapeError
+    p = x**2 + 1
+    assert list(p.solve(x, domain=Reals)) == []
+    assert len(p.solve(x)) == 2
+    assert (x**2 - 1).solve.lazy(x, domain={x: Interval(0, 2)}).solution == Integer(1)
+    z = Symbol("solve_positive", domain=PositiveReals)
+    with pytest.raises(InvalidArgument, match="empty intersection"):
+        (z-1).solve(z, domain=NegativeReals)
+    with pytest.raises(SolutionShapeError):
+        list((x+y).solve(x,y))
+    with pytest.raises(SolutionShapeError):
+        len((y*x-1).solve(x))
+    with pytest.raises(ValueError, match="no methods left"):
+        (x-1).solve(x, method="gauss", method_exclude="gauss")
+    assert not (x**2-1).solve(x,method_exclude=(m for m in ("polynomial","groebner"))).is_complete
+
+
+def test_identity_is_not_a_parameter_specialization():
+    a,b = Symbol("coeff_a"),Symbol("coeff_b")
+    p = a/(x-1) + b/(x+1) - 1/(x**2-1)
+    matched = p.solve(a,b,for_all=x)
+    assert matched.explicit() == matched
+    for k in (-4,0,3):
+        assert p.substitute({**matched.solution,x:k}) == Integer(0)
+    with pytest.raises(InvalidArgument, match="distinct"):
+        p.solve(a,b,for_all=a)
+    assert not (x**2-2).solve(x,modulus=7).is_complete
+    with pytest.raises(InvalidArgument, match="function"):
+        x.solve(x,given={x:1})
+
+
+def test_positive_dimensional_basis_keeps_the_free_coordinate():
+    z = Symbol("graph_z")
+    system = (x**2).equal_to(y) & (y**2).equal_to(z)
+    sol = system.solve(x,y,z,method="groebner")
+    assert sol.is_complete and not sol.is_finite
+    assert sol.free_unknowns == (x,)
+    for n in (-3,0,2):
+        vals = {v: e.substitute({x:n}) for v,e in sol.general_solution.items()}
+        assert vals[y] == Integer(n*n) and vals[z] == vals[y]**2
+
+
+@pytest.mark.parametrize('initial', [-2, 0, 3])
+def test_separation_preserves_initial_data_and_the_zero_solution(initial):
+    from verin import Function
+    f = Function('solve_ode')
+    eq = f(x).derivative(x).equal_to(x*f(x))
+    sol = eq.solve(f, method='separable', given={f(1):initial})
+    g = sol.explicit().solution
+    assert g(1) == Integer(initial)
+    assert g(x).derivative(x) == x*g(x)
+
+
+def test_function_families_and_region_checks():
+    from verin import Function, Interval
+    f = Function('solve_ode')
+    eq = f(x).derivative(x).equal_to(f(x))
+    family = eq.solve(f, method='separable')
+    assert not family.is_finite
+    assert family.general_solution(0) == family.introduced_symbols[0]
+    with pytest.raises(InvalidArgument, match='initial point'):
+        eq.solve(f, given={f(0): 1}, over={x:Interval(1,2)})
+    assert not f(x).derivative(x).equal_to(-x/f(x)).solve(f,method='separable').is_complete
+
+
+def test_sign_cells_keep_closed_ends_but_exclude_the_hole():
+    from verin import Reals
+
+    t = Symbol('sign_t', domain=Reals)
+    sol = ((t**2 <= 1) & t.not_equal_to(0)).solve(t)
+    assert sol.is_complete and not sol.is_finite
+    for n in range(-2, 3):
+        hits = [u.allows(u.equal_to(n)) for u in sol.introduced_symbols]
+        assert None not in hits and sum(hits) == int(n**2 <= 1 and n != 0)
+    assert (t**2 <= 0).solve(t).solution == I(0)
+    assert not list((t**2 < 0).solve(t))
+
+
+@pytest.mark.parametrize('n', range(-2, 3))
+def test_restricted_cases_partition_parameter_space_and_substitute_back(n):
+    from verin import Reals
+
+    p = Symbol('threshold', domain=Reals)
+    eq = (x**2).equal_to(1) & (x >= p) & x.not_equal_to(-p)
+    sol = eq.solve(x, domain=Reals)
+    [active] = [c for c in sol.cases if c.condition.substitute({p:n}).always()]
+    assert set(active) == {I(v) for v in (-1, 1) if v >= n and v != -n}
+    for v in active:
+        assert eq.substitute({x:v, p:n}).always()
+
+
+def test_exclusions_apply_to_automatic_substitution_too():
+    algebraic = ('gauss', 'lu', 'polynomial', 'groebner', 'resultant', 'inverse')
+    assert not (x - y).solve(x, y, method_exclude=algebraic).is_complete
+    with pytest.raises(ValueError, match='no methods left'):
+        (x - y).solve(x, y, method_exclude=(*algebraic, 'separable'))
+
+
+def test_cancellation_does_not_turn_the_identity_variable_into_a_parameter():
+    sol = (a - x/x).solve(a, for_all=x)
+    assert sol.solution == I(1)
+    assert sol.definedness.always() is True

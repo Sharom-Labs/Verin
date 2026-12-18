@@ -1,6 +1,6 @@
 # Solving
 
-As built on the `solve` branch, 2026-12-17. The approved parts come from the symrs
+Includes the solve-surface additions. The approved parts come from the symrs
 `Solution` and `Case` pages and the user's decision of 2026-12-17 (no `SolutionNotFound`,
 no `partial_result`: an unsolved region is a case holding the unevaluated `solve(...)`).
 Everything marked **proposed** needs approval; the names are listed in
@@ -8,7 +8,7 @@ Everything marked **proposed** needs approval; the names are listed in
 
 ## The value
 
-`solve(equations, unknowns, method="auto")` returns one value, a `Solution`, whatever the
+`solve(equations, unknowns, method="auto", …)` returns one value, a `Solution`, whatever the
 input. In the engine it is a node (**proposed** head `solution`):
 
 ```
@@ -53,7 +53,7 @@ on the whole value, not cases: `FiniteSet(-1)  [y ≠ 0]`.
 A region no method handles holds the unevaluated `solve(...)` under its case's condition.
 Nothing raises: `x - cos(x)` gives `solve((x - cos(x) = 0,), (x,))`, `x·cos(x) - x²` gives
 `Union(FiniteSet(0), solve((x - cos(x) = 0,), (x,)))`, and `is_complete` is false. Invalid
-input still raises `InvalidArgument`: an inequality (not solved yet), a disjunction, an
+input still raises `InvalidArgument`: a disjunction, an
 unknown that is not a symbol, missing unknowns with several symbols, a misspelled method
 (with a suggestion).
 
@@ -67,16 +67,17 @@ decision).
 |---|---|---|
 | `"auto"` | approved | Picks per equation shape, as below. |
 | `"gauss"` | approved | Gauss–Jordan elimination of the augmented matrix. All-number coefficients: exact elimination here, fraction-free (Bareiss updates on every other row, one division per entry at the end) for dense rows, sparse rational rows otherwise. Symbolic coefficients: the linear-algebra area's `row_reduce`, whose pivot guards `p ≠ 0` become the case split. Columns with number coefficients are ordered first so their pivots need no case (`a·x + b - 3·x - 5` for `a, b` leaves `a` free, as approved). |
-| `"groebner"` | approved | A lexicographic Gröbner basis: a constant means no solution; not zero-dimensional means unsolved (positive-dimensional families are not built yet); otherwise triangular back-substitution from the last unknown's polynomial, with shape position (`xᵢ = −rᵢ(xₙ)/αᵢ`) read directly. |
+| `"groebner"` | approved | A lexicographic Gröbner basis: a constant means no solution; positive-dimensional polynomial graphs become families by substituting coordinates with constant nonzero pivots in the basis (other varieties stay unsolved); otherwise triangular back-substitution from the last unknown's polynomial, with shape position (`xᵢ = −rᵢ(xₙ)/αᵢ`) read directly. |
 | `"polynomial"` | **proposed** | One polynomial in one unknown: rational coefficients through `all_roots` (`real_roots` for a real unknown), so rational roots, binomial radicals, and `root(…)` values; symbolic coefficients through the leading-coefficient cascade (degree 1 by division, degree 2 by the quadratic formula with discriminant cases, higher left unsolved). |
 | `"inverse"` | **proposed** | One function of the unknown (`exp`, `log`, `sin`, `cos`, `tan`, and exponentials `exp(kᵢ·u)` as powers of `exp(u)`): solve the polynomial in a stand-in, then invert with every branch (`exp(x) = a` is `log(a) + 2πin`, `n ∈ ℤ`, for complex `x` and `a ≠ 0`; `log(a)` where `a > 0` for real `x`; `sin`/`cos` give two families, with the special values `0, ±1` as one). |
-| `"lu"`, `"resultant"` | approved, not built | Leave the equations unsolved. |
-| `"separable"` | approved (ODEs) | Not applicable until differential equations. |
+| `"lu"` | approved | Row-pivoted LU, then forward and back substitution, including rectangular systems and free columns. An undecidable pivot or consistency check leaves a residual problem. |
+| `"resultant"` | approved | Two unknowns with rational polynomial coefficients. Project by a resultant, then solve the original equations in each fibre. A linear equation with invertible leading coefficient on the projection gives a unique lift directly. A vanishing resultant alone never proves existence. |
+| `"separable"` | approved | For `y′ = p(x)y` or `y′ = p(x)` with rational polynomial `p`, use the polynomial primitive `P`: `y exp(−P)` or `y − P` is constant. No division by `y`, so zero is retained. Other flows stay unsolved. |
 
 What `"auto"` does, in order: equations without unknowns become conditions (decided ones
 drop or empty the answer); equations sharing no unknowns are solved apart and combined
 (finite products, every combination of cases) unless the system is linear; linear systems
-go to `"gauss"`; one polynomial in one unknown to `"polynomial"`; polynomial systems
+go to `"gauss"` (or `"lu"` when Gauss is excluded); one polynomial in one unknown to `"polynomial"`; polynomial systems
 eliminate an unknown that appears linearly with a number coefficient (substitute, solve
 the rest, back-substitute), else go to `"groebner"` when there are no parameters; fractions
 solve their numerators and drop members where a denominator vanishes (denominators of
@@ -96,6 +97,16 @@ the real roots of a rational polynomial directly, the quadratic formula's discri
 cases (`> 0`, `= 0`, `< 0`) for real coefficients, and `log` only for a positive value.
 Other domains keep the members the facts decide; one undecided member splits the case into
 `v ∈ D` and its negation; a family whose membership is undecided is unsolved.
+
+### Qualified problems
+
+- `domain=` narrows, never changes, the declared domain. Pass a mapping from unknowns to sets, or a set for one unknown in Python. A detected empty intersection raises. Real branches are solved over the reals; other restrictions test membership. Undecided candidate tests split the current condition into `c ∧ test` and `c ∧ ¬test`; the cases therefore stay exhaustive and disjoint. Too many branches leave the problem unsolved.
+- Conjunctions can include `≠` and real order comparisons. On a family with one free real coordinate, rational polynomials with rational real roots give a sign chart. Test each root and one point in each intervening open interval: continuity fixes the sign throughout that interval. Adjacent accepted cells form interval-domain `ImageSet`s; isolated points are finite members. Unsupported constraints stay in the residual statement.
+- `for_all=x` matches polynomial coefficients in an independent real or complex symbol, including rational identities where defined with a nonzero rational-coefficient polynomial denominator. Vanishing on this infinite domain is equivalent to all coefficients vanishing.
+- `given={f(0): 1}` fixes the integration constant at one rational initial point with rational value. Without it the family ranges over the codomain. `over={x: Interval(0, 1)}` guards the returned function on the specified region; an initial point known to be outside raises. Other boundary problems stay unevaluated.
+- `modulus=m` preserves congruences and the canonical residue range for a positive integer `m` as an unevaluated problem. There is no modular solver yet.
+- `method_exclude=` removes names after selection (Python: a name or iterable of names). Removing every choice raises. An inapplicable remaining method does not change the problem.
+- The unqualified polynomial certificate does not certify a qualified problem.
 
 ## Accessors
 
@@ -118,9 +129,8 @@ as the approved accessors):
 
 `Case` has the same accessors (on its one-case solution) plus `.condition`. Python's
 `Expression.solve(*unknowns, method=...)` takes the unknowns positionally, as approved.
-Not built: `explicit()` (no implicit answers yet), `domain=`, `given=`, `over=`, `form=`,
-`modulus=`, `for_all=`, `algebraic=`, `method_exclude=`, `partial=` (no longer needed),
-and `SolutionShapeError` (the shape errors are `InvalidArgument` until it exists).
+`Solution.explicit()` preserves already explicit branches and unresolved regions; no implicit relations are produced yet. `SolutionShapeError` (an `InvalidArgument`) reports incompatible reads such as iterating a family or requesting a unique value from several cases.
+Not built: `form=`, `algebraic=`, `partial=` (no longer needed).
 
 ## Certification
 
@@ -165,10 +175,10 @@ Stack Overflow items (inequalities, radicals, Lambert W, and more).
 
 ## Not built
 
-- Inequalities, disjunctions, and systems with `≠`.
-- Positive-dimensional polynomial systems (families from the Gröbner basis) and coupled
+- Disjunctions, general multivariate inequalities and sign charts requiring irrational cuts.
+- General positive-dimensional varieties outside polynomial graphs and coupled
   systems whose triangular back-substitution meets an irrational root outside shape
   position.
 - Radical equations (`unrad`), Lambert W, modular and Diophantine equations.
 - Cubic and quartic formulas (`form=`); `root(…)` covers them.
-- The approved `lu`, `resultant`, and `separable` methods.
+- General nonlinear separable flows, implicit ODE relations and boundary-value systems.

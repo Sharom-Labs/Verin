@@ -12,7 +12,7 @@ Every accessor reads the solution in the engine; nothing is solved here.
 
 from verin import _verin
 from verin._verin import Condition, Expression, Solution
-from verin.errors import InvalidArgument
+from verin.errors import SolutionShapeError
 
 
 def _values(solution: Expression) -> "list[object]":
@@ -26,7 +26,7 @@ def _values(solution: Expression) -> "list[object]":
 def _unique(solution: Expression) -> object:
     values = _values(solution)
     if len(values) != 1:
-        raise InvalidArgument(
+        raise SolutionShapeError(
             f"there are {len(values)} solutions, not one; iterate over them or use .solution_set"
         )
     return values[0]

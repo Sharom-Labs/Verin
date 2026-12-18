@@ -57,6 +57,9 @@ pub fn kind(kind: &ErrorKind) -> (i32, &'static std::ffi::CStr) {
         ErrorKind::StaleHandle => (503, c"StaleExpression"),
         ErrorKind::ShapeMismatch => (504, c"ShapeMismatch"),
         ErrorKind::NotPolynomial => (505, c"NotPolynomial"),
+        ErrorKind::InvalidArgument { parameter } if parameter == "solution" => {
+            (506, c"SolutionShapeError")
+        }
         ErrorKind::InvalidArgument { .. } => (506, c"InvalidArgument"),
         ErrorKind::UnknownName { .. } => (507, c"UnknownName"),
         ErrorKind::ClaimRefuted { .. } => (601, c"ClaimRefuted"),

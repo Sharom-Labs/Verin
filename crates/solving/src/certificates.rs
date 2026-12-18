@@ -13,7 +13,7 @@ pub(crate) fn record(ctx: &Ctx<'_>, inputs: &[Value], result: Expr) -> Result<()
     ) else {
         return Ok(());
     };
-    let [Value::Expr(equations), Value::List(unknowns), _] = inputs else {
+    let [Value::Expr(equations), Value::List(unknowns), _, ..] = inputs else {
         return Ok(());
     };
     let mut items = Vec::with_capacity(unknowns.len());

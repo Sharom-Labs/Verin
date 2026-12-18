@@ -270,6 +270,9 @@ fn imports(operations: &[&Operation], stub: bool) -> String {
     let mut classes = BTreeSet::new();
     for operation in operations {
         classes.insert("Expression");
+        if operation.name == "solve" {
+            typing.insert("Iterable");
+        }
         if operation.lazy != LazyForm::No {
             classes.insert("LazyExpression");
             if stub {
@@ -441,7 +444,11 @@ fn python_parameters(operation: &Operation, method: bool) -> (Vec<String>, Vec<S
             parameters.push("*".to_owned());
             keyword_marker = true;
         }
-        let kind = if operation.name == "replace_matching" && parameter.name == "pattern" {
+        let kind = if operation.name == "solve" && parameter.name == "domain" {
+            "Expression | dict[Expression, Expression] | None".to_owned()
+        } else if operation.name == "solve" && parameter.name == "method_exclude" {
+            "str | Iterable[str]".to_owned()
+        } else if operation.name == "replace_matching" && parameter.name == "pattern" {
             "Expression | list[Rule]".to_owned()
         } else {
             hint(parameter.kind)
@@ -452,15 +459,22 @@ fn python_parameters(operation: &Operation, method: bool) -> (Vec<String>, Vec<S
         {
             text.push_str(" | Expression");
         }
-        if let Some(default) = parameter.default {
+        if operation.name == "solve" && parameter.name == "method_exclude" {
+            text.push_str(" = ()");
+        } else if let Some(default) = parameter.default {
             write!(text, " = {}", default_value(default)).unwrap();
         }
         parameters.push(text);
-        arguments.push(if parameter.kind == Type::QuantityKind {
-            format!("getattr({}, \"set\", {})", parameter.name, parameter.name)
-        } else {
-            parameter.name.to_owned()
-        });
+        arguments.push(
+            if operation.name == "solve" && parameter.name == "method_exclude" {
+                "([method_exclude] if isinstance(method_exclude, str) else list(method_exclude))"
+                    .to_owned()
+            } else if parameter.kind == Type::QuantityKind {
+                format!("getattr({}, \"set\", {})", parameter.name, parameter.name)
+            } else {
+                parameter.name.to_owned()
+            },
+        );
     }
     if budget_keyword(operation) {
         if !keyword_marker {

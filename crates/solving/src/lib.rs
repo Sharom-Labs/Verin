@@ -24,6 +24,7 @@ mod elimination;
 mod equations;
 mod function;
 mod groebner;
+mod inequalities;
 mod inverse;
 mod linear;
 mod operation;
@@ -31,6 +32,9 @@ mod polynomial;
 mod products;
 mod rational;
 mod reading;
+mod request;
+mod resultant;
+mod separable;
 mod univariate;
 mod value;
 mod when;
@@ -43,6 +47,7 @@ pub use function::{SOLUTION, UNSOLVED};
 /// crates (tests): pass them to `RegistryBuilder::finish`.
 pub const OPERATIONS: &[&str] = &[
     "solve",
+    "explicit",
     "when",
     "solution_cases",
     "solution_values",
@@ -60,6 +65,7 @@ pub const OPERATIONS: &[&str] = &[
 pub fn register(builder: &mut RegistryBuilder) -> Result<(), RegistrationError> {
     function::register(builder)?;
     builder.operation("solve", operation::solve_operation)?;
+    builder.operation("explicit", reading::explicit_operation)?;
     builder.operation("when", when::when_operation)?;
     builder.operation("solution_cases", reading::cases_operation)?;
     builder.operation("solution_values", reading::values_operation)?;

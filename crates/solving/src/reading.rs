@@ -28,7 +28,7 @@ fn single_case(parts: &Parts, wanted: &str) -> Result<Case, Error> {
     match parts.cases.as_slice() {
         [case] => Ok(*case),
         cases => Err(crate::invalid(
-            "expression",
+            "solution",
             format!(
                 "the solution is split into {} cases; use .cases (or .when(...)) for {wanted}",
                 cases.len()
@@ -77,7 +77,7 @@ pub(crate) fn values_operation(ctx: &Ctx<'_>, arguments: &[Value]) -> Result<Val
     let case = single_case(&parts, "the solutions of each")?;
     let Some(members) = finite_members(ctx, case.set)? else {
         return Err(crate::invalid(
-            "expression",
+            "solution",
             "the solution is infinite or not found in full; use .solution_set",
         ));
     };
@@ -169,7 +169,7 @@ pub(crate) fn general_operation(ctx: &Ctx<'_>, arguments: &[Value]) -> Result<Va
     let parts = read(ctx, arguments)?;
     let Some((element, symbols)) = family(ctx, &parts)? else {
         return Err(crate::invalid(
-            "expression",
+            "solution",
             "the solution needs several families (or is not found in full); use .solution_set",
         ));
     };
@@ -195,4 +195,14 @@ fn finite_members(ctx: &Ctx<'_>, set: Expr) -> Result<Option<Vec<Expr>>, Error> 
         [part] => value::finite_members(ctx, *part),
         _ => Ok(None),
     }
+}
+
+/// No implicit function relation is produced by algebraic solving. Never
+/// drop an unsupported region while exposing the already explicit branches.
+pub(crate) fn explicit_operation(ctx: &Ctx<'_>, args: &[Value]) -> Result<Value, Error> {
+    read(ctx, args)?;
+    let Value::Expr(e) = args[0] else {
+        unreachable!()
+    };
+    Ok(Value::Expr(ctx.force(e)?))
 }
