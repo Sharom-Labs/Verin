@@ -75,7 +75,14 @@ pub fn parse(ctx: &Ctx<'_>, text: &str) -> Expr {
 }
 
 pub fn parse_held(ctx: &Ctx<'_>, text: &str) -> Expr {
-    ctx.parse(text, ParseOptions { hold: true }).unwrap()
+    ctx.parse(
+        text,
+        ParseOptions {
+            hold: true,
+            ..Default::default()
+        },
+    )
+    .unwrap()
 }
 
 pub fn parse_error(ctx: &Ctx<'_>, text: &str) -> Error {

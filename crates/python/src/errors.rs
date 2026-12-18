@@ -39,6 +39,7 @@ fn class_name(kind: &ErrorKind) -> &'static str {
         ErrorKind::UnknownName { .. } => "UnknownName",
         ErrorKind::ClaimRefuted { .. } => "ClaimRefuted",
         ErrorKind::Internal => "InternalError",
+        ErrorKind::Incomplete { .. } => unreachable!("an incomplete call is a Python value"),
     }
 }
 

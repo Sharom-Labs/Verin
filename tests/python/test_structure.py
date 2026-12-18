@@ -56,15 +56,16 @@ def test_substitute_exact_releases_a_hold():
 
 
 @pytest.mark.parametrize("method", ["free_symbols", "operation_count", "to_text"])
-def test_scalar_or_collection_budget_returns_inspectable_expression(method):
+@pytest.mark.parametrize("budget, reason", [(timedelta(0), "time_limit"), ({"memory": 0}, "memory_limit")])
+def test_scalar_or_collection_budget_returns_inspectable_expression(method, budget, reason):
     source = x + 2 * y
     operation = getattr(source, method)
-    partial = operation(budget=timedelta(0))
+    partial = operation(budget=budget)
     assert isinstance(partial, Expression)
     assert not partial.is_complete()
     (part,) = partial.incomplete_parts()
     assert part.part == partial
-    assert part.reason == "time_limit"
+    assert part.reason == reason
     assert part.hint in partial.describe()
     assert part.reason in partial._repr_html_()
     assert Expression.parse(str(partial)) == partial

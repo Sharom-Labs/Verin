@@ -114,6 +114,7 @@ fn input(ctx: &Ctx<'_>, value: &Value) -> Result<Expr, Error> {
         Value::Truth(Truth::True) => number(1),
         Value::Truth(Truth::False) => number(0),
         Value::Truth(Truth::Unknown) => tuple(&[]),
+        Value::Truth(Truth::UnknownWith(part)) => Ok(*part),
         Value::List(items) => tuple(
             &items
                 .iter()
@@ -125,4 +126,78 @@ fn input(ctx: &Ctx<'_>, value: &Value) -> Result<Expr, Error> {
         // representation is diagnostic, never used as the cache/resume key.
         Value::Nothing | Value::CostFunction(_) => tuple(&[]),
     }
+}
+
+/// Observes resource diagnostics on a typed truth answer without turning
+/// an undecided answer into a Boolean.
+pub trait TruthCompleteness {
+    fn is_complete(&self) -> bool;
+    fn incomplete_parts(&self, ctx: &Ctx<'_>) -> Result<Vec<verin_kernel::IncompletePart>, Error>;
+    fn describe(&self, ctx: &Ctx<'_>) -> Result<String, Error>;
+}
+
+impl TruthCompleteness for Truth {
+    fn is_complete(&self) -> bool {
+        !matches!(self, Self::UnknownWith(_))
+    }
+
+    fn incomplete_parts(&self, ctx: &Ctx<'_>) -> Result<Vec<verin_kernel::IncompletePart>, Error> {
+        match self {
+            Self::UnknownWith(part) => {
+                crate::RewritingOperations::incomplete_parts(ctx, *part, Default::default())
+            }
+            _ => Ok(Vec::new()),
+        }
+    }
+
+    fn describe(&self, ctx: &Ctx<'_>) -> Result<String, Error> {
+        match self {
+            Self::UnknownWith(part) => {
+                crate::RewritingOperations::describe(ctx, *part, Default::default())
+            }
+            _ => Ok(format!("{self:?}")),
+        }
+    }
+}
+
+/// The error carrier for a typed non-expression result.
+#[doc(hidden)]
+pub fn incomplete_error(ctx: &Ctx<'_>, expression: Expr) -> Result<Error, Error> {
+    let verin_kernel::NodeView::Call { function, .. } = ctx.view(expression)? else {
+        return Err(Error::new(
+            ErrorKind::Internal,
+            "an incomplete call must have a head",
+        ));
+    };
+    let property = ctx
+        .registry()
+        .property_key("unevaluated_operation")
+        .and_then(|key| ctx.registry().property(function, key));
+    let (reason, hint) = match property {
+        Some(PropertyValue::Text(reason)) if reason == TIME => (
+            TIME,
+            "Try the call again with a larger time budget or scope time limit.",
+        ),
+        Some(PropertyValue::Text(reason)) if reason == MEMORY => (
+            MEMORY,
+            "Try the call again with a larger memory budget or scope memory limit.",
+        ),
+        _ => {
+            return Err(Error::new(
+                ErrorKind::Internal,
+                "an interrupted call must have a resource reason",
+            ));
+        }
+    };
+    Ok(Error::new(
+        ErrorKind::Incomplete {
+            expression,
+            parts: vec![verin_kernel::IncompletePart {
+                part: expression,
+                reason: reason.into(),
+                hint: hint.into(),
+            }],
+        },
+        hint,
+    ))
 }

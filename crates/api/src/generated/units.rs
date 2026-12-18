@@ -4,7 +4,7 @@
 
 use verin_kernel::{Ctx, Error, Expr, Value};
 
-use crate::{OperationCache, into_expression, into_list, into_text};
+use crate::{CallBudget, OperationCache, into_expression, into_list, into_text, typed_call};
 
 /// The operations this area declares, for `RegistryBuilder::finish`.
 pub(crate) const OPERATION_NAMES: &[&str] = &["unit", "quantity_kind", "unit_catalogue", "convert_units", "as_kind", "temperature_at", "temperature_difference"];
@@ -14,13 +14,13 @@ pub(crate) const CACHEABLE_OPERATIONS: &[&str] = &[];
 
 /// The declared parameter types of this area's operations, for bindings.
 pub(crate) const OPERATION_SIGNATURES: &[crate::OperationSignature] = &[
-    crate::OperationSignature { name: "unit", parameters: &[crate::ParameterType::Text], pending_class: crate::PendingClass::Expression },
-    crate::OperationSignature { name: "quantity_kind", parameters: &[crate::ParameterType::Text], pending_class: crate::PendingClass::Expression },
-    crate::OperationSignature { name: "unit_catalogue", parameters: &[], pending_class: crate::PendingClass::Expression },
-    crate::OperationSignature { name: "convert_units", parameters: &[crate::ParameterType::Expression, crate::ParameterType::UnitTarget], pending_class: crate::PendingClass::Expression },
-    crate::OperationSignature { name: "as_kind", parameters: &[crate::ParameterType::Expression, crate::ParameterType::Expression], pending_class: crate::PendingClass::Expression },
-    crate::OperationSignature { name: "temperature_at", parameters: &[crate::ParameterType::Expression, crate::ParameterType::Expression], pending_class: crate::PendingClass::Expression },
-    crate::OperationSignature { name: "temperature_difference", parameters: &[crate::ParameterType::Expression, crate::ParameterType::Expression], pending_class: crate::PendingClass::Expression },
+    crate::OperationSignature { name: "unit", parameters: &[crate::ParameterType::Text], pending_class: crate::PendingClass::Expression, result: crate::CallResultKind::Expression },
+    crate::OperationSignature { name: "quantity_kind", parameters: &[crate::ParameterType::Text], pending_class: crate::PendingClass::Expression, result: crate::CallResultKind::Expression },
+    crate::OperationSignature { name: "unit_catalogue", parameters: &[], pending_class: crate::PendingClass::Expression, result: crate::CallResultKind::Other },
+    crate::OperationSignature { name: "convert_units", parameters: &[crate::ParameterType::Expression, crate::ParameterType::UnitTarget], pending_class: crate::PendingClass::Expression, result: crate::CallResultKind::Expression },
+    crate::OperationSignature { name: "as_kind", parameters: &[crate::ParameterType::Expression, crate::ParameterType::Expression], pending_class: crate::PendingClass::Expression, result: crate::CallResultKind::Expression },
+    crate::OperationSignature { name: "temperature_at", parameters: &[crate::ParameterType::Expression, crate::ParameterType::Expression], pending_class: crate::PendingClass::Expression, result: crate::CallResultKind::Expression },
+    crate::OperationSignature { name: "temperature_difference", parameters: &[crate::ParameterType::Expression, crate::ParameterType::Expression], pending_class: crate::PendingClass::Expression, result: crate::CallResultKind::Expression },
 ];
 
 static UNIT: OperationCache = OperationCache::new("unit");
@@ -39,71 +39,106 @@ static TEMPERATURE_DIFFERENCE: OperationCache = OperationCache::new("temperature
 
 /// Options for `unit`.
 #[derive(Clone, Debug, PartialEq)]
-pub struct UnitOptions {}
+pub struct UnitOptions {
+    /// Time and memory caps for this call.
+    pub budget: CallBudget,
+}
 
 impl Default for UnitOptions {
     fn default() -> UnitOptions {
-        UnitOptions {}
+        UnitOptions {
+            budget: CallBudget::default(),
+        }
     }
 }
 
 /// Options for `quantity_kind`.
 #[derive(Clone, Debug, PartialEq)]
-pub struct QuantityKindOptions {}
+pub struct QuantityKindOptions {
+    /// Time and memory caps for this call.
+    pub budget: CallBudget,
+}
 
 impl Default for QuantityKindOptions {
     fn default() -> QuantityKindOptions {
-        QuantityKindOptions {}
+        QuantityKindOptions {
+            budget: CallBudget::default(),
+        }
     }
 }
 
 /// Options for `unit_catalogue`.
 #[derive(Clone, Debug, PartialEq)]
-pub struct UnitCatalogueOptions {}
+pub struct UnitCatalogueOptions {
+    /// Time and memory caps for this call.
+    pub budget: CallBudget,
+}
 
 impl Default for UnitCatalogueOptions {
     fn default() -> UnitCatalogueOptions {
-        UnitCatalogueOptions {}
+        UnitCatalogueOptions {
+            budget: CallBudget::default(),
+        }
     }
 }
 
 /// Options for `convert_units`.
 #[derive(Clone, Debug, PartialEq)]
-pub struct ConvertUnitsOptions {}
+pub struct ConvertUnitsOptions {
+    /// Time and memory caps for this call.
+    pub budget: CallBudget,
+}
 
 impl Default for ConvertUnitsOptions {
     fn default() -> ConvertUnitsOptions {
-        ConvertUnitsOptions {}
+        ConvertUnitsOptions {
+            budget: CallBudget::default(),
+        }
     }
 }
 
 /// Options for `as_kind`.
 #[derive(Clone, Debug, PartialEq)]
-pub struct AsKindOptions {}
+pub struct AsKindOptions {
+    /// Time and memory caps for this call.
+    pub budget: CallBudget,
+}
 
 impl Default for AsKindOptions {
     fn default() -> AsKindOptions {
-        AsKindOptions {}
+        AsKindOptions {
+            budget: CallBudget::default(),
+        }
     }
 }
 
 /// Options for `temperature_at`.
 #[derive(Clone, Debug, PartialEq)]
-pub struct TemperatureAtOptions {}
+pub struct TemperatureAtOptions {
+    /// Time and memory caps for this call.
+    pub budget: CallBudget,
+}
 
 impl Default for TemperatureAtOptions {
     fn default() -> TemperatureAtOptions {
-        TemperatureAtOptions {}
+        TemperatureAtOptions {
+            budget: CallBudget::default(),
+        }
     }
 }
 
 /// Options for `temperature_difference`.
 #[derive(Clone, Debug, PartialEq)]
-pub struct TemperatureDifferenceOptions {}
+pub struct TemperatureDifferenceOptions {
+    /// Time and memory caps for this call.
+    pub budget: CallBudget,
+}
 
 impl Default for TemperatureDifferenceOptions {
     fn default() -> TemperatureDifferenceOptions {
-        TemperatureDifferenceOptions {}
+        TemperatureDifferenceOptions {
+            budget: CallBudget::default(),
+        }
     }
 }
 
@@ -170,57 +205,57 @@ pub trait UnitsOperations {
 
 macro_rules! methods { () => {
     fn unit(&self, name: &str, options: UnitOptions) -> Result<Expr, Error> {
-        let UnitOptions {} = options;
-        let result = self.call(UNIT.resolve(self)?, &[Value::Text(name.to_owned())])?;
+        let UnitOptions { budget } = options;
+        let result = typed_call(self, &UNIT, &[Value::Text(name.to_owned())], budget, crate::CallResultKind::Expression)?;
         into_expression("unit", result)
     }
 
     fn quantity_kind(&self, name: &str, options: QuantityKindOptions) -> Result<Expr, Error> {
-        let QuantityKindOptions {} = options;
-        let result = self.call(QUANTITY_KIND.resolve(self)?, &[Value::Text(name.to_owned())])?;
+        let QuantityKindOptions { budget } = options;
+        let result = typed_call(self, &QUANTITY_KIND, &[Value::Text(name.to_owned())], budget, crate::CallResultKind::Expression)?;
         into_expression("quantity_kind", result)
     }
 
     fn unit_catalogue(&self, options: UnitCatalogueOptions) -> Result<Vec<Vec<String>>, Error> {
-        let UnitCatalogueOptions {} = options;
-        let result = self.call(UNIT_CATALOGUE.resolve(self)?, &[
-        ])?;
+        let UnitCatalogueOptions { budget } = options;
+        let result = typed_call(self, &UNIT_CATALOGUE, &[
+        ], budget, crate::CallResultKind::Other)?;
         into_list("unit_catalogue", result)?.into_iter().map(|item| into_list("unit_catalogue", item)?.into_iter().map(|item| into_text("unit_catalogue", item)).collect()).collect()
     }
 
     fn convert_units(&self, expression: Expr, target: Value, options: ConvertUnitsOptions) -> Result<Expr, Error> {
-        let ConvertUnitsOptions {} = options;
-        let result = self.call(CONVERT_UNITS.resolve(self)?, &[
+        let ConvertUnitsOptions { budget } = options;
+        let result = typed_call(self, &CONVERT_UNITS, &[
             Value::Expr(expression),
             target,
-        ])?;
+        ], budget, crate::CallResultKind::Expression)?;
         into_expression("convert_units", result)
     }
 
     fn as_kind(&self, expression: Expr, kind: Expr, options: AsKindOptions) -> Result<Expr, Error> {
-        let AsKindOptions {} = options;
-        let result = self.call(AS_KIND.resolve(self)?, &[
+        let AsKindOptions { budget } = options;
+        let result = typed_call(self, &AS_KIND, &[
             Value::Expr(expression),
             Value::Expr(kind),
-        ])?;
+        ], budget, crate::CallResultKind::Expression)?;
         into_expression("as_kind", result)
     }
 
     fn temperature_at(&self, scale: Expr, value: Expr, options: TemperatureAtOptions) -> Result<Expr, Error> {
-        let TemperatureAtOptions {} = options;
-        let result = self.call(TEMPERATURE_AT.resolve(self)?, &[
+        let TemperatureAtOptions { budget } = options;
+        let result = typed_call(self, &TEMPERATURE_AT, &[
             Value::Expr(scale),
             Value::Expr(value),
-        ])?;
+        ], budget, crate::CallResultKind::Expression)?;
         into_expression("temperature_at", result)
     }
 
     fn temperature_difference(&self, scale: Expr, value: Expr, options: TemperatureDifferenceOptions) -> Result<Expr, Error> {
-        let TemperatureDifferenceOptions {} = options;
-        let result = self.call(TEMPERATURE_DIFFERENCE.resolve(self)?, &[
+        let TemperatureDifferenceOptions { budget } = options;
+        let result = typed_call(self, &TEMPERATURE_DIFFERENCE, &[
             Value::Expr(scale),
             Value::Expr(value),
-        ])?;
+        ], budget, crate::CallResultKind::Expression)?;
         into_expression("temperature_difference", result)
     }
 } }

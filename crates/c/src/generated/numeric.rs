@@ -56,6 +56,7 @@ pub(crate) const OPERATIONS: &[OperationInfo] = &[
 pub struct verin_exact_options {
     /// The struct's size, set by the init function.
     pub size: usize,
+    pub budget: *const crate::CallBudget,
 }
 
 /// Fills `options` with the declared defaults.
@@ -67,6 +68,7 @@ pub struct verin_exact_options {
 pub unsafe extern "C" fn verin_exact_options_init(options: *mut verin_exact_options) {
     let defaults = verin_exact_options {
         size: size_of::<verin_exact_options>(),
+        budget: std::ptr::null(),
     };
     // SAFETY: `options` is null or writable, as the header's contract requires.
     unsafe { raw::clear(options, defaults) }
@@ -78,8 +80,16 @@ pub unsafe extern "C" fn verin_exact_options_init(options: *mut verin_exact_opti
 ///
 /// `options` is null or an initialized `verin_exact_options` of at least its `size` bytes.
 unsafe fn exact_options(ctx: &Ctx<'_>, options: *const verin_exact_options) -> Result<ExactOptions, Error> {
-    let _ = (ctx, options);
-    Ok(ExactOptions::default())
+    let mut chosen = ExactOptions::default();
+    let _ = ctx;
+    // SAFETY: fields are read only within the struct's `size`, as the header's contract requires.
+    unsafe {
+        let size = raw::options_size(options);
+        if let Some(budget) = raw::field::<_, *const crate::CallBudget>(options, size, offset_of!(verin_exact_options, budget)) {
+            chosen.budget = crate::CallBudget::read(budget)?;
+        }
+    }
+    Ok(chosen)
 }
 
 /// Reads a decimal literal exactly, without going through a floating-point value.
@@ -114,6 +124,7 @@ pub struct verin_float_options {
     pub digits: *const Value,
     /// Significant binary bits; defaults to the precision in settings.
     pub bits: *const Value,
+    pub budget: *const crate::CallBudget,
 }
 
 /// Fills `options` with the declared defaults.
@@ -127,6 +138,7 @@ pub unsafe extern "C" fn verin_float_options_init(options: *mut verin_float_opti
         size: size_of::<verin_float_options>(),
         digits: std::ptr::null(),
         bits: std::ptr::null(),
+        budget: std::ptr::null(),
     };
     // SAFETY: `options` is null or writable, as the header's contract requires.
     unsafe { raw::clear(options, defaults) }
@@ -144,6 +156,9 @@ unsafe fn float_options(ctx: &Ctx<'_>, options: *const verin_float_options) -> R
         let size = raw::options_size(options);
         if let Some(pointer) = raw::field::<_, *const Value>(options, size, offset_of!(verin_float_options, digits)) { chosen.digits = optional_from::<Integer>(ctx, raw::object(pointer), "digits")?; }
         if let Some(pointer) = raw::field::<_, *const Value>(options, size, offset_of!(verin_float_options, bits)) { chosen.bits = optional_from::<Integer>(ctx, raw::object(pointer), "bits")?; }
+        if let Some(budget) = raw::field::<_, *const crate::CallBudget>(options, size, offset_of!(verin_float_options, budget)) {
+            chosen.budget = crate::CallBudget::read(budget)?;
+        }
     }
     Ok(chosen)
 }
@@ -179,6 +194,7 @@ pub struct verin_numeric_options {
     pub digits: *const Value,
     /// Significant binary bits; defaults to the precision in settings.
     pub bits: *const Value,
+    pub budget: *const crate::CallBudget,
 }
 
 /// Fills `options` with the declared defaults.
@@ -192,6 +208,7 @@ pub unsafe extern "C" fn verin_numeric_options_init(options: *mut verin_numeric_
         size: size_of::<verin_numeric_options>(),
         digits: std::ptr::null(),
         bits: std::ptr::null(),
+        budget: std::ptr::null(),
     };
     // SAFETY: `options` is null or writable, as the header's contract requires.
     unsafe { raw::clear(options, defaults) }
@@ -209,6 +226,9 @@ unsafe fn numeric_options(ctx: &Ctx<'_>, options: *const verin_numeric_options) 
         let size = raw::options_size(options);
         if let Some(pointer) = raw::field::<_, *const Value>(options, size, offset_of!(verin_numeric_options, digits)) { chosen.digits = optional_from::<Integer>(ctx, raw::object(pointer), "digits")?; }
         if let Some(pointer) = raw::field::<_, *const Value>(options, size, offset_of!(verin_numeric_options, bits)) { chosen.bits = optional_from::<Integer>(ctx, raw::object(pointer), "bits")?; }
+        if let Some(budget) = raw::field::<_, *const crate::CallBudget>(options, size, offset_of!(verin_numeric_options, budget)) {
+            chosen.budget = crate::CallBudget::read(budget)?;
+        }
     }
     Ok(chosen)
 }
@@ -240,6 +260,7 @@ pub unsafe extern "C" fn verin_numeric(
 pub struct verin_enclosure_options {
     /// The struct's size, set by the init function.
     pub size: usize,
+    pub budget: *const crate::CallBudget,
 }
 
 /// Fills `options` with the declared defaults.
@@ -251,6 +272,7 @@ pub struct verin_enclosure_options {
 pub unsafe extern "C" fn verin_enclosure_options_init(options: *mut verin_enclosure_options) {
     let defaults = verin_enclosure_options {
         size: size_of::<verin_enclosure_options>(),
+        budget: std::ptr::null(),
     };
     // SAFETY: `options` is null or writable, as the header's contract requires.
     unsafe { raw::clear(options, defaults) }
@@ -262,8 +284,16 @@ pub unsafe extern "C" fn verin_enclosure_options_init(options: *mut verin_enclos
 ///
 /// `options` is null or an initialized `verin_enclosure_options` of at least its `size` bytes.
 unsafe fn enclosure_options(ctx: &Ctx<'_>, options: *const verin_enclosure_options) -> Result<EnclosureOptions, Error> {
-    let _ = (ctx, options);
-    Ok(EnclosureOptions::default())
+    let mut chosen = EnclosureOptions::default();
+    let _ = ctx;
+    // SAFETY: fields are read only within the struct's `size`, as the header's contract requires.
+    unsafe {
+        let size = raw::options_size(options);
+        if let Some(budget) = raw::field::<_, *const crate::CallBudget>(options, size, offset_of!(verin_enclosure_options, budget)) {
+            chosen.budget = crate::CallBudget::read(budget)?;
+        }
+    }
+    Ok(chosen)
 }
 
 /// The closed interval of exact endpoints containing the value.

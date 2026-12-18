@@ -4,7 +4,7 @@
 
 use verin_kernel::{Ctx, Error, Expr, Integer, Value};
 
-use crate::{Lazy, OperationCache, into_expression, into_list, lazy_call};
+use crate::{CallBudget, Lazy, OperationCache, into_expression, into_list, lazy_call, typed_call};
 
 /// The operations this area declares, for `RegistryBuilder::finish`.
 pub(crate) const OPERATION_NAMES: &[&str] = &["no_limit.left", "no_limit.right", "no_limit.bounds", "derivative", "jacobian", "series_expansion", "without_big_o", "big_o", "up_to", "general_term", "coefficient_of", "limit"];
@@ -14,18 +14,18 @@ pub(crate) const CACHEABLE_OPERATIONS: &[&str] = &["derivative", "jacobian", "se
 
 /// The declared parameter types of this area's operations, for bindings.
 pub(crate) const OPERATION_SIGNATURES: &[crate::OperationSignature] = &[
-    crate::OperationSignature { name: "no_limit.left", parameters: &[crate::ParameterType::Expression], pending_class: crate::PendingClass::Expression },
-    crate::OperationSignature { name: "no_limit.right", parameters: &[crate::ParameterType::Expression], pending_class: crate::PendingClass::Expression },
-    crate::OperationSignature { name: "no_limit.bounds", parameters: &[crate::ParameterType::Expression], pending_class: crate::PendingClass::Expression },
-    crate::OperationSignature { name: "derivative", parameters: &[crate::ParameterType::Expression, crate::ParameterType::Expression, crate::ParameterType::Integer], pending_class: crate::PendingClass::Expression },
-    crate::OperationSignature { name: "jacobian", parameters: &[crate::ParameterType::Expression, crate::ParameterType::List(&crate::ParameterType::Expression)], pending_class: crate::PendingClass::Matrix },
-    crate::OperationSignature { name: "series_expansion", parameters: &[crate::ParameterType::Expression, crate::ParameterType::Expression, crate::ParameterType::Optional(&crate::ParameterType::Expression), crate::ParameterType::Optional(&crate::ParameterType::Expression), crate::ParameterType::Choice(&["both", "left", "right"])], pending_class: crate::PendingClass::Expression },
-    crate::OperationSignature { name: "without_big_o", parameters: &[crate::ParameterType::Expression], pending_class: crate::PendingClass::Expression },
-    crate::OperationSignature { name: "big_o", parameters: &[crate::ParameterType::Expression], pending_class: crate::PendingClass::Expression },
-    crate::OperationSignature { name: "up_to", parameters: &[crate::ParameterType::Expression], pending_class: crate::PendingClass::Expression },
-    crate::OperationSignature { name: "general_term", parameters: &[crate::ParameterType::Expression], pending_class: crate::PendingClass::Expression },
-    crate::OperationSignature { name: "coefficient_of", parameters: &[crate::ParameterType::Expression, crate::ParameterType::Expression], pending_class: crate::PendingClass::Expression },
-    crate::OperationSignature { name: "limit", parameters: &[crate::ParameterType::Expression, crate::ParameterType::Expression, crate::ParameterType::Optional(&crate::ParameterType::Expression), crate::ParameterType::Choice(&["both", "left", "right"])], pending_class: crate::PendingClass::Expression },
+    crate::OperationSignature { name: "no_limit.left", parameters: &[crate::ParameterType::Expression], pending_class: crate::PendingClass::Expression, result: crate::CallResultKind::Other },
+    crate::OperationSignature { name: "no_limit.right", parameters: &[crate::ParameterType::Expression], pending_class: crate::PendingClass::Expression, result: crate::CallResultKind::Other },
+    crate::OperationSignature { name: "no_limit.bounds", parameters: &[crate::ParameterType::Expression], pending_class: crate::PendingClass::Expression, result: crate::CallResultKind::Other },
+    crate::OperationSignature { name: "derivative", parameters: &[crate::ParameterType::Expression, crate::ParameterType::Expression, crate::ParameterType::Integer], pending_class: crate::PendingClass::Expression, result: crate::CallResultKind::Expression },
+    crate::OperationSignature { name: "jacobian", parameters: &[crate::ParameterType::Expression, crate::ParameterType::List(&crate::ParameterType::Expression)], pending_class: crate::PendingClass::Matrix, result: crate::CallResultKind::Expression },
+    crate::OperationSignature { name: "series_expansion", parameters: &[crate::ParameterType::Expression, crate::ParameterType::Expression, crate::ParameterType::Optional(&crate::ParameterType::Expression), crate::ParameterType::Optional(&crate::ParameterType::Expression), crate::ParameterType::Choice(&["both", "left", "right"])], pending_class: crate::PendingClass::Expression, result: crate::CallResultKind::Expression },
+    crate::OperationSignature { name: "without_big_o", parameters: &[crate::ParameterType::Expression], pending_class: crate::PendingClass::Expression, result: crate::CallResultKind::Expression },
+    crate::OperationSignature { name: "big_o", parameters: &[crate::ParameterType::Expression], pending_class: crate::PendingClass::Expression, result: crate::CallResultKind::Expression },
+    crate::OperationSignature { name: "up_to", parameters: &[crate::ParameterType::Expression], pending_class: crate::PendingClass::Expression, result: crate::CallResultKind::Expression },
+    crate::OperationSignature { name: "general_term", parameters: &[crate::ParameterType::Expression], pending_class: crate::PendingClass::Expression, result: crate::CallResultKind::Other },
+    crate::OperationSignature { name: "coefficient_of", parameters: &[crate::ParameterType::Expression, crate::ParameterType::Expression], pending_class: crate::PendingClass::Expression, result: crate::CallResultKind::Expression },
+    crate::OperationSignature { name: "limit", parameters: &[crate::ParameterType::Expression, crate::ParameterType::Expression, crate::ParameterType::Optional(&crate::ParameterType::Expression), crate::ParameterType::Choice(&["both", "left", "right"])], pending_class: crate::PendingClass::Expression, result: crate::CallResultKind::Expression },
 ];
 
 static NO_LIMIT_LEFT: OperationCache = OperationCache::new("no_limit.left");
@@ -54,31 +54,46 @@ static LIMIT: OperationCache = OperationCache::new("limit");
 
 /// Options for `no_limit.left`.
 #[derive(Clone, Debug, PartialEq)]
-pub struct NoLimitLeftOptions {}
+pub struct NoLimitLeftOptions {
+    /// Time and memory caps for this call.
+    pub budget: CallBudget,
+}
 
 impl Default for NoLimitLeftOptions {
     fn default() -> NoLimitLeftOptions {
-        NoLimitLeftOptions {}
+        NoLimitLeftOptions {
+            budget: CallBudget::default(),
+        }
     }
 }
 
 /// Options for `no_limit.right`.
 #[derive(Clone, Debug, PartialEq)]
-pub struct NoLimitRightOptions {}
+pub struct NoLimitRightOptions {
+    /// Time and memory caps for this call.
+    pub budget: CallBudget,
+}
 
 impl Default for NoLimitRightOptions {
     fn default() -> NoLimitRightOptions {
-        NoLimitRightOptions {}
+        NoLimitRightOptions {
+            budget: CallBudget::default(),
+        }
     }
 }
 
 /// Options for `no_limit.bounds`.
 #[derive(Clone, Debug, PartialEq)]
-pub struct NoLimitBoundsOptions {}
+pub struct NoLimitBoundsOptions {
+    /// Time and memory caps for this call.
+    pub budget: CallBudget,
+}
 
 impl Default for NoLimitBoundsOptions {
     fn default() -> NoLimitBoundsOptions {
-        NoLimitBoundsOptions {}
+        NoLimitBoundsOptions {
+            budget: CallBudget::default(),
+        }
     }
 }
 
@@ -87,23 +102,31 @@ impl Default for NoLimitBoundsOptions {
 pub struct DerivativeOptions {
     /// How many times to differentiate, at least 0.
     pub order: Integer,
+    /// Time and memory caps for this call.
+    pub budget: CallBudget,
 }
 
 impl Default for DerivativeOptions {
     fn default() -> DerivativeOptions {
         DerivativeOptions {
             order: Integer::from_i64(1),
+            budget: CallBudget::default(),
         }
     }
 }
 
 /// Options for `jacobian`.
 #[derive(Clone, Debug, PartialEq)]
-pub struct JacobianOptions {}
+pub struct JacobianOptions {
+    /// Time and memory caps for this call.
+    pub budget: CallBudget,
+}
 
 impl Default for JacobianOptions {
     fn default() -> JacobianOptions {
-        JacobianOptions {}
+        JacobianOptions {
+            budget: CallBudget::default(),
+        }
     }
 }
 
@@ -145,6 +168,8 @@ pub struct SeriesExpansionOptions {
     pub up_to: Option<Expr>,
     /// Which side of `at` the expansion holds on: "both" (a neighborhood; along the reals for a real variable), "right" (values above `at`, in powers of `x - at`), or "left" (values below `at`, in powers of `at - x`).
     pub side: SeriesExpansionSide,
+    /// Time and memory caps for this call.
+    pub budget: CallBudget,
 }
 
 impl Default for SeriesExpansionOptions {
@@ -153,57 +178,83 @@ impl Default for SeriesExpansionOptions {
             at: None,
             up_to: None,
             side: SeriesExpansionSide::Both,
+            budget: CallBudget::default(),
         }
     }
 }
 
 /// Options for `without_big_o`.
 #[derive(Clone, Debug, PartialEq)]
-pub struct WithoutBigOOptions {}
+pub struct WithoutBigOOptions {
+    /// Time and memory caps for this call.
+    pub budget: CallBudget,
+}
 
 impl Default for WithoutBigOOptions {
     fn default() -> WithoutBigOOptions {
-        WithoutBigOOptions {}
+        WithoutBigOOptions {
+            budget: CallBudget::default(),
+        }
     }
 }
 
 /// Options for `big_o`.
 #[derive(Clone, Debug, PartialEq)]
-pub struct BigOOptions {}
+pub struct BigOOptions {
+    /// Time and memory caps for this call.
+    pub budget: CallBudget,
+}
 
 impl Default for BigOOptions {
     fn default() -> BigOOptions {
-        BigOOptions {}
+        BigOOptions {
+            budget: CallBudget::default(),
+        }
     }
 }
 
 /// Options for `up_to`.
 #[derive(Clone, Debug, PartialEq)]
-pub struct UpToOptions {}
+pub struct UpToOptions {
+    /// Time and memory caps for this call.
+    pub budget: CallBudget,
+}
 
 impl Default for UpToOptions {
     fn default() -> UpToOptions {
-        UpToOptions {}
+        UpToOptions {
+            budget: CallBudget::default(),
+        }
     }
 }
 
 /// Options for `general_term`.
 #[derive(Clone, Debug, PartialEq)]
-pub struct GeneralTermOptions {}
+pub struct GeneralTermOptions {
+    /// Time and memory caps for this call.
+    pub budget: CallBudget,
+}
 
 impl Default for GeneralTermOptions {
     fn default() -> GeneralTermOptions {
-        GeneralTermOptions {}
+        GeneralTermOptions {
+            budget: CallBudget::default(),
+        }
     }
 }
 
 /// Options for `coefficient_of`.
 #[derive(Clone, Debug, PartialEq)]
-pub struct CoefficientOfOptions {}
+pub struct CoefficientOfOptions {
+    /// Time and memory caps for this call.
+    pub budget: CallBudget,
+}
 
 impl Default for CoefficientOfOptions {
     fn default() -> CoefficientOfOptions {
-        CoefficientOfOptions {}
+        CoefficientOfOptions {
+            budget: CallBudget::default(),
+        }
     }
 }
 
@@ -243,6 +294,8 @@ pub struct LimitOptions {
     pub to: Option<Expr>,
     /// Which side to approach from: "both" (the two-sided limit: along the reals for a real variable, through a punctured neighborhood for a complex one), "left" (from below), or "right" (from above).
     pub side: LimitSide,
+    /// Time and memory caps for this call.
+    pub budget: CallBudget,
 }
 
 impl Default for LimitOptions {
@@ -250,6 +303,7 @@ impl Default for LimitOptions {
         LimitOptions {
             to: None,
             side: LimitSide::Both,
+            budget: CallBudget::default(),
         }
     }
 }
@@ -360,95 +414,95 @@ pub trait CalculusOperations {
 
 macro_rules! methods { () => {
     fn no_limit_left(&self, answer: Expr, options: NoLimitLeftOptions) -> Result<Option<Expr>, Error> {
-        let NoLimitLeftOptions {} = options;
-        let result = self.call(NO_LIMIT_LEFT.resolve(self)?, &[Value::Expr(answer)])?;
+        let NoLimitLeftOptions { budget } = options;
+        let result = typed_call(self, &NO_LIMIT_LEFT, &[Value::Expr(answer)], budget, crate::CallResultKind::Other)?;
         match result { Value::Nothing => Ok(None), value => into_expression("no_limit.left", value).map(Some) }
     }
 
     fn no_limit_right(&self, answer: Expr, options: NoLimitRightOptions) -> Result<Option<Expr>, Error> {
-        let NoLimitRightOptions {} = options;
-        let result = self.call(NO_LIMIT_RIGHT.resolve(self)?, &[Value::Expr(answer)])?;
+        let NoLimitRightOptions { budget } = options;
+        let result = typed_call(self, &NO_LIMIT_RIGHT, &[Value::Expr(answer)], budget, crate::CallResultKind::Other)?;
         match result { Value::Nothing => Ok(None), value => into_expression("no_limit.right", value).map(Some) }
     }
 
     fn no_limit_bounds(&self, answer: Expr, options: NoLimitBoundsOptions) -> Result<Option<Vec<Expr>>, Error> {
-        let NoLimitBoundsOptions {} = options;
-        let result = self.call(NO_LIMIT_BOUNDS.resolve(self)?, &[Value::Expr(answer)])?;
+        let NoLimitBoundsOptions { budget } = options;
+        let result = typed_call(self, &NO_LIMIT_BOUNDS, &[Value::Expr(answer)], budget, crate::CallResultKind::Other)?;
         match result { Value::Nothing => Ok(None), value => { let items: Result<Vec<_>, Error> = into_list("no_limit.bounds", value)?.into_iter().map(|item| into_expression("no_limit.bounds", item)).collect(); items.map(Some) } }
     }
 
     fn derivative(&self, expression: Expr, variable: Expr, options: DerivativeOptions) -> Result<Expr, Error> {
-        let DerivativeOptions { order } = options;
-        let result = self.call(DERIVATIVE.resolve(self)?, &[
+        let DerivativeOptions { order, budget } = options;
+        let result = typed_call(self, &DERIVATIVE, &[
             Value::Expr(expression),
             Value::Expr(variable),
             Value::Integer(order),
-        ])?;
+        ], budget, crate::CallResultKind::Expression)?;
         into_expression("derivative", result)
     }
 
     fn jacobian(&self, matrix: Expr, variables: &[Expr], options: JacobianOptions) -> Result<Expr, Error> {
-        let JacobianOptions {} = options;
-        let result = self.call(JACOBIAN.resolve(self)?, &[
+        let JacobianOptions { budget } = options;
+        let result = typed_call(self, &JACOBIAN, &[
             Value::Expr(matrix),
             Value::List(variables.iter().map(|item| Value::Expr(*item)).collect()),
-        ])?;
+        ], budget, crate::CallResultKind::Expression)?;
         into_expression("jacobian", result)
     }
 
     fn series_expansion(&self, expression: Expr, variable: Expr, options: SeriesExpansionOptions) -> Result<Expr, Error> {
-        let SeriesExpansionOptions { at, up_to, side } = options;
-        let result = self.call(SERIES_EXPANSION.resolve(self)?, &[
+        let SeriesExpansionOptions { at, up_to, side, budget } = options;
+        let result = typed_call(self, &SERIES_EXPANSION, &[
             Value::Expr(expression),
             Value::Expr(variable),
             match at { Some(value) => Value::Expr(value), None => Value::Nothing },
             match up_to { Some(value) => Value::Expr(value), None => Value::Nothing },
             Value::Text(side.name().to_owned()),
-        ])?;
+        ], budget, crate::CallResultKind::Expression)?;
         into_expression("series_expansion", result)
     }
 
     fn without_big_o(&self, series: Expr, options: WithoutBigOOptions) -> Result<Expr, Error> {
-        let WithoutBigOOptions {} = options;
-        let result = self.call(WITHOUT_BIG_O.resolve(self)?, &[Value::Expr(series)])?;
+        let WithoutBigOOptions { budget } = options;
+        let result = typed_call(self, &WITHOUT_BIG_O, &[Value::Expr(series)], budget, crate::CallResultKind::Expression)?;
         into_expression("without_big_o", result)
     }
 
     fn big_o(&self, series: Expr, options: BigOOptions) -> Result<Expr, Error> {
-        let BigOOptions {} = options;
-        let result = self.call(BIG_O.resolve(self)?, &[Value::Expr(series)])?;
+        let BigOOptions { budget } = options;
+        let result = typed_call(self, &BIG_O, &[Value::Expr(series)], budget, crate::CallResultKind::Expression)?;
         into_expression("big_o", result)
     }
 
     fn up_to(&self, series: Expr, options: UpToOptions) -> Result<Expr, Error> {
-        let UpToOptions {} = options;
-        let result = self.call(UP_TO.resolve(self)?, &[Value::Expr(series)])?;
+        let UpToOptions { budget } = options;
+        let result = typed_call(self, &UP_TO, &[Value::Expr(series)], budget, crate::CallResultKind::Expression)?;
         into_expression("up_to", result)
     }
 
     fn general_term(&self, series: Expr, options: GeneralTermOptions) -> Result<Option<Expr>, Error> {
-        let GeneralTermOptions {} = options;
-        let result = self.call(GENERAL_TERM.resolve(self)?, &[Value::Expr(series)])?;
+        let GeneralTermOptions { budget } = options;
+        let result = typed_call(self, &GENERAL_TERM, &[Value::Expr(series)], budget, crate::CallResultKind::Other)?;
         match result { Value::Nothing => Ok(None), value => into_expression("general_term", value).map(Some) }
     }
 
     fn coefficient_of(&self, series: Expr, power: Expr, options: CoefficientOfOptions) -> Result<Expr, Error> {
-        let CoefficientOfOptions {} = options;
-        let result = self.call(COEFFICIENT_OF.resolve(self)?, &[
+        let CoefficientOfOptions { budget } = options;
+        let result = typed_call(self, &COEFFICIENT_OF, &[
             Value::Expr(series),
             Value::Expr(power),
-        ])?;
+        ], budget, crate::CallResultKind::Expression)?;
         into_expression("coefficient_of", result)
     }
 
     fn limit(&self, expression: Expr, variable: Expr, options: LimitOptions) -> Result<Expr, Error> {
-        let LimitOptions { to, side } = options;
-        let result = self.call(LIMIT.resolve(self)?, &[
+        let LimitOptions { to, side, budget } = options;
+        let result = typed_call(self, &LIMIT, &[
             Value::Expr(expression),
             Value::Expr(variable),
             match to { Some(value) => Value::Expr(value), None => Value::Nothing },
             Value::Text(side.name().to_owned()),
-        ])?;
+        ], budget, crate::CallResultKind::Expression)?;
         into_expression("limit", result)
     }
 } }
@@ -461,49 +515,49 @@ impl Lazy<'_, '_> {
     ///
     /// Its facts are unknown until it runs: declarations cannot name a facts hook yet.
     pub fn derivative(&self, expression: Expr, variable: Expr, options: DerivativeOptions) -> Result<Expr, Error> {
-        let DerivativeOptions { order } = options;
+        let DerivativeOptions { order, budget } = options;
         lazy_call(self.ctx, &DERIVATIVE, vec![
             Value::Expr(expression),
             Value::Expr(variable),
             Value::Integer(order),
-        ])
+        ], budget)
     }
 
     /// Like [`CalculusOperations::jacobian`], but returns a pending value that is computed when observed.
     ///
     /// Its facts are unknown until it runs: declarations cannot name a facts hook yet.
     pub fn jacobian(&self, matrix: Expr, variables: &[Expr], options: JacobianOptions) -> Result<Expr, Error> {
-        let JacobianOptions {} = options;
+        let JacobianOptions { budget } = options;
         lazy_call(self.ctx, &JACOBIAN, vec![
             Value::Expr(matrix),
             Value::List(variables.iter().map(|item| Value::Expr(*item)).collect()),
-        ])
+        ], budget)
     }
 
     /// Like [`CalculusOperations::series_expansion`], but returns a pending value that is computed when observed.
     ///
     /// Its facts are unknown until it runs: declarations cannot name a facts hook yet.
     pub fn series_expansion(&self, expression: Expr, variable: Expr, options: SeriesExpansionOptions) -> Result<Expr, Error> {
-        let SeriesExpansionOptions { at, up_to, side } = options;
+        let SeriesExpansionOptions { at, up_to, side, budget } = options;
         lazy_call(self.ctx, &SERIES_EXPANSION, vec![
             Value::Expr(expression),
             Value::Expr(variable),
             match at { Some(value) => Value::Expr(value), None => Value::Nothing },
             match up_to { Some(value) => Value::Expr(value), None => Value::Nothing },
             Value::Text(side.name().to_owned()),
-        ])
+        ], budget)
     }
 
     /// Like [`CalculusOperations::limit`], but returns a pending value that is computed when observed.
     ///
     /// Its facts are unknown until it runs: declarations cannot name a facts hook yet.
     pub fn limit(&self, expression: Expr, variable: Expr, options: LimitOptions) -> Result<Expr, Error> {
-        let LimitOptions { to, side } = options;
+        let LimitOptions { to, side, budget } = options;
         lazy_call(self.ctx, &LIMIT, vec![
             Value::Expr(expression),
             Value::Expr(variable),
             match to { Some(value) => Value::Expr(value), None => Value::Nothing },
             Value::Text(side.name().to_owned()),
-        ])
+        ], budget)
     }
 }

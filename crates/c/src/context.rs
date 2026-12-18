@@ -234,8 +234,8 @@ pub(crate) fn session_call(
         context.cancelled.store(false, Ordering::SeqCst);
     }
     let status = finish(state, outcome);
-    if let Some(error) = &mut state.error {
-        error.resume = pending;
+    if let (Some(error), Some(pending)) = (&mut state.error, pending) {
+        error.resume = Some(pending);
     }
     status
 }

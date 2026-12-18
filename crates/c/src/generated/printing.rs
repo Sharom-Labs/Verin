@@ -41,6 +41,7 @@ pub struct verin_to_text_options {
     pub size: usize,
     /// The one-line form when absent, or a 2-D layout, LaTeX source, or code.
     pub form: i32,
+    pub budget: *const crate::CallBudget,
 }
 
 /// Fills `options` with the declared defaults.
@@ -53,6 +54,7 @@ pub unsafe extern "C" fn verin_to_text_options_init(options: *mut verin_to_text_
     let defaults = verin_to_text_options {
         size: size_of::<verin_to_text_options>(),
         form: 0,
+        budget: std::ptr::null(),
     };
     // SAFETY: `options` is null or writable, as the header's contract requires.
     unsafe { raw::clear(options, defaults) }
@@ -70,6 +72,9 @@ unsafe fn to_text_options(ctx: &Ctx<'_>, options: *const verin_to_text_options) 
     unsafe {
         let size = raw::options_size(options);
         if let Some(number) = raw::field::<_, i32>(options, size, offset_of!(verin_to_text_options, form)) { chosen.form = to_text_form(number, "form")?; }
+        if let Some(budget) = raw::field::<_, *const crate::CallBudget>(options, size, offset_of!(verin_to_text_options, budget)) {
+            chosen.budget = crate::CallBudget::read(budget)?;
+        }
     }
     Ok(chosen)
 }
@@ -113,6 +118,7 @@ pub unsafe extern "C" fn verin_to_text(
 pub struct verin_to_python_options {
     /// The struct's size, set by the init function.
     pub size: usize,
+    pub budget: *const crate::CallBudget,
 }
 
 /// Fills `options` with the declared defaults.
@@ -124,6 +130,7 @@ pub struct verin_to_python_options {
 pub unsafe extern "C" fn verin_to_python_options_init(options: *mut verin_to_python_options) {
     let defaults = verin_to_python_options {
         size: size_of::<verin_to_python_options>(),
+        budget: std::ptr::null(),
     };
     // SAFETY: `options` is null or writable, as the header's contract requires.
     unsafe { raw::clear(options, defaults) }
@@ -135,8 +142,16 @@ pub unsafe extern "C" fn verin_to_python_options_init(options: *mut verin_to_pyt
 ///
 /// `options` is null or an initialized `verin_to_python_options` of at least its `size` bytes.
 unsafe fn to_python_options(ctx: &Ctx<'_>, options: *const verin_to_python_options) -> Result<ToPythonOptions, Error> {
-    let _ = (ctx, options);
-    Ok(ToPythonOptions::default())
+    let mut chosen = ToPythonOptions::default();
+    let _ = ctx;
+    // SAFETY: fields are read only within the struct's `size`, as the header's contract requires.
+    unsafe {
+        let size = raw::options_size(options);
+        if let Some(budget) = raw::field::<_, *const crate::CallBudget>(options, size, offset_of!(verin_to_python_options, budget)) {
+            chosen.budget = crate::CallBudget::read(budget)?;
+        }
+    }
+    Ok(chosen)
 }
 
 /// Returns a self-contained Python script assigning the exact value to `result`, including the definitions of its symbols.

@@ -4,7 +4,7 @@
 
 use verin_kernel::{Ctx, Error, Expr, Integer, Value};
 
-use crate::{OperationCache, into_expression};
+use crate::{CallBudget, OperationCache, into_expression, typed_call};
 
 /// The operations this area declares, for `RegistryBuilder::finish`.
 pub(crate) const OPERATION_NAMES: &[&str] = &["exact", "float", "numeric", "enclosure"];
@@ -14,10 +14,10 @@ pub(crate) const CACHEABLE_OPERATIONS: &[&str] = &[];
 
 /// The declared parameter types of this area's operations, for bindings.
 pub(crate) const OPERATION_SIGNATURES: &[crate::OperationSignature] = &[
-    crate::OperationSignature { name: "exact", parameters: &[crate::ParameterType::Text], pending_class: crate::PendingClass::Expression },
-    crate::OperationSignature { name: "float", parameters: &[crate::ParameterType::Expression, crate::ParameterType::Optional(&crate::ParameterType::Integer), crate::ParameterType::Optional(&crate::ParameterType::Integer)], pending_class: crate::PendingClass::Expression },
-    crate::OperationSignature { name: "numeric", parameters: &[crate::ParameterType::Expression, crate::ParameterType::Optional(&crate::ParameterType::Integer), crate::ParameterType::Optional(&crate::ParameterType::Integer)], pending_class: crate::PendingClass::Expression },
-    crate::OperationSignature { name: "enclosure", parameters: &[crate::ParameterType::Expression], pending_class: crate::PendingClass::Expression },
+    crate::OperationSignature { name: "exact", parameters: &[crate::ParameterType::Text], pending_class: crate::PendingClass::Expression, result: crate::CallResultKind::Expression },
+    crate::OperationSignature { name: "float", parameters: &[crate::ParameterType::Expression, crate::ParameterType::Optional(&crate::ParameterType::Integer), crate::ParameterType::Optional(&crate::ParameterType::Integer)], pending_class: crate::PendingClass::Expression, result: crate::CallResultKind::Expression },
+    crate::OperationSignature { name: "numeric", parameters: &[crate::ParameterType::Expression, crate::ParameterType::Optional(&crate::ParameterType::Integer), crate::ParameterType::Optional(&crate::ParameterType::Integer)], pending_class: crate::PendingClass::Expression, result: crate::CallResultKind::Expression },
+    crate::OperationSignature { name: "enclosure", parameters: &[crate::ParameterType::Expression], pending_class: crate::PendingClass::Expression, result: crate::CallResultKind::Expression },
 ];
 
 static EXACT: OperationCache = OperationCache::new("exact");
@@ -30,11 +30,16 @@ static ENCLOSURE: OperationCache = OperationCache::new("enclosure");
 
 /// Options for `exact`.
 #[derive(Clone, Debug, PartialEq)]
-pub struct ExactOptions {}
+pub struct ExactOptions {
+    /// Time and memory caps for this call.
+    pub budget: CallBudget,
+}
 
 impl Default for ExactOptions {
     fn default() -> ExactOptions {
-        ExactOptions {}
+        ExactOptions {
+            budget: CallBudget::default(),
+        }
     }
 }
 
@@ -45,6 +50,8 @@ pub struct FloatOptions {
     pub digits: Option<Integer>,
     /// Significant binary bits; defaults to the precision in settings.
     pub bits: Option<Integer>,
+    /// Time and memory caps for this call.
+    pub budget: CallBudget,
 }
 
 impl Default for FloatOptions {
@@ -52,6 +59,7 @@ impl Default for FloatOptions {
         FloatOptions {
             digits: None,
             bits: None,
+            budget: CallBudget::default(),
         }
     }
 }
@@ -63,6 +71,8 @@ pub struct NumericOptions {
     pub digits: Option<Integer>,
     /// Significant binary bits; defaults to the precision in settings.
     pub bits: Option<Integer>,
+    /// Time and memory caps for this call.
+    pub budget: CallBudget,
 }
 
 impl Default for NumericOptions {
@@ -70,17 +80,23 @@ impl Default for NumericOptions {
         NumericOptions {
             digits: None,
             bits: None,
+            budget: CallBudget::default(),
         }
     }
 }
 
 /// Options for `enclosure`.
 #[derive(Clone, Debug, PartialEq)]
-pub struct EnclosureOptions {}
+pub struct EnclosureOptions {
+    /// Time and memory caps for this call.
+    pub budget: CallBudget,
+}
 
 impl Default for EnclosureOptions {
     fn default() -> EnclosureOptions {
-        EnclosureOptions {}
+        EnclosureOptions {
+            budget: CallBudget::default(),
+        }
     }
 }
 
@@ -121,34 +137,34 @@ pub trait NumericOperations {
 
 macro_rules! methods { () => {
     fn exact(&self, text: &str, options: ExactOptions) -> Result<Expr, Error> {
-        let ExactOptions {} = options;
-        let result = self.call(EXACT.resolve(self)?, &[Value::Text(text.to_owned())])?;
+        let ExactOptions { budget } = options;
+        let result = typed_call(self, &EXACT, &[Value::Text(text.to_owned())], budget, crate::CallResultKind::Expression)?;
         into_expression("exact", result)
     }
 
     fn float(&self, value: Expr, options: FloatOptions) -> Result<Expr, Error> {
-        let FloatOptions { digits, bits } = options;
-        let result = self.call(FLOAT.resolve(self)?, &[
+        let FloatOptions { digits, bits, budget } = options;
+        let result = typed_call(self, &FLOAT, &[
             Value::Expr(value),
             match digits { Some(value) => Value::Integer(value), None => Value::Nothing },
             match bits { Some(value) => Value::Integer(value), None => Value::Nothing },
-        ])?;
+        ], budget, crate::CallResultKind::Expression)?;
         into_expression("float", result)
     }
 
     fn numeric(&self, expression: Expr, options: NumericOptions) -> Result<Expr, Error> {
-        let NumericOptions { digits, bits } = options;
-        let result = self.call(NUMERIC.resolve(self)?, &[
+        let NumericOptions { digits, bits, budget } = options;
+        let result = typed_call(self, &NUMERIC, &[
             Value::Expr(expression),
             match digits { Some(value) => Value::Integer(value), None => Value::Nothing },
             match bits { Some(value) => Value::Integer(value), None => Value::Nothing },
-        ])?;
+        ], budget, crate::CallResultKind::Expression)?;
         into_expression("numeric", result)
     }
 
     fn enclosure(&self, approximation: Expr, options: EnclosureOptions) -> Result<Expr, Error> {
-        let EnclosureOptions {} = options;
-        let result = self.call(ENCLOSURE.resolve(self)?, &[Value::Expr(approximation)])?;
+        let EnclosureOptions { budget } = options;
+        let result = typed_call(self, &ENCLOSURE, &[Value::Expr(approximation)], budget, crate::CallResultKind::Expression)?;
         into_expression("enclosure", result)
     }
 } }

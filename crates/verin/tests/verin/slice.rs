@@ -11,6 +11,7 @@ fn code(ctx: &Ctx<'_>, e: Expr) -> Result<String, Error> {
         e,
         ToTextOptions {
             form: Some(ToTextForm::Code),
+            ..Default::default()
         },
     )
 }
@@ -122,6 +123,50 @@ fn a_limit_that_found_no_method_can_be_inspected() {
             ctx.describe(result, Default::default())?
                 .contains(&entry.hint)
         );
+        Ok(())
+    });
+}
+
+#[test]
+fn resource_exhaustion_preserves_typed_incomplete_results() {
+    with_ctx(|ctx| {
+        let x = symbol(ctx, "x")?;
+        let expression = ctx.power(x, integer(ctx, 2)?)?;
+        let budget = CallBudget {
+            time: Some(std::time::Duration::ZERO),
+            ..CallBudget::default()
+        };
+        let derivative = ctx.derivative(
+            expression,
+            x,
+            DerivativeOptions {
+                budget,
+                ..DerivativeOptions::default()
+            },
+        )?;
+        assert!(!ctx.is_complete(derivative, Default::default())?);
+        assert_eq!(
+            ctx.incomplete_parts(derivative, Default::default())?[0].reason,
+            "time_limit"
+        );
+        assert_eq!(
+            ctx.derivative(expression, x, Default::default())?,
+            ctx.multiply(integer(ctx, 2)?, x)?
+        );
+
+        let error = ctx
+            .free_symbols(expression, FreeSymbolsOptions { budget })
+            .unwrap_err();
+        let ErrorKind::Incomplete { expression, parts } = error.kind else {
+            panic!("expected an incomplete call, got {error:?}");
+        };
+        assert_eq!(ctx.incomplete_parts(expression, Default::default())?, parts);
+
+        let condition = ctx.equal_to(x, x, Default::default())?;
+        let truth = ctx.always(condition, AlwaysOptions { budget })?;
+        assert!(!truth.is_complete());
+        assert_eq!(truth.incomplete_parts(ctx)?[0].reason, "time_limit");
+        assert_eq!(ctx.always(condition, Default::default())?, Truth::True);
         Ok(())
     });
 }

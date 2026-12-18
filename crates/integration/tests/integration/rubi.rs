@@ -450,7 +450,14 @@ fn coverage_on_rubi_problems() {
                         },
                         depth,
                     ),
-                    None => ctx.integrate(e, x, IntegrateOptions { method }),
+                    None => ctx.integrate(
+                        e,
+                        x,
+                        IntegrateOptions {
+                            method,
+                            ..Default::default()
+                        },
+                    ),
                 }
                 .and_then(|value| ctx.force(value));
                 let elapsed = started.elapsed();

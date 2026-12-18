@@ -192,7 +192,7 @@ pub(crate) fn conjunction(ctx: &Ctx<'_>, parts: &[Expr]) -> Result<Option<Expr>,
             match decide(ctx, conjunct)? {
                 Truth::True => {}
                 Truth::False => return Ok(None),
-                Truth::Unknown => {
+                Truth::Unknown | Truth::UnknownWith(_) => {
                     if !kept.contains(&conjunct) {
                         kept.push(conjunct);
                     }

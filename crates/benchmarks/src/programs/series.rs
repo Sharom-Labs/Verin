@@ -20,6 +20,7 @@ fn options(ctx: &Ctx<'_>, up_to: &str) -> Result<SeriesExpansionOptions, Error> 
         at: None,
         up_to: Some(parse(ctx, up_to)?),
         side: SeriesExpansionSide::Both,
+        ..Default::default()
     })
 }
 

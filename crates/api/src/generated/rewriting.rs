@@ -4,7 +4,7 @@
 
 use verin_kernel::{Ctx, Error, Expr, Integer, Value};
 
-use crate::{IncompletePart, Lazy, OperationCache, into_bool, into_expression, into_integer, into_list, into_text, lazy_call};
+use crate::{CallBudget, IncompletePart, Lazy, OperationCache, into_bool, into_expression, into_integer, into_list, into_text, lazy_call, typed_call};
 
 /// The operations this area declares, for `RegistryBuilder::finish`.
 pub(crate) const OPERATION_NAMES: &[&str] = &["hold", "pattern_variable", "pattern_variables", "rule", "as_equation", "replace_matching", "free_symbols", "is_complete", "incomplete_parts", "describe", "operation_count", "substitute", "substitute_exact", "lift_repeated"];
@@ -14,20 +14,20 @@ pub(crate) const CACHEABLE_OPERATIONS: &[&str] = &[];
 
 /// The declared parameter types of this area's operations, for bindings.
 pub(crate) const OPERATION_SIGNATURES: &[crate::OperationSignature] = &[
-    crate::OperationSignature { name: "hold", parameters: &[crate::ParameterType::Expression], pending_class: crate::PendingClass::Expression },
-    crate::OperationSignature { name: "pattern_variable", parameters: &[crate::ParameterType::Text, crate::ParameterType::Optional(&crate::ParameterType::Expression), crate::ParameterType::Optional(&crate::ParameterType::Expression), crate::ParameterType::Optional(&crate::ParameterType::Expression)], pending_class: crate::PendingClass::Expression },
-    crate::OperationSignature { name: "pattern_variables", parameters: &[crate::ParameterType::Text, crate::ParameterType::Optional(&crate::ParameterType::Expression), crate::ParameterType::Optional(&crate::ParameterType::Expression), crate::ParameterType::Optional(&crate::ParameterType::Expression)], pending_class: crate::PendingClass::Expression },
-    crate::OperationSignature { name: "rule", parameters: &[crate::ParameterType::Expression, crate::ParameterType::Expression, crate::ParameterType::Optional(&crate::ParameterType::Condition)], pending_class: crate::PendingClass::Expression },
-    crate::OperationSignature { name: "as_equation", parameters: &[crate::ParameterType::Expression], pending_class: crate::PendingClass::Expression },
-    crate::OperationSignature { name: "replace_matching", parameters: &[crate::ParameterType::Expression, crate::ParameterType::List(&crate::ParameterType::Expression), crate::ParameterType::Optional(&crate::ParameterType::Expression), crate::ParameterType::Optional(&crate::ParameterType::Condition)], pending_class: crate::PendingClass::Expression },
-    crate::OperationSignature { name: "free_symbols", parameters: &[crate::ParameterType::Expression], pending_class: crate::PendingClass::Expression },
-    crate::OperationSignature { name: "is_complete", parameters: &[crate::ParameterType::Expression], pending_class: crate::PendingClass::Expression },
-    crate::OperationSignature { name: "incomplete_parts", parameters: &[crate::ParameterType::Expression], pending_class: crate::PendingClass::Expression },
-    crate::OperationSignature { name: "describe", parameters: &[crate::ParameterType::Expression], pending_class: crate::PendingClass::Expression },
-    crate::OperationSignature { name: "operation_count", parameters: &[crate::ParameterType::Expression, crate::ParameterType::Bool], pending_class: crate::PendingClass::Expression },
-    crate::OperationSignature { name: "substitute", parameters: &[crate::ParameterType::Expression, crate::ParameterType::Mapping(&crate::ParameterType::Expression, &crate::ParameterType::Expression)], pending_class: crate::PendingClass::Expression },
-    crate::OperationSignature { name: "substitute_exact", parameters: &[crate::ParameterType::Expression, crate::ParameterType::Mapping(&crate::ParameterType::Expression, &crate::ParameterType::Expression)], pending_class: crate::PendingClass::Expression },
-    crate::OperationSignature { name: "lift_repeated", parameters: &[crate::ParameterType::Expression], pending_class: crate::PendingClass::Expression },
+    crate::OperationSignature { name: "hold", parameters: &[crate::ParameterType::Expression], pending_class: crate::PendingClass::Expression, result: crate::CallResultKind::Expression },
+    crate::OperationSignature { name: "pattern_variable", parameters: &[crate::ParameterType::Text, crate::ParameterType::Optional(&crate::ParameterType::Expression), crate::ParameterType::Optional(&crate::ParameterType::Expression), crate::ParameterType::Optional(&crate::ParameterType::Expression)], pending_class: crate::PendingClass::Expression, result: crate::CallResultKind::Expression },
+    crate::OperationSignature { name: "pattern_variables", parameters: &[crate::ParameterType::Text, crate::ParameterType::Optional(&crate::ParameterType::Expression), crate::ParameterType::Optional(&crate::ParameterType::Expression), crate::ParameterType::Optional(&crate::ParameterType::Expression)], pending_class: crate::PendingClass::Expression, result: crate::CallResultKind::Other },
+    crate::OperationSignature { name: "rule", parameters: &[crate::ParameterType::Expression, crate::ParameterType::Expression, crate::ParameterType::Optional(&crate::ParameterType::Condition)], pending_class: crate::PendingClass::Expression, result: crate::CallResultKind::Expression },
+    crate::OperationSignature { name: "as_equation", parameters: &[crate::ParameterType::Expression], pending_class: crate::PendingClass::Expression, result: crate::CallResultKind::Expression },
+    crate::OperationSignature { name: "replace_matching", parameters: &[crate::ParameterType::Expression, crate::ParameterType::List(&crate::ParameterType::Expression), crate::ParameterType::Optional(&crate::ParameterType::Expression), crate::ParameterType::Optional(&crate::ParameterType::Condition)], pending_class: crate::PendingClass::Expression, result: crate::CallResultKind::Expression },
+    crate::OperationSignature { name: "free_symbols", parameters: &[crate::ParameterType::Expression], pending_class: crate::PendingClass::Expression, result: crate::CallResultKind::Other },
+    crate::OperationSignature { name: "is_complete", parameters: &[crate::ParameterType::Expression], pending_class: crate::PendingClass::Expression, result: crate::CallResultKind::Other },
+    crate::OperationSignature { name: "incomplete_parts", parameters: &[crate::ParameterType::Expression], pending_class: crate::PendingClass::Expression, result: crate::CallResultKind::Other },
+    crate::OperationSignature { name: "describe", parameters: &[crate::ParameterType::Expression], pending_class: crate::PendingClass::Expression, result: crate::CallResultKind::Other },
+    crate::OperationSignature { name: "operation_count", parameters: &[crate::ParameterType::Expression, crate::ParameterType::Bool], pending_class: crate::PendingClass::Expression, result: crate::CallResultKind::Other },
+    crate::OperationSignature { name: "substitute", parameters: &[crate::ParameterType::Expression, crate::ParameterType::Mapping(&crate::ParameterType::Expression, &crate::ParameterType::Expression)], pending_class: crate::PendingClass::Expression, result: crate::CallResultKind::Expression },
+    crate::OperationSignature { name: "substitute_exact", parameters: &[crate::ParameterType::Expression, crate::ParameterType::Mapping(&crate::ParameterType::Expression, &crate::ParameterType::Expression)], pending_class: crate::PendingClass::Expression, result: crate::CallResultKind::Expression },
+    crate::OperationSignature { name: "lift_repeated", parameters: &[crate::ParameterType::Expression], pending_class: crate::PendingClass::Expression, result: crate::CallResultKind::Other },
 ];
 
 static HOLD: OperationCache = OperationCache::new("hold");
@@ -60,11 +60,16 @@ static LIFT_REPEATED: OperationCache = OperationCache::new("lift_repeated");
 
 /// Options for `hold`.
 #[derive(Clone, Debug, PartialEq)]
-pub struct HoldOptions {}
+pub struct HoldOptions {
+    /// Time and memory caps for this call.
+    pub budget: CallBudget,
+}
 
 impl Default for HoldOptions {
     fn default() -> HoldOptions {
-        HoldOptions {}
+        HoldOptions {
+            budget: CallBudget::default(),
+        }
     }
 }
 
@@ -77,6 +82,8 @@ pub struct PatternVariableOptions {
     pub matches: Option<Expr>,
     /// The value taken when the piece is absent, as in Rubi's `a_.`.
     pub default: Option<Expr>,
+    /// Time and memory caps for this call.
+    pub budget: CallBudget,
 }
 
 impl Default for PatternVariableOptions {
@@ -85,6 +92,7 @@ impl Default for PatternVariableOptions {
             domain: None,
             matches: None,
             default: None,
+            budget: CallBudget::default(),
         }
     }
 }
@@ -98,6 +106,8 @@ pub struct PatternVariablesOptions {
     pub matches: Option<Expr>,
     /// The value taken when the piece is absent, as in Rubi's `a_.`.
     pub default: Option<Expr>,
+    /// Time and memory caps for this call.
+    pub budget: CallBudget,
 }
 
 impl Default for PatternVariablesOptions {
@@ -106,6 +116,7 @@ impl Default for PatternVariablesOptions {
             domain: None,
             matches: None,
             default: None,
+            budget: CallBudget::default(),
         }
     }
 }
@@ -115,23 +126,31 @@ impl Default for PatternVariablesOptions {
 pub struct RuleOptions {
     /// The rule fires only where this is proved.
     pub r#where: Option<Expr>,
+    /// Time and memory caps for this call.
+    pub budget: CallBudget,
 }
 
 impl Default for RuleOptions {
     fn default() -> RuleOptions {
         RuleOptions {
             r#where: None,
+            budget: CallBudget::default(),
         }
     }
 }
 
 /// Options for `as_equation`.
 #[derive(Clone, Debug, PartialEq)]
-pub struct AsEquationOptions {}
+pub struct AsEquationOptions {
+    /// Time and memory caps for this call.
+    pub budget: CallBudget,
+}
 
 impl Default for AsEquationOptions {
     fn default() -> AsEquationOptions {
-        AsEquationOptions {}
+        AsEquationOptions {
+            budget: CallBudget::default(),
+        }
     }
 }
 
@@ -142,6 +161,8 @@ pub struct ReplaceMatchingOptions {
     pub becomes: Option<Expr>,
     /// With `becomes`: replace only where this is proved.
     pub r#where: Option<Expr>,
+    /// Time and memory caps for this call.
+    pub budget: CallBudget,
 }
 
 impl Default for ReplaceMatchingOptions {
@@ -149,47 +170,68 @@ impl Default for ReplaceMatchingOptions {
         ReplaceMatchingOptions {
             becomes: None,
             r#where: None,
+            budget: CallBudget::default(),
         }
     }
 }
 
 /// Options for `free_symbols`.
 #[derive(Clone, Debug, PartialEq)]
-pub struct FreeSymbolsOptions {}
+pub struct FreeSymbolsOptions {
+    /// Time and memory caps for this call.
+    pub budget: CallBudget,
+}
 
 impl Default for FreeSymbolsOptions {
     fn default() -> FreeSymbolsOptions {
-        FreeSymbolsOptions {}
+        FreeSymbolsOptions {
+            budget: CallBudget::default(),
+        }
     }
 }
 
 /// Options for `is_complete`.
 #[derive(Clone, Debug, PartialEq)]
-pub struct IsCompleteOptions {}
+pub struct IsCompleteOptions {
+    /// Time and memory caps for this call.
+    pub budget: CallBudget,
+}
 
 impl Default for IsCompleteOptions {
     fn default() -> IsCompleteOptions {
-        IsCompleteOptions {}
+        IsCompleteOptions {
+            budget: CallBudget::default(),
+        }
     }
 }
 
 /// Options for `incomplete_parts`.
 #[derive(Clone, Debug, PartialEq)]
-pub struct IncompletePartsOptions {}
+pub struct IncompletePartsOptions {
+    /// Time and memory caps for this call.
+    pub budget: CallBudget,
+}
 
 impl Default for IncompletePartsOptions {
     fn default() -> IncompletePartsOptions {
-        IncompletePartsOptions {}
+        IncompletePartsOptions {
+            budget: CallBudget::default(),
+        }
     }
 }
 
 /// Options for `describe`.
 #[derive(Clone, Debug, PartialEq)]
-pub struct DescribeOptions {}
+pub struct DescribeOptions {
+    /// Time and memory caps for this call.
+    pub budget: CallBudget,
+}
 
 impl Default for DescribeOptions {
     fn default() -> DescribeOptions {
-        DescribeOptions {}
+        DescribeOptions {
+            budget: CallBudget::default(),
+        }
     }
 }
 
@@ -198,43 +240,61 @@ impl Default for DescribeOptions {
 pub struct OperationCountOptions {
     /// Count each distinct subexpression once instead of every occurrence.
     pub unique: bool,
+    /// Time and memory caps for this call.
+    pub budget: CallBudget,
 }
 
 impl Default for OperationCountOptions {
     fn default() -> OperationCountOptions {
         OperationCountOptions {
             unique: false,
+            budget: CallBudget::default(),
         }
     }
 }
 
 /// Options for `substitute`.
 #[derive(Clone, Debug, PartialEq)]
-pub struct SubstituteOptions {}
+pub struct SubstituteOptions {
+    /// Time and memory caps for this call.
+    pub budget: CallBudget,
+}
 
 impl Default for SubstituteOptions {
     fn default() -> SubstituteOptions {
-        SubstituteOptions {}
+        SubstituteOptions {
+            budget: CallBudget::default(),
+        }
     }
 }
 
 /// Options for `substitute_exact`.
 #[derive(Clone, Debug, PartialEq)]
-pub struct SubstituteExactOptions {}
+pub struct SubstituteExactOptions {
+    /// Time and memory caps for this call.
+    pub budget: CallBudget,
+}
 
 impl Default for SubstituteExactOptions {
     fn default() -> SubstituteExactOptions {
-        SubstituteExactOptions {}
+        SubstituteExactOptions {
+            budget: CallBudget::default(),
+        }
     }
 }
 
 /// Options for `lift_repeated`.
 #[derive(Clone, Debug, PartialEq)]
-pub struct LiftRepeatedOptions {}
+pub struct LiftRepeatedOptions {
+    /// Time and memory caps for this call.
+    pub budget: CallBudget,
+}
 
 impl Default for LiftRepeatedOptions {
     fn default() -> LiftRepeatedOptions {
-        LiftRepeatedOptions {}
+        LiftRepeatedOptions {
+            budget: CallBudget::default(),
+        }
     }
 }
 
@@ -359,114 +419,114 @@ pub trait RewritingOperations {
 
 macro_rules! methods { () => {
     fn hold(&self, expression: Expr, options: HoldOptions) -> Result<Expr, Error> {
-        let HoldOptions {} = options;
-        let result = self.call(HOLD.resolve(self)?, &[Value::Expr(expression)])?;
+        let HoldOptions { budget } = options;
+        let result = typed_call(self, &HOLD, &[Value::Expr(expression)], budget, crate::CallResultKind::Expression)?;
         into_expression("hold", result)
     }
 
     fn pattern_variable(&self, name: &str, options: PatternVariableOptions) -> Result<Expr, Error> {
-        let PatternVariableOptions { domain, matches, default } = options;
-        let result = self.call(PATTERN_VARIABLE.resolve(self)?, &[
+        let PatternVariableOptions { domain, matches, default, budget } = options;
+        let result = typed_call(self, &PATTERN_VARIABLE, &[
             Value::Text(name.to_owned()),
             match domain { Some(value) => Value::Expr(value), None => Value::Nothing },
             match matches { Some(value) => Value::Expr(value), None => Value::Nothing },
             match default { Some(value) => Value::Expr(value), None => Value::Nothing },
-        ])?;
+        ], budget, crate::CallResultKind::Expression)?;
         into_expression("pattern_variable", result)
     }
 
     fn pattern_variables(&self, names: &str, options: PatternVariablesOptions) -> Result<Vec<Expr>, Error> {
-        let PatternVariablesOptions { domain, matches, default } = options;
-        let result = self.call(PATTERN_VARIABLES.resolve(self)?, &[
+        let PatternVariablesOptions { domain, matches, default, budget } = options;
+        let result = typed_call(self, &PATTERN_VARIABLES, &[
             Value::Text(names.to_owned()),
             match domain { Some(value) => Value::Expr(value), None => Value::Nothing },
             match matches { Some(value) => Value::Expr(value), None => Value::Nothing },
             match default { Some(value) => Value::Expr(value), None => Value::Nothing },
-        ])?;
+        ], budget, crate::CallResultKind::Other)?;
         into_list("pattern_variables", result)?.into_iter().map(|item| into_expression("pattern_variables", item)).collect()
     }
 
     fn rule(&self, pattern: Expr, becomes: Expr, options: RuleOptions) -> Result<Expr, Error> {
-        let RuleOptions { r#where } = options;
-        let result = self.call(RULE.resolve(self)?, &[
+        let RuleOptions { r#where, budget } = options;
+        let result = typed_call(self, &RULE, &[
             Value::Expr(pattern),
             Value::Expr(becomes),
             match r#where { Some(value) => Value::Expr(value), None => Value::Nothing },
-        ])?;
+        ], budget, crate::CallResultKind::Expression)?;
         into_expression("rule", result)
     }
 
     fn as_equation(&self, rule: Expr, options: AsEquationOptions) -> Result<Expr, Error> {
-        let AsEquationOptions {} = options;
-        let result = self.call(AS_EQUATION.resolve(self)?, &[Value::Expr(rule)])?;
+        let AsEquationOptions { budget } = options;
+        let result = typed_call(self, &AS_EQUATION, &[Value::Expr(rule)], budget, crate::CallResultKind::Expression)?;
         into_expression("as_equation", result)
     }
 
     fn replace_matching(&self, expression: Expr, pattern: &[Expr], options: ReplaceMatchingOptions) -> Result<Expr, Error> {
-        let ReplaceMatchingOptions { becomes, r#where } = options;
-        let result = self.call(REPLACE_MATCHING.resolve(self)?, &[
+        let ReplaceMatchingOptions { becomes, r#where, budget } = options;
+        let result = typed_call(self, &REPLACE_MATCHING, &[
             Value::Expr(expression),
             Value::List(pattern.iter().map(|item| Value::Expr(*item)).collect()),
             match becomes { Some(value) => Value::Expr(value), None => Value::Nothing },
             match r#where { Some(value) => Value::Expr(value), None => Value::Nothing },
-        ])?;
+        ], budget, crate::CallResultKind::Expression)?;
         into_expression("replace_matching", result)
     }
 
     fn free_symbols(&self, expression: Expr, options: FreeSymbolsOptions) -> Result<Vec<Expr>, Error> {
-        let FreeSymbolsOptions {} = options;
-        let result = self.call(FREE_SYMBOLS.resolve(self)?, &[Value::Expr(expression)])?;
+        let FreeSymbolsOptions { budget } = options;
+        let result = typed_call(self, &FREE_SYMBOLS, &[Value::Expr(expression)], budget, crate::CallResultKind::Other)?;
         into_list("free_symbols", result)?.into_iter().map(|item| into_expression("free_symbols", item)).collect()
     }
 
     fn is_complete(&self, expression: Expr, options: IsCompleteOptions) -> Result<bool, Error> {
-        let IsCompleteOptions {} = options;
-        let result = self.call(IS_COMPLETE.resolve(self)?, &[Value::Expr(expression)])?;
+        let IsCompleteOptions { budget } = options;
+        let result = typed_call(self, &IS_COMPLETE, &[Value::Expr(expression)], budget, crate::CallResultKind::Other)?;
         into_bool("is_complete", result)
     }
 
     fn incomplete_parts(&self, expression: Expr, options: IncompletePartsOptions) -> Result<Vec<IncompletePart>, Error> {
-        let IncompletePartsOptions {} = options;
-        let result = self.call(INCOMPLETE_PARTS.resolve(self)?, &[Value::Expr(expression)])?;
+        let IncompletePartsOptions { budget } = options;
+        let result = typed_call(self, &INCOMPLETE_PARTS, &[Value::Expr(expression)], budget, crate::CallResultKind::Other)?;
         into_list("incomplete_parts", result)?.into_iter().map(|item| IncompletePart::from_value("incomplete_parts", item)).collect()
     }
 
     fn describe(&self, expression: Expr, options: DescribeOptions) -> Result<String, Error> {
-        let DescribeOptions {} = options;
-        let result = self.call(DESCRIBE.resolve(self)?, &[Value::Expr(expression)])?;
+        let DescribeOptions { budget } = options;
+        let result = typed_call(self, &DESCRIBE, &[Value::Expr(expression)], budget, crate::CallResultKind::Other)?;
         into_text("describe", result)
     }
 
     fn operation_count(&self, expression: Expr, options: OperationCountOptions) -> Result<Integer, Error> {
-        let OperationCountOptions { unique } = options;
-        let result = self.call(OPERATION_COUNT.resolve(self)?, &[
+        let OperationCountOptions { unique, budget } = options;
+        let result = typed_call(self, &OPERATION_COUNT, &[
             Value::Expr(expression),
             Value::Bool(unique),
-        ])?;
+        ], budget, crate::CallResultKind::Other)?;
         into_integer("operation_count", result)
     }
 
     fn substitute(&self, expression: Expr, replacements: &[(Expr, Expr)], options: SubstituteOptions) -> Result<Expr, Error> {
-        let SubstituteOptions {} = options;
-        let result = self.call(SUBSTITUTE.resolve(self)?, &[
+        let SubstituteOptions { budget } = options;
+        let result = typed_call(self, &SUBSTITUTE, &[
             Value::Expr(expression),
             Value::List(replacements.iter().map(|(key, value)| Value::List(vec![Value::Expr(*key), Value::Expr(*value)])).collect()),
-        ])?;
+        ], budget, crate::CallResultKind::Expression)?;
         into_expression("substitute", result)
     }
 
     fn substitute_exact(&self, expression: Expr, replacements: &[(Expr, Expr)], options: SubstituteExactOptions) -> Result<Expr, Error> {
-        let SubstituteExactOptions {} = options;
-        let result = self.call(SUBSTITUTE_EXACT.resolve(self)?, &[
+        let SubstituteExactOptions { budget } = options;
+        let result = typed_call(self, &SUBSTITUTE_EXACT, &[
             Value::Expr(expression),
             Value::List(replacements.iter().map(|(key, value)| Value::List(vec![Value::Expr(*key), Value::Expr(*value)])).collect()),
-        ])?;
+        ], budget, crate::CallResultKind::Expression)?;
         into_expression("substitute_exact", result)
     }
 
     fn lift_repeated(&self, expression: Expr, options: LiftRepeatedOptions) -> Result<Vec<Expr>, Error> {
-        let LiftRepeatedOptions {} = options;
-        let result = self.call(LIFT_REPEATED.resolve(self)?, &[Value::Expr(expression)])?;
+        let LiftRepeatedOptions { budget } = options;
+        let result = typed_call(self, &LIFT_REPEATED, &[Value::Expr(expression)], budget, crate::CallResultKind::Other)?;
         into_list("lift_repeated", result)?.into_iter().map(|item| into_expression("lift_repeated", item)).collect()
     }
 } }
@@ -479,34 +539,34 @@ impl Lazy<'_, '_> {
     ///
     /// Its facts are unknown until it runs: declarations cannot name a facts hook yet.
     pub fn replace_matching(&self, expression: Expr, pattern: &[Expr], options: ReplaceMatchingOptions) -> Result<Expr, Error> {
-        let ReplaceMatchingOptions { becomes, r#where } = options;
+        let ReplaceMatchingOptions { becomes, r#where, budget } = options;
         lazy_call(self.ctx, &REPLACE_MATCHING, vec![
             Value::Expr(expression),
             Value::List(pattern.iter().map(|item| Value::Expr(*item)).collect()),
             match becomes { Some(value) => Value::Expr(value), None => Value::Nothing },
             match r#where { Some(value) => Value::Expr(value), None => Value::Nothing },
-        ])
+        ], budget)
     }
 
     /// Like [`RewritingOperations::substitute`], but returns a pending value that is computed when observed.
     ///
     /// Its facts are unknown until it runs: declarations cannot name a facts hook yet.
     pub fn substitute(&self, expression: Expr, replacements: &[(Expr, Expr)], options: SubstituteOptions) -> Result<Expr, Error> {
-        let SubstituteOptions {} = options;
+        let SubstituteOptions { budget } = options;
         lazy_call(self.ctx, &SUBSTITUTE, vec![
             Value::Expr(expression),
             Value::List(replacements.iter().map(|(key, value)| Value::List(vec![Value::Expr(*key), Value::Expr(*value)])).collect()),
-        ])
+        ], budget)
     }
 
     /// Like [`RewritingOperations::substitute_exact`], but returns a pending value that is computed when observed.
     ///
     /// Its facts are unknown until it runs: declarations cannot name a facts hook yet.
     pub fn substitute_exact(&self, expression: Expr, replacements: &[(Expr, Expr)], options: SubstituteExactOptions) -> Result<Expr, Error> {
-        let SubstituteExactOptions {} = options;
+        let SubstituteExactOptions { budget } = options;
         lazy_call(self.ctx, &SUBSTITUTE_EXACT, vec![
             Value::Expr(expression),
             Value::List(replacements.iter().map(|(key, value)| Value::List(vec![Value::Expr(*key), Value::Expr(*value)])).collect()),
-        ])
+        ], budget)
     }
 }

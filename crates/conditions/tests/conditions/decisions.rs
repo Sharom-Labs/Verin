@@ -49,9 +49,14 @@ fn refinement_is_local_even_when_an_older_fact_would_enable_a_rewrite() {
         let earlier = relation(ctx, F::Less, y, int(ctx, 0));
         let constrained = assume(ctx, ctx.add(x, root)?, earlier)?;
         let later = relation(ctx, F::Equal, x, int(ctx, 3));
-        let pending = ctx
-            .lazy()
-            .assume(constrained, later, AssumeOptions { refine: true })?;
+        let pending = ctx.lazy().assume(
+            constrained,
+            later,
+            AssumeOptions {
+                refine: true,
+                ..Default::default()
+            },
+        )?;
         let (value, guards) = parts(ctx, ctx.force(pending)?);
         assert_eq!(value, ctx.add(int(ctx, 3), root)?);
         assert!(guards.contains(&earlier) && guards.contains(&later));
@@ -128,7 +133,14 @@ fn assumptions_never_change_an_unrelated_target() {
                 for k in -3..=3 {
                     let c = relation(ctx, F::Equal, x, int(ctx, k));
                     let value = ctx.add(x, root)?;
-                    let restricted = ctx.assume(value, c, AssumeOptions { refine: true })?;
+                    let restricted = ctx.assume(
+                        value,
+                        c,
+                        AssumeOptions {
+                            refine: true,
+                            ..Default::default()
+                        },
+                    )?;
                     assert_eq!(
                         parts(ctx, restricted),
                         (ctx.add(int(ctx, k), root)?, vec![c])

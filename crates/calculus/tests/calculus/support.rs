@@ -37,6 +37,7 @@ pub fn derivative_of(ctx: &Ctx<'_>, e: Expr, variable: &str, order: i64) -> Resu
     let variable = parse(ctx, variable);
     let options = DerivativeOptions {
         order: Integer::from_i64(order),
+        ..Default::default()
     };
     ctx.force(ctx.derivative(e, variable, options)?)
 }

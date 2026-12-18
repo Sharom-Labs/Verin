@@ -69,6 +69,24 @@ fn errors_carry_their_category_kind_and_message() {
     }
 }
 
+fn assert_incomplete(session: &Session, result: u64, reason: &str) {
+    unsafe {
+        let mut description = std::ptr::null_mut();
+        assert_eq!(
+            verin_describe(
+                session.ctx,
+                result,
+                std::ptr::null(),
+                &mut description,
+                std::ptr::null_mut()
+            ),
+            OK
+        );
+        assert!(borrowed(description).contains(reason));
+        verin_text_free(description);
+    }
+}
+
 #[test]
 fn a_tiny_time_limit_is_reached_and_removing_it_works_again() {
     let session = Session::new();
@@ -77,10 +95,9 @@ fn a_tiny_time_limit_is_reached_and_removing_it_works_again() {
         assert_eq!(verin_context_set_time_limit(session.ctx, 1e-9), OK);
         let mut result = 0;
         let status = verin_expand(session.ctx, x, std::ptr::null(), &mut result);
-        assert_eq!(status, LIMIT_REACHED, "{}", session.message());
-        assert_eq!(session.kind(), 301);
-        assert_eq!(result, 0);
+        assert_eq!(status, OK, "{}", session.message());
         assert_eq!(verin_context_set_time_limit(session.ctx, 0.0), OK);
+        assert_incomplete(&session, result, "time_limit");
         assert_eq!(
             verin_expand(session.ctx, x, std::ptr::null(), &mut result),
             OK
@@ -98,16 +115,16 @@ fn the_engine_memory_limit_is_checked() {
         assert_eq!(verin_context_set_memory_limit_engine(session.ctx, 1), OK);
         let mut result = 0;
         let status = verin_expand(session.ctx, x, std::ptr::null(), &mut result);
-        assert_eq!(status, LIMIT_REACHED);
-        assert_eq!(session.kind(), 302);
+        assert_eq!(status, OK);
         assert_eq!(verin_context_set_memory_limit_engine(session.ctx, 0), OK);
+        assert_incomplete(&session, result, "memory_limit");
         assert_eq!(verin_context_set_memory_limit(session.ctx, 0), OK);
     }
 }
 
 #[cfg(any(target_os = "linux", target_os = "macos"))]
 #[test]
-fn a_workspace_call_returns_the_process_memory_limit_as_an_error() {
+fn a_workspace_call_reports_the_process_memory_limit_on_its_result() {
     let session = Session::new();
     let x = session.symbol("x");
     let mut result = 0;
@@ -115,11 +132,10 @@ fn a_workspace_call_returns_the_process_memory_limit_as_an_error() {
         assert_eq!(verin_context_set_memory_limit(session.ctx, 1), OK);
         assert_eq!(
             verin_expand(session.ctx, x, std::ptr::null(), &mut result),
-            LIMIT_REACHED
+            OK
         );
-        assert_eq!(session.kind(), 302);
-        assert!(session.message().contains("process uses"));
         assert_eq!(verin_context_set_memory_limit(session.ctx, 0), OK);
+        assert_incomplete(&session, result, "memory_limit");
         assert_eq!(
             verin_expand(session.ctx, x, std::ptr::null(), &mut result),
             OK

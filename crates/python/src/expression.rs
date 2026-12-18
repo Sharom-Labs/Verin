@@ -121,7 +121,13 @@ impl Expression {
     fn text(&self, py: Python<'_>, form: Option<ToTextForm>) -> PyResult<String> {
         let e = self.handle;
         engine::run(py, &self.workspace, move |ctx| {
-            ctx.to_text(e, ToTextOptions { form })
+            ctx.to_text(
+                e,
+                ToTextOptions {
+                    form,
+                    ..Default::default()
+                },
+            )
         })
     }
 }

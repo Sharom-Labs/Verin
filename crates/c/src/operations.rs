@@ -83,6 +83,7 @@ pub fn call(
     ctx: &verin::Resumable<'_, '_>,
     name: &str,
     arguments: &[&Value],
+    budget: verin::CallBudget,
 ) -> Result<Value, Error> {
     let (Some(info), Some(signature)) = (by_name(name), verin::operation_signature(name)) else {
         let values: Vec<Value> = arguments.iter().map(|value| (*value).clone()).collect();
@@ -114,7 +115,15 @@ pub fn call(
         values.push(value);
     }
     match ctx.operation(name) {
-        Some(operation) => ctx.call(operation, &values),
+        Some(operation) => {
+            let result = verin::run_operation(ctx, operation, &values, budget)?;
+            let kind = if signature.result == verin::CallResultKind::Expression {
+                verin::CallResultKind::Expression
+            } else {
+                verin::CallResultKind::Other
+            };
+            result.into_typed(ctx, kind)
+        }
         None => ctx.call_named(name, &values),
     }
 }

@@ -13,7 +13,8 @@ fn versions_and_status_names() {
         "MathematicalError"
     );
     assert_eq!(borrowed(verin_status_name(INTERNAL_ERROR)), "InternalError");
-    assert!(verin_status_name(7).is_null());
+    assert_eq!(borrowed(verin_status_name(INCOMPLETE)), "Incomplete");
+    assert!(verin_status_name(8).is_null());
 }
 
 #[test]

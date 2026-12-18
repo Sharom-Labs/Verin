@@ -87,6 +87,7 @@ pub fn code(ctx: &Ctx<'_>, e: Expr) -> String {
         e,
         ToTextOptions {
             form: Some(ToTextForm::Code),
+            ..Default::default()
         },
     )
     .unwrap()
@@ -97,6 +98,7 @@ pub fn latex(ctx: &Ctx<'_>, e: Expr) -> String {
         e,
         ToTextOptions {
             form: Some(ToTextForm::Latex),
+            ..Default::default()
         },
     )
     .unwrap()

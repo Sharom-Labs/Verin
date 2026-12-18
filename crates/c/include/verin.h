@@ -65,6 +65,7 @@ typedef int32_t verin_status;
 #define VERIN_EVIDENCE_ERROR 4     /* the answer can't be vouched for as asked */
 #define VERIN_USAGE_ERROR 5        /* a mistake in how something was called */
 #define VERIN_INTERNAL_ERROR 6     /* a bug in Verin */
+#define VERIN_INCOMPLETE 7         /* use the error information to inspect the unevaluated call */
 
 /* The status's name ("UsageError"), or NULL: a static string. */
 const char* verin_status_name(verin_status status);
@@ -90,6 +91,7 @@ const char* verin_status_name(verin_status status);
 #define VERIN_ERROR_INVALID_ARGUMENT 506
 #define VERIN_ERROR_UNKNOWN_NAME 507
 #define VERIN_ERROR_INTERNAL_ERROR 600
+#define VERIN_ERROR_INCOMPLETE 701
 #define VERIN_ERROR_CLAIM_REFUTED 601
 
 /* A failed call's error, owned by its context. Every accessor accepts NULL;
@@ -277,6 +279,16 @@ void verin_bytes_free(uint8_t* bytes);
  * contexts, values, text, bytes): 0 once everything is freed. */
 uint64_t verin_live_objects(void);
 
+/* Per-call caps. Include the corresponding flag to set a cap, including 0.
+ * A missing cap inherits the enclosing context limit. */
+#define VERIN_BUDGET_TIME 1u
+#define VERIN_BUDGET_MEMORY 2u
+typedef struct verin_call_budget {
+    uint32_t flags;
+    uint64_t time_nanoseconds;
+    uint64_t memory_bytes;
+} verin_call_budget;
+
 /* ---- Every operation, by name ----------------------------------------- */
 
 /* Calls the declared operation `name` with `count` arguments in declaration
@@ -287,6 +299,11 @@ uint64_t verin_live_objects(void);
 verin_status verin_operation_call(verin_context* ctx, const char* name, size_t name_length,
                                   const verin_value* const* arguments, size_t count,
                                   verin_value** result);
+
+/* As above, with explicit per-call resource caps. NULL inherits the context's limits. */
+verin_status verin_operation_call_budgeted(verin_context* ctx, const char* name, size_t name_length,
+                                           const verin_value* const* arguments, size_t count,
+                                           const verin_call_budget* budget, verin_value** result);
 
 /* The declared operations, for wrapping Verin from another language. Names
  * and type spellings ("expression", "list[expression]",
@@ -329,6 +346,8 @@ verin_status verin_evaluate(verin_context*, verin_expression, verin_expression*)
 verin_status verin_step(verin_context*, verin_expression, verin_value**);
 verin_status verin_step_close(verin_context*);
 verin_status verin_resume(verin_context*, verin_value**);
+/* The interrupted call or pending expression. For VERIN_INCOMPLETE, copy
+ * this handle before the next call and inspect it with the incomplete-parts operation. */
 verin_expression verin_error_resume(const verin_error*);
 verin_status verin_structure(verin_context*, verin_expression, verin_value**);
 verin_status verin_recorded_steps(verin_context*, verin_value**);

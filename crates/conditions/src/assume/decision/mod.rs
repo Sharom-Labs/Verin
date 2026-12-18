@@ -145,7 +145,7 @@ fn excludes(ctx: &Ctx<'_>, c: Expr, guards: &[Expr], wanted: Truth) -> Result<bo
         } else {
             decide(ctx, c)?
         };
-        Ok(truth != Truth::Unknown && truth != wanted)
+        Ok(matches!(truth, Truth::True | Truth::False) && truth != wanted)
     };
     if parts.is_empty() {
         if uniform(ctx)? {

@@ -33,7 +33,10 @@ impl Operator {
             return engine::run_expression(py, &workspace, |ctx| {
                 ctx.operator_from_formula(
                     handle.resolve(ctx)?,
-                    OperatorFromFormulaOptions { name: label },
+                    OperatorFromFormulaOptions {
+                        name: label,
+                        ..Default::default()
+                    },
                 )
             });
         }
@@ -46,7 +49,13 @@ impl Operator {
         let body = Handle::of(body.get(), &workspace);
         engine::run_expression(py, &workspace, |ctx| {
             let formula = ctx.lambda(1, body.resolve(ctx)?)?;
-            ctx.operator_from_formula(formula, OperatorFromFormulaOptions { name: label })
+            ctx.operator_from_formula(
+                formula,
+                OperatorFromFormulaOptions {
+                    name: label,
+                    ..Default::default()
+                },
+            )
         })
     }
 }

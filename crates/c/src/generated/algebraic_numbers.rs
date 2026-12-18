@@ -64,6 +64,7 @@ pub(crate) const OPERATIONS: &[OperationInfo] = &[
 pub struct verin_root_of_options {
     /// The struct's size, set by the init function.
     pub size: usize,
+    pub budget: *const crate::CallBudget,
 }
 
 /// Fills `options` with the declared defaults.
@@ -75,6 +76,7 @@ pub struct verin_root_of_options {
 pub unsafe extern "C" fn verin_root_of_options_init(options: *mut verin_root_of_options) {
     let defaults = verin_root_of_options {
         size: size_of::<verin_root_of_options>(),
+        budget: std::ptr::null(),
     };
     // SAFETY: `options` is null or writable, as the header's contract requires.
     unsafe { raw::clear(options, defaults) }
@@ -86,8 +88,16 @@ pub unsafe extern "C" fn verin_root_of_options_init(options: *mut verin_root_of_
 ///
 /// `options` is null or an initialized `verin_root_of_options` of at least its `size` bytes.
 unsafe fn root_of_options(ctx: &Ctx<'_>, options: *const verin_root_of_options) -> Result<RootOfOptions, Error> {
-    let _ = (ctx, options);
-    Ok(RootOfOptions::default())
+    let mut chosen = RootOfOptions::default();
+    let _ = ctx;
+    // SAFETY: fields are read only within the struct's `size`, as the header's contract requires.
+    unsafe {
+        let size = raw::options_size(options);
+        if let Some(budget) = raw::field::<_, *const crate::CallBudget>(options, size, offset_of!(verin_root_of_options, budget)) {
+            chosen.budget = crate::CallBudget::read(budget)?;
+        }
+    }
+    Ok(chosen)
 }
 
 /// Returns the root of this polynomial at `index` (from 0): real roots ascending, then the others by real part and imaginary part; a rational, a canonical radical, or an exact root value.
@@ -121,6 +131,7 @@ pub unsafe extern "C" fn verin_root_of(
 pub struct verin_all_roots_options {
     /// The struct's size, set by the init function.
     pub size: usize,
+    pub budget: *const crate::CallBudget,
 }
 
 /// Fills `options` with the declared defaults.
@@ -132,6 +143,7 @@ pub struct verin_all_roots_options {
 pub unsafe extern "C" fn verin_all_roots_options_init(options: *mut verin_all_roots_options) {
     let defaults = verin_all_roots_options {
         size: size_of::<verin_all_roots_options>(),
+        budget: std::ptr::null(),
     };
     // SAFETY: `options` is null or writable, as the header's contract requires.
     unsafe { raw::clear(options, defaults) }
@@ -143,8 +155,16 @@ pub unsafe extern "C" fn verin_all_roots_options_init(options: *mut verin_all_ro
 ///
 /// `options` is null or an initialized `verin_all_roots_options` of at least its `size` bytes.
 unsafe fn all_roots_options(ctx: &Ctx<'_>, options: *const verin_all_roots_options) -> Result<AllRootsOptions, Error> {
-    let _ = (ctx, options);
-    Ok(AllRootsOptions::default())
+    let mut chosen = AllRootsOptions::default();
+    let _ = ctx;
+    // SAFETY: fields are read only within the struct's `size`, as the header's contract requires.
+    unsafe {
+        let size = raw::options_size(options);
+        if let Some(budget) = raw::field::<_, *const crate::CallBudget>(options, size, offset_of!(verin_all_roots_options, budget)) {
+            chosen.budget = crate::CallBudget::read(budget)?;
+        }
+    }
+    Ok(chosen)
 }
 
 /// Returns every root of this polynomial, with multiplicity, in root order.
@@ -176,6 +196,7 @@ pub unsafe extern "C" fn verin_all_roots(
 pub struct verin_real_roots_options {
     /// The struct's size, set by the init function.
     pub size: usize,
+    pub budget: *const crate::CallBudget,
 }
 
 /// Fills `options` with the declared defaults.
@@ -187,6 +208,7 @@ pub struct verin_real_roots_options {
 pub unsafe extern "C" fn verin_real_roots_options_init(options: *mut verin_real_roots_options) {
     let defaults = verin_real_roots_options {
         size: size_of::<verin_real_roots_options>(),
+        budget: std::ptr::null(),
     };
     // SAFETY: `options` is null or writable, as the header's contract requires.
     unsafe { raw::clear(options, defaults) }
@@ -198,8 +220,16 @@ pub unsafe extern "C" fn verin_real_roots_options_init(options: *mut verin_real_
 ///
 /// `options` is null or an initialized `verin_real_roots_options` of at least its `size` bytes.
 unsafe fn real_roots_options(ctx: &Ctx<'_>, options: *const verin_real_roots_options) -> Result<RealRootsOptions, Error> {
-    let _ = (ctx, options);
-    Ok(RealRootsOptions::default())
+    let mut chosen = RealRootsOptions::default();
+    let _ = ctx;
+    // SAFETY: fields are read only within the struct's `size`, as the header's contract requires.
+    unsafe {
+        let size = raw::options_size(options);
+        if let Some(budget) = raw::field::<_, *const crate::CallBudget>(options, size, offset_of!(verin_real_roots_options, budget)) {
+            chosen.budget = crate::CallBudget::read(budget)?;
+        }
+    }
+    Ok(chosen)
 }
 
 /// Returns the real roots of this polynomial, with multiplicity, ascending.
@@ -231,6 +261,7 @@ pub unsafe extern "C" fn verin_real_roots(
 pub struct verin_minimal_polynomial_options {
     /// The struct's size, set by the init function.
     pub size: usize,
+    pub budget: *const crate::CallBudget,
 }
 
 /// Fills `options` with the declared defaults.
@@ -242,6 +273,7 @@ pub struct verin_minimal_polynomial_options {
 pub unsafe extern "C" fn verin_minimal_polynomial_options_init(options: *mut verin_minimal_polynomial_options) {
     let defaults = verin_minimal_polynomial_options {
         size: size_of::<verin_minimal_polynomial_options>(),
+        budget: std::ptr::null(),
     };
     // SAFETY: `options` is null or writable, as the header's contract requires.
     unsafe { raw::clear(options, defaults) }
@@ -253,8 +285,16 @@ pub unsafe extern "C" fn verin_minimal_polynomial_options_init(options: *mut ver
 ///
 /// `options` is null or an initialized `verin_minimal_polynomial_options` of at least its `size` bytes.
 unsafe fn minimal_polynomial_options(ctx: &Ctx<'_>, options: *const verin_minimal_polynomial_options) -> Result<MinimalPolynomialOptions, Error> {
-    let _ = (ctx, options);
-    Ok(MinimalPolynomialOptions::default())
+    let mut chosen = MinimalPolynomialOptions::default();
+    let _ = ctx;
+    // SAFETY: fields are read only within the struct's `size`, as the header's contract requires.
+    unsafe {
+        let size = raw::options_size(options);
+        if let Some(budget) = raw::field::<_, *const crate::CallBudget>(options, size, offset_of!(verin_minimal_polynomial_options, budget)) {
+            chosen.budget = crate::CallBudget::read(budget)?;
+        }
+    }
+    Ok(chosen)
 }
 
 /// Returns the minimal polynomial over the rationals in primitive integer form (proposed name).
@@ -286,6 +326,7 @@ pub unsafe extern "C" fn verin_minimal_polynomial(
 pub struct verin_to_root_options {
     /// The struct's size, set by the init function.
     pub size: usize,
+    pub budget: *const crate::CallBudget,
 }
 
 /// Fills `options` with the declared defaults.
@@ -297,6 +338,7 @@ pub struct verin_to_root_options {
 pub unsafe extern "C" fn verin_to_root_options_init(options: *mut verin_to_root_options) {
     let defaults = verin_to_root_options {
         size: size_of::<verin_to_root_options>(),
+        budget: std::ptr::null(),
     };
     // SAFETY: `options` is null or writable, as the header's contract requires.
     unsafe { raw::clear(options, defaults) }
@@ -308,8 +350,16 @@ pub unsafe extern "C" fn verin_to_root_options_init(options: *mut verin_to_root_
 ///
 /// `options` is null or an initialized `verin_to_root_options` of at least its `size` bytes.
 unsafe fn to_root_options(ctx: &Ctx<'_>, options: *const verin_to_root_options) -> Result<ToRootOptions, Error> {
-    let _ = (ctx, options);
-    Ok(ToRootOptions::default())
+    let mut chosen = ToRootOptions::default();
+    let _ = ctx;
+    // SAFETY: fields are read only within the struct's `size`, as the header's contract requires.
+    unsafe {
+        let size = raw::options_size(options);
+        if let Some(budget) = raw::field::<_, *const crate::CallBudget>(options, size, offset_of!(verin_to_root_options, budget)) {
+            chosen.budget = crate::CallBudget::read(budget)?;
+        }
+    }
+    Ok(chosen)
 }
 
 /// Returns this algebraic value as a single root, folding rational, quadratic and binomial roots as for root_of (proposed name).

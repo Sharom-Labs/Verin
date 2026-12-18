@@ -18,6 +18,7 @@ pub const LIMIT_REACHED: Status = 3;
 pub const EVIDENCE_ERROR: Status = 4;
 pub const USAGE_ERROR: Status = 5;
 pub const INTERNAL_ERROR: Status = 6;
+pub const INCOMPLETE: Status = 7;
 
 /// The name of a status, as in the error tree.
 pub fn status_name(status: Status) -> Option<&'static std::ffi::CStr> {
@@ -29,6 +30,7 @@ pub fn status_name(status: Status) -> Option<&'static std::ffi::CStr> {
         EVIDENCE_ERROR => c"EvidenceError",
         USAGE_ERROR => c"UsageError",
         INTERNAL_ERROR => c"InternalError",
+        INCOMPLETE => c"Incomplete",
         _ => return None,
     })
 }
@@ -60,6 +62,7 @@ pub fn kind(kind: &ErrorKind) -> (i32, &'static std::ffi::CStr) {
         ErrorKind::UnknownName { .. } => (507, c"UnknownName"),
         ErrorKind::ClaimRefuted { .. } => (601, c"ClaimRefuted"),
         ErrorKind::Internal => (600, c"InternalError"),
+        ErrorKind::Incomplete { .. } => (701, c"Incomplete"),
     }
 }
 

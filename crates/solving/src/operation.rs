@@ -186,7 +186,7 @@ impl Solver<'_, '_> {
             match build::decide(ctx, condition)? {
                 Truth::True => {}
                 Truth::False => return value::always(ctx, value::empty_set(ctx)?),
-                Truth::Unknown => conditions.push(condition),
+                Truth::Unknown | Truth::UnknownWith(_) => conditions.push(condition),
             }
         }
         if !conditions.is_empty() {

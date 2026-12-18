@@ -27,7 +27,7 @@ fn operations_are_methods_on_ctx_with_an_options_struct() {
 fn operations_without_options_still_take_an_options_struct() {
     let conditions = rust(&seed(), "conditions");
     assert!(conditions.contains("fn equal_to(&self, expression: Expr, other: Expr, options: EqualToOptions) -> Result<Expr, Error>"));
-    assert!(conditions.contains("pub struct EqualToOptions {}"));
+    assert!(conditions.contains("pub struct EqualToOptions {\n    /// Time and memory caps for this call.\n    pub budget: CallBudget,"));
 }
 
 #[test]
@@ -38,9 +38,8 @@ fn calls_go_through_a_cached_operation_identifier() {
             .contains("static SIMPLIFY: OperationCache = OperationCache::new(\"simplify\");")
     );
     assert!(
-        simplification.contains(
-            "self.call(SIMPLIFY.resolve(self)?, &[\n            Value::Expr(expression),"
-        )
+        simplification
+            .contains("typed_call(self, &SIMPLIFY, &[\n            Value::Expr(expression),")
     );
     assert!(simplification.contains("into_expression(\"simplify\", result)"));
 }
@@ -74,7 +73,10 @@ fn deferred_operations_return_pending_values_by_default() {
         conditions
             .contains("fn sample_deferred(&self, condition: Expr, options: SampleDeferredOptions)")
     );
-    assert!(conditions.contains("lazy_call(self, &SAMPLE_DEFERRED, vec![Value::Expr(condition)])"));
+    assert!(
+        conditions
+            .contains("lazy_call(self, &SAMPLE_DEFERRED, vec![Value::Expr(condition)], budget)")
+    );
     assert!(conditions.contains("Deferred: returns a pending value"));
 }
 
@@ -98,7 +100,10 @@ fn options_are_owned_and_spell_out_their_defaults() {
     assert!(algebra.contains("CarefulSearch,"));
     assert!(algebra.contains("limit: None,"));
     assert!(algebra.contains("label: String::from(\"plain\"),"));
-    assert!(algebra.contains("let SampleRichOptions { method, limit, names, label } = options;"));
+    assert!(
+        algebra
+            .contains("let SampleRichOptions { method, limit, names, label, budget } = options;")
+    );
 }
 
 #[test]

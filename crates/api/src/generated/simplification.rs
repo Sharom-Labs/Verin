@@ -4,7 +4,7 @@
 
 use verin_kernel::{Ctx, Error, Expr, Value};
 
-use crate::{Lazy, OperationCache, Report, into_expression, lazy_call};
+use crate::{CallBudget, Lazy, OperationCache, Report, into_expression, lazy_call, typed_call};
 
 /// The operations this area declares, for `RegistryBuilder::finish`.
 pub(crate) const OPERATION_NAMES: &[&str] = &["simplify", "simplify.report"];
@@ -14,8 +14,8 @@ pub(crate) const CACHEABLE_OPERATIONS: &[&str] = &["simplify"];
 
 /// The declared parameter types of this area's operations, for bindings.
 pub(crate) const OPERATION_SIGNATURES: &[crate::OperationSignature] = &[
-    crate::OperationSignature { name: "simplify", parameters: &[crate::ParameterType::Expression, crate::ParameterType::Optional(&crate::ParameterType::List(&crate::ParameterType::Text)), crate::ParameterType::Optional(&crate::ParameterType::List(&crate::ParameterType::Text)), crate::ParameterType::Choice(&["passes", "search"]), crate::ParameterType::Optional(&crate::ParameterType::Budget), crate::ParameterType::Optional(&crate::ParameterType::Cost)], pending_class: crate::PendingClass::Expression },
-    crate::OperationSignature { name: "simplify.report", parameters: &[crate::ParameterType::Expression, crate::ParameterType::Optional(&crate::ParameterType::List(&crate::ParameterType::Text)), crate::ParameterType::Optional(&crate::ParameterType::List(&crate::ParameterType::Text)), crate::ParameterType::Choice(&["passes", "search"]), crate::ParameterType::Optional(&crate::ParameterType::Budget), crate::ParameterType::Optional(&crate::ParameterType::Cost), crate::ParameterType::Optional(&crate::ParameterType::Choice(&["proved", "checked", "inconclusive", "unsupported"]))], pending_class: crate::PendingClass::Expression },
+    crate::OperationSignature { name: "simplify", parameters: &[crate::ParameterType::Expression, crate::ParameterType::Optional(&crate::ParameterType::List(&crate::ParameterType::Text)), crate::ParameterType::Optional(&crate::ParameterType::List(&crate::ParameterType::Text)), crate::ParameterType::Choice(&["passes", "search"]), crate::ParameterType::Optional(&crate::ParameterType::Budget), crate::ParameterType::Optional(&crate::ParameterType::Cost)], pending_class: crate::PendingClass::Expression, result: crate::CallResultKind::Expression },
+    crate::OperationSignature { name: "simplify.report", parameters: &[crate::ParameterType::Expression, crate::ParameterType::Optional(&crate::ParameterType::List(&crate::ParameterType::Text)), crate::ParameterType::Optional(&crate::ParameterType::List(&crate::ParameterType::Text)), crate::ParameterType::Choice(&["passes", "search"]), crate::ParameterType::Optional(&crate::ParameterType::Budget), crate::ParameterType::Optional(&crate::ParameterType::Cost), crate::ParameterType::Optional(&crate::ParameterType::Choice(&["proved", "checked", "inconclusive", "unsupported"]))], pending_class: crate::PendingClass::Expression, result: crate::CallResultKind::Other },
 ];
 
 static SIMPLIFY: OperationCache = OperationCache::new("simplify");
@@ -185,20 +185,20 @@ pub trait SimplificationOperations {
 macro_rules! methods { () => {
     fn simplify(&self, expression: Expr, options: SimplifyOptions) -> Result<Expr, Error> {
         let SimplifyOptions { method, method_exclude, strategy, budget, cost } = options;
-        let result = self.call(SIMPLIFY.resolve(self)?, &[
+        let result = typed_call(self, &SIMPLIFY, &[
             Value::Expr(expression),
             match method { Some(value) => Value::List(value.into_iter().map(|item| Value::Text(item)).collect()), None => Value::Nothing },
             match method_exclude { Some(value) => Value::List(value.into_iter().map(|item| Value::Text(item)).collect()), None => Value::Nothing },
             Value::Text(strategy.name().to_owned()),
             match budget { Some(value) => value.into_value(), None => Value::Nothing },
             match cost { Some(value) => value.into_value(), None => Value::Nothing },
-        ])?;
+        ], CallBudget::default(), crate::CallResultKind::Expression)?;
         into_expression("simplify", result)
     }
 
     fn simplify_report(&self, expression: Expr, options: SimplifyReportOptions) -> Result<Report, Error> {
         let SimplifyReportOptions { method, method_exclude, strategy, budget, cost, minimum_evidence } = options;
-        let result = self.call(SIMPLIFY_REPORT.resolve(self)?, &[
+        let result = typed_call(self, &SIMPLIFY_REPORT, &[
             Value::Expr(expression),
             match method { Some(value) => Value::List(value.into_iter().map(|item| Value::Text(item)).collect()), None => Value::Nothing },
             match method_exclude { Some(value) => Value::List(value.into_iter().map(|item| Value::Text(item)).collect()), None => Value::Nothing },
@@ -206,7 +206,7 @@ macro_rules! methods { () => {
             match budget { Some(value) => value.into_value(), None => Value::Nothing },
             match cost { Some(value) => value.into_value(), None => Value::Nothing },
             match minimum_evidence { Some(value) => Value::Text(value.name().to_owned()), None => Value::Nothing },
-        ])?;
+        ], CallBudget::default(), crate::CallResultKind::Other)?;
         Report::from_value("simplify.report", result)
     }
 } }
@@ -227,6 +227,6 @@ impl Lazy<'_, '_> {
             Value::Text(strategy.name().to_owned()),
             match budget { Some(value) => value.into_value(), None => Value::Nothing },
             match cost { Some(value) => value.into_value(), None => Value::Nothing },
-        ])
+        ], CallBudget::default())
     }
 }

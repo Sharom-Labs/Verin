@@ -19,6 +19,7 @@ extern "C" {
  */
 typedef struct verin_expand_options {
     size_t size; /* sizeof(verin_expand_options), set by verin_expand_options_init */
+    const verin_call_budget* budget; /* NULL inherits the scope limits. */
 } verin_expand_options;
 void verin_expand_options_init(verin_expand_options* options);
 verin_status verin_expand(verin_context* ctx, verin_expression expression, const verin_expand_options* options, verin_expression* result);
@@ -33,6 +34,7 @@ verin_status verin_expand_lazy(verin_context* ctx, verin_expression expression, 
  */
 typedef struct verin_factor_options {
     size_t size; /* sizeof(verin_factor_options), set by verin_factor_options_init */
+    const verin_call_budget* budget; /* NULL inherits the scope limits. */
 } verin_factor_options;
 void verin_factor_options_init(verin_factor_options* options);
 verin_status verin_factor(verin_context* ctx, verin_expression expression, const verin_factor_options* options, verin_expression* result);
@@ -47,6 +49,7 @@ verin_status verin_factor_lazy(verin_context* ctx, verin_expression expression, 
  */
 typedef struct verin_cancel_options {
     size_t size; /* sizeof(verin_cancel_options), set by verin_cancel_options_init */
+    const verin_call_budget* budget; /* NULL inherits the scope limits. */
 } verin_cancel_options;
 void verin_cancel_options_init(verin_cancel_options* options);
 verin_status verin_cancel(verin_context* ctx, verin_expression expression, const verin_cancel_options* options, verin_expression* result);
@@ -61,6 +64,7 @@ verin_status verin_cancel_lazy(verin_context* ctx, verin_expression expression, 
  */
 typedef struct verin_together_options {
     size_t size; /* sizeof(verin_together_options), set by verin_together_options_init */
+    const verin_call_budget* budget; /* NULL inherits the scope limits. */
 } verin_together_options;
 void verin_together_options_init(verin_together_options* options);
 verin_status verin_together(verin_context* ctx, verin_expression expression, const verin_together_options* options, verin_expression* result);
@@ -76,6 +80,7 @@ verin_status verin_together_lazy(verin_context* ctx, verin_expression expression
  */
 typedef struct verin_gcd_options {
     size_t size; /* sizeof(verin_gcd_options), set by verin_gcd_options_init */
+    const verin_call_budget* budget; /* NULL inherits the scope limits. */
 } verin_gcd_options;
 void verin_gcd_options_init(verin_gcd_options* options);
 verin_status verin_gcd(verin_context* ctx, verin_expression expression, verin_expression other, const verin_gcd_options* options, verin_expression* result);
@@ -92,6 +97,7 @@ verin_status verin_gcd_lazy(verin_context* ctx, verin_expression expression, ver
  */
 typedef struct verin_pseudo_remainder_options {
     size_t size; /* sizeof(verin_pseudo_remainder_options), set by verin_pseudo_remainder_options_init */
+    const verin_call_budget* budget; /* NULL inherits the scope limits. */
 } verin_pseudo_remainder_options;
 void verin_pseudo_remainder_options_init(verin_pseudo_remainder_options* options);
 verin_status verin_pseudo_remainder(verin_context* ctx, verin_expression expression, verin_expression other, verin_expression variable, const verin_pseudo_remainder_options* options, verin_expression* result);
@@ -108,6 +114,7 @@ verin_status verin_pseudo_remainder_lazy(verin_context* ctx, verin_expression ex
  */
 typedef struct verin_subresultants_options {
     size_t size; /* sizeof(verin_subresultants_options), set by verin_subresultants_options_init */
+    const verin_call_budget* budget; /* NULL inherits the scope limits. */
 } verin_subresultants_options;
 void verin_subresultants_options_init(verin_subresultants_options* options);
 verin_status verin_subresultants(verin_context* ctx, verin_expression expression, verin_expression other, verin_expression variable, const verin_subresultants_options* options, verin_value** result);
@@ -123,6 +130,7 @@ verin_status verin_subresultants(verin_context* ctx, verin_expression expression
  */
 typedef struct verin_resultant_options {
     size_t size; /* sizeof(verin_resultant_options), set by verin_resultant_options_init */
+    const verin_call_budget* budget; /* NULL inherits the scope limits. */
 } verin_resultant_options;
 void verin_resultant_options_init(verin_resultant_options* options);
 verin_status verin_resultant(verin_context* ctx, verin_expression expression, verin_expression other, verin_expression variable, const verin_resultant_options* options, verin_expression* result);
@@ -138,6 +146,7 @@ verin_status verin_resultant_lazy(verin_context* ctx, verin_expression expressio
  */
 typedef struct verin_discriminant_options {
     size_t size; /* sizeof(verin_discriminant_options), set by verin_discriminant_options_init */
+    const verin_call_budget* budget; /* NULL inherits the scope limits. */
 } verin_discriminant_options;
 void verin_discriminant_options_init(verin_discriminant_options* options);
 verin_status verin_discriminant(verin_context* ctx, verin_expression expression, verin_expression variable, const verin_discriminant_options* options, verin_expression* result);
@@ -153,6 +162,7 @@ verin_status verin_discriminant_lazy(verin_context* ctx, verin_expression expres
  */
 typedef struct verin_degree_options {
     size_t size; /* sizeof(verin_degree_options), set by verin_degree_options_init */
+    const verin_call_budget* budget; /* NULL inherits the scope limits. */
 } verin_degree_options;
 void verin_degree_options_init(verin_degree_options* options);
 verin_status verin_degree(verin_context* ctx, verin_expression expression, const verin_value* variables, const verin_degree_options* options, verin_expression* result);
@@ -173,6 +183,7 @@ typedef struct verin_groebner_basis_options {
     size_t size; /* sizeof(verin_groebner_basis_options), set by verin_groebner_basis_options_init */
     verin_groebner_basis_order order; /* The monomial order. Default: VERIN_GROEBNER_BASIS_ORDER_LEXICOGRAPHIC. */
     const verin_value* modulus; /* Compute over the integers modulo this prime instead of the rationals. Default: absent. NULL when absent. */
+    const verin_call_budget* budget; /* NULL inherits the scope limits. */
 } verin_groebner_basis_options;
 void verin_groebner_basis_options_init(verin_groebner_basis_options* options);
 verin_status verin_groebner_basis(verin_context* ctx, const verin_value* polynomials, const verin_value* variables, const verin_groebner_basis_options* options, verin_value** result);
@@ -194,6 +205,7 @@ typedef struct verin_reduce_options {
     size_t size; /* sizeof(verin_reduce_options), set by verin_reduce_options_init */
     verin_reduce_order order; /* The monomial order. Default: VERIN_REDUCE_ORDER_LEXICOGRAPHIC. */
     const verin_value* modulus; /* Compute over the integers modulo this prime instead of the rationals. Default: absent. NULL when absent. */
+    const verin_call_budget* budget; /* NULL inherits the scope limits. */
 } verin_reduce_options;
 void verin_reduce_options_init(verin_reduce_options* options);
 verin_status verin_reduce(verin_context* ctx, verin_expression expression, const verin_value* polynomials, const verin_value* variables, const verin_reduce_options* options, verin_expression* result);
@@ -211,6 +223,7 @@ verin_status verin_reduce_lazy(verin_context* ctx, verin_expression expression, 
 typedef struct verin_is_in_ideal_options {
     size_t size; /* sizeof(verin_is_in_ideal_options), set by verin_is_in_ideal_options_init */
     const verin_value* modulus; /* Compute over the integers modulo this prime instead of the rationals. Default: absent. NULL when absent. */
+    const verin_call_budget* budget; /* NULL inherits the scope limits. */
 } verin_is_in_ideal_options;
 void verin_is_in_ideal_options_init(verin_is_in_ideal_options* options);
 verin_status verin_is_in_ideal(verin_context* ctx, verin_expression expression, const verin_value* polynomials, const verin_value* variables, const verin_is_in_ideal_options* options, bool* result);
@@ -226,6 +239,7 @@ verin_status verin_is_in_ideal(verin_context* ctx, verin_expression expression, 
 typedef struct verin_is_zero_dimensional_options {
     size_t size; /* sizeof(verin_is_zero_dimensional_options), set by verin_is_zero_dimensional_options_init */
     const verin_value* modulus; /* Compute over the integers modulo this prime instead of the rationals. Default: absent. NULL when absent. */
+    const verin_call_budget* budget; /* NULL inherits the scope limits. */
 } verin_is_zero_dimensional_options;
 void verin_is_zero_dimensional_options_init(verin_is_zero_dimensional_options* options);
 verin_status verin_is_zero_dimensional(verin_context* ctx, const verin_value* polynomials, const verin_value* variables, const verin_is_zero_dimensional_options* options, bool* result);

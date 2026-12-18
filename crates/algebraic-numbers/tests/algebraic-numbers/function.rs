@@ -83,6 +83,7 @@ fn roots_print_as_latex() {
         let root = root_of(ctx, "x^3 - x - 1", 0)?;
         let options = ToTextOptions {
             form: Some(ToTextForm::Latex),
+            ..Default::default()
         };
         assert_eq!(
             ctx.to_text(root, options)?,

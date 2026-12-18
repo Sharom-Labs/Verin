@@ -91,6 +91,9 @@ pub unsafe fn truth(
         raw::clear(result, truth_number(Truth::Unknown));
         context::binding_call(raw::object(ctx), |ctx| {
             let value = body(ctx)?;
+            if let Truth::UnknownWith(expression) = value {
+                return Err(verin::incomplete_error(ctx, expression)?);
+            }
             raw::write(result, truth_number(value), "result")
         })
     }

@@ -4,7 +4,7 @@
 
 use verin_kernel::{Ctx, Error, Expr, Value};
 
-use crate::{Lazy, OperationCache, into_expression, lazy_call};
+use crate::{CallBudget, Lazy, OperationCache, into_expression, lazy_call, typed_call};
 
 /// The operations this area declares, for `RegistryBuilder::finish`.
 pub(crate) const OPERATION_NAMES: &[&str] = &["integrate"];
@@ -14,7 +14,7 @@ pub(crate) const CACHEABLE_OPERATIONS: &[&str] = &["integrate"];
 
 /// The declared parameter types of this area's operations, for bindings.
 pub(crate) const OPERATION_SIGNATURES: &[crate::OperationSignature] = &[
-    crate::OperationSignature { name: "integrate", parameters: &[crate::ParameterType::Expression, crate::ParameterType::Expression, crate::ParameterType::Choice(&["auto", "power_rule", "hermite", "risch", "rubi"])], pending_class: crate::PendingClass::Expression },
+    crate::OperationSignature { name: "integrate", parameters: &[crate::ParameterType::Expression, crate::ParameterType::Expression, crate::ParameterType::Choice(&["auto", "power_rule", "hermite", "risch", "rubi"])], pending_class: crate::PendingClass::Expression, result: crate::CallResultKind::Expression },
 ];
 
 static INTEGRATE: OperationCache = OperationCache::new("integrate");
@@ -59,12 +59,15 @@ impl IntegrateMethod {
 pub struct IntegrateOptions {
     /// How to integrate: `"auto"` tries every method; `"power_rule"` integrates term by term with the power rule (`c·xⁿ`, symbolic `n` split at `n = −1`); `"hermite"` integrates rational functions of the variable by Hermite reduction and the Rothstein–Trager logarithmic part; `"risch"` uses differential towers, including the rational base case; `"rubi"` applies Rubi's rules that Lean certifies in the variable's domain (OpenSymbolicRules), in order.
     pub method: IntegrateMethod,
+    /// Time and memory caps for this call.
+    pub budget: CallBudget,
 }
 
 impl Default for IntegrateOptions {
     fn default() -> IntegrateOptions {
         IntegrateOptions {
             method: IntegrateMethod::Auto,
+            budget: CallBudget::default(),
         }
     }
 }
@@ -83,12 +86,12 @@ pub trait IntegrationOperations {
 
 macro_rules! methods { () => {
     fn integrate(&self, expression: Expr, variable: Expr, options: IntegrateOptions) -> Result<Expr, Error> {
-        let IntegrateOptions { method } = options;
-        let result = self.call(INTEGRATE.resolve(self)?, &[
+        let IntegrateOptions { method, budget } = options;
+        let result = typed_call(self, &INTEGRATE, &[
             Value::Expr(expression),
             Value::Expr(variable),
             Value::Text(method.name().to_owned()),
-        ])?;
+        ], budget, crate::CallResultKind::Expression)?;
         into_expression("integrate", result)
     }
 } }
@@ -101,11 +104,11 @@ impl Lazy<'_, '_> {
     ///
     /// Its facts are unknown until it runs: declarations cannot name a facts hook yet.
     pub fn integrate(&self, expression: Expr, variable: Expr, options: IntegrateOptions) -> Result<Expr, Error> {
-        let IntegrateOptions { method } = options;
+        let IntegrateOptions { method, budget } = options;
         lazy_call(self.ctx, &INTEGRATE, vec![
             Value::Expr(expression),
             Value::Expr(variable),
             Value::Text(method.name().to_owned()),
-        ])
+        ], budget)
     }
 }

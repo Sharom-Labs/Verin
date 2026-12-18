@@ -71,6 +71,31 @@ pub enum CallOutcome {
     Incomplete(Expr),
 }
 
+/// How the declaration transports an incomplete outcome in the typed API.
+#[doc(hidden)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum CallResultKind {
+    Expression,
+    Truth,
+    Other,
+}
+
+impl CallOutcome {
+    #[doc(hidden)]
+    pub fn into_typed(self, ctx: &Ctx<'_>, kind: CallResultKind) -> Result<Value, Error> {
+        Ok(match self {
+            Self::Value(value) => value,
+            Self::Incomplete(part) => match kind {
+                CallResultKind::Expression => Value::Expr(part),
+                CallResultKind::Truth => Value::Truth(verin_kernel::Truth::UnknownWith(part)),
+                CallResultKind::Other => {
+                    return Err(crate::incomplete::incomplete_error(ctx, part)?);
+                }
+            },
+        })
+    }
+}
+
 /// Applies resource controls around the original dispatch, leaving its value
 /// and settings key unchanged so the operation can reuse its checkpoint.
 #[doc(hidden)]

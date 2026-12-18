@@ -35,6 +35,7 @@ pub struct verin_integrate_options {
     pub size: usize,
     /// How to integrate: `"auto"` tries every method; `"power_rule"` integrates term by term with the power rule (`c·xⁿ`, symbolic `n` split at `n = −1`); `"hermite"` integrates rational functions of the variable by Hermite reduction and the Rothstein–Trager logarithmic part; `"risch"` uses differential towers, including the rational base case; `"rubi"` applies Rubi's rules that Lean certifies in the variable's domain (OpenSymbolicRules), in order.
     pub method: i32,
+    pub budget: *const crate::CallBudget,
 }
 
 /// Fills `options` with the declared defaults.
@@ -47,6 +48,7 @@ pub unsafe extern "C" fn verin_integrate_options_init(options: *mut verin_integr
     let defaults = verin_integrate_options {
         size: size_of::<verin_integrate_options>(),
         method: 1,
+        budget: std::ptr::null(),
     };
     // SAFETY: `options` is null or writable, as the header's contract requires.
     unsafe { raw::clear(options, defaults) }
@@ -64,6 +66,9 @@ unsafe fn integrate_options(ctx: &Ctx<'_>, options: *const verin_integrate_optio
     unsafe {
         let size = raw::options_size(options);
         if let Some(number) = raw::field::<_, i32>(options, size, offset_of!(verin_integrate_options, method)) { chosen.method = required(integrate_method(number, "method")?, "method")?; }
+        if let Some(budget) = raw::field::<_, *const crate::CallBudget>(options, size, offset_of!(verin_integrate_options, budget)) {
+            chosen.budget = crate::CallBudget::read(budget)?;
+        }
     }
     Ok(chosen)
 }

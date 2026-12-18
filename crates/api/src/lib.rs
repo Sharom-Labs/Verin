@@ -24,10 +24,11 @@ mod incomplete;
 #[doc(hidden)]
 pub use call_budget::RESUME_BUDGETED as BUDGETED_PENDING_OPERATION;
 pub use call_budget::{
-    CallBudget, CallOutcome, defer_operation, run_observing_operation, run_operation,
+    CallBudget, CallOutcome, CallResultKind, defer_operation, run_observing_operation,
+    run_operation,
 };
-pub use incomplete::register_incomplete_calls;
-pub use verin_kernel::{Report, ReportEvidence, ReportStep};
+pub use incomplete::{TruthCompleteness, incomplete_error, register_incomplete_calls};
+pub use verin_kernel::{IncompletePart, Report, ReportEvidence, ReportStep};
 
 use std::collections::HashMap;
 use std::sync::OnceLock;
@@ -35,42 +36,6 @@ use std::sync::OnceLock;
 use verin_kernel::{Certificate, Ctx, Error, ErrorKind, Expr, Integer, OperationId, Truth, Value};
 
 pub use generated::*;
-
-/// A part an operation left incomplete, with its reason and next step.
-#[derive(Clone, Debug, PartialEq, Eq)]
-pub struct IncompletePart {
-    pub part: Expr,
-    pub reason: String,
-    pub hint: String,
-}
-
-impl IncompletePart {
-    fn from_value(operation: &str, value: Value) -> Result<Self, Error> {
-        if let Value::List(mut fields) = value
-            && fields.len() == 3
-            && let (Value::Text(hint), Value::Text(reason), Value::Expr(part)) = (
-                fields.pop().unwrap(),
-                fields.pop().unwrap(),
-                fields.pop().unwrap(),
-            )
-        {
-            return Ok(Self { part, reason, hint });
-        }
-        Err(Error::new(
-            ErrorKind::Internal,
-            format!("operation `{operation}` returned a malformed incomplete part"),
-        ))
-    }
-
-    #[doc(hidden)]
-    pub fn into_value(self) -> Value {
-        Value::List(vec![
-            Value::Expr(self.part),
-            Value::Text(self.reason),
-            Value::Text(self.hint),
-        ])
-    }
-}
 
 /// Every declared operation name, for `RegistryBuilder::finish`.
 pub fn declared_operations() -> Vec<&'static str> {
@@ -119,6 +84,7 @@ pub struct OperationSignature {
     pub name: &'static str,
     pub parameters: &'static [ParameterType],
     pub pending_class: PendingClass,
+    pub result: CallResultKind,
 }
 
 /// The concrete binding class promised before a deferred result is known.
@@ -205,8 +171,19 @@ fn lazy_call(
     ctx: &Ctx<'_>,
     operation: &OperationCache,
     arguments: Vec<Value>,
+    budget: CallBudget,
 ) -> Result<Expr, Error> {
-    ctx.defer_operation(operation.resolve(ctx)?, arguments)
+    defer_operation(ctx, operation.resolve(ctx)?, arguments, budget)
+}
+
+fn typed_call(
+    ctx: &Ctx<'_>,
+    operation: &OperationCache,
+    arguments: &[Value],
+    budget: CallBudget,
+    kind: CallResultKind,
+) -> Result<Value, Error> {
+    run_operation(ctx, operation.resolve(ctx)?, arguments, budget)?.into_typed(ctx, kind)
 }
 
 // Result conversions. An implementation that returns the wrong kind of value

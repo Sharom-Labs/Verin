@@ -123,7 +123,7 @@ impl Rubi<'_, '_, '_> {
         let split = match verin_rewriting::decide_condition(ctx, nz)? {
             Truth::True => false,
             Truth::False => return Ok(None),
-            Truth::Unknown => !self.nonzero.borrow().contains(&slope),
+            Truth::Unknown | Truth::UnknownWith(_) => !self.nonzero.borrow().contains(&slope),
         };
         if split && self.splits.get() >= crate::operation::DEEPEST_CASE {
             return Ok(None);

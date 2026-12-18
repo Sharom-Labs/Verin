@@ -78,7 +78,10 @@ pub(crate) fn solve(
                     for member in candidates {
                         if defined_at(solver, form, unknown, member)? == Truth::True {
                             members.push(member);
-                        } else if defined_at(solver, form, unknown, member)? == Truth::Unknown {
+                        } else if matches!(
+                            defined_at(solver, form, unknown, member)?,
+                            Truth::Unknown | Truth::UnknownWith(_)
+                        ) {
                             others.push(solver.unsolved_set(&[form], &unknowns)?);
                         }
                     }

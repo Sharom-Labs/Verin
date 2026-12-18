@@ -19,6 +19,7 @@ extern "C" {
  */
 typedef struct verin_matrix_options {
     size_t size; /* sizeof(verin_matrix_options), set by verin_matrix_options_init */
+    const verin_call_budget* budget; /* NULL inherits the scope limits. */
 } verin_matrix_options;
 void verin_matrix_options_init(verin_matrix_options* options);
 verin_status verin_matrix(verin_context* ctx, const verin_value* rows, const verin_matrix_options* options, verin_expression* result);
@@ -32,6 +33,7 @@ verin_status verin_matrix(verin_context* ctx, const verin_value* rows, const ver
  */
 typedef struct verin_identity_matrix_options {
     size_t size; /* sizeof(verin_identity_matrix_options), set by verin_identity_matrix_options_init */
+    const verin_call_budget* budget; /* NULL inherits the scope limits. */
 } verin_identity_matrix_options;
 void verin_identity_matrix_options_init(verin_identity_matrix_options* options);
 verin_status verin_identity_matrix(verin_context* ctx, int64_t size, const verin_identity_matrix_options* options, verin_expression* result);
@@ -46,6 +48,7 @@ verin_status verin_identity_matrix(verin_context* ctx, int64_t size, const verin
  */
 typedef struct verin_zero_matrix_options {
     size_t size; /* sizeof(verin_zero_matrix_options), set by verin_zero_matrix_options_init */
+    const verin_call_budget* budget; /* NULL inherits the scope limits. */
 } verin_zero_matrix_options;
 void verin_zero_matrix_options_init(verin_zero_matrix_options* options);
 verin_status verin_zero_matrix(verin_context* ctx, int64_t rows, int64_t columns, const verin_zero_matrix_options* options, verin_expression* result);
@@ -59,6 +62,7 @@ verin_status verin_zero_matrix(verin_context* ctx, int64_t rows, int64_t columns
  */
 typedef struct verin_shape_options {
     size_t size; /* sizeof(verin_shape_options), set by verin_shape_options_init */
+    const verin_call_budget* budget; /* NULL inherits the scope limits. */
 } verin_shape_options;
 void verin_shape_options_init(verin_shape_options* options);
 verin_status verin_shape(verin_context* ctx, verin_expression matrix, const verin_shape_options* options, verin_value** result);
@@ -74,6 +78,7 @@ verin_status verin_shape(verin_context* ctx, verin_expression matrix, const veri
  */
 typedef struct verin_entry_options {
     size_t size; /* sizeof(verin_entry_options), set by verin_entry_options_init */
+    const verin_call_budget* budget; /* NULL inherits the scope limits. */
 } verin_entry_options;
 void verin_entry_options_init(verin_entry_options* options);
 verin_status verin_entry(verin_context* ctx, verin_expression matrix, int64_t row, int64_t column, const verin_entry_options* options, verin_expression* result);
@@ -87,6 +92,7 @@ verin_status verin_entry(verin_context* ctx, verin_expression matrix, int64_t ro
  */
 typedef struct verin_transpose_options {
     size_t size; /* sizeof(verin_transpose_options), set by verin_transpose_options_init */
+    const verin_call_budget* budget; /* NULL inherits the scope limits. */
 } verin_transpose_options;
 void verin_transpose_options_init(verin_transpose_options* options);
 verin_status verin_transpose(verin_context* ctx, verin_expression matrix, const verin_transpose_options* options, verin_expression* result);
@@ -101,6 +107,7 @@ verin_status verin_transpose(verin_context* ctx, verin_expression matrix, const 
  */
 typedef struct verin_matrix_add_options {
     size_t size; /* sizeof(verin_matrix_add_options), set by verin_matrix_add_options_init */
+    const verin_call_budget* budget; /* NULL inherits the scope limits. */
 } verin_matrix_add_options;
 void verin_matrix_add_options_init(verin_matrix_add_options* options);
 verin_status verin_matrix_add(verin_context* ctx, verin_expression matrix, verin_expression other, const verin_matrix_add_options* options, verin_expression* result);
@@ -115,6 +122,7 @@ verin_status verin_matrix_add(verin_context* ctx, verin_expression matrix, verin
  */
 typedef struct verin_matrix_multiply_options {
     size_t size; /* sizeof(verin_matrix_multiply_options), set by verin_matrix_multiply_options_init */
+    const verin_call_budget* budget; /* NULL inherits the scope limits. */
 } verin_matrix_multiply_options;
 void verin_matrix_multiply_options_init(verin_matrix_multiply_options* options);
 verin_status verin_matrix_multiply(verin_context* ctx, verin_expression matrix, verin_expression other, const verin_matrix_multiply_options* options, verin_expression* result);
@@ -128,6 +136,7 @@ verin_status verin_matrix_multiply(verin_context* ctx, verin_expression matrix, 
  */
 typedef struct verin_trace_options {
     size_t size; /* sizeof(verin_trace_options), set by verin_trace_options_init */
+    const verin_call_budget* budget; /* NULL inherits the scope limits. */
 } verin_trace_options;
 void verin_trace_options_init(verin_trace_options* options);
 verin_status verin_trace(verin_context* ctx, verin_expression matrix, const verin_trace_options* options, verin_expression* result);
@@ -142,6 +151,7 @@ verin_status verin_trace(verin_context* ctx, verin_expression matrix, const veri
  */
 typedef struct verin_determinant_options {
     size_t size; /* sizeof(verin_determinant_options), set by verin_determinant_options_init */
+    const verin_call_budget* budget; /* NULL inherits the scope limits. */
 } verin_determinant_options;
 void verin_determinant_options_init(verin_determinant_options* options);
 verin_status verin_determinant(verin_context* ctx, verin_expression matrix, const verin_determinant_options* options, verin_expression* result);
@@ -157,6 +167,7 @@ verin_status verin_determinant_lazy(verin_context* ctx, verin_expression matrix,
  */
 typedef struct verin_inverse_options {
     size_t size; /* sizeof(verin_inverse_options), set by verin_inverse_options_init */
+    const verin_call_budget* budget; /* NULL inherits the scope limits. */
 } verin_inverse_options;
 void verin_inverse_options_init(verin_inverse_options* options);
 verin_status verin_inverse(verin_context* ctx, verin_expression matrix, const verin_inverse_options* options, verin_expression* result);
@@ -172,6 +183,7 @@ verin_status verin_inverse_lazy(verin_context* ctx, verin_expression matrix, con
  */
 typedef struct verin_linear_solve_options {
     size_t size; /* sizeof(verin_linear_solve_options), set by verin_linear_solve_options_init */
+    const verin_call_budget* budget; /* NULL inherits the scope limits. */
 } verin_linear_solve_options;
 void verin_linear_solve_options_init(verin_linear_solve_options* options);
 verin_status verin_linear_solve(verin_context* ctx, verin_expression matrix, verin_expression right_side, const verin_linear_solve_options* options, verin_expression* result);
@@ -186,6 +198,7 @@ verin_status verin_linear_solve_lazy(verin_context* ctx, verin_expression matrix
  */
 typedef struct verin_row_reduce_options {
     size_t size; /* sizeof(verin_row_reduce_options), set by verin_row_reduce_options_init */
+    const verin_call_budget* budget; /* NULL inherits the scope limits. */
 } verin_row_reduce_options;
 void verin_row_reduce_options_init(verin_row_reduce_options* options);
 verin_status verin_row_reduce(verin_context* ctx, verin_expression matrix, const verin_row_reduce_options* options, verin_expression* result);
@@ -200,6 +213,7 @@ verin_status verin_row_reduce_lazy(verin_context* ctx, verin_expression matrix, 
  */
 typedef struct verin_pivot_columns_options {
     size_t size; /* sizeof(verin_pivot_columns_options), set by verin_pivot_columns_options_init */
+    const verin_call_budget* budget; /* NULL inherits the scope limits. */
 } verin_pivot_columns_options;
 void verin_pivot_columns_options_init(verin_pivot_columns_options* options);
 verin_status verin_pivot_columns(verin_context* ctx, verin_expression matrix, const verin_pivot_columns_options* options, verin_value** result);
@@ -213,6 +227,7 @@ verin_status verin_pivot_columns(verin_context* ctx, verin_expression matrix, co
  */
 typedef struct verin_rank_options {
     size_t size; /* sizeof(verin_rank_options), set by verin_rank_options_init */
+    const verin_call_budget* budget; /* NULL inherits the scope limits. */
 } verin_rank_options;
 void verin_rank_options_init(verin_rank_options* options);
 verin_status verin_rank(verin_context* ctx, verin_expression matrix, const verin_rank_options* options, verin_expression* result);
@@ -226,6 +241,7 @@ verin_status verin_rank(verin_context* ctx, verin_expression matrix, const verin
  */
 typedef struct verin_null_space_options {
     size_t size; /* sizeof(verin_null_space_options), set by verin_null_space_options_init */
+    const verin_call_budget* budget; /* NULL inherits the scope limits. */
 } verin_null_space_options;
 void verin_null_space_options_init(verin_null_space_options* options);
 verin_status verin_null_space(verin_context* ctx, verin_expression matrix, const verin_null_space_options* options, verin_value** result);
@@ -240,6 +256,7 @@ verin_status verin_null_space(verin_context* ctx, verin_expression matrix, const
  */
 typedef struct verin_characteristic_polynomial_options {
     size_t size; /* sizeof(verin_characteristic_polynomial_options), set by verin_characteristic_polynomial_options_init */
+    const verin_call_budget* budget; /* NULL inherits the scope limits. */
 } verin_characteristic_polynomial_options;
 void verin_characteristic_polynomial_options_init(verin_characteristic_polynomial_options* options);
 verin_status verin_characteristic_polynomial(verin_context* ctx, verin_expression matrix, verin_expression variable, const verin_characteristic_polynomial_options* options, verin_expression* result);
@@ -256,6 +273,7 @@ verin_status verin_characteristic_polynomial_lazy(verin_context* ctx, verin_expr
  */
 typedef struct verin_matrix_power_options {
     size_t size; /* sizeof(verin_matrix_power_options), set by verin_matrix_power_options_init */
+    const verin_call_budget* budget; /* NULL inherits the scope limits. */
 } verin_matrix_power_options;
 void verin_matrix_power_options_init(verin_matrix_power_options* options);
 verin_status verin_matrix_power(verin_context* ctx, verin_expression matrix, int64_t exponent, const verin_matrix_power_options* options, verin_expression* result);
@@ -270,6 +288,7 @@ verin_status verin_matrix_power_lazy(verin_context* ctx, verin_expression matrix
  */
 typedef struct verin_echelon_form_options {
     size_t size; /* sizeof(verin_echelon_form_options), set by verin_echelon_form_options_init */
+    const verin_call_budget* budget; /* NULL inherits the scope limits. */
 } verin_echelon_form_options;
 void verin_echelon_form_options_init(verin_echelon_form_options* options);
 verin_status verin_echelon_form(verin_context* ctx, verin_expression matrix, const verin_echelon_form_options* options, verin_expression* result);
@@ -284,6 +303,7 @@ verin_status verin_echelon_form_lazy(verin_context* ctx, verin_expression matrix
  */
 typedef struct verin_row_space_options {
     size_t size; /* sizeof(verin_row_space_options), set by verin_row_space_options_init */
+    const verin_call_budget* budget; /* NULL inherits the scope limits. */
 } verin_row_space_options;
 void verin_row_space_options_init(verin_row_space_options* options);
 verin_status verin_row_space(verin_context* ctx, verin_expression matrix, const verin_row_space_options* options, verin_value** result);
@@ -297,6 +317,7 @@ verin_status verin_row_space(verin_context* ctx, verin_expression matrix, const 
  */
 typedef struct verin_column_space_options {
     size_t size; /* sizeof(verin_column_space_options), set by verin_column_space_options_init */
+    const verin_call_budget* budget; /* NULL inherits the scope limits. */
 } verin_column_space_options;
 void verin_column_space_options_init(verin_column_space_options* options);
 verin_status verin_column_space(verin_context* ctx, verin_expression matrix, const verin_column_space_options* options, verin_value** result);
@@ -312,6 +333,7 @@ verin_status verin_column_space(verin_context* ctx, verin_expression matrix, con
  */
 typedef struct verin_cofactor_options {
     size_t size; /* sizeof(verin_cofactor_options), set by verin_cofactor_options_init */
+    const verin_call_budget* budget; /* NULL inherits the scope limits. */
 } verin_cofactor_options;
 void verin_cofactor_options_init(verin_cofactor_options* options);
 verin_status verin_cofactor(verin_context* ctx, verin_expression matrix, int64_t row, int64_t column, const verin_cofactor_options* options, verin_expression* result);
@@ -326,6 +348,7 @@ verin_status verin_cofactor(verin_context* ctx, verin_expression matrix, int64_t
  */
 typedef struct verin_cofactor_matrix_options {
     size_t size; /* sizeof(verin_cofactor_matrix_options), set by verin_cofactor_matrix_options_init */
+    const verin_call_budget* budget; /* NULL inherits the scope limits. */
 } verin_cofactor_matrix_options;
 void verin_cofactor_matrix_options_init(verin_cofactor_matrix_options* options);
 verin_status verin_cofactor_matrix(verin_context* ctx, verin_expression matrix, const verin_cofactor_matrix_options* options, verin_expression* result);
@@ -341,6 +364,7 @@ verin_status verin_cofactor_matrix_lazy(verin_context* ctx, verin_expression mat
  */
 typedef struct verin_adjugate_options {
     size_t size; /* sizeof(verin_adjugate_options), set by verin_adjugate_options_init */
+    const verin_call_budget* budget; /* NULL inherits the scope limits. */
 } verin_adjugate_options;
 void verin_adjugate_options_init(verin_adjugate_options* options);
 verin_status verin_adjugate(verin_context* ctx, verin_expression matrix, const verin_adjugate_options* options, verin_expression* result);
@@ -355,6 +379,7 @@ verin_status verin_adjugate_lazy(verin_context* ctx, verin_expression matrix, co
  */
 typedef struct verin_is_nilpotent_options {
     size_t size; /* sizeof(verin_is_nilpotent_options), set by verin_is_nilpotent_options_init */
+    const verin_call_budget* budget; /* NULL inherits the scope limits. */
 } verin_is_nilpotent_options;
 void verin_is_nilpotent_options_init(verin_is_nilpotent_options* options);
 verin_status verin_is_nilpotent(verin_context* ctx, verin_expression matrix, const verin_is_nilpotent_options* options, verin_expression* result);

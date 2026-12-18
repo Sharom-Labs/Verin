@@ -48,6 +48,7 @@ pub fn gruntz_evaluation(session: &Session<'_, '_>) -> Result<String, Error> {
                 let options = LimitOptions {
                     to: Some(infinity),
                     side: LimitSide::Both,
+                    ..Default::default()
                 };
                 ctx.force(ctx.limit(input, x, options)?)
             })

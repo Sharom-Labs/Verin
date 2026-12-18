@@ -4,7 +4,7 @@
 
 use verin_kernel::{Ctx, Error, Expr, Integer, Value};
 
-use crate::{Lazy, OperationCache, into_bool, into_expression, into_integer, into_list, lazy_call};
+use crate::{CallBudget, Lazy, OperationCache, into_bool, into_expression, into_integer, into_list, lazy_call, typed_call};
 
 /// The operations this area declares, for `RegistryBuilder::finish`.
 pub(crate) const OPERATION_NAMES: &[&str] = &["expand", "factor", "cancel", "together", "gcd", "pseudo_remainder", "subresultants", "resultant", "discriminant", "degree", "groebner_basis", "reduce", "is_in_ideal", "is_zero_dimensional"];
@@ -14,20 +14,20 @@ pub(crate) const CACHEABLE_OPERATIONS: &[&str] = &["expand", "factor", "cancel",
 
 /// The declared parameter types of this area's operations, for bindings.
 pub(crate) const OPERATION_SIGNATURES: &[crate::OperationSignature] = &[
-    crate::OperationSignature { name: "expand", parameters: &[crate::ParameterType::Expression], pending_class: crate::PendingClass::Expression },
-    crate::OperationSignature { name: "factor", parameters: &[crate::ParameterType::Expression], pending_class: crate::PendingClass::Expression },
-    crate::OperationSignature { name: "cancel", parameters: &[crate::ParameterType::Expression], pending_class: crate::PendingClass::Expression },
-    crate::OperationSignature { name: "together", parameters: &[crate::ParameterType::Expression], pending_class: crate::PendingClass::Expression },
-    crate::OperationSignature { name: "gcd", parameters: &[crate::ParameterType::Expression, crate::ParameterType::Expression], pending_class: crate::PendingClass::Expression },
-    crate::OperationSignature { name: "pseudo_remainder", parameters: &[crate::ParameterType::Expression, crate::ParameterType::Expression, crate::ParameterType::Expression], pending_class: crate::PendingClass::Expression },
-    crate::OperationSignature { name: "subresultants", parameters: &[crate::ParameterType::Expression, crate::ParameterType::Expression, crate::ParameterType::Expression], pending_class: crate::PendingClass::Expression },
-    crate::OperationSignature { name: "resultant", parameters: &[crate::ParameterType::Expression, crate::ParameterType::Expression, crate::ParameterType::Expression], pending_class: crate::PendingClass::Expression },
-    crate::OperationSignature { name: "discriminant", parameters: &[crate::ParameterType::Expression, crate::ParameterType::Expression], pending_class: crate::PendingClass::Expression },
-    crate::OperationSignature { name: "degree", parameters: &[crate::ParameterType::Expression, crate::ParameterType::List(&crate::ParameterType::Expression)], pending_class: crate::PendingClass::Expression },
-    crate::OperationSignature { name: "groebner_basis", parameters: &[crate::ParameterType::List(&crate::ParameterType::Expression), crate::ParameterType::List(&crate::ParameterType::Expression), crate::ParameterType::Choice(&["lexicographic", "graded_lexicographic", "graded_reverse_lexicographic"]), crate::ParameterType::Optional(&crate::ParameterType::Integer)], pending_class: crate::PendingClass::Expression },
-    crate::OperationSignature { name: "reduce", parameters: &[crate::ParameterType::Expression, crate::ParameterType::List(&crate::ParameterType::Expression), crate::ParameterType::List(&crate::ParameterType::Expression), crate::ParameterType::Choice(&["lexicographic", "graded_lexicographic", "graded_reverse_lexicographic"]), crate::ParameterType::Optional(&crate::ParameterType::Integer)], pending_class: crate::PendingClass::Expression },
-    crate::OperationSignature { name: "is_in_ideal", parameters: &[crate::ParameterType::Expression, crate::ParameterType::List(&crate::ParameterType::Expression), crate::ParameterType::List(&crate::ParameterType::Expression), crate::ParameterType::Optional(&crate::ParameterType::Integer)], pending_class: crate::PendingClass::Expression },
-    crate::OperationSignature { name: "is_zero_dimensional", parameters: &[crate::ParameterType::List(&crate::ParameterType::Expression), crate::ParameterType::List(&crate::ParameterType::Expression), crate::ParameterType::Optional(&crate::ParameterType::Integer)], pending_class: crate::PendingClass::Expression },
+    crate::OperationSignature { name: "expand", parameters: &[crate::ParameterType::Expression], pending_class: crate::PendingClass::Expression, result: crate::CallResultKind::Expression },
+    crate::OperationSignature { name: "factor", parameters: &[crate::ParameterType::Expression], pending_class: crate::PendingClass::Expression, result: crate::CallResultKind::Expression },
+    crate::OperationSignature { name: "cancel", parameters: &[crate::ParameterType::Expression], pending_class: crate::PendingClass::Expression, result: crate::CallResultKind::Expression },
+    crate::OperationSignature { name: "together", parameters: &[crate::ParameterType::Expression], pending_class: crate::PendingClass::Expression, result: crate::CallResultKind::Expression },
+    crate::OperationSignature { name: "gcd", parameters: &[crate::ParameterType::Expression, crate::ParameterType::Expression], pending_class: crate::PendingClass::Expression, result: crate::CallResultKind::Expression },
+    crate::OperationSignature { name: "pseudo_remainder", parameters: &[crate::ParameterType::Expression, crate::ParameterType::Expression, crate::ParameterType::Expression], pending_class: crate::PendingClass::Expression, result: crate::CallResultKind::Expression },
+    crate::OperationSignature { name: "subresultants", parameters: &[crate::ParameterType::Expression, crate::ParameterType::Expression, crate::ParameterType::Expression], pending_class: crate::PendingClass::Expression, result: crate::CallResultKind::Other },
+    crate::OperationSignature { name: "resultant", parameters: &[crate::ParameterType::Expression, crate::ParameterType::Expression, crate::ParameterType::Expression], pending_class: crate::PendingClass::Expression, result: crate::CallResultKind::Expression },
+    crate::OperationSignature { name: "discriminant", parameters: &[crate::ParameterType::Expression, crate::ParameterType::Expression], pending_class: crate::PendingClass::Expression, result: crate::CallResultKind::Expression },
+    crate::OperationSignature { name: "degree", parameters: &[crate::ParameterType::Expression, crate::ParameterType::List(&crate::ParameterType::Expression)], pending_class: crate::PendingClass::Expression, result: crate::CallResultKind::Other },
+    crate::OperationSignature { name: "groebner_basis", parameters: &[crate::ParameterType::List(&crate::ParameterType::Expression), crate::ParameterType::List(&crate::ParameterType::Expression), crate::ParameterType::Choice(&["lexicographic", "graded_lexicographic", "graded_reverse_lexicographic"]), crate::ParameterType::Optional(&crate::ParameterType::Integer)], pending_class: crate::PendingClass::Expression, result: crate::CallResultKind::Other },
+    crate::OperationSignature { name: "reduce", parameters: &[crate::ParameterType::Expression, crate::ParameterType::List(&crate::ParameterType::Expression), crate::ParameterType::List(&crate::ParameterType::Expression), crate::ParameterType::Choice(&["lexicographic", "graded_lexicographic", "graded_reverse_lexicographic"]), crate::ParameterType::Optional(&crate::ParameterType::Integer)], pending_class: crate::PendingClass::Expression, result: crate::CallResultKind::Expression },
+    crate::OperationSignature { name: "is_in_ideal", parameters: &[crate::ParameterType::Expression, crate::ParameterType::List(&crate::ParameterType::Expression), crate::ParameterType::List(&crate::ParameterType::Expression), crate::ParameterType::Optional(&crate::ParameterType::Integer)], pending_class: crate::PendingClass::Expression, result: crate::CallResultKind::Other },
+    crate::OperationSignature { name: "is_zero_dimensional", parameters: &[crate::ParameterType::List(&crate::ParameterType::Expression), crate::ParameterType::List(&crate::ParameterType::Expression), crate::ParameterType::Optional(&crate::ParameterType::Integer)], pending_class: crate::PendingClass::Expression, result: crate::CallResultKind::Other },
 ];
 
 static EXPAND: OperationCache = OperationCache::new("expand");
@@ -60,101 +60,151 @@ static IS_ZERO_DIMENSIONAL: OperationCache = OperationCache::new("is_zero_dimens
 
 /// Options for `expand`.
 #[derive(Clone, Debug, PartialEq)]
-pub struct ExpandOptions {}
+pub struct ExpandOptions {
+    /// Time and memory caps for this call.
+    pub budget: CallBudget,
+}
 
 impl Default for ExpandOptions {
     fn default() -> ExpandOptions {
-        ExpandOptions {}
+        ExpandOptions {
+            budget: CallBudget::default(),
+        }
     }
 }
 
 /// Options for `factor`.
 #[derive(Clone, Debug, PartialEq)]
-pub struct FactorOptions {}
+pub struct FactorOptions {
+    /// Time and memory caps for this call.
+    pub budget: CallBudget,
+}
 
 impl Default for FactorOptions {
     fn default() -> FactorOptions {
-        FactorOptions {}
+        FactorOptions {
+            budget: CallBudget::default(),
+        }
     }
 }
 
 /// Options for `cancel`.
 #[derive(Clone, Debug, PartialEq)]
-pub struct CancelOptions {}
+pub struct CancelOptions {
+    /// Time and memory caps for this call.
+    pub budget: CallBudget,
+}
 
 impl Default for CancelOptions {
     fn default() -> CancelOptions {
-        CancelOptions {}
+        CancelOptions {
+            budget: CallBudget::default(),
+        }
     }
 }
 
 /// Options for `together`.
 #[derive(Clone, Debug, PartialEq)]
-pub struct TogetherOptions {}
+pub struct TogetherOptions {
+    /// Time and memory caps for this call.
+    pub budget: CallBudget,
+}
 
 impl Default for TogetherOptions {
     fn default() -> TogetherOptions {
-        TogetherOptions {}
+        TogetherOptions {
+            budget: CallBudget::default(),
+        }
     }
 }
 
 /// Options for `gcd`.
 #[derive(Clone, Debug, PartialEq)]
-pub struct GcdOptions {}
+pub struct GcdOptions {
+    /// Time and memory caps for this call.
+    pub budget: CallBudget,
+}
 
 impl Default for GcdOptions {
     fn default() -> GcdOptions {
-        GcdOptions {}
+        GcdOptions {
+            budget: CallBudget::default(),
+        }
     }
 }
 
 /// Options for `pseudo_remainder`.
 #[derive(Clone, Debug, PartialEq)]
-pub struct PseudoRemainderOptions {}
+pub struct PseudoRemainderOptions {
+    /// Time and memory caps for this call.
+    pub budget: CallBudget,
+}
 
 impl Default for PseudoRemainderOptions {
     fn default() -> PseudoRemainderOptions {
-        PseudoRemainderOptions {}
+        PseudoRemainderOptions {
+            budget: CallBudget::default(),
+        }
     }
 }
 
 /// Options for `subresultants`.
 #[derive(Clone, Debug, PartialEq)]
-pub struct SubresultantsOptions {}
+pub struct SubresultantsOptions {
+    /// Time and memory caps for this call.
+    pub budget: CallBudget,
+}
 
 impl Default for SubresultantsOptions {
     fn default() -> SubresultantsOptions {
-        SubresultantsOptions {}
+        SubresultantsOptions {
+            budget: CallBudget::default(),
+        }
     }
 }
 
 /// Options for `resultant`.
 #[derive(Clone, Debug, PartialEq)]
-pub struct ResultantOptions {}
+pub struct ResultantOptions {
+    /// Time and memory caps for this call.
+    pub budget: CallBudget,
+}
 
 impl Default for ResultantOptions {
     fn default() -> ResultantOptions {
-        ResultantOptions {}
+        ResultantOptions {
+            budget: CallBudget::default(),
+        }
     }
 }
 
 /// Options for `discriminant`.
 #[derive(Clone, Debug, PartialEq)]
-pub struct DiscriminantOptions {}
+pub struct DiscriminantOptions {
+    /// Time and memory caps for this call.
+    pub budget: CallBudget,
+}
 
 impl Default for DiscriminantOptions {
     fn default() -> DiscriminantOptions {
-        DiscriminantOptions {}
+        DiscriminantOptions {
+            budget: CallBudget::default(),
+        }
     }
 }
 
 /// Options for `degree`.
 #[derive(Clone, Debug, PartialEq)]
-pub struct DegreeOptions {}
+pub struct DegreeOptions {
+    /// Time and memory caps for this call.
+    pub budget: CallBudget,
+}
 
 impl Default for DegreeOptions {
     fn default() -> DegreeOptions {
-        DegreeOptions {}
+        DegreeOptions {
+            budget: CallBudget::default(),
+        }
     }
 }
 
@@ -194,6 +244,8 @@ pub struct GroebnerBasisOptions {
     pub order: GroebnerBasisOrder,
     /// Compute over the integers modulo this prime instead of the rationals.
     pub modulus: Option<Integer>,
+    /// Time and memory caps for this call.
+    pub budget: CallBudget,
 }
 
 impl Default for GroebnerBasisOptions {
@@ -201,6 +253,7 @@ impl Default for GroebnerBasisOptions {
         GroebnerBasisOptions {
             order: GroebnerBasisOrder::Lexicographic,
             modulus: None,
+            budget: CallBudget::default(),
         }
     }
 }
@@ -241,6 +294,8 @@ pub struct ReduceOptions {
     pub order: ReduceOrder,
     /// Compute over the integers modulo this prime instead of the rationals.
     pub modulus: Option<Integer>,
+    /// Time and memory caps for this call.
+    pub budget: CallBudget,
 }
 
 impl Default for ReduceOptions {
@@ -248,6 +303,7 @@ impl Default for ReduceOptions {
         ReduceOptions {
             order: ReduceOrder::Lexicographic,
             modulus: None,
+            budget: CallBudget::default(),
         }
     }
 }
@@ -257,12 +313,15 @@ impl Default for ReduceOptions {
 pub struct IsInIdealOptions {
     /// Compute over the integers modulo this prime instead of the rationals.
     pub modulus: Option<Integer>,
+    /// Time and memory caps for this call.
+    pub budget: CallBudget,
 }
 
 impl Default for IsInIdealOptions {
     fn default() -> IsInIdealOptions {
         IsInIdealOptions {
             modulus: None,
+            budget: CallBudget::default(),
         }
     }
 }
@@ -272,12 +331,15 @@ impl Default for IsInIdealOptions {
 pub struct IsZeroDimensionalOptions {
     /// Compute over the integers modulo this prime instead of the rationals.
     pub modulus: Option<Integer>,
+    /// Time and memory caps for this call.
+    pub budget: CallBudget,
 }
 
 impl Default for IsZeroDimensionalOptions {
     fn default() -> IsZeroDimensionalOptions {
         IsZeroDimensionalOptions {
             modulus: None,
+            budget: CallBudget::default(),
         }
     }
 }
@@ -414,127 +476,127 @@ pub trait AlgebraOperations {
 
 macro_rules! methods { () => {
     fn expand(&self, expression: Expr, options: ExpandOptions) -> Result<Expr, Error> {
-        let ExpandOptions {} = options;
-        let result = self.call(EXPAND.resolve(self)?, &[Value::Expr(expression)])?;
+        let ExpandOptions { budget } = options;
+        let result = typed_call(self, &EXPAND, &[Value::Expr(expression)], budget, crate::CallResultKind::Expression)?;
         into_expression("expand", result)
     }
 
     fn factor(&self, expression: Expr, options: FactorOptions) -> Result<Expr, Error> {
-        let FactorOptions {} = options;
-        let result = self.call(FACTOR.resolve(self)?, &[Value::Expr(expression)])?;
+        let FactorOptions { budget } = options;
+        let result = typed_call(self, &FACTOR, &[Value::Expr(expression)], budget, crate::CallResultKind::Expression)?;
         into_expression("factor", result)
     }
 
     fn cancel(&self, expression: Expr, options: CancelOptions) -> Result<Expr, Error> {
-        let CancelOptions {} = options;
-        let result = self.call(CANCEL.resolve(self)?, &[Value::Expr(expression)])?;
+        let CancelOptions { budget } = options;
+        let result = typed_call(self, &CANCEL, &[Value::Expr(expression)], budget, crate::CallResultKind::Expression)?;
         into_expression("cancel", result)
     }
 
     fn together(&self, expression: Expr, options: TogetherOptions) -> Result<Expr, Error> {
-        let TogetherOptions {} = options;
-        let result = self.call(TOGETHER.resolve(self)?, &[Value::Expr(expression)])?;
+        let TogetherOptions { budget } = options;
+        let result = typed_call(self, &TOGETHER, &[Value::Expr(expression)], budget, crate::CallResultKind::Expression)?;
         into_expression("together", result)
     }
 
     fn gcd(&self, expression: Expr, other: Expr, options: GcdOptions) -> Result<Expr, Error> {
-        let GcdOptions {} = options;
-        let result = self.call(GCD.resolve(self)?, &[
+        let GcdOptions { budget } = options;
+        let result = typed_call(self, &GCD, &[
             Value::Expr(expression),
             Value::Expr(other),
-        ])?;
+        ], budget, crate::CallResultKind::Expression)?;
         into_expression("gcd", result)
     }
 
     fn pseudo_remainder(&self, expression: Expr, other: Expr, variable: Expr, options: PseudoRemainderOptions) -> Result<Expr, Error> {
-        let PseudoRemainderOptions {} = options;
-        let result = self.call(PSEUDO_REMAINDER.resolve(self)?, &[
+        let PseudoRemainderOptions { budget } = options;
+        let result = typed_call(self, &PSEUDO_REMAINDER, &[
             Value::Expr(expression),
             Value::Expr(other),
             Value::Expr(variable),
-        ])?;
+        ], budget, crate::CallResultKind::Expression)?;
         into_expression("pseudo_remainder", result)
     }
 
     fn subresultants(&self, expression: Expr, other: Expr, variable: Expr, options: SubresultantsOptions) -> Result<Vec<Expr>, Error> {
-        let SubresultantsOptions {} = options;
-        let result = self.call(SUBRESULTANTS.resolve(self)?, &[
+        let SubresultantsOptions { budget } = options;
+        let result = typed_call(self, &SUBRESULTANTS, &[
             Value::Expr(expression),
             Value::Expr(other),
             Value::Expr(variable),
-        ])?;
+        ], budget, crate::CallResultKind::Other)?;
         into_list("subresultants", result)?.into_iter().map(|item| into_expression("subresultants", item)).collect()
     }
 
     fn resultant(&self, expression: Expr, other: Expr, variable: Expr, options: ResultantOptions) -> Result<Expr, Error> {
-        let ResultantOptions {} = options;
-        let result = self.call(RESULTANT.resolve(self)?, &[
+        let ResultantOptions { budget } = options;
+        let result = typed_call(self, &RESULTANT, &[
             Value::Expr(expression),
             Value::Expr(other),
             Value::Expr(variable),
-        ])?;
+        ], budget, crate::CallResultKind::Expression)?;
         into_expression("resultant", result)
     }
 
     fn discriminant(&self, expression: Expr, variable: Expr, options: DiscriminantOptions) -> Result<Expr, Error> {
-        let DiscriminantOptions {} = options;
-        let result = self.call(DISCRIMINANT.resolve(self)?, &[
+        let DiscriminantOptions { budget } = options;
+        let result = typed_call(self, &DISCRIMINANT, &[
             Value::Expr(expression),
             Value::Expr(variable),
-        ])?;
+        ], budget, crate::CallResultKind::Expression)?;
         into_expression("discriminant", result)
     }
 
     fn degree(&self, expression: Expr, variables: &[Expr], options: DegreeOptions) -> Result<Integer, Error> {
-        let DegreeOptions {} = options;
-        let result = self.call(DEGREE.resolve(self)?, &[
+        let DegreeOptions { budget } = options;
+        let result = typed_call(self, &DEGREE, &[
             Value::Expr(expression),
             Value::List(variables.iter().map(|item| Value::Expr(*item)).collect()),
-        ])?;
+        ], budget, crate::CallResultKind::Other)?;
         into_integer("degree", result)
     }
 
     fn groebner_basis(&self, polynomials: &[Expr], variables: &[Expr], options: GroebnerBasisOptions) -> Result<Vec<Expr>, Error> {
-        let GroebnerBasisOptions { order, modulus } = options;
-        let result = self.call(GROEBNER_BASIS.resolve(self)?, &[
+        let GroebnerBasisOptions { order, modulus, budget } = options;
+        let result = typed_call(self, &GROEBNER_BASIS, &[
             Value::List(polynomials.iter().map(|item| Value::Expr(*item)).collect()),
             Value::List(variables.iter().map(|item| Value::Expr(*item)).collect()),
             Value::Text(order.name().to_owned()),
             match modulus { Some(value) => Value::Integer(value), None => Value::Nothing },
-        ])?;
+        ], budget, crate::CallResultKind::Other)?;
         into_list("groebner_basis", result)?.into_iter().map(|item| into_expression("groebner_basis", item)).collect()
     }
 
     fn reduce(&self, expression: Expr, polynomials: &[Expr], variables: &[Expr], options: ReduceOptions) -> Result<Expr, Error> {
-        let ReduceOptions { order, modulus } = options;
-        let result = self.call(REDUCE.resolve(self)?, &[
+        let ReduceOptions { order, modulus, budget } = options;
+        let result = typed_call(self, &REDUCE, &[
             Value::Expr(expression),
             Value::List(polynomials.iter().map(|item| Value::Expr(*item)).collect()),
             Value::List(variables.iter().map(|item| Value::Expr(*item)).collect()),
             Value::Text(order.name().to_owned()),
             match modulus { Some(value) => Value::Integer(value), None => Value::Nothing },
-        ])?;
+        ], budget, crate::CallResultKind::Expression)?;
         into_expression("reduce", result)
     }
 
     fn is_in_ideal(&self, expression: Expr, polynomials: &[Expr], variables: &[Expr], options: IsInIdealOptions) -> Result<bool, Error> {
-        let IsInIdealOptions { modulus } = options;
-        let result = self.call(IS_IN_IDEAL.resolve(self)?, &[
+        let IsInIdealOptions { modulus, budget } = options;
+        let result = typed_call(self, &IS_IN_IDEAL, &[
             Value::Expr(expression),
             Value::List(polynomials.iter().map(|item| Value::Expr(*item)).collect()),
             Value::List(variables.iter().map(|item| Value::Expr(*item)).collect()),
             match modulus { Some(value) => Value::Integer(value), None => Value::Nothing },
-        ])?;
+        ], budget, crate::CallResultKind::Other)?;
         into_bool("is_in_ideal", result)
     }
 
     fn is_zero_dimensional(&self, polynomials: &[Expr], variables: &[Expr], options: IsZeroDimensionalOptions) -> Result<bool, Error> {
-        let IsZeroDimensionalOptions { modulus } = options;
-        let result = self.call(IS_ZERO_DIMENSIONAL.resolve(self)?, &[
+        let IsZeroDimensionalOptions { modulus, budget } = options;
+        let result = typed_call(self, &IS_ZERO_DIMENSIONAL, &[
             Value::List(polynomials.iter().map(|item| Value::Expr(*item)).collect()),
             Value::List(variables.iter().map(|item| Value::Expr(*item)).collect()),
             match modulus { Some(value) => Value::Integer(value), None => Value::Nothing },
-        ])?;
+        ], budget, crate::CallResultKind::Other)?;
         into_bool("is_zero_dimensional", result)
     }
 } }
@@ -547,91 +609,91 @@ impl Lazy<'_, '_> {
     ///
     /// Its facts are unknown until it runs: declarations cannot name a facts hook yet.
     pub fn expand(&self, expression: Expr, options: ExpandOptions) -> Result<Expr, Error> {
-        let ExpandOptions {} = options;
-        lazy_call(self.ctx, &EXPAND, vec![Value::Expr(expression)])
+        let ExpandOptions { budget } = options;
+        lazy_call(self.ctx, &EXPAND, vec![Value::Expr(expression)], budget)
     }
 
     /// Like [`AlgebraOperations::factor`], but returns a pending value that is computed when observed.
     ///
     /// Its facts are unknown until it runs: declarations cannot name a facts hook yet.
     pub fn factor(&self, expression: Expr, options: FactorOptions) -> Result<Expr, Error> {
-        let FactorOptions {} = options;
-        lazy_call(self.ctx, &FACTOR, vec![Value::Expr(expression)])
+        let FactorOptions { budget } = options;
+        lazy_call(self.ctx, &FACTOR, vec![Value::Expr(expression)], budget)
     }
 
     /// Like [`AlgebraOperations::cancel`], but returns a pending value that is computed when observed.
     ///
     /// Its facts are unknown until it runs: declarations cannot name a facts hook yet.
     pub fn cancel(&self, expression: Expr, options: CancelOptions) -> Result<Expr, Error> {
-        let CancelOptions {} = options;
-        lazy_call(self.ctx, &CANCEL, vec![Value::Expr(expression)])
+        let CancelOptions { budget } = options;
+        lazy_call(self.ctx, &CANCEL, vec![Value::Expr(expression)], budget)
     }
 
     /// Like [`AlgebraOperations::together`], but returns a pending value that is computed when observed.
     ///
     /// Its facts are unknown until it runs: declarations cannot name a facts hook yet.
     pub fn together(&self, expression: Expr, options: TogetherOptions) -> Result<Expr, Error> {
-        let TogetherOptions {} = options;
-        lazy_call(self.ctx, &TOGETHER, vec![Value::Expr(expression)])
+        let TogetherOptions { budget } = options;
+        lazy_call(self.ctx, &TOGETHER, vec![Value::Expr(expression)], budget)
     }
 
     /// Like [`AlgebraOperations::gcd`], but returns a pending value that is computed when observed.
     ///
     /// Its facts are unknown until it runs: declarations cannot name a facts hook yet.
     pub fn gcd(&self, expression: Expr, other: Expr, options: GcdOptions) -> Result<Expr, Error> {
-        let GcdOptions {} = options;
+        let GcdOptions { budget } = options;
         lazy_call(self.ctx, &GCD, vec![
             Value::Expr(expression),
             Value::Expr(other),
-        ])
+        ], budget)
     }
 
     /// Like [`AlgebraOperations::pseudo_remainder`], but returns a pending value that is computed when observed.
     ///
     /// Its facts are unknown until it runs: declarations cannot name a facts hook yet.
     pub fn pseudo_remainder(&self, expression: Expr, other: Expr, variable: Expr, options: PseudoRemainderOptions) -> Result<Expr, Error> {
-        let PseudoRemainderOptions {} = options;
+        let PseudoRemainderOptions { budget } = options;
         lazy_call(self.ctx, &PSEUDO_REMAINDER, vec![
             Value::Expr(expression),
             Value::Expr(other),
             Value::Expr(variable),
-        ])
+        ], budget)
     }
 
     /// Like [`AlgebraOperations::resultant`], but returns a pending value that is computed when observed.
     ///
     /// Its facts are unknown until it runs: declarations cannot name a facts hook yet.
     pub fn resultant(&self, expression: Expr, other: Expr, variable: Expr, options: ResultantOptions) -> Result<Expr, Error> {
-        let ResultantOptions {} = options;
+        let ResultantOptions { budget } = options;
         lazy_call(self.ctx, &RESULTANT, vec![
             Value::Expr(expression),
             Value::Expr(other),
             Value::Expr(variable),
-        ])
+        ], budget)
     }
 
     /// Like [`AlgebraOperations::discriminant`], but returns a pending value that is computed when observed.
     ///
     /// Its facts are unknown until it runs: declarations cannot name a facts hook yet.
     pub fn discriminant(&self, expression: Expr, variable: Expr, options: DiscriminantOptions) -> Result<Expr, Error> {
-        let DiscriminantOptions {} = options;
+        let DiscriminantOptions { budget } = options;
         lazy_call(self.ctx, &DISCRIMINANT, vec![
             Value::Expr(expression),
             Value::Expr(variable),
-        ])
+        ], budget)
     }
 
     /// Like [`AlgebraOperations::reduce`], but returns a pending value that is computed when observed.
     ///
     /// Its facts are unknown until it runs: declarations cannot name a facts hook yet.
     pub fn reduce(&self, expression: Expr, polynomials: &[Expr], variables: &[Expr], options: ReduceOptions) -> Result<Expr, Error> {
-        let ReduceOptions { order, modulus } = options;
+        let ReduceOptions { order, modulus, budget } = options;
         lazy_call(self.ctx, &REDUCE, vec![
             Value::Expr(expression),
             Value::List(polynomials.iter().map(|item| Value::Expr(*item)).collect()),
             Value::List(variables.iter().map(|item| Value::Expr(*item)).collect()),
             Value::Text(order.name().to_owned()),
             match modulus { Some(value) => Value::Integer(value), None => Value::Nothing },
-        ])
+        ], budget)
     }
 }

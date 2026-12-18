@@ -65,6 +65,7 @@ fn examples(ctx: &Ctx<'_>, limit: bool) -> Result<Vec<Certificate>, Error> {
                             } else {
                                 LimitSide::Both
                             },
+                            ..Default::default()
                         },
                     )
                 })?
@@ -81,6 +82,7 @@ fn examples(ctx: &Ctx<'_>, limit: bool) -> Result<Vec<Certificate>, Error> {
                             } else {
                                 SeriesExpansionSide::Both
                             },
+                            ..Default::default()
                         },
                     )
                 })?
@@ -102,6 +104,7 @@ fn examples(ctx: &Ctx<'_>, limit: bool) -> Result<Vec<Certificate>, Error> {
                 LimitOptions {
                     to: Some(int(ctx, 2)),
                     side: LimitSide::Left,
+                    ..Default::default()
                 },
             )
         })?
@@ -114,6 +117,7 @@ fn examples(ctx: &Ctx<'_>, limit: bool) -> Result<Vec<Certificate>, Error> {
                     at: Some(int(ctx, 2)),
                     up_to: Some(int(ctx, 2)),
                     side: SeriesExpansionSide::Left,
+                    ..Default::default()
                 },
             )
         })?

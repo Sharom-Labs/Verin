@@ -27,6 +27,7 @@ typedef int32_t verin_integrate_method;
 typedef struct verin_integrate_options {
     size_t size; /* sizeof(verin_integrate_options), set by verin_integrate_options_init */
     verin_integrate_method method; /* How to integrate: `"auto"` tries every method; `"power_rule"` integrates term by term with the power rule (`c·xⁿ`, symbolic `n` split at `n = −1`); `"hermite"` integrates rational functions of the variable by Hermite reduction and the Rothstein–Trager logarithmic part; `"risch"` uses differential towers, including the rational base case; `"rubi"` applies Rubi's rules that Lean certifies in the variable's domain (OpenSymbolicRules), in order. Default: VERIN_INTEGRATE_METHOD_AUTO. */
+    const verin_call_budget* budget; /* NULL inherits the scope limits. */
 } verin_integrate_options;
 void verin_integrate_options_init(verin_integrate_options* options);
 verin_status verin_integrate(verin_context* ctx, verin_expression expression, verin_expression variable, const verin_integrate_options* options, verin_expression* result);

@@ -72,6 +72,7 @@ pub fn solve_with(
         &unknowns,
         SolveOptions {
             method: method(method_name),
+            ..Default::default()
         },
     )?;
     ctx.force(result)

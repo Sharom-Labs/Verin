@@ -189,6 +189,9 @@ pub unsafe extern "C" fn verin_context_set_{name}(ctx: *const Context, v: {ffi})
 
 fn service(name: &str, kind: Service, rust: &mut String, c: &mut String) {
     use Service::*;
+    if matches!(kind, ErrorResume) {
+        c.push_str("/* The interrupted call or pending expression. For VERIN_INCOMPLETE, copy\n * this handle before the next call and inspect it with the incomplete-parts operation. */\n");
+    }
     let (output, result) = if matches!(kind, ErrorResume) {
         ("verin_expression", "u64")
     } else {

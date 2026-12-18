@@ -29,6 +29,7 @@ fn guaranteed_square_root_enclosures_hold_at_each_precision() {
                 NumericOptions {
                     bits: Some(Integer::from_i64(bits)),
                     digits: None,
+                    ..Default::default()
                 },
             )?;
             let interval = ctx.enclosure(value, EnclosureOptions::default())?;
@@ -69,6 +70,7 @@ fn adding_rounded_operands_uses_current_precision_once() {
                 FloatOptions {
                     bits: Some(Integer::from_i64(6)),
                     digits: None,
+                    ..Default::default()
                 },
             )
         };

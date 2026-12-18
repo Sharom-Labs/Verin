@@ -143,6 +143,7 @@ pub(crate) const OPERATIONS: &[OperationInfo] = &[
 pub struct verin_expand_options {
     /// The struct's size, set by the init function.
     pub size: usize,
+    pub budget: *const crate::CallBudget,
 }
 
 /// Fills `options` with the declared defaults.
@@ -154,6 +155,7 @@ pub struct verin_expand_options {
 pub unsafe extern "C" fn verin_expand_options_init(options: *mut verin_expand_options) {
     let defaults = verin_expand_options {
         size: size_of::<verin_expand_options>(),
+        budget: std::ptr::null(),
     };
     // SAFETY: `options` is null or writable, as the header's contract requires.
     unsafe { raw::clear(options, defaults) }
@@ -165,8 +167,16 @@ pub unsafe extern "C" fn verin_expand_options_init(options: *mut verin_expand_op
 ///
 /// `options` is null or an initialized `verin_expand_options` of at least its `size` bytes.
 unsafe fn expand_options(ctx: &Ctx<'_>, options: *const verin_expand_options) -> Result<ExpandOptions, Error> {
-    let _ = (ctx, options);
-    Ok(ExpandOptions::default())
+    let mut chosen = ExpandOptions::default();
+    let _ = ctx;
+    // SAFETY: fields are read only within the struct's `size`, as the header's contract requires.
+    unsafe {
+        let size = raw::options_size(options);
+        if let Some(budget) = raw::field::<_, *const crate::CallBudget>(options, size, offset_of!(verin_expand_options, budget)) {
+            chosen.budget = crate::CallBudget::read(budget)?;
+        }
+    }
+    Ok(chosen)
 }
 
 /// Returns this expression with products and nonnegative integer powers of sums multiplied out.
@@ -220,6 +230,7 @@ pub unsafe extern "C" fn verin_expand_lazy(
 pub struct verin_factor_options {
     /// The struct's size, set by the init function.
     pub size: usize,
+    pub budget: *const crate::CallBudget,
 }
 
 /// Fills `options` with the declared defaults.
@@ -231,6 +242,7 @@ pub struct verin_factor_options {
 pub unsafe extern "C" fn verin_factor_options_init(options: *mut verin_factor_options) {
     let defaults = verin_factor_options {
         size: size_of::<verin_factor_options>(),
+        budget: std::ptr::null(),
     };
     // SAFETY: `options` is null or writable, as the header's contract requires.
     unsafe { raw::clear(options, defaults) }
@@ -242,8 +254,16 @@ pub unsafe extern "C" fn verin_factor_options_init(options: *mut verin_factor_op
 ///
 /// `options` is null or an initialized `verin_factor_options` of at least its `size` bytes.
 unsafe fn factor_options(ctx: &Ctx<'_>, options: *const verin_factor_options) -> Result<FactorOptions, Error> {
-    let _ = (ctx, options);
-    Ok(FactorOptions::default())
+    let mut chosen = FactorOptions::default();
+    let _ = ctx;
+    // SAFETY: fields are read only within the struct's `size`, as the header's contract requires.
+    unsafe {
+        let size = raw::options_size(options);
+        if let Some(budget) = raw::field::<_, *const crate::CallBudget>(options, size, offset_of!(verin_factor_options, budget)) {
+            chosen.budget = crate::CallBudget::read(budget)?;
+        }
+    }
+    Ok(chosen)
 }
 
 /// Returns this expression as a product of powers of polynomials over the rationals.
@@ -297,6 +317,7 @@ pub unsafe extern "C" fn verin_factor_lazy(
 pub struct verin_cancel_options {
     /// The struct's size, set by the init function.
     pub size: usize,
+    pub budget: *const crate::CallBudget,
 }
 
 /// Fills `options` with the declared defaults.
@@ -308,6 +329,7 @@ pub struct verin_cancel_options {
 pub unsafe extern "C" fn verin_cancel_options_init(options: *mut verin_cancel_options) {
     let defaults = verin_cancel_options {
         size: size_of::<verin_cancel_options>(),
+        budget: std::ptr::null(),
     };
     // SAFETY: `options` is null or writable, as the header's contract requires.
     unsafe { raw::clear(options, defaults) }
@@ -319,8 +341,16 @@ pub unsafe extern "C" fn verin_cancel_options_init(options: *mut verin_cancel_op
 ///
 /// `options` is null or an initialized `verin_cancel_options` of at least its `size` bytes.
 unsafe fn cancel_options(ctx: &Ctx<'_>, options: *const verin_cancel_options) -> Result<CancelOptions, Error> {
-    let _ = (ctx, options);
-    Ok(CancelOptions::default())
+    let mut chosen = CancelOptions::default();
+    let _ = ctx;
+    // SAFETY: fields are read only within the struct's `size`, as the header's contract requires.
+    unsafe {
+        let size = raw::options_size(options);
+        if let Some(budget) = raw::field::<_, *const crate::CallBudget>(options, size, offset_of!(verin_cancel_options, budget)) {
+            chosen.budget = crate::CallBudget::read(budget)?;
+        }
+    }
+    Ok(chosen)
 }
 
 /// Returns this rational function in lowest terms, keeping a guard for every zero of a cancelled factor.
@@ -374,6 +404,7 @@ pub unsafe extern "C" fn verin_cancel_lazy(
 pub struct verin_together_options {
     /// The struct's size, set by the init function.
     pub size: usize,
+    pub budget: *const crate::CallBudget,
 }
 
 /// Fills `options` with the declared defaults.
@@ -385,6 +416,7 @@ pub struct verin_together_options {
 pub unsafe extern "C" fn verin_together_options_init(options: *mut verin_together_options) {
     let defaults = verin_together_options {
         size: size_of::<verin_together_options>(),
+        budget: std::ptr::null(),
     };
     // SAFETY: `options` is null or writable, as the header's contract requires.
     unsafe { raw::clear(options, defaults) }
@@ -396,8 +428,16 @@ pub unsafe extern "C" fn verin_together_options_init(options: *mut verin_togethe
 ///
 /// `options` is null or an initialized `verin_together_options` of at least its `size` bytes.
 unsafe fn together_options(ctx: &Ctx<'_>, options: *const verin_together_options) -> Result<TogetherOptions, Error> {
-    let _ = (ctx, options);
-    Ok(TogetherOptions::default())
+    let mut chosen = TogetherOptions::default();
+    let _ = ctx;
+    // SAFETY: fields are read only within the struct's `size`, as the header's contract requires.
+    unsafe {
+        let size = raw::options_size(options);
+        if let Some(budget) = raw::field::<_, *const crate::CallBudget>(options, size, offset_of!(verin_together_options, budget)) {
+            chosen.budget = crate::CallBudget::read(budget)?;
+        }
+    }
+    Ok(chosen)
 }
 
 /// Returns this expression as one fraction over the least common denominator of its terms.
@@ -451,6 +491,7 @@ pub unsafe extern "C" fn verin_together_lazy(
 pub struct verin_gcd_options {
     /// The struct's size, set by the init function.
     pub size: usize,
+    pub budget: *const crate::CallBudget,
 }
 
 /// Fills `options` with the declared defaults.
@@ -462,6 +503,7 @@ pub struct verin_gcd_options {
 pub unsafe extern "C" fn verin_gcd_options_init(options: *mut verin_gcd_options) {
     let defaults = verin_gcd_options {
         size: size_of::<verin_gcd_options>(),
+        budget: std::ptr::null(),
     };
     // SAFETY: `options` is null or writable, as the header's contract requires.
     unsafe { raw::clear(options, defaults) }
@@ -473,8 +515,16 @@ pub unsafe extern "C" fn verin_gcd_options_init(options: *mut verin_gcd_options)
 ///
 /// `options` is null or an initialized `verin_gcd_options` of at least its `size` bytes.
 unsafe fn gcd_options(ctx: &Ctx<'_>, options: *const verin_gcd_options) -> Result<GcdOptions, Error> {
-    let _ = (ctx, options);
-    Ok(GcdOptions::default())
+    let mut chosen = GcdOptions::default();
+    let _ = ctx;
+    // SAFETY: fields are read only within the struct's `size`, as the header's contract requires.
+    unsafe {
+        let size = raw::options_size(options);
+        if let Some(budget) = raw::field::<_, *const crate::CallBudget>(options, size, offset_of!(verin_gcd_options, budget)) {
+            chosen.budget = crate::CallBudget::read(budget)?;
+        }
+    }
+    Ok(chosen)
 }
 
 /// Returns the greatest common divisor of two polynomials over the rationals, or over the Gaussian rationals when either contains `I`.
@@ -532,6 +582,7 @@ pub unsafe extern "C" fn verin_gcd_lazy(
 pub struct verin_pseudo_remainder_options {
     /// The struct's size, set by the init function.
     pub size: usize,
+    pub budget: *const crate::CallBudget,
 }
 
 /// Fills `options` with the declared defaults.
@@ -543,6 +594,7 @@ pub struct verin_pseudo_remainder_options {
 pub unsafe extern "C" fn verin_pseudo_remainder_options_init(options: *mut verin_pseudo_remainder_options) {
     let defaults = verin_pseudo_remainder_options {
         size: size_of::<verin_pseudo_remainder_options>(),
+        budget: std::ptr::null(),
     };
     // SAFETY: `options` is null or writable, as the header's contract requires.
     unsafe { raw::clear(options, defaults) }
@@ -554,8 +606,16 @@ pub unsafe extern "C" fn verin_pseudo_remainder_options_init(options: *mut verin
 ///
 /// `options` is null or an initialized `verin_pseudo_remainder_options` of at least its `size` bytes.
 unsafe fn pseudo_remainder_options(ctx: &Ctx<'_>, options: *const verin_pseudo_remainder_options) -> Result<PseudoRemainderOptions, Error> {
-    let _ = (ctx, options);
-    Ok(PseudoRemainderOptions::default())
+    let mut chosen = PseudoRemainderOptions::default();
+    let _ = ctx;
+    // SAFETY: fields are read only within the struct's `size`, as the header's contract requires.
+    unsafe {
+        let size = raw::options_size(options);
+        if let Some(budget) = raw::field::<_, *const crate::CallBudget>(options, size, offset_of!(verin_pseudo_remainder_options, budget)) {
+            chosen.budget = crate::CallBudget::read(budget)?;
+        }
+    }
+    Ok(chosen)
 }
 
 /// Returns the pseudo-remainder of two polynomials in `variable`, the other symbols being coefficients.
@@ -617,6 +677,7 @@ pub unsafe extern "C" fn verin_pseudo_remainder_lazy(
 pub struct verin_subresultants_options {
     /// The struct's size, set by the init function.
     pub size: usize,
+    pub budget: *const crate::CallBudget,
 }
 
 /// Fills `options` with the declared defaults.
@@ -628,6 +689,7 @@ pub struct verin_subresultants_options {
 pub unsafe extern "C" fn verin_subresultants_options_init(options: *mut verin_subresultants_options) {
     let defaults = verin_subresultants_options {
         size: size_of::<verin_subresultants_options>(),
+        budget: std::ptr::null(),
     };
     // SAFETY: `options` is null or writable, as the header's contract requires.
     unsafe { raw::clear(options, defaults) }
@@ -639,8 +701,16 @@ pub unsafe extern "C" fn verin_subresultants_options_init(options: *mut verin_su
 ///
 /// `options` is null or an initialized `verin_subresultants_options` of at least its `size` bytes.
 unsafe fn subresultants_options(ctx: &Ctx<'_>, options: *const verin_subresultants_options) -> Result<SubresultantsOptions, Error> {
-    let _ = (ctx, options);
-    Ok(SubresultantsOptions::default())
+    let mut chosen = SubresultantsOptions::default();
+    let _ = ctx;
+    // SAFETY: fields are read only within the struct's `size`, as the header's contract requires.
+    unsafe {
+        let size = raw::options_size(options);
+        if let Some(budget) = raw::field::<_, *const crate::CallBudget>(options, size, offset_of!(verin_subresultants_options, budget)) {
+            chosen.budget = crate::CallBudget::read(budget)?;
+        }
+    }
+    Ok(chosen)
 }
 
 /// Returns the subresultant polynomial remainder sequence of two polynomials in `variable`.
@@ -674,6 +744,7 @@ pub unsafe extern "C" fn verin_subresultants(
 pub struct verin_resultant_options {
     /// The struct's size, set by the init function.
     pub size: usize,
+    pub budget: *const crate::CallBudget,
 }
 
 /// Fills `options` with the declared defaults.
@@ -685,6 +756,7 @@ pub struct verin_resultant_options {
 pub unsafe extern "C" fn verin_resultant_options_init(options: *mut verin_resultant_options) {
     let defaults = verin_resultant_options {
         size: size_of::<verin_resultant_options>(),
+        budget: std::ptr::null(),
     };
     // SAFETY: `options` is null or writable, as the header's contract requires.
     unsafe { raw::clear(options, defaults) }
@@ -696,8 +768,16 @@ pub unsafe extern "C" fn verin_resultant_options_init(options: *mut verin_result
 ///
 /// `options` is null or an initialized `verin_resultant_options` of at least its `size` bytes.
 unsafe fn resultant_options(ctx: &Ctx<'_>, options: *const verin_resultant_options) -> Result<ResultantOptions, Error> {
-    let _ = (ctx, options);
-    Ok(ResultantOptions::default())
+    let mut chosen = ResultantOptions::default();
+    let _ = ctx;
+    // SAFETY: fields are read only within the struct's `size`, as the header's contract requires.
+    unsafe {
+        let size = raw::options_size(options);
+        if let Some(budget) = raw::field::<_, *const crate::CallBudget>(options, size, offset_of!(verin_resultant_options, budget)) {
+            chosen.budget = crate::CallBudget::read(budget)?;
+        }
+    }
+    Ok(chosen)
 }
 
 /// Returns the resultant of two polynomials in `variable`, a polynomial in the other symbols that vanishes exactly when they have a common factor.
@@ -759,6 +839,7 @@ pub unsafe extern "C" fn verin_resultant_lazy(
 pub struct verin_discriminant_options {
     /// The struct's size, set by the init function.
     pub size: usize,
+    pub budget: *const crate::CallBudget,
 }
 
 /// Fills `options` with the declared defaults.
@@ -770,6 +851,7 @@ pub struct verin_discriminant_options {
 pub unsafe extern "C" fn verin_discriminant_options_init(options: *mut verin_discriminant_options) {
     let defaults = verin_discriminant_options {
         size: size_of::<verin_discriminant_options>(),
+        budget: std::ptr::null(),
     };
     // SAFETY: `options` is null or writable, as the header's contract requires.
     unsafe { raw::clear(options, defaults) }
@@ -781,8 +863,16 @@ pub unsafe extern "C" fn verin_discriminant_options_init(options: *mut verin_dis
 ///
 /// `options` is null or an initialized `verin_discriminant_options` of at least its `size` bytes.
 unsafe fn discriminant_options(ctx: &Ctx<'_>, options: *const verin_discriminant_options) -> Result<DiscriminantOptions, Error> {
-    let _ = (ctx, options);
-    Ok(DiscriminantOptions::default())
+    let mut chosen = DiscriminantOptions::default();
+    let _ = ctx;
+    // SAFETY: fields are read only within the struct's `size`, as the header's contract requires.
+    unsafe {
+        let size = raw::options_size(options);
+        if let Some(budget) = raw::field::<_, *const crate::CallBudget>(options, size, offset_of!(verin_discriminant_options, budget)) {
+            chosen.budget = crate::CallBudget::read(budget)?;
+        }
+    }
+    Ok(chosen)
 }
 
 /// Returns the discriminant of a polynomial in `variable`, which vanishes exactly when it has a repeated factor.
@@ -840,6 +930,7 @@ pub unsafe extern "C" fn verin_discriminant_lazy(
 pub struct verin_degree_options {
     /// The struct's size, set by the init function.
     pub size: usize,
+    pub budget: *const crate::CallBudget,
 }
 
 /// Fills `options` with the declared defaults.
@@ -851,6 +942,7 @@ pub struct verin_degree_options {
 pub unsafe extern "C" fn verin_degree_options_init(options: *mut verin_degree_options) {
     let defaults = verin_degree_options {
         size: size_of::<verin_degree_options>(),
+        budget: std::ptr::null(),
     };
     // SAFETY: `options` is null or writable, as the header's contract requires.
     unsafe { raw::clear(options, defaults) }
@@ -862,8 +954,16 @@ pub unsafe extern "C" fn verin_degree_options_init(options: *mut verin_degree_op
 ///
 /// `options` is null or an initialized `verin_degree_options` of at least its `size` bytes.
 unsafe fn degree_options(ctx: &Ctx<'_>, options: *const verin_degree_options) -> Result<DegreeOptions, Error> {
-    let _ = (ctx, options);
-    Ok(DegreeOptions::default())
+    let mut chosen = DegreeOptions::default();
+    let _ = ctx;
+    // SAFETY: fields are read only within the struct's `size`, as the header's contract requires.
+    unsafe {
+        let size = raw::options_size(options);
+        if let Some(budget) = raw::field::<_, *const crate::CallBudget>(options, size, offset_of!(verin_degree_options, budget)) {
+            chosen.budget = crate::CallBudget::read(budget)?;
+        }
+    }
+    Ok(chosen)
 }
 
 /// Returns the total degree of a polynomial in `variables`.
@@ -900,6 +1000,7 @@ pub struct verin_groebner_basis_options {
     pub order: i32,
     /// Compute over the integers modulo this prime instead of the rationals.
     pub modulus: *const Value,
+    pub budget: *const crate::CallBudget,
 }
 
 /// Fills `options` with the declared defaults.
@@ -913,6 +1014,7 @@ pub unsafe extern "C" fn verin_groebner_basis_options_init(options: *mut verin_g
         size: size_of::<verin_groebner_basis_options>(),
         order: 1,
         modulus: std::ptr::null(),
+        budget: std::ptr::null(),
     };
     // SAFETY: `options` is null or writable, as the header's contract requires.
     unsafe { raw::clear(options, defaults) }
@@ -930,6 +1032,9 @@ unsafe fn groebner_basis_options(ctx: &Ctx<'_>, options: *const verin_groebner_b
         let size = raw::options_size(options);
         if let Some(number) = raw::field::<_, i32>(options, size, offset_of!(verin_groebner_basis_options, order)) { chosen.order = required(groebner_basis_order(number, "order")?, "order")?; }
         if let Some(pointer) = raw::field::<_, *const Value>(options, size, offset_of!(verin_groebner_basis_options, modulus)) { chosen.modulus = optional_from::<Integer>(ctx, raw::object(pointer), "modulus")?; }
+        if let Some(budget) = raw::field::<_, *const crate::CallBudget>(options, size, offset_of!(verin_groebner_basis_options, budget)) {
+            chosen.budget = crate::CallBudget::read(budget)?;
+        }
     }
     Ok(chosen)
 }
@@ -978,6 +1083,7 @@ pub struct verin_reduce_options {
     pub order: i32,
     /// Compute over the integers modulo this prime instead of the rationals.
     pub modulus: *const Value,
+    pub budget: *const crate::CallBudget,
 }
 
 /// Fills `options` with the declared defaults.
@@ -991,6 +1097,7 @@ pub unsafe extern "C" fn verin_reduce_options_init(options: *mut verin_reduce_op
         size: size_of::<verin_reduce_options>(),
         order: 1,
         modulus: std::ptr::null(),
+        budget: std::ptr::null(),
     };
     // SAFETY: `options` is null or writable, as the header's contract requires.
     unsafe { raw::clear(options, defaults) }
@@ -1008,6 +1115,9 @@ unsafe fn reduce_options(ctx: &Ctx<'_>, options: *const verin_reduce_options) ->
         let size = raw::options_size(options);
         if let Some(number) = raw::field::<_, i32>(options, size, offset_of!(verin_reduce_options, order)) { chosen.order = required(reduce_order(number, "order")?, "order")?; }
         if let Some(pointer) = raw::field::<_, *const Value>(options, size, offset_of!(verin_reduce_options, modulus)) { chosen.modulus = optional_from::<Integer>(ctx, raw::object(pointer), "modulus")?; }
+        if let Some(budget) = raw::field::<_, *const crate::CallBudget>(options, size, offset_of!(verin_reduce_options, budget)) {
+            chosen.budget = crate::CallBudget::read(budget)?;
+        }
     }
     Ok(chosen)
 }
@@ -1084,6 +1194,7 @@ pub struct verin_is_in_ideal_options {
     pub size: usize,
     /// Compute over the integers modulo this prime instead of the rationals.
     pub modulus: *const Value,
+    pub budget: *const crate::CallBudget,
 }
 
 /// Fills `options` with the declared defaults.
@@ -1096,6 +1207,7 @@ pub unsafe extern "C" fn verin_is_in_ideal_options_init(options: *mut verin_is_i
     let defaults = verin_is_in_ideal_options {
         size: size_of::<verin_is_in_ideal_options>(),
         modulus: std::ptr::null(),
+        budget: std::ptr::null(),
     };
     // SAFETY: `options` is null or writable, as the header's contract requires.
     unsafe { raw::clear(options, defaults) }
@@ -1112,6 +1224,9 @@ unsafe fn is_in_ideal_options(ctx: &Ctx<'_>, options: *const verin_is_in_ideal_o
     unsafe {
         let size = raw::options_size(options);
         if let Some(pointer) = raw::field::<_, *const Value>(options, size, offset_of!(verin_is_in_ideal_options, modulus)) { chosen.modulus = optional_from::<Integer>(ctx, raw::object(pointer), "modulus")?; }
+        if let Some(budget) = raw::field::<_, *const crate::CallBudget>(options, size, offset_of!(verin_is_in_ideal_options, budget)) {
+            chosen.budget = crate::CallBudget::read(budget)?;
+        }
     }
     Ok(chosen)
 }
@@ -1149,6 +1264,7 @@ pub struct verin_is_zero_dimensional_options {
     pub size: usize,
     /// Compute over the integers modulo this prime instead of the rationals.
     pub modulus: *const Value,
+    pub budget: *const crate::CallBudget,
 }
 
 /// Fills `options` with the declared defaults.
@@ -1161,6 +1277,7 @@ pub unsafe extern "C" fn verin_is_zero_dimensional_options_init(options: *mut ve
     let defaults = verin_is_zero_dimensional_options {
         size: size_of::<verin_is_zero_dimensional_options>(),
         modulus: std::ptr::null(),
+        budget: std::ptr::null(),
     };
     // SAFETY: `options` is null or writable, as the header's contract requires.
     unsafe { raw::clear(options, defaults) }
@@ -1177,6 +1294,9 @@ unsafe fn is_zero_dimensional_options(ctx: &Ctx<'_>, options: *const verin_is_ze
     unsafe {
         let size = raw::options_size(options);
         if let Some(pointer) = raw::field::<_, *const Value>(options, size, offset_of!(verin_is_zero_dimensional_options, modulus)) { chosen.modulus = optional_from::<Integer>(ctx, raw::object(pointer), "modulus")?; }
+        if let Some(budget) = raw::field::<_, *const crate::CallBudget>(options, size, offset_of!(verin_is_zero_dimensional_options, budget)) {
+            chosen.budget = crate::CallBudget::read(budget)?;
+        }
     }
     Ok(chosen)
 }

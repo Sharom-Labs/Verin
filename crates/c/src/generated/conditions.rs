@@ -119,6 +119,7 @@ pub(crate) const OPERATIONS: &[OperationInfo] = &[
 pub struct verin_equal_to_options {
     /// The struct's size, set by the init function.
     pub size: usize,
+    pub budget: *const crate::CallBudget,
 }
 
 /// Fills `options` with the declared defaults.
@@ -130,6 +131,7 @@ pub struct verin_equal_to_options {
 pub unsafe extern "C" fn verin_equal_to_options_init(options: *mut verin_equal_to_options) {
     let defaults = verin_equal_to_options {
         size: size_of::<verin_equal_to_options>(),
+        budget: std::ptr::null(),
     };
     // SAFETY: `options` is null or writable, as the header's contract requires.
     unsafe { raw::clear(options, defaults) }
@@ -141,8 +143,16 @@ pub unsafe extern "C" fn verin_equal_to_options_init(options: *mut verin_equal_t
 ///
 /// `options` is null or an initialized `verin_equal_to_options` of at least its `size` bytes.
 unsafe fn equal_to_options(ctx: &Ctx<'_>, options: *const verin_equal_to_options) -> Result<EqualToOptions, Error> {
-    let _ = (ctx, options);
-    Ok(EqualToOptions::default())
+    let mut chosen = EqualToOptions::default();
+    let _ = ctx;
+    // SAFETY: fields are read only within the struct's `size`, as the header's contract requires.
+    unsafe {
+        let size = raw::options_size(options);
+        if let Some(budget) = raw::field::<_, *const crate::CallBudget>(options, size, offset_of!(verin_equal_to_options, budget)) {
+            chosen.budget = crate::CallBudget::read(budget)?;
+        }
+    }
+    Ok(chosen)
 }
 
 /// Returns the condition that this expression equals `other`.
@@ -174,6 +184,7 @@ pub unsafe extern "C" fn verin_equal_to(
 pub struct verin_not_equal_to_options {
     /// The struct's size, set by the init function.
     pub size: usize,
+    pub budget: *const crate::CallBudget,
 }
 
 /// Fills `options` with the declared defaults.
@@ -185,6 +196,7 @@ pub struct verin_not_equal_to_options {
 pub unsafe extern "C" fn verin_not_equal_to_options_init(options: *mut verin_not_equal_to_options) {
     let defaults = verin_not_equal_to_options {
         size: size_of::<verin_not_equal_to_options>(),
+        budget: std::ptr::null(),
     };
     // SAFETY: `options` is null or writable, as the header's contract requires.
     unsafe { raw::clear(options, defaults) }
@@ -196,8 +208,16 @@ pub unsafe extern "C" fn verin_not_equal_to_options_init(options: *mut verin_not
 ///
 /// `options` is null or an initialized `verin_not_equal_to_options` of at least its `size` bytes.
 unsafe fn not_equal_to_options(ctx: &Ctx<'_>, options: *const verin_not_equal_to_options) -> Result<NotEqualToOptions, Error> {
-    let _ = (ctx, options);
-    Ok(NotEqualToOptions::default())
+    let mut chosen = NotEqualToOptions::default();
+    let _ = ctx;
+    // SAFETY: fields are read only within the struct's `size`, as the header's contract requires.
+    unsafe {
+        let size = raw::options_size(options);
+        if let Some(budget) = raw::field::<_, *const crate::CallBudget>(options, size, offset_of!(verin_not_equal_to_options, budget)) {
+            chosen.budget = crate::CallBudget::read(budget)?;
+        }
+    }
+    Ok(chosen)
 }
 
 /// Returns the condition that this expression does not equal `other`.
@@ -229,6 +249,7 @@ pub unsafe extern "C" fn verin_not_equal_to(
 pub struct verin_less_than_options {
     /// The struct's size, set by the init function.
     pub size: usize,
+    pub budget: *const crate::CallBudget,
 }
 
 /// Fills `options` with the declared defaults.
@@ -240,6 +261,7 @@ pub struct verin_less_than_options {
 pub unsafe extern "C" fn verin_less_than_options_init(options: *mut verin_less_than_options) {
     let defaults = verin_less_than_options {
         size: size_of::<verin_less_than_options>(),
+        budget: std::ptr::null(),
     };
     // SAFETY: `options` is null or writable, as the header's contract requires.
     unsafe { raw::clear(options, defaults) }
@@ -251,8 +273,16 @@ pub unsafe extern "C" fn verin_less_than_options_init(options: *mut verin_less_t
 ///
 /// `options` is null or an initialized `verin_less_than_options` of at least its `size` bytes.
 unsafe fn less_than_options(ctx: &Ctx<'_>, options: *const verin_less_than_options) -> Result<LessThanOptions, Error> {
-    let _ = (ctx, options);
-    Ok(LessThanOptions::default())
+    let mut chosen = LessThanOptions::default();
+    let _ = ctx;
+    // SAFETY: fields are read only within the struct's `size`, as the header's contract requires.
+    unsafe {
+        let size = raw::options_size(options);
+        if let Some(budget) = raw::field::<_, *const crate::CallBudget>(options, size, offset_of!(verin_less_than_options, budget)) {
+            chosen.budget = crate::CallBudget::read(budget)?;
+        }
+    }
+    Ok(chosen)
 }
 
 /// Returns the condition that this expression is less than `other`.
@@ -284,6 +314,7 @@ pub unsafe extern "C" fn verin_less_than(
 pub struct verin_less_than_or_equal_to_options {
     /// The struct's size, set by the init function.
     pub size: usize,
+    pub budget: *const crate::CallBudget,
 }
 
 /// Fills `options` with the declared defaults.
@@ -295,6 +326,7 @@ pub struct verin_less_than_or_equal_to_options {
 pub unsafe extern "C" fn verin_less_than_or_equal_to_options_init(options: *mut verin_less_than_or_equal_to_options) {
     let defaults = verin_less_than_or_equal_to_options {
         size: size_of::<verin_less_than_or_equal_to_options>(),
+        budget: std::ptr::null(),
     };
     // SAFETY: `options` is null or writable, as the header's contract requires.
     unsafe { raw::clear(options, defaults) }
@@ -306,8 +338,16 @@ pub unsafe extern "C" fn verin_less_than_or_equal_to_options_init(options: *mut 
 ///
 /// `options` is null or an initialized `verin_less_than_or_equal_to_options` of at least its `size` bytes.
 unsafe fn less_than_or_equal_to_options(ctx: &Ctx<'_>, options: *const verin_less_than_or_equal_to_options) -> Result<LessThanOrEqualToOptions, Error> {
-    let _ = (ctx, options);
-    Ok(LessThanOrEqualToOptions::default())
+    let mut chosen = LessThanOrEqualToOptions::default();
+    let _ = ctx;
+    // SAFETY: fields are read only within the struct's `size`, as the header's contract requires.
+    unsafe {
+        let size = raw::options_size(options);
+        if let Some(budget) = raw::field::<_, *const crate::CallBudget>(options, size, offset_of!(verin_less_than_or_equal_to_options, budget)) {
+            chosen.budget = crate::CallBudget::read(budget)?;
+        }
+    }
+    Ok(chosen)
 }
 
 /// Returns the condition that this expression is less than or equal to `other`.
@@ -339,6 +379,7 @@ pub unsafe extern "C" fn verin_less_than_or_equal_to(
 pub struct verin_greater_than_options {
     /// The struct's size, set by the init function.
     pub size: usize,
+    pub budget: *const crate::CallBudget,
 }
 
 /// Fills `options` with the declared defaults.
@@ -350,6 +391,7 @@ pub struct verin_greater_than_options {
 pub unsafe extern "C" fn verin_greater_than_options_init(options: *mut verin_greater_than_options) {
     let defaults = verin_greater_than_options {
         size: size_of::<verin_greater_than_options>(),
+        budget: std::ptr::null(),
     };
     // SAFETY: `options` is null or writable, as the header's contract requires.
     unsafe { raw::clear(options, defaults) }
@@ -361,8 +403,16 @@ pub unsafe extern "C" fn verin_greater_than_options_init(options: *mut verin_gre
 ///
 /// `options` is null or an initialized `verin_greater_than_options` of at least its `size` bytes.
 unsafe fn greater_than_options(ctx: &Ctx<'_>, options: *const verin_greater_than_options) -> Result<GreaterThanOptions, Error> {
-    let _ = (ctx, options);
-    Ok(GreaterThanOptions::default())
+    let mut chosen = GreaterThanOptions::default();
+    let _ = ctx;
+    // SAFETY: fields are read only within the struct's `size`, as the header's contract requires.
+    unsafe {
+        let size = raw::options_size(options);
+        if let Some(budget) = raw::field::<_, *const crate::CallBudget>(options, size, offset_of!(verin_greater_than_options, budget)) {
+            chosen.budget = crate::CallBudget::read(budget)?;
+        }
+    }
+    Ok(chosen)
 }
 
 /// Returns the condition that this expression is greater than `other`.
@@ -394,6 +444,7 @@ pub unsafe extern "C" fn verin_greater_than(
 pub struct verin_greater_than_or_equal_to_options {
     /// The struct's size, set by the init function.
     pub size: usize,
+    pub budget: *const crate::CallBudget,
 }
 
 /// Fills `options` with the declared defaults.
@@ -405,6 +456,7 @@ pub struct verin_greater_than_or_equal_to_options {
 pub unsafe extern "C" fn verin_greater_than_or_equal_to_options_init(options: *mut verin_greater_than_or_equal_to_options) {
     let defaults = verin_greater_than_or_equal_to_options {
         size: size_of::<verin_greater_than_or_equal_to_options>(),
+        budget: std::ptr::null(),
     };
     // SAFETY: `options` is null or writable, as the header's contract requires.
     unsafe { raw::clear(options, defaults) }
@@ -416,8 +468,16 @@ pub unsafe extern "C" fn verin_greater_than_or_equal_to_options_init(options: *m
 ///
 /// `options` is null or an initialized `verin_greater_than_or_equal_to_options` of at least its `size` bytes.
 unsafe fn greater_than_or_equal_to_options(ctx: &Ctx<'_>, options: *const verin_greater_than_or_equal_to_options) -> Result<GreaterThanOrEqualToOptions, Error> {
-    let _ = (ctx, options);
-    Ok(GreaterThanOrEqualToOptions::default())
+    let mut chosen = GreaterThanOrEqualToOptions::default();
+    let _ = ctx;
+    // SAFETY: fields are read only within the struct's `size`, as the header's contract requires.
+    unsafe {
+        let size = raw::options_size(options);
+        if let Some(budget) = raw::field::<_, *const crate::CallBudget>(options, size, offset_of!(verin_greater_than_or_equal_to_options, budget)) {
+            chosen.budget = crate::CallBudget::read(budget)?;
+        }
+    }
+    Ok(chosen)
 }
 
 /// Returns the condition that this expression is greater than or equal to `other`.
@@ -449,6 +509,7 @@ pub unsafe extern "C" fn verin_greater_than_or_equal_to(
 pub struct verin_element_of_options {
     /// The struct's size, set by the init function.
     pub size: usize,
+    pub budget: *const crate::CallBudget,
 }
 
 /// Fills `options` with the declared defaults.
@@ -460,6 +521,7 @@ pub struct verin_element_of_options {
 pub unsafe extern "C" fn verin_element_of_options_init(options: *mut verin_element_of_options) {
     let defaults = verin_element_of_options {
         size: size_of::<verin_element_of_options>(),
+        budget: std::ptr::null(),
     };
     // SAFETY: `options` is null or writable, as the header's contract requires.
     unsafe { raw::clear(options, defaults) }
@@ -471,8 +533,16 @@ pub unsafe extern "C" fn verin_element_of_options_init(options: *mut verin_eleme
 ///
 /// `options` is null or an initialized `verin_element_of_options` of at least its `size` bytes.
 unsafe fn element_of_options(ctx: &Ctx<'_>, options: *const verin_element_of_options) -> Result<ElementOfOptions, Error> {
-    let _ = (ctx, options);
-    Ok(ElementOfOptions::default())
+    let mut chosen = ElementOfOptions::default();
+    let _ = ctx;
+    // SAFETY: fields are read only within the struct's `size`, as the header's contract requires.
+    unsafe {
+        let size = raw::options_size(options);
+        if let Some(budget) = raw::field::<_, *const crate::CallBudget>(options, size, offset_of!(verin_element_of_options, budget)) {
+            chosen.budget = crate::CallBudget::read(budget)?;
+        }
+    }
+    Ok(chosen)
 }
 
 /// Returns the condition that this expression is an element of `set`.
@@ -504,6 +574,7 @@ pub unsafe extern "C" fn verin_element_of(
 pub struct verin_implies_options {
     /// The struct's size, set by the init function.
     pub size: usize,
+    pub budget: *const crate::CallBudget,
 }
 
 /// Fills `options` with the declared defaults.
@@ -515,6 +586,7 @@ pub struct verin_implies_options {
 pub unsafe extern "C" fn verin_implies_options_init(options: *mut verin_implies_options) {
     let defaults = verin_implies_options {
         size: size_of::<verin_implies_options>(),
+        budget: std::ptr::null(),
     };
     // SAFETY: `options` is null or writable, as the header's contract requires.
     unsafe { raw::clear(options, defaults) }
@@ -526,8 +598,16 @@ pub unsafe extern "C" fn verin_implies_options_init(options: *mut verin_implies_
 ///
 /// `options` is null or an initialized `verin_implies_options` of at least its `size` bytes.
 unsafe fn implies_options(ctx: &Ctx<'_>, options: *const verin_implies_options) -> Result<ImpliesOptions, Error> {
-    let _ = (ctx, options);
-    Ok(ImpliesOptions::default())
+    let mut chosen = ImpliesOptions::default();
+    let _ = ctx;
+    // SAFETY: fields are read only within the struct's `size`, as the header's contract requires.
+    unsafe {
+        let size = raw::options_size(options);
+        if let Some(budget) = raw::field::<_, *const crate::CallBudget>(options, size, offset_of!(verin_implies_options, budget)) {
+            chosen.budget = crate::CallBudget::read(budget)?;
+        }
+    }
+    Ok(chosen)
 }
 
 /// Returns the condition that this condition implies `other`.
@@ -559,6 +639,7 @@ pub unsafe extern "C" fn verin_implies(
 pub struct verin_always_options {
     /// The struct's size, set by the init function.
     pub size: usize,
+    pub budget: *const crate::CallBudget,
 }
 
 /// Fills `options` with the declared defaults.
@@ -570,6 +651,7 @@ pub struct verin_always_options {
 pub unsafe extern "C" fn verin_always_options_init(options: *mut verin_always_options) {
     let defaults = verin_always_options {
         size: size_of::<verin_always_options>(),
+        budget: std::ptr::null(),
     };
     // SAFETY: `options` is null or writable, as the header's contract requires.
     unsafe { raw::clear(options, defaults) }
@@ -581,8 +663,16 @@ pub unsafe extern "C" fn verin_always_options_init(options: *mut verin_always_op
 ///
 /// `options` is null or an initialized `verin_always_options` of at least its `size` bytes.
 unsafe fn always_options(ctx: &Ctx<'_>, options: *const verin_always_options) -> Result<AlwaysOptions, Error> {
-    let _ = (ctx, options);
-    Ok(AlwaysOptions::default())
+    let mut chosen = AlwaysOptions::default();
+    let _ = ctx;
+    // SAFETY: fields are read only within the struct's `size`, as the header's contract requires.
+    unsafe {
+        let size = raw::options_size(options);
+        if let Some(budget) = raw::field::<_, *const crate::CallBudget>(options, size, offset_of!(verin_always_options, budget)) {
+            chosen.budget = crate::CallBudget::read(budget)?;
+        }
+    }
+    Ok(chosen)
 }
 
 /// Whether the condition holds everywhere it is defined. False requires a counterexample. Returns Unknown when undecided.
@@ -612,6 +702,7 @@ pub unsafe extern "C" fn verin_always(
 pub struct verin_sometimes_options {
     /// The struct's size, set by the init function.
     pub size: usize,
+    pub budget: *const crate::CallBudget,
 }
 
 /// Fills `options` with the declared defaults.
@@ -623,6 +714,7 @@ pub struct verin_sometimes_options {
 pub unsafe extern "C" fn verin_sometimes_options_init(options: *mut verin_sometimes_options) {
     let defaults = verin_sometimes_options {
         size: size_of::<verin_sometimes_options>(),
+        budget: std::ptr::null(),
     };
     // SAFETY: `options` is null or writable, as the header's contract requires.
     unsafe { raw::clear(options, defaults) }
@@ -634,8 +726,16 @@ pub unsafe extern "C" fn verin_sometimes_options_init(options: *mut verin_someti
 ///
 /// `options` is null or an initialized `verin_sometimes_options` of at least its `size` bytes.
 unsafe fn sometimes_options(ctx: &Ctx<'_>, options: *const verin_sometimes_options) -> Result<SometimesOptions, Error> {
-    let _ = (ctx, options);
-    Ok(SometimesOptions::default())
+    let mut chosen = SometimesOptions::default();
+    let _ = ctx;
+    // SAFETY: fields are read only within the struct's `size`, as the header's contract requires.
+    unsafe {
+        let size = raw::options_size(options);
+        if let Some(budget) = raw::field::<_, *const crate::CallBudget>(options, size, offset_of!(verin_sometimes_options, budget)) {
+            chosen.budget = crate::CallBudget::read(budget)?;
+        }
+    }
+    Ok(chosen)
 }
 
 /// Whether the condition holds at some point of its defined domain. True requires a witness. Returns Unknown when undecided.
@@ -665,6 +765,7 @@ pub unsafe extern "C" fn verin_sometimes(
 pub struct verin_allows_options {
     /// The struct's size, set by the init function.
     pub size: usize,
+    pub budget: *const crate::CallBudget,
 }
 
 /// Fills `options` with the declared defaults.
@@ -676,6 +777,7 @@ pub struct verin_allows_options {
 pub unsafe extern "C" fn verin_allows_options_init(options: *mut verin_allows_options) {
     let defaults = verin_allows_options {
         size: size_of::<verin_allows_options>(),
+        budget: std::ptr::null(),
     };
     // SAFETY: `options` is null or writable, as the header's contract requires.
     unsafe { raw::clear(options, defaults) }
@@ -687,8 +789,16 @@ pub unsafe extern "C" fn verin_allows_options_init(options: *mut verin_allows_op
 ///
 /// `options` is null or an initialized `verin_allows_options` of at least its `size` bytes.
 unsafe fn allows_options(ctx: &Ctx<'_>, options: *const verin_allows_options) -> Result<AllowsOptions, Error> {
-    let _ = (ctx, options);
-    Ok(AllowsOptions::default())
+    let mut chosen = AllowsOptions::default();
+    let _ = ctx;
+    // SAFETY: fields are read only within the struct's `size`, as the header's contract requires.
+    unsafe {
+        let size = raw::options_size(options);
+        if let Some(budget) = raw::field::<_, *const crate::CallBudget>(options, size, offset_of!(verin_allows_options, budget)) {
+            chosen.budget = crate::CallBudget::read(budget)?;
+        }
+    }
+    Ok(chosen)
 }
 
 /// Whether the condition can hold where this expression is defined, including its guards. Returns Unknown when undecided.
@@ -722,6 +832,7 @@ pub struct verin_assume_options {
     pub size: usize,
     /// Also apply targeted rewrites enabled by the new facts.
     pub refine: bool,
+    pub budget: *const crate::CallBudget,
 }
 
 /// Fills `options` with the declared defaults.
@@ -734,6 +845,7 @@ pub unsafe extern "C" fn verin_assume_options_init(options: *mut verin_assume_op
     let defaults = verin_assume_options {
         size: size_of::<verin_assume_options>(),
         refine: false,
+        budget: std::ptr::null(),
     };
     // SAFETY: `options` is null or writable, as the header's contract requires.
     unsafe { raw::clear(options, defaults) }
@@ -751,6 +863,9 @@ unsafe fn assume_options(ctx: &Ctx<'_>, options: *const verin_assume_options) ->
     unsafe {
         let size = raw::options_size(options);
         if let Some(byte) = raw::field::<_, u8>(options, size, offset_of!(verin_assume_options, refine)) { chosen.refine = byte != 0; }
+        if let Some(budget) = raw::field::<_, *const crate::CallBudget>(options, size, offset_of!(verin_assume_options, budget)) {
+            chosen.budget = crate::CallBudget::read(budget)?;
+        }
     }
     Ok(chosen)
 }

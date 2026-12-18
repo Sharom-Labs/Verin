@@ -30,6 +30,34 @@ pub unsafe extern "C" fn verin_operation_call(
     count: usize,
     result: *mut *mut Value,
 ) -> Status {
+    // SAFETY: the same pointers and an absent explicit budget.
+    unsafe {
+        verin_operation_call_budgeted(
+            ctx,
+            name,
+            name_length,
+            arguments,
+            count,
+            std::ptr::null(),
+            result,
+        )
+    }
+}
+
+/// As [`verin_operation_call`], with explicit per-call caps.
+///
+/// # Safety
+/// The call's pointers follow that contract; `budget` is null or readable.
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn verin_operation_call_budgeted(
+    ctx: *const Context,
+    name: *const c_char,
+    name_length: usize,
+    arguments: *const *const Value,
+    count: usize,
+    budget: *const crate::CallBudget,
+    result: *mut *mut Value,
+) -> Status {
     // SAFETY: every pointer is null or valid for its use, per the contract.
     unsafe {
         calls::value(ctx, result, |ctx| {
@@ -43,7 +71,7 @@ pub unsafe extern "C" fn verin_operation_call(
                     })
                 })
                 .collect::<Result<Vec<&Value>, _>>()?;
-            operations::call(ctx, name, &arguments)
+            operations::call(ctx, name, &arguments, crate::CallBudget::read(budget)?)
         })
     }
 }

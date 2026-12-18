@@ -364,7 +364,9 @@ pub(crate) enum Output {
 impl Output {
     pub(crate) fn of(ctx: &Ctx<'_>, value: Value) -> Result<Output, Error> {
         Ok(match value {
-            Value::Expr(e) => Output::Expression(Described::of(ctx, e)?),
+            Value::Expr(e) | Value::Truth(Truth::UnknownWith(e)) => {
+                Output::Expression(Described::of(ctx, e)?)
+            }
             Value::List(items) => Output::List(
                 items
                     .into_iter()
@@ -417,8 +419,10 @@ fn plain(py: Python<'_>, value: Value) -> PyResult<Py<PyAny>> {
         Value::CostFunction(_) => Err(PyNotImplementedError::new_err(
             "an in-process callback cannot be returned to Python",
         )),
-        Value::Expr(_) | Value::List(_) => Err(PyNotImplementedError::new_err(
-            "an expression result was not classified; a bug in the binding",
-        )),
+        Value::Expr(_) | Value::List(_) | Value::Truth(Truth::UnknownWith(_)) => {
+            Err(PyNotImplementedError::new_err(
+                "an expression result was not classified; a bug in the binding",
+            ))
+        }
     }
 }
