@@ -410,9 +410,10 @@ fn implied_facts(
     new: &[Expr],
 ) -> Result<Vec<(Expr, Known)>, Error> {
     let mut table: Vec<(Expr, Known)> = Vec::new();
-    // Each pass may let a relation see facts the previous pass derived for
-    // its other side; a few passes cover the chains met in practice.
-    for _ in 0..3 {
+    // Each pass lets a relation see facts another relation derived. Facts
+    // only grow in a finite lattice, so reach closure regardless of guard
+    // ordering. The per-condition check charges the enclosing run budget.
+    loop {
         let mut changed = false;
         for &condition in conditions {
             ctx.check()?;

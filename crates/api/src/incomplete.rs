@@ -35,7 +35,11 @@ pub fn register_incomplete_calls(builder: &mut RegistryBuilder) -> Result<(), Re
         "call again with a larger limit to continue simplifying",
     )?;
     let key = builder.property_key("unevaluated_operation");
-    builder.operation(
+    builder.fact_slot(verin_kernel::FactSlotDescriptor {
+        name: crate::call_budget::BUDGET_SOURCE.into(),
+        hook: |_, _| Ok(None),
+    })?;
+    builder.operation_with_structural_query(
         crate::call_budget::RESUME_BUDGETED,
         crate::call_budget::pending_body,
     )?;
@@ -80,27 +84,88 @@ pub(crate) fn interrupted_call(
             )
         })
     }
-    // A held identifier distinguishes the operation without registering a
-    // new expression head for every declaration. It is never dispatched.
+    let mut inputs = Vec::with_capacity(arguments.len());
+    for argument in arguments {
+        inputs.push(input(ctx, argument)?);
+    }
+    let call = diagnostic_call(ctx, name, inputs)?;
+    ctx.construct(lookup(ctx, resource.reason())?, &[call])
+}
+
+/// A held identifier distinguishes the operation without registering a new
+/// expression head for every declaration. It is never dispatched.
+fn diagnostic_call(ctx: &Ctx<'_>, name: &str, inputs: Vec<Expr>) -> Result<Expr, Error> {
     let name = format!("uncomputed_{}", name.replace('_', "__").replace('.', "_"));
     let name = match ctx.existing_symbol(&name, &Decorations::default()) {
         Some(symbol) => symbol,
         None => ctx.symbol(&name, SymbolOptions::default())?,
     };
-    let mut inputs = Vec::with_capacity(arguments.len() + 1);
-    inputs.push(name);
-    for argument in arguments {
-        inputs.push(input(ctx, argument)?);
+    let head = ctx
+        .registry()
+        .function(UNCOMPUTED)
+        .ok_or_else(|| Error::new(ErrorKind::Internal, "missing inert call head `uncomputed`"))?;
+    let mut args = Vec::with_capacity(inputs.len() + 1);
+    args.push(name);
+    args.extend(inputs);
+    ctx.construct(head, &args)
+}
+
+/// A diagnostic is data, not another observation of the stopped plan.
+/// Keep actual inputs wherever that cannot reach pending work.
+fn input_expression(ctx: &Ctx<'_>, e: Expr) -> Result<Expr, Error> {
+    describe_pending(ctx, e, &mut 32)
+}
+
+fn describe_pending(ctx: &Ctx<'_>, e: Expr, remaining: &mut usize) -> Result<Expr, Error> {
+    use verin_kernel::{FactBits, NodeView};
+    if !ctx.facts(e)?.bits.contains(FactBits::HAS_PENDING) {
+        return Ok(e);
     }
-    let call = ctx.construct(lookup(ctx, UNCOMPUTED)?, &inputs)?;
-    ctx.construct(lookup(ctx, resource.reason())?, &[call])
+    if let Some(id) = ctx.pending_operation(crate::pending_budget_source(ctx, e)?)? {
+        return diagnostic_call(ctx, ctx.registry().operation_name(id), Vec::new());
+    }
+    if *remaining == 0 {
+        return diagnostic_call(ctx, "expression", Vec::new());
+    }
+    *remaining -= 1;
+    let (name, children) = match ctx.view(e)? {
+        NodeView::Call {
+            function,
+            arguments,
+        } => {
+            let name = ctx
+                .registry()
+                .function_descriptor(function)
+                .map_or("call", |f| f.name.as_str());
+            (name, arguments.to_vec())
+        }
+        NodeView::Guarded { value, conditions } => (
+            "guarded",
+            std::iter::once(value)
+                .chain(conditions.iter().copied())
+                .collect(),
+        ),
+        NodeView::Apply { head, arguments } => (
+            "apply",
+            std::iter::once(head)
+                .chain(arguments.iter().copied())
+                .collect(),
+        ),
+        NodeView::Lambda { body, .. } => ("lambda", vec![body]),
+        _ => ("expression", Vec::new()),
+    };
+    let children = children
+        .into_iter()
+        .map(|e| describe_pending(ctx, e, remaining))
+        .collect::<Result<_, _>>()?;
+    diagnostic_call(ctx, name, children)
 }
 
 fn input(ctx: &Ctx<'_>, value: &Value) -> Result<Expr, Error> {
     let number = |value: i64| ctx.integer(Integer::from_i64(value));
     let tuple = |items: &[Expr]| ctx.construct(BuiltinFunction::Tuple.id(), items);
     match value {
-        Value::Expr(expression) => Ok(*expression),
+        Value::Expr(expression) => input_expression(ctx, *expression),
         Value::Integer(value) => ctx.integer(value.clone()),
         Value::Text(text) => {
             // There is no text leaf. Preserve the UTF-8 bytes in one exact
@@ -120,14 +185,14 @@ fn input(ctx: &Ctx<'_>, value: &Value) -> Result<Expr, Error> {
         Value::Truth(Truth::True) => number(1),
         Value::Truth(Truth::False) => number(0),
         Value::Truth(Truth::Unknown) => tuple(&[]),
-        Value::Truth(Truth::UnknownWith(part)) => Ok(*part),
+        Value::Truth(Truth::UnknownWith(part)) => input_expression(ctx, *part),
         Value::List(items) => tuple(
             &items
                 .iter()
                 .map(|item| input(ctx, item))
                 .collect::<Result<Vec<_>, _>>()?,
         ),
-        Value::Certificate(certificate) => tuple(&[certificate.claim]),
+        Value::Certificate(certificate) => tuple(&[input_expression(ctx, certificate.claim)?]),
         // An opaque callback cannot be embedded in an expression. This
         // representation is diagnostic, never used as the cache/resume key.
         Value::Nothing | Value::CostFunction(_) => tuple(&[]),

@@ -37,6 +37,10 @@ changed.
   `Cancelled`. See [finding incomplete parts](evaluation-and-laziness.md#incomplete-results).
 - Retrying with a larger budget resumes from the disk-cache checkpoint when
   one exists. The budget does not change the mathematical inputs to the cache.
+  An explicit limit on a lazy call covers observation of its deferred operands
+  as well as the outer operation. Interrupted observations are not memoized as
+  final answers. The approved C `verin_resume` retries the original pending
+  invocation with the context's current limits and the captured result settings.
 
 For a time-only cap, pass `budget=timedelta(seconds=1)`. To cap both resources,
 pass `budget={"time": timedelta(seconds=1), "memory": 500_000_000}`. The

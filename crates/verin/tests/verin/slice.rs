@@ -128,6 +128,30 @@ fn a_limit_that_found_no_method_can_be_inspected() {
 }
 
 #[test]
+fn describe_reports_the_current_domain_and_guard() {
+    with_ctx(|ctx| {
+        let x = ctx.symbol(
+            "describe_x",
+            SymbolOptions {
+                domain: Some(ctx.parse("PositiveReals", Default::default())?),
+                ..Default::default()
+            },
+        )?;
+        let guard = ctx.less_than(x, integer(ctx, 10)?, Default::default())?;
+        let guarded = ctx.assume(x, guard, Default::default())?;
+        let description = ctx.describe(guarded, Default::default())?;
+        let condition = ctx.to_text(guard, Default::default())?;
+        assert!(description.contains("PositiveReals"));
+        assert!(
+            description
+                .split_once("Guards:")
+                .is_some_and(|(_, text)| text.contains(&condition))
+        );
+        Ok(())
+    });
+}
+
+#[test]
 fn resource_exhaustion_preserves_typed_incomplete_results() {
     with_ctx(|ctx| {
         let x = symbol(ctx, "x")?;
@@ -167,6 +191,40 @@ fn resource_exhaustion_preserves_typed_incomplete_results() {
         assert!(!truth.is_complete());
         assert_eq!(truth.incomplete_parts(ctx)?[0].reason, "time_limit");
         assert_eq!(ctx.always(condition, Default::default())?, Truth::True);
+        Ok(())
+    });
+}
+
+#[test]
+fn a_lazy_operation_charges_its_operands_to_its_budget() {
+    with_ctx(|ctx| {
+        let x = symbol(ctx, "x")?;
+        let sum = ctx.add(x, integer(ctx, 1)?)?;
+        let inner = ctx.lazy().expand(sum, Default::default())?;
+        let zero = std::time::Duration::ZERO;
+        let pending = ctx.lazy().derivative(
+            inner,
+            x,
+            DerivativeOptions {
+                budget: CallBudget {
+                    time: Some(zero),
+                    memory: None,
+                },
+                ..Default::default()
+            },
+        )?;
+        assert!(matches!(
+            ctx.force(pending),
+            Err(Error {
+                kind: ErrorKind::Incomplete { .. },
+                ..
+            })
+        ));
+        assert!(ctx.is_deferred(inner)? && ctx.is_deferred(pending)?);
+        assert_eq!(
+            ctx.force(ctx.lazy().derivative(inner, x, Default::default())?)?,
+            integer(ctx, 1)?
+        );
         Ok(())
     });
 }

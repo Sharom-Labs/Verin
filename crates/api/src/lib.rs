@@ -21,12 +21,12 @@ mod generated;
 mod call_budget;
 mod incomplete;
 
-#[doc(hidden)]
-pub use call_budget::RESUME_BUDGETED as BUDGETED_PENDING_OPERATION;
 pub use call_budget::{
     CallBudget, CallOutcome, CallResultKind, capture_interrupt, defer_operation, run_intrinsic,
     run_observing_operation, run_operation,
 };
+#[doc(hidden)]
+pub use call_budget::{RESUME_BUDGETED as BUDGETED_PENDING_OPERATION, pending_budget_source};
 pub use incomplete::{TruthCompleteness, incomplete_error, register_incomplete_calls};
 pub use verin_kernel::{IncompletePart, Report, ReportEvidence, ReportStep};
 
