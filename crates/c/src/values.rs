@@ -4,7 +4,7 @@
 //! types, and for the generic entry point. Plus the conversions between
 //! values and the typed API's Rust types.
 
-use verin::{Certificate, Ctx, Error, Expr, Integer, NodeView, Truth, Value};
+use verin::{Certificate, Cost, Ctx, Error, Expr, Integer, NodeView, Truth, Value};
 
 use crate::raw::invalid;
 
@@ -128,6 +128,13 @@ impl FromValue for Truth {
     }
 }
 
+impl FromValue for verin::Budget {
+    fn from_value(ctx: &Ctx<'_>, value: &Value, parameter: &str) -> Result<Self, Error> {
+        verin::Budget::from_value(ctx, value, parameter)?
+            .ok_or_else(|| mismatch(parameter, "a budget", value))
+    }
+}
+
 impl FromValue for Integer {
     fn from_value(ctx: &Ctx<'_>, value: &Value, parameter: &str) -> Result<Integer, Error> {
         match value {
@@ -135,6 +142,13 @@ impl FromValue for Integer {
             Value::Expr(e) => integer_of(ctx, *e, parameter),
             other => Err(mismatch(parameter, "an integer", other)),
         }
+    }
+}
+
+impl FromValue for Cost {
+    fn from_value(ctx: &Ctx<'_>, value: &Value, parameter: &str) -> Result<Cost, Error> {
+        let pairs = Vec::<(Expr, Integer)>::from_value(ctx, value, parameter)?;
+        Ok(Cost::Weights(pairs))
     }
 }
 

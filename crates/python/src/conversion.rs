@@ -5,7 +5,7 @@ use std::sync::Arc;
 use pyo3::IntoPyObjectExt;
 use pyo3::exceptions::{PyNotImplementedError, PyTypeError};
 use pyo3::prelude::*;
-use pyo3::types::{PyBool, PyDict, PyInt, PyList, PyString, PyTuple};
+use pyo3::types::{PyBool, PyDelta, PyDeltaAccess, PyDict, PyInt, PyList, PyString, PyTuple};
 use verin::{Ctx, Error, Expr, Integer, Truth, Value, Workspace};
 
 use crate::classes::Described;
@@ -115,6 +115,7 @@ pub(crate) enum Argument {
     Expression(Expr, Arc<Workspace>),
     Integer(Integer),
     List(Vec<Argument>),
+    CostFunction(Py<PyAny>),
 }
 
 impl Argument {
@@ -146,6 +147,40 @@ impl Argument {
     ) -> Result<Value, Error> {
         Ok(match self {
             Argument::Ready(value) => value,
+            Argument::CostFunction(callable) => {
+                let workspace = home.clone();
+                verin::Cost::measure(move |ctx, e| {
+                    let described = Described::of(ctx, e)?;
+                    Python::attach(|py| {
+                        let invalid = |message: String| {
+                            Error::new(
+                                verin::ErrorKind::InvalidArgument {
+                                    parameter: "cost".to_owned(),
+                                },
+                                message,
+                            )
+                        };
+                        let e = described
+                            .wrap(py, workspace.clone())
+                            .map_err(|err| invalid(err.to_string()))?;
+                        let value = callable
+                            .bind(py)
+                            .call1((e,))
+                            .map_err(|err| invalid(format!("cost function raised: {err}")))?;
+                        python_integer(&value)
+                            .map_err(|err| invalid(err.to_string()))?
+                            .and_then(|n| n.to_i128())
+                            .and_then(|n| u64::try_from(n).ok())
+                            .ok_or_else(|| {
+                                invalid(
+                                    "cost must return a nonnegative integer fitting in 64 bits"
+                                        .to_owned(),
+                                )
+                            })
+                    })
+                })
+                .into_value()
+            }
             Argument::Expression(e, workspace) => {
                 let handle = Handle {
                     handle: e,
@@ -216,6 +251,46 @@ const CONVERTERS: &[(&str, Converter)] = &[
         Ok(Some(Argument::List(items)))
     }),
 ];
+
+/// The host spellings of a schema budget. Keep `timedelta` exact to
+/// microseconds, including durations too long for `total_seconds` to round
+/// trip. The engine validates the range and applies the stop rule.
+pub(crate) fn budget(object: &Bound<'_, PyAny>) -> PyResult<Argument> {
+    fn duration(object: &Bound<'_, PyAny>) -> PyResult<Value> {
+        let delta = object
+            .cast::<PyDelta>()
+            .map_err(|_| PyTypeError::new_err("the time budget must be a datetime.timedelta"))?;
+        let seconds = i128::from(delta.get_days()) * 86_400 + i128::from(delta.get_seconds());
+        let nanos = seconds * 1_000_000_000 + i128::from(delta.get_microseconds()) * 1_000;
+        Ok(Value::List(vec![
+            Value::Text("duration_nanoseconds".to_owned()),
+            Value::Integer(Integer::from_i128(nanos)),
+        ]))
+    }
+    let value = if object.is_none() {
+        Value::Nothing
+    } else if let Some(work) = python_integer(object)? {
+        Value::Integer(work)
+    } else if let Ok(dict) = object.cast::<PyDict>() {
+        let mut pairs = Vec::with_capacity(dict.len());
+        for (key, value) in dict.iter() {
+            let key = key.cast::<PyString>()?.to_str()?;
+            let limit =
+                match key {
+                    "work" => Value::Integer(python_integer(&value)?.ok_or_else(|| {
+                        PyTypeError::new_err("the work budget must be an integer")
+                    })?),
+                    "time" => duration(&value)?,
+                    _ => Value::Nothing, // the engine rejects unknown keys
+                };
+            pairs.push(Value::List(vec![Value::Text(key.to_owned()), limit]));
+        }
+        Value::List(pairs)
+    } else {
+        duration(object)?
+    };
+    Ok(Argument::Ready(value))
+}
 
 pub(crate) fn argument(object: &Bound<'_, PyAny>) -> PyResult<Argument> {
     for (_, converter) in CONVERTERS {

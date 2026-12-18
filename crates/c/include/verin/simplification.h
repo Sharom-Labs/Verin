@@ -25,11 +25,40 @@ typedef struct verin_simplify_options {
     const verin_value* method; /* The methods to use: family names (`"rational"`, `"terms"`, `"powers"`, `"logs"`, `"trig"`) select every method of the family, dotted names (`"trig.matching"`) one. Absent, or `"auto"`, selects every built-in method. Order and overlap do not matter. Default: absent. NULL when absent. */
     const verin_value* method_exclude; /* Methods to remove from the selection, named as in `method`; the exclusion wins. Default: absent. NULL when absent. */
     verin_simplify_strategy strategy; /* `"passes"` repeats cheap passes until nothing shrinks (idempotent); `"search"` then also tries rewrites that first make the expression larger, keeping the best few forms, within the budget. Default: VERIN_SIMPLIFY_STRATEGY_PASSES. */
-    const verin_value* budget; /* Work units to spend (one per method tried on one part); absent, a budget that grows with the size of the input. When it runs out, the smallest form found so far is returned. Default: absent. NULL when absent. */
+    const verin_value* budget; /* Work units, a timedelta, or a dict with work and time limits (in C, pass time in seconds). Absent, the work budget grows with the input. When either limit is reached, returns the best form found so far. Default: absent. NULL when absent. */
+    const verin_value* cost; /* Nonnegative per-function weights merged with the operation count, or a callable giving a nonnegative integer cost for the whole expression. Default: absent. NULL when absent. */
 } verin_simplify_options;
 void verin_simplify_options_init(verin_simplify_options* options);
 verin_status verin_simplify(verin_context* ctx, verin_expression expression, const verin_simplify_options* options, verin_expression* result);
 verin_status verin_simplify_lazy(verin_context* ctx, verin_expression expression, const verin_simplify_options* options, verin_expression* result);
+
+/*
+ * simplify.report: Simplify and report the steps, the budget outcome, and optionally independent evidence.
+ *   expression (expression): The expression to simplify.
+ * Result (report): a verin_value, freed with verin_value_free.
+ * Claim (equivalence): The report's result is a simplification of its input, with the same domain of definition.
+ * No certificate: The result's evidence is supplied by the same checker as simplify; the trace itself is diagnostic.
+ */
+typedef int32_t verin_simplify_report_strategy;
+#define VERIN_SIMPLIFY_REPORT_STRATEGY_PASSES 1
+#define VERIN_SIMPLIFY_REPORT_STRATEGY_SEARCH 2
+typedef int32_t verin_simplify_report_minimum_evidence;
+#define VERIN_SIMPLIFY_REPORT_MINIMUM_EVIDENCE_ABSENT 0
+#define VERIN_SIMPLIFY_REPORT_MINIMUM_EVIDENCE_PROVED 1
+#define VERIN_SIMPLIFY_REPORT_MINIMUM_EVIDENCE_CHECKED 2
+#define VERIN_SIMPLIFY_REPORT_MINIMUM_EVIDENCE_INCONCLUSIVE 3
+#define VERIN_SIMPLIFY_REPORT_MINIMUM_EVIDENCE_UNSUPPORTED 4
+typedef struct verin_simplify_report_options {
+    size_t size; /* sizeof(verin_simplify_report_options), set by verin_simplify_report_options_init */
+    const verin_value* method; /* The methods to use: family names (`"rational"`, `"terms"`, `"powers"`, `"logs"`, `"trig"`) select every method of the family, dotted names (`"trig.matching"`) one. Absent, or `"auto"`, selects every built-in method. Order and overlap do not matter. Default: absent. NULL when absent. */
+    const verin_value* method_exclude; /* Methods to remove from the selection, named as in `method`; the exclusion wins. Default: absent. NULL when absent. */
+    verin_simplify_report_strategy strategy; /* `"passes"` repeats cheap passes until nothing shrinks (idempotent); `"search"` then also tries rewrites that first make the expression larger, keeping the best few forms, within the budget. Default: VERIN_SIMPLIFY_REPORT_STRATEGY_PASSES. */
+    const verin_value* budget; /* Work units, a timedelta, or a dict with work and time limits (in C, pass time in seconds). Absent, the work budget grows with the input. When either limit is reached, returns the best form found so far. Default: absent. NULL when absent. */
+    const verin_value* cost; /* Nonnegative per-function weights merged with the operation count, or a callable giving a nonnegative integer cost for the whole expression. Default: absent. NULL when absent. */
+    verin_simplify_report_minimum_evidence minimum_evidence; /* The weakest independent check to accept. Omit to return the trace without evidence. Default: absent. */
+} verin_simplify_report_options;
+void verin_simplify_report_options_init(verin_simplify_report_options* options);
+verin_status verin_simplify_report(verin_context* ctx, verin_expression expression, const verin_simplify_report_options* options, verin_value** result);
 
 #ifdef __cplusplus
 }

@@ -7,7 +7,7 @@ use verin_kernel::{Ctx, Error, Expr, Integer, Value};
 use crate::{Lazy, OperationCache, into_expression, lazy_call};
 
 /// The operations this area declares, for `RegistryBuilder::finish`.
-pub(crate) const OPERATION_NAMES: &[&str] = &["derivative", "jacobian", "series_expansion", "without_big_o", "big_o", "up_to", "coefficient_of", "limit"];
+pub(crate) const OPERATION_NAMES: &[&str] = &["derivative", "jacobian", "series_expansion", "without_big_o", "big_o", "up_to", "general_term", "coefficient_of", "limit"];
 
 /// The operations whose calls may be answered from a result cache.
 pub(crate) const CACHEABLE_OPERATIONS: &[&str] = &["derivative", "jacobian", "series_expansion", "limit"];
@@ -20,6 +20,7 @@ pub(crate) const OPERATION_SIGNATURES: &[crate::OperationSignature] = &[
     crate::OperationSignature { name: "without_big_o", parameters: &[crate::ParameterType::Expression] },
     crate::OperationSignature { name: "big_o", parameters: &[crate::ParameterType::Expression] },
     crate::OperationSignature { name: "up_to", parameters: &[crate::ParameterType::Expression] },
+    crate::OperationSignature { name: "general_term", parameters: &[crate::ParameterType::Expression] },
     crate::OperationSignature { name: "coefficient_of", parameters: &[crate::ParameterType::Expression, crate::ParameterType::Expression] },
     crate::OperationSignature { name: "limit", parameters: &[crate::ParameterType::Expression, crate::ParameterType::Expression, crate::ParameterType::Optional(&crate::ParameterType::Expression), crate::ParameterType::Choice(&["both", "left", "right"])] },
 ];
@@ -35,6 +36,8 @@ static WITHOUT_BIG_O: OperationCache = OperationCache::new("without_big_o");
 static BIG_O: OperationCache = OperationCache::new("big_o");
 
 static UP_TO: OperationCache = OperationCache::new("up_to");
+
+static GENERAL_TERM: OperationCache = OperationCache::new("general_term");
 
 static COEFFICIENT_OF: OperationCache = OperationCache::new("coefficient_of");
 
@@ -99,7 +102,7 @@ impl SeriesExpansionSide {
 pub struct SeriesExpansionOptions {
     /// The point to expand around (default 0), or `infinity` or `-infinity` for an asymptotic expansion along the reals in powers of `1/variable`.
     pub at: Option<Expr>,
-    /// The highest power to keep, inclusive: an integer, or a rational for Puiseux terms. Required: an expansion with no order is unbounded and raises when evaluated.
+    /// The highest power to keep, inclusive: an integer, or a rational for Puiseux terms. Pass `infinity` for coefficients on demand. Omitting the order raises.
     pub up_to: Option<Expr>,
     /// Which side of `at` the expansion holds on: "both" (a neighborhood; along the reals for a real variable), "right" (values above `at`, in powers of `x - at`), or "left" (values below `at`, in powers of `at - x`).
     pub side: SeriesExpansionSide,
@@ -142,6 +145,16 @@ pub struct UpToOptions {}
 impl Default for UpToOptions {
     fn default() -> UpToOptions {
         UpToOptions {}
+    }
+}
+
+/// Options for `general_term`.
+#[derive(Clone, Debug, PartialEq)]
+pub struct GeneralTermOptions {}
+
+impl Default for GeneralTermOptions {
+    fn default() -> GeneralTermOptions {
+        GeneralTermOptions {}
     }
 }
 
@@ -255,6 +268,14 @@ pub trait CalculusOperations {
     /// No certificate: A structural reading: the series value's certificate covers it.
     fn up_to(&self, series: Expr, options: UpToOptions) -> Result<Expr, Error>;
 
+    /// The general term of an infinite series, when known.
+    ///
+    /// - `series`: The infinite series expansion.
+    ///
+    /// Claim (`series_general_term`): When present, the expression gives the term in a fresh natural-number summation index.
+    /// No certificate: The finite Taylor coefficient checker does not check a complete formula in the index.
+    fn general_term(&self, series: Expr, options: GeneralTermOptions) -> Result<Option<Expr>, Error>;
+
     /// Returns the coefficient of `power` in this series expansion: zero for a power below the remainder that does not occur; raises for a power at or beyond the remainder, where the coefficient is not known.
     ///
     /// - `series`: A series expansion.
@@ -322,6 +343,12 @@ macro_rules! methods { () => {
         let UpToOptions {} = options;
         let result = self.call(UP_TO.resolve(self)?, &[Value::Expr(series)])?;
         into_expression("up_to", result)
+    }
+
+    fn general_term(&self, series: Expr, options: GeneralTermOptions) -> Result<Option<Expr>, Error> {
+        let GeneralTermOptions {} = options;
+        let result = self.call(GENERAL_TERM.resolve(self)?, &[Value::Expr(series)])?;
+        match result { Value::Nothing => Ok(None), value => into_expression("general_term", value).map(Some) }
     }
 
     fn coefficient_of(&self, series: Expr, power: Expr, options: CoefficientOfOptions) -> Result<Expr, Error> {

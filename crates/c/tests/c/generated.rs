@@ -163,6 +163,46 @@ fn list_results_and_mapping_arguments_are_values() {
 }
 
 #[test]
+fn simplify_a_zero_second_budget_returns_the_original_expression() {
+    let session = Session::new();
+    let input = session.parse("sin(x)^2 + cos(x)^2");
+    let zero = verin_value_new_integer(0);
+    let mut name = std::ptr::null_mut();
+    let mut pair = std::ptr::null_mut();
+    let mut budget = std::ptr::null_mut();
+    let mut result = 0;
+    unsafe {
+        assert_eq!(verin_value_new_text(c"time".as_ptr(), 4, &mut name), OK);
+        assert_eq!(
+            verin_value_new_list(
+                [name.cast_const(), zero.cast_const()].as_ptr(),
+                2,
+                &mut pair
+            ),
+            OK
+        );
+        assert_eq!(verin_value_new_list(&pair.cast_const(), 1, &mut budget), OK);
+        let mut options = MaybeUninit::<verin_simplify_options>::uninit();
+        verin_simplify_options_init(options.as_mut_ptr());
+        let mut options = options.assume_init();
+        options.budget = budget;
+        assert_eq!(
+            verin_simplify(session.ctx, input, &options, &mut result),
+            OK
+        );
+        assert_eq!(result, input);
+        assert_eq!(
+            verin_simplify(session.ctx, input, std::ptr::null(), &mut result),
+            OK
+        );
+        assert_eq!(result, session.integer(1));
+        for value in [zero, name, pair, budget] {
+            verin_value_free(value);
+        }
+    }
+}
+
+#[test]
 fn operators_apply_and_compose_through_the_c_api() {
     let session = Session::new();
     let identity = session.parse("(#1 ↦ #1)");
@@ -188,6 +228,92 @@ fn operators_apply_and_compose_through_the_c_api() {
             OK
         );
         assert_eq!(linear, 1);
+    }
+}
+
+#[test]
+fn infinite_series_exposes_coefficients_and_an_optional_general_term_to_c() {
+    let session = Session::new();
+    let x = session.symbol("x");
+    let mut options = MaybeUninit::<verin_series_expansion_options>::uninit();
+    let (mut series, mut coefficient, mut term) = (0, 0, 0);
+    unsafe {
+        verin_series_expansion_options_init(options.as_mut_ptr());
+        let mut options = options.assume_init();
+        options.up_to = session.parse("infinity");
+        assert_eq!(
+            verin_series_expansion(
+                session.ctx,
+                session.parse("exp(x)"),
+                x,
+                &options,
+                &mut series
+            ),
+            OK
+        );
+        assert_eq!(
+            verin_coefficient_of(
+                session.ctx,
+                series,
+                session.parse("x^3"),
+                std::ptr::null(),
+                &mut coefficient
+            ),
+            OK
+        );
+        assert_eq!(coefficient, session.parse("1/6"));
+        assert_eq!(
+            verin_general_term(session.ctx, series, std::ptr::null(), &mut term),
+            OK
+        );
+        assert_ne!(term, 0);
+        assert_eq!(
+            verin_series_expansion(
+                session.ctx,
+                session.parse("tanh(x^2)"),
+                x,
+                &options,
+                &mut series
+            ),
+            OK
+        );
+        assert_eq!(
+            verin_general_term(session.ctx, series, std::ptr::null(), &mut term),
+            OK
+        );
+        assert_eq!(term, 0);
+    }
+}
+
+#[test]
+fn simplify_report_surfaces_the_result_and_exact_evidence_to_c() {
+    let session = Session::new();
+    let input = session.parse("sin(x)^2 + cos(x)^2");
+    let mut options = MaybeUninit::<verin_simplify_report_options>::uninit();
+    let mut report = std::ptr::null_mut();
+    unsafe {
+        verin_simplify_report_options_init(options.as_mut_ptr());
+        let mut options = options.assume_init();
+        options.minimum_evidence = 1; // VERIN_SIMPLIFY_REPORT_MINIMUM_EVIDENCE_PROVED
+        assert_eq!(
+            verin_simplify_report(session.ctx, input, &options, &mut report),
+            OK
+        );
+        let mut result = 0;
+        assert_eq!(
+            verin_value_expression(verin_value_list_item(report, 0), &mut result),
+            OK
+        );
+        assert_eq!(result, session.integer(1));
+        let evidence = verin_value_list_item(report, 4);
+        let mut name = std::ptr::null_mut();
+        let mut len = 0;
+        assert_eq!(
+            verin_value_text(verin_value_list_item(evidence, 0), &mut name, &mut len),
+            OK
+        );
+        assert_eq!(take_text(name, len), "proved");
+        verin_value_free(report);
     }
 }
 

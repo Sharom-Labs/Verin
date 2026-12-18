@@ -4,7 +4,12 @@
 //! visited in argument order, methods in registry order, ties go to the
 //! earlier method, and nothing depends on handle values or threads.
 
-use verin_kernel::{BuiltinFunction, Ctx, Error, Expr, FactBits, IdMap, Integer, NodeView, Value};
+use std::time::Duration;
+
+use verin_kernel::{
+    BuiltinFunction, Ctx, Error, ErrorKind, Expr, FactBits, IdMap, Integer, NodeView, ReportStep,
+    Value,
+};
 
 use crate::methods::{METHODS, Tools};
 use crate::options::{Options, Strategy};
@@ -16,7 +21,7 @@ pub fn simplify_with_report(
     e: Expr,
     options: &Options,
 ) -> Result<(Expr, Report), Error> {
-    simplify_impl(ctx, e, options, false)
+    simplify_impl(ctx, e, options, false, false)
 }
 
 pub(crate) fn simplify_impl(
@@ -24,7 +29,20 @@ pub(crate) fn simplify_impl(
     e: Expr,
     options: &Options,
     resumable: bool,
+    diagnostic: bool,
 ) -> Result<(Expr, Report), Error> {
+    let started = ctx.run().clock().elapsed();
+    ctx.check()?;
+    if options.time_budget == Some(Duration::ZERO) {
+        return Ok((
+            e,
+            Report {
+                budget: options.budget.unwrap_or(u64::MAX),
+                budget_exhausted: true,
+                ..Report::default()
+            },
+        ));
+    }
     let e = verin_conditions::refine_guarded(ctx, ctx.force(e)?)?;
     let (value, guards) = match ctx.view(e)? {
         NodeView::Guarded { value, conditions } => (value, conditions.to_vec()),
@@ -34,19 +52,51 @@ pub(crate) fn simplify_impl(
         ctx.view(value)?,
         NodeView::Call { .. } | NodeView::Apply { .. }
     ) {
-        return Ok((e, Report::default()));
+        return Ok((
+            e,
+            Report {
+                budget: options.budget.unwrap_or_else(|| {
+                    if options.time_budget.is_some() {
+                        u64::MAX
+                    } else {
+                        1_000
+                    }
+                }),
+                elapsed: ctx.run().clock().elapsed().saturating_sub(started),
+                ..Report::default()
+            },
+        ));
     }
     let mut engine = Engine {
         tools: Tools::new(ctx),
+        work_measure: (!options.weights.is_empty() || options.cost_function.is_some())
+            .then(|| crate::measure::Measure::new(ctx)),
         methods: &options.methods,
         report: Report::default(),
         memo: IdMap::default(),
         infinite: IdMap::default(),
+        started,
+        diagnostic,
+        time_budget: options.time_budget,
     };
-    let size = engine.tools.size(value)?;
-    engine.report.budget = options
-        .budget
-        .unwrap_or_else(|| 1_000u64.saturating_add(size.saturating_mul(64)));
+    if !options.weights.is_empty() {
+        engine.tools.measure.set_weights(&options.weights);
+    }
+    if let Some(callback) = &options.cost_function {
+        engine.tools.measure.set_callback(Some(callback.clone()));
+    }
+    engine.tools.matching_selected = options
+        .methods
+        .iter()
+        .any(|&index| METHODS[index].name == "trig.matching");
+    let size = engine.work_size(value)?;
+    engine.report.budget = options.budget.unwrap_or_else(|| {
+        if options.time_budget.is_some() {
+            u64::MAX
+        } else {
+            1_000u64.saturating_add(size.saturating_mul(64))
+        }
+    });
     let mut start = value;
     if resumable
         && let Some(Value::List(state)) = ctx.load_checkpoint()?
@@ -61,6 +111,7 @@ pub(crate) fn simplify_impl(
     if options.strategy == Strategy::Search {
         current = engine.search(current)?;
     }
+    ctx.check()?;
     let result = if current == value {
         e
     } else if guards.is_empty() {
@@ -68,30 +119,44 @@ pub(crate) fn simplify_impl(
     } else {
         ctx.guarded(current, &guards)?
     };
+    engine.report.elapsed = ctx.run().clock().elapsed().saturating_sub(started);
     Ok((result, engine.report))
 }
 
 struct Engine<'c, 'w, 'o> {
     tools: Tools<'c, 'w>,
+    work_measure: Option<crate::measure::Measure>,
     methods: &'o [usize],
     report: Report,
     /// Per sweep: each part's rewritten form, by (part, root).
     memo: IdMap<(Expr, bool), Expr>,
     /// Whether a part may be infinite, by part (facts never change).
     infinite: IdMap<Expr, bool>,
+    started: Duration,
+    diagnostic: bool,
+    time_budget: Option<Duration>,
 }
 
 impl Engine<'_, '_, '_> {
+    fn work_size(&mut self, value: Expr) -> Result<u64, Error> {
+        match &mut self.work_measure {
+            Some(measure) => measure.size(self.tools.ctx, value),
+            None => self.tools.size(value),
+        }
+    }
+
     fn passes(&mut self, start: Expr, resumable: bool) -> Result<Expr, Error> {
         let mut current = start;
         let mut current_size = self.tools.size(current)?;
         loop {
             let mark = self.report.steps.len();
+            let trace_mark = self.report.trace.len();
             self.memo.clear();
             let next = self.visit(current, true)?;
             let next_size = self.tools.size(next)?;
             if next == current || next_size >= current_size {
                 self.report.steps.truncate(mark);
+                self.reject_since(trace_mark);
                 return Ok(current);
             }
             current = next;
@@ -115,16 +180,48 @@ impl Engine<'_, '_, '_> {
     /// wins, and the passes' result is always a candidate.
     fn search(&mut self, start: Expr) -> Result<Expr, Error> {
         let ctx = self.tools.ctx;
-        if self.report.budget_exhausted {
+        if !self.spend(1) {
             return Ok(start);
         }
         let mark = self.report.steps.len();
-        let expanded = match ctx.call_named("expand", &[Value::Expr(start)])? {
-            Value::Expr(e) => ctx.force(e)?,
-            _ => return Ok(start),
+        let trace_mark = self.report.trace.len();
+        let started = self.diagnostic.then(|| ctx.run().clock().elapsed());
+        let expand = |ctx: &Ctx<'_>| match ctx.call_named("expand", &[Value::Expr(start)])? {
+            Value::Expr(e) => ctx.force(e),
+            _ => Ok(start),
         };
-        if !self.spend(1) || expanded == start {
+        let expanded = if let Some(remaining) = self.remaining() {
+            let attempt = ctx.with_time_budget(remaining, |bounded| {
+                let value = expand(bounded)?;
+                bounded.check()?;
+                Ok(value)
+            });
+            let Some(expanded) = self.completed(attempt)? else {
+                return Ok(start);
+            };
+            expanded
+        } else {
+            expand(ctx)?
+        };
+        if expanded == start {
             return Ok(start);
+        }
+        let elapsed = started.map_or(Duration::ZERO, |start| {
+            ctx.run().clock().elapsed().saturating_sub(start)
+        });
+        if self.diagnostic {
+            self.report.trace.push(ReportStep {
+                method: "search".to_owned(),
+                rule: "expand".to_owned(),
+                before: start,
+                after: Some(expanded),
+                size_before: self.tools.size(start)?,
+                size_after: self.tools.size(expanded)?,
+                elapsed,
+                accepted: true,
+                conditions: Vec::new(),
+                evidence: None,
+            });
         }
         self.report.steps.push(SimplifyStep {
             method: "search",
@@ -132,20 +229,32 @@ impl Engine<'_, '_, '_> {
             output: expanded,
             theorems: Vec::new(),
             conditions: Vec::new(),
+            elapsed,
         });
         let candidate = self.passes(expanded, false)?;
         if self.tools.size(candidate)? < self.tools.size(start)? {
             Ok(candidate)
         } else {
             self.report.steps.truncate(mark);
+            self.reject_since(trace_mark);
             Ok(start)
+        }
+    }
+
+    fn reject_since(&mut self, mark: usize) {
+        for step in &mut self.report.trace[mark..] {
+            step.after = None;
+            step.accepted = false;
         }
     }
 
     /// Spends `units` of the budget; false (and marks it exhausted) when
     /// not enough is left.
     fn spend(&mut self, units: u64) -> bool {
-        if self.report.work.saturating_add(units) > self.report.budget {
+        if self.report.budget_exhausted
+            || self.remaining() == Some(Duration::ZERO)
+            || units > self.report.budget.saturating_sub(self.report.work)
+        {
             self.report.budget_exhausted = true;
             return false;
         }
@@ -153,7 +262,49 @@ impl Engine<'_, '_, '_> {
         true
     }
 
+    fn remaining(&self) -> Option<Duration> {
+        let budget = self.time_budget?;
+        let elapsed = self
+            .tools
+            .ctx
+            .run()
+            .clock()
+            .elapsed()
+            .saturating_sub(self.started);
+        Some(budget.saturating_sub(elapsed))
+    }
+
+    /// A deadline in a speculative operation discards only that proposal.
+    /// The enclosing workspace's own limits and cancellation still interrupt
+    /// the call, preserving the usual pending-value resume behavior.
+    fn completed<T>(&mut self, attempt: Result<T, Error>) -> Result<Option<T>, Error> {
+        match attempt {
+            Ok(value) => Ok(Some(value)),
+            Err(error)
+                if matches!(
+                    &error.kind,
+                    ErrorKind::LimitReached { interrupt, .. }
+                        if matches!(interrupt.kind, verin_execution::InterruptKind::TimeLimit { .. })
+                ) =>
+            {
+                self.tools.ctx.check()?;
+                if self.remaining() == Some(Duration::ZERO) {
+                    self.report.budget_exhausted = true;
+                    Ok(None)
+                } else {
+                    Err(error)
+                }
+            }
+            Err(error) => Err(error),
+        }
+    }
+
     fn visit(&mut self, e: Expr, root: bool) -> Result<Expr, Error> {
+        if self.report.budget_exhausted || self.remaining() == Some(Duration::ZERO) {
+            self.tools.ctx.check()?;
+            self.report.budget_exhausted = true;
+            return Ok(e);
+        }
         if let Some(&done) = self.memo.get(&(e, root)) {
             return Ok(done);
         }
@@ -218,42 +369,101 @@ impl Engine<'_, '_, '_> {
                 NodeView::Guarded { value, conditions } => (value, conditions.to_vec()),
                 _ => (node, Vec::new()),
             };
-            if !matches!(ctx.view(value)?, NodeView::Call { .. }) {
+            let NodeView::Call {
+                function,
+                arguments,
+            } = ctx.view(value)?
+            else {
                 return Ok(node);
-            }
+            };
             // The methods use field laws (`a·x - a·x` is 0, `sin² + cos²`
             // is 1), which fail where a part may be infinite (a symbol in
             // `ExtendedReals`): such a part is left as it is.
             if self.may_be_infinite(value)? {
                 return Ok(node);
             }
-            let mut best: Option<(u64, usize, crate::rewrite::Rewrite)> = None;
+            let mut best: Option<(u64, usize, crate::rewrite::Rewrite, Duration, usize)> = None;
             for &index in self.methods {
                 let method = &METHODS[index];
+                if let Some(applies) = method.applies
+                    && !applies(&self.tools, function, arguments)?
+                {
+                    continue;
+                }
                 let units = if method.heavy {
-                    1 + self.tools.size(value)? / 16
+                    1 + self.work_size(value)? / 16
                 } else {
                     1
                 };
                 if !self.spend(units) {
                     break;
                 }
-                if let Some(rewrite) = (method.run)(&mut self.tools, value, root)? {
+                let started = self.diagnostic.then(|| ctx.run().clock().elapsed());
+                let proposal = if let Some(remaining) = self.remaining() {
+                    let attempt = ctx.with_time_budget(remaining, |bounded| {
+                        // Reuse measured forms even in the bounded scope.
+                        let mut tools = Tools::new(bounded);
+                        std::mem::swap(&mut tools.measure, &mut self.tools.measure);
+                        tools.matching_selected = self.tools.matching_selected;
+                        let proposal = checked_proposal(&mut tools, method, value, root).and_then(
+                            |proposal| {
+                                bounded.check()?;
+                                Ok(proposal)
+                            },
+                        );
+                        std::mem::swap(&mut tools.measure, &mut self.tools.measure);
+                        proposal
+                    });
+                    let Some(proposal) = self.completed(attempt)? else {
+                        break;
+                    };
+                    proposal
+                } else {
+                    checked_proposal(&mut self.tools, method, value, root)?
+                };
+                if let Some(rewrite) = proposal {
                     let size = self.tools.size(rewrite.output)?;
-                    if best.as_ref().is_none_or(|(s, _, _)| size < *s) {
-                        best = Some((size, index, rewrite));
+                    let elapsed = started.map_or(Duration::ZERO, |start| {
+                        ctx.run().clock().elapsed().saturating_sub(start)
+                    });
+                    let trace = self.report.trace.len();
+                    if self.diagnostic {
+                        self.report.trace.push(ReportStep {
+                            method: method.name.to_owned(),
+                            rule: rewrite
+                                .theorems
+                                .first()
+                                .map_or(method.name, |cite| &cite.0)
+                                .to_owned(),
+                            before: value,
+                            after: None,
+                            size_before: self.tools.size(value)?,
+                            size_after: size,
+                            elapsed,
+                            accepted: false,
+                            conditions: rewrite.conditions.clone(),
+                            evidence: None,
+                        });
+                    }
+                    if best.as_ref().is_none_or(|(s, ..)| size < *s) {
+                        best = Some((size, index, rewrite, elapsed, trace));
                     }
                 }
             }
-            let Some((_, index, rewrite)) = best else {
+            let Some((_, index, rewrite, elapsed, trace)) = best else {
                 return Ok(node);
             };
+            if self.diagnostic {
+                self.report.trace[trace].after = Some(rewrite.output);
+                self.report.trace[trace].accepted = true;
+            }
             self.report.steps.push(SimplifyStep {
                 method: METHODS[index].name,
                 subject: value,
                 output: rewrite.output,
                 theorems: rewrite.theorems,
                 conditions: rewrite.conditions,
+                elapsed,
             });
             node = if guards.is_empty() {
                 rewrite.output
@@ -317,4 +527,48 @@ fn enters(ctx: &Ctx<'_>, function: verin_kernel::FunctionId) -> bool {
     let registry = ctx.registry();
     Some(function) != registry.function("rule")
         && Some(function) != registry.function("pattern_variable")
+}
+
+/// Novel trig chains and definition unfolding must pass the existing
+/// independent checker before the engine can consider their cost. The
+/// older built-in rules retain their existing guard and evidence paths.
+fn checked_proposal(
+    tools: &mut Tools<'_, '_>,
+    method: &crate::methods::Method,
+    input: Expr,
+    root: bool,
+) -> Result<Option<crate::rewrite::Rewrite>, Error> {
+    let proposal = (method.run)(tools, input, root);
+    if !matches!(method.name, "trig" | "trig.fu" | "uncommon_trig") {
+        return proposal;
+    }
+    let Some(proposal) = (match proposal {
+        Err(error) if matches!(error.kind, ErrorKind::Undefined { .. }) => return Ok(None),
+        other => other?,
+    }) else {
+        return Ok(None);
+    };
+    use verin_kernel::EvidenceLevel as E;
+    let ctx = tools.ctx;
+    let Some(operation) = ctx.operation("simplify") else {
+        return Ok(None);
+    };
+    let minimum = if method.name == "trig" {
+        E::VerinProved
+    } else {
+        E::NumericallyChecked
+    };
+    let mut evidence = E::Unsupported;
+    for check in ctx.registry().checkers(operation) {
+        match check(ctx, &[Value::Expr(input)], &Value::Expr(proposal.output)) {
+            Ok(E::Failed)
+            | Err(Error {
+                kind: ErrorKind::ClaimRefuted { .. },
+                ..
+            }) => return Ok(None),
+            Ok(level) => evidence = evidence.min(level),
+            Err(error) => return Err(error),
+        }
+    }
+    Ok((evidence <= minimum).then_some(proposal))
 }

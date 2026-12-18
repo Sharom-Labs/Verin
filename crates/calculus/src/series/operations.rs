@@ -5,9 +5,16 @@
 use verin_kernel::{BuiltinFunction, Ctx, Error, Expr, Integer, NodeView, Rational, Value};
 
 use super::coefficient::Arithmetic;
+use super::infinite;
 use super::node::{self, Stored};
 use super::point::{Place, Point, Side};
 use super::truncated::Series;
+
+pub(super) const MAX_ORDER: i64 = 100_000;
+
+pub(crate) fn finite_call(ctx: &Ctx<'_>, arguments: &[Value]) -> bool {
+    matches!(arguments.get(3), Some(Value::Expr(up_to)) if !infinite::is_infinity(ctx, *up_to))
+}
 
 fn rational_parts(ctx: &Ctx<'_>, e: Expr) -> Option<(i64, i64)> {
     match ctx.view(e).ok()? {
@@ -59,13 +66,17 @@ pub(crate) fn series_expansion_operation(
             "series_expansion needs up_to=: an expansion with no order is unbounded, so it cannot be evaluated without a stop (pass up_to=5 to keep terms through the fifth power)",
         ));
     };
+    if infinite::is_infinity(ctx, *up_to) {
+        expansion_point(ctx, point, side)?;
+        return Ok(Value::Expr(infinite::pending(ctx, arguments)?));
+    }
     let (numerator, denominator) = rational_parts(ctx, *up_to).ok_or_else(|| {
         crate::invalid(
             "up_to",
             "up_to must be an integer or a rational number, such as 5 or Rational(5, 2)",
         )
     })?;
-    if numerator.abs() > 100_000 || denominator > 100_000 {
+    if numerator.unsigned_abs() > MAX_ORDER as u64 || denominator > MAX_ORDER {
         return Err(crate::invalid(
             "up_to",
             "up_to must be at most 100,000 in absolute value",
@@ -97,7 +108,7 @@ pub(crate) fn series_expansion_operation(
 /// The point `at` names: a finite value, or `±∞` (approached along the
 /// reals, so `side` must be left at "both"). `complex_infinity` has no
 /// direction to expand along.
-fn expansion_point(ctx: &Ctx<'_>, at: Expr, side: Side) -> Result<Point, Error> {
+pub(super) fn expansion_point(ctx: &Ctx<'_>, at: Expr, side: Side) -> Result<Point, Error> {
     let NodeView::Call {
         function,
         arguments: [],
@@ -127,7 +138,7 @@ fn expansion_point(ctx: &Ctx<'_>, at: Expr, side: Side) -> Result<Point, Error> 
 }
 
 /// The stored series of an argument, its guards kept aside.
-fn stored(ctx: &Ctx<'_>, e: Expr) -> Result<(Stored, Vec<Expr>), Error> {
+pub(super) fn stored(ctx: &Ctx<'_>, e: Expr) -> Result<(Stored, Vec<Expr>), Error> {
     let (value, guards) = match ctx.view(e)? {
         NodeView::Guarded { value, conditions } => (value, conditions.to_vec()),
         _ => (e, Vec::new()),
@@ -199,7 +210,13 @@ pub(crate) fn big_o_operation(ctx: &Ctx<'_>, arguments: &[Value]) -> Result<Valu
 /// `up_to(series)`: the inclusive cutoff, the remainder's exponent less
 /// one step.
 pub(crate) fn up_to_operation(ctx: &Ctx<'_>, arguments: &[Value]) -> Result<Value, Error> {
-    let (stored, _) = stored(ctx, one_series(arguments, "up_to")?)?;
+    let series = one_series(arguments, "up_to")?;
+    if matches!(ctx.view(series)?, NodeView::Pending(_))
+        && let Some(order) = infinite::order(ctx, series)?
+    {
+        return Ok(Value::Expr(order));
+    }
+    let (stored, _) = stored(ctx, series)?;
     let q = stored.series.denominator;
     let value = Rational::new(
         Integer::from_i64(stored.series.order - 1),
@@ -207,6 +224,17 @@ pub(crate) fn up_to_operation(ctx: &Ctx<'_>, arguments: &[Value]) -> Result<Valu
         ctx.run(),
     )?;
     Ok(Value::Expr(ctx.rational(value)?))
+}
+
+/// `general_term(series)`: the formula in its natural summation index.
+pub(crate) fn general_term_operation(ctx: &Ctx<'_>, arguments: &[Value]) -> Result<Value, Error> {
+    let series = one_series(arguments, "general_term")?;
+    if let Some(term) = infinite::general_term(ctx, series)? {
+        return Ok(term.map_or(Value::Nothing, Value::Expr));
+    }
+    // A finite expansion does not specify a general term.
+    stored(ctx, series)?;
+    Ok(Value::Nothing)
 }
 
 /// `coefficient_of(series, power)`: the coefficient of `t^e` for `power`
@@ -218,44 +246,71 @@ pub(crate) fn coefficient_of_operation(ctx: &Ctx<'_>, arguments: &[Value]) -> Re
             "coefficient_of takes a series expansion and a power",
         ));
     };
+    if matches!(ctx.view(*series)?, NodeView::Pending(_))
+        && let Some(coefficient) = infinite::coefficient(ctx, *series, *power)?
+    {
+        return Ok(Value::Expr(coefficient));
+    }
     let (stored, guards) = stored(ctx, *series)?;
-    let basis = stored.place.basis(ctx)?;
+    let (numerator, denominator) = requested_power(ctx, stored.place, *power)?;
+    coefficient(ctx, &stored, &guards, numerator, denominator).map(Value::Expr)
+}
+
+pub(super) fn requested_power(
+    ctx: &Ctx<'_>,
+    place: Place,
+    power: Expr,
+) -> Result<(i64, i64), Error> {
+    let basis = place.basis(ctx)?;
     let invalid = || {
         crate::invalid(
             "power",
             "coefficient_of takes a power of the expansion variable t, such as x**3 (t = x - a at a point a, a - x on the left)",
         )
     };
-    let (numerator, denominator) = if *power == basis {
-        (1, 1)
-    } else {
-        match ctx.view(*power)? {
-            NodeView::Integer(n) if n.to_i64() == Some(1) => (0, 1),
-            NodeView::Call {
-                function,
-                arguments,
-            } if function == BuiltinFunction::Power.id() && arguments[0] == basis => {
-                rational_parts(ctx, arguments[1]).ok_or_else(invalid)?
-            }
-            _ => return Err(invalid()),
+    if power == basis {
+        return Ok((1, 1));
+    }
+    match ctx.view(power)? {
+        NodeView::Integer(n) if n.to_i64() == Some(1) => Ok((0, 1)),
+        NodeView::Call {
+            function,
+            arguments,
+        } if function == BuiltinFunction::Power.id() && arguments[0] == basis => {
+            rational_parts(ctx, arguments[1]).ok_or_else(invalid)
         }
-    };
+        _ => Err(invalid()),
+    }
+}
+
+pub(super) fn coefficient(
+    ctx: &Ctx<'_>,
+    stored: &Stored,
+    guards: &[Expr],
+    numerator: i64,
+    denominator: i64,
+) -> Result<Expr, Error> {
     let s = &stored.series;
-    let q = s.denominator;
+    let q = i128::from(s.denominator);
+    let numerator = i128::from(numerator);
+    let denominator = i128::from(denominator);
     // e = numerator/denominator in units of 1/q.
     if (numerator * q) % denominator != 0 {
-        if (numerator as i128) * (q as i128) >= (s.order as i128) * (denominator as i128) {
+        if numerator * q >= i128::from(s.order) * denominator {
             return Err(beyond());
         }
-        return Ok(Value::Expr(ctx.integer(Integer::ZERO)?));
+        return crate::derivative::guard(ctx, ctx.integer(Integer::ZERO)?, guards);
     }
     let units = numerator * q / denominator;
-    if units >= s.order {
+    if units >= i128::from(s.order) {
         return Err(beyond());
     }
     let arithmetic = Arithmetic::new(ctx);
-    let c = arithmetic.to_expr(&s.at(units))?;
-    Ok(Value::Expr(crate::derivative::guard(ctx, c, &guards)?))
+    let c = match i64::try_from(units) {
+        Ok(units) => arithmetic.to_expr(&s.at(units))?,
+        Err(_) => ctx.integer(Integer::ZERO)?, // below every stored term
+    };
+    crate::derivative::guard(ctx, c, guards)
 }
 
 fn beyond() -> Error {

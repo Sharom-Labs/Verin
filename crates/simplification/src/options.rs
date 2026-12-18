@@ -1,6 +1,8 @@
 //! `simplify`'s options: which methods, how hard to look, how much work.
 
-use verin_kernel::{Error, Value};
+use std::time::Duration;
+
+use verin_kernel::{Budget, CostFunction, Ctx, Error, FunctionId, NodeView, Value};
 
 use crate::invalid;
 use crate::methods::{FAMILIES, METHODS};
@@ -16,13 +18,18 @@ pub enum Strategy {
 }
 
 /// The parsed options of one call.
-#[derive(Clone, Debug, PartialEq, Eq)]
+#[derive(Clone, Debug, PartialEq)]
 pub struct Options {
     /// Indices into [`METHODS`], in registry order (the order they run in).
     pub methods: Vec<usize>,
     pub strategy: Strategy,
     /// Work units; `None` for the default, which grows with the input.
     pub budget: Option<u64>,
+    /// Optional wall-clock stop, measured by the enclosing run's clock.
+    pub time_budget: Option<Duration>,
+    /// Per-function overrides of the default operation-count weights.
+    pub weights: Vec<(FunctionId, u64)>,
+    pub cost_function: Option<CostFunction>,
 }
 
 impl Default for Options {
@@ -31,15 +38,18 @@ impl Default for Options {
             methods: (0..METHODS.len()).collect(),
             strategy: Strategy::Passes,
             budget: None,
+            time_budget: None,
+            weights: Vec::new(),
+            cost_function: None,
         }
     }
 }
 
 impl Options {
     /// Reads the operation's arguments after the expression: `method`,
-    /// `method_exclude`, `strategy`, `budget`, each optional (a call with
+    /// `method_exclude`, `strategy`, `budget`, `cost`, each optional (a call with
     /// fewer arguments takes the defaults of the rest).
-    pub fn from_arguments(arguments: &[Value]) -> Result<Options, Error> {
+    pub fn from_arguments(ctx: &Ctx<'_>, arguments: &[Value]) -> Result<Options, Error> {
         let mut options = Options::default();
         if let Some(method) = arguments.first()
             && let Some(names) = names("method", method)?
@@ -56,6 +66,18 @@ impl Options {
                     chosen[index] = true;
                 }
             }
+            if ["trig.matching", "trig.fu"].iter().all(|name| {
+                METHODS
+                    .iter()
+                    .enumerate()
+                    .any(|(i, m)| m.name == *name && chosen[i])
+            }) {
+                for (i, method) in METHODS.iter().enumerate() {
+                    if method.name == "trig" {
+                        chosen[i] = true;
+                    }
+                }
+            }
             options.methods = (0..METHODS.len()).filter(|&i| chosen[i]).collect();
         }
         if let Some(exclude) = arguments.get(1)
@@ -64,6 +86,12 @@ impl Options {
             for name in &names {
                 let removed = resolve("method_exclude", name)?;
                 options.methods.retain(|index| !removed.contains(index));
+            }
+            if !["trig.matching", "trig.fu"]
+                .iter()
+                .all(|name| options.methods.iter().any(|&i| METHODS[i].name == *name))
+            {
+                options.methods.retain(|&i| METHODS[i].name != "trig");
             }
             if options.methods.is_empty() {
                 return Err(invalid(
@@ -90,26 +118,24 @@ impl Options {
             };
         }
         if let Some(budget) = arguments.get(3) {
-            options.budget = match budget {
-                Value::Nothing => None,
-                Value::Integer(n) => {
-                    if n.is_negative() {
-                        return Err(invalid("budget", "a budget cannot be negative"));
-                    }
-                    Some(
-                        n.to_i128()
-                            .map_or(u64::MAX, |n| u64::try_from(n).unwrap_or(u64::MAX)),
-                    )
+            match Budget::from_value(ctx, budget, "budget")? {
+                None => {}
+                Some(Budget::Work(work)) => options.budget = Some(work),
+                Some(Budget::Time(time)) => options.time_budget = Some(time),
+                Some(Budget::Both { work, time }) => {
+                    options.budget = Some(work);
+                    options.time_budget = Some(time);
                 }
-                _ => {
-                    return Err(invalid("budget", "budget is a whole number of work units"));
-                }
-            };
+            }
         }
-        if arguments.len() > 4 {
+        match arguments.get(4) {
+            Some(Value::CostFunction(f)) => options.cost_function = Some(f.clone()),
+            other => options.weights = weights(ctx, other)?,
+        }
+        if arguments.len() > 5 {
             return Err(invalid(
                 "expression",
-                "simplify takes one expression and the options method, method_exclude, strategy, and budget",
+                "simplify takes one expression and the options method, method_exclude, strategy, budget, and cost",
             ));
         }
         Ok(options)
@@ -119,6 +145,40 @@ impl Options {
     pub fn method_names(&self) -> Vec<&'static str> {
         self.methods.iter().map(|&i| METHODS[i].name).collect()
     }
+}
+
+fn weights(ctx: &Ctx<'_>, cost: Option<&Value>) -> Result<Vec<(FunctionId, u64)>, Error> {
+    let malformed = || {
+        invalid(
+            "cost",
+            "cost takes a mapping from functions to nonnegative integer weights",
+        )
+    };
+    let pairs = match cost {
+        None | Some(Value::Nothing) => return Ok(Vec::new()),
+        Some(Value::List(pairs)) => pairs,
+        _ => return Err(malformed()),
+    };
+    let mut weights = Vec::with_capacity(pairs.len());
+    for pair in pairs {
+        let Value::List(pair) = pair else {
+            return Err(malformed());
+        };
+        let [Value::Expr(key), Value::Integer(weight)] = pair.as_slice() else {
+            return Err(malformed());
+        };
+        let NodeView::Function(f) = ctx.view(*key)? else {
+            return Err(malformed());
+        };
+        let Some(weight) = weight.to_i128().and_then(|n| u64::try_from(n).ok()) else {
+            return Err(malformed());
+        };
+        if weights.iter().any(|&(old, _)| old == f) {
+            return Err(invalid("cost", "give each function at most one weight"));
+        }
+        weights.push((f, weight));
+    }
+    Ok(weights)
 }
 
 /// A selection: absent, one name, or a list of names. A string is one name.

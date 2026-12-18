@@ -18,6 +18,8 @@
 #[allow(clippy::derivable_impls, clippy::redundant_closure)]
 mod generated;
 
+pub use verin_kernel::{Report, ReportEvidence, ReportStep};
+
 use std::collections::HashMap;
 use std::sync::{Arc, OnceLock};
 
@@ -63,7 +65,11 @@ pub enum ParameterType {
     /// Pairs "from: to", as a list of two-item lists.
     Mapping(&'static ParameterType, &'static ParameterType),
     Choice(&'static [&'static str]),
+    Budget,
+    Cost,
 }
+
+pub use verin_kernel::{Budget, Cost};
 
 /// An operation's name and its parameters' declared types, in order.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]

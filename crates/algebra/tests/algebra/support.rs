@@ -58,7 +58,8 @@ fn build_checked_registry() -> Arc<Registry> {
     verin_simplification::register(&mut builder).unwrap();
     verin_checking::register(&mut builder).unwrap();
     let operations = [
-        &["to_text", "parse", "simplify"],
+        &["to_text", "parse"],
+        verin_simplification::OPERATIONS,
         verin_algebra::OPERATIONS,
         verin_conditions::OPERATIONS,
         verin_rewriting::OPERATION_NAMES,

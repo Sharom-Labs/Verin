@@ -40,6 +40,7 @@ from verin import errors as _errors
 from verin.errors import *  # noqa: F403
 from verin._predicates import Unknown
 from verin import _interrupts
+from verin._reports import Evidence, Report, Step
 
 _interrupts.install()
 
@@ -144,6 +145,7 @@ __all__ = [
     "Case",
     "Condition",
     "Decorations",
+    "Evidence",
     "Expression",
     "Float",
     "Function",
@@ -157,9 +159,11 @@ __all__ = [
     "Operator",
     "Piecewise",
     "Rational",
+    "Report",
     "SetExpression",
     "Settings",
     "Solution",
+    "Step",
     "Symbol",
     "Workspace",
     "complex_infinity",

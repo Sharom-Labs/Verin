@@ -11,7 +11,7 @@ fn a_selection_narrows_the_methods() {
     };
     assert_eq!(simplified_with(&[], input, only_trig), "exp(x)·exp(y) + 1");
     let without_trig = SimplifyOptions {
-        method_exclude: methods(&["trig.matching"]),
+        method_exclude: methods(&["trig"]),
         ..SimplifyOptions::default()
     };
     assert_eq!(
@@ -79,3 +79,101 @@ fn search_is_never_larger_than_the_passes() {
 }
 
 use verin_simplification::Options;
+
+#[test]
+fn a_zero_duration_returns_the_input_without_trying_search() {
+    with_ctx(|ctx| {
+        let e = parse(ctx, "(x + 1)^2 - x^2");
+        let options = Options {
+            strategy: verin_simplification::Strategy::Search,
+            time_budget: Some(std::time::Duration::ZERO),
+            ..Options::default()
+        };
+        let (result, report) = verin_simplification::simplify_with_report(ctx, e, &options)?;
+        assert_eq!(result, e);
+        assert!(report.budget_exhausted);
+        assert!(report.steps.is_empty());
+        Ok(())
+    });
+}
+
+#[test]
+fn function_weights_can_keep_separate_exponentials() {
+    with_ctx(|ctx| {
+        let input = parse(ctx, "exp(x)*exp(y)");
+        let combined = parse(ctx, "exp(x + y)");
+        let (actual, _) =
+            verin_simplification::simplify_with_report(ctx, input, &Options::default())?;
+        assert_eq!(actual, combined);
+        let add = verin_kernel::BuiltinFunction::Add.id();
+        let options = Options {
+            weights: vec![(add, 3)],
+            ..Options::default()
+        };
+        let (actual, _) = verin_simplification::simplify_with_report(ctx, input, &options)?;
+        assert_eq!(actual, input);
+        Ok(())
+    });
+}
+
+#[test]
+fn workspace_timeout_is_not_swallowed_as_an_operation_budget() {
+    use std::{sync::Arc, time::Duration};
+
+    let test = verin_test_support::start();
+    let workspace = Workspace::new(verin::registry());
+    test.track_engine_memory(workspace.engine_memory());
+    let settings = Arc::new(Settings::default());
+    let limit = Duration::from_secs(1);
+    // The callback advances the clock while a candidate is being scored.
+    // The same work expires only the operation in the first run, and both
+    // clocks in the second. The workspace error wins in that case.
+    for time_limit in [None, Some(limit)] {
+        let clock = Clock::Fake(Default::default());
+        let Clock::Fake(fake) = &clock else {
+            unreachable!()
+        };
+        let run = Run::new(
+            Limits {
+                time_limit,
+                ..Limits::default()
+            },
+            clock.clone(),
+            CancelToken::new(),
+            workspace.engine_memory().clone(),
+            1,
+        );
+        let result: Result<(), Error> = workspace.run(settings.clone(), &run, |ctx| {
+            let input = parse(ctx, "sin(x)^2 + cos(x)^2");
+            let fake = fake.clone();
+            let cost = Cost::measure(move |ctx, e| {
+                if matches!(ctx.view(e)?, NodeView::Integer(_)) {
+                    fake.advance(limit);
+                }
+                verin_simplification::size(ctx, e)
+            });
+            let report = ctx.simplify_report(
+                input,
+                SimplifyReportOptions {
+                    method: methods(&["trig.matching"]),
+                    budget: Some(Budget::Time(limit)),
+                    cost: Some(cost),
+                    ..SimplifyReportOptions::default()
+                },
+            )?;
+            assert!(report.budget_exhausted);
+            assert_eq!(report.result, input);
+            Ok(())
+        });
+        if time_limit.is_none() {
+            result.unwrap();
+        } else {
+            assert!(matches!(
+                result.unwrap_err().kind,
+                ErrorKind::LimitReached { .. }
+            ));
+        }
+    }
+    drop(workspace);
+    test.finish();
+}

@@ -85,27 +85,14 @@ pub fn all(operation: &Operation) -> Vec<String> {
 /// Every `verin_` and `VERIN_` identifier in the hand-written core of the
 /// header (found once per process). An operation whose C names would
 /// collide with one is rejected.
-pub fn core_names() -> &'static std::collections::BTreeSet<String> {
-    static NAMES: std::sync::OnceLock<std::collections::BTreeSet<String>> =
+pub fn core_names() -> &'static std::collections::BTreeSet<&'static str> {
+    static NAMES: std::sync::OnceLock<std::collections::BTreeSet<&'static str>> =
         std::sync::OnceLock::new();
     NAMES.get_or_init(|| {
-        let bytes = super::CORE_HEADER.as_bytes();
-        let identifier = |byte: u8| byte.is_ascii_alphanumeric() || byte == b'_';
-        let mut names = std::collections::BTreeSet::new();
-        let mut index = 0;
-        while index < bytes.len() {
-            let rest = &bytes[index..];
-            let starts = (rest.starts_with(b"verin_") || rest.starts_with(b"VERIN_"))
-                && (index == 0 || !identifier(bytes[index - 1]));
-            if !starts {
-                index += 1;
-                continue;
-            }
-            let length = rest.iter().take_while(|&&byte| identifier(byte)).count();
-            names.insert(String::from_utf8_lossy(&rest[..length]).into_owned());
-            index += length;
-        }
-        names
+        super::CORE_HEADER
+            .split(|c: char| !c.is_ascii_alphanumeric() && c != '_')
+            .filter(|word| word.starts_with("verin_") || word.starts_with("VERIN_"))
+            .collect()
     })
 }
 
