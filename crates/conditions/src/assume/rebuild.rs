@@ -95,7 +95,7 @@ impl<'k> Rebuild<'k> {
                         result.extend_from_slice(&arguments[i + 1..]);
                         break;
                     }
-                    conditional |= !matches!(truth, Truth::True | Truth::False);
+                    conditional |= matches!(truth, Truth::Unknown | Truth::UnknownWith(_));
                 }
                 ctx.construct(function, &result)?
             }

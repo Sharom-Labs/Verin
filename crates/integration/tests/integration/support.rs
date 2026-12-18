@@ -53,7 +53,14 @@ pub fn integrate_with(ctx: &Ctx<'_>, e: Expr, variable: &str, method: &str) -> R
         "rubi" => IntegrateMethod::Rubi,
         _ => IntegrateMethod::Auto,
     };
-    ctx.force(ctx.integrate(e, variable, IntegrateOptions { method })?)
+    ctx.force(ctx.integrate(
+        e,
+        variable,
+        IntegrateOptions {
+            method,
+            ..Default::default()
+        },
+    )?)
 }
 
 /// The text of `∫ input d(variable)` with `symbols` declared first.

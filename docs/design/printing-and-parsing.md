@@ -199,7 +199,7 @@ use verin::{ParseOptions, ParsingOperations, PrintingOperations, ToTextForm, ToT
 let e = ctx.parse("x/2", ParseOptions::default())?;
 let line = ctx.to_text(e, ToTextOptions::default())?;
 assert_eq!(ctx.parse(&line, ParseOptions::default())?, e);
-let options = ToTextOptions { form: Some(ToTextForm::Pretty) };
+let options = ToTextOptions { form: Some(ToTextForm::Pretty), ..Default::default() };
 assert_eq!(ctx.to_text(e, options)?, "x\n─\n2");
 ```
 

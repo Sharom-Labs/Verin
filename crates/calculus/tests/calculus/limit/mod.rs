@@ -20,6 +20,7 @@ pub fn limit_in(ctx: &Ctx<'_>, input: &str, to: &str, side: LimitSide) -> Result
     let options = LimitOptions {
         to: Some(parse(ctx, to)),
         side,
+        ..Default::default()
     };
     ctx.force(ctx.limit(e, x, options)?)
 }

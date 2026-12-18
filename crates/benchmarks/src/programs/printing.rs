@@ -81,7 +81,15 @@ fn print(
     form: Option<ToTextForm>,
 ) -> Result<String, Error> {
     let ctx = session.ctx();
-    session.measure(|| ctx.to_text(expression, ToTextOptions { form }))
+    session.measure(|| {
+        ctx.to_text(
+            expression,
+            ToTextOptions {
+                form,
+                ..Default::default()
+            },
+        )
+    })
 }
 
 macro_rules! printing_programs {

@@ -225,12 +225,11 @@ impl Engine<'_, '_, '_> {
         match attempt {
             Ok(value) => Ok(self.room().then_some(value)),
             Err(error)
-                if error.kind.interruption().is_some_and(|interrupt| {
-                    matches!(
-                        interrupt.kind,
-                        verin_execution::InterruptKind::TimeLimit { .. }
-                    )
-                }) =>
+                if matches!(
+                    &error.kind,
+                    ErrorKind::Interrupted { interrupt, .. }
+                        if matches!(interrupt.kind, verin_execution::InterruptKind::TimeLimit { .. })
+                ) =>
             {
                 self.tools.ctx.check()?;
                 if self.remaining() == Some(Duration::ZERO) {

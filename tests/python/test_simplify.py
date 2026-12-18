@@ -7,14 +7,25 @@ import pytest
 from verin import Expression, Integer, InvalidArgument
 
 
-@pytest.mark.parametrize("budget", [timedelta(0), {"memory": 0}, {"memory": 10**12, "time": timedelta(0)}])
+@pytest.mark.parametrize(("budget", "reason"), [
+    (timedelta(0), "time_limit"),
+    ({"memory": 0}, "memory_limit"),
+    ({"memory": 10**12, "time": timedelta(0)}, "time_limit"),
+])
 @pytest.mark.parametrize("strategy", ["passes", "search", "portfolio"])
-def test_exhausted_budget_returns_the_best_form_so_far(budget, strategy):
+def test_exhausted_budget_returns_the_best_form_so_far(budget, reason, strategy):
     expression = Expression.parse("sin(x)^2 + cos(x)^2")
     report = expression.simplify.report(budget=budget, strategy=strategy)
     assert report.result == expression and report.budget_exhausted
     best = expression.simplify(budget=budget, strategy=strategy)
-    assert not best.is_complete()
+    for result in [best, expression.simplify.lazy(budget=budget, strategy=strategy)]:
+        assert not result.is_complete()
+        (part,) = result.incomplete_parts()
+        assert part.part == best
+        assert part.reason == reason
+        assert part.hint == "call again with a larger limit to continue simplifying"
+    description = best.describe()
+    assert part.hint in description and reason in description
     assert best.simplify() == expression.simplify() == Integer(1)
 
 

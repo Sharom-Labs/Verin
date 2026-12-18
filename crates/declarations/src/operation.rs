@@ -31,6 +31,15 @@ pub struct Operation {
 }
 
 impl Operation {
+    /// The common call-control argument is separate from the operation's
+    /// mathematical arguments. During migration an existing operation-specific
+    /// `budget` keeps its slot until that operation moves to shared controls.
+    pub fn has_call_budget(&self) -> bool {
+        self.parameters
+            .iter()
+            .all(|parameter| parameter.name != "budget")
+    }
+
     /// The parameters without defaults, passed directly.
     pub fn required(&self) -> impl Iterator<Item = &'static Parameter> {
         self.parameters

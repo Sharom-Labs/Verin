@@ -51,7 +51,7 @@ class SimplificationMethods:
         """
         return _verin._defer("simplify", self, method, method_exclude, strategy, budget, cost, method_custom, checked)
 
-    def simplify_report(self, *, method: list[str] | None = None, method_exclude: list[str] | None = None, strategy: Literal["passes", "portfolio", "search"] = "passes", budget: timedelta | dict[str, int | timedelta] | None = None, cost: dict[Function, int] | Callable[[Expression], int] | None = None, minimum_evidence: Literal["proved", "checked", "inconclusive", "unsupported"] | None = None, method_custom: dict[str, Iterable[Expression] | Callable[[Expression], Expression | None]] | None = None, checked: bool = False) -> Report:
+    def simplify_report(self, *, method: list[str] | None = None, method_exclude: list[str] | None = None, strategy: Literal["passes", "portfolio", "search"] = "passes", budget: timedelta | dict[str, int | timedelta] | None = None, cost: dict[Function, int] | Callable[[Expression], int] | None = None, minimum_evidence: Literal["proved", "checked", "inconclusive", "unsupported"] | None = None, method_custom: dict[str, Iterable[Expression] | Callable[[Expression], Expression | None]] | None = None, checked: bool = False) -> Report | Expression:
         """Simplify and report the steps, the budget outcome, and optionally independent evidence.
 
         Args:
@@ -64,7 +64,8 @@ class SimplificationMethods:
             method_custom: Per-call named rule sets or candidate functions. Names are prefixed with `custom.`. In C, pass ordered rule sets only.
             checked: Require independent exact checking of each custom rewrite; otherwise the result is conditional on the custom methods it used.
         """
-        return Report(*_verin.call("simplify.report", self, method, method_exclude, strategy, budget, cost, minimum_evidence, method_custom, checked))
+        result = _verin.call("simplify.report", self, method, method_exclude, strategy, budget, cost, minimum_evidence, method_custom, checked)
+        return result if isinstance(result, _verin.Expression) else Report(*result)
 
     simplify = with_report(simplify, simplify_report)
 

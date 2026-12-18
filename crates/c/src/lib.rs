@@ -16,6 +16,9 @@
 //! panics all come back as error statuses.
 
 #[allow(unsafe_code)]
+mod budget;
+pub use budget::CallBudget;
+#[allow(unsafe_code)]
 mod calls;
 mod context;
 mod errors;

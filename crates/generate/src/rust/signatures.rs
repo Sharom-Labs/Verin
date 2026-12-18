@@ -20,7 +20,7 @@ pub(super) fn table(operations: &[&Operation]) -> String {
             .collect();
         writeln!(
             out,
-            "    crate::OperationSignature {{ name: {:?}, parameters: &[{}], pending_class: {} }},",
+            "    crate::OperationSignature {{ name: {:?}, parameters: &[{}], pending_class: {}, result: {} }},",
             operation.name,
             parameters.join(", "),
             match operation.result {
@@ -28,11 +28,22 @@ pub(super) fn table(operations: &[&Operation]) -> String {
                 Type::Solution => "crate::PendingClass::Solution",
                 _ => "crate::PendingClass::Expression",
             },
+            result_kind(operation.result),
         )
         .unwrap();
     }
     out.push_str("];\n");
     out
+}
+
+pub(super) fn result_kind(kind: Type) -> &'static str {
+    if kind.is_expression() {
+        "crate::CallResultKind::Expression"
+    } else if kind == Type::Truth {
+        "crate::CallResultKind::Truth"
+    } else {
+        "crate::CallResultKind::Other"
+    }
 }
 
 fn parameter_type(kind: Type) -> String {
@@ -56,7 +67,9 @@ fn parameter_type(kind: Type) -> String {
         Type::Bool => format!("{prefix}Bool"),
         Type::Truth => format!("{prefix}Truth"),
         Type::Integer => format!("{prefix}Integer"),
-        Type::Report => unreachable!("report parameters are rejected by validation"),
+        Type::Report | Type::IncompletePart => {
+            unreachable!("report parameters are rejected by validation")
+        }
         Type::RewriteMethod => format!("{prefix}RewriteMethod"),
         Type::Cost => format!("{prefix}Cost"),
         Type::Budget => format!("{prefix}Budget"),

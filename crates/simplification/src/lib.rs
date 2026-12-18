@@ -35,11 +35,6 @@ pub fn register(builder: &mut RegistryBuilder) -> Result<(), RegistrationError> 
         operation::simplify_operation,
         operation::deterministic,
     )?;
-    verin_kernel::register_incomplete_best(
-        builder,
-        "simplify",
-        "call again with a larger limit to continue simplifying",
-    )?;
     builder.operation("simplify.report", operation::report_operation)
 }
 

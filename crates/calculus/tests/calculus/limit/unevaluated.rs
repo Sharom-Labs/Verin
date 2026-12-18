@@ -70,6 +70,7 @@ fn invalid_input_raises() {
             LimitOptions {
                 to: Some(parse(ctx, "0")),
                 side: LimitSide::Both,
+                ..Default::default()
             },
         );
         assert!(matches!(

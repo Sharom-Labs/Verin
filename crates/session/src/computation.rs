@@ -8,8 +8,9 @@ use std::sync::{
 };
 use std::thread::JoinHandle;
 use verin::{
-    CancelToken, ConstructionRecord, Ctx, Error, ErrorKind, Expr, NodeView, OperationId, Recorder,
-    Settings, Step, Value, Workspace,
+    CallOutcome, CallResultKind, CancelToken, ConstructionRecord, Ctx, Error, ErrorKind, Expr,
+    NodeView, OperationId, Recorder, Settings, Step, Value, Workspace, capture_interrupt,
+    run_intrinsic, run_operation,
 };
 use verin_checking::{RecordedStep, Recording};
 
@@ -54,16 +55,53 @@ struct Invocation {
     settings: Arc<Settings>,
 }
 impl Invocation {
-    fn execute(&self, ctx: &Ctx<'_>) -> Result<Value, Error> {
+    fn execute(&self, ctx: &Ctx<'_>) -> Result<CallOutcome, Error> {
         ctx.with_settings(self.settings.clone(), |ctx| match &self.request {
-            Request::Force(e) => ctx.force(*e).map(Value::Expr),
-            Request::Call(id, args) => ctx.call(*id, args),
-            Request::Save(path, labels, include_cache) => {
-                crate::save(ctx, path, labels, *include_cache)
-            }
-            Request::Load(path) => crate::load(ctx, path),
+            Request::Force(e) => evaluate(ctx, *e),
+            Request::Call(id, args) => run_operation(ctx, *id, args, Default::default()),
+            Request::Save(path, labels, include_cache) => save(ctx, path, labels, *include_cache),
+            Request::Load(path) => load(ctx, path),
         })
     }
+}
+
+fn evaluate(ctx: &Ctx<'_>, e: Expr) -> Result<CallOutcome, Error> {
+    run_intrinsic(
+        ctx,
+        "evaluate",
+        &[Value::Expr(e)],
+        Default::default(),
+        |ctx| ctx.force_tree(e).map(Value::Expr),
+    )
+}
+
+fn save(
+    ctx: &Ctx<'_>,
+    path: &str,
+    labels: &Value,
+    include_cache: bool,
+) -> Result<CallOutcome, Error> {
+    run_intrinsic(
+        ctx,
+        "save",
+        &[
+            Value::Text(path.to_owned()),
+            labels.clone(),
+            Value::Bool(include_cache),
+        ],
+        Default::default(),
+        |ctx| crate::save(ctx, path, labels, include_cache),
+    )
+}
+
+fn load(ctx: &Ctx<'_>, path: &str) -> Result<CallOutcome, Error> {
+    run_intrinsic(
+        ctx,
+        "load",
+        &[Value::Text(path.to_owned())],
+        Default::default(),
+        |ctx| crate::load(ctx, path),
+    )
 }
 #[derive(Default)]
 struct Journal {
@@ -72,9 +110,13 @@ struct Journal {
 }
 
 fn limited<T>(result: &Result<T, Error>) -> bool {
-    result
-        .as_ref()
-        .is_err_and(|error| error.kind.interruption().is_some())
+    matches!(
+        result,
+        Err(Error {
+            kind: ErrorKind::Interrupted { .. },
+            ..
+        })
+    )
 }
 
 impl Journal {
@@ -115,7 +157,8 @@ impl Session {
             body(ctx, self)
         };
         let interrupted = self.journal.interrupted.take();
-        if limited(&result) {
+        if interrupted.is_some() || limited(&result) {
+            // Even an OK expression result can represent an interrupted call.
             // Never attach an older invocation to an unrelated limit.
             self.resume = interrupted;
         }
@@ -151,45 +194,27 @@ impl Session {
             })
         })
     }
-    /// Reify an interrupted expression as an ordinary pending handle. The
-    /// generic continuation also covers results that cannot be expressions.
-    pub fn pending(&self, ctx: &Ctx<'_>, expression: impl FnOnce(&str) -> bool) -> Option<Expr> {
-        let invocation = self.resume.as_ref()?;
-        match &invocation.request {
-            Request::Force(e) => Some(*e),
-            Request::Call(id, args) if expression(ctx.registry().operation_name(*id)) => ctx
-                .pending(verin::PendingSpec {
-                    operation: *id,
-                    arguments: args.clone(),
-                    settings: Arc::new(Settings {
-                        recording: true,
-                        ..invocation.settings.as_ref().clone()
-                    }),
-                    facts: Default::default(),
-                })
-                .ok(),
-            _ => None,
-        }
-    }
     pub fn resume(&mut self, ctx: &Ctx<'_>) -> Result<Value, Error> {
         let invocation = self
             .resume
             .take()
             .ok_or_else(|| invalid("resume", "run a computation up to a limit first"))?;
-        let result = invocation.execute(ctx);
-        if limited(&result) {
-            // Keep the original request and captured settings across retries,
-            // rather than the inner operation that happened to hit the limit.
+        let outcome = invocation.execute(ctx)?;
+        if matches!(outcome, CallOutcome::Incomplete(_)) {
             self.journal.interrupted.set(Some(invocation));
         }
-        result
+        outcome.into_typed(ctx, CallResultKind::Other)
     }
     pub fn evaluate(&mut self, ctx: &Ctx<'_>, e: Expr) -> Result<Expr, Error> {
-        let result = ctx.force(e);
-        if limited(&result) {
+        let outcome = evaluate(ctx, e)?;
+        if let CallOutcome::Incomplete(part) = outcome {
             self.journal.save(ctx, Request::Force(e));
+            return Ok(part);
         }
-        result
+        let CallOutcome::Value(Value::Expr(result)) = outcome else {
+            unreachable!("evaluation always returns an expression");
+        };
+        Ok(result)
     }
     pub fn save(
         &mut self,
@@ -198,21 +223,21 @@ impl Session {
         labels: &Value,
         include_cache: bool,
     ) -> Result<Value, Error> {
-        let result = crate::save(ctx, path, labels, include_cache);
-        if limited(&result) {
+        let outcome = save(ctx, path, labels, include_cache)?;
+        if matches!(outcome, CallOutcome::Incomplete(_)) {
             self.journal.save(
                 ctx,
                 Request::Save(path.to_owned(), labels.clone(), include_cache),
             );
         }
-        result
+        outcome.into_typed(ctx, CallResultKind::Other)
     }
     pub fn load(&mut self, ctx: &Ctx<'_>, path: &str) -> Result<Value, Error> {
-        let result = crate::load(ctx, path);
-        if limited(&result) {
+        let outcome = load(ctx, path)?;
+        if matches!(outcome, CallOutcome::Incomplete(_)) {
             self.journal.save(ctx, Request::Load(path.to_owned()));
         }
-        result
+        outcome.into_typed(ctx, CallResultKind::Other)
     }
     pub fn close(&mut self) {
         self.cursor = None;
@@ -241,10 +266,15 @@ impl Session {
             }
             Ok(Event::Done(result)) => {
                 self.close();
-                if limited(&result) {
+                let outcome =
+                    capture_interrupt(ctx, "step", &[Value::Expr(e)], result.map(Value::Expr))?;
+                if matches!(outcome, CallOutcome::Incomplete(_)) {
                     self.journal.save(ctx, Request::Force(e));
                 }
-                Ok(fields([("result", Value::Expr(result?))]))
+                Ok(fields([(
+                    "result",
+                    outcome.into_typed(ctx, CallResultKind::Other)?,
+                )]))
             }
             Err(_) => {
                 self.close();

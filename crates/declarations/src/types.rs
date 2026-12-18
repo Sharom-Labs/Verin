@@ -60,6 +60,8 @@ pub enum Type {
     Certificate,
     /// A result and its diagnostic report. Only as a result.
     Report,
+    /// An unevaluated part, its reason, and a hint. Only as a result.
+    IncompletePart,
     /// No value: `Value::Nothing`. Only as a result.
     Nothing,
     /// One of these exact names, sent as `Value::Text`. Names are full

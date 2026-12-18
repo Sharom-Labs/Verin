@@ -145,3 +145,17 @@ def test_chaining_falls_back_to_observing_a_lazy_operand():
     x = Symbol("x")
     p = ((x + 1)**2).expand.lazy()
     assert p.factor() == (x + 1)**2 and not p.is_deferred
+
+
+def test_observing_a_lazy_operation_honors_its_budget():
+    from datetime import timedelta
+
+    from verin import LazyExpression, Symbol
+
+    expression = (Symbol("x") + 1) ** 3
+    lazy = expression.expand(budget=timedelta(0))
+    assert isinstance(lazy, LazyExpression)
+    partial = lazy.evaluate()
+    assert not partial.is_complete()
+    assert [part.reason for part in partial.incomplete_parts()] == ["time_limit"]
+    assert expression.expand(budget=timedelta(seconds=1)).evaluate() == expression.expand().evaluate()

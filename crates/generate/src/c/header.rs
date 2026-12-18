@@ -209,6 +209,11 @@ fn operation_section(out: &mut String, operation: &Operation) {
             }
         }
     }
+    if operation.has_call_budget() {
+        out.push_str(
+            "    const verin_call_budget* budget; /* NULL inherits the scope limits. */\n",
+        );
+    }
     writeln!(out, "}} {structure};").unwrap();
     writeln!(
         out,

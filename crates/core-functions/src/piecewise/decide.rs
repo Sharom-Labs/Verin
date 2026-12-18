@@ -42,8 +42,8 @@ pub fn decide(ctx: &Ctx<'_>, condition: Expr) -> Result<Truth, Error> {
         for &part in arguments {
             match decide(ctx, part)? {
                 truth if truth == stop => return Ok(stop),
-                Truth::True | Truth::False => {}
-                _ => result = Truth::Unknown,
+                Truth::Unknown | Truth::UnknownWith(_) => result = Truth::Unknown,
+                _ => {}
             }
         }
         return Ok(result);
@@ -70,7 +70,7 @@ fn negate(truth: Truth) -> Truth {
     match truth {
         Truth::True => Truth::False,
         Truth::False => Truth::True,
-        _ => Truth::Unknown,
+        Truth::Unknown | Truth::UnknownWith(_) => Truth::Unknown,
     }
 }
 

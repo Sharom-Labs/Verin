@@ -258,10 +258,18 @@ fn class_name(kind: Type) -> &'static str {
     }
 }
 
+// A Python property has no argument slot. Its operation still uses the
+// shared dispatch and inherits the scope limits. Lane C owns the removal
+// of the old simplify-specific `budget` parameter.
+fn budget_keyword(operation: &Operation) -> bool {
+    operation.style != CallStyle::Property && operation.has_call_budget()
+}
+
 fn imports(operations: &[&Operation], stub: bool) -> String {
     let mut typing = BTreeSet::new();
     let mut classes = BTreeSet::new();
     for operation in operations {
+        classes.insert("Expression");
         if operation.name == "solve" {
             typing.insert("Iterable");
         }
@@ -295,9 +303,11 @@ fn imports(operations: &[&Operation], stub: bool) -> String {
         .unwrap();
     }
     if operations.iter().any(|op| {
-        op.parameters
-            .iter()
-            .any(|p| matches!(p.kind, Type::Budget | Type::Optional(Type::Budget)))
+        budget_keyword(op)
+            || op
+                .parameters
+                .iter()
+                .any(|p| matches!(p.kind, Type::Budget | Type::Optional(Type::Budget)))
     }) {
         out.push_str("from datetime import timedelta\n\n");
     }
@@ -306,6 +316,12 @@ fn imports(operations: &[&Operation], stub: bool) -> String {
         if operations.iter().any(|op| op.lazy != LazyForm::No) {
             out.push_str("from verin._predicates import _WithLazy\n");
         }
+    }
+    if operations
+        .iter()
+        .any(|op| op.result == Type::List(&Type::IncompletePart))
+    {
+        out.push_str("from verin._incomplete import _IncompletePart\n");
     }
     if operations.iter().any(|op| op.result == Type::Report) {
         out.push_str("from verin._reports import Report");
@@ -395,6 +411,7 @@ fn names(kind: Type, typing: &mut BTreeSet<&'static str>, classes: &mut BTreeSet
             classes.extend(["Expression", "Function"]);
         }
         Type::Report
+        | Type::IncompletePart
         | Type::Budget
         | Type::Bool
         | Type::Integer
@@ -463,6 +480,13 @@ fn python_parameters(operation: &Operation, method: bool) -> (Vec<String>, Vec<S
             },
         );
     }
+    if budget_keyword(operation) {
+        if !keyword_marker {
+            parameters.push("*".to_owned());
+        }
+        parameters.push("budget: timedelta | dict[str, int | timedelta] | None = None".to_owned());
+        arguments.push("budget=budget".to_owned());
+    }
     (parameters, arguments)
 }
 
@@ -507,6 +531,11 @@ fn write_function(
     } else {
         hint(operation.result)
     };
+    let result = if result == "Expression" {
+        result
+    } else {
+        format!("{result} | Expression")
+    };
     let deferred = operation.lazy == LazyForm::DeferredByDefault;
     let paired = operation.lazy != LazyForm::No;
     let lazy_result = format!("LazyExpression[{result}]");
@@ -533,7 +562,7 @@ fn write_function(
                 let (params, _) = python_parameters(report, method);
                 writeln!(
                     helpers,
-                    "    def report({}) -> Report: ...",
+                    "    def report({}) -> Report | Expression: ...",
                     params.join(", ")
                 )
                 .unwrap();
@@ -560,10 +589,22 @@ fn write_function(
     }
     let entry = if deferred { "_defer" } else { "call" };
     let dispatch = format!("_verin.{entry}({arguments})");
-    if operation.name == "characters" {
-        writeln!(out, "{indent}    return _character_table({dispatch})").unwrap();
+    let conversion = if operation.name == "characters" {
+        Some("_character_table(result)")
+    } else if operation.result == Type::List(&Type::IncompletePart) {
+        Some("[_IncompletePart(*row) for row in result]")
     } else if operation.result == Type::Report {
-        writeln!(out, "{indent}    return Report(*{dispatch})").unwrap();
+        Some("Report(*result)")
+    } else {
+        None
+    };
+    if let Some(conversion) = conversion {
+        writeln!(out, "{indent}    result = {dispatch}").unwrap();
+        writeln!(
+            out,
+            "{indent}    return result if isinstance(result, _verin.Expression) else {conversion}"
+        )
+        .unwrap();
     } else if operation.area == Area::Conditions && operation.result == Type::Truth {
         writeln!(out, "{indent}    return _decision({dispatch})").unwrap();
     } else {
@@ -608,7 +649,7 @@ fn write_docstring(
         .iter()
         .skip(usize::from(method))
         .collect();
-    if documented.is_empty() {
+    if documented.is_empty() && !budget_keyword(operation) {
         writeln!(out, "{indent}    \"\"\"{}\"\"\"", documentation).unwrap();
         return;
     }
@@ -620,6 +661,13 @@ fn write_docstring(
             "{indent}        {}: {}",
             parameter.name,
             escape(parameter.documentation)
+        )
+        .unwrap();
+    }
+    if budget_keyword(operation) {
+        writeln!(
+            out,
+            "{indent}        budget: Time and/or process memory caps for this call."
         )
         .unwrap();
     }
@@ -650,6 +698,7 @@ fn hint(kind: Type) -> String {
         Type::RewriteMethod => {
             "Iterable[Expression] | Callable[[Expression], Expression | None]".to_owned()
         }
+        Type::IncompletePart => "_IncompletePart".to_owned(),
         Type::Cost => "dict[Function, int] | Callable[[Expression], int]".to_owned(),
         Type::Budget => "timedelta | dict[str, int | timedelta]".to_owned(),
         Type::Text => "str".to_owned(),

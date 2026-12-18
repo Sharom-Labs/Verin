@@ -4,7 +4,7 @@
 
 use verin_kernel::{Ctx, Error, Expr, Value};
 
-use crate::{OperationCache, into_expression, into_list, into_text};
+use crate::{CallBudget, OperationCache, TypedCall, into_expression, into_list, into_text};
 
 /// The operations this area declares, for `RegistryBuilder::finish`.
 pub(crate) const OPERATION_NAMES: &[&str] = &["parse", "characters"];
@@ -14,8 +14,8 @@ pub(crate) const CACHEABLE_OPERATIONS: &[&str] = &[];
 
 /// The declared parameter types of this area's operations, for bindings.
 pub(crate) const OPERATION_SIGNATURES: &[crate::OperationSignature] = &[
-    crate::OperationSignature { name: "parse", parameters: &[crate::ParameterType::Text, crate::ParameterType::Bool], pending_class: crate::PendingClass::Expression },
-    crate::OperationSignature { name: "characters", parameters: &[crate::ParameterType::Optional(&crate::ParameterType::Text), crate::ParameterType::Optional(&crate::ParameterType::Text)], pending_class: crate::PendingClass::Expression },
+    crate::OperationSignature { name: "parse", parameters: &[crate::ParameterType::Text, crate::ParameterType::Bool], pending_class: crate::PendingClass::Expression, result: crate::CallResultKind::Expression },
+    crate::OperationSignature { name: "characters", parameters: &[crate::ParameterType::Optional(&crate::ParameterType::Text), crate::ParameterType::Optional(&crate::ParameterType::Text)], pending_class: crate::PendingClass::Expression, result: crate::CallResultKind::Other },
 ];
 
 static PARSE: OperationCache = OperationCache::new("parse");
@@ -27,12 +27,15 @@ static CHARACTERS: OperationCache = OperationCache::new("characters");
 pub struct ParseOptions {
     /// Keeps the expression exactly as written.
     pub hold: bool,
+    /// Time and memory caps for this call.
+    pub budget: CallBudget,
 }
 
 impl Default for ParseOptions {
     fn default() -> ParseOptions {
         ParseOptions {
             hold: false,
+            budget: CallBudget::default(),
         }
     }
 }
@@ -44,6 +47,8 @@ pub struct CharactersOptions {
     pub group: Option<String>,
     /// Case-insensitive text in the name, LaTeX, or meaning.
     pub search: Option<String>,
+    /// Time and memory caps for this call.
+    pub budget: CallBudget,
 }
 
 impl Default for CharactersOptions {
@@ -51,6 +56,7 @@ impl Default for CharactersOptions {
         CharactersOptions {
             group: None,
             search: None,
+            budget: CallBudget::default(),
         }
     }
 }
@@ -74,20 +80,20 @@ pub trait ParsingOperations {
 
 macro_rules! methods { () => {
     fn parse(&self, text: &str, options: ParseOptions) -> Result<Expr, Error> {
-        let ParseOptions { hold } = options;
-        let result = self.call(PARSE.resolve(self)?, &[
+        let ParseOptions { hold, budget } = options;
+        let result = self.typed_call(&PARSE, &[
             Value::Text(text.to_owned()),
             Value::Bool(hold),
-        ])?;
+        ], budget, crate::CallResultKind::Expression)?;
         into_expression("parse", result)
     }
 
     fn characters(&self, options: CharactersOptions) -> Result<Vec<Vec<String>>, Error> {
-        let CharactersOptions { group, search } = options;
-        let result = self.call(CHARACTERS.resolve(self)?, &[
+        let CharactersOptions { group, search, budget } = options;
+        let result = self.typed_call(&CHARACTERS, &[
             match group { Some(value) => Value::Text(value), None => Value::Nothing },
             match search { Some(value) => Value::Text(value), None => Value::Nothing },
-        ])?;
+        ], budget, crate::CallResultKind::Other)?;
         into_list("characters", result)?.into_iter().map(|item| into_list("characters", item)?.into_iter().map(|item| into_text("characters", item)).collect()).collect()
     }
 } }

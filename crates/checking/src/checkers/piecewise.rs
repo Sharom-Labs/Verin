@@ -27,7 +27,7 @@ impl Evaluator<'_, '_> {
             match self.truth(pair[1])? {
                 Truth::True => return Ok(Choice::Branch(2 * index)),
                 Truth::False => {}
-                _ => {
+                Truth::Unknown | Truth::UnknownWith(_) => {
                     return Ok(Choice::Blocked(match self.boxes_on() {
                         true => Evaluation::Undecided,
                         false => Evaluation::Unknown,

@@ -11,6 +11,7 @@ fn code(ctx: &Ctx<'_>, e: Expr) -> Result<String, Error> {
         e,
         ToTextOptions {
             form: Some(ToTextForm::Code),
+            ..Default::default()
         },
     )
 }
@@ -96,4 +97,140 @@ fn a_counterexample_does_not_discard_a_parameter_region() {
         assert_eq!(verin_rewriting::decide_condition(ctx, nz)?, Truth::Unknown);
         Ok(())
     });
+}
+
+#[test]
+fn a_limit_that_found_no_method_can_be_inspected() {
+    with_ctx(|ctx| {
+        let x = symbol(ctx, "x")?;
+        let e = ctx.parse("exp(a*x)", Default::default())?;
+        let to = ctx.parse("∞", Default::default())?;
+        let result = ctx.limit(
+            e,
+            x,
+            LimitOptions {
+                to: Some(to),
+                ..Default::default()
+            },
+        )?;
+        let parts = ctx.incomplete_parts(result, Default::default())?;
+        let [entry] = parts.as_slice() else {
+            panic!("expected exactly one incomplete part")
+        };
+        assert_eq!(entry.part, result);
+        assert_eq!(entry.reason, "no_method");
+        assert!(
+            ctx.describe(result, Default::default())?
+                .contains(&entry.hint)
+        );
+        Ok(())
+    });
+}
+
+#[test]
+fn resource_exhaustion_preserves_typed_incomplete_results() {
+    with_ctx(|ctx| {
+        let x = symbol(ctx, "x")?;
+        let expression = ctx.power(x, integer(ctx, 2)?)?;
+        let budget = CallBudget {
+            time: Some(std::time::Duration::ZERO),
+            ..CallBudget::default()
+        };
+        let derivative = ctx.derivative(
+            expression,
+            x,
+            DerivativeOptions {
+                budget,
+                ..DerivativeOptions::default()
+            },
+        )?;
+        assert!(!ctx.is_complete(derivative, Default::default())?);
+        assert_eq!(
+            ctx.incomplete_parts(derivative, Default::default())?[0].reason,
+            "time_limit"
+        );
+        assert_eq!(
+            ctx.derivative(expression, x, Default::default())?,
+            ctx.multiply(integer(ctx, 2)?, x)?
+        );
+
+        let error = ctx
+            .free_symbols(divide(ctx, x, x)?, FreeSymbolsOptions { budget })
+            .unwrap_err();
+        let ErrorKind::Incomplete { expression, parts } = error.kind else {
+            panic!("expected an incomplete call, got {error:?}");
+        };
+        assert_eq!(ctx.incomplete_parts(expression, Default::default())?, parts);
+
+        let condition = ctx.equal_to(x, x, Default::default())?;
+        let truth = ctx.always(condition, AlwaysOptions { budget })?;
+        assert!(!truth.is_complete());
+        assert_eq!(truth.incomplete_parts(ctx)?[0].reason, "time_limit");
+        assert_eq!(ctx.always(condition, Default::default())?, Truth::True);
+        Ok(())
+    });
+}
+
+#[test]
+fn a_stopped_search_can_publish_its_best_valid_expression() -> Result<(), Error> {
+    use std::sync::Arc;
+    use std::time::Duration;
+
+    fn best(ctx: &Ctx<'_>, arguments: &[Value]) -> Result<Value, Error> {
+        let [Value::Expr(value), Value::Bool(memory)] = arguments else {
+            unreachable!("the stub takes a valid form and which resource to exhaust");
+        };
+        let time = (!memory).then_some(Duration::ZERO);
+        ctx.with_call_budget(time, memory.then_some(0), |limited| {
+            let stop = limited.check().unwrap_err();
+            let limit = match stop.kind {
+                InterruptKind::TimeLimit { .. } => IncompleteLimit::Time,
+                InterruptKind::MemoryLimit { .. } | InterruptKind::EngineMemoryLimit { .. } => {
+                    IncompleteLimit::Memory
+                }
+                InterruptKind::Cancelled => return Err(stop.into()),
+            };
+            limited
+                .incomplete_best("test.best", *value, limit)
+                .map(Value::Expr)
+        })
+    }
+
+    let mut registry = RegistryBuilder::new();
+    verin_core_functions::register(&mut registry).unwrap();
+    verin_rewriting::register(&mut registry).unwrap();
+    verin_printing::register(&mut registry).unwrap();
+    register_incomplete_best(&mut registry, "test.best", "Retry with a larger limit.").unwrap();
+    registry.operation("test.best", best).unwrap();
+    let operations: Vec<_> = verin_rewriting::OPERATION_NAMES
+        .iter()
+        .chain(verin_printing::OPERATIONS)
+        .copied()
+        .chain(["test.best"])
+        .collect();
+    let workspace = Workspace::new(Arc::new(registry.finish(&operations).unwrap()));
+    workspace.run(Arc::new(Settings::default()), &Run::unlimited(), |ctx| {
+        let value = integer(ctx, 7)?;
+        for (memory, reason) in [(false, "time_limit"), (true, "memory_limit")] {
+            let Value::Expr(partial) =
+                ctx.call_named("test.best", &[Value::Expr(value), Value::Bool(memory)])?
+            else {
+                panic!("best-so-far is an ordinary expression result");
+            };
+            assert!(!ctx.is_complete(partial, Default::default())?);
+            let parts = ctx.incomplete_parts(partial, Default::default())?;
+            let [part] = parts.as_slice() else {
+                panic!("one diagnostic for the search")
+            };
+            assert_eq!(part.part, partial);
+            assert_eq!(part.reason, reason);
+            let description = ctx.describe(partial, Default::default())?;
+            assert!(description.contains(reason) && description.contains(&part.hint));
+            assert_eq!(line(ctx, partial)?, line(ctx, value)?);
+            assert_eq!(code(ctx, partial)?, code(ctx, value)?);
+            assert_eq!(ctx.add(partial, integer(ctx, 5)?)?, integer(ctx, 12)?);
+            assert_eq!(ctx.force(partial)?, value);
+        }
+        Ok(())
+    })
 }

@@ -220,6 +220,46 @@ pub const OPERATIONS: &[Operation] = &[
         documentation: "Returns whether this answer is complete: no part of it, in any branch of a piecewise value, is an operation's unevaluated result (such as an integral no method could find).",
     },
     Operation {
+        name: "incomplete_parts",
+        area: Area::Rewriting,
+        style: CallStyle::Method,
+        parameters: &[Parameter::required(
+            "expression",
+            Type::Expression,
+            "The answer to inspect.",
+        )],
+        result: Type::List(&Type::IncompletePart),
+        lazy: LazyForm::No,
+        cacheable: false,
+        claim: Claim::None {
+            reason: "This is structural inspection, not a mathematical claim.",
+        },
+        certificate: Certification::None {
+            reason: "Reports the parts observed in the answer.",
+        },
+        documentation: "Lists each incomplete part, why it is incomplete, and what to try next.",
+    },
+    Operation {
+        name: "describe",
+        area: Area::Rewriting,
+        style: CallStyle::Method,
+        parameters: &[Parameter::required(
+            "expression",
+            Type::Expression,
+            "The answer to describe.",
+        )],
+        result: Type::Text,
+        lazy: LazyForm::No,
+        cacheable: false,
+        claim: Claim::None {
+            reason: "This is structural inspection, not a mathematical claim.",
+        },
+        certificate: Certification::None {
+            reason: "Reports the parts observed in the answer.",
+        },
+        documentation: "Describes this answer, including each incomplete part, its reason, and what to try next.",
+    },
+    Operation {
         name: "operation_count",
         area: Area::Rewriting,
         style: CallStyle::Method,

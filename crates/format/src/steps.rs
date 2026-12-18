@@ -12,7 +12,8 @@
 //!   count and assumed facts, and the count and cited theorem names.
 //!
 //! A value is a tag byte and its content: 0 expression (node), 1 boolean
-//! (one byte), 2 truth (0 true, 1 false, 2 unknown), 3 integer, 4 text,
+//! (one byte), 2 truth (0 true, 1 false, 2 unknown, 3 unknown with an
+//! incomplete expression node), 3 integer, 4 text,
 //! 5 list (count, then values), 6 certificate (as above), 7 nothing.
 //!
 //! An assumed fact is the node, the standard-domain bits (`u16`,
@@ -232,15 +233,16 @@ pub(super) fn write_value(
         }
         Value::Truth(truth) => {
             out.byte(2);
-            // The next kernel landing adds a diagnostic-bearing unknown. It
-            // cannot be serialized as the existing bare-unknown tag.
-            #[allow(unreachable_patterns)]
-            out.byte(match truth {
-                Truth::True => 0,
-                Truth::False => 1,
-                Truth::Unknown => 2,
-                _ => return Err(invalid("this truth carries an unsupported diagnostic")),
-            });
+            match truth {
+                Truth::True => out.byte(0),
+                Truth::False => out.byte(1),
+                Truth::Unknown => out.byte(2),
+                Truth::UnknownWith(part) => {
+                    let number = writer.number(*part)?;
+                    out.byte(3);
+                    out.unsigned(number);
+                }
+            }
         }
         Value::Integer(value) => {
             out.byte(3);
@@ -283,6 +285,7 @@ pub(super) fn read_value(
             0 => Truth::True,
             1 => Truth::False,
             2 => Truth::Unknown,
+            3 => Truth::UnknownWith(reader.expression(input)?),
             _ => return Err(invalid("a truth value is unknown")),
         }),
         3 => Value::Integer(input.integer()?),

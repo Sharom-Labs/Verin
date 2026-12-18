@@ -216,6 +216,7 @@ pub(crate) const OPERATIONS: &[OperationInfo] = &[
 pub struct verin_exp_options {
     /// The struct's size, set by the init function.
     pub size: usize,
+    pub budget: *const crate::CallBudget,
 }
 
 /// Fills `options` with the declared defaults.
@@ -227,6 +228,7 @@ pub struct verin_exp_options {
 pub unsafe extern "C" fn verin_exp_options_init(options: *mut verin_exp_options) {
     let defaults = verin_exp_options {
         size: size_of::<verin_exp_options>(),
+        budget: std::ptr::null(),
     };
     // SAFETY: `options` is null or writable, as the header's contract requires.
     unsafe { raw::clear(options, defaults) }
@@ -238,8 +240,16 @@ pub unsafe extern "C" fn verin_exp_options_init(options: *mut verin_exp_options)
 ///
 /// `options` is null or an initialized `verin_exp_options` of at least its `size` bytes.
 unsafe fn exp_options(ctx: &Ctx<'_>, options: *const verin_exp_options) -> Result<ExpOptions, Error> {
-    let _ = (ctx, options);
-    Ok(ExpOptions::default())
+    let mut chosen = ExpOptions::default();
+    let _ = ctx;
+    // SAFETY: fields are read only within the struct's `size`, as the header's contract requires.
+    unsafe {
+        let size = raw::options_size(options);
+        if let Some(budget) = raw::field::<_, *const crate::CallBudget>(options, size, offset_of!(verin_exp_options, budget)) {
+            chosen.budget = crate::CallBudget::read(budget)?;
+        }
+    }
+    Ok(chosen)
 }
 
 /// Returns the exponential of a scalar or a square matrix.
@@ -293,6 +303,7 @@ pub unsafe extern "C" fn verin_exp_lazy(
 pub struct verin_matrix_options {
     /// The struct's size, set by the init function.
     pub size: usize,
+    pub budget: *const crate::CallBudget,
 }
 
 /// Fills `options` with the declared defaults.
@@ -304,6 +315,7 @@ pub struct verin_matrix_options {
 pub unsafe extern "C" fn verin_matrix_options_init(options: *mut verin_matrix_options) {
     let defaults = verin_matrix_options {
         size: size_of::<verin_matrix_options>(),
+        budget: std::ptr::null(),
     };
     // SAFETY: `options` is null or writable, as the header's contract requires.
     unsafe { raw::clear(options, defaults) }
@@ -315,8 +327,16 @@ pub unsafe extern "C" fn verin_matrix_options_init(options: *mut verin_matrix_op
 ///
 /// `options` is null or an initialized `verin_matrix_options` of at least its `size` bytes.
 unsafe fn matrix_options(ctx: &Ctx<'_>, options: *const verin_matrix_options) -> Result<MatrixOptions, Error> {
-    let _ = (ctx, options);
-    Ok(MatrixOptions::default())
+    let mut chosen = MatrixOptions::default();
+    let _ = ctx;
+    // SAFETY: fields are read only within the struct's `size`, as the header's contract requires.
+    unsafe {
+        let size = raw::options_size(options);
+        if let Some(budget) = raw::field::<_, *const crate::CallBudget>(options, size, offset_of!(verin_matrix_options, budget)) {
+            chosen.budget = crate::CallBudget::read(budget)?;
+        }
+    }
+    Ok(chosen)
 }
 
 /// Returns the explicit matrix with these rows.
@@ -346,6 +366,7 @@ pub unsafe extern "C" fn verin_matrix(
 pub struct verin_identity_matrix_options {
     /// The struct's size, set by the init function.
     pub size: usize,
+    pub budget: *const crate::CallBudget,
 }
 
 /// Fills `options` with the declared defaults.
@@ -357,6 +378,7 @@ pub struct verin_identity_matrix_options {
 pub unsafe extern "C" fn verin_identity_matrix_options_init(options: *mut verin_identity_matrix_options) {
     let defaults = verin_identity_matrix_options {
         size: size_of::<verin_identity_matrix_options>(),
+        budget: std::ptr::null(),
     };
     // SAFETY: `options` is null or writable, as the header's contract requires.
     unsafe { raw::clear(options, defaults) }
@@ -368,8 +390,16 @@ pub unsafe extern "C" fn verin_identity_matrix_options_init(options: *mut verin_
 ///
 /// `options` is null or an initialized `verin_identity_matrix_options` of at least its `size` bytes.
 unsafe fn identity_matrix_options(ctx: &Ctx<'_>, options: *const verin_identity_matrix_options) -> Result<IdentityMatrixOptions, Error> {
-    let _ = (ctx, options);
-    Ok(IdentityMatrixOptions::default())
+    let mut chosen = IdentityMatrixOptions::default();
+    let _ = ctx;
+    // SAFETY: fields are read only within the struct's `size`, as the header's contract requires.
+    unsafe {
+        let size = raw::options_size(options);
+        if let Some(budget) = raw::field::<_, *const crate::CallBudget>(options, size, offset_of!(verin_identity_matrix_options, budget)) {
+            chosen.budget = crate::CallBudget::read(budget)?;
+        }
+    }
+    Ok(chosen)
 }
 
 /// Returns the identity matrix of this size.
@@ -399,6 +429,7 @@ pub unsafe extern "C" fn verin_identity_matrix(
 pub struct verin_zero_matrix_options {
     /// The struct's size, set by the init function.
     pub size: usize,
+    pub budget: *const crate::CallBudget,
 }
 
 /// Fills `options` with the declared defaults.
@@ -410,6 +441,7 @@ pub struct verin_zero_matrix_options {
 pub unsafe extern "C" fn verin_zero_matrix_options_init(options: *mut verin_zero_matrix_options) {
     let defaults = verin_zero_matrix_options {
         size: size_of::<verin_zero_matrix_options>(),
+        budget: std::ptr::null(),
     };
     // SAFETY: `options` is null or writable, as the header's contract requires.
     unsafe { raw::clear(options, defaults) }
@@ -421,8 +453,16 @@ pub unsafe extern "C" fn verin_zero_matrix_options_init(options: *mut verin_zero
 ///
 /// `options` is null or an initialized `verin_zero_matrix_options` of at least its `size` bytes.
 unsafe fn zero_matrix_options(ctx: &Ctx<'_>, options: *const verin_zero_matrix_options) -> Result<ZeroMatrixOptions, Error> {
-    let _ = (ctx, options);
-    Ok(ZeroMatrixOptions::default())
+    let mut chosen = ZeroMatrixOptions::default();
+    let _ = ctx;
+    // SAFETY: fields are read only within the struct's `size`, as the header's contract requires.
+    unsafe {
+        let size = raw::options_size(options);
+        if let Some(budget) = raw::field::<_, *const crate::CallBudget>(options, size, offset_of!(verin_zero_matrix_options, budget)) {
+            chosen.budget = crate::CallBudget::read(budget)?;
+        }
+    }
+    Ok(chosen)
 }
 
 /// Returns the matrix of zeros with this shape.
@@ -454,6 +494,7 @@ pub unsafe extern "C" fn verin_zero_matrix(
 pub struct verin_shape_options {
     /// The struct's size, set by the init function.
     pub size: usize,
+    pub budget: *const crate::CallBudget,
 }
 
 /// Fills `options` with the declared defaults.
@@ -465,6 +506,7 @@ pub struct verin_shape_options {
 pub unsafe extern "C" fn verin_shape_options_init(options: *mut verin_shape_options) {
     let defaults = verin_shape_options {
         size: size_of::<verin_shape_options>(),
+        budget: std::ptr::null(),
     };
     // SAFETY: `options` is null or writable, as the header's contract requires.
     unsafe { raw::clear(options, defaults) }
@@ -476,8 +518,16 @@ pub unsafe extern "C" fn verin_shape_options_init(options: *mut verin_shape_opti
 ///
 /// `options` is null or an initialized `verin_shape_options` of at least its `size` bytes.
 unsafe fn shape_options(ctx: &Ctx<'_>, options: *const verin_shape_options) -> Result<ShapeOptions, Error> {
-    let _ = (ctx, options);
-    Ok(ShapeOptions::default())
+    let mut chosen = ShapeOptions::default();
+    let _ = ctx;
+    // SAFETY: fields are read only within the struct's `size`, as the header's contract requires.
+    unsafe {
+        let size = raw::options_size(options);
+        if let Some(budget) = raw::field::<_, *const crate::CallBudget>(options, size, offset_of!(verin_shape_options, budget)) {
+            chosen.budget = crate::CallBudget::read(budget)?;
+        }
+    }
+    Ok(chosen)
 }
 
 /// Returns the number of rows and the number of columns.
@@ -507,6 +557,7 @@ pub unsafe extern "C" fn verin_shape(
 pub struct verin_entry_options {
     /// The struct's size, set by the init function.
     pub size: usize,
+    pub budget: *const crate::CallBudget,
 }
 
 /// Fills `options` with the declared defaults.
@@ -518,6 +569,7 @@ pub struct verin_entry_options {
 pub unsafe extern "C" fn verin_entry_options_init(options: *mut verin_entry_options) {
     let defaults = verin_entry_options {
         size: size_of::<verin_entry_options>(),
+        budget: std::ptr::null(),
     };
     // SAFETY: `options` is null or writable, as the header's contract requires.
     unsafe { raw::clear(options, defaults) }
@@ -529,8 +581,16 @@ pub unsafe extern "C" fn verin_entry_options_init(options: *mut verin_entry_opti
 ///
 /// `options` is null or an initialized `verin_entry_options` of at least its `size` bytes.
 unsafe fn entry_options(ctx: &Ctx<'_>, options: *const verin_entry_options) -> Result<EntryOptions, Error> {
-    let _ = (ctx, options);
-    Ok(EntryOptions::default())
+    let mut chosen = EntryOptions::default();
+    let _ = ctx;
+    // SAFETY: fields are read only within the struct's `size`, as the header's contract requires.
+    unsafe {
+        let size = raw::options_size(options);
+        if let Some(budget) = raw::field::<_, *const crate::CallBudget>(options, size, offset_of!(verin_entry_options, budget)) {
+            chosen.budget = crate::CallBudget::read(budget)?;
+        }
+    }
+    Ok(chosen)
 }
 
 /// Returns the entry in this row and column, counted from 0.
@@ -564,6 +624,7 @@ pub unsafe extern "C" fn verin_entry(
 pub struct verin_transpose_options {
     /// The struct's size, set by the init function.
     pub size: usize,
+    pub budget: *const crate::CallBudget,
 }
 
 /// Fills `options` with the declared defaults.
@@ -575,6 +636,7 @@ pub struct verin_transpose_options {
 pub unsafe extern "C" fn verin_transpose_options_init(options: *mut verin_transpose_options) {
     let defaults = verin_transpose_options {
         size: size_of::<verin_transpose_options>(),
+        budget: std::ptr::null(),
     };
     // SAFETY: `options` is null or writable, as the header's contract requires.
     unsafe { raw::clear(options, defaults) }
@@ -586,8 +648,16 @@ pub unsafe extern "C" fn verin_transpose_options_init(options: *mut verin_transp
 ///
 /// `options` is null or an initialized `verin_transpose_options` of at least its `size` bytes.
 unsafe fn transpose_options(ctx: &Ctx<'_>, options: *const verin_transpose_options) -> Result<TransposeOptions, Error> {
-    let _ = (ctx, options);
-    Ok(TransposeOptions::default())
+    let mut chosen = TransposeOptions::default();
+    let _ = ctx;
+    // SAFETY: fields are read only within the struct's `size`, as the header's contract requires.
+    unsafe {
+        let size = raw::options_size(options);
+        if let Some(budget) = raw::field::<_, *const crate::CallBudget>(options, size, offset_of!(verin_transpose_options, budget)) {
+            chosen.budget = crate::CallBudget::read(budget)?;
+        }
+    }
+    Ok(chosen)
 }
 
 /// Returns the matrix with rows and columns exchanged.
@@ -617,6 +687,7 @@ pub unsafe extern "C" fn verin_transpose(
 pub struct verin_matrix_add_options {
     /// The struct's size, set by the init function.
     pub size: usize,
+    pub budget: *const crate::CallBudget,
 }
 
 /// Fills `options` with the declared defaults.
@@ -628,6 +699,7 @@ pub struct verin_matrix_add_options {
 pub unsafe extern "C" fn verin_matrix_add_options_init(options: *mut verin_matrix_add_options) {
     let defaults = verin_matrix_add_options {
         size: size_of::<verin_matrix_add_options>(),
+        budget: std::ptr::null(),
     };
     // SAFETY: `options` is null or writable, as the header's contract requires.
     unsafe { raw::clear(options, defaults) }
@@ -639,8 +711,16 @@ pub unsafe extern "C" fn verin_matrix_add_options_init(options: *mut verin_matri
 ///
 /// `options` is null or an initialized `verin_matrix_add_options` of at least its `size` bytes.
 unsafe fn matrix_add_options(ctx: &Ctx<'_>, options: *const verin_matrix_add_options) -> Result<MatrixAddOptions, Error> {
-    let _ = (ctx, options);
-    Ok(MatrixAddOptions::default())
+    let mut chosen = MatrixAddOptions::default();
+    let _ = ctx;
+    // SAFETY: fields are read only within the struct's `size`, as the header's contract requires.
+    unsafe {
+        let size = raw::options_size(options);
+        if let Some(budget) = raw::field::<_, *const crate::CallBudget>(options, size, offset_of!(verin_matrix_add_options, budget)) {
+            chosen.budget = crate::CallBudget::read(budget)?;
+        }
+    }
+    Ok(chosen)
 }
 
 /// Returns the entrywise sum of two matrices of the same shape.
@@ -672,6 +752,7 @@ pub unsafe extern "C" fn verin_matrix_add(
 pub struct verin_matrix_multiply_options {
     /// The struct's size, set by the init function.
     pub size: usize,
+    pub budget: *const crate::CallBudget,
 }
 
 /// Fills `options` with the declared defaults.
@@ -683,6 +764,7 @@ pub struct verin_matrix_multiply_options {
 pub unsafe extern "C" fn verin_matrix_multiply_options_init(options: *mut verin_matrix_multiply_options) {
     let defaults = verin_matrix_multiply_options {
         size: size_of::<verin_matrix_multiply_options>(),
+        budget: std::ptr::null(),
     };
     // SAFETY: `options` is null or writable, as the header's contract requires.
     unsafe { raw::clear(options, defaults) }
@@ -694,8 +776,16 @@ pub unsafe extern "C" fn verin_matrix_multiply_options_init(options: *mut verin_
 ///
 /// `options` is null or an initialized `verin_matrix_multiply_options` of at least its `size` bytes.
 unsafe fn matrix_multiply_options(ctx: &Ctx<'_>, options: *const verin_matrix_multiply_options) -> Result<MatrixMultiplyOptions, Error> {
-    let _ = (ctx, options);
-    Ok(MatrixMultiplyOptions::default())
+    let mut chosen = MatrixMultiplyOptions::default();
+    let _ = ctx;
+    // SAFETY: fields are read only within the struct's `size`, as the header's contract requires.
+    unsafe {
+        let size = raw::options_size(options);
+        if let Some(budget) = raw::field::<_, *const crate::CallBudget>(options, size, offset_of!(verin_matrix_multiply_options, budget)) {
+            chosen.budget = crate::CallBudget::read(budget)?;
+        }
+    }
+    Ok(chosen)
 }
 
 /// Returns the matrix product, or every entry times a scalar.
@@ -727,6 +817,7 @@ pub unsafe extern "C" fn verin_matrix_multiply(
 pub struct verin_trace_options {
     /// The struct's size, set by the init function.
     pub size: usize,
+    pub budget: *const crate::CallBudget,
 }
 
 /// Fills `options` with the declared defaults.
@@ -738,6 +829,7 @@ pub struct verin_trace_options {
 pub unsafe extern "C" fn verin_trace_options_init(options: *mut verin_trace_options) {
     let defaults = verin_trace_options {
         size: size_of::<verin_trace_options>(),
+        budget: std::ptr::null(),
     };
     // SAFETY: `options` is null or writable, as the header's contract requires.
     unsafe { raw::clear(options, defaults) }
@@ -749,8 +841,16 @@ pub unsafe extern "C" fn verin_trace_options_init(options: *mut verin_trace_opti
 ///
 /// `options` is null or an initialized `verin_trace_options` of at least its `size` bytes.
 unsafe fn trace_options(ctx: &Ctx<'_>, options: *const verin_trace_options) -> Result<TraceOptions, Error> {
-    let _ = (ctx, options);
-    Ok(TraceOptions::default())
+    let mut chosen = TraceOptions::default();
+    let _ = ctx;
+    // SAFETY: fields are read only within the struct's `size`, as the header's contract requires.
+    unsafe {
+        let size = raw::options_size(options);
+        if let Some(budget) = raw::field::<_, *const crate::CallBudget>(options, size, offset_of!(verin_trace_options, budget)) {
+            chosen.budget = crate::CallBudget::read(budget)?;
+        }
+    }
+    Ok(chosen)
 }
 
 /// Returns the sum of the diagonal entries of a square matrix.
@@ -780,6 +880,7 @@ pub unsafe extern "C" fn verin_trace(
 pub struct verin_determinant_options {
     /// The struct's size, set by the init function.
     pub size: usize,
+    pub budget: *const crate::CallBudget,
 }
 
 /// Fills `options` with the declared defaults.
@@ -791,6 +892,7 @@ pub struct verin_determinant_options {
 pub unsafe extern "C" fn verin_determinant_options_init(options: *mut verin_determinant_options) {
     let defaults = verin_determinant_options {
         size: size_of::<verin_determinant_options>(),
+        budget: std::ptr::null(),
     };
     // SAFETY: `options` is null or writable, as the header's contract requires.
     unsafe { raw::clear(options, defaults) }
@@ -802,8 +904,16 @@ pub unsafe extern "C" fn verin_determinant_options_init(options: *mut verin_dete
 ///
 /// `options` is null or an initialized `verin_determinant_options` of at least its `size` bytes.
 unsafe fn determinant_options(ctx: &Ctx<'_>, options: *const verin_determinant_options) -> Result<DeterminantOptions, Error> {
-    let _ = (ctx, options);
-    Ok(DeterminantOptions::default())
+    let mut chosen = DeterminantOptions::default();
+    let _ = ctx;
+    // SAFETY: fields are read only within the struct's `size`, as the header's contract requires.
+    unsafe {
+        let size = raw::options_size(options);
+        if let Some(budget) = raw::field::<_, *const crate::CallBudget>(options, size, offset_of!(verin_determinant_options, budget)) {
+            chosen.budget = crate::CallBudget::read(budget)?;
+        }
+    }
+    Ok(chosen)
 }
 
 /// Returns the determinant of a square matrix.
@@ -857,6 +967,7 @@ pub unsafe extern "C" fn verin_determinant_lazy(
 pub struct verin_inverse_options {
     /// The struct's size, set by the init function.
     pub size: usize,
+    pub budget: *const crate::CallBudget,
 }
 
 /// Fills `options` with the declared defaults.
@@ -868,6 +979,7 @@ pub struct verin_inverse_options {
 pub unsafe extern "C" fn verin_inverse_options_init(options: *mut verin_inverse_options) {
     let defaults = verin_inverse_options {
         size: size_of::<verin_inverse_options>(),
+        budget: std::ptr::null(),
     };
     // SAFETY: `options` is null or writable, as the header's contract requires.
     unsafe { raw::clear(options, defaults) }
@@ -879,8 +991,16 @@ pub unsafe extern "C" fn verin_inverse_options_init(options: *mut verin_inverse_
 ///
 /// `options` is null or an initialized `verin_inverse_options` of at least its `size` bytes.
 unsafe fn inverse_options(ctx: &Ctx<'_>, options: *const verin_inverse_options) -> Result<InverseOptions, Error> {
-    let _ = (ctx, options);
-    Ok(InverseOptions::default())
+    let mut chosen = InverseOptions::default();
+    let _ = ctx;
+    // SAFETY: fields are read only within the struct's `size`, as the header's contract requires.
+    unsafe {
+        let size = raw::options_size(options);
+        if let Some(budget) = raw::field::<_, *const crate::CallBudget>(options, size, offset_of!(verin_inverse_options, budget)) {
+            chosen.budget = crate::CallBudget::read(budget)?;
+        }
+    }
+    Ok(chosen)
 }
 
 /// Returns the inverse of a square matrix, guarded by a nonzero determinant when symbolic; raises SingularMatrix when exactly singular.
@@ -934,6 +1054,7 @@ pub unsafe extern "C" fn verin_inverse_lazy(
 pub struct verin_linear_solve_options {
     /// The struct's size, set by the init function.
     pub size: usize,
+    pub budget: *const crate::CallBudget,
 }
 
 /// Fills `options` with the declared defaults.
@@ -945,6 +1066,7 @@ pub struct verin_linear_solve_options {
 pub unsafe extern "C" fn verin_linear_solve_options_init(options: *mut verin_linear_solve_options) {
     let defaults = verin_linear_solve_options {
         size: size_of::<verin_linear_solve_options>(),
+        budget: std::ptr::null(),
     };
     // SAFETY: `options` is null or writable, as the header's contract requires.
     unsafe { raw::clear(options, defaults) }
@@ -956,8 +1078,16 @@ pub unsafe extern "C" fn verin_linear_solve_options_init(options: *mut verin_lin
 ///
 /// `options` is null or an initialized `verin_linear_solve_options` of at least its `size` bytes.
 unsafe fn linear_solve_options(ctx: &Ctx<'_>, options: *const verin_linear_solve_options) -> Result<LinearSolveOptions, Error> {
-    let _ = (ctx, options);
-    Ok(LinearSolveOptions::default())
+    let mut chosen = LinearSolveOptions::default();
+    let _ = ctx;
+    // SAFETY: fields are read only within the struct's `size`, as the header's contract requires.
+    unsafe {
+        let size = raw::options_size(options);
+        if let Some(budget) = raw::field::<_, *const crate::CallBudget>(options, size, offset_of!(verin_linear_solve_options, budget)) {
+            chosen.budget = crate::CallBudget::read(budget)?;
+        }
+    }
+    Ok(chosen)
 }
 
 /// Returns every solution of `matrix * x = right_side`, with fresh parameters for a family; raises Undefined when there is none.
@@ -1015,6 +1145,7 @@ pub unsafe extern "C" fn verin_linear_solve_lazy(
 pub struct verin_row_reduce_options {
     /// The struct's size, set by the init function.
     pub size: usize,
+    pub budget: *const crate::CallBudget,
 }
 
 /// Fills `options` with the declared defaults.
@@ -1026,6 +1157,7 @@ pub struct verin_row_reduce_options {
 pub unsafe extern "C" fn verin_row_reduce_options_init(options: *mut verin_row_reduce_options) {
     let defaults = verin_row_reduce_options {
         size: size_of::<verin_row_reduce_options>(),
+        budget: std::ptr::null(),
     };
     // SAFETY: `options` is null or writable, as the header's contract requires.
     unsafe { raw::clear(options, defaults) }
@@ -1037,8 +1169,16 @@ pub unsafe extern "C" fn verin_row_reduce_options_init(options: *mut verin_row_r
 ///
 /// `options` is null or an initialized `verin_row_reduce_options` of at least its `size` bytes.
 unsafe fn row_reduce_options(ctx: &Ctx<'_>, options: *const verin_row_reduce_options) -> Result<RowReduceOptions, Error> {
-    let _ = (ctx, options);
-    Ok(RowReduceOptions::default())
+    let mut chosen = RowReduceOptions::default();
+    let _ = ctx;
+    // SAFETY: fields are read only within the struct's `size`, as the header's contract requires.
+    unsafe {
+        let size = raw::options_size(options);
+        if let Some(budget) = raw::field::<_, *const crate::CallBudget>(options, size, offset_of!(verin_row_reduce_options, budget)) {
+            chosen.budget = crate::CallBudget::read(budget)?;
+        }
+    }
+    Ok(chosen)
 }
 
 /// Returns the reduced row echelon form of a matrix.
@@ -1092,6 +1232,7 @@ pub unsafe extern "C" fn verin_row_reduce_lazy(
 pub struct verin_pivot_columns_options {
     /// The struct's size, set by the init function.
     pub size: usize,
+    pub budget: *const crate::CallBudget,
 }
 
 /// Fills `options` with the declared defaults.
@@ -1103,6 +1244,7 @@ pub struct verin_pivot_columns_options {
 pub unsafe extern "C" fn verin_pivot_columns_options_init(options: *mut verin_pivot_columns_options) {
     let defaults = verin_pivot_columns_options {
         size: size_of::<verin_pivot_columns_options>(),
+        budget: std::ptr::null(),
     };
     // SAFETY: `options` is null or writable, as the header's contract requires.
     unsafe { raw::clear(options, defaults) }
@@ -1114,8 +1256,16 @@ pub unsafe extern "C" fn verin_pivot_columns_options_init(options: *mut verin_pi
 ///
 /// `options` is null or an initialized `verin_pivot_columns_options` of at least its `size` bytes.
 unsafe fn pivot_columns_options(ctx: &Ctx<'_>, options: *const verin_pivot_columns_options) -> Result<PivotColumnsOptions, Error> {
-    let _ = (ctx, options);
-    Ok(PivotColumnsOptions::default())
+    let mut chosen = PivotColumnsOptions::default();
+    let _ = ctx;
+    // SAFETY: fields are read only within the struct's `size`, as the header's contract requires.
+    unsafe {
+        let size = raw::options_size(options);
+        if let Some(budget) = raw::field::<_, *const crate::CallBudget>(options, size, offset_of!(verin_pivot_columns_options, budget)) {
+            chosen.budget = crate::CallBudget::read(budget)?;
+        }
+    }
+    Ok(chosen)
 }
 
 /// Returns the pivot columns of the reduced row echelon form, counted from 0.
@@ -1145,6 +1295,7 @@ pub unsafe extern "C" fn verin_pivot_columns(
 pub struct verin_rank_options {
     /// The struct's size, set by the init function.
     pub size: usize,
+    pub budget: *const crate::CallBudget,
 }
 
 /// Fills `options` with the declared defaults.
@@ -1156,6 +1307,7 @@ pub struct verin_rank_options {
 pub unsafe extern "C" fn verin_rank_options_init(options: *mut verin_rank_options) {
     let defaults = verin_rank_options {
         size: size_of::<verin_rank_options>(),
+        budget: std::ptr::null(),
     };
     // SAFETY: `options` is null or writable, as the header's contract requires.
     unsafe { raw::clear(options, defaults) }
@@ -1167,8 +1319,16 @@ pub unsafe extern "C" fn verin_rank_options_init(options: *mut verin_rank_option
 ///
 /// `options` is null or an initialized `verin_rank_options` of at least its `size` bytes.
 unsafe fn rank_options(ctx: &Ctx<'_>, options: *const verin_rank_options) -> Result<RankOptions, Error> {
-    let _ = (ctx, options);
-    Ok(RankOptions::default())
+    let mut chosen = RankOptions::default();
+    let _ = ctx;
+    // SAFETY: fields are read only within the struct's `size`, as the header's contract requires.
+    unsafe {
+        let size = raw::options_size(options);
+        if let Some(budget) = raw::field::<_, *const crate::CallBudget>(options, size, offset_of!(verin_rank_options, budget)) {
+            chosen.budget = crate::CallBudget::read(budget)?;
+        }
+    }
+    Ok(chosen)
 }
 
 /// Returns the rank of a matrix.
@@ -1199,6 +1359,7 @@ pub unsafe extern "C" fn verin_rank(
 pub struct verin_null_space_options {
     /// The struct's size, set by the init function.
     pub size: usize,
+    pub budget: *const crate::CallBudget,
 }
 
 /// Fills `options` with the declared defaults.
@@ -1210,6 +1371,7 @@ pub struct verin_null_space_options {
 pub unsafe extern "C" fn verin_null_space_options_init(options: *mut verin_null_space_options) {
     let defaults = verin_null_space_options {
         size: size_of::<verin_null_space_options>(),
+        budget: std::ptr::null(),
     };
     // SAFETY: `options` is null or writable, as the header's contract requires.
     unsafe { raw::clear(options, defaults) }
@@ -1221,8 +1383,16 @@ pub unsafe extern "C" fn verin_null_space_options_init(options: *mut verin_null_
 ///
 /// `options` is null or an initialized `verin_null_space_options` of at least its `size` bytes.
 unsafe fn null_space_options(ctx: &Ctx<'_>, options: *const verin_null_space_options) -> Result<NullSpaceOptions, Error> {
-    let _ = (ctx, options);
-    Ok(NullSpaceOptions::default())
+    let mut chosen = NullSpaceOptions::default();
+    let _ = ctx;
+    // SAFETY: fields are read only within the struct's `size`, as the header's contract requires.
+    unsafe {
+        let size = raw::options_size(options);
+        if let Some(budget) = raw::field::<_, *const crate::CallBudget>(options, size, offset_of!(verin_null_space_options, budget)) {
+            chosen.budget = crate::CallBudget::read(budget)?;
+        }
+    }
+    Ok(chosen)
 }
 
 /// Returns a basis of the null space as column vectors.
@@ -1252,6 +1422,7 @@ pub unsafe extern "C" fn verin_null_space(
 pub struct verin_characteristic_polynomial_options {
     /// The struct's size, set by the init function.
     pub size: usize,
+    pub budget: *const crate::CallBudget,
 }
 
 /// Fills `options` with the declared defaults.
@@ -1263,6 +1434,7 @@ pub struct verin_characteristic_polynomial_options {
 pub unsafe extern "C" fn verin_characteristic_polynomial_options_init(options: *mut verin_characteristic_polynomial_options) {
     let defaults = verin_characteristic_polynomial_options {
         size: size_of::<verin_characteristic_polynomial_options>(),
+        budget: std::ptr::null(),
     };
     // SAFETY: `options` is null or writable, as the header's contract requires.
     unsafe { raw::clear(options, defaults) }
@@ -1274,8 +1446,16 @@ pub unsafe extern "C" fn verin_characteristic_polynomial_options_init(options: *
 ///
 /// `options` is null or an initialized `verin_characteristic_polynomial_options` of at least its `size` bytes.
 unsafe fn characteristic_polynomial_options(ctx: &Ctx<'_>, options: *const verin_characteristic_polynomial_options) -> Result<CharacteristicPolynomialOptions, Error> {
-    let _ = (ctx, options);
-    Ok(CharacteristicPolynomialOptions::default())
+    let mut chosen = CharacteristicPolynomialOptions::default();
+    let _ = ctx;
+    // SAFETY: fields are read only within the struct's `size`, as the header's contract requires.
+    unsafe {
+        let size = raw::options_size(options);
+        if let Some(budget) = raw::field::<_, *const crate::CallBudget>(options, size, offset_of!(verin_characteristic_polynomial_options, budget)) {
+            chosen.budget = crate::CallBudget::read(budget)?;
+        }
+    }
+    Ok(chosen)
 }
 
 /// Returns the characteristic polynomial `det(variable * I - matrix)` of a square matrix.
@@ -1333,6 +1513,7 @@ pub unsafe extern "C" fn verin_characteristic_polynomial_lazy(
 pub struct verin_matrix_power_options {
     /// The struct's size, set by the init function.
     pub size: usize,
+    pub budget: *const crate::CallBudget,
 }
 
 /// Fills `options` with the declared defaults.
@@ -1344,6 +1525,7 @@ pub struct verin_matrix_power_options {
 pub unsafe extern "C" fn verin_matrix_power_options_init(options: *mut verin_matrix_power_options) {
     let defaults = verin_matrix_power_options {
         size: size_of::<verin_matrix_power_options>(),
+        budget: std::ptr::null(),
     };
     // SAFETY: `options` is null or writable, as the header's contract requires.
     unsafe { raw::clear(options, defaults) }
@@ -1355,8 +1537,16 @@ pub unsafe extern "C" fn verin_matrix_power_options_init(options: *mut verin_mat
 ///
 /// `options` is null or an initialized `verin_matrix_power_options` of at least its `size` bytes.
 unsafe fn matrix_power_options(ctx: &Ctx<'_>, options: *const verin_matrix_power_options) -> Result<MatrixPowerOptions, Error> {
-    let _ = (ctx, options);
-    Ok(MatrixPowerOptions::default())
+    let mut chosen = MatrixPowerOptions::default();
+    let _ = ctx;
+    // SAFETY: fields are read only within the struct's `size`, as the header's contract requires.
+    unsafe {
+        let size = raw::options_size(options);
+        if let Some(budget) = raw::field::<_, *const crate::CallBudget>(options, size, offset_of!(verin_matrix_power_options, budget)) {
+            chosen.budget = crate::CallBudget::read(budget)?;
+        }
+    }
+    Ok(chosen)
 }
 
 /// Returns the integer power of a square matrix; a negative exponent inverts, guarded by a nonzero determinant.
@@ -1414,6 +1604,7 @@ pub unsafe extern "C" fn verin_matrix_power_lazy(
 pub struct verin_echelon_form_options {
     /// The struct's size, set by the init function.
     pub size: usize,
+    pub budget: *const crate::CallBudget,
 }
 
 /// Fills `options` with the declared defaults.
@@ -1425,6 +1616,7 @@ pub struct verin_echelon_form_options {
 pub unsafe extern "C" fn verin_echelon_form_options_init(options: *mut verin_echelon_form_options) {
     let defaults = verin_echelon_form_options {
         size: size_of::<verin_echelon_form_options>(),
+        budget: std::ptr::null(),
     };
     // SAFETY: `options` is null or writable, as the header's contract requires.
     unsafe { raw::clear(options, defaults) }
@@ -1436,8 +1628,16 @@ pub unsafe extern "C" fn verin_echelon_form_options_init(options: *mut verin_ech
 ///
 /// `options` is null or an initialized `verin_echelon_form_options` of at least its `size` bytes.
 unsafe fn echelon_form_options(ctx: &Ctx<'_>, options: *const verin_echelon_form_options) -> Result<EchelonFormOptions, Error> {
-    let _ = (ctx, options);
-    Ok(EchelonFormOptions::default())
+    let mut chosen = EchelonFormOptions::default();
+    let _ = ctx;
+    // SAFETY: fields are read only within the struct's `size`, as the header's contract requires.
+    unsafe {
+        let size = raw::options_size(options);
+        if let Some(budget) = raw::field::<_, *const crate::CallBudget>(options, size, offset_of!(verin_echelon_form_options, budget)) {
+            chosen.budget = crate::CallBudget::read(budget)?;
+        }
+    }
+    Ok(chosen)
 }
 
 /// Returns a row echelon form of a matrix, fraction-free where the entries allow; not the reduced form (see row_reduce).
@@ -1491,6 +1691,7 @@ pub unsafe extern "C" fn verin_echelon_form_lazy(
 pub struct verin_row_space_options {
     /// The struct's size, set by the init function.
     pub size: usize,
+    pub budget: *const crate::CallBudget,
 }
 
 /// Fills `options` with the declared defaults.
@@ -1502,6 +1703,7 @@ pub struct verin_row_space_options {
 pub unsafe extern "C" fn verin_row_space_options_init(options: *mut verin_row_space_options) {
     let defaults = verin_row_space_options {
         size: size_of::<verin_row_space_options>(),
+        budget: std::ptr::null(),
     };
     // SAFETY: `options` is null or writable, as the header's contract requires.
     unsafe { raw::clear(options, defaults) }
@@ -1513,8 +1715,16 @@ pub unsafe extern "C" fn verin_row_space_options_init(options: *mut verin_row_sp
 ///
 /// `options` is null or an initialized `verin_row_space_options` of at least its `size` bytes.
 unsafe fn row_space_options(ctx: &Ctx<'_>, options: *const verin_row_space_options) -> Result<RowSpaceOptions, Error> {
-    let _ = (ctx, options);
-    Ok(RowSpaceOptions::default())
+    let mut chosen = RowSpaceOptions::default();
+    let _ = ctx;
+    // SAFETY: fields are read only within the struct's `size`, as the header's contract requires.
+    unsafe {
+        let size = raw::options_size(options);
+        if let Some(budget) = raw::field::<_, *const crate::CallBudget>(options, size, offset_of!(verin_row_space_options, budget)) {
+            chosen.budget = crate::CallBudget::read(budget)?;
+        }
+    }
+    Ok(chosen)
 }
 
 /// Returns a basis of the row space as row vectors: the nonzero rows of echelon_form.
@@ -1544,6 +1754,7 @@ pub unsafe extern "C" fn verin_row_space(
 pub struct verin_column_space_options {
     /// The struct's size, set by the init function.
     pub size: usize,
+    pub budget: *const crate::CallBudget,
 }
 
 /// Fills `options` with the declared defaults.
@@ -1555,6 +1766,7 @@ pub struct verin_column_space_options {
 pub unsafe extern "C" fn verin_column_space_options_init(options: *mut verin_column_space_options) {
     let defaults = verin_column_space_options {
         size: size_of::<verin_column_space_options>(),
+        budget: std::ptr::null(),
     };
     // SAFETY: `options` is null or writable, as the header's contract requires.
     unsafe { raw::clear(options, defaults) }
@@ -1566,8 +1778,16 @@ pub unsafe extern "C" fn verin_column_space_options_init(options: *mut verin_col
 ///
 /// `options` is null or an initialized `verin_column_space_options` of at least its `size` bytes.
 unsafe fn column_space_options(ctx: &Ctx<'_>, options: *const verin_column_space_options) -> Result<ColumnSpaceOptions, Error> {
-    let _ = (ctx, options);
-    Ok(ColumnSpaceOptions::default())
+    let mut chosen = ColumnSpaceOptions::default();
+    let _ = ctx;
+    // SAFETY: fields are read only within the struct's `size`, as the header's contract requires.
+    unsafe {
+        let size = raw::options_size(options);
+        if let Some(budget) = raw::field::<_, *const crate::CallBudget>(options, size, offset_of!(verin_column_space_options, budget)) {
+            chosen.budget = crate::CallBudget::read(budget)?;
+        }
+    }
+    Ok(chosen)
 }
 
 /// Returns a basis of the column space as column vectors: the matrix's columns at its pivot columns.
@@ -1597,6 +1817,7 @@ pub unsafe extern "C" fn verin_column_space(
 pub struct verin_cofactor_options {
     /// The struct's size, set by the init function.
     pub size: usize,
+    pub budget: *const crate::CallBudget,
 }
 
 /// Fills `options` with the declared defaults.
@@ -1608,6 +1829,7 @@ pub struct verin_cofactor_options {
 pub unsafe extern "C" fn verin_cofactor_options_init(options: *mut verin_cofactor_options) {
     let defaults = verin_cofactor_options {
         size: size_of::<verin_cofactor_options>(),
+        budget: std::ptr::null(),
     };
     // SAFETY: `options` is null or writable, as the header's contract requires.
     unsafe { raw::clear(options, defaults) }
@@ -1619,8 +1841,16 @@ pub unsafe extern "C" fn verin_cofactor_options_init(options: *mut verin_cofacto
 ///
 /// `options` is null or an initialized `verin_cofactor_options` of at least its `size` bytes.
 unsafe fn cofactor_options(ctx: &Ctx<'_>, options: *const verin_cofactor_options) -> Result<CofactorOptions, Error> {
-    let _ = (ctx, options);
-    Ok(CofactorOptions::default())
+    let mut chosen = CofactorOptions::default();
+    let _ = ctx;
+    // SAFETY: fields are read only within the struct's `size`, as the header's contract requires.
+    unsafe {
+        let size = raw::options_size(options);
+        if let Some(budget) = raw::field::<_, *const crate::CallBudget>(options, size, offset_of!(verin_cofactor_options, budget)) {
+            chosen.budget = crate::CallBudget::read(budget)?;
+        }
+    }
+    Ok(chosen)
 }
 
 /// Returns the cofactor of an entry of a square matrix (rows and columns count from 0).
@@ -1654,6 +1884,7 @@ pub unsafe extern "C" fn verin_cofactor(
 pub struct verin_cofactor_matrix_options {
     /// The struct's size, set by the init function.
     pub size: usize,
+    pub budget: *const crate::CallBudget,
 }
 
 /// Fills `options` with the declared defaults.
@@ -1665,6 +1896,7 @@ pub struct verin_cofactor_matrix_options {
 pub unsafe extern "C" fn verin_cofactor_matrix_options_init(options: *mut verin_cofactor_matrix_options) {
     let defaults = verin_cofactor_matrix_options {
         size: size_of::<verin_cofactor_matrix_options>(),
+        budget: std::ptr::null(),
     };
     // SAFETY: `options` is null or writable, as the header's contract requires.
     unsafe { raw::clear(options, defaults) }
@@ -1676,8 +1908,16 @@ pub unsafe extern "C" fn verin_cofactor_matrix_options_init(options: *mut verin_
 ///
 /// `options` is null or an initialized `verin_cofactor_matrix_options` of at least its `size` bytes.
 unsafe fn cofactor_matrix_options(ctx: &Ctx<'_>, options: *const verin_cofactor_matrix_options) -> Result<CofactorMatrixOptions, Error> {
-    let _ = (ctx, options);
-    Ok(CofactorMatrixOptions::default())
+    let mut chosen = CofactorMatrixOptions::default();
+    let _ = ctx;
+    // SAFETY: fields are read only within the struct's `size`, as the header's contract requires.
+    unsafe {
+        let size = raw::options_size(options);
+        if let Some(budget) = raw::field::<_, *const crate::CallBudget>(options, size, offset_of!(verin_cofactor_matrix_options, budget)) {
+            chosen.budget = crate::CallBudget::read(budget)?;
+        }
+    }
+    Ok(chosen)
 }
 
 /// Returns the matrix of cofactors of a square matrix (the transpose of its adjugate).
@@ -1731,6 +1971,7 @@ pub unsafe extern "C" fn verin_cofactor_matrix_lazy(
 pub struct verin_adjugate_options {
     /// The struct's size, set by the init function.
     pub size: usize,
+    pub budget: *const crate::CallBudget,
 }
 
 /// Fills `options` with the declared defaults.
@@ -1742,6 +1983,7 @@ pub struct verin_adjugate_options {
 pub unsafe extern "C" fn verin_adjugate_options_init(options: *mut verin_adjugate_options) {
     let defaults = verin_adjugate_options {
         size: size_of::<verin_adjugate_options>(),
+        budget: std::ptr::null(),
     };
     // SAFETY: `options` is null or writable, as the header's contract requires.
     unsafe { raw::clear(options, defaults) }
@@ -1753,8 +1995,16 @@ pub unsafe extern "C" fn verin_adjugate_options_init(options: *mut verin_adjugat
 ///
 /// `options` is null or an initialized `verin_adjugate_options` of at least its `size` bytes.
 unsafe fn adjugate_options(ctx: &Ctx<'_>, options: *const verin_adjugate_options) -> Result<AdjugateOptions, Error> {
-    let _ = (ctx, options);
-    Ok(AdjugateOptions::default())
+    let mut chosen = AdjugateOptions::default();
+    let _ = ctx;
+    // SAFETY: fields are read only within the struct's `size`, as the header's contract requires.
+    unsafe {
+        let size = raw::options_size(options);
+        if let Some(budget) = raw::field::<_, *const crate::CallBudget>(options, size, offset_of!(verin_adjugate_options, budget)) {
+            chosen.budget = crate::CallBudget::read(budget)?;
+        }
+    }
+    Ok(chosen)
 }
 
 /// Returns the adjugate (classical adjoint) of a square matrix.
@@ -1808,6 +2058,7 @@ pub unsafe extern "C" fn verin_adjugate_lazy(
 pub struct verin_is_nilpotent_options {
     /// The struct's size, set by the init function.
     pub size: usize,
+    pub budget: *const crate::CallBudget,
 }
 
 /// Fills `options` with the declared defaults.
@@ -1819,6 +2070,7 @@ pub struct verin_is_nilpotent_options {
 pub unsafe extern "C" fn verin_is_nilpotent_options_init(options: *mut verin_is_nilpotent_options) {
     let defaults = verin_is_nilpotent_options {
         size: size_of::<verin_is_nilpotent_options>(),
+        budget: std::ptr::null(),
     };
     // SAFETY: `options` is null or writable, as the header's contract requires.
     unsafe { raw::clear(options, defaults) }
@@ -1830,8 +2082,16 @@ pub unsafe extern "C" fn verin_is_nilpotent_options_init(options: *mut verin_is_
 ///
 /// `options` is null or an initialized `verin_is_nilpotent_options` of at least its `size` bytes.
 unsafe fn is_nilpotent_options(ctx: &Ctx<'_>, options: *const verin_is_nilpotent_options) -> Result<IsNilpotentOptions, Error> {
-    let _ = (ctx, options);
-    Ok(IsNilpotentOptions::default())
+    let mut chosen = IsNilpotentOptions::default();
+    let _ = ctx;
+    // SAFETY: fields are read only within the struct's `size`, as the header's contract requires.
+    unsafe {
+        let size = raw::options_size(options);
+        if let Some(budget) = raw::field::<_, *const crate::CallBudget>(options, size, offset_of!(verin_is_nilpotent_options, budget)) {
+            chosen.budget = crate::CallBudget::read(budget)?;
+        }
+    }
+    Ok(chosen)
 }
 
 /// Returns the condition that a square matrix is nilpotent: `True` or `False` for numbers, otherwise the vanishing of its characteristic coefficients.

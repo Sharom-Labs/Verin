@@ -8,7 +8,9 @@ use std::sync::Arc;
 
 use pyo3::exceptions::PyKeyboardInterrupt;
 use pyo3::prelude::*;
-use verin::{CancelToken, Clock, Ctx, Error, Expr, InterruptKind, Limits, NodeKind, Run, Settings};
+use verin::{
+    CancelToken, Clock, Ctx, Error, ErrorKind, Expr, InterruptKind, Limits, NodeKind, Run, Settings,
+};
 
 use crate::classes;
 use crate::thread::{CachedRun, STATE, ThreadState};
@@ -249,10 +251,10 @@ where
 /// reported once, as `Cancelled` (also a `KeyboardInterrupt`), unless the
 /// handler raised something else.
 fn failure(py: Python<'_>, error: Error, workspace: &Arc<Workspace>) -> PyErr {
-    let cancelled = error
-        .kind
-        .interruption()
-        .is_some_and(|interrupt| interrupt.kind == InterruptKind::Cancelled);
+    let cancelled = matches!(
+        &error.kind,
+        ErrorKind::Interrupted { interrupt, .. } if interrupt.kind == InterruptKind::Cancelled
+    );
     if cancelled
         && interrupts::on_main_thread()
         && let Err(raised) = py.check_signals()

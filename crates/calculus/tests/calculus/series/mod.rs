@@ -24,6 +24,7 @@ pub fn series(
         at: Some(parse(ctx, at)),
         up_to: Some(parse(ctx, up_to)),
         side,
+        ..Default::default()
     };
     ctx.series_expansion(e, x, options)
 }

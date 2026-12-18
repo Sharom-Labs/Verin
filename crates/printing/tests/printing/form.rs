@@ -9,6 +9,7 @@ fn pretty_stacks_fractions() {
         let e = divide(ctx, x, integer(ctx, 2));
         let options = verin_api::ToTextOptions {
             form: Some(verin_api::ToTextForm::Pretty),
+            ..Default::default()
         };
         use verin_api::PrintingOperations;
         assert_eq!(ctx.to_text(e, options)?, "x\n─\n2");

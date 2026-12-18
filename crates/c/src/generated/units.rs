@@ -76,6 +76,7 @@ pub(crate) const OPERATIONS: &[OperationInfo] = &[
 pub struct verin_unit_options {
     /// The struct's size, set by the init function.
     pub size: usize,
+    pub budget: *const crate::CallBudget,
 }
 
 /// Fills `options` with the declared defaults.
@@ -87,6 +88,7 @@ pub struct verin_unit_options {
 pub unsafe extern "C" fn verin_unit_options_init(options: *mut verin_unit_options) {
     let defaults = verin_unit_options {
         size: size_of::<verin_unit_options>(),
+        budget: std::ptr::null(),
     };
     // SAFETY: `options` is null or writable, as the header's contract requires.
     unsafe { raw::clear(options, defaults) }
@@ -98,8 +100,16 @@ pub unsafe extern "C" fn verin_unit_options_init(options: *mut verin_unit_option
 ///
 /// `options` is null or an initialized `verin_unit_options` of at least its `size` bytes.
 unsafe fn unit_options(ctx: &Ctx<'_>, options: *const verin_unit_options) -> Result<UnitOptions, Error> {
-    let _ = (ctx, options);
-    Ok(UnitOptions::default())
+    let mut chosen = UnitOptions::default();
+    let _ = ctx;
+    // SAFETY: fields are read only within the struct's `size`, as the header's contract requires.
+    unsafe {
+        let size = raw::options_size(options);
+        if let Some(budget) = raw::field::<_, *const crate::CallBudget>(options, size, offset_of!(verin_unit_options, budget)) {
+            chosen.budget = crate::CallBudget::read(budget)?;
+        }
+    }
+    Ok(chosen)
 }
 
 /// Returns the SI unit (or unit accepted for use with the SI) with this exact symbol, prefixes included.
@@ -130,6 +140,7 @@ pub unsafe extern "C" fn verin_unit(
 pub struct verin_quantity_kind_options {
     /// The struct's size, set by the init function.
     pub size: usize,
+    pub budget: *const crate::CallBudget,
 }
 
 /// Fills `options` with the declared defaults.
@@ -141,6 +152,7 @@ pub struct verin_quantity_kind_options {
 pub unsafe extern "C" fn verin_quantity_kind_options_init(options: *mut verin_quantity_kind_options) {
     let defaults = verin_quantity_kind_options {
         size: size_of::<verin_quantity_kind_options>(),
+        budget: std::ptr::null(),
     };
     // SAFETY: `options` is null or writable, as the header's contract requires.
     unsafe { raw::clear(options, defaults) }
@@ -152,8 +164,16 @@ pub unsafe extern "C" fn verin_quantity_kind_options_init(options: *mut verin_qu
 ///
 /// `options` is null or an initialized `verin_quantity_kind_options` of at least its `size` bytes.
 unsafe fn quantity_kind_options(ctx: &Ctx<'_>, options: *const verin_quantity_kind_options) -> Result<QuantityKindOptions, Error> {
-    let _ = (ctx, options);
-    Ok(QuantityKindOptions::default())
+    let mut chosen = QuantityKindOptions::default();
+    let _ = ctx;
+    // SAFETY: fields are read only within the struct's `size`, as the header's contract requires.
+    unsafe {
+        let size = raw::options_size(options);
+        if let Some(budget) = raw::field::<_, *const crate::CallBudget>(options, size, offset_of!(verin_quantity_kind_options, budget)) {
+            chosen.budget = crate::CallBudget::read(budget)?;
+        }
+    }
+    Ok(chosen)
 }
 
 /// Returns the set of quantities of the kind with this exact name, with the kind's default values: the domain of a `quantity=` symbol.
@@ -184,6 +204,7 @@ pub unsafe extern "C" fn verin_quantity_kind(
 pub struct verin_unit_catalogue_options {
     /// The struct's size, set by the init function.
     pub size: usize,
+    pub budget: *const crate::CallBudget,
 }
 
 /// Fills `options` with the declared defaults.
@@ -195,6 +216,7 @@ pub struct verin_unit_catalogue_options {
 pub unsafe extern "C" fn verin_unit_catalogue_options_init(options: *mut verin_unit_catalogue_options) {
     let defaults = verin_unit_catalogue_options {
         size: size_of::<verin_unit_catalogue_options>(),
+        budget: std::ptr::null(),
     };
     // SAFETY: `options` is null or writable, as the header's contract requires.
     unsafe { raw::clear(options, defaults) }
@@ -206,8 +228,16 @@ pub unsafe extern "C" fn verin_unit_catalogue_options_init(options: *mut verin_u
 ///
 /// `options` is null or an initialized `verin_unit_catalogue_options` of at least its `size` bytes.
 unsafe fn unit_catalogue_options(ctx: &Ctx<'_>, options: *const verin_unit_catalogue_options) -> Result<UnitCatalogueOptions, Error> {
-    let _ = (ctx, options);
-    Ok(UnitCatalogueOptions::default())
+    let mut chosen = UnitCatalogueOptions::default();
+    let _ = ctx;
+    // SAFETY: fields are read only within the struct's `size`, as the header's contract requires.
+    unsafe {
+        let size = raw::options_size(options);
+        if let Some(budget) = raw::field::<_, *const crate::CallBudget>(options, size, offset_of!(verin_unit_catalogue_options, budget)) {
+            chosen.budget = crate::CallBudget::read(budget)?;
+        }
+    }
+    Ok(chosen)
 }
 
 /// Returns every unit symbol paired with the kind whose namespace lists it (empty for none), then every kind paired with an empty symbol.
@@ -235,6 +265,7 @@ pub unsafe extern "C" fn verin_unit_catalogue(
 pub struct verin_convert_units_options {
     /// The struct's size, set by the init function.
     pub size: usize,
+    pub budget: *const crate::CallBudget,
 }
 
 /// Fills `options` with the declared defaults.
@@ -246,6 +277,7 @@ pub struct verin_convert_units_options {
 pub unsafe extern "C" fn verin_convert_units_options_init(options: *mut verin_convert_units_options) {
     let defaults = verin_convert_units_options {
         size: size_of::<verin_convert_units_options>(),
+        budget: std::ptr::null(),
     };
     // SAFETY: `options` is null or writable, as the header's contract requires.
     unsafe { raw::clear(options, defaults) }
@@ -257,8 +289,16 @@ pub unsafe extern "C" fn verin_convert_units_options_init(options: *mut verin_co
 ///
 /// `options` is null or an initialized `verin_convert_units_options` of at least its `size` bytes.
 unsafe fn convert_units_options(ctx: &Ctx<'_>, options: *const verin_convert_units_options) -> Result<ConvertUnitsOptions, Error> {
-    let _ = (ctx, options);
-    Ok(ConvertUnitsOptions::default())
+    let mut chosen = ConvertUnitsOptions::default();
+    let _ = ctx;
+    // SAFETY: fields are read only within the struct's `size`, as the header's contract requires.
+    unsafe {
+        let size = raw::options_size(options);
+        if let Some(budget) = raw::field::<_, *const crate::CallBudget>(options, size, offset_of!(verin_convert_units_options, budget)) {
+            chosen.budget = crate::CallBudget::read(budget)?;
+        }
+    }
+    Ok(chosen)
 }
 
 /// Converts exactly within SI, accepting an explicit unit, a coherent system target, or Celsius for display; incompatible dimensions and kinds raise.
@@ -290,6 +330,7 @@ pub unsafe extern "C" fn verin_convert_units(
 pub struct verin_as_kind_options {
     /// The struct's size, set by the init function.
     pub size: usize,
+    pub budget: *const crate::CallBudget,
 }
 
 /// Fills `options` with the declared defaults.
@@ -301,6 +342,7 @@ pub struct verin_as_kind_options {
 pub unsafe extern "C" fn verin_as_kind_options_init(options: *mut verin_as_kind_options) {
     let defaults = verin_as_kind_options {
         size: size_of::<verin_as_kind_options>(),
+        budget: std::ptr::null(),
     };
     // SAFETY: `options` is null or writable, as the header's contract requires.
     unsafe { raw::clear(options, defaults) }
@@ -312,8 +354,16 @@ pub unsafe extern "C" fn verin_as_kind_options_init(options: *mut verin_as_kind_
 ///
 /// `options` is null or an initialized `verin_as_kind_options` of at least its `size` bytes.
 unsafe fn as_kind_options(ctx: &Ctx<'_>, options: *const verin_as_kind_options) -> Result<AsKindOptions, Error> {
-    let _ = (ctx, options);
-    Ok(AsKindOptions::default())
+    let mut chosen = AsKindOptions::default();
+    let _ = ctx;
+    // SAFETY: fields are read only within the struct's `size`, as the header's contract requires.
+    unsafe {
+        let size = raw::options_size(options);
+        if let Some(budget) = raw::field::<_, *const crate::CallBudget>(options, size, offset_of!(verin_as_kind_options, budget)) {
+            chosen.budget = crate::CallBudget::read(budget)?;
+        }
+    }
+    Ok(chosen)
 }
 
 /// States the kind of a quantity of matching dimension whose kind is not already known, without changing its value.
@@ -345,6 +395,7 @@ pub unsafe extern "C" fn verin_as_kind(
 pub struct verin_temperature_at_options {
     /// The struct's size, set by the init function.
     pub size: usize,
+    pub budget: *const crate::CallBudget,
 }
 
 /// Fills `options` with the declared defaults.
@@ -356,6 +407,7 @@ pub struct verin_temperature_at_options {
 pub unsafe extern "C" fn verin_temperature_at_options_init(options: *mut verin_temperature_at_options) {
     let defaults = verin_temperature_at_options {
         size: size_of::<verin_temperature_at_options>(),
+        budget: std::ptr::null(),
     };
     // SAFETY: `options` is null or writable, as the header's contract requires.
     unsafe { raw::clear(options, defaults) }
@@ -367,8 +419,16 @@ pub unsafe extern "C" fn verin_temperature_at_options_init(options: *mut verin_t
 ///
 /// `options` is null or an initialized `verin_temperature_at_options` of at least its `size` bytes.
 unsafe fn temperature_at_options(ctx: &Ctx<'_>, options: *const verin_temperature_at_options) -> Result<TemperatureAtOptions, Error> {
-    let _ = (ctx, options);
-    Ok(TemperatureAtOptions::default())
+    let mut chosen = TemperatureAtOptions::default();
+    let _ = ctx;
+    // SAFETY: fields are read only within the struct's `size`, as the header's contract requires.
+    unsafe {
+        let size = raw::options_size(options);
+        if let Some(budget) = raw::field::<_, *const crate::CallBudget>(options, size, offset_of!(verin_temperature_at_options, budget)) {
+            chosen.budget = crate::CallBudget::read(budget)?;
+        }
+    }
+    Ok(chosen)
 }
 
 /// Constructs an absolute temperature in kelvin.
@@ -400,6 +460,7 @@ pub unsafe extern "C" fn verin_temperature_at(
 pub struct verin_temperature_difference_options {
     /// The struct's size, set by the init function.
     pub size: usize,
+    pub budget: *const crate::CallBudget,
 }
 
 /// Fills `options` with the declared defaults.
@@ -411,6 +472,7 @@ pub struct verin_temperature_difference_options {
 pub unsafe extern "C" fn verin_temperature_difference_options_init(options: *mut verin_temperature_difference_options) {
     let defaults = verin_temperature_difference_options {
         size: size_of::<verin_temperature_difference_options>(),
+        budget: std::ptr::null(),
     };
     // SAFETY: `options` is null or writable, as the header's contract requires.
     unsafe { raw::clear(options, defaults) }
@@ -422,8 +484,16 @@ pub unsafe extern "C" fn verin_temperature_difference_options_init(options: *mut
 ///
 /// `options` is null or an initialized `verin_temperature_difference_options` of at least its `size` bytes.
 unsafe fn temperature_difference_options(ctx: &Ctx<'_>, options: *const verin_temperature_difference_options) -> Result<TemperatureDifferenceOptions, Error> {
-    let _ = (ctx, options);
-    Ok(TemperatureDifferenceOptions::default())
+    let mut chosen = TemperatureDifferenceOptions::default();
+    let _ = ctx;
+    // SAFETY: fields are read only within the struct's `size`, as the header's contract requires.
+    unsafe {
+        let size = raw::options_size(options);
+        if let Some(budget) = raw::field::<_, *const crate::CallBudget>(options, size, offset_of!(verin_temperature_difference_options, budget)) {
+            chosen.budget = crate::CallBudget::read(budget)?;
+        }
+    }
+    Ok(chosen)
 }
 
 /// Constructs a temperature difference in kelvin.

@@ -359,6 +359,7 @@ fn primitive_basis_and_positive_membership() {
                 GroebnerBasisOptions {
                     order: GroebnerBasisOrder::GradedLexicographic,
                     modulus: None,
+                    ..Default::default()
                 },
             )
         })?;

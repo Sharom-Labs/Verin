@@ -5,6 +5,8 @@ from __future__ import annotations
 
 from typing import TYPE_CHECKING
 
+from datetime import timedelta
+
 from verin import _verin
 
 if TYPE_CHECKING:
@@ -16,29 +18,53 @@ class ElementaryFunctionsMethods:
 
     __slots__ = ()
 
-    def magnitude(self) -> Expression:
-        """Returns the magnitude |z| of this expression (Python's `abs(z)` calls it)."""
-        return _verin.call("magnitude", self)
+    def magnitude(self, *, budget: timedelta | dict[str, int | timedelta] | None = None) -> Expression:
+        """Returns the magnitude |z| of this expression (Python's `abs(z)` calls it).
 
-    def conjugate(self) -> Expression:
-        """Returns the complex conjugate of this expression."""
-        return _verin.call("conjugate", self)
+        Args:
+            budget: Time and/or process memory caps for this call.
+        """
+        return _verin.call("magnitude", self, budget=budget)
 
-    def real_part(self) -> Expression:
-        """Returns the real part of this expression."""
-        return _verin.call("real_part", self)
+    def conjugate(self, *, budget: timedelta | dict[str, int | timedelta] | None = None) -> Expression:
+        """Returns the complex conjugate of this expression.
 
-    def imaginary_part(self) -> Expression:
-        """Returns the imaginary part of this expression, a real value."""
-        return _verin.call("imaginary_part", self)
+        Args:
+            budget: Time and/or process memory caps for this call.
+        """
+        return _verin.call("conjugate", self, budget=budget)
 
-    def sign(self) -> Expression:
-        """Returns the sign z/|z| of this expression, and 0 at zero."""
-        return _verin.call("sign", self)
+    def real_part(self, *, budget: timedelta | dict[str, int | timedelta] | None = None) -> Expression:
+        """Returns the real part of this expression.
 
-    def phase(self) -> Expression:
-        """Returns the phase (principal argument, in (-π, π]) of this expression, undefined at zero."""
-        return _verin.call("phase", self)
+        Args:
+            budget: Time and/or process memory caps for this call.
+        """
+        return _verin.call("real_part", self, budget=budget)
+
+    def imaginary_part(self, *, budget: timedelta | dict[str, int | timedelta] | None = None) -> Expression:
+        """Returns the imaginary part of this expression, a real value.
+
+        Args:
+            budget: Time and/or process memory caps for this call.
+        """
+        return _verin.call("imaginary_part", self, budget=budget)
+
+    def sign(self, *, budget: timedelta | dict[str, int | timedelta] | None = None) -> Expression:
+        """Returns the sign z/|z| of this expression, and 0 at zero.
+
+        Args:
+            budget: Time and/or process memory caps for this call.
+        """
+        return _verin.call("sign", self, budget=budget)
+
+    def phase(self, *, budget: timedelta | dict[str, int | timedelta] | None = None) -> Expression:
+        """Returns the phase (principal argument, in (-π, π]) of this expression, undefined at zero.
+
+        Args:
+            budget: Time and/or process memory caps for this call.
+        """
+        return _verin.call("phase", self, budget=budget)
 
 
 EXPRESSION_METHODS = (ElementaryFunctionsMethods,)

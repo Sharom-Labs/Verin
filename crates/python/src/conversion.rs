@@ -377,14 +377,9 @@ const CONVERTERS: &[(&str, Converter)] = &[
 /// trip. The engine validates the range and applies the stop rule.
 pub(crate) fn budget(object: &Bound<'_, PyAny>) -> PyResult<Argument> {
     fn duration(object: &Bound<'_, PyAny>) -> PyResult<Value> {
-        let delta = object
-            .cast::<PyDelta>()
-            .map_err(|_| PyTypeError::new_err("the time budget must be a datetime.timedelta"))?;
-        let seconds = i128::from(delta.get_days()) * 86_400 + i128::from(delta.get_seconds());
-        let nanos = seconds * 1_000_000_000 + i128::from(delta.get_microseconds()) * 1_000;
         Ok(Value::List(vec![
             Value::Text("duration_nanoseconds".to_owned()),
-            Value::Integer(Integer::from_i128(nanos)),
+            Value::Integer(duration_nanos(object)?),
         ]))
     }
     let value = if object.is_none() {
@@ -456,6 +451,54 @@ pub(crate) fn custom_methods(object: &Bound<'_, PyAny>) -> PyResult<Argument> {
     Ok(Argument::List(pairs))
 }
 
+fn duration_nanos(object: &Bound<'_, PyAny>) -> PyResult<Integer> {
+    let delta = object
+        .cast::<PyDelta>()
+        .map_err(|_| PyTypeError::new_err("the time budget must be a datetime.timedelta"))?;
+    let seconds = i128::from(delta.get_days()) * 86_400 + i128::from(delta.get_seconds());
+    Ok(Integer::from_i128(
+        seconds * 1_000_000_000 + i128::from(delta.get_microseconds()) * 1_000,
+    ))
+}
+
+pub(crate) fn call_budget(object: Option<&Bound<'_, PyAny>>) -> PyResult<verin::CallBudget> {
+    fn limit(key: &str, value: Integer) -> Value {
+        Value::List(vec![Value::Text(key.to_owned()), Value::Integer(value)])
+    }
+    let Some(object) = object.filter(|object| !object.is_none()) else {
+        return Ok(verin::CallBudget::default());
+    };
+    let values = if let Ok(mapping) = object.cast::<PyDict>() {
+        let mut limits = Vec::with_capacity(mapping.len());
+        for (key, value) in mapping.iter() {
+            let key = key.cast::<PyString>()?.to_str()?;
+            let value = match key {
+                "time" => duration_nanos(&value)?,
+                "memory" => python_integer(&value)?.ok_or_else(|| {
+                    PyTypeError::new_err("the memory budget must be an integer in bytes")
+                })?,
+                _ => {
+                    return Err(crate::errors::to_python(
+                        object.py(),
+                        Error::new(
+                            verin::ErrorKind::InvalidArgument {
+                                parameter: "budget".into(),
+                            },
+                            "budget keys are time and memory",
+                        ),
+                    ));
+                }
+            };
+            limits.push(limit(key, value));
+        }
+        limits
+    } else {
+        vec![limit("time", duration_nanos(object)?)]
+    };
+    verin::CallBudget::from_value(&Value::List(values))
+        .map_err(|error| crate::errors::to_python(object.py(), error))
+}
+
 pub(crate) fn argument(object: &Bound<'_, PyAny>) -> PyResult<Argument> {
     for (_, converter) in CONVERTERS {
         if let Some(argument) = converter(object)? {
@@ -483,6 +526,7 @@ impl Output {
     pub(crate) fn of(ctx: &Ctx<'_>, value: Value) -> Result<Output, Error> {
         Ok(match value {
             Value::Expr(e) => Output::Expression(Described::of(ctx, e)?),
+            Value::Truth(Truth::UnknownWith(e)) => Output::Expression(Described::undecided(e)),
             Value::List(items) => Output::List(
                 items
                     .into_iter()
@@ -514,17 +558,12 @@ impl Output {
 }
 
 /// A result that is not an expression.
-// Temporary until the kernel's diagnostic truth variant is available.
-#[allow(unreachable_patterns)]
 fn plain(py: Python<'_>, value: Value) -> PyResult<Py<PyAny>> {
     match value {
         Value::Bool(b) => b.into_py_any(py),
         Value::Truth(Truth::True) => true.into_py_any(py),
         Value::Truth(Truth::False) => false.into_py_any(py),
         Value::Truth(Truth::Unknown) => Ok(py.None()),
-        Value::Truth(_) => Err(PyNotImplementedError::new_err(
-            "this truth carries an unsupported diagnostic",
-        )),
         Value::Integer(value) => match value.to_i64() {
             Some(small) => small.into_py_any(py),
             None => py
@@ -540,8 +579,10 @@ fn plain(py: Python<'_>, value: Value) -> PyResult<Py<PyAny>> {
         Value::CostFunction(_) => Err(PyNotImplementedError::new_err(
             "an in-process callback cannot be returned to Python",
         )),
-        Value::Expr(_) | Value::List(_) => Err(PyNotImplementedError::new_err(
-            "an expression result was not classified; a bug in the binding",
-        )),
+        Value::Expr(_) | Value::List(_) | Value::Truth(Truth::UnknownWith(_)) => {
+            Err(PyNotImplementedError::new_err(
+                "an expression result was not classified; a bug in the binding",
+            ))
+        }
     }
 }

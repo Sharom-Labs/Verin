@@ -131,7 +131,8 @@ fn workspace_timeout_is_not_swallowed_as_an_operation_budget() {
     let limit = Duration::from_secs(1);
     // The callback advances the clock while a candidate is being scored.
     // The same work expires only the operation in the first run, and both
-    // clocks in the second. The workspace error wins in that case.
+    // clocks in the second. The workspace interruption must still be visible
+    // to the caller, as an incomplete operation rather than a report.
     for time_limit in [None, Some(limit)] {
         let clock = Clock::Fake(Default::default());
         let Clock::Fake(fake) = &clock else {
@@ -172,7 +173,14 @@ fn workspace_timeout_is_not_swallowed_as_an_operation_budget() {
         if time_limit.is_none() {
             result.unwrap();
         } else {
-            assert!(result.unwrap_err().kind.interruption().is_some());
+            let error = result.unwrap_err();
+            let ErrorKind::Incomplete { parts, .. } = error.kind else {
+                panic!("expected an incomplete report: {error:?}");
+            };
+            let [part] = parts.as_slice() else {
+                panic!("expected one interrupted operation: {parts:?}");
+            };
+            assert_eq!(part.reason, "time_limit");
         }
     }
     drop(workspace);

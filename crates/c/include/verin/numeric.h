@@ -19,6 +19,7 @@ extern "C" {
  */
 typedef struct verin_exact_options {
     size_t size; /* sizeof(verin_exact_options), set by verin_exact_options_init */
+    const verin_call_budget* budget; /* NULL inherits the scope limits. */
 } verin_exact_options;
 void verin_exact_options_init(verin_exact_options* options);
 verin_status verin_exact(verin_context* ctx, const char* value, size_t value_length, const verin_exact_options* options, verin_expression* result);
@@ -39,6 +40,7 @@ typedef struct verin_float_options {
     const verin_value* digits; /* Significant decimal digits; give digits or bits, not both. Default: absent. NULL when absent. */
     const verin_value* bits; /* Significant binary bits; defaults to the precision in settings. Default: absent. NULL when absent. */
     verin_float_read_as read_as; /* Required for text or a host float. Choose its decimal reading or its stored binary value. Default: absent. */
+    const verin_call_budget* budget; /* NULL inherits the scope limits. */
 } verin_float_options;
 void verin_float_options_init(verin_float_options* options);
 verin_status verin_float(verin_context* ctx, const verin_value* value, const verin_float_options* options, verin_expression* result);
@@ -54,6 +56,7 @@ typedef struct verin_numeric_options {
     size_t size; /* sizeof(verin_numeric_options), set by verin_numeric_options_init */
     const verin_value* digits; /* Significant decimal digits; give digits or bits, not both. Default: absent. NULL when absent. */
     const verin_value* bits; /* Significant binary bits; defaults to the precision in settings. Default: absent. NULL when absent. */
+    const verin_call_budget* budget; /* NULL inherits the scope limits. */
 } verin_numeric_options;
 void verin_numeric_options_init(verin_numeric_options* options);
 verin_status verin_numeric(verin_context* ctx, verin_expression expression, const verin_numeric_options* options, verin_expression* result);
@@ -67,6 +70,7 @@ verin_status verin_numeric(verin_context* ctx, verin_expression expression, cons
  */
 typedef struct verin_enclosure_options {
     size_t size; /* sizeof(verin_enclosure_options), set by verin_enclosure_options_init */
+    const verin_call_budget* budget; /* NULL inherits the scope limits. */
 } verin_enclosure_options;
 void verin_enclosure_options_init(verin_enclosure_options* options);
 verin_status verin_enclosure(verin_context* ctx, verin_expression approximation, const verin_enclosure_options* options, verin_expression* result);
@@ -81,6 +85,7 @@ verin_status verin_enclosure(verin_context* ctx, verin_expression approximation,
  */
 typedef struct verin_complex_interval_options {
     size_t size; /* sizeof(verin_complex_interval_options), set by verin_complex_interval_options_init */
+    const verin_call_budget* budget; /* NULL inherits the scope limits. */
 } verin_complex_interval_options;
 void verin_complex_interval_options_init(verin_complex_interval_options* options);
 verin_status verin_complex_interval(verin_context* ctx, verin_expression real, verin_expression imaginary, const verin_complex_interval_options* options, verin_expression* result);
@@ -94,6 +99,7 @@ verin_status verin_complex_interval(verin_context* ctx, verin_expression real, v
  */
 typedef struct verin_complex_interval_real_options {
     size_t size; /* sizeof(verin_complex_interval_real_options), set by verin_complex_interval_real_options_init */
+    const verin_call_budget* budget; /* NULL inherits the scope limits. */
 } verin_complex_interval_real_options;
 void verin_complex_interval_real_options_init(verin_complex_interval_real_options* options);
 verin_status verin_complex_interval_real(verin_context* ctx, verin_expression rectangle, const verin_complex_interval_real_options* options, verin_expression* result);
@@ -107,6 +113,7 @@ verin_status verin_complex_interval_real(verin_context* ctx, verin_expression re
  */
 typedef struct verin_complex_interval_imaginary_options {
     size_t size; /* sizeof(verin_complex_interval_imaginary_options), set by verin_complex_interval_imaginary_options_init */
+    const verin_call_budget* budget; /* NULL inherits the scope limits. */
 } verin_complex_interval_imaginary_options;
 void verin_complex_interval_imaginary_options_init(verin_complex_interval_imaginary_options* options);
 verin_status verin_complex_interval_imaginary(verin_context* ctx, verin_expression rectangle, const verin_complex_interval_imaginary_options* options, verin_expression* result);

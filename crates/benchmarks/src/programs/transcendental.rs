@@ -18,7 +18,16 @@ fn run(
         .collect::<Result<Vec<_>, _>>()?;
     let solutions = session.measure(|| {
         fs.iter()
-            .map(|&f| ctx.force(ctx.integrate(f, x, IntegrateOptions { method })?))
+            .map(|&f| {
+                ctx.force(ctx.integrate(
+                    f,
+                    x,
+                    IntegrateOptions {
+                        method,
+                        ..Default::default()
+                    },
+                )?)
+            })
             .collect::<Result<Vec<_>, Error>>()
     })?;
     let check = ctx.registry().checkers(ctx.operation("integrate").unwrap())[0];

@@ -15,22 +15,24 @@ use crate::{engine, workspaces};
 /// current workspace if there is none). A Python `int` becomes what its
 /// declared parameter expects: an Integer expression, or an exact integer
 /// for an `Integer` parameter.
-#[pyfunction(signature = (name, *arguments))]
+#[pyfunction(signature = (name, *arguments, budget=None))]
 pub(crate) fn call(
     py: Python<'_>,
     name: &str,
     arguments: &Bound<'_, PyTuple>,
+    budget: Option<&Bound<'_, PyAny>>,
 ) -> PyResult<Py<PyAny>> {
-    invoke(py, name, arguments, false)
+    invoke(py, name, arguments, false, conversion::call_budget(budget)?)
 }
 
-#[pyfunction(signature=(name,*arguments))]
+#[pyfunction(signature = (name, *arguments, budget=None))]
 pub(crate) fn _defer(
     py: Python<'_>,
     name: &str,
     arguments: &Bound<'_, PyTuple>,
+    budget: Option<&Bound<'_, PyAny>>,
 ) -> PyResult<Py<PyAny>> {
-    invoke(py, name, arguments, true)
+    invoke(py, name, arguments, true, conversion::call_budget(budget)?)
 }
 
 fn invoke(
@@ -38,6 +40,7 @@ fn invoke(
     name: &str,
     arguments: &Bound<'_, PyTuple>,
     defer: bool,
+    budget: verin::CallBudget,
 ) -> PyResult<Py<PyAny>> {
     let declared =
         verin::operation_signature(name).map_or(&[][..], |signature| signature.parameters);
@@ -107,9 +110,22 @@ fn invoke(
             .collect::<Result<Vec<_>, _>>()?;
         let value = match (operation, unknown) {
             (Some(operation), _) if defer => {
-                verin::Value::Expr(verin::deferred_call(ctx, operation, values)?)
+                verin::Value::Expr(verin::defer_operation(ctx, operation, values, budget)?)
             }
-            (Some(operation), _) => ctx.call_observing(operation, values)?,
+            (Some(operation), _) => {
+                match verin::run_observing_operation(ctx, operation, &values, budget)? {
+                    verin::CallOutcome::Value(value) => value,
+                    verin::CallOutcome::Incomplete(part)
+                        if verin::operation_signature(ctx.registry().operation_name(operation))
+                            .is_some_and(|signature| {
+                                signature.result == verin::CallResultKind::Truth
+                            }) =>
+                    {
+                        verin::Value::Truth(verin::Truth::UnknownWith(part))
+                    }
+                    verin::CallOutcome::Incomplete(part) => verin::Value::Expr(part),
+                }
+            }
             // Raises with "did you mean" suggestions.
             (None, name) => ctx.call_named(&name.unwrap_or_default(), &values)?,
         };

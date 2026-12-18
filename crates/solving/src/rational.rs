@@ -52,7 +52,7 @@ pub(crate) fn solve(
                     match nonzero_at(solver, &denominators, unknowns, member)? {
                         Truth::True => kept.push(member),
                         Truth::False => {}
-                        _ => undecided = true,
+                        Truth::Unknown | Truth::UnknownWith(_) => undecided = true,
                     }
                 }
                 if undecided {
@@ -98,7 +98,7 @@ fn nonzero_at(
         match build::decide(ctx, build::not_equal(ctx, at, zero)?)? {
             Truth::True => {}
             Truth::False => return Ok(Truth::False),
-            _ => result = Truth::Unknown,
+            Truth::Unknown | Truth::UnknownWith(_) => result = Truth::Unknown,
         }
     }
     Ok(result)

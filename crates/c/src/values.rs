@@ -27,7 +27,7 @@ pub fn truth_number(truth: Truth) -> i32 {
     match truth {
         Truth::False => 0,
         Truth::True => 1,
-        _ => 2,
+        Truth::Unknown | Truth::UnknownWith(_) => 2,
     }
 }
 
@@ -207,6 +207,12 @@ impl<A: FromValue, B: FromValue> FromValue for (A, B) {
             )),
             other => Err(mismatch(parameter, "a pair (a list of two items)", other)),
         }
+    }
+}
+
+impl IntoValue for verin::IncompletePart {
+    fn into_value(self) -> Value {
+        self.into_value()
     }
 }
 

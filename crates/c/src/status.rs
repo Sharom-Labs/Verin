@@ -14,10 +14,11 @@ pub type Status = i32;
 pub const OK: Status = 0;
 pub const MATHEMATICAL_ERROR: Status = 1;
 pub const NOT_FOUND: Status = 2;
-pub const LIMIT_REACHED: Status = 3;
+pub const CANCELLED: Status = 3;
 pub const EVIDENCE_ERROR: Status = 4;
 pub const USAGE_ERROR: Status = 5;
 pub const INTERNAL_ERROR: Status = 6;
+pub const INCOMPLETE: Status = 7;
 
 /// The name of a status, as in the error tree.
 pub fn status_name(status: Status) -> Option<&'static std::ffi::CStr> {
@@ -25,10 +26,11 @@ pub fn status_name(status: Status) -> Option<&'static std::ffi::CStr> {
         OK => c"Ok",
         MATHEMATICAL_ERROR => c"MathematicalError",
         NOT_FOUND => c"NotFound",
-        LIMIT_REACHED => c"LimitReached",
+        CANCELLED => c"Cancelled",
         EVIDENCE_ERROR => c"EvidenceError",
         USAGE_ERROR => c"UsageError",
         INTERNAL_ERROR => c"InternalError",
+        INCOMPLETE => c"Incomplete",
         _ => return None,
     })
 }
@@ -42,6 +44,12 @@ pub fn kind(kind: &ErrorKind) -> (i32, &'static std::ffi::CStr) {
         ErrorKind::SolutionNotFound => (201, c"SolutionNotFound"),
         ErrorKind::IntegralNotFound => (202, c"IntegralNotFound"),
         ErrorKind::RewriteNotFound => (203, c"RewriteNotFound"),
+        ErrorKind::Interrupted { interrupt, .. } => match interrupt.kind {
+            InterruptKind::TimeLimit { .. }
+            | InterruptKind::MemoryLimit { .. }
+            | InterruptKind::EngineMemoryLimit { .. } => (600, c"InternalError"),
+            InterruptKind::Cancelled => (303, c"Cancelled"),
+        },
         ErrorKind::PrecisionNotReached => (401, c"PrecisionNotReached"),
         ErrorKind::InsufficientEvidence => (402, c"InsufficientEvidence"),
         ErrorKind::NameConflict { .. } => (501, c"NameConflict"),
@@ -56,17 +64,7 @@ pub fn kind(kind: &ErrorKind) -> (i32, &'static std::ffi::CStr) {
         ErrorKind::UnknownName { .. } => (507, c"UnknownName"),
         ErrorKind::ClaimRefuted { .. } => (601, c"ClaimRefuted"),
         ErrorKind::Internal => (600, c"InternalError"),
-        other => match other
-            .interruption()
-            .expect("error kind must have a binding translation")
-            .kind
-        {
-            InterruptKind::TimeLimit { .. } => (301, c"TimeLimitReached"),
-            InterruptKind::MemoryLimit { .. } | InterruptKind::EngineMemoryLimit { .. } => {
-                (302, c"MemoryLimitReached")
-            }
-            InterruptKind::Cancelled => (303, c"Cancelled"),
-        },
+        ErrorKind::Incomplete { .. } => (701, c"Incomplete"),
     }
 }
 

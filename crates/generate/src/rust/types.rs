@@ -40,7 +40,7 @@ pub(super) fn kernel_names(kind: Type, names: &mut BTreeSet<&'static str>) {
             kernel_names(*from, names);
             kernel_names(*to, names);
         }
-        Type::Report => {}
+        Type::Report | Type::IncompletePart => {}
         Type::RewriteMethod
         | Type::Cost
         | Type::Budget
@@ -129,6 +129,7 @@ pub(super) fn plain_type(kind: Type) -> &'static str {
         Type::DecimalLiteral => "String",
         Type::Certificate => "Certificate",
         Type::Report => "Report",
+        Type::IncompletePart => "IncompletePart",
         Type::Nothing => "()",
         Type::RewriteMethod => unreachable!("rewrite method results are rejected by validation"),
         Type::Cost => unreachable!("cost results are rejected by validation"),

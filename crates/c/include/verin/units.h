@@ -19,6 +19,7 @@ extern "C" {
  */
 typedef struct verin_unit_options {
     size_t size; /* sizeof(verin_unit_options), set by verin_unit_options_init */
+    const verin_call_budget* budget; /* NULL inherits the scope limits. */
 } verin_unit_options;
 void verin_unit_options_init(verin_unit_options* options);
 verin_status verin_unit(verin_context* ctx, const char* name, size_t name_length, const verin_unit_options* options, verin_expression* result);
@@ -32,6 +33,7 @@ verin_status verin_unit(verin_context* ctx, const char* name, size_t name_length
  */
 typedef struct verin_quantity_kind_options {
     size_t size; /* sizeof(verin_quantity_kind_options), set by verin_quantity_kind_options_init */
+    const verin_call_budget* budget; /* NULL inherits the scope limits. */
 } verin_quantity_kind_options;
 void verin_quantity_kind_options_init(verin_quantity_kind_options* options);
 verin_status verin_quantity_kind(verin_context* ctx, const char* name, size_t name_length, const verin_quantity_kind_options* options, verin_expression* result);
@@ -44,6 +46,7 @@ verin_status verin_quantity_kind(verin_context* ctx, const char* name, size_t na
  */
 typedef struct verin_unit_catalogue_options {
     size_t size; /* sizeof(verin_unit_catalogue_options), set by verin_unit_catalogue_options_init */
+    const verin_call_budget* budget; /* NULL inherits the scope limits. */
 } verin_unit_catalogue_options;
 void verin_unit_catalogue_options_init(verin_unit_catalogue_options* options);
 verin_status verin_unit_catalogue(verin_context* ctx, const verin_unit_catalogue_options* options, verin_value** result);
@@ -58,6 +61,7 @@ verin_status verin_unit_catalogue(verin_context* ctx, const verin_unit_catalogue
  */
 typedef struct verin_convert_units_options {
     size_t size; /* sizeof(verin_convert_units_options), set by verin_convert_units_options_init */
+    const verin_call_budget* budget; /* NULL inherits the scope limits. */
 } verin_convert_units_options;
 void verin_convert_units_options_init(verin_convert_units_options* options);
 verin_status verin_convert_units(verin_context* ctx, verin_expression expression, const verin_value* target, const verin_convert_units_options* options, verin_expression* result);
@@ -72,6 +76,7 @@ verin_status verin_convert_units(verin_context* ctx, verin_expression expression
  */
 typedef struct verin_as_kind_options {
     size_t size; /* sizeof(verin_as_kind_options), set by verin_as_kind_options_init */
+    const verin_call_budget* budget; /* NULL inherits the scope limits. */
 } verin_as_kind_options;
 void verin_as_kind_options_init(verin_as_kind_options* options);
 verin_status verin_as_kind(verin_context* ctx, verin_expression expression, verin_expression kind, const verin_as_kind_options* options, verin_expression* result);
@@ -86,6 +91,7 @@ verin_status verin_as_kind(verin_context* ctx, verin_expression expression, veri
  */
 typedef struct verin_temperature_at_options {
     size_t size; /* sizeof(verin_temperature_at_options), set by verin_temperature_at_options_init */
+    const verin_call_budget* budget; /* NULL inherits the scope limits. */
 } verin_temperature_at_options;
 void verin_temperature_at_options_init(verin_temperature_at_options* options);
 verin_status verin_temperature_at(verin_context* ctx, verin_expression scale, verin_expression value, const verin_temperature_at_options* options, verin_expression* result);
@@ -100,6 +106,7 @@ verin_status verin_temperature_at(verin_context* ctx, verin_expression scale, ve
  */
 typedef struct verin_temperature_difference_options {
     size_t size; /* sizeof(verin_temperature_difference_options), set by verin_temperature_difference_options_init */
+    const verin_call_budget* budget; /* NULL inherits the scope limits. */
 } verin_temperature_difference_options;
 void verin_temperature_difference_options_init(verin_temperature_difference_options* options);
 verin_status verin_temperature_difference(verin_context* ctx, verin_expression scale, verin_expression value, const verin_temperature_difference_options* options, verin_expression* result);

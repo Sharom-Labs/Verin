@@ -28,7 +28,7 @@ fn guaranteed_square_root_enclosures_hold_at_each_precision() {
                 root,
                 NumericOptions {
                     bits: Some(Integer::from_i64(bits)),
-                    digits: None,
+                    ..NumericOptions::default()
                 },
             )?;
             let interval = ctx.enclosure(value, EnclosureOptions::default())?;

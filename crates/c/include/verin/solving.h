@@ -36,6 +36,7 @@ typedef struct verin_solve_options {
     const verin_value* modulus; /* Seek residue classes for a congruence, not ordinary roots. Default: absent. NULL when absent. */
     verin_expression for_all; /* Match coefficients for an identity in this symbol, not a parameter case split. Default: absent. VERIN_NO_EXPRESSION when absent. */
     const verin_value* method_exclude; /* Methods to remove after selection. Exclusion wins. Default: absent. NULL when absent. */
+    const verin_call_budget* budget; /* NULL inherits the scope limits. */
 } verin_solve_options;
 void verin_solve_options_init(verin_solve_options* options);
 verin_status verin_solve(verin_context* ctx, verin_expression expression, const verin_value* unknowns, const verin_solve_options* options, verin_expression* result);
@@ -50,6 +51,7 @@ verin_status verin_solve_lazy(verin_context* ctx, verin_expression expression, c
  */
 typedef struct verin_explicit_options {
     size_t size; /* sizeof(verin_explicit_options), set by verin_explicit_options_init */
+    const verin_call_budget* budget; /* NULL inherits the scope limits. */
 } verin_explicit_options;
 void verin_explicit_options_init(verin_explicit_options* options);
 verin_status verin_explicit(verin_context* ctx, verin_expression expression, const verin_explicit_options* options, verin_expression* result);
@@ -64,6 +66,7 @@ verin_status verin_explicit(verin_context* ctx, verin_expression expression, con
  */
 typedef struct verin_when_options {
     size_t size; /* sizeof(verin_when_options), set by verin_when_options_init */
+    const verin_call_budget* budget; /* NULL inherits the scope limits. */
 } verin_when_options;
 void verin_when_options_init(verin_when_options* options);
 verin_status verin_when(verin_context* ctx, verin_expression expression, verin_expression condition, const verin_when_options* options, verin_expression* result);
@@ -77,6 +80,7 @@ verin_status verin_when(verin_context* ctx, verin_expression expression, verin_e
  */
 typedef struct verin_solution_cases_options {
     size_t size; /* sizeof(verin_solution_cases_options), set by verin_solution_cases_options_init */
+    const verin_call_budget* budget; /* NULL inherits the scope limits. */
 } verin_solution_cases_options;
 void verin_solution_cases_options_init(verin_solution_cases_options* options);
 verin_status verin_solution_cases(verin_context* ctx, verin_expression expression, const verin_solution_cases_options* options, verin_value** result);
@@ -90,6 +94,7 @@ verin_status verin_solution_cases(verin_context* ctx, verin_expression expressio
  */
 typedef struct verin_solution_values_options {
     size_t size; /* sizeof(verin_solution_values_options), set by verin_solution_values_options_init */
+    const verin_call_budget* budget; /* NULL inherits the scope limits. */
 } verin_solution_values_options;
 void verin_solution_values_options_init(verin_solution_values_options* options);
 verin_status verin_solution_values(verin_context* ctx, verin_expression expression, const verin_solution_values_options* options, verin_value** result);
@@ -103,6 +108,7 @@ verin_status verin_solution_values(verin_context* ctx, verin_expression expressi
  */
 typedef struct verin_solution_unknowns_options {
     size_t size; /* sizeof(verin_solution_unknowns_options), set by verin_solution_unknowns_options_init */
+    const verin_call_budget* budget; /* NULL inherits the scope limits. */
 } verin_solution_unknowns_options;
 void verin_solution_unknowns_options_init(verin_solution_unknowns_options* options);
 verin_status verin_solution_unknowns(verin_context* ctx, verin_expression expression, const verin_solution_unknowns_options* options, verin_value** result);
@@ -116,6 +122,7 @@ verin_status verin_solution_unknowns(verin_context* ctx, verin_expression expres
  */
 typedef struct verin_solution_set_options {
     size_t size; /* sizeof(verin_solution_set_options), set by verin_solution_set_options_init */
+    const verin_call_budget* budget; /* NULL inherits the scope limits. */
 } verin_solution_set_options;
 void verin_solution_set_options_init(verin_solution_set_options* options);
 verin_status verin_solution_set(verin_context* ctx, verin_expression expression, const verin_solution_set_options* options, verin_expression* result);
@@ -129,6 +136,7 @@ verin_status verin_solution_set(verin_context* ctx, verin_expression expression,
  */
 typedef struct verin_solution_is_finite_options {
     size_t size; /* sizeof(verin_solution_is_finite_options), set by verin_solution_is_finite_options_init */
+    const verin_call_budget* budget; /* NULL inherits the scope limits. */
 } verin_solution_is_finite_options;
 void verin_solution_is_finite_options_init(verin_solution_is_finite_options* options);
 verin_status verin_solution_is_finite(verin_context* ctx, verin_expression expression, const verin_solution_is_finite_options* options, verin_truth* result);
@@ -142,6 +150,7 @@ verin_status verin_solution_is_finite(verin_context* ctx, verin_expression expre
  */
 typedef struct verin_solution_free_unknowns_options {
     size_t size; /* sizeof(verin_solution_free_unknowns_options), set by verin_solution_free_unknowns_options_init */
+    const verin_call_budget* budget; /* NULL inherits the scope limits. */
 } verin_solution_free_unknowns_options;
 void verin_solution_free_unknowns_options_init(verin_solution_free_unknowns_options* options);
 verin_status verin_solution_free_unknowns(verin_context* ctx, verin_expression expression, const verin_solution_free_unknowns_options* options, verin_value** result);
@@ -155,6 +164,7 @@ verin_status verin_solution_free_unknowns(verin_context* ctx, verin_expression e
  */
 typedef struct verin_solution_introduced_symbols_options {
     size_t size; /* sizeof(verin_solution_introduced_symbols_options), set by verin_solution_introduced_symbols_options_init */
+    const verin_call_budget* budget; /* NULL inherits the scope limits. */
 } verin_solution_introduced_symbols_options;
 void verin_solution_introduced_symbols_options_init(verin_solution_introduced_symbols_options* options);
 verin_status verin_solution_introduced_symbols(verin_context* ctx, verin_expression expression, const verin_solution_introduced_symbols_options* options, verin_value** result);
@@ -168,6 +178,7 @@ verin_status verin_solution_introduced_symbols(verin_context* ctx, verin_express
  */
 typedef struct verin_solution_general_options {
     size_t size; /* sizeof(verin_solution_general_options), set by verin_solution_general_options_init */
+    const verin_call_budget* budget; /* NULL inherits the scope limits. */
 } verin_solution_general_options;
 void verin_solution_general_options_init(verin_solution_general_options* options);
 verin_status verin_solution_general(verin_context* ctx, verin_expression expression, const verin_solution_general_options* options, verin_value** result);
@@ -181,6 +192,7 @@ verin_status verin_solution_general(verin_context* ctx, verin_expression express
  */
 typedef struct verin_solution_definedness_options {
     size_t size; /* sizeof(verin_solution_definedness_options), set by verin_solution_definedness_options_init */
+    const verin_call_budget* budget; /* NULL inherits the scope limits. */
 } verin_solution_definedness_options;
 void verin_solution_definedness_options_init(verin_solution_definedness_options* options);
 verin_status verin_solution_definedness(verin_context* ctx, verin_expression expression, const verin_solution_definedness_options* options, verin_expression* result);

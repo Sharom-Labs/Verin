@@ -5,6 +5,8 @@ from __future__ import annotations
 
 from typing import Iterable, Literal, TYPE_CHECKING
 
+from datetime import timedelta
+
 from verin import _verin
 from verin._predicates import _WithLazy
 
@@ -18,7 +20,7 @@ class SolvingMethods:
     __slots__ = ()
 
     @_WithLazy
-    def solve(self, *unknowns: Expression, method: Literal["auto", "gauss", "groebner", "polynomial", "inverse", "lu", "resultant", "separable"] = "auto", domain: Expression | dict[Expression, Expression] | None = None, given: dict[Expression, Expression] | None = None, over: dict[Expression, Expression] | None = None, modulus: int | None = None, for_all: Expression | None = None, method_exclude: str | Iterable[str] = ()) -> Solution:
+    def solve(self, *unknowns: Expression, method: Literal["auto", "gauss", "groebner", "polynomial", "inverse", "lu", "resultant", "separable"] = "auto", domain: Expression | dict[Expression, Expression] | None = None, given: dict[Expression, Expression] | None = None, over: dict[Expression, Expression] | None = None, modulus: int | None = None, for_all: Expression | None = None, method_exclude: str | Iterable[str] = (), budget: timedelta | dict[str, int | timedelta] | None = None) -> Solution | Expression:
         """Returns every solution of the equations for the unknowns: a Solution whose cases cover every parameter value, the part no method solves left as the unevaluated solve(...).
 
         Args:
@@ -30,11 +32,12 @@ class SolvingMethods:
             modulus: Seek residue classes for a congruence, not ordinary roots.
             for_all: Match coefficients for an identity in this symbol, not a parameter case split.
             method_exclude: Methods to remove after selection. Exclusion wins.
+            budget: Time and/or process memory caps for this call.
         """
-        return _verin.call("solve", self, list(unknowns), method, domain, given, over, modulus, for_all, ([method_exclude] if isinstance(method_exclude, str) else list(method_exclude)))
+        return _verin.call("solve", self, list(unknowns), method, domain, given, over, modulus, for_all, ([method_exclude] if isinstance(method_exclude, str) else list(method_exclude)), budget=budget)
 
     @solve._deferred
-    def solve(self, *unknowns: Expression, method: Literal["auto", "gauss", "groebner", "polynomial", "inverse", "lu", "resultant", "separable"] = "auto", domain: Expression | dict[Expression, Expression] | None = None, given: dict[Expression, Expression] | None = None, over: dict[Expression, Expression] | None = None, modulus: int | None = None, for_all: Expression | None = None, method_exclude: str | Iterable[str] = ()) -> LazyExpression[Solution]:
+    def solve(self, *unknowns: Expression, method: Literal["auto", "gauss", "groebner", "polynomial", "inverse", "lu", "resultant", "separable"] = "auto", domain: Expression | dict[Expression, Expression] | None = None, given: dict[Expression, Expression] | None = None, over: dict[Expression, Expression] | None = None, modulus: int | None = None, for_all: Expression | None = None, method_exclude: str | Iterable[str] = (), budget: timedelta | dict[str, int | timedelta] | None = None) -> LazyExpression[Solution | Expression]:
         """[deferred] Deferred: computed when observed.
         Returns every solution of the equations for the unknowns: a Solution whose cases cover every parameter value, the part no method solves left as the unevaluated solve(...).
 
@@ -47,56 +50,98 @@ class SolvingMethods:
             modulus: Seek residue classes for a congruence, not ordinary roots.
             for_all: Match coefficients for an identity in this symbol, not a parameter case split.
             method_exclude: Methods to remove after selection. Exclusion wins.
+            budget: Time and/or process memory caps for this call.
         """
-        return _verin._defer("solve", self, list(unknowns), method, domain, given, over, modulus, for_all, ([method_exclude] if isinstance(method_exclude, str) else list(method_exclude)))
+        return _verin._defer("solve", self, list(unknowns), method, domain, given, over, modulus, for_all, ([method_exclude] if isinstance(method_exclude, str) else list(method_exclude)), budget=budget)
 
-    def explicit(self) -> Solution:
-        """Returns the explicit solution, preserving cases, guards and any unevaluated regions."""
-        return _verin.call("explicit", self)
+    def explicit(self, *, budget: timedelta | dict[str, int | timedelta] | None = None) -> Solution | Expression:
+        """Returns the explicit solution, preserving cases, guards and any unevaluated regions.
 
-    def when(self, condition: Condition) -> Expression:
+        Args:
+            budget: Time and/or process memory caps for this call.
+        """
+        return _verin.call("explicit", self, budget=budget)
+
+    def when(self, condition: Condition, *, budget: timedelta | dict[str, int | timedelta] | None = None) -> Expression:
         """Returns the cases of this solution compatible with `condition`.
 
         Args:
             condition: A condition on the parameters, such as `a.not_equal_to(0)`.
+            budget: Time and/or process memory caps for this call.
         """
-        return _verin.call("when", self, condition)
+        return _verin.call("when", self, condition, budget=budget)
 
-    def solution_cases(self) -> list[list[Expression]]:
-        """Returns the cases: for each, its condition and the solution under it alone, `[[condition, solution], ...]`, covering every parameter value without overlap."""
-        return _verin.call("solution_cases", self)
+    def solution_cases(self, *, budget: timedelta | dict[str, int | timedelta] | None = None) -> list[list[Expression]] | Expression:
+        """Returns the cases: for each, its condition and the solution under it alone, `[[condition, solution], ...]`, covering every parameter value without overlap.
 
-    def solution_values(self) -> list[list[Expression]]:
-        """Returns the finite solutions in a fixed order, each the values of the unknowns in their order. Raises for an answer that is infinite, split into cases, or not found in full."""
-        return _verin.call("solution_values", self)
+        Args:
+            budget: Time and/or process memory caps for this call.
+        """
+        return _verin.call("solution_cases", self, budget=budget)
 
-    def solution_unknowns(self) -> list[Expression]:
-        """Returns the unknowns solved for, in order."""
-        return _verin.call("solution_unknowns", self)
+    def solution_values(self, *, budget: timedelta | dict[str, int | timedelta] | None = None) -> list[list[Expression]] | Expression:
+        """Returns the finite solutions in a fixed order, each the values of the unknowns in their order. Raises for an answer that is infinite, split into cases, or not found in full.
 
-    def solution_set(self) -> Expression:
-        """Returns the answer set: a set (`FiniteSet`, `ImageSet`, their `Union`, with the unevaluated `solve(...)` for what was not found), or a piecewise value of sets for cases."""
-        return _verin.call("solution_set", self)
+        Args:
+            budget: Time and/or process memory caps for this call.
+        """
+        return _verin.call("solution_values", self, budget=budget)
 
-    def solution_is_finite(self) -> Truth:
-        """Returns whether there are finitely many solutions in every case: unknown when part of the answer is not found."""
-        return _verin.call("solution_is_finite", self)
+    def solution_unknowns(self, *, budget: timedelta | dict[str, int | timedelta] | None = None) -> list[Expression] | Expression:
+        """Returns the unknowns solved for, in order.
 
-    def solution_free_unknowns(self) -> list[Expression]:
-        """Returns the unknowns left free in a family, such as `y` for `x + y = 1` solved for `x, y`."""
-        return _verin.call("solution_free_unknowns", self)
+        Args:
+            budget: Time and/or process memory caps for this call.
+        """
+        return _verin.call("solution_unknowns", self, budget=budget)
 
-    def solution_introduced_symbols(self) -> list[Expression]:
-        """Returns the symbols the solver introduced to range over a family, such as the integer `n` of `n·π` for `sin(x) = 0`."""
-        return _verin.call("solution_introduced_symbols", self)
+    def solution_set(self, *, budget: timedelta | dict[str, int | timedelta] | None = None) -> Expression:
+        """Returns the answer set: a set (`FiniteSet`, `ImageSet`, their `Union`, with the unevaluated `solve(...)` for what was not found), or a piecewise value of sets for cases.
 
-    def solution_general(self) -> list[list[Expression]]:
-        """Returns the one family of the answer as `[[unknown, value], ...]` for the solved unknowns (free unknowns have no value). Raises when several families are needed, the answer is split into cases, or it is not found in full."""
-        return _verin.call("solution_general", self)
+        Args:
+            budget: Time and/or process memory caps for this call.
+        """
+        return _verin.call("solution_set", self, budget=budget)
 
-    def solution_definedness(self) -> Condition:
-        """Returns where the equations are defined, as a condition on the parameters (`y ≠ 0` for `(x + 1)/y = 0`); `true` when they are defined everywhere."""
-        return _verin.call("solution_definedness", self)
+    def solution_is_finite(self, *, budget: timedelta | dict[str, int | timedelta] | None = None) -> Truth | Expression:
+        """Returns whether there are finitely many solutions in every case: unknown when part of the answer is not found.
+
+        Args:
+            budget: Time and/or process memory caps for this call.
+        """
+        return _verin.call("solution_is_finite", self, budget=budget)
+
+    def solution_free_unknowns(self, *, budget: timedelta | dict[str, int | timedelta] | None = None) -> list[Expression] | Expression:
+        """Returns the unknowns left free in a family, such as `y` for `x + y = 1` solved for `x, y`.
+
+        Args:
+            budget: Time and/or process memory caps for this call.
+        """
+        return _verin.call("solution_free_unknowns", self, budget=budget)
+
+    def solution_introduced_symbols(self, *, budget: timedelta | dict[str, int | timedelta] | None = None) -> list[Expression] | Expression:
+        """Returns the symbols the solver introduced to range over a family, such as the integer `n` of `n·π` for `sin(x) = 0`.
+
+        Args:
+            budget: Time and/or process memory caps for this call.
+        """
+        return _verin.call("solution_introduced_symbols", self, budget=budget)
+
+    def solution_general(self, *, budget: timedelta | dict[str, int | timedelta] | None = None) -> list[list[Expression]] | Expression:
+        """Returns the one family of the answer as `[[unknown, value], ...]` for the solved unknowns (free unknowns have no value). Raises when several families are needed, the answer is split into cases, or it is not found in full.
+
+        Args:
+            budget: Time and/or process memory caps for this call.
+        """
+        return _verin.call("solution_general", self, budget=budget)
+
+    def solution_definedness(self, *, budget: timedelta | dict[str, int | timedelta] | None = None) -> Condition | Expression:
+        """Returns where the equations are defined, as a condition on the parameters (`y ≠ 0` for `(x + 1)/y = 0`); `true` when they are defined everywhere.
+
+        Args:
+            budget: Time and/or process memory caps for this call.
+        """
+        return _verin.call("solution_definedness", self, budget=budget)
 
 
 EXPRESSION_METHODS = (SolvingMethods,)

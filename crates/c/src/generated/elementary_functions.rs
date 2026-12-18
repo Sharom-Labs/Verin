@@ -66,6 +66,7 @@ pub(crate) const OPERATIONS: &[OperationInfo] = &[
 pub struct verin_magnitude_options {
     /// The struct's size, set by the init function.
     pub size: usize,
+    pub budget: *const crate::CallBudget,
 }
 
 /// Fills `options` with the declared defaults.
@@ -77,6 +78,7 @@ pub struct verin_magnitude_options {
 pub unsafe extern "C" fn verin_magnitude_options_init(options: *mut verin_magnitude_options) {
     let defaults = verin_magnitude_options {
         size: size_of::<verin_magnitude_options>(),
+        budget: std::ptr::null(),
     };
     // SAFETY: `options` is null or writable, as the header's contract requires.
     unsafe { raw::clear(options, defaults) }
@@ -88,8 +90,16 @@ pub unsafe extern "C" fn verin_magnitude_options_init(options: *mut verin_magnit
 ///
 /// `options` is null or an initialized `verin_magnitude_options` of at least its `size` bytes.
 unsafe fn magnitude_options(ctx: &Ctx<'_>, options: *const verin_magnitude_options) -> Result<MagnitudeOptions, Error> {
-    let _ = (ctx, options);
-    Ok(MagnitudeOptions::default())
+    let mut chosen = MagnitudeOptions::default();
+    let _ = ctx;
+    // SAFETY: fields are read only within the struct's `size`, as the header's contract requires.
+    unsafe {
+        let size = raw::options_size(options);
+        if let Some(budget) = raw::field::<_, *const crate::CallBudget>(options, size, offset_of!(verin_magnitude_options, budget)) {
+            chosen.budget = crate::CallBudget::read(budget)?;
+        }
+    }
+    Ok(chosen)
 }
 
 /// Returns the magnitude |z| of this expression (Python's `abs(z)` calls it).
@@ -119,6 +129,7 @@ pub unsafe extern "C" fn verin_magnitude(
 pub struct verin_conjugate_options {
     /// The struct's size, set by the init function.
     pub size: usize,
+    pub budget: *const crate::CallBudget,
 }
 
 /// Fills `options` with the declared defaults.
@@ -130,6 +141,7 @@ pub struct verin_conjugate_options {
 pub unsafe extern "C" fn verin_conjugate_options_init(options: *mut verin_conjugate_options) {
     let defaults = verin_conjugate_options {
         size: size_of::<verin_conjugate_options>(),
+        budget: std::ptr::null(),
     };
     // SAFETY: `options` is null or writable, as the header's contract requires.
     unsafe { raw::clear(options, defaults) }
@@ -141,8 +153,16 @@ pub unsafe extern "C" fn verin_conjugate_options_init(options: *mut verin_conjug
 ///
 /// `options` is null or an initialized `verin_conjugate_options` of at least its `size` bytes.
 unsafe fn conjugate_options(ctx: &Ctx<'_>, options: *const verin_conjugate_options) -> Result<ConjugateOptions, Error> {
-    let _ = (ctx, options);
-    Ok(ConjugateOptions::default())
+    let mut chosen = ConjugateOptions::default();
+    let _ = ctx;
+    // SAFETY: fields are read only within the struct's `size`, as the header's contract requires.
+    unsafe {
+        let size = raw::options_size(options);
+        if let Some(budget) = raw::field::<_, *const crate::CallBudget>(options, size, offset_of!(verin_conjugate_options, budget)) {
+            chosen.budget = crate::CallBudget::read(budget)?;
+        }
+    }
+    Ok(chosen)
 }
 
 /// Returns the complex conjugate of this expression.
@@ -172,6 +192,7 @@ pub unsafe extern "C" fn verin_conjugate(
 pub struct verin_real_part_options {
     /// The struct's size, set by the init function.
     pub size: usize,
+    pub budget: *const crate::CallBudget,
 }
 
 /// Fills `options` with the declared defaults.
@@ -183,6 +204,7 @@ pub struct verin_real_part_options {
 pub unsafe extern "C" fn verin_real_part_options_init(options: *mut verin_real_part_options) {
     let defaults = verin_real_part_options {
         size: size_of::<verin_real_part_options>(),
+        budget: std::ptr::null(),
     };
     // SAFETY: `options` is null or writable, as the header's contract requires.
     unsafe { raw::clear(options, defaults) }
@@ -194,8 +216,16 @@ pub unsafe extern "C" fn verin_real_part_options_init(options: *mut verin_real_p
 ///
 /// `options` is null or an initialized `verin_real_part_options` of at least its `size` bytes.
 unsafe fn real_part_options(ctx: &Ctx<'_>, options: *const verin_real_part_options) -> Result<RealPartOptions, Error> {
-    let _ = (ctx, options);
-    Ok(RealPartOptions::default())
+    let mut chosen = RealPartOptions::default();
+    let _ = ctx;
+    // SAFETY: fields are read only within the struct's `size`, as the header's contract requires.
+    unsafe {
+        let size = raw::options_size(options);
+        if let Some(budget) = raw::field::<_, *const crate::CallBudget>(options, size, offset_of!(verin_real_part_options, budget)) {
+            chosen.budget = crate::CallBudget::read(budget)?;
+        }
+    }
+    Ok(chosen)
 }
 
 /// Returns the real part of this expression.
@@ -225,6 +255,7 @@ pub unsafe extern "C" fn verin_real_part(
 pub struct verin_imaginary_part_options {
     /// The struct's size, set by the init function.
     pub size: usize,
+    pub budget: *const crate::CallBudget,
 }
 
 /// Fills `options` with the declared defaults.
@@ -236,6 +267,7 @@ pub struct verin_imaginary_part_options {
 pub unsafe extern "C" fn verin_imaginary_part_options_init(options: *mut verin_imaginary_part_options) {
     let defaults = verin_imaginary_part_options {
         size: size_of::<verin_imaginary_part_options>(),
+        budget: std::ptr::null(),
     };
     // SAFETY: `options` is null or writable, as the header's contract requires.
     unsafe { raw::clear(options, defaults) }
@@ -247,8 +279,16 @@ pub unsafe extern "C" fn verin_imaginary_part_options_init(options: *mut verin_i
 ///
 /// `options` is null or an initialized `verin_imaginary_part_options` of at least its `size` bytes.
 unsafe fn imaginary_part_options(ctx: &Ctx<'_>, options: *const verin_imaginary_part_options) -> Result<ImaginaryPartOptions, Error> {
-    let _ = (ctx, options);
-    Ok(ImaginaryPartOptions::default())
+    let mut chosen = ImaginaryPartOptions::default();
+    let _ = ctx;
+    // SAFETY: fields are read only within the struct's `size`, as the header's contract requires.
+    unsafe {
+        let size = raw::options_size(options);
+        if let Some(budget) = raw::field::<_, *const crate::CallBudget>(options, size, offset_of!(verin_imaginary_part_options, budget)) {
+            chosen.budget = crate::CallBudget::read(budget)?;
+        }
+    }
+    Ok(chosen)
 }
 
 /// Returns the imaginary part of this expression, a real value.
@@ -278,6 +318,7 @@ pub unsafe extern "C" fn verin_imaginary_part(
 pub struct verin_sign_options {
     /// The struct's size, set by the init function.
     pub size: usize,
+    pub budget: *const crate::CallBudget,
 }
 
 /// Fills `options` with the declared defaults.
@@ -289,6 +330,7 @@ pub struct verin_sign_options {
 pub unsafe extern "C" fn verin_sign_options_init(options: *mut verin_sign_options) {
     let defaults = verin_sign_options {
         size: size_of::<verin_sign_options>(),
+        budget: std::ptr::null(),
     };
     // SAFETY: `options` is null or writable, as the header's contract requires.
     unsafe { raw::clear(options, defaults) }
@@ -300,8 +342,16 @@ pub unsafe extern "C" fn verin_sign_options_init(options: *mut verin_sign_option
 ///
 /// `options` is null or an initialized `verin_sign_options` of at least its `size` bytes.
 unsafe fn sign_options(ctx: &Ctx<'_>, options: *const verin_sign_options) -> Result<SignOptions, Error> {
-    let _ = (ctx, options);
-    Ok(SignOptions::default())
+    let mut chosen = SignOptions::default();
+    let _ = ctx;
+    // SAFETY: fields are read only within the struct's `size`, as the header's contract requires.
+    unsafe {
+        let size = raw::options_size(options);
+        if let Some(budget) = raw::field::<_, *const crate::CallBudget>(options, size, offset_of!(verin_sign_options, budget)) {
+            chosen.budget = crate::CallBudget::read(budget)?;
+        }
+    }
+    Ok(chosen)
 }
 
 /// Returns the sign z/|z| of this expression, and 0 at zero.
@@ -331,6 +381,7 @@ pub unsafe extern "C" fn verin_sign(
 pub struct verin_phase_options {
     /// The struct's size, set by the init function.
     pub size: usize,
+    pub budget: *const crate::CallBudget,
 }
 
 /// Fills `options` with the declared defaults.
@@ -342,6 +393,7 @@ pub struct verin_phase_options {
 pub unsafe extern "C" fn verin_phase_options_init(options: *mut verin_phase_options) {
     let defaults = verin_phase_options {
         size: size_of::<verin_phase_options>(),
+        budget: std::ptr::null(),
     };
     // SAFETY: `options` is null or writable, as the header's contract requires.
     unsafe { raw::clear(options, defaults) }
@@ -353,8 +405,16 @@ pub unsafe extern "C" fn verin_phase_options_init(options: *mut verin_phase_opti
 ///
 /// `options` is null or an initialized `verin_phase_options` of at least its `size` bytes.
 unsafe fn phase_options(ctx: &Ctx<'_>, options: *const verin_phase_options) -> Result<PhaseOptions, Error> {
-    let _ = (ctx, options);
-    Ok(PhaseOptions::default())
+    let mut chosen = PhaseOptions::default();
+    let _ = ctx;
+    // SAFETY: fields are read only within the struct's `size`, as the header's contract requires.
+    unsafe {
+        let size = raw::options_size(options);
+        if let Some(budget) = raw::field::<_, *const crate::CallBudget>(options, size, offset_of!(verin_phase_options, budget)) {
+            chosen.budget = crate::CallBudget::read(budget)?;
+        }
+    }
+    Ok(chosen)
 }
 
 /// Returns the phase (principal argument, in (-π, π]) of this expression, undefined at zero.

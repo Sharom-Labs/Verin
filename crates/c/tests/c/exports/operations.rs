@@ -180,3 +180,57 @@ fn parameters_have_names_types_and_defaults() {
         );
     }
 }
+
+#[test]
+fn budget_returns_an_expression_or_the_incomplete_status_as_declared() {
+    let session = Session::new();
+    let expression = session.parse("(x + 1)^2");
+    let budget = CallBudget {
+        flags: 1,
+        time_nanoseconds: 0,
+        memory_bytes: 0,
+    };
+    unsafe {
+        let mut result = 0;
+        let mut expand = std::mem::MaybeUninit::uninit();
+        verin_expand_options_init(expand.as_mut_ptr());
+        let mut expand = expand.assume_init();
+        expand.budget = &budget;
+        assert_eq!(
+            verin_expand(session.ctx, expression, &expand, &mut result),
+            OK
+        );
+        let mut complete = true;
+        assert_eq!(
+            verin_is_complete(session.ctx, result, std::ptr::null(), &mut complete),
+            OK
+        );
+        assert!(!complete);
+
+        let mut output = std::ptr::null_mut();
+        let argument = verin_value_new_expression(expression);
+        let operation = c"free_symbols";
+        assert_eq!(
+            verin_operation_call_budgeted(
+                session.ctx,
+                operation.as_ptr(),
+                operation.to_bytes().len(),
+                &[argument.cast_const()] as *const _,
+                1,
+                &budget,
+                &mut output
+            ),
+            INCOMPLETE
+        );
+        assert!(output.is_null());
+        let partial = verin_error_resume(verin_context_error(session.ctx));
+        assert_ne!(partial, 0);
+        assert_eq!(
+            verin_incomplete_parts(session.ctx, partial, std::ptr::null(), &mut output),
+            OK
+        );
+        assert!(!output.is_null());
+        verin_value_free(output);
+        verin_value_free(argument);
+    }
+}

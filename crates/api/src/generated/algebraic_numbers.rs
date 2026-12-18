@@ -4,7 +4,7 @@
 
 use verin_kernel::{Ctx, Error, Expr, Integer, Value};
 
-use crate::{OperationCache, into_expression, into_list};
+use crate::{CallBudget, OperationCache, TypedCall, into_expression, into_list};
 
 /// The operations this area declares, for `RegistryBuilder::finish`.
 pub(crate) const OPERATION_NAMES: &[&str] = &["root_of", "all_roots", "real_roots", "minimal_polynomial", "to_root"];
@@ -14,11 +14,11 @@ pub(crate) const CACHEABLE_OPERATIONS: &[&str] = &["all_roots", "real_roots"];
 
 /// The declared parameter types of this area's operations, for bindings.
 pub(crate) const OPERATION_SIGNATURES: &[crate::OperationSignature] = &[
-    crate::OperationSignature { name: "root_of", parameters: &[crate::ParameterType::Expression, crate::ParameterType::Expression, crate::ParameterType::Integer], pending_class: crate::PendingClass::Expression },
-    crate::OperationSignature { name: "all_roots", parameters: &[crate::ParameterType::Expression, crate::ParameterType::Expression], pending_class: crate::PendingClass::Expression },
-    crate::OperationSignature { name: "real_roots", parameters: &[crate::ParameterType::Expression, crate::ParameterType::Expression], pending_class: crate::PendingClass::Expression },
-    crate::OperationSignature { name: "minimal_polynomial", parameters: &[crate::ParameterType::Expression, crate::ParameterType::Expression], pending_class: crate::PendingClass::Expression },
-    crate::OperationSignature { name: "to_root", parameters: &[crate::ParameterType::Expression], pending_class: crate::PendingClass::Expression },
+    crate::OperationSignature { name: "root_of", parameters: &[crate::ParameterType::Expression, crate::ParameterType::Expression, crate::ParameterType::Integer], pending_class: crate::PendingClass::Expression, result: crate::CallResultKind::Expression },
+    crate::OperationSignature { name: "all_roots", parameters: &[crate::ParameterType::Expression, crate::ParameterType::Expression], pending_class: crate::PendingClass::Expression, result: crate::CallResultKind::Other },
+    crate::OperationSignature { name: "real_roots", parameters: &[crate::ParameterType::Expression, crate::ParameterType::Expression], pending_class: crate::PendingClass::Expression, result: crate::CallResultKind::Other },
+    crate::OperationSignature { name: "minimal_polynomial", parameters: &[crate::ParameterType::Expression, crate::ParameterType::Expression], pending_class: crate::PendingClass::Expression, result: crate::CallResultKind::Expression },
+    crate::OperationSignature { name: "to_root", parameters: &[crate::ParameterType::Expression], pending_class: crate::PendingClass::Expression, result: crate::CallResultKind::Expression },
 ];
 
 static ROOT_OF: OperationCache = OperationCache::new("root_of");
@@ -33,51 +33,76 @@ static TO_ROOT: OperationCache = OperationCache::new("to_root");
 
 /// Options for `root_of`.
 #[derive(Clone, Debug, PartialEq)]
-pub struct RootOfOptions {}
+pub struct RootOfOptions {
+    /// Time and memory caps for this call.
+    pub budget: CallBudget,
+}
 
 impl Default for RootOfOptions {
     fn default() -> RootOfOptions {
-        RootOfOptions {}
+        RootOfOptions {
+            budget: CallBudget::default(),
+        }
     }
 }
 
 /// Options for `all_roots`.
 #[derive(Clone, Debug, PartialEq)]
-pub struct AllRootsOptions {}
+pub struct AllRootsOptions {
+    /// Time and memory caps for this call.
+    pub budget: CallBudget,
+}
 
 impl Default for AllRootsOptions {
     fn default() -> AllRootsOptions {
-        AllRootsOptions {}
+        AllRootsOptions {
+            budget: CallBudget::default(),
+        }
     }
 }
 
 /// Options for `real_roots`.
 #[derive(Clone, Debug, PartialEq)]
-pub struct RealRootsOptions {}
+pub struct RealRootsOptions {
+    /// Time and memory caps for this call.
+    pub budget: CallBudget,
+}
 
 impl Default for RealRootsOptions {
     fn default() -> RealRootsOptions {
-        RealRootsOptions {}
+        RealRootsOptions {
+            budget: CallBudget::default(),
+        }
     }
 }
 
 /// Options for `minimal_polynomial`.
 #[derive(Clone, Debug, PartialEq)]
-pub struct MinimalPolynomialOptions {}
+pub struct MinimalPolynomialOptions {
+    /// Time and memory caps for this call.
+    pub budget: CallBudget,
+}
 
 impl Default for MinimalPolynomialOptions {
     fn default() -> MinimalPolynomialOptions {
-        MinimalPolynomialOptions {}
+        MinimalPolynomialOptions {
+            budget: CallBudget::default(),
+        }
     }
 }
 
 /// Options for `to_root`.
 #[derive(Clone, Debug, PartialEq)]
-pub struct ToRootOptions {}
+pub struct ToRootOptions {
+    /// Time and memory caps for this call.
+    pub budget: CallBudget,
+}
 
 impl Default for ToRootOptions {
     fn default() -> ToRootOptions {
-        ToRootOptions {}
+        ToRootOptions {
+            budget: CallBudget::default(),
+        }
     }
 }
 
@@ -131,45 +156,45 @@ pub trait AlgebraicNumbersOperations {
 
 macro_rules! methods { () => {
     fn root_of(&self, polynomial: Expr, variable: Expr, index: &Integer, options: RootOfOptions) -> Result<Expr, Error> {
-        let RootOfOptions {} = options;
-        let result = self.call(ROOT_OF.resolve(self)?, &[
+        let RootOfOptions { budget } = options;
+        let result = self.typed_call(&ROOT_OF, &[
             Value::Expr(polynomial),
             Value::Expr(variable),
             Value::Integer(index.clone()),
-        ])?;
+        ], budget, crate::CallResultKind::Expression)?;
         into_expression("root_of", result)
     }
 
     fn all_roots(&self, polynomial: Expr, variable: Expr, options: AllRootsOptions) -> Result<Vec<Expr>, Error> {
-        let AllRootsOptions {} = options;
-        let result = self.call(ALL_ROOTS.resolve(self)?, &[
+        let AllRootsOptions { budget } = options;
+        let result = self.typed_call(&ALL_ROOTS, &[
             Value::Expr(polynomial),
             Value::Expr(variable),
-        ])?;
+        ], budget, crate::CallResultKind::Other)?;
         into_list("all_roots", result)?.into_iter().map(|item| into_expression("all_roots", item)).collect()
     }
 
     fn real_roots(&self, polynomial: Expr, variable: Expr, options: RealRootsOptions) -> Result<Vec<Expr>, Error> {
-        let RealRootsOptions {} = options;
-        let result = self.call(REAL_ROOTS.resolve(self)?, &[
+        let RealRootsOptions { budget } = options;
+        let result = self.typed_call(&REAL_ROOTS, &[
             Value::Expr(polynomial),
             Value::Expr(variable),
-        ])?;
+        ], budget, crate::CallResultKind::Other)?;
         into_list("real_roots", result)?.into_iter().map(|item| into_expression("real_roots", item)).collect()
     }
 
     fn minimal_polynomial(&self, expression: Expr, variable: Expr, options: MinimalPolynomialOptions) -> Result<Expr, Error> {
-        let MinimalPolynomialOptions {} = options;
-        let result = self.call(MINIMAL_POLYNOMIAL.resolve(self)?, &[
+        let MinimalPolynomialOptions { budget } = options;
+        let result = self.typed_call(&MINIMAL_POLYNOMIAL, &[
             Value::Expr(expression),
             Value::Expr(variable),
-        ])?;
+        ], budget, crate::CallResultKind::Expression)?;
         into_expression("minimal_polynomial", result)
     }
 
     fn to_root(&self, expression: Expr, options: ToRootOptions) -> Result<Expr, Error> {
-        let ToRootOptions {} = options;
-        let result = self.call(TO_ROOT.resolve(self)?, &[Value::Expr(expression)])?;
+        let ToRootOptions { budget } = options;
+        let result = self.typed_call(&TO_ROOT, &[Value::Expr(expression)], budget, crate::CallResultKind::Expression)?;
         into_expression("to_root", result)
     }
 } }

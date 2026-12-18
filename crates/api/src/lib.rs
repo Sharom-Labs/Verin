@@ -18,7 +18,17 @@
 #[allow(clippy::derivable_impls, clippy::redundant_closure)]
 mod generated;
 
-pub use verin_kernel::{Report, ReportEvidence, ReportStep};
+mod call_budget;
+mod incomplete;
+
+#[doc(hidden)]
+pub use call_budget::RESUME_BUDGETED as BUDGETED_PENDING_OPERATION;
+pub use call_budget::{
+    CallBudget, CallOutcome, CallResultKind, capture_interrupt, defer_operation, run_intrinsic,
+    run_observing_operation, run_operation,
+};
+pub use incomplete::{TruthCompleteness, incomplete_error, register_incomplete_calls};
+pub use verin_kernel::{IncompletePart, Report, ReportEvidence, ReportStep};
 
 use std::collections::HashMap;
 use std::sync::OnceLock;
@@ -198,6 +208,7 @@ pub struct OperationSignature {
     pub name: &'static str,
     pub parameters: &'static [ParameterType],
     pub pending_class: PendingClass,
+    pub result: CallResultKind,
 }
 
 /// The concrete binding class promised before a deferred result is known.
@@ -277,36 +288,78 @@ impl OperationCache {
     }
 }
 
-// Preflight can be interrupted before a pending handle exists. Preserve the
-// converted arguments for the C session just as for an eager dispatch.
-trait DeferredContext {
-    fn defer(&self, operation: &OperationCache, arguments: Vec<Value>) -> Result<Expr, Error>;
+/// Creates a pending value that computes `operation` with the current settings.
+#[allow(dead_code)]
+fn lazy_call(
+    ctx: &impl TypedCall,
+    operation: &OperationCache,
+    arguments: Vec<Value>,
+    budget: CallBudget,
+) -> Result<Expr, Error> {
+    ctx.typed_defer(operation, &arguments, budget)
 }
-impl DeferredContext for Ctx<'_> {
-    fn defer(&self, operation: &OperationCache, arguments: Vec<Value>) -> Result<Expr, Error> {
-        deferred_call(self, operation.resolve(self)?, arguments)
+
+trait TypedCall {
+    fn typed_defer(
+        &self,
+        operation: &OperationCache,
+        arguments: &[Value],
+        budget: CallBudget,
+    ) -> Result<Expr, Error>;
+
+    fn typed_call(
+        &self,
+        operation: &OperationCache,
+        arguments: &[Value],
+        budget: CallBudget,
+        kind: CallResultKind,
+    ) -> Result<Value, Error>;
+}
+
+impl TypedCall for Ctx<'_> {
+    fn typed_defer(
+        &self,
+        operation: &OperationCache,
+        arguments: &[Value],
+        budget: CallBudget,
+    ) -> Result<Expr, Error> {
+        call_budget::defer_with(self, operation.resolve(self)?, arguments, budget, || {})
     }
-}
-impl DeferredContext for Resumable<'_, '_> {
-    fn defer(&self, operation: &OperationCache, arguments: Vec<Value>) -> Result<Expr, Error> {
-        let id = operation.resolve(self.ctx)?;
-        if let Err(e) = self.ctx.check() {
-            (self.interrupted)(id, &arguments);
-            return Err(e.into());
-        }
-        deferred_call(self.ctx, id, arguments)
+
+    fn typed_call(
+        &self,
+        operation: &OperationCache,
+        arguments: &[Value],
+        budget: CallBudget,
+        kind: CallResultKind,
+    ) -> Result<Value, Error> {
+        run_operation(self, operation.resolve(self)?, arguments, budget)?.into_typed(self, kind)
     }
 }
 
-/// Creates a pending value that computes `operation` with the current
-/// settings when observed.
-#[allow(dead_code)]
-fn lazy_call(
-    ctx: &impl DeferredContext,
-    operation: &OperationCache,
-    arguments: Vec<Value>,
-) -> Result<Expr, Error> {
-    ctx.defer(operation, arguments)
+impl TypedCall for Resumable<'_, '_> {
+    fn typed_defer(
+        &self,
+        operation: &OperationCache,
+        arguments: &[Value],
+        budget: CallBudget,
+    ) -> Result<Expr, Error> {
+        let id = operation.resolve(self)?;
+        call_budget::defer_with(self, id, arguments, budget, || {
+            (self.interrupted)(id, arguments)
+        })
+    }
+
+    fn typed_call(
+        &self,
+        operation: &OperationCache,
+        arguments: &[Value],
+        budget: CallBudget,
+        kind: CallResultKind,
+    ) -> Result<Value, Error> {
+        self.operation_outcome(operation.resolve(self)?, arguments, budget)?
+            .into_typed(self, kind)
+    }
 }
 
 /// Shared creation path for generated bindings. Domain-specific checks and
@@ -317,15 +370,17 @@ pub fn deferred_call(
     operation: OperationId,
     arguments: Vec<Value>,
 ) -> Result<Expr, Error> {
+    defer_operation(ctx, operation, arguments, Default::default())
+}
+
+fn eager_scalar_exp(ctx: &Ctx<'_>, operation: OperationId, args: &[Value]) -> Result<bool, Error> {
     // Scalar exp is eager, unlike the matrix operation of the same name.
     if ctx.registry().operation_name(operation) == "exp"
-        && let [Value::Expr(e)] = arguments.as_slice()
-        && ctx.facts(*e)?.domain.shape.is_none()
-        && let Value::Expr(v) = ctx.call(operation, &arguments)?
+        && let [Value::Expr(e)] = args
     {
-        return Ok(v);
+        return Ok(ctx.facts(*e)?.domain.shape.is_none());
     }
-    ctx.defer_operation(operation, arguments)
+    Ok(false)
 }
 
 // Result conversions. An implementation that returns the wrong kind of value
@@ -420,12 +475,29 @@ impl<'w> std::ops::Deref for Resumable<'_, 'w> {
 }
 
 impl Resumable<'_, '_> {
+    #[doc(hidden)]
+    pub fn operation_outcome(
+        &self,
+        operation: OperationId,
+        arguments: &[Value],
+        budget: CallBudget,
+    ) -> Result<CallOutcome, Error> {
+        let outcome = run_operation(self.ctx, operation, arguments, budget)?;
+        if matches!(outcome, CallOutcome::Incomplete(_)) {
+            (self.interrupted)(operation, arguments);
+        }
+        Ok(outcome)
+    }
+
     pub fn call(&self, operation: OperationId, arguments: &[Value]) -> Result<Value, Error> {
         let result = self.ctx.call(operation, arguments);
-        if result
-            .as_ref()
-            .is_err_and(|error| error.kind.interruption().is_some())
-        {
+        if matches!(
+            &result,
+            Err(Error {
+                kind: ErrorKind::Interrupted { .. },
+                ..
+            })
+        ) {
             (self.interrupted)(operation, arguments);
         }
         result

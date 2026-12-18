@@ -21,6 +21,7 @@ extern "C" {
  */
 typedef struct verin_root_of_options {
     size_t size; /* sizeof(verin_root_of_options), set by verin_root_of_options_init */
+    const verin_call_budget* budget; /* NULL inherits the scope limits. */
 } verin_root_of_options;
 void verin_root_of_options_init(verin_root_of_options* options);
 verin_status verin_root_of(verin_context* ctx, verin_expression polynomial, verin_expression variable, int64_t index, const verin_root_of_options* options, verin_expression* result);
@@ -35,6 +36,7 @@ verin_status verin_root_of(verin_context* ctx, verin_expression polynomial, veri
  */
 typedef struct verin_all_roots_options {
     size_t size; /* sizeof(verin_all_roots_options), set by verin_all_roots_options_init */
+    const verin_call_budget* budget; /* NULL inherits the scope limits. */
 } verin_all_roots_options;
 void verin_all_roots_options_init(verin_all_roots_options* options);
 verin_status verin_all_roots(verin_context* ctx, verin_expression polynomial, verin_expression variable, const verin_all_roots_options* options, verin_value** result);
@@ -49,6 +51,7 @@ verin_status verin_all_roots(verin_context* ctx, verin_expression polynomial, ve
  */
 typedef struct verin_real_roots_options {
     size_t size; /* sizeof(verin_real_roots_options), set by verin_real_roots_options_init */
+    const verin_call_budget* budget; /* NULL inherits the scope limits. */
 } verin_real_roots_options;
 void verin_real_roots_options_init(verin_real_roots_options* options);
 verin_status verin_real_roots(verin_context* ctx, verin_expression polynomial, verin_expression variable, const verin_real_roots_options* options, verin_value** result);
@@ -63,6 +66,7 @@ verin_status verin_real_roots(verin_context* ctx, verin_expression polynomial, v
  */
 typedef struct verin_minimal_polynomial_options {
     size_t size; /* sizeof(verin_minimal_polynomial_options), set by verin_minimal_polynomial_options_init */
+    const verin_call_budget* budget; /* NULL inherits the scope limits. */
 } verin_minimal_polynomial_options;
 void verin_minimal_polynomial_options_init(verin_minimal_polynomial_options* options);
 verin_status verin_minimal_polynomial(verin_context* ctx, verin_expression expression, verin_expression variable, const verin_minimal_polynomial_options* options, verin_expression* result);
@@ -76,6 +80,7 @@ verin_status verin_minimal_polynomial(verin_context* ctx, verin_expression expre
  */
 typedef struct verin_to_root_options {
     size_t size; /* sizeof(verin_to_root_options), set by verin_to_root_options_init */
+    const verin_call_budget* budget; /* NULL inherits the scope limits. */
 } verin_to_root_options;
 void verin_to_root_options_init(verin_to_root_options* options);
 verin_status verin_to_root(verin_context* ctx, verin_expression expression, const verin_to_root_options* options, verin_expression* result);

@@ -450,7 +450,14 @@ fn coverage_on_rubi_problems() {
                         },
                         depth,
                     ),
-                    None => ctx.integrate(e, x, IntegrateOptions { method }),
+                    None => ctx.integrate(
+                        e,
+                        x,
+                        IntegrateOptions {
+                            method,
+                            ..Default::default()
+                        },
+                    ),
                 }
                 .and_then(|value| ctx.force(value));
                 let elapsed = started.elapsed();
@@ -508,7 +515,7 @@ fn coverage_on_rubi_problems() {
                 }
                 Err(error) => {
                     refuted += usize::from(matches!(error.kind, ErrorKind::ClaimRefuted { .. }));
-                    let timeout = error.kind.interruption().is_some();
+                    let timeout = matches!(error.kind, ErrorKind::Interrupted { .. });
                     row_timeout |= timeout;
                     errors += usize::from(!timeout);
                     status[i] = if timeout {

@@ -4,7 +4,7 @@
 
 use verin_kernel::{Ctx, Error, Expr, Integer, Value};
 
-use crate::{OperationCache, into_expression};
+use crate::{CallBudget, OperationCache, TypedCall, into_expression};
 
 /// The operations this area declares, for `RegistryBuilder::finish`.
 pub(crate) const OPERATION_NAMES: &[&str] = &["exact", "float", "numeric", "enclosure", "complex_interval", "complex_interval_real", "complex_interval_imaginary"];
@@ -14,13 +14,13 @@ pub(crate) const CACHEABLE_OPERATIONS: &[&str] = &[];
 
 /// The declared parameter types of this area's operations, for bindings.
 pub(crate) const OPERATION_SIGNATURES: &[crate::OperationSignature] = &[
-    crate::OperationSignature { name: "exact", parameters: &[crate::ParameterType::DecimalLiteral], pending_class: crate::PendingClass::Expression },
-    crate::OperationSignature { name: "float", parameters: &[crate::ParameterType::FloatInput, crate::ParameterType::Optional(&crate::ParameterType::Integer), crate::ParameterType::Optional(&crate::ParameterType::Integer), crate::ParameterType::Optional(&crate::ParameterType::Choice(&["printed", "stored"]))], pending_class: crate::PendingClass::Expression },
-    crate::OperationSignature { name: "numeric", parameters: &[crate::ParameterType::Expression, crate::ParameterType::Optional(&crate::ParameterType::Integer), crate::ParameterType::Optional(&crate::ParameterType::Integer)], pending_class: crate::PendingClass::Expression },
-    crate::OperationSignature { name: "enclosure", parameters: &[crate::ParameterType::Expression], pending_class: crate::PendingClass::Expression },
-    crate::OperationSignature { name: "complex_interval", parameters: &[crate::ParameterType::Expression, crate::ParameterType::Expression], pending_class: crate::PendingClass::Expression },
-    crate::OperationSignature { name: "complex_interval_real", parameters: &[crate::ParameterType::Expression], pending_class: crate::PendingClass::Expression },
-    crate::OperationSignature { name: "complex_interval_imaginary", parameters: &[crate::ParameterType::Expression], pending_class: crate::PendingClass::Expression },
+    crate::OperationSignature { name: "exact", parameters: &[crate::ParameterType::DecimalLiteral], pending_class: crate::PendingClass::Expression, result: crate::CallResultKind::Expression },
+    crate::OperationSignature { name: "float", parameters: &[crate::ParameterType::FloatInput, crate::ParameterType::Optional(&crate::ParameterType::Integer), crate::ParameterType::Optional(&crate::ParameterType::Integer), crate::ParameterType::Optional(&crate::ParameterType::Choice(&["printed", "stored"]))], pending_class: crate::PendingClass::Expression, result: crate::CallResultKind::Expression },
+    crate::OperationSignature { name: "numeric", parameters: &[crate::ParameterType::Expression, crate::ParameterType::Optional(&crate::ParameterType::Integer), crate::ParameterType::Optional(&crate::ParameterType::Integer)], pending_class: crate::PendingClass::Expression, result: crate::CallResultKind::Expression },
+    crate::OperationSignature { name: "enclosure", parameters: &[crate::ParameterType::Expression], pending_class: crate::PendingClass::Expression, result: crate::CallResultKind::Expression },
+    crate::OperationSignature { name: "complex_interval", parameters: &[crate::ParameterType::Expression, crate::ParameterType::Expression], pending_class: crate::PendingClass::Expression, result: crate::CallResultKind::Expression },
+    crate::OperationSignature { name: "complex_interval_real", parameters: &[crate::ParameterType::Expression], pending_class: crate::PendingClass::Expression, result: crate::CallResultKind::Expression },
+    crate::OperationSignature { name: "complex_interval_imaginary", parameters: &[crate::ParameterType::Expression], pending_class: crate::PendingClass::Expression, result: crate::CallResultKind::Expression },
 ];
 
 static EXACT: OperationCache = OperationCache::new("exact");
@@ -39,11 +39,16 @@ static COMPLEX_INTERVAL_IMAGINARY: OperationCache = OperationCache::new("complex
 
 /// Options for `exact`.
 #[derive(Clone, Debug, PartialEq)]
-pub struct ExactOptions {}
+pub struct ExactOptions {
+    /// Time and memory caps for this call.
+    pub budget: CallBudget,
+}
 
 impl Default for ExactOptions {
     fn default() -> ExactOptions {
-        ExactOptions {}
+        ExactOptions {
+            budget: CallBudget::default(),
+        }
     }
 }
 
@@ -82,6 +87,8 @@ pub struct FloatOptions {
     pub bits: Option<Integer>,
     /// Required for text or a host float. Choose its decimal reading or its stored binary value.
     pub read_as: Option<FloatReadAs>,
+    /// Time and memory caps for this call.
+    pub budget: CallBudget,
 }
 
 impl Default for FloatOptions {
@@ -90,6 +97,7 @@ impl Default for FloatOptions {
             digits: None,
             bits: None,
             read_as: None,
+            budget: CallBudget::default(),
         }
     }
 }
@@ -101,6 +109,8 @@ pub struct NumericOptions {
     pub digits: Option<Integer>,
     /// Significant binary bits; defaults to the precision in settings.
     pub bits: Option<Integer>,
+    /// Time and memory caps for this call.
+    pub budget: CallBudget,
 }
 
 impl Default for NumericOptions {
@@ -108,47 +118,68 @@ impl Default for NumericOptions {
         NumericOptions {
             digits: None,
             bits: None,
+            budget: CallBudget::default(),
         }
     }
 }
 
 /// Options for `enclosure`.
 #[derive(Clone, Debug, PartialEq)]
-pub struct EnclosureOptions {}
+pub struct EnclosureOptions {
+    /// Time and memory caps for this call.
+    pub budget: CallBudget,
+}
 
 impl Default for EnclosureOptions {
     fn default() -> EnclosureOptions {
-        EnclosureOptions {}
+        EnclosureOptions {
+            budget: CallBudget::default(),
+        }
     }
 }
 
 /// Options for `complex_interval`.
 #[derive(Clone, Debug, PartialEq)]
-pub struct ComplexIntervalOptions {}
+pub struct ComplexIntervalOptions {
+    /// Time and memory caps for this call.
+    pub budget: CallBudget,
+}
 
 impl Default for ComplexIntervalOptions {
     fn default() -> ComplexIntervalOptions {
-        ComplexIntervalOptions {}
+        ComplexIntervalOptions {
+            budget: CallBudget::default(),
+        }
     }
 }
 
 /// Options for `complex_interval_real`.
 #[derive(Clone, Debug, PartialEq)]
-pub struct ComplexIntervalRealOptions {}
+pub struct ComplexIntervalRealOptions {
+    /// Time and memory caps for this call.
+    pub budget: CallBudget,
+}
 
 impl Default for ComplexIntervalRealOptions {
     fn default() -> ComplexIntervalRealOptions {
-        ComplexIntervalRealOptions {}
+        ComplexIntervalRealOptions {
+            budget: CallBudget::default(),
+        }
     }
 }
 
 /// Options for `complex_interval_imaginary`.
 #[derive(Clone, Debug, PartialEq)]
-pub struct ComplexIntervalImaginaryOptions {}
+pub struct ComplexIntervalImaginaryOptions {
+    /// Time and memory caps for this call.
+    pub budget: CallBudget,
+}
 
 impl Default for ComplexIntervalImaginaryOptions {
     fn default() -> ComplexIntervalImaginaryOptions {
-        ComplexIntervalImaginaryOptions {}
+        ComplexIntervalImaginaryOptions {
+            budget: CallBudget::default(),
+        }
     }
 }
 
@@ -214,56 +245,56 @@ pub trait NumericOperations {
 
 macro_rules! methods { () => {
     fn exact(&self, value: &str, options: ExactOptions) -> Result<Expr, Error> {
-        let ExactOptions {} = options;
-        let result = self.call(EXACT.resolve(self)?, &[Value::Text(value.to_owned())])?;
+        let ExactOptions { budget } = options;
+        let result = self.typed_call(&EXACT, &[Value::Text(value.to_owned())], budget, crate::CallResultKind::Expression)?;
         into_expression("exact", result)
     }
 
     fn float(&self, value: Value, options: FloatOptions) -> Result<Expr, Error> {
-        let FloatOptions { digits, bits, read_as } = options;
-        let result = self.call(FLOAT.resolve(self)?, &[
+        let FloatOptions { digits, bits, read_as, budget } = options;
+        let result = self.typed_call(&FLOAT, &[
             value,
             match digits { Some(value) => Value::Integer(value), None => Value::Nothing },
             match bits { Some(value) => Value::Integer(value), None => Value::Nothing },
             match read_as { Some(value) => Value::Text(value.name().to_owned()), None => Value::Nothing },
-        ])?;
+        ], budget, crate::CallResultKind::Expression)?;
         into_expression("float", result)
     }
 
     fn numeric(&self, expression: Expr, options: NumericOptions) -> Result<Expr, Error> {
-        let NumericOptions { digits, bits } = options;
-        let result = self.call(NUMERIC.resolve(self)?, &[
+        let NumericOptions { digits, bits, budget } = options;
+        let result = self.typed_call(&NUMERIC, &[
             Value::Expr(expression),
             match digits { Some(value) => Value::Integer(value), None => Value::Nothing },
             match bits { Some(value) => Value::Integer(value), None => Value::Nothing },
-        ])?;
+        ], budget, crate::CallResultKind::Expression)?;
         into_expression("numeric", result)
     }
 
     fn enclosure(&self, approximation: Expr, options: EnclosureOptions) -> Result<Expr, Error> {
-        let EnclosureOptions {} = options;
-        let result = self.call(ENCLOSURE.resolve(self)?, &[Value::Expr(approximation)])?;
+        let EnclosureOptions { budget } = options;
+        let result = self.typed_call(&ENCLOSURE, &[Value::Expr(approximation)], budget, crate::CallResultKind::Expression)?;
         into_expression("enclosure", result)
     }
 
     fn complex_interval(&self, real: Expr, imaginary: Expr, options: ComplexIntervalOptions) -> Result<Expr, Error> {
-        let ComplexIntervalOptions {} = options;
-        let result = self.call(COMPLEX_INTERVAL.resolve(self)?, &[
+        let ComplexIntervalOptions { budget } = options;
+        let result = self.typed_call(&COMPLEX_INTERVAL, &[
             Value::Expr(real),
             Value::Expr(imaginary),
-        ])?;
+        ], budget, crate::CallResultKind::Expression)?;
         into_expression("complex_interval", result)
     }
 
     fn complex_interval_real(&self, rectangle: Expr, options: ComplexIntervalRealOptions) -> Result<Expr, Error> {
-        let ComplexIntervalRealOptions {} = options;
-        let result = self.call(COMPLEX_INTERVAL_REAL.resolve(self)?, &[Value::Expr(rectangle)])?;
+        let ComplexIntervalRealOptions { budget } = options;
+        let result = self.typed_call(&COMPLEX_INTERVAL_REAL, &[Value::Expr(rectangle)], budget, crate::CallResultKind::Expression)?;
         into_expression("complex_interval_real", result)
     }
 
     fn complex_interval_imaginary(&self, rectangle: Expr, options: ComplexIntervalImaginaryOptions) -> Result<Expr, Error> {
-        let ComplexIntervalImaginaryOptions {} = options;
-        let result = self.call(COMPLEX_INTERVAL_IMAGINARY.resolve(self)?, &[Value::Expr(rectangle)])?;
+        let ComplexIntervalImaginaryOptions { budget } = options;
+        let result = self.typed_call(&COMPLEX_INTERVAL_IMAGINARY, &[Value::Expr(rectangle)], budget, crate::CallResultKind::Expression)?;
         into_expression("complex_interval_imaginary", result)
     }
 } }

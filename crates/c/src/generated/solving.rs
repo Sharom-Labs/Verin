@@ -131,6 +131,7 @@ pub struct verin_solve_options {
     pub for_all: u64,
     /// Methods to remove after selection. Exclusion wins.
     pub method_exclude: *const Value,
+    pub budget: *const crate::CallBudget,
 }
 
 /// Fills `options` with the declared defaults.
@@ -149,6 +150,7 @@ pub unsafe extern "C" fn verin_solve_options_init(options: *mut verin_solve_opti
         modulus: std::ptr::null(),
         for_all: 0,
         method_exclude: std::ptr::null(),
+        budget: std::ptr::null(),
     };
     // SAFETY: `options` is null or writable, as the header's contract requires.
     unsafe { raw::clear(options, defaults) }
@@ -171,6 +173,9 @@ unsafe fn solve_options(ctx: &Ctx<'_>, options: *const verin_solve_options) -> R
         if let Some(pointer) = raw::field::<_, *const Value>(options, size, offset_of!(verin_solve_options, modulus)) { chosen.modulus = optional_from::<Integer>(ctx, raw::object(pointer), "modulus")?; }
         if let Some(bits) = raw::field::<_, u64>(options, size, offset_of!(verin_solve_options, for_all)) { chosen.for_all = optional_expression(bits); }
         if let Some(pointer) = raw::field::<_, *const Value>(options, size, offset_of!(verin_solve_options, method_exclude)) { chosen.method_exclude = optional_from::<Vec<String>>(ctx, raw::object(pointer), "method_exclude")?; }
+        if let Some(budget) = raw::field::<_, *const crate::CallBudget>(options, size, offset_of!(verin_solve_options, budget)) {
+            chosen.budget = crate::CallBudget::read(budget)?;
+        }
     }
     Ok(chosen)
 }
@@ -246,6 +251,7 @@ pub unsafe extern "C" fn verin_solve_lazy(
 pub struct verin_explicit_options {
     /// The struct's size, set by the init function.
     pub size: usize,
+    pub budget: *const crate::CallBudget,
 }
 
 /// Fills `options` with the declared defaults.
@@ -257,6 +263,7 @@ pub struct verin_explicit_options {
 pub unsafe extern "C" fn verin_explicit_options_init(options: *mut verin_explicit_options) {
     let defaults = verin_explicit_options {
         size: size_of::<verin_explicit_options>(),
+        budget: std::ptr::null(),
     };
     // SAFETY: `options` is null or writable, as the header's contract requires.
     unsafe { raw::clear(options, defaults) }
@@ -268,8 +275,16 @@ pub unsafe extern "C" fn verin_explicit_options_init(options: *mut verin_explici
 ///
 /// `options` is null or an initialized `verin_explicit_options` of at least its `size` bytes.
 unsafe fn explicit_options(ctx: &Ctx<'_>, options: *const verin_explicit_options) -> Result<ExplicitOptions, Error> {
-    let _ = (ctx, options);
-    Ok(ExplicitOptions::default())
+    let mut chosen = ExplicitOptions::default();
+    let _ = ctx;
+    // SAFETY: fields are read only within the struct's `size`, as the header's contract requires.
+    unsafe {
+        let size = raw::options_size(options);
+        if let Some(budget) = raw::field::<_, *const crate::CallBudget>(options, size, offset_of!(verin_explicit_options, budget)) {
+            chosen.budget = crate::CallBudget::read(budget)?;
+        }
+    }
+    Ok(chosen)
 }
 
 /// Returns the explicit solution, preserving cases, guards and any unevaluated regions.
@@ -299,6 +314,7 @@ pub unsafe extern "C" fn verin_explicit(
 pub struct verin_when_options {
     /// The struct's size, set by the init function.
     pub size: usize,
+    pub budget: *const crate::CallBudget,
 }
 
 /// Fills `options` with the declared defaults.
@@ -310,6 +326,7 @@ pub struct verin_when_options {
 pub unsafe extern "C" fn verin_when_options_init(options: *mut verin_when_options) {
     let defaults = verin_when_options {
         size: size_of::<verin_when_options>(),
+        budget: std::ptr::null(),
     };
     // SAFETY: `options` is null or writable, as the header's contract requires.
     unsafe { raw::clear(options, defaults) }
@@ -321,8 +338,16 @@ pub unsafe extern "C" fn verin_when_options_init(options: *mut verin_when_option
 ///
 /// `options` is null or an initialized `verin_when_options` of at least its `size` bytes.
 unsafe fn when_options(ctx: &Ctx<'_>, options: *const verin_when_options) -> Result<WhenOptions, Error> {
-    let _ = (ctx, options);
-    Ok(WhenOptions::default())
+    let mut chosen = WhenOptions::default();
+    let _ = ctx;
+    // SAFETY: fields are read only within the struct's `size`, as the header's contract requires.
+    unsafe {
+        let size = raw::options_size(options);
+        if let Some(budget) = raw::field::<_, *const crate::CallBudget>(options, size, offset_of!(verin_when_options, budget)) {
+            chosen.budget = crate::CallBudget::read(budget)?;
+        }
+    }
+    Ok(chosen)
 }
 
 /// Returns the cases of this solution compatible with `condition`.
@@ -354,6 +379,7 @@ pub unsafe extern "C" fn verin_when(
 pub struct verin_solution_cases_options {
     /// The struct's size, set by the init function.
     pub size: usize,
+    pub budget: *const crate::CallBudget,
 }
 
 /// Fills `options` with the declared defaults.
@@ -365,6 +391,7 @@ pub struct verin_solution_cases_options {
 pub unsafe extern "C" fn verin_solution_cases_options_init(options: *mut verin_solution_cases_options) {
     let defaults = verin_solution_cases_options {
         size: size_of::<verin_solution_cases_options>(),
+        budget: std::ptr::null(),
     };
     // SAFETY: `options` is null or writable, as the header's contract requires.
     unsafe { raw::clear(options, defaults) }
@@ -376,8 +403,16 @@ pub unsafe extern "C" fn verin_solution_cases_options_init(options: *mut verin_s
 ///
 /// `options` is null or an initialized `verin_solution_cases_options` of at least its `size` bytes.
 unsafe fn solution_cases_options(ctx: &Ctx<'_>, options: *const verin_solution_cases_options) -> Result<SolutionCasesOptions, Error> {
-    let _ = (ctx, options);
-    Ok(SolutionCasesOptions::default())
+    let mut chosen = SolutionCasesOptions::default();
+    let _ = ctx;
+    // SAFETY: fields are read only within the struct's `size`, as the header's contract requires.
+    unsafe {
+        let size = raw::options_size(options);
+        if let Some(budget) = raw::field::<_, *const crate::CallBudget>(options, size, offset_of!(verin_solution_cases_options, budget)) {
+            chosen.budget = crate::CallBudget::read(budget)?;
+        }
+    }
+    Ok(chosen)
 }
 
 /// Returns the cases: for each, its condition and the solution under it alone, `[[condition, solution], ...]`, covering every parameter value without overlap.
@@ -407,6 +442,7 @@ pub unsafe extern "C" fn verin_solution_cases(
 pub struct verin_solution_values_options {
     /// The struct's size, set by the init function.
     pub size: usize,
+    pub budget: *const crate::CallBudget,
 }
 
 /// Fills `options` with the declared defaults.
@@ -418,6 +454,7 @@ pub struct verin_solution_values_options {
 pub unsafe extern "C" fn verin_solution_values_options_init(options: *mut verin_solution_values_options) {
     let defaults = verin_solution_values_options {
         size: size_of::<verin_solution_values_options>(),
+        budget: std::ptr::null(),
     };
     // SAFETY: `options` is null or writable, as the header's contract requires.
     unsafe { raw::clear(options, defaults) }
@@ -429,8 +466,16 @@ pub unsafe extern "C" fn verin_solution_values_options_init(options: *mut verin_
 ///
 /// `options` is null or an initialized `verin_solution_values_options` of at least its `size` bytes.
 unsafe fn solution_values_options(ctx: &Ctx<'_>, options: *const verin_solution_values_options) -> Result<SolutionValuesOptions, Error> {
-    let _ = (ctx, options);
-    Ok(SolutionValuesOptions::default())
+    let mut chosen = SolutionValuesOptions::default();
+    let _ = ctx;
+    // SAFETY: fields are read only within the struct's `size`, as the header's contract requires.
+    unsafe {
+        let size = raw::options_size(options);
+        if let Some(budget) = raw::field::<_, *const crate::CallBudget>(options, size, offset_of!(verin_solution_values_options, budget)) {
+            chosen.budget = crate::CallBudget::read(budget)?;
+        }
+    }
+    Ok(chosen)
 }
 
 /// Returns the finite solutions in a fixed order, each the values of the unknowns in their order. Raises for an answer that is infinite, split into cases, or not found in full.
@@ -460,6 +505,7 @@ pub unsafe extern "C" fn verin_solution_values(
 pub struct verin_solution_unknowns_options {
     /// The struct's size, set by the init function.
     pub size: usize,
+    pub budget: *const crate::CallBudget,
 }
 
 /// Fills `options` with the declared defaults.
@@ -471,6 +517,7 @@ pub struct verin_solution_unknowns_options {
 pub unsafe extern "C" fn verin_solution_unknowns_options_init(options: *mut verin_solution_unknowns_options) {
     let defaults = verin_solution_unknowns_options {
         size: size_of::<verin_solution_unknowns_options>(),
+        budget: std::ptr::null(),
     };
     // SAFETY: `options` is null or writable, as the header's contract requires.
     unsafe { raw::clear(options, defaults) }
@@ -482,8 +529,16 @@ pub unsafe extern "C" fn verin_solution_unknowns_options_init(options: *mut veri
 ///
 /// `options` is null or an initialized `verin_solution_unknowns_options` of at least its `size` bytes.
 unsafe fn solution_unknowns_options(ctx: &Ctx<'_>, options: *const verin_solution_unknowns_options) -> Result<SolutionUnknownsOptions, Error> {
-    let _ = (ctx, options);
-    Ok(SolutionUnknownsOptions::default())
+    let mut chosen = SolutionUnknownsOptions::default();
+    let _ = ctx;
+    // SAFETY: fields are read only within the struct's `size`, as the header's contract requires.
+    unsafe {
+        let size = raw::options_size(options);
+        if let Some(budget) = raw::field::<_, *const crate::CallBudget>(options, size, offset_of!(verin_solution_unknowns_options, budget)) {
+            chosen.budget = crate::CallBudget::read(budget)?;
+        }
+    }
+    Ok(chosen)
 }
 
 /// Returns the unknowns solved for, in order.
@@ -513,6 +568,7 @@ pub unsafe extern "C" fn verin_solution_unknowns(
 pub struct verin_solution_set_options {
     /// The struct's size, set by the init function.
     pub size: usize,
+    pub budget: *const crate::CallBudget,
 }
 
 /// Fills `options` with the declared defaults.
@@ -524,6 +580,7 @@ pub struct verin_solution_set_options {
 pub unsafe extern "C" fn verin_solution_set_options_init(options: *mut verin_solution_set_options) {
     let defaults = verin_solution_set_options {
         size: size_of::<verin_solution_set_options>(),
+        budget: std::ptr::null(),
     };
     // SAFETY: `options` is null or writable, as the header's contract requires.
     unsafe { raw::clear(options, defaults) }
@@ -535,8 +592,16 @@ pub unsafe extern "C" fn verin_solution_set_options_init(options: *mut verin_sol
 ///
 /// `options` is null or an initialized `verin_solution_set_options` of at least its `size` bytes.
 unsafe fn solution_set_options(ctx: &Ctx<'_>, options: *const verin_solution_set_options) -> Result<SolutionSetOptions, Error> {
-    let _ = (ctx, options);
-    Ok(SolutionSetOptions::default())
+    let mut chosen = SolutionSetOptions::default();
+    let _ = ctx;
+    // SAFETY: fields are read only within the struct's `size`, as the header's contract requires.
+    unsafe {
+        let size = raw::options_size(options);
+        if let Some(budget) = raw::field::<_, *const crate::CallBudget>(options, size, offset_of!(verin_solution_set_options, budget)) {
+            chosen.budget = crate::CallBudget::read(budget)?;
+        }
+    }
+    Ok(chosen)
 }
 
 /// Returns the answer set: a set (`FiniteSet`, `ImageSet`, their `Union`, with the unevaluated `solve(...)` for what was not found), or a piecewise value of sets for cases.
@@ -566,6 +631,7 @@ pub unsafe extern "C" fn verin_solution_set(
 pub struct verin_solution_is_finite_options {
     /// The struct's size, set by the init function.
     pub size: usize,
+    pub budget: *const crate::CallBudget,
 }
 
 /// Fills `options` with the declared defaults.
@@ -577,6 +643,7 @@ pub struct verin_solution_is_finite_options {
 pub unsafe extern "C" fn verin_solution_is_finite_options_init(options: *mut verin_solution_is_finite_options) {
     let defaults = verin_solution_is_finite_options {
         size: size_of::<verin_solution_is_finite_options>(),
+        budget: std::ptr::null(),
     };
     // SAFETY: `options` is null or writable, as the header's contract requires.
     unsafe { raw::clear(options, defaults) }
@@ -588,8 +655,16 @@ pub unsafe extern "C" fn verin_solution_is_finite_options_init(options: *mut ver
 ///
 /// `options` is null or an initialized `verin_solution_is_finite_options` of at least its `size` bytes.
 unsafe fn solution_is_finite_options(ctx: &Ctx<'_>, options: *const verin_solution_is_finite_options) -> Result<SolutionIsFiniteOptions, Error> {
-    let _ = (ctx, options);
-    Ok(SolutionIsFiniteOptions::default())
+    let mut chosen = SolutionIsFiniteOptions::default();
+    let _ = ctx;
+    // SAFETY: fields are read only within the struct's `size`, as the header's contract requires.
+    unsafe {
+        let size = raw::options_size(options);
+        if let Some(budget) = raw::field::<_, *const crate::CallBudget>(options, size, offset_of!(verin_solution_is_finite_options, budget)) {
+            chosen.budget = crate::CallBudget::read(budget)?;
+        }
+    }
+    Ok(chosen)
 }
 
 /// Returns whether there are finitely many solutions in every case: unknown when part of the answer is not found.
@@ -619,6 +694,7 @@ pub unsafe extern "C" fn verin_solution_is_finite(
 pub struct verin_solution_free_unknowns_options {
     /// The struct's size, set by the init function.
     pub size: usize,
+    pub budget: *const crate::CallBudget,
 }
 
 /// Fills `options` with the declared defaults.
@@ -630,6 +706,7 @@ pub struct verin_solution_free_unknowns_options {
 pub unsafe extern "C" fn verin_solution_free_unknowns_options_init(options: *mut verin_solution_free_unknowns_options) {
     let defaults = verin_solution_free_unknowns_options {
         size: size_of::<verin_solution_free_unknowns_options>(),
+        budget: std::ptr::null(),
     };
     // SAFETY: `options` is null or writable, as the header's contract requires.
     unsafe { raw::clear(options, defaults) }
@@ -641,8 +718,16 @@ pub unsafe extern "C" fn verin_solution_free_unknowns_options_init(options: *mut
 ///
 /// `options` is null or an initialized `verin_solution_free_unknowns_options` of at least its `size` bytes.
 unsafe fn solution_free_unknowns_options(ctx: &Ctx<'_>, options: *const verin_solution_free_unknowns_options) -> Result<SolutionFreeUnknownsOptions, Error> {
-    let _ = (ctx, options);
-    Ok(SolutionFreeUnknownsOptions::default())
+    let mut chosen = SolutionFreeUnknownsOptions::default();
+    let _ = ctx;
+    // SAFETY: fields are read only within the struct's `size`, as the header's contract requires.
+    unsafe {
+        let size = raw::options_size(options);
+        if let Some(budget) = raw::field::<_, *const crate::CallBudget>(options, size, offset_of!(verin_solution_free_unknowns_options, budget)) {
+            chosen.budget = crate::CallBudget::read(budget)?;
+        }
+    }
+    Ok(chosen)
 }
 
 /// Returns the unknowns left free in a family, such as `y` for `x + y = 1` solved for `x, y`.
@@ -672,6 +757,7 @@ pub unsafe extern "C" fn verin_solution_free_unknowns(
 pub struct verin_solution_introduced_symbols_options {
     /// The struct's size, set by the init function.
     pub size: usize,
+    pub budget: *const crate::CallBudget,
 }
 
 /// Fills `options` with the declared defaults.
@@ -683,6 +769,7 @@ pub struct verin_solution_introduced_symbols_options {
 pub unsafe extern "C" fn verin_solution_introduced_symbols_options_init(options: *mut verin_solution_introduced_symbols_options) {
     let defaults = verin_solution_introduced_symbols_options {
         size: size_of::<verin_solution_introduced_symbols_options>(),
+        budget: std::ptr::null(),
     };
     // SAFETY: `options` is null or writable, as the header's contract requires.
     unsafe { raw::clear(options, defaults) }
@@ -694,8 +781,16 @@ pub unsafe extern "C" fn verin_solution_introduced_symbols_options_init(options:
 ///
 /// `options` is null or an initialized `verin_solution_introduced_symbols_options` of at least its `size` bytes.
 unsafe fn solution_introduced_symbols_options(ctx: &Ctx<'_>, options: *const verin_solution_introduced_symbols_options) -> Result<SolutionIntroducedSymbolsOptions, Error> {
-    let _ = (ctx, options);
-    Ok(SolutionIntroducedSymbolsOptions::default())
+    let mut chosen = SolutionIntroducedSymbolsOptions::default();
+    let _ = ctx;
+    // SAFETY: fields are read only within the struct's `size`, as the header's contract requires.
+    unsafe {
+        let size = raw::options_size(options);
+        if let Some(budget) = raw::field::<_, *const crate::CallBudget>(options, size, offset_of!(verin_solution_introduced_symbols_options, budget)) {
+            chosen.budget = crate::CallBudget::read(budget)?;
+        }
+    }
+    Ok(chosen)
 }
 
 /// Returns the symbols the solver introduced to range over a family, such as the integer `n` of `n·π` for `sin(x) = 0`.
@@ -725,6 +820,7 @@ pub unsafe extern "C" fn verin_solution_introduced_symbols(
 pub struct verin_solution_general_options {
     /// The struct's size, set by the init function.
     pub size: usize,
+    pub budget: *const crate::CallBudget,
 }
 
 /// Fills `options` with the declared defaults.
@@ -736,6 +832,7 @@ pub struct verin_solution_general_options {
 pub unsafe extern "C" fn verin_solution_general_options_init(options: *mut verin_solution_general_options) {
     let defaults = verin_solution_general_options {
         size: size_of::<verin_solution_general_options>(),
+        budget: std::ptr::null(),
     };
     // SAFETY: `options` is null or writable, as the header's contract requires.
     unsafe { raw::clear(options, defaults) }
@@ -747,8 +844,16 @@ pub unsafe extern "C" fn verin_solution_general_options_init(options: *mut verin
 ///
 /// `options` is null or an initialized `verin_solution_general_options` of at least its `size` bytes.
 unsafe fn solution_general_options(ctx: &Ctx<'_>, options: *const verin_solution_general_options) -> Result<SolutionGeneralOptions, Error> {
-    let _ = (ctx, options);
-    Ok(SolutionGeneralOptions::default())
+    let mut chosen = SolutionGeneralOptions::default();
+    let _ = ctx;
+    // SAFETY: fields are read only within the struct's `size`, as the header's contract requires.
+    unsafe {
+        let size = raw::options_size(options);
+        if let Some(budget) = raw::field::<_, *const crate::CallBudget>(options, size, offset_of!(verin_solution_general_options, budget)) {
+            chosen.budget = crate::CallBudget::read(budget)?;
+        }
+    }
+    Ok(chosen)
 }
 
 /// Returns the one family of the answer as `[[unknown, value], ...]` for the solved unknowns (free unknowns have no value). Raises when several families are needed, the answer is split into cases, or it is not found in full.
@@ -778,6 +883,7 @@ pub unsafe extern "C" fn verin_solution_general(
 pub struct verin_solution_definedness_options {
     /// The struct's size, set by the init function.
     pub size: usize,
+    pub budget: *const crate::CallBudget,
 }
 
 /// Fills `options` with the declared defaults.
@@ -789,6 +895,7 @@ pub struct verin_solution_definedness_options {
 pub unsafe extern "C" fn verin_solution_definedness_options_init(options: *mut verin_solution_definedness_options) {
     let defaults = verin_solution_definedness_options {
         size: size_of::<verin_solution_definedness_options>(),
+        budget: std::ptr::null(),
     };
     // SAFETY: `options` is null or writable, as the header's contract requires.
     unsafe { raw::clear(options, defaults) }
@@ -800,8 +907,16 @@ pub unsafe extern "C" fn verin_solution_definedness_options_init(options: *mut v
 ///
 /// `options` is null or an initialized `verin_solution_definedness_options` of at least its `size` bytes.
 unsafe fn solution_definedness_options(ctx: &Ctx<'_>, options: *const verin_solution_definedness_options) -> Result<SolutionDefinednessOptions, Error> {
-    let _ = (ctx, options);
-    Ok(SolutionDefinednessOptions::default())
+    let mut chosen = SolutionDefinednessOptions::default();
+    let _ = ctx;
+    // SAFETY: fields are read only within the struct's `size`, as the header's contract requires.
+    unsafe {
+        let size = raw::options_size(options);
+        if let Some(budget) = raw::field::<_, *const crate::CallBudget>(options, size, offset_of!(verin_solution_definedness_options, budget)) {
+            chosen.budget = crate::CallBudget::read(budget)?;
+        }
+    }
+    Ok(chosen)
 }
 
 /// Returns where the equations are defined, as a condition on the parameters (`y ≠ 0` for `(x + 1)/y = 0`); `true` when they are defined everywhere.

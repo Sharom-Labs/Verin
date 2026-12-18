@@ -83,7 +83,18 @@ macro_rules! lazy_class {
                 let expression = slf.cast::<Expression>()?.get();
                 let handle = expression.handle;
                 crate::engine::run_expression(py, &expression.workspace, move |ctx| {
-                    ctx.force_tree(handle)
+                    let outcome = verin::run_intrinsic(
+                        ctx,
+                        "evaluate",
+                        &[verin::Value::Expr(handle)],
+                        Default::default(),
+                        |ctx| ctx.force_tree(handle).map(verin::Value::Expr),
+                    )?;
+                    match outcome {
+                        verin::CallOutcome::Value(verin::Value::Expr(e))
+                        | verin::CallOutcome::Incomplete(e) => Ok(e),
+                        _ => unreachable!("evaluation always returns an expression"),
+                    }
                 })
             }
         }
@@ -216,6 +227,14 @@ impl Described {
             handle,
             kind: kind_of(ctx, handle)?,
         })
+    }
+
+    /// The diagnostic expression of an interrupted predicate is not truthy.
+    pub(crate) fn undecided(handle: Expr) -> Self {
+        Self {
+            handle,
+            kind: Kind::Condition,
+        }
     }
 
     /// For a handle whose node kind is known (construction returns it).

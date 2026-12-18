@@ -37,8 +37,12 @@ impl ErrorRecord {
             }
             _ => (None, None, Vec::new()),
         };
+        let resume = match &error.kind {
+            ErrorKind::Incomplete { expression, .. } => Some(*expression),
+            _ => None,
+        };
         ErrorRecord {
-            resume: None,
+            resume,
             message: c_string(&error.message),
             error,
             name,

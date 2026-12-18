@@ -4,7 +4,7 @@
 
 use verin_kernel::{Ctx, Error, Expr, Truth, Value};
 
-use crate::{OperationCache, into_expression, into_truth};
+use crate::{CallBudget, OperationCache, TypedCall, into_expression, into_truth};
 
 /// The operations this area declares, for `RegistryBuilder::finish`.
 pub(crate) const OPERATION_NAMES: &[&str] = &["operator.from_formula", "operator.apply", "operator.is_linear"];
@@ -14,9 +14,9 @@ pub(crate) const CACHEABLE_OPERATIONS: &[&str] = &[];
 
 /// The declared parameter types of this area's operations, for bindings.
 pub(crate) const OPERATION_SIGNATURES: &[crate::OperationSignature] = &[
-    crate::OperationSignature { name: "operator.from_formula", parameters: &[crate::ParameterType::Expression, crate::ParameterType::Optional(&crate::ParameterType::Text)], pending_class: crate::PendingClass::Expression },
-    crate::OperationSignature { name: "operator.apply", parameters: &[crate::ParameterType::Expression, crate::ParameterType::Expression], pending_class: crate::PendingClass::Expression },
-    crate::OperationSignature { name: "operator.is_linear", parameters: &[crate::ParameterType::Expression], pending_class: crate::PendingClass::Expression },
+    crate::OperationSignature { name: "operator.from_formula", parameters: &[crate::ParameterType::Expression, crate::ParameterType::Optional(&crate::ParameterType::Text)], pending_class: crate::PendingClass::Expression, result: crate::CallResultKind::Expression },
+    crate::OperationSignature { name: "operator.apply", parameters: &[crate::ParameterType::Expression, crate::ParameterType::Expression], pending_class: crate::PendingClass::Expression, result: crate::CallResultKind::Expression },
+    crate::OperationSignature { name: "operator.is_linear", parameters: &[crate::ParameterType::Expression], pending_class: crate::PendingClass::Expression, result: crate::CallResultKind::Truth },
 ];
 
 static OPERATOR_FROM_FORMULA: OperationCache = OperationCache::new("operator.from_formula");
@@ -30,33 +30,46 @@ static OPERATOR_IS_LINEAR: OperationCache = OperationCache::new("operator.is_lin
 pub struct OperatorFromFormulaOptions {
     /// The optional name of the operator.
     pub name: Option<String>,
+    /// Time and memory caps for this call.
+    pub budget: CallBudget,
 }
 
 impl Default for OperatorFromFormulaOptions {
     fn default() -> OperatorFromFormulaOptions {
         OperatorFromFormulaOptions {
             name: None,
+            budget: CallBudget::default(),
         }
     }
 }
 
 /// Options for `operator.apply`.
 #[derive(Clone, Debug, PartialEq)]
-pub struct OperatorApplyOptions {}
+pub struct OperatorApplyOptions {
+    /// Time and memory caps for this call.
+    pub budget: CallBudget,
+}
 
 impl Default for OperatorApplyOptions {
     fn default() -> OperatorApplyOptions {
-        OperatorApplyOptions {}
+        OperatorApplyOptions {
+            budget: CallBudget::default(),
+        }
     }
 }
 
 /// Options for `operator.is_linear`.
 #[derive(Clone, Debug, PartialEq)]
-pub struct OperatorIsLinearOptions {}
+pub struct OperatorIsLinearOptions {
+    /// Time and memory caps for this call.
+    pub budget: CallBudget,
+}
 
 impl Default for OperatorIsLinearOptions {
     fn default() -> OperatorIsLinearOptions {
-        OperatorIsLinearOptions {}
+        OperatorIsLinearOptions {
+            budget: CallBudget::default(),
+        }
     }
 }
 
@@ -90,26 +103,26 @@ pub trait SetsOperations {
 
 macro_rules! methods { () => {
     fn operator_from_formula(&self, f: Expr, options: OperatorFromFormulaOptions) -> Result<Expr, Error> {
-        let OperatorFromFormulaOptions { name } = options;
-        let result = self.call(OPERATOR_FROM_FORMULA.resolve(self)?, &[
+        let OperatorFromFormulaOptions { name, budget } = options;
+        let result = self.typed_call(&OPERATOR_FROM_FORMULA, &[
             Value::Expr(f),
             match name { Some(value) => Value::Text(value), None => Value::Nothing },
-        ])?;
+        ], budget, crate::CallResultKind::Expression)?;
         into_expression("operator.from_formula", result)
     }
 
     fn operator_apply(&self, operator: Expr, f: Expr, options: OperatorApplyOptions) -> Result<Expr, Error> {
-        let OperatorApplyOptions {} = options;
-        let result = self.call(OPERATOR_APPLY.resolve(self)?, &[
+        let OperatorApplyOptions { budget } = options;
+        let result = self.typed_call(&OPERATOR_APPLY, &[
             Value::Expr(operator),
             Value::Expr(f),
-        ])?;
+        ], budget, crate::CallResultKind::Expression)?;
         into_expression("operator.apply", result)
     }
 
     fn operator_is_linear(&self, operator: Expr, options: OperatorIsLinearOptions) -> Result<Truth, Error> {
-        let OperatorIsLinearOptions {} = options;
-        let result = self.call(OPERATOR_IS_LINEAR.resolve(self)?, &[Value::Expr(operator)])?;
+        let OperatorIsLinearOptions { budget } = options;
+        let result = self.typed_call(&OPERATOR_IS_LINEAR, &[Value::Expr(operator)], budget, crate::CallResultKind::Truth)?;
         into_truth("operator.is_linear", result)
     }
 } }
