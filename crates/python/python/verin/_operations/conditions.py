@@ -20,7 +20,7 @@ class ConditionsMethods:
 
     __slots__ = ()
 
-    def equal_to(self, other: Expression, *, budget: timedelta | dict[str, int | timedelta] | None = None) -> Condition:
+    def equal_to(self, other: Expression, *, budget: timedelta | dict[str, int | timedelta] | None = None) -> Condition | Expression:
         """Returns the condition that this expression equals `other`.
 
         Args:
@@ -29,7 +29,7 @@ class ConditionsMethods:
         """
         return _verin.call("equal_to", self, other, budget=budget)
 
-    def not_equal_to(self, other: Expression, *, budget: timedelta | dict[str, int | timedelta] | None = None) -> Condition:
+    def not_equal_to(self, other: Expression, *, budget: timedelta | dict[str, int | timedelta] | None = None) -> Condition | Expression:
         """Returns the condition that this expression does not equal `other`.
 
         Args:
@@ -38,7 +38,7 @@ class ConditionsMethods:
         """
         return _verin.call("not_equal_to", self, other, budget=budget)
 
-    def less_than(self, other: Expression, *, budget: timedelta | dict[str, int | timedelta] | None = None) -> Condition:
+    def less_than(self, other: Expression, *, budget: timedelta | dict[str, int | timedelta] | None = None) -> Condition | Expression:
         """Returns the condition that this expression is less than `other`.
 
         Args:
@@ -47,7 +47,7 @@ class ConditionsMethods:
         """
         return _verin.call("less_than", self, other, budget=budget)
 
-    def less_than_or_equal_to(self, other: Expression, *, budget: timedelta | dict[str, int | timedelta] | None = None) -> Condition:
+    def less_than_or_equal_to(self, other: Expression, *, budget: timedelta | dict[str, int | timedelta] | None = None) -> Condition | Expression:
         """Returns the condition that this expression is less than or equal to `other`.
 
         Args:
@@ -56,7 +56,7 @@ class ConditionsMethods:
         """
         return _verin.call("less_than_or_equal_to", self, other, budget=budget)
 
-    def greater_than(self, other: Expression, *, budget: timedelta | dict[str, int | timedelta] | None = None) -> Condition:
+    def greater_than(self, other: Expression, *, budget: timedelta | dict[str, int | timedelta] | None = None) -> Condition | Expression:
         """Returns the condition that this expression is greater than `other`.
 
         Args:
@@ -65,7 +65,7 @@ class ConditionsMethods:
         """
         return _verin.call("greater_than", self, other, budget=budget)
 
-    def greater_than_or_equal_to(self, other: Expression, *, budget: timedelta | dict[str, int | timedelta] | None = None) -> Condition:
+    def greater_than_or_equal_to(self, other: Expression, *, budget: timedelta | dict[str, int | timedelta] | None = None) -> Condition | Expression:
         """Returns the condition that this expression is greater than or equal to `other`.
 
         Args:
@@ -74,7 +74,7 @@ class ConditionsMethods:
         """
         return _verin.call("greater_than_or_equal_to", self, other, budget=budget)
 
-    def element_of(self, set: Expression, *, budget: timedelta | dict[str, int | timedelta] | None = None) -> Condition:
+    def element_of(self, set: Expression, *, budget: timedelta | dict[str, int | timedelta] | None = None) -> Condition | Expression:
         """Returns the condition that this expression is an element of `set`.
 
         Args:
@@ -83,7 +83,7 @@ class ConditionsMethods:
         """
         return _verin.call("element_of", self, set, budget=budget)
 
-    def allows(self, condition: Condition, *, budget: timedelta | dict[str, int | timedelta] | None = None) -> bool | _Unknown:
+    def allows(self, condition: Condition, *, budget: timedelta | dict[str, int | timedelta] | None = None) -> bool | _Unknown | Expression:
         """Whether the condition can hold where this expression is defined, including its guards. Returns Unknown when undecided.
 
         Args:
@@ -124,7 +124,7 @@ class ConditionsConditionMethods:
 
     __slots__ = ()
 
-    def implies(self, other: Condition, *, budget: timedelta | dict[str, int | timedelta] | None = None) -> Condition:
+    def implies(self, other: Condition, *, budget: timedelta | dict[str, int | timedelta] | None = None) -> Condition | Expression:
         """Returns the condition that this condition implies `other`.
 
         Args:
@@ -133,7 +133,7 @@ class ConditionsConditionMethods:
         """
         return _verin.call("implies", self, other, budget=budget)
 
-    def always(self, *, budget: timedelta | dict[str, int | timedelta] | None = None) -> bool | _Unknown:
+    def always(self, *, budget: timedelta | dict[str, int | timedelta] | None = None) -> bool | _Unknown | Expression:
         """Whether the condition holds everywhere it is defined. False requires a counterexample. Returns Unknown when undecided.
 
         Args:
@@ -141,7 +141,7 @@ class ConditionsConditionMethods:
         """
         return _decision(_verin.call("always", self, budget=budget))
 
-    def sometimes(self, *, budget: timedelta | dict[str, int | timedelta] | None = None) -> bool | _Unknown:
+    def sometimes(self, *, budget: timedelta | dict[str, int | timedelta] | None = None) -> bool | _Unknown | Expression:
         """Whether the condition holds at some point of its defined domain. True requires a witness. Returns Unknown when undecided.
 
         Args:

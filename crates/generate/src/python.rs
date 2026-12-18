@@ -251,17 +251,14 @@ fn class_name(kind: Type) -> &'static str {
 // shared dispatch and inherits the scope limits. Lane C owns the removal
 // of the old simplify-specific `budget` parameter.
 fn budget_keyword(operation: &Operation) -> bool {
-    operation.style != CallStyle::Property
-        && operation
-            .parameters
-            .iter()
-            .all(|parameter| parameter.name != "budget")
+    operation.style != CallStyle::Property && operation.has_call_budget()
 }
 
 fn imports(operations: &[&Operation], stub: bool) -> String {
     let mut typing = BTreeSet::new();
     let mut classes = BTreeSet::new();
     for operation in operations {
+        classes.insert("Expression");
         if operation.lazy != LazyForm::No {
             classes.insert("LazyExpression");
             if stub {
@@ -491,6 +488,11 @@ fn write_function(
     } else {
         hint(operation.result)
     };
+    let result = if result == "Expression" {
+        result
+    } else {
+        format!("{result} | Expression")
+    };
     let deferred = operation.lazy == LazyForm::DeferredByDefault;
     let paired = operation.lazy != LazyForm::No;
     let lazy_result = format!("LazyExpression[{result}]");
@@ -517,7 +519,7 @@ fn write_function(
                 let (params, _) = python_parameters(report, method);
                 writeln!(
                     helpers,
-                    "    def report({}) -> Report: ...",
+                    "    def report({}) -> Report | Expression: ...",
                     params.join(", ")
                 )
                 .unwrap();
@@ -538,16 +540,22 @@ fn write_function(
     let arguments = call.join(", ");
     let entry = if deferred { "_defer" } else { "call" };
     let dispatch = format!("_verin.{entry}({arguments})");
-    if operation.name == "characters" {
-        writeln!(out, "{indent}    return _character_table({dispatch})").unwrap();
+    let conversion = if operation.name == "characters" {
+        Some("_character_table(result)")
     } else if operation.result == Type::List(&Type::IncompletePart) {
+        Some("[_IncompletePart(*row) for row in result]")
+    } else if operation.result == Type::Report {
+        Some("Report(*result)")
+    } else {
+        None
+    };
+    if let Some(conversion) = conversion {
+        writeln!(out, "{indent}    result = {dispatch}").unwrap();
         writeln!(
             out,
-            "{indent}    return [_IncompletePart(*row) for row in {dispatch}]"
+            "{indent}    return result if isinstance(result, _verin.Expression) else {conversion}"
         )
         .unwrap();
-    } else if operation.result == Type::Report {
-        writeln!(out, "{indent}    return Report(*{dispatch})").unwrap();
     } else if operation.area == Area::Conditions && operation.result == Type::Truth {
         writeln!(out, "{indent}    return _decision({dispatch})").unwrap();
     } else {

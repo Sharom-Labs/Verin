@@ -5,7 +5,7 @@ from verin import Approximation, Expression, Float
 
 
 class NumericMethods:
-    def numeric(self, *, digits: int | None = None, bits: int | None = None, budget: timedelta | dict[str, int | timedelta] | None = None) -> Approximation: ...
+    def numeric(self, *, digits: int | None = None, bits: int | None = None, budget: timedelta | dict[str, int | timedelta] | None = None) -> Approximation | Expression: ...
 
 
 EXPRESSION_METHODS: tuple[type, ...] = (NumericMethods,)
@@ -14,7 +14,7 @@ CONDITION_METHODS: tuple[type, ...] = ()
 
 
 class NumericFloatMethods:
-    def __new__(cls, value: Expression, *, digits: int | None = None, bits: int | None = None, budget: timedelta | dict[str, int | timedelta] | None = None) -> Float: ...
+    def __new__(cls, value: Expression, *, digits: int | None = None, bits: int | None = None, budget: timedelta | dict[str, int | timedelta] | None = None) -> Float | Expression: ...
 
 
 FLOAT_METHODS: tuple[type, ...] = (NumericFloatMethods,)

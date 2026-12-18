@@ -28,7 +28,7 @@ class AlgebraicNumbersMethods:
         """
         return _verin.call("root_of", self, variable, index, budget=budget)
 
-    def all_roots(self, variable: Expression, *, budget: timedelta | dict[str, int | timedelta] | None = None) -> list[Expression]:
+    def all_roots(self, variable: Expression, *, budget: timedelta | dict[str, int | timedelta] | None = None) -> list[Expression] | Expression:
         """Returns every root of this polynomial, with multiplicity, in root order.
 
         Args:
@@ -37,7 +37,7 @@ class AlgebraicNumbersMethods:
         """
         return _verin.call("all_roots", self, variable, budget=budget)
 
-    def real_roots(self, variable: Expression, *, budget: timedelta | dict[str, int | timedelta] | None = None) -> list[Expression]:
+    def real_roots(self, variable: Expression, *, budget: timedelta | dict[str, int | timedelta] | None = None) -> list[Expression] | Expression:
         """Returns the real roots of this polynomial, with multiplicity, ascending.
 
         Args:

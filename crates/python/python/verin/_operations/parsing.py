@@ -37,7 +37,7 @@ EXPRESSION_METHODS = (ParsingMethods,)
 CONDITION_METHODS = ()
 
 
-def characters(group: str | None = None, *, search: str | None = None, budget: timedelta | dict[str, int | timedelta] | None = None) -> list[Character]:
+def characters(group: str | None = None, *, search: str | None = None, budget: timedelta | dict[str, int | timedelta] | None = None) -> list[Character] | Expression:
     """Lists the special characters accepted by the parser, optionally filtered by group and search text.
 
     Args:
@@ -45,6 +45,7 @@ def characters(group: str | None = None, *, search: str | None = None, budget: t
         search: Case-insensitive text in the name, LaTeX, or meaning.
         budget: Time and/or process memory caps for this call.
     """
-    return _character_table(_verin.call("characters", group, search, budget=budget))
+    result = _verin.call("characters", group, search, budget=budget)
+    return result if isinstance(result, _verin.Expression) else _character_table(result)
 
 __all__ = ["ParsingMethods", "characters"]

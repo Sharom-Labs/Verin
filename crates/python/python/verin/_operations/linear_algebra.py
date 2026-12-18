@@ -50,7 +50,7 @@ class LinearAlgebraMethods:
         """
         return _verin.call("zero_matrix", rows, columns, budget=budget)
 
-    def shape(self, *, budget: timedelta | dict[str, int | timedelta] | None = None) -> list[Expression]:
+    def shape(self, *, budget: timedelta | dict[str, int | timedelta] | None = None) -> list[Expression] | Expression:
         """Returns the number of rows and the number of columns.
 
         Args:
@@ -123,7 +123,7 @@ class LinearAlgebraMethods:
         return _verin._defer("determinant", self, budget=budget)
 
     @_WithLazy
-    def inverse(self, *, budget: timedelta | dict[str, int | timedelta] | None = None) -> LazyExpression[Matrix]:
+    def inverse(self, *, budget: timedelta | dict[str, int | timedelta] | None = None) -> LazyExpression[Matrix | Expression]:
         """[deferred] Deferred: computed when observed.
         Returns the inverse of a square matrix, guarded by a nonzero determinant when symbolic; raises SingularMatrix when exactly singular.
 
@@ -133,7 +133,7 @@ class LinearAlgebraMethods:
         return _verin._defer("inverse", self, budget=budget)
 
     @inverse._deferred
-    def inverse(self, *, budget: timedelta | dict[str, int | timedelta] | None = None) -> LazyExpression[Matrix]:
+    def inverse(self, *, budget: timedelta | dict[str, int | timedelta] | None = None) -> LazyExpression[Matrix | Expression]:
         """[deferred] Deferred: computed when observed.
         Returns the inverse of a square matrix, guarded by a nonzero determinant when symbolic; raises SingularMatrix when exactly singular.
 
@@ -143,7 +143,7 @@ class LinearAlgebraMethods:
         return _verin._defer("inverse", self, budget=budget)
 
     @_WithLazy
-    def linear_solve(self, right_side: Expression, *, budget: timedelta | dict[str, int | timedelta] | None = None) -> Matrix:
+    def linear_solve(self, right_side: Expression, *, budget: timedelta | dict[str, int | timedelta] | None = None) -> Matrix | Expression:
         """Returns every solution of `matrix * x = right_side`, with fresh parameters for a family; raises Undefined when there is none.
 
         Args:
@@ -153,7 +153,7 @@ class LinearAlgebraMethods:
         return _verin.call("linear_solve", self, right_side, budget=budget)
 
     @linear_solve._deferred
-    def linear_solve(self, right_side: Expression, *, budget: timedelta | dict[str, int | timedelta] | None = None) -> LazyExpression[Matrix]:
+    def linear_solve(self, right_side: Expression, *, budget: timedelta | dict[str, int | timedelta] | None = None) -> LazyExpression[Matrix | Expression]:
         """[deferred] Deferred: computed when observed.
         Returns every solution of `matrix * x = right_side`, with fresh parameters for a family; raises Undefined when there is none.
 
@@ -164,7 +164,7 @@ class LinearAlgebraMethods:
         return _verin._defer("linear_solve", self, right_side, budget=budget)
 
     @_WithLazy
-    def row_reduce(self, *, budget: timedelta | dict[str, int | timedelta] | None = None) -> Matrix:
+    def row_reduce(self, *, budget: timedelta | dict[str, int | timedelta] | None = None) -> Matrix | Expression:
         """Returns the reduced row echelon form of a matrix.
 
         Args:
@@ -173,7 +173,7 @@ class LinearAlgebraMethods:
         return _verin.call("row_reduce", self, budget=budget)
 
     @row_reduce._deferred
-    def row_reduce(self, *, budget: timedelta | dict[str, int | timedelta] | None = None) -> LazyExpression[Matrix]:
+    def row_reduce(self, *, budget: timedelta | dict[str, int | timedelta] | None = None) -> LazyExpression[Matrix | Expression]:
         """[deferred] Deferred: computed when observed.
         Returns the reduced row echelon form of a matrix.
 
@@ -182,7 +182,7 @@ class LinearAlgebraMethods:
         """
         return _verin._defer("row_reduce", self, budget=budget)
 
-    def pivot_columns(self, *, budget: timedelta | dict[str, int | timedelta] | None = None) -> list[int]:
+    def pivot_columns(self, *, budget: timedelta | dict[str, int | timedelta] | None = None) -> list[int] | Expression:
         """Returns the pivot columns of the reduced row echelon form, counted from 0.
 
         Args:
@@ -190,7 +190,7 @@ class LinearAlgebraMethods:
         """
         return _verin.call("pivot_columns", self, budget=budget)
 
-    def rank(self, *, budget: timedelta | dict[str, int | timedelta] | None = None) -> int:
+    def rank(self, *, budget: timedelta | dict[str, int | timedelta] | None = None) -> int | Expression:
         """Returns the rank of a matrix.
 
         Args:
@@ -198,7 +198,7 @@ class LinearAlgebraMethods:
         """
         return _verin.call("rank", self, budget=budget)
 
-    def null_space(self, *, budget: timedelta | dict[str, int | timedelta] | None = None) -> list[Expression]:
+    def null_space(self, *, budget: timedelta | dict[str, int | timedelta] | None = None) -> list[Expression] | Expression:
         """Returns a basis of the null space as column vectors.
 
         Args:
@@ -228,7 +228,7 @@ class LinearAlgebraMethods:
         return _verin._defer("characteristic_polynomial", self, variable, budget=budget)
 
     @_WithLazy
-    def matrix_power(self, exponent: int, *, budget: timedelta | dict[str, int | timedelta] | None = None) -> LazyExpression[Matrix]:
+    def matrix_power(self, exponent: int, *, budget: timedelta | dict[str, int | timedelta] | None = None) -> LazyExpression[Matrix | Expression]:
         """[deferred] Deferred: computed when observed.
         Returns the integer power of a square matrix; a negative exponent inverts, guarded by a nonzero determinant.
 
@@ -239,7 +239,7 @@ class LinearAlgebraMethods:
         return _verin._defer("matrix_power", self, exponent, budget=budget)
 
     @matrix_power._deferred
-    def matrix_power(self, exponent: int, *, budget: timedelta | dict[str, int | timedelta] | None = None) -> LazyExpression[Matrix]:
+    def matrix_power(self, exponent: int, *, budget: timedelta | dict[str, int | timedelta] | None = None) -> LazyExpression[Matrix | Expression]:
         """[deferred] Deferred: computed when observed.
         Returns the integer power of a square matrix; a negative exponent inverts, guarded by a nonzero determinant.
 
@@ -250,7 +250,7 @@ class LinearAlgebraMethods:
         return _verin._defer("matrix_power", self, exponent, budget=budget)
 
     @_WithLazy
-    def echelon_form(self, *, budget: timedelta | dict[str, int | timedelta] | None = None) -> Matrix:
+    def echelon_form(self, *, budget: timedelta | dict[str, int | timedelta] | None = None) -> Matrix | Expression:
         """Returns a row echelon form of a matrix, fraction-free where the entries allow; not the reduced form (see row_reduce).
 
         Args:
@@ -259,7 +259,7 @@ class LinearAlgebraMethods:
         return _verin.call("echelon_form", self, budget=budget)
 
     @echelon_form._deferred
-    def echelon_form(self, *, budget: timedelta | dict[str, int | timedelta] | None = None) -> LazyExpression[Matrix]:
+    def echelon_form(self, *, budget: timedelta | dict[str, int | timedelta] | None = None) -> LazyExpression[Matrix | Expression]:
         """[deferred] Deferred: computed when observed.
         Returns a row echelon form of a matrix, fraction-free where the entries allow; not the reduced form (see row_reduce).
 
@@ -268,7 +268,7 @@ class LinearAlgebraMethods:
         """
         return _verin._defer("echelon_form", self, budget=budget)
 
-    def row_space(self, *, budget: timedelta | dict[str, int | timedelta] | None = None) -> list[Expression]:
+    def row_space(self, *, budget: timedelta | dict[str, int | timedelta] | None = None) -> list[Expression] | Expression:
         """Returns a basis of the row space as row vectors: the nonzero rows of echelon_form.
 
         Args:
@@ -276,7 +276,7 @@ class LinearAlgebraMethods:
         """
         return _verin.call("row_space", self, budget=budget)
 
-    def column_space(self, *, budget: timedelta | dict[str, int | timedelta] | None = None) -> list[Expression]:
+    def column_space(self, *, budget: timedelta | dict[str, int | timedelta] | None = None) -> list[Expression] | Expression:
         """Returns a basis of the column space as column vectors: the matrix's columns at its pivot columns.
 
         Args:
@@ -295,7 +295,7 @@ class LinearAlgebraMethods:
         return _verin.call("cofactor", self, row, column, budget=budget)
 
     @_WithLazy
-    def cofactor_matrix(self, *, budget: timedelta | dict[str, int | timedelta] | None = None) -> LazyExpression[Matrix]:
+    def cofactor_matrix(self, *, budget: timedelta | dict[str, int | timedelta] | None = None) -> LazyExpression[Matrix | Expression]:
         """[deferred] Deferred: computed when observed.
         Returns the matrix of cofactors of a square matrix (the transpose of its adjugate).
 
@@ -305,7 +305,7 @@ class LinearAlgebraMethods:
         return _verin._defer("cofactor_matrix", self, budget=budget)
 
     @cofactor_matrix._deferred
-    def cofactor_matrix(self, *, budget: timedelta | dict[str, int | timedelta] | None = None) -> LazyExpression[Matrix]:
+    def cofactor_matrix(self, *, budget: timedelta | dict[str, int | timedelta] | None = None) -> LazyExpression[Matrix | Expression]:
         """[deferred] Deferred: computed when observed.
         Returns the matrix of cofactors of a square matrix (the transpose of its adjugate).
 
@@ -315,7 +315,7 @@ class LinearAlgebraMethods:
         return _verin._defer("cofactor_matrix", self, budget=budget)
 
     @_WithLazy
-    def adjugate(self, *, budget: timedelta | dict[str, int | timedelta] | None = None) -> LazyExpression[Matrix]:
+    def adjugate(self, *, budget: timedelta | dict[str, int | timedelta] | None = None) -> LazyExpression[Matrix | Expression]:
         """[deferred] Deferred: computed when observed.
         Returns the adjugate (classical adjoint) of a square matrix.
 
@@ -325,7 +325,7 @@ class LinearAlgebraMethods:
         return _verin._defer("adjugate", self, budget=budget)
 
     @adjugate._deferred
-    def adjugate(self, *, budget: timedelta | dict[str, int | timedelta] | None = None) -> LazyExpression[Matrix]:
+    def adjugate(self, *, budget: timedelta | dict[str, int | timedelta] | None = None) -> LazyExpression[Matrix | Expression]:
         """[deferred] Deferred: computed when observed.
         Returns the adjugate (classical adjoint) of a square matrix.
 
@@ -334,7 +334,7 @@ class LinearAlgebraMethods:
         """
         return _verin._defer("adjugate", self, budget=budget)
 
-    def is_nilpotent(self, *, budget: timedelta | dict[str, int | timedelta] | None = None) -> Condition:
+    def is_nilpotent(self, *, budget: timedelta | dict[str, int | timedelta] | None = None) -> Condition | Expression:
         """Returns the condition that a square matrix is nilpotent: `True` or `False` for numbers, otherwise the vanishing of its characteristic coefficients.
 
         Args:

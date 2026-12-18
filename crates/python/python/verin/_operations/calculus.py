@@ -43,7 +43,7 @@ class CalculusMethods:
         return _verin._defer("derivative", self, variable, order, budget=budget)
 
     @_WithLazy
-    def jacobian(self, variables: list[Expression], *, budget: timedelta | dict[str, int | timedelta] | None = None) -> Matrix:
+    def jacobian(self, variables: list[Expression], *, budget: timedelta | dict[str, int | timedelta] | None = None) -> Matrix | Expression:
         """Returns the Jacobian matrix of this vector of expressions with respect to `variables`.
 
         Args:
@@ -53,7 +53,7 @@ class CalculusMethods:
         return _verin.call("jacobian", self, variables, budget=budget)
 
     @jacobian._deferred
-    def jacobian(self, variables: list[Expression], *, budget: timedelta | dict[str, int | timedelta] | None = None) -> LazyExpression[Matrix]:
+    def jacobian(self, variables: list[Expression], *, budget: timedelta | dict[str, int | timedelta] | None = None) -> LazyExpression[Matrix | Expression]:
         """[deferred] Deferred: computed when observed.
         Returns the Jacobian matrix of this vector of expressions with respect to `variables`.
 
@@ -115,7 +115,7 @@ class CalculusMethods:
         return _verin.call("up_to", self, budget=budget)
 
     @property
-    def general_term(self) -> Expression | None:
+    def general_term(self) -> Expression | None | Expression:
         """The general term of an infinite series, when known."""
         return _verin.call("general_term", self)
 
@@ -165,17 +165,17 @@ class CalculusNoLimitMethods:
     __slots__ = ()
 
     @property
-    def left(self) -> Expression | None:
+    def left(self) -> Expression | None | Expression:
         """The limit from the left, or None without one-sided evidence."""
         return _verin.call("no_limit.left", self)
 
     @property
-    def right(self) -> Expression | None:
+    def right(self) -> Expression | None | Expression:
         """The limit from the right, or None without one-sided evidence."""
         return _verin.call("no_limit.right", self)
 
     @property
-    def bounds(self) -> list[Expression] | None:
+    def bounds(self) -> list[Expression] | None | Expression:
         """The lower and upper oscillation bounds, or None without oscillation evidence."""
         return _verin.call("no_limit.bounds", self)
 

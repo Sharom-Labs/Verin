@@ -45,7 +45,7 @@ class RewritingMethods:
         """
         return _verin._defer("replace_matching", self, pattern, becomes, where, budget=budget)
 
-    def free_symbols(self, *, budget: timedelta | dict[str, int | timedelta] | None = None) -> list[Expression]:
+    def free_symbols(self, *, budget: timedelta | dict[str, int | timedelta] | None = None) -> list[Expression] | Expression:
         """Returns the symbols this expression depends on, in canonical order, leaving out those bound by `for_all` and `exists`.
 
         Args:
@@ -53,7 +53,7 @@ class RewritingMethods:
         """
         return _verin.call("free_symbols", self, budget=budget)
 
-    def is_complete(self, *, budget: timedelta | dict[str, int | timedelta] | None = None) -> bool:
+    def is_complete(self, *, budget: timedelta | dict[str, int | timedelta] | None = None) -> bool | Expression:
         """Returns whether this answer is complete: no part of it, in any branch of a piecewise value, is an operation's unevaluated result (such as an integral no method could find).
 
         Args:
@@ -61,15 +61,16 @@ class RewritingMethods:
         """
         return _verin.call("is_complete", self, budget=budget)
 
-    def incomplete_parts(self, *, budget: timedelta | dict[str, int | timedelta] | None = None) -> list[_IncompletePart]:
+    def incomplete_parts(self, *, budget: timedelta | dict[str, int | timedelta] | None = None) -> list[_IncompletePart] | Expression:
         """Lists each incomplete part, why it is incomplete, and what to try next.
 
         Args:
             budget: Time and/or process memory caps for this call.
         """
-        return [_IncompletePart(*row) for row in _verin.call("incomplete_parts", self, budget=budget)]
+        result = _verin.call("incomplete_parts", self, budget=budget)
+        return result if isinstance(result, _verin.Expression) else [_IncompletePart(*row) for row in result]
 
-    def describe(self, *, budget: timedelta | dict[str, int | timedelta] | None = None) -> str:
+    def describe(self, *, budget: timedelta | dict[str, int | timedelta] | None = None) -> str | Expression:
         """Describes this answer, including each incomplete part, its reason, and what to try next.
 
         Args:
@@ -77,7 +78,7 @@ class RewritingMethods:
         """
         return _verin.call("describe", self, budget=budget)
 
-    def operation_count(self, *, unique: bool = False, budget: timedelta | dict[str, int | timedelta] | None = None) -> int:
+    def operation_count(self, *, unique: bool = False, budget: timedelta | dict[str, int | timedelta] | None = None) -> int | Expression:
         """Returns the number of arithmetic operations and function calls in this expression: `n - 1` for a sum of `n` terms or a product of `n` factors, one for each power or other call.
 
         Args:
@@ -128,7 +129,7 @@ class RewritingMethods:
         """
         return _verin._defer("substitute_exact", self, replacements, budget=budget)
 
-    def lift_repeated(self, *, budget: timedelta | dict[str, int | timedelta] | None = None) -> list[Expression]:
+    def lift_repeated(self, *, budget: timedelta | dict[str, int | timedelta] | None = None) -> list[Expression] | Expression:
         """Returns this expression with every repeated subexpression (and part of a sum or product shared by several) named by a fresh symbol, as the reduced expression followed by the definitions in dependency order.
 
         Args:
@@ -147,7 +148,7 @@ class RewritingRuleMethods:
 
     __slots__ = ()
 
-    def __new__(cls, pattern: Expression, *, becomes: Expression, where: Condition | None = None, budget: timedelta | dict[str, int | timedelta] | None = None) -> Rule:
+    def __new__(cls, pattern: Expression, *, becomes: Expression, where: Condition | None = None, budget: timedelta | dict[str, int | timedelta] | None = None) -> Rule | Expression:
         """Returns the rule that rewrites `pattern` to `becomes` under the given condition.
 
         Args:
@@ -158,7 +159,7 @@ class RewritingRuleMethods:
         """
         return _verin.call("rule", pattern, becomes, where, budget=budget)
 
-    def as_equation(self, *, budget: timedelta | dict[str, int | timedelta] | None = None) -> Condition:
+    def as_equation(self, *, budget: timedelta | dict[str, int | timedelta] | None = None) -> Condition | Expression:
         """Returns the conditional equation the rule stands for, for all values of its placeholders.
 
         Args:
@@ -193,7 +194,7 @@ def pattern_variable(name: str, *, domain: Expression | None = None, matches: Ex
     return _verin.call("pattern_variable", name, domain, matches, default, budget=budget)
 
 
-def pattern_variables(names: str, *, domain: Expression | None = None, matches: Expression | None = None, default: Expression | None = None, budget: timedelta | dict[str, int | timedelta] | None = None) -> list[Expression]:
+def pattern_variables(names: str, *, domain: Expression | None = None, matches: Expression | None = None, default: Expression | None = None, budget: timedelta | dict[str, int | timedelta] | None = None) -> list[Expression] | Expression:
     """Returns several placeholders at once, all with the same options.
 
     Args:

@@ -23,7 +23,7 @@ class SetsOperatorMethods:
     __slots__ = ()
 
     @staticmethod
-    def from_formula(f: Expression, name: str | None = None, *, budget: timedelta | dict[str, int | timedelta] | None = None) -> Operator:
+    def from_formula(f: Expression, name: str | None = None, *, budget: timedelta | dict[str, int | timedelta] | None = None) -> Operator | Expression:
         """Constructs a named or anonymous operator from a formula.
 
         Args:
@@ -43,7 +43,7 @@ class SetsOperatorMethods:
         return _verin.call("operator.apply", self, f, budget=budget)
 
     @property
-    def is_linear(self) -> Truth:
+    def is_linear(self) -> Truth | Expression:
         """Reports whether the formula decides linearity, or unknown if it does not."""
         return _verin.call("operator.is_linear", self)
 

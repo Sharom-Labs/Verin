@@ -18,7 +18,7 @@ class PrintingMethods:
 
     __slots__ = ()
 
-    def to_text(self, form: Literal["pretty", "latex", "code"] | None = None, *, budget: timedelta | dict[str, int | timedelta] | None = None) -> str:
+    def to_text(self, form: Literal["pretty", "latex", "code"] | None = None, *, budget: timedelta | dict[str, int | timedelta] | None = None) -> str | Expression:
         """Returns the expression as text in the chosen form (the engine side of str, print, and to_latex).
 
         Args:
@@ -27,7 +27,7 @@ class PrintingMethods:
         """
         return _verin.call("to_text", self, form, budget=budget)
 
-    def to_python(self, *, budget: timedelta | dict[str, int | timedelta] | None = None) -> str:
+    def to_python(self, *, budget: timedelta | dict[str, int | timedelta] | None = None) -> str | Expression:
         """Returns a self-contained Python script assigning the exact value to `result`, including the definitions of its symbols.
 
         Args:

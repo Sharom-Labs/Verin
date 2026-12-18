@@ -93,7 +93,7 @@ def quantity_kind(name: str, *, budget: timedelta | dict[str, int | timedelta] |
     return _verin.call("quantity_kind", name, budget=budget)
 
 
-def unit_catalogue(*, budget: timedelta | dict[str, int | timedelta] | None = None) -> list[list[str]]:
+def unit_catalogue(*, budget: timedelta | dict[str, int | timedelta] | None = None) -> list[list[str]] | Expression:
     """Returns every unit symbol paired with the kind whose namespace lists it (empty for none), then every kind paired with an empty symbol.
 
     Args:

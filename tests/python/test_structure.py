@@ -2,6 +2,8 @@
 `operation_count`, `substitute`, `substitute_exact`, and `lift_repeated`
 methods. The behaviour is tested in Rust (crates/rewriting/tests)."""
 
+from datetime import timedelta
+
 import pytest
 
 from verin import Expression, InvalidArgument, Matrix, Symbol
@@ -51,3 +53,19 @@ def test_substitute_exact_releases_a_hold():
     assert str(value) == "x + x"
     assert eval(repr(value), {"hold": hold, "x": x}) == value
     assert value.substitute_exact({held: x}) == 2 * x
+
+
+@pytest.mark.parametrize("method", ["free_symbols", "operation_count", "to_text"])
+def test_scalar_or_collection_budget_returns_inspectable_expression(method):
+    source = x + 2 * y
+    operation = getattr(source, method)
+    partial = operation(budget=timedelta(0))
+    assert isinstance(partial, Expression)
+    assert not partial.is_complete()
+    (part,) = partial.incomplete_parts()
+    assert part.part == partial
+    assert part.reason == "time_limit"
+    assert part.hint in partial.describe()
+    assert part.reason in partial._repr_html_()
+    assert Expression.parse(str(partial)) == partial
+    assert operation(budget=timedelta(seconds=1)) == operation()

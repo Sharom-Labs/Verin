@@ -18,7 +18,7 @@ class NumericMethods:
 
     __slots__ = ()
 
-    def numeric(self, *, digits: int | None = None, bits: int | None = None, budget: timedelta | dict[str, int | timedelta] | None = None) -> Approximation:
+    def numeric(self, *, digits: int | None = None, bits: int | None = None, budget: timedelta | dict[str, int | timedelta] | None = None) -> Approximation | Expression:
         """Computes an approximation with guaranteed digits, independent of the rounding setting.
 
         Args:
@@ -39,7 +39,7 @@ class NumericFloatMethods:
 
     __slots__ = ()
 
-    def __new__(cls, value: Expression, *, digits: int | None = None, bits: int | None = None, budget: timedelta | dict[str, int | timedelta] | None = None) -> Float:
+    def __new__(cls, value: Expression, *, digits: int | None = None, bits: int | None = None, budget: timedelta | dict[str, int | timedelta] | None = None) -> Float | Expression:
         """Rounds a closed real value once, at the requested precision and in the current rounding mode.
 
         Args:
