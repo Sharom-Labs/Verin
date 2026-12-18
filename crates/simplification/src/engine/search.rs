@@ -300,7 +300,9 @@ impl Engine<'_, '_, '_> {
                             .enumerate()
                             .map(|(i, &old)| graph.nodes[if i == pos { other } else { old }].expr)
                             .collect::<Vec<_>>();
-                        if let Some(rebuilt) = rebuild(ctx, expr, &args)? {
+                        if let Some(rebuilt) =
+                            self.rebuild_candidate(|bounded| rebuild(bounded, expr, &args))?
+                        {
                             if self.equality.in_arithmetic_context(ctx, expr, rebuilt)? {
                                 self.equality.join_exact(expr, rebuilt);
                                 if !seed_checked && expr == input {
@@ -450,7 +452,9 @@ impl Engine<'_, '_, '_> {
                     } else if let Some(&known) = limits.replacements.get(&(top, part, out)) {
                         known
                     } else {
-                        let rebuilt = replace(ctx, top, part, out, &mut IdMap::default())?;
+                        let rebuilt = self.rebuild_candidate(|bounded| {
+                            replace(bounded, top, part, out, &mut IdMap::default())
+                        })?;
                         limits.replacements.insert((top, part, out), rebuilt);
                         rebuilt
                     };
@@ -487,6 +491,26 @@ impl Engine<'_, '_, '_> {
         next.sort_by_key(|&(cost, _)| cost);
         beam.next = next.into_iter().take(WIDTH).map(|(_, expr)| expr).collect();
         Ok(best)
+    }
+
+    fn rebuild_candidate(
+        &mut self,
+        rebuild: impl FnOnce(&Ctx<'_>) -> Result<Option<Expr>, Error>,
+    ) -> Result<Option<Expr>, Error> {
+        let ctx = self.tools.ctx;
+        if let Some(remaining) = self.remaining() {
+            // Canonical parent constructors can do real work as well as
+            // the local rules and checker. A deadline inside reconstruction
+            // discards the speculative form, not an earlier incumbent.
+            let attempt = ctx.with_time_budget(remaining, |bounded| {
+                let result = rebuild(bounded)?;
+                bounded.check()?;
+                Ok(result)
+            });
+            Ok(self.completed(attempt)?.flatten())
+        } else {
+            rebuild(ctx)
+        }
     }
 
     fn propose(&mut self, rule: Move, input: Expr) -> Result<Option<Expr>, Error> {
