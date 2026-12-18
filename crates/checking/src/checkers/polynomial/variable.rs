@@ -34,6 +34,11 @@ impl InVariable {
         let mut all = roots.to_vec();
         all.push(variable);
         let atoms = Atoms::of(ctx, &all)?;
+        // An atom that mentions the variable (`x^5000`) is not a
+        // coefficient (B8 in docs/design/checker-extraction.md).
+        if atoms.hides(ctx, variable)? {
+            return Ok(None);
+        }
         Ok(atoms.index_of(variable).map(|variable| InVariable {
             atoms,
             variable,

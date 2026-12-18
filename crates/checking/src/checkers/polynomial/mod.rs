@@ -424,6 +424,12 @@ fn zeros(
         list.extend(a.nonzero);
         list.extend(b.nonzero);
     }
+    // A zero obligation (a guard `a ≠ b` with `a - b` identically zero)
+    // makes the side undefined everywhere; dropping it as a constant
+    // would lose that (B1 in docs/design/checker-extraction.md).
+    if list.iter().any(Polynomial::is_zero) {
+        return Ok(None);
+    }
     Ok(Some(
         list.into_iter().filter(|p| !p.is_constant()).collect(),
     ))

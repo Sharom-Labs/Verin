@@ -92,6 +92,38 @@ impl Sampler {
     }
 }
 
+/// Whether `roots` apply a declared function. Its samples are random
+/// functions, so a claim about one is never decided by evaluating it, even
+/// with no free symbols (B3 in docs/design/checker-extraction.md).
+pub(crate) fn applies_declared_function(ctx: &Ctx<'_>, roots: &[Expr]) -> Result<bool, Error> {
+    let mut seen = IdSet::default();
+    let mut pending = roots.to_vec();
+    while let Some(e) = pending.pop() {
+        if !seen.insert(e) {
+            continue;
+        }
+        match ctx.view(e)? {
+            NodeView::Symbol(_) => {
+                if super::undefined::is_function(ctx, e)? {
+                    return Ok(true);
+                }
+            }
+            NodeView::Call { arguments, .. } => pending.extend_from_slice(arguments),
+            NodeView::Apply { head, arguments } => {
+                pending.push(head);
+                pending.extend_from_slice(arguments);
+            }
+            NodeView::Guarded { value, conditions } => {
+                pending.push(value);
+                pending.extend_from_slice(conditions);
+            }
+            NodeView::Lambda { body, .. } => pending.push(body),
+            _ => {}
+        }
+    }
+    Ok(false)
+}
+
 /// Every symbol in `roots`, in canonical order (so sampling depends only on
 /// structure).
 pub(crate) fn symbols(ctx: &Ctx<'_>, roots: &[Expr]) -> Result<Vec<(SymbolId, Expr)>, Error> {

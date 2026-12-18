@@ -130,7 +130,7 @@ impl Gaussian {
                 PowerResult::Undefined
             });
         }
-        if exponent.abs() > LARGEST_EXPONENT {
+        if exponent.unsigned_abs() > LARGEST_EXPONENT as u64 {
             return Ok(PowerResult::NotExact);
         }
         let base = if exponent < 0 {
@@ -139,7 +139,7 @@ impl Gaussian {
             self.clone()
         };
         let mut result = Gaussian::from_i64(1);
-        for _ in 0..exponent.abs() {
+        for _ in 0..exponent.unsigned_abs() {
             result = result.multiply(&base, run)?;
         }
         Ok(PowerResult::Value(result))

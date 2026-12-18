@@ -1,0 +1,359 @@
+//! Must-fail tests for the soundness bugs in
+//! `docs/design/checker-extraction.md` (B1-B14): each false claim must not
+//! be `CedarProved` or `LeanCertified`. Refusing or refuting it is fine.
+
+use cedar_checking::{check_certificate, check_claim};
+use cedar_kernel::*;
+
+use crate::support::*;
+
+/// Whether `result` does not claim a proof: any level below
+/// `CedarProved`, or an error (refuted, unsupported input).
+fn not_proved(result: Result<EvidenceLevel, Error>) -> bool {
+    !matches!(
+        result,
+        Ok(EvidenceLevel::CedarProved | EvidenceLevel::LeanCertified)
+    )
+}
+
+fn checked(
+    ctx: &Ctx<'_>,
+    operation: &str,
+    inputs: &[Value],
+    output: Value,
+) -> Result<EvidenceLevel, Error> {
+    let checker = ctx.registry().checkers(ctx.operation(operation).unwrap())[0];
+    checker(ctx, inputs, &output)
+}
+
+fn call(ctx: &Ctx<'_>, name: &str, arguments: &[Expr]) -> Expr {
+    ctx.construct(ctx.registry().function(name).unwrap(), arguments)
+        .unwrap()
+}
+
+fn add(ctx: &Ctx<'_>, terms: &[Expr]) -> Expr {
+    terms
+        .iter()
+        .fold(int(ctx, 0), |sum, &t| ctx.add(sum, t).unwrap())
+}
+
+fn times(ctx: &Ctx<'_>, a: Expr, b: Expr) -> Expr {
+    ctx.multiply(a, b).unwrap()
+}
+
+fn power(ctx: &Ctx<'_>, a: Expr, n: i64) -> Expr {
+    ctx.power(a, int(ctx, n)).unwrap()
+}
+
+/// `(x + c)^2 - x^2 - 2c x - c^2`: zero, but left unexpanded.
+fn hidden_zero(ctx: &Ctx<'_>, x: Expr, c: i64) -> Expr {
+    let shifted = power(ctx, add(ctx, &[x, int(ctx, c)]), 2);
+    add(
+        ctx,
+        &[
+            shifted,
+            times(ctx, int(ctx, -1), power(ctx, x, 2)),
+            times(ctx, int(ctx, -2 * c), x),
+            int(ctx, -c * c),
+        ],
+    )
+}
+
+fn tuple(ctx: &Ctx<'_>, items: &[Expr]) -> Expr {
+    ctx.construct_builtin(BuiltinFunction::Tuple, items).unwrap()
+}
+
+fn certificate(
+    ctx: &Ctx<'_>,
+    kind: &str,
+    claim: Expr,
+    payload: Vec<Expr>,
+) -> Result<EvidenceLevel, Error> {
+    check_certificate(
+        ctx,
+        &Certificate {
+            kind: ctx.registry().certificate_kind(kind).unwrap(),
+            claim,
+            payload,
+            cites: Vec::new(),
+        },
+    )
+}
+
+/// A function symbol declared in `Functions(codomain, 1)`.
+fn function(ctx: &Ctx<'_>, name: &str, codomain: &str) -> Expr {
+    let codomain = call(ctx, codomain, &[]);
+    let space = call(ctx, "Functions", &[codomain, int(ctx, 1)]);
+    let options = SymbolOptions {
+        domain: Some(space),
+        ..SymbolOptions::default()
+    };
+    ctx.symbol(name, options).unwrap()
+}
+
+#[test]
+fn b1_a_reciprocal_of_an_unexpanded_zero_is_not_a_proof() {
+    with_ctx(|ctx| {
+        let x = symbol(ctx, "x");
+        let d = hidden_zero(ctx, x, 1);
+        let e = hidden_zero(ctx, x, 2);
+        // x = x*E/D: the right side is undefined everywhere.
+        let right = times(ctx, x, times(ctx, e, ctx.power(d, int(ctx, -1))?));
+        let payload = vec![x, right];
+        let claim = tuple(ctx, &payload);
+        assert!(not_proved(certificate(ctx, "expansion", claim, payload)));
+        assert!(not_proved(checked(
+            ctx,
+            "simplify",
+            &[Value::Expr(x)],
+            Value::Expr(right)
+        )));
+        Ok(())
+    });
+}
+
+#[test]
+fn b1_a_guard_with_an_unexpanded_zero_difference_is_not_dropped() {
+    with_ctx(|ctx| {
+        let x = symbol(ctx, "x");
+        let d = hidden_zero(ctx, x, 1);
+        let guard = relation(ctx, BuiltinFunction::NotEqual, d, int(ctx, 0));
+        let Ok(guarded) = assume(ctx, x, guard) else {
+            return Ok(());
+        };
+        assert!(not_proved(checked(
+            ctx,
+            "simplify",
+            &[Value::Expr(x)],
+            Value::Expr(guarded)
+        )));
+        Ok(())
+    });
+}
+
+#[test]
+fn b2_a_guard_only_atom_keeps_its_domain() {
+    with_ctx(|ctx| {
+        let x = symbol(ctx, "x");
+        let y = symbol(ctx, "y");
+        let log = call(ctx, "log", &[y]);
+        let reciprocal = ctx.power(x, int(ctx, -1))?;
+        // x*(log(y) + 1) - x*log(y) != 0 reads as x != 0.
+        let difference = add(
+            ctx,
+            &[
+                times(ctx, x, add(ctx, &[log, int(ctx, 1)])),
+                times(ctx, int(ctx, -1), times(ctx, x, log)),
+            ],
+        );
+        let guard = relation(ctx, BuiltinFunction::NotEqual, difference, int(ctx, 0));
+        let Ok(guarded) = assume(ctx, reciprocal, guard) else {
+            return Ok(());
+        };
+        assert!(not_proved(checked(
+            ctx,
+            "simplify",
+            &[Value::Expr(reciprocal)],
+            Value::Expr(guarded)
+        )));
+        Ok(())
+    });
+}
+
+#[test]
+fn b3_declared_function_values_are_not_closed() {
+    with_ctx(|ctx| {
+        let f = function(ctx, "f", "Integers");
+        let at_zero = ctx.apply(f, &[int(ctx, 0)])?;
+        let at_one = ctx.apply(f, &[int(ctx, 1)])?;
+        let claim = relation(ctx, BuiltinFunction::Equal, at_zero, at_one);
+        assert!(not_proved(check_claim(ctx, claim)));
+        let difference = add(ctx, &[at_zero, times(ctx, int(ctx, -1), at_one)]);
+        assert!(not_proved(checked(
+            ctx,
+            "simplify",
+            &[Value::Expr(difference)],
+            Value::Expr(int(ctx, 0))
+        )));
+        Ok(())
+    });
+}
+
+/// `g(4x) - 4g(3x) + 6g(2x) - 4g(x) + g(0)`: zero for every cubic `g`.
+fn fourth_difference(ctx: &Ctx<'_>, g: Expr, x: Expr) -> Expr {
+    let mut terms = Vec::new();
+    for (k, c) in [(4, 1), (3, -4), (2, 6), (1, -4), (0, 1)] {
+        let at = ctx.apply(g, &[times(ctx, int(ctx, k), x)]).unwrap();
+        terms.push(times(ctx, int(ctx, c), at));
+    }
+    add(ctx, &terms)
+}
+
+#[test]
+fn b3_declared_functions_do_not_decide_limits() {
+    with_ctx(|ctx| {
+        let x = symbol(ctx, "x");
+        let g = function(ctx, "g", "Reals");
+        let n = fourth_difference(ctx, g, x);
+        let x4 = power(ctx, x, 4);
+        let expression = times(ctx, add(ctx, &[n, x4]), ctx.power(x4, int(ctx, -1))?);
+        // For g(t) = t^4 the limit is 25, not 1.
+        let inputs = [
+            Value::Expr(expression),
+            Value::Expr(x),
+            Value::Expr(int(ctx, 0)),
+            Value::Text("both".into()),
+        ];
+        assert!(not_proved(checked(
+            ctx,
+            "limit",
+            &inputs,
+            Value::Expr(int(ctx, 1))
+        )));
+        Ok(())
+    });
+}
+
+#[test]
+fn b5_the_most_negative_exponent_is_not_one() {
+    with_ctx(|ctx| {
+        let Ok(huge) = ctx.power(int(ctx, 2), int(ctx, i64::MIN)) else {
+            return Ok(());
+        };
+        let claim = relation(ctx, BuiltinFunction::Equal, huge, int(ctx, 1));
+        assert!(not_proved(check_claim(ctx, claim)));
+        Ok(())
+    });
+}
+
+#[test]
+fn b7_an_unevaluated_limit_must_be_of_the_problem() {
+    with_ctx(|ctx| {
+        let x = symbol(ctx, "x");
+        let sin = call(ctx, "sin", &[x]);
+        let expression = times(ctx, sin, ctx.power(x, int(ctx, -1))?);
+        let cos = call(ctx, "cos", &[x]);
+        let other = call(ctx, "limit", &[cos, x, int(ctx, 7)]);
+        let inputs = [
+            Value::Expr(expression),
+            Value::Expr(x),
+            Value::Expr(int(ctx, 0)),
+            Value::Text("both".into()),
+        ];
+        assert!(not_proved(checked(ctx, "limit", &inputs, Value::Expr(other))));
+        Ok(())
+    });
+}
+
+#[test]
+fn b8_large_exponents_do_not_hide_the_variable() {
+    with_ctx(|ctx| {
+        let x = symbol(ctx, "x");
+        let big = power(ctx, x, 5000);
+        let degree = |claimed: i64| {
+            checked(
+                ctx,
+                "degree",
+                &[Value::Expr(big), Value::List(vec![Value::Expr(x)])],
+                Value::Integer(Integer::from_i64(claimed)),
+            )
+        };
+        assert!(not_proved(degree(0)));
+        let x_minus_1 = add(ctx, &[x, int(ctx, -1)]);
+        assert!(not_proved(checked(
+            ctx,
+            "pseudo_remainder",
+            &[Value::Expr(big), Value::Expr(x_minus_1), Value::Expr(x)],
+            Value::Expr(big)
+        )));
+        let big_plus_1 = add(ctx, &[big, int(ctx, 1)]);
+        assert!(not_proved(checked(
+            ctx,
+            "resultant",
+            &[Value::Expr(big_plus_1), Value::Expr(x_minus_1), Value::Expr(x)],
+            Value::Expr(big_plus_1)
+        )));
+        let big_plus_x = add(ctx, &[big, x]);
+        assert!(not_proved(checked(
+            ctx,
+            "discriminant",
+            &[Value::Expr(big_plus_x), Value::Expr(x)],
+            Value::Expr(int(ctx, 1))
+        )));
+        Ok(())
+    });
+}
+
+#[test]
+fn b9_a_certificate_claim_is_bound_to_its_payload() {
+    with_ctx(|ctx| {
+        let x = symbol(ctx, "x");
+        let claim = relation(ctx, BuiltinFunction::Equal, int(ctx, 1), int(ctx, 2));
+        assert!(not_proved(certificate(ctx, "expansion", claim, vec![x, x])));
+        Ok(())
+    });
+}
+
+#[test]
+fn b10_a_non_square_matrix_has_no_determinant() {
+    with_ctx(|ctx| {
+        let row = tuple(ctx, &[int(ctx, 1), int(ctx, 2), int(ctx, 3)]);
+        let matrix = call(ctx, "matrix", &[row, row]);
+        assert!(not_proved(checked(
+            ctx,
+            "determinant",
+            &[Value::Expr(matrix)],
+            Value::Expr(int(ctx, 0))
+        )));
+        Ok(())
+    });
+}
+
+#[test]
+fn b13_sign_is_not_continuous_at_zero() {
+    with_ctx(|ctx| {
+        let x = symbol(ctx, "x");
+        let sign = call(ctx, "sign", &[power(ctx, x, 8)]);
+        let expression = add(ctx, &[int(ctx, 1), sign]);
+        let inputs = [
+            Value::Expr(expression),
+            Value::Expr(x),
+            Value::Expr(int(ctx, 0)),
+            Value::Text("both".into()),
+        ];
+        assert!(not_proved(checked(
+            ctx,
+            "limit",
+            &inputs,
+            Value::Expr(int(ctx, 1))
+        )));
+        Ok(())
+    });
+}
+
+#[test]
+fn b14_an_antiderivative_is_not_proved_through_a_zero_reciprocal() {
+    with_ctx(|ctx| {
+        let x = member(ctx, "x", "PositiveReals");
+        // (x+1)^3 - x^3 - 3x^2 - 3x - 1, unexpanded.
+        let cube = power(ctx, add(ctx, &[x, int(ctx, 1)]), 3);
+        let d = add(
+            ctx,
+            &[
+                cube,
+                times(ctx, int(ctx, -1), power(ctx, x, 3)),
+                times(ctx, int(ctx, -3), power(ctx, x, 2)),
+                times(ctx, int(ctx, -3), x),
+                int(ctx, -1),
+            ],
+        );
+        let result = ctx.power(d, x)?;
+        assert!(not_proved(checked(
+            ctx,
+            "integrate",
+            &[Value::Expr(int(ctx, 1)), Value::Expr(x)],
+            Value::Expr(result)
+        )));
+        Ok(())
+    });
+}
