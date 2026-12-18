@@ -155,6 +155,13 @@ import all Cedar.Verified.Capacity
 import all Cedar.Verified.Checking.Arithmetic
 import all Cedar.Verified.Checking.Bases
 import all Cedar.Verified.Checking.Binary
+import all Cedar.Verified.Checking.Claim.Algebra
+import all Cedar.Verified.Checking.Claim.Evaluation
+import all Cedar.Verified.Checking.Claim.Guards
+import all Cedar.Verified.Checking.Claim.Identity
+import all Cedar.Verified.Checking.Claim.Read
+import all Cedar.Verified.Checking.Claim.Seeds
+import all Cedar.Verified.Checking.Claim.Semantics
 import all Cedar.Verified.Checking.Claims
 import all Cedar.Verified.Checking.Comparison
 import all Cedar.Verified.Checking.Echelon

@@ -31,7 +31,7 @@ impl ReadingAlgebra<Pair> for Ring {
             imaginary: Q::constant(self.0, Lexicographic, g.imaginary),
         }
     }
-
+    #[allow(clippy::manual_map)] // Option::map is opaque in the extracted dictionary.
     fn variable(&self, i: usize) -> Option<Pair> {
         match Q::variable(self.0, Lexicographic, i) {
             Some(real) => Some(Pair {
