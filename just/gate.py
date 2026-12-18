@@ -64,16 +64,21 @@ ROOT = Path(__file__).resolve().parent.parent
 RECENT = 9  # gates the trend's median is over
 ROSE = 0.25  # a total this much above the recent median is flagged
 TAIL = 300  # lines of a failing step's output to print
-# Files a command writes: after a conflict in one, rerun the command.
+# Files a command writes: after a conflict in one, rerun the command. A merge
+# whose only conflicts are in these files resolves itself: take this branch's
+# side, rerun the commands, and continue (their inputs merged cleanly, and
+# `just generate --check` in the gate verifies the result).
+GENERATE = ["just", "generate"]
+LEAN_THEOREMS = ["just", "lean-theorems"]
 REGENERATED = [
-    ("crates/api/src/generated/", "`just generate`"),
-    ("crates/python/python/verin/_operations/", "`just generate`"),
-    ("crates/c/src/generated/", "`just generate`"),
-    ("crates/python/src/generated/", "`just generate`"),
-    ("crates/session/src/generated/", "`just generate`"),
-    ("crates/c/include/", "`just generate`"),
-    ("crates/format/src/theorems/known.rs", "`just lean-theorems`"),
-    ("lean/Verin/Audit.lean", "`just lean-theorems` (imports only)"),
+    ("crates/api/src/generated/", "`just generate`", GENERATE),
+    ("crates/python/python/verin/_operations/", "`just generate`", GENERATE),
+    ("crates/c/src/generated/", "`just generate`", GENERATE),
+    ("crates/python/src/generated/", "`just generate`", GENERATE),
+    ("crates/session/src/generated/", "`just generate`", GENERATE),
+    ("crates/c/include/", "`just generate`", GENERATE),
+    ("crates/format/src/theorems/known.rs", "`just lean-theorems`", LEAN_THEOREMS),
+    ("lean/Verin/Audit.lean", "`just lean-theorems` (imports only)", LEAN_THEOREMS),
 ]
 # Paths whose change needs the Lean build and audit: the Lean project and
 # the extraction models (inside it today; named in case they move).
@@ -310,6 +315,44 @@ def pending_landing(*, after_merge: bool = False) -> dict | None:
     return None
 
 
+def regenerable(names: list[str]) -> list[list[str]] | None:
+    """The commands that rewrite every conflicted file, in order, or None if
+    any conflict is in a file no command writes."""
+    commands: list[list[str]] = []
+    for name in names:
+        command = next((c for prefix, _, c in REGENERATED if name.startswith(prefix)), None)
+        if command is None:
+            return None
+        if command not in commands:
+            commands.append(command)
+    return commands
+
+
+def regenerate(conflicted: list[str], message: str) -> bool:
+    """Resolve a merge whose only conflicts are generated files: take this
+    branch's side, rerun their commands, and commit the merge. On any failure
+    the merge is left in place, as for any other conflict."""
+    commands = regenerable(conflicted)
+    if not commands:
+        return False
+    print("merge conflicts only in generated files: regenerating " + ", ".join(conflicted))
+    git("checkout", "--ours", "--", *conflicted)
+    for command in commands:
+        run = subprocess.run(command, cwd=ROOT, capture_output=True, text=True)
+        if run.returncode != 0:
+            print(run.stdout + run.stderr, end="", file=sys.stderr)
+            print(f"{' '.join(command)} failed while resolving the merge", file=sys.stderr)
+            return False
+    written = sorted({p for p, _, c in REGENERATED if c in commands and (ROOT / p).exists()})
+    if written:
+        git("add", "--update", "--", *written)
+    git("add", "--", *conflicted)
+    if git("diff", "--name-only", "--diff-filter=U"):
+        return False
+    git("commit", "-q", "--no-edit", "-m", message)
+    return True
+
+
 def merging() -> bool:
     return (Path(git("rev-parse", "--git-dir")) / "MERGE_HEAD").exists()
 
@@ -339,6 +382,9 @@ def merge(branch: str) -> dict | None:
         ["git", "merge", "--no-edit", "-m", message, branch], cwd=ROOT, capture_output=True, text=True
     )
     conflicted = git("diff", "--name-only", "--diff-filter=U").splitlines()
+    if conflicted and regenerate(conflicted, message):
+        conflicted = []
+        result = subprocess.CompletedProcess(result.args, 0, result.stdout, result.stderr)
     if result.returncode != 0 or conflicted:
         print(result.stdout + result.stderr, end="", file=sys.stderr)
         if not conflicted and git("rev-parse", "HEAD") == landing["before"]:
@@ -347,7 +393,7 @@ def merge(branch: str) -> dict | None:
         if conflicted:
             print("\nmerge CONFLICTED in:", file=sys.stderr)
             for name in conflicted:
-                remedy = next((r for prefix, r in REGENERATED if name.startswith(prefix)), "")
+                remedy = next((r for prefix, r, _ in REGENERATED if name.startswith(prefix)), "")
                 print(f"  {name}{remedy and f'  (generated: take either side, then {remedy})'}", file=sys.stderr)
         print(
             f"{target} has not moved; the merge is on a detached HEAD. Resolve, "

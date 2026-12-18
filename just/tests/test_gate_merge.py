@@ -58,6 +58,47 @@ class MergeGate(unittest.TestCase):
         self.assertEqual(standalone["steps"][-1]["name"], "extract-arithmetic")
         self.assertTrue(standalone["steps"][-1].get("skipped"), standalone)
 
+    def test_conflicts_only_in_generated_files_are_regenerated(self):
+        root = Path(self.enterContext(TemporaryDirectory()))
+        self.git(root, "init", "-q", "-b", "base")
+        self.git(root, "config", "user.name", "Gate test")
+        self.git(root, "config", "user.email", "gate-test@example.invalid")
+        (root / "just").mkdir()
+        for module in ("extract_cache.py", "lean_environment.py", "machine_lock.py"):
+            shutil.copyfile(DRIVER / module, root / "just" / module)
+        self.write_driver(root, "check", 0)
+        # A generator whose output has a summary line every input change
+        # touches, so two independent input edits conflict in the output.
+        (root / "generate.py").write_text(
+            "from pathlib import Path\n"
+            "lines = Path('source.txt').read_text().splitlines()\n"
+            "out = Path('crates/api/src/generated/out.rs')\n"
+            "out.parent.mkdir(parents=True, exist_ok=True)\n"
+            "out.write_text(f'// {len(lines)} lines\\n' + ''.join(f'// {l}\\n' for l in lines))\n",
+            encoding="utf-8",
+        )
+        (root / "justfile").write_text("generate:\n    python3 generate.py\n", encoding="utf-8")
+        (root / "source.txt").write_text("a\nb\nc\nd\ne\nf\n", encoding="utf-8")
+        subprocess.run(["python3", "generate.py"], cwd=root, check=True)
+        self.git(root, "add", ".")
+        self.git(root, "commit", "-qm", "Base")
+        self.git(root, "switch", "-qc", "candidate")
+        (root / "source.txt").write_text("a\nb\nc\nd\ne\nf\ng\n", encoding="utf-8")
+        subprocess.run(["python3", "generate.py"], cwd=root, check=True)
+        self.git(root, "commit", "-qam", "Candidate adds a line at the end")
+        self.git(root, "switch", "-q", "base")
+        (root / "source.txt").write_text("z\na\nb\nc\nd\ne\nf\n", encoding="utf-8")
+        subprocess.run(["python3", "generate.py"], cwd=root, check=True)
+        self.git(root, "commit", "-qam", "Base adds a line at the start")
+
+        self.gate(root, "--merge", "candidate")
+        self.assertEqual(self.git(root, "branch", "--show-current"), "base")
+        self.assertEqual(
+            (root / "crates/api/src/generated/out.rs").read_text(encoding="utf-8").splitlines()[0],
+            "// 8 lines",
+        )
+        self.assertEqual(self.git(root, "status", "--porcelain"), "")
+
     def gate(self, root, *args):
         gate = subprocess.run(
             ["uv", "run", "--quiet", "just/gate.py", *args],
