@@ -106,6 +106,14 @@ impl Method {
 
 /// `integrate(expression, variable, method)`.
 pub(crate) fn integrate_operation(ctx: &Ctx<'_>, arguments: &[Value]) -> Result<Value, Error> {
+    integrate_at_depth(ctx, arguments, crate::rubi::SEARCH_DEPTH)
+}
+
+pub(crate) fn integrate_at_depth(
+    ctx: &Ctx<'_>,
+    arguments: &[Value],
+    rubi_depth: Option<u32>,
+) -> Result<Value, Error> {
     let [
         Value::Expr(expression),
         Value::Expr(variable),
@@ -128,6 +136,7 @@ pub(crate) fn integrate_operation(ctx: &Ctx<'_>, arguments: &[Value]) -> Result<
         ctx,
         variable,
         method,
+        rubi_depth,
         citations: Default::default(),
     };
     let mut result = integrator.integrate(value, 0)?;
@@ -167,6 +176,7 @@ pub(crate) struct Integrator<'c, 'w> {
     pub(crate) ctx: &'c Ctx<'w>,
     pub(crate) variable: Expr,
     pub(crate) method: Method,
+    pub(crate) rubi_depth: Option<u32>,
     /// The OSR rules `method="rubi"` applied, for the certificate.
     pub(crate) citations: std::cell::RefCell<Vec<crate::rubi::Citation>>,
 }

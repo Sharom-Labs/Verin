@@ -23,7 +23,7 @@
 
 use cedar_kernel::{BuiltinFunction, Ctx, Error, ErrorKind, Expr, Integer, NodeView};
 
-use super::Rubi;
+use super::{Agenda, Rubi};
 use crate::operation::DEEPEST_CASE;
 
 /// The pieces of a case split: `(value, condition)` pairs in order.
@@ -76,8 +76,9 @@ impl Rubi<'_, '_, '_> {
 
     /// `answer` (the rule's value where every `u ≠ 0` holds) as a complete
     /// case split over the points where some `u` vanishes.
-    pub(super) fn split_nonzero(
+    pub(super) async fn split_nonzero(
         &self,
+        agenda: &Agenda,
         f: Expr,
         answer: Expr,
         nonzero: &[Expr],
@@ -88,7 +89,7 @@ impl Rubi<'_, '_, '_> {
         let mut branches = Branches::new();
         let mut uncovered = Vec::new();
         for &u in nonzero {
-            match self.zero_cases(f, u, depth)? {
+            match self.zero_cases(agenda, f, u, depth).await? {
                 Some(found) => branches.extend(found),
                 None => {
                     uncovered.push(ctx.construct_builtin(BuiltinFunction::NotEqual, &[u, zero])?)
@@ -116,30 +117,46 @@ impl Rubi<'_, '_, '_> {
     }
 
     /// Branches covering every point where `u = 0`, or `None`.
-    fn zero_cases(&self, f: Expr, u: Expr, depth: u32) -> Result<Option<Branches>, Error> {
+    async fn zero_cases(
+        &self,
+        agenda: &Agenda,
+        f: Expr,
+        mut u: Expr,
+        depth: u32,
+    ) -> Result<Option<Branches>, Error> {
         let ctx = self.ctx();
         if self.splits.get() >= DEEPEST_CASE {
             return Ok(None);
         }
-        let Some((parameter, k, r)) = linear(ctx, u)? else {
-            return Ok(None);
-        };
-        let mut branches = Branches::new();
-        if !matches!(ctx.view(k)?, NodeView::Integer(_) | NodeView::Rational(_)) {
-            match self.zero_cases(f, k, depth)? {
-                Some(found) => branches.extend(found),
-                None => return Ok(None),
+        let mut ladder = Vec::new();
+        let mut seen = cedar_kernel::IdSet::default();
+        loop {
+            ctx.check()?;
+            if !seen.insert(u) {
+                return Ok(None);
             }
+            let Some((parameter, k, r)) = linear(ctx, u)? else {
+                return Ok(None);
+            };
+            ladder.push((parameter, k, r));
+            if matches!(ctx.view(k)?, NodeView::Integer(_) | NodeView::Rational(_)) {
+                break;
+            }
+            u = k;
         }
+        let mut branches = Branches::new();
         let minus_one = ctx.integer(Integer::from_i64(-1))?;
-        let value = match ctx.multiply(ctx.multiply(minus_one, r)?, ctx.power(k, minus_one)?) {
-            Ok(value) => value,
-            Err(error) if matches!(error.kind, ErrorKind::Undefined { .. }) => return Ok(None),
-            Err(error) => return Err(error),
-        };
-        if let Some(branch) = self.branch(f, &[(parameter, value)], depth)? {
-            let condition = ctx.construct_builtin(BuiltinFunction::Equal, &[parameter, value])?;
-            branches.push((branch, condition));
+        for (parameter, k, r) in ladder.into_iter().rev() {
+            let value = match ctx.multiply(ctx.multiply(minus_one, r)?, ctx.power(k, minus_one)?) {
+                Ok(value) => value,
+                Err(error) if matches!(error.kind, ErrorKind::Undefined { .. }) => return Ok(None),
+                Err(error) => return Err(error),
+            };
+            if let Some(branch) = self.branch(agenda, f, &[(parameter, value)], depth).await? {
+                let condition =
+                    ctx.construct_builtin(BuiltinFunction::Equal, &[parameter, value])?;
+                branches.push((branch, condition));
+            }
         }
         Ok(Some(branches))
     }
@@ -147,8 +164,9 @@ impl Rubi<'_, '_, '_> {
     /// `∫ f` with `replacements` made, one case level deeper: by the
     /// rules, else by the algorithms, else unevaluated. `None` when the
     /// integrand is undefined there.
-    fn branch(
+    async fn branch(
         &self,
+        agenda: &Agenda,
         f: Expr,
         replacements: &[(Expr, Expr)],
         depth: u32,
@@ -163,7 +181,7 @@ impl Rubi<'_, '_, '_> {
         // A replacement can change a premise (e.g. p ≠ 0 to 0 ≠ 0).
         // Do not carry the old assumptions into this coordinate.
         let previous = self.nonzero.take();
-        let found = self.anything(special, depth + 1);
+        let found = self.anything(agenda, special, depth + 1).await;
         self.nonzero.replace(previous);
         self.splits.set(self.splits.get() - 1);
         match found? {

@@ -3,6 +3,28 @@
 use super::*;
 use std::collections::{BTreeMap, BTreeSet};
 
+/// Run the production integration path with a Rubi depth override, for
+/// coverage measurements. `None` leaves the application and work budgets
+/// as the limits. Applies to explicit Rubi and auto's Rubi fallback alike.
+pub fn integrate_at_depth(
+    ctx: &Ctx<'_>,
+    f: Expr,
+    variable: Expr,
+    method: &str,
+    depth: Option<u32>,
+) -> Result<Expr, Error> {
+    let args = [
+        cedar_kernel::Value::Expr(f),
+        cedar_kernel::Value::Expr(variable),
+        cedar_kernel::Value::Text(method.into()),
+    ];
+    let cedar_kernel::Value::Expr(value) = crate::operation::integrate_at_depth(ctx, &args, depth)?
+    else {
+        unreachable!("integration returns an expression");
+    };
+    Ok(value)
+}
+
 /// Patterns from a local OSR file, including unproved and refuted rules.
 pub struct Survey<'r>(Vec<(u32, CompiledRule<'r>)>);
 
@@ -35,6 +57,7 @@ impl<'r> Survey<'r> {
             ctx,
             variable,
             method: crate::operation::Method::Rubi,
+            rubi_depth: crate::rubi::SEARCH_DEPTH,
             citations: Default::default(),
         };
         let rubi = Rubi::new(&i, MOST_STEPS)?;

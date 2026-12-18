@@ -28,6 +28,7 @@
 //! answer itself is certified like every antiderivative, by
 //! differentiation.
 
+mod agenda;
 mod build;
 mod cases;
 mod fractional;
@@ -49,13 +50,13 @@ use cedar_osr::{Domain, Rule, Term};
 
 use crate::dependence::Dependence;
 use crate::operation::Integrator;
+use agenda::Agenda;
 use build::TermBuilder;
 use matching::{State, match_pattern};
 use pattern::Pattern;
 
-// A residual level holds the matcher and replacement-builder frames live.
-// Keep both passes within the measured depth on 2 MiB debug worker stacks.
-const MAX_DEPTH: u32 = 8;
+/// Default search depth, independent of the native stack.
+pub(crate) const SEARCH_DEPTH: Option<u32> = Some(8);
 /// Candidate rules per application in the shared work allowance.
 const WORK_PER_STEP: u32 = 128;
 /// Rule applications per call of `method="rubi"`.
@@ -390,7 +391,7 @@ impl<'i, 'c, 'w> Rubi<'i, 'c, 'w> {
         if integer {
             self.step_limit.set(self.most_steps / 4);
         }
-        let found = self.integrate(f, 0);
+        let found = Agenda::search(self, f);
         self.step_limit.set(self.most_steps);
         let found = found?;
         // Do not spend a second search on noninteger powers (which only
@@ -411,7 +412,7 @@ impl<'i, 'c, 'w> Rubi<'i, 'c, 'w> {
         }
         self.memo.replace(kept);
         self.neutral.set(true);
-        let better = self.integrate(f, 0)?;
+        let better = Agenda::search(self, f)?;
         if better.is_some() && (found.is_none() || complete(better)?) {
             return Ok(better);
         }
@@ -438,21 +439,20 @@ impl<'i, 'c, 'w> Rubi<'i, 'c, 'w> {
         Ok(true)
     }
 
-    fn assuming<T>(&self, nonzero: &[Expr], body: impl FnOnce() -> T) -> T {
+    /// Install nonzero premises for a child or a replacement. The caller
+    /// restores the previous scope when the agenda resumes it.
+    fn assuming(&self, nonzero: &[Expr]) -> Rc<[Expr]> {
         if nonzero.is_empty() {
-            return body();
+            return self.nonzero.borrow().clone();
         }
         let mut extended = self.nonzero.borrow().to_vec();
         extended.extend_from_slice(nonzero);
         extended.sort_unstable_by(|a, b| self.ctx().compare(*a, *b));
         extended.dedup();
-        let previous = self.nonzero.replace(extended.into());
-        let result = body();
-        self.nonzero.replace(previous);
-        result
+        self.nonzero.replace(extended.into())
     }
 
-    fn integrate(&self, f: Expr, depth: u32) -> Result<Option<Expr>, Error> {
+    async fn integrate(&self, agenda: &Agenda, f: Expr, depth: u32) -> Result<Option<Expr>, Error> {
         self.ctx().check()?;
         let key = Goal {
             integrand: f,
@@ -465,13 +465,18 @@ impl<'i, 'c, 'w> Rubi<'i, 'c, 'w> {
                 *value
             }));
         }
-        if depth > MAX_DEPTH || self.exhausted() {
+        if self
+            .integrator
+            .rubi_depth
+            .is_some_and(|limit| depth > limit)
+            || self.exhausted()
+        {
             self.cutoffs.set(self.cutoffs.get() + 1);
             return Ok(None);
         }
         let mark = self.citations.borrow().len();
         let cutoffs = self.cutoffs.get();
-        let found = self.integrate_anew(f, depth)?;
+        let found = self.integrate_anew(agenda, f, depth).await?;
         let remembered = match found {
             Some(value)
                 if self.cutoffs.get() == cutoffs
@@ -491,7 +496,12 @@ impl<'i, 'c, 'w> Rubi<'i, 'c, 'w> {
         Ok(found)
     }
 
-    fn integrate_anew(&self, f: Expr, depth: u32) -> Result<Option<Expr>, Error> {
+    async fn integrate_anew(
+        &self,
+        agenda: &Agenda,
+        f: Expr,
+        depth: u32,
+    ) -> Result<Option<Expr>, Error> {
         let ctx = self.ctx();
         // A guarded integrand (`b` where `x ≠ 0`, from a case's
         // substitution): its integral where the guards hold.
@@ -503,7 +513,10 @@ impl<'i, 'c, 'w> Rubi<'i, 'c, 'w> {
                     nonzero.push(u);
                 }
             }
-            return match self.assuming(&nonzero, || self.integrate(value, depth))? {
+            let previous = self.assuming(&nonzero);
+            let found = agenda.solve(value, depth).await;
+            self.nonzero.replace(previous);
+            return match found? {
                 Some(found) => ctx.guarded(found, &conditions).map(Some),
                 None => Ok(None),
             };
@@ -520,7 +533,7 @@ impl<'i, 'c, 'w> Rubi<'i, 'c, 'w> {
             if function == BuiltinFunction::Add.id() {
                 let mut parts = Vec::with_capacity(arguments.len());
                 for &term in arguments {
-                    match self.integrate(term, depth + 1)? {
+                    match agenda.solve(term, depth + 1).await? {
                         Some(part) => parts.push(part),
                         None => return Ok(None),
                     }
@@ -541,7 +554,7 @@ impl<'i, 'c, 'w> Rubi<'i, 'c, 'w> {
                 }
                 if !free.is_empty() {
                     let rest = ctx.construct_builtin(BuiltinFunction::Multiply, &rest)?;
-                    return Ok(match self.integrate(rest, depth + 1)? {
+                    return Ok(match agenda.solve(rest, depth + 1).await? {
                         Some(part) => {
                             free.push(part);
                             Some(ctx.construct_builtin(BuiltinFunction::Multiply, &free)?)
@@ -556,12 +569,12 @@ impl<'i, 'c, 'w> Rubi<'i, 'c, 'w> {
             return Ok(None);
         }
         self.active.borrow_mut().push(f);
-        let found = self.by_rules(f, depth);
+        let found = self.by_rules(agenda, f, depth).await;
         self.active.borrow_mut().pop();
         found
     }
 
-    fn by_rules(&self, f: Expr, depth: u32) -> Result<Option<Expr>, Error> {
+    async fn by_rules(&self, agenda: &Agenda, f: Expr, depth: u32) -> Result<Option<Expr>, Error> {
         let ctx = self.ctx();
         let (present, on_variable) = self.functions_in(f)?;
         // Both as bits of the functions patterns call; a call on `x` to
@@ -607,11 +620,11 @@ impl<'i, 'c, 'w> Rubi<'i, 'c, 'w> {
                 let limit = self.step_limit.get();
                 let slice = self.steps.get() + self.most_steps / 8;
                 self.step_limit.set(limit.min(slice));
-                let applied = self.apply(rule, f, depth);
+                let applied = self.apply(agenda, rule, f, depth).await;
                 self.step_limit.set(limit);
                 applied?
             } else {
-                self.apply(rule, f, depth)?
+                self.apply(agenda, rule, f, depth).await?
             };
             match found {
                 Some(result) if cedar_rewriting::is_complete(ctx, result)? => {
@@ -635,7 +648,13 @@ impl<'i, 'c, 'w> Rubi<'i, 'c, 'w> {
 
     /// A residual is solved in its own coordinate, then evaluated at the
     /// argument by the caller; only a complete primitive can fill it.
-    fn residual(&self, f: Expr, at: Expr, depth: u32) -> Result<Option<Expr>, Error> {
+    async fn residual(
+        &self,
+        agenda: &Agenda,
+        f: Expr,
+        at: Expr,
+        depth: u32,
+    ) -> Result<Option<Expr>, Error> {
         let ctx = self.ctx();
         // A substitution rule often turns its integrand into an ordinary
         // rational function. Try that exact algorithm before searching for
@@ -654,7 +673,7 @@ impl<'i, 'c, 'w> Rubi<'i, 'c, 'w> {
             }
         }
         let mark = self.citations.borrow().len();
-        if let Some(found) = self.integrate(f, depth)?
+        if let Some(found) = agenda.solve(f, depth).await?
             && cedar_rewriting::is_complete(self.ctx(), found)?
         {
             return Ok(Some(found));
@@ -667,8 +686,8 @@ impl<'i, 'c, 'w> Rubi<'i, 'c, 'w> {
     }
 
     /// `∫ f` by the rules, else by the algorithms; possibly partial.
-    fn anything(&self, f: Expr, depth: u32) -> Result<Option<Expr>, Error> {
-        if let Some(found) = self.integrate(f, depth)? {
+    async fn anything(&self, agenda: &Agenda, f: Expr, depth: u32) -> Result<Option<Expr>, Error> {
+        if let Some(found) = agenda.solve(f, depth).await? {
             return Ok(Some(found));
         }
         self.algorithms(f)
@@ -685,6 +704,7 @@ impl<'i, 'c, 'w> Rubi<'i, 'c, 'w> {
             ctx: self.ctx(),
             variable: self.variable(),
             method: crate::operation::Method::Algorithms,
+            rubi_depth: crate::rubi::SEARCH_DEPTH,
             citations: Default::default(),
         };
         let found = if let NodeView::Guarded { value, conditions } = self.ctx().view(f)? {
@@ -700,50 +720,60 @@ impl<'i, 'c, 'w> Rubi<'i, 'c, 'w> {
     }
 
     /// `rule` applied to `f`: the first match that passes every check.
-    fn apply(
+    async fn apply(
         &self,
+        agenda: &Agenda,
         rule: &'static CompiledRule<'static>,
         f: Expr,
         depth: u32,
     ) -> Result<Option<Expr>, Error> {
-        let ctx = self.ctx();
         let mut state = State {
-            ctx,
+            ctx: self.ctx(),
             variable: self.variable(),
             bindings: vec![None; rule.names.len()],
             budget: MATCH_BUDGET,
             allow_neutral: self.neutral.get(),
         };
-        let mut result = None;
-        match_pattern(&mut state, &rule.pattern, f, &mut |s| {
+        let mut candidates = Vec::new();
+        // Let the bounded matcher unwind before trying a child goal. Keep
+        // its candidate order and the budget at each candidate: exhausting
+        // the matcher after a successful candidate is not a search cutoff.
+        let matched = match_pattern(&mut state, &rule.pattern, f, &mut |s| {
+            candidates.push((s.bindings.clone(), s.budget));
+            Ok(false)
+        });
+        for (bindings, remaining) in candidates {
             if self.exhausted() {
                 self.cutoffs.set(self.cutoffs.get() + 1);
-                return Ok(true);
+                return Ok(None);
             }
             let mark = self.citations.borrow().len();
-            match self.accept(rule, f, &s.bindings, depth) {
+            match self.accept(agenda, rule, f, &bindings, depth).await {
                 Ok(Some(value)) => {
-                    result = Some(value);
-                    Ok(true)
+                    if remaining == 0 {
+                        self.cutoffs.set(self.cutoffs.get() + 1);
+                    }
+                    return Ok(Some(value));
                 }
-                // A candidate may become undefined during specialization
-                // (including when evaluating a residual at its argument).
-                // That refuses this candidate, not all alternatives.
+                // Specialization or substitution at the residual's
+                // argument can make just this candidate undefined.
                 Ok(None)
                 | Err(Error {
                     kind: ErrorKind::Undefined { .. },
                     ..
                 }) => {
                     self.citations.borrow_mut().truncate(mark);
-                    Ok(false)
                 }
-                Err(error) => Err(error),
+                Err(error) => return Err(error),
             }
-        })?;
+        }
+        // A later matching error matters only if no earlier candidate
+        // was accepted, just as in the original continuation ordering.
+        matched?;
         if state.budget == 0 {
             self.cutoffs.set(self.cutoffs.get() + 1);
         }
-        Ok(result)
+        Ok(None)
     }
 
     // Shared by production and the report-only survey. Neither mode skips
@@ -821,8 +851,9 @@ impl<'i, 'c, 'w> Rubi<'i, 'c, 'w> {
         Ok(Some((fractional, nonzero)))
     }
 
-    fn accept(
+    async fn accept(
         &self,
+        agenda: &Agenda,
         rule: &'static CompiledRule<'static>,
         f: Expr,
         bindings: &[Option<Expr>],
@@ -891,31 +922,12 @@ impl<'i, 'c, 'w> Rubi<'i, 'c, 'w> {
         if ctx.recording() {
             self.citations.borrow_mut().push(theorem);
         }
-        let mut residuals = |integrand: Expr, at: Expr| -> Result<Option<Expr>, Error> {
-            // At p=1 the second factor of this residual is a power
-            // of exponent zero. The outer slit-plane guard already covers
-            // its logarithm, so use precisely the residual in the lemma.
-            let integrand = if log_parts {
-                let Term::Apply(_, factors) = rule.integrand else {
-                    return Ok(None);
-                };
-                let Some(power) = builder.build(&factors[0], &mut |_, _| Ok(None))? else {
-                    return Ok(None);
-                };
-                power
-            } else {
-                integrand
-            };
-            let Some(antiderivative) = self.residual(integrand, at, depth + 1)? else {
-                return Ok(None);
-            };
-            if at == self.variable() {
-                return Ok(Some(antiderivative));
-            }
-            cedar_rewriting::substitute(ctx, antiderivative, &[(self.variable(), at)]).map(Some)
-        };
-        let Some(value) = self.assuming(&nonzero, || replacement.build(body, &mut residuals))?
-        else {
+        let previous = self.assuming(&nonzero);
+        let value = self
+            .replacement(agenda, replacement, body, log_parts.then_some(rule), depth)
+            .await;
+        self.nonzero.replace(previous);
+        let Some(value) = value? else {
             return Ok(None);
         };
         // Both the pattern's region and every residual's guard travel
@@ -930,7 +942,63 @@ impl<'i, 'c, 'w> Rubi<'i, 'c, 'w> {
         if nonzero.is_empty() {
             Ok(Some(answer))
         } else {
-            self.split_nonzero(f, answer, &nonzero, depth).map(Some)
+            self.split_nonzero(agenda, f, answer, &nonzero, depth)
+                .await
+                .map(Some)
+        }
+    }
+
+    /// Build until the next unfilled residual. The static replacement can
+    /// be walked again with that answer; the agenda never repeats a search
+    /// merely to rebuild the term.
+    async fn replacement(
+        &self,
+        agenda: &Agenda,
+        replacement: TermBuilder<'_, '_, '_>,
+        body: &Term,
+        log_parts: Option<&CompiledRule<'_>>,
+        depth: u32,
+    ) -> Result<Option<Expr>, Error> {
+        let ctx = self.ctx();
+        let mut answers = Vec::new();
+        loop {
+            let mut prior = answers.iter().copied();
+            let mut next = None;
+            let value = replacement.build(body, &mut |integrand, at| {
+                if let Some(value) = prior.next() {
+                    return Ok(Some(value));
+                }
+                // At p=1 the second factor is a power of exponent zero.
+                // Use precisely the residual in the slit-plane lemma.
+                let integrand = if let Some(rule) = log_parts {
+                    let Term::Apply(_, factors) = rule.integrand else {
+                        return Ok(None);
+                    };
+                    let pattern = TermBuilder {
+                        bound: &rule.bound,
+                        ..replacement
+                    };
+                    let Some(power) = pattern.build(&factors[0], &mut |_, _| Ok(None))? else {
+                        return Ok(None);
+                    };
+                    power
+                } else {
+                    integrand
+                };
+                next = Some((integrand, at));
+                Ok(None)
+            })?;
+            let Some((integrand, at)) = next else {
+                return Ok(value);
+            };
+            let Some(primitive) = self.residual(agenda, integrand, at, depth + 1).await? else {
+                return Ok(None);
+            };
+            answers.push(if at == self.variable() {
+                primitive
+            } else {
+                cedar_rewriting::substitute(ctx, primitive, &[(self.variable(), at)])?
+            });
         }
     }
 }

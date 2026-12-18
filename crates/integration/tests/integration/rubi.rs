@@ -273,19 +273,27 @@ fn an_expensive_reduction_does_not_starve_a_quartic_substitution() {
         ("b", "Reals"),
         ("c", "Reals"),
     ];
-    with_plain_ctx(|ctx| {
-        declare(ctx, symbols);
-        let e = parse(ctx, "(a+b*x^2+c*x^4)^3/x");
-        let answer = integrate_with(ctx, e, "x", "rubi")?;
-        assert!(ctx.is_complete(answer, IsCompleteOptions::default())?);
-        let check = ctx.registry().checkers(ctx.operation("integrate").unwrap())[0];
-        let level = check(
-            ctx,
-            &[Value::Expr(e), Value::Expr(parse(ctx, "x"))],
-            &Value::Expr(answer),
-        )?;
-        assert!(matches!(level, EvidenceLevel::NumericallyChecked));
-        Ok(())
+    on_worker_stack(|| {
+        with_plain_ctx(|ctx| {
+            declare(ctx, symbols);
+            let e = parse(ctx, "(a+b*x^2+c*x^4)^3/x");
+            let answer = cedar_integration::rubi_survey::integrate_at_depth(
+                ctx,
+                e,
+                parse(ctx, "x"),
+                "rubi",
+                Some(64),
+            )?;
+            assert!(ctx.is_complete(answer, IsCompleteOptions::default())?);
+            let check = ctx.registry().checkers(ctx.operation("integrate").unwrap())[0];
+            let level = check(
+                ctx,
+                &[Value::Expr(e), Value::Expr(parse(ctx, "x"))],
+                &Value::Expr(answer),
+            )?;
+            assert!(matches!(level, EvidenceLevel::NumericallyChecked));
+            Ok(())
+        })
     });
 }
 
@@ -305,6 +313,17 @@ fn coverage_on_rubi_problems() {
         .ok()
         .and_then(|s| s.parse().ok())
         .unwrap_or(2);
+    let depth = std::env::var("CEDAR_RUBI_DEPTH").ok().map(|depth| {
+        if depth == "unbounded" {
+            None
+        } else {
+            Some(
+                depth
+                    .parse()
+                    .expect("CEDAR_RUBI_DEPTH is an integer or unbounded"),
+            )
+        }
+    });
     let mut solved = [0; 2];
     let mut either = 0;
     let mut only_rubi = 0;
@@ -349,9 +368,21 @@ fn coverage_on_rubi_problems() {
         let answers = workspace.run(settings.clone(), &new_run(), |ctx| {
             [IntegrateMethod::Rubi, IntegrateMethod::Auto].map(|method| {
                 let started = Instant::now();
-                let answer = ctx
-                    .integrate(e, x, IntegrateOptions { method })
-                    .and_then(|value| ctx.force(value));
+                let answer = match depth {
+                    Some(depth) => cedar_integration::rubi_survey::integrate_at_depth(
+                        ctx,
+                        e,
+                        x,
+                        if method == IntegrateMethod::Rubi {
+                            "rubi"
+                        } else {
+                            "auto"
+                        },
+                        depth,
+                    ),
+                    None => ctx.integrate(e, x, IntegrateOptions { method }),
+                }
+                .and_then(|value| ctx.force(value));
                 let elapsed = started.elapsed();
                 answer.and_then(|value| {
                     Ok((
@@ -571,18 +602,28 @@ fn an_integer_recurrence_does_not_certify_a_fractional_match() {
 #[test]
 #[ignore = "slow: exercises Rubi chain search on a worker stack"]
 fn a_deep_reduction_returns_on_a_worker_stack() {
+    on_worker_stack(|| {
+        with_plain_ctx(|ctx| {
+            declare(ctx, REAL);
+            let input = parse(ctx, "(1+b*log(a*x))^60");
+            // An unevaluated remainder is allowed; exhausting the worker
+            // stack before returning either answer is not.
+            cedar_integration::rubi_survey::integrate_at_depth(
+                ctx,
+                input,
+                parse(ctx, "x"),
+                "rubi",
+                Some(64),
+            )?;
+            Ok(())
+        });
+    });
+}
+
+fn on_worker_stack(body: impl FnOnce() + Send + 'static) {
     std::thread::Builder::new()
         .stack_size(2 * 1024 * 1024)
-        .spawn(|| {
-            with_plain_ctx(|ctx| {
-                declare(ctx, REAL);
-                let input = parse(ctx, "(1+b*log(a*x))^60");
-                // An unevaluated remainder is allowed; exhausting the worker
-                // stack before returning either answer is not.
-                integrate_with(ctx, input, "x", "rubi")?;
-                Ok(())
-            });
-        })
+        .spawn(body)
         .unwrap()
         .join()
         .unwrap();

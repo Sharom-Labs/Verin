@@ -208,6 +208,7 @@ fn branch(
         ctx,
         variable: b.variable,
         method: crate::operation::Method::Risch,
+        rubi_depth: crate::rubi::SEARCH_DEPTH,
         citations: Default::default(),
     };
     let answer = i.with_derivative_guards(answer)?;
