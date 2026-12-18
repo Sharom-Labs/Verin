@@ -165,13 +165,21 @@ impl<'w> Ctx<'w> {
     /// values are returned unchanged. The result is kept,
     /// so forcing again does not recompute.
     pub fn force(&self, e: Expr) -> Result<Expr, Error> {
-        self.force_until(e, false, false)
+        self.force_until(e, false, false, false)
     }
 
     /// Observes bounded work while leaving an unbounded computation available
     /// to an operation with a finite structural query.
     pub fn force_bounded(&self, e: Expr) -> Result<Expr, Error> {
-        self.force_until(e, true, false)
+        self.force_until(e, true, false, false)
+    }
+
+    /// Observes the steps of a pending invocation with the current recorder.
+    /// An ordinary memo holds only the result, not a trace, so observe the
+    /// root invocation again if needed. Result settings still come from it.
+    #[doc(hidden)]
+    pub fn force_recorded(&self, e: Expr) -> Result<Expr, Error> {
+        self.force_until(e, false, false, self.recording())
     }
 
     fn force_until(
@@ -179,6 +187,7 @@ impl<'w> Ctx<'w> {
         e: Expr,
         bounded_only: bool,
         keep_presentation: bool,
+        replay_root: bool,
     ) -> Result<Expr, Error> {
         let mut current = e;
         loop {
@@ -216,16 +225,26 @@ impl<'w> Ctx<'w> {
                     ),
                 ));
             }
-            if let Some(result) = entry.result.get() {
+            if !(replay_root && current == e)
+                && let Some(result) = entry.result.get()
+            {
                 current = *result;
                 continue;
             }
             let spec = &entry.spec;
             // The result is kept for everyone, so it is computed without any
             // facts assumed by an enclosing `.assume`.
+            let settings = if self.recording() && !spec.settings.recording {
+                std::sync::Arc::new(crate::Settings {
+                    recording: true,
+                    ..spec.settings.as_ref().clone()
+                })
+            } else {
+                spec.settings.clone()
+            };
             let output = self
                 .unassumed(|plain| {
-                    plain.with_settings(spec.settings.clone(), |ctx| {
+                    plain.with_settings(settings, |ctx| {
                         ctx.call_observing(spec.operation, spec.arguments.clone())
                     })
                 })
@@ -275,7 +294,7 @@ impl<'w> Ctx<'w> {
         };
         match self.view(e)? {
             NodeView::Pending(_) => {
-                let result = self.force_until(e, false, true)?;
+                let result = self.force_until(e, false, true, false)?;
                 self.force_tree(result)
             }
             NodeView::Call {
