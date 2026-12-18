@@ -21,8 +21,17 @@ and from Cedar's [evaluation and laziness](evaluation-and-laziness.md) and
   naming `up_to`: an expansion with no order is unbounded, and unbounded
   computations raise on evaluation unless given a stop (Cedar, approved
   2026-12-16). This replaces symrs's default `up_to=5`; Cedar's decision is the
-  newer one. The lazy infinite series (`up_to=infinity`, `.general_term`) is
-  not built.
+  newer one. Explicit `up_to=infinity` returns a deferred series, without
+  expanding the source. `coefficient_of` supplies the finite stop, uses the
+  ordinary expansion engine and shares a prefix among lookups. Trying to
+  force the entire value raises and names `up_to`.
+- **`.general_term`** returns the term as an expression in a fresh natural
+  summation index (use `free_symbols` to find it); returns `None` when no
+  formula is known. Closed forms cover exponential, sine, cosine and the
+  reciprocal of a nonvanishing rational affine argument. The finite-prefix
+  checker does not certify these closed forms: no evidence is attached.
+  Recording a bounded coefficient lookup runs the ordinary finite checker
+  path, even if the prefix was already memoized.
 - **`up_to` is inclusive** and may be rational: `up_to=Rational(9, 5)` keeps
   Puiseux terms through `x^(9/5)`. The remainder is the next exponent on the
   result's grid of `1/q`: `√x + x^(3/2)/2 + O(x²)` for `up_to=3/2` (the `x²`

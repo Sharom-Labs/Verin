@@ -9,14 +9,64 @@ impl<'w> Ctx<'w> {
     /// arguments, and the captured settings that can change a result): the same specification twice gives
     /// the same value, which is computed at most once.
     pub fn pending(&self, spec: PendingSpec) -> Result<Expr, Error> {
-        let key = self.pending_key(&spec)?;
+        self.make_pending(spec, None)
+    }
+
+    /// Creates an unbounded computation. Ordinary force must decline; the
+    /// producing area answers bounded queries using its captured spec.
+    pub fn unbounded_pending(&self, spec: PendingSpec, stop: &'static str) -> Result<Expr, Error> {
+        self.make_pending(spec, Some(stop))
+    }
+
+    fn make_pending(&self, spec: PendingSpec, stop: Option<&'static str>) -> Result<Expr, Error> {
+        let key = self.pending_key(&spec, stop)?;
         let mut facts = spec.facts.clone();
         facts.bits.0 |= FactBits::HAS_PENDING;
         // Interning a pending node runs no user code, so it may happen under
         // the pending-table lock.
-        self.store().pending_value(key, spec, |id| {
+        self.store().pending_value(key, spec, stop, |id| {
             self.intern(Node::Pending(id), false, |_, _| Ok(facts))
         })
+    }
+
+    /// Inspects an unbounded computation produced by `operation`, without
+    /// forcing it. `body` uses its captured settings, not the caller's local
+    /// assumptions, so memoized answers can be shared across callers.
+    pub fn with_unbounded<T: Default + Send + Sync + 'static, R>(
+        &self,
+        expression: Expr,
+        operation: crate::OperationId,
+        body: impl FnOnce(&Ctx<'w>, &PendingSpec, &T) -> Result<R, Error>,
+    ) -> Result<Option<R>, Error> {
+        let NodeView::Pending(id) = self.view(expression)? else {
+            return Ok(None);
+        };
+        let entry = self
+            .store()
+            .pending(id)
+            .ok_or_else(|| internal("unknown pending value"))?;
+        let Some(unbounded) = &entry.unbounded else {
+            return Ok(None);
+        };
+        if entry.spec.operation != operation {
+            return Ok(None);
+        }
+        let state = unbounded.state.get_or_init(|| Box::new(T::default()));
+        let state = state
+            .downcast_ref::<T>()
+            .ok_or_else(|| internal("wrong type of pending memo"))?;
+        // Result settings are captured. Requesting a certificate on this
+        // observation is not a result setting, and must still record.
+        let mut settings = entry.spec.settings.clone();
+        if settings.recording != self.settings.recording
+            || settings.minimum_evidence != self.settings.minimum_evidence
+        {
+            let settings = std::sync::Arc::make_mut(&mut settings);
+            settings.recording = self.settings.recording;
+            settings.minimum_evidence = self.settings.minimum_evidence;
+        }
+        self.unassumed(|plain| plain.with_settings(settings, |ctx| body(ctx, &entry.spec, state)))
+            .map(Some)
     }
 
     /// Computes a pending value (with the settings it captured) and returns
@@ -32,6 +82,18 @@ impl<'w> Ctx<'w> {
                 .store()
                 .pending(id)
                 .ok_or_else(|| internal("unknown pending value"))?;
+            if let Some(unbounded) = &entry.unbounded {
+                let name = self.registry().operation_name(entry.spec.operation);
+                return Err(Error::new(
+                    ErrorKind::InvalidArgument {
+                        parameter: unbounded.stop.to_owned(),
+                    },
+                    format!(
+                        "{name} is unbounded; give {}= a finite stop",
+                        unbounded.stop
+                    ),
+                ));
+            }
             if let Some(result) = entry.result.get() {
                 current = *result;
                 continue;

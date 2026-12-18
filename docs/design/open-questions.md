@@ -604,8 +604,7 @@ expansion raises replaces symrs's default `up_to=5`. To approve:
    `\to`) in the character table. Terms past the remainder are absorbed
    (`x + x⁵ + O(x³)` reads as `x + O(x³)`), as in SymPy; or should that
    raise?
-10. *Not built:* `up_to=infinity` (lazy series,
-   `.general_term`), `derivative` and `integral` of a series, composition
+10. *Not built:* `derivative` and `integral` of a series, composition
    of series values, undefined functions (`f(x)` expanded through `derivative_of` heads),
    `arctan`/`artanh` at their logarithmic branch points, exp-log
    (transseries) terms that limits at infinity need.

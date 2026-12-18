@@ -56,7 +56,7 @@ typedef int32_t cedar_series_expansion_side;
 typedef struct cedar_series_expansion_options {
     size_t size; /* sizeof(cedar_series_expansion_options), set by cedar_series_expansion_options_init */
     cedar_expression at; /* The point to expand around (default 0), or `infinity` or `-infinity` for an asymptotic expansion along the reals in powers of `1/variable`. Default: absent. CEDAR_NO_EXPRESSION when absent. */
-    cedar_expression up_to; /* The highest power to keep, inclusive: an integer, or a rational for Puiseux terms. Required: an expansion with no order is unbounded and raises when evaluated. Default: absent. CEDAR_NO_EXPRESSION when absent. */
+    cedar_expression up_to; /* The highest power to keep, inclusive: an integer, or a rational for Puiseux terms. Pass `infinity` for coefficients on demand. Omitting the order raises. Default: absent. CEDAR_NO_EXPRESSION when absent. */
     cedar_series_expansion_side side; /* Which side of `at` the expansion holds on: "both" (a neighborhood; along the reals for a real variable), "right" (values above `at`, in powers of `x - at`), or "left" (values below `at`, in powers of `at - x`). Default: CEDAR_SERIES_EXPANSION_SIDE_BOTH. */
 } cedar_series_expansion_options;
 void cedar_series_expansion_options_init(cedar_series_expansion_options* options);
@@ -101,6 +101,19 @@ typedef struct cedar_up_to_options {
 } cedar_up_to_options;
 void cedar_up_to_options_init(cedar_up_to_options* options);
 cedar_status cedar_up_to(cedar_context* ctx, cedar_expression series, const cedar_up_to_options* options, cedar_expression* result);
+
+/*
+ * general_term: The general term of an infinite series, when known.
+ *   series (expression): The infinite series expansion.
+ * Result (optional[expression]): an expression; CEDAR_NO_EXPRESSION when absent.
+ * Claim (series_general_term): When present, the expression gives the term in a fresh natural-number summation index.
+ * No certificate: The finite Taylor coefficient checker does not check a complete formula in the index.
+ */
+typedef struct cedar_general_term_options {
+    size_t size; /* sizeof(cedar_general_term_options), set by cedar_general_term_options_init */
+} cedar_general_term_options;
+void cedar_general_term_options_init(cedar_general_term_options* options);
+cedar_status cedar_general_term(cedar_context* ctx, cedar_expression series, const cedar_general_term_options* options, cedar_expression* result);
 
 /*
  * coefficient_of: Returns the coefficient of `power` in this series expansion: zero for a power below the remainder that does not occur; raises for a power at or beyond the remainder, where the coefficient is not known.

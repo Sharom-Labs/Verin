@@ -102,7 +102,7 @@ pub(crate) struct FunctionEntry {
     pub(crate) call_prefix: u128,
 }
 
-pub(crate) type CacheWhen = fn(&[crate::Value]) -> bool;
+pub(crate) type CacheWhen = fn(&crate::Ctx<'_>, &[crate::Value]) -> bool;
 
 pub(crate) struct OperationEntry {
     pub(crate) implementation: Implementation,

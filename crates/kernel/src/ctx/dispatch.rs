@@ -19,7 +19,7 @@ impl<'w> Ctx<'w> {
             .ok_or_else(|| internal("unknown operation"))?;
         if entry.cacheable
             && let Some(cache) = self.workspace.result_cache()
-            && entry.cache_when.is_none_or(|when| when(arguments))
+            && entry.cache_when.is_none_or(|when| when(self, arguments))
         {
             return self.call_through_cache(cache.as_ref(), entry, operation, arguments);
         }

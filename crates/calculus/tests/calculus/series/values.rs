@@ -98,3 +98,33 @@ fn a_series_with_trailing_zero_terms_reads_back() {
         Ok(())
     });
 }
+
+#[test]
+fn unbounded_coefficients_agree_with_the_finite_expansion() {
+    with_ctx(|ctx| {
+        for (input, side, bound, power, expected) in [
+            ("exp(x)", SeriesExpansionSide::Both, "5", "x^5", "1/120"),
+            ("sin(x)/x^3", SeriesExpansionSide::Both, "-2", "x^-2", "1"),
+            (
+                "sqrt(x + x^2)",
+                SeriesExpansionSide::Right,
+                "3/2",
+                "x^(3/2)",
+                "1/2",
+            ),
+        ] {
+            let lazy = series(ctx, input, "0", "infinity", side)?;
+            let finite = series(ctx, input, "0", bound, side)?;
+            let power = parse(ctx, power);
+            let coefficient = ctx.coefficient_of(lazy, power, Default::default())?;
+            assert_eq!(coefficient, parse(ctx, expected));
+            assert_eq!(
+                coefficient,
+                ctx.coefficient_of(finite, power, Default::default())?
+            );
+            assert_eq!(ctx.up_to(lazy, Default::default())?, parse(ctx, "infinity"));
+            assert!(ctx.force(lazy).unwrap_err().message.contains("up_to"));
+        }
+        Ok(())
+    });
+}

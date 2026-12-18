@@ -67,6 +67,13 @@ pub(crate) const OPERATIONS: &[OperationInfo] = &[
         result: c"expression",
     },
     OperationInfo {
+        name: c"general_term",
+        parameters: &[
+            ParameterInfo { name: c"series", kind: c"expression", default: None },
+        ],
+        result: c"optional[expression]",
+    },
+    OperationInfo {
         name: c"coefficient_of",
         parameters: &[
             ParameterInfo { name: c"series", kind: c"expression", default: None },
@@ -264,7 +271,7 @@ pub struct cedar_series_expansion_options {
     pub size: usize,
     /// The point to expand around (default 0), or `infinity` or `-infinity` for an asymptotic expansion along the reals in powers of `1/variable`.
     pub at: u64,
-    /// The highest power to keep, inclusive: an integer, or a rational for Puiseux terms. Required: an expansion with no order is unbounded and raises when evaluated.
+    /// The highest power to keep, inclusive: an integer, or a rational for Puiseux terms. Pass `infinity` for coefficients on demand. Omitting the order raises.
     pub up_to: u64,
     /// Which side of `at` the expansion holds on: "both" (a neighborhood; along the reals for a real variable), "right" (values above `at`, in powers of `x - at`), or "left" (values below `at`, in powers of `at - x`).
     pub side: i32,
@@ -521,6 +528,59 @@ pub unsafe extern "C" fn cedar_up_to(
             let series = Expr::from_bits(series);
             let options = up_to_options(ctx, options)?;
             ctx.up_to(series, options)
+        })
+    }
+}
+
+/// Options for `general_term`. Start from `cedar_general_term_options_init`.
+#[repr(C)]
+pub struct cedar_general_term_options {
+    /// The struct's size, set by the init function.
+    pub size: usize,
+}
+
+/// Fills `options` with the declared defaults.
+///
+/// # Safety
+///
+/// `options` is null or valid for one write of `cedar_general_term_options`.
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn cedar_general_term_options_init(options: *mut cedar_general_term_options) {
+    let defaults = cedar_general_term_options {
+        size: size_of::<cedar_general_term_options>(),
+    };
+    // SAFETY: `options` is null or writable, as the header's contract requires.
+    unsafe { raw::clear(options, defaults) }
+}
+
+/// `cedar_general_term_options` (null for the defaults) as the typed API's options.
+///
+/// # Safety
+///
+/// `options` is null or an initialized `cedar_general_term_options` of at least its `size` bytes.
+unsafe fn general_term_options(ctx: &Ctx<'_>, options: *const cedar_general_term_options) -> Result<GeneralTermOptions, Error> {
+    let _ = (ctx, options);
+    Ok(GeneralTermOptions::default())
+}
+
+/// The general term of an infinite series, when known.
+///
+/// # Safety
+///
+/// The header's contract: `ctx` is null or a live context used by this thread only; pointer arguments are null or valid for their documented use.
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn cedar_general_term(
+    ctx: *const Context,
+    series: u64,
+    options: *const cedar_general_term_options,
+    result: *mut u64,
+) -> Status {
+    // SAFETY: every pointer is null or valid for its documented use, as the header's contract requires of the caller.
+    unsafe {
+        calls::optional_expression(ctx, result, |ctx| {
+            let series = Expr::from_bits(series);
+            let options = general_term_options(ctx, options)?;
+            ctx.general_term(series, options)
         })
     }
 }
