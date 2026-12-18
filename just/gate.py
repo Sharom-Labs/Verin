@@ -58,6 +58,7 @@ from datetime import datetime, timezone
 from pathlib import Path
 
 from extract_cache import EXTRACTIONS, Fingerprints, passed_before, record_pass
+from lean_environment import artifact_cache
 from machine_lock import held_elsewhere, machine_lock
 
 ROOT = Path(__file__).resolve().parent.parent
@@ -119,7 +120,7 @@ def environment(jobs: int) -> dict[str, str]:
     lean/lakefile.lean), Lean in elan's directory; both are added if present."""
     extra = [ROOT.parent.parent / "tools" / "bin", Path.home() / ".elan" / "bin"]
     path = [str(p) for p in extra if p.is_dir()] + [os.environ.get("PATH", "")]
-    return {**os.environ, "PATH": os.pathsep.join(path), "CARGO_BUILD_JOBS": str(jobs)}
+    return artifact_cache({**os.environ, "PATH": os.pathsep.join(path), "CARGO_BUILD_JOBS": str(jobs)})
 
 
 def steps(
