@@ -7,7 +7,7 @@ use crate::checkers::solutions::{
 use crate::core::{
     closed::{Kind, Op},
     isolation::{self, Chain, Interval, Rows},
-    solutions::{horner, substitute},
+    solutions::{Witness, count, horner, substitute},
 };
 use verin_arithmetic::Rational as Q;
 use verin_execution::Run;
@@ -25,28 +25,33 @@ fn suffix(p: P, q: P, lits: &mut Vec<Q>, run: &Run) -> Result<Chain, PolynomialE
         Box::new(suffix(q, r.negate(), lits, run)?),
     ))
 }
-pub(super) fn check(
+struct ProductWitness {
+    tree: Kind,
+    witness: Witness,
+    literals: Vec<Q>,
+}
+
+fn product_witness(
     ctx: &Ctx<'_>,
     whole: &Poly,
     factors: &[(&Poly, usize)],
-    ordered: Vec<(&Poly, Interval)>,
-) -> Result<bool, Error> {
+) -> Result<Option<ProductWitness>, Error> {
     let run = ctx.run();
     let mut lits = vec![Q::ONE];
-    if !matches!(whole.degree(), Some(1..=48)) || ordered.len() > 48 {
-        return Ok(false);
+    if !matches!(whole.degree(), Some(1..=48)) {
+        return Ok(None);
     }
     let Some(w) = proposal(bezout(P::from_integer_polynomial(whole), &mut lits, run))? else {
-        return Ok(false);
+        return Ok(None);
     };
     let mut product = Kind::Literal(0);
     for &(q, m) in factors {
         if !matches!(q.degree(), Some(1..=48)) || m > 48 {
-            return Ok(false);
+            return Ok(None);
         }
         let p = pack(&P::from_integer_polynomial(q), &mut lits);
         let Some(h) = attempt(horner(&p, true, &lits, run))? else {
-            return Ok(false);
+            return Ok(None);
         };
         for _ in 1..m {
             product = Kind::Binary(
@@ -57,6 +62,42 @@ pub(super) fn check(
         }
         product = Kind::Binary(Op::Multiply, Box::new(h.tree), Box::new(product));
     }
+    Ok(Some(ProductWitness {
+        tree: product,
+        witness: w,
+        literals: lits,
+    }))
+}
+
+pub(super) fn distinct_count(
+    ctx: &Ctx<'_>,
+    whole: &Poly,
+    factors: &[(&Poly, usize)],
+) -> Result<Option<usize>, Error> {
+    let Some(w) = product_witness(ctx, whole, factors)? else {
+        return Ok(None);
+    };
+    attempt(count(w.tree, &w.witness, &w.literals, ctx.run()))
+}
+
+pub(super) fn check(
+    ctx: &Ctx<'_>,
+    whole: &Poly,
+    factors: &[(&Poly, usize)],
+    ordered: Vec<(&Poly, Interval)>,
+) -> Result<bool, Error> {
+    if ordered.len() > 48 {
+        return Ok(false);
+    }
+    let Some(ProductWitness {
+        tree: product,
+        witness: w,
+        literals: mut lits,
+    }) = product_witness(ctx, whole, factors)?
+    else {
+        return Ok(false);
+    };
+    let run = ctx.run();
     let mut rows = Rows::End;
     for (q, a) in ordered.into_iter().rev() {
         let p = P::from_integer_polynomial(q);

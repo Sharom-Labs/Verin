@@ -173,6 +173,14 @@ import all Verin.Verified.Checking.Claim.Seeds
 import all Verin.Verified.Checking.Claim.Semantics
 import all Verin.Verified.Checking.Claims
 import all Verin.Verified.Checking.Comparison
+import all Verin.Verified.Checking.ComplexIsolation.Answer
+import all Verin.Verified.Checking.ComplexIsolation.Complete
+import all Verin.Verified.Checking.ComplexIsolation.Contraction
+import all Verin.Verified.Checking.ComplexIsolation.Jet
+import all Verin.Verified.Checking.ComplexIsolation.Layout
+import all Verin.Verified.Checking.ComplexIsolation.Order
+import all Verin.Verified.Checking.ComplexIsolation.Rectangle
+import all Verin.Verified.Checking.ComplexIsolation.Value
 import all Verin.Verified.Checking.Derivative.Calculus
 import all Verin.Verified.Checking.Derivative.Grid
 import all Verin.Verified.Checking.Derivative.Identity

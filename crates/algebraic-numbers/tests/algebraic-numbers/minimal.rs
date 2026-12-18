@@ -69,9 +69,8 @@ fn algebraic_examples() {
             } else {
                 EvidenceLevel::Inconclusive
             };
-            // The cyclotomic case needs cofactor exclusion; reading the
-            // indexed cubic needs isolation beyond the real tower path.
-            let mp_level = if matches!(s, "(-1)^(2/7)" | "root((#1 ↦ #1^3-#1-1), 0)+1") {
+            // The cyclotomic source power still needs cofactor exclusion.
+            let mp_level = if s == "(-1)^(2/7)" {
                 EvidenceLevel::Inconclusive
             } else {
                 EvidenceLevel::VerinProved
@@ -79,15 +78,7 @@ fn algebraic_examples() {
             let (mp, _) = certified(ctx, e, false, mp_level)?;
             assert_eq!(mp, parse(ctx, p), "{s}: {}", text(ctx, mp));
             let (r, _) = certified(ctx, e, true, eq_level)?;
-            let root_mp_level = if matches!(
-                s,
-                "(-1)^(2/7)" | "(1+I)^(1/2)" | "root((#1 ↦ #1^3-#1-1), 0)+1"
-            ) {
-                EvidenceLevel::Inconclusive
-            } else {
-                EvidenceLevel::VerinProved
-            };
-            assert_eq!(certified(ctx, r, false, root_mp_level)?.0, mp);
+            assert_eq!(certified(ctx, r, false, EvidenceLevel::VerinProved)?.0, mp);
         }
         // The cubic needs modular irreducibility, not just a checked
         // annihilating relation or one of the closed-form degree checks.

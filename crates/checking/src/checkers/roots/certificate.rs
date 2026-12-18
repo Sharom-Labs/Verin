@@ -1,4 +1,4 @@
-//! The `root_isolation` certificate. Only the extracted real path proves it.
+//! The `root_isolation` certificate, with Sturm intervals or contractive rectangles.
 //!
 //! Payload (format version 1, see `verin-algebraic-numbers`'
 //! `certificates`): `[p, selection, tuple(values...), order, factor...]`.
@@ -8,7 +8,7 @@
 //!    the roots of `p` are the roots of the `q`, each of multiplicity `m`.
 //! 2. Each box holds exactly one root of its `q` (Sturm's count on a real
 //!    interval whose ends are not roots, an exact rational root, or a
-//!    winding count of one on a box off the real axis).
+//!    contraction on a box off the real axis).
 //! 3. Consecutive roots in `order` are in strict root order by their
 //!    boxes alone (separated real ranges, or a conjugate pair), so the
 //!    `Σ deg q` entries are distinct: every root of every `q` appears once,
@@ -97,18 +97,19 @@ fn check(ctx: &Ctx<'_>, payload: &[Expr]) -> Result<Option<Checked>, Error> {
         }
         next[factor] += 1;
     }
+    let factors = parsed
+        .iter()
+        .map(|f| (&f.polynomial, f.multiplicity))
+        .collect::<Vec<_>>();
     let proved = if order.iter().all(|&(f, i)| is_real(&parsed[f].boxes[i])) {
-        let factors = parsed
-            .iter()
-            .map(|f| (&f.polynomial, f.multiplicity))
-            .collect::<Vec<_>>();
         let rows = order
             .iter()
             .map(|&(f, i)| (&parsed[f].polynomial, interval(&parsed[f].boxes[i])))
             .collect();
         super::real::check(ctx, &polynomial, &factors, rows)?
     } else {
-        false
+        super::real::distinct_count(ctx, &polynomial, &factors)? == Some(order.len())
+            && complex_layout(ctx, &parsed, &order)?
     };
     if !proved {
         // Legacy diagnostics may reject malformed payloads but never
@@ -207,7 +208,11 @@ fn check(ctx: &Ctx<'_>, payload: &[Expr]) -> Result<Option<Checked>, Error> {
             }
             let f = &parsed[factor];
             if matches!(ctx.view(value)?,NodeView::Call{function,arguments:&[l,k]} if Some(function)==ctx.registry().function("root") && l==f.lambda && small(ctx,k)?==Some(index as i64))
-                || super::tower::identifies(ctx, value, &f.polynomial, &interval(&f.boxes[index]))?
+                || if is_real(&f.boxes[index]) {
+                    super::tower::identifies(ctx, value, &f.polynomial, &interval(&f.boxes[index]))?
+                } else {
+                    super::tower::identifies_complex(ctx, value, &f.polynomial, &f.boxes[index])?
+                }
             {
                 last_proved = Some(key);
                 continue;
@@ -226,6 +231,144 @@ fn check(ctx: &Ctx<'_>, payload: &[Expr]) -> Result<Option<Checked>, Error> {
         EvidenceLevel::Inconclusive
     })))
 }
+// Each factor has exactly its degree many disjoint inner regions, and
+// each inner region misses every other closed rectangle. Once there is a
+// root in each, degree gives uniqueness even on the original boundary.
+fn factor_layout(
+    ctx: &Ctx<'_>,
+    p: &IntegerPolynomial,
+    boxes: &[RationalBox],
+) -> Result<bool, Error> {
+    for (i, a) in boxes.iter().enumerate() {
+        for b in &boxes[..i] {
+            let apart = if is_real(a) && is_real(b) {
+                // A Sturm interval excludes endpoints. A point is closed.
+                let (a, b) = if a.real_lower <= b.real_lower {
+                    (a, b)
+                } else {
+                    (b, a)
+                };
+                a.real_upper <= b.real_lower && !(is_point(a) && is_point(b) && a == b)
+            } else {
+                [
+                    (&a.real_upper, &b.real_lower),
+                    (&b.real_upper, &a.real_lower),
+                    (&a.imaginary_upper, &b.imaginary_lower),
+                    (&b.imaginary_upper, &a.imaginary_lower),
+                ]
+                .into_iter()
+                .any(|(hi, lo)| hi <= lo)
+            };
+            if !apart {
+                return Ok(false);
+            }
+        }
+        if is_real(a) {
+            if !super::real::singleton(ctx, p, &interval(a))? {
+                return Ok(false);
+            }
+        } else if !boxes[..i].iter().any(|b| a == &b.conjugate())
+            && super::complex::singleton(ctx, p, a)?.is_none()
+        {
+            return Ok(false);
+        }
+    }
+    Ok(true)
+}
+
+fn ordered_pair(
+    ctx: &Ctx<'_>,
+    p: &IntegerPolynomial,
+    a: &RationalBox,
+    q: &IntegerPolynomial,
+    b: &RationalBox,
+    same_factor: bool,
+) -> Result<bool, Error> {
+    match before(a, b, same_factor) {
+        Some(ordered) => Ok(ordered),
+        None if !is_real(a) && !is_real(b) => super::ties::transition(ctx, p, a, q, b),
+        None => Ok(false),
+    }
+}
+
+fn complex_layout(
+    ctx: &Ctx<'_>,
+    factors: &[Factor],
+    order: &[(usize, usize)],
+) -> Result<bool, Error> {
+    for f in factors {
+        if !factor_layout(ctx, &f.polynomial, &f.boxes)? {
+            return Ok(false);
+        }
+    }
+    for pair in order.windows(2) {
+        let (f, g) = (&factors[pair[0].0], &factors[pair[1].0]);
+        let (a, b) = (&f.boxes[pair[0].1], &g.boxes[pair[1].1]);
+        if !ordered_pair(
+            ctx,
+            &f.polynomial,
+            a,
+            &g.polynomial,
+            b,
+            pair[0].0 == pair[1].0,
+        )? {
+            return Ok(false);
+        }
+    }
+    Ok(true)
+}
+
+/// Certify an indexed node using *all* boxes of its defining polynomial.
+/// The location chosen by the search carries no evidence of its index.
+pub(super) fn indexed(
+    ctx: &Ctx<'_>,
+    q: &IntegerPolynomial,
+    index: usize,
+) -> Result<Option<RationalBox>, Error> {
+    if q.degree().is_none_or(|n| index >= n) {
+        return Ok(None);
+    }
+    Ok(indexed_layout(ctx, q)?.and_then(|b| b.into_iter().nth(index)))
+}
+
+pub(crate) fn indexed_layout(
+    ctx: &Ctx<'_>,
+    q: &IntegerPolynomial,
+) -> Result<Option<Vec<RationalBox>>, Error> {
+    use crate::checkers::solutions::witness::proposal;
+    if !matches!(q.degree(), Some(1..=48))
+        || super::real::distinct_count(ctx, q, &[(q, 1)])? != q.degree()
+    {
+        return Ok(None);
+    }
+    let Some(areas) = proposal(q.isolate_roots(ctx.run()))? else {
+        return Ok(None);
+    };
+    if q.degree() != Some(areas.len()) {
+        return Ok(None);
+    }
+    let boxes = areas
+        .real
+        .into_iter()
+        .map(|a| RationalBox {
+            real_lower: a.lower,
+            real_upper: a.upper,
+            imaginary_lower: Rational::ZERO,
+            imaginary_upper: Rational::ZERO,
+        })
+        .chain(areas.complex)
+        .collect::<Vec<_>>();
+    if !factor_layout(ctx, q, &boxes)? {
+        return Ok(None);
+    }
+    for pair in boxes.windows(2) {
+        if !ordered_pair(ctx, q, &pair[0], q, &pair[1], true)? {
+            return Ok(None);
+        }
+    }
+    Ok(Some(boxes))
+}
+
 fn interval(a: &RationalBox) -> Interval {
     Interval {
         lo: a.real_lower.clone(),
