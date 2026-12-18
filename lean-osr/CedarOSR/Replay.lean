@@ -1,6 +1,9 @@
 import Cedar.Rules.Integration
+import Cedar.Rules.Rubi.Reductions
+import Cedar.Rules.Rubi.Binomial
 import OSR.Integration
 import Mathlib.Analysis.Calculus.Deriv.ZPow
+import Mathlib.Analysis.Calculus.Deriv.Abs
 import Mathlib.Tactic.NormNum
 import Mathlib.Tactic.FunProp
 import Mathlib.Tactic.Ring
@@ -26,6 +29,29 @@ simproc realIntValue (OSR.intValue? (_ : ℝ)) := .ofQ fun u α e => do
     catch _ => return .continue
   | _, _, _ => return .continue
 
+private theorem rpow_isInt {p : ℝ} {n : ℤ} (x : ℝ) (h : IsInt p n) :
+    x ^ p = x ^ n := by rw [h.out, Real.rpow_intCast]
+
+/-- Put integer instances of Cedar's real-power lemmas into the same
+    normal form as the printer's integer powers. -/
+simproc realRpowInt ((_ : ℝ) ^ (_ : ℝ)) := .ofQ fun u α e => do
+  match u, α, e with
+  | 1, ~q(ℝ), ~q(($x : ℝ) ^ ($p : ℝ)) =>
+    try
+      let ⟨n, h⟩ ← deriveInt p q(inferInstance)
+      return .visit { expr := q($x ^ $n), proof? := some q(rpow_isInt $x $h) }
+    catch _ => return .continue
+  | _, _, _ => return .continue
+
+/-- An integer exponent may use a nonzero negative base. -/
+theorem regularOfInt {u p : ℝ} (h : u ≠ 0)
+    (hp : (OSR.intValue? p).isSome = true) : Cedar.Rules.Rubi.Regular u p := by
+  right
+  refine ⟨h, ?_⟩
+  cases hn : OSR.intValue? p with
+  | none => simp [hn] at hp
+  | some n => exact ⟨n, (OSR.intValue?_eq p n).1 hn⟩
+
 /-- Transport a nonzero condition to a neighbourhood of the residual point. -/
 theorem eventuallyNe {u v : ℝ → ℝ} {t : ℝ}
     (cu : ContinuousAt u t) (cv : ContinuousAt v t) (h : u t ≠ v t) :
@@ -34,22 +60,75 @@ theorem eventuallyNe {u v : ℝ → ℝ} {t : ℝ}
   filter_upwards [h'] with x hx
   exact sub_ne_zero.mp hx
 
+/-- A small guard solver first; only use general proof search after the
+    usual conjunction, sign and field side conditions have been tried. -/
+macro "cedar_osr_total_guard" : tactic => `(tactic|
+  first
+  | assumption
+  | trivial
+  | exact Real.cosh_pos _
+  | exact (Real.cosh_pos _).ne'
+  | positivity)
+
+macro "cedar_osr_atomic_guard" : tactic => `(tactic|
+  first
+  | cedar_osr_total_guard
+  | (solve | norm_num1)
+  | (solve | grind only)
+  | (norm_num at * <;> grind))
+
+/-- Split only actual conjunctions; attempting `apply` on an arbitrary
+    guard can force expensive definitional reduction during elaboration. -/
+elab "cedar_osr_split_guard" : tactic => withMainContext do
+  unless (← getMainTarget).isAppOfArity ``And 2 do
+    throwError "guard is not a conjunction"
+  evalTactic (← `(tactic| apply And.intro))
+
+macro "cedar_osr_conditions" : tactic => `(tactic|
+  first
+  | cedar_osr_total_guard
+  | (cedar_osr_split_guard
+     repeat' cedar_osr_split_guard
+     all_goals cedar_osr_atomic_guard
+     done)
+  | cedar_osr_atomic_guard)
+
 /-- Use exact classical field identities only, never numeric sampling. -/
 macro "cedar_osr_identity" : tactic => `(tactic|
   first
   | rfl
-  | ring1
-  | ((try simp only [Real.log_abs, id_eq, Pi.add_apply, Pi.mul_apply, Function.comp_apply,
+  | ac_rfl
+  | (norm_num [Int.negOfNat_eq, zpow_neg_one, mul_inv_rev, div_eq_mul_inv] <;> ac_rfl)
+  | ((try simp only [Real.log_abs, id_eq, Pi.add_apply, Pi.sub_apply, Pi.mul_apply,
+       Pi.div_apply, Pi.neg_apply, Pi.inv_apply, Pi.pow_apply, Function.comp_apply,
        Int.negOfNat_eq, Int.ofNat_eq_natCast, zpow_neg_one, zpow_natCast, zpow_neg, zpow_negSucc,
-       pow_one, pow_zero]) <;>
-      first | ring1 | (field_simp (disch := first | assumption | grind) <;> ring1)))
+       pow_one, pow_zero, one_mul, mul_one, zero_add, add_zero, realRpowInt]) <;>
+      first
+      | ac_rfl
+      | ring1
+      | (congr 1 <;> ring1)
+      | (simp (disch := positivity) only [Real.tan_eq_sin_div_cos, Real.tanh_eq_sinh_div_cosh,
+          Real.sin_sq, Real.sq_sqrt] <;>
+          first | ring1 | (field_simp (disch := cedar_osr_conditions) <;> ring1))
+      | (field_simp (disch := cedar_osr_conditions) <;> ring1)
+      | (simp only [← Real.sqrt_eq_rpow, div_eq_mul_inv, mul_inv_rev] <;>
+          norm_num1 <;> (try simp only [zpow_one, pow_one]) <;>
+          (first | ac_rfl | ring1 | (field_simp (disch := cedar_osr_conditions) <;> ring1)))
+      | (ring_nf <;>
+          (first | rfl | (simp only [Real.sin_neg, Real.cos_neg] <;> ring1)))
+      | grind only))
 
 /-- Logarithmic substitutions can exclude ±1 via a nonzero log guard. -/
 macro "cedar_osr_defined" : tactic => `(tactic|
-  norm_num <;> grind [Real.log_one, Real.log_neg_eq_log])
+  first | cedar_osr_conditions | (norm_num <;> grind [Real.log_one, Real.log_neg_eq_log]))
 
-macro "cedar_osr_conditions" : tactic => `(tactic|
-  first | assumption | decide | (norm_num at * <;> grind) | positivity)
+macro "cedar_osr_extension_guard" : tactic => `(tactic|
+  first
+  | (apply Or.inl; cedar_osr_conditions; done)
+  | (apply Cedar.OSRReplay.regularOfInt
+     · cedar_osr_conditions
+     · simp only [Cedar.OSRReplay.realIntValue, Option.isSome_some])
+  | cedar_osr_conditions)
 
 /-- Transport across checked construction equalities. -/
 theorem transport {F G : ℝ → ℝ} {a b t : ℝ} (h : HasDerivAt G a t)
@@ -61,7 +140,9 @@ theorem transport {F G : ℝ → ℝ} {a b t : ℝ} (h : HasDerivAt G a t)
 macro "cedar_osr_residual " proof:term " on " h:ident : tactic => `(tactic|
   first
   | exact $proof
-  | simpa only [zpow_natCast, zpow_neg, zpow_neg_one, neg_one_mul] using $proof
+  | simpa only [id_eq, Pi.pow_apply, Pi.mul_apply, Pi.add_apply, Pi.sub_apply,
+      Function.comp_apply, zpow_natCast, zpow_neg, zpow_neg_one, neg_one_mul, realRpowInt]
+      using $proof
   | (apply Cedar.OSRReplay.transport $proof
      · first
        | (filter_upwards [$h] with v hv; cedar_osr_identity)
@@ -124,7 +205,8 @@ elab "cedar_osr_reduce " citation:ident id:str loc:(location)? : tactic =>
       OSR.eval, OSR.Defined, OSR.Cond.Holds, OSR.Interp.real, Function.update,
       OSR.Calculus.recEnv, OSR.Calculus.substEnv, OSR.Calculus.substAt,
       OSR.Fn.sec, OSR.Fn.csc, OSR.Fn.sech, OSR.Fn.csch, OSR.Fn.coth,
-      zpow_natCast, zpow_neg] $[$loc]?))
+      id_eq, Pi.add_apply, Pi.sub_apply, Pi.mul_apply, Pi.div_apply, Pi.pow_apply,
+      Function.comp_apply, zpow_natCast, zpow_neg] $[$loc]?))
 
 end Cedar.OSRReplay
 
@@ -138,9 +220,27 @@ macro "cedar_osr_open_guard" : tactic => `(tactic|
   | (apply Cedar.OSRReplay.eventuallyNe <;> first | fun_prop | cedar_osr_conditions)
   | (apply Filter.Eventually.of_forall; intro v; cedar_osr_conditions))
 
+/-- Prove the real branch of `log (cosh _)` without unifying unrelated
+    neighbourhood predicates through `Eventually`. -/
+elab "cedar_osr_cosh_region" : tactic => withMainContext do
+  let target ← getMainTarget
+  let #[_, .lam _ _ body _, _] := target.getAppArgs
+    | throwError "not a cosh region"
+  unless target.isAppOfArity ``Filter.Eventually 3 && body.isAppOfArity ``And 2 &&
+      ((body.getArg! 1).getAppArgs.back?.any (·.isAppOfArity ``Real.cosh 1)) do
+    throwError "not a cosh region"
+  evalTactic (← `(tactic| exact Filter.Eventually.of_forall
+    (fun _ => ⟨(Real.cosh_pos _).ne', Real.cosh_pos _⟩)))
+
 macro "cedar_osr_region " h:ident : tactic => `(tactic|
   first
+  | cedar_osr_cosh_region
   | assumption
+  | (apply Filter.Eventually.of_forall
+     intro v
+     repeat' cedar_osr_split_guard
+     all_goals cedar_osr_total_guard
+     done)
   | (apply Filter.Eventually.mono $h; intro v hv; cedar_osr_conditions; done)
   | (repeat' apply Filter.Eventually.and
      all_goals cedar_osr_open_guard))
