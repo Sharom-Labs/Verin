@@ -353,6 +353,7 @@ pub(crate) fn filter(
     }
     let residual = || function::unsolved(ctx, &input.equations, vars);
     let mut out = Vec::new();
+    let mut next = 2 + vars.len() as u32;
     for case in cases {
         let mut branches = vec![(case.condition, Vec::new())];
         let mut incomplete = false;
@@ -384,6 +385,14 @@ pub(crate) fn filter(
                 if let Some([_, free @ ..]) = family
                     && build::mentions(ctx, keep, free)?
                 {
+                    if let Some(set) =
+                        crate::inequalities::restrict(ctx, member, free, keep, &mut next)?
+                    {
+                        for (_, items) in &mut branches {
+                            items.push(set)
+                        }
+                        continue;
+                    }
                     incomplete = true;
                     break;
                 }

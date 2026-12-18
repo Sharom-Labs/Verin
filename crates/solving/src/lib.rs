@@ -24,6 +24,7 @@ mod elimination;
 mod equations;
 mod function;
 mod groebner;
+mod inequalities;
 mod inverse;
 mod linear;
 mod operation;

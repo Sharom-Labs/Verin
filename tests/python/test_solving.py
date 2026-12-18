@@ -134,3 +134,29 @@ def test_function_families_and_region_checks():
     with pytest.raises(InvalidArgument, match='initial point'):
         eq.solve(f, given={f(0): 1}, over={x:Interval(1,2)})
     assert not f(x).derivative(x).equal_to(-x/f(x)).solve(f,method='separable').is_complete
+
+
+def test_sign_cells_keep_closed_ends_but_exclude_the_hole():
+    from verin import Reals
+
+    t = Symbol('sign_t', domain=Reals)
+    sol = ((t**2 <= 1) & t.not_equal_to(0)).solve(t)
+    assert sol.is_complete and not sol.is_finite
+    for n in range(-2, 3):
+        hits = [u.allows(u.equal_to(n)) for u in sol.introduced_symbols]
+        assert None not in hits and sum(hits) == int(n**2 <= 1 and n != 0)
+    assert (t**2 <= 0).solve(t).solution == I(0)
+    assert not list((t**2 < 0).solve(t))
+
+
+@pytest.mark.parametrize('n', range(-2, 3))
+def test_restricted_cases_partition_parameter_space_and_substitute_back(n):
+    from verin import Reals
+
+    p = Symbol('threshold', domain=Reals)
+    eq = (x**2).equal_to(1) & (x >= p) & x.not_equal_to(-p)
+    sol = eq.solve(x, domain=Reals)
+    [active] = [c for c in sol.cases if c.condition.substitute({p:n}).always()]
+    assert set(active) == {I(v) for v in (-1, 1) if v >= n and v != -n}
+    for v in active:
+        assert eq.substitute({x:v, p:n}).always()
