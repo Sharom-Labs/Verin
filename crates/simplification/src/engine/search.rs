@@ -359,8 +359,7 @@ impl Engine<'_, '_, '_> {
             let mut forward = Beam::new(best);
             let mut reverse: Option<Beam> = None;
             let mut stalled = 0;
-            while (!forward.next.is_empty()
-                || reverse.as_ref().is_some_and(|beam| !beam.next.is_empty()))
+            while (forward.has_next() || reverse.as_ref().is_some_and(Beam::has_next))
                 && self.room()
             {
                 let previous = best;
@@ -415,12 +414,15 @@ impl Engine<'_, '_, '_> {
     ) -> Result<Expr, Error> {
         let ctx = self.tools.ctx;
         let mut next: [Option<(u64, Expr)>; WIDTH] = [None; WIDTH];
-        for top in std::mem::take(&mut beam.next) {
+        let mut seen = IdSet::default();
+        let mut pending = Vec::new();
+        for top in std::mem::take(&mut beam.next).into_iter().flatten() {
             // Visit calls in preorder without accumulating a second copy of
             // the traversal. Check the local budget even between calls (e.g.
             // while walking a wide layer of atoms).
-            let mut seen = IdSet::default();
-            let mut pending = vec![top];
+            seen.clear();
+            pending.clear();
+            pending.push(top);
             'parts: while let Some(part) = pending.pop() {
                 if !limits.visit(self)? {
                     break;
@@ -510,12 +512,10 @@ impl Engine<'_, '_, '_> {
             }
         }
         let ceiling = self.tools.size(best)?;
-        beam.next = next
-            .into_iter()
-            .flatten()
-            .take_while(|&(cost, _)| cost <= ceiling.saturating_add(ceiling / 5))
-            .map(|(_, expr)| expr)
-            .collect();
+        beam.next = next.map(|slot| {
+            slot.filter(|&(cost, _)| cost <= ceiling.saturating_add(ceiling / 5))
+                .map(|(_, expr)| expr)
+        });
         Ok(best)
     }
 
@@ -678,18 +678,26 @@ impl Engine<'_, '_, '_> {
 struct Beam {
     seed: Expr,
     order_sensitive: bool,
-    next: Vec<Expr>,
+    // Same fixed width as the sorted candidates in a layer. The occupied
+    // entries form a prefix: filtering removes only the expensive tail.
+    next: [Option<Expr>; WIDTH],
     seen: IdSet<Expr>,
 }
 
 impl Beam {
     fn new(e: Expr) -> Self {
+        let mut next = [None; WIDTH];
+        next[0] = Some(e);
         Self {
             seed: e,
             order_sensitive: false,
-            next: vec![e],
+            next,
             seen: IdSet::default(),
         }
+    }
+
+    fn has_next(&self) -> bool {
+        self.next[0].is_some()
     }
 }
 
