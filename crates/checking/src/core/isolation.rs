@@ -238,3 +238,5 @@ pub(crate) fn verify(
     let n = super::solutions::count(product, w, lits, run)?;
     Ok(rows(xs, lits, run)? == n)
 }
+
+pub(crate) mod complex;

@@ -17,6 +17,7 @@ use super::Checks;
 use super::evaluate::{Evaluation, Evaluator};
 
 mod certificate;
+mod complex;
 pub mod irreducible;
 pub mod minimal;
 pub mod quotient;
@@ -26,7 +27,7 @@ pub mod ties;
 mod tower;
 pub mod witness;
 
-pub(crate) use certificate::{check_isolation_payload, isolation_replay_ready};
+pub(crate) use certificate::{check_isolation_payload, indexed_layout, isolation_replay_ready};
 use reading::{lower, read_polynomial, upper};
 
 /// The checker's name, as the declarations spell it.
