@@ -184,8 +184,7 @@ impl Taylor {
         // `sign`, anything unrecognised) never take the shortcut while an
         // argument varies (B13 in docs/design/checker-extraction.md).
         if jets.iter().all(|jet| jet[1..].iter().all(is_zero))
-            && !((self.has_cut(evaluator.ctx, function)
-                || !self.analytic(evaluator.ctx, function))
+            && !((self.has_cut(evaluator.ctx, function) || !self.analytic(evaluator.ctx, function))
                 && self.any_varies(evaluator.ctx, arguments)?)
         {
             return Ok(self.constant(evaluator.value(e)?));

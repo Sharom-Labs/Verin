@@ -145,7 +145,9 @@ impl ComplexBox {
             self.clone()
         };
         if base.is_real() {
-            let power = base.real.power(exponent.unsigned_abs() as i64, precision, run)?;
+            let power = base
+                .real
+                .power(exponent.unsigned_abs() as i64, precision, run)?;
             return Ok(Some(ComplexBox::real(power)));
         }
         let mut result = ComplexBox::one();

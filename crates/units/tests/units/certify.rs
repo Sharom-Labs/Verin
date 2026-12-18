@@ -69,10 +69,7 @@ fn fractional_powers_of_signed_values_are_not_proved() {
         assert_ne!(verdict(ctx, value, m, wrong), EvidenceLevel::CedarProved);
         // sqrt(x*y)*m -> sqrt(x)*sqrt(y)*m is false at x = y = -1.
         let value = ctx.multiply(ctx.power(ctx.multiply(x, y)?, half)?, m)?;
-        let split = ctx.multiply(
-            ctx.multiply(ctx.power(x, half)?, ctx.power(y, half)?)?,
-            m,
-        )?;
+        let split = ctx.multiply(ctx.multiply(ctx.power(x, half)?, ctx.power(y, half)?)?, m)?;
         assert_ne!(verdict(ctx, value, m, split), EvidenceLevel::CedarProved);
         Ok(())
     });

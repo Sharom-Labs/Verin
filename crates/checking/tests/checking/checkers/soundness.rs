@@ -60,7 +60,8 @@ fn hidden_zero(ctx: &Ctx<'_>, x: Expr, c: i64) -> Expr {
 }
 
 fn tuple(ctx: &Ctx<'_>, items: &[Expr]) -> Expr {
-    ctx.construct_builtin(BuiltinFunction::Tuple, items).unwrap()
+    ctx.construct_builtin(BuiltinFunction::Tuple, items)
+        .unwrap()
 }
 
 fn certificate(
@@ -240,7 +241,12 @@ fn b7_an_unevaluated_limit_must_be_of_the_problem() {
             Value::Expr(int(ctx, 0)),
             Value::Text("both".into()),
         ];
-        assert!(not_proved(checked(ctx, "limit", &inputs, Value::Expr(other))));
+        assert!(not_proved(checked(
+            ctx,
+            "limit",
+            &inputs,
+            Value::Expr(other)
+        )));
         Ok(())
     });
 }
@@ -270,7 +276,11 @@ fn b8_large_exponents_do_not_hide_the_variable() {
         assert!(not_proved(checked(
             ctx,
             "resultant",
-            &[Value::Expr(big_plus_1), Value::Expr(x_minus_1), Value::Expr(x)],
+            &[
+                Value::Expr(big_plus_1),
+                Value::Expr(x_minus_1),
+                Value::Expr(x)
+            ],
             Value::Expr(big_plus_1)
         )));
         let big_plus_x = add(ctx, &[big, x]);
@@ -361,8 +371,7 @@ fn b14_an_antiderivative_is_not_proved_through_a_zero_reciprocal() {
 
 /// `solve(equation, [x])` with its solution cases replaced by `cases`.
 fn solve_answered(ctx: &Ctx<'_>, equation: Expr, x: Expr, cases: Expr) -> Result<Expr, Error> {
-    let Value::Expr(solved) =
-        ctx.call_named(
+    let Value::Expr(solved) = ctx.call_named(
         "solve",
         &[
             Value::Expr(equation),
@@ -384,7 +393,12 @@ fn solve_answered(ctx: &Ctx<'_>, equation: Expr, x: Expr, cases: Expr) -> Result
     ctx.construct(function, &[first, listed, cases])
 }
 
-fn solve_level(ctx: &Ctx<'_>, equation: Expr, x: Expr, answer: Expr) -> Result<EvidenceLevel, Error> {
+fn solve_level(
+    ctx: &Ctx<'_>,
+    equation: Expr,
+    x: Expr,
+    answer: Expr,
+) -> Result<EvidenceLevel, Error> {
     checked(
         ctx,
         "solve",

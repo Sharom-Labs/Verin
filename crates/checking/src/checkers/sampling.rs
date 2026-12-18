@@ -101,16 +101,15 @@ pub(crate) fn check_at_points(
             break;
         }
     }
-    Ok(Outcome::Level(if symbols.is_empty()
-        && exactly == 1
-        && !functions
-    {
-        EvidenceLevel::CedarProved
-    } else if agreed >= MINIMUM_POINTS || (symbols.is_empty() && agreed == 1) {
-        EvidenceLevel::NumericallyChecked
-    } else {
-        EvidenceLevel::Inconclusive
-    }))
+    Ok(Outcome::Level(
+        if symbols.is_empty() && exactly == 1 && !functions {
+            EvidenceLevel::CedarProved
+        } else if agreed >= MINIMUM_POINTS || (symbols.is_empty() && agreed == 1) {
+            EvidenceLevel::NumericallyChecked
+        } else {
+            EvidenceLevel::Inconclusive
+        },
+    ))
 }
 
 /// `ClaimRefuted` for `claim`, with the point as `x = value` conditions.
