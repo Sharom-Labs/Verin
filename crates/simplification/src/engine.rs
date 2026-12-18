@@ -131,6 +131,7 @@ pub(crate) fn simplify_impl(
 
 mod custom;
 mod search;
+mod stop;
 
 struct Engine<'c, 'w, 'o> {
     tools: Tools<'c, 'w>,

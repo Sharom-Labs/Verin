@@ -144,6 +144,11 @@ Completed passes store the current best expression without a work counter.
   the result, restart both beams from the winner. After a beam win, run the cheap passes again to
   close under both phases, until neither can improve the result or the
   budget stops the computation. There is no public tuning class.
+- **Extraction lower bounds**: either search can stop before proposing
+  more moves when its current result attains a certified minimum for the
+  default operation count. The shortcut covers small scalar forms over
+  unrestricted variables; it does not apply to caller-supplied costs or
+  infer variable independence from declared domains or general guards.
 - **Candidate checking and reports**: use the existing independent checker
   (exact arithmetic and Euler identities first, sampling otherwise).
   Reuse evidence for the same pair across the phases. Only exact evidence

@@ -145,7 +145,15 @@ impl Engine<'_, '_, '_> {
         baseline: Expr,
         strategy: Strategy,
     ) -> Result<Expr, Error> {
-        if self.tools.size(baseline)? == 0 || self.methods.is_empty() || !self.room() {
+        let cost = self.tools.size(baseline)?;
+        if cost == 0 || self.methods.is_empty() || !self.room() {
+            return Ok(baseline);
+        }
+        if cost <= 2
+            && self.tools.measure.is_default()
+            && super::stop::at_extraction_floor(self.tools.ctx, input, baseline, cost)?
+        {
+            self.room();
             return Ok(baseline);
         }
         if (strategy == Strategy::Portfolio || input == baseline)
