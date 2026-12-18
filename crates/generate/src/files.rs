@@ -43,6 +43,8 @@ impl Report {
 /// generated, and any file it no longer produces is stale.
 pub const GENERATED_DIRECTORIES: &[&str] = &[
     "crates/api/src/generated",
+    "crates/python/src/generated",
+    "crates/session/src/generated",
     "crates/python/python/verin/_operations",
     "crates/c/src/generated",
     "crates/c/include",

@@ -156,9 +156,7 @@ const verin_error* verin_context_error(const verin_context* ctx);
  * reaches one returns VERIN_LIMIT_REACHED. The time limit is in seconds;
  * memory_limit is the whole process's (sampled where calls check for
  * cancellation), memory_limit_engine the memory the engine tracks itself. */
-verin_status verin_context_set_time_limit(verin_context* ctx, double seconds);
-verin_status verin_context_set_memory_limit(verin_context* ctx, uint64_t bytes);
-verin_status verin_context_set_memory_limit_engine(verin_context* ctx, uint64_t bytes);
+/* generated limit setters */
 
 /* Cancels the call running on this context, if any: it stops at its next
  * check and returns VERIN_LIMIT_REACHED (kind VERIN_ERROR_CANCELLED). Safe
@@ -299,3 +297,13 @@ const char* verin_declared_operation_parameter_type(size_t operation, size_t par
 /* The parameter's default as a new value, or NULL in result if it is required. */
 verin_status verin_declared_operation_parameter_default(size_t operation, size_t parameter,
                                                verin_value** result);
+
+/* Session settings and computation services. Counts are positive; minimum
+ * evidence accepts only the three thresholds below or zero to clear.
+ * One step cursor per context, closed by completion, step_close or context_free.
+ * error_resume returns a pending expression or 0; resume retries under new limits.
+ * Value outputs are owned. Records are lists of [text key, value] pairs;
+ * step yields a record with either "step" or "result". Save takes path and
+ * length, labels (a record), include_cache, then the report output. Load into
+ * a fresh workspace for isolation or an existing one to merge. */
+/* generated session services */

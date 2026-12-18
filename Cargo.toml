@@ -31,6 +31,7 @@ verin-parsing = { path = "crates/parsing" }
 verin-polynomials = { path = "crates/polynomials" }
 verin-printing = { path = "crates/printing" }
 verin-rewriting = { path = "crates/rewriting" }
+verin-session = { path = "crates/session" }
 verin-sets = { path = "crates/sets" }
 verin-simplification = { path = "crates/simplification" }
 verin-solving = { path = "crates/solving" }

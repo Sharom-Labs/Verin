@@ -145,7 +145,7 @@ pub trait ElementaryFunctionsOperations {
     fn phase(&self, expression: Expr, options: PhaseOptions) -> Result<Expr, Error>;
 }
 
-impl ElementaryFunctionsOperations for Ctx<'_> {
+macro_rules! methods { () => {
     fn magnitude(&self, expression: Expr, options: MagnitudeOptions) -> Result<Expr, Error> {
         let MagnitudeOptions {} = options;
         let result = self.call(MAGNITUDE.resolve(self)?, &[Value::Expr(expression)])?;
@@ -181,4 +181,7 @@ impl ElementaryFunctionsOperations for Ctx<'_> {
         let result = self.call(PHASE.resolve(self)?, &[Value::Expr(expression)])?;
         into_expression("phase", result)
     }
-}
+} }
+
+impl ElementaryFunctionsOperations for Ctx<'_> { methods!(); }
+impl ElementaryFunctionsOperations for crate::Resumable<'_, '_> { methods!(); }

@@ -274,7 +274,7 @@ pub trait CalculusOperations {
     fn limit(&self, expression: Expr, variable: Expr, options: LimitOptions) -> Result<Expr, Error>;
 }
 
-impl CalculusOperations for Ctx<'_> {
+macro_rules! methods { () => {
     fn derivative(&self, expression: Expr, variable: Expr, options: DerivativeOptions) -> Result<Expr, Error> {
         let DerivativeOptions { order } = options;
         let result = self.call(DERIVATIVE.resolve(self)?, &[
@@ -343,7 +343,10 @@ impl CalculusOperations for Ctx<'_> {
         ])?;
         into_expression("limit", result)
     }
-}
+} }
+
+impl CalculusOperations for Ctx<'_> { methods!(); }
+impl CalculusOperations for crate::Resumable<'_, '_> { methods!(); }
 
 impl Lazy<'_, '_> {
     /// Like [`CalculusOperations::derivative`], but returns a pending value that is computed when observed.

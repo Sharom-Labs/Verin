@@ -168,7 +168,7 @@ pub trait UnitsOperations {
     fn temperature_difference(&self, scale: Expr, value: Expr, options: TemperatureDifferenceOptions) -> Result<Expr, Error>;
 }
 
-impl UnitsOperations for Ctx<'_> {
+macro_rules! methods { () => {
     fn unit(&self, name: &str, options: UnitOptions) -> Result<Expr, Error> {
         let UnitOptions {} = options;
         let result = self.call(UNIT.resolve(self)?, &[Value::Text(name.to_owned())])?;
@@ -223,4 +223,7 @@ impl UnitsOperations for Ctx<'_> {
         ])?;
         into_expression("temperature_difference", result)
     }
-}
+} }
+
+impl UnitsOperations for Ctx<'_> { methods!(); }
+impl UnitsOperations for crate::Resumable<'_, '_> { methods!(); }

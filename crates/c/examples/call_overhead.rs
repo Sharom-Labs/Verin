@@ -71,7 +71,12 @@ fn main() {
         assert_eq!(verin_workspace_new(&mut workspace), OK);
         assert_eq!(verin_context_new(workspace, &mut ctx), OK);
     }
-    let shared: Arc<Workspace> = unsafe { &*workspace }.workspace.clone();
+    let shared: Arc<Workspace> = unsafe { &*workspace }
+        .workspace
+        .read()
+        .unwrap()
+        .workspace
+        .clone();
     let settings = Arc::new(Settings::default());
     let run = Run::unlimited();
     let parse = |text: &str| {

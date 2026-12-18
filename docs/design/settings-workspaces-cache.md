@@ -15,6 +15,10 @@ Approved 2026-12-16.
   `hold`.
 - Arguments are the default; settings are for what arguments can't reach.
 
+**Bindings (2026-12-18):** `crates/declarations/src/session.rs` drives the Python
+constructor, native overlay, and C settings adapters. See [C session services](c-api.md#session-services-2026-12-18)
+for which signatures are public and how restart and save/load are tested.
+
 ## Limits
 
 - `memory_limit` limits the whole process’s current resident memory (Linux and macOS), sampled at the points where

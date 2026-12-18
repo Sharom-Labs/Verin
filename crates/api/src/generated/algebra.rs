@@ -412,7 +412,7 @@ pub trait AlgebraOperations {
     fn is_zero_dimensional(&self, polynomials: &[Expr], variables: &[Expr], options: IsZeroDimensionalOptions) -> Result<bool, Error>;
 }
 
-impl AlgebraOperations for Ctx<'_> {
+macro_rules! methods { () => {
     fn expand(&self, expression: Expr, options: ExpandOptions) -> Result<Expr, Error> {
         let ExpandOptions {} = options;
         let result = self.call(EXPAND.resolve(self)?, &[Value::Expr(expression)])?;
@@ -537,7 +537,10 @@ impl AlgebraOperations for Ctx<'_> {
         ])?;
         into_bool("is_zero_dimensional", result)
     }
-}
+} }
+
+impl AlgebraOperations for Ctx<'_> { methods!(); }
+impl AlgebraOperations for crate::Resumable<'_, '_> { methods!(); }
 
 impl Lazy<'_, '_> {
     /// Like [`AlgebraOperations::expand`], but returns a pending value that is computed when observed.
