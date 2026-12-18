@@ -564,7 +564,7 @@ pub trait LinearAlgebraOperations {
     fn is_nilpotent(&self, matrix: Expr, options: IsNilpotentOptions) -> Result<Expr, Error>;
 }
 
-impl LinearAlgebraOperations for Ctx<'_> {
+macro_rules! methods { () => {
     fn matrix(&self, rows: &[Vec<Expr>], options: MatrixOptions) -> Result<Expr, Error> {
         let MatrixOptions {} = options;
         let result = self.call(MATRIX.resolve(self)?, &[Value::List(rows.iter().map(|item| Value::List(item.iter().map(|item| Value::Expr(*item)).collect())).collect())])?;
@@ -735,7 +735,10 @@ impl LinearAlgebraOperations for Ctx<'_> {
         let result = self.call(IS_NILPOTENT.resolve(self)?, &[Value::Expr(matrix)])?;
         into_expression("is_nilpotent", result)
     }
-}
+} }
+
+impl LinearAlgebraOperations for Ctx<'_> { methods!(); }
+impl LinearAlgebraOperations for crate::Resumable<'_, '_> { methods!(); }
 
 impl Lazy<'_, '_> {
     /// Like [`LinearAlgebraOperations::determinant`], but returns a pending value that is computed when observed.

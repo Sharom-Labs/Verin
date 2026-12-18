@@ -12,23 +12,6 @@ impl<'w> Ctx<'w> {
     /// registered as cacheable go through the workspace's result cache, if
     /// one is attached.
     pub fn call(&self, operation: OperationId, arguments: &[Value]) -> Result<Value, Error> {
-        let result = self.dispatch(operation, arguments);
-        if matches!(
-            &result,
-            Err(Error {
-                kind: ErrorKind::LimitReached { .. },
-                ..
-            })
-        ) && self.invocation == 0
-            && self.assumed.is_none()
-            && let Some(recorder) = &self.recorder
-        {
-            recorder.interrupted(self, operation, arguments);
-        }
-        result
-    }
-
-    fn dispatch(&self, operation: OperationId, arguments: &[Value]) -> Result<Value, Error> {
         self.check()?;
         let entry = self
             .registry()

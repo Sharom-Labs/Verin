@@ -74,7 +74,7 @@ pub trait PrintingOperations {
     fn to_text(&self, expression: Expr, options: ToTextOptions) -> Result<String, Error>;
 }
 
-impl PrintingOperations for Ctx<'_> {
+macro_rules! methods { () => {
     fn to_text(&self, expression: Expr, options: ToTextOptions) -> Result<String, Error> {
         let ToTextOptions { form } = options;
         let result = self.call(TO_TEXT.resolve(self)?, &[
@@ -83,4 +83,7 @@ impl PrintingOperations for Ctx<'_> {
         ])?;
         into_text("to_text", result)
     }
-}
+} }
+
+impl PrintingOperations for Ctx<'_> { methods!(); }
+impl PrintingOperations for crate::Resumable<'_, '_> { methods!(); }

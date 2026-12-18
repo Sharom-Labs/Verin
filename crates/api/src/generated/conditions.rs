@@ -217,7 +217,7 @@ pub trait ConditionsOperations {
     fn assume(&self, expression: Expr, condition: Expr, options: AssumeOptions) -> Result<Expr, Error>;
 }
 
-impl ConditionsOperations for Ctx<'_> {
+macro_rules! methods { () => {
     fn equal_to(&self, expression: Expr, other: Expr, options: EqualToOptions) -> Result<Expr, Error> {
         let EqualToOptions {} = options;
         let result = self.call(EQUAL_TO.resolve(self)?, &[
@@ -298,4 +298,7 @@ impl ConditionsOperations for Ctx<'_> {
         ])?;
         into_expression("assume", result)
     }
-}
+} }
+
+impl ConditionsOperations for Ctx<'_> { methods!(); }
+impl ConditionsOperations for crate::Resumable<'_, '_> { methods!(); }

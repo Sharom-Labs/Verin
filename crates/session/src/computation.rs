@@ -1,6 +1,7 @@
 //! A paused computation owns its worker and a reference to the generation.
 //! The rendezvous stops the worker *inside* the recorder, not after force.
 use crate::{fields, invalid, step};
+use std::cell::Cell;
 use std::sync::{
     Arc, Mutex, RwLock,
     mpsc::{self, Receiver, SyncSender},
@@ -66,22 +67,8 @@ impl Invocation {
 }
 #[derive(Default)]
 struct Journal {
-    trace: Recording,
-    interrupted: Mutex<Option<Invocation>>,
-}
-impl Recorder for Journal {
-    fn record(&self, s: Step) {
-        self.trace.record(s)
-    }
-    fn record_construction(&self, c: &ConstructionRecord<'_>) {
-        self.trace.record_construction(c)
-    }
-    fn flush(&self) {
-        self.trace.flush()
-    }
-    fn interrupted(&self, ctx: &Ctx<'_>, id: OperationId, args: &[Value]) {
-        self.save(ctx, Request::Call(id, args.to_vec()));
-    }
+    trace: Arc<Recording>,
+    interrupted: Cell<Option<Invocation>>,
 }
 
 fn limited<T>(result: &Result<T, Error>) -> bool {
@@ -96,17 +83,18 @@ fn limited<T>(result: &Result<T, Error>) -> bool {
 
 impl Journal {
     fn save(&self, ctx: &Ctx<'_>, request: Request) {
-        *self.interrupted.lock().unwrap() = Some(Invocation {
+        self.interrupted.set(Some(Invocation {
             request,
             settings: ctx.settings().clone(),
-        });
+        }));
     }
 }
 
 #[derive(Default)]
 pub struct Session {
     epoch: u16,
-    journal: Arc<Journal>,
+    journal: Journal,
+    observable: Option<Arc<Settings>>,
     resume: Option<Invocation>,
     cursor: Option<Cursor>,
 }
@@ -124,14 +112,48 @@ impl Session {
         ctx: &Ctx<'_>,
         body: impl FnOnce(&Ctx<'_>, &mut Self) -> Result<T, Error>,
     ) -> Result<T, Error> {
-        let journal = self.journal.clone();
-        let result = ctx.with_recorder(journal.clone(), |ctx| body(ctx, self));
-        let interrupted = journal.interrupted.lock().unwrap().take();
+        self.journal.interrupted.take();
+        let result = if ctx.settings().recording {
+            ctx.with_recorder(self.journal.trace.clone(), |ctx| body(ctx, self))
+        } else {
+            body(ctx, self)
+        };
+        let interrupted = self.journal.interrupted.take();
         if limited(&result) {
             // Never attach an older invocation to an unrelated limit.
             self.resume = interrupted;
         }
         result
+    }
+    /// Keep a lazy call observable by a later stepper even when created
+    /// outside a recording. The recorder is attached only by the observer;
+    /// merely enabling the bit does not record anything (Ctx::recording).
+    pub fn binding<T>(
+        &mut self,
+        ctx: &Ctx<'_>,
+        body: impl FnOnce(&verin::Resumable<'_, '_>) -> T,
+    ) -> T {
+        let interrupted =
+            |id, args: &[Value]| self.journal.save(ctx, Request::Call(id, args.to_vec()));
+        if ctx.settings().recording {
+            return body(&verin::Resumable {
+                ctx,
+                interrupted: &interrupted,
+            });
+        }
+        let settings = Settings {
+            recording: true,
+            ..ctx.settings().as_ref().clone()
+        };
+        if self.observable.as_deref() != Some(&settings) {
+            self.observable = Some(Arc::new(settings));
+        }
+        ctx.with_settings(self.observable.as_ref().unwrap().clone(), |ctx| {
+            body(&verin::Resumable {
+                ctx,
+                interrupted: &interrupted,
+            })
+        })
     }
     /// Reify an interrupted expression as an ordinary pending handle. The
     /// generic continuation also covers results that cannot be expressions.
@@ -143,7 +165,10 @@ impl Session {
                 .pending(verin::PendingSpec {
                     operation: *id,
                     arguments: args.clone(),
-                    settings: invocation.settings.clone(),
+                    settings: Arc::new(Settings {
+                        recording: true,
+                        ..invocation.settings.as_ref().clone()
+                    }),
                     facts: Default::default(),
                 })
                 .ok(),
@@ -159,7 +184,7 @@ impl Session {
         if limited(&result) {
             // Keep the original request and captured settings across retries,
             // rather than the inner operation that happened to hit the limit.
-            *self.journal.interrupted.lock().unwrap() = Some(invocation);
+            self.journal.interrupted.set(Some(invocation));
         }
         result
     }
@@ -238,8 +263,8 @@ impl Session {
 impl Journal {
     fn append(&self, s: &RecordedStep) {
         match s {
-            RecordedStep::Operation(op) => self.record(op.clone()),
-            RecordedStep::Construction(c) => self.record_construction(&c.as_record()),
+            RecordedStep::Operation(op) => self.trace.record(op.clone()),
+            RecordedStep::Construction(c) => self.trace.record_construction(&c.as_record()),
         }
     }
 }

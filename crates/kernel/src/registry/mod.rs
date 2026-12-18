@@ -56,11 +56,6 @@ pub enum PropertyValue {
 pub trait Recorder: Send + Sync {
     fn record(&self, step: Step);
 
-    /// Binding hook for a resumable top-level invocation. Unlike a step,
-    /// this has no output, and is never evidence or a cache entry.
-    #[doc(hidden)]
-    fn interrupted(&self, _ctx: &Ctx<'_>, _operation: OperationId, _arguments: &[Value]) {}
-
     /// Receives a construction whose rule cited theorems, borrowed (see
     /// [`ConstructionRecord::to_step`]). The default ignores it, for
     /// recorders that keep operation steps only.

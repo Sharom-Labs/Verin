@@ -53,13 +53,9 @@ impl<'w> Ctx<'w> {
             // facts assumed by an enclosing `.assume`.
             let output = self
                 .unassumed(|plain| {
-                    // Recording belongs to the observer, not the interned
-                    // computation (which may have been created unrecorded).
-                    let mut settings = spec.settings.clone();
-                    if plain.recording() && !settings.recording {
-                        std::sync::Arc::make_mut(&mut settings).recording = true;
-                    }
-                    plain.with_settings(settings, |ctx| ctx.call(spec.operation, &spec.arguments))
+                    plain.with_settings(spec.settings.clone(), |ctx| {
+                        ctx.call(spec.operation, &spec.arguments)
+                    })
                 })
                 .map_err(|mut error| {
                     if let ErrorKind::LimitReached {

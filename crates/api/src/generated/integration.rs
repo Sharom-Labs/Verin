@@ -81,7 +81,7 @@ pub trait IntegrationOperations {
     fn integrate(&self, expression: Expr, variable: Expr, options: IntegrateOptions) -> Result<Expr, Error>;
 }
 
-impl IntegrationOperations for Ctx<'_> {
+macro_rules! methods { () => {
     fn integrate(&self, expression: Expr, variable: Expr, options: IntegrateOptions) -> Result<Expr, Error> {
         let IntegrateOptions { method } = options;
         let result = self.call(INTEGRATE.resolve(self)?, &[
@@ -91,7 +91,10 @@ impl IntegrationOperations for Ctx<'_> {
         ])?;
         into_expression("integrate", result)
     }
-}
+} }
+
+impl IntegrationOperations for Ctx<'_> { methods!(); }
+impl IntegrationOperations for crate::Resumable<'_, '_> { methods!(); }
 
 impl Lazy<'_, '_> {
     /// Like [`IntegrationOperations::integrate`], but returns a pending value that is computed when observed.

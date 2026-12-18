@@ -161,6 +161,13 @@ pub fn call(context: Option<&Context>, body: impl FnOnce(&Ctx<'_>) -> Result<(),
     session_call(context, |ctx, _, _| body(ctx))
 }
 
+pub(crate) fn binding_call(
+    context: Option<&Context>,
+    body: impl FnOnce(&verin::Resumable<'_, '_>) -> Result<(), Error>,
+) -> Status {
+    session_call(context, |ctx, s, _| s.binding(ctx, body))
+}
+
 pub(crate) fn session_call(
     context: Option<&Context>,
     body: impl FnOnce(&Ctx<'_>, &mut Session, &Arc<Workspace>) -> Result<(), Error>,
