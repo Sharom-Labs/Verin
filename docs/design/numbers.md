@@ -65,6 +65,17 @@ or negative, nonzero, scalar. `complex_infinity`: in `ExtendedComplexes`,
 nonzero, scalar, no sign. All three carry the kernel fact bit `HAS_INFINITY`,
 which propagates to every ancestor like `HAS_PENDING`.
 
+**Finite means proved finite.** `HAS_INFINITY` marks explicit infinities
+only: a symbol in `ExtendedReals`, `ExtendedComplexes`, or an interval
+closed at `∞`, a call of a function with an extended codomain, and a
+quantity with extended values never carry it, yet may be infinite. So no
+operation reads "no `HAS_INFINITY`" as "finite". The kernel's one test is
+`Facts::is_finite_scalar`: a scalar with no shape, in `ℕ`, `ℤ`, `ℚ`, `ℝ`,
+or `ℂ` (finite, as in Lean), with no infinity inside. Construction rules
+(their `eligible`) use it, and `Ctx::may_be_infinite(e)` finds a part of
+`e` that fails it (an infinity, or a scalar not proved finite), entering
+only parts that are not proved finite scalars.
+
 **Zero cost when absent.** The finite-scalar rules (sums, products, powers,
 the elementary functions) already skip arguments that are not finite complex
 scalars; `HAS_INFINITY` is one of the markers they test. The infinity rules
@@ -113,11 +124,27 @@ infinite `v`, `sqrt(∞) = ∞` (a power). `sin`, `cos`, and `tan` at `±∞` or
 `Interval(0, infinity, left_open=True, right_open=True)` has real, positive
 members; closed at an infinity, its members are extended reals.
 
-**Elsewhere.** Polynomial algebra refuses a part containing an infinity
-(`NotPolynomial`: ring laws fail, `∞ - ∞`); `expand` leaves such a value as
-built (`(x + 1)·∞` is `∞` for `-1 < x < 0`, `x·∞ + ∞` is undefined there).
-`derivative` refuses one (`InvalidArgument`). Substitution is construction,
-so `(x**2 + 1).substitute({x: infinity})` is `∞` and
+**Elsewhere.** Every operation that uses the laws of a field on parts
+treats a part that may be infinite like an infinity: with `x` in
+`ExtendedReals`, `x - x` is undefined at `x = ±∞`, not `0`.
+
+- Polynomial algebra (`factor`, `cancel`, `together`, `gcd`, `resultant`,
+  Gröbner bases, `degree`) refuses a part that is not a finite scalar
+  (`NotPolynomial`: ring laws fail, `∞ - ∞`). `expand` leaves such a value
+  as built (`(x + 1)·∞` is `∞` for `-1 < x < 0`, `x·∞ + ∞` is undefined
+  there; `(x + 1)² - x²` stays as it is for `x` in `ExtendedReals`).
+- `simplify` leaves a part that may be infinite as it is.
+- `solve` returns equations with a part that may be infinite unsolved
+  (`is_complete` false): `x + 1 = x` holds at `x = ±∞`.
+- Linear algebra reads such an entry as no polynomial generator: the
+  determinant of `[[x, 1], [x, 1]]` is `x - x` as built, and `inverse`
+  refuses (`NotPolynomial`).
+- `derivative` refuses (`InvalidArgument`) a value with an infinity or a
+  part that may be infinite.
+- The derivative of a function with an `ExtendedReals` codomain has an
+  `ExtendedReals` codomain, not `Reals`.
+
+Substitution is construction, so `(x**2 + 1).substitute({x: infinity})` is `∞` and
 `(x - x**2).substitute({x: infinity})` raises `Undefined`; limits are the
 separate operation.
 

@@ -6,9 +6,14 @@ use cedar_polynomials::RootLocation;
 use crate::function::root_parts;
 
 pub(crate) fn facts(ctx: &Ctx<'_>, _: FunctionId, arguments: &[Expr]) -> Facts {
-    infer(ctx, arguments).unwrap_or_else(|_| Facts {
-        bits: FactBits(FactBits::SCALAR),
-        ..Facts::default()
+    // Without the location (isolation stopped at a limit), the root of a
+    // polynomial with rational coefficients is still a finite complex number.
+    infer(ctx, arguments).unwrap_or_else(|_| {
+        let mut facts = Facts::default();
+        facts.domain.standard =
+            StandardDomain(StandardDomain::COMPLEXES | StandardDomain::EXTENDED_COMPLEXES);
+        facts.bits = FactBits(FactBits::SCALAR);
+        facts
     })
 }
 

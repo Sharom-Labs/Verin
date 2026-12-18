@@ -6,13 +6,17 @@ import pytest
 
 from cedar import (
     Expression,
+    ExtendedComplexes,
+    ExtendedReals,
     InfiniteValue,
+    Matrix,
     InvalidArgument,
     Integer,
     NotPolynomial,
     Number,
     Symbol,
     Undefined,
+    Workspace,
     complex_infinity,
     infinity,
 )
@@ -81,3 +85,23 @@ def test_polynomial_algebra_stays_off_infinities():
 def test_no_derivative_through_an_infinity():
     with pytest.raises(InvalidArgument):
         (x * infinity).derivative(x)
+
+
+def test_symbols_that_may_be_infinite_get_no_field_laws():
+    # Nothing proves a symbol in ExtendedReals finite: x - x is undefined
+    # at x = ±∞, so no operation may give 0.
+    with Workspace():
+        e = Symbol("e", domain=ExtendedReals)
+        assert str((e - e).expand()) == "e - e"
+        assert ((e + 1) ** 2 - e**2).expand() == (e + 1) ** 2 - e**2
+        assert (e - e).simplify() == e - e
+        for value in [e / e, (e**2 - 1) / (e - 1)]:
+            with pytest.raises(NotPolynomial):
+                value.cancel()
+        assert not (e + 1).equal_to(e).solve(e).is_complete
+        w = Symbol("w", domain=ExtendedComplexes)
+        assert not (w + 1).equal_to(w).solve(w).is_complete
+        # Left as built (e - e is undefined at ±∞), never 0.
+        assert str(Matrix([[e, 1], [e, 1]]).determinant()) != "0"
+        with pytest.raises(NotPolynomial):
+            Matrix([[e]]).inverse()

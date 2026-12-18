@@ -2,7 +2,7 @@ use cedar_arithmetic::Integer;
 
 use crate::node::Node;
 use crate::store::NodeRecord;
-use crate::{Ctx, DomainFact, Error, Expr, FactBits, Facts, StandardDomain};
+use crate::{Ctx, DomainFact, Error, Expr, FactBits, Facts, IdSet, NodeView, StandardDomain};
 
 /// Bits that say what a node contains; they propagate from children to
 /// parents whatever the function's facts rule says.
@@ -118,6 +118,40 @@ impl<'w> Ctx<'w> {
             bits |= self.record_of(child)?.facts.bits.0 & CONTAINS;
         }
         Ok(bits)
+    }
+}
+
+impl<'w> Ctx<'w> {
+    /// Whether some part of `e` may be infinite: an infinity, or a scalar
+    /// not proved finite ([`Facts::is_finite_scalar`]), such as a symbol in
+    /// `ExtendedReals` or a call of a function with an extended codomain.
+    /// Parts proved finite scalars are not entered, so a finite value costs
+    /// one lookup. Operations that use the laws of a field on the parts
+    /// (`a - a = 0`, distributing) test this first: those laws fail at `∞`.
+    pub fn may_be_infinite(&self, e: Expr) -> Result<bool, Error> {
+        // The common case, a finite value, allocates nothing.
+        if self.facts(e)?.is_finite_scalar() {
+            return Ok(false);
+        }
+        let mut seen: IdSet<Expr> = IdSet::default();
+        let mut pending = vec![e];
+        while let Some(e) = pending.pop() {
+            let facts = self.facts(e)?;
+            if facts.is_finite_scalar() {
+                continue;
+            }
+            if facts.bits.0 & (FactBits::HAS_INFINITY | FactBits::SCALAR) != 0 {
+                return Ok(true);
+            }
+            match self.view(e)? {
+                NodeView::Call { arguments, .. } | NodeView::Apply { arguments, .. } => {
+                    pending.extend(arguments.iter().filter(|&&a| seen.insert(a)));
+                }
+                NodeView::Guarded { value, .. } if seen.insert(value) => pending.push(value),
+                _ => {}
+            }
+        }
+        Ok(false)
     }
 }
 

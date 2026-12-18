@@ -16,6 +16,10 @@ impl StandardDomain {
     pub const EXTENDED_REALS: u16 = 1 << 5;
     /// Complex numbers plus complex infinity.
     pub const EXTENDED_COMPLEXES: u16 = 1 << 6;
+    /// The finite number sets, ℕ ⊆ ℤ ⊆ ℚ ⊆ ℝ ⊆ ℂ: membership in any one
+    /// proves a value finite. The extended sets do not.
+    pub const FINITE: u16 =
+        Self::NATURALS | Self::INTEGERS | Self::RATIONALS | Self::REALS | Self::COMPLEXES;
 
     pub fn contains(self, flag: u16) -> bool {
         self.0 & flag != 0
@@ -123,4 +127,21 @@ pub struct Facts {
     pub bits: FactBits,
     /// Values of registered slots, sorted by slot.
     pub slots: Vec<(FactSlotId, FactValue)>,
+}
+
+impl Facts {
+    /// Whether the value is provably a finite complex number: a scalar with
+    /// no shape, in one of the finite number sets
+    /// ([`StandardDomain::FINITE`]), with no infinity inside. This is the
+    /// test for the laws of a field (`a - a = 0`, `a/a = 1` for `a ≠ 0`,
+    /// distribution): a value without it may be infinite (a symbol in
+    /// `ExtendedReals`, a function with an extended codomain), or not a
+    /// number at all. Not having [`FactBits::HAS_INFINITY`] alone proves
+    /// nothing: only explicit infinities set it.
+    #[inline]
+    pub fn is_finite_scalar(&self) -> bool {
+        self.bits.0 & (FactBits::SCALAR | FactBits::HAS_INFINITY) == FactBits::SCALAR
+            && self.domain.standard.0 & StandardDomain::FINITE != 0
+            && self.domain.shape.is_none()
+    }
 }

@@ -154,7 +154,9 @@ fn construct(construction: &mut Construction<'_, '_>) -> Result<RuleOutcome, Err
 }
 
 /// `∂ᵢf` is in `f`'s function space, with a real codomain if `f`'s values
-/// are real and a complex one otherwise.
+/// are finite reals and a complex one if they are finite complex numbers.
+/// Values that may be infinite (an `ExtendedReals` codomain) give the
+/// matching extended codomain; a codomain with no number facts, none.
 fn facts(ctx: &Ctx<'_>, _: FunctionId, arguments: &[Expr]) -> Facts {
     derived_facts(ctx, arguments).unwrap_or_default()
 }
@@ -175,13 +177,26 @@ fn derived_facts(ctx: &Ctx<'_>, arguments: &[Expr]) -> Result<Facts, Error> {
     else {
         return Ok(Facts::default());
     };
-    let real = ctx.domain_facts(codomain)?.is_some_and(|facts| {
-        facts
-            .domain
-            .standard
-            .contains(StandardDomain::EXTENDED_REALS)
-    });
-    let name = if real { "Reals" } else { "Complexes" };
+    // A finite codomain gives finite derivatives; an extended one (values
+    // that may be infinite) is not narrowed: its derivative's values are
+    // claimed only in the matching extended set.
+    let Some(codomain) = ctx.domain_facts(codomain)? else {
+        return Ok(Facts::default());
+    };
+    let standard = codomain.domain.standard;
+    let name = if codomain.is_finite_scalar() {
+        if standard.contains(StandardDomain::REALS) {
+            "Reals"
+        } else {
+            "Complexes"
+        }
+    } else if standard.contains(StandardDomain::EXTENDED_REALS) {
+        "ExtendedReals"
+    } else if standard.contains(StandardDomain::EXTENDED_COMPLEXES) {
+        "ExtendedComplexes"
+    } else {
+        return Ok(Facts::default());
+    };
     let Some(derived) = ctx.registry().function(name) else {
         return Ok(Facts::default());
     };

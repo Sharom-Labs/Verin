@@ -55,7 +55,7 @@ impl Reader<'_, '_> {
                 Rational::ZERO,
             )),
             NodeView::Rational(value) => Some(constant(value.clone(), Rational::ZERO)),
-            NodeView::Symbol(_) | NodeView::Apply { .. } => Some(self.generator(e)),
+            NodeView::Symbol(_) | NodeView::Apply { .. } => self.generator(e)?,
             NodeView::Call {
                 function,
                 arguments,
@@ -70,7 +70,7 @@ impl Reader<'_, '_> {
                         _ => None,
                     }
                 } else {
-                    Some(self.generator(e))
+                    self.generator(e)?
                 }
             }
             _ => None,
@@ -83,7 +83,12 @@ impl Reader<'_, '_> {
     /// every identity the domain computes holds after substituting their
     /// values, so results stay correct; only relations between them (such
     /// as `sin² + cos² = 1`) go unused, as on the expression path.
-    fn generator(&mut self, e: Expr) -> Terms {
+    /// A generator that may be infinite (`∞`, a symbol in `ExtendedReals`)
+    /// is not read: ring laws fail there (`x - x` is not 0 at `x = ∞`).
+    fn generator(&mut self, e: Expr) -> Result<Option<Terms>, Error> {
+        if self.ctx.may_be_infinite(e)? {
+            return Ok(None);
+        }
         let index = match self.variables.iter().position(|&known| known == e) {
             Some(index) => index,
             None => {
@@ -95,7 +100,7 @@ impl Reader<'_, '_> {
         exponents[index] = 1;
         let mut terms = Terms::new();
         terms.insert(exponents, (Rational::ONE, Rational::ZERO));
-        terms
+        Ok(Some(terms))
     }
 
     fn read_sum(&mut self, arguments: &[Expr]) -> Result<Option<Terms>, Error> {

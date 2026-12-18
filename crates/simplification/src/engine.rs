@@ -4,7 +4,7 @@
 //! visited in argument order, methods in registry order, ties go to the
 //! earlier method, and nothing depends on handle values or threads.
 
-use cedar_kernel::{BuiltinFunction, Ctx, Error, Expr, IdMap, NodeView, Value};
+use cedar_kernel::{BuiltinFunction, Ctx, Error, Expr, FactBits, IdMap, NodeView, Value};
 
 use crate::methods::{METHODS, Tools};
 use crate::options::{Options, Strategy};
@@ -32,6 +32,7 @@ pub fn simplify_with_report(
         methods: &options.methods,
         report: Report::default(),
         memo: IdMap::default(),
+        infinite: IdMap::default(),
     };
     let size = engine.tools.size(value)?;
     engine.report.budget = options
@@ -57,6 +58,8 @@ struct Engine<'c, 'w, 'o> {
     report: Report,
     /// Per sweep: each part's rewritten form, by (part, root).
     memo: IdMap<(Expr, bool), Expr>,
+    /// Whether a part may be infinite, by part (facts never change).
+    infinite: IdMap<Expr, bool>,
 }
 
 impl Engine<'_, '_, '_> {
@@ -191,6 +194,12 @@ impl Engine<'_, '_, '_> {
             if !matches!(ctx.view(value)?, NodeView::Call { .. }) {
                 return Ok(node);
             }
+            // The methods use field laws (`a·x - a·x` is 0, `sin² + cos²`
+            // is 1), which fail where a part may be infinite (a symbol in
+            // `ExtendedReals`): such a part is left as it is.
+            if self.may_be_infinite(value)? {
+                return Ok(node);
+            }
             let mut best: Option<(u64, usize, crate::rewrite::Rewrite)> = None;
             for &index in self.methods {
                 let method = &METHODS[index];
@@ -228,6 +237,40 @@ impl Engine<'_, '_, '_> {
                 return Ok(node);
             }
         }
+    }
+}
+
+impl Engine<'_, '_, '_> {
+    /// [`Ctx::may_be_infinite`], memoized across the parts of one run so
+    /// the bottom-up sweeps stay linear.
+    fn may_be_infinite(&mut self, e: Expr) -> Result<bool, Error> {
+        if let Some(&known) = self.infinite.get(&e) {
+            return Ok(known);
+        }
+        let ctx = self.tools.ctx;
+        let facts = ctx.facts(e)?;
+        let result = if facts.is_finite_scalar() {
+            false
+        } else if facts.bits.0 & (FactBits::HAS_INFINITY | FactBits::SCALAR) != 0 {
+            true
+        } else {
+            match ctx.view(e)? {
+                NodeView::Call { arguments, .. } | NodeView::Apply { arguments, .. } => {
+                    let mut any = false;
+                    for &argument in arguments {
+                        if self.may_be_infinite(argument)? {
+                            any = true;
+                            break;
+                        }
+                    }
+                    any
+                }
+                NodeView::Guarded { value, .. } => self.may_be_infinite(value)?,
+                _ => false,
+            }
+        };
+        self.infinite.insert(e, result);
+        Ok(result)
     }
 }
 

@@ -360,16 +360,14 @@ pub(crate) fn derivative(
     let mut differentiator = Differentiator::new(ctx, vec![variable])?;
     let value = strip(ctx, &mut differentiator.definedness, expression)?;
     let value = ctx.force(value)?;
-    if ctx
-        .facts(value)?
-        .bits
-        .contains(cedar_kernel::FactBits::HAS_INFINITY)
-    {
+    if ctx.may_be_infinite(value)? {
         // Infinite values have no difference quotients; a value such as
-        // `exp(x·(-∞))` needs a limit, which this rule does not take.
+        // `exp(x·(-∞))` needs a limit, which this rule does not take. The
+        // sum and product rules also fail where a part may be infinite (a
+        // symbol in `ExtendedReals`: `x - x` is not 0 at `x = ∞`).
         return Err(crate::invalid(
             "expression",
-            "derivative does not differentiate a value containing an infinity: take a limit of the finite expression instead",
+            "derivative does not differentiate a value that contains an infinity or a part that may be infinite (such as a symbol in ExtendedReals): take a limit of the finite expression, or declare the symbol in Reals",
         ));
     }
     if let Some(mut dense) = crate::matrices::read(ctx, value)? {
