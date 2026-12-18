@@ -18,6 +18,14 @@ def test_rule_and_one_off_rewrite_agree_when_where_is_proved():
     assert rewrite.as_equation().is_complete()
 
 
+def test_rule_requires_becomes_as_a_keyword():
+    (a,) = pattern_variables("a")
+    with pytest.raises(TypeError, match="becomes"):
+        Rule(a)
+    with pytest.raises(TypeError):
+        Rule(a, 2)
+
+
 def test_where_requires_a_symbolic_condition_not_python_equality():
     a, b = pattern_variables("a b")
     with pytest.raises(InvalidArgument, match=r"a\.equal_to\(b\)"):

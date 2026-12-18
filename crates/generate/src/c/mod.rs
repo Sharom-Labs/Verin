@@ -66,7 +66,7 @@ pub fn name_problems(operations: &[&Operation]) -> Vec<(String, String)> {
     let mut problems = Vec::new();
     for operation in operations {
         for name in names::all(operation) {
-            if core.contains(&name) {
+            if core.contains(name.as_str()) {
                 problems.push((
                     operation.name.to_owned(),
                     format!(

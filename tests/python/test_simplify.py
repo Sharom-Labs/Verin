@@ -1,0 +1,94 @@
+"""The native simplifier's Python options and result."""
+
+from datetime import timedelta
+
+import pytest
+
+from verin import Expression, Integer, InvalidArgument
+
+
+@pytest.mark.parametrize("budget", [0, timedelta(0), {"work": 1000, "time": timedelta(0)}])
+def test_exhausted_budget_returns_the_best_form_so_far(budget):
+    expression = Expression.parse("sin(x)^2 + cos(x)^2")
+    assert expression.simplify(budget=budget) == expression
+    assert expression.simplify() == Integer(1)
+
+
+def test_negative_duration_is_rejected():
+    expression = Expression.parse("sin(x)^2 + cos(x)^2")
+    with pytest.raises(InvalidArgument, match="nonnegative"):
+        expression.simplify(budget=timedelta(microseconds=-1))
+
+
+def test_cost_can_make_a_trig_rewrite_more_expensive():
+
+    expression = Expression.parse("sin(x)/cos(x)")
+    matching = {"method": ["trig.matching"]}
+    assert expression.simplify(**matching) != expression
+    assert expression.simplify(**matching, cost={Expression.parse("tan"): 10}) == expression
+
+
+def test_report_preserves_result_and_provides_independent_evidence():
+    expression = Expression.parse("sin(x)^2 + cos(x)^2")
+    report = expression.simplify.report(method=["trig.matching"], minimum_evidence="proved")
+    assert report.result == expression.simplify() == Integer(1)
+    assert not report.budget_exhausted
+    assert report.evidence.level == "proved"
+    (step,) = report.steps
+    assert (step.method, step.before, step.after) == ("trig.matching", expression, Integer(1))
+    assert step.accepted and step.size_after < step.size_before
+
+
+def test_report_marks_time_exhaustion_without_fabricating_steps():
+    expression = Expression.parse("sin(x)^2 + cos(x)^2")
+    report = expression.simplify.report(budget=timedelta(0))
+    assert report.result == expression
+    assert report.budget_exhausted and not report.steps and report.evidence is None
+
+
+def test_callable_cost_controls_the_whole_expression():
+    expression = Expression.parse("sin(x)/cos(x)")
+    assert expression.simplify(cost=lambda _: 0) == expression
+    assert expression.simplify(cost=lambda form: len(str(form))) == Expression.parse("tan(x)")
+    assert expression.simplify.report(cost=lambda form: len(str(form))).result == Expression.parse("tan(x)")
+    with pytest.raises(InvalidArgument, match="nonnegative integer"):
+        expression.simplify(cost=lambda _: -1)
+
+
+@pytest.mark.parametrize(
+    ("input", "expected"),
+    [("versine(x)+cos(x)", "1"), ("haversine(2*x)", "sin(x)^2"), ("haversine(x)", "haversine(x)")],
+)
+def test_uncommon_trig_unfolds_only_when_the_result_is_smaller(input, expected):
+    expression = Expression.parse(input)
+    assert expression.simplify(method=["uncommon_trig"]) == Expression.parse(expected)
+    assert expression.simplify(method=["trig"]) == expression
+
+
+def test_report_explains_rejected_search_without_exposing_its_candidate():
+    expression = Expression.parse("(x + 1)^2")
+    report = expression.simplify.report(method="trig.matching", strategy="search")
+    assert report.result == expression
+    (step,) = report.steps
+    assert step.before == expression and step.size_after > step.size_before
+    assert not step.accepted and step.after is None and step.evidence is None
+
+
+@pytest.mark.parametrize(("source", "expected"), [
+    ("cosh(trig_u)+sinh(trig_u)", "exp(trig_u)"),
+    ("exp(trig_u)-sinh(trig_u)", "cosh(trig_u)"),
+    ("sinh(trig_u)*cosh(trig_v)-cosh(trig_u)*sinh(trig_v)", "sinh(trig_u-trig_v)"),
+    ("cosh(trig_u+trig_v)-cosh(trig_u)*cosh(trig_v)", "sinh(trig_u)*sinh(trig_v)"),
+    ("8*cos(trig_u)^4-8*cos(trig_u)^2+1", "cos(4*trig_u)"),
+])
+def test_trig_umbrella_supplies_the_checked_real_angle_contractions(source, expected):
+    from verin import Reals, Symbol
+
+    Symbol("trig_u", domain=Reals)
+    Symbol("trig_v", domain=Reals)
+    expression = Expression.parse(source)
+    explicit = Expression.parse(expected)
+    report = expression.simplify.report(method="trig", minimum_evidence="proved")
+    assert report.result == explicit
+    assert expression.simplify(method=["trig.fu", "trig.matching"]) == explicit
+    assert expression.simplify(method="trig.matching") != explicit

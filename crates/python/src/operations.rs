@@ -26,8 +26,16 @@ pub(crate) fn call(
     let arguments = arguments
         .iter()
         .enumerate()
-        .map(|(index, argument)| {
-            if declared.get(index) == Some(&ParameterType::UnitTarget) {
+        .map(|(index, argument)| match declared.get(index) {
+            Some(ParameterType::Budget | ParameterType::Optional(ParameterType::Budget)) => {
+                conversion::budget(&argument)
+            }
+            Some(ParameterType::Cost | ParameterType::Optional(ParameterType::Cost))
+                if argument.is_callable() =>
+            {
+                Ok(Argument::CostFunction(argument.unbind()))
+            }
+            Some(ParameterType::UnitTarget) => {
                 if argument.is_instance_of::<PyModule>() {
                     if argument.is(py.import("verin.units.si")?) {
                         return Ok(Argument::Ready(verin::Value::Text("si".into())));
@@ -41,8 +49,9 @@ pub(crate) fn call(
                         "use a unit expression or the units.si module as the target",
                     ));
                 }
+                conversion::argument(&argument)
             }
-            conversion::argument(&argument)
+            _ => conversion::argument(&argument),
         })
         .collect::<PyResult<Vec<Argument>>>()?;
     let workspace = match arguments.iter().find_map(Argument::workspace) {
@@ -96,7 +105,7 @@ fn integer_parameters(name: &str, count: usize) -> Vec<IntegerAs> {
 
 fn takes_integer_values(kind: ParameterType) -> bool {
     match kind {
-        ParameterType::Integer => true,
+        ParameterType::Integer | ParameterType::Budget | ParameterType::Cost => true,
         ParameterType::List(inner) | ParameterType::Optional(inner) => takes_integer_values(*inner),
         ParameterType::Mapping(from, to) => {
             takes_integer_values(*from) || takes_integer_values(*to)

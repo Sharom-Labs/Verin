@@ -39,6 +39,7 @@ mod reciprocal;
 mod roots;
 mod special;
 mod trigonometric;
+mod uncommon;
 
 use verin_kernel::{
     BuiltinFunction, ConstructRule, Decorations, FactsRule, FunctionDescriptor, FunctionProperties,
@@ -161,6 +162,7 @@ pub fn register(builder: &mut RegistryBuilder) -> Result<(), RegistrationError> 
     for (name, construct) in reciprocal::RULES {
         builder.function(descriptor(name, 1, Some(construct), None))?;
     }
+    uncommon::register(builder, total)?;
     complex_parts::register(builder, key, total)
 }
 

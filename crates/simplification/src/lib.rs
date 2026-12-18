@@ -27,10 +27,15 @@ pub use report::{Report, SimplifyStep};
 
 /// The operations [`register`] adds, for registries built from a subset of
 /// crates (tests): pass them to `RegistryBuilder::finish`.
-pub const OPERATIONS: &[&str] = &["simplify"];
+pub const OPERATIONS: &[&str] = &["simplify", "simplify.report"];
 
 pub fn register(builder: &mut RegistryBuilder) -> Result<(), RegistrationError> {
-    builder.operation("simplify", operation::simplify_operation)
+    builder.operation_with_cache_filter(
+        "simplify",
+        operation::simplify_operation,
+        operation::deterministic,
+    )?;
+    builder.operation("simplify.report", operation::report_operation)
 }
 
 pub(crate) fn invalid(parameter: &str, message: impl Into<String>) -> Error {

@@ -126,7 +126,7 @@ pub const OPERATIONS: &[Operation] = &[
                 "up_to",
                 Type::Optional(&Type::Expression),
                 DefaultValue::Nothing,
-                "The highest power to keep, inclusive: an integer, or a rational for Puiseux terms. Required: an expansion with no order is unbounded and raises when evaluated.",
+                "The highest power to keep, inclusive: an integer, or a rational for Puiseux terms. Pass `infinity` for coefficients on demand. Omitting the order raises.",
             ),
             Parameter::keyword(
                 "side",
@@ -207,6 +207,27 @@ pub const OPERATIONS: &[Operation] = &[
             reason: SERIES_NOTHING_TO_CERTIFY,
         },
         documentation: "Returns the inclusive cutoff of this series expansion: the highest power whose coefficient is known.",
+    },
+    Operation {
+        name: "general_term",
+        area: Area::Calculus,
+        style: CallStyle::Property,
+        parameters: &[Parameter::required(
+            "series",
+            Type::Expression,
+            "The infinite series expansion.",
+        )],
+        result: Type::Optional(&Type::Expression),
+        lazy: LazyForm::No,
+        cacheable: false,
+        claim: Claim::Kind {
+            kind: "series_general_term",
+            statement: "When present, the expression gives the term in a fresh natural-number summation index.",
+        },
+        certificate: Certification::None {
+            reason: "The finite Taylor coefficient checker does not check a complete formula in the index.",
+        },
+        documentation: "The general term of an infinite series, when known.",
     },
     Operation {
         name: "coefficient_of",

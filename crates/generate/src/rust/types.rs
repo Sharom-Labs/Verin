@@ -36,7 +36,8 @@ pub(super) fn kernel_names(kind: Type, names: &mut BTreeSet<&'static str>) {
             kernel_names(*from, names);
             kernel_names(*to, names);
         }
-        Type::Bool | Type::Text | Type::Nothing | Type::Choice(_) => {}
+        Type::Report => {}
+        Type::Cost | Type::Budget | Type::Bool | Type::Text | Type::Nothing | Type::Choice(_) => {}
     }
 }
 
@@ -72,6 +73,8 @@ pub(crate) fn argument_type(operation: &Operation, parameter: &Parameter) -> Str
 pub(crate) fn owned_type(operation: &Operation, parameter: &Parameter, kind: Type) -> String {
     match kind {
         Type::Choice(_) => choice_enum(operation, parameter),
+        Type::Cost => "crate::Cost".to_owned(),
+        Type::Budget => "crate::Budget".to_owned(),
         Type::List(inner) => format!("Vec<{}>", owned_type(operation, parameter, *inner)),
         Type::Optional(inner) => format!("Option<{}>", owned_type(operation, parameter, *inner)),
         Type::Mapping(from, to) => format!(
@@ -109,7 +112,10 @@ pub(super) fn plain_type(kind: Type) -> &'static str {
         Type::Text => "String",
         Type::UnitTarget => "Value",
         Type::Certificate => "Certificate",
+        Type::Report => "Report",
         Type::Nothing => "()",
+        Type::Cost => unreachable!("cost results are rejected by validation"),
+        Type::Budget => unreachable!("budget results are rejected by validation"),
         Type::Choice(_) => unreachable!("choice results are rejected by validation"),
         Type::List(_) | Type::Optional(_) | Type::Mapping(..) => {
             unreachable!("not a plain type")

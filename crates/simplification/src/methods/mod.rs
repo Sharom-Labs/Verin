@@ -7,16 +7,22 @@
 //! `powers.combine`, `powers.denest`, `logs`, `rational`); `terms` is a
 //! proposal.
 
+mod fu;
+mod fu_chains;
 mod logs;
 mod powers;
 mod rational;
 mod terms;
 mod trig;
+mod trig_checked;
+mod uncommon;
 
 use verin_kernel::{Ctx, Error, Expr, FunctionId};
 
 use crate::measure::Measure;
 use crate::rewrite::Rewrite;
+
+type Applicability = fn(&Tools<'_, '_>, FunctionId, &[Expr]) -> Result<bool, Error>;
 
 /// One method: its exact name, its family, and what it does.
 pub struct Method {
@@ -32,10 +38,18 @@ pub struct Method {
     /// Work units one try costs, beyond the first, per 16 operations of
     /// the part (heavy algorithms: `cancel`, `factor`).
     pub(crate) heavy: bool,
+    pub(crate) applies: Option<Applicability>,
 }
 
 /// The families, in the order their methods run.
-pub const FAMILIES: &[&str] = &["trig", "powers", "logs", "rational", "terms"];
+pub const FAMILIES: &[&str] = &[
+    "trig",
+    "powers",
+    "logs",
+    "rational",
+    "terms",
+    "uncommon_trig",
+];
 
 /// Every built-in method, in the order they run (the order of a selection
 /// never matters).
@@ -46,6 +60,31 @@ pub static METHODS: &[Method] = &[
         description: "Pythagorean identities (also hyperbolic), power reduction to double angles, sin·cos to a double angle, sin/cos to tan.",
         run: trig::matching,
         heavy: false,
+        applies: None,
+    },
+    Method {
+        name: "trig",
+        family: "trig",
+        description: "Checked angle contractions supplied by the trig umbrella.",
+        run: trig_checked::simplify,
+        heavy: false,
+        applies: Some(trig_checked::applies),
+    },
+    Method {
+        name: "trig.fu",
+        family: "trig",
+        description: "Circular trigonometric transformations, including angle addition and multiple angles.",
+        run: fu::simplify,
+        heavy: true,
+        applies: Some(fu::applies),
+    },
+    Method {
+        name: "uncommon_trig",
+        family: "uncommon_trig",
+        description: "Unfold haversine-family definitions if the matching result is smaller.",
+        run: uncommon::simplify,
+        heavy: true,
+        applies: Some(uncommon::applies),
     },
     Method {
         name: "powers.combine",
@@ -53,6 +92,7 @@ pub static METHODS: &[Method] = &[
         description: "exp(a)·exp(b) to exp(a + b); x^a·y^a to (x·y)^a for nonnegative real x and y.",
         run: powers::combine,
         heavy: false,
+        applies: None,
     },
     Method {
         name: "powers.denest",
@@ -60,6 +100,7 @@ pub static METHODS: &[Method] = &[
         description: "(x^a)^b to x^(a·b) for positive real x and real a; sqrt(x²) to |x| for real x.",
         run: powers::denest,
         heavy: false,
+        applies: None,
     },
     Method {
         name: "logs",
@@ -67,6 +108,7 @@ pub static METHODS: &[Method] = &[
         description: "c·log(a) + c·log(b) to c·log(a·b) when a is positive; exp(c·log(x)) to x^c.",
         run: logs::logs,
         heavy: false,
+        applies: None,
     },
     Method {
         name: "rational",
@@ -74,6 +116,7 @@ pub static METHODS: &[Method] = &[
         description: "Rational normalization of a whole arithmetic tree: cancel common factors (keeping holes as guards), or factor a polynomial.",
         run: rational::rational,
         heavy: true,
+        applies: None,
     },
     Method {
         name: "terms",
@@ -81,6 +124,7 @@ pub static METHODS: &[Method] = &[
         description: "Collect terms with a common factor: a·x + b·x to (a + b)·x.",
         run: terms::collect,
         heavy: false,
+        applies: None,
     },
 ];
 
@@ -91,6 +135,7 @@ pub(crate) struct Tools<'c, 'w> {
     pub(crate) measure: Measure,
     pub(crate) sinh: Option<FunctionId>,
     pub(crate) cosh: Option<FunctionId>,
+    pub(crate) matching_selected: bool,
 }
 
 impl<'c, 'w> Tools<'c, 'w> {
@@ -101,6 +146,7 @@ impl<'c, 'w> Tools<'c, 'w> {
             measure: Measure::new(ctx),
             sinh: registry.function("sinh"),
             cosh: registry.function("cosh"),
+            matching_selected: false,
         }
     }
 
@@ -115,6 +161,9 @@ impl<'c, 'w> Tools<'c, 'w> {
         than: Expr,
         candidates: Vec<Rewrite>,
     ) -> Result<Option<Rewrite>, Error> {
+        if candidates.is_empty() {
+            return Ok(None);
+        }
         let limit = self.size(than)?;
         let mut best: Option<(u64, Rewrite)> = None;
         for candidate in candidates {

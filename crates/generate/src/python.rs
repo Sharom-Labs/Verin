@@ -126,7 +126,7 @@ fn module_file(area: Area, operations: &[&Operation], stub: bool) -> String {
             .unwrap();
             out.push_str("    __slots__ = ()\n");
         }
-        for operation in members {
+        for operation in &members {
             if !stub {
                 out.push('\n');
             }
@@ -144,6 +144,18 @@ fn module_file(area: Area, operations: &[&Operation], stub: bool) -> String {
                 "    ",
                 stub,
             );
+        }
+        if !stub {
+            for operation in &members {
+                if let Some((base, "report")) = operation.name.rsplit_once('.') {
+                    writeln!(
+                        out,
+                        "\n    {base} = with_report({base}, {})",
+                        identifier(operation)
+                    )
+                    .unwrap();
+                }
+            }
         }
         writeln!(
             out,
@@ -220,8 +232,22 @@ fn imports(operations: &[&Operation], stub: bool) -> String {
         )
         .unwrap();
     }
+    if operations.iter().any(|op| {
+        op.parameters
+            .iter()
+            .any(|p| matches!(p.kind, Type::Budget | Type::Optional(Type::Budget)))
+    }) {
+        out.push_str("from datetime import timedelta\n\n");
+    }
     if !stub {
         out.push_str("from verin import _verin\n");
+    }
+    if operations.iter().any(|op| op.result == Type::Report) {
+        out.push_str("from verin._reports import Report");
+        if !stub {
+            out.push_str(", with_report");
+        }
+        out.push('\n');
     }
     if operations
         .iter()
@@ -286,7 +312,17 @@ fn names(kind: Type, typing: &mut BTreeSet<&'static str>, classes: &mut BTreeSet
             names(*from, typing, classes);
             names(*to, typing, classes);
         }
-        Type::Bool | Type::Integer | Type::Text | Type::Nothing | Type::QuantityKind => {}
+        Type::Cost => {
+            typing.insert("Callable");
+            classes.extend(["Expression", "Function"]);
+        }
+        Type::Report
+        | Type::Budget
+        | Type::Bool
+        | Type::Integer
+        | Type::Text
+        | Type::Nothing
+        | Type::QuantityKind => {}
     }
 }
 
@@ -364,6 +400,8 @@ fn write_function(out: &mut String, operation: &Operation, method: bool, indent:
     let dispatch = format!("_verin.call({})", call.join(", "));
     if operation.name == "characters" {
         writeln!(out, "{indent}    return _character_table({dispatch})").unwrap();
+    } else if operation.result == Type::Report {
+        writeln!(out, "{indent}    return Report(*{dispatch})").unwrap();
     } else {
         writeln!(out, "{indent}    return {dispatch}").unwrap();
     }
@@ -416,6 +454,9 @@ fn hint(kind: Type) -> String {
         Type::Bool => "bool".to_owned(),
         Type::Truth => "Truth".to_owned(),
         Type::Integer => "int".to_owned(),
+        Type::Report => "Report".to_owned(),
+        Type::Cost => "dict[Function, int] | Callable[[Expression], int]".to_owned(),
+        Type::Budget => "int | timedelta | dict[str, int | timedelta]".to_owned(),
         Type::Text => "str".to_owned(),
         Type::Certificate => "Certificate".to_owned(),
         Type::Nothing => "None".to_owned(),

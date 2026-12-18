@@ -35,12 +35,18 @@ pub enum Type {
     Truth,
     /// An exact integer: `Value::Integer`.
     Integer,
+    /// Work units, a duration, or both. Only as a parameter.
+    Budget,
+    /// Function weights or an in-process callable. Only as a parameter.
+    Cost,
     /// `Value::Text`.
     Text,
     /// `Value::List`, every element of the given type.
     List(&'static Type),
     /// `Value::Certificate`.
     Certificate,
+    /// A result and its diagnostic report. Only as a result.
+    Report,
     /// No value: `Value::Nothing`. Only as a result.
     Nothing,
     /// One of these exact names, sent as `Value::Text`. Names are full

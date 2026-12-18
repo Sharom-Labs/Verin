@@ -336,20 +336,17 @@ fn nested_optionals_are_rejected() {
 }
 
 #[test]
-fn required_parameters_cannot_be_keyword_only() {
+fn a_required_keyword_parameter_needs_no_default() {
     const PARAMETERS: &[Parameter] = &[
         Parameter::required("expression", Type::Expression, "The input."),
-        Parameter {
-            keyword_only: true,
-            ..Parameter::required("other", Type::Expression, "Another.")
-        },
+        Parameter::required_keyword("becomes", Type::Expression, "The replacement."),
     ];
-    assert_rejected(
-        Operation {
+    assert!(
+        problems(Operation {
             parameters: PARAMETERS,
             ..VALID
-        },
-        "cannot be keyword-only",
+        })
+        .is_empty()
     );
 }
 

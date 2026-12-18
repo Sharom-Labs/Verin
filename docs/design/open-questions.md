@@ -598,8 +598,7 @@ expansion raises replaces symrs's default `up_to=5`. To approve:
    `\to`) in the character table. Terms past the remainder are absorbed
    (`x + x⁵ + O(x³)` reads as `x + O(x³)`), as in SymPy; or should that
    raise?
-10. *Not built:* `up_to=infinity` (lazy series,
-   `.general_term`), `derivative` and `integral` of a series, composition
+10. *Not built:* `derivative` and `integral` of a series, composition
    of series values, undefined functions (`f(x)` expanded through `derivative_of` heads),
    `arctan`/`artanh` at their logarithmic branch points, exp-log
    (transseries) terms that limits at infinity need.
@@ -1111,8 +1110,8 @@ the user, in priority order:
    *Recommendation:* approve the name; symrs had no collecting method in
    `simplify`.
 5. **Budget unit:** one method tried on one part (heavy methods more).
-   *Recommendation:* keep; time budgets (`timedelta`) wait for a duration
-   type in the declarations.
+   *Recommendation:* keep. The duration and combined budget forms are built;
+   see [Simplify](simplify.md#the-operation).
 6. **Rust names:** `verin_simplification::{simplify_with_report, Options,
    Strategy, Report, SimplifyStep, size}`, `Report.budget_exhausted`,
    `Report.work`, `Report.budget`; theorem names `Verin.Rules.simplify*`.

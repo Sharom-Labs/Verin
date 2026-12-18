@@ -39,7 +39,7 @@ class CalculusMethods:
         Args:
             variable: The symbol to expand in.
             at: The point to expand around (default 0), or `infinity` or `-infinity` for an asymptotic expansion along the reals in powers of `1/variable`.
-            up_to: The highest power to keep, inclusive: an integer, or a rational for Puiseux terms. Required: an expansion with no order is unbounded and raises when evaluated.
+            up_to: The highest power to keep, inclusive: an integer, or a rational for Puiseux terms. Pass `infinity` for coefficients on demand. Omitting the order raises.
             side: Which side of `at` the expansion holds on: "both" (a neighborhood; along the reals for a real variable), "right" (values above `at`, in powers of `x - at`), or "left" (values below `at`, in powers of `at - x`).
         """
         return _verin.call("series_expansion", self, variable, at, up_to, side)
@@ -55,6 +55,11 @@ class CalculusMethods:
     def up_to(self) -> Expression:
         """Returns the inclusive cutoff of this series expansion: the highest power whose coefficient is known."""
         return _verin.call("up_to", self)
+
+    @property
+    def general_term(self) -> Expression | None:
+        """The general term of an infinite series, when known."""
+        return _verin.call("general_term", self)
 
     def coefficient_of(self, power: Expression) -> Expression:
         """Returns the coefficient of `power` in this series expansion: zero for a power below the remainder that does not occur; raises for a power at or beyond the remainder, where the coefficient is not known.

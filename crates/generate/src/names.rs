@@ -15,15 +15,15 @@ pub fn rust_parameter(name: &str) -> &str {
 
 /// Snake case (with dots) to upper camel case: `equal_to` becomes `EqualTo`.
 pub fn camel(name: &str) -> String {
-    name.split(['_', '.'])
-        .map(|word| {
-            let mut characters = word.chars();
-            match characters.next() {
-                Some(first) => first.to_ascii_uppercase().to_string() + characters.as_str(),
-                None => String::new(),
-            }
-        })
-        .collect()
+    let mut out = String::with_capacity(name.len());
+    for word in name.split(['_', '.']) {
+        let mut characters = word.chars();
+        if let Some(first) = characters.next() {
+            out.push(first.to_ascii_uppercase());
+            out.push_str(characters.as_str());
+        }
+    }
+    out
 }
 
 /// `PrintOptions` for `print`.
