@@ -2028,7 +2028,7 @@ inductive core.closed.Exact where
 | Unknown : core.closed.Exact
 
 /-- [cedar_checking::core::closed::missing]:
-    Source: 'crates/checking/src/core/closed.rs', lines 118:0-123:1 -/
+    Source: 'crates/checking/src/core/closed.rs', lines 123:0-128:1 -/
 def core.closed.missing (op : core.closed.Op) : Result core.closed.Exact := do
   match op with
   | core.closed.Op.Add => ok core.closed.Exact.Undefined
@@ -2299,7 +2299,7 @@ impl_def core.gaussian.Gaussian.Insts.CoreCmpPartialEqGaussian :
 }
 
 /-- [cedar_checking::core::closed::truth]:
-    Source: 'crates/checking/src/core/closed.rs', lines 90:0-107:1 -/
+    Source: 'crates/checking/src/core/closed.rs', lines 90:0-112:1 -/
 def core.closed.truth
   (r : core.closed.Comparison) (x : core.gaussian.Gaussian)
   (y : core.gaussian.Gaussian) (run : cedar_arithmetic.cedar_execution.run.Run) :
@@ -2768,7 +2768,7 @@ def core.closed.power
     else ok (core.result.Result.Ok core.closed.Exact.Unknown)
 
 /-- [cedar_checking::core::closed::apply]:
-    Source: 'crates/checking/src/core/closed.rs', lines 109:0-116:1 -/
+    Source: 'crates/checking/src/core/closed.rs', lines 114:0-121:1 -/
 def core.closed.apply
   (op : core.closed.Op) (x : core.gaussian.Gaussian)
   (y : core.gaussian.Gaussian) (run : cedar_arithmetic.cedar_execution.run.Run) :
@@ -2800,7 +2800,7 @@ def core.closed.apply
   | core.closed.Op.Compare r _ => core.closed.truth r x y run
 
 /-- [cedar_checking::core::closed::binary]:
-    Source: 'crates/checking/src/core/closed.rs', lines 125:0-131:1 -/
+    Source: 'crates/checking/src/core/closed.rs', lines 130:0-136:1 -/
 def core.closed.binary
   (op : core.closed.Op) (a : core.closed.Exact) (b : core.closed.Exact)
   (run : cedar_arithmetic.cedar_execution.run.Run) :
@@ -2845,7 +2845,7 @@ def core.closed.binary
       ok (core.result.Result.Ok core.closed.Exact.Unknown)
 
 /-- [cedar_checking::core::closed::eval]:
-    Source: 'crates/checking/src/core/closed.rs', lines 133:0-155:1
+    Source: 'crates/checking/src/core/closed.rs', lines 138:0-160:1
     Visibility: public -/
 def core.closed.eval
   (e : core.closed.ClosedKind)
@@ -3490,7 +3490,7 @@ inductive core.closed.Property where
   core.closed.Property
 
 /-- [cedar_checking::core::closed::agrees]:
-    Source: 'crates/checking/src/core/closed.rs', lines 157:0-162:1 -/
+    Source: 'crates/checking/src/core/closed.rs', lines 162:0-167:1 -/
 def core.closed.agrees
   (x : core.gaussian.Gaussian) (y : core.closed.Exact) : Result Bool := do
   match y with
@@ -3501,7 +3501,7 @@ def core.closed.agrees
   | core.closed.Exact.Unknown => ok false
 
 /-- [cedar_checking::core::closed::equation]:
-    Source: 'crates/checking/src/core/closed.rs', lines 164:0-180:1 -/
+    Source: 'crates/checking/src/core/closed.rs', lines 169:0-185:1 -/
 def core.closed.equation
   (c : core.closed.ClosedKind) (a : core.closed.ClosedKind)
   (b : core.closed.ClosedKind) (assume : Bool)
@@ -3566,7 +3566,7 @@ def core.closed.equation
       residual
 
 /-- [cedar_checking::core::closed::eval_property]:
-    Source: 'crates/checking/src/core/closed.rs', lines 182:0-194:1
+    Source: 'crates/checking/src/core/closed.rs', lines 187:0-199:1
     Visibility: public -/
 def core.closed.eval_property
   (p : core.closed.Property)
@@ -3594,7 +3594,7 @@ def core.closed.eval_property
         residual
 
 /-- [cedar_checking::core::closed::sine_cosine]:
-    Source: 'crates/checking/src/core/closed.rs', lines 198:0-204:1
+    Source: 'crates/checking/src/core/closed.rs', lines 203:0-209:1
     Visibility: public -/
 def core.closed.sine_cosine
   (x : core.gaussian.Gaussian) :
@@ -5528,6 +5528,113 @@ def core.jet.check
     core.result.Result.Insts.CoreOpsTry_traitFromResidualResult.from_residual
       Bool (core.convert.FromSame cedar_arithmetic.error.ArithmeticError)
       residual
+
+/-- [cedar_checking::core::jet::finite]:
+    Source: 'crates/checking/src/core/jet.rs', lines 200:0-205:1 -/
+def core.jet.finite
+  (e : core.jet.Germ) (answer : core.closed.ClosedKind)
+  (literals : Slice cedar_arithmetic.rational.Rational)
+  (run : cedar_arithmetic.cedar_execution.run.Run) :
+  Result (core.result.Result Bool cedar_arithmetic.error.ArithmeticError)
+  := do
+  let r ← core.closed.eval answer literals run
+  let cf ← core.result.Result.Insts.CoreOpsTry.branch r
+  match cf with
+  | core.ops.control_flow.ControlFlow.Continue val =>
+    match val with
+    | core.closed.Exact.Number c =>
+      let m ← core.jet.unit c
+      core.jet.check e (core.jet.Germ.Leaf m) 1#usize 0#usize run
+    | core.closed.Exact.Boolean _ => ok (core.result.Result.Ok false)
+    | core.closed.Exact.Undefined => ok (core.result.Result.Ok false)
+    | core.closed.Exact.Unknown => ok (core.result.Result.Ok false)
+  | core.ops.control_flow.ControlFlow.Break residual =>
+    core.result.Result.Insts.CoreOpsTry_traitFromResidualResult.from_residual
+      Bool (core.convert.FromSame cedar_arithmetic.error.ArithmeticError)
+      residual
+
+/-- [cedar_checking::core::jet::Direction]
+    Source: 'crates/checking/src/core/jet.rs', lines 207:0-211:1 -/
+@[discriminant isize]
+inductive core.jet.Direction where
+| Positive : core.jet.Direction
+| Negative : core.jet.Direction
+| Unsigned : core.jet.Direction
+
+/-- [cedar_checking::core::jet::pole]:
+    Source: 'crates/checking/src/core/jet.rs', lines 215:0-228:1 -/
+def core.jet.pole
+  (e : core.jet.Germ) (p : Std.Usize) (c : core.gaussian.Gaussian)
+  (dir : core.jet.Direction) (run : cedar_arithmetic.cedar_execution.run.Run) :
+  Result (core.result.Result Bool cedar_arithmetic.error.ArithmeticError)
+  := do
+  if p = 0#usize
+  then ok (core.result.Result.Ok false)
+  else
+    match dir with
+    | core.jet.Direction.Positive =>
+      let g ← core.gaussian.Gaussian.ZERO
+      let r ← core.closed.truth core.closed.Comparison.Less g c run
+      let cf ← core.result.Result.Insts.CoreOpsTry.branch r
+      match cf with
+      | core.ops.control_flow.ControlFlow.Continue val =>
+        match val with
+        | core.closed.Exact.Number _ => ok (core.result.Result.Ok false)
+        | core.closed.Exact.Boolean b =>
+          if b
+          then
+            let g1 ← core.gaussian.Gaussian.Insts.CoreCloneClone.clone c
+            let m ← core.jet.unit g1
+            core.jet.check e (core.jet.Germ.Leaf m) 1#usize 0#usize run
+          else ok (core.result.Result.Ok false)
+        | core.closed.Exact.Undefined => ok (core.result.Result.Ok false)
+        | core.closed.Exact.Unknown => ok (core.result.Result.Ok false)
+      | core.ops.control_flow.ControlFlow.Break residual =>
+        core.result.Result.Insts.CoreOpsTry_traitFromResidualResult.from_residual
+          Bool (core.convert.FromSame cedar_arithmetic.error.ArithmeticError)
+          residual
+    | core.jet.Direction.Negative =>
+      let g ← core.gaussian.Gaussian.ZERO
+      let r ← core.closed.truth core.closed.Comparison.Less c g run
+      let cf ← core.result.Result.Insts.CoreOpsTry.branch r
+      match cf with
+      | core.ops.control_flow.ControlFlow.Continue val =>
+        match val with
+        | core.closed.Exact.Number _ => ok (core.result.Result.Ok false)
+        | core.closed.Exact.Boolean b =>
+          if b
+          then
+            let g1 ← core.gaussian.Gaussian.Insts.CoreCloneClone.clone c
+            let m ← core.jet.unit g1
+            core.jet.check e (core.jet.Germ.Leaf m) 1#usize 0#usize run
+          else ok (core.result.Result.Ok false)
+        | core.closed.Exact.Undefined => ok (core.result.Result.Ok false)
+        | core.closed.Exact.Unknown => ok (core.result.Result.Ok false)
+      | core.ops.control_flow.ControlFlow.Break residual =>
+        core.result.Result.Insts.CoreOpsTry_traitFromResidualResult.from_residual
+          Bool (core.convert.FromSame cedar_arithmetic.error.ArithmeticError)
+          residual
+    | core.jet.Direction.Unsigned =>
+      let g ← core.gaussian.Gaussian.ZERO
+      let r ← core.closed.truth core.closed.Comparison.NotEqual c g run
+      let cf ← core.result.Result.Insts.CoreOpsTry.branch r
+      match cf with
+      | core.ops.control_flow.ControlFlow.Continue val =>
+        match val with
+        | core.closed.Exact.Number _ => ok (core.result.Result.Ok false)
+        | core.closed.Exact.Boolean b =>
+          if b
+          then
+            let g1 ← core.gaussian.Gaussian.Insts.CoreCloneClone.clone c
+            let m ← core.jet.unit g1
+            core.jet.check e (core.jet.Germ.Leaf m) 1#usize 0#usize run
+          else ok (core.result.Result.Ok false)
+        | core.closed.Exact.Undefined => ok (core.result.Result.Ok false)
+        | core.closed.Exact.Unknown => ok (core.result.Result.Ok false)
+      | core.ops.control_flow.ControlFlow.Break residual =>
+        core.result.Result.Insts.CoreOpsTry_traitFromResidualResult.from_residual
+          Bool (core.convert.FromSame cedar_arithmetic.error.ArithmeticError)
+          residual
 
 /-- [cedar_checking::core::lifted::LiftTree]
     Source: 'crates/checking/src/core/lifted.rs', lines 7:0-16:1 -/

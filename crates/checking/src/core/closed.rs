@@ -87,7 +87,12 @@ fn power(
     })
 }
 
-fn truth(r: &Relation, x: &Gaussian, y: &Gaussian, run: &Run) -> Result<Exact, ArithmeticError> {
+pub(super) fn truth(
+    r: &Relation,
+    x: &Gaussian,
+    y: &Gaussian,
+    run: &Run,
+) -> Result<Exact, ArithmeticError> {
     if let Relation::Equal = r {
         return Ok(Exact::Boolean(x == y));
     }

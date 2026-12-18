@@ -191,3 +191,38 @@ pub(crate) fn check(source: &Germ, claimed: &Germ, k: usize, l: usize, run: &Run
     let diff = row(&unit(Gaussian::from_i64(-1)), &b, a, cap, run)?;
     Ok(fits(&diff, k, l))
 }
+
+use super::closed::{self, Comparison, Exact, Kind};
+use cedar_arithmetic::Rational;
+
+/// The proposed value is not supplied by a Taylor jet or by a sampler.
+/// It must denote a finite number in the extracted closed evaluator.
+pub(crate) fn finite(e: &Germ, answer: &Kind, literals: &[Rational], run: &Run) -> Check<bool> {
+    match closed::eval(answer, literals, run)? {
+        Exact::Number(c) => check(e, &Germ::Leaf(unit(c)), 1, 0, run),
+        _ => Ok(false),
+    }
+}
+
+pub(crate) enum Direction {
+    Positive,
+    Negative,
+    Unsigned,
+}
+
+/// `e` represents z^p times the function, with z positive for signed
+/// directions. Check an untrusted leading term by bounding the residual.
+pub(crate) fn pole(e: &Germ, p: usize, c: &Gaussian, dir: &Direction, run: &Run) -> Check<bool> {
+    if p == 0 {
+        return Ok(false);
+    }
+    let sign = match dir {
+        Direction::Positive => closed::truth(&Comparison::Less, &Gaussian::ZERO, c, run)?,
+        Direction::Negative => closed::truth(&Comparison::Less, c, &Gaussian::ZERO, run)?,
+        Direction::Unsigned => closed::truth(&Comparison::NotEqual, c, &Gaussian::ZERO, run)?,
+    };
+    match sign {
+        Exact::Boolean(true) => check(e, &Germ::Leaf(unit(c.clone())), 1, 0, run),
+        _ => Ok(false),
+    }
+}
