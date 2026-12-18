@@ -154,6 +154,10 @@ def steps(
             ],
             ROOT,
         ),
+        # Compile both C contracts outside the sub-millisecond tier. Each
+        # links its own library; never build them concurrently.
+        ("test-c", ["cargo", "test", "-q", "-p", "cedar-c", "--test", "c", "program::", "header::",
+                    "--", "--ignored", "--test-threads", "1"], ROOT),
         # Documentation examples (the test runner builds test targets only).
         ("doc-tests", ["cargo", "test", "-q", "--doc", "--workspace"], ROOT),
         ("test-python", [*uv, "just/python.py", "test"], ROOT),
