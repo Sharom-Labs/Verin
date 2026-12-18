@@ -97,6 +97,7 @@ macro "cedar_osr_conditions" : tactic => `(tactic|
 macro "cedar_osr_identity" : tactic => `(tactic|
   first
   | rfl
+  | ac_rfl
   | (norm_num [Int.negOfNat_eq, zpow_neg_one, mul_inv_rev, div_eq_mul_inv] <;> ac_rfl)
   | ((try simp only [Real.log_abs, id_eq, Pi.add_apply, Pi.sub_apply, Pi.mul_apply,
        Pi.div_apply, Pi.neg_apply, Pi.inv_apply, Pi.pow_apply, Function.comp_apply,
@@ -113,7 +114,7 @@ macro "cedar_osr_identity" : tactic => `(tactic|
       | (simp only [← Real.sqrt_eq_rpow, div_eq_mul_inv, mul_inv_rev] <;>
           norm_num1 <;> (try simp only [zpow_one, pow_one]) <;>
           (first | ac_rfl | ring1 | (field_simp (disch := cedar_osr_conditions) <;> ring1)))
-      | (ring_nf (config := { recursive := true }) <;>
+      | (ring_nf <;>
           (first | rfl | (simp only [Real.sin_neg, Real.cos_neg] <;> ring1)))
       | grind only))
 

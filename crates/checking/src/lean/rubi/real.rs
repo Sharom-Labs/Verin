@@ -145,6 +145,11 @@ impl<'c, 'w> Real<'c, 'w> {
                                 "Real.tan"
                             }
                             "arctan" => "Real.arctan",
+                            "arsinh" => "Real.arsinh",
+                            "arcosh" => {
+                                push(&mut domain.real_only, format!("(1 : ℝ) ≤ {a}"));
+                                "Real.arcosh"
+                            }
                             "artanh" => {
                                 push(&mut domain.real_only, format!("(-1 : ℝ) < {a}"));
                                 push(&mut domain.real_only, format!("{a} < (1 : ℝ)"));

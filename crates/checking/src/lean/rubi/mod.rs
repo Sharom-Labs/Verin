@@ -269,6 +269,19 @@ fn step_proof(
         writeln!(out, "    have cedar_deriv := (cedar_raw.2 cedar_phi (by\n      intro cedar_hole cedar_mem\n      cedar_osr_reduce {cite} at cedar_mem\n      rcases cedar_mem with {}\n      all_goals cedar_osr_reduce {cite}\n      all_goals first {})).2", vec!["rfl"; step.residuals.len()].join(" | "), children.iter().map(|(_, p)| format!("| cedar_osr_residual {p} on cedar_region")).collect::<Vec<_>>().join(" ")).unwrap();
         writeln!(out, "    cedar_osr_reduce {cite} at cedar_deriv").unwrap();
     }
+    // Congruence checks only need the reduced derivative, not the raw OSR
+    // rule and environment. Leave any scaffolding the reduced type uses.
+    for name in [
+        "cedar_raw",
+        "cedar_phi",
+        "cedar_env",
+        "cedar_rule",
+        "cedar_holds",
+    ] {
+        if name != "cedar_phi" || !step.residuals.is_empty() {
+            writeln!(out, "    try clear {name}").unwrap();
+        }
+    }
     transport(out, "    ", "cedar_deriv");
     Ok(())
 }
