@@ -89,6 +89,7 @@ pub fn argument(kind: Type) -> Argument {
         | Type::Nothing
         | Type::RingNames
         | Type::RingValues
+        | Type::ExpressionOrTuple
         | Type::MatrixInput
         | Type::FloatInput
         | Type::UnitTarget => Argument::Value { optional: false },
@@ -190,6 +191,7 @@ pub fn spelling(kind: Type) -> String {
         Type::RingNames => "ring_names".to_owned(),
         Type::RingValues => "ring_values".to_owned(),
         Type::MatrixInput => "matrix_input".to_owned(),
+        Type::ExpressionOrTuple => "expression_or_tuple".to_owned(),
         Type::ComplexInterval => "complex_interval".to_owned(),
         Type::Enclosure => "enclosure".to_owned(),
         Type::Certificate => "certificate".to_owned(),

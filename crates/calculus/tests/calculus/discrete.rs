@@ -1,0 +1,25 @@
+use crate::{engine::*, support::*};
+
+#[test]
+fn finite_integer_folds_and_lexical_ranges() {
+    with_ctx(|ctx| {
+        let k = parse(ctx, "k");
+        let j = parse(ctx, "j");
+        let n = parse(ctx, "n");
+        let one = parse(ctx, "1");
+        let four = parse(ctx, "4");
+        assert_eq!(
+            ctx.sum(parse(ctx, "k^2"), k, (one, four), Default::default())?,
+            parse(ctx, "30")
+        );
+        assert_eq!(
+            ctx.product(k, k, (one, four), Default::default())?,
+            parse(ctx, "24")
+        );
+        let inner = ctx.sum(parse(ctx, "j+k"), j, (one, n), Default::default())?;
+        let outer = ctx.sum(inner, k, (one, n), Default::default())?;
+        assert_eq!(ctx.free_symbols(outer, Default::default())?, vec![n]);
+        assert_eq!(parse(ctx, &text(ctx, outer)), outer);
+        Ok(())
+    });
+}

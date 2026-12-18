@@ -1,6 +1,6 @@
 # Discrete products
 
-Designed, not implemented. The approved `e.product(variables, over)` design
+The approved `e.product(variables, over)` design
 uses the same countable sets and inclusive integer ranges as [sums](sum.md).
 Over an ordered range noncommuting factors multiply in that order. An
 unordered set with noncommuting factors remains an invalid input.
@@ -13,3 +13,11 @@ product if the engine cannot decide. When it proves that the partial
 products have no limit (for example, repeated factors of −1), or that an
 unordered product has no order-independent value, it returns a
 [`NoLimit`](limits.md#outcomes) value with evidence, not an exception.
+
+## Implementation status
+
+Shared Rust, Python and C operations evaluate finite folds over inclusive
+integer ranges and supported finite sets. Integer sets use increasing order;
+other sets require commuting factors. An empty product is one. An undecided
+product retains an alpha-equivalent scoped expression, with one-line, pretty,
+and LaTeX output. Closed-form and infinite methods follow separately.

@@ -78,6 +78,32 @@ impl MatrixInput for &Vec<Vec<Expr>> {
     }
 }
 
+/// An expression (such as a set) or a tuple of expressions.
+pub trait ExpressionOrTuple {
+    #[doc(hidden)]
+    fn into_value(self) -> Value;
+}
+impl ExpressionOrTuple for Expr {
+    fn into_value(self) -> Value {
+        Value::Expr(self)
+    }
+}
+impl ExpressionOrTuple for &[Expr] {
+    fn into_value(self) -> Value {
+        Value::List(self.iter().copied().map(Value::Expr).collect())
+    }
+}
+impl<const N: usize> ExpressionOrTuple for &[Expr; N] {
+    fn into_value(self) -> Value {
+        self.as_slice().into_value()
+    }
+}
+impl ExpressionOrTuple for (Expr, Expr) {
+    fn into_value(self) -> Value {
+        Value::List(vec![Value::Expr(self.0), Value::Expr(self.1)])
+    }
+}
+
 // The generated C adapter forwards values after checking their schema type.
 macro_rules! checked_value {
     ($($kind:ident),+ $(,)?) => {$(
@@ -86,4 +112,4 @@ macro_rules! checked_value {
         }
     )+};
 }
-checked_value!(RingNames, RingValues, MatrixInput);
+checked_value!(RingNames, RingValues, MatrixInput, ExpressionOrTuple);

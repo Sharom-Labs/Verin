@@ -29,7 +29,48 @@ const fn evidence_property(
     }
 }
 
+const DISCRETE_PARAMETERS: &[Parameter] = &[
+    Parameter::required("expression", Type::Expression, "The summand or factor."),
+    Parameter::required(
+        "variables",
+        Type::ExpressionOrTuple,
+        "A bound symbol or tuple of bound symbols.",
+    ),
+    Parameter::required(
+        "over",
+        Type::ExpressionOrTuple,
+        "A countable set or a pair of inclusive integer endpoints.",
+    ),
+];
+
+const fn discrete(name: &'static str, documentation: &'static str) -> Operation {
+    Operation {
+        name,
+        area: Area::Calculus,
+        style: CallStyle::Method,
+        parameters: DISCRETE_PARAMETERS,
+        result: Type::Expression,
+        lazy: LazyForm::Yes,
+        cacheable: false,
+        claim: Claim::None {
+            reason: "Returns an exact value when decided, otherwise retains the bound operation.",
+        },
+        certificate: Certification::None {
+            reason: "No independent checker for discrete sums or products yet.",
+        },
+        documentation,
+    }
+}
+
 pub const OPERATIONS: &[Operation] = &[
+    discrete(
+        "sum",
+        "Sums this expression over a countable set or inclusive integer range.",
+    ),
+    discrete(
+        "product",
+        "Multiplies this expression over a countable set or inclusive integer range.",
+    ),
     evidence_property(
         "no_limit.left",
         Type::Optional(&Type::Expression),

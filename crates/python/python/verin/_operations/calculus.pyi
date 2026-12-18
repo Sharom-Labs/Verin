@@ -6,6 +6,16 @@ from datetime import timedelta
 from verin import Expression, LazyExpression, Matrix, NoLimit
 
 
+class _SumCall(Protocol):
+    def __call__(self, variables: Expression | tuple[Expression | int, ...], over: Expression | tuple[Expression | int, ...], *, budget: timedelta | dict[str, int | timedelta] | None = None) -> Expression: ...
+    def lazy(self, variables: Expression | tuple[Expression | int, ...], over: Expression | tuple[Expression | int, ...], *, budget: timedelta | dict[str, int | timedelta] | None = None) -> LazyExpression[Expression]: ...
+
+
+class _ProductCall(Protocol):
+    def __call__(self, variables: Expression | tuple[Expression | int, ...], over: Expression | tuple[Expression | int, ...], *, budget: timedelta | dict[str, int | timedelta] | None = None) -> Expression: ...
+    def lazy(self, variables: Expression | tuple[Expression | int, ...], over: Expression | tuple[Expression | int, ...], *, budget: timedelta | dict[str, int | timedelta] | None = None) -> LazyExpression[Expression]: ...
+
+
 class _DerivativeCall(Protocol):
     def __call__(self, variable: Expression, order: int = 1, *, budget: timedelta | dict[str, int | timedelta] | None = None) -> Expression: ...
     def lazy(self, variable: Expression, order: int = 1, *, budget: timedelta | dict[str, int | timedelta] | None = None) -> LazyExpression[Expression]: ...
@@ -27,6 +37,8 @@ class _LimitCall(Protocol):
 
 
 class CalculusMethods:
+    sum: _SumCall
+    product: _ProductCall
     derivative: _DerivativeCall
     jacobian: _JacobianCall
     series_expansion: _SeriesExpansionCall

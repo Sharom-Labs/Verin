@@ -1,6 +1,6 @@
 # Discrete sums
 
-Designed, not implemented. The approved `e.sum(variables, over)` design
+The approved `e.sum(variables, over)` design
 sums over a countable set (or an inclusive integer range given as `(a, b)`).
 The order matters for conditional convergence. Integer sets use increasing
 order; a two-sided sum requires each tail separately, not a principal
@@ -18,3 +18,13 @@ order. An uncountable `over` is still an invalid input, not a nonexistence
 result.
 
 See also [discrete products](product.md).
+
+## Implementation status
+
+Shared Rust, Python and C operations bind indices in a canonical lambda.
+Their one-line form round-trips through the parser; the pretty and LaTeX
+printers lay out an unevaluated sum. Free-symbol queries and substitution
+leave the bound slots alone. Finite integer ranges and finite sets of
+provably distinct members are evaluated exactly; an empty sum is zero.
+Symbolic ranges and undecided limits retain the scoped sum rather than
+asserting a value. Closed forms and certified numerical sums follow separately.

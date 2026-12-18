@@ -156,9 +156,15 @@ fn convert(
         (ParameterType::MatrixInput, Value::List(_)) => {
             convert(ctx, value, ParameterType::List(&ROW), parameter, name)?
         }
-        (ParameterType::RingValues | ParameterType::MatrixInput, _) => {
-            convert(ctx, value, EXPRESSION, parameter, name)?
+        (ParameterType::ExpressionOrTuple, Value::List(_)) => {
+            convert(ctx, value, ROW, parameter, name)?
         }
+        (
+            ParameterType::RingValues
+            | ParameterType::MatrixInput
+            | ParameterType::ExpressionOrTuple,
+            _,
+        ) => convert(ctx, value, EXPRESSION, parameter, name)?,
         (ParameterType::Expression | ParameterType::Condition, Value::Expr(_))
         | (ParameterType::Integer, Value::Integer(_))
         | (ParameterType::Bool, Value::Bool(_))
