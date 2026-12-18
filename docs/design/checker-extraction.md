@@ -782,19 +782,52 @@ if all factors on the right evaluate nonzero, the product is nonzero,
 so a divisor of its power cannot vanish. `identity_sound` combines the
 three successful checks. It makes no claim about a refused witness.
 
-`readerIdentity` composes this with Stage 3b's `reading_spec` for equality
-of guarded partial tree denotations. Its interface names the assumptions:
-the reader's algebra laws, correct literal tables and trees, preservation
-of numerator and denominator values by packing, accurate restriction lists
-and matching atom definedness. The native `exact_identity` path now uses
-the extracted cross and domain checks to grant `CedarProved`. No public
-operation consists of Stage 3a alone. For `expand`, `factor`, `cancel`,
-`together`, exact `simplify`, `expansion` and `factorization` certificates
-and the exact ending of `rewrite_chain`, the reader's `ReadingPolynomials`
-dictionary still uses the reference map, converted to pairs at the boundary.
-That dictionary, packing and guard collection are not verified by this
-composition. Structural checks, radical or Euler reductions, and sampling
-are separate from the theorem. No change to `lean_certified`.
+### Stages 3a and 3b together: the exact identity verdict
+
+`Cedar.Verified.Checking.Claim.expand_sound` starts with **one successful
+Rust call**, `core::claim::proves(width, left, right, literals, run)`.
+For every complex value `z`, the left guarded subject denotes `z` iff the
+right one does, in every partial environment consistent with the literal
+table. In particular, if either side is undefined so is the other. The
+only input premises are `Table` (canonical rational literals and their
+values) and `ValidSubject` (canonical rational power proposals). Neither
+requires a successful read, a nonzero denominator or a guard to hold.
+
+The concrete `Ring` dictionary reads directly into Gaussian pairs.
+`Seeds` verifies constant and variable injection including both exponent
+layouts; `Algebra` proves `Reading.AlgebraSpec` using the extracted pair
+operations. No reference-map conversion or packing premise remains.
+`covered` checks partial atom coverage in the other value for every
+value and unshared guard argument. `collect` multiplies all inverted
+factors into the denominator obstruction. `inspect` adds both argument
+domains and the cross difference for each `UnlessEqual`. The singleton
+products are tested in both directions. A positive exponent hint cannot
+bypass actual division. `readerIdentity` remains a generic interface for
+other readers; `expand_sound` needs no caller-supplied algebra laws.
+
+`expand`, `together` and a bound `expansion` certificate grant
+`CedarProved` only on this verdict, even for identical handles. Closed
+sample agreement in their fallback gives numerical evidence, not this
+proof. The theorem also covers the rational identity branch of `simplify`
+and the exact rational ending of `rewrite_chain`. It proves the identity
+part of `factor`, `factorization` and `cancel`, not irreducibility,
+square-freeness or lowest terms. Independent rewrite steps, radical
+reductions and Euler identities are not inputs to this theorem. This is
+not a change to `lean_certified` or to the separate proof exporter.
+
+The trusted boundary is decoding kernel objects, which the extracted
+code cannot inspect. The registry binds an operation's arguments or
+checks a certificate's tuple/equality against its two payload handles.
+`checkers/polynomial/reading.rs` copies canonical rational values to one
+table, assigns one index to each distinct opaque handle, lowers finite
+scalar sums/products to balanced binary trees, and represents a repeated
+identical handle by the same partial atom. It removes **only identical**
+common guard handles (restricting equal partial functions by the same
+predicate preserves equality) and passes remaining disequalities as
+pairs of trees. Unsupported guards, missing indices and size refusals
+cannot establish a proof. As with translation, the correspondence of
+these handles, scalar semantics and literal entries to their source is
+trusted, not any polynomial computation on them.
 
 ### Stage 2a as built: numbers-only matrices
 
@@ -950,12 +983,60 @@ not part of this theorem.
 
 The contracts are parameterized by polynomial evaluation and the returning
 operations in `AlgebraSpec` and `ShiftSpec`. Stage 3a proves the pair operations,
-cross products and comparison of zero sets. The reference-map dictionary
-and coefficient extraction for radicals remain trusted.
+cross products and comparison of zero sets. The exact identity path uses
+the verified pair dictionary above. Other
+clients of the reference-map dictionary and coefficient extraction for
+radicals remain separate.
 The kernel adapter is still trusted to lower handles, bind literal and atom
 indices, and pass the right guards and domain checks. Stage 4a's Euler
 adapter shares the fraction operations but not the tree-level proof. This
 stage changes neither evidence levels nor the meaning of `lean_certified`.
+
+### Stage 4a as built: Euler identities
+
+`core/euler.rs` is the executable part. `Cedar.Verified.Checking.Euler`
+proves two contracts for its extraction:
+
+- `euler_read_spec`: a successful `form` returns a numerator, denominator,
+  obstruction product and unit. Under the coordinate substitution, the
+  source denotes `z` exactly when the obstruction is nonzero and the
+  quotient equals `z`. On that domain the denominator cannot vanish. The
+  unit is nonzero everywhere.
+- `euler_identity_sound`: a successful `proves` returning `true` implies
+  the two guarded sides have identical partial values for **every** finite
+  complex assignment. This includes singular points, not just values at
+  which both sides are already defined. The only input validity conditions
+  are canonical Gaussian numbers in the trees and lattice proposal.
+
+Block `j` holds `x`, `exp(x/D)` and `exp(I*x/D)` at indices `3j`, `3j+1`
+and `3j+2`; block zero takes `x=1` for affine constants. `linear_ok`
+propagates a Gaussian scale through sums and nested literal multiples.
+Each signed frequency is checked as an integer after scaling; the lattice
+proposal does not have to be minimal or even right. A zero proposal or
+fractional mode cannot succeed. The two monomials represent the positive
+and negative modes, and never vanish under this substitution. `wave_ok`
+proves the actual `exp`, `sin`, `cos`, `tan`, `sinh`, `cosh` and `tanh`
+formulas, with explicit cosine and hyperbolic cosine pole conditions.
+
+The fraction rules retain inverted bases, even through a zero power.
+`inspect` includes both sides of each unshared disequality and their cross
+difference. Instead of stripping coordinate factors in the adapter, the
+core multiplies both obstruction products by the same product of wave
+units. `Identity.identity_sound` compares these products; the common
+factor is nonzero at every specialization and drops out of the resulting
+domain equivalence. Resource bounds or a missing divisibility witness can
+still decline a true identity.
+
+`checkers/polynomial/euler.rs` maps handles or a recorded call to the typed
+trees. It is trusted for finite scalar symbol facts and consistent indices,
+function tags, literals (including `I`), signed integer exponents, scalar
+regrouping and matching common guards. It proposes `D` using path products
+and least common multiples. It neither rewrites waves nor proves any
+nonvanishing assertion. The exact Euler branches of `simplify`, the
+`rewrite_chain` ending and `check_step` use the extracted verdict. The
+last proves the stronger unconditional identity, hence also the step under
+its recorded conditions. Sampling and the independent proof exporter are
+not part of these theorems.
 
 ### Stage 4b as built: algebra certificates
 

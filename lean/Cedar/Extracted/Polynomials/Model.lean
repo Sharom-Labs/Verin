@@ -1821,6 +1821,30 @@ def multivariate.integer.core.MultivariateIntegerPolynomial.multiply_schoolbook
       multivariate.integer.MultivariateIntegerPolynomial (core.convert.FromSame
       error.PolynomialError) residual
 
+/-- [cedar_polynomials::multivariate::monomial::{cedar_polynomials::multivariate::monomial::Monomial}::one]:
+    Source: 'crates/polynomials/src/multivariate/monomial.rs', lines 88:4-90:5
+    Visibility: public -/
+def multivariate.monomial.Monomial.one
+  (variable_count : Std.Usize) : Result multivariate.monomial.Monomial := do
+  multivariate.monomial.Monomial.zeros variable_count
+
+/-- [cedar_polynomials::multivariate::monomial::{cedar_polynomials::multivariate::monomial::Monomial}::variable]:
+    Source: 'crates/polynomials/src/multivariate/monomial.rs', lines 108:4-115:5
+    Visibility: public -/
+def multivariate.monomial.Monomial.variable
+  (variable_count : Std.Usize) (index : Std.Usize) :
+  Result (Option multivariate.monomial.Monomial)
+  := do
+  if index >= variable_count
+  then ok none
+  else
+    let monomial ← multivariate.monomial.Monomial.zeros variable_count
+    let (s, exponents_mut_back) ←
+      multivariate.monomial.Monomial.exponents_mut monomial
+    let s1 ← Slice.update s index 1#u32
+    let monomial1 := exponents_mut_back s1
+    ok (some monomial1)
+
 /-- [cedar_polynomials::multivariate::rational::MultivariateRationalPolynomial]
     Source: 'crates/polynomials/src/multivariate/rational.rs', lines 23:0-27:1
     Visibility: public -/
@@ -2341,7 +2365,7 @@ def multivariate.rational.core.first_division
     run 0#usize
 
 /-- [cedar_polynomials::multivariate::rational::{cedar_polynomials::multivariate::rational::MultivariateRationalPolynomial}::is_zero]:
-    Source: 'crates/polynomials/src/multivariate/rational.rs', lines 103:4-105:5
+    Source: 'crates/polynomials/src/multivariate/rational.rs', lines 73:4-75:5
     Visibility: public -/
 def multivariate.rational.MultivariateRationalPolynomial.is_zero
   (self : multivariate.rational.MultivariateRationalPolynomial) :
@@ -2856,6 +2880,104 @@ def multivariate.rational.core.MultivariateRationalPolynomial.term_count
   Result Std.Usize
   := do
   ok (alloc.vec.Vec.len self.terms)
+
+/-- [cedar_polynomials::multivariate::rational::core::{cedar_polynomials::multivariate::rational::MultivariateRationalPolynomial}::constant]:
+    Source: 'crates/polynomials/src/multivariate/rational/core.rs', lines 292:4-306:5
+    Visibility: public -/
+def multivariate.rational.core.MultivariateRationalPolynomial.constant
+  (variable_count : Std.Usize) (order : multivariate.monomial.MonomialOrder)
+  (value : cedar_arithmetic.rational.Rational) :
+  Result multivariate.rational.MultivariateRationalPolynomial
+  := do
+  let b ← cedar_arithmetic.rational.Rational.is_zero value
+  if b
+  then
+    ok
+      {
+        variable_count,
+        order,
+        terms :=
+          (alloc.vec.Vec.new
+            (multivariate.monomial.Monomial
+            ×
+            cedar_arithmetic.rational.Rational))
+      }
+  else
+    let m ← multivariate.monomial.Monomial.one variable_count
+    let terms ←
+      alloc.vec.Vec.push (alloc.vec.Vec.new (multivariate.monomial.Monomial ×
+        cedar_arithmetic.rational.Rational)) (m, value)
+    ok { variable_count, order, terms }
+
+/-- [cedar_polynomials::multivariate::rational::core::{cedar_polynomials::multivariate::rational::MultivariateRationalPolynomial}::variable]:
+    Source: 'crates/polynomials/src/multivariate/rational/core.rs', lines 310:4-325:5
+    Visibility: public -/
+def multivariate.rational.core.MultivariateRationalPolynomial.variable
+  (variable_count : Std.Usize) (order : multivariate.monomial.MonomialOrder)
+  (index : Std.Usize) :
+  Result (Option multivariate.rational.MultivariateRationalPolynomial)
+  := do
+  let o ← multivariate.monomial.Monomial.variable variable_count index
+  match o with
+  | none => ok none
+  | some monomial =>
+    let r ← cedar_arithmetic.rational.Rational.ONE
+    let terms ←
+      alloc.vec.Vec.push (alloc.vec.Vec.new (multivariate.monomial.Monomial ×
+        cedar_arithmetic.rational.Rational)) (monomial, r)
+    ok (some { variable_count, order, terms })
+
+/-- [cedar_polynomials::multivariate::rational::core::{cedar_polynomials::multivariate::rational::MultivariateRationalPolynomial}::witness_exponent]: loop body 0:
+    Source: 'crates/polynomials/src/multivariate/rational/core.rs', lines 332:8-338:9
+    Visibility: public -/
+@[rust_loop_body]
+def
+  multivariate.rational.core.MultivariateRationalPolynomial.witness_exponent_loop.body
+  (self : multivariate.rational.MultivariateRationalPolynomial)
+  (bound : Std.U64) (i : Std.Usize) :
+  Result (ControlFlow (Std.U64 × Std.Usize) Std.U64)
+  := do
+  let i1 := alloc.vec.Vec.len self.terms
+  if i < i1
+  then
+    let (m, _) ←
+      alloc.vec.Vec.index (core.slice.index.SliceIndexUsizeSlice
+        (multivariate.monomial.Monomial × cedar_arithmetic.rational.Rational))
+        self.terms i
+    let d ← multivariate.monomial.Monomial.total_degree m
+    let bound1 ← if d > bound
+                   then ok d
+                   else ok bound
+    let i2 ← i + 1#usize
+    ok (cont (bound1, i2))
+  else ok (done bound)
+
+/-- [cedar_polynomials::multivariate::rational::core::{cedar_polynomials::multivariate::rational::MultivariateRationalPolynomial}::witness_exponent]: loop 0:
+    Source: 'crates/polynomials/src/multivariate/rational/core.rs', lines 332:8-338:9
+    Visibility: public -/
+@[rust_loop]
+def
+  multivariate.rational.core.MultivariateRationalPolynomial.witness_exponent_loop
+  (self : multivariate.rational.MultivariateRationalPolynomial)
+  (bound : Std.U64) (i : Std.Usize) :
+  Result Std.U64
+  := do
+  loop
+    (fun (bound1, i1) =>
+      multivariate.rational.core.MultivariateRationalPolynomial.witness_exponent_loop.body
+      self bound1 i1)
+    (bound, i)
+
+/-- [cedar_polynomials::multivariate::rational::core::{cedar_polynomials::multivariate::rational::MultivariateRationalPolynomial}::witness_exponent]:
+    Source: 'crates/polynomials/src/multivariate/rational/core.rs', lines 329:4-340:5
+    Visibility: public -/
+@[reducible]
+def multivariate.rational.core.MultivariateRationalPolynomial.witness_exponent
+  (self : multivariate.rational.MultivariateRationalPolynomial) :
+  Result Std.U64
+  := do
+  multivariate.rational.core.MultivariateRationalPolynomial.witness_exponent_loop
+    self 1#u64 0#usize
 
 /-- [cedar_polynomials::univariate::integer::arithmetic::PRODUCTS_PER_CHECK]
     Source: 'crates/polynomials/src/univariate/integer/arithmetic.rs', lines 10:0-10:39 -/

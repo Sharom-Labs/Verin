@@ -19,8 +19,9 @@ def link(text):
         # Rust's derived Debug implementations do not participate in the
         # checker and would otherwise pull in the opaque formatter API.
         if (name.startswith(("cedar_arithmetic.", "cedar_execution.", "cedar_polynomials."))
-                or name == "core.time.Duration" or ".Insts.CoreFmtDebug" in name):
+                or name in ("core.time.Duration", "core.slice.raw.from_ref") or ".Insts.CoreFmtDebug" in name):
             continue
+        block = block.replace("core.slice.raw.from_ref", "cedar_polynomials.core.slice.raw.from_ref")
         block = block.replace("cedar_execution.", "cedar_arithmetic.cedar_execution.")
         block = block.replace("cedar_arithmetic.rational.Rational.numerator", "cedar_arithmetic.rational.Rational.impl.numerator")
         block = block.replace("cedar_arithmetic.rational.Rational.denominator", "cedar_arithmetic.rational.Rational.impl.denominator")
@@ -35,7 +36,9 @@ def link(text):
 if __name__ == "__main__":
     extract("extract-checking", (
         "--start-from=crate::core::gaussian", "--start-from=crate::core::closed",
-        "--start-from=crate::core::matrix", "--start-from=crate::core::identity",
+        "--start-from=crate::core::matrix",
+        "--start-from=crate::core::identity",
+        "--start-from=crate::core::claim", "--start-from=crate::core::euler",
         "--start-from=crate::core::reading", "--start-from=crate::core::radical",
         "--start-from=crate::core::algebra", "--start-from=crate::core::lifted",
         "--start-from=crate::core::sylvester", "--start-from=crate::core::bareiss",

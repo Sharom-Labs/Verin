@@ -1,15 +1,15 @@
 //! Exact identities on exponential coordinates. No construction or rewrite
 //! rule is called: in a recorded step the input call is not even canonical.
 
-use cedar_arithmetic::{Integer, Rational};
+use cedar_arithmetic::{ArithmeticError, Rational};
 use cedar_kernel::{
-    BuiltinFunction as B, Ctx, Error, Expr, FactBits, FunctionId, IdMap, NodeView, StandardDomain,
+    BuiltinFunction as B, Ctx, Error, Expr, FactBits, FunctionId, NodeView, StandardDomain,
 };
 
 use super::super::gaussian::Gaussian;
-use super::arithmetic::Polynomial;
-use super::reading::{self, Reading};
+use super::reading;
 use super::{not_equal, split};
+use crate::core::euler::{self, Linear, Side, Term, Wave};
 
 // Limits on this optional fast check: leave larger expressions to the
 // existing fallback. The polynomial reader has its own term limits.
@@ -39,39 +39,12 @@ impl<'input> Input<'input> {
     }
 }
 
-#[derive(Clone, Copy)]
-enum Wave {
-    Exp,
-    Sin,
-    Cos,
-    Tan,
-    Sinh,
-    Cosh,
-    Tanh,
-}
-
 struct Coordinates {
     symbols: Vec<Expr>,
-    forms: IdMap<Expr, Linear>,
     denominator: i64,
     remaining: usize,
+    waves: bool,
     hyperbolic: [Option<FunctionId>; 3],
-}
-
-/// A Gaussian-rational affine form. Terms can repeat; the signed lattice
-/// coordinates add them exactly. The constant gets its own formal unit.
-struct Linear {
-    constant: Gaussian,
-    terms: Vec<(Expr, Gaussian)>,
-}
-
-impl Linear {
-    fn scalar(constant: Gaussian) -> Self {
-        Self {
-            constant,
-            terms: Vec::new(),
-        }
-    }
 }
 
 fn finite_symbol(ctx: &Ctx<'_>, e: Expr) -> Result<bool, Error> {
@@ -79,10 +52,6 @@ fn finite_symbol(ctx: &Ctx<'_>, e: Expr) -> Result<bool, Error> {
     Ok(facts.domain.shape.is_none()
         && !facts.bits.contains(FactBits::HAS_SLOT_VALUE)
         && facts.domain.standard.contains(StandardDomain::COMPLEXES))
-}
-
-fn rational(value: &Integer) -> Gaussian {
-    Gaussian::real(Rational::from_integer(value.clone()))
 }
 
 fn gcd(mut a: i64, mut b: i64) -> i64 {
@@ -96,7 +65,7 @@ impl Coordinates {
     fn new(ctx: &Ctx<'_>) -> Self {
         Self {
             symbols: Vec::new(),
-            forms: IdMap::default(),
+            waves: false,
             denominator: 1,
             remaining: MAX_NODES,
             hyperbolic: ["sinh", "cosh", "tanh"].map(|name| ctx.registry().function(name)),
@@ -124,419 +93,245 @@ impl Coordinates {
     }
 
     fn visit(&mut self, depth: usize) -> bool {
-        if depth == MAX_DEPTH || self.remaining == 0 {
+        if depth >= MAX_DEPTH || self.remaining == 0 {
             return false;
         }
         self.remaining -= 1;
         true
     }
 
-    fn symbol(&mut self, ctx: &Ctx<'_>, input: Input<'_>) -> Result<Option<Expr>, Error> {
+    fn symbol(&mut self, ctx: &Ctx<'_>, input: Input<'_>) -> Result<Option<usize>, Error> {
         let Input::Expr(e) = input else {
             return Ok(None);
         };
         if !finite_symbol(ctx, e)? {
             return Ok(None);
         }
-        if !self.symbols.contains(&e) {
-            self.symbols.push(e);
+        if let Some(i) = self.symbols.iter().position(|x| *x == e) {
+            return Ok(Some(i + 1));
         }
-        Ok(Some(e))
+        self.symbols.push(e);
+        Ok(Some(self.symbols.len()))
+    }
+
+    fn literal(ctx: &Ctx<'_>, input: Input<'_>) -> Result<Option<Gaussian>, Error> {
+        Ok(match input.view(ctx)? {
+            NodeView::Integer(n) => Some(Gaussian::real(Rational::from_integer(n.clone()))),
+            NodeView::Rational(q) => Some(Gaussian::real(q.clone())),
+            NodeView::Call {
+                function,
+                arguments,
+            } if function == B::Power.id() && reading::is_imaginary_unit(ctx, arguments)? => {
+                Some(Gaussian::UNIT)
+            }
+            _ => None,
+        })
+    }
+
+    // Products accumulate denominators along a path, sums take their lcm.
+    // This is only a proposal: the extracted reader rejects fractional modes.
+    fn propose(&mut self, x: &Linear, path: i64) -> bool {
+        match x {
+            Linear::Basis(_) => {
+                self.denominator = self.denominator / gcd(self.denominator, path) * path;
+                self.denominator <= MAX_FREQUENCY
+            }
+            Linear::Sum(a, b) => self.propose(a, path) && self.propose(b, path),
+            Linear::Scale(q, a) => {
+                // Literals are rational or I (both denominators one for I).
+                let Some(d) = q
+                    .real
+                    .denominator()
+                    .to_i64()
+                    .filter(|d| *d > 0 && *d <= MAX_FREQUENCY)
+                else {
+                    return false;
+                };
+                path * d <= MAX_FREQUENCY && self.propose(a, path * d)
+            }
+        }
     }
 
     fn linear(&mut self, ctx: &Ctx<'_>, e: Expr, depth: usize) -> Result<Option<Linear>, Error> {
         if !self.visit(depth) {
             return Ok(None);
         }
-        Ok(Some(match ctx.view(e)? {
-            NodeView::Integer(n) => Linear::scalar(rational(n)),
-            NodeView::Rational(q) => Linear::scalar(Gaussian::real(q.clone())),
-            NodeView::Symbol(_) => {
-                if self.symbol(ctx, Input::Expr(e))?.is_none() {
-                    return Ok(None);
-                }
-                Linear {
-                    constant: Gaussian::ZERO,
-                    terms: vec![(e, Gaussian::ONE)],
-                }
-            }
-            NodeView::Call {
-                function,
-                arguments,
-            } if function == B::Power.id() && reading::is_imaginary_unit(ctx, arguments)? => {
-                Linear::scalar(Gaussian::UNIT)
-            }
+        if let Some(q) = Self::literal(ctx, Input::Expr(e))? {
+            return Ok(Some(Linear::Scale(q, Box::new(Linear::Basis(0)))));
+        }
+        match ctx.view(e)? {
+            NodeView::Symbol(_) => Ok(self.symbol(ctx, Input::Expr(e))?.map(Linear::Basis)),
             NodeView::Call {
                 function,
                 arguments,
             } if function == B::Add.id() => {
-                let mut sum = Linear::scalar(Gaussian::ZERO);
-                for &arg in arguments {
-                    let Some(part) = self.linear(ctx, arg, depth + 1)? else {
+                if depth + arguments.len() > MAX_DEPTH {
+                    return Ok(None);
+                }
+                let mut sum = None;
+                for &term in arguments {
+                    let Some(x) = self.linear(ctx, term, depth + arguments.len())? else {
                         return Ok(None);
                     };
-                    sum.constant = sum.constant.add(&part.constant, ctx.run())?;
-                    sum.terms.extend(part.terms);
+                    sum = Some(match sum {
+                        None => x,
+                        Some(y) => Linear::Sum(Box::new(y), Box::new(x)),
+                    });
                 }
-                sum
+                Ok(sum)
             }
             NodeView::Call {
                 function,
                 arguments,
             } if function == B::Multiply.id() => {
-                let mut scalar = Gaussian::ONE;
-                let mut form = Linear::scalar(Gaussian::ONE);
-                for &arg in arguments {
-                    let Some(part) = self.linear(ctx, arg, depth + 1)? else {
-                        return Ok(None);
-                    };
-                    if part.terms.is_empty() {
-                        scalar = scalar.multiply(&part.constant, ctx.run())?;
-                    } else if form.terms.is_empty() {
-                        form = part;
+                if depth + arguments.len() > MAX_DEPTH {
+                    return Ok(None);
+                }
+                let mut base = None;
+                let mut factors = Vec::new();
+                for &term in arguments {
+                    if let Some(q) = Self::literal(ctx, Input::Expr(term))? {
+                        factors.push(q);
+                    } else if base.is_none() {
+                        let Some(x) = self.linear(ctx, term, depth + arguments.len())? else {
+                            return Ok(None);
+                        };
+                        base = Some(x);
                     } else {
                         return Ok(None);
                     }
                 }
-                form.constant = form.constant.multiply(&scalar, ctx.run())?;
-                for (_, coefficient) in &mut form.terms {
-                    *coefficient = coefficient.multiply(&scalar, ctx.run())?;
+                let mut x = base.unwrap_or(Linear::Basis(0));
+                for q in factors {
+                    x = Linear::Scale(q, Box::new(x));
                 }
-                form
+                Ok(Some(x))
             }
-            _ => return Ok(None),
-        }))
+            _ => Ok(None),
+        }
     }
 
-    fn collect(&mut self, ctx: &Ctx<'_>, input: Input<'_>, depth: usize) -> Result<bool, Error> {
+    fn lower(
+        &mut self,
+        ctx: &Ctx<'_>,
+        input: Input<'_>,
+        depth: usize,
+    ) -> Result<Option<Term>, Error> {
         if !self.visit(depth) {
-            return Ok(false);
+            return Ok(None);
+        }
+        if let Some(q) = Self::literal(ctx, input)? {
+            return Ok(Some(Term::Constant(q)));
         }
         match input.view(ctx)? {
-            NodeView::Integer(_) | NodeView::Rational(_) => Ok(true),
-            NodeView::Symbol(_) => Ok(self.symbol(ctx, input)?.is_some()),
-            NodeView::Call {
-                function,
-                arguments,
-            } if reading::is_arithmetic(function) => {
-                let children = if function == B::Power.id() {
-                    if reading::integer_exponent(ctx, arguments)?.is_none() {
-                        return reading::is_imaginary_unit(ctx, arguments);
-                    }
-                    &arguments[..1]
-                } else {
-                    arguments
-                };
-                for &e in children {
-                    if !self.collect(ctx, Input::Expr(e), depth + 1)? {
-                        return Ok(false);
-                    }
-                }
-                Ok(true)
-            }
-            NodeView::Call {
-                function,
-                arguments: &[e],
-            } if self.wave(function).is_some() => {
-                if self.forms.contains_key(&e) {
-                    return Ok(true);
-                }
-                let Some(form) = self.linear(ctx, e, depth + 1)? else {
-                    return Ok(false);
-                };
-                for coefficient in
-                    std::iter::once(&form.constant).chain(form.terms.iter().map(|(_, c)| c))
-                {
-                    for part in [&coefficient.real, &coefficient.imaginary] {
-                        let Some(d) = part.denominator().to_i64().filter(|&d| d <= MAX_FREQUENCY)
-                        else {
-                            return Ok(false);
-                        };
-                        self.denominator = self.denominator / gcd(self.denominator, d) * d;
-                        if self.denominator > MAX_FREQUENCY {
-                            return Ok(false);
-                        }
-                    }
-                }
-                self.forms.insert(e, form);
-                Ok(true)
-            }
-            _ => Ok(false),
-        }
-    }
-
-    fn width(&self) -> usize {
-        3 * self.symbols.len() + 2
-    }
-
-    fn whole(&self, numerator: Polynomial) -> Reading {
-        Reading {
-            numerator,
-            denominator: Polynomial::constant(self.width(), Gaussian::ONE),
-            nonzero: Vec::new(),
-        }
-    }
-
-    fn constant(&self, value: Gaussian) -> Reading {
-        self.whole(Polynomial::constant(self.width(), value))
-    }
-
-    fn frequency(&self, q: &Rational) -> Option<i64> {
-        let n = q.numerator().to_i64()?;
-        let d = q.denominator().to_i64()?;
-        n.checked_mul(self.denominator / d)
-    }
-
-    /// exp(L) is P/Q with P,Q monomials in exp(z/d) and exp(i z/d).
-    fn exponential(&self, form: &Linear, circular: bool) -> Option<(Polynomial, Polynomial)> {
-        let mut signed = vec![0i64; self.width()];
-        let from = self.symbols.len();
-        for (e, coefficient) in &form.terms {
-            let i = from + 2 * self.symbols.iter().position(|s| s == e)?;
-            self.accumulate(&mut signed[i..i + 2], coefficient, circular)?;
-        }
-        self.accumulate(&mut signed[self.width() - 2..], &form.constant, circular)?;
-        if signed
-            .iter()
-            .any(|n| n.unsigned_abs() > MAX_FREQUENCY as u64)
-        {
-            return None;
-        }
-        Some((
-            Polynomial::monomial(signed.iter().map(|&e| e.max(0) as u32).collect()),
-            Polynomial::monomial(signed.iter().map(|&e| (-e).max(0) as u32).collect()),
-        ))
-    }
-
-    fn accumulate(&self, pair: &mut [i64], coefficient: &Gaussian, circular: bool) -> Option<()> {
-        let a = self.frequency(&coefficient.real)?;
-        let b = self.frequency(&coefficient.imaginary)?;
-        let (a, b) = if circular {
-            (b.checked_neg()?, a)
-        } else {
-            (a, b)
-        };
-        pair[0] = pair[0].checked_add(a)?;
-        pair[1] = pair[1].checked_add(b)?;
-        Some(())
-    }
-
-    fn read_wave(&self, ctx: &Ctx<'_>, wave: Wave, arg: Expr) -> Result<Option<Reading>, Error> {
-        let circular = matches!(wave, Wave::Sin | Wave::Cos | Wave::Tan);
-        let Some((p, q)) = self
-            .forms
-            .get(&arg)
-            .and_then(|form| self.exponential(form, circular))
-        else {
-            return Ok(None);
-        };
-        let fraction = |numerator, denominator| {
-            Some(Reading {
-                numerator,
-                denominator,
-                nonzero: Vec::new(),
-            })
-        };
-        if matches!(wave, Wave::Exp) {
-            return Ok(fraction(p, q));
-        }
-        let (Some(p2), Some(q2)) = (p.multiply(&p, ctx)?, q.multiply(&q, ctx)?) else {
-            return Ok(None);
-        };
-        let numerator = if matches!(wave, Wave::Cos | Wave::Cosh) {
-            p2.add(&q2, ctx)?
-        } else {
-            p2.add(&q2.negate(), ctx)?
-        };
-        let tangent = matches!(wave, Wave::Tan | Wave::Tanh);
-        let (denominator, factor) = if tangent {
-            (
-                p2.add(&q2, ctx)?,
-                if circular {
-                    Gaussian::UNIT
-                } else {
-                    Gaussian::ONE
-                },
-            )
-        } else {
-            let Some(pq) = p.multiply(&q, ctx)? else {
-                return Ok(None);
-            };
-            let two = Rational::from_integer(Integer::from_i64(2));
-            (
-                pq,
-                if matches!(wave, Wave::Sin) {
-                    Gaussian {
-                        real: Rational::ZERO,
-                        imaginary: two,
-                    }
-                } else {
-                    Gaussian::real(two)
-                },
-            )
-        };
-        Ok(fraction(numerator, denominator.scale(&factor, ctx)?))
-    }
-
-    fn read(&self, ctx: &Ctx<'_>, input: Input<'_>) -> Result<Option<Reading>, Error> {
-        Ok(match input.view(ctx)? {
-            NodeView::Integer(n) => Some(self.constant(rational(n))),
-            NodeView::Rational(q) => Some(self.constant(Gaussian::real(q.clone()))),
-            NodeView::Symbol(_) => {
-                let Input::Expr(e) = input else {
-                    return Ok(None);
-                };
-                self.symbols
-                    .iter()
-                    .position(|&s| s == e)
-                    .map(|i| self.whole(Polynomial::atom(self.width(), i)))
-            }
+            NodeView::Symbol(_) => Ok(self.symbol(ctx, input)?.map(Term::Symbol)),
             NodeView::Call {
                 function,
                 arguments,
             } if function == B::Power.id() => {
-                if let Some(power) = reading::integer_exponent(ctx, arguments)? {
-                    let Some(base) = self.read(ctx, Input::Expr(arguments[0]))? else {
-                        return Ok(None);
-                    };
-                    reading::power_reading(ctx, base, power)?
-                } else if reading::is_imaginary_unit(ctx, arguments)? {
-                    Some(self.constant(Gaussian::UNIT))
-                } else {
-                    None
-                }
+                let Some(k) = reading::integer_exponent(ctx, arguments)? else {
+                    return Ok(None);
+                };
+                Ok(self
+                    .lower(ctx, Input::Expr(arguments[0]), depth + 1)?
+                    .map(|x| Term::Power(Box::new(x), k)))
             }
             NodeView::Call {
                 function,
                 arguments,
             } if function == B::Add.id() || function == B::Multiply.id() => {
-                let adding = function == B::Add.id();
-                let mut value = self.constant(if adding {
-                    Gaussian::ZERO
-                } else {
-                    Gaussian::ONE
-                });
-                for &e in arguments {
-                    let Some(part) = self.read(ctx, Input::Expr(e))? else {
-                        return Ok(None);
-                    };
-                    let next = if adding {
-                        reading::add(ctx, value, part)?
-                    } else {
-                        reading::multiply(ctx, value, part)?
-                    };
-                    let Some(next) = next else {
-                        return Ok(None);
-                    };
-                    value = next;
+                if depth + arguments.len() > MAX_DEPTH {
+                    return Ok(None);
                 }
-                Some(value)
+                let mut out = None;
+                for &arg in arguments {
+                    let Some(x) = self.lower(ctx, Input::Expr(arg), depth + arguments.len())?
+                    else {
+                        return Ok(None);
+                    };
+                    out = Some(match out {
+                        None => x,
+                        Some(y) if function == B::Add.id() => Term::Add(Box::new(y), Box::new(x)),
+                        Some(y) => Term::Multiply(Box::new(y), Box::new(x)),
+                    });
+                }
+                Ok(out)
             }
             NodeView::Call {
                 function,
-                arguments: &[e],
-            } => match self.wave(function) {
-                Some(wave) => self.read_wave(ctx, wave, e)?,
-                None => None,
-            },
-            _ => None,
-        })
+                arguments: &[arg],
+            } => {
+                let Some(w) = self.wave(function) else {
+                    return Ok(None);
+                };
+                let Some(x) = self.linear(ctx, arg, depth + 1)? else {
+                    return Ok(None);
+                };
+                self.waves = true;
+                Ok(self.propose(&x, 1).then_some(Term::Wave(w, x)))
+            }
+            _ => Ok(None),
+        }
     }
 
-    fn obstructions(
-        &self,
+    fn side(
+        &mut self,
         ctx: &Ctx<'_>,
-        mut value: Reading,
-        guards: &[(Expr, Expr)],
-    ) -> Result<Option<Vec<Polynomial>>, Error> {
-        value.nonzero.push(value.denominator);
-        for &(a, b) in guards {
-            let (Some(a), Some(mut b)) = (
-                self.read(ctx, Input::Expr(a))?,
-                self.read(ctx, Input::Expr(b))?,
+        input: Input<'_>,
+        own: &[Expr],
+        other: &[Expr],
+    ) -> Result<Option<Side>, Error> {
+        let Some(e) = self.lower(ctx, input, 0)? else {
+            return Ok(None);
+        };
+        if own.len() > MAX_DEPTH {
+            return Ok(None);
+        }
+        let mut s = Side::Value(e);
+        for &g in own {
+            if other.contains(&g) {
+                continue;
+            }
+            let Some((a, b)) = not_equal(ctx, g)? else {
+                return Ok(None);
+            };
+            let (Some(l), Some(r)) = (
+                self.lower(ctx, Input::Expr(a), 0)?,
+                self.lower(ctx, Input::Expr(b), 0)?,
             ) else {
                 return Ok(None);
             };
-            b.numerator = b.numerator.negate();
-            let Some(difference) = reading::add(ctx, a, b)? else {
-                return Ok(None);
-            };
-            value.nonzero.extend(difference.nonzero);
-            value.nonzero.push(difference.denominator);
-            value.nonzero.push(difference.numerator);
+            s = Side::UnlessEqual(Box::new(s), l, r);
         }
-        let mut out = Vec::new();
-        for factor in value.nonzero {
-            if factor.is_zero() {
-                return Ok(None);
-            }
-            let factor = factor.remove_units(self.symbols.len());
-            if !factor.is_constant() && !out.contains(&factor) {
-                out.push(factor);
-            }
-        }
-        Ok(Some(out))
+        Ok(Some(s))
     }
 }
 
-/// Check both the rational identity and equality of domains on the torus.
 fn exact(
     ctx: &Ctx<'_>,
     left: Input<'_>,
     right: Input<'_>,
-    left_guards: &[Expr],
-    right_guards: &[Expr],
+    lg: &[Expr],
+    rg: &[Expr],
 ) -> Result<bool, Error> {
-    let mut coordinates = Coordinates::new(ctx);
-    if !coordinates.collect(ctx, left, 0)?
-        || !coordinates.collect(ctx, right, 0)?
-        || coordinates.forms.is_empty()
-    {
+    let mut c = Coordinates::new(ctx);
+    let (Some(l), Some(r)) = (c.side(ctx, left, lg, rg)?, c.side(ctx, right, rg, lg)?) else {
+        return Ok(false);
+    };
+    if !c.waves {
         return Ok(false);
     }
-    let mut read_guards =
-        |own: &[Expr], other: &[Expr]| -> Result<Option<Vec<(Expr, Expr)>>, Error> {
-            let mut read = Vec::new();
-            for &guard in own {
-                if other.contains(&guard) {
-                    continue;
-                }
-                let Some((a, b)) = not_equal(ctx, guard)? else {
-                    return Ok(None);
-                };
-                if !coordinates.collect(ctx, Input::Expr(a), 0)?
-                    || !coordinates.collect(ctx, Input::Expr(b), 0)?
-                {
-                    return Ok(None);
-                }
-                read.push((a, b));
-            }
-            Ok(Some(read))
-        };
-    let (Some(lg), Some(rg)) = (
-        read_guards(left_guards, right_guards)?,
-        read_guards(right_guards, left_guards)?,
-    ) else {
-        return Ok(false);
-    };
-    let (Some(l), Some(r)) = (coordinates.read(ctx, left)?, coordinates.read(ctx, right)?) else {
-        return Ok(false);
-    };
-    if !super::identity::crosses(ctx, coordinates.width(), &l, &r)? {
-        return Ok(false);
+    match euler::proves(
+        3 * (c.symbols.len() + 1),
+        &Gaussian::from_i64(c.denominator),
+        &l,
+        &r,
+        ctx.run(),
+    ) {
+        Ok(answer) => Ok(answer),
+        Err(ArithmeticError::Interrupted(i)) => Err(i.into()),
+        Err(_) => Ok(false),
     }
-    let (Some(l), Some(r)) = (
-        coordinates.obstructions(ctx, l, &lg)?,
-        coordinates.obstructions(ctx, r, &rg)?,
-    ) else {
-        return Ok(false);
-    };
-    let (mut left, mut right) = (Vec::new(), Vec::new());
-    Ok(
-        super::identity::restrictions(ctx, coordinates.width(), &l, &mut left)?
-            && super::identity::restrictions(ctx, coordinates.width(), &r, &mut right)?
-            && super::identity::domains(ctx, &left, &right)?,
-    )
 }
 
 pub(in crate::checkers) fn identity(ctx: &Ctx<'_>, left: Expr, right: Expr) -> Result<bool, Error> {

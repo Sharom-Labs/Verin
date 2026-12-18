@@ -242,3 +242,21 @@ fn nonlinear_exponents_keep_sampling_evidence() {
 fn logarithms_keep_sampling_evidence() {
     assert_exponents_out_of_scope("log(x)");
 }
+
+#[test]
+fn nested_scales_and_a_constant_share_the_exponential_lattice() {
+    with_ctx(|ctx| {
+        // The outer half also scales the inner x/2. The other argument
+        // has no fourths from which to infer that lattice denominator.
+        let arg = parse(ctx, "(x/2 + 1)/2", false)?;
+        let wave = unary(ctx, "exp", arg)?;
+        let expected = parse(ctx, "exp(x/2 + 1)", false)?;
+        assert_eq!(
+            check_step(ctx, &product_step(vec![wave, wave], expected))?,
+            EvidenceLevel::CedarProved
+        );
+        let wrong = parse(ctx, "exp(x + 1)", false)?;
+        assert_not_exact(check_step(ctx, &product_step(vec![wave, wave], wrong)));
+        Ok(())
+    });
+}

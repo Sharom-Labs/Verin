@@ -57,36 +57,6 @@ impl MultivariateRationalPolynomial {
         }
     }
 
-    pub fn constant(
-        variable_count: usize,
-        order: MonomialOrder,
-        value: Rational,
-    ) -> MultivariateRationalPolynomial {
-        let mut terms = Vec::new();
-        if !value.is_zero() {
-            terms.push((Monomial::one(variable_count), value));
-        }
-        MultivariateRationalPolynomial {
-            variable_count,
-            order,
-            terms,
-        }
-    }
-
-    /// The variable `x_index`, or `None` when `index` is out of range.
-    pub fn variable(
-        variable_count: usize,
-        order: MonomialOrder,
-        index: usize,
-    ) -> Option<MultivariateRationalPolynomial> {
-        let monomial = Monomial::variable(variable_count, index)?;
-        Some(MultivariateRationalPolynomial {
-            variable_count,
-            order,
-            terms: vec![(monomial, Rational::ONE)],
-        })
-    }
-
     pub fn variable_count(&self) -> usize {
         self.variable_count
     }
