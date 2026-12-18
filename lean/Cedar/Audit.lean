@@ -258,6 +258,7 @@ import all Cedar.Verified.Poly.Dense
 import all Cedar.Verified.Poly.Derivative
 import all Cedar.Verified.Poly.Diagonal
 import all Cedar.Verified.Poly.Divide
+import all Cedar.Verified.Poly.DivisionTrace
 import all Cedar.Verified.Poly.Eliminate
 import all Cedar.Verified.Poly.Embed
 import all Cedar.Verified.Poly.Examples
