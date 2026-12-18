@@ -31,6 +31,15 @@ Approved 2026-12-16. Build good bones before going further.
   dimension checks at construction, SI base and common derived units,
   `quantity=` on `Symbol`, and `.convert_units` within SI.
 
+## Implementation status
+
+[The bones audit](bones-status.md) records what is built, what has only a
+partial implementation or binding, and what remains in size order. The core
+engines and common operation path exist; the public numeric stack, full
+conditions/assumptions, laziness/recording and the ring-valued API are not
+complete. Active units, series/simplify and C work is tracked separately in
+that audit.
+
 ## Designed, pending
 
 These keep their approved designs (in the symrs repository's docs) and wait

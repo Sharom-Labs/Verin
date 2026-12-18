@@ -267,5 +267,9 @@ Restarting a workspace (`Workspace::restart` needs exclusive access; a C
 computations stepped from C, settings beyond limits (precision, rounding,
 threads, recording, minimum evidence), resuming after a limit (`.resume`),
 reading an expression's structure (kind, function, arguments), symbol
-decorations, `.assume` scopes, recorded steps and certificates beyond passing
-them as values, saving and loading, and the cache status.
+decorations, structured recorded steps and certificates beyond passing
+them as values, workspace saving and loading, and the cache status.
+`verin_assume` already attaches a condition to one value; that is not a
+context-wide assumption scope. `verin_value_serialize` and
+`verin_value_deserialize` move individual values but do not save or load a
+workspace.
