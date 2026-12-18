@@ -118,16 +118,16 @@ theorem multiply_spec (x y : Gaussian) {n m : Nat} (hx : Bounded n x) (hy : Boun
     simp only [bind_ok,core.result.Result.Insts.CoreOpsTry.branch]
     apply spec_bind (qTimes hx.2 hy.2 run hr small)
     rintro _ ⟨b,rfl,hb,eb⟩
-    simp only [bind_ok,core.result.Result.Insts.CoreOpsTry.branch]
+    simp only [bind_ok]
     apply spec_bind (qMinus ha hb run hr (cap.down (by omega)))
     rintro _ ⟨r,rfl,hR,eR⟩
-    simp only [bind_ok,core.result.Result.Insts.CoreOpsTry.branch]
+    simp only [bind_ok]
     apply spec_bind (qTimes hx.1 hy.2 run hr small)
     rintro _ ⟨c,rfl,hc,ec⟩
-    simp only [bind_ok,core.result.Result.Insts.CoreOpsTry.branch]
+    simp only [bind_ok]
     apply spec_bind (qTimes hx.2 hy.1 run hr small)
     rintro _ ⟨d,rfl,hd,ed⟩
-    simp only [bind_ok,core.result.Result.Insts.CoreOpsTry.branch]
+    simp only [bind_ok]
     apply spec_bind (qPlus hc hd run hr (cap.down (by omega)))
     rintro _ ⟨i,rfl,hI,eI⟩
     simp only [bind_ok,spec_ok]
@@ -143,14 +143,14 @@ theorem reciprocal_spec (x : Gaussian) {n : Nat} (hx : Bounded n x) (nz : denote
   simp only [bind_ok,core.result.Result.Insts.CoreOpsTry.branch]
   apply spec_bind (qTimes hx.2 hx.2 run hr (cap.down (by omega)))
   rintro _ ⟨b,rfl,hb,eb⟩
-  simp only [bind_ok,core.result.Result.Insts.CoreOpsTry.branch]
+  simp only [bind_ok]
   apply spec_bind (qPlus ha hb run hr (cap.down (by omega)))
   rintro _ ⟨s,rfl,hs,es⟩
-  simp only [bind_ok,core.result.Result.Insts.CoreOpsTry.branch]
+  simp only [bind_ok]
   have nzs : ratValue s ≠ 0 := by rw [es,ea,eb]; exact norm_ne x nz
   apply spec_bind (qDiv hx.1 hs nzs run hr (cap.down (by omega)))
   rintro _ ⟨r,rfl,hR,eR⟩
-  simp only [bind_ok,core.result.Result.Insts.CoreOpsTry.branch]
+  simp only [bind_ok]
   apply spec_bind (rational_negate_spec _ hx.2.1)
   rintro t ⟨⟨ht,et⟩,lt⟩
   apply spec_bind (qDiv (show QB n t from ⟨ht, lt.trans hx.2.2⟩) hs nzs run hr (cap.down (by omega)))
