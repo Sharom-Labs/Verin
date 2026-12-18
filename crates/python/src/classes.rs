@@ -70,7 +70,18 @@ macro_rules! lazy_class {
                 let expression = slf.cast::<Expression>()?.get();
                 let handle = expression.handle;
                 crate::engine::run_expression(py, &expression.workspace, move |ctx| {
-                    ctx.force_tree(handle)
+                    let outcome = verin::run_intrinsic(
+                        ctx,
+                        "evaluate",
+                        &[verin::Value::Expr(handle)],
+                        Default::default(),
+                        |ctx| ctx.force_tree(handle).map(verin::Value::Expr),
+                    )?;
+                    match outcome {
+                        verin::CallOutcome::Value(verin::Value::Expr(e))
+                        | verin::CallOutcome::Incomplete(e) => Ok(e),
+                        _ => unreachable!("evaluation always returns an expression"),
+                    }
                 })
             }
         }

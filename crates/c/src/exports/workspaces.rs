@@ -100,7 +100,7 @@ pub unsafe extern "C" fn verin_context_error(ctx: *const Context) -> *const Erro
 }
 
 /// Cancels the call running on this context, if one is: it stops at its
-/// next check and returns `VERIN_LIMIT_REACHED` with kind
+/// next check and returns `VERIN_CANCELLED` with kind
 /// `VERIN_ERROR_CANCELLED`. Callable from any thread and from a signal
 /// handler. Returns whether a call was running.
 ///

@@ -156,7 +156,7 @@ fn cancelled_on_every_thread_count() {
         );
         let error = determinant_with_threshold(8, &entries, &run, 0).unwrap_err();
         assert!(
-            matches!(error.kind, ErrorKind::LimitReached { .. }),
+            matches!(error.kind, ErrorKind::Interrupted { .. }),
             "{threads} threads: {error}"
         );
     }
@@ -267,7 +267,7 @@ fn solve_inverse_and_rank_observe_cancellation() {
             rank_multimodular(&matrix, &run).unwrap_err(),
         ] {
             assert!(
-                matches!(error.kind, ErrorKind::LimitReached { .. }),
+                matches!(error.kind, ErrorKind::Interrupted { .. }),
                 "{threads} threads: {error}"
             );
         }

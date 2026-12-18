@@ -4,7 +4,7 @@ Each error also inherits the matching Python built-in, so ``except
 ValueError:`` keeps working. Leaf names have no "Error" suffix; branch names
 keep it. The engine raises these with structured data as attributes:
 ``Undefined.condition``, ``NameConflict.name``, ``UnknownName.name`` and
-``.suggestions``, ``InvalidArgument.parameter``, ``LimitReached.resume``.
+``.suggestions``, and ``InvalidArgument.parameter``.
 """
 
 
@@ -47,21 +47,7 @@ class RewriteNotFound(NotFound):
     pass
 
 
-class LimitReached(VerinError, RuntimeError):
-    """A resource ran out; the computation can resume from ``.resume``."""
-
-    resume = None
-
-
-class TimeLimitReached(LimitReached, TimeoutError):
-    pass
-
-
-class MemoryLimitReached(LimitReached, MemoryError):
-    pass
-
-
-class Cancelled(LimitReached, KeyboardInterrupt):
+class Cancelled(VerinError, KeyboardInterrupt):
     """The computation was cancelled, as by Ctrl-C; also a
     ``KeyboardInterrupt``, so ``except KeyboardInterrupt:`` catches it."""
 

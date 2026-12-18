@@ -59,7 +59,7 @@ typedef int32_t verin_status;
 #define VERIN_OK 0
 #define VERIN_MATHEMATICAL_ERROR 1 /* the answer provably doesn't exist */
 #define VERIN_NOT_FOUND 2          /* the engine couldn't find it; it may exist */
-#define VERIN_LIMIT_REACHED 3      /* a resource ran out, or the call was cancelled */
+#define VERIN_CANCELLED 3      /* the call was cancelled */
 #define VERIN_EVIDENCE_ERROR 4     /* the answer can't be vouched for as asked */
 #define VERIN_USAGE_ERROR 5        /* a mistake in how something was called */
 #define VERIN_INTERNAL_ERROR 6     /* a bug in Verin */
@@ -76,8 +76,7 @@ const char* verin_status_name(verin_status status);
 #define VERIN_ERROR_SOLUTION_NOT_FOUND 201
 #define VERIN_ERROR_INTEGRAL_NOT_FOUND 202
 #define VERIN_ERROR_REWRITE_NOT_FOUND 203
-#define VERIN_ERROR_TIME_LIMIT_REACHED 301
-#define VERIN_ERROR_MEMORY_LIMIT_REACHED 302
+/* 301 and 302 are reserved (retired resource-limit errors). */
 #define VERIN_ERROR_CANCELLED 303
 #define VERIN_ERROR_PRECISION_NOT_REACHED 401
 #define VERIN_ERROR_INSUFFICIENT_EVIDENCE 402
@@ -155,13 +154,14 @@ void verin_context_free(verin_context* ctx);
 const verin_error* verin_context_error(const verin_context* ctx);
 
 /* Limits for later calls on this context; 0 removes a limit. A call that
- * reaches one returns VERIN_LIMIT_REACHED. The time limit is in seconds;
+ * reaches one returns an incomplete result (or VERIN_INCOMPLETE when the
+ * output cannot hold an expression). The time limit is in seconds;
  * memory_limit is the whole process's (sampled where calls check for
  * cancellation), memory_limit_engine the memory the engine tracks itself. */
 /* generated limit setters */
 
 /* Cancels the call running on this context, if any: it stops at its next
- * check and returns VERIN_LIMIT_REACHED (kind VERIN_ERROR_CANCELLED). Safe
+ * check and returns VERIN_CANCELLED (kind VERIN_ERROR_CANCELLED). Safe
  * from any thread and from a signal handler. Returns whether a call was
  * running. */
 bool verin_context_cancel(verin_context* ctx);

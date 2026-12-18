@@ -230,7 +230,7 @@ impl<'w> Ctx<'w> {
                     })
                 })
                 .map_err(|mut error| {
-                    if let ErrorKind::LimitReached {
+                    if let ErrorKind::Interrupted {
                         resume: resume @ None,
                         ..
                     } = &mut error.kind

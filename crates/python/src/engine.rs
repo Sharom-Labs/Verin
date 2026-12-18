@@ -253,7 +253,7 @@ where
 fn failure(py: Python<'_>, error: Error, workspace: &Arc<Workspace>) -> PyErr {
     let cancelled = matches!(
         &error.kind,
-        ErrorKind::LimitReached { interrupt, .. } if interrupt.kind == InterruptKind::Cancelled
+        ErrorKind::Interrupted { interrupt, .. } if interrupt.kind == InterruptKind::Cancelled
     );
     if cancelled
         && interrupts::on_main_thread()

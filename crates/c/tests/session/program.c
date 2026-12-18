@@ -192,8 +192,8 @@ static void lazy(verin_workspace *ws, Context *ctx) {
     OK(verin_step_close(ctx));
     OK(verin_expand_lazy(ctx, parse(ctx, "(x+4)^4"), NULL, &pending));
     OK(verin_context_set_memory_limit_engine(ctx, 1));
-    assert(verin_step(ctx, pending, &v) == VERIN_LIMIT_REACHED && !v);
-    assert(verin_error_resume(verin_context_error(ctx)) == pending);
+    assert(verin_step(ctx, pending, &v) == VERIN_INCOMPLETE && !v);
+    assert(verin_error_resume(verin_context_error(ctx)));
     OK(verin_context_set_memory_limit_engine(ctx, 0));
     OK(verin_resume(ctx, &v));
     OK(verin_expand(ctx, parse(ctx, "(x+4)^4"), NULL, &expected));
@@ -207,8 +207,8 @@ static void resume(Context *ctx) {
     /* A list result must stay a list, not an invalid pending expression. */
     Value *symbols;
     OK(verin_context_set_memory_limit_engine(ctx, 1));
-    assert(verin_free_symbols(ctx, input, NULL, &symbols) == VERIN_LIMIT_REACHED && !symbols);
-    assert(!verin_error_resume(verin_context_error(ctx)));
+    assert(verin_free_symbols(ctx, input, NULL, &symbols) == VERIN_INCOMPLETE && !symbols);
+    assert(verin_error_resume(verin_context_error(ctx)));
     OK(verin_context_set_memory_limit_engine(ctx, 0));
     OK(verin_resume(ctx, &symbols));
     assert(length(symbols) == 1 && expression(item(symbols, 0)) == parse(ctx, "x"));
@@ -218,12 +218,15 @@ static void resume(Context *ctx) {
         OK(verin_context_set_memory_limit_engine(ctx, 1));
         verin_status status = lazy_call ? verin_evaluate(ctx, pending, &out)
                                        : verin_expand(ctx, input, NULL, &out);
-        assert(status == VERIN_LIMIT_REACHED && !out);
-        assert(verin_error_kind(verin_context_error(ctx)) == VERIN_ERROR_MEMORY_LIMIT_REACHED);
-        Expr retry = verin_error_resume(verin_context_error(ctx));
-        assert(retry == pending);
-        assert(verin_resume(ctx, &v) == VERIN_LIMIT_REACHED && !v);
+        assert(status == VERIN_OK && out);
+        Expr partial = out;
+        assert(verin_resume(ctx, &v) == VERIN_INCOMPLETE && !v);
+        assert(verin_error_kind(verin_context_error(ctx)) == VERIN_ERROR_INCOMPLETE);
         OK(verin_context_set_memory_limit_engine(ctx, 0));
+        Value *parts;
+        OK(verin_incomplete_parts(ctx, partial, NULL, &parts));
+        assert(length(parts) == 1 && equal(item(item(parts, 0), 1), "memory_limit"));
+        verin_value_free(parts);
         OK(verin_resume(ctx, &v));
         OK(verin_expand(ctx, input, NULL, &out));
         assert(expression(v) == out);
@@ -231,7 +234,7 @@ static void resume(Context *ctx) {
         assert(verin_resume(ctx, &v) == VERIN_USAGE_ERROR && !v);
         if (lazy_call) {
             Expr saved;
-            OK(verin_evaluate(ctx, retry, &saved));
+            OK(verin_evaluate(ctx, pending, &saved));
             assert(saved == out);
         }
     }
@@ -246,7 +249,7 @@ static void persistence(Context *ctx) {
     OK(verin_value_new_list((const Value*[]){name,e}, 2, &pair));
     OK(verin_value_new_list((const Value*[]){pair}, 1, &labels));
     OK(verin_context_set_memory_limit_engine(ctx, 1));
-    assert(verin_save(ctx, path, N, labels, false, &report) == VERIN_LIMIT_REACHED && !report);
+    assert(verin_save(ctx, path, N, labels, false, &report) == VERIN_INCOMPLETE && !report);
     verin_value_free(labels);
     OK(verin_context_set_memory_limit_engine(ctx, 0));
     OK(verin_resume(ctx, &report));

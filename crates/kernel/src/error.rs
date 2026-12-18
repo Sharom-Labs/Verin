@@ -64,8 +64,10 @@ pub enum ErrorKind {
     SolutionNotFound,
     IntegralNotFound,
     RewriteNotFound,
-    // LimitReached: a resource ran out; the computation can resume.
-    LimitReached {
+    /// Internal unwinding signal from a run or an arithmetic kernel.
+    /// Operation dispatch converts resource stops to incomplete outcomes.
+    #[doc(hidden)]
+    Interrupted {
         interrupt: Interrupt,
         resume: Option<PendingId>,
     },
@@ -113,7 +115,7 @@ impl From<Interrupt> for Error {
     fn from(interrupt: Interrupt) -> Error {
         let message = interrupt.to_string();
         Error {
-            kind: ErrorKind::LimitReached {
+            kind: ErrorKind::Interrupted {
                 interrupt,
                 resume: None,
             },

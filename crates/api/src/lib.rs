@@ -24,7 +24,7 @@ mod incomplete;
 #[doc(hidden)]
 pub use call_budget::RESUME_BUDGETED as BUDGETED_PENDING_OPERATION;
 pub use call_budget::{
-    CallBudget, CallOutcome, CallResultKind, defer_operation, run_intrinsic,
+    CallBudget, CallOutcome, CallResultKind, capture_interrupt, defer_operation, run_intrinsic,
     run_observing_operation, run_operation,
 };
 pub use incomplete::{TruthCompleteness, incomplete_error, register_incomplete_calls};
@@ -322,7 +322,7 @@ impl Resumable<'_, '_> {
         if matches!(
             &result,
             Err(Error {
-                kind: ErrorKind::LimitReached { .. },
+                kind: ErrorKind::Interrupted { .. },
                 ..
             })
         ) {

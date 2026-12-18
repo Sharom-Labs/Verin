@@ -147,7 +147,7 @@ pub(crate) fn simplify_value(ctx: &Ctx<'_>, e: Expr) -> Result<Expr, Error> {
     }
     match operation(ctx, "to_root", &[Value::Expr(e)]) {
         Ok(value) => Ok(value),
-        Err(error) if matches!(error.kind, verin_kernel::ErrorKind::LimitReached { .. }) => {
+        Err(error) if matches!(error.kind, verin_kernel::ErrorKind::Interrupted { .. }) => {
             Err(error)
         }
         // Outside what `to_root` reads, or past its budget: as built.

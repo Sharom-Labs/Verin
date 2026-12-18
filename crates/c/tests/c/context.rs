@@ -173,7 +173,7 @@ fn a_call_cancelled_from_another_thread_stops() {
     let mut result = 0;
     let status = unsafe { verin_expand(session.ctx, big, std::ptr::null(), &mut result) };
     canceller.join().unwrap();
-    assert_eq!(status, LIMIT_REACHED, "{}", session.message());
+    assert_eq!(status, CANCELLED, "{}", session.message());
     assert_eq!(session.kind(), 303);
     assert_ne!(session.symbol("x"), 0);
 }

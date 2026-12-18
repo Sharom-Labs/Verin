@@ -20,7 +20,7 @@ pub(crate) fn solve(
     let factored = match ctx.call_named("factor", &[Value::Expr(form)]) {
         Ok(Value::Expr(e)) => ctx.force(e)?,
         Ok(_) => return Ok(None),
-        Err(error) if matches!(error.kind, verin_kernel::ErrorKind::LimitReached { .. }) => {
+        Err(error) if matches!(error.kind, verin_kernel::ErrorKind::Interrupted { .. }) => {
             return Err(error);
         }
         Err(_) => return Ok(None),

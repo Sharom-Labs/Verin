@@ -36,7 +36,10 @@ pub fn register_incomplete_calls(builder: &mut RegistryBuilder) -> Result<(), Re
         let head = register_head(builder, resource.reason(), Some(1))?;
         builder.function_property(head, key, PropertyValue::Text(resource.reason().into()))?;
     }
-    for name in crate::declared_operations().into_iter().chain(["rational"]) {
+    for name in crate::declared_operations()
+        .into_iter()
+        .chain(["rational", "evaluate", "step", "save", "load"])
+    {
         register_head(builder, &call_head(name), None)?;
     }
     Ok(())

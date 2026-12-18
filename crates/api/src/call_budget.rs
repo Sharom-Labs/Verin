@@ -141,14 +141,26 @@ pub fn run_intrinsic(
     budget: CallBudget,
     body: impl FnOnce(&Ctx<'_>) -> Result<Value, Error>,
 ) -> Result<CallOutcome, Error> {
-    match ctx.with_call_budget(budget.time, budget.memory, |inner| {
+    let result = ctx.with_call_budget(budget.time, budget.memory, |inner| {
         inner.check()?;
         body(inner)
-    }) {
+    });
+    capture_interrupt(ctx, name, args, result)
+}
+
+/// Convert a resource interruption reported by a worker back on the caller.
+#[doc(hidden)]
+pub fn capture_interrupt(
+    ctx: &Ctx<'_>,
+    name: &str,
+    args: &[Value],
+    result: Result<Value, Error>,
+) -> Result<CallOutcome, Error> {
+    match result {
         Ok(value) => Ok(CallOutcome::Value(value)),
         Err(error) => {
             let resource = match &error.kind {
-                ErrorKind::LimitReached { interrupt, .. } => match interrupt.kind {
+                ErrorKind::Interrupted { interrupt, .. } => match interrupt.kind {
                     InterruptKind::TimeLimit { .. } => Resource::Time,
                     InterruptKind::MemoryLimit { .. } | InterruptKind::EngineMemoryLimit { .. } => {
                         Resource::Memory

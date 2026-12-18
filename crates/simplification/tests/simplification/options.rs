@@ -170,7 +170,7 @@ fn workspace_timeout_is_not_swallowed_as_an_operation_budget() {
         } else {
             assert!(matches!(
                 result.unwrap_err().kind,
-                ErrorKind::LimitReached { .. }
+                ErrorKind::Interrupted { .. }
             ));
         }
     }

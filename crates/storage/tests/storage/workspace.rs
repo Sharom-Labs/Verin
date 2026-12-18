@@ -284,7 +284,7 @@ fn assert_restart_from_checkpoint(call_budget: bool) {
                 ctx.with_call_budget(time, None, call)
             })
             .unwrap_err();
-        assert!(matches!(error.kind, ErrorKind::LimitReached { .. }));
+        assert!(matches!(error.kind, ErrorKind::Interrupted { .. }));
         assert_eq!(computed() - before, 3);
     }
     let storage = open();

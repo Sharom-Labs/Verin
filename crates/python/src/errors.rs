@@ -21,11 +21,10 @@ fn class_name(kind: &ErrorKind) -> &'static str {
         ErrorKind::SolutionNotFound => "SolutionNotFound",
         ErrorKind::IntegralNotFound => "IntegralNotFound",
         ErrorKind::RewriteNotFound => "RewriteNotFound",
-        ErrorKind::LimitReached { interrupt, .. } => match interrupt.kind {
-            InterruptKind::TimeLimit { .. } => "TimeLimitReached",
-            InterruptKind::MemoryLimit { .. } | InterruptKind::EngineMemoryLimit { .. } => {
-                "MemoryLimitReached"
-            }
+        ErrorKind::Interrupted { interrupt, .. } => match interrupt.kind {
+            InterruptKind::TimeLimit { .. }
+            | InterruptKind::MemoryLimit { .. }
+            | InterruptKind::EngineMemoryLimit { .. } => "InternalError",
             InterruptKind::Cancelled => "Cancelled",
         },
         ErrorKind::PrecisionNotReached => "PrecisionNotReached",
@@ -39,7 +38,7 @@ fn class_name(kind: &ErrorKind) -> &'static str {
         ErrorKind::UnknownName { .. } => "UnknownName",
         ErrorKind::ClaimRefuted { .. } => "ClaimRefuted",
         ErrorKind::Internal => "InternalError",
-        ErrorKind::Incomplete { .. } => unreachable!("an incomplete call is a Python value"),
+        ErrorKind::Incomplete { .. } => "InternalError",
     }
 }
 
@@ -51,7 +50,7 @@ fn errors_module(py: Python<'_>) -> PyResult<&Bound<'_, PyModule>> {
 }
 
 /// The Python exception for an engine error, with its structured data as
-/// attributes (`condition`, `name`, `suggestions`, `parameter`, `resume`).
+/// attributes (`condition`, `name`, `suggestions`, `parameter`).
 /// Expressions in the error belong to the default workspace; see
 /// [`to_python_in`].
 pub(crate) fn to_python(py: Python<'_>, error: Error) -> PyErr {
@@ -85,8 +84,6 @@ fn build(py: Python<'_>, error: Error, workspace: &Arc<Workspace>) -> PyResult<P
             exception.setattr("name", name)?;
             exception.setattr("suggestions", suggestions)?;
         }
-        // Lazy computations are not exposed yet, so there is nothing to resume.
-        ErrorKind::LimitReached { .. } => exception.setattr("resume", py.None())?,
         ErrorKind::ClaimRefuted {
             claim,
             counterexample,

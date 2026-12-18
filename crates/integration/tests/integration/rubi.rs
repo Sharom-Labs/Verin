@@ -515,7 +515,7 @@ fn coverage_on_rubi_problems() {
                 }
                 Err(error) => {
                     refuted += usize::from(matches!(error.kind, ErrorKind::ClaimRefuted { .. }));
-                    let timeout = matches!(error.kind, ErrorKind::LimitReached { .. });
+                    let timeout = matches!(error.kind, ErrorKind::Interrupted { .. });
                     row_timeout |= timeout;
                     errors += usize::from(!timeout);
                     status[i] = if timeout {
