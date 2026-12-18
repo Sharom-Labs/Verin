@@ -119,6 +119,41 @@ def test_determinant_comparisons_need_more_than_one_zero_residue():
     assert (d > -100).always() is True
 
 
+
+@pytest.mark.parametrize("diagonal", [(2, -3, 5), (-2, -3, 5), (2, 0, 5)])
+def test_triangular_determinant_comparisons_do_not_force(diagonal):
+    a, b, c = diagonal
+    determinant = Matrix([[a, 30, 3], [0, b, 40], [0, 0, c]]).determinant()
+    target = a * b * c
+    assert determinant.equal_to(target).always() is True
+    assert (determinant < target + 1).always() is True
+    assert (determinant < target - 1).always() is False
+    assert determinant.is_deferred
+
+
+def test_strict_inverse_preflight_reduces_the_determinant_in_the_field():
+    from verin import FiniteField
+
+    field = FiniteField(5)
+    a = Matrix([[2, 1], [1, 3]], entry_domain=field)
+    with pytest.raises(SingularMatrix):
+        a.inverse()
+    with pytest.raises(SingularMatrix):
+        a ** -2
+    assert Matrix([[2]], entry_domain=field).inverse().evaluate() == Matrix([[3]], entry_domain=field)
+
+
+def test_rectangular_lazy_echelon_keeps_shape_and_entry_ring():
+    from verin import FiniteField, Integer
+
+    field = FiniteField(5)
+    a = Matrix([[1, 2, 3], [2, 4, 1]], entry_domain=field)
+    reduced = a.echelon_form.lazy()
+    assert reduced.shape() == [Integer(2), Integer(3)]
+    assert reduced.is_deferred
+    expected = Matrix([[1, 2, 3], [0, 0, 0]], entry_domain=field)
+    assert reduced.evaluate() == expected
+
 @pytest.mark.parametrize("prime,k", [(2, 3), (3, -2), (5, 8), (11, -17)])
 def test_explicit_finite_field_matrix_arithmetic(prime, k):
     from verin import FiniteField, Integer
@@ -151,8 +186,8 @@ def test_matrix_entry_domain_stays_with_the_value():
         a + Matrix.identity(2)
     with pytest.raises(InvalidArgument, match="Matrix\\(M, entry_domain="):
         a * Matrix(identity, entry_domain=FiniteField(3))
-    with pytest.raises(InvalidArgument):
-        Matrix([[2]], entry_domain=Integers).inverse().evaluate()
+    with pytest.raises(InvalidArgument, match="determinant is 1 or -1"):
+        Matrix([[2]], entry_domain=Integers).inverse()
     ring, x, y = PolynomialRing("x", "y", coefficient_domain=Rationals)
     triangular = Matrix([[1, x+y], [0, 1]], entry_domain=ring)
     assert triangular * triangular.inverse() == Matrix(Matrix.identity(2), entry_domain=ring)
