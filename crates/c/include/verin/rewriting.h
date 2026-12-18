@@ -127,6 +127,32 @@ void verin_is_complete_options_init(verin_is_complete_options* options);
 verin_status verin_is_complete(verin_context* ctx, verin_expression expression, const verin_is_complete_options* options, bool* result);
 
 /*
+ * incomplete_parts: Lists each incomplete part, why it is incomplete, and what to try next.
+ *   expression (expression): The answer to inspect.
+ * Result (list[incomplete_part]): a verin_value, freed with verin_value_free.
+ * No claim: This is structural inspection, not a mathematical claim.
+ * No certificate: Reports the parts observed in the answer.
+ */
+typedef struct verin_incomplete_parts_options {
+    size_t size; /* sizeof(verin_incomplete_parts_options), set by verin_incomplete_parts_options_init */
+} verin_incomplete_parts_options;
+void verin_incomplete_parts_options_init(verin_incomplete_parts_options* options);
+verin_status verin_incomplete_parts(verin_context* ctx, verin_expression expression, const verin_incomplete_parts_options* options, verin_value** result);
+
+/*
+ * describe: Describes this answer, including each incomplete part, its reason, and what to try next.
+ *   expression (expression): The answer to describe.
+ * Result (text): text, freed with verin_text_free.
+ * No claim: This is structural inspection, not a mathematical claim.
+ * No certificate: Reports the parts observed in the answer.
+ */
+typedef struct verin_describe_options {
+    size_t size; /* sizeof(verin_describe_options), set by verin_describe_options_init */
+} verin_describe_options;
+void verin_describe_options_init(verin_describe_options* options);
+verin_status verin_describe(verin_context* ctx, verin_expression expression, const verin_describe_options* options, char** result, size_t* result_length);
+
+/*
  * operation_count: Returns the number of arithmetic operations and function calls in this expression: `n - 1` for a sum of `n` terms or a product of `n` factors, one for each power or other call.
  *   expression (expression): The expression to measure.
  * Result (integer): an integer expression.

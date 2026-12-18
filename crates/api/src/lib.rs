@@ -30,6 +30,42 @@ use verin_kernel::{
 
 pub use generated::*;
 
+/// A part an operation left incomplete, with its reason and next step.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct IncompletePart {
+    pub part: Expr,
+    pub reason: String,
+    pub hint: String,
+}
+
+impl IncompletePart {
+    fn from_value(operation: &str, value: Value) -> Result<Self, Error> {
+        if let Value::List(mut fields) = value
+            && fields.len() == 3
+            && let (Value::Text(hint), Value::Text(reason), Value::Expr(part)) = (
+                fields.pop().unwrap(),
+                fields.pop().unwrap(),
+                fields.pop().unwrap(),
+            )
+        {
+            return Ok(Self { part, reason, hint });
+        }
+        Err(Error::new(
+            ErrorKind::Internal,
+            format!("operation `{operation}` returned a malformed incomplete part"),
+        ))
+    }
+
+    #[doc(hidden)]
+    pub fn into_value(self) -> Value {
+        Value::List(vec![
+            Value::Expr(self.part),
+            Value::Text(self.reason),
+            Value::Text(self.hint),
+        ])
+    }
+}
+
 /// Every declared operation name, for `RegistryBuilder::finish`.
 pub fn declared_operations() -> Vec<&'static str> {
     generated::OPERATION_NAMES

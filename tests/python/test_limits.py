@@ -5,7 +5,7 @@ invalid input. The methods are tested in Rust
 
 import pytest
 
-from verin import Expression, Integer, InvalidArgument, NoLimit, Reals, Symbol, Workspace, infinity
+from verin import Expression, Integer, InvalidArgument, NoLimit, Piecewise, Reals, Symbol, Workspace, infinity
 
 x = Symbol("x")
 
@@ -58,6 +58,29 @@ def test_an_undecided_limit_is_unevaluated():
     result = parse("exp(a*x)").limit(x, to=infinity)
     assert str(result) == "limit(exp(a·x), x, ∞)"
     assert not result.is_complete()
+
+
+    [entry] = result.incomplete_parts()
+    assert entry.part == result
+    assert entry.reason == "no_method"
+    assert entry.hint in result.describe()
+    assert entry.hint in result._repr_html_()
+    assert "no_method" in result._repr_html_()
+    assert parse(str(result)) == result
+
+
+@pytest.mark.parametrize("include_partial", [False, True])
+def test_completeness_agrees_with_parts_in_a_piecewise_answer(include_partial):
+    with Workspace():
+        t = Symbol("t", domain=Reals)
+        a = Symbol("a")
+        partial = parse("exp(a*t)").limit(t, to=infinity)
+        branch = partial if include_partial else Integer(2)
+        answer = Piecewise((branch, a.equal_to(1)), otherwise=0)
+        parts = answer.incomplete_parts()
+        assert answer.is_complete() == (not parts) == (not include_partial)
+        assert [entry.part for entry in parts] == ([partial] if include_partial else [])
+        assert ("Incomplete" in answer._repr_html_()) == include_partial
 
 
 def test_invalid_input_raises():

@@ -85,6 +85,20 @@ pub(crate) const OPERATIONS: &[OperationInfo] = &[
         result: c"bool",
     },
     OperationInfo {
+        name: c"incomplete_parts",
+        parameters: &[
+            ParameterInfo { name: c"expression", kind: c"expression", default: None },
+        ],
+        result: c"list[incomplete_part]",
+    },
+    OperationInfo {
+        name: c"describe",
+        parameters: &[
+            ParameterInfo { name: c"expression", kind: c"expression", default: None },
+        ],
+        result: c"text",
+    },
+    OperationInfo {
         name: c"operation_count",
         parameters: &[
             ParameterInfo { name: c"expression", kind: c"expression", default: None },
@@ -625,6 +639,113 @@ pub unsafe extern "C" fn verin_is_complete(
             let expression = Expr::from_bits(expression);
             let options = is_complete_options(ctx, options)?;
             ctx.is_complete(expression, options)
+        })
+    }
+}
+
+/// Options for `incomplete_parts`. Start from `verin_incomplete_parts_options_init`.
+#[repr(C)]
+pub struct verin_incomplete_parts_options {
+    /// The struct's size, set by the init function.
+    pub size: usize,
+}
+
+/// Fills `options` with the declared defaults.
+///
+/// # Safety
+///
+/// `options` is null or valid for one write of `verin_incomplete_parts_options`.
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn verin_incomplete_parts_options_init(options: *mut verin_incomplete_parts_options) {
+    let defaults = verin_incomplete_parts_options {
+        size: size_of::<verin_incomplete_parts_options>(),
+    };
+    // SAFETY: `options` is null or writable, as the header's contract requires.
+    unsafe { raw::clear(options, defaults) }
+}
+
+/// `verin_incomplete_parts_options` (null for the defaults) as the typed API's options.
+///
+/// # Safety
+///
+/// `options` is null or an initialized `verin_incomplete_parts_options` of at least its `size` bytes.
+unsafe fn incomplete_parts_options(ctx: &Ctx<'_>, options: *const verin_incomplete_parts_options) -> Result<IncompletePartsOptions, Error> {
+    let _ = (ctx, options);
+    Ok(IncompletePartsOptions::default())
+}
+
+/// Lists each incomplete part, why it is incomplete, and what to try next.
+///
+/// # Safety
+///
+/// The header's contract: `ctx` is null or a live context used by this thread only; pointer arguments are null or valid for their documented use.
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn verin_incomplete_parts(
+    ctx: *const Context,
+    expression: u64,
+    options: *const verin_incomplete_parts_options,
+    result: *mut *mut Value,
+) -> Status {
+    // SAFETY: every pointer is null or valid for its documented use, as the header's contract requires of the caller.
+    unsafe {
+        calls::value(ctx, result, |ctx| {
+            let expression = Expr::from_bits(expression);
+            let options = incomplete_parts_options(ctx, options)?;
+            Ok(ctx.incomplete_parts(expression, options)?.into_value())
+        })
+    }
+}
+
+/// Options for `describe`. Start from `verin_describe_options_init`.
+#[repr(C)]
+pub struct verin_describe_options {
+    /// The struct's size, set by the init function.
+    pub size: usize,
+}
+
+/// Fills `options` with the declared defaults.
+///
+/// # Safety
+///
+/// `options` is null or valid for one write of `verin_describe_options`.
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn verin_describe_options_init(options: *mut verin_describe_options) {
+    let defaults = verin_describe_options {
+        size: size_of::<verin_describe_options>(),
+    };
+    // SAFETY: `options` is null or writable, as the header's contract requires.
+    unsafe { raw::clear(options, defaults) }
+}
+
+/// `verin_describe_options` (null for the defaults) as the typed API's options.
+///
+/// # Safety
+///
+/// `options` is null or an initialized `verin_describe_options` of at least its `size` bytes.
+unsafe fn describe_options(ctx: &Ctx<'_>, options: *const verin_describe_options) -> Result<DescribeOptions, Error> {
+    let _ = (ctx, options);
+    Ok(DescribeOptions::default())
+}
+
+/// Describes this answer, including each incomplete part, its reason, and what to try next.
+///
+/// # Safety
+///
+/// The header's contract: `ctx` is null or a live context used by this thread only; pointer arguments are null or valid for their documented use.
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn verin_describe(
+    ctx: *const Context,
+    expression: u64,
+    options: *const verin_describe_options,
+    result: *mut *mut c_char,
+    result_length: *mut usize,
+) -> Status {
+    // SAFETY: every pointer is null or valid for its documented use, as the header's contract requires of the caller.
+    unsafe {
+        calls::text(ctx, result, result_length, |ctx| {
+            let expression = Expr::from_bits(expression);
+            let options = describe_options(ctx, options)?;
+            ctx.describe(expression, options)
         })
     }
 }

@@ -97,3 +97,31 @@ fn a_counterexample_does_not_discard_a_parameter_region() {
         Ok(())
     });
 }
+
+#[test]
+fn a_limit_that_found_no_method_can_be_inspected() {
+    with_ctx(|ctx| {
+        let x = symbol(ctx, "x")?;
+        let e = ctx.parse("exp(a*x)", Default::default())?;
+        let to = ctx.parse("∞", Default::default())?;
+        let result = ctx.limit(
+            e,
+            x,
+            LimitOptions {
+                to: Some(to),
+                ..Default::default()
+            },
+        )?;
+        let parts = ctx.incomplete_parts(result, Default::default())?;
+        let [entry] = parts.as_slice() else {
+            panic!("expected exactly one incomplete part")
+        };
+        assert_eq!(entry.part, result);
+        assert_eq!(entry.reason, "no_method");
+        assert!(
+            ctx.describe(result, Default::default())?
+                .contains(&entry.hint)
+        );
+        Ok(())
+    });
+}

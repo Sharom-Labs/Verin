@@ -204,6 +204,12 @@ impl<A: FromValue, B: FromValue> FromValue for (A, B) {
     }
 }
 
+impl IntoValue for verin::IncompletePart {
+    fn into_value(self) -> Value {
+        self.into_value()
+    }
+}
+
 impl IntoValue for Expr {
     fn into_value(self) -> Value {
         Value::Expr(self)

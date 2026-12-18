@@ -250,6 +250,12 @@ fn imports(operations: &[&Operation], stub: bool) -> String {
     if !stub {
         out.push_str("from verin import _verin\n");
     }
+    if operations
+        .iter()
+        .any(|op| op.result == Type::List(&Type::IncompletePart))
+    {
+        out.push_str("from verin._incomplete import _IncompletePart\n");
+    }
     if operations.iter().any(|op| op.result == Type::Report) {
         out.push_str("from verin._reports import Report");
         if !stub {
@@ -325,6 +331,7 @@ fn names(kind: Type, typing: &mut BTreeSet<&'static str>, classes: &mut BTreeSet
             classes.extend(["Expression", "Function"]);
         }
         Type::Report
+        | Type::IncompletePart
         | Type::Budget
         | Type::Bool
         | Type::Integer
@@ -420,6 +427,12 @@ fn write_function(out: &mut String, operation: &Operation, method: bool, indent:
     let dispatch = format!("_verin.call({arguments})");
     if operation.name == "characters" {
         writeln!(out, "{indent}    return _character_table({dispatch})").unwrap();
+    } else if operation.result == Type::List(&Type::IncompletePart) {
+        writeln!(
+            out,
+            "{indent}    return [_IncompletePart(*row) for row in {dispatch}]"
+        )
+        .unwrap();
     } else if operation.result == Type::Report {
         writeln!(out, "{indent}    return Report(*{dispatch})").unwrap();
     } else if operation.area == Area::Conditions && operation.result == Type::Truth {
@@ -484,6 +497,7 @@ fn hint(kind: Type) -> String {
         Type::Truth => "Truth".to_owned(),
         Type::Integer => "int".to_owned(),
         Type::Report => "Report".to_owned(),
+        Type::IncompletePart => "_IncompletePart".to_owned(),
         Type::Cost => "dict[Function, int] | Callable[[Expression], int]".to_owned(),
         Type::Budget => "int | timedelta | dict[str, int | timedelta]".to_owned(),
         Type::Text => "str".to_owned(),

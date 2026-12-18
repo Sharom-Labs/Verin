@@ -4,10 +4,10 @@
 
 use verin_kernel::{Ctx, Error, Expr, Integer, Value};
 
-use crate::{Lazy, OperationCache, into_bool, into_expression, into_integer, into_list, lazy_call};
+use crate::{IncompletePart, Lazy, OperationCache, into_bool, into_expression, into_integer, into_list, into_text, lazy_call};
 
 /// The operations this area declares, for `RegistryBuilder::finish`.
-pub(crate) const OPERATION_NAMES: &[&str] = &["hold", "pattern_variable", "pattern_variables", "rule", "as_equation", "replace_matching", "free_symbols", "is_complete", "operation_count", "substitute", "substitute_exact", "lift_repeated"];
+pub(crate) const OPERATION_NAMES: &[&str] = &["hold", "pattern_variable", "pattern_variables", "rule", "as_equation", "replace_matching", "free_symbols", "is_complete", "incomplete_parts", "describe", "operation_count", "substitute", "substitute_exact", "lift_repeated"];
 
 /// The operations whose calls may be answered from a result cache.
 pub(crate) const CACHEABLE_OPERATIONS: &[&str] = &[];
@@ -22,6 +22,8 @@ pub(crate) const OPERATION_SIGNATURES: &[crate::OperationSignature] = &[
     crate::OperationSignature { name: "replace_matching", parameters: &[crate::ParameterType::Expression, crate::ParameterType::List(&crate::ParameterType::Expression), crate::ParameterType::Optional(&crate::ParameterType::Expression), crate::ParameterType::Optional(&crate::ParameterType::Condition)] },
     crate::OperationSignature { name: "free_symbols", parameters: &[crate::ParameterType::Expression] },
     crate::OperationSignature { name: "is_complete", parameters: &[crate::ParameterType::Expression] },
+    crate::OperationSignature { name: "incomplete_parts", parameters: &[crate::ParameterType::Expression] },
+    crate::OperationSignature { name: "describe", parameters: &[crate::ParameterType::Expression] },
     crate::OperationSignature { name: "operation_count", parameters: &[crate::ParameterType::Expression, crate::ParameterType::Bool] },
     crate::OperationSignature { name: "substitute", parameters: &[crate::ParameterType::Expression, crate::ParameterType::Mapping(&crate::ParameterType::Expression, &crate::ParameterType::Expression)] },
     crate::OperationSignature { name: "substitute_exact", parameters: &[crate::ParameterType::Expression, crate::ParameterType::Mapping(&crate::ParameterType::Expression, &crate::ParameterType::Expression)] },
@@ -43,6 +45,10 @@ static REPLACE_MATCHING: OperationCache = OperationCache::new("replace_matching"
 static FREE_SYMBOLS: OperationCache = OperationCache::new("free_symbols");
 
 static IS_COMPLETE: OperationCache = OperationCache::new("is_complete");
+
+static INCOMPLETE_PARTS: OperationCache = OperationCache::new("incomplete_parts");
+
+static DESCRIBE: OperationCache = OperationCache::new("describe");
 
 static OPERATION_COUNT: OperationCache = OperationCache::new("operation_count");
 
@@ -167,6 +173,26 @@ impl Default for IsCompleteOptions {
     }
 }
 
+/// Options for `incomplete_parts`.
+#[derive(Clone, Debug, PartialEq)]
+pub struct IncompletePartsOptions {}
+
+impl Default for IncompletePartsOptions {
+    fn default() -> IncompletePartsOptions {
+        IncompletePartsOptions {}
+    }
+}
+
+/// Options for `describe`.
+#[derive(Clone, Debug, PartialEq)]
+pub struct DescribeOptions {}
+
+impl Default for DescribeOptions {
+    fn default() -> DescribeOptions {
+        DescribeOptions {}
+    }
+}
+
 /// Options for `operation_count`.
 #[derive(Clone, Debug, PartialEq)]
 pub struct OperationCountOptions {
@@ -280,6 +306,22 @@ pub trait RewritingOperations {
     /// No certificate: There is no mathematical claim to certify.
     fn is_complete(&self, expression: Expr, options: IsCompleteOptions) -> Result<bool, Error>;
 
+    /// Lists each incomplete part, why it is incomplete, and what to try next.
+    ///
+    /// - `expression`: The answer to inspect.
+    ///
+    /// No claim: This is structural inspection, not a mathematical claim.
+    /// No certificate: Reports the parts observed in the answer.
+    fn incomplete_parts(&self, expression: Expr, options: IncompletePartsOptions) -> Result<Vec<IncompletePart>, Error>;
+
+    /// Describes this answer, including each incomplete part, its reason, and what to try next.
+    ///
+    /// - `expression`: The answer to describe.
+    ///
+    /// No claim: This is structural inspection, not a mathematical claim.
+    /// No certificate: Reports the parts observed in the answer.
+    fn describe(&self, expression: Expr, options: DescribeOptions) -> Result<String, Error>;
+
     /// Returns the number of arithmetic operations and function calls in this expression: `n - 1` for a sum of `n` terms or a product of `n` factors, one for each power or other call.
     ///
     /// - `expression`: The expression to measure.
@@ -381,6 +423,18 @@ macro_rules! methods { () => {
         let IsCompleteOptions {} = options;
         let result = self.call(IS_COMPLETE.resolve(self)?, &[Value::Expr(expression)])?;
         into_bool("is_complete", result)
+    }
+
+    fn incomplete_parts(&self, expression: Expr, options: IncompletePartsOptions) -> Result<Vec<IncompletePart>, Error> {
+        let IncompletePartsOptions {} = options;
+        let result = self.call(INCOMPLETE_PARTS.resolve(self)?, &[Value::Expr(expression)])?;
+        into_list("incomplete_parts", result)?.into_iter().map(|item| IncompletePart::from_value("incomplete_parts", item)).collect()
+    }
+
+    fn describe(&self, expression: Expr, options: DescribeOptions) -> Result<String, Error> {
+        let DescribeOptions {} = options;
+        let result = self.call(DESCRIBE.resolve(self)?, &[Value::Expr(expression)])?;
+        into_text("describe", result)
     }
 
     fn operation_count(&self, expression: Expr, options: OperationCountOptions) -> Result<Integer, Error> {

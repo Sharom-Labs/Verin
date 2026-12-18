@@ -6,6 +6,7 @@ from __future__ import annotations
 from typing import TYPE_CHECKING
 
 from verin import _verin
+from verin._incomplete import _IncompletePart
 
 if TYPE_CHECKING:
     from verin import Condition, Expression, Rule
@@ -33,6 +34,14 @@ class RewritingMethods:
     def is_complete(self) -> bool:
         """Returns whether this answer is complete: no part of it, in any branch of a piecewise value, is an operation's unevaluated result (such as an integral no method could find)."""
         return _verin.call("is_complete", self)
+
+    def incomplete_parts(self) -> list[_IncompletePart]:
+        """Lists each incomplete part, why it is incomplete, and what to try next."""
+        return [_IncompletePart(*row) for row in _verin.call("incomplete_parts", self)]
+
+    def describe(self) -> str:
+        """Describes this answer, including each incomplete part, its reason, and what to try next."""
+        return _verin.call("describe", self)
 
     def operation_count(self, *, unique: bool = False) -> int:
         """Returns the number of arithmetic operations and function calls in this expression: `n - 1` for a sum of `n` terms or a product of `n` factors, one for each power or other call.
