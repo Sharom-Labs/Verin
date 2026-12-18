@@ -162,6 +162,14 @@ import all Cedar.Verified.Checking.Elimination
 import all Cedar.Verified.Checking.Evaluation
 import all Cedar.Verified.Checking.Gaussian
 import all Cedar.Verified.Checking.GaussianField
+import all Cedar.Verified.Checking.Identity.Arithmetic
+import all Cedar.Verified.Checking.Identity.Coefficients
+import all Cedar.Verified.Checking.Identity.Cross
+import all Cedar.Verified.Checking.Identity.Division
+import all Cedar.Verified.Checking.Identity.Domains
+import all Cedar.Verified.Checking.Identity.Powers
+import all Cedar.Verified.Checking.Identity.Reader
+import all Cedar.Verified.Checking.Identity.Representation
 import all Cedar.Verified.Checking.MatrixClaims
 import all Cedar.Verified.Checking.Minors
 import all Cedar.Verified.Checking.Pivot
