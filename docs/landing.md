@@ -149,8 +149,9 @@ followed by the slow checker/Lean crates under the Lean checkout lock. The
 remaining Rust slow tier follows, without updating gate baselines. Python's
 `slow` marker selects its nightly tier (regular runs exclude it); a checkout
 with none reports that explicitly. All five extraction comparisons run
-without the gate's cache. The Angreal integration is reported unavailable
-until the offline `just test-angreal` recipe exists on `main`.
+without the gate's cache. Nightly also builds its own `verin-oracle` and uses
+the gate's pinned Angreal integration driver; snapshots predating that
+driver report it unavailable.
 
 The steps run serially, with `LEAN_NUM_THREADS=1` and no exemption from the
 load governor. The UTC-dated report and `latest.md` are written beneath

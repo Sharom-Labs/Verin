@@ -38,6 +38,7 @@ def environment(worktree: Path) -> dict[str, str]:
     return {
         **env,
         "CARGO_NET_OFFLINE": "true",
+        "CARGO_TARGET_DIR": str(worktree / "target"),
         "CARGO_BUILD_JOBS": "2",
         "RUST_TEST_THREADS": "1",
         "GIT_ALLOW_PROTOCOL": "file",
@@ -201,18 +202,15 @@ def run_checks(steps: list[Step], worktree: Path, env: dict[str, str], logs: Pat
     for name in EXTRACTIONS:
         check(name, ["just", name, "--check"])
 
-    # The oracle protocol alone is not the verifier integration test. Run the
-    # real Angreal fixture once its offline gate recipe is present on main.
-    started = time.monotonic()
-    try:
-        recipes = output(["just", "--summary"], worktree, env).split()
-    except (OSError, RuntimeError) as error:
-        record(steps, "angreal", "FAIL", started, str(error))
-    else:
-        if "test-angreal" in recipes:
-            check("angreal", ["just", "test-angreal"])
+    # Reuse the gate's pinned, uncached witness replay against the oracle
+    # just built in this worktree, not one installed on PATH.
+    if (worktree / "just/angreal.py").is_file():
+        if check("oracle-build", ["cargo", "build", "-q", "--bin", "verin-oracle"]):
+            check("angreal", [sys.executable, "just/angreal.py", str(worktree / "target/debug")])
         else:
-            record(steps, "angreal", "NOT AVAILABLE", started, "No `test-angreal` recipe on this commit.")
+            record(steps, "angreal", "BLOCKED", time.monotonic(), "Local oracle build failed.")
+    else:
+        record(steps, "angreal", "NOT AVAILABLE", time.monotonic(), "Predates the Angreal gate driver.")
 
 
 def atomic_write(path: Path, text: str) -> None:

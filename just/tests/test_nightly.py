@@ -23,7 +23,7 @@ class NightlyTests(unittest.TestCase):
                                      "LAKE_ARTIFACT_CACHE": "true", "LAKE_CACHE_DIR": "shared"}):
             env = environment(self.directory)
         self.assertNotIn("GOVERNOR_EXEMPT", env)
-        self.assertNotIn("CARGO_TARGET_DIR", env)
+        self.assertEqual(env["CARGO_TARGET_DIR"], str(self.directory / "target"))
         self.assertEqual(env["LAKE_ARTIFACT_CACHE"], "false")
         self.assertEqual(env["LAKE_CACHE_DIR"], "")
         self.assertEqual(env["VERIN_LEAN_PROJECT"], str(self.directory / "lean"))
