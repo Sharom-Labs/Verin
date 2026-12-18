@@ -1,5 +1,5 @@
 {
   "crates/execution": "cfa8835d06d489b1f34c8b40eb6b24ed1360c36a",
   "crates/arithmetic": "d4c026cf88e234ba629b1439d6bc7c6b9a4eec9e",
-  "crates/kernel": "3b59f4f9c4bbe22c5e77f1043c2c605f3a2ac410"
+  "crates/kernel": "0c607ef2b054e0f5bb254731d7bf7bcee403b2b9"
 }

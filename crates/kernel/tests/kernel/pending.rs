@@ -135,3 +135,45 @@ fn pending_values_mark_what_contains_them() {
         Ok(())
     });
 }
+
+#[test]
+fn one_pending_call_and_symbol_fit_a_small_incremental_budget() {
+    let ws = workspace();
+    let run = Run::unlimited();
+    ws.run(Arc::new(Settings::default()), &run, |ctx| {
+        // Warm the expression store, then charge only the first symbol and
+        // deferred call. A small computation should not reserve two pages
+        // of unused definitions and argument lists.
+        let _ = int(ctx, 1);
+        let before = ws.engine_memory().current();
+        let x = sym(ctx, "x");
+        let p = ctx.pending(spec(ctx, "test.double", vec![Value::Expr(x)]))?;
+        let extra = ws.engine_memory().current() - before;
+        assert!(
+            extra <= 2048,
+            "first symbol and pending call added {extra} bytes"
+        );
+        assert_eq!(ctx.force(p)?, ctx.add(x, x)?);
+        Ok::<_, Error>(())
+    })
+    .unwrap();
+}
+
+#[test]
+#[ignore = "slow: cross several arena growth boundaries"]
+fn pending_calls_keep_their_operands_across_growth() {
+    with_ctx(|ctx| {
+        let mut pairs = Vec::new();
+        for i in 0..256 {
+            let x = sym(ctx, &format!("x{i}"));
+            pairs.push((
+                x,
+                ctx.pending(spec(ctx, "test.double", vec![Value::Expr(x)]))?,
+            ));
+        }
+        for (x, p) in pairs.into_iter().rev() {
+            assert_eq!(ctx.force(p)?, ctx.add(x, x)?);
+        }
+        Ok(())
+    });
+}
