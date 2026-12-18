@@ -5,3 +5,11 @@ class WorkspaceMethods:
     def restart(self) -> None:
         """Starts a new generation; values from before restart raise StaleExpression."""
         self._restart()
+
+
+class EvaluationMethods:
+    __slots__ = ()
+
+    def evaluate(self):
+        """Computes pending operations and releases every hold in the value."""
+        return self._evaluate()

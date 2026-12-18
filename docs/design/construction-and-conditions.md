@@ -168,7 +168,9 @@ requires a witness to be in the target's defined domain.
 **Status:** `hold(x)` is available directly in Python (including `repr` round
 trips), as `ctx.hold` in Rust and `verin_hold` in C, generated from one
 declaration. Parsing and `substitute_exact` can make and release individual
-holds. The general `.evaluate()` that releases all holds is not built.
+holds. `e.evaluate()` in Python, `ctx.evaluate(e)` in Rust and `verin_evaluate`
+in C observe pending operations and release holds throughout the result,
+rebuilding enclosing expressions and their guards under the usual rules.
 
 ## Describing a value (approved 2026-12-16)
 

@@ -311,6 +311,13 @@ impl Expression {
         engine::run_attached(py, &self.workspace, move |ctx| ctx.is_deferred(e))
     }
 
+    fn _evaluate(&self, py: Python<'_>) -> PyResult<Py<PyAny>> {
+        let handle = self.handle;
+        engine::run_expression(py, &self.workspace, move |ctx| {
+            verin::Evaluation::evaluate(ctx, handle)
+        })
+    }
+
     /// The readable one-line form.
     fn __str__(&self, py: Python<'_>) -> PyResult<String> {
         self.text(py, None)

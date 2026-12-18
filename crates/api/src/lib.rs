@@ -19,7 +19,14 @@
 mod generated;
 
 mod call_budget;
+mod evaluation;
 mod incomplete;
+#[rustfmt::skip]
+#[path = "generated/services.rs"]
+mod services;
+#[doc(hidden)]
+pub use evaluation::evaluate_outcome;
+pub use services::*;
 
 #[doc(hidden)]
 pub use call_budget::RESUME_BUDGETED as BUDGETED_PENDING_OPERATION;

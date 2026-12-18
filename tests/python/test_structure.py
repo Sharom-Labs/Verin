@@ -53,6 +53,26 @@ def test_substitute_exact_releases_a_hold():
     assert str(value) == "x + x"
     assert eval(repr(value), {"hold": hold, "x": x}) == value
     assert value.substitute_exact({held: x}) == 2 * x
+    assert value.evaluate() == 2 * x
+
+
+def test_evaluate_releases_a_held_parse_and_preserves_its_guard():
+    text = "(x + x)/x"
+    value = Expression.parse(text, hold=True)
+    ready = Expression.parse(text)
+    assert value != ready
+    assert value.evaluate() == ready
+    assert ready.evaluate() == ready
+    assert not ready.allows(x.equal_to(0))
+
+
+def test_evaluate_combines_holds_in_a_deferred_result():
+    from verin import hold
+
+    condition = x > 0
+    value = (hold(x) + x).assume.lazy(condition)
+    assert value.is_deferred
+    assert value.evaluate() == (2 * x).assume(condition)
 
 
 @pytest.mark.parametrize("method", ["free_symbols", "operation_count", "to_text"])

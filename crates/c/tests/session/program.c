@@ -137,6 +137,17 @@ static void structure_and_assume(Context *ctx) {
     assert(parse(ctx, "sqrt(x^2)") == root && root != x);
 }
 
+static void release_holds(Context *ctx) {
+    Expr value, ready;
+    verin_parse_options options;
+    verin_parse_options_init(&options);
+    options.hold = true;
+    OK(verin_parse(ctx, "(x+x)/x", N, &options, &value));
+    assert(value != parse(ctx, "(x+x)/x"));
+    OK(verin_evaluate(ctx, value, &ready));
+    assert(ready == parse(ctx, "(x+x)/x"));
+}
+
 static void recording(Context *ctx) {
     Expr input = parse(ctx, "(x+1)^3"), answer;
     OK(verin_expand(ctx, input, NULL, &answer));
@@ -298,6 +309,7 @@ int main(void) {
     OK(verin_context_new(ws, &b));
     settings(a, b);
     structure_and_assume(b);
+    release_holds(b);
     recording(a);
     lazy(ws, b);
     resume(b);
