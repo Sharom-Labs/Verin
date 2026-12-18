@@ -31,6 +31,7 @@
 mod agenda;
 mod build;
 mod cases;
+mod coordinate;
 mod fractional;
 mod matching;
 mod pattern;
@@ -652,6 +653,28 @@ impl<'i, 'c, 'w> Rubi<'i, 'c, 'w> {
                     }
                 }
                 None => {}
+            }
+        }
+        // Once the original profile has failed, try a finite change of
+        // coordinates. Never lose an earlier partial answer or record a
+        // child rule as a replay of the whole change of variables.
+        if share && !self.exhausted() {
+            let mark = self.citations.borrow().len();
+            match self.in_power_coordinate(agenda, f, depth).await {
+                Ok(Some(answer)) if cedar_rewriting::is_complete(ctx, answer)? => {
+                    for citation in &mut self.citations.borrow_mut()[mark..] {
+                        citation.replay = None;
+                    }
+                    return Ok(Some(answer));
+                }
+                Ok(_)
+                | Err(Error {
+                    kind: ErrorKind::Undefined { .. },
+                    ..
+                }) => {
+                    self.citations.borrow_mut().truncate(mark);
+                }
+                Err(error) => return Err(error),
             }
         }
         Ok(partial.map(|(result, cited)| {

@@ -628,3 +628,33 @@ fn on_worker_stack(body: impl FnOnce() + Send + 'static) {
         .join()
         .unwrap();
 }
+
+#[test]
+#[ignore = "slow: loads the pinned Rubi rules"]
+fn polynomial_multipliers_in_a_power_coordinate() {
+    for input in [
+        "x^4/sqrt(a+b*x)",
+        "x^5/(2+3*x^2)^(9/2)",
+        "(x^2+1)/(2+3*x)^3",
+    ] {
+        let (answer, level, cites) = certified(REAL, input);
+        assert!(!answer.contains("integral("), "{answer}");
+        assert!(
+            matches!(
+                level,
+                EvidenceLevel::NumericallyChecked | EvidenceLevel::CedarProved
+            ),
+            "{input}: {level:?}"
+        );
+        if input.contains('b') {
+            assert!(
+                answer.contains("b = 0") && answer.contains("b·x + a > 0"),
+                "{answer}"
+            );
+            assert!(
+                cites.iter().any(|t| t == "Cedar.Rules.Rubi.power_real"),
+                "{cites:?}"
+            );
+        }
+    }
+}
