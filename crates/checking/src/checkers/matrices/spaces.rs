@@ -22,17 +22,6 @@ macro_rules! take {
     };
 }
 
-/// The rows of the reduced form that are not zero.
-fn nonzero_reduced(matrix: &PointMatrix, run: &cedar_execution::Run) -> Result<PointMatrix, Error> {
-    let reduction = row_reduce(matrix, run)?;
-    let rank = reduction.pivots.len();
-    Ok(PointMatrix {
-        rows: rank,
-        columns: matrix.columns,
-        entries: reduction.reduced.entries[..rank * matrix.columns].to_vec(),
-    })
-}
-
 pub(crate) fn check_echelon_form(
     ctx: &Ctx<'_>,
     inputs: &[Value],
@@ -128,10 +117,7 @@ pub(crate) fn check_basis(
                 columns: a.columns,
                 entries: found.into_iter().flat_map(|v| v.entries).collect(),
             };
-            let independent = row_reduce(&stacked, run)?.pivots.len() == vectors.len();
-            return Ok(holds(
-                independent && nonzero_reduced(&stacked, run)? == nonzero_reduced(&a, run)?,
-            ));
+            return Ok(holds(crate::core::matrix::row_basis(a, stacked, run)?));
         }
         // Columns: they are the input's columns at its pivot columns here.
         let pivots = row_reduce(&a, run)?.pivots;
@@ -140,7 +126,7 @@ pub(crate) fn check_basis(
         }
         let mut matches = true;
         for (v, &pivot) in found.iter().zip(&pivots) {
-            matches &= (0..a.rows).all(|row| v.at(row, 0) == a.at(row, pivot));
+            matches &= a.column_is(pivot, v, run)?;
         }
         Ok(holds(matches))
     })?;

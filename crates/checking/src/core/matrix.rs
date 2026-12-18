@@ -318,3 +318,57 @@ impl PointMatrix {
         i == self.rows
     }
 }
+
+/// Project a rectangle or one column of an existing matrix. The adapter
+/// supplies vectors in the order claimed, not a choice of pivot indices.
+struct Projection {
+    first: usize,
+}
+impl Grid for Projection {
+    fn cell(
+        &self,
+        a: &PointMatrix,
+        _: &PointMatrix,
+        i: usize,
+        j: usize,
+        _: &Run,
+    ) -> Result<Gaussian, ArithmeticError> {
+        Ok(a.at(i, self.first + j).clone())
+    }
+}
+
+impl PointMatrix {
+    pub fn column_is(&self, j: usize, v: &PointMatrix, run: &Run) -> Result<bool, ArithmeticError> {
+        Ok(build(&Projection { first: j }, self, self, self.rows, 1, run)?.same(v))
+    }
+}
+
+/// The adapter has already checked the individual kernel products.
+pub fn kernel_size(
+    a: PointMatrix,
+    stacked: PointMatrix,
+    run: &Run,
+) -> Result<bool, ArithmeticError> {
+    let count = stacked.rows;
+    let n = a.columns;
+    let independent = row_reduce(stacked, run)?.pivots.len() == count;
+    let rank = row_reduce(a, run)?.pivots.len();
+    Ok(independent && count == n - rank)
+}
+
+/// Reducing the stack once gives both the independence test and the
+/// canonical rows to compare with the nonzero part of the input's RREF.
+pub fn row_basis(a: PointMatrix, stacked: PointMatrix, run: &Run) -> Result<bool, ArithmeticError> {
+    let count = stacked.rows;
+    let s = row_reduce(stacked, run)?;
+    if s.pivots.len() != count {
+        return Ok(false);
+    }
+    let t = row_reduce(a, run)?;
+    if t.pivots.len() != count {
+        return Ok(false);
+    }
+    let r = &t.reduced;
+    let top = build(&Projection { first: 0 }, r, r, count, r.columns, run)?;
+    Ok(s.reduced.same(&top))
+}

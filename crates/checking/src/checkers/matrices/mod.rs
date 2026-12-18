@@ -19,8 +19,7 @@
 //!
 //! A numbers-only matrix has no symbols, so one exact point decides the
 //! claim: `CedarProved`. With symbols, agreeing points give
-//! `NumericallyChecked`. Entries that evaluate only to boxes (`I`, `pi`)
-//! skip the point for now.
+//! `NumericallyChecked`. A box can never supply an exact matrix entry.
 
 pub(crate) mod arithmetic;
 mod cofactors;
@@ -44,19 +43,31 @@ pub const MATRIX_AT_POINTS: &str = "matrix_at_points";
 /// The linear-algebra operations, and the certificate kinds this module
 /// checks by name: their payloads are listed in `cedar-linear-algebra`'s
 /// `certificates` module.
-pub(crate) const CHECKS: Checks = Checks {
+pub(crate) const ADJUGATE: Checks = Checks {
+    verified: true,
+    operations: &[(
+        "adjugate",
+        MATRIX_AT_POINTS,
+        Some(cofactors::check_adjugate),
+    )],
+    certificates: &[("adjugate", Some(check_certificate))],
+};
+
+// Keep registration order (including certificate kind IDs). Only the
+// characteristic polynomial requires sampling the indeterminate.
+pub(crate) const CHARACTERISTIC: Checks = Checks {
     verified: false,
+    operations: &[(
+        "characteristic_polynomial",
+        MATRIX_AT_POINTS,
+        Some(check_characteristic_polynomial),
+    )],
+    certificates: &[("characteristic_polynomial", Some(check_certificate))],
+};
+
+pub(crate) const EXACT: Checks = Checks {
+    verified: true,
     operations: &[
-        (
-            "adjugate",
-            MATRIX_AT_POINTS,
-            Some(cofactors::check_adjugate),
-        ),
-        (
-            "characteristic_polynomial",
-            MATRIX_AT_POINTS,
-            Some(check_characteristic_polynomial),
-        ),
         (
             "cofactor",
             MATRIX_AT_POINTS,
@@ -97,8 +108,6 @@ pub(crate) const CHECKS: Checks = Checks {
         ("row_space", MATRIX_AT_POINTS, Some(spaces::check_row_space)),
     ],
     certificates: &[
-        ("adjugate", Some(check_certificate)),
-        ("characteristic_polynomial", Some(check_certificate)),
         ("cofactor", Some(check_certificate)),
         ("cofactor_matrix", Some(check_certificate)),
         ("column_space", Some(check_certificate)),
@@ -503,11 +512,7 @@ fn check_null_space(
             columns: a.columns,
             entries: columns.into_iter().flat_map(|v| v.entries).collect(),
         };
-        let independent = row_reduce(&stacked, run)?.pivots.len() == vectors.len();
-        let nullity = a.columns - row_reduce(&a, run)?.pivots.len();
-        Ok(if !independent {
-            Verdict::Skip
-        } else if vectors.len() == nullity {
+        Ok(if crate::core::matrix::kernel_size(a, stacked, run)? {
             Verdict::Holds
         } else {
             Verdict::Skip

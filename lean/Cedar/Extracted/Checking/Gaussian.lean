@@ -2169,4 +2169,131 @@ def core.matrix.PointMatrix.is_echelon
   let (i, i1) ← core.matrix.PointMatrix.is_echelon_loop self 0#usize 0#usize
   ok (i1 = i)
 
+/-- [cedar_checking::core::matrix::Projection]
+    Source: 'crates/checking/src/core/matrix.rs', lines 324:0-326:1 -/
+structure core.matrix.Projection where
+  first : Std.Usize
+
+/-- [cedar_checking::core::matrix::{impl cedar_checking::core::matrix::Grid for cedar_checking::core::matrix::Projection}::cell]:
+    Source: 'crates/checking/src/core/matrix.rs', lines 328:4-337:5 -/
+def core.matrix.Projection.Insts.Cedar_checkingCoreMatrixGrid.cell
+  (self : core.matrix.Projection) (a : core.matrix.PointMatrix)
+  (pm : core.matrix.PointMatrix) (i : Std.Usize) (j : Std.Usize)
+  (r : cedar_arithmetic.cedar_execution.run.Run) :
+  Result (core.result.Result core.gaussian.Gaussian
+    cedar_arithmetic.error.ArithmeticError)
+  := do
+  let i1 ← self.first + j
+  let g ← core.matrix.PointMatrix.at a i i1
+  let g1 ← core.gaussian.Gaussian.Insts.CoreCloneClone.clone g
+  ok (core.result.Result.Ok g1)
+
+/-- Trait implementation: [cedar_checking::core::matrix::{impl cedar_checking::core::matrix::Grid for cedar_checking::core::matrix::Projection}]
+    Source: 'crates/checking/src/core/matrix.rs', lines 327:0-338:1 -/
+@[reducible]
+def core.matrix.Projection.Insts.Cedar_checkingCoreMatrixGrid :
+  core.matrix.Grid core.matrix.Projection := {
+  cell := core.matrix.Projection.Insts.Cedar_checkingCoreMatrixGrid.cell
+}
+
+/-- [cedar_checking::core::matrix::{cedar_checking::core::matrix::PointMatrix}::column_is]:
+    Source: 'crates/checking/src/core/matrix.rs', lines 341:4-343:5
+    Visibility: public -/
+def core.matrix.PointMatrix.column_is
+  (self : core.matrix.PointMatrix) (j : Std.Usize)
+  (v : core.matrix.PointMatrix) (run : cedar_arithmetic.cedar_execution.run.Run) :
+  Result (core.result.Result Bool cedar_arithmetic.error.ArithmeticError)
+  := do
+  let r ←
+    core.matrix.build core.matrix.Projection.Insts.Cedar_checkingCoreMatrixGrid
+      { first := j } self self self.rows 1#usize run
+  let cf ← core.result.Result.Insts.CoreOpsTry.branch r
+  match cf with
+  | core.ops.control_flow.ControlFlow.Continue val =>
+    let b ← core.matrix.PointMatrix.same val v
+    ok (core.result.Result.Ok b)
+  | core.ops.control_flow.ControlFlow.Break residual =>
+    core.result.Result.Insts.CoreOpsTry_traitFromResidualResult.from_residual
+      Bool (core.convert.FromSame cedar_arithmetic.error.ArithmeticError)
+      residual
+
+/-- [cedar_checking::core::matrix::kernel_size]:
+    Source: 'crates/checking/src/core/matrix.rs', lines 347:0-357:1
+    Visibility: public -/
+def core.matrix.kernel_size
+  (a : core.matrix.PointMatrix) (stacked : core.matrix.PointMatrix)
+  (run : cedar_arithmetic.cedar_execution.run.Run) :
+  Result (core.result.Result Bool cedar_arithmetic.error.ArithmeticError)
+  := do
+  let r ← core.matrix.row_reduce stacked run
+  let cf ← core.result.Result.Insts.CoreOpsTry.branch r
+  match cf with
+  | core.ops.control_flow.ControlFlow.Continue val =>
+    let i := alloc.vec.Vec.len val.pivots
+    let r1 ← core.matrix.row_reduce a run
+    let cf1 ← core.result.Result.Insts.CoreOpsTry.branch r1
+    match cf1 with
+    | core.ops.control_flow.ControlFlow.Continue val1 =>
+      let rank := alloc.vec.Vec.len val1.pivots
+      if i = stacked.rows
+      then
+        let i1 ← a.columns - rank
+        ok (core.result.Result.Ok (stacked.rows = i1))
+      else ok (core.result.Result.Ok false)
+    | core.ops.control_flow.ControlFlow.Break residual =>
+      core.result.Result.Insts.CoreOpsTry_traitFromResidualResult.from_residual
+        Bool (core.convert.FromSame cedar_arithmetic.error.ArithmeticError)
+        residual
+  | core.ops.control_flow.ControlFlow.Break residual =>
+    core.result.Result.Insts.CoreOpsTry_traitFromResidualResult.from_residual
+      Bool (core.convert.FromSame cedar_arithmetic.error.ArithmeticError)
+      residual
+
+/-- [cedar_checking::core::matrix::row_basis]:
+    Source: 'crates/checking/src/core/matrix.rs', lines 361:0-374:1
+    Visibility: public -/
+def core.matrix.row_basis
+  (a : core.matrix.PointMatrix) (stacked : core.matrix.PointMatrix)
+  (run : cedar_arithmetic.cedar_execution.run.Run) :
+  Result (core.result.Result Bool cedar_arithmetic.error.ArithmeticError)
+  := do
+  let r ← core.matrix.row_reduce stacked run
+  let cf ← core.result.Result.Insts.CoreOpsTry.branch r
+  match cf with
+  | core.ops.control_flow.ControlFlow.Continue val =>
+    let i := alloc.vec.Vec.len val.pivots
+    if i != stacked.rows
+    then ok (core.result.Result.Ok false)
+    else
+      let r1 ← core.matrix.row_reduce a run
+      let cf1 ← core.result.Result.Insts.CoreOpsTry.branch r1
+      match cf1 with
+      | core.ops.control_flow.ControlFlow.Continue val1 =>
+        let i1 := alloc.vec.Vec.len val1.pivots
+        if i1 != stacked.rows
+        then ok (core.result.Result.Ok false)
+        else
+          let r2 ←
+            core.matrix.build
+              core.matrix.Projection.Insts.Cedar_checkingCoreMatrixGrid
+              { first := 0#usize } val1.reduced val1.reduced stacked.rows
+              val1.reduced.columns run
+          let cf2 ← core.result.Result.Insts.CoreOpsTry.branch r2
+          match cf2 with
+          | core.ops.control_flow.ControlFlow.Continue val2 =>
+            let b ← core.matrix.PointMatrix.same val.reduced val2
+            ok (core.result.Result.Ok b)
+          | core.ops.control_flow.ControlFlow.Break residual =>
+            core.result.Result.Insts.CoreOpsTry_traitFromResidualResult.from_residual
+              Bool (core.convert.FromSame
+              cedar_arithmetic.error.ArithmeticError) residual
+      | core.ops.control_flow.ControlFlow.Break residual =>
+        core.result.Result.Insts.CoreOpsTry_traitFromResidualResult.from_residual
+          Bool (core.convert.FromSame cedar_arithmetic.error.ArithmeticError)
+          residual
+  | core.ops.control_flow.ControlFlow.Break residual =>
+    core.result.Result.Insts.CoreOpsTry_traitFromResidualResult.from_residual
+      Bool (core.convert.FromSame cedar_arithmetic.error.ArithmeticError)
+      residual
+
 end cedar_checking
