@@ -68,6 +68,7 @@ pub(crate) fn simplify_impl(
         },
         started,
         diagnostic,
+        keep_steps: !resumable || ctx.recording(),
         time_budget: options.time_budget,
         memory_budget: options.memory_budget,
     };
@@ -150,6 +151,7 @@ struct Engine<'c, 'w, 'o> {
     equality: EqualityCache,
     started: Duration,
     diagnostic: bool,
+    keep_steps: bool,
     time_budget: Option<Duration>,
     memory_budget: Option<u64>,
 }
@@ -317,8 +319,8 @@ impl Engine<'_, '_, '_> {
         loop {
             ctx.check()?;
             let (value, guards) = match ctx.view(node)? {
-                NodeView::Guarded { value, conditions } => (value, conditions.to_vec()),
-                _ => (node, Vec::new()),
+                NodeView::Guarded { value, conditions } => (value, conditions),
+                _ => (node, &[][..]),
             };
             let NodeView::Call {
                 function,
@@ -411,18 +413,20 @@ impl Engine<'_, '_, '_> {
                 self.report.trace[trace].after = Some(rewrite.output);
                 self.report.trace[trace].accepted = true;
             }
-            self.report.steps.push(SimplifyStep {
-                method: METHODS[index].name.into(),
-                subject: value,
-                output: rewrite.output,
-                theorems: rewrite.theorems,
-                conditions: rewrite.conditions,
-                elapsed,
-            });
+            if self.keep_steps {
+                self.report.steps.push(SimplifyStep {
+                    method: METHODS[index].name.into(),
+                    subject: value,
+                    output: rewrite.output,
+                    theorems: rewrite.theorems,
+                    conditions: rewrite.conditions,
+                    elapsed,
+                });
+            }
             node = if guards.is_empty() {
                 rewrite.output
             } else {
-                ctx.guarded(rewrite.output, &guards)?
+                ctx.guarded(rewrite.output, guards)?
             };
             if self.report.budget_exhausted {
                 return Ok(node);

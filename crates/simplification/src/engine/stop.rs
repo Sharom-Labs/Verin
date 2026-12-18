@@ -276,7 +276,7 @@ fn needs_an_operation(ctx: &Ctx<'_>, best: Expr) -> Result<bool, Error> {
             var(x)?
                 && matches!(ctx.view(y)?, NodeView::Integer(n) if n.to_i64().is_some_and(|n| n >= 2))
         }
-        [x] if is(B::Sin) || is(B::Cos) || is(B::Exp) => var(x)?,
+        [x] if is(B::Sin) || is(B::Cos) || is(B::Exp) || is(B::Tan) || is(B::Log) => var(x)?,
         _ => false,
     })
 }

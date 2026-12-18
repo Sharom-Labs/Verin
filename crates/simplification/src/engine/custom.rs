@@ -147,7 +147,7 @@ impl Engine<'_, '_, '_> {
             if !self.room() {
                 break;
             }
-            let started = ctx.run().clock().elapsed();
+            let started = self.diagnostic.then(|| ctx.run().clock().elapsed());
             let remaining = self.remaining();
             let mut attempt = |ctx: &Ctx<'_>| -> Result<_, Error> {
                 let Some(out) = method.run(ctx, node)? else {
@@ -176,7 +176,9 @@ impl Engine<'_, '_, '_> {
             let Some(Some((out, cost))) = self.completed(result)? else {
                 continue;
             };
-            let elapsed = ctx.run().clock().elapsed().saturating_sub(started);
+            let elapsed = started.map_or(std::time::Duration::ZERO, |started| {
+                ctx.run().clock().elapsed().saturating_sub(started)
+            });
             let trace = self.report.trace.len();
             if self.diagnostic {
                 self.report.trace.push(ReportStep {
@@ -209,14 +211,16 @@ impl Engine<'_, '_, '_> {
                     trace.evidence = Some(assumption(name));
                 }
             }
-            self.report.steps.push(SimplifyStep {
-                method: name.to_owned().into(),
-                subject: node,
-                output: out,
-                theorems: Vec::new(),
-                conditions: Vec::new(),
-                elapsed,
-            });
+            if self.keep_steps {
+                self.report.steps.push(SimplifyStep {
+                    method: name.to_owned().into(),
+                    subject: node,
+                    output: out,
+                    theorems: Vec::new(),
+                    conditions: Vec::new(),
+                    elapsed,
+                });
+            }
             out
         } else {
             node

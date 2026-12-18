@@ -598,7 +598,7 @@ impl Engine<'_, '_, '_> {
     }
 
     fn record_winner(&mut self, method: &'static str, baseline: Expr, winner: Expr) {
-        if baseline != winner {
+        if self.keep_steps && baseline != winner {
             self.report.steps.push(SimplifyStep {
                 method: method.into(),
                 subject: baseline,
