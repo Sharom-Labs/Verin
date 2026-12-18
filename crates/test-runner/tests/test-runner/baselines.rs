@@ -75,14 +75,20 @@ fn a_restart_makes_one_run_the_whole_baseline() {
 }
 
 #[test]
-fn branches_only_record_tests_without_baselines() {
+fn branches_only_record_missing_baselines() {
     let _test = start();
     let mut store = BaselineStore::new("machine");
     store.update([("p/t::old", &wall(100))], UpdateMode::Rolling);
+    let guarded = |instructions| Metrics {
+        instructions: Some(instructions),
+        ..wall(900)
+    };
     store.update(
-        [("p/t::old", &wall(900)), ("p/t::new", &wall(50))],
+        [("p/t::old", &guarded(1_000)), ("p/t::new", &wall(50))],
         UpdateMode::NewTestsOnly,
     );
+    store.update([("p/t::old", &guarded(9_000))], UpdateMode::NewTestsOnly);
+    assert_eq!(store.summary("p/t::old").unwrap().instructions, Some(1_000));
     assert_eq!(
         store.summary("p/t::old").unwrap().wall_nanoseconds,
         Some(100)

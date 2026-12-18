@@ -371,10 +371,6 @@ exact budget applies to each reduced numerator and denominator; `sqrt(t)` is `t*
   review: the new hand-written soundness arguments for the heuristic gcd's smaller evaluation
   point and cofactor route (`crates/polynomials/src/multivariate/gcd/heuristic/mod.rs`) —
   candidates for Lean statements.
-- **Test runner (2026-12-17):** the approved "Test timing" design says a test that "slowed
-  alone" is a regression; the runner now judges tests without a measurement guard (322 of them)
-  by the 1 ms budget only, because their wall times proved to be noise. Confirm, or ask for guards
-  in every test? Instruction baselines are now the median of the latest 3 (memory: latest sample).
 - **Resultants (2026-12-17):** names `pseudo_remainder`, `subresultants` (returns a List),
   `resultant`, `discriminant` (method; raises for constants where SymPy returns 0), `degree`
   (total degree in listed variables), core `MultivariateGaussianPolynomial`. Benchmark mapping:

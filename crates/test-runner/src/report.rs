@@ -243,7 +243,12 @@ impl RunReport {
         if !flagged.is_empty() {
             let _ = writeln!(out, "regressions (flagged):\n{flagged}");
         }
-        let contended = self.listed(policy, |f| matches!(f, Finding::Contended { .. }));
+        let contended = self.listed(policy, |f| {
+            matches!(
+                f,
+                Finding::Contended { .. } | Finding::ContendedBudget { .. }
+            )
+        });
         if !contended.is_empty() {
             let _ = writeln!(out, "slower but explained by contention:\n{contended}");
         }
@@ -292,6 +297,14 @@ pub fn describe(finding: &Finding) -> String {
             budget_nanoseconds,
         } => format!(
             "median {} over the {} budget (move it to a slower tier or make it faster)",
+            duration(*calibrated_nanoseconds),
+            duration(*budget_nanoseconds)
+        ),
+        Finding::ContendedBudget {
+            calibrated_nanoseconds,
+            budget_nanoseconds,
+        } => format!(
+            "median {} over the {} budget during measured contention",
             duration(*calibrated_nanoseconds),
             duration(*budget_nanoseconds)
         ),
