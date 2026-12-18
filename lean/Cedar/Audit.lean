@@ -18,6 +18,7 @@ import all Cedar.MustFail.RootIsolation
 import all Cedar.MustFail.Rubi
 import all Cedar.MustFail.SeriesIntegral
 import all Cedar.MustFail.SeriesValuation
+import all Cedar.MustFail.Translation
 import all Cedar.Replay.Basis
 import all Cedar.Replay.Isolation
 import all Cedar.Replay.Minimal
