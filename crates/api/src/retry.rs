@@ -40,6 +40,12 @@ pub fn retry_incomplete(ctx: &Ctx<'_>, value: Expr) -> Result<Expr, Error> {
                 };
                 vec![expr(*integrand), expr(*variable), Value::Text(method)]
             }
+            ("simplify", [_, payload]) => {
+                let Some(args) = verin_incomplete::read_resume(ctx, *payload)? else {
+                    continue;
+                };
+                args
+            }
             ("simplify", [best]) => vec![
                 expr(*best),
                 Value::Nothing,

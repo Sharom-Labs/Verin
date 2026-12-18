@@ -13,7 +13,7 @@ pub(crate) fn simplify_operation(ctx: &Ctx<'_>, arguments: &[Value]) -> Result<V
         return Err(invalid("expression", "simplify takes one expression"));
     };
     let options = Options::from_arguments(ctx, rest)?;
-    let (result, report) = simplify_impl(ctx, *expression, &options, true, false)?;
+    let (result, report) = simplify_impl(ctx, *expression, &options, Some(arguments), false)?;
     if ctx.recording() && result != *expression && report.assumed.is_empty() {
         // A checked custom callback is not itself part of the proof. Keep
         // host callbacks out of the recorded arguments and replay the
@@ -29,7 +29,15 @@ pub(crate) fn simplify_operation(ctx: &Ctx<'_>, arguments: &[Value]) -> Result<V
         crate::report::record(ctx, inputs, *expression, result, &report.steps)?;
     }
     let result = match report.limit {
-        Some(limit) => ctx.incomplete_best("simplify", result, limit)?,
+        Some(limit) => {
+            use verin_incomplete::Reason;
+            use verin_kernel::IncompleteLimit;
+            let reason = match limit {
+                IncompleteLimit::Time => Reason::Time,
+                IncompleteLimit::Memory => Reason::Memory,
+            };
+            verin_incomplete::simplify(ctx, reason, result, arguments)?
+        }
         None => result,
     };
     Ok(Value::Expr(result))
@@ -88,7 +96,7 @@ pub(crate) fn report_operation(ctx: &Ctx<'_>, arguments: &[Value]) -> Result<Val
         }
     };
     let options = Options::from_arguments(ctx, &options)?;
-    let (result, report) = simplify_impl(ctx, *expression, &options, false, true)?;
+    let (result, report) = simplify_impl(ctx, *expression, &options, None, true)?;
     let operation = ctx.operation("simplify");
     let empty = &[][..];
     let checkers = operation.map_or(empty, |operation| ctx.registry().checkers(operation));

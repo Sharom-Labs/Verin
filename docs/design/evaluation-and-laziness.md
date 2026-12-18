@@ -34,10 +34,14 @@ running out of resources.
   notebook forms. Notebook display still identifies the incomplete parts.
 - With a larger scope limit, explicit `.evaluate()` continues marked
   factorization and integration without recomputing their completed siblings.
-  An unmarked `integral` is not retried. Explicit evaluation of a simplify
-  marker uses its best form with default simplification options. To retain
-  custom options, retry the original call; disk-cache checkpoints are still
-  reused where available.
+  An unmarked `integral` is not retried. Simplification keeps the best form
+  for ordinary mathematics and display. `repr` also preserves non-default
+  invocation options, including ordered custom rule sets, weights and evidence
+  requirements. Explicit evaluation uses those options with the new limits;
+  it does not carry over the exhausted per-call budget. Opaque host callbacks
+  cannot be reconstructed: a marker that needs one stays unfinished, and
+  the original call must be supplied again. The original invocation can
+  still reuse a disk-cache checkpoint where available.
 
 Shared time and memory dispatch returns an inspectable unevaluated call
 when an operation cannot publish an answer. Rust expression and Truth
@@ -48,8 +52,7 @@ scalar or collection.
 
 **Partial-result follow-ups:** save progress through multivariate lifting and
 across square-free layers or rational denominators; keep progress within a
-single long integration method (and for dimensioned integrals); preserve
-custom simplification options on reconstructed values; extend explicit retry
+single long integration method (and for dimensioned integrals); extend explicit retry
 past the supported operations. Hard memory stops do not do extra work to
 assemble a partial sum or product.
 

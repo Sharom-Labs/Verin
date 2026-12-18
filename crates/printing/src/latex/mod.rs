@@ -222,7 +222,7 @@ impl<'w> Printer<'_, 'w> {
                 self.out.push(c);
             }
             self.out.push_str(r"}\left(");
-            for index in 0..invocation.display_len(self.ctx)? {
+            for index in 0..invocation.display_len(self.ctx, false)? {
                 if index != 0 {
                     self.out.push_str(", ");
                 }

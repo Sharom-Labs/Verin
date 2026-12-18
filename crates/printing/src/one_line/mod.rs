@@ -238,7 +238,7 @@ impl<'w> Printer<'_, 'w> {
             self.out.push_str(", ");
             self.out.push_str(invocation.display_name());
             self.out.push('(');
-            for index in 0..invocation.display_len(self.ctx)? {
+            for index in 0..invocation.display_len(self.ctx, self.reconstruct)? {
                 if index != 0 {
                     self.out.push_str(", ");
                 }

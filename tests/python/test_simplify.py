@@ -270,3 +270,42 @@ def test_checked_custom_square_expansion_requires_the_correct_cross_term(cross_c
     else:
         with pytest.raises(InsufficientEvidence, match=r"custom\.expansion"):
             source.simplify.report(**options)
+
+
+@pytest.mark.parametrize("budget", [timedelta(0), {"memory": 0}])
+@pytest.mark.parametrize("case", ["selection", "weights", "custom_rules", "checked"])
+def test_reconstructed_simplify_resumes_with_the_original_options(case, budget):
+    from verin import InsufficientEvidence, Rule, pattern_variable
+
+    x = Expression.parse("x")
+    if case == "weights":
+        expression = Expression.parse("sin(x)/cos(x)")
+        options = dict(method=["trig.matching"], cost={Expression.parse("tan"): 10})
+    elif case == "selection":
+        expression = Expression.parse("sin(x)^2+cos(x)^2")
+        options = dict(method_exclude="trig", strategy="portfolio")
+    else:
+        expression = Expression.parse("sin(x)")
+        u = pattern_variable("u")
+        rule = Rule(Expression.parse("sin")(u), becomes=u)
+        options = dict(method="custom", method_custom={"project": [rule]}, checked=case == "checked")
+    stopped = expression.simplify(budget=budget, **options)
+    assert not stopped.is_complete()
+    restored = eval(repr(stopped), {"Expression": Expression, "x": x})
+    assert restored == stopped
+    if case == "checked":
+        with pytest.raises(InsufficientEvidence):
+            expression.simplify(**options)
+        with pytest.raises(InsufficientEvidence):
+            restored.evaluate()
+    else:
+        expected = expression.simplify(**options)
+        assert expected != expression.simplify()
+        assert restored.evaluate() == expected
+
+
+def test_a_reconstructed_opaque_simplify_callback_does_not_fall_back_to_defaults():
+    expression = Expression.parse("sin(x)^2+cos(x)^2")
+    stopped = expression.simplify(budget=timedelta(0), cost=lambda _: 0)
+    restored = eval(repr(stopped), {"Expression": Expression})
+    assert not restored.evaluate().is_complete()

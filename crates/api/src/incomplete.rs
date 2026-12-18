@@ -35,11 +35,12 @@ pub(crate) fn interrupted_call(
     arguments: &[Value],
     resource: Resource,
 ) -> Result<Expr, Error> {
-    let arguments = if name == "simplify" {
-        &arguments[..arguments.len().min(1)]
-    } else {
-        arguments
-    };
+    if name == "simplify"
+        && let Some(Value::Expr(expression)) = arguments.first()
+    {
+        let best = input_expression(ctx, *expression)?;
+        return verin_incomplete::simplify(ctx, resource, best, arguments);
+    }
     let inputs = arguments
         .iter()
         .map(|value| input(ctx, value))

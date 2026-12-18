@@ -2,12 +2,17 @@
 //! stopped call, and neither its name nor its text options are math symbols.
 
 use verin_kernel::{
-    Ctx, Decorations, Error, ErrorKind, Expr, FunctionDescriptor, FunctionId, FunctionProperties,
-    IncompleteLimit, Integer, NodeView, PropertyValue, RegistrationError, RegistryBuilder,
+    Ctx, Decorations, Error, ErrorKind, Expr, FactBits, FunctionDescriptor, FunctionId,
+    FunctionProperties, IncompleteLimit, Integer, NodeView, PropertyValue, RegistrationError,
+    RegistryBuilder,
 };
+
+mod values;
+pub use values::{read_resume, resume_payload, simplify};
 
 const CALL: &str = "uncomputed";
 const TEXT: &str = "verin.internal.incomplete_text";
+const RESUME_VIEW: &str = "verin.internal.incomplete_resume_view";
 
 #[derive(Clone, Copy)]
 pub enum Reason {
@@ -106,6 +111,25 @@ pub fn register(builder: &mut RegistryBuilder) -> Result<(), RegistrationError> 
     }
     register_head(builder, CALL, None)?;
     register_head(builder, TEXT, Some(1))?;
+    // Nest a presentation-only view inside the ordinary best-result
+    // wrapper. The kernel already projects the first argument of such a
+    // view for mathematics; only the diagnostic printer opens the payload.
+    builder.function(FunctionDescriptor {
+        name: RESUME_VIEW.into(),
+        decorations: Decorations::default(),
+        arity: Some(2),
+        properties: FunctionProperties {
+            holds_arguments: true,
+            keeps_argument_guards: true,
+            ..FunctionProperties::default()
+        },
+        construct: None,
+        facts: Some(|ctx, _, args| {
+            let mut facts = ctx.stored_facts(args[0]).expect("checked argument").clone();
+            facts.bits.0 |= FactBits::PRESENTATION;
+            facts
+        }),
+    })?;
     Ok(())
 }
 
@@ -138,7 +162,10 @@ fn head(ctx: &Ctx<'_>, name: &str) -> Result<FunctionId, Error> {
 }
 
 pub fn build(ctx: &Ctx<'_>, reason: Reason, name: &str, inputs: &[Expr]) -> Result<Expr, Error> {
-    if let [best] = inputs {
+    if let [best, rest @ ..] = inputs
+        && rest.len() <= 1
+        && (rest.is_empty() || values::is_payload(ctx, rest[0])?)
+    {
         let limit = match reason {
             Reason::Time => Some(IncompleteLimit::Time),
             Reason::Memory => Some(IncompleteLimit::Memory),
@@ -154,7 +181,11 @@ pub fn build(ctx: &Ctx<'_>, reason: Reason, name: &str, inputs: &[Expr]) -> Resu
                 ))
                 .is_some()
         {
-            return ctx.incomplete_best(name, *best, limit);
+            let best = match rest {
+                [payload] => ctx.construct(head(ctx, RESUME_VIEW)?, &[*best, *payload])?,
+                _ => *best,
+            };
+            return ctx.incomplete_best(name, best, limit);
         }
     }
     let call = call(ctx, name, inputs)?;
@@ -240,7 +271,14 @@ impl Invocation<'_> {
         }
     }
 
-    pub fn display_len(&self, ctx: &Ctx<'_>) -> Result<usize, Error> {
+    pub fn display_len(&self, ctx: &Ctx<'_>, reconstruct: bool) -> Result<usize, Error> {
+        if !reconstruct
+            && self.name == "simplify"
+            && self.inputs.len() == 2
+            && values::is_payload(ctx, self.inputs[1])?
+        {
+            return Ok(1);
+        }
         if self.name == "integrate"
             && self.inputs.len() == 3
             && self.input_text(ctx, 2)?.as_deref() == Some("auto")
@@ -265,12 +303,12 @@ pub fn view<'w>(
     function: FunctionId,
     arguments: &'w [Expr],
 ) -> Result<Option<Invocation<'w>>, Error> {
-    let [call] = arguments else { return Ok(None) };
     let registry = ctx.registry();
     let Some(descriptor) = registry.function_descriptor(function) else {
         return Ok(None);
     };
     if let Some(reason) = Reason::from_key(&descriptor.name) {
+        let [call] = arguments else { return Ok(None) };
         let NodeView::Call {
             function,
             arguments: [name, inputs @ ..],
@@ -311,10 +349,17 @@ pub fn view<'w>(
             .strip_suffix(reason.key())
             .and_then(|s| s.strip_suffix('_'))
     {
+        let inputs = match ctx.view(best.value)? {
+            NodeView::Call {
+                function,
+                arguments,
+            } if Some(function) == registry.function(RESUME_VIEW) => arguments,
+            _ => arguments,
+        };
         return Ok(Some(Invocation {
             reason,
             name: decode_name(encoded),
-            inputs: arguments,
+            inputs,
             legacy: false,
         }));
     }
