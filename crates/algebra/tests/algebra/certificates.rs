@@ -97,11 +97,9 @@ fn gcds_are_proved_and_wrong_ones_refuted() {
         let one = parse(ctx, "1");
         assert!(checked(ctx, "gcd", &[a, b], one).is_err());
         let (c, d) = (parse(ctx, "x**2*y+x*y"), parse(ctx, "x*y**2+y**2"));
+        // Several variables: coprime cofactors by specialization.
         let h = gcd(ctx, c, d)?;
-        assert_eq!(
-            checked(ctx, "gcd", &[c, d], h)?,
-            EvidenceLevel::Inconclusive
-        );
+        assert_eq!(checked(ctx, "gcd", &[c, d], h)?, EvidenceLevel::CedarProved);
         Ok(())
     });
 }

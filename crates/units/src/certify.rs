@@ -10,6 +10,10 @@
 //! prefix, or a coefficient that does not cancel is caught, and nothing
 //! relies on the construction rules that made the result. Sums are not
 //! monomials; they are reported as unsupported rather than guessed.
+//!
+//! The result must also be in the target's units: `c * target` with only
+//! coherent SI units (scale one) left in `c`, never `kilometer` for a
+//! conversion to meters.
 
 use std::collections::BTreeMap;
 
@@ -42,16 +46,143 @@ enum Key {
 }
 
 fn check(ctx: &Ctx<'_>, inputs: &[Value], output: &Value) -> Result<EvidenceLevel, Error> {
-    let ([Value::Expr(value), Value::Expr(_)], Value::Expr(result)) = (inputs, output) else {
+    let ([Value::Expr(value), Value::Expr(target)], Value::Expr(result)) = (inputs, output) else {
         return Ok(EvidenceLevel::Unsupported);
     };
     let (Some(left), Some(right)) = (monomial(ctx, *value)?, monomial(ctx, *result)?) else {
         return Ok(EvidenceLevel::Unsupported);
     };
-    Ok(if left == right {
-        EvidenceLevel::CedarProved
-    } else {
-        EvidenceLevel::Failed
+    if left != right {
+        return Ok(EvidenceLevel::Failed);
+    }
+    // Equal is not enough: the claim is `c * target` with `c` free of
+    // units, so `kilometer` is not `kilometer` converted to meters (R4 in
+    // docs/design/checker-extraction.md). The units of `c` (the result's
+    // beyond the target's) may only be coherent SI units of scale one:
+    // those that turn a quantity symbol (`m` of kind mass, in SI units)
+    // into a number, as in `1000*m/kg*g`.
+    let (Some(wanted), Some(mut found)) = (units_in(ctx, *target)?, units_in(ctx, *result)?) else {
+        return Ok(EvidenceLevel::Unsupported);
+    };
+    for (key, (unit, exponent)) in wanted {
+        let entry = found.entry(key).or_insert((unit, Rational::ZERO));
+        entry.1 = entry.1.subtract(&exponent, ctx.run())?;
+    }
+    for (unit, exponent) in found.values() {
+        if !exponent.is_zero() && !coherent(ctx, *unit)? {
+            return Ok(EvidenceLevel::Failed);
+        }
+    }
+    Ok(EvidenceLevel::CedarProved)
+}
+
+/// Whether `unit` is a coherent SI unit: its scale, prefix included, is
+/// exactly one.
+fn coherent(ctx: &Ctx<'_>, unit: Expr) -> Result<bool, Error> {
+    let Some(unit) = unit_of(ctx, unit)? else {
+        return Ok(false);
+    };
+    let Scale::Exact {
+        numerator,
+        denominator,
+        pi: false,
+    } = unit.entry.scale
+    else {
+        return Ok(false);
+    };
+    let ten = Rational::from_integer(Integer::from_i64(10));
+    let scale = Rational::new(
+        Integer::from_i128(numerator),
+        Integer::from_i128(denominator),
+        ctx.run(),
+    )?
+    .multiply(
+        &ten.power(i64::from(unit.prefix_exponent()), ctx.run())?,
+        ctx.run(),
+    )?;
+    Ok(scale == Rational::ONE)
+}
+
+/// The unit atoms of `e` (by content) and their exponents, when `e` is a
+/// product of unit powers and factors free of units; `None` otherwise.
+fn units_in(ctx: &Ctx<'_>, e: Expr) -> Result<Option<Units>, Error> {
+    let mut units = BTreeMap::new();
+    if !collect_units(ctx, e, &Rational::ONE, &mut units)? {
+        return Ok(None);
+    }
+    Ok(Some(units))
+}
+
+type Units = BTreeMap<u128, (Expr, Rational)>;
+
+fn collect_units(
+    ctx: &Ctx<'_>,
+    e: Expr,
+    exponent: &Rational,
+    into: &mut Units,
+) -> Result<bool, Error> {
+    if unit_of(ctx, e)?.is_some() {
+        let entry = into
+            .entry(ctx.content_hash(e))
+            .or_insert((e, Rational::ZERO));
+        entry.1 = entry.1.add(exponent, ctx.run())?;
+        return Ok(true);
+    }
+    match ctx.view(e)? {
+        NodeView::Call {
+            function,
+            arguments,
+        } if function == BuiltinFunction::Multiply.id() => {
+            for &argument in arguments {
+                if !collect_units(ctx, argument, exponent, into)? {
+                    return Ok(false);
+                }
+            }
+            Ok(true)
+        }
+        NodeView::Call {
+            function,
+            arguments: [base, power],
+        } if function == BuiltinFunction::Power.id() && mentions_unit(ctx, *base)? => {
+            let power = match ctx.view(*power)? {
+                NodeView::Integer(value) => Rational::from_integer(value.clone()),
+                NodeView::Rational(value) => value.clone(),
+                _ => return Ok(false),
+            };
+            collect_units(ctx, *base, &power.multiply(exponent, ctx.run())?, into)
+        }
+        // Any other part must be free of units.
+        _ => Ok(!mentions_unit(ctx, e)?),
+    }
+}
+
+/// Whether a unit occurs anywhere in `e`.
+fn mentions_unit(ctx: &Ctx<'_>, e: Expr) -> Result<bool, Error> {
+    if unit_of(ctx, e)?.is_some() {
+        return Ok(true);
+    }
+    Ok(match ctx.view(e)? {
+        NodeView::Call { arguments, .. } => {
+            for &argument in arguments {
+                if mentions_unit(ctx, argument)? {
+                    return Ok(true);
+                }
+            }
+            false
+        }
+        NodeView::Apply { head, arguments } => {
+            if mentions_unit(ctx, head)? {
+                return Ok(true);
+            }
+            for &argument in arguments {
+                if mentions_unit(ctx, argument)? {
+                    return Ok(true);
+                }
+            }
+            false
+        }
+        NodeView::Guarded { .. } | NodeView::Pending(_) | NodeView::Lambda { .. } => true,
+        _ => false,
     })
 }
 

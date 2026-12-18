@@ -13,6 +13,7 @@ use super::super::evaluate::Evaluation;
 use super::super::gaussian::Gaussian;
 use super::super::sampling::{Outcome, Verdict, check_at_points};
 use super::arithmetic::Polynomial;
+use super::nonzero::nonzero_by_value;
 use super::reading::Atoms;
 use super::split;
 
@@ -35,8 +36,10 @@ impl InVariable {
         all.push(variable);
         let atoms = Atoms::of(ctx, &all)?;
         // An atom that mentions the variable (`x^5000`) is not a
-        // coefficient (B8 in docs/design/checker-extraction.md).
-        if atoms.hides(ctx, variable)? {
+        // coefficient (B8 in docs/design/checker-extraction.md). A variable
+        // that is not a symbol (`√2`, `sin(y)`) can be related to the
+        // coefficients' atoms, so degrees in it are not decided (R1).
+        if atoms.hides(ctx, variable)? || !matches!(ctx.view(variable)?, NodeView::Symbol(_)) {
             return Ok(None);
         }
         Ok(atoms.index_of(variable).map(|variable| InVariable {
@@ -75,6 +78,17 @@ impl InVariable {
             total = total.add(&coefficient.shift(self.variable, power as u32), ctx)?;
         }
         Ok(total)
+    }
+
+    /// Whether `p`'s degree in the main variable is its degree as a value:
+    /// its leading coefficient is nonzero as a value, not only as a
+    /// polynomial in atoms that may be related, such as `√2` (R1 in
+    /// docs/design/checker-extraction.md). True for zero.
+    pub(crate) fn degree_shown(&self, ctx: &Ctx<'_>, p: &Polynomial) -> Result<bool, Error> {
+        match self.coefficients(p).pop() {
+            Some(lead) => nonzero_by_value(ctx, &self.atoms.list, &lead),
+            None => Ok(true),
+        }
     }
 
     pub(crate) fn width(&self) -> usize {

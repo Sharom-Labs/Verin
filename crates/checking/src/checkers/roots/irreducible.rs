@@ -95,7 +95,7 @@ fn excludes(
     Ok(true)
 }
 
-pub(super) fn check(ctx: &Ctx<'_>, f: &Poly, p: u64, parts: &[Poly]) -> Result<bool, Error> {
+pub(crate) fn check(ctx: &Ctx<'_>, f: &Poly, p: u64, parts: &[Poly]) -> Result<bool, Error> {
     let run = ctx.run();
     let n = f.degree().unwrap_or(0);
     if n == 0 || f.leading_coefficient().is_negative() || f.content(run)? != Integer::ONE {

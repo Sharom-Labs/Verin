@@ -3,12 +3,13 @@
 use crate::{
     cache,
     function::root_function,
-    invalid, lift, polynomial_error,
+    invalid, polynomial_error,
     reading::{expression, lambda_of, polynomial_in},
 };
 use cedar_checking::checkers::roots::{
     minimal::{KIND, area, select},
     quotient::annihilator,
+    witness::witness,
 };
 use cedar_kernel::{
     BuiltinFunction, Certificate, Ctx, Error, ErrorKind, Expr, Integer, NodeView, Rational,
@@ -56,7 +57,7 @@ fn compose(ctx: &Ctx<'_>, args: &[Value], variable: Option<Expr>) -> Result<Valu
         && let (Some(operation), Some(kind)) =
             (ctx.operation(name), ctx.registry().certificate_kind(KIND))
     {
-        let (p, lifts) = lift::witness(ctx, q)?;
+        let (p, lifts) = witness(ctx, q)?;
         let mut payload = vec![
             e,
             variable.unwrap_or(ctx.integer(Integer::ZERO)?),

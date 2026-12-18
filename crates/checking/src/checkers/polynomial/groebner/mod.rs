@@ -2,8 +2,8 @@
 //! `polynomial_reduction`, and `ideal_membership` certificates.
 //!
 //! A claimed reduced Gröbner basis `G` of the ideal of `F` is confirmed by:
-//! the elements are normalized (positive leading coefficient; monic or
-//! primitive integer), sorted by decreasing leading monomial, and reduced
+//! the elements are normalized (a positive leading coefficient and a
+//! primitive integer polynomial), sorted by decreasing leading monomial, and reduced
 //! (no term of one is divisible by another's leading monomial); every
 //! S-polynomial of two elements with leading monomials that share a
 //! variable reduces to zero (Buchberger's criterion, with his product
@@ -173,12 +173,16 @@ enum Found {
 
 /// Checks `basis` as the reduced Gröbner basis of `inputs`, with optional
 /// cofactors. `Err` with `ClaimRefuted` on a failure.
+/// `presented`: the claim includes the elements' normalization (a
+/// `groebner_basis` claim does; an ideal membership's basis may be scaled
+/// freely).
 fn check_basis(
     ctx: &Ctx<'_>,
     reader: &Reader,
     inputs: &[Terms],
     basis: &[Terms],
     cofactors: Option<&[Vec<Terms>]>,
+    presented: bool,
     claim: &dyn Fn() -> Result<Expr, Error>,
 ) -> Result<Found, Error> {
     let order = reader.order;
@@ -188,7 +192,7 @@ fn check_basis(
     }
     for (i, g) in basis.iter().enumerate() {
         let (lead, value) = g.leading().expect("nonzero");
-        if !normalized(g, value, ctx)? {
+        if presented && !normalized(g, value, ctx)? {
             return refute("a Gröbner basis element that is not normalized");
         }
         if i > 0 {
@@ -255,8 +259,10 @@ fn check_basis(
     Ok(Found::Holds { complete: true })
 }
 
-/// A positive leading coefficient, and either monic or a primitive
-/// integer polynomial.
+/// A positive leading coefficient and a primitive integer polynomial, as
+/// claimed over the rationals (the only claims checked here). A monic
+/// polynomial with a fractional coefficient (`x - 1/2`) is not (R5 in
+/// docs/design/checker-extraction.md).
 fn normalized(
     g: &Terms,
     leading: &super::super::gaussian::Gaussian,
@@ -264,9 +270,6 @@ fn normalized(
 ) -> Result<bool, Error> {
     if !leading.imaginary.is_zero() || leading.real.signum() <= 0 {
         return Ok(false);
-    }
-    if leading.real == cedar_kernel::Rational::ONE {
-        return Ok(g.list.iter().all(|(_, c)| c.imaginary.is_zero()));
     }
     let mut content = Integer::ZERO;
     for (_, c) in &g.list {
@@ -336,6 +339,7 @@ fn basis_claim<'w>(ctx: &Ctx<'w>, payload: &[Expr]) -> Result<Option<BasisClaim<
 fn decide_basis(
     ctx: &Ctx<'_>,
     claim: &BasisClaim<'_>,
+    presented: bool,
     describe: &dyn Fn() -> Result<Expr, Error>,
 ) -> Result<Option<(Found, Reader, Vec<Terms>)>, Error> {
     if claim.modulus != 0 {
@@ -370,7 +374,9 @@ fn decide_basis(
         }
     }
     let cofactors = claim.cofactors.map(|_| cofactors.as_slice());
-    let found = check_basis(ctx, &reader, &inputs, &basis, cofactors, describe)?;
+    let found = check_basis(
+        ctx, &reader, &inputs, &basis, cofactors, presented, describe,
+    )?;
     Ok(Some((found, reader, basis)))
 }
 
@@ -382,7 +388,7 @@ pub(crate) fn check_groebner_payload(
         return Ok(EvidenceLevel::Failed);
     };
     let describe = || ctx.construct_builtin(BuiltinFunction::Tuple, payload);
-    Ok(match decide_basis(ctx, &claim, &describe)? {
+    Ok(match decide_basis(ctx, &claim, true, &describe)? {
         Some((found, _, _)) => level(found),
         None => EvidenceLevel::Unsupported,
     })
@@ -560,7 +566,7 @@ pub(crate) fn check_membership_payload(
         return Ok(EvidenceLevel::Failed);
     };
     let describe = || ctx.construct_builtin(BuiltinFunction::Tuple, payload);
-    let Some((found, reader, basis)) = decide_basis(ctx, &claim, &describe)? else {
+    let Some((found, reader, basis)) = decide_basis(ctx, &claim, false, &describe)? else {
         return Ok(EvidenceLevel::Unsupported);
     };
     let Some(items) = tuple_items(ctx, quotients)? else {

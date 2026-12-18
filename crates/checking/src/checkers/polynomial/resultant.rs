@@ -93,6 +93,11 @@ fn resultant(
     ) else {
         return Ok(EvidenceLevel::Unsupported);
     };
+    // The Sylvester matrix is built from both degrees (R1 in
+    // docs/design/checker-extraction.md).
+    if !reading.degree_shown(ctx, &pa)? || !reading.degree_shown(ctx, &pb)? {
+        return Ok(EvidenceLevel::Unsupported);
+    }
     let (f, g) = (reading.coefficients(&pa), reading.coefficients(&pb));
     let width = reading.width();
     let exact = if f.is_empty() || g.is_empty() {
@@ -140,6 +145,9 @@ fn discriminant(
     let Some(pf) = reading.polynomial(ctx, f_value)? else {
         return Ok(EvidenceLevel::Unsupported);
     };
+    if !reading.degree_shown(ctx, &pf)? {
+        return Ok(EvidenceLevel::Unsupported);
+    }
     let coefficients = reading.coefficients(&pf);
     let Some(m) = coefficients.len().checked_sub(1).filter(|&m| m >= 1) else {
         return Ok(EvidenceLevel::Unsupported);

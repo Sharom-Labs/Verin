@@ -2,8 +2,13 @@
 //! the total degree in the listed variables exactly (`CedarProved`), or
 //! refutes it.
 
+use std::collections::BTreeMap;
+
 use cedar_kernel::{BuiltinFunction, Ctx, Error, EvidenceLevel, Expr, NodeView, Value};
 
+use super::super::gaussian::Gaussian;
+use super::arithmetic::Polynomial;
+use super::nonzero::nonzero_by_value;
 use super::reading::Atoms;
 use super::split;
 use super::variable::refuted_exactly;
@@ -91,10 +96,55 @@ fn check(
         .collect();
     indices.sort_unstable();
     indices.dedup();
-    let degree = polynomial.total_degree_in(&indices);
+    // A variable that is not a symbol (`√2`) can be related to the
+    // coefficients' atoms (R1 in docs/design/checker-extraction.md).
+    for &index in &indices {
+        if !matches!(ctx.view(atoms.list[index])?, NodeView::Symbol(_)) {
+            return Ok(EvidenceLevel::Unsupported);
+        }
+    }
+    let Some(degree) = shown_degree(ctx, &atoms, &polynomial, &indices)? else {
+        return Ok(EvidenceLevel::Unsupported);
+    };
     if i64::try_from(degree).ok() == Some(claimed) {
         Ok(EvidenceLevel::CedarProved)
     } else {
         Err(refuted_exactly(claim()?, "a degree"))
     }
+}
+
+/// The total degree in the atoms `indices`, when it is the value's: some
+/// coefficient of a top-degree monomial in them is nonzero as a value, not
+/// only as a polynomial in atoms that may be related, such as `√2` in
+/// `x + ((1 + √2)^2 - 3 - 2√2) x^5` (R1). `None` when not shown.
+fn shown_degree(
+    ctx: &Ctx<'_>,
+    atoms: &Atoms,
+    polynomial: &Polynomial,
+    indices: &[usize],
+) -> Result<Option<u64>, Error> {
+    let degree = polynomial.total_degree_in(indices);
+    let width = atoms.list.len();
+    let mut coefficients: BTreeMap<Vec<u32>, Polynomial> = BTreeMap::new();
+    for (exponents, value) in polynomial.terms() {
+        let in_variables: Vec<u32> = indices.iter().map(|&k| exponents[k]).collect();
+        if in_variables.iter().map(|&e| u64::from(e)).sum::<u64>() != degree {
+            continue;
+        }
+        let mut rest = exponents.clone();
+        for &k in indices {
+            rest[k] = 0;
+        }
+        let term = Polynomial::monomial(rest).scale(value, ctx)?;
+        let entry = coefficients
+            .entry(in_variables)
+            .or_insert_with(|| Polynomial::constant(width, Gaussian::ZERO));
+        *entry = entry.add(&term, ctx)?;
+    }
+    for coefficient in coefficients.values() {
+        if nonzero_by_value(ctx, &atoms.list, coefficient)? {
+            return Ok(Some(degree));
+        }
+    }
+    Ok(None)
 }

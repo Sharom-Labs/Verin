@@ -112,6 +112,40 @@ pub(crate) fn check_at_points(
     ))
 }
 
+/// Points tried by [`at_some_point`].
+const SOME_POINT_ATTEMPTS: usize = 8;
+
+/// Whether `property` holds at some sample point for the symbols of
+/// `roots`, evaluated with boxes at the middle precision. A witness, so
+/// `property` must only hold for certain (an exact value, or a box that
+/// decides it); `false` means "not found", never "fails everywhere".
+pub(crate) fn at_some_point(
+    ctx: &Ctx<'_>,
+    roots: &[Expr],
+    mut property: impl FnMut(&mut Evaluator<'_, '_>) -> Result<bool, Error>,
+) -> Result<bool, Error> {
+    let symbols = symbols(ctx, roots)?;
+    let seed = roots
+        .iter()
+        .fold(0u128, |seed, &e| seed.rotate_left(7) ^ ctx.content_hash(e));
+    let mut sampler = Sampler::new(seed);
+    let attempts = if symbols.is_empty() {
+        1
+    } else {
+        SOME_POINT_ATTEMPTS
+    };
+    for _ in 0..attempts {
+        let Some(point) = sampler.point(ctx, &symbols)? else {
+            continue;
+        };
+        let mut evaluator = Evaluator::new(ctx, &point, Some(PRECISIONS[1]), seed);
+        if property(&mut evaluator)? {
+            return Ok(true);
+        }
+    }
+    Ok(false)
+}
+
 /// `ClaimRefuted` for `claim`, with the point as `x = value` conditions.
 pub(crate) fn refuted(
     ctx: &Ctx<'_>,
