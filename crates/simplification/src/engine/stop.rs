@@ -24,6 +24,7 @@ pub(super) fn at_extraction_floor(
         // Keep round diagnostics on unchanged inputs. When the passes
         // found the square, there is no need to search backwards out of it.
         2 => wave_needs_two(ctx, value)? || (input != best && square_needs_two(ctx, value)?),
+        3 => mixed_wave_needs_three(ctx, value)?,
         _ => false,
     };
     if !optimal {
@@ -110,6 +111,69 @@ fn wave_needs_two(ctx: &Ctx<'_>, best: Expr) -> Result<bool, Error> {
     } else {
         false
     })
+}
+
+/// A wave of `x+c*y` for distinct free variables and c != 0, 1 needs
+/// at least three operations in this fragment. A two-operation form with
+/// an outer unary head could only enclose `x+y`, `x*y`, `x^y` or `y^x`.
+/// Each inner form is constant on a line where this wave varies (fix
+/// `x+y`, set `y=0`, or set the base of the power to 1).
+///
+/// With a binary outer head there are at most three leaf occurrences,
+/// so one variable occurs once. If it occurs as a bare argument, holding
+/// the other fixed leaves a linear form or power of two atoms. If it is
+/// in a unary subcall, the other variable is a bare argument instead.
+/// Otherwise, fixing the twice-occurring variable leaves two nested
+/// arithmetic operations with constants. Along the positive real axis
+/// these are either nonvanishing away from finitely many points or have
+/// a derivative with no zeros (an affine form, power or exponential
+/// plus a constant). None is a nonconstant circular wave. A three-term
+/// sum or product of leaves is likewise not a wave.
+fn mixed_wave_needs_three(ctx: &Ctx<'_>, best: Expr) -> Result<bool, Error> {
+    let NodeView::Call {
+        function,
+        arguments: [angle],
+    } = ctx.view(best)?
+    else {
+        return Ok(false);
+    };
+    if function != B::Sin.id() && function != B::Cos.id() {
+        return Ok(false);
+    }
+    let NodeView::Call {
+        function,
+        arguments: [a, b],
+    } = ctx.view(*angle)?
+    else {
+        return Ok(false);
+    };
+    if function != B::Add.id() {
+        return Ok(false);
+    }
+    let (a, b) = match (ctx.view(*a)?, ctx.view(*b)?) {
+        (NodeView::Symbol(x), expr) | (expr, NodeView::Symbol(x)) => (x, expr),
+        _ => return Ok(false),
+    };
+    let NodeView::Call {
+        function,
+        arguments: [c, y],
+    } = b
+    else {
+        return Ok(false);
+    };
+    if function != B::Multiply.id() {
+        return Ok(false);
+    }
+    let (c, y) = match (ctx.view(*c)?, ctx.view(*y)?) {
+        (expr, NodeView::Symbol(y)) | (NodeView::Symbol(y), expr) => (expr, y),
+        _ => return Ok(false),
+    };
+    Ok(a != y
+        && match c {
+            NodeView::Integer(n) => !n.is_zero() && n.to_i64() != Some(1),
+            NodeView::Rational(q) => !q.numerator().is_zero() && q.numerator() != q.denominator(),
+            _ => false,
+        })
 }
 
 /// The affine square has a double zero away from the origin; a circular

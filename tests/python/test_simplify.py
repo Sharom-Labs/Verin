@@ -79,9 +79,13 @@ def test_callable_cost_controls_the_whole_expression():
 
 
 @pytest.mark.parametrize("strategy", ["search", "portfolio"])
-def test_default_extraction_floor_does_not_override_callable_cost(strategy):
-    expression = Expression.parse("sin(2*floor_x)")
-    expanded = Expression.parse("2*sin(floor_x)*cos(floor_x)")
+@pytest.mark.parametrize(("compact", "larger"), [
+    ("sin(2*floor_x)", "2*sin(floor_x)*cos(floor_x)"),
+    ("cos(floor_x-floor_y)", "cos(floor_x)*cos(floor_y)+sin(floor_x)*sin(floor_y)"),
+])
+def test_default_extraction_floor_does_not_override_callable_cost(strategy, compact, larger):
+    expression = Expression.parse(compact)
+    expanded = Expression.parse(larger)
     report = expression.simplify.report(
         method="trig", strategy=strategy, cost=lambda form: int(form != expanded),
         minimum_evidence="proved",
