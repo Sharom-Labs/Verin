@@ -212,7 +212,11 @@ to 6144 bits. Unsupported inputs or exhausted budgets raise, not guess.
   mirror-image conjugate boxes or a proved tie), so all `Σ deg q` roots are
   present and distinct; each value is its root (a root node of that factor
   and index, or a value whose guaranteed box lies in the root's box and
-  that `q` sends to exactly zero after `expand`). Level: `cedar_proved`.
+  that `q` sends to exactly zero by quotient reduction). Level:
+  `cedar_proved` only for fully real layouts passing the [extracted
+  checker](checker-extraction.md#stage-6-as-built-real-isolation-and-algebraic-values).
+  Winding and tie diagnostics alone are inconclusive; the separate
+  per-claim Lean replay can certify complex layouts.
   The producer refines consecutive boxes until their real ranges separate
   and gives conjugates mirror-image boxes (their intersection).
 - **Equal projections:** on a cross-pair tie, check local indices, signs and
@@ -223,7 +227,7 @@ to 6144 bits. Unsupported inputs or exhausted budgets raise, not guess.
   Sturm, refining as necessary. No payload change. `conjugatePairSum`
   and `equalRealPartOrder` in `Cedar.Rules.AlgebraicNumbers` justify the
   projection and comparison given the sum, count and enclosure facts.
-- **`algebraic_value` (proposed):** payload `[input, variable or 0, result,
+- **`algebraic_value`:** payload `[input, variable or 0, result,
   annihilator, factor, prime, lifted factors…]`, polynomials encoded as
   lambdas except for the public result. Replay reduces the annihilator
   by Horner in the quotient and excludes the complementary factor on a
@@ -237,8 +241,9 @@ to 6144 bits. Unsupported inputs or exhausted budgets raise, not guess.
   For `to_root`, also prove the result is a root and count exactly one
   root in a common rectangle. `minimalPolynomialCertificate` and
   `toRootCertificate` prove the mathematical implications in Lean;
-  quotient arithmetic, modular witnesses, enclosure and count checks run
-  in Rust, not a verification of the implementation in Lean.
+  the extracted path instead rechecks direct triangular-ideal membership,
+  real bounds and the strict singleton in Lean-proved Rust. The old
+  modular search does not by itself prove irreducibility.
 - **Lean (built, `lean/Cedar/Rules/RootIsolation.lean`):**
   `signChangeRoot` (a sign change gives a root inside, by the intermediate
   value theorem), `descartesAtMostOne` (Mathlib's

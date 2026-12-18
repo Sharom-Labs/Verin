@@ -540,22 +540,96 @@ Restructuring follows the shared roots:
 
 ### Roots and algebraic numbers (`checkers/roots/`)
 
-| # | Path | Decides | Entry | Builds on |
-|---|---|---|---|---|
-| 8 | root isolation | `p = ∏ qᵢ^mᵢ` with `qᵢ` square-free and pairwise coprime; exactly one root per box (Sturm for real intervals, winding for rectangles); strict order including ties (pair sums, `ties.rs`); each listed value is its root | `certificate.rs:41`, verdict `:171` | `cedar_polynomials::IntegerPolynomial` (multiply, derivative, gcd, `sign_at`, `real_root_count`, `complex_root_count`, `refine_complex_root`, `square_free_part`; mostly **not** extracted: `roots/`, `gcd`, `content`, `square_free`), Evaluator balls, **engine** `expand` (`certificate.rs:464`, `reading.rs:41`) |
-| 9 | minimal polynomial, `to_root` | `q` irreducible (Zassenhaus subset exclusion with a Mignotte-type bound and a Frobenius test, `irreducible.rs`) and `q(e) = 0` via the quotient tower (`quotient.rs`), so `q` is the primitive minimal polynomial; for `to_root`, the same root | `minimal.rs:226`, `:228`, `:242`, `:269` | `cedar_number_theory` (`is_prime_u64`, `Modulus`), `ModularPolynomial`, `IntegerPolynomial` `pseudo_divide`/`content`/**`factor`** (`minimal.rs:265` trusts the engine's factorization for irreducibility), Tower (`IdMap`, DAG recursion), Evaluator |
+| # | Path | Proof-level verdict | Lower levels |
+|---|---|---|---|
+| 8 | `root_isolation` | `core/isolation.rs::verify`, `root_isolation_sound` and `identifies` for a full list of real boxes | Complex rectangles require per-claim Lean replay. Without a certificate `root_counts` checks enclosures, not equality. |
+| 9 | `minimal_polynomial`, `to_root` | `annuls`, `minimal_sound`, `to_root_sound` and `identifies` | No proved irreducibility ⇒ no minimality verdict. No certified common singleton ⇒ no conversion verdict. |
 
-Traced sound by the planning agent:
+#### Stage 6 as built: real isolation and algebraic values
 
-- strict boxes (`real_root_count` returns `None` at an endpoint root);
-- the order chain, the conjugate-pair and cross-pair rules, and the pair-sum
-  tie argument;
-- `proves_root`/`same_root`;
-- the tower homomorphism.
+The extracted Rust is in `crates/checking/src/core/isolation.rs`, linked
+in `Cedar.Extracted.Checking.Gaussian`. Proofs below are in
+`lean/Cedar/Verified/Checking/Isolation/`. Search, including the elimination
+in `roots/quotient.rs`, is untrusted. Neither the engine's `expand` nor a
+factorization returned by the engine decides these claims.
 
-These checkers already have Lean replay for the common shapes
-(`realRootIsolationCertificate`, `minimalPolynomialCertificate`,
-`toRootCertificate`), so their extraction comes last.
+**Signed remainders.** Search in `roots/real.rs` sends rational coefficients
+in literal slots. `sequence_sound` checks `p + r = k·q` in the Gaussian
+polynomial ring for every adjacent pair, strict degree decrease and an
+actual zero last remainder. `starts` identifies the second entry with the
+formal derivative computed by the extracted dual Horner fold. These facts
+instantiate `Cedar.Theory.Sturm.Chain` with positive multiplier one.
+`variations_sound` evaluates by rational Horner and skips zero entries,
+retaining the last nonzero sign. `isolate_sound` uses
+`Cedar.Rules.realRootIsolationCertificate`: a point must itself be a zero;
+a nondegenerate interval has ordered, root-free ends and a variation drop
+of exactly one. This also proves strict interior membership. Two adjacent
+boxes may touch, but two identical points cannot pass `separated_sound`.
+
+**Product and completeness.** The adapter serializes the claimed polynomial
+as `w.p` and constructs the literal product of factor trees repeated by
+multiplicity (`ProductTree`). `Solutions.count_sound` uses `expand_sound`
+on that product, and Stage 4b `gcd_cofactors_spec` on the polynomial and
+its derivative, including the Bézout identity. The number of distinct
+complex roots must equal the number of rows, the sum of the degrees **before**
+repetition. This single maximal-count test rules out both a repeated root
+within a factor and a shared root between factors. No decisions from a
+library gcd or square-free decomposition are needed. `block_sound` proves
+that each ordered factor subsequence gives its exact root multiset;
+`verify_sound` multiplies back. `root_isolation_sound` gives a nondecreasing
+list with exactly the input polynomial's complex root multiset and the
+actual result as the requested selection (whole list, real-only, or one
+index after multiplicity expansion). This proof covers `real_roots` only
+when **all** boxes are real. The separate operation sampler rereads the
+original expression by the Stage 3 identity core, without engine expansion.
+
+**Projection ties.** The full winding/rectangle computation is not
+extracted. In the diagnostic path, `ties::transition` checks a proposed
+pair-sum polynomial `s` by the identity
+`(X−Y)·s(X+Y) ∈ (p(X),p(Y))` for each factor. `projection_sound` uses the
+extracted cofactor check at a nonreal root and its conjugate, where the
+difference cannot vanish. `transition_sound` uses the extracted Sturm test
+in the doubled hull and strict imaginary magnitude order. `mirror_sound`
+handles negative-before-positive conjugates. These implications require
+actual isolating rectangles: **neither** a matching projection nor the old
+Rust winding test grants `cedar_proved`. The independent per-claim Lean
+replay can prove supported complex cases, including ties.
+
+**Quotient tower.** `roots/tower.rs` presents each extension by a new
+slot and its defining equation. Repeated occurrences share slots. For a
+principal rational power `y=x^(n/d)`, the relation is `y^d−x^n`; it does
+not select a branch by itself. An inverse requires a certified nonzero
+base and `xy−1`; an indexed real root requires the ordered list proof
+above. Instead of trusting dense basis arithmetic, the polynomial library
+proposes cofactors for `q(e)` in the triangular ideal. `annuls_sound`
+checks the actual Horner tree after simultaneous substitution and the
+sum of multiples of the defining equations through `residual_sound`.
+`Triangular.onCase` justifies those equations. No independence, reduced
+quotient or choice of conjugates is assumed. Failure to reduce the proposed
+factor directly (e.g. some dependent radicals) is not a proof of inequality.
+
+`minimal_sound` consumes exactly this zero and irreducibility over ℚ to
+identify the monic normalization with `minpoly`. The shared interface to
+the factor-structure work is the **same** constant-first primitive positive
+integer vector and its irreducibility verdict, not the modular search or
+`IntegerPolynomial::factor`. On the current base only degree one is enabled
+(`linear_minimal`); nonlinear minimality stays inconclusive pending that
+shared verdict. `to_root` needs no irreducibility. `Bounds.lean` checks
+rational endpoint sums, all four product corners, reciprocal endpoint
+products away from zero, and nonnegative square-root bounds by squaring.
+`Enclosed.sound` composes them. `to_root_sound` proves equality by two
+zeros in one certified interval, or `identifies` matches a zero to a
+certified indexed root. Proximity alone never suffices.
+
+**Boundary.** Rust binds the claim, decodes the kernel syntax and literal
+slots, normalizes integer content/sign, checks the local indices, block
+layout, multiplicity permutation and selection, and associates generator
+slots and enclosure traces with that syntax. Witness generation, including
+ball proposals, cannot authorize a proof. The old annihilator, modular,
+box and winding checks may still reject invalid payloads. Search limits
+include degree 48 on the real path, 12 tower generators, 128 visits and
+depth 32, and degree 5 per factor for the diagnostic projection identity.
+These checks do not replace or require the [per-claim Lean replay](certification.md).
 
 ### Calculus (`checkers/derivatives/`, `checkers/limits/`)
 

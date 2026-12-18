@@ -181,3 +181,63 @@ fn all_real_cubic_nodes_are_proved() {
         EvidenceLevel::CedarProved
     );
 }
+
+/// Rebind all boxes for the single factor, leaving the values unchanged.
+fn intervals(p: &'static str, boxes: &[(&str, &str)]) -> EvidenceLevel {
+    certificate_level(
+        false,
+        |ctx| {
+            ctx.all_roots(parse(ctx, p), parse(ctx, "x"), AllRootsOptions::default())?;
+            Ok(())
+        },
+        |ctx, payload| {
+            let NodeView::Call { arguments, .. } = ctx.view(payload[4])? else {
+                panic!("factor tuple")
+            };
+            let mut f = arguments[..2].to_vec();
+            for &(l, r) in boxes {
+                f.push(
+                    ctx.construct_builtin(BuiltinFunction::Tuple, &[parse(ctx, l), parse(ctx, r)])?,
+                );
+            }
+            payload[4] = ctx.construct_builtin(BuiltinFunction::Tuple, &f)?;
+            Ok(())
+        },
+    )
+}
+
+#[test]
+fn strict_boxes_can_touch_at_a_zero_of_the_derivative() {
+    assert_eq!(
+        intervals("x^2-2", &[("-2", "0"), ("0", "2")]),
+        EvidenceLevel::CedarProved
+    );
+}
+
+#[test]
+fn a_root_on_the_boundary_is_not_strictly_isolated() {
+    assert_eq!(
+        intervals("2*x-1", &[("0", "1/2")]),
+        EvidenceLevel::Inconclusive
+    );
+}
+
+#[test]
+fn the_checked_product_must_be_the_claimed_polynomial() {
+    let level = certificate_level(
+        false,
+        |ctx| {
+            ctx.all_roots(
+                parse(ctx, "x^2-2"),
+                parse(ctx, "x"),
+                AllRootsOptions::default(),
+            )?;
+            Ok(())
+        },
+        |ctx, payload| {
+            payload[0] = parse(ctx, "(#1 ↦ #1^2-3)");
+            Ok(())
+        },
+    );
+    assert_eq!(level, EvidenceLevel::Failed);
+}
