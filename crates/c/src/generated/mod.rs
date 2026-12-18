@@ -7,6 +7,7 @@ mod printing;
 mod parsing;
 mod units;
 mod sets;
+mod numeric;
 mod algebra;
 mod algebraic_numbers;
 mod elementary_functions;
@@ -22,6 +23,7 @@ pub use printing::*;
 pub use parsing::*;
 pub use units::*;
 pub use sets::*;
+pub use numeric::*;
 pub use algebra::*;
 pub use algebraic_numbers::*;
 pub use elementary_functions::*;
@@ -39,6 +41,7 @@ pub(crate) const OPERATIONS: &[&[crate::operations::OperationInfo]] = &[
     parsing::OPERATIONS,
     units::OPERATIONS,
     sets::OPERATIONS,
+    numeric::OPERATIONS,
     algebra::OPERATIONS,
     algebraic_numbers::OPERATIONS,
     elementary_functions::OPERATIONS,

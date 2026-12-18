@@ -25,6 +25,7 @@ verin-integration = { path = "crates/integration" }
 verin-kernel = { path = "crates/kernel" }
 verin-lean = { path = "crates/lean" }
 verin-linear-algebra = { path = "crates/linear-algebra" }
+verin-numeric = { path = "crates/numeric" }
 verin-number-theory = { path = "crates/number-theory" }
 verin-osr = { path = "crates/osr" }
 verin-parsing = { path = "crates/parsing" }

@@ -74,5 +74,6 @@ const REGISTRATIONS: &[Registration] = &[
     verin_simplification::register,
     verin_printing::register,
     verin_parsing::register,
+    verin_numeric::register,
     verin_checking::register,
 ];

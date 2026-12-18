@@ -58,6 +58,11 @@ int main(void) {
     check_text(ctx, sum, "x + 2");
     CHECK(sum == parse(ctx, "2 + x")); /* equal expressions, equal handles */
 
+    /* Decimal text is not first converted to a C double. */
+    verin_expression tenth = VERIN_NO_EXPRESSION;
+    CHECK(verin_exact(ctx, "0.1", VERIN_NUL_TERMINATED, NULL, &tenth) == VERIN_OK);
+    CHECK(tenth == parse(ctx, "1/10"));
+
     /* A held summand prints transparently but is not collected with x. */
     verin_expression held = VERIN_NO_EXPRESSION, held_sum = VERIN_NO_EXPRESSION;
     CHECK(verin_hold(ctx, x, NULL, &held) == VERIN_OK);
