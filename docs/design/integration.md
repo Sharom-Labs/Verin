@@ -254,17 +254,20 @@ common positive wave power first. For example, `cos(x)^3 - cos(x)^5`
 becomes `cos(x)^3 sin(x)^2`. A tangent pole survives even when the
 rewritten factor cancels. A successful match uses the existing certified
 rule for the new spelling; the inner citation cannot authorize Lean replay
-of the whole original claim. No fractional powers are distributed.
+of the whole original claim. No fractional powers are distributed. The
+normalizer leaves untouched subtrees in place.
 
 For real noninteger powers the ordinary search is unchanged. A bounded
 second pass offers neutral factors only to rules with a real Verin
 extension, so two affine factors can match a proved three-factor recurrence
-when the third exponent is zero. The rule's predicates and regions still
-apply. [Remaining real proof gaps](osr-proof-queue.md#remaining-algebraic-power-matches-after-the-completion-pass)
+when the third exponent is zero. The retry skips roots with no eligible
+extension by call shape and does not retry root instances that used no
+new defaults. The rule's predicates and regions still apply. [Remaining real proof gaps](osr-proof-queue.md#remaining-algebraic-power-matches-after-the-completion-pass)
 are not enabled.
 
-Fresh comparison against `9cc86dc9`, same 3,384 rows, release build,
-two-second shared clock and depth 64:
+Comparison against `9cc86dc9`, same 3,384 rows, release build,
+two-second shared clock and depth 64. The earlier retry implementation
+reported a 50.1 ms p95; the table shows the optimized implementation:
 
 | Rubi outcome | Before | After |
 |---|---:|---:|
@@ -274,7 +277,7 @@ two-second shared clock and depth 64:
 | Complete, exact derivative | 60 | 60 |
 | Complete, numerical derivative check | 465 | 469 |
 | Refuted | 0 | 0 |
-| Complete: median / nearest-rank p95 | 2.0 / 41.9 ms | 2.1 / 50.1 ms |
+| Complete: median / nearest-rank p95 | 2.0 / 41.9 ms | 1.1 / 24.3 ms |
 
 All previous completions survived by problem ID, including in `auto`
 (580 → 583 complete, 84 shared-clock timeouts in both runs). Three gains
@@ -282,8 +285,11 @@ are trigonometric: 4.1.1.3 #22 (retain the pole of tangent to exponent
 zero), 4.1.7 #38 (square complement), and 4.7.7 #890 (factor the common
 cosine power). The algebraic gain is 1.1.1.2 #1080
 (`sqrt(1+x)/(1-x)^(13/2)`), with one omitted neutral factor. The timings
-are observed integration/force times for completions, not paired speedups;
-the extra search has a cost.
+are observed integration/force times for completions. A separate paired
+profile of the slow tail (65 shared completions) found essentially flat
+retired instructions on the earlier patch despite the wall-time variation.
+With the optimized retry and numeric-identity fast path in the matcher,
+all 65 used fewer instructions; the total fell 35.6%.
 
 ## Transcendental integration (2026-12-17)
 
