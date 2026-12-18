@@ -1,0 +1,155 @@
+"""Discrete range and set operations use the same bound value in every format."""
+
+import pytest
+
+from verin import Expression, Integer, InvalidArgument, Rationals, Reals, Symbol
+
+
+@pytest.mark.parametrize(("a", "b"), [(-4, -2), (-3, 3), (0, 0), (2, 4), (2, 1)])
+def test_finite_range_agrees_with_explicit_folds(a, b):
+    k = Symbol("fold_index")
+    f = 2 * k**2 - k + 1
+    assert f.sum(k, (a, b)) == Integer(sum(2 * i**2 - i + 1 for i in range(a, b + 1)))
+    expected = 1
+    for i in range(a, b + 1):
+        expected *= 2 * i**2 - i + 1
+    assert f.product(k, (a, b)) == Integer(expected)
+
+
+@pytest.mark.parametrize("operation", ["sum", "product"])
+def test_bound_terms_are_alpha_equivalent_and_do_not_capture(operation):
+    k, j, n, x = (Symbol(name) for name in ("fold_k", "fold_j", "fold_n", "fold_x"))
+    a = getattr(Expression.parse("sin(fold_k + fold_x)"), operation)(k, (1, n))
+    b = getattr(Expression.parse("sin(fold_j + fold_x)"), operation)(j, (1, n))
+    assert a == b
+    assert set(a.free_symbols()) == {n, x}
+    substituted = a.substitute({x: k})
+    assert set(substituted.free_symbols()) == {n, k}
+    assert substituted == getattr(Expression.parse("sin(fold_j + fold_k)"), operation)(j, (1, n))
+    assert Expression.parse(str(a)) == a
+    assert ("∑" if operation == "sum" else "∏") in a.to_text("pretty")
+    assert (r"\sum" if operation == "sum" else r"\prod") in a.to_latex()
+    assert not a.is_complete()
+
+
+def test_finite_sets_drop_duplicates_and_can_bind_tuples():
+    k, j = Symbol("set_fold_k"), Symbol("set_fold_j")
+    points = Expression.parse("FiniteSet((2, 3), (5, 1), (2, 3))")
+    assert (k * j).sum((k, j), points) == Integer(11)
+    assert (k + j).product((k, j), points) == Integer(30)
+    with pytest.raises(InvalidArgument, match="countable"):
+        k.sum(k, Reals)
+    assert not k.sum(k, Rationals).is_complete()
+
+
+@pytest.mark.parametrize("n", [-2, 0, 1, 3, 8, 17])
+def test_closed_forms_agree_with_explicit_folds_at_symbolic_endpoints(n):
+    from fractions import Fraction
+    from math import prod
+
+    from verin import Integers, Naturals, Rational
+
+    k, upper = Symbol("form_k"), Symbol("form_upper", domain=Integers)
+    polynomial = Expression.parse("(2*form_k - 3)^5 + 4*form_k^2 - 2")
+    geometric = Expression.parse("3*(1/2)^(2*form_k-1)")
+    telescoping = Expression.parse("(2*form_k+3)/(form_k*(form_k+1)*(form_k+2))")
+    product = Expression.parse("(2*form_k+2)/(3*form_k+9)")
+    # Upper is kept symbolic during method selection, so none of these
+    # calls can mistakenly test the finite enumerator instead.
+    cases = [
+        (polynomial.sum(k, (1, upper)), sum((2*i-3)**5 + 4*i*i - 2 for i in range(1, n+1))),
+        (geometric.sum(k, (1, upper)), sum(3*Fraction(1, 2)**(2*i-1) for i in range(1, n+1))),
+        (telescoping.sum(k, (1, upper)), sum(Fraction(2*i+3, i*(i+1)*(i+2)) for i in range(1, n+1))),
+        (product.product(k, (1, upper)), prod(Fraction(2*i+2, 3*i+9) for i in range(1, n+1))),
+    ]
+    for formula, answer in cases:
+        assert formula.is_complete()
+        expected = Fraction(answer)
+        assert formula.substitute({upper: Integer(n)}) == Rational(expected.numerator, expected.denominator)
+    assert (Integer(1) / (k * (k + 1))).sum(k, Naturals).is_complete() is False
+
+
+def test_geometric_tail_directions_and_proved_oscillation():
+    from verin import Integers, Naturals, NoLimit, infinity
+
+    k = Symbol("geometric_k")
+    assert Expression.parse("(1/2)^geometric_k").sum(k, Naturals) == Integer(2)
+    assert Expression.parse("2^geometric_k").sum(k, (-infinity, -2)) == Expression.parse("1/2")
+    assert Expression.parse("2^geometric_k").sum(k, Integers) == infinity
+    assert Expression.parse("(1/2)^abs(geometric_k)").sum(k, Integers) == Integer(3)
+    assert not k.sum(k, Integers).is_complete()
+    oscillating = Expression.parse("(-1)^geometric_k").sum(k, Naturals).evaluate()
+    assert isinstance(oscillating, NoLimit) and oscillating.is_complete()
+    assert oscillating.bounds == [Integer(0), Integer(1)]
+    product = Integer(-1).product(k, Naturals)
+    assert isinstance(product, NoLimit) and product.is_complete()
+    assert product.bounds == [Integer(-1), Integer(1)]
+    assert Expression.parse("(1/2)^geometric_k").product(k, Naturals) == Integer(0)
+
+
+@pytest.mark.parametrize(("ratio", "start", "side", "bits"), [
+    ((1, 2), 0, "right", 25),
+    ((-2, 3), 2, "right", 53),
+    ((7, 8), 1, "right", 24),
+    ((-1, 3), -2, "left", 40),
+    ((2, 5), 0, "both", 65),
+])
+def test_numeric_sum_encloses_a_prefix_with_its_independent_tail_bound(ratio, start, side, bits):
+    from fractions import Fraction
+
+    from verin import Integers, Rational, infinity
+
+    k = Symbol("numeric_index")
+    q = Fraction(*ratio)
+    base = Rational(*ratio)
+    n = 256 if q == Fraction(7, 8) else 192
+    if side == "right":
+        pending = (base**k).sum(k, (start, infinity))
+        first = q**start
+    elif side == "left":
+        pending = ((Rational(ratio[1], ratio[0]))**k).sum(k, (-infinity, start))
+        first = q**(-start)
+    else:
+        pending = Expression.parse("(2/5)^abs(numeric_index)").sum(k, Integers)
+        # Include index zero only once.
+        first = 1 + q
+    # Independent, term-by-term exact partial sum and a majorant for all
+    # omitted terms; the implementation uses ball arithmetic and blocks.
+    term, prefix = first, Fraction(0)
+    for _ in range(n):
+        prefix += term
+        term *= q
+    error = abs(term) / (1 - abs(q))
+    assert pending.is_deferred
+    approximation = pending.numeric(bits=bits)
+    assert pending.is_deferred
+    enclosure = approximation.enclosure
+    for point in (prefix - error, prefix + error):
+        assert Rational(point.numerator, point.denominator).element_of(enclosure).always()
+    far = prefix * (1 + Fraction(1, 2 ** (bits - 2)))
+    assert not Rational(far.numerator, far.denominator).element_of(enclosure).sometimes()
+
+
+def test_numeric_sum_uses_finite_terms_and_preserves_its_scoped_source():
+    from verin import Interval, PrecisionNotReached
+
+    k = Symbol("numeric_finite_index")
+    pending = (2 * k**2 - k + 1).sum(k, (-3, 3))
+    result = pending.numeric(digits=12)
+    assert result.enclosure == Interval(63, 63)
+    assert pending.is_deferred
+    assert Expression.parse(str(result)) == result
+    unsupported = k.sum(k, Rationals)
+    with pytest.raises(PrecisionNotReached):
+        unsupported.numeric(bits=12)
+    assert unsupported.is_deferred
+
+
+def test_numeric_sum_encloses_multiple_contracting_progressions():
+    from verin import Naturals, Rational
+
+    k = Symbol("mixed_numeric_index")
+    pending = (Rational(3, 5)**k - 2 * Rational(-1, 4)**k).sum(k, Naturals)
+    result = pending.numeric(bits=30)
+    assert Rational(9, 10).element_of(result.enclosure).always()
+    assert pending.is_deferred

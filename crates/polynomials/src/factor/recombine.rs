@@ -126,7 +126,11 @@ fn evidence(prime: u64, count: usize, primes: &[u64]) -> IrreducibilityEvidence 
     }
 }
 
-pub(super) fn split(input: IntegerPolynomial, run: &Run) -> Result<Vec<Piece>, PolynomialError> {
+pub(super) fn split(
+    input: IntegerPolynomial,
+    run: &Run,
+    mut progress: Option<&mut super::Progress<'_>>,
+) -> Result<Vec<Piece>, PolynomialError> {
     let reduction = prime::choose(&input, run)?;
     let prime = reduction.factors[0].modulus().value();
     if reduction.factors.len() == 1 {
@@ -152,6 +156,9 @@ pub(super) fn split(input: IntegerPolynomial, run: &Run) -> Result<Vec<Piece>, P
     while size <= search.leaves.len() / 2 {
         run.check()?;
         if let Some(divisor) = search.find(size, run)? {
+            if let Some(progress) = progress.as_deref_mut() {
+                progress(&divisor, &search.remaining);
+            }
             pieces.push((divisor, evidence(prime, size, &reduction.primes)));
         } else {
             size += 1;

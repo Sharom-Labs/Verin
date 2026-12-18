@@ -1,6 +1,6 @@
 //! The `simplify` operation: arguments, the engine, and recording.
 
-use verin_kernel::{Ctx, Error, Value};
+use verin_kernel::{Ctx, Error, IncompleteLimit, Value};
 
 use crate::engine::simplify_impl;
 use crate::invalid;
@@ -17,6 +17,11 @@ pub(crate) fn simplify_operation(ctx: &Ctx<'_>, arguments: &[Value]) -> Result<V
     if ctx.recording() && result != *expression {
         crate::report::record(ctx, arguments, *expression, result, &report.steps)?;
     }
+    let result = if report.time_exhausted {
+        ctx.incomplete_best("simplify", result, IncompleteLimit::Time)?
+    } else {
+        result
+    };
     Ok(Value::Expr(result))
 }
 

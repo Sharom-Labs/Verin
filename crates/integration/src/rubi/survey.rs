@@ -59,6 +59,7 @@ impl<'r> Survey<'r> {
             method: crate::operation::Method::Rubi,
             rubi_depth: crate::rubi::SEARCH_DEPTH,
             citations: Default::default(),
+            partial_guards: None,
         };
         let rubi = Rubi::new(&i, MOST_STEPS)?;
         let mut hits = BTreeMap::new();

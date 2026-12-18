@@ -6,6 +6,7 @@ mod input;
 mod literal;
 mod precision;
 mod rectangle;
+mod summation;
 mod value;
 
 #[doc(hidden)]
@@ -22,7 +23,7 @@ pub fn register(builder: &mut RegistryBuilder) -> Result<(), RegistrationError> 
     rectangle::register(builder)?;
     builder.operation("exact", exact)?;
     builder.operation("float", float)?;
-    builder.operation("numeric", numeric)?;
+    builder.operation_with_structural_query("numeric", numeric)?;
     builder.operation("enclosure", enclosure)?;
     builder.operation("complex_interval", rectangle::construct)?;
     builder.operation("complex_interval_real", rectangle::real)?;

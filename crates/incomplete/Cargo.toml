@@ -1,0 +1,16 @@
+[package]
+name = "verin-incomplete"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+publish = false
+
+[lib]
+test = false
+
+[dependencies]
+verin-execution.workspace = true
+verin-kernel.workspace = true
+
+[lints]
+workspace = true

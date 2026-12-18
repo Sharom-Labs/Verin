@@ -820,6 +820,7 @@ impl<'i, 'c, 'w> Rubi<'i, 'c, 'w> {
             method: crate::operation::Method::Algorithms,
             rubi_depth: crate::rubi::SEARCH_DEPTH,
             citations: Default::default(),
+            partial_guards: None,
         };
         let found = if let NodeView::Guarded { value, conditions } = self.ctx().view(f)? {
             algorithms

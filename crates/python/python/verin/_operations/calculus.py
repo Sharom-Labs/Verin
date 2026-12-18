@@ -20,6 +20,53 @@ class CalculusMethods:
     __slots__ = ()
 
     @_WithLazy
+    def sum(self, variables: Expression | tuple[Expression | int, ...], over: Expression | tuple[Expression | int, ...], *, budget: timedelta | dict[str, int | timedelta] | None = None) -> LazyExpression[Expression]:
+        """[deferred] Deferred: computed when observed.
+        Sums this expression over a countable set or inclusive integer range.
+
+        Args:
+            variables: A bound symbol or tuple of bound symbols.
+            over: A countable set or a pair of inclusive integer endpoints.
+            budget: Time and/or process memory caps for this call.
+        """
+        return _verin._defer("sum", self, variables, over, budget=budget)
+
+    @sum._deferred
+    def sum(self, variables: Expression | tuple[Expression | int, ...], over: Expression | tuple[Expression | int, ...], *, budget: timedelta | dict[str, int | timedelta] | None = None) -> LazyExpression[Expression]:
+        """[deferred] Deferred: computed when observed.
+        Sums this expression over a countable set or inclusive integer range.
+
+        Args:
+            variables: A bound symbol or tuple of bound symbols.
+            over: A countable set or a pair of inclusive integer endpoints.
+            budget: Time and/or process memory caps for this call.
+        """
+        return _verin._defer("sum", self, variables, over, budget=budget)
+
+    @_WithLazy
+    def product(self, variables: Expression | tuple[Expression | int, ...], over: Expression | tuple[Expression | int, ...], *, budget: timedelta | dict[str, int | timedelta] | None = None) -> Expression:
+        """Multiplies this expression over a countable set or inclusive integer range.
+
+        Args:
+            variables: A bound symbol or tuple of bound symbols.
+            over: A countable set or a pair of inclusive integer endpoints.
+            budget: Time and/or process memory caps for this call.
+        """
+        return _verin.call("product", self, variables, over, budget=budget)
+
+    @product._deferred
+    def product(self, variables: Expression | tuple[Expression | int, ...], over: Expression | tuple[Expression | int, ...], *, budget: timedelta | dict[str, int | timedelta] | None = None) -> LazyExpression[Expression]:
+        """[deferred] Deferred: computed when observed.
+        Multiplies this expression over a countable set or inclusive integer range.
+
+        Args:
+            variables: A bound symbol or tuple of bound symbols.
+            over: A countable set or a pair of inclusive integer endpoints.
+            budget: Time and/or process memory caps for this call.
+        """
+        return _verin._defer("product", self, variables, over, budget=budget)
+
+    @_WithLazy
     def derivative(self, variable: Expression, order: int = 1, *, budget: timedelta | dict[str, int | timedelta] | None = None) -> Expression:
         """Returns the derivative of this expression with respect to `variable`, `order` times.
 

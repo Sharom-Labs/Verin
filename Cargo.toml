@@ -21,6 +21,7 @@ verin-declarations = { path = "crates/declarations" }
 verin-elementary-functions = { path = "crates/elementary-functions" }
 verin-execution = { path = "crates/execution" }
 verin-format = { path = "crates/format" }
+verin-incomplete = { path = "crates/incomplete" }
 verin-integration = { path = "crates/integration" }
 verin-kernel = { path = "crates/kernel" }
 verin-lean = { path = "crates/lean" }

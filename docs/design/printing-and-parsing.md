@@ -163,8 +163,8 @@ bars, and lays out matrix columns and piecewise cases. Unevaluated integrals sho
 the differential; a limit's approach appears below `lim`. Width is measured in
 terminal cells rather than bytes: a combining accent takes no column and a wide
 character takes two. The one-line form remains the text to give the parser;
-there is no parser for the 2-D form and no ASCII pretty form. Bounded sums and
-definite integrals have no corresponding expression shapes in the engine yet.
+there is no parser for the 2-D form and no ASCII pretty form. Discrete sums and products print their bound expressions. Definite integrals
+have no corresponding expression shape in the engine yet.
 
 `to_latex()` is source without display delimiters. The bundled registry's heads
 have explicit LaTeX spellings, with applied layouts for forms such as matrices,

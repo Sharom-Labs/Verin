@@ -336,6 +336,21 @@ static void persistence(Context *ctx) {
     assert(verin_load_into(ctx, path, N, &loaded) == VERIN_USAGE_ERROR && !loaded);
 }
 
+static void discrete_folds(Context *ctx) {
+    Expr sum, product, approximation, enclosure;
+    Value *k = verin_value_new_expression(parse(ctx, "fold_k"));
+    Value *range = verin_value_new_expression(parse(ctx, "(2, 4)"));
+    OK(verin_sum(ctx, parse(ctx, "fold_k^2"), k, range, NULL, &sum));
+    OK(verin_product(ctx, parse(ctx, "fold_k"), k, range, NULL, &product));
+    OK(verin_numeric(ctx, sum, NULL, &approximation));
+    OK(verin_enclosure(ctx, approximation, NULL, &enclosure));
+    assert(enclosure == parse(ctx, "Interval(29, 29, false, false)"));
+    OK(verin_evaluate(ctx, sum, &sum));
+    assert(sum == parse(ctx, "29") && product == parse(ctx, "24"));
+    verin_value_free(range);
+    verin_value_free(k);
+}
+
 int main(void) {
     verin_workspace *ws;
     Context *a, *b;
@@ -350,6 +365,7 @@ int main(void) {
     resume(b);
     resume_budgeted_lazy(b);
     persistence(b);
+    discrete_folds(b);
     Expr x = parse(a, "x");
     OK(verin_workspace_restart(ws));
     Value *v;
