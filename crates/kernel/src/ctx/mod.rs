@@ -115,6 +115,31 @@ impl<'w> Ctx<'w> {
         body(&ctx)
     }
 
+    /// Runs one operation with local resource caps while preserving the
+    /// containing scope and its checkpoint and recording channels.
+    #[doc(hidden)]
+    pub fn with_call_budget<R>(
+        &self,
+        time: Option<std::time::Duration>,
+        memory: Option<u64>,
+        body: impl FnOnce(&Ctx<'_>) -> R,
+    ) -> R {
+        if time.is_none() && memory.is_none() {
+            return body(self);
+        }
+        let run = self.run.within_budget(time, memory);
+        let ctx = Ctx {
+            workspace: self.workspace,
+            settings: self.settings.clone(),
+            run: &run,
+            recorder: self.recorder.clone(),
+            invocation: self.invocation,
+            checkpoints: self.checkpoints.clone(),
+            assumed: self.assumed.clone(),
+        };
+        body(&ctx)
+    }
+
     /// Runs `body` with different settings (a nested scope).
     pub fn with_settings<R>(&self, settings: Arc<Settings>, body: impl FnOnce(&Ctx<'w>) -> R) -> R {
         body(&self.nested(settings, self.recorder.clone(), self.invocation))
