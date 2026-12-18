@@ -22,25 +22,6 @@ macro_rules! take {
     };
 }
 
-/// Whether each nonzero row starts right of the row above, zero rows last.
-fn is_echelon(matrix: &PointMatrix) -> bool {
-    let mut previous: Option<usize> = None;
-    let mut seen_zero = false;
-    for row in 0..matrix.rows {
-        let lead = (0..matrix.columns).find(|&column| !matrix.at(row, column).is_zero());
-        match lead {
-            None => seen_zero = true,
-            Some(column) => {
-                if seen_zero || previous.is_some_and(|above| column <= above) {
-                    return false;
-                }
-                previous = Some(column);
-            }
-        }
-    }
-    true
-}
-
 /// The rows of the reduced form that are not zero.
 fn nonzero_reduced(matrix: &PointMatrix, run: &cedar_execution::Run) -> Result<PointMatrix, Error> {
     let reduction = row_reduce(matrix, run)?;
@@ -78,7 +59,7 @@ pub(crate) fn check_echelon(
             return Ok(Verdict::Fails);
         }
         Ok(holds(
-            is_echelon(&r) && row_reduce(&r, run)?.reduced == row_reduce(&a, run)?.reduced,
+            r.is_echelon() && row_reduce(&r, run)?.reduced == row_reduce(&a, run)?.reduced,
         ))
     })?;
     super::super::finish(ctx, outcome, &roots, claim, "an echelon form")

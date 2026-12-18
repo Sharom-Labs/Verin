@@ -347,9 +347,7 @@ fn check_inverse(ctx: &Ctx<'_>, inputs: &[Value], output: &Value) -> Result<Evid
             if a.rows != a.columns || (r.rows, r.columns) != (a.rows, a.columns) {
                 return Ok(Verdict::Fails);
             }
-            Ok(holds(
-                a.multiply(&r, run)? == a.identity(run)?,
-            ))
+            Ok(holds(r.inverse_of(&a, run)?))
         },
     )
 }
@@ -377,7 +375,7 @@ fn check_linear_solve(
             if a.columns != x.rows || (x.columns, a.rows) != (b.columns, b.rows) {
                 return Ok(Verdict::Fails);
             }
-            Ok(holds(a.multiply(&x, run)? == b))
+            Ok(holds(a.solves(&x, &b, run)?))
         },
     )
 }
@@ -632,7 +630,7 @@ fn check_transform(
         }
         let invertible = !row_reduce(&t, run)?.determinant.is_zero();
         let echelon = row_reduce(&r, run)?.reduced == r;
-        Ok(holds(invertible && echelon && t.multiply(&a, run)? == r))
+        Ok(holds(invertible && echelon && t.solves(&a, &r, run)?))
     })?;
     super::finish(ctx, outcome, &roots, transform_claim, "a row reduction")
 }

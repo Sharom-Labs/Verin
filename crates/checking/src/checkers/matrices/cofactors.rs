@@ -4,9 +4,7 @@
 
 use cedar_kernel::{BuiltinFunction, Ctx, Error, EvidenceLevel, Expr, NodeView, Value};
 
-use super::super::gaussian::Gaussian;
 use super::super::sampling::{Verdict, check_at_points};
-use super::arithmetic::{PointMatrix, row_reduce};
 use super::{holds, input_at, output_at, scalar_at};
 
 macro_rules! take {
@@ -16,40 +14,6 @@ macro_rules! take {
             Err(verdict) => return Ok(verdict),
         }
     };
-}
-
-/// The cofactor of `(row, column)` of a square point matrix.
-fn cofactor(
-    a: &PointMatrix,
-    row: usize,
-    column: usize,
-    run: &cedar_execution::Run,
-) -> Result<Gaussian, Error> {
-    let n = a.rows;
-    let mut entries = Vec::with_capacity((n - 1) * (n - 1));
-    for r in (0..n).filter(|&r| r != row) {
-        for c in (0..n).filter(|&c| c != column) {
-            entries.push(a.at(r, c).clone());
-        }
-    }
-    let minor = PointMatrix {
-        rows: n - 1,
-        columns: n - 1,
-        entries,
-    };
-    let determinant = if n == 1 {
-        Gaussian::from_i64(1)
-    } else {
-        row_reduce(&minor, run)?.determinant
-    };
-    Ok(if (row + column) % 2 == 1 {
-        Gaussian {
-            real: determinant.real.negate(),
-            imaginary: determinant.imaginary.negate(),
-        }
-    } else {
-        determinant
-    })
 }
 
 pub(crate) fn check_cofactor(
@@ -92,7 +56,7 @@ fn check_one(
         if a.rows != a.columns || row >= a.rows || column >= a.columns {
             return Ok(Verdict::Fails);
         }
-        Ok(holds(cofactor(&a, row, column, run)? == value))
+        Ok(holds(a.cofactor(row, column, run)? == value))
     })?;
     super::super::finish(ctx, outcome, &roots, claim, "a cofactor")
 }
@@ -140,7 +104,7 @@ pub(crate) fn check_cofactors(
                 } else {
                     (column, row)
                 };
-                if *r.at(row, column) != cofactor(&a, i, j, run)? {
+                if *r.at(row, column) != a.cofactor(i, j, run)? {
                     return Ok(Verdict::Fails);
                 }
             }

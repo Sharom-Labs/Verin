@@ -7,7 +7,7 @@ use crate::core::matrix::{self, PointReduction};
 pub(crate) use crate::core::matrix::PointMatrix;
 impl PartialEq for PointMatrix {
     fn eq(&self, other: &Self) -> bool {
-        self.rows == other.rows && self.columns == other.columns && self.entries == other.entries
+        self.same(other)
     }
 }
 impl Clone for PointMatrix {

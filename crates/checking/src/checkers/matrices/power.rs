@@ -63,14 +63,7 @@ fn check(
         let Ok(n) = usize::try_from(power) else {
             return Ok(Verdict::Skip);
         };
-        let expected = a.power(n, run)?;
-        if negative {
-            // r is the inverse of the power: r · power = I.
-            return Ok(holds(
-                r.multiply(&expected, run)? == a.identity(run)?,
-            ));
-        }
-        Ok(holds(expected == r))
+        Ok(holds(a.check_power(n, negative, &r, run)?))
     })?;
     super::super::finish(ctx, outcome, &roots, claim, "a matrix power")
 }

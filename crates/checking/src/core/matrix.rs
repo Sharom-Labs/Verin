@@ -209,3 +209,112 @@ fn accumulate(
 ) -> Result<Gaussian, ArithmeticError> {
     s.add(&x.multiply(y, run)?, run)
 }
+
+/// A signed minor. Skipping the selected indices, rather than splicing a
+/// vector, also covers a singleton: the empty determinant is one.
+struct Minor {
+    row: usize,
+    column: usize,
+}
+
+fn skip(index: usize, removed: usize) -> usize {
+    if index < removed { index } else { index + 1 }
+}
+
+impl Grid for Minor {
+    fn cell(
+        &self,
+        a: &PointMatrix,
+        _: &PointMatrix,
+        i: usize,
+        j: usize,
+        _: &Run,
+    ) -> Result<Gaussian, ArithmeticError> {
+        Ok(a.at(skip(i, self.row), skip(j, self.column)).clone())
+    }
+}
+
+impl PointMatrix {
+    pub fn cofactor(
+        &self,
+        row: usize,
+        column: usize,
+        run: &Run,
+    ) -> Result<Gaussian, ArithmeticError> {
+        let n = self.rows - 1;
+        let minor = build(&Minor { row, column }, self, self, n, n, run)?;
+        let det = row_reduce(minor, run)?.determinant;
+        Ok(if (row + column) % 2 == 1 {
+            det.negate()
+        } else {
+            det
+        })
+    }
+
+    pub fn same(&self, other: &PointMatrix) -> bool {
+        if self.rows != other.rows || self.columns != other.columns {
+            return false;
+        }
+        let mut k = 0;
+        while k < self.entries.len() {
+            if self.entries[k] != other.entries[k] {
+                break;
+            }
+            k += 1;
+        }
+        k == self.entries.len()
+    }
+
+    pub fn solves(
+        &self,
+        x: &PointMatrix,
+        rhs: &PointMatrix,
+        run: &Run,
+    ) -> Result<bool, ArithmeticError> {
+        Ok(self.multiply(x, run)?.same(rhs))
+    }
+
+    pub fn inverse_of(&self, a: &PointMatrix, run: &Run) -> Result<bool, ArithmeticError> {
+        a.solves(self, &a.identity(run)?, run)
+    }
+
+    pub fn check_power(
+        &self,
+        n: usize,
+        negative: bool,
+        r: &PointMatrix,
+        run: &Run,
+    ) -> Result<bool, ArithmeticError> {
+        let expected = self.power(n, run)?;
+        if negative {
+            return expected.inverse_of(r, run);
+        }
+        Ok(expected.same(r))
+    }
+
+    fn lead(&self, i: usize) -> usize {
+        let mut j = 0;
+        while j < self.columns {
+            if !self.at(i, j).is_zero() {
+                break;
+            }
+            j += 1;
+        }
+        j
+    }
+
+    /// Strictly increasing leading indices, except for trailing zero rows.
+    pub fn is_echelon(&self) -> bool {
+        let mut i = 0;
+        let mut minimum = 0;
+        while i < self.rows {
+            let j = self.lead(i);
+            if j < minimum {
+                break;
+            }
+            minimum = if j == self.columns { j } else { j + 1 };
+            i += 1;
+        }
+        i == self.rows
+    }
+}

@@ -717,9 +717,11 @@ def core.gaussian.Gaussian.Insts.CoreCmpPartialEqGaussian.eq
 /-- Trait implementation: [cedar_checking::core::gaussian::{impl core::cmp::PartialEq<cedar_checking::core::gaussian::Gaussian> for cedar_checking::core::gaussian::Gaussian}]
     Source: 'crates/checking/src/core/gaussian.rs', lines 12:23-12:32 -/
 @[reducible]
-def core.gaussian.Gaussian.Insts.CoreCmpPartialEqGaussian : core.cmp.PartialEq
-  core.gaussian.Gaussian core.gaussian.Gaussian := {
+impl_def core.gaussian.Gaussian.Insts.CoreCmpPartialEqGaussian :
+  core.cmp.PartialEq core.gaussian.Gaussian core.gaussian.Gaussian := {
   eq := core.gaussian.Gaussian.Insts.CoreCmpPartialEqGaussian.eq
+  ne := core.cmp.PartialEq.ne.trait_default
+    core.gaussian.Gaussian.Insts.CoreCmpPartialEqGaussian
 }
 
 /-- [cedar_checking::core::closed::truth]:
@@ -1223,9 +1225,11 @@ def core.gaussian.PowerResult.Insts.CoreCmpPartialEqPowerResult.eq
 /-- Trait implementation: [cedar_checking::core::gaussian::{impl core::cmp::PartialEq<cedar_checking::core::gaussian::PowerResult> for cedar_checking::core::gaussian::PowerResult}]
     Source: 'crates/checking/src/core/gaussian.rs', lines 19:23-19:32 -/
 @[reducible]
-def core.gaussian.PowerResult.Insts.CoreCmpPartialEqPowerResult :
+impl_def core.gaussian.PowerResult.Insts.CoreCmpPartialEqPowerResult :
   core.cmp.PartialEq core.gaussian.PowerResult core.gaussian.PowerResult := {
   eq := core.gaussian.PowerResult.Insts.CoreCmpPartialEqPowerResult.eq
+  ne := core.cmp.PartialEq.ne.trait_default
+    core.gaussian.PowerResult.Insts.CoreCmpPartialEqPowerResult
 }
 
 /-- Trait implementation: [cedar_checking::core::gaussian::{impl core::marker::StructuralPartialEq for cedar_checking::core::gaussian::PowerResult}]
@@ -1897,5 +1901,272 @@ def core.matrix.row_reduce
   core.matrix.row_reduce_loop run a.columns
     { reduced := a, pivots := (alloc.vec.Vec.new Std.Usize), determinant := g }
     0#usize
+
+/-- [cedar_checking::core::matrix::Minor]
+    Source: 'crates/checking/src/core/matrix.rs', lines 215:0-218:1 -/
+structure core.matrix.Minor where
+  row : Std.Usize
+  column : Std.Usize
+
+/-- [cedar_checking::core::matrix::skip]:
+    Source: 'crates/checking/src/core/matrix.rs', lines 220:0-222:1 -/
+def core.matrix.skip
+  (index : Std.Usize) (removed : Std.Usize) : Result Std.Usize := do
+  if index < removed
+  then ok index
+  else index + 1#usize
+
+/-- [cedar_checking::core::matrix::{impl cedar_checking::core::matrix::Grid for cedar_checking::core::matrix::Minor}::cell]:
+    Source: 'crates/checking/src/core/matrix.rs', lines 225:4-234:5 -/
+def core.matrix.Minor.Insts.Cedar_checkingCoreMatrixGrid.cell
+  (self : core.matrix.Minor) (a : core.matrix.PointMatrix)
+  (pm : core.matrix.PointMatrix) (i : Std.Usize) (j : Std.Usize)
+  (r : cedar_arithmetic.cedar_execution.run.Run) :
+  Result (core.result.Result core.gaussian.Gaussian
+    cedar_arithmetic.error.ArithmeticError)
+  := do
+  let i1 ← core.matrix.skip i self.row
+  let i2 ← core.matrix.skip j self.column
+  let g ← core.matrix.PointMatrix.at a i1 i2
+  let g1 ← core.gaussian.Gaussian.Insts.CoreCloneClone.clone g
+  ok (core.result.Result.Ok g1)
+
+/-- Trait implementation: [cedar_checking::core::matrix::{impl cedar_checking::core::matrix::Grid for cedar_checking::core::matrix::Minor}]
+    Source: 'crates/checking/src/core/matrix.rs', lines 224:0-235:1 -/
+@[reducible]
+def core.matrix.Minor.Insts.Cedar_checkingCoreMatrixGrid : core.matrix.Grid
+  core.matrix.Minor := {
+  cell := core.matrix.Minor.Insts.Cedar_checkingCoreMatrixGrid.cell
+}
+
+/-- [cedar_checking::core::matrix::{cedar_checking::core::matrix::PointMatrix}::cofactor]:
+    Source: 'crates/checking/src/core/matrix.rs', lines 238:4-252:5
+    Visibility: public -/
+def core.matrix.PointMatrix.cofactor
+  (self : core.matrix.PointMatrix) (row : Std.Usize) (column : Std.Usize)
+  (run : cedar_arithmetic.cedar_execution.run.Run) :
+  Result (core.result.Result core.gaussian.Gaussian
+    cedar_arithmetic.error.ArithmeticError)
+  := do
+  let n ← self.rows - 1#usize
+  let r ←
+    core.matrix.build core.matrix.Minor.Insts.Cedar_checkingCoreMatrixGrid
+      { row, column } self self n n run
+  let cf ← core.result.Result.Insts.CoreOpsTry.branch r
+  match cf with
+  | core.ops.control_flow.ControlFlow.Continue val =>
+    let r1 ← core.matrix.row_reduce val run
+    let cf1 ← core.result.Result.Insts.CoreOpsTry.branch r1
+    match cf1 with
+    | core.ops.control_flow.ControlFlow.Continue val1 =>
+      let i ← row + column
+      let i1 ← i % 2#usize
+      if i1 = 1#usize
+      then
+        let det ← core.gaussian.Gaussian.negate val1.determinant
+        ok (core.result.Result.Ok det)
+      else ok (core.result.Result.Ok val1.determinant)
+    | core.ops.control_flow.ControlFlow.Break residual =>
+      core.result.Result.Insts.CoreOpsTry_traitFromResidualResult.from_residual
+        core.gaussian.Gaussian (core.convert.FromSame
+        cedar_arithmetic.error.ArithmeticError) residual
+  | core.ops.control_flow.ControlFlow.Break residual =>
+    core.result.Result.Insts.CoreOpsTry_traitFromResidualResult.from_residual
+      core.gaussian.Gaussian (core.convert.FromSame
+      cedar_arithmetic.error.ArithmeticError) residual
+
+/-- [cedar_checking::core::matrix::{cedar_checking::core::matrix::PointMatrix}::same]: loop body 0:
+    Source: 'crates/checking/src/core/matrix.rs', lines 259:8-264:9
+    Visibility: public -/
+@[rust_loop_body]
+def core.matrix.PointMatrix.same_loop.body
+  (v : alloc.vec.Vec core.gaussian.Gaussian)
+  (v1 : alloc.vec.Vec core.gaussian.Gaussian) (k : Std.Usize) :
+  Result (ControlFlow Std.Usize Std.Usize)
+  := do
+  let i := alloc.vec.Vec.len v
+  if k < i
+  then
+    let g ←
+      alloc.vec.Vec.index (core.slice.index.SliceIndexUsizeSlice
+        core.gaussian.Gaussian) v k
+    let g1 ←
+      alloc.vec.Vec.index (core.slice.index.SliceIndexUsizeSlice
+        core.gaussian.Gaussian) v1 k
+    let b ←
+      core.cmp.PartialEq.ne.trait_default
+        core.gaussian.Gaussian.Insts.CoreCmpPartialEqGaussian g g1
+    if b
+    then ok (done k)
+    else let k1 ← k + 1#usize
+         ok (cont k1)
+  else ok (done k)
+
+/-- [cedar_checking::core::matrix::{cedar_checking::core::matrix::PointMatrix}::same]: loop 0:
+    Source: 'crates/checking/src/core/matrix.rs', lines 259:8-264:9
+    Visibility: public -/
+@[rust_loop]
+def core.matrix.PointMatrix.same_loop
+  (v : alloc.vec.Vec core.gaussian.Gaussian)
+  (v1 : alloc.vec.Vec core.gaussian.Gaussian) (k : Std.Usize) :
+  Result Std.Usize
+  := do
+  loop
+    (fun k1 => core.matrix.PointMatrix.same_loop.body v v1 k1)
+    k
+
+/-- [cedar_checking::core::matrix::{cedar_checking::core::matrix::PointMatrix}::same]:
+    Source: 'crates/checking/src/core/matrix.rs', lines 254:4-266:5
+    Visibility: public -/
+def core.matrix.PointMatrix.same
+  (self : core.matrix.PointMatrix) (other : core.matrix.PointMatrix) :
+  Result Bool
+  := do
+  if self.rows != other.rows
+  then ok false
+  else
+    if self.columns != other.columns
+    then ok false
+    else
+      let k ←
+        core.matrix.PointMatrix.same_loop self.entries other.entries 0#usize
+      let i := alloc.vec.Vec.len self.entries
+      ok (k = i)
+
+/-- [cedar_checking::core::matrix::{cedar_checking::core::matrix::PointMatrix}::solves]:
+    Source: 'crates/checking/src/core/matrix.rs', lines 268:4-275:5
+    Visibility: public -/
+def core.matrix.PointMatrix.solves
+  (self : core.matrix.PointMatrix) (x : core.matrix.PointMatrix)
+  (rhs : core.matrix.PointMatrix) (run : cedar_arithmetic.cedar_execution.run.Run) :
+  Result (core.result.Result Bool cedar_arithmetic.error.ArithmeticError)
+  := do
+  let r ← core.matrix.PointMatrix.multiply self x run
+  let cf ← core.result.Result.Insts.CoreOpsTry.branch r
+  match cf with
+  | core.ops.control_flow.ControlFlow.Continue val =>
+    let b ← core.matrix.PointMatrix.same val rhs
+    ok (core.result.Result.Ok b)
+  | core.ops.control_flow.ControlFlow.Break residual =>
+    core.result.Result.Insts.CoreOpsTry_traitFromResidualResult.from_residual
+      Bool (core.convert.FromSame cedar_arithmetic.error.ArithmeticError)
+      residual
+
+/-- [cedar_checking::core::matrix::{cedar_checking::core::matrix::PointMatrix}::inverse_of]:
+    Source: 'crates/checking/src/core/matrix.rs', lines 277:4-279:5
+    Visibility: public -/
+def core.matrix.PointMatrix.inverse_of
+  (self : core.matrix.PointMatrix) (a : core.matrix.PointMatrix)
+  (run : cedar_arithmetic.cedar_execution.run.Run) :
+  Result (core.result.Result Bool cedar_arithmetic.error.ArithmeticError)
+  := do
+  let r ← core.matrix.PointMatrix.identity a run
+  let cf ← core.result.Result.Insts.CoreOpsTry.branch r
+  match cf with
+  | core.ops.control_flow.ControlFlow.Continue val =>
+    core.matrix.PointMatrix.solves a self val run
+  | core.ops.control_flow.ControlFlow.Break residual =>
+    core.result.Result.Insts.CoreOpsTry_traitFromResidualResult.from_residual
+      Bool (core.convert.FromSame cedar_arithmetic.error.ArithmeticError)
+      residual
+
+/-- [cedar_checking::core::matrix::{cedar_checking::core::matrix::PointMatrix}::check_power]:
+    Source: 'crates/checking/src/core/matrix.rs', lines 281:4-293:5
+    Visibility: public -/
+def core.matrix.PointMatrix.check_power
+  (self : core.matrix.PointMatrix) (n : Std.Usize) (negative : Bool)
+  (r : core.matrix.PointMatrix) (run : cedar_arithmetic.cedar_execution.run.Run) :
+  Result (core.result.Result Bool cedar_arithmetic.error.ArithmeticError)
+  := do
+  let r1 ← core.matrix.PointMatrix.power self n run
+  let cf ← core.result.Result.Insts.CoreOpsTry.branch r1
+  match cf with
+  | core.ops.control_flow.ControlFlow.Continue val =>
+    if negative
+    then core.matrix.PointMatrix.inverse_of val r run
+    else
+      let b ← core.matrix.PointMatrix.same val r
+      ok (core.result.Result.Ok b)
+  | core.ops.control_flow.ControlFlow.Break residual =>
+    core.result.Result.Insts.CoreOpsTry_traitFromResidualResult.from_residual
+      Bool (core.convert.FromSame cedar_arithmetic.error.ArithmeticError)
+      residual
+
+/-- [cedar_checking::core::matrix::{cedar_checking::core::matrix::PointMatrix}::lead]: loop body 0:
+    Source: 'crates/checking/src/core/matrix.rs', lines 297:8-302:9 -/
+@[rust_loop_body]
+def core.matrix.PointMatrix.lead_loop.body
+  (self : core.matrix.PointMatrix) (i : Std.Usize) (j : Std.Usize) :
+  Result (ControlFlow Std.Usize Std.Usize)
+  := do
+  if j < self.columns
+  then
+    let g ← core.matrix.PointMatrix.at self i j
+    let b ← core.gaussian.Gaussian.is_zero g
+    if b
+    then let j1 ← j + 1#usize
+         ok (cont j1)
+    else ok (done j)
+  else ok (done j)
+
+/-- [cedar_checking::core::matrix::{cedar_checking::core::matrix::PointMatrix}::lead]: loop 0:
+    Source: 'crates/checking/src/core/matrix.rs', lines 297:8-302:9 -/
+@[rust_loop]
+def core.matrix.PointMatrix.lead_loop
+  (self : core.matrix.PointMatrix) (i : Std.Usize) (j : Std.Usize) :
+  Result Std.Usize
+  := do
+  loop
+    (fun j1 => core.matrix.PointMatrix.lead_loop.body self i j1)
+    j
+
+/-- [cedar_checking::core::matrix::{cedar_checking::core::matrix::PointMatrix}::lead]:
+    Source: 'crates/checking/src/core/matrix.rs', lines 295:4-304:5 -/
+@[reducible]
+def core.matrix.PointMatrix.lead
+  (self : core.matrix.PointMatrix) (i : Std.Usize) : Result Std.Usize := do
+  core.matrix.PointMatrix.lead_loop self i 0#usize
+
+/-- [cedar_checking::core::matrix::{cedar_checking::core::matrix::PointMatrix}::is_echelon]: loop body 0:
+    Source: 'crates/checking/src/core/matrix.rs', lines 310:8-317:9
+    Visibility: public -/
+@[rust_loop_body]
+def core.matrix.PointMatrix.is_echelon_loop.body
+  (self : core.matrix.PointMatrix) (i : Std.Usize) (minimum : Std.Usize) :
+  Result (ControlFlow (Std.Usize × Std.Usize) (Std.Usize × Std.Usize))
+  := do
+  if i < self.rows
+  then
+    let j ← core.matrix.PointMatrix.lead self i
+    if j < minimum
+    then ok (done (self.rows, i))
+    else
+      let minimum1 ← if j = self.columns
+                       then ok j
+                       else j + 1#usize
+      let i1 ← i + 1#usize
+      ok (cont (i1, minimum1))
+  else ok (done (self.rows, i))
+
+/-- [cedar_checking::core::matrix::{cedar_checking::core::matrix::PointMatrix}::is_echelon]: loop 0:
+    Source: 'crates/checking/src/core/matrix.rs', lines 310:8-317:9
+    Visibility: public -/
+@[rust_loop]
+def core.matrix.PointMatrix.is_echelon_loop
+  (self : core.matrix.PointMatrix) (i : Std.Usize) (minimum : Std.Usize) :
+  Result (Std.Usize × Std.Usize)
+  := do
+  loop
+    (fun (i1, minimum1) => core.matrix.PointMatrix.is_echelon_loop.body self i1
+      minimum1)
+    (i, minimum)
+
+/-- [cedar_checking::core::matrix::{cedar_checking::core::matrix::PointMatrix}::is_echelon]:
+    Source: 'crates/checking/src/core/matrix.rs', lines 307:4-319:5
+    Visibility: public -/
+def core.matrix.PointMatrix.is_echelon
+  (self : core.matrix.PointMatrix) : Result Bool := do
+  let (i, i1) ← core.matrix.PointMatrix.is_echelon_loop self 0#usize 0#usize
+  ok (i1 = i)
 
 end cedar_checking
