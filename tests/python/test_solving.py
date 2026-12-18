@@ -111,3 +111,26 @@ def test_positive_dimensional_basis_keeps_the_free_coordinate():
     for n in (-3,0,2):
         vals = {v: e.substitute({x:n}) for v,e in sol.general_solution.items()}
         assert vals[y] == Integer(n*n) and vals[z] == vals[y]**2
+
+
+@pytest.mark.parametrize('initial', [-2, 0, 3])
+def test_separation_preserves_initial_data_and_the_zero_solution(initial):
+    from verin import Function
+    f = Function('solve_ode')
+    eq = f(x).derivative(x).equal_to(x*f(x))
+    sol = eq.solve(f, method='separable', given={f(1):initial})
+    g = sol.explicit().solution
+    assert g(1) == Integer(initial)
+    assert g(x).derivative(x) == x*g(x)
+
+
+def test_function_families_and_region_checks():
+    from verin import Function, Interval
+    f = Function('solve_ode')
+    eq = f(x).derivative(x).equal_to(f(x))
+    family = eq.solve(f, method='separable')
+    assert not family.is_finite
+    assert family.general_solution(0) == family.introduced_symbols[0]
+    with pytest.raises(InvalidArgument, match='initial point'):
+        eq.solve(f, given={f(0): 1}, over={x:Interval(1,2)})
+    assert not f(x).derivative(x).equal_to(-x/f(x)).solve(f,method='separable').is_complete

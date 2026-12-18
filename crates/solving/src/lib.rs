@@ -33,6 +33,7 @@ mod rational;
 mod reading;
 mod request;
 mod resultant;
+mod separable;
 mod univariate;
 mod value;
 mod when;

@@ -130,7 +130,14 @@ pub(crate) fn solve_operation(ctx: &Ctx<'_>, args: &[Value]) -> Result<Value, Er
     for &form in &input.forms {
         unsupported = unsupported || ctx.may_be_infinite(form)?;
     }
-    let cases = if unsupported {
+    let cases = if restricted
+        && solver.allows(Method::Separable)
+        && matches!(for_all, Value::Nothing)
+        && matches!(modulus, Value::Nothing)
+        && let Some(cases) = crate::separable::solve(ctx, &input, &unknowns, given, over)?
+    {
+        cases
+    } else if unsupported {
         value::always(
             ctx,
             crate::function::unsolved(ctx, &input.equations, &unknowns)?,
@@ -170,6 +177,7 @@ pub(crate) fn solve_operation(ctx: &Ctx<'_>, args: &[Value]) -> Result<Value, Er
     }
     // The existing certificate states the unqualified algebraic problem.
     if ctx.recording()
+        && !restricted
         && input.constraints.is_empty()
         && [domain, given, over, modulus, for_all]
             .iter()

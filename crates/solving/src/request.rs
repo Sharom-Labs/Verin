@@ -10,7 +10,7 @@ use verin_kernel::{
     BuiltinFunction as F, Ctx, Error, Expr, FactBits, NodeView, StandardDomain as D, Truth, Value,
 };
 
-fn mapping(v: &Value, key: &str) -> Result<Vec<(Expr, Expr)>, Error> {
+pub(crate) fn mapping(v: &Value, key: &str) -> Result<Vec<(Expr, Expr)>, Error> {
     let bad = || invalid(key, format!("pass a mapping for {key}"));
     if matches!(v, Value::Nothing) {
         return Ok(vec![]);
@@ -34,7 +34,7 @@ fn mapping(v: &Value, key: &str) -> Result<Vec<(Expr, Expr)>, Error> {
     Ok(pairs)
 }
 
-fn member(ctx: &Ctx<'_>, x: Expr, set: Expr) -> Result<Expr, Error> {
+pub(crate) fn member(ctx: &Ctx<'_>, x: Expr, set: Expr) -> Result<Expr, Error> {
     if let Some(items) = value::finite_members(ctx, set)? {
         let tests = items
             .into_iter()
@@ -69,7 +69,7 @@ fn member(ctx: &Ctx<'_>, x: Expr, set: Expr) -> Result<Expr, Error> {
     ctx.construct_builtin(F::Element, &[x, set])
 }
 
-fn check_domain(ctx: &Ctx<'_>, x: Expr, set: Expr) -> Result<(), Error> {
+pub(crate) fn check_domain(ctx: &Ctx<'_>, x: Expr, set: Expr) -> Result<(), Error> {
     let empty = || {
         invalid(
             "domain",
