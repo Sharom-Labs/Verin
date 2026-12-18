@@ -267,6 +267,35 @@ remain abstracted: `Run` is the execution context, `Run::check` can interrupt
 arithmetic, and `Duration` is carried by the deadline error. These are existing
 opaque declarations in the arithmetic model, not new polynomial axioms.
 
+### Expression translation (as built)
+
+`cedar-lean::translation` lowers a small tree to Lean value and proposition
+ASTs. An expression side carries its ordinary value and its separate domain
+obligations. The checking adapter reads handles, declared symbol sorts and
+intrinsic sign facts, attests the exact atom payloads, and builds ordered,
+balanced child sequences. The core does not read the workspace, encode
+numbers, select binder names, or build proof scripts. It emits a pole check
+for each log and tangent and the appropriate condition for each principal
+power. It refuses partial operands in guards rather than letting Lean's
+arithmetic totalization change a proposition's meaning.
+
+`just extract-lean-translation --check` checks the extract used by
+`Cedar.Verified.Translation`. Constants, sums and products have a proved
+meaning-preservation theorem (including definedness). The general
+preservation statement and the outstanding obligations are in
+[`lean/ProofGoals/Translation.lean`](../../lean/ProofGoals/Translation.lean),
+outside the modules imported by the audit. Certificate-specific goal and
+tactic assembly remain in `cedar-checking`.
+
+The small printer is trusted separately. It needs exact signed decimal
+numerals (a nonzero denominator for a rational), safe single-token Lean
+names with collision-free scope and a reserved `cedar_` prefix, and the
+fixed Mathlib notation and `ComplexOrder` context of replay. Parentheses
+preserve AST boundaries; associative groups print as the same ordered chain
+regardless of tree balance. The printer must not capture a source variable
+in a membership binder. In the Lean-build tier, generated value and
+proposition ASTs elaborate to independently written reference terms.
+
 ## Tests (2026-12-16)
 
 - Each crate's tests live in that crate, under `crates/<name>/tests/`, and use

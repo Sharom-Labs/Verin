@@ -3,7 +3,7 @@
 //! lambda: beta reduction, not Cedar's simplifying substitution, plugs in
 //! the values. Definedness is a conclusion, never a free assumption.
 use super::polynomial::{binds, tuple};
-use super::statement::{POWERS, conjunction, side};
+use super::statement::{POWERS, conjunction};
 use super::{Terms, binders, domain_hypotheses, imports, unsupported};
 use crate::checkers::solutions::{read_cases, set_elements, union_parts};
 use cedar_kernel::{BuiltinFunction, Certificate, Ctx, Error, Expr, NodeView};
@@ -34,13 +34,13 @@ fn equation(
             function,
             arguments: &[a, b],
         } if function == BuiltinFunction::Equal.id() => {
-            let (l, r) = (side(t, ctx, a)?, side(t, ctx, b)?);
+            let (l, r) = (t.side(a)?, t.side(b)?);
             goals.extend(l.defined);
             goals.extend(r.defined);
             goals.push(format!("{} = {}", l.term, r.term));
         }
         _ => {
-            let f = side(t, ctx, e)?;
+            let f = t.side(e)?;
             goals.extend(f.defined);
             goals.push(format!("{} = 0", f.term));
         }
@@ -104,7 +104,7 @@ pub(super) fn claim(ctx: &Ctx<'_>, c: &Certificate) -> Result<LeanClaim, Error> 
                 let mut goals_here = vec![];
                 let mut args = vec![];
                 for &v in values {
-                    let s = side(&mut terms, ctx, v)?;
+                    let s = terms.side(v)?;
                     goals_here.extend(s.defined);
                     args.push(s.term);
                 }

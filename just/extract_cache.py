@@ -32,6 +32,9 @@ EXTRACTIONS = {
         "cedar-elementary-functions", "just/extract_elementary.py",
         "lean/Cedar/Extracted/Elementary/Model.lean",
     ),
+    "extract-lean-translation": (
+        "cedar-lean", "just/extract_lean_translation.py", "lean/Cedar/Extracted/Translation/Model.lean"
+    ),
 }
 CONFIGURATION = ("Cargo.toml", "Cargo.lock", "rust-toolchain", "rust-toolchain.toml")
 CARGO_CONFIG = ("config", "config.toml")

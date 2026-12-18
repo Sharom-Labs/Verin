@@ -88,3 +88,5 @@ fn lean_accepts_true_claims_and_rejects_false_ones_and_extra_axioms() {
     assert_eq!((again.cached, again.lean_runs), (3, 0));
     let _ = std::fs::remove_dir_all(folder);
 }
+
+mod translation;

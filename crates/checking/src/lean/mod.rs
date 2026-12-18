@@ -43,8 +43,7 @@ use crate::certificate::{
 };
 use cedar_format::theorems::{RULE_MODULES, is_known_theorem};
 use statement::{
-    POWERS, REAL_CASTS, anonymous, call_side, conditions_tactic, conjunction, identity_tactic,
-    names, push, side,
+    POWERS, REAL_CASTS, anonymous, conditions_tactic, conjunction, identity_tactic, names,
 };
 use terms::{Terms, unsupported};
 
@@ -166,8 +165,8 @@ fn imports(uses_power_defined: bool, rules: bool) -> Vec<String> {
 /// `input` and `result` are equal partial values.
 fn identity_claim(ctx: &Ctx<'_>, input: Expr, result: Expr) -> Result<LeanClaim, Error> {
     let mut terms = Terms::new(ctx);
-    let left = side(&mut terms, ctx, input)?;
-    let right = side(&mut terms, ctx, result)?;
+    let left = terms.side(input)?;
+    let right = terms.side(result)?;
     let equation = format!("{} = {}", left.term, right.term);
     let mut proof = String::new();
     let proposition = if left.defined.is_empty() && right.defined.is_empty() {
@@ -226,8 +225,8 @@ fn equation_claim(
     } else {
         equation_parts(ctx, &mut terms, claim)?
     };
-    let left = side(&mut terms, ctx, left)?;
-    let right = side(&mut terms, ctx, right)?;
+    let left = terms.side(left)?;
+    let right = terms.side(right)?;
     let mut hypotheses = hypotheses;
     if identity.is_none() {
         hypotheses.extend(left.defined.iter().cloned());
@@ -236,15 +235,15 @@ fn equation_claim(
 
     let mut lemmas = Vec::new();
     for (index, step) in steps.unwrap_or_default().iter().enumerate() {
-        let input = call_side(&mut terms, ctx, step.function, &step.arguments)?;
-        let output = side(&mut terms, ctx, step.output)?;
+        let input = terms.call_side(step.function, &step.arguments)?;
+        let output = terms.side(step.output)?;
         let mut conditions = step
             .conditions
             .iter()
             .map(|&condition| terms.condition(condition))
             .collect::<Result<Vec<_>, Error>>()?;
         for condition in &input.defined {
-            push(&mut conditions, condition.clone());
+            statement::push(&mut conditions, condition.clone());
         }
         let theorems: Vec<&str> = step.theorems.iter().map(|t| t.0.as_ref()).collect();
         lemmas.push(step_lemma(

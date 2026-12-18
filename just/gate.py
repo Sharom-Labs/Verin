@@ -119,6 +119,7 @@ def steps(
         ("extract-arithmetic", [*uv, "just/extract_arithmetic.py", "--check"], ROOT),
         ("extract-polynomials", [*uv, "just/extract_polynomials.py", "--check"], ROOT),
         ("extract-elementary", [*uv, "just/extract_elementary.py", "--check"], ROOT),
+        ("extract-lean-translation", [*uv, "just/extract_lean_translation.py", "--check"], ROOT),
         (
             "clippy",
             ["cargo", "clippy", "-q", "--workspace", "--all-targets", "--", "-D", "warnings"],
@@ -138,6 +139,11 @@ def steps(
     ]
     if lean_build is not None:
         listed.append(("lean-build", ["lake", "build"], lean_build))
+        listed.append(("lean-translation-test", [
+            "cargo", "test", "-q", "-p", "cedar-lean", "--test", "lean",
+            "translation::printed_ast_round_trips_through_lean", "--",
+            "--ignored", "--exact", "--test-threads", str(jobs),
+        ], ROOT))
     return listed
 
 
@@ -446,8 +452,11 @@ def gate_steps(
         if name in EXTRACTIONS and held_elsewhere("extract"):
             print(f"  {name}: another extraction holds the machine lock; waiting for it")
         print(f"  {name} ...", end="", flush=True)
+        step_environment = environ
+        if name == "lean-translation-test":
+            step_environment = {**environ, "CEDAR_LEAN_PROJECT": str(arguments.lean_build.resolve())}
         result = subprocess.run(
-            command, cwd=directory, env=environ, stdout=subprocess.PIPE,
+            command, cwd=directory, env=step_environment, stdout=subprocess.PIPE,
             stderr=subprocess.STDOUT, text=True, errors="replace",
         )
         if result.returncode == 0 and fingerprint is not None:
