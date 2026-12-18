@@ -1,0 +1,25 @@
+//! Bounded certificates for rational polynomials of degree at most two.
+
+/// Check that the discriminant is negative or strictly between two
+/// consecutive integer squares. The square-root search is not trusted.
+#[allow(clippy::manual_range_contains)] // Keep the extracted scalar comparisons explicit.
+pub(crate) fn quadratic(a: i64, b: i64, c: i64, k: i64) -> bool {
+    if a == 0
+        || a < -1_000_000_000
+        || a > 1_000_000_000
+        || b < -1_000_000_000
+        || b > 1_000_000_000
+        || c < -1_000_000_000
+        || c > 1_000_000_000
+    {
+        return false;
+    }
+    let delta = b * b - 4 * a * c;
+    if delta < 0 {
+        return true;
+    }
+    if k < 0 || k > 3_000_000_000 {
+        return false;
+    }
+    k * k < delta && delta < (k + 1) * (k + 1)
+}

@@ -319,6 +319,45 @@ impl Polynomial {
             .max()
     }
 
+    pub(super) fn leading_in(&self, axis: usize, degree: usize) -> Self {
+        let terms = self
+            .terms
+            .iter()
+            .filter(|(m, _)| m[axis] as usize == degree)
+            .map(|(m, c)| {
+                let mut m = m.clone();
+                m[axis] = 0;
+                (m, c.clone())
+            })
+            .collect();
+        Self {
+            width: self.width,
+            terms,
+        }
+    }
+
+    pub(super) fn derivative_in(
+        &self,
+        axis: usize,
+        ctx: &cedar_kernel::Ctx<'_>,
+    ) -> Result<Self, Error> {
+        let mut terms = BTreeMap::new();
+        for (m, c) in &self.terms {
+            if m[axis] != 0 {
+                let mut power = m.clone();
+                power[axis] -= 1;
+                terms.insert(
+                    power,
+                    c.multiply(&Gaussian::from_i64(i64::from(m[axis])), ctx.run())?,
+                );
+            }
+        }
+        Ok(Self {
+            width: self.width,
+            terms,
+        })
+    }
+
     /// The coefficients in atom `index`, lowest first (polynomials in the
     /// other atoms); empty for zero.
     pub(crate) fn coefficients_in(&self, index: usize) -> Vec<Polynomial> {

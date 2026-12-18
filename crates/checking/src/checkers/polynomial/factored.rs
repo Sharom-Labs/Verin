@@ -1,7 +1,7 @@
 //! What `factor` and `cancel` claim beyond the identity (R3 in
 //! docs/design/checker-extraction.md): a factorization's factors are
 //! primitive integer polynomials, irreducible over the rationals in one
-//! symbol (by the replayable witness of `roots::irreducible`) and
+//! symbol (by the proved cases of `roots::irreducible`) and
 //! square-free otherwise; a cancelled fraction's numerator and denominator
 //! are coprime. Only symbols count as independent atoms here (`√2` can be
 //! related to other atoms, R1), so other atoms are never decided.
@@ -10,19 +10,11 @@ use cedar_arithmetic::Integer;
 use cedar_kernel::{BuiltinFunction, Ctx, Error, Expr, NodeView};
 use cedar_polynomials::IntegerPolynomial;
 
-use super::super::gaussian::Gaussian;
-use super::super::roots::{irreducible, witness};
+use super::super::roots::irreducible;
 use super::arithmetic::Polynomial;
-use super::coprime::coprime;
+use super::bezout;
 use super::reading::Atoms;
 use super::split;
-
-/// Above this degree irreducibility is not searched for (fail closed).
-const LARGEST_DEGREE: usize = 64;
-/// Above this many modular factors the recombination check is skipped.
-const MOST_PARTS: usize = 12;
-/// Directions tried for the square-free test.
-const DIRECTIONS: i64 = 4;
 
 /// Whether `result` is shown to be a rational constant times integer
 /// powers of primitive integer polynomials, irreducible when in one
@@ -42,11 +34,10 @@ pub(crate) fn factored(ctx: &Ctx<'_>, result: Expr) -> Result<bool, Error> {
             NodeView::Call {
                 function,
                 arguments: &[base, exponent],
-            } if function == BuiltinFunction::Power.id()
-                && matches!(ctx.view(exponent)?, NodeView::Integer(_)) =>
-            {
-                base
-            }
+            } if function == BuiltinFunction::Power.id() => match ctx.view(exponent)? {
+                NodeView::Integer(k) if !k.is_zero() && !k.is_negative() => base,
+                _ => return Ok(false),
+            },
             _ => factor,
         };
         if !proper_factor(ctx, base)? {
@@ -63,7 +54,15 @@ pub(crate) fn lowest_terms(ctx: &Ctx<'_>, result: Expr) -> Result<bool, Error> {
     let Some(reading) = atoms.read(ctx, value)? else {
         return Ok(false);
     };
-    Ok(coprime(ctx, &atoms.list, &reading.numerator, &reading.denominator)? == Some(true))
+    if !atoms.only_symbols(ctx)? {
+        return Ok(false);
+    }
+    bezout::relative(
+        ctx,
+        atoms.list.len(),
+        &reading.numerator,
+        &reading.denominator,
+    )
 }
 
 /// A primitive integer polynomial in symbols, square-free, and
@@ -88,68 +87,22 @@ fn proper_factor(ctx: &Ctx<'_>, factor: Expr) -> Result<bool, Error> {
     if content != Integer::ONE || p.is_constant() {
         return Ok(false);
     }
-    // Linear polynomials are irreducible.
-    if p.total_degree() == 1 {
-        return Ok(true);
-    }
-    if !square_free(ctx, &atoms.list, &p)? {
-        return Ok(false);
-    }
     match p.used_atoms().as_slice() {
-        &[k] => irreducible_in(ctx, &p, k),
-        _ => Ok(true),
+        &[k] => Ok(irreducible_in(&p, k)),
+        _ => bezout::square_free(ctx, atoms.list.len(), &p),
     }
 }
 
-/// A repeated factor divides every derivative of `p`, so `p` coprime to a
-/// directional derivative shows it square-free.
-fn square_free(ctx: &Ctx<'_>, atoms: &[Expr], p: &Polynomial) -> Result<bool, Error> {
-    let width = atoms.len();
-    for direction in 1..=DIRECTIONS {
-        let mut derivative = Polynomial::constant(width, Gaussian::ZERO);
-        for (exponents, value) in p.terms() {
-            for k in 0..width {
-                if exponents[k] == 0 {
-                    continue;
-                }
-                let weight = (1 + (direction * (k as i64 + 1)) % 11) * i64::from(exponents[k]);
-                let mut lowered = exponents.clone();
-                lowered[k] -= 1;
-                let term = Polynomial::monomial(lowered).scale(
-                    &value.multiply(&Gaussian::from_i64(weight), ctx.run())?,
-                    ctx,
-                )?;
-                derivative = derivative.add(&term, ctx)?;
-            }
-        }
-        if coprime(ctx, atoms, p, &derivative)? == Some(true) {
-            return Ok(true);
-        }
+/// Re-read the coefficients in the only symbol, without relying on the
+/// factorizer's output to imply irreducibility.
+fn irreducible_in(p: &Polynomial, k: usize) -> bool {
+    if p.degree_in(k).is_none_or(|degree| degree > 2) {
+        return false;
     }
-    Ok(false)
-}
-
-/// `p`, square-free and primitive in the one atom `k`, is irreducible
-/// over the rationals: by a witness found here and checked by
-/// `roots::irreducible`, independently of the search.
-fn irreducible_in(ctx: &Ctx<'_>, p: &Polynomial, k: usize) -> Result<bool, Error> {
-    let mut coefficients = Vec::new();
-    for c in p.coefficients_in(k) {
-        match c.constant_value() {
-            Some(value) => coefficients.push(value.real.numerator().clone()),
-            None => return Ok(false),
-        }
-    }
-    let mut f = IntegerPolynomial::new(coefficients);
-    if f.degree().is_none_or(|degree| degree > LARGEST_DEGREE) {
-        return Ok(false);
-    }
-    if f.leading_coefficient().is_negative() {
-        f = f.negate();
-    }
-    let (prime, parts) = witness::witness(ctx, &f)?;
-    if parts.len() > MOST_PARTS {
-        return Ok(false);
-    }
-    irreducible::check(ctx, &f, prime, &parts)
+    let coefficients = p
+        .coefficients_in(k)
+        .into_iter()
+        .map(|c| c.constant_value().map(|v| v.real.numerator().clone()))
+        .collect::<Option<Vec<_>>>();
+    coefficients.is_some_and(|c| irreducible::proved(&IntegerPolynomial::new(c)))
 }

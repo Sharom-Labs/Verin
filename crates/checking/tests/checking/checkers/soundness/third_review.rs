@@ -223,6 +223,17 @@ fn r3_a_factorization_must_have_irreducible_factors() {
         };
         assert!(not_proved(factor(x4_minus_1, product)));
         assert!(not_proved(factor(x2_minus_1, x2_minus_1)));
+        // Nonmonic and with a positive nonsquare discriminant.
+        let nonmonic = add(
+            ctx,
+            &[times(ctx, int(ctx, 2), power(ctx, x, 2)), x, int(ctx, -1)],
+        );
+        let positive = add(
+            ctx,
+            &[times(ctx, int(ctx, 2), power(ctx, x, 2)), x, int(ctx, -2)],
+        );
+        assert!(not_proved(factor(nonmonic, nonmonic)));
+        assert_eq!(factor(positive, positive)?, EvidenceLevel::CedarProved);
         let payload = vec![x4_minus_1, product];
         assert!(not_proved(certificate(
             ctx,
@@ -374,6 +385,42 @@ fn r3_the_engines_cancellations_stay_proved() {
             engine_level(ctx, "cancel", &[Value::Expr(quotient)])?,
             EvidenceLevel::CedarProved
         );
+        Ok(())
+    });
+}
+
+#[test]
+fn r3_coprime_does_not_require_a_global_bezout_identity() {
+    with_ctx(|ctx| {
+        let x = symbol(ctx, "x");
+        let y = symbol(ctx, "y");
+        let f = times(ctx, x, ctx.power(y, int(ctx, -1))?);
+        assert_eq!(
+            checked(ctx, "cancel", &[Value::Expr(f)], Value::Expr(f))?,
+            EvidenceLevel::CedarProved
+        );
+        Ok(())
+    });
+}
+
+#[test]
+fn r3_squarefree_factors_must_show_multiplicity() {
+    with_ctx(|ctx| {
+        let x = symbol(ctx, "x");
+        let y = symbol(ctx, "y");
+        let base = add(ctx, &[times(ctx, x, y), int(ctx, 1)]);
+        let expanded = add(
+            ctx,
+            &[
+                times(ctx, power(ctx, x, 2), power(ctx, y, 2)),
+                times(ctx, int(ctx, 2), times(ctx, x, y)),
+                int(ctx, 1),
+            ],
+        );
+        let square = power(ctx, base, 2);
+        let check = |result| checked(ctx, "factor", &[Value::Expr(expanded)], Value::Expr(result));
+        assert!(not_proved(check(expanded)));
+        assert_eq!(check(square)?, EvidenceLevel::CedarProved);
         Ok(())
     });
 }

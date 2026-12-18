@@ -184,7 +184,7 @@ fn canonical_polynomial(ctx: &Ctx<'_>, result: Expr, x: Expr, q: &Poly) -> Resul
     Ok(result == ctx.construct_builtin(cedar_kernel::BuiltinFunction::Add, &terms)?)
 }
 
-fn verify(ctx: &Ctx<'_>, payload: &[Expr]) -> Result<bool, Error> {
+fn verify(ctx: &Ctx<'_>, payload: &[Expr]) -> Result<Level, Error> {
     let &[
         e,
         variable,
@@ -195,39 +195,45 @@ fn verify(ctx: &Ctx<'_>, payload: &[Expr]) -> Result<bool, Error> {
         ref lifts @ ..,
     ] = payload
     else {
-        return Ok(false);
+        return Ok(Level::Failed);
     };
     let (Some(ann), Some(q)) = (read_lambda(ctx, relation)?, read_lambda(ctx, polynomial)?) else {
-        return Ok(false);
+        return Ok(Level::Failed);
     };
     let NodeView::Integer(p) = ctx.view(prime)? else {
-        return Ok(false);
+        return Ok(Level::Failed);
     };
     let Some(p) = p.to_i64().and_then(|i| u64::try_from(i).ok()) else {
-        return Ok(false);
+        return Ok(Level::Failed);
     };
     let mut parts = vec![];
     for &l in lifts {
         let Some(g) = read_lambda(ctx, l)? else {
-            return Ok(false);
+            return Ok(Level::Failed);
         };
         parts.push(g);
     }
     if !irreducible::check(ctx, &q, p, &parts)? || !proves_root(ctx, e, &ann, &q)? {
-        return Ok(false);
+        return Ok(Level::Failed);
     }
-    if matches!(ctx.view(variable)?,NodeView::Integer(i) if i.is_zero()) {
+    let correct = if matches!(ctx.view(variable)?,NodeView::Integer(i) if i.is_zero()) {
         let r = quotient::annihilator(ctx, result)?;
-        Ok(proves_root(ctx, result, &r, &q)? && same_root(ctx, &q, e, result)?)
+        proves_root(ctx, result, &r, &q)? && same_root(ctx, &q, e, result)?
     } else {
-        canonical_polynomial(ctx, result, variable, &q)
-    }
+        canonical_polynomial(ctx, result, variable, &q)?
+    };
+    Ok(if !correct {
+        Level::Failed
+    } else if irreducible::proved(&q) {
+        Level::CedarProved
+    } else {
+        Level::Inconclusive
+    })
 }
 
 pub(crate) fn certificate(ctx: &Ctx<'_>, payload: &[Expr]) -> Result<Level, Error> {
     match verify(ctx, payload) {
-        Ok(true) => Ok(Level::CedarProved),
-        Ok(false) => Ok(Level::Failed),
+        Ok(level) => Ok(level),
         Err(e)
             if matches!(
                 e.kind,
@@ -262,10 +268,12 @@ pub(crate) fn operation(ctx: &Ctx<'_>, inputs: &[Value], output: &Value) -> Resu
         }
         q.clone()
     };
-    if !proves_root(ctx, *e, &ann, &q)?
-        || q.factor(ctx.run()).map_err(internal)?.factors != [(q, 1)]
-    {
+    if !proves_root(ctx, *e, &ann, &q)? {
         return Err(super::refuted(*result, "not the minimal polynomial"));
     }
-    Ok(Level::CedarProved)
+    Ok(if irreducible::proved(&q) {
+        Level::CedarProved
+    } else {
+        Level::Inconclusive
+    })
 }

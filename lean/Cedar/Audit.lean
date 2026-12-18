@@ -210,6 +210,12 @@ import all Cedar.Verified.Checking.Semantics
 import all Cedar.Verified.Checking.SpaceClaims
 import all Cedar.Verified.Checking.Staircase
 import all Cedar.Verified.Checking.Storage
+import all Cedar.Verified.Checking.Structure.Algebra
+import all Cedar.Verified.Checking.Structure.Claims
+import all Cedar.Verified.Checking.Structure.Derivative
+import all Cedar.Verified.Checking.Structure.FiniteField
+import all Cedar.Verified.Checking.Structure.Quadratic
+import all Cedar.Verified.Checking.Structure.Sparse
 import all Cedar.Verified.Checking.Translation
 import all Cedar.Verified.Checking.Truth
 import all Cedar.Verified.Checking.Units

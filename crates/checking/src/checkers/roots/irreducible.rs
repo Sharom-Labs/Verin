@@ -139,3 +139,31 @@ pub(crate) fn check(ctx: &Ctx<'_>, f: &Poly, p: u64, parts: &[Poly]) -> Result<b
     }
     excludes(f, parts, &a, &m, run)
 }
+
+/// Only the degree cases with an extracted, proved replay may raise evidence.
+/// The coefficient vector is the normalized dense representation supplied by
+/// the integer polynomial reader. The integer square root is a search hint.
+pub(crate) fn proved(f: &Poly) -> bool {
+    match f.coefficients() {
+        [_, a] => !a.is_zero(),
+        [c, b, a] => {
+            let (Some(a), Some(b), Some(c)) = (a.to_i64(), b.to_i64(), c.to_i64()) else {
+                return false;
+            };
+            let (x, y, z) = (i128::from(a), i128::from(b), i128::from(c));
+            // The checker is bounded. Restrict the untrusted search too, so
+            // that making a hint cannot overflow even for arbitrary i64 input.
+            if [a, b, c].iter().any(|v| v.unsigned_abs() > 1_000_000_000) {
+                return false;
+            }
+            let delta = y * y - 4 * x * z;
+            let root = if delta > 0 {
+                (delta as u64).isqrt() as i64
+            } else {
+                0
+            };
+            crate::core::irreducible::quadratic(a, b, c, root)
+        }
+        _ => false,
+    }
+}

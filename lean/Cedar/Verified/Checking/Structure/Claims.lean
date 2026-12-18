@@ -1,0 +1,150 @@
+module
+public import Cedar.Verified.Checking.Structure.Derivative
+public import Cedar.Verified.Checking.Structure.Quadratic
+public import Cedar.Verified.Checking.Claim.Identity
+public import Cedar.Rules.AlgebraicNumbers
+import all Cedar.Extracted.Checking.Gaussian
+
+/-! Compose the extracted identity verdict with structure replay. Reading an
+operation's public syntax into the common ring is an adapter obligation:
+fractions retain their presented numerator and denominator, and factor bases
+and exponents are read from the product, not from a refactorization. -/
+@[expose] public noncomputable section
+namespace Cedar.Verified.Checking.Structure
+open Aeneas Std Result Polynomial
+open cedar_checking.core.identity cedar_checking.core.structure
+open cedar_checking.core.claim cedar_checking.core.closed
+open Poly (Exec)
+open Poly.Multivariate Identity Claim
+
+variable {n : ℕ} {o : Order} {run : Exec}
+
+/-- The witness replayed for one indeterminate. A global identity is also a
+local identity, with the independent combination equal to one. -/
+inductive AxisReplay (n : ℕ) (o : Order) (run : Exec)
+    (p q : GaussianPolynomial) (i : Fin n) : Prop where
+  | global {a b one} : Identity.Valid n o a → Identity.Valid n o b → Represents n o one 1 →
+      bezout p q a b one run = ok (.Ok true) → AxisReplay n o run p q i
+  | localized {a b axis} : i.val = axis.val → Identity.Valid n o a → Identity.Valid n o b →
+      local_bezout p q a b axis run = ok (.Ok true) → AxisReplay n o run p q i
+
+theorem axis_sound {p q : GaussianPolynomial} {i : Fin n} (hp : Identity.Valid n o p) (hq : Identity.Valid n o q)
+    (r : AxisReplay n o run p q i) : Local i (poly n p) (poly n q) := by
+  cases r with
+  | global ha hb ho h =>
+    exact ⟨_,_,by rw [bezout_identity hp hq ha hb ho h]; simp⟩
+  | localized eq ha hb h =>
+    obtain ⟨j,ej,proof⟩ := local_bezout_sound hp hq ha hb h
+    have e : j = i := Fin.ext (ej.trans eq.symm)
+    rwa [e] at proof
+
+inductive RelativeReplay (n : ℕ) (o : Order) (run : Exec)
+    (p q : GaussianPolynomial) : Prop where
+  | global {a b one} : Identity.Valid n o a → Identity.Valid n o b → Represents n o one 1 →
+      bezout p q a b one run = ok (.Ok true) → RelativeReplay n o run p q
+  | localized : (poly n p ≠ 0 ∨ poly n q ≠ 0) →
+      (∀ i, AxisReplay n o run p q i) → RelativeReplay n o run p q
+
+theorem relative_sound {p q : GaussianPolynomial} (hp : Identity.Valid n o p) (hq : Identity.Valid n o q)
+    (r : RelativeReplay n o run p q) : IsRelPrime (poly n p) (poly n q) := by
+  cases r with
+  | global ha hb ho h => exact bezout_sound hp hq ha hb ho h
+  | localized ne h => exact relative_of_local ne (fun i => axis_sound hp hq (h i))
+
+def SquarefreeReplay (n : ℕ) (o : Order) (run : Exec) (p : GaussianPolynomial) : Prop :=
+  poly n p ≠ 0 ∧ ∀ i : Fin n, ∃ q axis, i.val = axis.val ∧ Identity.Valid n o q ∧
+    cedar_checking.core.structure.partial p q axis run = ok (.Ok true) ∧ AxisReplay n o run p q i
+
+theorem squarefree_sound {p : GaussianPolynomial} (hp : Identity.Valid n o p)
+    (r : SquarefreeReplay n o run p) : Squarefree (poly n p) := by
+  apply squarefree_of_local r.1
+  intro i
+  obtain ⟨q,axis,ei,hq,der,h⟩ := r.2 i
+  obtain ⟨j,ej,eq⟩ := partial_sound hp hq der
+  have e : j = i := Fin.ext (ej.trans ei.symm)
+  rw [e] at eq
+  rw [eq]
+  exact axis_sound hp hq h
+
+/-- Proof of irreducibility in the rational coefficient field, not in its
+Gaussian extension (for instance `x² + 1` is reducible there). -/
+inductive RationalReplay : ℚ[X] → Prop where
+  | linear {a b : ℚ} : a ≠ 0 → RationalReplay (C a * X + C b)
+  | quadratic {a b c k : I64} : cedar_checking.core.irreducible.quadratic a b c k = ok true →
+      RationalReplay (C (a.val : ℚ) * X^2 + C (b.val : ℚ) * X + C (c.val : ℚ))
+
+theorem rational_sound {f : ℚ[X]} (h : RationalReplay f) : Irreducible f := by
+  cases h with
+  | linear h => exact linear_sound h
+  | quadratic h => exact quadratic_sound h
+
+/-- Interpret a rational univariate polynomial in the selected indeterminate. -/
+def atAxis (i : Fin n) (q : ℚ[X]) : GPoly n :=
+  q.eval₂ (MvPolynomial.C.comp (algebraMap ℚ _)) (MvPolynomial.X i)
+
+inductive FactorReplay (n : ℕ) (o : Order) (run : Exec) : GPoly n → Prop where
+  | rational (i : Fin n) {f : ℚ[X]} : RationalReplay f → FactorReplay n o run (atAxis i f)
+  | multivariate {p : GaussianPolynomial} : Identity.Valid n o p → SquarefreeReplay n o run p →
+      (∃ i j, i ≠ j ∧ (poly n p).degreeOf i ≠ 0 ∧ (poly n p).degreeOf j ≠ 0) →
+      FactorReplay n o run (poly n p)
+
+def FactorStructure (p : GPoly n) : Prop :=
+  (∃ (i : Fin n) (f : ℚ[X]), p = atAxis i f ∧ Irreducible f) ∨
+    (Squarefree p ∧ ∃ i j, i ≠ j ∧ p.degreeOf i ≠ 0 ∧ p.degreeOf j ≠ 0)
+
+theorem factor_structure_sound {p : GPoly n} (h : FactorReplay n o run p) : FactorStructure p := by
+  cases h with
+  | rational i h => exact Or.inl ⟨i,_,rfl,rational_sound h⟩
+  | multivariate hp h multi => exact Or.inr ⟨squarefree_sound hp h,multi⟩
+
+variable {w : Usize} {l r : Subject} {env : Environment} {lits : LitTable}
+
+/-- The expression adapter presents an explicit list of bases and powers.
+The returned polynomial fraction must be that product (before evaluation at
+any particular assignment). This is a reading premise, not an assertion of
+irreducibility or square-freeness. -/
+def ProductRead (w : Usize) (l r : Subject) (lits : LitTable) (run : Exec)
+    (scale : ℚ) (parts : List (GPoly w.val × ℕ)) : Prop :=
+  ∃ f, inspect w r (root l) lits run = ok (.Ok f) ∧
+    poly w.val f.top = (MvPolynomial.C (algebraMap ℚ _ scale) *
+      (parts.map fun (p,k) => p^k).prod) * poly w.val f.bottom
+
+/-- The input and output have the same value and domain, and each base in
+the output's product reading has proved structure and positive multiplicity. -/
+theorem factor_sound (table : Table env lits) (vl : ValidSubject l) (vr : ValidSubject r)
+    (identity : proves w l r lits run = ok (.Ok true))
+    {scale : ℚ} {factors : List (GPoly w.val × ℕ)} (read : ProductRead w l r lits run scale factors)
+    (parts : ∀ part ∈ factors, 0 < part.2 ∧ FactorReplay w.val o run part.1) :
+    (∀ z, States env l z ↔ States env r z) ∧ ProductRead w l r lits run scale factors ∧
+      ∀ part ∈ factors, 0 < part.2 ∧ FactorStructure part.1 := by
+  exact ⟨expand_sound table vl vr identity, read,
+    fun p hp => ⟨(parts p hp).1,factor_structure_sound (parts p hp).2⟩⟩
+
+/-- A factorization certificate shares the same replay and conclusion. -/
+theorem factorization_sound (table : Table env lits) (vl : ValidSubject l) (vr : ValidSubject r)
+    (identity : proves w l r lits run = ok (.Ok true))
+    {scale : ℚ} {factors : List (GPoly w.val × ℕ)} (read : ProductRead w l r lits run scale factors)
+    (parts : ∀ part ∈ factors, 0 < part.2 ∧ FactorReplay w.val o run part.1) :
+    (∀ z, States env l z ↔ States env r z) ∧ ProductRead w l r lits run scale factors ∧
+      ∀ part ∈ factors, 0 < part.2 ∧ FactorStructure part.1 :=
+  factor_sound table vl vr identity read parts
+
+/-- Cancelling preserves definedness and gives a coprime numerator and
+denominator in the output's presented polynomial ring. -/
+theorem cancel_sound (table : Table env lits) (vl : ValidSubject l) (vr : ValidSubject r)
+    (identity : proves w l r lits run = ok (.Ok true)) {f : Form}
+    (read : inspect w r (root l) lits run = ok (.Ok f))
+    (h : RelativeReplay w.val Lex run f.top f.bottom) :
+    (∀ z, States env l z ↔ States env r z) ∧ IsRelPrime (poly w.val f.top) (poly w.val f.bottom) := by
+  have valid := inspect_ok table vr read
+  exact ⟨expand_sound table vl vr identity,relative_sound valid.top valid.bottom h⟩
+
+/-- The existing root-selection argument can use replay instead of a
+factorizer's assertion that its output is irreducible. -/
+theorem minimal_replay_sound {z : ℂ} {box : Set ℂ} {p q r : ℚ[X]} {m : ℕ}
+    (inside : z ∈ box) (zero : aeval z p = 0) (factors : p = q^m*r)
+    (excluded : ∀ y ∈ box, aeval y r ≠ 0) (replay : RationalReplay q) :
+    aeval z q = 0 ∧ q * C q.leadingCoeff⁻¹ = minpoly ℚ z :=
+  Cedar.Rules.minimalPolynomialCertificate inside zero factors excluded (rational_sound replay)
+
+end Cedar.Verified.Checking.Structure
