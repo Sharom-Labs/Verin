@@ -1011,8 +1011,11 @@ impl<'w> Parser<'_, 'w, '_> {
         let mut inputs = inputs?;
         if name == "integral" {
             name = "integrate".into();
-            if inputs.len() == 2 {
-                inputs.push(verin_incomplete::text(self.ctx, "auto")?);
+            if inputs.len() == 2
+                || (inputs.len() == 3
+                    && verin_incomplete::read_text(self.ctx, inputs[2])?.is_none())
+            {
+                inputs.insert(2, verin_incomplete::text(self.ctx, "auto")?);
             }
         }
         self.expect(Kind::Close)?;

@@ -326,6 +326,13 @@ impl<'w> Printer<'_, 'w> {
 
     fn call(&mut self, e: Expr, function: FunctionId, arguments: &'w [Expr]) -> Result<(), Error> {
         if verin_rewriting::binder::names(self.ctx, e)?.is_some()
+            || matches!(
+                self.ctx
+                    .registry()
+                    .function_descriptor(function)
+                    .map(|f| f.name.as_str()),
+                Some("root" | "root_sum" | "RootSum" | "integral")
+            )
             || verin_incomplete::view(self.ctx, e, function, arguments)?.is_some()
         {
             let mut text = String::new();

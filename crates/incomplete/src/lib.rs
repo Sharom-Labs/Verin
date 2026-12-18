@@ -8,6 +8,37 @@ use verin_kernel::{
 
 const CALL: &str = "uncomputed";
 const TEXT: &str = "verin.internal.incomplete_text";
+const PENDING_INPUTS: &str = "incomplete.pending_inputs";
+
+/// Save the inert invocation arguments that a deferred operation wants to
+/// show (and allow retrying) if its budget expires before evaluation.
+pub fn save_pending_inputs(
+    ctx: &Ctx<'_>,
+    facts: &mut verin_kernel::Facts,
+    inputs: &[Expr],
+) -> Result<(), Error> {
+    if let Some(slot) = ctx.fact_slot(PENDING_INPUTS) {
+        let packed = ctx.construct(head(ctx, CALL)?, inputs)?;
+        facts
+            .slots
+            .push((slot, verin_kernel::FactValue(packed.to_bits())));
+    }
+    Ok(())
+}
+
+pub fn pending_inputs<'w>(ctx: &Ctx<'w>, pending: Expr) -> Result<Option<&'w [Expr]>, Error> {
+    let Some(slot) = ctx.fact_slot(PENDING_INPUTS) else {
+        return Ok(None);
+    };
+    let facts = ctx.facts(pending)?;
+    let Some((_, value)) = facts.slots.iter().find(|(id, _)| *id == slot) else {
+        return Ok(None);
+    };
+    let NodeView::Call { arguments, .. } = ctx.view(Expr::from_bits(value.0))? else {
+        return Ok(None);
+    };
+    Ok(Some(arguments))
+}
 
 #[derive(Clone, Copy)]
 pub enum Reason {
@@ -99,6 +130,10 @@ fn distance(input: &str, choice: &str) -> usize {
 }
 
 pub fn register(builder: &mut RegistryBuilder) -> Result<(), RegistrationError> {
+    builder.fact_slot(verin_kernel::FactSlotDescriptor {
+        name: PENDING_INPUTS.into(),
+        hook: |_, _| Ok(None),
+    })?;
     let key = builder.property_key("unevaluated_operation");
     for reason in Reason::ALL {
         let head = register_head(builder, reason.key(), Some(1))?;
@@ -157,6 +192,15 @@ pub fn build(ctx: &Ctx<'_>, reason: Reason, name: &str, inputs: &[Expr]) -> Resu
             return ctx.incomplete_best(name, *best, limit);
         }
     }
+    let inputs = if name == "integrate"
+        && let [short @ .., over] = inputs
+        && short.len() == 3
+        && matches!(ctx.view(*over)?, NodeView::Call { function, arguments: [] } if function == verin_kernel::BuiltinFunction::Tuple.id())
+    {
+        short
+    } else {
+        inputs
+    };
     let call = call(ctx, name, inputs)?;
     ctx.construct(head(ctx, reason.key())?, &[call])
 }
@@ -240,14 +284,19 @@ impl Invocation<'_> {
         }
     }
 
-    pub fn display_len(&self, ctx: &Ctx<'_>) -> Result<usize, Error> {
-        if self.name == "integrate"
-            && self.inputs.len() == 3
-            && self.input_text(ctx, 2)?.as_deref() == Some("auto")
-        {
-            return Ok(2);
+    pub fn display_inputs(&self, ctx: &Ctx<'_>) -> Result<Vec<usize>, Error> {
+        let mut indices: Vec<usize> = (0..self.inputs.len()).collect();
+        if self.name == "integrate" && indices.len() >= 3 {
+            if let [_, _, _, over] = self.inputs
+                && matches!(ctx.view(*over)?, NodeView::Call { function, arguments: [] } if function == verin_kernel::BuiltinFunction::Tuple.id())
+            {
+                indices.pop();
+            }
+            if self.input_text(ctx, 2)?.as_deref() == Some("auto") {
+                indices.remove(2);
+            }
         }
-        Ok(self.inputs.len())
+        Ok(indices)
     }
 
     pub fn input_text(&self, ctx: &Ctx<'_>, index: usize) -> Result<Option<String>, Error> {

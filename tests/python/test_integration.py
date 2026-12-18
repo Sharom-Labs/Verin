@@ -60,3 +60,142 @@ def test_transcendental_method():
     assert e.integrate(x, method="risch") == Expression.parse("(x - 1)*exp(x)")
     assert not e.integrate(x, method="hermite").is_complete()
     assert not Expression.parse("exp(-x**2)").integrate(x, method="risch").is_complete()
+
+
+@pytest.mark.parametrize("power", range(5))
+def test_differentiating_a_variable_upper_bound_recovers_the_integrand(power):
+    upper = Symbol("upper", domain=Reals)
+    integrand = 3 * r**power - r + 2
+    definite = integrand.integrate(r, over=(-1, upper))
+    assert definite.is_deferred
+    assert definite.derivative(upper) == integrand.substitute({r: upper})
+
+
+@pytest.mark.parametrize("bounds", [(-2, -1, 3), (4, 1, -2), (3, -1, 2), (2, 2, 3)])
+def test_adjacent_oriented_integrals_are_additive(bounds):
+    a, b, c = bounds
+    integrand = 2 * r**4 - 3 * r**2 + r - 2
+    across = integrand.integrate(r, over=(a, c)).evaluate()
+    left = integrand.integrate(r, over=(a, b)).evaluate()
+    right = integrand.integrate(r, over=(b, c)).evaluate()
+    assert across == left + right
+
+
+def test_definite_binders_round_trip_and_keep_the_bounds_free():
+    from verin import Interval
+
+    other = Symbol("quadrature_variable", domain=Reals)
+    a = Expression.parse("exp(-r²)").integrate(r, over=(0, r))
+    b = Expression.parse("exp(-quadrature_variable²)").integrate(other, over=(0, r))
+    assert a == b and hash(a) == hash(b)
+    assert a.free_symbols() == [r]
+    assert "quadrature_variable" in str(b) and "#1" not in str(b)
+    assert eval(repr(b), {"Expression": Expression}) == a
+    assert "quadrature" in b.to_latex() and "quadrature_variable" in b.to_text("pretty")
+    assert (r**2).integrate(r, over=Interval(0, 1, True, True)) == Expression.parse("1/3")
+    assert (r**2).integrate(r, over=Interval(1, 0)) == Expression.parse("0")
+
+
+def test_an_unsolved_region_retains_all_its_bound_coordinates():
+    from verin import Reals
+
+    s = Symbol("region_y", domain=Reals)
+    coordinates = Expression.parse("(r, region_y)")
+    region = (r + s).integrate(coordinates, over=Reals)
+    assert not region.is_complete()
+    assert region.free_symbols() == []
+    assert "r, region_y" in str(region) and "#1" not in str(region)
+    assert Expression.parse(str(region)) == region
+
+
+@pytest.mark.parametrize("source, bounds, answer", [
+    ("1/√r", (0, 1), "2"),
+    ("1/r²", (1, "∞"), "1"),
+    ("exp(-r)", (0, "∞"), "1"),
+    ("1/r²", ("∞", 1), "-1"),
+])
+def test_improper_integrals_use_independent_one_sided_limits(source, bounds, answer):
+    over = tuple(Expression.parse(v) if isinstance(v, str) else v for v in bounds)
+    assert Expression.parse(source).integrate(r, over=over) == Expression.parse(answer)
+
+
+@pytest.mark.parametrize("source, variable, bounds, endpoint", [
+    ("1/x", x, (1, "∞"), "∞"),
+    ("1/r", r, (-1, 1), "0"),
+    ("1/(r² - 1)", r, (-2, 2), "-1"),
+])
+def test_divergence_reports_a_singular_endpoint_and_never_a_principal_value(source, variable, bounds, endpoint):
+    from verin import NoLimit
+
+    over = tuple(Expression.parse(v) if isinstance(v, str) else v for v in bounds)
+    answer = Expression.parse(source).integrate(variable, over=over).evaluate()
+    assert isinstance(answer, NoLimit) and answer.is_complete()
+    assert f"improper_endpoint({endpoint}," in str(answer)
+    assert f", {variable}, " in str(answer) and "#1" not in str(answer)
+    assert eval(repr(answer), {"Expression": Expression}) == answer
+
+
+def test_definite_integral_carries_parameter_cases_to_the_endpoints():
+    parameter = Symbol("integral_power", domain=Reals)
+    result = (r**parameter).integrate(r, over=(1, 2)).evaluate()
+    assert result.is_complete()
+    assert result.substitute({parameter: Expression.parse("-1")}) == Expression.parse("log(2)")
+    assert result.substitute({parameter: Expression.parse("2")}) == Expression.parse("7/3")
+
+
+def test_a_partial_definite_integral_keeps_its_unevaluated_part():
+    gaussian = Expression.parse("exp(-r²)")
+    unresolved = gaussian.integrate(r, over=(0, 1))
+    result = (r + gaussian).integrate(r, over=(0, 1)).evaluate()
+    assert not result.is_complete()
+    assert result == unresolved + Expression.parse("1/2")
+
+
+def test_stopped_definite_integration_retains_its_bounds_and_can_resume():
+    from datetime import timedelta
+
+    pending = (r**2).integrate(r, over=(0, 2), budget=timedelta(0))
+    stopped = pending.evaluate()
+    assert not stopped.is_complete()
+    assert str(stopped) == 'incomplete("time limit", integral(r², r, (0, 2)))'
+    assert str(pending) == str(stopped)
+    assert eval(repr(stopped), {"Expression": Expression}) == stopped
+    assert stopped.evaluate() == Expression.parse("8/3")
+
+
+@pytest.mark.parametrize("bounds, bits, reference", [
+    ((0, 1), 35, "0.74682413281242702539946743613185300535449968681"),
+    ((0, 1), 60, "0.74682413281242702539946743613185300535449968681"),
+    (("-1/2", "3/4"), 53, "1.09152627714395509136192094820665689019331223019"),
+    ((1, 0), 40, "-0.74682413281242702539946743613185300535449968681"),
+])
+def test_numeric_definite_integrals_enclose_independent_quadrature(bounds, bits, reference):
+    from verin import exact
+
+    # Independent 48- and 64-point Gauss–Legendre quadratures at 70-digit
+    # arithmetic agreed to the digits stored here. The integrator uses
+    # interval Taylor coefficients and cannot evaluate this symbolically.
+    over = tuple(Expression.parse(v) if isinstance(v, str) else v for v in bounds)
+    coordinate = Symbol(f"quadrature_at_{bits}", domain=Reals)
+    integral = Expression.parse(f"exp(-{coordinate}²)").integrate(coordinate, over=over)
+    enclosure = integral.numeric(bits=bits).enclosure
+    value = exact(reference)
+    assert value.element_of(enclosure).always()
+    assert not (value + Expression.parse(f"1/2^{bits - 3}")).element_of(enclosure).sometimes()
+    assert integral.is_deferred and not integral.evaluate().is_complete()
+
+
+def test_numeric_improper_integral_uses_a_certified_tail():
+    from verin import exact, infinity
+
+    value = Expression.parse("exp(-r²)").integrate(r, over=(0, infinity)).numeric(bits=32)
+    assert exact("0.88622692545275801364908374167057259").element_of(value.enclosure).always()
+    assert (1 / r**2).integrate(r, over=(1, infinity)).numeric(bits=40).enclosure == Expression.parse("Interval(1, 1, false, false)")
+
+
+def test_algebraic_residue_binders_in_an_antiderivative_are_readable():
+    result = (1 / (x**5 + 1)).integrate(x)
+    for text in (str(result), repr(result), result.to_latex(), result.to_text("pretty")):
+        assert "#1" not in text
+    assert "root((t ↦" in str(result)
+    assert Expression.parse(str(result)) == result

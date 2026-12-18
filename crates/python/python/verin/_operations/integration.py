@@ -21,12 +21,12 @@ class IntegrationMethods:
 
     @_WithLazy
     def integrate(self, variable: Expression, *, method: Literal["auto", "power_rule", "hermite", "risch", "rubi"] = "auto", over: Expression | tuple[Expression | int, ...] | None = None, budget: timedelta | dict[str, int | timedelta] | None = None) -> Expression:
-        """Integrates this expression with respect to `variable`. With `over=`, returns a deferred definite integral; otherwise, finds an antiderivative. An unsolved integral stays unevaluated.
+        """Integrates this expression with respect to `variable`. With `over=`, returns a deferred definite integral; otherwise, finds an antiderivative. An unsolved integral stays unevaluated. A definite integral can be passed to `numeric()` for certified quadrature without evaluating its symbolic form.
 
         Args:
-            variable: The symbol to integrate with respect to; other symbols are parameters.
+            variable: The bound symbol, or a tuple of bound symbols for a region integral. Other symbols are parameters.
             method: How to integrate: `"auto"` tries every method; `"power_rule"` integrates term by term with the power rule (`c·xⁿ`, symbolic `n` split at `n = −1`); `"hermite"` integrates rational functions of the variable by Hermite reduction and the Rothstein–Trager logarithmic part; `"risch"` uses differential towers, including the rational base case; `"rubi"` applies Rubi's rules that Lean certifies in the variable's domain (OpenSymbolicRules), in order.
-            over: An inclusive endpoint pair, real interval, or region for a definite integral. Omit for an antiderivative.
+            over: An oriented pair of endpoints, a real interval (open or closed), or a set describing a region. Omit for an antiderivative.
             budget: Time and/or process memory caps for this call.
         """
         if over is not None:
@@ -36,12 +36,12 @@ class IntegrationMethods:
     @integrate._deferred
     def integrate(self, variable: Expression, *, method: Literal["auto", "power_rule", "hermite", "risch", "rubi"] = "auto", over: Expression | tuple[Expression | int, ...] | None = None, budget: timedelta | dict[str, int | timedelta] | None = None) -> LazyExpression[Expression]:
         """[deferred] Deferred: computed when observed.
-        Integrates this expression with respect to `variable`. With `over=`, returns a deferred definite integral; otherwise, finds an antiderivative. An unsolved integral stays unevaluated.
+        Integrates this expression with respect to `variable`. With `over=`, returns a deferred definite integral; otherwise, finds an antiderivative. An unsolved integral stays unevaluated. A definite integral can be passed to `numeric()` for certified quadrature without evaluating its symbolic form.
 
         Args:
-            variable: The symbol to integrate with respect to; other symbols are parameters.
+            variable: The bound symbol, or a tuple of bound symbols for a region integral. Other symbols are parameters.
             method: How to integrate: `"auto"` tries every method; `"power_rule"` integrates term by term with the power rule (`c·xⁿ`, symbolic `n` split at `n = −1`); `"hermite"` integrates rational functions of the variable by Hermite reduction and the Rothstein–Trager logarithmic part; `"risch"` uses differential towers, including the rational base case; `"rubi"` applies Rubi's rules that Lean certifies in the variable's domain (OpenSymbolicRules), in order.
-            over: An inclusive endpoint pair, real interval, or region for a definite integral. Omit for an antiderivative.
+            over: An oriented pair of endpoints, a real interval (open or closed), or a set describing a region. Omit for an antiderivative.
             budget: Time and/or process memory caps for this call.
         """
         return _verin._defer("integrate", self, variable, method, over, budget=budget)

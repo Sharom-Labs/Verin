@@ -13,6 +13,7 @@ test = false
 verin-arithmetic.workspace = true
 verin-calculus.workspace = true
 verin-checking.workspace = true
+verin-integration.workspace = true
 verin-kernel.workspace = true
 verin-rewriting.workspace = true
 

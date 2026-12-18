@@ -36,7 +36,7 @@ pub struct verin_integrate_options {
     pub size: usize,
     /// How to integrate: `"auto"` tries every method; `"power_rule"` integrates term by term with the power rule (`c·xⁿ`, symbolic `n` split at `n = −1`); `"hermite"` integrates rational functions of the variable by Hermite reduction and the Rothstein–Trager logarithmic part; `"risch"` uses differential towers, including the rational base case; `"rubi"` applies Rubi's rules that Lean certifies in the variable's domain (OpenSymbolicRules), in order.
     pub method: i32,
-    /// An inclusive endpoint pair, real interval, or region for a definite integral. Omit for an antiderivative.
+    /// An oriented pair of endpoints, a real interval (open or closed), or a set describing a region. Omit for an antiderivative.
     pub over: *const Value,
     pub budget: *const crate::CallBudget,
 }
@@ -90,7 +90,7 @@ fn integrate_method(number: i32, parameter: &str) -> Result<Option<IntegrateMeth
     }
 }
 
-/// Integrates this expression with respect to `variable`. With `over=`, returns a deferred definite integral; otherwise, finds an antiderivative. An unsolved integral stays unevaluated.
+/// Integrates this expression with respect to `variable`. With `over=`, returns a deferred definite integral; otherwise, finds an antiderivative. An unsolved integral stays unevaluated. A definite integral can be passed to `numeric()` for certified quadrature without evaluating its symbolic form.
 ///
 /// # Safety
 ///
@@ -114,7 +114,7 @@ pub unsafe extern "C" fn verin_integrate(
     }
 }
 
-/// Integrates this expression with respect to `variable`. With `over=`, returns a deferred definite integral; otherwise, finds an antiderivative. An unsolved integral stays unevaluated.
+/// Integrates this expression with respect to `variable`. With `over=`, returns a deferred definite integral; otherwise, finds an antiderivative. An unsolved integral stays unevaluated. A definite integral can be passed to `numeric()` for certified quadrature without evaluating its symbolic form.
 ///
 /// The lazy form: returns a pending value, computed when observed.
 ///

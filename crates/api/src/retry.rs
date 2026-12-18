@@ -34,11 +34,16 @@ pub fn retry_incomplete(ctx: &Ctx<'_>, value: Expr) -> Result<Expr, Error> {
         let expr = |e| Value::Expr(e);
         let args = match (invocation.name.as_str(), invocation.inputs) {
             ("factor", [remainder]) => vec![expr(*remainder)],
-            ("integrate", [integrand, variable, _]) => {
+            ("integrate", [integrand, variable, _, over @ ..]) if over.len() < 2 => {
                 let Some(method) = invocation.input_text(ctx, 2)? else {
                     continue;
                 };
-                vec![expr(*integrand), expr(*variable), Value::Text(method)]
+                vec![
+                    expr(*integrand),
+                    expr(*variable),
+                    Value::Text(method),
+                    over.first().map_or(Value::Nothing, |&r| expr(r)),
+                ]
             }
             ("simplify", [best]) => vec![
                 expr(*best),

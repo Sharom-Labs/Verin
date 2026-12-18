@@ -531,6 +531,7 @@ dependencies = [
  "verin-arithmetic",
  "verin-calculus",
  "verin-checking",
+ "verin-integration",
  "verin-kernel",
  "verin-rewriting",
 ]

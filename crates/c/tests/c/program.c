@@ -344,6 +344,18 @@ int main(void) {
     CHECK(verin_derivative(ctx, primitive, x, NULL, &back) == VERIN_OK);
     CHECK(back == monomial);
 
+    /* A definite integral uses the same shared options, and can be
+       enclosed before its symbolic result is forced. */
+    verin_value* over = verin_value_new_expression(parse(ctx, "(0, 2)"));
+    verin_integrate_options_init(&integration);
+    integration.over = over;
+    verin_expression definite = VERIN_NO_EXPRESSION, integral_ball = VERIN_NO_EXPRESSION;
+    CHECK(verin_integrate(ctx, monomial, x, &integration, &definite) == VERIN_OK);
+    CHECK(verin_numeric(ctx, definite, NULL, &integral_ball) == VERIN_OK);
+    CHECK(verin_evaluate(ctx, definite, &definite) == VERIN_OK);
+    CHECK(definite == parse(ctx, "4"));
+    verin_value_free(over);
+
     verin_to_text_options latex;
     verin_to_text_options_init(&latex);
     latex.form = VERIN_TO_TEXT_FORM_LATEX;

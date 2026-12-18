@@ -152,15 +152,30 @@ fn printed_examples_round_trip() {
             "Piecewise((x, x > 1), ((1/x  (x ≠ 0)), y = 2))",
             "Piecewise((x, x > 1), otherwise=(1/y  (y ≠ 0)))",
             "Piecewise((1, x > 0), otherwise=2) + 1",
-            "(#1 ↦ #1² + 1)",
-            "(u ↦ (v ↦ t + u·v))",
-            "((t, u) ↦ (v ↦ (t + u)·v + #1))",
-            "((#1, #2) ↦ #1 + 2·#2)",
-            "f((#1 ↦ -y + #1), #1)",
+            "(t ↦ t² + 1)",
+            "((t, u) ↦ t + 2·u)",
+            "f((t ↦ -y + t), #1)",
         ] {
             let e = parse(ctx, text);
             assert_eq!(line(ctx, e), text);
         }
+        Ok(())
+    });
+}
+
+#[test]
+fn lexical_names_avoid_free_names_and_round_trip_at_each_depth() {
+    with_ctx(|ctx| {
+        for source in [
+            "(#1 ↦ #1² + 1)",
+            "(u ↦ (v ↦ t + u·v))",
+            "((t, u) ↦ (v ↦ (t + u)·v + #1))",
+        ] {
+            let e = parse(ctx, source);
+            assert_eq!(parse(ctx, &line(ctx, e)), e);
+        }
+        let value = parse(ctx, "(p ↦ (q ↦ t + p·q))");
+        assert!(line(ctx, value).starts_with("(u ↦ (v ↦ "));
         Ok(())
     });
 }

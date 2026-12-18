@@ -233,8 +233,8 @@ impl<'w> Printer<'_, 'w> {
                 self.out.push(c);
             }
             self.out.push_str(r"}\left(");
-            for index in 0..invocation.display_len(self.ctx)? {
-                if index != 0 {
+            for (position, index) in invocation.display_inputs(self.ctx)?.into_iter().enumerate() {
+                if position != 0 {
                     self.out.push_str(", ");
                 }
                 if let Some(text) = invocation.input_text(self.ctx, index)? {

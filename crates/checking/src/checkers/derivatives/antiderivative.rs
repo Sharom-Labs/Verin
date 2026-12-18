@@ -36,6 +36,11 @@ pub(crate) fn check_integrate(
     inputs: &[Value],
     output: &Value,
 ) -> Result<EvidenceLevel, Error> {
+    if inputs.get(3).is_some_and(|over| *over != Value::Nothing) {
+        // A definite value is not a primitive. This checker cannot
+        // certify a continuity argument or an improper endpoint limit.
+        return Ok(EvidenceLevel::Unsupported);
+    }
     let (Some(Value::Expr(integrand)), Some(Value::Expr(variable)), Value::Expr(result)) =
         (inputs.first(), inputs.get(1), output)
     else {

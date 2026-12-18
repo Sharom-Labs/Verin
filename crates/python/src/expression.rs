@@ -157,7 +157,13 @@ impl Expression {
         if !pending {
             return Ok(e);
         }
-        engine::run(py, &self.workspace, move |ctx| ctx.force_tree(e))
+        engine::run(py, &self.workspace, move |ctx| match ctx.force_tree(e) {
+            Err(verin::Error {
+                kind: verin::ErrorKind::Incomplete { expression, .. },
+                ..
+            }) => Ok(expression),
+            outcome => outcome,
+        })
     }
 }
 

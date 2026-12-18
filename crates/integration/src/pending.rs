@@ -12,10 +12,10 @@ pub(crate) fn facts(ctx: &Ctx<'_>, _: &str, args: &[Value]) -> Result<Facts, Err
         [
             Value::Expr(body),
             Value::Expr(variable),
-            Value::Text(_),
+            Value::Text(method),
             over,
         ] => {
-            return crate::definite::pending_facts(ctx, *body, *variable, over);
+            return crate::definite::pending_facts(ctx, *body, *variable, method, over);
         }
         _ => args,
     };

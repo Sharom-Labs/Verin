@@ -24,6 +24,14 @@ pub(crate) fn register(builder: &mut RegistryBuilder) -> Result<(), Registration
             hook: |_, _| Ok(None),
         })?;
     }
+    builder.function(verin_kernel::FunctionDescriptor {
+        name: "improper_endpoint".into(),
+        decorations: Default::default(),
+        arity: Some(3),
+        properties: Default::default(),
+        construct: None,
+        facts: None,
+    })?;
     Ok(())
 }
 
@@ -85,6 +93,7 @@ pub(super) fn pending_facts(
     ctx: &Ctx<'_>,
     body: Expr,
     variable: Expr,
+    method: &str,
     over: &Value,
 ) -> Result<Facts, Error> {
     variables(ctx, variable)?;
@@ -97,6 +106,8 @@ pub(super) fn pending_facts(
             FactValue(e.to_bits()),
         ));
     }
+    let method = verin_incomplete::text(ctx, method)?;
+    verin_incomplete::save_pending_inputs(ctx, &mut facts, &[body, variable, method, over])?;
     Ok(facts)
 }
 
@@ -125,7 +136,13 @@ pub(super) fn scoped(
     )
 }
 
-pub(super) fn integrate(ctx: &Ctx<'_>, body: Expr, variable: Expr, method: &str, over: &Value) -> Result<Expr, Error> {
+pub(super) fn integrate(
+    ctx: &Ctx<'_>,
+    body: Expr,
+    variable: Expr,
+    method: &str,
+    over: &Value,
+) -> Result<Expr, Error> {
     let variables = variables(ctx, variable)?;
     let over = region(ctx, over)?;
     let body = ctx.force_tree(body)?;
@@ -134,16 +151,25 @@ pub(super) fn integrate(ctx: &Ctx<'_>, body: Expr, variable: Expr, method: &str,
     let names = variables.iter().map(|&(name, _)| name).collect::<Vec<_>>();
     if let [(variable, domain)] = variables.as_slice()
         && let Some(path) = path::Path::read(ctx, over)?
-        && let Some(value) = symbolic::integrate(ctx, body, *variable, *domain, path, problem, method)?
+        && let Some(value) =
+            symbolic::integrate(ctx, body, *variable, *domain, path, problem, method)?
     {
-        return if matches!(ctx.view(value)?, NodeView::Call { function, .. } if ctx.registry().function("no_limit") == Some(function)) {
+        return if matches!(ctx.view(value)?, NodeView::Call { function, .. } if ctx.registry().function("no_limit") == Some(function))
+        {
             binder::with_names(ctx, value, &names)
-        } else { Ok(value) };
+        } else {
+            Ok(value)
+        };
     }
     binder::with_names(ctx, problem, &names)
 }
 
-pub(super) fn named_node(ctx: &Ctx<'_>, body: Expr, variable: Expr, over: Expr) -> Result<Expr, Error> {
+pub(super) fn named_node(
+    ctx: &Ctx<'_>,
+    body: Expr,
+    variable: Expr,
+    over: Expr,
+) -> Result<Expr, Error> {
     let variables = variables(ctx, variable)?;
     let names = variables.iter().map(|&(name, _)| name).collect::<Vec<_>>();
     binder::with_names(ctx, scoped(ctx, body, &variables, over)?, &names)
@@ -166,4 +192,68 @@ pub fn pending_integral(ctx: &Ctx<'_>, e: Expr) -> Result<Option<Expr>, Error> {
         return Ok(None);
     };
     named_node(ctx, ctx.force_tree(body)?, variable, ctx.force_tree(over)?).map(Some)
+}
+
+/// Integration data for certified quadrature, already checked against
+/// the bound variable's declared domain. Absent bounds denote infinities.
+#[doc(hidden)]
+pub struct NumericPath {
+    pub body: Expr,
+    pub lower: Option<verin_kernel::Rational>,
+    pub upper: Option<verin_kernel::Rational>,
+    pub reversed: bool,
+}
+
+#[doc(hidden)]
+pub fn numeric_path(ctx: &Ctx<'_>, e: Expr) -> Result<Option<NumericPath>, Error> {
+    let e = binder::names(ctx, e)?.map_or(e, |(value, _)| value);
+    let NodeView::Call {
+        function,
+        arguments: [lambda, over, extra @ ..],
+    } = ctx.view(e)?
+    else {
+        return Ok(None);
+    };
+    if ctx.registry().function(crate::INTEGRAL) != Some(function) {
+        return Ok(None);
+    }
+    let NodeView::Lambda { arity: 1, body } = ctx.view(*lambda)? else {
+        return Ok(None);
+    };
+    let Some(path) = path::Path::read(ctx, *over)? else {
+        return Ok(None);
+    };
+    let domain = match extra {
+        [] => None,
+        [domains] => match ctx.view(*domains)? {
+            NodeView::Call {
+                function,
+                arguments: [domain],
+            } if function == B::Tuple.id() => Some(*domain),
+            _ => return Ok(None),
+        },
+        _ => return Ok(None),
+    };
+    let (mut a, mut b) = (path::rational(ctx, path.a)?, path::rational(ctx, path.b)?);
+    let (l, r) = (path::infinity(ctx, path.a)?, path::infinity(ctx, path.b)?);
+    if (a.is_none() && l == 0)
+        || (b.is_none() && r == 0)
+        || (l == r && l != 0)
+        || !path.interior_in(ctx, domain)?
+    {
+        return Ok(None);
+    }
+    let reversed = l > r || matches!((&a, &b), (Some(a), Some(b)) if a > b);
+    if reversed {
+        if path.set {
+            return Ok(None);
+        }
+        std::mem::swap(&mut a, &mut b);
+    }
+    Ok(Some(NumericPath {
+        body,
+        lower: a,
+        upper: b,
+        reversed,
+    }))
 }

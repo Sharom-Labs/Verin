@@ -28,7 +28,7 @@ mod rubi;
 use verin_kernel::{Error, ErrorKind, RegistrationError, RegistryBuilder};
 
 #[doc(hidden)]
-pub use definite::pending_integral;
+pub use definite::{NumericPath, numeric_path, pending_integral};
 pub use function::INTEGRAL;
 
 /// The operations [`register`] adds, for registries built from a subset of
