@@ -83,25 +83,47 @@ fn elementary_derivatives_check_with_boxes() {
     });
 }
 
-#[test]
-fn exact_derivatives_compare_euler_modes_and_retain_poles() {
+fn proved_first(source: &str, answer: &str) {
     with_ctx(|ctx| {
-        for (source, answer) in [
-            ("sin(x)*cos(x)", "cos(2*x)"),
-            ("exp(x/2)*exp(x/2)", "exp(x)"),
-            ("1/(x+y)", "-1/(x+y)**2"),
-            ("exp(sin(x*x))", "2*x*cos(x*x)*exp(sin(x*x))"),
-            ("x**3*y", "3*y*x**2"),
-        ] {
-            assert_eq!(
-                check_derivative(ctx, source, "x", 1, answer)?,
-                EvidenceLevel::CedarProved,
-                "{source}"
-            );
-        }
+        assert_eq!(
+            check_derivative(ctx, source, "x", 1, answer)?,
+            EvidenceLevel::CedarProved,
+            "{source}"
+        );
+        Ok(())
+    });
+}
+
+#[test]
+fn exact_derivatives_compare_euler_modes() {
+    proved_first("sin(x)*cos(x)", "cos(2*x)");
+    proved_first("exp(x/2)*exp(x/2)", "exp(x)");
+}
+
+#[test]
+fn nonlinear_wave_derivatives_include_all_chain_factors() {
+    proved_first("exp(sin(x*x))", "2*x*cos(x*x)*exp(sin(x*x))");
+}
+
+#[test]
+fn rational_derivatives_hold_other_symbols_fixed() {
+    proved_first("1/(x+y)", "-1/(x+y)**2");
+    proved_first("x**3*y", "3*y*x**2");
+}
+
+#[test]
+fn a_derivative_cannot_exclude_a_regular_point() {
+    with_ctx(|ctx| {
         // The cross products agree, but x² has a derivative at zero.
         let missing = ctx.guarded(parse(ctx, "2*x"), &[parse(ctx, "x != 0")])?;
         assert!(refuted(check_derivative_expr(ctx, "x**2", "x", 1, missing)));
+        Ok(())
+    });
+}
+
+#[test]
+fn positive_facts_discharge_a_log_slit() {
+    with_ctx(|ctx| {
         declare(ctx, &[("t", "PositiveReals")]);
         assert_eq!(
             check_derivative(ctx, "t*log(t)", "t", 1, "1 + log(t)")?,
