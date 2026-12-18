@@ -8,10 +8,12 @@ use std::path::PathBuf;
 use std::sync::Arc;
 
 use cedar_api::{AlgebraOperations, CancelOptions, ExpandOptions, FactorOptions, TogetherOptions};
-use cedar_checking::lean::{lean_certify, lean_claim, to_lean};
+use cedar_checking::lean::{
+    LeanCertification, lean_certify, lean_certify_with, lean_claim, to_lean,
+};
 use cedar_checking::{record, rewrite_chain};
 use cedar_kernel::*;
-use cedar_lean::{LeanProject, Verdict, VerdictCache};
+use cedar_lean::{Checked, LeanProject, Verdict, VerdictCache};
 
 use crate::support::*;
 
@@ -136,6 +138,53 @@ fn unknown_theorems_have_no_script() {
         let claim = relation(ctx, BuiltinFunction::Equal, x, x);
         let certificate = rewrite_chain(ctx, claim, &[step])?;
         assert!(to_lean(ctx, &certificate, "unknown").is_err());
+        Ok(())
+    });
+}
+
+/// `lean_certify` with a stand-in for Lean that accepts every theorem:
+/// the most Lean's acceptance can raise each certificate to.
+fn raised_by_acceptance(
+    ctx: &Ctx<'_>,
+    certificates: &[Certificate],
+) -> Result<LeanCertification, Error> {
+    lean_certify_with(ctx, certificates, |claims| {
+        Ok(Checked {
+            verdicts: vec![Verdict::Accepted; claims.len()],
+            cached: 0,
+            lean_runs: 0,
+        })
+    })
+}
+
+#[test]
+fn an_expansion_whose_claim_is_not_its_payload_has_no_theorem() {
+    with_ctx(|ctx| {
+        let x = symbol(ctx, "x");
+        let x_plus_one = ctx.add(x, int(ctx, 1))?;
+        let input = ctx.multiply(x, x_plus_one)?;
+        let result = ctx.add(ctx.power(x, int(ctx, 2))?, x)?;
+        let certificate = |claim| Certificate {
+            kind: ctx.registry().certificate_kind("expansion").unwrap(),
+            claim,
+            payload: vec![input, result],
+            cites: Vec::new(),
+        };
+        let bound = certificate(relation(ctx, BuiltinFunction::Equal, input, result));
+        // The payload's identity holds, but it does not prove x = x + 1.
+        let unbound = certificate(relation(ctx, BuiltinFunction::Equal, x, x_plus_one));
+        assert!(lean_claim(ctx, &unbound).is_err());
+        let raised = raised_by_acceptance(ctx, &[bound, unbound])?;
+        assert_eq!(
+            raised.levels,
+            [EvidenceLevel::LeanCertified, EvidenceLevel::Unsupported]
+        );
+        assert!(
+            raised.reasons[1]
+                .as_ref()
+                .unwrap()
+                .contains("not the statement")
+        );
         Ok(())
     });
 }
