@@ -68,6 +68,10 @@ fn check(
     let Some(n) = reading.degree(&pb) else {
         return Ok(EvidenceLevel::Unsupported);
     };
+    // Both degrees enter the claim (R1 in docs/design/checker-extraction.md).
+    if !reading.degree_shown(ctx, &pa)? || !reading.degree_shown(ctx, &pb)? {
+        return Ok(EvidenceLevel::Unsupported);
+    }
     let (a_coefficients, b_coefficients) = (reading.coefficients(&pa), reading.coefficients(&pb));
     let m = reading.degree(&pa);
     if let (Some(q), Some(m)) = (q, m)
@@ -143,7 +147,8 @@ fn by_quotient(
     };
     let n = reading.degree(b).unwrap_or(0);
     if reading.degree(&pr).is_some_and(|degree| degree >= n) {
-        return Ok(Some(false));
+        // Refuted only when that degree is the value's (R1).
+        return Ok(reading.degree_shown(ctx, &pr)?.then_some(false));
     }
     let lead = reading.coefficients(b).pop().unwrap_or_else(|| b.clone());
     let (Some(scale), Some(product)) = (lead.power(exponent as u64, ctx)?, pq.multiply(b, ctx)?)

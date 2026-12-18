@@ -11,7 +11,9 @@ mod square_free;
 mod univariate;
 
 pub(crate) use bezout::bezout;
-pub(crate) use gaussian::{from_gaussian, imaginary_unit, reduce, to_gaussian};
+pub(crate) use gaussian::{
+    NumericRoot, from_gaussian, imaginary_unit, numeric_roots, reduce_roots, to_gaussian,
+};
 pub(crate) use gcd::gcd;
 pub(crate) use primitive::{
     divide_exact, integer_constant, integer_primitive_form, is_constant, primitive_form,

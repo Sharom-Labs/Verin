@@ -22,15 +22,18 @@ use cedar_polynomials::{MonomialOrder, MultivariateRationalPolynomial as Rationa
 use super::split_guards;
 use crate::convert::{Builder, Generators, Mode, read_primitive, to_polynomials};
 use crate::error::from_polynomial;
-use crate::ring::{IntegerPolynomial, imaginary_unit, primitive_form, reduce, to_rational};
+use crate::ring::{
+    IntegerPolynomial, NumericRoot, numeric_roots, primitive_form, reduce_roots, to_rational,
+};
 
 /// The arguments read in a main variable.
 pub(crate) struct Reading {
     generators: Generators,
     /// The main variable's generator index.
     variable: usize,
-    /// The index of the generator `I`, if present.
-    imaginary: Option<usize>,
+    /// The generators that are numeric roots (`I`, `√2`), reduced by
+    /// their relations so that degrees are the values' degrees.
+    roots: Vec<NumericRoot>,
     /// The arguments' guards, to keep on the result.
     pub guards: Vec<Expr>,
     /// Each argument as `(c, P)`.
@@ -53,27 +56,29 @@ impl Reading {
         }
         let mut all = values.clone();
         all.push(variable);
-        let generators = Generators::of(ctx, &all, Mode::Strict)?;
-        let imaginary = imaginary_unit(ctx, &generators)?;
+        let generators = Generators::of(ctx, &all, Mode::NumericRoots)?;
+        let roots = numeric_roots(ctx, &generators)?;
         let index = generators
             .index_of(variable)
-            .filter(|&index| Some(index) != imaginary)
+            .filter(|&index| !roots.iter().any(|root| root.index == index))
             .ok_or_else(crate::operations::degree::not_a_variable)?;
         generators.check_independent(ctx, &[index], operation)?;
-        let parts = match imaginary {
-            None => read_primitive(ctx, &generators, &values)?,
-            Some(imaginary) => {
-                let mut parts = Vec::with_capacity(values.len());
-                for polynomial in to_polynomials(ctx, &generators, &values)? {
-                    parts.push(primitive_form(ctx, &reduce(ctx, &polynomial, imaginary)?)?);
-                }
-                parts
+        let parts = if roots.is_empty() {
+            read_primitive(ctx, &generators, &values)?
+        } else {
+            let mut parts = Vec::with_capacity(values.len());
+            for polynomial in to_polynomials(ctx, &generators, &values)? {
+                parts.push(primitive_form(
+                    ctx,
+                    &reduce_roots(ctx, polynomial, &roots)?,
+                )?);
             }
+            parts
         };
         Ok(Reading {
             generators,
             variable: index,
-            imaginary,
+            roots,
             guards,
             parts,
         })
@@ -96,7 +101,7 @@ impl Reading {
             .max()
     }
 
-    /// `scale * polynomial` as an expression, with `I**2` reduced.
+    /// `scale * polynomial` as an expression, with numeric roots reduced.
     pub fn expression(
         &self,
         ctx: &Ctx<'_>,
@@ -114,14 +119,14 @@ impl Reading {
         scale: &Rational,
         polynomial: &IntegerPolynomial,
     ) -> Result<Expr, Error> {
-        if self.imaginary.is_none() {
+        if self.roots.is_empty() {
             return builder.integer(scale, polynomial);
         }
         let rational = self.rational(builder.ctx(), scale, polynomial)?;
         builder.rational(&rational)
     }
 
-    /// `scale * polynomial` over the rationals, with `I**2` reduced.
+    /// `scale * polynomial` over the rationals, with numeric roots reduced.
     pub fn rational(
         &self,
         ctx: &Ctx<'_>,
@@ -137,15 +142,12 @@ impl Reading {
                 .multiply(&constant, ctx.run())
                 .map_err(from_polynomial)?;
         }
-        if let Some(imaginary) = self.imaginary {
-            rational = reduce(ctx, &rational, imaginary)?;
-        }
-        Ok(rational)
+        reduce_roots(ctx, rational, &self.roots)
     }
 
-    /// Whether `I` is a generator.
-    pub fn has_imaginary_unit(&self) -> bool {
-        self.imaginary.is_some()
+    /// Whether a numeric root (`I`, `√2`) is a generator.
+    pub fn has_numeric_roots(&self) -> bool {
+        !self.roots.is_empty()
     }
 }
 
