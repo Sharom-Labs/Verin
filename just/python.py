@@ -71,7 +71,8 @@ def main() -> None:
         # Tests run with the disk cache off; cache tests turn it on in a
         # temporary folder.
         run(
-            BIN / "python", "-m", "pytest", "-q", ROOT / "tests" / "python", *arguments,
+            BIN / "python", "-m", "pytest", "-q", ROOT / "tests" / "python",
+            "-m", "not slow", *arguments,
             VERIN_CACHE="off",
         )
     elif task == "measure":

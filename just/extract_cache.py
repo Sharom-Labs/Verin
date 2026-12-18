@@ -17,7 +17,7 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
 VERSION = b"extract-fingerprint-2"
-DRIVER_FILES = ("just/extract_model.py", "just/extract_cache.py")
+DRIVER_FILES = ("just/extract_model.py", "just/extract_cache.py", "just/lean_environment.py")
 KEPT = 50  # passing fingerprints kept per step
 
 # Step name: (extracted package, script, committed output).

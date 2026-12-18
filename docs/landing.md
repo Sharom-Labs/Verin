@@ -118,6 +118,48 @@ For a conflicted generated file the list names the command that rebuilds it:
 take either side, then run the command (`just generate` for the API, Python,
 and C files; `just lean-theorems` for `known.rs` and the audit's imports).
 
+## Shared Lean artifacts
+
+The `just` recipes, gate, and extraction drivers enable Lake's local, input-keyed artifact
+cache at `~/.cache/verin-lake`. They also restore artifacts into each checkout
+so replay can load them directly from `LEAN_PATH`. This is tooling environment
+only; the Lean package does not opt downstream builds into this cache.
+
+The cache grows as Lean inputs change. When no Lean builds are running, use
+`just prune-lean-cache` to reclaim its space. It resets only the default shared
+cache, not installed toolchains, prebuilt packages, or checkout build outputs.
+The next gate can repopulate it from the checkout's current artifacts. To
+bypass the cache for a diagnostic, set `LAKE_ARTIFACT_CACHE=false` and
+`LAKE_CACHE_DIR` to the empty string (and `LAKE_NO_CACHE=true` to avoid remote
+prebuilt caches).
+
+## Nightly checks
+
+Run `nice -n 15 just nightly` (or `just nightly` on Windows). This takes a
+snapshot of local `main` without fetching, and only switches the dedicated
+`lean-check-nightly` worktree beside the clone's lane worktrees. It refuses
+local changes or an attached branch there. Preinstall the pinned toolchains,
+UV dependencies and compiled Lake packages locally; the checkout links its
+packages to `lean-rules/lean/.lake/packages` and never cleans that directory.
+On Windows the account must be allowed to create directory symlinks.
+
+Nightly disables both local and remote Lake artifact caching. It removes
+its own previous Lean build and runs a clean build and the axiom audit,
+followed by the slow checker/Lean crates under the Lean checkout lock. The
+remaining Rust slow tier follows, without updating gate baselines. Python's
+`slow` marker selects its nightly tier (regular runs exclude it); a checkout
+with none reports that explicitly. All five extraction comparisons run
+without the gate's cache. Nightly also builds its own `verin-oracle` and uses
+the gate's pinned Angreal integration driver; snapshots predating that
+driver report it unavailable.
+
+The steps run serially, with `LEAN_NUM_THREADS=1` and no exemption from the
+load governor. The UTC-dated report and `latest.md` are written beneath
+`nightly/` beside the worktrees; individual logs live under the nightly
+checkout's `target/nightly/`. A failed step makes the run exit nonzero;
+independent steps continue. The recipe does not schedule itself, push, or
+send notifications.
+
 ## Timing history
 
 Each gate appends one JSON line to
