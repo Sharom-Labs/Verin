@@ -59,7 +59,7 @@ pub(crate) fn match_pattern<'c, 'w>(
     }
     s.budget -= 1;
     let ctx = s.ctx;
-    if s.budget % 1024 == 0 {
+    if s.budget.is_multiple_of(1024) {
         ctx.check()?;
     }
     match pattern {

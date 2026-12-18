@@ -419,7 +419,7 @@ impl<'i, 'c, 'w> Rubi<'i, 'c, 'w> {
         }
         let work = self.work_left.get();
         self.work_left.set(work - 1);
-        if work % 256 == 0 {
+        if work.is_multiple_of(256) {
             self.ctx().check()?;
         }
         Ok(true)
