@@ -56,7 +56,17 @@ fn gather(ctx: &Ctx<'_>, e: Expr, result: &mut Equations) -> Result<(), Error> {
         });
         return Ok(());
     }
-    if matches!(ctx.view(e)?,NodeView::Call{function,..} if [BuiltinFunction::NotEqual,BuiltinFunction::Less,BuiltinFunction::LessOrEqual,BuiltinFunction::Greater,BuiltinFunction::GreaterOrEqual,BuiltinFunction::Element].iter().any(|b|b.id()==function))
+    if let NodeView::Call { function, .. } = ctx.view(e)?
+        && [
+            BuiltinFunction::NotEqual,
+            BuiltinFunction::Less,
+            BuiltinFunction::LessOrEqual,
+            BuiltinFunction::Greater,
+            BuiltinFunction::GreaterOrEqual,
+            BuiltinFunction::Element,
+        ]
+        .iter()
+        .any(|b| b.id() == function)
     {
         result.equations.push(e);
         result.constraints.push(e);

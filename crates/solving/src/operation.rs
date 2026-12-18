@@ -416,7 +416,11 @@ impl Solver<'_, '_> {
         if linear && (self.allows(Method::Gauss) || self.allows(Method::Lu)) {
             return linear::solve(self, forms, polynomials, unknowns, depth);
         }
-        if self.method == Method::Resultant {
+        if self.method == Method::Resultant
+            || (unknowns.len() == 2
+                && self.allows(Method::Resultant)
+                && !self.allows(Method::Groebner))
+        {
             if parameters.is_empty()
                 && domain::all_standard(ctx, unknowns)?
                 && unknowns.len() == 2

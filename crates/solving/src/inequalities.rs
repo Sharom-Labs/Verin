@@ -62,11 +62,12 @@ fn cuts(ctx: &Ctx<'_>, test: Expr, x: Expr, points: &mut Vec<Expr>) -> Result<bo
             return Ok(false);
         }
         let mut i = 0;
-        while i < points.len()
-            && build::decide(ctx, ctx.construct_builtin(F::Less, &[points[i], root])?)?
-                == Truth::True
-        {
-            i += 1;
+        while i < points.len() {
+            match build::decide(ctx, ctx.construct_builtin(F::Less, &[points[i], root])?)? {
+                Truth::True => i += 1,
+                Truth::False => break,
+                Truth::Unknown => return Ok(false),
+            }
         }
         if points.get(i) != Some(&root) {
             points.insert(i, root)
