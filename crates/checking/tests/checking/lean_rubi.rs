@@ -51,6 +51,7 @@ fn rubi_answers_reach_lean_certified() {
             "(1+2*x^2+3*x^4)^3/x",
             "(2+3*x)^5",
             "(1+x^4)^3/x",
+            "1/(x*log(x))",
         ];
         let mut samples = inputs
             .iter()

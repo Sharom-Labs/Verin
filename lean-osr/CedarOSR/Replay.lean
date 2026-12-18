@@ -44,6 +44,10 @@ macro "cedar_osr_identity" : tactic => `(tactic|
        pow_one, pow_zero]) <;>
       first | ring1 | (field_simp (disch := first | assumption | grind) <;> ring1)))
 
+/-- Logarithmic substitutions can exclude ±1 via a nonzero log guard. -/
+macro "cedar_osr_defined" : tactic => `(tactic|
+  norm_num <;> grind [Real.log_one, Real.log_neg_eq_log])
+
 macro "cedar_osr_conditions" : tactic => `(tactic|
   first | assumption | decide | (norm_num at * <;> grind) | positivity)
 
@@ -129,6 +133,7 @@ end Cedar.OSRReplay
     reusing the parent neighbourhood as if the coordinates were equal. -/
 macro "cedar_osr_open_guard" : tactic => `(tactic|
   first
+  | (apply eventually_ne_nhds; cedar_osr_conditions; done)
   | (apply ContinuousAt.eventually_lt <;> first | fun_prop | cedar_osr_conditions)
   | (apply Cedar.OSRReplay.eventuallyNe <;> first | fun_prop | cedar_osr_conditions)
   | (apply Filter.Eventually.of_forall; intro v; cedar_osr_conditions))
@@ -136,5 +141,5 @@ macro "cedar_osr_open_guard" : tactic => `(tactic|
 macro "cedar_osr_region " h:ident : tactic => `(tactic|
   first
   | assumption
-  | (filter_upwards [$h] with v hv; cedar_osr_conditions)
+  | (apply Filter.Eventually.mono $h; intro v hv; cedar_osr_conditions; done)
   | (repeat' apply Filter.Eventually.and; all_goals cedar_osr_open_guard))

@@ -189,7 +189,7 @@ fn step_proof(
         "    have cedar_point := Filter.Eventually.self_of_nhds cedar_region"
     )
     .unwrap();
-    writeln!(out, "    have cedar_raw := cedar_holds cedar_env (by cedar_osr_reduce {cite} <;> norm_num <;> grind) {T} (by\n      filter_upwards [cedar_region] with cedar_v cedar_guard\n      cedar_osr_reduce {cite} <;> norm_num <;> grind)").unwrap();
+    writeln!(out, "    have cedar_raw := cedar_holds cedar_env (by cedar_osr_reduce {cite} <;> cedar_osr_defined) {T} (by\n      filter_upwards [cedar_region] with cedar_v cedar_guard\n      cedar_osr_reduce {cite} <;> cedar_osr_defined)").unwrap();
     if step.residuals.is_empty() {
         writeln!(
             out,
