@@ -149,7 +149,7 @@ fn rational_subresultants_scale_by_homogeneity() {
 #[test]
 fn the_variable_must_be_an_indeterminate() {
     with_ctx(|ctx| {
-        for variable in ["x**2", "2*x", "I", "sqrt(2)", "x + y"] {
+        for variable in ["x**2", "2*x", "I", "x + y"] {
             let result = resultant(ctx, "x**2 + 1", "x - 1", variable);
             assert!(
                 is_kind(result, |kind| matches!(
@@ -159,6 +159,18 @@ fn the_variable_must_be_an_indeterminate() {
                 "{variable}"
             );
         }
+        Ok(())
+    });
+}
+
+#[test]
+fn a_numeric_root_is_a_coefficient_not_a_resultant_variable() {
+    with_ctx(|ctx| {
+        let result = resultant(ctx, "x**2 + 1", "x - 1", "sqrt(2)");
+        assert!(is_kind(result, |kind| matches!(
+            kind,
+            ErrorKind::InvalidArgument { .. }
+        )));
         Ok(())
     });
 }

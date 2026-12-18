@@ -124,6 +124,11 @@ fn shown_degree(
     indices: &[usize],
 ) -> Result<Option<u64>, Error> {
     let degree = polynomial.total_degree_in(indices);
+    // A nonzero coefficient in independent symbols cannot vanish
+    // identically. Only build the coefficient polynomials for other atoms.
+    if atoms.only_symbols(ctx)? {
+        return Ok(Some(degree));
+    }
     let width = atoms.list.len();
     let mut coefficients: BTreeMap<Vec<u32>, Polynomial> = BTreeMap::new();
     for (exponents, value) in polynomial.terms() {

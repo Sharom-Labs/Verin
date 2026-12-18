@@ -301,7 +301,7 @@ fn engine_level(ctx: &Ctx<'_>, name: &str, inputs: &[Value]) -> Result<EvidenceL
 }
 
 #[test]
-fn r2_r3_the_engines_normalized_answers_stay_proved() {
+fn r2_the_engines_normalized_gcds_stay_proved() {
     with_ctx(|ctx| {
         let x = symbol(ctx, "x");
         let y = symbol(ctx, "y");
@@ -338,6 +338,15 @@ fn r2_r3_the_engines_normalized_answers_stay_proved() {
                 EvidenceLevel::CedarProved
             );
         }
+        Ok(())
+    });
+}
+
+#[test]
+fn r3_the_engines_factorizations_stay_proved() {
+    with_ctx(|ctx| {
+        let x = symbol(ctx, "x");
+        let y = symbol(ctx, "y");
         let x4_minus_1 = add(ctx, &[power(ctx, x, 4), int(ctx, -1)]);
         let xy = add(ctx, &[times(ctx, x, y), times(ctx, int(ctx, 2), x)]);
         for e in [x4_minus_1, xy] {
@@ -346,6 +355,15 @@ fn r2_r3_the_engines_normalized_answers_stay_proved() {
                 EvidenceLevel::CedarProved
             );
         }
+        Ok(())
+    });
+}
+
+#[test]
+fn r3_the_engines_cancellations_stay_proved() {
+    with_ctx(|ctx| {
+        let x = symbol(ctx, "x");
+        let y = symbol(ctx, "y");
         let x2_minus_y2 = add(
             ctx,
             &[power(ctx, x, 2), times(ctx, int(ctx, -1), power(ctx, y, 2))],

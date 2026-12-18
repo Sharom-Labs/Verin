@@ -85,6 +85,9 @@ impl InVariable {
     /// polynomial in atoms that may be related, such as `√2` (R1 in
     /// docs/design/checker-extraction.md). True for zero.
     pub(crate) fn degree_shown(&self, ctx: &Ctx<'_>, p: &Polynomial) -> Result<bool, Error> {
+        if self.atoms.only_symbols(ctx)? {
+            return Ok(true);
+        }
         match self.coefficients(p).pop() {
             Some(lead) => nonzero_by_value(ctx, &self.atoms.list, &lead),
             None => Ok(true),
@@ -93,17 +96,6 @@ impl InVariable {
 
     pub(crate) fn width(&self) -> usize {
         self.atoms.list.len()
-    }
-
-    /// Whether every atom is a symbol, so that atoms are independent and an
-    /// exact disagreement refutes the claim.
-    fn only_symbols(&self, ctx: &Ctx<'_>) -> Result<bool, Error> {
-        for &atom in &self.atoms.list {
-            if !matches!(ctx.view(atom)?, NodeView::Symbol(_)) {
-                return Ok(false);
-            }
-        }
-        Ok(true)
     }
 }
 
@@ -153,7 +145,7 @@ pub(crate) fn decide(
             return Ok(EvidenceLevel::CedarProved);
         }
         definitely_wrong = (definitely_wrong || expected.len() != claim.results.len())
-            && reading.only_symbols(ctx)?;
+            && reading.atoms.only_symbols(ctx)?;
     }
     let outcome = check_at_points(ctx, &claim.roots, |evaluator| {
         if evaluator.all(&claim.given)? != Truth::True {

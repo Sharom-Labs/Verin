@@ -89,7 +89,10 @@ fn an_expanded_repeated_multivariate_factor_is_not_a_certified_factorization() {
         );
         Ok(())
     });
-    // The engine's factored answer keeps the multiplicity as an exponent.
+}
+
+#[test]
+fn an_explicit_multivariate_factor_multiplicity_can_be_proved() {
     assert_proved("factor", "x**2*y**2 + 2*x*y + 1");
 }
 
