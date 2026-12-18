@@ -231,9 +231,7 @@ pub fn classify_test(
             // Run-wide calibration can look quiet while this test's own
             // worker (or its repeat workers) was slow. In particular, hard
             // wall-only failures cannot distinguish this from actual work.
-            let contended =
-                !policy.speed_fails || observation.contention > 1.0 + policy.contention_threshold;
-            findings.push(if contended {
+            findings.push(if locally_contended || !policy.speed_fails {
                 Finding::ContendedBudget {
                     calibrated_nanoseconds: calibrated,
                     budget_nanoseconds: policy.budget_nanoseconds,

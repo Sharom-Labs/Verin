@@ -13,7 +13,7 @@ fn rust(operations: &[&'static verin_declarations::Operation], area: &str) -> St
 #[test]
 fn operations_are_methods_on_ctx_with_an_options_struct() {
     let _test = verin_test_support::start();
-    let printing = rust(&seed(), "printing");
+    let printing = rust(&declared(["to_text"]), "printing");
     assert!(printing.contains("pub trait PrintingOperations {"));
     assert!(printing.contains("impl PrintingOperations for Ctx<'_> {"));
     assert!(printing.contains(
@@ -27,7 +27,7 @@ fn operations_are_methods_on_ctx_with_an_options_struct() {
 #[test]
 fn operations_without_options_still_take_an_options_struct() {
     let _test = verin_test_support::start();
-    let conditions = rust(&seed(), "conditions");
+    let conditions = rust(&declared(["equal_to"]), "conditions");
     assert!(conditions.contains("fn equal_to(&self, expression: Expr, other: Expr, options: EqualToOptions) -> Result<Expr, Error>"));
     assert!(conditions.contains("pub struct EqualToOptions {}"));
 }
@@ -35,7 +35,7 @@ fn operations_without_options_still_take_an_options_struct() {
 #[test]
 fn calls_go_through_a_cached_operation_identifier() {
     let _test = verin_test_support::start();
-    let simplification = rust(&seed(), "simplification");
+    let simplification = rust(&declared(["simplify"]), "simplification");
     assert!(
         simplification
             .contains("static SIMPLIFY: OperationCache = OperationCache::new(\"simplify\");")
@@ -51,7 +51,7 @@ fn calls_go_through_a_cached_operation_identifier() {
 #[test]
 fn choices_become_enums_with_their_exact_names() {
     let _test = verin_test_support::start();
-    let printing = rust(&seed(), "printing");
+    let printing = rust(&declared(["to_text"]), "printing");
     assert!(printing.contains("pub enum ToTextForm {\n    Pretty,\n    Latex,\n    Code,\n}"));
     assert!(printing.contains("ToTextForm::Latex => \"latex\","));
     assert!(printing.contains("\"latex\" => Some(ToTextForm::Latex),"));
@@ -60,7 +60,7 @@ fn choices_become_enums_with_their_exact_names() {
 #[test]
 fn lazy_forms_are_methods_on_lazy() {
     let _test = verin_test_support::start();
-    let simplification = rust(&seed(), "simplification");
+    let simplification = rust(&declared(["simplify"]), "simplification");
     assert!(simplification.contains("impl Lazy<'_, '_> {"));
     assert!(simplification.contains(
         "pub fn simplify(&self, expression: Expr, options: SimplifyOptions) -> Result<Expr, Error>"
@@ -69,7 +69,7 @@ fn lazy_forms_are_methods_on_lazy() {
         simplification
             .contains("lazy_call(self.ctx, &SIMPLIFY, vec![\n            Value::Expr(expression),")
     );
-    assert!(!rust(&seed(), "printing").contains("impl Lazy"));
+    assert!(!rust(&declared(["to_text"]), "printing").contains("impl Lazy"));
 }
 
 #[test]
@@ -119,11 +119,12 @@ fn list_results_convert_each_item() {
 #[test]
 fn the_module_file_lists_areas_and_their_operation_names() {
     let _test = verin_test_support::start();
-    let module = file(&generated(&seed()), "crates/api/src/generated/mod.rs").to_owned();
+    let operations = declared(["simplify", "equal_to", "not_equal_to", "assume"]);
+    let module = file(&generated(&operations), "crates/api/src/generated/mod.rs").to_owned();
     assert!(module.contains("mod simplification;"));
     assert!(module.contains("pub use simplification::*;"));
     assert!(module.contains("    simplification::OPERATION_NAMES,"));
-    let conditions = rust(&seed(), "conditions");
+    let conditions = rust(&operations, "conditions");
     assert!(conditions.contains("pub(crate) const OPERATION_NAMES: &[&str] = &[\"equal_to\", "));
     assert!(conditions.contains(", \"assume\"];"));
 }

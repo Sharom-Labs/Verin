@@ -29,8 +29,8 @@ fn invalid_declarations_fail_without_writing() {
 #[test]
 fn unknown_arguments_are_usage_errors() {
     let _test = verin_test_support::start();
-    assert_eq!(run(&arguments(&["--chek"]), &seed()), 2);
-    assert_eq!(run(&arguments(&["--root"]), &seed()), 2);
+    assert_eq!(run(&arguments(&["--chek"]), &[&EXTRA]), 2);
+    assert_eq!(run(&arguments(&["--root"]), &[&EXTRA]), 2);
 }
 
 /// End to end through the binary. Slower than the rest (it starts a
