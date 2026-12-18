@@ -8,7 +8,7 @@ namespace Cedar.Verified.Checking.Dense
 open Matrix
 variable {m n : ℕ} {A : Mat m n} {p : List ℕ} {k : ℕ}
 
-structure Form (A : Mat m n) (p : List ℕ) (k : ℕ) : Prop where
+structure Form {K : Type} [Field K] (A : Matrix (Fin m) (Fin n) K) (p : List ℕ) (k : ℕ) : Prop where
   rows : p.length ≤ m
   cols : ∀ i, i < p.length → p[i]! < k
   inc : ∀ i j, i < j → j < p.length → p[i]! < p[j]!
@@ -75,7 +75,7 @@ theorem Form.step (h : Form A p k) (r f : Fin m) (c : Fin n)
     · subst j; rw [pc,ite_eq_right (by omega)]
     rw [before i j (by omega),h.tail i j (by omega) (by omega)]
 
-theorem Form.rank (h : Form A p n) : A.rank = p.length := by
+theorem Form.rank {K : Type} [Field K] {A : Matrix (Fin m) (Fin n) K} (h : Form A p n) : A.rank = p.length := by
   let r := Fin.castLE h.rows
   let c : Fin p.length → Fin n := fun i => ⟨p[i.val]!,h.cols _ i.isLt⟩
   have sub : A.submatrix r c = 1 := by
