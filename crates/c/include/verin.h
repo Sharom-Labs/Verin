@@ -71,7 +71,7 @@ const char* verin_status_name(verin_status status);
 
 /* Error kinds: the leaves of the error tree. kind / 100 is the category. */
 #define VERIN_ERROR_UNDEFINED 101
-#define VERIN_ERROR_NO_LIMIT 102
+/* 102 is reserved (retired NoLimit error). */
 #define VERIN_ERROR_SINGULAR_MATRIX 103
 #define VERIN_ERROR_NOT_DIAGONALIZABLE 104
 #define VERIN_ERROR_SOLUTION_NOT_FOUND 201
