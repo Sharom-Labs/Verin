@@ -81,12 +81,18 @@ fn identities_in_function_atoms_do_not_certify_factorization_or_lowest_terms() {
 #[test]
 fn an_expanded_repeated_multivariate_factor_is_not_a_certified_factorization() {
     with_checked_ctx(|ctx| {
-        let input = parse(ctx, "(x*y + 1)**2");
-        let repeated = parse(ctx, "x**2*y**2 + 2*x*y + 1");
-        assert_eq!(
-            checked(ctx, "factor", &[input], repeated)?,
-            EvidenceLevel::Inconclusive
-        );
+        for (input, answer) in [
+            ("(x*y + 1)**2", "x**2*y**2 + 2*x*y + 1"),
+            // Each displayed base is square-free, but both contain y + 1.
+            ("(x+1)*(x+2)*(y+1)**2", "(x*y+x+y+1)*(x*y+x+2*y+2)"),
+        ] {
+            let input = parse(ctx, input);
+            let answer = parse(ctx, answer);
+            assert_eq!(
+                checked(ctx, "factor", &[input], answer)?,
+                EvidenceLevel::Inconclusive
+            );
+        }
         Ok(())
     });
 }

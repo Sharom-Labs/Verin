@@ -109,25 +109,39 @@ def ProductRead (w : Usize) (l r : Subject) (lits : LitTable) (run : Exec)
     poly w.val f.top = (MvPolynomial.C (algebraMap ℚ _ scale) *
       (parts.map fun (p,k) => p^k).prod) * poly w.val f.bottom
 
+def DisjointReplay (w : Usize) (o : Order) (run : Exec) (p q : GPoly w.val × ℕ) : Prop :=
+  ∃ pp qq, Represents w.val o pp p.1 ∧ Represents w.val o qq q.1 ∧ RelativeReplay w.val o run pp qq
+
+theorem disjoint_sound {p q : GPoly w.val × ℕ} (h : DisjointReplay w o run p q) :
+    IsRelPrime p.1 q.1 := by
+  obtain ⟨pp,qq,hp,hq,r⟩ := h
+  rw [← hp.2, ← hq.2]
+  exact relative_sound hp.1 hq.1 r
+
 /-- The input and output have the same value and domain, and each base in
 the output's product reading has proved structure and positive multiplicity. -/
 theorem factor_sound (table : Table env lits) (vl : ValidSubject l) (vr : ValidSubject r)
     (identity : proves w l r lits run = ok (.Ok true))
     {scale : ℚ} {factors : List (GPoly w.val × ℕ)} (read : ProductRead w l r lits run scale factors)
-    (parts : ∀ part ∈ factors, 0 < part.2 ∧ FactorReplay w.val o run part.1) :
+    (parts : ∀ part ∈ factors, 0 < part.2 ∧ FactorReplay w.val o run part.1)
+    (disjoint : factors.Pairwise (DisjointReplay w o run)) :
     (∀ z, States env l z ↔ States env r z) ∧ ProductRead w l r lits run scale factors ∧
-      ∀ part ∈ factors, 0 < part.2 ∧ FactorStructure part.1 := by
+      (∀ part ∈ factors, 0 < part.2 ∧ FactorStructure part.1) ∧
+      factors.Pairwise (fun p q => IsRelPrime p.1 q.1) := by
   exact ⟨expand_sound table vl vr identity, read,
-    fun p hp => ⟨(parts p hp).1,factor_structure_sound (parts p hp).2⟩⟩
+    fun p hp => ⟨(parts p hp).1,factor_structure_sound (parts p hp).2⟩,
+    disjoint.imp disjoint_sound⟩
 
 /-- A factorization certificate shares the same replay and conclusion. -/
 theorem factorization_sound (table : Table env lits) (vl : ValidSubject l) (vr : ValidSubject r)
     (identity : proves w l r lits run = ok (.Ok true))
     {scale : ℚ} {factors : List (GPoly w.val × ℕ)} (read : ProductRead w l r lits run scale factors)
-    (parts : ∀ part ∈ factors, 0 < part.2 ∧ FactorReplay w.val o run part.1) :
+    (parts : ∀ part ∈ factors, 0 < part.2 ∧ FactorReplay w.val o run part.1)
+    (disjoint : factors.Pairwise (DisjointReplay w o run)) :
     (∀ z, States env l z ↔ States env r z) ∧ ProductRead w l r lits run scale factors ∧
-      ∀ part ∈ factors, 0 < part.2 ∧ FactorStructure part.1 :=
-  factor_sound table vl vr identity read parts
+      (∀ part ∈ factors, 0 < part.2 ∧ FactorStructure part.1) ∧
+      factors.Pairwise (fun p q => IsRelPrime p.1 q.1) :=
+  factor_sound table vl vr identity read parts disjoint
 
 /-- Cancelling preserves definedness and gives a coprime numerator and
 denominator in the output's presented polynomial ring. -/

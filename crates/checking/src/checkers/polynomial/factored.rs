@@ -28,6 +28,7 @@ pub(crate) fn factored(ctx: &Ctx<'_>, result: Expr) -> Result<bool, Error> {
         } if function == BuiltinFunction::Multiply.id() => arguments.to_vec(),
         _ => vec![value],
     };
+    let mut bases = Vec::with_capacity(factors.len());
     for factor in factors {
         let base = match ctx.view(factor)? {
             NodeView::Integer(_) | NodeView::Rational(_) => continue,
@@ -40,9 +41,28 @@ pub(crate) fn factored(ctx: &Ctx<'_>, result: Expr) -> Result<bool, Error> {
             },
             _ => factor,
         };
-        if !proper_factor(ctx, base)? {
+        bases.push(base);
+    }
+    let atoms = Atoms::of(ctx, &bases)?;
+    if !atoms.only_symbols(ctx)? {
+        return Ok(false);
+    }
+    let mut polys = Vec::with_capacity(bases.len());
+    for base in bases {
+        let Some(p) = atoms.polynomial(ctx, base)? else {
+            return Ok(false);
+        };
+        if !proper_factor(ctx, atoms.list.len(), &p)? {
             return Ok(false);
         }
+        // Square-free bases can still share a factor. Then the shared
+        // factor's multiplicity has been hidden across two bases.
+        for q in &polys {
+            if !bezout::relative(ctx, atoms.list.len(), &p, q)? {
+                return Ok(false);
+            }
+        }
+        polys.push(p);
     }
     Ok(true)
 }
@@ -70,16 +90,7 @@ pub(crate) fn lowest_terms(ctx: &Ctx<'_>, result: Expr) -> Result<bool, Error> {
 
 /// A primitive integer polynomial in symbols, square-free, and
 /// irreducible when in one symbol.
-fn proper_factor(ctx: &Ctx<'_>, factor: Expr) -> Result<bool, Error> {
-    let atoms = Atoms::of(ctx, &[factor])?;
-    let Some(p) = atoms.polynomial(ctx, factor)? else {
-        return Ok(false);
-    };
-    for &atom in &atoms.list {
-        if !matches!(ctx.view(atom)?, NodeView::Symbol(_)) {
-            return Ok(false);
-        }
-    }
+fn proper_factor(ctx: &Ctx<'_>, width: usize, p: &Polynomial) -> Result<bool, Error> {
     let mut content = Integer::ZERO;
     for (_, c) in p.terms() {
         if !c.imaginary.is_zero() || !c.real.is_integer() {
@@ -91,8 +102,8 @@ fn proper_factor(ctx: &Ctx<'_>, factor: Expr) -> Result<bool, Error> {
         return Ok(false);
     }
     match p.used_atoms().as_slice() {
-        &[k] => Ok(irreducible_in(&p, k)),
-        _ => bezout::square_free(ctx, atoms.list.len(), &p),
+        &[k] => Ok(irreducible_in(p, k)),
+        _ => bezout::square_free(ctx, width, p),
     }
 }
 

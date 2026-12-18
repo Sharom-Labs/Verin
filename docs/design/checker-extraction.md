@@ -824,7 +824,9 @@ multipliers but is not part of the proof. `partial_sound` checks formal
 partial derivatives term by term, including missing/extra terms and the
 Gaussian coefficient. Local Bézout replay against the derivatives rules
 out any repeated nonconstant divisor. Positive exponents come from the
-presented product, not from recomputing a factorization.
+presented product, not from recomputing a factorization. The distinct
+presented bases must also be pairwise coprime, so a repeated factor
+cannot be hidden across two square-free bases.
 
 `factor_sound`, `factorization_sound`, and `cancel_sound` compose these
 verdicts with `expand_sound`. Their trusted inputs include the expression
@@ -845,9 +847,12 @@ The mathematical recombination proof covers the scaled Mignotte bound
 over the residue field (`monic_subset`), and uniqueness of a two-factor
 Hensel lift (`hensel_unique`). `irreducible_of_recombination` reduces
 irreducibility to coverage of those residues by actual candidates and
-nondivisibility over ℚ. Connecting the Rust subset traversal, modular product,
-primality, Frobenius/GCD and pseudo-division checks to those premises is still
-required before that path can grant `CedarProved`.
+nondivisibility over ℚ. `zassenhaus_of_replay` derives coverage from the
+scaled product congruence and witnesses for the visited small subsets.
+`pseudo_divide_excludes` connects the extracted pseudo-division kernel
+to the nondivisibility conclusion. Connecting the Rust subset traversal,
+modular product, centering, primality, and Frobenius/GCD checks to these
+premises is still required before that path can grant `CedarProved`.
 
 The trusted boundary is decoding kernel objects, which the extracted
 code cannot inspect. The registry binds an operation's arguments or

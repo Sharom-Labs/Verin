@@ -65,11 +65,11 @@ theorem irreducible_of_half_exclusion {f : ℤ[X]} (primitive : f.IsPrimitive)
 /-- A monic divisor of a product of monic irreducibles over a field is
 exactly the product of an ordered subset. Positions, not distinct values,
 are selected, so this also applies to lists with repeated factors. -/
-theorem monic_subset {K : Type} [Field K] (parts : List K[X]) {g h : K[X]}
-    (monic : ∀ q ∈ parts, q.Monic) (irr : ∀ q ∈ parts, Irreducible q)
-    (mg : g.Monic) (mh : h.Monic) (eq : parts.prod = g*h) :
-    ∃ left right : List K[X], left.Sublist parts ∧ right.Sublist parts ∧
-      left.prod = g ∧ right.prod = h ∧ (left ++ right).Perm parts := by
+theorem monic_subset {K A : Type} [Field K] (f : A → K[X]) (parts : List A) {g h : K[X]}
+    (monic : ∀ q ∈ parts, (f q).Monic) (irr : ∀ q ∈ parts, Irreducible (f q))
+    (mg : g.Monic) (mh : h.Monic) (eq : (parts.map f).prod = g*h) :
+    ∃ left right : List A, left.Sublist parts ∧ right.Sublist parts ∧
+      (left.map f).prod = g ∧ (right.map f).prod = h ∧ (left ++ right).Perm parts := by
   induction parts generalizing g h with
   | nil =>
     have hg : IsUnit g := IsUnit.of_mul_eq_one h eq.symm
@@ -79,24 +79,37 @@ theorem monic_subset {K : Type} [Field K] (parts : List K[X]) {g h : K[X]}
   | cons q tail ih =>
     have mq := monic q (by simp)
     have iq := irr q (by simp)
-    simp only [List.prod_cons] at eq
-    have dvd : q ∣ g*h := ⟨tail.prod, eq.symm⟩
+    simp only [List.map_cons, List.prod_cons] at eq
+    have dvd : f q ∣ g*h := ⟨(tail.map f).prod, eq.symm⟩
     have tails := fun a ha => monic a (List.mem_cons_of_mem _ ha)
     have taili := fun a ha => irr a (List.mem_cons_of_mem _ ha)
     rcases iq.prime.dvd_mul.mp dvd with ⟨u, e⟩ | ⟨v, e⟩
-    · have eqq : tail.prod = u*h := by
+    · have eqq : (tail.map f).prod = u*h := by
         apply mul_left_cancel₀ mq.ne_zero
         simpa [e,mul_assoc] using eq
       obtain ⟨l,r,ls,rs,le,re,per⟩ := ih tails taili (mq.of_mul_monic_left (e ▸ mg)) mh eqq
       exact ⟨q::l,r,ls.cons_cons q,rs.cons q,by simp [le,e],re,
         per.cons q⟩
-    · have eqq : tail.prod = g*v := by
+    · have eqq : (tail.map f).prod = g*v := by
         apply mul_left_cancel₀ mq.ne_zero
         rw [eq,e]
         ring
       obtain ⟨l,r,ls,rs,le,re,per⟩ := ih tails taili mg (mq.of_mul_monic_left (e ▸ mh)) eqq
       exact ⟨l,q::r,ls.cons q,rs.cons_cons q,le,by simp [re,e],
         List.perm_middle.trans (per.cons q)⟩
+
+theorem scaled_factor_divides_rat {f g h c : ℤ[X]} (eq : f = g*h) (nz : h ≠ 0)
+    (recovered : c = C h.leadingCoeff * g) : c.map (Int.castRingHom ℚ) ∣ f.map (Int.castRingHom ℚ) := by
+  let φ := Int.castRingHom ℚ
+  have lc : φ h.leadingCoeff ≠ 0 := by
+    change (h.leadingCoeff : ℚ) ≠ 0
+    exact_mod_cast leadingCoeff_ne_zero.mpr nz
+  refine ⟨C (φ h.leadingCoeff)⁻¹ * h.map φ, ?_⟩
+  rw [eq,recovered,Polynomial.map_mul,Polynomial.map_mul,map_C]
+  calc g.map φ * h.map φ =
+      (C (φ h.leadingCoeff) * C (φ h.leadingCoeff)⁻¹) * (g.map φ * h.map φ) := by
+        rw [← C_mul,mul_inv_cancel₀ lc,map_one,one_mul]
+    _ = _ := by ring
 
 /-- The final exclusion argument. `coverage` is the obligation of the
 subset traversal and Hensel replay, not a premise that the candidate is
@@ -119,17 +132,7 @@ theorem irreducible_of_recombination {f : ℤ[X]} (primitive : f.IsPrimitive)
     gcongr
     omega
   have recovered := recover_candidate room (centered c member) residue
-  apply excluded c member
-  let φ := Int.castRingHom ℚ
   have nz : h ≠ 0 := fun z => primitive.ne_zero (by simp [eq,z])
-  have lc : φ h.leadingCoeff ≠ 0 := by
-    change (h.leadingCoeff : ℚ) ≠ 0
-    exact_mod_cast leadingCoeff_ne_zero.mpr nz
-  refine ⟨C (φ h.leadingCoeff)⁻¹ * h.map φ, ?_⟩
-  rw [eq,recovered,Polynomial.map_mul,Polynomial.map_mul,map_C]
-  calc g.map φ * h.map φ =
-      (C (φ h.leadingCoeff) * C (φ h.leadingCoeff)⁻¹) * (g.map φ * h.map φ) := by
-        rw [← C_mul,mul_inv_cancel₀ lc,map_one,one_mul]
-    _ = _ := by ring
+  exact excluded c member (scaled_factor_divides_rat eq nz recovered)
 
 end Cedar.Verified.Checking.Structure

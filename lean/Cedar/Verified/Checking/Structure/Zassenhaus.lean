@@ -1,0 +1,93 @@
+module
+public import Cedar.Verified.Checking.Structure.Hensel
+
+@[expose] public noncomputable section
+namespace Cedar.Verified.Checking.Structure
+open Polynomial
+
+/-- A prime-power product congruence, separable reduction and irreducible
+reduced factors make an ordered-subset traversal sufficient. -/
+theorem zassenhaus_of_replay {p k : ℕ} [Fact p.Prime] (hk : 0 < k)
+    {f : ℤ[X]} (primitive : f.IsPrimitive) (positive : 0 < f.natDegree)
+    (lc : (f.leadingCoeff : ZMod p) ≠ 0) (parts : List ℤ[X])
+    (monic : ∀ q ∈ parts, q.Monic)
+    (frobenius : ∀ q ∈ parts, Irreducible (q.map (Int.castRingHom (ZMod p))))
+    (separable : (f.map (Int.castRingHom (ZMod p))).Separable)
+    (prod : ∀ m ∈ [p, p^k], (C f.leadingCoeff * parts.prod).map (Int.castRingHom (ZMod m)) =
+      f.map (Int.castRingHom (ZMod m)))
+    (enough : 2 * (2^(f.natDegree / 2) * coefficientL1 f) < p^k)
+    (visited : ∀ s : List ℤ[X], s.Sublist parts → 0 < s.prod.natDegree →
+      2*s.prod.natDegree ≤ f.natDegree → ∃ candidate : ℤ[X],
+        (∀ i, -(↑(p^k : ℕ) : ℤ) < 2*candidate.coeff i ∧ 2*candidate.coeff i ≤ (↑(p^k : ℕ) : ℤ)) ∧
+        candidate.map (Int.castRingHom (ZMod (p^k))) =
+          (C f.leadingCoeff * s.prod).map (Int.castRingHom (ZMod (p^k))) ∧
+        ¬ candidate.map (Int.castRingHom ℚ) ∣ f.map (Int.castRingHom ℚ)) :
+    Irreducible (f.map (Int.castRingHom ℚ)) := by
+  apply irreducible_of_half_exclusion primitive positive
+  intro g h eq pos small
+  let φ := Int.castRingHom (ZMod p)
+  let G := g.map φ
+  let H := h.map φ
+  let a := φ g.leadingCoeff
+  let b := φ h.leadingCoeff
+  change φ f.leadingCoeff ≠ 0 at lc
+  have e : φ f.leadingCoeff = a*b := by rw [eq,leadingCoeff_mul,map_mul]
+  have na : a ≠ 0 := fun z => lc (by rw [e,z,zero_mul])
+  have nb : b ≠ 0 := fun z => lc (by rw [e,z,mul_zero])
+  have ng : g ≠ 0 := fun z => na (by simp [a,z])
+  have nh : h ≠ 0 := fun z => nb (by simp [b,z])
+  have dg : G.natDegree = g.natDegree := natDegree_map_of_leadingCoeff_ne_zero _ na
+  have dh : H.natDegree = h.natDegree := natDegree_map_of_leadingCoeff_ne_zero _ nb
+  have sep : IsCoprime G H := by
+    rw [eq,Polynomial.map_mul] at separable
+    exact separable.isCoprime
+  let g' := C a⁻¹ * G
+  let h' := C b⁻¹ * H
+  have mg : g'.Monic := monic_C_mul_of_mul_leadingCoeff_eq_one (by
+    rw [leadingCoeff_map_of_leadingCoeff_ne_zero φ na, inv_mul_cancel₀ na])
+  have mh : h'.Monic := monic_C_mul_of_mul_leadingCoeff_eq_one (by
+    rw [leadingCoeff_map_of_leadingCoeff_ne_zero φ nb, inv_mul_cancel₀ nb])
+  have eqp := prod p (by simp)
+  change (C f.leadingCoeff * parts.prod).map φ = f.map φ at eqp
+  rw [Polynomial.map_mul, map_C, Polynomial.map_list_prod] at eqp
+  conv at eqp => rhs; rw [eq, Polynomial.map_mul]
+  have eq' : (parts.map (Polynomial.map φ)).prod = g'*h' := by
+    have ea : C a * (C a⁻¹ * G) = G := by rw [← mul_assoc, ← C_mul, mul_inv_cancel₀ na, map_one, one_mul]
+    have eb : C b * (C b⁻¹ * H) = H := by rw [← mul_assoc, ← C_mul, mul_inv_cancel₀ nb, map_one, one_mul]
+    apply mul_left_cancel₀ (C_ne_zero.mpr lc)
+    rw [eqp, e, C_mul]
+    change G * H = C a * C b * (g' * h')
+    rw [← ea, ← eb]
+    ring
+  obtain ⟨l,r,ls,rs,le,re,per⟩ := monic_subset (Polynomial.map φ) parts
+    (fun q hq => (monic q hq).map _) frobenius mg mh eq'
+  have mprod (s : List ℤ[X]) (ms : ∀ q ∈ s, q.Monic) : s.prod.Monic := by
+    induction s with
+    | nil => exact monic_one
+    | cons a s ih => exact (ms a (by simp)).mul (ih (fun b hb => ms b (by simp [hb])))
+  have ml := mprod l (fun q mem => monic q (ls.subset mem))
+  have mr := mprod r (fun q mem => monic q (rs.subset mem))
+  have gl : (C g.leadingCoeff * l.prod).map φ = G := by
+    rw [Polynomial.map_mul, map_C, Polynomial.map_list_prod, le]
+    change C a * (C a⁻¹ * G) = G
+    rw [← mul_assoc, ← C_mul, mul_inv_cancel₀ na, map_one, one_mul]
+  have hr : (C h.leadingCoeff * r.prod).map φ = H := by
+    rw [Polynomial.map_mul, map_C, Polynomial.map_list_prod, re]
+    change C b * (C b⁻¹ * H) = H
+    rw [← mul_assoc, ← C_mul, mul_inv_cancel₀ nb, map_one, one_mul]
+  have ldegree : l.prod.natDegree = g.natDegree := by
+    rw [← ml.natDegree_map φ, ← natDegree_C_mul na, ← dg, ← gl, Polynomial.map_mul, map_C]
+  have prod_lr : l.prod*r.prod = parts.prod := by rw [← List.prod_append]; exact per.prod_eq
+  have lifted := lifted_partition_residue hk ml mr ng nh dg dh na nb sep gl hr (by
+    rw [prod_lr, ← eq]; exact prod _ (by simp))
+  rw [← eq] at lifted
+  obtain ⟨c,centered,residue,excluded⟩ := visited l ls (by omega) (by omega)
+  have room : 2 * (2^g.natDegree * coefficientL1 (g*h)) < p^k := by
+    rw [← eq]
+    refine lt_of_le_of_lt ?_ enough
+    gcongr
+    omega
+  have recovered := recover_candidate room centered (residue.trans lifted)
+  exact excluded (scaled_factor_divides_rat eq nh recovered)
+
+end Cedar.Verified.Checking.Structure
