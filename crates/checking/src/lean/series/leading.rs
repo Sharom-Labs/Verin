@@ -24,15 +24,32 @@ pub(in crate::lean) fn limit(ctx: &Ctx<'_>, c: &Certificate) -> Result<LeanClaim
     };
     let coefficient = number(ctx, coefficient)?.ok_or_else(|| unsupported("symbolic limit"))?;
     let e = lead.exponent;
-    let center = number(ctx, at)?;
-    let direction = match ctx.view(at)? {
-        NodeView::Call { function, .. } if function == B::Infinity.id() => 2,
-        NodeView::Call { function, .. } if function == B::NegativeInfinity.id() => -2,
-        _ => side,
+    // A rational point (from the side) or an infinity; anything else is
+    // refused, never read as a limit at zero.
+    let (center, direction) = match (number(ctx, at)?, ctx.view(at)?) {
+        (Some(center), _) => (center, side),
+        (
+            None,
+            NodeView::Call {
+                function,
+                arguments: [],
+            },
+        ) if function == B::Infinity.id() => (Q::ZERO, 2),
+        (
+            None,
+            NodeView::Call {
+                function,
+                arguments: [],
+            },
+        ) if function == B::NegativeInfinity.id() => (Q::ZERO, -2),
+        _ => return Err(unsupported("limit point")),
     };
+    if !(-1..=1).contains(&side) || (direction.abs() == 2 && side != 0) {
+        return Err(unsupported("limit side"));
+    }
     let path = Path {
         x,
-        center: center.unwrap_or(Q::ZERO),
+        center,
         side: direction,
     };
     let mut script = Script::new(ctx, &path);
