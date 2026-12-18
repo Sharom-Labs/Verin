@@ -11,8 +11,8 @@ extern "C" {
 #endif
 
 /*
- * exact: Reads a decimal literal exactly, without going through a floating-point value.
- *   text (text): A decimal literal, not an expression.
+ * exact: Reads decimal text exactly, including exponents. A Python float is read as printed.
+ *   value (decimal_literal): Decimal text or a Python float read as printed, not an expression.
  * Result (expression): an expression.
  * No claim: The literal specifies the exact value.
  * No certificate: Reading a literal does not make a claim about another expression.
@@ -21,26 +21,31 @@ typedef struct verin_exact_options {
     size_t size; /* sizeof(verin_exact_options), set by verin_exact_options_init */
 } verin_exact_options;
 void verin_exact_options_init(verin_exact_options* options);
-verin_status verin_exact(verin_context* ctx, const char* text, size_t text_length, const verin_exact_options* options, verin_expression* result);
+verin_status verin_exact(verin_context* ctx, const char* value, size_t value_length, const verin_exact_options* options, verin_expression* result);
 
 /*
  * float: Rounds a closed real value once, at the requested precision and in the current rounding mode.
- *   value (expression): A closed real value.
+ *   value (float_input): A closed real value, decimal text, or a host float.
  * Result (float): an expression.
  * No claim: Rounding computes a new numerical value rather than proving an exact equality.
  * No certificate: A numerical guarantee is not a formal proof certificate.
  */
+typedef int32_t verin_float_read_as;
+#define VERIN_FLOAT_READ_AS_ABSENT 0
+#define VERIN_FLOAT_READ_AS_PRINTED 1
+#define VERIN_FLOAT_READ_AS_STORED 2
 typedef struct verin_float_options {
     size_t size; /* sizeof(verin_float_options), set by verin_float_options_init */
     const verin_value* digits; /* Significant decimal digits; give digits or bits, not both. Default: absent. NULL when absent. */
     const verin_value* bits; /* Significant binary bits; defaults to the precision in settings. Default: absent. NULL when absent. */
+    verin_float_read_as read_as; /* Required for text or a host float. Choose its decimal reading or its stored binary value. Default: absent. */
 } verin_float_options;
 void verin_float_options_init(verin_float_options* options);
-verin_status verin_float(verin_context* ctx, verin_expression value, const verin_float_options* options, verin_expression* result);
+verin_status verin_float(verin_context* ctx, const verin_value* value, const verin_float_options* options, verin_expression* result);
 
 /*
  * numeric: Computes an approximation with guaranteed digits, independent of the rounding setting.
- *   expression (expression): A closed real expression.
+ *   expression (expression): A closed real or complex expression.
  * Result (approximation): an expression.
  * No claim: The enclosure carries a numerical guarantee, not a formal claim.
  * No certificate: A numerical guarantee is not a formal proof certificate.
@@ -54,9 +59,9 @@ void verin_numeric_options_init(verin_numeric_options* options);
 verin_status verin_numeric(verin_context* ctx, verin_expression expression, const verin_numeric_options* options, verin_expression* result);
 
 /*
- * enclosure: The closed interval of exact endpoints containing the value.
+ * enclosure: A closed real interval or a complex rectangle with exact endpoints.
  *   approximation (approximation): A guaranteed approximation.
- * Result (expression): an expression.
+ * Result (enclosure): an expression.
  * No claim: Reads the enclosure already carried by the approximation.
  * No certificate: A numerical guarantee is not a formal proof certificate.
  */
@@ -65,6 +70,46 @@ typedef struct verin_enclosure_options {
 } verin_enclosure_options;
 void verin_enclosure_options_init(verin_enclosure_options* options);
 verin_status verin_enclosure(verin_context* ctx, verin_expression approximation, const verin_enclosure_options* options, verin_expression* result);
+
+/*
+ * complex_interval: Constructs the rectangle given by two real intervals.
+ *   real (expression): The real component Interval.
+ *   imaginary (expression): The imaginary component Interval.
+ * Result (complex_interval): an expression.
+ * No claim: Constructs a rectangle without claiming it encloses a particular number.
+ * No certificate: A numerical guarantee is not a formal proof certificate.
+ */
+typedef struct verin_complex_interval_options {
+    size_t size; /* sizeof(verin_complex_interval_options), set by verin_complex_interval_options_init */
+} verin_complex_interval_options;
+void verin_complex_interval_options_init(verin_complex_interval_options* options);
+verin_status verin_complex_interval(verin_context* ctx, verin_expression real, verin_expression imaginary, const verin_complex_interval_options* options, verin_expression* result);
+
+/*
+ * complex_interval_real: The real component Interval.
+ *   rectangle (complex_interval): A complex rectangle.
+ * Result (expression): an expression.
+ * No claim: Reads one component of the rectangle.
+ * No certificate: A numerical guarantee is not a formal proof certificate.
+ */
+typedef struct verin_complex_interval_real_options {
+    size_t size; /* sizeof(verin_complex_interval_real_options), set by verin_complex_interval_real_options_init */
+} verin_complex_interval_real_options;
+void verin_complex_interval_real_options_init(verin_complex_interval_real_options* options);
+verin_status verin_complex_interval_real(verin_context* ctx, verin_expression rectangle, const verin_complex_interval_real_options* options, verin_expression* result);
+
+/*
+ * complex_interval_imaginary: The imaginary component Interval.
+ *   rectangle (complex_interval): A complex rectangle.
+ * Result (expression): an expression.
+ * No claim: Reads one component of the rectangle.
+ * No certificate: A numerical guarantee is not a formal proof certificate.
+ */
+typedef struct verin_complex_interval_imaginary_options {
+    size_t size; /* sizeof(verin_complex_interval_imaginary_options), set by verin_complex_interval_imaginary_options_init */
+} verin_complex_interval_imaginary_options;
+void verin_complex_interval_imaginary_options_init(verin_complex_interval_imaginary_options* options);
+verin_status verin_complex_interval_imaginary(verin_context* ctx, verin_expression rectangle, const verin_complex_interval_imaginary_options* options, verin_expression* result);
 
 #ifdef __cplusplus
 }

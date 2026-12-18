@@ -10,6 +10,7 @@ from verin import Decorations
 from verin._storage import SaveReport
 from verin._operations._services import WorkspaceMethods
 from verin._operations._types import ExpressionMethods
+from verin._operations.numeric import NumericApproximationMethods, NumericComplexIntervalMethods, NumericFloatMethods
 
 Form = Literal["pretty", "latex", "code"]
 Operand = Expression | int
@@ -41,6 +42,13 @@ class Expression(ExpressionMethods):
     def to_latex(self) -> str: ...
 
 class Number(Expression): ...
+
+class Float(Number, NumericFloatMethods):
+    def __float__(self) -> float: ...
+
+class Approximation(Number, NumericApproximationMethods): ...
+
+class ComplexInterval(Expression, NumericComplexIntervalMethods): ...
 
 class Integer(Number):
     def __new__(cls, value: int) -> Integer: ...

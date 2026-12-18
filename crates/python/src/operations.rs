@@ -57,6 +57,8 @@ fn invoke(
                 ParameterType::Text,
                 ParameterType::RewriteMethod,
             ))) => conversion::custom_methods(&argument),
+            Some(ParameterType::DecimalLiteral) => conversion::literal_argument(&argument, false),
+            Some(ParameterType::FloatInput) => conversion::literal_argument(&argument, true),
             Some(ParameterType::UnitTarget) => {
                 if argument.is_instance_of::<PyModule>() {
                     if argument.is(py.import("verin.units.si")?) {

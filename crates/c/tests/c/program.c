@@ -60,21 +60,47 @@ int main(void) {
 
     /* Decimal text is not first converted to a C double. */
     verin_expression tenth = VERIN_NO_EXPRESSION;
-    CHECK(verin_exact(ctx, "0.1", VERIN_NUL_TERMINATED, NULL, &tenth) == VERIN_OK);
+    CHECK(verin_exact(ctx, "1e-1", VERIN_NUL_TERMINATED, NULL, &tenth) == VERIN_OK);
     CHECK(tenth == parse(ctx, "1/10"));
 
     /* Both layers use the shared numeric operations, but only Float rounds. */
     verin_expression third = parse(ctx, "1/3"), rounded, approximation, enclosure;
+    verin_value* input = verin_value_new_expression(third);
+    CHECK(input != NULL);
     CHECK(verin_context_set_bits(ctx, 3) == VERIN_OK);
     CHECK(verin_context_set_rounding(ctx, VERIN_ROUNDING_TOWARD_POSITIVE_INFINITY) == VERIN_OK);
-    CHECK(verin_float(ctx, third, NULL, &rounded) == VERIN_OK);
+    CHECK(verin_float(ctx, input, NULL, &rounded) == VERIN_OK);
     CHECK(rounded == parse(ctx, "Float(3/8, bits=3)"));
     CHECK(verin_numeric(ctx, third, NULL, &approximation) == VERIN_OK);
     CHECK(verin_context_set_rounding(ctx, VERIN_ROUNDING_TOWARD_NEGATIVE_INFINITY) == VERIN_OK);
     CHECK(verin_enclosure(ctx, approximation, NULL, &enclosure) == VERIN_OK);
     CHECK(enclosure == parse(ctx, "Interval(1/3, 1/3, false, false)"));
-    CHECK(verin_float(ctx, third, NULL, &rounded) == VERIN_OK);
+    CHECK(verin_float(ctx, input, NULL, &rounded) == VERIN_OK);
     CHECK(rounded == parse(ctx, "Float(5/16, bits=3)"));
+    verin_value_free(input);
+
+    /* Text needs an explicit reading, and the C surface returns rectangles. */
+    verin_value* decimal = NULL;
+    CHECK(verin_value_new_text("0.1", VERIN_NUL_TERMINATED, &decimal) == VERIN_OK);
+    CHECK(verin_float(ctx, decimal, NULL, &rounded) == VERIN_USAGE_ERROR);
+    const char* message = verin_error_message(verin_context_error(ctx), NULL);
+    CHECK(message != NULL && strstr(message, "printed") && strstr(message, "stored"));
+    verin_float_options float_options;
+    verin_float_options_init(&float_options);
+    float_options.read_as = VERIN_FLOAT_READ_AS_PRINTED;
+    CHECK(verin_float(ctx, decimal, &float_options, &rounded) == VERIN_OK);
+    CHECK(rounded == parse(ctx, "Float(3/32, bits=3)"));
+    verin_value_free(decimal);
+
+    verin_expression real_interval, imaginary_interval, rectangle;
+    CHECK(verin_numeric(ctx, parse(ctx, "2 - 3*I"), NULL, &approximation) == VERIN_OK);
+    CHECK(verin_enclosure(ctx, approximation, NULL, &enclosure) == VERIN_OK);
+    CHECK(verin_complex_interval_real(ctx, enclosure, NULL, &real_interval) == VERIN_OK);
+    CHECK(verin_complex_interval_imaginary(ctx, enclosure, NULL, &imaginary_interval) == VERIN_OK);
+    CHECK(real_interval == parse(ctx, "Interval(2, 2, false, false)"));
+    CHECK(imaginary_interval == parse(ctx, "Interval(-3, -3, false, false)"));
+    CHECK(verin_complex_interval(ctx, real_interval, imaginary_interval, NULL, &rectangle) == VERIN_OK);
+    CHECK(enclosure == rectangle);
 
     /* A held summand prints transparently but is not collected with x. */
     verin_expression held = VERIN_NO_EXPRESSION, held_sum = VERIN_NO_EXPRESSION;
