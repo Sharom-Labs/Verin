@@ -169,7 +169,7 @@ impl Engine<'_, '_, '_> {
         let Some(root) = graph.add(self, baseline)? else {
             return Ok(best);
         };
-        let mut seed_proved = input == baseline;
+        let mut seed_checked = input == baseline;
         if input != baseline {
             let Some(seed) = graph.add(self, input)? else {
                 return Ok(best);
@@ -225,8 +225,8 @@ impl Engine<'_, '_, '_> {
                     };
                     changed |= graph.union(id, other);
                     if graph.class(id) == graph.class(root) && seen.insert(output) {
-                        if !seed_proved && expr == input {
-                            seed_proved = true;
+                        if !seed_checked && expr == input {
+                            seed_checked = true;
                             self.check_candidate(input, baseline)?;
                         }
                         best = self
@@ -276,8 +276,8 @@ impl Engine<'_, '_, '_> {
                         if let Some(rebuilt) = rebuild(ctx, expr, &args)? {
                             if self.equality.in_arithmetic_context(ctx, expr, rebuilt)? {
                                 self.equality.join_exact(expr, rebuilt);
-                                if !seed_proved && expr == input {
-                                    seed_proved = true;
+                                if !seed_checked && expr == input {
+                                    seed_checked = true;
                                     self.check_candidate(input, baseline)?;
                                 }
                             }

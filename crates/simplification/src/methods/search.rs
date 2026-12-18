@@ -54,14 +54,7 @@ impl Move {
     pub(crate) fn applies(self, function: FunctionId) -> bool {
         let is = |b: B| function == b.id();
         match self {
-            Self::Guarded(m) => match m.name {
-                "trig" => is(B::Add),
-                "trig.matching" => is(B::Add) || is(B::Multiply),
-                "powers.combine" => is(B::Multiply),
-                "powers.denest" => is(B::Power),
-                "logs" => is(B::Add) || is(B::Exp),
-                _ => false,
-            },
+            Self::Guarded(method) => method.has_head(function),
             Self::Angle => is(B::Sin) || is(B::Cos),
             Self::ProductToSum => is(B::Multiply),
             Self::SumToProduct => is(B::Add),

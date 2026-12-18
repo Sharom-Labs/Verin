@@ -1,10 +1,10 @@
 //! `powers.combine` and `powers.denest`, each only where it is valid.
 
-use verin_kernel::{BuiltinFunction, Error, Expr, NodeView};
+use verin_kernel::{BuiltinFunction, Error, Expr};
 
 use super::Tools;
 use crate::rewrite::{
-    Rewrite, argument_of, factors, power_parts, product, sign, small_integer, sum,
+    Rewrite, argument_of, arguments_of, power_parts, product, sign, small_integer, sum,
 };
 
 /// In a product: `exp(a)^m·exp(b)^n` to `exp(m·a + n·b)` for integers
@@ -16,15 +16,14 @@ pub(crate) fn combine(
     _root: bool,
 ) -> Result<Option<Rewrite>, Error> {
     let ctx = tools.ctx;
-    if argument_of_multiply(tools, node)?.is_none() {
+    let Some(parts) = arguments_of(ctx, node, BuiltinFunction::Multiply.id())? else {
         return Ok(None);
-    }
-    let parts = factors(ctx, node)?;
+    };
     let mut candidates = Vec::new();
     // Exponentials.
     let mut exponents = Vec::new();
     let mut rest = Vec::new();
-    for &factor in &parts {
+    for &factor in parts {
         let (base, exponent) = power_parts(ctx, factor)?;
         let multiple = match exponent {
             Some(e) => small_integer(ctx, e)?,
@@ -88,13 +87,6 @@ pub(crate) fn combine(
         }
     }
     tools.best(node, candidates)
-}
-
-fn argument_of_multiply(tools: &Tools<'_, '_>, node: Expr) -> Result<Option<()>, Error> {
-    Ok(match tools.ctx.view(node)? {
-        NodeView::Call { function, .. } if function == BuiltinFunction::Multiply.id() => Some(()),
-        _ => None,
-    })
 }
 
 /// `(x^a)^b` to `x^(a·b)` for a positive real `x` and a real `a`, and

@@ -318,6 +318,9 @@ impl Engine<'_, '_, '_> {
             let mut best: Option<(u64, usize, crate::rewrite::Rewrite, Duration, usize)> = None;
             for &index in self.methods {
                 let method = &METHODS[index];
+                if !method.has_head(function) {
+                    continue;
+                }
                 if let Some(applies) = method.applies
                     && !applies(&self.tools, function, arguments)?
                 {
@@ -586,9 +589,9 @@ impl EqualityCache {
                 (input, output) = first;
             } else if commutes && let ([a, b], [c, d]) = (left, right) {
                 // Canonical construction may move the changed argument.
-                if a == d {
+                if a == d && scalar_arguments(ctx, left, right)? {
                     (input, output) = (*b, *c);
-                } else if b == c {
+                } else if b == c && scalar_arguments(ctx, left, right)? {
                     (input, output) = (*a, *d);
                 } else {
                     return Ok(false);
@@ -617,6 +620,15 @@ impl EqualityCache {
             exact.join(input, output);
         }
     }
+}
+
+fn scalar_arguments(ctx: &Ctx<'_>, left: &[Expr], right: &[Expr]) -> Result<bool, Error> {
+    for &arg in left.iter().chain(right) {
+        if !ctx.facts(arg)?.is_finite_scalar() {
+            return Ok(false);
+        }
+    }
+    Ok(true)
 }
 
 fn independent_check(

@@ -18,7 +18,7 @@ mod trig;
 mod trig_checked;
 mod uncommon;
 
-use verin_kernel::{Ctx, Error, Expr, FunctionId};
+use verin_kernel::{BuiltinFunction as B, Ctx, Error, Expr, FunctionId};
 
 use crate::measure::Measure;
 use crate::rewrite::Rewrite;
@@ -36,7 +36,16 @@ pub struct Method {
     /// directly inside a sum, product, or power (the root of an arithmetic
     /// tree), where the whole-tree algorithms run.
     pub(crate) run: fn(&mut Tools<'_, '_>, Expr, bool) -> Result<Option<Rewrite>, Error>,
+    /// A cheap head filter before constructing proposal state. Methods
+    /// with dynamic applicability use the predicate below instead.
+    heads: &'static [B],
     pub(crate) applies: Option<Applicability>,
+}
+
+impl Method {
+    pub(crate) fn has_head(&self, head: FunctionId) -> bool {
+        self.heads.is_empty() || self.heads.iter().any(|b| b.id() == head)
+    }
 }
 
 /// The families, in the order their methods run.
@@ -57,6 +66,7 @@ pub static METHODS: &[Method] = &[
         family: "trig",
         description: "Pythagorean identities (also hyperbolic), power reduction to double angles, sin·cos to a double angle, sin/cos to tan.",
         run: trig::matching,
+        heads: &[B::Add, B::Multiply],
         applies: None,
     },
     Method {
@@ -64,6 +74,7 @@ pub static METHODS: &[Method] = &[
         family: "trig",
         description: "Checked angle contractions supplied by the trig umbrella.",
         run: trig_checked::simplify,
+        heads: &[B::Add],
         applies: Some(trig_checked::applies),
     },
     Method {
@@ -71,6 +82,7 @@ pub static METHODS: &[Method] = &[
         family: "trig",
         description: "Circular trigonometric transformations, including angle addition and multiple angles.",
         run: fu::simplify,
+        heads: &[],
         applies: Some(fu::applies),
     },
     Method {
@@ -78,6 +90,7 @@ pub static METHODS: &[Method] = &[
         family: "uncommon_trig",
         description: "Unfold haversine-family definitions if the matching result is smaller.",
         run: uncommon::simplify,
+        heads: &[],
         applies: Some(uncommon::applies),
     },
     Method {
@@ -85,6 +98,7 @@ pub static METHODS: &[Method] = &[
         family: "powers",
         description: "exp(a)·exp(b) to exp(a + b); x^a·y^a to (x·y)^a for nonnegative real x and y.",
         run: powers::combine,
+        heads: &[B::Multiply],
         applies: None,
     },
     Method {
@@ -92,6 +106,7 @@ pub static METHODS: &[Method] = &[
         family: "powers",
         description: "(x^a)^b to x^(a·b) for positive real x and real a; sqrt(x²) to |x| for real x.",
         run: powers::denest,
+        heads: &[B::Power],
         applies: None,
     },
     Method {
@@ -99,6 +114,7 @@ pub static METHODS: &[Method] = &[
         family: "logs",
         description: "c·log(a) + c·log(b) to c·log(a·b) when a is positive; exp(c·log(x)) to x^c.",
         run: logs::logs,
+        heads: &[B::Add, B::Exp],
         applies: None,
     },
     Method {
@@ -106,6 +122,7 @@ pub static METHODS: &[Method] = &[
         family: "rational",
         description: "Rational normalization of a whole arithmetic tree: cancel common factors (keeping holes as guards), or factor a polynomial.",
         run: rational::rational,
+        heads: &[B::Add, B::Multiply, B::Power],
         applies: None,
     },
     Method {
@@ -113,6 +130,7 @@ pub static METHODS: &[Method] = &[
         family: "terms",
         description: "Collect terms with a common factor: a·x + b·x to (a + b)·x.",
         run: terms::collect,
+        heads: &[B::Add],
         applies: None,
     },
 ];
