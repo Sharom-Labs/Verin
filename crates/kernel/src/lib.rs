@@ -42,6 +42,7 @@ mod handle;
 mod handles;
 mod hash;
 mod id_map;
+mod incomplete;
 mod node;
 mod pending;
 mod registry;
@@ -58,7 +59,7 @@ pub use construction::{Construction, RuleOutcome};
 pub use cost::{Cost, CostFunction};
 pub use ctx::Ctx;
 pub use decorations::{Decorations, Mark};
-pub use error::{Error, ErrorKind};
+pub use error::{Error, ErrorKind, IncompletePart};
 pub use evidence::{
     Certificate, CertificateKindDescriptor, CertificateKindId, ConstructionRecord,
     ConstructionStep, EvidenceLevel, RuleTheorem, Step,
@@ -73,6 +74,8 @@ pub use function::{
 };
 pub use handle::{Expr, WorkspaceId};
 pub use id_map::{IdHash, IdHasher, IdMap, IdSet};
+#[doc(hidden)]
+pub use incomplete::{IncompleteBest, IncompleteLimit, register_incomplete_best};
 pub use node::{NodeKind, NodeView};
 pub use pending::{PendingId, PendingSpec};
 pub use registry::{

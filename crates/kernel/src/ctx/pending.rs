@@ -230,7 +230,7 @@ impl<'w> Ctx<'w> {
                     })
                 })
                 .map_err(|mut error| {
-                    if let ErrorKind::LimitReached {
+                    if let ErrorKind::Interrupted {
                         resume: resume @ None,
                         ..
                     } = &mut error.kind
@@ -249,6 +249,15 @@ impl<'w> Ctx<'w> {
                 ));
             };
             self.check_handle(result)?;
+            // A smaller form is valid but not final. Do not memoize it as
+            // the answer to a later observation with a larger scope budget.
+            if let Some(best) = self.incomplete_best_info(result)? {
+                return Ok(if keep_presentation {
+                    result
+                } else {
+                    best.value
+                });
+            }
             // Another thread may have finished first; both results are equal
             // by determinism, and the first one stored is kept.
             let _ = entry.result.set(result);
