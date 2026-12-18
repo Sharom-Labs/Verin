@@ -276,6 +276,7 @@ import all Cedar.Verified.Poly.RationalSum
 import all Cedar.Verified.Poly.Reject
 import all Cedar.Verified.Poly.Residue
 import all Cedar.Verified.Poly.Row
+import all Cedar.Verified.Poly.Schoolbook
 import all Cedar.Verified.Poly.Stage
 import all Cedar.Verified.Poly.SubRow
 import all Cedar.Verified.Poly.Trim
