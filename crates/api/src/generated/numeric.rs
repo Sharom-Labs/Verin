@@ -119,7 +119,7 @@ pub trait NumericOperations {
     fn enclosure(&self, approximation: Expr, options: EnclosureOptions) -> Result<Expr, Error>;
 }
 
-impl NumericOperations for Ctx<'_> {
+macro_rules! methods { () => {
     fn exact(&self, text: &str, options: ExactOptions) -> Result<Expr, Error> {
         let ExactOptions {} = options;
         let result = self.call(EXACT.resolve(self)?, &[Value::Text(text.to_owned())])?;
@@ -151,4 +151,7 @@ impl NumericOperations for Ctx<'_> {
         let result = self.call(ENCLOSURE.resolve(self)?, &[Value::Expr(approximation)])?;
         into_expression("enclosure", result)
     }
-}
+} }
+
+impl NumericOperations for Ctx<'_> { methods!(); }
+impl NumericOperations for crate::Resumable<'_, '_> { methods!(); }
