@@ -3,7 +3,7 @@
 //! kept as a guard) where the tree divides, `factor` where it is a sum
 //! without division. The smaller result is proposed.
 
-use verin_kernel::{BuiltinFunction, Error, Expr, NodeView, Value};
+use verin_kernel::{BuiltinFunction as B, Ctx, Error, Expr, NodeView, Value};
 
 use super::Tools;
 use crate::rewrite::Rewrite;
@@ -17,23 +17,71 @@ pub(crate) fn rational(
     if !root {
         return Ok(None);
     }
-    let NodeView::Call { function, .. } = ctx.view(node)? else {
+    let NodeView::Call {
+        function,
+        arguments,
+    } = ctx.view(node)?
+    else {
         return Ok(None);
     };
-    let is_sum = function == BuiltinFunction::Add.id();
-    if !is_sum
-        && function != BuiltinFunction::Multiply.id()
-        && function != BuiltinFunction::Power.id()
-    {
+    let is_sum = function == B::Add.id();
+    if !is_sum && function != B::Multiply.id() && function != B::Power.id() {
         return Ok(None);
     }
     let mut candidates = Vec::new();
     if divides(tools, node)? {
         candidates.push(Rewrite::new(operation(tools, "cancel", node)?, &[]));
-    } else if is_sum {
+    } else if is_sum && !(tools.measure.is_default() && primitive_affine_sum(ctx, arguments)?) {
         candidates.push(Rewrite::new(operation(tools, "factor", node)?, &[]));
     }
     tools.best(node, candidates)
+}
+
+/// A sum of distinct bare generators and integer constants has degree
+/// one and content one in the rational factorizer's reading. Factoring
+/// reconstructs the same sum: there is no common factor or cancellation.
+/// Proof is about the formal reading, not independence of generator values.
+fn primitive_affine_sum(ctx: &Ctx<'_>, terms: &[Expr]) -> Result<bool, Error> {
+    // Short canonical sums are common. Decline on a longer sum rather than
+    // allocating another table or repeating a large part of the reading.
+    if terms.len() > 4 {
+        return Ok(false);
+    }
+    let mut keys = [None; 4];
+    let mut count = 0;
+    for &term in terms {
+        let key = match ctx.view(term)? {
+            NodeView::Integer(_) => continue,
+            NodeView::Symbol(_) => term,
+            NodeView::Call { function, .. }
+                if function == B::Add.id() || function == B::Multiply.id() =>
+            {
+                return Ok(false);
+            }
+            NodeView::Call {
+                function,
+                arguments: [base, power],
+            } if function == B::Power.id() => {
+                // In fraction mode the algebra reads an exact root as a
+                // generator keyed by its base. Decline other exponents.
+                if !matches!(ctx.view(*power)?, NodeView::Rational(q)
+                    if q.numerator().to_i64() == Some(1)
+                        && q.denominator().to_i64().is_some_and(|n| n > 1 && n <= i64::from(u32::MAX)))
+                {
+                    return Ok(false);
+                }
+                *base
+            }
+            NodeView::Call { function, .. } if function != B::Power.id() => term,
+            _ => return Ok(false),
+        };
+        if keys[..count].contains(&Some(key)) || !ctx.facts(key)?.is_finite_scalar() {
+            return Ok(false);
+        }
+        keys[count] = Some(key);
+        count += 1;
+    }
+    Ok(count != 0)
 }
 
 fn operation(tools: &Tools<'_, '_>, name: &str, e: Expr) -> Result<Expr, Error> {
@@ -54,13 +102,13 @@ fn divides(tools: &Tools<'_, '_>, e: Expr) -> Result<bool, Error> {
     else {
         return Ok(false);
     };
-    if function == BuiltinFunction::Power.id() {
+    if function == B::Power.id() {
         return Ok(
             matches!(ctx.view(arguments[1])?, NodeView::Integer(n) if n.is_negative())
                 || divides(tools, arguments[0])?,
         );
     }
-    if function == BuiltinFunction::Add.id() || function == BuiltinFunction::Multiply.id() {
+    if function == B::Add.id() || function == B::Multiply.id() {
         for &argument in arguments {
             if divides(tools, argument)? {
                 return Ok(true);
