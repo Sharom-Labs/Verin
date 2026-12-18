@@ -254,6 +254,15 @@ pub(crate) fn coefficient_of_operation(ctx: &Ctx<'_>, arguments: &[Value]) -> Re
     {
         return Ok(Value::Expr(coefficient));
     }
+    let value = ctx.force(*series)?;
+    let body = match ctx.view(value)? {
+        NodeView::Guarded { value, .. } => value,
+        _ => value,
+    };
+    if !matches!(ctx.view(body)?,NodeView::Call{function,..} if Some(function)==ctx.registry().function(node::TRUNCATED_SERIES))
+    {
+        return verin_algebra::polynomial_coefficient(ctx, value, *power).map(Value::Expr);
+    }
     let (stored, guards) = stored(ctx, *series)?;
     let (numerator, denominator) = requested_power(ctx, stored.place, *power)?;
     coefficient(ctx, &stored, &guards, numerator, denominator).map(Value::Expr)

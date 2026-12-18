@@ -74,8 +74,18 @@ fn substitute_operation(ctx: &Ctx<'_>, arguments: &[Value]) -> Result<Value, Err
         ));
     };
     let e = expression(e, "expression")?;
-    let e = verin_algebra::compact(ctx, e)?.unwrap_or(e);
-    Ok(Value::Expr(substitute(ctx, e, &pairs(replacements)?)?))
+    let replacements = pairs(replacements)?;
+    // A composite pattern need not survive expansion. Only substitute
+    // symbols on the compact form, expanding the (often constant) result.
+    if let Some(p) = verin_algebra::compact(ctx, e)?
+        && replacements
+            .iter()
+            .all(|(from, _)| matches!(ctx.view(*from), Ok(verin_kernel::NodeView::Symbol(_))))
+    {
+        let result = substitute(ctx, p, &replacements)?;
+        return ctx.call_named("expand", &[Value::Expr(result)]);
+    }
+    Ok(Value::Expr(substitute(ctx, ctx.force(e)?, &replacements)?))
 }
 
 fn substitute_exact_operation(ctx: &Ctx<'_>, arguments: &[Value]) -> Result<Value, Error> {

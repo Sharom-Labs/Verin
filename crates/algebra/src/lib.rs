@@ -10,7 +10,7 @@
 mod certificates;
 mod compact;
 #[doc(hidden)]
-pub use compact::{compact, polynomial_coefficient};
+pub use compact::{compact, compact_zero, polynomial_coefficient};
 mod convert;
 mod error;
 mod guards;

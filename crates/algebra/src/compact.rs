@@ -204,3 +204,47 @@ pub fn polynomial_coefficient(ctx: &Ctx<'_>, input: Expr, power: Expr) -> Result
     }
     crate::operations::with_guards(ctx, memo[&p].get(k).copied().unwrap_or(zero), &g)
 }
+
+/// Bound the work of a formal-zero test without first constructing all
+/// expanded terms. A failure to prove zero says nothing about identity.
+#[doc(hidden)]
+pub fn compact_zero(ctx: &Ctx<'_>, e: Expr) -> Result<bool, Error> {
+    use crate::convert::{Generators, Mode, to_polynomial};
+    let mut stack = vec![e];
+    let mut cost = 0;
+    while let Some(t) = stack.pop() {
+        ctx.check()?;
+        cost += 1;
+        if cost > 64 {
+            return Ok(false);
+        }
+        match ctx.view(t)? {
+            NodeView::Symbol(_) if ctx.facts(t)?.is_finite_scalar() => {}
+            NodeView::Integer(_) | NodeView::Rational(_) => {}
+            NodeView::Call {
+                function,
+                arguments,
+            } if function == F::Add.id() || function == F::Multiply.id() => {
+                stack.extend_from_slice(arguments)
+            }
+            NodeView::Call {
+                function,
+                arguments: [base, power],
+            } if function == F::Power.id() => {
+                let NodeView::Integer(n) = ctx.view(*power)? else {
+                    return Ok(false);
+                };
+                let Some(k) = n.to_i64().filter(|&n| (1..=16).contains(&n)) else {
+                    return Ok(false);
+                };
+                stack.extend(std::iter::repeat_n(*base, k as usize));
+            }
+            _ => return Ok(false),
+        }
+    }
+    let generators = Generators::of(ctx, &[e], Mode::Strict)?;
+    if generators.count() > 4 {
+        return Ok(false);
+    }
+    Ok(to_polynomial(ctx, &generators, e)?.is_zero())
+}

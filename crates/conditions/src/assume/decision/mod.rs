@@ -132,7 +132,12 @@ fn query(ctx: &Ctx<'_>, args: &[Value], query: Query) -> Result<Value, Error> {
                             if function == F::Equal.id()
                                 && matches!(ctx.view(sides[1-i])?,NodeView::Integer(n) if n.is_zero()) =>
                         {
-                            e
+                            let e = strip(ctx, e, &mut guards)?;
+                            if verin_algebra::compact_zero(ctx, e)? {
+                                sides[1 - i]
+                            } else {
+                                e
+                            }
                         }
                         _ => ctx.force(sides[i])?,
                     };

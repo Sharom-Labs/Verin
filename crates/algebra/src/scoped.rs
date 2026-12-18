@@ -129,9 +129,19 @@ impl Domain {
                 }
             }
             Self::Finite(p) => {
-                if let NodeView::Integer(n) = ctx.view(e)? {
-                    return ctx.integer(Integer::from_i128(remainder_u64(n, p) as i128));
-                }
+                let value = match ctx.view(e)? {
+                    NodeView::Integer(n) => remainder_u64(n, p),
+                    NodeView::Rational(q) => verin_number_theory::Modulus::new(p)
+                        .and_then(|m| {
+                            m.divide(
+                                remainder_u64(q.numerator(), p),
+                                remainder_u64(q.denominator(), p),
+                            )
+                        })
+                        .ok_or_else(mixing)?,
+                    _ => return Err(mixing()),
+                };
+                return ctx.integer(Integer::from_u64(value));
             }
         }
         Err(mixing())
@@ -342,31 +352,18 @@ fn convert(ctx: &Ctx<'_>, args: &[Value]) -> Result<Value, Error> {
     }
     let (value, guards) = split_guards(ctx, ctx.force(*e)?)?;
     let converted = ring.import(value, &mut source)?;
-    if source.is_some()
-        && guards
-            .iter()
-            .any(|g| contains(ctx, *g, source).unwrap_or(true))
-    {
-        return Err(invalid(
-            "expression",
-            "resolve conditions on the polynomial variable before converting",
-        ));
+    // Cancellation can remove a variable from the body but leave it
+    // in a guard (x/x). It must not turn into a constant polynomial.
+    for &guard in &guards {
+        if ring.import(guard, &mut source)? != guard {
+            return Err(invalid(
+                "expression",
+                "resolve conditions on the polynomial variable before converting",
+            ));
+        }
     }
     let result = ring.build(ring.read(converted)?)?;
     Ok(Value::Expr(with_guards(ctx, result, &guards)?))
-}
-fn contains(ctx: &Ctx<'_>, e: Expr, source: Option<Expr>) -> Result<bool, Error> {
-    if Some(e) == source {
-        return Ok(true);
-    }
-    if let NodeView::Call { arguments, .. } = ctx.view(e)? {
-        for &a in arguments {
-            if contains(ctx, a, source)? {
-                return Ok(true);
-            }
-        }
-    }
-    Ok(false)
 }
 impl Ring<'_, '_> {
     fn import(&self, e: Expr, source: &mut Option<Expr>) -> Result<Expr, Error> {
@@ -397,6 +394,16 @@ impl Ring<'_, '_> {
                     }
                     *source = Some(e);
                     return Ok(self.x);
+                }
+            }
+            NodeView::Apply { arguments, .. } => {
+                for &a in arguments {
+                    if self.import(a, source)? != a {
+                        return Err(invalid(
+                            "expression",
+                            "a function of the variable is not a polynomial",
+                        ));
+                    }
                 }
             }
             NodeView::Call {

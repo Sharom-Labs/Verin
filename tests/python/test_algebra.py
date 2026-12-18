@@ -146,6 +146,8 @@ def test_ring_scope_conversion_and_evaluation():
         ring(ordinary+s, variables={s:t})
     with pytest.raises(InvalidArgument):
         ring(s)
+    with pytest.raises(InvalidArgument):
+        ring(ordinary/ordinary)
 
 
 def test_no_implicit_ring_extension():
@@ -177,3 +179,5 @@ def test_expansion_queries_use_the_compact_polynomial():
     assert hash(small) == hash(expected)
     assert small == expected == small.evaluate()
     assert small + 1 == expected + 1
+    assert expected.coefficient_of(x**2) == Integer(1)
+    assert ((x+1)**2 - expected).expand().equal_to(0).always() is True
