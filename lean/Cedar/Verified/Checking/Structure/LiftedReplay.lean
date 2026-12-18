@@ -175,13 +175,9 @@ theorem centered_product_sound {m : ℕ} {modu : Z} (vm : valid modu)
     (zVal out).map (Int.castRingHom (ZMod m)) = (zVal l * zVal r).map (Int.castRingHom (ZMod m)) := by
   simp only [centered_product,core.result.Result.Insts.CoreOpsTry.branch] at accepted
   obtain ⟨bl,hbl,accepted⟩ := splitBind accepted
-  cases bl with
-  | false => simp at accepted
-  | true => skip
+  cases bl <;> simp at accepted
   obtain ⟨br,hbr,accepted⟩ := splitBind accepted
-  cases br with
-  | false => simp at accepted
-  | true => skip
+  cases br <;> simp at accepted
   obtain ⟨ll,fitL⟩ := bounded_sound vl hbl
   obtain ⟨lr,fitR⟩ := bounded_sound vr hbr
   obtain ⟨cap,sz⟩ := fixed_product_room ll lr
@@ -190,9 +186,7 @@ theorem centered_product_sound {m : ℕ} {modu : Z} (vm : valid modu)
      cedar_polynomials.error.PolynomialError.Insts.CoreConvertFromInterrupt.from])
   simp only [bind_ok] at accepted
   obtain ⟨bp,hbp,accepted⟩ := splitBind accepted
-  cases bp with
-  | false => simp at accepted
-  | true => skip
+  cases bp <;> simp at accepted
   obtain ⟨c,hc,accepted⟩ := Checking.passed accepted (by
     intro e
     cases e <;> simp [core.result.Result.Insts.CoreOpsTry_traitFromResidualResult.from_residual,
@@ -229,13 +223,9 @@ theorem extend_and_exclude_sound {m : ℕ} {modu : Z} (vm : valid modu) (large :
     [core.result.Result.Insts.CoreOpsTry_traitFromResidualResult.from_residual])
   simp only [bind_ok] at accepted
   obtain ⟨bf,hbf,accepted⟩ := splitBind accepted
-  cases bf with
-  | false => simp at accepted
-  | true => skip
+  cases bf <;> simp at accepted
   obtain ⟨bc,hbc,accepted⟩ := splitBind accepted
-  cases bc with
-  | false => simp at accepted
-  | true => skip
+  cases bc <;> simp at accepted
   obtain ⟨⟨q,remainder⟩,hd,accepted⟩ := Checking.passed accepted (by simp
     [core.result.Result.Insts.CoreOpsTry_traitFromResidualResult.from_residual])
   simp only [bind_ok, cedar_polynomials.univariate.integer.IntegerPolynomial.is_zero,
