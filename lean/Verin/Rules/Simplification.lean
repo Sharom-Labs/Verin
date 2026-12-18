@@ -1,6 +1,7 @@
 module
 
 public import Verin.Rules.Hyperbolic
+public import Verin.Rules.ComplexParts
 public import Mathlib.Analysis.SpecialFunctions.Pow.Complex
 
 /-! Rules `simplify` cites (see `docs/design/simplify.md`). Each holds for
@@ -74,5 +75,13 @@ theorem simplifyLogAddPositive (x : ℝ) (hx : 0 < x) (y : ℂ) (hy : y ≠ 0) :
 
 theorem simplifyExpLog (x c : ℂ) (hx : x ≠ 0) : exp (c * log x) = x ^ c := by
   rw [Complex.cpow_def_of_ne_zero hx, mul_comm]
+
+/- components -/
+
+open ComplexConjugate in
+theorem simplifyConjugateNorm (z : ℂ) :
+    (z * conj z) ^ (1 / 2 : ℂ) = absValue z := by
+  rw [Complex.mul_conj, ← Complex.sq_norm, Complex.ofReal_pow, simplifySquareRootSquare]
+  simp [absValue, abs_of_nonneg (norm_nonneg z)]
 
 end Verin.Rules

@@ -28,7 +28,7 @@ impl Move {
                     moves.push(Self::Guarded(method));
                 }
             }
-            "trig.matching" | "powers.combine" | "powers.denest" | "logs" => {
+            "trig.matching" | "powers.combine" | "powers.denest" | "logs" | "components" => {
                 moves.push(Self::Guarded(method));
                 if method.name == "logs" {
                     moves.extend([Self::LogOfExp, Self::LogOfPower]);
@@ -142,28 +142,50 @@ impl Move {
 /// unless a power rule can fire. There is no sum, log, or trig call to
 /// move here (and no exponential to combine). This is a saturation test,
 /// not an extraction bound: it excludes no proposed candidates.
-pub(crate) fn inert_powers(ctx: &verin_kernel::Ctx<'_>, e: Expr) -> Result<bool, Error> {
-    fn bare_power(ctx: &verin_kernel::Ctx<'_>, e: Expr) -> Result<Option<(Expr, Expr)>, Error> {
-        let (base, Some(exponent)) = power_parts(ctx, e)? else {
-            return Ok(None);
-        };
-        Ok((matches!(ctx.view(base)?, NodeView::Symbol(_))
-            && crate::rewrite::is_number(ctx, exponent)?)
-        .then_some((base, exponent)))
-    }
-
+pub(crate) fn inert_powers(
+    ctx: &verin_kernel::Ctx<'_>,
+    input: Expr,
+    best: Expr,
+) -> Result<bool, Error> {
     let NodeView::Call {
         function,
         arguments: [x, y],
-    } = ctx.view(e)?
+    } = ctx.view(best)?
     else {
         return Ok(false);
     };
     if function == B::Power.id() && crate::rewrite::is_number(ctx, *y)? {
-        if let Some((base, _)) = bare_power(ctx, *x)? {
+        if input == best
+            && let Some((base, _)) = bare_power(ctx, *x)?
+        {
             return Ok(!sign(ctx, base)?.real);
         }
+        // Local moves on a power of left and right bare factors cannot
+        // denest, distribute, or contract components. If passes combined
+        // separate powers of those same factors, the input's sole possible
+        // move leads to the already-known incumbent.
+        if let NodeView::Call {
+            function,
+            arguments: [a, b],
+        } = ctx.view(*x)?
+            && function == B::Multiply.id()
+            && matches!(ctx.view(*a)?, NodeView::Symbol(_))
+            && matches!(ctx.view(*b)?, NodeView::Symbol(_))
+        {
+            if input == best {
+                return Ok(true);
+            }
+            if let Some(&[p, q]) = crate::rewrite::arguments_of(ctx, input, B::Multiply.id())?
+                && let Some((left, pe)) = bare_power(ctx, p)?
+                && let Some((right, qe)) = bare_power(ctx, q)?
+                && pe == *y
+                && qe == *y
+            {
+                return Ok((left == *a && right == *b) || (left == *b && right == *a));
+            }
+        }
     } else if function == B::Multiply.id()
+        && input == best
         && let Some((a, p)) = bare_power(ctx, *x)?
         && let Some((b, q)) = bare_power(ctx, *y)?
     {
@@ -173,4 +195,13 @@ pub(crate) fn inert_powers(ctx: &verin_kernel::Ctx<'_>, e: Expr) -> Result<bool,
             || !sign(ctx, b)?.nonnegative);
     }
     Ok(false)
+}
+
+fn bare_power(ctx: &verin_kernel::Ctx<'_>, e: Expr) -> Result<Option<(Expr, Expr)>, Error> {
+    let (base, Some(exponent)) = power_parts(ctx, e)? else {
+        return Ok(None);
+    };
+    Ok((matches!(ctx.view(base)?, NodeView::Symbol(_))
+        && crate::rewrite::is_number(ctx, exponent)?)
+    .then_some((base, exponent)))
 }

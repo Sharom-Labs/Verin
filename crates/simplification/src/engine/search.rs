@@ -148,9 +148,8 @@ impl Engine<'_, '_, '_> {
         if cost == 0 || self.methods.is_empty() || !self.room() {
             return Ok(baseline);
         }
-        if input == baseline
-            && matches!(cost, 2 | 3)
-            && crate::methods::search::inert_powers(self.tools.ctx, baseline)?
+        if matches!(cost, 2 | 3)
+            && crate::methods::search::inert_powers(self.tools.ctx, input, baseline)?
         {
             self.room();
             return Ok(baseline);

@@ -15,6 +15,7 @@ mod boxes;
 mod closed;
 mod closed_numeric;
 mod compare;
+mod components;
 pub use closed_numeric::{ClosedEvaluation, RealComponent, evaluate_closed};
 pub mod derivatives;
 mod enclosures;
@@ -190,6 +191,7 @@ fn check_simplify(ctx: &Ctx<'_>, inputs: &[Value], output: &Value) -> Result<Evi
     if polynomial::square_instance(ctx, *expression, *result)?
         || polynomial::exact_identity(ctx, *expression, *result)?
         || polynomial::euler::identity(ctx, *expression, *result)?
+        || components::identity(ctx, *expression, *result)?
     {
         return Ok(EvidenceLevel::VerinProved);
     }

@@ -349,6 +349,29 @@ fn simplify_report_surfaces_the_result_and_exact_evidence_to_c() {
 }
 
 #[test]
+fn simplify_components_can_be_selected_from_c() {
+    let session = Session::new();
+    let input = session.parse("sqrt(z*conjugate(z))");
+    let (mut name, mut method, mut result) = (std::ptr::null_mut(), std::ptr::null_mut(), 0);
+    unsafe {
+        assert_eq!(
+            verin_value_new_text(c"components".as_ptr(), 10, &mut name),
+            OK
+        );
+        assert_eq!(verin_value_new_list(&name.cast_const(), 1, &mut method), OK);
+        verin_value_free(name);
+        let mut options = MaybeUninit::<verin_simplify_options>::uninit();
+        verin_simplify_options_init(options.as_mut_ptr());
+        let mut options = options.assume_init();
+        options.method = method;
+        let status = verin_simplify(session.ctx, input, &options, &mut result);
+        verin_value_free(method);
+        assert_eq!(status, OK, "{}", session.message());
+        assert_eq!(result, session.parse("abs(z)"));
+    }
+}
+
+#[test]
 fn system_and_affine_unit_targets_work_from_c() {
     let session = Session::new();
     let value = session.parse("3 [km]");

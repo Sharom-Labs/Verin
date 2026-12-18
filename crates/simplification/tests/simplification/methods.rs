@@ -129,3 +129,20 @@ fn fu_leaves_hyperbolic_functions_unchanged() {
 fn fu_contracts_morrie_products_without_introducing_poles() {
     assert_fu("sin(x)*cos(x)*cos(2*x)*cos(4*x)", "sin(8*x)/8");
 }
+
+#[test]
+fn a_conjugate_product_root_is_the_magnitude_not_the_argument() {
+    with_ctx(|ctx| {
+        let options = SimplifyOptions {
+            method: methods(&["components"]),
+            ..Default::default()
+        };
+        let input = parse(ctx, "sqrt(z*conjugate(z))");
+        let result = ctx.simplify(input, options.clone())?;
+        assert_eq!(result, parse(ctx, "abs(z)"));
+        assert!(verin_simplification::size(ctx, result)? < verin_simplification::size(ctx, input)?);
+        let mismatch = parse(ctx, "sqrt(z*conjugate(w))");
+        assert_eq!(ctx.simplify(mismatch, options)?, mismatch);
+        Ok(())
+    });
+}

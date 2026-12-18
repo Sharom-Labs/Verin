@@ -64,17 +64,18 @@ module and a line.
 | `trig.matching` | built | `sin² = 1 − cos²` and the reverse (any even power, multiplied out), the same for `sinh`/`cosh`, power reduction `sin², cos² → cos 2u`, `sin·cos → sin(2u)/2` (also hyperbolic), `sin·cos⁻¹ → tan` | `simplifySinSquare`, `simplifyCosSquare`, `simplifySinSquareHalf`, `simplifyCosSquareHalf`, `simplifySinhSquare`, `simplifyCoshSquare`, `simplifySinCos`, `simplifySinhCosh`, `simplifyTan` |
 | `trig.fu` | built; bounded chains | Circular square reduction, double and triple angles, angle-sum contraction and expansion, product-to-sum and sum-to-product, and a guarded Morrie contraction. Intermediate forms may grow; the final candidate must shrink and pass an independent check. Does not transform hyperbolic functions. | Euler-coordinate checking for affine angles, otherwise sampled agreement |
 | `uncommon_trig` | built | Unfolds haversine-family definitions when the result is smaller and passes the same independent checks. Does not introduce uncommon functions. | Euler-coordinate or sampled checking |
-| `powers.combine` | approved name | `exp(a)^m·exp(b)^n → exp(m·a + n·b)` (integers `m`, `n`); `x^a·y^a → (x·y)^a` for nonnegative real `x`, `y` | `simplifyExpAdd`, `simplifyMultiplyPower` |
-| `powers.denest` | approved name | `(x^a)^b → x^(a·b)` for positive real `x`, real `a`; `√(x²) → |x|` for real `x` | `simplifyPowerPower`, `simplifySquareRootSquare` |
-| `logs` | approved name | `c·log a + c·log b → c·log(a·b)` when every argument but one is a positive real; `exp(Σ cᵢ log xᵢ + r) → Π xᵢ^cᵢ · exp(r)`, with `xᵢ ≠ 0` as a guard unless the facts prove it | `simplifyLogAddPositive`, `simplifyExpLog` |
-| `rational` | approved name | rational normalization of a whole arithmetic tree: `cancel` where it divides (holes kept as guards), `factor` for a sum without division | none (ring identities) |
+| `powers.combine` | built; local search move | `exp(a)^m·exp(b)^n → exp(m·a + n·b)` (integers `m`, `n`); `x^a·y^a → (x·y)^a` for nonnegative real `x`, `y` | `simplifyExpAdd`, `simplifyMultiplyPower` |
+| `powers.denest` | built; local search move | `(x^a)^b → x^(a·b)` for positive real `x`, real `a`; `√(x²) → |x|` for real `x` | `simplifyPowerPower`, `simplifySquareRootSquare` |
+| `logs` | built; local search moves | `c·log a + c·log b → c·log(a·b)` when every argument but one is a positive real; `exp(Σ cᵢ log xᵢ + r) → Π xᵢ^cᵢ · exp(r)`, with `xᵢ ≠ 0` as a guard unless the facts prove it | `simplifyLogAddPositive`, `simplifyExpLog` |
+| `rational` | built; whole-tree pass and local distribution moves | rational normalization of a whole arithmetic tree: `cancel` where it divides (holes kept as guards), `factor` for a sum without division | none (ring identities) |
+| `components` | built; initial rule set for review | `√(z·conjugate(z)) → abs(z)` for finite scalar `z`, including zero; neither side drops the argument’s definedness | `simplifyConjugateNorm` |
 | `terms` | **proposed** | collect terms sharing a factor: `a·x + b·x + c → c + x·(a + b)` | none (ring identity) |
 
 All theorems are in `lean/Verin/Rules/Simplification.lean`, proved against
 Mathlib (the file compiles; it was checked with Lean v4.36.0 and the
 project's Mathlib). The bounded Fu implementation is not a transcription of
 all published Fu chains. Other unbuilt work includes `radicals.*`, `gamma.*`,
-`bessel`, `kronecker`, `piecewise`, and `components`.
+`bessel`, `kronecker`, and `piecewise`.
 
 Examples (`crates/simplification/tests/simplification/methods.rs`):
 
@@ -133,7 +134,7 @@ Completed passes store the current best expression without a work counter.
   representative may beat the passes. It never calls the heavy pass
   algorithms: even distribution is one local rule, not `expand`. Built
   rules cover circular angle expansion, product/sum rules, the supported
-  trig, power and log identities, and local ring distributivity. Stop at
+  trig, power, log and component identities, and local ring distributivity. Stop at
   saturation or after two full rounds without improving the extraction
   cost; a gain resets that count. The two rounds allow a growing child
   to expose an improvement in an enclosing expression. Every round
@@ -172,6 +173,19 @@ Completed passes store the current best expression without a work counter.
 - **Determinism**: parts in argument order, methods in registry order,
   fixed tie-breaks, no iteration over handle-keyed tables, no threads. The
   same answer for any `threads`.
+
+### Components batch: equal-result timing
+
+Paired release Python runs against landed search (`0e496568`), one process
+per side, cache off, nine alternating A/B pairs. Each repetition rotated
+strategy order and took the median of 17 batches of 20 calls. All 27
+inputs, including guarded double sine, agreed in all three strategies.
+Median new/old ratios across inputs were 0.994× (passes), 0.997× (search),
+and 0.991× (portfolio); the largest per-input medians were 1.015×,
+1.015×, and 1.009×, within run-to-run variation. No portfolio order or
+budget changed. Fixed-head method masks avoid visiting unrelated methods
+in passes, and search skips an inert pair of bare powers when the only
+move would reproduce their already combined power.
 
 ## Custom methods
 

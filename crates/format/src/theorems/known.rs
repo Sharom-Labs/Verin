@@ -466,6 +466,7 @@ pub const KNOWN_THEOREMS: &[&str] = &[
     "Verin.Rules.signRealSign",
     "Verin.Rules.signZero",
     "Verin.Rules.signedReal",
+    "Verin.Rules.simplifyConjugateNorm",
     "Verin.Rules.simplifyCosSquare",
     "Verin.Rules.simplifyCosSquareHalf",
     "Verin.Rules.simplifyCoshSquare",

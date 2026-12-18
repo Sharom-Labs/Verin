@@ -73,6 +73,7 @@ pub(crate) fn simplify_impl(
     let mut engine = Engine {
         tools: Tools::new(ctx),
         methods: &options.methods,
+        method_mask: options.methods.iter().fold(0, |mask, &i| mask | (1 << i)),
         report: Report::default(),
         memo: IdMap::default(),
         infinite: IdMap::default(),
@@ -174,6 +175,7 @@ mod stop;
 struct Engine<'c, 'w, 'o> {
     tools: Tools<'c, 'w>,
     methods: &'o [usize],
+    method_mask: u64,
     report: Report,
     /// Per sweep: each part's rewritten form, by (part, root).
     memo: IdMap<(Expr, bool), Expr>,
@@ -372,11 +374,8 @@ impl Engine<'_, '_, '_> {
                 return Ok(node);
             }
             let mut best: Option<(u64, usize, crate::rewrite::Rewrite, Duration, usize)> = None;
-            for &index in self.methods {
+            for index in crate::methods::applicable(function, self.method_mask) {
                 let method = &METHODS[index];
-                if !method.has_head(function) {
-                    continue;
-                }
                 if let Some(applies) = method.applies
                     && !applies(&self.tools, function, arguments)?
                 {
@@ -541,7 +540,10 @@ fn checked_proposal(
     root: bool,
 ) -> Result<Option<crate::rewrite::Rewrite>, Error> {
     let proposal = (method.run)(tools, input, root);
-    if !matches!(method.name, "trig" | "trig.fu" | "uncommon_trig") {
+    if !matches!(
+        method.name,
+        "trig" | "trig.fu" | "uncommon_trig" | "components"
+    ) {
         return proposal;
     }
     let Some(proposal) = (match proposal {
@@ -551,7 +553,7 @@ fn checked_proposal(
         return Ok(None);
     };
     use verin_kernel::EvidenceLevel as E;
-    let minimum = if method.name == "trig" {
+    let minimum = if matches!(method.name, "trig" | "components") {
         E::VerinProved
     } else {
         E::NumericallyChecked

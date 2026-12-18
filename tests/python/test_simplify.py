@@ -270,3 +270,30 @@ def test_checked_custom_square_expansion_requires_the_correct_cross_term(cross_c
     else:
         with pytest.raises(InsufficientEvidence, match=r"custom\.expansion"):
             source.simplify.report(**options)
+
+
+def test_components_norm_identity_includes_zero_and_complex_arguments():
+    from random import Random
+
+    z = Expression.parse("component_z")
+    expression = Expression.parse("sqrt(component_z*conjugate(component_z))")
+    report = expression.simplify.report(method="components", minimum_evidence="proved")
+    assert report.result == Expression.parse("abs(component_z)")
+    assert report.evidence.level == "proved"
+    assert sum(step.size_before - step.size_after for step in report.steps if step.accepted) > 0
+    rng = Random(128)
+    points = [(0, 0), (0, -1), (-1, 0)] + [
+        (rng.randint(-9, 9), rng.randint(-9, 9)) for _ in range(12)
+    ]
+    for a, b in points:
+        mapping = {z: Expression.parse(f"{a} + ({b})*I")}
+        assert expression.substitute(mapping).expand() == report.result.substitute(mapping)
+
+
+@pytest.mark.parametrize("strategy", ["search", "portfolio"])
+def test_components_search_can_rewrite_a_locally_tied_child(strategy):
+    expression = Expression.parse("sqrt(component_z*conjugate(component_z)) + 2")
+    target = Expression.parse("abs(component_z) + 2")
+    options = dict(method="components", cost=lambda form: int(form != target))
+    assert expression.simplify(**options) == expression
+    assert expression.simplify(strategy=strategy, **options) == target

@@ -7,6 +7,7 @@
 //! `powers.combine`, `powers.denest`, `logs`, `rational`); `terms` is a
 //! proposal.
 
+mod components;
 mod fu;
 mod fu_chains;
 mod logs;
@@ -56,6 +57,7 @@ pub const FAMILIES: &[&str] = &[
     "rational",
     "terms",
     "uncommon_trig",
+    "components",
 ];
 
 /// Every built-in method, in the order they run (the order of a selection
@@ -126,6 +128,14 @@ pub static METHODS: &[Method] = &[
         applies: None,
     },
     Method {
+        name: "components",
+        family: "components",
+        description: "Contract the principal square root of a complex conjugate product to its magnitude.",
+        run: components::simplify,
+        heads: &[B::Power],
+        applies: None,
+    },
+    Method {
         name: "terms",
         family: "terms",
         description: "Collect terms with a common factor: a·x + b·x to (a + b)·x.",
@@ -134,6 +144,63 @@ pub static METHODS: &[Method] = &[
         applies: None,
     },
 ];
+
+/// Compile the head filters once. Iterating just the selected, applicable
+/// bits keeps adding methods on unrelated heads off the hot pass path.
+const fn head_mask(head: Option<B>) -> u64 {
+    assert!(METHODS.len() <= u64::BITS as usize);
+    let mut mask = 0;
+    let mut index = 0;
+    while index < METHODS.len() {
+        let heads = METHODS[index].heads;
+        if heads.is_empty() {
+            mask |= 1 << index;
+        } else if let Some(head) = head {
+            let mut j = 0;
+            while j < heads.len() {
+                assert!(
+                    matches!(
+                        heads[j],
+                        B::Add | B::Multiply | B::Power | B::Exp | B::Piecewise
+                    ),
+                    "add the new fixed head to applicable()"
+                );
+                if heads[j] as u32 == head as u32 {
+                    mask |= 1 << index;
+                }
+                j += 1;
+            }
+        }
+        index += 1;
+    }
+    mask
+}
+
+pub(crate) fn applicable(head: FunctionId, selected: u64) -> impl Iterator<Item = usize> {
+    const ADD: u64 = head_mask(Some(B::Add));
+    const MULTIPLY: u64 = head_mask(Some(B::Multiply));
+    const POWER: u64 = head_mask(Some(B::Power));
+    const EXP: u64 = head_mask(Some(B::Exp));
+    const PIECEWISE: u64 = head_mask(Some(B::Piecewise));
+    const ALL_HEADS: u64 = head_mask(None);
+    let static_mask = match head {
+        head if head == B::Add.id() => ADD,
+        head if head == B::Multiply.id() => MULTIPLY,
+        head if head == B::Power.id() => POWER,
+        head if head == B::Exp.id() => EXP,
+        head if head == B::Piecewise.id() => PIECEWISE,
+        _ => ALL_HEADS,
+    };
+    let mut mask = selected & static_mask;
+    std::iter::from_fn(move || {
+        if mask == 0 {
+            return None;
+        }
+        let index = mask.trailing_zeros() as usize;
+        mask &= mask - 1;
+        Some(index)
+    })
+}
 
 /// What methods read: the context, the measure (to compare candidates),
 /// and functions that are not kernel built-ins.
