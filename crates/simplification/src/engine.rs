@@ -7,8 +7,8 @@
 use std::time::Duration;
 
 use verin_kernel::{
-    BuiltinFunction, Ctx, Error, ErrorKind, EvidenceLevel, Expr, FactBits, IdMap, NodeView,
-    ReportStep, Value,
+    BuiltinFunction, Ctx, Error, ErrorKind, EvidenceLevel, Expr, FactBits, IdMap, IncompleteLimit,
+    NodeView, ReportStep, Value,
 };
 
 use crate::methods::{METHODS, Tools};
@@ -33,18 +33,10 @@ pub(crate) fn simplify_impl(
 ) -> Result<(Expr, Report), Error> {
     let started = ctx.run().clock().elapsed();
     ctx.check()?;
-    if options.time_budget == Some(Duration::ZERO)
-        || options
-            .memory_budget
-            .is_some_and(|limit| ctx.run().engine_memory().current() > limit)
-    {
-        return Ok((
-            e,
-            Report {
-                budget_exhausted: true,
-                ..Report::default()
-            },
-        ));
+    if let Some(limit) = local_limit(ctx, options.time_budget, options.memory_budget) {
+        let mut report = Report::default();
+        report.stop(limit);
+        return Ok((e, report));
     }
     let e = verin_conditions::refine_guarded(ctx, ctx.force(e)?)?;
     let (value, guards) = match ctx.view(e)? {
@@ -129,6 +121,20 @@ pub(crate) fn simplify_impl(
     Ok((result, engine.report))
 }
 
+fn local_limit(
+    ctx: &Ctx<'_>,
+    remaining: Option<Duration>,
+    memory: Option<u64>,
+) -> Option<IncompleteLimit> {
+    if remaining == Some(Duration::ZERO) {
+        Some(IncompleteLimit::Time)
+    } else if memory.is_some_and(|limit| ctx.run().engine_memory().current() > limit) {
+        Some(IncompleteLimit::Memory)
+    } else {
+        None
+    }
+}
+
 mod custom;
 mod search;
 mod stop;
@@ -189,13 +195,11 @@ impl Engine<'_, '_, '_> {
 
     /// Whether the explicitly requested operation budget still permits work.
     fn room(&mut self) -> bool {
-        if self.report.budget_exhausted
-            || self.remaining() == Some(Duration::ZERO)
-            || self
-                .memory_budget
-                .is_some_and(|limit| self.tools.ctx.run().engine_memory().current() > limit)
-        {
-            self.report.budget_exhausted = true;
+        if self.report.budget_exhausted {
+            return false;
+        }
+        if let Some(limit) = local_limit(self.tools.ctx, self.remaining(), self.memory_budget) {
+            self.report.stop(limit);
             return false;
         }
         true
@@ -230,7 +234,7 @@ impl Engine<'_, '_, '_> {
             {
                 self.tools.ctx.check()?;
                 if self.remaining() == Some(Duration::ZERO) {
-                    self.report.budget_exhausted = true;
+                    self.report.stop(IncompleteLimit::Time);
                     Ok(None)
                 } else {
                     Err(error)
@@ -243,7 +247,6 @@ impl Engine<'_, '_, '_> {
     fn visit(&mut self, e: Expr, root: bool) -> Result<Expr, Error> {
         if !self.room() {
             self.tools.ctx.check()?;
-            self.report.budget_exhausted = true;
             return Ok(e);
         }
         if let Some(&done) = self.memo.get(&(e, root)) {

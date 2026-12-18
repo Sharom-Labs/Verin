@@ -163,7 +163,7 @@ fn list_results_and_mapping_arguments_are_values() {
 }
 
 #[test]
-fn simplify_time_and_memory_budgets_return_the_original_expression() {
+fn simplify_time_and_memory_budgets_return_an_incomplete_best_form() {
     let session = Session::new();
     let input = session.parse("sin(x)^2 + cos(x)^2");
     let zero = verin_value_new_integer(0);
@@ -196,7 +196,17 @@ fn simplify_time_and_memory_budgets_return_the_original_expression() {
                 verin_simplify(session.ctx, input, &options, &mut result),
                 OK
             );
-            assert_eq!(result, input);
+            let (mut complete, mut resumed) = (true, 0);
+            assert_eq!(
+                verin_is_complete(session.ctx, result, std::ptr::null(), &mut complete),
+                OK
+            );
+            assert!(!complete);
+            assert_eq!(
+                verin_simplify(session.ctx, result, std::ptr::null(), &mut resumed),
+                OK
+            );
+            assert_eq!(resumed, session.integer(1));
             for value in [name, pair, budget] {
                 verin_value_free(value);
             }

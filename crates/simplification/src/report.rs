@@ -2,7 +2,8 @@
 //! `rewrite_chain` certificate recorded while recording is on.
 
 use verin_kernel::{
-    BuiltinFunction, Certificate, Ctx, Error, Expr, Integer, NodeView, RuleTheorem, Step, Value,
+    BuiltinFunction, Certificate, Ctx, Error, Expr, IncompleteLimit, Integer, NodeView,
+    RuleTheorem, Step, Value,
 };
 
 /// One accepted rewrite: `method` turned the part `subject` into `output`
@@ -31,7 +32,15 @@ pub struct Report {
     /// Whether the budget ran out (the result is then the smallest form
     /// found so far).
     pub budget_exhausted: bool,
+    pub(crate) limit: Option<IncompleteLimit>,
     pub elapsed: std::time::Duration,
+}
+
+impl Report {
+    pub(crate) fn stop(&mut self, limit: IncompleteLimit) {
+        self.limit = Some(limit);
+        self.budget_exhausted = true;
+    }
 }
 
 pub(crate) fn assumption(methods: &str) -> verin_kernel::ReportEvidence {

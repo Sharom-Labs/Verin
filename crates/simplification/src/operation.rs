@@ -28,6 +28,10 @@ pub(crate) fn simplify_operation(ctx: &Ctx<'_>, arguments: &[Value]) -> Result<V
         };
         crate::report::record(ctx, inputs, *expression, result, &report.steps)?;
     }
+    let result = match report.limit {
+        Some(limit) => ctx.incomplete_best("simplify", result, limit)?,
+        None => result,
+    };
     Ok(Value::Expr(result))
 }
 

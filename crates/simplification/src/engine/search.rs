@@ -74,7 +74,6 @@ impl Graph {
             ids.push(id);
         }
         if !engine.room() {
-            engine.report.budget_exhausted = true;
             return Ok(None);
         }
         let id = self.nodes.len();

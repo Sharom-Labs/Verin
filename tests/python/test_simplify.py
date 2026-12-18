@@ -13,7 +13,9 @@ def test_exhausted_budget_returns_the_best_form_so_far(budget, strategy):
     expression = Expression.parse("sin(x)^2 + cos(x)^2")
     report = expression.simplify.report(budget=budget, strategy=strategy)
     assert report.result == expression and report.budget_exhausted
-    assert expression.simplify() == Integer(1)
+    best = expression.simplify(budget=budget, strategy=strategy)
+    assert not best.is_complete()
+    assert best.simplify() == expression.simplify() == Integer(1)
 
 
 @pytest.mark.parametrize("budget, error", [(300, TypeError), ({"work": 300}, InvalidArgument)])
