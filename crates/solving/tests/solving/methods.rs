@@ -49,3 +49,13 @@ fn an_unknown_method_name_raises() {
         Ok(())
     });
 }
+
+#[test]
+fn resultant_discards_roots_at_infinity() {
+    // The two leading coefficients vanish at y=0. Neither equation can
+    // then hold, despite the resultant being zero.
+    assert_eq!(
+        with_method("x*y = 1 ∧ x*y = 2", "x, y", "resultant"),
+        "FiniteSet()"
+    );
+}

@@ -49,3 +49,14 @@ fn elimination_by_substitution_finds_the_same_solutions() {
         "FiniteSet((-1, 1), (1, 1), (-ⅈ, -1), (ⅈ, -1))"
     );
 }
+
+#[test]
+#[ignore = "slow: two independent exact eliminations with irrational lifts"]
+fn resultant_lifts_irrational_coordinates_without_a_pole() {
+    let input = "x^2 + y^2 = 4 ∧ x*y = 1";
+    with_ctx(|ctx| {
+        let expected = solve_with(ctx, input, "x, y", "groebner")?;
+        assert_eq!(solve_with(ctx, input, "x, y", "resultant")?, expected);
+        Ok(())
+    });
+}

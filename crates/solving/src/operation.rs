@@ -408,6 +408,21 @@ impl Solver<'_, '_> {
         if linear && (self.allows(Method::Gauss) || self.allows(Method::Lu)) {
             return linear::solve(self, forms, polynomials, unknowns, depth);
         }
+        if self.method == Method::Resultant {
+            if parameters.is_empty()
+                && domain::all_standard(ctx, unknowns)?
+                && unknowns.len() == 2
+                && polynomials
+                    .iter()
+                    .map(|p| p.is_rational(ctx))
+                    .collect::<Result<Vec<_>, _>>()?
+                    .into_iter()
+                    .all(|b| b)
+            {
+                return crate::resultant::solve(self, forms, unknowns, depth);
+            }
+            return self.unsolved(forms, unknowns);
+        }
         if let Some(cases) = crate::blocks::solve(self, forms, unknowns, depth)? {
             return Ok(cases);
         }

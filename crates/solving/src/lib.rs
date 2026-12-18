@@ -32,6 +32,7 @@ mod products;
 mod rational;
 mod reading;
 mod request;
+mod resultant;
 mod univariate;
 mod value;
 mod when;

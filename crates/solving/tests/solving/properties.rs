@@ -1,7 +1,7 @@
 //! Properties: for random linear systems and polynomials, every solution
 //! substitutes back (the checker raises `ClaimRefuted` otherwise), and a
 //! complex polynomial has no missing roots in the counted fragment.
-use crate::engine::EvidenceLevel;
+use crate::engine::{EvidenceLevel, SolvingOperations};
 use crate::support::*;
 
 struct Generator(u64);
@@ -120,5 +120,20 @@ fn lu_and_gauss_describe_the_same_solution_space() {
                 Ok(())
             });
         }
+    }
+}
+
+#[test]
+#[ignore = "slow: project and lift several systems"]
+fn resultant_preserves_exact_fibres() {
+    for k in 1..6 {
+        let input = format!("x^2 + y^2 = {} ∧ x + y = 0", 2 * k * k);
+        with_ctx(|ctx| {
+            let r = solve_with(ctx, &input, "x, y", "resultant")?;
+            let expected = solve_with(ctx, &input, "x, y", "groebner")?;
+            assert_eq!(r, expected, "{input}");
+            assert_eq!(ctx.solution_values(r, Default::default())?.len(), 2);
+            Ok(())
+        });
     }
 }

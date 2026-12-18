@@ -100,3 +100,14 @@ def test_identity_is_not_a_parameter_specialization():
     assert not (x**2-2).solve(x,modulus=7).is_complete
     with pytest.raises(InvalidArgument, match="function"):
         x.solve(x,given={x:1})
+
+
+def test_positive_dimensional_basis_keeps_the_free_coordinate():
+    z = Symbol("graph_z")
+    system = (x**2).equal_to(y) & (y**2).equal_to(z)
+    sol = system.solve(x,y,z,method="groebner")
+    assert sol.is_complete and not sol.is_finite
+    assert sol.free_unknowns == (x,)
+    for n in (-3,0,2):
+        vals = {v: e.substitute({x:n}) for v,e in sol.general_solution.items()}
+        assert vals[y] == Integer(n*n) and vals[z] == vals[y]**2
