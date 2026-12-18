@@ -358,47 +358,6 @@ def core.algebra.short_pseudo
       quotient
   else ok false
 
-/-- [cedar_checking::core::claim::checked]:
-    Source: 'crates/checking/src/core/claim.rs', lines 17:0-23:1 -/
-def core.claim.checked
-  {T : Type _}
-  (x : core.result.Result T cedar_polynomials.error.PolynomialError) :
-  Result (core.result.Result T cedar_arithmetic.error.ArithmeticError)
-  := do
-  match x with
-  | core.result.Result.Ok v => ok (core.result.Result.Ok v)
-  | core.result.Result.Err pe =>
-    match pe with
-    | cedar_polynomials.error.PolynomialError.DivisionByZero =>
-      ok (core.result.Result.Err
-        cedar_arithmetic.error.ArithmeticError.NotDetermined)
-    | cedar_polynomials.error.PolynomialError.NotDivisible =>
-      ok (core.result.Result.Err
-        cedar_arithmetic.error.ArithmeticError.NotDetermined)
-    | cedar_polynomials.error.PolynomialError.NotInvertible =>
-      ok (core.result.Result.Err
-        cedar_arithmetic.error.ArithmeticError.NotDetermined)
-    | cedar_polynomials.error.PolynomialError.DifferentModuli =>
-      ok (core.result.Result.Err
-        cedar_arithmetic.error.ArithmeticError.NotDetermined)
-    | cedar_polynomials.error.PolynomialError.DifferentRings =>
-      ok (core.result.Result.Err
-        cedar_arithmetic.error.ArithmeticError.NotDetermined)
-    | cedar_polynomials.error.PolynomialError.ExponentOverflow =>
-      ok (core.result.Result.Err
-        cedar_arithmetic.error.ArithmeticError.NotDetermined)
-    | cedar_polynomials.error.PolynomialError.Undecided =>
-      ok (core.result.Result.Err
-        cedar_arithmetic.error.ArithmeticError.NotDetermined)
-    | cedar_polynomials.error.PolynomialError.Interrupted i =>
-      ok (core.result.Result.Err
-        (cedar_arithmetic.error.ArithmeticError.Interrupted i))
-
-/-- [cedar_checking::core::claim::Ring]
-    Source: 'crates/checking/src/core/claim.rs', lines 25:0-25:41 -/
-@[reducible]
-def core.claim.Ring := Std.Usize
-
 /-- [cedar_checking::core::identity::GaussianPolynomial]
     Source: 'crates/checking/src/core/identity.rs', lines 12:0-15:1
     Visibility: public -/
@@ -406,6 +365,115 @@ structure core.identity.GaussianPolynomial where
   real : cedar_polynomials.multivariate.rational.MultivariateRationalPolynomial
   imaginary :
     cedar_polynomials.multivariate.rational.MultivariateRationalPolynomial
+
+/-- [cedar_checking::core::bareiss::Square]
+    Source: 'crates/checking/src/core/bareiss.rs', lines 11:0-14:1 -/
+structure core.bareiss.Square where
+  size : Std.Usize
+  entries : alloc.vec.Vec core.identity.GaussianPolynomial
+
+/-- [cedar_checking::core::bareiss::{cedar_checking::core::bareiss::Square}::at]:
+    Source: 'crates/checking/src/core/bareiss.rs', lines 17:4-19:5 -/
+def core.bareiss.Square.at
+  (self : core.bareiss.Square) (i : Std.Usize) (j : Std.Usize) :
+  Result core.identity.GaussianPolynomial
+  := do
+  let i1 ← i * self.size
+  let i2 ← i1 + j
+  alloc.vec.Vec.index (core.slice.index.SliceIndexUsizeSlice
+    core.identity.GaussianPolynomial) self.entries i2
+
+/-- [cedar_checking::core::bareiss::Signed]
+    Source: 'crates/checking/src/core/bareiss.rs', lines 22:0-25:1 -/
+structure core.bareiss.Signed where
+  magnitude : core.identity.GaussianPolynomial
+  negative : Bool
+
+/-- [cedar_checking::core::identity::{cedar_checking::core::identity::GaussianPolynomial}::is_zero]:
+    Source: 'crates/checking/src/core/identity.rs', lines 43:4-45:5
+    Visibility: public -/
+def core.identity.GaussianPolynomial.is_zero
+  (self : core.identity.GaussianPolynomial) : Result Bool := do
+  let b ←
+    cedar_polynomials.multivariate.rational.MultivariateRationalPolynomial.is_zero
+      self.real
+  if b
+  then
+    cedar_polynomials.multivariate.rational.MultivariateRationalPolynomial.is_zero
+      self.imaginary
+  else ok false
+
+/-- [cedar_checking::core::bareiss::pivot]: loop body 0:
+    Source: 'crates/checking/src/core/bareiss.rs', lines 30:4-37:1 -/
+@[rust_loop_body]
+def core.bareiss.pivot_loop.body
+  (a : core.bareiss.Square) (i : Std.Usize) :
+  Result (ControlFlow Std.Usize Std.Usize)
+  := do
+  if i < a.size
+  then
+    let gp ← core.bareiss.Square.at a i 0#usize
+    let b ← core.identity.GaussianPolynomial.is_zero gp
+    if b
+    then let i1 ← i + 1#usize
+         ok (cont i1)
+    else ok (done i)
+  else ok (done i)
+
+/-- [cedar_checking::core::bareiss::pivot]: loop 0:
+    Source: 'crates/checking/src/core/bareiss.rs', lines 30:4-37:1 -/
+@[rust_loop]
+def core.bareiss.pivot_loop
+  (a : core.bareiss.Square) (i : Std.Usize) : Result Std.Usize := do
+  loop
+    (fun i1 => core.bareiss.pivot_loop.body a i1)
+    i
+
+/-- [cedar_checking::core::bareiss::pivot]:
+    Source: 'crates/checking/src/core/bareiss.rs', lines 28:0-37:1 -/
+@[reducible]
+def core.bareiss.pivot (a : core.bareiss.Square) : Result Std.Usize := do
+  core.bareiss.pivot_loop a 0#usize
+
+/-- [cedar_checking::core::identity::{cedar_checking::core::identity::GaussianPolynomial}::over_real]:
+    Source: 'crates/checking/src/core/identity.rs', lines 87:4-95:5 -/
+def core.identity.GaussianPolynomial.over_real
+  (self : core.identity.GaussianPolynomial)
+  (divisor :
+  cedar_polynomials.multivariate.rational.MultivariateRationalPolynomial)
+  (run : cedar_arithmetic.cedar_execution.run.Run) :
+  Result (core.result.Result core.identity.GaussianPolynomial
+    cedar_polynomials.error.PolynomialError)
+  := do
+  let b ←
+    cedar_polynomials.multivariate.rational.MultivariateRationalPolynomial.is_zero
+      divisor
+  if b
+  then
+    ok (core.result.Result.Err
+      cedar_polynomials.error.PolynomialError.DivisionByZero)
+  else
+    let r ←
+      cedar_polynomials.multivariate.rational.core.MultivariateRationalPolynomial.divide_exact
+        self.real divisor run
+    let cf ← core.result.Result.Insts.CoreOpsTry.branch r
+    match cf with
+    | core.ops.control_flow.ControlFlow.Continue val =>
+      let r1 ←
+        cedar_polynomials.multivariate.rational.core.MultivariateRationalPolynomial.divide_exact
+          self.imaginary divisor run
+      let cf1 ← core.result.Result.Insts.CoreOpsTry.branch r1
+      match cf1 with
+      | core.ops.control_flow.ControlFlow.Continue val1 =>
+        ok (core.result.Result.Ok { real := val, imaginary := val1 })
+      | core.ops.control_flow.ControlFlow.Break residual =>
+        core.result.Result.Insts.CoreOpsTry_traitFromResidualResult.from_residual
+          core.identity.GaussianPolynomial (core.convert.FromSame
+          cedar_polynomials.error.PolynomialError) residual
+    | core.ops.control_flow.ControlFlow.Break residual =>
+      core.result.Result.Insts.CoreOpsTry_traitFromResidualResult.from_residual
+        core.identity.GaussianPolynomial (core.convert.FromSame
+        cedar_polynomials.error.PolynomialError) residual
 
 /-- [cedar_checking::core::identity::budget]:
     Source: 'crates/checking/src/core/identity.rs', lines 24:0-31:1 -/
@@ -475,6 +543,102 @@ def core.identity.times
     core.result.Result.Insts.CoreOpsTry_traitFromResidualResult.from_residual
       cedar_polynomials.multivariate.rational.MultivariateRationalPolynomial
       (core.convert.FromSame cedar_polynomials.error.PolynomialError) residual
+
+/-- [cedar_checking::core::identity::{cedar_checking::core::identity::GaussianPolynomial}::divide_exact]:
+    Source: 'crates/checking/src/core/identity.rs', lines 99:4-115:5
+    Visibility: public -/
+def core.identity.GaussianPolynomial.divide_exact
+  (self : core.identity.GaussianPolynomial)
+  (b : core.identity.GaussianPolynomial) (run : cedar_arithmetic.cedar_execution.run.Run) :
+  Result (core.result.Result core.identity.GaussianPolynomial
+    cedar_polynomials.error.PolynomialError)
+  := do
+  let b1 ←
+    cedar_polynomials.multivariate.rational.MultivariateRationalPolynomial.is_zero
+      b.imaginary
+  if b1
+  then core.identity.GaussianPolynomial.over_real self b.real run
+  else
+    let r ← core.identity.times b.real b.real run
+    let cf ← core.result.Result.Insts.CoreOpsTry.branch r
+    match cf with
+    | core.ops.control_flow.ControlFlow.Continue val =>
+      let r1 ← core.identity.times b.imaginary b.imaginary run
+      let cf1 ← core.result.Result.Insts.CoreOpsTry.branch r1
+      match cf1 with
+      | core.ops.control_flow.ControlFlow.Continue val1 =>
+        let r2 ←
+          cedar_polynomials.multivariate.rational.core.MultivariateRationalPolynomial.add
+            val val1 run
+        let cf2 ← core.result.Result.Insts.CoreOpsTry.branch r2
+        match cf2 with
+        | core.ops.control_flow.ControlFlow.Continue val2 =>
+          let r3 ← core.identity.times self.real b.real run
+          let cf3 ← core.result.Result.Insts.CoreOpsTry.branch r3
+          match cf3 with
+          | core.ops.control_flow.ControlFlow.Continue val3 =>
+            let r4 ← core.identity.times self.imaginary b.imaginary run
+            let cf4 ← core.result.Result.Insts.CoreOpsTry.branch r4
+            match cf4 with
+            | core.ops.control_flow.ControlFlow.Continue val4 =>
+              let r5 ← core.identity.times self.imaginary b.real run
+              let cf5 ← core.result.Result.Insts.CoreOpsTry.branch r5
+              match cf5 with
+              | core.ops.control_flow.ControlFlow.Continue val5 =>
+                let r6 ← core.identity.times self.real b.imaginary run
+                let cf6 ← core.result.Result.Insts.CoreOpsTry.branch r6
+                match cf6 with
+                | core.ops.control_flow.ControlFlow.Continue val6 =>
+                  let r7 ←
+                    cedar_polynomials.multivariate.rational.core.MultivariateRationalPolynomial.add
+                      val3 val4 run
+                  let cf7 ← core.result.Result.Insts.CoreOpsTry.branch r7
+                  match cf7 with
+                  | core.ops.control_flow.ControlFlow.Continue val7 =>
+                    let r8 ←
+                      cedar_polynomials.multivariate.rational.core.MultivariateRationalPolynomial.subtract
+                        val5 val6 run
+                    let cf8 ← core.result.Result.Insts.CoreOpsTry.branch r8
+                    match cf8 with
+                    | core.ops.control_flow.ControlFlow.Continue val8 =>
+                      core.identity.GaussianPolynomial.over_real
+                        { real := val7, imaginary := val8 } val2 run
+                    | core.ops.control_flow.ControlFlow.Break residual =>
+                      core.result.Result.Insts.CoreOpsTry_traitFromResidualResult.from_residual
+                        core.identity.GaussianPolynomial (core.convert.FromSame
+                        cedar_polynomials.error.PolynomialError) residual
+                  | core.ops.control_flow.ControlFlow.Break residual =>
+                    core.result.Result.Insts.CoreOpsTry_traitFromResidualResult.from_residual
+                      core.identity.GaussianPolynomial (core.convert.FromSame
+                      cedar_polynomials.error.PolynomialError) residual
+                | core.ops.control_flow.ControlFlow.Break residual =>
+                  core.result.Result.Insts.CoreOpsTry_traitFromResidualResult.from_residual
+                    core.identity.GaussianPolynomial (core.convert.FromSame
+                    cedar_polynomials.error.PolynomialError) residual
+              | core.ops.control_flow.ControlFlow.Break residual =>
+                core.result.Result.Insts.CoreOpsTry_traitFromResidualResult.from_residual
+                  core.identity.GaussianPolynomial (core.convert.FromSame
+                  cedar_polynomials.error.PolynomialError) residual
+            | core.ops.control_flow.ControlFlow.Break residual =>
+              core.result.Result.Insts.CoreOpsTry_traitFromResidualResult.from_residual
+                core.identity.GaussianPolynomial (core.convert.FromSame
+                cedar_polynomials.error.PolynomialError) residual
+          | core.ops.control_flow.ControlFlow.Break residual =>
+            core.result.Result.Insts.CoreOpsTry_traitFromResidualResult.from_residual
+              core.identity.GaussianPolynomial (core.convert.FromSame
+              cedar_polynomials.error.PolynomialError) residual
+        | core.ops.control_flow.ControlFlow.Break residual =>
+          core.result.Result.Insts.CoreOpsTry_traitFromResidualResult.from_residual
+            core.identity.GaussianPolynomial (core.convert.FromSame
+            cedar_polynomials.error.PolynomialError) residual
+      | core.ops.control_flow.ControlFlow.Break residual =>
+        core.result.Result.Insts.CoreOpsTry_traitFromResidualResult.from_residual
+          core.identity.GaussianPolynomial (core.convert.FromSame
+          cedar_polynomials.error.PolynomialError) residual
+    | core.ops.control_flow.ControlFlow.Break residual =>
+      core.result.Result.Insts.CoreOpsTry_traitFromResidualResult.from_residual
+        core.identity.GaussianPolynomial (core.convert.FromSame
+        cedar_polynomials.error.PolynomialError) residual
 
 /-- [cedar_checking::core::identity::{cedar_checking::core::identity::GaussianPolynomial}::multiply]:
     Source: 'crates/checking/src/core/identity.rs', lines 69:4-84:5
@@ -601,6 +765,148 @@ def core.identity.GaussianPolynomial.multiply
       core.identity.GaussianPolynomial (core.convert.FromSame
       cedar_polynomials.error.PolynomialError) residual
 
+/-- [cedar_checking::core::identity::{cedar_checking::core::identity::GaussianPolynomial}::subtract]:
+    Source: 'crates/checking/src/core/identity.rs', lines 54:4-59:5
+    Visibility: public -/
+def core.identity.GaussianPolynomial.subtract
+  (self : core.identity.GaussianPolynomial)
+  (b : core.identity.GaussianPolynomial) (run : cedar_arithmetic.cedar_execution.run.Run) :
+  Result (core.result.Result core.identity.GaussianPolynomial
+    cedar_polynomials.error.PolynomialError)
+  := do
+  let r ←
+    cedar_polynomials.multivariate.rational.core.MultivariateRationalPolynomial.subtract
+      self.real b.real run
+  let cf ← core.result.Result.Insts.CoreOpsTry.branch r
+  match cf with
+  | core.ops.control_flow.ControlFlow.Continue val =>
+    let r1 ←
+      cedar_polynomials.multivariate.rational.core.MultivariateRationalPolynomial.subtract
+        self.imaginary b.imaginary run
+    let cf1 ← core.result.Result.Insts.CoreOpsTry.branch r1
+    match cf1 with
+    | core.ops.control_flow.ControlFlow.Continue val1 =>
+      ok (core.result.Result.Ok { real := val, imaginary := val1 })
+    | core.ops.control_flow.ControlFlow.Break residual =>
+      core.result.Result.Insts.CoreOpsTry_traitFromResidualResult.from_residual
+        core.identity.GaussianPolynomial (core.convert.FromSame
+        cedar_polynomials.error.PolynomialError) residual
+  | core.ops.control_flow.ControlFlow.Break residual =>
+    core.result.Result.Insts.CoreOpsTry_traitFromResidualResult.from_residual
+      core.identity.GaussianPolynomial (core.convert.FromSame
+      cedar_polynomials.error.PolynomialError) residual
+
+/-- [cedar_checking::core::bareiss::entry]:
+    Source: 'crates/checking/src/core/bareiss.rs', lines 39:0-57:1 -/
+def core.bareiss.entry
+  (a : core.bareiss.Square) (row : Std.Usize) (i : Std.Usize) (j : Std.Usize)
+  (previous : Option core.identity.GaussianPolynomial)
+  (run : cedar_arithmetic.cedar_execution.run.Run) :
+  Result (core.result.Result core.identity.GaussianPolynomial
+    cedar_polynomials.error.PolynomialError)
+  := do
+  let source ← if i = row
+                 then ok 0#usize
+                 else ok i
+  let gp ← core.bareiss.Square.at a row 0#usize
+  let gp1 ← core.bareiss.Square.at a source j
+  let r ← core.identity.GaussianPolynomial.multiply gp gp1 run
+  let cf ← core.result.Result.Insts.CoreOpsTry.branch r
+  match cf with
+  | core.ops.control_flow.ControlFlow.Continue val =>
+    let gp2 ← core.bareiss.Square.at a source 0#usize
+    let gp3 ← core.bareiss.Square.at a row j
+    let r1 ← core.identity.GaussianPolynomial.multiply gp2 gp3 run
+    let cf1 ← core.result.Result.Insts.CoreOpsTry.branch r1
+    match cf1 with
+    | core.ops.control_flow.ControlFlow.Continue val1 =>
+      let r2 ← core.identity.GaussianPolynomial.subtract val val1 run
+      let cf2 ← core.result.Result.Insts.CoreOpsTry.branch r2
+      match cf2 with
+      | core.ops.control_flow.ControlFlow.Continue val2 =>
+        match previous with
+        | none => ok (core.result.Result.Ok val2)
+        | some previous1 =>
+          core.identity.GaussianPolynomial.divide_exact val2 previous1 run
+      | core.ops.control_flow.ControlFlow.Break residual =>
+        core.result.Result.Insts.CoreOpsTry_traitFromResidualResult.from_residual
+          core.identity.GaussianPolynomial (core.convert.FromSame
+          cedar_polynomials.error.PolynomialError) residual
+    | core.ops.control_flow.ControlFlow.Break residual =>
+      core.result.Result.Insts.CoreOpsTry_traitFromResidualResult.from_residual
+        core.identity.GaussianPolynomial (core.convert.FromSame
+        cedar_polynomials.error.PolynomialError) residual
+  | core.ops.control_flow.ControlFlow.Break residual =>
+    core.result.Result.Insts.CoreOpsTry_traitFromResidualResult.from_residual
+      core.identity.GaussianPolynomial (core.convert.FromSame
+      cedar_polynomials.error.PolynomialError) residual
+
+/-- [cedar_checking::core::bareiss::trailing]: loop body 0:
+    Source: 'crates/checking/src/core/bareiss.rs', lines 64:4-69:1 -/
+@[rust_loop_body]
+def core.bareiss.trailing_loop.body
+  (i : Std.Usize) (v : alloc.vec.Vec core.identity.GaussianPolynomial)
+  (row : Std.Usize) (previous : Option core.identity.GaussianPolynomial)
+  (run : cedar_arithmetic.cedar_execution.run.Run) (size : Std.Usize) (count : Std.Usize)
+  (entries : alloc.vec.Vec core.identity.GaussianPolynomial) (k : Std.Usize) :
+  Result (ControlFlow ((alloc.vec.Vec core.identity.GaussianPolynomial) ×
+    Std.Usize) (core.result.Result core.bareiss.Square
+    cedar_polynomials.error.PolynomialError))
+  := do
+  if k < count
+  then
+    let i1 ← k / size
+    let i2 ← i1 + 1#usize
+    let i3 ← k % size
+    let i4 ← i3 + 1#usize
+    let r ←
+      core.bareiss.entry { size := i, entries := v } row i2 i4 previous run
+    let cf ← core.result.Result.Insts.CoreOpsTry.branch r
+    match cf with
+    | core.ops.control_flow.ControlFlow.Continue val =>
+      let entries1 ← alloc.vec.Vec.push entries val
+      let k1 ← k + 1#usize
+      ok (cont (entries1, k1))
+    | core.ops.control_flow.ControlFlow.Break residual =>
+      let r1 ←
+        core.result.Result.Insts.CoreOpsTry_traitFromResidualResult.from_residual
+          core.bareiss.Square (core.convert.FromSame
+          cedar_polynomials.error.PolynomialError) residual
+      ok (done r1)
+  else ok (done (core.result.Result.Ok { size, entries }))
+
+/-- [cedar_checking::core::bareiss::trailing]: loop 0:
+    Source: 'crates/checking/src/core/bareiss.rs', lines 64:4-69:1 -/
+@[rust_loop]
+def core.bareiss.trailing_loop
+  (i : Std.Usize) (v : alloc.vec.Vec core.identity.GaussianPolynomial)
+  (row : Std.Usize) (previous : Option core.identity.GaussianPolynomial)
+  (run : cedar_arithmetic.cedar_execution.run.Run) (size : Std.Usize) (count : Std.Usize)
+  (entries : alloc.vec.Vec core.identity.GaussianPolynomial) (k : Std.Usize) :
+  Result (core.result.Result core.bareiss.Square
+    cedar_polynomials.error.PolynomialError)
+  := do
+  loop
+    (fun (entries1, k1) => core.bareiss.trailing_loop.body i v row previous run
+      size count entries1 k1)
+    (entries, k)
+
+/-- [cedar_checking::core::bareiss::trailing]:
+    Source: 'crates/checking/src/core/bareiss.rs', lines 59:0-69:1 -/
+def core.bareiss.trailing
+  (a : core.bareiss.Square) (row : Std.Usize)
+  (previous : Option core.identity.GaussianPolynomial)
+  (run : cedar_arithmetic.cedar_execution.run.Run) :
+  Result (core.result.Result core.bareiss.Square
+    cedar_polynomials.error.PolynomialError)
+  := do
+  let size ← a.size - 1#usize
+  let count ← size * size
+  let entries :=
+    alloc.vec.Vec.with_capacity core.identity.GaussianPolynomial count
+  core.bareiss.trailing_loop a.size a.entries row previous run size count
+    entries 0#usize
+
 /-- [cedar_checking::core::identity::{impl core::clone::Clone for cedar_checking::core::identity::GaussianPolynomial}::clone]:
     Source: 'crates/checking/src/core/identity.rs', lines 11:9-11:14
     Visibility: public -/
@@ -615,6 +921,388 @@ def core.identity.GaussianPolynomial.Insts.CoreCloneClone.clone
     cedar_polynomials.multivariate.rational.MultivariateRationalPolynomial.Insts.CoreCloneClone.clone
       self.imaginary
   ok { real := mrp, imaginary := mrp1 }
+
+/-- [cedar_checking::core::bareiss::eliminate]:
+    Source: 'crates/checking/src/core/bareiss.rs', lines 71:0-95:1 -/
+def core.bareiss.eliminate
+  (a : core.bareiss.Square)
+  (previous : Option core.identity.GaussianPolynomial)
+  (run : cedar_arithmetic.cedar_execution.run.Run) :
+  Result (core.result.Result core.bareiss.Signed
+    cedar_polynomials.error.PolynomialError)
+  := do
+  if a.size = 1#usize
+  then
+    let gp ← core.bareiss.Square.at a 0#usize 0#usize
+    let gp1 ← core.identity.GaussianPolynomial.Insts.CoreCloneClone.clone gp
+    ok (core.result.Result.Ok { magnitude := gp1, negative := false })
+  else
+    let row ← core.bareiss.pivot a
+    if row = a.size
+    then
+      let gp ← core.bareiss.Square.at a 0#usize 0#usize
+      let gp1 ←
+        core.identity.GaussianPolynomial.Insts.CoreCloneClone.clone gp
+      ok (core.result.Result.Ok { magnitude := gp1, negative := false })
+    else
+      let r ← core.bareiss.trailing a row previous run
+      let cf ← core.result.Result.Insts.CoreOpsTry.branch r
+      match cf with
+      | core.ops.control_flow.ControlFlow.Continue val =>
+        let gp ← core.bareiss.Square.at a row 0#usize
+        let r1 ← core.bareiss.eliminate val (some gp) run
+        let cf1 ← core.result.Result.Insts.CoreOpsTry.branch r1
+        match cf1 with
+        | core.ops.control_flow.ControlFlow.Continue val1 =>
+          if row = 0#usize
+          then ok (core.result.Result.Ok val1)
+          else
+            ok (core.result.Result.Ok
+              { val1 with negative := (¬ val1.negative) })
+        | core.ops.control_flow.ControlFlow.Break residual =>
+          core.result.Result.Insts.CoreOpsTry_traitFromResidualResult.from_residual
+            core.bareiss.Signed (core.convert.FromSame
+            cedar_polynomials.error.PolynomialError) residual
+      | core.ops.control_flow.ControlFlow.Break residual =>
+        core.result.Result.Insts.CoreOpsTry_traitFromResidualResult.from_residual
+          core.bareiss.Signed (core.convert.FromSame
+          cedar_polynomials.error.PolynomialError) residual
+partial_fixpoint
+
+/-- [cedar_checking::core::bareiss::determinant]:
+    Source: 'crates/checking/src/core/bareiss.rs', lines 99:0-110:1 -/
+def core.bareiss.determinant
+  (a : core.bareiss.Square) (one : core.identity.GaussianPolynomial)
+  (run : cedar_arithmetic.cedar_execution.run.Run) :
+  Result (core.result.Result (Option core.bareiss.Signed)
+    cedar_polynomials.error.PolynomialError)
+  := do
+  if a.size > 16#usize
+  then ok (core.result.Result.Ok none)
+  else
+    let i := alloc.vec.Vec.len a.entries
+    let i1 ← a.size * a.size
+    if i != i1
+    then ok (core.result.Result.Ok none)
+    else
+      if a.size = 0#usize
+      then
+        let gp ←
+          core.identity.GaussianPolynomial.Insts.CoreCloneClone.clone one
+        ok (core.result.Result.Ok (some
+          { magnitude := gp, negative := false }))
+      else
+        let r ← core.bareiss.eliminate a none run
+        let cf ← core.result.Result.Insts.CoreOpsTry.branch r
+        match cf with
+        | core.ops.control_flow.ControlFlow.Continue val =>
+          ok (core.result.Result.Ok (some val))
+        | core.ops.control_flow.ControlFlow.Break residual =>
+          core.result.Result.Insts.CoreOpsTry_traitFromResidualResult.from_residual
+            (Option core.bareiss.Signed) (core.convert.FromSame
+            cedar_polynomials.error.PolynomialError) residual
+
+/-- [cedar_checking::core::bareiss::coefficient]:
+    Source: 'crates/checking/src/core/bareiss.rs', lines 112:0-118:1 -/
+def core.bareiss.coefficient
+  (p : Slice core.identity.GaussianPolynomial) (shift : Std.Usize)
+  (col : Std.Usize) (zero : core.identity.GaussianPolynomial) :
+  Result core.identity.GaussianPolynomial
+  := do
+  if shift <= col
+  then
+    let i ← col - shift
+    let i1 := Slice.len p
+    if i < i1
+    then
+      let i2 := Slice.len p
+      let i3 ← i2 - 1#usize
+      let i4 ← i3 - i
+      Slice.index_usize p i4
+    else ok zero
+  else ok zero
+
+/-- [cedar_checking::core::bareiss::sylvester]: loop body 0:
+    Source: 'crates/checking/src/core/bareiss.rs', lines 154:4-169:5 -/
+@[rust_loop_body]
+def core.bareiss.sylvester_loop0.body
+  (f : Slice core.identity.GaussianPolynomial)
+  (g : Slice core.identity.GaussianPolynomial) (power : Std.Usize)
+  (zero : core.identity.GaussianPolynomial) (width : Std.Usize)
+  (size : Std.Usize) (first : Std.Usize)
+  (entries : alloc.vec.Vec core.identity.GaussianPolynomial) (k : Std.Usize) :
+  Result (ControlFlow ((alloc.vec.Vec core.identity.GaussianPolynomial) ×
+    Std.Usize) (alloc.vec.Vec core.identity.GaussianPolynomial))
+  := do
+  let i ← size * size
+  if k < i
+  then
+    let row ← k / size
+    let col ← k % size
+    let i1 ← col + 1#usize
+    let col1 ←
+      if i1 = size
+      then do
+           let i2 ← width - 1#usize
+           i2 - power
+      else ok col
+    let value ←
+      if row < first
+      then core.bareiss.coefficient f row col1 zero
+      else do
+           let i2 ← row - first
+           core.bareiss.coefficient g i2 col1 zero
+    let gp ←
+      core.identity.GaussianPolynomial.Insts.CoreCloneClone.clone value
+    let entries1 ← alloc.vec.Vec.push entries gp
+    let k1 ← k + 1#usize
+    ok (cont (entries1, k1))
+  else ok (done entries)
+
+/-- [cedar_checking::core::bareiss::sylvester]: loop 0:
+    Source: 'crates/checking/src/core/bareiss.rs', lines 154:4-169:5 -/
+@[rust_loop]
+def core.bareiss.sylvester_loop0
+  (f : Slice core.identity.GaussianPolynomial)
+  (g : Slice core.identity.GaussianPolynomial) (power : Std.Usize)
+  (zero : core.identity.GaussianPolynomial) (width : Std.Usize)
+  (size : Std.Usize) (first : Std.Usize)
+  (entries : alloc.vec.Vec core.identity.GaussianPolynomial) (k : Std.Usize) :
+  Result (alloc.vec.Vec core.identity.GaussianPolynomial)
+  := do
+  loop
+    (fun (entries1, k1) => core.bareiss.sylvester_loop0.body f g power zero
+      width size first entries1 k1)
+    (entries, k)
+
+/-- [cedar_checking::core::bareiss::sylvester]: loop body 1:
+    Source: 'crates/checking/src/core/bareiss.rs', lines 154:4-169:5 -/
+@[rust_loop_body]
+def core.bareiss.sylvester_loop1.body
+  (f : Slice core.identity.GaussianPolynomial)
+  (g : Slice core.identity.GaussianPolynomial) (power : Std.Usize)
+  (zero : core.identity.GaussianPolynomial) (width : Std.Usize)
+  (size : Std.Usize) (first : Std.Usize)
+  (entries : alloc.vec.Vec core.identity.GaussianPolynomial) (k : Std.Usize) :
+  Result (ControlFlow ((alloc.vec.Vec core.identity.GaussianPolynomial) ×
+    Std.Usize) (alloc.vec.Vec core.identity.GaussianPolynomial))
+  := do
+  let i ← size * size
+  if k < i
+  then
+    let row ← k / size
+    let col ← k % size
+    let i1 ← col + 1#usize
+    let col1 ←
+      if i1 = size
+      then do
+           let i2 ← width - 1#usize
+           i2 - power
+      else ok col
+    let value ←
+      if row < first
+      then core.bareiss.coefficient f row col1 zero
+      else do
+           let i2 ← row - first
+           core.bareiss.coefficient g i2 col1 zero
+    let gp ←
+      core.identity.GaussianPolynomial.Insts.CoreCloneClone.clone value
+    let entries1 ← alloc.vec.Vec.push entries gp
+    let k1 ← k + 1#usize
+    ok (cont (entries1, k1))
+  else ok (done entries)
+
+/-- [cedar_checking::core::bareiss::sylvester]: loop 1:
+    Source: 'crates/checking/src/core/bareiss.rs', lines 154:4-169:5 -/
+@[rust_loop]
+def core.bareiss.sylvester_loop1
+  (f : Slice core.identity.GaussianPolynomial)
+  (g : Slice core.identity.GaussianPolynomial) (power : Std.Usize)
+  (zero : core.identity.GaussianPolynomial) (width : Std.Usize)
+  (size : Std.Usize) (first : Std.Usize)
+  (entries : alloc.vec.Vec core.identity.GaussianPolynomial) (k : Std.Usize) :
+  Result (alloc.vec.Vec core.identity.GaussianPolynomial)
+  := do
+  loop
+    (fun (entries1, k1) => core.bareiss.sylvester_loop1.body f g power zero
+      width size first entries1 k1)
+    (entries, k)
+
+/-- [cedar_checking::core::bareiss::sylvester]:
+    Source: 'crates/checking/src/core/bareiss.rs', lines 122:0-171:1 -/
+def core.bareiss.sylvester
+  (f : Slice core.identity.GaussianPolynomial)
+  (g : Slice core.identity.GaussianPolynomial) (j : Std.Usize)
+  (power : Std.Usize) (zero : core.identity.GaussianPolynomial)
+  (one : core.identity.GaussianPolynomial) (run : cedar_arithmetic.cedar_execution.run.Run) :
+  Result (core.result.Result (Option core.bareiss.Signed)
+    cedar_polynomials.error.PolynomialError)
+  := do
+  let b ← core.slice.Slice.is_empty f
+  if b
+  then
+    if j = 0#usize
+    then
+      if power = 0#usize
+      then
+        let gp ←
+          core.identity.GaussianPolynomial.Insts.CoreCloneClone.clone zero
+        ok (core.result.Result.Ok (some
+          { magnitude := gp, negative := false }))
+      else ok (core.result.Result.Ok none)
+    else ok (core.result.Result.Ok none)
+  else
+    let b1 ← core.slice.Slice.is_empty g
+    if b1
+    then
+      if j = 0#usize
+      then
+        if power = 0#usize
+        then
+          let gp ←
+            core.identity.GaussianPolynomial.Insts.CoreCloneClone.clone zero
+          ok (core.result.Result.Ok (some
+            { magnitude := gp, negative := false }))
+        else ok (core.result.Result.Ok none)
+      else ok (core.result.Result.Ok none)
+    else
+      let i := Slice.len f
+      let m ← i - 1#usize
+      let i1 := Slice.len g
+      let n ← i1 - 1#usize
+      if m > 128#usize
+      then ok (core.result.Result.Ok none)
+      else
+        if n > 128#usize
+        then ok (core.result.Result.Ok none)
+        else
+          if j > m
+          then ok (core.result.Result.Ok none)
+          else
+            if j > n
+            then ok (core.result.Result.Ok none)
+            else
+              if j != 0#usize
+              then
+                if j = n
+                then ok (core.result.Result.Ok none)
+                else
+                  if power > j
+                  then ok (core.result.Result.Ok none)
+                  else
+                    let i2 ← m + n
+                    let width ← i2 - j
+                    let size ← width - j
+                    if size > 16#usize
+                    then ok (core.result.Result.Ok none)
+                    else
+                      let first ← n - j
+                      let i3 ← size * size
+                      let entries :=
+                        alloc.vec.Vec.with_capacity
+                          core.identity.GaussianPolynomial i3
+                      let entries1 ←
+                        core.bareiss.sylvester_loop0 f g power zero width size
+                          first entries 0#usize
+                      core.bareiss.determinant { size, entries := entries1 }
+                        one run
+              else
+                if power > j
+                then ok (core.result.Result.Ok none)
+                else
+                  let i2 ← m + n
+                  let width ← i2 - j
+                  let size ← width - j
+                  if size > 16#usize
+                  then ok (core.result.Result.Ok none)
+                  else
+                    let first ← n - j
+                    let i3 ← size * size
+                    let entries :=
+                      alloc.vec.Vec.with_capacity
+                        core.identity.GaussianPolynomial i3
+                    let entries1 ←
+                      core.bareiss.sylvester_loop1 f g power zero width size
+                        first entries 0#usize
+                    core.bareiss.determinant { size, entries := entries1 } one
+                      run
+
+/-- [cedar_checking::core::bareiss::discriminant_value]:
+    Source: 'crates/checking/src/core/bareiss.rs', lines 174:0-193:1 -/
+def core.bareiss.discriminant_value
+  (resultant : core.bareiss.Signed)
+  (leading : core.identity.GaussianPolynomial) (degree : Std.Usize)
+  (run : cedar_arithmetic.cedar_execution.run.Run) :
+  Result (core.result.Result (Option core.bareiss.Signed)
+    cedar_polynomials.error.PolynomialError)
+  := do
+  if degree = 0#usize
+  then ok (core.result.Result.Ok none)
+  else
+    if degree > 128#usize
+    then ok (core.result.Result.Ok none)
+    else
+      let r ←
+        core.identity.GaussianPolynomial.divide_exact resultant.magnitude
+          leading run
+      let cf ← core.result.Result.Insts.CoreOpsTry.branch r
+      match cf with
+      | core.ops.control_flow.ControlFlow.Continue val =>
+        let i ← degree - 1#usize
+        let i1 ← degree * i
+        let i2 ← i1 / 2#usize
+        let i3 ← i2 % 2#usize
+        if i3 = 1#usize
+        then
+          ok (core.result.Result.Ok (some
+            { magnitude := val, negative := (¬ resultant.negative) }))
+        else
+          ok (core.result.Result.Ok (some { resultant with magnitude := val }))
+      | core.ops.control_flow.ControlFlow.Break residual =>
+        core.result.Result.Insts.CoreOpsTry_traitFromResidualResult.from_residual
+          (Option core.bareiss.Signed) (core.convert.FromSame
+          cedar_polynomials.error.PolynomialError) residual
+
+/-- [cedar_checking::core::claim::checked]:
+    Source: 'crates/checking/src/core/claim.rs', lines 17:0-23:1 -/
+def core.claim.checked
+  {T : Type _}
+  (x : core.result.Result T cedar_polynomials.error.PolynomialError) :
+  Result (core.result.Result T cedar_arithmetic.error.ArithmeticError)
+  := do
+  match x with
+  | core.result.Result.Ok v => ok (core.result.Result.Ok v)
+  | core.result.Result.Err pe =>
+    match pe with
+    | cedar_polynomials.error.PolynomialError.DivisionByZero =>
+      ok (core.result.Result.Err
+        cedar_arithmetic.error.ArithmeticError.NotDetermined)
+    | cedar_polynomials.error.PolynomialError.NotDivisible =>
+      ok (core.result.Result.Err
+        cedar_arithmetic.error.ArithmeticError.NotDetermined)
+    | cedar_polynomials.error.PolynomialError.NotInvertible =>
+      ok (core.result.Result.Err
+        cedar_arithmetic.error.ArithmeticError.NotDetermined)
+    | cedar_polynomials.error.PolynomialError.DifferentModuli =>
+      ok (core.result.Result.Err
+        cedar_arithmetic.error.ArithmeticError.NotDetermined)
+    | cedar_polynomials.error.PolynomialError.DifferentRings =>
+      ok (core.result.Result.Err
+        cedar_arithmetic.error.ArithmeticError.NotDetermined)
+    | cedar_polynomials.error.PolynomialError.ExponentOverflow =>
+      ok (core.result.Result.Err
+        cedar_arithmetic.error.ArithmeticError.NotDetermined)
+    | cedar_polynomials.error.PolynomialError.Undecided =>
+      ok (core.result.Result.Err
+        cedar_arithmetic.error.ArithmeticError.NotDetermined)
+    | cedar_polynomials.error.PolynomialError.Interrupted i =>
+      ok (core.result.Result.Err
+        (cedar_arithmetic.error.ArithmeticError.Interrupted i))
+
+/-- [cedar_checking::core::claim::Ring]
+    Source: 'crates/checking/src/core/claim.rs', lines 25:0-25:41 -/
+@[reducible]
+def core.claim.Ring := Std.Usize
 
 /-- [cedar_checking::core::identity::{cedar_checking::core::identity::GaussianPolynomial}::positive_power]: loop body 0:
     Source: 'crates/checking/src/core/identity.rs', lines 123:8-128:5
@@ -810,20 +1498,6 @@ def
   Result Bool
   := do
   ok false
-
-/-- [cedar_checking::core::identity::{cedar_checking::core::identity::GaussianPolynomial}::is_zero]:
-    Source: 'crates/checking/src/core/identity.rs', lines 43:4-45:5
-    Visibility: public -/
-def core.identity.GaussianPolynomial.is_zero
-  (self : core.identity.GaussianPolynomial) : Result Bool := do
-  let b ←
-    cedar_polynomials.multivariate.rational.MultivariateRationalPolynomial.is_zero
-      self.real
-  if b
-  then
-    cedar_polynomials.multivariate.rational.MultivariateRationalPolynomial.is_zero
-      self.imaginary
-  else ok false
 
 /-- [cedar_checking::core::claim::{impl cedar_checking::core::reading::ReadingAlgebra<cedar_checking::core::identity::GaussianPolynomial> for cedar_checking::core::claim::Ring}::zero_polynomial]:
     Source: 'crates/checking/src/core/claim.rs', lines 45:4-47:5 -/
@@ -2422,37 +3096,6 @@ def core.claim.read
     ok (core.result.Result.Err
       cedar_arithmetic.error.ArithmeticError.NotDetermined)
 
-/-- [cedar_checking::core::identity::{cedar_checking::core::identity::GaussianPolynomial}::subtract]:
-    Source: 'crates/checking/src/core/identity.rs', lines 54:4-59:5
-    Visibility: public -/
-def core.identity.GaussianPolynomial.subtract
-  (self : core.identity.GaussianPolynomial)
-  (b : core.identity.GaussianPolynomial) (run : cedar_arithmetic.cedar_execution.run.Run) :
-  Result (core.result.Result core.identity.GaussianPolynomial
-    cedar_polynomials.error.PolynomialError)
-  := do
-  let r ←
-    cedar_polynomials.multivariate.rational.core.MultivariateRationalPolynomial.subtract
-      self.real b.real run
-  let cf ← core.result.Result.Insts.CoreOpsTry.branch r
-  match cf with
-  | core.ops.control_flow.ControlFlow.Continue val =>
-    let r1 ←
-      cedar_polynomials.multivariate.rational.core.MultivariateRationalPolynomial.subtract
-        self.imaginary b.imaginary run
-    let cf1 ← core.result.Result.Insts.CoreOpsTry.branch r1
-    match cf1 with
-    | core.ops.control_flow.ControlFlow.Continue val1 =>
-      ok (core.result.Result.Ok { real := val, imaginary := val1 })
-    | core.ops.control_flow.ControlFlow.Break residual =>
-      core.result.Result.Insts.CoreOpsTry_traitFromResidualResult.from_residual
-        core.identity.GaussianPolynomial (core.convert.FromSame
-        cedar_polynomials.error.PolynomialError) residual
-  | core.ops.control_flow.ControlFlow.Break residual =>
-    core.result.Result.Insts.CoreOpsTry_traitFromResidualResult.from_residual
-      core.identity.GaussianPolynomial (core.convert.FromSame
-      cedar_polynomials.error.PolynomialError) residual
-
 /-- [cedar_checking::core::identity::cross_difference]:
     Source: 'crates/checking/src/core/identity.rs', lines 132:0-142:1
     Visibility: public -/
@@ -2585,142 +3228,6 @@ def core.claim.factor
   if a > b
   then ok { polynomial := p, exponent := a }
   else ok { polynomial := p, exponent := b }
-
-/-- [cedar_checking::core::identity::{cedar_checking::core::identity::GaussianPolynomial}::over_real]:
-    Source: 'crates/checking/src/core/identity.rs', lines 87:4-95:5 -/
-def core.identity.GaussianPolynomial.over_real
-  (self : core.identity.GaussianPolynomial)
-  (divisor :
-  cedar_polynomials.multivariate.rational.MultivariateRationalPolynomial)
-  (run : cedar_arithmetic.cedar_execution.run.Run) :
-  Result (core.result.Result core.identity.GaussianPolynomial
-    cedar_polynomials.error.PolynomialError)
-  := do
-  let b ←
-    cedar_polynomials.multivariate.rational.MultivariateRationalPolynomial.is_zero
-      divisor
-  if b
-  then
-    ok (core.result.Result.Err
-      cedar_polynomials.error.PolynomialError.DivisionByZero)
-  else
-    let r ←
-      cedar_polynomials.multivariate.rational.core.MultivariateRationalPolynomial.divide_exact
-        self.real divisor run
-    let cf ← core.result.Result.Insts.CoreOpsTry.branch r
-    match cf with
-    | core.ops.control_flow.ControlFlow.Continue val =>
-      let r1 ←
-        cedar_polynomials.multivariate.rational.core.MultivariateRationalPolynomial.divide_exact
-          self.imaginary divisor run
-      let cf1 ← core.result.Result.Insts.CoreOpsTry.branch r1
-      match cf1 with
-      | core.ops.control_flow.ControlFlow.Continue val1 =>
-        ok (core.result.Result.Ok { real := val, imaginary := val1 })
-      | core.ops.control_flow.ControlFlow.Break residual =>
-        core.result.Result.Insts.CoreOpsTry_traitFromResidualResult.from_residual
-          core.identity.GaussianPolynomial (core.convert.FromSame
-          cedar_polynomials.error.PolynomialError) residual
-    | core.ops.control_flow.ControlFlow.Break residual =>
-      core.result.Result.Insts.CoreOpsTry_traitFromResidualResult.from_residual
-        core.identity.GaussianPolynomial (core.convert.FromSame
-        cedar_polynomials.error.PolynomialError) residual
-
-/-- [cedar_checking::core::identity::{cedar_checking::core::identity::GaussianPolynomial}::divide_exact]:
-    Source: 'crates/checking/src/core/identity.rs', lines 99:4-115:5
-    Visibility: public -/
-def core.identity.GaussianPolynomial.divide_exact
-  (self : core.identity.GaussianPolynomial)
-  (b : core.identity.GaussianPolynomial) (run : cedar_arithmetic.cedar_execution.run.Run) :
-  Result (core.result.Result core.identity.GaussianPolynomial
-    cedar_polynomials.error.PolynomialError)
-  := do
-  let b1 ←
-    cedar_polynomials.multivariate.rational.MultivariateRationalPolynomial.is_zero
-      b.imaginary
-  if b1
-  then core.identity.GaussianPolynomial.over_real self b.real run
-  else
-    let r ← core.identity.times b.real b.real run
-    let cf ← core.result.Result.Insts.CoreOpsTry.branch r
-    match cf with
-    | core.ops.control_flow.ControlFlow.Continue val =>
-      let r1 ← core.identity.times b.imaginary b.imaginary run
-      let cf1 ← core.result.Result.Insts.CoreOpsTry.branch r1
-      match cf1 with
-      | core.ops.control_flow.ControlFlow.Continue val1 =>
-        let r2 ←
-          cedar_polynomials.multivariate.rational.core.MultivariateRationalPolynomial.add
-            val val1 run
-        let cf2 ← core.result.Result.Insts.CoreOpsTry.branch r2
-        match cf2 with
-        | core.ops.control_flow.ControlFlow.Continue val2 =>
-          let r3 ← core.identity.times self.real b.real run
-          let cf3 ← core.result.Result.Insts.CoreOpsTry.branch r3
-          match cf3 with
-          | core.ops.control_flow.ControlFlow.Continue val3 =>
-            let r4 ← core.identity.times self.imaginary b.imaginary run
-            let cf4 ← core.result.Result.Insts.CoreOpsTry.branch r4
-            match cf4 with
-            | core.ops.control_flow.ControlFlow.Continue val4 =>
-              let r5 ← core.identity.times self.imaginary b.real run
-              let cf5 ← core.result.Result.Insts.CoreOpsTry.branch r5
-              match cf5 with
-              | core.ops.control_flow.ControlFlow.Continue val5 =>
-                let r6 ← core.identity.times self.real b.imaginary run
-                let cf6 ← core.result.Result.Insts.CoreOpsTry.branch r6
-                match cf6 with
-                | core.ops.control_flow.ControlFlow.Continue val6 =>
-                  let r7 ←
-                    cedar_polynomials.multivariate.rational.core.MultivariateRationalPolynomial.add
-                      val3 val4 run
-                  let cf7 ← core.result.Result.Insts.CoreOpsTry.branch r7
-                  match cf7 with
-                  | core.ops.control_flow.ControlFlow.Continue val7 =>
-                    let r8 ←
-                      cedar_polynomials.multivariate.rational.core.MultivariateRationalPolynomial.subtract
-                        val5 val6 run
-                    let cf8 ← core.result.Result.Insts.CoreOpsTry.branch r8
-                    match cf8 with
-                    | core.ops.control_flow.ControlFlow.Continue val8 =>
-                      core.identity.GaussianPolynomial.over_real
-                        { real := val7, imaginary := val8 } val2 run
-                    | core.ops.control_flow.ControlFlow.Break residual =>
-                      core.result.Result.Insts.CoreOpsTry_traitFromResidualResult.from_residual
-                        core.identity.GaussianPolynomial (core.convert.FromSame
-                        cedar_polynomials.error.PolynomialError) residual
-                  | core.ops.control_flow.ControlFlow.Break residual =>
-                    core.result.Result.Insts.CoreOpsTry_traitFromResidualResult.from_residual
-                      core.identity.GaussianPolynomial (core.convert.FromSame
-                      cedar_polynomials.error.PolynomialError) residual
-                | core.ops.control_flow.ControlFlow.Break residual =>
-                  core.result.Result.Insts.CoreOpsTry_traitFromResidualResult.from_residual
-                    core.identity.GaussianPolynomial (core.convert.FromSame
-                    cedar_polynomials.error.PolynomialError) residual
-              | core.ops.control_flow.ControlFlow.Break residual =>
-                core.result.Result.Insts.CoreOpsTry_traitFromResidualResult.from_residual
-                  core.identity.GaussianPolynomial (core.convert.FromSame
-                  cedar_polynomials.error.PolynomialError) residual
-            | core.ops.control_flow.ControlFlow.Break residual =>
-              core.result.Result.Insts.CoreOpsTry_traitFromResidualResult.from_residual
-                core.identity.GaussianPolynomial (core.convert.FromSame
-                cedar_polynomials.error.PolynomialError) residual
-          | core.ops.control_flow.ControlFlow.Break residual =>
-            core.result.Result.Insts.CoreOpsTry_traitFromResidualResult.from_residual
-              core.identity.GaussianPolynomial (core.convert.FromSame
-              cedar_polynomials.error.PolynomialError) residual
-        | core.ops.control_flow.ControlFlow.Break residual =>
-          core.result.Result.Insts.CoreOpsTry_traitFromResidualResult.from_residual
-            core.identity.GaussianPolynomial (core.convert.FromSame
-            cedar_polynomials.error.PolynomialError) residual
-      | core.ops.control_flow.ControlFlow.Break residual =>
-        core.result.Result.Insts.CoreOpsTry_traitFromResidualResult.from_residual
-          core.identity.GaussianPolynomial (core.convert.FromSame
-          cedar_polynomials.error.PolynomialError) residual
-    | core.ops.control_flow.ControlFlow.Break residual =>
-      core.result.Result.Insts.CoreOpsTry_traitFromResidualResult.from_residual
-        core.identity.GaussianPolynomial (core.convert.FromSame
-        cedar_polynomials.error.PolynomialError) residual
 
 /-- [cedar_checking::core::identity::witness]:
     Source: 'crates/checking/src/core/identity.rs', lines 170:0-174:1 -/
@@ -6377,5 +6884,417 @@ def core.sylvester.discriminant_value
           core.result.Result.Insts.CoreOpsTry_traitFromResidualResult.from_residual
             (Option core.gaussian.Gaussian) (core.convert.FromSame
             cedar_arithmetic.error.ArithmeticError) residual
+
+/-- [cedar_checking::core::units::MonomialKind]
+    Source: 'crates/checking/src/core/units.rs', lines 15:0-20:1
+    Visibility: public -/
+@[discriminant isize]
+inductive core.units.MonomialKind where
+| Number : cedar_arithmetic.rational.Rational → core.units.MonomialKind
+| Atom : Std.Usize → core.units.MonomialKind
+| Product : Std.Usize → Std.Usize → core.units.MonomialKind
+| Power :
+  Std.Usize →
+  cedar_arithmetic.rational.Rational →
+  core.units.MonomialKind
+
+/-- [cedar_checking::core::units::Node]
+    Source: 'crates/checking/src/core/units.rs', lines 9:0-13:1
+    Visibility: public -/
+structure core.units.Node where
+  kind : core.units.MonomialKind
+  nonnegative : Bool
+  nonzero : Bool
+
+/-- [cedar_checking::core::units::Monomial]
+    Source: 'crates/checking/src/core/units.rs', lines 22:0-25:1 -/
+structure core.units.Monomial where
+  coefficient : cedar_arithmetic.rational.Rational
+  exponents : alloc.vec.Vec cedar_arithmetic.rational.Rational
+
+/-- [cedar_checking::core::units::whole]:
+    Source: 'crates/checking/src/core/units.rs', lines 27:0-33:1 -/
+def core.units.whole
+  (q : cedar_arithmetic.rational.Rational) : Result (Option Std.I64) := do
+  let b ← cedar_arithmetic.rational.Rational.is_integer q
+  if b
+  then
+    let i ← cedar_arithmetic.rational.Rational.impl.numerator q
+    cedar_arithmetic.integer.Integer.to_i64 i
+  else ok none
+
+/-- [cedar_checking::core::units::scale]:
+    Source: 'crates/checking/src/core/units.rs', lines 35:0-56:1 -/
+def core.units.scale
+  (base : cedar_arithmetic.rational.Rational)
+  (p : cedar_arithmetic.rational.Rational) (acc : core.units.Monomial)
+  (run : cedar_arithmetic.cedar_execution.run.Run) :
+  Result ((core.result.Result Bool cedar_arithmetic.error.ArithmeticError) ×
+    core.units.Monomial)
+  := do
+  let o ← core.units.whole p
+  match o with
+  | none => ok (core.result.Result.Ok false, acc)
+  | some e =>
+    if e = 1#i64
+    then
+      let factor ←
+        cedar_arithmetic.rational.Rational.Insts.CoreCloneClone.clone base
+      let r ←
+        cedar_arithmetic.rational.Rational.multiply acc.coefficient factor run
+      let cf ← core.result.Result.Insts.CoreOpsTry.branch r
+      match cf with
+      | core.ops.control_flow.ControlFlow.Continue val =>
+        ok (core.result.Result.Ok true, { acc with coefficient := val })
+      | core.ops.control_flow.ControlFlow.Break residual =>
+        let r1 ←
+          core.result.Result.Insts.CoreOpsTry_traitFromResidualResult.from_residual
+            Bool
+            cedar_arithmetic.error.ArithmeticError.Insts.CoreConvertFromInterrupt
+            residual
+        ok (r1, acc)
+    else
+      let r ←
+        cedar_arithmetic.rational.Rational.Insts.CoreCloneClone.clone base
+      let r1 ← cedar_arithmetic.rational.Rational.ZERO
+      let r2 ←
+        core.gaussian.Gaussian.integer_power { real := r, imaginary := r1 } e
+          run
+      let cf ← core.result.Result.Insts.CoreOpsTry.branch r2
+      match cf with
+      | core.ops.control_flow.ControlFlow.Continue val =>
+        match val with
+        | core.gaussian.PowerResult.Value value =>
+          let r3 ←
+            cedar_arithmetic.rational.Rational.multiply acc.coefficient
+              value.real run
+          let cf1 ← core.result.Result.Insts.CoreOpsTry.branch r3
+          match cf1 with
+          | core.ops.control_flow.ControlFlow.Continue val1 =>
+            ok (core.result.Result.Ok true, { acc with coefficient := val1 })
+          | core.ops.control_flow.ControlFlow.Break residual =>
+            let r4 ←
+              core.result.Result.Insts.CoreOpsTry_traitFromResidualResult.from_residual
+                Bool
+                cedar_arithmetic.error.ArithmeticError.Insts.CoreConvertFromInterrupt
+                residual
+            ok (r4, acc)
+        | core.gaussian.PowerResult.Undefined =>
+          ok (core.result.Result.Ok false, acc)
+        | core.gaussian.PowerResult.NotExact =>
+          ok (core.result.Result.Ok false, acc)
+      | core.ops.control_flow.ControlFlow.Break residual =>
+        let r3 ←
+          core.result.Result.Insts.CoreOpsTry_traitFromResidualResult.from_residual
+            Bool (core.convert.FromSame cedar_arithmetic.error.ArithmeticError)
+            residual
+        ok (r3, acc)
+
+/-- [cedar_checking::core::units::raise_axis]:
+    Source: 'crates/checking/src/core/units.rs', lines 58:0-66:1 -/
+def core.units.raise_axis
+  (acc : core.units.Monomial) (i : Std.Usize)
+  (p : cedar_arithmetic.rational.Rational) (run : cedar_arithmetic.cedar_execution.run.Run) :
+  Result ((core.result.Result Unit cedar_arithmetic.error.ArithmeticError) ×
+    core.units.Monomial)
+  := do
+  let r ←
+    alloc.vec.Vec.index (core.slice.index.SliceIndexUsizeSlice
+      cedar_arithmetic.rational.Rational) acc.exponents i
+  let r1 ← cedar_arithmetic.rational.Rational.add r p run
+  let cf ← core.result.Result.Insts.CoreOpsTry.branch r1
+  match cf with
+  | core.ops.control_flow.ControlFlow.Continue val =>
+    let (_, index_mut_back) ←
+      alloc.vec.Vec.index_mut (core.slice.index.SliceIndexUsizeSlice
+        cedar_arithmetic.rational.Rational) acc.exponents i
+    let v := index_mut_back val
+    ok (core.result.Result.Ok (), { acc with exponents := v })
+  | core.ops.control_flow.ControlFlow.Break residual =>
+    let r2 ←
+      core.result.Result.Insts.CoreOpsTry_traitFromResidualResult.from_residual
+        Unit
+        cedar_arithmetic.error.ArithmeticError.Insts.CoreConvertFromInterrupt
+        residual
+    ok (r2, acc)
+
+/-- [cedar_checking::core::units::domain]:
+    Source: 'crates/checking/src/core/units.rs', lines 69:0-71:1 -/
+def core.units.domain
+  (p : cedar_arithmetic.rational.Rational) (node : core.units.Node) :
+  Result Bool
+  := do
+  let i ← cedar_arithmetic.rational.Rational.signum p
+  if i >= 0#i32
+  then ok true
+  else ok node.nonzero
+
+/-- [cedar_checking::core::units::product_branch]:
+    Source: 'crates/checking/src/core/units.rs', lines 73:0-75:1 -/
+def core.units.product_branch
+  (p : cedar_arithmetic.rational.Rational) (left : core.units.Node)
+  (right : core.units.Node) :
+  Result Bool
+  := do
+  let b ← cedar_arithmetic.rational.Rational.is_integer p
+  if b
+  then ok true
+  else if left.nonnegative
+       then ok right.nonnegative
+       else ok false
+
+/-- [cedar_checking::core::units::power_branch]:
+    Source: 'crates/checking/src/core/units.rs', lines 77:0-79:1 -/
+def core.units.power_branch
+  (p : cedar_arithmetic.rational.Rational) (base : core.units.Node) :
+  Result Bool
+  := do
+  let b ← cedar_arithmetic.rational.Rational.is_integer p
+  if b
+  then ok true
+  else ok base.nonnegative
+
+/-- [cedar_checking::core::units::accumulate]:
+    Source: 'crates/checking/src/core/units.rs', lines 81:0-133:1 -/
+def core.units.accumulate
+  (nodes : Slice core.units.Node) (root : Std.Usize)
+  (p : cedar_arithmetic.rational.Rational) (fuel : Std.Usize)
+  (acc : core.units.Monomial) (run : cedar_arithmetic.cedar_execution.run.Run) :
+  Result ((core.result.Result Bool cedar_arithmetic.error.ArithmeticError) ×
+    core.units.Monomial)
+  := do
+  if fuel = 0#usize
+  then ok (core.result.Result.Ok false, acc)
+  else
+    let i := Slice.len nodes
+    if root >= i
+    then ok (core.result.Result.Ok false, acc)
+    else
+      let node ← Slice.index_usize nodes root
+      let b ← core.units.domain p node
+      if b
+      then
+        match node.kind with
+        | core.units.MonomialKind.Number x => core.units.scale x p acc run
+        | core.units.MonomialKind.Atom i1 =>
+          let i2 := alloc.vec.Vec.len acc.exponents
+          if i1 >= i2
+          then ok (core.result.Result.Ok false, acc)
+          else
+            let (r, acc1) ← core.units.raise_axis acc i1 p run
+            let cf ← core.result.Result.Insts.CoreOpsTry.branch r
+            match cf with
+            | core.ops.control_flow.ControlFlow.Continue _ =>
+              ok (core.result.Result.Ok true, acc1)
+            | core.ops.control_flow.ControlFlow.Break residual =>
+              let r1 ←
+                core.result.Result.Insts.CoreOpsTry_traitFromResidualResult.from_residual
+                  Bool (core.convert.FromSame
+                  cedar_arithmetic.error.ArithmeticError) residual
+              ok (r1, acc1)
+        | core.units.MonomialKind.Product left right =>
+          let i1 := Slice.len nodes
+          if left >= i1
+          then ok (core.result.Result.Ok false, acc)
+          else
+            let i2 := Slice.len nodes
+            if right >= i2
+            then ok (core.result.Result.Ok false, acc)
+            else
+              let n ← Slice.index_usize nodes left
+              let n1 ← Slice.index_usize nodes right
+              let b1 ← core.units.product_branch p n n1
+              if b1
+              then
+                let i3 ← fuel - 1#usize
+                let (r, acc1) ← core.units.accumulate nodes left p i3 acc run
+                let cf ← core.result.Result.Insts.CoreOpsTry.branch r
+                match cf with
+                | core.ops.control_flow.ControlFlow.Continue val =>
+                  if val
+                  then core.units.accumulate nodes right p i3 acc1 run
+                  else ok (core.result.Result.Ok false, acc1)
+                | core.ops.control_flow.ControlFlow.Break residual =>
+                  let r1 ←
+                    core.result.Result.Insts.CoreOpsTry_traitFromResidualResult.from_residual
+                      Bool (core.convert.FromSame
+                      cedar_arithmetic.error.ArithmeticError) residual
+                  ok (r1, acc1)
+              else ok (core.result.Result.Ok false, acc)
+        | core.units.MonomialKind.Power base q =>
+          let i1 := Slice.len nodes
+          if base >= i1
+          then ok (core.result.Result.Ok false, acc)
+          else
+            let base_node ← Slice.index_usize nodes base
+            let b1 ← core.units.power_branch p base_node
+            if b1
+            then
+              let b2 ← core.units.domain q base_node
+              if b2
+              then
+                let r ← cedar_arithmetic.rational.Rational.multiply q p run
+                let cf ← core.result.Result.Insts.CoreOpsTry.branch r
+                match cf with
+                | core.ops.control_flow.ControlFlow.Continue val =>
+                  let i2 ← fuel - 1#usize
+                  core.units.accumulate nodes base val i2 acc run
+                | core.ops.control_flow.ControlFlow.Break residual =>
+                  let r1 ←
+                    core.result.Result.Insts.CoreOpsTry_traitFromResidualResult.from_residual
+                      Bool
+                      cedar_arithmetic.error.ArithmeticError.Insts.CoreConvertFromInterrupt
+                      residual
+                  ok (r1, acc)
+              else ok (core.result.Result.Ok false, acc)
+            else ok (core.result.Result.Ok false, acc)
+      else ok (core.result.Result.Ok false, acc)
+partial_fixpoint
+
+/-- [cedar_checking::core::units::read]: loop body 0:
+    Source: 'crates/checking/src/core/units.rs', lines 146:4-149:5 -/
+@[rust_loop_body]
+def core.units.read_loop.body
+  (width : Std.Usize) (v : alloc.vec.Vec cedar_arithmetic.rational.Rational)
+  (i : Std.Usize) :
+  Result (ControlFlow ((alloc.vec.Vec cedar_arithmetic.rational.Rational) ×
+    Std.Usize) (alloc.vec.Vec cedar_arithmetic.rational.Rational))
+  := do
+  if i < width
+  then
+    let r ← cedar_arithmetic.rational.Rational.ZERO
+    let v1 ← alloc.vec.Vec.push v r
+    let i1 ← i + 1#usize
+    ok (cont (v1, i1))
+  else ok (done v)
+
+/-- [cedar_checking::core::units::read]: loop 0:
+    Source: 'crates/checking/src/core/units.rs', lines 146:4-149:5 -/
+@[rust_loop]
+def core.units.read_loop
+  (width : Std.Usize) (v : alloc.vec.Vec cedar_arithmetic.rational.Rational)
+  (i : Std.Usize) :
+  Result (alloc.vec.Vec cedar_arithmetic.rational.Rational)
+  := do
+  loop
+    (fun (v1, i1) => core.units.read_loop.body width v1 i1)
+    (v, i)
+
+/-- [cedar_checking::core::units::read]:
+    Source: 'crates/checking/src/core/units.rs', lines 135:0-154:1 -/
+def core.units.read
+  (nodes : Slice core.units.Node) (root : Std.Usize) (width : Std.Usize)
+  (run : cedar_arithmetic.cedar_execution.run.Run) :
+  Result (core.result.Result (Option core.units.Monomial)
+    cedar_arithmetic.error.ArithmeticError)
+  := do
+  let r ← cedar_arithmetic.rational.Rational.ONE
+  let v := alloc.vec.Vec.with_capacity cedar_arithmetic.rational.Rational width
+  let v1 ← core.units.read_loop width v 0#usize
+  let (r1, result) ←
+    core.units.accumulate nodes root r 129#usize
+      { coefficient := r, exponents := v1 } run
+  let cf ← core.result.Result.Insts.CoreOpsTry.branch r1
+  match cf with
+  | core.ops.control_flow.ControlFlow.Continue val =>
+    if val
+    then ok (core.result.Result.Ok (some result))
+    else ok (core.result.Result.Ok none)
+  | core.ops.control_flow.ControlFlow.Break residual =>
+    core.result.Result.Insts.CoreOpsTry_traitFromResidualResult.from_residual
+      (Option core.units.Monomial) (core.convert.FromSame
+      cedar_arithmetic.error.ArithmeticError) residual
+
+/-- [cedar_checking::core::units::equivalent]: loop body 0:
+    Source: 'crates/checking/src/core/units.rs', lines 179:4-182:5
+    Visibility: public -/
+@[rust_loop_body]
+def core.units.equivalent_loop.body
+  (width : Std.Usize) (v : alloc.vec.Vec cedar_arithmetic.rational.Rational)
+  (v1 : alloc.vec.Vec cedar_arithmetic.rational.Rational) (i : Std.Usize)
+  (same : Bool) :
+  Result (ControlFlow (Std.Usize × Bool) Bool)
+  := do
+  if i < width
+  then
+    if same
+    then
+      let r ←
+        alloc.vec.Vec.index (core.slice.index.SliceIndexUsizeSlice
+          cedar_arithmetic.rational.Rational) v i
+      let r1 ←
+        alloc.vec.Vec.index (core.slice.index.SliceIndexUsizeSlice
+          cedar_arithmetic.rational.Rational) v1 i
+      let same1 ←
+        cedar_arithmetic.rational.Rational.Insts.CoreCmpPartialEqRational.eq r
+          r1
+      let i1 ← i + 1#usize
+      ok (cont (i1, same1))
+    else ok (done same)
+  else ok (done same)
+
+/-- [cedar_checking::core::units::equivalent]: loop 0:
+    Source: 'crates/checking/src/core/units.rs', lines 179:4-182:5
+    Visibility: public -/
+@[rust_loop]
+def core.units.equivalent_loop
+  (width : Std.Usize) (v : alloc.vec.Vec cedar_arithmetic.rational.Rational)
+  (v1 : alloc.vec.Vec cedar_arithmetic.rational.Rational) (i : Std.Usize)
+  (same : Bool) :
+  Result Bool
+  := do
+  loop
+    (fun (i1, same1) => core.units.equivalent_loop.body width v v1 i1 same1)
+    (i, same)
+
+/-- [cedar_checking::core::units::equivalent]:
+    Source: 'crates/checking/src/core/units.rs', lines 158:0-184:1
+    Visibility: public -/
+def core.units.equivalent
+  (nodes : Slice core.units.Node) (left : Std.Usize) (right : Std.Usize)
+  (width : Std.Usize) (run : cedar_arithmetic.cedar_execution.run.Run) :
+  Result (core.result.Result (Option Bool)
+    cedar_arithmetic.error.ArithmeticError)
+  := do
+  if width > 4096#usize
+  then ok (core.result.Result.Ok none)
+  else
+    let i := Slice.len nodes
+    if i > 4096#usize
+    then ok (core.result.Result.Ok none)
+    else
+      let r ← core.units.read nodes left width run
+      let cf ← core.result.Result.Insts.CoreOpsTry.branch r
+      match cf with
+      | core.ops.control_flow.ControlFlow.Continue val =>
+        match val with
+        | none => ok (core.result.Result.Ok none)
+        | some a =>
+          let r1 ← core.units.read nodes right width run
+          let cf1 ← core.result.Result.Insts.CoreOpsTry.branch r1
+          match cf1 with
+          | core.ops.control_flow.ControlFlow.Continue val1 =>
+            match val1 with
+            | none => ok (core.result.Result.Ok none)
+            | some b =>
+              let b1 ←
+                core.cmp.PartialEq.ne.trait_default
+                  cedar_arithmetic.rational.Rational.Insts.CoreCmpPartialEqRational
+                  a.coefficient b.coefficient
+              if b1
+              then ok (core.result.Result.Ok (some false))
+              else
+                let same ←
+                  core.units.equivalent_loop width a.exponents b.exponents
+                    0#usize true
+                ok (core.result.Result.Ok (some same))
+          | core.ops.control_flow.ControlFlow.Break residual =>
+            core.result.Result.Insts.CoreOpsTry_traitFromResidualResult.from_residual
+              (Option Bool) (core.convert.FromSame
+              cedar_arithmetic.error.ArithmeticError) residual
+      | core.ops.control_flow.ControlFlow.Break residual =>
+        core.result.Result.Insts.CoreOpsTry_traitFromResidualResult.from_residual
+          (Option Bool) (core.convert.FromSame
+          cedar_arithmetic.error.ArithmeticError) residual
 
 end cedar_checking

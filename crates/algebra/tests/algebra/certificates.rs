@@ -245,11 +245,11 @@ fn pseudo_remainders_are_proved() {
 }
 
 #[test]
-fn symbolic_resultants_are_sampled() {
+fn symbolic_resultants_are_proved() {
     assert_checked(
         "resultant",
         &["x**2*y + 1", "x**2 + y", "x"],
-        EvidenceLevel::NumericallyChecked,
+        EvidenceLevel::CedarProved,
     );
 }
 
@@ -263,20 +263,20 @@ fn gaussian_resultants_are_proved() {
 }
 
 #[test]
-fn symbolic_discriminants_are_sampled() {
+fn symbolic_discriminants_are_proved() {
     assert_checked(
         "discriminant",
         &["a*x**2 + b*x + c", "x"],
-        EvidenceLevel::NumericallyChecked,
+        EvidenceLevel::CedarProved,
     );
 }
 
 #[test]
-fn symbolic_subresultant_sequences_are_sampled() {
+fn symbolic_subresultant_sequences_are_proved() {
     assert_checked(
         "subresultants",
         &["x**2 + y", "x + 1", "x"],
-        EvidenceLevel::NumericallyChecked,
+        EvidenceLevel::CedarProved,
     );
 }
 
@@ -366,10 +366,7 @@ fn a_wrong_subresultant_is_refuted_with_a_counterexample() {
 fn results_keeping_their_inputs_guards_are_checked() {
     with_checked_ctx(|ctx| {
         let guarded = cancel(ctx, parse(ctx, "(x**2 - 1)/(x - 1)"))?;
-        for (other, expected) in [
-            ("x**2 + 2", EvidenceLevel::CedarProved),
-            ("x**2 + y", EvidenceLevel::NumericallyChecked),
-        ] {
+        for other in ["x**2 + 2", "x**2 + y"] {
             let inputs = [
                 Value::Expr(guarded),
                 Value::Expr(parse(ctx, other)),
@@ -377,14 +374,9 @@ fn results_keeping_their_inputs_guards_are_checked() {
             ];
             for operation in ["subresultants", "resultant", "pseudo_remainder"] {
                 let output = ctx.call_named(operation, &inputs)?;
-                let expected = if operation == "pseudo_remainder" {
-                    EvidenceLevel::CedarProved
-                } else {
-                    expected
-                };
                 assert_eq!(
                     level(ctx, operation, &inputs, &output)?,
-                    expected,
+                    EvidenceLevel::CedarProved,
                     "{operation}"
                 );
             }
@@ -396,26 +388,25 @@ fn results_keeping_their_inputs_guards_are_checked() {
 #[test]
 #[ignore = "slow: four checked operations on a dozen pairs, defective and Gaussian ones included"]
 fn varied_eliminants_are_checked() {
-    use EvidenceLevel::{CedarProved as Exact, NumericallyChecked as Sampled};
-    // The determinant paths are exact only for Gaussian coefficient data.
+    use EvidenceLevel::CedarProved as Exact;
     let pairs = [
         (
             "x**4 + x**3 - y*x + 1",
             "2*x**3 + y*x**2 - 1",
-            Sampled,
-            Some(Sampled),
+            Exact,
+            Some(Exact),
         ),
-        ("x**2 + y", "x**5 + 2", Sampled, Some(Sampled)),
+        ("x**2 + y", "x**5 + 2", Exact, Some(Exact)),
         ("x**6 + x**4 - 2*x + 1", "x**3 - 1", Exact, Some(Exact)),
         (
             "(x - 1)**2*(x + y)",
             "(x - 1)*(x**2 + 3)",
-            Sampled,
-            Some(Sampled),
+            Exact,
+            Some(Exact),
         ),
         ("x**3 + I*x + 1", "x**2 - I", Exact, Some(Exact)),
-        ("3*x**2/2 + y/3", "x/5 - 1", Sampled, Some(Sampled)),
-        ("y*x**3 + x", "y*x**2 + 1", Sampled, Some(Sampled)),
+        ("3*x**2/2 + y/3", "x/5 - 1", Exact, Some(Exact)),
+        ("y*x**3 + x", "y*x**2 + 1", Exact, Some(Exact)),
         (
             "x**8 + x**6 - 3*x**4 - 3*x**3 + 8*x**2 + 2*x - 5",
             "3*x**6 + 5*x**4 - 4*x**2 - 9*x + 21",
@@ -424,7 +415,7 @@ fn varied_eliminants_are_checked() {
         ),
         ("x**2 + 1", "7", Exact, Some(Exact)),
         ("5", "x**2 + 1", Exact, None),
-        ("x**2*z + y", "z*x + y**2", Sampled, Some(Sampled)),
+        ("x**2*z + y", "z*x + y**2", Exact, Some(Exact)),
     ];
     with_checked_ctx(|ctx| {
         for (a, b, sylvester, discriminant) in pairs {

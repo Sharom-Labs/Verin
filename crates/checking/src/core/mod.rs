@@ -1,6 +1,7 @@
 //! Executable, context-free arithmetic used by the independent checkers.
 
 pub(crate) mod algebra;
+pub(crate) mod bareiss;
 pub(crate) mod claim;
 pub mod closed;
 pub(crate) mod derivative;
@@ -12,3 +13,4 @@ pub mod matrix;
 pub(crate) mod radical;
 pub(crate) mod reading;
 pub(crate) mod sylvester;
+pub mod units;

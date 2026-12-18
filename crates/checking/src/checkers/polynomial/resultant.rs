@@ -1,5 +1,5 @@
 //! The `resultant` and `discriminant` checkers and certificates: the
-//! Sylvester determinant, exactly for small Gaussian coefficient arrays
+//! Sylvester determinant, exactly for bounded Gaussian polynomial matrices
 //! (`CedarProved`), otherwise at sample points (`NumericallyChecked`).
 //!
 //! `res(a, b)` is the determinant of the Sylvester matrix of `a` (degree
@@ -14,7 +14,7 @@ use cedar_kernel::{BuiltinFunction, Ctx, Error, EvidenceLevel, Expr, Value};
 use super::super::gaussian::Gaussian;
 use super::arithmetic::Polynomial;
 use super::split;
-use super::sylvester::{constant_resultant, point_determinant};
+use super::sylvester::{exact_discriminant, exact_resultant, point_determinant};
 use super::variable::{Expected, InVariable, decide};
 use crate::core::sylvester::discriminant_value;
 
@@ -100,7 +100,7 @@ fn resultant(
     }
     let (f, g) = (reading.coefficients(&pa), reading.coefficients(&pb));
     let width = reading.width();
-    let exact = constant_resultant(&f, &g, ctx)?.map(|value| Polynomial::constant(width, value));
+    let exact = exact_resultant(&f, &g, width, ctx)?;
     let claimed = Expected {
         reading: &reading,
         results: vec![result],
@@ -148,14 +148,7 @@ fn discriminant(
         derivative.push(coefficient.scale(&count(power), ctx)?);
     }
     let lead = coefficients[m].clone();
-    let exact = if let (Some(value), Some(leader)) = (
-        constant_resultant(&coefficients, &derivative, ctx)?,
-        lead.constant_value(),
-    ) {
-        discriminant_value(&value, &leader, m, ctx.run())?.map(|d| Polynomial::constant(width, d))
-    } else {
-        None
-    };
+    let exact = exact_discriminant(&coefficients, &derivative, &lead, m, width, ctx)?;
     let claimed = Expected {
         reading: &reading,
         results: vec![result],

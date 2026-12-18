@@ -97,13 +97,13 @@ fn certificate(ctx: &Ctx<'_>, kind: &str, payload: &[&str]) -> Result<EvidenceLe
 }
 
 #[test]
-fn symbolic_resultants_are_sampled_and_a_wrong_sign_refuted() {
+fn symbolic_resultants_are_proved_and_a_wrong_sign_refuted() {
     with_ctx(|ctx| {
         // res(x^2 + y, x - 1) = (1 + y), x - 1 being monic and linear.
         let inputs = ["x^2+y", "x+-1", "x"];
         assert_eq!(
             level(ctx, "resultant", &inputs, "y+1")?,
-            EvidenceLevel::NumericallyChecked
+            EvidenceLevel::CedarProved
         );
         assert!(refuted_at_a_point(level(
             ctx,
@@ -118,8 +118,25 @@ fn symbolic_resultants_are_sampled_and_a_wrong_sign_refuted() {
         let payload = ["x^2+y", "x+-1", "x", "y+1"];
         assert_eq!(
             certificate(ctx, "resultant", &payload)?,
-            EvidenceLevel::NumericallyChecked
+            EvidenceLevel::CedarProved
         );
+        Ok(())
+    });
+}
+
+#[test]
+fn symbolic_resultant_survives_a_swap_after_a_nonunit_pivot() {
+    with_ctx(|ctx| {
+        // The third pivot is zero before swapping. The previous pivot is
+        // nonconstant, with an imaginary coefficient in the input ring.
+        // At the roots of f, the second polynomial has value x.
+        let f = "I*a*x^2+1";
+        for (g, expected) in [("I*a*x^2+x+1", "I*a"), (f, "0")] {
+            assert_eq!(
+                level(ctx, "resultant", &[f, g, "x"], expected)?,
+                EvidenceLevel::CedarProved,
+            );
+        }
         Ok(())
     });
 }
@@ -145,12 +162,12 @@ fn gaussian_resultants_from_the_engine_check_in_both_orders() {
 }
 
 #[test]
-fn discriminant_evidence_depends_on_the_coefficient_ring() {
+fn discriminants_are_proved_over_symbolic_and_gaussian_coefficients() {
     with_ctx(|ctx| {
         let inputs = ["x^2+b*x+c", "x"];
         assert_eq!(
             level(ctx, "discriminant", &inputs, "b^2+-4*c")?,
-            EvidenceLevel::NumericallyChecked
+            EvidenceLevel::CedarProved
         );
         assert!(refuted_at_a_point(level(
             ctx,
@@ -165,7 +182,7 @@ fn discriminant_evidence_depends_on_the_coefficient_ring() {
         // a x^3 + d: -27 a^2 d^2.
         assert_eq!(
             level(ctx, "discriminant", &["a*x^3+d", "x"], "-27*a^2*d^2")?,
-            EvidenceLevel::NumericallyChecked
+            EvidenceLevel::CedarProved
         );
         Ok(())
     });
@@ -228,7 +245,7 @@ fn subresultant_sequences_check_every_member_and_termination() {
         let right = sequence(&["x^2", "x+y", "y^2"]);
         assert_eq!(
             checked(ctx, "subresultants", &inputs, &right)?,
-            EvidenceLevel::NumericallyChecked
+            EvidenceLevel::CedarProved
         );
         let negated = sequence(&["x^2", "x+y", "-1*y^2"]);
         assert!(refuted_at_a_point(checked(
@@ -248,7 +265,6 @@ fn subresultant_sequences_check_every_member_and_termination() {
         // The larger degree comes first.
         let swapped = sequence(&["x+y", "x^2", "y^2"]);
         assert!(is_refuted(checked(ctx, "subresultants", &inputs, &swapped)));
-        // The polynomial last column is not just the constant term.
         // S_1(x^3 + 1, x^2 + 1) = 1 - x and S_0 = 2.
         let inputs = expressions(ctx, &["x^3+1", "x^2+1", "x"]);
         let right = sequence(&["x^3+1", "x^2+1", "1+-1*x", "2"]);
@@ -262,6 +278,27 @@ fn subresultant_sequences_check_every_member_and_termination() {
             "subresultants",
             &inputs,
             &wrong
+        )));
+
+        Ok(())
+    });
+}
+
+#[test]
+fn symbolic_subresultants_include_every_coefficient_of_the_last_column() {
+    with_ctx(|ctx| {
+        // S_1(x^3 + y, x^2 + 1) = y - x and S_0 = y^2 + 1.
+        let inputs = expressions(ctx, &["x^3+y", "x^2+1", "x"]);
+        let sequence = |s1| Value::List(expressions(ctx, &["x^3+y", "x^2+1", s1, "y^2+1"]));
+        assert_eq!(
+            checked(ctx, "subresultants", &inputs, &sequence("y+-1*x"))?,
+            EvidenceLevel::CedarProved
+        );
+        assert!(refuted_at_a_point(checked(
+            ctx,
+            "subresultants",
+            &inputs,
+            &sequence("y+x")
         )));
         Ok(())
     });

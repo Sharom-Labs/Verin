@@ -88,3 +88,35 @@ fn a_result_not_in_the_target_unit_is_not_proved() {
         Ok(())
     });
 }
+
+#[test]
+fn fractional_powers_of_nonnegative_quantities_keep_exact_evidence() {
+    with_ctx(|ctx| {
+        let (km, m) = (unit(ctx, "km"), unit(ctx, "m"));
+        let mass = quantity(ctx, "a", "mass")?;
+        let half = ctx.rational(Rational::new(
+            Integer::from_i64(1),
+            Integer::from_i64(2),
+            ctx.run(),
+        )?)?;
+        let root = ctx.power(ctx.power(mass, int(ctx, 2))?, half)?;
+        let value = ctx.multiply(root, km)?;
+        let result = ctx.multiply(ctx.multiply(int(ctx, 1000), mass)?, m)?;
+        assert_eq!(verdict(ctx, value, m, result), EvidenceLevel::CedarProved);
+        Ok(())
+    });
+}
+
+#[test]
+fn unit_conversion_evidence_does_not_erase_a_possible_pole() {
+    with_ctx(|ctx| {
+        let (km, m) = (unit(ctx, "km"), unit(ctx, "m"));
+        let x = ctx.symbol("x", SymbolOptions::default())?;
+        let reciprocal = ctx.power(x, int(ctx, -1))?;
+        let value = ctx.multiply(reciprocal, km)?;
+        let result = ctx.multiply(ctx.multiply(int(ctx, 1000), reciprocal)?, m)?;
+        // This reader does not prove matching conditional domains when x may be zero.
+        assert_eq!(verdict(ctx, value, m, result), EvidenceLevel::Unsupported);
+        Ok(())
+    });
+}

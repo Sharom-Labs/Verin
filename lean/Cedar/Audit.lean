@@ -156,6 +156,10 @@ import all Cedar.Verified.Checking.Algebra.Certificates
 import all Cedar.Verified.Checking.Algebra.Lifted
 import all Cedar.Verified.Checking.Algebra.Sylvester
 import all Cedar.Verified.Checking.Arithmetic
+import all Cedar.Verified.Checking.Bareiss.Determinant
+import all Cedar.Verified.Checking.Bareiss.Elimination
+import all Cedar.Verified.Checking.Bareiss.Storage
+import all Cedar.Verified.Checking.Bareiss.Sylvester
 import all Cedar.Verified.Checking.Bases
 import all Cedar.Verified.Checking.Binary
 import all Cedar.Verified.Checking.Claim.Algebra
@@ -215,6 +219,10 @@ import all Cedar.Verified.Checking.Staircase
 import all Cedar.Verified.Checking.Storage
 import all Cedar.Verified.Checking.Translation
 import all Cedar.Verified.Checking.Truth
+import all Cedar.Verified.Checking.Units
+import all Cedar.Verified.Checking.Units.Monomial
+import all Cedar.Verified.Checking.Units.Read
+import all Cedar.Verified.Checking.Units.Semantics
 import all Cedar.Verified.Compare
 import all Cedar.Verified.CorrectDigit
 import all Cedar.Verified.Denormalize
