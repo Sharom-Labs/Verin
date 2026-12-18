@@ -18,6 +18,11 @@
 #[allow(clippy::derivable_impls, clippy::redundant_closure)]
 mod generated;
 
+mod call_budget;
+mod incomplete;
+
+pub use call_budget::CallBudget;
+pub use incomplete::register_incomplete_calls;
 pub use verin_kernel::{Report, ReportEvidence, ReportStep};
 
 use std::collections::HashMap;

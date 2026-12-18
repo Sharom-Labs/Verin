@@ -3,7 +3,7 @@
 
 use std::ops::ControlFlow;
 
-use verin_kernel::{Ctx, Error, Expr, IdSet, NodeView};
+use verin_kernel::{Ctx, Error, Expr, IdSet, NodeView, PropertyValue};
 
 /// The registry property that marks a function whose calls are an
 /// operation's unevaluated result.
@@ -11,7 +11,7 @@ pub const UNEVALUATED_OPERATION: &str = "unevaluated_operation";
 
 /// `true` when no part of `e` is an unevaluated operation result.
 pub fn is_complete(ctx: &Ctx<'_>, e: Expr) -> Result<bool, Error> {
-    Ok(visit(ctx, e, |_| ControlFlow::Break(()))?.is_continue())
+    Ok(visit(ctx, e, |_, _| ControlFlow::Break(()))?.is_continue())
 }
 
 pub(crate) const NO_METHOD: &str = "no_method";
@@ -27,12 +27,19 @@ pub(crate) struct IncompletePart {
 
 pub(crate) fn incomplete_parts(ctx: &Ctx<'_>, e: Expr) -> Result<Vec<IncompletePart>, Error> {
     let mut parts = Vec::new();
-    let _ = visit(ctx, e, |part| {
-        parts.push(IncompletePart {
-            part,
-            reason: NO_METHOD,
-            hint: NO_METHOD_HINT,
-        });
+    let _ = visit(ctx, e, |part, property| {
+        let (reason, hint) = match property {
+            PropertyValue::Text(reason) if reason == "time_limit" => (
+                "time_limit",
+                "Try the call again with a larger time budget or scope time limit.",
+            ),
+            PropertyValue::Text(reason) if reason == "memory_limit" => (
+                "memory_limit",
+                "Try the call again with a larger memory budget or scope memory limit.",
+            ),
+            _ => (NO_METHOD, NO_METHOD_HINT),
+        };
+        parts.push(IncompletePart { part, reason, hint });
         ControlFlow::Continue(())
     })?;
     Ok(parts)
@@ -41,7 +48,7 @@ pub(crate) fn incomplete_parts(ctx: &Ctx<'_>, e: Expr) -> Result<Vec<IncompleteP
 fn visit(
     ctx: &Ctx<'_>,
     root: Expr,
-    mut incomplete: impl FnMut(Expr) -> ControlFlow<()>,
+    mut incomplete: impl FnMut(Expr, &PropertyValue) -> ControlFlow<()>,
 ) -> Result<ControlFlow<()>, Error> {
     let Some(key) = ctx.registry().property_key(UNEVALUATED_OPERATION) else {
         return Ok(ControlFlow::Continue(()));
@@ -60,7 +67,9 @@ fn visit(
                 function,
                 arguments,
             } => {
-                if ctx.registry().property(function, key).is_some() && incomplete(e).is_break() {
+                if let Some(property) = ctx.registry().property(function, key)
+                    && incomplete(e, property).is_break()
+                {
                     return Ok(ControlFlow::Break(()));
                 }
                 stack.extend(arguments.iter().rev().copied());
