@@ -57,12 +57,13 @@ branch, be printed, parsed and saved. Python exposes it as `NoLimit`, an
   `None`. The interval describes the oscillation, not a limit value.
 
 ```python
-from verin import NoLimit, Reals, Symbol, infinity
+from verin import Expression, NoLimit, Reals, Symbol
 
 x = Symbol("x", domain=Reals)
 result = (1 / x).limit(x, to=0)
 assert isinstance(result, NoLimit)
-assert (result.left, result.right) == (-infinity, infinity)
+assert result.left == Expression.parse("-∞")
+assert result.right == Expression.parse("∞")
 ```
 
 The same outcome applies to [sums](sum.md) and [products](product.md). Paths
