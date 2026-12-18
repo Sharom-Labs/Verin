@@ -16,15 +16,36 @@ pub(super) fn applies(
     head: FunctionId,
     terms: &[Expr],
 ) -> Result<bool, Error> {
-    if !tools.matching_selected
-        && [B::Add, B::Multiply, B::Sin, B::Cos, B::Tan, B::Power]
-            .iter()
-            .any(|b| head == b.id())
-    {
-        return Ok(true);
-    }
+    let ctx = tools.ctx;
     if head != B::Add.id() && head != B::Multiply.id() {
-        return Ok(false);
+        // Expanding a lone call or power cannot shrink the default count.
+        // An enclosing arithmetic tree can still use it as an intermediate.
+        return Ok(!tools.measure.is_default()
+            && (circular(head) || (head == B::Power.id() && wave_call(ctx, terms[0])?)));
+    }
+    if head == B::Multiply.id() && tools.matching_selected && terms.len() <= 3 {
+        let mut sine = None;
+        let mut cosine = None;
+        let mut scalars_only = true;
+        for &factor in terms {
+            match ctx.view(factor)? {
+                NodeView::Call {
+                    function,
+                    arguments: &[angle],
+                } if function == B::Sin.id() => sine = Some(angle),
+                NodeView::Call {
+                    function,
+                    arguments: &[angle],
+                } if function == B::Cos.id() => cosine = Some(angle),
+                NodeView::Integer(_) | NodeView::Rational(_) => {}
+                _ => scalars_only = false,
+            }
+        }
+        if scalars_only && sine.is_some() && sine == cosine && tools.measure.is_default() {
+            // Matching already proposes the same double-angle result, with
+            // its existing certificate. Fu has no other interaction here.
+            return Ok(false);
+        }
     }
     let mut suitable = 0;
     for &term in terms.iter().take(64) {
@@ -45,15 +66,14 @@ pub(super) fn applies(
                 function,
                 arguments,
             } = tools.ctx.view(factor)?
-                && (function == B::Sin.id()
-                    || function == B::Cos.id()
-                    || function == B::Tan.id()
+                && (circular(function)
                     || (function == B::Power.id()
-                        && small_integer(tools.ctx, arguments[1])? == Some(3)
-                        && argument_of(tools.ctx, arguments[0], B::Sin.id())?.is_some()))
+                        && (!tools.matching_selected
+                            || small_integer(ctx, arguments[1])? == Some(3))
+                        && wave_call(ctx, arguments[0])?))
             {
                 suitable += 1;
-                if suitable == 2 {
+                if suitable == 2 || !tools.matching_selected {
                     return Ok(true);
                 }
                 break;
@@ -61,6 +81,14 @@ pub(super) fn applies(
         }
     }
     Ok(false)
+}
+
+fn circular(head: FunctionId) -> bool {
+    head == B::Sin.id() || head == B::Cos.id() || head == B::Tan.id()
+}
+
+fn wave_call(ctx: &Ctx<'_>, e: Expr) -> Result<bool, Error> {
+    Ok(matches!(ctx.view(e)?, NodeView::Call { function, .. } if circular(function)))
 }
 
 pub(super) fn simplify(
@@ -84,7 +112,9 @@ pub(super) fn simplify(
         {
             candidates.push(rewrite);
         }
-        super::fu_chains::propose(tools, node, &mut candidates)?;
+        if candidates.is_empty() {
+            super::fu_chains::propose(tools, node, &mut candidates)?;
+        }
         return choose(tools, node, candidates);
     }
     if !tools.matching_selected

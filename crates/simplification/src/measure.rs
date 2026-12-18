@@ -37,6 +37,10 @@ impl Measure {
         }
     }
 
+    pub(crate) fn is_default(&self) -> bool {
+        self.weights.is_empty() && self.callback.is_none()
+    }
+
     pub(crate) fn set_weights(&mut self, weights: &[(FunctionId, u64)]) {
         self.weights = weights.to_vec();
         self.memo = IdMap::default();
