@@ -607,6 +607,7 @@ version = "0.0.0"
 dependencies = [
  "verin",
  "verin-checking",
+ "verin-conditions",
  "verin-execution",
  "verin-kernel",
  "verin-test-support",

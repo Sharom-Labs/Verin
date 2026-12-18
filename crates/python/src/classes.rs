@@ -34,6 +34,7 @@ use crate::expression::Expression;
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub(crate) enum Kind {
     Expression,
+    LazyExpression,
     Integer,
     Rational,
     Float,
@@ -48,6 +49,22 @@ pub(crate) enum Kind {
     Matrix,
     Solution,
     OffsetScale,
+}
+
+/// A pending engine operation with captured settings.
+#[pyclass(module = "verin", name = "LazyExpression", extends = Expression, frozen)]
+pub(crate) struct LazyExpression {}
+
+#[pymethods]
+impl LazyExpression {
+    fn evaluate(slf: PyRef<'_, Self>, py: Python<'_>) -> PyResult<Py<PyAny>> {
+        let expression = slf.into_super();
+        let handle = expression.handle;
+        let value = crate::engine::run(py, &expression.workspace, move |ctx| {
+            Described::of(ctx, ctx.force(handle)?)
+        })?;
+        value.wrap(py, expression.workspace.clone())
+    }
 }
 
 /// Every number.
@@ -153,6 +170,7 @@ pub(crate) fn wrap(
     let base = PyClassInitializer::from(Expression::new(handle, workspace));
     match kind {
         Kind::Expression => any(Py::new(py, base)),
+        Kind::LazyExpression => any(Py::new(py, base.add_subclass(LazyExpression {}))),
         Kind::Integer => any(Py::new(
             py,
             base.add_subclass(Number {}).add_subclass(Integer {}),
@@ -212,7 +230,8 @@ fn class_of(ctx: &Ctx<'_>, e: Expr, node: NodeKind) -> Result<Kind, Error> {
         NodeKind::Operator => Kind::Operator,
         NodeKind::Apply => Kind::FunctionCall,
         NodeKind::Guarded => return guarded_kind(ctx, e),
-        NodeKind::Slot | NodeKind::Pending => Kind::Expression,
+        NodeKind::Slot => Kind::Expression,
+        NodeKind::Pending => Kind::LazyExpression,
     })
 }
 

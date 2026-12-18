@@ -82,10 +82,33 @@ pub(crate) const OPERATIONS: &[OperationInfo] = &[
         result: c"condition",
     },
     OperationInfo {
+        name: c"always",
+        parameters: &[
+            ParameterInfo { name: c"condition", kind: c"condition", default: None },
+        ],
+        result: c"truth",
+    },
+    OperationInfo {
+        name: c"sometimes",
+        parameters: &[
+            ParameterInfo { name: c"condition", kind: c"condition", default: None },
+        ],
+        result: c"truth",
+    },
+    OperationInfo {
+        name: c"allows",
+        parameters: &[
+            ParameterInfo { name: c"expression", kind: c"expression", default: None },
+            ParameterInfo { name: c"condition", kind: c"condition", default: None },
+        ],
+        result: c"truth",
+    },
+    OperationInfo {
         name: c"assume",
         parameters: &[
             ParameterInfo { name: c"expression", kind: c"expression", default: None },
             ParameterInfo { name: c"condition", kind: c"condition", default: None },
+            ParameterInfo { name: c"refine", kind: c"bool", default: Some(DefaultValue::Bool(false)) },
         ],
         result: c"expression",
     },
@@ -531,11 +554,174 @@ pub unsafe extern "C" fn verin_implies(
     }
 }
 
+/// Options for `always`. Start from `verin_always_options_init`.
+#[repr(C)]
+pub struct verin_always_options {
+    /// The struct's size, set by the init function.
+    pub size: usize,
+}
+
+/// Fills `options` with the declared defaults.
+///
+/// # Safety
+///
+/// `options` is null or valid for one write of `verin_always_options`.
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn verin_always_options_init(options: *mut verin_always_options) {
+    let defaults = verin_always_options {
+        size: size_of::<verin_always_options>(),
+    };
+    // SAFETY: `options` is null or writable, as the header's contract requires.
+    unsafe { raw::clear(options, defaults) }
+}
+
+/// `verin_always_options` (null for the defaults) as the typed API's options.
+///
+/// # Safety
+///
+/// `options` is null or an initialized `verin_always_options` of at least its `size` bytes.
+unsafe fn always_options(ctx: &Ctx<'_>, options: *const verin_always_options) -> Result<AlwaysOptions, Error> {
+    let _ = (ctx, options);
+    Ok(AlwaysOptions::default())
+}
+
+/// Whether the condition holds everywhere it is defined. False requires a counterexample. Returns Unknown when undecided.
+///
+/// # Safety
+///
+/// The header's contract: `ctx` is null or a live context used by this thread only; pointer arguments are null or valid for their documented use.
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn verin_always(
+    ctx: *const Context,
+    condition: u64,
+    options: *const verin_always_options,
+    result: *mut i32,
+) -> Status {
+    // SAFETY: every pointer is null or valid for its documented use, as the header's contract requires of the caller.
+    unsafe {
+        calls::truth(ctx, result, |ctx| {
+            let condition = Expr::from_bits(condition);
+            let options = always_options(ctx, options)?;
+            ctx.always(condition, options)
+        })
+    }
+}
+
+/// Options for `sometimes`. Start from `verin_sometimes_options_init`.
+#[repr(C)]
+pub struct verin_sometimes_options {
+    /// The struct's size, set by the init function.
+    pub size: usize,
+}
+
+/// Fills `options` with the declared defaults.
+///
+/// # Safety
+///
+/// `options` is null or valid for one write of `verin_sometimes_options`.
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn verin_sometimes_options_init(options: *mut verin_sometimes_options) {
+    let defaults = verin_sometimes_options {
+        size: size_of::<verin_sometimes_options>(),
+    };
+    // SAFETY: `options` is null or writable, as the header's contract requires.
+    unsafe { raw::clear(options, defaults) }
+}
+
+/// `verin_sometimes_options` (null for the defaults) as the typed API's options.
+///
+/// # Safety
+///
+/// `options` is null or an initialized `verin_sometimes_options` of at least its `size` bytes.
+unsafe fn sometimes_options(ctx: &Ctx<'_>, options: *const verin_sometimes_options) -> Result<SometimesOptions, Error> {
+    let _ = (ctx, options);
+    Ok(SometimesOptions::default())
+}
+
+/// Whether the condition holds at some point of its defined domain. True requires a witness. Returns Unknown when undecided.
+///
+/// # Safety
+///
+/// The header's contract: `ctx` is null or a live context used by this thread only; pointer arguments are null or valid for their documented use.
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn verin_sometimes(
+    ctx: *const Context,
+    condition: u64,
+    options: *const verin_sometimes_options,
+    result: *mut i32,
+) -> Status {
+    // SAFETY: every pointer is null or valid for its documented use, as the header's contract requires of the caller.
+    unsafe {
+        calls::truth(ctx, result, |ctx| {
+            let condition = Expr::from_bits(condition);
+            let options = sometimes_options(ctx, options)?;
+            ctx.sometimes(condition, options)
+        })
+    }
+}
+
+/// Options for `allows`. Start from `verin_allows_options_init`.
+#[repr(C)]
+pub struct verin_allows_options {
+    /// The struct's size, set by the init function.
+    pub size: usize,
+}
+
+/// Fills `options` with the declared defaults.
+///
+/// # Safety
+///
+/// `options` is null or valid for one write of `verin_allows_options`.
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn verin_allows_options_init(options: *mut verin_allows_options) {
+    let defaults = verin_allows_options {
+        size: size_of::<verin_allows_options>(),
+    };
+    // SAFETY: `options` is null or writable, as the header's contract requires.
+    unsafe { raw::clear(options, defaults) }
+}
+
+/// `verin_allows_options` (null for the defaults) as the typed API's options.
+///
+/// # Safety
+///
+/// `options` is null or an initialized `verin_allows_options` of at least its `size` bytes.
+unsafe fn allows_options(ctx: &Ctx<'_>, options: *const verin_allows_options) -> Result<AllowsOptions, Error> {
+    let _ = (ctx, options);
+    Ok(AllowsOptions::default())
+}
+
+/// Whether the condition can hold where this expression is defined, including its guards. Returns Unknown when undecided.
+///
+/// # Safety
+///
+/// The header's contract: `ctx` is null or a live context used by this thread only; pointer arguments are null or valid for their documented use.
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn verin_allows(
+    ctx: *const Context,
+    expression: u64,
+    condition: u64,
+    options: *const verin_allows_options,
+    result: *mut i32,
+) -> Status {
+    // SAFETY: every pointer is null or valid for its documented use, as the header's contract requires of the caller.
+    unsafe {
+        calls::truth(ctx, result, |ctx| {
+            let expression = Expr::from_bits(expression);
+            let condition = Expr::from_bits(condition);
+            let options = allows_options(ctx, options)?;
+            ctx.allows(expression, condition, options)
+        })
+    }
+}
+
 /// Options for `assume`. Start from `verin_assume_options_init`.
 #[repr(C)]
 pub struct verin_assume_options {
     /// The struct's size, set by the init function.
     pub size: usize,
+    /// Also apply targeted rewrites enabled by the new facts.
+    pub refine: bool,
 }
 
 /// Fills `options` with the declared defaults.
@@ -547,6 +733,7 @@ pub struct verin_assume_options {
 pub unsafe extern "C" fn verin_assume_options_init(options: *mut verin_assume_options) {
     let defaults = verin_assume_options {
         size: size_of::<verin_assume_options>(),
+        refine: false,
     };
     // SAFETY: `options` is null or writable, as the header's contract requires.
     unsafe { raw::clear(options, defaults) }
@@ -558,8 +745,14 @@ pub unsafe extern "C" fn verin_assume_options_init(options: *mut verin_assume_op
 ///
 /// `options` is null or an initialized `verin_assume_options` of at least its `size` bytes.
 unsafe fn assume_options(ctx: &Ctx<'_>, options: *const verin_assume_options) -> Result<AssumeOptions, Error> {
-    let _ = (ctx, options);
-    Ok(AssumeOptions::default())
+    let mut chosen = AssumeOptions::default();
+    let _ = ctx;
+    // SAFETY: fields are read only within the struct's `size`, as the header's contract requires.
+    unsafe {
+        let size = raw::options_size(options);
+        if let Some(byte) = raw::field::<_, u8>(options, size, offset_of!(verin_assume_options, refine)) { chosen.refine = byte != 0; }
+    }
+    Ok(chosen)
 }
 
 /// Returns this value restricted to where `condition` holds, with the rewrites the condition enables applied.
@@ -582,6 +775,32 @@ pub unsafe extern "C" fn verin_assume(
             let condition = Expr::from_bits(condition);
             let options = assume_options(ctx, options)?;
             ctx.assume(expression, condition, options)
+        })
+    }
+}
+
+/// Returns this value restricted to where `condition` holds, with the rewrites the condition enables applied.
+///
+/// The lazy form: returns a pending value, computed when observed.
+///
+/// # Safety
+///
+/// The header's contract: `ctx` is null or a live context used by this thread only; pointer arguments are null or valid for their documented use.
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn verin_assume_lazy(
+    ctx: *const Context,
+    expression: u64,
+    condition: u64,
+    options: *const verin_assume_options,
+    result: *mut u64,
+) -> Status {
+    // SAFETY: every pointer is null or valid for its documented use, as the header's contract requires of the caller.
+    unsafe {
+        calls::expression(ctx, result, |ctx| {
+            let expression = Expr::from_bits(expression);
+            let condition = Expr::from_bits(condition);
+            let options = assume_options(ctx, options)?;
+            ctx.lazy().assume(expression, condition, options)
         })
     }
 }

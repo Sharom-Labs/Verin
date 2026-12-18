@@ -1,12 +1,14 @@
 //! Conditions and the operations on them: equal_to, always, sometimes,
 //! allows, and assume.
 //!
-//! So far: `equal_to` and the other relation builders (each builds its
-//! condition without deciding it), and `assume`.
+//! Building a condition never implicitly quantifies it.
 
 mod assume;
 mod equal_to;
 mod relations;
+
+#[doc(hidden)]
+pub use assume::refine_guarded;
 
 use verin_kernel::{RegistrationError, RegistryBuilder};
 
@@ -21,6 +23,9 @@ pub const OPERATIONS: &[&str] = &[
     "greater_than_or_equal_to",
     "element_of",
     "implies",
+    "always",
+    "sometimes",
+    "allows",
     "assume",
 ];
 

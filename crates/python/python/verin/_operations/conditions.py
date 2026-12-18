@@ -8,7 +8,8 @@ from typing import TYPE_CHECKING
 from verin import _verin
 
 if TYPE_CHECKING:
-    from verin import Condition, Expression
+    from verin import Condition, Expression, LazyExpression
+from verin._predicates import _Unknown, _decision, _WithLazy
 
 
 class ConditionsMethods:
@@ -72,13 +73,27 @@ class ConditionsMethods:
         """
         return _verin.call("element_of", self, set)
 
-    def assume(self, condition: Condition) -> Expression:
+    def allows(self, condition: Condition) -> bool | _Unknown:
+        """Whether the condition can hold where this expression is defined, including its guards. Returns Unknown when undecided.
+
+        Args:
+            condition: The condition to decide.
+        """
+        return _decision(_verin.call("allows", self, condition))
+
+    @_WithLazy
+    def assume(self, condition: Condition, *, refine: bool = False) -> Expression:
         """Returns this value restricted to where `condition` holds, with the rewrites the condition enables applied.
 
         Args:
             condition: The condition to attach, such as `x >= 0`.
+            refine: Also apply targeted rewrites enabled by the new facts.
         """
-        return _verin.call("assume", self, condition)
+        return _verin.call("assume", self, condition, refine)
+
+    @assume._deferred
+    def assume(self, condition: Condition, *, refine: bool = False) -> LazyExpression:
+        return _verin._defer("assume", self, condition, refine)
 
 
 EXPRESSION_METHODS = (ConditionsMethods,)
@@ -96,6 +111,14 @@ class ConditionsConditionMethods:
             other: The conclusion.
         """
         return _verin.call("implies", self, other)
+
+    def always(self) -> bool | _Unknown:
+        """Whether the condition holds everywhere it is defined. False requires a counterexample. Returns Unknown when undecided."""
+        return _decision(_verin.call("always", self))
+
+    def sometimes(self) -> bool | _Unknown:
+        """Whether the condition holds at some point of its defined domain. True requires a witness. Returns Unknown when undecided."""
+        return _decision(_verin.call("sometimes", self))
 
 
 CONDITION_METHODS = (ConditionsConditionMethods,)
