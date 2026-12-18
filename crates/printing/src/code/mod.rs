@@ -420,8 +420,11 @@ impl<'w> Printer<'_, 'w> {
                 && units::may_have_units(self.ctx, e)?
                 && let Some(name) = units::unit_name(self.ctx, e)? =>
             {
-                // The approved Python home of every SI unit.
-                self.out.push_str("units.si.");
+                self.out.push_str(if name.contains('.') {
+                    "units."
+                } else {
+                    "units.si."
+                });
                 self.out.push_str(&name);
                 Ok(())
             }

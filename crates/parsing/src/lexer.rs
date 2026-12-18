@@ -138,6 +138,7 @@ impl Lexer<'_> {
                 ));
             }
             '|' => Kind::Bar,
+            '.' => Kind::Dot,
             '#' => return self.slot(start),
             '~' | '!' => {
                 return Err(self

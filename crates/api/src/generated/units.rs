@@ -166,10 +166,10 @@ pub trait UnitsOperations {
     /// No certificate: There is no claim to certify.
     fn unit_catalogue(&self, options: UnitCatalogueOptions) -> Result<Vec<Vec<String>>, Error>;
 
-    /// Converts exactly within SI, accepting an explicit unit, a coherent system target, or Celsius for display; incompatible dimensions and kinds raise.
+    /// Converts exactly within the SI dimension system, accepting explicit units, system preferences, or an absolute offset scale; incompatible dimensions and kinds raise.
     ///
     /// - `expression`: The quantity to convert.
-    /// - `target`: A unit, a product of units such as `m/s`, or the system module `units.si`.
+    /// - `target`: A unit, a product of units such as `m/s`, or a system module such as `units.si` or `units.imperial`.
     ///
     /// Claim (`equivalence`): The result is `c * target` for an exact coefficient `c` free of units, equal to `expression`.
     /// Certificate: `unit_conversion`, checked by `unit_conversion`.

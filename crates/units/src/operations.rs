@@ -94,12 +94,12 @@ fn unit_catalogue(_: &Ctx<'_>, _: &[Value]) -> Result<Value, Error> {
 fn convert_units(ctx: &Ctx<'_>, arguments: &[Value]) -> Result<Value, Error> {
     let value = expression(arguments, 0, "expression")?;
     let result = match arguments.get(1) {
-        Some(Value::Text(name)) if name == "si" => conversion::to_si(ctx, value)?,
+        Some(Value::Text(name)) => conversion::to_system(ctx, value, name)?,
         Some(Value::Expr(target)) => conversion::convert_units(ctx, value, *target)?,
         _ => {
             return Err(invalid(
                 "target",
-                "use a unit expression or the units.si system as the target",
+                "use a unit expression or a units system module as the target",
             ));
         }
     };

@@ -835,12 +835,31 @@ impl<'w> Parser<'_, 'w, '_> {
 
     /// One unit factor with its power: `m`, `s²`, `m^(1/2)`, `(m/s)^2`.
     fn unit_power(&mut self) -> Result<Expr, Error> {
-        let token = self.take();
+        let mut token = self.take();
         let mut value = match token.kind {
             Kind::Name {
                 ref name,
                 ref decorations,
-            } if decorations.is_empty() => resolve::unit(self.ctx, self.source, name, &token)?,
+            } if decorations.is_empty() => {
+                if self.peek().kind != Kind::Dot {
+                    resolve::unit(self.ctx, self.source, name, &token)?
+                } else {
+                    let mut qualified = name.clone();
+                    while self.peek().kind == Kind::Dot {
+                        self.advance();
+                        let member = self.take();
+                        match member.kind {
+                            Kind::Name { name, decorations } if decorations.is_empty() => {
+                                qualified.push('.');
+                                qualified.push_str(&name);
+                                token.end = member.end;
+                            }
+                            _ => return Err(self.source.error(member.start, member.end, "expected a name after '.' in a qualified unit, as in [imperial.gallon]")),
+                        }
+                    }
+                    resolve::unit(self.ctx, self.source, &qualified, &token)?
+                }
+            }
             Kind::Integer(ref digits) if digits == "1" => self.ctx.integer(Integer::from_i64(1))?,
             Kind::Open => {
                 let inner = self.units_in_parentheses(&token)?;

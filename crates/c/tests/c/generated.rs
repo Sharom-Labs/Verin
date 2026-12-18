@@ -349,3 +349,25 @@ fn system_and_affine_unit_targets_work_from_c() {
         assert_eq!(session.text(output), "20 °C");
     }
 }
+
+#[test]
+fn a_named_unit_system_selects_its_own_gallon() {
+    let session = Session::new();
+    let quantity = session.parse("3 [imperial.gallon]");
+    let mut target = std::ptr::null_mut();
+    let mut result = 0;
+    unsafe {
+        assert_eq!(
+            verin_value_new_text(c"imperial".as_ptr(), 8, &mut target),
+            OK
+        );
+        assert_eq!(
+            verin_convert_units(session.ctx, quantity, target, std::ptr::null(), &mut result),
+            OK,
+            "{}",
+            session.message(),
+        );
+        verin_value_free(target);
+    }
+    assert_eq!(result, quantity);
+}

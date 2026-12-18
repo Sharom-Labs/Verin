@@ -301,7 +301,7 @@ unsafe fn convert_units_options(ctx: &Ctx<'_>, options: *const verin_convert_uni
     Ok(chosen)
 }
 
-/// Converts exactly within SI, accepting an explicit unit, a coherent system target, or Celsius for display; incompatible dimensions and kinds raise.
+/// Converts exactly within the SI dimension system, accepting explicit units, system preferences, or an absolute offset scale; incompatible dimensions and kinds raise.
 ///
 /// # Safety
 ///

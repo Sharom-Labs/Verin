@@ -222,14 +222,18 @@ impl<'w> Printer<'_, 'w> {
 
     fn call(&mut self, e: Expr, function: FunctionId, arguments: &'w [Expr]) -> Result<(), Error> {
         if self.units
-            && let Some(units::Display { coefficient, .. }) = units::display(self.ctx, e)?
+            && let Some(units::Display {
+                coefficient, scale, ..
+            }) = units::display(self.ctx, e)?
         {
             if let Some(decimal) = units::decimal(self.ctx, coefficient)? {
                 self.out.push_str(&decimal);
             } else {
                 self.expression(coefficient, level::PRODUCT)?;
             }
-            self.out.push_str(" °C");
+            self.out.push(' ');
+            self.out
+                .push_str(units::temperature_symbol(self.ctx, scale)?);
             return Ok(());
         }
         if self.units

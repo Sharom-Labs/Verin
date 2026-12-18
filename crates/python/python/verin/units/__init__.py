@@ -17,9 +17,13 @@ contain no symbols, so they mean the same in every workspace.
 """
 
 from verin._verin import Expression
-from verin._operations.units import quantity_kind, unit, unit_catalogue
+from verin._operations.units import quantity_kind, unit
 
-from verin.units import si
+from verin.units import astronomical, cgs, imperial, si, us_customary
+
+from ._system import catalogue
+
+_SYSTEMS = {system.__name__.rsplit(".", 1)[-1]: system for system in (si, imperial, us_customary, astronomical, cgs)}
 
 
 class QuantityKind:
@@ -33,7 +37,13 @@ class QuantityKind:
         self.name = name
         self.set: Expression = quantity_kind(name)
         self.difference: Expression = quantity_kind(f"{name}.difference")
-        self._units = {unit_name: getattr(si, unit_name) for unit_name in unit_names}
+        self._units = {}
+        for qualified in unit_names:
+            home, _, member = qualified.rpartition(".")
+            # An ambiguous name belongs only to its own system module.
+            if member in _AMBIGUOUS:
+                continue
+            self._units[member] = getattr(_SYSTEMS[home or "si"], member)
 
     def __getattr__(self, attribute: str) -> Expression:
         try:
@@ -52,7 +62,7 @@ class QuantityKind:
 
 def _kinds() -> dict[str, QuantityKind]:
     members: dict[str, list[str]] = {}
-    for unit_name, kind in unit_catalogue():
+    for unit_name, kind in catalogue():
         if kind:
             members.setdefault(kind, [])
             if unit_name:
@@ -60,7 +70,15 @@ def _kinds() -> dict[str, QuantityKind]:
     return {kind: QuantityKind(kind, names) for kind, names in members.items()}
 
 
+_SEEN = set()
+_AMBIGUOUS = set()
+for _qualified, _ in catalogue():
+    _member = _qualified.rsplit(".", 1)[-1]
+    if _member in _SEEN:
+        _AMBIGUOUS.add(_member)
+    _SEEN.add(_member)
+
 _KINDS = _kinds()
 globals().update(_KINDS)
 
-__all__ = ["QuantityKind", "si", "unit", *_KINDS]
+__all__ = ["QuantityKind", "unit", *_SYSTEMS, *_KINDS]

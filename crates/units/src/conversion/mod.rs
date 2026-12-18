@@ -44,6 +44,49 @@ pub fn convert_units(ctx: &Ctx<'_>, value: Expr, target: Expr) -> Result<Expr, E
     preserve_kind(ctx, result, from, to)
 }
 
+/// Module preferences are display choices within the same SI dimension
+/// system. An unlisted kind keeps its preferred coherent SI unit.
+pub(crate) fn to_system(ctx: &Ctx<'_>, value: Expr, system: &str) -> Result<Expr, Error> {
+    let preferred: &[&str] = match system {
+        "si" => return to_si(ctx, value),
+        "imperial" => &["imperial.yard", "imperial.pound", "imperial.gallon"],
+        "us_customary" => &[
+            "imperial.yard",
+            "imperial.pound",
+            "us_customary.gallon",
+            "us_customary.fahrenheit",
+        ],
+        "astronomical" => &[
+            "astronomical.parsec",
+            "astronomical.julian_year",
+            "astronomical.jansky",
+        ],
+        "cgs" => &["cgs.dyne", "cgs.erg", "cgs.gal", "cgs.poise", "cgs.stokes"],
+        _ => {
+            return Err(Error::new(
+                ErrorKind::InvalidArgument {
+                    parameter: "target".into(),
+                },
+                format!("unknown unit system '{system}'"),
+            ));
+        }
+    };
+    let value = ctx.force(value)?;
+    let signature = Signature::of(ctx, value)?;
+    for name in preferred {
+        let unit = catalogue::lookup(name)?;
+        let entry = unit.entry;
+        if entry.dimension == signature.dimension
+            && i64::from(entry.radians) * 12 == signature.radians
+            && i64::from(entry.steradians) * 12 == signature.steradians
+            && entry.group == signature.group
+        {
+            return convert_units(ctx, value, atoms::atom(ctx, unit)?);
+        }
+    }
+    to_si(ctx, value)
+}
+
 /// Convert to the preferred coherent unit without dropping an explicit kind.
 pub(crate) fn to_si(ctx: &Ctx<'_>, value: Expr) -> Result<Expr, Error> {
     let value = ctx.force(value)?;

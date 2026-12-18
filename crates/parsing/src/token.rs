@@ -50,6 +50,7 @@ pub(crate) enum Kind {
     OpenBracket,
     CloseBracket,
     Comma,
+    Dot,
     /// `|`, around a magnitude: `|x|`.
     Bar,
     End,

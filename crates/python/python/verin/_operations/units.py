@@ -23,10 +23,10 @@ class UnitsMethods:
     __slots__ = ()
 
     def convert_units(self, target: Expression | ModuleType, *, budget: timedelta | dict[str, int | timedelta] | None = None) -> Expression:
-        """Converts exactly within SI, accepting an explicit unit, a coherent system target, or Celsius for display; incompatible dimensions and kinds raise.
+        """Converts exactly within the SI dimension system, accepting explicit units, system preferences, or an absolute offset scale; incompatible dimensions and kinds raise.
 
         Args:
-            target: A unit, a product of units such as `m/s`, or the system module `units.si`.
+            target: A unit, a product of units such as `m/s`, or a system module such as `units.si` or `units.imperial`.
             budget: Time and/or process memory caps for this call.
         """
         return _verin.call("convert_units", self, target, budget=budget)

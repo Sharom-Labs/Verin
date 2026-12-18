@@ -155,27 +155,21 @@ pub(crate) fn names() -> impl Iterator<Item = (String, Unit)> {
 /// The unit with this exact name. Additional systems use their qualified
 /// name, so a US gallon can never be mistaken for an imperial gallon.
 pub(crate) fn lookup(name: &str) -> Result<Unit, Error> {
-    let normalized = name.replace('\u{00B5}', "\u{03BC}");
-    if normalized.contains('.') {
-        if let Some(index) = SYSTEM_ENTRIES
-            .iter()
-            .position(|entry| entry.name == normalized)
-        {
-            return Ok(Unit {
-                entry: &SYSTEM_ENTRIES[index],
-                index: ENTRIES.len() + index,
-                prefix_slot: 0,
-            });
-        }
-        return Err(unknown_unit(name));
+    if name.as_bytes().contains(&b'.') {
+        return lookup_qualified(name);
     }
-    let find = |name: &str| {
-        ENTRIES
-            .iter()
-            .enumerate()
-            .find(|(_, entry)| entry.name == name)
+    let normalized;
+    let name = if name.starts_with('µ') {
+        normalized = name.replacen('µ', "μ", 1);
+        normalized.as_str()
+    } else {
+        name
     };
-    if let Some((index, entry)) = find(&normalized) {
+    let find = |name: &str| {
+        let index = ENTRIES.iter().position(|entry| entry.name == name)?;
+        Some((index, &ENTRIES[index]))
+    };
+    if let Some((index, entry)) = find(name) {
         return Ok(Unit {
             entry,
             index,
@@ -183,7 +177,7 @@ pub(crate) fn lookup(name: &str) -> Result<Unit, Error> {
         });
     }
     for (slot, (prefix, _)) in PREFIXES.iter().enumerate() {
-        if let Some(rest) = normalized.strip_prefix(prefix)
+        if let Some(rest) = name.strip_prefix(prefix)
             && let Some((index, entry)) = find(rest)
             && allows_prefix(entry, slot + 1)
         {
@@ -197,6 +191,19 @@ pub(crate) fn lookup(name: &str) -> Result<Unit, Error> {
     Err(unknown_unit(name))
 }
 
+#[cold]
+fn lookup_qualified(name: &str) -> Result<Unit, Error> {
+    let Some(index) = SYSTEM_ENTRIES.iter().position(|entry| entry.name == name) else {
+        return Err(unknown_unit(name));
+    };
+    Ok(Unit {
+        entry: &SYSTEM_ENTRIES[index],
+        index: ENTRIES.len() + index,
+        prefix_slot: 0,
+    })
+}
+
+#[cold]
 fn unknown_unit(name: &str) -> Error {
     if matches!(name, "Np" | "B" | "dB") {
         return Error::new(
@@ -209,7 +216,13 @@ fn unknown_unit(name: &str) -> Error {
         );
     }
     // Each stem with the prefixes it takes, so every candidate is a unit.
-    let stems = ENTRIES.iter().chain(SYSTEM_ENTRIES.iter()).map(|entry| {
+    let qualified = name.as_bytes().contains(&b'.');
+    let entries = if qualified {
+        SYSTEM_ENTRIES.as_slice()
+    } else {
+        &ENTRIES
+    };
+    let stems = entries.iter().map(|entry| {
         let prefixes = std::iter::once("").chain(
             PREFIXES
                 .iter()
@@ -229,6 +242,10 @@ fn unknown_unit(name: &str) -> Error {
             name: name.to_string(),
             suggestions,
         },
-        format!("'{name}' is not an SI unit or a unit accepted for use with the SI{hint}"),
+        if qualified {
+            format!("'{name}' is not a catalogue unit{hint}")
+        } else {
+            format!("'{name}' is not an SI unit or a unit accepted for use with the SI{hint}")
+        },
     )
 }
