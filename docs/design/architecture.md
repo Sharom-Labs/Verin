@@ -257,13 +257,13 @@ exact-quotient heap used in GCD searches are outside these roots. The contracts
 in `Cedar.Verified.Poly.Multivariate` interpret sparse terms as Mathlib
 `MvPolynomial`s. Proved so far: a division trace implies the multiply-back
 identity and a fully reduced remainder; the extracted monomial comparison (all
-three orders) and monomial product meet their contracts; single-term
-multiplication meets its contract over both rings whenever the coefficient
-product is partially correct (for every run, with no size or readiness
-assumption); and so the extracted schoolbook product meets its contract
-whenever addition does and the coefficient product is partially correct.
-Addition and subtraction, the division loop's trace, and partial correctness
-of the arithmetic primitives (product, sum, difference) are still open.
+three orders) and monomial product meet their contracts; and single-term
+multiplication, addition, subtraction, and schoolbook multiplication meet
+theirs over both rings whenever the coefficient product, sum, and difference
+are partially correct (for every run, with no size or readiness assumption).
+Still open: that partial correctness of the arithmetic primitives (the
+existing proofs assume readiness and size bounds), and that the extracted
+division loop produces a division trace.
 
 The model links Cedar's integers, rationals, errors, and checkpoints to the
 existing arithmetic model. Its remaining library glue is definitional:
