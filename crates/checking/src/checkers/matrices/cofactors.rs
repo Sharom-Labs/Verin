@@ -33,26 +33,29 @@ pub(crate) fn check_cofactor(
     let (Some(row), Some(column)) = (row.to_i64(), column.to_i64()) else {
         return Ok(EvidenceLevel::Unsupported);
     };
-    check_one(ctx, *matrix, row as usize, column as usize, *result)
+    check_one(ctx, *matrix, row, column, *result)
 }
 
 fn check_one(
     ctx: &Ctx<'_>,
     matrix: Expr,
-    row: usize,
-    column: usize,
+    row: i64,
+    column: i64,
     result: Expr,
 ) -> Result<EvidenceLevel, Error> {
     let roots = [matrix, result];
     let claim = || -> Result<Expr, Error> {
-        let row = ctx.integer(cedar_kernel::Integer::from_i64(row as i64))?;
-        let column = ctx.integer(cedar_kernel::Integer::from_i64(column as i64))?;
+        let row = ctx.integer(cedar_kernel::Integer::from_i64(row))?;
+        let column = ctx.integer(cedar_kernel::Integer::from_i64(column))?;
         ctx.construct_builtin(BuiltinFunction::Tuple, &[matrix, row, column, result])
     };
     let outcome = check_at_points(ctx, &roots, |evaluator| {
         let run = evaluator.ctx.run();
         let a = take!(input_at(evaluator, matrix));
         let value = take!(scalar_at(evaluator, result));
+        let (Ok(row), Ok(column)) = (usize::try_from(row), usize::try_from(column)) else {
+            return Ok(Verdict::Fails);
+        };
         if a.rows != a.columns || row >= a.rows || column >= a.columns {
             return Ok(Verdict::Fails);
         }
@@ -69,9 +72,9 @@ pub(crate) fn check_cofactor_payload(
     let [matrix, row, column, value] = payload else {
         return Ok(EvidenceLevel::Failed);
     };
-    let index = |e: Expr| -> Result<Option<usize>, Error> {
+    let index = |e: Expr| -> Result<Option<i64>, Error> {
         Ok(match ctx.view(e)? {
-            NodeView::Integer(value) => value.to_i64().map(|v| v as usize),
+            NodeView::Integer(value) => value.to_i64(),
             _ => None,
         })
     };

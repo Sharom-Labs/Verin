@@ -317,7 +317,9 @@ fn check_determinant(
     let Some((found, result)) = expressions(inputs, output) else {
         return Ok(EvidenceLevel::Unsupported);
     };
-    let matrix = found[0];
+    let &[matrix] = found.as_slice() else {
+        return Ok(EvidenceLevel::Unsupported);
+    };
     run_check(
         ctx,
         "determinant",
@@ -342,7 +344,9 @@ fn check_inverse(ctx: &Ctx<'_>, inputs: &[Value], output: &Value) -> Result<Evid
     let Some((found, result)) = expressions(inputs, output) else {
         return Ok(EvidenceLevel::Unsupported);
     };
-    let matrix = found[0];
+    let &[matrix] = found.as_slice() else {
+        return Ok(EvidenceLevel::Unsupported);
+    };
     run_check(
         ctx,
         "inverse",
@@ -369,7 +373,9 @@ fn check_linear_solve(
     let Some((found, result)) = expressions(inputs, output) else {
         return Ok(EvidenceLevel::Unsupported);
     };
-    let (matrix, right) = (found[0], found[1]);
+    let &[matrix, right] = found.as_slice() else {
+        return Ok(EvidenceLevel::Unsupported);
+    };
     run_check(
         ctx,
         "linear_solve",
@@ -397,7 +403,9 @@ fn check_row_reduce(
     let Some((found, result)) = expressions(inputs, output) else {
         return Ok(EvidenceLevel::Unsupported);
     };
-    let matrix = found[0];
+    let &[matrix] = found.as_slice() else {
+        return Ok(EvidenceLevel::Unsupported);
+    };
     run_check(
         ctx,
         "row_reduce",
@@ -529,7 +537,9 @@ fn check_characteristic_polynomial(
     let Some((found, result)) = expressions(inputs, output) else {
         return Ok(EvidenceLevel::Unsupported);
     };
-    let (matrix, variable) = (found[0], found[1]);
+    let &[matrix, variable] = found.as_slice() else {
+        return Ok(EvidenceLevel::Unsupported);
+    };
     if !matches!(ctx.view(variable)?, NodeView::Symbol(_)) {
         return Ok(EvidenceLevel::Unsupported);
     }
