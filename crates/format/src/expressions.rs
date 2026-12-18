@@ -16,15 +16,16 @@
 //! | 6 | call | function, count, argument nodes |
 //! | 7 | application | head node, count, argument nodes |
 //! | 8 | guarded | value node, count, condition nodes |
+//! | 9 | fresh symbol (opt-in) | invocation (16-byte LE), local index, decorations, optional domain node |
 //!
 //! A function is its name and decorations. Decorations are: count and
 //! marks over, count and marks under (one byte each, in `Mark` declaration
 //! order from 0), optional left superscript, optional left subscript, and
-//! the number of primes (one byte). Pending values and fresh symbols cannot
-//! be written in version 1.
+//! the number of primes (one byte). Pending values cannot be written; fresh
+//! symbols require an enclosing format that opts in.
 
 use cedar_kernel::{
-    Ctx, Decorations, Error, Expr, FunctionId, IdMap, Mark, NodeView, SymbolOptions,
+    Ctx, Decorations, Error, Expr, FreshOrigin, FunctionId, IdMap, Mark, NodeView, SymbolOptions,
 };
 
 use super::invalid;
@@ -48,6 +49,7 @@ pub(crate) struct ExpressionWriter<'c, 'w> {
     ctx: &'c Ctx<'w>,
     numbers: IdMap<Expr, u64>,
     table: Encoder,
+    fresh: bool,
 }
 
 impl<'c, 'w> ExpressionWriter<'c, 'w> {
@@ -56,7 +58,12 @@ impl<'c, 'w> ExpressionWriter<'c, 'w> {
             ctx,
             numbers: IdMap::default(),
             table: Encoder::default(),
+            fresh: false,
         }
+    }
+
+    pub(crate) fn allow_fresh(&mut self) {
+        self.fresh = true;
     }
 
     /// The table: node count, then the nodes.
@@ -86,14 +93,19 @@ impl<'c, 'w> ExpressionWriter<'c, 'w> {
             }
             NodeView::Symbol(id) => {
                 let definition = self.ctx.symbol_definition(id)?;
-                if definition.fresh.is_some() {
-                    return Err(invalid(
-                        "fresh symbols cannot be written in format version 1",
-                    ));
+                if definition.fresh.is_some() && !self.fresh {
+                    return Err(invalid("this format cannot carry fresh symbols"));
                 }
                 let domain = definition.domain.map(|d| self.number(d)).transpose()?;
-                node.byte(2);
-                node.text(definition.name);
+                if let Some(origin) = definition.fresh {
+                    node.byte(9);
+                    node.bytes
+                        .extend_from_slice(&origin.invocation.to_le_bytes());
+                    node.unsigned(u64::from(origin.local_index));
+                } else {
+                    node.byte(2);
+                    node.text(definition.name);
+                }
                 decorations(&mut node, definition.decorations);
                 optional_number(&mut node, domain);
             }
@@ -216,13 +228,23 @@ fn read_decorations(input: &mut Decoder<'_>) -> Result<Decorations, Error> {
 /// the context (so calls are constructed again, as canonical nodes are).
 pub(crate) struct ExpressionReader {
     nodes: Vec<Expr>,
+    fresh: bool,
 }
 
 impl ExpressionReader {
     pub(crate) fn read(ctx: &Ctx<'_>, input: &mut Decoder<'_>) -> Result<Self, Error> {
+        Self::read_with_fresh(ctx, input, false)
+    }
+
+    pub(crate) fn read_with_fresh(
+        ctx: &Ctx<'_>,
+        input: &mut Decoder<'_>,
+        fresh: bool,
+    ) -> Result<Self, Error> {
         let count = input.length()?;
         let mut reader = ExpressionReader {
             nodes: Vec::with_capacity(count),
+            fresh,
         };
         for _ in 0..count {
             ctx.check()?;
@@ -325,6 +347,23 @@ impl ExpressionReader {
                 let value = self.expression(input)?;
                 let conditions = self.expressions(input)?;
                 ctx.guarded(value, &conditions)
+            }
+            9 if self.fresh => {
+                let invocation = u128::from_le_bytes(input.take_slice(16)?.try_into().unwrap());
+                let local_index = u32::try_from(input.unsigned()?)
+                    .map_err(|_| invalid("a fresh symbol index is too large"))?;
+                let decorations = read_decorations(input)?;
+                let domain = self.optional_expression(input)?;
+                ctx.restore_fresh_symbol(
+                    FreshOrigin {
+                        invocation,
+                        local_index,
+                    },
+                    SymbolOptions {
+                        decorations,
+                        domain,
+                    },
+                )
             }
             tag => Err(invalid(format!("node tag {tag} is unknown"))),
         }

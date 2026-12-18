@@ -120,7 +120,7 @@ impl ResultCache for WorkspaceCache {
                     }
                     self.disk.count_hit();
                     self.remember(key);
-                    return Ok(stored.output);
+                    return stored.output;
                 }
                 Found::Answer(_) | Found::Unusable => {}
                 Found::Damaged => store.remove(key),
@@ -129,13 +129,13 @@ impl ResultCache for WorkspaceCache {
         self.disk.count_miss();
         let start = ctx.run().clock().elapsed();
         let (output, steps) = match recorder {
-            None => (compute(ctx)?, None),
+            None => (compute(ctx), None),
             Some(recorder) => {
                 let collector = Arc::new(Collector {
                     forward: recorder,
                     steps: Mutex::new(Vec::new()),
                 });
-                let output = ctx.with_recorder(collector.clone(), |ctx| compute(ctx))?;
+                let output = ctx.with_recorder(collector.clone(), |ctx| compute(ctx));
                 let steps = std::mem::take(&mut *lock(&collector.steps));
                 (output, Some(steps))
             }
@@ -146,7 +146,7 @@ impl ResultCache for WorkspaceCache {
                 ctx, &opened, key, identity, operation, arguments, &output, steps,
             );
         }
-        Ok(output)
+        output
     }
 }
 
@@ -162,7 +162,7 @@ impl WorkspaceCache {
         identity: BuildIdentity,
         operation: OperationId,
         arguments: &[Value],
-        output: &Value,
+        output: &Result<Value, Error>,
         steps: Option<Vec<RecordedStep>>,
     ) {
         let Ok(store) = &opened.store else {

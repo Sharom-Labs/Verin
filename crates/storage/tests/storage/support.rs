@@ -47,7 +47,7 @@ fn quick_identity(_ctx: &Ctx<'_>, arguments: &[Value]) -> Result<Value, Error> {
     Ok(arguments[0].clone())
 }
 
-/// Makes a fresh symbol, which the entry format cannot hold.
+/// Makes a fresh symbol whose identity depends on the invocation.
 fn fresh(ctx: &Ctx<'_>, _arguments: &[Value]) -> Result<Value, Error> {
     COMPUTED.with(|count| count.set(count.get() + 1));
     Ok(Value::Expr(ctx.fresh_symbol(0, SymbolOptions::default())?))

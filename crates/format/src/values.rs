@@ -28,8 +28,13 @@ impl<'c, 'w> ValueWriter<'c, 'w> {
         }
     }
 
-    /// A value, as in `STEP`. Pending values and fresh symbols cannot be
-    /// written.
+    /// Enables the stable fresh-origin node encoding for versioned storage formats.
+    pub fn with_fresh_symbols(mut self) -> Self {
+        self.expressions.allow_fresh();
+        self
+    }
+
+    /// A value, as in `STEP`. Pending values cannot be written.
     pub fn value(&mut self, value: &Value) -> Result<(), Error> {
         write_value(self.ctx, &mut self.expressions, &mut self.out, value)
     }
@@ -86,6 +91,13 @@ impl<'b> ValueReader<'b> {
     pub fn new(ctx: &Ctx<'_>, body: &'b [u8]) -> Result<Self, Error> {
         let mut input = Decoder::new(body);
         let expressions = ExpressionReader::read(ctx, &mut input)?;
+        Ok(ValueReader { expressions, input })
+    }
+
+    /// Reads a format whose version supports the fresh-origin node encoding.
+    pub fn with_fresh_symbols(ctx: &Ctx<'_>, body: &'b [u8]) -> Result<Self, Error> {
+        let mut input = Decoder::new(body);
+        let expressions = ExpressionReader::read_with_fresh(ctx, &mut input, true)?;
         Ok(ValueReader { expressions, input })
     }
 

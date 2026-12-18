@@ -1,8 +1,8 @@
-//! The save file format, tag `WORK`, version 1.
+//! The save file format, tag `WORK`, version 2.
 //!
 //! After the 16-byte header, a value body
 //! (`cedar_format::ValueWriter`): the expression table (which
-//! holds every symbol the values use, by name, decorations, and domain),
+//! holds every symbol the values use, by name or fresh origin, decorations, and domain),
 //! then
 //!
 //! 1. the engine version (string);
@@ -23,7 +23,7 @@ use super::SavedItem;
 use crate::invalid;
 
 pub const WORK_TAG: [u8; 4] = *b"WORK";
-pub const WORK_VERSION: u32 = 1;
+pub const WORK_VERSION: u32 = 2;
 
 pub(crate) struct Contents<'b> {
     pub(crate) engine_version: String,
@@ -33,7 +33,7 @@ pub(crate) struct Contents<'b> {
 }
 
 pub(crate) fn write(ctx: &Ctx<'_>, contents: &Contents<'_>) -> Result<Vec<u8>, Error> {
-    let mut writer = ValueWriter::new(ctx);
+    let mut writer = ValueWriter::new(ctx).with_fresh_symbols();
     writer.text(&contents.engine_version);
     writer.unsigned(contents.saved_at);
     writer.unsigned(contents.items.len() as u64);
@@ -80,7 +80,7 @@ fn write_item(writer: &mut ValueWriter<'_, '_>, item: &SavedItem) -> Result<(), 
 }
 
 pub(crate) fn read<'b>(ctx: &Ctx<'_>, bytes: &'b [u8]) -> Result<Contents<'b>, Error> {
-    let mut reader = ValueReader::new(ctx, body(bytes, WORK_TAG, WORK_VERSION)?)?;
+    let mut reader = ValueReader::with_fresh_symbols(ctx, body(bytes, WORK_TAG, WORK_VERSION)?)?;
     let engine_version = reader.text()?;
     let saved_at = reader.unsigned()?;
     let count = reader.length()?;
