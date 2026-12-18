@@ -65,6 +65,7 @@ if __name__ == "__main__":
         "--start-from=crate::core::structure",
         "--start-from=crate::core::irreducible",
         "--start-from=crate::core::solutions",
+        "--start-from=crate::core::isolation",
         "--start-from=crate::core::units",
         "--include=cedar_polynomials::multivariate::rational",
         "--include=cedar_polynomials::univariate::modular",

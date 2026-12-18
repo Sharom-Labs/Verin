@@ -3,6 +3,7 @@ public import Cedar.Verified.Checking.Structure.Derivative
 public import Cedar.Verified.Checking.Structure.Biquadratic
 public import Cedar.Verified.Checking.Structure.ZassenhausReplay
 public import Cedar.Verified.Checking.Claim.Identity
+public import Cedar.Verified.Checking.Isolation.Tower
 public import Cedar.Rules.AlgebraicNumbers
 import all Cedar.Extracted.Checking.Gaussian
 
@@ -196,5 +197,17 @@ theorem minimal_replay_sound {z : ℂ} {box : Set ℂ} {p q r : ℚ[X]} {m : ℕ
     (excluded : ∀ y ∈ box, aeval y r ≠ 0) (replay : RationalReplay q) :
     aeval z q = 0 ∧ q * C q.leadingCoeff⁻¹ = minpoly ℚ z :=
   Cedar.Rules.minimalPolynomialCertificate inside zero factors excluded (rational_sound replay)
+
+/-- Direct quotient annihilation and independent irreducibility together
+identify the minimal polynomial; no winding-count verdict is needed. -/
+theorem minimal_tower_replay_sound {e : ClosedKind} {z : ℂ} {p : cedar_checking.core.isolation.Coeffs}
+    {w : Usize} {c : cedar_checking.core.solutions.Combination}
+    (table : Table env lits) (valid : Claim.Valid e) (value : Claim.source env e = .number z)
+    (relations : Solutions.OnCase env c)
+    (zero : cedar_checking.core.isolation.annuls w p e c lits run = ok (.Ok true))
+    (replay : RationalReplay (Isolation.rationalPoly env p)) :
+    let q := Isolation.rationalPoly env p
+    q * C q.leadingCoeff⁻¹ = minpoly ℚ z :=
+  Isolation.minimal_sound table valid value relations zero (rational_sound replay)
 
 end Cedar.Verified.Checking.Structure

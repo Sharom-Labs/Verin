@@ -128,6 +128,15 @@ in `Cedar.Extracted.Arithmetic.Model`. Each must have an inhabited shape (a
 type, or a function into Aeneas's `Result`), so they cannot prove `False`.
 The claims Lean checks at run time, below, get only the first three.
 
+### Extracted root and algebraic-value checks
+
+The [Stage 6 checker](checker-extraction.md#stage-6-as-built-real-isolation-and-algebraic-values)
+can give `cedar_proved` without running Lean for complete real isolation,
+quotient-certified conversions with a common real singleton, and minimal
+polynomials with a proved irreducibility verdict. Complex rectangles still
+need the separate replay below. A successful tower reduction alone does
+not prove minimality, nor do overlapping enclosures prove equality.
+
 ### As built: Lean replay (2026-12-17)
 
 Results of these kinds now reach `lean_certified`: Lean checks a theorem

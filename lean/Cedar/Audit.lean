@@ -201,6 +201,17 @@ import all Cedar.Verified.Checking.Identity.Domains
 import all Cedar.Verified.Checking.Identity.Powers
 import all Cedar.Verified.Checking.Identity.Reader
 import all Cedar.Verified.Checking.Identity.Representation
+import all Cedar.Verified.Checking.Isolation.Answer
+import all Cedar.Verified.Checking.Isolation.Bounds
+import all Cedar.Verified.Checking.Isolation.Complete
+import all Cedar.Verified.Checking.Isolation.Identification
+import all Cedar.Verified.Checking.Isolation.Order
+import all Cedar.Verified.Checking.Isolation.Real
+import all Cedar.Verified.Checking.Isolation.Sequence
+import all Cedar.Verified.Checking.Isolation.Sturm
+import all Cedar.Verified.Checking.Isolation.Ties
+import all Cedar.Verified.Checking.Isolation.Tower
+import all Cedar.Verified.Checking.Isolation.Variations
 import all Cedar.Verified.Checking.Jet.Branch
 import all Cedar.Verified.Checking.Jet.Claims
 import all Cedar.Verified.Checking.Jet.Composition

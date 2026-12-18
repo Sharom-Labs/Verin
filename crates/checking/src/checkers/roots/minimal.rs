@@ -19,7 +19,7 @@ pub const KIND: &str = "algebraic_value";
 
 /// `KIND` is also the checker's name.
 pub(crate) const CHECKS: super::super::Checks = super::super::Checks {
-    verified: false,
+    verified: true,
     operations: &[
         ("minimal_polynomial", KIND, Some(operation)),
         ("to_root", KIND, Some(operation)),
@@ -184,7 +184,32 @@ fn canonical_polynomial(ctx: &Ctx<'_>, result: Expr, x: Expr, q: &Poly) -> Resul
     Ok(result == ctx.construct_builtin(cedar_kernel::BuiltinFunction::Add, &terms)?)
 }
 
-fn verify(ctx: &Ctx<'_>, payload: &[Expr]) -> Result<Level, Error> {
+// Minimality needs both extracted quotient membership and proved
+// irreducibility. Winding counts can refute a witness but are not proof
+// of annihilation on this path.
+fn minimal(
+    ctx: &Ctx<'_>,
+    e: Expr,
+    q: &Poly,
+    irreducible: impl FnOnce() -> Result<bool, Error>,
+) -> Result<Level, Error> {
+    Ok(
+        if super::tower::vanishes(ctx, e, q)?.is_some() && irreducible()? {
+            Level::CedarProved
+        } else {
+            Level::Inconclusive
+        },
+    )
+}
+fn equality(ctx: &Ctx<'_>, e: Expr, result: Expr, q: &Poly) -> Result<Level, Error> {
+    Ok(if super::tower::same(ctx, e, result, q)? {
+        Level::CedarProved
+    } else {
+        Level::Inconclusive
+    })
+}
+
+fn replay(ctx: &Ctx<'_>, payload: &[Expr]) -> Result<Option<(irreducible::Replay, Level)>, Error> {
     let &[
         e,
         variable,
@@ -195,46 +220,55 @@ fn verify(ctx: &Ctx<'_>, payload: &[Expr]) -> Result<Level, Error> {
         ref lifts @ ..,
     ] = payload
     else {
-        return Ok(Level::Failed);
+        return Ok(None);
     };
     let (Some(ann), Some(q)) = (read_lambda(ctx, relation)?, read_lambda(ctx, polynomial)?) else {
-        return Ok(Level::Failed);
+        return Ok(None);
     };
     let NodeView::Integer(p) = ctx.view(prime)? else {
-        return Ok(Level::Failed);
+        return Ok(None);
     };
     let Some(p) = p.to_i64().and_then(|i| u64::try_from(i).ok()) else {
-        return Ok(Level::Failed);
+        return Ok(None);
     };
     let mut parts = vec![];
     for &l in lifts {
         let Some(g) = read_lambda(ctx, l)? else {
-            return Ok(Level::Failed);
+            return Ok(None);
         };
         parts.push(g);
     }
-    let replay = irreducible::check(ctx, &q, p, &parts)?;
-    if replay == irreducible::Replay::Refuted || !proves_root(ctx, e, &ann, &q)? {
-        return Ok(Level::Failed);
+    let witness = irreducible::check(ctx, &q, p, &parts)?;
+    if witness == irreducible::Replay::Refuted || !proves_root(ctx, e, &ann, &q)? {
+        return Ok(None);
     }
-    let correct = if matches!(ctx.view(variable)?,NodeView::Integer(i) if i.is_zero()) {
+    let level = if matches!(ctx.view(variable)?,NodeView::Integer(i) if i.is_zero()) {
         let r = quotient::annihilator(ctx, result)?;
-        proves_root(ctx, result, &r, &q)? && same_root(ctx, &q, e, result)?
+        if !proves_root(ctx, result, &r, &q)? || !same_root(ctx, &q, e, result)? {
+            return Ok(None);
+        }
+        if witness == irreducible::Replay::Proved {
+            equality(ctx, e, result, &q)?
+        } else {
+            Level::Inconclusive
+        }
     } else {
-        canonical_polynomial(ctx, result, variable, &q)?
+        if !canonical_polynomial(ctx, result, variable, &q)? {
+            return Ok(None);
+        }
+        minimal(ctx, e, &q, || Ok(witness == irreducible::Replay::Proved))?
     };
-    Ok(if !correct {
-        Level::Failed
-    } else if replay == irreducible::Replay::Proved {
-        Level::CedarProved
-    } else {
-        Level::Inconclusive
-    })
+    Ok(Some((witness, level)))
+}
+
+pub(crate) fn validated(ctx: &Ctx<'_>, payload: &[Expr]) -> Result<Option<Level>, Error> {
+    Ok(replay(ctx, payload)?
+        .and_then(|(witness, level)| (witness == irreducible::Replay::Proved).then_some(level)))
 }
 
 pub(crate) fn certificate(ctx: &Ctx<'_>, payload: &[Expr]) -> Result<Level, Error> {
-    match verify(ctx, payload) {
-        Ok(level) => Ok(level),
+    match replay(ctx, payload) {
+        Ok(level) => Ok(level.map_or(Level::Failed, |(_, level)| level)),
         Err(e)
             if matches!(
                 e.kind,
@@ -251,30 +285,37 @@ pub(crate) fn operation(ctx: &Ctx<'_>, inputs: &[Value], output: &Value) -> Resu
     let (Some(Value::Expr(e)), Value::Expr(result)) = (inputs.first(), output) else {
         return Ok(Level::Unsupported);
     };
-    let ann = quotient::annihilator(ctx, *e)?;
-    let q = if let Some(Value::Expr(x)) = inputs.get(1) {
+    if let Some(Value::Expr(x)) = inputs.get(1) {
         let Some(q) = read_expanded(ctx, *result, *x)? else {
             return Err(super::refuted(*result, "not a polynomial"));
         };
-        if !canonical_polynomial(ctx, *result, *x, &q)? {
+        if !canonical_polynomial(ctx, *result, *x, &q)?
+            || q.leading_coefficient().is_negative()
+            || q.content(ctx.run())? != cedar_arithmetic::Integer::ONE
+        {
             return Err(super::refuted(*result, "not the normalized polynomial"));
         }
-        q
+        let ann = quotient::annihilator(ctx, *e)?;
+        if !proves_root(ctx, *e, &ann, &q)? {
+            return Err(super::refuted(*result, "not an annihilating factor"));
+        }
+        minimal(ctx, *e, &q, || irreducible::proved_with_search(ctx, &q))
     } else {
-        let factors = ann.factor(ctx.run()).map_err(internal)?.factors;
-        let q = &factors[select(ctx, *e, &factors)?].0;
-        let r = quotient::annihilator(ctx, *result)?;
-        if !proves_root(ctx, *result, &r, q)? || !same_root(ctx, q, *e, *result)? {
+        let q = quotient::annihilator(ctx, *result)?;
+        let level = equality(ctx, *e, *result, &q)?;
+        if level == Level::CedarProved {
+            return Ok(level);
+        }
+        // Failure to obtain a proof does not refute equality. Only
+        // disjoint guaranteed enclosures do, without a winding count.
+        if let (Some(a), Some(b)) = (area(ctx, *e, 128)?, area(ctx, *result, 128)?)
+            && (a.real_upper < b.real_lower
+                || b.real_upper < a.real_lower
+                || a.imaginary_upper < b.imaginary_lower
+                || b.imaginary_upper < a.imaginary_lower)
+        {
             return Err(super::refuted(*result, "different algebraic value"));
         }
-        q.clone()
-    };
-    if !proves_root(ctx, *e, &ann, &q)? {
-        return Err(super::refuted(*result, "not the minimal polynomial"));
+        Ok(level)
     }
-    Ok(if irreducible::proved_with_search(ctx, &q)? {
-        Level::CedarProved
-    } else {
-        Level::Inconclusive
-    })
 }
