@@ -85,28 +85,6 @@ pub(super) fn restrictions(
     Ok(true)
 }
 
-pub(super) fn difference(
-    ctx: &Ctx<'_>,
-    width: usize,
-    a: &Reading,
-    b: &Reading,
-    out: &mut Vec<Obstruction>,
-) -> Result<bool, Error> {
-    let p = |v| pair(ctx, width, v);
-    accepted(
-        (|| {
-            identity::cross_difference(
-                &p(&a.numerator)?,
-                &p(&a.denominator)?,
-                &p(&b.numerator)?,
-                &p(&b.denominator)?,
-                ctx.run(),
-            )
-        })()
-        .map(|v| push(out, v)),
-    )
-}
-
 pub(super) fn domains(ctx: &Ctx<'_>, l: &[Obstruction], r: &[Obstruction]) -> Result<bool, Error> {
     Ok(accepted(identity::vanish_together(l, r, ctx.run()))?
         && accepted(identity::vanish_together(r, l, ctx.run()))?)

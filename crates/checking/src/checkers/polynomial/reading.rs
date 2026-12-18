@@ -388,3 +388,72 @@ pub(crate) fn mentions(ctx: &Ctx<'_>, e: Expr, target: Expr) -> Result<bool, Err
     }
     Ok(false)
 }
+
+/// The same canonical guard on both sides restricts both partial functions
+/// equally. Only erase guards by handle equality, never by evaluation.
+fn lower_subject(
+    tree: &mut Tree<'_, '_>,
+    expr: Expr,
+    own: &[Expr],
+    other: &[Expr],
+) -> Result<Option<crate::core::claim::Subject>, Error> {
+    use crate::core::claim::Subject;
+    let Some(value) = tree.lower(expr, 128)? else {
+        return Ok(None);
+    };
+    let mut side = Subject::Value(value);
+    if own.len() > 128 {
+        return Ok(None);
+    }
+    for &guard in own {
+        if other.contains(&guard) {
+            continue;
+        }
+        let Some((a, b)) = super::not_equal(tree.ctx, guard)? else {
+            return Ok(None);
+        };
+        let (Some(l), Some(r)) = (tree.lower(a, 128)?, tree.lower(b, 128)?) else {
+            return Ok(None);
+        };
+        side = Subject::UnlessEqual(Box::new(side), l, r);
+    }
+    Ok(Some(side))
+}
+
+pub(super) fn prove_identity(ctx: &Ctx<'_>, input: Expr, result: Expr) -> Result<bool, Error> {
+    use crate::core::claim::{Subject, proves};
+    use cedar_arithmetic::ArithmeticError;
+    let answer = if input == result {
+        // The exact same handle can be represented by a single partial atom,
+        // including trees too large to traverse or outside the scalar fragment.
+        let x = Subject::Value(Kind::Atom(0));
+        proves(1, &x, &x, &[], ctx.run())
+    } else {
+        let (l, lg) = super::split(ctx, input)?;
+        let (r, rg) = super::split(ctx, result)?;
+        if !crate::scalars::finite_symbols(ctx, &[input, result])? {
+            return Ok(false);
+        }
+        // Every unshared guard atom must occur in a value. Missing indices
+        // decline lowering; the core checks coverage in both directions.
+        let atoms = Atoms::of(ctx, &[l, r])?;
+        let mut tree = Tree {
+            ctx,
+            atoms: &atoms,
+            literals: Vec::new(),
+            remaining: 16384,
+        };
+        let (Some(a), Some(b)) = (
+            lower_subject(&mut tree, l, &lg, &rg)?,
+            lower_subject(&mut tree, r, &rg, &lg)?,
+        ) else {
+            return Ok(false);
+        };
+        proves(atoms.list.len(), &a, &b, &tree.literals, ctx.run())
+    };
+    match answer {
+        Ok(b) => Ok(b),
+        Err(ArithmeticError::Interrupted(i)) => Err(i.into()),
+        Err(_) => Ok(false),
+    }
+}

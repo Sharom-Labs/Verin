@@ -242,9 +242,6 @@ pub(crate) fn identity(
     result: Expr,
     claim: impl FnOnce() -> Result<Expr, Error>,
 ) -> Result<EvidenceLevel, Error> {
-    if input == result {
-        return Ok(EvidenceLevel::CedarProved);
-    }
     if exact_identity(ctx, input, result)? {
         return Ok(EvidenceLevel::CedarProved);
     }
@@ -261,7 +258,11 @@ pub(crate) fn identity(
             _ => Verdict::Skip,
         })
     })?;
-    super::finish(ctx, outcome, &roots, claim, "an algebraic identity")
+    // An exact sample (even closed) is not the identity-core theorem.
+    match super::finish(ctx, outcome, &roots, claim, "an algebraic identity")? {
+        EvidenceLevel::CedarProved => Ok(EvidenceLevel::NumericallyChecked),
+        level => Ok(level),
+    }
 }
 
 /// Whether `a` and `b` read as the same rational function of the same
@@ -425,60 +426,7 @@ fn reduce_relations(
 /// Whether the identity and equal domains are proved exactly. `false`
 /// means "not decided here", never "refuted".
 pub(crate) fn exact_identity(ctx: &Ctx<'_>, input: Expr, result: Expr) -> Result<bool, Error> {
-    let (input_value, input_guards) = split(ctx, input)?;
-    let (result_value, result_guards) = split(ctx, result)?;
-    let input_atoms = Atoms::of(ctx, &[input_value])?;
-    let result_atoms = Atoms::of(ctx, &[result_value])?;
-    let same_atoms = input_atoms.list.len() == result_atoms.list.len()
-        && result_atoms
-            .list
-            .iter()
-            .all(|atom| input_atoms.list.contains(atom));
-    if !same_atoms
-        || !crate::scalars::finite_symbols(ctx, &input_atoms.list)?
-        || !crate::scalars::finite_symbols(ctx, &input_guards)?
-        || !crate::scalars::finite_symbols(ctx, &result_guards)?
-    {
-        return Ok(false);
-    }
-    let mut guard_roots: Vec<Expr> = vec![input_value];
-    let mut unshared_roots: Vec<Expr> = vec![input_value];
-    for (&guard, other) in input_guards
-        .iter()
-        .map(|g| (g, &result_guards))
-        .chain(result_guards.iter().map(|g| (g, &input_guards)))
-    {
-        if let Some((left, right)) = not_equal(ctx, guard)? {
-            guard_roots.extend([left, right]);
-            if !other.contains(&guard) {
-                unshared_roots.extend([left, right]);
-            }
-        }
-    }
-    // An atom only in one side's guard (`log(y)` in
-    // `x*(log(y)+1) - x*log(y) != 0`) can cancel out of the guard's
-    // reading, and its own domain would go uncompared (B2 in
-    // docs/design/checker-extraction.md): not decided here.
-    if Atoms::of(ctx, &unshared_roots)?.list.len() != input_atoms.list.len() {
-        return Ok(false);
-    }
-    let atoms = Atoms::of(ctx, &guard_roots)?;
-    let (Some(left), Some(right)) = (
-        atoms.read(ctx, input_value)?,
-        atoms.read(ctx, result_value)?,
-    ) else {
-        return Ok(false);
-    };
-    if !identity::crosses(ctx, atoms.list.len(), &left, &right)? {
-        return Ok(false);
-    }
-    let Some(left_zeros) = zeros(ctx, &atoms, &left, &input_guards, &result_guards)? else {
-        return Ok(false);
-    };
-    let Some(right_zeros) = zeros(ctx, &atoms, &right, &result_guards, &input_guards)? else {
-        return Ok(false);
-    };
-    identity::domains(ctx, &left_zeros, &right_zeros)
+    reading::prove_identity(ctx, input, result)
 }
 
 fn split(ctx: &Ctx<'_>, e: Expr) -> Result<(Expr, Vec<Expr>), Error> {
@@ -496,45 +444,4 @@ fn not_equal(ctx: &Ctx<'_>, condition: Expr) -> Result<Option<(Expr, Expr)>, Err
         } if function == BuiltinFunction::NotEqual.id() => Some((left, right)),
         _ => None,
     })
-}
-
-/// The polynomials whose zeros make one side undefined: its denominator,
-/// the denominators it inverted, and each of its own guards `a ≠ b` the
-/// other side lacks (as `a - b`). `None` for a guard of another form.
-fn zeros(
-    ctx: &Ctx<'_>,
-    atoms: &Atoms,
-    reading: &Reading,
-    own_guards: &[Expr],
-    other_guards: &[Expr],
-) -> Result<Option<Vec<crate::core::identity::Obstruction>>, Error> {
-    let mut list = Vec::new();
-    let width = atoms.list.len();
-    let append = |r: &Reading, out: &mut Vec<_>| -> Result<bool, Error> {
-        Ok(
-            identity::restrictions(ctx, width, std::slice::from_ref(&r.denominator), out)?
-                && identity::restrictions(ctx, width, &r.nonzero, out)?,
-        )
-    };
-    if !append(reading, &mut list)? {
-        return Ok(None);
-    }
-    for &guard in own_guards {
-        if other_guards.contains(&guard) {
-            continue;
-        }
-        let Some((left, right)) = not_equal(ctx, guard)? else {
-            return Ok(None);
-        };
-        let (Some(a), Some(b)) = (atoms.read(ctx, left)?, atoms.read(ctx, right)?) else {
-            return Ok(None);
-        };
-        if !identity::difference(ctx, width, &a, &b, &mut list)?
-            || !append(&a, &mut list)?
-            || !append(&b, &mut list)?
-        {
-            return Ok(None);
-        }
-    }
-    Ok(Some(list))
 }
