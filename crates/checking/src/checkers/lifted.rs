@@ -72,21 +72,30 @@ pub(crate) fn check_lifted_payload(
         leaves: IdMap::default(),
         tags: BTreeMap::new(),
         remaining: 32768,
+        scope: 0,
+        out_of_scope: false,
     };
     let Some(left) = lower.tree(*input, 128)? else {
         return Ok(EvidenceLevel::Inconclusive);
     };
+    lower.scope = lower.indices.len();
     let Some(right) = lower.tree(*reduced, 128)? else {
         return Ok(EvidenceLevel::Inconclusive);
     };
     let mut values = Vec::new();
-    for &[_, value] in definitions.as_chunks::<2>().0 {
+    for (i, &[_, value]) in definitions.as_chunks::<2>().0.iter().enumerate() {
+        lower.scope = i;
         let Some(value) = lower.tree(value, 128)? else {
             return Ok(EvidenceLevel::Inconclusive);
         };
         values.push(value);
     }
-    match lifted::check(&Lexical, &left, &right, &values) {
+    let answer = if lower.out_of_scope {
+        Some(false)
+    } else {
+        lifted::check(&Lexical, &left, &right, &values)
+    };
+    match answer {
         Some(true) => Ok(EvidenceLevel::CedarProved),
         Some(false) => {
             let claim = ctx.construct_builtin(BuiltinFunction::Tuple, payload)?;
@@ -139,6 +148,8 @@ struct Lower<'a, 'w> {
     leaves: IdMap<Expr, usize>,
     tags: BTreeMap<Tag, usize>,
     remaining: usize,
+    scope: usize,
+    out_of_scope: bool,
 }
 
 impl Lower<'_, '_> {
@@ -199,6 +210,7 @@ impl Lower<'_, '_> {
                 let i = self.leaves.len();
                 let leaf = *self.leaves.entry(e).or_insert(i);
                 if let Some(&index) = self.indices.get(&e) {
+                    self.out_of_scope |= index >= self.scope;
                     LiftTree::Reference(index, leaf)
                 } else {
                     LiftTree::Leaf(leaf)

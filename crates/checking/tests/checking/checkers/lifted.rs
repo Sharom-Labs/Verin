@@ -55,6 +55,10 @@ fn a_wrong_value_or_a_later_symbol_is_refuted() {
             &[call(ctx, "f", &[s0]), s0, ctx.add(x, s1)?, s1, y],
         );
         assert!(is_refuted(out_of_order));
+        // Even an unused definition must depend only on earlier definitions.
+        let unused = checked(ctx, input, &[input, s0, s1, s1, y]);
+        assert!(is_refuted(unused));
+
         Ok(())
     });
 }
