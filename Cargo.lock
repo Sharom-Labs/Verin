@@ -504,6 +504,7 @@ name = "verin-numeric"
 version = "0.0.0"
 dependencies = [
  "verin-arithmetic",
+ "verin-checking",
  "verin-kernel",
 ]
 

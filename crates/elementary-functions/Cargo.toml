@@ -13,13 +13,14 @@ test = false
 verin-kernel.workspace = true
 verin-arithmetic.workspace = true
 verin-execution.workspace = true
+verin-core-functions.workspace = true
 
 [lints]
 workspace = true
 
+
 [dev-dependencies]
 verin-checking.workspace = true
-verin-core-functions.workspace = true
 verin-format.workspace = true
 verin-parsing.workspace = true
 verin-printing.workspace = true

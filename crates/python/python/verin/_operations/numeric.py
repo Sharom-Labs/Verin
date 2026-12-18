@@ -8,11 +8,60 @@ from typing import TYPE_CHECKING
 from verin import _verin
 
 if TYPE_CHECKING:
-    from verin import Expression
+    from verin import Approximation, Expression, Float
 
-EXPRESSION_METHODS = ()
+
+class NumericMethods:
+    """`Expression` methods owned by `verin-numeric`."""
+
+    __slots__ = ()
+
+    def numeric(self, *, digits: int | None = None, bits: int | None = None) -> Approximation:
+        """Computes an approximation with guaranteed digits, independent of the rounding setting.
+
+        Args:
+            digits: Significant decimal digits; give digits or bits, not both.
+            bits: Significant binary bits; defaults to the precision in settings.
+        """
+        return _verin.call("numeric", self, digits, bits)
+
+
+EXPRESSION_METHODS = (NumericMethods,)
 
 CONDITION_METHODS = ()
+
+
+class NumericFloatMethods:
+    """`Float` methods owned by `verin-numeric`."""
+
+    __slots__ = ()
+
+    def __new__(cls, value: Expression, *, digits: int | None = None, bits: int | None = None) -> Float:
+        """Rounds a closed real value once, at the requested precision and in the current rounding mode.
+
+        Args:
+            value: A closed real value.
+            digits: Significant decimal digits; give digits or bits, not both.
+            bits: Significant binary bits; defaults to the precision in settings.
+        """
+        return _verin.call("float", value, digits, bits)
+
+
+FLOAT_METHODS = (NumericFloatMethods,)
+
+
+class NumericApproximationMethods:
+    """`Approximation` methods owned by `verin-numeric`."""
+
+    __slots__ = ()
+
+    @property
+    def enclosure(self) -> Expression:
+        """The closed interval of exact endpoints containing the value."""
+        return _verin.call("enclosure", self)
+
+
+APPROXIMATION_METHODS = (NumericApproximationMethods,)
 
 
 def exact(text: str) -> Expression:
@@ -23,4 +72,4 @@ def exact(text: str) -> Expression:
     """
     return _verin.call("exact", text)
 
-__all__ = ["exact"]
+__all__ = ["NumericMethods", "NumericFloatMethods", "NumericApproximationMethods", "exact"]

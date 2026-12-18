@@ -13,7 +13,9 @@
 
 mod boxes;
 mod closed;
+mod closed_numeric;
 mod compare;
+pub use closed_numeric::{RealEvaluation, evaluate_real};
 pub mod derivatives;
 mod enclosures;
 mod evaluate;

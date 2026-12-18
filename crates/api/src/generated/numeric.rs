@@ -2,12 +2,12 @@
 
 //! Operations owned by `verin-numeric`.
 
-use verin_kernel::{Ctx, Error, Expr, Value};
+use verin_kernel::{Ctx, Error, Expr, Integer, Value};
 
 use crate::{OperationCache, into_expression};
 
 /// The operations this area declares, for `RegistryBuilder::finish`.
-pub(crate) const OPERATION_NAMES: &[&str] = &["exact"];
+pub(crate) const OPERATION_NAMES: &[&str] = &["exact", "float", "numeric", "enclosure"];
 
 /// The operations whose calls may be answered from a result cache.
 pub(crate) const CACHEABLE_OPERATIONS: &[&str] = &[];
@@ -15,9 +15,18 @@ pub(crate) const CACHEABLE_OPERATIONS: &[&str] = &[];
 /// The declared parameter types of this area's operations, for bindings.
 pub(crate) const OPERATION_SIGNATURES: &[crate::OperationSignature] = &[
     crate::OperationSignature { name: "exact", parameters: &[crate::ParameterType::Text] },
+    crate::OperationSignature { name: "float", parameters: &[crate::ParameterType::Expression, crate::ParameterType::Optional(&crate::ParameterType::Integer), crate::ParameterType::Optional(&crate::ParameterType::Integer)] },
+    crate::OperationSignature { name: "numeric", parameters: &[crate::ParameterType::Expression, crate::ParameterType::Optional(&crate::ParameterType::Integer), crate::ParameterType::Optional(&crate::ParameterType::Integer)] },
+    crate::OperationSignature { name: "enclosure", parameters: &[crate::ParameterType::Expression] },
 ];
 
 static EXACT: OperationCache = OperationCache::new("exact");
+
+static FLOAT: OperationCache = OperationCache::new("float");
+
+static NUMERIC: OperationCache = OperationCache::new("numeric");
+
+static ENCLOSURE: OperationCache = OperationCache::new("enclosure");
 
 /// Options for `exact`.
 #[derive(Clone, Debug, PartialEq)]
@@ -26,6 +35,52 @@ pub struct ExactOptions {}
 impl Default for ExactOptions {
     fn default() -> ExactOptions {
         ExactOptions {}
+    }
+}
+
+/// Options for `float`.
+#[derive(Clone, Debug, PartialEq)]
+pub struct FloatOptions {
+    /// Significant decimal digits; give digits or bits, not both.
+    pub digits: Option<Integer>,
+    /// Significant binary bits; defaults to the precision in settings.
+    pub bits: Option<Integer>,
+}
+
+impl Default for FloatOptions {
+    fn default() -> FloatOptions {
+        FloatOptions {
+            digits: None,
+            bits: None,
+        }
+    }
+}
+
+/// Options for `numeric`.
+#[derive(Clone, Debug, PartialEq)]
+pub struct NumericOptions {
+    /// Significant decimal digits; give digits or bits, not both.
+    pub digits: Option<Integer>,
+    /// Significant binary bits; defaults to the precision in settings.
+    pub bits: Option<Integer>,
+}
+
+impl Default for NumericOptions {
+    fn default() -> NumericOptions {
+        NumericOptions {
+            digits: None,
+            bits: None,
+        }
+    }
+}
+
+/// Options for `enclosure`.
+#[derive(Clone, Debug, PartialEq)]
+pub struct EnclosureOptions {}
+
+impl Default for EnclosureOptions {
+    fn default() -> EnclosureOptions {
+        EnclosureOptions {}
     }
 }
 
@@ -38,6 +93,30 @@ pub trait NumericOperations {
     /// No claim: The literal specifies the exact value.
     /// No certificate: Reading a literal does not make a claim about another expression.
     fn exact(&self, text: &str, options: ExactOptions) -> Result<Expr, Error>;
+
+    /// Rounds a closed real value once, at the requested precision and in the current rounding mode.
+    ///
+    /// - `value`: A closed real value.
+    ///
+    /// Claim (`correctly_rounded`): The result is `value` rounded once to the requested precision under the current rounding mode.
+    /// No certificate: A numerical guarantee is not a formal proof certificate.
+    fn float(&self, value: Expr, options: FloatOptions) -> Result<Expr, Error>;
+
+    /// Computes an approximation with guaranteed digits, independent of the rounding setting.
+    ///
+    /// - `expression`: A closed real expression.
+    ///
+    /// Claim (`guaranteed_enclosure`): The result's enclosure contains `expression` and suffices for the requested precision.
+    /// No certificate: A numerical guarantee is not a formal proof certificate.
+    fn numeric(&self, expression: Expr, options: NumericOptions) -> Result<Expr, Error>;
+
+    /// The closed interval of exact endpoints containing the value.
+    ///
+    /// - `approximation`: A guaranteed approximation.
+    ///
+    /// No claim: Reads the enclosure already carried by the approximation.
+    /// No certificate: A numerical guarantee is not a formal proof certificate.
+    fn enclosure(&self, approximation: Expr, options: EnclosureOptions) -> Result<Expr, Error>;
 }
 
 impl NumericOperations for Ctx<'_> {
@@ -45,5 +124,31 @@ impl NumericOperations for Ctx<'_> {
         let ExactOptions {} = options;
         let result = self.call(EXACT.resolve(self)?, &[Value::Text(text.to_owned())])?;
         into_expression("exact", result)
+    }
+
+    fn float(&self, value: Expr, options: FloatOptions) -> Result<Expr, Error> {
+        let FloatOptions { digits, bits } = options;
+        let result = self.call(FLOAT.resolve(self)?, &[
+            Value::Expr(value),
+            match digits { Some(value) => Value::Integer(value), None => Value::Nothing },
+            match bits { Some(value) => Value::Integer(value), None => Value::Nothing },
+        ])?;
+        into_expression("float", result)
+    }
+
+    fn numeric(&self, expression: Expr, options: NumericOptions) -> Result<Expr, Error> {
+        let NumericOptions { digits, bits } = options;
+        let result = self.call(NUMERIC.resolve(self)?, &[
+            Value::Expr(expression),
+            match digits { Some(value) => Value::Integer(value), None => Value::Nothing },
+            match bits { Some(value) => Value::Integer(value), None => Value::Nothing },
+        ])?;
+        into_expression("numeric", result)
+    }
+
+    fn enclosure(&self, approximation: Expr, options: EnclosureOptions) -> Result<Expr, Error> {
+        let EnclosureOptions {} = options;
+        let result = self.call(ENCLOSURE.resolve(self)?, &[Value::Expr(approximation)])?;
+        into_expression("enclosure", result)
     }
 }

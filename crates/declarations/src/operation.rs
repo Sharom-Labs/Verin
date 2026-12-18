@@ -122,6 +122,8 @@ pub enum CallStyle {
     /// A static method on a class, for operations with no Verin value to
     /// call a method on: `Expression.parse(text)`.
     Static { on: Type },
+    /// Constructs an instance of the class in Python.
+    Constructor { on: Type },
     /// A free function, allowed only for the reasons the principles list.
     Function,
 }

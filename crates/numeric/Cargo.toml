@@ -11,6 +11,7 @@ test = false
 
 [dependencies]
 verin-arithmetic.workspace = true
+verin-checking.workspace = true
 verin-kernel.workspace = true
 
 [lints]

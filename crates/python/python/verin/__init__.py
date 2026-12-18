@@ -11,7 +11,9 @@ from dataclasses import dataclass
 
 from verin import _verin
 from verin._verin import (
+    Approximation,
     Condition,
+    Float,
     Expression,
     Function,
     FunctionCall,
@@ -29,7 +31,10 @@ from verin._verin import (
     settings,
     _OffsetScale,
 )
-from verin._operations import CONDITION_METHODS, EXPRESSION_METHODS, OPERATOR_METHODS, OFFSETSCALE_METHODS
+from verin._operations import (
+    APPROXIMATION_METHODS, CONDITION_METHODS, EXPRESSION_METHODS, FLOAT_METHODS,
+    OPERATOR_METHODS, OFFSETSCALE_METHODS,
+)
 from verin import errors as _errors
 from verin.errors import *  # noqa: F403
 from verin import _interrupts
@@ -46,6 +51,9 @@ def _mix_in(target: type, mixins: tuple[type, ...]) -> None:
     """
     for mixin in mixins:
         for name, value in vars(mixin).items():
+            if name == "__new__":
+                setattr(target, name, staticmethod(value))
+                continue
             if name.startswith("__") or hasattr(target, name):
                 continue
             setattr(target, name, value)
@@ -53,6 +61,8 @@ def _mix_in(target: type, mixins: tuple[type, ...]) -> None:
 
 _mix_in(Expression, EXPRESSION_METHODS)
 _mix_in(Condition, CONDITION_METHODS)
+_mix_in(Float, FLOAT_METHODS)
+_mix_in(Approximation, APPROXIMATION_METHODS)
 _mix_in(Operator, OPERATOR_METHODS)
 _mix_in(_OffsetScale, OFFSETSCALE_METHODS)
 
@@ -128,10 +138,12 @@ class Decorations:
 
 
 __all__ = [
+    "Approximation",
     "Case",
     "Condition",
     "Decorations",
     "Expression",
+    "Float",
     "Function",
     "FunctionCall",
     "InfiniteValue",

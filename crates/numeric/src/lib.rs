@@ -1,11 +1,24 @@
 //! Exact numeric literals, correctly rounded values, and guaranteed enclosures.
 
+mod arithmetic;
+mod evaluate;
 mod literal;
+mod precision;
+mod value;
+
+#[doc(hidden)]
+pub use arithmetic::{Arithmetic, binary as rounded_binary};
+#[doc(hidden)]
+pub use value::{APPROXIMATION, FLOAT};
 
 use verin_kernel::{Ctx, Error, ErrorKind, RegistrationError, RegistryBuilder, Value};
 
 pub fn register(builder: &mut RegistryBuilder) -> Result<(), RegistrationError> {
-    builder.operation("exact", exact)
+    value::register(builder)?;
+    builder.operation("exact", exact)?;
+    builder.operation("float", float)?;
+    builder.operation("numeric", numeric)?;
+    builder.operation("enclosure", enclosure)
 }
 
 fn exact(ctx: &Ctx<'_>, arguments: &[Value]) -> Result<Value, Error> {
@@ -13,6 +26,35 @@ fn exact(ctx: &Ctx<'_>, arguments: &[Value]) -> Result<Value, Error> {
         return Err(invalid("text", "exact takes one decimal literal as text"));
     };
     ctx.rational(literal::parse(ctx, text)?).map(Value::Expr)
+}
+
+fn float(ctx: &Ctx<'_>, arguments: &[Value]) -> Result<Value, Error> {
+    let [Value::Expr(value), digits, bits] = arguments else {
+        return Err(invalid(
+            "value",
+            "Float takes a real expression and precision options",
+        ));
+    };
+    let precision = precision::Precision::of(ctx, digits, bits)?;
+    evaluate::rounded(ctx, *value, precision.bits).map(Value::Expr)
+}
+
+fn numeric(ctx: &Ctx<'_>, arguments: &[Value]) -> Result<Value, Error> {
+    let [Value::Expr(value), digits, bits] = arguments else {
+        return Err(invalid(
+            "expression",
+            "numeric takes a real expression and precision options",
+        ));
+    };
+    let precision = precision::Precision::of(ctx, digits, bits)?;
+    value::approximation(ctx, *value, precision).map(Value::Expr)
+}
+
+fn enclosure(ctx: &Ctx<'_>, arguments: &[Value]) -> Result<Value, Error> {
+    let [Value::Expr(value)] = arguments else {
+        return Err(invalid("approximation", "an Approximation is required"));
+    };
+    value::enclosure(ctx, *value).map(Value::Expr)
 }
 
 fn invalid(parameter: &str, message: &str) -> Error {

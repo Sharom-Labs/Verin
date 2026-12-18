@@ -260,6 +260,70 @@ impl<'w> Parser<'_, 'w, '_> {
         Ok(value)
     }
 
+    /// The one-line printer emits an explicit precision so reading a
+    /// finished number never picks up another workspace's defaults.
+    fn numeric(&mut self, name: &str) -> Result<Expr, Error> {
+        let operation = if name == "Float" { "float" } else { "numeric" };
+        self.nesting += 1;
+        let hold = std::mem::replace(&mut self.hold, false);
+        let parsed = self.numeric_arguments(operation);
+        self.hold = hold;
+        self.nesting -= 1;
+        self.leaf(parsed?)
+    }
+
+    fn numeric_arguments(&mut self, operation: &str) -> Result<Expr, Error> {
+        use verin_kernel::{ErrorKind, Value};
+        let source = self.item()?;
+        self.expect(Kind::Comma)?;
+        let option = self.take();
+        let Kind::Name { name, decorations } = option.kind else {
+            return Err(self
+                .source
+                .error(option.start, option.end, "give bits= or digits="));
+        };
+        if !decorations.is_empty() || !matches!(name.as_str(), "digits" | "bits") {
+            return Err(self
+                .source
+                .error(option.start, option.end, "give bits= or digits="));
+        }
+        self.expect(Kind::Equal)?;
+        let number = self.take();
+        let Kind::Integer(text) = number.kind else {
+            return Err(self.source.error(
+                number.start,
+                number.end,
+                "precision must be a positive integer",
+            ));
+        };
+        let precision =
+            Integer::parse_decimal(&text, self.ctx.run()).map_err(|error| match error {
+                verin_kernel::ParseIntegerError::Interrupted(interrupt) => Error::from(interrupt),
+                _ => self.source.error(
+                    number.start,
+                    number.end,
+                    "precision must be a positive integer",
+                ),
+            })?;
+        self.expect(Kind::Close)?;
+        let item = Value::Integer(precision);
+        let (digits, bits) = if name == "digits" {
+            (item, Value::Nothing)
+        } else {
+            (Value::Nothing, item)
+        };
+        match self
+            .ctx
+            .call_named(operation, &[Value::Expr(source), digits, bits])?
+        {
+            Value::Expr(value) => Ok(value),
+            _ => Err(Error::new(
+                ErrorKind::Internal,
+                "numeric operation did not return an expression",
+            )),
+        }
+    }
+
     /// After `Piecewise(`: `(value, condition)` pairs, then optionally
     /// `otherwise=value`, then `)`.
     fn piecewise(&mut self, start: usize) -> Result<Expr, Error> {
@@ -782,6 +846,16 @@ impl<'w> Parser<'_, 'w, '_> {
                     self.advance();
                     if name == "Piecewise" && decorations.is_empty() {
                         return self.piecewise(token.start);
+                    }
+                    if decorations.is_empty()
+                        && matches!(name.as_str(), "Float" | "numeric")
+                        && self
+                            .ctx
+                            .registry()
+                            .operation(if name == "Float" { "float" } else { "numeric" })
+                            .is_some()
+                    {
+                        return self.numeric(name);
                     }
                     if self.is_big_o(name, decorations) {
                         return self.big_o(name_position);

@@ -8,6 +8,10 @@ pub mod infinite;
 mod multiply;
 mod piecewise;
 mod power;
+mod rounded;
+
+#[doc(hidden)]
+pub use rounded::function as rounded_function;
 
 use verin_kernel::{
     BuiltinFunction, Commutativity, Decorations, Error, Expr, FunctionDescriptor,

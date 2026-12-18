@@ -6,6 +6,7 @@ mod name;
 use verin_kernel::{BuiltinFunction, Ctx, Error, Expr, FunctionId, Integer, NodeView};
 
 use crate::numbers::{small, write_integer, write_unsigned};
+use crate::numeric_value::{self, Number};
 use crate::operators::{Operator, Relation, classify, level};
 use crate::structure::{
     Scratch, is_negative_term, is_reciprocal, number_sign, order_terms, resolve, split_product,
@@ -169,6 +170,32 @@ impl<'w> Printer<'_, 'w> {
         self.expression(partials.base, level::ATOM)
     }
 
+    #[cold]
+    fn numeric(&mut self, value: Number) -> Result<(), Error> {
+        let (option, precision) = match value {
+            Number::Float(numerator, denominator, bits) => {
+                self.out.push_str(r"\operatorname{Float}\left(");
+                if denominator == Integer::ONE {
+                    write_integer(self.out, &numerator, false);
+                } else {
+                    write_frac(self.out, &numerator, &denominator, false);
+                }
+                ("bits", bits)
+            }
+            Number::Approximation(source, option, amount) => {
+                self.out.push_str(r"\operatorname{numeric}\left(");
+                self.expression(source, level::GUARD)?;
+                (option, amount)
+            }
+        };
+        self.out.push_str(r",\mathrm{");
+        self.out.push_str(option);
+        self.out.push_str("}=");
+        write_unsigned(self.out, precision);
+        self.out.push_str(r"\right)");
+        Ok(())
+    }
+
     fn call(&mut self, e: Expr, function: FunctionId, arguments: &'w [Expr]) -> Result<(), Error> {
         if self.units
             && let Some(units::Display { coefficient, .. }) = units::display(self.ctx, e)?
@@ -280,6 +307,9 @@ impl<'w> Printer<'_, 'w> {
             return self.piecewise(arguments);
         }
         let descriptor = name::descriptor(self.ctx, function)?;
+        if let Some(value) = numeric_value::read(self.ctx, &descriptor.name, arguments)? {
+            return self.numeric(value);
+        }
         if descriptor.decorations.is_empty() {
             let command = match (descriptor.name.as_str(), arguments) {
                 ("matrix", _) => {
