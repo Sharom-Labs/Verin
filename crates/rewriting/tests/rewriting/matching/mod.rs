@@ -58,6 +58,22 @@ fn a_domain_admits_only_proved_members() {
 }
 
 #[test]
+fn extended_complexes_admit_complex_infinity_but_not_signed_infinities() {
+    with_ctx(|ctx| {
+        let a = placeholder_in(ctx, "a", "ExtendedComplexes");
+        let pattern = call(ctx, "f", &[a]);
+        let matches = |e: Expr| all_matches(ctx, pattern, call(ctx, "f", &[e]), 10).len();
+        let infinity = ctx.construct_builtin(BuiltinFunction::Infinity, &[])?;
+        let complex_infinity = ctx.construct_builtin(BuiltinFunction::ComplexInfinity, &[])?;
+        assert_eq!(matches(int(ctx, 2)), 1);
+        assert_eq!(matches(complex_infinity), 1);
+        assert_eq!(matches(infinity), 0);
+        assert_eq!(matches(member(ctx, "x", "ExtendedReals")), 0);
+        Ok(())
+    });
+}
+
+#[test]
 fn the_default_domain_is_the_complex_numbers() {
     with_ctx(|ctx| {
         let a = placeholder(ctx, "a");

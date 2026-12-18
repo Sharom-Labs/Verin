@@ -46,10 +46,20 @@ use sampling::{Outcome, Verdict, check_at_points, refuted};
 /// payload alone does not state it.
 pub(crate) type CertificateChecker = fn(&Ctx<'_>, &Certificate) -> Result<EvidenceLevel, Error>;
 
+/// The transitional evidence cap for a path that uses engine dispatch.
+fn engine_evidence(level: EvidenceLevel) -> EvidenceLevel {
+    match level {
+        EvidenceLevel::CedarProved => EvidenceLevel::NumericallyChecked,
+        other => other,
+    }
+}
+
 /// What one checker module contributes. Each module declares its own
 /// `CHECKS` and [`ALL`] lists the modules, so branches that add checkers to
 /// different modules do not edit the same lines.
 pub(crate) struct Checks {
+    /// Whether the complete checker is backed by a Lean-proved extracted core.
+    pub(crate) verified: bool,
     /// Each checked operation, its checker's name as the declarations spell
     /// it, and the checker (`None` when another crate attaches it).
     pub(crate) operations: &'static [(&'static str, &'static str, Option<Checker>)],
@@ -92,6 +102,7 @@ pub const DEGREE_COUNT: &str = "degree_count";
 /// cedar-units, which owns the catalogue's exact scales (see
 /// docs/design/units.md).
 const CHECKS: Checks = Checks {
+    verified: false,
     operations: &[
         ("assume", REWRITE_CHAIN, Some(check_assume)),
         ("convert_units", UNIT_CONVERSION, None),
@@ -129,6 +140,15 @@ pub fn checkers() -> impl Iterator<Item = (&'static str, &'static str)> {
     ALL.iter()
         .flat_map(|checks| checks.operations)
         .map(|&(operation, checker, _)| (operation, checker))
+}
+
+/// Operations checked by a Lean-proved extracted checker (not merely by
+/// a checker that uses some extracted arithmetic).
+pub fn verified_checkers() -> impl Iterator<Item = &'static str> {
+    ALL.iter()
+        .filter(|checks| checks.verified)
+        .flat_map(|checks| checks.operations)
+        .filter_map(|&(operation, _, checker)| checker.map(|_| operation))
 }
 
 /// Every operation this crate checks, for tests that the names are real.
@@ -368,6 +388,16 @@ pub fn first_refuted(ctx: &Ctx<'_>, steps: &[ConstructionStep]) -> Result<Option
         }
     }
     Ok(None)
+}
+
+/// Whether `certificate.claim` is the statement its payload proves (see
+/// `claim_is_bound`); `false` for an unregistered kind. Lean replay asks
+/// the same before stating a theorem from the payload.
+pub(crate) fn claim_bound(ctx: &Ctx<'_>, certificate: &Certificate) -> Result<bool, Error> {
+    match ctx.registry().certificate_kind_descriptor(certificate.kind) {
+        Some(descriptor) => claim_is_bound(ctx, descriptor.name.as_str(), certificate),
+        None => Ok(false),
+    }
 }
 
 /// Whether `certificate.claim` is the statement its payload proves, as the

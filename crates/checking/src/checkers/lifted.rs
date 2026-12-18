@@ -13,6 +13,7 @@ use crate::certificate::LIFTED_DEFINITIONS;
 pub const SUBSTITUTE_BACK: &str = "substitute_back";
 
 pub(crate) const CHECKS: Checks = Checks {
+    verified: false,
     operations: &[("lift_repeated", SUBSTITUTE_BACK, Some(check_lift_repeated))],
     certificates: &[(
         LIFTED_DEFINITIONS,

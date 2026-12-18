@@ -61,10 +61,7 @@ fn real_answers_differentiate_back_and_cite_the_osr_theorems() {
         let (found, level, cites) = certified(REAL, input);
         assert_eq!(found, answer, "{input}");
         assert!(
-            matches!(
-                level,
-                EvidenceLevel::CedarProved | EvidenceLevel::NumericallyChecked
-            ),
+            matches!(level, EvidenceLevel::NumericallyChecked),
             "{input}: {level:?}"
         );
         assert!(
@@ -101,7 +98,7 @@ fn a_missing_factor_can_be_a_zero_power_in_a_certified_reduction() {
         Ok(())
     });
     let (_, level, cites) = certified(REAL, input);
-    assert_eq!(level, EvidenceLevel::CedarProved);
+    assert_eq!(level, EvidenceLevel::NumericallyChecked);
     assert!(
         cites
             .iter()
@@ -115,7 +112,7 @@ fn a_residual_chain_keeps_its_domain_and_theorems() {
     // Reduction of a log power repeats the same rule and terminates at a
     // different one. The chain applies on the positive real axis only.
     let (answer, level, cites) = certified(REAL, "log(x)^5");
-    assert_eq!(level, EvidenceLevel::CedarProved);
+    assert_eq!(level, EvidenceLevel::NumericallyChecked);
     assert!(!answer.contains("integral("), "{answer}");
     assert!(answer.contains("x > 0"), "{answer}");
     assert!(
@@ -195,7 +192,7 @@ fn a_complex_variable_uses_only_rules_certified_over_the_complex_numbers() {
     // over ℂ leads to an answer that carries the cut as a guard.
     let (answer, level, cites) = certified(&[], "log(x)");
     assert_eq!(answer, "x·(log(x) - 1)  (¬(x ∈ NonpositiveReals), x ≠ 0)");
-    assert_eq!(level, EvidenceLevel::CedarProved);
+    assert_eq!(level, EvidenceLevel::NumericallyChecked);
     let osr: Vec<&String> = cites.iter().filter(|c| c.starts_with("OSR.")).collect();
     assert!(
         !osr.is_empty() && osr.iter().all(|c| c.ends_with("_complex")),
@@ -236,10 +233,7 @@ fn a_chain_on_an_empty_real_region_does_not_complete_the_integral() {
                 &[Value::Expr(e), Value::Expr(parse(ctx, "x"))],
                 &Value::Expr(answer),
             )?;
-            assert!(matches!(
-                level,
-                EvidenceLevel::CedarProved | EvidenceLevel::NumericallyChecked
-            ));
+            assert!(matches!(level, EvidenceLevel::NumericallyChecked));
         }
         Ok(())
     });
@@ -262,7 +256,7 @@ fn a_binomial_chain_differentiates_exactly_and_keeps_its_pole() {
         Ok(())
     });
     let (_, level, cites) = certified(REAL, input);
-    assert_eq!(level, EvidenceLevel::CedarProved);
+    assert_eq!(level, EvidenceLevel::NumericallyChecked);
     assert!(
         cites.iter().filter(|c| c.starts_with("OSR.")).count() > 1,
         "{cites:?}"
@@ -290,10 +284,7 @@ fn an_expensive_reduction_does_not_starve_a_quartic_substitution() {
             &[Value::Expr(e), Value::Expr(parse(ctx, "x"))],
             &Value::Expr(answer),
         )?;
-        assert!(matches!(
-            level,
-            EvidenceLevel::CedarProved | EvidenceLevel::NumericallyChecked
-        ));
+        assert!(matches!(level, EvidenceLevel::NumericallyChecked));
         Ok(())
     });
 }
@@ -392,8 +383,8 @@ fn coverage_on_rubi_problems() {
                         continue;
                     }
                     // Check independently, not out of the remaining solver time.
-                    // CedarProved is an exact derivative identity; the other
-                    // levels must not be counted as exact proofs.
+                    // The check may use a symbolic derivative from the engine;
+                    // that path does not issue a proof.
                     match workspace.run(settings.clone(), &new_run(), |ctx| {
                         let check = ctx.registry().checkers(ctx.operation("integrate").unwrap())[0];
                         check(
@@ -524,7 +515,11 @@ fn fractional_primitives_differentiate_on_the_cited_domain() {
     ] {
         let (answer, level, cites) = certified(symbols, input);
         assert!(answer.contains(guard), "{input}: {answer} {cites:?}");
-        assert_eq!(level, EvidenceLevel::CedarProved, "{answer} {cites:?}");
+        assert_eq!(
+            level,
+            EvidenceLevel::NumericallyChecked,
+            "{answer} {cites:?}"
+        );
         let name = format!("Cedar.Rules.Rubi.{proof}");
         assert!(
             cites.contains(&name) && cedar_format::theorems::is_known_theorem(&name),
@@ -553,10 +548,7 @@ fn mixed_powers_keep_each_base_and_parameter_case() {
         let (answer, level, cites) = certified(REAL, input);
         assert!(guards.iter().all(|g| answer.contains(g)), "{answer}");
         assert!(
-            matches!(
-                level,
-                EvidenceLevel::CedarProved | EvidenceLevel::NumericallyChecked
-            ),
+            matches!(level, EvidenceLevel::NumericallyChecked),
             "{level:?} {answer}"
         );
         assert!(
@@ -574,4 +566,24 @@ fn an_integer_recurrence_does_not_certify_a_fractional_match() {
     let (answer, _, cites) = certified(&[], "x^(4/3)*log(x)^2");
     assert!(answer.starts_with("integral("), "{answer} {cites:?}");
     assert!(!cites.iter().any(|c| c.starts_with("Cedar.Rules.Rubi.")));
+}
+
+#[test]
+#[ignore = "slow: exercises Rubi chain search on a worker stack"]
+fn a_deep_reduction_returns_on_a_worker_stack() {
+    std::thread::Builder::new()
+        .stack_size(2 * 1024 * 1024)
+        .spawn(|| {
+            with_plain_ctx(|ctx| {
+                declare(ctx, REAL);
+                let input = parse(ctx, "(1+b*log(a*x))^60");
+                // An unevaluated remainder is allowed; exhausting the worker
+                // stack before returning either answer is not.
+                integrate_with(ctx, input, "x", "rubi")?;
+                Ok(())
+            });
+        })
+        .unwrap()
+        .join()
+        .unwrap();
 }

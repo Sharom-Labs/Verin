@@ -66,6 +66,24 @@ fn endpoints_not_proved_real_claim_nothing() {
 }
 
 #[test]
+fn finite_endpoints_not_proved_real_make_members_finite() {
+    with_ctx(|ctx| {
+        let z = ctx.symbol("z", SymbolOptions::default())?;
+        let t = member(ctx, "t", interval(ctx, int(ctx, 1), z, false, false)?)?;
+        assert!(ctx.facts(t)?.is_finite_scalar());
+        // An endpoint that may be infinite bounds nothing.
+        let extended = member(ctx, "e", set(ctx, "ExtendedReals"))?;
+        let u = member(
+            ctx,
+            "u",
+            interval(ctx, int(ctx, 1), extended, false, false)?,
+        )?;
+        assert!(!ctx.facts(u)?.is_finite_scalar());
+        Ok(())
+    });
+}
+
+#[test]
 fn end_flags_must_be_true_or_false() {
     with_ctx(|ctx| {
         let function = ctx.registry().function("Interval").unwrap();

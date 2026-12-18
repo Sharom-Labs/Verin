@@ -569,3 +569,125 @@ fn b11_a_gcd_result_only_atom_keeps_its_domain() {
         Ok(())
     });
 }
+
+// Evidence downgrading must not turn a refutable answer into an accepted,
+// numerically checked one.
+fn not_accepted(result: Result<EvidenceLevel, Error>) -> bool {
+    !matches!(
+        result,
+        Ok(EvidenceLevel::NumericallyChecked
+            | EvidenceLevel::CedarProved
+            | EvidenceLevel::LeanCertified)
+    )
+}
+
+#[test]
+fn a_derivative_identity_cannot_use_a_function_zero_denominator() {
+    with_ctx(|ctx| {
+        let x = member(ctx, "x", "Reals");
+        let sine = power(ctx, call(ctx, "sin", &[x]), 2);
+        let cosine = power(ctx, call(ctx, "cos", &[x]), 2);
+        let trig_zero = add(ctx, &[sine, cosine, int(ctx, -1)]);
+        let radical = ctx.power(int(ctx, 2), fraction(ctx, 1, 2))?;
+        let radical_zero = add(
+            ctx,
+            &[
+                power(ctx, add(ctx, &[int(ctx, 1), radical]), 2),
+                int(ctx, -3),
+                times(ctx, int(ctx, -2), radical),
+            ],
+        );
+        for d in [trig_zero, radical_zero] {
+            let reciprocal = power(ctx, d, -1);
+            let primitive = add(ctx, &[x, reciprocal]);
+            assert!(not_accepted(checked(
+                ctx,
+                "integrate",
+                &[Value::Expr(int(ctx, 1)), Value::Expr(x)],
+                Value::Expr(primitive)
+            )));
+        }
+        // Keep the numerator unexpanded so construction does not cancel
+        // the reciprocal before the checker sees it.
+        let twice_zero = add(
+            ctx,
+            &[
+                times(ctx, int(ctx, 2), sine),
+                times(ctx, int(ctx, 2), cosine),
+                int(ctx, -2),
+            ],
+        );
+        let primitive = times(ctx, times(ctx, x, twice_zero), power(ctx, trig_zero, -1));
+        assert!(not_accepted(checked(
+            ctx,
+            "integrate",
+            &[Value::Expr(call(ctx, "exp", &[x])), Value::Expr(x)],
+            Value::Expr(primitive)
+        )));
+        Ok(())
+    });
+}
+
+#[test]
+fn a_solution_set_cannot_include_roots_outside_the_unknowns_domain() {
+    with_ctx(|ctx| {
+        let x = member(ctx, "x", "PositiveReals");
+        let e = add(ctx, &[power(ctx, x, 2), int(ctx, -1)]);
+        let both = call(ctx, "FiniteSet", &[int(ctx, -1), int(ctx, 1)]);
+        assert!(not_accepted(solve_level(
+            ctx,
+            e,
+            x,
+            solve_answered(ctx, e, x, both)?
+        )));
+        let y = member(ctx, "y", "Reals");
+        let e = add(ctx, &[power(ctx, y, 2), int(ctx, 1)]);
+        let i = ctx.power(int(ctx, -1), fraction(ctx, 1, 2))?;
+        let both = call(ctx, "FiniteSet", &[i, times(ctx, int(ctx, -1), i)]);
+        assert!(not_accepted(solve_level(
+            ctx,
+            e,
+            y,
+            solve_answered(ctx, e, y, both)?
+        )));
+        Ok(())
+    });
+}
+
+#[test]
+fn an_empty_answer_to_a_solvable_system_is_not_accepted() {
+    with_ctx(|ctx| {
+        let (x, y) = (symbol(ctx, "x"), symbol(ctx, "y"));
+        let inputs = [
+            Value::Expr(ctx.construct_builtin(
+                BuiltinFunction::And,
+                &[
+                    relation(ctx, BuiltinFunction::Equal, x, y),
+                    relation(ctx, BuiltinFunction::Equal, add(ctx, &[x, y]), int(ctx, 2)),
+                ],
+            )?),
+            Value::List(vec![Value::Expr(x), Value::Expr(y)]),
+            Value::Text("auto".into()),
+        ];
+        let Value::Expr(result) = ctx.call_named("solve", &inputs)? else {
+            panic!("expected solution expression");
+        };
+        let result = ctx.force(result)?;
+        let NodeView::Call {
+            function,
+            arguments: &[problem, variables, _],
+        } = ctx.view(result)?
+        else {
+            panic!("expected solution");
+        };
+        let empty = call(ctx, "FiniteSet", &[]);
+        let answer = ctx.construct(function, &[problem, variables, empty])?;
+        assert!(not_accepted(checked(
+            ctx,
+            "solve",
+            &inputs,
+            Value::Expr(answer)
+        )));
+        Ok(())
+    });
+}

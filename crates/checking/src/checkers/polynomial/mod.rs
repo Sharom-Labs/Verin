@@ -53,6 +53,7 @@ use crate::certificate::{
 
 /// The algebra's operations and certificate kinds (Gröbner bases apart).
 pub(crate) const CHECKS: Checks = Checks {
+    verified: false,
     operations: &[
         ("cancel", POLYNOMIAL_IDENTITY, Some(check_cancel)),
         ("degree", DEGREE_COUNT, Some(check_degree)),
@@ -246,6 +247,9 @@ pub(crate) fn identity(
     if exact_identity(ctx, input, result)? {
         return Ok(EvidenceLevel::CedarProved);
     }
+    if !crate::scalars::finite_symbols(ctx, &[input, result])? {
+        return Ok(EvidenceLevel::Unsupported);
+    }
     let roots = [input, result];
     let outcome = check_at_points(ctx, &roots, |evaluator| {
         Ok(match (evaluator.value(input)?, evaluator.value(result)?) {
@@ -263,13 +267,16 @@ pub(crate) fn identity(
 /// atoms (cross products equal); domains are not compared. `false` means
 /// "not decided here", never "different".
 pub(crate) fn same_rational_function(ctx: &Ctx<'_>, a: Expr, b: Expr) -> Result<bool, Error> {
-    if a == b {
-        return Ok(true);
-    }
     let atoms = Atoms::of(ctx, &[a, b])?;
+    if !crate::scalars::finite_symbols(ctx, &atoms.list)? {
+        return Ok(false);
+    }
     let (Some(left), Some(right)) = (atoms.read(ctx, a)?, atoms.read(ctx, b)?) else {
         return Ok(false);
     };
+    if !valid_denominators(ctx, &atoms, &left)? || !valid_denominators(ctx, &atoms, &right)? {
+        return Ok(false);
+    }
     let (Some(cross_left), Some(cross_right)) = (
         left.numerator.multiply(&right.denominator, ctx)?,
         right.numerator.multiply(&left.denominator, ctx)?,
@@ -279,10 +286,54 @@ pub(crate) fn same_rational_function(ctx: &Ctx<'_>, a: Expr, b: Expr) -> Result<
     if cross_left == cross_right {
         return Ok(true);
     }
+    let difference = cross_left.add(&cross_right.negate(), ctx)?;
+    Ok(reduce_relations(ctx, &atoms, difference)?.is_zero())
+}
+
+fn valid_denominators(ctx: &Ctx<'_>, atoms: &Atoms, reading: &Reading) -> Result<bool, Error> {
+    for obstruction in std::iter::once(&reading.denominator).chain(&reading.nonzero) {
+        if obstruction.is_zero()
+            || (!obstruction.is_constant()
+                && reduce_relations(ctx, atoms, obstruction.clone())?.is_zero())
+        {
+            return Ok(false);
+        }
+    }
+    Ok(true)
+}
+
+/// Reject an empty domain detectable from a rational reading, including
+/// nonzero guards and poles that may disappear under differentiation.
+pub(crate) fn avoids_identically_zero_poles(
+    ctx: &Ctx<'_>,
+    expression: Expr,
+) -> Result<bool, Error> {
+    let (value, guards) = split(ctx, expression)?;
+    let atoms = Atoms::of(ctx, &[value])?;
+    let Some(reading) = atoms.read(ctx, value)? else {
+        return Ok(false);
+    };
+    if !valid_denominators(ctx, &atoms, &reading)? {
+        return Ok(false);
+    }
+    for guard in guards {
+        if let Some((a, b)) = not_equal(ctx, guard)?
+            && same_rational_function(ctx, a, b)?
+        {
+            return Ok(false);
+        }
+    }
+    Ok(true)
+}
+
+fn reduce_relations(
+    ctx: &Ctx<'_>,
+    atoms: &Atoms,
+    mut difference: Polynomial,
+) -> Result<Polynomial, Error> {
     // Rioboo can introduce constant radicals. They are not independent
     // atoms: for r = a^(1/d), r^d = a even on the principal cut. Reduce
     // the cross difference, without making any branch choice for r.
-    let mut difference = cross_left.add(&cross_right.negate(), ctx)?;
     for (index, &atom) in atoms.list.iter().enumerate() {
         let NodeView::Call {
             function,
@@ -362,7 +413,7 @@ pub(crate) fn same_rational_function(ctx: &Ctx<'_>, a: Expr, b: Expr) -> Result<
         }
         difference = c[0].add(&c[1].shift(i, 1), ctx)?;
     }
-    Ok(difference.is_zero())
+    Ok(difference)
 }
 
 /// Whether the identity and equal domains are proved exactly. `false`
@@ -377,7 +428,11 @@ pub(crate) fn exact_identity(ctx: &Ctx<'_>, input: Expr, result: Expr) -> Result
             .list
             .iter()
             .all(|atom| input_atoms.list.contains(atom));
-    if !same_atoms {
+    if !same_atoms
+        || !crate::scalars::finite_symbols(ctx, &input_atoms.list)?
+        || !crate::scalars::finite_symbols(ctx, &input_guards)?
+        || !crate::scalars::finite_symbols(ctx, &result_guards)?
+    {
         return Ok(false);
     }
     let mut guard_roots: Vec<Expr> = vec![input_value];

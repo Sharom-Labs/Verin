@@ -55,7 +55,7 @@ pub(crate) fn read_lambda(ctx: &Ctx<'_>, lambda: Expr) -> Result<Option<IntegerP
 
 /// A sum of rational multiples of powers of `variable`, scaled to integer
 /// coefficients (no common factor removed).
-fn read_expanded(
+pub(super) fn read_expanded(
     ctx: &Ctx<'_>,
     expanded: Expr,
     variable: Expr,

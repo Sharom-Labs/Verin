@@ -117,6 +117,39 @@ fn derivatives_of_real_functions_are_real() {
 }
 
 #[test]
+fn derivatives_of_extended_functions_stay_extended() {
+    with_ctx(|ctx| {
+        // Values that may be ±∞ are not narrowed to the reals.
+        let q = function(ctx, "q", Some(1), "ExtendedReals");
+        let derivative_of = ctx.registry().function("derivative_of").unwrap();
+        let first = ctx.construct(derivative_of, &[q, ctx.integer(Integer::from_i64(1))?])?;
+        let e = ctx.apply(first, &[parse(ctx, "t")])?;
+        let facts = ctx.facts(e)?;
+        assert!(
+            facts
+                .domain
+                .standard
+                .contains(StandardDomain::EXTENDED_REALS)
+        );
+        assert!(!facts.is_finite_scalar());
+        Ok(())
+    });
+}
+
+#[test]
+fn values_that_may_be_infinite_are_not_differentiated() {
+    with_ctx(|ctx| {
+        declare(ctx, &[("x", "ExtendedReals")]);
+        function(ctx, "f", Some(1), "ExtendedReals");
+        for (input, variable) in [("x - x", "x"), ("x*y", "y"), ("f(y) - f(y)", "y")] {
+            let error = derivative_of(ctx, parse(ctx, input), variable, 1).unwrap_err();
+            assert!(matches!(error.kind, ErrorKind::InvalidArgument { .. }));
+        }
+        Ok(())
+    });
+}
+
+#[test]
 fn positions_beyond_a_declared_arity_raise() {
     with_ctx(|ctx| {
         let q = function(ctx, "q", Some(1), "ℂ");

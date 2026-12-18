@@ -33,6 +33,7 @@ pub const ROOT_COUNTS: &str = "root_counts";
 pub const ROOT_ISOLATION: &str = "root_isolation";
 
 pub(crate) const CHECKS: Checks = Checks {
+    verified: false,
     operations: &[
         ("all_roots", ROOT_COUNTS, Some(check_roots)),
         ("real_roots", ROOT_COUNTS, Some(check_roots)),

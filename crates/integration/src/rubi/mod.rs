@@ -19,9 +19,10 @@
 //!   found is not used.
 //! - **Budgets:** a shallow search with the rules as written first; only
 //!   without a complete answer, integer powers are searched again with
-//!   neutral factors, then deeper if a shallow limit blocked alternatives.
-//!   All passes share work and application budgets. An integrand met again inside its own residuals cannot run
-//!   another rule. Subproblems are remembered within a call, in their scope.
+//!   neutral factors. Both passes share work and application budgets and
+//!   have the same depth limit. An integrand met again inside its own
+//!   residuals cannot run another rule. Subproblems are remembered within
+//!   a call, in their scope.
 //!
 //! Every applied rule's Lean theorem is recorded for the certificate. The
 //! answer itself is certified like every antiderivative, by
@@ -52,8 +53,9 @@ use build::TermBuilder;
 use matching::{State, match_pattern};
 use pattern::Pattern;
 
-const SHALLOW: u32 = 12;
-const DEEPEST: u32 = 64;
+// A residual level holds the matcher and replacement-builder frames live.
+// Keep both passes within the measured depth on 2 MiB debug worker stacks.
+const MAX_DEPTH: u32 = 8;
 /// Candidate rules per application in the shared work allowance.
 const WORK_PER_STEP: u32 = 128;
 /// Rule applications per call of `method="rubi"`.
@@ -243,11 +245,8 @@ pub(crate) struct Rubi<'i, 'c, 'w> {
     most_steps: u32,
     step_limit: Cell<u32>,
     work_left: Cell<u32>,
-    depth_limit: Cell<u32>,
     /// Expand missing neutral factors only in the integer-power fragment.
     neutral: Cell<bool>,
-    /// A shallow depth or per-rule slice cut off an alternative.
-    retry: Cell<bool>,
     /// The integrands being integrated, outermost first.
     active: RefCell<Vec<Expr>>,
     pub(crate) citations: RefCell<Vec<Citation>>,
@@ -282,9 +281,7 @@ impl<'i, 'c, 'w> Rubi<'i, 'c, 'w> {
             most_steps,
             step_limit: Cell::new(most_steps),
             work_left: Cell::new(most_steps * WORK_PER_STEP),
-            depth_limit: Cell::new(SHALLOW),
             neutral: Cell::new(false),
-            retry: Cell::new(false),
             active: RefCell::new(Vec::new()),
             citations: RefCell::new(Vec::new()),
             splits: Cell::new(0),
@@ -375,9 +372,8 @@ impl<'i, 'c, 'w> Rubi<'i, 'c, 'w> {
         Ok(true)
     }
 
-    /// Find a completed chain, keeping the first shallow answer if a deeper
-    /// search does not improve it. Only retry if the shallow limits
-    /// left an alternative unexplored.
+    /// Find a completed chain, keeping the first answer if matching with
+    /// neutral factors does not improve it.
     pub(crate) fn search(&self, f: Expr) -> Result<Option<Expr>, Error> {
         let complete = |found: Option<Expr>| -> Result<bool, Error> {
             match found {
@@ -402,8 +398,7 @@ impl<'i, 'c, 'w> Rubi<'i, 'c, 'w> {
         if complete(found)? || self.exhausted() || !integer {
             return Ok(found);
         }
-        // Then neutral factors, and a deeper pass if a shallow limit cut
-        // off an alternative. Complete answers stay valid; refusals and
+        // Then neutral factors. Complete answers stay valid; refusals and
         // partial answers may improve with more matches, so they go.
         let cited = self.citations.take();
         let mut kept = HashMap::new();
@@ -416,18 +411,7 @@ impl<'i, 'c, 'w> Rubi<'i, 'c, 'w> {
         }
         self.memo.replace(kept);
         self.neutral.set(true);
-        self.retry.set(false);
-        let mut better = self.integrate(f, 0)?;
-        if !complete(better)? && self.retry.get() && !self.exhausted() {
-            let shallow = self.citations.take();
-            self.depth_limit.set(DEEPEST);
-            match self.integrate(f, 0)? {
-                Some(value) if better.is_none() || complete(Some(value))? => better = Some(value),
-                _ => {
-                    self.citations.replace(shallow);
-                }
-            }
-        }
+        let better = self.integrate(f, 0)?;
         if better.is_some() && (found.is_none() || complete(better)?) {
             return Ok(better);
         }
@@ -481,10 +465,7 @@ impl<'i, 'c, 'w> Rubi<'i, 'c, 'w> {
                 *value
             }));
         }
-        if depth > self.depth_limit.get() || self.exhausted() {
-            if depth > self.depth_limit.get() {
-                self.retry.set(true);
-            }
+        if depth > MAX_DEPTH || self.exhausted() {
             self.cutoffs.set(self.cutoffs.get() + 1);
             return Ok(None);
         }
@@ -599,7 +580,7 @@ impl<'i, 'c, 'w> Rubi<'i, 'c, 'w> {
             }
         }
         let foreign = covered_calls < on_variable.len();
-        let share = self.active.borrow().len() == 1 && self.depth_limit.get() == SHALLOW;
+        let share = self.active.borrow().len() == 1;
         let mut partial = None;
         for slot in rules(self.domain) {
             // Cheap tests before the rule is read: the pattern's calls must
@@ -619,7 +600,7 @@ impl<'i, 'c, 'w> Rubi<'i, 'c, 'w> {
             // A case split with an unevaluated branch is kept only if no
             // later rule gives a complete answer.
             let mark = self.citations.borrow().len();
-            // One unproductive root rule must not consume the whole shallow
+            // One unproductive root rule must not consume the whole
             // pass before a simpler rule is considered. This slice still
             // spends the same global budget; spent steps are not refunded.
             let found = if share {
@@ -627,9 +608,6 @@ impl<'i, 'c, 'w> Rubi<'i, 'c, 'w> {
                 let slice = self.steps.get() + self.most_steps / 8;
                 self.step_limit.set(limit.min(slice));
                 let applied = self.apply(rule, f, depth);
-                if self.steps.get() == slice {
-                    self.retry.set(true);
-                }
                 self.step_limit.set(limit);
                 applied?
             } else {

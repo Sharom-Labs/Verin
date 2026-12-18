@@ -27,6 +27,7 @@ pub const TAYLOR_COEFFICIENTS: &str = "taylor_coefficients";
 pub const SERIES_EXPANSION: &str = "series_expansion";
 
 pub(crate) const CHECKS: Checks = Checks {
+    verified: false,
     operations: &[("series_expansion", TAYLOR_COEFFICIENTS, Some(check_series))],
     certificates: &[(
         SERIES_EXPANSION,

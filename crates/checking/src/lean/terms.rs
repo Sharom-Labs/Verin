@@ -47,6 +47,7 @@ impl<'c, 'w> Terms<'c, 'w> {
     }
 
     fn variable(&mut self, symbol: Expr, id: SymbolId) -> Result<String, Error> {
+        self.require_finite_symbol(symbol)?;
         if let Some(name) = self.names.get(&symbol) {
             return Ok(name.clone());
         }
@@ -81,12 +82,20 @@ impl<'c, 'w> Terms<'c, 'w> {
         if !matches!(self.ctx.view(e)?, NodeView::Symbol(_)) || self.names.contains_key(&e) {
             return Err(unsupported("expected distinct solution variables"));
         }
+        self.require_finite_symbol(e)?;
         let name = format!("cedar_unknown_{i}");
         self.names.insert(e, name.clone());
         Ok(name)
     }
     pub(super) fn release(&mut self, e: Expr) {
         self.names.remove(&e);
+    }
+
+    fn require_finite_symbol(&self, symbol: Expr) -> Result<(), Error> {
+        if !crate::scalars::finite_symbol(self.ctx, symbol)? {
+            return Err(unsupported("symbols not proved to be finite scalars"));
+        }
+        Ok(())
     }
 
     pub(crate) fn real_symbol(&self, symbol: Expr) -> Result<bool, Error> {
@@ -116,14 +125,17 @@ impl<'c, 'w> Terms<'c, 'w> {
         let kind = match self.ctx.view(expr)? {
             NodeView::Integer(n) => Kind::Literal(self.atom(expr), n.is_negative()),
             NodeView::Rational(q) => Kind::Literal(self.atom(expr), q.numerator().is_negative()),
-            NodeView::Symbol(_) => Kind::Variable(
-                self.atom(expr),
-                if self.real_symbol(expr)? {
-                    Sort::Real
-                } else {
-                    Sort::Complex
-                },
-            ),
+            NodeView::Symbol(_) => {
+                self.require_finite_symbol(expr)?;
+                Kind::Variable(
+                    self.atom(expr),
+                    if self.real_symbol(expr)? {
+                        Sort::Real
+                    } else {
+                        Sort::Complex
+                    },
+                )
+            }
             NodeView::Call {
                 function,
                 arguments,

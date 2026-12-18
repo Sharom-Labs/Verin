@@ -107,13 +107,10 @@ fn higher_real_residues() {
                 .unwrap();
             let level = check_certificate(ctx, &cert)?;
             if exact {
-                assert_eq!(level, EvidenceLevel::CedarProved, "{input}");
+                assert_eq!(level, EvidenceLevel::NumericallyChecked, "{input}");
             } else {
                 assert!(
-                    matches!(
-                        level,
-                        EvidenceLevel::CedarProved | EvidenceLevel::NumericallyChecked
-                    ),
+                    matches!(level, EvidenceLevel::NumericallyChecked),
                     "{input}: {level:?}"
                 );
             }

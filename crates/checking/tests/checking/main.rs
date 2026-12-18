@@ -6,6 +6,8 @@ mod certificate;
 mod checkers;
 mod cost;
 mod format;
+mod gaussian;
+
 mod lean;
 mod recording;
 mod theorems;

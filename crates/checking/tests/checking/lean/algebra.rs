@@ -207,19 +207,115 @@ fn solution_equations_are_substituted_in_lean() {
     });
 }
 #[test]
+fn solution_replay_refuses_an_extended_unknown() {
+    with_ctx(|ctx| {
+        let x = member(ctx, "extended", "ExtendedReals");
+        let zero = int(ctx, 0);
+        let variables = ctx.construct_builtin(BuiltinFunction::Tuple, &[x])?;
+        let members = ctx.construct(ctx.registry().function("FiniteSet").unwrap(), &[zero])?;
+        let result = ctx.construct(
+            ctx.registry().function("solution").unwrap(),
+            &[x, variables, members],
+        )?;
+        let payload = vec![x, variables, result];
+        let certificate = Certificate {
+            kind: ctx.registry().certificate_kind("solution_set").unwrap(),
+            claim: ctx.construct_builtin(BuiltinFunction::Tuple, &payload)?,
+            payload,
+            cites: Vec::new(),
+        };
+        assert!(lean_claim(ctx, &certificate).is_err());
+        let raised = super::raised_by_acceptance(ctx, &[certificate])?;
+        assert!(!matches!(
+            raised.levels[0],
+            EvidenceLevel::CedarProved | EvidenceLevel::LeanCertified
+        ));
+        Ok(())
+    });
+}
+
+/// `solve(t^3 - t, t)` for a real `t`, answered `{0, 1}`: both are
+/// solutions, but -1 is missing. Cedar's checker counts roots only for a
+/// complex unknown, so substitution alone must not reach `lean_certified`.
+fn incomplete(ctx: &Ctx<'_>) -> Result<Certificate, Error> {
+    use cedar_api::SolvingOperations;
+    let t = member(ctx, "t", "Reals");
+    let f = ctx.add(ctx.power(t, int(ctx, 3))?, ctx.multiply(int(ctx, -1), t)?)?;
+    let mut c = operation(ctx, "solution_set", |ctx| {
+        ctx.solve(f, &[t], Default::default())
+    })?;
+    let NodeView::Call {
+        function,
+        arguments: &[unknowns, listed, _],
+    } = ctx.view(c.payload[2])?
+    else {
+        unreachable!()
+    };
+    let set = ctx.construct(
+        ctx.registry().function("FiniteSet").unwrap(),
+        &[int(ctx, 0), int(ctx, 1)],
+    )?;
+    c.payload[2] = ctx.construct(function, &[unknowns, listed, set])?;
+    c.claim = ctx.construct_builtin(BuiltinFunction::Tuple, &c.payload)?;
+    Ok(c)
+}
+#[test]
+fn a_solution_set_proved_complete_in_lean_is_raised() {
+    with_ctx(|ctx| {
+        let complete = solved(ctx, false)?;
+        let l = lean_claim(ctx, &complete)?;
+        assert!(
+            l.statement
+                .contains("cedar_x → cedar_x = (-2 : ℂ) ∨ cedar_x = (2 : ℂ))"),
+            "{}",
+            l.statement
+        );
+        let raised = super::raised_by_acceptance(ctx, &[complete])?;
+        assert_eq!(raised.levels, [EvidenceLevel::LeanCertified]);
+        Ok(())
+    });
+}
+/// Lean proves the substitution, which is not the whole claim.
+fn not_raised(ctx: &Ctx<'_>, c: Certificate) -> Result<(), Error> {
+    assert!(!lean_claim(ctx, &c)?.statement.contains("cedar_x →"));
+    let raised = super::raised_by_acceptance(ctx, &[c])?;
+    assert_ne!(raised.levels[0], EvidenceLevel::LeanCertified);
+    assert!(raised.reasons[0].as_ref().unwrap().contains("complete"));
+    Ok(())
+}
+#[test]
+fn a_parametric_solution_set_is_not_raised_by_substitution() {
+    with_ctx(|ctx| not_raised(ctx, solved(ctx, true)?));
+}
+#[test]
+fn an_incomplete_solution_set_is_not_raised_by_substitution() {
+    with_ctx(|ctx| not_raised(ctx, incomplete(ctx)?));
+}
+#[test]
 #[ignore = "slow: runs Lean"]
 fn solution_replay() {
     with_ctx(|ctx| {
+        let project = lean_project();
         for param in [true, false] {
             let mut c = solved(ctx, param)?;
-            accepts(ctx, &c)?;
+            if param {
+                // Lean proves the substitution, which is not the whole claim.
+                let l = lean_claim(ctx, &c)?;
+                let checked = cedar_lean::check(&project, &[l], None).unwrap();
+                assert_eq!(checked.verdicts[0], Verdict::Accepted);
+            } else {
+                accepts(ctx, &c)?;
+                // A missing root: Lean must reject the completeness claim.
+                let mut l = lean_claim(ctx, &c)?;
+                l.statement = l.statement.replacen(" ∨ cedar_x = (2 : ℂ))", ")", 1);
+                let checked = cedar_lean::check(&project, &[l], None).unwrap();
+                assert!(matches!(checked.verdicts[0], Verdict::Rejected(_)));
+            }
             c.payload[0] = ctx.add(c.payload[0], int(ctx, 1))?;
             c.claim = ctx.construct_builtin(BuiltinFunction::Tuple, &c.payload)?;
             let l = lean_claim(ctx, &c)?;
             assert!(matches!(
-                cedar_lean::check(&lean_project(), &[l], None)
-                    .unwrap()
-                    .verdicts[0],
+                cedar_lean::check(&project, &[l], None).unwrap().verdicts[0],
                 Verdict::Rejected(_)
             ));
         }

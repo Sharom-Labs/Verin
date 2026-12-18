@@ -11,8 +11,9 @@ just gate --show [N]         # print the last N gates (default 10); run nothing
 ```
 
 Run it in the `main` worktree. Options: `--jobs N` (build jobs and test
-workers, default 2, matching the machine's Cargo configuration), `--no-skip` (run every extraction check), `--lean-build DIR` (also run `lake build` in the Lean
-project at `DIR`; off by default, pass it when `lean/` changed).
+workers, default 2, matching the machine's Cargo configuration), `--no-skip` (run every extraction check), `--lean-build DIR` (check out the gated
+commit in `DIR`, the `lean/` folder of another clean checkout with Mathlib
+built, and run the Lean build and audit there).
 `--restart-baselines`: when landing on `main`, the test run's numbers replace
 each test's baseline samples instead of joining the rolling window; use it
 for a change that moves every number at once, such as a build profile.
@@ -27,15 +28,35 @@ Cheap checks first, so a stale file fails in seconds rather than after a build:
 | `lean-theorems` | `just lean-theorems --check` (known theorems and the audit's imports) |
 | `generate` | `just generate --check` |
 | `extract-cache-tests` | `uv run python -m unittest discover -s just/tests` |
-| `extract-arithmetic`, `extract-polynomials`, `extract-elementary`, `extract-lean-translation` | `just extract-… --check` (Charon and Aeneas from `tools/bin` beside the clone) |
+| `extract-arithmetic`, `extract-polynomials`, `extract-elementary`, `extract-lean-translation`, `extract-checking` | `just extract-… --check` (Charon and Aeneas from `tools/bin` beside the clone) |
 | `clippy` | `cargo clippy -q --workspace --all-targets -- -D warnings` |
 | `test` | `just test --workers N` (regular tier; its report gives the build and run split) |
 | `doc-tests` | `cargo test -q --doc --workspace` (examples in documentation comments; the test runner builds test targets only) |
 | `test-python` | `just test-python` |
-| `lean-build` | `lake build` in `--lean-build DIR`, when given |
+| `lean-preflight` | Only shown when it fails: see "The Lean build" below |
+| `lean-build` | `lake build Cedar Cedar.Audit` in `--lean-build DIR`, when given (the library and its axiom audit) |
 | `lean-translation-test` | Printer round trips elaborated by Lean in that built project |
 
 The gate stops at the first failing step and prints that step's output.
+
+### The Lean build
+
+The Lean build is required, not optional, whenever the gated commit changes
+anything under `lean/` (the extraction models included) since its base: the
+branch a landing moves, otherwise the merge base with `main`. Without
+`--lean-build DIR` such a gate fails before its first step, and it also
+fails if no `lean-build` step ran and passed, so a `sorry`, a new axiom, or a
+regenerated model the proofs do not cover cannot land on a printed note.
+Changes outside `lean/` need no Lean build and gate as fast as before.
+
+The gate refuses, before it checks anything out:
+
+- uncommitted changes under `lean/` in the gated checkout: the build sees
+  the committed `HEAD` only;
+- a `DIR` that is not the `lean/` folder of a git checkout, or whose
+  checkout has uncommitted or untracked files (`git status --porcelain`)
+  other than Lake's build outputs (`.lake/`): `git checkout --detach`
+  would carry them into the build.
 
 Extractions run one at a time on the machine: each `just extract-*` (from
 the gate or not, in any worktree) holds `<git-common-dir>/cedar-extract.lock`

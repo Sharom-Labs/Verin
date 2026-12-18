@@ -4,7 +4,8 @@
 //! `1/x + 1/y` is `(x + y)/(x·y)`; `1/x + 1/x**2` is `(x + 1)/x²`.
 //!
 //! Definedness is kept: when a denominator moves into a numerator, as in
-//! `1/(1/(x + 1) + 1)`, its factors become guards (`x + 1 ≠ 0`).
+//! `1/(1/(x + 1) + 1)`, its factors become guards (`x + 1 ≠ 0`). A value
+//! with a part that may be infinite is left as built.
 
 use cedar_kernel::{BuiltinFunction, Ctx, Error, Expr, IdMap, Integer, NodeView, Value};
 
@@ -13,6 +14,12 @@ use crate::convert::{Exponent, exponent, product, sum};
 
 pub(crate) fn together_operation(ctx: &Ctx<'_>, arguments: &[Value]) -> Result<Value, Error> {
     guarded_operation(ctx, "together", "expansion", arguments, |value| {
+        // `a/b + c/d = (a·d + b·c)/(b·d)` fails where a part may be
+        // infinite (`1/x + 1/x` is 0 at `x = ∞`, `2·x/x²` is undefined
+        // there): such a value is left as built, as `expand` leaves it.
+        if ctx.may_be_infinite(value)? {
+            return Ok((value, Vec::new()));
+        }
         let form = Together {
             ctx,
             memo: IdMap::default(),

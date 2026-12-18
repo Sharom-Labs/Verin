@@ -6,7 +6,7 @@
 //!   atoms after differentiating `F` symbolically (`log(|u|)` read as
 //!   `log(u)` for a real `u` along a real variable, where both have the
 //!   derivative `u′/u`): `F′` and `f` cross-multiply to the same
-//!   polynomial, so they agree wherever both are defined (`CedarProved`).
+//!   polynomial, so they agree wherever both are defined (`NumericallyChecked`: the derivative uses engine dispatch).
 //! - **At sample points** otherwise: `F′` from forward-mode Taylor
 //!   arithmetic on `F` (never from the symbolic derivative), compared
 //!   with `f` exactly or by boxes. A point where `f` is undefined says
@@ -20,7 +20,7 @@ use cedar_kernel::{
 use super::super::compare::{Agreement, agreement};
 use super::super::evaluate::Evaluation;
 use super::super::finish;
-use super::super::polynomial::same_rational_function;
+use super::super::polynomial::{avoids_identically_zero_poles, same_rational_function};
 use super::super::sampling::{Verdict, check_at_points};
 use super::taylor::Taylor;
 
@@ -28,6 +28,7 @@ use super::taylor::Taylor;
 pub const ANTIDERIVATIVE: &str = "antiderivative";
 
 pub(crate) const CHECKS: super::super::Checks = super::super::Checks {
+    verified: false,
     operations: &[("integrate", super::TAYLOR_AT_POINTS, Some(check_integrate))],
     certificates: &[(
         ANTIDERIVATIVE,
@@ -79,8 +80,13 @@ fn check(
         .domain
         .standard
         .contains(StandardDomain::REALS);
+    if !avoids_identically_zero_poles(ctx, result)?
+        || !avoids_identically_zero_poles(ctx, integrand)?
+    {
+        return Ok(EvidenceLevel::Unsupported);
+    }
     if exactly(ctx, integrand, variable, result, real)? {
-        return Ok(EvidenceLevel::CedarProved);
+        return Ok(EvidenceLevel::NumericallyChecked);
     }
     let roots = [integrand, variable, result];
     let outcome = check_at_points(ctx, &roots, |evaluator| {
@@ -104,7 +110,7 @@ fn check(
             Agreement::Undecided => Verdict::Undecided,
         })
     })?;
-    finish(ctx, outcome, &roots, statement, "an antiderivative")
+    finish(ctx, outcome, &roots, statement, "an antiderivative").map(super::super::engine_evidence)
 }
 
 /// Whether `F′ = f` is proved as an identity of rational functions in

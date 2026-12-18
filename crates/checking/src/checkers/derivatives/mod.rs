@@ -36,6 +36,7 @@ pub const DERIVATIVE: &str = "derivative";
 pub const JACOBIAN: &str = "jacobian";
 
 pub(crate) const CHECKS: Checks = Checks {
+    verified: false,
     operations: &[
         ("derivative", TAYLOR_AT_POINTS, Some(check_derivative)),
         ("jacobian", TAYLOR_AT_POINTS, Some(check_jacobian)),

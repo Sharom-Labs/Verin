@@ -81,6 +81,73 @@ fn to_root_statement() {
         deterministic(ctx, &c, "Polynomial.aeval")
     });
 }
+fn two_thirds(ctx: &Ctx<'_>) -> Result<Certificate, Error> {
+    let x = symbol(ctx, "x");
+    operation(ctx, "algebraic_value", |ctx| {
+        ctx.minimal_polynomial(fraction(ctx, 2, 3), x, Default::default())
+    })
+}
+/// `minpoly` fixes a polynomial only up to a nonzero rational multiple:
+/// the statement must be of the result, in the promised normal form.
+#[test]
+fn a_minimal_polynomial_is_stated_of_the_result_in_normal_form() {
+    with_ctx(|ctx| {
+        let l = lean_claim(ctx, &two_thirds(ctx)?)?;
+        let g = "(Polynomial.C ((3) : ℤ) * Polynomial.X + Polynomial.C ((-2) : ℤ))";
+        for expected in [
+            "∀ cedar_unknown_0 : ℂ, ((-2 : ℂ) + ((3 : ℂ) * cedar_unknown_0)) = Polynomial.aeval cedar_unknown_0 ".to_string(),
+            format!("Polynomial.map (Int.castRingHom ℚ) {g} = "),
+            format!("0 < Polynomial.leadingCoeff {g}"),
+            format!("Polynomial.IsPrimitive {g}"),
+        ] {
+            assert!(l.statement.contains(&expected), "{expected}\n{}", l.statement);
+        }
+        Ok(())
+    });
+}
+#[test]
+fn a_failed_certificate_is_never_raised() {
+    with_ctx(|ctx| {
+        let mut c = two_thirds(ctx)?;
+        let x = symbol(ctx, "x");
+        // 6x - 4 vanishes at 2/3 too, but is not primitive.
+        c.payload[2] = ctx.add(int(ctx, -4), ctx.multiply(int(ctx, 6), x)?)?;
+        c.claim = ctx.construct_builtin(BuiltinFunction::Tuple, &c.payload)?;
+        let raised = super::super::raised_by_acceptance(ctx, &[c])?;
+        assert_eq!(raised.levels, [EvidenceLevel::Failed]);
+        Ok(())
+    });
+}
+fn cubic(ctx: &Ctx<'_>) -> Result<Expr, Error> {
+    let x = symbol(ctx, "x");
+    ctx.add(
+        ctx.add(ctx.power(x, int(ctx, 3))?, ctx.multiply(int(ctx, -3), x)?)?,
+        int(ctx, 1),
+    )
+}
+/// A formal root `root(p, j)` is `y{j}`: listing the roots in another
+/// order would state a false theorem, not the same one.
+#[test]
+fn formal_roots_enter_the_statement_by_their_indices() {
+    with_ctx(|ctx| {
+        let x = symbol(ctx, "x");
+        let p = cubic(ctx)?;
+        let all = operation(ctx, "root_isolation", |ctx| {
+            ctx.real_roots(p, x, Default::default())
+        })?;
+        let l = lean_claim(ctx, &all)?;
+        assert!(
+            l.statement.contains("∧ [y0, y1, y2] = [y0, y1, y2] ∧"),
+            "{}",
+            l.statement
+        );
+        let one = operation(ctx, "root_isolation", |ctx| {
+            ctx.root_of(p, x, &Integer::ONE, Default::default())
+        })?;
+        assert!(lean_claim(ctx, &one)?.statement.contains("[1]? = some y1"));
+        Ok(())
+    });
+}
 #[test]
 #[ignore = "slow: isolate all real, complex and tied examples twice"]
 fn ordered_boxes_and_minimal_polynomials() {
@@ -160,6 +227,24 @@ fn roots_replay() {
             l.statement = wrong;
             false_claims.push(l);
         }
+        // Normal form and order: a non-primitive result, permuted roots.
+        let mut l = lean_claim(ctx, &inputs[9])?;
+        let g = "(Polynomial.C ((3) : ℤ) * Polynomial.X + Polynomial.C ((-2) : ℤ))";
+        let doubled = "(Polynomial.C ((6) : ℤ) * Polynomial.X + Polynomial.C ((-4) : ℤ))";
+        l.statement = l.statement.replace(
+            &format!("Polynomial.IsPrimitive {g}"),
+            &format!("Polynomial.IsPrimitive {doubled}"),
+        );
+        false_claims.push(l);
+        let x = symbol(ctx, "x");
+        let all = operation(ctx, "root_isolation", |ctx| {
+            ctx.real_roots(cubic(ctx)?, x, Default::default())
+        })?;
+        let mut l = lean_claim(ctx, &all)?;
+        l.statement = l
+            .statement
+            .replace("[y0, y1, y2] = [y0, y1, y2]", "[y1, y0, y2] = [y0, y1, y2]");
+        false_claims.push(l);
         let verdicts = cedar_lean::check(&lean_project(), &false_claims, None)
             .unwrap()
             .verdicts;

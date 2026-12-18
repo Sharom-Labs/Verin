@@ -1,6 +1,7 @@
 module
 
 import all Cedar.Extracted.Arithmetic.Model
+import all Cedar.Extracted.Checking.Gaussian
 import all Cedar.Extracted.Elementary.Model
 import all Cedar.Extracted.Polynomials.Model
 import all Cedar.Extracted.Translation.Model
@@ -151,6 +152,7 @@ import all Cedar.Verified.Box.Examples
 import all Cedar.Verified.Box.Log
 import all Cedar.Verified.Cancellation
 import all Cedar.Verified.Capacity
+import all Cedar.Verified.Checking.Gaussian
 import all Cedar.Verified.Compare
 import all Cedar.Verified.CorrectDigit
 import all Cedar.Verified.Denormalize
@@ -260,37 +262,54 @@ import all Cedar.Verified.Poly.Dense
 import all Cedar.Verified.Poly.Derivative
 import all Cedar.Verified.Poly.Diagonal
 import all Cedar.Verified.Poly.Divide
+import all Cedar.Verified.Poly.DivisionBuffers
+import all Cedar.Verified.Poly.DivisionErrors
+import all Cedar.Verified.Poly.DivisionSuffix
 import all Cedar.Verified.Poly.DivisionTrace
 import all Cedar.Verified.Poly.Eliminate
 import all Cedar.Verified.Poly.Embed
+import all Cedar.Verified.Poly.ExactRemainder
 import all Cedar.Verified.Poly.Examples
 import all Cedar.Verified.Poly.FirstDivision
+import all Cedar.Verified.Poly.GcdReturn
 import all Cedar.Verified.Poly.Horner
+import all Cedar.Verified.Poly.IntegerDivision
 import all Cedar.Verified.Poly.IntegerSum
 import all Cedar.Verified.Poly.Invariant
 import all Cedar.Verified.Poly.Leading
+import all Cedar.Verified.Poly.LehmerReturn
 import all Cedar.Verified.Poly.Loops
 import all Cedar.Verified.Poly.Merge
+import all Cedar.Verified.Poly.MergeProgress
+import all Cedar.Verified.Poly.MergeSuccess
 import all Cedar.Verified.Poly.ModProduct
 import all Cedar.Verified.Poly.ModSum
 import all Cedar.Verified.Poly.Monomial
+import all Cedar.Verified.Poly.MonomialSuccess
 import all Cedar.Verified.Poly.Multivariate
 import all Cedar.Verified.Poly.PowerIndex
 import all Cedar.Verified.Poly.Product
 import all Cedar.Verified.Poly.ProductFits
 import all Cedar.Verified.Poly.ProductHolds
 import all Cedar.Verified.Poly.ProductReady
+import all Cedar.Verified.Poly.ProductSuccess
 import all Cedar.Verified.Poly.Pseudo
+import all Cedar.Verified.Poly.RationalDivision
+import all Cedar.Verified.Poly.RationalReturn
+import all Cedar.Verified.Poly.RationalSearch
 import all Cedar.Verified.Poly.RationalSum
 import all Cedar.Verified.Poly.Reject
 import all Cedar.Verified.Poly.Residue
+import all Cedar.Verified.Poly.Returned
 import all Cedar.Verified.Poly.Row
 import all Cedar.Verified.Poly.Scale
 import all Cedar.Verified.Poly.Schoolbook
+import all Cedar.Verified.Poly.SignedDivision
 import all Cedar.Verified.Poly.Stage
 import all Cedar.Verified.Poly.SubRow
 import all Cedar.Verified.Poly.Trim
 import all Cedar.Verified.Poly.Unary
+import all Cedar.Verified.Poly.Unsigned
 import all Cedar.Verified.Predicates
 import all Cedar.Verified.Prefix
 import all Cedar.Verified.Preview
@@ -310,6 +329,7 @@ import all Cedar.Verified.Top
 import all Cedar.Verified.Translation.Algebra
 import all Cedar.Verified.Translation.Domains
 import all Cedar.Verified.Translation.Guards
+import all Cedar.Verified.Translation.Liveness
 import all Cedar.Verified.Translation.Preservation
 import all Cedar.Verified.Translation.Semantics
 import all Cedar.Verified.Translation.Values
@@ -334,10 +354,14 @@ import Lean.Util.CollectAxioms
 import Lean.Elab.Command
 
 /-! The same transitive query as `#print axioms`, applied to every exported
-    rule and counterexample. Import all so opaque proof bodies are visible.
+    rule and counterexample. The imports are `import all` because the scan
+    below reads each module's declarations: under a plain import a module
+    lists only its public ones, and a public theorem appears as an axiom
+    (its proof is not exported), so private theorems and private axioms
+    would go unseen. (`collectAxioms` itself follows dependencies either way.)
     `just lean-theorems` writes the imports above: every module under
     lean/Cedar, sorted. -/
-open Lean Elab Command
+open Lean Elab Command Meta
 
 run_cmd do
   let allowed := #[``propext, ``Classical.choice, ``Quot.sound]
@@ -358,6 +382,11 @@ run_cmd do
     `cedar_arithmetic.alloc.vec.Vec.Insts.CoreHashHash.hash,
     `cedar_arithmetic.cedar_execution.run.Run,
     `cedar_arithmetic.cedar_execution.run.Run.check]
+  -- The externals that declare types; every other one is a function into
+  -- Aeneas's `Result`. Both shapes are inhabited whatever the arguments
+  -- (`PUnit`, `Result.div`), so the externals cannot prove `False`.
+  let externalTypes := #[`cedar_arithmetic.core.mem.maybe_uninit.MaybeUninit,
+    `cedar_arithmetic.core.time.Duration, `cedar_arithmetic.cedar_execution.run.Run]
   let mut arithmetic : NameSet := {}
   let mut generated : NameSet := {}
   let mut seen : Array Name := #[]
@@ -379,10 +408,24 @@ run_cmd do
       if info.isAxiom then
         unless mod == `Cedar.Extracted.Arithmetic.Model && externals.contains info.name do
           throwError "Cedar declares an unexpected axiom: {info.name}"
+        let declaresType := externalTypes.contains info.name
+        let shaped ← liftTermElabM <| forallTelescope info.type fun _ body => pure <|
+          if declaresType then
+            match body with
+            | .sort level => level.isNeverZero
+            | _ => false
+          else body.getAppFn.isConstOf ``Aeneas.Std.Result
+        unless shaped do
+          throwError "External {info.name} does not have the expected shape \
+            ({if declaresType then "a type" else "a function into Result"}): {info.type}"
         seen := seen.push info.name
       if info.isTheorem then
         names := names.push info.name
-        if (`Cedar.Verified).isPrefixOf mod || mod == `Cedar.Extracted.Elementary.Model then arithmetic := arithmetic.insert info.name
+        -- Gaussian's generated loop equations use the same execution model
+        -- as the verified theorems, not the broader arithmetic externals.
+        if (`Cedar.Verified).isPrefixOf mod || mod == `Cedar.Extracted.Elementary.Model ||
+            mod == `Cedar.Extracted.Checking.Gaussian then
+          arithmetic := arithmetic.insert info.name
         if mod == `Cedar.Extracted.Arithmetic.Model || mod == `Cedar.Extracted.Polynomials.Model then
           generated := generated.insert info.name
   unless seen.size == externals.size do throwError "Stale extraction external list"

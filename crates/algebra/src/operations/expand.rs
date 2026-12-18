@@ -5,9 +5,10 @@
 //! becomes `sin(x² + x)`. Negative powers stay units with expanded bases:
 //! `(x + 1)**-2` is `1/(x² + 2x + 1)`. Held parts are never entered.
 //! Guards are kept; construction adds any it needs (`x*(1/x + 1)` is
-//! `x + 1  (x ≠ 0)`). A value containing an infinity is left as it is.
+//! `x + 1  (x ≠ 0)`). A value containing an infinity, or a part that may
+//! be infinite (a symbol in `ExtendedReals`), is left as it is.
 
-use cedar_kernel::{BuiltinFunction, Ctx, Error, Expr, IdMap, NodeView, Value};
+use cedar_kernel::{BuiltinFunction, Ctx, Error, ErrorKind, Expr, IdMap, NodeView, Value};
 
 use super::{guarded_operation, split_guards, with_guards};
 use crate::convert::{Generators, Mode, expanded};
@@ -32,7 +33,16 @@ pub(crate) fn expand(ctx: &Ctx<'_>, e: Expr, memo: &mut IdMap<Expr, Expr>) -> Re
     // Expanding inside generators may add guards (construction floats them
     // up); they go back on the result.
     let (prepared, guards) = split_guards(ctx, expand_generators(ctx, e, memo)?)?;
-    let generators = Generators::of(ctx, &[prepared], Mode::Polynomial)?;
+    let generators = match Generators::of(ctx, &[prepared], Mode::Polynomial) {
+        Ok(generators) => generators,
+        // A part that may be infinite (a symbol in `ExtendedReals`) is not
+        // a polynomial generator, for the same reason: `x - x` is not 0 at
+        // `x = ∞`. The value stays as built.
+        Err(error) if error.kind == ErrorKind::NotPolynomial && ctx.may_be_infinite(e)? => {
+            return Ok(e);
+        }
+        Err(error) => return Err(error),
+    };
     with_guards(ctx, expanded(ctx, &generators, prepared)?, &guards)
 }
 

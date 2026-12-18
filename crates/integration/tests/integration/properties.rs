@@ -1,6 +1,6 @@
 //! Property: for random rational functions, the derivative of the result
 //! is the integrand (the `integrate` checker raises `ClaimRefuted`
-//! otherwise; exact identities are `CedarProved`).
+//! otherwise; the symbolic derivative uses engine dispatch).
 use crate::engine::EvidenceLevel;
 use crate::support::*;
 
@@ -55,10 +55,7 @@ fn check(seed: u64, count: usize, real: bool) {
         let input = generator.rational();
         let level = evidence(symbols, &input);
         assert!(
-            matches!(
-                level,
-                EvidenceLevel::CedarProved | EvidenceLevel::NumericallyChecked
-            ),
+            matches!(level, EvidenceLevel::NumericallyChecked),
             "{input}: {level:?}"
         );
     }
@@ -102,7 +99,7 @@ fn elementary_tower_derivatives_are_recovered() {
                         &[Value::Expr(derivative), Value::Expr(x)],
                         &Value::Expr(v)
                     )?,
-                    EvidenceLevel::CedarProved,
+                    EvidenceLevel::NumericallyChecked,
                     "{input}: {}",
                     text(ctx, v)
                 );

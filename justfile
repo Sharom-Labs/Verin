@@ -62,6 +62,9 @@ extract-elementary *options:
 extract-lean-translation *options:
     uv run just/extract_lean_translation.py {{options}}
 
+extract-checking *options:
+    uv run just/extract_checking.py {{options}}
+
 # Pin the Rubi rules of a local OpenSymbolicRules/Integration clone into
 # crates/osr/data (`--check`: fail if they differ). No network.
 osr-import clone *options:

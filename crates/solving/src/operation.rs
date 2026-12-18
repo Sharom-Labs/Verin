@@ -69,7 +69,19 @@ pub(crate) fn solve_operation(ctx: &Ctx<'_>, arguments: &[Value]) -> Result<Valu
         method,
         definedness: RefCell::new(Vec::new()),
     };
-    let cases = solver.solve(&input.forms, &unknowns, 0)?;
+    // The methods use the laws of a field on the equations' parts
+    // (`x + 1 - x` is `1`), which fail where a part may be infinite (a
+    // symbol in `ExtendedReals`, an infinity): the problem stays unsolved.
+    let mut infinite = false;
+    for &form in &input.forms {
+        infinite = infinite || ctx.may_be_infinite(form)?;
+    }
+    let cases = if infinite {
+        let unsolved = crate::function::unsolved(ctx, &input.equations, &unknowns)?;
+        value::always(ctx, unsolved)?
+    } else {
+        solver.solve(&input.forms, &unknowns, 0)?
+    };
     let mut result = value::solution(ctx, &input.equations, &unknowns, &cases)?;
     let mut guards = input.guards;
     for condition in solver.definedness.take() {
