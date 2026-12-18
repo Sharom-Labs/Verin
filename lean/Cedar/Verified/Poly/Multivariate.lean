@@ -211,14 +211,16 @@ def zExactDivisionSpec (n : Nat) (o : Order) (a b : ZS) (run : Exec) : Prop :=
   OnOk (integer.core.MultivariateIntegerPolynomial.divide_exact a b run) fun out => match out with
     | .Ok q => zRep n o (zValue n q) q ∧ zValue n a = zValue n q * zValue n b
     | .Err .NotDivisible => ¬ (zValue n b ∣ zValue n a)
-    | .Err _ => True
+    | .Err .ExponentOverflow | .Err (.Interrupted _) => True
+    | .Err _ => False
 
 def qExactDivisionSpec (n : Nat) (o : Order) (a b : QS) (run : Exec) : Prop :=
   qRep n o (qValue n a) a → qRep n o (qValue n b) b → qValue n b ≠ 0 →
   OnOk (rational.core.MultivariateRationalPolynomial.divide_exact a b run) fun out => match out with
     | .Ok q => qRep n o (qValue n q) q ∧ qValue n a = qValue n q * qValue n b
     | .Err .NotDivisible => ¬ (qValue n b ∣ qValue n a)
-    | .Err _ => True
+    | .Err .ExponentOverflow | .Err (.Interrupted _) => True
+    | .Err _ => False
 
 /-- On a heap monomial the extracted accessor returns exactly the stored
 exponents, i.e. the list used by the specification. -/
