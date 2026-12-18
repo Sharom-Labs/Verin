@@ -45,6 +45,8 @@ struct Node {
     expr: Expr,
     children: Vec<usize>,
     parent: usize,
+    /// A class root is its implicit first member. Singleton classes need
+    /// no allocation and have nothing to transport to a parent.
     members: Vec<usize>,
 }
 
@@ -53,6 +55,8 @@ struct Graph {
     ids: IdMap<Expr, usize>,
     nodes: Vec<Node>,
     transported: IdSet<(usize, usize, usize)>,
+    cycle_stack: Vec<usize>,
+    cycle_seen: IdSet<usize>,
 }
 
 impl Graph {
@@ -78,7 +82,7 @@ impl Graph {
             expr,
             children: ids,
             parent: id,
-            members: vec![id],
+            members: Vec::new(),
         });
         Ok(Some(id))
     }
@@ -92,19 +96,29 @@ impl Graph {
 
     /// A cyclic equation stays in the graph; do not unroll it into larger
     /// and larger concrete representatives during congruence rebuilding.
-    fn would_unroll(&self, parent: usize, replacement: usize) -> bool {
+    fn would_unroll(&mut self, parent: usize, replacement: usize) -> bool {
         let target = self.class(parent);
-        let mut stack = vec![replacement];
-        let mut seen = IdSet::default();
-        while let Some(id) = stack.pop() {
+        self.cycle_stack.clear();
+        self.cycle_stack.push(replacement);
+        self.cycle_seen.clear();
+        while let Some(id) = self.cycle_stack.pop() {
             if self.class(id) == target {
                 return true;
             }
-            if seen.insert(id) {
-                stack.extend(self.nodes[id].children.iter().copied());
+            if self.cycle_seen.insert(id) {
+                self.cycle_stack
+                    .extend(self.nodes[id].children.iter().copied());
             }
         }
         false
+    }
+
+    fn member(&self, class: usize, index: usize) -> usize {
+        if index == 0 {
+            class
+        } else {
+            self.nodes[class].members[index - 1]
+        }
     }
 
     fn union(&mut self, left: usize, right: usize) -> bool {
@@ -117,6 +131,7 @@ impl Graph {
         }
         self.nodes[b].parent = a;
         let members = std::mem::take(&mut self.nodes[b].members);
+        self.nodes[a].members.push(b);
         self.nodes[a].members.extend(members);
         true
     }
@@ -154,6 +169,7 @@ impl Engine<'_, '_, '_> {
         let Some(root) = graph.add(self, baseline)? else {
             return Ok(best);
         };
+        let mut seed_proved = input == baseline;
         if input != baseline {
             let Some(seed) = graph.add(self, input)? else {
                 return Ok(best);
@@ -209,6 +225,10 @@ impl Engine<'_, '_, '_> {
                     };
                     changed |= graph.union(id, other);
                     if graph.class(id) == graph.class(root) && seen.insert(output) {
+                        if !seed_proved && expr == input {
+                            seed_proved = true;
+                            self.check_candidate(input, baseline)?;
+                        }
                         best = self
                             .compete("search", rule.name(), baseline, best, output)?
                             .0;
@@ -217,14 +237,26 @@ impl Engine<'_, '_, '_> {
             }
             cursor = end;
             for id in 0..end {
+                if !limits.visit(self)? {
+                    break 'round;
+                }
                 for pos in 0..graph.nodes[id].children.len() {
                     let child = graph.nodes[id].children[pos];
                     let class = graph.class(child);
-                    for member in 0..graph.nodes[class].members.len() {
+                    if graph.nodes[class].members.is_empty() {
+                        continue;
+                    }
+                    for member in 0..=graph.nodes[class].members.len() {
                         if !limits.visit(self)? {
                             break 'round;
                         }
-                        let other = graph.nodes[class].members[member];
+                        // A canonical rebuild can collapse into the child
+                        // class. If a union moved that class, resume with
+                        // its new members in the next round.
+                        if graph.nodes[class].parent != class {
+                            break;
+                        }
+                        let other = graph.member(class, member);
                         if other == child
                             || !graph.transported.insert((id, pos, other))
                             || graph.would_unroll(id, other)
@@ -242,6 +274,13 @@ impl Engine<'_, '_, '_> {
                             .map(|(i, &old)| graph.nodes[if i == pos { other } else { old }].expr)
                             .collect::<Vec<_>>();
                         if let Some(rebuilt) = rebuild(ctx, expr, &args)? {
+                            if self.equality.in_arithmetic_context(ctx, expr, rebuilt)? {
+                                self.equality.join_exact(expr, rebuilt);
+                                if !seed_proved && expr == input {
+                                    seed_proved = true;
+                                    self.check_candidate(input, baseline)?;
+                                }
+                            }
                             let Some(new) = graph.add(self, rebuilt)? else {
                                 break 'round;
                             };
@@ -256,8 +295,8 @@ impl Engine<'_, '_, '_> {
                 }
             }
             let class = graph.class(root);
-            for &id in &graph.nodes[class].members {
-                let expr = graph.nodes[id].expr;
+            for member in 0..=graph.nodes[class].members.len() {
+                let expr = graph.nodes[graph.member(class, member)].expr;
                 if expr != baseline && expr != input && seen.insert(expr) {
                     best = self.compete("search", "e-graph", baseline, best, expr)?.0;
                 }
@@ -435,7 +474,16 @@ impl Engine<'_, '_, '_> {
         let ctx = self.tools.ctx;
         let remaining = self.remaining();
         let mut check = |bounded: &Ctx<'_>| {
-            let verdict = self.equality.check(bounded, input, output)?;
+            // Fall back to the full independent exact-first checker when
+            // no domain-preserving child proof fits this particular pair.
+            let verdict = if self
+                .equality
+                .in_arithmetic_context(bounded, input, output)?
+            {
+                EvidenceLevel::VerinProved
+            } else {
+                self.equality.check(bounded, input, output)?
+            };
             bounded.check()?;
             Ok(verdict)
         };

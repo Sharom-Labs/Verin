@@ -70,7 +70,10 @@ pub(crate) fn simplify_impl(
         report: Report::default(),
         memo: IdMap::default(),
         infinite: IdMap::default(),
-        equality: EqualityCache::default(),
+        equality: EqualityCache {
+            exact: (options.strategy != Strategy::Passes).then(ExactClasses::default),
+            ..Default::default()
+        },
         started,
         diagnostic,
         time_budget: options.time_budget,
@@ -491,19 +494,128 @@ fn checked_proposal(
 /// Evidence depends on the pair and the enclosing assumptions, not on
 /// which strategy proposed it. Never reuse sampled evidence in reverse.
 #[derive(Default)]
-struct EqualityCache(IdMap<(Expr, Expr), EvidenceLevel>);
+struct EqualityCache {
+    pairs: IdMap<(Expr, Expr), EvidenceLevel>,
+    exact: Option<ExactClasses>,
+}
+
+/// A separate union-find for exact facts. Search classes may also contain
+/// numerically checked moves, so they cannot serve as proof of equality.
+#[derive(Default)]
+struct ExactClasses(IdMap<Expr, (Expr, u32)>);
+
+impl ExactClasses {
+    fn root(&self, mut expr: Expr) -> (Expr, u32) {
+        while let Some(&(parent, rank)) = self.0.get(&expr) {
+            if parent == expr {
+                return (expr, rank);
+            }
+            expr = parent;
+        }
+        (expr, 0)
+    }
+
+    fn join(&mut self, left: Expr, right: Expr) {
+        let ((mut a, mut ar), (mut b, mut br)) = (self.root(left), self.root(right));
+        if a == b {
+            return;
+        }
+        if ar < br {
+            std::mem::swap(&mut a, &mut b);
+            std::mem::swap(&mut ar, &mut br);
+        }
+        self.0.insert(b, (a, br));
+        self.0.insert(a, (a, ar + u32::from(ar == br)));
+    }
+}
 
 impl EqualityCache {
+    /// Exact equality (including domain) is preserved in scalar arithmetic
+    /// contexts. Reuse a proved child pair through identical surrounding
+    /// syntax rather than sending the entire context to the normalizer.
+    /// This does not reuse sampling and does not rely on what the rewrite
+    /// author claims the surrounding expression was.
+    fn in_arithmetic_context(
+        &self,
+        ctx: &Ctx<'_>,
+        mut input: Expr,
+        mut output: Expr,
+    ) -> Result<bool, Error> {
+        let Some(exact) = &self.exact else {
+            return Ok(false);
+        };
+        if exact.0.is_empty() {
+            return Ok(false);
+        }
+        loop {
+            if input == output || exact.root(input).0 == exact.root(output).0 {
+                return Ok(true);
+            }
+            let NodeView::Call {
+                function,
+                arguments: left,
+            } = ctx.view(input)?
+            else {
+                return Ok(false);
+            };
+            let commutes = [BuiltinFunction::Add, BuiltinFunction::Multiply]
+                .iter()
+                .any(|head| head.id() == function);
+            if !commutes && function != BuiltinFunction::Power.id() {
+                return Ok(false);
+            }
+            let NodeView::Call {
+                function: right_head,
+                arguments: right,
+            } = ctx.view(output)?
+            else {
+                return Ok(false);
+            };
+            if function != right_head || left.len() != right.len() {
+                return Ok(false);
+            }
+            let mut different = left
+                .iter()
+                .copied()
+                .zip(right.iter().copied())
+                .filter(|(a, b)| a != b);
+            let Some(first) = different.next() else {
+                return Ok(true);
+            };
+            if different.next().is_none() {
+                (input, output) = first;
+            } else if commutes && let ([a, b], [c, d]) = (left, right) {
+                // Canonical construction may move the changed argument.
+                if a == d {
+                    (input, output) = (*b, *c);
+                } else if b == c {
+                    (input, output) = (*a, *d);
+                } else {
+                    return Ok(false);
+                }
+            } else {
+                return Ok(false);
+            }
+        }
+    }
+
     fn check(&mut self, ctx: &Ctx<'_>, input: Expr, output: Expr) -> Result<EvidenceLevel, Error> {
-        if let Some(&level) = self.0.get(&(input, output)) {
+        if let Some(&level) = self.pairs.get(&(input, output)) {
             return Ok(level);
         }
         let level = independent_check(ctx, input, output)?;
-        self.0.insert((input, output), level);
+        self.pairs.insert((input, output), level);
         if level <= EvidenceLevel::VerinProved {
-            self.0.insert((output, input), level);
+            self.pairs.insert((output, input), level);
+            self.join_exact(input, output);
         }
         Ok(level)
+    }
+
+    fn join_exact(&mut self, input: Expr, output: Expr) {
+        if let Some(exact) = &mut self.exact {
+            exact.join(input, output);
+        }
     }
 }
 

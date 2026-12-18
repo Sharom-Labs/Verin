@@ -146,8 +146,10 @@ Completed passes store the current best expression without a work counter.
   budget stops the computation. There is no public tuning class.
 - **Candidate checking and reports**: use the existing independent checker
   (exact arithmetic and Euler identities first, sampling otherwise).
-  Reuse evidence for the same pair across the phases; only exact evidence
-  may be reused in reverse. Samples aren't promoted to proof. Speculative
+  Reuse evidence for the same pair across the phases. Only exact evidence
+  may be reused in reverse, chained, or carried through identical scalar
+  arithmetic contexts. This exact cache is separate from search classes,
+  which can include sampled edges. Samples aren't promoted to proof. Speculative
   steps with changed explicit obstructions need an exact verdict. The report's existing steps identify
   competitors and their costs, including which portfolio order proposed
   them. Only the winning path exposes a result; rejected steps have no
