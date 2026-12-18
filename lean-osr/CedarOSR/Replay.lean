@@ -62,7 +62,7 @@ theorem eventuallyNe {u v : ℝ → ℝ} {t : ℝ}
 
 /-- A small guard solver first; only use general proof search after the
     usual conjunction, sign and field side conditions have been tried. -/
-macro "cedar_osr_conditions" : tactic => `(tactic|
+macro "cedar_osr_atomic_guard" : tactic => `(tactic|
   first
   | assumption
   | trivial
@@ -73,10 +73,16 @@ macro "cedar_osr_conditions" : tactic => `(tactic|
   | (solve | grind only)
   | (norm_num at * <;> grind))
 
+macro "cedar_osr_conditions" : tactic => `(tactic|
+  first
+  | (repeat' apply And.intro; all_goals cedar_osr_atomic_guard)
+  | cedar_osr_atomic_guard)
+
 /-- Use exact classical field identities only, never numeric sampling. -/
 macro "cedar_osr_identity" : tactic => `(tactic|
   first
   | rfl
+  | (norm_num [Int.negOfNat_eq, zpow_neg_one, mul_inv_rev, div_eq_mul_inv] <;> ac_rfl)
   | ((try simp only [Real.log_abs, id_eq, Pi.add_apply, Pi.sub_apply, Pi.mul_apply,
        Pi.div_apply, Pi.neg_apply, Pi.inv_apply, Pi.pow_apply, Function.comp_apply,
        Int.negOfNat_eq, Int.ofNat_eq_natCast, zpow_neg_one, zpow_natCast, zpow_neg, zpow_negSucc,
