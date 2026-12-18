@@ -1,6 +1,6 @@
 # Checker extraction (proposed 2026-12-17)
 
-**Proposed, not approved.** This is the plan for extracting the exact checkers in
+**Staged plan.** Stage 1 and [Stage 2b](#stage-2b-as-built-exact-evaluation-of-closed-claims) are implemented. The inventory and risks below describe the original baseline. This is the plan for extracting the exact checkers in
 `crates/checking` into Lean with Aeneas and proving them sound. Afterwards
 `cedar_proved` means "checked by code proved correct in Lean", not "checked by
 trusted Rust". The plan builds on the four existing extraction targets
@@ -697,6 +697,74 @@ Parallelism summary: stage 0 runs alone. Stage 1 runs alone. Then 2a ∥ 2b, the
 3a ∥ 3b, then 4a ∥ 4b ∥ 4c, then 5, and 6 as lanes free up. The
 `poly-contract-proofs` lane's open contracts (multivariate `add`, single-term
 multiplication, and the division loop trace) are on the critical path for 3a.
+
+### Stage 2b as built: exact evaluation of closed claims
+
+`just extract-checking` extracts `core/closed.rs` together with Stage 1
+into `Cedar.Extracted.Checking.Gaussian`. It uses the same extraction lock,
+source and LLBC cache entries, and arithmetic linkage. The proofs below are
+in `lean/Cedar/Verified/Checking/` and apply to the generated functions.
+
+**Adapter contract.** `checkers/closed.rs` reads the actual claim or raw
+construction step, including conditions and guards. Trust the kernel views,
+builtin IDs, argument order, normalized literal values, and the association
+of the expected value and the result with the claim. The adapter and Lean
+translation share `scalars::AtomTable` for handle identity. Literal IDs index
+a separate table of rationals. An opaque `Kind::Atom` can denote *any*
+partial complex value; the evaluator declines to infer even its definedness.
+There is no sign oracle. Expansion of a shared DAG is bounded by 8192 handle
+visits and a depth budget of 64 (also charged for folding argument lists).
+Exhaustion refuses the whole exact check. Native root search proposes a
+normalized rational, not a fact about its value.
+
+The checker uses a specialization of the translation syntax, not a change
+to the replay wire format. `ClosedKind` (Rust alias `Kind`) has binary
+arithmetic, comparisons, Booleans, an undefined leaf and a lazy conditional.
+The adapter folds sums and products, swaps operands for `>` and `≥`, and
+lowers guards, Boolean connectives and ordered piecewise branches to
+conditionals. These syntactic readings are trusted. `Translation.lean`
+proves denotation agreement with `Translation.sourceDenotation` on the
+common literal, binary arithmetic and power fragment with matching IDs.
+`comparisonAgreement` uses the same Mathlib relations and spells out how a
+missing operand (`none` in the translator) becomes false for an ordinary
+comparison but undefined in a piecewise test. In particular `≠` is not the
+negation of a possibly undefined equality.
+
+**Proved.** `eval_sound` and `truth_sound` interpret exact numbers in ℂ and
+exact decisions as propositions. `Undefined` proves absence of a value;
+`Unknown` proves nothing. Arithmetic uses principal `cpow` with
+`Cedar.Rules.PowerDefined`, including `0^0 = 1` and the positive-real-part
+rule at zero. Nonzero bases use real rational exponents fitting the Stage 1
+interface; roots and integer powers may decline. `Arithmetic.lean` and
+`Power.lean` extend Stage 1 to returning calls using the rational partial
+correctness proofs, so soundness needs no global workspace or readiness
+premise. `Progress.lean` separately composes Stage 1's success bounds.
+
+`closed_claim_sound` covers every `eval_property` answer of `Ok(true)`:
+
+- An equation or step has true conditions and both sides have the same
+  defined value. This implies the required conditional equality.
+- `Assume` also accepts a false condition with an undefined result.
+- `Value` confirms a defined result equal to the supplied Gaussian number.
+
+These are partial correctness theorems under representation invariants,
+not completeness guarantees. They hold for every interpretation of atoms,
+even those in unchosen branches. No sample, declared-function application
+or enclosure supplies an exact value. Registry functions and set membership
+outside this syntax can still be tried numerically.
+
+**Verdict boundary.** Only this dispatcher can upgrade closed scalar
+sampling for `simplify`, `assume`, `replace_matching`, claims and steps.
+The sampler still refutes incorrect results. The entire box pass is numerical,
+even if a guard selects a rational literal. Other closed point checks,
+including matrices, use extracted values and guards but have separate
+property logic. Finite limit comparisons in `limits/rational` and
+`limits/jets` use `Value`; finite jet centres use the evaluator. A jet pass
+with enclosures cannot give exact evidence even at zero radius. The exact
+sine/cosine seed at zero has its own `sineCosineOk` theorem. This does **not**
+prove the leading-term methods, Taylor recurrence, matrix operations,
+structural equality or separate polynomial and Euler shortcuts. Those are
+not Stage 2b decisions; no whole operation gains `Checks::verified` here.
 
 ## Risks
 
