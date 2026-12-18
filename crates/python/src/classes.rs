@@ -355,7 +355,7 @@ fn class_of(ctx: &Ctx<'_>, e: Expr, node: NodeKind) -> Result<Kind, Error> {
             ) => Kind::Matrix,
             Some("PolynomialRing") => Kind::PolynomialRing,
             Some("Indeterminate") => Kind::Indeterminate,
-            Some("ring_element") => Kind::RingElement,
+            Some("ring_element" | "ring_partial") => Kind::RingElement,
             Some("FiniteField" | "Rationals" | "Reals" | "Complexes") => Kind::Field,
             Some("Integers") => Kind::Ring,
             _ => call_kind(function),

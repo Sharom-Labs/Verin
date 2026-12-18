@@ -194,7 +194,9 @@ def test_several_ring_variables_are_ordered_and_evaluated_by_key():
     assert (ring, y, x) == PolynomialRing(("y", "x"), coefficient_domain=Rationals)
     p = y**2 + 3*x
     assert p(UserDict({x: 2, y: 5})) == Integer(31)
-    assert p({y: 5}).ring == ring
+    partial = p({y: 5})
+    assert partial.ring == ring
+    assert eval(repr(partial))({x: 2}) == p({x: 2, y: 5})
     assert eval(repr(p)) == p
     with pytest.raises(InvalidArgument, match="y, x"):
         p({Symbol("x"): 2})
@@ -218,4 +220,4 @@ def test_ring_arithmetic_commutes_with_conversion_and_evaluation(a, b, u, v):
     p = ring(f, variables=mapping)*ring(g, variables=mapping) + ring(g, variables=mapping)**2
     assert p == ring(expression, variables=mapping)
     assert p({x: u, y: v}) == expression.substitute({s: u, t: v})
-    assert p({x: u})({y: v})({x: u}) == p({x: u, y: v})
+    assert p({x: u})({y: v}) == p({x: u, y: v})

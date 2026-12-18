@@ -145,10 +145,17 @@ impl<'c, 'w> Ring<'c, 'w> {
                 }
             });
         }
-        match self.ctx.call_named(
+        let coerced = self.ctx.call_named(
             "polynomial_ring.apply",
             &[Value::Expr(self.domain), Value::Expr(e), Value::Nothing],
-        )? {
+        ).map_err(|error| {
+            if matches!(&error.kind, ErrorKind::InvalidArgument { parameter } if parameter == "coefficient_domain") {
+                domain_error()
+            } else {
+                error
+            }
+        })?;
+        match coerced {
             Value::Expr(result) => Ok(result),
             _ => Err(domain_error()),
         }

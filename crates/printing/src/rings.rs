@@ -17,6 +17,31 @@ pub(crate) fn write(
     // names of the registered calls. Keep products in their original order.
     let form = if code { Form::Code } else { Form::OneLine };
     match (desc.name.as_str(), args) {
+        ("ring_partial", [ring, value, indices]) => {
+            write_text(ctx, *value, form, out)?;
+            if code && let NodeView::Call { arguments, .. } = ctx.view(*indices)? {
+                out.push_str("({");
+                for (j, &index) in arguments.iter().enumerate() {
+                    let NodeView::Integer(i) = ctx.view(index)? else {
+                        return Ok(false);
+                    };
+                    let Some(i) = i.to_i64() else {
+                        return Ok(false);
+                    };
+                    if j > 0 {
+                        out.push_str(", ");
+                    }
+                    write_text(ctx, *ring, form, out)?;
+                    // The ring code selects item 0; select the generator instead.
+                    if out.ends_with("[0]") {
+                        out.truncate(out.len() - 3);
+                    }
+                    out.push_str(&format!("[{}]: 0", i + 1));
+                }
+                out.push_str("})");
+            }
+            return Ok(true);
+        }
         ("matrix_in_ring", [domain, body]) => {
             if code {
                 out.push_str("Matrix(");
@@ -119,16 +144,7 @@ pub(crate) fn write(
         return Ok(false);
     };
     if labels.len() > 1 {
-        return write_several(
-            ctx,
-            out,
-            desc.name.as_str(),
-            cs,
-            *domain,
-            &labels,
-            form,
-            code,
-        );
+        return write_several(ctx, out, desc.name.as_str(), cs, *domain, &labels, code);
     }
     let [name] = labels.as_slice() else {
         return Ok(false);
@@ -255,9 +271,9 @@ fn write_several(
     terms: Option<&[Expr]>,
     domain: Expr,
     labels: &[String],
-    form: Form,
     code: bool,
 ) -> Result<bool, Error> {
+    let form = if code { Form::Code } else { Form::OneLine };
     let names = labels
         .iter()
         .map(|s| format!("{s:?}"))

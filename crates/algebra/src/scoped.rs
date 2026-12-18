@@ -13,6 +13,7 @@ const RING: &str = "PolynomialRing";
 const FIELD: &str = "FiniteField";
 const GEN: &str = "Indeterminate";
 const ELEMENT: &str = "ring_element";
+const PARTIAL: &str = "ring_partial";
 
 pub(super) fn register(b: &mut RegistryBuilder) -> Result<(), RegistrationError> {
     let key = b.property_key("rounded_arithmetic");
@@ -21,6 +22,7 @@ pub(super) fn register(b: &mut RegistryBuilder) -> Result<(), RegistrationError>
         (FIELD, Some(1)),
         (GEN, None),
         (ELEMENT, None),
+        (PARTIAL, Some(3)),
     ] {
         let id = b.function(FunctionDescriptor {
             name: name.into(),
@@ -30,7 +32,7 @@ pub(super) fn register(b: &mut RegistryBuilder) -> Result<(), RegistrationError>
             construct: None,
             facts: None,
         })?;
-        if matches!(name, GEN | ELEMENT) {
+        if matches!(name, GEN | ELEMENT | PARTIAL) {
             b.function_property(id, key, PropertyValue::Native(arithmetic))?;
         }
     }
@@ -214,7 +216,7 @@ fn create(ctx: &Ctx<'_>, args: &[Value]) -> Result<Value, Error> {
     ))
 }
 pub(super) fn owner(ctx: &Ctx<'_>, e: Expr) -> Result<Option<Expr>, Error> {
-    for name in [GEN, ELEMENT] {
+    for name in [GEN, ELEMENT, PARTIAL] {
         if let Some([r, ..]) = parts(ctx, e, name)? {
             return Ok(Some(*r));
         }
@@ -316,6 +318,12 @@ impl<'c, 'w> Ring<'c, 'w> {
             .ok_or_else(exponent_error)
     }
     fn read(&self, e: Expr) -> Result<Polynomial, Error> {
+        if let Some([r, value, _]) = parts(self.ctx, e, PARTIAL)? {
+            if *r != self.r || parts(self.ctx, *value, PARTIAL)?.is_some() {
+                return Err(mixing());
+            }
+            return self.read(*value);
+        }
         if let Some(i) = self.variable(e) {
             let mut m = self.origin();
             m[i] = 1;
@@ -453,7 +461,7 @@ impl<'c, 'w> Ring<'c, 'w> {
                 let def = ctx.symbol_definition(id)?;
                 if def.decorations.is_empty()
                     && let Some(i) = {
-                        let label = label(ctx, &def.name)?;
+                        let label = label(ctx, def.name)?;
                         self.labels.iter().position(|&l| l == label)
                     }
                 {
@@ -626,7 +634,17 @@ fn evaluate(ctx: &Ctx<'_>, args: &[Value]) -> Result<Value, Error> {
         }
         _ => return Err(ring.names_error("values")?),
     }
-    let full = points.iter().all(Option::is_some);
+    if ring.generators.len() > 1 && points.iter().all(Option::is_none) {
+        return Ok(Value::Expr(with_guards(ctx, p, &guards)?));
+    }
+    let mut assigned: Vec<_> = points.iter().map(Option::is_some).collect();
+    if let Some([_, _, previous]) = parts(ctx, p, PARTIAL)? {
+        for &index in tuple(ctx, *previous)? {
+            let i = ring.exponent(index)? as usize;
+            *assigned.get_mut(i).ok_or_else(mixing)? = true;
+        }
+    }
+    let full = assigned.iter().all(|&done| done);
     for point in points.iter_mut().flatten() {
         let (v, g) = split_guards(ctx, ctx.force(*point)?)?;
         *point = if full && matches!(ring.domain, Domain::Standard(_)) {
@@ -652,7 +670,19 @@ fn evaluate(ctx: &Ctx<'_>, args: &[Value]) -> Result<Value, Error> {
     let result = if full {
         result.get(&ring.origin()).copied().unwrap_or(ring.zero)
     } else {
-        ring.build(result)?
+        let value = ring.build(result)?;
+        let indices = assigned
+            .iter()
+            .enumerate()
+            .filter(|&(_, &done)| done)
+            .map(|(i, _)| int(ctx, i as i64))
+            .collect::<Result<Vec<_>, _>>()?;
+        if indices.is_empty() {
+            value
+        } else {
+            let indices = ctx.construct_builtin(F::Tuple, &indices)?;
+            call(ctx, PARTIAL, &[ring.r, value, indices])?
+        }
     };
     Ok(Value::Expr(with_guards(ctx, result, &guards)?))
 }
