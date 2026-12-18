@@ -31,8 +31,7 @@ pub(crate) struct Terms<'c, 'w> {
     /// Lean name of each symbol met so far, ordered by name for output.
     pub(crate) variables: BTreeMap<String, Expr>,
     names: IdMap<Expr, String>,
-    atoms: Vec<Expr>,
-    atom_ids: IdMap<Expr, usize>,
+    atoms: crate::scalars::AtomTable,
 }
 
 impl<'c, 'w> Terms<'c, 'w> {
@@ -41,8 +40,7 @@ impl<'c, 'w> Terms<'c, 'w> {
             ctx,
             variables: BTreeMap::new(),
             names: IdMap::default(),
-            atoms: Vec::new(),
-            atom_ids: IdMap::default(),
+            atoms: crate::scalars::AtomTable::default(),
         }
     }
 
@@ -111,24 +109,18 @@ impl<'c, 'w> Terms<'c, 'w> {
                 .is_some_and(|name| name.starts_with("cedar_unknown_")))
     }
 
-    fn atom(&mut self, expr: Expr) -> usize {
-        *self.atom_ids.entry(expr).or_insert_with(|| {
-            let id = self.atoms.len();
-            self.atoms.push(expr);
-            id
-        })
-    }
-
     fn tree(&mut self, expr: Expr) -> Result<model::Expr, Error> {
         let bits = self.ctx.stored_facts(expr)?.bits;
         let nonnegative = bits.contains(FactBits::NONNEGATIVE) || bits.contains(FactBits::POSITIVE);
         let kind = match self.ctx.view(expr)? {
-            NodeView::Integer(n) => Kind::Literal(self.atom(expr), n.is_negative()),
-            NodeView::Rational(q) => Kind::Literal(self.atom(expr), q.numerator().is_negative()),
+            NodeView::Integer(n) => Kind::Literal(self.atoms.intern(expr), n.is_negative()),
+            NodeView::Rational(q) => {
+                Kind::Literal(self.atoms.intern(expr), q.numerator().is_negative())
+            }
             NodeView::Symbol(_) => {
                 self.require_finite_symbol(expr)?;
                 Kind::Variable(
-                    self.atom(expr),
+                    self.atoms.intern(expr),
                     if self.real_symbol(expr)? {
                         Sort::Real
                     } else {
@@ -284,7 +276,7 @@ impl<'c, 'w> Terms<'c, 'w> {
 
     fn render(&mut self, ast: &Ast) -> Result<String, Error> {
         model::print(ast, &mut |id| {
-            let expr = self.atoms[id];
+            let expr = self.atoms.handle(id);
             Ok(match self.ctx.view(expr)? {
                 NodeView::Integer(n) => Atom::Integer(n.to_string()),
                 NodeView::Rational(q) => {

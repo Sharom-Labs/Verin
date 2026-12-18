@@ -33,7 +33,7 @@ impl Evaluator<'_, '_> {
     /// side is false: it is not a statement about any value.
     pub(crate) fn truth(&mut self, condition: Expr) -> Result<Truth, Error> {
         if self.closed_exact {
-            return Ok(match super::closed::evaluate(self.ctx, condition)? {
+            return Ok(match super::closed::guard(self.ctx, condition)? {
                 crate::core::closed::Exact::Boolean(b) => decided(b),
                 _ => {
                     self.note_needed_boxes();

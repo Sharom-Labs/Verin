@@ -55,7 +55,7 @@ pub(crate) fn check_at_points(
     roots: &[Expr],
     property: impl FnMut(&mut Evaluator<'_, '_>) -> Result<Verdict, Error>,
 ) -> Result<Outcome, Error> {
-    sample(ctx, roots, false, property)
+    sample(ctx, roots, None, property)
 }
 
 /// Closed scalar claims take their exact verdict only from the extracted
@@ -65,12 +65,7 @@ pub(super) fn check_property(
     roots: &[Expr],
     request: Request<'_>,
 ) -> Result<Outcome, Error> {
-    if matches!(symbols_and_functions(ctx,roots)?, (symbols,false) if symbols.is_empty())
-        && closed::proves(ctx, &request)?
-    {
-        return Ok(Outcome::Level(EvidenceLevel::CedarProved));
-    }
-    sample(ctx, roots, true, |ev| match request {
+    sample(ctx, roots, Some(&request), |ev| match request {
         Request::Equation(guards, given, left, right) => {
             let mut holds = ev.all(guards)?;
             if let (Truth::True, Some(c)) = (holds, given) {
@@ -103,16 +98,23 @@ pub(super) fn check_property(
 fn sample(
     ctx: &Ctx<'_>,
     roots: &[Expr],
-    numerical_only: bool,
+    request: Option<&Request<'_>>,
     mut property: impl FnMut(&mut Evaluator<'_, '_>) -> Result<Verdict, Error>,
 ) -> Result<Outcome, Error> {
     let (symbols, functions) = symbols_and_functions(ctx, roots)?;
+    let closed = symbols.is_empty() && !functions;
+    if closed
+        && let Some(request) = request
+        && closed::proves(ctx, request)?
+    {
+        return Ok(Outcome::Level(EvidenceLevel::CedarProved));
+    }
     let seed = roots
         .iter()
         .fold(0u128, |seed, &e| seed.rotate_left(7) ^ ctx.content_hash(e));
     let mut sampler = Sampler::new(seed);
     let mut agreed = 0;
-    let closed_exact = !numerical_only && symbols.is_empty() && !functions;
+    let closed_exact = closed && request.is_none();
     // Points exact evaluation could not decide but boxes may, for the
     // second pass: exact points are cheaper, so they come first.
     let mut deferred = Vec::new();

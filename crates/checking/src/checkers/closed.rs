@@ -5,10 +5,11 @@
 
 use cedar_arithmetic::Rational;
 use cedar_kernel::NodeView;
-use cedar_kernel::{BuiltinFunction as B, ConstructionStep, Ctx, Error, Expr, FunctionId, IdMap};
+use cedar_kernel::{BuiltinFunction as B, ConstructionStep, Ctx, Error, Expr, FunctionId};
 
 use super::gaussian::{Gaussian, rational_root};
 use crate::core::closed::{Exact, Kind, Op, Property, Relation, eval, eval_property};
+use crate::scalars::AtomTable;
 
 pub(super) enum Request<'a> {
     Equation(&'a [Expr], Option<Expr>, Expr, Expr),
@@ -19,10 +20,18 @@ pub(super) enum Request<'a> {
 
 const DEPTH: usize = 64;
 
+#[derive(Clone, Copy)]
+enum Position {
+    Value,
+    Guard,
+    Branch,
+}
+use Position::{Branch, Guard, Value};
+
 struct Tree<'a, 'w> {
     ctx: &'a Ctx<'w>,
     literals: Vec<Rational>,
-    atoms: IdMap<Expr, usize>,
+    atoms: AtomTable,
     remaining: usize,
     refused: bool,
 }
@@ -40,7 +49,7 @@ impl<'a, 'w> Tree<'a, 'w> {
         Self {
             ctx,
             literals: Vec::new(),
-            atoms: IdMap::default(),
+            atoms: AtomTable::default(),
             remaining: 8192,
             refused: false,
         }
@@ -54,10 +63,7 @@ impl<'a, 'w> Tree<'a, 'w> {
 
     fn opaque(&mut self, handle: Option<Expr>) -> Kind {
         match handle {
-            Some(e) => {
-                let next = self.atoms.len();
-                Kind::Atom(*self.atoms.entry(e).or_insert(next))
-            }
+            Some(e) => Kind::Atom(self.atoms.intern(e)),
             None => Kind::Atom(usize::MAX), // the single raw head of a step
         }
     }
@@ -68,7 +74,7 @@ impl<'a, 'w> Tree<'a, 'w> {
         Kind::Undefined
     }
 
-    fn read(&mut self, e: Expr, depth: usize, strict: bool) -> Result<Kind, Error> {
+    fn read(&mut self, e: Expr, depth: usize, position: Position) -> Result<Kind, Error> {
         if self.refused || depth == 0 || self.remaining == 0 {
             return Ok(self.refuse());
         }
@@ -80,24 +86,27 @@ impl<'a, 'w> Tree<'a, 'w> {
             NodeView::Call {
                 function,
                 arguments,
-            } => self.call(Some(e), function, arguments, depth - 1, strict)?,
+            } => self.call(Some(e), function, arguments, depth - 1, position)?,
             NodeView::Guarded { value, conditions } => select(
-                self.all(conditions, depth - 1, false)?,
-                self.read(value, depth - 1, strict)?,
-                Kind::Undefined,
+                self.all(conditions, depth - 1, Guard)?,
+                self.read(value, depth - 1, position)?,
+                match position {
+                    Value => Kind::Undefined,
+                    Guard | Branch => Kind::Boolean(false),
+                },
             ),
             _ => self.opaque(Some(e)),
         })
     }
 
-    fn all(&mut self, args: &[Expr], depth: usize, strict: bool) -> Result<Kind, Error> {
+    fn all(&mut self, args: &[Expr], depth: usize, position: Position) -> Result<Kind, Error> {
         if args.len() > depth {
             return Ok(self.refuse());
         }
         let mut rest = Kind::Boolean(true);
         for &arg in args.iter().rev() {
             rest = select(
-                self.read(arg, depth - args.len(), strict)?,
+                self.read(arg, depth - args.len(), position)?,
                 rest,
                 Kind::Boolean(false),
             );
@@ -111,7 +120,7 @@ impl<'a, 'w> Tree<'a, 'w> {
         f: FunctionId,
         args: &[Expr],
         depth: usize,
-        strict: bool,
+        position: Position,
     ) -> Result<Kind, Error> {
         let is = |b: B| f == b.id();
         if args.len() > depth {
@@ -125,7 +134,7 @@ impl<'a, 'w> Tree<'a, 'w> {
                 acc = binary(
                     if sum { Op::Add } else { Op::Multiply },
                     acc,
-                    self.read(arg, child, false)?,
+                    self.read(arg, child, Value)?,
                 );
             }
             return Ok(acc);
@@ -134,38 +143,38 @@ impl<'a, 'w> Tree<'a, 'w> {
             let mut rest = Kind::Undefined;
             for pair in args.as_chunks::<2>().0.iter().rev() {
                 rest = select(
-                    self.read(pair[1], child, true)?,
-                    self.read(pair[0], child, false)?,
+                    self.read(pair[1], child, Branch)?,
+                    self.read(pair[0], child, Value)?,
                     rest,
                 );
             }
             return Ok(rest);
         }
         if is(B::And) {
-            return self.all(args, depth, strict);
+            return self.all(args, depth, position);
         }
         if is(B::Or) {
             let mut rest = Kind::Boolean(false);
             for &arg in args.iter().rev() {
-                rest = select(self.read(arg, child, strict)?, Kind::Boolean(true), rest);
+                rest = select(self.read(arg, child, position)?, Kind::Boolean(true), rest);
             }
             return Ok(rest);
         }
         Ok(match args {
             [] if is(B::True) || is(B::False) => Kind::Boolean(is(B::True)),
             &[c] if is(B::Not) => select(
-                self.read(c, child, strict)?,
+                self.read(c, child, position)?,
                 Kind::Boolean(false),
                 Kind::Boolean(true),
             ),
             &[c, d] if is(B::Implies) => select(
-                self.read(c, child, strict)?,
-                self.read(d, child, strict)?,
+                self.read(c, child, position)?,
+                self.read(d, child, position)?,
                 Kind::Boolean(true),
             ),
             &[x, y] if is(B::Power) => {
-                let a = self.read(x, child, false)?;
-                let b = self.read(y, child, false)?;
+                let a = self.read(x, child, Value)?;
+                let b = self.read(y, child, Value)?;
                 binary(Op::Power(self.proposal(&a, &b)?), a, b)
             }
             &[x, y] => {
@@ -186,9 +195,9 @@ impl<'a, 'w> Tree<'a, 'w> {
                     (x, y)
                 };
                 binary(
-                    Op::Compare(rel, strict),
-                    self.read(x, child, false)?,
-                    self.read(y, child, false)?,
+                    Op::Compare(rel, matches!(position, Branch)),
+                    self.read(x, child, Value)?,
+                    self.read(y, child, Value)?,
                 )
             }
             _ => self.opaque(handle),
@@ -214,8 +223,16 @@ impl<'a, 'w> Tree<'a, 'w> {
 }
 
 pub(super) fn evaluate(ctx: &Ctx<'_>, e: Expr) -> Result<Exact, Error> {
+    evaluate_at(ctx, e, Value)
+}
+
+pub(super) fn guard(ctx: &Ctx<'_>, e: Expr) -> Result<Exact, Error> {
+    evaluate_at(ctx, e, Guard)
+}
+
+fn evaluate_at(ctx: &Ctx<'_>, e: Expr, position: Position) -> Result<Exact, Error> {
     let mut tree = Tree::new(ctx);
-    let expr = tree.read(e, DEPTH, false)?;
+    let expr = tree.read(e, DEPTH, position)?;
     if tree.refused {
         return Ok(Exact::Unknown);
     }
@@ -226,23 +243,23 @@ pub(super) fn proves(ctx: &Ctx<'_>, request: &Request<'_>) -> Result<bool, Error
     let mut t = Tree::new(ctx);
     let property = match *request {
         Request::Equation(guards, given, a, b) => {
-            let mut c = t.all(guards, DEPTH, false)?;
+            let mut c = t.all(guards, DEPTH, Guard)?;
             if let Some(e) = given {
-                c = select(c, t.read(e, DEPTH, false)?, Kind::Boolean(false));
+                c = select(c, t.read(e, DEPTH, Guard)?, Kind::Boolean(false));
             }
-            Property::Equation(c, t.read(a, DEPTH, false)?, t.read(b, DEPTH, false)?)
+            Property::Equation(c, t.read(a, DEPTH, Value)?, t.read(b, DEPTH, Value)?)
         }
         Request::Assume(c, a, b) => Property::Assume(
-            t.read(c, DEPTH, false)?,
-            t.read(a, DEPTH, false)?,
-            t.read(b, DEPTH, false)?,
+            t.read(c, DEPTH, Guard)?,
+            t.read(a, DEPTH, Value)?,
+            t.read(b, DEPTH, Value)?,
         ),
         Request::Step(conditions, step) => Property::Step(
-            t.all(conditions, DEPTH, false)?,
-            t.call(None, step.function, &step.arguments, DEPTH, false)?,
-            t.read(step.output, DEPTH, false)?,
+            t.all(conditions, DEPTH, Guard)?,
+            t.call(None, step.function, &step.arguments, DEPTH, Value)?,
+            t.read(step.output, DEPTH, Value)?,
         ),
-        Request::Value(x, e) => Property::Value(x.clone(), t.read(e, DEPTH, false)?),
+        Request::Value(x, e) => Property::Value(x.clone(), t.read(e, DEPTH, Value)?),
     };
     Ok(!t.refused && eval_property(&property, &t.literals, ctx.run())?)
 }
