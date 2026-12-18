@@ -171,3 +171,66 @@ pub(crate) fn primitive(
         Ok(None)
     }
 }
+
+/// Each partial has its own Euler coordinates with its column variable in
+/// slot 1. The adapter supplies cells in row-major order, never a sample.
+pub(crate) struct Partial {
+    pub width: usize,
+    pub scale: Gaussian,
+    pub source: Input,
+    pub answer: Side,
+}
+
+pub(crate) enum Grid {
+    End,
+    More(Box<Partial>, Box<Grid>),
+}
+
+// Unlike a scalar derivative, a guard on a matrix restricts *all* its
+// entries. Do not silently drop the cut obligation from a single partial.
+fn cut_free(n: &Needs) -> bool {
+    match n {
+        Needs::None => true,
+        Needs::Both(a, b) => cut_free(a) && cut_free(b),
+        Needs::Slit(_, _) => false,
+    }
+}
+
+fn cells(grid: Grid, count: usize, run: &Run) -> Result<bool, ArithmeticError> {
+    match grid {
+        Grid::End => Ok(count == 0),
+        Grid::More(cell, tail) => {
+            if count == 0 {
+                return Ok(false);
+            }
+            let Partial {
+                width,
+                scale,
+                source,
+                answer,
+            } = *cell;
+            let Some(n) = check(width, &scale, &source, answer, run)? else {
+                return Ok(false);
+            };
+            if !cut_free(&n) {
+                return Ok(false);
+            }
+            cells(*tail, count - 1, run)
+        }
+    }
+}
+
+pub(crate) fn grid(
+    rows: usize,
+    columns: usize,
+    entries: Grid,
+    run: &Run,
+) -> Result<bool, ArithmeticError> {
+    if rows == 0 || columns == 0 {
+        return Ok(false);
+    }
+    let Some(count) = rows.checked_mul(columns) else {
+        return Ok(false);
+    };
+    cells(entries, count, run)
+}

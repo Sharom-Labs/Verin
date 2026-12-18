@@ -4932,6 +4932,87 @@ def core.derivative.primitive
       (Option core.derivative.Needs) (core.convert.FromSame
       cedar_arithmetic.error.ArithmeticError) residual
 
+/-- [cedar_checking::core::derivative::Partial]
+    Source: 'crates/checking/src/core/derivative.rs', lines 177:0-182:1 -/
+structure core.derivative.Partial where
+  width : Std.Usize
+  scale : core.gaussian.Gaussian
+  source : core.derivative.Input
+  answer : core.euler.Side
+
+/-- [cedar_checking::core::derivative::Grid]
+    Source: 'crates/checking/src/core/derivative.rs', lines 184:0-187:1 -/
+@[discriminant isize]
+inductive core.derivative.Grid where
+| End : core.derivative.Grid
+| More :
+  core.derivative.Partial →
+  core.derivative.Grid →
+  core.derivative.Grid
+
+/-- [cedar_checking::core::derivative::cut_free]:
+    Source: 'crates/checking/src/core/derivative.rs', lines 191:0-197:1 -/
+def core.derivative.cut_free (n : core.derivative.Needs) : Result Bool := do
+  match n with
+  | core.derivative.Needs.None => ok true
+  | core.derivative.Needs.Slit _ _ => ok false
+  | core.derivative.Needs.Both a b =>
+    let b1 ← core.derivative.cut_free a
+    if b1
+    then core.derivative.cut_free b
+    else ok false
+partial_fixpoint
+
+/-- [cedar_checking::core::derivative::cells]:
+    Source: 'crates/checking/src/core/derivative.rs', lines 199:0-221:1 -/
+def core.derivative.cells
+  (grid : core.derivative.Grid) (count : Std.Usize)
+  (run : cedar_arithmetic.cedar_execution.run.Run) :
+  Result (core.result.Result Bool cedar_arithmetic.error.ArithmeticError)
+  := do
+  match grid with
+  | core.derivative.Grid.End => ok (core.result.Result.Ok (count = 0#usize))
+  | core.derivative.Grid.More cell tail =>
+    if count = 0#usize
+    then ok (core.result.Result.Ok false)
+    else
+      let r ←
+        core.derivative.check cell.width cell.scale cell.source cell.answer run
+      let cf ← core.result.Result.Insts.CoreOpsTry.branch r
+      match cf with
+      | core.ops.control_flow.ControlFlow.Continue val =>
+        match val with
+        | none => ok (core.result.Result.Ok false)
+        | some n =>
+          let b ← core.derivative.cut_free n
+          if b
+          then let i ← count - 1#usize
+               core.derivative.cells tail i run
+          else ok (core.result.Result.Ok false)
+      | core.ops.control_flow.ControlFlow.Break residual =>
+        core.result.Result.Insts.CoreOpsTry_traitFromResidualResult.from_residual
+          Bool (core.convert.FromSame cedar_arithmetic.error.ArithmeticError)
+          residual
+partial_fixpoint
+
+/-- [cedar_checking::core::derivative::grid]:
+    Source: 'crates/checking/src/core/derivative.rs', lines 223:0-236:1 -/
+def core.derivative.grid
+  (rows : Std.Usize) (columns : Std.Usize) (entries : core.derivative.Grid)
+  (run : cedar_arithmetic.cedar_execution.run.Run) :
+  Result (core.result.Result Bool cedar_arithmetic.error.ArithmeticError)
+  := do
+  if rows = 0#usize
+  then ok (core.result.Result.Ok false)
+  else
+    if columns = 0#usize
+    then ok (core.result.Result.Ok false)
+    else
+      let o ← lift (Usize.checked_mul rows columns)
+      match o with
+      | none => ok (core.result.Result.Ok false)
+      | some count => core.derivative.cells entries count run
+
 /-- Trait implementation: [cedar_checking::core::gaussian::{impl core::clone::Clone for cedar_checking::core::gaussian::Gaussian}]
     Source: 'crates/checking/src/core/gaussian.rs', lines 12:9-12:14 -/
 @[reducible]

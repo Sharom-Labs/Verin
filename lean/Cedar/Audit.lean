@@ -154,6 +154,7 @@ import all Cedar.Verified.Box.Log
 import all Cedar.Verified.Cancellation
 import all Cedar.Verified.Capacity
 import all Cedar.Verified.Checking.Algebra.Certificates
+import all Cedar.Verified.Checking.Algebra.Gcd
 import all Cedar.Verified.Checking.Algebra.Lifted
 import all Cedar.Verified.Checking.Algebra.Sylvester
 import all Cedar.Verified.Checking.Arithmetic
@@ -181,6 +182,7 @@ import all Cedar.Verified.Checking.ComplexIsolation.Order
 import all Cedar.Verified.Checking.ComplexIsolation.Rectangle
 import all Cedar.Verified.Checking.ComplexIsolation.Value
 import all Cedar.Verified.Checking.Derivative.Calculus
+import all Cedar.Verified.Checking.Derivative.Grid
 import all Cedar.Verified.Checking.Derivative.Identity
 import all Cedar.Verified.Checking.Derivative.Log
 import all Cedar.Verified.Checking.Derivative.Meaning

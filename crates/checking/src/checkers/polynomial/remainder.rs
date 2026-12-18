@@ -4,8 +4,8 @@
 //! `r` of degree below `n` with `lc(b)^(m - n + 1) a = q b + r` for some
 //! polynomial `q` (unique because `lc(b)` is not a zero divisor); for
 //! `m < n` it is `a`. A certificate carrying `q` is checked by multiplying
-//! out (`CedarProved`); without one, the reference recomputes `r` by
-//! `m - n + 1` fraction-free reduction steps, exactly or at sample points.
+//! out. Without one, fraction-free elimination proposes a quotient for
+//! the same extracted check. Sampling alone never proves the claim.
 
 use cedar_kernel::{Ctx, Error, EvidenceLevel, Expr, Value};
 
@@ -75,7 +75,30 @@ fn check(
         return Ok(EvidenceLevel::Unsupported);
     }
     let m = reading.degree(&pa);
-    if let Some(q) = q {
+    let supplied = q.is_some();
+    let proposed = match q {
+        Some(q) => reading.polynomial(ctx, q)?,
+        None if m.is_some_and(|m| m >= n) => {
+            let mut q = Polynomial::constant(reading.width(), Gaussian::ZERO);
+            // At step k, Q' = lc(b) Q + top(r) X^(k-n).
+            remainder(
+                ctx,
+                &reading.coefficients(&pa),
+                &reading.coefficients(&pb),
+                &Polynomial::is_zero,
+                |shift, top, lead| {
+                    let Some(scaled) = q.multiply(lead, ctx)? else {
+                        return Ok(false);
+                    };
+                    q = scaled.add(&top.shift(reading.variable, shift as u32), ctx)?;
+                    Ok(true)
+                },
+            )?
+            .map(|_| q)
+        }
+        None => Some(Polynomial::constant(reading.width(), Gaussian::ZERO)),
+    };
+    if let Some(q) = proposed {
         // A bad or unsupported quotient is not a certificate for a correct
         // remainder. In particular do not fall back to remainder-only replay.
         let (_, r_guards) = split(ctx, r)?;
@@ -85,26 +108,21 @@ fn check(
             return Ok(EvidenceLevel::Inconclusive);
         }
         let answer = match m {
-            Some(m) if m >= n => by_quotient(ctx, &reading, &pa, &pb, r_value, q, (m, n))?,
-            _ => short_quotient(ctx, &reading, &pa, r_value, q)?,
+            Some(m) if m >= n => by_quotient(ctx, &reading, &pa, &pb, r_value, &q, (m, n))?,
+            _ => short_quotient(ctx, &reading, &pa, r_value, &q)?,
         };
-        return match answer {
-            Some(true) => Ok(EvidenceLevel::CedarProved),
-            Some(false) if reading.atoms.only_symbols(ctx)? => {
-                Err(refuted_exactly(claim()?, "a pseudo-division"))
+        match answer {
+            Some(true) => return Ok(EvidenceLevel::CedarProved),
+            Some(false) if supplied && reading.atoms.only_symbols(ctx)? => {
+                return Err(refuted_exactly(claim()?, "a pseudo-division"));
             }
-            _ => Ok(EvidenceLevel::Inconclusive),
-        };
+            _ => {}
+        }
+    }
+    if supplied {
+        return Ok(EvidenceLevel::Inconclusive);
     }
     let (a_coefficients, b_coefficients) = (reading.coefficients(&pa), reading.coefficients(&pb));
-    let exact = match m {
-        Some(m) if m >= n => {
-            remainder(ctx, &a_coefficients, &b_coefficients, &Polynomial::is_zero)?
-                .map(|coefficients| reading.join(&coefficients, ctx))
-                .transpose()?
-        }
-        _ => Some(pa.clone()),
-    };
     let claimed = Expected {
         reading: &reading,
         results: vec![r],
@@ -115,7 +133,7 @@ fn check(
     decide(
         ctx,
         &claimed,
-        exact.map(|p| vec![p]),
+        None,
         |values| {
             let at = |coefficients: &[Polynomial]| -> Result<Vec<Gaussian>, Error> {
                 coefficients
@@ -126,7 +144,11 @@ fn check(
             let (a_values, b_values) = (at(&a_coefficients)?, at(&b_coefficients)?);
             let coefficients = match m {
                 Some(m) if m >= n => {
-                    let Some(r) = remainder(ctx, &a_values, &b_values, &Gaussian::is_zero)? else {
+                    let Some(r) =
+                        remainder(ctx, &a_values, &b_values, &Gaussian::is_zero, |_, _, _| {
+                            Ok(true)
+                        })?
+                    else {
                         return Ok(None);
                     };
                     r
@@ -143,6 +165,7 @@ fn check(
         claim,
         "a pseudo-remainder",
     )
+    .map(super::super::sampled_evidence)
 }
 
 fn short_quotient(
@@ -150,16 +173,16 @@ fn short_quotient(
     reading: &InVariable,
     a: &Polynomial,
     r: Expr,
-    q: Expr,
+    q: &Polynomial,
 ) -> Result<Option<bool>, Error> {
-    let (Some(r), Some(q)) = (reading.polynomial(ctx, r)?, reading.polynomial(ctx, q)?) else {
+    let Some(r) = reading.polynomial(ctx, r)? else {
         return Ok(None);
     };
     let algebra = CertificatePolynomials(reading.width());
     let (Some(a), Some(r), Some(q)) = (
         algebra.pack(ctx, a)?,
         algebra.pack(ctx, &r)?,
-        algebra.pack(ctx, &q)?,
+        algebra.pack(ctx, q)?,
     ) else {
         return Ok(None);
     };
@@ -174,10 +197,10 @@ fn by_quotient(
     a: &Polynomial,
     b: &Polynomial,
     r: Expr,
-    q: Expr,
+    q: &Polynomial,
     (m, n): (usize, usize),
 ) -> Result<Option<bool>, Error> {
-    let (Some(pr), Some(pq)) = (reading.polynomial(ctx, r)?, reading.polynomial(ctx, q)?) else {
+    let Some(pr) = reading.polynomial(ctx, r)? else {
         return Ok(None);
     };
     if reading.degree(&pr).is_some_and(|degree| degree >= n) {
@@ -193,7 +216,7 @@ fn by_quotient(
         algebra.pack(ctx, b)?,
         algebra.pack(ctx, &lead)?,
         algebra.pack(ctx, &pr)?,
-        algebra.pack(ctx, &pq)?,
+        algebra.pack(ctx, q)?,
     ) else {
         return Ok(None);
     };
@@ -243,6 +266,7 @@ pub(crate) fn remainder<T: Coefficient>(
     a: &[T],
     b: &[T],
     is_zero: &dyn Fn(&T) -> bool,
+    mut step: impl FnMut(usize, &T, &T) -> Result<bool, Error>,
 ) -> Result<Option<Vec<T>>, Error> {
     let n = b.len() - 1;
     let lead = &b[n];
@@ -250,6 +274,9 @@ pub(crate) fn remainder<T: Coefficient>(
     for k in (n..a.len()).rev() {
         ctx.check()?;
         let top = r[k].clone();
+        if !step(k - n, &top, lead)? {
+            return Ok(None);
+        }
         for (index, entry) in r.iter_mut().enumerate().take(k + 1) {
             let Some(mut next) = entry.times(lead, ctx)? else {
                 return Ok(None);

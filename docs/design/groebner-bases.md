@@ -125,15 +125,15 @@ definitions, its own division and S-polynomials; nothing from
    covers the rest), so `G` is a Gröbner basis of `⟨G⟩`;
 4. with cofactors, `g = Σ c_j f_j` multiplies back (`⟨G⟩ ⊆ ⟨F⟩`).
 
-All four: `CedarProved` (the reduced basis is unique after making each
-polynomial monic; primitive integer representatives may differ by a scalar). Without cofactors (the operation
-checker, which sees only inputs and output) 1–3 hold at best, so the level is
-`Inconclusive`; any failing step raises `ClaimRefuted`. A `reduce` result is
-re-divided by the checker's own division (`CedarProved`), a
-`polynomial_reduction` certificate multiplies back. `is_in_ideal` and
-`is_zero_dimensional` are `Inconclusive` from their result alone; their
-recorded certificates check at `CedarProved`. Claims modulo a prime are
-`Unsupported` by the checker so far.
+These are native diagnostics, not a Lean proof of the checker. Even with
+cofactors, success is `Inconclusive`; without them the direct checker
+can check only 1–3. A failing step can still raise `ClaimRefuted`. `reduce`
+repeats division and `polynomial_reduction` checks the supplied quotients.
+Neither path grants `CedarProved`. `is_in_ideal` records a normal remainder;
+`is_zero_dimensional` records the basis, not the dimension conclusion.
+Supported rational certificates can reach `LeanCertified` by separate
+per-claim replay. Modular inputs are `Unsupported` by these checkers.
+See the [trust inventory](trust-inventory.md).
 
 **Lean.** [`buchberger`](../../lean/Cedar/Theory/Buchberger.lean) proves
 Buchberger's criterion for every Mathlib `MonomialOrder` over a field.

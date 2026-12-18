@@ -1,5 +1,7 @@
 # Checker extraction (proposed 2026-12-17)
 
+See the [code-derived trust inventory](trust-inventory.md) for exact evidence by operation and certificate kind, including the remaining trusted adapters.
+
 **Staged plan.** Stage 1, [Stage 2a](#stage-2a-as-built-numbers-only-matrices) and [Stage 2b](#stage-2b-as-built-exact-evaluation-of-closed-claims) are implemented. The inventory and risks below describe the original baseline. This is the plan for extracting the exact checkers in
 `crates/checking` into Lean with Aeneas and proving them sound. Afterwards
 `cedar_proved` means "checked by code proved correct in Lean", not "checked by
@@ -545,7 +547,7 @@ Restructuring follows the shared roots:
 | 8 | `root_isolation` | Extracted Sturm intervals and `core/isolation/complex.rs::isolate` (Gaussian-rational Newton contraction), composed with degree, order, and multiplicities | A declined certificate can still use independent per-claim Lean replay. Without a certificate `root_counts` checks enclosures, not equality. |
 | 9 | `minimal_polynomial`, `to_root` | `annuls`, `minimal_sound`, and singleton identification in real or complex boxes, for supported quotient towers and irreducibility witnesses | Result enclosures and a winding count alone give no proof of equality. |
 
-#### Stage 6 as built: real isolation and algebraic values
+#### Stage 6 as built: root isolation and algebraic values
 
 The extracted Rust is in `crates/checking/src/core/isolation.rs`, linked
 in `Cedar.Extracted.Checking.Gaussian`. Proofs below are in
@@ -646,8 +648,10 @@ factor directly (e.g. some dependent radicals) is not a proof of inequality.
 identify the monic normalization with `minpoly`. The shared interface to
 the factor-structure work is the **same** constant-first primitive positive
 integer vector and its irreducibility verdict, not the modular search or
-`IntegerPolynomial::factor`. If no supported irreducibility witness passes,
-minimality stays inconclusive. `to_root` needs no irreducibility. `Bounds.lean` checks
+`IntegerPolynomial::factor`. `minimal_tower_replay_sound` now composes the
+shared bounded irreducibility replay with the annihilation proof. Direct
+`to_root` equality needs no irreducibility, though the `algebraic_value`
+payload must also validate its irreducibility witness. `Bounds.lean` checks
 rational endpoint sums, all four product corners, reciprocal endpoint
 products away from zero, and nonnegative square-root bounds by squaring.
 `Enclosed.sound` composes them. `to_root_sound` proves equality by two
@@ -1399,9 +1403,36 @@ excludes the cut, so a matching cut guard on the answer is justified.
 This does not extend to a composite or a real path along the cut.
 
 Both operations and their bound certificates use these checks. The
-`taylor_at_points` fallback (including higher orders, matrices, `log|u|`,
+`taylor_at_points` fallback (including higher orders, guarded matrices, `log|u|`,
 and unsupported powers) can refute but cannot award `cedar_proved`.
-Jacobians remain separate. This does not change `lean_certified`.
+This does not change `lean_certified`.
+
+### First matrix derivatives and Jacobians
+
+The same extracted `core/derivative.rs` now checks an entire rectangular
+`Grid`. `derivatives::exact_grid` lowers unguarded entries in row-major
+order. For a Jacobian the source must be a vector, either orientation;
+row `i` uses function `i` and column `j` varies the `j`th declared symbol.
+For the derivative of a matrix the source has the same shape and every
+entry varies the same symbol. Each cell has its own coordinates, with
+that symbol at slot one. No engine derivative is used to check a cell.
+
+`Derivative/Grid.lean` proves `grid_sound`: success requires precisely
+rows times columns entries, each correct. Checked multiplication and
+countdown reject overflow, missing and extra entries. `cut_free` discharges
+only trees with no slit obligation. `Presents` is the decoder contract:
+at a source point the selected slot denotes the requested coordinate, the
+input represents the appropriate slice wherever defined, and a value of
+the encoded answer represents the corresponding result entry. It does not
+assume any answer is defined. `jacobian_sound` gives every partial along
+`Function.update x j z`; `matrix_derivative_sound` gives `HasDerivAt` of
+the whole matrix-valued map in the product norm. Neither needs to infer a
+total derivative from mere existence of partials.
+
+The proof path accepts 1–128 cells (a recursion bound). A guard on the
+matrix, a logarithmic slit, an applied variable, or any unsupported cell
+leaves the entire claim to the numerical fallback. A mismatched rectangle
+fails. Both the operation checker and bound certificate use this path.
 
 ### Stage 6 as built: series and limit jets
 

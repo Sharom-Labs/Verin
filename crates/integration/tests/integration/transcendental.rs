@@ -70,7 +70,7 @@ fn obstruction_is_not_a_search_failure() {
                 {
                     assert_eq!(
                         check_certificate(ctx, &cert)?,
-                        EvidenceLevel::CedarProved,
+                        EvidenceLevel::Inconclusive,
                         "{s}"
                     );
                     seen = true;

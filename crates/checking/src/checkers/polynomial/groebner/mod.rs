@@ -9,9 +9,9 @@
 //! variable reduces to zero (Buchberger's criterion, with his product
 //! criterion for the others: then `G` is a Gröbner basis of the ideal it
 //! generates); every `f` in `F` reduces to zero (`⟨F⟩ ⊆ ⟨G⟩`). With
-//! cofactors, `g = Σ c_j f_j` multiplies back (`⟨G⟩ ⊆ ⟨F⟩`) and the claim is
-//! `CedarProved`; without them the two inclusions cannot both be shown, so
-//! the level is `Inconclusive`. Any failing step refutes the claim.
+//! cofactors, `g = Σ c_j f_j` multiplies back (`⟨G⟩ ⊆ ⟨F⟩`). Even a
+//! successful diagnostic remains inconclusive: the Rust term arithmetic,
+//! pair traversal and division algorithm have not been extracted.
 //!
 //! `Cedar.Rules.groebnerBasisCertificate` proves the basis implication of
 //! these checks, including the skipped pairs; `idealMembershipCertificate`
@@ -164,14 +164,6 @@ fn small_integer(ctx: &Ctx<'_>, e: Expr) -> Result<Option<i64>, Error> {
     })
 }
 
-/// What a check found short of a refutation.
-enum Found {
-    /// Everything checked holds; `complete` when both inclusions were shown.
-    Holds { complete: bool },
-    /// Too large or outside what this checker reads.
-    Undecided,
-}
-
 /// Checks `basis` as the reduced Gröbner basis of `inputs`, with optional
 /// cofactors. `Err` with `ClaimRefuted` on a failure.
 /// `presented`: the claim includes the elements' normalization (a
@@ -185,9 +177,9 @@ fn check_basis(
     cofactors: Option<&[Vec<Terms>]>,
     presented: bool,
     claim: &dyn Fn() -> Result<Expr, Error>,
-) -> Result<Found, Error> {
+) -> Result<(), Error> {
     let order = reader.order;
-    let refute = |what: &str| -> Result<Found, Error> { Err(refuted_exactly(claim()?, what)) };
+    let refute = |what: &str| -> Result<(), Error> { Err(refuted_exactly(claim()?, what)) };
     if basis.iter().any(Terms::is_zero) {
         return refute("a Gröbner basis with a zero element");
     }
@@ -211,7 +203,7 @@ fn check_basis(
     }
     for input in inputs {
         match remainder(input, basis, order, ctx)? {
-            None => return Ok(Found::Undecided),
+            None => return Ok(()),
             Some(r) if !r.is_zero() => {
                 return refute("a Gröbner basis that does not reduce an input to zero");
             }
@@ -228,7 +220,7 @@ fn check_basis(
                 continue;
             }
             match remainder(&s_polynomial(a, b, order, ctx)?, basis, order, ctx)? {
-                None => return Ok(Found::Undecided),
+                None => return Ok(()),
                 Some(r) if !r.is_zero() => {
                     return refute("a basis with an S-polynomial that does not reduce to zero");
                 }
@@ -237,7 +229,7 @@ fn check_basis(
         }
     }
     let Some(cofactors) = cofactors else {
-        return Ok(Found::Holds { complete: false });
+        return Ok(());
     };
     if cofactors.len() != basis.len() {
         return refute("Gröbner basis cofactors of the wrong shape");
@@ -257,7 +249,7 @@ fn check_basis(
             return refute("Gröbner basis cofactors that do not multiply back");
         }
     }
-    Ok(Found::Holds { complete: true })
+    Ok(())
 }
 
 /// A positive leading coefficient and a primitive integer polynomial, as
@@ -281,13 +273,6 @@ fn normalized(
         content = content.gcd(c.real.numerator(), ctx.run())?;
     }
     Ok(content == Integer::ONE)
-}
-
-fn level(found: Found) -> EvidenceLevel {
-    match found {
-        Found::Holds { complete: true } => EvidenceLevel::CedarProved,
-        Found::Holds { complete: false } | Found::Undecided => EvidenceLevel::Inconclusive,
-    }
 }
 
 /// The parts of a `groebner_basis` payload.
@@ -342,7 +327,7 @@ fn decide_basis(
     claim: &BasisClaim<'_>,
     presented: bool,
     describe: &dyn Fn() -> Result<Expr, Error>,
-) -> Result<Option<(Found, Reader, Vec<Terms>)>, Error> {
+) -> Result<Option<(Reader, Vec<Terms>)>, Error> {
     if claim.modulus != 0 {
         return Ok(None);
     }
@@ -375,10 +360,10 @@ fn decide_basis(
         }
     }
     let cofactors = claim.cofactors.map(|_| cofactors.as_slice());
-    let found = check_basis(
+    check_basis(
         ctx, &reader, &inputs, &basis, cofactors, presented, describe,
     )?;
-    Ok(Some((found, reader, basis)))
+    Ok(Some((reader, basis)))
 }
 
 pub(crate) fn check_groebner_payload(
@@ -390,7 +375,7 @@ pub(crate) fn check_groebner_payload(
     };
     let describe = || ctx.construct_builtin(BuiltinFunction::Tuple, payload);
     Ok(match decide_basis(ctx, &claim, true, &describe)? {
-        Some((found, _, _)) => level(found),
+        Some(_) => EvidenceLevel::Inconclusive,
         None => EvidenceLevel::Unsupported,
     })
 }
@@ -498,7 +483,7 @@ pub(crate) fn check_reduction_payload(
         return Ok(EvidenceLevel::Unsupported);
     };
     check_division(ctx, order, &f, &divisors, &quotients, &r, &describe)?;
-    Ok(EvidenceLevel::CedarProved)
+    Ok(EvidenceLevel::Inconclusive)
 }
 
 /// `f = Σ quotients[i] divisors[i] + r` with `r` reduced.
@@ -567,7 +552,7 @@ pub(crate) fn check_membership_payload(
         return Ok(EvidenceLevel::Failed);
     };
     let describe = || ctx.construct_builtin(BuiltinFunction::Tuple, payload);
-    let Some((found, reader, basis)) = decide_basis(ctx, &claim, false, &describe)? else {
+    let Some((reader, basis)) = decide_basis(ctx, &claim, false, &describe)? else {
         return Ok(EvidenceLevel::Unsupported);
     };
     let Some(items) = tuple_items(ctx, quotients)? else {
@@ -581,7 +566,7 @@ pub(crate) fn check_membership_payload(
         return Ok(EvidenceLevel::Unsupported);
     };
     check_division(ctx, reader.order, &f, &basis, &quotients, &r, &describe)?;
-    Ok(level(found))
+    Ok(EvidenceLevel::Inconclusive)
 }
 
 /// The expressions of a list value.
@@ -648,7 +633,7 @@ pub(crate) fn check_reduce(
     }
     match remainder(&f, &divisors, order, ctx)? {
         None => Ok(EvidenceLevel::Inconclusive),
-        Some(expected) if expected == r => Ok(EvidenceLevel::CedarProved),
+        Some(expected) if expected == r => Ok(EvidenceLevel::Inconclusive),
         Some(_) => {
             let tuple = |items: &[Expr]| ctx.construct_builtin(BuiltinFunction::Tuple, items);
             let claim = tuple(&[
