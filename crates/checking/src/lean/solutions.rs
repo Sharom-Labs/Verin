@@ -1,13 +1,23 @@
-//! The solution_set witness is the substitution claim, not a promise
-//! that the solver found every solution. Keep the original equation in a
-//! lambda: beta reduction, not Cedar's simplifying substitution, plugs in
-//! the values. Definedness is a conclusion, never a free assumption.
+//! The solution_set theorem substitutes every listed solution into the
+//! original equations. Keep the original equation in a lambda: beta
+//! reduction, not Cedar's simplifying substitution, plugs in the values.
+//! Definedness is a conclusion, never a free assumption.
+//!
+//! A solve result claims the complete solution set, so the theorem covers
+//! the claim only when it also proves completeness: `∀ x, equation x → x
+//! = r₁ ∨ …`, for now for one polynomial equation with rational
+//! coefficients in one unknown whose listed solutions are rational and
+//! split it. Otherwise Lean's acceptance raises no level.
+use super::Coverage;
 use super::polynomial::{binds, tuple};
 use super::statement::{POWERS, conjunction};
 use super::{Terms, binders, domain_hypotheses, imports, unsupported};
-use crate::checkers::solutions::{read_cases, set_elements, union_parts};
-use cedar_kernel::{BuiltinFunction, Certificate, Ctx, Error, Expr, NodeView};
+use crate::checkers::polynomial::reading::Atoms;
+use crate::checkers::roots::reading::number;
+use crate::checkers::solutions::{finite_members, read_cases, set_elements, union_parts};
+use cedar_kernel::{BuiltinFunction, Certificate, Ctx, Error, Expr, NodeView, Rational};
 use cedar_lean::LeanClaim;
+use cedar_polynomials::RationalPolynomial as P;
 
 fn equation(
     ctx: &Ctx<'_>,
@@ -47,7 +57,7 @@ fn equation(
     }
     Ok(())
 }
-pub(super) fn claim(ctx: &Ctx<'_>, c: &Certificate) -> Result<LeanClaim, Error> {
+pub(super) fn claim(ctx: &Ctx<'_>, c: &Certificate) -> Result<(LeanClaim, Coverage), Error> {
     binds(ctx, c, &c.payload)?;
     let &[input, vars, result] = c.payload.as_slice() else {
         return Err(unsupported("solution payload"));
@@ -80,7 +90,8 @@ pub(super) fn claim(ctx: &Ctx<'_>, c: &Certificate) -> Result<LeanClaim, Error> 
         body.extend(domain_hypotheses(ctx, x, &name, false)?);
         locals.push(name);
     }
-    equation(ctx, &mut terms, ctx.force(input)?, &mut body)?;
+    let input = ctx.force(input)?;
+    equation(ctx, &mut terms, input, &mut body)?;
     let lambda = format!("(fun ({} : ℂ) => {})", locals.join(" "), conjunction(&body));
     for &x in listed {
         terms.release(x);
@@ -127,16 +138,178 @@ pub(super) fn claim(ctx: &Ctx<'_>, c: &Certificate) -> Result<LeanClaim, Error> 
     for &g in guards {
         stmt = format!("{} → {stmt}", terms.condition(g)?);
     }
+    let complete = if guards.is_empty() && terms.variables.is_empty() {
+        completeness(ctx, input, listed, cases, &lambda, body.len())?
+    } else {
+        None
+    };
+    let mut proof = String::new();
+    let coverage = match complete {
+        Some((proposition, tactic)) => {
+            stmt = format!("{proposition} ∧\n    {stmt}");
+            proof.push_str(&format!("  refine ⟨?_, ?_⟩\n  · {tactic}"));
+            Coverage::Whole
+        }
+        None => Coverage::Partial(
+            "the Lean statement does not prove that the solution set is complete".into(),
+        ),
+    };
     let statement = format!("{}:\n    {stmt}", binders(ctx, &terms)?);
-    let proof = format!(
+    proof.push_str(&format!(
         "  try simp only [{POWERS}]
   all_goals repeat' first | apply And.intro | intro
   all_goals first | rfl | assumption | (norm_num; done) | ring1 | (field_simp; ring1) | (push_cast; field_simp; ring1) | grind
 "
+    ));
+    Ok((
+        LeanClaim {
+            imports: imports(true, false),
+            statement,
+            proof,
+        },
+        coverage,
+    ))
+}
+
+fn rational(q: &Rational) -> String {
+    if q.is_integer() {
+        format!("({} : ℂ)", q.numerator())
+    } else {
+        format!("(({} : ℂ) / {})", q.numerator(), q.denominator())
+    }
+}
+
+/// `(∀ x, equation x → x = r₁ ∨ …)` and its proof, for one polynomial
+/// equation with rational coefficients in the one unknown (no parameters,
+/// guards or conditions), answered by one finite set of distinct rationals
+/// `rᵢ` with `p = c ∏ (x − rᵢ)^mᵢ`: dividing by `c` and multiplying by the
+/// missing powers gives `(∏ (x − rᵢ))^M = 0`, `M = max mᵢ`. `None` for
+/// any other shape.
+fn completeness(
+    ctx: &Ctx<'_>,
+    input: Expr,
+    listed: &[Expr],
+    cases: Expr,
+    lambda: &str,
+    conjuncts: usize,
+) -> Result<Option<(String, String)>, Error> {
+    let &[x] = listed else {
+        return Ok(None);
+    };
+    let cases = read_cases(ctx, cases)?;
+    let &[(condition, set)] = cases.as_slice() else {
+        return Ok(None);
+    };
+    if !matches!(ctx.view(condition)?, NodeView::Call { function, .. } if function == BuiltinFunction::True.id())
+    {
+        return Ok(None);
+    }
+    let &[part] = union_parts(ctx, set)?.as_slice() else {
+        return Ok(None);
+    };
+    let Some(members) = finite_members(ctx, part)? else {
+        return Ok(None);
+    };
+    let mut roots: Vec<Rational> = Vec::with_capacity(members.len());
+    for member in members {
+        match number(ctx, member)? {
+            Some(r) if !roots.contains(&r) => roots.push(r),
+            _ => return Ok(None),
+        }
+    }
+    // The equation as the polynomial `left − right` (or `f`).
+    let form = match ctx.view(input)? {
+        NodeView::Call {
+            function,
+            arguments: &[left, right],
+        } if function == BuiltinFunction::Equal.id() => {
+            let minus = ctx.integer(cedar_kernel::Integer::from_i64(-1))?;
+            let negated = ctx.construct_builtin(BuiltinFunction::Multiply, &[minus, right])?;
+            ctx.construct_builtin(BuiltinFunction::Add, &[left, negated])?
+        }
+        NodeView::Call { function, .. }
+            if function == BuiltinFunction::Equal.id() || function == BuiltinFunction::And.id() =>
+        {
+            return Ok(None);
+        }
+        NodeView::Guarded { .. } => return Ok(None),
+        _ => input,
+    };
+    let atoms = Atoms::of(ctx, &[form])?;
+    if atoms.list != [x] {
+        return Ok(None);
+    }
+    let Some(polynomial) = atoms.polynomial(ctx, form)? else {
+        return Ok(None);
+    };
+    let mut coefficients = Vec::new();
+    for (monomial, q) in polynomial.terms() {
+        if !q.imaginary.is_zero() {
+            return Ok(None);
+        }
+        let k = monomial[0] as usize;
+        if coefficients.len() <= k {
+            coefficients.resize(k + 1, Rational::ZERO);
+        }
+        coefficients[k] = q.real.clone();
+    }
+    let mut rest = P::new(coefficients);
+    if rest.degree().is_none_or(|d| d == 0) {
+        return Ok(None);
+    }
+    let run = ctx.run();
+    let mut multiplicities = Vec::with_capacity(roots.len());
+    for r in &roots {
+        let linear = P::new(vec![r.negate(), Rational::ONE]);
+        let mut m = 0;
+        while let Ok(quotient) = rest.divide_exact(&linear, run) {
+            rest = quotient;
+            m += 1;
+        }
+        if m == 0 {
+            return Ok(None);
+        }
+        multiplicities.push(m);
+    }
+    if rest.degree() != Some(0) {
+        return Ok(None);
+    }
+    let scale = rest.leading_coefficient().reciprocal()?;
+    let most = *multiplicities.iter().max().unwrap_or(&1);
+    let x = "cedar_x";
+    let linear: Vec<String> = roots
+        .iter()
+        .map(|r| format!("({x} - {})", rational(r)))
+        .collect();
+    let mut factor = rational(&scale);
+    for (l, &m) in linear.iter().zip(&multiplicities) {
+        if m < most {
+            factor.push_str(&format!(" * {l} ^ {}", most - m));
+        }
+    }
+    let disjunction = roots
+        .iter()
+        .map(|r| format!("{x} = {}", rational(r)))
+        .collect::<Vec<_>>()
+        .join(" ∨ ");
+    let proposition = format!("(∀ {x} : ℂ, {lambda} {x} → {disjunction})");
+    let projection = ".2".repeat(conjuncts.saturating_sub(1));
+    let exponent = if most > 1 {
+        format!("(exp := {most}) ")
+    } else {
+        String::new()
+    };
+    let tactic = format!(
+        "intro {x} cedar_holds
+    have cedar_equation := cedar_holds{projection}
+    beta_reduce at cedar_equation
+    try simp only [{POWERS}] at cedar_equation
+    have cedar_product : {} = 0 := by
+      linear_combination {exponent}({factor}) * cedar_equation
+    simp only [mul_eq_zero, sub_eq_zero] at cedar_product
+    tauto
+",
+        linear.join(" * ")
     );
-    Ok(LeanClaim {
-        imports: imports(true, false),
-        statement,
-        proof,
-    })
+    Ok(Some((proposition, tactic)))
 }

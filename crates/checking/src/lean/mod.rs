@@ -47,7 +47,7 @@ use statement::{
 };
 use terms::{Terms, unsupported};
 
-pub use replay::{LeanCertification, lean_certify};
+pub use replay::{LeanCertification, lean_certify, lean_certify_with};
 
 /// Modules every claim imports: principal powers, and the tactics.
 const BASE_IMPORTS: &[&str] = &[
@@ -80,42 +80,87 @@ pub fn to_lean(ctx: &Ctx<'_>, certificate: &Certificate, name: &str) -> Result<S
 /// `certificate`'s claim as a Lean theorem (statement and proof), or an
 /// `InvalidArgument` error saying what has no Lean form yet.
 pub fn lean_claim(ctx: &Ctx<'_>, certificate: &Certificate) -> Result<LeanClaim, Error> {
+    Ok(theorem(ctx, certificate)?.0)
+}
+
+/// How much of a certificate's claim a theorem Lean accepts proves.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub(crate) enum Coverage {
+    /// The theorem implies the whole claim.
+    Whole,
+    /// It implies only part of the claim (why not the rest): Lean's
+    /// acceptance raises no level.
+    Partial(String),
+}
+
+/// The theorem for `certificate`'s claim, and what of the claim it covers.
+///
+/// A theorem stated from the payload proves the claim only when the claim
+/// is the statement the payload proves (`claim_bound`, as Cedar's checker
+/// requires); otherwise there is no theorem. Kinds stated from the claim
+/// itself (rewrite chains, other equations) need no binding.
+pub(crate) fn theorem(
+    ctx: &Ctx<'_>,
+    certificate: &Certificate,
+) -> Result<(LeanClaim, Coverage), Error> {
     let kind = |name: &str| ctx.registry().certificate_kind(name) == Some(certificate.kind);
     use crate::checkers::polynomial::groebner as gb;
+    let gcd_tuple = kind(crate::certificate::GCD_COFACTORS)
+        && matches!(ctx.view(certificate.claim)?, NodeView::Call {function, ..} if function == BuiltinFunction::Tuple.id());
+    let from_payload = gcd_tuple
+        || [
+            crate::checkers::derivatives::series::SERIES_EXPANSION,
+            crate::checkers::limits::LIMIT,
+            crate::checkers::solutions::SOLUTION_SET,
+            crate::checkers::roots::ROOT_ISOLATION,
+            crate::checkers::roots::minimal::KIND,
+            gb::GROEBNER_BASIS,
+            gb::POLYNOMIAL_REDUCTION,
+            gb::IDEAL_MEMBERSHIP,
+            EXPANSION,
+            FACTORIZATION,
+        ]
+        .into_iter()
+        .any(kind);
+    if from_payload && !crate::checkers::claim_bound(ctx, certificate)? {
+        return Err(unsupported(
+            "its claim is not the statement its payload proves",
+        ));
+    }
+    let whole = |claim: LeanClaim| Ok((claim, Coverage::Whole));
     if kind(crate::checkers::derivatives::series::SERIES_EXPANSION) {
-        return series::claim(ctx, certificate);
+        return whole(series::claim(ctx, certificate)?);
     }
     if kind(crate::checkers::limits::LIMIT) {
-        return match limits::claim(ctx, certificate) {
+        return whole(match limits::claim(ctx, certificate) {
             Err(e) if matches!(e.kind, cedar_kernel::ErrorKind::InvalidArgument { .. }) => {
-                series::limit(ctx, certificate)
+                series::limit(ctx, certificate)?
             }
-            result => result,
-        };
+            result => result?,
+        });
     }
     if kind(crate::checkers::solutions::SOLUTION_SET) {
         return solutions::claim(ctx, certificate);
     }
     if kind(crate::checkers::roots::ROOT_ISOLATION) || kind(crate::checkers::roots::minimal::KIND) {
-        return roots::claim(
+        return whole(roots::claim(
             ctx,
             certificate,
             kind(crate::checkers::roots::ROOT_ISOLATION),
-        );
+        )?);
     }
     if kind(gb::GROEBNER_BASIS) || kind(gb::POLYNOMIAL_REDUCTION) || kind(gb::IDEAL_MEMBERSHIP) {
-        return basis::claim(ctx, certificate);
+        return whole(basis::claim(ctx, certificate)?);
     }
-    if kind(crate::certificate::GCD_COFACTORS)
-        && matches!(ctx.view(certificate.claim)?, NodeView::Call {function, ..} if function == BuiltinFunction::Tuple.id())
-    {
-        return polynomial::gcd(ctx, certificate);
+    if gcd_tuple {
+        return whole(polynomial::gcd(ctx, certificate)?);
     }
     if kind(EXPANSION) || kind(FACTORIZATION) {
+        // Bound above: the claim is `input = result`.
         let &[input, result] = certificate.payload.as_slice() else {
             return Err(unsupported("its payload is not [input, result]"));
         };
-        return identity_claim(ctx, input, result);
+        return whole(identity_claim(ctx, input, result)?);
     }
     let steps = if kind(REWRITE_CHAIN) {
         if let Some(theorem) = certificate.cites.iter().find(|t| !is_known_theorem(&t.0)) {
@@ -128,12 +173,18 @@ pub fn lean_claim(ctx: &Ctx<'_>, certificate: &Certificate) -> Result<LeanClaim,
     } else {
         None
     };
+    // `chain_payload` requires the identity to be the claim.
     let identity = if steps.is_some() {
         chain_payload(ctx, certificate)?.0
     } else {
         None
     };
-    equation_claim(ctx, certificate.claim, identity, steps.as_deref())
+    whole(equation_claim(
+        ctx,
+        certificate.claim,
+        identity,
+        steps.as_deref(),
+    )?)
 }
 
 /// The binders for the variables met, and their domains' hypotheses.

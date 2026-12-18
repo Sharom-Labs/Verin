@@ -2,16 +2,17 @@
 //! process, verdicts cached on disk by content.
 
 use cedar_kernel::{Certificate, Ctx, Error, ErrorKind, EvidenceLevel};
-use cedar_lean::{LeanClaim, LeanProject, Verdict, VerdictCache, check};
+use cedar_lean::{Checked, LeanClaim, LeanError, LeanProject, Verdict, VerdictCache, check};
 
-use super::lean_claim;
+use super::{Coverage, theorem};
 use crate::checkers::check_certificate;
 
 /// The result of [`lean_certify`].
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct LeanCertification {
-    /// Per certificate: `LeanCertified` when Lean accepted its claim,
-    /// otherwise the level Cedar's own checker reached.
+    /// Per certificate: `LeanCertified` when Lean accepted a theorem that
+    /// implies its whole claim, otherwise the level Cedar's own checker
+    /// reached.
     pub levels: Vec<EvidenceLevel>,
     /// Per certificate, why it did not reach `LeanCertified` (no Lean form
     /// yet, or Lean's messages); `None` when it did.
@@ -32,18 +33,40 @@ pub fn lean_certify(
     project: &LeanProject,
     cache: Option<&VerdictCache>,
 ) -> Result<LeanCertification, Error> {
+    lean_certify_with(ctx, certificates, |claims| check(project, claims, cache))
+}
+
+/// [`lean_certify`] with `lean` checking the theorems in place of
+/// [`cedar_lean::check`] (another runner, or none in tests).
+///
+/// Lean's acceptance raises a certificate to `LeanCertified` only when
+/// its theorem implies the whole claim: never for a certificate Cedar's
+/// checker failed, one whose claim is not the statement its payload
+/// proves (no theorem is stated), or one whose theorem proves only part
+/// of the claim (a solution set not proved complete).
+pub fn lean_certify_with(
+    ctx: &Ctx<'_>,
+    certificates: &[Certificate],
+    lean: impl FnOnce(&[LeanClaim]) -> Result<Checked, LeanError>,
+) -> Result<LeanCertification, Error> {
     let mut levels = Vec::with_capacity(certificates.len());
     let mut reasons = Vec::with_capacity(certificates.len());
     let mut claims: Vec<LeanClaim> = Vec::new();
     let mut slots = Vec::new();
     for (index, certificate) in certificates.iter().enumerate() {
-        levels.push(check_certificate(ctx, certificate)?);
-        match lean_claim(ctx, certificate) {
-            Ok(claim) => {
+        let level = check_certificate(ctx, certificate)?;
+        levels.push(level);
+        if level == EvidenceLevel::Failed {
+            reasons.push(Some("Cedar's checker failed the certificate".into()));
+            continue;
+        }
+        match theorem(ctx, certificate) {
+            Ok((claim, Coverage::Whole)) => {
                 claims.push(claim);
                 slots.push(index);
                 reasons.push(None);
             }
+            Ok((_, Coverage::Partial(why))) => reasons.push(Some(why)),
             Err(error) => reasons.push(Some(error.message)),
         }
     }
@@ -55,12 +78,18 @@ pub fn lean_certify(
             lean_runs: 0,
         });
     }
-    let checked = check(project, &claims, cache).map_err(|error| {
+    let checked = lean(&claims).map_err(|error| {
         Error::new(
             ErrorKind::InsufficientEvidence,
             format!("Lean could not be run: {error}"),
         )
     })?;
+    if checked.verdicts.len() != claims.len() {
+        return Err(Error::new(
+            ErrorKind::InsufficientEvidence,
+            "Lean returned a verdict count different from the claims sent",
+        ));
+    }
     for (&index, verdict) in slots.iter().zip(checked.verdicts) {
         match verdict {
             Verdict::Accepted => levels[index] = EvidenceLevel::LeanCertified,
