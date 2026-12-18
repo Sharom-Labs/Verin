@@ -4,9 +4,9 @@ use std::process::{Child, ChildStdin, Command, Stdio};
 use std::sync::mpsc::{self, Receiver, RecvTimeoutError};
 use std::time::Duration;
 
+use serde_json::{Value, json};
 use verin_arithmetic::{Integer, Rational};
 use verin_execution::Run;
-use serde_json::{Value, json};
 
 const WAIT: Duration = Duration::from_secs(5);
 const KIND: &str = "ideal_membership";

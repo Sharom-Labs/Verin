@@ -1,11 +1,11 @@
 use std::collections::BTreeSet;
 use std::path::{Path, PathBuf};
 
+use serde_json::json;
 use verin_test_runner::selection::{
     BehavioralDependents, NoBehavioralDependents, PackageGraph, select,
 };
 use verin_test_support::start;
-use serde_json::json;
 
 /// execution <- kernel <- core-functions; kernel <- api; docs-only crate.
 fn graph() -> PackageGraph {

@@ -1,8 +1,8 @@
 //! The one generic entry point the generated Python layer calls.
 
-use verin::ParameterType;
 use pyo3::prelude::*;
 use pyo3::types::PyTuple;
+use verin::ParameterType;
 
 use crate::conversion::{self, Argument, IntegerAs, Output};
 use crate::{engine, workspaces};

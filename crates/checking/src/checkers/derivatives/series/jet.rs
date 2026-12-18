@@ -4,9 +4,9 @@
 //! order before comparing its log degree. Never infer precision from the
 //! last nonzero coefficient, even after complete cancellation.
 use crate::checkers::gaussian::{Gaussian as G, PowerResult};
+use std::collections::BTreeMap;
 use verin_execution::{Interrupt, Run};
 use verin_kernel::{Error, Integer, Rational as Q};
-use std::collections::BTreeMap;
 
 pub(super) enum Stop {
     Unsupported,

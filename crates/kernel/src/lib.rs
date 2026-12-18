@@ -54,9 +54,6 @@ mod workspace;
 
 pub use budget::Budget;
 pub use cache::{Checkpoints, Compute, ResultCache};
-/// Re-exported so generated API code can name them without depending on
-/// `verin-arithmetic` directly.
-pub use verin_arithmetic::{Integer, ParseIntegerError, Rational};
 pub use construction::{Construction, RuleOutcome};
 pub use cost::{Cost, CostFunction};
 pub use ctx::Ctx;
@@ -86,4 +83,7 @@ pub use report::{Report, ReportEvidence, ReportStep};
 pub use settings::{Rounding, Settings};
 pub use symbol::{FreshOrigin, SymbolDefinition, SymbolId, SymbolOptions};
 pub use value::{Truth, Value};
+/// Re-exported so generated API code can name them without depending on
+/// `verin-arithmetic` directly.
+pub use verin_arithmetic::{Integer, ParseIntegerError, Rational};
 pub use workspace::Workspace;

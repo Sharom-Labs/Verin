@@ -6,12 +6,12 @@
 use std::cell::Ref;
 use std::sync::Arc;
 
+use pyo3::exceptions::PyKeyboardInterrupt;
+use pyo3::prelude::*;
 use verin::{
     CancelToken, Clock, Ctx, Error, ErrorKind, Expr, InterruptKind, Limits, NodeKind, Run,
     Settings, Workspace,
 };
-use pyo3::exceptions::PyKeyboardInterrupt;
-use pyo3::prelude::*;
 
 use crate::classes;
 use crate::thread::{CachedRun, STATE, ThreadState};

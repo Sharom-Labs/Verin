@@ -16,6 +16,6 @@ mod roots;
 mod support;
 mod trigonometric;
 
+pub use support::*;
 pub use verin_arithmetic::{Integer, Rational};
 pub use verin_kernel::*;
-pub use support::*;

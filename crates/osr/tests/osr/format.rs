@@ -1,8 +1,8 @@
+use serde_json::json;
 use verin_osr::format::compact;
 use verin_osr::format::openmath::{read_term, write_term};
 use verin_osr::format::ruleset::read_ruleset_value;
 use verin_osr::{Domain, Status, Term};
-use serde_json::json;
 
 use crate::support::*;
 

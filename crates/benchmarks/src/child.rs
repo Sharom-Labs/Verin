@@ -2,8 +2,8 @@
 //! workload. The runner starts children (of this build or another, for a
 //! paired comparison) and reads their lines.
 
-use verin_benchmark_harness::measurement::sample_json;
 use serde_json::{Value, json};
+use verin_benchmark_harness::measurement::sample_json;
 
 use crate::programs;
 use crate::session;

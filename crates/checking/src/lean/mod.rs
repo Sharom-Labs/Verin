@@ -48,11 +48,11 @@ use verin_lean::LeanClaim;
 use crate::certificate::{
     EXPANSION, FACTORIZATION, REWRITE_CHAIN, chain_payload, rewrite_chain_steps,
 };
-use verin_format::theorems::{RULE_MODULES, is_known_theorem};
 use statement::{
     POWERS, REAL_CASTS, anonymous, conditions_tactic, conjunction, identity_tactic, names,
 };
 use terms::{Terms, unsupported};
+use verin_format::theorems::{RULE_MODULES, is_known_theorem};
 
 pub use replay::{LeanCertification, lean_certify, lean_certify_with};
 

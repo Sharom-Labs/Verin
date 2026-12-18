@@ -3,11 +3,11 @@
 //! `__new__` is set from Python), and `_verin.construct` for registered
 //! functions by exact name (the standard sets, `Interval`, `Condition.true`).
 
-use verin::{Error, ErrorKind, Integer as ExactInteger, Rational as ExactRational, SymbolOptions};
 use pyo3::exceptions::PyTypeError;
 use pyo3::prelude::*;
 use pyo3::types::PyTuple;
 use pyo3::{IntoPyObjectExt, PyClassInitializer};
+use verin::{Error, ErrorKind, Integer as ExactInteger, Rational as ExactRational, SymbolOptions};
 
 use crate::classes::{Integer, Number, Symbol};
 use crate::conversion::{Handle, Operand, operand, python_integer};

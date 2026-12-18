@@ -1,8 +1,8 @@
 //! Binding for the fixed operator constructor and structural property.
 
-use verin::{OperatorFromFormulaOptions, SetsOperations};
 use pyo3::exceptions::PyTypeError;
 use pyo3::prelude::*;
+use verin::{OperatorFromFormulaOptions, SetsOperations};
 
 use crate::classes::{self, Kind, Operator};
 use crate::conversion::Handle;

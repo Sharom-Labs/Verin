@@ -1,7 +1,7 @@
 use std::time::Duration;
 
-use verin_execution::{CancelToken, Clock, EngineMemory, Limits, Run};
 use serde_json::{Value, json};
+use verin_execution::{CancelToken, Clock, EngineMemory, Limits, Run};
 
 use crate::{membership, memory};
 

@@ -1129,6 +1129,8 @@ the user, in priority order:
 5. **Budget unit:** one method tried on one part (heavy methods more).
    *Recommendation:* keep. The duration and combined budget forms are built;
    see [Simplify](simplify.md#the-operation).
+   *Recommendation:* keep; time budgets (`timedelta`) wait for a duration
+   type in the declarations.
 6. **Rust names:** `verin_simplification::{simplify_with_report, Options,
    Strategy, Report, SimplifyStep, size}`, `Report.budget_exhausted`,
    `Report.work`, `Report.budget`; theorem names `Verin.Rules.simplify*`.

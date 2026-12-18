@@ -14,9 +14,9 @@ use std::sync::atomic::{AtomicBool, AtomicU8, Ordering};
 use std::sync::{Arc, LazyLock};
 use std::time::{Duration, Instant};
 
-use verin::CancelToken;
 use pyo3::exceptions::PyRuntimeError;
 use pyo3::prelude::*;
+use verin::CancelToken;
 
 use crate::thread::STATE;
 
