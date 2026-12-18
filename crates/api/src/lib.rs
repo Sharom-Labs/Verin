@@ -21,12 +21,9 @@ mod generated;
 pub use verin_kernel::{Report, ReportEvidence, ReportStep};
 
 use std::collections::HashMap;
-use std::sync::{Arc, OnceLock};
+use std::sync::OnceLock;
 
-use verin_kernel::{
-    Certificate, Ctx, Error, ErrorKind, Expr, Facts, Integer, OperationId, PendingSpec, Truth,
-    Value,
-};
+use verin_kernel::{Certificate, Ctx, Error, ErrorKind, Expr, Integer, OperationId, Truth, Value};
 
 pub use generated::*;
 
@@ -76,6 +73,15 @@ pub use verin_kernel::{Budget, Cost};
 pub struct OperationSignature {
     pub name: &'static str,
     pub parameters: &'static [ParameterType],
+    pub pending_class: PendingClass,
+}
+
+/// The concrete binding class promised before a deferred result is known.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum PendingClass {
+    Expression,
+    Matrix,
+    Solution,
 }
 
 /// The declared signature of the operation `name`, if it is declared.
@@ -187,29 +193,15 @@ pub fn deferred_call(
     operation: OperationId,
     arguments: Vec<Value>,
 ) -> Result<Expr, Error> {
-    let name = ctx.registry().operation_name(operation);
-    if let Some(key) = ctx.registry().property_key(name)
-        && let Some(f) = ctx.registry().function("matrix")
-        && let Some(verin_kernel::PropertyValue::Native(hook)) = ctx.property(f, key)
-        && let Value::Expr(value) = hook(ctx, &arguments)?
-    {
-        return Ok(value);
-    }
-    ctx.check()?;
-    let mut facts = Facts::default();
-    if name == "expand"
+    // Scalar exp is eager, unlike the matrix operation of the same name.
+    if ctx.registry().operation_name(operation) == "exp"
         && let [Value::Expr(e)] = arguments.as_slice()
-        && let Some(id) = ctx.fact_slot("expand.source")
+        && ctx.facts(*e)?.domain.shape.is_none()
+        && let Value::Expr(v) = ctx.call(operation, &arguments)?
     {
-        facts.domain = ctx.facts(*e)?.domain.clone();
-        facts.slots.push((id, verin_kernel::FactValue(e.to_bits())));
+        return Ok(v);
     }
-    ctx.pending(PendingSpec {
-        operation,
-        arguments,
-        settings: Arc::clone(ctx.settings()),
-        facts,
-    })
+    ctx.defer_operation(operation, arguments)
 }
 
 // Result conversions. An implementation that returns the wrong kind of value

@@ -26,9 +26,10 @@ use std::sync::{Arc, OnceLock};
 
 use pyo3::PyClassInitializer;
 use pyo3::prelude::*;
-use verin::{BuiltinFunction, Ctx, Error, Expr, FunctionId, NodeKind, NodeView, Workspace};
+use verin::{BuiltinFunction, Ctx, Error, Expr, FunctionId, NodeKind, NodeView};
 
 use crate::expression::Expression;
+use crate::workspaces::Workspace;
 
 /// Which class wraps a value.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -41,6 +42,7 @@ pub(crate) enum Kind {
     Field,
     RingElement,
     Indeterminate,
+    LazySolution,
     Integer,
     Rational,
     Float,
@@ -66,26 +68,30 @@ pub(crate) struct RingElement {}
 #[pyclass(module="verin",extends=RingElement,frozen)]
 pub(crate) struct Indeterminate {}
 
-/// A pending engine operation with captured settings.
-#[pyclass(module = "verin", name = "LazyExpression", extends = Expression, frozen)]
-pub(crate) struct LazyExpression {}
+// PyO3 uses single native inheritance. The public Python LazyExpression
+// marker registers these wrappers so each retains its concrete result class.
+macro_rules! lazy_class {
+    ($name:ident, $base:ty) => {
+        #[pyclass(module = "verin._verin", extends = $base, frozen)]
+        pub(crate) struct $name {}
 
-#[pymethods]
-impl LazyExpression {
-    fn evaluate(slf: PyRef<'_, Self>, py: Python<'_>) -> PyResult<Py<PyAny>> {
-        let expression = slf.into_super();
-        expression.evaluate_pending(py)
-    }
+        #[pymethods]
+        impl $name {
+            /// Computes this deferred value and returns its result.
+            fn evaluate(slf: &Bound<'_, Self>, py: Python<'_>) -> PyResult<Py<PyAny>> {
+                let expression = slf.cast::<Expression>()?.get();
+                let handle = expression.handle;
+                crate::engine::run_expression(py, &expression.workspace, move |ctx| {
+                    ctx.force_tree(handle)
+                })
+            }
+        }
+    };
 }
 
-#[pyclass(module="verin",name="_LazyMatrix",extends=Matrix,frozen)]
-pub(crate) struct LazyMatrix {}
-#[pymethods]
-impl LazyMatrix {
-    fn evaluate(slf: PyRef<'_, Self>, py: Python<'_>) -> PyResult<Py<PyAny>> {
-        slf.into_super().into_super().evaluate_pending(py)
-    }
-}
+lazy_class!(_LazyExpression, Expression);
+lazy_class!(_LazyMatrix, Matrix);
+lazy_class!(_LazySolution, Solution);
 
 /// Every number.
 #[pyclass(module = "verin", name = "Number", extends = Expression, subclass, frozen)]
@@ -169,7 +175,7 @@ pub(crate) struct Matrix {}
 
 /// Everything `solve` returns: cases covering every parameter value, each
 /// a set of solutions (its accessors are set from Python).
-#[pyclass(module = "verin", name = "Solution", extends = Expression, frozen)]
+#[pyclass(module = "verin", name = "Solution", extends = Expression, subclass, frozen)]
 pub(crate) struct Solution {}
 
 /// Affine scale; its methods are generated from the units declarations.
@@ -214,8 +220,7 @@ pub(crate) fn wrap(
     handle: Expr,
     kind: Kind,
 ) -> PyResult<Py<PyAny>> {
-    let mut expression = Expression::new(handle, workspace);
-    expression.pending = matches!(kind, Kind::LazyMatrix | Kind::LazyExpression);
+    let expression = Expression::new(handle, workspace);
     let base = PyClassInitializer::from(expression);
     match kind {
         Kind::PolynomialRing => any(Py::new(
@@ -230,11 +235,16 @@ pub(crate) fn wrap(
                 .add_subclass(Indeterminate {}),
         )),
         Kind::Expression => any(Py::new(py, base)),
+        Kind::LazyExpression => any(Py::new(py, base.add_subclass(_LazyExpression {}))),
         Kind::LazyMatrix => any(Py::new(
             py,
-            base.add_subclass(Matrix {}).add_subclass(LazyMatrix {}),
+            base.add_subclass(Matrix {}).add_subclass(_LazyMatrix {}),
         )),
-        Kind::LazyExpression => any(Py::new(py, base.add_subclass(LazyExpression {}))),
+        Kind::LazySolution => any(Py::new(
+            py,
+            base.add_subclass(Solution {})
+                .add_subclass(_LazySolution {}),
+        )),
         Kind::Integer => any(Py::new(
             py,
             base.add_subclass(Number {}).add_subclass(Integer {}),
@@ -317,7 +327,15 @@ fn class_of(ctx: &Ctx<'_>, e: Expr, node: NodeKind) -> Result<Kind, Error> {
         NodeKind::Guarded => return guarded_kind(ctx, e),
         NodeKind::Slot => Kind::Expression,
         NodeKind::Pending if ctx.facts(e)?.domain.shape.is_some() => Kind::LazyMatrix,
-        NodeKind::Pending => Kind::LazyExpression,
+        NodeKind::Pending => match ctx
+            .pending_operation(e)?
+            .and_then(|id| verin::operation_signature(ctx.registry().operation_name(id)))
+            .map(|signature| signature.pending_class)
+        {
+            Some(verin::PendingClass::Matrix) => Kind::LazyMatrix,
+            Some(verin::PendingClass::Solution) => Kind::LazySolution,
+            _ => Kind::LazyExpression,
+        },
     })
 }
 

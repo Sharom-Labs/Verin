@@ -3,6 +3,41 @@ use crate::registry::OperationEntry;
 use crate::{Ctx, Error, ErrorKind, OperationId, ResultCache, Step, Value};
 
 impl<'w> Ctx<'w> {
+    /// Observes lazy operands before dispatch, except where the operation
+    /// answers a structural query directly. Raw engine dispatch remains
+    /// available to algorithms that manage their own observation.
+    pub fn call_observing(
+        &self,
+        operation: OperationId,
+        arguments: Vec<Value>,
+    ) -> Result<Value, Error> {
+        let entry = self
+            .registry()
+            .operation_entry(operation)
+            .ok_or_else(|| internal("unknown operation"))?;
+        let mut arguments = arguments;
+        for argument in arguments
+            .iter_mut()
+            .skip(usize::from(!entry.observes_first))
+        {
+            self.observe_argument(argument)?;
+        }
+        self.call(operation, &arguments)
+    }
+
+    fn observe_argument(&self, argument: &mut Value) -> Result<(), Error> {
+        match argument {
+            Value::Expr(e) => *e = self.force_tree(*e)?,
+            Value::List(items) => {
+                for item in items {
+                    self.observe_argument(item)?;
+                }
+            }
+            _ => {}
+        }
+        Ok(())
+    }
+
     /// Calls an operation through the dispatch table. This is how areas call
     /// each other without compiling against each other.
     ///

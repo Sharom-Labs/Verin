@@ -11,7 +11,8 @@ use verin_kernel::{
 };
 
 pub(super) fn register(builder: &mut RegistryBuilder) -> Result<(), RegistrationError> {
-    builder.operation("always", |ctx, args| query(ctx, args, Query::Always))?;
+    builder
+        .operation_with_structural_query("always", |ctx, args| query(ctx, args, Query::Always))?;
     builder.operation("sometimes", |ctx, args| query(ctx, args, Query::Sometimes))?;
     builder.operation("allows", |ctx, args| query(ctx, args, Query::Allows))
 }

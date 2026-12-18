@@ -8,7 +8,6 @@ x = Symbol("x")
 """
 
 from dataclasses import dataclass
-from typing import Generic as _Generic, TypeVar as _TypeVar
 
 from verin import _verin
 from verin._characters import Character
@@ -23,8 +22,6 @@ from verin._verin import (
     FunctionCall,
     InfiniteValue,
     Integer,
-    LazyExpression as _LazyExpression,
-    _LazyMatrix,
     Matrix,
     PolynomialRing,
     Indeterminate,
@@ -62,23 +59,15 @@ class Field(Ring):
 Ring.register(PolynomialRing)
 
 
-_T = _TypeVar("_T", bound=Expression)
-
-
-class LazyExpression(Expression, _ABC, _Generic[_T]):
-    """An expression computed on observation, or explicitly by evaluate()."""
-
-
-LazyExpression.register(_LazyExpression)
-LazyExpression.register(_LazyMatrix)
-
 from verin._operations import (
     APPROXIMATION_METHODS, CONDITION_METHODS, EXPRESSION_METHODS, FLOAT_METHODS,
     OPERATOR_METHODS, OFFSETSCALE_METHODS, NOLIMIT_METHODS, RULE_METHODS,
 )
 from verin import errors as _errors
 from verin.errors import *  # noqa: F403
+from verin._operations._services import WorkspaceMethods
 from verin._predicates import Unknown
+from verin._lazy import LazyExpression
 from verin import _interrupts
 from verin._reports import Evidence, Report, Step
 
@@ -102,6 +91,7 @@ def _mix_in(target: type, mixins: tuple[type, ...]) -> None:
             setattr(target, name, value)
 
 
+_mix_in(Workspace, (WorkspaceMethods,))
 _mix_in(Expression, EXPRESSION_METHODS)
 _mix_in(Condition, CONDITION_METHODS)
 _mix_in(Float, FLOAT_METHODS)

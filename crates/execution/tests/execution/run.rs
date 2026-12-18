@@ -147,3 +147,45 @@ fn a_child_stops_on_its_own_or_with_its_parent() {
     cancel.cancel();
     assert_eq!(other.check().unwrap_err().kind, InterruptKind::Cancelled);
 }
+
+#[test]
+fn an_operation_memory_budget_preserves_the_parent_run_and_cancellation() {
+    let (parent, _, cancel) = fake_run(Limits::default(), 1);
+    let scoped = parent.within_budget(None, Some(1));
+    parent.engine_memory().allocate(2);
+    assert_eq!(parent.check(), Ok(()));
+    assert_eq!(
+        scoped.check().unwrap_err().kind,
+        InterruptKind::EngineMemoryLimit {
+            limit: 1,
+            measured: 2
+        }
+    );
+    cancel.cancel();
+    assert_eq!(scoped.check().unwrap_err().kind, InterruptKind::Cancelled);
+}
+
+#[test]
+fn an_operation_budget_cannot_extend_an_inherited_deadline() {
+    let (parent, clock, _) = fake_run(
+        Limits {
+            time_limit: Some(seconds(5)),
+            ..Limits::default()
+        },
+        1,
+    );
+    clock.advance(seconds(3));
+    let scoped = parent.within_budget(Some(seconds(4)), None);
+    let shorter = parent.within_budget(Some(seconds(1)), None);
+    clock.advance(seconds(1));
+    assert_eq!(scoped.check(), Ok(()));
+    assert!(matches!(
+        shorter.check().unwrap_err().kind,
+        InterruptKind::TimeLimit { .. }
+    ));
+    clock.advance(seconds(1));
+    assert!(matches!(
+        scoped.check().unwrap_err().kind,
+        InterruptKind::TimeLimit { .. }
+    ));
+}

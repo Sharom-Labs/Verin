@@ -38,7 +38,7 @@ pub fn registry() -> Arc<Registry> {
             }
             Arc::new(
                 builder
-                    .finish(&[verin_parsing::OPERATIONS, &["to_text"]].concat())
+                    .finish(&[verin_parsing::OPERATIONS, verin_printing::OPERATIONS].concat())
                     .unwrap(),
             )
         })

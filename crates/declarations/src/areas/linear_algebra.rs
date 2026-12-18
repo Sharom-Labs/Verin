@@ -225,7 +225,7 @@ pub const OPERATIONS: &[Operation] = &[
         area: Area::LinearAlgebra,
         style: CallStyle::Method,
         parameters: &[MATRIX],
-        result: Type::Expression,
+        result: Type::Matrix,
         lazy: LazyForm::DeferredByDefault,
         cacheable: true,
         claim: Claim::Kind {
@@ -250,7 +250,7 @@ pub const OPERATIONS: &[Operation] = &[
                 "A matrix with as many rows as `matrix`, usually one column.",
             ),
         ],
-        result: Type::Expression,
+        result: Type::Matrix,
         lazy: LazyForm::Yes,
         cacheable: true,
         claim: Claim::Kind {
@@ -268,7 +268,7 @@ pub const OPERATIONS: &[Operation] = &[
         area: Area::LinearAlgebra,
         style: CallStyle::Method,
         parameters: &[MATRIX],
-        result: Type::Expression,
+        result: Type::Matrix,
         lazy: LazyForm::Yes,
         cacheable: true,
         claim: Claim::Kind {
@@ -368,7 +368,7 @@ pub const OPERATIONS: &[Operation] = &[
                 "The exponent; negative for powers of the inverse.",
             ),
         ],
-        result: Type::Expression,
+        result: Type::Matrix,
         lazy: LazyForm::DeferredByDefault,
         cacheable: true,
         claim: Claim::Kind {
@@ -386,7 +386,7 @@ pub const OPERATIONS: &[Operation] = &[
         area: Area::LinearAlgebra,
         style: CallStyle::Method,
         parameters: &[MATRIX],
-        result: Type::Expression,
+        result: Type::Matrix,
         lazy: LazyForm::Yes,
         cacheable: true,
         claim: Claim::Kind {
@@ -462,7 +462,7 @@ pub const OPERATIONS: &[Operation] = &[
         area: Area::LinearAlgebra,
         style: CallStyle::Method,
         parameters: &[MATRIX],
-        result: Type::Expression,
+        result: Type::Matrix,
         lazy: LazyForm::DeferredByDefault,
         cacheable: true,
         claim: Claim::Kind {
@@ -480,7 +480,7 @@ pub const OPERATIONS: &[Operation] = &[
         area: Area::LinearAlgebra,
         style: CallStyle::Method,
         parameters: &[MATRIX],
-        result: Type::Expression,
+        result: Type::Matrix,
         lazy: LazyForm::DeferredByDefault,
         cacheable: true,
         claim: Claim::Kind {

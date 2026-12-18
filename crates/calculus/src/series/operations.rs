@@ -210,7 +210,7 @@ pub(crate) fn big_o_operation(ctx: &Ctx<'_>, arguments: &[Value]) -> Result<Valu
 /// `up_to(series)`: the inclusive cutoff, the remainder's exponent less
 /// one step.
 pub(crate) fn up_to_operation(ctx: &Ctx<'_>, arguments: &[Value]) -> Result<Value, Error> {
-    let series = one_series(arguments, "up_to")?;
+    let series = ctx.force_bounded(one_series(arguments, "up_to")?)?;
     if matches!(ctx.view(series)?, NodeView::Pending(_))
         && let Some(order) = infinite::order(ctx, series)?
     {
@@ -228,7 +228,7 @@ pub(crate) fn up_to_operation(ctx: &Ctx<'_>, arguments: &[Value]) -> Result<Valu
 
 /// `general_term(series)`: the formula in its natural summation index.
 pub(crate) fn general_term_operation(ctx: &Ctx<'_>, arguments: &[Value]) -> Result<Value, Error> {
-    let series = one_series(arguments, "general_term")?;
+    let series = ctx.force_bounded(one_series(arguments, "general_term")?)?;
     if let Some(term) = infinite::general_term(ctx, series)? {
         return Ok(term.map_or(Value::Nothing, Value::Expr));
     }
@@ -249,12 +249,13 @@ pub(crate) fn coefficient_of_operation(ctx: &Ctx<'_>, arguments: &[Value]) -> Re
     if let Some(p) = verin_algebra::compact(ctx, *series)? {
         return verin_algebra::polynomial_coefficient(ctx, p, *power).map(Value::Expr);
     }
-    if matches!(ctx.view(*series)?, NodeView::Pending(_))
-        && let Some(coefficient) = infinite::coefficient(ctx, *series, *power)?
+    let series = ctx.force_bounded(*series)?;
+    if matches!(ctx.view(series)?, NodeView::Pending(_))
+        && let Some(coefficient) = infinite::coefficient(ctx, series, *power)?
     {
         return Ok(Value::Expr(coefficient));
     }
-    let value = ctx.force(*series)?;
+    let value = ctx.force(series)?;
     let body = match ctx.view(value)? {
         NodeView::Guarded { value, .. } => value,
         _ => value,
@@ -263,7 +264,7 @@ pub(crate) fn coefficient_of_operation(ctx: &Ctx<'_>, arguments: &[Value]) -> Re
     {
         return verin_algebra::polynomial_coefficient(ctx, value, *power).map(Value::Expr);
     }
-    let (stored, guards) = stored(ctx, *series)?;
+    let (stored, guards) = stored(ctx, series)?;
     let (numerator, denominator) = requested_power(ctx, stored.place, *power)?;
     coefficient(ctx, &stored, &guards, numerator, denominator).map(Value::Expr)
 }

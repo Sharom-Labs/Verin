@@ -6,6 +6,7 @@ from __future__ import annotations
 from typing import Literal, TYPE_CHECKING
 
 from verin import _verin
+from verin._predicates import _WithLazy
 
 if TYPE_CHECKING:
     from verin import Expression, LazyExpression
@@ -16,22 +17,52 @@ class AlgebraMethods:
 
     __slots__ = ()
 
+    @_WithLazy
     def expand(self) -> LazyExpression[Expression]:
-        """Deferred. Returns this expression with products and nonnegative integer powers of sums multiplied out."""
+        """[deferred] Deferred: computed when observed.
+        Returns this expression with products and nonnegative integer powers of sums multiplied out."""
         return _verin._defer("expand", self)
 
+    @expand._deferred
+    def expand(self) -> LazyExpression[Expression]:
+        """[deferred] Deferred: computed when observed.
+        Returns this expression with products and nonnegative integer powers of sums multiplied out."""
+        return _verin._defer("expand", self)
+
+    @_WithLazy
     def factor(self) -> Expression:
         """Returns this expression as a product of powers of polynomials over the rationals."""
         return _verin.call("factor", self)
 
+    @factor._deferred
+    def factor(self) -> LazyExpression[Expression]:
+        """[deferred] Deferred: computed when observed.
+        Returns this expression as a product of powers of polynomials over the rationals."""
+        return _verin._defer("factor", self)
+
+    @_WithLazy
     def cancel(self) -> Expression:
         """Returns this rational function in lowest terms, keeping a guard for every zero of a cancelled factor."""
         return _verin.call("cancel", self)
 
+    @cancel._deferred
+    def cancel(self) -> LazyExpression[Expression]:
+        """[deferred] Deferred: computed when observed.
+        Returns this rational function in lowest terms, keeping a guard for every zero of a cancelled factor."""
+        return _verin._defer("cancel", self)
+
+    @_WithLazy
     def together(self) -> Expression:
         """Returns this expression as one fraction over the least common denominator of its terms."""
         return _verin.call("together", self)
 
+    @together._deferred
+    def together(self) -> LazyExpression[Expression]:
+        """[deferred] Deferred: computed when observed.
+        Returns this expression as one fraction over the least common denominator of its terms."""
+        return _verin._defer("together", self)
+
+    @_WithLazy
     def discriminant(self, variable: Expression) -> Expression:
         """Returns the discriminant of a polynomial in `variable`, which vanishes exactly when it has a repeated factor.
 
@@ -39,6 +70,16 @@ class AlgebraMethods:
             variable: The main variable; other symbols are coefficients.
         """
         return _verin.call("discriminant", self, variable)
+
+    @discriminant._deferred
+    def discriminant(self, variable: Expression) -> LazyExpression[Expression]:
+        """[deferred] Deferred: computed when observed.
+        Returns the discriminant of a polynomial in `variable`, which vanishes exactly when it has a repeated factor.
+
+        Args:
+            variable: The main variable; other symbols are coefficients.
+        """
+        return _verin._defer("discriminant", self, variable)
 
     def degree(self, variables: list[Expression] | Expression) -> int:
         """Returns the total degree of a polynomial in `variables`.
@@ -50,6 +91,7 @@ class AlgebraMethods:
             variables = [variables]
         return _verin.call("degree", self, variables)
 
+    @_WithLazy
     def reduce(self, polynomials: list[Expression], variables: list[Expression], *, order: Literal["lexicographic", "graded_lexicographic", "graded_reverse_lexicographic"] = "lexicographic", modulus: int | None = None) -> Expression:
         """Returns the remainder of this polynomial on division by a list of polynomials, every term reduced.
 
@@ -60,6 +102,19 @@ class AlgebraMethods:
             modulus: Compute over the integers modulo this prime instead of the rationals.
         """
         return _verin.call("reduce", self, polynomials, variables, order, modulus)
+
+    @reduce._deferred
+    def reduce(self, polynomials: list[Expression], variables: list[Expression], *, order: Literal["lexicographic", "graded_lexicographic", "graded_reverse_lexicographic"] = "lexicographic", modulus: int | None = None) -> LazyExpression[Expression]:
+        """[deferred] Deferred: computed when observed.
+        Returns the remainder of this polynomial on division by a list of polynomials, every term reduced.
+
+        Args:
+            polynomials: The divisors, nonzero polynomials, used in this order.
+            variables: Every symbol of the polynomials, the first the largest in lexicographic order.
+            order: The monomial order.
+            modulus: Compute over the integers modulo this prime instead of the rationals.
+        """
+        return _verin._defer("reduce", self, polynomials, variables, order, modulus)
 
     def is_in_ideal(self, polynomials: list[Expression], variables: list[Expression], *, modulus: int | None = None) -> bool:
         """Returns whether this polynomial lies in the ideal generated by polynomials.
@@ -138,6 +193,7 @@ def finite_field(q: int) -> Expression:
     return _verin.call("finite_field", q)
 
 
+@_WithLazy
 def gcd(expression: Expression, other: Expression) -> Expression:
     """Returns the greatest common divisor of two polynomials over the rationals, or over the Gaussian rationals when either contains `I`.
 
@@ -147,7 +203,19 @@ def gcd(expression: Expression, other: Expression) -> Expression:
     """
     return _verin.call("gcd", expression, other)
 
+@gcd._deferred
+def gcd(expression: Expression, other: Expression) -> LazyExpression[Expression]:
+    """[deferred] Deferred: computed when observed.
+    Returns the greatest common divisor of two polynomials over the rationals, or over the Gaussian rationals when either contains `I`.
 
+    Args:
+        expression: A polynomial.
+        other: Another polynomial.
+    """
+    return _verin._defer("gcd", expression, other)
+
+
+@_WithLazy
 def pseudo_remainder(expression: Expression, other: Expression, variable: Expression) -> Expression:
     """Returns the pseudo-remainder of two polynomials in `variable`, the other symbols being coefficients.
 
@@ -157,6 +225,18 @@ def pseudo_remainder(expression: Expression, other: Expression, variable: Expres
         variable: The main variable; other symbols are coefficients.
     """
     return _verin.call("pseudo_remainder", expression, other, variable)
+
+@pseudo_remainder._deferred
+def pseudo_remainder(expression: Expression, other: Expression, variable: Expression) -> LazyExpression[Expression]:
+    """[deferred] Deferred: computed when observed.
+    Returns the pseudo-remainder of two polynomials in `variable`, the other symbols being coefficients.
+
+    Args:
+        expression: The dividend, a polynomial.
+        other: The divisor, a nonzero polynomial.
+        variable: The main variable; other symbols are coefficients.
+    """
+    return _verin._defer("pseudo_remainder", expression, other, variable)
 
 
 def subresultants(expression: Expression, other: Expression, variable: Expression) -> list[Expression]:
@@ -170,6 +250,7 @@ def subresultants(expression: Expression, other: Expression, variable: Expressio
     return _verin.call("subresultants", expression, other, variable)
 
 
+@_WithLazy
 def resultant(expression: Expression, other: Expression, variable: Expression) -> Expression:
     """Returns the resultant of two polynomials in `variable`, a polynomial in the other symbols that vanishes exactly when they have a common factor.
 
@@ -179,6 +260,18 @@ def resultant(expression: Expression, other: Expression, variable: Expression) -
         variable: The main variable; other symbols are coefficients.
     """
     return _verin.call("resultant", expression, other, variable)
+
+@resultant._deferred
+def resultant(expression: Expression, other: Expression, variable: Expression) -> LazyExpression[Expression]:
+    """[deferred] Deferred: computed when observed.
+    Returns the resultant of two polynomials in `variable`, a polynomial in the other symbols that vanishes exactly when they have a common factor.
+
+    Args:
+        expression: A polynomial.
+        other: Another polynomial.
+        variable: The main variable; other symbols are coefficients.
+    """
+    return _verin._defer("resultant", expression, other, variable)
 
 
 def groebner_basis(polynomials: list[Expression], variables: list[Expression], *, order: Literal["lexicographic", "graded_lexicographic", "graded_reverse_lexicographic"] = "lexicographic", modulus: int | None = None) -> list[Expression]:

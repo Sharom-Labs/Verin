@@ -11,10 +11,11 @@ use pyo3::basic::CompareOp;
 use pyo3::prelude::*;
 use verin::{
     BuiltinFunction, Ctx, Error, ErrorKind, Expr, Integer, NodeKind, PrintingOperations,
-    ToTextForm, ToTextOptions, Workspace,
+    ToTextForm, ToTextOptions,
 };
 
 use crate::conversion;
+use crate::workspaces::Workspace;
 use crate::{engine, errors};
 
 /// Every mathematical object. Values are immutable and interned, so `==`
@@ -27,8 +28,6 @@ pub(crate) struct Expression {
     /// then), so making an object costs no extra lookup and `hash` no
     /// engine call.
     hash: AtomicU64,
-    pub(crate) pending: bool,
-    observed: std::sync::OnceLock<Expr>,
 }
 
 impl Expression {
@@ -37,8 +36,6 @@ impl Expression {
             handle,
             workspace,
             hash: AtomicU64::new(0),
-            pending: false,
-            observed: Default::default(),
         }
     }
 }
@@ -96,7 +93,8 @@ impl Expression {
         };
         let own = self.handle;
         engine::run_constructed_attached(py, &self.workspace, move |ctx| {
-            let other = other.resolve(ctx)?;
+            let own = ctx.force_tree(own)?;
+            let other = ctx.force_tree(other.resolve(ctx)?)?;
             let (a, b) = if reflected {
                 (other, own)
             } else {
@@ -118,32 +116,30 @@ impl Expression {
         };
         let own = self.handle;
         engine::run_constructed_attached(py, &self.workspace, move |ctx| {
-            let other = other.resolve(ctx)?;
-            build(ctx, relation, own, other)
+            build(ctx, relation, own, other.resolve(ctx)?)
         })
     }
 
-    pub(crate) fn observe(&self, py: Python<'_>) -> PyResult<Expr> {
-        if !self.pending {
-            return Ok(self.handle);
-        }
-        if let Some(e) = self.observed.get() {
-            return Ok(*e);
-        }
-        let e = self.handle;
-        let result = engine::run(py, &self.workspace, move |ctx| ctx.force(e))?;
-        let _ = self.observed.set(result);
-        Ok(result)
-    }
-    pub(crate) fn evaluate_pending(&self, py: Python<'_>) -> PyResult<Py<PyAny>> {
-        let e = self.observe(py)?;
-        engine::run_expression_attached(py, &self.workspace, move |_| Ok(e))
-    }
     fn text(&self, py: Python<'_>, form: Option<ToTextForm>) -> PyResult<String> {
-        let e = self.observe(py)?;
+        let e = self.observed(py)?;
         engine::run(py, &self.workspace, move |ctx| {
             ctx.to_text(e, ToTextOptions { form })
         })
+    }
+}
+
+impl Expression {
+    fn observed(&self, py: Python<'_>) -> PyResult<Expr> {
+        let e = self.handle;
+        let pending = self
+            .workspace
+            .read()
+            .has_pending(e)
+            .map_err(|error| errors::to_python(py, error))?;
+        if !pending {
+            return Ok(e);
+        }
+        engine::run(py, &self.workspace, move |ctx| ctx.force_tree(e))
     }
 }
 
@@ -250,8 +246,14 @@ impl Expression {
         })
     }
 
-    fn __pos__(slf: Py<Self>) -> Py<Self> {
-        slf
+    fn __pos__(slf: Py<Self>, py: Python<'_>) -> PyResult<Py<Self>> {
+        let expression = slf.get();
+        expression
+            .workspace
+            .read()
+            .has_pending(expression.handle)
+            .map_err(|error| errors::to_python(py, error))?;
+        Ok(slf)
     }
 
     /// `==` and `!=` are structural: handles are interned, so equal
@@ -268,7 +270,7 @@ impl Expression {
                 let Ok(other) = other.cast::<Expression>() else {
                     return Ok(py.NotImplemented());
                 };
-                let equal = self.observe(py)? == other.get().observe(py)?;
+                let equal = self.observed(py)? == other.get().observed(py)?;
                 return (equal == matches!(op, CompareOp::Eq)).into_py_any(py);
             }
             CompareOp::Lt => BuiltinFunction::Less,
@@ -280,24 +282,27 @@ impl Expression {
     }
 
     /// From the content hash: the same on every run for the same build.
-    #[getter]
-    fn is_deferred(&self) -> bool {
-        self.pending && self.observed.get().is_none()
-    }
     fn __hash__(&self, py: Python<'_>) -> PyResult<u64> {
+        let e = self.observed(py)?;
         let stored = self.hash.load(Ordering::Relaxed);
         if stored != 0 {
             return Ok(stored);
         }
-        // A handle that is not valid in its workspace (never expected)
-        // hashes by its bits, consistent with `==`. Zero means "not yet".
-        let hash = match self.workspace.content_hash(self.observe(py)?) {
-            Ok(hash) => (hash as u64) ^ ((hash >> 64) as u64),
-            Err(_) => self.handle.to_bits(),
-        }
-        .max(1);
+        let hash = self
+            .workspace
+            .read()
+            .content_hash(e)
+            .map_err(|error| errors::to_python(py, error))?;
+        let hash = ((hash as u64) ^ ((hash >> 64) as u64)).max(1);
         self.hash.store(hash, Ordering::Relaxed);
         Ok(hash)
+    }
+
+    /// Whether the computation is still pending, without computing it.
+    #[getter]
+    fn is_deferred(&self, py: Python<'_>) -> PyResult<bool> {
+        let e = self.handle;
+        engine::run_attached(py, &self.workspace, move |ctx| ctx.is_deferred(e))
     }
 
     /// The readable one-line form.

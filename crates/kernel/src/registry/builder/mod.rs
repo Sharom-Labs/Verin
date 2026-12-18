@@ -50,6 +50,8 @@ struct OperationRecord {
     implementation: Implementation,
     cacheable: bool,
     cache_when: Option<super::CacheWhen>,
+    pending_facts: Option<super::PendingFacts>,
+    observes_first: bool,
 }
 
 struct CheckerMention {
@@ -96,7 +98,7 @@ impl RegistryBuilder {
         name: &str,
         implementation: Implementation,
     ) -> Result<(), RegistrationError> {
-        self.register_operation(name, implementation, None)
+        self.register_operation(name, implementation, None, None, true)
     }
 
     /// As [`Self::operation`], but bypass any declared result cache for
@@ -107,7 +109,27 @@ impl RegistryBuilder {
         implementation: Implementation,
         cache_when: super::CacheWhen,
     ) -> Result<(), RegistrationError> {
-        self.register_operation(name, implementation, Some(cache_when))
+        self.register_operation(name, implementation, Some(cache_when), None, true)
+    }
+
+    /// Registers an operation that can check and describe its pending result.
+    pub fn operation_with_pending_facts(
+        &mut self,
+        name: &str,
+        implementation: Implementation,
+        facts: super::PendingFacts,
+    ) -> Result<(), RegistrationError> {
+        self.register_operation(name, implementation, None, Some(facts), true)
+    }
+
+    /// The implementation can answer queries on a pending first argument
+    /// without fully evaluating it (shape and terms of an infinite series).
+    pub fn operation_with_structural_query(
+        &mut self,
+        name: &str,
+        implementation: Implementation,
+    ) -> Result<(), RegistrationError> {
+        self.register_operation(name, implementation, None, None, false)
     }
 
     fn register_operation(
@@ -115,6 +137,8 @@ impl RegistryBuilder {
         name: &str,
         implementation: Implementation,
         cache_when: Option<super::CacheWhen>,
+        pending_facts: Option<super::PendingFacts>,
+        observes_first: bool,
     ) -> Result<(), RegistrationError> {
         let (_, added) = self.operation_names.insert(name);
         if !added {
@@ -127,6 +151,8 @@ impl RegistryBuilder {
             implementation,
             cacheable: false,
             cache_when,
+            pending_facts,
+            observes_first,
         });
         Ok(())
     }

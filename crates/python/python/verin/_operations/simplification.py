@@ -8,10 +8,11 @@ from typing import Callable, Literal, TYPE_CHECKING
 from datetime import timedelta
 
 from verin import _verin
+from verin._predicates import _WithLazy
 from verin._reports import Report, with_report
 
 if TYPE_CHECKING:
-    from verin import Expression, Function
+    from verin import Expression, Function, LazyExpression
 
 
 class SimplificationMethods:
@@ -19,6 +20,7 @@ class SimplificationMethods:
 
     __slots__ = ()
 
+    @_WithLazy
     def simplify(self, *, method: list[str] | None = None, method_exclude: list[str] | None = None, strategy: Literal["passes", "search"] = "passes", budget: int | timedelta | dict[str, int | timedelta] | None = None, cost: dict[Function, int] | Callable[[Expression], int] | None = None) -> Expression:
         """Returns a simpler expression equal to this one.
 
@@ -30,6 +32,20 @@ class SimplificationMethods:
             cost: Nonnegative per-function weights merged with the operation count, or a callable giving a nonnegative integer cost for the whole expression.
         """
         return _verin.call("simplify", self, method, method_exclude, strategy, budget, cost)
+
+    @simplify._deferred
+    def simplify(self, *, method: list[str] | None = None, method_exclude: list[str] | None = None, strategy: Literal["passes", "search"] = "passes", budget: int | timedelta | dict[str, int | timedelta] | None = None, cost: dict[Function, int] | Callable[[Expression], int] | None = None) -> LazyExpression[Expression]:
+        """[deferred] Deferred: computed when observed.
+        Returns a simpler expression equal to this one.
+
+        Args:
+            method: The methods to use: family names (`"rational"`, `"terms"`, `"powers"`, `"logs"`, `"trig"`) select every method of the family, dotted names (`"trig.matching"`) one. Absent, or `"auto"`, selects every built-in method. Order and overlap do not matter.
+            method_exclude: Methods to remove from the selection, named as in `method`; the exclusion wins.
+            strategy: `"passes"` repeats cheap passes until nothing shrinks (idempotent); `"search"` then also tries rewrites that first make the expression larger, keeping the best few forms, within the budget.
+            budget: Work units, a timedelta, or a dict with work and time limits (in C, pass time in seconds). Absent, the work budget grows with the input. When either limit is reached, returns the best form found so far.
+            cost: Nonnegative per-function weights merged with the operation count, or a callable giving a nonnegative integer cost for the whole expression.
+        """
+        return _verin._defer("simplify", self, method, method_exclude, strategy, budget, cost)
 
     def simplify_report(self, *, method: list[str] | None = None, method_exclude: list[str] | None = None, strategy: Literal["passes", "search"] = "passes", budget: int | timedelta | dict[str, int | timedelta] | None = None, cost: dict[Function, int] | Callable[[Expression], int] | None = None, minimum_evidence: Literal["proved", "checked", "inconclusive", "unsupported"] | None = None) -> Report:
         """Simplify and report the steps, the budget outcome, and optionally independent evidence.

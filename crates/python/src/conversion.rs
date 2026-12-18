@@ -6,11 +6,12 @@ use pyo3::IntoPyObjectExt;
 use pyo3::exceptions::{PyNotImplementedError, PyTypeError};
 use pyo3::prelude::*;
 use pyo3::types::{PyBool, PyDelta, PyDeltaAccess, PyDict, PyInt, PyList, PyString, PyTuple};
-use verin::{Ctx, Error, Expr, Integer, Truth, Value, Workspace};
+use verin::{Ctx, Error, Expr, Integer, Truth, Value};
 
 use crate::classes::Described;
 use crate::expression::Expression;
 use crate::workspaces;
+use crate::workspaces::Workspace;
 
 /// An expression from Python: its handle, and its workspace when that is
 /// not the workspace of the call (it is then copied in, if it can be).
@@ -31,7 +32,10 @@ impl Handle {
 
     pub(crate) fn resolve(self, ctx: &Ctx<'_>) -> Result<Expr, Error> {
         match self.foreign {
-            None => Ok(self.handle),
+            None => {
+                ctx.check_handle(self.handle)?;
+                Ok(self.handle)
+            }
             Some(source) => workspaces::import(ctx, &source, self.handle),
         }
     }

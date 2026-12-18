@@ -14,10 +14,10 @@ pub(crate) const CACHEABLE_OPERATIONS: &[&str] = &[];
 
 /// The declared parameter types of this area's operations, for bindings.
 pub(crate) const OPERATION_SIGNATURES: &[crate::OperationSignature] = &[
-    crate::OperationSignature { name: "exact", parameters: &[crate::ParameterType::Text] },
-    crate::OperationSignature { name: "float", parameters: &[crate::ParameterType::Expression, crate::ParameterType::Optional(&crate::ParameterType::Integer), crate::ParameterType::Optional(&crate::ParameterType::Integer)] },
-    crate::OperationSignature { name: "numeric", parameters: &[crate::ParameterType::Expression, crate::ParameterType::Optional(&crate::ParameterType::Integer), crate::ParameterType::Optional(&crate::ParameterType::Integer)] },
-    crate::OperationSignature { name: "enclosure", parameters: &[crate::ParameterType::Expression] },
+    crate::OperationSignature { name: "exact", parameters: &[crate::ParameterType::Text], pending_class: crate::PendingClass::Expression },
+    crate::OperationSignature { name: "float", parameters: &[crate::ParameterType::Expression, crate::ParameterType::Optional(&crate::ParameterType::Integer), crate::ParameterType::Optional(&crate::ParameterType::Integer)], pending_class: crate::PendingClass::Expression },
+    crate::OperationSignature { name: "numeric", parameters: &[crate::ParameterType::Expression, crate::ParameterType::Optional(&crate::ParameterType::Integer), crate::ParameterType::Optional(&crate::ParameterType::Integer)], pending_class: crate::PendingClass::Expression },
+    crate::OperationSignature { name: "enclosure", parameters: &[crate::ParameterType::Expression], pending_class: crate::PendingClass::Expression },
 ];
 
 static EXACT: OperationCache = OperationCache::new("exact");

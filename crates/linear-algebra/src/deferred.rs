@@ -7,7 +7,7 @@ use crate::{
 };
 use verin_kernel::{
     BuiltinFunction as F, Ctx, Error, ErrorKind, Expr, FactBits, FactSlotDescriptor, FactValue,
-    Facts, FunctionDescriptor, FunctionId, NodeView, PendingSpec, PropertyValue, RegistrationError,
+    Facts, FunctionDescriptor, FunctionId, NodeView, PropertyValue, RegistrationError,
     RegistryBuilder, Shape, Value,
 };
 
@@ -29,25 +29,6 @@ pub(super) fn register(
             name: name.into(),
             hook: |_, _| Ok(None),
         })?;
-    }
-    for name in [
-        "inverse",
-        "determinant",
-        "matrix_power",
-        "exp",
-        "cofactor_matrix",
-        "adjugate",
-    ] {
-        let key = b.property_key(name);
-        let hook = match name {
-            "inverse" => PropertyValue::Native(|c, a| pending(c, "inverse", a)),
-            "determinant" => PropertyValue::Native(|c, a| pending(c, "determinant", a)),
-            "matrix_power" => PropertyValue::Native(|c, a| pending(c, "matrix_power", a)),
-            "exp" => PropertyValue::Native(|c, a| pending(c, "exp", a)),
-            "adjugate" => PropertyValue::Native(|c, a| pending(c, "adjugate", a)),
-            _ => PropertyValue::Native(|c, a| pending(c, "cofactor_matrix", a)),
-        };
-        b.function_property(matrix, key, hook)?;
     }
     for (name, arity) in [
         ("matrix_add", 2),
@@ -169,100 +150,27 @@ fn get(ctx: &Ctx<'_>, e: Expr, slot: &str) -> Result<Option<Expr>, Error> {
         .find(|(k, _)| Some(*k) == id)
         .map(|(_, v)| Expr::from_bits(v.0)))
 }
-// The constructor already checked row lengths. Borrow the rows directly:
-// allocating a Dense here duplicates the work done when forcing the inverse.
-fn small_singular(ctx: &Ctx<'_>, a: Expr) -> Result<bool, Error> {
-    let NodeView::Call {
-        arguments: rows, ..
-    } = ctx.view(a)?
-    else {
-        return Ok(false);
-    };
-    match rows {
-        [r] => match matrix::row_entries(ctx, *r)? {
-            Some([x]) => is_zero(ctx, *x),
-            _ => Ok(false),
-        },
-        [r, s] => {
-            let (Some([a, b]), Some([c, d])) =
-                (matrix::row_entries(ctx, *r)?, matrix::row_entries(ctx, *s)?)
-            else {
-                return Ok(false);
-            };
-            // Each product of two signed 64-bit entries fits in i128.
-            let small = |e| match ctx.view(e) {
-                Ok(NodeView::Integer(n)) => n.to_i64().map(i128::from),
-                _ => None,
-            };
-            if let (Some(a), Some(b), Some(c), Some(d)) =
-                (small(*a), small(*b), small(*c), small(*d))
-            {
-                return Ok(a * d == b * c);
-            }
-            Ok(ctx.multiply(*a, *d)? == ctx.multiply(*b, *c)?)
-        }
-        _ => Ok(false),
-    }
-}
-fn pending(ctx: &Ctx<'_>, op: &str, args: &[Value]) -> Result<Value, Error> {
-    let e = expression(op, args, 0)?;
-    if op == "exp" && shape(ctx, e)?.is_none() {
-        return exp(ctx, args);
-    }
-    let s = square(ctx, e)?;
-    let mut facts = Facts::default();
+pub(crate) fn annotate(
+    ctx: &Ctx<'_>,
+    op: &str,
+    e: Expr,
+    args: &[Value],
+    facts: &mut Facts,
+) -> Result<(), Error> {
     facts.domain.standard = entries(ctx, op, &[e]);
-    if op != "determinant" {
-        facts.domain.shape = Some(s)
-    } else {
-        facts.bits = FactBits(FactBits::SCALAR);
-        put(ctx, &mut facts, DET, e)
-    }
     match op {
-        "inverse" => {
-            // Reject small, provably singular inputs at creation without elimination.
-            let (a, _) = split_guards(ctx, e)?;
-            let dense = explicit(ctx, a)?;
-            // Matrix facts intersect every entry's standard domains. A
-            // finite common domain rules out an extended-valued entry;
-            // retain the conservative walk for unknowns and infinities.
-            if dense
-                && (!facts
-                    .domain
-                    .standard
-                    .contains(verin_kernel::StandardDomain::FINITE)
-                    || ctx.facts(a)?.bits.contains(FactBits::HAS_INFINITY))
-                && ctx.may_be_infinite(a)?
-            {
-                return Err(Error::new(
-                    ErrorKind::NotPolynomial,
-                    "inverse requires finite entries; use a finite entry domain",
-                ));
-            }
-            if dense && small_singular(ctx, a)? {
-                return Err(singular());
-            }
-            put(ctx, &mut facts, INVERSE, e)
-        }
+        "inverse" => put(ctx, facts, INVERSE, e),
+        "determinant" => put(ctx, facts, DET, e),
+        "exp" => put(ctx, facts, EXP, e),
         "matrix_power" => {
-            let Some(Value::Integer(n)) = args.get(1) else {
-                return Err(invalid("exponent", "use an integer exponent"));
-            };
-            put(ctx, &mut facts, POWER, e);
-            put(ctx, &mut facts, INDEX, ctx.integer(n.clone())?)
+            put(ctx, facts, POWER, e);
+            if let Some(Value::Integer(n)) = args.get(1) {
+                put(ctx, facts, INDEX, ctx.integer(n.clone())?)
+            }
         }
-        "exp" => put(ctx, &mut facts, EXP, e),
         _ => {}
     }
-    let operation = ctx
-        .operation(op)
-        .ok_or_else(|| invalid("matrix", "operation is not registered"))?;
-    Ok(Value::Expr(ctx.pending(PendingSpec {
-        operation,
-        arguments: args.to_vec(),
-        settings: ctx.settings().clone(),
-        facts,
-    })?))
+    Ok(())
 }
 fn explicit(ctx: &Ctx<'_>, e: Expr) -> Result<bool, Error> {
     Ok(
@@ -335,6 +243,9 @@ pub(super) fn shortcut(ctx: &Ctx<'_>, op: &str, args: &[Value]) -> Result<Option
         && let Some(index) = get(ctx, a, INDEX)?
         && let NodeView::Integer(n) = ctx.view(index)?
         && let Some(mut n) = n.to_i64().filter(|n| *n >= 0)
+        // A power of two already forms the entire result in the final
+        // squaring. Memoize it instead of multiplying by a basis vector.
+        && !(n as u64).is_power_of_two()
         && explicit(ctx, base)?
     {
         let dense = read_dense(ctx, op, base)?;

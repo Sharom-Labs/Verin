@@ -101,7 +101,8 @@ def test_pending_matrix_observations_and_shortcuts():
     assert hash(inverse) == hash(Matrix([[1, -2], [0, 1]]))
     assert not inverse.is_deferred
     assert eval(repr(inverse)) == inverse
-    assert (m**7)[0, 1] == Integer(14)
+    power = m**7
+    assert power[0, 1] == Integer(14) and power.is_deferred
     n = Matrix([[0, 2], [0, 0]])
     assert exp(n)*v == m*v
     assert exp(n).determinant() == Integer(1)

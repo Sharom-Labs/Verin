@@ -12,7 +12,7 @@ pub(super) fn register(builder: &mut RegistryBuilder) -> Result<(), Registration
     builder.operation("free_symbols", free_symbols_operation)?;
     builder.operation("is_complete", is_complete_operation)?;
     builder.operation("operation_count", operation_count_operation)?;
-    builder.operation("substitute", substitute_operation)?;
+    builder.operation_with_structural_query("substitute", substitute_operation)?;
     builder.operation("substitute_exact", substitute_exact_operation)?;
     builder.operation("lift_repeated", lift_repeated_operation)
 }

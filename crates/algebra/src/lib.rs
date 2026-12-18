@@ -53,7 +53,20 @@ pub fn register(builder: &mut RegistryBuilder) -> Result<(), RegistrationError> 
         name: "expand.source".into(),
         hook: |_, _| Ok(None),
     })?;
-    builder.operation("expand", operations::expand::expand_operation)?;
+    builder.operation_with_pending_facts(
+        "expand",
+        operations::expand::expand_operation,
+        |ctx, _, args| {
+            let mut facts = verin_kernel::Facts::default();
+            if let [verin_kernel::Value::Expr(e)] = args
+                && let Some(id) = ctx.fact_slot("expand.source")
+            {
+                facts.domain = ctx.facts(*e)?.domain.clone();
+                facts.slots.push((id, verin_kernel::FactValue(e.to_bits())));
+            }
+            Ok(facts)
+        },
+    )?;
     builder.operation("factor", operations::factor::factor_operation)?;
     builder.operation("cancel", operations::cancel::cancel_operation)?;
     builder.operation("together", operations::together::together_operation)?;
@@ -63,7 +76,7 @@ pub fn register(builder: &mut RegistryBuilder) -> Result<(), RegistrationError> 
     builder.operation("subresultants", r::subresultants_operation)?;
     builder.operation("resultant", r::resultant_operation)?;
     builder.operation("discriminant", r::discriminant_operation)?;
-    builder.operation("degree", operations::degree::degree_operation)?;
+    builder.operation_with_structural_query("degree", operations::degree::degree_operation)?;
     use operations::groebner as g;
     builder.operation("groebner_basis", g::groebner_basis_operation)?;
     builder.operation("reduce", g::reduce_operation)?;

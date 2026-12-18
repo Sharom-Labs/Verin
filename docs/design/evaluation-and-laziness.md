@@ -72,8 +72,7 @@ operations" section.
 matrix inverse, determinant, exponential, powers and `expand`. Cofactor
 matrix and adjugate retain their declared deferral. Scalar `exp` is eager.
 Python marks the calls in docstrings and annotations and exposes
-`is_deferred` and `evaluate()`. The flag tracks observation of this wrapper,
-not other handles sharing the same kernel memo. Rust and C callers observe
+`is_deferred` and `evaluate()`. The flag reflects the shared kernel memo. Rust and C callers observe
 handles with `ctx.force` and `verin_evaluate` before comparing them; raw
 handle equality is not a mathematical equality test.
 
@@ -96,3 +95,31 @@ handle equality is not a mathematical equality test.
 The numerical definite integral and sum row needs those operations first;
 `integrate` currently takes an integrand and a variable for an antiderivative.
 The general step iterator and `describe` are separate work.
+## As built: Python parity
+
+Generated methods and functions expose `.lazy(...)` wherever the operation
+has a lazy form. `simplify()` remains eager (including its existing `.report`
+variant); `simplify.lazy()` does no simplification until observation.
+`LazyExpression[T].evaluate()` gives `T`; a pending matrix is also a `Matrix`
+at runtime. `is_deferred` distinguishes work still pending from a memoized
+result, even when both references point to the same computation.
+
+### Matrix deferred operations
+
+`inverse()`, `determinant()`, `matrix_power(n)` (also `A ** n`),
+`cofactor_matrix()`, and `adjugate()` defer by default. Shape and cheap checks
+are available without running those operations. For example:
+
+```python
+from verin import Matrix
+
+A = Matrix([[2, 1], [0, 3]])
+B = A ** 5
+assert B.is_deferred
+B.shape()      # does not form the power
+B[0, 1]        # observes the value
+```
+
+For structural queries, see [implemented shortcuts](#implemented-shortcuts).
+Pending calls capture result settings; the current run supplies the execution
+budget and cancellation, as for Rust and C.
