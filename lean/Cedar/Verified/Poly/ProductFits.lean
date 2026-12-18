@@ -119,7 +119,7 @@ private theorem limbFits (l s : View) (ns : normalized s.val) (one : s.len = 1#u
   omega
 
 private theorem orderedFits (l s : View) (run : Run) (ns : normalized s.val)
-    (pos : 0 < s.val.length) {v : Words}
+    (_pos : 0 < s.val.length) {v : Words}
     (h : (if s.len = 1#usize then do
         let x ← s.index_usize 0#usize
         let u ← multiply_limb l x
