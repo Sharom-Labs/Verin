@@ -2,6 +2,7 @@ module
 
 public import Cedar.Verified.Poly.Monomial
 public import Cedar.Verified.Poly.DivisionTrace
+public import Cedar.Verified.Poly.Schoolbook
 
 /-! Multiplying a sparse polynomial by one term. The monomial product is the
     proved `monomialMultiply`; the coefficient product is an arithmetic
@@ -267,5 +268,17 @@ theorem qScaleOfProduct (n : Nat) (o : Order) (a : QS) (m : M) (c : Q) (run : Ex
       exact scaledCanonical hz fr' ha.2.2.1
     · simp only [qValue, er']
       exact scaledSum fr'
+
+/-- Schoolbook multiplication over ℤ now needs only the add contract and
+partial correctness of the integer product. -/
+theorem zMultiplyOfAddProduct {n : Nat} {o : Order} (a b : ZS) (run : Exec)
+    (add : ∀ x y, zAddSpec n o x y) (prod : zProductPartial run) : zMultiplySpec n o a b run :=
+  zMultiplyOfAddScale a b run add fun m c => zScaleOfProduct n o b m c run prod
+
+/-- Schoolbook multiplication over ℚ now needs only the add contract and
+partial correctness of the rational product. -/
+theorem qMultiplyOfAddProduct {n : Nat} {o : Order} (a b : QS) (run : Exec)
+    (add : ∀ x y, qAddSpec n o x y run) (prod : qProductPartial run) : qMultiplySpec n o a b run :=
+  qMultiplyOfAddScale a b run add fun m c => qScaleOfProduct n o b m c run prod
 
 end Cedar.Verified.Poly.Multivariate
