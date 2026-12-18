@@ -53,6 +53,18 @@ def
   := do
   ok (alloc.vec.Vec.deref self.terms)
 
+/-- [cedar_polynomials::univariate::modular::{cedar_polynomials::univariate::modular::ModularPolynomial}::coefficients]:
+    Source: 'crates/polynomials/src/univariate/modular/mod.rs', lines 102:4-102:40
+    Name pattern: [cedar_polynomials::univariate::modular::{cedar_polynomials::univariate::modular::ModularPolynomial}::coefficients]
+    Visibility: public -/
+@[rust_fun
+  "cedar_polynomials::univariate::modular::{cedar_polynomials::univariate::modular::ModularPolynomial}::coefficients"]
+def cedar_polynomials.univariate.modular.ModularPolynomial.impl.coefficients
+  (self : cedar_polynomials.univariate.modular.ModularPolynomial) :
+  Result (Slice Std.U64)
+  := do
+  ok (alloc.vec.Vec.deref self.coefficients)
+
 /-- [cedar_checking::core::gaussian::Gaussian]
     Source: 'crates/checking/src/core/gaussian.rs', lines 13:0-16:1
     Visibility: public -/
@@ -5185,6 +5197,56 @@ def core.irreducible.centered_coefficient
     core.result.Result.Insts.CoreOpsTry_traitFromResidualResult.from_residual
       cedar_arithmetic.integer.Integer (core.convert.FromSame
       cedar_arithmetic.error.ArithmeticError) residual
+
+/-- [cedar_checking::core::irreducible::modular_bezout]:
+    Source: 'crates/checking/src/core/irreducible.rs', lines 38:0-50:1 -/
+def core.irreducible.modular_bezout
+  (p : cedar_polynomials.univariate.modular.ModularPolynomial)
+  (q : cedar_polynomials.univariate.modular.ModularPolynomial)
+  (a : cedar_polynomials.univariate.modular.ModularPolynomial)
+  (b : cedar_polynomials.univariate.modular.ModularPolynomial)
+  (run : cedar_arithmetic.cedar_execution.run.Run) :
+  Result (core.result.Result Bool cedar_polynomials.error.PolynomialError)
+  := do
+  let r ←
+    cedar_polynomials.univariate.modular.arithmetic.ModularPolynomial.multiply
+      p a run
+  let cf ← core.result.Result.Insts.CoreOpsTry.branch r
+  match cf with
+  | core.ops.control_flow.ControlFlow.Continue val =>
+    let r1 ←
+      cedar_polynomials.univariate.modular.arithmetic.ModularPolynomial.multiply
+        q b run
+    let cf1 ← core.result.Result.Insts.CoreOpsTry.branch r1
+    match cf1 with
+    | core.ops.control_flow.ControlFlow.Continue val1 =>
+      let r2 ←
+        cedar_polynomials.univariate.modular.arithmetic.ModularPolynomial.add
+          val val1
+      let cf2 ← core.result.Result.Insts.CoreOpsTry.branch r2
+      match cf2 with
+      | core.ops.control_flow.ControlFlow.Continue val2 =>
+        let coefficients ←
+          cedar_polynomials.univariate.modular.ModularPolynomial.impl.coefficients
+            val2
+        let i := Slice.len coefficients
+        if i = 1#usize
+        then
+          let i1 ← Slice.index_usize coefficients 0#usize
+          ok (core.result.Result.Ok (i1 = 1#u64))
+        else ok (core.result.Result.Ok false)
+      | core.ops.control_flow.ControlFlow.Break residual =>
+        core.result.Result.Insts.CoreOpsTry_traitFromResidualResult.from_residual
+          Bool (core.convert.FromSame cedar_polynomials.error.PolynomialError)
+          residual
+    | core.ops.control_flow.ControlFlow.Break residual =>
+      core.result.Result.Insts.CoreOpsTry_traitFromResidualResult.from_residual
+        Bool (core.convert.FromSame cedar_polynomials.error.PolynomialError)
+        residual
+  | core.ops.control_flow.ControlFlow.Break residual =>
+    core.result.Result.Insts.CoreOpsTry_traitFromResidualResult.from_residual
+      Bool (core.convert.FromSame cedar_polynomials.error.PolynomialError)
+      residual
 
 /-- [cedar_checking::core::lifted::LiftTree]
     Source: 'crates/checking/src/core/lifted.rs', lines 7:0-16:1 -/

@@ -62,4 +62,21 @@ theorem irreducible_rat_of_reduction {f : ℤ[X]} (hprim : f.IsPrimitive)
   · exact Or.inl (hu a ⟨b,eq⟩ (by have := natDegree_eq_zero_of_isUnit ua; omega))
   · exact Or.inr (hu b ⟨a,by rw [eq,mul_comm]⟩ (by have := natDegree_eq_zero_of_isUnit ub; omega))
 
+/-- Reducing either base or result modulo `f` leaves the Frobenius step
+valid. `small` may be produced by untrusted division. -/
+theorem frobenius_step {R : Type} [CommRing R] {f a b small : R[X]} {p : ℕ}
+    (base : f ∣ a-b) (reduced : f ∣ b^p-small) : f ∣ a^p-small := by
+  have power : f ∣ a^p-b^p := base.trans (sub_dvd_pow_sub_pow a b p)
+  rw [show a^p-small = (a^p-b^p)+(b^p-small) by ring]
+  exact dvd_add power reduced
+
+/-- A Bézout witness against the reduced power also works against the
+exact Frobenius polynomial. -/
+theorem frobenius_lift_bezout {R : Type} [CommRing R] {f r s x : R[X]}
+    (reduced : f ∣ r-s) (coprime : IsCoprime f (s-x)) : IsCoprime f (r-x) := by
+  obtain ⟨k,eq⟩ := reduced
+  obtain ⟨a,b,ab⟩ := coprime
+  refine ⟨a-b*k,b,?_⟩
+  linear_combination ab + b*eq
+
 end Cedar.Verified.Checking.Structure

@@ -40,6 +40,12 @@ pub fn centered(f: &Poly, m: &Integer, run: &Run) -> Result<Poly, Error> {
     Ok(Poly::new(c))
 }
 
+/// Extended Euclid proposes a unit identity; only the replay decides it.
+fn coprime_modular(f: &Mod, g: &Mod, run: &Run) -> Result<bool, PolynomialError> {
+    let (_, a, b) = f.extended_gcd(g, run)?;
+    crate::core::irreducible::modular_bezout(f, g, &a, &b, run)
+}
+
 /// No factor of degree i ≤ n/2: any such irreducible factor divides
 /// X^(p^i)−X. Work modulo f at every step.
 fn frobenius(f: &Mod, run: &Run) -> Result<bool, PolynomialError> {
@@ -58,7 +64,7 @@ fn frobenius(f: &Mod, run: &Run) -> Result<bool, PolynomialError> {
                 a = a.multiply(&a, run)?.divide_with_remainder(f, run)?.1;
             }
         }
-        if f.gcd(&power.subtract(&x)?, run)?.0.degree() != Some(0) {
+        if !coprime_modular(f, &power.subtract(&x)?, run)? {
             return Ok(false);
         }
     }
@@ -111,12 +117,7 @@ pub(crate) fn check(ctx: &Ctx<'_>, f: &Poly, p: u64, parts: &[Poly]) -> Result<b
     let field = Modulus::new(p).unwrap();
     let image = Mod::from_integer_polynomial(f, field);
     if image.degree() != Some(n)
-        || image
-            .gcd(&image.derivative(), run)
-            .map_err(internal)?
-            .0
-            .degree()
-            != Some(0)
+        || !coprime_modular(&image, &image.derivative(), run).map_err(internal)?
     {
         return Ok(false);
     }

@@ -856,9 +856,13 @@ scaled product congruence and witnesses for the visited small subsets.
 `pseudo_divide_excludes` connects the extracted pseudo-division kernel
 to the nondivisibility conclusion. `centered_coefficient_sound` proves
 residue preservation and the half-open interval for the extracted scalar
-centering step. Connecting the Rust subset traversal,
-modular product, primality, and Frobenius/GCD checks to these
-premises is still required before that path can grant `CedarProved`.
+centering step. `modular_bezout_sound` proves the unit identity for the
+extracted modular Bézout replay used by the Frobenius and separability
+checks. `frobenius_step` and `frobenius_lift_bezout` show why identities
+for the reduced powers suffice. The remaining links are the modular
+power and reduction execution, the prime and prime-power checks, and
+coverage of the actual Rust subset traversal. Until then that path does
+not grant `CedarProved`.
 
 The trusted boundary is decoding kernel objects, which the extracted
 code cannot inspect. The registry binds an operation's arguments or

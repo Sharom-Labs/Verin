@@ -33,3 +33,18 @@ pub(crate) fn centered_coefficient(
     let (_, r) = x.divide_floor(m, run)?;
     Ok(if r.add(&r) > *m { r.subtract(m) } else { r })
 }
+
+/// Replay a modular Bézout identity independently of the multiplier search.
+pub(crate) fn modular_bezout(
+    p: &cedar_polynomials::ModularPolynomial,
+    q: &cedar_polynomials::ModularPolynomial,
+    a: &cedar_polynomials::ModularPolynomial,
+    b: &cedar_polynomials::ModularPolynomial,
+    run: &cedar_execution::Run,
+) -> Result<bool, cedar_polynomials::PolynomialError> {
+    let u = p.multiply(a, run)?;
+    let v = q.multiply(b, run)?;
+    let sum = u.add(&v)?;
+    let coefficients = sum.coefficients();
+    Ok(coefficients.len() == 1 && coefficients[0] == 1)
+}
