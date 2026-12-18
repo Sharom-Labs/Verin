@@ -3,8 +3,7 @@
 //! with the same signatures for type checkers. `__init__.py` lists the
 //! areas only, so it changes only when an area gains its first operation.
 //!
-//! Lazy forms (`e.simplify.lazy()`) are not generated yet: they need a
-//! bound-operation descriptor in the binding, designed with it.
+//! The conditions area also emits bound eager/lazy method pairs.
 
 use std::collections::BTreeSet;
 use std::fmt::Write as _;
@@ -86,6 +85,10 @@ fn module_file(area: Area, operations: &[&Operation], stub: bool) -> String {
         out.push_str("from __future__ import annotations\n\n");
     }
     out.push_str(&imports(operations, stub));
+    if area == Area::Conditions {
+        out.push_str("from verin._predicates import _Unknown, _decision, _WithLazy\n");
+        out.push_str("from verin._verin import LazyExpression\n");
+    }
 
     let mut exported = Vec::new();
     for receiver in RECEIVERS {
@@ -185,7 +188,9 @@ fn imports(operations: &[&Operation], stub: bool) -> String {
             .map(|parameter| parameter.kind)
             .chain([operation.result]);
         for kind in types {
-            names(kind, &mut typing, &mut classes);
+            if kind != Type::Truth || operation.area != Area::Conditions {
+                names(kind, &mut typing, &mut classes);
+            }
         }
     }
     let mut out = String::new();
@@ -303,17 +308,46 @@ fn write_function(out: &mut String, operation: &Operation, method: bool, indent:
         "{indent}def {}({}) -> {}:",
         name,
         parameters.join(", "),
-        hint(operation.result)
+        if operation.result == Type::Truth && operation.area == Area::Conditions {
+            "bool | _Unknown".to_owned()
+        } else {
+            hint(operation.result)
+        }
     );
+    let paired =
+        operation.area == Area::Conditions && operation.lazy == verin_declarations::LazyForm::Yes;
+    let lazy_header = header.replace(" -> Expression:", " -> LazyExpression:");
+    if paired {
+        writeln!(out, "{indent}@_WithLazy").unwrap();
+    }
     if stub {
         writeln!(out, "{header} ...").unwrap();
+        if paired {
+            writeln!(out, "{indent}@{name}.deferred\n{lazy_header} ...").unwrap();
+        }
         return;
     }
     writeln!(out, "{header}").unwrap();
     write_docstring(out, operation, method, indent);
     let mut call = vec![format!("{:?}", operation.name)];
     call.extend(arguments);
-    writeln!(out, "{indent}    return _verin.call({})", call.join(", ")).unwrap();
+    let arguments = call.join(", ");
+    if operation.area == Area::Conditions && operation.result == Type::Truth {
+        writeln!(
+            out,
+            "{indent}    return _decision(_verin.call({arguments}))"
+        )
+        .unwrap();
+    } else {
+        writeln!(out, "{indent}    return _verin.call({arguments})").unwrap();
+    }
+    if paired {
+        writeln!(
+            out,
+            "\n{indent}@{name}.deferred\n{lazy_header}\n{indent}    return _verin._defer({arguments})"
+        )
+        .unwrap();
+    }
 }
 
 fn write_docstring(out: &mut String, operation: &Operation, method: bool, indent: &str) {

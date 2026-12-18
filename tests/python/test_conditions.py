@@ -123,3 +123,55 @@ def test_a_declared_domain_gives_the_same_rewrite_without_a_guard():
 def test_a_guard_reaches_python_on_a_quotient():
     assert str(x / x) == "1  (x ≠ 0)"
     assert (x / x) == Integer(1).assume(x.not_equal_to(0))
+
+
+def test_decisions_distinguish_witnesses_from_universal_facts():
+    from verin import Unknown
+
+    assert (x > 0).always() is False
+    assert (x > 0).sometimes() is True
+    assert (x / x).equal_to(1).always() is True
+    assert (x / x).equal_to(0).sometimes() is False
+    assert (x > 0).assume(x > 0).always() is True
+    assert ((x > 0) & (x < 0)).sometimes() is False
+    assert Condition.true.always() is True
+    assert Condition.false.sometimes() is False
+    # This bounded search has no algebraic witness for sqrt(2).
+    answer = (x**2).equal_to(2).sometimes()
+    assert answer is Unknown
+    with pytest.raises(UsageError, match="Unknown"):
+        bool(answer)
+
+
+def test_dry_run_uses_the_values_domain_and_teaches_condition_syntax():
+    restricted = x.assume(x > 0)
+    assert restricted.allows(x < 0) is False
+    assert restricted.allows(x.equal_to(2)) is True
+    assert (1 / x).allows(x.equal_to(0)) is False
+    assert x.allows(x < 0) is True
+    with pytest.raises(UsageError, match="equal_to"):
+        x.allows(x == 0)
+
+
+def test_refinement_is_targeted_eager_lazy_and_before_simplify():
+    from verin import LazyExpression
+
+    condition = x.equal_to(3)
+    value = (x + 1) * (y + 1)
+    expected = (4 * (y + 1)).assume(condition)
+    cheap = value.assume(condition)
+    assert cheap != expected
+    assert value.assume(condition, refine=True) == expected
+    assert cheap.simplify() == expected
+    pending = value.assume.lazy(condition, refine=True)
+    assert isinstance(pending, LazyExpression)
+    assert pending.evaluate() == expected
+    assert (x + 1).equal_to(4).always() is False
+
+
+def test_assume_does_not_evaluate_the_dead_pole():
+    from verin import Piecewise
+
+    value = Piecewise((1 / x, x.not_equal_to(0)), otherwise=7)
+    zero = x.equal_to(0)
+    assert value.assume(zero) == Integer(7).assume(zero)

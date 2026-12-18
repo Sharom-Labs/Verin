@@ -2,15 +2,15 @@
 
 //! Operations owned by `verin-conditions`.
 
-use verin_kernel::{Ctx, Error, Expr, Value};
+use verin_kernel::{Ctx, Error, Expr, Truth, Value};
 
-use crate::{OperationCache, into_expression};
+use crate::{Lazy, OperationCache, into_expression, into_truth, lazy_call};
 
 /// The operations this area declares, for `RegistryBuilder::finish`.
-pub(crate) const OPERATION_NAMES: &[&str] = &["equal_to", "not_equal_to", "less_than", "less_than_or_equal_to", "greater_than", "greater_than_or_equal_to", "element_of", "implies", "assume"];
+pub(crate) const OPERATION_NAMES: &[&str] = &["equal_to", "not_equal_to", "less_than", "less_than_or_equal_to", "greater_than", "greater_than_or_equal_to", "element_of", "implies", "always", "sometimes", "allows", "assume"];
 
 /// The operations whose calls may be answered from a result cache.
-pub(crate) const CACHEABLE_OPERATIONS: &[&str] = &[];
+pub(crate) const CACHEABLE_OPERATIONS: &[&str] = &["assume"];
 
 /// The declared parameter types of this area's operations, for bindings.
 pub(crate) const OPERATION_SIGNATURES: &[crate::OperationSignature] = &[
@@ -22,7 +22,10 @@ pub(crate) const OPERATION_SIGNATURES: &[crate::OperationSignature] = &[
     crate::OperationSignature { name: "greater_than_or_equal_to", parameters: &[crate::ParameterType::Expression, crate::ParameterType::Expression] },
     crate::OperationSignature { name: "element_of", parameters: &[crate::ParameterType::Expression, crate::ParameterType::Expression] },
     crate::OperationSignature { name: "implies", parameters: &[crate::ParameterType::Condition, crate::ParameterType::Condition] },
-    crate::OperationSignature { name: "assume", parameters: &[crate::ParameterType::Expression, crate::ParameterType::Condition] },
+    crate::OperationSignature { name: "always", parameters: &[crate::ParameterType::Condition] },
+    crate::OperationSignature { name: "sometimes", parameters: &[crate::ParameterType::Condition] },
+    crate::OperationSignature { name: "allows", parameters: &[crate::ParameterType::Expression, crate::ParameterType::Condition] },
+    crate::OperationSignature { name: "assume", parameters: &[crate::ParameterType::Expression, crate::ParameterType::Condition, crate::ParameterType::Bool] },
 ];
 
 static EQUAL_TO: OperationCache = OperationCache::new("equal_to");
@@ -40,6 +43,12 @@ static GREATER_THAN_OR_EQUAL_TO: OperationCache = OperationCache::new("greater_t
 static ELEMENT_OF: OperationCache = OperationCache::new("element_of");
 
 static IMPLIES: OperationCache = OperationCache::new("implies");
+
+static ALWAYS: OperationCache = OperationCache::new("always");
+
+static SOMETIMES: OperationCache = OperationCache::new("sometimes");
+
+static ALLOWS: OperationCache = OperationCache::new("allows");
 
 static ASSUME: OperationCache = OperationCache::new("assume");
 
@@ -123,13 +132,48 @@ impl Default for ImpliesOptions {
     }
 }
 
+/// Options for `always`.
+#[derive(Clone, Debug, PartialEq)]
+pub struct AlwaysOptions {}
+
+impl Default for AlwaysOptions {
+    fn default() -> AlwaysOptions {
+        AlwaysOptions {}
+    }
+}
+
+/// Options for `sometimes`.
+#[derive(Clone, Debug, PartialEq)]
+pub struct SometimesOptions {}
+
+impl Default for SometimesOptions {
+    fn default() -> SometimesOptions {
+        SometimesOptions {}
+    }
+}
+
+/// Options for `allows`.
+#[derive(Clone, Debug, PartialEq)]
+pub struct AllowsOptions {}
+
+impl Default for AllowsOptions {
+    fn default() -> AllowsOptions {
+        AllowsOptions {}
+    }
+}
+
 /// Options for `assume`.
 #[derive(Clone, Debug, PartialEq)]
-pub struct AssumeOptions {}
+pub struct AssumeOptions {
+    /// Also apply targeted rewrites enabled by the new facts.
+    pub refine: bool,
+}
 
 impl Default for AssumeOptions {
     fn default() -> AssumeOptions {
-        AssumeOptions {}
+        AssumeOptions {
+            refine: false,
+        }
     }
 }
 
@@ -206,6 +250,31 @@ pub trait ConditionsOperations {
     /// No claim: Builds the condition without deciding it; deciding is `always` and `sometimes`, which carry their own claims.
     /// No certificate: There is no claim to certify; rewrites applied while building it cite their own rule theorems.
     fn implies(&self, condition: Expr, other: Expr, options: ImpliesOptions) -> Result<Expr, Error>;
+
+    /// Whether the condition holds everywhere it is defined. False requires a counterexample. Returns Unknown when undecided.
+    ///
+    /// - `condition`: The condition to decide.
+    ///
+    /// Claim (`predicate`): Whether the condition holds everywhere it is defined. False requires a counterexample. Unknown asserts nothing.
+    /// No certificate: Decisions use sufficient facts or an exact witness; there is no independent predicate checker yet.
+    fn always(&self, condition: Expr, options: AlwaysOptions) -> Result<Truth, Error>;
+
+    /// Whether the condition holds at some point of its defined domain. True requires a witness. Returns Unknown when undecided.
+    ///
+    /// - `condition`: The condition to decide.
+    ///
+    /// Claim (`predicate`): Whether the condition holds at some point of its defined domain. True requires a witness. Unknown asserts nothing.
+    /// No certificate: Decisions use sufficient facts or an exact witness; there is no independent predicate checker yet.
+    fn sometimes(&self, condition: Expr, options: SometimesOptions) -> Result<Truth, Error>;
+
+    /// Whether the condition can hold where this expression is defined, including its guards. Returns Unknown when undecided.
+    ///
+    /// - `expression`: The value whose domain to restrict.
+    /// - `condition`: The condition to decide.
+    ///
+    /// Claim (`predicate`): Whether the condition can hold where this expression is defined, including its guards. Unknown asserts nothing.
+    /// No certificate: Decisions use sufficient facts or an exact witness; there is no independent predicate checker yet.
+    fn allows(&self, expression: Expr, condition: Expr, options: AllowsOptions) -> Result<Truth, Error>;
 
     /// Returns this value restricted to where `condition` holds, with the rewrites the condition enables applied.
     ///
@@ -290,11 +359,33 @@ macro_rules! methods { () => {
         into_expression("implies", result)
     }
 
+    fn always(&self, condition: Expr, options: AlwaysOptions) -> Result<Truth, Error> {
+        let AlwaysOptions {} = options;
+        let result = self.call(ALWAYS.resolve(self)?, &[Value::Expr(condition)])?;
+        into_truth("always", result)
+    }
+
+    fn sometimes(&self, condition: Expr, options: SometimesOptions) -> Result<Truth, Error> {
+        let SometimesOptions {} = options;
+        let result = self.call(SOMETIMES.resolve(self)?, &[Value::Expr(condition)])?;
+        into_truth("sometimes", result)
+    }
+
+    fn allows(&self, expression: Expr, condition: Expr, options: AllowsOptions) -> Result<Truth, Error> {
+        let AllowsOptions {} = options;
+        let result = self.call(ALLOWS.resolve(self)?, &[
+            Value::Expr(expression),
+            Value::Expr(condition),
+        ])?;
+        into_truth("allows", result)
+    }
+
     fn assume(&self, expression: Expr, condition: Expr, options: AssumeOptions) -> Result<Expr, Error> {
-        let AssumeOptions {} = options;
+        let AssumeOptions { refine } = options;
         let result = self.call(ASSUME.resolve(self)?, &[
             Value::Expr(expression),
             Value::Expr(condition),
+            Value::Bool(refine),
         ])?;
         into_expression("assume", result)
     }
@@ -302,3 +393,17 @@ macro_rules! methods { () => {
 
 impl ConditionsOperations for Ctx<'_> { methods!(); }
 impl ConditionsOperations for crate::Resumable<'_, '_> { methods!(); }
+
+impl Lazy<'_, '_> {
+    /// Like [`ConditionsOperations::assume`], but returns a pending value that is computed when observed.
+    ///
+    /// Its facts are unknown until it runs: declarations cannot name a facts hook yet.
+    pub fn assume(&self, expression: Expr, condition: Expr, options: AssumeOptions) -> Result<Expr, Error> {
+        let AssumeOptions { refine } = options;
+        lazy_call(self.ctx, &ASSUME, vec![
+            Value::Expr(expression),
+            Value::Expr(condition),
+            Value::Bool(refine),
+        ])
+    }
+}

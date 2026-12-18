@@ -98,7 +98,7 @@ impl<'k> Rebuild<'k> {
     /// later branch becomes undefined, leave it in place (do not fall through).
     fn piecewise(&mut self, ctx: &Ctx<'_>, args: &[Expr]) -> Result<Expr, Error> {
         let mut out = Vec::new();
-        for pair in args.chunks_exact(2) {
+        for pair in args.as_chunks::<2>().0 {
             let condition = match self.run(ctx, pair[1]) {
                 Err(Error {
                     kind: ErrorKind::Undefined { .. },

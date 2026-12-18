@@ -21,6 +21,24 @@ pub(crate) fn call(
     name: &str,
     arguments: &Bound<'_, PyTuple>,
 ) -> PyResult<Py<PyAny>> {
+    invoke(py, name, arguments, false)
+}
+
+#[pyfunction(signature=(name,*arguments))]
+pub(crate) fn _defer(
+    py: Python<'_>,
+    name: &str,
+    arguments: &Bound<'_, PyTuple>,
+) -> PyResult<Py<PyAny>> {
+    invoke(py, name, arguments, true)
+}
+
+fn invoke(
+    py: Python<'_>,
+    name: &str,
+    arguments: &Bound<'_, PyTuple>,
+    defer: bool,
+) -> PyResult<Py<PyAny>> {
     let declared =
         verin::operation_signature(name).map_or(&[][..], |signature| signature.parameters);
     let arguments = arguments
@@ -72,6 +90,14 @@ pub(crate) fn call(
             })
             .collect::<Result<Vec<_>, _>>()?;
         let value = match (operation, unknown) {
+            (Some(operation), _) if defer => {
+                verin::Value::Expr(ctx.pending(verin::PendingSpec {
+                    operation,
+                    arguments: values,
+                    settings: ctx.settings().clone(),
+                    facts: Default::default(),
+                })?)
+            }
             (Some(operation), _) => ctx.call(operation, &values)?,
             // Raises with "did you mean" suggestions.
             (None, name) => ctx.call_named(&name.unwrap_or_default(), &values)?,

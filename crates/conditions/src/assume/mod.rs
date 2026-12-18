@@ -44,7 +44,7 @@ fn operation(ctx: &Ctx<'_>, arguments: &[Value]) -> Result<Value, Error> {
             ErrorKind::InvalidArgument {
                 parameter: "condition".into(),
             },
-            "assume takes an expression and a condition",
+            "assume takes an expression and a condition such as x.equal_to(0), not a boolean; refine must be a boolean",
         )),
     }
 }
