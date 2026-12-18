@@ -368,12 +368,11 @@ impl Engine<'_, '_, '_> {
                     best,
                     &mut limits,
                 )?;
-                // Both beams start at the same expression and have only
-                // order (not moves) to distinguish them. If the first order
-                // made no proposals at all, the reverse order has nothing
-                // to check. Do not use lack of a winner here: a new exact
-                // fact may make a previously unproved proposal admissible.
-                if first_layer && !self.diagnostic && !forward.proposed {
+                // On the shared seed, the other order cannot help if
+                // every proposal was either identical or checked and too
+                // large. A failed check is different: a later move may
+                // have supplied an exact fact that makes it admissible.
+                if first_layer && !self.diagnostic && !forward.order_sensitive {
                     break;
                 }
                 first_layer = false;
@@ -442,8 +441,8 @@ impl Engine<'_, '_, '_> {
                     let Some(out) = proposal else {
                         continue;
                     };
-                    beam.proposed = true;
                     if !self.check_candidate(part, out)? {
+                        beam.order_sensitive = true;
                         continue;
                     }
                     let candidate = if top == part {
@@ -472,6 +471,9 @@ impl Engine<'_, '_, '_> {
                         return Ok(best);
                     }
                     let cost = self.tools.size(candidate)?;
+                    if !checked || cost <= ceiling.saturating_add(ceiling / 5) {
+                        beam.order_sensitive = true;
+                    }
                     if checked && cost <= ceiling.saturating_add(ceiling / 5) {
                         next.push((cost, candidate));
                     }
@@ -624,7 +626,7 @@ impl Engine<'_, '_, '_> {
 }
 
 struct Beam {
-    proposed: bool,
+    order_sensitive: bool,
     next: Vec<Expr>,
     seen: IdSet<Expr>,
 }
@@ -634,7 +636,7 @@ impl Beam {
         let mut seen = IdSet::default();
         seen.insert(e);
         Self {
-            proposed: false,
+            order_sensitive: false,
             next: vec![e],
             seen,
         }

@@ -84,28 +84,32 @@ impl Move {
             Self::Distribute => {
                 // Bounded distributivity is a local ring identity, not a
                 // recursive call to the expansion algorithm.
-                if let Some(&[a, b]) = crate::rewrite::arguments_of(ctx, e, B::Multiply.id())? {
-                    for (factor, added) in [(a, b), (b, a)] {
-                        if let Some(&[x, y]) =
-                            crate::rewrite::arguments_of(ctx, added, B::Add.id())?
-                        {
-                            return ctx.add(ctx.multiply(factor, x)?, ctx.multiply(factor, y)?);
-                        }
-                    }
-                }
-                let (base, exponent) = power_parts(ctx, e)?;
-                if let Some(exponent) = exponent
-                    && small_integer(ctx, exponent)? == Some(2)
-                    && let Some(&[x, y]) = crate::rewrite::arguments_of(ctx, base, B::Add.id())?
+                if let NodeView::Call {
+                    function,
+                    arguments: [a, b],
+                } = ctx.view(e)?
                 {
-                    return sum(
-                        ctx,
-                        &[
-                            ctx.power(x, exponent)?,
-                            crate::rewrite::product(ctx, &[integer(ctx, 2)?, x, y])?,
-                            ctx.power(y, exponent)?,
-                        ],
-                    );
+                    if function == B::Multiply.id() {
+                        for (factor, added) in [(*a, *b), (*b, *a)] {
+                            if let Some(&[x, y]) =
+                                crate::rewrite::arguments_of(ctx, added, B::Add.id())?
+                            {
+                                return ctx.add(ctx.multiply(factor, x)?, ctx.multiply(factor, y)?);
+                            }
+                        }
+                    } else if function == B::Power.id()
+                        && small_integer(ctx, *b)? == Some(2)
+                        && let Some(&[x, y]) = crate::rewrite::arguments_of(ctx, *a, B::Add.id())?
+                    {
+                        return sum(
+                            ctx,
+                            &[
+                                ctx.power(x, *b)?,
+                                crate::rewrite::product(ctx, &[integer(ctx, 2)?, x, y])?,
+                                ctx.power(y, *b)?,
+                            ],
+                        );
+                    }
                 }
                 Ok(e)
             }
