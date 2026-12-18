@@ -228,7 +228,7 @@ def headFacts (n : Nat) (o : Order) (L R : List (M × Z)) (i j : Nat) : Ordering
   | .eq => ∃ hi : i < L.length, ∃ hj : j < R.length, power n L[i].1 = power n R[j].1
   | .gt => ∃ hi : i < L.length, ∀ hj : j < R.length, lt o (power n R[j].1) (power n L[i].1)
 
-theorem mergeLoop (sum : zSumPartial) (diff : zDifferencePartial) (s : Bool)
+theorem mergeLoop {s : Bool} (sum : s = false → zSumPartial) (diff : s = true → zDifferencePartial)
     (L R : Aeneas.Std.Slice (M × Z))
     (hL : canonical value valid n o L.val) (hR : canonical value valid n o R.val)
     (res : alloc.vec.Vec (M × Z)) (i j : Usize) (hi : i.val ≤ L.val.length) (hj : j.val ≤ R.val.length)
@@ -276,7 +276,7 @@ theorem mergeLoop (sum : zSumPartial) (diff : zDifferencePartial) (s : Bool)
       rw [← pushOk hp] at next
       rw [← succOk hj1] at next
       have e1 := succOk hj1
-      exact mergeLoop sum diff s L R hL hR res1 i j1 hi (by rw [succOk hj1]; omega) next out (by
+      exact mergeLoop sum diff L R hL hR res1 i j1 hi (by rw [succOk hj1]; omega) next out (by
         unfold integer.core.merge_loop
         simpa only [integer.core.merge_loop.body, Std.bind_assoc, bind_ok, uncurry, monomialClone, termClone] using h)
     | eq =>
@@ -289,10 +289,10 @@ theorem mergeLoop (sum : zSumPartial) (diff : zDifferencePartial) (s : Bool)
           if s then -value R.val[j.val].2 else value R.val[j.val].2 := by
         cases s
         · simp only [Bool.false_eq_true, ite_false] at hc
-          have e := sum _ _ c vl vr hc
+          have e := sum rfl _ _ c vl vr hc
           exact ⟨e.1, by simpa using e.2⟩
         · simp only [ite_true] at hc
-          have e := diff _ _ c vl vr hc
+          have e := diff rfl _ _ c vl vr hc
           exact ⟨e.1, by simp [e.2, sub_eq_add_neg]⟩
       obtain ⟨b, hb, h⟩ := bindOk h
       obtain ⟨res1, hr1, h⟩ := bindOk h
@@ -311,7 +311,7 @@ theorem mergeLoop (sum : zSumPartial) (diff : zDifferencePartial) (s : Bool)
       rw [← succOk hi1, ← succOk hj1] at next
       have e1 := succOk hi1
       have e2 := succOk hj1
-      exact mergeLoop sum diff s L R hL hR res1 i1 j1 (by rw [succOk hi1]; omega)
+      exact mergeLoop sum diff L R hL hR res1 i1 j1 (by rw [succOk hi1]; omega)
         (by rw [succOk hj1]; omega) next out (by
         unfold integer.core.merge_loop
         simpa only [integer.core.merge_loop.body, Std.bind_assoc, bind_ok, uncurry, monomialClone, termClone] using h)
@@ -324,7 +324,7 @@ theorem mergeLoop (sum : zSumPartial) (diff : zDifferencePartial) (s : Bool)
       rw [← pushOk hp] at next
       rw [← succOk hi1] at next
       have e1 := succOk hi1
-      exact mergeLoop sum diff s L R hL hR res1 i1 j (by rw [succOk hi1]; omega) hj next out (by
+      exact mergeLoop sum diff L R hL hR res1 i1 j (by rw [succOk hi1]; omega) hj next out (by
         unfold integer.core.merge_loop
         simpa only [integer.core.merge_loop.body, Std.bind_assoc, bind_ok, uncurry, monomialClone, termClone] using h)
   · have ieq : i.val = L.val.length := by scalar_tac
@@ -355,7 +355,7 @@ theorem mergeLoop (sum : zSumPartial) (diff : zDifferencePartial) (s : Bool)
       rw [← pushOk hp] at next
       rw [← succOk hj1] at next
       have e1 := succOk hj1
-      exact mergeLoop sum diff s L R hL hR res1 i j1 hi (by rw [succOk hj1]; omega) next out (by
+      exact mergeLoop sum diff L R hL hR res1 i j1 hi (by rw [succOk hj1]; omega) next out (by
         unfold integer.core.merge_loop
         simpa only [integer.core.merge_loop.body, Std.bind_assoc, bind_ok, uncurry, monomialClone, termClone] using h)
     · have jeq : j.val = R.val.length := by scalar_tac
@@ -366,5 +366,71 @@ theorem mergeLoop (sum : zSumPartial) (diff : zDifferencePartial) (s : Bool)
       exact ⟨⟨A, B⟩, D⟩
 termination_by (L.val.length - i.val) + (R.val.length - j.val)
 decreasing_by all_goals omega
+
+theorem mergeTop {s : Bool} (sum : s = false → zSumPartial) (diff : s = true → zDifferencePartial)
+    (L R : Aeneas.Std.Slice (M × Z))
+    (hL : canonical value valid n o L.val) (hR : canonical value valid n o R.val)
+    (out : alloc.vec.Vec (M × Z)) (h : integer.core.merge L R s o = ok out) :
+    canonical value valid n o out.val ∧
+      sparse value n out.val = sparse value n L.val + sign s (sparse value n R.val) := by
+  unfold integer.core.merge at h
+  obtain ⟨k, _, h⟩ := bindOk h
+  refine mergeLoop sum diff L R hL hR _ 0#usize 0#usize (by simp) (by simp) ?_ out h
+  refine ⟨by simp [alloc.vec.Vec.with_capacity], by simp [alloc.vec.Vec.with_capacity], by
+    simp [alloc.vec.Vec.with_capacity], ?_⟩
+  cases s <;> simp [alloc.vec.Vec.with_capacity, sparse, sign]
+
+/-- Integer addition meets its contract, given partial correctness of the
+integer sum of two coefficients. -/
+theorem zAddOfSum (n : Nat) (o : Order) (a b : ZS) (sum : zSumPartial) : zAddSpec n o a b := by
+  intro ha hb out h
+  unfold integer.core.MultivariateIntegerPolynomial.add at h
+  obtain ⟨r, _, h⟩ := bindOk h
+  cases r with
+  | Err => simp [core.result.Result.Insts.CoreOpsTry.branch,
+      core.result.Result.Insts.CoreOpsTry_traitFromResidualResult.from_residual] at h
+  | Ok =>
+    simp only [core.result.Result.Insts.CoreOpsTry.branch, bind_ok, Std.bind_assoc] at h
+    obtain ⟨v, hv, h⟩ := bindOk h
+    simp only [integer.core.MultivariateIntegerPolynomial.with_terms, bind_ok] at h
+    have e := core.result.Result.Ok.inj (Result.ok_injective h)
+    subst e
+    rw [ha.2.1] at hv
+    have m := mergeTop (fun _ => sum) (fun e => by cases e) _ _
+      (by simpa [alloc.vec.Vec.deref, alloc.vec.Vec.val] using ha.2.2.1)
+      (by simpa [alloc.vec.Vec.deref, alloc.vec.Vec.val] using hb.2.2.1) v hv
+    refine ⟨ha.1, ha.2.1, m.1, ?_⟩
+    simp only [zValue] at m ⊢
+    simpa [sign, alloc.vec.Vec.deref, alloc.vec.Vec.val] using m.2
+
+/-- Integer subtraction meets its contract, given partial correctness of the
+integer difference of two coefficients (and of negation, which is proved). -/
+theorem zSubtractOfDifference (n : Nat) (o : Order) (a b : ZS) (diff : zDifferencePartial) :
+    zSubtractSpec n o a b := by
+  intro ha hb out h
+  unfold integer.core.MultivariateIntegerPolynomial.subtract at h
+  obtain ⟨r, _, h⟩ := bindOk h
+  cases r with
+  | Err => simp [core.result.Result.Insts.CoreOpsTry.branch,
+      core.result.Result.Insts.CoreOpsTry_traitFromResidualResult.from_residual] at h
+  | Ok =>
+    simp only [core.result.Result.Insts.CoreOpsTry.branch, bind_ok, Std.bind_assoc] at h
+    obtain ⟨v, hv, h⟩ := bindOk h
+    simp only [integer.core.MultivariateIntegerPolynomial.with_terms, bind_ok] at h
+    have e := core.result.Result.Ok.inj (Result.ok_injective h)
+    subst e
+    rw [ha.2.1] at hv
+    have m := mergeTop (fun e => by cases e) (fun _ => diff) _ _
+      (by simpa [alloc.vec.Vec.deref, alloc.vec.Vec.val] using ha.2.2.1)
+      (by simpa [alloc.vec.Vec.deref, alloc.vec.Vec.val] using hb.2.2.1) v hv
+    refine ⟨ha.1, ha.2.1, m.1, ?_⟩
+    simp only [zValue] at m ⊢
+    simpa [sign, sub_eq_add_neg, alloc.vec.Vec.deref, alloc.vec.Vec.val] using m.2
+
+/-- Integer schoolbook multiplication meets its contract, given only partial
+correctness of the coefficient sum and product. -/
+theorem zMultiplyOfSumProduct (n : Nat) (o : Order) (a b : ZS) (run : Exec)
+    (sum : zSumPartial) (prod : zProductPartial run) : zMultiplySpec n o a b run :=
+  zMultiplyOfAddProduct a b run (fun x y => zAddOfSum n o x y sum) prod
 
 end Cedar.Verified.Poly.Multivariate
