@@ -74,20 +74,20 @@ pub(crate) fn quotient_into(row: &[u32], divisor: &[u32], quotient: &mut Vec<u32
     }
 }
 
-/// The least common multiple of two rows.
-pub(crate) fn least_common_multiple(left: &[u32], right: &[u32]) -> Vec<u32> {
+/// The least common multiple of two rows, if its total degree fits.
+pub(crate) fn least_common_multiple(left: &[u32], right: &[u32]) -> Option<Vec<u32>> {
     let mut result = Vec::with_capacity(left.len());
     result.push(0);
     let mut degree = 0u32;
     let mut index = 1;
     while index < left.len() {
         let exponent = left[index].max(right[index]);
-        degree += exponent;
+        degree = degree.checked_add(exponent)?;
         result.push(exponent);
         index += 1;
     }
     result[0] = degree;
-    result
+    Some(result)
 }
 
 /// Whether two rows share no variable.

@@ -3,23 +3,27 @@ use std::time::Duration;
 use cedar_execution::{CancelToken, Clock, EngineMemory, Limits, Run};
 use serde_json::{Value, json};
 
-use crate::membership;
+use crate::{membership, memory};
 
 const PROTOCOL: &str = "angreal/0";
 const MEMBERSHIP: &str = "ideal_membership";
 // Bump when certificate encoding or answers change, including engine changes.
-const VERSION: &str = concat!("1+cedar-", env!("CARGO_PKG_VERSION"));
+const VERSION: &str = concat!("2+cedar-", env!("CARGO_PKG_VERSION"));
 
 pub(crate) struct Session {
     ready: bool,
     timeout: Duration,
+    memory_limit: u64,
+    cancel: CancelToken,
 }
 
 impl Session {
-    pub(crate) fn new(timeout: Duration) -> Self {
+    pub(crate) fn new(timeout: Duration, memory_limit: u64, cancel: CancelToken) -> Self {
         Self {
             ready: false,
             timeout,
+            memory_limit,
+            cancel,
         }
     }
 
@@ -39,8 +43,14 @@ impl Session {
         let id = message["id"].as_str().unwrap_or_default();
         let kind = message["kind"].as_str().unwrap_or_default();
         let bad_envelope = |reason| (Failure::invalid(reason).reply(hello_error, id, kind), false);
-        if message["protocol"].as_str() != Some(PROTOCOL) || !message["id"].is_string() {
-            return bad_envelope("expected protocol angreal/0 and a string id");
+        if message["protocol"].as_str() != Some(PROTOCOL) {
+            return (
+                Failure::invalid("expected protocol angreal/0").reply(hello_error, "", ""),
+                false,
+            );
+        }
+        if !message["id"].is_string() {
+            return bad_envelope("expected a string id");
         }
         match message_type {
             Some("hello") if !self.ready => {
@@ -62,15 +72,17 @@ impl Session {
                 let run = Run::new(
                     Limits {
                         time_limit: Some(self.timeout),
-                        memory_limit: Some(512 << 20),
+                        memory_limit: Some(self.memory_limit),
                         ..Limits::default()
                     },
                     Clock::system(),
-                    CancelToken::new(),
+                    self.cancel.clone(),
                     EngineMemory::new(),
                     1,
                 );
-                let result = match membership::solve(&message["input"], &run) {
+                let result = match memory::bounded(&run, self.memory_limit, |run| {
+                    membership::solve(&message["input"], run)
+                }) {
                     Ok(Some(cofactors)) => {
                         json!({"protocol": PROTOCOL, "type": "response", "id": id,
                         "kind": kind, "status": "ok", "certificate": {"cofactors": cofactors}})
@@ -84,6 +96,21 @@ impl Session {
             _ => bad_envelope("expected hello first, then requests with a string kind"),
         }
     }
+}
+
+pub(crate) fn oversized_reply(reply: &Value, correlate: bool) -> Value {
+    let echo = |field: &str| {
+        if correlate {
+            reply[field].as_str().unwrap_or_default()
+        } else {
+            ""
+        }
+    };
+    Failure::new("resource_limit", "response exceeds 1 MiB").reply(
+        reply["type"] == "hello_result",
+        echo("id"),
+        echo("kind"),
+    )
 }
 
 pub(crate) struct Failure {
