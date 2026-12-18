@@ -112,6 +112,31 @@ Neither a condition nor `Unknown` converts implicitly to a boolean.
 - **Mixing:** values the ring contains are absorbed; anything else raises and
   names the fix. There is no automatic move to a bigger ring.
 
+**Status (2026-12-18).** `crates/algebra/src/scoped.rs` implements the
+one-name constructor above. The ring owns the variable, including when a
+workspace already contains a symbol of that name. Its expressions retain
+the ring even after cancellation to a constant. For example:
+
+```python
+from verin import Integer, PolynomialRing, Rationals, Symbol
+
+R, x = PolynomialRing("x", coefficient_domain=Rationals)
+s = Symbol("s")
+p = R((s + 1)**2, variables={s: x})
+assert x.ring is R and p == (x + 1)**2
+assert p(2) == Integer(9)
+```
+
+`Ring` and `Field` are also roles of the standard sets. Mixed operations
+check the coefficient domain; conversion rejects nonpolynomial dependence
+and guards on the variable, including a denominator cancelled before the
+call. `FiniteField(q)` checks machine-word prime powers; integer and
+invertible-denominator rational coefficients use the prime subfield. This
+does not yet specify coordinates for arbitrary extension-field elements or
+a calling convention for several generators. The existing expression
+algorithms over rational and Gaussian coefficients are not promoted to
+algorithms over arbitrary fields by this constructor.
+
 ## Matrices
 
 - `Matrix` is immutable. Matrix symbols are `Symbol("A", domain=Reals**(m, n))`.
@@ -123,6 +148,21 @@ Neither a condition nor `Unknown` converts implicitly to a boolean.
 - `*` is the matrix product. There is no `@`.
 - `inverse`, `determinant`, the matrix exponential, and matrix powers are
   deferred (see [evaluation and laziness](evaluation-and-laziness.md)).
+
+### Deferred operations
+
+**Status (2026-12-18).** `Symbol("A", domain=Reals**(m, n))` accepts
+nonnegative integer dimensions, including symbols declared in `Naturals`.
+Shape facts distinguish a matrix from a scalar. `A.shape()` reads those
+facts; `A * B` checks the inner dimensions and preserves operand order.
+Entries, sums, products, transpose, trace, determinant, inverse, square
+solves, exponential and powers may remain symbolic. Inverting twice retains
+the nonzero determinant guard. No new result is treated as a proof.
+
+`A.inverse()`, `A.determinant()`, `exp(A)` and `A**n` defer computation
+and check squareness immediately. See [implemented shortcuts](evaluation-and-laziness.md#implemented-shortcuts).
+Inferred entry domains are not a request for strict ring arithmetic; the
+placement of `entry_domain=` on public signatures is still open.
 
 ## Units
 
