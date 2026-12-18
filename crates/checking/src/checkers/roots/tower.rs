@@ -2,7 +2,7 @@
 //! multiplication table. Each radical has its own generator, with repeated
 //! occurrences sharing a slot. Only the defining relations go into search.
 use super::{
-    minimal,
+    certificate, minimal,
     reading::{number, read_lambda},
     real,
 };
@@ -17,7 +17,7 @@ use crate::core::{
 };
 use cedar_arithmetic::{Integer, Rational as Q};
 use cedar_kernel::{BuiltinFunction as B, Ctx, Error, Expr, NodeView};
-use cedar_polynomials::{IntegerPolynomial as Poly, RationalPolynomial as P};
+use cedar_polynomials::{ComplexBox, IntegerPolynomial as Poly, RationalPolynomial as P};
 
 fn binary(op: Op, a: Kind, b: Kind) -> Kind {
     Kind::Binary(op, Box::new(a), Box::new(b))
@@ -221,17 +221,25 @@ impl Tower {
             let Some(i) = k.to_i64().and_then(|x| usize::try_from(x).ok()) else {
                 return Ok(None);
             };
-            let Some(area) = real::indexed(ctx, &q, i)? else {
+            let area = if let Some(a) = real::indexed(ctx, &q, i)? {
+                Some(a)
+            } else if let Some(a) = certificate::indexed(ctx, &q, i)? {
+                if a.imaginary_lower.is_zero() && a.imaginary_upper.is_zero() {
+                    Some(Interval {
+                        lo: a.real_lower,
+                        hi: a.real_upper,
+                    })
+                } else {
+                    None
+                }
+            } else {
                 return Ok(None);
             };
             let coeffs = pack(&P::from_integer_polynomial(&q), &mut self.literals);
             let Some(h) = attempt(horner(&coeffs, true, &self.literals, r))? else {
                 return Ok(None);
             };
-            (
-                substitute(&h.tree, &[Kind::Atom(self.atoms.len())]),
-                Some(area),
-            )
+            (substitute(&h.tree, &[Kind::Atom(self.atoms.len())]), area)
         } else {
             return Ok(None);
         };
@@ -287,6 +295,183 @@ pub(super) fn identifies(ctx: &Ctx<'_>, e: Expr, q: &Poly, a: &Interval) -> Resu
     Ok(attempt(check::contains(a, &b, ctx.run()))? == Some(true))
 }
 
+fn negate(a: &Interval) -> Interval {
+    Interval {
+        lo: a.hi.negate(),
+        hi: a.lo.negate(),
+    }
+}
+
+type Coordinates = (Interval, Interval);
+
+fn multiply(ctx: &Ctx<'_>, x: &Coordinates, y: &Coordinates) -> Result<Option<Coordinates>, Error> {
+    let (Some(ac), Some(bd), Some(ad), Some(bc)) = (
+        bounds(ctx, &x.0, &y.0, false)?,
+        bounds(ctx, &x.1, &y.1, false)?,
+        bounds(ctx, &x.0, &y.1, false)?,
+        bounds(ctx, &x.1, &y.0, false)?,
+    ) else {
+        return Ok(None);
+    };
+    Ok(bounds(ctx, &ac, &negate(&bd), true)?.zip(bounds(ctx, &ad, &bc, true)?))
+}
+
+// A numerical hint proposes a nonnegative magnitude. Exact squared
+// inequalities and the separately checked branch justify the enclosure.
+fn proposed_sqrt(ctx: &Ctx<'_>, x: &Interval, lo: Q, hi: Q) -> Result<Option<Interval>, Error> {
+    let run = ctx.run();
+    let eps = Q::new(Integer::ONE, Integer::ONE.shift_left(80), run)?;
+    let r = Interval {
+        lo: lo.subtract(&eps, run)?.max(Q::ZERO),
+        hi: hi.add(&eps, run)?,
+    };
+    Ok((attempt(check::radical(x, &r, run))? == Some(true)).then_some(r))
+}
+
+fn coordinates(
+    ctx: &Ctx<'_>,
+    e: Expr,
+    depth: usize,
+    fuel: &mut usize,
+) -> Result<Option<Coordinates>, Error> {
+    if depth == 0 || *fuel == 0 {
+        return Ok(None);
+    }
+    *fuel -= 1;
+    let zero = || point(Q::ZERO);
+    if let Some(q) = number(ctx, e)? {
+        return Ok(Some((point(q), zero())));
+    }
+    let NodeView::Call {
+        function: f,
+        arguments: args,
+    } = ctx.view(e)?
+    else {
+        return Ok(None);
+    };
+    if f == B::Add.id() || f == B::Multiply.id() {
+        let sum = f == B::Add.id();
+        let mut out = (point(if sum { Q::ZERO } else { Q::ONE }), zero());
+        for &a in args {
+            let Some(v) = coordinates(ctx, a, depth - 1, fuel)? else {
+                return Ok(None);
+            };
+            let next = if sum {
+                bounds(ctx, &out.0, &v.0, true)?.zip(bounds(ctx, &out.1, &v.1, true)?)
+            } else {
+                multiply(ctx, &out, &v)?
+            };
+            let Some(v) = next else {
+                return Ok(None);
+            };
+            out = v;
+        }
+        return Ok(Some(out));
+    }
+    let &[a, b] = args else {
+        return Ok(None);
+    };
+    if Some(f) == ctx.registry().function("root") {
+        let (Some(q), NodeView::Integer(k)) = (read_lambda(ctx, a)?, ctx.view(b)?) else {
+            return Ok(None);
+        };
+        let Some(i) = k.to_i64().and_then(|x| usize::try_from(x).ok()) else {
+            return Ok(None);
+        };
+        return Ok(certificate::indexed(ctx, &q, i)?.map(|b| {
+            (
+                Interval {
+                    lo: b.real_lower,
+                    hi: b.real_upper,
+                },
+                Interval {
+                    lo: b.imaginary_lower,
+                    hi: b.imaginary_upper,
+                },
+            )
+        }));
+    }
+    if f != B::Power.id() {
+        return Ok(None);
+    }
+    let Some(exp) = number(ctx, b)? else {
+        return Ok(None);
+    };
+    let (Some(n), Some(d)) = (exp.numerator().to_i64(), exp.denominator().to_i64()) else {
+        return Ok(None);
+    };
+    if d == 4 && matches!(n, 1 | 3) && number(ctx, a)? == Some(Q::ONE.negate()) {
+        let Some(hint) = minimal::area(ctx, e, 128)? else {
+            return Ok(None);
+        };
+        let half = Q::new(Integer::ONE, Integer::from_i64(2), ctx.run())?;
+        let Some(r) = proposed_sqrt(
+            ctx,
+            &point(half),
+            hint.imaginary_lower,
+            hint.imaginary_upper,
+        )?
+        else {
+            return Ok(None);
+        };
+        return Ok(Some((if n == 1 { copy(&r) } else { negate(&r) }, r)));
+    }
+    let Some(v) = coordinates(ctx, a, depth - 1, fuel)? else {
+        return Ok(None);
+    };
+    if d == 1 && (1..=32).contains(&n) {
+        let mut out = (copy(&v.0), copy(&v.1));
+        for _ in 1..n {
+            let Some(x) = multiply(ctx, &out, &v)? else {
+                return Ok(None);
+            };
+            out = x;
+        }
+        return Ok(Some(out));
+    }
+    if (n, d) != (1, 2) || !v.1.lo.is_zero() || !v.1.hi.is_zero() {
+        return Ok(None);
+    }
+    let run = ctx.run();
+    let neg = attempt(check::less(&v.0.hi, &Q::ZERO, run))? == Some(true);
+    let Some(hint) = minimal::area(ctx, e, 128)? else {
+        return Ok(None);
+    };
+    let (x, lo, hi) = if neg {
+        (negate(&v.0), hint.imaginary_lower, hint.imaginary_upper)
+    } else {
+        (v.0, hint.real_lower, hint.real_upper)
+    };
+    let Some(r) = proposed_sqrt(ctx, &x, lo, hi)? else {
+        return Ok(None);
+    };
+    Ok(Some(if neg { (zero(), r) } else { (r, zero()) }))
+}
+
+pub(super) fn identifies_complex(
+    ctx: &Ctx<'_>,
+    e: Expr,
+    q: &Poly,
+    a: &ComplexBox,
+) -> Result<bool, Error> {
+    let Some((re, im)) = coordinates(ctx, e, 24, &mut 128)? else {
+        return Ok(false);
+    };
+    let a_re = Interval {
+        lo: a.real_lower.clone(),
+        hi: a.real_upper.clone(),
+    };
+    let a_im = Interval {
+        lo: a.imaginary_lower.clone(),
+        hi: a.imaginary_upper.clone(),
+    };
+    Ok(
+        attempt(check::contains(&a_re, &re, ctx.run()))? == Some(true)
+            && attempt(check::contains(&a_im, &im, ctx.run()))? == Some(true)
+            && vanishes(ctx, e, q)?.is_some(),
+    )
+}
+
 /// Equality does not need minimality: both expressions must be roots of
 /// the same polynomial, inside the same certified singleton.
 pub(super) fn same(ctx: &Ctx<'_>, e: Expr, value: Expr, q: &Poly) -> Result<bool, Error> {
@@ -298,9 +483,13 @@ pub(super) fn same(ctx: &Ctx<'_>, e: Expr, value: Expr, q: &Poly) -> Result<bool
         && read_lambda(ctx, lambda)?.as_ref() == Some(q)
         && let NodeView::Integer(k) = ctx.view(k)?
         && let Some(i) = k.to_i64().and_then(|k| usize::try_from(k).ok())
-        && let Some(a) = real::indexed(ctx, q, i)?
     {
-        return identifies(ctx, e, q, &a);
+        if let Some(a) = real::indexed(ctx, q, i)? {
+            return identifies(ctx, e, q, &a);
+        }
+        if let Some(a) = certificate::indexed(ctx, q, i)? {
+            return identifies_complex(ctx, e, q, &a);
+        }
     }
     let Some(Some(a)) = vanishes(ctx, e, q)? else {
         return Ok(false);

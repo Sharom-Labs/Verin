@@ -6825,12 +6825,527 @@ def core.irreducible.quartic_square_sides
             let i3 ← b + i1
             ok (some (i2, i3))
 
+/-- [cedar_checking::core::isolation::Interval]
+    Source: 'crates/checking/src/core/isolation.rs', lines 85:0-88:1 -/
+structure core.isolation.Interval where
+  lo : cedar_arithmetic.rational.Rational
+  hi : cedar_arithmetic.rational.Rational
+
+/-- [cedar_checking::core::isolation::complex::Rectangle]
+    Source: 'crates/checking/src/core/isolation/complex.rs', lines 5:0-8:1 -/
+structure core.isolation.complex.Rectangle where
+  re : core.isolation.Interval
+  im : core.isolation.Interval
+
+/-- [cedar_checking::core::isolation::complex::Newton]
+    Source: 'crates/checking/src/core/isolation/complex.rs', lines 10:0-14:1 -/
+structure core.isolation.complex.Newton where
+  center : core.gaussian.Gaussian
+  radius : cedar_arithmetic.rational.Rational
+  step : core.gaussian.Gaussian
+
+/-- [cedar_checking::core::isolation::complex::norm]:
+    Source: 'crates/checking/src/core/isolation/complex.rs', lines 16:0-18:1 -/
+def core.isolation.complex.norm
+  (z : core.gaussian.Gaussian) (run : cedar_arithmetic.cedar_execution.run.Run) :
+  Result (core.result.Result cedar_arithmetic.rational.Rational
+    cedar_arithmetic.error.ArithmeticError)
+  := do
+  let r ← cedar_arithmetic.rational.Rational.abs z.real
+  let r1 ← cedar_arithmetic.rational.Rational.abs z.imaginary
+  let r2 ← cedar_arithmetic.rational.Rational.add r r1 run
+  let cf ← core.result.Result.Insts.CoreOpsTry.branch r2
+  match cf with
+  | core.ops.control_flow.ControlFlow.Continue val =>
+    ok (core.result.Result.Ok val)
+  | core.ops.control_flow.ControlFlow.Break residual =>
+    core.result.Result.Insts.CoreOpsTry_traitFromResidualResult.from_residual
+      cedar_arithmetic.rational.Rational
+      cedar_arithmetic.error.ArithmeticError.Insts.CoreConvertFromInterrupt
+      residual
+
+/-- [cedar_checking::core::isolation::complex::Jet]
+    Source: 'crates/checking/src/core/isolation/complex.rs', lines 20:0-24:1 -/
+structure core.isolation.complex.Jet where
+  value : core.gaussian.Gaussian
+  slope : core.gaussian.Gaussian
+  error : cedar_arithmetic.rational.Rational
+
 /-- [cedar_checking::core::solutions::Coeffs]
     Source: 'crates/checking/src/core/solutions.rs', lines 143:0-146:1 -/
 @[discriminant isize]
 inductive core.solutions.Coeffs where
 | Last : Std.Usize → core.solutions.Coeffs
 | More : Std.Usize → core.solutions.Coeffs → core.solutions.Coeffs
+
+/-- [cedar_checking::core::isolation::complex::horner]:
+    Source: 'crates/checking/src/core/isolation/complex.rs', lines 29:0-51:1 -/
+def core.isolation.complex.horner
+  (p : core.solutions.Coeffs) (c : core.gaussian.Gaussian)
+  (cn : cedar_arithmetic.rational.Rational)
+  (twice : cedar_arithmetic.rational.Rational)
+  (lits : Slice cedar_arithmetic.rational.Rational)
+  (run : cedar_arithmetic.cedar_execution.run.Run) :
+  Result (core.result.Result core.isolation.complex.Jet
+    cedar_arithmetic.error.ArithmeticError)
+  := do
+  match p with
+  | core.solutions.Coeffs.Last i =>
+    let i1 := Slice.len lits
+    if i < i1
+    then
+      let r ← Slice.index_usize lits i
+      let r1 ←
+        cedar_arithmetic.rational.Rational.Insts.CoreCloneClone.clone r
+      let g ← core.gaussian.Gaussian.impl.real r1
+      let g1 ← core.gaussian.Gaussian.ZERO
+      let r2 ← cedar_arithmetic.rational.Rational.ZERO
+      ok (core.result.Result.Ok { value := g, slope := g1, error := r2 })
+    else
+      ok (core.result.Result.Err
+        cedar_arithmetic.error.ArithmeticError.NotDetermined)
+  | core.solutions.Coeffs.More i tail =>
+    let i1 := Slice.len lits
+    if i < i1
+    then
+      let r ← core.isolation.complex.horner tail c cn twice lits run
+      let cf ← core.result.Result.Insts.CoreOpsTry.branch r
+      match cf with
+      | core.ops.control_flow.ControlFlow.Continue val =>
+        let r1 ← Slice.index_usize lits i
+        let r2 ←
+          cedar_arithmetic.rational.Rational.Insts.CoreCloneClone.clone r1
+        let g ← core.gaussian.Gaussian.impl.real r2
+        let r3 ← core.gaussian.Gaussian.multiply c val.value run
+        let cf1 ← core.result.Result.Insts.CoreOpsTry.branch r3
+        match cf1 with
+        | core.ops.control_flow.ControlFlow.Continue val1 =>
+          let r4 ← core.gaussian.Gaussian.add g val1 run
+          let cf2 ← core.result.Result.Insts.CoreOpsTry.branch r4
+          match cf2 with
+          | core.ops.control_flow.ControlFlow.Continue val2 =>
+            let r5 ← core.gaussian.Gaussian.multiply c val.slope run
+            let cf3 ← core.result.Result.Insts.CoreOpsTry.branch r5
+            match cf3 with
+            | core.ops.control_flow.ControlFlow.Continue val3 =>
+              let r6 ← core.gaussian.Gaussian.add val.value val3 run
+              let cf4 ← core.result.Result.Insts.CoreOpsTry.branch r6
+              match cf4 with
+              | core.ops.control_flow.ControlFlow.Continue val4 =>
+                let r7 ←
+                  cedar_arithmetic.rational.Rational.multiply cn val.error run
+                let cf5 ← core.result.Result.Insts.CoreOpsTry.branch r7
+                match cf5 with
+                | core.ops.control_flow.ControlFlow.Continue val5 =>
+                  let r8 ← core.isolation.complex.norm val.slope run
+                  let cf6 ← core.result.Result.Insts.CoreOpsTry.branch r8
+                  match cf6 with
+                  | core.ops.control_flow.ControlFlow.Continue val6 =>
+                    let r9 ←
+                      cedar_arithmetic.rational.Rational.add val6 val.error run
+                    let cf7 ← core.result.Result.Insts.CoreOpsTry.branch r9
+                    match cf7 with
+                    | core.ops.control_flow.ControlFlow.Continue val7 =>
+                      let r10 ←
+                        cedar_arithmetic.rational.Rational.multiply twice val7
+                          run
+                      let cf8 ←
+                        core.result.Result.Insts.CoreOpsTry.branch r10
+                      match cf8 with
+                      | core.ops.control_flow.ControlFlow.Continue val8 =>
+                        let r11 ←
+                          cedar_arithmetic.rational.Rational.add val5 val8 run
+                        let cf9 ←
+                          core.result.Result.Insts.CoreOpsTry.branch r11
+                        match cf9 with
+                        | core.ops.control_flow.ControlFlow.Continue val9 =>
+                          ok (core.result.Result.Ok
+                            { value := val2, slope := val4, error := val9 })
+                        | core.ops.control_flow.ControlFlow.Break residual =>
+                          core.result.Result.Insts.CoreOpsTry_traitFromResidualResult.from_residual
+                            core.isolation.complex.Jet
+                            cedar_arithmetic.error.ArithmeticError.Insts.CoreConvertFromInterrupt
+                            residual
+                      | core.ops.control_flow.ControlFlow.Break residual =>
+                        core.result.Result.Insts.CoreOpsTry_traitFromResidualResult.from_residual
+                          core.isolation.complex.Jet
+                          cedar_arithmetic.error.ArithmeticError.Insts.CoreConvertFromInterrupt
+                          residual
+                    | core.ops.control_flow.ControlFlow.Break residual =>
+                      core.result.Result.Insts.CoreOpsTry_traitFromResidualResult.from_residual
+                        core.isolation.complex.Jet
+                        cedar_arithmetic.error.ArithmeticError.Insts.CoreConvertFromInterrupt
+                        residual
+                  | core.ops.control_flow.ControlFlow.Break residual =>
+                    core.result.Result.Insts.CoreOpsTry_traitFromResidualResult.from_residual
+                      core.isolation.complex.Jet (core.convert.FromSame
+                      cedar_arithmetic.error.ArithmeticError) residual
+                | core.ops.control_flow.ControlFlow.Break residual =>
+                  core.result.Result.Insts.CoreOpsTry_traitFromResidualResult.from_residual
+                    core.isolation.complex.Jet
+                    cedar_arithmetic.error.ArithmeticError.Insts.CoreConvertFromInterrupt
+                    residual
+              | core.ops.control_flow.ControlFlow.Break residual =>
+                core.result.Result.Insts.CoreOpsTry_traitFromResidualResult.from_residual
+                  core.isolation.complex.Jet (core.convert.FromSame
+                  cedar_arithmetic.error.ArithmeticError) residual
+            | core.ops.control_flow.ControlFlow.Break residual =>
+              core.result.Result.Insts.CoreOpsTry_traitFromResidualResult.from_residual
+                core.isolation.complex.Jet (core.convert.FromSame
+                cedar_arithmetic.error.ArithmeticError) residual
+          | core.ops.control_flow.ControlFlow.Break residual =>
+            core.result.Result.Insts.CoreOpsTry_traitFromResidualResult.from_residual
+              core.isolation.complex.Jet (core.convert.FromSame
+              cedar_arithmetic.error.ArithmeticError) residual
+        | core.ops.control_flow.ControlFlow.Break residual =>
+          core.result.Result.Insts.CoreOpsTry_traitFromResidualResult.from_residual
+            core.isolation.complex.Jet (core.convert.FromSame
+            cedar_arithmetic.error.ArithmeticError) residual
+      | core.ops.control_flow.ControlFlow.Break residual =>
+        core.result.Result.Insts.CoreOpsTry_traitFromResidualResult.from_residual
+          core.isolation.complex.Jet (core.convert.FromSame
+          cedar_arithmetic.error.ArithmeticError) residual
+    else
+      ok (core.result.Result.Err
+        cedar_arithmetic.error.ArithmeticError.NotDetermined)
+partial_fixpoint
+
+/-- [cedar_checking::core::isolation::less]:
+    Source: 'crates/checking/src/core/isolation.rs', lines 82:0-84:1 -/
+def core.isolation.less
+  (a : cedar_arithmetic.rational.Rational)
+  (b : cedar_arithmetic.rational.Rational) (run : cedar_arithmetic.cedar_execution.run.Run) :
+  Result (core.result.Result Bool cedar_arithmetic.error.ArithmeticError)
+  := do
+  let r ← cedar_arithmetic.rational.Rational.subtract a b run
+  let cf ← core.result.Result.Insts.CoreOpsTry.branch r
+  match cf with
+  | core.ops.control_flow.ControlFlow.Continue val =>
+    let i ← cedar_arithmetic.rational.Rational.impl.numerator val
+    let b1 ← cedar_arithmetic.integer.Integer.is_negative i
+    ok (core.result.Result.Ok b1)
+  | core.ops.control_flow.ControlFlow.Break residual =>
+    core.result.Result.Insts.CoreOpsTry_traitFromResidualResult.from_residual
+      Bool
+      cedar_arithmetic.error.ArithmeticError.Insts.CoreConvertFromInterrupt
+      residual
+
+/-- [cedar_checking::core::isolation::complex::fits]:
+    Source: 'crates/checking/src/core/isolation/complex.rs', lines 53:0-60:1 -/
+def core.isolation.complex.fits
+  (center : cedar_arithmetic.rational.Rational)
+  (radius : cedar_arithmetic.rational.Rational) (a : core.isolation.Interval)
+  (run : cedar_arithmetic.cedar_execution.run.Run) :
+  Result (core.result.Result Bool cedar_arithmetic.error.ArithmeticError)
+  := do
+  let r ← cedar_arithmetic.rational.Rational.subtract center radius run
+  let cf ← core.result.Result.Insts.CoreOpsTry.branch r
+  match cf with
+  | core.ops.control_flow.ControlFlow.Continue val =>
+    let r1 ← cedar_arithmetic.rational.Rational.add center radius run
+    let cf1 ← core.result.Result.Insts.CoreOpsTry.branch r1
+    match cf1 with
+    | core.ops.control_flow.ControlFlow.Continue val1 =>
+      let r2 ← core.isolation.less a.lo val run
+      let cf2 ← core.result.Result.Insts.CoreOpsTry.branch r2
+      match cf2 with
+      | core.ops.control_flow.ControlFlow.Continue val2 =>
+        if val2
+        then core.isolation.less val1 a.hi run
+        else ok (core.result.Result.Ok false)
+      | core.ops.control_flow.ControlFlow.Break residual =>
+        core.result.Result.Insts.CoreOpsTry_traitFromResidualResult.from_residual
+          Bool (core.convert.FromSame cedar_arithmetic.error.ArithmeticError)
+          residual
+    | core.ops.control_flow.ControlFlow.Break residual =>
+      core.result.Result.Insts.CoreOpsTry_traitFromResidualResult.from_residual
+        Bool
+        cedar_arithmetic.error.ArithmeticError.Insts.CoreConvertFromInterrupt
+        residual
+  | core.ops.control_flow.ControlFlow.Break residual =>
+    core.result.Result.Insts.CoreOpsTry_traitFromResidualResult.from_residual
+      Bool
+      cedar_arithmetic.error.ArithmeticError.Insts.CoreConvertFromInterrupt
+      residual
+
+/-- [cedar_checking::core::isolation::complex::isolate]:
+    Source: 'crates/checking/src/core/isolation/complex.rs', lines 62:0-90:1 -/
+def core.isolation.complex.isolate
+  (p : core.solutions.Coeffs) (a : core.isolation.complex.Rectangle)
+  (hint : core.isolation.complex.Newton)
+  (lits : Slice cedar_arithmetic.rational.Rational)
+  (run : cedar_arithmetic.cedar_execution.run.Run) :
+  Result (core.result.Result Bool cedar_arithmetic.error.ArithmeticError)
+  := do
+  let r ← cedar_arithmetic.rational.Rational.ZERO
+  let r1 ← core.isolation.less r hint.radius run
+  let cf ← core.result.Result.Insts.CoreOpsTry.branch r1
+  match cf with
+  | core.ops.control_flow.ControlFlow.Continue val =>
+    if val
+    then
+      let r2 ←
+        core.isolation.complex.fits hint.center.real hint.radius a.re run
+      let cf1 ← core.result.Result.Insts.CoreOpsTry.branch r2
+      match cf1 with
+      | core.ops.control_flow.ControlFlow.Continue val1 =>
+        if val1
+        then
+          let r3 ←
+            core.isolation.complex.fits hint.center.imaginary hint.radius
+              a.im run
+          let cf2 ← core.result.Result.Insts.CoreOpsTry.branch r3
+          match cf2 with
+          | core.ops.control_flow.ControlFlow.Continue val2 =>
+            if val2
+            then
+              let r4 ←
+                cedar_arithmetic.rational.Rational.subtract a.re.hi a.re.lo run
+              let cf3 ← core.result.Result.Insts.CoreOpsTry.branch r4
+              match cf3 with
+              | core.ops.control_flow.ControlFlow.Continue val3 =>
+                let r5 ←
+                  cedar_arithmetic.rational.Rational.subtract a.im.hi
+                    a.im.lo run
+                let cf4 ← core.result.Result.Insts.CoreOpsTry.branch r5
+                match cf4 with
+                | core.ops.control_flow.ControlFlow.Continue val4 =>
+                  let r6 ←
+                    cedar_arithmetic.rational.Rational.add val3 val4 run
+                  let cf5 ← core.result.Result.Insts.CoreOpsTry.branch r6
+                  match cf5 with
+                  | core.ops.control_flow.ControlFlow.Continue val5 =>
+                    let r7 ←
+                      cedar_arithmetic.rational.Rational.add val5 val5 run
+                    let cf6 ← core.result.Result.Insts.CoreOpsTry.branch r7
+                    match cf6 with
+                    | core.ops.control_flow.ControlFlow.Continue val6 =>
+                      let r8 ← core.isolation.complex.norm hint.center run
+                      let cf7 ← core.result.Result.Insts.CoreOpsTry.branch r8
+                      match cf7 with
+                      | core.ops.control_flow.ControlFlow.Continue val7 =>
+                        let r9 ←
+                          core.isolation.complex.horner p hint.center val7 val6
+                            lits run
+                        let cf8 ←
+                          core.result.Result.Insts.CoreOpsTry.branch r9
+                        match cf8 with
+                        | core.ops.control_flow.ControlFlow.Continue val8 =>
+                          let g ← core.gaussian.Gaussian.ONE
+                          let r10 ←
+                            core.gaussian.Gaussian.multiply hint.step
+                              val8.slope run
+                          let cf9 ←
+                            core.result.Result.Insts.CoreOpsTry.branch r10
+                          match cf9 with
+                          | core.ops.control_flow.ControlFlow.Continue val9 =>
+                            let r11 ←
+                              core.gaussian.Gaussian.subtract g val9 run
+                            let cf10 ←
+                              core.result.Result.Insts.CoreOpsTry.branch r11
+                            match cf10 with
+                            | core.ops.control_flow.ControlFlow.Continue val10
+                              =>
+                              let r12 ← core.isolation.complex.norm val10 run
+                              let cf11 ←
+                                core.result.Result.Insts.CoreOpsTry.branch r12
+                              match cf11 with
+                              | core.ops.control_flow.ControlFlow.Continue
+                                val11 =>
+                                let r13 ←
+                                  core.isolation.complex.norm hint.step run
+                                let cf12 ←
+                                  core.result.Result.Insts.CoreOpsTry.branch
+                                    r13
+                                match cf12 with
+                                | core.ops.control_flow.ControlFlow.Continue
+                                  val12 =>
+                                  let r14 ←
+                                    cedar_arithmetic.rational.Rational.multiply
+                                      val12 val8.error run
+                                  let cf13 ←
+                                    core.result.Result.Insts.CoreOpsTry.branch
+                                      r14
+                                  match cf13 with
+                                  | core.ops.control_flow.ControlFlow.Continue
+                                    val13 =>
+                                    let r15 ←
+                                      cedar_arithmetic.rational.Rational.add
+                                        val11 val13 run
+                                    let cf14 ←
+                                      core.result.Result.Insts.CoreOpsTry.branch
+                                        r15
+                                    match cf14 with
+                                    |
+                                      core.ops.control_flow.ControlFlow.Continue
+                                      val14 =>
+                                      let r16 ←
+                                        cedar_arithmetic.rational.Rational.add
+                                          val14 val14 run
+                                      let cf15 ←
+                                        core.result.Result.Insts.CoreOpsTry.branch
+                                          r16
+                                      match cf15 with
+                                      |
+                                        core.ops.control_flow.ControlFlow.Continue
+                                        val15 =>
+                                        let r17 ←
+                                          cedar_arithmetic.rational.Rational.ONE
+                                        let r18 ←
+                                          core.isolation.less val15 r17 run
+                                        let cf16 ←
+                                          core.result.Result.Insts.CoreOpsTry.branch
+                                            r18
+                                        match cf16 with
+                                        |
+                                          core.ops.control_flow.ControlFlow.Continue
+                                          val16 =>
+                                          if val16
+                                          then
+                                            let r19 ←
+                                              core.gaussian.Gaussian.multiply
+                                                hint.step val8.value run
+                                            let cf17 ←
+                                              core.result.Result.Insts.CoreOpsTry.branch
+                                                r19
+                                            match cf17 with
+                                            |
+                                              core.ops.control_flow.ControlFlow.Continue
+                                              val17 =>
+                                              let r20 ←
+                                                core.isolation.complex.norm
+                                                  val17 run
+                                              let cf18 ←
+                                                core.result.Result.Insts.CoreOpsTry.branch
+                                                  r20
+                                              match cf18 with
+                                              |
+                                                core.ops.control_flow.ControlFlow.Continue
+                                                val18 =>
+                                                let r21 ←
+                                                  cedar_arithmetic.rational.Rational.add
+                                                    val18 val18 run
+                                                let cf19 ←
+                                                  core.result.Result.Insts.CoreOpsTry.branch
+                                                    r21
+                                                match cf19 with
+                                                |
+                                                  core.ops.control_flow.ControlFlow.Continue
+                                                  val19 =>
+                                                  core.isolation.less val19
+                                                    hint.radius run
+                                                |
+                                                  core.ops.control_flow.ControlFlow.Break
+                                                  residual =>
+                                                  core.result.Result.Insts.CoreOpsTry_traitFromResidualResult.from_residual
+                                                    Bool
+                                                    cedar_arithmetic.error.ArithmeticError.Insts.CoreConvertFromInterrupt
+                                                    residual
+                                              |
+                                                core.ops.control_flow.ControlFlow.Break
+                                                residual =>
+                                                core.result.Result.Insts.CoreOpsTry_traitFromResidualResult.from_residual
+                                                  Bool (core.convert.FromSame
+                                                  cedar_arithmetic.error.ArithmeticError)
+                                                  residual
+                                            |
+                                              core.ops.control_flow.ControlFlow.Break
+                                              residual =>
+                                              core.result.Result.Insts.CoreOpsTry_traitFromResidualResult.from_residual
+                                                Bool (core.convert.FromSame
+                                                cedar_arithmetic.error.ArithmeticError)
+                                                residual
+                                          else ok (core.result.Result.Ok false)
+                                        |
+                                          core.ops.control_flow.ControlFlow.Break
+                                          residual =>
+                                          core.result.Result.Insts.CoreOpsTry_traitFromResidualResult.from_residual
+                                            Bool (core.convert.FromSame
+                                            cedar_arithmetic.error.ArithmeticError)
+                                            residual
+                                      | core.ops.control_flow.ControlFlow.Break
+                                        residual =>
+                                        core.result.Result.Insts.CoreOpsTry_traitFromResidualResult.from_residual
+                                          Bool
+                                          cedar_arithmetic.error.ArithmeticError.Insts.CoreConvertFromInterrupt
+                                          residual
+                                    | core.ops.control_flow.ControlFlow.Break
+                                      residual =>
+                                      core.result.Result.Insts.CoreOpsTry_traitFromResidualResult.from_residual
+                                        Bool
+                                        cedar_arithmetic.error.ArithmeticError.Insts.CoreConvertFromInterrupt
+                                        residual
+                                  | core.ops.control_flow.ControlFlow.Break
+                                    residual =>
+                                    core.result.Result.Insts.CoreOpsTry_traitFromResidualResult.from_residual
+                                      Bool
+                                      cedar_arithmetic.error.ArithmeticError.Insts.CoreConvertFromInterrupt
+                                      residual
+                                | core.ops.control_flow.ControlFlow.Break
+                                  residual =>
+                                  core.result.Result.Insts.CoreOpsTry_traitFromResidualResult.from_residual
+                                    Bool (core.convert.FromSame
+                                    cedar_arithmetic.error.ArithmeticError)
+                                    residual
+                              | core.ops.control_flow.ControlFlow.Break
+                                residual =>
+                                core.result.Result.Insts.CoreOpsTry_traitFromResidualResult.from_residual
+                                  Bool (core.convert.FromSame
+                                  cedar_arithmetic.error.ArithmeticError)
+                                  residual
+                            | core.ops.control_flow.ControlFlow.Break residual
+                              =>
+                              core.result.Result.Insts.CoreOpsTry_traitFromResidualResult.from_residual
+                                Bool (core.convert.FromSame
+                                cedar_arithmetic.error.ArithmeticError)
+                                residual
+                          | core.ops.control_flow.ControlFlow.Break residual =>
+                            core.result.Result.Insts.CoreOpsTry_traitFromResidualResult.from_residual
+                              Bool (core.convert.FromSame
+                              cedar_arithmetic.error.ArithmeticError) residual
+                        | core.ops.control_flow.ControlFlow.Break residual =>
+                          core.result.Result.Insts.CoreOpsTry_traitFromResidualResult.from_residual
+                            Bool (core.convert.FromSame
+                            cedar_arithmetic.error.ArithmeticError) residual
+                      | core.ops.control_flow.ControlFlow.Break residual =>
+                        core.result.Result.Insts.CoreOpsTry_traitFromResidualResult.from_residual
+                          Bool (core.convert.FromSame
+                          cedar_arithmetic.error.ArithmeticError) residual
+                    | core.ops.control_flow.ControlFlow.Break residual =>
+                      core.result.Result.Insts.CoreOpsTry_traitFromResidualResult.from_residual
+                        Bool
+                        cedar_arithmetic.error.ArithmeticError.Insts.CoreConvertFromInterrupt
+                        residual
+                  | core.ops.control_flow.ControlFlow.Break residual =>
+                    core.result.Result.Insts.CoreOpsTry_traitFromResidualResult.from_residual
+                      Bool
+                      cedar_arithmetic.error.ArithmeticError.Insts.CoreConvertFromInterrupt
+                      residual
+                | core.ops.control_flow.ControlFlow.Break residual =>
+                  core.result.Result.Insts.CoreOpsTry_traitFromResidualResult.from_residual
+                    Bool
+                    cedar_arithmetic.error.ArithmeticError.Insts.CoreConvertFromInterrupt
+                    residual
+              | core.ops.control_flow.ControlFlow.Break residual =>
+                core.result.Result.Insts.CoreOpsTry_traitFromResidualResult.from_residual
+                  Bool
+                  cedar_arithmetic.error.ArithmeticError.Insts.CoreConvertFromInterrupt
+                  residual
+            else ok (core.result.Result.Ok false)
+          | core.ops.control_flow.ControlFlow.Break residual =>
+            core.result.Result.Insts.CoreOpsTry_traitFromResidualResult.from_residual
+              Bool (core.convert.FromSame
+              cedar_arithmetic.error.ArithmeticError) residual
+        else ok (core.result.Result.Ok false)
+      | core.ops.control_flow.ControlFlow.Break residual =>
+        core.result.Result.Insts.CoreOpsTry_traitFromResidualResult.from_residual
+          Bool (core.convert.FromSame cedar_arithmetic.error.ArithmeticError)
+          residual
+    else ok (core.result.Result.Ok false)
+  | core.ops.control_flow.ControlFlow.Break residual =>
+    core.result.Result.Insts.CoreOpsTry_traitFromResidualResult.from_residual
+      Bool (core.convert.FromSame cedar_arithmetic.error.ArithmeticError)
+      residual
 
 /-- [cedar_checking::core::isolation::Chain]
     Source: 'crates/checking/src/core/isolation.rs', lines 14:0-17:1 -/
@@ -7233,32 +7748,6 @@ def core.isolation.endpoint
     core.result.Result.Insts.CoreOpsTry_traitFromResidualResult.from_residual
       Std.Usize (core.convert.FromSame cedar_arithmetic.error.ArithmeticError)
       residual
-
-/-- [cedar_checking::core::isolation::less]:
-    Source: 'crates/checking/src/core/isolation.rs', lines 82:0-84:1 -/
-def core.isolation.less
-  (a : cedar_arithmetic.rational.Rational)
-  (b : cedar_arithmetic.rational.Rational) (run : cedar_arithmetic.cedar_execution.run.Run) :
-  Result (core.result.Result Bool cedar_arithmetic.error.ArithmeticError)
-  := do
-  let r ← cedar_arithmetic.rational.Rational.subtract a b run
-  let cf ← core.result.Result.Insts.CoreOpsTry.branch r
-  match cf with
-  | core.ops.control_flow.ControlFlow.Continue val =>
-    let i ← cedar_arithmetic.rational.Rational.impl.numerator val
-    let b1 ← cedar_arithmetic.integer.Integer.is_negative i
-    ok (core.result.Result.Ok b1)
-  | core.ops.control_flow.ControlFlow.Break residual =>
-    core.result.Result.Insts.CoreOpsTry_traitFromResidualResult.from_residual
-      Bool
-      cedar_arithmetic.error.ArithmeticError.Insts.CoreConvertFromInterrupt
-      residual
-
-/-- [cedar_checking::core::isolation::Interval]
-    Source: 'crates/checking/src/core/isolation.rs', lines 85:0-88:1 -/
-structure core.isolation.Interval where
-  lo : cedar_arithmetic.rational.Rational
-  hi : cedar_arithmetic.rational.Rational
 
 /-- [cedar_checking::core::isolation::isolate]:
     Source: 'crates/checking/src/core/isolation.rs', lines 89:0-112:1 -/
