@@ -35,6 +35,9 @@ use crate::expression::Expression;
 pub(crate) enum Kind {
     Expression,
     LazyExpression,
+    PolynomialRing,
+    RingElement,
+    Indeterminate,
     Integer,
     Rational,
     Float,
@@ -50,6 +53,13 @@ pub(crate) enum Kind {
     Solution,
     OffsetScale,
 }
+
+#[pyclass(module="verin",extends=Expression,frozen)]
+pub(crate) struct PolynomialRing {}
+#[pyclass(module="verin",name="_RingElement",extends=Expression,subclass,frozen)]
+pub(crate) struct RingElement {}
+#[pyclass(module="verin",extends=RingElement,frozen)]
+pub(crate) struct Indeterminate {}
 
 /// A pending engine operation with captured settings.
 #[pyclass(module = "verin", name = "LazyExpression", extends = Expression, frozen)]
@@ -169,6 +179,13 @@ pub(crate) fn wrap(
 ) -> PyResult<Py<PyAny>> {
     let base = PyClassInitializer::from(Expression::new(handle, workspace));
     match kind {
+        Kind::PolynomialRing => any(Py::new(py, base.add_subclass(PolynomialRing {}))),
+        Kind::RingElement => any(Py::new(py, base.add_subclass(RingElement {}))),
+        Kind::Indeterminate => any(Py::new(
+            py,
+            base.add_subclass(RingElement {})
+                .add_subclass(Indeterminate {}),
+        )),
         Kind::Expression => any(Py::new(py, base)),
         Kind::LazyExpression => any(Py::new(py, base.add_subclass(LazyExpression {}))),
         Kind::Integer => any(Py::new(
@@ -222,7 +239,17 @@ fn class_of(ctx: &Ctx<'_>, e: Expr, node: NodeKind) -> Result<Kind, Error> {
         NodeKind::Call(function) if Some(function) == numeric_approximation() => {
             Kind::Approximation
         }
-        NodeKind::Call(function) => call_kind(function),
+        NodeKind::Call(function) => match ctx
+            .registry()
+            .function_descriptor(function)
+            .map(|d| d.name.as_str())
+        {
+            Some("PolynomialRing") => Kind::PolynomialRing,
+            Some("Indeterminate") => Kind::Indeterminate,
+            Some("ring_element") => Kind::RingElement,
+            Some("FiniteField") => Kind::SetExpression,
+            _ => call_kind(function),
+        },
         NodeKind::Integer => Kind::Integer,
         NodeKind::Rational => Kind::Rational,
         NodeKind::Symbol => symbol_kind(ctx, e)?,

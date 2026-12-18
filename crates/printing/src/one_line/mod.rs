@@ -221,6 +221,9 @@ impl<'w> Printer<'_, 'w> {
     }
 
     fn call(&mut self, e: Expr, function: FunctionId, arguments: &'w [Expr]) -> Result<(), Error> {
+        if crate::rings::write(self.ctx, self.out, function, arguments, false)? {
+            return Ok(());
+        }
         if self.units
             && let Some(units::Display { coefficient, .. }) = units::display(self.ctx, e)?
         {

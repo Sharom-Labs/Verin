@@ -25,6 +25,9 @@ pub(crate) fn degree_operation(ctx: &Ctx<'_>, arguments: &[Value]) -> Result<Val
         variable_expressions.push(*variable);
     }
     let (value, _) = split_guards(ctx, *expression)?;
+    if let Some(d) = crate::scoped::degree(ctx, value, &variable_expressions)? {
+        return Ok(d);
+    }
     let mut generators = Generators::of(ctx, &[value], Mode::NumericRoots)?;
     let indices = match variable_indices(ctx, &generators, &variable_expressions)? {
         Some(indices) => indices,

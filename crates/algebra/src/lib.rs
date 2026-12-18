@@ -13,12 +13,18 @@ mod error;
 mod guards;
 mod operations;
 mod ring;
+mod scoped;
 
 use verin_kernel::{RegistrationError, RegistryBuilder};
 
 /// The operations [`register`] adds, for registries built from a subset of
 /// crates (tests): pass them to `RegistryBuilder::finish`.
 pub const OPERATIONS: &[&str] = &[
+    "polynomial_ring",
+    "finite_field",
+    "ring",
+    "polynomial_ring.apply",
+    "polynomial_ring.evaluate",
     "expand",
     "factor",
     "cancel",
@@ -37,6 +43,7 @@ pub const OPERATIONS: &[&str] = &[
 
 /// Registers this area's operations.
 pub fn register(builder: &mut RegistryBuilder) -> Result<(), RegistrationError> {
+    scoped::register(builder)?;
     builder.operation("expand", operations::expand::expand_operation)?;
     builder.operation("factor", operations::factor::factor_operation)?;
     builder.operation("cancel", operations::cancel::cancel_operation)?;

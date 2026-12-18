@@ -129,3 +129,34 @@ def test_reduce_and_ideal_membership_are_methods():
     assert (2 * y**2 - 1).is_in_ideal(ideal, [x, y])
     assert not (y**2 - 1).is_in_ideal(ideal, [x, y])
     assert is_zero_dimensional(ideal, [x, y])
+
+
+def test_ring_scope_conversion_and_evaluation():
+    from verin import PolynomialRing, Rationals, Indeterminate, InvalidArgument
+    ring, t = PolynomialRing("t", coefficient_domain=Rationals)
+    ordinary, s = Symbol("t"), Symbol("s")
+    assert isinstance(t, Indeterminate) and t.ring == ring and t != ordinary
+    p = ring((ordinary + 1)**2)
+    assert p == ring((s + 1)**2, variables=s) == (t + 1)**2
+    assert p.degree(variables=t) == 2 and p(3) == Integer(16)
+    assert (p-p).ring == ring and (p-p)(4) == Integer(0)
+    assert eval(repr(p)) == p
+    with pytest.raises(InvalidArgument):
+        ring(ordinary+s, variables={s:t})
+    with pytest.raises(InvalidArgument):
+        ring(s)
+
+
+def test_no_implicit_ring_extension():
+    from verin import PolynomialRing, Rationals, Integers, InvalidArgument, FiniteField
+    _, a = PolynomialRing("a", coefficient_domain=Integers)
+    _, b = PolynomialRing("a", coefficient_domain=Rationals)
+    with pytest.raises(InvalidArgument):
+        a + b
+    with pytest.raises(InvalidArgument):
+        a + Rational(1, 2)
+    assert (b + Rational(1, 2))(2) == Rational(5, 2)
+    _, u = PolynomialRing("u", coefficient_domain=FiniteField(9))
+    assert (u+1)**3 == u**3 + 1
+    with pytest.raises(InvalidArgument):
+        FiniteField(6)

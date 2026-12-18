@@ -21,6 +21,9 @@ from verin._verin import (
     Integer,
     LazyExpression,
     Matrix,
+    PolynomialRing,
+    Indeterminate,
+    _RingElement,
     Number,
     Operator,
     Rational,
@@ -119,6 +122,19 @@ def derivative_of(function: Function, position: int) -> Function:
     build these heads; this spelling is the code form that reads them back."""
     return _verin.construct("derivative_of", function, position)
 
+from verin._operations import algebra as _algebra
+from verin._operations.algebra import finite_field as FiniteField
+
+
+def _polynomial_ring(cls, name, *, coefficient_domain):
+    return tuple(_algebra.polynomial_ring(name, coefficient_domain))
+
+
+PolynomialRing.__new__ = staticmethod(_polynomial_ring)
+PolynomialRing.__call__ = _algebra.POLYNOMIALRING_METHODS[0].__call__
+_RingElement.__call__ = _algebra._RINGELEMENT_METHODS[0].__call__
+_RingElement.ring = _algebra._RINGELEMENT_METHODS[0].ring
+
 from verin import _matrices  # noqa: E402, F401
 from verin._piecewise import Piecewise  # noqa: E402
 from verin._solutions import Case  # noqa: E402
@@ -155,6 +171,9 @@ __all__ = [
     "LazyExpression",
     "Unknown",
     "Matrix",
+    "PolynomialRing",
+    "Indeterminate",
+    "FiniteField",
     "Number",
     "Operator",
     "Piecewise",

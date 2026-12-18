@@ -4,6 +4,109 @@ const EQUAL_WHERE_DEFINED: &str = "The result equals `expression` wherever `expr
 
 pub const OPERATIONS: &[Operation] = &[
     Operation {
+        name: "polynomial_ring",
+        area: Area::Algebra,
+        style: CallStyle::Function,
+        parameters: &[
+            Parameter::required("name", Type::Text, "The name."),
+            Parameter::required(
+                "coefficient_domain",
+                Type::Expression,
+                "The coefficient domain.",
+            ),
+        ],
+        result: Type::List(&Type::Expression),
+        lazy: LazyForm::No,
+        cacheable: false,
+        claim: Claim::None {
+            reason: "Ring construction and evaluation define their values.",
+        },
+        certificate: Certification::None {
+            reason: "No ring checker is registered.",
+        },
+        documentation: "Returns a polynomial ring and its scoped indeterminate.",
+    },
+    Operation {
+        name: "finite_field",
+        area: Area::Algebra,
+        style: CallStyle::Function,
+        parameters: &[Parameter::required("q", Type::Integer, "The q.")],
+        result: Type::Expression,
+        lazy: LazyForm::No,
+        cacheable: false,
+        claim: Claim::None {
+            reason: "Ring construction and evaluation define their values.",
+        },
+        certificate: Certification::None {
+            reason: "No ring checker is registered.",
+        },
+        documentation: "Returns the finite field of prime power order q.",
+    },
+    Operation {
+        name: "ring",
+        area: Area::Algebra,
+        style: CallStyle::Property,
+        parameters: &[Parameter::required(
+            "expression",
+            Type::Expression,
+            "The expression.",
+        )],
+        result: Type::Expression,
+        lazy: LazyForm::No,
+        cacheable: false,
+        claim: Claim::None {
+            reason: "Ring construction and evaluation define their values.",
+        },
+        certificate: Certification::None {
+            reason: "No ring checker is registered.",
+        },
+        documentation: "Returns the polynomial ring of this indeterminate or ring expression.",
+    },
+    Operation {
+        name: "polynomial_ring.apply",
+        area: Area::Algebra,
+        style: CallStyle::Callable,
+        parameters: &[
+            Parameter::required("ring", Type::Expression, "The ring."),
+            Parameter::required("expression", Type::Expression, "The expression."),
+            Parameter::keyword(
+                "variables",
+                Type::Optional(&Type::Mapping(&Type::Expression, &Type::Expression)),
+                DefaultValue::Nothing,
+                "The variables.",
+            ),
+        ],
+        result: Type::Expression,
+        lazy: LazyForm::No,
+        cacheable: false,
+        claim: Claim::None {
+            reason: "Ring construction and evaluation define their values.",
+        },
+        certificate: Certification::None {
+            reason: "No ring checker is registered.",
+        },
+        documentation: "Converts an expression into this ring, completing the variable map by exact name.",
+    },
+    Operation {
+        name: "polynomial_ring.evaluate",
+        area: Area::Algebra,
+        style: CallStyle::Callable,
+        parameters: &[
+            Parameter::required("expression", Type::Expression, "The expression."),
+            Parameter::required("values", Type::Expression, "The values."),
+        ],
+        result: Type::Expression,
+        lazy: LazyForm::No,
+        cacheable: false,
+        claim: Claim::None {
+            reason: "Ring construction and evaluation define their values.",
+        },
+        certificate: Certification::None {
+            reason: "No ring checker is registered.",
+        },
+        documentation: "Evaluates this ring expression at the supplied value.",
+    },
+    Operation {
         name: "expand",
         area: Area::Algebra,
         style: CallStyle::Method,
