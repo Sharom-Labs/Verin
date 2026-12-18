@@ -1,4 +1,4 @@
-//! Structural substitution, modulo permutation of commutative arguments.
+//! Structural substitution, modulo commutative argument order and grouping.
 //! Tags and leaves are local, injective indices supplied by the adapter.
 
 // Charon does not link `Option`'s `Try` implementation here.
@@ -10,6 +10,7 @@ pub(crate) enum LiftTree {
     Reference(usize, usize),
     Ordered(usize, Box<LiftTree>),
     Commutative(usize, Box<LiftTree>),
+    Associative(usize, Box<LiftTree>),
     Cons(Box<LiftTree>, Box<LiftTree>),
     Nil,
 }
@@ -37,6 +38,43 @@ fn sort<A: OrderTrees>(order: &A, xs: LiftTree) -> LiftTree {
         insert(order, *x, sort(order, *tail))
     } else {
         xs
+    }
+}
+
+// Keep flattened argument lists bounded too: a deep sequence of grouped
+// sums can otherwise place every leaf in a single recursive list.
+fn push(a: LiftTree, tail: LiftTree, room: usize) -> Option<(LiftTree, usize)> {
+    if room == 0 {
+        None
+    } else {
+        Some((LiftTree::Cons(Box::new(a), Box::new(tail)), room - 1))
+    }
+}
+
+fn prepend(xs: LiftTree, tail: LiftTree, room: usize) -> Option<(LiftTree, usize)> {
+    match xs {
+        LiftTree::Nil => Some((tail, room)),
+        LiftTree::Cons(a, rest) => {
+            let Some((tail, r)) = prepend(*rest, tail, room) else {
+                return None;
+            };
+            push(*a, tail, r)
+        }
+        _ => push(xs, tail, room),
+    }
+}
+
+fn regroup(tag: usize, xs: LiftTree, room: usize) -> Option<(LiftTree, usize)> {
+    if let LiftTree::Cons(x, rest) = xs {
+        let Some((tail, r)) = regroup(tag, *rest, room) else {
+            return None;
+        };
+        match *x {
+            LiftTree::Associative(t, children) if t == tag => prepend(*children, tail, r),
+            _ => push(*x, tail, r),
+        }
+    } else {
+        Some((xs, room))
     }
 }
 
@@ -78,6 +116,16 @@ fn normalize<A: OrderTrees>(
             };
             Some((LiftTree::Commutative(*tag, Box::new(sort(order, tail))), r))
         }
+        LiftTree::Associative(tag, children) => {
+            let Some((tail, r)) = normalize(order, children, definitions, scope, remaining, depth)
+            else {
+                return None;
+            };
+            let Some((flat, _)) = regroup(*tag, tail, 128) else {
+                return None;
+            };
+            Some((LiftTree::Associative(*tag, Box::new(sort(order, flat))), r))
+        }
         LiftTree::Cons(a, b) => {
             let Some((a, r)) = normalize(order, a, definitions, scope, remaining, depth) else {
                 return None;
@@ -95,7 +143,8 @@ fn same(a: &LiftTree, b: &LiftTree) -> bool {
     match (a, b) {
         (LiftTree::Leaf(a), LiftTree::Leaf(b)) => *a == *b,
         (LiftTree::Ordered(a, as_), LiftTree::Ordered(b, bs_))
-        | (LiftTree::Commutative(a, as_), LiftTree::Commutative(b, bs_)) => {
+        | (LiftTree::Commutative(a, as_), LiftTree::Commutative(b, bs_))
+        | (LiftTree::Associative(a, as_), LiftTree::Associative(b, bs_)) => {
             *a == *b && same(as_, bs_)
         }
         (LiftTree::Cons(a, as_), LiftTree::Cons(b, bs_)) => same(a, b) && same(as_, bs_),

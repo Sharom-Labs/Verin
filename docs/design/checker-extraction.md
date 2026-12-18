@@ -910,13 +910,16 @@ stage changes neither evidence levels nor the meaning of `lean_certified`.
 - **Lifted definitions.** `Lifted.lifted_definitions_spec` proves that
   returning `true` from the extracted checker gives the same meaning before
   and after substitution, for every interpretation of leaves, ordered calls
-  and commutative calls. Commutative arguments are interpreted as a multiset;
+  and commutative calls, with a regrouping law for addition and scalar
+  multiplication. Commutative arguments are interpreted as a multiset;
   the sorting comparator is not trusted for soundness. The adapter assigns
   injective leaf/tag IDs, identifies the commutative builtins and guard sets,
-  and checks that definitions bind distinct fresh symbols that are absent
+  and attests scalar facts for multiplication (matrix products stay ordered).
+  It checks that definitions bind distinct fresh symbols that are absent
   from the input and refer only to earlier bindings. The core does not call
-  expression construction. It bounds unfolding and does not certify equality
-  that requires reassociation or other algebraic normalization.
+  expression construction. It bounds unfolding and flattening and does not
+  certify equality that requires algebraic normalization beyond the stated
+  argument laws.
 - **Degree.** `Algebra.degree_spec` proves that the checked order is greatest
   among nonzero coefficients. The adapter projects monomial orders and must
   cover every nonzero coefficient. It supplies a separate witness of actual

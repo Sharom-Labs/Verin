@@ -2,6 +2,7 @@
 //! remainders, resultants, discriminants, subresultants), degrees, and
 //! gcds over the Gaussian rationals, on hand-computed results.
 
+use cedar_api::{AlgebraOperations, ResultantOptions};
 use cedar_checking::check_certificate;
 use cedar_kernel::*;
 
@@ -119,6 +120,26 @@ fn resultants_are_proved_and_a_wrong_sign_refuted() {
             certificate(ctx, "resultant", &payload)?,
             EvidenceLevel::CedarProved
         );
+        Ok(())
+    });
+}
+
+#[test]
+fn gaussian_resultants_from_the_engine_check_in_both_orders() {
+    with_ctx(|ctx| {
+        let x = symbol(ctx, "x");
+        let f = polynomial(ctx, "x^3+I*x+2");
+        for shift in -2..=2 {
+            let g = ctx.add(x, ctx.add(int(ctx, shift), polynomial(ctx, "I"))?)?;
+            for (a, b) in [(f, g), (g, f)] {
+                let r = ctx.resultant(a, b, x, ResultantOptions::default())?;
+                let inputs = [Value::Expr(a), Value::Expr(b), Value::Expr(x)];
+                assert_eq!(
+                    checked(ctx, "resultant", &inputs, &Value::Expr(r))?,
+                    EvidenceLevel::CedarProved,
+                );
+            }
+        }
         Ok(())
     });
 }

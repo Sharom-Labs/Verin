@@ -1,6 +1,6 @@
 module
 public import Cedar.Verified.Checking.Arithmetic
-import Mathlib.Data.Multiset.Basic
+import Mathlib.Data.Multiset.AddSub
 import all Cedar.Extracted.Checking.Gaussian
 
 /-! Soundness of structural substitution. The sorting oracle need not
@@ -14,6 +14,9 @@ structure Interpretation (M : Type) where
   leaf : Usize → M
   ordered : Usize → List M → M
   commutative : Usize → Multiset M → M
+  associative : Usize → Multiset M → M
+  regrouping : ∀ t (a b : Multiset M),
+    associative t (a + {associative t b}) = associative t (a + b)
 
 variable {M : Type} (s : Interpretation M)
 
@@ -23,6 +26,7 @@ def values : LiftTree → List M
   | .Leaf i | .Reference _ i => [s.leaf i]
   | .Ordered tag children => [s.ordered tag (values children)]
   | .Commutative tag children => [s.commutative tag (values children)]
+  | .Associative tag children => [s.associative tag (values children)]
   | .Cons a b => values a ++ values b
   | .Nil => []
 
@@ -36,6 +40,8 @@ inductive Source (defs : List LiftTree) : Usize → LiftTree → List M → Prop
       Source defs scope (.Ordered tag children) [s.ordered tag vs]
   | commutative {scope tag children vs} : Source defs scope children vs →
       Source defs scope (.Commutative tag children) [s.commutative tag vs]
+  | associative {scope tag children vs} : Source defs scope children vs →
+      Source defs scope (.Associative tag children) [s.associative tag vs]
   | cons {scope a b av bv} : Source defs scope a av → Source defs scope b bv →
       Source defs scope (.Cons a b) (av ++ bv)
   | nil {scope} : Source defs scope .Nil []
@@ -66,10 +72,61 @@ private theorem sort_values (xs z : LiftTree) (h : sort ord a xs = ok z) :
     exact (insert_values s _ _ _ h).trans ((ih _ ht).append_left _)
   | _ => rw [sort.eq_def] at h; simp at h; subst z; rfl
 
+private theorem push_values {x t out : LiftTree} {r room : Usize}
+    (h : push x t room = ok (some (out, r))) : values s out = values s x ++ values s t := by
+  unfold push at h
+  split at h
+  · simp at h
+  · obtain ⟨_, _, h⟩ := splitBind h
+    simp at h; obtain ⟨rfl, _⟩ := h; rfl
+
+private theorem prepend_values {xs tail out : LiftTree} {r room : Usize}
+    (h : prepend xs tail room = ok (some (out, r))) : values s out = values s xs ++ values s tail := by
+  induction xs generalizing tail out r room with
+  | Cons x rest _ ih =>
+    rw [prepend.eq_def] at h
+    obtain ⟨o, ho, h⟩ := splitBind h
+    rcases o with _ | ⟨y, r'⟩ <;> simp at h
+    rw [push_values s h, ih ho, values, List.append_assoc]
+  | Nil => rw [prepend.eq_def] at h; simp at h; obtain ⟨rfl, _⟩ := h; rfl
+  | _ => rw [prepend.eq_def] at h; exact push_values s h
+
+private theorem regroup_values {tag room r : Usize} {xs out : LiftTree}
+    (h : regroup tag xs room = ok (some (out, r))) (acc : Multiset M) :
+    s.associative tag (acc + values s out) = s.associative tag (acc + values s xs) := by
+  induction xs generalizing out r room acc with
+  | Cons x rest ihx ih =>
+    rw [regroup.eq_def] at h
+    obtain ⟨o, ho, step⟩ := splitBind h
+    clear h ihx
+    rcases o with _ | ⟨tail, r'⟩ <;> simp at step
+    have usual (h : push x tail r' = ok (some (out, r))) :
+        s.associative tag (acc + values s out) = s.associative tag (acc + values s (.Cons x rest)) := by
+      simp only [push_values s h, values, ← Multiset.coe_add, ← add_assoc]
+      exact ih ho _
+    cases x <;> simp only [] at step <;> try exact usual step
+    case Associative t args =>
+      split at step
+      · rename_i same
+        subst t
+        simp only [prepend_values s step, values, ← Multiset.coe_add, Multiset.coe_singleton]
+        calc
+          _ = s.associative tag ((acc + (values s args : Multiset M)) + values s tail) := by
+            rw [add_assoc]
+          _ = s.associative tag ((acc + (values s args : Multiset M)) + values s rest) := ih ho _
+          _ = s.associative tag ((acc + (values s rest : Multiset M)) + values s args) := by ac_rfl
+          _ = s.associative tag ((acc + (values s rest : Multiset M)) + {s.associative tag (values s args)}) :=
+            (s.regrouping tag _ _).symm
+          _ = _ := by ac_rfl
+      · exact usual step
+  | _ => rw [regroup.eq_def] at h; simp at h; obtain ⟨rfl, _⟩ := h; rfl
+
 private theorem same_values {x y : LiftTree} (h : same x y = ok true) :
     x = y := by
   induction x generalizing y <;> cases y <;> rw [same.eq_def] at h <;> simp at h ⊢
   · exact h
+  · split at h <;> simp_all
+    aesop
   · split at h <;> simp_all
     aesop
   · split at h <;> simp_all
@@ -129,6 +186,20 @@ private theorem normalized {defs : Aeneas.Std.Slice LiftTree} {scope fuel depth 
       change Source s defs.val scope (.Commutative tag children) [s.commutative tag (values s ys)]
       rw [(Multiset.coe_eq_coe.mpr p)]
       exact .commutative (ih _ less hv rfl)
+    | Associative tag children =>
+      obtain ⟨ov, hv, h⟩ := splitBind h
+      rcases ov with _ | ⟨v, k⟩ <;> simp at h
+      obtain ⟨oflat, hf, h⟩ := splitBind h
+      rcases oflat with _ | ⟨flat, q⟩ <;> simp at h
+      obtain ⟨ys, hy, h⟩ := splitBind h
+      simp at h; obtain ⟨rfl, _⟩ := h
+      have p := sort_values s _ _ hy
+      have flatEq := regroup_values s hf 0
+      change Source s defs.val scope (.Associative tag children) [s.associative tag (values s ys)]
+      rw [Multiset.coe_eq_coe.mpr p]
+      simp only [zero_add] at flatEq
+      rw [flatEq]
+      exact .associative (ih _ less hv rfl)
     | Cons left right =>
       obtain ⟨ov, hl, h⟩ := splitBind h
       rcases ov with _ | ⟨l, k⟩ <;> simp at h
@@ -138,7 +209,7 @@ private theorem normalized {defs : Aeneas.Std.Slice LiftTree} {scope fuel depth 
       exact .cons (ih _ less hl rfl) (ih _ less hr rfl)
 
 /-- The input and the substituted candidate have the same meaning in every
-    interpretation of the ordered and commutative constructors. -/
+    interpretation respecting the declared commutative and associative constructors. -/
 theorem lifted_definitions_spec (input reduced : LiftTree) (defs : Aeneas.Std.Slice LiftTree)
     (h : check ord a input reduced defs = ok (some true)) :
     ∃ result, Source s defs.val 0#usize input result ∧

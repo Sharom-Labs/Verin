@@ -1670,24 +1670,25 @@ def core.gaussian.Gaussian.divide
         cedar_arithmetic.error.ArithmeticError) residual
 
 /-- [cedar_checking::core::lifted::LiftTree]
-    Source: 'crates/checking/src/core/lifted.rs', lines 7:0-15:1 -/
+    Source: 'crates/checking/src/core/lifted.rs', lines 7:0-16:1 -/
 @[discriminant isize]
 inductive core.lifted.LiftTree where
 | Leaf : Std.Usize → core.lifted.LiftTree
 | Reference : Std.Usize → Std.Usize → core.lifted.LiftTree
 | Ordered : Std.Usize → core.lifted.LiftTree → core.lifted.LiftTree
 | Commutative : Std.Usize → core.lifted.LiftTree → core.lifted.LiftTree
+| Associative : Std.Usize → core.lifted.LiftTree → core.lifted.LiftTree
 | Cons : core.lifted.LiftTree → core.lifted.LiftTree → core.lifted.LiftTree
 | Nil : core.lifted.LiftTree
 
 /-- Trait declaration: [cedar_checking::core::lifted::OrderTrees]
-    Source: 'crates/checking/src/core/lifted.rs', lines 19:0-21:1 -/
+    Source: 'crates/checking/src/core/lifted.rs', lines 20:0-22:1 -/
 structure core.lifted.OrderTrees (Self : Type _) where
   before : Self → core.lifted.LiftTree → core.lifted.LiftTree → Result
     Bool
 
 /-- [cedar_checking::core::lifted::insert]:
-    Source: 'crates/checking/src/core/lifted.rs', lines 23:0-33:1 -/
+    Source: 'crates/checking/src/core/lifted.rs', lines 24:0-34:1 -/
 def core.lifted.insert
   {A : Type _} (OrderTreesInst : core.lifted.OrderTrees A) (order : A)
   (a : core.lifted.LiftTree) (xs : core.lifted.LiftTree) :
@@ -1698,6 +1699,7 @@ def core.lifted.insert
   | core.lifted.LiftTree.Reference _ _ => ok (core.lifted.LiftTree.Cons a xs)
   | core.lifted.LiftTree.Ordered _ _ => ok (core.lifted.LiftTree.Cons a xs)
   | core.lifted.LiftTree.Commutative _ _ => ok (core.lifted.LiftTree.Cons a xs)
+  | core.lifted.LiftTree.Associative _ _ => ok (core.lifted.LiftTree.Cons a xs)
   | core.lifted.LiftTree.Cons x tail =>
     let b ← OrderTreesInst.before order x a
     if b
@@ -1710,7 +1712,7 @@ def core.lifted.insert
 partial_fixpoint
 
 /-- [cedar_checking::core::lifted::sort]:
-    Source: 'crates/checking/src/core/lifted.rs', lines 35:0-41:1 -/
+    Source: 'crates/checking/src/core/lifted.rs', lines 36:0-42:1 -/
 def core.lifted.sort
   {A : Type _} (OrderTreesInst : core.lifted.OrderTrees A) (order : A)
   (xs : core.lifted.LiftTree) :
@@ -1721,14 +1723,81 @@ def core.lifted.sort
   | core.lifted.LiftTree.Reference _ _ => ok xs
   | core.lifted.LiftTree.Ordered _ _ => ok xs
   | core.lifted.LiftTree.Commutative _ _ => ok xs
+  | core.lifted.LiftTree.Associative _ _ => ok xs
   | core.lifted.LiftTree.Cons x tail =>
     let lt ← core.lifted.sort OrderTreesInst order tail
     core.lifted.insert OrderTreesInst order x lt
   | core.lifted.LiftTree.Nil => ok core.lifted.LiftTree.Nil
 partial_fixpoint
 
+/-- [cedar_checking::core::lifted::push]:
+    Source: 'crates/checking/src/core/lifted.rs', lines 46:0-52:1 -/
+def core.lifted.push
+  (a : core.lifted.LiftTree) (tail : core.lifted.LiftTree) (room : Std.Usize) :
+  Result (Option (core.lifted.LiftTree × Std.Usize))
+  := do
+  if room = 0#usize
+  then ok none
+  else let i ← room - 1#usize
+       ok (some (core.lifted.LiftTree.Cons a tail, i))
+
+/-- [cedar_checking::core::lifted::prepend]:
+    Source: 'crates/checking/src/core/lifted.rs', lines 54:0-65:1 -/
+def core.lifted.prepend
+  (xs : core.lifted.LiftTree) (tail : core.lifted.LiftTree) (room : Std.Usize)
+  :
+  Result (Option (core.lifted.LiftTree × Std.Usize))
+  := do
+  match xs with
+  | core.lifted.LiftTree.Leaf _ => core.lifted.push xs tail room
+  | core.lifted.LiftTree.Reference _ _ => core.lifted.push xs tail room
+  | core.lifted.LiftTree.Ordered _ _ => core.lifted.push xs tail room
+  | core.lifted.LiftTree.Commutative _ _ => core.lifted.push xs tail room
+  | core.lifted.LiftTree.Associative _ _ => core.lifted.push xs tail room
+  | core.lifted.LiftTree.Cons a rest =>
+    let o ← core.lifted.prepend rest tail room
+    match o with
+    | none => ok none
+    | some p => let (tail1, r) := p
+                core.lifted.push a tail1 r
+  | core.lifted.LiftTree.Nil => ok (some (tail, room))
+partial_fixpoint
+
+/-- [cedar_checking::core::lifted::regroup]:
+    Source: 'crates/checking/src/core/lifted.rs', lines 67:0-79:1 -/
+def core.lifted.regroup
+  (tag : Std.Usize) (xs : core.lifted.LiftTree) (room : Std.Usize) :
+  Result (Option (core.lifted.LiftTree × Std.Usize))
+  := do
+  match xs with
+  | core.lifted.LiftTree.Leaf _ => ok (some (xs, room))
+  | core.lifted.LiftTree.Reference _ _ => ok (some (xs, room))
+  | core.lifted.LiftTree.Ordered _ _ => ok (some (xs, room))
+  | core.lifted.LiftTree.Commutative _ _ => ok (some (xs, room))
+  | core.lifted.LiftTree.Associative _ _ => ok (some (xs, room))
+  | core.lifted.LiftTree.Cons x rest =>
+    let o ← core.lifted.regroup tag rest room
+    match o with
+    | none => ok none
+    | some p =>
+      let (tail, r) := p
+      match x with
+      | core.lifted.LiftTree.Leaf _ => core.lifted.push x tail r
+      | core.lifted.LiftTree.Reference _ _ => core.lifted.push x tail r
+      | core.lifted.LiftTree.Ordered _ _ => core.lifted.push x tail r
+      | core.lifted.LiftTree.Commutative _ _ => core.lifted.push x tail r
+      | core.lifted.LiftTree.Associative t children =>
+        if t = tag
+        then core.lifted.prepend children tail r
+        else core.lifted.push x tail r
+      | core.lifted.LiftTree.Cons _ _ => core.lifted.push x tail r
+      | core.lifted.LiftTree.Nil =>
+        core.lifted.push core.lifted.LiftTree.Nil tail r
+  | core.lifted.LiftTree.Nil => ok (some (core.lifted.LiftTree.Nil, room))
+partial_fixpoint
+
 /-- [cedar_checking::core::lifted::normalize]:
-    Source: 'crates/checking/src/core/lifted.rs', lines 45:0-92:1 -/
+    Source: 'crates/checking/src/core/lifted.rs', lines 83:0-140:1 -/
 def core.lifted.normalize
   {A : Type _} (OrderTreesInst : core.lifted.OrderTrees A) (order : A)
   (tree : core.lifted.LiftTree) (definitions : Slice core.lifted.LiftTree)
@@ -1775,6 +1844,21 @@ def core.lifted.normalize
           let (tail, r) := p
           let lt ← core.lifted.sort OrderTreesInst order tail
           ok (some (core.lifted.LiftTree.Commutative tag lt, r))
+      | core.lifted.LiftTree.Associative tag children =>
+        let o ←
+          core.lifted.normalize OrderTreesInst order children definitions scope
+            remaining depth1
+        match o with
+        | none => ok none
+        | some p =>
+          let (tail, r) := p
+          let o1 ← core.lifted.regroup tag tail 128#usize
+          match o1 with
+          | none => ok none
+          | some p1 =>
+            let (flat, _) := p1
+            let lt ← core.lifted.sort OrderTreesInst order flat
+            ok (some (core.lifted.LiftTree.Associative tag lt, r))
       | core.lifted.LiftTree.Cons a b =>
         let o ←
           core.lifted.normalize OrderTreesInst order a definitions scope
@@ -1796,7 +1880,7 @@ def core.lifted.normalize
 partial_fixpoint
 
 /-- [cedar_checking::core::lifted::same]:
-    Source: 'crates/checking/src/core/lifted.rs', lines 94:0-105:1 -/
+    Source: 'crates/checking/src/core/lifted.rs', lines 142:0-154:1 -/
 def core.lifted.same
   (a : core.lifted.LiftTree) (b : core.lifted.LiftTree) : Result Bool := do
   match a with
@@ -1806,6 +1890,7 @@ def core.lifted.same
     | core.lifted.LiftTree.Reference _ _ => ok false
     | core.lifted.LiftTree.Ordered _ _ => ok false
     | core.lifted.LiftTree.Commutative _ _ => ok false
+    | core.lifted.LiftTree.Associative _ _ => ok false
     | core.lifted.LiftTree.Cons _ _ => ok false
     | core.lifted.LiftTree.Nil => ok false
   | core.lifted.LiftTree.Reference _ _ => ok false
@@ -1818,6 +1903,7 @@ def core.lifted.same
       then core.lifted.same as_ bs_
       else ok false
     | core.lifted.LiftTree.Commutative _ _ => ok false
+    | core.lifted.LiftTree.Associative _ _ => ok false
     | core.lifted.LiftTree.Cons _ _ => ok false
     | core.lifted.LiftTree.Nil => ok false
   | core.lifted.LiftTree.Commutative a1 as_ =>
@@ -1829,6 +1915,19 @@ def core.lifted.same
       if a1 = b1
       then core.lifted.same as_ bs_
       else ok false
+    | core.lifted.LiftTree.Associative _ _ => ok false
+    | core.lifted.LiftTree.Cons _ _ => ok false
+    | core.lifted.LiftTree.Nil => ok false
+  | core.lifted.LiftTree.Associative a1 as_ =>
+    match b with
+    | core.lifted.LiftTree.Leaf _ => ok false
+    | core.lifted.LiftTree.Reference _ _ => ok false
+    | core.lifted.LiftTree.Ordered _ _ => ok false
+    | core.lifted.LiftTree.Commutative _ _ => ok false
+    | core.lifted.LiftTree.Associative b1 bs_ =>
+      if a1 = b1
+      then core.lifted.same as_ bs_
+      else ok false
     | core.lifted.LiftTree.Cons _ _ => ok false
     | core.lifted.LiftTree.Nil => ok false
   | core.lifted.LiftTree.Cons a1 as_ =>
@@ -1837,6 +1936,7 @@ def core.lifted.same
     | core.lifted.LiftTree.Reference _ _ => ok false
     | core.lifted.LiftTree.Ordered _ _ => ok false
     | core.lifted.LiftTree.Commutative _ _ => ok false
+    | core.lifted.LiftTree.Associative _ _ => ok false
     | core.lifted.LiftTree.Cons b1 bs_ =>
       let b2 ← core.lifted.same a1 b1
       if b2
@@ -1849,12 +1949,13 @@ def core.lifted.same
     | core.lifted.LiftTree.Reference _ _ => ok false
     | core.lifted.LiftTree.Ordered _ _ => ok false
     | core.lifted.LiftTree.Commutative _ _ => ok false
+    | core.lifted.LiftTree.Associative _ _ => ok false
     | core.lifted.LiftTree.Cons _ _ => ok false
     | core.lifted.LiftTree.Nil => ok true
 partial_fixpoint
 
 /-- [cedar_checking::core::lifted::check]:
-    Source: 'crates/checking/src/core/lifted.rs', lines 107:0-122:1 -/
+    Source: 'crates/checking/src/core/lifted.rs', lines 156:0-171:1 -/
 def core.lifted.check
   {A : Type _} (OrderTreesInst : core.lifted.OrderTrees A) (order : A)
   (input : core.lifted.LiftTree) (reduced : core.lifted.LiftTree)

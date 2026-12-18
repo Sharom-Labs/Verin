@@ -1,12 +1,12 @@
 //! The `substitute_back` checker of `lift_repeated`: substituting the
 //! definitions back into the reduced expression must give the input node
-//! modulo the order of commutative arguments, without invoking construction.
+//! modulo commutative argument order and associative grouping, without construction.
 
 use std::cmp::Ordering;
 use std::collections::BTreeMap;
 
 use cedar_kernel::{
-    BuiltinFunction, Ctx, Error, EvidenceLevel, Expr, FunctionId, IdMap, NodeView, Value,
+    BuiltinFunction, Ctx, Error, EvidenceLevel, Expr, FactBits, FunctionId, IdMap, NodeView, Value,
 };
 
 use super::Checks;
@@ -74,7 +74,13 @@ pub(crate) fn check_lifted_payload(
         remaining: 32768,
         scope: 0,
         out_of_scope: false,
+        scalar_definitions: true,
     };
+    // A fresh symbol's ordinary scalar fact must not be used to permute
+    // matrix factors after expanding a definition of that symbol.
+    for &[_, value] in definitions.as_chunks::<2>().0 {
+        lower.scalar_definitions &= ctx.facts(value)?.bits.contains(FactBits::SCALAR);
+    }
     let Some(left) = lower.tree(*input, 128)? else {
         return Ok(EvidenceLevel::Inconclusive);
     };
@@ -122,13 +128,15 @@ fn compare(a: &LiftTree, b: &LiftTree) -> Ordering {
             LiftTree::Reference(i, leaf) => (1, *i, *leaf),
             LiftTree::Ordered(tag, _) => (2, *tag, 0),
             LiftTree::Commutative(tag, _) => (3, *tag, 0),
-            LiftTree::Cons(_, _) => (4, 0, 0),
-            LiftTree::Nil => (5, 0, 0),
+            LiftTree::Associative(tag, _) => (4, *tag, 0),
+            LiftTree::Cons(_, _) => (5, 0, 0),
+            LiftTree::Nil => (6, 0, 0),
         }
     }
     key(a).cmp(&key(b)).then_with(|| match (a, b) {
         (LiftTree::Ordered(_, a), LiftTree::Ordered(_, b))
-        | (LiftTree::Commutative(_, a), LiftTree::Commutative(_, b)) => compare(a, b),
+        | (LiftTree::Commutative(_, a), LiftTree::Commutative(_, b))
+        | (LiftTree::Associative(_, a), LiftTree::Associative(_, b)) => compare(a, b),
         (LiftTree::Cons(a, t), LiftTree::Cons(b, u)) => compare(a, b).then_with(|| compare(t, u)),
         _ => Ordering::Equal,
     })
@@ -150,16 +158,24 @@ struct Lower<'a, 'w> {
     remaining: usize,
     scope: usize,
     out_of_scope: bool,
+    scalar_definitions: bool,
+}
+
+enum Order {
+    Ordered,
+    Commutative,
+    Associative,
 }
 
 impl Lower<'_, '_> {
-    fn node(&mut self, tag: Tag, children: LiftTree, commutative: bool) -> LiftTree {
+    fn node(&mut self, tag: Tag, children: LiftTree, order: Order) -> LiftTree {
         let i = self.tags.len();
         let id = *self.tags.entry(tag).or_insert(i);
-        if commutative {
-            LiftTree::Commutative(id, Box::new(children))
-        } else {
-            LiftTree::Ordered(id, Box::new(children))
+        let children = Box::new(children);
+        match order {
+            Order::Ordered => LiftTree::Ordered(id, children),
+            Order::Commutative => LiftTree::Commutative(id, children),
+            Order::Associative => LiftTree::Associative(id, children),
         }
     }
 
@@ -177,11 +193,16 @@ impl Lower<'_, '_> {
                 let Some(args) = self.children(arguments, depth - 1)? else {
                     return Ok(None);
                 };
-                // Only the scalar builtin commutative operators. Arbitrary
-                // applications and their argument positions are ordered.
-                let commutative = function == BuiltinFunction::Add.id()
-                    || function == BuiltinFunction::Multiply.id();
-                self.node(Tag::Call(function), args, commutative)
+                let associative = function == BuiltinFunction::Add.id()
+                    || (function == BuiltinFunction::Multiply.id()
+                        && self.scalar_definitions
+                        && self.ctx.facts(e)?.bits.contains(FactBits::SCALAR));
+                let order = if associative {
+                    Order::Associative
+                } else {
+                    Order::Ordered
+                };
+                self.node(Tag::Call(function), args, order)
             }
             NodeView::Apply { head, arguments } => {
                 let Some(head) = self.tree(head, depth - 1)? else {
@@ -190,7 +211,7 @@ impl Lower<'_, '_> {
                 let Some(args) = self.children(arguments, depth - 1)? else {
                     return Ok(None);
                 };
-                self.node(Tag::Apply, cons(head, args), false)
+                self.node(Tag::Apply, cons(head, args), Order::Ordered)
             }
             NodeView::Guarded { value, conditions } => {
                 let Some(value) = self.tree(value, depth - 1)? else {
@@ -199,11 +220,11 @@ impl Lower<'_, '_> {
                 let Some(conditions) = self.children(conditions, depth - 1)? else {
                     return Ok(None);
                 };
-                let conditions = self.node(Tag::Conditions, conditions, true);
+                let conditions = self.node(Tag::Conditions, conditions, Order::Commutative);
                 self.node(
                     Tag::Guarded,
                     cons(value, cons(conditions, LiftTree::Nil)),
-                    false,
+                    Order::Ordered,
                 )
             }
             _ => {
