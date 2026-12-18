@@ -164,7 +164,7 @@ pub(crate) fn read_body(ctx: &Ctx<'_>, body: &[u8]) -> Result<StoredResult, Erro
 fn write_error(writer: &mut ValueWriter<'_, '_>, error: &Error) -> Result<(), Error> {
     let tag = match error.kind {
         ErrorKind::Undefined { .. } => 0,
-        ErrorKind::NoLimit => 1,
+        // Tag 1 was the retired NoLimit error. Do not reuse it.
         ErrorKind::SingularMatrix => 2,
         ErrorKind::NotDiagonalizable => 3,
         ErrorKind::SolutionNotFound => 4,
@@ -198,7 +198,6 @@ fn read_error(reader: &mut ValueReader<'_>) -> Result<Error, Error> {
                 }
             },
         },
-        1 => ErrorKind::NoLimit,
         2 => ErrorKind::SingularMatrix,
         3 => ErrorKind::NotDiagonalizable,
         4 => ErrorKind::SolutionNotFound,
