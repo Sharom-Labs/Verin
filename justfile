@@ -86,3 +86,7 @@ rename-verin *options:
 # Reclaim disk space after stopping all Lean builds; keeps checkout builds.
 prune-lean-cache:
     uv run just/lean_environment.py --prune
+
+# Check local main in the dedicated detached nightly worktree.
+nightly:
+    uv run --offline just/nightly.py
