@@ -275,6 +275,10 @@ fn lean_rejects_a_tampered_certificate() {
         )?;
         let honest = lean_claim(ctx, &certificate)?;
         certificate.payload[1] = wrong;
+        // The adapter refuses an unbound payload before replay. Bind the
+        // false statement as well so Lean must reject the arithmetic.
+        assert!(lean_claim(ctx, &certificate).is_err());
+        certificate.claim = relation(ctx, BuiltinFunction::Equal, certificate.payload[0], wrong);
         Ok(vec![honest, lean_claim(ctx, &certificate)?])
     });
     let checked = cedar_lean::check(&project, &claims, None).unwrap();
