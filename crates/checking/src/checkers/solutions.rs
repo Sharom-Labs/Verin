@@ -299,7 +299,14 @@ fn sample(
     values: &[Expr],
 ) -> Result<EvidenceLevel, Error> {
     let mut roots = values.to_vec();
-    roots.extend([condition, form]);
+    roots.push(condition);
+    // Do not resample the bound variables: for a closed radical this
+    // would repeat the same enclosure at every point. Keep all symbols
+    // in the condition and replacements (the old environment).
+    let (symbols, functions) = super::points::symbols_and_functions(ctx, &[form])?;
+    if functions || symbols.iter().any(|(_, x)| !vars.contains(x)) {
+        roots.push(form);
+    }
     let outcome = super::sampling::check_at_points(ctx, &roots, |ev| {
         if ev.truth(condition)? != cedar_kernel::Truth::True {
             return Ok(Verdict::Skip);
