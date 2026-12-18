@@ -240,3 +240,48 @@ fn inside_a_recording_an_entry_without_steps_is_recomputed() {
         Ok(())
     });
 }
+
+#[test]
+#[ignore = "slow: restart from disk checkpoints"]
+fn a_time_limit_can_resume_completed_steps_after_reopening_the_cache() {
+    use cedar_execution::{CancelToken, Clock, EngineMemory, Limits, Run};
+    let directory = TemporaryDirectory::new();
+    let clock = FakeClock::new();
+    let open = || {
+        cedar_storage::DiskCache::new(CacheConfig {
+            minimum_work: Duration::from_secs(1),
+            ..config(directory.path(), &clock)
+        })
+    };
+    let call = |ctx: &Ctx<'_>| ctx.call_named("test.sum", &[Value::Integer(Integer::from_i64(7))]);
+    {
+        let storage = open();
+        let workspace = workspace_with(registry(), &storage);
+        let limited = Run::new(
+            Limits {
+                time_limit: Some(Duration::from_secs(3)),
+                ..Limits::default()
+            },
+            Clock::Fake(clock.clone()),
+            CancelToken::new(),
+            EngineMemory::new(),
+            1,
+        );
+        let before = computed();
+        let error = workspace
+            .run(Arc::new(Settings::default()), &limited, call)
+            .unwrap_err();
+        assert!(matches!(error.kind, ErrorKind::LimitReached { .. }));
+        assert_eq!(computed() - before, 3);
+    }
+    let storage = open();
+    let workspace = workspace_with(registry(), &storage);
+    let before = computed();
+    let resumed = run(&workspace, &clock, call);
+    assert_eq!(computed() - before, 4);
+    assert_eq!(resumed, Value::Integer(Integer::from_i64(28)));
+    storage.set_enabled(false);
+    let before = computed();
+    assert_eq!(run(&workspace, &clock, call), resumed);
+    assert_eq!(computed() - before, 7);
+}

@@ -1,4 +1,4 @@
-//! The cache entry format, tag `CACH`, version 2: one stored result.
+//! The cache entry format, tag `CACH`, version 3: one stored result or checkpoint.
 //!
 //! After the 16-byte header:
 //!
@@ -8,7 +8,7 @@
 //! 3. the build identity that wrote it (16 bytes, little-endian);
 //! 4. a value body (`cedar_format::ValueWriter`): the expression
 //!    table, then the operation's exact name, the argument count and the
-//!    arguments, an outcome tag (0 value, 1 definitive error), its body, and the steps (0, or 1, the step count, and
+//!    arguments, an outcome tag (0 value, 1 definitive error, 2 checkpoint), its body, and the steps (0, or 1, the step count, and
 //!    the steps as in `STEP`).
 //!
 //! The arguments are stored so that a hit is confirmed against the call
@@ -23,7 +23,7 @@ use crate::hash::checksum;
 use crate::identity::BuildIdentity;
 
 pub const ENTRY_TAG: [u8; 4] = *b"CACH";
-pub const ENTRY_VERSION: u32 = 2;
+pub const ENTRY_VERSION: u32 = 3;
 
 const FIXED: usize = 48;
 
@@ -32,8 +32,19 @@ const FIXED: usize = 48;
 pub(crate) struct StoredResult {
     pub(crate) operation: String,
     pub(crate) arguments: Vec<Value>,
-    pub(crate) output: Result<Value, Error>,
+    pub(crate) output: Outcome,
     pub(crate) steps: Option<Vec<RecordedStep>>,
+}
+
+#[derive(Debug, PartialEq)]
+pub(crate) enum Outcome {
+    Finished(Result<Value, Error>),
+    Checkpoint(Value),
+}
+
+pub(crate) enum WriteOutcome<'a> {
+    Finished(&'a Result<Value, Error>),
+    Checkpoint(&'a Value),
 }
 
 /// Encodes an entry. Pending values and errors not known to be definitive
@@ -44,7 +55,7 @@ pub(crate) fn write_entry(
     identity: BuildIdentity,
     operation: OperationId,
     arguments: &[Value],
-    output: &Result<Value, Error>,
+    output: WriteOutcome<'_>,
     steps: Option<&[RecordedStep]>,
 ) -> Result<Vec<u8>, Error> {
     let mut writer = ValueWriter::new(ctx).with_fresh_symbols();
@@ -54,13 +65,17 @@ pub(crate) fn write_entry(
         writer.value(argument)?;
     }
     match output {
-        Ok(value) => {
+        WriteOutcome::Finished(Ok(value)) => {
             writer.byte(0);
             writer.value(value)?;
         }
-        Err(error) => {
+        WriteOutcome::Finished(Err(error)) => {
             writer.byte(1);
             write_error(&mut writer, error)?;
+        }
+        WriteOutcome::Checkpoint(state) => {
+            writer.byte(2);
+            writer.value(state)?;
         }
     }
     match steps {
@@ -118,8 +133,9 @@ pub(crate) fn read_body(ctx: &Ctx<'_>, body: &[u8]) -> Result<StoredResult, Erro
         .map(|_| reader.value(ctx))
         .collect::<Result<Vec<_>, _>>()?;
     let output = match reader.byte()? {
-        0 => Ok(reader.value(ctx)?),
-        1 => Err(read_error(&mut reader)?),
+        0 => Outcome::Finished(Ok(reader.value(ctx)?)),
+        1 => Outcome::Finished(Err(read_error(&mut reader)?)),
+        2 => Outcome::Checkpoint(reader.value(ctx)?),
         _ => return Err(crate::invalid("a cache entry has an invalid outcome tag")),
     };
     let steps = match reader.byte()? {

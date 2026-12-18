@@ -30,3 +30,11 @@ pub trait ResultCache: Send + Sync {
         compute: Compute<'_>,
     ) -> Result<Value, Error>;
 }
+
+/// Plain-data state for the currently dispatched operation. State and final
+/// results are separate: a checkpoint is never an answer to the call.
+#[doc(hidden)]
+pub trait Checkpoints: Send + Sync {
+    fn load(&self, ctx: &Ctx<'_>) -> Result<Option<Value>, Error>;
+    fn save(&self, ctx: &Ctx<'_>, state: &Value);
+}
