@@ -1,6 +1,7 @@
 module
 
 import all Cedar.Extracted.Arithmetic.Model
+import all Cedar.Extracted.Checking.Gaussian
 import all Cedar.Extracted.Elementary.Model
 import all Cedar.Extracted.Polynomials.Model
 import all Cedar.Extracted.Translation.Model
@@ -151,6 +152,7 @@ import all Cedar.Verified.Box.Examples
 import all Cedar.Verified.Box.Log
 import all Cedar.Verified.Cancellation
 import all Cedar.Verified.Capacity
+import all Cedar.Verified.Checking.Gaussian
 import all Cedar.Verified.Compare
 import all Cedar.Verified.CorrectDigit
 import all Cedar.Verified.Denormalize

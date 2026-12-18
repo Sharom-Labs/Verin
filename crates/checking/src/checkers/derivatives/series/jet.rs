@@ -23,6 +23,11 @@ impl From<Interrupt> for Stop {
         Self::Error(e.into())
     }
 }
+impl From<cedar_arithmetic::ArithmeticError> for Stop {
+    fn from(e: cedar_arithmetic::ArithmeticError) -> Self {
+        Self::Error(e.into())
+    }
+}
 pub(super) type Check<T> = Result<T, Stop>;
 pub(super) fn int(i: i64) -> Q {
     Q::from_integer(Integer::from_i64(i))

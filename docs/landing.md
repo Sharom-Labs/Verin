@@ -27,7 +27,7 @@ Cheap checks first, so a stale file fails in seconds rather than after a build:
 | `lean-theorems` | `just lean-theorems --check` (known theorems and the audit's imports) |
 | `generate` | `just generate --check` |
 | `extract-cache-tests` | `uv run python -m unittest discover -s just/tests` |
-| `extract-arithmetic`, `extract-polynomials`, `extract-elementary`, `extract-lean-translation` | `just extract-… --check` (Charon and Aeneas from `tools/bin` beside the clone) |
+| `extract-arithmetic`, `extract-polynomials`, `extract-elementary`, `extract-lean-translation`, `extract-checking` | `just extract-… --check` (Charon and Aeneas from `tools/bin` beside the clone) |
 | `clippy` | `cargo clippy -q --workspace --all-targets -- -D warnings` |
 | `test` | `just test --workers N` (regular tier; its report gives the build and run split) |
 | `doc-tests` | `cargo test -q --doc --workspace` (examples in documentation comments; the test runner builds test targets only) |

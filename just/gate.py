@@ -120,6 +120,7 @@ def steps(
         ("extract-polynomials", [*uv, "just/extract_polynomials.py", "--check"], ROOT),
         ("extract-elementary", [*uv, "just/extract_elementary.py", "--check"], ROOT),
         ("extract-lean-translation", [*uv, "just/extract_lean_translation.py", "--check"], ROOT),
+        ("extract-checking", [*uv, "just/extract_checking.py", "--check"], ROOT),
         (
             "clippy",
             ["cargo", "clippy", "-q", "--workspace", "--all-targets", "--", "-D", "warnings"],

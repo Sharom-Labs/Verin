@@ -173,10 +173,10 @@ impl Coefficient for Polynomial {
 
 impl Coefficient for Gaussian {
     fn times(&self, other: &Self, ctx: &Ctx<'_>) -> Result<Option<Self>, Error> {
-        self.multiply(other, ctx.run()).map(Some)
+        Ok(Some(self.multiply(other, ctx.run())?))
     }
     fn minus(&self, other: &Self, ctx: &Ctx<'_>) -> Result<Self, Error> {
-        self.subtract(other, ctx.run())
+        Ok(self.subtract(other, ctx.run())?)
     }
 }
 

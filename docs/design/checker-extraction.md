@@ -616,6 +616,13 @@ means one Pi or Claude lane; stages on separate lines can run at the same time.
   branch rule of `power`, with root search as a native proposal.
 - This is about 230 lines on top of an already-proved `Rational`, and every
   exact checker uses it.
+  The Gaussian model links to the extracted `Rational` definitions. Its
+  theorems state complex denotation and normalized rational coordinates under
+  the existing arithmetic workspace bounds. Root discovery is not in the
+  proof: the core checks the candidate's positivity and exact magnitude,
+  and negative real bases use the principal imaginary square root. This
+  verifies a component, not a whole checker; `Checks::verified` stays false
+  for checkers that use this component.
 
 **Stage 2: closed exact checks. Depends on 1. Two lanes in parallel.**
 

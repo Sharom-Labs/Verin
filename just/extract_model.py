@@ -42,7 +42,7 @@ def extract(step, flags, transform, description):
         aeneas = time.perf_counter()
         subprocess.run(["aeneas", "-backend", "lean", llbc, "-dest", work], check=True)
         compare = time.perf_counter()
-        model = transform((work / output.name).read_text(encoding="utf-8"))
+        model = transform((work / "Model.lean").read_text(encoding="utf-8"))
         if args.check:
             if not output.exists() or output.read_text(encoding="utf-8") != model:
                 raise SystemExit(f"Stale {output}; run just {step}")

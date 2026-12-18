@@ -10,6 +10,7 @@
 
 pub mod certificate;
 pub mod checkers;
+pub mod core;
 pub mod lean;
 mod recording;
 mod scalars;
