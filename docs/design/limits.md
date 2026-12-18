@@ -189,23 +189,20 @@ covers inputs without parameters and results without guards:
 | Answer | Check (built) | Level |
 |---|---|---|
 | unevaluated `limit(...)` | claims nothing | `cedar_proved` |
-| at a finite point: continuity, removable singularities, poles (`jets.rs`) | the input read as `N/D` (factors with negative integer exponents form `D`); Taylor jets of `N` and `D` at the point (forward-mode, the `taylor_coefficients` jets), along the reals for a real variable or one side, complex otherwise; the valuations (first coefficients not exactly zero; a nonzero one may be a box excluding zero) give `0`, `n_m/d_n`, or a pole whose order and sign give `±∞`, `complex_infinity`, or `no_limit(…, one_sided_limits(…))`. Continuity is `D = 1`. Taylor's theorem holds because the jets are defined only where each factor is analytic | `cedar_proved` when the value is exact (or an infinity, or a nonexistence), `numerically_checked` when the value agrees as boxes (`log(x)` at `2`) |
-| rational function at `±∞` (`rational.rs`) | numerator and denominator as polynomials over the Gaussian rationals; degrees and leading coefficients, exactly | `cedar_proved` |
-| Gruntz, oscillation, log-series and Puiseux leading terms (`x·log x`, `x^x` at `0⁺`, `exp(−1/x)`) | jets are undefined at branch points and essential singularities | `unsupported` |
+| at a finite point: continuity, removable singularities, poles (`jets.rs`) | [Stage 6](checker-extraction.md#stage-6-as-built-series-and-limit-jets): compare the germ to the closed answer, or verify the proposed pole after scaling by the local coordinate to the pole order. Both real sides are checked independently for a two-sided pole. The older forward-mode quotient jets are a numerical fallback. | `cedar_proved` on extracted success; at most `numerically_checked` on fallback (including boxes such as `log(x)` at `2`) |
+| rational function at `±∞` (`rational.rs`) | degrees and leading coefficients propose an answer; the extracted checker rechecks it in the signed reciprocal chart | `cedar_proved` on extracted success; at most `numerically_checked` otherwise |
+| Other methods, e.g. `x·log x`, `x^x` at `0⁺`, `exp(−1/x)` | outside the O(t) residual test or no regular jet | `unsupported` |
 | `no_limit` by oscillation | (engine) the sub-limit `u → ±∞` and continuity of `u` on a tail (an exp-log `u`) | `unsupported` in the checker |
 
 A disagreement refutes the claim (`ClaimRefuted`). Tests: the engine's
 answers are confirmed, and wrong values, directions, and infinities are
 refuted (`limit::certificates`).
 
-What the series checker needs before the remaining answers can be checked
-"as the series claim": jets with a valuation (a Laurent jet `t^v·(c_0 +
-c_1 t + …)`, so a quotient of jets with zero leading coefficients shifts
-instead of failing); Puiseux jets (`t = s^q` for algebraic branch points
-of a real path); a `log t` basis element with polynomial coefficients
-(log-series); and coefficients with symbols, so Gruntz's `ω`-expansions
-(coefficients in `y`, exponents possibly irrational) can be checked at
-sampled `y`. Then each Gruntz step is a series claim plus the rewrite
+The sparse series checker supports valuations, logarithms and fractional
+powers on a fixed lattice, but its bounds for a fixed parameter do not
+justify substituting a varying `y` in a Gruntz expansion. That requires
+uniform bounds or a separate estimate of the specialized remainder.
+Then each Gruntz step is a series claim plus the rewrite
 identity `exp(h) = exp(h − c·G)·ω^c` (exact) and the sub-limits
 `c = lim h/G` (recursively). A one-sided limit onto a cut along a complex
 variable is not checked either: the jets' cut rule asks for an argument

@@ -711,10 +711,13 @@ fn a_zero_radius_box_in_a_limit_is_still_numerical() {
                 Value::Expr(one),
             )
         };
+        // cosh(0) still needs a box. exp now has a separate extracted
+        // germ proof; neither evaluator promotes a zero-radius box.
         assert_eq!(
-            limit(call(ctx, "exp", &[x]))?,
+            limit(call(ctx, "cosh", &[x]))?,
             EvidenceLevel::NumericallyChecked
         );
+        assert_eq!(limit(call(ctx, "exp", &[x]))?, EvidenceLevel::CedarProved);
         assert_eq!(limit(ctx.add(one, x)?)?, EvidenceLevel::CedarProved);
         Ok(())
     });
