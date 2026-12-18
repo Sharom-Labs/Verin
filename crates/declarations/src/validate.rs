@@ -123,6 +123,33 @@ fn check_operation(operation: &Operation, report: &mut impl FnMut(String)) {
                 report("a constructor must return an instance of its class".to_owned());
             }
         }
+        CallStyle::MathFunction => {
+            if operation.parameters.is_empty()
+                || !operation.parameters.iter().all(|parameter| {
+                    parameter.kind == Type::Expression && parameter.default.is_none()
+                })
+                || operation.result != Type::Expression
+            {
+                report(
+                    "a mathematical function takes required expressions and returns an expression"
+                        .to_owned(),
+                );
+            }
+        }
+        CallStyle::Constant { python } => {
+            if !operation.parameters.is_empty()
+                || operation.result != Type::Expression
+                || operation.lazy != LazyForm::No
+            {
+                report("a constant is an eager nullary expression constructor".to_owned());
+            }
+            if !python.is_ascii()
+                || !is_snake_case(&python.to_ascii_lowercase())
+                || RESERVED.contains(&python)
+            {
+                report("the Python constant name must be a Python identifier".to_owned());
+            }
+        }
         CallStyle::Function => {}
     }
 

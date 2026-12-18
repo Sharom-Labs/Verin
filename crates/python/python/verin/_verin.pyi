@@ -4,6 +4,7 @@ and the one generic entry point."""
 import os
 from collections.abc import Callable, Iterator, Sequence
 from datetime import timedelta
+from fractions import Fraction
 from typing import Any, ClassVar, Literal, overload
 
 from verin import Decorations
@@ -14,6 +15,7 @@ from verin._operations.numeric import NumericApproximationMethods, NumericComple
 
 Form = Literal["pretty", "latex", "code"]
 Operand = Expression | int
+_ExactOperand = Operand | Fraction
 
 class Expression(ExpressionMethods):
     def evaluate(self) -> Expression: ...

@@ -198,10 +198,12 @@ fn module_file(area: Area, operations: &[&Operation], stub: bool) -> String {
         exported.push(class);
     }
 
-    for operation in operations
-        .iter()
-        .filter(|operation| operation.style == CallStyle::Function)
-    {
+    for operation in operations.iter().filter(|operation| {
+        matches!(
+            operation.style,
+            CallStyle::Function | CallStyle::MathFunction
+        )
+    }) {
         out.push_str("\n\n");
         write_function(
             &mut out,
@@ -214,6 +216,17 @@ fn module_file(area: Area, operations: &[&Operation], stub: bool) -> String {
         );
         if !matches!(operation.name, "polynomial_ring" | "finite_field") {
             exported.push(identifier(operation));
+        }
+    }
+
+    for operation in operations {
+        if let CallStyle::Constant { python } = operation.style {
+            write!(out, "\n\n{python}: {}", hint(operation.result)).unwrap();
+            if !stub {
+                write!(out, " = _verin.call({:?})", operation.name).unwrap();
+            }
+            writeln!(out, "\n\"\"\"{}\"\"\"", escape(operation.documentation)).unwrap();
+            exported.push(python.to_owned());
         }
     }
 
@@ -238,7 +251,7 @@ fn on(operation: &Operation) -> Option<&'static str> {
             Some(class_name(operation.parameters[0].kind))
         }
         CallStyle::Static { on } | CallStyle::Constructor { on } => Some(class_name(on)),
-        CallStyle::Function => None,
+        CallStyle::Function | CallStyle::MathFunction | CallStyle::Constant { .. } => None,
     }
 }
 
@@ -310,6 +323,16 @@ fn imports(operations: &[&Operation], stub: bool) -> String {
                 .any(|p| matches!(p.kind, Type::Budget | Type::Optional(Type::Budget)))
     }) {
         out.push_str("from datetime import timedelta\n\n");
+    }
+    if operations
+        .iter()
+        .any(|op| op.style == CallStyle::MathFunction)
+    {
+        if stub {
+            out.push_str("from verin._verin import _ExactOperand\n");
+        } else {
+            out.push_str("\nif TYPE_CHECKING:\n    from verin._verin import _ExactOperand\n");
+        }
     }
     if !stub {
         out.push_str("from verin import _verin\n");
@@ -455,7 +478,9 @@ fn python_parameters(operation: &Operation, method: bool) -> (Vec<String>, Vec<S
             parameters.push("*".to_owned());
             keyword_marker = true;
         }
-        let kind = if operation.name == "solve" && parameter.name == "domain" {
+        let kind = if operation.style == CallStyle::MathFunction {
+            "_ExactOperand".to_owned()
+        } else if operation.name == "solve" && parameter.name == "domain" {
             "Expression | dict[Expression, Expression] | None".to_owned()
         } else if operation.name == "solve" && parameter.name == "method_exclude" {
             "str | Iterable[str]".to_owned()

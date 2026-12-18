@@ -2,7 +2,7 @@
 
 import pytest
 
-from verin import Character, Expression, Integer, InvalidArgument, characters
+from verin import E, I, Character, Expression, Integer, InvalidArgument, characters, pi, sqrt
 
 
 @pytest.mark.parametrize(
@@ -38,3 +38,15 @@ def test_catalogue_covers_each_group_and_suggests_without_accepting_typos():
     assert characters(search="no such mathematical glyph") == []
     with pytest.raises(InvalidArgument, match='did you mean "superscripts"'):
         characters("superscprits")
+
+
+@pytest.mark.parametrize(
+    "query, spelling, value",
+    [("greek small letter pi", "π", pi), ("script small e", "ℯ", E),
+     ("double-struck italic small i", "ⅈ", I), ("square root", "√", sqrt(2))],
+)
+def test_elementary_characters_read_as_the_public_values(query, spelling, value):
+    entry = next(entry for entry in characters(search=query) if entry.character == spelling)
+    text = f"{entry.character}2" if spelling == "√" else entry.character
+    assert Expression.parse(text) == value
+    assert Expression.parse(str(value)) == value

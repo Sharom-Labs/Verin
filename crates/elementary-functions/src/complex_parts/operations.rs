@@ -6,16 +6,6 @@ use verin_kernel::{Ctx, Error, ErrorKind, RegistrationError, RegistryBuilder, Va
 
 use super::{Component, build};
 
-/// The operations [`register`] adds.
-pub(crate) const OPERATIONS: &[&str] = &[
-    "magnitude",
-    "conjugate",
-    "real_part",
-    "imaginary_part",
-    "sign",
-    "phase",
-];
-
 fn call(ctx: &Ctx<'_>, arguments: &[Value], part: Component, name: &str) -> Result<Value, Error> {
     match arguments {
         [Value::Expr(argument)] => Ok(Value::Expr(build(ctx, part, *argument)?)),

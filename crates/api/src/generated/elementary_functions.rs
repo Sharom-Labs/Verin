@@ -7,13 +7,21 @@ use verin_kernel::{Ctx, Error, Expr, Value};
 use crate::{CallBudget, OperationCache, TypedCall, into_expression};
 
 /// The operations this area declares, for `RegistryBuilder::finish`.
-pub(crate) const OPERATION_NAMES: &[&str] = &["magnitude", "conjugate", "real_part", "imaginary_part", "sign", "phase"];
+pub(crate) const OPERATION_NAMES: &[&str] = &["log", "sin", "cos", "tan", "sqrt", "pi", "e", "i", "magnitude", "conjugate", "real_part", "imaginary_part", "sign", "phase"];
 
 /// The operations whose calls may be answered from a result cache.
 pub(crate) const CACHEABLE_OPERATIONS: &[&str] = &[];
 
 /// The declared parameter types of this area's operations, for bindings.
 pub(crate) const OPERATION_SIGNATURES: &[crate::OperationSignature] = &[
+    crate::OperationSignature { name: "log", parameters: &[crate::ParameterType::Expression], pending_class: crate::PendingClass::Expression, result: crate::CallResultKind::Expression },
+    crate::OperationSignature { name: "sin", parameters: &[crate::ParameterType::Expression], pending_class: crate::PendingClass::Expression, result: crate::CallResultKind::Expression },
+    crate::OperationSignature { name: "cos", parameters: &[crate::ParameterType::Expression], pending_class: crate::PendingClass::Expression, result: crate::CallResultKind::Expression },
+    crate::OperationSignature { name: "tan", parameters: &[crate::ParameterType::Expression], pending_class: crate::PendingClass::Expression, result: crate::CallResultKind::Expression },
+    crate::OperationSignature { name: "sqrt", parameters: &[crate::ParameterType::Expression], pending_class: crate::PendingClass::Expression, result: crate::CallResultKind::Expression },
+    crate::OperationSignature { name: "pi", parameters: &[], pending_class: crate::PendingClass::Expression, result: crate::CallResultKind::Expression },
+    crate::OperationSignature { name: "e", parameters: &[], pending_class: crate::PendingClass::Expression, result: crate::CallResultKind::Expression },
+    crate::OperationSignature { name: "i", parameters: &[], pending_class: crate::PendingClass::Expression, result: crate::CallResultKind::Expression },
     crate::OperationSignature { name: "magnitude", parameters: &[crate::ParameterType::Expression], pending_class: crate::PendingClass::Expression, result: crate::CallResultKind::Expression },
     crate::OperationSignature { name: "conjugate", parameters: &[crate::ParameterType::Expression], pending_class: crate::PendingClass::Expression, result: crate::CallResultKind::Expression },
     crate::OperationSignature { name: "real_part", parameters: &[crate::ParameterType::Expression], pending_class: crate::PendingClass::Expression, result: crate::CallResultKind::Expression },
@@ -21,6 +29,22 @@ pub(crate) const OPERATION_SIGNATURES: &[crate::OperationSignature] = &[
     crate::OperationSignature { name: "sign", parameters: &[crate::ParameterType::Expression], pending_class: crate::PendingClass::Expression, result: crate::CallResultKind::Expression },
     crate::OperationSignature { name: "phase", parameters: &[crate::ParameterType::Expression], pending_class: crate::PendingClass::Expression, result: crate::CallResultKind::Expression },
 ];
+
+static LOG: OperationCache = OperationCache::new("log");
+
+static SIN: OperationCache = OperationCache::new("sin");
+
+static COS: OperationCache = OperationCache::new("cos");
+
+static TAN: OperationCache = OperationCache::new("tan");
+
+static SQRT: OperationCache = OperationCache::new("sqrt");
+
+static PI: OperationCache = OperationCache::new("pi");
+
+static E: OperationCache = OperationCache::new("e");
+
+static I: OperationCache = OperationCache::new("i");
 
 static MAGNITUDE: OperationCache = OperationCache::new("magnitude");
 
@@ -33,6 +57,126 @@ static IMAGINARY_PART: OperationCache = OperationCache::new("imaginary_part");
 static SIGN: OperationCache = OperationCache::new("sign");
 
 static PHASE: OperationCache = OperationCache::new("phase");
+
+/// Options for `log`.
+#[derive(Clone, Debug, PartialEq)]
+pub struct LogOptions {
+    /// Time and memory caps for this call.
+    pub budget: CallBudget,
+}
+
+impl Default for LogOptions {
+    fn default() -> LogOptions {
+        LogOptions {
+            budget: CallBudget::default(),
+        }
+    }
+}
+
+/// Options for `sin`.
+#[derive(Clone, Debug, PartialEq)]
+pub struct SinOptions {
+    /// Time and memory caps for this call.
+    pub budget: CallBudget,
+}
+
+impl Default for SinOptions {
+    fn default() -> SinOptions {
+        SinOptions {
+            budget: CallBudget::default(),
+        }
+    }
+}
+
+/// Options for `cos`.
+#[derive(Clone, Debug, PartialEq)]
+pub struct CosOptions {
+    /// Time and memory caps for this call.
+    pub budget: CallBudget,
+}
+
+impl Default for CosOptions {
+    fn default() -> CosOptions {
+        CosOptions {
+            budget: CallBudget::default(),
+        }
+    }
+}
+
+/// Options for `tan`.
+#[derive(Clone, Debug, PartialEq)]
+pub struct TanOptions {
+    /// Time and memory caps for this call.
+    pub budget: CallBudget,
+}
+
+impl Default for TanOptions {
+    fn default() -> TanOptions {
+        TanOptions {
+            budget: CallBudget::default(),
+        }
+    }
+}
+
+/// Options for `sqrt`.
+#[derive(Clone, Debug, PartialEq)]
+pub struct SqrtOptions {
+    /// Time and memory caps for this call.
+    pub budget: CallBudget,
+}
+
+impl Default for SqrtOptions {
+    fn default() -> SqrtOptions {
+        SqrtOptions {
+            budget: CallBudget::default(),
+        }
+    }
+}
+
+/// Options for `pi`.
+#[derive(Clone, Debug, PartialEq)]
+pub struct PiOptions {
+    /// Time and memory caps for this call.
+    pub budget: CallBudget,
+}
+
+impl Default for PiOptions {
+    fn default() -> PiOptions {
+        PiOptions {
+            budget: CallBudget::default(),
+        }
+    }
+}
+
+/// Options for `e`.
+#[derive(Clone, Debug, PartialEq)]
+pub struct EOptions {
+    /// Time and memory caps for this call.
+    pub budget: CallBudget,
+}
+
+impl Default for EOptions {
+    fn default() -> EOptions {
+        EOptions {
+            budget: CallBudget::default(),
+        }
+    }
+}
+
+/// Options for `i`.
+#[derive(Clone, Debug, PartialEq)]
+pub struct IOptions {
+    /// Time and memory caps for this call.
+    pub budget: CallBudget,
+}
+
+impl Default for IOptions {
+    fn default() -> IOptions {
+        IOptions {
+            budget: CallBudget::default(),
+        }
+    }
+}
 
 /// Options for `magnitude`.
 #[derive(Clone, Debug, PartialEq)]
@@ -126,6 +270,64 @@ impl Default for PhaseOptions {
 
 /// Operations owned by `verin-elementary-functions`, as methods on [`Ctx`].
 pub trait ElementaryFunctionsOperations {
+    /// Returns the principal natural logarithm (undefined at zero).
+    ///
+    /// - `expression`: A scalar expression, Python int, or fractions.Fraction; use Float(value, read_as=...) for a host float.
+    ///
+    /// No claim: Builds the call; construction applies the function's rules, which cite their own rule theorems.
+    /// No certificate: There is no claim beyond construction to certify; rewrites applied while building it cite their own rule theorems, checked by the function's enclosure.
+    fn log(&self, expression: Expr, options: LogOptions) -> Result<Expr, Error>;
+
+    /// Returns the sine of the expression in radians.
+    ///
+    /// - `expression`: A scalar expression, Python int, or fractions.Fraction; use Float(value, read_as=...) for a host float.
+    ///
+    /// No claim: Builds the call; construction applies the function's rules, which cite their own rule theorems.
+    /// No certificate: There is no claim beyond construction to certify; rewrites applied while building it cite their own rule theorems, checked by the function's enclosure.
+    fn sin(&self, expression: Expr, options: SinOptions) -> Result<Expr, Error>;
+
+    /// Returns the cosine of the expression in radians.
+    ///
+    /// - `expression`: A scalar expression, Python int, or fractions.Fraction; use Float(value, read_as=...) for a host float.
+    ///
+    /// No claim: Builds the call; construction applies the function's rules, which cite their own rule theorems.
+    /// No certificate: There is no claim beyond construction to certify; rewrites applied while building it cite their own rule theorems, checked by the function's enclosure.
+    fn cos(&self, expression: Expr, options: CosOptions) -> Result<Expr, Error>;
+
+    /// Returns the tangent of the expression in radians, where defined.
+    ///
+    /// - `expression`: A scalar expression, Python int, or fractions.Fraction; use Float(value, read_as=...) for a host float.
+    ///
+    /// No claim: Builds the call; construction applies the function's rules, which cite their own rule theorems.
+    /// No certificate: There is no claim beyond construction to certify; rewrites applied while building it cite their own rule theorems, checked by the function's enclosure.
+    fn tan(&self, expression: Expr, options: TanOptions) -> Result<Expr, Error>;
+
+    /// Returns the principal square root, as a power with exponent 1/2.
+    ///
+    /// - `expression`: A scalar expression, Python int, or fractions.Fraction; use Float(value, read_as=...) for a host float.
+    ///
+    /// No claim: Builds the call; construction applies the function's rules, which cite their own rule theorems.
+    /// No certificate: There is no claim beyond construction to certify; rewrites applied while building it cite their own rule theorems, checked by the function's enclosure.
+    fn sqrt(&self, expression: Expr, options: SqrtOptions) -> Result<Expr, Error>;
+
+    /// The exact circle constant π.
+    ///
+    /// No claim: Builds the call; construction applies the function's rules, which cite their own rule theorems.
+    /// No certificate: There is no claim beyond construction to certify; rewrites applied while building it cite their own rule theorems, checked by the function's enclosure.
+    fn pi(&self, options: PiOptions) -> Result<Expr, Error>;
+
+    /// The exact base of the natural logarithm, exp(1).
+    ///
+    /// No claim: Builds the call; construction applies the function's rules, which cite their own rule theorems.
+    /// No certificate: There is no claim beyond construction to certify; rewrites applied while building it cite their own rule theorems, checked by the function's enclosure.
+    fn e(&self, options: EOptions) -> Result<Expr, Error>;
+
+    /// The exact imaginary unit, the principal square root of -1.
+    ///
+    /// No claim: Builds the call; construction applies the function's rules, which cite their own rule theorems.
+    /// No certificate: There is no claim beyond construction to certify; rewrites applied while building it cite their own rule theorems, checked by the function's enclosure.
+    fn i(&self, options: IOptions) -> Result<Expr, Error>;
+
     /// Returns the magnitude |z| of this expression (Python's `abs(z)` calls it).
     ///
     /// - `expression`: The expression whose magnitude to take.
@@ -176,6 +378,57 @@ pub trait ElementaryFunctionsOperations {
 }
 
 macro_rules! methods { () => {
+    fn log(&self, expression: Expr, options: LogOptions) -> Result<Expr, Error> {
+        let LogOptions { budget } = options;
+        let result = self.typed_call(&LOG, &[Value::Expr(expression)], budget, crate::CallResultKind::Expression)?;
+        into_expression("log", result)
+    }
+
+    fn sin(&self, expression: Expr, options: SinOptions) -> Result<Expr, Error> {
+        let SinOptions { budget } = options;
+        let result = self.typed_call(&SIN, &[Value::Expr(expression)], budget, crate::CallResultKind::Expression)?;
+        into_expression("sin", result)
+    }
+
+    fn cos(&self, expression: Expr, options: CosOptions) -> Result<Expr, Error> {
+        let CosOptions { budget } = options;
+        let result = self.typed_call(&COS, &[Value::Expr(expression)], budget, crate::CallResultKind::Expression)?;
+        into_expression("cos", result)
+    }
+
+    fn tan(&self, expression: Expr, options: TanOptions) -> Result<Expr, Error> {
+        let TanOptions { budget } = options;
+        let result = self.typed_call(&TAN, &[Value::Expr(expression)], budget, crate::CallResultKind::Expression)?;
+        into_expression("tan", result)
+    }
+
+    fn sqrt(&self, expression: Expr, options: SqrtOptions) -> Result<Expr, Error> {
+        let SqrtOptions { budget } = options;
+        let result = self.typed_call(&SQRT, &[Value::Expr(expression)], budget, crate::CallResultKind::Expression)?;
+        into_expression("sqrt", result)
+    }
+
+    fn pi(&self, options: PiOptions) -> Result<Expr, Error> {
+        let PiOptions { budget } = options;
+        let result = self.typed_call(&PI, &[
+        ], budget, crate::CallResultKind::Expression)?;
+        into_expression("pi", result)
+    }
+
+    fn e(&self, options: EOptions) -> Result<Expr, Error> {
+        let EOptions { budget } = options;
+        let result = self.typed_call(&E, &[
+        ], budget, crate::CallResultKind::Expression)?;
+        into_expression("e", result)
+    }
+
+    fn i(&self, options: IOptions) -> Result<Expr, Error> {
+        let IOptions { budget } = options;
+        let result = self.typed_call(&I, &[
+        ], budget, crate::CallResultKind::Expression)?;
+        into_expression("i", result)
+    }
+
     fn magnitude(&self, expression: Expr, options: MagnitudeOptions) -> Result<Expr, Error> {
         let MagnitudeOptions { budget } = options;
         let result = self.typed_call(&MAGNITUDE, &[Value::Expr(expression)], budget, crate::CallResultKind::Expression)?;

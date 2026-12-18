@@ -7,6 +7,9 @@ from typing import TYPE_CHECKING
 
 from datetime import timedelta
 
+
+if TYPE_CHECKING:
+    from verin._verin import _ExactOperand
 from verin import _verin
 from verin._predicates import _WithLazy
 
@@ -350,7 +353,7 @@ CONDITION_METHODS = ()
 
 
 @_WithLazy
-def exp(expression: Expression, *, budget: timedelta | dict[str, int | timedelta] | None = None) -> LazyExpression[Expression]:
+def exp(expression: _ExactOperand, *, budget: timedelta | dict[str, int | timedelta] | None = None) -> LazyExpression[Expression]:
     """[deferred] Deferred: computed when observed.
     Returns the exponential of a scalar or a square matrix.
 
@@ -361,7 +364,7 @@ def exp(expression: Expression, *, budget: timedelta | dict[str, int | timedelta
     return _verin._defer("exp", expression, budget=budget)
 
 @exp._deferred
-def exp(expression: Expression, *, budget: timedelta | dict[str, int | timedelta] | None = None) -> LazyExpression[Expression]:
+def exp(expression: _ExactOperand, *, budget: timedelta | dict[str, int | timedelta] | None = None) -> LazyExpression[Expression]:
     """[deferred] Deferred: computed when observed.
     Returns the exponential of a scalar or a square matrix.
 

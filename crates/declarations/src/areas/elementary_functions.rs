@@ -4,7 +4,70 @@ const BUILDS_ONLY: &str = "Builds the call; construction applies the function's 
 
 const NOTHING_TO_CERTIFY: &str = "There is no claim beyond construction to certify; rewrites applied while building it cite their own rule theorems, checked by the function's enclosure.";
 
+const SCALAR: &[Parameter] = &[Parameter::required(
+    "expression",
+    Type::Expression,
+    "A scalar expression, Python int, or fractions.Fraction; use Float(value, read_as=...) for a host float.",
+)];
+
+const fn notation(
+    name: &'static str,
+    parameters: &'static [Parameter],
+    style: CallStyle,
+    documentation: &'static str,
+) -> Operation {
+    Operation {
+        name,
+        area: Area::ElementaryFunctions,
+        style,
+        parameters,
+        result: Type::Expression,
+        lazy: LazyForm::No,
+        cacheable: false,
+        claim: Claim::None {
+            reason: BUILDS_ONLY,
+        },
+        certificate: Certification::None {
+            reason: NOTHING_TO_CERTIFY,
+        },
+        documentation,
+    }
+}
+
+const fn scalar(name: &'static str, documentation: &'static str) -> Operation {
+    notation(name, SCALAR, CallStyle::MathFunction, documentation)
+}
+
+const fn constant(
+    name: &'static str,
+    python: &'static str,
+    documentation: &'static str,
+) -> Operation {
+    notation(name, &[], CallStyle::Constant { python }, documentation)
+}
+
 pub const OPERATIONS: &[Operation] = &[
+    scalar(
+        "log",
+        "Returns the principal natural logarithm (undefined at zero).",
+    ),
+    scalar("sin", "Returns the sine of the expression in radians."),
+    scalar("cos", "Returns the cosine of the expression in radians."),
+    scalar(
+        "tan",
+        "Returns the tangent of the expression in radians, where defined.",
+    ),
+    scalar(
+        "sqrt",
+        "Returns the principal square root, as a power with exponent 1/2.",
+    ),
+    constant("pi", "pi", "The exact circle constant π."),
+    constant("e", "E", "The exact base of the natural logarithm, exp(1)."),
+    constant(
+        "i",
+        "I",
+        "The exact imaginary unit, the principal square root of -1.",
+    ),
     Operation {
         name: "magnitude",
         area: Area::ElementaryFunctions,

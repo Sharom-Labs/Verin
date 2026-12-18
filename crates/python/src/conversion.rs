@@ -5,11 +5,12 @@ use std::sync::Arc;
 use pyo3::IntoPyObjectExt;
 use pyo3::exceptions::{PyNotImplementedError, PyTypeError};
 use pyo3::prelude::*;
+use pyo3::sync::PyOnceLock;
 use pyo3::types::{
     PyBool, PyBytes, PyDelta, PyDeltaAccess, PyDict, PyFloat, PyFrozenSet, PyInt, PyList, PySet,
-    PyString, PyTuple,
+    PyString, PyTuple, PyType,
 };
-use verin::{Ctx, Error, Expr, Integer, Truth, Value};
+use verin::{Ctx, Error, Expr, Integer, Rational, Truth, Value};
 
 use crate::classes::Described;
 use crate::expression::Expression;
@@ -200,6 +201,7 @@ pub(crate) enum Argument {
     Ready(Value),
     Expression(Expr, Arc<Workspace>),
     Integer(Integer),
+    Fraction(Integer, Integer),
     List(Vec<Argument>),
     CostFunction(Py<PyAny>),
     RewriteFunction(Py<PyAny>),
@@ -312,6 +314,9 @@ impl Argument {
                 IntegerAs::Expression => Value::Expr(ctx.integer(value)?),
                 IntegerAs::Value => Value::Integer(value),
             },
+            Argument::Fraction(numerator, denominator) => Value::Expr(ctx.rational(
+                Rational::new(numerator, denominator, ctx.run()).map_err(Error::from)?,
+            )?),
             Argument::List(items) => Value::List(
                 items
                     .into_iter()
@@ -499,6 +504,32 @@ pub(crate) fn call_budget(object: Option<&Bound<'_, PyAny>>) -> PyResult<verin::
         .map_err(|error| crate::errors::to_python(object.py(), error))
 }
 
+static FRACTION_TYPE: PyOnceLock<Py<PyType>> = PyOnceLock::new();
+
+fn fraction(object: &Bound<'_, PyAny>) -> PyResult<Option<Argument>> {
+    let py = object.py();
+    let kind = FRACTION_TYPE.get_or_try_init(py, || {
+        Ok::<_, PyErr>(
+            py.import("fractions")?
+                .getattr("Fraction")?
+                .cast_into::<PyType>()?
+                .unbind(),
+        )
+    })?;
+    if !object.is_instance(kind.bind(py))? {
+        return Ok(None);
+    }
+    let component = |name| {
+        python_integer(&object.getattr(name)?)?.ok_or_else(|| {
+            PyTypeError::new_err("a Fraction's numerator and denominator must be exact integers")
+        })
+    };
+    Ok(Some(Argument::Fraction(
+        component("numerator")?,
+        component("denominator")?,
+    )))
+}
+
 pub(crate) fn argument(object: &Bound<'_, PyAny>) -> PyResult<Argument> {
     for (_, converter) in CONVERTERS {
         if let Some(argument) = converter(object)? {
@@ -506,7 +537,14 @@ pub(crate) fn argument(object: &Bound<'_, PyAny>) -> PyResult<Argument> {
         }
     }
     refuse_host_float(object)?;
-    let accepted: Vec<&str> = CONVERTERS.iter().map(|(name, _)| *name).collect();
+    if let Some(argument) = fraction(object)? {
+        return Ok(argument);
+    }
+    let accepted: Vec<&str> = CONVERTERS
+        .iter()
+        .map(|(name, _)| *name)
+        .chain(["Fraction"])
+        .collect();
     Err(PyTypeError::new_err(format!(
         "cannot pass a {} to Verin; accepted: {}",
         object.get_type().name()?,
