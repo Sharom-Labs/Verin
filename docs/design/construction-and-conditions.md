@@ -147,10 +147,14 @@ requires a witness to be in the target's defined domain.
   exact affine comparisons in one declared real symbol, the engine compares
   bounds in the symbol's own coordinate. This handles different affine forms
   on either side, reverses the relation for negative scale, and preserves open
-  bounds. Nonlinear expressions and other domains are not normalized by this
-  step.
+  bounds. A separate exact interval pass uses bounds from guards and declared
+  intervals, together with scoped sign facts. It encloses sums, products and
+  small positive integer powers of finite real expressions in several symbols.
+  It preserves endpoint openness when justified and can use finite lower or
+  upper bounds even when the other end is unbounded. Overlapping enclosures
+  establish nothing, and this pass does not generally track correlations.
 - The opposite answers require a witness or counterexample, not just lack of
-  a proof. The bounded search tries exact rationals for up to two symbols,
+  a proof. The bounded search tries exact rationals for up to four symbols,
   checks each declared domain and every guard at the same point, and
   rejects poles. Affine cuts also seed exact interior witness candidates, but
   do not replace these checks. Missing such a point is inconclusive. General quantifier

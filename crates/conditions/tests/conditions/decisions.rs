@@ -245,3 +245,148 @@ fn a_narrow_affine_region_has_a_checked_interior_witness() {
         Ok(())
     });
 }
+
+fn in_interval(
+    ctx: &verin_kernel::Ctx<'_>,
+    name: &str,
+    lo: i64,
+    hi: i64,
+    open: bool,
+) -> verin_kernel::Expr {
+    use verin_kernel::SymbolOptions;
+    let flag = ctx
+        .construct_builtin(if open { F::True } else { F::False }, &[])
+        .unwrap();
+    let domain = ctx
+        .construct(
+            ctx.registry().function("Interval").unwrap(),
+            &[int(ctx, lo), int(ctx, hi), flag, flag],
+        )
+        .unwrap();
+    ctx.symbol(
+        name,
+        SymbolOptions {
+            domain: Some(domain),
+            ..Default::default()
+        },
+    )
+    .unwrap()
+}
+
+#[test]
+fn a_box_bounds_products_powers_and_sums_in_several_symbols() {
+    with_ctx(|ctx| {
+        let x = in_interval(ctx, "x", -3, 2, true);
+        let y = in_interval(ctx, "y", 2, 4, false);
+        let z = in_interval(ctx, "z", 1, 2, false);
+        let e = ctx.add(ctx.multiply(ctx.power(x, int(ctx, 2))?, y)?, z)?;
+        // The worst endpoint x = -3 is omitted, but the lower 1 is attained.
+        let upper = relation(ctx, F::Less, e, int(ctx, 38));
+        let lower = relation(ctx, F::Less, e, int(ctx, 1));
+        assert_eq!(ctx.always(upper, Default::default())?, Truth::True);
+        assert_eq!(ctx.sometimes(lower, Default::default())?, Truth::False);
+        let edge = relation(ctx, F::Equal, e, int(ctx, 1));
+        assert_eq!(ctx.sometimes(edge, Default::default())?, Truth::True);
+        Ok(())
+    });
+}
+
+#[test]
+fn signed_unbounded_factors_can_have_a_strict_finite_bound() {
+    with_ctx(|ctx| {
+        let x = member(ctx, "x", "Reals");
+        let y = member(ctx, "y", "Reals");
+        let guard = ctx.construct_builtin(
+            F::And,
+            &[
+                relation(ctx, F::Less, x, int(ctx, -2)),
+                relation(ctx, F::GreaterOrEqual, y, int(ctx, 3)),
+            ],
+        )?;
+        let product = ctx.multiply(x, y)?;
+        let claim = relation(ctx, F::Less, product, int(ctx, -6));
+        let guarded = assume(ctx, claim, guard)?;
+        assert_eq!(ctx.always(guarded, Default::default())?, Truth::True);
+        let v = assume(ctx, product, guard)?;
+        assert_eq!(
+            ctx.allows(
+                v,
+                relation(ctx, F::Equal, product, int(ctx, -6)),
+                Default::default()
+            )?,
+            Truth::False
+        );
+        Ok(())
+    });
+}
+
+#[test]
+#[ignore = "slow: exhaustively checks a family of integer boxes"]
+fn box_decisions_agree_with_independent_point_enumeration() {
+    with_ctx(|ctx| {
+        let mut decided = [false; 4];
+        for lo in [-3, -1, 1] {
+            for hi in [2, 3] {
+                let x = in_interval(ctx, &format!("x{lo}_{hi}"), lo, hi, false);
+                let y = in_interval(ctx, "y", -2, 1, false);
+                let z = in_interval(ctx, "z", 1, 2, false);
+                // Finite integer grids make witness claims checkable too.
+                let integers = set(ctx, "Integers");
+                let guard = ctx.construct_builtin(
+                    F::And,
+                    &[x, y, z].map(|s| relation(ctx, F::Element, s, integers)),
+                )?;
+                for n in [1, 2, 3] {
+                    let formula = ctx.add(ctx.multiply(ctx.power(x, int(ctx, n))?, y)?, z)?;
+                    for cut in [-60, -4, 0, 2, 7, 30] {
+                        let query =
+                            assume(ctx, relation(ctx, F::Less, formula, int(ctx, cut)), guard)?;
+                        let samples = (lo..=hi).flat_map(|i| {
+                            (-2..=1).flat_map(move |j| {
+                                (1..=2).map(move |k| i.pow(n as u32) * j + k < cut)
+                            })
+                        });
+                        let checks = [
+                            (
+                                ctx.always(query, Default::default())?,
+                                samples.clone().all(|v| v),
+                            ),
+                            (
+                                ctx.sometimes(query, Default::default())?,
+                                samples.clone().any(|v| v),
+                            ),
+                        ];
+                        for (i, (got, exact)) in checks.into_iter().enumerate() {
+                            if matches!(got, Truth::True | Truth::False) {
+                                decided[2 * i + usize::from(got == Truth::True)] = true;
+                                assert_eq!(
+                                    got == Truth::True,
+                                    exact,
+                                    "[{lo},{hi}], n={n}, cut={cut}"
+                                );
+                            }
+                        }
+                    }
+                }
+            }
+        }
+        assert!(decided.into_iter().all(|v| v));
+        Ok(())
+    });
+}
+
+#[test]
+fn four_distinct_open_intervals_can_supply_a_joint_witness() {
+    with_ctx(|ctx| {
+        let x = in_interval(ctx, "x", 10, 11, true);
+        let y = in_interval(ctx, "y", 20, 21, true);
+        let z = in_interval(ctx, "z", 30, 31, true);
+        let w = in_interval(ctx, "w", 40, 41, true);
+        let e = ctx.add(ctx.add(x, y)?, ctx.add(z, w)?)?;
+        let midpoint = relation(ctx, F::Equal, e, int(ctx, 102));
+        assert_eq!(ctx.sometimes(midpoint, Default::default())?, Truth::True);
+        let open_edge = relation(ctx, F::Equal, e, int(ctx, 104));
+        assert_eq!(ctx.sometimes(open_edge, Default::default())?, Truth::False);
+        Ok(())
+    });
+}
