@@ -73,7 +73,7 @@ fn map(value: &Evaluation, how: Map) -> Evaluation {
                 },
             })
         }
-        Evaluation::Approximate(boxed) => Evaluation::Approximate(Box::new(match how {
+        Evaluation::Approximate(boxed) => Evaluation::Approximate(match how {
             Map::Conjugate => ComplexBox {
                 real: boxed.real.clone(),
                 imaginary: boxed.imaginary.negate(),
@@ -83,7 +83,7 @@ fn map(value: &Evaluation, how: Map) -> Evaluation {
                 real: boxed.imaginary.clone(),
                 imaginary: zero_ball(),
             },
-        })),
+        }),
         other => other.clone(),
     }
 }

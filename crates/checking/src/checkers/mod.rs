@@ -17,7 +17,7 @@ mod closed;
 mod closed_numeric;
 mod compare;
 mod components;
-pub use closed_numeric::{ClosedEvaluation, RealComponent, evaluate_closed};
+pub use closed_numeric::{ClosedEvaluation, ClosedRefinement, RealComponent, evaluate_closed};
 pub use quadrature::{integrate_improper_real, integrate_real};
 pub mod derivatives;
 mod enclosures;

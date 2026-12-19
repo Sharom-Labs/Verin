@@ -6,7 +6,7 @@
 //! points of its input boxes. A box too wide to decide a result raises
 //! `PrecisionNotReached`; an exact zero divisor raises `Undefined`.
 
-use verin_arithmetic::{ArithmeticError, Ball, Dyadic};
+use verin_arithmetic::{ArithmeticError, Ball, Dyadic, Integer, Rational};
 use verin_execution::Run;
 use verin_kernel::Error;
 
@@ -29,6 +29,22 @@ fn is_exact_zero(ball: &Ball) -> bool {
     ball.is_exact() && ball.midpoint().is_zero()
 }
 
+/// A reduced rational with a power-of-two denominator is already a
+/// dyadic. Avoid division altogether when its mantissa fits the request.
+fn rational_ball(value: &Rational, precision: u64, run: &Run) -> Result<Ball, ArithmeticError> {
+    if let Some(denominator) = value.denominator().to_i64()
+        && (denominator as u64).is_power_of_two()
+        && value.numerator().bit_length() <= precision
+    {
+        let exponent = -i64::from(denominator.trailing_zeros());
+        return Ok(Ball::from_dyadic(Dyadic::from_parts(
+            value.numerator().clone(),
+            exponent,
+        )?));
+    }
+    Ball::from_rational(value, precision, run)
+}
+
 impl ComplexBox {
     pub(crate) fn real(real: Ball) -> ComplexBox {
         ComplexBox {
@@ -45,8 +61,8 @@ impl ComplexBox {
     /// as the radius.
     pub(crate) fn exact(value: &Gaussian, precision: u64, run: &Run) -> Result<ComplexBox, Error> {
         Ok(ComplexBox {
-            real: Ball::from_rational(&value.real, precision, run)?,
-            imaginary: Ball::from_rational(&value.imaginary, precision, run)?,
+            real: rational_ball(&value.real, precision, run)?,
+            imaginary: rational_ball(&value.imaginary, precision, run)?,
         })
     }
 
@@ -76,6 +92,39 @@ impl ComplexBox {
             real: self.real.subtract(&other.real, precision)?,
             imaginary: self.imaginary.subtract(&other.imaginary, precision)?,
         })
+    }
+
+    /// Short multiplication by a binary power times `i^turns`, exact.
+    /// The quarter-turn swaps and negates components without rounding;
+    /// the radii follow the same axis permutation but never change sign.
+    pub(crate) fn scale_binary(&self, shift: i64, turns: u8) -> Option<ComplexBox> {
+        let dyadic = |value: &Dyadic, negative| {
+            let mantissa = value.mantissa().to_i64()?;
+            let mantissa = if negative {
+                mantissa.checked_neg()?
+            } else {
+                mantissa
+            };
+            let exponent = value.exponent().checked_add(shift)?;
+            Dyadic::from_parts(Integer::from_i64(mantissa), exponent).ok()
+        };
+        let ball = |value: &Ball, negative| {
+            Ball::new(
+                dyadic(value.midpoint(), negative)?,
+                &dyadic(value.radius(), false)?,
+            )
+            .ok()
+        };
+        let minus = turns & 2 != 0;
+        if turns & 1 == 0 && self.is_real() {
+            return Some(ComplexBox::real(ball(&self.real, minus)?));
+        }
+        let (real, imaginary) = if turns & 1 == 0 {
+            (ball(&self.real, minus)?, ball(&self.imaginary, minus)?)
+        } else {
+            (ball(&self.imaginary, !minus)?, ball(&self.real, minus)?)
+        };
+        Some(ComplexBox { real, imaginary })
     }
 
     /// `(a + bi)(c + di) = (ac - bd) + (ad + bc) i`.

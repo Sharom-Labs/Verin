@@ -2,9 +2,11 @@
 //! possible, and as guaranteed complex boxes where not (calls of functions
 //! with an enclosure, irrational powers). Conditions are in `truth`.
 
+use std::cell::RefCell;
+
 use verin_arithmetic::{Integer, Rational};
 use verin_kernel::{
-    BuiltinFunction, Ctx, Error, Expr, FunctionId, IdMap, NodeView, SymbolId, Truth,
+    BuiltinFunction, Ctx, Error, Expr, FunctionId, IdMap, NodeView, PropertyKey, SymbolId, Truth,
 };
 
 use super::boxes::ComplexBox;
@@ -13,14 +15,47 @@ use super::enclosures::{Enclosures, classify};
 use super::gaussian::{Gaussian, PowerResult};
 use super::undefined::{Term, sample};
 
+/// A product of one enclosure and any number of exact signed binary
+/// powers on the real and imaginary axes is a scaling and a quarter-turn.
+/// Combine those factors before touching the enclosure: `i*x/2` need not
+/// multiply two rounded rectangles merely to move their axes.
+fn exact_axis_product(values: &[Evaluation]) -> Option<ComplexBox> {
+    let mut found = None;
+    let mut shift = 0i64;
+    let mut turns = 0u8;
+    for value in values {
+        match value {
+            Evaluation::Approximate(boxed) if found.is_none() => found = Some(boxed),
+            Evaluation::Value(exact) => {
+                let (part, axis) = if exact.is_real() {
+                    (&exact.real, 0)
+                } else if exact.real.is_zero() {
+                    (&exact.imaginary, 1)
+                } else {
+                    return None;
+                };
+                let n = part.numerator().to_i64()?;
+                let d = part.denominator().to_i64()? as u64;
+                if !n.unsigned_abs().is_power_of_two() || !d.is_power_of_two() {
+                    return None;
+                }
+                let exponent = i64::from(n.trailing_zeros()) - i64::from(d.trailing_zeros());
+                shift = shift.checked_add(exponent)?;
+                turns = (turns + axis + if n < 0 { 2 } else { 0 }) & 3;
+            }
+            _ => return None,
+        }
+    }
+    found?.scale_binary(shift, turns)
+}
+
 /// The value of an expression at a point.
 #[derive(Clone, Debug, PartialEq)]
 pub(crate) enum Evaluation {
     /// The exact value.
     Value(Gaussian),
-    /// A box guaranteed to hold the value (which is defined); boxed, so
-    /// exact evaluations stay small.
-    Approximate(Box<ComplexBox>),
+    /// A box guaranteed to hold the value (which is defined).
+    Approximate(ComplexBox),
     /// The expression is not defined at this point.
     Undefined,
     /// The boxes were too wide to decide (definedness or the value); more
@@ -48,10 +83,14 @@ pub(crate) struct Evaluator<'c, 'w> {
     /// Only the extracted tree may supply closed entries to exact checkers.
     pub(super) closed_exact: bool,
     enclosures: Enclosures<'c, 'w>,
+    definition_key: Option<PropertyKey>,
     memory: IdMap<Expr, Evaluation>,
     /// The check's seed, from which undefined functions are sampled.
     pub(crate) seed: u128,
     sample_functions: bool,
+    closed_root: bool,
+    pub(super) guard_needs_bits: bool,
+    pub(super) closed_guards: Option<&'c RefCell<IdMap<Expr, bool>>>,
 }
 
 /// The precision comparisons of exact values pass along (unused by them).
@@ -73,9 +112,13 @@ impl<'c, 'w> Evaluator<'c, 'w> {
             needed_boxes: false,
             closed_exact: false,
             enclosures: Enclosures::new(ctx),
+            definition_key: ctx.registry().property_key("elementary_definition"),
             memory: IdMap::default(),
             seed,
             sample_functions: true,
+            closed_root: false,
+            guard_needs_bits: false,
+            closed_guards: None,
         }
     }
 
@@ -144,10 +187,56 @@ impl<'c, 'w> Evaluator<'c, 'w> {
                 }
             }
         } else {
-            self.compute(e)?
+            let node = self.ctx.view(e)?;
+            // A literal already lives in the workspace. Caching a clone in
+            // the DAG map adds an allocation on the first unary call and
+            // can cost more than loading the literal again on shared input.
+            match node {
+                NodeView::Integer(n) => {
+                    return Ok(Evaluation::Value(Gaussian::real(Rational::from_integer(
+                        n.clone(),
+                    ))));
+                }
+                NodeView::Rational(q) => return Ok(Evaluation::Value(Gaussian::real(q.clone()))),
+                _ => self.compute_view(e, node, false)?,
+            }
         };
         self.memory.insert(e, result.clone());
         Ok(result)
+    }
+
+    /// Evaluate once without keeping the top-level result in the DAG cache.
+    pub(super) fn closed_root(&mut self, e: Expr) -> Result<Evaluation, Error> {
+        self.ctx.check()?;
+        self.closed_root = true;
+        self.compute_view(e, self.ctx.view(e)?, true)
+    }
+
+    /// A binary root with one numeric leaf has only one subtree worth
+    /// evaluating. Skip memoizing that subtree's final value: no other
+    /// nonleaf argument can ask for it again. Its descendants can still
+    /// share values through the ordinary evaluator.
+    #[inline(never)]
+    fn call_closed_pair(
+        &mut self,
+        function: FunctionId,
+        a: Expr,
+        b: Expr,
+    ) -> Result<Evaluation, Error> {
+        let a_node = self.ctx.view(a)?;
+        let b_node = self.ctx.view(b)?;
+        let literal = |node| matches!(node, NodeView::Integer(_) | NodeView::Rational(_));
+        if !literal(a_node) && !literal(b_node) {
+            return self.call(function, &[a, b]);
+        }
+        self.ctx.check()?;
+        let left = self.compute_view(a, a_node, false)?;
+        if matches!(left, Evaluation::Undefined) {
+            return Ok(Evaluation::Undefined);
+        }
+        self.ctx.check()?;
+        let right = self.compute_view(b, b_node, false)?;
+        self.apply(function, &[left, right])
     }
 
     /// The value of `function(arguments)` without building the call. An
@@ -159,6 +248,22 @@ impl<'c, 'w> Evaluator<'c, 'w> {
     ) -> Result<Evaluation, Error> {
         if function == BuiltinFunction::Piecewise.id() {
             return self.piecewise(arguments);
+        }
+        match arguments {
+            [] => return self.apply(function, &[]),
+            [argument] => {
+                let value = self.value(*argument)?;
+                return self.apply(function, &[value]);
+            }
+            [a, b] => {
+                let a = self.value(*a)?;
+                if matches!(a, Evaluation::Undefined) {
+                    return Ok(Evaluation::Undefined);
+                }
+                let b = self.value(*b)?;
+                return self.apply(function, &[a, b]);
+            }
+            _ => {}
         }
         let mut values = Vec::with_capacity(arguments.len());
         let mut blocked = None;
@@ -224,14 +329,31 @@ impl<'c, 'w> Evaluator<'c, 'w> {
                 _ => Evaluation::Undecided,
             });
         }
-        let Some(hook) = self.enclosures.hook(function) else {
-            return Ok(Evaluation::Unknown);
-        };
         let Some(precision) = self.box_precision() else {
             return Ok(Evaluation::Unknown);
         };
-        let boxes = self.boxes(values)?;
-        classify(self.enclosures.call(hook, &boxes, precision))
+        if let [Evaluation::Value(value)] = values
+            && let Some(result) = self.enclosures.point(function, value, precision)
+        {
+            return classify(result);
+        }
+        let Some(hook) = self.enclosures.hook(function) else {
+            return Ok(Evaluation::Unknown);
+        };
+        let result = match values {
+            [] => self.enclosures.call(hook, &[], precision),
+            [x] => self.enclosures.call(hook, &[self.box_of(x)?], precision),
+            [x, y] => self
+                .enclosures
+                .call(hook, &[self.box_of(x)?, self.box_of(y)?], precision),
+            _ => self.enclosures.call(hook, &self.boxes(values)?, precision),
+        };
+        classify(result)
+    }
+
+    /// Called only on values already known to hold a number.
+    fn box_of(&self, value: &Evaluation) -> Result<ComplexBox, Error> {
+        Ok(boxed(value, self.precision(), self.ctx.run())?.expect("a numeric value has a box"))
     }
 
     /// Values as boxes at the working precision.
@@ -269,24 +391,30 @@ impl<'c, 'w> Evaluator<'c, 'w> {
         Ok(Evaluation::Value(total))
     }
 
+    // Keep approximate n-ary arithmetic out of the scalar hook dispatch.
+    #[inline(never)]
     fn box_fold(&self, is_sum: bool, values: &[Evaluation]) -> Result<Evaluation, Error> {
         let run = self.ctx.run();
         let precision = self.precision();
-        // At least one operand is approximate; all operands are defined.
-        let (first, rest) = values.split_first().expect("nonempty box fold");
-        let as_box = |value| {
-            Ok::<_, Error>(boxed(value, precision, run)?.expect("fold only receives values"))
+        let [first, rest @ ..] = values else {
+            unreachable!("a boxed fold has at least one enclosed factor or term");
         };
-        let mut total = as_box(first)?;
+        if self.closed_root
+            && !is_sum
+            && let Some(scaled) = exact_axis_product(values)
+        {
+            return Ok(Evaluation::Approximate(scaled));
+        }
+        let mut total = self.box_of(first)?;
         for value in rest {
-            let value = as_box(value)?;
+            let value = self.box_of(value)?;
             total = if is_sum {
                 total.add(&value, precision)?
             } else {
                 total.multiply(&value, precision, run)?
             };
         }
-        Ok(Evaluation::Approximate(Box::new(total)))
+        Ok(Evaluation::Approximate(total))
     }
 
     /// Exactly when both are exact and the power is a complex rational;
@@ -315,18 +443,32 @@ impl<'c, 'w> Evaluator<'c, 'w> {
             && value.is_real()
             && value.real.numerator() == &Integer::ONE
             && value.real.denominator().to_i64() == Some(2)
-            && let Some(root) = self.enclosures.hook(BuiltinFunction::Sqrt.id())
         {
-            let base_box = self.boxes(std::slice::from_ref(base))?;
-            return classify(self.enclosures.call(root, &base_box, precision));
+            let sqrt = BuiltinFunction::Sqrt.id();
+            if let Evaluation::Value(value) = base
+                && let Some(result) = self.enclosures.point(sqrt, value, precision)
+            {
+                return classify(result);
+            }
+            if let Some(root) = self.enclosures.hook(sqrt) {
+                return classify(self.enclosures.call(root, &[self.box_of(base)?], precision));
+            }
         }
-        let boxes = self.boxes(&[base.clone(), exponent.clone()])?;
-        self.enclosures
-            .power(&boxes[0], &boxes[1], integer, precision)
+        self.enclosures.power(
+            &self.box_of(base)?,
+            &self.box_of(exponent)?,
+            integer,
+            precision,
+        )
     }
 
-    fn compute(&mut self, e: Expr) -> Result<Evaluation, Error> {
-        Ok(match self.ctx.view(e)? {
+    fn compute_view(
+        &mut self,
+        e: Expr,
+        node: NodeView<'w>,
+        root: bool,
+    ) -> Result<Evaluation, Error> {
+        Ok(match node {
             NodeView::Integer(value) => {
                 Evaluation::Value(Gaussian::real(Rational::from_integer(value.clone())))
             }
@@ -349,9 +491,7 @@ impl<'c, 'w> Evaluator<'c, 'w> {
                 },
                 None => {
                     let definition = self
-                        .ctx
-                        .registry()
-                        .property_key("elementary_definition")
+                        .definition_key
                         .and_then(|key| self.ctx.property(function, key));
                     if let Some(verin_kernel::PropertyValue::Native(define)) = definition {
                         let args: Vec<_> = arguments
@@ -372,16 +512,27 @@ impl<'c, 'w> Evaluator<'c, 'w> {
                             Err(error) => return Err(error),
                             _ => Evaluation::Unknown,
                         }
+                    } else if root && let [a, b] = arguments {
+                        self.call_closed_pair(function, *a, *b)?
                     } else {
                         self.call(function, arguments)?
                     }
                 }
             },
-            NodeView::Guarded { value, conditions } => match self.all(conditions)? {
-                Truth::True => self.value(value)?,
-                Truth::False => Evaluation::Undefined,
-                Truth::Unknown | Truth::UnknownWith(_) => Evaluation::Unknown,
-            },
+            NodeView::Guarded { value, conditions } => {
+                let outer = std::mem::take(&mut self.guard_needs_bits);
+                let truth = self.all(conditions)?;
+                let retry = self.guard_needs_bits;
+                self.guard_needs_bits |= outer;
+                match truth {
+                    Truth::True => self.value(value)?,
+                    Truth::False => Evaluation::Undefined,
+                    Truth::Unknown | Truth::UnknownWith(_) if self.closed_root && retry => {
+                        Evaluation::Undecided
+                    }
+                    Truth::Unknown | Truth::UnknownWith(_) => Evaluation::Unknown,
+                }
+            }
             NodeView::Apply { head, arguments } => self.application(head, arguments)?,
             _ => Evaluation::Unknown,
         })

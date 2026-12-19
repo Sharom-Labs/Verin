@@ -101,7 +101,7 @@ pub(crate) fn rounded(
                 }
                 Err(error) => return Err(error),
             };
-            let requested = match precision.digits {
+            let requested = match precision.digits() {
                 Some(digits) => format!("{digits} decimal digits ({bits} bits)"),
                 None => format!("{bits} bits"),
             };

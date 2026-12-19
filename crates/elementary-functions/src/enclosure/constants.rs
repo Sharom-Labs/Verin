@@ -19,13 +19,14 @@ use super::balls::GUARD;
 use super::fast_constants;
 use super::fixed::{Result, power_of_two, shift_left, shift_right, to_ball};
 use super::limbs::{Magnitude, SignedSum, length_for};
+use super::seeded_constants;
 
 /// Units of `2^-w` within which a constant at scale `w` is guaranteed.
 pub(crate) const CONSTANT_ERROR: u64 = 3;
 
-/// The smallest scale computed: enough for 64-bit requests. Larger requests
-/// at least double the stored scale, so a run that raises its precision
-/// step by step recomputes each constant only a few times.
+/// The smallest dynamic cache scale (used by atan(j/8), which has no
+/// fixed seed). Larger requests at least double the stored scale, so
+/// refinement recomputes each constant only a few times.
 const SMALLEST_SCALE: u64 = 128;
 
 struct Stored {
@@ -88,6 +89,9 @@ static INVERSE_TANGENT_OF_EIGHTHS: [Cache; 7] = [const { Cache::new() }; 7];
 
 /// `π` at `scale`, within [`CONSTANT_ERROR`] units.
 pub(crate) fn pi(scale: u64, run: &Run) -> Result<Integer> {
+    if scale <= seeded_constants::SCALE {
+        return seeded_constants::pi(scale, run);
+    }
     PI.get(scale, run, |scale, run| {
         if scale >= fast_constants::THRESHOLD {
             fast_constants::pi(scale, run)
@@ -105,6 +109,9 @@ pub(crate) fn pi_ball(precision: u64, run: &Run) -> Result<Ball> {
 
 /// `log 2` at `scale`, within [`CONSTANT_ERROR`] units.
 pub(crate) fn logarithm_of_two(scale: u64, run: &Run) -> Result<Integer> {
+    if scale <= seeded_constants::SCALE {
+        return seeded_constants::logarithm_of_two(scale, run);
+    }
     LOGARITHM_OF_TWO.get(scale, run, |scale, run| {
         if scale >= fast_constants::THRESHOLD {
             fast_constants::logarithm_of_two(scale, run)

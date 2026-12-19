@@ -4,6 +4,7 @@
 //! same sweep must catch a deliberately too narrow radius.
 
 use verin_arithmetic::{Ball, Dyadic, Integer};
+use verin_checking::checkers::{ClosedEvaluation, RealComponent, evaluate_closed};
 use verin_execution::Run;
 
 use super::reference;
@@ -387,6 +388,135 @@ fn high_precision_exp_encloses_real_endpoints() {
 }
 
 #[test]
+fn short_real_series_enclose_independent_values() {
+    with_ctx(|ctx| {
+        let bits = 61;
+        let point = Region::exact(ctx, &rational(ctx, -5, 4), &rational(ctx, 0, 1));
+        for (name, function) in [
+            ("exp", Function::Exp),
+            ("sin", Function::Sin),
+            ("cos", Function::Cos),
+        ] {
+            let f = ctx.registry().function(name).unwrap();
+            let actual = enclose(ctx, f, std::slice::from_ref(&point), bits)?;
+            let reference = expected(function, &point, bits + 48).unwrap();
+            assert!(contains(&actual, &reference), "{name}");
+            assert!(actual.narrower_than(bits as i64 - 8), "{name}");
+        }
+        Ok(())
+    });
+}
+
+#[test]
+fn a_short_negative_exponential_has_a_full_relative_width_bound() {
+    with_ctx(|ctx| {
+        let bits = 61;
+        let argument = rational(ctx, -109, 64);
+        let point = Region::exact(ctx, &argument, &Rational::ZERO);
+        let reference = expected(Function::Exp, &point, bits + 48).unwrap();
+        let source = ctx.construct_builtin(BuiltinFunction::Exp, &[ctx.rational(argument)?])?;
+        let ClosedEvaluation::Real(RealComponent::Enclosed(real)) =
+            evaluate_closed(ctx, source, bits)?
+        else {
+            panic!("expected a real enclosure for exp(-109/64)");
+        };
+        let lower = real.midpoint().subtract(real.radius())?;
+        let width = real.radius().multiply_by_power_of_two(1)?;
+        assert!(width < lower.multiply_by_power_of_two(-(bits as i64))?);
+        assert!(contains(&Region::real(real), &reference));
+        Ok(())
+    });
+}
+
+fn short_complex_value_contains_reference(function: Function) {
+    with_ctx(|ctx| {
+        let bits = 61;
+        let point = Region::exact(ctx, &rational(ctx, -5, 4), &rational(ctx, -3, 8));
+        let name = function.name();
+        let f = ctx.registry().function(name).unwrap();
+        let actual = enclose(ctx, f, std::slice::from_ref(&point), bits)?;
+        let reference = expected(function, &point, bits + 40).unwrap();
+        assert!(contains(&actual, &reference), "{name}");
+        assert!(actual.narrower_than(bits as i64 - 8), "{name}");
+        Ok(())
+    });
+}
+
+#[test]
+fn short_complex_exp_encloses_an_independent_value() {
+    short_complex_value_contains_reference(Function::Exp);
+}
+
+#[test]
+fn short_complex_sin_encloses_an_independent_value() {
+    short_complex_value_contains_reference(Function::Sin);
+}
+
+#[test]
+fn short_complex_cos_encloses_an_independent_value() {
+    short_complex_value_contains_reference(Function::Cos);
+}
+
+fn short_complex_tangent_contains_reference(hyperbolic: bool) {
+    with_ctx(|ctx| {
+        let bits = 61;
+        let work = bits + 40;
+        let point = Region::exact(ctx, &rational(ctx, -5, 4), &rational(ctx, -3, 8));
+        let rotated = if hyperbolic {
+            Region {
+                real: point.imaginary.negate(),
+                imaginary: point.real.clone(),
+            }
+        } else {
+            point.clone()
+        };
+        let sin = expected(Function::Sin, &rotated, work).unwrap();
+        let cos = expected(Function::Cos, &rotated, work).unwrap();
+        let tan = quotient_reference(&sin, &cos, work, ctx.run());
+        let (name, reference) = if hyperbolic {
+            (
+                "tanh",
+                Region {
+                    real: tan.imaginary,
+                    imaginary: tan.real.negate(),
+                },
+            )
+        } else {
+            ("tan", tan)
+        };
+        let actual = super::boxes::single(ctx, name, &point, bits)?;
+        assert!(actual.narrower_than(bits as i64 - 8), "{name}");
+        assert!(contains(&actual, &reference), "{name}");
+        Ok(())
+    });
+}
+
+#[test]
+fn short_complex_tan_encloses_an_independent_value() {
+    short_complex_tangent_contains_reference(false);
+}
+
+#[test]
+fn short_tangent_encloses_its_negative_value_past_the_first_pole() {
+    with_ctx(|ctx| {
+        let bits = 61;
+        let work = bits + 40;
+        let point = Region::exact(ctx, &rational(ctx, 7, 4), &Rational::ZERO);
+        let (sin, cos) = reference::sine_cosine(&point.real, work, ctx.run())?;
+        let reference = Region::real(sin.divide(&cos, work, ctx.run())?);
+        let actual = super::boxes::single(ctx, "tan", &point, bits)?;
+        assert!(actual.narrower_than(bits as i64 - 8));
+        assert!(contains(&actual, &reference));
+        Ok(())
+    });
+}
+
+#[test]
+fn short_complex_tanh_encloses_an_independent_value() {
+    short_complex_tangent_contains_reference(true);
+}
+
+#[test]
 #[ignore = "slow: independent high-precision trigonometric and exponential series"]
 fn high_precision_exp_encloses_a_complex_point() {
     with_ctx(|ctx| {
@@ -419,6 +549,105 @@ fn agm_logarithm_contains_independent_bounds() {
 }
 
 #[test]
+fn short_real_log_contains_an_independent_value_after_binary_reduction() {
+    with_ctx(|ctx| {
+        let bits = 61;
+        for (n, d) in [(5, 32), (11, 2)] {
+            let point = Region::exact(ctx, &rational(ctx, n, d), &Rational::ZERO);
+            let reference = reference::logarithm(&point.real, bits + 56, ctx.run())?;
+            let actual = super::boxes::single(ctx, "log", &point, bits)?;
+            assert!(contains(&actual, &Region::real(reference)));
+            assert!(actual.narrower_than(bits as i64 - 8));
+        }
+        Ok(())
+    });
+}
+
+#[test]
+fn short_exponential_encloses_both_ends_of_a_narrow_argument() {
+    with_ctx(|ctx| {
+        let bits = 61;
+        for n in [-3, 3] {
+            let midpoint = Dyadic::from_parts(Integer::from_i64(n), -3)?;
+            let radius = Dyadic::power_of_two(-70);
+            let endpoints = [midpoint.subtract(&radius)?, midpoint.add(&radius)?];
+            let input = Ball::new(midpoint, &radius)?;
+            let actual = super::boxes::single(ctx, "exp", &Region::real(input), bits)?;
+            for endpoint in endpoints {
+                let reference =
+                    reference::exponential(&Ball::from_dyadic(endpoint), bits + 56, ctx.run())?;
+                assert!(contains(&actual, &Region::real(reference)));
+            }
+            assert!(actual.narrower_than(bits as i64 - 8));
+        }
+        Ok(())
+    });
+}
+
+fn short_real_inverse_contains_reference(name: &str, numerator: i64) {
+    with_ctx(|ctx| {
+        let bits = 61;
+        let work = bits + 56;
+        let run = ctx.run();
+        let zero = rational(ctx, 0, 1);
+        let point = Region::exact(ctx, &rational(ctx, numerator, 8), &zero);
+        let x = &point.real;
+        let atan = if name == "arctan" {
+            reference::inverse_tangent(x, work, run)?
+        } else {
+            // In the short real branch, asin(x) = atan(x / sqrt(1-x²)).
+            // This uses an independent reference angle rather than the
+            // arcsine Taylor recurrence under test.
+            let one = Ball::from_dyadic(Dyadic::ONE);
+            let other = one
+                .subtract(&x.multiply(x, work, run)?, work)?
+                .square_root(work, run)?;
+            reference::inverse_tangent(&x.divide(&other, work, run)?, work, run)?
+        };
+        let reference = if name == "arccos" {
+            reference::scale(&reference::pi(work, run)?, -1)?.subtract(&atan, work)?
+        } else {
+            atan
+        };
+        let actual = super::boxes::single(ctx, name, &point, bits)?;
+        assert!(actual.narrower_than(bits as i64 - 8));
+        assert!(contains(&actual, &Region::real(reference)));
+        Ok(())
+    });
+}
+
+#[test]
+fn short_arcsine_contains_an_independent_real_value() {
+    short_real_inverse_contains_reference("arcsin", 3);
+}
+
+#[test]
+fn short_arccosine_contains_an_independent_real_value() {
+    short_real_inverse_contains_reference("arccos", -4);
+}
+
+#[test]
+fn short_arctangent_contains_an_independent_real_value() {
+    short_real_inverse_contains_reference("arctan", -15);
+}
+
+#[test]
+fn short_angle_contains_an_independent_point_angle_below_the_cut() {
+    with_ctx(|ctx| {
+        let bits = 61;
+        let zero = rational(ctx, 0, 1);
+        let x = Region::exact(ctx, &rational(ctx, -3, 8), &zero);
+        let y = Region::exact(ctx, &rational(ctx, -5, 4), &zero);
+        let reference = argument(&x.real, &y.real, bits + 56).unwrap();
+        let function = ctx.registry().function("arctan_xy").unwrap();
+        let actual = enclose(ctx, function, &[x, y], bits)?;
+        assert!(actual.narrower_than(bits as i64 - 8));
+        assert!(contains(&actual, &Region::real(reference)));
+        Ok(())
+    });
+}
+
+#[test]
 #[ignore = "slow: independent high-precision inverse tangent and pi series"]
 fn high_precision_angle_contains_independent_bounds() {
     with_ctx(|ctx| {
@@ -427,10 +656,13 @@ fn high_precision_angle_contains_independent_bounds() {
         let coordinate = ctx.registry().function("arctan_xy").unwrap();
         let x = Region::exact(ctx, &rational(ctx, -5, 4), &rational(ctx, 0, 1));
         let y = Region::exact(ctx, &rational(ctx, 3, 8), &rational(ctx, 0, 1));
-        let unary_actual = enclose(ctx, unary, std::slice::from_ref(&x), bits)?;
-        let unary_reference = reference::inverse_tangent(&x.real, bits + 96, ctx.run())?;
-        assert!(unary_actual.narrower_than(bits as i64 - 8));
-        assert!(contains(&unary_actual, &Region::real(unary_reference)));
+        for (n, d) in [(-5, 4), (7, 16), (-7, 16)] {
+            let point = Region::exact(ctx, &rational(ctx, n, d), &rational(ctx, 0, 1));
+            let actual = enclose(ctx, unary, std::slice::from_ref(&point), bits)?;
+            let reference = reference::inverse_tangent(&point.real, bits + 96, ctx.run())?;
+            assert!(actual.narrower_than(bits as i64 - 8));
+            assert!(contains(&actual, &Region::real(reference)));
+        }
         let point_reference = argument(&x.real, &y.real, bits + 96).unwrap();
         let point_actual = enclose(ctx, coordinate, &[x, y], bits)?;
         assert!(point_actual.narrower_than(bits as i64 - 8));
@@ -609,7 +841,7 @@ fn high_precision_complex_power_encloses_the_principal_value() {
         let [
             RealComponent::Enclosed(real),
             RealComponent::Enclosed(imaginary),
-        ] = *parts
+        ] = parts
         else {
             panic!("expected two nonrational components");
         };
