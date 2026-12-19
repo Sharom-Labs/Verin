@@ -44,8 +44,8 @@ const DIGIT_PAIRS: [[u8; 2]; 100] = {
     pairs
 };
 
-/// Right-align the unpadded decimal form in a buffer of at least 19 bytes
-/// (20 when the full `u64` range is needed). The caller can retain padding.
+/// Right-align the unpadded decimal form of a base-10^19 chunk.
+/// The caller can retain padding.
 fn fill_digits(buffer: &mut [u8], mut word: u64) -> usize {
     let mut end = buffer.len();
     while word >= 100 {
@@ -121,9 +121,7 @@ pub(crate) fn write_unsigned_mapped(out: &mut String, value: u64, digit: fn(u8) 
 }
 
 pub(crate) fn write_unsigned(out: &mut String, value: u64) {
-    let mut digits = [0; 20];
-    let start = fill_digits(&mut digits, value);
-    out.push_str(std::str::from_utf8(&digits[start..]).expect("decimal digits are ASCII"));
+    write_unsigned_mapped(out, value, |d| char::from(b'0' + d));
 }
 
 /// `p/q` (or `|p|/q` when `absolute`).

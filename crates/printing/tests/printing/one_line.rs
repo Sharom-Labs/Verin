@@ -228,3 +228,21 @@ fn calls_tuples_and_holds() {
         Ok(())
     });
 }
+
+#[test]
+fn wide_decimal_chunks_preserve_internal_zeros_and_sign() {
+    with_ctx(|ctx| {
+        for digits in [
+            "9223372036854775808",
+            "-10000000000000000001",
+            "7300000000000000000000000000000000000099",
+            "1000000000000000000000000000000000000000000000000000000000",
+        ] {
+            let n = Integer::parse_decimal(digits, ctx.run()).unwrap();
+            let expr = ctx.integer(n)?;
+            assert_eq!(line(ctx, expr), digits);
+            assert_eq!(latex(ctx, expr), digits);
+        }
+        Ok(())
+    });
+}
