@@ -184,7 +184,9 @@ integral, never a wrong answer.
 rational base), and `"rubi"` (Rubi's rules that Lean certifies in the variable's domain, from
 OpenSymbolicRules; proposed, see [OpenSymbolicRules and Rubi](osr.md)). `"auto"` runs the
 algorithms first, then Rubi on the terms they leave unevaluated, keeping only a complete Rubi
-answer. Any other string is an error that lists the methods.
+answer. A single unresolved term gets the bounded real radical methods before Rubi
+unless it has a direct rule shape, such as an affine radical or a bare reciprocal
+square root. Any other string is an error that lists the methods.
 
 **Certification.** Recording stores an `antiderivative` certificate `[f, x, F]`. Its checker
 is the operation's `taylor_at_points` checker:
@@ -341,8 +343,11 @@ all 65 used fewer instructions; the total fell 35.6%.
 
 ## Real radical coordinates and finite parameter cases
 
-When the existing automatic algorithms and OSR rules leave a term held,
-try a real algebraic change of coordinate. A positive root of a linear
+Automatic integration tries a real algebraic change of coordinate for a
+single unresolved term before OSR search, apart from direct rule shapes such
+as an affine radical or a bare reciprocal square root. When several terms
+remain, OSR still gets the whole remainder first; if that fails, the terms
+are tried separately. A positive root of a linear
 fractional function is an invertible rational chart after raising it to
 its degree. For a quadratic square root, an Euler chart gives both the
 old coordinate and the radical as rational functions of the new one. A

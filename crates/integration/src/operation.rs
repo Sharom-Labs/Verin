@@ -438,6 +438,25 @@ impl Integrator<'_, '_> {
             }
         }
         if !unknown.is_empty() {
+            // A lone radical remainder can go straight to checked
+            // coordinate or recurrence solvers, unless Rubi has a direct
+            // route. For sums Rubi still gets the combined remainder first.
+            let mut algebraic_tried = false;
+            if self.method == Method::Automatic
+                && let [term] = unknown.as_slice()
+            {
+                match crate::algebraic::integrate_early(self, *term) {
+                    Ok(crate::algebraic::Early::Found(found)) => {
+                        known.push(found);
+                        return builder.add(&known).map(Some);
+                    }
+                    Ok(crate::algebraic::Early::NoAnswer) => algebraic_tried = true,
+                    Ok(crate::algebraic::Early::Defer) => {}
+                    Err(error) => {
+                        return Err(self.partial(depth, e, error, &known, [&unknown, &[], &[]]));
+                    }
+                }
+            }
             let attempt = (|| {
                 let rest = builder.add(&unknown)?;
                 Ok((
@@ -448,7 +467,8 @@ impl Integrator<'_, '_> {
             match attempt {
                 Ok((_, (Some(found), _))) => known.push(found),
                 Ok((rest, (None, starved))) => {
-                    let finished = self.finish_remainder(depth, e, rest, &unknown, known)?;
+                    let finished =
+                        self.finish_remainder(depth, e, rest, &unknown, known, algebraic_tried)?;
                     // Nothing solved the input at all, and the quick search
                     // ran out of budget: this is Rubi on the input, so give
                     // it the budget of `method="rubi"` and `auto` completes
@@ -480,13 +500,16 @@ impl Integrator<'_, '_> {
         rest: Expr,
         unknown: &[Expr],
         mut known: Vec<Expr>,
+        algebraic_tried: bool,
     ) -> Result<Option<Expr>, Error> {
         let builder = self.builder(Vec::new())?;
         if self.method == Method::Automatic {
             let mut remaining = Vec::new();
             for (index, &term) in unknown.iter().enumerate() {
                 let attempt = (|| {
-                    if let Some(answer) = crate::algebraic::integrate(self, term)? {
+                    if !algebraic_tried
+                        && let Some(answer) = crate::algebraic::integrate(self, term)?
+                    {
                         return Ok(Some(answer));
                     }
                     if let Some(answer) = crate::affine_parts::integrate(self, term)? {

@@ -515,9 +515,10 @@ regular gate does not build or publish it.
   unevaluated; no partial Rubi steps are kept.
 - `method="auto"` (built on `osr-2`; decision 3): the algorithms, then Rubi
   on the terms they leave unevaluated, keeping Rubi's answer only when it is
-  complete; its citations join the certificate. Rubi's own residual integrals
-  and case branches use the algorithms only (no recursion back into Rubi
-  through `auto`). Existing complete answers do not change. The opposite
+  complete; its citations join the certificate. For a single unresolved term,
+  that includes trying the bounded real radical methods before Rubi unless
+  the term has a direct rule shape. Rubi's own residual integrals and case branches use the algorithms only (no recursion
+  back into Rubi through `auto`). The opposite
   order (Rubi first, for its often simpler forms) would change existing
   answers and certificates and lose case splits.
 
