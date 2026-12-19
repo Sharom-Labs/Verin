@@ -23,6 +23,7 @@ mod interrupts;
 mod operations;
 mod operators;
 mod panics;
+mod recording;
 mod scopes;
 mod settings;
 mod storage;
@@ -69,6 +70,8 @@ fn _verin(module: &Bound<'_, PyModule>) -> PyResult<()> {
     module.add_class::<classes::Solution>()?;
     module.add_class::<classes::OffsetScale>()?;
     module.add_class::<settings::PythonSettings>()?;
+    module.add_class::<recording::PythonRecording>()?;
+    module.add_function(wrap_pyfunction!(recording::_first_refuted, module)?)?;
     module.add_class::<workspaces::PythonWorkspace>()?;
     module.add_function(wrap_pyfunction!(constructors::rational, module)?)?;
     module.add_function(wrap_pyfunction!(constructors::construct, module)?)?;

@@ -568,6 +568,7 @@ pub(crate) enum Output {
     Expression(Described),
     List(Vec<Output>),
     Other(Value),
+    Certificate(Box<Output>),
 }
 
 impl Output {
@@ -581,6 +582,10 @@ impl Output {
                     .map(|item| Output::of(ctx, item))
                     .collect::<Result<_, _>>()?,
             ),
+            value @ Value::Certificate(_) => Output::Certificate(Box::new(Output::of(
+                ctx,
+                verin_session::certificate(ctx, &value)?,
+            )?)),
             other => Output::Other(other),
         })
     }
@@ -601,6 +606,11 @@ impl Output {
                 PyList::new(py, items)?.into_py_any(py)
             }
             Output::Other(value) => plain(py, value),
+            Output::Certificate(fields) => py
+                .import("verin._reports")?
+                .getattr("_recorded_certificate")?
+                .call1((fields.into_python(py, workspace)?,))
+                .map(Bound::unbind),
         }
     }
 }

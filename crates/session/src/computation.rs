@@ -130,6 +130,12 @@ pub struct Session {
     resume: Option<Invocation>,
     cursor: Option<Cursor>,
 }
+/// The native outcome of advancing the shared lazy stepper.
+pub enum Advance {
+    Step(Box<RecordedStep>),
+    Result(Value),
+}
+
 impl Session {
     pub fn enter(&mut self, epoch: u16) {
         if self.epoch != epoch {
@@ -243,6 +249,17 @@ impl Session {
         workspace: &Arc<Workspace>,
         e: Expr,
     ) -> Result<Value, Error> {
+        match self.advance(ctx, workspace, e)? {
+            Advance::Step(s) => Ok(fields([("step", step(ctx, &s)?)])),
+            Advance::Result(result) => Ok(fields([("result", result)])),
+        }
+    }
+    pub fn advance(
+        &mut self,
+        ctx: &Ctx<'_>,
+        workspace: &Arc<Workspace>,
+        e: Expr,
+    ) -> Result<Advance, Error> {
         if !matches!(ctx.view(e)?, NodeView::Pending(_)) {
             return Err(invalid("expression", "pass a lazy expression"));
         }
@@ -257,7 +274,7 @@ impl Session {
         match self.cursor.as_ref().unwrap().events.recv() {
             Ok(Event::Yield(s)) => {
                 self.journal.append(&s);
-                Ok(fields([("step", step(ctx, &s)?)]))
+                Ok(Advance::Step(s))
             }
             Ok(Event::Done(result)) => {
                 self.close();
@@ -267,10 +284,9 @@ impl Session {
                     self.journal
                         .save(ctx, Request::Force(verin::pending_budget_source(ctx, e)?));
                 }
-                Ok(fields([(
-                    "result",
+                Ok(Advance::Result(
                     outcome.into_typed(ctx, CallResultKind::Other)?,
-                )]))
+                ))
             }
             Err(_) => {
                 self.close();
@@ -381,17 +397,8 @@ impl Session {
     pub fn certificate(&self, ctx: &Ctx<'_>, e: Expr) -> Result<Value, Error> {
         ctx.check_handle(e)?;
         let trace = &self.journal.trace;
-        let cert = if let Some(required) = ctx.settings().minimum_evidence {
-            let (cert, level) = trace.certify(ctx, e)?;
-            if level > required {
-                return Err(Error::new(
-                    ErrorKind::InsufficientEvidence,
-                    format!(
-                        "reached {level:?}, need {required:?}; choose a weaker minimum or another method"
-                    ),
-                ));
-            }
-            cert
+        let cert = if ctx.settings().minimum_evidence.is_some() {
+            trace.certify(ctx, e)?.0
         } else {
             trace.certificate(ctx, e)?
         };

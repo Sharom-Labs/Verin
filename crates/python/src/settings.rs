@@ -9,6 +9,7 @@ use pyo3::exceptions::{PyTypeError, PyValueError};
 use pyo3::prelude::*;
 use pyo3::types::{PyBool, PyFloat, PyInt};
 use verin::{Error, ErrorKind, Settings};
+use verin_session::Recording;
 
 use crate::{errors, scopes};
 
@@ -18,13 +19,27 @@ pub(crate) fn defaults() -> &'static Arc<Settings> {
     &DEFAULTS
 }
 
+pub(crate) struct Active {
+    pub(crate) settings: Arc<Settings>,
+    pub(crate) recording: Option<Arc<Recording>>,
+}
+
 /// The settings in effect for the calling thread or async task.
 #[inline]
-pub(crate) fn current(py: Python<'_>) -> PyResult<Arc<Settings>> {
-    if !scopes::used() {
-        return Ok(defaults().clone());
+pub(crate) fn active(py: Python<'_>) -> PyResult<Active> {
+    if scopes::used()
+        && let Some(active) = scopes::settings(py)?
+    {
+        return Ok(active);
     }
-    Ok(scopes::settings(py)?.unwrap_or_else(|| defaults().clone()))
+    Ok(Active {
+        settings: defaults().clone(),
+        recording: None,
+    })
+}
+
+pub(crate) fn current(py: Python<'_>) -> PyResult<Arc<Settings>> {
+    Ok(active(py)?.settings)
 }
 
 use verin_session::settings::*;
@@ -37,14 +52,34 @@ pub(crate) struct PythonSettings {
     changes: Changes,
     /// The arguments as given, for `repr`.
     text: String,
+    scope_recording: Option<Arc<Recording>>,
 }
 
 #[pymethods]
 impl PythonSettings {
     fn __enter__(slf: Py<Self>, py: Python<'_>) -> PyResult<Py<Self>> {
-        let merged = slf.get().changes.apply(current(py)?.as_ref());
-        scopes::enter_settings(py, Arc::new(merged))?;
-        Ok(slf)
+        let parent = active(py)?;
+        let template = slf.get();
+        let merged = template.changes.apply(&parent.settings);
+        let recording = match template.changes.recording {
+            Some(true) => Some(Arc::new(Recording::new())),
+            Some(false) => None,
+            None => parent.recording,
+        };
+        let entered = if recording.is_some() || template.scope_recording.is_some() {
+            Py::new(
+                py,
+                Self {
+                    changes: template.changes.clone(),
+                    text: template.text.clone(),
+                    scope_recording: recording.clone(),
+                },
+            )?
+        } else {
+            slf
+        };
+        scopes::enter_settings(py, Arc::new(merged), recording)?;
+        Ok(entered)
     }
 
     #[pyo3(signature = (*_exception))]
@@ -55,6 +90,14 @@ impl PythonSettings {
     ) -> PyResult<bool> {
         scopes::leave(py, scopes::Scope::Settings)?;
         Ok(false)
+    }
+
+    /// The recording owned by this entered scope, or None when it was off.
+    #[getter]
+    fn recording(&self) -> Option<crate::recording::PythonRecording> {
+        self.scope_recording
+            .clone()
+            .map(crate::recording::PythonRecording::new)
     }
 
     fn __repr__(&self) -> String {

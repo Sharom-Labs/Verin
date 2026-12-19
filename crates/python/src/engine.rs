@@ -127,18 +127,22 @@ fn panicked(message: String) -> Box<Failure> {
 /// a panic caught as its message.
 fn enter<R, F>(
     state: &ThreadState,
-    settings: Arc<Settings>,
+    active: settings::Active,
     workspace: &Arc<Workspace>,
     body: F,
 ) -> Outcome<R>
 where
     F: for<'w> FnOnce(&Ctx<'w>) -> Result<R, Error>,
 {
-    with_run(state, settings, workspace, |settings, run| {
+    with_run(state, active.settings, workspace, |settings, run| {
         let caught = panics::catch(state, || {
-            workspace
-                .read()
-                .run(settings, run, |ctx| body(ctx).map_err(failed))
+            workspace.read().run(settings, run, |ctx| {
+                match active.recording {
+                    Some(recording) => ctx.with_recorder(recording, body),
+                    None => body(ctx),
+                }
+                .map_err(failed)
+            })
         });
         caught.unwrap_or_else(|message| Err(panicked(message)))
     })
@@ -151,7 +155,39 @@ where
     R: Send,
     F: for<'w> FnOnce(&Ctx<'w>) -> Result<R, Error> + Send,
 {
-    let settings = settings::current(py)?;
+    run_with_settings(py, workspace, settings::active(py)?, body)
+}
+
+pub(crate) fn run_unrecorded<R, F>(
+    py: Python<'_>,
+    workspace: &Arc<Workspace>,
+    body: F,
+) -> PyResult<R>
+where
+    R: Send,
+    F: for<'w> FnOnce(&Ctx<'w>) -> Result<R, Error> + Send,
+{
+    run_with_settings(
+        py,
+        workspace,
+        settings::Active {
+            settings: settings::current(py)?,
+            recording: None,
+        },
+        body,
+    )
+}
+
+fn run_with_settings<R, F>(
+    py: Python<'_>,
+    workspace: &Arc<Workspace>,
+    active: settings::Active,
+    body: F,
+) -> PyResult<R>
+where
+    R: Send,
+    F: for<'w> FnOnce(&Ctx<'w>) -> Result<R, Error> + Send,
+{
     let outcome = py.detach(move || {
         STATE.with(|state| {
             let main = state.main.get();
@@ -159,8 +195,8 @@ where
             let sender = state.test_interrupt.take();
             let outcome = match sender {
                 Some(sender) => interrupts::send_test_interrupt(sender)
-                    .map(|()| enter(state, settings, workspace, body)),
-                None => Ok(enter(state, settings, workspace, body)),
+                    .map(|()| enter(state, active, workspace, body)),
+                None => Ok(enter(state, active, workspace, body)),
             };
             interrupts::leave(main);
             outcome
@@ -178,8 +214,8 @@ pub(crate) fn run_attached<R, F>(py: Python<'_>, workspace: &Arc<Workspace>, bod
 where
     F: for<'w> FnOnce(&Ctx<'w>) -> Result<R, Error>,
 {
-    let settings = settings::current(py)?;
-    let outcome = STATE.with(|state| enter(state, settings, workspace, body));
+    let active = settings::active(py)?;
+    let outcome = STATE.with(|state| enter(state, active, workspace, body));
     finish(py, outcome, workspace)
 }
 

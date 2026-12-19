@@ -13,3 +13,19 @@ class EvaluationMethods:
     def evaluate(self):
         """Computes pending operations, continues stopped calls, releases holds, and finishes compact exact arithmetic."""
         return self._evaluate()
+
+
+class RecordingMethods:
+    __slots__ = ()
+
+    def trace(self, result):
+        """Find the recorded steps that led to this result."""
+        return self._trace(result)
+
+    def certificate(self, result):
+        """Read the certificate for this recorded result without checking it."""
+        return self._certificate(result)
+
+    def certify(self, result):
+        """Return the certificate and the evidence level reached by checking it."""
+        return self._certify(result)

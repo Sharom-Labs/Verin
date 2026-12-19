@@ -9,7 +9,7 @@ from typing import Any, ClassVar, Literal, overload
 
 from verin import Decorations
 from verin._storage import SaveReport
-from verin._operations._services import EvaluationMethods, WorkspaceMethods
+from verin._operations._services import EvaluationMethods, RecordingMethods, WorkspaceMethods
 from verin._operations._types import ExpressionMethods
 from verin._operations.numeric import NumericApproximationMethods, NumericComplexIntervalMethods, NumericFloatMethods
 
@@ -145,7 +145,11 @@ class Solution(Expression):
     def __iter__(self) -> Iterator[Any]: ...
     def __getitem__(self, index: int) -> Any: ...
 
+class _Recording(RecordingMethods): ...
+
 class Settings:
+    @property
+    def recording(self) -> _Recording | None: ...
     def __enter__(self) -> Settings: ...
     def __exit__(self, *exception: object) -> bool: ...
 

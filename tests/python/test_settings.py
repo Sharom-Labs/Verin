@@ -237,6 +237,48 @@ def test_a_resource_stop_keeps_earned_work_and_continues_only_the_remainder(oper
     assert continued == run().evaluate()
 
 
+def test_eager_recording_finds_the_certificate_and_validates_its_claim():
+    from verin import Symbol
+
+    x = Symbol("record_x")
+    source = x**2 - 1
+    expected = (x - 1) * (x + 1)
+    with settings(recording=True) as cfg:
+        factored = source.factor()
+        assert factored == expected
+        trace = cfg.recording.trace(factored)
+        certificate = cfg.recording.certificate(factored)
+        checked, level = cfg.recording.certify(factored)
+    assert trace[-1].method == "factor"
+    assert trace[-1].before == source and trace[-1].after == expected
+    assert certificate.kind == "factorization"
+    assert certificate.claim == source.equal_to(factored)
+    assert checked == certificate and level == "verin_proved"
+    assert any(step.check() == level for step in trace if step.method == "factor")
+    assert trace.first_refuted() is None
+    assert cfg.recording.certificate(factored) == certificate
+
+
+def test_recording_follows_settings_overlays_but_reentering_starts_a_new_trace():
+    from verin import Integer, InvalidArgument
+
+    template = settings(recording=True)
+    assert template.recording is None
+    with template as first:
+        with settings(digits=22):
+            six = Integer(2) * Integer(3)
+        with settings(recording=False) as off:
+            thirty_five = Integer(5) * Integer(7)
+            assert off.recording is None
+    steps = first.recording.trace(six)
+    assert any(step.method == "multiply" and step.after == six and step.check() == "verin_proved" for step in steps)
+    assert not first.recording.trace(thirty_five)
+    with template as second:
+        assert not second.recording.trace(six)
+        with pytest.raises(InvalidArgument, match="no recorded operation"):
+            second.recording.certificate(six)
+
+
 @pytest.mark.parametrize("operation", ["rational", "expand", "derivative", "numeric", "degree", "subresultants", "always", "undecided"])
 def test_retry_replays_declared_arguments_and_returns_the_original_result_type(operation):
     x = Expression.parse("x")
