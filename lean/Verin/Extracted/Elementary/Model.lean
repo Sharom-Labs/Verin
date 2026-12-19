@@ -1907,7 +1907,7 @@ def enclosure.exponential.exponential
           verin_arithmetic.error.ArithmeticError) residual
 
 /-- [verin_elementary_functions::enclosure::complex::exp_box]:
-    Source: 'crates/elementary-functions/src/enclosure/complex.rs', lines 43:0-53:1 -/
+    Source: 'crates/elementary-functions/src/enclosure/complex.rs', lines 46:0-56:1 -/
 def enclosure.complex.exp_box
   (cached : enclosure.cachedType) (plan : enclosure.planType) (suggest : enclosure.suggestType) (cachedPi : enclosure.cachedPiType) (trigPlan : enclosure.trigPlanType) (quadrant : enclosure.quadrantType)
   (z : enclosure.complex.Complex) (precision : Std.U64)
@@ -1961,7 +1961,7 @@ def enclosure.complex.exp_box
       verin_arithmetic.error.ArithmeticError) residual
 
 /-- [verin_elementary_functions::enclosure::complex::hyperbolic]:
-    Source: 'crates/elementary-functions/src/enclosure/complex.rs', lines 56:0-63:1 -/
+    Source: 'crates/elementary-functions/src/enclosure/complex.rs', lines 59:0-66:1 -/
 def enclosure.complex.hyperbolic
   (cached : enclosure.cachedType) (plan : enclosure.planType) (suggest : enclosure.suggestType)
   (b : verin_arithmetic.ball.Ball) (precision : Std.U64)
@@ -2027,7 +2027,7 @@ def enclosure.complex.hyperbolic
       (core.convert.FromSame verin_arithmetic.error.ArithmeticError) residual
 
 /-- [verin_elementary_functions::enclosure::complex::compute_sine_and_cosine]:
-    Source: 'crates/elementary-functions/src/enclosure/complex.rs', lines 97:0-117:1 -/
+    Source: 'crates/elementary-functions/src/enclosure/complex.rs', lines 100:0-120:1 -/
 def enclosure.complex.compute_sine_and_cosine
   (cached : enclosure.cachedType) (plan : enclosure.planType) (suggest : enclosure.suggestType) (cachedPi : enclosure.cachedPiType) (trigPlan : enclosure.trigPlanType) (quadrant : enclosure.quadrantType)
   (z : enclosure.complex.Complex) (precision : Std.U64)
@@ -2110,7 +2110,7 @@ def enclosure.complex.compute_sine_and_cosine
       (core.convert.FromSame verin_arithmetic.error.ArithmeticError) residual
 
 /-- [verin_elementary_functions::enclosure::complex::norm_square]:
-    Source: 'crates/elementary-functions/src/enclosure/complex.rs', lines 175:0-180:1 -/
+    Source: 'crates/elementary-functions/src/enclosure/complex.rs', lines 178:0-183:1 -/
 def enclosure.complex.norm_square
   (z : enclosure.complex.Complex) (precision : Std.U64)
   (run : verin_arithmetic.verin_execution.run.Run) :
@@ -3036,7 +3036,7 @@ def enclosure.inverse_tangent.inverse_tangent
                   verin_arithmetic.error.ArithmeticError) residual
 
 /-- [verin_elementary_functions::enclosure::complex::half_pi]:
-    Source: 'crates/elementary-functions/src/enclosure/complex.rs', lines 201:0-203:1 -/
+    Source: 'crates/elementary-functions/src/enclosure/complex.rs', lines 204:0-206:1 -/
 def enclosure.complex.half_pi
   (cachedPi : enclosure.cachedPiType)
   (precision : Std.U64) (run : verin_arithmetic.verin_execution.run.Run) :
@@ -3054,7 +3054,7 @@ def enclosure.complex.half_pi
       verin_arithmetic.error.ArithmeticError) residual
 
 /-- [verin_elementary_functions::enclosure::complex::argument]:
-    Source: 'crates/elementary-functions/src/enclosure/complex.rs', lines 207:0-232:1 -/
+    Source: 'crates/elementary-functions/src/enclosure/complex.rs', lines 210:0-235:1 -/
 def enclosure.complex.argument
   (cachedPi : enclosure.cachedPiType) (eighth : enclosure.eighthType) (atanScale : enclosure.atanScaleType)
   (a : verin_arithmetic.ball.Ball) (b : verin_arithmetic.ball.Ball)
@@ -3247,7 +3247,7 @@ def enclosure.complex.argument
             verin_arithmetic.error.ArithmeticError) residual
 
 /-- [verin_elementary_functions::enclosure::complex::log_box]:
-    Source: 'crates/elementary-functions/src/enclosure/complex.rs', lines 182:0-199:1 -/
+    Source: 'crates/elementary-functions/src/enclosure/complex.rs', lines 185:0-202:1 -/
 def enclosure.complex.log_box
   (cached : enclosure.cachedType) (logScale : enclosure.logScaleType) (cachedPi : enclosure.cachedPiType) (eighth : enclosure.eighthType) (atanScale : enclosure.atanScaleType)
   (z : enclosure.complex.Complex) (precision : Std.U64)
@@ -3336,7 +3336,7 @@ def enclosure.complex.log_box
         verin_arithmetic.error.ArithmeticError) residual
 
 /-- [verin_elementary_functions::enclosure::complex::constant_imaginary_unit]:
-    Source: 'crates/elementary-functions/src/enclosure/complex.rs', lines 239:0-244:1 -/
+    Source: 'crates/elementary-functions/src/enclosure/complex.rs', lines 242:0-247:1 -/
 def enclosure.complex.constant_imaginary_unit
   (KernelError : Type) (_precision : Std.U64) (_run : verin_arithmetic.verin_execution.run.Run) :
   Result (core.result.Result enclosure.complex.Complex

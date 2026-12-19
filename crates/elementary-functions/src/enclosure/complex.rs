@@ -37,6 +37,9 @@ impl Complex {
 }
 
 pub(crate) fn exp(z: &Complex, precision: u64, run: &Run) -> Result<Complex, Error> {
+    if precision >= super::fast_exponential::THRESHOLD {
+        return Ok(fast_exp_box(z, precision, run)?);
+    }
     exp_box(z, precision, run).map_err(Error::from)
 }
 
@@ -265,4 +268,18 @@ fn select_sine_and_cosine(
     } else {
         compute_sine_and_cosine(z, precision, run)
     }
+}
+
+/// Runtime-only composition: keep `exp_box` and its scalar kernels as the
+/// extraction targets without adding a high-precision branch to the model.
+fn fast_exp_box(z: &Complex, precision: u64, run: &Run) -> Result<Complex, ArithmeticError> {
+    let magnitude = super::fast_exponential::evaluate(&z.real, precision, run)?;
+    if z.is_real() {
+        return Ok(Complex::real(magnitude));
+    }
+    let (sine, cosine) = super::fast_trigonometric::evaluate(&z.imaginary, precision, run)?;
+    Ok(Complex {
+        real: magnitude.multiply(&cosine, precision, run)?,
+        imaginary: magnitude.multiply(&sine, precision, run)?,
+    })
 }

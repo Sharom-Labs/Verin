@@ -68,6 +68,25 @@ identities for π and log 2. `E` no longer depends on the old exponential
 kernel's fixed-size relative-error accumulator. The evidence levels and
 extracted kernel bodies do not change.
 
+| Exponential | Digits | Verin before | Verin after | mpmath |
+|---|---:|---:|---:|---:|
+| `exp(5/4)` | 53 | 1.52 | 1.53 | 0.08 |
+| `exp(5/4 + 3I/8)` | 53 | 2.85 | 2.89 | 0.30 |
+| `exp(5/4)` | 1,000 | 134.34 | 14.60 | 3.78 |
+| `exp(5/4 + 3I/8)` | 1,000 | 408.76 | 41.18 | 7.72 |
+| `exp(5/4)` | 10,000 | refused after 288,725.13 | 484.69 | 307.05 |
+| `exp(5/4 + 3I/8)` | 10,000 | refused after 288,747.33 | 2,374.74 | 620.53 |
+| `exp(5/4)` | 30,000 | refused after 455,352.95 | 3,536.08 | 2,669.43 |
+| `exp(5/4 + 3I/8)` | 30,000 | refused after 455,358.56 | 18,290.86 | 5,366.49 |
+
+High-precision `exp` uses exact halving and binary splitting on short
+dyadic inputs. The general path reduces by log 2, then uses adaptive
+fixed-point multiplication in the Taylor recurrence and squarings. The
+relative-error count is itself an integer, not limited to one limb. A
+complex box combines the resulting magnitude with guaranteed circular
+enclosures; independent ball-arithmetic series check real endpoints and a
+complex point.
+
 ### Literal readings and complex enclosures (approved 2026-12-18)
 
 - `exact(value)` reads decimal text exactly, including signed exponents:

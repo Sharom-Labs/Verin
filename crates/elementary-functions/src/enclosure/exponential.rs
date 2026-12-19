@@ -68,7 +68,7 @@ fn halvings(scale: u64) -> u64 {
 /// `t = m - k log 2` has `|t| < 1/2`. From a double while that is accurate
 /// enough (`|m| < 2^40` puts the double within `2^-12` of `m`, so `|t| <=
 /// log 2 · (1/2 + 2^-11) < 0.35`), otherwise from the fixed-point values.
-fn reduction_integer(
+pub(super) fn reduction_integer(
     m: &Dyadic,
     size: i64,
     scaled: &Integer,
@@ -177,7 +177,7 @@ fn finish(sum: Integer, relative: u64, perturbation: u128, k: i64, scale: u64) -
 }
 
 /// Cost and accuracy heuristic. Inclusion does not depend on its choices.
-fn parameters(size: i64, precision: u64) -> (u64, u64) {
+pub(super) fn parameters(size: i64, precision: u64) -> (u64, u64) {
     // |k| <= |m| / log 2 + 1 < 2^(size + 1) + 1.
     let k_bits = (size.max(0) + 2) as u64;
     let halvings_guess = halvings(precision + GUARD);

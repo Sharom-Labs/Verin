@@ -7,6 +7,7 @@ mod complex;
 mod constants;
 mod exponential;
 mod fast_constants;
+mod fast_exponential;
 mod fast_trigonometric;
 mod fixed;
 mod hooks;

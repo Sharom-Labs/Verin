@@ -353,3 +353,49 @@ fn a_too_narrow_radius_is_caught() {
         outcome.checked
     );
 }
+
+#[test]
+#[ignore = "slow: independent high-precision ball arithmetic at multiple endpoints"]
+fn high_precision_exp_encloses_real_endpoints() {
+    with_ctx(|ctx| {
+        let bits = 2304;
+        let f = ctx.registry().function("exp").unwrap();
+        let short = Dyadic::from_parts(Integer::from_i64(-5), -2)?;
+        let long = Dyadic::from_parts(Integer::ONE.shift_left(129).add(&Integer::ONE), -128)?;
+        for (midpoint, radius) in [
+            (short.clone(), Dyadic::ZERO),
+            (long.clone(), Dyadic::power_of_two(-2288)),
+            (short, Dyadic::ONE),
+        ] {
+            let argument = Ball::new(midpoint, &radius)?;
+            let actual = enclose(ctx, f, &[Region::real(argument.clone())], bits)?;
+            for endpoint in [
+                argument.midpoint().subtract(&radius)?,
+                argument.midpoint().add(&radius)?,
+            ] {
+                let endpoint = Region::real(Ball::from_dyadic(endpoint));
+                let reference = expected(Function::Exp, &endpoint, bits + 96).unwrap();
+                assert!(contains(&actual, &reference));
+            }
+            if radius < Dyadic::ONE {
+                assert!(actual.narrower_than(bits as i64 - 22));
+            }
+        }
+        Ok(())
+    });
+}
+
+#[test]
+#[ignore = "slow: independent high-precision trigonometric and exponential series"]
+fn high_precision_exp_encloses_a_complex_point() {
+    with_ctx(|ctx| {
+        let bits = 2304;
+        let argument = Region::exact(ctx, &rational(ctx, 5, 4), &rational(ctx, 3, 8));
+        let f = ctx.registry().function("exp").unwrap();
+        let actual = enclose(ctx, f, std::slice::from_ref(&argument), bits)?;
+        let reference = expected(Function::Exp, &argument, bits + 96).unwrap();
+        assert!(contains(&actual, &reference));
+        assert!(actual.narrower_than(bits as i64 - 8));
+        Ok(())
+    });
+}
