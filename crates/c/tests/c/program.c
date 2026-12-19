@@ -542,6 +542,14 @@ int main(void) {
     CHECK(definite == parse(ctx, "4"));
     verin_value_free(over);
 
+    /* A half-line contour may indent a removable sine pole. */
+    over = verin_value_new_expression(parse(ctx, "(0, ∞)"));
+    integration.over = over;
+    CHECK(verin_integrate(ctx, parse(ctx, "sin(t)/t"), t, &integration, &definite) == VERIN_OK);
+    CHECK(verin_evaluate(ctx, definite, &definite) == VERIN_OK);
+    CHECK(definite == parse(ctx, "pi/2"));
+    verin_value_free(over);
+
     /* A parameter split can occur inside the antiderivative's product. */
     verin_expression rate;
     CHECK(verin_symbol(ctx, "rate", 4, &real, &rate) == VERIN_OK);

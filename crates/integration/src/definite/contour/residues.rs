@@ -1,0 +1,253 @@
+//! Local Laurent coefficients in Q(α), before inserting the contour weight.
+use super::*;
+use crate::{field::ExtensionField, rational::Factoring};
+use verin_polynomials::{RationalPolynomial, RootLocation};
+
+pub(super) struct Contour<'a, 'c, 'w> {
+    pub b: &'a Builder<'c, 'w>,
+    pub k: &'a RationalField<'c, 'w>,
+    pub i: Expr,
+    pub pi: Expr,
+}
+
+pub(super) struct Wave {
+    pub mode: B,
+    pub omega: Rational,
+    pub phase: Rational,
+}
+
+impl Contour<'_, '_, '_> {
+    pub(super) fn semicircle(
+        &self,
+        a: &Q,
+        d: &Q,
+        wave: Option<&Wave>,
+    ) -> Result<Option<Expr>, Error> {
+        let b = self.b;
+        let i_pi = b.multiply(&[self.i, self.pi])?;
+        let mut values = Vec::new();
+        let complete = self.each_pole(a, d, |location, root, jet| {
+            let (multiplier, real) = match location {
+                RootLocation::Complex(z) if z.imaginary_lower.signum() >= 0 => {
+                    (b.integer(2)?, false)
+                }
+                RootLocation::Complex(_) => return Ok(true),
+                RootLocation::Real(_) => {
+                    // A simple pole is removable in the sine projection
+                    // if its affine phase vanishes there. Its indentation
+                    // contributes half the residue to the complex contour.
+                    let Some(w) = wave else {
+                        return Ok(false);
+                    };
+                    let Some(pole) = super::super::path::rational(b.ctx, root)? else {
+                        return Ok(false);
+                    };
+                    if w.mode != B::Sin
+                        || jet.len() != 1
+                        || !self
+                            .k
+                            .add(&self.k.multiply(&w.omega, &pole)?, &w.phase)?
+                            .is_zero()
+                    {
+                        return Ok(false);
+                    }
+                    (b.integer(1)?, true)
+                }
+            };
+            let weight = if let Some(w) = wave {
+                let c = b.multiply(&[self.i, b.rational(&w.omega)?])?;
+                let at = if real {
+                    b.integer(1)?
+                } else {
+                    let arg = b.add(&[
+                        b.multiply(&[c, root])?,
+                        b.multiply(&[self.i, b.rational(&w.phase)?])?,
+                    ])?;
+                    b.ctx.construct_builtin(B::Exp, &[arg])?
+                };
+                exp_jet(b, c, at, jet.len())?
+            } else {
+                vec![b.integer(1)?]
+            };
+            values.push(b.multiply(&[multiplier, i_pi, self.residue(root, jet, &weight)?])?);
+            Ok(true)
+        })?;
+        if !complete {
+            return Ok(None);
+        }
+        let value = b.add(&values)?;
+        if let Some(w) = wave {
+            match w.mode {
+                B::Sin => b.function("imaginary_part", value).map(Some),
+                B::Exp => Ok(Some(value)),
+                _ => b.function("real_part", value).map(Some),
+            }
+        } else {
+            b.function("real_part", value).map(Some)
+        }
+    }
+
+    pub(super) fn keyhole(&self, a: &Q, d: &Q, log_power: usize) -> Result<Option<Expr>, Error> {
+        let b = self.b;
+        let mut residues = vec![Vec::new(); log_power + 1];
+        let complete = self.each_pole(a, d, |location, root, jet| {
+            if let RootLocation::Real(r) = location
+                && (r.upper.signum() > 0 || r.is_exact() && r.upper.is_zero())
+            {
+                return Ok(false);
+            }
+            let mut logarithm = vec![b.logarithm(b.multiply(&[b.integer(-1)?, root])?, false)?];
+            let inverse = b.divide(b.integer(-1)?, root)?;
+            let mut power = b.integer(-1)?;
+            for n in 1..jet.len() {
+                power = b.multiply(&[power, inverse])?;
+                logarithm.push(b.divide(power, b.integer(n as i64)?)?);
+            }
+            let mut weight = logarithm.clone();
+            for (n, values) in residues.iter_mut().enumerate() {
+                values.push(self.residue(root, jet, &weight)?);
+                if n < log_power {
+                    let mut next = Vec::with_capacity(weight.len());
+                    for j in 0..weight.len() {
+                        let terms = (0..=j)
+                            .map(|i| b.multiply(&[weight[i], logarithm[j - i]]))
+                            .collect::<Result<Vec<_>, _>>()?;
+                        next.push(b.add(&terms)?);
+                    }
+                    weight = next;
+                }
+            }
+            Ok(true)
+        })?;
+        if !complete {
+            return Ok(None);
+        }
+        // The two banks carry log(x) ∓ iπ. Divide their difference by
+        // -2πi: for the (n+1)st power the leading term is (n+1) log^n(x)
+        // and the lower terms involve only the earlier moments.
+        let mut moments = Vec::new();
+        for (n, entries) in residues.into_iter().enumerate() {
+            let m = (n + 1) as i64;
+            let sum = b.function("real_part", b.add(&entries)?)?;
+            let mut terms = vec![b.multiply(&[b.integer(-1)?, sum])?];
+            let mut binomial = 1;
+            for j in 1..=m {
+                binomial = binomial * (m + 1 - j) / j;
+                if j >= 3 && j % 2 == 1 {
+                    let sign = if j % 4 == 3 { 1 } else { -1 };
+                    terms.push(b.multiply(&[
+                        b.integer(sign * binomial)?,
+                        b.ctx.power(self.pi, b.integer(j - 1)?)?,
+                        moments[(m - j) as usize],
+                    ])?);
+                }
+            }
+            moments.push(b.divide(b.add(&terms)?, b.integer(m)?)?);
+        }
+        Ok(moments.pop())
+    }
+
+    fn residue(&self, root: Expr, jet: &[Q], weight: &[Expr]) -> Result<Expr, Error> {
+        let mut terms = Vec::new();
+        for (c, w) in jet.iter().rev().zip(weight) {
+            if !c.is_zero() {
+                terms.push(
+                    self.b
+                        .multiply(&[build::polynomial(self.k, self.b, c, root)?, *w])?,
+                );
+            }
+        }
+        self.b.add(&terms)
+    }
+
+    fn each_pole(
+        &self,
+        a: &Q,
+        d: &Q,
+        mut visit: impl FnMut(RootLocation, Expr, &[Q]) -> Result<bool, Error>,
+    ) -> Result<bool, Error> {
+        let k = self.k;
+        let b = self.b;
+        let Some(root_fn) = b.ctx.registry().function("root") else {
+            return Ok(false);
+        };
+        for (order, squarefree) in p::square_free(k, d)?.into_iter().enumerate() {
+            let m = order + 1;
+            for s in k.irreducible_factors(&squarefree)? {
+                k.check()?;
+                let (_, integer) = RationalPolynomial::new(s.coefficients().to_vec())
+                    .content_and_primitive_part(k.ctx.run())
+                    .map_err(crate::polynomial_error)?;
+                let boxes = integer
+                    .isolate_roots(k.ctx.run())
+                    .map_err(crate::polynomial_error)?;
+                let slot = b.ctx.slot(0)?;
+                let polynomial = b.ctx.lambda(1, build::polynomial(k, b, &s, slot)?)?;
+                let jet = local(k, a, d, &s, m)?;
+                for j in 0..boxes.len() {
+                    let location = boxes.location(j).expect("root isolation index in range");
+                    let z = b
+                        .ctx
+                        .construct(root_fn, &[polynomial, b.integer(j as i64)?])?;
+                    if !visit(location, z, &jet)? {
+                        return Ok(false);
+                    }
+                }
+            }
+        }
+        Ok(true)
+    }
+}
+
+fn exp_jet(
+    b: &Builder<'_, '_>,
+    slope: Expr,
+    value: Expr,
+    count: usize,
+) -> Result<Vec<Expr>, Error> {
+    let mut jet = vec![value];
+    for n in 1..count {
+        jet.push(b.divide(b.multiply(&[jet[n - 1], slope])?, b.integer(n as i64)?)?);
+    }
+    Ok(jet)
+}
+
+/// Expand P(α+t) / ((s(α+t)/t)^m q(α+t)) modulo t^m, where
+/// Q=s^m q. The requested coefficient of t^-1 can subsequently be read
+/// for any weight analytic at α by a single convolution.
+fn local(k: &RationalField<'_, '_>, a: &Q, d: &Q, s: &Q, m: usize) -> Result<Vec<Q>, Error> {
+    let (q, rem) = p::divide_with_remainder(k, d, &p::power(k, s, m as u32)?)?;
+    debug_assert!(rem.is_zero());
+    let field = &ExtensionField::new(k, s)?;
+    let alpha = field.generator()?;
+    let t = Polynomial::new(field, vec![alpha, field.one()]);
+    let expansion = |source: &Q, length: usize| -> Result<Polynomial<Q>, Error> {
+        let mut result = Polynomial::zero();
+        for c in source.coefficients().iter().rev() {
+            let sum = p::add(
+                field,
+                &p::multiply(field, &result, &t)?,
+                &Polynomial::constant(field, field.embed(c)),
+            )?;
+            result = Polynomial::new(
+                field,
+                sum.coefficients().iter().take(length).cloned().collect(),
+            );
+        }
+        Ok(result)
+    };
+    let s = expansion(s, m + 1)?;
+    let s = Polynomial::new(field, s.coefficients()[1..].to_vec());
+    let den = p::multiply(field, &p::power(field, &s, m as u32)?, &expansion(&q, m)?)?;
+    let num = expansion(a, m)?;
+    let inv = field.inverse(&den.coefficient(field, 0))?;
+    let mut coefs: Vec<Q> = Vec::with_capacity(m);
+    for j in 0..m {
+        let mut r = num.coefficient(field, j);
+        for (n, c) in coefs.iter().enumerate() {
+            r = field.subtract(&r, &field.multiply(c, &den.coefficient(field, j - n))?)?;
+        }
+        coefs.push(field.multiply(&r, &inv)?);
+    }
+    Ok(coefs)
+}

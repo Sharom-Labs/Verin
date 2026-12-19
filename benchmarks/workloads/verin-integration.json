@@ -74,6 +74,60 @@
      "text": "complete, checked derivative"
     }
    },
+   {
+    "id": "verin:integrate:rational-keyhole",
+    "title": "Half-line rational integral with repeated poles",
+    "source": {
+     "kind": "verin",
+     "pointer": "crates/benchmarks/src/programs/integration.rs",
+     "license": "MIT OR Apache-2.0 OR BSD-3-Clause",
+     "redistributable": true
+    },
+    "program": {
+     "language": "rust",
+     "function": "integration::contour::<0>"
+    },
+    "translation": "Check the contour result against the enclosed independent reference value.",
+    "expected": {
+     "text": "complete, enclosed reference"
+    }
+   },
+   {
+    "id": "verin:integrate:fourier-semicircle",
+    "title": "Whole-line rational Fourier integral",
+    "source": {
+     "kind": "verin",
+     "pointer": "crates/benchmarks/src/programs/integration.rs",
+     "license": "MIT OR Apache-2.0 OR BSD-3-Clause",
+     "redistributable": true
+    },
+    "program": {
+     "language": "rust",
+     "function": "integration::contour::<1>"
+    },
+    "translation": "Check the contour result against the enclosed independent reference value.",
+    "expected": {
+     "text": "complete, enclosed reference"
+    }
+   },
+   {
+    "id": "verin:integrate:logarithmic-keyhole",
+    "title": "Half-line rational integral with squared logarithm",
+    "source": {
+     "kind": "verin",
+     "pointer": "crates/benchmarks/src/programs/integration.rs",
+     "license": "MIT OR Apache-2.0 OR BSD-3-Clause",
+     "redistributable": true
+    },
+    "program": {
+     "language": "rust",
+     "function": "integration::contour::<2>"
+    },
+    "translation": "Check the contour result against the enclosed independent reference value.",
+    "expected": {
+     "text": "complete, enclosed reference"
+    }
+   },
   {
    "id": "verin:integrate:hermite-checkpoint",
    "title": "Hermite integration of a repeated quadratic denominator",

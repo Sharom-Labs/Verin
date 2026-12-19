@@ -194,6 +194,64 @@ fn elementary_coordinate<const I: usize>(session: &Session<'_, '_>) -> Result<St
     )
 }
 
+fn contour<const I: usize>(session: &Session<'_, '_>) -> Result<String, Error> {
+    let ctx = session.ctx();
+    let x = declared(ctx, "x", "Reals")?;
+    let (input, bounds, expected) = [
+        ("1/(1+x^4)^2", "(0,∞)", "3*pi*sqrt(2)/16"),
+        ("cos(2*x)/(1+x^2)", "(-∞,∞)", "pi*exp(-2)"),
+        ("log(x)^2/(1+x^2)", "(0,∞)", "pi^3/8"),
+    ][I];
+    let f = parse(ctx, input)?;
+    let over = Some(Value::Expr(parse(ctx, bounds)?));
+    let answer = session.measure(|| {
+        ctx.force(ctx.integrate(
+            f,
+            x,
+            IntegrateOptions {
+                over,
+                ..Default::default()
+            },
+        )?)
+    })?;
+    let error = || {
+        Error::new(
+            ErrorKind::Internal,
+            "contour integral did not agree with the reference",
+        )
+    };
+    if !ctx.is_complete(answer, Default::default())? {
+        return Err(error());
+    }
+    let interval = |v| -> Result<(Expr, Expr), Error> {
+        let numerical = ctx.force(ctx.numeric(
+            v,
+            NumericOptions {
+                bits: Some(Integer::from_i64(30)),
+                ..Default::default()
+            },
+        )?)?;
+        let enclosure = ctx.force(ctx.enclosure(numerical, Default::default())?)?;
+        let NodeView::Call {
+            arguments: [lo, hi, _, _],
+            ..
+        } = ctx.view(enclosure)?
+        else {
+            return Err(error());
+        };
+        Ok((*lo, *hi))
+    };
+    let (lo, hi) = interval(answer)?;
+    let (reference_lo, reference_hi) = interval(parse(ctx, expected)?)?;
+    for (a, b) in [(lo, reference_hi), (reference_lo, hi)] {
+        let condition = ctx.construct_builtin(BuiltinFunction::LessOrEqual, &[a, b])?;
+        if ctx.always(condition, Default::default())? != Truth::True {
+            return Err(error());
+        }
+    }
+    Ok("complete, enclosed reference".into())
+}
+
 fn finite_affine_parts(session: &Session<'_, '_>) -> Result<String, Error> {
     let ctx = session.ctx();
     let x = declared(ctx, "x", "Reals")?;
@@ -344,6 +402,9 @@ pub(crate) fn programs() -> Vec<(String, crate::session::Program)> {
         ("nested-risch-logarithm", nested_tower::<1>),
         ("bounded-risch-exponential", nested_tower::<2>),
         ("branching-risch-logarithm", nested_tower::<3>),
+        ("rational-keyhole", contour::<0>),
+        ("fourier-semicircle", contour::<1>),
+        ("logarithmic-keyhole", contour::<2>),
     ] {
         programs.push((format!("verin:integrate:{id}"), program));
     }

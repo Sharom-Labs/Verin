@@ -20,6 +20,7 @@ verin-osr.workspace = true
 verin-algebra.workspace = true
 verin-algebraic-numbers.workspace = true
 verin-api.workspace = true
+verin-arithmetic.workspace = true
 verin-calculus.workspace = true
 verin-checking.workspace = true
 verin-conditions.workspace = true

@@ -162,6 +162,15 @@ def test_an_undecided_improper_integral_keeps_its_path():
     assert answer == pending
 
 
+def test_half_line_contour_cancels_a_removable_sine_pole_but_not_a_cosine_pole():
+    from verin import NoLimit, infinity
+
+    sine = Expression.parse("sin(r)/r").integrate(r, over=(0, infinity)).evaluate()
+    assert sine == Expression.parse("pi/2")
+    cosine = Expression.parse("cos(r)/r").integrate(r, over=(0, infinity)).evaluate()
+    assert isinstance(cosine, NoLimit) or not cosine.is_complete()
+
+
 def test_a_definite_integral_respects_the_coordinate_domain():
     from verin import Integer, PositiveReals
 

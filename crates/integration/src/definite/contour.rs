@@ -1,0 +1,295 @@
+//! Exact real-axis semicircles and positive-axis keyholes. A convergent
+//! improper integral is not a principal value: an indentation is allowed
+//! only after proving that the requested real component is removable.
+use verin_kernel::{BuiltinFunction as B, Ctx, Error, Expr, NodeView, Rational};
+
+use super::path::{Path, infinity};
+use crate::{
+    build::{self, Builder, Expressible},
+    dependence::Dependence,
+    field::{Field, ParameterField, RationalField},
+    polynomial::{self as p, Pair, Polynomial},
+    rational, reading,
+};
+
+mod residues;
+
+type Q = Polynomial<Rational>;
+
+#[derive(Clone, Copy)]
+enum Weight {
+    Unit,
+    Log { absolute: bool, power: usize },
+    Fourier { mode: B, argument: Expr },
+}
+
+fn read(k: &RationalField<'_, '_>, x: Expr, e: Expr) -> Result<Option<Pair<Rational>>, Error> {
+    let dep = &mut Dependence::new(x);
+    let ctx = k.ctx;
+    if !reading::parameters(ctx, dep, e)?.is_some_and(|p| p.is_empty()) {
+        return Ok(None);
+    }
+    let field = &ParameterField::new(ctx, 0);
+    let f = reading::read(field, dep, &[], e)?;
+    if f.denominator.is_zero() {
+        return Ok(None);
+    }
+    let (Some(a), Some(d)) = (
+        field.rational_coefficients(&f.numerator),
+        field.rational_coefficients(&f.denominator),
+    ) else {
+        field.check()?;
+        return Ok(None);
+    };
+    rational::lowest_terms(k, &Q::new(k, a), &Q::new(k, d)).map(Some)
+}
+
+fn peel(b: &Builder<'_, '_>, e: Expr) -> Result<(Weight, Expr), Error> {
+    let ctx = b.ctx;
+    let terms = match ctx.view(e)? {
+        NodeView::Call {
+            function,
+            arguments,
+        } if function == B::Multiply.id() => arguments,
+        _ => std::slice::from_ref(&e),
+    };
+    for (i, &term) in terms.iter().enumerate() {
+        let (term, power) = match ctx.view(term)? {
+            NodeView::Call {
+                function,
+                arguments: [base, exponent],
+            } if function == B::Power.id() => {
+                let Some(power @ 1..=8) = reading::integer_exponent(ctx, *exponent)? else {
+                    continue;
+                };
+                (*base, power as usize)
+            }
+            _ => (term, 1),
+        };
+        let NodeView::Call {
+            function,
+            arguments: [argument],
+        } = ctx.view(term)?
+        else {
+            continue;
+        };
+        let weight = if function == B::Log.id() && *argument == b.variable {
+            Weight::Log {
+                absolute: false,
+                power,
+            }
+        } else if function == B::Log.id()
+            && matches!(ctx.view(*argument)?, NodeView::Call { function, arguments: [x] } if function == B::Magnitude.id() && *x == b.variable)
+        {
+            Weight::Log {
+                absolute: true,
+                power,
+            }
+        } else if power == 1
+            && let Some(mode) = [B::Sin, B::Cos, B::Exp]
+                .into_iter()
+                .find(|h| h.id() == function)
+        {
+            Weight::Fourier {
+                mode,
+                argument: *argument,
+            }
+        } else {
+            continue;
+        };
+        let mut factors = terms.to_vec();
+        factors.remove(i);
+        return Ok((weight, b.multiply(&factors)?));
+    }
+    Ok((Weight::Unit, e))
+}
+
+fn strip_i(b: &Builder<'_, '_>, e: Expr, i: Expr) -> Result<Option<Expr>, Error> {
+    if e == i {
+        return b.integer(1).map(Some);
+    }
+    if let NodeView::Call {
+        function,
+        arguments,
+    } = b.ctx.view(e)?
+    {
+        if function == B::Multiply.id()
+            && let Some(j) = arguments.iter().position(|v| *v == i)
+        {
+            let mut factors = arguments.to_vec();
+            factors.remove(j);
+            return b.multiply(&factors).map(Some);
+        }
+        if function == B::Add.id() {
+            let mut terms = Vec::new();
+            for &v in arguments {
+                let Some(w) = strip_i(b, v, i)? else {
+                    return Ok(None);
+                };
+                terms.push(w);
+            }
+            return b.add(&terms).map(Some);
+        }
+    }
+    Ok(None)
+}
+
+pub(super) fn integrate(
+    ctx: &Ctx<'_>,
+    e: Expr,
+    x: Expr,
+    domain: Option<Expr>,
+    mut path: Path,
+) -> Result<Option<Expr>, Error> {
+    let (mut lo, mut hi) = (infinity(ctx, path.a)?, infinity(ctx, path.b)?);
+    if lo == hi {
+        return Ok(None);
+    }
+    let reverse = lo > hi;
+    if reverse {
+        if path.set {
+            return Ok(None);
+        }
+        std::mem::swap(&mut lo, &mut hi);
+        std::mem::swap(&mut path.a, &mut path.b);
+    }
+    if !path.interior_in(ctx, domain)? {
+        return Ok(None);
+    }
+    let b = Builder {
+        ctx,
+        variable: x,
+        parameters: vec![],
+        real: true,
+    };
+    let zero = b.integer(0)?;
+    let left_half = lo < 0 && path.b == zero;
+    let half = left_half || hi > 0 && path.a == zero;
+    if !(half || lo < 0 && hi > 0) {
+        return Ok(None);
+    }
+    let (weight, r) = peel(&b, e)?;
+    let k = &RationalField { ctx };
+    let Some((a, d)) = read(k, x, r)? else {
+        return Ok(None);
+    };
+    if a.is_zero() {
+        return Ok(Some(zero));
+    }
+    // Absolute convergence for unweighted rational functions and logs;
+    // the Fourier case also admits degree gap one by Jordan's lemma.
+    let gap = d.degree_or_zero().saturating_sub(a.degree_or_zero());
+    if gap == 0 || d.degree_or_zero() > 24 {
+        return Ok(None);
+    }
+    let Some(pi) = ctx.registry().function("pi") else {
+        return Ok(None);
+    };
+    let pi = ctx.construct(pi, &[])?;
+    let Some(i) = ctx.registry().function("I") else {
+        return Ok(None);
+    };
+    let i = ctx.construct(i, &[])?;
+    let contour = residues::Contour { b: &b, k, i, pi };
+    let result = match weight {
+        Weight::Unit if gap >= 2 => {
+            if half {
+                let (a, d) = if left_half {
+                    (reflect(k, &a), reflect(k, &d))
+                } else {
+                    (a, d)
+                };
+                contour.keyhole(&a, &d, 0)?
+            } else {
+                contour.semicircle(&a, &d, None)?
+            }
+        }
+        Weight::Log { absolute, power } if gap >= 2 && (absolute || half && !left_half) => {
+            if left_half {
+                contour.keyhole(&reflect(k, &a), &reflect(k, &d), power)?
+            } else if half {
+                contour.keyhole(&a, &d, power)?
+            } else {
+                let (Some(p), Some(n)) = (
+                    contour.keyhole(&a, &d, power)?,
+                    contour.keyhole(&reflect(k, &a), &reflect(k, &d), power)?,
+                ) else {
+                    return Ok(None);
+                };
+                Some(b.add(&[p, n])?)
+            }
+        }
+        Weight::Fourier { mode, argument } => {
+            let argument = if mode == B::Exp {
+                let Some(real) = strip_i(&b, argument, i)? else {
+                    return Ok(None);
+                };
+                real
+            } else {
+                argument
+            };
+            let Some((u, v)) = read(k, x, argument)? else {
+                return Ok(None);
+            };
+            if u.degree() != Some(1) || v.degree() != Some(0) {
+                return Ok(None);
+            }
+            let scale = v.coefficient(k, 0);
+            let mut omega = k.divide(&u.coefficient(k, 1), &scale)?;
+            let mut phase = k.divide(&u.coefficient(k, 0), &scale)?;
+            if half {
+                // Reflection extends the positive ray only for an even
+                // integrand. The opposite parity is not a contour formula
+                // for the half-line transform.
+                if mode == B::Exp || !phase.is_zero() {
+                    return Ok(None);
+                }
+                let even =
+                    p::multiply(k, &reflect(k, &a), &d)? == p::multiply(k, &a, &reflect(k, &d))?;
+                let odd = p::multiply(k, &reflect(k, &a), &d)?
+                    == p::negate(k, &p::multiply(k, &a, &reflect(k, &d))?)?;
+                if !(mode == B::Cos && even || mode == B::Sin && odd) {
+                    return Ok(None);
+                }
+            }
+            let negative = omega.signum() < 0;
+            if negative {
+                omega = omega.negate();
+                phase = phase.negate();
+            }
+            let wave = residues::Wave { mode, omega, phase };
+            let Some(mut result) = contour.semicircle(&a, &d, Some(&wave))? else {
+                return Ok(None);
+            };
+            if negative {
+                if mode == B::Sin {
+                    result = b.multiply(&[b.integer(-1)?, result])?;
+                }
+                if mode == B::Exp {
+                    result = b.function("conjugate", result)?;
+                }
+            }
+            if half {
+                result = b.divide(result, b.integer(2)?)?;
+            }
+            Some(result)
+        }
+        _ => None,
+    };
+    if reverse {
+        result.map(|v| b.multiply(&[b.integer(-1)?, v])).transpose()
+    } else {
+        Ok(result)
+    }
+}
+
+fn reflect(k: &RationalField<'_, '_>, a: &Q) -> Q {
+    Q::new(
+        k,
+        a.coefficients()
+            .iter()
+            .enumerate()
+            .map(|(i, v)| if i % 2 == 0 { v.clone() } else { v.negate() })
+            .collect(),
+    )
+}

@@ -6,6 +6,7 @@ use verin_kernel::{
 };
 
 mod continuity;
+mod contour;
 mod path;
 mod symbolic;
 
@@ -161,6 +162,13 @@ pub(super) fn integrate(
         } else {
             Ok(value)
         };
+    }
+    if method == "auto"
+        && let [(variable, domain)] = variables.as_slice()
+        && let Some(path) = path::Path::read(ctx, over)?
+        && let Some(value) = contour::integrate(ctx, body, *variable, *domain, path)?
+    {
+        return Ok(value);
     }
     binder::with_names(ctx, problem, &names)
 }

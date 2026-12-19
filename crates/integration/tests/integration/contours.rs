@@ -1,0 +1,151 @@
+use crate::{engine::*, support::*};
+use verin_arithmetic::Ball;
+use verin_checking::checkers::{ClosedEvaluation, RealComponent, evaluate_closed, integrate_real};
+
+fn definite(ctx: &Ctx<'_>, input: Expr, bounds: &str) -> Result<Expr, Error> {
+    let x = parse(ctx, "x");
+    ctx.force(ctx.integrate(
+        input,
+        x,
+        IntegrateOptions {
+            over: Some(Value::Expr(parse(ctx, bounds))),
+            ..Default::default()
+        },
+    )?)
+}
+
+fn enclosed(ctx: &Ctx<'_>, expr: Expr) -> Result<Ball, Error> {
+    Ok(match evaluate_closed(ctx, expr, 48)? {
+        ClosedEvaluation::Real(RealComponent::Enclosed(b)) => b,
+        ClosedEvaluation::Real(RealComponent::Exact(r)) => Ball::from_rational(&r, 48, ctx.run())?,
+        _ => panic!("not an enclosed real number: {}", text(ctx, expr)),
+    })
+}
+
+#[test]
+#[ignore = "slow: certified quadrature and isolation of complex poles"]
+fn residues_agree_with_independent_real_quadrature() {
+    with_plain_ctx(|ctx| {
+        declare(ctx, &[("x", "Reals")]);
+        let x = parse(ctx, "x");
+        for (source, bounds, endpoints, tail_denominator) in [
+            ("1/(1+x^4)", "(-∞,∞)", (-16, 16), 6144),
+            ("1/(1+x^4)^2", "(0,∞)", (0, 8), 14_680_064),
+            ("cos(2*x+1)/(1+x^4)", "(-∞,∞)", (-16, 16), 6144),
+            ("sin(x)*x/(1+x^4)^2", "(0,∞)", (0, 8), 1_572_864),
+        ] {
+            let input = parse(ctx, source);
+            let result = definite(ctx, input, bounds)?;
+            assert!(
+                ctx.is_complete(result, Default::default())?,
+                "{source}: {}",
+                text(ctx, result)
+            );
+            let value = enclosed(ctx, result)?;
+            let lambda = verin_rewriting::binder::abstract_body(ctx, input, &[x])?;
+            let NodeView::Lambda { body, .. } = ctx.view(lambda)? else {
+                panic!("expected lambda");
+            };
+            let r = |n| Rational::from_integer(Integer::from_i64(n));
+            let quadrature = integrate_real(ctx, body, &r(endpoints.0), &r(endpoints.1), 30)?
+                .expect("certified bounded integral");
+            // On the omitted rays, |sin| and |cos| are at most 1 and
+            // 1/(1+x^4)^m is at most |x|^(-4m). Integrate the bound,
+            // including the possible x numerator, exactly.
+            let tail = r(tail_denominator).reciprocal()?;
+            let diff = quadrature.subtract(&value, 42)?;
+            assert!(
+                diff.enclosure().0 <= tail && diff.enclosure().1 >= tail.negate(),
+                "{source}: {}",
+                text(ctx, result)
+            );
+        }
+        Ok(())
+    });
+}
+
+#[test]
+#[ignore = "slow: logarithmic keyhole and improper-endpoint checks"]
+fn keyhole_branch_and_simple_indentation() {
+    with_plain_ctx(|ctx| {
+        declare(ctx, &[("x", "Reals")]);
+        for (input, bounds, expected) in [
+            ("log(x)/(1+x^4)", "(0,∞)", "-pi^2*sqrt(2)/16"),
+            ("log(abs(x))/(1+x^4)", "(-∞,∞)", "-pi^2*sqrt(2)/8"),
+            ("log(x)^2/(1+x^2)", "(0,∞)", "pi^3/8"),
+            ("sin(x)/x", "(0,∞)", "pi/2"),
+            ("sin(x-1)/(x-1)", "(-∞,∞)", "pi"),
+            ("exp(ⅈ*x)/(1+x^2)", "(-∞,∞)", "pi*exp(-1)"),
+            ("1/(x+1)^2", "(∞,0)", "-1"),
+        ] {
+            let result = definite(ctx, parse(ctx, input), bounds)?;
+            assert!(
+                ctx.is_complete(result, Default::default())?,
+                "{input}: {}",
+                text(ctx, result)
+            );
+            let delta =
+                enclosed(ctx, result)?.subtract(&enclosed(ctx, parse(ctx, expected))?, 48)?;
+            assert!(delta.contains_zero(), "{input}: {}", text(ctx, result));
+        }
+        Ok(())
+    });
+}
+
+#[test]
+#[ignore = "slow: certified panels down to the logarithmic endpoint"]
+fn logarithmic_weight_agrees_with_certified_quadrature() {
+    with_plain_ctx(|ctx| {
+        declare(ctx, &[("x", "Reals")]);
+        let x = parse(ctx, "x");
+        let input = parse(ctx, "log(x)/(1+x^4)");
+        let result = enclosed(ctx, definite(ctx, input, "(0,∞)")?)?;
+        let lambda = verin_rewriting::binder::abstract_body(ctx, input, &[x])?;
+        let NodeView::Lambda { body, .. } = ctx.view(lambda)? else {
+            panic!("expected lambda");
+        };
+        let rat = |n| Rational::from_integer(Integer::from_i64(n));
+        let dyadic = |n: i32| {
+            if n < 0 {
+                rat(1 << -n).reciprocal().unwrap()
+            } else {
+                rat(1 << n)
+            }
+        };
+        let mut area = Ball::from_integer(&Integer::ZERO, 44)?;
+        for n in -15..4 {
+            let panel = integrate_real(ctx, body, &dyadic(n), &dyadic(n + 1), 27)?
+                .expect("certified logarithmic panel");
+            area = area.add(&panel, 44)?;
+        }
+        // At 0 use |log(x)|; at infinity use log(x)/x^4.
+        // Bound log(2) by 1 in each integrated tail bound.
+        let small = rat(16).multiply(&dyadic(-15), ctx.run())?;
+        let large = rat(13).divide(&rat(9 * 4096), ctx.run())?;
+        let error = small.add(&large, ctx.run())?;
+        let (low, high) = area.subtract(&result, 44)?.enclosure();
+        assert!(low <= error && high >= error.negate());
+        Ok(())
+    });
+}
+
+#[test]
+#[ignore = "slow: Fourier transforms of rational functions with scaled poles"]
+fn fourier_residue_scales_with_the_pole_and_frequency() {
+    with_plain_ctx(|ctx| {
+        declare(ctx, &[("x", "Reals")]);
+        for a in [1, 2, 3] {
+            for k in [-2_i32, 1, 3] {
+                let input = parse(ctx, &format!("cos(({k})*x)/(x^2+{})", a * a));
+                let result = definite(ctx, input, "(-∞,∞)")?;
+                let expected = parse(ctx, &format!("pi*exp(-{})/{a}", a * k.abs()));
+                assert!(
+                    enclosed(ctx, result)?
+                        .subtract(&enclosed(ctx, expected)?, 48)?
+                        .contains_zero()
+                );
+            }
+        }
+        Ok(())
+    });
+}
