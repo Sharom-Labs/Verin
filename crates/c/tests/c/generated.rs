@@ -750,3 +750,18 @@ fn integer_linear_family_exposes_its_lattice_parameter() {
         verin_value_free(introduced);
     }
 }
+
+#[test]
+fn pell_solution_exposes_an_integer_index() {
+    let session = Session::new();
+    let result = solve_result(&session, "x^2 - 2*y^2 = 1", &["x", "y"], Some("Integers"));
+    let mut symbols = std::ptr::null_mut();
+    unsafe {
+        assert_eq!(
+            verin_solution_introduced_symbols(session.ctx, result, std::ptr::null(), &mut symbols),
+            OK
+        );
+        assert_eq!(verin_value_list_length(symbols), 1);
+        verin_value_free(symbols);
+    }
+}

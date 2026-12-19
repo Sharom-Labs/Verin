@@ -122,6 +122,25 @@ expressions into the original equations and checks exact zero before returning
 a family. Symbolic coefficients and unsupported domain restrictions remain
 unevaluated.
 
+### Binary quadratic equations over the integers
+
+Automatic solving supports bounded definite binary quadratics with integer
+coefficients, including cross terms and translations. Nonnegativity of the
+slice discriminant bounds one coordinate; an integer square root and an exact
+divisibility test enumerate the other. Each point is substituted back.
+
+For `x² − D y² = ±1` with positive nonsquare `D`, continued fractions find the
+fundamental unit. Its integer powers, and the norm-negative unit coset when
+it exists, give the two signs of the family. Unit inversion and multiplication
+preserve integer coefficients in `Z[√D]`. An exact symbolic substitution
+checks the norm of the family for an arbitrary nonzero unit value, before
+installing the powers and the introduced integer index. The same construction
+works when the equation is scaled or its coordinates are swapped.
+
+Other indefinite forms, degenerate conics not already handled by polynomial
+substitution, and cases exceeding the coefficient, enumeration, or
+continued-fraction budget remain unevaluated.
+
 ## Qualified problems
 
 - `domain=` narrows, never changes, the declared domain. Pass a mapping from unknowns to sets, or a set for one unknown in Python. A detected empty intersection raises. Real branches are solved over the reals; other restrictions test membership. Undecided candidate tests split the current condition into `c ∧ test` and `c ∧ ¬test`; the cases therefore stay exhaustive and disjoint. Too many branches leave the problem unsolved.
@@ -204,7 +223,7 @@ Stack Overflow items (inequalities, radicals, Lambert W, and more).
   systems whose triangular back-substitution meets an irrational root outside shape
   position.
 - Radical systems and radical equations with symbolic coefficients, modular
-  and nonlinear Diophantine equations.
+  and general nonlinear Diophantine equations.
 - Cubic and quartic formulas (`form=`); `root(…)` covers them.
 - General nonlinear separable flows, implicit ODE relations and boundary-value systems.
 

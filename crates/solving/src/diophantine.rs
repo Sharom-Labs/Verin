@@ -11,6 +11,17 @@ use crate::{
     value::{self, Case},
 };
 
+mod quadratic;
+
+pub(crate) fn solve_quadratic(
+    solver: &Solver<'_, '_>,
+    form: Expr,
+    p: &Polynomial,
+    xs: [Expr; 2],
+) -> Result<Option<Vec<Case>>, Error> {
+    quadratic::solve(solver, form, p, xs)
+}
+
 pub(crate) fn all_integer(ctx: &Ctx<'_>, xs: &[Expr]) -> Result<bool, Error> {
     for &x in xs {
         if !is_integer(ctx, x)? {

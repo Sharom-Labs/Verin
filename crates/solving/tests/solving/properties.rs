@@ -258,3 +258,107 @@ fn integer_linear_families_cover_known_solutions_and_stay_integral() {
         Ok(())
     });
 }
+
+#[test]
+#[ignore = "slow: compare random definite conics with a bounded grid oracle"]
+fn definite_quadratic_slices_cover_complete_integer_conics() {
+    use crate::engine::NodeView;
+
+    let mut rng = Generator(3212);
+    with_plain_ctx(|ctx| {
+        declare(ctx, &[("x", "Integers"), ("y", "Integers")]);
+        for _ in 0..28 {
+            let (u, v) = (rng.small(), rng.small());
+            let (h, k) = (rng.small(), rng.small());
+            let n = u * u + u * v + v * v;
+            let eq = format!("(x-({h}))^2 + (x-({h}))*(y-({k})) + (y-({k}))^2 = {n}");
+            let result = solve_with(ctx, &eq, "x,y", "auto")?;
+            let values = ctx.solution_values(result, Default::default())?;
+            let mut got = Vec::new();
+            for pair in values {
+                let (NodeView::Integer(a), NodeView::Integer(b)) =
+                    (ctx.view(pair[0])?, ctx.view(pair[1])?)
+                else {
+                    panic!("noninteger solution for {eq}");
+                };
+                got.push((a.to_i64().unwrap(), b.to_i64().unwrap()));
+            }
+            got.sort_unstable();
+            let mut expected = Vec::new();
+            // u² + uv + v² ≥ (u² + v²)/2 and n ≤ 27.
+            for x in -8..=8 {
+                for y in -8..=8 {
+                    if x * x + x * y + y * y == n {
+                        expected.push((x + h, y + k));
+                    }
+                }
+            }
+            assert_eq!(got, expected, "{eq}");
+        }
+        Ok(())
+    });
+}
+
+#[test]
+#[ignore = "slow: exact evaluation of several integer powers of quadratic units"]
+fn pell_families_cover_planted_units_and_their_members_substitute_back() {
+    use crate::engine::{AlgebraicNumbersOperations, NodeView, RewritingOperations};
+
+    let mut rng = Generator(7081);
+    with_plain_ctx(|ctx| {
+        declare(ctx, &[("x", "Integers"), ("y", "Integers")]);
+        for _ in 0..16 {
+            let m = 2 + (rng.next() % 13) as i64;
+            let norm = if rng.next().is_multiple_of(2) { 1 } else { -1 };
+            let d = m * m - norm;
+            let eq = format!("x^2 - {d}*y^2 = {norm}");
+            let result = solve_with(ctx, &eq, "x,y", "auto")?;
+            let [n] = ctx.solution_introduced_symbols(result, Default::default())?[..] else {
+                panic!("no family for {eq}");
+            };
+            let ans = ctx.solution_set(result, Default::default())?;
+            let NodeView::Call {
+                arguments: families,
+                ..
+            } = ctx.view(ans)?
+            else {
+                panic!("no solution set for {eq}");
+            };
+            let mut members = Vec::new();
+            for &image in families {
+                let NodeView::Call {
+                    arguments: [pair, ..],
+                    ..
+                } = ctx.view(image)?
+                else {
+                    unreachable!()
+                };
+                let NodeView::Call {
+                    arguments: [x, y], ..
+                } = ctx.view(*pair)?
+                else {
+                    unreachable!()
+                };
+                for k in [-1, 0, 1] {
+                    let at = [(n, parse(ctx, &k.to_string()))];
+                    let read = |e| -> Result<i64, crate::engine::Error> {
+                        let expr = ctx.substitute(e, &at, Default::default())?;
+                        let canonical = ctx.to_root(expr, Default::default())?;
+                        let NodeView::Integer(i) = ctx.view(canonical)? else {
+                            panic!("not an integer: {}", text(ctx, canonical));
+                        };
+                        Ok(i.to_i64().unwrap())
+                    };
+                    let (x, y) = (read(*x)?, read(*y)?);
+                    assert_eq!(x * x - d * y * y, norm, "{eq}");
+                    members.push((x, y));
+                }
+            }
+            assert!(
+                members.contains(&(m, 1)) && members.contains(&(-m, -1)),
+                "{eq}"
+            );
+        }
+        Ok(())
+    });
+}

@@ -27,3 +27,33 @@ fn rational_coefficients_clear_without_changing_the_integer_solution() {
         Ok(())
     });
 }
+
+#[test]
+fn definite_binary_quadratic_keeps_exact_integer_members_only() {
+    with_ctx(|ctx| {
+        declare(ctx, &[("x", "Integers"), ("y", "Integers")]);
+        let result = solve_with(ctx, "x^2 + x*y + y^2 + x = 2", "x,y", "auto")?;
+        let got = ctx.solution_values(result, Default::default())?;
+        let expected = [(1, -1), (-1, -1), (1, 0), (-2, 0), (-1, 2), (-2, 2)];
+        assert_eq!(got.len(), expected.len());
+        for (x, y) in expected {
+            assert!(got.contains(&vec![
+                parse(ctx, &x.to_string()),
+                parse(ctx, &y.to_string())
+            ]));
+        }
+        Ok(())
+    });
+}
+
+#[test]
+fn a_positive_pell_unit_does_not_imply_a_negative_norm_solution() {
+    assert_eq!(
+        solved_declared(
+            &[("x", "Integers"), ("y", "Integers")],
+            "x^2 - 3*y^2 = -1",
+            "x,y"
+        ),
+        "FiniteSet()"
+    );
+}

@@ -422,7 +422,6 @@ impl Solver<'_, '_> {
     ) -> Result<Vec<Case>, Error> {
         let ctx = self.ctx;
         let linear = polynomials.iter().all(|p| p.total_degree() <= 1);
-        let parameters = parameters(ctx, forms, unknowns)?;
         if linear && (self.allows(Method::Gauss) || self.allows(Method::Lu)) {
             if self.method == Method::Automatic
                 && crate::diophantine::all_integer(ctx, unknowns)?
@@ -432,14 +431,22 @@ impl Solver<'_, '_> {
             }
             return linear::solve(self, forms, polynomials, unknowns, depth);
         }
+        if self.method == Method::Automatic
+            && self.allows(Method::Polynomial)
+            && let ([form], [p], [x, y]) = (forms, polynomials, unknowns)
+            && crate::diophantine::all_integer(ctx, unknowns)?
+            && let Some(cases) = crate::diophantine::solve_quadratic(self, *form, p, [*x, *y])?
+        {
+            return Ok(cases);
+        }
         if self.method == Method::Resultant
             || (unknowns.len() == 2
                 && self.allows(Method::Resultant)
                 && !self.allows(Method::Groebner))
         {
-            if parameters.is_empty()
+            if unknowns.len() == 2
                 && domain::all_standard(ctx, unknowns)?
-                && unknowns.len() == 2
+                && parameters(ctx, forms, unknowns)?.is_empty()
                 && polynomials
                     .iter()
                     .map(|p| p.is_rational(ctx))
@@ -464,9 +471,9 @@ impl Solver<'_, '_> {
         {
             return Ok(cases);
         }
-        if parameters.is_empty()
-            && self.allows(Method::Groebner)
+        if self.allows(Method::Groebner)
             && domain::all_standard(ctx, unknowns)?
+            && parameters(ctx, forms, unknowns)?.is_empty()
         {
             return groebner::solve(self, forms, polynomials, unknowns);
         }

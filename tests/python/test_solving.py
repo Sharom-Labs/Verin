@@ -204,3 +204,21 @@ def test_integer_linear_solver_introduces_a_lattice_parameter():
     for xx, yy in members:
         assert (4*xx + 6*yy) == I(2)
     assert (I(-1), I(1)) in members
+
+
+def test_binary_quadratic_over_integers_returns_only_integer_points():
+    from verin import Integers
+
+    sol = (x**2 + y**2).equal_to(1).solve(x, y, domain={x: Integers, y: Integers})
+    assert set((pair[x], pair[y]) for pair in sol) == {
+        (I(1), I(0)), (I(-1), I(0)), (I(0), I(1)), (I(0), I(-1)),
+    }
+
+
+def test_pell_families_use_an_introduced_integer_index():
+    from verin import Integers
+
+    sol = (x**2 - 2*y**2).equal_to(1).solve(x, y, domain={x: Integers, y: Integers})
+    assert sol.is_complete and not sol.is_finite
+    [n] = sol.introduced_symbols
+    assert Expression.parse("x ∈ Integers").substitute({x: n}).always() is True
