@@ -172,7 +172,26 @@ pub(crate) fn prepare(
         check_domain(ctx, *x, *set)?;
         // Real root isolation and inverse branches must run over the
         // requested domain, not over C followed by a numerical filter.
-        if domain::of(ctx, *x)? == domain::Domain::Complexes
+        if build::is_call(ctx, *set, "Integers")? {
+            let declared = domain::of(ctx, *x)?;
+            if declared != domain::Domain::Other(*set) {
+                let i = vars
+                    .iter()
+                    .position(|v| v == x)
+                    .ok_or_else(|| invalid("domain", "expected an unknown"))?;
+                let u = ctx.fresh_symbol(
+                    2 + i as u32,
+                    verin_kernel::SymbolOptions {
+                        domain: Some(*set),
+                        ..Default::default()
+                    },
+                )?;
+                input.local.push((*x, u));
+                if let domain::Domain::Other(old) = declared {
+                    input.constraints.push(member(ctx, *x, old)?);
+                }
+            }
+        } else if domain::of(ctx, *x)? == domain::Domain::Complexes
             && value::finite_members(ctx, *set)?.is_none()
             && ctx
                 .domain_facts(*set)?
@@ -270,8 +289,8 @@ pub(crate) fn prepare(
                 "pass polynomial equations for a congruence",
             ));
         }
-        // Modular solving is not an ordinary polynomial solve. Preserve the
-        // congruences and canonical residue range, including composite m.
+        // Modular solving uses a separate path. The residual preserves
+        // the original congruences and the canonical residue bounds.
         let m = ctx.integer(m.clone())?;
         let z = build::integer(ctx, 0)?;
         let integers = build::call(ctx, "Integers", &[])?;
@@ -367,13 +386,13 @@ pub(crate) fn filter(
     input: &Equations,
     vars: &[Expr],
     cases: Vec<Case>,
+    mut next: u32,
 ) -> Result<Vec<Case>, Error> {
     if input.constraints.is_empty() && input.local.is_empty() {
         return Ok(cases);
     }
     let residual = || function::unsolved(ctx, &input.equations, vars);
     let mut out = Vec::new();
-    let mut next = 2 + vars.len() as u32;
     for case in cases {
         let mut branches = vec![(case.condition, Vec::new())];
         let mut incomplete = false;

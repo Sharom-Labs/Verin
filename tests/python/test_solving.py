@@ -173,3 +173,67 @@ def test_cancellation_does_not_turn_the_identity_variable_into_a_parameter():
     sol = (a - x/x).solve(a, for_all=x)
     assert sol.solution == I(1)
     assert sol.definedness.always() is True
+
+
+def test_radical_projection_checks_the_original_branch_and_requested_domain():
+    from verin import Interval
+
+    eq = Expression.parse("sqrt(x) = x - 2")
+    assert eq.solve(x).solution == I(4)
+    assert list(eq.solve(x, domain=Interval(0, 3))) == []
+
+
+def test_radical_conjunction_preserves_an_undecided_parameter_equation():
+    first = Expression.parse("sqrt(x) = x - 2")
+    restricted = first & Expression.parse("sqrt(x + a) = 3")
+    residual = restricted.solve(x)
+    assert not residual.is_complete
+    assert a in residual.solution_set.free_symbols()
+    assert restricted.substitute({a: 5}).solve(x).solution == I(4)
+    assert list(restricted.substitute({a: 12}).solve(x)) == []
+
+
+def test_irrational_sign_chart_can_leave_a_single_closed_endpoint():
+    from verin import Reals
+
+    t = Symbol("sign_root", domain=Reals)
+    eq = (t**2 <= 2) & (2*t**2 >= 4) & (t > 0)
+    assert eq.solve(t).solution == Expression.parse("sqrt(2)")
+
+
+def test_integer_linear_solver_introduces_a_lattice_parameter():
+    from verin import Integers
+
+    linear = 4*x + 6*y
+    eq = linear.equal_to(2)
+    sol = eq.solve(x, y, domain={x: Integers, y: Integers})
+    assert sol.is_complete and not sol.is_finite
+    [n] = sol.introduced_symbols
+    family = sol.general_solution
+    members = [tuple(family[v].substitute({n: k}) for v in (x, y)) for k in range(-2, 3)]
+    for xx, yy in members:
+        assert (4*xx + 6*yy) == I(2)
+    assert (I(-1), I(1)) in members
+
+
+def test_binary_quadratic_over_integers_returns_only_integer_points():
+    from verin import Integers
+
+    sol = (x**2 + y**2).equal_to(1).solve(x, y, domain={x: Integers, y: Integers})
+    assert set((pair[x], pair[y]) for pair in sol) == {
+        (I(1), I(0)), (I(-1), I(0)), (I(0), I(1)), (I(0), I(-1)),
+    }
+
+
+def test_pell_families_use_an_introduced_integer_index():
+    from verin import Integers
+
+    sol = (x**2 - 2*y**2).equal_to(1).solve(x, y, domain={x: Integers, y: Integers})
+    assert sol.is_complete and not sol.is_finite
+    [n] = sol.introduced_symbols
+    assert Expression.parse("x ∈ Integers").substitute({x: n}).always() is True
+
+
+def test_linear_congruence_returns_canonical_residues_for_composite_modulus():
+    assert set((4*x).equal_to(8).solve(x, modulus=12)) == {I(2), I(5), I(8), I(11)}
+    assert list((4*x).equal_to(2).solve(x, modulus=12)) == []

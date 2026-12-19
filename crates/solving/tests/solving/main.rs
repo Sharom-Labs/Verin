@@ -6,12 +6,17 @@ mod support;
 mod blocks;
 mod cases;
 mod certificates;
+mod congruence;
+mod diophantine;
 mod domains;
 mod groebner;
+mod inequalities;
+
 mod inverse;
 mod linear;
 mod methods;
 mod properties;
+mod radical;
 mod rational;
 mod univariate;
 mod unsolved;

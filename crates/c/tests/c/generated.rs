@@ -643,3 +643,167 @@ fn simplify_applies_an_ordered_custom_rule_set_from_c() {
         }
     }
 }
+
+fn solve_result(
+    session: &Session,
+    text: &str,
+    names: &[&str],
+    domain: Option<&str>,
+    modulus: Option<i64>,
+) -> u64 {
+    let equation = session.parse(text);
+    let mut solution = 0;
+    unsafe {
+        let mut options = MaybeUninit::uninit();
+        verin_solve_options_init(options.as_mut_ptr());
+        let mut options = options.assume_init();
+        let symbols = names
+            .iter()
+            .map(|name| verin_value_new_expression(session.symbol(name)).cast_const())
+            .collect::<Vec<_>>();
+        let mut domain_map = std::ptr::null_mut();
+        if let Some(d) = domain {
+            let d = verin_value_new_expression(session.parse(d));
+            let pairs = symbols
+                .iter()
+                .map(|&s| {
+                    let mut pair = std::ptr::null_mut();
+                    let entries = [s, d.cast_const()];
+                    assert_eq!(verin_value_new_list(entries.as_ptr(), 2, &mut pair), OK);
+                    pair.cast_const()
+                })
+                .collect::<Vec<_>>();
+            assert_eq!(
+                verin_value_new_list(pairs.as_ptr(), pairs.len(), &mut domain_map),
+                OK
+            );
+            verin_value_free(d);
+            for pair in pairs {
+                verin_value_free(pair.cast_mut());
+            }
+            options.domain = domain_map;
+        }
+        let mut vars = std::ptr::null_mut();
+        assert_eq!(
+            verin_value_new_list(symbols.as_ptr(), symbols.len(), &mut vars),
+            OK
+        );
+        for symbol in symbols {
+            verin_value_free(symbol.cast_mut());
+        }
+        let modulus = modulus.map(|m| verin_value_new_integer(m));
+        if let Some(m) = modulus {
+            options.modulus = m;
+        }
+        let status = verin_solve(session.ctx, equation, vars, &options, &mut solution);
+        verin_value_free(vars);
+        if let Some(m) = modulus {
+            verin_value_free(m);
+        }
+        if !domain_map.is_null() {
+            verin_value_free(domain_map);
+        }
+        assert_eq!(status, OK, "{}", session.message());
+    }
+    solution
+}
+
+fn solution_set(session: &Session, solution: u64) -> u64 {
+    let mut set = 0;
+    assert_eq!(
+        unsafe { verin_solution_set(session.ctx, solution, std::ptr::null(), &mut set) },
+        OK,
+        "{}",
+        session.message(),
+    );
+    set
+}
+
+#[test]
+fn radical_solve_returns_verified_roots_not_the_whole_projection() {
+    let session = Session::new();
+    let solution = solve_result(
+        &session,
+        "sqrt(x) = x - 2 ∧ sqrt(x - 3) = 1",
+        &["x"],
+        None,
+        None,
+    );
+    assert_eq!(
+        solution_set(&session, solution),
+        session.parse("FiniteSet(4)")
+    );
+}
+
+#[test]
+fn irrational_sign_chart_keeps_a_closed_cut_as_a_finite_solution() {
+    let session = Session::new();
+    let solution = solve_result(
+        &session,
+        "x^2 <= 2 ∧ 2*x^2 >= 4 ∧ x > 0",
+        &["x"],
+        Some("Reals"),
+        None,
+    );
+    assert_eq!(
+        solution_set(&session, solution),
+        session.parse("FiniteSet(sqrt(2))")
+    );
+}
+
+#[test]
+fn integer_linear_family_exposes_its_lattice_parameter() {
+    let session = Session::new();
+    let solution = solve_result(
+        &session,
+        "4*x + 6*y = 2",
+        &["x", "y"],
+        Some("Integers"),
+        None,
+    );
+    let mut introduced = std::ptr::null_mut();
+    unsafe {
+        assert_eq!(
+            verin_solution_introduced_symbols(
+                session.ctx,
+                solution,
+                std::ptr::null(),
+                &mut introduced
+            ),
+            OK
+        );
+        assert_eq!(verin_value_list_length(introduced), 1);
+        verin_value_free(introduced);
+    }
+}
+
+#[test]
+fn pell_solution_exposes_an_integer_index() {
+    let session = Session::new();
+    let result = solve_result(
+        &session,
+        "x^2 - 2*y^2 = 1",
+        &["x", "y"],
+        Some("Integers"),
+        None,
+    );
+    let mut symbols = std::ptr::null_mut();
+    unsafe {
+        assert_eq!(
+            verin_solution_introduced_symbols(session.ctx, result, std::ptr::null(), &mut symbols),
+            OK
+        );
+        assert_eq!(verin_value_list_length(symbols), 1);
+        verin_value_free(symbols);
+    }
+}
+
+#[test]
+fn linear_congruence_returns_canonical_residues() {
+    let session = Session::new();
+    let answer = solve_result(&session, "4*x = 8", &["x"], None, Some(12));
+    assert_eq!(
+        solution_set(&session, answer),
+        session.parse("FiniteSet(2,5,8,11)")
+    );
+}

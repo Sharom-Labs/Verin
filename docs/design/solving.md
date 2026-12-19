@@ -81,7 +81,8 @@ go to `"gauss"` (or `"lu"` when Gauss is excluded); one polynomial in one unknow
 eliminate an unknown that appears linearly with a number coefficient (substitute, solve
 the rest, back-substitute), else go to `"groebner"` when there are no parameters; fractions
 solve their numerators and drop members where a denominator vanishes (denominators of
-parameters alone become definedness guards); products solve each factor (a member is kept
+parameters alone become definedness guards); one radical equation with rational
+coefficients goes to algebraic elimination; products solve each factor (a member is kept
 only where the whole product is defined); one function of the unknown goes to `"inverse"`.
 Anything else is unsolved.
 
@@ -98,13 +99,58 @@ cases (`> 0`, `= 0`, `< 0`) for real coefficients, and `log` only for a positive
 Other domains keep the members the facts decide; one undecided member splits the case into
 `v ∈ D` and its negation; a family whose membership is undecided is unsolved.
 
-### Qualified problems
+### Radical equations
+
+Automatic solving uses successive resultants to project a univariate equation
+with rational coefficients and rational powers onto the original unknown. Fresh variables
+stand for the radicals, with inner radicals eliminated last. The projected polynomial may
+also vanish for the wrong branches or at poles, so every candidate is substituted into the
+original system and checked exactly, including definedness and domain restrictions.
+A conjunction only needs one equation to provide a finite candidate set, but a member
+must satisfy every conjunct. An undecided candidate stays in a residual solve that
+preserves all original equations and restricts them to the remaining candidates.
+Equations with symbolic coefficients, identically zero projections, and projections
+above the elimination budget cannot produce a candidate set by this method. No new
+`method=` name or evidence level is introduced.
+
+### Linear equations over the integers
+
+With every unknown declared or requested in `Integers`, automatic solving
+clears rational coefficient denominators and intersects an integer lattice
+with each linear equation. Bézout column updates are changes of integer
+coordinates with determinant one; a pivot that does not divide its right-hand
+side proves the set empty. The remaining lattice coordinates are independent
+introduced integer symbols. The engine substitutes the resulting affine
+expressions into the original equations and checks exact zero before returning
+a family. Symbolic coefficients and unsupported domain restrictions remain
+unevaluated.
+
+### Binary quadratic equations over the integers
+
+Automatic solving supports bounded definite binary quadratics with integer
+coefficients, including cross terms and translations. Nonnegativity of the
+slice discriminant bounds one coordinate; an integer square root and an exact
+divisibility test enumerate the other. Each point is substituted back.
+
+For `x² − D y² = ±1` with positive nonsquare `D`, continued fractions find the
+fundamental unit. Its integer powers, and the norm-negative unit coset when
+it exists, give the two signs of the family. Unit inversion and multiplication
+preserve integer coefficients in `Z[√D]`. An exact symbolic substitution
+checks the norm of the family for an arbitrary nonzero unit value, before
+installing the powers and the introduced integer index. The same construction
+works when the equation is scaled or its coordinates are swapped.
+
+Other indefinite forms, degenerate conics not already handled by polynomial
+substitution, and cases exceeding the coefficient, enumeration, or
+continued-fraction budget remain unevaluated.
+
+## Qualified problems
 
 - `domain=` narrows, never changes, the declared domain. Pass a mapping from unknowns to sets, or a set for one unknown in Python. A detected empty intersection raises. Real branches are solved over the reals; other restrictions test membership. Undecided candidate tests split the current condition into `c ∧ test` and `c ∧ ¬test`; the cases therefore stay exhaustive and disjoint. Too many branches leave the problem unsolved.
-- Conjunctions can include `≠` and real order comparisons. On a family with one free real coordinate, rational polynomials with rational real roots give a sign chart. Test each root and one point in each intervening open interval: continuity fixes the sign throughout that interval. Adjacent accepted cells form interval-domain `ImageSet`s; isolated points are finite members. Unsupported constraints stay in the residual statement.
+- Conjunctions can include `≠` and real order comparisons. On a family with one free real coordinate, rational-coefficient polynomials give a sign chart, including irrational real roots. Compare cuts by refining guaranteed algebraic enclosures until they separate, then sample exactly at a rational between cuts. Continuity fixes the sign in the open cells and at any boundary where the polynomial does not vanish; isolated real roots give the exact zeros. Adjacent accepted cells form interval-domain `ImageSet`s; isolated points are finite members. Unsupported constraints stay in the residual statement.
 - `for_all=x` matches polynomial coefficients in an independent real or complex symbol, including rational identities where defined with a nonzero rational-coefficient polynomial denominator. Vanishing on this infinite domain is equivalent to all coefficients vanishing.
 - `given={f(0): 1}` fixes the integration constant at one rational initial point with rational value. Without it the family ranges over the codomain. `over={x: Interval(0, 1)}` guards the returned function on the specified region; an initial point known to be outside raises. Other boundary problems stay unevaluated.
-- `modulus=m` preserves congruences and the canonical residue range for a positive integer `m` as an unevaluated problem. There is no modular solver yet.
+- `modulus=m` seeks canonical integer residues `0 ≤ x < m` for positive integer `m`. Automatic solving handles linear systems with integer coefficients for prime or composite moduli. Bézout reduction computes the solution lattice, and enumeration of its distinct residue cosets gives the finite set without scanning the full residue space. Every returned tuple is substituted into the original congruences. Nonlinear or symbolic congruences and residue sets above the enumeration budget remain unevaluated with the residue range intact.
 - `method_exclude=` removes names after selection (Python: a name or iterable of names). Removing every choice raises. An inapplicable remaining method does not change the problem.
 - The unqualified polynomial certificate does not certify a qualified problem.
 
@@ -175,10 +221,26 @@ Stack Overflow items (inequalities, radicals, Lambert W, and more).
 
 ## Not built
 
-- Disjunctions, general multivariate inequalities and sign charts requiring irrational cuts.
+- Disjunctions and general multivariate inequalities.
 - General positive-dimensional varieties outside polynomial graphs and coupled
   systems whose triangular back-substitution meets an irrational root outside shape
   position.
-- Radical equations (`unrad`), Lambert W, modular and Diophantine equations.
+- Multivariate radical systems, symbolic radical projections, nonlinear congruences,
+  and general nonlinear Diophantine equations.
 - Cubic and quartic formulas (`form=`); `root(…)` covers them.
 - General nonlinear separable flows, implicit ODE relations and boundary-value systems.
+
+### Open question: Lambert W spelling and branches
+
+`W` inverts `w ↦ w exp(w)`. A one-argument `W(z)` would denote the principal
+branch `W₀`, not the complete inverse relation; for example, `−1/e < z < 0`
+has two real preimages. SymPy spells this `LambertW(z)` and takes the branch
+as a second argument (`LambertW(z, k)`). Mathematica spells it `ProductLog[z]`
+and puts the branch first (`ProductLog[k, z]`). The proposed Mathlib complex
+function uses branch-first `Complex.lambertW k z`; this is not a spelling
+available in the repository's pinned Mathlib.
+
+Should Verin use short `W(z)` for the principal branch, use `LambertW(z)` to
+spell out the name, or require a branch even for the principal value? If a
+branch argument is approved, decide its position before exposing it. No
+function name, branch syntax, or inverse solver is introduced here.
