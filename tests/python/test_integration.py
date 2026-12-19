@@ -344,6 +344,7 @@ def test_rational_logarithm_contour_agrees_with_original_integrand_quadrature(so
 @pytest.mark.parametrize("phase, references", [
     (0, ("1.1557273497909217179", "0")),
     (1, ("0.6244421520469090871", "0.9725110311979871808")),
+    ("pi/2", ("0", "1.1557273497909217179")),
 ])
 def test_complex_fourier_quadrature_encloses_both_components(phase, references):
     from verin import exact, infinity

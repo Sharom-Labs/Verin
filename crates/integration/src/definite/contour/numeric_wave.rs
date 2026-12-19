@@ -53,6 +53,7 @@ pub(in crate::definite) fn complex_parts(
     let Some(argument) = strip_factor(b, argument, ctx.construct(imaginary, &[])?)? else {
         return Ok(None);
     };
+    let (argument, turn) = quarter_turn(b, argument)?;
     let k = &RationalField { ctx };
     let Some((a, d)) = read(k, t, rational)? else {
         return Ok(None);
@@ -70,10 +71,15 @@ pub(in crate::definite) fn complex_parts(
         sin_odd = left == right;
         cos_odd = left == p::negate(k, &right)?;
     }
-    Ok(Some([
-        (component(B::Cos)?, cos_odd),
-        (component(B::Sin)?, sin_odd),
-    ]))
+    let cosine = (component(B::Cos)?, cos_odd);
+    let sine = (component(B::Sin)?, sin_odd);
+    let negate = |(e, odd)| -> Result<_, Error> { Ok((b.multiply(&[b.integer(-1)?, e])?, odd)) };
+    Ok(Some(match turn {
+        1 => [negate(sine)?, cosine],
+        2 => [negate(cosine)?, negate(sine)?],
+        3 => [sine, negate(cosine)?],
+        _ => [cosine, sine],
+    }))
 }
 
 pub(in crate::definite) fn panels(
