@@ -243,22 +243,9 @@ exact budget applies to each reduced numerator and denominator; `sqrt(t)` is `t*
   2026-12-17: `E^u` constructs `exp(u)`; the function property `"exponential_base"`
   is proposed). Should core drop calls of total functions (`0·sin(x)` → 0, `π·π⁻¹` → 1) via a "total"
   function property (changes the proved core table)?
-- **Inverse trigonometric and hyperbolic functions (proposed, 2026-12-17):** names `arcsin`,
-  `arccos`, `arctan`, `arctan2(y, x)`, `sinh`, `cosh`, `tanh`, `arsinh`, `arcosh`, `artanh`;
-  spellings `sec`, `csc`, `cot`, `sech`, `csch`, `coth` that construct powers (like `sqrt`).
-  Convention followed: the standard mathematical abbreviation, as for the accepted `exp`, `log`,
-  `sin`, `cos`, `tan` — never a programming one (`asin`, `atan2` are C's). For the circular
-  inverses that is `arc-` (ISO 80000-2, LaTeX's `\arcsin`, Mathlib's `Real.arcsin`, NumPy). For
-  the hyperbolic inverses ISO 80000-2 and Mathlib (`Real.arsinh`, `Real.arcosh`,
-  `Real.artanh`) write `ar-` (area, not arc); the alternative is NumPy's and Mathematica's
-  `arcsinh`/`arccosh`/`arctanh`, more familiar to programmers but mathematically a misnomer.
-  Proposed: Mathlib's, since Verin follows Mathlib's conventions. `arctan2(y, x)`: NumPy's name
-  and the universal `atan2` argument order; rejected a two-argument `arctan` because
-  Mathematica's `ArcTan[x, y]` reverses the order (see
-  [elementary function rules](elementary-function-rules.md)). Questions: should `asin`,
-  `atan2`, `asinh`, ... be "did you mean" hints (the hints crate is empty so far)? Should
-  `sinh(iπ/2) = i` and `2πi`-periodicity of the hyperbolic functions fold (needs the `sin`
-  table through `i`)? Should `arctan2` get a complex extension?
+- **Further elementary-function rules:** Should `sinh(iπ/2) = i` and the
+  hyperbolic functions' `2πi`-periodicity fold? Should there be a complex
+  extension of the two-coordinate `arctan`?
 - **Storage names and settings (2026-12-17):** unstamped dev builds have no cache (the build
   identity includes a source hash from `just/source_stamp.py`). Proposed names: `SaveReport`,
   `SavedWork`, `CacheStatus`, `load(path, merge=True)`, `VERIN_CACHE=on|off`,
@@ -699,7 +686,7 @@ approval.
   [derivatives](derivatives.md#branch-cuts-as-built-2026-12-17)):** the guard is
   `¬(w ∈ NonpositiveReals)` (Mathlib's `w ∈ slitPlane`) with `w` = `u` (`log`, powers,
   `phase`), `1 - u²` (`arcsin`, `arccos`, `artanh`), `1 + u²` (`arctan`, `arsinh`), `u - 1`
-  (`arcosh`); `x > 0 ∨ y ≠ 0` for `arctan2(y, x)`. No new names. Questions: (1) print
+  (`arcosh`); `x > 0 ∨ y ≠ 0` for `arctan(x=x, y=y)`. No new names. Questions: (1) print
   `¬(w ∈ S)` as `w ∉ S` (one-line and LaTeX, parsed back), and/or `NonpositiveReals` as
   `(-∞, 0]`? Built: printed as is. (2) Along a real variable a real argument needs no cut
   guard (the path stays on the reals); `x^(3/2)` then keeps `x ≠ 0`, as the Lean theorem
@@ -746,7 +733,7 @@ Built on the `construction-fixes` branch. Two user-visible changes, proposed:
    (citing the generic `Verin.Rules.applicationDomain`) instead of vetoing every call it did
    not know. Carried by `exp`, `sin`, `cos`, `sinh`, `cosh`, `arcsin`, `arccos`, `arsinh`,
    `arcosh`, `pi`, `E`, `abs`, `conjugate`, `real_part`, `imaginary_part`, and `sign`; not by
-   `log`, `tan`, `tanh`, `arctan`, `artanh`, `arctan2`, or `phase`
+   `log`, `tan`, `tanh`, `arctan`, `artanh`, the two-coordinate `arctan`, or `phase`
    (`Verin.MustFail.logNotTotal`). Changed results: `exp(x)·exp(x)⁻¹` is `1` (was `exp(x)⁰`;
    `exp` is nonzero by its facts, so no guard), `sin(x)·sin(x)⁻¹` is `1  (sin(x) ≠ 0)`,
    `sin(x)⁰`, `π·π⁻¹` are `1`, `0·sin(x)` and `cosh(x) - cosh(x)` are `0`; the derivative of

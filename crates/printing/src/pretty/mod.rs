@@ -242,6 +242,18 @@ impl<'w> Printer<'_, 'w> {
         let descriptor = crate::latex::name::descriptor(self.ctx, function)?;
         if descriptor.decorations.is_empty() {
             match (descriptor.name.as_str(), args) {
+                ("arctan_xy", [x, y]) => {
+                    return Ok(L::line([
+                        L::text("arctan"),
+                        L::line([
+                            L::text("x="),
+                            self.expression(*x, level::IMPLIES)?,
+                            L::text(", y="),
+                            self.expression(*y, level::IMPLIES)?,
+                        ])
+                        .parens(),
+                    ]));
+                }
                 ("matrix_in_ring", [domain, body]) => {
                     return Ok(L::line([
                         self.expression(*body, level::ATOM)?,

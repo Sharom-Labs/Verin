@@ -168,7 +168,16 @@ fn marginal_costs() -> (u64, u64, u64) {
 fn lookup_costs(registry: &Registry) -> (f64, f64) {
     // Names looked up at runtime (some absent, as printing's check for `I`).
     let functions = [
-        "add", "power", "sin", "log", "pi", "I", "matrix", "Reals", "arctan2", "re",
+        "add",
+        "power",
+        "sin",
+        "log",
+        "pi",
+        "I",
+        "matrix",
+        "Reals",
+        "arctan_xy",
+        "re",
     ];
     let operations = verin::declared_operations();
     const REPEATS: usize = 200;

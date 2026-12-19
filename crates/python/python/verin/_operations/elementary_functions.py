@@ -125,6 +125,158 @@ def sqrt(expression: _ExactOperand, *, budget: timedelta | dict[str, int | timed
     return _verin.call("sqrt", expression, budget=budget)
 
 
+def arcsin(expression: _ExactOperand, *, budget: timedelta | dict[str, int | timedelta] | None = None) -> Expression:
+    """Returns the principal inverse sine.
+
+    Args:
+        expression: A scalar expression, Python int, or fractions.Fraction; use Float(value, read_as=...) for a host float.
+        budget: Time and/or process memory caps for this call.
+    """
+    return _verin.call("arcsin", expression, budget=budget)
+
+
+def arccos(expression: _ExactOperand, *, budget: timedelta | dict[str, int | timedelta] | None = None) -> Expression:
+    """Returns the principal inverse cosine.
+
+    Args:
+        expression: A scalar expression, Python int, or fractions.Fraction; use Float(value, read_as=...) for a host float.
+        budget: Time and/or process memory caps for this call.
+    """
+    return _verin.call("arccos", expression, budget=budget)
+
+
+def arctan(*args: _ExactOperand, budget: timedelta | dict[str, int | timedelta] | None = None, **coordinates: _ExactOperand) -> Expression:
+    """Return the principal inverse tangent or the angle of a real point.
+
+    Use `arctan(z)` or `arctan(x=x, y=y)`. The point angle lies in (-π, π].
+    """
+    if len(args) == 1 and not coordinates:
+        return _verin.call("arctan", args[0], budget=budget)
+    if not args and coordinates.keys() == {"x", "y"}:
+        return _verin.call("arctan_xy", coordinates["x"], coordinates["y"], budget=budget)
+    raise TypeError("use arctan(z) or arctan(x=…, y=…) with both coordinate keywords")
+
+
+def sinh(expression: _ExactOperand, *, budget: timedelta | dict[str, int | timedelta] | None = None) -> Expression:
+    """Returns the hyperbolic sine.
+
+    Args:
+        expression: A scalar expression, Python int, or fractions.Fraction; use Float(value, read_as=...) for a host float.
+        budget: Time and/or process memory caps for this call.
+    """
+    return _verin.call("sinh", expression, budget=budget)
+
+
+def cosh(expression: _ExactOperand, *, budget: timedelta | dict[str, int | timedelta] | None = None) -> Expression:
+    """Returns the hyperbolic cosine.
+
+    Args:
+        expression: A scalar expression, Python int, or fractions.Fraction; use Float(value, read_as=...) for a host float.
+        budget: Time and/or process memory caps for this call.
+    """
+    return _verin.call("cosh", expression, budget=budget)
+
+
+def tanh(expression: _ExactOperand, *, budget: timedelta | dict[str, int | timedelta] | None = None) -> Expression:
+    """Returns the hyperbolic tangent, where defined.
+
+    Args:
+        expression: A scalar expression, Python int, or fractions.Fraction; use Float(value, read_as=...) for a host float.
+        budget: Time and/or process memory caps for this call.
+    """
+    return _verin.call("tanh", expression, budget=budget)
+
+
+def arsinh(expression: _ExactOperand, *, budget: timedelta | dict[str, int | timedelta] | None = None) -> Expression:
+    """Returns the principal inverse hyperbolic sine.
+
+    Args:
+        expression: A scalar expression, Python int, or fractions.Fraction; use Float(value, read_as=...) for a host float.
+        budget: Time and/or process memory caps for this call.
+    """
+    return _verin.call("arsinh", expression, budget=budget)
+
+
+def arcosh(expression: _ExactOperand, *, budget: timedelta | dict[str, int | timedelta] | None = None) -> Expression:
+    """Returns the principal inverse hyperbolic cosine.
+
+    Args:
+        expression: A scalar expression, Python int, or fractions.Fraction; use Float(value, read_as=...) for a host float.
+        budget: Time and/or process memory caps for this call.
+    """
+    return _verin.call("arcosh", expression, budget=budget)
+
+
+def artanh(expression: _ExactOperand, *, budget: timedelta | dict[str, int | timedelta] | None = None) -> Expression:
+    """Returns the principal inverse hyperbolic tangent, where defined.
+
+    Args:
+        expression: A scalar expression, Python int, or fractions.Fraction; use Float(value, read_as=...) for a host float.
+        budget: Time and/or process memory caps for this call.
+    """
+    return _verin.call("artanh", expression, budget=budget)
+
+
+def sec(expression: _ExactOperand, *, budget: timedelta | dict[str, int | timedelta] | None = None) -> Expression:
+    """Constructs the reciprocal of cosine.
+
+    Args:
+        expression: A scalar expression, Python int, or fractions.Fraction; use Float(value, read_as=...) for a host float.
+        budget: Time and/or process memory caps for this call.
+    """
+    return _verin.call("sec", expression, budget=budget)
+
+
+def csc(expression: _ExactOperand, *, budget: timedelta | dict[str, int | timedelta] | None = None) -> Expression:
+    """Constructs the reciprocal of sine.
+
+    Args:
+        expression: A scalar expression, Python int, or fractions.Fraction; use Float(value, read_as=...) for a host float.
+        budget: Time and/or process memory caps for this call.
+    """
+    return _verin.call("csc", expression, budget=budget)
+
+
+def cot(expression: _ExactOperand, *, budget: timedelta | dict[str, int | timedelta] | None = None) -> Expression:
+    """Constructs cosine divided by sine.
+
+    Args:
+        expression: A scalar expression, Python int, or fractions.Fraction; use Float(value, read_as=...) for a host float.
+        budget: Time and/or process memory caps for this call.
+    """
+    return _verin.call("cot", expression, budget=budget)
+
+
+def sech(expression: _ExactOperand, *, budget: timedelta | dict[str, int | timedelta] | None = None) -> Expression:
+    """Constructs the reciprocal of hyperbolic cosine.
+
+    Args:
+        expression: A scalar expression, Python int, or fractions.Fraction; use Float(value, read_as=...) for a host float.
+        budget: Time and/or process memory caps for this call.
+    """
+    return _verin.call("sech", expression, budget=budget)
+
+
+def csch(expression: _ExactOperand, *, budget: timedelta | dict[str, int | timedelta] | None = None) -> Expression:
+    """Constructs the reciprocal of hyperbolic sine.
+
+    Args:
+        expression: A scalar expression, Python int, or fractions.Fraction; use Float(value, read_as=...) for a host float.
+        budget: Time and/or process memory caps for this call.
+    """
+    return _verin.call("csch", expression, budget=budget)
+
+
+def coth(expression: _ExactOperand, *, budget: timedelta | dict[str, int | timedelta] | None = None) -> Expression:
+    """Constructs hyperbolic cosine divided by hyperbolic sine.
+
+    Args:
+        expression: A scalar expression, Python int, or fractions.Fraction; use Float(value, read_as=...) for a host float.
+        budget: Time and/or process memory caps for this call.
+    """
+    return _verin.call("coth", expression, budget=budget)
+
+
 pi: Expression = _verin.call("pi")
 """The exact circle constant π."""
 
@@ -136,4 +288,4 @@ E: Expression = _verin.call("e")
 I: Expression = _verin.call("i")
 """The exact imaginary unit, the principal square root of -1."""
 
-__all__ = ["ElementaryFunctionsMethods", "log", "sin", "cos", "tan", "sqrt", "pi", "E", "I"]
+__all__ = ["ElementaryFunctionsMethods", "log", "sin", "cos", "tan", "sqrt", "arcsin", "arccos", "arctan", "sinh", "cosh", "tanh", "arsinh", "arcosh", "artanh", "sec", "csc", "cot", "sech", "csch", "coth", "pi", "E", "I"]

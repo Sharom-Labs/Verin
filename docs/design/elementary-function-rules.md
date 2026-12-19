@@ -2,7 +2,7 @@
 
 Scope: `verin-elementary-functions` (as built 2026-12-17, names pending
 approval where marked). `exp`, `log`, `sin`, `cos`, `tan`, `sqrt`, the
-inverse trigonometric functions `arcsin`, `arccos`, `arctan`, `arctan2`, the
+inverse trigonometric functions `arcsin`, `arccos`, `arctan`, the two-coordinate `arctan`, the
 hyperbolic functions `sinh`, `cosh`, `tanh` and their inverses `arsinh`,
 `arcosh`, `artanh` (see [Inverse trigonometric and hyperbolic
 functions](#inverse-trigonometric-and-hyperbolic-functions)), and the
@@ -36,8 +36,7 @@ assert sqrt(-1) == I
 d = sin(x).derivative(x)
 ```
 
-The same declarations provide typed Rust and C constructors. Inverse,
-hyperbolic, and reciprocal spellings remain pending as Python exports.
+The same declarations provide typed Rust and C constructors.
 
 ## Meaning and definedness
 
@@ -217,11 +216,25 @@ accordingly. `|x| ≥ 2^62` is refused (`PrecisionNotReached`). Cost in a test
 build is about 5 to 10 µs per real call at 64 bits (15 to 25 µs complex); the
 latest `(sin z, cos z)` pair is reused per thread.
 
-## Inverse trigonometric and hyperbolic functions (as built 2026-12-17)
+## Inverse trigonometric and hyperbolic functions
 
-Names are **proposed** (see [open questions](open-questions.md)). They are
-named functions (identity by name, like `pi`), not kernel built-ins, so no
-kernel change was needed; rules recognize a call through its descriptor.
+**Approved 2026-12-18.** The shared declarations expose `arcsin`, `arccos`,
+`arctan`, `sinh`, `cosh`, `tanh`, `arsinh`, `arcosh`, `artanh`, `sec`, `csc`,
+`cot`, `sech`, `csch`, and `coth` in Python, Rust, C and the parser. Inverse
+circular functions use `arc-`. Inverse hyperbolic functions use `ar-` for
+“area”, following ISO 80000-2 and Mathlib.
+
+Use `arctan(z)` for one argument, or `arctan(x=1, y=2)` for the angle of a
+point. The two-coordinate form requires both keywords in Python and in text.
+Rust `arctan_xy(x, y)`, C `verin_arctan_xy(ctx, x, y, …)` and Lean
+`Rules.arctanXYValue x y` take x first. The Lean definition uses Mathlib's
+`Complex.arg (x + y * I)` with Verin's definedness check. Names and argument
+order in Verin's Lean definitions follow its API and Mathlib where applicable.
+
+`asin`, `acos`, `atan`, `asinh`/`arcsinh`, `acosh`/`arccosh`, and
+`atanh`/`arctanh` are not aliases. Python attribute access, parser calls and C
+lookup suggest the approved name. Both `atan2` and `arctan2` suggest
+`arctan(x=…, y=…)`. Rules recognize the named functions through their descriptors.
 
 ### Meaning, branches, and cuts
 
@@ -242,7 +255,7 @@ values on the cuts were not checked here.
 | `arcsin z` | `-i log(iz + √(1 - z²))` | everywhere | `(-∞, -1)`, `(1, ∞)` (from above on the left, from below on the right) |
 | `arccos z` | `π/2 - arcsin z` | everywhere | as `arcsin` |
 | `arctan z` | `(log(1 + iz) - log(1 - iz)) / (2i)` | `z ≠ ±i` (`arctanValue`, `1 + z² ≠ 0`) | imaginary axis beyond `±i` (from the right above, from the left below) |
-| `arctan2(y, x)` | `arg(x + iy)` in `(-π, π]` | `y`, `x` real, not both zero (`arctan2Value`) | `x < 0, y = 0` gives `π` (from above) |
+| `arctan(x=x, y=y)` | `arg(x + iy)` in `(-π, π]` | `y`, `x` real, not both zero (`arctanXYValue`) | `x < 0, y = 0` gives `π` (from above) |
 | `sinh z`, `cosh z` | Mathlib's `Complex.sinh`, `Complex.cosh` | everywhere | — |
 | `tanh z` | `sinh z / cosh z` | `cosh z ≠ 0` (`tanhValue`; Mathlib's `tanh` is junk there) | — |
 | `arsinh z` | `log(z + √(1 + z²))` | everywhere | imaginary axis beyond `±i` |
@@ -251,13 +264,9 @@ values on the cuts were not checked here.
 
 `arcsin`, `arctan`, `arsinh`, `artanh` are odd everywhere, cuts included
 (`arcsinNegate`, ...): the single-quotient forms some systems use are not.
-*Why `arctan2` is undefined for complex arguments:* the angle of a point is a
+*Why the two-coordinate `arctan` is undefined for complex arguments:* the angle of a point is a
 real notion and Mathlib has no complex extension; SymPy's and Mathematica's
 extensions through `log` are a separate function if ever wanted.
-*Why `arctan2(y, x)` and not a two-argument `arctan`:* Mathematica's
-`ArcTan[x, y]` takes the opposite order of `atan2(y, x)` (C, NumPy, SymPy,
-Maple's `arctan(y, x)`); a separate name never leaves the order in doubt.
-
 **Reciprocal spellings.** `sec`, `csc`, `cot`, `sech`, `csch`, `coth` are
 spellings like `sqrt`: `sec(z)` constructs `cos(z)^-1`, `cot(z)` constructs
 `cos(z)·sin(z)^-1` (so `cot(π/2) = 0`, not undefined as `1/tan` would be),
@@ -278,9 +287,9 @@ every rule). They cite nothing: the spelling is the definition.
 | `f(-a) → -f(a)` for `arcsin`, `arctan`, `arsinh`, `artanh` | `a` a negative number or a product with a negative coefficient | — | `arcsinNegate`, `arctanNegate`, `arsinhNegate`, `artanhNegate` |
 | `arccos(-a) → π - arccos(a)` | `a` a negative number (symbolic `arccos(-x)` stays) | — | `arccosNegate` |
 | `arctan(±i)`, `artanh(±1)` → `Undefined` | Exact `±I`, `±1` | Raises | `rejectArctanImaginaryUnit`, `rejectArtanhOne` |
-| `arctan2(0, 0)` → `Undefined` | Both arguments proved zero | Raises | `rejectArctan2Origin` |
-| `arctan2(b, a)` for exact rationals | `a > 0`: `arctan(b/a)`; `a < 0`: `arctan(b/a) ± π` (`+` for `b ≥ 0`); `a = 0`: `±π/2` | — | `arctan2RightHalf`, `arctan2UpperLeft`, `arctan2LowerLeft`, `arctan2Up`, `arctan2Down` |
-| `arctan2(y, x) → arctan(y/x)` | `x` positive real and `y` real by facts (without `y` real the result would be defined where the input is not) | — | `arctan2RightHalf` |
+| `arctan(x=0, y=0)` → `Undefined` | Both arguments proved zero | Raises | `rejectArctanXYOrigin` |
+| `arctan(x=a, y=b)` for rational coordinates with a known exact angle | `a > 0`: `arctan(b/a)`; `a < 0`: `arctan(b/a) ± π` (`+` for `b ≥ 0`); `a = 0`: `±π/2` | — | `arctanXYRightHalf`, `arctanXYUpperLeft`, `arctanXYLowerLeft`, `arctanXYUp`, `arctanXYDown` |
+| `arctan(x=x, y=y) → arctan(y/x)` | `x` positive real and `y` real by facts, except for rational coordinate pairs (without `y` real the result would be defined where the input is not) | — | `arctanXYRightHalf` |
 | `sinh(0) → 0`, `cosh(0) → 1`, `tanh(0) → 0` | Argument proved zero | — | `sinhZero`, `coshZero`, `tanhZero` |
 | `f(-a) → ±f(a)` (odd `sinh`, `tanh`; even `cosh`) | As for `sin` | — | `sinhNegate`, `coshNegate`, `tanhNegate` |
 | `sinh(log r) → (r - 1/r)/2`, `cosh(log r) → (r + 1/r)/2`, `tanh(log r) → (r² - 1)/(r² + 1)` | `r` an exact nonzero rational (so `cosh(log 2) = 5/4`): the result is a rational, a unique canonical form | — | `sinhLog`, `coshLog`, `tanhLog` |
@@ -298,7 +307,7 @@ through `i`; later), periodicity of the hyperbolic functions in `2πi`, and
 (`arcsinSinUnrestricted`, at `π`), `arccos(cos z) = z` (at `2π`),
 `arctan(tan z) = z` (at `π`), `arsinh(sinh z) = z` (at `πi`),
 `arcosh(cosh z) = z` (at `2πi`), `artanh(tanh z) = z` (at `πi`),
-`arctan2(y, x) = arctan(y/x)` for `x ≠ 0` (`arctan2AsArctan`, at `(0, -1)`),
+`arctan(x=x, y=y) = arctan(y/x)` for `x ≠ 0` (`arctanXYAsArctan`, at `(-1, 0)`),
 `arcosh z = log(z + √(z² - 1))` (`arcoshSquareForm`, at `-2`), `arcsin` real
 on all reals (`arcsinNotAlwaysReal`, at `2`), Mathlib's `tanh(πi/2) = 0`
 (`tanhPoleNotZero`), and the oddness of Mathlib's `Complex.arctan`
@@ -314,7 +323,7 @@ on all reals (`arcsinNotAlwaysReal`, at `2`), Mathlib's `tanh(πi/2) = 0`
 | `arccos x` real, positive (nonnegative at 1) | `x` an exact rational in `[-1, 1]` | `arccosReal`, `arccosPositive`, `arccosNonnegative` |
 | `artanh x` real with the sign of `x` | `x` an exact rational in `(-1, 1)` | `artanhReal`, `artanhPositive`, `artanhNegative` |
 | `arcosh x` real, positive above 1 | `x` an exact rational `≥ 1` | `arcoshNonnegative`, `arcoshPositive` |
-| `arctan2(y, x)` real, with the sign of `y` | Always real (defined only for real arguments); sign when `y`'s is known | `arctan2Real`, `arctan2Positive`, `arctan2Negative` |
+| `arctan(x=x, y=y)` real, with the sign of `y` | Always real (defined only for real arguments); sign when `y`'s is known | `arctanXYReal`, `arctanXYPositive`, `arctanXYNegative` |
 
 Facts cannot express `|x| ≤ 1` for a symbol, so `arcsin(x)` of a real
 symbol is not claimed real.
@@ -322,7 +331,7 @@ symbol is not claimed real.
 ### Enclosures
 
 Each new function has an `"enclosure"` hook with the convention above
-(`arctan2` takes the precision and two boxes). The code is in new files under
+(the two-coordinate `arctan` takes the precision and two boxes). The code is in new files under
 `crates/elementary-functions/src/enclosure/` (`hyperbolic.rs`,
 `inverse_trigonometric.rs`, `inverse_hyperbolic.rs`,
 `inverse_hyperbolic_tangent.rs`, `point_angle.rs`, `square_root.rs`,
@@ -340,7 +349,7 @@ complex `sine_and_cosine`, and ball arithmetic). The working precision is
 | `arsinh` | `sign · log(|x| + √(1 + x²))` | `-i arcsin(iz)` |
 | `arcosh` | `log(x + √((x - 1)(x + 1)))` for `x ≥ 1`; `i arccos x` on `[-1, 1]`; `arcosh|x| + iπ` below | Kahan: `arsinh(Re(s̄t)) + 2i atan2(Im s, Re t)`, `s = √(z - 1)`, `t = √(z + 1)` |
 | `artanh` | `log1p(2x/(1 - x))/2` inside `(-1, 1)`; outside, real part `log1p(2/(x - 1))/2`, imaginary part `∓π/2` | real part `log1p(4x/((1 - x)² + y²))/4`, imaginary part `(arg(1 + z) - arg(1 - z))/2` |
-| `arctan2(y, x)` | `atan(y/x)`, `±π/2 - atan(x/y)`, or `atan(y/x) ± π`, whichever has a quotient at most 1 in size | arguments must be real |
+| `arctan(x=x, y=y)` | `atan(y/x)`, `±π/2 - atan(x/y)`, or `atan(y/x) ± π`, whichever has a quotient at most 1 in size | arguments must be real |
 
 Odd functions near 0 (`M² ≤ 2^-(p+24)`, `M = |m| + r`) skip the series:
 `m ± (|m|³ + r(1 + 2M²))`. The complex square root is principal, taken from
@@ -352,8 +361,8 @@ function near it. Real results have an exactly zero imaginary part.
 Cut sides match the table above. A box that reaches a cut from the wrong side
 or straddles it is refused as not determined. `Im(1 ∓ z) = ∓Im z` exactly, so
 a box decides its side with no cancellation. Exactly `±i` (`arctan`), exactly
-`±1` (`artanh`), and `arctan2` at an exact origin or with an argument whose
-imaginary part excludes 0 are `Undefined`. `arctan2` is refused when an
+`±1` (`artanh`), and the two-coordinate `arctan` at an exact origin or with an argument whose
+imaginary part excludes 0 are `Undefined`. the two-coordinate `arctan` is refused when an
 imaginary part contains 0 but is not exactly 0, when a box touches the
 origin, or when `y` straddles 0 with `x < 0`. Real balls across `±1` get a
 complex box. Parts beyond `2^(2^20)`, or radii more than `2^20` bits away in
@@ -373,12 +382,12 @@ wider than needed by about `coth m`.
 
 ## Printing and parsing
 
-The new functions print by name (`arcsin(x)`, `arctan2(y, x)`) and parse
+The new functions print by name (`arcsin(x)`, `arctan(x=x, y=y)`) and parse
 back. LaTeX uses the operator commands `\arcsin`, `\arccos`, `\arctan`,
 `\sinh`, `\cosh`, `\tanh`, and `\operatorname{arsinh}` (and `arcosh`,
-`artanh`, `arctan2`) for the others. The one-line printer prints a call whose
+`artanh`) for the others. The one-line printer prints a call whose
 arguments are all one node (`f(e, e)`) once and copies the text, so a DAG
-such as nested `arctan2(e, e)` prints in time linear in its output.
+such as nested `arctan(x=e, y=e)` prints in time linear in its output.
 
 `E` prints `ℯ` (U+212F) and `(-1)^(1/2)` prints `ⅈ` (U+2148) in the one-line
 form; the parser reads both back (character-table entries naming `E` and
@@ -388,11 +397,8 @@ the core power. Code form keeps `E`, `pi`, and `(-1)**Rational(1, 2)`.
 
 ## Pending approval
 
-- The names `arcsin`, `arccos`, `arctan`, `arctan2`, `sinh`, `cosh`, `tanh`,
-  `arsinh`, `arcosh`, `artanh`, and the spellings `sec`, `csc`, `cot`,
-  `sech`, `csch`, `coth` (see [open questions](open-questions.md)).
 - Glyphs `ℯ` and `ⅈ` (rather than plain `e`, `i`, which would clash with
   symbols of those names).
 - The property name `"enclosure"` and its eight-integer box convention.
-  `arctan2` takes the precision and two boxes (`y`, then `x`).
+  the two-coordinate `arctan` takes the precision and two boxes (`x`, then `y`).
 - `I` constructing `(-1)^(1/2)`; `exp(1)` constructing `E`.

@@ -33,7 +33,7 @@ constants, `hold(u)′ = u′`. The named elementary functions:
 | `arcsin(u)` | `(1 - u²)^(-1/2)·u′` |
 | `arccos(u)` | `-(1 - u²)^(-1/2)·u′` |
 | `arctan(u)` | `(1 + u²)⁻¹·u′` |
-| `arctan2(y, x)` | `(x·y′ - y·x′)·(x² + y²)⁻¹` (either argument may be constant) |
+| `arctan(x=x, y=y)` | `(x·y′ - y·x′)·(x² + y²)⁻¹` (either argument may be constant) |
 | `sinh(u)` | `cosh(u)·u′` |
 | `cosh(u)` | `sinh(u)·u′` |
 | `tanh(u)` | `(1 - tanh(u)²)·u′` |
@@ -83,7 +83,7 @@ continuity from the argument at the point. For `z = a + ib` the guards are:
 
 | Branch | Open domain for differentiation |
 |---|---|
-| `log`, principal root, power with noninteger exponent, `phase`, `arctan2(b, a)` | `a > 0` or `b ≠ 0` |
+| `log`, principal root, power with noninteger exponent, `phase`, `arctan(x=a, y=b)` | `a > 0` or `b ≠ 0` |
 | `arcsin`, `arccos`, `artanh` | `b ≠ 0` or `−1 < a < 1` |
 | `arsinh`, `arctan` | `a ≠ 0` or `−1 < b < 1` |
 | `arcosh` | `b ≠ 0` or `a > 1` |
@@ -131,7 +131,7 @@ real value at the point. For powers this requirement is on the base alone.
 | `arsinh(u)` | `1 + u²`: `derivativeArsinhOffCut` | same: real arguments are off the cut |
 | `arcosh(u)` | `u − 1`: `derivativeArcoshOffCut` | `derivativeArcoshRealPath`, `u + 1 ≠ 0` and `u − 1 ≠ 0` |
 | `phase(u)` (real parameter) | `u`: `derivativePhaseSlitPlane` | `derivativePhaseRealPath`, `u ≠ 0` |
-| `arctan2(y, x)` | `x + iy`: `derivativeArctan2OffCut` | see below |
+| `arctan(x=x, y=y)` | `x + iy`: `derivativeArctanXYOffCut` | see below |
 
 [Guard equivalences](../../lean/Verin/Theory/DerivativeGuards.lean) prove
 that each `w` gives exactly the open domain above. The [real-path
@@ -142,10 +142,10 @@ nonnegative imaginary part. Remaining nonzero conditions may already be
 stated by a reciprocal or a log; `x^(3/2)` on a real path explicitly keeps
 `x ≠ 0` because the derivative expression does not state it.
 
-For `arctan2(y, x)` the real paths require `x² + y² ≠ 0`. The ordinary
+For `arctan(x=x, y=y)` the real paths require `x² + y² ≠ 0`. The ordinary
 cut guard is `x > 0 ∨ y ≠ 0`, omitted if the facts prove either side.
-`derivativeArctan2FixedY` applies when `y` is independent of the variable.
-`derivativeArctan2ZeroRate` applies when `x·y′ − y·x′` simplifies to zero:
+`derivativeArctanXYFixedY` applies when `y` is independent of the variable.
+`derivativeArctanXYZeroRate` applies when `x·y′ − y·x′` simplifies to zero:
 the derivatives and this identity must hold throughout a neighborhood,
 not just at one point. Near the negative axis `y/x` then stays constant.
 
@@ -178,7 +178,7 @@ Definedness is kept as construction keeps it (`x/x` is `1  (x ≠ 0)`):
   `b ≠ 0` for a power with a negative exponent, `u ≠ 0` for `log(u)`,
   `cos(u) ≠ 0` for `tan(u)`, `1 + u² ≠ 0` for `arctan(u)`, `1 - u² ≠ 0`
   for `artanh(u)`, `cosh(u) ≠ 0` for `tanh(u)`, `x² + y² ≠ 0`, `y ∈ ℝ`,
-  and `x ∈ ℝ` for `arctan2(y, x)`, and guards of guarded parts (`arcsin`,
+  and `x ∈ ℝ` for `arctan(x=x, y=y)`, and guards of guarded parts (`arcsin`,
   `arccos`, `sinh`, `cosh`, `arsinh`, and `arcosh` are total); facts that
   prove them omit them (`x + arctan(y)` with real `y` gives `1`);
 - a requirement the result states itself is not repeated:
@@ -216,7 +216,7 @@ a coefficient recurrence (Cauchy products, `e′ = e·u′` for `exp`,
 `u·l′ = u′` for `log`, the coupled `sin`/`cos` pair, `u·p′ = w·p·u′` for
 constant powers, `exp(w·log b)` otherwise); nothing is built symbolically,
 and products fold pairwise, unlike the n-ary symbolic rule. The inverse
-functions and `arctan2` are integrated from their derivatives,
+functions and the two-coordinate `arctan` are integrated from their derivatives,
 `f_k = (g(u)·u′)_(k-1) / k` with `g` from powers and reciprocals of `u`'s
 jet, and only `f_0` from the function's enclosure, so a claimed derivative
 of `arcsin(x²)` is checked without evaluating `arcsin`; `g` is undefined
@@ -230,13 +230,13 @@ coefficients are real). So where `log`, a power with an exponent not an
 integer by its facts (or a varying one), an inverse function, or `phase`
 meets its cut value `w ∈ (-∞, 0]` at the point (exactly, or by a box; an
 undecided box asks for more precision), its jet is undefined beyond the
-value and the point is skipped; for `arctan2`, where `y = 0` and `x ≤ 0`.
+value and the point is skipped; for the two-coordinate `arctan`, where `y = 0` and `x ≤ 0`.
 The cut does not matter when the argument does not depend on the variable
 (read structurally), or along a real variable for an argument real by its
 facts: the same conditions under which `derivative` adds no guard, read
 from the input, not from the rules. Points on the real line are checked
 there, so a wrong value on a real cut (`sign(x)/x` for `log(x)` along a real
-`x`) and a cut guard on a real path (too strict) are refuted. `arctan2` is undefined for non-real
+`x`) and a cut guard on a real path (too strict) are refuted. the two-coordinate `arctan` is undefined for non-real
 arguments. `sinh`, `cosh`, and `tanh` come from `exp(u)` and `exp(-u)`, so
 they need no enclosure of their own and confirm the claims' `cosh(x)`
 (evaluated through its enclosure) independently. A point where the input's

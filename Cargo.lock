@@ -300,6 +300,7 @@ version = "0.0.0"
 dependencies = [
  "verin",
  "verin-format",
+ "verin-hints",
  "verin-session",
  "verin-storage",
  "verin-test-counters",
@@ -559,6 +560,7 @@ dependencies = [
  "verin-api",
  "verin-core-functions",
  "verin-execution",
+ "verin-hints",
  "verin-incomplete",
  "verin-kernel",
  "verin-printing",
@@ -595,6 +597,7 @@ version = "0.0.0"
 dependencies = [
  "pyo3",
  "verin",
+ "verin-hints",
  "verin-session",
  "verin-storage",
  "verin-units",

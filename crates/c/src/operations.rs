@@ -7,7 +7,7 @@ use std::collections::HashMap;
 use std::ffi::CStr;
 use std::sync::OnceLock;
 
-use verin::{Ctx, Error, Integer, ParameterType, Value};
+use verin::{Ctx, Error, ErrorKind, Integer, ParameterType, Value};
 
 use crate::raw::invalid;
 use crate::values::integer_of;
@@ -86,6 +86,20 @@ pub fn call(
     budget: verin::CallBudget,
 ) -> Result<Value, Error> {
     let (Some(info), Some(signature)) = (by_name(name), verin::operation_signature(name)) else {
+        if ctx.operation(name).is_none()
+            && let Some(preferred) = verin_hints::elementary_name(name)
+            && ctx
+                .operation(verin_hints::elementary_lookup_name(preferred))
+                .is_some()
+        {
+            return Err(Error::new(
+                ErrorKind::UnknownName {
+                    name: name.to_owned(),
+                    suggestions: vec![preferred.to_owned()],
+                },
+                format!("there is no operation named '{name}'; did you mean '{preferred}'?"),
+            ));
+        }
         let values: Vec<Value> = arguments.iter().map(|value| (*value).clone()).collect();
         return ctx.call_named(name, &values);
     };

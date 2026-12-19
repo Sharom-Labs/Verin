@@ -14,6 +14,7 @@ name = "verin_c"
 test = false
 
 [dependencies]
+verin-hints.workspace = true
 verin-session.workspace = true
 verin-format.workspace = true
 verin-storage.workspace = true

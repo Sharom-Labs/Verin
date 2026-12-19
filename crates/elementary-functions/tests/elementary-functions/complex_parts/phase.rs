@@ -26,15 +26,18 @@ fn positive_factors_drop() {
 }
 
 #[test]
-fn gaussian_rationals_through_arctan2() {
+fn gaussian_rationals_through_arctan_xy() {
     with_ctx(|ctx| {
         assert_eq!(phase(ctx, gaussian(ctx, 1, 1)), pi_times(ctx, 1, 4));
         assert_eq!(phase(ctx, gaussian(ctx, -1, 1)), pi_times(ctx, 3, 4));
         assert_eq!(phase(ctx, gaussian(ctx, -1, -1)), pi_times(ctx, -3, 4));
-        assert_eq!(line(ctx, phase(ctx, gaussian(ctx, 3, 4))), "arctan(4/3)");
+        assert_eq!(
+            line(ctx, phase(ctx, gaussian(ctx, 3, 4))),
+            "arctan(x=3, y=4)"
+        );
         assert_eq!(
             line(ctx, phase(ctx, gaussian(ctx, -3, -4))),
-            "arctan(4/3) - π"
+            "arctan(x=-3, y=-4)"
         );
         Ok(())
     })

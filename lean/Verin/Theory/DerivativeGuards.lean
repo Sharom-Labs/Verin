@@ -67,7 +67,7 @@ theorem constantAngles :
     HasDerivAt (fun t : ℝ => Complex.arg ⟨t,0⟩) 0 (-1) ∧
     HasDerivAt (fun t : ℝ => Complex.arg ⟨t,t⟩) 0 (-1) := by
   constructor
-  · simpa using derivativeArctan2FixedY (hasDerivAt_id' (-1:ℝ)) 0 (by norm_num)
-  · exact derivativeArctan2ZeroRate (a := fun t => t) (b := fun t => t) (by norm_num)
+  · simpa using derivativeArctanXYFixedY (hasDerivAt_id' (-1:ℝ)) 0 (by norm_num)
+  · exact derivativeArctanXYZeroRate (a := fun t => t) (b := fun t => t) (by norm_num)
       (Eventually.of_forall fun t => ⟨1,1,hasDerivAt_id' t,hasDerivAt_id' t,sub_self _⟩)
 end Verin.Theory

@@ -34,7 +34,7 @@ fn infer(ctx: &Ctx<'_>, named: Named, arguments: &[Expr]) -> Result<Facts, Error
         sources.push(facts);
     }
     let mut facts = match (named, sources.as_slice(), arguments) {
-        (Named::Arctan2, [y, _], _) => real_with(sign(y)),
+        (Named::ArctanXY, [_, y], _) => real_with(sign(y)),
         (_, [source], [argument]) => one_argument(ctx, named, source, *argument)?,
         _ => return Ok(Facts::default()),
     };

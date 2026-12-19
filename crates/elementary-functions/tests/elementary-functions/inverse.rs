@@ -1,4 +1,4 @@
-//! `arcsin`, `arccos`, `arctan`, `arctan2`, `arsinh`, `arcosh`, `artanh`:
+//! `arcsin`, `arccos`, `arctan`, `arctan_xy`, `arsinh`, `arcosh`, `artanh`:
 //! exact values, parity, poles, and the compositions that are sound
 //! everywhere.
 
@@ -98,20 +98,20 @@ fn arctan2_quadrants() {
         check(
             ctx,
             &[
-                ("arctan2(1, 1)", "π/4"),
-                ("arctan2(1, -1)", "3·π/4"),
-                ("arctan2(-1, -1)", "-3·π/4"),
-                ("arctan2(-1, 1)", "-π/4"),
-                ("arctan2(0, 1)", "0"),
-                ("arctan2(0, -1)", "π"),
-                ("arctan2(1, 0)", "π/2"),
-                ("arctan2(-2, 0)", "-π/2"),
-                ("arctan2(2, 3)", "arctan(2/3)"),
-                ("arctan2(2, -3)", "-arctan(2/3) + π"),
-                ("arctan2(x, x)", "arctan2(x, x)"),
+                ("arctan(x=1, y=1)", "π/4"),
+                ("arctan(x=-1, y=1)", "3·π/4"),
+                ("arctan(x=-1, y=-1)", "-3·π/4"),
+                ("arctan(x=1, y=-1)", "-π/4"),
+                ("arctan(x=1, y=0)", "0"),
+                ("arctan(x=-1, y=0)", "π"),
+                ("arctan(x=0, y=1)", "π/2"),
+                ("arctan(x=0, y=-2)", "-π/2"),
+                ("arctan(x=3, y=2)", "arctan(x=3, y=2)"),
+                ("arctan(x=-3, y=2)", "arctan(x=-3, y=2)"),
+                ("arctan(x=x, y=x)", "arctan(x=x, y=x)"),
             ],
         );
-        assert!(undefined(ctx, "arctan2(0, 0)"));
+        assert!(undefined(ctx, "arctan(x=0, y=0)"));
         Ok(())
     })
 }
@@ -122,12 +122,12 @@ fn arctan2_right_half_plane_needs_real_arguments() {
         let p = member(ctx, "p", "PositiveReals");
         let r = member(ctx, "r", "Reals");
         let z = symbol(ctx, "z");
-        let named = ctx.registry().function("arctan2").unwrap();
-        let reduced = ctx.construct(named, &[r, p])?;
+        let named = ctx.registry().function("arctan_xy").unwrap();
+        let reduced = ctx.construct(named, &[p, r])?;
         assert_eq!(line(ctx, reduced), "arctan(r/p)");
-        // y not known real: arctan(z/p) would be defined where arctan2 is not.
-        let kept = ctx.construct(named, &[z, p])?;
-        assert_eq!(line(ctx, kept), "arctan2(z, p)");
+        // y not known real: arctan(z/p) would be defined where arctan_xy is not.
+        let kept = ctx.construct(named, &[p, z])?;
+        assert_eq!(line(ctx, kept), "arctan(x=p, y=z)");
         Ok(())
     })
 }

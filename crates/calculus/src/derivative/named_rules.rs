@@ -5,7 +5,7 @@
 //! | `arcsin(u)` | `(1 - u²)^(-1/2) · u′` |
 //! | `arccos(u)` | `-(1 - u²)^(-1/2) · u′` |
 //! | `arctan(u)` | `(1 + u²)^-1 · u′` |
-//! | `arctan2(y, x)` | `(x · y′ - y · x′) · (x² + y²)^-1` |
+//! | `arctan(x=x, y=y)` | `(x · y′ - y · x′) · (x² + y²)^-1` |
 //! | `sinh(u)` | `cosh(u) · u′` |
 //! | `cosh(u)` | `sinh(u) · u′` |
 //! | `tanh(u)` | `(1 - tanh(u)²) · u′` |
@@ -15,7 +15,7 @@
 //!
 //! `arcosh` keeps two roots: `(u² - 1)^(-1/2)` differs in sign where
 //! `Re u < 0` (at `u = -2` the principal value of `arcosh` has derivative
-//! `-1/√3`). Each inverse function and `arctan2` holds off its cut only, a
+//! `-1/√3`). Each inverse function and `arctan_xy` holds off its cut only, a
 //! guard (see [`super::cuts`]).
 
 use verin_kernel::{Error, Expr, Integer, Rational};
@@ -47,7 +47,7 @@ impl Differentiator<'_, '_> {
         let minus_one = ctx.integer(Integer::from_i64(-1))?;
         // The factors of `f′(u)`.
         let outer = match function {
-            Named::Arctan2 => return self.arctan2(e, u, arguments[1]),
+            Named::ArctanXY => return self.arctan_xy(e, arguments[1], u),
             Named::Arcsin => vec![self.reciprocal_root(one_plus_square(ctx, u, -1)?)?],
             Named::Arccos => vec![
                 minus_one,
@@ -94,16 +94,16 @@ impl Differentiator<'_, '_> {
             Named::Sinh => "Verin.Rules.derivativeSinh",
             Named::Cosh => "Verin.Rules.derivativeCosh",
             Named::Tanh => "Verin.Rules.derivativeTanh",
-            Named::Arctan2 => unreachable!(),
+            Named::ArctanXY => unreachable!(),
         });
         let mut factors = outer;
         factors.push(inner);
         self.multiply(&factors)
     }
 
-    /// `arctan2(y, x)′ = (x·y′ - y·x′)·(x² + y²)^-1`; either argument may
+    /// `arctan(x=x, y=y)′ = (x·y′ - y·x′)·(x² + y²)^-1`; either argument may
     /// be constant.
-    fn arctan2(&mut self, e: Expr, y: Expr, x: Expr) -> Result<Expr, Error> {
+    fn arctan_xy(&mut self, e: Expr, y: Expr, x: Expr) -> Result<Expr, Error> {
         let ctx = self.ctx;
         let (dy, dx) = (self.argument(y)?, self.argument(x)?);
         let mut terms = Vec::with_capacity(2);
@@ -122,11 +122,11 @@ impl Differentiator<'_, '_> {
         let squares = ctx.add(ctx.power(x, two)?, ctx.power(y, two)?)?;
         let numerator = self.add(&terms)?;
         // A zero rate keeps the angle constant along the path, so the path
-        // stays on one ray and never meets the jump (`arctan2(x, x)`).
+        // stays on one ray and never meets the jump (`arctan(x=x, y=x)`).
         if numerator != self.zero {
             self.arctan2_cut(y, x)?;
         } else {
-            self.cite("Verin.Rules.derivativeArctan2ZeroRate");
+            self.cite("Verin.Rules.derivativeArctanXYZeroRate");
         }
         self.multiply(&[numerator, self.reciprocal(squares)?])
     }

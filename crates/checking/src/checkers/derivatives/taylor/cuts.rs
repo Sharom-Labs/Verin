@@ -118,7 +118,7 @@ impl Taylor {
         beyond(on_cut(w), w)
     }
 
-    /// `arctan2(y, x)` (real values) on its cut `y = 0, x ≤ 0`.
+    /// `arctan(x=x, y=y)` (real values) on its cut `y = 0, x ≤ 0`.
     pub(super) fn on_point_angle_cut(
         &self,
         value: &Evaluation,

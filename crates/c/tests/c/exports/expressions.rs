@@ -180,3 +180,43 @@ fn bad_text_and_null_outputs_are_usage_errors() {
         assert_eq!(verin_add(session.ctx, 0, 0, &mut result), USAGE_ERROR);
     }
 }
+
+#[test]
+fn elementary_lookup_suggests_native_spelling_and_typed_angle_takes_x_first() {
+    let session = Session::new();
+    let x = session.integer(-1);
+    let y = session.integer(1);
+    let mut result = 0;
+    unsafe {
+        assert_eq!(
+            verin_arctan_xy(session.ctx, x, y, std::ptr::null(), &mut result),
+            OK
+        );
+        assert_eq!(result, session.parse("3*pi/4"));
+        for (name, expected) in [
+            ("asin", "arcsin"),
+            ("arcsinh", "arsinh"),
+            ("atan2", "arctan(x=…, y=…)"),
+            ("arctan2", "arctan(x=…, y=…)"),
+        ] {
+            let arguments = [x, y];
+            assert_eq!(
+                verin_construct(
+                    session.ctx,
+                    name.as_ptr().cast(),
+                    name.len(),
+                    arguments.as_ptr(),
+                    2,
+                    &mut result
+                ),
+                USAGE_ERROR
+            );
+            let error = session.error();
+            assert_eq!(verin_error_suggestion_count(error), 1);
+            assert_eq!(
+                crate::support::borrowed(verin_error_suggestion(error, 0, std::ptr::null_mut())),
+                expected
+            );
+        }
+    }
+}

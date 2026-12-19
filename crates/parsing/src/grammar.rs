@@ -267,6 +267,80 @@ impl<'w> Parser<'_, 'w, '_> {
         Ok(value)
     }
 
+    /// After `arctan(`, distinguish a unary call from the keyword-only
+    /// point angle. Do not interpret the coordinate labels as equalities.
+    fn arctan_arguments(&mut self, start: usize) -> Result<Expr, Error> {
+        let keyword = |parser: &Self| {
+            matches!(parser.peek().kind, Kind::Name { .. })
+                && parser
+                    .tokens
+                    .get(parser.position + 1)
+                    .is_some_and(|t| t.kind == Kind::Equal)
+        };
+        let wrong = |parser: &Self| {
+            parser.source.error(
+                start,
+                parser.peek().end,
+                "use arctan(z) or arctan(x=…, y=…) with both coordinate keywords",
+            )
+        };
+        if !keyword(self) {
+            let arguments = self.list(Kind::Close)?;
+            if arguments.len() != 1 {
+                return Err(wrong(self));
+            }
+            return resolve::call(
+                self.ctx,
+                self.source,
+                "arctan",
+                &Decorations::default(),
+                &arguments,
+                (start, self.tokens[self.position - 1].end),
+            );
+        }
+        let mut x = None;
+        let mut y = None;
+        for index in 0..2 {
+            if !keyword(self) {
+                return Err(wrong(self));
+            }
+            let Kind::Name { name, decorations } = self.take().kind else {
+                unreachable!()
+            };
+            let slot = match name.as_str() {
+                "x" if decorations.is_empty() && x.is_none() => &mut x,
+                "y" if decorations.is_empty() && y.is_none() => &mut y,
+                _ => return Err(wrong(self)),
+            };
+            self.advance();
+            *slot = Some(self.item()?);
+            if index == 0 {
+                if self.peek().kind != Kind::Comma {
+                    return Err(wrong(self));
+                }
+                self.advance();
+            }
+        }
+        if self.peek().kind == Kind::Comma {
+            self.advance();
+        }
+        if self.peek().kind != Kind::Close {
+            return Err(wrong(self));
+        }
+        let close = self.take();
+        let (Some(x), Some(y)) = (x, y) else {
+            return Err(wrong(self));
+        };
+        resolve::call(
+            self.ctx,
+            self.source,
+            "arctan_xy",
+            &Decorations::default(),
+            &[x, y],
+            (start, close.end),
+        )
+    }
+
     /// The one-line printer emits an explicit precision so reading a
     /// finished number never picks up another workspace's defaults.
     fn numeric(&mut self, name: &str) -> Result<Expr, Error> {
@@ -1042,6 +1116,22 @@ impl<'w> Parser<'_, 'w, '_> {
                             .is_some()
                     {
                         return self.numeric(name);
+                    }
+                    if decorations.is_empty() && self.ctx.registry().function("arctan_xy").is_some()
+                    {
+                        if name == "arctan" {
+                            self.nesting += 1;
+                            let result = self.arctan_arguments(token.start);
+                            self.nesting -= 1;
+                            return result;
+                        }
+                        if name == "arctan_xy" {
+                            return Err(self.source.error(
+                                token.start,
+                                token.end,
+                                "use arctan(x=…, y=…)",
+                            ));
+                        }
                     }
                     if self.is_big_o(name, decorations) {
                         return self.big_o(name_position);

@@ -49,7 +49,6 @@ pub(super) fn head(name: &str) -> Option<&'static str> {
         "arcsin" => r"\arcsin",
         "arccos" => r"\arccos",
         "arctan" => r"\arctan",
-        "arctan2" => r"\operatorname{arctan2}",
         "arsinh" => r"\operatorname{arsinh}",
         "arcosh" => r"\operatorname{arcosh}",
         "artanh" => r"\operatorname{artanh}",

@@ -273,3 +273,11 @@ __all__ = [
     *_sets.__all__,
     *_errors.__all__,
 ]
+
+
+def __getattr__(name: str):
+    message = f"module {__name__!r} has no attribute {name!r}"
+    preferred = _verin._elementary_name_hint(name)
+    if preferred is not None:
+        message += f"; did you mean {preferred!r}?"
+    raise AttributeError(message, name=name)

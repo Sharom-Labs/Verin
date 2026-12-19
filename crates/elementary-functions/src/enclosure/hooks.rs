@@ -75,16 +75,16 @@ pub(crate) fn arctan(ctx: &Ctx<'_>, arguments: &[Value]) -> Result<Value, Error>
     unary(ctx, arguments, inverse_hyperbolic_tangent::arctan)
 }
 
-/// `arctan2(y, x)`: the precision and two boxes.
-pub(crate) fn arctan2(ctx: &Ctx<'_>, arguments: &[Value]) -> Result<Value, Error> {
+/// `arctan(x=x, y=y)`: the precision and two boxes.
+pub(crate) fn arctan_xy(ctx: &Ctx<'_>, arguments: &[Value]) -> Result<Value, Error> {
     let bits = precision(arguments.first())?;
-    let [_, y, x] = arguments else {
+    let [_, x, y] = arguments else {
         return Err(invalid("expected the precision and two arguments"));
     };
     let (y, x) = (decode(y)?, decode(x)?);
     ordinary(&y)?;
     ordinary(&x)?;
-    let value = point_angle::arctan2(&y, &x, bits, ctx.run())?;
+    let value = point_angle::arctan_xy(&x, &y, bits, ctx.run())?;
     Ok(encode(&value))
 }
 

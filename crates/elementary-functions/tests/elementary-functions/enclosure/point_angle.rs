@@ -1,4 +1,4 @@
-//! `arctan2(y, x) = arg(x + iy)`: every quadrant, the axes, the cut, and
+//! `arctan(x=x, y=y) = arg(x + iy)`: every quadrant, the axes, the cut, and
 //! the refusals.
 
 use verin_arithmetic::{Ball, Dyadic};
@@ -6,7 +6,7 @@ use verin_arithmetic::{Ball, Dyadic};
 use super::boxes::*;
 use crate::*;
 
-/// (y, x, arctan2(y, x)), from mpmath 1.3 at 70 digits.
+/// (y, x, arctan(x=x, y=y)), from mpmath 1.3 at 70 digits.
 const ANGLES: &[(&str, &str, &str)] = &[
     (
         "1",
@@ -52,7 +52,7 @@ const ANGLES: &[(&str, &str, &str)] = &[
 ];
 
 fn angle(ctx: &Ctx<'_>, y: Region, x: Region) -> Result<Region, Error> {
-    named(ctx, "arctan2", &[y, x], 64)
+    named(ctx, "arctan_xy", &[x, y], 64)
 }
 
 #[test]
@@ -60,7 +60,10 @@ fn arctan2_contains_references() {
     with_ctx(|ctx| {
         for (y, x, value) in ANGLES {
             let result = angle(ctx, point(ctx, y, "0"), point(ctx, x, "0"))?;
-            assert!(holds(&result.real, value), "arctan2({y}, {x}): {result:?}");
+            assert!(
+                holds(&result.real, value),
+                "arctan(x={x}, y={y}): {result:?}"
+            );
             assert!(result.narrower_than(56) && result.imaginary.is_exact());
             if *value == "0" {
                 assert!(result.real.is_exact() && result.real.midpoint().is_zero());
@@ -100,6 +103,39 @@ fn arctan2_refuses_where_undecided_or_undefined() {
             Region::real(Ball::new(Dyadic::power_of_two(-21), &Dyadic::power_of_two(-21)).unwrap());
         let value = angle(ctx, upper, minus_one)?;
         assert!(holds(&value.real, ANGLES[5].2) && value.narrower_than(18));
+        Ok(())
+    })
+}
+
+#[test]
+fn point_angle_enclosures_agree_in_each_quadrant() {
+    with_ctx(|ctx| {
+        // Deterministic dyadic samples on both sides of the quadrant boundaries.
+        let mut state = 901_u32;
+        let mut sample = || {
+            state = state.wrapping_mul(1_664_525).wrapping_add(1_013_904_223);
+            f64::from((state >> 24) + 1) / 64.0
+        };
+        for (sx, sy) in [(1., 1.), (-1., 1.), (-1., -1.), (1., -1.)] {
+            for _ in 0..4 {
+                let (x, y) = (sx * sample(), sy * sample());
+                let actual = angle(
+                    ctx,
+                    point(ctx, &y.to_string(), "0"),
+                    point(ctx, &x.to_string(), "0"),
+                )?;
+                // Float reference is not exact: allow 2^-43 around it, much
+                // smaller than the distance between the different branches.
+                let reference = Region {
+                    real: interval(ctx, &format!("{:.17}", y.atan2(x)), -43),
+                    imaginary: Ball::from_dyadic(Dyadic::ZERO),
+                };
+                assert!(
+                    actual.overlaps(&reference) && actual.narrower_than(56),
+                    "({x}, {y}): {actual:?}"
+                );
+            }
+        }
         Ok(())
     })
 }

@@ -1,16 +1,16 @@
 //! `arcsin`, `arccos`, `arctan`, `arsinh`, `arcosh`, and `artanh`: exact
 //! values at the special points, parity, and the poles of `arctan` and
-//! `artanh`; `arctan2` in [`arctan2`]. Principal branches (Kahan's
+//! `artanh`; `arctan_xy` in [`arctan_xy`]. Principal branches (Kahan's
 //! formulas): see lean/Verin/Rules/InverseTrigonometric.lean and
 //! Hyperbolic.lean.
 
-mod arctan2;
+mod arctan_xy;
 mod table;
 
 use verin_arithmetic::Integer;
 use verin_kernel::{BuiltinFunction, Construction, Ctx, Error, Expr, FactBits, RuleOutcome};
 
-pub(crate) use arctan2::construct as construct_arctan2;
+pub(crate) use arctan_xy::construct as construct_arctan_xy;
 
 use crate::constants::{is_imaginary_unit, pi};
 use crate::facts::{eligible, number};

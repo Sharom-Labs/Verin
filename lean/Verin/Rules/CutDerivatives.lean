@@ -129,13 +129,13 @@ theorem derivativePhaseSlitPlane {x : ℝ} {u : ℝ → ℂ} {du : ℂ}
     HasDerivAt (fun t => (phaseValue (u t)).getD 0) (imaginaryPartValue (du*(u x)⁻¹)) x :=
   derivativePhase h (slitPlane_ne_zero guard) ((Complex.continuousAt_arg guard).comp h.continuousAt)
 
-theorem derivativeArctan2OffCut {x : ℝ} {a b : ℝ → ℝ} {da db : ℝ}
+theorem derivativeArctanXYOffCut {x : ℝ} {a b : ℝ → ℝ} {da db : ℝ}
     (ha : HasDerivAt a da x) (hb : HasDerivAt b db x) (guard : 0 < a x ∨ b x ≠ 0) :
     HasDerivAt (fun t => Complex.arg ⟨a t,b t⟩) ((a x*db-b x*da)*(a x^2+b x^2)⁻¹) x := by
   have c : ContinuousAt (fun t => (⟨a t,b t⟩ : ℂ)) x := by
     convert (ha.ofReal_comp.add (hb.ofReal_comp.mul_const I)).continuousAt using 1
     funext t; apply Complex.ext <;> simp
-  apply derivativeArctan2 ha hb _ ((Complex.continuousAt_arg guard).comp c)
+  apply derivativeArctanXY ha hb _ ((Complex.continuousAt_arg guard).comp c)
   rcases guard with h|h
   · nlinarith [sq_nonneg (b x)]
   · nlinarith [sq_pos_of_ne_zero h,sq_nonneg (a x)]

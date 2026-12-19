@@ -2,7 +2,7 @@
 use verin_kernel::{RegistrationError, RegistryBuilder};
 
 /// The elementary operations for a registry built from a subset of crates.
-pub const OPERATIONS: &[&str] = &["log", "sin", "cos", "tan", "sqrt", "pi", "e", "i", "magnitude", "conjugate", "real_part", "imaginary_part", "sign", "phase"];
+pub const OPERATIONS: &[&str] = &["log", "sin", "cos", "tan", "sqrt", "arcsin", "arccos", "arctan", "arctan_xy", "sinh", "cosh", "tanh", "arsinh", "arcosh", "artanh", "sec", "csc", "cot", "sech", "csch", "coth", "pi", "e", "i", "magnitude", "conjugate", "real_part", "imaginary_part", "sign", "phase"];
 
 pub(crate) fn register(builder: &mut RegistryBuilder) -> Result<(), RegistrationError> {
     builder.operation("log", |ctx, args| super::construct_notation(ctx, "log", 1, args))?;
@@ -10,6 +10,22 @@ pub(crate) fn register(builder: &mut RegistryBuilder) -> Result<(), Registration
     builder.operation("cos", |ctx, args| super::construct_notation(ctx, "cos", 1, args))?;
     builder.operation("tan", |ctx, args| super::construct_notation(ctx, "tan", 1, args))?;
     builder.operation("sqrt", |ctx, args| super::construct_notation(ctx, "sqrt", 1, args))?;
+    builder.operation("arcsin", |ctx, args| super::construct_notation(ctx, "arcsin", 1, args))?;
+    builder.operation("arccos", |ctx, args| super::construct_notation(ctx, "arccos", 1, args))?;
+    builder.operation("arctan", |ctx, args| super::construct_notation(ctx, "arctan", 1, args))?;
+    builder.operation("arctan_xy", |ctx, args| super::construct_notation(ctx, "arctan_xy", 2, args))?;
+    builder.operation("sinh", |ctx, args| super::construct_notation(ctx, "sinh", 1, args))?;
+    builder.operation("cosh", |ctx, args| super::construct_notation(ctx, "cosh", 1, args))?;
+    builder.operation("tanh", |ctx, args| super::construct_notation(ctx, "tanh", 1, args))?;
+    builder.operation("arsinh", |ctx, args| super::construct_notation(ctx, "arsinh", 1, args))?;
+    builder.operation("arcosh", |ctx, args| super::construct_notation(ctx, "arcosh", 1, args))?;
+    builder.operation("artanh", |ctx, args| super::construct_notation(ctx, "artanh", 1, args))?;
+    builder.operation("sec", |ctx, args| super::construct_notation(ctx, "sec", 1, args))?;
+    builder.operation("csc", |ctx, args| super::construct_notation(ctx, "csc", 1, args))?;
+    builder.operation("cot", |ctx, args| super::construct_notation(ctx, "cot", 1, args))?;
+    builder.operation("sech", |ctx, args| super::construct_notation(ctx, "sech", 1, args))?;
+    builder.operation("csch", |ctx, args| super::construct_notation(ctx, "csch", 1, args))?;
+    builder.operation("coth", |ctx, args| super::construct_notation(ctx, "coth", 1, args))?;
     builder.operation("pi", |ctx, args| super::construct_notation(ctx, "pi", 0, args))?;
     builder.operation("e", |ctx, args| super::construct_notation(ctx, "E", 0, args))?;
     builder.operation("i", |ctx, args| super::construct_notation(ctx, "I", 0, args))?;

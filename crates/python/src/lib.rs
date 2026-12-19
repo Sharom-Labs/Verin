@@ -32,9 +32,15 @@ mod workspaces;
 
 use pyo3::prelude::*;
 
+#[pyfunction]
+fn _elementary_name_hint(name: &str) -> Option<&'static str> {
+    verin_hints::elementary_name(name)
+}
+
 #[pymodule]
 fn _verin(module: &Bound<'_, PyModule>) -> PyResult<()> {
     panics::install();
+    module.add_function(wrap_pyfunction!(_elementary_name_hint, module)?)?;
     module.add_class::<expression::Expression>()?;
     module.add_class::<classes::_LazyExpression>()?;
     module.add_class::<classes::_LazyMatrix>()?;

@@ -63,9 +63,9 @@ cases! {
     arsinh: "arsinh(x)", "x" => ["ArsinhOffCut"];
     arcosh: "arcosh(x)", "x" => ["ArcoshOffCut"];
     phase: "phase(t + x)", "t" => ["Sum", "PhaseSlitPlane"];
-    arctan2: "arctan2(t, r)", "t" => ["Arctan2OffCut"];
-    fixed_y: "arctan2(r, t)", "t" => ["Arctan2FixedY"];
-    zero_rate: "arctan2(t, t)", "t" => ["Arctan2ZeroRate"];
+    arctan_xy: "arctan(x=r, y=t)", "t" => ["ArctanXYOffCut"];
+    fixed_y: "arctan(x=t, y=r)", "t" => ["ArctanXYFixedY"];
+    zero_rate: "arctan(x=t, y=t)", "t" => ["ArctanXYZeroRate"];
     real_log: "log(t)", "t" => ["LogRealPath"];
     real_sqrt: "sqrt(t)", "t" => ["ConstantExponentRealPath"];
     real_varying: "t**t", "t" => ["PowerRealPath"];

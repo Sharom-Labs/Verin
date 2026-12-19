@@ -441,6 +441,17 @@ impl<'w> Printer<'_, 'w> {
                     return self.piecewise(arguments);
                 }
                 let descriptor = name::descriptor(self.ctx, function)?;
+                if let [x, y] = arguments
+                    && descriptor.name == "arctan_xy"
+                    && descriptor.decorations.is_empty()
+                {
+                    self.out.push_str("arctan(x=");
+                    self.expression(*x, level::OR)?;
+                    self.out.push_str(", y=");
+                    self.expression(*y, level::OR)?;
+                    self.out.push(')');
+                    return Ok(());
+                }
                 if let Some(value) = numeric_value::read(self.ctx, &descriptor.name, arguments)? {
                     return self.numeric(value);
                 }

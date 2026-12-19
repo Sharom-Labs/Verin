@@ -73,13 +73,13 @@ theorem artanhTanhUnrestricted :
   simp at this
   exact Real.pi_ne_zero this.symm
 
-/-- `arctan2 y x = arctan (y / x)` needs `x > 0`: at `(0, -1)` the left side
+/-- `arctanXY x y = arctan (y / x)` needs `x > 0`: at `(-1, 0)` the left side
     is `π`, the right `0`. -/
-theorem arctan2AsArctan :
-    ¬ ∀ y x : ℝ, x ≠ 0 → arctan2Value y x = arctanValue ((y / x : ℝ) : ℂ) := by
+theorem arctanXYAsArctan :
+    ¬ ∀ x y : ℝ, x ≠ 0 → arctanXYValue x y = arctanValue ((y / x : ℝ) : ℂ) := by
   intro h
-  have bad := h 0 (-1) (by norm_num)
-  simp [arctan2Value, Arctan2Defined, arctanZero, Complex.arg_neg_one, Real.pi_ne_zero] at bad
+  have bad := h (-1) 0 (by norm_num)
+  simp [arctanXYValue, ArctanXYDefined, arctanZero, Complex.arg_neg_one, Real.pi_ne_zero] at bad
 
 /-- `arcosh z = log(z + √(z² - 1))` fails at `z = -2`: Verin's (Kahan's)
     form gives `log(-2 - √3)`, the square form `log(-2 + √3)`. -/

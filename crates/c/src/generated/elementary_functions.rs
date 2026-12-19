@@ -53,6 +53,119 @@ pub(crate) const OPERATIONS: &[OperationInfo] = &[
         result: c"expression",
     },
     OperationInfo {
+        name: c"arcsin",
+        parameters: &[
+            ParameterInfo { name: c"expression", kind: c"expression", default: None },
+        ],
+        result: c"expression",
+    },
+    OperationInfo {
+        name: c"arccos",
+        parameters: &[
+            ParameterInfo { name: c"expression", kind: c"expression", default: None },
+        ],
+        result: c"expression",
+    },
+    OperationInfo {
+        name: c"arctan",
+        parameters: &[
+            ParameterInfo { name: c"expression", kind: c"expression", default: None },
+        ],
+        result: c"expression",
+    },
+    OperationInfo {
+        name: c"arctan_xy",
+        parameters: &[
+            ParameterInfo { name: c"x", kind: c"expression", default: None },
+            ParameterInfo { name: c"y", kind: c"expression", default: None },
+        ],
+        result: c"expression",
+    },
+    OperationInfo {
+        name: c"sinh",
+        parameters: &[
+            ParameterInfo { name: c"expression", kind: c"expression", default: None },
+        ],
+        result: c"expression",
+    },
+    OperationInfo {
+        name: c"cosh",
+        parameters: &[
+            ParameterInfo { name: c"expression", kind: c"expression", default: None },
+        ],
+        result: c"expression",
+    },
+    OperationInfo {
+        name: c"tanh",
+        parameters: &[
+            ParameterInfo { name: c"expression", kind: c"expression", default: None },
+        ],
+        result: c"expression",
+    },
+    OperationInfo {
+        name: c"arsinh",
+        parameters: &[
+            ParameterInfo { name: c"expression", kind: c"expression", default: None },
+        ],
+        result: c"expression",
+    },
+    OperationInfo {
+        name: c"arcosh",
+        parameters: &[
+            ParameterInfo { name: c"expression", kind: c"expression", default: None },
+        ],
+        result: c"expression",
+    },
+    OperationInfo {
+        name: c"artanh",
+        parameters: &[
+            ParameterInfo { name: c"expression", kind: c"expression", default: None },
+        ],
+        result: c"expression",
+    },
+    OperationInfo {
+        name: c"sec",
+        parameters: &[
+            ParameterInfo { name: c"expression", kind: c"expression", default: None },
+        ],
+        result: c"expression",
+    },
+    OperationInfo {
+        name: c"csc",
+        parameters: &[
+            ParameterInfo { name: c"expression", kind: c"expression", default: None },
+        ],
+        result: c"expression",
+    },
+    OperationInfo {
+        name: c"cot",
+        parameters: &[
+            ParameterInfo { name: c"expression", kind: c"expression", default: None },
+        ],
+        result: c"expression",
+    },
+    OperationInfo {
+        name: c"sech",
+        parameters: &[
+            ParameterInfo { name: c"expression", kind: c"expression", default: None },
+        ],
+        result: c"expression",
+    },
+    OperationInfo {
+        name: c"csch",
+        parameters: &[
+            ParameterInfo { name: c"expression", kind: c"expression", default: None },
+        ],
+        result: c"expression",
+    },
+    OperationInfo {
+        name: c"coth",
+        parameters: &[
+            ParameterInfo { name: c"expression", kind: c"expression", default: None },
+        ],
+        result: c"expression",
+    },
+    OperationInfo {
         name: c"pi",
         parameters: &[
         ],
@@ -425,6 +538,1016 @@ pub unsafe extern "C" fn verin_sqrt(
             let expression = Expr::from_bits(expression);
             let options = sqrt_options(ctx, options)?;
             ctx.sqrt(expression, options)
+        })
+    }
+}
+
+/// Options for `arcsin`. Start from `verin_arcsin_options_init`.
+#[repr(C)]
+pub struct verin_arcsin_options {
+    /// The struct's size, set by the init function.
+    pub size: usize,
+    pub budget: *const crate::CallBudget,
+}
+
+/// Fills `options` with the declared defaults.
+///
+/// # Safety
+///
+/// `options` is null or valid for one write of `verin_arcsin_options`.
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn verin_arcsin_options_init(options: *mut verin_arcsin_options) {
+    let defaults = verin_arcsin_options {
+        size: size_of::<verin_arcsin_options>(),
+        budget: std::ptr::null(),
+    };
+    // SAFETY: `options` is null or writable, as the header's contract requires.
+    unsafe { raw::clear(options, defaults) }
+}
+
+/// `verin_arcsin_options` (null for the defaults) as the typed API's options.
+///
+/// # Safety
+///
+/// `options` is null or an initialized `verin_arcsin_options` of at least its `size` bytes.
+unsafe fn arcsin_options(ctx: &Ctx<'_>, options: *const verin_arcsin_options) -> Result<ArcsinOptions, Error> {
+    let mut chosen = ArcsinOptions::default();
+    let _ = ctx;
+    // SAFETY: fields are read only within the struct's `size`, as the header's contract requires.
+    unsafe {
+        let size = raw::options_size(options);
+        if let Some(budget) = raw::field::<_, *const crate::CallBudget>(options, size, offset_of!(verin_arcsin_options, budget)) {
+            chosen.budget = crate::CallBudget::read(budget)?;
+        }
+    }
+    Ok(chosen)
+}
+
+/// Returns the principal inverse sine.
+///
+/// # Safety
+///
+/// The header's contract: `ctx` is null or a live context used by this thread only; pointer arguments are null or valid for their documented use.
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn verin_arcsin(
+    ctx: *const Context,
+    expression: u64,
+    options: *const verin_arcsin_options,
+    result: *mut u64,
+) -> Status {
+    // SAFETY: every pointer is null or valid for its documented use, as the header's contract requires of the caller.
+    unsafe {
+        calls::expression(ctx, result, |ctx| {
+            let expression = Expr::from_bits(expression);
+            let options = arcsin_options(ctx, options)?;
+            ctx.arcsin(expression, options)
+        })
+    }
+}
+
+/// Options for `arccos`. Start from `verin_arccos_options_init`.
+#[repr(C)]
+pub struct verin_arccos_options {
+    /// The struct's size, set by the init function.
+    pub size: usize,
+    pub budget: *const crate::CallBudget,
+}
+
+/// Fills `options` with the declared defaults.
+///
+/// # Safety
+///
+/// `options` is null or valid for one write of `verin_arccos_options`.
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn verin_arccos_options_init(options: *mut verin_arccos_options) {
+    let defaults = verin_arccos_options {
+        size: size_of::<verin_arccos_options>(),
+        budget: std::ptr::null(),
+    };
+    // SAFETY: `options` is null or writable, as the header's contract requires.
+    unsafe { raw::clear(options, defaults) }
+}
+
+/// `verin_arccos_options` (null for the defaults) as the typed API's options.
+///
+/// # Safety
+///
+/// `options` is null or an initialized `verin_arccos_options` of at least its `size` bytes.
+unsafe fn arccos_options(ctx: &Ctx<'_>, options: *const verin_arccos_options) -> Result<ArccosOptions, Error> {
+    let mut chosen = ArccosOptions::default();
+    let _ = ctx;
+    // SAFETY: fields are read only within the struct's `size`, as the header's contract requires.
+    unsafe {
+        let size = raw::options_size(options);
+        if let Some(budget) = raw::field::<_, *const crate::CallBudget>(options, size, offset_of!(verin_arccos_options, budget)) {
+            chosen.budget = crate::CallBudget::read(budget)?;
+        }
+    }
+    Ok(chosen)
+}
+
+/// Returns the principal inverse cosine.
+///
+/// # Safety
+///
+/// The header's contract: `ctx` is null or a live context used by this thread only; pointer arguments are null or valid for their documented use.
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn verin_arccos(
+    ctx: *const Context,
+    expression: u64,
+    options: *const verin_arccos_options,
+    result: *mut u64,
+) -> Status {
+    // SAFETY: every pointer is null or valid for its documented use, as the header's contract requires of the caller.
+    unsafe {
+        calls::expression(ctx, result, |ctx| {
+            let expression = Expr::from_bits(expression);
+            let options = arccos_options(ctx, options)?;
+            ctx.arccos(expression, options)
+        })
+    }
+}
+
+/// Options for `arctan`. Start from `verin_arctan_options_init`.
+#[repr(C)]
+pub struct verin_arctan_options {
+    /// The struct's size, set by the init function.
+    pub size: usize,
+    pub budget: *const crate::CallBudget,
+}
+
+/// Fills `options` with the declared defaults.
+///
+/// # Safety
+///
+/// `options` is null or valid for one write of `verin_arctan_options`.
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn verin_arctan_options_init(options: *mut verin_arctan_options) {
+    let defaults = verin_arctan_options {
+        size: size_of::<verin_arctan_options>(),
+        budget: std::ptr::null(),
+    };
+    // SAFETY: `options` is null or writable, as the header's contract requires.
+    unsafe { raw::clear(options, defaults) }
+}
+
+/// `verin_arctan_options` (null for the defaults) as the typed API's options.
+///
+/// # Safety
+///
+/// `options` is null or an initialized `verin_arctan_options` of at least its `size` bytes.
+unsafe fn arctan_options(ctx: &Ctx<'_>, options: *const verin_arctan_options) -> Result<ArctanOptions, Error> {
+    let mut chosen = ArctanOptions::default();
+    let _ = ctx;
+    // SAFETY: fields are read only within the struct's `size`, as the header's contract requires.
+    unsafe {
+        let size = raw::options_size(options);
+        if let Some(budget) = raw::field::<_, *const crate::CallBudget>(options, size, offset_of!(verin_arctan_options, budget)) {
+            chosen.budget = crate::CallBudget::read(budget)?;
+        }
+    }
+    Ok(chosen)
+}
+
+/// Returns the principal inverse tangent, where defined.
+///
+/// # Safety
+///
+/// The header's contract: `ctx` is null or a live context used by this thread only; pointer arguments are null or valid for their documented use.
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn verin_arctan(
+    ctx: *const Context,
+    expression: u64,
+    options: *const verin_arctan_options,
+    result: *mut u64,
+) -> Status {
+    // SAFETY: every pointer is null or valid for its documented use, as the header's contract requires of the caller.
+    unsafe {
+        calls::expression(ctx, result, |ctx| {
+            let expression = Expr::from_bits(expression);
+            let options = arctan_options(ctx, options)?;
+            ctx.arctan(expression, options)
+        })
+    }
+}
+
+/// Options for `arctan_xy`. Start from `verin_arctan_xy_options_init`.
+#[repr(C)]
+pub struct verin_arctan_xy_options {
+    /// The struct's size, set by the init function.
+    pub size: usize,
+    pub budget: *const crate::CallBudget,
+}
+
+/// Fills `options` with the declared defaults.
+///
+/// # Safety
+///
+/// `options` is null or valid for one write of `verin_arctan_xy_options`.
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn verin_arctan_xy_options_init(options: *mut verin_arctan_xy_options) {
+    let defaults = verin_arctan_xy_options {
+        size: size_of::<verin_arctan_xy_options>(),
+        budget: std::ptr::null(),
+    };
+    // SAFETY: `options` is null or writable, as the header's contract requires.
+    unsafe { raw::clear(options, defaults) }
+}
+
+/// `verin_arctan_xy_options` (null for the defaults) as the typed API's options.
+///
+/// # Safety
+///
+/// `options` is null or an initialized `verin_arctan_xy_options` of at least its `size` bytes.
+unsafe fn arctan_xy_options(ctx: &Ctx<'_>, options: *const verin_arctan_xy_options) -> Result<ArctanXyOptions, Error> {
+    let mut chosen = ArctanXyOptions::default();
+    let _ = ctx;
+    // SAFETY: fields are read only within the struct's `size`, as the header's contract requires.
+    unsafe {
+        let size = raw::options_size(options);
+        if let Some(budget) = raw::field::<_, *const crate::CallBudget>(options, size, offset_of!(verin_arctan_xy_options, budget)) {
+            chosen.budget = crate::CallBudget::read(budget)?;
+        }
+    }
+    Ok(chosen)
+}
+
+/// Returns the angle of (x, y) in (-π, π], excluding the origin.
+///
+/// # Safety
+///
+/// The header's contract: `ctx` is null or a live context used by this thread only; pointer arguments are null or valid for their documented use.
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn verin_arctan_xy(
+    ctx: *const Context,
+    x: u64,
+    y: u64,
+    options: *const verin_arctan_xy_options,
+    result: *mut u64,
+) -> Status {
+    // SAFETY: every pointer is null or valid for its documented use, as the header's contract requires of the caller.
+    unsafe {
+        calls::expression(ctx, result, |ctx| {
+            let x = Expr::from_bits(x);
+            let y = Expr::from_bits(y);
+            let options = arctan_xy_options(ctx, options)?;
+            ctx.arctan_xy(x, y, options)
+        })
+    }
+}
+
+/// Options for `sinh`. Start from `verin_sinh_options_init`.
+#[repr(C)]
+pub struct verin_sinh_options {
+    /// The struct's size, set by the init function.
+    pub size: usize,
+    pub budget: *const crate::CallBudget,
+}
+
+/// Fills `options` with the declared defaults.
+///
+/// # Safety
+///
+/// `options` is null or valid for one write of `verin_sinh_options`.
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn verin_sinh_options_init(options: *mut verin_sinh_options) {
+    let defaults = verin_sinh_options {
+        size: size_of::<verin_sinh_options>(),
+        budget: std::ptr::null(),
+    };
+    // SAFETY: `options` is null or writable, as the header's contract requires.
+    unsafe { raw::clear(options, defaults) }
+}
+
+/// `verin_sinh_options` (null for the defaults) as the typed API's options.
+///
+/// # Safety
+///
+/// `options` is null or an initialized `verin_sinh_options` of at least its `size` bytes.
+unsafe fn sinh_options(ctx: &Ctx<'_>, options: *const verin_sinh_options) -> Result<SinhOptions, Error> {
+    let mut chosen = SinhOptions::default();
+    let _ = ctx;
+    // SAFETY: fields are read only within the struct's `size`, as the header's contract requires.
+    unsafe {
+        let size = raw::options_size(options);
+        if let Some(budget) = raw::field::<_, *const crate::CallBudget>(options, size, offset_of!(verin_sinh_options, budget)) {
+            chosen.budget = crate::CallBudget::read(budget)?;
+        }
+    }
+    Ok(chosen)
+}
+
+/// Returns the hyperbolic sine.
+///
+/// # Safety
+///
+/// The header's contract: `ctx` is null or a live context used by this thread only; pointer arguments are null or valid for their documented use.
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn verin_sinh(
+    ctx: *const Context,
+    expression: u64,
+    options: *const verin_sinh_options,
+    result: *mut u64,
+) -> Status {
+    // SAFETY: every pointer is null or valid for its documented use, as the header's contract requires of the caller.
+    unsafe {
+        calls::expression(ctx, result, |ctx| {
+            let expression = Expr::from_bits(expression);
+            let options = sinh_options(ctx, options)?;
+            ctx.sinh(expression, options)
+        })
+    }
+}
+
+/// Options for `cosh`. Start from `verin_cosh_options_init`.
+#[repr(C)]
+pub struct verin_cosh_options {
+    /// The struct's size, set by the init function.
+    pub size: usize,
+    pub budget: *const crate::CallBudget,
+}
+
+/// Fills `options` with the declared defaults.
+///
+/// # Safety
+///
+/// `options` is null or valid for one write of `verin_cosh_options`.
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn verin_cosh_options_init(options: *mut verin_cosh_options) {
+    let defaults = verin_cosh_options {
+        size: size_of::<verin_cosh_options>(),
+        budget: std::ptr::null(),
+    };
+    // SAFETY: `options` is null or writable, as the header's contract requires.
+    unsafe { raw::clear(options, defaults) }
+}
+
+/// `verin_cosh_options` (null for the defaults) as the typed API's options.
+///
+/// # Safety
+///
+/// `options` is null or an initialized `verin_cosh_options` of at least its `size` bytes.
+unsafe fn cosh_options(ctx: &Ctx<'_>, options: *const verin_cosh_options) -> Result<CoshOptions, Error> {
+    let mut chosen = CoshOptions::default();
+    let _ = ctx;
+    // SAFETY: fields are read only within the struct's `size`, as the header's contract requires.
+    unsafe {
+        let size = raw::options_size(options);
+        if let Some(budget) = raw::field::<_, *const crate::CallBudget>(options, size, offset_of!(verin_cosh_options, budget)) {
+            chosen.budget = crate::CallBudget::read(budget)?;
+        }
+    }
+    Ok(chosen)
+}
+
+/// Returns the hyperbolic cosine.
+///
+/// # Safety
+///
+/// The header's contract: `ctx` is null or a live context used by this thread only; pointer arguments are null or valid for their documented use.
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn verin_cosh(
+    ctx: *const Context,
+    expression: u64,
+    options: *const verin_cosh_options,
+    result: *mut u64,
+) -> Status {
+    // SAFETY: every pointer is null or valid for its documented use, as the header's contract requires of the caller.
+    unsafe {
+        calls::expression(ctx, result, |ctx| {
+            let expression = Expr::from_bits(expression);
+            let options = cosh_options(ctx, options)?;
+            ctx.cosh(expression, options)
+        })
+    }
+}
+
+/// Options for `tanh`. Start from `verin_tanh_options_init`.
+#[repr(C)]
+pub struct verin_tanh_options {
+    /// The struct's size, set by the init function.
+    pub size: usize,
+    pub budget: *const crate::CallBudget,
+}
+
+/// Fills `options` with the declared defaults.
+///
+/// # Safety
+///
+/// `options` is null or valid for one write of `verin_tanh_options`.
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn verin_tanh_options_init(options: *mut verin_tanh_options) {
+    let defaults = verin_tanh_options {
+        size: size_of::<verin_tanh_options>(),
+        budget: std::ptr::null(),
+    };
+    // SAFETY: `options` is null or writable, as the header's contract requires.
+    unsafe { raw::clear(options, defaults) }
+}
+
+/// `verin_tanh_options` (null for the defaults) as the typed API's options.
+///
+/// # Safety
+///
+/// `options` is null or an initialized `verin_tanh_options` of at least its `size` bytes.
+unsafe fn tanh_options(ctx: &Ctx<'_>, options: *const verin_tanh_options) -> Result<TanhOptions, Error> {
+    let mut chosen = TanhOptions::default();
+    let _ = ctx;
+    // SAFETY: fields are read only within the struct's `size`, as the header's contract requires.
+    unsafe {
+        let size = raw::options_size(options);
+        if let Some(budget) = raw::field::<_, *const crate::CallBudget>(options, size, offset_of!(verin_tanh_options, budget)) {
+            chosen.budget = crate::CallBudget::read(budget)?;
+        }
+    }
+    Ok(chosen)
+}
+
+/// Returns the hyperbolic tangent, where defined.
+///
+/// # Safety
+///
+/// The header's contract: `ctx` is null or a live context used by this thread only; pointer arguments are null or valid for their documented use.
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn verin_tanh(
+    ctx: *const Context,
+    expression: u64,
+    options: *const verin_tanh_options,
+    result: *mut u64,
+) -> Status {
+    // SAFETY: every pointer is null or valid for its documented use, as the header's contract requires of the caller.
+    unsafe {
+        calls::expression(ctx, result, |ctx| {
+            let expression = Expr::from_bits(expression);
+            let options = tanh_options(ctx, options)?;
+            ctx.tanh(expression, options)
+        })
+    }
+}
+
+/// Options for `arsinh`. Start from `verin_arsinh_options_init`.
+#[repr(C)]
+pub struct verin_arsinh_options {
+    /// The struct's size, set by the init function.
+    pub size: usize,
+    pub budget: *const crate::CallBudget,
+}
+
+/// Fills `options` with the declared defaults.
+///
+/// # Safety
+///
+/// `options` is null or valid for one write of `verin_arsinh_options`.
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn verin_arsinh_options_init(options: *mut verin_arsinh_options) {
+    let defaults = verin_arsinh_options {
+        size: size_of::<verin_arsinh_options>(),
+        budget: std::ptr::null(),
+    };
+    // SAFETY: `options` is null or writable, as the header's contract requires.
+    unsafe { raw::clear(options, defaults) }
+}
+
+/// `verin_arsinh_options` (null for the defaults) as the typed API's options.
+///
+/// # Safety
+///
+/// `options` is null or an initialized `verin_arsinh_options` of at least its `size` bytes.
+unsafe fn arsinh_options(ctx: &Ctx<'_>, options: *const verin_arsinh_options) -> Result<ArsinhOptions, Error> {
+    let mut chosen = ArsinhOptions::default();
+    let _ = ctx;
+    // SAFETY: fields are read only within the struct's `size`, as the header's contract requires.
+    unsafe {
+        let size = raw::options_size(options);
+        if let Some(budget) = raw::field::<_, *const crate::CallBudget>(options, size, offset_of!(verin_arsinh_options, budget)) {
+            chosen.budget = crate::CallBudget::read(budget)?;
+        }
+    }
+    Ok(chosen)
+}
+
+/// Returns the principal inverse hyperbolic sine.
+///
+/// # Safety
+///
+/// The header's contract: `ctx` is null or a live context used by this thread only; pointer arguments are null or valid for their documented use.
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn verin_arsinh(
+    ctx: *const Context,
+    expression: u64,
+    options: *const verin_arsinh_options,
+    result: *mut u64,
+) -> Status {
+    // SAFETY: every pointer is null or valid for its documented use, as the header's contract requires of the caller.
+    unsafe {
+        calls::expression(ctx, result, |ctx| {
+            let expression = Expr::from_bits(expression);
+            let options = arsinh_options(ctx, options)?;
+            ctx.arsinh(expression, options)
+        })
+    }
+}
+
+/// Options for `arcosh`. Start from `verin_arcosh_options_init`.
+#[repr(C)]
+pub struct verin_arcosh_options {
+    /// The struct's size, set by the init function.
+    pub size: usize,
+    pub budget: *const crate::CallBudget,
+}
+
+/// Fills `options` with the declared defaults.
+///
+/// # Safety
+///
+/// `options` is null or valid for one write of `verin_arcosh_options`.
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn verin_arcosh_options_init(options: *mut verin_arcosh_options) {
+    let defaults = verin_arcosh_options {
+        size: size_of::<verin_arcosh_options>(),
+        budget: std::ptr::null(),
+    };
+    // SAFETY: `options` is null or writable, as the header's contract requires.
+    unsafe { raw::clear(options, defaults) }
+}
+
+/// `verin_arcosh_options` (null for the defaults) as the typed API's options.
+///
+/// # Safety
+///
+/// `options` is null or an initialized `verin_arcosh_options` of at least its `size` bytes.
+unsafe fn arcosh_options(ctx: &Ctx<'_>, options: *const verin_arcosh_options) -> Result<ArcoshOptions, Error> {
+    let mut chosen = ArcoshOptions::default();
+    let _ = ctx;
+    // SAFETY: fields are read only within the struct's `size`, as the header's contract requires.
+    unsafe {
+        let size = raw::options_size(options);
+        if let Some(budget) = raw::field::<_, *const crate::CallBudget>(options, size, offset_of!(verin_arcosh_options, budget)) {
+            chosen.budget = crate::CallBudget::read(budget)?;
+        }
+    }
+    Ok(chosen)
+}
+
+/// Returns the principal inverse hyperbolic cosine.
+///
+/// # Safety
+///
+/// The header's contract: `ctx` is null or a live context used by this thread only; pointer arguments are null or valid for their documented use.
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn verin_arcosh(
+    ctx: *const Context,
+    expression: u64,
+    options: *const verin_arcosh_options,
+    result: *mut u64,
+) -> Status {
+    // SAFETY: every pointer is null or valid for its documented use, as the header's contract requires of the caller.
+    unsafe {
+        calls::expression(ctx, result, |ctx| {
+            let expression = Expr::from_bits(expression);
+            let options = arcosh_options(ctx, options)?;
+            ctx.arcosh(expression, options)
+        })
+    }
+}
+
+/// Options for `artanh`. Start from `verin_artanh_options_init`.
+#[repr(C)]
+pub struct verin_artanh_options {
+    /// The struct's size, set by the init function.
+    pub size: usize,
+    pub budget: *const crate::CallBudget,
+}
+
+/// Fills `options` with the declared defaults.
+///
+/// # Safety
+///
+/// `options` is null or valid for one write of `verin_artanh_options`.
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn verin_artanh_options_init(options: *mut verin_artanh_options) {
+    let defaults = verin_artanh_options {
+        size: size_of::<verin_artanh_options>(),
+        budget: std::ptr::null(),
+    };
+    // SAFETY: `options` is null or writable, as the header's contract requires.
+    unsafe { raw::clear(options, defaults) }
+}
+
+/// `verin_artanh_options` (null for the defaults) as the typed API's options.
+///
+/// # Safety
+///
+/// `options` is null or an initialized `verin_artanh_options` of at least its `size` bytes.
+unsafe fn artanh_options(ctx: &Ctx<'_>, options: *const verin_artanh_options) -> Result<ArtanhOptions, Error> {
+    let mut chosen = ArtanhOptions::default();
+    let _ = ctx;
+    // SAFETY: fields are read only within the struct's `size`, as the header's contract requires.
+    unsafe {
+        let size = raw::options_size(options);
+        if let Some(budget) = raw::field::<_, *const crate::CallBudget>(options, size, offset_of!(verin_artanh_options, budget)) {
+            chosen.budget = crate::CallBudget::read(budget)?;
+        }
+    }
+    Ok(chosen)
+}
+
+/// Returns the principal inverse hyperbolic tangent, where defined.
+///
+/// # Safety
+///
+/// The header's contract: `ctx` is null or a live context used by this thread only; pointer arguments are null or valid for their documented use.
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn verin_artanh(
+    ctx: *const Context,
+    expression: u64,
+    options: *const verin_artanh_options,
+    result: *mut u64,
+) -> Status {
+    // SAFETY: every pointer is null or valid for its documented use, as the header's contract requires of the caller.
+    unsafe {
+        calls::expression(ctx, result, |ctx| {
+            let expression = Expr::from_bits(expression);
+            let options = artanh_options(ctx, options)?;
+            ctx.artanh(expression, options)
+        })
+    }
+}
+
+/// Options for `sec`. Start from `verin_sec_options_init`.
+#[repr(C)]
+pub struct verin_sec_options {
+    /// The struct's size, set by the init function.
+    pub size: usize,
+    pub budget: *const crate::CallBudget,
+}
+
+/// Fills `options` with the declared defaults.
+///
+/// # Safety
+///
+/// `options` is null or valid for one write of `verin_sec_options`.
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn verin_sec_options_init(options: *mut verin_sec_options) {
+    let defaults = verin_sec_options {
+        size: size_of::<verin_sec_options>(),
+        budget: std::ptr::null(),
+    };
+    // SAFETY: `options` is null or writable, as the header's contract requires.
+    unsafe { raw::clear(options, defaults) }
+}
+
+/// `verin_sec_options` (null for the defaults) as the typed API's options.
+///
+/// # Safety
+///
+/// `options` is null or an initialized `verin_sec_options` of at least its `size` bytes.
+unsafe fn sec_options(ctx: &Ctx<'_>, options: *const verin_sec_options) -> Result<SecOptions, Error> {
+    let mut chosen = SecOptions::default();
+    let _ = ctx;
+    // SAFETY: fields are read only within the struct's `size`, as the header's contract requires.
+    unsafe {
+        let size = raw::options_size(options);
+        if let Some(budget) = raw::field::<_, *const crate::CallBudget>(options, size, offset_of!(verin_sec_options, budget)) {
+            chosen.budget = crate::CallBudget::read(budget)?;
+        }
+    }
+    Ok(chosen)
+}
+
+/// Constructs the reciprocal of cosine.
+///
+/// # Safety
+///
+/// The header's contract: `ctx` is null or a live context used by this thread only; pointer arguments are null or valid for their documented use.
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn verin_sec(
+    ctx: *const Context,
+    expression: u64,
+    options: *const verin_sec_options,
+    result: *mut u64,
+) -> Status {
+    // SAFETY: every pointer is null or valid for its documented use, as the header's contract requires of the caller.
+    unsafe {
+        calls::expression(ctx, result, |ctx| {
+            let expression = Expr::from_bits(expression);
+            let options = sec_options(ctx, options)?;
+            ctx.sec(expression, options)
+        })
+    }
+}
+
+/// Options for `csc`. Start from `verin_csc_options_init`.
+#[repr(C)]
+pub struct verin_csc_options {
+    /// The struct's size, set by the init function.
+    pub size: usize,
+    pub budget: *const crate::CallBudget,
+}
+
+/// Fills `options` with the declared defaults.
+///
+/// # Safety
+///
+/// `options` is null or valid for one write of `verin_csc_options`.
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn verin_csc_options_init(options: *mut verin_csc_options) {
+    let defaults = verin_csc_options {
+        size: size_of::<verin_csc_options>(),
+        budget: std::ptr::null(),
+    };
+    // SAFETY: `options` is null or writable, as the header's contract requires.
+    unsafe { raw::clear(options, defaults) }
+}
+
+/// `verin_csc_options` (null for the defaults) as the typed API's options.
+///
+/// # Safety
+///
+/// `options` is null or an initialized `verin_csc_options` of at least its `size` bytes.
+unsafe fn csc_options(ctx: &Ctx<'_>, options: *const verin_csc_options) -> Result<CscOptions, Error> {
+    let mut chosen = CscOptions::default();
+    let _ = ctx;
+    // SAFETY: fields are read only within the struct's `size`, as the header's contract requires.
+    unsafe {
+        let size = raw::options_size(options);
+        if let Some(budget) = raw::field::<_, *const crate::CallBudget>(options, size, offset_of!(verin_csc_options, budget)) {
+            chosen.budget = crate::CallBudget::read(budget)?;
+        }
+    }
+    Ok(chosen)
+}
+
+/// Constructs the reciprocal of sine.
+///
+/// # Safety
+///
+/// The header's contract: `ctx` is null or a live context used by this thread only; pointer arguments are null or valid for their documented use.
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn verin_csc(
+    ctx: *const Context,
+    expression: u64,
+    options: *const verin_csc_options,
+    result: *mut u64,
+) -> Status {
+    // SAFETY: every pointer is null or valid for its documented use, as the header's contract requires of the caller.
+    unsafe {
+        calls::expression(ctx, result, |ctx| {
+            let expression = Expr::from_bits(expression);
+            let options = csc_options(ctx, options)?;
+            ctx.csc(expression, options)
+        })
+    }
+}
+
+/// Options for `cot`. Start from `verin_cot_options_init`.
+#[repr(C)]
+pub struct verin_cot_options {
+    /// The struct's size, set by the init function.
+    pub size: usize,
+    pub budget: *const crate::CallBudget,
+}
+
+/// Fills `options` with the declared defaults.
+///
+/// # Safety
+///
+/// `options` is null or valid for one write of `verin_cot_options`.
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn verin_cot_options_init(options: *mut verin_cot_options) {
+    let defaults = verin_cot_options {
+        size: size_of::<verin_cot_options>(),
+        budget: std::ptr::null(),
+    };
+    // SAFETY: `options` is null or writable, as the header's contract requires.
+    unsafe { raw::clear(options, defaults) }
+}
+
+/// `verin_cot_options` (null for the defaults) as the typed API's options.
+///
+/// # Safety
+///
+/// `options` is null or an initialized `verin_cot_options` of at least its `size` bytes.
+unsafe fn cot_options(ctx: &Ctx<'_>, options: *const verin_cot_options) -> Result<CotOptions, Error> {
+    let mut chosen = CotOptions::default();
+    let _ = ctx;
+    // SAFETY: fields are read only within the struct's `size`, as the header's contract requires.
+    unsafe {
+        let size = raw::options_size(options);
+        if let Some(budget) = raw::field::<_, *const crate::CallBudget>(options, size, offset_of!(verin_cot_options, budget)) {
+            chosen.budget = crate::CallBudget::read(budget)?;
+        }
+    }
+    Ok(chosen)
+}
+
+/// Constructs cosine divided by sine.
+///
+/// # Safety
+///
+/// The header's contract: `ctx` is null or a live context used by this thread only; pointer arguments are null or valid for their documented use.
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn verin_cot(
+    ctx: *const Context,
+    expression: u64,
+    options: *const verin_cot_options,
+    result: *mut u64,
+) -> Status {
+    // SAFETY: every pointer is null or valid for its documented use, as the header's contract requires of the caller.
+    unsafe {
+        calls::expression(ctx, result, |ctx| {
+            let expression = Expr::from_bits(expression);
+            let options = cot_options(ctx, options)?;
+            ctx.cot(expression, options)
+        })
+    }
+}
+
+/// Options for `sech`. Start from `verin_sech_options_init`.
+#[repr(C)]
+pub struct verin_sech_options {
+    /// The struct's size, set by the init function.
+    pub size: usize,
+    pub budget: *const crate::CallBudget,
+}
+
+/// Fills `options` with the declared defaults.
+///
+/// # Safety
+///
+/// `options` is null or valid for one write of `verin_sech_options`.
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn verin_sech_options_init(options: *mut verin_sech_options) {
+    let defaults = verin_sech_options {
+        size: size_of::<verin_sech_options>(),
+        budget: std::ptr::null(),
+    };
+    // SAFETY: `options` is null or writable, as the header's contract requires.
+    unsafe { raw::clear(options, defaults) }
+}
+
+/// `verin_sech_options` (null for the defaults) as the typed API's options.
+///
+/// # Safety
+///
+/// `options` is null or an initialized `verin_sech_options` of at least its `size` bytes.
+unsafe fn sech_options(ctx: &Ctx<'_>, options: *const verin_sech_options) -> Result<SechOptions, Error> {
+    let mut chosen = SechOptions::default();
+    let _ = ctx;
+    // SAFETY: fields are read only within the struct's `size`, as the header's contract requires.
+    unsafe {
+        let size = raw::options_size(options);
+        if let Some(budget) = raw::field::<_, *const crate::CallBudget>(options, size, offset_of!(verin_sech_options, budget)) {
+            chosen.budget = crate::CallBudget::read(budget)?;
+        }
+    }
+    Ok(chosen)
+}
+
+/// Constructs the reciprocal of hyperbolic cosine.
+///
+/// # Safety
+///
+/// The header's contract: `ctx` is null or a live context used by this thread only; pointer arguments are null or valid for their documented use.
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn verin_sech(
+    ctx: *const Context,
+    expression: u64,
+    options: *const verin_sech_options,
+    result: *mut u64,
+) -> Status {
+    // SAFETY: every pointer is null or valid for its documented use, as the header's contract requires of the caller.
+    unsafe {
+        calls::expression(ctx, result, |ctx| {
+            let expression = Expr::from_bits(expression);
+            let options = sech_options(ctx, options)?;
+            ctx.sech(expression, options)
+        })
+    }
+}
+
+/// Options for `csch`. Start from `verin_csch_options_init`.
+#[repr(C)]
+pub struct verin_csch_options {
+    /// The struct's size, set by the init function.
+    pub size: usize,
+    pub budget: *const crate::CallBudget,
+}
+
+/// Fills `options` with the declared defaults.
+///
+/// # Safety
+///
+/// `options` is null or valid for one write of `verin_csch_options`.
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn verin_csch_options_init(options: *mut verin_csch_options) {
+    let defaults = verin_csch_options {
+        size: size_of::<verin_csch_options>(),
+        budget: std::ptr::null(),
+    };
+    // SAFETY: `options` is null or writable, as the header's contract requires.
+    unsafe { raw::clear(options, defaults) }
+}
+
+/// `verin_csch_options` (null for the defaults) as the typed API's options.
+///
+/// # Safety
+///
+/// `options` is null or an initialized `verin_csch_options` of at least its `size` bytes.
+unsafe fn csch_options(ctx: &Ctx<'_>, options: *const verin_csch_options) -> Result<CschOptions, Error> {
+    let mut chosen = CschOptions::default();
+    let _ = ctx;
+    // SAFETY: fields are read only within the struct's `size`, as the header's contract requires.
+    unsafe {
+        let size = raw::options_size(options);
+        if let Some(budget) = raw::field::<_, *const crate::CallBudget>(options, size, offset_of!(verin_csch_options, budget)) {
+            chosen.budget = crate::CallBudget::read(budget)?;
+        }
+    }
+    Ok(chosen)
+}
+
+/// Constructs the reciprocal of hyperbolic sine.
+///
+/// # Safety
+///
+/// The header's contract: `ctx` is null or a live context used by this thread only; pointer arguments are null or valid for their documented use.
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn verin_csch(
+    ctx: *const Context,
+    expression: u64,
+    options: *const verin_csch_options,
+    result: *mut u64,
+) -> Status {
+    // SAFETY: every pointer is null or valid for its documented use, as the header's contract requires of the caller.
+    unsafe {
+        calls::expression(ctx, result, |ctx| {
+            let expression = Expr::from_bits(expression);
+            let options = csch_options(ctx, options)?;
+            ctx.csch(expression, options)
+        })
+    }
+}
+
+/// Options for `coth`. Start from `verin_coth_options_init`.
+#[repr(C)]
+pub struct verin_coth_options {
+    /// The struct's size, set by the init function.
+    pub size: usize,
+    pub budget: *const crate::CallBudget,
+}
+
+/// Fills `options` with the declared defaults.
+///
+/// # Safety
+///
+/// `options` is null or valid for one write of `verin_coth_options`.
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn verin_coth_options_init(options: *mut verin_coth_options) {
+    let defaults = verin_coth_options {
+        size: size_of::<verin_coth_options>(),
+        budget: std::ptr::null(),
+    };
+    // SAFETY: `options` is null or writable, as the header's contract requires.
+    unsafe { raw::clear(options, defaults) }
+}
+
+/// `verin_coth_options` (null for the defaults) as the typed API's options.
+///
+/// # Safety
+///
+/// `options` is null or an initialized `verin_coth_options` of at least its `size` bytes.
+unsafe fn coth_options(ctx: &Ctx<'_>, options: *const verin_coth_options) -> Result<CothOptions, Error> {
+    let mut chosen = CothOptions::default();
+    let _ = ctx;
+    // SAFETY: fields are read only within the struct's `size`, as the header's contract requires.
+    unsafe {
+        let size = raw::options_size(options);
+        if let Some(budget) = raw::field::<_, *const crate::CallBudget>(options, size, offset_of!(verin_coth_options, budget)) {
+            chosen.budget = crate::CallBudget::read(budget)?;
+        }
+    }
+    Ok(chosen)
+}
+
+/// Constructs hyperbolic cosine divided by hyperbolic sine.
+///
+/// # Safety
+///
+/// The header's contract: `ctx` is null or a live context used by this thread only; pointer arguments are null or valid for their documented use.
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn verin_coth(
+    ctx: *const Context,
+    expression: u64,
+    options: *const verin_coth_options,
+    result: *mut u64,
+) -> Status {
+    // SAFETY: every pointer is null or valid for its documented use, as the header's contract requires of the caller.
+    unsafe {
+        calls::expression(ctx, result, |ctx| {
+            let expression = Expr::from_bits(expression);
+            let options = coth_options(ctx, options)?;
+            ctx.coth(expression, options)
         })
     }
 }

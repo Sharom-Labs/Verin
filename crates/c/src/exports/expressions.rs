@@ -288,12 +288,27 @@ pub unsafe extern "C" fn verin_construct(
                 .map(|&bits| Expr::from_bits(bits))
                 .collect();
             let function = ctx.registry().function(name).ok_or_else(|| {
+                let suggestions = verin_hints::elementary_name(name)
+                    .filter(|preferred| {
+                        ctx.registry()
+                            .function(verin_hints::elementary_lookup_name(preferred))
+                            .is_some()
+                    })
+                    .map_or_else(Vec::new, |preferred| vec![preferred.to_owned()]);
+                let mut message = format!("there is no function named '{name}'");
+                match suggestions.as_slice() {
+                    [] => {}
+                    [only] => message.push_str(&format!("; did you mean '{only}'?")),
+                    several => {
+                        message.push_str(&format!("; did you mean one of: {}?", several.join(", ")))
+                    }
+                }
                 Error::new(
                     ErrorKind::UnknownName {
                         name: name.to_owned(),
-                        suggestions: Vec::new(),
+                        suggestions,
                     },
-                    format!("there is no function named '{name}'"),
+                    message,
                 )
             })?;
             ctx.construct(function, &arguments)

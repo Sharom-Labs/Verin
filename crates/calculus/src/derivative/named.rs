@@ -1,5 +1,5 @@
 //! The named elementary functions (registered by name, not built-ins): the
-//! inverse trigonometric functions, `arctan2`, and the hyperbolic functions
+//! inverse trigonometric functions, `arctan_xy`, and the hyperbolic functions
 //! and their inverses. A call is recognized by its function's undecorated
 //! name, looked up once per function met in a call (not once per node).
 
@@ -11,7 +11,7 @@ pub(crate) enum Named {
     Arcsin,
     Arccos,
     Arctan,
-    Arctan2,
+    ArctanXY,
     Sinh,
     Cosh,
     Tanh,
@@ -24,7 +24,7 @@ const NAMES: [(&str, Named); 10] = [
     ("arcsin", Named::Arcsin),
     ("arccos", Named::Arccos),
     ("arctan", Named::Arctan),
-    ("arctan2", Named::Arctan2),
+    ("arctan_xy", Named::ArctanXY),
     ("sinh", Named::Sinh),
     ("cosh", Named::Cosh),
     ("tanh", Named::Tanh),

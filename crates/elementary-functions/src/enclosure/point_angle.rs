@@ -1,5 +1,5 @@
 //! The angle of a point: `arg(x + iy)` for real balls, in `(-π, π]`, and
-//! the two-argument `arctan2(y, x)` built on it.
+//! the two-argument `arctan(x=x, y=y)` built on it.
 //!
 //! Each form `atan(y/x)`, `±π/2 - atan(x/y)`, `atan(y/x) ± π` is used only
 //! where it holds on the whole box, preferring the one whose quotient is at
@@ -74,19 +74,21 @@ fn choose(y: &Ball, x: &Ball) -> Result<Axis> {
     Err(verin_arithmetic::ArithmeticError::NotDetermined)
 }
 
-/// `arctan2(y, x) = arg(x + iy)` for real `y` and `x`, not both zero.
+/// `arctan(x=x, y=y) = arg(x + iy)` for real `y` and `x`, not both zero.
 /// Undefined when an argument is nowhere real or both are exactly zero.
-pub(crate) fn arctan2(
-    y: &Complex,
+pub(crate) fn arctan_xy(
     x: &Complex,
+    y: &Complex,
     precision: u64,
     run: &Run,
 ) -> std::result::Result<Complex, Error> {
     if !y.imaginary.contains_zero() || !x.imaginary.contains_zero() {
-        return Err(undefined("arctan2 is undefined for non-real arguments"));
+        return Err(undefined(
+            "arctan(x=…, y=…) is undefined for non-real arguments",
+        ));
     }
     if is_zero(&y.real) && is_zero(&x.real) {
-        return Err(undefined("arctan2 is undefined at the origin"));
+        return Err(undefined("arctan(x=…, y=…) is undefined at the origin"));
     }
     if !is_real(y) || !is_real(x) {
         return Err(Error::from(

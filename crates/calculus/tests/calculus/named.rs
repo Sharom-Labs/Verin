@@ -1,5 +1,5 @@
 //! Derivatives of the named elementary functions: the inverse
-//! trigonometric functions, `arctan2`, and the hyperbolic functions and
+//! trigonometric functions, `arctan_xy`, and the hyperbolic functions and
 //! their inverses.
 
 use crate::engine::*;
@@ -79,15 +79,15 @@ fn chain_factors() {
 
 #[test]
 fn arctan2_differentiates_in_either_argument() {
-    assert_eq!(derivative("arctan2(y, x)", "x", 1), "-y/(x² + y²)");
+    assert_eq!(derivative("arctan(x=x, y=y)", "x", 1), "-y/(x² + y²)");
     // Across the cut y = 0, x ≤ 0 the angle jumps by 2π.
     assert_eq!(
-        derivative("arctan2(y, x)", "y", 1),
+        derivative("arctan(x=x, y=y)", "y", 1),
         "x/(x² + y²)  (x > 0 ∨ y ≠ 0)"
     );
-    assert_eq!(derivative("arctan2(x**2, 3)", "x", 1), "6·x/(x⁴ + 9)");
+    assert_eq!(derivative("arctan(x=3, y=x**2)", "x", 1), "6·x/(x⁴ + 9)");
     // Constant (π/4 or -3π/4) wherever it is defined.
-    assert_eq!(derivative("arctan2(x, x)", "x", 1), "0  (x ≠ 0)");
+    assert_eq!(derivative("arctan(x=x, y=x)", "x", 1), "0  (x ≠ 0)");
 }
 
 #[test]
@@ -96,7 +96,7 @@ fn dropped_terms_keep_their_definedness() {
     assert_eq!(derivative("x + artanh(y)", "x", 1), "1  (-y² + 1 ≠ 0)");
     assert_eq!(derivative("x + tanh(y)", "x", 1), "1  (cosh(y) ≠ 0)");
     assert_eq!(
-        derivative("x + arctan2(y, z)", "x", 1),
+        derivative("x + arctan(x=z, y=y)", "x", 1),
         "1  (y ∈ ℝ, z ∈ ℝ, y² + z² ≠ 0)"
     );
 }
@@ -123,7 +123,7 @@ fn facts_that_prove_a_requirement_omit_it() {
         let z = member(ctx, "z", "PositiveReals");
         for (term, expected) in [
             (call(ctx, "arctan", &[y]), "1"),
-            (call(ctx, "arctan2", &[y, z]), "1"),
+            (call(ctx, "arctan_xy", &[z, y]), "1"),
         ] {
             let e = ctx.add(x, term)?;
             let result = derivative_of(ctx, e, "x", 1)?;

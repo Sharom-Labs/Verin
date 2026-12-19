@@ -46,6 +46,11 @@ const fn constant(
     notation(name, &[], CallStyle::Constant { python }, documentation)
 }
 
+const POINT: &[Parameter] = &[
+    Parameter::required("x", Type::Expression, "The horizontal coordinate (real)."),
+    Parameter::required("y", Type::Expression, "The vertical coordinate (real)."),
+];
+
 pub const OPERATIONS: &[Operation] = &[
     scalar(
         "log",
@@ -60,6 +65,36 @@ pub const OPERATIONS: &[Operation] = &[
     scalar(
         "sqrt",
         "Returns the principal square root, as a power with exponent 1/2.",
+    ),
+    scalar("arcsin", "Returns the principal inverse sine."),
+    scalar("arccos", "Returns the principal inverse cosine."),
+    scalar(
+        "arctan",
+        "Returns the principal inverse tangent, where defined.",
+    ),
+    notation(
+        "arctan_xy",
+        POINT,
+        CallStyle::MathFunction,
+        "Returns the angle of (x, y) in (-π, π], excluding the origin.",
+    ),
+    scalar("sinh", "Returns the hyperbolic sine."),
+    scalar("cosh", "Returns the hyperbolic cosine."),
+    scalar("tanh", "Returns the hyperbolic tangent, where defined."),
+    scalar("arsinh", "Returns the principal inverse hyperbolic sine."),
+    scalar("arcosh", "Returns the principal inverse hyperbolic cosine."),
+    scalar(
+        "artanh",
+        "Returns the principal inverse hyperbolic tangent, where defined.",
+    ),
+    scalar("sec", "Constructs the reciprocal of cosine."),
+    scalar("csc", "Constructs the reciprocal of sine."),
+    scalar("cot", "Constructs cosine divided by sine."),
+    scalar("sech", "Constructs the reciprocal of hyperbolic cosine."),
+    scalar("csch", "Constructs the reciprocal of hyperbolic sine."),
+    scalar(
+        "coth",
+        "Constructs hyperbolic cosine divided by hyperbolic sine.",
     ),
     constant("pi", "pi", "The exact circle constant π."),
     constant("e", "E", "The exact base of the natural logarithm, exp(1)."),

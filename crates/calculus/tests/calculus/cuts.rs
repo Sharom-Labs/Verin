@@ -56,11 +56,11 @@ fn positive_arguments_drop_the_guard() {
 #[test]
 fn arctan2_needs_no_guard_off_its_cut() {
     // `y` constant: the path never crosses the cut; `y` nonzero: never on it.
-    assert_eq!(derivative("arctan2(y, x)", "x", 1), "-y/(x² + y²)");
+    assert_eq!(derivative("arctan(x=x, y=y)", "x", 1), "-y/(x² + y²)");
     assert_eq!(
         derivative_declared(
             &[("y", "NegativeReals"), ("x", "Reals")],
-            "arctan2(y, x**2)",
+            "arctan(x=x**2, y=y)",
             "x",
             1
         ),
@@ -97,7 +97,12 @@ fn a_complex_argument_along_a_real_variable_keeps_the_guard() {
     );
     // The angle jumps where y crosses 0 with x < 0, even along the reals.
     assert_eq!(
-        derivative_declared(&[("t", "Reals"), ("x", "Reals")], "arctan2(t, x)", "t", 1),
+        derivative_declared(
+            &[("t", "Reals"), ("x", "Reals")],
+            "arctan(x=x, y=t)",
+            "t",
+            1
+        ),
         "x/(t² + x²)  (x > 0 ∨ t ≠ 0)"
     );
 }

@@ -126,10 +126,10 @@ fn arctan2_is_real_with_the_sign_of_y() {
         let p = member(ctx, "p", "PositiveReals");
         let r = member(ctx, "r", "Reals");
         // Defined only for real arguments, so real wherever defined.
-        assert!(real(&named(ctx, "arctan2", &[z, z])));
-        assert_eq!(sign(&named(ctx, "arctan2", &[p, r])), 1);
-        assert_eq!(sign(&named(ctx, "arctan2", &[negate(ctx, p), r])), -1);
-        assert_eq!(sign(&named(ctx, "arctan2", &[r, r])), 0);
+        assert!(real(&named(ctx, "arctan_xy", &[z, z])));
+        assert_eq!(sign(&named(ctx, "arctan_xy", &[r, p])), 1);
+        assert_eq!(sign(&named(ctx, "arctan_xy", &[r, negate(ctx, p)])), -1);
+        assert_eq!(sign(&named(ctx, "arctan_xy", &[r, r])), 0);
         Ok(())
     })
 }

@@ -18,17 +18,17 @@ fn nested_logarithm(ctx: &Ctx<'_>, depth: usize) -> Result<Expr, Error> {
 
 /// `atan2(atan2(...), atan2(...))`, `depth` times with both arguments the
 /// previous expression (a DAG that prints as a tree of `2^depth` leaves),
-/// built in setup. `arctan2` is Verin's `atan2` (same argument order).
-fn nested_arctan2(ctx: &Ctx<'_>, depth: usize) -> Result<Expr, Error> {
-    let arctan2 = ctx.registry().function("arctan2").ok_or_else(|| {
+/// built in setup. `arctan_xy` takes coordinates in x, y order.
+fn nested_arctan_xy(ctx: &Ctx<'_>, depth: usize) -> Result<Expr, Error> {
+    let arctan_xy = ctx.registry().function("arctan_xy").ok_or_else(|| {
         Error::new(
             ErrorKind::Internal,
-            "benchmark setup: arctan2 is not registered",
+            "benchmark setup: arctan_xy is not registered",
         )
     })?;
     let mut expression = symbol(ctx, "x")?;
     for _ in 0..depth {
-        expression = ctx.construct(arctan2, &[expression, expression])?;
+        expression = ctx.construct(arctan_xy, &[expression, expression])?;
     }
     Ok(expression)
 }
@@ -110,12 +110,12 @@ printing_programs! {
     nested_logarithm_latex_10: nested_logarithm(10), Some(ToTextForm::Latex);
     nested_logarithm_latex_50: nested_logarithm(50), Some(ToTextForm::Latex);
     nested_logarithm_latex_100: nested_logarithm(100), Some(ToTextForm::Latex);
-    nested_arctan2_text_2: nested_arctan2(2), None;
-    nested_arctan2_text_5: nested_arctan2(5), None;
-    nested_arctan2_text_10: nested_arctan2(10), None;
-    nested_arctan2_latex_2: nested_arctan2(2), Some(ToTextForm::Latex);
-    nested_arctan2_latex_5: nested_arctan2(5), Some(ToTextForm::Latex);
-    nested_arctan2_latex_10: nested_arctan2(10), Some(ToTextForm::Latex);
+    nested_arctan2_text_2: nested_arctan_xy(2), None;
+    nested_arctan2_text_5: nested_arctan_xy(5), None;
+    nested_arctan2_text_10: nested_arctan_xy(10), None;
+    nested_arctan2_latex_2: nested_arctan_xy(2), Some(ToTextForm::Latex);
+    nested_arctan2_latex_5: nested_arctan_xy(5), Some(ToTextForm::Latex);
+    nested_arctan2_latex_10: nested_arctan_xy(10), Some(ToTextForm::Latex);
     binomial_text_10: expanded_binomial(10), None;
     binomial_text_50: expanded_binomial(50), None;
     binomial_text_500: expanded_binomial(500), None;

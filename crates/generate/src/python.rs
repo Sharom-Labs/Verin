@@ -204,7 +204,15 @@ fn module_file(area: Area, operations: &[&Operation], stub: bool) -> String {
             CallStyle::Function | CallStyle::MathFunction
         )
     }) {
+        if operation.name == "arctan_xy" {
+            continue;
+        }
         out.push_str("\n\n");
+        if operation.name == "arctan" && operations.iter().any(|op| op.name == "arctan_xy") {
+            write_arctan(&mut out, stub);
+            exported.push(identifier(operation));
+            continue;
+        }
         write_function(
             &mut out,
             &mut helpers,
@@ -237,6 +245,29 @@ fn module_file(area: Area, operations: &[&Operation], stub: bool) -> String {
     }
     out.insert_str(prelude, &helpers);
     out
+}
+
+/// Two public call forms, dispatched to the two declared operations.
+fn write_arctan(out: &mut String, stub: bool) {
+    let budget = "timedelta | dict[str, int | timedelta] | None";
+    if stub {
+        writeln!(out, "@overload\ndef arctan(z: _ExactOperand, /, *, budget: {budget} = ...) -> Expression: ...").unwrap();
+        writeln!(out, "@overload\ndef arctan(*, x: _ExactOperand, y: _ExactOperand, budget: {budget} = ...) -> Expression: ...").unwrap();
+    } else {
+        writeln!(out, "def arctan(*args: _ExactOperand, budget: {budget} = None, **coordinates: _ExactOperand) -> Expression:").unwrap();
+        out.push_str(
+            r#"    """Return the principal inverse tangent or the angle of a real point.
+
+    Use `arctan(z)` or `arctan(x=x, y=y)`. The point angle lies in (-π, π].
+    """
+    if len(args) == 1 and not coordinates:
+        return _verin.call("arctan", args[0], budget=budget)
+    if not args and coordinates.keys() == {"x", "y"}:
+        return _verin.call("arctan_xy", coordinates["x"], coordinates["y"], budget=budget)
+    raise TypeError("use arctan(z) or arctan(x=…, y=…) with both coordinate keywords")
+"#,
+        );
+    }
 }
 
 /// The class an operation is a method (or static method) of, if any.
@@ -283,6 +314,9 @@ fn imports(operations: &[&Operation], stub: bool) -> String {
     let mut classes = BTreeSet::new();
     for operation in operations {
         classes.insert("Expression");
+        if operation.name == "arctan_xy" && stub {
+            typing.insert("overload");
+        }
         if operation.name == "solve" {
             typing.insert("Iterable");
         }

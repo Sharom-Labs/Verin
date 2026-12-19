@@ -1,7 +1,7 @@
 //! Jets of the named elementary functions (registered by name, not
 //! built-ins).
 //!
-//! The inverse functions and `arctan2` are integrated from their
+//! The inverse functions and `arctan_xy` are integrated from their
 //! derivatives: with `f′(u) = g(u)`, `f(a + t) = f(u₀) + ∫ g(u)·u′`, so
 //! `f_k = (g·u′)_(k-1) / k`, with `g` from existing jet operations
 //! (powers, reciprocals) and only `f_0` from the function's enclosure:
@@ -14,7 +14,7 @@
 //! | `arsinh` | `(1 + u²)^(-1/2)` |
 //! | `arcosh` | `(u + 1)^(-1/2) · (u - 1)^(-1/2)` |
 //! | `artanh` | `(1 - u²)^-1` |
-//! | `arctan2(y, x)` | `(x y′ - y x′) / (x² + y²)` (the whole rate) |
+//! | `arctan(x=x, y=y)` | `(x y′ - y x′) / (x² + y²)` (the whole rate) |
 //!
 //! Each `g` is undefined exactly where `f` is undefined or not
 //! differentiable off its cuts (`arcsin` at `±1`, `arctan` at `±i`), so
@@ -22,7 +22,7 @@
 //! unless the path cannot leave the cut (see [`super::cuts`]); the cut is
 //! where `1 - u²` (`arcsin`, `arccos`, `artanh`), `1 + u²` (`arctan`,
 //! `arsinh`), or `u - 1` (`arcosh`) lies on `(-∞, 0]`, and `y = 0, x ≤ 0`
-//! for `arctan2`. `arctan2` is defined for real arguments only: a jet with
+//! for `arctan_xy`. `arctan_xy` is defined for real arguments only: a jet with
 //! a non-real coefficient is undefined (not differentiable) beyond its
 //! value.
 //!
@@ -42,7 +42,7 @@ pub(crate) enum Named {
     Arcsin,
     Arccos,
     Arctan,
-    Arctan2,
+    ArctanXY,
     Sinh,
     Cosh,
     Tanh,
@@ -55,7 +55,7 @@ const NAMES: [(&str, Named); 10] = [
     ("arcsin", Named::Arcsin),
     ("arccos", Named::Arccos),
     ("arctan", Named::Arctan),
-    ("arctan2", Named::Arctan2),
+    ("arctan_xy", Named::ArctanXY),
     ("sinh", Named::Sinh),
     ("cosh", Named::Cosh),
     ("tanh", Named::Tanh),
@@ -103,7 +103,7 @@ fn real(value: &Evaluation) -> Option<bool> {
 }
 
 impl Taylor {
-    /// The jet of `function(arguments)` (`second` is used by `arctan2`
+    /// The jet of `function(arguments)` (`second` is used by `arctan_xy`
     /// only); with `cut`, undefined beyond the value on the function's cut.
     pub(super) fn named(
         &self,
@@ -125,7 +125,7 @@ impl Taylor {
         }
         let g = match named {
             Named::Sinh | Named::Cosh | Named::Tanh => return self.hyperbolic(evaluator, named, u),
-            Named::Arctan2 => return self.arctan2(evaluator, function, first, second, cut),
+            Named::ArctanXY => return self.arctan_xy(evaluator, function, second, first, cut),
             Named::Arcsin => {
                 let base = self.one_plus_square(evaluator, u, -1)?;
                 self.power(evaluator, &base, &minus_half, false)?
@@ -174,16 +174,16 @@ impl Taylor {
             Named::Arcsin | Named::Arccos | Named::Artanh => (-1, 1),
             Named::Arctan | Named::Arsinh => (1, 1),
             Named::Arcosh => return Ok(Some(Self::sum(evaluator, vec![u.clone(), number(-1)])?)),
-            Named::Arctan2 | Named::Sinh | Named::Cosh | Named::Tanh => return Ok(None),
+            Named::ArctanXY | Named::Sinh | Named::Cosh | Named::Tanh => return Ok(None),
         };
         let square = Self::product(evaluator, vec![number(sign), u.clone(), u.clone()])?;
         Ok(Some(Self::sum(evaluator, vec![number(shift), square])?))
     }
 
-    /// `arctan2(y, x)`: the value from the enclosure, the rest integrated
+    /// `arctan(x=x, y=y)`: the value from the enclosure, the rest integrated
     /// from `(x y′ - y x′) / (x² + y²)`; with `cut`, undefined beyond the
     /// value on the cut `y = 0, x ≤ 0`.
-    fn arctan2(
+    fn arctan_xy(
         &self,
         evaluator: &mut Evaluator<'_, '_>,
         function: FunctionId,
@@ -207,7 +207,7 @@ impl Taylor {
                 None => {}
             }
         }
-        let value = evaluator.apply(function, vec![y[0].clone(), x[0].clone()])?;
+        let value = evaluator.apply(function, vec![x[0].clone(), y[0].clone()])?;
         if realness == Some(false) {
             let mut jet = self.filled(Evaluation::Undefined);
             jet[0] = value;

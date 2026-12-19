@@ -148,7 +148,7 @@ impl Walk<'_, '_> {
                         let w = ctx.add(u, minus_one)?;
                         self.function_cut(w, u)
                     }
-                    Named::Arctan2 => Ok(false),
+                    Named::ArctanXY => Ok(false),
                 }
             }
             _ => Ok(false),

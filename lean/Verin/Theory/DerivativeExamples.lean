@@ -77,5 +77,5 @@ theorem regularAngles :
     HasDerivAt (fun t : ℝ => Complex.arg ⟨t,1⟩) (-1) 0 := by
   have h := hasDerivAt_id' (0:ℝ)
   refine ⟨(derivativePhaseSlitPlane (h.ofReal_comp.add_const I) (by simp [Complex.mem_slitPlane_iff])).differentiableAt,?_⟩
-  simpa using derivativeArctan2OffCut h (hasDerivAt_const _ 1) (.inr one_ne_zero)
+  simpa using derivativeArctanXYOffCut h (hasDerivAt_const _ 1) (.inr one_ne_zero)
 end Verin.Theory

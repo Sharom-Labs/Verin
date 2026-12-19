@@ -82,16 +82,16 @@ fn chain_factors_check() {
         "arsinh(1/x)",
         "arcosh(2*x)",
         "artanh(x/2)",
-        "arctan2(x**2, x + 1)",
-        "arctan2(3, x)",
+        "arctan(x=x + 1, y=x**2)",
+        "arctan(x=x, y=3)",
     ]);
 }
 
-/// The derivative of `arctan2(y, x)` for real `y` and `x` in one of them.
+/// The derivative of `arctan(x=x, y=y)` for real `y` and `x` in one of them.
 fn arctan2_rule_checks(first: bool) {
     with_ctx(|ctx| {
         let (x, y) = (real(ctx, "x"), real(ctx, "y"));
-        let e = call(ctx, "arctan2", &[y, x]);
+        let e = call(ctx, "arctan_xy", &[x, y]);
         let variable = if first { y } else { x };
         let result = ctx.force(ctx.derivative(e, variable, DerivativeOptions::default())?)?;
         let level = check(ctx, e, variable, 1, result)?;
@@ -195,7 +195,7 @@ fn wrong_rules_are_refuted(claims: &[(&str, &str)]) {
 fn a_wrong_arctan2_rule_is_refuted() {
     with_ctx(|ctx| {
         let (x, y) = (real(ctx, "x"), real(ctx, "y"));
-        let e = call(ctx, "arctan2", &[y, x]);
+        let e = call(ctx, "arctan_xy", &[x, y]);
         // The sign of ∂/∂x flipped.
         let wrong = parse(ctx, "y/(x**2 + y**2)");
         let wrong = ctx.force(ctx.replace_matching(
@@ -307,7 +307,7 @@ fn compositions_check() {
         "x*arctan(x)",
         "exp(arcsin(x))",
         "arsinh(x)**2",
-        "sin(arctan2(x, 2))",
+        "sin(arctan(x=2, y=x))",
         "arctan(sinh(x))",
         "tanh(arcosh(x))",
     ]);

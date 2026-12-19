@@ -14,7 +14,7 @@
 //! | `arctan(u)`, `arsinh(u)` | `1 + u²` |
 //! | `arcosh(u)` | `u - 1` |
 //!
-//! `arctan2(y, x)` (real arguments) has the cut `y = 0, x ≤ 0`: its guard
+//! `arctan(x=x, y=y)` (real arguments) has the cut `y = 0, x ≤ 0`: its guard
 //! is `x > 0 ∨ y ≠ 0`, Mathlib's `mem_slitPlane_iff` for `x + iy`, and none
 //! when `y` does not depend on the variable (the path then stays on one
 //! side or on the cut itself).
@@ -102,15 +102,15 @@ impl Differentiator<'_, '_> {
         Ok(())
     }
 
-    /// `arctan2(y, x)`: `x > 0 ∨ y ≠ 0` unless `y` is constant along the
+    /// `arctan(x=x, y=y)`: `x > 0 ∨ y ≠ 0` unless `y` is constant along the
     /// path or the facts prove it.
     pub(super) fn arctan2_cut(&mut self, y: Expr, x: Expr) -> Result<(), Error> {
         let ctx = self.ctx;
         if !self.mentions(y)? {
-            self.cite("Verin.Rules.derivativeArctan2FixedY");
+            self.cite("Verin.Rules.derivativeArctanXYFixedY");
             return Ok(());
         }
-        self.cite("Verin.Rules.derivativeArctan2OffCut");
+        self.cite("Verin.Rules.derivativeArctanXYOffCut");
         let nonzero = FactBits::NONZERO | FactBits::POSITIVE | FactBits::NEGATIVE;
         if ctx.facts(x)?.bits.0 & FactBits::POSITIVE != 0 || ctx.facts(y)?.bits.0 & nonzero != 0 {
             return Ok(());

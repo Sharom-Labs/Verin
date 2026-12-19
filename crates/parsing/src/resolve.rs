@@ -74,7 +74,16 @@ pub(crate) fn call(
     if let Some(head) = primed(ctx, name, decorations, arguments.len())? {
         return ctx.apply(head, arguments);
     }
-    let suggestions = ctx.registry().suggest_function(name);
+    let suggestions = verin_hints::elementary_name(name)
+        .filter(|preferred| {
+            ctx.registry()
+                .function(verin_hints::elementary_lookup_name(preferred))
+                .is_some()
+        })
+        .map_or_else(
+            || ctx.registry().suggest_function(name),
+            |preferred| vec![preferred.to_owned()],
+        );
     let hint = match suggestions.as_slice() {
         [] => String::new(),
         [only] => format!("; did you mean '{only}'?"),

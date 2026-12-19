@@ -64,7 +64,7 @@ impl Expander<'_, '_> {
                     _ => self.quotient(&sine, &cosine, bound),
                 }
             }
-            Named::Arctan2 => Err(self.no_rule(e)),
+            Named::ArctanXY => Err(self.no_rule(e)),
             inverse => self.inverse(inverse, arguments[0], bound),
         }
     }

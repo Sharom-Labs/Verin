@@ -83,9 +83,9 @@ fn inverse_function_rules_cite_known_theorems_and_check() {
             "arccos(-1/3)",
             "arctan(sqrt(3))",
             "arctan(-x)",
-            "arctan2(1, -1)",
-            "arctan2(-1, -1)",
-            "arctan2(2, 0)",
+            "arctan(x=-1, y=1)",
+            "arctan(x=-1, y=-1)",
+            "arctan(x=0, y=2)",
             "arcosh(-1/2)",
             "artanh(-x)",
             "arsinh(-x)",
@@ -106,8 +106,8 @@ fn inverse_function_rules_cite_known_theorems_and_check() {
             for text in texts {
                 verin_parsing::parse(ctx, text, false)?;
             }
-            let arctan2 = ctx.registry().function("arctan2").unwrap();
-            ctx.construct(arctan2, &[r, p])?;
+            let arctan_xy = ctx.registry().function("arctan_xy").unwrap();
+            ctx.construct(arctan_xy, &[p, r])?;
             Ok(())
         });
         result?;
@@ -132,10 +132,10 @@ fn inverse_function_rules_cite_known_theorems_and_check() {
             "Verin.Rules.arccosCos",
             "Verin.Rules.arccosNegate",
             "Verin.Rules.arctanTan",
-            "Verin.Rules.arctan2UpperLeft",
-            "Verin.Rules.arctan2LowerLeft",
-            "Verin.Rules.arctan2Up",
-            "Verin.Rules.arctan2RightHalf",
+            "Verin.Rules.arctanXYUpperLeft",
+            "Verin.Rules.arctanXYLowerLeft",
+            "Verin.Rules.arctanXYUp",
+            "Verin.Rules.arctanXYRightHalf",
             "Verin.Rules.arcoshCos",
             "Verin.Rules.cosSupplement",
             "Verin.Rules.artanhNegate",

@@ -3,6 +3,7 @@
 from fractions import Fraction
 
 import pytest
+import verin
 
 from verin import (
     E, I, Expression, Float, Integer, Rational, Symbol, Undefined, cos, exp, log, pi, sin, sqrt, tan,
@@ -17,8 +18,9 @@ x = Symbol("x")
         ("arcsin(1/2)", "π/6"),
         ("arccos(-1/2)", "2·π/3"),
         ("arctan(sqrt(3))", "π/3"),
-        ("arctan2(1, -1)", "3·π/4"),
-        ("arctan2(x, x)", "arctan2(x, x)"),
+        ("arctan(x=-1, y=1)", "3·π/4"),
+        ("arctan(x=x, y=x)", "arctan(x=x, y=x)"),
+        ("arctan(x=1, y=2)", "arctan(x=1, y=2)"),
         ("cosh(log(2))", "5/4"),
         ("sinh(-x)", "-sinh(x)"),
         ("arcosh(0)", "π·ⅈ/2"),
@@ -46,13 +48,18 @@ def test_latex():
     assert Expression.parse("arsinh(x)").to_latex() == "\\operatorname{arsinh}\\left(x\\right)"
 
 
-@pytest.mark.parametrize("text", ["arctan(I)", "artanh(1)", "arctan2(0, 0)"])
+@pytest.mark.parametrize("text", ["arctan(I)", "artanh(1)", "arctan(x=0, y=0)"])
 def test_poles_are_undefined(text):
     with pytest.raises(Undefined):
         Expression.parse(text)
 
 
-FUNCTIONS = (exp, log, sin, cos, tan, sqrt)
+FUNCTIONS = (exp, log, sin, cos, tan, sqrt) + tuple(
+    getattr(verin, name) for name in (
+        "arcsin", "arccos", "arctan", "sinh", "cosh", "tanh", "arsinh", "arcosh", "artanh",
+        "sec", "csc", "cot", "sech", "csch", "coth",
+    )
+)
 
 
 @pytest.mark.parametrize("function", FUNCTIONS)
@@ -77,6 +84,9 @@ def test_callables_accept_exact_python_operands_but_not_host_floats(function):
 @pytest.mark.parametrize(
     "function, local_derivative, slit",
     [
+        (verin.sinh, "cosh({u})", False),
+        (verin.cosh, "sinh({u})", False),
+        (verin.tanh, "1-tanh({u})^2", False),
         (exp, "exp({u})", False),
         (log, "1/({u})", True),
         (sin, "cos({u})", False),
@@ -100,3 +110,47 @@ def test_constants_participate_in_exact_construction():
     assert log(E) == Integer(1)
     assert sqrt(-1) == I
     assert I**2 == Integer(-1)
+
+
+@pytest.mark.parametrize("first, second", [(1, 2), (-3, 5), (-5, -2), (3, -4), ("x", "x+1")])
+def test_point_angle_keyword_order_and_round_trip(first, second):
+    first = Expression.parse(str(first))
+    second = Expression.parse(str(second))
+    value = verin.arctan(y=second, x=first)
+    assert value == Expression.parse(f"arctan(x={first}, y={second})")
+    assert Expression.parse(str(value)) == value
+    assert eval(repr(value), {"Expression": Expression, "arctan": verin.arctan, "x": x}) == value
+
+
+@pytest.mark.parametrize("args, kwargs, source", [
+    ((1, 2), {}, "arctan(1, 2)"), ((), {"x": 1}, "arctan(x=1)"),
+    ((1,), {"y": 2}, "arctan(1, y=2)"), ((), {"z": 1}, "arctan(z=1)"),
+])
+def test_point_angle_requires_both_coordinate_keywords(args, kwargs, source):
+    with pytest.raises(TypeError, match=r"arctan\(x=…, y=…\)"):
+        verin.arctan(*args, **kwargs)
+    with pytest.raises(verin.UsageError, match=r"arctan\(x=…, y=…\)"):
+        Expression.parse(source)
+
+
+@pytest.mark.parametrize("foreign, preferred", [
+    ("asin", "arcsin"), ("acos", "arccos"), ("atan", "arctan"),
+    ("atan2", "arctan(x=…, y=…)"), ("arctan2", "arctan(x=…, y=…)"),
+    ("asinh", "arsinh"), ("arcsinh", "arsinh"), ("acosh", "arcosh"),
+    ("arccosh", "arcosh"), ("atanh", "artanh"), ("arctanh", "artanh"),
+])
+def test_foreign_spellings_suggest_the_public_name(foreign, preferred):
+    with pytest.raises(AttributeError) as attr:
+        getattr(verin, foreign)
+    with pytest.raises(verin.UnknownName) as parse:
+        Expression.parse(f"{foreign}(x)")
+    assert f"did you mean '{preferred}'?" in str(attr.value)
+    assert f"did you mean '{preferred}'?" in str(parse.value)
+
+
+@pytest.mark.parametrize("name, expected", [
+    ("sec", "cos(x)^-1"), ("csc", "sin(x)^-1"), ("cot", "cos(x)*sin(x)^-1"),
+    ("sech", "cosh(x)^-1"), ("csch", "sinh(x)^-1"), ("coth", "cosh(x)*sinh(x)^-1"),
+])
+def test_reciprocals_construct_powers(name, expected):
+    assert getattr(verin, name)(x) == Expression.parse(expected)

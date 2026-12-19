@@ -6,7 +6,7 @@ public import Mathlib.Analysis.SpecialFunctions.Complex.Arctan
 public import Mathlib.Analysis.SpecialFunctions.Trigonometric.Inverse
 
 /-! Inverse trigonometric functions: `arcsin`, `arccos`, `arctan`, and the
-    angle of a point `arctan2`. Mathlib has no complex `arcsin`, so Verin
+    angle of a point `arctanXY`. Mathlib has no complex `arcsin`, so Verin
     defines each through the principal `log` and the principal square root
     `t ^ (1/2)` (Kahan's formulas, also DLMF's, SymPy's, and mpmath's):
 
@@ -18,7 +18,7 @@ public import Mathlib.Analysis.SpecialFunctions.Trigonometric.Inverse
       cuts on the imaginary axis beyond `±i`, odd everywhere (Mathlib's
       `Complex.arctan`, one `log` of the quotient, is not odd on the lower
       cut);
-    - `arctan2 y x = arg(x + iy)` for real `y`, `x` not both zero, in
+    - `arctanXY x y = arg(x + iy)` for real `y`, `x` not both zero, in
       `(-π, π]`; undefined for non-real arguments and at the origin.
 
     As in `Domains`, `none` denotes an undefined term. -/
@@ -37,11 +37,11 @@ open Real (pi)
   classical
   exact if ArctanDefined z then some ((log (1 + I * z) - log (1 - I * z)) / (2 * I)) else none
 
-@[expose] def Arctan2Defined (y x : ℂ) : Prop := y.im = 0 ∧ x.im = 0 ∧ (x ≠ 0 ∨ y ≠ 0)
+@[expose] def ArctanXYDefined (x y : ℂ) : Prop := y.im = 0 ∧ x.im = 0 ∧ (x ≠ 0 ∨ y ≠ 0)
 
-@[expose] noncomputable def arctan2Value (y x : ℂ) : Option ℂ := by
+@[expose] noncomputable def arctanXYValue (x y : ℂ) : Option ℂ := by
   classical
-  exact if Arctan2Defined y x then some ((arg (x + y * I) : ℝ) : ℂ) else none
+  exact if ArctanXYDefined x y then some ((arg (x + y * I) : ℝ) : ℂ) else none
 
 /- Definedness. -/
 
@@ -57,17 +57,17 @@ theorem arctanAt (z : ℂ) (hz : 1 + z ^ 2 ≠ 0) :
 theorem rejectArctanImaginaryUnit : arctanValue I = none ∧ arctanValue (-I) = none := by
   constructor <;> simp [arctanValue, ArctanDefined, Complex.I_sq]
 
-theorem arctan2Domain (y x : ℂ) :
-    (arctan2Value y x).isSome ↔ y.im = 0 ∧ x.im = 0 ∧ (x ≠ 0 ∨ y ≠ 0) := by
+theorem arctanXYDomain (x y : ℂ) :
+    (arctanXYValue x y).isSome ↔ y.im = 0 ∧ x.im = 0 ∧ (x ≠ 0 ∨ y ≠ 0) := by
   classical
-  by_cases h : Arctan2Defined y x
-  · simp only [arctan2Value, h, ↓reduceIte, Option.isSome_some, true_iff]
+  by_cases h : ArctanXYDefined x y
+  · simp only [arctanXYValue, h, ↓reduceIte, Option.isSome_some, true_iff]
     exact h
-  · simp only [arctan2Value, h, ↓reduceIte, Option.isSome_none, Bool.false_eq_true, false_iff]
+  · simp only [arctanXYValue, h, ↓reduceIte, Option.isSome_none, Bool.false_eq_true, false_iff]
     exact h
 
-theorem rejectArctan2Origin : arctan2Value 0 0 = none := by
-  simp [arctan2Value, Arctan2Defined]
+theorem rejectArctanXYOrigin : arctanXYValue 0 0 = none := by
+  simp [arctanXYValue, ArctanXYDefined]
 
 /- arcsin. -/
 
@@ -287,20 +287,20 @@ theorem arctanPositive (x : ℝ) (hx : 0 < x) : ∃ r : ℝ, arctanValue x = som
 theorem arctanNegative (x : ℝ) (hx : x < 0) : ∃ r : ℝ, arctanValue x = some r ∧ r < 0 := by
   exact ⟨Real.arctan x, arctanReal x, Real.arctan_lt_zero.2 hx⟩
 
-/- arctan2. -/
+/- arctanXY. -/
 
-/-- `arctan2` of a defined pair is the angle of `x + iy`. -/
-private lemma arctan2At (y x : ℂ) (h : Arctan2Defined y x) :
-    arctan2Value y x = some ((arg (x + y * I) : ℝ) : ℂ) := by
-  simp [arctan2Value, h]
+/-- `arctanXY` of a defined pair is the angle of `x + iy`. -/
+private lemma arctanXYAt (x y : ℂ) (h : ArctanXYDefined x y) :
+    arctanXYValue x y = some ((arg (x + y * I) : ℝ) : ℂ) := by
+  simp [arctanXYValue, h]
 
-private lemma arctan2RealAt (y x : ℝ) (h : x ≠ 0 ∨ y ≠ 0) :
-    arctan2Value y x = some ((arg (x + y * I) : ℝ) : ℂ) :=
-  arctan2At _ _ ⟨by simp, by simp, by exact_mod_cast h⟩
+private lemma arctanXYRealAt (x y : ℝ) (h : x ≠ 0 ∨ y ≠ 0) :
+    arctanXYValue x y = some ((arg (x + y * I) : ℝ) : ℂ) :=
+  arctanXYAt _ _ ⟨by simp, by simp, by exact_mod_cast h⟩
 
-theorem arctan2RightHalf (y x : ℝ) (hx : 0 < x) :
-    arctan2Value y x = arctanValue ((y / x : ℝ) : ℂ) := by
-  rw [arctan2RealAt y x (Or.inl hx.ne'), arctanReal]
+theorem arctanXYRightHalf (x y : ℝ) (hx : 0 < x) :
+    arctanXYValue x y = arctanValue ((y / x : ℝ) : ℂ) := by
+  rw [arctanXYRealAt x y (Or.inl hx.ne'), arctanReal]
   have hre : ((x : ℂ) + y * I).re = x := by simp
   have him : ((x : ℂ) + y * I).im = y := by simp
   have ht := Complex.tan_arg ((x : ℂ) + y * I)
@@ -309,9 +309,9 @@ theorem arctan2RightHalf (y x : ℝ) (hx : 0 < x) :
   rw [abs_lt] at hb
   rw [← ht, Real.arctan_tan hb.1 hb.2]
 
-theorem arctan2UpperLeft (y x : ℝ) (hx : x < 0) (hy : 0 ≤ y) :
-    arctan2Value y x = (arctanValue ((y / x : ℝ) : ℂ)).map (fun t => t + (pi : ℂ)) := by
-  rw [arctan2RealAt y x (Or.inl hx.ne), arctanReal]
+theorem arctanXYUpperLeft (x y : ℝ) (hx : x < 0) (hy : 0 ≤ y) :
+    arctanXYValue x y = (arctanValue ((y / x : ℝ) : ℂ)).map (fun t => t + (pi : ℂ)) := by
+  rw [arctanXYRealAt x y (Or.inl hx.ne), arctanReal]
   have hre : ((x : ℂ) + y * I).re = x := by simp
   have him : ((x : ℂ) + y * I).im = y := by simp
   have ht := Complex.tan_arg ((x : ℂ) + y * I)
@@ -327,9 +327,9 @@ theorem arctan2UpperLeft (y x : ℝ) (hx : x < 0) (hy : 0 ≤ y) :
   simp only [Option.map_some, Option.some.injEq]
   push_cast; ring
 
-theorem arctan2LowerLeft (y x : ℝ) (hx : x < 0) (hy : y < 0) :
-    arctan2Value y x = (arctanValue ((y / x : ℝ) : ℂ)).map (fun t => t - (pi : ℂ)) := by
-  rw [arctan2RealAt y x (Or.inl hx.ne), arctanReal]
+theorem arctanXYLowerLeft (x y : ℝ) (hx : x < 0) (hy : y < 0) :
+    arctanXYValue x y = (arctanValue ((y / x : ℝ) : ℂ)).map (fun t => t - (pi : ℂ)) := by
+  rw [arctanXYRealAt x y (Or.inl hx.ne), arctanReal]
   have hre : ((x : ℂ) + y * I).re = x := by simp
   have him : ((x : ℂ) + y * I).im = y := by simp
   have ht := Complex.tan_arg ((x : ℂ) + y * I)
@@ -345,43 +345,43 @@ theorem arctan2LowerLeft (y x : ℝ) (hx : x < 0) (hy : y < 0) :
   simp only [Option.map_some, Option.some.injEq]
   push_cast; ring
 
-theorem arctan2Up (y : ℝ) (hy : 0 < y) : arctan2Value y 0 = some (pi / 2) := by
-  rw [arctan2At _ _ ⟨by simp, by simp, Or.inr (by exact_mod_cast hy.ne')⟩, zero_add,
+theorem arctanXYUp (y : ℝ) (hy : 0 < y) : arctanXYValue 0 y = some (pi / 2) := by
+  rw [arctanXYAt _ _ ⟨by simp, by simp, Or.inr (by exact_mod_cast hy.ne')⟩, zero_add,
     Complex.arg_real_mul I hy, Complex.arg_I]
   congr 1
 
-theorem arctan2Down (y : ℝ) (hy : y < 0) : arctan2Value y 0 = some (-(pi / 2)) := by
-  rw [arctan2At _ _ ⟨by simp, by simp, Or.inr (by exact_mod_cast hy.ne)⟩, zero_add,
+theorem arctanXYDown (y : ℝ) (hy : y < 0) : arctanXYValue 0 y = some (-(pi / 2)) := by
+  rw [arctanXYAt _ _ ⟨by simp, by simp, Or.inr (by exact_mod_cast hy.ne)⟩, zero_add,
     show (y : ℂ) * I = ((-y : ℝ) : ℂ) * (-I) by push_cast; ring,
     Complex.arg_real_mul (-I) (neg_pos.2 hy), Complex.arg_neg_I]
   congr 1
 
 /-- Real wherever defined, with the sign of `y`. -/
-theorem arctan2Real (y x : ℂ) (w : ℂ) (h : arctan2Value y x = some w) : ∃ r : ℝ, w = r := by
-  unfold arctan2Value at h
+theorem arctanXYReal (x y : ℂ) (w : ℂ) (h : arctanXYValue x y = some w) : ∃ r : ℝ, w = r := by
+  unfold arctanXYValue at h
   split_ifs at h
   exact ⟨_, (Option.some.inj h).symm⟩
 
-theorem arctan2Positive (y x : ℝ) (hy : 0 < y) :
-    ∃ r : ℝ, arctan2Value y x = some r ∧ 0 < r := by
-  refine ⟨_, arctan2RealAt y x (Or.inr hy.ne'), ?_⟩
+theorem arctanXYPositive (x y : ℝ) (hy : 0 < y) :
+    ∃ r : ℝ, arctanXYValue x y = some r ∧ 0 < r := by
+  refine ⟨_, arctanXYRealAt x y (Or.inr hy.ne'), ?_⟩
   have him : ((x : ℂ) + y * I).im = y := by simp
   apply lt_of_le_of_ne (Complex.arg_nonneg_iff.2 (by rw [him]; exact hy.le))
   intro h
   have := (Complex.arg_eq_zero_iff.1 h.symm).2
   rw [him] at this; linarith
 
-theorem arctan2Negative (y x : ℝ) (hy : y < 0) :
-    ∃ r : ℝ, arctan2Value y x = some r ∧ r < 0 := by
-  refine ⟨_, arctan2RealAt y x (Or.inr hy.ne), ?_⟩
+theorem arctanXYNegative (x y : ℝ) (hy : y < 0) :
+    ∃ r : ℝ, arctanXYValue x y = some r ∧ r < 0 := by
+  refine ⟨_, arctanXYRealAt x y (Or.inr hy.ne), ?_⟩
   have him : ((x : ℂ) + y * I).im = y := by simp
   exact Complex.arg_neg_iff.2 (by rw [him]; exact hy)
 
 example := arctanDomain 0
 example := arctanAt 0 (by norm_num)
 example := rejectArctanImaginaryUnit
-example := arctan2Domain 1 1
-example := rejectArctan2Origin
+example := arctanXYDomain 1 1
+example := rejectArctanXYOrigin
 example := arcsinZero
 example := arcsinSin 0 (by linarith [Real.pi_pos]) (by linarith [Real.pi_pos])
 example := arcsinNegate 0
@@ -401,12 +401,12 @@ example := tanArctan 0 (by norm_num)
 example := arctanReal 0
 example := arctanPositive 1 one_pos
 example := arctanNegative (-1) (by norm_num)
-example := arctan2RightHalf 0 1 one_pos
-example := arctan2UpperLeft 0 (-1) (by norm_num) le_rfl
-example := arctan2LowerLeft (-1) (-1) (by norm_num) (by norm_num)
-example := arctan2Up 1 one_pos
-example := arctan2Down (-1) (by norm_num)
-example := arctan2Positive 1 1 one_pos
-example := arctan2Negative (-1) 1 (by norm_num)
+example := arctanXYRightHalf 1 0 one_pos
+example := arctanXYUpperLeft (-1) 0 (by norm_num) le_rfl
+example := arctanXYLowerLeft (-1) (-1) (by norm_num) (by norm_num)
+example := arctanXYUp 1 one_pos
+example := arctanXYDown (-1) (by norm_num)
+example := arctanXYPositive 1 1 one_pos
+example := arctanXYNegative 1 (-1) (by norm_num)
 
 end Verin.Rules

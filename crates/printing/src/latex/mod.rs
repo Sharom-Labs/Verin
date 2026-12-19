@@ -491,6 +491,17 @@ impl<'w> Printer<'_, 'w> {
         descriptor: &verin_kernel::FunctionDescriptor,
         arguments: &'w [Expr],
     ) -> Result<(), Error> {
+        if descriptor.name == "arctan_xy"
+            && descriptor.decorations.is_empty()
+            && let [x, y] = arguments
+        {
+            self.out.push_str(r"\arctan\left(x=");
+            self.expression(*x, level::IMPLIES)?;
+            self.out.push_str(", y=");
+            self.expression(*y, level::IMPLIES)?;
+            self.out.push_str(r"\right)");
+            return Ok(());
+        }
         name::write_head(self.ctx, descriptor, self.out)?;
         if descriptor.arity != Some(0) || !arguments.is_empty() {
             self.arguments(arguments)?;

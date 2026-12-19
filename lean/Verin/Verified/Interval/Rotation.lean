@@ -73,12 +73,12 @@ theorem arsinhImaginary {k e s c t run} (env : Atan.Environment k e s run) (lg :
   have hd : box (Rules.arcsin (I*z)) d := by simpa [eq] using h a ea d ed
   rw [← rotateAsin]; exact back hd
 
-theorem atan2 {k e s run} (env : Atan.Environment k e s run) (hr : ready (some run))
+theorem arctanXY {k e s run} (env : Atan.Environment k e s run) (hr : ready (some run))
     {x y : ℝ} {a b} (ha : Holds x a) (hb : Holds y b) (p : U64) (hp : p.val+24 ≤ 1048576) :
-    point_angle.point_angle k e s b a p run ⦃ success (fun d => ∃ t : ℝ, Rules.arctan2Value y x = some t ∧ Holds t d) ⦄ := by
+    point_angle.point_angle k e s b a p run ⦃ success (fun d => ∃ t : ℝ, Rules.arctanXYValue x y = some t ∧ Holds t d) ⦄ := by
   apply spec_mono (angleNz env hr (z := ⟨x,y⟩) ha hb p hp); intro r h d e
   obtain ⟨nz,hd⟩ := h d e
-  have defd : Rules.Arctan2Defined y x := by
-    simp [Rules.Arctan2Defined]; by_contra! k; exact nz (Complex.ext k.1 k.2)
-  refine ⟨_,?_,hd⟩; simp [Rules.arctan2Value,defd,show (x:ℂ)+y*I = ⟨x,y⟩ by apply Complex.ext <;> simp]
+  have defd : Rules.ArctanXYDefined x y := by
+    simp [Rules.ArctanXYDefined]; by_contra! k; exact nz (Complex.ext k.1 k.2)
+  refine ⟨_,?_,hd⟩; simp [Rules.arctanXYValue,defd,show (x:ℂ)+y*I = ⟨x,y⟩ by apply Complex.ext <;> simp]
 end Verin.Verified.Interval

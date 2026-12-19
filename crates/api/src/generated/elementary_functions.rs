@@ -7,7 +7,7 @@ use verin_kernel::{Ctx, Error, Expr, Value};
 use crate::{CallBudget, OperationCache, TypedCall, into_expression};
 
 /// The operations this area declares, for `RegistryBuilder::finish`.
-pub(crate) const OPERATION_NAMES: &[&str] = &["log", "sin", "cos", "tan", "sqrt", "pi", "e", "i", "magnitude", "conjugate", "real_part", "imaginary_part", "sign", "phase"];
+pub(crate) const OPERATION_NAMES: &[&str] = &["log", "sin", "cos", "tan", "sqrt", "arcsin", "arccos", "arctan", "arctan_xy", "sinh", "cosh", "tanh", "arsinh", "arcosh", "artanh", "sec", "csc", "cot", "sech", "csch", "coth", "pi", "e", "i", "magnitude", "conjugate", "real_part", "imaginary_part", "sign", "phase"];
 
 /// The operations whose calls may be answered from a result cache.
 pub(crate) const CACHEABLE_OPERATIONS: &[&str] = &[];
@@ -19,6 +19,22 @@ pub(crate) const OPERATION_SIGNATURES: &[crate::OperationSignature] = &[
     crate::OperationSignature { name: "cos", parameters: &[crate::ParameterType::Expression], pending_class: crate::PendingClass::Expression, result: crate::CallResultKind::Expression },
     crate::OperationSignature { name: "tan", parameters: &[crate::ParameterType::Expression], pending_class: crate::PendingClass::Expression, result: crate::CallResultKind::Expression },
     crate::OperationSignature { name: "sqrt", parameters: &[crate::ParameterType::Expression], pending_class: crate::PendingClass::Expression, result: crate::CallResultKind::Expression },
+    crate::OperationSignature { name: "arcsin", parameters: &[crate::ParameterType::Expression], pending_class: crate::PendingClass::Expression, result: crate::CallResultKind::Expression },
+    crate::OperationSignature { name: "arccos", parameters: &[crate::ParameterType::Expression], pending_class: crate::PendingClass::Expression, result: crate::CallResultKind::Expression },
+    crate::OperationSignature { name: "arctan", parameters: &[crate::ParameterType::Expression], pending_class: crate::PendingClass::Expression, result: crate::CallResultKind::Expression },
+    crate::OperationSignature { name: "arctan_xy", parameters: &[crate::ParameterType::Expression, crate::ParameterType::Expression], pending_class: crate::PendingClass::Expression, result: crate::CallResultKind::Expression },
+    crate::OperationSignature { name: "sinh", parameters: &[crate::ParameterType::Expression], pending_class: crate::PendingClass::Expression, result: crate::CallResultKind::Expression },
+    crate::OperationSignature { name: "cosh", parameters: &[crate::ParameterType::Expression], pending_class: crate::PendingClass::Expression, result: crate::CallResultKind::Expression },
+    crate::OperationSignature { name: "tanh", parameters: &[crate::ParameterType::Expression], pending_class: crate::PendingClass::Expression, result: crate::CallResultKind::Expression },
+    crate::OperationSignature { name: "arsinh", parameters: &[crate::ParameterType::Expression], pending_class: crate::PendingClass::Expression, result: crate::CallResultKind::Expression },
+    crate::OperationSignature { name: "arcosh", parameters: &[crate::ParameterType::Expression], pending_class: crate::PendingClass::Expression, result: crate::CallResultKind::Expression },
+    crate::OperationSignature { name: "artanh", parameters: &[crate::ParameterType::Expression], pending_class: crate::PendingClass::Expression, result: crate::CallResultKind::Expression },
+    crate::OperationSignature { name: "sec", parameters: &[crate::ParameterType::Expression], pending_class: crate::PendingClass::Expression, result: crate::CallResultKind::Expression },
+    crate::OperationSignature { name: "csc", parameters: &[crate::ParameterType::Expression], pending_class: crate::PendingClass::Expression, result: crate::CallResultKind::Expression },
+    crate::OperationSignature { name: "cot", parameters: &[crate::ParameterType::Expression], pending_class: crate::PendingClass::Expression, result: crate::CallResultKind::Expression },
+    crate::OperationSignature { name: "sech", parameters: &[crate::ParameterType::Expression], pending_class: crate::PendingClass::Expression, result: crate::CallResultKind::Expression },
+    crate::OperationSignature { name: "csch", parameters: &[crate::ParameterType::Expression], pending_class: crate::PendingClass::Expression, result: crate::CallResultKind::Expression },
+    crate::OperationSignature { name: "coth", parameters: &[crate::ParameterType::Expression], pending_class: crate::PendingClass::Expression, result: crate::CallResultKind::Expression },
     crate::OperationSignature { name: "pi", parameters: &[], pending_class: crate::PendingClass::Expression, result: crate::CallResultKind::Expression },
     crate::OperationSignature { name: "e", parameters: &[], pending_class: crate::PendingClass::Expression, result: crate::CallResultKind::Expression },
     crate::OperationSignature { name: "i", parameters: &[], pending_class: crate::PendingClass::Expression, result: crate::CallResultKind::Expression },
@@ -39,6 +55,38 @@ static COS: OperationCache = OperationCache::new("cos");
 static TAN: OperationCache = OperationCache::new("tan");
 
 static SQRT: OperationCache = OperationCache::new("sqrt");
+
+static ARCSIN: OperationCache = OperationCache::new("arcsin");
+
+static ARCCOS: OperationCache = OperationCache::new("arccos");
+
+static ARCTAN: OperationCache = OperationCache::new("arctan");
+
+static ARCTAN_XY: OperationCache = OperationCache::new("arctan_xy");
+
+static SINH: OperationCache = OperationCache::new("sinh");
+
+static COSH: OperationCache = OperationCache::new("cosh");
+
+static TANH: OperationCache = OperationCache::new("tanh");
+
+static ARSINH: OperationCache = OperationCache::new("arsinh");
+
+static ARCOSH: OperationCache = OperationCache::new("arcosh");
+
+static ARTANH: OperationCache = OperationCache::new("artanh");
+
+static SEC: OperationCache = OperationCache::new("sec");
+
+static CSC: OperationCache = OperationCache::new("csc");
+
+static COT: OperationCache = OperationCache::new("cot");
+
+static SECH: OperationCache = OperationCache::new("sech");
+
+static CSCH: OperationCache = OperationCache::new("csch");
+
+static COTH: OperationCache = OperationCache::new("coth");
 
 static PI: OperationCache = OperationCache::new("pi");
 
@@ -128,6 +176,246 @@ pub struct SqrtOptions {
 impl Default for SqrtOptions {
     fn default() -> SqrtOptions {
         SqrtOptions {
+            budget: CallBudget::default(),
+        }
+    }
+}
+
+/// Options for `arcsin`.
+#[derive(Clone, Debug, PartialEq)]
+pub struct ArcsinOptions {
+    /// Time and memory caps for this call.
+    pub budget: CallBudget,
+}
+
+impl Default for ArcsinOptions {
+    fn default() -> ArcsinOptions {
+        ArcsinOptions {
+            budget: CallBudget::default(),
+        }
+    }
+}
+
+/// Options for `arccos`.
+#[derive(Clone, Debug, PartialEq)]
+pub struct ArccosOptions {
+    /// Time and memory caps for this call.
+    pub budget: CallBudget,
+}
+
+impl Default for ArccosOptions {
+    fn default() -> ArccosOptions {
+        ArccosOptions {
+            budget: CallBudget::default(),
+        }
+    }
+}
+
+/// Options for `arctan`.
+#[derive(Clone, Debug, PartialEq)]
+pub struct ArctanOptions {
+    /// Time and memory caps for this call.
+    pub budget: CallBudget,
+}
+
+impl Default for ArctanOptions {
+    fn default() -> ArctanOptions {
+        ArctanOptions {
+            budget: CallBudget::default(),
+        }
+    }
+}
+
+/// Options for `arctan_xy`.
+#[derive(Clone, Debug, PartialEq)]
+pub struct ArctanXyOptions {
+    /// Time and memory caps for this call.
+    pub budget: CallBudget,
+}
+
+impl Default for ArctanXyOptions {
+    fn default() -> ArctanXyOptions {
+        ArctanXyOptions {
+            budget: CallBudget::default(),
+        }
+    }
+}
+
+/// Options for `sinh`.
+#[derive(Clone, Debug, PartialEq)]
+pub struct SinhOptions {
+    /// Time and memory caps for this call.
+    pub budget: CallBudget,
+}
+
+impl Default for SinhOptions {
+    fn default() -> SinhOptions {
+        SinhOptions {
+            budget: CallBudget::default(),
+        }
+    }
+}
+
+/// Options for `cosh`.
+#[derive(Clone, Debug, PartialEq)]
+pub struct CoshOptions {
+    /// Time and memory caps for this call.
+    pub budget: CallBudget,
+}
+
+impl Default for CoshOptions {
+    fn default() -> CoshOptions {
+        CoshOptions {
+            budget: CallBudget::default(),
+        }
+    }
+}
+
+/// Options for `tanh`.
+#[derive(Clone, Debug, PartialEq)]
+pub struct TanhOptions {
+    /// Time and memory caps for this call.
+    pub budget: CallBudget,
+}
+
+impl Default for TanhOptions {
+    fn default() -> TanhOptions {
+        TanhOptions {
+            budget: CallBudget::default(),
+        }
+    }
+}
+
+/// Options for `arsinh`.
+#[derive(Clone, Debug, PartialEq)]
+pub struct ArsinhOptions {
+    /// Time and memory caps for this call.
+    pub budget: CallBudget,
+}
+
+impl Default for ArsinhOptions {
+    fn default() -> ArsinhOptions {
+        ArsinhOptions {
+            budget: CallBudget::default(),
+        }
+    }
+}
+
+/// Options for `arcosh`.
+#[derive(Clone, Debug, PartialEq)]
+pub struct ArcoshOptions {
+    /// Time and memory caps for this call.
+    pub budget: CallBudget,
+}
+
+impl Default for ArcoshOptions {
+    fn default() -> ArcoshOptions {
+        ArcoshOptions {
+            budget: CallBudget::default(),
+        }
+    }
+}
+
+/// Options for `artanh`.
+#[derive(Clone, Debug, PartialEq)]
+pub struct ArtanhOptions {
+    /// Time and memory caps for this call.
+    pub budget: CallBudget,
+}
+
+impl Default for ArtanhOptions {
+    fn default() -> ArtanhOptions {
+        ArtanhOptions {
+            budget: CallBudget::default(),
+        }
+    }
+}
+
+/// Options for `sec`.
+#[derive(Clone, Debug, PartialEq)]
+pub struct SecOptions {
+    /// Time and memory caps for this call.
+    pub budget: CallBudget,
+}
+
+impl Default for SecOptions {
+    fn default() -> SecOptions {
+        SecOptions {
+            budget: CallBudget::default(),
+        }
+    }
+}
+
+/// Options for `csc`.
+#[derive(Clone, Debug, PartialEq)]
+pub struct CscOptions {
+    /// Time and memory caps for this call.
+    pub budget: CallBudget,
+}
+
+impl Default for CscOptions {
+    fn default() -> CscOptions {
+        CscOptions {
+            budget: CallBudget::default(),
+        }
+    }
+}
+
+/// Options for `cot`.
+#[derive(Clone, Debug, PartialEq)]
+pub struct CotOptions {
+    /// Time and memory caps for this call.
+    pub budget: CallBudget,
+}
+
+impl Default for CotOptions {
+    fn default() -> CotOptions {
+        CotOptions {
+            budget: CallBudget::default(),
+        }
+    }
+}
+
+/// Options for `sech`.
+#[derive(Clone, Debug, PartialEq)]
+pub struct SechOptions {
+    /// Time and memory caps for this call.
+    pub budget: CallBudget,
+}
+
+impl Default for SechOptions {
+    fn default() -> SechOptions {
+        SechOptions {
+            budget: CallBudget::default(),
+        }
+    }
+}
+
+/// Options for `csch`.
+#[derive(Clone, Debug, PartialEq)]
+pub struct CschOptions {
+    /// Time and memory caps for this call.
+    pub budget: CallBudget,
+}
+
+impl Default for CschOptions {
+    fn default() -> CschOptions {
+        CschOptions {
+            budget: CallBudget::default(),
+        }
+    }
+}
+
+/// Options for `coth`.
+#[derive(Clone, Debug, PartialEq)]
+pub struct CothOptions {
+    /// Time and memory caps for this call.
+    pub budget: CallBudget,
+}
+
+impl Default for CothOptions {
+    fn default() -> CothOptions {
+        CothOptions {
             budget: CallBudget::default(),
         }
     }
@@ -310,6 +598,135 @@ pub trait ElementaryFunctionsOperations {
     /// No certificate: There is no claim beyond construction to certify; rewrites applied while building it cite their own rule theorems, checked by the function's enclosure.
     fn sqrt(&self, expression: Expr, options: SqrtOptions) -> Result<Expr, Error>;
 
+    /// Returns the principal inverse sine.
+    ///
+    /// - `expression`: A scalar expression, Python int, or fractions.Fraction; use Float(value, read_as=...) for a host float.
+    ///
+    /// No claim: Builds the call; construction applies the function's rules, which cite their own rule theorems.
+    /// No certificate: There is no claim beyond construction to certify; rewrites applied while building it cite their own rule theorems, checked by the function's enclosure.
+    fn arcsin(&self, expression: Expr, options: ArcsinOptions) -> Result<Expr, Error>;
+
+    /// Returns the principal inverse cosine.
+    ///
+    /// - `expression`: A scalar expression, Python int, or fractions.Fraction; use Float(value, read_as=...) for a host float.
+    ///
+    /// No claim: Builds the call; construction applies the function's rules, which cite their own rule theorems.
+    /// No certificate: There is no claim beyond construction to certify; rewrites applied while building it cite their own rule theorems, checked by the function's enclosure.
+    fn arccos(&self, expression: Expr, options: ArccosOptions) -> Result<Expr, Error>;
+
+    /// Returns the principal inverse tangent, where defined.
+    ///
+    /// - `expression`: A scalar expression, Python int, or fractions.Fraction; use Float(value, read_as=...) for a host float.
+    ///
+    /// No claim: Builds the call; construction applies the function's rules, which cite their own rule theorems.
+    /// No certificate: There is no claim beyond construction to certify; rewrites applied while building it cite their own rule theorems, checked by the function's enclosure.
+    fn arctan(&self, expression: Expr, options: ArctanOptions) -> Result<Expr, Error>;
+
+    /// Returns the angle of (x, y) in (-π, π], excluding the origin.
+    ///
+    /// - `x`: The horizontal coordinate (real).
+    /// - `y`: The vertical coordinate (real).
+    ///
+    /// No claim: Builds the call; construction applies the function's rules, which cite their own rule theorems.
+    /// No certificate: There is no claim beyond construction to certify; rewrites applied while building it cite their own rule theorems, checked by the function's enclosure.
+    fn arctan_xy(&self, x: Expr, y: Expr, options: ArctanXyOptions) -> Result<Expr, Error>;
+
+    /// Returns the hyperbolic sine.
+    ///
+    /// - `expression`: A scalar expression, Python int, or fractions.Fraction; use Float(value, read_as=...) for a host float.
+    ///
+    /// No claim: Builds the call; construction applies the function's rules, which cite their own rule theorems.
+    /// No certificate: There is no claim beyond construction to certify; rewrites applied while building it cite their own rule theorems, checked by the function's enclosure.
+    fn sinh(&self, expression: Expr, options: SinhOptions) -> Result<Expr, Error>;
+
+    /// Returns the hyperbolic cosine.
+    ///
+    /// - `expression`: A scalar expression, Python int, or fractions.Fraction; use Float(value, read_as=...) for a host float.
+    ///
+    /// No claim: Builds the call; construction applies the function's rules, which cite their own rule theorems.
+    /// No certificate: There is no claim beyond construction to certify; rewrites applied while building it cite their own rule theorems, checked by the function's enclosure.
+    fn cosh(&self, expression: Expr, options: CoshOptions) -> Result<Expr, Error>;
+
+    /// Returns the hyperbolic tangent, where defined.
+    ///
+    /// - `expression`: A scalar expression, Python int, or fractions.Fraction; use Float(value, read_as=...) for a host float.
+    ///
+    /// No claim: Builds the call; construction applies the function's rules, which cite their own rule theorems.
+    /// No certificate: There is no claim beyond construction to certify; rewrites applied while building it cite their own rule theorems, checked by the function's enclosure.
+    fn tanh(&self, expression: Expr, options: TanhOptions) -> Result<Expr, Error>;
+
+    /// Returns the principal inverse hyperbolic sine.
+    ///
+    /// - `expression`: A scalar expression, Python int, or fractions.Fraction; use Float(value, read_as=...) for a host float.
+    ///
+    /// No claim: Builds the call; construction applies the function's rules, which cite their own rule theorems.
+    /// No certificate: There is no claim beyond construction to certify; rewrites applied while building it cite their own rule theorems, checked by the function's enclosure.
+    fn arsinh(&self, expression: Expr, options: ArsinhOptions) -> Result<Expr, Error>;
+
+    /// Returns the principal inverse hyperbolic cosine.
+    ///
+    /// - `expression`: A scalar expression, Python int, or fractions.Fraction; use Float(value, read_as=...) for a host float.
+    ///
+    /// No claim: Builds the call; construction applies the function's rules, which cite their own rule theorems.
+    /// No certificate: There is no claim beyond construction to certify; rewrites applied while building it cite their own rule theorems, checked by the function's enclosure.
+    fn arcosh(&self, expression: Expr, options: ArcoshOptions) -> Result<Expr, Error>;
+
+    /// Returns the principal inverse hyperbolic tangent, where defined.
+    ///
+    /// - `expression`: A scalar expression, Python int, or fractions.Fraction; use Float(value, read_as=...) for a host float.
+    ///
+    /// No claim: Builds the call; construction applies the function's rules, which cite their own rule theorems.
+    /// No certificate: There is no claim beyond construction to certify; rewrites applied while building it cite their own rule theorems, checked by the function's enclosure.
+    fn artanh(&self, expression: Expr, options: ArtanhOptions) -> Result<Expr, Error>;
+
+    /// Constructs the reciprocal of cosine.
+    ///
+    /// - `expression`: A scalar expression, Python int, or fractions.Fraction; use Float(value, read_as=...) for a host float.
+    ///
+    /// No claim: Builds the call; construction applies the function's rules, which cite their own rule theorems.
+    /// No certificate: There is no claim beyond construction to certify; rewrites applied while building it cite their own rule theorems, checked by the function's enclosure.
+    fn sec(&self, expression: Expr, options: SecOptions) -> Result<Expr, Error>;
+
+    /// Constructs the reciprocal of sine.
+    ///
+    /// - `expression`: A scalar expression, Python int, or fractions.Fraction; use Float(value, read_as=...) for a host float.
+    ///
+    /// No claim: Builds the call; construction applies the function's rules, which cite their own rule theorems.
+    /// No certificate: There is no claim beyond construction to certify; rewrites applied while building it cite their own rule theorems, checked by the function's enclosure.
+    fn csc(&self, expression: Expr, options: CscOptions) -> Result<Expr, Error>;
+
+    /// Constructs cosine divided by sine.
+    ///
+    /// - `expression`: A scalar expression, Python int, or fractions.Fraction; use Float(value, read_as=...) for a host float.
+    ///
+    /// No claim: Builds the call; construction applies the function's rules, which cite their own rule theorems.
+    /// No certificate: There is no claim beyond construction to certify; rewrites applied while building it cite their own rule theorems, checked by the function's enclosure.
+    fn cot(&self, expression: Expr, options: CotOptions) -> Result<Expr, Error>;
+
+    /// Constructs the reciprocal of hyperbolic cosine.
+    ///
+    /// - `expression`: A scalar expression, Python int, or fractions.Fraction; use Float(value, read_as=...) for a host float.
+    ///
+    /// No claim: Builds the call; construction applies the function's rules, which cite their own rule theorems.
+    /// No certificate: There is no claim beyond construction to certify; rewrites applied while building it cite their own rule theorems, checked by the function's enclosure.
+    fn sech(&self, expression: Expr, options: SechOptions) -> Result<Expr, Error>;
+
+    /// Constructs the reciprocal of hyperbolic sine.
+    ///
+    /// - `expression`: A scalar expression, Python int, or fractions.Fraction; use Float(value, read_as=...) for a host float.
+    ///
+    /// No claim: Builds the call; construction applies the function's rules, which cite their own rule theorems.
+    /// No certificate: There is no claim beyond construction to certify; rewrites applied while building it cite their own rule theorems, checked by the function's enclosure.
+    fn csch(&self, expression: Expr, options: CschOptions) -> Result<Expr, Error>;
+
+    /// Constructs hyperbolic cosine divided by hyperbolic sine.
+    ///
+    /// - `expression`: A scalar expression, Python int, or fractions.Fraction; use Float(value, read_as=...) for a host float.
+    ///
+    /// No claim: Builds the call; construction applies the function's rules, which cite their own rule theorems.
+    /// No certificate: There is no claim beyond construction to certify; rewrites applied while building it cite their own rule theorems, checked by the function's enclosure.
+    fn coth(&self, expression: Expr, options: CothOptions) -> Result<Expr, Error>;
+
     /// The exact circle constant π.
     ///
     /// No claim: Builds the call; construction applies the function's rules, which cite their own rule theorems.
@@ -406,6 +823,105 @@ macro_rules! methods { () => {
         let SqrtOptions { budget } = options;
         let result = self.typed_call(&SQRT, &[Value::Expr(expression)], budget, crate::CallResultKind::Expression)?;
         into_expression("sqrt", result)
+    }
+
+    fn arcsin(&self, expression: Expr, options: ArcsinOptions) -> Result<Expr, Error> {
+        let ArcsinOptions { budget } = options;
+        let result = self.typed_call(&ARCSIN, &[Value::Expr(expression)], budget, crate::CallResultKind::Expression)?;
+        into_expression("arcsin", result)
+    }
+
+    fn arccos(&self, expression: Expr, options: ArccosOptions) -> Result<Expr, Error> {
+        let ArccosOptions { budget } = options;
+        let result = self.typed_call(&ARCCOS, &[Value::Expr(expression)], budget, crate::CallResultKind::Expression)?;
+        into_expression("arccos", result)
+    }
+
+    fn arctan(&self, expression: Expr, options: ArctanOptions) -> Result<Expr, Error> {
+        let ArctanOptions { budget } = options;
+        let result = self.typed_call(&ARCTAN, &[Value::Expr(expression)], budget, crate::CallResultKind::Expression)?;
+        into_expression("arctan", result)
+    }
+
+    fn arctan_xy(&self, x: Expr, y: Expr, options: ArctanXyOptions) -> Result<Expr, Error> {
+        let ArctanXyOptions { budget } = options;
+        let result = self.typed_call(&ARCTAN_XY, &[
+            Value::Expr(x),
+            Value::Expr(y),
+        ], budget, crate::CallResultKind::Expression)?;
+        into_expression("arctan_xy", result)
+    }
+
+    fn sinh(&self, expression: Expr, options: SinhOptions) -> Result<Expr, Error> {
+        let SinhOptions { budget } = options;
+        let result = self.typed_call(&SINH, &[Value::Expr(expression)], budget, crate::CallResultKind::Expression)?;
+        into_expression("sinh", result)
+    }
+
+    fn cosh(&self, expression: Expr, options: CoshOptions) -> Result<Expr, Error> {
+        let CoshOptions { budget } = options;
+        let result = self.typed_call(&COSH, &[Value::Expr(expression)], budget, crate::CallResultKind::Expression)?;
+        into_expression("cosh", result)
+    }
+
+    fn tanh(&self, expression: Expr, options: TanhOptions) -> Result<Expr, Error> {
+        let TanhOptions { budget } = options;
+        let result = self.typed_call(&TANH, &[Value::Expr(expression)], budget, crate::CallResultKind::Expression)?;
+        into_expression("tanh", result)
+    }
+
+    fn arsinh(&self, expression: Expr, options: ArsinhOptions) -> Result<Expr, Error> {
+        let ArsinhOptions { budget } = options;
+        let result = self.typed_call(&ARSINH, &[Value::Expr(expression)], budget, crate::CallResultKind::Expression)?;
+        into_expression("arsinh", result)
+    }
+
+    fn arcosh(&self, expression: Expr, options: ArcoshOptions) -> Result<Expr, Error> {
+        let ArcoshOptions { budget } = options;
+        let result = self.typed_call(&ARCOSH, &[Value::Expr(expression)], budget, crate::CallResultKind::Expression)?;
+        into_expression("arcosh", result)
+    }
+
+    fn artanh(&self, expression: Expr, options: ArtanhOptions) -> Result<Expr, Error> {
+        let ArtanhOptions { budget } = options;
+        let result = self.typed_call(&ARTANH, &[Value::Expr(expression)], budget, crate::CallResultKind::Expression)?;
+        into_expression("artanh", result)
+    }
+
+    fn sec(&self, expression: Expr, options: SecOptions) -> Result<Expr, Error> {
+        let SecOptions { budget } = options;
+        let result = self.typed_call(&SEC, &[Value::Expr(expression)], budget, crate::CallResultKind::Expression)?;
+        into_expression("sec", result)
+    }
+
+    fn csc(&self, expression: Expr, options: CscOptions) -> Result<Expr, Error> {
+        let CscOptions { budget } = options;
+        let result = self.typed_call(&CSC, &[Value::Expr(expression)], budget, crate::CallResultKind::Expression)?;
+        into_expression("csc", result)
+    }
+
+    fn cot(&self, expression: Expr, options: CotOptions) -> Result<Expr, Error> {
+        let CotOptions { budget } = options;
+        let result = self.typed_call(&COT, &[Value::Expr(expression)], budget, crate::CallResultKind::Expression)?;
+        into_expression("cot", result)
+    }
+
+    fn sech(&self, expression: Expr, options: SechOptions) -> Result<Expr, Error> {
+        let SechOptions { budget } = options;
+        let result = self.typed_call(&SECH, &[Value::Expr(expression)], budget, crate::CallResultKind::Expression)?;
+        into_expression("sech", result)
+    }
+
+    fn csch(&self, expression: Expr, options: CschOptions) -> Result<Expr, Error> {
+        let CschOptions { budget } = options;
+        let result = self.typed_call(&CSCH, &[Value::Expr(expression)], budget, crate::CallResultKind::Expression)?;
+        into_expression("csch", result)
+    }
+
+    fn coth(&self, expression: Expr, options: CothOptions) -> Result<Expr, Error> {
+        let CothOptions { budget } = options;
+        let result = self.typed_call(&COTH, &[Value::Expr(expression)], budget, crate::CallResultKind::Expression)?;
+        into_expression("coth", result)
     }
 
     fn pi(&self, options: PiOptions) -> Result<Expr, Error> {

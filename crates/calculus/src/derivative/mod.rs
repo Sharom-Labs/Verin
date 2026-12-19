@@ -272,7 +272,7 @@ fn no_rule(ctx: &Ctx<'_>, e: Expr) -> Error {
             parameter: "expression".into(),
         },
         format!(
-            "derivative has no rule for {what}; it differentiates sums, products, powers, the elementary functions exp, log, sin, cos, tan, arcsin, arccos, arctan, arctan2, sinh, cosh, tanh, arsinh, arcosh, and artanh, and abs, sign, conjugate, real_part, imaginary_part, and phase"
+            "derivative has no rule for {what}; it differentiates sums, products, powers, the elementary functions exp, log, sin, cos, tan, arcsin, arccos, arctan, arctan_xy, sinh, cosh, tanh, arsinh, arcosh, and artanh, and abs, sign, conjugate, real_part, imaginary_part, and phase"
         ),
     )
 }

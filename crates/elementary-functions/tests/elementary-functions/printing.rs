@@ -35,9 +35,9 @@ fn print_and_parse_back() {
                 "\\operatorname{artanh}\\left(x\\right)",
             ),
             (
-                "arctan2(y, x)",
-                "arctan2(y, x)",
-                "\\operatorname{arctan2}\\left(y, x\\right)",
+                "arctan(x=x, y=y)",
+                "arctan(x=x, y=y)",
+                "\\arctan\\left(x=x, y=y\\right)",
             ),
         ] {
             let e = parse(ctx, text);

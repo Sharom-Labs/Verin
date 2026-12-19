@@ -66,7 +66,7 @@ is bounded and conservative (an unknown function vetoes the rule).
 | `phase t`, `t` > 0 or < 0 | `0` or `π` | `phasePositive`, `phaseNegative` |
 | `phase((-1)^f)`, `0 < f < 1` | `f·π` | `phaseMinusOnePower` |
 | `phase(c·(-1)^f)`, `c < 0` | `(f - 1)·π` | `phaseNegatedMinusOnePower` |
-| `phase(a + bⅈ)`, rational `a`, `b ≠ 0` | `arctan2(b, a)` (which folds: `phase(1 + ⅈ) = π/4`, `phase(3 + 4ⅈ) = arctan(4/3)`) | `phaseGaussian` |
+| `phase(a + bⅈ)`, rational `a`, `b ≠ 0` | `arctan(x=a, y=b)` (which folds: `phase(1 + ⅈ) = π/4`, `phase(3 + 4ⅈ) = arctan(x=3, y=4)`) | `phaseGaussian` |
 | `phase(p·z)`, `p` > 0 | `phase z` | `phasePositiveFactor` |
 
 **Canonical sign of a sum.** `|t - s|` and `|s - t|` must be one node, so

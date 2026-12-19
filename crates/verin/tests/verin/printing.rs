@@ -88,3 +88,16 @@ fn latex_writes_union_operands_as_sets() {
         Ok(())
     });
 }
+
+#[test]
+fn a_typed_point_angle_round_trips_with_coordinate_labels() {
+    with_ctx(|ctx| {
+        let x = crate::support::integer(ctx, 1)?;
+        let y = crate::support::integer(ctx, 2)?;
+        let value = ctx.arctan_xy(x, y, Default::default())?;
+        let printed = text(ctx, value, ToTextForm::Pretty)?;
+        assert_eq!(printed, "arctan(x=1, y=2)");
+        assert_eq!(ctx.parse(&printed, Default::default())?, value);
+        Ok(())
+    });
+}

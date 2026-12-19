@@ -8,7 +8,7 @@
 //! negative exponent, `u ≠ 0` for `log(u)`, `cos(u) ≠ 0` for `tan(u)`,
 //! `1 + u² ≠ 0` for `arctan(u)`, `1 - u² ≠ 0` for `artanh(u)`,
 //! `cosh(u) ≠ 0` for `tanh(u)`, `x² + y² ≠ 0`, `y ∈ ℝ`, and `x ∈ ℝ` for
-//! `arctan2(y, x)`, and the guards of guarded parts; omitted where the facts
+//! `arctan(x=x, y=y)`, and the guards of guarded parts; omitted where the facts
 //! prove them. The other named functions are total. A power
 //! whose exponent's sign is unknown adds nothing (`0^w` is defined for
 //! some `w`), so such a result may be defined at a few points where the
@@ -183,7 +183,7 @@ impl Walk<'_> {
                 let cosh = Named::Cosh.call(ctx, arguments)?;
                 require_nonzero(ctx, cosh, found)
             }
-            Some(Named::Arctan2) => {
+            Some(Named::ArctanXY) => {
                 let two = ctx.integer(Integer::from_i64(2))?;
                 let (y, x) = (arguments[0], arguments[1]);
                 let squares = ctx.add(ctx.power(x, two)?, ctx.power(y, two)?)?;

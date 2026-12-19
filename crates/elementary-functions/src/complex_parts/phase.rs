@@ -8,7 +8,7 @@
 //! | `phase 0` raises `Undefined` | argument proved zero | `rejectPhaseZero` |
 //! | `phase t → 0`, `π` | `t` positive, negative real; keeps `t`'s definedness | `phasePositive`, `phaseNegative` |
 //! | `phase(c·(-1)^f) → fπ`, `(f - 1)π` | exact rational `c > 0`, `c < 0`; rational `0 < f < 1` | `phaseMinusOnePower`, `phaseNegatedMinusOnePower` |
-//! | `phase(a + bⅈ) → arctan2(b, a)` | exact rationals `a`, `b ≠ 0` (`arctan2` then folds) | `phaseGaussian` |
+//! | `phase(a + bⅈ) → arctan(x=a, y=b)` | exact rationals `a`, `b ≠ 0` (`arctan_xy` then folds) | `phaseGaussian` |
 //! | `phase(c·w) → phase(w)` | `c` the product of the positive real factors; keeps their definedness | `phasePositiveFactor` |
 
 use verin_arithmetic::Rational;
@@ -91,13 +91,13 @@ pub(crate) fn construct(construction: &mut Construction<'_, '_>) -> Result<RuleO
     if function == BuiltinFunction::Add.id()
         && let Some(value) = gaussian::read(ctx, argument)?
     {
-        let Some(arctan2) = ctx.registry().function(Named::Arctan2.name()) else {
+        let Some(arctan_xy) = ctx.registry().function(Named::ArctanXY.name()) else {
             return Ok(RuleOutcome::Keep);
         };
         construction.cite("Verin.Rules.phaseGaussian");
         let b = leaf(ctx, &value.imaginary)?;
         let a = leaf(ctx, &value.real)?;
-        return Ok(RuleOutcome::Replace(ctx.construct(arctan2, &[b, a])?));
+        return Ok(RuleOutcome::Replace(ctx.construct(arctan_xy, &[a, b])?));
     }
     if function != BuiltinFunction::Multiply.id() {
         return Ok(RuleOutcome::Keep);

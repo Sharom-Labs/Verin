@@ -59,7 +59,7 @@ theorem derivativePhase (h : HasDerivAt u du x) (nz : u x ≠ 0) (branch : Conti
   apply (phasePath h nz branch).ofReal_comp.congr_of_eventuallyEq
   filter_upwards [h.continuousAt.eventually_ne nz] with t ht; simp [phaseValue,ht]
 
-theorem derivativeArctan2 {a b : ℝ → ℝ} {da db : ℝ}
+theorem derivativeArctanXY {a b : ℝ → ℝ} {da db : ℝ}
     (ha : HasDerivAt a da x) (hb : HasDerivAt b db x) (nz : a x^2+b x^2 ≠ 0)
     (branch : ContinuousAt (fun t => Complex.arg ⟨a t,b t⟩) x) :
     HasDerivAt (fun t => Complex.arg ⟨a t,b t⟩) ((a x*db-b x*da)*(a x^2+b x^2)⁻¹) x := by

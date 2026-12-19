@@ -356,6 +356,22 @@ impl<'w> Printer<'_, 'w> {
                     return Ok(());
                 }
                 let descriptor = self.ctx.registry().function_descriptor(function);
+                if let [x, y] = arguments
+                    && descriptor.is_some_and(|d| d.name == "arctan_xy" && d.decorations.is_empty())
+                {
+                    self.out.push_str("arctan(x=");
+                    let start = self.out.len();
+                    self.expression(*x, level::OR)?;
+                    let end = self.out.len();
+                    self.out.push_str(", y=");
+                    if x == y {
+                        self.out.extend_from_within(start..end);
+                    } else {
+                        self.expression(*y, level::OR)?;
+                    }
+                    self.out.push(')');
+                    return Ok(());
+                }
                 if let Some(descriptor) = descriptor
                     && let Some(value) = numeric_value::read(self.ctx, &descriptor.name, arguments)?
                 {

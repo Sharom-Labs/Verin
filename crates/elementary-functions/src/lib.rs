@@ -1,6 +1,6 @@
 //! The elementary functions `exp`, `log`, `sin`, `cos`, `tan`, and `sqrt`,
 //! the inverse trigonometric functions `arcsin`, `arccos`, `arctan`, and
-//! `arctan2`, the hyperbolic functions `sinh`, `cosh`, `tanh` and their
+//! `arctan_xy`, the hyperbolic functions `sinh`, `cosh`, `tanh` and their
 //! inverses `arsinh`, `arcosh`, `artanh`, the reciprocal spellings `sec`,
 //! `csc`, `cot`, `sech`, `csch`, `coth` (which construct powers), the
 //! constants `pi`, `E`, and `I`, their construction and facts rules, and
@@ -110,10 +110,11 @@ fn construct_notation(
         Value::Expr(e) => Ok(*e),
         _ => Err(wrong_arguments()),
     };
-    // The current notation is nullary or unary; keep these allocation-free.
+    // Keep the common arities allocation-free.
     let result = match args {
         [] => ctx.construct(head, &[]),
         [value] => ctx.construct(head, &[expression(value)?]),
+        [first, second] => ctx.construct(head, &[expression(first)?, expression(second)?]),
         _ => {
             let operands = args.iter().map(expression).collect::<Result<Vec<_>, _>>()?;
             ctx.construct(head, &operands)
@@ -237,10 +238,10 @@ fn register_named(
             enclosure::arctan,
         ),
         (
-            Named::Arctan2,
-            inverse::construct_arctan2,
-            |ctx, _, a| named_facts::compute(ctx, Named::Arctan2, a),
-            enclosure::arctan2,
+            Named::ArctanXY,
+            inverse::construct_arctan_xy,
+            |ctx, _, a| named_facts::compute(ctx, Named::ArctanXY, a),
+            enclosure::arctan_xy,
         ),
         (
             Named::Sinh,

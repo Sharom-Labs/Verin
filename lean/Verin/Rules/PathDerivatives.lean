@@ -109,11 +109,11 @@ theorem derivativeArcoshRealPath (h : HasDerivAt u du x) (r : ∀ᶠ t in 𝓝 x
 variable {a b : ℝ → ℝ} {da : ℝ}
 
 /-- A fixed vertical coordinate cannot cross the angle cut. -/
-theorem derivativeArctan2FixedY (ha : HasDerivAt a da x) (y : ℝ) (nz : a x^2+y^2 ≠ 0) :
+theorem derivativeArctanXYFixedY (ha : HasDerivAt a da x) (y : ℝ) (nz : a x^2+y^2 ≠ 0) :
     HasDerivAt (fun t => Complex.arg ⟨a t,y⟩) ((-y*da)*(a x^2+y^2)⁻¹) x := by
   have hb := hasDerivAt_const x y
   by_cases g : 0 < a x ∨ y ≠ 0
-  · simpa [neg_mul] using derivativeArctan2OffCut ha hb g
+  · simpa [neg_mul] using derivativeArctanXYOffCut ha hb g
   push Not at g; obtain ⟨n,rfl⟩ := g
   have neg : a x < 0 := lt_of_le_of_ne n (by intro e; simp [e] at nz)
   simp only [neg_zero,zero_mul]
@@ -123,12 +123,12 @@ theorem derivativeArctan2FixedY (ha : HasDerivAt a da x) (y : ℝ) (nz : a x^2+y
 
 /-- A symbolically vanishing numerator must vanish on a neighborhood,
 not just at x. Near a cut point the slope b/a is therefore constant. -/
-theorem derivativeArctan2ZeroRate (nz : a x^2+b x^2 ≠ 0)
+theorem derivativeArctanXYZeroRate (nz : a x^2+b x^2 ≠ 0)
     (rate : ∀ᶠ t in 𝓝 x, ∃ p q, HasDerivAt a p t ∧ HasDerivAt b q t ∧ a t*q-b t*p = 0) :
     HasDerivAt (fun t => Complex.arg ⟨a t,b t⟩) 0 x := by
   obtain ⟨p,q,ha,hb,h⟩ := rate.self_of_nhds
   by_cases g : 0 < a x ∨ b x ≠ 0
-  · simpa [h] using derivativeArctan2OffCut ha hb g
+  · simpa [h] using derivativeArctanXYOffCut ha hb g
   push Not at g
   have neg : a x < 0 := lt_of_le_of_ne g.1 (by intro e; simp [e,g.2] at nz)
   obtain ⟨ε,pos,ball⟩ := Metric.eventually_nhds_iff.mp

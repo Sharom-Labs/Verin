@@ -81,6 +81,231 @@ void verin_sqrt_options_init(verin_sqrt_options* options);
 verin_status verin_sqrt(verin_context* ctx, verin_expression expression, const verin_sqrt_options* options, verin_expression* result);
 
 /*
+ * arcsin: Returns the principal inverse sine.
+ *   expression (expression): A scalar expression, Python int, or fractions.Fraction; use Float(value, read_as=...) for a host float.
+ * Result (expression): an expression.
+ * No claim: Builds the call; construction applies the function's rules, which cite their own rule theorems.
+ * No certificate: There is no claim beyond construction to certify; rewrites applied while building it cite their own rule theorems, checked by the function's enclosure.
+ */
+typedef struct verin_arcsin_options {
+    size_t size; /* sizeof(verin_arcsin_options), set by verin_arcsin_options_init */
+    const verin_call_budget* budget; /* NULL inherits the scope limits. */
+} verin_arcsin_options;
+void verin_arcsin_options_init(verin_arcsin_options* options);
+verin_status verin_arcsin(verin_context* ctx, verin_expression expression, const verin_arcsin_options* options, verin_expression* result);
+
+/*
+ * arccos: Returns the principal inverse cosine.
+ *   expression (expression): A scalar expression, Python int, or fractions.Fraction; use Float(value, read_as=...) for a host float.
+ * Result (expression): an expression.
+ * No claim: Builds the call; construction applies the function's rules, which cite their own rule theorems.
+ * No certificate: There is no claim beyond construction to certify; rewrites applied while building it cite their own rule theorems, checked by the function's enclosure.
+ */
+typedef struct verin_arccos_options {
+    size_t size; /* sizeof(verin_arccos_options), set by verin_arccos_options_init */
+    const verin_call_budget* budget; /* NULL inherits the scope limits. */
+} verin_arccos_options;
+void verin_arccos_options_init(verin_arccos_options* options);
+verin_status verin_arccos(verin_context* ctx, verin_expression expression, const verin_arccos_options* options, verin_expression* result);
+
+/*
+ * arctan: Returns the principal inverse tangent, where defined.
+ *   expression (expression): A scalar expression, Python int, or fractions.Fraction; use Float(value, read_as=...) for a host float.
+ * Result (expression): an expression.
+ * No claim: Builds the call; construction applies the function's rules, which cite their own rule theorems.
+ * No certificate: There is no claim beyond construction to certify; rewrites applied while building it cite their own rule theorems, checked by the function's enclosure.
+ */
+typedef struct verin_arctan_options {
+    size_t size; /* sizeof(verin_arctan_options), set by verin_arctan_options_init */
+    const verin_call_budget* budget; /* NULL inherits the scope limits. */
+} verin_arctan_options;
+void verin_arctan_options_init(verin_arctan_options* options);
+verin_status verin_arctan(verin_context* ctx, verin_expression expression, const verin_arctan_options* options, verin_expression* result);
+
+/*
+ * arctan_xy: Returns the angle of (x, y) in (-π, π], excluding the origin.
+ *   x (expression): The horizontal coordinate (real).
+ *   y (expression): The vertical coordinate (real).
+ * Result (expression): an expression.
+ * No claim: Builds the call; construction applies the function's rules, which cite their own rule theorems.
+ * No certificate: There is no claim beyond construction to certify; rewrites applied while building it cite their own rule theorems, checked by the function's enclosure.
+ */
+typedef struct verin_arctan_xy_options {
+    size_t size; /* sizeof(verin_arctan_xy_options), set by verin_arctan_xy_options_init */
+    const verin_call_budget* budget; /* NULL inherits the scope limits. */
+} verin_arctan_xy_options;
+void verin_arctan_xy_options_init(verin_arctan_xy_options* options);
+verin_status verin_arctan_xy(verin_context* ctx, verin_expression x, verin_expression y, const verin_arctan_xy_options* options, verin_expression* result);
+
+/*
+ * sinh: Returns the hyperbolic sine.
+ *   expression (expression): A scalar expression, Python int, or fractions.Fraction; use Float(value, read_as=...) for a host float.
+ * Result (expression): an expression.
+ * No claim: Builds the call; construction applies the function's rules, which cite their own rule theorems.
+ * No certificate: There is no claim beyond construction to certify; rewrites applied while building it cite their own rule theorems, checked by the function's enclosure.
+ */
+typedef struct verin_sinh_options {
+    size_t size; /* sizeof(verin_sinh_options), set by verin_sinh_options_init */
+    const verin_call_budget* budget; /* NULL inherits the scope limits. */
+} verin_sinh_options;
+void verin_sinh_options_init(verin_sinh_options* options);
+verin_status verin_sinh(verin_context* ctx, verin_expression expression, const verin_sinh_options* options, verin_expression* result);
+
+/*
+ * cosh: Returns the hyperbolic cosine.
+ *   expression (expression): A scalar expression, Python int, or fractions.Fraction; use Float(value, read_as=...) for a host float.
+ * Result (expression): an expression.
+ * No claim: Builds the call; construction applies the function's rules, which cite their own rule theorems.
+ * No certificate: There is no claim beyond construction to certify; rewrites applied while building it cite their own rule theorems, checked by the function's enclosure.
+ */
+typedef struct verin_cosh_options {
+    size_t size; /* sizeof(verin_cosh_options), set by verin_cosh_options_init */
+    const verin_call_budget* budget; /* NULL inherits the scope limits. */
+} verin_cosh_options;
+void verin_cosh_options_init(verin_cosh_options* options);
+verin_status verin_cosh(verin_context* ctx, verin_expression expression, const verin_cosh_options* options, verin_expression* result);
+
+/*
+ * tanh: Returns the hyperbolic tangent, where defined.
+ *   expression (expression): A scalar expression, Python int, or fractions.Fraction; use Float(value, read_as=...) for a host float.
+ * Result (expression): an expression.
+ * No claim: Builds the call; construction applies the function's rules, which cite their own rule theorems.
+ * No certificate: There is no claim beyond construction to certify; rewrites applied while building it cite their own rule theorems, checked by the function's enclosure.
+ */
+typedef struct verin_tanh_options {
+    size_t size; /* sizeof(verin_tanh_options), set by verin_tanh_options_init */
+    const verin_call_budget* budget; /* NULL inherits the scope limits. */
+} verin_tanh_options;
+void verin_tanh_options_init(verin_tanh_options* options);
+verin_status verin_tanh(verin_context* ctx, verin_expression expression, const verin_tanh_options* options, verin_expression* result);
+
+/*
+ * arsinh: Returns the principal inverse hyperbolic sine.
+ *   expression (expression): A scalar expression, Python int, or fractions.Fraction; use Float(value, read_as=...) for a host float.
+ * Result (expression): an expression.
+ * No claim: Builds the call; construction applies the function's rules, which cite their own rule theorems.
+ * No certificate: There is no claim beyond construction to certify; rewrites applied while building it cite their own rule theorems, checked by the function's enclosure.
+ */
+typedef struct verin_arsinh_options {
+    size_t size; /* sizeof(verin_arsinh_options), set by verin_arsinh_options_init */
+    const verin_call_budget* budget; /* NULL inherits the scope limits. */
+} verin_arsinh_options;
+void verin_arsinh_options_init(verin_arsinh_options* options);
+verin_status verin_arsinh(verin_context* ctx, verin_expression expression, const verin_arsinh_options* options, verin_expression* result);
+
+/*
+ * arcosh: Returns the principal inverse hyperbolic cosine.
+ *   expression (expression): A scalar expression, Python int, or fractions.Fraction; use Float(value, read_as=...) for a host float.
+ * Result (expression): an expression.
+ * No claim: Builds the call; construction applies the function's rules, which cite their own rule theorems.
+ * No certificate: There is no claim beyond construction to certify; rewrites applied while building it cite their own rule theorems, checked by the function's enclosure.
+ */
+typedef struct verin_arcosh_options {
+    size_t size; /* sizeof(verin_arcosh_options), set by verin_arcosh_options_init */
+    const verin_call_budget* budget; /* NULL inherits the scope limits. */
+} verin_arcosh_options;
+void verin_arcosh_options_init(verin_arcosh_options* options);
+verin_status verin_arcosh(verin_context* ctx, verin_expression expression, const verin_arcosh_options* options, verin_expression* result);
+
+/*
+ * artanh: Returns the principal inverse hyperbolic tangent, where defined.
+ *   expression (expression): A scalar expression, Python int, or fractions.Fraction; use Float(value, read_as=...) for a host float.
+ * Result (expression): an expression.
+ * No claim: Builds the call; construction applies the function's rules, which cite their own rule theorems.
+ * No certificate: There is no claim beyond construction to certify; rewrites applied while building it cite their own rule theorems, checked by the function's enclosure.
+ */
+typedef struct verin_artanh_options {
+    size_t size; /* sizeof(verin_artanh_options), set by verin_artanh_options_init */
+    const verin_call_budget* budget; /* NULL inherits the scope limits. */
+} verin_artanh_options;
+void verin_artanh_options_init(verin_artanh_options* options);
+verin_status verin_artanh(verin_context* ctx, verin_expression expression, const verin_artanh_options* options, verin_expression* result);
+
+/*
+ * sec: Constructs the reciprocal of cosine.
+ *   expression (expression): A scalar expression, Python int, or fractions.Fraction; use Float(value, read_as=...) for a host float.
+ * Result (expression): an expression.
+ * No claim: Builds the call; construction applies the function's rules, which cite their own rule theorems.
+ * No certificate: There is no claim beyond construction to certify; rewrites applied while building it cite their own rule theorems, checked by the function's enclosure.
+ */
+typedef struct verin_sec_options {
+    size_t size; /* sizeof(verin_sec_options), set by verin_sec_options_init */
+    const verin_call_budget* budget; /* NULL inherits the scope limits. */
+} verin_sec_options;
+void verin_sec_options_init(verin_sec_options* options);
+verin_status verin_sec(verin_context* ctx, verin_expression expression, const verin_sec_options* options, verin_expression* result);
+
+/*
+ * csc: Constructs the reciprocal of sine.
+ *   expression (expression): A scalar expression, Python int, or fractions.Fraction; use Float(value, read_as=...) for a host float.
+ * Result (expression): an expression.
+ * No claim: Builds the call; construction applies the function's rules, which cite their own rule theorems.
+ * No certificate: There is no claim beyond construction to certify; rewrites applied while building it cite their own rule theorems, checked by the function's enclosure.
+ */
+typedef struct verin_csc_options {
+    size_t size; /* sizeof(verin_csc_options), set by verin_csc_options_init */
+    const verin_call_budget* budget; /* NULL inherits the scope limits. */
+} verin_csc_options;
+void verin_csc_options_init(verin_csc_options* options);
+verin_status verin_csc(verin_context* ctx, verin_expression expression, const verin_csc_options* options, verin_expression* result);
+
+/*
+ * cot: Constructs cosine divided by sine.
+ *   expression (expression): A scalar expression, Python int, or fractions.Fraction; use Float(value, read_as=...) for a host float.
+ * Result (expression): an expression.
+ * No claim: Builds the call; construction applies the function's rules, which cite their own rule theorems.
+ * No certificate: There is no claim beyond construction to certify; rewrites applied while building it cite their own rule theorems, checked by the function's enclosure.
+ */
+typedef struct verin_cot_options {
+    size_t size; /* sizeof(verin_cot_options), set by verin_cot_options_init */
+    const verin_call_budget* budget; /* NULL inherits the scope limits. */
+} verin_cot_options;
+void verin_cot_options_init(verin_cot_options* options);
+verin_status verin_cot(verin_context* ctx, verin_expression expression, const verin_cot_options* options, verin_expression* result);
+
+/*
+ * sech: Constructs the reciprocal of hyperbolic cosine.
+ *   expression (expression): A scalar expression, Python int, or fractions.Fraction; use Float(value, read_as=...) for a host float.
+ * Result (expression): an expression.
+ * No claim: Builds the call; construction applies the function's rules, which cite their own rule theorems.
+ * No certificate: There is no claim beyond construction to certify; rewrites applied while building it cite their own rule theorems, checked by the function's enclosure.
+ */
+typedef struct verin_sech_options {
+    size_t size; /* sizeof(verin_sech_options), set by verin_sech_options_init */
+    const verin_call_budget* budget; /* NULL inherits the scope limits. */
+} verin_sech_options;
+void verin_sech_options_init(verin_sech_options* options);
+verin_status verin_sech(verin_context* ctx, verin_expression expression, const verin_sech_options* options, verin_expression* result);
+
+/*
+ * csch: Constructs the reciprocal of hyperbolic sine.
+ *   expression (expression): A scalar expression, Python int, or fractions.Fraction; use Float(value, read_as=...) for a host float.
+ * Result (expression): an expression.
+ * No claim: Builds the call; construction applies the function's rules, which cite their own rule theorems.
+ * No certificate: There is no claim beyond construction to certify; rewrites applied while building it cite their own rule theorems, checked by the function's enclosure.
+ */
+typedef struct verin_csch_options {
+    size_t size; /* sizeof(verin_csch_options), set by verin_csch_options_init */
+    const verin_call_budget* budget; /* NULL inherits the scope limits. */
+} verin_csch_options;
+void verin_csch_options_init(verin_csch_options* options);
+verin_status verin_csch(verin_context* ctx, verin_expression expression, const verin_csch_options* options, verin_expression* result);
+
+/*
+ * coth: Constructs hyperbolic cosine divided by hyperbolic sine.
+ *   expression (expression): A scalar expression, Python int, or fractions.Fraction; use Float(value, read_as=...) for a host float.
+ * Result (expression): an expression.
+ * No claim: Builds the call; construction applies the function's rules, which cite their own rule theorems.
+ * No certificate: There is no claim beyond construction to certify; rewrites applied while building it cite their own rule theorems, checked by the function's enclosure.
+ */
+typedef struct verin_coth_options {
+    size_t size; /* sizeof(verin_coth_options), set by verin_coth_options_init */
+    const verin_call_budget* budget; /* NULL inherits the scope limits. */
+} verin_coth_options;
+void verin_coth_options_init(verin_coth_options* options);
+verin_status verin_coth(verin_context* ctx, verin_expression expression, const verin_coth_options* options, verin_expression* result);
+
+/*
  * pi: The exact circle constant π.
  * Result (expression): an expression.
  * No claim: Builds the call; construction applies the function's rules, which cite their own rule theorems.

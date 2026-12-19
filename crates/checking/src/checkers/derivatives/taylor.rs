@@ -242,8 +242,8 @@ impl Taylor {
         }
         if let Some(named) = self.named.of(ctx, function) {
             let second = next();
-            let cut = if named == Named::Arctan2 {
-                self.varies(ctx, arguments[0])?
+            let cut = if named == Named::ArctanXY {
+                self.varies(ctx, arguments[1])?
             } else {
                 self.cut_matters(ctx, arguments[0])?
             };

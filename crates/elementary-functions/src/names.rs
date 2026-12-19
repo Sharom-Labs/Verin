@@ -1,6 +1,6 @@
 //! The named functions this crate registers beyond the kernel's built-ins:
-//! the inverse trigonometric functions, `arctan2`, and the hyperbolic
-//! functions and their inverses (names pending approval). Named functions
+//! the inverse trigonometric functions, `arctan_xy`, and the hyperbolic
+//! functions and their inverses. Named functions
 //! have identity by name, so a node is recognized through its descriptor.
 
 use verin_kernel::{Ctx, Error, ErrorKind, Expr, FunctionId, NodeView};
@@ -10,7 +10,7 @@ pub(crate) enum Named {
     Arcsin,
     Arccos,
     Arctan,
-    Arctan2,
+    ArctanXY,
     Sinh,
     Cosh,
     Tanh,
@@ -24,7 +24,7 @@ impl Named {
         Named::Arcsin,
         Named::Arccos,
         Named::Arctan,
-        Named::Arctan2,
+        Named::ArctanXY,
         Named::Sinh,
         Named::Cosh,
         Named::Tanh,
@@ -38,7 +38,7 @@ impl Named {
             Named::Arcsin => "arcsin",
             Named::Arccos => "arccos",
             Named::Arctan => "arctan",
-            Named::Arctan2 => "arctan2",
+            Named::ArctanXY => "arctan_xy",
             Named::Sinh => "sinh",
             Named::Cosh => "cosh",
             Named::Tanh => "tanh",
@@ -49,7 +49,7 @@ impl Named {
     }
 
     /// Defined everywhere on ℂ (see docs/design/elementary-function-rules.md):
-    /// all but `arctan` (`z ≠ ±i`), `arctan2` (real, not both zero), `tanh`
+    /// all but `arctan` (`z ≠ ±i`), `arctan_xy` (real, not both zero), `tanh`
     /// (`cosh z ≠ 0`), and `artanh` (`z ≠ ±1`).
     pub(crate) fn is_total(self) -> bool {
         matches!(
@@ -64,7 +64,7 @@ impl Named {
     }
 
     pub(crate) fn arity(self) -> u32 {
-        if self == Named::Arctan2 { 2 } else { 1 }
+        if self == Named::ArctanXY { 2 } else { 1 }
     }
 
     /// Which named function `function` is: an undecorated function of one
