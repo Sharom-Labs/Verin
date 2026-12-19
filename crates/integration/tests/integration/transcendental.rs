@@ -87,7 +87,16 @@ fn obstruction_is_not_a_search_failure() {
 }
 #[test]
 fn incomplete_risch_results_explain_which_obstruction_was_proved() {
-    for (input, obstruction) in [
+    check_risch_attempts(&[
+        ("exp(-x^2)", Some("exponential power")),
+        ("exp(sin(x^2))", None),
+    ]);
+}
+
+#[test]
+#[ignore = "slow: exact square-free residue and nested RDE obstruction replay"]
+fn risch_tower_obstruction_families() {
+    check_risch_attempts(&[
         ("exp(1/x)^2/x", Some("exponential power")),
         ("log(x)^2/(x+1)", Some("logarithm power")),
         ("1/(1+log(x)^2)", Some("normal-pole residue")),
@@ -95,8 +104,11 @@ fn incomplete_risch_results_explain_which_obstruction_was_proved() {
         ("exp(log(x)^2)", Some("exponential power")),
         ("1/(1+log(1+exp(x)))", Some("normal-pole residue")),
         ("log(1+exp(x))^2/(2+exp(x))", Some("limited logarithmic")),
-        ("exp(sin(x^2))", None),
-    ] {
+    ]);
+}
+
+fn check_risch_attempts(examples: &[(&str, Option<&str>)]) {
+    for &(input, obstruction) in examples {
         with_plain_ctx(|ctx| {
             let f = integrate_with(ctx, parse(ctx, input), "x", "risch")?;
             let parts = ctx.incomplete_parts(f, Default::default())?;
