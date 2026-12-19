@@ -416,7 +416,7 @@ pub(super) fn integrate(
                 )?
             } else if power == 1 {
                 if let Some((origin, direction)) = &half {
-                    even_log_ray(
+                    let value = even_log_ray(
                         &contour,
                         x,
                         argument,
@@ -424,7 +424,19 @@ pub(super) fn integrate(
                         origin,
                         *direction,
                         absolute,
-                    )?
+                    )?;
+                    match value {
+                        Some(_) => value,
+                        None => log_moments::projective(
+                            &contour,
+                            x,
+                            argument,
+                            [&a, &d],
+                            half.as_ref(),
+                            absolute,
+                            power,
+                        )?,
+                    }
                 } else {
                     let real_factors = if absolute {
                         whole_log_rational(&contour, x, argument, &a, &d)?

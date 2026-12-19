@@ -133,6 +133,16 @@ the rational factor is even there, the logarithm has unit absolute
 scale and an even moment power, and the logarithm is real on both
 rays (absolute form or a positive principal argument).
 
+A half-line starting at $a$ or $b$ maps to one of $(0,1)$ and
+$(1,∞)$, plus the entire negative ray if it crosses the other branch
+point. At unit absolute scale with a real logarithm on the positive
+ray, inversion negates the logarithm. If the transformed rational
+density under inversion changes by the same sign as the logarithmic
+power, either positive interval gives half the positive keyhole.
+The negative ray, if present, is checked separately and added with
+its own branch. Inversion does not waive the convergence tests at
+zero, infinity, or any real pole on the extended positive ray.
+
 Exact multiples of `π/2` are stripped before the affine phase check.
 For sine and cosine this rotates the projection, so the parity test and
 removable-pole test run in the translated phase. For a complex exponential

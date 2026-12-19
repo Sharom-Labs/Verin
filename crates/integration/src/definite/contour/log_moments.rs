@@ -85,24 +85,37 @@ pub(super) fn projective(
         return Ok(None);
     }
     let scale = k.divide(&u.leading_coefficient(k), &v.leading_coefficient(k))?;
-    if let Some((origin, _)) = half {
-        // Reflection about the midpoint inverts the argument's projective
-        // coordinate. A unit scale then negates the real logarithm, and
-        // an even power erases that sign. With a principal logarithm
-        // require a positive argument on both sides before reflecting.
-        let midpoint = k.divide(&k.add(&zero, &pole)?, &k.integer(2)?)?;
-        if *origin != midpoint
-            || !power.is_multiple_of(2)
-            || scale.abs() != k.one()
-            || !absolute && (scale.signum() < 0 || !degree.is_multiple_of(2))
-        {
-            return Ok(None);
-        }
-        let (centered_a, centered_d) = chart(k, [a, d], origin, 1)?;
-        if p::multiply(k, &reflect(k, &centered_a), &centered_d)?
-            != p::multiply(k, &centered_a, &reflect(k, &centered_d))?
-        {
-            return Ok(None);
+    let mut endpoint_crosses = None;
+    if let Some((origin, direction)) = half {
+        if *origin == zero || *origin == pole {
+            // An endpoint at either branch point maps to (0,1) or
+            // (1,infinity), with an extra negative ray exactly when
+            // the other branch point is in the original open ray.
+            // On t>0 inversion negates the log only at unit scale.
+            if scale.abs() != k.one() || !absolute && scale.signum() < 0 {
+                return Ok(None);
+            }
+            let other = if *origin == zero { &pole } else { &zero };
+            endpoint_crosses = Some(k.subtract(other, origin)?.signum() == *direction);
+        } else {
+            // Reflection about the midpoint inverts the argument's projective
+            // coordinate. A unit scale then negates the real logarithm, and
+            // an even power erases that sign. With a principal logarithm
+            // require a positive argument on both sides before reflecting.
+            let midpoint = k.divide(&k.add(&zero, &pole)?, &k.integer(2)?)?;
+            if *origin != midpoint
+                || !power.is_multiple_of(2)
+                || scale.abs() != k.one()
+                || !absolute && (scale.signum() < 0 || !degree.is_multiple_of(2))
+            {
+                return Ok(None);
+            }
+            let (centered_a, centered_d) = chart(k, [a, d], origin, 1)?;
+            if p::multiply(k, &reflect(k, &centered_a), &centered_d)?
+                != p::multiply(k, &centered_a, &reflect(k, &centered_d))?
+            {
+                return Ok(None);
+            }
         }
     }
     let numerator = Q::new(k, vec![zero.negate(), pole.clone()]);
@@ -136,6 +149,44 @@ pub(super) fn projective(
     // surviving rational pole, independently on the two real rays.
     if d.degree_or_zero() < a.degree_or_zero() + 2 {
         return Ok(None);
+    }
+    if let Some(crosses) = endpoint_crosses {
+        // Equality as rational densities under t -> 1/t. The sign
+        // from the power of the logarithm must agree with the sign
+        // of this identity before we extend either interval.
+        let n = d.degree_or_zero();
+        let reverse =
+            |f: &Q, n: usize| Q::new(k, (0..=n).rev().map(|i| f.coefficient(k, i)).collect());
+        let left = p::multiply(k, &a, &reverse(&d, n))?;
+        let mut right = p::multiply(k, &reverse(&a, n - 2), &d)?;
+        if !power.is_multiple_of(2) {
+            right = p::negate(k, &right)?;
+        }
+        if left != right {
+            return Ok(None);
+        }
+        let ray = |direction| {
+            evaluate(
+                contour,
+                [&a, &d],
+                (&scale, &k.zero(), degree as i64),
+                Some(&(k.zero(), direction)),
+                absolute,
+                power,
+            )
+        };
+        let Some(positive) = ray(1)? else {
+            return Ok(None);
+        };
+        let positive = contour.b.divide(positive, contour.b.integer(2)?)?;
+        return if crosses {
+            match ray(-1)? {
+                Some(negative) => contour.b.add(&[positive, negative]).map(Some),
+                None => Ok(None),
+            }
+        } else {
+            Ok(Some(positive))
+        };
     }
     let value = evaluate(
         contour,

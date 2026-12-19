@@ -473,6 +473,55 @@ fn projective_logarithmic_moments_agree_with_quadrature() {
 }
 
 #[test]
+#[ignore = "slow: certified panels for rays with a logarithmic endpoint"]
+fn branch_endpoint_projective_rays_agree_with_quadrature() {
+    with_plain_ctx(|ctx| {
+        declare(ctx, &[("x", "Reals")]);
+        let x = parse(ctx, "x");
+        for a in [1, 3] {
+            let f = parse(ctx, &format!("{a}*log(x/(x+{a}))^2/(x^2+(x+{a})^2)"));
+            let exact = enclosed(ctx, definite(ctx, f, "(0,∞)")?)?;
+            let reference = enclosed(ctx, parse(ctx, "pi^3/16"))?;
+            assert!(exact.subtract(&reference, 44)?.contains_zero());
+            let lambda = verin_rewriting::binder::abstract_body(ctx, f, &[x])?;
+            let NodeView::Lambda { body, .. } = ctx.view(lambda)? else {
+                unreachable!()
+            };
+            let q = |n, d| Rational::new(Integer::from_i64(n * a), Integer::from_i64(d), ctx.run());
+            let mut area = Ball::from_integer(&Integer::ZERO, 44)?;
+            for j in -16_i32..4 {
+                let bound = |i: i32| q(1 << i.max(0), 1 << (-i).max(0));
+                let panel = integrate_real(ctx, body, &bound(j)?, &bound(j + 1)?, 24)?
+                    .expect("certified bounded panel");
+                area = area.add(&panel, 44)?;
+            }
+            // In y=x/a, bound the missing lower panel by integrating
+            // (1-log y)^2 and the upper tail by integrating y^-4.
+            // The former is <197/65536; the latter is 1/(3*16^3).
+            let error = q(1, 256 * a)?;
+            let (lo, hi) = area.subtract(&exact, 44)?.enclosure();
+            assert!(lo <= error && hi >= error.negate());
+        }
+        for (f, bounds, expected) in [
+            ("log(abs(x/(x+1)))^2/(x^2+(x+1)^2)", "(-∞,0)", "3*pi^3/16"),
+            ("log(x/(x+1))^2/(x^2+(x+1)^2)", "(-∞,0)", "-5*pi^3/16"),
+            ("log(x/(x+1))^2/(x^2+(x+1)^2)", "(-∞,-1)", "pi^3/16"),
+            ("(2*x+1)*log(x/(x+1))/(x^2+(x+1)^2)^2", "(0,∞)", "-pi/4"),
+        ] {
+            let value = enclosed(ctx, definite(ctx, parse(ctx, f), bounds)?)?;
+            assert!(
+                value
+                    .subtract(&enclosed(ctx, parse(ctx, expected))?, 44)?
+                    .contains_zero()
+            );
+        }
+        let survives = parse(ctx, "log(x/(x+1))^2/(x*(x+1))");
+        assert!(!ctx.is_complete(definite(ctx, survives, "(0,∞)")?, Default::default())?);
+        Ok(())
+    });
+}
+
+#[test]
 #[ignore = "slow: certified panels for inversion-symmetric logarithmic weights"]
 fn reciprocal_logarithmic_rays_agree_with_quadrature() {
     with_plain_ctx(|ctx| {

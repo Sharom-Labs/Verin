@@ -759,6 +759,24 @@
     }
    },
    {
+    "id": "verin:integrate:branch-endpoint-projective-keyhole",
+    "title": "Half-line logarithmic moment starting at a branch point",
+    "source": {
+     "kind": "verin",
+     "pointer": "crates/benchmarks/src/programs/integration.rs",
+     "license": "MIT OR Apache-2.0 OR BSD-3-Clause",
+     "redistributable": true
+    },
+    "program": {
+     "language": "rust",
+     "function": "integration::contour::<22>"
+    },
+    "translation": "Fold the projective positive interval into a full keyhole and compare against π³/16.",
+    "expected": {
+     "text": "complete, enclosed reference"
+    }
+   },
+   {
     "id": "verin:integrate:oscillatory-tail-quadrature",
     "title": "Certified quadrature of a conditionally convergent oscillatory ray",
     "source": {

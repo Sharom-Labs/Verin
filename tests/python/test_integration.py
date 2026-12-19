@@ -475,6 +475,20 @@ def test_projective_keyhole_logarithmic_moments(argument, over_whole_line, refer
     assert exact(reference).element_of(answer.evaluate().numeric(bits=26).enclosure).always()
 
 
+@pytest.mark.parametrize("source, lower, upper, reference", [
+    ("log(r/(r+1))^2/(r^2+(r+1)^2)", "0", "∞", "1.9378922925187385"),
+    ("log(abs(r/(r+1)))^2/(r^2+(r+1)^2)", "-∞", "0", "5.813676877556216"),
+    ("(2*r+1)*log(r/(r+1))/(r^2+(r+1)^2)^2", "0", "∞", "-0.7853981633974483"),
+])
+def test_projective_keyhole_ray_starting_at_a_branch_point(source, lower, upper, reference):
+    from verin import exact
+
+    over = tuple(Expression.parse(bound) for bound in (lower, upper))
+    answer = Expression.parse(source).integrate(r, over=over)
+    assert answer.is_complete()
+    assert exact(reference).element_of(answer.evaluate().numeric(bits=26).enclosure).always()
+
+
 def test_keyhole_with_a_multiple_logarithmic_zero():
     from verin import exact, infinity
 
