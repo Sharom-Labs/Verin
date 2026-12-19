@@ -4,8 +4,8 @@
 use crate::operations::{split_guards, with_guards};
 use std::collections::{BTreeMap, BTreeSet};
 use verin_kernel::{
-    BuiltinFunction as F, Ctx, Error, ErrorKind, Expr, FunctionDescriptor, Integer, NodeView,
-    PropertyValue, RegistrationError, RegistryBuilder, StandardDomain as D, Value,
+    BuiltinFunction as F, Ctx, Error, ErrorKind, Expr, FunctionDescriptor, IdSet, Integer,
+    NodeView, PropertyValue, RegistrationError, RegistryBuilder, StandardDomain as D, Value,
 };
 use verin_number_theory::{NumberTheoryError, factor_u64, remainder_u64};
 
@@ -446,6 +446,63 @@ impl<'c, 'w> Ring<'c, 'w> {
         }
         Ok(b)
     }
+    fn guard_depends_on_generator(
+        &self,
+        guard: Expr,
+        sources: &[Option<Expr>],
+        points: Option<&[Option<Expr>]>,
+    ) -> Result<bool, Error> {
+        let ctx = self.ctx;
+        let mut seen = IdSet::default();
+        let mut pending = vec![guard];
+        while let Some(e) = pending.pop() {
+            ctx.check()?;
+            if !seen.insert(e) {
+                continue;
+            }
+            if let Some(r) = owner(ctx, e)? {
+                // A scoped constant is not variable dependence. Inspect the
+                // polynomial, not its encoding (which includes ring metadata).
+                if r == self.r
+                    && self.read(e)?.keys().any(|m| {
+                        m.iter()
+                            .enumerate()
+                            .any(|(i, &n)| n != 0 && points.is_none_or(|at| at[i].is_some()))
+                    })
+                {
+                    return Ok(true);
+                }
+                continue;
+            }
+            match ctx.view(e)? {
+                NodeView::Symbol(id) if !sources.is_empty() => {
+                    let def = ctx.symbol_definition(id)?;
+                    if sources.contains(&Some(e))
+                        || (def.decorations.is_empty()
+                            && self.labels.contains(&label(ctx, def.name)?))
+                    {
+                        return Ok(true);
+                    }
+                }
+                NodeView::Call { arguments, .. } => pending.extend_from_slice(arguments),
+                NodeView::Apply { head, arguments } => {
+                    pending.push(head);
+                    pending.extend_from_slice(arguments);
+                }
+                NodeView::Guarded { value, conditions } => {
+                    pending.push(value);
+                    pending.extend_from_slice(conditions);
+                }
+                NodeView::Lambda { body, .. } | NodeView::Operator { formula: body, .. } => {
+                    pending.push(body)
+                }
+                NodeView::Pending(_) => pending.push(ctx.force(e)?),
+                _ => {}
+            }
+        }
+        Ok(false)
+    }
+
     fn import(&self, e: Expr, sources: &mut [Option<Expr>]) -> Result<Expr, Error> {
         let ctx = self.ctx;
         ctx.check()?;
@@ -591,7 +648,7 @@ fn convert(ctx: &Ctx<'_>, args: &[Value]) -> Result<Value, Error> {
     let (value, guards) = split_guards(ctx, ctx.force(*e)?)?;
     let converted = ring.import(value, &mut sources)?;
     for &guard in &guards {
-        if ring.import(guard, &mut sources)? != guard {
+        if ring.guard_depends_on_generator(guard, &sources, None)? {
             return Err(invalid(
                 "expression",
                 "resolve conditions on the polynomial variable before converting",
@@ -653,6 +710,17 @@ fn evaluate(ctx: &Ctx<'_>, args: &[Value]) -> Result<Value, Error> {
             ring.domain.coefficient(ctx, v)?
         };
         guards.extend(g);
+    }
+    // A point must not leave a stale guard involving the coordinate it
+    // replaced. Conditions on other generators or external parameters
+    // remain scoped exactly as before.
+    for &guard in &guards {
+        if ring.guard_depends_on_generator(guard, &[], Some(&points))? {
+            return Err(invalid(
+                "values",
+                "resolve conditions on the polynomial variable before evaluating it",
+            ));
+        }
     }
     let mut result = Polynomial::new();
     for (mut m, mut c) in ring.read(p)? {

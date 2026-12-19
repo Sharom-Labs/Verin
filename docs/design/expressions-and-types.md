@@ -143,7 +143,10 @@ assert p(2) == Integer(9)
 `Ring` and `Field` are also roles of the standard sets. Mixed operations
 check the coefficient domain; conversion rejects nonpolynomial dependence
 and guards on the variable, including a denominator cancelled before the
-call. `FiniteField(q)` checks machine-word prime powers; integer and
+call. This applies to explicit source mappings and to guards already written
+with the ring's own generators. A keyed evaluation likewise requires resolving
+any guard on the generator being replaced. Guards on independent parameters
+are retained. `FiniteField(q)` checks machine-word prime powers; integer and
 invertible-denominator rational coefficients use the prime subfield. This
 does not yet specify coordinates for arbitrary extension-field elements. The existing expression
 algorithms over rational and Gaussian coefficients are not promoted to
