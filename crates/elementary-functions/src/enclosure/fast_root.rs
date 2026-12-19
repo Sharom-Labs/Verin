@@ -58,6 +58,38 @@ pub(super) fn floor_root(n: &Integer, run: &Run) -> Result<(Integer, bool)> {
     }
 }
 
+/// Integer square root and remainder of `word * 2^shift`. A short
+/// dyadic's scaled radicand has only one nonzero word; keep its trailing
+/// zeros implicit, and return the remainder so each lift reuses `n-s²`.
+fn shifted_root(word: u64, shift: u64, run: &Run) -> Result<(Integer, Integer)> {
+    let bits = u64::from(64 - word.leading_zeros()) + shift;
+    if bits <= 128 {
+        let n = u128::from(word) << shift;
+        let s = n.isqrt();
+        return Ok((
+            Integer::from_u64(s as u64),
+            Integer::from_i128((n - s * s) as i128),
+        ));
+    }
+    run.check()?;
+    let k = bits.div_ceil(2) / 2;
+    let (s, r) = shifted_root(word, shift - 2 * k, run)?;
+    // Write B=2^k and n=(s²+r)B². The correction q is the exact
+    // floor of rB/(2s), so y=sB+q floors the Newton step from sB.
+    // Since sB <= sqrt(n) < sB+B and 2sB >= B², the Newton step
+    // overestimates sqrt(n) by <1. The single possible excess is
+    // detected by n-y² = 2B·rem - q², where rem = (rB/2) mod s.
+    let (q, rem) = r.shift_left(k - 1).divide_floor(&s, run)?;
+    let y = s.shift_left(k).add(&q);
+    let residual = rem.shift_left(k + 1).subtract(&q.multiply(&q, run)?);
+    if residual.is_negative() {
+        let remainder = residual.add(&y.shift_left(1)).subtract(&Integer::ONE);
+        Ok((y.subtract(&Integer::ONE), remainder))
+    } else {
+        Ok((y, residual))
+    }
+}
+
 fn point(x: &Dyadic, precision: u64, run: &Run) -> Result<Ball> {
     if x.is_zero() {
         return Ok(zero());
@@ -71,16 +103,21 @@ fn point(x: &Dyadic, precision: u64, run: &Run) -> Result<Ball> {
     let top = x.exponent() as i128 + x.mantissa().bit_length() as i128;
     let exponent = (top - 1).div_euclid(2) - precision as i128;
     let shift = x.exponent() as i128 - 2 * exponent;
-    let (radicand, truncated) = if shift >= 0 {
-        (x.mantissa().shift_left(shift as u64), false)
+    let (root, exact) = if shift >= 0
+        && let Some(word) = x.mantissa().to_i64()
+    {
+        let (root, remainder) = shifted_root(word as u64, shift as u64, run)?;
+        (root, remainder.is_zero())
+    } else if shift >= 0 {
+        floor_root(&x.mantissa().shift_left(shift as u64), run)?
     } else {
         // A normalized dyadic has an odd mantissa, so this drops a bit.
-        (x.mantissa().shift_right_toward_zero((-shift) as u64), true)
+        let (root, _) = floor_root(&x.mantissa().shift_right_toward_zero((-shift) as u64), run)?;
+        (root, false)
     };
-    let (root, exact) = floor_root(&radicand, run)?;
     let exponent = i64::try_from(exponent).map_err(|_| ArithmeticError::ExponentOutOfRange)?;
     let midpoint = Dyadic::from_parts(root, exponent)?;
-    if exact && !truncated {
+    if exact {
         return Ok(Ball::from_dyadic(midpoint));
     }
     Ball::new(midpoint, &Dyadic::from_parts(Integer::ONE, exponent)?)

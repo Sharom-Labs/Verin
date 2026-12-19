@@ -39,6 +39,18 @@ fn short_real_square_root_bounds_the_exact_radicand() {
     });
 }
 
+#[test]
+fn wide_square_root_of_a_short_dyadic_square_is_exact() {
+    with_ctx(|ctx| {
+        let root = Dyadic::from_parts(Integer::from_i64((1 << 27) + 1), -34)?;
+        let square = root.multiply(&root, ctx.run())?;
+        let id = ctx.registry().function("sqrt").unwrap();
+        let image = enclose(ctx, id, &[Region::real(Ball::from_dyadic(square))], 3340)?;
+        assert_eq!(image.real, Ball::from_dyadic(root));
+        Ok(())
+    });
+}
+
 fn check_complex_square_root(bits: u64) {
     with_ctx(|ctx| {
         let input = Region::exact(ctx, &rational(ctx, -5, 4), &rational(ctx, -3, 8));
