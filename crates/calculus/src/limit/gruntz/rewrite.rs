@@ -20,27 +20,47 @@ impl Gruntz<'_, '_> {
         let ctx = self.ctx;
         // Innermost first: by how many other elements each contains.
         let mut ordered = Vec::with_capacity(elements.len());
-        for &element in elements {
-            let inside = contained(self, element, elements)?;
-            ordered.push((inside, element));
+        if let [only] = elements {
+            ordered.push((0, *only));
+        } else {
+            for &element in elements {
+                let inside = contained(self, element, elements)?;
+                ordered.push((inside, element));
+            }
+            ordered.sort_by_key(|&(inside, _)| inside);
         }
-        ordered.sort_by_key(|&(inside, _)| inside);
         let argument = |e: Expr| -> Result<Expr, Stop> {
             match ctx.view(e)? {
                 NodeView::Call { arguments, .. } => Ok(arguments[0]),
                 _ => Err(Stop::Undecided),
             }
         };
-        let g0 = argument(ordered[0].1)?;
-        let g = match self.sign(g0)? {
-            1 => ctx.multiply(ctx.integer(Integer::from_i64(-1))?, g0)?,
-            -1 => g0,
+        let representative = ordered[0].1;
+        let g0 = argument(representative)?;
+        let sign = self.sign(g0)?;
+        let (g, replacement) = match sign {
+            1 => {
+                let minus_one = ctx.integer(Integer::from_i64(-1))?;
+                (
+                    ctx.multiply(minus_one, g0)?,
+                    ctx.power(self.omega, minus_one)?,
+                )
+            }
+            -1 => (g0, self.omega),
             _ => return Err(Stop::Undecided),
         };
+        // For the representative, h is exactly g or -g: exp(h) is just
+        // ω or 1/ω. No limit of a ratio or exponential of a remainder is
+        // needed for this replacement.
+        let mut replacements: Vec<(Expr, Expr)> = Vec::with_capacity(ordered.len());
+        replacements.push((representative, replacement));
+        if ordered.len() == 1 {
+            self.cite("Verin.Rules.gruntzRewrite");
+            return Ok((substitute_exact(ctx, e, &replacements)?, g));
+        }
         let minus_one = ctx.integer(Integer::from_i64(-1))?;
         let reciprocal_g = ctx.power(g, minus_one)?;
-        let mut replacements: Vec<(Expr, Expr)> = Vec::with_capacity(ordered.len());
-        for &(_, element) in &ordered {
+        for &(_, element) in &ordered[1..] {
             let h = argument(element)?;
             let c = match self.limit(ctx.multiply(h, reciprocal_g)?)? {
                 Outcome::Value(c) if !self.mentions(c)? => c,

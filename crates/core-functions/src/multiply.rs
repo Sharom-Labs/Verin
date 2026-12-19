@@ -33,12 +33,21 @@ fn split(ctx: &Ctx<'_>, original: Expr, one: Expr) -> Result<Factor, Error> {
     })
 }
 
+enum Change {
+    SmallScalars {
+        count: usize,
+        product: i64,
+    },
+    General {
+        radicals: bool,
+        factorial_reciprocal: bool,
+    },
+}
+
 /// Whether the rule below can change anything: a zero, a second number, a
 /// 1, or two factors that could end up with the same base (each factor's
 /// base is its power base or itself). Allocates nothing for small products.
-/// `None` when nothing can change. The two flags select radical merging
-/// and compact factorial cancellation, respectively.
-fn may_change(ctx: &Ctx<'_>, arguments: &[Expr]) -> Result<Option<(bool, bool)>, Error> {
+fn may_change(ctx: &Ctx<'_>, arguments: &[Expr]) -> Result<Option<Change>, Error> {
     let mut inline = [0u64; INLINE_KEYS];
     let mut heap = Vec::new();
     let keys: &mut [u64] = if 2 * arguments.len() <= INLINE_KEYS {
@@ -49,20 +58,34 @@ fn may_change(ctx: &Ctx<'_>, arguments: &[Expr]) -> Result<Option<(bool, bool)>,
     };
     let mut count = 0;
     let mut numbers = 0;
+    let mut small_product = Some(1_i64);
     // Scalars come first in canonical order, and among powers the numeric
     // bases come first: after a power with another base, stop looking.
     let mut radicals = 0;
     let mut numeric_bases = true;
     let mut factorial_reciprocal = false;
-    for &argument in arguments {
+    for (index, &argument) in arguments.iter().enumerate() {
         match ctx.view(argument)? {
             NodeView::Integer(value) => {
                 if value.is_zero() || *value == Integer::ONE {
-                    return Ok(Some((true, false)));
+                    return Ok(Some(Change::General {
+                        radicals: true,
+                        factorial_reciprocal: false,
+                    }));
                 }
+                small_product = if index == numbers {
+                    small_product
+                        .zip(value.to_i64())
+                        .and_then(|(a, b)| a.checked_mul(b))
+                } else {
+                    None
+                };
                 numbers += 1;
             }
-            NodeView::Rational(_) => numbers += 1,
+            NodeView::Rational(_) => {
+                small_product = None;
+                numbers += 1;
+            }
             view => {
                 keys[count] = argument.to_bits();
                 count += 1;
@@ -95,10 +118,42 @@ fn may_change(ctx: &Ctx<'_>, arguments: &[Expr]) -> Result<Option<(bool, bool)>,
         }
     }
     let radicals = radicals > 1;
+    if numbers > 1
+        && let Some(product) = small_product
+        && !radicals
+        && !factorial_reciprocal
+        && arguments.len() <= INLINE_KEYS / 2
+        && !ctx.recording()
+        && !has_duplicate(&mut keys[..count])
+    {
+        return Ok(Some(Change::SmallScalars {
+            count: numbers,
+            product,
+        }));
+    }
     Ok(
         (numbers > 1 || radicals || factorial_reciprocal || has_duplicate(&mut keys[..count]))
-            .then_some((radicals, factorial_reciprocal)),
+            .then_some(Change::General {
+                radicals,
+                factorial_reciprocal,
+            }),
     )
+}
+
+/// Replace a checked integer product at the head of an otherwise stable
+/// factor list. None of the non-integer factors can merge with another.
+fn fold_small_scalars(ctx: &Ctx<'_>, factors: &[Expr], product: i64) -> Result<RuleOutcome, Error> {
+    let coefficient = ctx.integer(Integer::from_i64(product))?;
+    if factors.is_empty() {
+        return Ok(RuleOutcome::Replace(coefficient));
+    }
+    if product == 1 {
+        return finish(factors, true);
+    }
+    let mut result: Buffer<Expr, 8> = Buffer::new(coefficient);
+    result.push(coefficient);
+    result.extend_from_slice(factors);
+    finish(result.as_slice(), true)
 }
 
 /// Whether a power's base is a positive number and its exponent a
@@ -209,8 +264,15 @@ pub fn construct(construction: &mut Construction<'_, '_>) -> Result<RuleOutcome,
             return Ok(RuleOutcome::Keep);
         }
     }
-    let Some((radicals, factorial_reciprocal)) = may_change(ctx, construction.arguments())? else {
-        return Ok(RuleOutcome::Keep);
+    let (radicals, factorial_reciprocal) = match may_change(ctx, construction.arguments())? {
+        None => return Ok(RuleOutcome::Keep),
+        Some(Change::SmallScalars { count, product }) => {
+            return fold_small_scalars(ctx, &construction.arguments()[count..], product);
+        }
+        Some(Change::General {
+            radicals,
+            factorial_reciprocal,
+        }) => (radicals, factorial_reciprocal),
     };
     if factorial_reciprocal
         && let Some(outcome) = crate::factorial::cancel_pair(ctx, construction.arguments())?

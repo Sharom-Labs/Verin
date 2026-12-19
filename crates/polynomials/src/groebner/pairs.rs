@@ -91,20 +91,30 @@ pub(crate) fn update<V: Clone>(
     Ok(())
 }
 
-/// Removes and returns the pair of least sugar, ties broken by the
-/// smaller lcm, then the earlier pair.
-pub(crate) fn select(pairs: &mut Vec<Pair>, order: MonomialOrder) -> Option<Pair> {
+/// Removes the next critical pair, preserving insertion order for equal
+/// priorities. In graded integer computations, use sugar before the lcm
+/// within a total degree: a small actual degree can hide substantial
+/// degree growth from prior cancellations. Lexicographic elimination
+/// keeps its normal selection strategy (lcm first).
+pub(crate) fn select(pairs: &mut Vec<Pair>, order: MonomialOrder, integer: bool) -> Option<Pair> {
+    let graded_sugar = integer && order != MonomialOrder::Lexicographic;
     let mut best: Option<usize> = None;
-    for index in 0..pairs.len() {
+    for (index, pair) in pairs.iter().enumerate() {
         let better = match best {
             None => true,
             Some(current) => {
-                let (pair, other) = (&pairs[index], &pairs[current]);
-                match compare(order, &pair.lcm, &other.lcm) {
-                    Ordering::Less => true,
-                    Ordering::Greater => false,
-                    Ordering::Equal => pair.sugar < other.sugar,
-                }
+                let other = &pairs[current];
+                let lcm_order = || compare(order, &pair.lcm, &other.lcm);
+                let sugar_order = || pair.sugar.cmp(&other.sugar);
+                let priority = if graded_sugar {
+                    pair.lcm[0]
+                        .cmp(&other.lcm[0])
+                        .then_with(sugar_order)
+                        .then_with(lcm_order)
+                } else {
+                    lcm_order().then_with(sugar_order)
+                };
+                priority == Ordering::Less
             }
         };
         if better {
