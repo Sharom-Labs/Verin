@@ -427,6 +427,28 @@ It already exceeds the 48K mpmath square-root count in the paired table,
 so further improvements to the root arithmetic alone cannot close that gap.
 The dispatch-only change was not retained and is not part of the paired counts.
 
+**Page-ready diagnostic.** A second paired run touched one byte every
+4 KiB in the loaded extension's text and data segments before opening the
+counter interval. It did not call `numeric`, fill the constant caches, or
+construct a result before counting. Both Verin versions and mpmath used
+the same setup, with a median of three fresh processes per workload.
+This isolates first touches of the native library from evaluation and
+result construction; it does not replace the cold table above.
+
+| Workload | Precision | Before / after / mpmath (millions) |
+|---|---:|---:|
+| `pi` | 53 bits | 0.285 / 0.100 / 0.086 |
+| `E` | 53 bits | 0.423 / 0.112 / 0.159 |
+| `exp` (real) | 53 bits | 0.435 / 0.128 / 0.065 |
+| `sqrt` (real) | 53 bits | 0.360 / 0.150 / 0.055 |
+| Four-product sum | 53 bits | 2.742 / 0.544 / 1.667 |
+| `sqrt` (real) | 1,000 digits | 11.422 / 0.362 / 0.485 |
+
+With the extension pages ready, 30 of 37 default rows and all 37 of the
+1,000-digit rows meet the mpmath counts. The seven default rows still
+above are `pi`, real `exp`, both square roots, and real `sinh`, `cosh`
+and `tanh`. The cold target remains unmet.
+
 ### Raising the working limit
 
 The public/work-precision cap stays at **100,000 bits**. A temporary build
