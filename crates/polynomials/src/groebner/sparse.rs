@@ -252,25 +252,24 @@ pub(crate) fn combine_into<R: Coefficients>(
         }
     }
     let (mut i, mut j) = if cancels { (start + 1, 1) } else { (start, 0) };
-    if j < g.len() {
-        product_into(monomial, g.row(j), product)?;
+    if j == g.len() {
+        for index in i..p.len() {
+            result.push(p.row(index), ring.scale(s, &p.coefficients[index])?);
+        }
+        return Ok(());
     }
-    while i < p.len() || j < g.len() {
-        let comparison = if i == p.len() {
-            Ordering::Less
-        } else if j == g.len() {
-            Ordering::Greater
-        } else {
-            compare(order, p.row(i), product)
-        };
-        match comparison {
+    // Apply the minus sign to the multiplier once, not to each product.
+    let negative = ring.negate(t);
+    product_into(monomial, g.row(j), product)?;
+    while i < p.len() && j < g.len() {
+        match compare(order, p.row(i), product) {
             Ordering::Greater => {
                 let coefficient = ring.scale(s, &p.coefficients[i])?;
                 result.push(p.row(i), coefficient);
                 i += 1;
             }
             Ordering::Less => {
-                let coefficient = ring.negated_product(t, &g.coefficients[j])?;
+                let coefficient = ring.scale(Some(&negative), &g.coefficients[j])?;
                 result.push(product, coefficient);
                 j += 1;
                 if j < g.len() {
@@ -279,7 +278,7 @@ pub(crate) fn combine_into<R: Coefficients>(
             }
             Ordering::Equal => {
                 let coefficient =
-                    ring.scaled_difference(s, &p.coefficients[i], t, &g.coefficients[j])?;
+                    ring.scaled_sum(s, &p.coefficients[i], &negative, &g.coefficients[j])?;
                 if !ring.is_zero(&coefficient) {
                     result.push(product, coefficient);
                 }
@@ -289,6 +288,19 @@ pub(crate) fn combine_into<R: Coefficients>(
                     product_into(monomial, g.row(j), product)?;
                 }
             }
+        }
+    }
+    for index in i..p.len() {
+        result.push(p.row(index), ring.scale(s, &p.coefficients[index])?);
+    }
+    if j < g.len() {
+        result.push(product, ring.scale(Some(&negative), &g.coefficients[j])?);
+        for index in (j + 1)..g.len() {
+            product_into(monomial, g.row(index), product)?;
+            result.push(
+                product,
+                ring.scale(Some(&negative), &g.coefficients[index])?,
+            );
         }
     }
     Ok(())

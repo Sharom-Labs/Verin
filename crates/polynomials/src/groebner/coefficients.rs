@@ -44,15 +44,10 @@ pub(crate) trait Coefficients {
         x: &Self::Value,
     ) -> Result<Self::Value, PolynomialError>;
 
-    /// `-t * y`.
-    fn negated_product(
-        &self,
-        t: &Self::Value,
-        y: &Self::Value,
-    ) -> Result<Self::Value, PolynomialError>;
+    fn negate(&self, value: &Self::Value) -> Self::Value;
 
-    /// `s * x - t * y`.
-    fn scaled_difference(
+    /// `s * x + t * y`.
+    fn scaled_sum(
         &self,
         s: Option<&Self::Value>,
         x: &Self::Value,
@@ -117,19 +112,22 @@ impl Coefficients for Rationals<'_> {
         })
     }
 
-    fn negated_product(&self, t: &Rational, y: &Rational) -> Result<Rational, PolynomialError> {
-        Ok(t.multiply(y, self.run)?.negate())
+    fn negate(&self, value: &Rational) -> Rational {
+        value.negate()
     }
 
-    fn scaled_difference(
+    fn scaled_sum(
         &self,
         s: Option<&Rational>,
         x: &Rational,
         t: &Rational,
         y: &Rational,
     ) -> Result<Rational, PolynomialError> {
-        let left = self.scale(s, x)?;
-        Ok(left.subtract(&t.multiply(y, self.run)?, self.run)?)
+        let right = t.multiply(y, self.run)?;
+        Ok(match s {
+            None => x.add(&right, self.run)?,
+            Some(s) => s.multiply(x, self.run)?.add(&right, self.run)?,
+        })
     }
 
     fn normalizer(&self, coefficients: &[Rational]) -> Result<Option<Rational>, PolynomialError> {
@@ -185,11 +183,11 @@ impl Coefficients for Residues<'_> {
         })
     }
 
-    fn negated_product(&self, t: &u64, y: &u64) -> Result<u64, PolynomialError> {
-        Ok(self.modulus.negate(self.modulus.multiply(*t, *y)))
+    fn negate(&self, value: &u64) -> u64 {
+        self.modulus.negate(*value)
     }
 
-    fn scaled_difference(
+    fn scaled_sum(
         &self,
         s: Option<&u64>,
         x: &u64,
@@ -197,7 +195,7 @@ impl Coefficients for Residues<'_> {
         y: &u64,
     ) -> Result<u64, PolynomialError> {
         let left = self.scale(s, x)?;
-        Ok(self.modulus.subtract(left, self.modulus.multiply(*t, *y)))
+        Ok(self.modulus.add(left, self.modulus.multiply(*t, *y)))
     }
 
     fn normalizer(&self, coefficients: &[u64]) -> Result<Option<u64>, PolynomialError> {
@@ -256,6 +254,9 @@ impl Coefficients for Integers<'_> {
         a: &Integer,
         b: &Integer,
     ) -> Result<(Option<Integer>, Integer), PolynomialError> {
+        if let Some(unit @ (1 | -1)) = b.to_i64() {
+            return Ok((None, if unit == 1 { a.clone() } else { a.negate() }));
+        }
         let common = a.gcd(b, self.run)?;
         let s = self.divide_exact(b, &common)?;
         let t = self.divide_exact(a, &common)?;
@@ -277,19 +278,22 @@ impl Coefficients for Integers<'_> {
         })
     }
 
-    fn negated_product(&self, t: &Integer, y: &Integer) -> Result<Integer, PolynomialError> {
-        Ok(t.multiply(y, self.run)?.negate())
+    fn negate(&self, value: &Integer) -> Integer {
+        value.negate()
     }
 
-    fn scaled_difference(
+    fn scaled_sum(
         &self,
         s: Option<&Integer>,
         x: &Integer,
         t: &Integer,
         y: &Integer,
     ) -> Result<Integer, PolynomialError> {
-        let left = self.scale(s, x)?;
-        Ok(left.subtract(&t.multiply(y, self.run)?))
+        let right = t.multiply(y, self.run)?;
+        Ok(match s {
+            None => x.add(&right),
+            Some(s) => s.multiply(x, self.run)?.add(&right),
+        })
     }
 
     fn normalizer(&self, _: &[Integer]) -> Result<Option<Integer>, PolynomialError> {
@@ -316,6 +320,17 @@ impl Coefficients for Integers<'_> {
     }
 
     fn divide_exact(&self, x: &Integer, d: &Integer) -> Result<Integer, PolynomialError> {
+        match d.to_i64() {
+            Some(1) => return Ok(x.clone()),
+            Some(-1) => return Ok(x.negate()),
+            Some(divisor) => {
+                if let Some(value) = x.to_i64() {
+                    // The only overflowing signed division was handled above.
+                    return Ok(Integer::from_i64(value / divisor));
+                }
+            }
+            None => (),
+        }
         let (quotient, _) = x.divide_floor(d, self.run)?;
         Ok(quotient)
     }
