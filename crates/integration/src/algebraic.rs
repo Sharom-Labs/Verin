@@ -30,6 +30,20 @@ use crate::{
 };
 
 const MAX_NODES: usize = 96;
+
+/// Which changes of coordinate to try. `auto` tries the charts that need
+/// no case split before Rubi's rules (which read many such integrands
+/// directly and more cheaply), and the rest only after them.
+#[derive(Clone, Copy, PartialEq, Eq)]
+pub(crate) enum Charts {
+    /// Charts whose determinant is decided nonzero, and the recurrences.
+    Settled,
+    /// Only what `Settled` leaves out: charts split on a determinant that
+    /// may vanish, and two linear radicals merged into one.
+    Split,
+    /// Both.
+    Every,
+}
 const MAX_CHARTS: u32 = 3;
 
 struct Power {
@@ -97,6 +111,7 @@ fn chart(
     degree: i64,
     depth: u32,
     extended: bool,
+    charts: Charts,
 ) -> Result<Option<Chart>, Error> {
     let ctx = i.ctx;
     let mut dep = Dependence::new(i.variable);
@@ -139,6 +154,9 @@ fn chart(
                 decide_condition(ctx, nonpositive)? == Truth::True
             };
             if !excluded {
+                if charts == Charts::Settled {
+                    return Ok(None);
+                }
                 // Otherwise chart where the determinant is nonzero, and
                 // split on its numerator (a parameter polynomial).
                 let vanishes = ctx.construct_builtin(B::Equal, &[determinant, zero])?;
@@ -326,10 +344,12 @@ pub(crate) fn integrate_early(i: &Integrator<'_, '_>, e: Expr, cases: u32) -> Re
         if prefer_rubi(i, e, &radicals)? {
             return Ok(Early::Defer);
         }
-        Ok(match with_radicals(i, e, &radicals, cases)? {
-            Some(answer) => Early::Found(answer),
-            None => Early::NoAnswer,
-        })
+        Ok(
+            match with_radicals(i, e, &radicals, cases, Charts::Settled)? {
+                Some(answer) => Early::Found(answer),
+                None => Early::NoAnswer,
+            },
+        )
     })();
     match attempt {
         Err(Error {
@@ -346,11 +366,14 @@ pub(crate) fn integrate(
     i: &Integrator<'_, '_>,
     e: Expr,
     cases: u32,
+    charts: Charts,
 ) -> Result<Option<Expr>, Error> {
     if !i.is_real(i.variable)? {
         return Ok(None);
     }
-    match powers(i.ctx, i.variable, e).and_then(|radicals| with_radicals(i, e, &radicals, cases)) {
+    match powers(i.ctx, i.variable, e)
+        .and_then(|radicals| with_radicals(i, e, &radicals, cases, charts))
+    {
         Err(error) if matches!(error.kind, ErrorKind::Undefined { .. }) => Ok(None),
         other => other,
     }
@@ -361,15 +384,21 @@ fn with_radicals(
     e: Expr,
     radicals: &[Power],
     cases: u32,
+    charts: Charts,
 ) -> Result<Option<Expr>, Error> {
     if radicals.is_empty() {
         return Ok(None);
     }
-    if let Some(v) = solve(i, e, 0, radicals, false, cases)? {
+    if let Some(v) = solve(i, e, 0, radicals, false, cases, charts)? {
         return Ok(Some(v));
     }
-    if let Some(v) = merge::integrate(i, e, radicals, cases)? {
+    if charts != Charts::Settled
+        && let Some(v) = merge::integrate(i, e, radicals, cases)?
+    {
         return Ok(Some(v));
+    }
+    if charts == Charts::Split {
+        return Ok(None);
     }
     if let Some(v) = quadratic::integrate(i, e, radicals)? {
         return Ok(Some(v));
@@ -379,7 +408,7 @@ fn with_radicals(
     }
     // Late chart: its algebraic coefficients can be much costlier
     // than the dedicated quadratic recurrence or rational charts.
-    solve(i, e, 0, radicals, true, cases)
+    solve(i, e, 0, radicals, true, cases, charts)
 }
 
 fn solve(
@@ -389,6 +418,7 @@ fn solve(
     radicals: &[Power],
     extended: bool,
     cases: u32,
+    charts: Charts,
 ) -> Result<Option<Expr>, Error> {
     if depth == MAX_CHARTS || radicals.is_empty() {
         return Ok(None);
@@ -404,9 +434,12 @@ fn solve(
         if tried.len() > MAX_CHARTS as usize {
             break;
         }
-        let Some(c) = chart(i, p.base, p.denominator, depth, extended)? else {
+        let Some(c) = chart(i, p.base, p.denominator, depth, extended, charts)? else {
             continue;
         };
+        if charts == Charts::Split && c.degenerate.is_none() {
+            continue;
+        }
         let t = c.variable;
         let lower = Integrator {
             ctx,
@@ -446,8 +479,20 @@ fn solve(
             && is_complete(ctx, v)?
         {
             v
-        } else if let Some(v) = solve(&lower, body, depth + 1, &powers(ctx, t, body)?, extended, 0)?
-        {
+        } else if let Some(v) = solve(
+            &lower,
+            body,
+            depth + 1,
+            &powers(ctx, t, body)?,
+            extended,
+            0,
+            // A new coordinate: nothing in it was tried before.
+            if charts == Charts::Split {
+                Charts::Every
+            } else {
+                charts
+            },
+        )? {
             v
         } else {
             continue;

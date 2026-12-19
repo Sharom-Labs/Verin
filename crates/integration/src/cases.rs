@@ -102,11 +102,11 @@ pub(crate) fn split_with(
                 // comes first: where `k = 0` the integrand is integrated
                 // again with `k` solved instead, so `parameter = value`
                 // never divides by zero.
-                if let Some((k, (k_parameter, k_value))) = coefficient {
-                    if let Some(value) = special(k_parameter, k_value)? {
-                        arguments.push(value);
-                        arguments.push(ctx.construct_builtin(BuiltinFunction::Equal, &[k, zero])?);
-                    }
+                if let Some((k, (k_parameter, k_value))) = coefficient
+                    && let Some(value) = special(k_parameter, k_value)?
+                {
+                    arguments.push(value);
+                    arguments.push(ctx.construct_builtin(BuiltinFunction::Equal, &[k, zero])?);
                 }
                 if let Some(value) = special(parameter, value)? {
                     arguments.push(value);

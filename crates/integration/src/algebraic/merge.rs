@@ -15,7 +15,7 @@ use verin_kernel::{BuiltinFunction as B, Error, Expr, Integer, NodeView, Rationa
 
 use crate::{dependence::Dependence, field::ParameterField, operation::Integrator, reading};
 
-use super::{Power, powers, solve};
+use super::{Charts, Power, powers, solve};
 
 pub(super) fn integrate(
     i: &Integrator<'_, '_>,
@@ -76,7 +76,7 @@ pub(super) fn integrate(
     if radicals.len() != 1 || radicals[0].base != ratio {
         return Ok(None);
     }
-    let Some(value) = solve(i, integrand, 0, &radicals, false, cases)? else {
+    let Some(value) = solve(i, integrand, 0, &radicals, false, cases, Charts::Every)? else {
         return Ok(None);
     };
     // The locally constant `u^p v^r / ((u/v)^p v^(p+r))`.

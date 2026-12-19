@@ -523,13 +523,20 @@ impl Integrator<'_, '_> {
         self.change_coordinates_with(term, true, cases)
     }
 
+    /// `algebraic`: whether the radical charts that need no case split are
+    /// still untried; those that do come here in any case.
     fn change_coordinates_with(
         &self,
         term: Expr,
         algebraic: bool,
         cases: u32,
     ) -> Result<Option<Expr>, Error> {
-        if algebraic && let Some(answer) = crate::algebraic::integrate(self, term, cases)? {
+        let charts = if algebraic {
+            crate::algebraic::Charts::Every
+        } else {
+            crate::algebraic::Charts::Split
+        };
+        if let Some(answer) = crate::algebraic::integrate(self, term, cases, charts)? {
             return Ok(Some(answer));
         }
         if let Some(answer) = crate::affine_parts::integrate(self, term)? {
