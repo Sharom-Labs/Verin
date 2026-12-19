@@ -188,9 +188,34 @@ fn auto_completes_what_rubi_alone_completes() {
 
 #[test]
 #[ignore = "slow: loads the pinned Rubi rules"]
+fn a_power_of_a_product_splits_off_a_locally_constant_factor() {
+    // Rubi 6.1.5 #153 and 1.1.3.2: `(a sinh⁴ x)^(3/2)` is
+    // `(a sinh⁴ x)^(3/2) / sinh⁶ x` times `sinh⁶ x`, and that ratio is
+    // constant wherever `sinh x ≠ 0`; likewise `(b (a + b x)³)^(1/2)` and,
+    // through its repeated factor, the perfect square of 1.2.1.1.
+    for (input, pole) in [
+        ("(a*sinh(x)^4)^(3/2)", "sinh(x) ≠ 0"),
+        ("x*(b*(a+b*x)^3)^(1/2)", "b·x + a ≠ 0"),
+        ("(a^2+2*a*b*x+b^2*x^2)^(5/2)", "b·x + a ≠ 0"),
+    ] {
+        let (answer, level, _) = certified(REAL, input);
+        assert!(!answer.contains("integral("), "{input}: {answer}");
+        assert!(answer.contains(pole), "{input}: {answer}");
+        assert_eq!(
+            level,
+            EvidenceLevel::NumericallyChecked,
+            "{input}: {answer}"
+        );
+    }
+}
+
+#[test]
+#[ignore = "slow: loads the pinned Rubi rules"]
 fn a_nonzero_condition_is_solved_for_a_parameter() {
     // ∫ 1/√(a + b x + c x²) needs b² − 4ac ≠ 0, solved for a where c ≠ 0;
-    // c = 0 comes first. The generic answer holds under both.
+    // c = 0 comes first. The generic answer holds under both. At
+    // a = b²/(4c) the radicand is (2cx + b)²/(4c), and its repeated factor
+    // splits off a locally constant ratio.
     let answer = rubi(
         &[
             ("x", "Reals"),
@@ -202,11 +227,12 @@ fn a_nonzero_condition_is_solved_for_a_parameter() {
     );
     assert!(
         answer.starts_with(
-            "Piecewise((x/√a, c = 0 ∧ b = 0), ((2·√(b·x + a)/b  (b·x + a > 0)), c = 0), (integral("
+            "Piecewise((x/√a, c = 0 ∧ b = 0), ((2·√(b·x + a)/b  (b·x + a > 0)), c = 0), (((2·c·x + b)·"
         ),
         "{answer}"
     );
     assert!(answer.contains("a = b²/(4·c)"), "{answer}");
+    assert!(!answer.contains("integral("), "{answer}");
 }
 
 #[test]
