@@ -377,6 +377,12 @@ integer monomials where necessary. The rational primitive is pulled
 back with its branch guards and independently differentiated. This is
 a bounded elementary solver, not a non-elementarity test.
 
+Paired trigonometric and hyperbolic integer powers also admit a reduction
+with any structurally constant, provably nonzero affine slope. A real
+circular half-angle chart is selected only if its missing point is
+already a genuine pole. Try the four quarter-turns; rotating the sine
+and cosine pair gives the other charts without rewriting the argument.
+
 On finite paths, a parameter-only split can occur inside a sum or
 product in the primitive, not just at the top level. Evaluate the two
 endpoints in each branch only after checking continuity of both the

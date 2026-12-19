@@ -423,3 +423,36 @@ fn euler_charts_do_not_require_a_rational_affine_point() {
         Ok(())
     });
 }
+
+#[test]
+#[ignore = "slow: check rotated rational charts and signed integer-power reductions"]
+fn wave_charts_keep_regular_points_and_integrate_signed_powers() {
+    use crate::engine::*;
+    with_plain_ctx(|ctx| {
+        declare(ctx, &[("x", "Reals"), ("a", "PositiveReals")]);
+        let x = parse(ctx, "x");
+        let check = ctx.registry().checkers(ctx.operation("integrate").unwrap())[0];
+        for f in [
+            "1/((1-sin(x))*(2+cos(x)))",
+            "1/((1+sin(x))*(2+cos(x)))",
+            "1/(cos(x)+sin(x)-1)",
+            "sin(a*x)^6*cos(a*x)^(-3)",
+            "sinh(a*x)^6*cosh(a*x)^(-3)",
+        ] {
+            let input = parse(ctx, f);
+            let answer = integrate_with(ctx, input, "x", "auto")?;
+            assert!(
+                ctx.is_complete(answer, IsCompleteOptions::default())?,
+                "{f}: {}",
+                text(ctx, answer)
+            );
+            let e = check(
+                ctx,
+                &[Value::Expr(input), Value::Expr(x)],
+                &Value::Expr(answer),
+            )?;
+            assert!(e <= EvidenceLevel::NumericallyChecked, "{f}: {e:?}");
+        }
+        Ok(())
+    });
+}

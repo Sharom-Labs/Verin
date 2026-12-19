@@ -327,3 +327,12 @@ def test_euler_chart_without_a_small_rational_point():
     assert primitive.derivative(r).substitute({r: 4}).equal_to(
         Expression.parse("1/6")
     ).always()
+
+
+def test_rational_trig_chart_keeps_the_integrand_regular_at_pi():
+    f = Expression.parse("1/(cos(r)+sin(r)-1)")
+    primitive = f.integrate(r)
+    assert primitive.is_complete()
+    assert primitive.derivative(r).substitute({r: Expression.parse("pi")}).equal_to(
+        Expression.parse("-1/2")
+    ).always()
