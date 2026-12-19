@@ -141,6 +141,72 @@ fn property_common_factors_are_recovered() {
     }
 }
 
+/// Six variables, where one input dividing the other is checked before
+/// the heuristic gcd.
+#[test]
+fn property_small_gcds_in_six_variables() {
+    let _test = verin_test_support::start();
+    let mut generator = Generator::new(0x6a7);
+    // Two coprime pairs and two with a common factor.
+    for case in 0..4 {
+        let common = generator.sparse_polynomial(6, 3, 2);
+        let mut a = vec![common.clone()];
+        let mut b = vec![common.clone()];
+        for _ in 0..2 {
+            a.push(generator.sparse_polynomial(6, 2, 2));
+            b.push(generator.sparse_polynomial(6, 2, 2));
+        }
+        if case % 2 == 0 {
+            // Coprime inputs.
+            b[0] = generator.sparse_polynomial(6, 3, 2);
+        }
+        let a = product(&a.iter().collect::<Vec<_>>());
+        let b = product(&b.iter().collect::<Vec<_>>());
+        let (g, left, right) = assert_gcd(&a, &b);
+        if a.is_zero() || b.is_zero() {
+            continue;
+        }
+        if case % 2 == 1 {
+            assert!(g.divide_exact(&common, &run()).is_ok());
+        }
+        let (unit, _, _) = left.gcd(&right, &run()).unwrap();
+        assert_eq!(unit.total_degree(), Some(0));
+    }
+}
+
+/// On a large dense grid, coprime inputs are proved so from univariate
+/// images, one per variable.
+#[test]
+fn coprime_inputs_on_a_large_grid() {
+    let _test = verin_test_support::start();
+    let a = sparse(4, "x^9 + y^9 + z^9 + w^9 + x*y*z*w + 1");
+    let b = sparse(4, "x^9*y + z^9*w + x - 3");
+    let (g, left, right) = assert_gcd(&a, &b);
+    assert_eq!(g.total_degree(), Some(0));
+    assert_eq!((left, right), (a, b));
+}
+
+/// A tall constant keeps the heuristic gcd out, so Brown's algorithm runs
+/// in four variables: after the first image the rest are sparse, and the
+/// interpolated gcd is confirmed by trial division before the cofactors'
+/// degrees would end it.
+#[test]
+fn tall_coefficients_take_sparse_images() {
+    let _test = verin_test_support::start();
+    let base = sparse(4, "x*y + z*w");
+    let common = base
+        .add(&Polynomial::constant(
+            4,
+            base.order(),
+            Integer::ONE.shift_left(3200),
+        ))
+        .unwrap();
+    let a = product(&[&common, &sparse(4, "x*w + y^2 + z + 1")]);
+    let b = product(&[&common, &sparse(4, "z*y - x*w + 2")]);
+    let (g, _, _) = assert_gcd(&a, &b);
+    assert_eq!(g, common);
+}
+
 #[test]
 #[ignore = "slow: a sweep of random gcds in four variables"]
 fn property_sweep() {
