@@ -901,6 +901,7 @@ pub(super) fn decide(
     if heads.len() > 16 {
         return Ok(Decision::Unsupported);
     }
+    let mut composed_exponentials = 0;
     for &(top, argument, exp) in heads {
         let mut inner = Vec::new();
         collect(
@@ -909,6 +910,9 @@ pub(super) fn decide(
             argument,
             &mut inner,
         )?;
+        if exp && !inner.is_empty() {
+            composed_exponentials += 1;
+        }
         if !inner.is_empty()
             && let Some(level) = admit(b, top, argument, exp, 0)?
         {
@@ -935,7 +939,12 @@ pub(super) fn decide(
             return Ok(result);
         }
     }
-    let reduced = match coordinates::normalize_composed(b, e, heads)? {
+    let composed = if composed_exponentials > 1 {
+        coordinates::normalize_composed(b, e, heads)?
+    } else {
+        None
+    };
+    let reduced = match composed {
         Some(reduced) => Some(reduced),
         None => coordinates::normalize_logarithms(b, e, heads)?,
     };

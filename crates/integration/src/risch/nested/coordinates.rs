@@ -96,9 +96,6 @@ pub(super) fn normalize_composed(
     e: Expr,
     heads: &[(Expr, Expr, bool)],
 ) -> Result<Option<Expr>, Error> {
-    if heads.iter().filter(|h| h.2).take(2).count() != 2 {
-        return Ok(None);
-    }
     let ctx = b.ctx;
     let dep = &mut Dependence::new(b.variable);
     let mut inner = Vec::new();
