@@ -1,0 +1,60 @@
+{
+ "format": 1,
+ "description": "Unlimited factorization with no checkpoint requested.",
+ "workloads": [
+  {
+   "id": "factor_square_free_layers",
+   "title": "Factor an integer polynomial with distinct square-free multiplicities",
+   "source": {
+    "kind": "verin",
+    "pointer": "crates/benchmarks/src/programs/algebra.rs",
+    "license": "MIT OR Apache-2.0 OR BSD-3-Clause",
+    "redistributable": true
+   },
+   "program": {
+    "language": "rust",
+    "function": "algebra::factor_square_free_layers"
+   },
+   "translation": "Factors of x^30 - 1 follow from the divisors of 30 and the cyclotomic product; x + 2 is an independent repeated factor.",
+   "expected": {
+    "text": "(x - 1)·(x + 1)·(x⁸ + x⁷ - x⁵ - x⁴ - x³ + x + 1)·(x² + x + 1)·(x⁴ + x³ + x² + x + 1)·(x⁴ - x³ + x² - x + 1)·(x⁸ - x⁷ + x⁵ - x⁴ + x³ - x + 1)·(x² - x + 1)·(x + 2)³"
+   }
+  },
+  {
+   "id": "factor_rational_function",
+   "title": "Factor both sides of a rational function",
+   "source": {
+    "kind": "verin",
+    "pointer": "crates/benchmarks/src/programs/algebra.rs",
+    "license": "MIT OR Apache-2.0 OR BSD-3-Clause",
+    "redistributable": true
+   },
+   "program": {
+    "language": "rust",
+    "function": "algebra::factor_rational_function"
+   },
+   "translation": "Cyclotomic factors follow from the divisors of 10 and the divisors of 60 not dividing 30.",
+   "expected": {
+    "text": "(x - 1)·(x + 1)·(x⁴ + x³ + x² + x + 1)·(x⁴ - x³ + x² - x + 1)/((x⁸ - x⁶ + x⁴ - x² + 1)·(x⁴ - x² + 1)·(x¹⁶ + x¹⁴ - x¹⁰ - x⁸ - x⁶ + x² + 1)·(x² + 1))"
+   }
+  },
+  {
+   "id": "factor_multivariate_lifting",
+   "title": "Recover multivariate factors by lifting",
+   "source": {
+    "kind": "verin",
+    "pointer": "crates/benchmarks/src/programs/algebra.rs",
+    "license": "MIT OR Apache-2.0 OR BSD-3-Clause",
+    "redistributable": true
+   },
+   "program": {
+    "language": "rust",
+    "function": "algebra::factor_multivariate_lifting"
+   },
+   "translation": "The input is the product of the displayed factors.",
+   "expected": {
+    "text": "(x³ + x·y + y² + 1)·(x·y² + y³ + x² + 2)"
+   }
+  }
+ ]
+}

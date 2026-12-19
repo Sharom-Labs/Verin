@@ -256,7 +256,11 @@ impl<'w> Printer<'_, 'w> {
             self.out.push_str(", ");
             self.out.push_str(invocation.display_name());
             self.out.push('(');
-            for (position, index) in invocation.display_inputs(self.ctx)?.into_iter().enumerate() {
+            for (position, index) in invocation
+                .display_inputs(self.ctx, self.reconstruct)?
+                .into_iter()
+                .enumerate()
+            {
                 if position != 0 {
                     self.out.push_str(", ");
                 }

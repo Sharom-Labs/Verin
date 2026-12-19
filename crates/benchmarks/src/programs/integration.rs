@@ -61,11 +61,27 @@ pub fn rational_quadratic(session: &Session<'_, '_>) -> Result<String, Error> {
     integrate_measured(session, integrand)
 }
 
+fn hermite_repeated_denominator(session: &Session<'_, '_>) -> Result<String, Error> {
+    let ctx = session.ctx();
+    let input = parse(ctx, "1/(x^2 + 1)^2")?;
+    let x = symbol(ctx, "x")?;
+    let options = IntegrateOptions {
+        method: IntegrateMethod::Hermite,
+        ..Default::default()
+    };
+    let output = session.measure(|| ctx.integrate(input, x, options))?;
+    text(ctx, output)
+}
+
 /// `benchmarks/integrate.py` and `benchmarks/manualintegrate.py`.
 pub(crate) fn programs() -> Vec<(String, crate::session::Program)> {
     const RISCH: &str = "sympy-bench:benchmarks.integrate:";
     const MANUAL: &str = "sympy-bench:benchmarks.manualintegrate:";
     let mut programs: Vec<(String, crate::session::Program)> = vec![
+        (
+            "verin:integrate:hermite-checkpoint".into(),
+            hermite_repeated_denominator,
+        ),
         (
             format!("{RISCH}TimeIntegrationRisch02.time_doit[0]"),
             risch_logarithm_of_one,

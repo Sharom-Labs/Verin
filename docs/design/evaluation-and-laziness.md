@@ -34,10 +34,14 @@ running out of resources.
   notebook forms. Notebook display still identifies the incomplete parts.
 - With a larger scope limit, explicit `.evaluate()` continues marked
   factorization and integration without recomputing their completed siblings.
-  An unmarked `integral` is not retried. Explicit evaluation of a simplify
-  marker uses its best form with default simplification options. To retain
-  custom options, retry the original call; disk-cache checkpoints are still
-  reused where available.
+  An unmarked `integral` is not retried. Simplification keeps the best form
+  for ordinary mathematics and display. `repr` also preserves non-default
+  invocation options, including ordered custom rule sets, weights and evidence
+  requirements. Explicit evaluation uses those options with the new limits;
+  it does not carry over the exhausted per-call budget. Opaque host callbacks
+  cannot be reconstructed: a marker that needs one stays unfinished, and
+  the original call must be supplied again. The original invocation can
+  still reuse a disk-cache checkpoint where available.
 
 Shared time and memory dispatch returns an inspectable unevaluated call
 when an operation cannot publish an answer. Rust expression and Truth
@@ -46,12 +50,29 @@ incomplete outcome through their existing error-information path; Python
 returns the diagnostic expression even for calls that usually return a
 scalar or collection.
 
-**Partial-result follow-ups:** save progress through multivariate lifting and
-across square-free layers or rational denominators; keep progress within a
-single long integration method (and for dimensioned integrals); preserve
-custom simplification options on reconstructed values; extend explicit retry
-past the supported operations. Hard memory stops do not do extra work to
+Explicit retry uses the shared declarations for stopped mathematical calls,
+not a hard-coded list of algorithm names. The ordinary readable marker keeps
+its inputs; reconstruction also retains type information when the declaration
+cannot recover it from the printed operands alone. Python evaluation of a
+whole marker can return the operation's scalar, truth, or collection result.
+A marker inside an expression can only be replaced by an expression. Session
+I/O is resumed by the original session's explicit `resume`, not by a parsed
+marker; opaque inputs still require the original invocation.
+
+**Checkpoints within an algorithm.** A bounded factorization can retain its
+square-free layers and their multiplicities, exact divisors verified during
+multivariate lifting, and factors already found on either side of a rational
+function. It marks each unfinished factorization separately. A bounded
+Hermite integration over rational coefficients can retain its rational
+antiderivative and mark only the remaining square-free integrand for the
+logarithmic stage. The original method and input guards still apply. A
+checkpoint is published only when the finished and remaining parts together
+account for the input exactly. Hard memory stops do not do extra work to
 assemble a partial sum or product.
+
+Dimensioned partial integrals still need a diagnostic that can carry the
+result's dimension. Parameter-dependent Hermite cases still finish as a unit
+so a partial generic answer cannot lose its exceptional cases.
 
 ## Eager by default, `.lazy()` on request
 

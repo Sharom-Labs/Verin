@@ -351,7 +351,7 @@ impl Integrator<'_, '_> {
         }
         if self.method.rational()
             && let Some(parameters) = reading::parameters(ctx, &mut dependence, e)?
-            && let Some(result) = self.rational(e, &dependence, parameters, depth)?
+            && let Some(result) = self.rational(e, &dependence, parameters, depth, true)?
         {
             return Ok(Some(result));
         }
@@ -414,7 +414,7 @@ impl Integrator<'_, '_> {
                 let sum = builder.add(&rational_terms)?;
                 let parameters =
                     reading::parameters(ctx, &mut dependence, sum)?.unwrap_or_default();
-                self.rational(sum, &dependence, parameters, depth)
+                self.rational(sum, &dependence, parameters, depth, false)
             })();
             match attempt {
                 Ok(Some(result)) => known.push(result),
@@ -531,6 +531,7 @@ impl Integrator<'_, '_> {
         dependence: &Dependence,
         parameters: Vec<Expr>,
         depth: u32,
+        whole_input: bool,
     ) -> Result<Option<Expr>, Error> {
         let ctx = self.ctx;
         let field = ParameterField::new(ctx, parameters.len());
@@ -546,12 +547,28 @@ impl Integrator<'_, '_> {
             };
             let numerator = to_rational(&fraction.numerator)?;
             let denominator = to_rational(&fraction.denominator)?;
-            let result = rational::integrate(&rationals, &numerator, &denominator)?;
-            let builder = self.builder(Vec::new())?;
-            return match build::antiderivative(&rationals, &builder, &result)? {
-                Some(value) => self.with_derivative_guards(value).map(Some),
-                None => Ok(None),
-            };
+            let bounded = whole_input
+                && depth == 0
+                && self.partial_guards.is_some()
+                && ctx.run().limits().time_limit.is_some();
+            let mut checkpoint = None;
+            let outcome = (|| {
+                let result = rational::integrate_observing(
+                    &rationals,
+                    &numerator,
+                    &denominator,
+                    bounded.then_some(&mut checkpoint),
+                )?;
+                let builder = self.builder(Vec::new())?;
+                match build::antiderivative(&rationals, &builder, &result)? {
+                    Some(value) => self.with_derivative_guards(value).map(Some),
+                    None => Ok(None),
+                }
+            })();
+            return outcome.map_err(|error| match checkpoint {
+                Some(checkpoint) => self.rational_partial(e, error, &checkpoint),
+                None => error,
+            });
         }
         if fraction.denominator.is_zero() {
             return Ok(None);
@@ -572,6 +589,47 @@ impl Integrator<'_, '_> {
         field.recording.set(false);
         let conditions = field.conditions.borrow().clone();
         cases::split(self, &builder, e, generic, &conditions, depth).map(Some)
+    }
+
+    fn rational_partial(
+        &self,
+        input: Expr,
+        error: Error,
+        checkpoint: &rational::Checkpoint<verin_kernel::Rational>,
+    ) -> Error {
+        let Some(guards) = self.partial_guards else {
+            return error;
+        };
+        verin_incomplete::publish_partial(self.ctx, error, |ctx, reason| {
+            if verin_rewriting::unit_hooks::has_slots(ctx, input)?
+                || verin_rewriting::unit_hooks::has_slots(ctx, self.variable)?
+            {
+                return Err(crate::internal("the checkpoint has no quantity dimension"));
+            }
+            let field = RationalField { ctx };
+            let builder = Builder {
+                ctx,
+                variable: self.variable,
+                parameters: Vec::new(),
+                real: false, // Only polynomial expressions are built here.
+            };
+            let fraction = |(a, b): &polynomial::Pair<_>| {
+                builder.divide(
+                    build::polynomial(&field, &builder, a, self.variable)?,
+                    build::polynomial(&field, &builder, b, self.variable)?,
+                )
+            };
+            let known = fraction(&checkpoint.known)?;
+            let remaining = fraction(&checkpoint.remaining)?;
+            let method = verin_incomplete::text(ctx, self.method.name())?;
+            let part = verin_incomplete::build(
+                ctx,
+                reason,
+                "integrate",
+                &[remaining, self.variable, method],
+            )?;
+            Ok((ctx.guarded(builder.add(&[known, part])?, guards)?, part))
+        })
     }
 
     /// `value` with every guard its derivative needs (branch cuts, roots'

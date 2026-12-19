@@ -168,6 +168,16 @@ def test_stopped_integration_formats_the_method_as_text_not_an_integer():
         assert_time_limit(stopped)
 
 
+def test_stopped_definite_integration_keeps_its_bounds():
+    x = Expression.parse("x")
+    source = Expression.parse("x^2")
+    stopped = source.integrate(x, over=(0, 2), budget=timedelta(0)).evaluate()
+    assert_time_limit(stopped)
+    rebuilt = eval(repr(stopped), {"Expression": Expression, "x": x})
+    with settings(time_limit=1):
+        assert rebuilt.evaluate() == Rational(8, 3)
+
+
 def test_incomplete_reason_spelling_is_exact_and_the_head_is_inert():
     stopped = Expression.parse('incomplete("interrupted", _exp(x))')
     assert str(stopped) == 'incomplete("interrupted", _exp(x))'
@@ -179,8 +189,13 @@ def test_incomplete_reason_spelling_is_exact_and_the_head_is_inert():
     assert error.value.suggestions == ["time limit"]
 
 
+def test_evaluation_does_not_materialize_inputs_of_an_unretryable_marker():
+    stopped = Expression.parse('incomplete("interrupted", unavailable(hold(x), factorial(3000)))')
+    assert stopped.evaluate() == stopped
+
+
 @pytest.mark.slow
-@pytest.mark.parametrize("operation", ["factor", "integrate"])
+@pytest.mark.parametrize("operation", ["factor", "integrate", "hermite"])
 def test_a_resource_stop_keeps_earned_work_and_continues_only_the_remainder(operation):
     x = Expression.parse("x")
     if operation == "factor":
@@ -188,6 +203,14 @@ def test_a_resource_stop_keeps_earned_work_and_continues_only_the_remainder(oper
         run = source.factor
         expected_part = 'incomplete("time limit", factor(x⁴⁰ - 1))'
         expected = f"x·{expected_part}"
+    elif operation == "hermite":
+        source = Expression.parse("1/(x^5 + 1)^2")
+
+        def run(**kwargs):
+            return source.integrate(x, method="hermite", **kwargs)
+
+        expected_part = 'incomplete("time limit", integral(4/(5·(x⁵ + 1)), x, "hermite"))'
+        expected = f"x/(5·(x⁵ + 1)) + {expected_part}"
     else:
         source = Expression.parse("1 + x^3 + exp(x)*x^7 + 1/(x^5 + 1)")
 
@@ -198,7 +221,7 @@ def test_a_resource_stop_keeps_earned_work_and_continues_only_the_remainder(oper
         expected = f"x⁴/4 + x + {expected_part}"
     # Catch the window after cheap progress and before the expensive tail.
     # Try several deadlines rather than pin a platform's absolute timings.
-    for us in [100, 175, 300, 550, 900, 1500, 2500]:
+    for us in sorted({round(50 * 1.15**step) for step in range(41)}):
         stopped = run(budget=timedelta(microseconds=us))
         if str(stopped) == expected:
             break
@@ -254,3 +277,59 @@ def test_recording_follows_settings_overlays_but_reentering_starts_a_new_trace()
         assert not second.recording.trace(six)
         with pytest.raises(InvalidArgument, match="no recorded operation"):
             second.recording.certificate(six)
+
+
+@pytest.mark.parametrize("operation", ["rational", "expand", "derivative", "numeric", "degree", "subresultants", "always", "undecided"])
+def test_retry_replays_declared_arguments_and_returns_the_original_result_type(operation):
+    x = Expression.parse("x")
+    from verin import subresultants
+
+    expression = (x + 1)**3
+    call = {
+        "rational": lambda **kwargs: Rational(123, 456, **kwargs),
+        "expand": lambda **kwargs: expression.expand(**kwargs).evaluate(),
+        "derivative": lambda **kwargs: expression.derivative(x, order=2, **kwargs),
+        "numeric": lambda **kwargs: Expression.parse("pi").numeric(bits=40, **kwargs),
+        "degree": lambda **kwargs: expression.degree([x], **kwargs),
+        "subresultants": lambda **kwargs: subresultants(expression, x**2 - 1, x, **kwargs),
+        "always": lambda **kwargs: Expression.parse("2 > 1").always(**kwargs),
+        "undecided": lambda **kwargs: (x**2 >= 0).always(**kwargs),
+    }[operation]
+    stopped = call(budget=timedelta(0))
+    assert_time_limit(stopped)
+    reconstructed = eval(repr(stopped), {"Expression": Expression})
+    with settings(time_limit=1):
+        assert type(reconstructed.evaluate()) is type(call())
+        assert reconstructed.evaluate() == call()
+
+
+@pytest.mark.slow
+@pytest.mark.parametrize("text, earned, residual, guarded", [
+    ("(x + 2)^3*(x^60 - 1)", None, "(x + 2)³", False),
+    ("(x^8 - 1)/(x^60 - 2)", "(x - 1)", "1/(x⁶⁰ - 2)", False),
+    ("(x^8 - 1)/(x^60 - 2)", "(x - 1)", "1/(x⁶⁰ - 2)", True),
+    ("(y+1)*(x^6+x*y^9+2)*(x^7+x*y^10+3)", "(y + 1)", None, False),
+])
+def test_factor_continues_each_exact_decomposition(text, earned, residual, guarded):
+    source = Expression.parse(text)
+    x = Expression.parse("x")
+    if guarded:
+        source = source.assume(x.not_equal_to(0))
+    expected = source.factor()
+    for us in sorted({round(40 * 1.1**step) for step in range(66)}):
+        stopped = source.factor(budget=timedelta(microseconds=us))
+        parts = stopped.incomplete_parts()
+        if not parts or (len(parts) == 1 and stopped == parts[0].part):
+            continue
+        visible = str(stopped)
+        if earned and all(earned not in piece for piece in visible.split('·') if 'incomplete' not in piece):
+            continue
+        if residual and not any(residual in str(part.part) for part in parts):
+            continue
+        break
+    else:
+        pytest.fail(f"no matching decomposition survived a stop for {text}")
+    assert all(part.reason == "time_limit" for part in parts)
+    rebuilt = eval(repr(stopped), {"Expression": Expression, "x": Expression.parse("x"), "y": Expression.parse("y")})
+    with settings(time_limit=1):
+        assert rebuilt.evaluate() == expected

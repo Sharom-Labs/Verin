@@ -35,16 +35,82 @@ pub(crate) fn interrupted_call(
     arguments: &[Value],
     resource: Resource,
 ) -> Result<Expr, Error> {
-    let arguments = if name == "simplify" {
-        &arguments[..arguments.len().min(1)]
-    } else {
-        arguments
-    };
-    let inputs = arguments
+    if name == "simplify"
+        && let Some(Value::Expr(expression)) = arguments.first()
+    {
+        let best = input_expression(ctx, *expression)?;
+        return verin_incomplete::simplify(ctx, resource, best, arguments);
+    }
+    let mut inputs = arguments
         .iter()
         .map(|value| input(ctx, value))
         .collect::<Result<Vec<_>, _>>()?;
+    // These legacy markers already carry an unambiguous typed invocation.
+    if !matches!(name, "factor" | "integrate" | "rational" | "evaluate")
+        && let Some(signature) = crate::operation_signature(name)
+        && compact_arguments(ctx, signature.parameters, &inputs)?.as_deref() != Some(arguments)
+    {
+        inputs.push(verin_incomplete::resume_payload(ctx, arguments)?);
+    }
     verin_incomplete::build(ctx, resource, name, &inputs)
+}
+
+/// Read the readable invocation wherever the declaration distinguishes
+/// the value types. Ambiguous inputs use the explicitly tagged payload.
+pub(crate) fn compact_arguments(
+    ctx: &Ctx<'_>,
+    types: &[crate::ParameterType],
+    inputs: &[Expr],
+) -> Result<Option<Vec<Value>>, Error> {
+    if types.len() != inputs.len() {
+        return Ok(None);
+    }
+    types
+        .iter()
+        .zip(inputs)
+        .map(|(&kind, &e)| compact_argument(ctx, kind, e))
+        .collect()
+}
+
+fn compact_argument(
+    ctx: &Ctx<'_>,
+    kind: crate::ParameterType,
+    e: Expr,
+) -> Result<Option<Value>, Error> {
+    use crate::ParameterType as T;
+    use verin_kernel::NodeView;
+    match kind {
+        T::Expression | T::Condition => Ok(Some(Value::Expr(e))),
+        T::Text | T::Choice(_) => Ok(verin_incomplete::read_text(ctx, e)?.map(Value::Text)),
+        T::Integer | T::Bool => Ok(match ctx.view(e)? {
+            NodeView::Integer(n) if kind == T::Integer => Some(Value::Integer(n.clone())),
+            NodeView::Integer(n) => match n.to_i64() {
+                Some(0) => Some(Value::Bool(false)),
+                Some(1) => Some(Value::Bool(true)),
+                _ => None,
+            },
+            _ => None,
+        }),
+        T::Optional(inner) => match ctx.view(e)? {
+            NodeView::Call {
+                function,
+                arguments: [],
+            } if function == BuiltinFunction::Tuple.id() => Ok(Some(Value::Nothing)),
+            _ => compact_argument(ctx, *inner, e),
+        },
+        T::List(inner) => match ctx.view(e)? {
+            NodeView::Call {
+                function,
+                arguments,
+            } if function == BuiltinFunction::Tuple.id() => arguments
+                .iter()
+                .map(|&e| compact_argument(ctx, *inner, e))
+                .collect::<Result<Option<Vec<_>>, _>>()
+                .map(|items| items.map(Value::List)),
+            _ => Ok(None),
+        },
+        _ => Ok(None),
+    }
 }
 
 /// A diagnostic is data, not another observation of the stopped plan.
@@ -101,6 +167,10 @@ fn describe_pending(ctx: &Ctx<'_>, e: Expr, remaining: &mut usize) -> Result<Exp
         .map(|e| describe_pending(ctx, e, remaining))
         .collect::<Result<Vec<_>, _>>()?;
     verin_incomplete::build(ctx, Resource::Interrupted, name, &children)
+}
+
+pub(crate) fn diagnostic_input(ctx: &Ctx<'_>, value: &Value) -> Result<Expr, Error> {
+    input(ctx, value)
 }
 
 fn input(ctx: &Ctx<'_>, value: &Value) -> Result<Expr, Error> {

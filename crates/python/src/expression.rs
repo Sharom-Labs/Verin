@@ -331,9 +331,23 @@ impl Expression {
 
     fn _evaluate(&self, py: Python<'_>) -> PyResult<Py<PyAny>> {
         let handle = self.handle;
-        engine::run_expression(py, &self.workspace, move |ctx| {
-            verin::Evaluation::evaluate(ctx, handle)
-        })
+        let (output, decision) = engine::run(py, &self.workspace, move |ctx| {
+            let (outcome, operation) = verin::evaluate_dynamic(ctx, handle)?;
+            let decision = matches!(
+                operation.as_deref(),
+                Some("always" | "allows" | "sometimes")
+            );
+            let value = match outcome {
+                verin::CallOutcome::Value(value) => value,
+                verin::CallOutcome::Incomplete(part) => verin::Value::Expr(part),
+            };
+            Ok((crate::conversion::Output::of(ctx, value)?, decision))
+        })?;
+        let value = output.into_python(py, &self.workspace)?;
+        if decision && value.bind(py).is_none() {
+            return Ok(py.import("verin._predicates")?.getattr("Unknown")?.unbind());
+        }
+        Ok(value)
     }
 
     /// The readable one-line form.
