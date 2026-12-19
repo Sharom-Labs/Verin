@@ -3,10 +3,10 @@
 use verin_kernel::{BuiltinFunction as F, Ctx, Error, Expr, IdMap, NodeView, Rational};
 
 #[derive(Default)]
-struct Bounds {
-    lower: Option<(Rational, bool)>,
-    upper: Option<(Rational, bool)>,
-    excluded: Vec<Rational>,
+pub(super) struct Bounds {
+    pub(super) lower: Option<(Rational, bool)>,
+    pub(super) upper: Option<(Rational, bool)>,
+    pub(super) excluded: Vec<Rational>,
 }
 
 impl Bounds {
@@ -51,7 +51,8 @@ pub(super) fn literal(ctx: &Ctx<'_>, e: Expr) -> Result<Option<Rational>, Error>
     })
 }
 
-pub(crate) fn incompatible(ctx: &Ctx<'_>, parts: &[Expr]) -> Result<bool, Error> {
+// `None` means the conjuncts themselves give an explicit contradiction.
+pub(super) fn collect(ctx: &Ctx<'_>, parts: &[Expr]) -> Result<Option<IdMap<Expr, Bounds>>, Error> {
     let mut bounds: IdMap<Expr, Bounds> = IdMap::default();
     for &part in parts {
         ctx.check()?;
@@ -63,9 +64,16 @@ pub(crate) fn incompatible(ctx: &Ctx<'_>, parts: &[Expr]) -> Result<bool, Error>
             continue;
         };
         if function == F::Not.id() && parts.contains(&arguments[0]) {
-            return Ok(true);
+            return Ok(None);
         }
         let &[x, y] = arguments else { continue };
+        if function == F::Element.id()
+            && let Some(f) = ctx.registry().function("Interval")
+            && matches!(ctx.view(y)?, NodeView::Call { function, .. } if function == f)
+        {
+            interval(ctx, y, bounds.entry(x).or_default())?;
+            continue;
+        }
         let Some((direct, reverse)) = [
             (F::Less, F::Greater),
             (F::Greater, F::Less),
@@ -82,15 +90,12 @@ pub(crate) fn incompatible(ctx: &Ctx<'_>, parts: &[Expr]) -> Result<bool, Error>
             add_bound(ctx, &mut bounds, key, op, cut)?;
         }
         for (key, op, value) in [(x, direct, y), (y, reverse, x)] {
-            if parts.len() == 1 && ctx.facts(key)?.domain.custom.is_none() {
-                continue;
-            }
             if let Some(n) = literal(ctx, value)? {
                 add_bound(ctx, &mut bounds, key, op, n)?;
             }
         }
     }
-    Ok(bounds.values().any(Bounds::empty))
+    Ok((!bounds.values().any(Bounds::empty)).then_some(bounds))
 }
 
 fn add_bound(
@@ -104,10 +109,17 @@ fn add_bound(
     entry.add(op, cut);
     if let NodeView::Symbol(id) = ctx.view(key)?
         && let Some(set) = ctx.symbol_definition(id)?.domain
-        && let NodeView::Call {
-            function,
-            arguments: [lo, hi, l, r],
-        } = ctx.view(set)?
+    {
+        interval(ctx, set, entry)?;
+    }
+    Ok(())
+}
+
+pub(super) fn interval(ctx: &Ctx<'_>, set: Expr, entry: &mut Bounds) -> Result<(), Error> {
+    if let NodeView::Call {
+        function,
+        arguments: [lo, hi, l, r],
+    } = ctx.view(set)?
         && Some(function) == ctx.registry().function("Interval")
     {
         let open = |flag| -> Result<bool, Error> {

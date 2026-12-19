@@ -71,7 +71,7 @@ decision).
 | `"polynomial"` | **proposed** | One polynomial in one unknown: rational coefficients through `all_roots` (`real_roots` for a real unknown), so rational roots, binomial radicals, and `root(…)` values; symbolic coefficients through the leading-coefficient cascade (degree 1 by division, degree 2 by the quadratic formula with discriminant cases, higher left unsolved). |
 | `"inverse"` | **proposed** | One function of the unknown (`exp`, `log`, `sin`, `cos`, `tan`, and exponentials `exp(kᵢ·u)` as powers of `exp(u)`): solve the polynomial in a stand-in, then invert with every branch (`exp(x) = a` is `log(a) + 2πin`, `n ∈ ℤ`, for complex `x` and `a ≠ 0`; `log(a)` where `a > 0` for real `x`; `sin`/`cos` give two families, with the special values `0, ±1` as one). |
 | `"lu"` | approved | Row-pivoted LU, then forward and back substitution, including rectangular systems and free columns. An undecidable pivot or consistency check leaves a residual problem. |
-| `"resultant"` | approved | Two unknowns with rational polynomial coefficients. Project by a resultant, then solve the original equations in each fibre. A linear equation with invertible leading coefficient on the projection gives a unique lift directly. A vanishing resultant alone never proves existence. |
+| `"resultant"` | approved | Two unknowns with rational polynomial coefficients. Project by a resultant, then solve the original equations in each fibre. A bounded search tries other equation pairs when the first shares a factor. A linear equation with invertible leading coefficient on the projection gives a unique lift directly. Every candidate from a pair is checked in the full system; a vanishing resultant alone never proves existence. |
 | `"separable"` | approved | For `y′ = p(x)y` or `y′ = p(x)` with rational polynomial `p`, use the polynomial primitive `P`: `y exp(−P)` or `y − P` is constant. No division by `y`, so zero is retained. Other flows stay unsolved. |
 
 What `"auto"` does, in order: equations without unknowns become conditions (decided ones
@@ -221,14 +221,17 @@ Stack Overflow items (inequalities, radicals, Lambert W, and more).
 
 ## Zero-dimensional Gröbner fibres
 
-Outside shape position, a bivariate rational system can now extend an
-irrational projection root when the specialized univariate equations give
-an unconditional finite set. This covers rational fibres and exact linear
-or quadratic fibres over algebraic coefficients. For example, over the
-reals `x² = y ∧ y² = 2` has two points above `y = √2` and none above
-`y = −√2`. Every equation in the specialized basis must hold. If the
-fibre cannot be decided, its residual retains the original equations and the
-fixed projection coordinate. This adds no method or evidence level.
+Outside shape position, a bounded triangular search can extend an
+irrational projection root through successive coordinates. At each level
+it solves the equations involving only that coordinate after substitution,
+accepting only an unconditional finite set (possibly empty). This covers
+rational fibres and exact linear or quadratic fibres over algebraic
+coefficients. For example, over the reals `x² = y ∧ y² = z ∧ z² = 2`
+has two points above `z = √2`, both with `y = 2^(1/4)`. Any equations
+involving earlier coordinates are carried into each child, not dropped.
+An undecided or over-budget fibre retains the original equations and every
+coordinate already fixed in that branch. This adds no method or evidence
+level.
 
 ## Not built
 

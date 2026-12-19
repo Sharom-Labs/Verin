@@ -39,7 +39,7 @@ pub(super) fn find(
         }
         match ctx.view(e)? {
             NodeView::Symbol(id) => {
-                if symbols.len() == 2 {
+                if symbols.len() == 4 {
                     return Ok(false);
                 }
                 let domain = ctx.symbol_definition(id)?.domain;
@@ -109,14 +109,29 @@ pub(super) fn find(
     }
     let mut choices = Vec::new();
     for &(s, domain) in &symbols {
+        let mut local = Vec::new();
+        if let Some(set) = domain {
+            interval_points(ctx, set, &mut local)?;
+            if let [lo, hi] = local.as_slice() {
+                let half = ctx.rational(Rational::new(
+                    Integer::ONE,
+                    Integer::from_i64(2),
+                    ctx.run(),
+                )?)?;
+                let midpoint = ctx.multiply(ctx.add(*lo, *hi)?, half)?;
+                local.insert(0, midpoint);
+            }
+        }
         let mut allowed = Vec::new();
-        for &p in &points {
+        for &p in local.iter().chain(&points) {
             if let Some(set) = domain
                 && !member(ctx, p, set)?
             {
                 continue;
             }
-            allowed.push((s, p));
+            if !allowed.contains(&(s, p)) {
+                allowed.push((s, p));
+            }
         }
         if allowed.is_empty() {
             return Ok(false);
@@ -124,11 +139,20 @@ pub(super) fn find(
         choices.push(allowed);
     }
     let count = choices.iter().map(Vec::len).product::<usize>();
-    for mut index in 0..count.min(128) {
+    // Also vary all coordinates near the start rather than starving the
+    // last coordinates when the Cartesian grid exceeds the point budget.
+    let diagonal = if count > 128 && choices.len() > 2 {
+        8
+    } else {
+        0
+    };
+    for trial in 0..(count.min(128 - diagonal) + diagonal) {
         ctx.check()?;
+        let mut index = trial.saturating_sub(diagonal);
         let mut values = IdMap::default();
         for candidates in &choices {
-            let (s, p) = candidates[index % candidates.len()];
+            let rank = if trial < diagonal { trial } else { index };
+            let (s, p) = candidates[rank % candidates.len()];
             values.insert(s, p);
             index /= candidates.len();
         }

@@ -20,33 +20,9 @@ pub(crate) fn solve(
         return solver.unsolved(forms, vars);
     };
     for (eliminate, keep, reverse) in [(*x, *y, false), (*y, *x, true)] {
-        let mut initial = None;
-        let mut projection = None;
-        for &form in forms {
-            ctx.check()?;
-            if !build::mentions(ctx, form, &[eliminate])? {
-                projection = Some(form);
-                break;
-            }
-            if let Some(first) = initial {
-                let h = build::operation(
-                    ctx,
-                    "resultant",
-                    &[
-                        Value::Expr(first),
-                        Value::Expr(form),
-                        Value::Expr(eliminate),
-                    ],
-                )?;
-                if !build::is_zero(ctx, h)? {
-                    projection = Some(h);
-                    break;
-                }
-            } else {
-                initial = Some(form)
-            }
-        }
-        let Some(h) = projection else { continue };
+        let Some(h) = projection(ctx, forms, eliminate)? else {
+            continue;
+        };
         let Some(p) = polynomial::read(ctx, h, &[keep])? else {
             continue;
         };
@@ -135,6 +111,41 @@ pub(crate) fn solve(
         );
     }
     solver.unsolved(forms, vars)
+}
+
+/// Prefer a constraint already in the kept coordinate. Otherwise try
+/// pairs: a common factor can make every resultant involving the first
+/// equation vanish even though another pair gives a usable projection.
+fn projection(ctx: &Ctx<'_>, forms: &[Expr], eliminate: Expr) -> Result<Option<Expr>, Error> {
+    for &form in forms {
+        ctx.check()?;
+        if !build::mentions(ctx, form, &[eliminate])? {
+            return Ok(Some(form));
+        }
+    }
+    let mut attempts = 0;
+    for (i, &first) in forms.iter().enumerate() {
+        for &second in &forms[i + 1..] {
+            ctx.check()?;
+            if attempts == 64 {
+                return Ok(None);
+            }
+            attempts += 1;
+            let h = build::operation(
+                ctx,
+                "resultant",
+                &[
+                    Value::Expr(first),
+                    Value::Expr(second),
+                    Value::Expr(eliminate),
+                ],
+            )?;
+            if !build::is_zero(ctx, h)? {
+                return Ok(Some(h));
+            }
+        }
+    }
+    Ok(None)
 }
 
 /// If one of two equations is a(y)x + b(y) = 0 with a nonzero at

@@ -59,3 +59,24 @@ fn resultant_discards_roots_at_infinity() {
         "FiniteSet()"
     );
 }
+
+#[test]
+#[ignore = "slow: several resultants and exact lifting of a rational system"]
+fn resultant_can_project_a_pair_that_omits_the_first_equation() {
+    with_plain_ctx(|ctx| {
+        let input = "(x-y)*(x+y-1) = 0 ∧ (x-y)*(x-2) = 0 ∧ (x+y-1)*(y-3) = 0";
+        let result = solve_with(ctx, input, "x, y", "resultant")?;
+        assert!(
+            ctx.is_complete(result, IsCompleteOptions::default())?,
+            "{}",
+            cases_text(ctx, result)
+        );
+        let actual = ctx.solution_values(result, Default::default())?;
+        let expected = [("1/2", "1/2"), ("3", "3"), ("2", "-1")];
+        assert_eq!(actual.len(), expected.len());
+        for (x, y) in expected {
+            assert!(actual.contains(&vec![parse(ctx, x), parse(ctx, y)]));
+        }
+        Ok(())
+    });
+}

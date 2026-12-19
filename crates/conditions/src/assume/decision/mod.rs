@@ -3,10 +3,22 @@
 mod affine;
 mod bounds;
 mod order;
+mod ranges;
 mod witness;
 use super::{check_condition, conjuncts, implied_facts, strip};
 pub(super) fn incompatible(ctx: &Ctx<'_>, parts: &[Expr]) -> Result<bool, Error> {
-    Ok(bounds::incompatible(ctx, parts)? || order::incompatible(ctx, parts)?)
+    let Some(bounds) = bounds::collect(ctx, parts)? else {
+        return Ok(true);
+    };
+    if order::incompatible(ctx, parts)? {
+        return Ok(true);
+    }
+    for &part in parts {
+        if ranges::decide(ctx, part, &bounds)? == Truth::False {
+            return Ok(true);
+        }
+    }
+    Ok(false)
 }
 use verin_core_functions::decide;
 use verin_kernel::{
@@ -204,6 +216,14 @@ fn excludes(ctx: &Ctx<'_>, c: Expr, guards: &[Expr], wanted: Truth) -> Result<bo
             Truth::True
         } else {
             decide(ctx, c)?
+        };
+        let truth = if matches!(truth, Truth::True | Truth::False) {
+            truth
+        } else {
+            let Some(bounds) = bounds::collect(ctx, &parts)? else {
+                return Ok(true);
+            };
+            ranges::decide(ctx, c, &bounds)?
         };
         Ok(matches!(truth, Truth::True | Truth::False) && truth != wanted)
     };
