@@ -156,6 +156,50 @@ fn elementary_nested_tower_derivatives_are_recovered() {
 }
 
 #[test]
+#[ignore = "slow: recursive coefficients in exponential and logarithmic towers"]
+fn deeper_tower_modes_differentiate_back() {
+    use crate::engine::*;
+    for t in [
+        "exp(exp(exp(x)))",
+        "log(1+log(1+exp(x)))",
+        "exp(exp(x)+1/(1+exp(x)))",
+    ] {
+        for j in [1, 2] {
+            with_plain_ctx(|ctx| {
+                let x = parse(ctx, "x");
+                let source = format!("x^{j}*{t}");
+                let primitive = parse(ctx, &source);
+                let differentiate =
+                    |v| ctx.force(ctx.derivative(v, x, DerivativeOptions::default())?);
+                let derivative = differentiate(primitive)?;
+                let actual = integrate_with(ctx, derivative, "x", "risch")?;
+                assert!(
+                    ctx.is_complete(actual, Default::default())?,
+                    "{source}: {}",
+                    text(ctx, actual)
+                );
+                if differentiate(actual)? != derivative {
+                    let check = ctx.registry().checkers(ctx.operation("integrate").unwrap())[0];
+                    let level = check(
+                        ctx,
+                        &[Value::Expr(derivative), Value::Expr(x)],
+                        &Value::Expr(actual),
+                    )?;
+                    assert!(
+                        matches!(
+                            level,
+                            EvidenceLevel::VerinProved | EvidenceLevel::NumericallyChecked
+                        ),
+                        "{source}: {level:?}"
+                    );
+                }
+                Ok(())
+            });
+        }
+    }
+}
+
+#[test]
 #[ignore = "slow: generated Möbius radical pullbacks"]
 fn rational_mobius_radical_primitives_are_recovered() {
     use crate::engine::*;

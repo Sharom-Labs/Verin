@@ -186,7 +186,7 @@ impl Tower<'_, '_, '_> {
             out.push(build::polynomial(k, &self.b, &P::new(k, y), t)?);
         }
         let lower = match self.lower {
-            Some(lower) => match lower.integrate(k, &self.b, b, &constant)? {
+            Some(lower) => match lower.integrate(b, &constant)? {
                 Decision::Elementary(value) => value,
                 other => return Ok(other),
             },

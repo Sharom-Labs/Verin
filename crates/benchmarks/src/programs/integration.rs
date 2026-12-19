@@ -159,6 +159,18 @@ fn bondarenko_radical<const I: usize>(session: &Session<'_, '_>) -> Result<Strin
     )
 }
 
+fn nested_tower<const I: usize>(session: &Session<'_, '_>) -> Result<String, Error> {
+    let x = declared(session.ctx(), "x", "Reals")?;
+    checked_real_primitive(
+        session,
+        x,
+        [
+            "(1+x*exp(x))*exp(exp(x))",
+            "log(1+log(1+exp(x)))+x*exp(x)/((1+exp(x))*(1+log(1+exp(x))))",
+        ][I],
+    )
+}
+
 fn elementary_coordinate<const I: usize>(session: &Session<'_, '_>) -> Result<String, Error> {
     let x = declared(session.ctx(), "x", "Reals")?;
     if I == 5 {
@@ -326,6 +338,8 @@ pub(crate) fn programs() -> Vec<(String, crate::session::Program)> {
         ("commensurate-exponentials", elementary_coordinate::<3>),
         ("osr-inverse-wave", elementary_coordinate::<4>),
         ("osr-weighted-inverse-wave", elementary_coordinate::<5>),
+        ("nested-risch-exponential", nested_tower::<0>),
+        ("nested-risch-logarithm", nested_tower::<1>),
     ] {
         programs.push((format!("verin:integrate:{id}"), program));
     }

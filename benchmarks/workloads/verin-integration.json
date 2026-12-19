@@ -2,6 +2,42 @@
  "format": 1,
  "description": "Exact indefinite and definite integration checkpoints.",
  "workloads": [
+   {
+    "id": "verin:integrate:nested-risch-exponential",
+    "title": "Risch integration of a nested exponential differential",
+    "source": {
+     "kind": "verin",
+     "pointer": "crates/benchmarks/src/programs/integration.rs",
+     "license": "MIT OR Apache-2.0 OR BSD-3-Clause",
+     "redistributable": true
+    },
+    "program": {
+     "language": "rust",
+     "function": "integration::nested_tower::<0>"
+    },
+    "translation": "Solve the inner exponential Risch differential equation for the outer exponential mode. The derivative check recovers the integrand from x exp(exp(x)).",
+    "expected": {
+     "text": "complete, checked derivative"
+    }
+   },
+   {
+    "id": "verin:integrate:nested-risch-logarithm",
+    "title": "Risch integration of a nested logarithm differential",
+    "source": {
+     "kind": "verin",
+     "pointer": "crates/benchmarks/src/programs/integration.rs",
+     "license": "MIT OR Apache-2.0 OR BSD-3-Clause",
+     "redistributable": true
+    },
+    "program": {
+     "language": "rust",
+     "function": "integration::nested_tower::<1>"
+    },
+    "translation": "Use normal residues and limited integration in a three-generator logarithmic tower. The derivative check recovers the integrand from x log(1+log(1+exp(x))).",
+    "expected": {
+     "text": "complete, checked derivative"
+    }
+   },
   {
    "id": "verin:integrate:hermite-checkpoint",
    "title": "Hermite integration of a repeated quadratic denominator",

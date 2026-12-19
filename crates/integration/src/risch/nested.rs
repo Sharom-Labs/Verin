@@ -1,8 +1,6 @@
-//! The lower differential field of a two-generator tower. Both generators
-//! must pass a no-new-constants test before the upper reduction can prove
-//! anything. Expressing a generator as a symbolic subterm is not such a test.
+//! Recursive coefficient fields. Each adjunction must pass a
+//! no-new-constants test before its reduction can prove anything.
 use super::*;
-use crate::build::Expressible;
 use crate::polynomial::Pair;
 use tower::{Decision, Obstruction, Partition, Tower};
 use verin_kernel::StandardDomain;
@@ -10,11 +8,12 @@ use verin_polynomials::{Monomial, MultivariateIntegerPolynomial as Multi};
 
 pub(super) struct Lower<'c, 'w> {
     qx: K<'c, 'w>,
-    x_index: usize,
+    axis: usize,
     t: Expr,
-    u: Expr,
+    parameters: Vec<Expr>,
     h: F,
     exp: bool,
+    previous: Option<Box<Lower<'c, 'w>>>,
 }
 
 impl Lower<'_, '_> {
@@ -22,11 +21,13 @@ impl Lower<'_, '_> {
         let mut groups = Vec::<Vec<_>>::new();
         for (m, c) in poly.terms() {
             let powers = m.exponents();
-            let j = powers[1 - self.x_index] as usize;
+            let j = powers[self.axis] as usize;
             if groups.len() <= j {
                 groups.resize_with(j + 1, Vec::new);
             }
-            groups[j].push((Monomial::new(vec![powers[self.x_index]]), c.clone()));
+            let mut exponents = powers.to_vec();
+            exponents.remove(self.axis);
+            groups[j].push((Monomial::new(exponents), c.clone()));
         }
         let k = &self.qx;
         let one = k.one();
@@ -34,7 +35,7 @@ impl Lower<'_, '_> {
             .into_iter()
             .map(|terms| {
                 let numerator =
-                    Multi::new(1, poly.order(), terms).map_err(crate::polynomial_error)?;
+                    Multi::new(k.count, poly.order(), terms).map_err(crate::polynomial_error)?;
                 k.polynomial_fraction(numerator, one.denominator.clone())
             })
             .collect::<Result<_, _>>()?;
@@ -55,12 +56,12 @@ impl Lower<'_, '_> {
                 .terms()
                 .iter()
                 .map(|(m, c)| {
-                    let mut powers = vec![0; 2];
-                    powers[self.x_index] = m.exponents()[0];
+                    let mut powers = m.exponents().to_vec();
+                    powers.insert(self.axis, 0);
                     (Monomial::new(powers), c.clone())
                 })
                 .collect();
-            Multi::new(2, poly.order(), terms).map_err(crate::polynomial_error)
+            Multi::new(k.count, poly.order(), terms).map_err(crate::polynomial_error)
         };
         k.polynomial_fraction(
             polynomial(&value.numerator)?,
@@ -69,7 +70,7 @@ impl Lower<'_, '_> {
     }
 
     fn at(&self, k: &K<'_, '_>, polynomial: &P) -> Result<F, Error> {
-        let t = k.parameter(1 - self.x_index)?;
+        let t = k.parameter(self.axis)?;
         let mut value = k.zero();
         for c in polynomial.coefficients().iter().rev() {
             value = k.add(&k.multiply(&value, &t)?, &self.promote(k, c)?)?;
@@ -77,25 +78,35 @@ impl Lower<'_, '_> {
         Ok(value)
     }
 
-    fn dt(&self, k: &K<'_, '_>) -> Result<F, Error> {
-        let h = self.promote(k, &self.h)?;
-        if self.exp {
-            k.multiply(&h, &k.parameter(1 - self.x_index)?)
-        } else {
-            Ok(h)
-        }
-    }
-
     pub(super) fn derive(&self, k: &K<'_, '_>, value: &F) -> Result<F, Error> {
-        k.add(
-            &base::partial(k, value, self.x_index)?,
-            &k.multiply(&self.dt(k)?, &base::partial(k, value, 1 - self.x_index)?)?,
+        if self.previous.is_none() {
+            let h = self.promote(k, &self.h)?;
+            let ht = if self.exp {
+                k.multiply(&h, &k.parameter(self.axis)?)?
+            } else {
+                h
+            };
+            return k.add(
+                &base::partial(k, value, 1 - self.axis)?,
+                &k.multiply(&ht, &base::partial(k, value, self.axis)?)?,
+            );
+        }
+        let n = self.coefficients(&value.numerator)?;
+        let d = self.coefficients(&value.denominator)?;
+        let dn = self.at(k, &self.derive_polynomial(&n)?)?;
+        let dd = self.at(k, &self.derive_polynomial(&d)?)?;
+        k.divide(
+            &k.subtract(&dn, &k.multiply(value, &dd)?)?,
+            &self.at(k, &d)?,
         )
     }
 
     fn derive_polynomial(&self, poly: &P) -> Result<P, Error> {
         let k = &self.qx;
-        let d = p::map(k, k, poly, |c| base::derive(k, c))?;
+        let d = p::map(k, k, poly, |c| match &self.previous {
+            Some(lower) => lower.derive(k, c),
+            None => base::derive(k, c),
+        })?;
         let dt = P::monomial(k, self.h.clone(), usize::from(self.exp));
         p::add(k, &d, &p::multiply(k, &dt, &p::derivative(k, poly)?)?)
     }
@@ -112,13 +123,18 @@ impl Lower<'_, '_> {
     ) -> Result<Option<Result<F, usize>>, Error> {
         let k = &self.qx;
         let (h, hd) = self.parts(h)?;
-        if hd.degree() != Some(0) || h.degree_or_zero() == 0 {
+        if h.degree_or_zero() <= hd.degree_or_zero() {
             return Ok(None);
         }
         let (a, divisor) = self.parts(f)?;
         let mut d = divisor.clone();
-        if self.exp {
-            let at_zero = h.coefficient(k, 0);
+        if self.exp && !k.is_zero(&hd.coefficient(k, 0)) {
+            let at_zero = k.divide(&h.coefficient(k, 0), &hd.coefficient(k, 0))?;
+            if self.previous.is_some() && !k.is_zero(&at_zero) {
+                // The parametric logarithmic derivative problem over a
+                // nonrational coefficient field can have other resonances.
+                return Ok(None);
+            }
             let resonance = k.divide(&at_zero, &self.h)?;
             // A pole of order n beyond the poles of f would require a
             // rational solution to D(c)+[h(0)-n eta]c=0. The bracket is
@@ -147,8 +163,13 @@ impl Lower<'_, '_> {
             &a,
             &p::divide_with_remainder(k, &p::multiply(k, &d, &d)?, &divisor)?.0,
         )?;
-        let m = p::subtract(k, &p::multiply(k, &h, &d)?, &self.derive_polynomial(&d)?)?;
-        let mut r = target;
+        let m = p::subtract(
+            k,
+            &p::multiply(k, &h, &d)?,
+            &p::multiply(k, &hd, &self.derive_polynomial(&d)?)?,
+        )?;
+        let derivative_multiplier = p::multiply(k, &hd, &d)?;
+        let mut r = p::multiply(k, &target, &hd)?;
         let mut y = P::zero();
         while let Some(j) = r.degree().and_then(|n| n.checked_sub(m.degree_or_zero())) {
             k.check()?;
@@ -160,7 +181,7 @@ impl Lower<'_, '_> {
             let image = p::add(
                 k,
                 &p::multiply(k, &m, &q)?,
-                &p::multiply(k, &d, &self.derive_polynomial(&q)?)?,
+                &p::multiply(k, &derivative_multiplier, &self.derive_polynomial(&q)?)?,
             )?;
             r = p::subtract(k, &r, &image)?;
             y = p::add(k, &y, &q)?;
@@ -257,7 +278,11 @@ impl Lower<'_, '_> {
                     continue;
                 }
                 let h = k.multiply(&self.h, &k.integer(j)?)?;
-                let y = match base::exponential(k, &h, f)? {
+                let equation = match &self.previous {
+                    Some(lower) => lower.exponential(k, &h, f)?,
+                    None => base::exponential(k, &h, f)?,
+                };
+                let y = match equation {
                     Some(Ok(value)) => value,
                     Some(Err(degree)) => {
                         return Ok(Decision::NonElementary(Obstruction::ExponentialRde {
@@ -285,10 +310,21 @@ impl Lower<'_, '_> {
                     &poly.coefficient(k, j),
                     &k.multiply(&self.h, &k.multiply(&n, &y[j + 1])?)?,
                 )?;
-                let Some((v, c)) = base::limited(k, &self.h, &f)? else {
-                    return Ok(Decision::NonElementary(Obstruction::LimitedLogarithm {
-                        power: j,
-                    }));
+                let limited = match &self.previous {
+                    Some(lower) => lower.limited(k, &self.h, &f)?,
+                    None => match base::limited(k, &self.h, &f)? {
+                        Some(value) => Decision::Elementary(value),
+                        None => Decision::NonElementary(Obstruction::LimitedLogarithm { power: j }),
+                    },
+                };
+                let (v, c) = match limited {
+                    Decision::Elementary(result) => result,
+                    other => {
+                        return Ok(match other {
+                            Decision::NonElementary(reason) => Decision::NonElementary(reason),
+                            _ => Decision::Unsupported,
+                        });
+                    }
                 };
                 y[j] = v;
                 y[j + 1] = k.add(&y[j + 1], &k.divide(&c, &n)?)?;
@@ -296,8 +332,15 @@ impl Lower<'_, '_> {
             constant = k.subtract(&constant, &k.multiply(&self.h, &y[1])?)?;
             at_infinity = P::new(k, y);
         }
-        let Some(base) = base::primitive(k, &constant)? else {
-            return Ok(Decision::NonElementary(Obstruction::RationalBaseResidues));
+        let base = match &self.previous {
+            Some(lower) => match lower.primitive(k, &constant)? {
+                Decision::Elementary(value) => value,
+                other => return Ok(other),
+            },
+            None => match base::primitive(k, &constant)? {
+                Some(value) => value,
+                None => return Ok(Decision::NonElementary(Obstruction::RationalBaseResidues)),
+            },
         };
         let mut w = upper.add(&self.promote(upper, &base)?, &self.at(upper, &at_infinity)?)?;
         if !at_special.is_zero() {
@@ -312,33 +355,172 @@ impl Lower<'_, '_> {
         Ok(Decision::Elementary(w))
     }
 
-    pub(super) fn integrate(
-        &self,
-        k: &K<'_, '_>,
-        upper: &Builder<'_, '_>,
-        b: &Builder<'_, '_>,
-        f: &F,
-    ) -> Result<Decision<Expr>, Error> {
-        let e = k.expression(upper, f)?;
-        let e = match b.ctx.view(e)? {
-            NodeView::Guarded { value, .. } => value,
-            _ => e,
-        };
-        if !Dependence::new(self.t).mentions(b.ctx, e)? {
-            let k = &self.qx;
-            let dep = Dependence::new(self.t);
-            let fraction = reading::read(k, &dep, &[b.variable], e)?;
-            let a = k.divide(
-                &fraction.numerator.coefficient(k, 0),
-                &fraction.denominator.coefficient(k, 0),
-            )?;
-            return Ok(match base::integrate(b, &a)? {
-                Some(y) => Decision::Elementary(y),
-                None => Decision::Unsupported,
-            });
+    fn primitive(&self, upper: &K<'_, '_>, value: &F) -> Result<Decision<F>, Error> {
+        let k = &self.qx;
+        let (a, d) = self.parts(value)?;
+        let mut partition = tower::partition(k, &a, &d, self.exp)?;
+        if partition.normal.degree_or_zero() > 12 {
+            return Ok(Decision::Unsupported);
         }
-        tower::decide(b, e, self.t, self.u, self.exp)
+        let reduced =
+            rational::hermite::differential(k, &partition.rest, &partition.normal, |v| {
+                self.derive_polynomial(v)
+            })?;
+        let (extra, rem) = p::divide_with_remainder(k, &reduced.remaining, &reduced.squarefree)?;
+        if !rem.is_zero() {
+            return Ok(Decision::NonElementary(Obstruction::RationalBaseResidues));
+        }
+        partition.poly = p::add(k, &partition.poly, &extra)?;
+        let rational = upper.divide(
+            &self.at(upper, &reduced.numerator)?,
+            &self.at(upper, &reduced.denominator)?,
+        )?;
+        match self.primitive_modes(upper, partition)? {
+            Decision::Elementary(value) => Ok(Decision::Elementary(upper.add(&rational, &value)?)),
+            other => Ok(other),
+        }
     }
+
+    fn solve(&self, b: &Builder<'_, '_>, a: &P, d: &P) -> Result<Decision<Expr>, Error> {
+        let mut real = b.real;
+        for &v in self.parameters.iter().chain(std::iter::once(&self.t)) {
+            real &= b
+                .ctx
+                .facts(v)?
+                .domain
+                .standard
+                .contains(StandardDomain::REALS);
+        }
+        Tower {
+            k: &self.qx,
+            b: Builder {
+                ctx: b.ctx,
+                variable: self.t,
+                parameters: self.parameters.clone(),
+                real,
+            },
+            h: self.h.clone(),
+            exp: self.exp,
+            lower: self.previous.as_deref(),
+        }
+        .solve(b, a, d)
+    }
+
+    pub(super) fn integrate(&self, b: &Builder<'_, '_>, f: &F) -> Result<Decision<Expr>, Error> {
+        let (a, d) = self.parts(f)?;
+        self.solve(b, &a, &d)
+    }
+
+    fn full_parameters(&self) -> Vec<Expr> {
+        let mut p = self.parameters.clone();
+        p.insert(self.axis, self.t);
+        p
+    }
+
+    fn normal_degree(&self, p: &P) -> usize {
+        let order = if self.exp {
+            p.coefficients()
+                .iter()
+                .take_while(|c| self.qx.is_zero(c))
+                .count()
+        } else {
+            0
+        };
+        p.degree_or_zero().saturating_sub(order)
+    }
+}
+
+fn admit<'c, 'w>(
+    b: &Builder<'c, 'w>,
+    t: Expr,
+    argument: Expr,
+    exp: bool,
+    depth: usize,
+) -> Result<Option<Lower<'c, 'w>>, Error> {
+    if depth == 16 {
+        return Ok(None);
+    }
+    let ctx = b.ctx;
+    let x = b.variable;
+    let mut inner = Vec::new();
+    collect(ctx, &mut Dependence::new(x), argument, &mut inner)?;
+    let (parameters, qx, h) = if inner.is_empty() {
+        let qx = K::new(ctx, 1);
+        let Some(value) = tower::read(&qx, x, t, t, argument)? else {
+            return Ok(None);
+        };
+        let h = if exp {
+            value.du
+        } else {
+            qx.divide(&value.du, &value.u)?
+        };
+        (vec![x], qx, h)
+    } else {
+        let mut candidate = None;
+        for &(lower_t, u, lower_exp) in &inner {
+            let Some(lower) = admit(b, lower_t, u, lower_exp, depth + 1)? else {
+                continue;
+            };
+            let parameters = lower.full_parameters();
+            let dep = &mut Dependence::new(t);
+            if !reading::parameters(ctx, dep, argument)?
+                .is_some_and(|ps| ps.iter().all(|p| parameters.contains(p)))
+            {
+                continue;
+            }
+            let k = K::new(ctx, parameters.len());
+            let arg = reading::read(&k, dep, &parameters, argument)?;
+            let arg = k.divide(
+                &arg.numerator.coefficient(&k, 0),
+                &arg.denominator.coefficient(&k, 0),
+            )?;
+            let h = if exp {
+                let h = lower.derive(&k, &arg)?;
+                let (n, d) = lower.parts(&h)?;
+                // Positive degree at infinity or a finite normal pole
+                // of order >= 2 rules out a logarithmic derivative. A
+                // pole at a special prime also rules it out since there
+                // logarithmic derivatives are regular in this coordinate.
+                if n.degree_or_zero() <= d.degree_or_zero() && d.degree_or_zero() == 0 {
+                    continue;
+                }
+                h
+            } else {
+                let (n, d) = lower.parts(&arg)?;
+                // A normal simple pole of Dlog(arg) cannot be produced
+                // by any rational derivative, even over algebraic constants.
+                if lower.normal_degree(&n) == 0 && lower.normal_degree(&d) == 0 {
+                    continue;
+                }
+                k.divide(&lower.derive(&k, &arg)?, &arg)?
+            };
+            candidate = Some((parameters, k, h, Box::new(lower)));
+            break;
+        }
+        let Some((parameters, k, h, lower)) = candidate else {
+            return Ok(None);
+        };
+        let axis = parameters.partition_point(|a| ctx.compare(*a, t).is_lt());
+        return Ok(Some(Lower {
+            qx: k,
+            axis,
+            t,
+            parameters,
+            h,
+            exp,
+            previous: Some(lower),
+        }));
+    };
+    let axis = parameters.partition_point(|a| ctx.compare(*a, t).is_lt());
+    Ok(Some(Lower {
+        qx,
+        axis,
+        t,
+        parameters,
+        h,
+        exp,
+        previous: None,
+    }))
 }
 
 pub(super) fn decide(
@@ -347,108 +529,28 @@ pub(super) fn decide(
     heads: &[(Expr, Expr, bool)],
 ) -> Result<Decision<Expr>, Error> {
     let ctx = b.ctx;
-    let x = b.variable;
     for &(top, argument, exp) in heads {
+        // Fast path: a rational argument is handled by the single-level
+        // solver, and cannot select a recursive chain here.
         let mut inner = Vec::new();
-        collect(ctx, &mut Dependence::new(x), argument, &mut inner)?;
-        let &[(t, u, inner_exp)] = inner.as_slice() else {
+        collect(ctx, &mut Dependence::new(b.variable), argument, &mut inner)?;
+        if inner.is_empty() {
             continue;
-        };
-        let qx = K::new(ctx, 1);
-        let Some(lower) = tower::read(&qx, x, t, t, u)? else {
+        }
+        let Some(level) = admit(b, top, argument, exp, 0)? else {
             continue;
-        };
-        let h = if inner_exp {
-            lower.du
-        } else {
-            qx.divide(&lower.du, &lower.u)?
-        };
-        let mut parameters = vec![x, t];
-        parameters.sort_by(|a, b| ctx.compare(*a, *b));
-        let lower = Lower {
-            qx,
-            x_index: usize::from(parameters[0] != x),
-            t,
-            u,
-            h,
-            exp: inner_exp,
         };
         let dep = &mut Dependence::new(top);
-        let readable = |ps: Vec<Expr>| ps.iter().all(|p| parameters.contains(p));
-        if !reading::parameters(ctx, dep, e)?.is_some_and(readable)
-            || !reading::parameters(ctx, dep, argument)?.is_some_and(readable)
+        if !reading::parameters(ctx, dep, e)?
+            .is_some_and(|ps| ps.iter().all(|p| level.parameters.contains(p)))
         {
             continue;
         }
-        let k = &K::new(ctx, 2);
-        let arg = reading::read(k, dep, &parameters, argument)?;
-        let arg = k.divide(
-            &arg.numerator.coefficient(k, 0),
-            &arg.denominator.coefficient(k, 0),
-        )?;
-        let (n, d) = lower.parts(&arg)?;
-        let normal_degree = |p: &P| {
-            let order = if inner_exp {
-                p.coefficients()
-                    .iter()
-                    .take_while(|c| lower.qx.is_zero(c))
-                    .count()
-            } else {
-                0
-            };
-            p.degree_or_zero().saturating_sub(order)
-        };
-        let h = if exp {
-            // A nonconstant polynomial in t retains its positive degree
-            // after D. For an exp lower monomial the leading coefficient
-            // would otherwise violate its no-new-constants test. Log
-            // derivatives are bounded at t=infinity in either case.
-            if d.degree() != Some(0) || n.degree_or_zero() == 0 {
-                continue;
-            }
-            let h = lower.derive(k, &arg)?;
-            // For a primitive lower monomial a constant leading
-            // coefficient can lose degree on differentiation.
-            if lower.parts(&h)?.0.degree_or_zero() == 0 {
-                continue;
-            }
-            h
-        } else {
-            // D(arg)/arg has a normal simple pole, impossible for an
-            // exact derivative of a rational element of the lower field.
-            if normal_degree(&n) == 0 && normal_degree(&d) == 0 {
-                continue;
-            }
-            k.divide(&lower.derive(k, &arg)?, &arg)?
-        };
-        let f = reading::read(k, dep, &parameters, e)?;
+        let f = reading::read(&level.qx, dep, &level.parameters, e)?;
         if f.denominator.is_zero() {
             continue;
         }
-        let real = b.real
-            && ctx
-                .facts(t)?
-                .domain
-                .standard
-                .contains(StandardDomain::REALS)
-            && ctx
-                .facts(top)?
-                .domain
-                .standard
-                .contains(StandardDomain::REALS);
-        let tower = Tower {
-            k,
-            b: Builder {
-                ctx,
-                variable: top,
-                parameters,
-                real,
-            },
-            h,
-            exp,
-            lower: Some(&lower),
-        };
-        return tower.solve(b, &f.numerator, &f.denominator);
+        return level.solve(b, &f.numerator, &f.denominator);
     }
     Ok(Decision::Unsupported)
 }

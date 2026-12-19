@@ -469,21 +469,25 @@ general algebraic number field.
    must be a **constant** multiple of `h`. Put `yⱼ=v`, adding `c/(j+1)` to `yⱼ₊₁`.
    The final coefficient is integrated by the rational algorithm.
 
-For a two-level tower with inner monomial `t`, an outer exponential can be
-adjoined when its polynomial exponent in `t` has a derivative of positive
-`t`-degree. Lower logarithmic derivatives are bounded at `t=∞`, which gives the
-structure test. The upper RDE then clears the normal finite poles and eliminates
+For a lower monomial `t`, an outer exponential passes the structure test
+if the derivative of its exponent grows at `t=∞` or has an incompatible
+finite pole. Lower logarithmic derivatives are bounded at `t=∞`, have at
+most simple normal poles, and are regular at the exponential special prime. When the RDE coefficient grows at infinity, the upper RDE clears normal finite poles and eliminates
 leading terms in `t`: the product with the positive-degree coefficient raises
 degree, unlike differentiation. At the inner exponential's special prime `t=0`,
 the denominator must also allow the resonant pole where the constant term of the
-RDE coefficient cancels `n Dt/t`.
+RDE coefficient cancels `n Dt/t`. Over a nonrational coefficient field a
+nonzero constant term can require a parametrized logarithmic derivative
+solver; in that case the implementation does not infer a negative result.
 
 An outer logarithm can be adjoined if its argument has a zero or pole on a lower
 normal prime. In limited integration, the post-Hermite normal simple-pole parts
 determine the only possible scalar multiple of `Dlog(argument)`. After subtracting
 that term, the lower polynomial and special parts must have a **rational** primitive,
 not just an elementary one. The reduction recurses to Laurent-mode RDEs or limited
-integration over `ℚ(x)` and finally ordinary rational Hermite reduction.
+integration at the preceding level and finally ordinary rational Hermite
+reduction over `ℚ(x)`. Recognition follows nested arguments; it does not
+yet construct a general tower basis for unrelated or dependent generators.
 
 ### Trigonometric and hyperbolic functions
 
