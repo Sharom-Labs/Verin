@@ -72,7 +72,16 @@ pub(crate) fn arccos(ctx: &Ctx<'_>, arguments: &[Value]) -> Result<Value, Error>
 }
 
 pub(crate) fn arctan(ctx: &Ctx<'_>, arguments: &[Value]) -> Result<Value, Error> {
-    unary(ctx, arguments, inverse_hyperbolic_tangent::arctan)
+    unary(ctx, arguments, |z, bits, run| {
+        if bits >= super::fast_atan::THRESHOLD && super::intervals::is_real(z) {
+            return Ok(Complex::real(super::fast_atan::real(
+                &z.real,
+                bits + super::balls::GUARD,
+                run,
+            )?));
+        }
+        inverse_hyperbolic_tangent::arctan(z, bits, run)
+    })
 }
 
 /// `arctan(x=x, y=y)`: the precision and two boxes.
@@ -84,7 +93,20 @@ pub(crate) fn arctan_xy(ctx: &Ctx<'_>, arguments: &[Value]) -> Result<Value, Err
     let (y, x) = (decode(y)?, decode(x)?);
     ordinary(&y)?;
     ordinary(&x)?;
-    let value = point_angle::arctan_xy(&x, &y, bits, ctx.run())?;
+    let value = if bits >= super::fast_atan::THRESHOLD
+        && super::intervals::is_real(&x)
+        && super::intervals::is_real(&y)
+        && !(super::intervals::is_zero(&x.real) && super::intervals::is_zero(&y.real))
+    {
+        Complex::real(super::fast_atan::angle(
+            &y.real,
+            &x.real,
+            bits + super::balls::GUARD,
+            ctx.run(),
+        )?)
+    } else {
+        point_angle::arctan_xy(&x, &y, bits, ctx.run())?
+    };
     Ok(encode(&value))
 }
 

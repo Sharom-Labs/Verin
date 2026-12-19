@@ -399,3 +399,41 @@ fn high_precision_exp_encloses_a_complex_point() {
         Ok(())
     });
 }
+
+#[test]
+#[ignore = "slow: independent high-precision logarithm from a linear atanh sum"]
+fn agm_logarithm_contains_independent_bounds() {
+    with_ctx(|ctx| {
+        let bits = 8_448;
+        let id = ctx.registry().function("log").unwrap();
+        for (real, imaginary) in [(5, 0), (5, 3)] {
+            let point = Region::exact(ctx, &rational(ctx, real, 4), &rational(ctx, imaginary, 8));
+            let actual = enclose(ctx, id, std::slice::from_ref(&point), bits)?;
+            let reference = expected(Function::Log, &point, bits + 128).unwrap();
+            assert!(actual.narrower_than(bits as i64 - 8));
+            assert!(contains(&actual, &reference));
+        }
+        Ok(())
+    });
+}
+
+#[test]
+#[ignore = "slow: independent high-precision inverse tangent and pi series"]
+fn high_precision_angle_contains_independent_bounds() {
+    with_ctx(|ctx| {
+        let bits = 2_176;
+        let unary = ctx.registry().function("arctan").unwrap();
+        let coordinate = ctx.registry().function("arctan_xy").unwrap();
+        let x = Region::exact(ctx, &rational(ctx, -5, 4), &rational(ctx, 0, 1));
+        let y = Region::exact(ctx, &rational(ctx, 3, 8), &rational(ctx, 0, 1));
+        let unary_actual = enclose(ctx, unary, std::slice::from_ref(&x), bits)?;
+        let unary_reference = reference::inverse_tangent(&x.real, bits + 96, ctx.run())?;
+        assert!(unary_actual.narrower_than(bits as i64 - 8));
+        assert!(contains(&unary_actual, &Region::real(unary_reference)));
+        let point_reference = argument(&x.real, &y.real, bits + 96).unwrap();
+        let point_actual = enclose(ctx, coordinate, &[x, y], bits)?;
+        assert!(point_actual.narrower_than(bits as i64 - 8));
+        assert!(contains(&point_actual, &Region::real(point_reference)));
+        Ok(())
+    });
+}

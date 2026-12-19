@@ -39,8 +39,7 @@ such as `exp(0)` are recognized first.
 
 ### Guaranteed evaluation performance
 
-Retired instructions, in millions, for one evaluation per cold process on
-Apple Silicon. Verin uses its development build, with the disk cache off;
+Retired instructions, in millions, for one evaluation per cold process. Verin uses its development build, with the disk cache off;
 before and after use the same Python and build mode. Imports, parsing, input
 construction and output rendering are outside the measured interval. mpmath
 1.3.0 uses `mp.dps = digits` and is a speed reference, not an enclosure check.
@@ -105,6 +104,44 @@ enclosure rather than `exp(log(z)/2)`. At high precision the integer root
 uses progressively larger prefixes and one directed Newton correction at
 each size. Exact squared-endpoint inequalities check both real and complex
 components independently.
+
+| Logarithm, power and real angles | Digits | Verin before | Verin after | mpmath |
+|---|---:|---:|---:|---:|
+| `log(5/4)` | 53 | 1.33 | 1.29 | 0.76 |
+| `log(5/4)` | 1,000 | 313.10 | 24.58 | 18.33 |
+| `log(5/4)` | 10,000 | 247,584.31 | 1,646.86 | 736.59 |
+| `log(5/4)` | 30,000 | ≥248,241.46 | 11,837.66 | 4,616.06 |
+| `log(5/4 + 3I/8)` | 53 | 3.06 | 2.84 | 1.54 |
+| `log(5/4 + 3I/8)` | 1,000 | 568.99 | 71.01 | 25.10 |
+| `log(5/4 + 3I/8)` | 10,000 | ≥260,461.46 | 5,268.73 | 1,302.44 |
+| `log(5/4 + 3I/8)` | 30,000 | ≥252,090.02 | 42,626.21 | 9,484.39 |
+| `(5/4)^(3/8)` | 53 | 2.76 | 2.66 | 0.83 |
+| `(5/4)^(3/8)` | 1,000 | 669.32 | 61.98 | 22.23 |
+| `(5/4)^(3/8)` | 10,000 | ≥206,386.98 | 5,764.92 | 1,140.03 |
+| `(5/4)^(3/8)` | 30,000 | ≥128,286.53 | 49,053.35 | 8,111.11 |
+| `(5/4 + 3I/8)^(3/8 + 5I/8)` | 53 | 4.08 | 4.15 | 1.90 |
+| `(5/4 + 3I/8)^(3/8 + 5I/8)` | 1,000 | 1,060.80 | 110.95 | 33.33 |
+| `(5/4 + 3I/8)^(3/8 + 5I/8)` | 10,000 | ≥249,689.59 | 9,952.49 | 2,130.66 |
+| `(5/4 + 3I/8)^(3/8 + 5I/8)` | 30,000 | ≥254,464.98 | 84,490.88 | 16,591.74 |
+| `arctan(5/4)` | 53 | 1.84 | 1.83 | 0.74 |
+| `arctan(5/4)` | 1,000 | 256.67 | 28.62 | 10.43 |
+| `arctan(5/4)` | 10,000 | 162,302.53 | 2,134.06 | 667.02 |
+| `arctan(5/4)` | 30,000 | ≥267,380.71 | 17,611.02 | 5,378.46 |
+| `arctan(x=-5/4, y=3/8)` | 53 | 1.87 | 1.86 | 0.82 |
+| `arctan(x=-5/4, y=3/8)` | 1,000 | 287.74 | 46.77 | 10.37 |
+| `arctan(x=-5/4, y=3/8)` | 10,000 | 183,327.99 | 3,786.69 | 667.15 |
+| `arctan(x=-5/4, y=3/8)` | 30,000 | ≥268,737.41 | 31,869.00 | 5,404.42 |
+
+For these rows, `≥` means the baseline was interrupted after 12 seconds
+without a result. Real logarithms use a rectangularly split atanh series
+near one and at medium precision. At high precision away from one they
+use the arithmetic-geometric mean with an explicit bound on the elliptic
+integral's remainder ([DLMF 19.8.5](https://dlmf.nist.gov/19.8.E5),
+[19.12.1](https://dlmf.nist.gov/19.12.E1)). Complex logarithms also use a
+principal point-angle enclosure, with rectangular splitting for arctangent.
+General powers reuse these bounds and the exponential, keeping the
+principal branch. Independent ball series check the logarithm and angles;
+exact algebraic inequalities check a positive fractional power.
 
 ### Literal readings and complex enclosures (approved 2026-12-18)
 

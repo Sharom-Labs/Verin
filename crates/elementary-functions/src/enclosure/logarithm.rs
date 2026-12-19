@@ -110,7 +110,7 @@ fn point(m: &Dyadic, precision: u64, run: &Run) -> Result<(Integer, u64, u64)> {
     finish(value, series_error, k, scale, run)
 }
 
-fn normalize(m: &Dyadic) -> Result<(Dyadic, i64)> {
+pub(super) fn normalize(m: &Dyadic) -> Result<(Dyadic, i64)> {
     let mut k = m
         .exponent()
         .checked_add(m.mantissa().bit_length() as i64)
@@ -123,7 +123,7 @@ fn normalize(m: &Dyadic) -> Result<(Dyadic, i64)> {
     Ok((y, k))
 }
 
-fn working_scale(y: &Dyadic, k: i64, precision: u64) -> Result<u64> {
+pub(super) fn working_scale(y: &Dyadic, k: i64, precision: u64) -> Result<u64> {
     // Near 1, log y ≈ y - 1: extra bits keep the result relatively accurate.
     let extra = if k == 0 {
         relative_bits(&y.subtract(&Dyadic::ONE)?, precision)

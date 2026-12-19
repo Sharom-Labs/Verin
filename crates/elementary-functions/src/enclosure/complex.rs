@@ -172,6 +172,9 @@ pub(crate) fn log(z: &Complex, precision: u64, run: &Run) -> Result<Complex, Err
     if z.is_real() && super::exponential::exact_zero(&z.real) {
         return Err(logarithm_undefined());
     }
+    if precision >= super::fast_logarithm::THRESHOLD {
+        return Ok(fast_log_box(z, precision, run)?);
+    }
     log_box(z, precision, run).map_err(Error::from)
 }
 
@@ -281,5 +284,26 @@ fn fast_exp_box(z: &Complex, precision: u64, run: &Run) -> Result<Complex, Arith
     Ok(Complex {
         real: magnitude.multiply(&cosine, precision, run)?,
         imaginary: magnitude.multiply(&sine, precision, run)?,
+    })
+}
+
+fn fast_log_box(z: &Complex, precision: u64, run: &Run) -> Result<Complex, ArithmeticError> {
+    use super::fast_logarithm::positive;
+    if z.is_real() {
+        return match z.real.compare(&zero()) {
+            Some(Ordering::Greater) => Ok(Complex::real(positive(&z.real, precision, run)?)),
+            Some(Ordering::Less) => Ok(Complex {
+                real: positive(&z.real.negate(), precision, run)?,
+                imaginary: pi(precision, run)?,
+            }),
+            _ => Err(ArithmeticError::NotDetermined),
+        };
+    }
+    Ok(Complex {
+        real: scale(
+            &positive(&norm_square(z, precision, run)?, precision, run)?,
+            -1,
+        )?,
+        imaginary: super::fast_atan::angle(&z.imaginary, &z.real, precision, run)?,
     })
 }
