@@ -1,6 +1,6 @@
 use verin_arithmetic::{Ball, Dyadic, Rational, Rounding};
 use verin_checking::checkers::{ClosedEvaluation, RealComponent, evaluate_closed};
-use verin_kernel::{Ctx, Error, Expr};
+use verin_kernel::{Ctx, Error, Expr, NodeKind};
 
 use crate::{precision, value};
 
@@ -83,18 +83,16 @@ fn dyadic_ends(ball: &Ball) -> Result<(Dyadic, Dyadic), Error> {
 }
 
 pub(crate) fn numeric_source(ctx: &Ctx<'_>, source: Expr) -> Result<Expr, Error> {
-    if let Some(integral) = verin_integration::pending_integral(ctx, source)? {
-        return Ok(integral);
+    // Only pending calls can have an alternate source captured by a solver.
+    if ctx.node_kind(source)? == NodeKind::Pending {
+        if let Some(integral) = verin_integration::pending_integral(ctx, source)? {
+            return Ok(integral);
+        }
+        if let Some(sum) = verin_calculus::pending_sum(ctx, source)? {
+            return Ok(sum);
+        }
     }
-    if let Some(sum) = verin_calculus::pending_sum(ctx, source)? {
-        return Ok(sum);
-    }
-    let source = ctx.force_tree(source)?;
-    if verin_rewriting::binder::names(ctx, source)?.is_some() {
-        Ok(source)
-    } else {
-        ctx.force(source)
-    }
+    ctx.force_tree(source)
 }
 
 pub(crate) fn refine<T>(

@@ -4,7 +4,7 @@
 
 use verin_arithmetic::{Ball, Dyadic, Integer, Rational};
 use verin_kernel::{
-    BuiltinFunction, Ctx, Error, Expr, FunctionId, IdMap, NodeView, SymbolId, Truth,
+    BuiltinFunction, Ctx, Error, Expr, FunctionId, IdMap, NodeView, PropertyKey, SymbolId, Truth,
 };
 
 use super::boxes::ComplexBox;
@@ -48,6 +48,7 @@ pub(crate) struct Evaluator<'c, 'w> {
     /// Only the extracted tree may supply closed entries to exact checkers.
     pub(super) closed_exact: bool,
     enclosures: Enclosures<'c, 'w>,
+    definition_key: Option<PropertyKey>,
     memory: IdMap<Expr, Evaluation>,
     /// The check's seed, from which undefined functions are sampled.
     pub(crate) seed: u128,
@@ -73,6 +74,7 @@ impl<'c, 'w> Evaluator<'c, 'w> {
             needed_boxes: false,
             closed_exact: false,
             enclosures: Enclosures::new(ctx),
+            definition_key: ctx.registry().property_key("elementary_definition"),
             memory: IdMap::default(),
             seed,
             sample_functions: true,
@@ -160,6 +162,14 @@ impl<'c, 'w> Evaluator<'c, 'w> {
         if function == BuiltinFunction::Piecewise.id() {
             return self.piecewise(arguments);
         }
+        match arguments {
+            [] => return self.apply_values(function, &[]),
+            [argument] => {
+                let value = self.value(*argument)?;
+                return self.apply_values(function, &[value]);
+            }
+            _ => {}
+        }
         let mut values = Vec::with_capacity(arguments.len());
         let mut blocked = None;
         for &argument in arguments {
@@ -186,6 +196,14 @@ impl<'c, 'w> Evaluator<'c, 'w> {
         function: FunctionId,
         values: Vec<Evaluation>,
     ) -> Result<Evaluation, Error> {
+        self.apply_values(function, &values)
+    }
+
+    fn apply_values(
+        &mut self,
+        function: FunctionId,
+        values: &[Evaluation],
+    ) -> Result<Evaluation, Error> {
         if values.contains(&Evaluation::Undefined) {
             return Ok(Evaluation::Undefined);
         }
@@ -210,11 +228,11 @@ impl<'c, 'w> Evaluator<'c, 'w> {
                 .collect();
             return match exact {
                 Some(exact) => self.exact_fold(is_sum, &exact),
-                None => self.box_fold(is_sum, &values),
+                None => self.box_fold(is_sum, values),
             };
         }
         if values.len() == 2 && super::has_name(self.ctx, function, "kronecker_delta") {
-            return Ok(match values.as_slice() {
+            return Ok(match values {
                 [Evaluation::Value(a), Evaluation::Value(b)] => Evaluation::Value(if a == b {
                     Gaussian::ONE
                 } else {
@@ -229,8 +247,20 @@ impl<'c, 'w> Evaluator<'c, 'w> {
         let Some(precision) = self.box_precision() else {
             return Ok(Evaluation::Unknown);
         };
-        let boxes = self.boxes(&values)?;
-        classify(self.enclosures.call(hook, &boxes, precision))
+        let result = match values {
+            [] => self.enclosures.call(hook, &[], precision),
+            [x] => self.enclosures.call(hook, &[self.box_of(x)?], precision),
+            [x, y] => self
+                .enclosures
+                .call(hook, &[self.box_of(x)?, self.box_of(y)?], precision),
+            _ => self.enclosures.call(hook, &self.boxes(values)?, precision),
+        };
+        classify(result)
+    }
+
+    /// Called only on values already known to hold a number.
+    fn box_of(&self, value: &Evaluation) -> Result<ComplexBox, Error> {
+        Ok(boxed(value, self.precision(), self.ctx.run())?.expect("a numeric value has a box"))
     }
 
     /// Values as boxes at the working precision.
@@ -302,12 +332,14 @@ impl<'c, 'w> Evaluator<'c, 'w> {
             && value.real.denominator().to_i64() == Some(2)
             && let Some(root) = self.enclosures.hook(BuiltinFunction::Sqrt.id())
         {
-            let base_box = self.boxes(std::slice::from_ref(base))?;
-            return classify(self.enclosures.call(root, &base_box, precision));
+            return classify(self.enclosures.call(root, &[self.box_of(base)?], precision));
         }
-        let boxes = self.boxes(&[base.clone(), exponent.clone()])?;
-        self.enclosures
-            .power(&boxes[0], &boxes[1], integer, precision)
+        self.enclosures.power(
+            &self.box_of(base)?,
+            &self.box_of(exponent)?,
+            integer,
+            precision,
+        )
     }
 
     fn compute(&mut self, e: Expr) -> Result<Evaluation, Error> {
@@ -334,9 +366,7 @@ impl<'c, 'w> Evaluator<'c, 'w> {
                 },
                 None => {
                     let definition = self
-                        .ctx
-                        .registry()
-                        .property_key("elementary_definition")
+                        .definition_key
                         .and_then(|key| self.ctx.property(function, key));
                     if let Some(verin_kernel::PropertyValue::Native(define)) = definition {
                         let args: Vec<_> = arguments

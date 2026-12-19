@@ -6,7 +6,7 @@
 //! points of its input boxes. A box too wide to decide a result raises
 //! `PrecisionNotReached`; an exact zero divisor raises `Undefined`.
 
-use verin_arithmetic::{ArithmeticError, Ball, Dyadic};
+use verin_arithmetic::{ArithmeticError, Ball, Dyadic, Rational};
 use verin_execution::Run;
 use verin_kernel::Error;
 
@@ -29,6 +29,22 @@ fn is_exact_zero(ball: &Ball) -> bool {
     ball.is_exact() && ball.midpoint().is_zero()
 }
 
+/// A reduced rational with a power-of-two denominator is already a
+/// dyadic. Avoid division altogether when its mantissa fits the request.
+fn rational_ball(value: &Rational, precision: u64, run: &Run) -> Result<Ball, ArithmeticError> {
+    if let Some(denominator) = value.denominator().to_i64()
+        && (denominator as u64).is_power_of_two()
+        && value.numerator().bit_length() <= precision
+    {
+        let exponent = -i64::from(denominator.trailing_zeros());
+        return Ok(Ball::from_dyadic(Dyadic::from_parts(
+            value.numerator().clone(),
+            exponent,
+        )?));
+    }
+    Ball::from_rational(value, precision, run)
+}
+
 impl ComplexBox {
     pub(crate) fn real(real: Ball) -> ComplexBox {
         ComplexBox {
@@ -45,8 +61,8 @@ impl ComplexBox {
     /// as the radius.
     pub(crate) fn exact(value: &Gaussian, precision: u64, run: &Run) -> Result<ComplexBox, Error> {
         Ok(ComplexBox {
-            real: Ball::from_rational(&value.real, precision, run)?,
-            imaginary: Ball::from_rational(&value.imaginary, precision, run)?,
+            real: rational_ball(&value.real, precision, run)?,
+            imaginary: rational_ball(&value.imaginary, precision, run)?,
         })
     }
 

@@ -137,10 +137,18 @@ impl<'c, 'w> Enclosures<'c, 'w> {
         arguments: &[ComplexBox],
         precision: u64,
     ) -> Result<ComplexBox, Error> {
-        let mut values = Vec::with_capacity(arguments.len() + 1);
-        values.push(Value::Integer(Integer::from_i64(precision as i64)));
-        values.extend(arguments.iter().map(encode));
-        let result = hook(self.ctx, &values)?;
+        let bits = Value::Integer(Integer::from_u64(precision));
+        let result = match arguments {
+            [] => hook(self.ctx, &[bits]),
+            [x] => hook(self.ctx, &[bits, encode(x)]),
+            [x, y] => hook(self.ctx, &[bits, encode(x), encode(y)]),
+            _ => {
+                let mut values = Vec::with_capacity(arguments.len() + 1);
+                values.push(bits);
+                values.extend(arguments.iter().map(encode));
+                hook(self.ctx, &values)
+            }
+        }?;
         decode(&result).ok_or_else(|| {
             Error::new(
                 ErrorKind::InvalidArgument {
