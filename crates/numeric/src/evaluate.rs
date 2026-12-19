@@ -325,7 +325,7 @@ fn enclose_weighted_path(
 }
 
 fn enclose_real_constant(ctx: &Ctx<'_>, value: Expr, bits: u64) -> Result<Option<Ball>, Error> {
-    Ok(match evaluate_closed(ctx, value, bits)? {
+    Ok(match ClosedRefinement::new(ctx, value).evaluate(bits)? {
         ClosedEvaluation::Real(RealComponent::Enclosed(v)) => Some(v),
         ClosedEvaluation::Real(RealComponent::Exact(v)) => {
             Some(Ball::from_rational(&v, bits, ctx.run())?)
@@ -362,7 +362,7 @@ fn enclose_complex_wave(
     let Some(imaginary) = enclose(imaginary, imaginary_odd)? else {
         return Ok(None);
     };
-    Ok(Some(ClosedEvaluation::Complex(Box::new([real, imaginary]))))
+    Ok(Some(ClosedEvaluation::Complex([real, imaginary])))
 }
 
 pub(crate) fn refine<T>(
