@@ -230,8 +230,24 @@ impl Lower<'_, '_> {
                     }
                     _ => return Ok(None),
                 }
-            } else if !k.is_zero(&infinity) && log_derivative::in_span(previous, k, &infinity)? {
-                return Ok(None);
+            } else if !k.is_zero(&infinity) {
+                match log_derivative::exact_product(previous, k, &infinity)? {
+                    log_derivative::Product::Value(gauge) => {
+                        // This exact rate is itself a rational logarithmic
+                        // derivative. Replacing y by gauge*y removes the
+                        // entire leading rate at primitive infinity.
+                        let gauge = self.promote(upper, &gauge)?;
+                        let rate = self.promote(upper, &infinity)?;
+                        let h = upper.subtract(h, &rate)?;
+                        let f = upper.multiply(f, &gauge)?;
+                        return match self.exponential(upper, &h, &f)? {
+                            Some(Ok(y)) => Ok(Some(Ok(upper.divide(&y, &gauge)?))),
+                            other => Ok(other),
+                        };
+                    }
+                    log_derivative::Product::Irrational => {}
+                    log_derivative::Product::Limit => return Ok(None),
+                }
             }
         }
         let h = hn;

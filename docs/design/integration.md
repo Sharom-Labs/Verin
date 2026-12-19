@@ -615,6 +615,11 @@ exponentials or logarithm arguments; test fractional powers by exact
 multiplicities. Keep the resonance constant until subsequent equations
 determine it. At primitive infinity, a rational power of the logarithm
 argument can remove a logarithmic-derivative term before descending.
+If the leading exact rate lies in the span of earlier rates, reconstruct
+the corresponding rational product of earlier generators or logarithm
+arguments. When it exists, use it as a gauge to remove the entire
+leading rate before solving the remaining polynomial equation. A span
+match alone does not imply a rational gauge.
 When that power is not rational and the preceding tower is exponential
 over `ℚ(x)`, retain the shifted logarithmic derivative. A normal pole
 can permit an extra denominator power only if its scaled multiplicity is

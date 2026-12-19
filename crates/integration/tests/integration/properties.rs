@@ -462,6 +462,43 @@ fn mixed_logarithmic_coordinates_differentiate_back() {
 }
 
 #[test]
+fn rational_gauge_at_primitive_infinity_differentiates_back() {
+    use crate::engine::*;
+    use verin_checking::checkers::{ClosedEvaluation, RealComponent, evaluate_closed};
+    with_plain_ctx(|ctx| {
+        declare(ctx, &[("x", "PositiveReals")]);
+        let x = parse(ctx, "x");
+        for offset in [2, 3, 4] {
+            let a = "log(x+1)";
+            let t = format!("log({offset}+{a})");
+            let source = parse(
+                ctx,
+                &format!(
+                    "exp(({a}*{t}+1)/{t})*({a}*(1/(x+1)-1/((x+1)*({offset}+{a})*{t}^2))+1/(x+1))"
+                ),
+            );
+            let result = integrate_with(ctx, source, "x", "risch")?;
+            assert!(
+                ctx.is_complete(result, Default::default())?,
+                "{}",
+                text(ctx, result)
+            );
+            let back = ctx.force(ctx.derivative(result, x, DerivativeOptions::default())?)?;
+            for point in ["1/2", "3"] {
+                let at = |e| ctx.substitute(e, &[(x, parse(ctx, point))], Default::default());
+                let diff = ctx.add(at(back)?, ctx.multiply(parse(ctx, "-1"), at(source)?)?)?;
+                assert!(match evaluate_closed(ctx, diff, 38)? {
+                    ClosedEvaluation::Real(RealComponent::Exact(q)) => q.is_zero(),
+                    ClosedEvaluation::Real(RealComponent::Enclosed(b)) => b.contains_zero(),
+                    _ => false,
+                });
+            }
+        }
+        Ok(())
+    });
+}
+
+#[test]
 #[ignore = "slow: generated dependencies between rational-argument positive logarithms"]
 fn positive_logarithmic_dependencies_differentiate_back() {
     use crate::engine::*;

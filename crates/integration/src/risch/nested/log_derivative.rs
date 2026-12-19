@@ -109,6 +109,17 @@ pub(super) fn in_span(level: &Lower<'_, '_>, k: &K<'_, '_>, h: &F) -> Result<boo
     Ok(coordinates(k, h, rates.into_iter().map(|(h, _)| h))?.is_some())
 }
 
+/// Recover g in the coefficient field with Dg/g=h, when h is exact.
+/// A rational span match alone is not enough: the orders of the combined
+/// factors must be integers (fractional orders of common factors may cancel).
+pub(super) fn exact_product(level: &Lower<'_, '_>, k: &K<'_, '_>, h: &F) -> Result<Product, Error> {
+    let prior = rates(level, k)?;
+    let Some(powers) = coordinates(k, h, prior.iter().map(|(rate, _)| rate.clone()))? else {
+        return Ok(Product::Irrational);
+    };
+    rational_product(k, prior.into_iter().map(|(_, factor)| factor), &powers)
+}
+
 /// Test whether exact + c Dlog(argument) has a rational homogeneous
 /// solution. The exact part must lie in the available exact rates; test
 /// the rational powers jointly, as their nonintegral orders may cancel.

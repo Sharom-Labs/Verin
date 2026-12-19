@@ -291,6 +291,24 @@
     }
    },
    {
+    "id": "verin:integrate:risch-primitive-infinity-gauge",
+    "title": "Rational gauge at a primitive level of a differential tower",
+    "source": {
+     "kind": "verin",
+     "pointer": "crates/benchmarks/src/programs/integration.rs",
+     "license": "MIT OR Apache-2.0 OR BSD-3-Clause",
+     "redistributable": true
+    },
+    "program": {
+     "language": "rust",
+     "function": "integration::nested_tower::<15>"
+    },
+    "translation": "Check the derivative of a primitive with an exponential over two nested logarithms.",
+    "expected": {
+     "text": "complete, checked derivative"
+    }
+   },
+   {
     "id": "verin:integrate:rational-keyhole",
     "title": "Half-line rational integral with repeated poles",
     "source": {
