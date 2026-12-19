@@ -220,3 +220,30 @@ fn sparse_symbolic_solve_agrees_with_solving_after_specialization() {
         Ok(())
     });
 }
+
+#[test]
+fn specialization_does_not_hide_cancelled_or_uncancelled_factors() {
+    with_ctx(|ctx| {
+        // The two coefficients of `a` in d have coprime polynomial parts,
+        // though at all ones their values (8 and 32) suggest divisibility.
+        let d = "a*(u+v+w+x+y+z+s+t)+(1+b)*(1+c)*(1+e)*(1+f)*(1+g)";
+        let a = matrix(ctx, &[&[d, "1"], &["0", "1"]]);
+        let b = matrix(ctx, &[&[&format!("({d})*(a+1)+1")], &["1"]]);
+        let solution = column(ctx, solve(ctx, a, b)?)?;
+        assert_eq!(solution, [parse(ctx, "a+1"), parse(ctx, "1")]);
+
+        let b = matrix(ctx, &[&["2"], &["1"]]);
+        let solution = column(ctx, solve(ctx, a, b)?)?;
+        let at_ones = [
+            "a", "b", "c", "e", "f", "g", "s", "t", "u", "v", "w", "x", "y", "z",
+        ]
+        .map(|variable| (parse(ctx, variable), parse(ctx, "1")));
+        let specialized = ctx.force(ctx.substitute_exact(
+            solution[0],
+            &at_ones,
+            SubstituteExactOptions::default(),
+        )?)?;
+        assert_eq!(specialized, parse(ctx, "1/40"));
+        Ok(())
+    });
+}

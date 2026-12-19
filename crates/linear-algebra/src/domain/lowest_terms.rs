@@ -68,7 +68,12 @@ impl Domain<'_> {
         let run = self.arithmetic.run;
         let layout = &self.arithmetic.layout;
         let count = ring.generators.len();
-        let mut terms = Vec::with_capacity(polynomial.terms.len() * 2);
+        let mut terms = Vec::with_capacity(if self.imaginary.is_some() {
+            polynomial.terms.len() * 2
+        } else {
+            polynomial.terms.len()
+        });
+        let unit_content = matches!(content, Wide::Small(1));
         let mut exponents = vec![0u32; count];
         for (key, value) in &polynomial.terms {
             for (part, imaginary) in [(&value.re, false), (&value.im, true)] {
@@ -81,10 +86,14 @@ impl Domain<'_> {
                         None => u32::from(imaginary),
                     };
                 }
-                let coefficient = part
-                    .divide_exact(content, run)?
-                    .ok_or_else(|| Error::new(ErrorKind::Internal, "content did not divide"))?;
-                terms.push((Monomial::from_slice(&exponents), coefficient.to_integer()));
+                let coefficient = if unit_content {
+                    part.to_integer()
+                } else {
+                    part.divide_exact(content, run)?
+                        .ok_or_else(|| Error::new(ErrorKind::Internal, "content did not divide"))?
+                        .to_integer()
+                };
+                terms.push((Monomial::from_slice(&exponents), coefficient));
             }
         }
         MultivariateIntegerPolynomial::new(count, MonomialOrder::Lexicographic, terms)
