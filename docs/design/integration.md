@@ -563,8 +563,12 @@ parts after Hermite reduction impose linear constraints on the scalar multiples
 of the logarithmic derivatives. If a logarithmic derivative has no normal pole
 at this level, keep its undetermined scalar when descending the constant mode.
 At a primitive level the free coefficient of the linear monomial adds one
-more logarithmic derivative to that system. Reduce these constraints
-jointly before testing for a **rational** primitive over `ℚ(x)`.
+more logarithmic derivative to that system. The constant mode of
+`Dlog(a·exp(u))` can descend as `Dlog(a)+Du`. Reduce the exact derivative
+parts of both the target and the rate columns before comparing residues,
+then subtract the corresponding multiples of their primitives. Reduce
+these constraints jointly before testing for a **rational** primitive
+over `ℚ(x)`.
 Rational-argument generators can be adjoined in
 order if their rates within each family are linearly independent over
 `ℚ`. Composed arguments can then refer to multiple earlier generators.

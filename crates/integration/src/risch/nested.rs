@@ -351,10 +351,26 @@ impl Lower<'_, '_> {
         let simple = p::divide_with_remainder(k, &reduced.remaining, &reduced.squarefree)?.1;
         let (hn, hd) = self.parts(h)?;
         let normal_h = tower::partition(k, &hn, &hd, self.exp)?;
+        if !normal_h.principal.is_zero()
+            || normal_h.poly.degree_or_zero() != 0
+            || normal_h.normal.degree_or_zero() > 1
+                && p::gcd(k, &normal_h.normal, &p::derivative(k, &normal_h.normal)?)?
+                    .degree_or_zero()
+                    != 0
+        {
+            // A descended rate need not be a logarithmic derivative in
+            // the current field: e.g. Dlog(a*exp(u)) = Dlog(a) + Du.
+            return Ok(
+                match limited::tower(self, upper, std::slice::from_ref(h), f)? {
+                    Decision::Elementary((v, mut cs)) => {
+                        Decision::Elementary((v, cs.pop().expect("one rate")))
+                    }
+                    Decision::NonElementary(reason) => Decision::NonElementary(reason),
+                    Decision::Unsupported => Decision::Unsupported,
+                },
+            );
+        }
         if normal_h.rest.is_zero() {
-            if !normal_h.principal.is_zero() || normal_h.poly.degree_or_zero() != 0 {
-                return Ok(Decision::Unsupported);
-            }
             if !simple.is_zero() {
                 return Ok(Decision::NonElementary(Obstruction::LimitedNormalResidues));
             }

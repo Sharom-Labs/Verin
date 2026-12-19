@@ -120,7 +120,16 @@ fn elementary_tower_derivatives_are_recovered() {
 fn elementary_nested_tower_derivatives_are_recovered() {
     use crate::engine::*;
     let mut g = Generator(1151);
-    for t in ["exp(exp(x))", "exp(log(x)^2)", "log(1+exp(x))"] {
+    for t in [
+        "exp(exp(x))",
+        "exp(log(x)^2)",
+        "log(1+exp(x))",
+        "log(x*exp(x))",
+        "log((x+1)*exp(x^2))",
+        "log((1+x^2)*exp(1/x))",
+        "log((1+exp(x))*exp(1/(1+exp(x))))",
+        "(log(x*exp(x))+log((1+x)*exp(x)))",
+    ] {
         for _ in 0..4 {
             let q = format!("({t}+x+({}))", g.small());
             let p = g.polynomial(2);

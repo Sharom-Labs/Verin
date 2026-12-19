@@ -44,16 +44,23 @@ pub(super) fn descend(
         return tower(level, k, rates, f);
     }
     let mut map = coordinates(k, rates.len());
-    let (v, r) = base::primitive_part(k, f)?;
+    let (mut v, r) = base::primitive_part(k, f)?;
     let mut columns = Vec::with_capacity(rates.len() + 1);
+    let mut exact = Vec::with_capacity(rates.len());
     columns.push(r);
     for h in rates {
-        columns.push(k.negate(h)?);
+        let (value, residue) = base::primitive_part(k, h)?;
+        exact.push(value);
+        columns.push(k.negate(&residue)?);
     }
     if !bounded::constrain(k, columns, [&mut map])? {
         return Ok(Decision::NonElementary(Obstruction::LimitedNormalResidues));
     }
-    Ok(Decision::Elementary((v, read(k, &map[0], rates.len()))))
+    let constants = read(k, &map[0], rates.len());
+    for (c, h) in constants.iter().zip(&exact) {
+        v = k.subtract(&v, &k.multiply(c, h)?)?;
+    }
+    Ok(Decision::Elementary((v, constants)))
 }
 
 fn coordinates(k: &K<'_, '_>, n: usize) -> Vec<P> {
@@ -66,40 +73,32 @@ fn read(k: &K<'_, '_>, p: &P, n: usize) -> Vec<F> {
     (0..n).map(|i| p.coefficient(k, i)).collect()
 }
 
-fn tower(
+pub(super) fn tower(
     level: &Lower<'_, '_>,
     upper: &K<'_, '_>,
     rates: &[F],
     f: &F,
 ) -> Result<Decision<Solution>, Error> {
     let k = &level.qx;
-    let (a, d) = level.parts(f)?;
-    let mut partition = super::tower::partition(k, &a, &d, level.exp)?;
-    if partition.normal.degree_or_zero() > 12 {
+    let Some((partition, normal, mut exact)) = normal_part(level, upper, f)? else {
         return Ok(Decision::Unsupported);
-    }
-    let r = rational::hermite::differential(k, &partition.rest, &partition.normal, |v| {
-        level.derive_polynomial(v)
-    })?;
-    let (extra, normal) = p::divide_with_remainder(k, &r.remaining, &r.squarefree)?;
-    partition.poly = p::add(k, &partition.poly, &extra)?;
-    let mut columns =
-        vec![upper.divide(&level.at(upper, &normal)?, &level.at(upper, &r.squarefree)?)?];
+    };
+    let mut columns = vec![normal];
     let mut constants = Vec::with_capacity(rates.len());
+    let mut primitives = Vec::with_capacity(rates.len());
     for h in rates {
-        let (a, d) = level.parts(h)?;
-        let part = super::tower::partition(k, &a, &d, level.exp)?;
-        // A logarithmic derivative cannot have a pole at the special
-        // exponential prime, or contain a positive power at infinity.
-        if !part.principal.is_zero() || part.poly.degree_or_zero() != 0 {
+        let Some((part, normal, rational)) = normal_part(level, upper, h)? else {
             return Ok(Decision::Unsupported);
-        }
-        let residue = upper.divide(
-            &level.at(upper, &part.rest)?,
-            &level.at(upper, &part.normal)?,
-        )?;
-        columns.push(upper.negate(&residue)?);
-        constants.push(part.poly.coefficient(k, 0));
+        };
+        // Descending Dlog pays an exact derivative from the exponential
+        // degree term. Its finite and nonconstant modes must be removed
+        // before deciding the one constant that multiplies the rate.
+        let Decision::Elementary((modes, constant)) = level.split_modes(upper, part)? else {
+            return Ok(Decision::Unsupported);
+        };
+        columns.push(upper.negate(&normal)?);
+        constants.push(constant);
+        primitives.push(upper.add(&rational, &modes)?);
     }
     let mut map = coordinates(upper, rates.len());
     if !bounded::constrain(upper, columns, [&mut map])? {
@@ -149,12 +148,38 @@ fn tower(
             &p::scale(upper, column, &level.promote(upper, &coefficient)?)?,
         )?;
     }
-    let g = upper.divide(
-        &level.at(upper, &r.numerator)?,
-        &level.at(upper, &r.denominator)?,
-    )?;
+    let coefficients = read(upper, &result, rates.len());
+    for (c, primitive) in coefficients.iter().zip(&primitives) {
+        exact = upper.subtract(&exact, &upper.multiply(c, primitive)?)?;
+    }
     Ok(Decision::Elementary((
-        upper.add(&g, &upper.add(&w, &v)?)?,
-        read(upper, &result, rates.len()),
+        upper.add(&exact, &upper.add(&w, &v)?)?,
+        coefficients,
+    )))
+}
+
+fn normal_part(
+    level: &Lower<'_, '_>,
+    upper: &K<'_, '_>,
+    f: &F,
+) -> Result<Option<(Partition, F, F)>, Error> {
+    let k = &level.qx;
+    let (a, d) = level.parts(f)?;
+    let mut partition = super::tower::partition(k, &a, &d, level.exp)?;
+    if partition.normal.degree_or_zero() > 12 {
+        return Ok(None);
+    }
+    let r = rational::hermite::differential(k, &partition.rest, &partition.normal, |v| {
+        level.derive_polynomial(v)
+    })?;
+    let (extra, normal) = p::divide_with_remainder(k, &r.remaining, &r.squarefree)?;
+    partition.poly = p::add(k, &partition.poly, &extra)?;
+    Ok(Some((
+        partition,
+        upper.divide(&level.at(upper, &normal)?, &level.at(upper, &r.squarefree)?)?,
+        upper.divide(
+            &level.at(upper, &r.numerator)?,
+            &level.at(upper, &r.denominator)?,
+        )?,
     )))
 }

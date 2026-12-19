@@ -55,6 +55,19 @@ def test_unevaluated_integral_keeps_the_integrand_and_differential_in_pretty():
     assert e.to_latex() == r"\int \left(x + 1\right)^{2}\,\mathrm{d}x"
 
 
+@pytest.mark.parametrize("arg, rate", [
+    ("x*exp(x)", "1+1/x"),
+    ("(x+1)*exp(x^2)", "2*x+1/(x+1)"),
+    ("(1+x^2)*exp(1/x)", "-1/x^2+2*x/(1+x^2)"),
+])
+def test_descended_logarithm_with_exact_rate_part_is_elementary(arg, rate):
+    source = Expression.parse(f"log({arg})*({rate})")
+    answer = source.integrate(x, method="risch")
+    assert answer.is_complete()
+    expected = Expression.parse(f"log({arg})^2/2")
+    assert answer.derivative(x) == expected.derivative(x)
+
+
 @pytest.mark.parametrize(("source", "reason"), [
     ("log(x)**2/(x+1)", "simple-pole"),
     ("x*exp(exp(x))", "Risch differential equation"),

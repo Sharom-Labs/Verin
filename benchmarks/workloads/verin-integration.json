@@ -147,6 +147,24 @@
     }
    },
    {
+    "id": "verin:integrate:logarithmic-rate-with-exact-part",
+    "title": "Logarithmic rate with a rational exact part",
+    "source": {
+     "kind": "verin",
+     "pointer": "crates/benchmarks/src/programs/integration.rs",
+     "license": "MIT OR Apache-2.0 OR BSD-3-Clause",
+     "redistributable": true
+    },
+    "program": {
+     "language": "rust",
+     "function": "integration::nested_tower::<8>"
+    },
+    "translation": "Check a primitive whose descended logarithmic rate contains both a rational derivative and a normal residue.",
+    "expected": {
+     "text": "complete, checked derivative"
+    }
+   },
+   {
     "id": "verin:integrate:rational-keyhole",
     "title": "Half-line rational integral with repeated poles",
     "source": {

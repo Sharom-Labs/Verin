@@ -456,13 +456,19 @@ int main(void) {
     verin_text_free(outcome);
     verin_value_free(diagnostics);
 
+    /* A descended rate with an exact part is not an obstruction. */
+    CHECK(verin_integrate(ctx, parse(ctx, "(1+1/x)*log(x*exp(x))"), x,
+                          &integration, &primitive) == VERIN_OK);
+    bool complete = false;
+    CHECK(verin_is_complete(ctx, primitive, NULL, &complete) == VERIN_OK);
+    CHECK(complete);
+
     /* The same generated entry point finds a complete real radical primitive. */
     verin_expression coordinate = VERIN_NO_EXPRESSION;
     CHECK(verin_symbol(ctx, "radical_x", 9, &real, &coordinate) == VERIN_OK);
     verin_integrate_options_init(&integration);
     CHECK(verin_integrate(ctx, parse(ctx, "sqrt(radical_x + sqrt(radical_x))"),
                           coordinate, &integration, &primitive) == VERIN_OK);
-    bool complete = false;
     CHECK(verin_is_complete(ctx, primitive, NULL, &complete) == VERIN_OK);
     CHECK(complete);
     CHECK(verin_integrate(ctx, parse(ctx, "(2*radical_x^2 + 3)^(-5/2)"),

@@ -299,26 +299,29 @@ pub(super) fn exponential_affine(
 /// after Hermite reduction is unique; Du/u already has just simple poles.
 /// Thus its ratio to the remainder must be constant, not merely rational.
 pub(super) fn limited(k: &K<'_, '_>, h: &F, f: &F) -> Result<Option<(F, F)>, Error> {
-    let q = &RationalField { ctx: k.ctx };
-    let (a, d) = parts(q, f)?;
-    let (poly, proper) = p::divide_with_remainder(q, &a, &d)?;
-    let reduced = rational::hermite::reduce(q, &proper, &d)?;
-    let r = k.divide(
-        &lift(k, &reduced.remaining)?,
-        &lift(k, &reduced.squarefree)?,
-    )?;
-    let c = k.divide(&r, h)?;
+    let (v, residue) = primitive_part(k, f)?;
+    if k.is_zero(&residue) {
+        return Ok(Some((v, k.zero())));
+    }
+    if k.is_zero(h) {
+        return Ok(None);
+    }
+    let c = k.divide(&residue, h)?;
+    if k.is_constant(&c) {
+        return Ok(Some((v, c)));
+    }
+    // A descended rate can contain an exact derivative. For example,
+    // Dlog(x*exp(x)) descends through exp(x) to 1/x+1. Test proportionality
+    // in the quotient by rational derivatives, not against the raw rate.
+    let (primitive, remaining) = primitive_part(k, h)?;
+    if k.is_zero(&remaining) {
+        return Ok(None);
+    }
+    let c = k.divide(&residue, &remaining)?;
     if !k.is_constant(&c) {
         return Ok(None);
     }
-    let v = k.add(
-        &lift(k, &p::antiderivative(q, &poly)?)?,
-        &k.divide(
-            &lift(k, &reduced.numerator)?,
-            &lift(k, &reduced.denominator)?,
-        )?,
-    )?;
-    Ok(Some((v, c)))
+    Ok(Some((k.subtract(&v, &k.multiply(&c, &primitive)?)?, c)))
 }
 
 /// A rational primitive, not an elementary one. A nonzero proper
