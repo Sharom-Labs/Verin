@@ -181,6 +181,71 @@ fn positive_point_or_ball(x: &Ball, precision: u64, run: &Run) -> Result<Ball> {
     widen(centre, &spread)
 }
 
+/// Directed square roots and quotient for a complex dyadic point on a
+/// bounded grid. Form only the larger component from the modulus, then
+/// use 2 Re(w) Im(w) = Im(z) for the smaller one, so neither subtraction
+/// nor a rounded sign can change the principal root.
+fn short_complex(a: &Ball, b: &Ball, run: &Run) -> Result<Option<Complex>> {
+    const SCALE: i64 = 63;
+    let on_grid = |value: &Ball| -> Option<u128> {
+        if !value.is_exact() {
+            return None;
+        }
+        let middle = value.midpoint();
+        let word = u128::from(middle.mantissa().to_i64()?.unsigned_abs());
+        let shift = middle.exponent().checked_add(SCALE)?;
+        if !(0..64).contains(&shift) {
+            return None;
+        }
+        Some(word << shift)
+    };
+    let (Some(x), Some(y)) = (on_grid(a), on_grid(b)) else {
+        return Ok(None);
+    };
+    if y == 0 || x.max(y) < (1 << (SCALE - 2)) || x.max(y) > (1 << SCALE) + (1 << (SCALE - 1)) {
+        return Ok(None);
+    }
+    run.check()?;
+    // Each square fits on its own: x,y <= 3 * 2^62. If the sum
+    // does not fit, fall back to the general root.
+    let Some(square) = (x * x).checked_add(y * y) else {
+        return Ok(None);
+    };
+    let norm = square.isqrt();
+    let norm_upper = norm + u128::from(norm * norm != square);
+    // The norm is at most 2^64 after the sum check. Adding x and
+    // shifting by 62 fits in u128 and gives the squared component
+    // at scale 126. The lower norm is at least 2^61, so lo > 0.
+    let lo = ((norm + x) << (SCALE - 1)).isqrt();
+    let upper_square = (norm_upper + x) << (SCALE - 1);
+    let hi = upper_square.isqrt();
+    let hi = hi + u128::from(hi * hi != upper_square);
+    let numerator = y << (SCALE - 1);
+    let small_lo = numerator / hi;
+    let small_hi = numerator.div_ceil(lo);
+    let interval = |lo: u128, hi: u128, negative: bool| {
+        let sum = (lo + hi) as i128;
+        let center = Dyadic::from_parts(
+            Integer::from_i128(if negative { -sum } else { sum }),
+            -SCALE - 1,
+        )?;
+        let radius = Dyadic::from_parts(Integer::from_i128((hi - lo) as i128), -SCALE - 1)?;
+        Ball::new(center, &radius)
+    };
+    let negative_imaginary = b.midpoint().is_negative();
+    Ok(Some(if a.midpoint().is_negative() {
+        Complex {
+            real: interval(small_lo, small_hi, false)?,
+            imaginary: interval(lo, hi, negative_imaginary)?,
+        }
+    } else {
+        Complex {
+            real: interval(lo, hi, false)?,
+            imaginary: interval(small_lo, small_hi, negative_imaginary)?,
+        }
+    }))
+}
+
 /// Principal root. On boxes touching the origin or straddling an axis, leave
 /// the more detailed cut and continuity cases to the retained kernel.
 pub(super) fn complex(z: &Complex, precision: u64, run: &Run) -> Result<Complex> {
@@ -197,6 +262,11 @@ pub(super) fn complex(z: &Complex, precision: u64, run: &Run) -> Result<Complex>
         } else {
             Complex::real(root)
         });
+    }
+    if precision <= 61
+        && let Some(result) = short_complex(a, b, run)?
+    {
+        return Ok(result);
     }
     // Away from the cut and at an exact short point, the norm square
     // stays exact up to the root. The second root gets a narrow input

@@ -51,23 +51,26 @@ fn wide_square_root_of_a_short_dyadic_square_is_exact() {
     });
 }
 
-fn check_complex_square_root(bits: u64) {
+fn check_complex_square_root(bits: u64, a: i64, b: i64) {
     with_ctx(|ctx| {
-        let input = Region::exact(ctx, &rational(ctx, -5, 4), &rational(ctx, -3, 8));
+        let input = Region::exact(ctx, &rational(ctx, a, 4), &rational(ctx, b, 8));
         let id = ctx.registry().function("sqrt").unwrap();
         let image = enclose(ctx, id, std::slice::from_ref(&input), bits)?;
         assert!(image.narrower_than(bits as i64 - 8));
         let (a, b) = (input.real.midpoint(), input.imaginary.midpoint());
         let (lo, hi) = endpoints(&image.imaginary);
-        assert!(hi.is_negative()); // the input is below the cut
+        let imaginary_abs = if b.is_negative() {
+            assert!(hi.is_negative());
+            image.imaginary.negate()
+        } else {
+            assert!(lo.signum() > 0);
+            image.imaginary.clone()
+        };
         let square = |x: &Dyadic| x.multiply(x, ctx.run());
         let norm_squared = square(a)?.add(&square(b)?)?;
         // The positive u and |v| obey (2u²-a)² = (2v²+a)² = a²+b².
         // Both inside expressions are positive at these test endpoints.
-        for (part, shift) in [
-            (&image.real, a.negate()),
-            (&image.imaginary.negate(), a.clone()),
-        ] {
+        for (part, shift) in [(&image.real, a.negate()), (&imaginary_abs, a.clone())] {
             let (low, high) = endpoints(part);
             assert!(low.signum() > 0);
             let low = square(&low)?.multiply_by_power_of_two(1)?.add(&shift)?;
@@ -83,10 +86,12 @@ fn check_complex_square_root(bits: u64) {
 
 #[test]
 fn high_precision_complex_square_root_encloses_both_principal_components() {
-    check_complex_square_root(BITS);
+    check_complex_square_root(BITS, -5, -3);
 }
 
 #[test]
 fn short_complex_square_root_encloses_both_principal_components() {
-    check_complex_square_root(61);
+    for (a, b) in [(-5, -3), (-5, 3), (0, -3), (5, -3), (5, 3), (6, 12)] {
+        check_complex_square_root(61, a, b);
+    }
 }
