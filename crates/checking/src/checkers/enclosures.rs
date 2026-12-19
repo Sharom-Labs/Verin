@@ -45,7 +45,7 @@ fn encode(value: &ComplexBox) -> Value {
     Value::List(parts)
 }
 
-fn decode_ball(parts: &[Value]) -> Option<Ball> {
+fn decode_ball(parts: [Value; 4]) -> Option<Ball> {
     let [
         Value::Integer(mantissa),
         Value::Integer(exponent),
@@ -55,19 +55,22 @@ fn decode_ball(parts: &[Value]) -> Option<Ball> {
     else {
         return None;
     };
-    let midpoint = Dyadic::from_parts(mantissa.clone(), exponent.to_i64()?).ok()?;
-    let radius = Dyadic::from_parts(radius_mantissa.clone(), radius_exponent.to_i64()?).ok()?;
+    let midpoint = Dyadic::from_parts(mantissa, exponent.to_i64()?).ok()?;
+    let radius = Dyadic::from_parts(radius_mantissa, radius_exponent.to_i64()?).ok()?;
     Ball::new(midpoint, &radius).ok()
 }
 
-fn decode(value: &Value) -> Option<ComplexBox> {
-    match value {
-        Value::List(parts) if parts.len() == 8 => Some(ComplexBox {
-            real: decode_ball(&parts[..4])?,
-            imaginary: decode_ball(&parts[4..])?,
-        }),
-        _ => None,
-    }
+fn decode(value: Value) -> Option<ComplexBox> {
+    let Value::List(parts) = value else {
+        return None;
+    };
+    // The result is owned. Transfer its mantissas into the dyadics
+    // instead of allocating a second copy of every wide integer.
+    let [a, b, c, d, e, f, g, h]: [Value; 8] = parts.try_into().ok()?;
+    Some(ComplexBox {
+        real: decode_ball([a, b, c, d])?,
+        imaginary: decode_ball([e, f, g, h])?,
+    })
 }
 
 /// The evaluation a box computation gives: `Undefined` where the value is
@@ -113,7 +116,7 @@ impl<'c, 'w> Enclosures<'c, 'w> {
             Value::Expr(call),
         ];
         let result = hook(self.ctx, &values)?;
-        decode(&result).ok_or_else(|| {
+        decode(result).ok_or_else(|| {
             Error::new(
                 ErrorKind::InvalidArgument {
                     parameter: CONSTANT_ENCLOSURE.into(),
@@ -149,7 +152,7 @@ impl<'c, 'w> Enclosures<'c, 'w> {
                 hook(self.ctx, &values)
             }
         }?;
-        decode(&result).ok_or_else(|| {
+        decode(result).ok_or_else(|| {
             Error::new(
                 ErrorKind::InvalidArgument {
                     parameter: ENCLOSURE.into(),
