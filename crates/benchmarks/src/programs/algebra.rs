@@ -93,6 +93,25 @@ gcd_programs! {
     gcd_gaussian_integer_3: gaussian_integer(3);
 }
 
+fn factor(session: &Session<'_, '_>, source: &str) -> Result<String, Error> {
+    let ctx = session.ctx();
+    let input = ctx.parse(source, ParseOptions::default())?;
+    let output = session.measure(|| ctx.factor(input, FactorOptions::default()))?;
+    text(ctx, output)
+}
+
+fn factor_square_free_layers(session: &Session<'_, '_>) -> Result<String, Error> {
+    factor(session, "(x^30 - 1)*(x + 2)^3")
+}
+
+fn factor_rational_function(session: &Session<'_, '_>) -> Result<String, Error> {
+    factor(session, "(x^10 - 1)/(x^30 + 1)")
+}
+
+fn factor_multivariate_lifting(session: &Session<'_, '_>) -> Result<String, Error> {
+    factor(session, "(x^3 + x*y + y^2 + 1)*(x^2 + x*y^2 + y^3 + 2)")
+}
+
 /// `benchmarks/core/expand.py`, by workload id (the gcd workloads of
 /// `benchmarks/polys.py` are in `polys`).
 pub(crate) fn programs() -> Vec<(String, crate::session::Program)> {
@@ -104,5 +123,14 @@ pub(crate) fn programs() -> Vec<(String, crate::session::Program)> {
         ),
         ("TimeExpand.time_expand_arit[0]", expand_products),
     ];
-    super::prefixed(EXPAND, &expand)
+    let mut programs = super::prefixed(EXPAND, &expand);
+    programs.extend(super::prefixed(
+        "factor_",
+        &[
+            ("square_free_layers", factor_square_free_layers),
+            ("rational_function", factor_rational_function),
+            ("multivariate_lifting", factor_multivariate_lifting),
+        ],
+    ));
+    programs
 }
