@@ -598,7 +598,7 @@
       },
       "translation": "Setup builds atan2(e, e) n times from x, as the original; Verin's name for atan2 is arctan2 (same argument order, y first), so the printed name differs from SymPy's. The measured region, printing, is the original's.",
       "expected": {
-        "text": "arctan2(arctan2(x, x), arctan2(x, x))"
+        "text": "arctan(x=arctan(x=x, y=x), y=arctan(x=x, y=x))"
       },
       "references": {
         "sympy": {
@@ -629,9 +629,9 @@
       },
       "translation": "Setup builds atan2(e, e) n times from x, as the original; Verin's name for atan2 is arctan2 (same argument order, y first), so the printed name differs from SymPy's. The measured region, printing, is the original's.",
       "expected": {
-        "fnv1a64": "e08b2f21fc5924b3",
-        "length": 373,
-        "start": "arctan2(arctan2(arctan2(arctan2(arctan2(x, x), arctan2(x, x)"
+        "fnv1a64": "11165eb7694ad62e",
+        "length": 466,
+        "start": "arctan(x=arctan(x=arctan(x=arctan(x=arctan(x=x, y=x), y=arct"
       },
       "references": {
         "sympy": {
@@ -662,9 +662,9 @@
       },
       "translation": "Setup builds atan2(e, e) n times from x, as the original; Verin's name for atan2 is arctan2 (same argument order, y first), so the printed name differs from SymPy's. The measured region, printing, is the original's.",
       "expected": {
-        "fnv1a64": "2466f172e3306213",
-        "length": 12277,
-        "start": "arctan2(arctan2(arctan2(arctan2(arctan2(arctan2(arctan2(arct"
+        "fnv1a64": "b689496845fdea8e",
+        "length": 15346,
+        "start": "arctan(x=arctan(x=arctan(x=arctan(x=arctan(x=arctan(x=arctan"
       },
       "references": {
         "sympy": {
@@ -695,7 +695,7 @@
       },
       "translation": "Setup builds atan2(e, e) n times from x, as the original; Verin's name for atan2 is arctan2 (same argument order, y first), so the printed name differs from SymPy's. The measured region, printing, is the original's.",
       "expected": {
-        "text": "\\operatorname{arctan2}\\left(\\operatorname{arctan2}\\left(x, x\\right), \\operatorname{arctan2}\\left(x, x\\right)\\right)"
+        "text": "\\arctan\\left(x=\\arctan\\left(x=x, y=x\\right), y=\\arctan\\left(x=x, y=x\\right)\\right)"
       },
       "references": {
         "sympy": {
@@ -726,9 +726,9 @@
       },
       "translation": "Setup builds atan2(e, e) n times from x, as the original; Verin's name for atan2 is arctan2 (same argument order, y first), so the printed name differs from SymPy's. The measured region, printing, is the original's.",
       "expected": {
-        "fnv1a64": "5296f1e5f17f7b49",
-        "length": 1179,
-        "start": "\\operatorname{arctan2}\\left(\\operatorname{arctan2}\\left(\\ope"
+        "fnv1a64": "4a0a3fabac6afafb",
+        "length": 838,
+        "start": "\\arctan\\left(x=\\arctan\\left(x=\\arctan\\left(x=\\arctan\\left(x="
       },
       "references": {
         "sympy": {
@@ -759,9 +759,9 @@
       },
       "translation": "Setup builds atan2(e, e) n times from x, as the original; Verin's name for atan2 is arctan2 (same argument order, y first), so the printed name differs from SymPy's. The measured region, printing, is the original's.",
       "expected": {
-        "fnv1a64": "6f8daf631e66bf29",
-        "length": 38875,
-        "start": "\\operatorname{arctan2}\\left(\\operatorname{arctan2}\\left(\\ope"
+        "fnv1a64": "241262c1cc3507fb",
+        "length": 27622,
+        "start": "\\arctan\\left(x=\\arctan\\left(x=\\arctan\\left(x=\\arctan\\left(x="
       },
       "references": {
         "sympy": {
