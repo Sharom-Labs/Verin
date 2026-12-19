@@ -120,7 +120,7 @@ impl Taylor {
             && let Some(w) = self.cut_value(evaluator, named, &u[0])?
             && let Some(filler) = Self::cut_filler(&w)
         {
-            let value = evaluator.apply(function, vec![u[0].clone()])?;
+            let value = evaluator.apply(function, std::slice::from_ref(&u[0]))?;
             return Ok(self.after(value, filler));
         }
         let g = match named {
@@ -155,7 +155,7 @@ impl Taylor {
                 self.reciprocal(evaluator, &base)?
             }
         };
-        let value = evaluator.apply(function, vec![u[0].clone()])?;
+        let value = evaluator.apply(function, std::slice::from_ref(&u[0]))?;
         let derivative = self.rate(evaluator, u)?;
         let rate = self.multiply(evaluator, &g, &derivative)?;
         self.integrate(evaluator, value, &rate)
@@ -173,11 +173,11 @@ impl Taylor {
         let (sign, shift) = match named {
             Named::Arcsin | Named::Arccos | Named::Artanh => (-1, 1),
             Named::Arctan | Named::Arsinh => (1, 1),
-            Named::Arcosh => return Ok(Some(Self::sum(evaluator, vec![u.clone(), number(-1)])?)),
+            Named::Arcosh => return Ok(Some(Self::sum(evaluator, &[u.clone(), number(-1)])?)),
             Named::ArctanXY | Named::Sinh | Named::Cosh | Named::Tanh => return Ok(None),
         };
-        let square = Self::product(evaluator, vec![number(sign), u.clone(), u.clone()])?;
-        Ok(Some(Self::sum(evaluator, vec![number(shift), square])?))
+        let square = Self::product(evaluator, &[number(sign), u.clone(), u.clone()])?;
+        Ok(Some(Self::sum(evaluator, &[number(shift), square])?))
     }
 
     /// `arctan(x=x, y=y)`: the value from the enclosure, the rest integrated
@@ -207,7 +207,7 @@ impl Taylor {
                 None => {}
             }
         }
-        let value = evaluator.apply(function, vec![x[0].clone(), y[0].clone()])?;
+        let value = evaluator.apply(function, &[x[0].clone(), y[0].clone()])?;
         if realness == Some(false) {
             let mut jet = self.filled(Evaluation::Undefined);
             jet[0] = value;
@@ -268,7 +268,7 @@ impl Taylor {
     /// `u + c`.
     fn shift(&self, evaluator: &mut Evaluator<'_, '_>, u: &Jet, c: i64) -> Result<Jet, Error> {
         let mut jet = u.clone();
-        jet[0] = Self::sum(evaluator, vec![u[0].clone(), number(c)])?;
+        jet[0] = Self::sum(evaluator, &[u[0].clone(), number(c)])?;
         Ok(jet)
     }
 
@@ -281,10 +281,7 @@ impl Taylor {
     ) -> Result<Jet, Error> {
         let mut jet = Vec::with_capacity(u.len());
         for coefficient in u {
-            jet.push(Self::product(
-                evaluator,
-                vec![c.clone(), coefficient.clone()],
-            )?);
+            jet.push(Self::product(evaluator, &[c.clone(), coefficient.clone()])?);
         }
         Ok(jet)
     }
@@ -295,7 +292,7 @@ impl Taylor {
         let mut jet = Vec::with_capacity(self.order + 1);
         for k in 0..self.order {
             let weight = number(k as i64 + 1);
-            jet.push(Self::product(evaluator, vec![weight, u[k + 1].clone()])?);
+            jet.push(Self::product(evaluator, &[weight, u[k + 1].clone()])?);
         }
         jet.push(number(0));
         Ok(jet)
@@ -312,7 +309,7 @@ impl Taylor {
         jet.push(value);
         for k in 1..=self.order {
             let weight = rational(evaluator, 1, k)?;
-            jet.push(Self::product(evaluator, vec![weight, rate[k - 1].clone()])?);
+            jet.push(Self::product(evaluator, &[weight, rate[k - 1].clone()])?);
         }
         Ok(jet)
     }

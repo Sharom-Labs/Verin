@@ -2,7 +2,7 @@
 //! possible, and as guaranteed complex boxes where not (calls of functions
 //! with an enclosure, irrational powers). Conditions are in `truth`.
 
-use verin_arithmetic::{Ball, Dyadic, Integer, Rational};
+use verin_arithmetic::{Integer, Rational};
 use verin_kernel::{
     BuiltinFunction, Ctx, Error, Expr, FunctionId, IdMap, NodeView, SymbolId, Truth,
 };
@@ -175,7 +175,7 @@ impl<'c, 'w> Evaluator<'c, 'w> {
         if let Some(blocked) = blocked {
             return Ok(blocked);
         }
-        self.apply(function, values)
+        self.apply(function, &values)
     }
 
     /// The value of `function` at these argument values (each `Value` or
@@ -184,16 +184,23 @@ impl<'c, 'w> Evaluator<'c, 'w> {
     pub(crate) fn apply(
         &mut self,
         function: FunctionId,
-        values: Vec<Evaluation>,
+        values: &[Evaluation],
     ) -> Result<Evaluation, Error> {
-        if values.contains(&Evaluation::Undefined) {
-            return Ok(Evaluation::Undefined);
+        let mut blocked = None;
+        let mut approximate = false;
+        for value in values {
+            match value {
+                Evaluation::Undefined => return Ok(Evaluation::Undefined),
+                Evaluation::Unknown => blocked = Some(Evaluation::Unknown),
+                Evaluation::Undecided => {
+                    blocked.get_or_insert(Evaluation::Undecided);
+                }
+                Evaluation::Approximate(_) => approximate = true,
+                Evaluation::Value(_) => {}
+            }
         }
-        if values.contains(&Evaluation::Unknown) {
-            return Ok(Evaluation::Unknown);
-        }
-        if values.contains(&Evaluation::Undecided) {
-            return Ok(Evaluation::Undecided);
+        if let Some(blocked) = blocked {
+            return Ok(blocked);
         }
         let builtin = |b: BuiltinFunction| function == b.id();
         if builtin(BuiltinFunction::Power) && values.len() == 2 {
@@ -201,20 +208,14 @@ impl<'c, 'w> Evaluator<'c, 'w> {
         }
         let is_sum = builtin(BuiltinFunction::Add);
         if is_sum || builtin(BuiltinFunction::Multiply) {
-            let exact: Option<Vec<&Gaussian>> = values
-                .iter()
-                .map(|value| match value {
-                    Evaluation::Value(exact) => Some(exact),
-                    _ => None,
-                })
-                .collect();
-            return match exact {
-                Some(exact) => self.exact_fold(is_sum, &exact),
-                None => self.box_fold(is_sum, &values),
+            return if approximate {
+                self.box_fold(is_sum, values)
+            } else {
+                self.exact_fold(is_sum, values)
             };
         }
         if values.len() == 2 && super::has_name(self.ctx, function, "kronecker_delta") {
-            return Ok(match values.as_slice() {
+            return Ok(match values {
                 [Evaluation::Value(a), Evaluation::Value(b)] => Evaluation::Value(if a == b {
                     Gaussian::ONE
                 } else {
@@ -229,7 +230,7 @@ impl<'c, 'w> Evaluator<'c, 'w> {
         let Some(precision) = self.box_precision() else {
             return Ok(Evaluation::Unknown);
         };
-        let boxes = self.boxes(&values)?;
+        let boxes = self.boxes(values)?;
         classify(self.enclosures.call(hook, &boxes, precision))
     }
 
@@ -244,9 +245,20 @@ impl<'c, 'w> Evaluator<'c, 'w> {
         Ok(boxes)
     }
 
-    fn exact_fold(&self, is_sum: bool, values: &[&Gaussian]) -> Result<Evaluation, Error> {
+    fn exact_fold(&self, is_sum: bool, values: &[Evaluation]) -> Result<Evaluation, Error> {
         let run = self.ctx.run();
-        let mut total = Gaussian::from_i64(if is_sum { 0 } else { 1 });
+        let mut values = values.iter().map(|value| match value {
+            Evaluation::Value(exact) => exact,
+            _ => unreachable!("exact fold checked every operand"),
+        });
+        let Some(first) = values.next() else {
+            return Ok(Evaluation::Value(Gaussian::from_i64(if is_sum {
+                0
+            } else {
+                1
+            })));
+        };
+        let mut total = first.clone();
         for value in values {
             total = if is_sum {
                 total.add(value, run)?
@@ -259,16 +271,19 @@ impl<'c, 'w> Evaluator<'c, 'w> {
 
     fn box_fold(&self, is_sum: bool, values: &[Evaluation]) -> Result<Evaluation, Error> {
         let run = self.ctx.run();
-        let mut total = if is_sum {
-            ComplexBox::real(Ball::from_dyadic(Dyadic::ZERO))
-        } else {
-            ComplexBox::one()
+        let precision = self.precision();
+        // At least one operand is approximate; all operands are defined.
+        let (first, rest) = values.split_first().expect("nonempty box fold");
+        let as_box = |value| {
+            Ok::<_, Error>(boxed(value, precision, run)?.expect("fold only receives values"))
         };
-        for value in self.boxes(values)? {
+        let mut total = as_box(first)?;
+        for value in rest {
+            let value = as_box(value)?;
             total = if is_sum {
-                total.add(&value, self.precision())?
+                total.add(&value, precision)?
             } else {
-                total.multiply(&value, self.precision(), run)?
+                total.multiply(&value, precision, run)?
             };
         }
         Ok(Evaluation::Approximate(Box::new(total)))
@@ -425,11 +440,11 @@ impl<'c, 'w> Evaluator<'c, 'w> {
                     factors.push(value.clone());
                 }
             }
-            sum.push(self.apply(BuiltinFunction::Multiply.id(), factors)?);
+            sum.push(self.apply(BuiltinFunction::Multiply.id(), &factors)?);
         }
         if sum.is_empty() {
             return Ok(Evaluation::Value(Gaussian::ZERO));
         }
-        self.apply(BuiltinFunction::Add.id(), sum)
+        self.apply(BuiltinFunction::Add.id(), &sum)
     }
 }
