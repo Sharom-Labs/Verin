@@ -454,12 +454,62 @@ impl<'c, 'w> Evaluator<'c, 'w> {
                 return classify(self.enclosures.call(root, &[self.box_of(base)?], precision));
             }
         }
-        self.enclosures.power(
-            &self.box_of(base)?,
-            &self.box_of(exponent)?,
-            integer,
-            precision,
-        )
+        let base = self.box_of(base)?;
+        if let Some(result) = self.positive_binary_power(&base, exponent, precision)? {
+            return Ok(result);
+        }
+        self.enclosures
+            .power(&base, &self.box_of(exponent)?, integer, precision)
+    }
+
+    /// On positive real bases, successive principal roots stay positive;
+    /// there is no branch choice when raising the last root to a small
+    /// integer power. Other inputs fall back to the general evaluator.
+    fn positive_binary_power(
+        &self,
+        base: &ComplexBox,
+        exponent: &Evaluation,
+        precision: u64,
+    ) -> Result<Option<Evaluation>, Error> {
+        if precision < 8_192 || !base.is_real() || base.real.midpoint() <= base.real.radius() {
+            return Ok(None);
+        }
+        let Evaluation::Value(exponent) = exponent else {
+            return Ok(None);
+        };
+        let (Some(p), Some(q)) = (
+            exponent.real.numerator().to_i64(),
+            exponent.real.denominator().to_i64(),
+        ) else {
+            return Ok(None);
+        };
+        if !exponent.is_real() || p.unsigned_abs() > 15 || !matches!(q, 4 | 8 | 16) {
+            return Ok(None);
+        }
+        let Some(root) = self.enclosures.hook(BuiltinFunction::Sqrt.id()) else {
+            return Ok(None);
+        };
+        // Compute the roots before powering to keep intermediate
+        // magnitudes near the scale of the result. Both operations
+        // propagate the full input enclosures with outward rounding.
+        let work = precision + 16;
+        let mut value = base.clone();
+        for _ in 0..q.trailing_zeros() {
+            let next = self
+                .enclosures
+                .call(root, std::slice::from_ref(&value), work);
+            let Evaluation::Approximate(next) = classify(next)? else {
+                return Ok(None);
+            };
+            value = next;
+        }
+        match value.integer_power(p, work, self.ctx.run()) {
+            Ok(value) => Ok(value.map(Evaluation::Approximate)),
+            Err(error) => match classify(Err(error))? {
+                Evaluation::Approximate(value) => Ok(Some(Evaluation::Approximate(value))),
+                _ => Ok(None),
+            },
+        }
     }
 
     fn compute_view(

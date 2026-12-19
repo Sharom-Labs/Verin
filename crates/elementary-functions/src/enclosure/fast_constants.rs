@@ -59,6 +59,36 @@ fn atan_reciprocal(k: u64, quarter_bits: u64, scale: u64, run: &Run) -> Result<I
     quotient(&s.sum, &denominator, scale, run)
 }
 
+/// Evaluate atan or atanh at a short positive ratio p/q <= 1/2, without
+/// rounding the input onto the working grid. The split holds exact term
+/// products; only the final division rounds. Four units cover truncation
+/// and the geometric majorant of either tail.
+pub(super) fn short_odd_ratio(
+    p: u64,
+    q: u64,
+    scale: u64,
+    alternating: bool,
+    run: &Run,
+) -> Result<Integer> {
+    debug_assert!(0 < p && 2 * p <= q && q <= 255);
+    // Bound p/q <= 2^(-decay/8), using an exact eighth power.
+    let decay = (u128::from(q).pow(8) / u128::from(p).pow(8)).ilog2() as u64;
+    let terms = (8 * (scale + 1)).div_ceil(2 * decay);
+    let signed_square = (p * p) as i64 * if alternating { -1 } else { 1 };
+    let s = split(
+        0,
+        terms,
+        &|j| (signed_square * (2 * j + 1) as i64, (2 * j + 3) * q * q),
+        run,
+    )?;
+    quotient(
+        &s.sum.multiply(&Integer::from_u64(p), run)?,
+        &s.q.multiply(&Integer::from_u64(q), run)?,
+        scale,
+        run,
+    )
+}
+
 /// Machin's identity. At the finer scale the error is at most 40 units;
 /// dropping eight bits adds one more unit at the requested scale.
 pub(super) fn pi(scale: u64, run: &Run) -> Result<Integer> {

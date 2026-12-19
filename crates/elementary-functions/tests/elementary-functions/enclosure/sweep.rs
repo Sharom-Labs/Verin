@@ -533,12 +533,16 @@ fn high_precision_exp_encloses_a_complex_point() {
 
 #[test]
 #[ignore = "slow: independent high-precision logarithm from a linear atanh sum"]
-fn agm_logarithm_contains_independent_bounds() {
+fn wide_logarithm_contains_independent_bounds() {
     with_ctx(|ctx| {
         let bits = 8_448;
         let id = ctx.registry().function("log").unwrap();
-        for (real, imaginary) in [(5, 0), (5, 3)] {
-            let point = Region::exact(ctx, &rational(ctx, real, 4), &rational(ctx, imaginary, 8));
+        for (real, denominator, imaginary) in [(5, 4, 0), (5, 4, 3), (7, 8, 0), (1013, 1024, 0)] {
+            let point = Region::exact(
+                ctx,
+                &rational(ctx, real, denominator),
+                &rational(ctx, imaginary, 8),
+            );
             let actual = enclose(ctx, id, std::slice::from_ref(&point), bits)?;
             let reference = expected(Function::Log, &point, bits + 128).unwrap();
             assert!(actual.narrower_than(bits as i64 - 8));
@@ -651,22 +655,24 @@ fn short_angle_contains_an_independent_point_angle_below_the_cut() {
 #[ignore = "slow: independent high-precision inverse tangent and pi series"]
 fn high_precision_angle_contains_independent_bounds() {
     with_ctx(|ctx| {
-        let bits = 2_176;
         let unary = ctx.registry().function("arctan").unwrap();
         let coordinate = ctx.registry().function("arctan_xy").unwrap();
-        let x = Region::exact(ctx, &rational(ctx, -5, 4), &rational(ctx, 0, 1));
-        let y = Region::exact(ctx, &rational(ctx, 3, 8), &rational(ctx, 0, 1));
-        for (n, d) in [(-5, 4), (7, 16), (-7, 16)] {
-            let point = Region::exact(ctx, &rational(ctx, n, d), &rational(ctx, 0, 1));
-            let actual = enclose(ctx, unary, std::slice::from_ref(&point), bits)?;
-            let reference = reference::inverse_tangent(&point.real, bits + 96, ctx.run())?;
-            assert!(actual.narrower_than(bits as i64 - 8));
-            assert!(contains(&actual, &Region::real(reference)));
+        let point = |n, d| Region::exact(ctx, &rational(ctx, n, d), &Rational::ZERO);
+        for bits in [2_176, 8_256] {
+            for (n, d) in [(-5, 4), (7, 16), (-7, 16), (1, 1)] {
+                let point = point(n, d);
+                let actual = enclose(ctx, unary, std::slice::from_ref(&point), bits)?;
+                let reference = reference::inverse_tangent(&point.real, bits + 96, ctx.run())?;
+                assert!(actual.narrower_than(bits as i64 - 8));
+                assert!(contains(&actual, &Region::real(reference)));
+            }
+            for (x, y) in [(point(-5, 4), point(3, 8)), (point(3, 8), point(-5, 4))] {
+                let reference = argument(&x.real, &y.real, bits + 96).unwrap();
+                let actual = enclose(ctx, coordinate, &[x, y], bits)?;
+                assert!(actual.narrower_than(bits as i64 - 8));
+                assert!(contains(&actual, &Region::real(reference)));
+            }
         }
-        let point_reference = argument(&x.real, &y.real, bits + 96).unwrap();
-        let point_actual = enclose(ctx, coordinate, &[x, y], bits)?;
-        assert!(point_actual.narrower_than(bits as i64 - 8));
-        assert!(contains(&point_actual, &Region::real(point_reference)));
         Ok(())
     });
 }
@@ -861,6 +867,33 @@ fn high_precision_complex_power_encloses_the_principal_value() {
         let reference = expected(Function::Exp, &exponent, work).unwrap();
         assert!(contains(&actual, &reference));
         assert!(actual.narrower_than(bits as i64 - 8));
+        Ok(())
+    });
+}
+
+#[test]
+#[ignore = "slow: exact endpoint powers of high-precision bounds"]
+fn positive_binary_fractional_powers_bracket_the_exact_rational_power() {
+    use verin_checking::checkers::{ClosedEvaluation, RealComponent, evaluate_closed};
+
+    with_ctx(|ctx| {
+        let bits = 8_448;
+        let base = parse(ctx, "5/4");
+        for (p, q) in [(3, 8), (-3, 8), (1, 4), (5, 16)] {
+            let power = ctx.power(base, ctx.rational(rational(ctx, p, q))?)?;
+            let ClosedEvaluation::Real(RealComponent::Enclosed(ball)) =
+                evaluate_closed(ctx, power, bits)?
+            else {
+                panic!("expected a real enclosure for the positive power");
+            };
+            assert!(Region::real(ball.clone()).narrower_than(bits as i64 - 8));
+            let lo = ball.midpoint().subtract(ball.radius())?;
+            let hi = ball.midpoint().add(ball.radius())?;
+            let exact = rational(ctx, 5, 4).power(p, ctx.run())?;
+            assert!(lo > Dyadic::ZERO);
+            assert!(lo.to_rational().power(q, ctx.run())? < exact);
+            assert!(hi.to_rational().power(q, ctx.run())? > exact);
+        }
         Ok(())
     });
 }
