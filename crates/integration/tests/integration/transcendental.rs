@@ -341,13 +341,15 @@ fn path_guards() {
 fn rationalized_real_radicals_have_checked_primitives() {
     use crate::engine::*;
     with_plain_ctx(|ctx| {
-        declare(ctx, &[("x", "Reals")]);
+        declare(ctx, &[("x", "Reals"), ("a", "Reals")]);
         let x = parse(ctx, "x");
         for source in [
+            "(5*x^3+4)/sqrt(2+3*x)",
             "sqrt(x+sqrt(x))",
             "(2*x+3+sqrt(4*x+5))^(3/2)",
             "1/(x+sqrt(x+1))",
             "sqrt((x+1)/(x+2))/x",
+            "sqrt((a-x)/(a+x))/x",
         ] {
             let input = parse(ctx, source);
             let primitive = integrate_with(ctx, input, "x", "auto")?;

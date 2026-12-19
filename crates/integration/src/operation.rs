@@ -227,6 +227,11 @@ pub(crate) struct Integrator<'c, 'w> {
 /// unevaluated.
 pub(crate) const DEEPEST_CASE: u32 = 3;
 
+struct RemainderSearch {
+    algebraic: bool,
+    rubi_coordinates: bool,
+}
+
 impl Integrator<'_, '_> {
     /// The antiderivative, or the unevaluated integral, or a sum of both.
     pub(crate) fn integrate(&self, e: Expr, depth: u32) -> Result<Expr, Error> {
@@ -438,6 +443,25 @@ impl Integrator<'_, '_> {
             }
         }
         if !unknown.is_empty() {
+            // A lone radical remainder can go straight to checked
+            // coordinate or recurrence solvers, unless Rubi has a direct
+            // route. For sums Rubi still gets the combined remainder first.
+            let mut algebraic_tried = false;
+            if self.method == Method::Automatic
+                && let [term] = unknown.as_slice()
+            {
+                match crate::algebraic::integrate_early(self, *term) {
+                    Ok(crate::algebraic::Early::Found(found)) => {
+                        known.push(found);
+                        return builder.add(&known).map(Some);
+                    }
+                    Ok(crate::algebraic::Early::NoAnswer) => algebraic_tried = true,
+                    Ok(crate::algebraic::Early::Defer) => {}
+                    Err(error) => {
+                        return Err(self.partial(depth, e, error, &known, [&unknown, &[], &[]]));
+                    }
+                }
+            }
             let attempt = (|| {
                 let rest = builder.add(&unknown)?;
                 Ok((
@@ -452,13 +476,21 @@ impl Integrator<'_, '_> {
             match attempt {
                 Ok((_, (Some(found), _))) => known.push(found),
                 Ok((rest, (None, starved))) => {
-                    // Rubi with changes of coordinates for its residuals
-                    // comes last: after the full-budget search below when
-                    // that one runs, else after the remainder's own
-                    // changes of coordinates.
+                    // Rubi with coordinate changes in its residuals comes
+                    // last, after either the full-budget search below or
+                    // the remainder's own changes of coordinates.
                     let retry = depth == 0 && starved;
-                    let finished =
-                        self.finish_remainder(depth, e, rest, &unknown, known, !retry)?;
+                    let finished = self.finish_remainder(
+                        depth,
+                        e,
+                        rest,
+                        &unknown,
+                        known,
+                        RemainderSearch {
+                            algebraic: !algebraic_tried,
+                            rubi_coordinates: !retry,
+                        },
+                    )?;
                     // Nothing solved the input at all, and the quick search
                     // ran out of budget: this is Rubi on the input, so give
                     // it the budget of `method="rubi"` and `auto` completes
@@ -488,7 +520,11 @@ impl Integrator<'_, '_> {
     /// Radicals rationalized, affine parts, pullbacks: the changes of
     /// coordinates tried last, possibly partial.
     pub(crate) fn change_coordinates(&self, term: Expr) -> Result<Option<Expr>, Error> {
-        if let Some(answer) = crate::algebraic::integrate(self, term)? {
+        self.change_coordinates_with(term, true)
+    }
+
+    fn change_coordinates_with(&self, term: Expr, algebraic: bool) -> Result<Option<Expr>, Error> {
+        if algebraic && let Some(answer) = crate::algebraic::integrate(self, term)? {
             return Ok(Some(answer));
         }
         if let Some(answer) = crate::affine_parts::integrate(self, term)? {
@@ -508,17 +544,17 @@ impl Integrator<'_, '_> {
         rest: Expr,
         unknown: &[Expr],
         mut known: Vec<Expr>,
-        rubi_coordinates: bool,
+        search: RemainderSearch,
     ) -> Result<Option<Expr>, Error> {
         let builder = self.builder(Vec::new())?;
         if self.method == Method::Automatic {
             let mut remaining = Vec::new();
             for (index, &term) in unknown.iter().enumerate() {
                 let attempt = (|| {
-                    if let Some(answer) = self.change_coordinates(term)? {
+                    if let Some(answer) = self.change_coordinates_with(term, search.algebraic)? {
                         return Ok(Some(answer));
                     }
-                    if !rubi_coordinates {
+                    if !search.rubi_coordinates {
                         return Ok(None);
                     }
                     // Rubi again, now with these changes of coordinates
