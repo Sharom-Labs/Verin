@@ -2,6 +2,8 @@
 //! possible, and as guaranteed complex boxes where not (calls of functions
 //! with an enclosure, irrational powers). Conditions are in `truth`.
 
+use std::cell::RefCell;
+
 use verin_arithmetic::{Ball, Dyadic, Integer, Rational};
 use verin_kernel::{
     BuiltinFunction, Ctx, Error, Expr, FunctionId, IdMap, NodeView, PropertyKey, SymbolId, Truth,
@@ -53,6 +55,9 @@ pub(crate) struct Evaluator<'c, 'w> {
     /// The check's seed, from which undefined functions are sampled.
     pub(crate) seed: u128,
     sample_functions: bool,
+    closed_root: bool,
+    pub(super) guard_needs_bits: bool,
+    pub(super) closed_guards: Option<&'c RefCell<IdMap<Expr, bool>>>,
 }
 
 /// The precision comparisons of exact values pass along (unused by them).
@@ -78,6 +83,9 @@ impl<'c, 'w> Evaluator<'c, 'w> {
             memory: IdMap::default(),
             seed,
             sample_functions: true,
+            closed_root: false,
+            guard_needs_bits: false,
+            closed_guards: None,
         }
     }
 
@@ -150,6 +158,13 @@ impl<'c, 'w> Evaluator<'c, 'w> {
         };
         self.memory.insert(e, result.clone());
         Ok(result)
+    }
+
+    /// Evaluate once without keeping the top-level result in the DAG cache.
+    pub(super) fn closed_root(&mut self, e: Expr) -> Result<Evaluation, Error> {
+        self.ctx.check()?;
+        self.closed_root = true;
+        self.compute(e)
     }
 
     /// The value of `function(arguments)` without building the call. An
@@ -392,11 +407,20 @@ impl<'c, 'w> Evaluator<'c, 'w> {
                     }
                 }
             },
-            NodeView::Guarded { value, conditions } => match self.all(conditions)? {
-                Truth::True => self.value(value)?,
-                Truth::False => Evaluation::Undefined,
-                Truth::Unknown | Truth::UnknownWith(_) => Evaluation::Unknown,
-            },
+            NodeView::Guarded { value, conditions } => {
+                let outer = std::mem::take(&mut self.guard_needs_bits);
+                let truth = self.all(conditions)?;
+                let retry = self.guard_needs_bits;
+                self.guard_needs_bits |= outer;
+                match truth {
+                    Truth::True => self.value(value)?,
+                    Truth::False => Evaluation::Undefined,
+                    Truth::Unknown | Truth::UnknownWith(_) if self.closed_root && retry => {
+                        Evaluation::Undecided
+                    }
+                    Truth::Unknown | Truth::UnknownWith(_) => Evaluation::Unknown,
+                }
+            }
             NodeView::Apply { head, arguments } => self.application(head, arguments)?,
             _ => Evaluation::Unknown,
         })

@@ -32,6 +32,23 @@ impl Evaluator<'_, '_> {
     /// Decides a condition at this point. A comparison with an undefined
     /// side is false: it is not a statement about any value.
     pub(crate) fn truth(&mut self, condition: Expr) -> Result<Truth, Error> {
+        let Some(known) = self.closed_guards else {
+            return self.truth_uncached(condition);
+        };
+        if let Some(value) = known.borrow().get(&condition).copied() {
+            return Ok(decided(value));
+        }
+        let result = self.truth_uncached(condition)?;
+        match result {
+            Truth::True | Truth::False => {
+                known.borrow_mut().insert(condition, result == Truth::True);
+            }
+            Truth::Unknown | Truth::UnknownWith(_) => {}
+        }
+        Ok(result)
+    }
+
+    fn truth_uncached(&mut self, condition: Expr) -> Result<Truth, Error> {
         if self.closed_exact {
             return Ok(match super::closed::guard(self.ctx, condition)? {
                 crate::core::closed::Exact::Boolean(b) => decided(b),
@@ -103,6 +120,8 @@ impl Evaluator<'_, '_> {
             return Ok(Truth::False);
         }
         if !left.is_value() || !right.is_value() {
+            self.guard_needs_bits |=
+                left == Evaluation::Undecided || right == Evaluation::Undecided;
             return Ok(Truth::Unknown);
         }
         let (precision, run) = (self.precision(), self.ctx.run());
@@ -110,12 +129,17 @@ impl Evaluator<'_, '_> {
             let equal = match agreement(&left, &right, precision, run)? {
                 Agreement::Equal => true,
                 Agreement::Different => false,
-                Agreement::Consistent | Agreement::Undecided => return Ok(Truth::Unknown),
+                Agreement::Consistent | Agreement::Undecided => {
+                    self.guard_needs_bits = true;
+                    return Ok(Truth::Unknown);
+                }
             };
             return Ok(decided(equal == is(BuiltinFunction::Equal)));
         }
         // Order compares real values only.
         let Some(ordering) = order(&left, &right, precision, run)? else {
+            let approximate_real = |value: &Evaluation| matches!(value, Evaluation::Approximate(box_) if box_.is_real());
+            self.guard_needs_bits |= approximate_real(&left) || approximate_real(&right);
             return Ok(Truth::Unknown);
         };
         Ok(if is(BuiltinFunction::Less) {

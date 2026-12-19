@@ -1,5 +1,5 @@
 use verin_arithmetic::{Ball, Dyadic, Rational, Rounding};
-use verin_checking::checkers::{ClosedEvaluation, RealComponent, evaluate_closed};
+use verin_checking::checkers::{ClosedEvaluation, ClosedRefinement, RealComponent};
 use verin_kernel::{Ctx, Error, Expr, NodeKind};
 
 use crate::{precision, value};
@@ -124,6 +124,7 @@ fn refine_prepared<T>(
     }
     let sum = verin_calculus::numeric_sum(ctx, source)?;
     let integral = verin_integration::numeric_path(ctx, source)?;
+    let closed = ClosedRefinement::new(ctx, source);
     let mut work = (target + 8).min(precision::MAXIMUM);
     loop {
         ctx.check()?;
@@ -149,7 +150,7 @@ fn refine_prepared<T>(
                         ball
                     }))
                 } else {
-                    evaluate_closed(ctx, source, work)?
+                    closed.evaluate(work)?
                 }
             }
         };

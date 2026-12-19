@@ -192,3 +192,46 @@ fn reconstructing_an_approximation_rejects_another_values_interval() {
         Ok(())
     });
 }
+
+#[test]
+fn numeric_refines_guarded_values_without_accepting_an_unproved_guard() {
+    with_ctx(|ctx| {
+        // The decimal is below pi, but too close to decide at the
+        // starting precision. The other guard is immediately true.
+        let pi = ctx.parse("pi", ParseOptions::default())?;
+        let near = ctx.exact(
+            "3.14159265358979323846264338327950288419716939937510",
+            ExactOptions::default(),
+        )?;
+        let make = |cmp| -> Result<Expr, Error> {
+            let three = ctx.integer(Integer::from_i64(3))?;
+            let known = ctx.construct_builtin(BuiltinFunction::Less, &[three, pi])?;
+            let near = ctx.construct_builtin(cmp, &[near, pi])?;
+            ctx.guarded(pi, &[known, near])
+        };
+        let options = NumericOptions::default();
+        let actual = ctx.numeric(make(BuiltinFunction::Less)?, options.clone())?;
+        let enclosure = ctx.enclosure(actual, EnclosureOptions::default())?;
+        let NodeView::Call {
+            arguments: [lo, hi, ..],
+            ..
+        } = ctx.view(enclosure)?
+        else {
+            panic!("expected a real interval");
+        };
+        let exact = |e| match ctx.view(e).unwrap() {
+            NodeView::Rational(value) => value.clone(),
+            _ => panic!("expected rational endpoints"),
+        };
+        assert!(exact(near) < exact(*lo) && exact(*lo) <= exact(*hi));
+        let rejected = ctx.numeric(make(BuiltinFunction::Greater)?, options);
+        assert!(matches!(
+            rejected,
+            Err(Error {
+                kind: ErrorKind::Undefined { .. },
+                ..
+            })
+        ));
+        Ok(())
+    });
+}
