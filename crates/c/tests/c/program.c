@@ -439,6 +439,16 @@ int main(void) {
     CHECK(verin_derivative(ctx, primitive, x, NULL, &back) == VERIN_OK);
     CHECK(back == monomial);
 
+    /* The same generated entry point finds a complete real radical primitive. */
+    verin_expression coordinate = VERIN_NO_EXPRESSION;
+    CHECK(verin_symbol(ctx, "radical_x", 9, &real, &coordinate) == VERIN_OK);
+    verin_integrate_options_init(&integration);
+    CHECK(verin_integrate(ctx, parse(ctx, "sqrt(radical_x + sqrt(radical_x))"),
+                          coordinate, &integration, &primitive) == VERIN_OK);
+    bool complete = false;
+    CHECK(verin_is_complete(ctx, primitive, NULL, &complete) == VERIN_OK);
+    CHECK(complete);
+
     /* A definite integral uses the same shared options, and can be
        enclosed before its symbolic result is forced. */
     verin_value* over = verin_value_new_expression(parse(ctx, "(0, 2)"));

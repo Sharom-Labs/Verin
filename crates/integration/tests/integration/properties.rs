@@ -114,3 +114,39 @@ fn elementary_tower_derivatives_are_recovered() {
         }
     }
 }
+
+#[test]
+#[ignore = "slow: generated Möbius radical pullbacks"]
+fn rational_mobius_radical_primitives_are_recovered() {
+    use crate::engine::*;
+    let mut g = Generator(0x00c0_ffe5);
+    for _ in 0..8 {
+        let shift = 4 + g.small();
+        let gap = 4 + g.small();
+        let power = 4 + g.small();
+        with_plain_ctx(|ctx| {
+            declare(ctx, &[("x", "PositiveReals")]);
+            let x = parse(ctx, "x");
+            let model = parse(
+                ctx,
+                &format!("(1 + sqrt((x+{shift})/(x+{})))^(-{power})", shift + gap),
+            );
+            let input = ctx.force(ctx.derivative(model, x, DerivativeOptions::default())?)?;
+            let primitive = integrate_with(ctx, input, "x", "auto")?;
+            assert!(
+                ctx.is_complete(primitive, IsCompleteOptions::default())?,
+                "{}",
+                text(ctx, input)
+            );
+            let check = ctx.registry().checkers(ctx.operation("integrate").unwrap())[0];
+            assert!(
+                check(
+                    ctx,
+                    &[Value::Expr(input), Value::Expr(x)],
+                    &Value::Expr(primitive)
+                )? <= EvidenceLevel::NumericallyChecked
+            );
+            Ok(())
+        });
+    }
+}

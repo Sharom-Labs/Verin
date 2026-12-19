@@ -231,3 +231,11 @@ def test_a_continuous_unevaluated_integral_differentiates_at_its_variable_endpoi
     assert pending.is_deferred
     assert pending.evaluate().derivative(upper) == integrand.substitute({r: upper})
     assert integrand.integrate(r, over=(upper, 0)).derivative(upper) == -integrand.substitute({r: upper})
+
+
+def test_nested_radical_integrates_without_assuming_x_is_positive_in_advance():
+    integrand = Expression.parse("sqrt(r + sqrt(r))")
+    primitive = integrand.integrate(r)
+    assert primitive.is_complete()
+    # The nested radical is outside the power rule alone.
+    assert not integrand.integrate(r, method="power_rule").is_complete()

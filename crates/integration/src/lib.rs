@@ -9,6 +9,7 @@
 //! complete case splits; integrands outside these methods are returned
 //! as the unevaluated `integral(f, x)`.
 
+mod algebraic;
 mod build;
 mod cases;
 mod certificates;

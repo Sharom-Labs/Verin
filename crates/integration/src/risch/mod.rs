@@ -29,7 +29,7 @@ fn args(ctx: &Ctx<'_>, e: Expr, head: B) -> Result<Vec<Expr>, Error> {
         _ => vec![e],
     })
 }
-fn derivative(b: &Builder<'_, '_>, f: Expr) -> Result<Option<Expr>, Error> {
+pub(crate) fn derivative(b: &Builder<'_, '_>, f: Expr) -> Result<Option<Expr>, Error> {
     if b.ctx.operation("derivative").is_none() {
         return Ok(None);
     }

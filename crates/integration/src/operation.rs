@@ -437,8 +437,36 @@ impl Integrator<'_, '_> {
             })();
             match attempt {
                 Ok((_, Some(found))) => known.push(found),
-                Ok((_, None)) if known.is_empty() => return Ok(None),
-                Ok((rest, None)) => known.push(self.unevaluated(rest)?),
+                Ok((rest, None)) => {
+                    if self.method == Method::Automatic {
+                        let mut remaining = Vec::new();
+                        for (index, &term) in unknown.iter().enumerate() {
+                            match crate::algebraic::integrate(self, term) {
+                                Ok(Some(found)) => known.push(found),
+                                Ok(None) => remaining.push(term),
+                                Err(error) => {
+                                    return Err(self.partial(
+                                        depth,
+                                        e,
+                                        error,
+                                        &known,
+                                        [&remaining, &unknown[index..], &[]],
+                                    ));
+                                }
+                            }
+                        }
+                        if known.is_empty() {
+                            return Ok(None);
+                        }
+                        if !remaining.is_empty() {
+                            known.push(self.unevaluated(builder.add(&remaining)?)?);
+                        }
+                    } else if known.is_empty() {
+                        return Ok(None);
+                    } else {
+                        known.push(self.unevaluated(rest)?);
+                    }
+                }
                 Err(error) => {
                     return Err(self.partial(depth, e, error, &known, [&unknown, &[], &[]]));
                 }
@@ -630,6 +658,28 @@ impl Integrator<'_, '_> {
             )?;
             Ok((ctx.guarded(builder.add(&[known, part])?, guards)?, part))
         })
+    }
+
+    /// A new candidate is admitted only after the independent derivative
+    /// checker confirms it, without turning sampled evidence into a proof.
+    pub(crate) fn checked_candidate(&self, input: Expr, result: Expr) -> Result<bool, Error> {
+        use verin_kernel::{ErrorKind, EvidenceLevel};
+        let ctx = self.ctx;
+        let Some(operation) = ctx.operation("integrate") else {
+            return Ok(false);
+        };
+        let Some(check) = ctx.registry().checkers(operation).first() else {
+            return Ok(false);
+        };
+        match check(
+            ctx,
+            &[Value::Expr(input), Value::Expr(self.variable)],
+            &Value::Expr(result),
+        ) {
+            Ok(level) => Ok(level <= EvidenceLevel::NumericallyChecked),
+            Err(error) if matches!(error.kind, ErrorKind::ClaimRefuted { .. }) => Ok(false),
+            Err(error) => Err(error),
+        }
     }
 
     /// `value` with every guard its derivative needs (branch cuts, roots'
