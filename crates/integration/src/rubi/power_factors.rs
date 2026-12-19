@@ -22,6 +22,10 @@ use verin_osr::Domain;
 use super::{Agenda, Rubi};
 use crate::reading::integer_exponent;
 
+/// `[(Qᵢ, kᵢ)]`: the factors of a base that mention the variable, with
+/// their exponents.
+pub(super) type Pieces = Vec<(Expr, Expr)>;
+
 /// Nested splits of one factor, e.g. `((c u^2)^(1/3))^(1/2)`.
 const DEEPEST: u32 = 4;
 
@@ -176,7 +180,7 @@ impl Rubi<'_, '_, '_> {
 
     /// `[(Qᵢ, kᵢ)]` for a product `c · Π Qᵢ^kᵢ` or a power `Q^k` (each `kᵢ`
     /// free of the variable), without the factors free of it.
-    fn product_pieces(&self, base: Expr) -> Result<Option<Vec<(Expr, Expr)>>, Error> {
+    fn product_pieces(&self, base: Expr) -> Result<Option<Pieces>, Error> {
         let ctx = self.ctx();
         let one = ctx.integer(Integer::ONE)?;
         let piece = |a: Expr| -> Result<(Expr, Expr), Error> {
@@ -214,7 +218,7 @@ impl Rubi<'_, '_, '_> {
     /// The pieces of a sum's factorization over the rationals when some
     /// factor that mentions the variable is repeated, as in Rubi's rules
     /// for `(a + b x + c x²)^p` with `b² − 4ac = 0`.
-    fn repeated_factors(&self, base: Expr) -> Result<Option<Vec<(Expr, Expr)>>, Error> {
+    fn repeated_factors(&self, base: Expr) -> Result<Option<Pieces>, Error> {
         let ctx = self.ctx();
         if !matches!(ctx.view(base)?, NodeView::Call { function, .. } if function == BuiltinFunction::Add.id())
         {
@@ -228,7 +232,7 @@ impl Rubi<'_, '_, '_> {
         Ok(found)
     }
 
-    fn factor_repeated(&self, base: Expr) -> Result<Option<Vec<(Expr, Expr)>>, Error> {
+    fn factor_repeated(&self, base: Expr) -> Result<Option<Pieces>, Error> {
         let ctx = self.ctx();
         if ctx.operation("factor").is_none() {
             return Ok(None);

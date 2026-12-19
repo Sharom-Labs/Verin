@@ -302,7 +302,7 @@ pub(crate) struct Rubi<'i, 'c, 'w> {
     algorithm_memo: RefCell<HashMap<Expr, Option<Expr>>>,
     /// Sums under non-integer powers and their repeated factors
     /// (`power_factors`).
-    factored: RefCell<HashMap<Expr, Option<Vec<(Expr, Expr)>>>>,
+    factored: RefCell<HashMap<Expr, Option<power_factors::Pieces>>>,
     /// How many searches a budget or the loop check cut short.
     cutoffs: Cell<u32>,
     /// Whether the step or work budget (or a root rule's slice of it) cut
