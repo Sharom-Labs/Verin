@@ -70,13 +70,15 @@ module and a line.
 | `rational` | built; whole-tree pass and local distribution moves | rational normalization of a whole arithmetic tree: `cancel` where it divides (holes kept as guards), `factor` for a sum without division | none (ring identities) |
 | `components` | built; initial rule set for review | `√(z·conjugate(z)) → abs(z)` for finite scalar `z`, including zero; neither side drops the argument’s definedness | `simplifyConjugateNorm` |
 | `piecewise` | built; initial rule set for review | Zip binary sums and products with identical ordered piecewise tests, using strict scalar arithmetic on corresponding branches. Leave unmatched tests and unproved instances in place; never form a cross-product of branches. | `piecewiseZipStrict` |
+| `radicals.denest` | built; initial rule set for review | Real quadratic surd denesting with exact integral coefficients: `√(a + b√c)` for `a,c > 0` and a nonnegative square discriminant `a² − b²c`. The result is the nonnegative root, including the sign when `b < 0`. | `simplifyRadicalPositiveSquare` |
+| `radicals.rationalize` | built; initial rule set for review | `1/(a + b√c) → (a − b√c)/(a² − b²c)` for closed integer coefficients, `c > 0`, and a nonzero norm; verify the inverse by multiplication. | `simplifyRadicalInverse` |
 | `terms` | **proposed** | collect terms sharing a factor: `a·x + b·x + c → c + x·(a + b)` | none (ring identity) |
 
 Simplify theorems are in `lean/Verin/Rules/Simplification.lean` and
 `lean/Verin/Rules/Piecewise.lean`, proved against
 Mathlib (the file compiles; it was checked with Lean v4.36.0 and the
 project's Mathlib). The bounded Fu implementation is not a transcription of
-all published Fu chains. Other unbuilt work includes `radicals.*`, `gamma.*`,
+all published Fu chains. Other unbuilt work includes `gamma.*`,
 `bessel` and `kronecker`.
 
 Examples (`crates/simplification/tests/simplification/methods.rs`):
@@ -200,6 +202,12 @@ All 27 results still agree in every strategy. Median ratios were 0.998×,
 and 1.017× (within measurement variation). One shared output-head check
 routes both exact component and piecewise checks; unrelated candidates
 never enter the piecewise checker. Portfolio ordering is unchanged.
+
+The radicals batch adds a power-base filter shared by the passes and the
+searches: ordinary powers need not call rules for a tower, product, or
+quadratic sum. The same 27 cases again agree; median ratios were 0.990×,
+0.999×, and 0.996×, with worst observed per-case medians of 1.025×,
+1.026×, and 1.015×, within variation across alternating runs.
 
 ## Custom methods
 

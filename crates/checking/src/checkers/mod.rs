@@ -27,6 +27,7 @@ pub mod matrices;
 mod piecewise;
 mod points;
 pub(crate) mod polynomial;
+mod radicals;
 pub mod roots;
 mod sampling;
 pub mod solutions;
@@ -203,6 +204,12 @@ fn check_simplify(ctx: &Ctx<'_>, inputs: &[Value], output: &Value) -> Result<Evi
                 arguments,
             } if function == BuiltinFunction::Piecewise.id() => {
                 piecewise::zipped_identity(ctx, *expression, arguments)?
+            }
+            NodeView::Call {
+                function,
+                arguments,
+            } if function == BuiltinFunction::Add.id() => {
+                radicals::identity(ctx, *expression, arguments)?
             }
             _ => false,
         }

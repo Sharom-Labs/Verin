@@ -28,8 +28,14 @@ impl Move {
                     moves.push(Self::Guarded(method));
                 }
             }
-            "trig.matching" | "powers.combine" | "powers.denest" | "logs" | "components"
-            | "piecewise" => {
+            "trig.matching"
+            | "powers.combine"
+            | "powers.denest"
+            | "logs"
+            | "components"
+            | "piecewise"
+            | "radicals.denest"
+            | "radicals.rationalize" => {
                 moves.push(Self::Guarded(method));
                 if method.name == "logs" {
                     moves.extend([Self::LogOfExp, Self::LogOfPower]);
@@ -52,15 +58,18 @@ impl Move {
         }
     }
 
-    pub(crate) fn applies(self, function: FunctionId) -> bool {
+    pub(crate) fn applies(self, function: FunctionId, base: Option<FunctionId>) -> bool {
         let is = |b: B| function == b.id();
         match self {
-            Self::Guarded(method) => method.has_head(function),
+            Self::Guarded(method) => {
+                method.has_head(function)
+                    && method.base_head.is_none_or(|head| base == Some(head.id()))
+            }
             Self::Angle => is(B::Sin) || is(B::Cos),
             Self::ProductToSum => is(B::Multiply),
             Self::SumToProduct => is(B::Add),
             Self::LogOfExp | Self::LogOfPower => is(B::Log),
-            Self::Distribute => is(B::Multiply) || is(B::Power),
+            Self::Distribute => is(B::Multiply) || (is(B::Power) && base == Some(B::Add.id())),
         }
     }
 

@@ -84,4 +84,15 @@ theorem simplifyConjugateNorm (z : ℂ) :
   rw [Complex.mul_conj, ← Complex.sq_norm, Complex.ofReal_pow, simplifySquareRootSquare]
   simp [absValue, abs_of_nonneg (norm_nonneg z)]
 
+/- radicals.denest -/
+
+theorem simplifyRadicalPositiveSquare (z : ℝ) (hz : 0 ≤ z) :
+    ((z : ℂ) ^ 2) ^ (1 / 2 : ℂ) = z := by
+  rw [simplifySquareRootSquare, abs_of_nonneg hz]
+
+theorem simplifyRadicalInverse (x y : ℂ) (h : x * y = 1) : x⁻¹ = y := by
+  have hx : x ≠ 0 := by intro hx; simp [hx] at h
+  calc x⁻¹ = x⁻¹ * (x * y) := by rw [h, mul_one]
+       _ = y := by rw [← mul_assoc, inv_mul_cancel₀ hx, one_mul]
+
 end Verin.Rules

@@ -362,6 +362,12 @@ fn simplify_piecewise_can_be_selected_from_c() {
     );
 }
 
+#[test]
+fn simplify_radicals_can_be_selected_from_c() {
+    simplify_with_method(c"radicals.denest", "sqrt(3-2*sqrt(2))", "sqrt(2)-1");
+    simplify_with_method(c"radicals.rationalize", "1/(1+sqrt(2))", "sqrt(2)-1");
+}
+
 fn simplify_with_method(method: &std::ffi::CStr, source: &str, expected: &str) {
     let session = Session::new();
     let input = session.parse(source);

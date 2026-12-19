@@ -231,14 +231,19 @@ impl Engine<'_, '_, '_> {
                     break 'round;
                 }
                 let expr = graph.nodes[id].expr;
-                let NodeView::Call { function, .. } = ctx.view(expr)? else {
+                let NodeView::Call {
+                    function,
+                    arguments,
+                } = ctx.view(expr)?
+                else {
                     continue;
                 };
                 if graph.nodes[id].children.is_empty() || self.may_be_infinite(expr)? {
                     continue;
                 }
+                let base = crate::methods::base_head(ctx, function, arguments)?;
                 for &rule in moves {
-                    if !rule.applies(function) {
+                    if !rule.applies(function, base) {
                         continue;
                     }
                     if !limits.visit(self)? {
@@ -442,13 +447,13 @@ impl Engine<'_, '_, '_> {
                 if !limits.visit(self)? {
                     break;
                 }
-                let function = match ctx.view(part)? {
+                let (function, arguments) = match ctx.view(part)? {
                     NodeView::Call {
                         function,
                         arguments,
                     } if enters(ctx, function) && seen.insert(part) => {
                         pending.extend(arguments.iter().rev().copied());
-                        function
+                        (function, arguments)
                     }
                     NodeView::Apply { arguments, .. } if seen.insert(part) => {
                         pending.extend(arguments.iter().rev().copied());
@@ -459,8 +464,9 @@ impl Engine<'_, '_, '_> {
                 if self.may_be_infinite(part)? {
                     continue;
                 }
+                let base = crate::methods::base_head(ctx, function, arguments)?;
                 for (index, rule) in rules.clone() {
-                    if !rule.applies(function) {
+                    if !rule.applies(function, base) {
                         continue;
                     }
                     if !limits.visit(self)? {

@@ -333,3 +333,38 @@ def test_piecewise_search_can_zip_a_locally_tied_child(strategy):
     options = dict(method="piecewise", cost=lambda form: int(form != target))
     assert expression.simplify(**options) == expression
     assert expression.simplify(strategy=strategy, **options) == target
+
+
+def test_radicals_exact_invariants_for_generated_closed_surds():
+    from random import Random
+
+    parse = Expression.parse
+    rng = Random(12)
+    for n in [1, *rng.sample(range(2, 20), 6)]:
+        for sign in [-1, 1]:
+            radicand = parse(f"{n*n+2} + ({sign*2*n})*sqrt(2)")
+            root = parse(f"sqrt({radicand})")
+            report = root.simplify.report(method="radicals.denest", minimum_evidence="proved")
+            assert report.result != root
+            # 1 < sqrt(2) < 2, so only the n=1 negative case flips.
+            expected = "sqrt(2) - 1" if n == 1 and sign < 0 else f"{n} + ({sign})*sqrt(2)"
+            assert report.result == parse(expected)
+            assert (report.result**2).expand() == radicand
+            assert sum(step.size_before - step.size_after for step in report.steps if step.accepted) > 0
+        denominator = parse(f"{n} + 2*sqrt(2)")
+        report = (1 / denominator).simplify.report(method="radicals.rationalize", minimum_evidence="proved")
+        assert (report.result * denominator).expand() == Integer(1)
+        assert sum(step.size_before - step.size_after for step in report.steps if step.accepted) > 0
+
+
+@pytest.mark.parametrize("strategy", ["search", "portfolio"])
+@pytest.mark.parametrize(("source", "result", "method"), [
+    ("sqrt(3 - 2*sqrt(2))", "sqrt(2) - 1", "radicals.denest"),
+    ("1 / (1 + sqrt(2))", "sqrt(2) - 1", "radicals.rationalize"),
+])
+def test_radicals_search_can_rewrite_a_locally_tied_child(strategy, source, result, method):
+    expression = Expression.parse(f"2*({source})")
+    target = Expression.parse(f"2*({result})")
+    options = dict(method=method, cost=lambda form: int(form != target))
+    assert expression.simplify(**options) == expression
+    assert expression.simplify(strategy=strategy, **options) == target

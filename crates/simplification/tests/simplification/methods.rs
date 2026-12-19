@@ -166,3 +166,20 @@ fn piecewise_zips_only_the_same_ordered_partition() {
         Ok(())
     });
 }
+
+#[test]
+fn closed_quadratic_radicals_preserve_the_principal_branch_and_decline_unknown_signs() {
+    let options = SimplifyOptions {
+        method: methods(&["radicals"]),
+        ..Default::default()
+    };
+    assert_eq!(
+        simplified_with(&[], "sqrt(3-2*sqrt(2))", options.clone()),
+        "√2 - 1"
+    );
+    assert_eq!(
+        simplified_with(&[], "1/(1-sqrt(2))", options.clone()),
+        "-√2 - 1"
+    );
+    assert_eq!(simplified_with(&[], "1/(1+sqrt(x))", options), "1/(√x + 1)");
+}

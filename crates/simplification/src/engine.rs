@@ -374,7 +374,8 @@ impl Engine<'_, '_, '_> {
                 return Ok(node);
             }
             let mut best: Option<(u64, usize, crate::rewrite::Rewrite, Duration, usize)> = None;
-            for index in crate::methods::applicable(function, self.method_mask) {
+            let base = crate::methods::base_head(ctx, function, arguments)?;
+            for index in crate::methods::applicable(function, base, self.method_mask) {
                 let method = &METHODS[index];
                 if let Some(applies) = method.applies
                     && !applies(&self.tools, function, arguments)?
@@ -542,7 +543,13 @@ fn checked_proposal(
     let proposal = (method.run)(tools, input, root);
     if !matches!(
         method.name,
-        "trig" | "trig.fu" | "uncommon_trig" | "components" | "piecewise"
+        "trig"
+            | "trig.fu"
+            | "uncommon_trig"
+            | "components"
+            | "piecewise"
+            | "radicals.denest"
+            | "radicals.rationalize"
     ) {
         return proposal;
     }
@@ -553,7 +560,10 @@ fn checked_proposal(
         return Ok(None);
     };
     use verin_kernel::EvidenceLevel as E;
-    let minimum = if matches!(method.name, "trig" | "components" | "piecewise") {
+    let minimum = if matches!(
+        method.name,
+        "trig" | "components" | "piecewise" | "radicals.denest" | "radicals.rationalize"
+    ) {
         E::VerinProved
     } else {
         E::NumericallyChecked
