@@ -71,7 +71,44 @@ def prepare(reference, key, precision, Expression, Float):
     return getattr(mp, name), (mp.mpc(a, b) if region == "c" else a,), {}
 
 
-def worker(engine, key, precision, timing):
+def page_in_extension():
+    """Touch the extension's loaded segments without calling the engine."""
+    import ctypes as c
+    import os
+
+    from verin import _verin
+
+    dylib = os.path.realpath(_verin.__file__)
+    lib = c.CDLL(None)
+    image_count = lib._dyld_image_count
+    image_count.argtypes = ()
+    image_count.restype = c.c_uint32
+    name = lib._dyld_get_image_name
+    name.argtypes = (c.c_uint32,)
+    name.restype = c.c_char_p
+    header = lib._dyld_get_image_header
+    header.argtypes = (c.c_uint32,)
+    header.restype = c.c_void_p
+    segment = lib.getsegmentdata
+    segment.argtypes = (c.c_void_p, c.c_char_p, c.POINTER(c.c_size_t))
+    segment.restype = c.POINTER(c.c_uint8)
+    page_size = os.sysconf("SC_PAGE_SIZE")
+    for index in range(image_count()):
+        path = name(index)
+        if path is not None and os.path.realpath(os.fsdecode(path)) == dylib:
+            for key in (b"__TEXT", b"__DATA_CONST", b"__DATA"):
+                size = c.c_size_t()
+                data = segment(header(index), key, c.byref(size))
+                if data:
+                    for offset in range(0, size.value, page_size):
+                        _ = data[offset]
+                    if size.value:
+                        _ = data[size.value - 1]
+            return
+    raise RuntimeError(f"Cannot find the loaded extension: {dylib}")
+
+
+def worker(engine, key, precision, timing, pages):
     import json
     from statistics import median
 
@@ -84,6 +121,8 @@ def worker(engine, key, precision, timing):
     def call():
         return function(*args, **kwargs)
 
+    if pages == "ready" and engine != "mpmath":
+        page_in_extension()
     if timing == "repeated":
         for _ in range(16):
             call()
@@ -112,6 +151,7 @@ def main(argv):
     parser.add_argument("--row", action="append", choices=[*ROWS, *FLOATS])
     parser.add_argument("--precision", choices=("default", "53", "1000"), action="append")
     parser.add_argument("--repeated-float", action="store_true", help="measure the 53-bit Float rows after warm-up")
+    parser.add_argument("--page-ready", action="store_true", help="touch extension pages but not engine caches")
     args = parser.parse_args(argv)
     if sys.platform != "darwin" or args.samples < 1:
         parser.error("macOS retired-instruction counters and a positive sample count are required")
@@ -123,6 +163,8 @@ def main(argv):
     script = str(Path(__file__).resolve())
     keys = args.row or ([*FLOATS] if args.repeated_float else [*ROWS, *FLOATS])
     timing = "repeated" if args.repeated_float else "cold"
+    if args.page_ready and args.repeated_float:
+        parser.error("--page-ready is a diagnostic for first-call measurements")
     if args.repeated_float and any(key not in FLOATS for key in keys):
         parser.error("--repeated-float only measures add, mul, and div")
     cases = [
@@ -133,6 +175,7 @@ def main(argv):
     ]
     if not cases:
         parser.error("the selected rows have no measurements at the selected precision")
+    pages = "ready" if args.page_ready else "demand"
     for key, precision in cases:
         counts = {mode: [] for mode in builds}
         modes = list(builds)
@@ -144,7 +187,7 @@ def main(argv):
                     paths.append(inherited)
                 env = {**os.environ, "PYTHONPATH": os.pathsep.join(paths), "VERIN_CACHE": "off"}
                 result = subprocess.check_output(
-                    [sys.executable, script, "--worker", mode, key, precision, timing], env=env,
+                    [sys.executable, script, "--worker", mode, key, precision, timing, pages], env=env,
                 )
                 counts[mode].append(json.loads(result))
         print(json.dumps([key, precision, {m: [median(xs), xs] for m, xs in counts.items()}]),
