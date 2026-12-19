@@ -1,0 +1,237 @@
+//! Bounded RDE coefficients over Q(x)(t).
+//! The leading coefficient equations lie in Q(x) and descend in t-degree.
+//! At most one of them is resonant; its integration constant is kept until
+//! the lower coefficients determine it or give an exact obstruction.
+use super::*;
+
+pub(super) fn solve(
+    lower: &Lower<'_, '_>,
+    v: &P,
+    m: &P,
+    target: P,
+    denominator_degree: usize,
+) -> Result<Option<Result<P, usize>>, Error> {
+    let k = &lower.qx;
+    let shift = v.degree_or_zero();
+    let lead = v.leading_coefficient(k);
+    let at_infinity = k.divide(&m.coefficient(k, shift), &lead)?;
+    let mut degree = target.degree().and_then(|n| n.checked_sub(shift));
+    if lower.exp {
+        let resonance = k.negate(&k.divide(&at_infinity, &lower.h)?)?;
+        if k.is_constant(&resonance) {
+            let Some(r) = k.as_rational(&resonance) else {
+                k.check()?;
+                return Ok(None);
+            };
+            if r.is_integer() && r.signum() >= 0 {
+                let Some(j) = r.numerator().to_i64().filter(|j| *j <= 128) else {
+                    return Ok(None);
+                };
+                degree = degree.max(Some(j as usize));
+            }
+        }
+    } else if k.is_zero(&at_infinity) {
+        // For a primitive t and H=Du=O(1/t), the coefficient of 1/t in
+        // H is an exact rational derivative. If y has degree N larger
+        // than deg(f), its leading coefficient is constant. Its next
+        // equation contains N*Dt, which cannot have a rational primitive
+        // unless N=0; thus N <= max(0, deg(f)+1).
+        let limit =
+            denominator_degree.max(target.degree().map_or(0, |n| (n + 1).saturating_sub(shift)));
+        if limit > 128 {
+            return Ok(None);
+        }
+        return primitive_modes(lower, v, m, target, limit).map(Some);
+    } else if base::primitive(k, &at_infinity)?.is_none() {
+        // A primitive lower monomial has no j*eta term. The base RDE
+        // below requires a nonzero rational derivative as its coefficient.
+        return Ok(None);
+    }
+    if degree.is_some_and(|n| n > 128) {
+        return Ok(None);
+    }
+
+    let mut r = [target, P::zero()];
+    let mut b = [P::zero(), P::zero()];
+    let mut free = false;
+    let fix = |array: &mut [P; 2], c: &F| -> Result<(), Error> {
+        array[0] = p::add(k, &array[0], &p::scale(k, &array[1], c)?)?;
+        array[1] = P::zero();
+        Ok(())
+    };
+    if let Some(limit) = degree {
+        for j in (0..=limit).rev() {
+            k.check()?;
+            let q = if lower.exp {
+                k.add(&at_infinity, &k.multiply(&lower.h, &k.integer(j as i64)?)?)?
+            } else {
+                at_infinity.clone()
+            };
+            let f0 = k.divide(&r[0].coefficient(k, shift + j), &lead)?;
+            let f1 = k.divide(&r[1].coefficient(k, shift + j), &lead)?;
+            let cs = if k.is_zero(&q) {
+                // There is exactly one possible resonant degree because eta != 0.
+                debug_assert!(!free);
+                let Some(value) = base::primitive(k, &f0)? else {
+                    return Ok(Some(Err(j)));
+                };
+                free = true;
+                [value, k.one()]
+            } else if free {
+                match base::exponential_affine(k, &q, [&f0, &f1])? {
+                    Some(Ok((mut cs, constraint))) => {
+                        if let Some(c) = constraint {
+                            fix(&mut b, &c)?;
+                            fix(&mut r, &c)?;
+                            cs[0] = k.add(&cs[0], &k.multiply(&c, &cs[1])?)?;
+                            cs[1] = k.zero();
+                            free = false;
+                        }
+                        cs
+                    }
+                    Some(Err(n)) => return Ok(Some(Err(n))),
+                    None => return Ok(None),
+                }
+            } else if k.is_zero(&f0) {
+                [k.zero(), k.zero()]
+            } else {
+                match base::exponential(k, &q, &f0)? {
+                    Some(Ok(value)) => [value, k.zero()],
+                    Some(Err(n)) => return Ok(Some(Err(n))),
+                    None => return Ok(None),
+                }
+            };
+            for (i, c) in cs.into_iter().enumerate() {
+                if k.is_zero(&c) {
+                    continue;
+                }
+                let q = P::monomial(k, c, j);
+                let image = p::add(
+                    k,
+                    &p::multiply(k, m, &q)?,
+                    &p::multiply(k, v, &lower.derive_polynomial(&q)?)?,
+                )?;
+                r[i] = p::subtract(k, &r[i], &image)?;
+                b[i] = p::add(k, &b[i], &q)?;
+            }
+        }
+    }
+    if !r[1].is_zero() {
+        let c = k.negate(&k.divide(&r[0].leading_coefficient(k), &r[1].leading_coefficient(k))?)?;
+        if !k.is_constant(&c) {
+            return Ok(Some(Err(r[0].degree_or_zero())));
+        }
+        fix(&mut r, &c)?;
+        fix(&mut b, &c)?;
+    }
+    if let Some(n) = r[0].degree() {
+        return Ok(Some(Err(n)));
+    }
+    let [value, _] = b;
+    Ok(Some(Ok(value)))
+}
+
+/// Under a primitive lower monomial with zero leading coefficient each
+/// mode may introduce an integration constant. Keep the entire affine
+/// space and intersect it with the successive rational residue equations.
+fn primitive_modes(
+    lower: &Lower<'_, '_>,
+    v: &P,
+    m: &P,
+    target: P,
+    limit: usize,
+) -> Result<Result<P, usize>, Error> {
+    let k = &lower.qx;
+    let shift = v.degree_or_zero();
+    let lead = v.leading_coefficient(k);
+    let mut r = vec![target];
+    let mut b = vec![P::zero()];
+    let as_constant = |c| P::constant(k, c);
+    for j in (0..=limit).rev() {
+        k.check()?;
+        let mut values = Vec::with_capacity(r.len());
+        let mut residues = Vec::with_capacity(r.len());
+        for term in &r {
+            let rhs = k.divide(&term.coefficient(k, shift + j), &lead)?;
+            let (p, q) = base::primitive_part(k, &rhs)?;
+            values.push(as_constant(p));
+            residues.push(q);
+        }
+        if !constrain(k, residues, [&mut b, &mut r, &mut values])? {
+            return Ok(Err(j));
+        }
+        b.push(P::zero());
+        r.push(P::zero());
+        values.push(as_constant(k.one()));
+        for (i, c) in values.into_iter().enumerate() {
+            let q = P::monomial(k, c.coefficient(k, 0), j);
+            if q.is_zero() {
+                continue;
+            }
+            let image = p::add(
+                k,
+                &p::multiply(k, m, &q)?,
+                &p::multiply(k, v, &lower.derive_polynomial(&q)?)?,
+            )?;
+            r[i] = p::subtract(k, &r[i], &image)?;
+            b[i] = p::add(k, &b[i], &q)?;
+        }
+    }
+    while let Some(j) = r.iter().filter_map(|p| p.degree()).max() {
+        let residual = r.iter().map(|p| p.coefficient(k, j)).collect();
+        if !constrain(k, residual, [&mut b, &mut r])? {
+            return Ok(Err(j));
+        }
+    }
+    // All remaining free parameters can take value zero.
+    Ok(Ok(b.swap_remove(0)))
+}
+
+/// Eliminate the constant parameters from sum(residual[i] * C[i])=0,
+/// with C[0]=1. Clear the denominators first, then use one rational row
+/// per power of x. Apply the substitutions to each carried affine vector.
+fn constrain<const N: usize>(
+    k: &K<'_, '_>,
+    residual: Vec<F>,
+    mut affine: [&mut Vec<P>; N],
+) -> Result<bool, Error> {
+    if residual.iter().all(|v| k.is_zero(v)) {
+        return Ok(true);
+    }
+    let q = &crate::field::RationalField { ctx: k.ctx };
+    let parts = residual
+        .iter()
+        .map(|r| base::parts(q, r))
+        .collect::<Result<Vec<_>, _>>()?;
+    let mut common = Polynomial::constant(q, q.one());
+    for (_, d) in &parts {
+        common = p::multiply(q, &common, d)?;
+    }
+    let mut polys = parts
+        .into_iter()
+        .map(|(a, d)| p::multiply(q, &a, &p::divide_with_remainder(q, &common, &d)?.0))
+        .collect::<Result<Vec<_>, _>>()?;
+    while let Some(j) = polys.iter().filter_map(|p| p.degree()).max() {
+        q.check()?;
+        let Some(pivot) = (1..polys.len()).find(|&i| !q.is_zero(&polys[i].coefficient(q, j)))
+        else {
+            return Ok(false);
+        };
+        let column = polys.remove(pivot);
+        let pivot_coefficient = column.coefficient(q, j);
+        let constants = polys
+            .iter()
+            .map(|p| q.divide(&p.coefficient(q, j).negate(), &pivot_coefficient))
+            .collect::<Result<Vec<_>, _>>()?;
+        for (p, factor) in polys.iter_mut().zip(&constants) {
+            *p = p::add(q, p, &p::scale(q, &column, factor)?)?;
+        }
+        for vector in &mut affine {
+            let replaced = vector.remove(pivot);
+            for (p, factor) in vector.iter_mut().zip(&constants) {
+                *p = p::add(k, p, &p::scale(k, &replaced, &k.rational(factor))?)?;
+            }
+        }
+    }
+    Ok(true)
+}

@@ -91,7 +91,7 @@ fn collect(
     e: Expr,
     heads: &mut Vec<(Expr, Expr, bool)>,
 ) -> Result<(), Error> {
-    if !dep.mentions(ctx, e)? {
+    if e == dep.variable() || !dep.mentions(ctx, e)? {
         return Ok(());
     }
     if let NodeView::Call {

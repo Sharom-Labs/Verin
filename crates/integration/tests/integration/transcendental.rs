@@ -100,8 +100,14 @@ fn risch_tower_obstruction_families() {
         ("exp(1/x)^2/x", Some("exponential power")),
         ("log(x)^2/(x+1)", Some("logarithm power")),
         ("1/(1+log(x)^2)", Some("normal-pole residue")),
+        ("exp(x)*log(x)", Some("exponential power")),
+        ("log(x)*log(x+1)/x", Some("simple-pole")),
+        ("exp(x+1/(1+log(x)))", Some("exponential power")),
+        ("exp(1/(1+log(x)))", Some("exponential power")),
         ("x*exp(exp(x))", Some("exponential power")),
         ("x*exp(exp(exp(x)))", Some("exponential power")),
+        ("exp(1/(1+exp(x)))", Some("exponential power")),
+        ("exp(x+1/(1+exp(x)))/exp(x)", Some("exponential power")),
         ("1/(1+log(1+log(1+exp(x))))", Some("normal-pole residue")),
         ("x*exp(exp(x)+1/(1+exp(x)))", Some("exponential power")),
         ("exp(log(x)^2)", Some("exponential power")),
@@ -126,7 +132,10 @@ fn check_risch_attempts(examples: &[(&str, Option<&str>)]) {
                 );
                 assert_eq!(attempts[0].method, "risch");
                 assert_eq!(attempts[0].outcome, "not elementary");
-                assert!(attempts[0].reason.contains(obstruction), "{attempts:?}");
+                assert!(
+                    attempts[0].reason.contains(obstruction),
+                    "{input}: {attempts:?}"
+                );
             } else {
                 assert!(attempts.is_empty(), "{attempts:?}");
             }

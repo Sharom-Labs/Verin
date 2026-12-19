@@ -479,6 +479,11 @@ the denominator must also allow the resonant pole where the constant term of the
 RDE coefficient cancels `n Dt/t`. Over a nonrational coefficient field a
 nonzero constant term can require a parametrized logarithmic derivative
 solver; in that case the implementation does not infer a negative result.
+For a two-generator tower, bounded RDE coefficients yield descending base-field
+equations instead. A lower exponential has at most one resonant mode; carry the
+unfixed constant of that mode into the lower equations. For a lower primitive
+with a vanishing leading RDE coefficient, intersect the affine space of
+integration constants with the rational residue equations of each mode.
 
 An outer logarithm can be adjoined if its argument has a zero or pole on a lower
 normal prime. In limited integration, the post-Hermite normal simple-pole parts
@@ -486,8 +491,10 @@ determine the only possible scalar multiple of `Dlog(argument)`. After subtracti
 that term, the lower polynomial and special parts must have a **rational** primitive,
 not just an elementary one. The reduction recurses to Laurent-mode RDEs or limited
 integration at the preceding level and finally ordinary rational Hermite
-reduction over `ℚ(x)`. Recognition follows nested arguments; it does not
-yet construct a general tower basis for unrelated or dependent generators.
+reduction over `ℚ(x)`. Two independent rational-argument generators can
+also be adjoined when their rational derivatives or logarithmic derivatives
+pass the leading-coefficient and residue tests. General dependent generators
+are not treated as independent.
 
 ### Trigonometric and hyperbolic functions
 

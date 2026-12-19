@@ -163,11 +163,19 @@ fn deeper_tower_modes_differentiate_back() {
         "exp(exp(exp(x)))",
         "log(1+log(1+exp(x)))",
         "exp(exp(x)+1/(1+exp(x)))",
+        "exp(1/(1+exp(x)))",
+        "exp(x+1/(1+exp(x)))",
+        "exp(x+1/(1+log(x)))",
+        "exp(1/(1+log(x)))",
     ] {
         for j in [1, 2] {
             with_plain_ctx(|ctx| {
                 let x = parse(ctx, "x");
-                let source = format!("x^{j}*{t}");
+                let source = if t == "exp(x+1/(1+exp(x)))" {
+                    format!("(x^{j}+1/exp(x))*{t}")
+                } else {
+                    format!("x^{j}*{t}")
+                };
                 let primitive = parse(ctx, &source);
                 let differentiate =
                     |v| ctx.force(ctx.derivative(v, x, DerivativeOptions::default())?);
@@ -196,6 +204,46 @@ fn deeper_tower_modes_differentiate_back() {
                 Ok(())
             });
         }
+    }
+}
+
+#[test]
+#[ignore = "slow: polynomial and normal reductions for independently adjoined generators"]
+fn independent_generators_differentiate_back() {
+    use crate::engine::*;
+    for source in [
+        "x*log(x)*log(1+x)",
+        "x*exp(x)*log(1+x)",
+        "x/(1+exp(x)+exp(x^2))",
+    ] {
+        with_plain_ctx(|ctx| {
+            let x = parse(ctx, "x");
+            let differentiate =
+                |v| ctx.force(ctx.derivative(v, x, DerivativeOptions::default())?);
+            let integrand = differentiate(parse(ctx, source))?;
+            let actual = integrate_with(ctx, integrand, "x", "risch")?;
+            assert!(
+                ctx.is_complete(actual, Default::default())?,
+                "{source}: {}",
+                text(ctx, actual)
+            );
+            if differentiate(actual)? != integrand {
+                let check = ctx.registry().checkers(ctx.operation("integrate").unwrap())[0];
+                let level = check(
+                    ctx,
+                    &[Value::Expr(integrand), Value::Expr(x)],
+                    &Value::Expr(actual),
+                )?;
+                assert!(
+                    matches!(
+                        level,
+                        EvidenceLevel::VerinProved | EvidenceLevel::NumericallyChecked
+                    ),
+                    "{source}: {level:?}"
+                );
+            }
+            Ok(())
+        });
     }
 }
 

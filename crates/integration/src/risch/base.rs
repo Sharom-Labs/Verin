@@ -151,6 +151,59 @@ pub(super) fn exponential(k: &K<'_, '_>, h: &F, f: &F) -> Result<Option<Result<F
     Ok(Some(Ok(k.divide(&lift(k, &b)?, &lift(k, &d)?)?)))
 }
 
+type AffineSolution = ([F; 2], Option<F>);
+
+/// Solve a rational-coefficient RDE with right hand side f0 + c*f1.
+/// The coefficient h is a nonzero rational derivative, so the homogeneous
+/// rational equation has no nonzero solution. Use the same polynomial
+/// image reduction for both right hand sides, then solve for c over Q.
+pub(super) fn exponential_affine(
+    k: &K<'_, '_>,
+    h: &F,
+    f: [&F; 2],
+) -> Result<Option<Result<AffineSolution, usize>>, Error> {
+    let q = &RationalField { ctx: k.ctx };
+    let (a0, d0) = parts(q, f[0])?;
+    let (a1, d1) = parts(q, f[1])?;
+    let d = p::multiply(q, &d0, &d1)?;
+    let a0 = p::multiply(q, &a0, &d1)?;
+    let a1 = p::multiply(q, &a1, &d0)?;
+    let (h, den) = parts(q, h)?;
+    let limit = d
+        .degree_or_zero()
+        .max(a0.degree_or_zero().max(a1.degree_or_zero()) + 1);
+    if limit > 128 {
+        return Ok(None);
+    }
+    let v = p::multiply(q, &den, &d)?;
+    let m = p::subtract(
+        q,
+        &p::multiply(q, &h, &d)?,
+        &p::multiply(q, &den, &p::derivative(q, &d)?)?,
+    )?;
+    let (b0, r0) = image_reduction(q, &v, &m, &p::multiply(q, &a0, &v)?, limit)?;
+    let (b1, r1) = image_reduction(q, &v, &m, &p::multiply(q, &a1, &v)?, limit)?;
+    let constraint = if r1.is_zero() {
+        if let Some(degree) = r0.degree() {
+            return Ok(Some(Err(degree)));
+        }
+        None
+    } else {
+        let c = q
+            .divide(&r0.leading_coefficient(q), &r1.leading_coefficient(q))?
+            .negate();
+        if !p::add(q, &r0, &p::scale(q, &r1, &c)?)?.is_zero() {
+            return Ok(Some(Err(r0.degree_or_zero().max(r1.degree_or_zero()))));
+        }
+        Some(k.rational(&c))
+    };
+    let d = lift(k, &d)?;
+    Ok(Some(Ok((
+        [k.divide(&lift(k, &b0)?, &d)?, k.divide(&lift(k, &b1)?, &d)?],
+        constraint,
+    ))))
+}
+
 /// Limited integration: f = Dv + c Du/u. The square-free proper part
 /// after Hermite reduction is unique; Du/u already has just simple poles.
 /// Thus its ratio to the remainder must be constant, not merely rational.
@@ -192,6 +245,21 @@ pub(super) fn primitive(k: &K<'_, '_>, f: &F) -> Result<Option<F>, Error> {
         &k.divide(&lift(k, &r.numerator)?, &lift(k, &r.denominator)?)?,
     )
     .map(Some)
+}
+
+/// The rational part and the unique proper square-free residue part of f.
+/// Keep the latter as a rational function for linear conditions on constants.
+pub(super) fn primitive_part(k: &K<'_, '_>, f: &F) -> Result<(F, F), Error> {
+    let q = &RationalField { ctx: k.ctx };
+    let (a, d) = parts(q, f)?;
+    let (poly, proper) = p::divide_with_remainder(q, &a, &d)?;
+    let r = rational::hermite::reduce(q, &proper, &d)?;
+    let value = k.add(
+        &lift(k, &p::antiderivative(q, &poly)?)?,
+        &k.divide(&lift(k, &r.numerator)?, &lift(k, &r.denominator)?)?,
+    )?;
+    let residue = k.divide(&lift(k, &r.remaining)?, &lift(k, &r.squarefree)?)?;
+    Ok((value, residue))
 }
 
 pub(super) fn integrate(b: &Builder<'_, '_>, f: &F) -> Result<Option<Expr>, Error> {
