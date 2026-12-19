@@ -179,16 +179,22 @@ fn convert(
             | ParameterType::ExpressionOrTuple,
             _,
         ) => convert(ctx, value, EXPRESSION, parameter, name)?,
-        (ParameterType::Expression | ParameterType::Condition, Value::Expr(_))
+        (
+            ParameterType::Expression | ParameterType::Condition | ParameterType::PatternMatch,
+            Value::Expr(_),
+        )
+        | (ParameterType::UnitTarget, Value::Expr(_) | Value::Text(_))
+        | (ParameterType::FloatInput, Value::Expr(_) | Value::Text(_) | Value::List(_))
         | (ParameterType::Integer, Value::Integer(_))
         | (ParameterType::Bool, Value::Bool(_))
         | (ParameterType::Truth, Value::Truth(_))
-        | (ParameterType::Text, Value::Text(_))
+        | (ParameterType::Text | ParameterType::DecimalLiteral, Value::Text(_))
         | (ParameterType::Certificate, Value::Certificate(_))
         | (ParameterType::Nothing | ParameterType::Optional(_), Value::Nothing) => value.clone(),
-        (ParameterType::Expression | ParameterType::Condition, Value::Integer(integer)) => {
-            Value::Expr(ctx.integer(integer.clone())?)
-        }
+        (
+            ParameterType::Expression | ParameterType::Condition | ParameterType::FloatInput,
+            Value::Integer(integer),
+        ) => Value::Expr(ctx.integer(integer.clone())?),
         (ParameterType::Budget, Value::List(_)) => value.clone(),
         (ParameterType::RewriteMethod, Value::List(_)) => convert(
             ctx,

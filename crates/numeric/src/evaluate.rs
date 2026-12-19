@@ -97,7 +97,7 @@ pub(crate) fn numeric_source(ctx: &Ctx<'_>, source: Expr) -> Result<Expr, Error>
     }
 }
 
-fn refine<T>(
+pub(crate) fn refine<T>(
     ctx: &Ctx<'_>,
     source: Expr,
     target: u64,

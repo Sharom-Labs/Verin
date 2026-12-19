@@ -32,7 +32,10 @@ such as `exp(0)` are recognized first.
   `"toward_negative_infinity"`. Rounding affects `Float` arithmetic only;
   an `Approximation` stays guaranteed whatever the mode.
 - `PrecisionNotReached` (formerly `NotCertified`) is raised when the requested
-  guaranteed digits can't be reached.
+  guaranteed digits can't be reached. `Float` and `numeric` accept requests
+  up to 100,000 bits (30,102 significant decimal digits), the working limit
+  of the elementary enclosure kernels. At or near that ceiling a particular
+  evaluation may still need more guard bits than are available.
 
 ### Literal readings and complex enclosures (approved 2026-12-18)
 
@@ -84,7 +87,34 @@ such as `exp(0)` are recognized first.
   `verin_value`, respectively; the host-float form carries `[printed text,
   numerator, denominator]` with a positive power-of-two denominator.
   Neither rounded nor guaranteed results are promoted to formal evidence.
-  One-line and Python code forms include the precision explicitly.
+
+### Display and reconstruction (approved 2026-12-18)
+
+`str` and the default `to_text` show digits, not a constructor. In binary64
+range, the engine rounds the exact value to the nearest binary64 value
+(ties to even), then writes a shortest round-trip decimal for that double.
+For example, `Float("0.1", bits=53, read_as="printed")` displays `0.1`, and
+`pi.numeric(bits=100)` displays `3.141592653589793…`. The decimal prefix uses
+C/Python-compatible exponents (`1.2345e-30`). A `Float` at 53 bits or below
+has no ellipsis in range; higher-precision Floats and Approximations do.
+
+For an `Approximation`, both ends of its guaranteed enclosure must agree
+on that rounding; if necessary, the engine refines the enclosure for
+presentation without changing the stored `.enclosure`. If it still cannot
+decide, the one-line form uses the reconstruction spelling rather than
+making up digits. A complex result applies the same rule to each component.
+Beyond the finite binary64 range (including nonzero magnitudes below the
+least subnormal), the display instead rounds to 17 significant decimal
+digits and appends `…`. `describe()` identifies that case.
+
+Everything `repr` prints parses back as Python code. It reconstructs the
+exact value, including its precision and, for an `Approximation`, its
+source and enclosure. Use `Float.bits` for the stored binary precision,
+`.enclosure` for the guaranteed region, and `describe()` for the full
+numeric information. The one-line display is not a reconstruction form:
+even a subnormal binary64 value's shortest decimal need not round back
+in Verin's wider exponent range. Write `exact("0.1")` for an exact decimal,
+or use the appropriate `Float` reading explicitly.
 
 ## Infinities
 

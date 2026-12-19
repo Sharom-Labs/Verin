@@ -35,6 +35,13 @@ pub(crate) const OPERATIONS: &[OperationInfo] = &[
         result: c"float",
     },
     OperationInfo {
+        name: c"float_bits",
+        parameters: &[
+            ParameterInfo { name: c"value", kind: c"float", default: None },
+        ],
+        result: c"integer",
+    },
+    OperationInfo {
         name: c"numeric",
         parameters: &[
             ParameterInfo { name: c"expression", kind: c"expression", default: None },
@@ -218,6 +225,70 @@ pub unsafe extern "C" fn verin_float(
             let value = required_from::<Value>(ctx, raw::object(value), "value")?;
             let options = float_options(ctx, options)?;
             ctx.float(value, options)
+        })
+    }
+}
+
+/// Options for `float_bits`. Start from `verin_float_bits_options_init`.
+#[repr(C)]
+pub struct verin_float_bits_options {
+    /// The struct's size, set by the init function.
+    pub size: usize,
+    pub budget: *const crate::CallBudget,
+}
+
+/// Fills `options` with the declared defaults.
+///
+/// # Safety
+///
+/// `options` is null or valid for one write of `verin_float_bits_options`.
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn verin_float_bits_options_init(options: *mut verin_float_bits_options) {
+    let defaults = verin_float_bits_options {
+        size: size_of::<verin_float_bits_options>(),
+        budget: std::ptr::null(),
+    };
+    // SAFETY: `options` is null or writable, as the header's contract requires.
+    unsafe { raw::clear(options, defaults) }
+}
+
+/// `verin_float_bits_options` (null for the defaults) as the typed API's options.
+///
+/// # Safety
+///
+/// `options` is null or an initialized `verin_float_bits_options` of at least its `size` bytes.
+unsafe fn float_bits_options(ctx: &Ctx<'_>, options: *const verin_float_bits_options) -> Result<FloatBitsOptions, Error> {
+    let mut chosen = FloatBitsOptions::default();
+    let _ = ctx;
+    // SAFETY: fields are read only within the struct's `size`, as the header's contract requires.
+    unsafe {
+        let size = raw::options_size(options);
+        if let Some(budget) = raw::field::<_, *const crate::CallBudget>(options, size, offset_of!(verin_float_bits_options, budget)) {
+            chosen.budget = crate::CallBudget::read(budget)?;
+        }
+    }
+    Ok(chosen)
+}
+
+/// The stored binary precision, in bits.
+///
+/// # Safety
+///
+/// The header's contract: `ctx` is null or a live context used by this thread only; pointer arguments are null or valid for their documented use.
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn verin_float_bits(
+    ctx: *const Context,
+    value: u64,
+    options: *const verin_float_bits_options,
+    result: *mut u64,
+) -> Status {
+    // SAFETY: every pointer is null or valid for its documented use, as the header's contract requires of the caller.
+    unsafe {
+        calls::expression(ctx, result, |ctx| {
+            let value = Expr::from_bits(value);
+            let options = float_bits_options(ctx, options)?;
+            let value = ctx.float_bits(value, options)?;
+            ctx.integer(value)
         })
     }
 }

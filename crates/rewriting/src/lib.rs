@@ -30,6 +30,8 @@ mod conditions;
 mod functions;
 mod matching;
 mod names;
+#[doc(hidden)]
+pub mod numeric_presentation;
 mod operations;
 mod replace;
 mod rule;

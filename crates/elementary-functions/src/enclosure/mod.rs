@@ -6,6 +6,7 @@ mod balls;
 mod complex;
 mod constants;
 mod exponential;
+mod fast_trigonometric;
 mod fixed;
 mod hooks;
 mod hyperbolic;

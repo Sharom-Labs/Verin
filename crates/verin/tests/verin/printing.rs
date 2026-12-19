@@ -101,3 +101,30 @@ fn a_typed_point_angle_round_trips_with_coordinate_labels() {
         Ok(())
     });
 }
+
+#[test]
+fn numbers_have_a_binary64_display_and_an_exact_code_form() {
+    with_ctx(|ctx| {
+        let x = ctx.parse(
+            "Float(3602879701896397/36028797018963968, bits=53)",
+            Default::default(),
+        )?;
+        assert_eq!(ctx.to_text(x, Default::default())?, "0.1");
+        let code = text(ctx, x, ToTextForm::Code)?;
+        assert_eq!(
+            code,
+            "Float(Rational(3602879701896397, 36028797018963968), bits=53)"
+        );
+        let pi = ctx.parse("pi", Default::default())?;
+        let options = NumericOptions {
+            bits: Some(Integer::from_i64(4)),
+            ..Default::default()
+        };
+        let approximation = ctx.numeric(pi, options)?;
+        assert_eq!(
+            ctx.to_text(approximation, Default::default())?,
+            "3.141592653589793…"
+        );
+        Ok(())
+    });
+}

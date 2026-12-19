@@ -36,6 +36,12 @@ pub(crate) fn register(builder: &mut RegistryBuilder) -> Result<(), Registration
             // In particular two equal enclosures need not have the same source.
             facts: None,
         })?;
+        let key = builder.property_key(verin_rewriting::numeric_presentation::PROPERTY);
+        builder.function_property(
+            id,
+            key,
+            verin_kernel::PropertyValue::Native(crate::display::hook),
+        )?;
         if name == FLOAT {
             let key = builder.property_key("rounded_arithmetic");
             builder.function_property(
@@ -183,6 +189,18 @@ pub(crate) fn read_float(ctx: &Ctx<'_>, value: Expr) -> Result<Option<Dyadic>, E
         } if ctx.registry().function(FLOAT) == Some(function) => Ok(Some(parts(ctx, arguments)?.0)),
         _ => Ok(None),
     }
+}
+
+pub(crate) fn float_bits(ctx: &Ctx<'_>, value: Expr) -> Result<u64, Error> {
+    if let NodeView::Call {
+        function,
+        arguments: [_, _, bits],
+    } = ctx.view(value)?
+        && ctx.registry().function(FLOAT) == Some(function)
+    {
+        return Ok(integer(ctx, *bits)?.to_i64().expect("valid precision") as u64);
+    }
+    Err(invalid("value", "expected a Float"))
 }
 
 pub(crate) fn enclosure(ctx: &Ctx<'_>, value: Expr) -> Result<Expr, Error> {

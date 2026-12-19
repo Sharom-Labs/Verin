@@ -68,6 +68,52 @@ static verin_expression parse(verin_context* ctx, const char* text) {
     return result;
 }
 
+/* Each generated reference must link against the shared library. The
+ * volatile store keeps the linker references even in optimized builds. */
+static void (*volatile reachable_symbol)(void);
+#define CHECK_C_SYMBOL(function) reachable_symbol = (void (*)(void))(function)
+
+static void check_c_result(verin_context* ctx, const char* name,
+                           const verin_value* const* args, size_t count,
+                           verin_expression typed, const char* expected) {
+    verin_value* value = NULL;
+    verin_expression generic = VERIN_NO_EXPRESSION;
+    verin_status status = verin_operation_call(ctx, name, VERIN_NUL_TERMINATED, args, count, &value);
+    if (status != VERIN_OK) {
+        fprintf(stderr, "%s (generic): %s\n", name, verin_error_message(verin_context_error(ctx), NULL));
+        ++failures;
+        return;
+    }
+    CHECK(verin_value_expression(value, &generic) == VERIN_OK);
+    if (typed != generic || generic != parse(ctx, expected)) {
+        fprintf(stderr, "%s: typed, generic, and expected values disagree\n", name);
+        ++failures;
+    }
+    verin_value_free(value);
+}
+
+static void operation_reachability(verin_context* ctx) {
+#include "reachability/all.inc"
+}
+
+static void generic_pattern_match(verin_context* ctx) {
+    verin_pattern_variable_options options;
+    verin_pattern_variable_options_init(&options);
+    options.matches = parse(ctx, "sin");
+    verin_expression typed = VERIN_NO_EXPRESSION, generic = VERIN_NO_EXPRESSION;
+    CHECK(verin_pattern_variable(ctx, "a", 1, &options, &typed) == VERIN_OK);
+    verin_value *name = NULL, *domain = verin_value_new_nothing();
+    verin_value *match = verin_value_new_expression(options.matches), *result = NULL;
+    CHECK(verin_value_new_text("a", 1, &name) == VERIN_OK);
+    const verin_value* args[] = { name, domain, match };
+    CHECK(verin_operation_call(ctx, "pattern_variable", VERIN_NUL_TERMINATED, args, 3, &result) == VERIN_OK);
+    CHECK(verin_value_expression(result, &generic) == VERIN_OK && generic == typed);
+    verin_value_free(result);
+    verin_value_free(name);
+    verin_value_free(domain);
+    verin_value_free(match);
+}
+
 int main(void) {
     CHECK(verin_abi_version() == VERIN_ABI_VERSION);
     CHECK(strlen(verin_version()) > 0);
@@ -78,6 +124,8 @@ int main(void) {
     CHECK(verin_workspace_new(&workspace) == VERIN_OK);
     CHECK(verin_context_new(workspace, &ctx) == VERIN_OK);
 
+    operation_reachability(ctx);
+    generic_pattern_match(ctx);
     printing_example(ctx);
 
     /* Build x + 2 and print it. */
@@ -229,6 +277,14 @@ int main(void) {
     CHECK(verin_context_set_rounding(ctx, VERIN_ROUNDING_TOWARD_NEGATIVE_INFINITY) == VERIN_OK);
     CHECK(verin_enclosure(ctx, approximation, NULL, &enclosure) == VERIN_OK);
     CHECK(enclosure == parse(ctx, "Interval(1/3, 1/3, false, false)"));
+    char *digits = NULL, *end = NULL;
+    size_t digit_length = 0;
+    CHECK(verin_to_text(ctx, approximation, NULL, &digits, &digit_length) == VERIN_OK);
+    if (digits != NULL) {
+        CHECK(strtod(digits, &end) == 1.0 / 3.0);
+        CHECK(strcmp(end, "\xe2\x80\xa6") == 0);
+    }
+    verin_text_free(digits);
     CHECK(verin_float(ctx, input, NULL, &rounded) == VERIN_OK);
     CHECK(rounded == parse(ctx, "Float(5/16, bits=3)"));
     verin_value_free(input);
@@ -244,6 +300,13 @@ int main(void) {
     float_options.read_as = VERIN_FLOAT_READ_AS_PRINTED;
     CHECK(verin_float(ctx, decimal, &float_options, &rounded) == VERIN_OK);
     CHECK(rounded == parse(ctx, "Float(3/32, bits=3)"));
+    CHECK(verin_context_set_rounding(ctx, VERIN_ROUNDING_NEAREST) == VERIN_OK);
+    CHECK(verin_context_set_bits(ctx, 53) == VERIN_OK);
+    CHECK(verin_float(ctx, decimal, &float_options, &rounded) == VERIN_OK);
+    digits = NULL;
+    CHECK(verin_to_text(ctx, rounded, NULL, &digits, &digit_length) == VERIN_OK);
+    CHECK(digits != NULL && strcmp(digits, "0.1") == 0);
+    verin_text_free(digits);
     verin_value_free(decimal);
 
     verin_expression real_interval, imaginary_interval, rectangle;

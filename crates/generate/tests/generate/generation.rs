@@ -115,6 +115,9 @@ fn adding_an_operation_rewrites_only_its_own_area() {
             "crates/api/src/generated/simplification.rs",
             "crates/c/include/verin/simplification.h",
             "crates/c/src/generated/simplification.rs",
+            "crates/c/tests/c/reachability/simplification.inc",
+            "docs/reference/operations/simplification.md",
+            "tests/python/reachability/test_reachability_simplification.py",
             "crates/python/python/verin/_operations/simplification.py",
             "crates/python/python/verin/_operations/simplification.pyi",
         ])

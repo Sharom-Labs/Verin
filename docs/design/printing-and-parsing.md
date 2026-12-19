@@ -5,13 +5,15 @@ Approved 2026-12-16 unless noted.
 ## Printing
 
 - `str(e)`: readable one-line Unicode, `x² + π·√2 + 1/2`. Greek names print as
-  letters, and underscores as subscripts (`x_1` prints as x₁).
+  letters, and underscores as subscripts (`x_1` prints as x₁). Floats and
+  Approximations show decimal digits, with `…` when abbreviated; see
+  [Numbers](numbers.md#display-and-reconstruction-approved-2026-12-18).
 - `repr(e)`: readable, exact Python, such as `sin(x)**2/(x + 1)`, writing
   `Rational(1, 2)` only where Python would otherwise see a float. Never
   abbreviated; `eval(repr(e)) == e` with your names in scope. Holds, guards,
   and decorations all have readable exact spellings
   (`Integer(1).assume(x.not_equal_to(0))`). A pending value is forced by
-  `repr`.
+  `repr`. Everything `repr` prints parses back as Python code.
 - `e.to_python()`: a self-contained script, including the symbol
   declarations, that runs in a fresh session. `exec(e.to_python(), names)`
   puts the exact value in `names["result"]`. It forces a pending value.
@@ -28,8 +30,10 @@ Approved 2026-12-16 unless noted.
 
 `Expression.parse(text)` reads math text, not Python code.
 
-- **Round-tripping is a tested property:** `Expression.parse(str(e)) == e`, so
-  the parser accepts everything `str` prints.
+- **Exact round-tripping is a tested property of `repr`, not `str`.**
+  `Expression.parse` accepts the math notation below, but `str` can omit
+  holds and show rounded digits. Bare decimal literals are rejected rather
+  than silently changing their meaning.
 - **Names resolve in the workspace:** an existing symbol is reused; an unknown
   bare name becomes a new symbol with the default domain; an unknown call
   raises with a suggestion.
@@ -155,6 +159,7 @@ c14 = Symbol("C", decorations=Decorations(left_superscript="14", left_subscript=
   preserves holds inside lexical bodies.
 - **Not round-tripping (known):** holds are transparent in the one-line form
   by the [holding contract](construction-and-conditions.md#holding-evaluation-approved-2026-12-16).
+  Rounded one-line numeric displays are also for reading, not reconstruction.
   Other exceptions include fresh symbols (`_1`), names that are not identifiers
   or that equal a registered function's name, named operators, applications
   with arbitrary scalar heads, and left scripts with characters that have no
@@ -168,8 +173,7 @@ baselines, stacks numerator over denominator, raises exponents, draws radical
 bars, and lays out matrix columns and piecewise cases. Unevaluated integrals show
 the differential; a limit's approach appears below `lim`. Width is measured in
 terminal cells rather than bytes: a combining accent takes no column and a wide
-character takes two. The one-line form remains the text to give the parser;
-there is no parser for the 2-D form and no ASCII pretty form. Discrete sums and products print their bound expressions. Definite integrals
+character takes two. There is no parser for the 2-D form and no ASCII pretty form. Discrete sums and products print their bound expressions. Definite integrals
 have no corresponding expression shape in the engine yet.
 
 `to_latex()` is source without display delimiters. The bundled registry's heads

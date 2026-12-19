@@ -138,7 +138,7 @@ def test_numeric_sum_uses_finite_terms_and_preserves_its_scoped_source():
     result = pending.numeric(digits=12)
     assert result.enclosure == Interval(63, 63)
     assert pending.is_deferred
-    assert Expression.parse(str(result)) == result
+    assert eval(repr(result), {"Expression": Expression}) == result
     unsupported = k.sum(k, Rationals)
     with pytest.raises(PrecisionNotReached):
         unsupported.numeric(bits=12)

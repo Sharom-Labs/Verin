@@ -51,6 +51,11 @@ class NumericFloatMethods:
         """
         return _verin.call("float", value, digits, bits, read_as, budget=budget)
 
+    @property
+    def bits(self) -> int | Expression:
+        """The stored binary precision, in bits."""
+        return _verin.call("float_bits", self)
+
 
 FLOAT_METHODS = (NumericFloatMethods,)
 

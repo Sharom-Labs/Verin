@@ -271,7 +271,7 @@ fn write_arctan(out: &mut String, stub: bool) {
 }
 
 /// The class an operation is a method (or static method) of, if any.
-fn on(operation: &Operation) -> Option<&'static str> {
+pub(crate) fn on(operation: &Operation) -> Option<&'static str> {
     match operation.name {
         "polynomial_ring.apply" => return Some("PolynomialRing"),
         "polynomial_ring.evaluate" | "ring" => return Some("_RingElement"),
@@ -561,21 +561,17 @@ fn python_parameters(operation: &Operation, method: bool) -> (Vec<String>, Vec<S
     (parameters, arguments)
 }
 
-fn write_function(
-    out: &mut String,
-    helpers: &mut String,
-    operation: &Operation,
-    report: Option<&Operation>,
-    method: bool,
-    indent: &str,
-    stub: bool,
-) {
-    let constructor = matches!(operation.style, CallStyle::Constructor { .. });
-    let (parameters, arguments) = python_parameters(operation, method);
-    let name = if constructor {
+/// The actual Python member in the standard binding (before any adapters
+/// for a public overload or for display of the constructor as a class).
+pub(crate) fn member(operation: &Operation) -> String {
+    if matches!(operation.style, CallStyle::Constructor { .. }) {
         "__new__".to_owned()
     } else if operation.style == CallStyle::Callable {
         "__call__".to_owned()
+    } else if on(operation) == Some("Float") {
+        identifier(operation)
+            .trim_start_matches("float_")
+            .to_owned()
     } else if on(operation) == Some("ComplexInterval") {
         identifier(operation)
             .trim_start_matches("complex_interval_")
@@ -594,7 +590,20 @@ fn write_function(
             .to_owned()
     } else {
         identifier(operation)
-    };
+    }
+}
+
+fn write_function(
+    out: &mut String,
+    helpers: &mut String,
+    operation: &Operation,
+    report: Option<&Operation>,
+    method: bool,
+    indent: &str,
+    stub: bool,
+) {
+    let (parameters, arguments) = python_parameters(operation, method);
+    let name = member(operation);
     let result = if operation.name == "characters" {
         "list[Character]".to_owned()
     } else if operation.result == Type::Truth && operation.area == Area::Conditions {

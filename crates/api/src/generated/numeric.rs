@@ -4,10 +4,10 @@
 
 use verin_kernel::{Ctx, Error, Expr, Integer, Value};
 
-use crate::{CallBudget, OperationCache, TypedCall, into_expression};
+use crate::{CallBudget, OperationCache, TypedCall, into_expression, into_integer};
 
 /// The operations this area declares, for `RegistryBuilder::finish`.
-pub(crate) const OPERATION_NAMES: &[&str] = &["exact", "float", "numeric", "enclosure", "complex_interval", "complex_interval_real", "complex_interval_imaginary"];
+pub(crate) const OPERATION_NAMES: &[&str] = &["exact", "float", "float_bits", "numeric", "enclosure", "complex_interval", "complex_interval_real", "complex_interval_imaginary"];
 
 /// The operations whose calls may be answered from a result cache.
 pub(crate) const CACHEABLE_OPERATIONS: &[&str] = &[];
@@ -16,6 +16,7 @@ pub(crate) const CACHEABLE_OPERATIONS: &[&str] = &[];
 pub(crate) const OPERATION_SIGNATURES: &[crate::OperationSignature] = &[
     crate::OperationSignature { name: "exact", parameters: &[crate::ParameterType::DecimalLiteral], pending_class: crate::PendingClass::Expression, result: crate::CallResultKind::Expression },
     crate::OperationSignature { name: "float", parameters: &[crate::ParameterType::FloatInput, crate::ParameterType::Optional(&crate::ParameterType::Integer), crate::ParameterType::Optional(&crate::ParameterType::Integer), crate::ParameterType::Optional(&crate::ParameterType::Choice(&["printed", "stored"]))], pending_class: crate::PendingClass::Expression, result: crate::CallResultKind::Expression },
+    crate::OperationSignature { name: "float_bits", parameters: &[crate::ParameterType::Expression], pending_class: crate::PendingClass::Expression, result: crate::CallResultKind::Other },
     crate::OperationSignature { name: "numeric", parameters: &[crate::ParameterType::Expression, crate::ParameterType::Optional(&crate::ParameterType::Integer), crate::ParameterType::Optional(&crate::ParameterType::Integer)], pending_class: crate::PendingClass::Expression, result: crate::CallResultKind::Expression },
     crate::OperationSignature { name: "enclosure", parameters: &[crate::ParameterType::Expression], pending_class: crate::PendingClass::Expression, result: crate::CallResultKind::Expression },
     crate::OperationSignature { name: "complex_interval", parameters: &[crate::ParameterType::Expression, crate::ParameterType::Expression], pending_class: crate::PendingClass::Expression, result: crate::CallResultKind::Expression },
@@ -26,6 +27,8 @@ pub(crate) const OPERATION_SIGNATURES: &[crate::OperationSignature] = &[
 static EXACT: OperationCache = OperationCache::new("exact");
 
 static FLOAT: OperationCache = OperationCache::new("float");
+
+static FLOAT_BITS: OperationCache = OperationCache::new("float_bits");
 
 static NUMERIC: OperationCache = OperationCache::new("numeric");
 
@@ -97,6 +100,21 @@ impl Default for FloatOptions {
             digits: None,
             bits: None,
             read_as: None,
+            budget: CallBudget::default(),
+        }
+    }
+}
+
+/// Options for `float_bits`.
+#[derive(Clone, Debug, PartialEq)]
+pub struct FloatBitsOptions {
+    /// Time and memory caps for this call.
+    pub budget: CallBudget,
+}
+
+impl Default for FloatBitsOptions {
+    fn default() -> FloatBitsOptions {
+        FloatBitsOptions {
             budget: CallBudget::default(),
         }
     }
@@ -201,6 +219,14 @@ pub trait NumericOperations {
     /// No certificate: A numerical guarantee is not a formal proof certificate.
     fn float(&self, value: Value, options: FloatOptions) -> Result<Expr, Error>;
 
+    /// The stored binary precision, in bits.
+    ///
+    /// - `value`: A rounded Float.
+    ///
+    /// No claim: Reads the precision stored with the Float.
+    /// No certificate: A numerical guarantee is not a formal proof certificate.
+    fn float_bits(&self, value: Expr, options: FloatBitsOptions) -> Result<Integer, Error>;
+
     /// Computes an approximation with guaranteed digits, independent of the rounding setting.
     ///
     /// - `expression`: A closed real or complex expression.
@@ -259,6 +285,12 @@ macro_rules! methods { () => {
             match read_as { Some(value) => Value::Text(value.name().to_owned()), None => Value::Nothing },
         ], budget, crate::CallResultKind::Expression)?;
         into_expression("float", result)
+    }
+
+    fn float_bits(&self, value: Expr, options: FloatBitsOptions) -> Result<Integer, Error> {
+        let FloatBitsOptions { budget } = options;
+        let result = self.typed_call(&FLOAT_BITS, &[Value::Expr(value)], budget, crate::CallResultKind::Other)?;
+        into_integer("float_bits", result)
     }
 
     fn numeric(&self, expression: Expr, options: NumericOptions) -> Result<Expr, Error> {

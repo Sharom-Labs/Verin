@@ -66,6 +66,24 @@ pub const OPERATIONS: &[Operation] = &[
         documentation: "Rounds a closed real value once, at the requested precision and in the current rounding mode.",
     },
     Operation {
+        name: "float_bits",
+        area: Area::Numeric,
+        style: CallStyle::Property,
+        parameters: &[Parameter::required(
+            "value",
+            Type::Float,
+            "A rounded Float.",
+        )],
+        result: Type::Integer,
+        lazy: LazyForm::No,
+        cacheable: false,
+        claim: Claim::None {
+            reason: "Reads the precision stored with the Float.",
+        },
+        certificate: GUARANTEE,
+        documentation: "The stored binary precision, in bits.",
+    },
+    Operation {
         name: "numeric",
         area: Area::Numeric,
         style: CallStyle::Method,
