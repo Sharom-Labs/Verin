@@ -383,6 +383,14 @@ circular half-angle chart is selected only if its missing point is
 already a genuine pole. Try the four quarter-turns; rotating the sine
 and cosine pair gives the other charts without rewriting the argument.
 
+For rational expressions in real affine exponential modes with
+commensurate rational slopes, choose their greatest common rate `λ`.
+In `t=exp(λ x)>0` each mode becomes an integer power times an
+independent coefficient `exp(offset)`, and the Jacobian is `1/(λ t)`.
+Require a bounded rational function in `t` and check that no dependence
+on `x` remains before solving it. Pull back by direct substitution;
+no logarithmic inverse is used.
+
 On finite paths, a parameter-only split can occur inside a sum or
 product in the primitive, not just at the top level. Evaluate the two
 endpoints in each branch only after checking continuity of both the

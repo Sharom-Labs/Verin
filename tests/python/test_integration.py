@@ -336,3 +336,12 @@ def test_rational_trig_chart_keeps_the_integrand_regular_at_pi():
     assert primitive.derivative(r).substitute({r: Expression.parse("pi")}).equal_to(
         Expression.parse("-1/2")
     ).always()
+
+
+def test_rational_exponentials_with_fractional_rates_use_one_coordinate():
+    f = Expression.parse("1/(exp(r/2)+exp(r/3))")
+    primitive = f.integrate(r)
+    assert primitive.is_complete()
+    assert primitive.derivative(r).substitute({r: 0}).equal_to(
+        Expression.parse("1/2")
+    ).always()

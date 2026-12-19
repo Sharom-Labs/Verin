@@ -499,6 +499,12 @@ int main(void) {
     CHECK(verin_is_complete(ctx, primitive, NULL, &complete) == VERIN_OK);
     CHECK(complete);
 
+    CHECK(verin_integrate(ctx,
+                          parse(ctx, "1/(exp(radical_x/2)+exp(radical_x/3))"),
+                          coordinate, &integration, &primitive) == VERIN_OK);
+    CHECK(verin_is_complete(ctx, primitive, NULL, &complete) == VERIN_OK);
+    CHECK(complete);
+
     /* A definite integral uses the same shared options, and can be
        enclosed before its symbolic result is forced. */
     verin_value* over = verin_value_new_expression(parse(ctx, "(0, 2)"));

@@ -456,3 +456,34 @@ fn wave_charts_keep_regular_points_and_integrate_signed_powers() {
         Ok(())
     });
 }
+
+#[test]
+#[ignore = "slow: check fractional rates, a pole, and a symbolic offset"]
+fn rational_exponential_modes_use_a_common_fractional_rate() {
+    use crate::engine::*;
+    with_plain_ctx(|ctx| {
+        declare(ctx, &[("x", "Reals"), ("a", "Reals")]);
+        let x = parse(ctx, "x");
+        let check = ctx.registry().checkers(ctx.operation("integrate").unwrap())[0];
+        for f in [
+            "1/(exp(x/2)+exp(x/3))",
+            "exp(x/3)/(1-exp(x/2))",
+            "1/(exp(x)+exp(a+x/2))",
+        ] {
+            let input = parse(ctx, f);
+            let answer = integrate_with(ctx, input, "x", "auto")?;
+            assert!(
+                ctx.is_complete(answer, IsCompleteOptions::default())?,
+                "{f}: {}",
+                text(ctx, answer)
+            );
+            let e = check(
+                ctx,
+                &[Value::Expr(input), Value::Expr(x)],
+                &Value::Expr(answer),
+            )?;
+            assert!(e <= EvidenceLevel::NumericallyChecked, "{f}: {e:?}");
+        }
+        Ok(())
+    });
+}
