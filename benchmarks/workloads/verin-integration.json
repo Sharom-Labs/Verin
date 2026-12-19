@@ -219,6 +219,24 @@
     }
    },
    {
+    "id": "verin:integrate:guarded-residue-primitive",
+    "title": "Guarded primitive with higher algebraic residues",
+    "source": {
+     "kind": "verin",
+     "pointer": "crates/benchmarks/src/programs/integration.rs",
+     "license": "MIT OR Apache-2.0 OR BSD-3-Clause",
+     "redistributable": true
+    },
+    "program": {
+     "language": "rust",
+     "function": "integration::guarded_residue_primitive"
+    },
+    "translation": "Check the differentiated local primitive at a regular point.",
+    "expected": {
+     "text": "complete, checked derivative"
+    }
+   },
+   {
     "id": "verin:integrate:rational-keyhole",
     "title": "Half-line rational integral with repeated poles",
     "source": {

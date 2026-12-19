@@ -3,8 +3,9 @@
 //! whose factors other than its rational coefficient come first in the
 //! kernel's canonical order; negation keeps those factors, so `s` and `-s`
 //! lead with the same term, with opposite signs, and exactly one of them
-//! leads with a positive coefficient (terms with equal factors have been
-//! collected). The negative one is negated, so the rule never loops.
+//! leads with a positive coefficient when negation only changes the
+//! coefficients. Construction can also rewrite terms (including
+//! algebraic factors), so verify that the proposed orientation is stable.
 
 use verin_kernel::{BuiltinFunction, Ctx, Error, Expr, Integer, NodeView};
 
@@ -80,5 +81,15 @@ pub(crate) fn negated_sum(ctx: &Ctx<'_>, e: Expr) -> Result<Option<Expr>, Error>
     for &term in arguments {
         terms.push(ctx.multiply(minus_one, term)?);
     }
-    Ok(Some(ctx.construct_builtin(BuiltinFunction::Add, &terms)?))
+    let candidate = ctx.construct_builtin(BuiltinFunction::Add, &terms)?;
+    if let NodeView::Call {
+        function,
+        arguments,
+    } = ctx.view(candidate)?
+        && function == BuiltinFunction::Add.id()
+        && leads_negative(ctx, arguments)? == Some(true)
+    {
+        return Ok(None);
+    }
+    Ok(Some(candidate))
 }

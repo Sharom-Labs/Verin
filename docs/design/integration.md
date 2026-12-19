@@ -634,6 +634,13 @@ apply all formal logarithmic partial derivatives to propose a relation,
 then verify the multiplicative identity of the rational arguments and
 prove positivity in the original expressions.
 
+For constant algebraic residues of higher degree, the fields below the
+top generator can occur in the logarithm arguments. If a global real
+arctangent conversion is not available, a conjugate pair is represented
+by twice the real part of its principal-log term, explicitly guarded off
+the logarithm's cut. This is a local primitive, not permission to evaluate
+a definite integral across a branch crossing.
+
 ### Trigonometric and hyperbolic functions
 
 Write `z=exp(j u)` where `j=ⅈ` or `1`. Keep `C=(z+1/z)/2`, `S=(z−1/z)/(2j)` paired for

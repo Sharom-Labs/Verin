@@ -316,6 +316,54 @@ fn dependent_composed_exponentials_differentiate_back() {
 }
 
 #[test]
+#[ignore = "slow: evaluate differentiated algebraic logarithms"]
+fn signed_algebraic_residue_pairs_differentiate_back() {
+    use crate::engine::*;
+    use verin_checking::checkers::{ClosedEvaluation, RealComponent, evaluate_closed};
+    with_plain_ctx(|ctx| {
+        declare(ctx, &[("x", "Reals")]);
+        let x = parse(ctx, "x");
+        for c in 1..=3 {
+            let source = parse(
+                ctx,
+                &format!(
+                    "(exp(x)+{c})/(exp(x)^3+{m}*x*exp(x)^2+({n}*x^2+1)*exp(x)+{p}*x^3+{c}*x+1)",
+                    m = 3 * c,
+                    n = 3 * c * c,
+                    p = c * c * c
+                ),
+            );
+            let result = integrate_with(ctx, source, "x", "risch")?;
+            assert!(
+                ctx.is_complete(result, Default::default())?,
+                "{}",
+                text(ctx, source)
+            );
+            let derivative =
+                ctx.force(ctx.derivative(result, x, DerivativeOptions::default())?)?;
+            let at_zero =
+                ctx.substitute(derivative, &[(x, parse(ctx, "0"))], Default::default())?;
+            let expected =
+                Rational::new(Integer::from_i64(c + 1), Integer::from_i64(3), ctx.run())?;
+            let observed = evaluate_closed(ctx, at_zero, 35)?;
+            assert!(
+                match observed {
+                    ClosedEvaluation::Real(RealComponent::Exact(q)) => q == expected,
+                    ClosedEvaluation::Real(RealComponent::Enclosed(ball)) => {
+                        let (lo, hi) = ball.enclosure();
+                        lo <= expected && expected <= hi
+                    }
+                    _ => false,
+                },
+                "{}",
+                text(ctx, at_zero)
+            );
+        }
+        Ok(())
+    });
+}
+
+#[test]
 #[ignore = "slow: derivative checks for composed logarithmic towers"]
 fn dependent_composed_logarithms_differentiate_back() {
     use crate::engine::*;

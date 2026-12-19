@@ -15,10 +15,27 @@ pub(crate) fn term<K: Expressible>(
     builder: &Builder<'_, '_>,
     term: &LogarithmTerm<K::Element>,
 ) -> Result<Option<Expr>, Error> {
+    term_impl(k, builder, term, false)
+}
+
+pub(crate) fn term_in_tower<K: Expressible>(
+    k: &K,
+    builder: &Builder<'_, '_>,
+    term: &LogarithmTerm<K::Element>,
+) -> Result<Option<Expr>, Error> {
+    term_impl(k, builder, term, true)
+}
+
+fn term_impl<K: Expressible>(
+    k: &K,
+    builder: &Builder<'_, '_>,
+    term: &LogarithmTerm<K::Element>,
+    allow_local_pair: bool,
+) -> Result<Option<Expr>, Error> {
     match term.q.degree_or_zero() {
         1 => linear(k, builder, term).map(Some),
         2 => quadratic(k, builder, term).map(Some),
-        _ => higher(k, builder, term),
+        _ => higher(k, builder, term, allow_local_pair),
     }
 }
 
@@ -239,6 +256,7 @@ fn higher<K: Expressible>(
     k: &K,
     builder: &Builder<'_, '_>,
     term: &LogarithmTerm<K::Element>,
+    allow_local_pair: bool,
 ) -> Result<Option<Expr>, Error> {
     let Some(q) = k.rational_coefficients(&term.q) else {
         return Ok(None);
@@ -293,18 +311,23 @@ fn higher<K: Expressible>(
         terms.push(builder.multiply(&[alpha, builder.logarithm(argument, builder.real)?])?);
     }
     // A rational residue polynomial can still have a parametric gcd.
-    // The algebraic field below only accepts constant coefficients.
-    if real_count < degree
+    // Its coefficients are real on the admitted real tower, but they
+    // need not be algebraic constants for a global LogToAtan conversion.
+    let local = real_count < degree
         && !builder.parameters.is_empty()
         && term
             .s
             .coefficients()
             .iter()
-            .any(|c| k.rational_coefficients(c).is_none())
-    {
+            .any(|c| k.rational_coefficients(c).is_none());
+    if local && !allow_local_pair {
         return Ok(None);
     }
     for index in (real_count..degree).step_by(2) {
+        if local {
+            terms.push(local_pair(builder, at(index + 1)?, &s)?);
+            continue;
+        }
         match super::real::pair(builder, at(index + 1)?, at(index)?, &s) {
             Ok(pair) => terms.push(pair),
             Err(e)
@@ -319,4 +342,25 @@ fn higher<K: Expressible>(
         }
     }
     builder.add(&terms).map(Some)
+}
+
+/// On the domain off the principal cut, the two conjugate terms are
+/// 2 Re(α Log(s(α,t))). Guard the cut explicitly: the real expression
+/// need not be continuous through a crossing, even if the integrand is.
+fn local_pair(b: &Builder<'_, '_>, alpha: Expr, s: &[Vec<Expr>]) -> Result<Expr, Error> {
+    let coefficients = s
+        .iter()
+        .map(|cs| b.polynomial_at(cs, alpha))
+        .collect::<Result<Vec<_>, _>>()?;
+    let arg = b.polynomial_at(&coefficients, b.variable)?;
+    let ctx = b.ctx;
+    let cut = ctx
+        .registry()
+        .function("NonpositiveReals")
+        .ok_or_else(|| crate::internal("the principal logarithm cut is not registered"))?;
+    let cut = ctx.construct(cut, &[])?;
+    let on_cut = ctx.construct_builtin(BuiltinFunction::Element, &[arg, cut])?;
+    let off_cut = ctx.construct_builtin(BuiltinFunction::Not, &[on_cut])?;
+    let projection = b.function("real_part", b.multiply(&[alpha, b.logarithm(arg, false)?])?)?;
+    ctx.guarded(b.multiply(&[b.integer(2)?, projection])?, &[off_cut])
 }

@@ -95,7 +95,7 @@ impl Tower<'_, '_, '_> {
                     )?,
                 )?;
             }
-            let Some(log) = build::logarithms::term(k, &self.b, &term)? else {
+            let Some(log) = build::logarithms::term_in_tower(k, &self.b, &term)? else {
                 return Ok(Decision::Unsupported);
             };
             out.push(log);

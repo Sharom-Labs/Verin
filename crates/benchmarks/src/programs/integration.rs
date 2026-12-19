@@ -247,6 +247,34 @@ fn contour<const I: usize>(session: &Session<'_, '_>) -> Result<String, Error> {
     if !ctx.is_complete(answer, Default::default())? {
         return Err(error());
     }
+    let reference = parse(ctx, expected)?;
+    let parts = if I == 9 {
+        ["real_part", "imaginary_part"]
+            .into_iter()
+            .map(|name| {
+                let f = ctx.registry().function(name).ok_or_else(error)?;
+                Ok::<_, Error>((
+                    ctx.construct(f, &[answer])?,
+                    ctx.construct(f, &[reference])?,
+                ))
+            })
+            .collect::<Result<Vec<_>, _>>()?
+    } else {
+        vec![(answer, reference)]
+    };
+    for (answer, reference) in parts {
+        enclosed_reference(ctx, answer, reference)?;
+    }
+    Ok("complete, enclosed reference".into())
+}
+
+fn enclosed_reference(ctx: &Ctx<'_>, answer: Expr, reference: Expr) -> Result<(), Error> {
+    let error = || {
+        Error::new(
+            ErrorKind::Internal,
+            "value did not agree with the enclosed reference",
+        )
+    };
     let interval = |v| -> Result<(Expr, Expr), Error> {
         let numerical = ctx.force(ctx.numeric(
             v,
@@ -265,32 +293,44 @@ fn contour<const I: usize>(session: &Session<'_, '_>) -> Result<String, Error> {
         };
         Ok((*lo, *hi))
     };
-    let reference = parse(ctx, expected)?;
-    let parts = if I == 9 {
-        ["real_part", "imaginary_part"]
-            .into_iter()
-            .map(|name| {
-                let f = ctx.registry().function(name).ok_or_else(error)?;
-                Ok::<_, Error>((
-                    ctx.construct(f, &[answer])?,
-                    ctx.construct(f, &[reference])?,
-                ))
-            })
-            .collect::<Result<Vec<_>, _>>()?
-    } else {
-        vec![(answer, reference)]
-    };
-    for (answer, reference) in parts {
-        let (lo, hi) = interval(answer)?;
-        let (reference_lo, reference_hi) = interval(reference)?;
-        for (a, b) in [(lo, reference_hi), (reference_lo, hi)] {
-            let condition = ctx.construct_builtin(BuiltinFunction::LessOrEqual, &[a, b])?;
-            if ctx.always(condition, Default::default())? != Truth::True {
-                return Err(error());
-            }
+    let (lo, hi) = interval(answer)?;
+    let (reference_lo, reference_hi) = interval(reference)?;
+    for (a, b) in [(lo, reference_hi), (reference_lo, hi)] {
+        let condition = ctx.construct_builtin(BuiltinFunction::LessOrEqual, &[a, b])?;
+        if ctx.always(condition, Default::default())? != Truth::True {
+            return Err(error());
         }
     }
-    Ok("complete, enclosed reference".into())
+    Ok(())
+}
+
+fn guarded_residue_primitive(session: &Session<'_, '_>) -> Result<String, Error> {
+    let ctx = session.ctx();
+    let x = declared(ctx, "x", "Reals")?;
+    let f = parse(
+        ctx,
+        "(exp(x)+1)/(exp(x)^3+3*x*exp(x)^2+(3*x^2+1)*exp(x)+x^3+x+1)",
+    )?;
+    let answer = session.measure(|| {
+        ctx.force(ctx.integrate(
+            f,
+            x,
+            IntegrateOptions {
+                method: IntegrateMethod::Risch,
+                ..Default::default()
+            },
+        )?)
+    })?;
+    if !ctx.is_complete(answer, Default::default())? {
+        return Err(Error::new(
+            ErrorKind::Internal,
+            "expected an elementary local primitive",
+        ));
+    }
+    let derivative = ctx.force(ctx.derivative(answer, x, Default::default())?)?;
+    let at_zero = ctx.substitute(derivative, &[(x, parse(ctx, "0")?)], Default::default())?;
+    enclosed_reference(ctx, at_zero, parse(ctx, "2/3")?)?;
+    Ok("complete, checked derivative".into())
 }
 
 fn weighted_quadrature<const I: usize>(session: &Session<'_, '_>) -> Result<String, Error> {
@@ -487,6 +527,7 @@ pub(crate) fn programs() -> Vec<(String, crate::session::Program)> {
         ("positive-dependent-logarithms", nested_tower::<9>),
         ("dependent-composed-exponentials", nested_tower::<10>),
         ("dependent-composed-logarithms", nested_tower::<11>),
+        ("guarded-residue-primitive", guarded_residue_primitive),
         ("rational-keyhole", contour::<0>),
         ("fourier-semicircle", contour::<1>),
         ("logarithmic-keyhole", contour::<2>),
