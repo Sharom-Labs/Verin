@@ -475,6 +475,10 @@ int main(void) {
                           &integration, &primitive) == VERIN_OK);
     CHECK(verin_is_complete(ctx, primitive, NULL, &complete) == VERIN_OK && complete);
 
+    CHECK(verin_integrate(ctx, parse(ctx, "1/(1+exp(t+exp(t^2))+exp(t)*exp(exp(t^2)))-t*(1+2*t*exp(t^2))*(exp(t+exp(t^2))+exp(t)*exp(exp(t^2)))/(1+exp(t+exp(t^2))+exp(t)*exp(exp(t^2)))^2"), t,
+                          &integration, &primitive) == VERIN_OK);
+    CHECK(verin_is_complete(ctx, primitive, NULL, &complete) == VERIN_OK && complete);
+
     CHECK(verin_integrate(ctx, parse(ctx, "1/(1+exp(2*exp(x)))-2*x*exp(x)*exp(exp(x))^2/(1+exp(2*exp(x)))^2"), x,
                           &integration, &primitive) == VERIN_OK);
     CHECK(verin_is_complete(ctx, primitive, NULL, &complete) == VERIN_OK && complete);

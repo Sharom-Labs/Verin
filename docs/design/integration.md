@@ -726,6 +726,13 @@ prove positivity in the original expressions. A single relation can mix
 composed and rational-argument logarithms: the formal lower field includes
 the base variable as well as the lower generators.
 
+Exponential argument relations likewise mix rational and composed heads.
+For example, compare `x+exp(x²)`, `exp(x²)`, and `x` as formal rational
+functions over the common lower field to identify the exact product
+identity. Prefer rational-argument heads in the basis so their replacements
+do not introduce taller towers. A head used inside another argument is
+not rewritten by this pass; readmission still checks the new field.
+
 For an exponential generator with an integer linear term $n\log(a)$
 in its exponent, proved positivity of $a$ allows extracting the lower-field
 factor $a^n$ before readmission. This can identify generators whose

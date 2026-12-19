@@ -500,6 +500,46 @@ fn rational_gauge_at_primitive_infinity_differentiates_back() {
 }
 
 #[test]
+#[ignore = "slow: generated towers with mixed exponential argument relations"]
+fn mixed_exponential_coordinates_differentiate_back() {
+    use crate::engine::*;
+    use verin_checking::checkers::{ClosedEvaluation, RealComponent, evaluate_closed};
+    with_plain_ctx(|ctx| {
+        declare(ctx, &[("x", "Reals")]);
+        let x = parse(ctx, "x");
+        for n in [1, 2, 3] {
+            let t = "exp(x^2)";
+            let u = format!("exp({n}*x+{t})");
+            let v = format!("exp({t})");
+            let w = format!("exp({n}*x)");
+            let d = format!("1+{u}+{w}*{v}");
+            let source = parse(
+                ctx,
+                &format!("1/({d})-x*({n}+2*x*{t})*({u}+{w}*{v})/({d})^2"),
+            );
+            let result = integrate_with(ctx, source, "x", "risch")?;
+            assert!(
+                ctx.is_complete(result, Default::default())?,
+                "{}",
+                text(ctx, result)
+            );
+            let back = ctx.force(ctx.derivative(result, x, DerivativeOptions::default())?)?;
+            for point in ["-1/2", "1"] {
+                let at =
+                    |value| ctx.substitute(value, &[(x, parse(ctx, point))], Default::default());
+                let diff = ctx.add(at(back)?, ctx.multiply(parse(ctx, "-1"), at(source)?)?)?;
+                assert!(match evaluate_closed(ctx, diff, 38)? {
+                    ClosedEvaluation::Real(RealComponent::Exact(q)) => q.is_zero(),
+                    ClosedEvaluation::Real(RealComponent::Enclosed(b)) => b.contains_zero(),
+                    _ => false,
+                });
+            }
+        }
+        Ok(())
+    });
+}
+
+#[test]
 #[ignore = "slow: joint fractional gauges checked by certified differentiation"]
 fn cancelling_fractional_gauges_differentiate_back() {
     use crate::engine::*;

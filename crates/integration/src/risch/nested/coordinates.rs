@@ -154,14 +154,18 @@ fn composed_field(
     let dep = &mut Dependence::new(b.variable);
     let mut inner = Vec::new();
     let mut candidates = Vec::new();
+    let mut base_exponentials = Vec::new();
     for &head in heads {
         let mut generators = Vec::new();
         collect(ctx, dep, head.1, &mut generators)?;
-        if head.2 == exponential && (!exponential || !generators.is_empty()) {
-            // A composed logarithm can depend on a rational-argument
-            // logarithm as well as another composed one. Treat both as
-            // columns in the same formal lower field.
-            candidates.push(head);
+        if head.2 == exponential {
+            if exponential && generators.is_empty() {
+                base_exponentials.push(head);
+            } else {
+                // Mixed relations can involve rational-argument heads
+                // as well as genuinely composed heads.
+                candidates.push(head);
+            }
         }
         for h in generators {
             if !inner.contains(&h) {
@@ -172,6 +176,11 @@ fn composed_field(
     if candidates.len() < 2 {
         return Ok(None);
     }
+    // Prefer a lower generator as a basis column when possible. This
+    // avoids replacing a rational-argument exponential by a quotient of
+    // two later generators, which needlessly raises tower height.
+    base_exponentials.append(&mut candidates);
+    let mut candidates = base_exponentials;
     // Never replace a generator also used inside another argument. In
     // particular, a replacement must not contain any of its own sources.
     let mut i = 0;

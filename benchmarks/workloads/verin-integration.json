@@ -345,6 +345,24 @@
     }
    },
    {
+    "id": "verin:integrate:risch-mixed-exponential-coordinates",
+    "title": "Dependent exponential coordinates across base and composed arguments",
+    "source": {
+     "kind": "verin",
+     "pointer": "crates/benchmarks/src/programs/integration.rs",
+     "license": "MIT OR Apache-2.0 OR BSD-3-Clause",
+     "redistributable": true
+    },
+    "program": {
+     "language": "rust",
+     "function": "integration::nested_tower::<18>"
+    },
+    "translation": "Check a derivative using an exponent relation that mixes two composed arguments and the base variable.",
+    "expected": {
+     "text": "complete, checked derivative"
+    }
+   },
+   {
     "id": "verin:integrate:rational-keyhole",
     "title": "Half-line rational integral with repeated poles",
     "source": {
