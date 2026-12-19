@@ -94,19 +94,10 @@ impl ComplexBox {
         })
     }
 
-    /// Short multiplication by an exact signed power of two. Both
-    /// components scale by the same change of binary grid, and the radii
-    /// use the absolute multiplier even when it reverses the endpoints.
-    pub(crate) fn scale_binary(&self, scale: &Gaussian) -> Option<ComplexBox> {
-        if !scale.is_real() {
-            return None;
-        }
-        let numerator = scale.real.numerator().to_i64()?;
-        let denominator = scale.real.denominator().to_i64()? as u64;
-        if !numerator.unsigned_abs().is_power_of_two() || !denominator.is_power_of_two() {
-            return None;
-        }
-        let shift = i64::from(numerator.trailing_zeros()) - i64::from(denominator.trailing_zeros());
+    /// Short multiplication by a binary power times `i^turns`, exact.
+    /// The quarter-turn swaps and negates components without rounding;
+    /// the radii follow the same axis permutation but never change sign.
+    pub(crate) fn scale_binary(&self, shift: i64, turns: u8) -> Option<ComplexBox> {
         let dyadic = |value: &Dyadic, negative| {
             let mantissa = value.mantissa().to_i64()?;
             let mantissa = if negative {
@@ -117,21 +108,23 @@ impl ComplexBox {
             let exponent = value.exponent().checked_add(shift)?;
             Dyadic::from_parts(Integer::from_i64(mantissa), exponent).ok()
         };
-        let ball = |value: &Ball| {
+        let ball = |value: &Ball, negative| {
             Ball::new(
-                dyadic(value.midpoint(), numerator < 0)?,
+                dyadic(value.midpoint(), negative)?,
                 &dyadic(value.radius(), false)?,
             )
             .ok()
         };
-        Some(if self.is_real() {
-            ComplexBox::real(ball(&self.real)?)
+        let minus = turns & 2 != 0;
+        if turns & 1 == 0 && self.is_real() {
+            return Some(ComplexBox::real(ball(&self.real, minus)?));
+        }
+        let (real, imaginary) = if turns & 1 == 0 {
+            (ball(&self.real, minus)?, ball(&self.imaginary, minus)?)
         } else {
-            ComplexBox {
-                real: ball(&self.real)?,
-                imaginary: ball(&self.imaginary)?,
-            }
-        })
+            (ball(&self.imaginary, !minus)?, ball(&self.real, minus)?)
+        };
+        Some(ComplexBox { real, imaginary })
     }
 
     /// `(a + bi)(c + di) = (ac - bd) + (ad + bc) i`.

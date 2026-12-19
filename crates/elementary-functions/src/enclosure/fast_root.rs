@@ -179,6 +179,17 @@ fn point(x: &Dyadic, precision: u64, run: &Run) -> Result<Ball> {
         let word = word as u64;
         if width <= STACK_RADICAND_BITS {
             let (root, remainder) = stack_shifted_root(word, shift as u64, width);
+            if remainder != 0
+                && root < 1 << 62
+                && let Some(half_grid) = exponent.checked_sub(1)
+            {
+                // The floor and its successor bracket the true root.
+                // Centre between them to keep one grid unit of width,
+                // without allocating a larger mantissa to hold the half.
+                let midpoint =
+                    Dyadic::from_parts(Integer::from_i64((2 * root + 1) as i64), half_grid)?;
+                return Ball::new(midpoint, &Dyadic::power_of_two(half_grid));
+            }
             let midpoint = super::short_series::dyadic_from_stack(root as i128, exponent)?;
             return if remainder == 0 {
                 Ok(Ball::from_dyadic(midpoint))

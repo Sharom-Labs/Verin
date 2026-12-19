@@ -15,6 +15,40 @@ use super::enclosures::{Enclosures, classify};
 use super::gaussian::{Gaussian, PowerResult};
 use super::undefined::{Term, sample};
 
+/// A product of one enclosure and any number of exact signed binary
+/// powers on the real and imaginary axes is a scaling and a quarter-turn.
+/// Combine those factors before touching the enclosure: `i*x/2` need not
+/// multiply two rounded rectangles merely to move their axes.
+fn exact_axis_product(values: &[Evaluation]) -> Option<ComplexBox> {
+    let mut found = None;
+    let mut shift = 0i64;
+    let mut turns = 0u8;
+    for value in values {
+        match value {
+            Evaluation::Approximate(boxed) if found.is_none() => found = Some(boxed),
+            Evaluation::Value(exact) => {
+                let (part, axis) = if exact.is_real() {
+                    (&exact.real, 0)
+                } else if exact.real.is_zero() {
+                    (&exact.imaginary, 1)
+                } else {
+                    return None;
+                };
+                let n = part.numerator().to_i64()?;
+                let d = part.denominator().to_i64()? as u64;
+                if !n.unsigned_abs().is_power_of_two() || !d.is_power_of_two() {
+                    return None;
+                }
+                let exponent = i64::from(n.trailing_zeros()) - i64::from(d.trailing_zeros());
+                shift = shift.checked_add(exponent)?;
+                turns = (turns + axis + if n < 0 { 2 } else { 0 }) & 3;
+            }
+            _ => return None,
+        }
+    }
+    found?.scale_binary(shift, turns)
+}
+
 /// The value of an expression at a point.
 #[derive(Clone, Debug, PartialEq)]
 pub(crate) enum Evaluation {
@@ -358,16 +392,11 @@ impl<'c, 'w> Evaluator<'c, 'w> {
         let [first, rest @ ..] = values else {
             unreachable!("a boxed fold has at least one enclosed factor or term");
         };
-        if self.closed_root && !is_sum {
-            match values {
-                [Evaluation::Value(scale), Evaluation::Approximate(enclosed)]
-                | [Evaluation::Approximate(enclosed), Evaluation::Value(scale)] => {
-                    if let Some(scaled) = enclosed.scale_binary(scale) {
-                        return Ok(Evaluation::Approximate(scaled));
-                    }
-                }
-                _ => {}
-            }
+        if self.closed_root
+            && !is_sum
+            && let Some(scaled) = exact_axis_product(values)
+        {
+            return Ok(Evaluation::Approximate(scaled));
         }
         let (mut total, remaining) = if !self.closed_root {
             let identity = if is_sum {
