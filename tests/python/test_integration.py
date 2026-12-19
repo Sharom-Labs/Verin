@@ -55,6 +55,18 @@ def test_unevaluated_integral_keeps_the_integrand_and_differential_in_pretty():
     assert e.to_latex() == r"\int \left(x + 1\right)^{2}\,\mathrm{d}x"
 
 
+def test_risch_obstruction_is_reachable_from_the_incomplete_part():
+    from verin import Attempt
+
+    result = Expression.parse("log(x)**2/(x+1)").integrate(x, method="risch")
+    (part,) = result.incomplete_parts()
+    (attempt,) = part.attempts
+    assert isinstance(attempt, Attempt)
+    assert attempt.method == "risch"
+    assert attempt.outcome == "not elementary"
+    assert "simple-pole" in attempt.reason
+
+
 def test_transcendental_method():
     e = Expression.parse("x * exp(x)")
     assert e.integrate(x, method="risch") == Expression.parse("(x - 1)*exp(x)")

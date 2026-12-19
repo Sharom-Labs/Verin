@@ -117,7 +117,9 @@ fn image_reduction(
     }
     unreachable!()
 }
-pub(super) fn exponential(k: &K<'_, '_>, h: &F, f: &F) -> Result<Option<F>, Error> {
+/// `None` is reserved for an unsupported equation or a resource cutoff;
+/// `Err(degree)` is an exact obstruction, not a search failure.
+pub(super) fn exponential(k: &K<'_, '_>, h: &F, f: &F) -> Result<Option<Result<F, usize>>, Error> {
     let q = &RationalField { ctx: k.ctx };
     let (a, d) = parts(q, f)?;
     let (h, den) = parts(q, h)?;
@@ -139,10 +141,10 @@ pub(super) fn exponential(k: &K<'_, '_>, h: &F, f: &F) -> Result<Option<F>, Erro
         )?;
         image_reduction(q, &v, &m, &p::multiply(q, &a, &v)?, limit)?
     };
-    if !r.is_zero() {
-        return Ok(None);
+    if let Some(degree) = r.degree() {
+        return Ok(Some(Err(degree)));
     }
-    k.divide(&lift(k, &b)?, &lift(k, &d)?).map(Some)
+    Ok(Some(Ok(k.divide(&lift(k, &b)?, &lift(k, &d)?)?)))
 }
 
 /// Limited integration: f = Dv + c Du/u. The square-free proper part
@@ -158,7 +160,7 @@ pub(super) fn limited(k: &K<'_, '_>, h: &F, f: &F) -> Result<Option<(F, F)>, Err
         &lift(k, &reduced.squarefree)?,
     )?;
     let c = k.divide(&r, h)?;
-    if k.as_rational(&c).is_none() {
+    if !k.is_constant(&c) {
         return Ok(None);
     }
     let v = k.add(

@@ -439,6 +439,23 @@ int main(void) {
     CHECK(verin_derivative(ctx, primitive, x, NULL, &back) == VERIN_OK);
     CHECK(back == monomial);
 
+    /* A proof of non-elementarity is a search record on the held part. */
+    verin_integrate_options_init(&integration);
+    integration.method = VERIN_INTEGRATE_METHOD_RISCH;
+    CHECK(verin_integrate(ctx, parse(ctx, "1/(1+log(x)^2)"), x,
+                          &integration, &primitive) == VERIN_OK);
+    verin_value* diagnostics = NULL;
+    CHECK(verin_incomplete_parts(ctx, primitive, NULL, &diagnostics) == VERIN_OK);
+    const verin_value* attempts = verin_value_list_item(verin_value_list_item(diagnostics, 0), 3);
+    CHECK(verin_value_list_length(attempts) == 1);
+    const verin_attempt* attempt = verin_value_list_item(attempts, 0);
+    char* outcome = NULL;
+    size_t outcome_length = 0;
+    CHECK(verin_value_text(verin_value_list_item(attempt, 1), &outcome, &outcome_length) == VERIN_OK);
+    CHECK(strcmp(outcome, "not elementary") == 0);
+    verin_text_free(outcome);
+    verin_value_free(diagnostics);
+
     /* The same generated entry point finds a complete real radical primitive. */
     verin_expression coordinate = VERIN_NO_EXPRESSION;
     CHECK(verin_symbol(ctx, "radical_x", 9, &real, &coordinate) == VERIN_OK);

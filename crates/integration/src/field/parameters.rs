@@ -65,6 +65,10 @@ impl<'c, 'w> ParameterField<'c, 'w> {
         }
     }
 
+    pub(crate) fn is_constant(&self, a: &ParameterFraction) -> bool {
+        constant_value(&a.numerator).is_some() && constant_value(&a.denominator).is_some()
+    }
+
     /// The rational value of a constant element.
     pub(crate) fn as_rational(&self, a: &ParameterFraction) -> Option<Rational> {
         let numerator = constant_value(&a.numerator)?;

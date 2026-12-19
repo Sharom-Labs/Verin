@@ -86,6 +86,37 @@ fn obstruction_is_not_a_search_failure() {
     }
 }
 #[test]
+fn incomplete_risch_results_explain_which_obstruction_was_proved() {
+    for (input, obstruction) in [
+        ("exp(1/x)^2/x", Some("exponential power")),
+        ("log(x)^2/(x+1)", Some("logarithm power")),
+        ("1/(1+log(x)^2)", Some("normal-pole residue")),
+        ("exp(sin(x^2))", None),
+    ] {
+        with_plain_ctx(|ctx| {
+            let f = integrate_with(ctx, parse(ctx, input), "x", "risch")?;
+            let parts = ctx.incomplete_parts(f, Default::default())?;
+            assert_eq!(parts.len(), 1, "{input}");
+            let attempts = &parts[0].attempts;
+            if let Some(obstruction) = obstruction {
+                assert_eq!(
+                    attempts.len(),
+                    1,
+                    "{input}: {} {f:?} {parts:?}",
+                    text(ctx, f)
+                );
+                assert_eq!(attempts[0].method, "risch");
+                assert_eq!(attempts[0].outcome, "not elementary");
+                assert!(attempts[0].reason.contains(obstruction), "{attempts:?}");
+            } else {
+                assert!(attempts.is_empty(), "{attempts:?}");
+            }
+            Ok(())
+        });
+    }
+}
+
+#[test]
 #[ignore = "slow: polynomial and cyclic Risch equations"]
 fn modes() {
     certified(

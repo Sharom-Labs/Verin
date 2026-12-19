@@ -139,6 +139,14 @@ pub(crate) fn describe(ctx: &Ctx<'_>, e: Expr) -> Result<String, Error> {
             entry.reason, entry.hint
         )
         .expect("write to String");
+        for attempt in entry.attempts {
+            write!(
+                text,
+                "\n- {}: {} — {}",
+                attempt.method, attempt.outcome, attempt.reason
+            )
+            .expect("write to String");
+        }
     }
     Ok(text)
 }

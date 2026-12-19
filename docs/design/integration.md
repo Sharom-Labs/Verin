@@ -489,8 +489,16 @@ check after timing, since a held integral also differentiates back.
 
 ### Non-elementarity
 
-An unevaluated result says nothing by itself. When recording, a recognized obstruction
-adds a `not_elementary` certificate **before** the ordinary `antiderivative` step. It claims
+An unevaluated result says nothing by itself. On the supported one-generator
+extension, a nonconstant residue polynomial, a failed limited integral, or a
+nonzero remainder in the bounded Risch differential equation provides an exact
+obstruction. In Python inspect `result.incomplete_parts()[0].attempts` for an
+`Attempt` with `method == "risch"`, `outcome == "not elementary"`, and the
+obstruction in `reason`. This is search information, not a derivation `Step`.
+An unsupported extension or cutoff does not produce a negative attempt.
+
+When recording, certain recognized obstructions additionally put the legacy
+`not_elementary` certificate **before** the ordinary `antiderivative` step. It claims
 that `f` has no elementary primitive as a differential-field element, not that no special
 function or local analytic primitive exists. The claim is `(f,x)`; the v1 payload starts
 `[f,x,t,U,V,A,D]`, polynomials encoded as tuples of rational coefficients in ascending
@@ -511,7 +519,8 @@ the obstruction checker is not extracted and returns `inconclusive` on success.
   residue `(A/D)/(Dt|ₜ₌ᵣ−Dr)`. A nonzero denominator and nonconstant quotient contradict
   Liouville. Examples: `1/log(x)` and `1/(x+exp(x))`.
 
-This is `VerinProved`, not `LeanCertified`. Formalizing the negative implication would
+The search deductions above use exact field arithmetic; the legacy checker does not
+certify the negative implication. Formalizing it would
 require Liouville's theorem for elementary extensions with algebraically closed constants,
 trace/norm descent, the monomial structure tests, and the pole and degree arguments above.
 The existing Lean citations are for the **positive derivative claim only**. Unrecognized

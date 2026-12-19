@@ -37,7 +37,7 @@ pub use call_budget::{
 pub use call_budget::{RESUME_BUDGETED as BUDGETED_PENDING_OPERATION, pending_budget_source};
 pub use incomplete::{TruthCompleteness, incomplete_error, register_incomplete_calls};
 pub use retry::{evaluate_incomplete, rational as construct_rational, retry_incomplete};
-pub use verin_kernel::{IncompletePart, Report, ReportEvidence, ReportStep};
+pub use verin_kernel::{Attempt, IncompletePart, Report, ReportEvidence, ReportStep};
 
 use std::collections::HashMap;
 use std::sync::OnceLock;

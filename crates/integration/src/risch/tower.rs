@@ -3,6 +3,13 @@
 //! part before reducing the normal denominator.
 use super::*;
 use crate::build::Expressible;
+use verin_kernel::Attempt;
+
+enum Decision<T> {
+    Elementary(T),
+    NonElementary(String),
+    Unsupported,
+}
 
 struct Tower<'a, 'c, 'w> {
     k: &'a K<'c, 'w>,
@@ -21,7 +28,7 @@ impl Tower<'_, '_, '_> {
 
     /// For a monic gcd s, Dlog(s) has polynomial part deg(s) h in
     /// an exponential extension. Sum α deg(s) over roots via the trace.
-    fn normal(&self, a: &P, d: &P, out: &mut Vec<Expr>) -> Result<Option<F>, Error> {
+    fn normal(&self, a: &P, d: &P, out: &mut Vec<Expr>) -> Result<Decision<F>, Error> {
         let k = self.k;
         let r = rational::hermite::differential(k, a, d, |v| self.derive(v))?;
         let at = |p| build::polynomial(k, &self.b, p, self.b.variable);
@@ -30,11 +37,11 @@ impl Tower<'_, '_, '_> {
         }
         let (extra, proper) = p::divide_with_remainder(k, &r.remaining, &r.squarefree)?;
         if extra.degree_or_zero() > 0 {
-            return Ok(None);
+            return Ok(Decision::Unsupported);
         }
         let mut c = extra.coefficient(k, 0);
         if proper.is_zero() {
-            return Ok(Some(c));
+            return Ok(Decision::Elementary(c));
         }
         let dd = self.derive(&r.squarefree)?;
         // Test the monic resultant *before* factoring. Its roots are
@@ -44,7 +51,13 @@ impl Tower<'_, '_, '_> {
         let resultant = rational::logarithm::resultant_in_t(k, &proper, &r.squarefree, &dd)
             .and_then(|v| p::monic(k, &v))?;
         let Some(cs) = k.rational_coefficients(&resultant) else {
-            return Ok(None);
+            k.check()?;
+            if resultant.coefficients().iter().any(|c| !k.is_constant(c)) {
+                return Ok(Decision::NonElementary(
+                    "The normal-pole residue polynomial after differential Hermite reduction has a nonconstant coefficient; Liouville residues must be constant.".into(),
+                ));
+            }
+            return Ok(Decision::Unsupported);
         };
         let mut factors = vec![];
         for factor in q.irreducible_factors(&Polynomial::new(q, cs))? {
@@ -62,14 +75,14 @@ impl Tower<'_, '_, '_> {
                 )?;
             }
             let Some(log) = build::logarithms::term(k, &self.b, &term)? else {
-                return Ok(None);
+                return Ok(Decision::Unsupported);
             };
             out.push(log);
         }
-        Ok(Some(c))
+        Ok(Decision::Elementary(c))
     }
 
-    fn solve(&self, b: &Builder<'_, '_>, a: &P, d: &P) -> Result<Option<Expr>, Error> {
+    fn solve(&self, b: &Builder<'_, '_>, a: &P, d: &P) -> Result<Decision<Expr>, Error> {
         let k = self.k;
         let (a, d) = rational::lowest_terms(k, a, d)?;
         let (poly, rem) = p::divide_with_remainder(k, &a, &d)?;
@@ -80,7 +93,7 @@ impl Tower<'_, '_, '_> {
         };
         let normal = P::new(k, d.coefficients()[order..].to_vec());
         if normal.degree_or_zero() > 12 {
-            return Ok(None);
+            return Ok(Decision::Unsupported);
         }
         let special = P::monomial(k, k.one(), order);
         let (principal, rest) = if order == 0 {
@@ -97,8 +110,10 @@ impl Tower<'_, '_, '_> {
             (principal, rest)
         };
         let mut out = vec![];
-        let Some(extra) = self.normal(&rest, &normal, &mut out)? else {
-            return Ok(None);
+        let extra = match self.normal(&rest, &normal, &mut out)? {
+            Decision::Elementary(extra) => extra,
+            Decision::NonElementary(reason) => return Ok(Decision::NonElementary(reason)),
+            Decision::Unsupported => return Ok(Decision::Unsupported),
         };
         let mut constant = k.add(&extra, &poly.coefficient(k, 0))?;
         let t = self.b.variable;
@@ -120,8 +135,14 @@ impl Tower<'_, '_, '_> {
                     continue;
                 }
                 let h = k.multiply(&self.h, &k.integer(j)?)?;
-                let Some(y) = base::exponential(k, &h, f)? else {
-                    return Ok(None);
+                let y = match base::exponential(k, &h, f)? {
+                    Some(Ok(y)) => y,
+                    Some(Err(degree)) => {
+                        return Ok(Decision::NonElementary(format!(
+                            "The Risch differential equation for exponential power {j} has no rational solution: reduction against its polynomial image leaves a nonzero remainder of degree {degree}."
+                        )));
+                    }
+                    None => return Ok(Decision::Unsupported),
                 };
                 out.push(
                     b.multiply(&[k.expression(&self.b, &y)?, b.ctx.power(t, b.integer(j)?)?])?,
@@ -136,7 +157,9 @@ impl Tower<'_, '_, '_> {
                     &k.multiply(&self.h, &k.multiply(&n, &y[j + 1])?)?,
                 )?;
                 let Some((v, c)) = base::limited(k, &self.h, &f)? else {
-                    return Ok(None);
+                    return Ok(Decision::NonElementary(format!(
+                        "The reduced coefficient of logarithm power {j} has a simple-pole part that is not a constant multiple of the logarithmic derivative of the argument."
+                    )));
                 };
                 y[j] = v;
                 y[j + 1] = k.add(&y[j + 1], &k.divide(&c, &n)?)?;
@@ -145,10 +168,10 @@ impl Tower<'_, '_, '_> {
             out.push(build::polynomial(k, &self.b, &P::new(k, y), t)?);
         }
         let Some(lower) = base::integrate(b, &constant)? else {
-            return Ok(None);
+            return Ok(Decision::Unsupported);
         };
         out.push(lower);
-        b.add(&out).map(Some)
+        b.add(&out).map(Decision::Elementary)
     }
 }
 
@@ -229,5 +252,20 @@ pub(super) fn integrate(
         h,
         exp,
     };
-    tower.solve(b, &f.numerator, &f.denominator)
+    match tower.solve(b, &f.numerator, &f.denominator)? {
+        Decision::Elementary(answer) => Ok(Some(answer)),
+        Decision::NonElementary(reason) => {
+            let part = crate::function::unevaluated(ctx, e, x)?;
+            ctx.record_attempt(
+                part,
+                Attempt {
+                    method: "risch".into(),
+                    outcome: "not elementary".into(),
+                    reason,
+                },
+            )?;
+            Ok(None)
+        }
+        Decision::Unsupported => Ok(None),
+    }
 }

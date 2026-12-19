@@ -30,6 +30,7 @@ pub(crate) fn incomplete_parts(ctx: &Ctx<'_>, e: Expr) -> Result<Vec<IncompleteP
             part,
             reason: reason.into(),
             hint: hint.into(),
+            attempts: ctx.attempts(part),
         });
         ControlFlow::Continue(())
     })?;

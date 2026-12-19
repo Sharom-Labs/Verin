@@ -12,7 +12,9 @@ use std::sync::{Mutex, MutexGuard, OnceLock};
 use verin_execution::EngineMemory;
 
 use crate::node::Node;
-use crate::{Decorations, Error, ErrorKind, Expr, Facts, PendingId, PendingSpec, SymbolId};
+use crate::{
+    Attempt, Decorations, Error, ErrorKind, Expr, Facts, PendingId, PendingSpec, SymbolId,
+};
 
 use arena::{Arena, ArenaFull};
 use intern::{Entry, InternTable};
@@ -103,6 +105,7 @@ pub(crate) struct Store {
     /// (not [`IdMap`](crate::IdMap)) against collision flooding.
     symbol_index: Mutex<HashMap<SymbolKey, Expr>>,
     operators: Mutex<HashMap<String, Expr>>,
+    attempts: Mutex<HashMap<Expr, Vec<Attempt>>>,
     pendings: Arena<PendingEntry, { arena::SPARSE }>,
     /// As `symbol_index`.
     pending_index: Mutex<HashMap<u128, Expr>>,
@@ -143,6 +146,7 @@ impl Store {
             symbols: Arena::new(),
             symbol_index: Mutex::new(HashMap::new()),
             operators: Mutex::new(HashMap::new()),
+            attempts: Mutex::new(HashMap::new()),
             pendings: Arena::new(),
             pending_index: Mutex::new(HashMap::new()),
             memory,
@@ -156,6 +160,24 @@ impl Store {
             self.accounted.fetch_add(bytes, Ordering::Relaxed);
             self.memory.allocate(bytes);
         }
+    }
+
+    pub(crate) fn record_attempt(&self, part: Expr, attempt: Attempt) {
+        let mut notes = lock(&self.attempts);
+        let records = notes.entry(part).or_default();
+        if let Err(at) = records.binary_search(&attempt) {
+            self.account(
+                (std::mem::size_of::<Attempt>()
+                    + attempt.method.capacity()
+                    + attempt.outcome.capacity()
+                    + attempt.reason.capacity()) as u64,
+            );
+            records.insert(at, attempt);
+        }
+    }
+
+    pub(crate) fn attempts(&self, part: Expr) -> Vec<Attempt> {
+        lock(&self.attempts).get(&part).cloned().unwrap_or_default()
     }
 
     pub(crate) fn name_operator(&self, name: &str, operator: Expr) -> Result<(), Error> {

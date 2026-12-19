@@ -489,6 +489,7 @@ pub fn publish_parts(
                         part,
                         reason: reason.key().into(),
                         hint: reason.hint().into(),
+                        attempts: ctx.attempts(part),
                     })
                     .collect(),
             },

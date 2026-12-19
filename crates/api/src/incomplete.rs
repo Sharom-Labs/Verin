@@ -266,6 +266,7 @@ pub fn incomplete_error(ctx: &Ctx<'_>, expression: Expr) -> Result<Error, Error>
                 part: expression,
                 reason: reason.into(),
                 hint: hint.into(),
+                attempts: vec![],
             }],
         },
         hint,

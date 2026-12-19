@@ -262,6 +262,11 @@ size_t verin_value_list_length(const verin_value* value);
 /* Borrowed: valid while the list is; never freed on its own. NULL past the end. */
 const verin_value* verin_value_list_item(const verin_value* value, size_t index);
 
+/* A search record is a borrowed list row in incomplete_parts row[3].
+ * Its text fields are method, outcome, and reason, in that order.
+ * Use the ordinary value readers; its lifetime is that of the result list. */
+typedef verin_value verin_attempt;
+
 /* Serialized values: the VALU format (version 1) of docs/design/formats.md.
  * Expressions are written by structure and names, so the bytes mean the
  * same in every workspace and process. Bytes are freed with

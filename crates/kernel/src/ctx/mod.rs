@@ -322,6 +322,18 @@ impl<'w> Ctx<'w> {
         self.registry().fact_slot(name)
     }
 
+    /// Attach a search record to a held expression in this workspace.
+    /// This does not change expression identity or its serialized form.
+    pub fn record_attempt(&self, part: Expr, attempt: crate::Attempt) -> Result<(), Error> {
+        self.workspace.record(part)?;
+        self.workspace.store().record_attempt(part, attempt);
+        Ok(())
+    }
+
+    pub fn attempts(&self, part: Expr) -> Vec<crate::Attempt> {
+        self.workspace.store().attempts(part)
+    }
+
     // Recording.
 
     pub fn recording(&self) -> bool {
