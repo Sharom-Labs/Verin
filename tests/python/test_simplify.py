@@ -442,3 +442,57 @@ def test_gamma_search_can_rewrite_a_locally_tied_child(strategy):
     options = dict(method="gamma.recurrence", cost=lambda form: int(form != target))
     assert expression.simplify(**options) == expression
     assert expression.simplify(strategy=strategy, **options) == target
+
+
+def test_bessel_integer_order_parity_and_recurrence_are_smaller():
+    from math import factorial, fsum
+    from random import Random
+    from verin import Symbol
+
+    parse = Expression.parse
+    x = Symbol("bessel_test_x")
+    forms = [
+        (parse("bessel_j(2,-bessel_test_x)"), parse("bessel_j(2,bessel_test_x)")),
+        (parse("bessel_test_x*bessel_j(0,bessel_test_x)+bessel_test_x*bessel_j(2,bessel_test_x)"),
+         parse("2*bessel_j(1,bessel_test_x)")),
+    ]
+    reports = [source.simplify.report(method="bessel", minimum_evidence="proved") for source, _ in forms]
+    for report, (_, expected) in zip(reports, forms):
+        assert report.result == expected
+        assert sum(s.size_before - s.size_after for s in report.steps if s.accepted) > 0
+
+    def series(n, t):
+        return fsum((-1)**k * (t/2)**(2*k+n) / (factorial(k)*factorial(k+n)) for k in range(35))
+
+    # Substitute independent series values, with twelve decimal places kept
+    # as scaled integers. At these points the series tail is below rounding.
+    for t in Random(179).sample([n for n in range(-5, 6) if n], 7):
+        values = {parse(f"bessel_j({n},{u})"): round(10**12 * series(n, u))
+                  for n in range(3) for u in (t, -t)}
+        for (source, _), report in zip(forms, reports):
+            before = source.substitute({x: t}).substitute_exact(values)
+            after = report.result.substitute({x: t}).substitute_exact(values)
+            assert (Integer(20) - (before - after).magnitude()).sign() == Integer(1)
+    assert parse("bessel_j(0,0)") == Integer(1)
+    assert parse("bessel_j(2,0)") == Integer(0)
+
+
+def test_bessel_divided_recurrence_needs_a_nonzero_argument():
+    from verin import Symbol
+
+    parse = Expression.parse
+    Symbol("bessel_nonzero_x", domain=parse("PositiveReals"))
+    inside = parse("bessel_j(0,bessel_nonzero_x)+bessel_j(2,bessel_nonzero_x)")
+    outside = parse("bessel_j(0,x)+bessel_j(2,x)")
+    target = parse("2*bessel_j(1,bessel_nonzero_x)/bessel_nonzero_x")
+    assert inside.simplify(method="bessel", cost=lambda e: int(e != target)) == target
+    assert outside.simplify(method="bessel", cost=lambda e: int(e == outside)) == outside
+
+
+@pytest.mark.parametrize("strategy", ["search", "portfolio"])
+def test_bessel_search_can_rewrite_a_locally_tied_child(strategy):
+    expression = Expression.parse("bessel_j(-3,x)+3")
+    target = Expression.parse("3-bessel_j(3,x)")
+    options = dict(method="bessel", cost=lambda form: int(form != target))
+    assert expression.simplify(**options) == expression
+    assert expression.simplify(strategy=strategy, **options) == target

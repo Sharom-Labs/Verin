@@ -7,6 +7,7 @@
 //! `powers.combine`, `powers.denest`, `logs`, `rational`); `terms` is a
 //! proposal.
 
+mod bessel;
 mod components;
 mod fu;
 mod fu_chains;
@@ -79,6 +80,7 @@ pub const FAMILIES: &[&str] = &[
     "radicals",
     "kronecker",
     "gamma",
+    "bessel",
 ];
 
 /// Every built-in method, in the order they run (the order of a selection
@@ -245,6 +247,16 @@ pub static METHODS: &[Method] = &[
         applies: Some(gamma::applies),
     },
     Method {
+        name: "bessel",
+        family: "bessel",
+        description: "Contract Bessel J parity and adjacent-order recurrences at integer order.",
+        run: bessel::simplify,
+        heads: &[B::Add],
+        named: false,
+        base_head: None,
+        applies: None,
+    },
+    Method {
         name: "terms",
         family: "terms",
         description: "Collect terms with a common factor: a·x + b·x to (a + b)·x.",
@@ -255,6 +267,31 @@ pub static METHODS: &[Method] = &[
         applies: None,
     },
 ];
+
+const fn method_index(name: &str) -> usize {
+    let mut i = 0;
+    while i < METHODS.len() {
+        if const_str_eq(METHODS[i].name, name) {
+            return i;
+        }
+        i += 1;
+    }
+    panic!("unknown method")
+}
+
+const fn const_str_eq(a: &str, b: &str) -> bool {
+    if a.len() != b.len() {
+        return false;
+    }
+    let mut i = 0;
+    while i < a.len() {
+        if a.as_bytes()[i] != b.as_bytes()[i] {
+            return false;
+        }
+        i += 1;
+    }
+    true
+}
 
 /// Compile the head filters once. Iterating just the selected, applicable
 /// bits keeps adding methods on unrelated heads off the hot pass path.
@@ -322,7 +359,8 @@ const fn base_mask(base: Option<B>) -> u64 {
 pub(crate) fn applicable(
     head: FunctionId,
     base: Option<FunctionId>,
-    named: Option<FunctionId>,
+    kronecker: Option<FunctionId>,
+    bessel: Option<FunctionId>,
     selected: u64,
 ) -> impl Iterator<Item = usize> {
     const ADD: u64 = head_mask(Some(B::Add));
@@ -341,6 +379,7 @@ pub(crate) fn applicable(
         }
         mask
     };
+    const BESSEL: u64 = 1 << method_index("bessel");
     const ALL_HEADS: u64 = head_mask(None);
     let static_mask = match head {
         head if head == B::Add.id() => ADD,
@@ -355,13 +394,14 @@ pub(crate) fn applicable(
                     Some(f) if f == B::Power.id() => TOWER,
                     Some(f) if f == B::Multiply.id() => PRODUCT,
                     Some(f) if f == B::Add.id() => SUM,
-                    Some(f) if Some(f) == named => ORDINARY | NAMED,
+                    Some(f) if Some(f) == kronecker => ORDINARY | NAMED,
                     _ => ORDINARY,
                 }
         }
         head if head == B::Exp.id() => EXP,
         head if head == B::Piecewise.id() => PIECEWISE,
-        head if Some(head) == named => ALL_HEADS | NAMED,
+        head if Some(head) == kronecker => ALL_HEADS | NAMED,
+        head if Some(head) == bessel => ALL_HEADS | BESSEL,
         _ => ALL_HEADS,
     };
     let mut mask = selected & static_mask;
@@ -382,6 +422,7 @@ pub(crate) struct Tools<'c, 'w> {
     pub(crate) measure: Measure,
     pub(crate) sinh: Option<FunctionId>,
     pub(crate) cosh: Option<FunctionId>,
+    pub(crate) bessel: Option<FunctionId>,
     pub(crate) gamma: Option<FunctionId>,
     pub(crate) kronecker: Option<FunctionId>,
     pub(crate) matching_selected: bool,
@@ -396,6 +437,7 @@ impl<'c, 'w> Tools<'c, 'w> {
             measure: Measure::new(ctx),
             sinh: registry.function("sinh"),
             cosh: registry.function("cosh"),
+            bessel: registry.function("bessel_j"),
             gamma: registry.function("gamma"),
             kronecker: registry.function("kronecker_delta"),
             matching_selected: false,

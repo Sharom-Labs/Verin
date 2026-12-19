@@ -39,7 +39,8 @@ impl Move {
             | "kronecker"
             | "gamma.recurrence"
             | "gamma.reflection"
-            | "gamma.duplication" => {
+            | "gamma.duplication"
+            | "bessel" => {
                 moves.push(Self::Guarded(method));
                 if method.name == "logs" {
                     moves.extend([Self::LogOfExp, Self::LogOfPower]);
@@ -67,9 +68,13 @@ impl Move {
         function: FunctionId,
         base: Option<FunctionId>,
         named: Option<FunctionId>,
+        bessel: Option<FunctionId>,
     ) -> bool {
         let is = |b: B| function == b.id();
         match self {
+            Self::Guarded(method) if method.name == "bessel" => {
+                is(B::Add) || Some(function) == bessel
+            }
             Self::Guarded(method) if method.named => {
                 named.is_some() && (Some(function) == named || (is(B::Power) && base == named))
             }

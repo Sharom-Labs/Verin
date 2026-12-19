@@ -243,7 +243,7 @@ impl Engine<'_, '_, '_> {
                 }
                 let base = crate::methods::base_head(ctx, function, arguments)?;
                 for &rule in moves {
-                    if !rule.applies(function, base, self.tools.kronecker) {
+                    if !rule.applies(function, base, self.tools.kronecker, self.tools.bessel) {
                         continue;
                     }
                     if !limits.visit(self)? {
@@ -466,7 +466,7 @@ impl Engine<'_, '_, '_> {
                 }
                 let base = crate::methods::base_head(ctx, function, arguments)?;
                 for (index, rule) in rules.clone() {
-                    if !rule.applies(function, base, self.tools.kronecker) {
+                    if !rule.applies(function, base, self.tools.kronecker, self.tools.bessel) {
                         continue;
                     }
                     if !limits.visit(self)? {

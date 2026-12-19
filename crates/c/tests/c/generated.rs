@@ -408,6 +408,11 @@ fn simplify_gamma_can_be_selected_from_c() {
     simplify_with_method(c"gamma.recurrence", "gamma(4/3)/gamma(1/3)", "1/3");
 }
 
+#[test]
+fn simplify_bessel_can_be_selected_from_c() {
+    simplify_with_method(c"bessel", "bessel_j(2,-x)", "bessel_j(2,x)");
+}
+
 fn simplify_with_method(method: &std::ffi::CStr, source: &str, expected: &str) {
     let session = Session::new();
     let input = session.parse(source);

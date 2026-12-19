@@ -76,13 +76,14 @@ module and a line.
 | `gamma.recurrence` | built; initial rule set for review | `gamma(x+1)/gamma(x) → x` when `x` is positive real | `simplifyGammaRatio` |
 | `gamma.reflection` | built; initial rule set for review | `gamma(x)·gamma(1−x) → π/sin(πx)` when `0 < x < 1` is proved | `simplifyGammaReflection` |
 | `gamma.duplication` | built; initial rule set for review | `gamma(2x)·2^(1−2x)·√π → gamma(x)·gamma(x+1/2)` for positive real `x` | `simplifyGammaDuplication` |
+| `bessel` | built; initial rule set for review | For integer order, normalize negative orders and negative arguments with their parity signs; contract the sum of adjacent orders scaled by their common argument. The unscaled sum contracts only if the common argument is provably nonzero. | `besselJNegativeOrder`, `besselJNegativeArgument`, `besselJScaledOrders`, `besselJAdjacentOrders` |
 | `terms` | **proposed** | collect terms sharing a factor: `a·x + b·x + c → c + x·(a + b)` | none (ring identity) |
 
 Simplify theorems are in `lean/Verin/Rules/Simplification.lean` and
 `lean/Verin/Rules/Piecewise.lean`, proved against
 Mathlib (the file compiles; it was checked with Lean v4.36.0 and the
 project's Mathlib). The bounded Fu implementation is not a transcription of
-all published Fu chains. Other unbuilt work includes `bessel`.
+all published Fu chains.
 
 Examples (`crates/simplification/tests/simplification/methods.rs`):
 

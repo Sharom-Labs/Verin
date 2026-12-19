@@ -214,3 +214,18 @@ fn gamma_recurrence_leaves_unproved_poles_alone() {
         Ok(())
     });
 }
+
+#[test]
+fn bessel_reduces_the_even_order_argument_without_a_branch_assumption() {
+    with_ctx(|ctx| {
+        let options = SimplifyOptions {
+            method: methods(&["bessel"]),
+            ..Default::default()
+        };
+        assert_eq!(
+            ctx.simplify(parse(ctx, "bessel_j(2,-x)"), options)?,
+            parse(ctx, "bessel_j(2,x)")
+        );
+        Ok(())
+    });
+}

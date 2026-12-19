@@ -11,6 +11,7 @@
 //! (unequal exact values, or disjoint boxes where both sides are defined)
 //! raises `ClaimRefuted`: a bug in Verin.
 
+mod bessel;
 mod boxes;
 mod closed;
 mod closed_numeric;
@@ -224,6 +225,7 @@ fn check_simplify(ctx: &Ctx<'_>, inputs: &[Value], output: &Value) -> Result<Evi
             _ => false,
         }
         || gamma::identity(ctx, *expression, *result)?
+        || bessel::identity(ctx, *expression, *result)?
     {
         return Ok(EvidenceLevel::VerinProved);
     }

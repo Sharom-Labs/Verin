@@ -4,6 +4,7 @@ public import Verin.Rules.Hyperbolic
 public import Verin.Rules.ComplexParts
 public import Mathlib.Analysis.SpecialFunctions.Pow.Complex
 public import Mathlib.Analysis.SpecialFunctions.Gamma.Beta
+public import Mathlib.Analysis.SpecialFunctions.Bessel
 
 /-! Rules `simplify` cites (see `docs/design/simplify.md`). Each holds for
     every complex value of its variables, or under the hypotheses stated
@@ -141,5 +142,30 @@ theorem simplifyGammaDuplication (z : ℝ) (_h : 0 < z) :
     Complex.Gamma (2 * (z : ℂ)) * (2 : ℂ) ^ (1 - 2 * (z : ℂ)) * ↑(√Real.pi) =
       Complex.Gamma z * Complex.Gamma ((z : ℂ) + 1 / 2) :=
   (Complex.Gamma_mul_Gamma_add_half z).symm
+
+/- Bessel J: integer orders avoid a cut in the argument. -/
+
+open Classical in
+theorem besselJAtZero (n : ℤ) : Complex.besselJ n 0 = if n = 0 then 1 else 0 := by
+  rw [Complex.besselJ_zero]
+  simp
+
+theorem besselJNegativeOrder (n : ℤ) (x : ℂ) :
+    Complex.besselJ (-(n : ℂ)) x = (-1 : ℂ) ^ n * Complex.besselJ n x := by
+  exact Complex.besselJ_neg_int n x
+
+theorem besselJNegativeArgument (n : ℤ) (x : ℂ) :
+    Complex.besselJ n (-x) = (-1 : ℂ) ^ n * Complex.besselJ n x :=
+  Complex.besselJ_int_neg n x
+
+theorem besselJScaledOrders (n x : ℂ) :
+    x * Complex.besselJ (n - 1) x + x * Complex.besselJ (n + 1) x =
+      2 * n * Complex.besselJ n x :=
+  (Complex.two_mul_self_mul_besselJ n x).symm
+
+theorem besselJAdjacentOrders (n x : ℂ) (hx : x ≠ 0) :
+    Complex.besselJ (n - 1) x + Complex.besselJ (n + 1) x =
+      (2 * n * Complex.besselJ n x) / x := by
+  rw [eq_div_iff hx, mul_comm _ x, mul_add, ← Complex.two_mul_self_mul_besselJ]
 
 end Verin.Rules
