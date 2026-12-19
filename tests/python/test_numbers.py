@@ -211,3 +211,37 @@ def test_exact_gaussian_value_has_a_point_rectangle(real, imaginary):
     names = {}
     exec(rectangle.to_python(), names)
     assert names["result"] == rectangle
+
+
+@pytest.mark.parametrize("n,gap", [(3000, 1), (1_000_000, 3), (10**22, 8)])
+def test_ratios_of_compact_factorials_cancel_without_expanding(n, gap):
+    from math import prod
+    from verin import Expression, Integer
+
+    numerator = Expression.parse(f"factorial({n + gap})")
+    denominator = Expression.parse(f"factorial({n})")
+    expected = prod(range(n + 1, n + gap + 1))
+    assert numerator / denominator == Integer(expected)
+    assert denominator / numerator == Rational(1, expected)
+
+
+@pytest.mark.parametrize("n", [1150, 2000])
+def test_explicit_evaluation_materializes_a_compact_factorial(n):
+    from math import factorial
+    from verin import Expression, Integer, hold
+
+    compact = Expression.parse(f"factorial({n})")
+    expected = Integer(factorial(n))
+    assert not isinstance(compact, Integer)
+    assert compact.evaluate() == expected
+    assert (hold(compact) + 1).evaluate() == Integer(factorial(n) + 1)
+
+
+@pytest.mark.parametrize("exponent", [10000, 10001])
+def test_explicit_evaluation_finishes_exact_power_arithmetic(exponent):
+    from verin import Integer
+
+    power = Integer(2) ** exponent
+    assert not isinstance(power, Integer)
+    assert (3 * power + 7).evaluate() == Integer(3 * (1 << exponent) + 7)
+    assert (Integer(2) ** -exponent).evaluate() == Rational(1, 1 << exponent)

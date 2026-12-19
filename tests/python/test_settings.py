@@ -137,6 +137,17 @@ def test_stopped_factor_prints_and_round_trips_as_an_inert_invocation(power, cap
         assert stopped.evaluate() == source.factor()
 
 
+def test_a_stopped_exact_evaluation_can_be_retried():
+    from math import factorial
+    from verin import Integer
+
+    source = Expression.parse("factorial(2000)")
+    with settings(time_limit=0.000001):
+        stopped = source.evaluate()
+    assert_time_limit(stopped)
+    assert stopped.evaluate() == Integer(factorial(2000))
+
+
 def test_the_scoped_timeout_prints_a_reason_before_the_factor_call(capsys):
     x = Expression.parse("x")
     polynomial = x**40 - 1

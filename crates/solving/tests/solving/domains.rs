@@ -5,7 +5,7 @@ use crate::support::*;
 fn a_real_unknown_gets_real_roots() {
     assert_eq!(
         solved_declared(&[("x", "Reals")], "x^3 - x - 1", "x"),
-        "FiniteSet(root((#1 ↦ -#1 + #1³ - 1), 0))"
+        "FiniteSet(root((t ↦ -t + t³ - 1), 0))"
     );
     assert_eq!(
         solved_declared(&[("x", "Reals")], "x^2 + 1", "x"),

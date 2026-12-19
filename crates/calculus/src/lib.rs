@@ -11,7 +11,7 @@ mod certificates;
 mod derivative;
 mod discrete;
 #[doc(hidden)]
-pub use discrete::numerical::{NumericSum, numeric_sum, pending_sum};
+pub use discrete::numerical::{InversePower, NumericSum, numeric_sum, pending_sum};
 mod jacobian;
 mod limit;
 mod matrices;
@@ -52,7 +52,6 @@ pub fn register(builder: &mut RegistryBuilder) -> Result<(), RegistrationError> 
     builder.operation("jacobian", jacobian::jacobian_operation)?;
     discrete::register(builder)?;
     series::node::register(builder)?;
-    series::register_general_term(builder)?;
     series::reading::register(builder)?;
     limit::heads::register(builder)?;
     builder.operation("limit", limit::operation::limit_operation)?;

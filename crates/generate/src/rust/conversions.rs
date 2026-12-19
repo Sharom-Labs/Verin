@@ -16,6 +16,7 @@ pub(super) fn result_helpers(kind: Type, names: &mut BTreeSet<&'static str>) {
         | Type::Operator
         | Type::Float
         | Type::Approximation
+        | Type::NamedConstant
         | Type::ComplexInterval
         | Type::Enclosure
         | Type::NoLimit
@@ -128,6 +129,7 @@ pub(super) fn to_value(kind: Type, expression: &str, place: Place) -> String {
         | Type::Operator
         | Type::Float
         | Type::Approximation
+        | Type::NamedConstant
         | Type::ComplexInterval
         | Type::Enclosure
         | Type::NoLimit
@@ -168,6 +170,9 @@ pub(super) fn to_value(kind: Type, expression: &str, place: Place) -> String {
             "Value::List({expression}.into_iter().map(|item| {}).collect())",
             to_value(*inner, "item", Place::Owned)
         ),
+        Type::Optional(Type::ExpressionOrTuple) => {
+            format!("{expression}.unwrap_or(Value::Nothing)")
+        }
         Type::Optional(inner) => format!(
             "match {expression} {{ Some(value) => {}, None => Value::Nothing }}",
             to_value(*inner, "value", place)
@@ -200,6 +205,7 @@ pub(super) fn from_value(operation: &Operation, kind: Type, expression: &str) ->
         | Type::Operator
         | Type::Float
         | Type::Approximation
+        | Type::NamedConstant
         | Type::ComplexInterval
         | Type::Enclosure
         | Type::NoLimit

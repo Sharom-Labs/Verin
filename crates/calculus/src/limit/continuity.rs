@@ -205,6 +205,14 @@ impl Walk<'_, '_> {
             Ok(Some(value)) => value,
             _ => return Ok(false),
         };
+        // Relations can remain structural even between exact numbers.
+        // A zero here is a singular point, not a conditional continuity
+        // answer with an impossible guard masking the other methods.
+        match self.ctx.view(value)? {
+            NodeView::Integer(n) => return Ok(!n.is_zero()),
+            NodeView::Rational(q) => return Ok(!q.is_zero()),
+            _ => {}
+        }
         let zero = self.ctx.integer(Integer::ZERO)?;
         let condition = self
             .ctx

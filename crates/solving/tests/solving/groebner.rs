@@ -14,7 +14,7 @@ fn a_triangular_system_with_rational_roots() {
 fn a_system_in_shape_position_gives_root_values() {
     assert_eq!(
         solved("x^2 + y^2 - 4 = 0 ∧ x*y - 1 = 0", "x, y"),
-        "FiniteSet((root((#1 ↦ -4·#1² + #1⁴ + 1), 1), root((#1 ↦ -4·#1² + #1⁴ + 1), 0)), (root((#1 ↦ -4·#1² + #1⁴ + 1), 0), root((#1 ↦ -4·#1² + #1⁴ + 1), 1)), (root((#1 ↦ -4·#1² + #1⁴ + 1), 3), root((#1 ↦ -4·#1² + #1⁴ + 1), 2)), (root((#1 ↦ -4·#1² + #1⁴ + 1), 2), root((#1 ↦ -4·#1² + #1⁴ + 1), 3)))"
+        "FiniteSet((root((t ↦ -4·t² + t⁴ + 1), 1), root((t ↦ -4·t² + t⁴ + 1), 0)), (root((t ↦ -4·t² + t⁴ + 1), 0), root((t ↦ -4·t² + t⁴ + 1), 1)), (root((t ↦ -4·t² + t⁴ + 1), 3), root((t ↦ -4·t² + t⁴ + 1), 2)), (root((t ↦ -4·t² + t⁴ + 1), 2), root((t ↦ -4·t² + t⁴ + 1), 3)))"
     );
 }
 

@@ -263,6 +263,7 @@ dependencies = [
 name = "verin-api"
 version = "0.0.0"
 dependencies = [
+ "verin-core-functions",
  "verin-execution",
  "verin-incomplete",
  "verin-kernel",
@@ -532,7 +533,9 @@ dependencies = [
  "verin-arithmetic",
  "verin-calculus",
  "verin-checking",
+ "verin-integration",
  "verin-kernel",
+ "verin-rewriting",
 ]
 
 [[package]]
@@ -564,6 +567,7 @@ dependencies = [
  "verin-incomplete",
  "verin-kernel",
  "verin-printing",
+ "verin-rewriting",
  "verin-test-support",
 ]
 
@@ -587,6 +591,7 @@ dependencies = [
  "verin-execution",
  "verin-incomplete",
  "verin-kernel",
+ "verin-rewriting",
  "verin-storage",
  "verin-test-support",
 ]

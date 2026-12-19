@@ -37,8 +37,8 @@ fn cubics_stay_root_values() {
     with_ctx(|ctx| {
         let roots = all_roots(ctx, "x^3 - x - 1");
         assert_eq!(roots.len(), 3);
-        assert_eq!(roots[0], "root((#1 ↦ -#1 + #1³ - 1), 0)");
-        assert_eq!(roots[2], "root((#1 ↦ -#1 + #1³ - 1), 2)");
+        assert_eq!(roots[0], "root((t ↦ -t + t³ - 1), 0)");
+        assert_eq!(roots[2], "root((t ↦ -t + t³ - 1), 2)");
         let x = parse(ctx, "x");
         let p = parse(ctx, "x^3 - x - 1");
         let real = ctx.real_roots(p, x, RealRootsOptions::default())?;

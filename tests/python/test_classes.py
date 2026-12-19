@@ -9,11 +9,15 @@ from verin import (
     Function,
     FunctionCall,
     Integer,
+    NamedConstant,
     Number,
     Rational,
     Reals,
     SetExpression,
     Symbol,
+    E,
+    I,
+    pi,
 )
 
 x = Symbol("x")
@@ -71,3 +75,13 @@ def test_constructors_are_the_classes():
     assert Symbol("x") is not x
     assert Symbol("x") == x
     assert Integer(2**80) == Integer(2**80)
+
+
+@pytest.mark.parametrize(("text", "constant"), [("pi", pi), ("E", E), ("(-1)^(1/2)", I)])
+def test_named_numbers_keep_their_type_when_reconstructed(text, constant):
+    rebuilt = Expression.parse(text)
+    assert rebuilt == constant
+    assert isinstance(rebuilt, NamedConstant)
+    assert isinstance(constant, NamedConstant)
+    assert isinstance(constant, Number)
+    assert not isinstance(Symbol("ordinary_scalar"), NamedConstant)

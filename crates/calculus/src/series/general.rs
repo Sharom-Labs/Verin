@@ -2,60 +2,10 @@
 //! inferred by extrapolating a finite list of coefficients.
 
 use verin_kernel::{
-    BuiltinFunction as B, Construction, Ctx, Decorations, Error, ErrorKind, Expr,
-    FunctionDescriptor, FunctionProperties, Integer, NodeView, Rational, RegistrationError,
-    RegistryBuilder, RuleOutcome, SymbolOptions,
+    BuiltinFunction as B, Ctx, Error, Expr, Integer, NodeView, Rational, SymbolOptions,
 };
 
 use super::point::{Place, Point, Side};
-
-const FACTORIAL: &str = "factorial";
-
-pub(crate) fn register(builder: &mut RegistryBuilder) -> Result<(), RegistrationError> {
-    builder.function(FunctionDescriptor {
-        name: FACTORIAL.to_owned(),
-        arity: Some(1),
-        decorations: Decorations::default(),
-        properties: FunctionProperties::default(),
-        construct: Some(factorial),
-        facts: None,
-    })?;
-    Ok(())
-}
-
-fn factorial(rule: &mut Construction<'_, '_>) -> Result<RuleOutcome, Error> {
-    let ctx = rule.ctx();
-    let [e] = rule.arguments() else {
-        return Ok(RuleOutcome::Keep);
-    };
-    let NodeView::Integer(n) = ctx.view(*e)? else {
-        return Ok(RuleOutcome::Keep);
-    };
-    if n.is_negative() {
-        return Err(Error::new(
-            ErrorKind::Undefined { condition: None },
-            "factorial needs a nonnegative integer",
-        ));
-    }
-    let Some(n) = n.to_i64().filter(|&n| n <= 10_000) else {
-        return Ok(RuleOutcome::Keep);
-    };
-    fn product(ctx: &Ctx<'_>, from: i64, to: i64) -> Result<Integer, Error> {
-        if from > to {
-            return Ok(Integer::ONE);
-        }
-        if from == to {
-            return Ok(Integer::from_i64(from));
-        }
-        let middle = (from + to) / 2;
-        Ok(product(ctx, from, middle)?.multiply(&product(ctx, middle + 1, to)?, ctx.run())?)
-    }
-    let value = product(ctx, 2, n)?;
-    if value.bit_length() > 10_000 {
-        return Ok(RuleOutcome::Keep);
-    }
-    Ok(RuleOutcome::Replace(ctx.integer(value)?))
-}
 
 /// An elementary, rational-affine coordinate `intercept + slope*x`.
 /// Deliberately declines parameters, other functions and nonlinear products.
@@ -159,7 +109,7 @@ pub(super) fn formula(ctx: &Ctx<'_>, source: Expr, place: Place) -> Result<Optio
             ctx.power(c, negative_one)?,
         )?));
     }
-    let Some(factorial) = ctx.registry().function(FACTORIAL) else {
+    let Some(factorial) = ctx.registry().function("factorial") else {
         return Ok(None);
     };
     let (index, multiplier) = if function == B::Exp.id() {

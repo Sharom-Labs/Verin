@@ -12,6 +12,7 @@
 mod build;
 mod cases;
 mod certificates;
+mod definite;
 mod dependence;
 mod field;
 mod function;
@@ -26,16 +27,23 @@ mod rubi;
 
 use verin_kernel::{Error, ErrorKind, RegistrationError, RegistryBuilder};
 
+#[doc(hidden)]
+pub use definite::{NumericPath, numeric_path, pending_integral};
 pub use function::INTEGRAL;
 
 /// The operations [`register`] adds, for registries built from a subset of
 /// crates (tests): pass them to `RegistryBuilder::finish`.
-pub const OPERATIONS: &[&str] = &["integrate"];
+pub const OPERATIONS: &[&str] = &["integrate", ENDPOINT_DERIVATIVE];
+
+/// Internal structural query used by calculus, not part of the native API.
+#[doc(hidden)]
+pub const ENDPOINT_DERIVATIVE: &str = "_definite_endpoint_derivative";
 
 /// Registers `integrate` and the function `integral` of its unevaluated
 /// results.
 pub fn register(builder: &mut RegistryBuilder) -> Result<(), RegistrationError> {
     function::register(builder)?;
+    definite::register(builder)?;
     builder.fact_slot(verin_kernel::FactSlotDescriptor {
         name: pending::BODY.into(),
         hook: |_, _| Ok(None),

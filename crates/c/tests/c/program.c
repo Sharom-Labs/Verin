@@ -256,6 +256,20 @@ int main(void) {
     CHECK(verin_complex_interval(ctx, real_interval, imaginary_interval, NULL, &rectangle) == VERIN_OK);
     CHECK(enclosure == rectangle);
 
+    /* Exact evaluation expands a power that ordinary construction keeps compact. */
+    char power_digits[3102];
+    power_digits[0] = '1';
+    memset(power_digits + 1, '0', 3100);
+    power_digits[3101] = '\0';
+    verin_expression huge = parse(ctx, "10^3100"), huge_full = VERIN_NO_EXPRESSION;
+    CHECK(huge != parse(ctx, power_digits));
+    CHECK(verin_evaluate(ctx, huge, &huge_full) == VERIN_OK);
+    CHECK(huge_full == parse(ctx, power_digits));
+    CHECK(parse(ctx, "factorial(1000001)/factorial(1000000)") == parse(ctx, "1000001"));
+
+    /* Calling a printed lexical function must not capture its arguments. */
+    CHECK(parse(ctx, "(a ↦ (b ↦ a-b))(7)(2)") == parse(ctx, "5"));
+
     /* A held summand prints transparently but is not collected with x. */
     verin_expression held = VERIN_NO_EXPRESSION, held_sum = VERIN_NO_EXPRESSION;
     CHECK(verin_hold(ctx, x, NULL, &held) == VERIN_OK);
@@ -277,6 +291,14 @@ int main(void) {
     CHECK(verin_no_limit_right(ctx, no_limit, NULL, &right) == VERIN_OK);
     CHECK(left == parse(ctx, "-∞"));
     CHECK(right == parse(ctx, "∞"));
+
+    /* A real exponent gives distinct positive, zero and negative cases. */
+    verin_expression exponent, limit_cases;
+    CHECK(verin_symbol(ctx, "b", 1, &real, &exponent) == VERIN_OK);
+    approach.side = VERIN_LIMIT_SIDE_RIGHT;
+    CHECK(verin_limit(ctx, parse(ctx, "t^b"), t, &approach, &limit_cases) == VERIN_OK);
+    CHECK(limit_cases == parse(ctx, "Piecewise((0, b > 0), (1, b = 0), otherwise=∞)"));
+    approach.side = VERIN_LIMIT_SIDE_BOTH;
 
     /* Undecided limit results have inspectable parts and a next step. */
     approach.to = parse(ctx, "∞");
@@ -322,6 +344,16 @@ int main(void) {
     verin_value_free(rules);
     verin_value_free(item);
 
+    /* Finite-set membership is decided through the generated conditions API. */
+    verin_expression finite_set = parse(ctx, "FiniteSet(1, 3)"), membership;
+    verin_truth member = VERIN_UNKNOWN;
+    CHECK(verin_element_of(ctx, parse(ctx, "1"), finite_set, NULL, &membership) == VERIN_OK);
+    CHECK(verin_always(ctx, membership, NULL, &member) == VERIN_OK);
+    CHECK(member == VERIN_TRUE);
+    CHECK(verin_element_of(ctx, parse(ctx, "2"), finite_set, NULL, &membership) == VERIN_OK);
+    CHECK(verin_always(ctx, membership, NULL, &member) == VERIN_OK);
+    CHECK(member == VERIN_FALSE);
+
     /* A typed operation with options. */
     verin_expression cube = parse(ctx, "(x + 1)^3"), expanded, derivative;
     CHECK(verin_expand(ctx, cube, NULL, &expanded) == VERIN_OK);
@@ -343,6 +375,18 @@ int main(void) {
     CHECK(primitive == parse(ctx, "x^4/4"));
     CHECK(verin_derivative(ctx, primitive, x, NULL, &back) == VERIN_OK);
     CHECK(back == monomial);
+
+    /* A definite integral uses the same shared options, and can be
+       enclosed before its symbolic result is forced. */
+    verin_value* over = verin_value_new_expression(parse(ctx, "(0, 2)"));
+    verin_integrate_options_init(&integration);
+    integration.over = over;
+    verin_expression definite = VERIN_NO_EXPRESSION, integral_ball = VERIN_NO_EXPRESSION;
+    CHECK(verin_integrate(ctx, monomial, x, &integration, &definite) == VERIN_OK);
+    CHECK(verin_numeric(ctx, definite, NULL, &integral_ball) == VERIN_OK);
+    CHECK(verin_evaluate(ctx, definite, &definite) == VERIN_OK);
+    CHECK(definite == parse(ctx, "4"));
+    verin_value_free(over);
 
     verin_to_text_options latex;
     verin_to_text_options_init(&latex);

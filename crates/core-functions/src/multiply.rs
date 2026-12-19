@@ -36,9 +36,9 @@ fn split(ctx: &Ctx<'_>, original: Expr, one: Expr) -> Result<Factor, Error> {
 /// Whether the rule below can change anything: a zero, a second number, a
 /// 1, or two factors that could end up with the same base (each factor's
 /// base is its power base or itself). Allocates nothing for small products.
-/// `None` when nothing can change; otherwise whether two or more powers
-/// have positive numeric bases, so radicals may merge.
-fn may_change(ctx: &Ctx<'_>, arguments: &[Expr]) -> Result<Option<bool>, Error> {
+/// `None` when nothing can change. The two flags select radical merging
+/// and compact factorial cancellation, respectively.
+fn may_change(ctx: &Ctx<'_>, arguments: &[Expr]) -> Result<Option<(bool, bool)>, Error> {
     let mut inline = [0u64; INLINE_KEYS];
     let mut heap = Vec::new();
     let keys: &mut [u64] = if 2 * arguments.len() <= INLINE_KEYS {
@@ -53,11 +53,12 @@ fn may_change(ctx: &Ctx<'_>, arguments: &[Expr]) -> Result<Option<bool>, Error> 
     // bases come first: after a power with another base, stop looking.
     let mut radicals = 0;
     let mut numeric_bases = true;
+    let mut factorial_reciprocal = false;
     for &argument in arguments {
         match ctx.view(argument)? {
             NodeView::Integer(value) => {
                 if value.is_zero() || *value == Integer::ONE {
-                    return Ok(Some(true));
+                    return Ok(Some((true, false)));
                 }
                 numbers += 1;
             }
@@ -73,21 +74,31 @@ fn may_change(ctx: &Ctx<'_>, arguments: &[Expr]) -> Result<Option<bool>, Error> 
                 {
                     keys[count] = arguments[0].to_bits();
                     count += 1;
-                    if numeric_bases {
-                        match ctx.view(arguments[0])? {
-                            NodeView::Integer(value) => radicals += usize::from(value.signum() > 0),
-                            NodeView::Rational(value) => {
-                                radicals += usize::from(value.signum() > 0)
-                            }
-                            _ => numeric_bases = false,
+                    match ctx.view(arguments[0])? {
+                        NodeView::Integer(value) if numeric_bases => {
+                            radicals += usize::from(value.signum() > 0)
                         }
+                        NodeView::Rational(value) if numeric_bases => {
+                            radicals += usize::from(value.signum() > 0)
+                        }
+                        NodeView::Call {
+                            function,
+                            arguments: [_],
+                        } if crate::factorial::is_factorial(ctx, function) => {
+                            factorial_reciprocal |= matches!(ctx.view(arguments[1])?, NodeView::Integer(n) if n.to_i64() == Some(-1));
+                            numeric_bases = false;
+                        }
+                        _ => numeric_bases = false,
                     }
                 }
             }
         }
     }
     let radicals = radicals > 1;
-    Ok((numbers > 1 || radicals || has_duplicate(&mut keys[..count])).then_some(radicals))
+    Ok(
+        (numbers > 1 || radicals || factorial_reciprocal || has_duplicate(&mut keys[..count]))
+            .then_some((radicals, factorial_reciprocal)),
+    )
 }
 
 /// Whether a power's base is a positive number and its exponent a
@@ -198,9 +209,14 @@ pub fn construct(construction: &mut Construction<'_, '_>) -> Result<RuleOutcome,
             return Ok(RuleOutcome::Keep);
         }
     }
-    let Some(radicals) = may_change(ctx, construction.arguments())? else {
+    let Some((radicals, factorial_reciprocal)) = may_change(ctx, construction.arguments())? else {
         return Ok(RuleOutcome::Keep);
     };
+    if factorial_reciprocal
+        && let Some(outcome) = crate::factorial::cancel_pair(ctx, construction.arguments())?
+    {
+        return Ok(outcome);
+    }
     let one = ctx.integer(Integer::ONE)?;
     let mut factors: Buffer<Factor, 8> = Buffer::new(Factor {
         original: one,

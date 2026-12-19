@@ -15,7 +15,7 @@ fn a_repeated_root_is_listed_once() {
 fn higher_degrees_give_root_values() {
     assert_eq!(
         solved("x^3 - x - 1", "x"),
-        "FiniteSet(root((#1 ↦ -#1 + #1³ - 1), 0), root((#1 ↦ -#1 + #1³ - 1), 1), root((#1 ↦ -#1 + #1³ - 1), 2))"
+        "FiniteSet(root((t ↦ -t + t³ - 1), 0), root((t ↦ -t + t³ - 1), 1), root((t ↦ -t + t³ - 1), 2))"
     );
 }
 

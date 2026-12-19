@@ -19,10 +19,11 @@
 //! real one, an even integer `e` keeps one sign and an odd one flips it, so
 //! the one-sided limits differ and the limit does not exist.
 
-use verin_kernel::{Ctx, Expr};
+use verin_kernel::{BuiltinFunction, Ctx, Expr, Integer, NodeView};
 
 use super::outcome::{Evidence, Outcome, Stop, attempt, constant_sign, is_real};
-use crate::series::leading::{Leading, leading_term};
+use super::{Answer, mentions};
+use crate::series::leading::{Leading, leading_term, leading_term_beyond};
 use crate::series::point::{Place, Point, Side};
 
 /// The limit from the expansion at `place`, with the guards the expansion
@@ -89,6 +90,68 @@ pub(crate) fn from_expansion(
         }
     };
     Ok(Some((outcome, found.guards)))
+}
+
+/// A fixed real exponent on an eventually positive real base. The base
+/// need not be a monomial: its leading germ proves its sign and whether
+/// it tends to zero or grows without bound. Do not replace a power on
+/// the negative real cut by this real-path rule.
+pub(super) fn positive_power(ctx: &Ctx<'_>, e: Expr, place: Place) -> Result<Option<Answer>, Stop> {
+    let NodeView::Call {
+        function,
+        arguments: [base, exponent],
+    } = ctx.view(e)?
+    else {
+        return Ok(None);
+    };
+    if function != BuiltinFunction::Power.id()
+        || !place.one_sided()
+        || matches!(
+            ctx.view(*exponent)?,
+            NodeView::Integer(_) | NodeView::Rational(_)
+        )
+        || !is_real(ctx, *base)?
+        || !is_real(ctx, *exponent)?
+        || mentions(ctx, *exponent, place.variable)?
+    {
+        return Ok(None);
+    }
+    if let Point::Finite(point) = place.point
+        && !is_real(ctx, point)?
+    {
+        return Ok(None);
+    }
+    let Some(found) = attempt(leading_term_beyond(ctx, *base, place, true, None))? else {
+        return Ok(None);
+    };
+    let Leading::Term(term) = found.leading else {
+        return Ok(None);
+    };
+    for &guard in &found.guards {
+        if mentions(ctx, guard, place.variable)? {
+            return Ok(None);
+        }
+    }
+    let &(log_power, coefficient) = term.by_log_power.last().expect("nonzero leading term");
+    if (term.numerator == 0 && log_power == 0) || !is_real(ctx, coefficient)? {
+        return Ok(None);
+    }
+    let sign = constant_sign(ctx, coefficient)?;
+    if sign != if log_power % 2 == 0 { 1 } else { -1 } {
+        return Ok(None);
+    }
+    let exponent_sign = constant_sign(ctx, *exponent)?;
+    let tends_to_zero = term.numerator > 0;
+    let outcome = match exponent_sign {
+        0 => Outcome::Value(ctx.integer(Integer::ONE)?),
+        sign if (sign > 0) == tends_to_zero => Outcome::Value(ctx.integer(Integer::ZERO)?),
+        _ => Outcome::PositiveInfinity,
+    };
+    Ok(Some(Answer {
+        outcome,
+        conditions: found.guards,
+        cites: Vec::new(),
+    }))
 }
 
 /// `|f| → ∞` along a positive `t` with top coefficient `c` of `(log t)^k`:

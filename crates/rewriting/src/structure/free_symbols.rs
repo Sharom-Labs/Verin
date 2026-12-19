@@ -34,6 +34,10 @@ pub(crate) fn collect(
         if seen.len() % 1024 == 0 {
             ctx.check()?;
         }
+        if let Some((value, _)) = crate::binder::names(ctx, e)? {
+            stack.push(value);
+            continue;
+        }
         match ctx.view(e)? {
             NodeView::Symbol(_) => {
                 found.insert(e);

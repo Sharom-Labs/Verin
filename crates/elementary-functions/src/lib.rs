@@ -81,6 +81,7 @@ pub const TOTAL: &str = "total";
 /// `exp(u)` for every `u` and the two spellings are one node.
 pub const EXPONENTIAL_BASE: &str = "exponential_base";
 
+pub use constants::is_imaginary_unit;
 pub use notation::OPERATIONS;
 
 fn construct_notation(

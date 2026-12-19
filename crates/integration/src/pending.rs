@@ -7,6 +7,18 @@ pub(crate) const VARIABLE: &str = "integrate.derivative_variable";
 
 pub(crate) fn facts(ctx: &Ctx<'_>, _: &str, args: &[Value]) -> Result<Facts, Error> {
     let mut facts = Facts::default();
+    let args = match args {
+        [indefinite @ .., Value::Nothing] => indefinite,
+        [
+            Value::Expr(body),
+            Value::Expr(variable),
+            Value::Text(method),
+            over,
+        ] => {
+            return crate::definite::pending_facts(ctx, *body, *variable, method, over);
+        }
+        _ => args,
+    };
     let [
         Value::Expr(body),
         Value::Expr(variable),

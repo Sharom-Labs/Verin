@@ -23,6 +23,7 @@ pub(crate) const OPERATIONS: &[OperationInfo] = &[
             ParameterInfo { name: c"expression", kind: c"expression", default: None },
             ParameterInfo { name: c"variable", kind: c"expression", default: None },
             ParameterInfo { name: c"method", kind: c"choice[auto, power_rule, hermite, risch, rubi]", default: Some(DefaultValue::Text("auto")) },
+            ParameterInfo { name: c"over", kind: c"optional[expression_or_tuple]", default: Some(DefaultValue::Nothing) },
         ],
         result: c"expression",
     },
@@ -35,6 +36,8 @@ pub struct verin_integrate_options {
     pub size: usize,
     /// How to integrate: `"auto"` tries every method; `"power_rule"` integrates term by term with the power rule (`c·xⁿ`, symbolic `n` split at `n = −1`); `"hermite"` integrates rational functions of the variable by Hermite reduction and the Rothstein–Trager logarithmic part; `"risch"` uses differential towers, including the rational base case; `"rubi"` applies Rubi's rules that Lean certifies in the variable's domain (OpenSymbolicRules), in order.
     pub method: i32,
+    /// An oriented pair of endpoints, a real interval (open or closed), or a set describing a region. Omit for an antiderivative.
+    pub over: *const Value,
     pub budget: *const crate::CallBudget,
 }
 
@@ -48,6 +51,7 @@ pub unsafe extern "C" fn verin_integrate_options_init(options: *mut verin_integr
     let defaults = verin_integrate_options {
         size: size_of::<verin_integrate_options>(),
         method: 1,
+        over: std::ptr::null(),
         budget: std::ptr::null(),
     };
     // SAFETY: `options` is null or writable, as the header's contract requires.
@@ -61,11 +65,11 @@ pub unsafe extern "C" fn verin_integrate_options_init(options: *mut verin_integr
 /// `options` is null or an initialized `verin_integrate_options` of at least its `size` bytes.
 unsafe fn integrate_options(ctx: &Ctx<'_>, options: *const verin_integrate_options) -> Result<IntegrateOptions, Error> {
     let mut chosen = IntegrateOptions::default();
-    let _ = ctx;
     // SAFETY: fields are read only within the struct's `size`, as the header's contract requires.
     unsafe {
         let size = raw::options_size(options);
         if let Some(number) = raw::field::<_, i32>(options, size, offset_of!(verin_integrate_options, method)) { chosen.method = required(integrate_method(number, "method")?, "method")?; }
+        if let Some(pointer) = raw::field::<_, *const Value>(options, size, offset_of!(verin_integrate_options, over)) { chosen.over = optional_from::<Value>(ctx, raw::object(pointer), "over")?; }
         if let Some(budget) = raw::field::<_, *const crate::CallBudget>(options, size, offset_of!(verin_integrate_options, budget)) {
             chosen.budget = crate::CallBudget::read(budget)?;
         }
@@ -86,7 +90,7 @@ fn integrate_method(number: i32, parameter: &str) -> Result<Option<IntegrateMeth
     }
 }
 
-/// Returns an antiderivative of this expression with respect to `variable`, or the integral unevaluated where no method finds one.
+/// Integrates this expression with respect to `variable`. With `over=`, returns a deferred definite integral; otherwise, finds an antiderivative. An unsolved integral stays unevaluated. A definite integral can be passed to `numeric()` for certified quadrature without evaluating its symbolic form.
 ///
 /// # Safety
 ///
@@ -110,7 +114,7 @@ pub unsafe extern "C" fn verin_integrate(
     }
 }
 
-/// Returns an antiderivative of this expression with respect to `variable`, or the integral unevaluated where no method finds one.
+/// Integrates this expression with respect to `variable`. With `over=`, returns a deferred definite integral; otherwise, finds an antiderivative. An unsolved integral stays unevaluated. A definite integral can be passed to `numeric()` for certified quadrature without evaluating its symbolic form.
 ///
 /// The lazy form: returns a pending value, computed when observed.
 ///

@@ -2,7 +2,9 @@
 mod add;
 mod buffer;
 mod exact;
+mod factorial;
 mod facts;
+mod full_exact;
 mod guards;
 pub mod infinite;
 mod multiply;
@@ -16,6 +18,8 @@ pub use rounded::arithmetic as rounded_arithmetic;
 pub use rounded::function as rounded_function;
 
 // Shared sufficient test, not an existential or universal quantifier.
+#[doc(hidden)]
+pub use full_exact::evaluate_exact_call;
 #[doc(hidden)]
 pub use piecewise::decide;
 
@@ -101,6 +105,7 @@ pub fn register(builder: &mut RegistryBuilder) -> Result<(), RegistrationError> 
         }
         builder.builtin_function(function, descriptor)?;
     }
+    factorial::register(builder)?;
     piecewise::register(builder)
 }
 

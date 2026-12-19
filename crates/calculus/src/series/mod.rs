@@ -22,7 +22,6 @@ mod coefficient;
 mod expand;
 mod functions;
 mod general;
-pub(crate) use general::register as register_general_term;
 mod infinite;
 pub(crate) mod leading;
 pub(crate) mod node;

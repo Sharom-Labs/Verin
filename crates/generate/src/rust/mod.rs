@@ -184,6 +184,16 @@ fn area_file(area: Area, operations: &[&Operation]) -> String {
         writeln!(out, "    {} {{", signature(operation)).unwrap();
         destructure_options(&mut out, operation);
         let arguments = arguments(operation);
+        if let LazyForm::DeferredWithOption(parameter) = operation.lazy {
+            writeln!(
+                out,
+                "        if {}.is_some() {{ return lazy_call(self, &{}, vec!{arguments}, {}); }}",
+                crate::names::rust_parameter(parameter),
+                cache_static(operation),
+                budget(operation)
+            )
+            .unwrap();
+        }
         if operation.lazy == LazyForm::DeferredByDefault {
             writeln!(
                 out,
