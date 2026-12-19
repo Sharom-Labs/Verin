@@ -273,7 +273,7 @@ fn select_sine_and_cosine(
     precision: u64,
     run: &Run,
 ) -> Result<(Complex, Complex), ArithmeticError> {
-    if let Some(pair) = super::short_series::complex_pair(z, precision, true, run)? {
+    if let Some(pair) = super::short_series::circular_pair(z, precision, run)? {
         return Ok(pair);
     }
     if precision < super::fast_exponential::THRESHOLD {

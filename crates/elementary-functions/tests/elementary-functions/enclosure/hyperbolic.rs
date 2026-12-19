@@ -111,7 +111,9 @@ const ROWS: &[Row] = &[
 #[test]
 fn hyperbolic_real_points() {
     with_ctx(|ctx| {
-        check_some(ctx, ROWS, &[0, 1, 2, 5, 6, 9, 10], 64);
+        for bits in [61, 64] {
+            check_some(ctx, ROWS, &[0, 1, 2, 5, 6, 9, 10], bits);
+        }
         Ok(())
     })
 }
@@ -120,7 +122,9 @@ fn hyperbolic_real_points() {
 #[test]
 fn sinh_complex_points() {
     with_ctx(|ctx| {
-        check_some(ctx, ROWS, &[3, 4], 64);
+        for bits in [61, 64] {
+            check_some(ctx, ROWS, &[3, 4], bits);
+        }
         Ok(())
     })
 }
@@ -129,7 +133,9 @@ fn sinh_complex_points() {
 #[test]
 fn cosh_complex_points() {
     with_ctx(|ctx| {
-        check_some(ctx, ROWS, &[7, 8], 64);
+        for bits in [61, 64] {
+            check_some(ctx, ROWS, &[7, 8], bits);
+        }
         Ok(())
     })
 }

@@ -237,7 +237,7 @@ fn an_ordinary_real_enclosure_stays_within_its_allocation_budget() {
         let result = evaluate_closed(ctx, source, 61)?;
         let allocated = thread_allocations().allocations - before;
         assert!(
-            allocated <= 5,
+            allocated <= 3,
             "enclosing exp(5/4) allocated {allocated} times"
         );
         let ClosedEvaluation::Real(RealComponent::Enclosed(boxed)) = result else {

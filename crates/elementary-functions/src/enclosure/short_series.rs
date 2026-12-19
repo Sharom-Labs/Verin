@@ -29,8 +29,12 @@ impl Fixed {
     fn narrow(self) -> Self {
         // Bound the product of two midpoint mantissas by 2^124. Keep
         // discarded midpoint bits in the outward-rounded error.
+        self.round_outward(62)
+    }
+
+    fn round_outward(self, width: u32) -> Self {
         let magnitude = self.midpoint.unsigned_abs();
-        let shift = 128u32.saturating_sub(magnitude.leading_zeros() + 62);
+        let shift = 128u32.saturating_sub(magnitude.leading_zeros() + width);
         let top = magnitude >> shift;
         let discarded = magnitude - (top << shift);
         let unit = 1u128 << shift;
@@ -109,6 +113,16 @@ impl Fixed {
         })
     }
 
+    fn output(self, bits: u64) -> Result<Ball> {
+        // At ordinary working precision keep the signed mantissa inline.
+        // The radius includes all discarded bits before it is rounded up.
+        if bits <= 61 {
+            self.round_outward(63).ball()
+        } else {
+            self.ball()
+        }
+    }
+
     fn ball(self) -> Result<Ball> {
         let error = i128::try_from(self.error).map_err(|_| ArithmeticError::NotDetermined)?;
         Ball::new(
@@ -153,7 +167,7 @@ pub(super) fn exp(z: &Complex, bits: u64, run: &Run) -> Result<Option<Complex>> 
     };
     let magnitude = real.on_grid(real.even + real.odd);
     if super::intervals::is_real(z) {
-        return Ok(Some(Complex::real(magnitude.ball()?)));
+        return Ok(Some(Complex::real(magnitude.output(bits)?)));
     }
     let (sine, cosine) = match sum(&z.imaginary, bits, true, run)? {
         Some(imaginary) if bits <= 61 => {
@@ -258,23 +272,22 @@ fn sum(x: &Ball, precision: u64, alternating: bool, run: &Run) -> Result<Option<
 /// Compose the even/odd real sums directly on short complex points. `None`
 /// leaves the argument reduction, pole checks and interval handling to the
 /// ordinary kernels.
-pub(super) fn complex_pair(
+pub(super) fn circular_pair(
     z: &Complex,
     bits: u64,
-    circular: bool,
     run: &Run,
 ) -> Result<Option<(Complex, Complex)>> {
-    let Some(a) = sum(&z.real, bits, circular, run)? else {
+    let Some(a) = sum(&z.real, bits, true, run)? else {
         return Ok(None);
     };
     let (a_even, a_odd) = (a.on_grid(a.even), a.on_grid(a.odd));
     if super::intervals::is_real(z) {
         return Ok(Some((
-            Complex::real(a_odd.ball()?),
-            Complex::real(a_even.ball()?),
+            Complex::real(a_odd.output(bits)?),
+            Complex::real(a_even.output(bits)?),
         )));
     }
-    let Some(b) = sum(&z.imaginary, bits, !circular, run)? else {
+    let Some(b) = sum(&z.imaginary, bits, false, run)? else {
         return Ok(None);
     };
     let (b_even, b_odd) = (b.on_grid(b.even), b.on_grid(b.odd));
@@ -293,11 +306,7 @@ pub(super) fn complex_pair(
             },
             Complex {
                 real: a_even.times(b_even).ball()?,
-                imaginary: if circular {
-                    even_imaginary.negate()
-                } else {
-                    even_imaginary
-                },
+                imaginary: even_imaginary.negate(),
             },
         )));
     }
@@ -312,13 +321,44 @@ pub(super) fn complex_pair(
         },
         Complex {
             real: a_even.multiply(&b_even, work, run)?,
-            imaginary: if circular {
-                even_imaginary.negate()
-            } else {
-                even_imaginary
-            },
+            imaginary: even_imaginary.negate(),
         },
     )))
+}
+
+/// Select one hyperbolic function after summing the short series. Only
+/// materialize the requested products and output box.
+pub(super) fn hyperbolic(
+    z: &Complex,
+    bits: u64,
+    cosine: bool,
+    run: &Run,
+) -> Result<Option<Complex>> {
+    let Some(a) = sum(&z.real, bits, false, run)? else {
+        return Ok(None);
+    };
+    let (real, imaginary) = if cosine {
+        (a.even, a.odd)
+    } else {
+        (a.odd, a.even)
+    };
+    if super::intervals::is_real(z) {
+        return Ok(Some(Complex::real(a.on_grid(real).output(bits)?)));
+    }
+    let Some(b) = sum(&z.imaginary, bits, true, run)? else {
+        return Ok(None);
+    };
+    let product = |a: Fixed, b: Fixed| {
+        if bits <= 61 {
+            a.narrow().times(b.narrow()).ball()
+        } else {
+            a.ball()?.multiply(&b.ball()?, bits + 8, run)
+        }
+    };
+    Ok(Some(Complex {
+        real: product(a.on_grid(real), b.on_grid(b.even))?,
+        imaginary: product(a.on_grid(imaginary), b.on_grid(b.odd))?,
+    }))
 }
 
 /// The real and imaginary parts share a positive sum-of-squares

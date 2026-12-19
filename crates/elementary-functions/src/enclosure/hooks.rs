@@ -184,7 +184,7 @@ pub(crate) fn arctan_xy(ctx: &Ctx<'_>, arguments: &[Value]) -> Result<Value, Err
 
 pub(crate) fn sinh(ctx: &Ctx<'_>, arguments: &[Value]) -> Result<Value, Error> {
     unary(ctx, arguments, |z, bits, run| {
-        if let Some((sine, _)) = super::short_series::complex_pair(z, bits, false, run)? {
+        if let Some(sine) = super::short_series::hyperbolic(z, bits, false, run)? {
             return Ok(sine);
         }
         if bits >= super::fast_exponential::THRESHOLD {
@@ -197,7 +197,7 @@ pub(crate) fn sinh(ctx: &Ctx<'_>, arguments: &[Value]) -> Result<Value, Error> {
 
 pub(crate) fn cosh(ctx: &Ctx<'_>, arguments: &[Value]) -> Result<Value, Error> {
     unary(ctx, arguments, |z, bits, run| {
-        if let Some((_, cosine)) = super::short_series::complex_pair(z, bits, false, run)? {
+        if let Some(cosine) = super::short_series::hyperbolic(z, bits, true, run)? {
             return Ok(cosine);
         }
         if bits >= super::fast_exponential::THRESHOLD {
