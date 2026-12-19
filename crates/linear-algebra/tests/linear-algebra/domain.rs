@@ -224,6 +224,15 @@ fn determinants_and_characteristic_polynomials_match_cofactor_expansion() {
                 assert_eq!(text(ctx, polynomial), text(ctx, expected));
             }
         }
+        // Products inside sums can contribute terms that cancel exactly.
+        let m = matrix(
+            ctx,
+            &[&["(1+x)*(1-x)+x^2", "(x+I)*(x-I)-x^2-1"], &["y", "1/2+I/2"]],
+        );
+        assert_eq!(
+            residual(ctx, determinant(ctx, m)?, parse(ctx, "1/2+I/2"))?,
+            "0"
+        );
         Ok(())
     });
 }
