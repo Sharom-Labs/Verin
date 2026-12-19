@@ -171,6 +171,15 @@ def test_half_line_contour_cancels_a_removable_sine_pole_but_not_a_cosine_pole()
     assert isinstance(cosine, NoLimit) or not cosine.is_complete()
 
 
+def test_keyhole_allows_a_removable_logarithmic_pole():
+    from verin import NoLimit, infinity
+
+    result = Expression.parse("log(r)/(r^2-1)").integrate(r, over=(0, infinity)).evaluate()
+    assert result.is_complete()
+    divergent = Expression.parse("log(r)/(r^2-1)^2").integrate(r, over=(0, infinity)).evaluate()
+    assert isinstance(divergent, NoLimit) or not divergent.is_complete()
+
+
 def test_a_definite_integral_respects_the_coordinate_domain():
     from verin import Integer, PositiveReals
 

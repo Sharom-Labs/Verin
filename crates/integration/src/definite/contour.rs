@@ -213,7 +213,7 @@ pub(super) fn integrate(
         Weight::Unit if gap >= 2 => {
             if let Some((origin, direction)) = &half {
                 let (a, d) = chart(k, [&a, &d], origin, *direction)?;
-                contour.keyhole(&a, &d, 0, zero)?
+                contour.keyhole(&a, &d, 0, zero, None)?
             } else {
                 contour.semicircle(&a, &d, None)?
             }
@@ -228,14 +228,22 @@ pub(super) fn integrate(
             };
             let branch = k.negate(&k.divide(&offset, &slope)?)?;
             let dilation = b.logarithm(b.rational(&slope.abs())?, false)?;
+            let removable = k.inverse(&slope.abs())?;
             let evaluate_ray = |direction| {
                 let (a, d) = chart(k, [&a, &d], &branch, direction)?;
-                let shift = if !absolute && direction * slope.signum() < 0 {
+                let principal_negative = !absolute && direction * slope.signum() < 0;
+                let shift = if principal_negative {
                     b.add(&[dilation, b.multiply(&[pi, i])?])?
                 } else {
                     dilation
                 };
-                contour.keyhole(&a, &d, power, shift)
+                contour.keyhole(
+                    &a,
+                    &d,
+                    power,
+                    shift,
+                    (!principal_negative).then_some(&removable),
+                )
             };
             if let Some((origin, direction)) = half.as_ref() {
                 if *origin != branch {

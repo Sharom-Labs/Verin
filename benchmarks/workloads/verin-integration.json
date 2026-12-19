@@ -164,6 +164,42 @@
      "text": "complete, enclosed reference"
     }
    },
+   {
+    "id": "verin:integrate:translated-keyhole",
+    "title": "Translated and dilated logarithmic half-line integral",
+    "source": {
+     "kind": "verin",
+     "pointer": "crates/benchmarks/src/programs/integration.rs",
+     "license": "MIT OR Apache-2.0 OR BSD-3-Clause",
+     "redistributable": true
+    },
+    "program": {
+     "language": "rust",
+     "function": "integration::contour::<3>"
+    },
+    "translation": "Check the contour result against the enclosed independent reference value.",
+    "expected": {
+     "text": "complete, enclosed reference"
+    }
+   },
+   {
+    "id": "verin:integrate:removable-keyhole-pole",
+    "title": "Logarithmic half-line integral with a removable interior pole",
+    "source": {
+     "kind": "verin",
+     "pointer": "crates/benchmarks/src/programs/integration.rs",
+     "license": "MIT OR Apache-2.0 OR BSD-3-Clause",
+     "redistributable": true
+    },
+    "program": {
+     "language": "rust",
+     "function": "integration::contour::<4>"
+    },
+    "translation": "Check the contour result against the enclosed independent reference value.",
+    "expected": {
+     "text": "complete, enclosed reference"
+    }
+   },
   {
    "id": "verin:integrate:hermite-checkpoint",
    "title": "Hermite integration of a repeated quadratic denominator",

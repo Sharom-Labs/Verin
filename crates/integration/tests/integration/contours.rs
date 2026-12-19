@@ -31,6 +31,7 @@ fn residues_agree_with_independent_real_quadrature() {
         for (source, bounds, endpoints, tail_denominator) in [
             ("1/(1+x^4)", "(-∞,∞)", (-16, 16), 6144),
             ("1/(1+x^4)^2", "(0,∞)", (0, 8), 14_680_064),
+            ("1/(1+(x-2)^4)^2", "(-∞,2)", (-6, 2), 14_680_064),
             ("cos(2*x+1)/(1+x^4)", "(-∞,∞)", (-16, 16), 6144),
             ("sin(x)*x/(1+x^4)^2", "(0,∞)", (0, 8), 1_572_864),
         ] {
@@ -73,6 +74,9 @@ fn keyhole_branch_and_simple_indentation() {
             ("log(x)/(1+x^4)", "(0,∞)", "-pi^2*sqrt(2)/16"),
             ("log(abs(x))/(1+x^4)", "(-∞,∞)", "-pi^2*sqrt(2)/8"),
             ("log(x)^2/(1+x^2)", "(0,∞)", "pi^3/8"),
+            ("log(x)/(x^2-1)", "(0,∞)", "pi^2/4"),
+            ("log(x)^2/(x-1)^2", "(0,∞)", "2*pi^2/3"),
+            ("log(2*x)/(4*x^2-1)", "(0,∞)", "pi^2/8"),
             ("log(2*(x-3))/(1+(x-3)^2)^2", "(3,∞)", "pi*(log(2)-1)/4"),
             ("cos(2*(x-2))/(1+(x-2)^2)", "(-∞,2)", "pi*exp(-2)/2"),
             ("1/(1+(x-2)^4)", "(2,∞)", "pi*sqrt(2)/4"),
@@ -162,6 +166,58 @@ fn logarithmic_weight_agrees_with_certified_quadrature() {
         let error = small.add(&large, ctx.run())?;
         let (low, high) = area.subtract(&result, 44)?.enclosure();
         assert!(low <= error && high >= error.negate());
+        Ok(())
+    });
+}
+
+#[test]
+#[ignore = "slow: enclose the keyhole with an interior removable pole"]
+fn a_removable_logarithmic_pole_agrees_with_certified_quadrature() {
+    with_plain_ctx(|ctx| {
+        declare(ctx, &[("x", "Reals")]);
+        let input = parse(ctx, "log(x)/(x^2-1)");
+        let result = enclosed(ctx, definite(ctx, input, "(0,∞)")?)?;
+        let lambda = verin_rewriting::binder::abstract_body(ctx, input, &[parse(ctx, "x")])?;
+        let NodeView::Lambda { body, .. } = ctx.view(lambda)? else {
+            panic!("expected lambda");
+        };
+        let rat = |n| Rational::from_integer(Integer::from_i64(n));
+        let dyadic = |n: i32| {
+            if n < 0 {
+                rat(1 << -n).reciprocal().unwrap()
+            } else {
+                rat(1 << n)
+            }
+        };
+        let mut panels = (-15..-1)
+            .chain(1..12)
+            .map(|n| (dyadic(n), dyadic(n + 1)))
+            .collect::<Vec<_>>();
+        for n in -12..-1 {
+            panels.push((
+                rat(1).subtract(&dyadic(n + 1), ctx.run())?,
+                rat(1).subtract(&dyadic(n), ctx.run())?,
+            ));
+        }
+        for n in -12..0 {
+            panels.push((
+                rat(1).add(&dyadic(n), ctx.run())?,
+                rat(1).add(&dyadic(n + 1), ctx.run())?,
+            ));
+        }
+        let mut area = Ball::from_integer(&Integer::ZERO, 44)?;
+        for (a, b) in panels {
+            let panel = integrate_real(ctx, body, &a, &b, 27)?.expect("certified bounded panel");
+            area = area.add(&panel, 44)?;
+        }
+        // At zero bound by 2|log(x)|, at infinity by 2 log(x)/x²,
+        // and across the pole use the mean value theorem to bound by 2.
+        let endpoint = rat(32).multiply(&dyadic(-15), ctx.run())?;
+        let pole = rat(4).multiply(&dyadic(-12), ctx.run())?;
+        let tail = rat(26).multiply(&dyadic(-12), ctx.run())?;
+        let error = endpoint.add(&pole, ctx.run())?.add(&tail, ctx.run())?;
+        let (lo, hi) = area.subtract(&result, 44)?.enclosure();
+        assert!(lo <= error && hi >= error.negate());
         Ok(())
     });
 }

@@ -93,16 +93,33 @@ impl Contour<'_, '_, '_> {
         d: &Q,
         log_power: usize,
         shift: Expr,
+        removable: Option<&Rational>,
     ) -> Result<Option<Expr>, Error> {
         let b = self.b;
         let mut residues = vec![Vec::new(); log_power + 1];
         let complete = self.each_pole(a, d, |location, root, jet| {
-            if let RootLocation::Real(r) = location
-                && (r.upper.signum() > 0 || r.is_exact() && r.upper.is_zero())
-            {
-                return Ok(false);
-            }
-            let mut logarithm = vec![b.logarithm(b.multiply(&[b.integer(-1)?, root])?, false)?];
+            let on_cut = matches!(location, RootLocation::Real(r)
+                if r.upper.signum() > 0 || r.is_exact() && r.upper.is_zero());
+            let log_at_root = if on_cut {
+                // Detour around a pole only if the requested logarithm
+                // vanishes to sufficient order there. In the polynomial
+                // combination of logarithmic moments the bank germs have
+                // identical principal parts. Their two clockwise detours
+                // then contribute one negative residue, equivalently the
+                // average of the bank residues before recombining moments.
+                let Some(allowed) = removable else {
+                    return Ok(false);
+                };
+                if jet.len() > log_power
+                    || super::super::path::rational(b.ctx, root)?.as_ref() != Some(allowed)
+                {
+                    return Ok(false);
+                }
+                b.add(&[b.logarithm(root, false)?, b.multiply(&[self.i, self.pi])?])?
+            } else {
+                b.logarithm(b.multiply(&[b.integer(-1)?, root])?, false)?
+            };
+            let mut logarithm = vec![log_at_root];
             let inverse = b.divide(b.integer(-1)?, root)?;
             let mut power = b.integer(-1)?;
             for n in 1..jet.len() {

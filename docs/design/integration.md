@@ -99,13 +99,16 @@ or return an unmarked principal value.
 | Upper semicircle | `1` | No real poles. The denominator degree exceeds the numerator degree by at least two. |
 | Upper semicircle | `sin`, `cos`, or `exp(i⋅)` of a real rational affine phase with nonzero frequency | Degree gap at least one, to make the arc vanish and ensure one-sided convergence. A real pole must be absent or a simple pole canceled by a zero of the requested sine; the indentation accounts for it in the auxiliary complex contour. |
 | Upper semicircle and reflection | Sine or cosine on a half-line | The same pole and degree checks, and an even extension about the finite endpoint (odd rational factor for sine, even for cosine, with zero phase in the translated coordinate). |
-| Keyhole about the positive ray | `1` or a nonnegative integer power of the logarithm of a rational affine function (optionally in absolute value) | Translate the logarithmic branch point to the endpoint; split the whole line there. No poles on the resulting closed ray. Degree gap at least two. The rational function is regular at the small circle, so every supported logarithmic power is integrable. |
+| Keyhole about the positive ray | `1` or a nonnegative integer power of the logarithm of a rational affine function (optionally in absolute value) | Translate the logarithmic branch point to the endpoint; split the whole line there. The rational function must be regular at the small circle, and the degree gap must be at least two. A pole in the open ray is allowed only at an exact zero of the requested logarithm, with order at most the logarithmic power. |
 
 Translations and reflection use rational coordinates. On the reflected
 part where the affine argument is negative, the principal logarithm
 without absolute value adds `+iπ` to the real logarithm. The keyhole
 uses the jump of `Log(-z)` between the two banks. Its higher
-powers give a triangular system for the real logarithmic moments. The
+powers give a triangular system for the real logarithmic moments. At a
+removable pole the two bank germs have the same principal part after
+combining the moments. Their two detours then contribute one clockwise
+residue, with no principal-value convention for the original integrand. The
 residues use truncated expansions in the exact algebraic field at each
 pole (including repeated poles), with the pole location certified by
 root isolation. Unsupported half-line transforms, for example a
