@@ -59,3 +59,17 @@ def test_redefining_a_symbol_with_another_domain_raises():
     Symbol("r", domain=Reals)
     with pytest.raises(NameConflict):
         Symbol("r", domain=PositiveReals)
+
+
+@pytest.mark.parametrize("members", [(), (-3, 5), (2, 2, 3)])
+def test_exact_finite_set_membership_agrees_with_concrete_members(members):
+    values = verin.Expression.parse(f"FiniteSet({', '.join(map(str, members))})")
+    for value in range(-4, 7):
+        assert verin.Integer(value).element_of(values).always() is (value in members)
+
+
+def test_finite_set_membership_does_not_guess_symbolic_equality():
+    x = Symbol("finite_member")
+    finite = verin.Expression.parse("FiniteSet(1, finite_member)")
+    assert x.element_of(finite).always() is True
+    assert verin.Integer(2).element_of(finite).always() is verin.Unknown

@@ -55,6 +55,7 @@ fn parameter_type(kind: Type) -> String {
         | Type::Operator
         | Type::Float
         | Type::Approximation
+        | Type::NamedConstant
         | Type::ComplexInterval
         | Type::Enclosure
         | Type::NoLimit

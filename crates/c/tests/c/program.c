@@ -278,6 +278,14 @@ int main(void) {
     CHECK(left == parse(ctx, "-∞"));
     CHECK(right == parse(ctx, "∞"));
 
+    /* A real exponent gives distinct positive, zero and negative cases. */
+    verin_expression exponent, limit_cases;
+    CHECK(verin_symbol(ctx, "b", 1, &real, &exponent) == VERIN_OK);
+    approach.side = VERIN_LIMIT_SIDE_RIGHT;
+    CHECK(verin_limit(ctx, parse(ctx, "t^b"), t, &approach, &limit_cases) == VERIN_OK);
+    CHECK(limit_cases == parse(ctx, "Piecewise((0, b > 0), (1, b = 0), otherwise=∞)"));
+    approach.side = VERIN_LIMIT_SIDE_BOTH;
+
     /* Undecided limit results have inspectable parts and a next step. */
     approach.to = parse(ctx, "∞");
     verin_expression undecided, part;
@@ -321,6 +329,16 @@ int main(void) {
     CHECK(rewritten == x);
     verin_value_free(rules);
     verin_value_free(item);
+
+    /* Finite-set membership is decided through the generated conditions API. */
+    verin_expression finite_set = parse(ctx, "FiniteSet(1, 3)"), membership;
+    verin_truth member = VERIN_UNKNOWN;
+    CHECK(verin_element_of(ctx, parse(ctx, "1"), finite_set, NULL, &membership) == VERIN_OK);
+    CHECK(verin_always(ctx, membership, NULL, &member) == VERIN_OK);
+    CHECK(member == VERIN_TRUE);
+    CHECK(verin_element_of(ctx, parse(ctx, "2"), finite_set, NULL, &membership) == VERIN_OK);
+    CHECK(verin_always(ctx, membership, NULL, &member) == VERIN_OK);
+    CHECK(member == VERIN_FALSE);
 
     /* A typed operation with options. */
     verin_expression cube = parse(ctx, "(x + 1)^3"), expanded, derivative;

@@ -43,7 +43,10 @@ const fn constant(
     python: &'static str,
     documentation: &'static str,
 ) -> Operation {
-    notation(name, &[], CallStyle::Constant { python }, documentation)
+    Operation {
+        result: Type::NamedConstant,
+        ..notation(name, &[], CallStyle::Constant { python }, documentation)
+    }
 }
 
 pub const OPERATIONS: &[Operation] = &[

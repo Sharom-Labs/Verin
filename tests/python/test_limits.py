@@ -22,12 +22,28 @@ def test_values_and_infinities():
     assert parse("log(x)").limit(x, to=-1, side="right") == parse("log(-1)")
 
 
-def test_a_real_parameter_gives_a_case_split():
+@pytest.mark.parametrize(
+    ("domain", "base", "point", "side", "base_shrinks"),
+    [
+        (None, "y", "0", "right", True),
+        (Reals, "y", "0", "right", True),
+        (Reals, "y**2", "0", "both", True),
+        (Reals, "2-y", "2", "left", True),
+        (Reals, "(y-2)*(y+3)", "2", "right", True),
+        (Reals, "y", "∞", "both", False),
+    ],
+)
+def test_a_real_parameter_gives_a_case_split(domain, base, point, side, base_shrinks):
     with Workspace():
-        y = Symbol("y")
+        y = Symbol("y", domain=domain)
         a = Symbol("a", domain=Reals)
-        result = (y**a).limit(y, to=0, side="right")
-        assert str(result) == "Piecewise((0, a > 0), (1, a = 0), otherwise=∞)"
+        result = (parse(base)**a).limit(y, to=parse(point), side=side)
+        assert result.is_complete()
+        shrunk, grown = Integer(0), parse("∞")
+        if not base_shrinks:
+            shrunk, grown = grown, shrunk
+        for exponent, expected in [(2, shrunk), (0, Integer(1)), (-2, grown)]:
+            assert result.substitute({a: Integer(exponent)}) == expected
 
 
 def test_a_proved_nonexistence_is_a_value():

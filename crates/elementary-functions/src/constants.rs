@@ -45,7 +45,7 @@ pub(crate) fn is_pi(ctx: &Ctx<'_>, e: Expr) -> Result<bool, Error> {
 }
 
 /// Whether `e` is `(-1)^(1/2)`, the imaginary unit.
-pub(crate) fn is_imaginary_unit(ctx: &Ctx<'_>, e: Expr) -> Result<bool, Error> {
+pub fn is_imaginary_unit(ctx: &Ctx<'_>, e: Expr) -> Result<bool, Error> {
     let NodeView::Call {
         function,
         arguments: [base, exponent],

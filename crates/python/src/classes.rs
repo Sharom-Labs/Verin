@@ -47,6 +47,7 @@ pub(crate) enum Kind {
     Rational,
     Float,
     Approximation,
+    NamedConstant,
     ComplexInterval,
     NoLimit,
     Rule,
@@ -145,6 +146,10 @@ impl Float {
 /// A number known to guaranteed digits.
 #[pyclass(module = "verin", name = "Approximation", extends = Number, frozen)]
 pub(crate) struct Approximation {}
+
+/// An exact named number such as `pi`, `E`, or `I`.
+#[pyclass(module = "verin", extends = Number, frozen)]
+pub(crate) struct NamedConstant {}
 
 /// The rectangle given by a real and an imaginary interval.
 #[pyclass(module = "verin", extends = Expression, frozen)]
@@ -306,6 +311,10 @@ pub(crate) fn wrap(
             py,
             base.add_subclass(Number {}).add_subclass(Float {}),
         )),
+        Kind::NamedConstant => any(Py::new(
+            py,
+            base.add_subclass(Number {}).add_subclass(NamedConstant {}),
+        )),
         Kind::Approximation => any(Py::new(
             py,
             base.add_subclass(Number {}).add_subclass(Approximation {}),
@@ -380,6 +389,10 @@ fn class_of(ctx: &Ctx<'_>, e: Expr, node: NodeKind) -> Result<Kind, Error> {
             Some("ring_element" | "ring_partial") => Kind::RingElement,
             Some("FiniteField" | "Rationals" | "Reals" | "Complexes") => Kind::Field,
             Some("Integers") => Kind::Ring,
+            Some("pi" | "E") => Kind::NamedConstant,
+            _ if function == BuiltinFunction::Power.id() && verin::is_imaginary_unit(ctx, e)? => {
+                Kind::NamedConstant
+            }
             _ => call_kind(function),
         },
         NodeKind::Integer => Kind::Integer,

@@ -45,6 +45,7 @@ pub fn argument(kind: Type) -> Argument {
         | Type::Operator
         | Type::Float
         | Type::Approximation
+        | Type::NamedConstant
         | Type::ComplexInterval
         | Type::Enclosure
         | Type::NoLimit
@@ -68,6 +69,7 @@ pub fn argument(kind: Type) -> Argument {
             | Type::Operator
             | Type::Float
             | Type::Approximation
+            | Type::NamedConstant
             | Type::ComplexInterval
             | Type::Enclosure
             | Type::NoLimit
@@ -125,6 +127,7 @@ pub fn output(kind: Type) -> Output {
         | Type::Operator
         | Type::Float
         | Type::Approximation
+        | Type::NamedConstant
         | Type::ComplexInterval
         | Type::Enclosure
         | Type::NoLimit
@@ -147,6 +150,7 @@ pub fn output(kind: Type) -> Output {
             | Type::Operator
             | Type::Float
             | Type::Approximation
+            | Type::NamedConstant
             | Type::ComplexInterval
             | Type::Enclosure
             | Type::NoLimit
@@ -173,9 +177,11 @@ pub fn output(kind: Type) -> Output {
 /// `list[expression]`, `optional[choice[pretty, latex, code]]`.
 pub fn spelling(kind: Type) -> String {
     match kind {
-        Type::Expression | Type::PatternMatch | Type::Matrix | Type::Solution => {
-            "expression".to_owned()
-        }
+        Type::Expression
+        | Type::PatternMatch
+        | Type::Matrix
+        | Type::Solution
+        | Type::NamedConstant => "expression".to_owned(),
         Type::Condition => "condition".to_owned(),
         Type::Operator => "operator".to_owned(),
         Type::Bool => "bool".to_owned(),

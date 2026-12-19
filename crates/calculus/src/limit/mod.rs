@@ -208,6 +208,15 @@ fn one_sided(
     {
         return Ok(answer);
     }
+    if let Some(answer) = soften(expansion::positive_power(
+        ctx,
+        e,
+        place(problem, Point::Finite(a), side),
+    ))?
+    .flatten()
+    {
+        return Ok(answer);
+    }
     // x = a + 1/y from the right, a - 1/y from the left, y → +∞.
     let y = gruntz::positive_symbol(ctx, 0)?;
     let minus_one = ctx.integer(Integer::from_i64(-1))?;

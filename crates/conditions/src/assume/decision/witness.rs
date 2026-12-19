@@ -219,7 +219,7 @@ fn evaluate(ctx: &Ctx<'_>, e: Expr, memo: &mut IdMap<Expr, Expr>) -> Result<Opti
         return Ok(None);
     }
     // A membership witness must also account for every free symbol in
-    // the set. Only closed numeric intervals and nullary sets qualify.
+    // the set. Only the supported closed numeric and nullary sets qualify.
     if is(F::Element) {
         let Some(p) = evaluate(ctx, arguments[0], memo)? else {
             return Ok(None);
@@ -236,6 +236,17 @@ fn evaluate(ctx: &Ctx<'_>, e: Expr, memo: &mut IdMap<Expr, Expr>) -> Result<Opti
             } if Some(function) == ctx.registry().function("Interval")
                 && number(ctx, *a)?
                 && number(ctx, *b)? => {}
+            NodeView::Call {
+                function,
+                arguments,
+            } if Some(function) == ctx.registry().function("FiniteSet") => {
+                for &member in arguments {
+                    ctx.check()?;
+                    if !number(ctx, member)? {
+                        return Ok(None);
+                    }
+                }
+            }
             _ => return Ok(None),
         }
         return ctx.construct_builtin(F::Element, &[p, set]).map(Some);
