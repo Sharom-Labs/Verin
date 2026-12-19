@@ -31,6 +31,17 @@ const PRIMES: [u64; 48] = [
     2147481563, 2147481499, 2147481491, 2147481487, 2147481367, 2147481359, 2147481311, 2147481283,
 ];
 
+// Bounds used by the packed products and by the paired Horner steps in CRT.
+const _: () = {
+    assert!(PRIMES[0] < 1 << 31);
+    assert!(PRIMES[0] - PRIMES[PRIMES.len() - 1] < 1 << 12);
+    let mut i = 1;
+    while i < PRIMES.len() {
+        assert!(PRIMES[i - 1] > PRIMES[i]);
+        i += 1;
+    }
+};
+
 /// The largest key space served (dense 128-bit accumulators).
 const SPACE_LIMIT: u64 = 1 << 16;
 
@@ -363,16 +374,26 @@ impl<'p> Recombination<'p> {
 
     /// The symmetric value with these residues (`0 ≤ value < modulus`,
     /// shifted down by `modulus` above half).
-    fn value(&self, residues: &[u64], run: &Run) -> Result<Integer, Error> {
+    fn value(&self, residues: &[u64]) -> Integer {
+        if residues.iter().all(|&residue| residue == 0) {
+            return Integer::ZERO;
+        }
         // Mixed-radix digits: x = d_0 + p_0·(d_1 + p_1·(d_2 + ...)).
         let mut digits = [0; PRIMES.len()];
         let digits = &mut digits[..self.primes.len()];
         for (index, (&residue, &prime)) in residues.iter().zip(self.primes).enumerate() {
-            // Horner evaluation needs one reduction per earlier digit.
-            // All digits and primes fit in 31 bits, so the sum fits in u64.
+            // The earlier primes are larger, but differ from `prime` by
+            // less than 2^12. Subtract `prime` from each radix so two
+            // Horner steps fit in a word before reducing (2^31 digits).
             let mut partial = 0u64;
-            for (&digit, &radix) in digits[..index].iter().zip(self.primes).rev() {
-                partial = (digit + radix * partial) % prime;
+            let mut remaining = index;
+            while remaining >= 2 {
+                remaining -= 2;
+                let high = digits[remaining + 1] + (self.primes[remaining + 1] - prime) * partial;
+                partial = (digits[remaining] + (self.primes[remaining] - prime) * high) % prime;
+            }
+            if remaining == 1 {
+                partial = (digits[0] + (self.primes[0] - prime) * partial) % prime;
             }
             let difference = residue + prime - partial;
             let difference = if difference >= prime {
@@ -382,17 +403,27 @@ impl<'p> Recombination<'p> {
             };
             digits[index] = difference * self.inverses[index] % prime;
         }
-        let mut value = Integer::ZERO;
-        for (index, &digit) in digits.iter().enumerate().rev() {
-            value = value
-                .multiply(&Integer::from_u64(self.primes[index]), run)?
-                .add(&Integer::from_u64(digit));
+        // Horner conversion into binary limbs. Fuse the multiply and add
+        // into one carry chain instead of allocating two Integers per digit.
+        let mut limbs = Vec::<u64>::with_capacity((31 * digits.len()).div_ceil(64));
+        for (&digit, &prime) in digits.iter().zip(self.primes).rev() {
+            let prime = u128::from(prime);
+            let mut carry = u128::from(digit);
+            for limb in &mut limbs {
+                let next = u128::from(*limb) * prime + carry;
+                *limb = next as u64;
+                carry = next >> 64;
+            }
+            if carry != 0 {
+                limbs.push(carry as u64);
+            }
         }
-        Ok(if value > self.half {
+        let value = Integer::from_sign_and_limbs(false, limbs);
+        if value > self.half {
             value.subtract(&self.modulus)
         } else {
             value
-        })
+        }
     }
 
     /// Entry `index` from its images modulo each prime.
@@ -413,6 +444,9 @@ impl<'p> Recombination<'p> {
         // Every image's terms are sorted by decreasing key, like `keys`.
         let mut cursors = vec![0; images.len()];
         for key in keys {
+            // The bounded reconstruction of both components checks once
+            // per coefficient, even if the accumulated digits are small.
+            run.check()?;
             for (prime, image) in images.iter().enumerate() {
                 let terms = &image[index];
                 let at = cursors[prime];
@@ -425,8 +459,8 @@ impl<'p> Recombination<'p> {
                 };
             }
             let value = Gaussian {
-                re: Wide::from_integer(&self.value(&real, run)?),
-                im: Wide::from_integer(&self.value(&imaginary, run)?),
+                re: Wide::from_integer(&self.value(&real)),
+                im: Wide::from_integer(&self.value(&imaginary)),
             };
             if !value.is_zero() {
                 terms.push((key, value));
