@@ -16,7 +16,7 @@ use std::collections::BinaryHeap;
 use verin_execution::Run;
 use verin_kernel::{Error, ErrorKind};
 
-use super::gaussian::Gaussian;
+use super::gaussian::{Division, Gaussian};
 use super::sparse::Sparse;
 use super::wide::Wide;
 
@@ -259,6 +259,7 @@ impl<'r> Arithmetic<'r> {
                 "division by the zero polynomial",
             ));
         };
+        let mut division = Division::new(lead);
         self.heap.extend(self.touched.drain(..));
         let mut quotient = Vec::new();
         let mut exact = true;
@@ -279,7 +280,7 @@ impl<'r> Arithmetic<'r> {
                 exact = false;
                 continue;
             }
-            let Some(coefficient) = value.divide_exact(lead, run)? else {
+            let Some(coefficient) = division.divide_exact(&value, run)? else {
                 exact = false;
                 continue;
             };
@@ -347,9 +348,10 @@ impl<'r> Arithmetic<'r> {
             return Ok(Some(dividend.clone()));
         }
         if let Some(value) = divisor.constant_value() {
+            let mut division = Division::new(&value);
             let mut terms = Vec::with_capacity(dividend.terms.len());
             for (key, coefficient) in &dividend.terms {
-                let Some(quotient) = coefficient.divide_exact(&value, self.run)? else {
+                let Some(quotient) = division.divide_exact(coefficient, self.run)? else {
                     return Ok(None);
                 };
                 terms.push((*key, quotient));

@@ -8,7 +8,7 @@ use std::collections::{BinaryHeap, HashMap};
 use verin_execution::Run;
 use verin_kernel::{Error, ErrorKind};
 
-use super::gaussian::Gaussian;
+use super::gaussian::{Division, Gaussian};
 use super::key_hash::KeyHasher;
 use super::polynomial::{Layout, Polynomial, not_exact};
 
@@ -79,6 +79,7 @@ impl Sparse {
                 "division by the zero polynomial",
             ));
         };
+        let mut division = Division::new(lead);
         self.heap.extend(self.touched.drain(..));
         let mut quotient = Vec::new();
         let mut exact = true;
@@ -95,7 +96,7 @@ impl Sparse {
                 exact = false;
                 continue;
             }
-            let Some(coefficient) = value.divide_exact(lead, run)? else {
+            let Some(coefficient) = division.divide_exact(&value, run)? else {
                 exact = false;
                 continue;
             };

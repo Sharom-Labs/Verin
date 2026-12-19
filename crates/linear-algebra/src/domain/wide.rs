@@ -93,11 +93,17 @@ impl Wide {
 
     /// `self / divisor` if it divides exactly (`divisor` nonzero).
     pub(crate) fn divide_exact(&self, divisor: &Wide, run: &Run) -> Result<Option<Wide>, Error> {
-        if let (Wide::Small(a), Wide::Small(b)) = (self, divisor)
-            && *b != 0
-            && let (Some(quotient), Some(remainder)) = (a.checked_div(*b), a.checked_rem(*b))
-        {
-            return Ok((remainder == 0).then_some(Wide::Small(quotient)));
+        if let (Wide::Small(a), Wide::Small(b)) = (self, divisor) {
+            if let (Ok(a), Ok(b)) = (i64::try_from(*a), i64::try_from(*b))
+                && let Some(q) = a.checked_div(b)
+            {
+                return Ok((q * b == a).then_some(Wide::Small(i128::from(q))));
+            }
+            if let Some(q) = a.checked_div(*b) {
+                // The product has the same sign as a and is no larger
+                // than a in magnitude: no remainder division or overflow.
+                return Ok((q * b == *a).then_some(Wide::Small(q)));
+            }
         }
         let (quotient, remainder) = self.view().divide_floor(&divisor.view(), run)?;
         Ok(remainder.is_zero().then(|| Wide::from_big(quotient)))

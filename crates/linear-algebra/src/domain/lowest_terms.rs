@@ -69,12 +69,12 @@ impl Domain<'_> {
         let layout = &self.arithmetic.layout;
         let count = ring.generators.len();
         let mut terms = Vec::with_capacity(polynomial.terms.len() * 2);
+        let mut exponents = vec![0u32; count];
         for (key, value) in &polynomial.terms {
             for (part, imaginary) in [(&value.re, false), (&value.im, true)] {
                 if part.is_zero() {
                     continue;
                 }
-                let mut exponents = vec![0u32; count];
                 for (slot, (_, variable)) in ring.generators.iter().enumerate() {
                     exponents[slot] = match variable {
                         Some(index) => layout.exponent(*key, *index) as u32,
@@ -84,7 +84,7 @@ impl Domain<'_> {
                 let coefficient = part
                     .divide_exact(content, run)?
                     .ok_or_else(|| Error::new(ErrorKind::Internal, "content did not divide"))?;
-                terms.push((Monomial::new(exponents), coefficient.to_integer()));
+                terms.push((Monomial::from_slice(&exponents), coefficient.to_integer()));
             }
         }
         MultivariateIntegerPolynomial::new(count, MonomialOrder::Lexicographic, terms)
