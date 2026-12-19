@@ -665,6 +665,14 @@ int main(void) {
     CHECK(verin_is_complete(ctx, definite, NULL, &complete) == VERIN_OK && complete);
     verin_value_free(over);
 
+    over = verin_value_new_expression(parse(ctx, "(0, ∞)"));
+    integration.over = over;
+    CHECK(verin_integrate(ctx, parse(ctx, "log((t^2+4)/(1+4*t^2))*(t^2+t-1)/(1+t^2)^2"), t,
+                          &integration, &definite) == VERIN_OK);
+    CHECK(verin_evaluate(ctx, definite, &definite) == VERIN_OK);
+    CHECK(verin_is_complete(ctx, definite, NULL, &complete) == VERIN_OK && complete);
+    verin_value_free(over);
+
     verin_expression fourier_rate;
     CHECK(verin_symbol(ctx, "fourier_rate", 12, &real, &fourier_rate) == VERIN_OK);
     over = verin_value_new_expression(parse(ctx, "(0, ∞)"));

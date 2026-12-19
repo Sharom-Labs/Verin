@@ -446,6 +446,8 @@ def test_keyhole_with_a_multiple_logarithmic_zero():
     ("log(1+r^2)/(1+r^2)^2", ("-∞", "∞"), "0.6067897635087056"),
     ("log((r^2+4)/(r^2+9))/(r^2+1)", ("-∞", "∞"), "-1.8075597707680032"),
     ("log(1+(r-3)^2)/(1+(r-3)^2)", ("3", "-∞"), "-2.1775860903036021"),
+    ("log((r^2+4)*(r^2+1/4)/(1+r^2)^2)*(1/(1+r^2)+r*(r^2-1)/(1+r^2)^3)", ("0", "∞"), "0.37002631953559895"),
+    ("log((r^2+4)/(1+4*r^2))*(r^2+r-1)/(1+r^2)^2", ("0", "∞"), "-1.0471975511965976"),
 ])
 def test_rational_logarithm_contour_agrees_with_original_integrand_quadrature(source, endpoints, reference):
     from verin import exact

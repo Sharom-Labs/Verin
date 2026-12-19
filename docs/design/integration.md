@@ -173,6 +173,17 @@ real zeros and poles do not change the sign.
 On a half-line, reflection around its finite endpoint also works when the
 rational factor and the logarithmic weight are even in that coordinate.
 
+If the rational factor is not even, first try the substitution $t=1/s$
+about the translated ray's endpoint. When the logarithm is invariant or
+changes sign under inversion, average the original rational factor with
+$\pm R(1/t)/t^2$ before testing reflection. Exact rational identities
+establish inversion of the log argument. The sign-changing principal
+log requires a positive argument throughout the ray; its absolute-value
+form does not. This fold requires the original rational factor to have
+no poles on the closed ray and degree gap at least two, so cancellations
+introduced by the fold cannot hide divergence. Zeros and poles of the
+log argument are locally integrable under those checks.
+
 Translations and reflection use rational coordinates. On the reflected
 part where the affine argument is negative, the principal logarithm
 without absolute value adds `+iπ` to the real logarithm. The keyhole

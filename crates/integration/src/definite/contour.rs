@@ -14,6 +14,7 @@ use crate::{
 
 pub(super) mod numeric_log;
 pub(super) mod numeric_wave;
+mod reciprocal;
 mod residues;
 
 type Q = Polynomial<Rational>;
@@ -654,9 +655,23 @@ fn even_log_ray(
     let (a, d) = chart(k, rational, origin, direction)?;
     let (u, v) = chart(k, [&u, &v], origin, direction)?;
     let reflected = |a: &Q, d: &Q| p::multiply(k, &reflect(k, a), d);
-    if reflected(&a, &d)? != p::multiply(k, &a, &reflect(k, &d))? {
-        return Ok(None);
-    }
+    let even = |a: &Q, d: &Q| -> Result<bool, Error> {
+        Ok(reflected(a, d)? == p::multiply(k, a, &reflect(k, d))?)
+    };
+    let (a, d, divisor) = if even(&a, &d)? {
+        (a, d, 2)
+    } else {
+        let Some((a, d)) = reciprocal::fold(k, [&a, &d], [&u, &v], absolute)? else {
+            return Ok(None);
+        };
+        if a.is_zero() {
+            return contour.b.integer(0).map(Some);
+        }
+        if !even(&a, &d)? {
+            return Ok(None);
+        }
+        (a, d, 4)
+    };
     let signed = reflected(&u, &v)?;
     let direct = p::multiply(k, &u, &reflect(k, &v))?;
     if signed != direct && (!absolute || signed != p::negate(k, &direct)?) {
@@ -665,7 +680,10 @@ fn even_log_ray(
     let Some(value) = contour.logarithmic_semicircle(&a, &d, [&u, &v], absolute)? else {
         return Ok(None);
     };
-    contour.b.divide(value, contour.b.integer(2)?).map(Some)
+    contour
+        .b
+        .divide(value, contour.b.integer(divisor)?)
+        .map(Some)
 }
 
 /// For a rational argument with only rational real zeros and poles,

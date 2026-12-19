@@ -651,6 +651,24 @@
     }
    },
    {
+    "id": "verin:integrate:reciprocal-logarithmic-ray",
+    "title": "Logarithmic half-line moment folded by reciprocal substitution",
+    "source": {
+     "kind": "verin",
+     "pointer": "crates/benchmarks/src/programs/integration.rs",
+     "license": "MIT OR Apache-2.0 OR BSD-3-Clause",
+     "redistributable": true
+    },
+    "program": {
+     "language": "rust",
+     "function": "integration::contour::<18>"
+    },
+    "translation": "A rational factor with mixed parity becomes even after folding against an inversion-antisymmetric logarithm; compare against −π/3.",
+    "expected": {
+     "text": "complete, enclosed reference"
+    }
+   },
+   {
     "id": "verin:integrate:oscillatory-tail-quadrature",
     "title": "Certified quadrature of a conditionally convergent oscillatory ray",
     "source": {

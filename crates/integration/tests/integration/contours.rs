@@ -306,6 +306,54 @@ fn rational_log_indentations_match_quadrature() {
 }
 
 #[test]
+#[ignore = "slow: certified panels for inversion-symmetric logarithmic weights"]
+fn reciprocal_logarithmic_rays_agree_with_quadrature() {
+    with_plain_ctx(|ctx| {
+        declare(ctx, &[("x", "Reals")]);
+        let x = parse(ctx, "x");
+        let rat = |n| Rational::from_integer(Integer::from_i64(n));
+        let weight = "log((x^2+4)*(x^2+1/4)/(x^2+1)^2)";
+        for (input, expected) in [
+            (
+                format!("{weight}*(1/(1+x^2)+x*(x^2-1)/(1+x^2)^3)"),
+                "pi*log(9/8)",
+            ),
+            (
+                format!("{weight}*(1/(1+x^2)+3*x*(x^2-1)/(1+x^2)^3)"),
+                "pi*log(9/8)",
+            ),
+            ("log((x^2+4)/(1+4*x^2))*(x^2+x-1)/(1+x^2)^2".into(), "-pi/3"),
+        ] {
+            let f = parse(ctx, &input);
+            let exact = enclosed(ctx, definite(ctx, f, "(0,∞)")?)?;
+            let reference = enclosed(ctx, parse(ctx, expected))?;
+            assert!(exact.subtract(&reference, 44)?.contains_zero(), "{input}");
+            let lambda = verin_rewriting::binder::abstract_body(ctx, f, &[x])?;
+            let NodeView::Lambda { body, .. } = ctx.view(lambda)? else {
+                unreachable!()
+            };
+            let mut area = Ball::from_integer(&Integer::ZERO, 44)?;
+            for (lo, hi) in std::iter::once((0, 1)).chain((0..6).map(|j| (1 << j, 2 << j))) {
+                let panel =
+                    integrate_real(ctx, body, &rat(lo), &rat(hi), 29)?.expect("certified panel");
+                area = area.add(&panel, 44)?;
+            }
+            // For x >= 64 all three original integrands are bounded in
+            // magnitude by 4/x²: the first log is below 1, and the last
+            // has magnitude below log(4) < 2.
+            let err = Rational::new(Integer::ONE, Integer::from_i64(16), ctx.run())?;
+            let (lo, hi) = exact.subtract(&area, 44)?.enclosure();
+            assert!(lo <= err && hi >= err.negate(), "{input}");
+        }
+        // An antisymmetric rational factor would fold to zero, but the
+        // original simple pole at 1 makes the integral divergent.
+        let singular = parse(ctx, &format!("{weight}*x/((x^2-1)*(x^2+1))"));
+        assert!(!ctx.is_complete(definite(ctx, singular, "(0,∞)")?, Default::default())?);
+        Ok(())
+    });
+}
+
+#[test]
 #[ignore = "slow: independent certified quadrature across rational logarithm cuts"]
 fn principal_rational_logarithm_agrees_with_piecewise_quadrature() {
     with_plain_ctx(|ctx| {
