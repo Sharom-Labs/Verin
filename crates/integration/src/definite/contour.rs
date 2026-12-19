@@ -269,14 +269,55 @@ pub(super) fn integrate(
             power,
             argument,
         } if gap >= 2 => {
-            let Some((slope, offset)) = affine(k, x, argument)? else {
-                if power == 1 && half.is_none() {
-                    let result = if absolute {
+            if let Some((slope, offset)) = affine(k, x, argument)? {
+                let branch = k.negate(&k.divide(&offset, &slope)?)?;
+                let dilation = b.logarithm(b.rational(&slope.abs())?, false)?;
+                let removable = k.inverse(&slope.abs())?;
+                let evaluate_ray = |direction| {
+                    let (a, d) = chart(k, [&a, &d], &branch, direction)?;
+                    let principal_negative = !absolute && direction * slope.signum() < 0;
+                    let shift = if principal_negative {
+                        b.add(&[dilation, b.multiply(&[pi, i])?])?
+                    } else {
+                        dilation
+                    };
+                    contour.keyhole(
+                        &a,
+                        &d,
+                        power,
+                        shift,
+                        (!principal_negative).then_some(&removable),
+                    )
+                };
+                if let Some((origin, direction)) = half.as_ref() {
+                    if *origin != branch {
+                        return Ok(None);
+                    }
+                    evaluate_ray(*direction)?
+                } else {
+                    let (Some(p), Some(n)) = (evaluate_ray(1)?, evaluate_ray(-1)?) else {
+                        return Ok(None);
+                    };
+                    Some(b.add(&[p, n])?)
+                }
+            } else if power == 1 {
+                if let Some((origin, direction)) = &half {
+                    even_log_ray(
+                        &contour,
+                        x,
+                        argument,
+                        [&a, &d],
+                        origin,
+                        *direction,
+                        absolute,
+                    )?
+                } else {
+                    let real_factors = if absolute {
                         whole_log_rational(&contour, x, argument, &a, &d)?
                     } else {
                         None
                     };
-                    let result = match result {
+                    match real_factors {
                         Some(value) => Some(value),
                         None => match read(k, x, argument)? {
                             Some((u, v))
@@ -287,44 +328,10 @@ pub(super) fn integrate(
                             }
                             _ => None,
                         },
-                    };
-                    return if reverse {
-                        result.map(|v| b.multiply(&[b.integer(-1)?, v])).transpose()
-                    } else {
-                        Ok(result)
-                    };
+                    }
                 }
-                return Ok(None);
-            };
-            let branch = k.negate(&k.divide(&offset, &slope)?)?;
-            let dilation = b.logarithm(b.rational(&slope.abs())?, false)?;
-            let removable = k.inverse(&slope.abs())?;
-            let evaluate_ray = |direction| {
-                let (a, d) = chart(k, [&a, &d], &branch, direction)?;
-                let principal_negative = !absolute && direction * slope.signum() < 0;
-                let shift = if principal_negative {
-                    b.add(&[dilation, b.multiply(&[pi, i])?])?
-                } else {
-                    dilation
-                };
-                contour.keyhole(
-                    &a,
-                    &d,
-                    power,
-                    shift,
-                    (!principal_negative).then_some(&removable),
-                )
-            };
-            if let Some((origin, direction)) = half.as_ref() {
-                if *origin != branch {
-                    return Ok(None);
-                }
-                evaluate_ray(*direction)?
             } else {
-                let (Some(p), Some(n)) = (evaluate_ray(1)?, evaluate_ray(-1)?) else {
-                    return Ok(None);
-                };
-                Some(b.add(&[p, n])?)
+                None
             }
         }
         Weight::Fourier { mode, argument } => {
@@ -390,6 +397,39 @@ pub(super) fn integrate(
     } else {
         Ok(result)
     }
+}
+
+fn even_log_ray(
+    contour: &residues::Contour<'_, '_, '_>,
+    x: Expr,
+    argument: Expr,
+    rational: [&Q; 2],
+    origin: &Rational,
+    direction: i32,
+    absolute: bool,
+) -> Result<Option<Expr>, Error> {
+    let k = contour.k;
+    let Some((u, v)) = read(k, x, argument)? else {
+        return Ok(None);
+    };
+    if u.is_zero() || u.degree_or_zero() + v.degree_or_zero() > 12 {
+        return Ok(None);
+    }
+    let (a, d) = chart(k, rational, origin, direction)?;
+    let (u, v) = chart(k, [&u, &v], origin, direction)?;
+    let reflected = |a: &Q, d: &Q| p::multiply(k, &reflect(k, a), d);
+    if reflected(&a, &d)? != p::multiply(k, &a, &reflect(k, &d))? {
+        return Ok(None);
+    }
+    let signed = reflected(&u, &v)?;
+    let direct = p::multiply(k, &u, &reflect(k, &v))?;
+    if signed != direct && (!absolute || signed != p::negate(k, &direct)?) {
+        return Ok(None);
+    }
+    let Some(value) = contour.logarithmic_semicircle(&a, &d, [&u, &v], absolute)? else {
+        return Ok(None);
+    };
+    contour.b.divide(value, contour.b.integer(2)?).map(Some)
 }
 
 /// For a rational argument with only rational real zeros and poles,

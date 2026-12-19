@@ -117,6 +117,8 @@ two. At real zeros and poles of the log argument, the boundary growth
 is logarithmic and the small arcs vanish. The ordinary principal `log`
 uses the same rule only when its rational argument has no real zeros or
 poles and has a positive leading ratio, so it is positive everywhere.
+On a half-line, reflection around its finite endpoint also works when the
+rational factor and the logarithmic weight are even in that coordinate.
 
 Translations and reflection use rational coordinates. On the reflected
 part where the affine argument is negative, the principal logarithm
