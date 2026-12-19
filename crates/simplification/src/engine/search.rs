@@ -7,10 +7,11 @@
 //! The portfolio instead keeps small beams of *whole* representatives, in
 //! deterministic round-robin order.
 
-use std::time::Duration;
+use std::{ops::Range, time::Duration};
 
 use verin_kernel::{
-    BuiltinFunction, Ctx, Error, ErrorKind, EvidenceLevel, Expr, IdMap, IdSet, NodeView, ReportStep,
+    BuiltinFunction, Ctx, Error, ErrorKind, EvidenceLevel, Expr, FunctionId, IdMap, IdSet,
+    NodeView, ReportStep,
 };
 
 mod witness;
@@ -48,9 +49,14 @@ impl Checks {
     }
 }
 
-struct Node {
+struct Node<'w> {
     expr: Expr,
-    children: Vec<usize>,
+    function: Option<FunctionId>,
+    arguments: &'w [Expr],
+    children: Range<usize>,
+    circular: bool,
+    hyperbolic: bool,
+    shape: osr::Shape,
     parent: usize,
     /// A class root is its implicit first member. Singleton classes need
     /// no allocation and have nothing to transport to a parent.
@@ -58,27 +64,53 @@ struct Node {
 }
 
 #[derive(Default)]
-struct Graph {
+struct Graph<'w> {
     ids: IdMap<Expr, usize>,
-    nodes: Vec<Node>,
+    nodes: Vec<Node<'w>>,
+    children: Vec<usize>,
     transported: IdSet<(usize, usize, usize)>,
     cycle_stack: Vec<usize>,
     cycle_seen: IdSet<usize>,
     witness: Option<Witness>,
 }
 
-impl Graph {
-    fn add(&mut self, engine: &mut Engine<'_, '_, '_>, expr: Expr) -> Result<Option<usize>, Error> {
+impl<'w> Graph<'w> {
+    fn add(&mut self, engine: &mut Engine<'_, 'w, '_>, expr: Expr) -> Result<Option<usize>, Error> {
         if let Some(&id) = self.ids.get(&expr) {
             return Ok(Some(id));
         }
-        let kids = children(engine.tools.ctx, expr)?;
-        let mut ids = Vec::new();
-        for &child in kids {
+        let ctx = engine.tools.ctx;
+        let view = ctx.view(expr)?;
+        let shape = osr::Shape::of(view);
+        let (function, arguments) = match view {
+            NodeView::Call {
+                function,
+                arguments,
+            } if enters(ctx, function) => (Some(function), arguments),
+            NodeView::Apply { arguments, .. } => (None, arguments),
+            _ => (None, &[][..]),
+        };
+        let mut hyperbolic =
+            function.is_some_and(|f| Some(f) == engine.tools.sinh || Some(f) == engine.tools.cosh);
+        let mut circular = function.is_some_and(|head| {
+            head == BuiltinFunction::Sin.id()
+                || head == BuiltinFunction::Cos.id()
+                || head == BuiltinFunction::Tan.id()
+        });
+        // Contiguous child ranges avoid a heap allocation for every unary
+        // or binary node. Reserve this node's range before adding children.
+        let start = self.children.len();
+        let end = start + arguments.len();
+        if end != start {
+            self.children.resize(end, 0);
+        }
+        for (offset, &child) in arguments.iter().enumerate() {
             let Some(id) = self.add(engine, child)? else {
                 return Ok(None);
             };
-            ids.push(id);
+            self.children[start + offset] = id;
+            circular |= self.nodes[id].circular;
+            hyperbolic |= self.nodes[id].hyperbolic;
         }
         if !engine.room() {
             return Ok(None);
@@ -87,7 +119,12 @@ impl Graph {
         self.ids.insert(expr, id);
         self.nodes.push(Node {
             expr,
-            children: ids,
+            function,
+            arguments,
+            children: start..end,
+            circular,
+            hyperbolic,
+            shape,
             parent: id,
             members: Vec::new(),
         });
@@ -113,8 +150,11 @@ impl Graph {
                 return true;
             }
             if self.cycle_seen.insert(id) {
-                self.cycle_stack
-                    .extend(self.nodes[id].children.iter().copied());
+                self.cycle_stack.extend(
+                    self.children[self.nodes[id].children.clone()]
+                        .iter()
+                        .copied(),
+                );
             }
         }
         false
@@ -165,8 +205,11 @@ impl Engine<'_, '_, '_> {
             return Ok(baseline);
         }
         if self.tools.measure.is_default()
-            && ((cost <= 3
-                && super::stop::at_extraction_floor(self.tools.ctx, input, baseline, cost)?)
+            && ((input != baseline
+                && cost == 1
+                && super::stop::at_declared_scalar_floor(self.tools.ctx, baseline)?)
+                || (cost <= 3
+                    && super::stop::at_extraction_floor(self.tools.ctx, input, baseline, cost)?)
                 || (input != baseline
                     && super::stop::at_read_once_floor(self.tools.ctx, input, baseline, cost)?))
         {
@@ -216,12 +259,11 @@ impl Engine<'_, '_, '_> {
     fn saturate(&mut self, input: Expr, baseline: Expr, moves: &[Move]) -> Result<Expr, Error> {
         let ctx = self.tools.ctx;
         let needs_base = moves.iter().copied().any(Move::needs_argument_head);
-        let packs = osr::Packs {
-            trig: self.method_mask
-                & ((1 << method_index("trig")) | (1 << method_index("trig.matching")))
+        let packs = osr::Packs::new(
+            self.method_mask & ((1 << method_index("trig")) | (1 << method_index("trig.matching")))
                 != 0,
-            algebra: self.method_mask & (1 << method_index("rational")) != 0,
-        };
+            self.method_mask & (1 << method_index("rational")) != 0,
+        );
         let mut graph = Graph {
             witness: (self.keep_steps || self.diagnostic).then(Witness::default),
             ..Graph::default()
@@ -253,39 +295,68 @@ impl Engine<'_, '_, '_> {
                 if !limits.visit(self)? {
                     break 'round;
                 }
-                let expr = graph.nodes[id].expr;
-                let NodeView::Call {
-                    function,
-                    arguments,
-                } = ctx.view(expr)?
-                else {
+                let node = &graph.nodes[id];
+                let expr = node.expr;
+                let Some(function) = node.function else {
                     continue;
                 };
-                if graph.nodes[id].children.is_empty() {
+                let arguments = node.arguments;
+                if arguments.is_empty() {
                     continue;
                 }
-                let base = if needs_base {
-                    argument_head(ctx, function, arguments)?
+                let circular = node.circular;
+                let waves = circular || node.hyperbolic;
+                let kids = &graph.children[node.children.clone()];
+                let first = graph.nodes[kids[0]].function;
+                let base = (needs_base
+                    && (function == BuiltinFunction::Log.id()
+                        || function == BuiltinFunction::Power.id()))
+                .then_some(first)
+                .flatten();
+                let [binary_sum, binary_product] = if function == BuiltinFunction::Multiply.id()
+                    && let [a, b] = kids
+                {
+                    let has_sum = [*a, *b].into_iter().any(|i| {
+                        graph.nodes[i].function == Some(BuiltinFunction::Add.id())
+                            && graph.nodes[i].arguments.len() == 2
+                    });
+                    [has_sum, true]
                 } else {
-                    None
+                    [false, false]
                 };
                 let special = self.tools.special;
                 let mut applicable = moves
                     .iter()
                     .copied()
-                    .filter(|rule| rule.applies(function, base, special.kronecker, special.bessel))
+                    .filter(|rule| {
+                        rule.search_shape(circular, waves, binary_sum, binary_product)
+                            && rule.applies(function, base, special.kronecker, special.bessel)
+                    })
                     .peekable();
-                let mut external = packs.moves(function).peekable();
-                if (applicable.peek().is_none() && external.peek().is_none())
+                let external = match kids {
+                    [a] => packs.moves(function, graph.nodes[*a].shape, None, circular),
+                    [a, b] => packs.moves(
+                        function,
+                        graph.nodes[*a].shape,
+                        Some(graph.nodes[*b].shape),
+                        circular,
+                    ),
+                    _ => Default::default(),
+                };
+                if (applicable.peek().is_none() && external.iter().all(osr::Candidates::is_empty))
                     || self.may_be_infinite(expr)?
                 {
                     continue;
                 }
-                for rule in external {
+                for rule in external.into_iter().flatten() {
+                    let Some(bindings) = rule.bindings(ctx, arguments)? else {
+                        continue;
+                    };
                     if !limits.visit(self)? {
                         break 'round;
                     }
-                    let Some((output, citation)) = self.propose_external(rule, expr)? else {
+                    let Some((output, citation)) = self.propose_external(rule, expr, &bindings)?
+                    else {
                         continue;
                     };
                     if graph
@@ -349,8 +420,8 @@ impl Engine<'_, '_, '_> {
                 if !limits.visit(self)? {
                     break 'round;
                 }
-                for pos in 0..graph.nodes[id].children.len() {
-                    let child = graph.nodes[id].children[pos];
+                for pos in graph.nodes[id].children.clone() {
+                    let child = graph.children[pos];
                     let class = graph.class(child);
                     if graph.nodes[class].members.is_empty() {
                         continue;
@@ -376,12 +447,8 @@ impl Engine<'_, '_, '_> {
                             break 'round;
                         }
                         let expr = graph.nodes[id].expr;
-                        let args = graph.nodes[id]
-                            .children
-                            .iter()
-                            .enumerate()
-                            .map(|(i, &old)| graph.nodes[if i == pos { other } else { old }].expr)
-                            .collect::<Vec<_>>();
+                        let mut args = graph.nodes[id].arguments.to_vec();
+                        args[pos - graph.nodes[id].children.start] = graph.nodes[other].expr;
                         if let Some(rebuilt) =
                             self.rebuild_candidate(|bounded| rebuild(bounded, expr, &args))?
                         {
@@ -435,16 +502,18 @@ impl Engine<'_, '_, '_> {
         } else {
             Vec::new()
         };
-        if self.diagnostic && !theorems.is_empty() {
-            if let Some(step) = self.report.trace[start..].iter_mut().find(|s| s.accepted) {
-                step.rule = theorems
-                    .iter()
-                    .map(|t| t.0.as_ref())
-                    .collect::<Vec<_>>()
-                    .join(", ");
-            }
+        if self.diagnostic
+            && !theorems.is_empty()
+            && let Some(step) = self.report.trace[start..].iter_mut().find(|s| s.accepted)
+        {
+            step.rule = theorems
+                .iter()
+                .map(|t| t.0.as_ref())
+                .collect::<Vec<_>>()
+                .join(", ");
         }
         self.record_winner("search", baseline, best, theorems);
+        self.room();
         Ok(best)
     }
 
@@ -685,13 +754,14 @@ impl Engine<'_, '_, '_> {
         &mut self,
         rule: &osr::Move,
         input: Expr,
+        bindings: &osr::Bindings,
     ) -> Result<Option<(Expr, &'static str)>, Error> {
         if !self.room() {
             return Ok(None);
         }
         let ctx = self.tools.ctx;
         let proposal = |ctx: &Ctx<'_>| {
-            let out = rule.propose(ctx, input);
+            let out = rule.propose(ctx, input, bindings);
             ctx.check()?;
             out
         };
@@ -723,6 +793,15 @@ impl Engine<'_, '_, '_> {
             return Ok(false);
         }
         let ctx = self.tools.ctx;
+        let guards = |expr| {
+            Ok::<_, Error>(match ctx.view(expr)? {
+                NodeView::Guarded { conditions, .. } => conditions,
+                _ => &[][..],
+            })
+        };
+        if exact && guards(input)? != guards(output)? {
+            return Ok(false);
+        }
         let remaining = self.remaining();
         let mut check = |bounded: &Ctx<'_>| {
             // Fall back to the full independent exact-first checker when
@@ -732,6 +811,13 @@ impl Engine<'_, '_, '_> {
                 .in_arithmetic_context(bounded, input, output)?
             {
                 EvidenceLevel::VerinProved
+            } else if exact {
+                if verin_checking::exact_simplification(bounded, input, output)? {
+                    self.equality.join_exact(input, output);
+                    EvidenceLevel::VerinProved
+                } else {
+                    EvidenceLevel::Inconclusive
+                }
             } else {
                 self.equality.check(bounded, input, output)?
             };
@@ -746,14 +832,8 @@ impl Engine<'_, '_, '_> {
             return Ok(false);
         };
         // Samples alone must not admit a change in explicit obstructions.
-        let guards = |expr| {
-            Ok::<_, Error>(match ctx.view(expr)? {
-                NodeView::Guarded { conditions, .. } => conditions,
-                _ => &[][..],
-            })
-        };
         if exact {
-            return Ok(verdict <= EvidenceLevel::VerinProved && guards(input)? == guards(output)?);
+            return Ok(verdict <= EvidenceLevel::VerinProved);
         }
         Ok(verdict <= EvidenceLevel::VerinProved
             || (verdict == EvidenceLevel::NumericallyChecked && guards(input)? == guards(output)?))

@@ -218,41 +218,7 @@ fn check_simplify(ctx: &Ctx<'_>, inputs: &[Value], output: &Value) -> Result<Evi
     let Value::Expr(result) = output else {
         return Ok(EvidenceLevel::Unsupported);
     };
-    if expression == result {
-        return Ok(EvidenceLevel::VerinProved);
-    }
-    // Exactly, when both sides read as the same rational function of the
-    // same atoms with the same domain (rational normalization, collecting).
-    if polynomial::square_instance(ctx, *expression, *result)?
-        || polynomial::exact_identity(ctx, *expression, *result)?
-        || polynomial::euler::identity(ctx, *expression, *result)?
-        || match ctx.view(*result)? {
-            NodeView::Call {
-                function,
-                arguments: [z],
-            } if function == BuiltinFunction::Magnitude.id() => {
-                components::norm_identity(ctx, *expression, *z)?
-            }
-            NodeView::Call {
-                function,
-                arguments,
-            } if function == BuiltinFunction::Piecewise.id() => {
-                piecewise::zipped_identity(ctx, *expression, arguments)?
-            }
-            NodeView::Call {
-                function,
-                arguments,
-            } if function == BuiltinFunction::Add.id() => {
-                radicals::identity(ctx, *expression, arguments)?
-            }
-            NodeView::Call { function, .. } if has_name(ctx, function, "kronecker_delta") => {
-                kronecker::idempotent(ctx, *expression, *result)?
-            }
-            NodeView::Integer(n) if n.to_i64() == Some(1) => kronecker::diagonal(ctx, *expression)?,
-            _ => false,
-        }
-        || special_identity(ctx, *expression, *result)?
-    {
+    if exact_simplification(ctx, *expression, *result)? {
         return Ok(EvidenceLevel::VerinProved);
     }
     let roots = [*expression, *result];
@@ -268,6 +234,45 @@ fn check_simplify(ctx: &Ctx<'_>, inputs: &[Value], output: &Value) -> Result<Evi
         || claim(ctx, "simplify", inputs, output),
         "a simplification",
     )
+}
+
+/// Exact, domain-preserving part of the simplification check. Callers
+/// accepting only a proof need not run (and then discard) sampling.
+pub fn exact_simplification(ctx: &Ctx<'_>, expression: Expr, result: Expr) -> Result<bool, Error> {
+    if expression == result {
+        return Ok(true);
+    }
+    // Exactly, when both sides read as the same rational function of the
+    // same atoms with the same domain (rational normalization, collecting).
+    Ok(polynomial::square_instance(ctx, expression, result)?
+        || polynomial::exact_identity(ctx, expression, result)?
+        || polynomial::euler::identity(ctx, expression, result)?
+        || match ctx.view(result)? {
+            NodeView::Call {
+                function,
+                arguments: [z],
+            } if function == BuiltinFunction::Magnitude.id() => {
+                components::norm_identity(ctx, expression, *z)?
+            }
+            NodeView::Call {
+                function,
+                arguments,
+            } if function == BuiltinFunction::Piecewise.id() => {
+                piecewise::zipped_identity(ctx, expression, arguments)?
+            }
+            NodeView::Call {
+                function,
+                arguments,
+            } if function == BuiltinFunction::Add.id() => {
+                radicals::identity(ctx, expression, arguments)?
+            }
+            NodeView::Call { function, .. } if has_name(ctx, function, "kronecker_delta") => {
+                kronecker::idempotent(ctx, expression, result)?
+            }
+            NodeView::Integer(n) if n.to_i64() == Some(1) => kronecker::diagonal(ctx, expression)?,
+            _ => false,
+        }
+        || special_identity(ctx, expression, result)?)
 }
 
 /// `assume(expression, condition) = result`: equal where `expression` is
@@ -559,6 +564,8 @@ pub fn check_certificate(ctx: &Ctx<'_>, certificate: &Certificate) -> Result<Evi
             _ => Ok(EvidenceLevel::Unsupported),
         };
     }
+    // A pinned external citation is provenance, not evidence: the same
+    // step and claim checks below still apply. Lean replay is separate.
     if !certificate.cites.iter().all(|theorem| {
         is_known_theorem(&theorem.0) || verin_osr::data::is_simplify_theorem(&theorem.0)
     }) {

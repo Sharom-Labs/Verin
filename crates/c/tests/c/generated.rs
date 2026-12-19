@@ -345,32 +345,57 @@ fn infinite_series_exposes_coefficients_and_an_optional_general_term_to_c() {
 #[test]
 fn simplify_report_surfaces_the_result_and_exact_evidence_to_c() {
     let session = Session::new();
-    let input = session.parse("sin(x)^2 + cos(x)^2");
-    let mut options = MaybeUninit::<verin_simplify_report_options>::uninit();
-    let mut report = std::ptr::null_mut();
-    unsafe {
-        verin_simplify_report_options_init(options.as_mut_ptr());
-        let mut options = options.assume_init();
-        options.minimum_evidence = 1; // VERIN_SIMPLIFY_REPORT_MINIMUM_EVIDENCE_PROVED
-        assert_eq!(
-            verin_simplify_report(session.ctx, input, &options, &mut report),
-            OK
-        );
-        let mut result = 0;
-        assert_eq!(
-            verin_value_expression(verin_value_list_item(report, 0), &mut result),
-            OK
-        );
-        assert_eq!(result, session.integer(1));
-        let evidence = verin_value_list_item(report, 4);
-        let mut name = std::ptr::null_mut();
-        let mut len = 0;
-        assert_eq!(
-            verin_value_text(verin_value_list_item(evidence, 0), &mut name, &mut len),
-            OK
-        );
-        assert_eq!(take_text(name, len), "proved");
-        verin_value_free(report);
+    for (source, strategy, expected) in [
+        ("sin(x)^2 + cos(x)^2", 1, 1),
+        ("sin(2*x)^2+4*sin(x)^4-4*sin(x)^2", 3, 0),
+    ] {
+        let input = session.parse(source);
+        let mut options = MaybeUninit::<verin_simplify_report_options>::uninit();
+        let mut report = std::ptr::null_mut();
+        unsafe {
+            verin_simplify_report_options_init(options.as_mut_ptr());
+            let mut options = options.assume_init();
+            options.strategy = strategy;
+            options.minimum_evidence = 1; // VERIN_SIMPLIFY_REPORT_MINIMUM_EVIDENCE_PROVED
+            assert_eq!(
+                verin_simplify_report(session.ctx, input, &options, &mut report),
+                OK
+            );
+            let mut result = 0;
+            assert_eq!(
+                verin_value_expression(verin_value_list_item(report, 0), &mut result),
+                OK
+            );
+            assert_eq!(result, session.integer(expected));
+            let evidence = verin_value_list_item(report, 4);
+            let mut name = std::ptr::null_mut();
+            let mut len = 0;
+            assert_eq!(
+                verin_value_text(verin_value_list_item(evidence, 0), &mut name, &mut len),
+                OK
+            );
+            assert_eq!(take_text(name, len), "proved");
+            if strategy == 3 {
+                let steps = verin_value_list_item(report, 1);
+                assert!((0..verin_value_list_length(steps)).any(|i| {
+                    let step = verin_value_list_item(steps, i);
+                    let mut accepted = false;
+                    assert_eq!(
+                        verin_value_bool(verin_value_list_item(step, 7), &mut accepted),
+                        OK
+                    );
+                    if !accepted {
+                        return false;
+                    }
+                    assert_eq!(
+                        verin_value_text(verin_value_list_item(step, 1), &mut name, &mut len),
+                        OK
+                    );
+                    take_text(name, len).contains("OSR.Trigonometry.sinTwoMul_complex")
+                }));
+            }
+            verin_value_free(report);
+        }
     }
 }
 

@@ -1,5 +1,5 @@
 //! The `rewrite_chain` certificate kind: the steps a result was built by,
-//! each an instance of a cited Lean theorem.
+//! optionally citing local Lean theorems or recognized external rules.
 //!
 //! Payload layout (format version 1), one expression per step:
 //! `tuple(function, tuple(arguments...), output, tuple(conditions...),

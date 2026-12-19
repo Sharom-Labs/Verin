@@ -14,10 +14,12 @@ pub(super) enum Reason {
 #[derive(Default)]
 pub(super) struct Witness {
     edges: Vec<Vec<(usize, Reason)>>,
+    has_external: bool,
 }
 
 impl Witness {
     pub(super) fn join(&mut self, left: usize, right: usize, reason: Reason) {
+        self.has_external |= matches!(reason, Reason::External(_));
         let size = left.max(right) + 1;
         if size > self.edges.len() {
             self.edges.resize_with(size, Vec::new);
@@ -33,6 +35,9 @@ impl Witness {
         right: usize,
     ) -> Result<Vec<RuleTheorem>, Error> {
         let mut citations = Vec::new();
+        if !self.has_external {
+            return Ok(citations);
+        }
         let mut pending = vec![(left, right)];
         let mut used = IdSet::default();
         while let Some((a, b)) = pending.pop() {

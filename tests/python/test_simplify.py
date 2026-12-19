@@ -535,3 +535,38 @@ def test_a_reconstructed_opaque_simplify_callback_does_not_fall_back_to_defaults
     stopped = expression.simplify(budget=timedelta(0), cost=lambda _: 0)
     restored = eval(repr(stopped), {"Expression": Expression})
     assert not restored.evaluate().is_complete()
+
+
+def test_osr_double_angle_grows_a_child_only_in_search():
+    expression = Expression.parse("sin(2*x)^2+4*sin(x)^4-4*sin(x)^2")
+    for strategy in ("passes", "portfolio"):
+        assert expression.simplify(method="trig.matching", strategy=strategy) == expression
+    report = expression.simplify.report(
+        method="trig.matching", strategy="search", minimum_evidence="proved",
+    )
+    assert report.result == Expression.parse("0")
+    assert report.evidence.level == "proved"
+    winner, = (step for step in report.steps if step.accepted)
+    assert "OSR.Trigonometry.sinTwoMul_complex" in winner.rule
+    assert winner.size_after < winner.size_before
+
+
+def test_osr_distribution_can_win_the_requested_cost_but_not_default_size():
+    factored = Expression.parse("x*(y+z)")
+    expanded = Expression.parse("x*y+x*z")
+    search = dict(strategy="search", method="rational")
+    assert factored.simplify(**search) == factored
+    report = factored.simplify.report(
+        **search, cost=lambda e: int(e != expanded), minimum_evidence="proved",
+    )
+    assert report.result == expanded and report.evidence.level == "proved"
+    assert any(s.accepted and s.rule == "OSR.Algebra.distribute_complex" for s in report.steps)
+
+
+def test_osr_real_root_rule_does_not_cross_the_complex_branch():
+    # sqrt(z^2) need not be abs(z), for example at z = I.
+    expression = Expression.parse("sqrt(osr_complex_z^2)")
+    false_target = Expression.parse("abs(osr_complex_z)")
+    assert expression.simplify(
+        strategy="search", method="rational", cost=lambda e: int(e != false_target),
+    ) == expression

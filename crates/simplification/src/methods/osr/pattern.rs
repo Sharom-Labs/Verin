@@ -2,7 +2,9 @@
 //! The two orders of a binary sum/product are tried without allocating or
 //! making up terms for missing operands.
 
-use verin_kernel::{BuiltinFunction as B, Ctx, Error, Expr, Integer, NodeView, Rational};
+use verin_kernel::{
+    BuiltinFunction as B, Ctx, Error, Expr, FunctionId, Integer, NodeView, Rational,
+};
 use verin_osr::Term;
 
 use crate::rewrite::{integer, small_integer};
@@ -15,8 +17,84 @@ pub(super) enum Pattern {
     Arctan(Box<Pattern>),
 }
 
+/// A cheap upper bound on which compiled patterns can start at a node.
+/// `Other` includes registered functions such as arctan; precise matching
+/// still distinguishes them, without a name look-up during graph insertion.
+#[derive(Clone, Copy, PartialEq)]
+pub(crate) enum Shape {
+    Other,
+    Add,
+    Multiply,
+    Power,
+    Sin,
+    Cos,
+    Tan,
+    Log,
+    Exp,
+    Magnitude,
+    MinusOne,
+    Zero,
+    One,
+    Two,
+    Half,
+}
+
+impl Shape {
+    pub(super) const COUNT: usize = Self::Half as usize + 1;
+    pub(super) fn index(self) -> usize {
+        self as usize
+    }
+    fn integer(n: i64) -> Self {
+        match n {
+            -1 => Self::MinusOne,
+            0 => Self::Zero,
+            1 => Self::One,
+            2 => Self::Two,
+            _ => Self::Other,
+        }
+    }
+    pub(super) fn call(head: FunctionId) -> Self {
+        match head {
+            h if h == B::Add.id() => Self::Add,
+            h if h == B::Multiply.id() => Self::Multiply,
+            h if h == B::Power.id() => Self::Power,
+            h if h == B::Sin.id() => Self::Sin,
+            h if h == B::Cos.id() => Self::Cos,
+            h if h == B::Tan.id() => Self::Tan,
+            h if h == B::Log.id() => Self::Log,
+            h if h == B::Exp.id() => Self::Exp,
+            h if h == B::Magnitude.id() => Self::Magnitude,
+            _ => Self::Other,
+        }
+    }
+    pub(crate) fn of(node: NodeView<'_>) -> Self {
+        match node {
+            NodeView::Call { function, .. } => Self::call(function),
+            NodeView::Integer(n) => n.to_i64().map_or(Self::Other, Self::integer),
+            NodeView::Rational(q)
+                if q.numerator().to_i64() == Some(1) && q.denominator().to_i64() == Some(2) =>
+            {
+                Self::Half
+            }
+            _ => Self::Other,
+        }
+    }
+}
+
+impl Pattern {
+    pub(super) fn shape(&self) -> Option<Shape> {
+        Some(match self {
+            Self::Slot(_) => return None,
+            Self::Integer(n) => Shape::integer(*n),
+            Self::Half => Shape::Half,
+            Self::Call(head, _) => Shape::call(head.id()),
+            Self::Arctan(_) => Shape::Other,
+        })
+    }
+}
+
 #[derive(Clone, Copy, Default)]
-pub(super) struct Bindings([Option<Expr>; 3]);
+pub(crate) struct Bindings([Option<Expr>; 3]);
 
 impl Bindings {
     pub(super) fn iter(&self) -> impl Iterator<Item = Expr> + '_ {
@@ -74,13 +152,24 @@ pub(super) fn compile(term: &Term, variables: &[String]) -> Option<Pattern> {
 pub(super) fn matches(
     ctx: &Ctx<'_>,
     pattern: &Pattern,
-    input: Expr,
-    env: &mut Bindings,
-) -> Result<bool, Error> {
-    trial(ctx, pattern, input, *env, &mut |found| {
-        *env = found;
-        Ok(true)
-    })
+    arguments: &[Expr],
+) -> Result<Option<Bindings>, Error> {
+    let Pattern::Call(head, patterns) = pattern else {
+        return Ok(None);
+    };
+    let mut bindings = None;
+    trial_arguments(
+        ctx,
+        *head,
+        patterns,
+        arguments,
+        Bindings::default(),
+        &mut |found| {
+            bindings = Some(found);
+            Ok(true)
+        },
+    )?;
+    Ok(bindings)
 }
 
 // A successful inner ordering may fail a shared-variable constraint in
@@ -128,19 +217,28 @@ fn trial(
             if function != head.id() {
                 return Ok(false);
             }
-            match (patterns.as_slice(), arguments) {
-                ([p], [x]) => trial(ctx, p, *x, env, found),
-                ([p, q], [x, y]) => {
-                    let mut ordered =
-                        |x, y| trial(ctx, p, x, env, &mut |part| trial(ctx, q, y, part, found));
-                    Ok(ordered(*x, *y)?
-                        || ((*head == B::Add || *head == B::Multiply)
-                            && x != y
-                            && ordered(*y, *x)?))
-                }
-                _ => Ok(false),
-            }
+            trial_arguments(ctx, *head, patterns, arguments, env, found)
         }
+    }
+}
+
+fn trial_arguments(
+    ctx: &Ctx<'_>,
+    head: B,
+    patterns: &[Pattern],
+    arguments: &[Expr],
+    env: Bindings,
+    found: &mut dyn FnMut(Bindings) -> Result<bool, Error>,
+) -> Result<bool, Error> {
+    match (patterns, arguments) {
+        ([p], [x]) => trial(ctx, p, *x, env, found),
+        ([p, q], [x, y]) => {
+            let mut ordered =
+                |x, y| trial(ctx, p, x, env, &mut |part| trial(ctx, q, y, part, found));
+            Ok(ordered(*x, *y)?
+                || ((head == B::Add || head == B::Multiply) && x != y && ordered(*y, *x)?))
+        }
+        _ => Ok(false),
     }
 }
 

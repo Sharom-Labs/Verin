@@ -128,7 +128,13 @@ it is certified in, its pattern's symbols, whether a rule variable may hold
 match it, so no process pays for the whole file (it was 40 ms in release to
 read it all; the index costs nothing at run time).
 
-### Errata
+`crates/osr/data/trigonometry/` and `crates/osr/data/algebra/` similarly
+pin the certified Trigonometry and Algebra rules (13 and 24). Use
+`just osr-import CLONE --ruleset trigonometry` or `--ruleset algebra`
+(with `--check` to verify the pin). See [simplify](simplify.md#opensymbolicrules-search-moves)
+for their domain and independent-evidence requirements.
+
+## Errata
 
 The Integration repository's `editions/rubi-4.17.3.0/errata.json` corrects
 the **v0.1** edition (the Mathematica-derived rules). Verin does not load

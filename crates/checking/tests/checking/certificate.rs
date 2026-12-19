@@ -52,6 +52,25 @@ fn steps_survive_a_rewrite_chain_unchanged() {
 }
 
 #[test]
+fn an_external_citation_does_not_prove_a_false_step() {
+    with_ctx(|ctx| {
+        let x = symbol(ctx, "x");
+        let wrong = ctx.add(x, int(ctx, 1))?;
+        let claim = relation(ctx, BuiltinFunction::Equal, x, wrong);
+        let mislabeled = step(
+            ctx,
+            vec![x, int(ctx, 1)],
+            wrong,
+            &["OSR.Algebra.powOne_complex"],
+        );
+        let certificate = rewrite_chain(ctx, claim, &[mislabeled])?;
+        let error = verin_checking::check_certificate(ctx, &certificate).unwrap_err();
+        assert!(matches!(error.kind, ErrorKind::ClaimRefuted { .. }));
+        Ok(())
+    });
+}
+
+#[test]
 fn the_kind_is_registered_with_its_format_version() {
     let _test = verin_test_support::start();
     let registry = registry();

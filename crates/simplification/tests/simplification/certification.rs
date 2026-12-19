@@ -55,3 +55,51 @@ fn fu_angle_addition_checks_in_euler_coordinates() {
         Ok(())
     });
 }
+
+#[test]
+fn search_certifies_osr_moves_without_treating_their_citations_as_proofs() {
+    with_ctx(|ctx| {
+        for (source, target, method, theorem) in [
+            (
+                "sin(2*x)^2+4*sin(x)^4-4*sin(x)^2",
+                "0",
+                "trig.matching",
+                "OSR.Trigonometry.sinTwoMul_complex",
+            ),
+            (
+                "x*(y+z)",
+                "x*y+x*z",
+                "rational",
+                "OSR.Algebra.distribute_complex",
+            ),
+        ] {
+            let input = parse(ctx, source);
+            let expected = parse(ctx, target);
+            let options = SimplifyOptions {
+                method: methods(&[method]),
+                strategy: SimplifyStrategy::Search,
+                cost: (method == "rational")
+                    .then(|| Cost::measure(move |_, e| Ok(u64::from(e != expected)))),
+                ..Default::default()
+            };
+            let (result, recording) = record(ctx, |ctx| ctx.simplify(input, options));
+            let result = result?;
+            assert_eq!(result, expected);
+            let (mut certificate, level) = recording.certify(ctx, result)?;
+            assert_eq!(level, EvidenceLevel::VerinProved);
+            assert!(
+                certificate.cites.iter().any(|t| &*t.0 == theorem),
+                "{:?}",
+                certificate.cites
+            );
+            certificate.cites.push(verin_kernel::RuleTheorem(
+                "OSR.Algebra.notInThePinnedPack".into(),
+            ));
+            assert_eq!(
+                verin_checking::check_certificate(ctx, &certificate)?,
+                EvidenceLevel::Failed
+            );
+        }
+        Ok(())
+    });
+}

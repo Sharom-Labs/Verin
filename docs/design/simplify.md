@@ -340,10 +340,27 @@ The remaining items in `benchmarks/blocked.json` are unchanged:
 simplify); `stackoverflow:q79910194` is pure-Python polynomial arithmetic
 (degree 131,072), not CAS work.
 
+## OpenSymbolicRules search moves
+
+`strategy="search"` uses the pinned [OSR](osr.md) Trigonometry rules when
+`trig` or `trig.matching` is selected, and the Algebra rules when `rational`
+is selected. The default method selection includes both packs. The matcher
+works on unary and binary canonical calls, including either order of a
+binary sum or product. It does not partition flattened n-ary calls.
+A move requires a certified record for the operand domain, facts proving
+its conditions, and an independent exact, domain-preserving check in Verin.
+An unsupported match or an inconclusive check leaves the e-class unchanged.
+
+An OSR move can grow a child: expanding `sin(2x)` inside
+`sin(2x)^2 + 4 sin(x)^4 − 4 sin(x)^2` exposes the constant `0`, even though
+`sin(2x)` alone keeps its smaller spelling under the default cost. Neither
+the fixed-point passes nor the portfolio use these external rules.
+The search report and `rewrite_chain` certificate cite the winning path's
+`OSR.Trigonometry.*` and `OSR.Algebra.*` theorems, including through
+congruence. The checker recognizes the pinned names as external provenance;
+it still checks the steps and claim with the existing evidence levels.
+The external names are not imported into Lean replay.
+
 ## Next steps
 
-1. OSR's Trigonometry and Algebra rule sets as search moves (growing rules
-   such as `sin(2x) → 2 sin x cos x`), citing `OSR.Trigonometry.*`; the
-   `rewrite_chain` checker must then accept `OSR.` citations as external
-   (today an unknown citation makes the certificate `failed`).
-2. More checked rules as their method packs become available.
+- More checked rules as their method packs become available.

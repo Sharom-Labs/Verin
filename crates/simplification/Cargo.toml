@@ -10,6 +10,7 @@ publish = false
 test = false
 
 [dependencies]
+verin-checking.workspace = true
 verin-conditions.workspace = true
 verin-execution.workspace = true
 verin-incomplete.workspace = true
@@ -19,7 +20,6 @@ verin-rewriting.workspace = true
 
 [dev-dependencies]
 verin.workspace = true
-verin-checking.workspace = true
 verin-test-support.workspace = true
 
 [lints]

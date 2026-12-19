@@ -34,6 +34,59 @@ pub(super) fn at_extraction_floor(
     Ok(free_scalar_tree(ctx, best, &mut seen)? && free_scalar_tree(ctx, input, &mut seen)?)
 }
 
+/// These one-operation forms cannot be projections or constants on their
+/// declared domains. `abs(x)` is not a projection when x ranges over both
+/// real half-lines. A power of two distinct independent variables depends
+/// on both on the open positive-real slice. This test is deliberately
+/// limited to the standard sets, and not made on a guarded value.
+pub(super) fn at_declared_scalar_floor(ctx: &Ctx<'_>, best: Expr) -> Result<bool, Error> {
+    let NodeView::Call {
+        function,
+        arguments,
+    } = ctx.view(best)?
+    else {
+        return Ok(false);
+    };
+    let domain = |value| -> Result<Option<Option<&str>>, Error> {
+        let NodeView::Symbol(id) = ctx.view(value)? else {
+            return Ok(None);
+        };
+        let Some(domain) = ctx.symbol_definition(id)?.domain else {
+            return Ok(Some(None));
+        };
+        let NodeView::Call {
+            function,
+            arguments: [],
+        } = ctx.view(domain)?
+        else {
+            return Ok(None);
+        };
+        Ok(ctx
+            .registry()
+            .function_descriptor(function)
+            .map(|descriptor| Some(descriptor.name.as_str())))
+    };
+    Ok(match arguments {
+        [x] if function == B::Magnitude.id() => {
+            domain(*x)? == Some(Some("Reals")) && free_of_assumption(ctx, *x)?
+        }
+        [x, y] if function == B::Power.id() && x != y => {
+            let open = |e| -> Result<bool, Error> {
+                Ok(matches!(
+                    domain(e)?,
+                    Some(None | Some("Complexes" | "Reals" | "PositiveReals"))
+                ) && free_of_assumption(ctx, e)?)
+            };
+            open(*x)? && open(*y)?
+        }
+        _ => false,
+    })
+}
+
+fn free_of_assumption(ctx: &Ctx<'_>, e: Expr) -> Result<bool, Error> {
+    Ok(!matches!(ctx.facts(e)?, Cow::Owned(_)))
+}
+
 /// A sum/product whose leaves are distinct free symbols depends on each
 /// of them: the two sides of every operation have disjoint variables.
 /// Local moves on a plain polynomial stay in scalar arithmetic,

@@ -72,8 +72,8 @@ extract-lean-translation *options:
 extract-checking *options:
     uv run just/extract_checking.py {{options}}
 
-# Pin the Rubi rules of a local OpenSymbolicRules/Integration clone into
-# crates/osr/data (`--check`: fail if they differ). No network.
+# Pin certified rules from an OpenSymbolicRules clone. Integration by default;
+# use --ruleset trigonometry or --ruleset algebra. --check verifies the pin.
 osr-import clone *options:
     uv run just/osr_import.py {{clone}} {{options}}
 

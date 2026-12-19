@@ -82,6 +82,21 @@ impl Move {
         }
     }
 
+    pub(crate) fn search_shape(
+        self,
+        circular: bool,
+        waves: bool,
+        binary_sum: bool,
+        binary_product: bool,
+    ) -> bool {
+        match self {
+            Self::ProductToSum | Self::SumToProduct => circular,
+            Self::Distribute if binary_product => binary_sum,
+            Self::Guarded(method) if matches!(method.name, "trig" | "trig.matching") => waves,
+            _ => true,
+        }
+    }
+
     pub(crate) fn needs_argument_head(self) -> bool {
         match self {
             Self::Guarded(method) => method.base_head.is_some(),
