@@ -463,6 +463,15 @@ int main(void) {
     CHECK(verin_is_complete(ctx, primitive, NULL, &complete) == VERIN_OK);
     CHECK(complete);
 
+    verin_symbol_options positive_coordinate;
+    verin_symbol_options_init(&positive_coordinate);
+    positive_coordinate.domain = parse(ctx, "PositiveReals");
+    verin_expression p;
+    CHECK(verin_symbol(ctx, "p", 1, &positive_coordinate, &p) == VERIN_OK);
+    CHECK(verin_integrate(ctx, parse(ctx, "log(p^2+2*p+1)*log(p+1)/(p+1)"), p,
+                          &integration, &primitive) == VERIN_OK);
+    CHECK(verin_is_complete(ctx, primitive, NULL, &complete) == VERIN_OK && complete);
+
     /* The same generated entry point finds a complete real radical primitive. */
     verin_expression coordinate = VERIN_NO_EXPRESSION;
     CHECK(verin_symbol(ctx, "radical_x", 9, &real, &coordinate) == VERIN_OK);

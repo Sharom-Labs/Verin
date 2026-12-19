@@ -251,7 +251,11 @@ pub(crate) fn attempts(ctx: &Ctx<'_>, arguments: &[Value]) -> Result<Value, Erro
         ctx,
         variable: *x,
         parameters: vec![],
-        real: false,
+        real: ctx
+            .facts(*x)?
+            .domain
+            .standard
+            .contains(verin_kernel::StandardDomain::REALS),
     };
     let decision = match heads.as_slice() {
         &[(t, u, exp)] => match tower::decide(&builder, *e, t, u, exp) {

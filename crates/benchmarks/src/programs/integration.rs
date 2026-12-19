@@ -160,7 +160,11 @@ fn bondarenko_radical<const I: usize>(session: &Session<'_, '_>) -> Result<Strin
 }
 
 fn nested_tower<const I: usize>(session: &Session<'_, '_>) -> Result<String, Error> {
-    let x = declared(session.ctx(), "x", "Reals")?;
+    let x = declared(
+        session.ctx(),
+        "x",
+        if I == 9 { "PositiveReals" } else { "Reals" },
+    )?;
     checked_real_primitive(
         session,
         x,
@@ -174,6 +178,7 @@ fn nested_tower<const I: usize>(session: &Session<'_, '_>) -> Result<String, Err
             "(log(1+exp(x))+1/(1+exp(x))^2)/(1+x)+log(1+x)*(exp(x)/(1+exp(x))-2*exp(x)/(1+exp(x))^3)",
             "(1+x*(1+(1/2-1/(1+log(1+exp(x)))^2)*exp(x)/(1+exp(x))))*exp(x+log(1+exp(x))/2+1/(1+log(1+exp(x))))",
             "(1+1/x)*log(x*exp(x))",
+            "log(x+1)*log(x^2+2*x+1)/(1+x)",
         ][I],
     )
 }
@@ -452,6 +457,7 @@ pub(crate) fn programs() -> Vec<(String, crate::session::Program)> {
         ("joint-limited-logarithmic-rates", nested_tower::<6>),
         ("shifted-logarithmic-rate", nested_tower::<7>),
         ("logarithmic-rate-with-exact-part", nested_tower::<8>),
+        ("positive-dependent-logarithms", nested_tower::<9>),
         ("rational-keyhole", contour::<0>),
         ("fourier-semicircle", contour::<1>),
         ("logarithmic-keyhole", contour::<2>),

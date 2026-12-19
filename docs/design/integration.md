@@ -596,9 +596,13 @@ For an RDE whose rate is a rational derivative independent of the earlier
 exponential rates, the degree-by-degree equation descends recursively
 without resonance. Rational linear dependencies among rational
 exponential arguments can be eliminated by choosing a basis and replacing
-each exponential by integer powers of scaled basis exponentials. Dependent
-principal logarithms, which would require branch information, are not
-treated as independent.
+each exponential by integer powers of scaled basis exponentials. For
+rational arguments with a proved positive real branch, use dependencies
+between logarithmic derivatives to propose a multiplicative relation.
+Verify that relation exactly, including its constant factor, before
+substituting rational linear combinations of the basis logarithms. If the
+branch is unknown or an additive logarithmic constant would be required,
+this normalization declines.
 
 ### Trigonometric and hyperbolic functions
 

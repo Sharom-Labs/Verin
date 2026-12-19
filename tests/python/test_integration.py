@@ -68,6 +68,21 @@ def test_descended_logarithm_with_exact_rate_part_is_elementary(arg, rate):
     assert answer.derivative(x) == expected.derivative(x)
 
 
+@pytest.mark.parametrize("source, derivative_at_two", [
+    ("log(p^2+2*p+1)*log(p+1)/(p+1)", "0.804632640541721316"),
+    ("log(p+1)^2/p+log(p)*log(p^2+2*p+1)/(p+1)", "1.111141154018830313"),
+])
+def test_dependent_positive_logarithms_use_exact_coordinates(source, derivative_at_two):
+    from verin import PositiveReals, exact
+
+    p = Symbol("p", domain=PositiveReals)
+    answer = Expression.parse(source).integrate(p, method="risch")
+    assert answer.is_complete()
+    # References are 2*log(3)^2/3 and log(3)^2/2 + 2*log(2)*log(3)/3.
+    enclosure = answer.derivative(p).substitute({p: 2}).numeric(bits=30).enclosure
+    assert exact(derivative_at_two).element_of(enclosure).always()
+
+
 @pytest.mark.parametrize(("source", "reason"), [
     ("log(x)**2/(x+1)", "simple-pole"),
     ("x*exp(exp(x))", "Risch differential equation"),

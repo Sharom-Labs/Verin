@@ -279,6 +279,38 @@ fn independent_generators_differentiate_back() {
 }
 
 #[test]
+#[ignore = "slow: generated dependencies between rational-argument positive logarithms"]
+fn positive_logarithmic_dependencies_differentiate_back() {
+    use crate::engine::*;
+    use verin_checking::checkers::{ClosedEvaluation, RealComponent, evaluate_closed};
+    with_plain_ctx(|ctx| {
+        declare(ctx, &[("x", "PositiveReals")]);
+        let x = parse(ctx, "x");
+        for (n, expanded) in [(2, "x^2+2*x+1"), (3, "x^3+3*x^2+3*x+1")] {
+            for power in 1..=3 {
+                let source = parse(ctx, &format!("log({expanded})*log(1+x)^{power}/(1+x)"));
+                let result = integrate_with(ctx, source, "x", "risch")?;
+                assert!(
+                    ctx.is_complete(result, Default::default())?,
+                    "{}",
+                    text(ctx, source)
+                );
+                let back = ctx.force(ctx.derivative(result, x, DerivativeOptions::default())?)?;
+                let known = parse(ctx, &format!("{n}*log(1+x)^{} / (1+x)", power + 1));
+                let at = |e| ctx.substitute(e, &[(x, parse(ctx, "2"))], Default::default());
+                let diff = ctx.add(at(back)?, ctx.multiply(parse(ctx, "-1"), at(known)?)?)?;
+                assert!(match evaluate_closed(ctx, diff, 40)? {
+                    ClosedEvaluation::Real(RealComponent::Exact(z)) => z.is_zero(),
+                    ClosedEvaluation::Real(RealComponent::Enclosed(ball)) => ball.contains_zero(),
+                    _ => false,
+                });
+            }
+        }
+        Ok(())
+    });
+}
+
+#[test]
 #[ignore = "slow: generated Möbius radical pullbacks"]
 fn rational_mobius_radical_primitives_are_recovered() {
     use crate::engine::*;

@@ -930,7 +930,21 @@ pub(super) fn decide(
         }
     }
     if let Some(level) = admit_branching(b, heads)? {
-        return solve_in(b, level, e);
+        let result = solve_in(b, level, e)?;
+        if !matches!(result, Decision::Unsupported) {
+            return Ok(result);
+        }
+    }
+    if let Some(reduced) = coordinates::normalize_logarithms(b, e, heads)? {
+        let mut generators = Vec::new();
+        let mut dep = Dependence::new(b.variable);
+        collect(b.ctx, &mut dep, reduced, &mut generators)?;
+        if let [(t, u, exp)] = generators.as_slice() {
+            return tower::decide(b, reduced, *t, *u, *exp);
+        }
+        if generators.len() < heads.len() && !generators.is_empty() {
+            return decide(b, reduced, &generators);
+        }
     }
     Ok(Decision::Unsupported)
 }

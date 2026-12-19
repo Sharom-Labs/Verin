@@ -165,6 +165,24 @@
     }
    },
    {
+    "id": "verin:integrate:positive-dependent-logarithms",
+    "title": "Dependent positive logarithms in a rational tower",
+    "source": {
+     "kind": "verin",
+     "pointer": "crates/benchmarks/src/programs/integration.rs",
+     "license": "MIT OR Apache-2.0 OR BSD-3-Clause",
+     "redistributable": true
+    },
+    "program": {
+     "language": "rust",
+     "function": "integration::nested_tower::<9>"
+    },
+    "translation": "Check a primitive whose logarithm generators become dependent after the positive branch is proved.",
+    "expected": {
+     "text": "complete, checked derivative"
+    }
+   },
+   {
     "id": "verin:integrate:rational-keyhole",
     "title": "Half-line rational integral with repeated poles",
     "source": {
