@@ -361,7 +361,7 @@ def test_fractional_power_encloses_the_positive_algebraic_value(bits):
     assert hi - lo < Fraction(1, 1 << bits)
 
 
-@pytest.mark.parametrize(("numerator", "denominator", "digits"), [(5, 4, 1000), (5, 32, 53)])
+@pytest.mark.parametrize(("numerator", "denominator", "digits"), [(5, 4, 1000), (5, 32, 53), (5, 512, 1025)])
 def test_decimal_square_root_encloses_one_correctly_rounded_value(numerator, denominator, digits):
     from decimal import Decimal, localcontext
     from fractions import Fraction

@@ -1,3 +1,4 @@
+use std::borrow::Cow;
 use std::cmp::Ordering;
 
 use verin_arithmetic::{Ball, Dyadic, Integer, Rational};
@@ -48,9 +49,14 @@ impl Precision {
                 ));
             }
             let digits = digits as u32;
-            let five = power_of_five(ctx, digits)?;
+            let (length, five) = if let Some(length) = crate::decimal_powers::bit_length(digits) {
+                (length, None)
+            } else {
+                let five = power_of_five(ctx, digits)?;
+                (five.bit_length(), Some(five))
+            };
             // The other factor of 10^digits just shifts the bits.
-            let bits = five.bit_length() + u64::from(digits);
+            let bits = length + u64::from(digits);
             (bits, Some(DecimalPrecision { digits, five, bits }))
         } else {
             (
@@ -93,7 +99,7 @@ fn power_of_five(ctx: &Ctx<'_>, power: u32) -> Result<Integer, Error> {
 
 pub(crate) struct DecimalPrecision {
     digits: u32,
-    five: Integer,
+    five: Option<Integer>,
     bits: u64,
 }
 
@@ -123,13 +129,7 @@ impl DecimalPrecision {
             // Multiply by 5^k and absorb the other factor into the binary
             // exponent. On this grid no big-integer quotient is needed.
             let k = grid.unsigned_abs();
-            let five = if k == u64::from(self.digits) {
-                self.five.clone()
-            } else if k + 1 == u64::from(self.digits) {
-                self.five.divide_floor(&Integer::from_i64(5), ctx.run())?.0
-            } else {
-                power_of_five(ctx, k as u32)?
-            };
+            let five = self.five_on_grid(ctx, k as u32)?;
             let midpoint = ball.midpoint();
             let radius = ball.radius();
             let exponent = midpoint.exponent() + k as i64;
@@ -176,9 +176,26 @@ impl DecimalPrecision {
         Ok(compare == Ordering::Less || (compare == Ordering::Equal && even))
     }
 
+    fn five_on_grid(&self, ctx: &Ctx<'_>, power: u32) -> Result<Cow<'_, Integer>, Error> {
+        if let Some(five) = &self.five {
+            if power == self.digits {
+                return Ok(Cow::Borrowed(five));
+            }
+            if power + 1 == self.digits {
+                return Ok(Cow::Owned(
+                    five.divide_floor(&Integer::from_i64(5), ctx.run())?.0,
+                ));
+            }
+        }
+        Ok(Cow::Owned(power_of_five(ctx, power)?))
+    }
+
     fn upper_boundary(&self, ctx: &Ctx<'_>, rounded: Integer) -> Result<(Integer, bool), Error> {
         if rounded.bit_length() == self.bits
-            && rounded == self.five.shift_left(u64::from(self.digits))
+            && rounded
+                == self
+                    .five_on_grid(ctx, self.digits)?
+                    .shift_left(u64::from(self.digits))
         {
             // A carry reaches the next decade. Its upper rounding boundary
             // is half of the *next* quantum, ten times the current quantum.
@@ -280,6 +297,13 @@ fn product_away_from_half(a: &Integer, b: &Integer, exponent: i64) -> bool {
 // one decade, but correctness does not depend on that bound.
 fn decimal_decade(ctx: &Ctx<'_>, value: &Dyadic) -> Result<i64, Error> {
     let binade = value.exponent() + value.mantissa().bit_length() as i64 - 1;
+    // These whole binary binades fit in one decimal decade; there is
+    // no nearby power of ten to materialize and compare.
+    match binade {
+        -3..=-1 => return Ok(-1), // [1/8, 1)
+        0..=2 => return Ok(0),    // [1, 8)
+        _ => {}
+    }
     let mut decade = (binade * 30_103).div_euclid(100_000);
     while compare_power(ctx, value, decade)? == Ordering::Less {
         decade -= 1;
