@@ -433,12 +433,23 @@ impl Integrator<'_, '_> {
         if !unknown.is_empty() {
             let attempt = (|| {
                 let rest = builder.add(&unknown)?;
-                Ok((rest, self.rubi_fallback(rest)?))
+                Ok((
+                    rest,
+                    self.rubi_fallback(rest, crate::rubi::MOST_STEPS_AFTER_ALGORITHMS)?,
+                ))
             })();
             match attempt {
-                Ok((_, Some(found))) => known.push(found),
-                Ok((rest, None)) => {
-                    return self.finish_remainder(depth, e, rest, &unknown, known);
+                Ok((_, (Some(found), _))) => known.push(found),
+                Ok((rest, (None, starved))) => {
+                    let finished = self.finish_remainder(depth, e, rest, &unknown, known)?;
+                    // Nothing solved the input at all, and the quick search
+                    // ran out of budget: this is Rubi on the input, so give
+                    // it the budget of `method="rubi"` and `auto` completes
+                    // what Rubi alone would.
+                    if finished.is_none() && depth == 0 && starved {
+                        return Ok(self.rubi_fallback(rest, crate::rubi::MOST_STEPS)?.0);
+                    }
+                    return Ok(finished);
                 }
                 Err(error) => {
                     return Err(self.partial(depth, e, error, &known, [&unknown, &[], &[]]));
@@ -561,20 +572,22 @@ impl Integrator<'_, '_> {
     }
 
     /// For `auto`: Rubi's complete answer for what the algorithms left
-    /// unevaluated, or `None`.
-    fn rubi_fallback(&self, e: Expr) -> Result<Option<Expr>, Error> {
+    /// unevaluated within `steps` rule applications, or `None`; and whether
+    /// the budget cut the search short.
+    fn rubi_fallback(&self, e: Expr, steps: u32) -> Result<(Option<Expr>, bool), Error> {
         if self.method != Method::Automatic {
-            return Ok(None);
+            return Ok((None, false));
         }
-        let rubi = crate::rubi::Rubi::new(self, crate::rubi::MOST_STEPS_AFTER_ALGORITHMS)?;
-        let Some(found) = rubi.search(e)? else {
-            return Ok(None);
+        let rubi = crate::rubi::Rubi::new(self, steps)?;
+        let found = rubi.search(e)?;
+        let Some(found) = found else {
+            return Ok((None, rubi.starved()));
         };
         if !verin_rewriting::is_complete(self.ctx, found)? {
-            return Ok(None);
+            return Ok((None, rubi.starved()));
         }
         self.citations.borrow_mut().extend(rubi.citations.take());
-        self.with_derivative_guards(found).map(Some)
+        Ok((Some(self.with_derivative_guards(found)?), false))
     }
 
     /// A rational function of the variable.

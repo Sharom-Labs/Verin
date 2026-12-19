@@ -301,6 +301,9 @@ pub(crate) struct Rubi<'i, 'c, 'w> {
     algorithm_memo: RefCell<HashMap<Expr, Option<Expr>>>,
     /// How many searches a budget or the loop check cut short.
     cutoffs: Cell<u32>,
+    /// Whether the step or work budget (or a root rule's slice of it) cut
+    /// some search short.
+    starved: Cell<bool>,
 }
 
 impl<'i, 'c, 'w> Rubi<'i, 'c, 'w> {
@@ -333,6 +336,7 @@ impl<'i, 'c, 'w> Rubi<'i, 'c, 'w> {
             memo: RefCell::default(),
             algorithm_memo: RefCell::default(),
             cutoffs: Cell::new(0),
+            starved: Cell::new(false),
         })
     }
 
@@ -474,15 +478,26 @@ impl<'i, 'c, 'w> Rubi<'i, 'c, 'w> {
         Ok(found)
     }
 
+    /// Whether the budget cut some search short, so a larger budget might
+    /// find more.
+    pub(crate) fn starved(&self) -> bool {
+        self.starved.get()
+    }
+
     fn exhausted(&self) -> bool {
         self.steps.get() >= self.step_limit.get() || self.work_left.get() == 0
+    }
+
+    fn starve(&self) {
+        self.cutoffs.set(self.cutoffs.get() + 1);
+        self.starved.set(true);
     }
 
     /// Charge even an unsuccessful rule match or an algorithm fallback. A
     /// single match separately has at most MATCH_BUDGET recursive visits.
     fn charge(&self) -> Result<bool, Error> {
         if self.exhausted() {
-            self.cutoffs.set(self.cutoffs.get() + 1);
+            self.starve();
             return Ok(false);
         }
         let work = self.work_left.get();
@@ -523,9 +538,12 @@ impl<'i, 'c, 'w> Rubi<'i, 'c, 'w> {
             .integrator
             .rubi_depth
             .is_some_and(|limit| depth > limit)
-            || self.exhausted()
         {
             self.cutoffs.set(self.cutoffs.get() + 1);
+            return Ok(None);
+        }
+        if self.exhausted() {
+            self.starve();
             return Ok(None);
         }
         let mark = self.citations.borrow().len();
@@ -911,7 +929,7 @@ impl<'i, 'c, 'w> Rubi<'i, 'c, 'w> {
         });
         for (bindings, remaining) in candidates {
             if self.exhausted() {
-                self.cutoffs.set(self.cutoffs.get() + 1);
+                self.starve();
                 return Ok(None);
             }
             let mark = self.citations.borrow().len();
