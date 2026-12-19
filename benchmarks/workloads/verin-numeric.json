@@ -1,0 +1,159 @@
+{
+  "format": 1,
+  "description": "High-precision numerical evaluation from the Numbers design. Decimal previews checked independently against mpmath 1.3.0. Formatting and input parsing are not measured.",
+  "workloads": [
+    {
+      "id": "verin:numeric:atan_real_1000",
+      "title": "arctan(5/4) to 1,000 decimal digits",
+      "source": {
+        "kind": "verin",
+        "pointer": "docs/design/numbers.md",
+        "license": "MIT OR Apache-2.0 OR BSD-3-Clause",
+        "redistributable": true
+      },
+      "program": {
+        "language": "rust",
+        "function": "numeric::atan_real_1000"
+      },
+      "expected": {
+        "text": "0.8960553845713439…"
+      }
+    },
+    {
+      "id": "verin:numeric:atan_real_30000",
+      "title": "arctan(5/4) to 30,000 decimal digits",
+      "source": {
+        "kind": "verin",
+        "pointer": "docs/design/numbers.md",
+        "license": "MIT OR Apache-2.0 OR BSD-3-Clause",
+        "redistributable": true
+      },
+      "program": {
+        "language": "rust",
+        "function": "numeric::atan_real_30000"
+      },
+      "expected": {
+        "text": "0.8960553845713439…"
+      }
+    },
+    {
+      "id": "verin:numeric:atan_coordinate_1000",
+      "title": "arctan(x=-5/4, y=3/8) to 1,000 decimal digits",
+      "source": {
+        "kind": "verin",
+        "pointer": "docs/design/numbers.md",
+        "license": "MIT OR Apache-2.0 OR BSD-3-Clause",
+        "redistributable": true
+      },
+      "program": {
+        "language": "rust",
+        "function": "numeric::atan_coordinate_1000"
+      },
+      "expected": {
+        "text": "2.8501358591119264…"
+      }
+    },
+    {
+      "id": "verin:numeric:atan_coordinate_30000",
+      "title": "arctan(x=-5/4, y=3/8) to 30,000 decimal digits",
+      "source": {
+        "kind": "verin",
+        "pointer": "docs/design/numbers.md",
+        "license": "MIT OR Apache-2.0 OR BSD-3-Clause",
+        "redistributable": true
+      },
+      "program": {
+        "language": "rust",
+        "function": "numeric::atan_coordinate_30000"
+      },
+      "expected": {
+        "text": "2.8501358591119264…"
+      }
+    },
+    {
+      "id": "verin:numeric:atan_complex_30000",
+      "title": "arctan(5/4 + 3/8*I) to 30,000 decimal digits",
+      "source": {
+        "kind": "verin",
+        "pointer": "docs/design/numbers.md",
+        "license": "MIT OR Apache-2.0 OR BSD-3-Clause",
+        "redistributable": true
+      },
+      "program": {
+        "language": "rust",
+        "function": "numeric::atan_complex_30000"
+      },
+      "expected": {
+        "text": "(0.9224818889572777… + 0.14246224105386293…·ⅈ)"
+      }
+    },
+    {
+      "id": "verin:numeric:asin_complex_30000",
+      "title": "arcsin(3/8 + 5/8*I) to 30,000 decimal digits",
+      "source": {
+        "kind": "verin",
+        "pointer": "docs/design/numbers.md",
+        "license": "MIT OR Apache-2.0 OR BSD-3-Clause",
+        "redistributable": true
+      },
+      "program": {
+        "language": "rust",
+        "function": "numeric::asin_complex_30000"
+      },
+      "expected": {
+        "text": "(0.3186119113822821… + 0.6180219712442493…·ⅈ)"
+      }
+    },
+    {
+      "id": "verin:numeric:log_complex_30000",
+      "title": "log(5/4 + 3/8*I) to 30,000 decimal digits",
+      "source": {
+        "kind": "verin",
+        "pointer": "docs/design/numbers.md",
+        "license": "MIT OR Apache-2.0 OR BSD-3-Clause",
+        "redistributable": true
+      },
+      "program": {
+        "language": "rust",
+        "function": "numeric::log_complex_30000"
+      },
+      "expected": {
+        "text": "(0.2662323994347359… + 0.2914567944778671…·ⅈ)"
+      }
+    },
+    {
+      "id": "verin:numeric:power_real_30000",
+      "title": "(5/4)^(3/8) to 30,000 decimal digits",
+      "source": {
+        "kind": "verin",
+        "pointer": "docs/design/numbers.md",
+        "license": "MIT OR Apache-2.0 OR BSD-3-Clause",
+        "redistributable": true
+      },
+      "program": {
+        "language": "rust",
+        "function": "numeric::power_real_30000"
+      },
+      "expected": {
+        "text": "1.087279638020491…"
+      }
+    },
+    {
+      "id": "verin:numeric:power_complex_30000",
+      "title": "(5/4 + 3/8*I)^(3/8 + 5/8*I) to 30,000 decimal digits",
+      "source": {
+        "kind": "verin",
+        "pointer": "docs/design/numbers.md",
+        "license": "MIT OR Apache-2.0 OR BSD-3-Clause",
+        "redistributable": true
+      },
+      "program": {
+        "language": "rust",
+        "function": "numeric::power_complex_30000"
+      },
+      "expected": {
+        "text": "(0.8861955366529789… + 0.2507006066382173…·ⅈ)"
+      }
+    }
+  ]
+}
