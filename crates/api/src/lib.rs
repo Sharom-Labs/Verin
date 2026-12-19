@@ -18,6 +18,7 @@
 #[allow(clippy::derivable_impls, clippy::redundant_closure)]
 mod generated;
 
+mod attempt;
 mod call_budget;
 mod evaluation;
 mod incomplete;
@@ -29,6 +30,7 @@ mod services;
 pub use evaluation::{evaluate_dynamic, evaluate_outcome};
 pub use services::*;
 
+pub use attempt::{Attempt, IncompletePart};
 pub use call_budget::{
     CallBudget, CallOutcome, CallResultKind, capture_interrupt, defer_operation, run_intrinsic,
     run_observing_operation, run_operation,
@@ -37,7 +39,7 @@ pub use call_budget::{
 pub use call_budget::{RESUME_BUDGETED as BUDGETED_PENDING_OPERATION, pending_budget_source};
 pub use incomplete::{TruthCompleteness, incomplete_error, register_incomplete_calls};
 pub use retry::{evaluate_incomplete, rational as construct_rational, retry_incomplete};
-pub use verin_kernel::{Attempt, IncompletePart, Report, ReportEvidence, ReportStep};
+pub use verin_kernel::{Report, ReportEvidence, ReportStep};
 
 use std::collections::HashMap;
 use std::sync::OnceLock;

@@ -495,7 +495,10 @@ nonzero remainder in the bounded Risch differential equation provides an exact
 obstruction. In Python inspect `result.incomplete_parts()[0].attempts` for an
 `Attempt` with `method == "risch"`, `outcome == "not elementary"`, and the
 obstruction in `reason`. This is search information, not a derivation `Step`.
-An unsupported extension or cutoff does not produce a negative attempt.
+An unsupported extension or cutoff does not produce a negative attempt. Inspecting
+an indefinite held integral replays the obstruction test, independent of the
+original integration method and without trusting a diagnostic embedded in
+saved data. The query obeys its own call budget.
 
 When recording, certain recognized obstructions additionally put the legacy
 `not_elementary` certificate **before** the ordinary `antiderivative` step. It claims

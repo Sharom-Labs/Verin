@@ -211,3 +211,45 @@ pub(crate) fn integrate(i: &Integrator<'_, '_>, e: Expr) -> Result<Option<Expr>,
         other => other,
     }
 }
+
+/// Replay the exact decision on a held integral, not an annotation supplied
+/// by the caller. This also works after loading the expression from a cache.
+pub(crate) fn attempts(ctx: &Ctx<'_>, arguments: &[Value]) -> Result<Value, Error> {
+    let empty = || Ok(Value::List(vec![]));
+    let [Value::Expr(part)] = arguments else {
+        return empty();
+    };
+    let NodeView::Call {
+        function,
+        arguments: [e, x],
+    } = ctx.view(*part)?
+    else {
+        return empty();
+    };
+    if Some(function) != ctx.registry().function(crate::INTEGRAL)
+        || !matches!(ctx.view(*x)?, NodeView::Symbol(_))
+    {
+        return empty();
+    }
+    let mut heads = Vec::new();
+    collect(ctx, &mut Dependence::new(*x), *e, &mut heads)?;
+    let &[(t, u, exp)] = heads.as_slice() else {
+        return empty();
+    };
+    let builder = Builder {
+        ctx,
+        variable: *x,
+        parameters: vec![],
+        real: false,
+    };
+    match tower::decide(&builder, *e, t, u, exp) {
+        Ok(tower::Decision::NonElementary(reason)) => Ok(Value::List(vec![Value::List(vec![
+            Value::Text("risch".into()),
+            Value::Text("not elementary".into()),
+            Value::Text(reason.to_string()),
+        ])])),
+        Ok(_) => empty(),
+        Err(error) if crate::field::is_not_a_field(&error) => empty(),
+        Err(error) => Err(error),
+    }
+}

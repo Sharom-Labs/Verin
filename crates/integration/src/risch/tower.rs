@@ -3,12 +3,27 @@
 //! part before reducing the normal denominator.
 use super::*;
 use crate::build::Expressible;
-use verin_kernel::Attempt;
 
-enum Decision<T> {
+pub(super) enum Decision<T> {
     Elementary(T),
-    NonElementary(String),
+    NonElementary(Obstruction),
     Unsupported,
+}
+
+pub(super) enum Obstruction {
+    NormalResidues,
+    ExponentialRde { power: i64, degree: usize },
+    LimitedLogarithm { power: usize },
+}
+
+impl std::fmt::Display for Obstruction {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        match self {
+            Self::NormalResidues => f.write_str("The normal-pole residue polynomial after differential Hermite reduction has a nonconstant coefficient; Liouville residues must be constant."),
+            Self::ExponentialRde { power, degree } => write!(f, "The Risch differential equation for exponential power {power} has no rational solution: reduction against its polynomial image leaves a nonzero remainder of degree {degree}."),
+            Self::LimitedLogarithm { power } => write!(f, "The reduced coefficient of logarithm power {power} has a simple-pole part that is not a constant multiple of the logarithmic derivative of the argument."),
+        }
+    }
 }
 
 struct Tower<'a, 'c, 'w> {
@@ -53,9 +68,7 @@ impl Tower<'_, '_, '_> {
         let Some(cs) = k.rational_coefficients(&resultant) else {
             k.check()?;
             if resultant.coefficients().iter().any(|c| !k.is_constant(c)) {
-                return Ok(Decision::NonElementary(
-                    "The normal-pole residue polynomial after differential Hermite reduction has a nonconstant coefficient; Liouville residues must be constant.".into(),
-                ));
+                return Ok(Decision::NonElementary(Obstruction::NormalResidues));
             }
             return Ok(Decision::Unsupported);
         };
@@ -138,9 +151,10 @@ impl Tower<'_, '_, '_> {
                 let y = match base::exponential(k, &h, f)? {
                     Some(Ok(y)) => y,
                     Some(Err(degree)) => {
-                        return Ok(Decision::NonElementary(format!(
-                            "The Risch differential equation for exponential power {j} has no rational solution: reduction against its polynomial image leaves a nonzero remainder of degree {degree}."
-                        )));
+                        return Ok(Decision::NonElementary(Obstruction::ExponentialRde {
+                            power: j,
+                            degree,
+                        }));
                     }
                     None => return Ok(Decision::Unsupported),
                 };
@@ -157,9 +171,9 @@ impl Tower<'_, '_, '_> {
                     &k.multiply(&self.h, &k.multiply(&n, &y[j + 1])?)?,
                 )?;
                 let Some((v, c)) = base::limited(k, &self.h, &f)? else {
-                    return Ok(Decision::NonElementary(format!(
-                        "The reduced coefficient of logarithm power {j} has a simple-pole part that is not a constant multiple of the logarithmic derivative of the argument."
-                    )));
+                    return Ok(Decision::NonElementary(Obstruction::LimitedLogarithm {
+                        power: j,
+                    }));
                 };
                 y[j] = v;
                 y[j + 1] = k.add(&y[j + 1], &k.divide(&c, &n)?)?;
@@ -227,11 +241,24 @@ pub(super) fn integrate(
     u: Expr,
     exp: bool,
 ) -> Result<Option<Expr>, Error> {
+    match decide(b, e, t, u, exp)? {
+        Decision::Elementary(answer) => Ok(Some(answer)),
+        Decision::NonElementary(_) | Decision::Unsupported => Ok(None),
+    }
+}
+
+pub(super) fn decide(
+    b: &Builder<'_, '_>,
+    e: Expr,
+    t: Expr,
+    u: Expr,
+    exp: bool,
+) -> Result<Decision<Expr>, Error> {
     let ctx = b.ctx;
     let x = b.variable;
     let k = &K::new(ctx, 1);
     let Some(Extension { u, du, fraction: f }) = read(k, x, e, t, u)? else {
-        return Ok(None);
+        return Ok(Decision::Unsupported);
     };
     let h = if exp { du } else { k.divide(&du, &u)? };
     let real = b.real
@@ -252,20 +279,5 @@ pub(super) fn integrate(
         h,
         exp,
     };
-    match tower.solve(b, &f.numerator, &f.denominator)? {
-        Decision::Elementary(answer) => Ok(Some(answer)),
-        Decision::NonElementary(reason) => {
-            let part = crate::function::unevaluated(ctx, e, x)?;
-            ctx.record_attempt(
-                part,
-                Attempt {
-                    method: "risch".into(),
-                    outcome: "not elementary".into(),
-                    reason,
-                },
-            )?;
-            Ok(None)
-        }
-        Decision::Unsupported => Ok(None),
-    }
+    tower.solve(b, &f.numerator, &f.denominator)
 }

@@ -36,17 +36,22 @@ pub use function::INTEGRAL;
 
 /// The operations [`register`] adds, for registries built from a subset of
 /// crates (tests): pass them to `RegistryBuilder::finish`.
-pub const OPERATIONS: &[&str] = &["integrate", ENDPOINT_DERIVATIVE];
+pub const OPERATIONS: &[&str] = &["integrate", ENDPOINT_DERIVATIVE, INTEGRAL_ATTEMPTS];
 
 /// Internal structural query used by calculus, not part of the native API.
 #[doc(hidden)]
 pub const ENDPOINT_DERIVATIVE: &str = "_definite_endpoint_derivative";
+
+/// Internal structural query used by the incomplete-part observer.
+#[doc(hidden)]
+pub const INTEGRAL_ATTEMPTS: &str = "_integral_attempts";
 
 /// Registers `integrate` and the function `integral` of its unevaluated
 /// results.
 pub fn register(builder: &mut RegistryBuilder) -> Result<(), RegistrationError> {
     function::register(builder)?;
     definite::register(builder)?;
+    builder.operation(INTEGRAL_ATTEMPTS, risch::attempts)?;
     builder.fact_slot(verin_kernel::FactSlotDescriptor {
         name: pending::BODY.into(),
         hook: |_, _| Ok(None),

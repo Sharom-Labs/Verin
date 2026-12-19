@@ -45,8 +45,8 @@ fn incomplete_parts_operation(ctx: &Ctx<'_>, arguments: &[Value]) -> Result<Valu
     Ok(Value::List(
         incomplete_parts(ctx, expression(e, "expression")?)?
             .into_iter()
-            .map(verin_kernel::IncompletePart::into_value)
-            .collect(),
+            .map(|part| part.into_value(ctx))
+            .collect::<Result<_, _>>()?,
     ))
 }
 

@@ -59,7 +59,7 @@ pub use construction::{Construction, RuleOutcome};
 pub use cost::{Cost, CostFunction};
 pub use ctx::Ctx;
 pub use decorations::{Decorations, Mark};
-pub use error::{Attempt, Error, ErrorKind, IncompletePart};
+pub use error::{Error, ErrorKind, IncompletePart};
 pub use evidence::{
     Certificate, CertificateKindDescriptor, CertificateKindId, ConstructionRecord,
     ConstructionStep, EvidenceLevel, RuleTheorem, Step,
