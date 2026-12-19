@@ -125,7 +125,10 @@ including its bounds, so the call can be retried.
 `.numeric()` takes the scoped integrand directly, even if the symbolic
 integrator has no antiderivative. On supported finite real intervals it
 integrates a Taylor polynomial on each panel and encloses the remainder
-with an interval bound on the next derivative. For supported infinite
+with an interval bound on the next derivative. The finite panel engine
+supports direct hyperbolic terms (`sinh`, `cosh`, `tanh`) using their
+exponential Taylor jets; it rejects panels that cannot exclude a pole.
+For supported infinite
 paths it also uses reciprocal coordinates for inverse powers or an
 exponential envelope for concave quadratic exponents. If it cannot prove
 an enclosure at the requested precision, it declines; it never falls back

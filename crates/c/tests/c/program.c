@@ -579,6 +579,18 @@ int main(void) {
     CHECK(definite == parse(ctx, "4"));
     verin_value_free(over);
 
+    /* The enclosure of ∫₀¹ sinh(t) dt contains cosh(1) − 1. */
+    over = verin_value_new_expression(parse(ctx, "(0, 1)"));
+    integration.over = over;
+    CHECK(verin_integrate(ctx, parse(ctx, "sinh(t)"), t, &integration, &definite) == VERIN_OK);
+    CHECK(verin_numeric(ctx, definite, NULL, &integral_ball) == VERIN_OK);
+    CHECK(verin_enclosure(ctx, integral_ball, NULL, &enclosure) == VERIN_OK);
+    CHECK(verin_element_of(ctx, parse(ctx, "0.54308063481524377847790562075706168260"),
+                           enclosure, NULL, &membership) == VERIN_OK);
+    CHECK(verin_always(ctx, membership, NULL, &member) == VERIN_OK);
+    CHECK(member == VERIN_TRUE);
+    verin_value_free(over);
+
     /* A parameter split can occur inside the antiderivative's product. */
     verin_expression rate;
     CHECK(verin_symbol(ctx, "rate", 4, &real, &rate) == VERIN_OK);

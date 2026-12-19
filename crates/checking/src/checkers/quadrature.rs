@@ -13,6 +13,10 @@ use super::evaluate::{Evaluation, Evaluator};
 /// succeed. In particular a pole or unresolved branch cut is not a sample
 /// to discard. Do not admit arbitrary piecewise or sampled functions here.
 fn supported(ctx: &Ctx<'_>, body: Expr, slot: Expr) -> Result<bool, Error> {
+    // These registered functions have interval jets in terms of exp. For
+    // tanh the jet reciprocal vetoes any box that cannot exclude a pole.
+    let hyperbolic = ["sinh", "cosh", "tanh"].map(|name| ctx.registry().function(name));
+    let pi = ctx.registry().function("pi");
     let mut stack = vec![body];
     let mut seen = IdSet::default();
     while let Some(e) = stack.pop() {
@@ -42,8 +46,12 @@ fn supported(ctx: &Ctx<'_>, body: Expr, slot: Expr) -> Result<bool, Error> {
             }
             NodeView::Call {
                 function,
+                arguments: [argument],
+            } if hyperbolic.contains(&Some(function)) => stack.push(*argument),
+            NodeView::Call {
+                function,
                 arguments: [],
-            } if Some(function) == ctx.registry().function("pi") => {}
+            } if Some(function) == pi => {}
             _ => return Ok(false),
         }
     }
