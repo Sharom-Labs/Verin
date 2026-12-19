@@ -55,9 +55,7 @@ import all Verin.Rules.Powers
 import all Verin.Rules.Products
 import all Verin.Rules.Radicals
 import all Verin.Rules.RootIsolation
-import all Verin.Rules.Rubi.Binomial
 import all Verin.Rules.Rubi.Powers
-import all Verin.Rules.Rubi.Reductions
 import all Verin.Rules.SeriesBranches
 import all Verin.Rules.SeriesRemainders
 import all Verin.Rules.SeriesValuation

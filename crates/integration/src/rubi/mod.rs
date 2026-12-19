@@ -197,6 +197,9 @@ fn rules(domain: Domain) -> &'static [Slot] {
         let mut slots = Vec::with_capacity(certified.len() + extensions.len());
         let mut add = |position, extension| {
             let entry: &'static Entry = &entries[position];
+            if fractional::outside_search(entry.id) {
+                return;
+            }
             let calls = entry
                 .pattern_symbols
                 .iter()
@@ -298,6 +301,9 @@ pub(crate) struct Rubi<'i, 'c, 'w> {
     algorithm_memo: RefCell<HashMap<Expr, Option<Expr>>>,
     /// How many searches a budget or the loop check cut short.
     cutoffs: Cell<u32>,
+    /// Whether the step or work budget (or a root rule's slice of it) cut
+    /// some search short.
+    starved: Cell<bool>,
 }
 
 impl<'i, 'c, 'w> Rubi<'i, 'c, 'w> {
@@ -330,6 +336,7 @@ impl<'i, 'c, 'w> Rubi<'i, 'c, 'w> {
             memo: RefCell::default(),
             algorithm_memo: RefCell::default(),
             cutoffs: Cell::new(0),
+            starved: Cell::new(false),
         })
     }
 
@@ -471,15 +478,26 @@ impl<'i, 'c, 'w> Rubi<'i, 'c, 'w> {
         Ok(found)
     }
 
+    /// Whether the budget cut some search short, so a larger budget might
+    /// find more.
+    pub(crate) fn starved(&self) -> bool {
+        self.starved.get()
+    }
+
     fn exhausted(&self) -> bool {
         self.steps.get() >= self.step_limit.get() || self.work_left.get() == 0
+    }
+
+    fn starve(&self) {
+        self.cutoffs.set(self.cutoffs.get() + 1);
+        self.starved.set(true);
     }
 
     /// Charge even an unsuccessful rule match or an algorithm fallback. A
     /// single match separately has at most MATCH_BUDGET recursive visits.
     fn charge(&self) -> Result<bool, Error> {
         if self.exhausted() {
-            self.cutoffs.set(self.cutoffs.get() + 1);
+            self.starve();
             return Ok(false);
         }
         let work = self.work_left.get();
@@ -520,9 +538,12 @@ impl<'i, 'c, 'w> Rubi<'i, 'c, 'w> {
             .integrator
             .rubi_depth
             .is_some_and(|limit| depth > limit)
-            || self.exhausted()
         {
             self.cutoffs.set(self.cutoffs.get() + 1);
+            return Ok(None);
+        }
+        if self.exhausted() {
+            self.starve();
             return Ok(None);
         }
         let mark = self.citations.borrow().len();
@@ -825,12 +846,30 @@ impl<'i, 'c, 'w> Rubi<'i, 'c, 'w> {
         }
     }
 
-    /// `∫ f` by the rules, else by the algorithms; possibly partial.
+    /// `∫ f` by the rules, else by the algorithms; possibly partial. A rule
+    /// that leaves an integral unevaluated does not preempt a complete
+    /// answer from the algorithms; it is kept only if they have none.
     async fn anything(&self, agenda: &Agenda, f: Expr, depth: u32) -> Result<Option<Expr>, Error> {
-        if let Some(found) = agenda.solve(f, depth).await? {
-            return Ok(Some(found));
+        let ctx = self.ctx();
+        let mark = self.citations.borrow().len();
+        let found = agenda.solve(f, depth).await?;
+        if let Some(value) = found
+            && verin_rewriting::is_complete(ctx, value)?
+        {
+            return Ok(Some(value));
         }
-        self.algorithms(f)
+        let cited: Vec<Citation> = self.citations.borrow_mut().drain(mark..).collect();
+        let algorithm = self.algorithms(f)?;
+        if let Some(value) = algorithm
+            && verin_rewriting::is_complete(ctx, value)?
+        {
+            return Ok(Some(value));
+        }
+        if found.is_some() {
+            self.citations.borrow_mut().extend(cited);
+            return Ok(found);
+        }
+        Ok(algorithm)
     }
 
     fn algorithms(&self, f: Expr) -> Result<Option<Expr>, Error> {
@@ -890,7 +929,7 @@ impl<'i, 'c, 'w> Rubi<'i, 'c, 'w> {
         });
         for (bindings, remaining) in candidates {
             if self.exhausted() {
-                self.cutoffs.set(self.cutoffs.get() + 1);
+                self.starve();
                 return Ok(None);
             }
             let mark = self.citations.borrow().len();

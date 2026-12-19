@@ -14,6 +14,7 @@ use std::sync::OnceLock;
 use crate::format::compact;
 use crate::model::{Domain, Rule, RuleSet};
 
+pub mod fractional;
 pub mod scan;
 
 /// The Rubi integration rules of OpenSymbolicRules/Integration (`v1/`),

@@ -2,7 +2,6 @@
 //! witnesses only: each link, including the final construction equality,
 //! is checked against the independently printed certificate claim.
 
-mod extensions;
 mod pieces;
 mod real;
 mod residual;
@@ -26,7 +25,6 @@ struct Step<'a> {
     result: Expr,
     residuals: Vec<[Expr; 3]>,
     nonzero: Vec<Expr>,
-    extension: Option<&'static extensions::Extension>,
 }
 
 fn tuple<'a>(ctx: &'a Ctx<'_>, e: Expr) -> Result<&'a [Expr], Error> {
@@ -72,16 +70,11 @@ fn read<'a>(ctx: &Ctx<'_>, certificate: &Certificate, e: Expr) -> Result<Step<'a
         return Err(unsupported("Rubi rule not in the pinned data"));
     };
     let rule = entry.rule();
-    let extension = if fractional {
-        Some(
-            extensions::extension(&rule.id)
-                .ok_or_else(|| unsupported("no real replay for this Verin extension"))?,
-        )
-    } else {
-        None
-    };
-    let citation = if let Some(ext) = extension {
-        ext.citation
+    // A non-integer exponent cites the rule's proof under the extension
+    // `fractional_powers/1` (`CRule.HoldsF`), replayed like a v1 proof.
+    let citation = if fractional {
+        verin_osr::data::fractional::integration_theorem(&rule.id, OSRDomain::Real)
+            .ok_or_else(|| unsupported("no real proof under fractional_powers/1"))?
     } else {
         rule.record(OSRDomain::Real)
             .filter(|r| r.certified)
@@ -145,7 +138,6 @@ fn read<'a>(ctx: &Ctx<'_>, certificate: &Certificate, e: Expr) -> Result<Step<'a
             .iter()
             .map(|&e| unpack(ctx, e))
             .collect::<Result<_, _>>()?,
-        extension,
     })
 }
 
@@ -235,11 +227,6 @@ fn step_proof(
             format!("(fun {V} : ℝ => {primitive})"),
             format!("({name} {at} (by verin_osr_region verin_region))"),
         ));
-    }
-    if let Some(extension) = step.extension {
-        let raw = extensions::application(&bindings, extension, &children)?;
-        transport(out, "    ", &raw);
-        return Ok(());
     }
     let env = env(&bindings);
     let cite = format!("{} \"{}\"", step.citation, step.rule);

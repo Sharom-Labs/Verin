@@ -145,6 +145,49 @@ fn an_undecided_condition_on_a_parameter_splits_the_cases() {
 
 #[test]
 #[ignore = "slow: loads the pinned Rubi rules"]
+fn a_case_branch_left_open_by_a_rule_is_closed_by_the_algorithms() {
+    // Rubi 1.2.1.3 #1214. In one parameter case a Hermite reduction leaves
+    // an integral unevaluated, while the algorithms integrate that case
+    // completely: the branch keeps the complete answer.
+    let (answer, level, _) = certified(
+        &[
+            ("x", "Reals"),
+            ("A", "Reals"),
+            ("B", "Reals"),
+            ("b", "Reals"),
+            ("c", "Reals"),
+            ("d", "Reals"),
+            ("e", "Reals"),
+        ],
+        "(A+B*x)*(d+e*x)^(5/2)*(b*x+c*x^2)",
+    );
+    assert!(!answer.contains("integral("), "{answer}");
+    assert_eq!(level, EvidenceLevel::NumericallyChecked);
+}
+
+#[test]
+#[ignore = "slow: loads the pinned Rubi rules"]
+fn auto_completes_what_rubi_alone_completes() {
+    // Rubi 1.1.1.2 #1080. No algorithm integrates it, and the quick Rubi
+    // search runs out of budget; with the budget of `method="rubi"` the
+    // search on the whole input completes it.
+    with_plain_ctx(|ctx| {
+        declare(ctx, &[("x", "Reals")]);
+        let e = parse(ctx, "sqrt(1+x)/(1-x)^(13/2)");
+        for method in ["rubi", "auto"] {
+            let answer = integrate_with(ctx, e, "x", method)?;
+            assert!(
+                ctx.is_complete(answer, IsCompleteOptions::default())?,
+                "{method}: {}",
+                text(ctx, answer)
+            );
+        }
+        Ok(())
+    });
+}
+
+#[test]
+#[ignore = "slow: loads the pinned Rubi rules"]
 fn a_nonzero_condition_is_solved_for_a_parameter() {
     // ∫ 1/√(a + b x + c x²) needs b² − 4ac ≠ 0, solved for a where c ≠ 0;
     // c = 0 comes first. The generic answer holds under both.
@@ -304,7 +347,7 @@ fn a_neutral_factor_can_expose_an_already_proved_real_power_recurrence() {
     assert!(
         cites
             .iter()
-            .any(|name| name.starts_with("Verin.Rules.Rubi.rubi1113") && name.ends_with("_real")),
+            .any(|name| name.starts_with("OSR.FractionalPower.rubi1113") && name.ends_with("_real")),
         "{cites:?}"
     );
 }
@@ -618,7 +661,7 @@ fn fractional_primitives_differentiate_on_the_cited_domain() {
             &[][..],
             "x^(4/3)*log(x)",
             "¬(x ∈ NonpositiveReals)",
-            "rubi312r5Nondeg_complex",
+            "Verin.Rules.Rubi.rubi312r5Nondeg_complex",
         ),
     ] {
         let (answer, level, cites) = certified(symbols, input);
@@ -628,11 +671,15 @@ fn fractional_primitives_differentiate_on_the_cited_domain() {
             EvidenceLevel::NumericallyChecked,
             "{answer} {cites:?}"
         );
-        let name = format!("Verin.Rules.Rubi.{proof}");
-        assert!(
-            cites.contains(&name) && verin_format::theorems::is_known_theorem(&name),
-            "{cites:?}"
-        );
+        // OSR's proofs under `fractional_powers/1`, except Verin's own
+        // complex log recurrence.
+        let name = if proof.starts_with("Verin.") {
+            assert!(verin_format::theorems::is_known_theorem(proof));
+            proof.to_string()
+        } else {
+            format!("OSR.FractionalPower.{proof}")
+        };
+        assert!(cites.contains(&name), "{cites:?}");
     }
 }
 
@@ -660,7 +707,7 @@ fn mixed_powers_keep_each_base_and_parameter_case() {
             "{level:?} {answer}"
         );
         assert!(
-            cites.contains(&format!("Verin.Rules.Rubi.{proof}")),
+            cites.contains(&format!("OSR.FractionalPower.{proof}")),
             "{answer} {cites:?}"
         );
     }
@@ -729,7 +776,7 @@ fn polynomial_multipliers_in_a_power_coordinate() {
                 "{answer}"
             );
             assert!(
-                cites.iter().any(|t| t == "Verin.Rules.Rubi.power_real"),
+                cites.iter().any(|t| t == "OSR.FractionalPower.power_real"),
                 "{cites:?}"
             );
         }
