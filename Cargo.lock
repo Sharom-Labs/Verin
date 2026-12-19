@@ -650,6 +650,7 @@ dependencies = [
  "verin-execution",
  "verin-incomplete",
  "verin-kernel",
+ "verin-osr",
  "verin-rewriting",
  "verin-test-support",
 ]

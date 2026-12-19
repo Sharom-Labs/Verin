@@ -85,3 +85,38 @@ pub fn integration_certified(domain: Domain) -> &'static [usize] {
         Domain::Boolean => &[],
     }
 }
+
+/// Certified rules pinned for the simplifier, with their original profiles.
+pub fn trigonometry() -> &'static RuleSet {
+    static RULES: OnceLock<RuleSet> = OnceLock::new();
+    RULES.get_or_init(|| read_pack(include_str!("../../data/trigonometry/trigonometry.osr.txt")))
+}
+
+/// Certified rules pinned for the simplifier, with their original profiles.
+pub fn algebra() -> &'static RuleSet {
+    static RULES: OnceLock<RuleSet> = OnceLock::new();
+    RULES.get_or_init(|| read_pack(include_str!("../../data/algebra/algebra.osr.txt")))
+}
+
+fn read_pack(data: &str) -> RuleSet {
+    compact::read_ruleset(data)
+        .expect("the pinned simplify rules are well formed")
+        .0
+}
+
+/// An external theorem we can identify in the pinned simplify data. This
+/// checks the name, not whether the theorem proves any particular claim.
+pub fn is_simplify_theorem(name: &str) -> bool {
+    let rules = if name.starts_with("OSR.Trigonometry.") {
+        trigonometry()
+    } else if name.starts_with("OSR.Algebra.") {
+        algebra()
+    } else {
+        return false;
+    };
+    rules
+        .rules
+        .iter()
+        .flat_map(|r| &r.verification)
+        .any(|v| v.certified && v.theorem.as_deref() == Some(name))
+}

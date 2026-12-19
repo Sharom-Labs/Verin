@@ -559,11 +559,9 @@ pub fn check_certificate(ctx: &Ctx<'_>, certificate: &Certificate) -> Result<Evi
             _ => Ok(EvidenceLevel::Unsupported),
         };
     }
-    if !certificate
-        .cites
-        .iter()
-        .all(|theorem| is_known_theorem(&theorem.0))
-    {
+    if !certificate.cites.iter().all(|theorem| {
+        is_known_theorem(&theorem.0) || verin_osr::data::is_simplify_theorem(&theorem.0)
+    }) {
         return Ok(EvidenceLevel::Failed);
     }
     let mut exact_steps = true;

@@ -1,0 +1,244 @@
+osr-compact 1
+commit 3a8b8a9acc0fb4dee5e545980a14d9c17703eaac
+file_sha256 e88a9f7aaad5fe74f9fa1f6ffc2f877251bfc6e61825821ad300a9bc2387390e
+generator OpenSymbolicRules/Lean scripts/Export.lean
+lean_toolchain leanprover/lean4:v4.35.0
+license MIT (crates/osr/data/NOTICE.md)
+mathlib_revision 56a005855ea17e0b0958f73ec801ae140b0a1679
+osr_format 1.0.0-alpha.1
+path v1/algebra.osr.json
+repository OpenSymbolicRules/Algebra
+ruleset algebra
+selected 24 of 24 rules
+selection certified in some domain
+source_digest sha256:8eb8f276d1cf0086056ec860633f3b646c5228e13c520949a4ae1e0dd412f145
+symbols arith1#power arith1#times set1#in setname1#Z arith1#plus relation1#neq arith1#divide transc1#ln relation1#gt transc1#exp arith1#root relation1#geq arith1#abs arith1#minus
+
+rule algebra.power.pow_pow
+priority 10
+legacy algebra:1-powers/1.1-basic-exponents:1
+variables $x $p $q
+pattern arith1#power(arith1#power($x,$p),$q)
+replacement arith1#power($x,arith1#times($p,$q))
+condition set1#in($p,setname1#Z)
+condition set1#in($q,setname1#Z)
+record real proved certified OSR.Algebra.powPow_real
+record complex proved certified OSR.Algebra.powPow_complex
+end
+rule algebra.power.mul_pow
+priority 20
+legacy algebra:1-powers/1.1-basic-exponents:2
+variables $x $p $q
+pattern arith1#times(arith1#power($x,$p),arith1#power($x,$q))
+replacement arith1#power($x,arith1#plus($p,$q))
+condition set1#in($p,setname1#Z)
+condition set1#in($q,setname1#Z)
+record real proved certified OSR.Algebra.powMulPow_real
+record complex proved certified OSR.Algebra.powMulPow_complex
+end
+rule algebra.power.one
+priority 30
+legacy algebra:1-powers/1.1-basic-exponents:3
+variables $x
+pattern arith1#power($x,1)
+replacement $x
+record real proved certified OSR.Algebra.powOne_real
+record complex proved certified OSR.Algebra.powOne_complex
+end
+rule algebra.power.zero
+priority 40
+legacy algebra:1-powers/1.1-basic-exponents:4
+variables $x
+pattern arith1#power($x,0)
+replacement 1
+condition relation1#neq($x,0)
+record real proved certified OSR.Algebra.powZero_real
+record complex proved certified OSR.Algebra.powZero_complex
+end
+rule algebra.power.neg_one
+priority 50
+legacy algebra:1-powers/1.1-basic-exponents:5
+variables $x
+pattern arith1#power($x,-1)
+replacement arith1#divide(1,$x)
+condition relation1#neq($x,0)
+record real proved certified OSR.Algebra.powNegOne_real
+record complex proved certified OSR.Algebra.powNegOne_complex
+end
+rule algebra.power.one_pow
+priority 60
+legacy algebra:1-powers/1.1-basic-exponents:6
+variables $x
+pattern arith1#power(1,$x)
+replacement 1
+record real proved certified OSR.Algebra.onePow_real
+record complex proved certified OSR.Algebra.onePow_complex
+end
+rule algebra.log.ln_mul
+priority 70
+legacy algebra:2-logarithms/2.1-basic-logarithms:1
+variables $a $b
+pattern transc1#ln(arith1#times($a,$b))
+replacement arith1#plus(transc1#ln($a),transc1#ln($b))
+condition relation1#gt($a,0)
+condition relation1#gt($b,0)
+record real proved certified OSR.Algebra.lnMul_real
+record complex unsupported uncertified -
+end
+rule algebra.log.ln_pow
+priority 80
+legacy algebra:2-logarithms/2.1-basic-logarithms:2
+variables $a $b
+pattern transc1#ln(arith1#power($a,$b))
+replacement arith1#times($b,transc1#ln($a))
+condition relation1#gt($a,0)
+record real proved certified OSR.Algebra.lnPow_real
+record complex unsupported uncertified -
+end
+rule algebra.log.exp_ln
+priority 90
+legacy algebra:2-logarithms/2.1-basic-logarithms:3
+variables $z
+pattern transc1#exp(transc1#ln($z))
+replacement $z
+condition relation1#neq($z,0)
+record real proved certified OSR.Algebra.expLn_real
+record complex proved certified OSR.Algebra.expLn_complex
+end
+rule algebra.root.sqrt_sq_nonneg
+priority 95
+variables $a
+pattern arith1#root(arith1#power($a,2),2)
+replacement $a
+condition relation1#geq($a,0)
+record real proved certified OSR.Algebra.sqrtSq_real
+record complex unsupported uncertified -
+end
+rule algebra.root.sqrt_sq_abs
+priority 96
+variables $a
+pattern arith1#root(arith1#power($a,2),2)
+replacement arith1#abs($a)
+record real proved certified OSR.Algebra.sqrtSqAbs_real
+record complex unsupported uncertified -
+end
+rule algebra.root.sq_sqrt
+priority 97
+variables $a
+pattern arith1#power(arith1#root($a,2),2)
+replacement $a
+condition relation1#geq($a,0)
+record real proved certified OSR.Algebra.sqSqrt_real
+record complex unsupported uncertified -
+end
+rule algebra.root.sqrt_mul
+priority 98
+variables $a $b
+pattern arith1#root(arith1#times($a,$b),2)
+replacement arith1#times(arith1#root($a,2),arith1#root($b,2))
+condition relation1#geq($a,0)
+condition relation1#geq($b,0)
+record real proved certified OSR.Algebra.sqrtMul_real
+record complex unsupported uncertified -
+end
+rule algebra.polynomial.distribute
+priority 100
+legacy algebra:3-polynomials/3.1-distribution:1
+variables $a $b $c
+pattern arith1#times($a,arith1#plus($b,$c))
+replacement arith1#plus(arith1#times($a,$b),arith1#times($a,$c))
+record real proved certified OSR.Algebra.distribute_real
+record complex proved certified OSR.Algebra.distribute_complex
+end
+rule algebra.polynomial.factor_left_add
+priority 110
+legacy algebra:3-polynomials/3.2-common-factor:1
+variables $a $b $c
+pattern arith1#plus(arith1#times($a,$b),arith1#times($a,$c))
+replacement arith1#times($a,arith1#plus($b,$c))
+record real proved certified OSR.Algebra.factorLeftAdd_real
+record complex proved certified OSR.Algebra.factorLeftAdd_complex
+end
+rule algebra.polynomial.factor_right_add
+priority 120
+legacy algebra:3-polynomials/3.2-common-factor:2
+variables $a $b $c
+pattern arith1#plus(arith1#times($b,$a),arith1#times($c,$a))
+replacement arith1#times(arith1#plus($b,$c),$a)
+record real proved certified OSR.Algebra.factorRightAdd_real
+record complex proved certified OSR.Algebra.factorRightAdd_complex
+end
+rule algebra.polynomial.factor_left_sub
+priority 130
+legacy algebra:3-polynomials/3.2-common-factor:3
+variables $a $b $c
+pattern arith1#minus(arith1#times($a,$b),arith1#times($a,$c))
+replacement arith1#times($a,arith1#minus($b,$c))
+record real proved certified OSR.Algebra.factorLeftSub_real
+record complex proved certified OSR.Algebra.factorLeftSub_complex
+end
+rule algebra.polynomial.factor_right_sub
+priority 140
+legacy algebra:3-polynomials/3.2-common-factor:4
+variables $a $b $c
+pattern arith1#minus(arith1#times($b,$a),arith1#times($c,$a))
+replacement arith1#times(arith1#minus($b,$c),$a)
+record real proved certified OSR.Algebra.factorRightSub_real
+record complex proved certified OSR.Algebra.factorRightSub_complex
+end
+rule algebra.identity.add_zero
+priority 150
+legacy algebra:4-simplification/4.1-identities:1
+variables $x
+pattern arith1#plus($x,0)
+replacement $x
+record real proved certified OSR.Algebra.addZero_real
+record complex proved certified OSR.Algebra.addZero_complex
+end
+rule algebra.identity.zero_add
+priority 160
+legacy algebra:4-simplification/4.1-identities:2
+variables $x
+pattern arith1#plus(0,$x)
+replacement $x
+record real proved certified OSR.Algebra.zeroAdd_real
+record complex proved certified OSR.Algebra.zeroAdd_complex
+end
+rule algebra.identity.mul_one
+priority 170
+legacy algebra:4-simplification/4.1-identities:3
+variables $x
+pattern arith1#times($x,1)
+replacement $x
+record real proved certified OSR.Algebra.mulOne_real
+record complex proved certified OSR.Algebra.mulOne_complex
+end
+rule algebra.identity.one_mul
+priority 180
+legacy algebra:4-simplification/4.1-identities:4
+variables $x
+pattern arith1#times(1,$x)
+replacement $x
+record real proved certified OSR.Algebra.oneMul_real
+record complex proved certified OSR.Algebra.oneMul_complex
+end
+rule algebra.identity.mul_zero
+priority 190
+legacy algebra:4-simplification/4.1-identities:5
+variables $x
+pattern arith1#times($x,0)
+replacement 0
+record real proved certified OSR.Algebra.mulZero_real
+record complex proved certified OSR.Algebra.mulZero_complex
+end
+rule algebra.identity.zero_mul
+priority 200
+legacy algebra:4-simplification/4.1-identities:6
+variables $x
+pattern arith1#times(0,$x)
+replacement 0
+record real proved certified OSR.Algebra.zeroMul_real
+record complex proved certified OSR.Algebra.zeroMul_complex
+end
+profile default algebra.power.pow_pow algebra.power.mul_pow algebra.power.one algebra.power.zero algebra.power.neg_one algebra.power.one_pow algebra.log.ln_mul algebra.log.ln_pow algebra.log.exp_ln algebra.root.sqrt_sq_nonneg algebra.root.sqrt_sq_abs algebra.root.sq_sqrt algebra.root.sqrt_mul algebra.polynomial.distribute algebra.identity.add_zero algebra.identity.zero_add algebra.identity.mul_one algebra.identity.one_mul algebra.identity.mul_zero algebra.identity.zero_mul
+profile factor_polynomials algebra.polynomial.factor_left_add algebra.polynomial.factor_right_add algebra.polynomial.factor_left_sub algebra.polynomial.factor_right_sub algebra.identity.add_zero algebra.identity.zero_add algebra.identity.mul_one algebra.identity.one_mul algebra.identity.mul_zero algebra.identity.zero_mul

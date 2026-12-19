@@ -13,9 +13,12 @@ use verin_kernel::{
     BuiltinFunction, Ctx, Error, ErrorKind, EvidenceLevel, Expr, IdMap, IdSet, NodeView, ReportStep,
 };
 
+mod witness;
+
+use self::witness::{Reason, Witness};
 use super::{Engine, enters};
 use crate::methods::{
-    METHODS,
+    METHODS, method_index, osr,
     search::{Move, argument_head},
 };
 use crate::options::Strategy;
@@ -61,6 +64,7 @@ struct Graph {
     transported: IdSet<(usize, usize, usize)>,
     cycle_stack: Vec<usize>,
     cycle_seen: IdSet<usize>,
+    witness: Option<Witness>,
 }
 
 impl Graph {
@@ -124,13 +128,16 @@ impl Graph {
         }
     }
 
-    fn union(&mut self, left: usize, right: usize) -> bool {
+    fn union(&mut self, left: usize, right: usize, reason: Reason) -> bool {
         let (mut a, mut b) = (self.class(left), self.class(right));
         if a == b {
             return false;
         }
         if self.nodes[a].members.len() < self.nodes[b].members.len() {
             std::mem::swap(&mut a, &mut b);
+        }
+        if let Some(witness) = &mut self.witness {
+            witness.join(left, right, reason);
         }
         self.nodes[b].parent = a;
         let members = std::mem::take(&mut self.nodes[b].members);
@@ -209,7 +216,16 @@ impl Engine<'_, '_, '_> {
     fn saturate(&mut self, input: Expr, baseline: Expr, moves: &[Move]) -> Result<Expr, Error> {
         let ctx = self.tools.ctx;
         let needs_base = moves.iter().copied().any(Move::needs_argument_head);
-        let mut graph = Graph::default();
+        let packs = osr::Packs {
+            trig: self.method_mask
+                & ((1 << method_index("trig")) | (1 << method_index("trig.matching")))
+                != 0,
+            algebra: self.method_mask & (1 << method_index("rational")) != 0,
+        };
+        let mut graph = Graph {
+            witness: (self.keep_steps || self.diagnostic).then(Witness::default),
+            ..Graph::default()
+        };
         let mut limits = Checks::default();
         let mut best = baseline;
         let Some(root) = graph.add(self, baseline)? else {
@@ -223,7 +239,7 @@ impl Engine<'_, '_, '_> {
             // Seed the graph with the equivalence already established by
             // the passes. This is not new evidence; any new result must
             // still pass the independent check against the pass result.
-            graph.union(root, seed);
+            graph.union(root, seed, Reason::Existing);
         }
         let start = self.report.trace.len();
         let mut seen = IdSet::default();
@@ -259,8 +275,37 @@ impl Engine<'_, '_, '_> {
                     .copied()
                     .filter(|rule| rule.applies(function, base, special.kronecker, special.bessel))
                     .peekable();
-                if applicable.peek().is_none() || self.may_be_infinite(expr)? {
+                let mut external = packs.moves(function).peekable();
+                if (applicable.peek().is_none() && external.peek().is_none())
+                    || self.may_be_infinite(expr)?
+                {
                     continue;
+                }
+                for rule in external {
+                    if !limits.visit(self)? {
+                        break 'round;
+                    }
+                    let Some((output, citation)) = self.propose_external(rule, expr)? else {
+                        continue;
+                    };
+                    if graph
+                        .ids
+                        .get(&output)
+                        .is_some_and(|&other| graph.class(other) == graph.class(id))
+                        || !self.check_candidate_to(expr, output, true)?
+                    {
+                        continue;
+                    }
+                    let Some(other) = graph.add(self, output)? else {
+                        break 'round;
+                    };
+                    changed |= graph.union(id, other, Reason::External(citation));
+                    if graph.class(id) == graph.class(root) && seen.insert(output) {
+                        best = self.compete("search", citation, baseline, best, output)?.0;
+                        if self.tools.size(best)? == 0 {
+                            break 'round;
+                        }
+                    }
                 }
                 for rule in applicable {
                     if !limits.visit(self)? {
@@ -284,7 +329,7 @@ impl Engine<'_, '_, '_> {
                     let Some(other) = graph.add(self, output)? else {
                         break 'round;
                     };
-                    changed |= graph.union(id, other);
+                    changed |= graph.union(id, other, Reason::Existing);
                     if graph.class(id) == graph.class(root) && seen.insert(output) {
                         if !seed_checked && expr == input {
                             seed_checked = true;
@@ -350,7 +395,7 @@ impl Engine<'_, '_, '_> {
                             let Some(new) = graph.add(self, rebuilt)? else {
                                 break 'round;
                             };
-                            changed |= graph.union(id, new);
+                            changed |= graph.union(id, new, Reason::Congruence(child, other));
                             if graph.class(id) == graph.class(root) && seen.insert(rebuilt) {
                                 best = self
                                     .compete("search", "congruence", baseline, best, rebuilt)?
@@ -383,7 +428,23 @@ impl Engine<'_, '_, '_> {
             }
         }
         self.mark_winner(start, best);
-        self.record_winner("search", baseline, best);
+        let theorems = if let Some(witness) = &graph.witness
+            && baseline != best
+        {
+            witness.citations(ctx, root, graph.ids[&best])?
+        } else {
+            Vec::new()
+        };
+        if self.diagnostic && !theorems.is_empty() {
+            if let Some(step) = self.report.trace[start..].iter_mut().find(|s| s.accepted) {
+                step.rule = theorems
+                    .iter()
+                    .map(|t| t.0.as_ref())
+                    .collect::<Vec<_>>()
+                    .join(", ");
+            }
+        }
+        self.record_winner("search", baseline, best, theorems);
         Ok(best)
     }
 
@@ -436,7 +497,7 @@ impl Engine<'_, '_, '_> {
             }
         }
         self.mark_winner(start, best);
-        self.record_winner("portfolio", baseline, best);
+        self.record_winner("portfolio", baseline, best, Vec::new());
         Ok(best)
     }
 
@@ -620,7 +681,41 @@ impl Engine<'_, '_, '_> {
         Ok((input != output).then_some(output))
     }
 
+    fn propose_external(
+        &mut self,
+        rule: &osr::Move,
+        input: Expr,
+    ) -> Result<Option<(Expr, &'static str)>, Error> {
+        if !self.room() {
+            return Ok(None);
+        }
+        let ctx = self.tools.ctx;
+        let proposal = |ctx: &Ctx<'_>| {
+            let out = rule.propose(ctx, input);
+            ctx.check()?;
+            out
+        };
+        let attempt = if let Some(remaining) = self.remaining() {
+            ctx.with_time_budget(remaining, proposal)
+        } else {
+            proposal(ctx)
+        };
+        match attempt {
+            Err(e) if matches!(e.kind, ErrorKind::Undefined { .. }) => Ok(None),
+            other => Ok(self.completed(other)?.flatten()),
+        }
+    }
+
     fn check_candidate(&mut self, input: Expr, output: Expr) -> Result<bool, Error> {
+        self.check_candidate_to(input, output, false)
+    }
+
+    fn check_candidate_to(
+        &mut self,
+        input: Expr,
+        output: Expr,
+        exact: bool,
+    ) -> Result<bool, Error> {
         if input == output {
             return Ok(true);
         }
@@ -657,6 +752,9 @@ impl Engine<'_, '_, '_> {
                 _ => &[][..],
             })
         };
+        if exact {
+            return Ok(verdict <= EvidenceLevel::VerinProved && guards(input)? == guards(output)?);
+        }
         Ok(verdict <= EvidenceLevel::VerinProved
             || (verdict == EvidenceLevel::NumericallyChecked && guards(input)? == guards(output)?))
     }
@@ -698,13 +796,19 @@ impl Engine<'_, '_, '_> {
         Ok((if wins { candidate } else { best }, checked))
     }
 
-    fn record_winner(&mut self, method: &'static str, baseline: Expr, winner: Expr) {
+    fn record_winner(
+        &mut self,
+        method: &'static str,
+        baseline: Expr,
+        winner: Expr,
+        theorems: Vec<verin_kernel::RuleTheorem>,
+    ) {
         if self.keep_steps && baseline != winner {
             self.report.steps.push(SimplifyStep {
                 method: method.into(),
                 subject: baseline,
                 output: winner,
-                theorems: Vec::new(),
+                theorems,
                 conditions: Vec::new(),
                 elapsed: Duration::ZERO,
             });

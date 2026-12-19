@@ -1,0 +1,137 @@
+osr-compact 1
+commit ce539a83d43e000ee9ddea2761b399235ba8c68f
+file_sha256 f69c0068ee37f872ec58fa66658b45847dd78b517e5df4adb5040f6bb047c2d1
+generator OpenSymbolicRules/Lean scripts/Export.lean
+lean_toolchain leanprover/lean4:v4.35.0
+license MIT (crates/osr/data/NOTICE.md)
+mathlib_revision 56a005855ea17e0b0958f73ec801ae140b0a1679
+osr_format 1.0.0-alpha.1
+path v1/trigonometry.osr.json
+repository OpenSymbolicRules/Trigonometry
+ruleset trigonometry
+selected 13 of 13 rules
+selection certified in some domain
+source_digest sha256:092c7818450482889db96964a284c12ae862dfe321e707058e861f8d3a214e47
+symbols arith1#plus arith1#power transc1#sin transc1#cos arith1#times arith1#minus arith1#divide transc1#tan transc1#arctan
+
+rule trigonometry.pythagorean
+priority 10
+legacy trigonometry:1-basic-identities/1.1-pythagorean:1
+variables $x
+pattern arith1#plus(arith1#power(transc1#sin($x),2),arith1#power(transc1#cos($x),2))
+replacement 1
+record real proved certified OSR.Trigonometry.pythagorean_real
+record complex proved certified OSR.Trigonometry.pythagorean_complex
+end
+rule trigonometry.angle_sum.sin_add
+priority 20
+legacy trigonometry:1-basic-identities/1.2-angle-sum:1
+variables $x $y
+pattern transc1#sin(arith1#plus($x,$y))
+replacement arith1#plus(arith1#times(transc1#sin($x),transc1#cos($y)),arith1#times(transc1#cos($x),transc1#sin($y)))
+record real proved certified OSR.Trigonometry.sinAdd_real
+record complex proved certified OSR.Trigonometry.sinAdd_complex
+end
+rule trigonometry.angle_sum.cos_sub
+priority 30
+legacy trigonometry:1-basic-identities/1.2-angle-sum:2
+variables $x $y
+pattern transc1#cos(arith1#minus($x,$y))
+replacement arith1#plus(arith1#times(transc1#cos($x),transc1#cos($y)),arith1#times(transc1#sin($x),transc1#sin($y)))
+record real proved certified OSR.Trigonometry.cosSub_real
+record complex proved certified OSR.Trigonometry.cosSub_complex
+end
+rule trigonometry.double_angle.sin
+priority 40
+legacy trigonometry:1-basic-identities/1.3-double-angle:1
+variables $x
+pattern transc1#sin(arith1#times(2,$x))
+replacement arith1#times(arith1#times(2,transc1#sin($x)),transc1#cos($x))
+record real proved certified OSR.Trigonometry.sinTwoMul_real
+record complex proved certified OSR.Trigonometry.sinTwoMul_complex
+end
+rule trigonometry.double_angle.cos
+priority 50
+legacy trigonometry:1-basic-identities/1.3-double-angle:2
+variables $x
+pattern transc1#cos(arith1#times(2,$x))
+replacement arith1#minus(arith1#power(transc1#cos($x),2),arith1#power(transc1#sin($x),2))
+record real proved certified OSR.Trigonometry.cosTwoMul_real
+record complex proved certified OSR.Trigonometry.cosTwoMul_complex
+end
+rule trigonometry.product_to_sum.sin_cos
+priority 60
+legacy trigonometry:1-basic-identities/1.4-product-to-sum:1
+variables $a $b
+pattern arith1#times(transc1#sin($a),transc1#cos($b))
+replacement arith1#divide(arith1#plus(transc1#sin(arith1#plus($a,$b)),transc1#sin(arith1#minus($a,$b))),2)
+record real proved certified OSR.Trigonometry.sinMulCos_real
+record complex proved certified OSR.Trigonometry.sinMulCos_complex
+end
+rule trigonometry.product_to_sum.sin_sin
+priority 70
+legacy trigonometry:1-basic-identities/1.4-product-to-sum:2
+variables $a $b
+pattern arith1#times(transc1#sin($a),transc1#sin($b))
+replacement arith1#divide(arith1#minus(transc1#cos(arith1#minus($a,$b)),transc1#cos(arith1#plus($a,$b))),2)
+record real proved certified OSR.Trigonometry.sinMulSin_real
+record complex proved certified OSR.Trigonometry.sinMulSin_complex
+end
+rule trigonometry.power_reduction.sin_sq
+priority 80
+legacy trigonometry:1-basic-identities/1.5-power-reduction:1
+variables $x
+pattern arith1#power(transc1#sin($x),2)
+replacement arith1#divide(arith1#minus(1,transc1#cos(arith1#times(2,$x))),2)
+record real proved certified OSR.Trigonometry.sinSq_real
+record complex proved certified OSR.Trigonometry.sinSq_complex
+end
+rule trigonometry.power_reduction.cos_sq
+priority 90
+legacy trigonometry:1-basic-identities/1.5-power-reduction:2
+variables $x
+pattern arith1#power(transc1#cos($x),2)
+replacement arith1#divide(arith1#plus(1,transc1#cos(arith1#times(2,$x))),2)
+record real proved certified OSR.Trigonometry.cosSq_real
+record complex proved certified OSR.Trigonometry.cosSq_complex
+end
+rule trigonometry.sum_to_product.sin_add_sin
+priority 100
+legacy trigonometry:1-basic-identities/1.6-sum-to-product:1
+variables $a $b
+pattern arith1#plus(transc1#sin($a),transc1#sin($b))
+replacement arith1#times(arith1#times(2,transc1#sin(arith1#divide(arith1#plus($a,$b),2))),transc1#cos(arith1#divide(arith1#minus($a,$b),2)))
+record real proved certified OSR.Trigonometry.sinAddSin_real
+record complex proved certified OSR.Trigonometry.sinAddSin_complex
+end
+rule trigonometry.sum_to_product.cos_add_cos
+priority 110
+legacy trigonometry:1-basic-identities/1.6-sum-to-product:2
+variables $a $b
+pattern arith1#plus(transc1#cos($a),transc1#cos($b))
+replacement arith1#times(arith1#times(2,transc1#cos(arith1#divide(arith1#plus($a,$b),2))),transc1#cos(arith1#divide(arith1#minus($a,$b),2)))
+record real proved certified OSR.Trigonometry.cosAddCos_real
+record complex proved certified OSR.Trigonometry.cosAddCos_complex
+end
+rule trigonometry.sum_to_product.cos_sub_cos
+priority 120
+legacy trigonometry:1-basic-identities/1.6-sum-to-product:3
+variables $a $b
+pattern arith1#minus(transc1#cos($a),transc1#cos($b))
+replacement arith1#times(arith1#times(-2,transc1#sin(arith1#divide(arith1#plus($a,$b),2))),transc1#sin(arith1#divide(arith1#minus($a,$b),2)))
+record real proved certified OSR.Trigonometry.cosSubCos_real
+record complex proved certified OSR.Trigonometry.cosSubCos_complex
+end
+rule trigonometry.inverse.tan_arctan
+priority 130
+legacy trigonometry:2-inverse-functions/2.1-tangent-inverse:1
+variables $z
+pattern transc1#tan(transc1#arctan($z))
+replacement $z
+record real proved certified OSR.Trigonometry.tanArctan_real
+record complex proved uncertified OSR.Trigonometry.tanArctan_complex
+end
+profile default trigonometry.pythagorean trigonometry.angle_sum.sin_add trigonometry.angle_sum.cos_sub trigonometry.double_angle.sin trigonometry.double_angle.cos trigonometry.inverse.tan_arctan
+profile power_reduction trigonometry.pythagorean trigonometry.power_reduction.sin_sq trigonometry.power_reduction.cos_sq trigonometry.inverse.tan_arctan
+profile product_to_sum trigonometry.pythagorean trigonometry.product_to_sum.sin_cos trigonometry.product_to_sum.sin_sin trigonometry.inverse.tan_arctan
+profile sum_to_product trigonometry.pythagorean trigonometry.sum_to_product.sin_add_sin trigonometry.sum_to_product.cos_add_cos trigonometry.sum_to_product.cos_sub_cos trigonometry.inverse.tan_arctan

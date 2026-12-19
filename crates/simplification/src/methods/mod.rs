@@ -14,6 +14,7 @@ mod fu_chains;
 mod gamma;
 mod kronecker;
 mod logs;
+pub(crate) mod osr;
 mod piecewise;
 mod powers;
 mod radicals;

@@ -9,7 +9,13 @@ replacements, conditions, and verification records). The rules derive from
 Rubi (Rule-based integration) by Albert D. Rich. Both works are under the MIT
 license; their notices follow.
 
-## OpenSymbolicRules/Integration
+`trigonometry/trigonometry.osr.txt` and `algebra/algebra.osr.txt` are
+compact extracts from the same-named `v1/*.osr.json` rule sets at
+OpenSymbolicRules/Trigonometry and OpenSymbolicRules/Algebra. Each header
+pins its source commit and digest. The three OpenSymbolicRules rule sets
+share the following MIT notice.
+
+## OpenSymbolicRules
 
 ```
 MIT License
