@@ -167,6 +167,27 @@ fn a_case_branch_left_open_by_a_rule_is_closed_by_the_algorithms() {
 
 #[test]
 #[ignore = "slow: loads the pinned Rubi rules"]
+fn auto_completes_what_rubi_alone_completes() {
+    // Rubi 1.1.1.2 #1080. No algorithm integrates it, and the quick Rubi
+    // search runs out of budget; with the budget of `method="rubi"` the
+    // search on the whole input completes it.
+    with_plain_ctx(|ctx| {
+        declare(ctx, &[("x", "Reals")]);
+        let e = parse(ctx, "sqrt(1+x)/(1-x)^(13/2)");
+        for method in ["rubi", "auto"] {
+            let answer = integrate_with(ctx, e, "x", method)?;
+            assert!(
+                ctx.is_complete(answer, IsCompleteOptions::default())?,
+                "{method}: {}",
+                text(ctx, answer)
+            );
+        }
+        Ok(())
+    });
+}
+
+#[test]
+#[ignore = "slow: loads the pinned Rubi rules"]
 fn a_nonzero_condition_is_solved_for_a_parameter() {
     // ∫ 1/√(a + b x + c x²) needs b² − 4ac ≠ 0, solved for a where c ≠ 0;
     // c = 0 comes first. The generic answer holds under both.

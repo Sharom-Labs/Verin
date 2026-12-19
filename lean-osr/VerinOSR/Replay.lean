@@ -1,6 +1,5 @@
 import Verin.Rules.Integration
-import Verin.Rules.Rubi.Reductions
-import Verin.Rules.Rubi.Binomial
+import Verin.Rules.Rubi.Powers
 import OSR.Integration
 import OSR.FractionalPower.Catalog
 import Mathlib.Analysis.Calculus.Deriv.ZPow
