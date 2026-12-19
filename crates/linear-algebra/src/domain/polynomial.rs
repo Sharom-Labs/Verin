@@ -262,27 +262,27 @@ impl<'r> Arithmetic<'r> {
         let mut division = Division::new(lead);
         self.heap.extend(self.touched.drain(..));
         let mut quotient = Vec::new();
-        let mut exact = true;
         let run = self.run;
-        while let Some(key) = self.heap.pop() {
+        loop {
+            let Some(key) = self.heap.pop() else {
+                return Ok(Some(Polynomial { terms: quotient }));
+            };
             let index = key as usize;
             if !self.marked[index] {
                 continue;
             }
             self.marked[index] = false;
             let value = std::mem::replace(&mut self.slots[index], Gaussian::ZERO);
-            if value.is_zero() || !exact {
+            if value.is_zero() {
                 continue;
             }
             if !self.layout.divides(*lead_key, key)
                 || limit.is_some_and(|limit| !self.layout.divides(key - lead_key, limit))
             {
-                exact = false;
-                continue;
+                break;
             }
             let Some(coefficient) = division.divide_exact(&value, run)? else {
-                exact = false;
-                continue;
+                break;
             };
             let shift = key - lead_key;
             for (divisor_key, divisor_value) in &divisor.terms[1..] {
@@ -296,7 +296,13 @@ impl<'r> Arithmetic<'r> {
             }
             quotient.push((shift, coefficient));
         }
-        Ok(exact.then_some(Polynomial { terms: quotient }))
+        // Inexact division: clear the remaining slots in arbitrary order.
+        for key in self.heap.drain() {
+            let index = key as usize;
+            self.marked[index] = false;
+            self.slots[index] = Gaussian::ZERO;
+        }
+        Ok(None)
     }
 
     pub(crate) fn multiply(

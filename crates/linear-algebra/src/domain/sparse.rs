@@ -82,23 +82,23 @@ impl Sparse {
         let mut division = Division::new(lead);
         self.heap.extend(self.touched.drain(..));
         let mut quotient = Vec::new();
-        let mut exact = true;
-        while let Some(key) = self.heap.pop() {
+        loop {
+            let Some(key) = self.heap.pop() else {
+                return Ok(Some(Polynomial { terms: quotient }));
+            };
             let Some(value) = self.map.remove(&key) else {
                 continue;
             };
-            if value.is_zero() || !exact {
+            if value.is_zero() {
                 continue;
             }
             if !layout.divides(*lead_key, key)
                 || limit.is_some_and(|limit| !layout.divides(key - lead_key, limit))
             {
-                exact = false;
-                continue;
+                break;
             }
             let Some(coefficient) = division.divide_exact(&value, run)? else {
-                exact = false;
-                continue;
+                break;
             };
             let shift = key - lead_key;
             for (divisor_key, divisor_value) in &divisor.terms[1..] {
@@ -113,7 +113,11 @@ impl Sparse {
             }
             quotient.push((shift, coefficient));
         }
-        Ok(exact.then_some(Polynomial { terms: quotient }))
+        // Inexact division: clear the remaining slots in arbitrary order.
+        for key in self.heap.drain() {
+            self.map.remove(&key);
+        }
+        Ok(None)
     }
 
     pub(crate) fn multiply(

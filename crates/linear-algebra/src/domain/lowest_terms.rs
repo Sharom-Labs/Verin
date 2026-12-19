@@ -16,7 +16,7 @@ use verin_polynomials::{Monomial, MonomialOrder, MultivariateIntegerPolynomial, 
 use super::denominator::Denominator;
 use super::irreducible::{divides, is_irreducible};
 use super::polynomial::Polynomial;
-use super::{Domain, Wide, rational_expression};
+use super::{Domain, Wide};
 
 /// The generators in canonical order: each a domain variable or `ⅈ`.
 pub(crate) struct Ring {
@@ -235,23 +235,48 @@ fn ring_expression(
     polynomial: &MultivariateIntegerPolynomial,
 ) -> Result<Expr, Error> {
     let mut parts = Vec::with_capacity(polynomial.terms().len());
+    let mut factors = Vec::with_capacity(ring.generators.len() + 1);
+    // Repeated low powers are common in a large expanded polynomial.
+    // Recording must still see each ordinary construction.
+    let mut powers = if polynomial.terms().len() >= 8 && !ctx.recording() {
+        vec![[None; 3]; ring.generators.len()]
+    } else {
+        Vec::new()
+    };
     for (monomial, coefficient) in polynomial.terms() {
         ctx.check()?;
-        let mut factors = Vec::with_capacity(ring.generators.len() + 1);
+        factors.clear();
         if *coefficient != Integer::ONE {
-            factors.push(rational_expression(
-                ctx,
-                Rational::from_integer(coefficient.clone()),
-            )?);
+            factors.push(ctx.integer(coefficient.clone())?);
         }
-        for (&exponent, &(generator, _)) in monomial.exponents().iter().zip(&ring.generators) {
+        for (slot, (&exponent, &(generator, _))) in monomial
+            .exponents()
+            .iter()
+            .zip(&ring.generators)
+            .enumerate()
+        {
             match exponent {
                 0 => {}
                 1 => factors.push(generator),
-                _ => factors.push(ctx.power(
-                    generator,
-                    ctx.integer(Integer::from_i64(i64::from(exponent)))?,
-                )?),
+                _ => {
+                    let cached = powers
+                        .get_mut(slot)
+                        .and_then(|row| row.get_mut(exponent as usize - 2));
+                    let value = match cached {
+                        Some(&mut Some(value)) => value,
+                        slot => {
+                            let value = ctx.power(
+                                generator,
+                                ctx.integer(Integer::from_i64(i64::from(exponent)))?,
+                            )?;
+                            if let Some(slot) = slot {
+                                *slot = Some(value);
+                            }
+                            value
+                        }
+                    };
+                    factors.push(value);
+                }
             }
         }
         parts.push(product(ctx, &factors)?);
