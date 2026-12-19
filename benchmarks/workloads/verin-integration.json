@@ -417,6 +417,24 @@
     }
    },
    {
+    "id": "verin:integrate:risch-affine-decaying-primitive-rate",
+    "title": "Solve affine equations with a rate that decays at logarithmic infinity",
+    "source": {
+     "kind": "verin",
+     "pointer": "crates/benchmarks/src/programs/integration.rs",
+     "license": "MIT OR Apache-2.0 OR BSD-3-Clause",
+     "redistributable": true
+    },
+    "program": {
+     "language": "rust",
+     "function": "integration::affine_decaying_primitive_rate"
+    },
+    "translation": "Keep affine constraints through a lower primitive level and verify the result by differentiation.",
+    "expected": {
+     "text": "complete, checked derivative"
+    }
+   },
+   {
     "id": "verin:integrate:risch-affine-resonant-exponential",
     "title": "Carry affine constraints through a nested exponential resonance",
     "source": {

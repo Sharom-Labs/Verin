@@ -847,6 +847,11 @@ mode gives another affine RDE in the lower field. At the unique possible
 resonance, divide by the leading homogeneous factor and solve an affine
 primitive equation. Carry its extra integration constant through every
 lower mode and impose the remaining constraints before returning a value.
+If an exact rate tends to zero at primitive infinity, the same family can
+use the descending primitive equations: a numerator degree beyond the
+inhomogeneous bound would force a rational primitive of a nonzero multiple
+of the monomial's derivative in the lower field. Include the possible
+constant mode of the solution before clearing denominators.
 The zero Laurent mode uses the affine rational primitive equations, first
 imposing any normal-pole constraints.
 Over `ℚ(x)`, a simple pole of the RDE

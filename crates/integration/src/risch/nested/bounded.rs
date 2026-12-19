@@ -554,7 +554,7 @@ fn exponential_family(
     let k = &level.qx;
     let (h, hd) = level.parts(rate)?;
     let grows = h.degree_or_zero() > hd.degree_or_zero();
-    if !grows && !level.exp {
+    if !grows && !level.exp && h.degree() == hd.degree() {
         return Ok(None);
     }
     let parts = rhs
@@ -594,6 +594,25 @@ fn exponential_family(
             *r = remainder;
             values.push(y);
         }
+    } else if !level.exp {
+        // Since D(u) vanishes at primitive infinity, its 1/t
+        // coefficient can only be an exact derivative in the lower
+        // field. It cannot cancel a nonzero integer multiple of Dt
+        // in the next equation. The only extra mode in y is constant.
+        let limit = residuals
+            .iter()
+            .filter_map(Polynomial::degree)
+            .max()
+            .map_or(0, |n| (n + 1).saturating_sub(v.degree_or_zero()))
+            .max(d.degree_or_zero());
+        let Some(solved) = primitive_modes(level, &v, &m, residuals, limit)? else {
+            return Ok(None);
+        };
+        match solved {
+            Ok(solution) => (map, values) = solution,
+            Err(degree) => return Ok(Some(Err(degree))),
+        }
+        residuals = vec![];
     } else {
         let n = d.degree_or_zero();
         let h_inf = k.divide(
