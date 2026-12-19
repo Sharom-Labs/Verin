@@ -186,6 +186,9 @@ fn deeper_tower_modes_differentiate_back() {
         "exp(x+log(1+exp(x))/2+1/(1+log(1+exp(x))))",
         "exp(-2*x+log((1+exp(x))*(2+exp(x)))/2+1/(1+log((1+exp(x))*(2+exp(x)))))",
         "exp(x+log((1+exp(x))^2*(2+exp(x)))/2+1/(1+log((1+exp(x))^2*(2+exp(x)))))",
+        "exp(x+log(1+exp(exp(x)))/2+1/(1+log(1+exp(exp(x)))))",
+        "exp(x+log(1+(1+exp(x))*exp(exp(x)))/2+1/(1+log(1+(1+exp(x))*exp(exp(x)))))",
+        "exp(x+log(1+exp(exp(exp(x))))/2+1/(1+log(1+exp(exp(exp(x))))))",
         "exp(x^2+log(1+exp(x))+1/(1+log(1+exp(x))))",
     ] {
         for j in [1, 2] {

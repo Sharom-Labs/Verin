@@ -109,6 +109,46 @@ pub(super) fn in_span(level: &Lower<'_, '_>, k: &K<'_, '_>, h: &F) -> Result<boo
     Ok(coordinates(k, h, rates.into_iter().map(|(h, _)| h))?.is_some())
 }
 
+/// Test whether exact + c Dlog(argument) has a rational homogeneous
+/// solution. The exact part must lie in the available exact rates; test
+/// the rational powers jointly, as their nonintegral orders may cancel.
+pub(super) fn shifted_product(
+    level: &Lower<'_, '_>,
+    k: &K<'_, '_>,
+    exact: &F,
+    log: &shifted::LogRate<'_>,
+) -> Result<Product, Error> {
+    if level.previous.is_none() {
+        let ratio = k.divide(exact, &level.promote(k, &level.h)?)?;
+        if !k.is_constant(&ratio) {
+            return Ok(Product::Irrational);
+        }
+        let Some(power) = k.as_rational(&ratio) else {
+            k.check()?;
+            return Ok(Product::Limit);
+        };
+        return rational_product(
+            k,
+            [log.argument.clone(), k.parameter(level.axis)?],
+            &[log.scale.negate(), power.negate()],
+        );
+    }
+    let prior = rates(level, k)?;
+    let Some(mut powers) = coordinates(k, &k.negate(exact)?, prior.iter().map(|(h, _)| h.clone()))?
+    else {
+        return Ok(Product::Irrational);
+    };
+    powers.push(log.scale.negate());
+    rational_product(
+        k,
+        prior
+            .into_iter()
+            .map(|(_, t)| t)
+            .chain([log.argument.clone()]),
+        &powers,
+    )
+}
+
 pub(super) enum Resonance {
     None,
     Mode { index: usize, homogeneous: F },
@@ -126,15 +166,25 @@ pub(super) fn resonance(
     sign: i64,
     need_solution: bool,
 ) -> Result<Resonance, Error> {
+    resonance_with_factor(lower, a, sign, need_solution, None)
+}
+
+pub(super) fn resonance_with_factor(
+    lower: &Lower<'_, '_>,
+    a: &F,
+    sign: i64,
+    need_solution: bool,
+    factor: Option<&shifted::LogRate<'_>>,
+) -> Result<Resonance, Error> {
     let k = &lower.qx;
-    // A multiple of the new rate cannot involve any earlier rate by
-    // independence. This is also the entire base-field case.
-    if k.is_zero(a) {
+    if factor.is_none() && k.is_zero(a) {
         return Ok(Resonance::Mode {
             index: 0,
             homogeneous: k.one(),
         });
     }
+    // A multiple of the new rate cannot involve any earlier exact rate.
+    // This is also the entire base-field case.
     let candidate = k.divide(a, &lower.h)?;
     if k.is_constant(&candidate) {
         let Some(candidate) = k.as_rational(&candidate) else {
@@ -152,9 +202,18 @@ pub(super) fn resonance(
         let Some(index) = index.numerator().to_i64().filter(|&n| n <= 128) else {
             return Ok(Resonance::Limit);
         };
+        let homogeneous = if let Some(log) = factor.filter(|_| need_solution) {
+            match rational_product(k, [log.argument.clone()], &[log.scale.negate()])? {
+                Product::Value(value) => value,
+                Product::Irrational => return Ok(Resonance::None),
+                Product::Limit => return Ok(Resonance::Limit),
+            }
+        } else {
+            k.one()
+        };
         return Ok(Resonance::Mode {
             index: index as usize,
-            homogeneous: k.one(),
+            homogeneous,
         });
     }
     if lower.previous.is_none() {
@@ -181,7 +240,11 @@ pub(super) fn resonance(
         return Ok(Resonance::Limit);
     };
     let homogeneous = if need_solution {
-        match rational_product(k, prior.into_iter().map(|(_, t)| t), &powers)? {
+        let extra = factor.map(|log| {
+            powers.push(log.scale.negate());
+            log.argument.clone()
+        });
+        match rational_product(k, prior.into_iter().map(|(_, t)| t).chain(extra), &powers)? {
             Product::Value(value) => value,
             Product::Irrational => return Ok(Resonance::None),
             Product::Limit => return Ok(Resonance::Limit),

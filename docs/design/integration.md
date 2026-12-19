@@ -596,12 +596,14 @@ exponentials or logarithm arguments; test fractional powers by exact
 multiplicities. Keep the resonance constant until subsequent equations
 determine it. At primitive infinity, a rational power of the logarithm
 argument can remove a logarithmic-derivative term before descending.
-When that power is not rational and the preceding monomial is exponential
+When that power is not rational and the preceding tower is exponential
 over `ℚ(x)`, retain the shifted logarithmic derivative. A normal pole
 can permit an extra denominator power only if its scaled multiplicity is
 a positive integer. At an exponential special prime or infinity, account
-for the logarithmic derivative of the leading coefficient separately from
-the exact derivative before testing the resonant mode.
+for the logarithmic derivative of the corresponding coefficient separately
+from the exact derivative. Descend with this updated argument and test all
+candidate powers jointly for a rational homogeneous mode; fractional
+multiplicities can cancel in the product.
 With a vanishing leading coefficient, intersect the affine space of
 integration constants with the exact normal-residue equations of each
 mode before descending further. Over `ℚ(x)`, a simple pole of the RDE

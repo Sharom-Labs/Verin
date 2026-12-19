@@ -1,9 +1,9 @@
 //! An exact derivative may specialize to a derivative plus c*Dlog(a)
-//! at primitive infinity. Over an exponential monomial over Q(x), track
-//! that logarithmic term without adjoining a fractional power of a.
+//! at primitive infinity. Track that logarithmic term through exponential
+//! levels without adjoining a fractional power of its argument.
 use super::*;
 use crate::field::RationalField;
-use log_derivative::{Product, Resonance};
+use log_derivative::Resonance;
 use verin_kernel::Rational;
 
 pub(super) struct LogRate<'a> {
@@ -42,6 +42,29 @@ pub(super) fn normal_bound(
     Ok(Some(bound))
 }
 
+/// Leading coefficient of the logarithmic argument. Its pure monomial
+/// factor contributes only a multiple of the current exact rate.
+pub(super) fn coefficient(
+    level: &Lower<'_, '_>,
+    log: &LogRate<'_>,
+    at_infinity: bool,
+) -> Result<F, Error> {
+    let k = &level.qx;
+    let (a, d) = level.parts(log.argument)?;
+    let at = |poly: &P| {
+        if at_infinity {
+            poly.leading_coefficient(k)
+        } else {
+            poly.coefficients()
+                .iter()
+                .find(|c| !k.is_zero(c))
+                .expect("nonzero logarithm argument polynomial")
+                .clone()
+        }
+    };
+    k.divide(&at(&a), &at(&d))
+}
+
 pub(super) fn resonance(
     level: &Lower<'_, '_>,
     rate: &F,
@@ -52,48 +75,24 @@ pub(super) fn resonance(
         return log_derivative::resonance(level, rate, sign, sign > 0);
     };
     let k = &level.qx;
-    let (a, d) = level.parts(log.argument)?;
-    let at = |poly: &P| {
-        if sign > 0 {
-            poly.leading_coefficient(k)
-        } else {
-            poly.coefficients()
-                .iter()
-                .find(|c| !k.is_zero(c))
-                .expect("nonzero logarithm argument polynomial")
-                .clone()
-        }
+    let coefficient = coefficient(level, log, sign > 0)?;
+    let derivative = match &level.previous {
+        Some(lower) => lower.derive(k, &coefficient)?,
+        None => base::derive(k, &coefficient)?,
     };
-    let coefficient = k.divide(&at(&a), &at(&d))?;
-    let log_part = k.divide(&base::derive(k, &coefficient)?, &coefficient)?;
-    let log_part = k.multiply(&k.rational(&log.scale), &log_part)?;
-    // The discarded t^m of a contributes c*m*eta, itself an exact
-    // derivative over Q(x). The remaining exact derivative must cancel
-    // j*eta since no nonzero rational derivative is a Dlog over Q(x).
+    let log_part = k.multiply(
+        &k.rational(&log.scale),
+        &k.divide(&derivative, &coefficient)?,
+    )?;
     let exact = k.subtract(rate, &log_part)?;
-    let ratio = k.divide(&exact, &level.h)?;
-    if !k.is_constant(&ratio) {
-        return Ok(Resonance::None);
-    }
-    let Some(ratio) = k.as_rational(&ratio) else {
-        k.check()?;
-        return Ok(Resonance::Limit);
-    };
-    let index = if sign > 0 { ratio.negate() } else { ratio };
-    if !index.is_integer() || index.signum() < 0 {
-        return Ok(Resonance::None);
-    }
-    let Some(index) = index.numerator().to_i64().filter(|&n| n <= 128) else {
-        return Ok(Resonance::Limit);
-    };
-    Ok(
-        match log_derivative::rational_product(k, [coefficient], &[log.scale.negate()])? {
-            Product::Value(homogeneous) => Resonance::Mode {
-                index: index as usize,
-                homogeneous,
-            },
-            Product::Irrational => Resonance::None,
-            Product::Limit => Resonance::Limit,
-        },
+    log_derivative::resonance_with_factor(
+        level,
+        &exact,
+        sign,
+        true,
+        Some(&LogRate {
+            argument: &coefficient,
+            scale: log.scale.clone(),
+        }),
     )
 }

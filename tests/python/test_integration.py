@@ -127,9 +127,23 @@ def test_risch_pairs_algebraic_residues_with_variable_coefficients():
     assert Expression.parse("2/3").element_of(result).always()
 
 
+def test_risch_descends_a_fractional_logarithmic_rate_through_exponentials():
+    from verin import exact
+
+    t = "exp(exp(r))"
+    ell = f"log(1+{t})"
+    wave = f"exp(r+{ell}/2+1/(1+{ell}))"
+    source = Expression.parse(f"(1+r*(1+(1/2-1/(1+{ell})^2)*exp(r)*{t}/(1+{t})))*{wave}")
+    answer = source.integrate(r, method="risch")
+    assert answer.is_complete()
+    enclosure = answer.derivative(r).substitute({r: 0}).numeric(bits=28).enclosure
+    assert exact("2.971066232390092").element_of(enclosure).always()
+
+
 @pytest.mark.parametrize(("source", "reason"), [
     ("log(x)**2/(x+1)", "simple-pole"),
     ("x*exp(exp(x))", "Risch differential equation"),
+    ("exp(x+log(1+exp(exp(x)))/2+1/(1+log(1+exp(exp(x)))))/(1+log(1+exp(exp(x))))", "Risch differential equation"),
     ("log(1+exp(x))**2/(2+exp(x))", "limited logarithmic equation"),
 ])
 def test_risch_obstruction_is_reachable_from_the_incomplete_part(source, reason):

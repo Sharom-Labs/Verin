@@ -111,6 +111,24 @@
     }
    },
    {
+    "id": "verin:integrate:fractional-rate-over-exponential-tower",
+    "title": "Fractional logarithmic rate over an exponential tower",
+    "source": {
+     "kind": "verin",
+     "pointer": "crates/benchmarks/src/programs/integration.rs",
+     "license": "MIT OR Apache-2.0 OR BSD-3-Clause",
+     "redistributable": true
+    },
+    "program": {
+     "language": "rust",
+     "function": "integration::nested_tower::<13>"
+    },
+    "translation": "Check the derivative after descending the shifted logarithmic rate over two exponential generators.",
+    "expected": {
+     "text": "complete, checked derivative"
+    }
+   },
+   {
     "id": "verin:integrate:joint-limited-logarithmic-rates",
     "title": "Joint limited integration of logarithmic rates",
     "source": {

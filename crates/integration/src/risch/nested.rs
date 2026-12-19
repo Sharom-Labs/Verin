@@ -142,6 +142,10 @@ impl Lower<'_, '_> {
     /// monomial, the cleared RDE has an image whose degree strictly
     /// increases. The only extra denominator bound needed is at the
     /// lower exponential's special prime t=0 (a possible homogeneous mode).
+    fn exponential_chain(&self) -> bool {
+        self.exp && self.previous.as_deref().is_none_or(Self::exponential_chain)
+    }
+
     pub(super) fn exponential(
         &self,
         upper: &K<'_, '_>,
@@ -158,7 +162,7 @@ impl Lower<'_, '_> {
         f: &F,
         log: Option<&shifted::LogRate<'_>>,
     ) -> Result<Option<Result<F, usize>>, Error> {
-        debug_assert!(log.is_none() || self.exp && self.previous.is_none());
+        debug_assert!(log.is_none() || self.exponential_chain());
         if self.previous.is_some()
             && let Some(solution) = independent::exponential(self, upper, h, f)?
         {
@@ -206,34 +210,23 @@ impl Lower<'_, '_> {
                             other => Ok(other),
                         };
                     }
-                    log_derivative::Product::Irrational
-                        if previous.exp && previous.previous.is_none() =>
-                    {
+                    log_derivative::Product::Irrational if previous.exponential_chain() => {
                         let rate = k.multiply(&k.rational(&c), &self.h)?;
                         let exact = k.subtract(&infinity, &rate)?;
-                        let eta = previous.promote(k, &previous.h)?;
-                        let ratio = k.divide(&exact, &eta)?;
-                        if k.is_constant(&ratio) {
-                            let Some(power) = k.as_rational(&ratio) else {
-                                k.check()?;
-                                return Ok(None);
-                            };
-                            let t = k.parameter(previous.axis)?;
-                            match log_derivative::rational_product(
-                                k,
-                                [self.argument.clone(), t],
-                                &[c.clone(), power],
-                            )? {
-                                log_derivative::Product::Irrational => {}
-                                // A homogeneous mode at primitive infinity
-                                // would need a different degree bound.
-                                _ => return Ok(None),
-                            }
-                        }
-                        lower_log = Some(shifted::LogRate {
+                        let log = shifted::LogRate {
                             argument: &self.argument,
                             scale: c,
-                        });
+                        };
+                        // With a homogeneous mode at primitive infinity the
+                        // degree bound differs. Only proceed once it has
+                        // been excluded, including cancellation of powers.
+                        if !matches!(
+                            log_derivative::shifted_product(previous, k, &exact, &log)?,
+                            log_derivative::Product::Irrational
+                        ) {
+                            return Ok(None);
+                        }
+                        lower_log = Some(log);
                     }
                     _ => return Ok(None),
                 }
@@ -283,6 +276,18 @@ impl Lower<'_, '_> {
         let derivative_multiplier = p::multiply(k, &hd, &d)?;
         let target = p::multiply(k, &target, &hd)?;
         if !grows {
+            let inherited = log
+                .filter(|_| self.previous.is_some())
+                .map(|log| {
+                    Ok::<_, Error>((shifted::coefficient(self, log, true)?, log.scale.clone()))
+                })
+                .transpose()?;
+            let from_above = inherited
+                .as_ref()
+                .map(|(argument, scale)| shifted::LogRate {
+                    argument,
+                    scale: scale.clone(),
+                });
             let Some(solution) = bounded::solve(
                 self,
                 &derivative_multiplier,
@@ -291,7 +296,7 @@ impl Lower<'_, '_> {
                 bounded::Bounds {
                     denominator_degree: d.degree_or_zero(),
                     log,
-                    lower_log: lower_log.as_ref(),
+                    lower_log: lower_log.as_ref().or(from_above.as_ref()),
                 },
             )?
             else {
