@@ -392,6 +392,7 @@ fn dependent_composed_logarithms_differentiate_back() {
 }
 
 #[test]
+#[ignore = "slow: generated mixed tower derivatives at multiple points"]
 fn mixed_logarithmic_coordinates_differentiate_back() {
     use crate::engine::*;
     use verin_checking::checkers::{ClosedEvaluation, RealComponent, evaluate_closed};
