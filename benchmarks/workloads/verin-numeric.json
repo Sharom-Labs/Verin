@@ -1,6 +1,6 @@
 {
   "format": 1,
-  "description": "High-precision numerical evaluation from the Numbers design. Decimal previews checked independently against mpmath 1.3.0. Formatting and input parsing are not measured.",
+  "description": "Moderate- and high-precision numerical evaluation from the Numbers design and representative composed expressions. Decimal previews checked independently against mpmath 1.3.0. Formatting and input parsing are not measured.",
   "workloads": [
     {
       "id": "verin:numeric:atan_real_1000",
@@ -153,6 +153,737 @@
       },
       "expected": {
         "text": "(0.8861955366529789… + 0.2507006066382173…·ⅈ)"
+      }
+    },
+    {
+      "id": "verin:numeric:neighbor_exp_real_50",
+      "title": "exp(5/4) to 50 decimal digits",
+      "source": {
+        "kind": "verin",
+        "pointer": "docs/design/numbers.md",
+        "license": "MIT OR Apache-2.0 OR BSD-3-Clause",
+        "redistributable": true
+      },
+      "program": {
+        "language": "rust",
+        "function": "numeric::neighbor_exp_real_50"
+      },
+      "expected": {
+        "text": "3.4903429574618414…"
+      }
+    },
+    {
+      "id": "verin:numeric:neighbor_exp_real_250",
+      "title": "exp(5/4) to 250 decimal digits",
+      "source": {
+        "kind": "verin",
+        "pointer": "docs/design/numbers.md",
+        "license": "MIT OR Apache-2.0 OR BSD-3-Clause",
+        "redistributable": true
+      },
+      "program": {
+        "language": "rust",
+        "function": "numeric::neighbor_exp_real_250"
+      },
+      "expected": {
+        "text": "3.4903429574618414…"
+      }
+    },
+    {
+      "id": "verin:numeric:neighbor_exp_real_1000",
+      "title": "exp(5/4) to 1,000 decimal digits",
+      "source": {
+        "kind": "verin",
+        "pointer": "docs/design/numbers.md",
+        "license": "MIT OR Apache-2.0 OR BSD-3-Clause",
+        "redistributable": true
+      },
+      "program": {
+        "language": "rust",
+        "function": "numeric::neighbor_exp_real_1000"
+      },
+      "expected": {
+        "text": "3.4903429574618414…"
+      }
+    },
+    {
+      "id": "verin:numeric:neighbor_exp_real_30000",
+      "title": "exp(5/4) to 30,000 decimal digits",
+      "source": {
+        "kind": "verin",
+        "pointer": "docs/design/numbers.md",
+        "license": "MIT OR Apache-2.0 OR BSD-3-Clause",
+        "redistributable": true
+      },
+      "program": {
+        "language": "rust",
+        "function": "numeric::neighbor_exp_real_30000"
+      },
+      "expected": {
+        "text": "3.4903429574618414…"
+      }
+    },
+    {
+      "id": "verin:numeric:neighbor_exp_complex_50",
+      "title": "exp(5/4+3/8*I) to 50 decimal digits",
+      "source": {
+        "kind": "verin",
+        "pointer": "docs/design/numbers.md",
+        "license": "MIT OR Apache-2.0 OR BSD-3-Clause",
+        "redistributable": true
+      },
+      "program": {
+        "language": "rust",
+        "function": "numeric::neighbor_exp_complex_50"
+      },
+      "expected": {
+        "text": "(3.247790725006212… + 1.2784167424072235…·ⅈ)"
+      }
+    },
+    {
+      "id": "verin:numeric:neighbor_exp_complex_250",
+      "title": "exp(5/4+3/8*I) to 250 decimal digits",
+      "source": {
+        "kind": "verin",
+        "pointer": "docs/design/numbers.md",
+        "license": "MIT OR Apache-2.0 OR BSD-3-Clause",
+        "redistributable": true
+      },
+      "program": {
+        "language": "rust",
+        "function": "numeric::neighbor_exp_complex_250"
+      },
+      "expected": {
+        "text": "(3.247790725006212… + 1.2784167424072235…·ⅈ)"
+      }
+    },
+    {
+      "id": "verin:numeric:neighbor_exp_complex_1000",
+      "title": "exp(5/4+3/8*I) to 1,000 decimal digits",
+      "source": {
+        "kind": "verin",
+        "pointer": "docs/design/numbers.md",
+        "license": "MIT OR Apache-2.0 OR BSD-3-Clause",
+        "redistributable": true
+      },
+      "program": {
+        "language": "rust",
+        "function": "numeric::neighbor_exp_complex_1000"
+      },
+      "expected": {
+        "text": "(3.247790725006212… + 1.2784167424072235…·ⅈ)"
+      }
+    },
+    {
+      "id": "verin:numeric:neighbor_exp_complex_30000",
+      "title": "exp(5/4+3/8*I) to 30,000 decimal digits",
+      "source": {
+        "kind": "verin",
+        "pointer": "docs/design/numbers.md",
+        "license": "MIT OR Apache-2.0 OR BSD-3-Clause",
+        "redistributable": true
+      },
+      "program": {
+        "language": "rust",
+        "function": "numeric::neighbor_exp_complex_30000"
+      },
+      "expected": {
+        "text": "(3.247790725006212… + 1.2784167424072235…·ⅈ)"
+      }
+    },
+    {
+      "id": "verin:numeric:neighbor_exp_algebraic_50",
+      "title": "exp(sqrt(2)) to 50 decimal digits",
+      "source": {
+        "kind": "verin",
+        "pointer": "docs/design/numbers.md",
+        "license": "MIT OR Apache-2.0 OR BSD-3-Clause",
+        "redistributable": true
+      },
+      "program": {
+        "language": "rust",
+        "function": "numeric::neighbor_exp_algebraic_50"
+      },
+      "expected": {
+        "text": "4.1132503787829275…"
+      }
+    },
+    {
+      "id": "verin:numeric:neighbor_exp_algebraic_250",
+      "title": "exp(sqrt(2)) to 250 decimal digits",
+      "source": {
+        "kind": "verin",
+        "pointer": "docs/design/numbers.md",
+        "license": "MIT OR Apache-2.0 OR BSD-3-Clause",
+        "redistributable": true
+      },
+      "program": {
+        "language": "rust",
+        "function": "numeric::neighbor_exp_algebraic_250"
+      },
+      "expected": {
+        "text": "4.1132503787829275…"
+      }
+    },
+    {
+      "id": "verin:numeric:neighbor_exp_algebraic_1000",
+      "title": "exp(sqrt(2)) to 1,000 decimal digits",
+      "source": {
+        "kind": "verin",
+        "pointer": "docs/design/numbers.md",
+        "license": "MIT OR Apache-2.0 OR BSD-3-Clause",
+        "redistributable": true
+      },
+      "program": {
+        "language": "rust",
+        "function": "numeric::neighbor_exp_algebraic_1000"
+      },
+      "expected": {
+        "text": "4.1132503787829275…"
+      }
+    },
+    {
+      "id": "verin:numeric:neighbor_exp_algebraic_30000",
+      "title": "exp(sqrt(2)) to 30,000 decimal digits",
+      "source": {
+        "kind": "verin",
+        "pointer": "docs/design/numbers.md",
+        "license": "MIT OR Apache-2.0 OR BSD-3-Clause",
+        "redistributable": true
+      },
+      "program": {
+        "language": "rust",
+        "function": "numeric::neighbor_exp_algebraic_30000"
+      },
+      "expected": {
+        "text": "4.1132503787829275…"
+      }
+    },
+    {
+      "id": "verin:numeric:neighbor_sin_real_50",
+      "title": "sin(5/4) to 50 decimal digits",
+      "source": {
+        "kind": "verin",
+        "pointer": "docs/design/numbers.md",
+        "license": "MIT OR Apache-2.0 OR BSD-3-Clause",
+        "redistributable": true
+      },
+      "program": {
+        "language": "rust",
+        "function": "numeric::neighbor_sin_real_50"
+      },
+      "expected": {
+        "text": "0.9489846193555862…"
+      }
+    },
+    {
+      "id": "verin:numeric:neighbor_sin_real_250",
+      "title": "sin(5/4) to 250 decimal digits",
+      "source": {
+        "kind": "verin",
+        "pointer": "docs/design/numbers.md",
+        "license": "MIT OR Apache-2.0 OR BSD-3-Clause",
+        "redistributable": true
+      },
+      "program": {
+        "language": "rust",
+        "function": "numeric::neighbor_sin_real_250"
+      },
+      "expected": {
+        "text": "0.9489846193555862…"
+      }
+    },
+    {
+      "id": "verin:numeric:neighbor_sin_real_1000",
+      "title": "sin(5/4) to 1,000 decimal digits",
+      "source": {
+        "kind": "verin",
+        "pointer": "docs/design/numbers.md",
+        "license": "MIT OR Apache-2.0 OR BSD-3-Clause",
+        "redistributable": true
+      },
+      "program": {
+        "language": "rust",
+        "function": "numeric::neighbor_sin_real_1000"
+      },
+      "expected": {
+        "text": "0.9489846193555862…"
+      }
+    },
+    {
+      "id": "verin:numeric:neighbor_sin_real_30000",
+      "title": "sin(5/4) to 30,000 decimal digits",
+      "source": {
+        "kind": "verin",
+        "pointer": "docs/design/numbers.md",
+        "license": "MIT OR Apache-2.0 OR BSD-3-Clause",
+        "redistributable": true
+      },
+      "program": {
+        "language": "rust",
+        "function": "numeric::neighbor_sin_real_30000"
+      },
+      "expected": {
+        "text": "0.9489846193555862…"
+      }
+    },
+    {
+      "id": "verin:numeric:neighbor_cos_complex_50",
+      "title": "cos(5/4+3/8*I) to 50 decimal digits",
+      "source": {
+        "kind": "verin",
+        "pointer": "docs/design/numbers.md",
+        "license": "MIT OR Apache-2.0 OR BSD-3-Clause",
+        "redistributable": true
+      },
+      "program": {
+        "language": "rust",
+        "function": "numeric::neighbor_cos_complex_50"
+      },
+      "expected": {
+        "text": "(0.3377545045797774… - 0.3642687595732368…·ⅈ)"
+      }
+    },
+    {
+      "id": "verin:numeric:neighbor_cos_complex_250",
+      "title": "cos(5/4+3/8*I) to 250 decimal digits",
+      "source": {
+        "kind": "verin",
+        "pointer": "docs/design/numbers.md",
+        "license": "MIT OR Apache-2.0 OR BSD-3-Clause",
+        "redistributable": true
+      },
+      "program": {
+        "language": "rust",
+        "function": "numeric::neighbor_cos_complex_250"
+      },
+      "expected": {
+        "text": "(0.3377545045797774… - 0.3642687595732368…·ⅈ)"
+      }
+    },
+    {
+      "id": "verin:numeric:neighbor_cos_complex_1000",
+      "title": "cos(5/4+3/8*I) to 1,000 decimal digits",
+      "source": {
+        "kind": "verin",
+        "pointer": "docs/design/numbers.md",
+        "license": "MIT OR Apache-2.0 OR BSD-3-Clause",
+        "redistributable": true
+      },
+      "program": {
+        "language": "rust",
+        "function": "numeric::neighbor_cos_complex_1000"
+      },
+      "expected": {
+        "text": "(0.3377545045797774… - 0.3642687595732368…·ⅈ)"
+      }
+    },
+    {
+      "id": "verin:numeric:neighbor_cos_complex_30000",
+      "title": "cos(5/4+3/8*I) to 30,000 decimal digits",
+      "source": {
+        "kind": "verin",
+        "pointer": "docs/design/numbers.md",
+        "license": "MIT OR Apache-2.0 OR BSD-3-Clause",
+        "redistributable": true
+      },
+      "program": {
+        "language": "rust",
+        "function": "numeric::neighbor_cos_complex_30000"
+      },
+      "expected": {
+        "text": "(0.3377545045797774… - 0.3642687595732368…·ⅈ)"
+      }
+    },
+    {
+      "id": "verin:numeric:neighbor_sin_algebraic_50",
+      "title": "sin(sqrt(2)) to 50 decimal digits",
+      "source": {
+        "kind": "verin",
+        "pointer": "docs/design/numbers.md",
+        "license": "MIT OR Apache-2.0 OR BSD-3-Clause",
+        "redistributable": true
+      },
+      "program": {
+        "language": "rust",
+        "function": "numeric::neighbor_sin_algebraic_50"
+      },
+      "expected": {
+        "text": "0.9877659459927355…"
+      }
+    },
+    {
+      "id": "verin:numeric:neighbor_sin_algebraic_250",
+      "title": "sin(sqrt(2)) to 250 decimal digits",
+      "source": {
+        "kind": "verin",
+        "pointer": "docs/design/numbers.md",
+        "license": "MIT OR Apache-2.0 OR BSD-3-Clause",
+        "redistributable": true
+      },
+      "program": {
+        "language": "rust",
+        "function": "numeric::neighbor_sin_algebraic_250"
+      },
+      "expected": {
+        "text": "0.9877659459927355…"
+      }
+    },
+    {
+      "id": "verin:numeric:neighbor_sin_algebraic_1000",
+      "title": "sin(sqrt(2)) to 1,000 decimal digits",
+      "source": {
+        "kind": "verin",
+        "pointer": "docs/design/numbers.md",
+        "license": "MIT OR Apache-2.0 OR BSD-3-Clause",
+        "redistributable": true
+      },
+      "program": {
+        "language": "rust",
+        "function": "numeric::neighbor_sin_algebraic_1000"
+      },
+      "expected": {
+        "text": "0.9877659459927355…"
+      }
+    },
+    {
+      "id": "verin:numeric:neighbor_sin_algebraic_30000",
+      "title": "sin(sqrt(2)) to 30,000 decimal digits",
+      "source": {
+        "kind": "verin",
+        "pointer": "docs/design/numbers.md",
+        "license": "MIT OR Apache-2.0 OR BSD-3-Clause",
+        "redistributable": true
+      },
+      "program": {
+        "language": "rust",
+        "function": "numeric::neighbor_sin_algebraic_30000"
+      },
+      "expected": {
+        "text": "0.9877659459927355…"
+      }
+    },
+    {
+      "id": "verin:numeric:neighbor_sqrt_real_50",
+      "title": "sqrt(5/4) to 50 decimal digits",
+      "source": {
+        "kind": "verin",
+        "pointer": "docs/design/numbers.md",
+        "license": "MIT OR Apache-2.0 OR BSD-3-Clause",
+        "redistributable": true
+      },
+      "program": {
+        "language": "rust",
+        "function": "numeric::neighbor_sqrt_real_50"
+      },
+      "expected": {
+        "text": "1.118033988749895…"
+      }
+    },
+    {
+      "id": "verin:numeric:neighbor_sqrt_real_250",
+      "title": "sqrt(5/4) to 250 decimal digits",
+      "source": {
+        "kind": "verin",
+        "pointer": "docs/design/numbers.md",
+        "license": "MIT OR Apache-2.0 OR BSD-3-Clause",
+        "redistributable": true
+      },
+      "program": {
+        "language": "rust",
+        "function": "numeric::neighbor_sqrt_real_250"
+      },
+      "expected": {
+        "text": "1.118033988749895…"
+      }
+    },
+    {
+      "id": "verin:numeric:neighbor_sqrt_real_1000",
+      "title": "sqrt(5/4) to 1,000 decimal digits",
+      "source": {
+        "kind": "verin",
+        "pointer": "docs/design/numbers.md",
+        "license": "MIT OR Apache-2.0 OR BSD-3-Clause",
+        "redistributable": true
+      },
+      "program": {
+        "language": "rust",
+        "function": "numeric::neighbor_sqrt_real_1000"
+      },
+      "expected": {
+        "text": "1.118033988749895…"
+      }
+    },
+    {
+      "id": "verin:numeric:neighbor_sqrt_real_30000",
+      "title": "sqrt(5/4) to 30,000 decimal digits",
+      "source": {
+        "kind": "verin",
+        "pointer": "docs/design/numbers.md",
+        "license": "MIT OR Apache-2.0 OR BSD-3-Clause",
+        "redistributable": true
+      },
+      "program": {
+        "language": "rust",
+        "function": "numeric::neighbor_sqrt_real_30000"
+      },
+      "expected": {
+        "text": "1.118033988749895…"
+      }
+    },
+    {
+      "id": "verin:numeric:neighbor_sqrt_complex_50",
+      "title": "sqrt(5/4+3/8*I) to 50 decimal digits",
+      "source": {
+        "kind": "verin",
+        "pointer": "docs/design/numbers.md",
+        "license": "MIT OR Apache-2.0 OR BSD-3-Clause",
+        "redistributable": true
+      },
+      "program": {
+        "language": "rust",
+        "function": "numeric::neighbor_sqrt_complex_50"
+      },
+      "expected": {
+        "text": "(1.1302739299864035… + 0.16588898940830699…·ⅈ)"
+      }
+    },
+    {
+      "id": "verin:numeric:neighbor_sqrt_complex_250",
+      "title": "sqrt(5/4+3/8*I) to 250 decimal digits",
+      "source": {
+        "kind": "verin",
+        "pointer": "docs/design/numbers.md",
+        "license": "MIT OR Apache-2.0 OR BSD-3-Clause",
+        "redistributable": true
+      },
+      "program": {
+        "language": "rust",
+        "function": "numeric::neighbor_sqrt_complex_250"
+      },
+      "expected": {
+        "text": "(1.1302739299864035… + 0.16588898940830699…·ⅈ)"
+      }
+    },
+    {
+      "id": "verin:numeric:neighbor_sqrt_complex_1000",
+      "title": "sqrt(5/4+3/8*I) to 1,000 decimal digits",
+      "source": {
+        "kind": "verin",
+        "pointer": "docs/design/numbers.md",
+        "license": "MIT OR Apache-2.0 OR BSD-3-Clause",
+        "redistributable": true
+      },
+      "program": {
+        "language": "rust",
+        "function": "numeric::neighbor_sqrt_complex_1000"
+      },
+      "expected": {
+        "text": "(1.1302739299864035… + 0.16588898940830699…·ⅈ)"
+      }
+    },
+    {
+      "id": "verin:numeric:neighbor_sqrt_complex_30000",
+      "title": "sqrt(5/4+3/8*I) to 30,000 decimal digits",
+      "source": {
+        "kind": "verin",
+        "pointer": "docs/design/numbers.md",
+        "license": "MIT OR Apache-2.0 OR BSD-3-Clause",
+        "redistributable": true
+      },
+      "program": {
+        "language": "rust",
+        "function": "numeric::neighbor_sqrt_complex_30000"
+      },
+      "expected": {
+        "text": "(1.1302739299864035… + 0.16588898940830699…·ⅈ)"
+      }
+    },
+    {
+      "id": "verin:numeric:neighbor_cube_root_50",
+      "title": "(5/4)^(1/3) to 50 decimal digits",
+      "source": {
+        "kind": "verin",
+        "pointer": "docs/design/numbers.md",
+        "license": "MIT OR Apache-2.0 OR BSD-3-Clause",
+        "redistributable": true
+      },
+      "program": {
+        "language": "rust",
+        "function": "numeric::neighbor_cube_root_50"
+      },
+      "expected": {
+        "text": "1.077217345015942…"
+      }
+    },
+    {
+      "id": "verin:numeric:neighbor_cube_root_250",
+      "title": "(5/4)^(1/3) to 250 decimal digits",
+      "source": {
+        "kind": "verin",
+        "pointer": "docs/design/numbers.md",
+        "license": "MIT OR Apache-2.0 OR BSD-3-Clause",
+        "redistributable": true
+      },
+      "program": {
+        "language": "rust",
+        "function": "numeric::neighbor_cube_root_250"
+      },
+      "expected": {
+        "text": "1.077217345015942…"
+      }
+    },
+    {
+      "id": "verin:numeric:neighbor_cube_root_1000",
+      "title": "(5/4)^(1/3) to 1,000 decimal digits",
+      "source": {
+        "kind": "verin",
+        "pointer": "docs/design/numbers.md",
+        "license": "MIT OR Apache-2.0 OR BSD-3-Clause",
+        "redistributable": true
+      },
+      "program": {
+        "language": "rust",
+        "function": "numeric::neighbor_cube_root_1000"
+      },
+      "expected": {
+        "text": "1.077217345015942…"
+      }
+    },
+    {
+      "id": "verin:numeric:neighbor_cube_root_30000",
+      "title": "(5/4)^(1/3) to 30,000 decimal digits",
+      "source": {
+        "kind": "verin",
+        "pointer": "docs/design/numbers.md",
+        "license": "MIT OR Apache-2.0 OR BSD-3-Clause",
+        "redistributable": true
+      },
+      "program": {
+        "language": "rust",
+        "function": "numeric::neighbor_cube_root_30000"
+      },
+      "expected": {
+        "text": "1.077217345015942…"
+      }
+    },
+    {
+      "id": "verin:numeric:neighbor_gamma_half_50",
+      "title": "gamma(3/2) to 50 decimal digits",
+      "source": {
+        "kind": "verin",
+        "pointer": "docs/design/numbers.md",
+        "license": "MIT OR Apache-2.0 OR BSD-3-Clause",
+        "redistributable": true
+      },
+      "program": {
+        "language": "rust",
+        "function": "numeric::neighbor_gamma_half_50"
+      },
+      "expected": {
+        "text": "0.886226925452758…"
+      }
+    },
+    {
+      "id": "verin:numeric:neighbor_gamma_half_250",
+      "title": "gamma(3/2) to 250 decimal digits",
+      "source": {
+        "kind": "verin",
+        "pointer": "docs/design/numbers.md",
+        "license": "MIT OR Apache-2.0 OR BSD-3-Clause",
+        "redistributable": true
+      },
+      "program": {
+        "language": "rust",
+        "function": "numeric::neighbor_gamma_half_250"
+      },
+      "expected": {
+        "text": "0.886226925452758…"
+      }
+    },
+    {
+      "id": "verin:numeric:neighbor_gamma_half_1000",
+      "title": "gamma(3/2) to 1,000 decimal digits",
+      "source": {
+        "kind": "verin",
+        "pointer": "docs/design/numbers.md",
+        "license": "MIT OR Apache-2.0 OR BSD-3-Clause",
+        "redistributable": true
+      },
+      "program": {
+        "language": "rust",
+        "function": "numeric::neighbor_gamma_half_1000"
+      },
+      "expected": {
+        "text": "0.886226925452758…"
+      }
+    },
+    {
+      "id": "verin:numeric:neighbor_gamma_half_30000",
+      "title": "gamma(3/2) to 30,000 decimal digits",
+      "source": {
+        "kind": "verin",
+        "pointer": "docs/design/numbers.md",
+        "license": "MIT OR Apache-2.0 OR BSD-3-Clause",
+        "redistributable": true
+      },
+      "program": {
+        "language": "rust",
+        "function": "numeric::neighbor_gamma_half_30000"
+      },
+      "expected": {
+        "text": "0.886226925452758…"
+      }
+    },
+    {
+      "id": "verin:numeric:neighbor_power_real_50",
+      "title": "(5/4)^(3/8) to 50 decimal digits",
+      "source": {
+        "kind": "verin",
+        "pointer": "docs/design/numbers.md",
+        "license": "MIT OR Apache-2.0 OR BSD-3-Clause",
+        "redistributable": true
+      },
+      "program": {
+        "language": "rust",
+        "function": "numeric::neighbor_power_real_50"
+      },
+      "expected": {
+        "text": "1.087279638020491…"
+      }
+    },
+    {
+      "id": "verin:numeric:neighbor_power_real_250",
+      "title": "(5/4)^(3/8) to 250 decimal digits",
+      "source": {
+        "kind": "verin",
+        "pointer": "docs/design/numbers.md",
+        "license": "MIT OR Apache-2.0 OR BSD-3-Clause",
+        "redistributable": true
+      },
+      "program": {
+        "language": "rust",
+        "function": "numeric::neighbor_power_real_250"
+      },
+      "expected": {
+        "text": "1.087279638020491…"
+      }
+    },
+    {
+      "id": "verin:numeric:neighbor_power_real_1000",
+      "title": "(5/4)^(3/8) to 1,000 decimal digits",
+      "source": {
+        "kind": "verin",
+        "pointer": "docs/design/numbers.md",
+        "license": "MIT OR Apache-2.0 OR BSD-3-Clause",
+        "redistributable": true
+      },
+      "program": {
+        "language": "rust",
+        "function": "numeric::neighbor_power_real_1000"
+      },
+      "expected": {
+        "text": "1.087279638020491…"
       }
     }
   ]
