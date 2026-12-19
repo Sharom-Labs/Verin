@@ -398,30 +398,21 @@ impl ShortProduct {
     ) -> Result<Vec<Residues>, Error> {
         let n = self.n;
         let mut result = Vec::with_capacity(n * n);
+        let mut supports: Vec<Vec<(usize, u64)>> = (0..n).map(|_| Vec::new()).collect();
         for (row, left) in left.chunks_exact(n).enumerate() {
             run.check()?;
+            for (terms, support) in left.iter().zip(&mut supports) {
+                Keys::compact_support(terms, support);
+            }
             for (column, right) in self.right.chunks_exact(n).enumerate() {
-                for (left, right) in left.iter().zip(right) {
-                    for &(shift, re, im) in right {
-                        if im == 0 {
-                            Self::shifted_product::<true>(
-                                &mut self.sums,
-                                &mut self.touched,
-                                left,
-                                shift,
-                                re,
-                                im,
-                            );
-                        } else {
-                            Self::shifted_product::<false>(
-                                &mut self.sums,
-                                &mut self.touched,
-                                left,
-                                shift,
-                                re,
-                                im,
-                            );
+                for ((left, right), support) in left.iter().zip(right).zip(&supports) {
+                    if support.is_empty() {
+                        Self::accumulate::<true>(&mut self.sums, &mut self.touched, left, right);
+                    } else {
+                        for &(shift, _, _) in right {
+                            self.touched.insert_shifted(support, shift);
                         }
+                        Self::accumulate::<false>(&mut self.sums, &mut self.touched, left, right);
                     }
                 }
                 if row == column {
@@ -447,7 +438,22 @@ impl ShortProduct {
         Ok(result)
     }
 
-    fn shifted_product<const REAL: bool>(
+    fn accumulate<const TRACK_KEYS: bool>(
+        sums: &mut [[i64; 2]],
+        touched: &mut Keys,
+        left: &[(u64, u64, u64)],
+        right: &[(usize, i64, i64)],
+    ) {
+        for &(shift, re, im) in right {
+            if im == 0 {
+                Self::shifted_product::<true, TRACK_KEYS>(sums, touched, left, shift, re, im);
+            } else {
+                Self::shifted_product::<false, TRACK_KEYS>(sums, touched, left, shift, re, im);
+            }
+        }
+    }
+
+    fn shifted_product<const REAL: bool, const TRACK_KEYS: bool>(
         sums: &mut [[i64; 2]],
         touched: &mut Keys,
         left: &[(u64, u64, u64)],
@@ -458,7 +464,9 @@ impl ShortProduct {
         for &(key, a, b) in left {
             let key = key as usize + shift;
             let (a, b) = (a as i64, b as i64);
-            touched.insert(key);
+            if TRACK_KEYS {
+                touched.insert(key);
+            }
             let [real, imaginary] = &mut sums[key];
             if REAL {
                 *real += a * re;
@@ -495,6 +503,52 @@ impl Keys {
             self.occupied.push(word);
         }
         *bits |= 1 << (key % 64);
+    }
+
+    /// Compact supports can be shifted wordwise on every use of the left
+    /// polynomial, instead of marking a key for every coefficient product.
+    /// Leave short or scattered supports to the sparse accumulator.
+    fn compact_support(terms: &[(u64, u64, u64)], words: &mut Vec<(usize, u64)>) {
+        words.clear();
+        if terms.len() < 64 {
+            return;
+        }
+        for &(key, _, _) in terms {
+            let word = key as usize / 64;
+            let bit = 1 << (key % 64);
+            if let Some((last, bits)) = words.last_mut()
+                && *last == word
+            {
+                *bits |= bit;
+            } else {
+                words.push((word, bit));
+                if words.len() > terms.len() / 4 {
+                    words.clear();
+                    return;
+                }
+            }
+        }
+    }
+
+    fn insert_shifted(&mut self, support: &[(usize, u64)], shift: usize) {
+        let (whole, bits) = (shift / 64, shift % 64);
+        for &(word, mask) in support {
+            self.insert_mask(word + whole, mask << bits);
+            if bits != 0 {
+                self.insert_mask(word + whole + 1, mask >> (64 - bits));
+            }
+        }
+    }
+
+    fn insert_mask(&mut self, word: usize, mask: u64) {
+        if mask == 0 {
+            return;
+        }
+        let bits = &mut self.words[word];
+        if *bits == 0 {
+            self.occupied.push(word);
+        }
+        *bits |= mask;
     }
 
     fn len(&self) -> usize {
