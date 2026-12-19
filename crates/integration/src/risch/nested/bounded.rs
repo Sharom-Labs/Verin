@@ -554,8 +554,35 @@ fn exponential_family(
     let k = &level.qx;
     let (h, hd) = level.parts(rate)?;
     let grows = h.degree_or_zero() > hd.degree_or_zero();
-    if !grows && !level.exp && h.degree() == hd.degree() {
-        return Ok(None);
+    let at_infinity = k.divide(
+        &h.coefficient(k, hd.degree_or_zero()),
+        &hd.leading_coefficient(k),
+    )?;
+    if !grows && !level.exp && !k.is_zero(&at_infinity) {
+        match primitive_rate(level, &at_infinity)? {
+            PrimitiveRate::Gauge { factor, shift } => {
+                // z = factor*y, so (D+rate-shift)z = factor*f.
+                let factor = level.promote(upper, &factor)?;
+                let rate = upper.subtract(rate, &level.promote(upper, &shift)?)?;
+                let rhs = rhs
+                    .iter()
+                    .map(|f| upper.multiply(&factor, f))
+                    .collect::<Result<Vec<_>, _>>()?;
+                return match exponential_family(level, upper, &rate, &rhs)? {
+                    Some(Ok((map, values))) => {
+                        let inverse = upper.inverse(&factor)?;
+                        let values = values
+                            .iter()
+                            .map(|v| p::scale(upper, v, &inverse))
+                            .collect::<Result<Vec<_>, _>>()?;
+                        Ok(Some(Ok((map, values))))
+                    }
+                    other => Ok(other),
+                };
+            }
+            PrimitiveRate::Injective => {}
+            PrimitiveRate::Unsupported => return Ok(None),
+        }
     }
     let parts = rhs
         .iter()
@@ -594,7 +621,7 @@ fn exponential_family(
             *r = remainder;
             values.push(y);
         }
-    } else if !level.exp {
+    } else if !level.exp && k.is_zero(&at_infinity) {
         // Since D(u) vanishes at primitive infinity, its 1/t
         // coefficient can only be an exact derivative in the lower
         // field. It cannot cancel a nonzero integer multiple of Dt
@@ -614,15 +641,15 @@ fn exponential_family(
         }
         residuals = vec![];
     } else {
-        let n = d.degree_or_zero();
-        let h_inf = k.divide(
-            &h.coefficient(k, hd.degree_or_zero()),
-            &hd.leading_coefficient(k),
-        )?;
-        let at_infinity = k.subtract(&h_inf, &k.multiply(&level.h, &k.integer(n as i64)?)?)?;
+        let at_infinity = if level.exp {
+            let n = k.integer(d.degree_or_zero() as i64)?;
+            k.subtract(&at_infinity, &k.multiply(&level.h, &n)?)?
+        } else {
+            at_infinity
+        };
         let lc = d.leading_coefficient(k);
         let lead = k.multiply(&v.leading_coefficient(k), &lc)?;
-        let Some(solved) = exponential_modes(level, &m, &v, (&at_infinity, &lc, &lead), residuals)?
+        let Some(solved) = bounded_modes(level, &m, &v, (&at_infinity, &lc, &lead), residuals)?
         else {
             return Ok(None);
         };
@@ -654,13 +681,78 @@ fn exponential_family(
     Ok(Some(Ok((map, values))))
 }
 
+enum PrimitiveRate {
+    Gauge { factor: F, shift: F },
+    Injective,
+    Unsupported,
+}
+
+/// For a primitive monomial s, the polynomial part of u at s-infinity
+/// is c*s + u0 if Du is bounded there. Split the constant term of Du
+/// into c*Ds and an exact lower derivative. A rational gauge removes
+/// c*Ds, or the whole rate if it is a rational logarithmic derivative.
+fn primitive_rate(level: &Lower<'_, '_>, rate: &F) -> Result<PrimitiveRate, Error> {
+    use log_derivative::Product;
+    let k = &level.qx;
+    let (_, c) = match &level.previous {
+        Some(previous) => match previous.limited(k, &level.h, rate)? {
+            Decision::Elementary(pair) => pair,
+            _ => return Ok(PrimitiveRate::Unsupported),
+        },
+        None => match base::limited(k, &level.h, rate)? {
+            Some(pair) => pair,
+            None => return Ok(PrimitiveRate::Unsupported),
+        },
+    };
+    if k.is_zero(&c) {
+        return Ok(match &level.previous {
+            Some(previous) => match log_derivative::exact_product(previous, k, rate)? {
+                Product::Value(factor) => PrimitiveRate::Gauge {
+                    factor,
+                    shift: rate.clone(),
+                },
+                Product::Irrational => PrimitiveRate::Injective,
+                Product::Limit => PrimitiveRate::Unsupported,
+            },
+            // At the base, no nonzero exact rate is a log derivative.
+            None => PrimitiveRate::Injective,
+        });
+    }
+    let Some(c0) = k.as_rational(&c) else {
+        k.check()?;
+        return Ok(PrimitiveRate::Unsupported);
+    };
+    let shift = k.multiply(&c, &level.h)?;
+    match log_derivative::rational_product(k, [level.argument.clone()], std::slice::from_ref(&c0))?
+    {
+        Product::Value(factor) => return Ok(PrimitiveRate::Gauge { factor, shift }),
+        Product::Irrational => {}
+        Product::Limit => return Ok(PrimitiveRate::Unsupported),
+    }
+    if let Some(previous) = &level.previous {
+        let exact = k.subtract(&shift, rate)?;
+        let logarithm = shifted::LogRate {
+            argument: &level.argument,
+            scale: c0.negate(),
+        };
+        if let Product::Value(factor) =
+            log_derivative::shifted_product(previous, k, &exact, &logarithm)?
+        {
+            return Ok(PrimitiveRate::Gauge {
+                factor,
+                shift: rate.clone(),
+            });
+        }
+    }
+    Ok(PrimitiveRate::Unsupported)
+}
+
 type Modes = (Vec<P>, Vec<P>, Vec<P>);
 
-/// A bounded exact rate at exponential infinity. All modes descend to
-/// affine RDEs over the lower field, except the unique possible resonance.
-/// There division by the homogeneous solution turns the leading equation
-/// into affine primitive integration and introduces one constant.
-fn exponential_modes(
+/// A bounded exact rate. Modes descend to affine RDEs over the lower
+/// field. For an exponential monomial there may be one resonance; there
+/// a homogeneous factor converts the RDE to affine primitive integration.
+fn bounded_modes(
     level: &Lower<'_, '_>,
     m: &P,
     v: &P,
@@ -669,10 +761,14 @@ fn exponential_modes(
 ) -> Result<Option<Result<Modes, usize>>, Error> {
     let k = &level.qx;
     let shift = v.degree_or_zero();
-    let mut pivot = match shifted::resonance(level, at_infinity, 1, None)? {
-        log_derivative::Resonance::None => None,
-        log_derivative::Resonance::Limit => return Ok(None),
-        log_derivative::Resonance::Mode { index, homogeneous } => Some((index, homogeneous)),
+    let mut pivot = if level.exp {
+        match shifted::resonance(level, at_infinity, 1, None)? {
+            log_derivative::Resonance::None => None,
+            log_derivative::Resonance::Limit => return Ok(None),
+            log_derivative::Resonance::Mode { index, homogeneous } => Some((index, homogeneous)),
+        }
+    } else {
+        None
     };
     let mut map = coordinates(k, r.len() - 1);
     let mut values = vec![P::zero(); r.len()];
@@ -700,7 +796,11 @@ fn exponential_modes(
             };
             (Some(g), solved)
         } else {
-            let q = k.add(at_infinity, &k.multiply(&level.h, &k.integer(j as i64)?)?)?;
+            let q = if level.exp {
+                k.add(at_infinity, &k.multiply(&level.h, &k.integer(j as i64)?)?)?
+            } else {
+                at_infinity.clone()
+            };
             let solved = match &level.previous {
                 Some(previous) => exponential_family(previous, k, &q, &rhs)?,
                 None => base_family(k, Some(&q), &rhs)?,

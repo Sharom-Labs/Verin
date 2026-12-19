@@ -851,7 +851,12 @@ If an exact rate tends to zero at primitive infinity, the same family can
 use the descending primitive equations: a numerator degree beyond the
 inhomogeneous bound would force a rational primitive of a nonzero multiple
 of the monomial's derivative in the lower field. Include the possible
-constant mode of the solution before clearing denominators.
+constant mode of the solution before clearing denominators. At a nonzero
+bounded rate, limited integration separates the coefficient of the current
+logarithmic derivative from the exact lower rate. If a rational factor
+absorbs that coefficient, change variables in every column together. For
+a remaining injective exact lower rate, every numerator mode solves the
+same lower differential operator with its own affine right-hand side.
 The zero Laurent mode uses the affine rational primitive equations, first
 imposing any normal-pole constraints.
 Over `ℚ(x)`, a simple pole of the RDE

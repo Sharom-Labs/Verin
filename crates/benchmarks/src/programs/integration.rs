@@ -283,6 +283,19 @@ fn affine_decaying_primitive_rate(session: &Session<'_, '_>) -> Result<String, E
     )
 }
 
+fn affine_logarithmic_infinity(session: &Session<'_, '_>) -> Result<String, Error> {
+    let x = declared(session.ctx(), "x", "PositiveReals")?;
+    checked_primitive_with(
+        session,
+        x,
+        "exp(1/(1+log((x+2)*exp(x^2+1/(1+log(x+1))))))*((exp(x^2+1/(1+log(x+1)))*(2*x*(1+log(x+1))+(1-1/(1+log(x+1)))/(x+1))+1/(x+1))*log((x+2)*exp(x^2+1/(1+log(x+1))))^2+(exp(x^2+1/(1+log(x+1)))*(1+log(x+1))+log(x+1)+2)*log((x+2)*exp(x^2+1/(1+log(x+1))))*(2-log((x+2)*exp(x^2+1/(1+log(x+1))))/(1+log((x+2)*exp(x^2+1/(1+log(x+1)))))^2)*(1/(x+2)+2*x-1/((x+1)*(1+log(x+1))^2)))",
+        IntegrateOptions {
+            method: IntegrateMethod::Risch,
+            ..Default::default()
+        },
+    )
+}
+
 fn sparse_nested_risch_equation(session: &Session<'_, '_>) -> Result<String, Error> {
     let x = declared(session.ctx(), "x", "Reals")?;
     checked_primitive_with(
@@ -830,6 +843,10 @@ pub(crate) fn programs() -> Vec<(String, crate::session::Program)> {
         (
             "risch-affine-decaying-primitive-rate",
             affine_decaying_primitive_rate,
+        ),
+        (
+            "risch-affine-logarithmic-infinity",
+            affine_logarithmic_infinity,
         ),
         ("rational-keyhole", contour::<0>),
         ("fourier-semicircle", contour::<1>),
