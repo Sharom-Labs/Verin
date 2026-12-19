@@ -147,6 +147,34 @@ fn symbolic_quadratic_radical<const I: usize>(session: &Session<'_, '_>) -> Resu
     )
 }
 
+fn finite_affine_parts(session: &Session<'_, '_>) -> Result<String, Error> {
+    let ctx = session.ctx();
+    let x = declared(ctx, "x", "Reals")?;
+    let a = declared(ctx, "a", "Reals")?;
+    let f = parse(ctx, "(2+x)^2*exp(a*x)")?;
+    let options = IntegrateOptions {
+        over: Some(Value::Expr(parse(ctx, "(0,1)")?)),
+        ..Default::default()
+    };
+    let answer = session.measure(|| ctx.force(ctx.integrate(f, x, options)?))?;
+    if ctx.is_complete(answer, IsCompleteOptions::default())? {
+        for (rate, expected) in [("0", "19/3"), ("1", "5*exp(1)-2")] {
+            let at = ctx.substitute(answer, &[(a, parse(ctx, rate)?)], Default::default())?;
+            if ctx.force(ctx.expand(at, Default::default())?)? != parse(ctx, expected)? {
+                return Err(Error::new(
+                    ErrorKind::Internal,
+                    "incorrect affine-parts endpoint value",
+                ));
+            }
+        }
+        return Ok("complete in both rate cases".into());
+    }
+    Err(Error::new(
+        ErrorKind::Internal,
+        "affine-parts definite integral remained incomplete",
+    ))
+}
+
 fn exponential_convolution(session: &Session<'_, '_>) -> Result<String, Error> {
     let ctx = session.ctx();
     let vars = ["t", "u", "k", "l", "u0"].map(|name| declared(ctx, name, "PositiveReals"));
@@ -190,6 +218,10 @@ pub(crate) fn programs() -> Vec<(String, crate::session::Program)> {
         (
             "verin:integrate:hermite-checkpoint".into(),
             hermite_repeated_denominator,
+        ),
+        (
+            "verin:integrate:finite-affine-parts".into(),
+            finite_affine_parts,
         ),
         (
             format!("{RISCH}TimeIntegration01.time_doit[0]"),

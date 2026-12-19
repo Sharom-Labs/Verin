@@ -286,3 +286,14 @@ def test_fractional_radical_chart_excludes_impossible_degeneracy():
         assert primitive.derivative(r).substitute(point).equal_to(
             f.substitute(point)
         ).always()
+
+
+def test_affine_parts_gives_a_finite_integral_at_zero_and_nonzero_rate():
+    rate = Symbol("parts_rate", domain=Reals)
+    f = (2 + r) ** 2 * Expression.parse("exp(parts_rate*r)")
+    definite = f.integrate(r, over=(0, 1))
+    assert definite.is_complete()
+    for value, expected in ((0, "19/3"), (1, "5*exp(1)-2")):
+        assert definite.substitute({rate: value}).equal_to(
+            Expression.parse(expected)
+        ).always()

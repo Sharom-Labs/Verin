@@ -251,3 +251,48 @@ fn inverse_trig_pullback_differentiates_back() {
         Ok(())
     });
 }
+
+#[test]
+#[ignore = "slow: specialize both frequency branches and differentiate"]
+fn affine_parts_preserve_the_zero_frequency_branch() {
+    use crate::engine::*;
+    let mut g = Generator(0x56ab_319d);
+    with_plain_ctx(|ctx| {
+        declare(
+            ctx,
+            &[
+                ("x", "Reals"),
+                ("a", "Reals"),
+                ("b", "Reals"),
+                ("d", "Reals"),
+            ],
+        );
+        let [x, d] = ["x", "d"].map(|s| parse(ctx, s));
+        let check = ctx.registry().checkers(ctx.operation("integrate").unwrap())[0];
+        for mode in ["exp", "sin", "cos", "sinh", "cosh"] {
+            let degree = 4 + g.small();
+            let f = parse(ctx, &format!("(a+b*x)^{degree}*{mode}(1+d*x)"));
+            let answer = integrate_with(ctx, f, "x", "auto")?;
+            assert!(
+                ctx.is_complete(answer, IsCompleteOptions::default())?,
+                "{mode}: {}",
+                text(ctx, answer)
+            );
+            for rate in [0, 4 + g.small()] {
+                let replacements = [(d, parse(ctx, &rate.to_string()))];
+                let input = verin_rewriting::substitute(ctx, f, &replacements)?;
+                let primitive = verin_rewriting::substitute(ctx, answer, &replacements)?;
+                let level = check(
+                    ctx,
+                    &[Value::Expr(input), Value::Expr(x)],
+                    &Value::Expr(primitive),
+                )?;
+                assert!(
+                    level <= EvidenceLevel::NumericallyChecked,
+                    "{mode} at {rate}: {level:?}"
+                );
+            }
+        }
+        Ok(())
+    });
+}

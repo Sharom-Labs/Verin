@@ -467,13 +467,15 @@ impl Integrator<'_, '_> {
         if self.method == Method::Automatic {
             let mut remaining = Vec::new();
             for (index, &term) in unknown.iter().enumerate() {
-                let attempt = crate::algebraic::integrate(self, term).and_then(|result| {
-                    if result.is_some() {
-                        Ok(result)
-                    } else {
-                        crate::pullback::integrate(self, term)
+                let attempt = (|| {
+                    if let Some(answer) = crate::algebraic::integrate(self, term)? {
+                        return Ok(Some(answer));
                     }
-                });
+                    if let Some(answer) = crate::affine_parts::integrate(self, term)? {
+                        return Ok(Some(answer));
+                    }
+                    crate::pullback::integrate(self, term)
+                })();
                 match attempt {
                     Ok(Some(found)) => known.push(found),
                     Ok(None) => remaining.push(term),

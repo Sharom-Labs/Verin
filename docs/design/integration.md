@@ -339,14 +339,16 @@ fractional function is an invertible rational chart after raising it to
 its degree. For a quadratic square root, an Euler chart through a known
 rational point gives both the old coordinate and the radical as rational
 functions of the new coordinate. A bounded sequence of changes can
-rationalize nested radicals. An inverse with an undecided determinant is
-not used. The positive-base and derivative guards survive pullback, and
+rationalize nested radicals. The inverse needs a nonzero determinant;
+if the zero-determinant fraction is constant and nonpositive, the
+positive-base chart already excludes that case. The positive-base and
+derivative guards survive pullback, and
 an independent derivative check must accept the candidate. This is not a
 general algebraic-function integrator and does not affect explicit method
 selection. A complementary reduction needs no rational point on a
 quadratic conic: write a bounded polynomial numerator in `z=Q'(x)`,
 replace even powers using `z^2=4aQ+b^2-4ac`, and integrate odd terms
-with `dQ=z\,dx`. For even terms a differentiated product reduces the
+with `dQ = z dx`. For even terms a differentiated product reduces the
 power of `Q` toward the reciprocal square root (or eliminates negative
 powers). The reciprocal square root uses logarithms for an upward
 quadratic and an arcsine for a downward one. Repeated roots, zero
@@ -362,17 +364,19 @@ particular, a product of exponentials with opposite rates can use a
 linear primitive when the two rates coincide; no division by their
 difference is made in that case.
 
-A real linear-fractional chart whose determinant is not known to be
-nonzero can still be used if its zero-determinant constant is nonpositive:
-that case has no points on the positive-base chart. Otherwise the
-solver does not assume that the inverse exists.
-
 For a product or power with a transcendental coordinate `u`, the final
 fallback can divide by `u'` and try the algorithms on the resulting
 expression in `u`. It proceeds only after exact cancellation removes every
 other occurrence of the old integration variable. Pullback retains the
 construction guards, and the original integrand is checked against the
 derivative of the result. If that fails, the integrand stays unevaluated.
+
+For a polynomial times an exponential, sine, cosine, sinh, or cosh of
+an affine phase, integration by parts lowers the polynomial degree.
+The recurrence can use rational functions of the parameters as
+coefficients. It divides by the phase slope only in the nonzero branch;
+when the slope vanishes, the mode is a constant times the ordinary
+polynomial primitive. The original integrand is checked by differentiation.
 
 ## Transcendental integration (2026-12-17)
 
