@@ -495,23 +495,31 @@ general algebraic number field.
    The final coefficient is integrated by the rational algorithm.
 
 For a lower monomial `t`, an outer exponential passes the structure test
-if the derivative of its exponent grows at `t=∞` or has an incompatible
-finite pole. Lower logarithmic derivatives are bounded at `t=∞`, have at
-most simple normal poles, and are regular at the exponential special prime. When the RDE coefficient grows at infinity, the upper RDE clears normal finite poles and eliminates
-leading terms in `t`: the product with the positive-degree coefficient raises
-degree, unlike differentiation. At the inner exponential's special prime `t=0`,
-the denominator must also allow the resonant pole where the constant term of the
-RDE coefficient cancels `n Dt/t`. Over a nonrational coefficient field a
-nonzero constant term can require a parametrized logarithmic derivative
-solver; in that case the implementation does not infer a negative result.
-For a two-generator tower, bounded RDE coefficients yield descending base-field
-equations instead. A lower exponential has at most one resonant mode; carry the
-unfixed constant of that mode into the lower equations. If the RDE coefficient
-vanishes at infinity in a taller exponential tower, the nonresonant leading
-coefficients recurse at integer multiples of the lower exponential rate.
-For a lower primitive
-with a vanishing leading RDE coefficient, intersect the affine space of
-integration constants with the rational residue equations of each mode.
+if the derivative of its exponent grows at `t=∞`, has an incompatible
+finite pole, or lies outside the rational span of the preceding rates.
+A logarithmic derivative has only simple normal poles and is regular at
+the exponential special prime. A rational derivative that is also a
+logarithmic derivative can therefore have no normal poles. At an
+exponential level, subtract the rate of the corresponding Laurent
+monomial. At a logarithmic level, subtract the rate of the linear term
+of the primitive and clear its scalar denominator. This reduces the
+adjunction test and the candidate resonances to an exact linear
+system over `ℚ`.
+
+When the RDE coefficient grows at infinity, clear finite denominators
+and eliminate leading terms in `t`: multiplication by the coefficient
+raises degree, unlike differentiation. At `t=0`, include the candidate
+pole order from the parametrized logarithmic derivative equation in the
+denominator bound. For a bounded coefficient, solve the leading equations
+in the lower field. The at-most-one exponential resonance gives a
+homogeneous coefficient that is a rational product of powers of earlier
+exponentials or logarithm arguments; test fractional powers by exact
+multiplicities. Keep the resonance constant until subsequent equations
+determine it. At primitive infinity, a rational power of the logarithm
+argument can remove a logarithmic-derivative term before descending.
+With a vanishing leading coefficient over `ℚ(x)`, intersect the affine
+space of integration constants with the rational residue equations of
+each mode.
 
 An outer logarithm can be adjoined if its argument has a zero or pole on a lower
 normal prime. In limited integration, the post-Hermite normal simple-pole parts

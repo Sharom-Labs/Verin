@@ -165,15 +165,22 @@ fn deeper_tower_modes_differentiate_back() {
         "exp(exp(x)+1/(1+exp(x)))",
         "exp(1/(1+exp(x)))",
         "exp(1/(1+exp(exp(x))))",
+        "exp(x+1/(1+exp(exp(x))))",
+        "exp(exp(x)-x+1/(1+exp(exp(x))))",
+        "exp(x+exp(x)/(1+exp(x^2)))",
         "exp(x+1/(1+exp(x)))",
         "exp(x+1/(1+log(x)))",
         "exp(1/(1+log(x)))",
+        "exp(x^2+1/(1+log(1+exp(x))))",
+        "exp(x^2+log(1+exp(x))+1/(1+log(1+exp(x))))",
     ] {
         for j in [1, 2] {
             with_plain_ctx(|ctx| {
                 let x = parse(ctx, "x");
                 let source = if t == "exp(x+1/(1+exp(x)))" {
                     format!("(x^{j}+1/exp(x))*{t}")
+                } else if t == "exp(exp(x)-x+1/(1+exp(exp(x))))" {
+                    format!("(x^{j}+exp(x)/exp(exp(x)))*{t}")
                 } else {
                     format!("x^{j}*{t}")
                 };

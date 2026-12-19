@@ -4,6 +4,7 @@ use super::*;
 mod bounded;
 mod coordinates;
 mod independent;
+mod log_derivative;
 use crate::polynomial::Pair;
 use tower::{Decision, Obstruction, Partition, Tower};
 use verin_kernel::StandardDomain;
@@ -15,6 +16,7 @@ pub(super) struct Lower<'c, 'w> {
     t: Expr,
     parameters: Vec<Expr>,
     h: F,
+    argument: F,
     exp: bool,
     previous: Option<Box<Lower<'c, 'w>>>,
 }
@@ -130,41 +132,67 @@ impl Lower<'_, '_> {
             return Ok(Some(solution));
         }
         let k = &self.qx;
-        let (h, hd) = self.parts(h)?;
-        let grows = h.degree_or_zero() > hd.degree_or_zero();
-        let decays = h.is_zero() || h.degree_or_zero() < hd.degree_or_zero();
-        if !grows && self.previous.is_some() && !(self.exp && decays) {
-            return Ok(None);
+        let (hn, hd) = self.parts(h)?;
+        let grows = hn.degree_or_zero() > hd.degree_or_zero();
+        if !grows
+            && !self.exp
+            && let Some(previous) = &self.previous
+        {
+            let infinity = hn.coefficient(k, hd.degree_or_zero());
+            if k.is_zero(&infinity) {
+                return Ok(None);
+            }
+            // If an exponent has bounded derivative at primitive infinity,
+            // its polynomial part is c*t+u_0. Remove c*Dt by a rational
+            // gauge when the required power of the logarithm's argument
+            // belongs to the coefficient field.
+            let Decision::Elementary((_, c)) = previous.limited(k, &self.h, &infinity)? else {
+                return Ok(None);
+            };
+            if !k.is_zero(&c) {
+                let Some(c) = k.as_rational(&c) else {
+                    k.check()?;
+                    return Ok(None);
+                };
+                let log_derivative::Product::Value(gauge) = log_derivative::rational_product(
+                    k,
+                    [self.argument.clone()],
+                    std::slice::from_ref(&c),
+                )?
+                else {
+                    return Ok(None);
+                };
+                let gauge = self.promote(upper, &gauge)?;
+                let shift = self.promote(upper, &k.multiply(&k.rational(&c), &self.h)?)?;
+                let h = upper.subtract(h, &shift)?;
+                let f = upper.multiply(f, &gauge)?;
+                return match self.exponential(upper, &h, &f)? {
+                    Some(Ok(y)) => Ok(Some(Ok(upper.divide(&y, &gauge)?))),
+                    other => Ok(other),
+                };
+            }
+            if log_derivative::in_span(previous, k, &infinity)? {
+                return Ok(None);
+            }
         }
+        let h = hn;
         let (a, divisor) = self.parts(f)?;
         let mut d = divisor.clone();
         if self.exp && !k.is_zero(&hd.coefficient(k, 0)) {
             let at_zero = k.divide(&h.coefficient(k, 0), &hd.coefficient(k, 0))?;
-            let resonance = k.divide(&at_zero, &self.h)?;
-            if self.previous.is_some() && !k.is_constant(&resonance) {
-                // Without proportionality this needs the general
-                // parametric logarithmic derivative problem.
-                return Ok(None);
-            }
-            // A pole of order n beyond the poles of f would require a
-            // rational solution to D(c)+[h(0)-n eta]c=0. Over Q(x) the
-            // bracket is a rational derivative, so it must be zero. In
-            // a higher field proportionality reduces to the no-new-
-            // constants test for eta, after clearing the scalar denominator.
-            if k.is_constant(&resonance) {
-                let Some(resonance) = k.as_rational(&resonance) else {
-                    k.check()?;
-                    return Ok(None);
-                };
-                if resonance.is_integer() && !resonance.numerator().is_negative() {
-                    let Some(n) = resonance.numerator().to_i64().filter(|n| *n <= 128) else {
-                        return Ok(None);
-                    };
-                    let order = d.coefficients().iter().take_while(|c| k.is_zero(c)).count();
-                    let extra = (n as usize).saturating_sub(order);
-                    if extra != 0 {
-                        d = p::multiply(k, &d, &P::monomial(k, k.one(), extra))?;
-                    }
+            // An extra pole at t=0 needs a homogeneous leading
+            // coefficient for D + h(0) - n*eta. Specializing at the
+            // exponential prime commutes with D on regular functions.
+            let order = match log_derivative::resonance(self, &at_zero, -1, false)? {
+                log_derivative::Resonance::None => None,
+                log_derivative::Resonance::Limit => return Ok(None),
+                log_derivative::Resonance::Mode { index, .. } => Some(index),
+            };
+            if let Some(n) = order {
+                let order = d.coefficients().iter().take_while(|c| k.is_zero(c)).count();
+                let extra = n.saturating_sub(order);
+                if extra != 0 {
+                    d = p::multiply(k, &d, &P::monomial(k, k.one(), extra))?;
                 }
             }
         }
@@ -519,7 +547,7 @@ fn admit<'c, 'w>(
     let x = b.variable;
     let mut inner = Vec::new();
     collect(ctx, &mut Dependence::new(x), argument, &mut inner)?;
-    let (parameters, qx, h) = if inner.is_empty() {
+    let (parameters, qx, h, argument) = if inner.is_empty() {
         let qx = K::new(ctx, 1);
         let Some(value) = tower::read(&qx, x, t, t, argument)? else {
             return Ok(None);
@@ -529,7 +557,7 @@ fn admit<'c, 'w>(
         } else {
             qx.divide(&value.du, &value.u)?
         };
-        (vec![x], qx, h)
+        (vec![x], qx, h, value.u)
     } else {
         let mut candidate = None;
         for &(lower_t, u, lower_exp) in &inner {
@@ -550,6 +578,7 @@ fn admit<'c, 'w>(
         t,
         parameters,
         h,
+        argument,
         exp,
         previous: None,
     }))
@@ -590,7 +619,10 @@ fn extend_nested<'c, 'w>(
         // A logarithmic derivative is bounded at infinity and has only
         // simple normal poles, with no pole at the special prime. A pole
         // of a rational derivative is multiple at normal primes.
-        if n.degree_or_zero() <= d.degree_or_zero() && d.degree_or_zero() == 0 {
+        if n.degree_or_zero() <= d.degree_or_zero()
+            && d.degree_or_zero() == 0
+            && log_derivative::in_span(lower, &k, &differentiated)?
+        {
             return Ok(None);
         }
         differentiated
@@ -614,6 +646,7 @@ fn extend_nested<'c, 'w>(
         t,
         parameters,
         h,
+        argument: arg,
         exp,
         previous: None,
     }))

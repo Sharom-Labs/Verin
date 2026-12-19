@@ -1,6 +1,6 @@
 //! Bounded RDE coefficients. The leading coefficient equations descend
-//! in t-degree and recurse in the tower. In a higher exponential field
-//! this route needs the RDE coefficient to vanish at infinity.
+//! in t-degree and recurse in the tower. Exponential resonance uses
+//! logarithmic derivatives in the entire lower coefficient field.
 //! At most one of them is resonant; its integration constant is kept until
 //! the lower coefficients determine it or give an exact obstruction.
 use super::*;
@@ -17,18 +17,17 @@ pub(super) fn solve(
     let lead = v.leading_coefficient(k);
     let at_infinity = k.divide(&m.coefficient(k, shift), &lead)?;
     let mut degree = target.degree().and_then(|n| n.checked_sub(shift));
+    let mut homogeneous = None;
     if lower.exp {
-        let resonance = k.negate(&k.divide(&at_infinity, &lower.h)?)?;
-        if k.is_constant(&resonance) {
-            let Some(r) = k.as_rational(&resonance) else {
-                k.check()?;
-                return Ok(None);
-            };
-            if r.is_integer() && r.signum() >= 0 {
-                let Some(j) = r.numerator().to_i64().filter(|j| *j <= 128) else {
-                    return Ok(None);
-                };
-                degree = degree.max(Some(j as usize));
+        match log_derivative::resonance(lower, &at_infinity, 1, true)? {
+            log_derivative::Resonance::None => {}
+            log_derivative::Resonance::Limit => return Ok(None),
+            log_derivative::Resonance::Mode {
+                index,
+                homogeneous: value,
+            } => {
+                degree = degree.max(Some(index));
+                homogeneous = Some((index, value));
             }
         }
     } else if k.is_zero(&at_infinity) {
@@ -43,7 +42,7 @@ pub(super) fn solve(
             return Ok(None);
         }
         return primitive_modes(lower, v, m, target, limit).map(Some);
-    } else if base::primitive(k, &at_infinity)?.is_none() {
+    } else if lower.previous.is_none() && base::primitive(k, &at_infinity)?.is_none() {
         // A primitive lower monomial has no j*eta term. The base RDE
         // below requires a nonzero rational derivative as its coefficient.
         return Ok(None);
@@ -70,7 +69,8 @@ pub(super) fn solve(
             };
             let f0 = k.divide(&r[0].coefficient(k, shift + j), &lead)?;
             let f1 = k.divide(&r[1].coefficient(k, shift + j), &lead)?;
-            let cs = if k.is_zero(&q) {
+            let cs = if let Some((_, g)) = homogeneous.as_ref().filter(|(i, _)| *i == j) {
+                let f0 = k.divide(&f0, g)?;
                 // There is exactly one possible resonant degree because eta != 0.
                 debug_assert!(!free);
                 let value = match &lower.previous {
@@ -85,7 +85,7 @@ pub(super) fn solve(
                     },
                 };
                 free = true;
-                [value, k.one()]
+                [k.multiply(g, &value)?, g.clone()]
             } else if let Some(previous) = &lower.previous {
                 let solve = |f: &F| {
                     if k.is_zero(f) {

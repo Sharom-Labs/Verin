@@ -74,14 +74,15 @@ pub(super) fn admit<'c, 'w>(
         if in_span(&qx, known, &rate)? {
             return Ok(None);
         }
-        let (parameters, k, h) = match &level {
+        let (parameters, k, h, argument) = match &level {
             Some(lower) => {
                 let parameters = lower.full_parameters();
                 let k = K::new(b.ctx, parameters.len());
                 let h = lift(lower, &k, &rate)?;
-                (parameters, k, h)
+                let argument = lift(lower, &k, &value.u)?;
+                (parameters, k, h, argument)
             }
-            None => (vec![b.variable], K::new(b.ctx, 1), rate.clone()),
+            None => (vec![b.variable], K::new(b.ctx, 1), rate.clone(), value.u),
         };
         known.push(rate);
         let axis = parameters.partition_point(|a| b.ctx.compare(*a, t).is_lt());
@@ -91,6 +92,7 @@ pub(super) fn admit<'c, 'w>(
             t,
             parameters,
             h,
+            argument,
             exp,
             previous: level.map(Box::new),
         });
