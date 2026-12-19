@@ -28,8 +28,10 @@ use super::variables::{
 use super::{Monomial, MonomialOrder, MultivariateIntegerPolynomial};
 use crate::{IntegerPolynomial, PolynomialError};
 
-/// Variables from which divisibility and coprimality are checked first.
-const MANY_VARIABLES: usize = 4;
+/// Dense grid size (the product of the degrees plus one) from which
+/// monomial factors are split off and divisibility and coprimality are
+/// checked first.
+const LARGE_GRID: u64 = 10_000;
 
 type Triple = (
     MultivariateIntegerPolynomial,
@@ -64,15 +66,19 @@ impl MultivariateIntegerPolynomial {
             .with_order(MonomialOrder::Lexicographic);
         // Monomial factors: x^k p and x^m q have gcd x^min(k, m) gcd(p, q)
         // when x divides neither p nor q. Dividing them out first keeps
-        // high powers of a variable from widening Brown's dense grid.
-        let left_shift = lowest_exponents(&left);
-        let right_shift = lowest_exponents(&right);
+        // high powers of a variable from widening Brown's dense grid; on a
+        // small grid it would cost more than it saves.
+        let (left_shift, right_shift) = match (lowest_exponents(&left), lowest_exponents(&right)) {
+            (None, None) => (None, None),
+            shifts if grid(&left, &right) >= LARGE_GRID => shifts,
+            _ => (None, None),
+        };
         let left = match &left_shift {
-            Some(by) => shift(&left, by, false)?,
+            Some(by) => shift(left, by, false)?,
             None => left,
         };
         let right = match &right_shift {
-            Some(by) => shift(&right, by, false)?,
+            Some(by) => shift(right, by, false)?,
             None => right,
         };
         let chosen = choose_variables(&left, &right);
@@ -112,9 +118,9 @@ impl MultivariateIntegerPolynomial {
                 shift.iter().zip(&common).map(|(a, c)| a - c).collect()
             };
             (
-                shift(&gcd, &common, true)?,
-                shift(&left, &rest(&left_shift), true)?,
-                shift(&right, &rest(&right_shift), true)?,
+                shift(gcd, &common, true)?,
+                shift(left, &rest(&left_shift), true)?,
+                shift(right, &rest(&right_shift), true)?,
             )
         };
         let left_scale = left_content.divide_floor(&content, run)?.0;
@@ -156,12 +162,12 @@ fn lowest_exponents(polynomial: &MultivariateIntegerPolynomial) -> Option<Vec<u3
 /// `polynomial` times (or, without `up`, divided by) the monomial with
 /// exponents `by`.
 fn shift(
-    polynomial: &MultivariateIntegerPolynomial,
+    polynomial: MultivariateIntegerPolynomial,
     by: &[u32],
     up: bool,
 ) -> Result<MultivariateIntegerPolynomial, PolynomialError> {
     if by.iter().all(|&exponent| exponent == 0) {
-        return Ok(polynomial.clone());
+        return Ok(polynomial);
     }
     let mut terms = Vec::with_capacity(polynomial.terms().len());
     for (monomial, coefficient) in polynomial.terms() {
@@ -253,13 +259,14 @@ fn primitive_gcd(
             deflate(&right, &steps, true)?,
         ));
     }
-    // With few variables the heuristic gcd is fast and these checks would
-    // only add to it. With more, its evaluation points grow with every
-    // level and it gives way to Brown's algorithm, so the cheap cases are
-    // worth seeing first: one dividing the other (equal inputs, a factor
-    // and its multiple; the division stops at the first term that does
-    // not divide), or a proof that the two are coprime.
-    if count >= MANY_VARIABLES {
+    // On a small dense grid the heuristic gcd is fast and these checks
+    // would only add to it. On a large one (several variables, high
+    // degrees) its evaluation points grow with every level and it gives
+    // way to Brown's algorithm, so the cheap cases are worth seeing first:
+    // one dividing the other (equal inputs, a factor and its multiple; the
+    // division stops at the first term that does not divide), or a proof
+    // that the two are coprime.
+    if grid(left, right) >= LARGE_GRID {
         let one = MultivariateIntegerPolynomial::constant(
             count,
             MonomialOrder::Lexicographic,
@@ -279,6 +286,16 @@ fn primitive_gcd(
         return Ok(result);
     }
     brown::brown_gcd(left, right, run)
+}
+
+/// The number of points of the dense grid both fit in.
+fn grid(left: &MultivariateIntegerPolynomial, right: &MultivariateIntegerPolynomial) -> u64 {
+    degrees(left)
+        .iter()
+        .zip(degrees(right))
+        .fold(1u64, |size, (a, b)| {
+            size.saturating_mul(u64::from((*a).max(b)) + 1)
+        })
 }
 
 /// `multiple / divisor` when `divisor` divides `multiple`; degrees are
