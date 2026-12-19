@@ -642,7 +642,9 @@ general algebraic number field.
 1. Cancel over `K`, divide out the polynomial part, and separate the principal part at
    the special exponential prime `t` by Bézout. All other factors are normal. Hermite
    reduction uses the formal derivative in `t` for multiplicities but **D**, including
-   derivatives of coefficients, for eliminating repeated poles.
+   derivatives of coefficients, for eliminating repeated poles. A high
+   multiplicity alone does not exceed the residue-resultant degree budget;
+   this budget is applied only to the remaining square-free denominator.
 2. For the proper square-free remainder `a/d`, compute the monic normalization of
    `res_t(d, a−z Dd)`. Its coefficients must be constant. Factor over ℚ, then take gcds
    over the residue extensions as in the rational algorithm. For monic gcd `s`, the

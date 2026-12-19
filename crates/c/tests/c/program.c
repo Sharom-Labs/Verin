@@ -456,10 +456,15 @@ int main(void) {
     verin_text_free(outcome);
     verin_value_free(diagnostics);
 
+    /* Repeated normal poles are reduced before the residue search. */
+    CHECK(verin_integrate(ctx, parse(ctx, "((2+exp(x^2))-28*x*(x+1)*exp(x^2))/(2+exp(x^2))^15"), x,
+                          &integration, &primitive) == VERIN_OK);
+    bool complete = false;
+    CHECK(verin_is_complete(ctx, primitive, NULL, &complete) == VERIN_OK && complete);
+
     /* A descended rate with an exact part is not an obstruction. */
     CHECK(verin_integrate(ctx, parse(ctx, "(1+1/x)*log(x*exp(x))"), x,
                           &integration, &primitive) == VERIN_OK);
-    bool complete = false;
     CHECK(verin_is_complete(ctx, primitive, NULL, &complete) == VERIN_OK);
     CHECK(complete);
 

@@ -66,6 +66,11 @@ impl Tower<'_, '_, '_> {
         if proper.is_zero() {
             return Ok(Decision::Elementary(c));
         }
+        // The residue resultant scales with the square-free normal part,
+        // not with the multiplicities of poles just removed by Hermite.
+        if r.squarefree.degree_or_zero() > 12 {
+            return Ok(Decision::Unsupported);
+        }
         let dd = self.derive(&r.squarefree)?;
         // Test the monic resultant *before* factoring. Its roots are
         // constant iff its coefficients are. Factor over Q, not Q(x).
@@ -112,9 +117,6 @@ impl Tower<'_, '_, '_> {
             rest,
             normal,
         } = partition(k, a, d, self.exp)?;
-        if normal.degree_or_zero() > 12 {
-            return Ok(Decision::Unsupported);
-        }
         let mut out = vec![];
         let extra = match self.normal(&rest, &normal, &mut out)? {
             Decision::Elementary(extra) => extra,

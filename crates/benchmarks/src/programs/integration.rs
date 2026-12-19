@@ -88,10 +88,18 @@ fn checked_real_primitive(
     x: Expr,
     source: &str,
 ) -> Result<String, Error> {
+    checked_primitive_with(session, x, source, IntegrateOptions::default())
+}
+
+fn checked_primitive_with(
+    session: &Session<'_, '_>,
+    x: Expr,
+    source: &str,
+    options: IntegrateOptions,
+) -> Result<String, Error> {
     let ctx = session.ctx();
     let f = parse(ctx, source)?;
-    let result =
-        session.measure(|| ctx.force(ctx.integrate(f, x, IntegrateOptions::default())?))?;
+    let result = session.measure(|| ctx.force(ctx.integrate(f, x, options)?))?;
     let check = ctx
         .registry()
         .checkers(ctx.operation("integrate").expect("registered operation"))[0];
@@ -194,6 +202,19 @@ fn nested_tower<const I: usize>(session: &Session<'_, '_>) -> Result<String, Err
             "1/(1+exp(x+exp(x^2))+exp(x)*exp(exp(x^2)))-x*(1+2*x*exp(x^2))*(exp(x+exp(x^2))+exp(x)*exp(exp(x^2)))/(1+exp(x+exp(x^2))+exp(x)*exp(exp(x^2)))^2",
             "exp(1/log(1+log(x+1)^2)-log(1+log(x+1)^2)/2)*(1-2*log(x+1)^2/log(1+log(x+1)^2)^2)/((x+1)*(1+log(x+1)^2))",
         ][I],
+    )
+}
+
+fn high_order_risch_pole(session: &Session<'_, '_>) -> Result<String, Error> {
+    let x = declared(session.ctx(), "x", "Reals")?;
+    checked_primitive_with(
+        session,
+        x,
+        "((2+exp(x^2))-28*x*(x+1)*exp(x^2))/(2+exp(x^2))^15",
+        IntegrateOptions {
+            method: IntegrateMethod::Risch,
+            ..Default::default()
+        },
     )
 }
 
@@ -609,6 +630,7 @@ pub(crate) fn programs() -> Vec<(String, crate::session::Program)> {
         ("risch-mixed-exponential-coordinates", nested_tower::<18>),
         ("risch-fractional-primitive-mode", nested_tower::<19>),
         ("risch-primitive-shift-product", primitive_shift_product),
+        ("risch-high-order-normal-pole", high_order_risch_pole),
         ("rational-keyhole", contour::<0>),
         ("fourier-semicircle", contour::<1>),
         ("logarithmic-keyhole", contour::<2>),

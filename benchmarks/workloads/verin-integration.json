@@ -399,6 +399,24 @@
     }
    },
    {
+    "id": "verin:integrate:risch-high-order-normal-pole",
+    "title": "Hermite reduction of a fifteenth-order tower pole",
+    "source": {
+     "kind": "verin",
+     "pointer": "crates/benchmarks/src/programs/integration.rs",
+     "license": "MIT OR Apache-2.0 OR BSD-3-Clause",
+     "redistributable": true
+    },
+    "program": {
+     "language": "rust",
+     "function": "integration::high_order_risch_pole"
+    },
+    "translation": "Use the explicit Risch method and verify the recovered rational primitive by differentiation.",
+    "expected": {
+     "text": "complete, checked derivative"
+    }
+   },
+   {
     "id": "verin:integrate:rational-keyhole",
     "title": "Half-line rational integral with repeated poles",
     "source": {

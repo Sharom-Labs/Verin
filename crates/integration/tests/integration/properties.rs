@@ -1074,3 +1074,41 @@ fn inverse_hyperbolic_compositions_can_use_elementary_osr_rules() {
         Ok(())
     });
 }
+
+#[test]
+#[ignore = "slow: differential Hermite reduction of high-order tower poles"]
+fn risch_reduces_high_multiplicities_before_limiting_residue_degree() {
+    use crate::engine::*;
+    use verin_checking::checkers::{ClosedEvaluation, RealComponent, evaluate_closed};
+
+    with_plain_ctx(|ctx| {
+        declare(ctx, &[("x", "PositiveReals")]);
+        let x = parse(ctx, "x");
+        for (t, dt) in [("exp(x^2)", "2*x*exp(x^2)"), ("log(x)", "1/x")] {
+            let d = format!("2+{t}");
+            for n in [12, 14] {
+                // D[(x+1)/(2+t)^n], written over one denominator so
+                // the exact derivative cannot be recognized by a pullback.
+                let source = parse(ctx, &format!("(({d})-{n}*(x+1)*({dt}))/({d})^{}", n + 1));
+                let result = integrate_with(ctx, source, "x", "risch")?;
+                assert!(
+                    ctx.is_complete(result, Default::default())?,
+                    "{}",
+                    text(ctx, result)
+                );
+                let back = ctx.force(ctx.derivative(result, x, DerivativeOptions::default())?)?;
+                for point in ["1/2", "3/2"] {
+                    let at =
+                        |expr| ctx.substitute(expr, &[(x, parse(ctx, point))], Default::default());
+                    let delta = ctx.add(at(back)?, ctx.multiply(parse(ctx, "-1"), at(source)?)?)?;
+                    assert!(match evaluate_closed(ctx, delta, 38)? {
+                        ClosedEvaluation::Real(RealComponent::Exact(q)) => q.is_zero(),
+                        ClosedEvaluation::Real(RealComponent::Enclosed(b)) => b.contains_zero(),
+                        _ => false,
+                    });
+                }
+            }
+        }
+        Ok(())
+    });
+}
