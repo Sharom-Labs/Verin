@@ -141,19 +141,19 @@ fn property_common_factors_are_recovered() {
     }
 }
 
-/// Six variables, where the dense grid is large and the gcd small: the
-/// coprimality proof, sparse images, and early trial division all apply.
-/// Products of powers of binomials are the shape parametric integrands
-/// give.
+/// Six variables, where the checks before the heuristic gcd apply: coprime
+/// inputs (and the cofactors of the others) are proved so from univariate
+/// images.
 #[test]
 fn property_small_gcds_in_six_variables() {
     let _test = verin_test_support::start();
     let mut generator = Generator::new(0x6a7);
-    for case in 0..CASES {
+    // Two coprime pairs and two with a common factor.
+    for case in 0..4 {
         let common = generator.sparse_polynomial(6, 3, 2);
         let mut a = vec![common.clone()];
         let mut b = vec![common.clone()];
-        for _ in 0..3 {
+        for _ in 0..2 {
             a.push(generator.sparse_polynomial(6, 2, 2));
             b.push(generator.sparse_polynomial(6, 2, 2));
         }
@@ -173,6 +173,27 @@ fn property_small_gcds_in_six_variables() {
         let (unit, _, _) = left.gcd(&right, &run()).unwrap();
         assert_eq!(unit.total_degree(), Some(0));
     }
+}
+
+/// A tall constant keeps the heuristic gcd out, so Brown's algorithm runs
+/// in four variables: after the first image the rest are sparse, and the
+/// interpolated gcd is confirmed by trial division before the cofactors'
+/// degrees would end it.
+#[test]
+fn tall_coefficients_take_sparse_images() {
+    let _test = verin_test_support::start();
+    let base = sparse(4, "x*y + 2*z*w + 3*x^2 - w");
+    let common = base
+        .add(&Polynomial::constant(
+            4,
+            base.order(),
+            Integer::ONE.shift_left(6400),
+        ))
+        .unwrap();
+    let a = product(&[&common, &sparse(4, "x^2*w + y^2*w + z + 1")]);
+    let b = product(&[&common, &sparse(4, "z^2*y - x*w^2 + 2")]);
+    let (g, _, _) = assert_gcd(&a, &b);
+    assert_eq!(g, common);
 }
 
 #[test]

@@ -28,6 +28,9 @@ use super::variables::{
 use super::{Monomial, MonomialOrder, MultivariateIntegerPolynomial};
 use crate::{IntegerPolynomial, PolynomialError};
 
+/// Variables from which divisibility and coprimality are checked first.
+const MANY_VARIABLES: usize = 4;
+
 type Triple = (
     MultivariateIntegerPolynomial,
     MultivariateIntegerPolynomial,
@@ -64,13 +67,14 @@ impl MultivariateIntegerPolynomial {
         // high powers of a variable from widening Brown's dense grid.
         let left_shift = lowest_exponents(&left);
         let right_shift = lowest_exponents(&right);
-        let common: Vec<u32> = left_shift
-            .iter()
-            .zip(&right_shift)
-            .map(|(a, b)| *a.min(b))
-            .collect();
-        let left = shift(&left, &left_shift, false)?;
-        let right = shift(&right, &right_shift, false)?;
+        let left = match &left_shift {
+            Some(by) => shift(&left, by, false)?,
+            None => left,
+        };
+        let right = match &right_shift {
+            Some(by) => shift(&right, by, false)?,
+            None => right,
+        };
         let chosen = choose_variables(&left, &right);
         let (gcd, left, right) = if is_constant(&left) || is_constant(&right) {
             let one = MultivariateIntegerPolynomial::constant(count, order, Integer::ONE);
@@ -93,15 +97,26 @@ impl MultivariateIntegerPolynomial {
                 restore_variables(&right, &chosen, count, order)?,
             )
         };
-        let left_rest: Vec<u32> = left_shift.iter().zip(&common).map(|(a, c)| a - c).collect();
-        let right_rest: Vec<u32> = right_shift
-            .iter()
-            .zip(&common)
-            .map(|(a, c)| a - c)
-            .collect();
-        let gcd = shift(&gcd, &common, true)?;
-        let left = shift(&left, &left_rest, true)?;
-        let right = shift(&right, &right_rest, true)?;
+        let (gcd, left, right) = if left_shift.is_none() && right_shift.is_none() {
+            (gcd, left, right)
+        } else {
+            let zero = vec![0; count];
+            let left_shift = left_shift.unwrap_or_else(|| zero.clone());
+            let right_shift = right_shift.unwrap_or(zero);
+            let common: Vec<u32> = left_shift
+                .iter()
+                .zip(&right_shift)
+                .map(|(a, b)| *a.min(b))
+                .collect();
+            let rest = |shift: &[u32]| -> Vec<u32> {
+                shift.iter().zip(&common).map(|(a, c)| a - c).collect()
+            };
+            (
+                shift(&gcd, &common, true)?,
+                shift(&left, &rest(&left_shift), true)?,
+                shift(&right, &rest(&right_shift), true)?,
+            )
+        };
         let left_scale = left_content.divide_floor(&content, run)?.0;
         let right_scale = right_content.divide_floor(&content, run)?.0;
         let negative = gcd.leading_term().is_some_and(|term| term.1.is_negative());
@@ -118,21 +133,24 @@ impl MultivariateIntegerPolynomial {
     }
 }
 
-/// The lowest exponent of each variable over the terms.
-fn lowest_exponents(polynomial: &MultivariateIntegerPolynomial) -> Vec<u32> {
-    let mut lowest: Option<Vec<u32>> = None;
+/// The lowest exponent of each variable over the terms, or `None` when
+/// all are zero. In lexicographic order the last term is the smallest: a
+/// constant term there settles it without looking further.
+fn lowest_exponents(polynomial: &MultivariateIntegerPolynomial) -> Option<Vec<u32>> {
+    let (last, _) = polynomial.terms().last()?;
+    if last.exponents().iter().all(|&exponent| exponent == 0) {
+        return None;
+    }
+    let mut lowest = last.exponents().to_vec();
     for (monomial, _) in polynomial.terms() {
-        let exponents = monomial.exponents();
-        match &mut lowest {
-            None => lowest = Some(exponents.to_vec()),
-            Some(lowest) => {
-                for (low, &exponent) in lowest.iter_mut().zip(exponents) {
-                    *low = (*low).min(exponent);
-                }
-            }
+        for (low, &exponent) in lowest.iter_mut().zip(monomial.exponents()) {
+            *low = (*low).min(exponent);
         }
     }
-    lowest.unwrap_or_else(|| vec![0; polynomial.variable_count()])
+    lowest
+        .iter()
+        .any(|&exponent| exponent > 0)
+        .then_some(lowest)
 }
 
 /// `polynomial` times (or, without `up`, divided by) the monomial with
@@ -235,19 +253,27 @@ fn primitive_gcd(
             deflate(&right, &steps, true)?,
         ));
     }
-    let one =
-        MultivariateIntegerPolynomial::constant(count, MonomialOrder::Lexicographic, Integer::ONE);
-    // One dividing the other (equal inputs, a factor and its multiple)
-    // is common and cheap to see: the division stops at the first term
-    // that does not divide.
-    if let Some(quotient) = divides(right, left, run)? {
-        return Ok((right.clone(), quotient, one));
-    }
-    if let Some(quotient) = divides(left, right, run)? {
-        return Ok((left.clone(), one, quotient));
-    }
-    if coprime::coprime(left, right, run)? {
-        return Ok((one, left.clone(), right.clone()));
+    // With few variables the heuristic gcd is fast and these checks would
+    // only add to it. With more, its evaluation points grow with every
+    // level and it gives way to Brown's algorithm, so the cheap cases are
+    // worth seeing first: one dividing the other (equal inputs, a factor
+    // and its multiple; the division stops at the first term that does
+    // not divide), or a proof that the two are coprime.
+    if count >= MANY_VARIABLES {
+        let one = MultivariateIntegerPolynomial::constant(
+            count,
+            MonomialOrder::Lexicographic,
+            Integer::ONE,
+        );
+        if let Some(quotient) = divides(right, left, run)? {
+            return Ok((right.clone(), quotient, one));
+        }
+        if let Some(quotient) = divides(left, right, run)? {
+            return Ok((left.clone(), one, quotient));
+        }
+        if coprime::coprime(left, right, run)? {
+            return Ok((one, left.clone(), right.clone()));
+        }
     }
     if let Some(result) = heuristic::heuristic_gcd(left, right, count, run)? {
         return Ok(result);
