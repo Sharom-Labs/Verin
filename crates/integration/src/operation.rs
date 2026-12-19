@@ -742,31 +742,65 @@ impl Integrator<'_, '_> {
         if fraction.denominator.is_zero() {
             return Ok(None);
         }
-        if matches!(self.method, Method::Automatic | Method::Algorithms)
-            && fraction.denominator.degree() == Some(2)
+        let quadratic = fraction.denominator.degree() == Some(2)
             && fraction.numerator.degree_or_zero() <= 6
             && parameters.len() <= 8
             // The unshifted quadratics with a small parameter field
             // already have a compact split in the logarithmic algorithm.
             && (parameters.len() > 3 || !field.is_zero(&fraction.denominator.coefficient(&field, 1)))
-            && self.is_real(self.variable)?
-        {
+            && self.is_real(self.variable)?;
+        let by_quadratic = |field: &ParameterField<'_, '_>| -> Result<Option<Expr>, Error> {
             let builder = self.builder(parameters.clone())?;
-            if builder.real
-                && let Some(value) =
-                    rational::quadratic::integrate(self, &builder, &field, e, &fraction)?
+            if !builder.real {
+                return Ok(None);
+            }
+            rational::quadratic::integrate(self, &builder, field, e, &fraction)
+        };
+        if self.method == Method::Automatic
+            && quadratic
+            && let Some(value) = by_quadratic(&field)?
+        {
+            return Ok(Some(value));
+        }
+        let generic = self.rational_generic(e, &field, &fraction, parameters.clone(), depth)?;
+        // The algorithms behind Rubi's residuals and radical charts keep the
+        // logarithmic algorithm's answer, and use the quadratic case split
+        // only where that answer is incomplete.
+        if self.method == Method::Algorithms
+            && quadratic
+            && match generic {
+                Some(value) => !verin_rewriting::is_complete(ctx, value)?,
+                None => true,
+            }
+        {
+            let field = ParameterField::new(ctx, parameters.len());
+            if let Some(value) = by_quadratic(&field)?
+                && verin_rewriting::is_complete(ctx, value)?
             {
                 return Ok(Some(value));
             }
         }
+        Ok(generic)
+    }
+
+    /// The logarithmic algorithm over the parameters, split on every
+    /// condition it inverted.
+    fn rational_generic(
+        &self,
+        e: Expr,
+        field: &ParameterField<'_, '_>,
+        fraction: &reading::Fraction,
+        parameters: Vec<Expr>,
+        depth: u32,
+    ) -> Result<Option<Expr>, Error> {
         field.recording.set(true);
-        let result = match rational::integrate(&field, &fraction.numerator, &fraction.denominator) {
+        let result = match rational::integrate(field, &fraction.numerator, &fraction.denominator) {
             Ok(result) => result,
             Err(error) if is_not_a_field(&error) => return Ok(None),
             Err(error) => return Err(error),
         };
         let builder = self.builder(parameters)?;
-        let generic = match build::antiderivative(&field, &builder, &result) {
+        let generic = match build::antiderivative(field, &builder, &result) {
             Ok(Some(value)) => self.with_derivative_guards(value)?,
             Ok(None) => return Ok(None),
             Err(error) if is_not_a_field(&error) => return Ok(None),
