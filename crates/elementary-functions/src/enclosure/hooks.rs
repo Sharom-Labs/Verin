@@ -111,15 +111,33 @@ pub(crate) fn arctan_xy(ctx: &Ctx<'_>, arguments: &[Value]) -> Result<Value, Err
 }
 
 pub(crate) fn sinh(ctx: &Ctx<'_>, arguments: &[Value]) -> Result<Value, Error> {
-    unary(ctx, arguments, hyperbolic::sinh)
+    unary(ctx, arguments, |z, bits, run| {
+        if bits >= super::fast_exponential::THRESHOLD {
+            super::fast_hyperbolic::sinh(z, bits, run)
+        } else {
+            hyperbolic::sinh(z, bits, run)
+        }
+    })
 }
 
 pub(crate) fn cosh(ctx: &Ctx<'_>, arguments: &[Value]) -> Result<Value, Error> {
-    unary(ctx, arguments, hyperbolic::cosh)
+    unary(ctx, arguments, |z, bits, run| {
+        if bits >= super::fast_exponential::THRESHOLD {
+            super::fast_hyperbolic::cosh(z, bits, run)
+        } else {
+            hyperbolic::cosh(z, bits, run)
+        }
+    })
 }
 
 pub(crate) fn tanh(ctx: &Ctx<'_>, arguments: &[Value]) -> Result<Value, Error> {
-    unary(ctx, arguments, hyperbolic::tanh)
+    unary(ctx, arguments, |z, bits, run| {
+        if bits >= super::fast_exponential::THRESHOLD {
+            super::fast_hyperbolic::tanh(z, bits, run)
+        } else {
+            hyperbolic::tanh(z, bits, run)
+        }
+    })
 }
 
 pub(crate) fn arsinh(ctx: &Ctx<'_>, arguments: &[Value]) -> Result<Value, Error> {

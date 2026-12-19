@@ -476,3 +476,44 @@ fn high_precision_circular_functions_contain_complex_references() {
         Ok(())
     });
 }
+
+#[test]
+#[ignore = "slow: independent high-precision complex circular series"]
+fn hyperbolic_functions_enclose_independent_rotated_circular_series() {
+    with_ctx(|ctx| {
+        let bits = 2_176;
+        let work = bits + 112;
+        let point = Region::exact(ctx, &rational(ctx, -5, 4), &rational(ctx, 3, 8));
+        let rotated = Region {
+            real: point.imaginary.negate(),
+            imaginary: point.real.clone(),
+        };
+        // sinh(z)=-i sin(iz), cosh(z)=cos(iz); the reference evaluates
+        // real exp and the circular series independently of the fast path.
+        let sine = expected(Function::Sin, &rotated, work).unwrap();
+        let sh = Region {
+            real: sine.imaginary,
+            imaginary: sine.real.negate(),
+        };
+        let ch = expected(Function::Cos, &rotated, work).unwrap();
+        let run = ctx.run();
+        let product = |a: &Ball, b: &Ball| a.multiply(b, work, run);
+        let norm =
+            product(&ch.real, &ch.real)?.add(&product(&ch.imaginary, &ch.imaginary)?, work)?;
+        let th = Region {
+            real: product(&sh.real, &ch.real)?
+                .add(&product(&sh.imaginary, &ch.imaginary)?, work)?
+                .divide(&norm, work, run)?,
+            imaginary: product(&sh.imaginary, &ch.real)?
+                .subtract(&product(&sh.real, &ch.imaginary)?, work)?
+                .divide(&norm, work, run)?,
+        };
+        for (name, target) in [("sinh", sh), ("cosh", ch), ("tanh", th)] {
+            let id = ctx.registry().function(name).unwrap();
+            let actual = enclose(ctx, id, std::slice::from_ref(&point), bits)?;
+            assert!(contains(&actual, &target), "{name}");
+            assert!(actual.narrower_than(bits as i64 - 8), "{name}");
+        }
+        Ok(())
+    });
+}

@@ -178,6 +178,39 @@ real kernels for their circular and hyperbolic components. Independent
 series check complex sine and cosine, and a separate double-angle formula
 checks complex tangent.
 
+| Direct hyperbolic | Digits | Verin before | Verin after | mpmath |
+|---|---:|---:|---:|---:|
+| `sinh(5/4)` | 53 | 5.69 | 1.68 | 0.11 |
+| `sinh(5/4)` | 1,000 | 135.21 | 14.98 | 3.87 |
+| `sinh(5/4)` | 10,000 | ≥187,314.31 | 502.86 | 309.41 |
+| `sinh(5/4)` | 30,000 | ≥206,021.50 | 3,691.68 | 2,670.16 |
+| `sinh(5/4 + 3I/8)` | 53 | 3.71 | 3.42 | 0.32 |
+| `sinh(5/4 + 3I/8)` | 1,000 | 413.65 | 30.19 | 7.81 |
+| `sinh(5/4 + 3I/8)` | 10,000 | ≥185,716.51 | 1,028.82 | 622.13 |
+| `sinh(5/4 + 3I/8)` | 30,000 | ≥206,975.38 | 7,486.02 | 5,367.17 |
+| `cosh(5/4)` | 53 | 1.68 | 1.68 | 0.11 |
+| `cosh(5/4)` | 1,000 | 135.15 | 14.88 | 3.86 |
+| `cosh(5/4)` | 10,000 | ≥199,763.90 | 504.35 | 309.14 |
+| `cosh(5/4)` | 30,000 | ≥208,101.01 | 3,691.59 | 2,681.31 |
+| `cosh(5/4 + 3I/8)` | 53 | 3.40 | 3.42 | 0.33 |
+| `cosh(5/4 + 3I/8)` | 1,000 | 413.77 | 30.06 | 7.80 |
+| `cosh(5/4 + 3I/8)` | 10,000 | ≥196,266.78 | 1,029.85 | 622.17 |
+| `cosh(5/4 + 3I/8)` | 30,000 | ≥207,508.91 | 7,480.84 | 5,367.00 |
+| `tanh(5/4)` | 53 | 1.72 | 1.74 | 0.11 |
+| `tanh(5/4)` | 1,000 | 136.92 | 14.79 | 4.00 |
+| `tanh(5/4)` | 10,000 | ≥190,756.29 | 509.36 | 318.82 |
+| `tanh(5/4)` | 30,000 | ≥203,890.87 | 3,717.80 | 2,718.05 |
+| `tanh(5/4 + 3I/8)` | 53 | 3.50 | 3.48 | 0.89 |
+| `tanh(5/4 + 3I/8)` | 1,000 | 443.46 | 30.39 | 13.96 |
+| `tanh(5/4 + 3I/8)` | 10,000 | ≥191,716.97 | 1,060.94 | 895.42 |
+| `tanh(5/4 + 3I/8)` | 30,000 | ≥207,202.51 | 7,752.09 | 7,244.10 |
+
+A `≥` before-count is a 12-second lower bound. The direct hyperbolic
+functions share the high-precision exponential and circular enclosures.
+They retain the near-zero and saturation bounds for real arguments, and
+the denominator check for complex `tanh`. Independent rotated circular
+series give inclusion checks for all three complex outputs.
+
 ### Literal readings and complex enclosures (approved 2026-12-18)
 
 - `exact(value)` reads decimal text exactly, including signed exponents:
