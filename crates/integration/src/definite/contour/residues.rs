@@ -101,18 +101,19 @@ impl Contour<'_, '_, '_> {
         let k = self.k;
         let b = self.b;
         let scale = k.divide(&u.leading_coefficient(k), &v.leading_coefficient(k))?;
-        if !absolute && scale.signum() < 0 {
-            return Ok(None);
-        }
         let constant = b.logarithm(b.rational(&scale.abs())?, false)?;
         let mut factors = Vec::new();
+        let mut odd = Q::constant(k, k.one());
         for (poly, sign) in [(u, 1_i64), (v, -1)] {
             for (j, squarefree) in p::square_free(k, poly)?.into_iter().enumerate() {
                 for factor in k.irreducible_factors(&squarefree)? {
-                    let Some(complete) = self.each_root(&factor, |location, root| {
+                    let mut real = false;
+                    let Some(_) = self.each_root(&factor, |location, root| {
                         let multiplicity = match location {
-                            RootLocation::Real(_) if !absolute => return Ok(false),
-                            RootLocation::Real(_) => 1,
+                            RootLocation::Real(_) => {
+                                real = true;
+                                1
+                            }
                             RootLocation::Complex(z) if z.imaginary_upper.signum() <= 0 => 2,
                             _ => return Ok(true),
                         };
@@ -122,44 +123,95 @@ impl Contour<'_, '_, '_> {
                     else {
                         return Ok(None);
                     };
-                    if !complete {
-                        return Ok(None);
+                    if !absolute && real && j % 2 == 0 {
+                        odd = p::multiply(k, &odd, &factor)?;
                     }
                 }
             }
         }
-        let mut residues = Vec::new();
+        let mut negative = scale.signum() < 0;
+        // Im Log(x-r+i0) is pi to the left of r and zero to the
+        // right. The negative-sign indicator changes only at odd-order
+        // real roots/poles; encode those jumps in a second analytic weight.
+        let start = if !absolute && negative {
+            b.multiply(&[self.i, self.pi])?
+        } else {
+            b.integer(0)?
+        };
+        let mut phase = Vec::new();
+        if odd.degree_or_zero() != 0 {
+            let Some(root_fn) = b.ctx.registry().function("root") else {
+                return Ok(None);
+            };
+            let (_, integer) = RationalPolynomial::new(odd.coefficients().to_vec())
+                .content_and_primitive_part(k.ctx.run())
+                .map_err(crate::polynomial_error)?;
+            let count = integer
+                .isolate_real_roots(k.ctx.run())
+                .map_err(crate::polynomial_error)?
+                .len();
+            let poly = b
+                .ctx
+                .lambda(1, build::polynomial(k, b, &odd, b.ctx.slot(0)?)?)?;
+            for j in (0..count).rev() {
+                let root = b.ctx.construct(root_fn, &[poly, b.integer(j as i64)?])?;
+                phase.push((root, if negative { -1 } else { 1 }));
+                negative = !negative;
+            }
+        }
+        let phase_needed = !phase.is_empty() || !absolute && scale.signum() < 0;
+        let mut values = Vec::new();
+        let mut arguments = Vec::new();
         if !self.each_pole(a, d, |location, root, jet| {
             match location {
                 RootLocation::Real(_) => return Ok(false),
                 RootLocation::Complex(z) if z.imaginary_lower.signum() >= 0 => {}
                 _ => return Ok(true),
             }
-            let mut weight = vec![b.integer(0)?; jet.len()];
-            weight[0] = constant;
-            for &(branch, n) in &factors {
-                let difference = b.add(&[root, b.multiply(&[b.integer(-1)?, branch])?])?;
-                weight[0] = b.add(&[
-                    weight[0],
-                    b.multiply(&[b.integer(n)?, b.logarithm(difference, false)?])?,
-                ])?;
-                let inverse = b.divide(b.integer(-1)?, difference)?;
-                let mut coefficient = b.integer(-n)?;
-                for (j, term) in weight.iter_mut().enumerate().skip(1) {
-                    coefficient = b.multiply(&[coefficient, inverse])?;
-                    *term = b.add(&[*term, b.divide(coefficient, b.integer(j as i64)?)?])?;
-                }
+            let weight = self.logarithm_jet(root, jet.len(), constant, &factors)?;
+            values.push(self.residue(root, jet, &weight)?);
+            if phase_needed {
+                let weight = self.logarithm_jet(root, jet.len(), start, &phase)?;
+                arguments.push(self.residue(root, jet, &weight)?);
             }
-            residues.push(self.residue(root, jet, &weight)?);
             Ok(true)
         })? {
             return Ok(None);
         }
-        b.function(
-            "real_part",
-            b.multiply(&[b.integer(2)?, self.pi, self.i, b.add(&residues)?])?,
-        )
-        .map(Some)
+        let scale = b.multiply(&[b.integer(2)?, self.pi, self.i])?;
+        let sum = |terms: &[Expr]| b.multiply(&[scale, b.add(terms)?]);
+        let real = b.function("real_part", sum(&values)?)?;
+        if !phase_needed {
+            return Ok(Some(real));
+        }
+        let imaginary = b.function("imaginary_part", sum(&arguments)?)?;
+        b.add(&[real, b.multiply(&[self.i, imaginary])?]).map(Some)
+    }
+
+    fn logarithm_jet(
+        &self,
+        root: Expr,
+        len: usize,
+        constant: Expr,
+        factors: &[(Expr, i64)],
+    ) -> Result<Vec<Expr>, Error> {
+        let b = self.b;
+        let mut weight = vec![b.integer(0)?; len];
+        weight[0] = constant;
+        for &(branch, n) in factors {
+            let difference = b.add(&[root, b.multiply(&[b.integer(-1)?, branch])?])?;
+            weight[0] = b.add(&[
+                weight[0],
+                b.multiply(&[b.integer(n)?, b.logarithm(difference, false)?])?,
+            ])?;
+            let inverse = b.divide(b.integer(-1)?, difference)?;
+            let mut coefficient = b.integer(-n)?;
+            for (j, term) in weight.iter_mut().enumerate().skip(1) {
+                coefficient = b.multiply(&[coefficient, inverse])?;
+                *term = b.add(&[*term, b.divide(coefficient, b.integer(j as i64)?)?])?;
+            }
+        }
+        Ok(weight)
     }
 
     pub(super) fn keyhole(

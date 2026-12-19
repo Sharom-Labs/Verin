@@ -118,6 +118,70 @@ fn keyhole_branch_and_simple_indentation() {
 }
 
 #[test]
+#[ignore = "slow: independent certified quadrature across rational logarithm cuts"]
+fn principal_rational_logarithm_agrees_with_piecewise_quadrature() {
+    with_plain_ctx(|ctx| {
+        declare(ctx, &[("x", "Reals")]);
+        let x = parse(ctx, "x");
+        let body = |source: &str| -> Result<Expr, Error> {
+            let lambda = verin_rewriting::binder::abstract_body(ctx, parse(ctx, source), &[x])?;
+            let NodeView::Lambda { body, .. } = ctx.view(lambda)? else {
+                unreachable!()
+            };
+            Ok(body)
+        };
+        let input = parse(ctx, "log((x^2-1)/(x^2+4))/(1+x^2)");
+        let result = definite(ctx, input, "(-∞,∞)")?;
+        assert!(ctx.is_complete(result, Default::default())?);
+        let projection = |name| ctx.construct(ctx.registry().function(name).unwrap(), &[result]);
+        let r = |n| Rational::from_integer(Integer::from_i64(n));
+        let one = r(1);
+        let delta = r(1 << 16).reciprocal()?;
+        let panel = |source, a: &Rational, b: &Rational| {
+            Ok::<_, Error>(integrate_real(ctx, body(source)?, a, b, 27)?.expect("certified panel"))
+        };
+        let inside = "log((1-x^2)/(x^2+4))/(1+x^2)";
+        let outside = "log((x^2-1)/(x^2+4))/(1+x^2)";
+        let mut area = Ball::from_integer(&Integer::ZERO, 44)?;
+        for j in 0..16 {
+            let large = r(1_i64 << j).reciprocal()?;
+            let small = r(2_i64 << j).reciprocal()?;
+            let low = panel(
+                inside,
+                &one.subtract(&large, ctx.run())?,
+                &one.subtract(&small, ctx.run())?,
+            )?;
+            let high = panel(
+                outside,
+                &one.add(&small, ctx.run())?,
+                &one.add(&large, ctx.run())?,
+            )?;
+            area = area.add(&low, 44)?.add(&high, 44)?;
+        }
+        for j in 1..5 {
+            area = area.add(&panel(outside, &r(1_i64 << j), &r(2_i64 << j))?, 44)?;
+        }
+        let area = area.add(&area, 44)?;
+        // For |x-1|=s<=delta, the ratio's magnitude is at least s/6
+        // and at most one. Beyond 32 use |log(1-5/(x²+4))|<=10/x².
+        let omitted = r(4 * 19)
+            .multiply(&delta, ctx.run())?
+            .add(&r(20).divide(&r(3 * 32_i64.pow(3)), ctx.run())?, ctx.run())?;
+        let (lo, hi) = enclosed(ctx, projection("real_part")?)?
+            .subtract(&area, 44)?
+            .enclosure();
+        assert!(lo <= Rational::ZERO && hi >= omitted.negate());
+        let cut = panel("pi/(1+x^2)", &r(-1), &one)?;
+        assert!(
+            enclosed(ctx, projection("imaginary_part")?)?
+                .subtract(&cut, 44)?
+                .contains_zero()
+        );
+        Ok(())
+    });
+}
+
+#[test]
 #[ignore = "slow: certified panels near a logarithmic branch point"]
 fn monomial_logarithm_agrees_with_inverted_tail_quadrature() {
     with_plain_ctx(|ctx| {

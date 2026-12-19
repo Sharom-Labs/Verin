@@ -612,6 +612,9 @@ int main(void) {
     CHECK(verin_evaluate(ctx, definite, &definite) == VERIN_OK);
     CHECK(verin_is_complete(ctx, definite, NULL, &complete) == VERIN_OK && complete);
     verin_value_free(ray_bits);
+    CHECK(verin_integrate(ctx, parse(ctx, "log((t^2-1)/(t^2+4))/(1+t^2)"), t, &integration, &definite) == VERIN_OK);
+    CHECK(verin_evaluate(ctx, definite, &definite) == VERIN_OK);
+    CHECK(verin_is_complete(ctx, definite, NULL, &complete) == VERIN_OK && complete);
     verin_value_free(over);
 
     /* A parameter split can occur inside the antiderivative's product. */

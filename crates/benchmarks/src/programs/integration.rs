@@ -218,6 +218,11 @@ fn contour<const I: usize>(session: &Session<'_, '_>) -> Result<String, Error> {
         ("log((x^2+4)/(x^2+9))/(x^2+1)", "(-∞,∞)", "2*pi*log(3/4)"),
         ("cos(x-pi/2)/x", "(0,∞)", "pi/2"),
         ("log(x^2)^2/(1+x^2)", "(0,∞)", "pi^3/2"),
+        (
+            "log((x^2-1)/(x^2+4))/(1+x^2)",
+            "(-∞,∞)",
+            "pi*log(2/9)+I*pi^2/2",
+        ),
     ][I];
     let f = parse(ctx, input)?;
     let over = Some(Value::Expr(parse(ctx, bounds)?));
@@ -258,12 +263,29 @@ fn contour<const I: usize>(session: &Session<'_, '_>) -> Result<String, Error> {
         };
         Ok((*lo, *hi))
     };
-    let (lo, hi) = interval(answer)?;
-    let (reference_lo, reference_hi) = interval(parse(ctx, expected)?)?;
-    for (a, b) in [(lo, reference_hi), (reference_lo, hi)] {
-        let condition = ctx.construct_builtin(BuiltinFunction::LessOrEqual, &[a, b])?;
-        if ctx.always(condition, Default::default())? != Truth::True {
-            return Err(error());
+    let reference = parse(ctx, expected)?;
+    let parts = if I == 9 {
+        ["real_part", "imaginary_part"]
+            .into_iter()
+            .map(|name| {
+                let f = ctx.registry().function(name).ok_or_else(error)?;
+                Ok::<_, Error>((
+                    ctx.construct(f, &[answer])?,
+                    ctx.construct(f, &[reference])?,
+                ))
+            })
+            .collect::<Result<Vec<_>, _>>()?
+    } else {
+        vec![(answer, reference)]
+    };
+    for (answer, reference) in parts {
+        let (lo, hi) = interval(answer)?;
+        let (reference_lo, reference_hi) = interval(reference)?;
+        for (a, b) in [(lo, reference_hi), (reference_lo, hi)] {
+            let condition = ctx.construct_builtin(BuiltinFunction::LessOrEqual, &[a, b])?;
+            if ctx.always(condition, Default::default())? != Truth::True {
+                return Err(error());
+            }
         }
     }
     Ok("complete, enclosed reference".into())
@@ -471,6 +493,7 @@ pub(crate) fn programs() -> Vec<(String, crate::session::Program)> {
         ("complex-root-logarithmic-weight", contour::<6>),
         ("quarter-turn-fourier-contour", contour::<7>),
         ("monomial-logarithm-keyhole", contour::<8>),
+        ("principal-logarithm-real-cuts", contour::<9>),
         ("oscillatory-tail-quadrature", weighted_quadrature::<0>),
         ("damped-tail-quadrature", weighted_quadrature::<1>),
         ("removable-sine-tail-quadrature", weighted_quadrature::<2>),

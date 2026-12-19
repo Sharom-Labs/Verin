@@ -127,9 +127,13 @@ combination is analytic in the open upper half-plane, so the real part
 of the semicircle residue sum gives the `log(abs(·))` moment. This
 requires a rational factor with no real poles and degree gap at least
 two. At real zeros and poles of the log argument, the boundary growth
-is logarithmic and the small arcs vanish. The ordinary principal `log`
-uses the same rule only when its rational argument has no real zeros or
-poles and has a positive leading ratio, so it is positive everywhere.
+is logarithmic and the small arcs vanish. For the principal `log`, a
+second analytic weight represents the imaginary part: start with `iπ`
+if the argument is negative at positive infinity, and add signed
+upper-boundary `Log(z-r)` terms at its odd-order real zeros and poles.
+Each such term adds or removes `π` from the imaginary part to the left
+of `r`. Take the imaginary part of this second residue sum. Even-order
+real zeros and poles do not change the sign.
 On a half-line, reflection around its finite endpoint also works when the
 rational factor and the logarithmic weight are even in that coordinate.
 

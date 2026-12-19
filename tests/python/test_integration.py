@@ -335,6 +335,23 @@ def test_weighted_improper_quadrature_certifies_the_tail(source, endpoints, refe
     assert not (exact(reference) + exact("0.00000001")).element_of(enclosure).sometimes()
 
 
+@pytest.mark.parametrize("argument, over_left, reference", [
+    ("(r^2-1)/(r^2+4)", "-∞", ("-4.7251985001428034", "4.9348022005446790")),
+    ("-(r^2-4)/(r^2+4)", "0", ("-0.9232931341672712", "1.4565919222914048")),
+    ("(r^2+4)/(r^2-1)^2", "-∞", ("2.5476124098392008", "0")),
+])
+def test_principal_rational_logarithm_uses_signed_branch_cuts(argument, over_left, reference):
+    from verin import exact, infinity
+
+    source = Expression.parse(f"log({argument})/(1+r^2)")
+    result = source.integrate(r, over=(Expression.parse(over_left), infinity))
+    assert result.is_complete()
+    enclosure = result.evaluate().numeric(bits=26).enclosure
+    intervals = (enclosure.real, enclosure.imaginary) if reference[1] != "0" else (enclosure,)
+    for expected, interval in zip(reference, intervals):
+        assert exact(expected).element_of(interval).always()
+
+
 def test_keyhole_with_a_multiple_logarithmic_zero():
     from verin import exact, infinity
 
