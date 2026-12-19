@@ -1,5 +1,5 @@
 //! Writes the typed Rust API, the Python layer, and the C surface (and
-//! later documentation skeletons) from the operation declarations.
+//! documentation skeletons and reachability tests) from the operation declarations.
 //!
 //! Run by `just generate`; `just generate --check` fails when the committed
 //! output differs. Files are rewritten only when their content changes, so
@@ -8,10 +8,12 @@
 //! its own area's files.
 
 mod c;
+mod documentation;
 mod elementary;
 mod files;
 mod names;
 mod python;
+mod reachability;
 mod rust;
 mod session;
 
@@ -49,6 +51,8 @@ pub fn generate(operations: &[&Operation]) -> Result<Vec<OutputFile>, Vec<Proble
     files.extend(python::outputs(&areas));
     files.push(elementary::output(operations));
     files.extend(c::outputs(&areas));
+    files.extend(documentation::outputs(&areas));
+    files.extend(reachability::outputs(&areas));
     files.extend(session::GENERATED.files.iter().cloned());
     files.sort_by(|a, b| a.path.cmp(&b.path));
     Ok(files)

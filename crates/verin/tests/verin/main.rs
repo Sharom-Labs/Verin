@@ -7,6 +7,8 @@ mod extended_domains;
 mod numbers;
 mod printing;
 
+#[rustfmt::skip]
+mod reachability;
 mod registry;
 mod slice;
 mod support;

@@ -10,9 +10,9 @@
 //! file, then an include of each area's `verin/<area>.h`).
 
 mod header;
-mod names;
+pub(crate) mod names;
 mod rust;
-mod shapes;
+pub(crate) mod shapes;
 
 use std::collections::BTreeSet;
 

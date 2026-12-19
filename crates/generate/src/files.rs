@@ -42,6 +42,10 @@ impl Report {
 /// Directories the generator owns: every file directly in them is
 /// generated, and any file it no longer produces is stale.
 pub const GENERATED_DIRECTORIES: &[&str] = &[
+    "docs/reference/operations",
+    "crates/c/tests/c/reachability",
+    "tests/python/reachability",
+    "crates/verin/tests/verin/reachability",
     "crates/api/src/generated",
     "crates/elementary-functions/src/generated",
     "crates/python/src/generated",
