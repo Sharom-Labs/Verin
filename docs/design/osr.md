@@ -627,6 +627,16 @@ recurrence spent the whole time budget (1.1.2.4 #405: 9 s, against 40 ms by
 another route), so the search leaves them out. Most extension hits still need
 a residual the search cannot find.
 
+Two later changes recover those three without losing any other problem:
+- A case branch now takes the algorithms' complete answer over a rule's
+  partial one.
+- Parameter fractions now cancel before they multiply (Henrici).
+
+Separately, `auto`'s Rubi search on an input nothing else solved now gets
+the budget of `method="rubi"`. At `dbcac6fd` the sample gives 548 Rubi and
+793 `auto` complete (833 either). The remaining misses, by cause, are in
+[Rubi misses by cause](rubi-misses-2026-12-19.md).
+
 ### Residual agenda depth
 
 On the same 3,384 Rubi problems, a release build of the heap agenda ran both
