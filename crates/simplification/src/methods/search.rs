@@ -19,6 +19,23 @@ pub(crate) enum Move {
     Distribute,
 }
 
+/// The argument shape only needed by a subset of search moves.
+pub(crate) fn argument_head(
+    ctx: &verin_kernel::Ctx<'_>,
+    head: FunctionId,
+    args: &[Expr],
+) -> Result<Option<FunctionId>, Error> {
+    if head == B::Log.id()
+        && let [arg] = args
+    {
+        return Ok(match ctx.view(*arg)? {
+            NodeView::Call { function, .. } => Some(function),
+            _ => None,
+        });
+    }
+    super::base_head(ctx, head, args)
+}
+
 impl Move {
     pub(crate) fn for_method(method: &'static Method, moves: &mut Vec<Self>) {
         match method.name {
@@ -65,10 +82,10 @@ impl Move {
         }
     }
 
-    pub(crate) fn needs_power_base(self) -> bool {
+    pub(crate) fn needs_argument_head(self) -> bool {
         match self {
             Self::Guarded(method) => method.base_head.is_some(),
-            Self::Kronecker(_) | Self::Distribute => true,
+            Self::Kronecker(_) | Self::Distribute | Self::LogOfExp | Self::LogOfPower => true,
             _ => false,
         }
     }
@@ -93,7 +110,8 @@ impl Move {
             Self::Angle => is(B::Sin) || is(B::Cos),
             Self::ProductToSum => is(B::Multiply),
             Self::SumToProduct => is(B::Add),
-            Self::LogOfExp | Self::LogOfPower => is(B::Log),
+            Self::LogOfExp => is(B::Log) && base == Some(B::Exp.id()),
+            Self::LogOfPower => is(B::Log) && base == Some(B::Power.id()),
             Self::Distribute => is(B::Multiply) || (is(B::Power) && base == Some(B::Add.id())),
         }
     }

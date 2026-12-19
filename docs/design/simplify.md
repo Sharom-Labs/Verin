@@ -189,7 +189,7 @@ Completed passes store the current best expression without a work counter.
 
 ### Components batch: equal-result timing
 
-Paired release Python runs against landed search (`0e496568`), one process
+Paired release Python runs against the landed search merge, one process
 per side, cache off, nine alternating A/B pairs. Each repetition rotated
 strategy order and took the median of 17 batches of 20 calls. All 27
 inputs, including guarded double sine, agreed in all three strategies.
@@ -216,6 +216,25 @@ quadratic sum. The same 27 cases again agree; median ratios were 0.990×,
 The Kronecker batch kept the same rule ordering and the same 27 results.
 Median new/old ratios were 0.995×, 0.999×, and 1.001×; maximum per-case
 medians were 1.023×, 1.028× and 1.035×, within pair-to-pair variation.
+
+### Final method packs: equal-result timing
+
+The final comparison used the same source baseline for all three
+strategies (`main` at `9831cab2`). In release Python with the operation
+cache off, two persistent workers alternated measured batches per case.
+All 27 cases agreed in each of 21 paired rounds, for each strategy.
+Median new/old ratios were 0.994× (passes), 0.991× (search), and 0.995×
+(portfolio). The largest per-case medians were 1.030×, 1.028×, and
+1.026×; those cases varied across repeated runs. The paired runs did
+not show a reproducible material slowdown. This is a timing measurement,
+not a guarantee about any individual call.
+
+The passes record which named heads they actually visit. Absent heads
+therefore do not schedule unused Gamma, Bessel, Kronecker, component or
+piecewise moves. Search also screens by the argument heads needed by
+power and log moves before proposing them. The independent checker still
+checks every candidate used by search. No portfolio orders or knobs
+changed.
 
 ## Custom methods
 

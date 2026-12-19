@@ -14,7 +14,10 @@ use verin_kernel::{
 };
 
 use super::{Engine, enters};
-use crate::methods::{METHODS, search::Move};
+use crate::methods::{
+    METHODS,
+    search::{Move, argument_head},
+};
 use crate::options::Strategy;
 use crate::report::SimplifyStep;
 
@@ -205,7 +208,7 @@ impl Engine<'_, '_, '_> {
 
     fn saturate(&mut self, input: Expr, baseline: Expr, moves: &[Move]) -> Result<Expr, Error> {
         let ctx = self.tools.ctx;
-        let needs_base = moves.iter().copied().any(Move::needs_power_base);
+        let needs_base = moves.iter().copied().any(Move::needs_argument_head);
         let mut graph = Graph::default();
         let mut limits = Checks::default();
         let mut best = baseline;
@@ -242,23 +245,24 @@ impl Engine<'_, '_, '_> {
                 else {
                     continue;
                 };
-                if graph.nodes[id].children.is_empty() || self.may_be_infinite(expr)? {
+                if graph.nodes[id].children.is_empty() {
                     continue;
                 }
                 let base = if needs_base {
-                    crate::methods::base_head(ctx, function, arguments)?
+                    argument_head(ctx, function, arguments)?
                 } else {
                     None
                 };
-                for &rule in moves {
-                    if !rule.applies(
-                        function,
-                        base,
-                        self.tools.special.kronecker,
-                        self.tools.special.bessel,
-                    ) {
-                        continue;
-                    }
+                let special = self.tools.special;
+                let mut applicable = moves
+                    .iter()
+                    .copied()
+                    .filter(|rule| rule.applies(function, base, special.kronecker, special.bessel))
+                    .peekable();
+                if applicable.peek().is_none() || self.may_be_infinite(expr)? {
+                    continue;
+                }
+                for rule in applicable {
                     if !limits.visit(self)? {
                         break 'round;
                     }
@@ -446,7 +450,7 @@ impl Engine<'_, '_, '_> {
         limits: &mut Checks,
     ) -> Result<Expr, Error> {
         let ctx = self.tools.ctx;
-        let needs_base = rules.clone().any(|(_, rule)| rule.needs_power_base());
+        let needs_base = rules.clone().any(|(_, rule)| rule.needs_argument_head());
         let mut next: [Option<(u64, Expr)>; WIDTH] = [None; WIDTH];
         let mut seen = IdSet::default();
         let mut pending = Vec::new();
@@ -475,23 +479,22 @@ impl Engine<'_, '_, '_> {
                     }
                     _ => continue,
                 };
-                if self.may_be_infinite(part)? {
-                    continue;
-                }
                 let base = if needs_base {
-                    crate::methods::base_head(ctx, function, arguments)?
+                    argument_head(ctx, function, arguments)?
                 } else {
                     None
                 };
-                for (index, rule) in rules.clone() {
-                    if !rule.applies(
-                        function,
-                        base,
-                        self.tools.special.kronecker,
-                        self.tools.special.bessel,
-                    ) {
-                        continue;
-                    }
+                let special = self.tools.special;
+                let mut applicable = rules
+                    .clone()
+                    .filter(|(_, rule)| {
+                        rule.applies(function, base, special.kronecker, special.bessel)
+                    })
+                    .peekable();
+                if applicable.peek().is_none() || self.may_be_infinite(part)? {
+                    continue;
+                }
+                for (index, rule) in applicable {
                     if !limits.visit(self)? {
                         break 'parts;
                     }
