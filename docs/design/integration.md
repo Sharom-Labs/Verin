@@ -391,6 +391,16 @@ Require a bounded rational function in `t` and check that no dependence
 on `x` remains before solving it. Pull back by direct substitution;
 no logarithmic inverse is used.
 
+After ordinary OSR search and its existing coordinate retries, the real
+inverse-hyperbolic composition families can use a checked move:
+`arsinh(sinh(u))`, `sinh(arsinh(u))`, and `artanh(tanh(u))` lower to
+`u` for real `u`. `arcosh(cosh(u))` lowers to `|u|`, so only a decided
+sign or an even integer power permits reducing it to a signed power.
+The ordinary elementary rules solve the lowered integral in the same
+coordinate under the existing work limit. Require a complete primitive
+checked against the original integrand, not the lowered expression;
+do not carry over a rule replay or claim stronger evidence.
+
 On finite paths, a parameter-only split can occur inside a sum or
 product in the primitive, not just at the top level. Evaluate the two
 endpoints in each branch only after checking continuity of both the

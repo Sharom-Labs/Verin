@@ -345,3 +345,12 @@ def test_rational_exponentials_with_fractional_rates_use_one_coordinate():
     assert primitive.derivative(r).substitute({r: 0}).equal_to(
         Expression.parse("1/2")
     ).always()
+
+
+def test_osr_inverse_hyperbolic_move_keeps_both_real_sides():
+    f = Expression.parse("artanh(tanh(2+r))^4")
+    primitive = f.integrate(r, method="rubi")
+    assert primitive.is_complete()
+    derivative = primitive.derivative(r)
+    for point in (-3, -1):
+        assert derivative.substitute({r: point}).equal_to(Expression.parse("1")).always()

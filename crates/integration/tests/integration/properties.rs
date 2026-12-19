@@ -487,3 +487,35 @@ fn rational_exponential_modes_use_a_common_fractional_rate() {
         Ok(())
     });
 }
+
+#[test]
+#[ignore = "slow: exercise checked OSR inverse-wave moves across signs and at poles"]
+fn inverse_hyperbolic_compositions_can_use_elementary_osr_rules() {
+    use crate::engine::*;
+    with_plain_ctx(|ctx| {
+        declare(ctx, &[("x", "Reals")]);
+        let x = parse(ctx, "x");
+        let check = ctx.registry().checkers(ctx.operation("integrate").unwrap())[0];
+        for f in [
+            "artanh(tanh(2+x))^4",
+            "arsinh(sinh(2+x))^3",
+            "1/artanh(tanh(2+x))",
+            "arcosh(cosh(x))^4",
+        ] {
+            let input = parse(ctx, f);
+            let answer = integrate_with(ctx, input, "x", "rubi")?;
+            assert!(
+                ctx.is_complete(answer, IsCompleteOptions::default())?,
+                "{f}: {}",
+                text(ctx, answer)
+            );
+            let e = check(
+                ctx,
+                &[Value::Expr(input), Value::Expr(x)],
+                &Value::Expr(answer),
+            )?;
+            assert!(e <= EvidenceLevel::NumericallyChecked, "{f}: {e:?}");
+        }
+        Ok(())
+    });
+}
