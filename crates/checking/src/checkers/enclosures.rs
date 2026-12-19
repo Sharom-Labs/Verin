@@ -26,7 +26,9 @@ const POINT_ENCLOSURE: &str = "point_enclosure";
 
 /// The registry property of functions whose calls are constants whatever
 /// their arguments' form (`root(#1 ↦ p(#1), k)`): a hook taking a
-/// precision and the call itself, returning one box.
+/// precision and the call itself, returning one box. A short integer instead
+/// certifies the real value within one unit of that midpoint on the 2^-61
+/// grid.
 pub(crate) const CONSTANT_ENCLOSURE: &str = "constant_enclosure";
 
 /// The enclosure hooks of one registry.
@@ -132,12 +134,28 @@ impl<'c, 'w> Enclosures<'c, 'w> {
             Value::Expr(call),
         ];
         let result = hook(self.ctx, &values)?;
+        if let Value::Integer(prefix) = &result
+            && let Some(word) = prefix.to_i64()
+        {
+            const EXPONENT: i64 = -61;
+            // Normalize in the word before handing the parts to Dyadic.
+            // Its generic integer shift can allocate even for one limb.
+            let zeros = word.trailing_zeros().min(63);
+            let midpoint = Dyadic::from_parts(
+                Integer::from_i64(word >> zeros),
+                EXPONENT + i64::from(zeros),
+            )?;
+            return Ok(ComplexBox::real(Ball::new(
+                midpoint,
+                &Dyadic::power_of_two(EXPONENT),
+            )?));
+        }
         decode(result).ok_or_else(|| {
             Error::new(
                 ErrorKind::InvalidArgument {
                     parameter: CONSTANT_ENCLOSURE.into(),
                 },
-                "a constant enclosure hook returned something other than a box",
+                "a constant enclosure hook returned something other than a box or short prefix",
             )
         })
     }

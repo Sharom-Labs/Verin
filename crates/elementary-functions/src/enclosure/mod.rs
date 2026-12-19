@@ -245,6 +245,36 @@ pub(crate) fn euler(ctx: &Ctx<'_>, arguments: &[Value]) -> Result<Value, Error> 
     })
 }
 
+/// Compact form of the constant-call protocol: a certified lower grid
+/// point counts units of 2^-61, and the next grid point is an upper bound.
+fn constant_call(
+    ctx: &Ctx<'_>,
+    arguments: &[Value],
+    lower: i64,
+    ordinary: fn(&Ctx<'_>, &[Value]) -> Result<Value, Error>,
+) -> Result<Value, Error> {
+    let [bits, Value::Expr(_)] = arguments else {
+        return Err(invalid("expected the precision and a constant call"));
+    };
+    if let Value::Integer(bits) = bits
+        && bits
+            .to_i64()
+            .is_some_and(|bits| (1..=seeded_constants::SHORT_SCALE as i64).contains(&bits))
+    {
+        ctx.check()?;
+        return Ok(Value::Integer(Integer::from_i64(lower)));
+    }
+    ordinary(ctx, std::slice::from_ref(bits))
+}
+
+pub(crate) fn pi_call(ctx: &Ctx<'_>, arguments: &[Value]) -> Result<Value, Error> {
+    constant_call(ctx, arguments, seeded_constants::SHORT_PI, pi)
+}
+
+pub(crate) fn euler_call(ctx: &Ctx<'_>, arguments: &[Value]) -> Result<Value, Error> {
+    constant_call(ctx, arguments, seeded_constants::SHORT_E, euler)
+}
+
 pub(crate) fn imaginary_unit(ctx: &Ctx<'_>, arguments: &[Value]) -> Result<Value, Error> {
     nullary(ctx, arguments, complex::constant_imaginary_unit)
 }

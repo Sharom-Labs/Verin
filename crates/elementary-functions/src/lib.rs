@@ -136,6 +136,7 @@ pub fn register(builder: &mut RegistryBuilder) -> Result<(), RegistrationError> 
     let key = builder.property_key(ENCLOSURE);
     let point = builder.property_key(POINT_ENCLOSURE);
     let total = builder.property_key(TOTAL);
+    let constant = builder.property_key("constant_enclosure");
     type Entry = (
         BuiltinFunction,
         &'static str,
@@ -204,9 +205,15 @@ pub fn register(builder: &mut RegistryBuilder) -> Result<(), RegistrationError> 
     let facts = Some(constants::facts as FactsRule);
     let pi = builder.function(descriptor(constants::PI, 0, None, facts))?;
     builder.function_property(pi, key, PropertyValue::Native(enclosure::pi))?;
+    builder.function_property(pi, constant, PropertyValue::Native(enclosure::pi_call))?;
     builder.function_property(pi, total, PropertyValue::Flag(true))?;
     let euler = builder.function(descriptor(constants::EULER, 0, None, facts))?;
     builder.function_property(euler, key, PropertyValue::Native(enclosure::euler))?;
+    builder.function_property(
+        euler,
+        constant,
+        PropertyValue::Native(enclosure::euler_call),
+    )?;
     builder.function_property(euler, total, PropertyValue::Flag(true))?;
     let base = builder.property_key(EXPONENTIAL_BASE);
     builder.function_property(euler, base, PropertyValue::Flag(true))?;

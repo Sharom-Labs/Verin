@@ -232,24 +232,31 @@ fn an_ordinary_real_enclosure_stays_within_its_allocation_budget() {
     use verin_test_support::thread_allocations;
 
     with_ctx(|ctx| {
-        let source = call(ctx, BuiltinFunction::Exp, fraction(ctx, 5, 4));
-        let before = thread_allocations().allocations;
-        let result = evaluate_closed(ctx, source, 61)?;
-        let allocated = thread_allocations().allocations - before;
-        assert!(
-            allocated <= 1,
-            "enclosing exp(5/4) allocated {allocated} times"
-        );
-        let ClosedEvaluation::Real(RealComponent::Enclosed(boxed)) = result else {
-            panic!("expected a real enclosure of exp(5/4)");
-        };
-        assert!(
-            boxed.midpoint().subtract(boxed.radius())?
-                > Dyadic::from_integer(&Integer::from_i64(3))
-        );
-        assert!(
-            boxed.midpoint().add(boxed.radius())? < Dyadic::from_integer(&Integer::from_i64(4))
-        );
+        let exp = call(ctx, BuiltinFunction::Exp, fraction(ctx, 5, 4));
+        for (source, name, left, right, budget) in [
+            (exp, "exp(5/4)", 3, 4, 1),
+            (constant(ctx, "pi"), "pi", 3, 4, 0),
+            (constant(ctx, "E"), "E", 2, 3, 0),
+        ] {
+            let before = thread_allocations().allocations;
+            let result = evaluate_closed(ctx, source, 61)?;
+            let allocated = thread_allocations().allocations - before;
+            assert!(
+                allocated <= budget,
+                "enclosing {name} allocated {allocated} times"
+            );
+            let ClosedEvaluation::Real(RealComponent::Enclosed(boxed)) = result else {
+                panic!("expected a real enclosure of {name}");
+            };
+            assert!(
+                boxed.midpoint().subtract(boxed.radius())?
+                    > Dyadic::from_integer(&Integer::from_i64(left))
+            );
+            assert!(
+                boxed.midpoint().add(boxed.radius())?
+                    < Dyadic::from_integer(&Integer::from_i64(right))
+            );
+        }
         Ok(())
     });
 }
