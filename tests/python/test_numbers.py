@@ -385,3 +385,27 @@ def test_decimal_numeric_refines_an_enclosure_across_a_rounding_cell(midpoint, b
             ctx.prec = 2
             assert Decimal(lo.numerator) / Decimal(lo.denominator) == Decimal(wanted)
             assert Decimal(hi.numerator) / Decimal(hi.denominator) == Decimal(wanted)
+
+
+@pytest.mark.parametrize("mode", [
+    "nearest", "toward_zero", "toward_positive_infinity", "toward_negative_infinity",
+])
+@pytest.mark.parametrize(("n", "e", "m", "f", "bits"), [
+    ((1 << 52) + 1, -52, -(1 << 52) + 1, -52, 53),  # cancellation and wide product
+    (1, 0, 1, -53, 53),  # addition halfway; subtraction in the binade below
+    (-9, -85, 5, -7, 53),  # alignment can decline to arbitrary precision
+    ((1 << 52) - 1, 20, 9, -3, 4),  # inexpensive quotient with a sticky bit
+    (7, -2, 3, 0, 120),  # extended precision
+])
+def test_float_arithmetic_matches_rounding_an_exact_ratio(mode, n, e, m, f, bits):
+    from fractions import Fraction
+    from operator import add, mul, sub, truediv
+    from verin import Float, settings
+
+    a = n * Fraction(2)**e
+    b = m * Fraction(2)**f
+    rational = lambda value: Rational(value.numerator, value.denominator)
+    left, right = (Float(rational(x), bits=53) for x in [a, b])
+    with settings(bits=bits, rounding=mode):
+        for op in [add, sub, mul, truediv]:
+            assert op(left, right) == Float(rational(op(a, b)))

@@ -8,6 +8,7 @@ mod literal;
 mod power_tails;
 mod precision;
 mod rectangle;
+mod short_dyadic;
 mod summation;
 mod value;
 
