@@ -1297,6 +1297,27 @@ fn affine_logarithmic_modes_preserve_constraints_below_an_exponential() {
             (3, "exp(x)+1/exp(x)+2", "exp(x)-1/exp(x)", "log(x)", "1/x"),
             (
                 2,
+                "exp(log(x+1)/2+1/(1+log(x+1)))*(1+log(x+1))+log(x+1)+2",
+                "exp(log(x+1)/2+1/(1+log(x+1)))*(1+log(x+1))*((1/2-1/(1+log(x+1))^2)*(1/(x+1)))+(exp(log(x+1)/2+1/(1+log(x+1)))+1)*(1/(x+1))",
+                "log((x+2)*exp(log(x+1)/2+1/(1+log(x+1))))",
+                "1/(x+2)+((1/2-1/(1+log(x+1))^2)*(1/(x+1)))",
+            ),
+            (
+                2,
+                "exp(log(1+exp(x))/2+1/(1+log(1+exp(x))))*(1+log(1+exp(x)))+log(1+exp(x))+2",
+                "exp(log(1+exp(x))/2+1/(1+log(1+exp(x))))*(1+log(1+exp(x)))*((1/2-1/(1+log(1+exp(x)))^2)*(exp(x)/(1+exp(x))))+(exp(log(1+exp(x))/2+1/(1+log(1+exp(x))))+1)*(exp(x)/(1+exp(x)))",
+                "log((x+2)*exp(log(1+exp(x))/2+1/(1+log(1+exp(x)))))",
+                "1/(x+2)+((1/2-1/(1+log(1+exp(x)))^2)*(exp(x)/(1+exp(x))))",
+            ),
+            (
+                2,
+                "exp(log(2+log(x+1))/2+1/(1+log(2+log(x+1))))*(1+log(2+log(x+1)))+log(2+log(x+1))+2",
+                "exp(log(2+log(x+1))/2+1/(1+log(2+log(x+1))))*(1+log(2+log(x+1)))*((1/2-1/(1+log(2+log(x+1)))^2)*(1/((2+log(x+1))*(x+1))))+(exp(log(2+log(x+1))/2+1/(1+log(2+log(x+1))))+1)*(1/((2+log(x+1))*(x+1)))",
+                "log((x+2)*exp(log(2+log(x+1))/2+1/(1+log(2+log(x+1)))))",
+                "1/(x+2)+((1/2-1/(1+log(2+log(x+1)))^2)*(1/((2+log(x+1))*(x+1))))",
+            ),
+            (
+                2,
                 "exp(x^2+1/(1+log(x+1)))*(1+log(x+1))+log(x+1)+2",
                 "exp(x^2+1/(1+log(x+1)))*(2*x*(1+log(x+1))+(1-1/(1+log(x+1)))/(x+1))+1/(x+1)",
                 "log((x+2)*exp(x^2+1/(1+log(x+1))))",

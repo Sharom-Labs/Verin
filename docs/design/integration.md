@@ -857,6 +857,12 @@ logarithmic derivative from the exact lower rate. If a rational factor
 absorbs that coefficient, change variables in every column together. For
 a remaining injective exact lower rate, every numerator mode solves the
 same lower differential operator with its own affine right-hand side.
+A fractional logarithmic derivative that has no rational factor descends
+with the affine family. Use the log argument to bound every extra normal
+or special-prime pole, test resonances with the shifted rate, and carry
+the shift of its leading coefficient into the lower equations. At
+primitive infinity with a vanishing rate, the shift also contributes a
+possible extra numerator degree.
 The zero Laurent mode uses the affine rational primitive equations, first
 imposing any normal-pole constraints.
 Over `ℚ(x)`, a simple pole of the RDE

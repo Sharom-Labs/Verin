@@ -548,7 +548,19 @@ fn exponential_family(
     rate: &F,
     rhs: &[F],
 ) -> Result<Option<Result<Affine, usize>>, Error> {
-    if let Some(result) = independent::affine(level, upper, rate, rhs)? {
+    exponential_family_with_log(level, upper, rate, rhs, None)
+}
+
+fn exponential_family_with_log(
+    level: &Lower<'_, '_>,
+    upper: &K<'_, '_>,
+    rate: &F,
+    rhs: &[F],
+    log: Option<&shifted::LogRate<'_>>,
+) -> Result<Option<Result<Affine, usize>>, Error> {
+    if log.is_none()
+        && let Some(result) = independent::affine(level, upper, rate, rhs)?
+    {
         return Ok(Some(result));
     }
     let k = &level.qx;
@@ -558,32 +570,49 @@ fn exponential_family(
         &h.coefficient(k, hd.degree_or_zero()),
         &hd.leading_coefficient(k),
     )?;
+    let mut inherited = None;
     if !grows && !level.exp && !k.is_zero(&at_infinity) {
-        match primitive_rate(level, &at_infinity)? {
-            PrimitiveRate::Gauge { factor, shift } => {
-                // z = factor*y, so (D+rate-shift)z = factor*f.
-                let factor = level.promote(upper, &factor)?;
-                let rate = upper.subtract(rate, &level.promote(upper, &shift)?)?;
-                let rhs = rhs
-                    .iter()
-                    .map(|f| upper.multiply(&factor, f))
-                    .collect::<Result<Vec<_>, _>>()?;
-                return match exponential_family(level, upper, &rate, &rhs)? {
-                    Some(Ok((map, values))) => {
-                        let inverse = upper.inverse(&factor)?;
-                        let values = values
-                            .iter()
-                            .map(|v| p::scale(upper, v, &inverse))
-                            .collect::<Result<Vec<_>, _>>()?;
-                        Ok(Some(Ok((map, values))))
-                    }
-                    other => Ok(other),
-                };
+        if let Some(log) = log {
+            match shifted::primitive_infinity(level, &at_infinity, log)? {
+                shifted::PrimitiveInfinity::Gauge {
+                    homogeneous,
+                    leading,
+                } => {
+                    let argument = upper.divide(log.argument, &level.promote(upper, &leading)?)?;
+                    let log = shifted::LogRate {
+                        argument: &argument,
+                        scale: log.scale.clone(),
+                    };
+                    let gauge = level.promote(upper, &k.inverse(&homogeneous)?)?;
+                    let rate = upper.subtract(rate, &level.promote(upper, &at_infinity)?)?;
+                    return gauge_family(level, upper, &rate, rhs, &gauge, Some(&log));
+                }
+                shifted::PrimitiveInfinity::Injective(log) => inherited = log,
+                shifted::PrimitiveInfinity::Limit => return Ok(None),
             }
-            PrimitiveRate::Injective => {}
-            PrimitiveRate::Unsupported => return Ok(None),
+        } else {
+            match primitive_rate(level, &at_infinity)? {
+                PrimitiveRate::Gauge { factor, shift } => {
+                    let factor = level.promote(upper, &factor)?;
+                    let rate = upper.subtract(rate, &level.promote(upper, &shift)?)?;
+                    return gauge_family(level, upper, &rate, rhs, &factor, None);
+                }
+                PrimitiveRate::Injective(log) => inherited = log,
+                PrimitiveRate::Unsupported => return Ok(None),
+            }
         }
+    } else if !grows
+        && level.exp
+        && let Some(log) = log
+    {
+        inherited = Some((shifted::coefficient(level, log, true)?, log.scale.clone()));
     }
+    let lower_log = inherited
+        .as_ref()
+        .map(|(argument, scale)| shifted::LogRate {
+            argument,
+            scale: scale.clone(),
+        });
     let parts = rhs
         .iter()
         .map(|f| level.parts(f))
@@ -596,7 +625,13 @@ fn exponential_family(
         let shared = p::gcd(k, &d, divisor)?;
         d = p::multiply(k, &d, &p::divide_with_remainder(k, divisor, &shared)?.0)?;
     }
-    let Some(d) = level.special_denominator(&h, &hd, d, None)? else {
+    if let Some(log) = log {
+        let Some(bound) = shifted::normal_bound(level, log, d)? else {
+            return Ok(None);
+        };
+        d = bound;
+    }
+    let Some(d) = level.special_denominator(&h, &hd, d, log)? else {
         return Ok(None);
     };
     let m = p::subtract(
@@ -632,6 +667,15 @@ fn exponential_family(
             .max()
             .map_or(0, |n| (n + 1).saturating_sub(v.degree_or_zero()))
             .max(d.degree_or_zero());
+        let limit = if let Some(log) = log {
+            let Some(limit) = shifted::primitive_limit(level, log, d.degree_or_zero(), limit)?
+            else {
+                return Ok(None);
+            };
+            limit
+        } else {
+            limit
+        };
         let Some(solved) = primitive_modes(level, &v, &m, residuals, limit)? else {
             return Ok(None);
         };
@@ -649,7 +693,14 @@ fn exponential_family(
         };
         let lc = d.leading_coefficient(k);
         let lead = k.multiply(&v.leading_coefficient(k), &lc)?;
-        let Some(solved) = bounded_modes(level, &m, &v, (&at_infinity, &lc, &lead), residuals)?
+        let Some(solved) = bounded_modes(
+            level,
+            &m,
+            &v,
+            (&at_infinity, &lc, &lead),
+            [log, lower_log.as_ref()],
+            residuals,
+        )?
         else {
             return Ok(None);
         };
@@ -681,9 +732,35 @@ fn exponential_family(
     Ok(Some(Ok((map, values))))
 }
 
+/// z = factor*y, so (D+rate)z = factor*f after removing Dlog(factor).
+fn gauge_family(
+    level: &Lower<'_, '_>,
+    upper: &K<'_, '_>,
+    rate: &F,
+    rhs: &[F],
+    factor: &F,
+    log: Option<&shifted::LogRate<'_>>,
+) -> Result<Option<Result<Affine, usize>>, Error> {
+    let rhs = rhs
+        .iter()
+        .map(|f| upper.multiply(factor, f))
+        .collect::<Result<Vec<_>, _>>()?;
+    match exponential_family_with_log(level, upper, rate, &rhs, log)? {
+        Some(Ok((map, values))) => {
+            let inverse = upper.inverse(factor)?;
+            let values = values
+                .iter()
+                .map(|v| p::scale(upper, v, &inverse))
+                .collect::<Result<Vec<_>, _>>()?;
+            Ok(Some(Ok((map, values))))
+        }
+        other => Ok(other),
+    }
+}
+
 enum PrimitiveRate {
     Gauge { factor: F, shift: F },
-    Injective,
+    Injective(Option<(F, verin_kernel::Rational)>),
     Unsupported,
 }
 
@@ -711,11 +788,11 @@ fn primitive_rate(level: &Lower<'_, '_>, rate: &F) -> Result<PrimitiveRate, Erro
                     factor,
                     shift: rate.clone(),
                 },
-                Product::Irrational => PrimitiveRate::Injective,
+                Product::Irrational => PrimitiveRate::Injective(None),
                 Product::Limit => PrimitiveRate::Unsupported,
             },
             // At the base, no nonzero exact rate is a log derivative.
-            None => PrimitiveRate::Injective,
+            None => PrimitiveRate::Injective(None),
         });
     }
     let Some(c0) = k.as_rational(&c) else {
@@ -735,16 +812,18 @@ fn primitive_rate(level: &Lower<'_, '_>, rate: &F) -> Result<PrimitiveRate, Erro
             argument: &level.argument,
             scale: c0.negate(),
         };
-        if let Product::Value(factor) =
-            log_derivative::shifted_product(previous, k, &exact, &logarithm)?
-        {
-            return Ok(PrimitiveRate::Gauge {
-                factor,
-                shift: rate.clone(),
-            });
+        match log_derivative::shifted_product(previous, k, &exact, &logarithm)? {
+            Product::Value(factor) => {
+                return Ok(PrimitiveRate::Gauge {
+                    factor,
+                    shift: rate.clone(),
+                });
+            }
+            Product::Irrational => {}
+            Product::Limit => return Ok(PrimitiveRate::Unsupported),
         }
     }
-    Ok(PrimitiveRate::Unsupported)
+    Ok(PrimitiveRate::Injective(Some((level.argument.clone(), c0))))
 }
 
 type Modes = (Vec<P>, Vec<P>, Vec<P>);
@@ -757,12 +836,13 @@ fn bounded_modes(
     m: &P,
     v: &P,
     (at_infinity, lc, lead): (&F, &F, &F),
+    [log, lower_log]: [Option<&shifted::LogRate<'_>>; 2],
     mut r: Vec<P>,
 ) -> Result<Option<Result<Modes, usize>>, Error> {
     let k = &level.qx;
     let shift = v.degree_or_zero();
     let mut pivot = if level.exp {
-        match shifted::resonance(level, at_infinity, 1, None)? {
+        match shifted::resonance(level, at_infinity, 1, log)? {
             log_derivative::Resonance::None => None,
             log_derivative::Resonance::Limit => return Ok(None),
             log_derivative::Resonance::Mode { index, homogeneous } => Some((index, homogeneous)),
@@ -802,7 +882,7 @@ fn bounded_modes(
                 at_infinity.clone()
             };
             let solved = match &level.previous {
-                Some(previous) => exponential_family(previous, k, &q, &rhs)?,
+                Some(previous) => exponential_family_with_log(previous, k, &q, &rhs, lower_log)?,
                 None => base_family(k, Some(&q), &rhs)?,
             };
             (None, solved)

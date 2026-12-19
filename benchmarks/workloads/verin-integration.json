@@ -417,6 +417,24 @@
     }
    },
    {
+    "id": "verin:integrate:risch-affine-fractional-logarithmic-rate",
+    "title": "Descend affine equations with a fractional logarithmic rate",
+    "source": {
+     "kind": "verin",
+     "pointer": "crates/benchmarks/src/programs/integration.rs",
+     "license": "MIT OR Apache-2.0 OR BSD-3-Clause",
+     "redistributable": true
+    },
+    "program": {
+     "language": "rust",
+     "function": "integration::affine_fractional_logarithmic_rate"
+    },
+    "translation": "Descend an affine family through a fractional shift and verify the result by differentiation.",
+    "expected": {
+     "text": "complete, checked derivative"
+    }
+   },
+   {
     "id": "verin:integrate:risch-affine-logarithmic-infinity",
     "title": "Solve affine equations with a nonzero rate at logarithmic infinity",
     "source": {

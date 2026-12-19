@@ -296,6 +296,19 @@ fn affine_logarithmic_infinity(session: &Session<'_, '_>) -> Result<String, Erro
     )
 }
 
+fn affine_fractional_logarithmic_rate(session: &Session<'_, '_>) -> Result<String, Error> {
+    let x = declared(session.ctx(), "x", "PositiveReals")?;
+    checked_primitive_with(
+        session,
+        x,
+        "exp(1/(1+log((x+2)*exp(log(1+exp(x))/2+1/(1+log(1+exp(x)))))))*((exp(log(1+exp(x))/2+1/(1+log(1+exp(x))))*(1+log(1+exp(x)))*((1/2-1/(1+log(1+exp(x)))^2)*(exp(x)/(1+exp(x))))+(exp(log(1+exp(x))/2+1/(1+log(1+exp(x))))+1)*(exp(x)/(1+exp(x))))*log((x+2)*exp(log(1+exp(x))/2+1/(1+log(1+exp(x)))))^2+(exp(log(1+exp(x))/2+1/(1+log(1+exp(x))))*(1+log(1+exp(x)))+log(1+exp(x))+2)*log((x+2)*exp(log(1+exp(x))/2+1/(1+log(1+exp(x)))))*(2-log((x+2)*exp(log(1+exp(x))/2+1/(1+log(1+exp(x)))))/(1+log((x+2)*exp(log(1+exp(x))/2+1/(1+log(1+exp(x))))))^2)*(1/(x+2)+((1/2-1/(1+log(1+exp(x)))^2)*(exp(x)/(1+exp(x))))))",
+        IntegrateOptions {
+            method: IntegrateMethod::Risch,
+            ..Default::default()
+        },
+    )
+}
+
 fn sparse_nested_risch_equation(session: &Session<'_, '_>) -> Result<String, Error> {
     let x = declared(session.ctx(), "x", "Reals")?;
     checked_primitive_with(
@@ -847,6 +860,10 @@ pub(crate) fn programs() -> Vec<(String, crate::session::Program)> {
         (
             "risch-affine-logarithmic-infinity",
             affine_logarithmic_infinity,
+        ),
+        (
+            "risch-affine-fractional-logarithmic-rate",
+            affine_fractional_logarithmic_rate,
         ),
         ("rational-keyhole", contour::<0>),
         ("fourier-semicircle", contour::<1>),
