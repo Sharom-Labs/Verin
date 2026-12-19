@@ -78,42 +78,56 @@ pub(crate) fn incompatible(ctx: &Ctx<'_>, parts: &[Expr]) -> Result<bool, Error>
         .find(|(f, _)| function == f.id()) else {
             continue;
         };
+        if let Some((key, op, cut)) = super::affine::relation(ctx, part)? {
+            add_bound(ctx, &mut bounds, key, op, cut)?;
+        }
         for (key, op, value) in [(x, direct, y), (y, reverse, x)] {
             if parts.len() == 1 && ctx.facts(key)?.domain.custom.is_none() {
                 continue;
             }
             if let Some(n) = literal(ctx, value)? {
-                let entry = bounds.entry(key).or_default();
-                entry.add(op, n);
-                if let NodeView::Symbol(id) = ctx.view(key)?
-                    && let Some(set) = ctx.symbol_definition(id)?.domain
-                    && let NodeView::Call {
-                        function,
-                        arguments: [lo, hi, l, r],
-                    } = ctx.view(set)?
-                    && Some(function) == ctx.registry().function("Interval")
-                {
-                    let open = |flag| -> Result<bool, Error> {
-                        Ok(
-                            matches!(ctx.view(flag)?,NodeView::Call{function,..} if function==F::True.id()),
-                        )
-                    };
-                    if let Some(a) = literal(ctx, *lo)? {
-                        entry.add(
-                            if open(*l)? {
-                                F::Greater
-                            } else {
-                                F::GreaterOrEqual
-                            },
-                            a,
-                        );
-                    }
-                    if let Some(b) = literal(ctx, *hi)? {
-                        entry.add(if open(*r)? { F::Less } else { F::LessOrEqual }, b);
-                    }
-                }
+                add_bound(ctx, &mut bounds, key, op, n)?;
             }
         }
     }
     Ok(bounds.values().any(Bounds::empty))
+}
+
+fn add_bound(
+    ctx: &Ctx<'_>,
+    bounds: &mut IdMap<Expr, Bounds>,
+    key: Expr,
+    op: F,
+    cut: Rational,
+) -> Result<(), Error> {
+    let entry = bounds.entry(key).or_default();
+    entry.add(op, cut);
+    if let NodeView::Symbol(id) = ctx.view(key)?
+        && let Some(set) = ctx.symbol_definition(id)?.domain
+        && let NodeView::Call {
+            function,
+            arguments: [lo, hi, l, r],
+        } = ctx.view(set)?
+        && Some(function) == ctx.registry().function("Interval")
+    {
+        let open = |flag| -> Result<bool, Error> {
+            Ok(
+                matches!(ctx.view(flag)?, NodeView::Call { function, .. } if function == F::True.id()),
+            )
+        };
+        if let Some(a) = literal(ctx, *lo)? {
+            entry.add(
+                if open(*l)? {
+                    F::Greater
+                } else {
+                    F::GreaterOrEqual
+                },
+                a,
+            );
+        }
+        if let Some(b) = literal(ctx, *hi)? {
+            entry.add(if open(*r)? { F::Less } else { F::LessOrEqual }, b);
+        }
+    }
+    Ok(())
 }
