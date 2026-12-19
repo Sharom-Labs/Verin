@@ -4,6 +4,7 @@ use super::*;
 mod bounded;
 mod coordinates;
 mod independent;
+mod limited;
 mod log_derivative;
 use crate::polynomial::Pair;
 use tower::{Decision, Obstruction, Partition, Tower};
@@ -341,6 +342,69 @@ impl Lower<'_, '_> {
         limited: Option<&F>,
     ) -> Result<Decision<(F, F)>, Error> {
         let k = &self.qx;
+        let (w, constant) = match self.split_modes(upper, partition)? {
+            Decision::Elementary(value) => value,
+            other => return Ok(other),
+        };
+        if !self.exp {
+            let mut rates = limited.into_iter().cloned().collect::<Vec<_>>();
+            rates.push(self.h.clone());
+            let (v, mut c) = match limited::descend(self.previous.as_deref(), k, &rates, &constant)?
+            {
+                Decision::Elementary(value) => value,
+                Decision::NonElementary(reason) => return Ok(Decision::NonElementary(reason)),
+                Decision::Unsupported => return Ok(Decision::Unsupported),
+            };
+            let linear = c.pop().expect("rate of the primitive monomial");
+            let y = upper.add(
+                &self.promote(upper, &v)?,
+                &self.at(upper, &P::monomial(k, linear, 1))?,
+            )?;
+            let c = c.pop().unwrap_or_else(|| k.zero());
+            return Ok(Decision::Elementary((
+                upper.add(&w, &y)?,
+                self.promote(upper, &c)?,
+            )));
+        }
+        let base = if let Some(h) = limited {
+            match &self.previous {
+                Some(lower) => lower.limited(k, h, &constant)?,
+                None => match base::limited(k, h, &constant)? {
+                    Some(result) => Decision::Elementary(result),
+                    None => Decision::NonElementary(Obstruction::LimitedNormalResidues),
+                },
+            }
+        } else {
+            match &self.previous {
+                Some(lower) => match lower.primitive(k, &constant)? {
+                    Decision::Elementary(value) => Decision::Elementary((value, k.zero())),
+                    Decision::NonElementary(reason) => Decision::NonElementary(reason),
+                    Decision::Unsupported => Decision::Unsupported,
+                },
+                None => match base::primitive(k, &constant)? {
+                    Some(value) => Decision::Elementary((value, k.zero())),
+                    None => Decision::NonElementary(Obstruction::RationalBaseResidues),
+                },
+            }
+        };
+        let (base, c) = match base {
+            Decision::Elementary(pair) => pair,
+            other => return Ok(other),
+        };
+        Ok(Decision::Elementary((
+            upper.add(&w, &self.promote(upper, &base)?)?,
+            self.promote(upper, &c)?,
+        )))
+    }
+
+    /// Reduce nonconstant polynomial and Laurent modes, leaving the
+    /// constant right side and the still-free linear primitive term.
+    fn split_modes(
+        &self,
+        upper: &K<'_, '_>,
+        partition: Partition,
+    ) -> Result<Decision<(F, F)>, Error> {
+        let k = &self.qx;
         let Partition {
             poly,
             principal,
@@ -422,32 +486,7 @@ impl Lower<'_, '_> {
             constant = k.subtract(&constant, &k.multiply(&self.h, &y[1])?)?;
             at_infinity = P::new(k, y);
         }
-        let base = if let Some(h) = limited {
-            match &self.previous {
-                Some(lower) => lower.limited(k, h, &constant)?,
-                None => match base::limited(k, h, &constant)? {
-                    Some(result) => Decision::Elementary(result),
-                    None => Decision::NonElementary(Obstruction::LimitedNormalResidues),
-                },
-            }
-        } else {
-            match &self.previous {
-                Some(lower) => match lower.primitive(k, &constant)? {
-                    Decision::Elementary(value) => Decision::Elementary((value, k.zero())),
-                    Decision::NonElementary(reason) => Decision::NonElementary(reason),
-                    Decision::Unsupported => Decision::Unsupported,
-                },
-                None => match base::primitive(k, &constant)? {
-                    Some(value) => Decision::Elementary((value, k.zero())),
-                    None => Decision::NonElementary(Obstruction::RationalBaseResidues),
-                },
-            }
-        };
-        let (base, c) = match base {
-            Decision::Elementary(pair) => pair,
-            other => return Ok(other),
-        };
-        let mut w = upper.add(&self.promote(upper, &base)?, &self.at(upper, &at_infinity)?)?;
+        let mut w = self.at(upper, &at_infinity)?;
         if !at_special.is_zero() {
             w = upper.add(
                 &w,
@@ -457,7 +496,7 @@ impl Lower<'_, '_> {
                 )?,
             )?;
         }
-        Ok(Decision::Elementary((w, self.promote(upper, &c)?)))
+        Ok(Decision::Elementary((w, constant)))
     }
 
     /// Remove normal poles of order greater than one, exposing the exact

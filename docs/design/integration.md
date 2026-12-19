@@ -531,12 +531,15 @@ infinity can also allow one extra leading mode. Both bounds include the
 candidates before the cleared polynomial equation is solved.
 
 An outer logarithm can be adjoined if its argument has a zero or pole on a lower
-normal prime. In limited integration, the post-Hermite normal simple-pole parts
-determine the only possible scalar multiple of `Dlog(argument)`. After subtracting
-that term, the lower polynomial and special parts must have a **rational** primitive,
-not just an elementary one. The reduction recurses to Laurent-mode RDEs or limited
-integration at the preceding level and finally ordinary rational Hermite
-reduction over `ℚ(x)`. Rational-argument generators can be adjoined in
+normal prime, or if a recursive primitive test proves its logarithmic derivative
+is not exact in the lower field. In limited integration, normal simple-pole
+parts after Hermite reduction impose linear constraints on the scalar multiples
+of the logarithmic derivatives. If a logarithmic derivative has no normal pole
+at this level, keep its undetermined scalar when descending the constant mode.
+At a primitive level the free coefficient of the linear monomial adds one
+more logarithmic derivative to that system. Reduce these constraints
+jointly before testing for a **rational** primitive over `ℚ(x)`.
+Rational-argument generators can be adjoined in
 order if their rates within each family are linearly independent over
 `ℚ`. Composed arguments can then refer to multiple earlier generators.
 For an RDE whose rate is a rational derivative independent of the earlier

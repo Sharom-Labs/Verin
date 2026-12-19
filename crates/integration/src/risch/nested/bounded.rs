@@ -245,7 +245,7 @@ fn primitive_modes(
 /// Eliminate the constant parameters from sum(residual[i] * C[i])=0,
 /// with C[0]=1. Compare rational leading monomials over Q and apply
 /// each substitution to all carried affine vectors.
-fn constrain<const N: usize>(
+pub(super) fn constrain<const N: usize>(
     k: &K<'_, '_>,
     mut residual: Vec<F>,
     mut affine: [&mut Vec<P>; N],
