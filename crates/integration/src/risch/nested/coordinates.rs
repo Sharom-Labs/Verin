@@ -238,7 +238,7 @@ fn field_power(k: &K<'_, '_>, value: &F, n: i64) -> Result<F, Error> {
     let mut n = n.unsigned_abs();
     while n != 0 {
         k.check()?;
-        if n % 2 != 0 {
+        if !n.is_multiple_of(2) {
             value = k.multiply(&value, &base)?;
         }
         n /= 2;
