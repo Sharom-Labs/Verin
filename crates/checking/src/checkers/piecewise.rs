@@ -3,7 +3,7 @@
 //! decided gives no value (never a guess); a condition with an undefined
 //! side, or no condition holding, leaves the value undefined.
 
-use verin_kernel::{BuiltinFunction, Error, Expr, NodeView, Truth};
+use verin_kernel::{BuiltinFunction, Ctx, Error, Expr, NodeView, Truth};
 
 use super::evaluate::{Evaluation, Evaluator};
 
@@ -104,4 +104,64 @@ impl Evaluator<'_, '_> {
         }
         Ok(false)
     }
+}
+
+/// Instantiate the strict zip theorem without calling the proposing rule.
+/// All tests must match, and the branch arithmetic is checked in the
+/// exact rational-function reader (including each branch's domain).
+pub(super) fn zipped_identity(ctx: &Ctx<'_>, input: Expr, result: &[Expr]) -> Result<bool, Error> {
+    let NodeView::Call {
+        function: op,
+        arguments: [a, b],
+    } = ctx.view(input)?
+    else {
+        return Ok(false);
+    };
+    if op != BuiltinFunction::Add.id() && op != BuiltinFunction::Multiply.id() {
+        return Ok(false);
+    }
+    let NodeView::Call {
+        function: a,
+        arguments: left,
+    } = ctx.view(*a)?
+    else {
+        return Ok(false);
+    };
+    let NodeView::Call {
+        function: b,
+        arguments: right,
+    } = ctx.view(*b)?
+    else {
+        return Ok(false);
+    };
+    if [a, b] != [BuiltinFunction::Piecewise.id(); 2]
+        || left.len() != result.len()
+        || right.len() != result.len()
+    {
+        return Ok(false);
+    }
+    for ((out, a), b) in result
+        .as_chunks::<2>()
+        .0
+        .iter()
+        .zip(left.as_chunks::<2>().0)
+        .zip(right.as_chunks::<2>().0)
+    {
+        ctx.check()?;
+        if out[1] != a[1]
+            || out[1] != b[1]
+            || !ctx.facts(a[0])?.is_finite_scalar()
+            || !ctx.facts(b[0])?.is_finite_scalar()
+        {
+            return Ok(false);
+        }
+        // Arithmetic construction is independently justified: here we
+        // construct only the two-argument operation, not another piecewise
+        // value, and independently compare against the supplied branch.
+        let expected = ctx.construct(op, &[a[0], b[0]])?;
+        if expected != out[0] && !super::polynomial::exact_identity(ctx, expected, out[0])? {
+            return Ok(false);
+        }
+    }
+    Ok(true)
 }

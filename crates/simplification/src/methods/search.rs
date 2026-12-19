@@ -9,12 +9,31 @@ use crate::rewrite::{integer, power_parts, sign, small_integer, sum};
 #[derive(Clone, Copy)]
 pub(crate) enum Move {
     Guarded(&'static Method),
+    Kronecker(&'static Method),
+    Bessel(&'static Method),
     Angle,
     ProductToSum,
     SumToProduct,
     LogOfExp,
     LogOfPower,
     Distribute,
+}
+
+/// The argument shape only needed by a subset of search moves.
+pub(crate) fn argument_head(
+    ctx: &verin_kernel::Ctx<'_>,
+    head: FunctionId,
+    args: &[Expr],
+) -> Result<Option<FunctionId>, Error> {
+    if head == B::Log.id()
+        && let [arg] = args
+    {
+        return Ok(match ctx.view(*arg)? {
+            NodeView::Call { function, .. } => Some(function),
+            _ => None,
+        });
+    }
+    super::base_head(ctx, head, args)
 }
 
 impl Move {
@@ -28,12 +47,24 @@ impl Move {
                     moves.push(Self::Guarded(method));
                 }
             }
-            "trig.matching" | "powers.combine" | "powers.denest" | "logs" => {
+            "trig.matching"
+            | "powers.combine"
+            | "powers.denest"
+            | "logs"
+            | "components"
+            | "piecewise"
+            | "radicals.denest"
+            | "radicals.rationalize"
+            | "gamma.recurrence"
+            | "gamma.reflection"
+            | "gamma.duplication" => {
                 moves.push(Self::Guarded(method));
                 if method.name == "logs" {
                     moves.extend([Self::LogOfExp, Self::LogOfPower]);
                 }
             }
+            "kronecker" => moves.push(Self::Kronecker(method)),
+            "bessel" => moves.push(Self::Bessel(method)),
             "rational" => moves.push(Self::Distribute),
             _ => {} // In particular, no algorithm runs inside the e-graph.
         }
@@ -41,7 +72,7 @@ impl Move {
 
     pub(crate) fn name(self) -> &'static str {
         match self {
-            Self::Guarded(method) => method.name,
+            Self::Guarded(method) | Self::Kronecker(method) | Self::Bessel(method) => method.name,
             Self::Angle => "angle-expansion",
             Self::ProductToSum => "product-to-sum",
             Self::SumToProduct => "sum-to-product",
@@ -51,22 +82,44 @@ impl Move {
         }
     }
 
-    pub(crate) fn applies(self, function: FunctionId) -> bool {
+    pub(crate) fn needs_argument_head(self) -> bool {
+        match self {
+            Self::Guarded(method) => method.base_head.is_some(),
+            Self::Kronecker(_) | Self::Distribute | Self::LogOfExp | Self::LogOfPower => true,
+            _ => false,
+        }
+    }
+
+    pub(crate) fn applies(
+        self,
+        function: FunctionId,
+        base: Option<FunctionId>,
+        named: Option<FunctionId>,
+        bessel: Option<FunctionId>,
+    ) -> bool {
         let is = |b: B| function == b.id();
         match self {
-            Self::Guarded(method) => method.has_head(function),
+            Self::Bessel(_) => is(B::Add) || Some(function) == bessel,
+            Self::Kronecker(_) => {
+                named.is_some() && (Some(function) == named || (is(B::Power) && base == named))
+            }
+            Self::Guarded(method) => {
+                method.has_head(function)
+                    && method.base_head.is_none_or(|head| base == Some(head.id()))
+            }
             Self::Angle => is(B::Sin) || is(B::Cos),
             Self::ProductToSum => is(B::Multiply),
             Self::SumToProduct => is(B::Add),
-            Self::LogOfExp | Self::LogOfPower => is(B::Log),
-            Self::Distribute => is(B::Multiply) || is(B::Power),
+            Self::LogOfExp => is(B::Log) && base == Some(B::Exp.id()),
+            Self::LogOfPower => is(B::Log) && base == Some(B::Power.id()),
+            Self::Distribute => is(B::Multiply) || (is(B::Power) && base == Some(B::Add.id())),
         }
     }
 
     pub(crate) fn run(self, tools: &mut Tools<'_, '_>, e: Expr) -> Result<Expr, Error> {
         let ctx = tools.ctx;
         match self {
-            Self::Guarded(method) => {
+            Self::Guarded(method) | Self::Kronecker(method) | Self::Bessel(method) => {
                 if let Some(applies) = method.applies
                     && let NodeView::Call {
                         function,
@@ -142,28 +195,50 @@ impl Move {
 /// unless a power rule can fire. There is no sum, log, or trig call to
 /// move here (and no exponential to combine). This is a saturation test,
 /// not an extraction bound: it excludes no proposed candidates.
-pub(crate) fn inert_powers(ctx: &verin_kernel::Ctx<'_>, e: Expr) -> Result<bool, Error> {
-    fn bare_power(ctx: &verin_kernel::Ctx<'_>, e: Expr) -> Result<Option<(Expr, Expr)>, Error> {
-        let (base, Some(exponent)) = power_parts(ctx, e)? else {
-            return Ok(None);
-        };
-        Ok((matches!(ctx.view(base)?, NodeView::Symbol(_))
-            && crate::rewrite::is_number(ctx, exponent)?)
-        .then_some((base, exponent)))
-    }
-
+pub(crate) fn inert_powers(
+    ctx: &verin_kernel::Ctx<'_>,
+    input: Expr,
+    best: Expr,
+) -> Result<bool, Error> {
     let NodeView::Call {
         function,
         arguments: [x, y],
-    } = ctx.view(e)?
+    } = ctx.view(best)?
     else {
         return Ok(false);
     };
     if function == B::Power.id() && crate::rewrite::is_number(ctx, *y)? {
-        if let Some((base, _)) = bare_power(ctx, *x)? {
+        if input == best
+            && let Some((base, _)) = bare_power(ctx, *x)?
+        {
             return Ok(!sign(ctx, base)?.real);
         }
+        // Local moves on a power of left and right bare factors cannot
+        // denest, distribute, or contract components. If passes combined
+        // separate powers of those same factors, the input's sole possible
+        // move leads to the already-known incumbent.
+        if let NodeView::Call {
+            function,
+            arguments: [a, b],
+        } = ctx.view(*x)?
+            && function == B::Multiply.id()
+            && matches!(ctx.view(*a)?, NodeView::Symbol(_))
+            && matches!(ctx.view(*b)?, NodeView::Symbol(_))
+        {
+            if input == best {
+                return Ok(true);
+            }
+            if let Some(&[p, q]) = crate::rewrite::arguments_of(ctx, input, B::Multiply.id())?
+                && let Some((left, pe)) = bare_power(ctx, p)?
+                && let Some((right, qe)) = bare_power(ctx, q)?
+                && pe == *y
+                && qe == *y
+            {
+                return Ok((left == *a && right == *b) || (left == *b && right == *a));
+            }
+        }
     } else if function == B::Multiply.id()
+        && input == best
         && let Some((a, p)) = bare_power(ctx, *x)?
         && let Some((b, q)) = bare_power(ctx, *y)?
     {
@@ -173,4 +248,13 @@ pub(crate) fn inert_powers(ctx: &verin_kernel::Ctx<'_>, e: Expr) -> Result<bool,
             || !sign(ctx, b)?.nonnegative);
     }
     Ok(false)
+}
+
+fn bare_power(ctx: &verin_kernel::Ctx<'_>, e: Expr) -> Result<Option<(Expr, Expr)>, Error> {
+    let (base, Some(exponent)) = power_parts(ctx, e)? else {
+        return Ok(None);
+    };
+    Ok((matches!(ctx.view(base)?, NodeView::Symbol(_))
+        && crate::rewrite::is_number(ctx, exponent)?)
+    .then_some((base, exponent)))
 }

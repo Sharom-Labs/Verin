@@ -14,7 +14,10 @@ use verin_kernel::{
 };
 
 use super::{Engine, enters};
-use crate::methods::{METHODS, Tools, search::Move};
+use crate::methods::{
+    METHODS,
+    search::{Move, argument_head},
+};
 use crate::options::Strategy;
 use crate::report::SimplifyStep;
 
@@ -148,9 +151,8 @@ impl Engine<'_, '_, '_> {
         if cost == 0 || self.methods.is_empty() || !self.room() {
             return Ok(baseline);
         }
-        if input == baseline
-            && matches!(cost, 2 | 3)
-            && crate::methods::search::inert_powers(self.tools.ctx, baseline)?
+        if matches!(cost, 2 | 3)
+            && crate::methods::search::inert_powers(self.tools.ctx, input, baseline)?
         {
             self.room();
             return Ok(baseline);
@@ -177,7 +179,7 @@ impl Engine<'_, '_, '_> {
             && cost <= 8
             && self.tools.measure.is_default()
             && matches!(self.methods, [method] if METHODS[*method].name == "trig.fu")
-            && !may_have_circular_wave(self.tools.ctx, baseline, 16)?
+            && !may_have_circular_wave(self.tools.ctx, baseline, &mut 16)?
         {
             self.room();
             return Ok(baseline);
@@ -188,7 +190,10 @@ impl Engine<'_, '_, '_> {
             return Ok(baseline);
         }
         let mut moves = Vec::new();
-        for &method in self.methods {
+        let mut mask = self.tools.special.selected(self.method_mask);
+        while mask != 0 {
+            let method = mask.trailing_zeros() as usize;
+            mask &= mask - 1;
             Move::for_method(&METHODS[method], &mut moves);
         }
         if moves.is_empty() {
@@ -203,6 +208,7 @@ impl Engine<'_, '_, '_> {
 
     fn saturate(&mut self, input: Expr, baseline: Expr, moves: &[Move]) -> Result<Expr, Error> {
         let ctx = self.tools.ctx;
+        let needs_base = moves.iter().copied().any(Move::needs_argument_head);
         let mut graph = Graph::default();
         let mut limits = Checks::default();
         let mut best = baseline;
@@ -232,16 +238,31 @@ impl Engine<'_, '_, '_> {
                     break 'round;
                 }
                 let expr = graph.nodes[id].expr;
-                let NodeView::Call { function, .. } = ctx.view(expr)? else {
+                let NodeView::Call {
+                    function,
+                    arguments,
+                } = ctx.view(expr)?
+                else {
                     continue;
                 };
-                if graph.nodes[id].children.is_empty() || self.may_be_infinite(expr)? {
+                if graph.nodes[id].children.is_empty() {
                     continue;
                 }
-                for &rule in moves {
-                    if !rule.applies(function) {
-                        continue;
-                    }
+                let base = if needs_base {
+                    argument_head(ctx, function, arguments)?
+                } else {
+                    None
+                };
+                let special = self.tools.special;
+                let mut applicable = moves
+                    .iter()
+                    .copied()
+                    .filter(|rule| rule.applies(function, base, special.kronecker, special.bessel))
+                    .peekable();
+                if applicable.peek().is_none() || self.may_be_infinite(expr)? {
+                    continue;
+                }
+                for rule in applicable {
                     if !limits.visit(self)? {
                         break 'round;
                     }
@@ -429,6 +450,7 @@ impl Engine<'_, '_, '_> {
         limits: &mut Checks,
     ) -> Result<Expr, Error> {
         let ctx = self.tools.ctx;
+        let needs_base = rules.clone().any(|(_, rule)| rule.needs_argument_head());
         let mut next: [Option<(u64, Expr)>; WIDTH] = [None; WIDTH];
         let mut seen = IdSet::default();
         let mut pending = Vec::new();
@@ -443,13 +465,13 @@ impl Engine<'_, '_, '_> {
                 if !limits.visit(self)? {
                     break;
                 }
-                let function = match ctx.view(part)? {
+                let (function, arguments) = match ctx.view(part)? {
                     NodeView::Call {
                         function,
                         arguments,
                     } if enters(ctx, function) && seen.insert(part) => {
                         pending.extend(arguments.iter().rev().copied());
-                        function
+                        (function, arguments)
                     }
                     NodeView::Apply { arguments, .. } if seen.insert(part) => {
                         pending.extend(arguments.iter().rev().copied());
@@ -457,13 +479,22 @@ impl Engine<'_, '_, '_> {
                     }
                     _ => continue,
                 };
-                if self.may_be_infinite(part)? {
+                let base = if needs_base {
+                    argument_head(ctx, function, arguments)?
+                } else {
+                    None
+                };
+                let special = self.tools.special;
+                let mut applicable = rules
+                    .clone()
+                    .filter(|(_, rule)| {
+                        rule.applies(function, base, special.kronecker, special.bessel)
+                    })
+                    .peekable();
+                if applicable.peek().is_none() || self.may_be_infinite(part)? {
                     continue;
                 }
-                for (index, rule) in rules.clone() {
-                    if !rule.applies(function) {
-                        continue;
-                    }
+                for (index, rule) in applicable {
                     if !limits.visit(self)? {
                         break 'parts;
                     }
@@ -563,9 +594,8 @@ impl Engine<'_, '_, '_> {
         let remaining = self.remaining();
         let attempt = match remaining {
             Some(remaining) => ctx.with_time_budget(remaining, |bounded| {
-                let mut tools = Tools::new(bounded);
+                let mut tools = self.tools.with_context(bounded);
                 tools.exploring = true;
-                tools.matching_selected = self.tools.matching_selected;
                 std::mem::swap(&mut tools.measure, &mut self.tools.measure);
                 let proposal = rule.run(&mut tools, input);
                 std::mem::swap(&mut tools.measure, &mut self.tools.measure);
@@ -723,10 +753,15 @@ impl Beam {
 /// Every local Fu move needs a circular wave in the expression it visits.
 /// This shortcut is only an applicability test; if walking a deep tree
 /// would be costly, decline the shortcut and run the full strategy.
-fn may_have_circular_wave(ctx: &Ctx<'_>, e: Expr, depth: usize) -> Result<bool, Error> {
-    if depth == 0 {
+pub(super) fn may_have_circular_wave(
+    ctx: &Ctx<'_>,
+    e: Expr,
+    remaining: &mut usize,
+) -> Result<bool, Error> {
+    let Some(next) = remaining.checked_sub(1) else {
         return Ok(true);
-    }
+    };
+    *remaining = next;
     let args = match ctx.view(e)? {
         NodeView::Call {
             function,
@@ -743,10 +778,11 @@ fn may_have_circular_wave(ctx: &Ctx<'_>, e: Expr, depth: usize) -> Result<bool, 
             arguments
         }
         NodeView::Apply { arguments, .. } => arguments,
+        NodeView::Guarded { value, .. } => return may_have_circular_wave(ctx, value, remaining),
         _ => return Ok(false),
     };
     for &arg in args {
-        if may_have_circular_wave(ctx, arg, depth - 1)? {
+        if may_have_circular_wave(ctx, arg, remaining)? {
             return Ok(true);
         }
     }

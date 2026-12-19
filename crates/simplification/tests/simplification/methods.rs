@@ -129,3 +129,103 @@ fn fu_leaves_hyperbolic_functions_unchanged() {
 fn fu_contracts_morrie_products_without_introducing_poles() {
     assert_fu("sin(x)*cos(x)*cos(2*x)*cos(4*x)", "sin(8*x)/8");
 }
+
+#[test]
+fn a_conjugate_product_root_is_the_magnitude_not_the_argument() {
+    with_ctx(|ctx| {
+        let options = SimplifyOptions {
+            method: methods(&["components"]),
+            ..Default::default()
+        };
+        let input = parse(ctx, "sqrt(z*conjugate(z))");
+        let result = ctx.simplify(input, options.clone())?;
+        assert_eq!(result, parse(ctx, "abs(z)"));
+        assert!(verin_simplification::size(ctx, result)? < verin_simplification::size(ctx, input)?);
+        let mismatch = parse(ctx, "sqrt(z*conjugate(w))");
+        assert_eq!(ctx.simplify(mismatch, options)?, mismatch);
+        Ok(())
+    });
+}
+
+#[test]
+fn piecewise_zips_only_the_same_ordered_partition() {
+    with_ctx(|ctx| {
+        let a = "Piecewise((x, x > 1), otherwise=3)";
+        let b = "Piecewise((3, x > 1), otherwise=2)";
+        let input = parse(ctx, &format!("{a} + {b}"));
+        let options = SimplifyOptions {
+            method: methods(&["piecewise"]),
+            strategy: SimplifyStrategy::Portfolio,
+            ..Default::default()
+        };
+        let result = ctx.simplify(input, options.clone())?;
+        assert_eq!(result, parse(ctx, "Piecewise((x + 3, x > 1), otherwise=5)"));
+        assert!(verin_simplification::size(ctx, result)? < verin_simplification::size(ctx, input)?);
+        let mismatched = parse(ctx, &format!("{a} + {}", b.replace("x > 1", "x > 2")));
+        assert_eq!(ctx.simplify(mismatched, options)?, mismatched);
+        Ok(())
+    });
+}
+
+#[test]
+fn closed_quadratic_radicals_preserve_the_principal_branch_and_decline_unknown_signs() {
+    let options = SimplifyOptions {
+        method: methods(&["radicals"]),
+        ..Default::default()
+    };
+    assert_eq!(
+        simplified_with(&[], "sqrt(3-2*sqrt(2))", options.clone()),
+        "√2 - 1"
+    );
+    assert_eq!(
+        simplified_with(&[], "1/(1-sqrt(2))", options.clone()),
+        "-√2 - 1"
+    );
+    assert_eq!(simplified_with(&[], "1/(1+sqrt(x))", options), "1/(√x + 1)");
+}
+
+#[test]
+fn kronecker_delta_is_idempotent_but_cannot_drop_a_partial_argument() {
+    with_ctx(|ctx| {
+        let delta = parse(ctx, "kronecker_delta(x, y)");
+        let options = SimplifyOptions {
+            method: methods(&["kronecker"]),
+            ..Default::default()
+        };
+        let input = parse(ctx, "kronecker_delta(x, y)^4");
+        assert_eq!(ctx.simplify(input, options.clone())?, delta);
+        let partial = parse(ctx, "kronecker_delta(1/x, 1/x)");
+        assert_eq!(ctx.simplify(partial, options)?, partial);
+        Ok(())
+    });
+}
+
+#[test]
+fn gamma_recurrence_leaves_unproved_poles_alone() {
+    with_ctx(|ctx| {
+        let options = SimplifyOptions {
+            method: methods(&["gamma"]),
+            ..Default::default()
+        };
+        let input = parse(ctx, "gamma(4/3)/gamma(1/3)");
+        assert_eq!(ctx.simplify(input, options.clone())?, parse(ctx, "1/3"));
+        let unknown = parse(ctx, "gamma(x+1)/gamma(x)");
+        assert_eq!(ctx.simplify(unknown, options)?, unknown);
+        Ok(())
+    });
+}
+
+#[test]
+fn bessel_reduces_the_even_order_argument_without_a_branch_assumption() {
+    with_ctx(|ctx| {
+        let options = SimplifyOptions {
+            method: methods(&["bessel"]),
+            ..Default::default()
+        };
+        assert_eq!(
+            ctx.simplify(parse(ctx, "bessel_j(2,-x)"), options)?,
+            parse(ctx, "bessel_j(2,x)")
+        );
+        Ok(())
+    });
+}

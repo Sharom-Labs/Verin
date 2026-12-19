@@ -97,8 +97,10 @@ pub(super) fn squares(
         .unwrap_or_else(|| std::slice::from_ref(&node));
     // The arguments with an even power of one of the functions, first seen first.
     let mut arguments: Vec<(bool, Expr)> = Vec::new();
-    for &term in list {
-        for &factor in factor_slice(ctx, &term)? {
+    for (i, &term) in list.iter().enumerate() {
+        super::checkpoint(ctx, i)?;
+        for (j, &factor) in factor_slice(ctx, &term)?.iter().enumerate() {
+            super::checkpoint(ctx, j)?;
             if let Some((kind, u, n)) = read_factor(tools, factor)?
                 && (hyperbolic || !kind.hyperbolic())
                 && n >= 2
@@ -176,11 +178,13 @@ fn substitute(
     let ctx = tools.ctx;
     let mut changed = false;
     let mut out = Vec::with_capacity(list.len() + 2);
-    for &term in list {
+    for (i, &term) in list.iter().enumerate() {
+        super::checkpoint(ctx, i)?;
         let parts = factors(ctx, term)?;
         let mut replacement: Option<Vec<Expr>> = None;
         let mut rest = Vec::with_capacity(parts.len());
-        for &factor in &parts {
+        for (j, &factor) in parts.iter().enumerate() {
+            super::checkpoint(ctx, j)?;
             if replacement.is_none()
                 && let Some((k, v, n)) = read_factor(tools, factor)?
                 && v == u
@@ -274,6 +278,7 @@ pub(super) fn products(
     // readings only once a wave is found.
     let mut read = Vec::new();
     for (i, &factor) in parts.iter().enumerate() {
+        super::checkpoint(ctx, i)?;
         let item = read_factor(tools, factor)?;
         if read.is_empty() {
             if item.is_none() {
@@ -286,6 +291,7 @@ pub(super) fn products(
     }
     let mut candidates = Vec::new();
     for (i, first) in read.iter().enumerate() {
+        super::checkpoint(ctx, i)?;
         let Some((kind, u, a)) = *first else { continue };
         let partner = match kind {
             Kind::Sin => Kind::Cos,
@@ -305,6 +311,7 @@ pub(super) fn products(
         let rebuild = |a2: i64, b2: i64, extra: &[Expr]| -> Result<Expr, Error> {
             let mut out = Vec::with_capacity(parts.len() + 2);
             for (index, &factor) in parts.iter().enumerate() {
+                super::checkpoint(ctx, index)?;
                 if index == i {
                     out.push(ctx.power(call(ctx, f, &[u])?, integer(ctx, a2)?)?);
                 } else if index == j {

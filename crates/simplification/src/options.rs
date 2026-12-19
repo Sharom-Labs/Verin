@@ -439,27 +439,38 @@ fn resolve(parameter: &str, name: &str) -> Result<Vec<usize>, Error> {
 
 /// ` (did you mean "x"?)` for the closest choice, when one is close.
 fn suggestion(name: &str, choices: &[&str]) -> String {
+    let query: Vec<_> = name.chars().collect();
+    let longest = choices.iter().map(|choice| choice.len()).max().unwrap_or(0);
+    let mut row = vec![0; longest + 1];
     choices
         .iter()
-        .map(|choice| (distance(name, choice), *choice))
-        .filter(|&(d, choice)| d <= 2.max(choice.len() / 3))
+        .filter_map(|&choice| {
+            let width = choice.chars().count();
+            let bound = 2.max(choice.len() / 3);
+            if query.len().abs_diff(width) > bound {
+                return None;
+            }
+            let d = distance(&query, choice, &mut row[..=width]);
+            (d <= bound).then_some((d, choice))
+        })
         .min()
         .map(|(_, choice)| format!(" (did you mean {choice:?}?)"))
         .unwrap_or_default()
 }
 
-/// Edit distance between two short names.
-fn distance(a: &str, b: &str) -> usize {
-    let b: Vec<char> = b.chars().collect();
-    let mut row: Vec<usize> = (0..=b.len()).collect();
-    for (i, ca) in a.chars().enumerate() {
+/// Edit distance between two short names, reusing the row across choices.
+fn distance(a: &[char], b: &str, row: &mut [usize]) -> usize {
+    for (i, cell) in row.iter_mut().enumerate() {
+        *cell = i;
+    }
+    for (i, &ca) in a.iter().enumerate() {
         let mut previous = row[0];
         row[0] = i + 1;
-        for (j, &cb) in b.iter().enumerate() {
+        for (j, cb) in b.chars().enumerate() {
             let substitution = previous + usize::from(ca != cb);
             previous = row[j + 1];
             row[j + 1] = substitution.min(row[j] + 1).min(row[j + 1] + 1);
         }
     }
-    row[b.len()]
+    row[row.len() - 1]
 }

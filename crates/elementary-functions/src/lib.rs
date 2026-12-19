@@ -21,12 +21,14 @@
 //!   components but `phase`) have the per-function property [`TOTAL`].
 
 mod angles;
+mod bessel;
 mod complex_parts;
 mod compositions;
 mod constants;
 mod enclosure;
 mod exponential;
 mod facts;
+mod gamma;
 mod guards;
 mod hyperbolic;
 mod infinite;
@@ -205,6 +207,8 @@ pub fn register(builder: &mut RegistryBuilder) -> Result<(), RegistrationError> 
         builder.function(descriptor(name, 1, Some(construct), None))?;
     }
     uncommon::register(builder, total)?;
+    gamma::register(builder)?;
+    bessel::register(builder)?;
     complex_parts::register(builder, key, total)?;
     notation::register(builder)
 }

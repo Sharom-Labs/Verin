@@ -64,17 +64,26 @@ module and a line.
 | `trig.matching` | built | `sin² = 1 − cos²` and the reverse (any even power, multiplied out), the same for `sinh`/`cosh`, power reduction `sin², cos² → cos 2u`, `sin·cos → sin(2u)/2` (also hyperbolic), `sin·cos⁻¹ → tan` | `simplifySinSquare`, `simplifyCosSquare`, `simplifySinSquareHalf`, `simplifyCosSquareHalf`, `simplifySinhSquare`, `simplifyCoshSquare`, `simplifySinCos`, `simplifySinhCosh`, `simplifyTan` |
 | `trig.fu` | built; bounded chains | Circular square reduction, double and triple angles, angle-sum contraction and expansion, product-to-sum and sum-to-product, and a guarded Morrie contraction. Intermediate forms may grow; the final candidate must shrink and pass an independent check. Does not transform hyperbolic functions. | Euler-coordinate checking for affine angles, otherwise sampled agreement |
 | `uncommon_trig` | built | Unfolds haversine-family definitions when the result is smaller and passes the same independent checks. Does not introduce uncommon functions. | Euler-coordinate or sampled checking |
-| `powers.combine` | approved name | `exp(a)^m·exp(b)^n → exp(m·a + n·b)` (integers `m`, `n`); `x^a·y^a → (x·y)^a` for nonnegative real `x`, `y` | `simplifyExpAdd`, `simplifyMultiplyPower` |
-| `powers.denest` | approved name | `(x^a)^b → x^(a·b)` for positive real `x`, real `a`; `√(x²) → |x|` for real `x` | `simplifyPowerPower`, `simplifySquareRootSquare` |
-| `logs` | approved name | `c·log a + c·log b → c·log(a·b)` when every argument but one is a positive real; `exp(Σ cᵢ log xᵢ + r) → Π xᵢ^cᵢ · exp(r)`, with `xᵢ ≠ 0` as a guard unless the facts prove it | `simplifyLogAddPositive`, `simplifyExpLog` |
-| `rational` | approved name | rational normalization of a whole arithmetic tree: `cancel` where it divides (holes kept as guards), `factor` for a sum without division | none (ring identities) |
+| `powers.combine` | built; local search move | `exp(a)^m·exp(b)^n → exp(m·a + n·b)` (integers `m`, `n`); `x^a·y^a → (x·y)^a` for nonnegative real `x`, `y` | `simplifyExpAdd`, `simplifyMultiplyPower` |
+| `powers.denest` | built; local search move | `(x^a)^b → x^(a·b)` for positive real `x`, real `a`; `√(x²) → |x|` for real `x` | `simplifyPowerPower`, `simplifySquareRootSquare` |
+| `logs` | built; local search moves | `c·log a + c·log b → c·log(a·b)` when every argument but one is a positive real; `exp(Σ cᵢ log xᵢ + r) → Π xᵢ^cᵢ · exp(r)`, with `xᵢ ≠ 0` as a guard unless the facts prove it | `simplifyLogAddPositive`, `simplifyExpLog` |
+| `rational` | built; whole-tree pass and local distribution moves | rational normalization of a whole arithmetic tree: `cancel` where it divides (holes kept as guards), `factor` for a sum without division | none (ring identities) |
+| `components` | built; initial rule set for review | `√(z·conjugate(z)) → abs(z)` for finite scalar `z`, including zero; neither side drops the argument’s definedness | `simplifyConjugateNorm` |
+| `piecewise` | built; initial rule set for review | Zip binary sums and products with identical ordered piecewise tests, using strict scalar arithmetic on corresponding branches. Leave unmatched tests and unproved instances in place; never form a cross-product of branches. | `piecewiseZipStrict` |
+| `radicals.denest` | built; initial rule set for review | Real quadratic surd denesting with exact integral coefficients: `√(a + b√c)` for `a,c > 0` and a nonnegative square discriminant `a² − b²c`. The result is the nonnegative root, including the sign when `b < 0`. | `simplifyRadicalPositiveSquare` |
+| `radicals.rationalize` | built; initial rule set for review | `1/(a + b√c) → (a − b√c)/(a² − b²c)` for closed integer coefficients, `c > 0`, and a nonzero norm; verify the inverse by multiplication. | `simplifyRadicalInverse` |
+| `kronecker` | built; initial rule set for review | The Kronecker equality indicator `kronecker_delta(a,b)` has values 0 or 1 on finite scalar indices. Fold the symbolic diagonal when its index is a bare symbol, and drop positive integer powers without dropping the indices or their definedness. | `kroneckerDiagonal`, `kroneckerPositivePower` |
+| `gamma.recurrence` | built; initial rule set for review | `gamma(x+1)/gamma(x) → x` when `x` is positive real | `simplifyGammaRatio` |
+| `gamma.reflection` | built; initial rule set for review | `gamma(x)·gamma(1−x) → π/sin(πx)` when `0 < x < 1` is proved | `simplifyGammaReflection` |
+| `gamma.duplication` | built; initial rule set for review | `gamma(2x)·2^(1−2x)·√π → gamma(x)·gamma(x+1/2)` for positive real `x` | `simplifyGammaDuplication` |
+| `bessel` | built; initial rule set for review | For integer order, normalize negative orders and negative arguments with their parity signs; contract the sum of adjacent orders scaled by their common argument. The unscaled sum contracts only if the common argument is provably nonzero. | `besselJNegativeOrder`, `besselJNegativeArgument`, `besselJScaledOrders`, `besselJAdjacentOrders` |
 | `terms` | **proposed** | collect terms sharing a factor: `a·x + b·x + c → c + x·(a + b)` | none (ring identity) |
 
-All theorems are in `lean/Verin/Rules/Simplification.lean`, proved against
+Simplify theorems are in `lean/Verin/Rules/Simplification.lean` and
+`lean/Verin/Rules/Piecewise.lean`, proved against
 Mathlib (the file compiles; it was checked with Lean v4.36.0 and the
 project's Mathlib). The bounded Fu implementation is not a transcription of
-all published Fu chains. Other unbuilt work includes `radicals.*`, `gamma.*`,
-`bessel`, `kronecker`, `piecewise`, and `components`.
+all published Fu chains.
 
 Examples (`crates/simplification/tests/simplification/methods.rs`):
 
@@ -112,7 +121,12 @@ three operations instead of one. `cost=` can override per-function weights
 or supply a callable returning a nonnegative integer for each expression it
 measures.
 The same measure must still decrease on an accepted pass. Callable costs and
-explicit time or memory budgets are not memoized as operation results. A workspace limit
+explicit time or memory budgets are not memoized as operation results.
+The shared workspace `memory_limit` is the same sampled process resident
+memory cap used by other operations, independent of the simplify-local
+tracked-engine budget. Long scans check the enclosing run inside a rule,
+so the shared time, memory and cancellation limits need not wait for a
+whole proposal to complete. A workspace limit
 interrupts even when the operation budget expires at the same moment. An
 interrupted `.lazy()` call can be forced again; the duration is per attempt.
 Completed passes store the current best expression without a work counter.
@@ -133,7 +147,7 @@ Completed passes store the current best expression without a work counter.
   representative may beat the passes. It never calls the heavy pass
   algorithms: even distribution is one local rule, not `expand`. Built
   rules cover circular angle expansion, product/sum rules, the supported
-  trig, power and log identities, and local ring distributivity. Stop at
+  trig, power, log and component identities, and local ring distributivity. Stop at
   saturation or after two full rounds without improving the extraction
   cost; a gain resets that count. The two rounds allow a growing child
   to expose an improvement in an enclosing expression. Every round
@@ -172,6 +186,55 @@ Completed passes store the current best expression without a work counter.
 - **Determinism**: parts in argument order, methods in registry order,
   fixed tie-breaks, no iteration over handle-keyed tables, no threads. The
   same answer for any `threads`.
+
+### Components batch: equal-result timing
+
+Paired release Python runs against the landed search merge, one process
+per side, cache off, nine alternating A/B pairs. Each repetition rotated
+strategy order and took the median of 17 batches of 20 calls. All 27
+inputs, including guarded double sine, agreed in all three strategies.
+Median new/old ratios across inputs were 0.994× (passes), 0.997× (search),
+and 0.991× (portfolio); the largest per-input medians were 1.015×,
+1.015×, and 1.009×, within run-to-run variation. No portfolio order or
+budget changed. Fixed-head method masks avoid visiting unrelated methods
+in passes, and search skips an inert pair of bare powers when the only
+move would reproduce their already combined power.
+
+The piecewise/limits batch was measured with the same paired protocol.
+All 27 results still agree in every strategy. Median ratios were 0.998×,
+1.000×, and 1.000×; maximum per-case medians were 1.015×, 1.025×,
+and 1.017× (within measurement variation). One shared output-head check
+routes both exact component and piecewise checks; unrelated candidates
+never enter the piecewise checker. Portfolio ordering is unchanged.
+
+The radicals batch adds a power-base filter shared by the passes and the
+searches: ordinary powers need not call rules for a tower, product, or
+quadratic sum. The same 27 cases again agree; median ratios were 0.990×,
+0.999×, and 0.996×, with worst observed per-case medians of 1.025×,
+1.026×, and 1.015×, within variation across alternating runs.
+
+The Kronecker batch kept the same rule ordering and the same 27 results.
+Median new/old ratios were 0.995×, 0.999×, and 1.001×; maximum per-case
+medians were 1.023×, 1.028× and 1.035×, within pair-to-pair variation.
+
+### Final method packs: equal-result timing
+
+The final comparison used the same source baseline for all three
+strategies (`main` at `9831cab2`). In release Python with the operation
+cache off, two persistent workers alternated measured batches per case.
+All 27 cases agreed in each of 21 paired rounds, for each strategy.
+Median new/old ratios were 0.994× (passes), 0.991× (search), and 0.995×
+(portfolio). The largest per-case medians were 1.030×, 1.028×, and
+1.026×; those cases varied across repeated runs. The paired runs did
+not show a reproducible material slowdown. This is a timing measurement,
+not a guarantee about any individual call.
+
+The passes record which named heads they actually visit. Absent heads
+therefore do not schedule unused Gamma, Bessel, Kronecker, component or
+piecewise moves. Search also screens by the argument heads needed by
+power and log moves before proposing them. The independent checker still
+checks every candidate used by search. No portfolio orders or knobs
+changed.
 
 ## Custom methods
 

@@ -272,6 +272,232 @@ def test_checked_custom_square_expansion_requires_the_correct_cross_term(cross_c
             source.simplify.report(**options)
 
 
+def test_components_norm_identity_includes_zero_and_complex_arguments():
+    from random import Random
+
+    z = Expression.parse("component_z")
+    expression = Expression.parse("sqrt(component_z*conjugate(component_z))")
+    report = expression.simplify.report(method="components", minimum_evidence="proved")
+    assert report.result == Expression.parse("abs(component_z)")
+    assert report.evidence.level == "proved"
+    assert sum(step.size_before - step.size_after for step in report.steps if step.accepted) > 0
+    rng = Random(128)
+    points = [(0, 0), (0, -1), (-1, 0)] + [
+        (rng.randint(-9, 9), rng.randint(-9, 9)) for _ in range(12)
+    ]
+    for a, b in points:
+        mapping = {z: Expression.parse(f"{a} + ({b})*I")}
+        assert expression.substitute(mapping).expand() == report.result.substitute(mapping)
+
+
+@pytest.mark.parametrize("strategy", ["search", "portfolio"])
+def test_components_search_can_rewrite_a_locally_tied_child(strategy):
+    expression = Expression.parse("sqrt(component_z*conjugate(component_z)) + 2")
+    target = Expression.parse("abs(component_z) + 2")
+    options = dict(method="components", cost=lambda form: int(form != target))
+    assert expression.simplify(**options) == expression
+    assert expression.simplify(strategy=strategy, **options) == target
+
+
+@pytest.mark.parametrize(("operator", "first", "otherwise"), [("+", "x + 3", "5"), ("*", "3*x", "6")])
+def test_piecewise_zip_keeps_the_order_and_the_definedness(operator, first, otherwise):
+    from random import Random
+
+    parse = Expression.parse
+    x = parse("x")
+    left = "Piecewise((x, x > 1), (2, 1/x > 0), otherwise=3)"
+    right = "Piecewise((3, x > 1), (4, 1/x > 0), otherwise=2)"
+    original = parse(f"{left} {operator} {right}")
+    middle = "6" if operator == "+" else "8"
+    expected = parse(f"Piecewise(({first}, x > 1), ({middle}, 1/x > 0), otherwise={otherwise})")
+    report = original.simplify.report(method="piecewise", minimum_evidence="proved")
+    assert report.result == expected
+    assert sum(step.size_before - step.size_after for step in report.steps if step.accepted) > 0
+    rng = Random(734)
+    for point in [-1, 1, 2, *[rng.randint(1, 20) for _ in range(8)]]:
+        mapping = {x: point}
+        assert original.substitute(mapping) == report.result.substitute(mapping)
+    from verin import Undefined
+
+    for form in (original, report.result):
+        with pytest.raises(Undefined):
+            form.substitute({x: 0}).evaluate()
+    mismatched = parse(f"{left} {operator} " + right.replace("x > 1", "x > 2"))
+    assert mismatched.simplify(method="piecewise") == mismatched
+
+
+@pytest.mark.parametrize("strategy", ["search", "portfolio"])
+def test_piecewise_search_can_zip_a_locally_tied_child(strategy):
+    expression = Expression.parse("2*(Piecewise((x, x > 1), otherwise=3) + Piecewise((3, x > 1), otherwise=2))")
+    target = Expression.parse("2*Piecewise((x + 3, x > 1), otherwise=5)")
+    options = dict(method="piecewise", cost=lambda form: int(form != target))
+    assert expression.simplify(**options) == expression
+    assert expression.simplify(strategy=strategy, **options) == target
+
+
+def test_radicals_exact_invariants_for_generated_closed_surds():
+    from random import Random
+
+    parse = Expression.parse
+    rng = Random(12)
+    for n in [1, *rng.sample(range(2, 20), 6)]:
+        for sign in [-1, 1]:
+            radicand = parse(f"{n*n+2} + ({sign*2*n})*sqrt(2)")
+            root = parse(f"sqrt({radicand})")
+            report = root.simplify.report(method="radicals.denest", minimum_evidence="proved")
+            assert report.result != root
+            # 1 < sqrt(2) < 2, so only the n=1 negative case flips.
+            expected = "sqrt(2) - 1" if n == 1 and sign < 0 else f"{n} + ({sign})*sqrt(2)"
+            assert report.result == parse(expected)
+            assert (report.result**2).expand() == radicand
+            assert sum(step.size_before - step.size_after for step in report.steps if step.accepted) > 0
+        denominator = parse(f"{n} + 2*sqrt(2)")
+        report = (1 / denominator).simplify.report(method="radicals.rationalize", minimum_evidence="proved")
+        assert (report.result * denominator).expand() == Integer(1)
+        assert sum(step.size_before - step.size_after for step in report.steps if step.accepted) > 0
+
+
+@pytest.mark.parametrize("strategy", ["search", "portfolio"])
+@pytest.mark.parametrize(("source", "result", "method"), [
+    ("sqrt(3 - 2*sqrt(2))", "sqrt(2) - 1", "radicals.denest"),
+    ("1 / (1 + sqrt(2))", "sqrt(2) - 1", "radicals.rationalize"),
+])
+def test_radicals_search_can_rewrite_a_locally_tied_child(strategy, source, result, method):
+    expression = Expression.parse(f"2*({source})")
+    target = Expression.parse(f"2*({result})")
+    options = dict(method=method, cost=lambda form: int(form != target))
+    assert expression.simplify(**options) == expression
+    assert expression.simplify(strategy=strategy, **options) == target
+
+
+def test_kronecker_positive_powers_and_partial_indices():
+    from random import Random
+
+    parse = Expression.parse
+    x, y = parse("x"), parse("y")
+    delta = parse("kronecker_delta(x, y)")
+    expr = delta**3
+    report = expr.simplify.report(method="kronecker", minimum_evidence="proved")
+    assert report.result == delta
+    assert sum(step.size_before - step.size_after for step in report.steps if step.accepted) > 0
+    assert parse("kronecker_delta(x, x)").simplify(method="kronecker") == Integer(1)
+    assert (1 / delta).simplify(method="kronecker") == 1 / delta
+    rng = Random(303)
+    for k in rng.sample(range(-20, 21), 8):
+        for l in (k, k + 1):
+            env = {x: k, y: l}
+            assert expr.substitute(env) == report.result.substitute(env) == Integer(int(k == l))
+    # A diagonal contraction must not erase a possible pole of an index.
+    partial = parse("kronecker_delta(1/x, 1/x)")
+    assert partial.simplify(method="kronecker") == partial
+
+
+@pytest.mark.parametrize("strategy", ["search", "portfolio"])
+def test_kronecker_search_can_rewrite_a_locally_tied_child(strategy):
+    expression = Expression.parse("kronecker_delta(x,y)^3 + 2")
+    target = Expression.parse("kronecker_delta(x,y) + 2")
+    options = dict(method="kronecker", cost=lambda form: int(form != target))
+    assert expression.simplify(**options) == expression
+    assert expression.simplify(strategy=strategy, **options) == target
+
+
+def test_gamma_contractions_preserve_proved_positive_real_domains():
+    from random import Random
+    from verin import Symbol, Undefined
+
+    parse = Expression.parse
+    x = Symbol("gamma_test_x", domain=parse("PositiveReals"))
+    cases = [
+        ("recurrence", "gamma(gamma_test_x+1)/gamma(gamma_test_x)", "gamma_test_x"),
+        ("duplication", "gamma(2*gamma_test_x)*2^(1-2*gamma_test_x)*sqrt(pi)",
+         "gamma(gamma_test_x)*gamma(gamma_test_x+1/2)"),
+    ]
+    for method, source, expected in cases:
+        original = parse(source)
+        report = original.simplify.report(method=f"gamma.{method}", minimum_evidence="proved")
+        assert report.result == parse(expected)
+        assert sum(step.size_before - step.size_after for step in report.steps if step.accepted) > 0
+        for n in Random(101).sample(range(1, 20), 6):
+            assert original.substitute({x: n}) == report.result.substitute({x: n})
+    unknown = parse("gamma(x+1)/gamma(x)")
+    assert unknown.simplify(method="gamma") == unknown
+    with pytest.raises(Undefined):
+        parse("gamma(0)")
+
+
+def test_gamma_reflection_uses_the_proved_open_interval():
+    parse = Expression.parse
+    inside = parse("gamma(1/3)*gamma(2/3)")
+    outside = parse("gamma(-1/3)*gamma(4/3)")
+    target = parse("2*pi*sqrt(3)/3")
+    options = dict(method="gamma.reflection", cost=lambda form: int(form != target))
+    assert inside.simplify.report(minimum_evidence="proved", **options).result == target
+    assert outside.simplify(**options) == outside
+
+
+@pytest.mark.parametrize("strategy", ["search", "portfolio"])
+def test_gamma_search_can_rewrite_a_locally_tied_child(strategy):
+    expression = Expression.parse("2*hold(1) + gamma(4/3)/gamma(1/3)")
+    target = Expression.parse("2*hold(1) + 1/3")
+    options = dict(method="gamma.recurrence", cost=lambda form: int(form != target))
+    assert expression.simplify(**options) == expression
+    assert expression.simplify(strategy=strategy, **options) == target
+
+
+def test_bessel_integer_order_parity_and_recurrence_are_smaller():
+    from math import factorial, fsum
+    from random import Random
+    from verin import Symbol
+
+    parse = Expression.parse
+    x = Symbol("bessel_test_x")
+    forms = [
+        (parse("bessel_j(2,-bessel_test_x)"), parse("bessel_j(2,bessel_test_x)")),
+        (parse("bessel_test_x*bessel_j(0,bessel_test_x)+bessel_test_x*bessel_j(2,bessel_test_x)"),
+         parse("2*bessel_j(1,bessel_test_x)")),
+    ]
+    reports = [source.simplify.report(method="bessel", minimum_evidence="proved") for source, _ in forms]
+    for report, (_, expected) in zip(reports, forms):
+        assert report.result == expected
+        assert sum(s.size_before - s.size_after for s in report.steps if s.accepted) > 0
+
+    def series(n, t):
+        return fsum((-1)**k * (t/2)**(2*k+n) / (factorial(k)*factorial(k+n)) for k in range(35))
+
+    # Substitute independent series values, with twelve decimal places kept
+    # as scaled integers. At these points the series tail is below rounding.
+    for t in Random(179).sample([n for n in range(-5, 6) if n], 7):
+        values = {parse(f"bessel_j({n},{u})"): round(10**12 * series(n, u))
+                  for n in range(3) for u in (t, -t)}
+        for (source, _), report in zip(forms, reports):
+            before = source.substitute({x: t}).substitute_exact(values)
+            after = report.result.substitute({x: t}).substitute_exact(values)
+            assert (Integer(20) - (before - after).magnitude()).sign() == Integer(1)
+    assert parse("bessel_j(0,0)") == Integer(1)
+    assert parse("bessel_j(2,0)") == Integer(0)
+
+
+def test_bessel_divided_recurrence_needs_a_nonzero_argument():
+    from verin import Symbol
+
+    parse = Expression.parse
+    Symbol("bessel_nonzero_x", domain=parse("PositiveReals"))
+    inside = parse("bessel_j(0,bessel_nonzero_x)+bessel_j(2,bessel_nonzero_x)")
+    outside = parse("bessel_j(0,x)+bessel_j(2,x)")
+    target = parse("2*bessel_j(1,bessel_nonzero_x)/bessel_nonzero_x")
+    assert inside.simplify(method="bessel", cost=lambda e: int(e != target)) == target
+    assert outside.simplify(method="bessel", cost=lambda e: int(e == outside)) == outside
+
+
+@pytest.mark.parametrize("strategy", ["search", "portfolio"])
+def test_bessel_search_can_rewrite_a_locally_tied_child(strategy):
+    expression = Expression.parse("bessel_j(-3,x)+3")
+    target = Expression.parse("3-bessel_j(3,x)")
+    options = dict(method="bessel", cost=lambda form: int(form != target))
+    assert expression.simplify(**options) == expression
+    assert expression.simplify(strategy=strategy, **options) == target
+
+
 @pytest.mark.parametrize("budget", [timedelta(0), {"memory": 0}])
 @pytest.mark.parametrize("case", ["selection", "weights", "custom_rules", "checked"])
 def test_reconstructed_simplify_resumes_with_the_original_options(case, budget):

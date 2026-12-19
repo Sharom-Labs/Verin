@@ -148,6 +148,27 @@ fn a_workspace_call_reports_the_process_memory_limit_on_its_result() {
     }
 }
 
+#[cfg(any(target_os = "linux", target_os = "macos"))]
+#[test]
+fn simplify_stops_and_resumes_at_the_shared_process_memory_limit() {
+    let session = Session::new();
+    let trig = session.parse("sin(x)^2 + cos(x)^2");
+    let one = session.integer(1);
+    let mut result = 0;
+    unsafe {
+        assert_eq!(verin_context_set_memory_limit(session.ctx, 1), OK);
+        assert_eq!(
+            verin_simplify(session.ctx, trig, std::ptr::null(), &mut result),
+            OK
+        );
+        assert_eq!(verin_context_set_memory_limit(session.ctx, 0), OK);
+        assert_incomplete(&session, result, "memory_limit");
+        let mut resumed = 0;
+        assert_eq!(verin_evaluate(session.ctx, result, &mut resumed), OK);
+        assert_eq!(resumed, one);
+    }
+}
+
 #[test]
 fn cancelling_with_no_call_running_does_nothing() {
     let session = Session::new();

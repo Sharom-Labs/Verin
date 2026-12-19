@@ -38,6 +38,7 @@ fn log_term(tools: &Tools<'_, '_>, term: Expr) -> Result<Option<(Expr, Expr)>, E
     let ctx = tools.ctx;
     let parts = factor_slice(ctx, &term)?;
     for (i, &factor) in parts.iter().enumerate() {
+        super::checkpoint(ctx, i)?;
         if let Some(a) = argument_of(ctx, factor, BuiltinFunction::Log.id())? {
             let coefficient = match parts {
                 [_] => integer(ctx, 1)?,
@@ -82,6 +83,7 @@ fn combine(tools: &mut Tools<'_, '_>, node: Expr, list: &[Expr]) -> Result<Optio
     let mut conditions = Vec::new();
     let mut changed = false;
     for i in 0..list.len() {
+        super::checkpoint(ctx, i)?;
         if used[i] {
             continue;
         }
@@ -94,6 +96,7 @@ fn combine(tools: &mut Tools<'_, '_>, node: Expr, list: &[Expr]) -> Result<Optio
         let mut arguments = vec![a];
         let mut unknown = usize::from(!sign(ctx, a)?.positive);
         for j in i + 1..list.len() {
+            super::checkpoint(ctx, j - i - 1)?;
             if used[j] {
                 continue;
             }
@@ -145,7 +148,8 @@ fn exp_of_log(tools: &mut Tools<'_, '_>, node: Expr) -> Result<Option<Rewrite>, 
     let mut powers = Vec::new();
     let mut rest = Vec::new();
     let mut guards = Vec::new();
-    for term in terms(ctx, argument)? {
+    for (i, term) in terms(ctx, argument)?.into_iter().enumerate() {
+        super::checkpoint(ctx, i)?;
         match log_term(tools, term)? {
             Some((c, x)) => {
                 if !sign(ctx, x)?.nonzero {

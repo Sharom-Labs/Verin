@@ -24,6 +24,7 @@ pub(crate) fn combine(
     // argument lists and a lone exponential has nothing to combine with.
     let mut exponentials = Vec::new();
     for (position, &factor) in parts.iter().enumerate() {
+        super::checkpoint(ctx, position)?;
         let (base, exponent) = power_parts(ctx, factor)?;
         if let Some(a) = argument_of(ctx, base, BuiltinFunction::Exp.id())? {
             let multiple = match exponent {
@@ -39,7 +40,8 @@ pub(crate) fn combine(
         let mut rest = Vec::with_capacity(parts.len() - exponentials.len() + 1);
         let mut exponents = Vec::with_capacity(exponentials.len());
         let mut previous = 0;
-        for (position, a, m) in exponentials {
+        for (i, (position, a, m)) in exponentials.into_iter().enumerate() {
+            super::checkpoint(ctx, i)?;
             rest.extend_from_slice(&parts[previous..position]);
             exponents.push(ctx.multiply(crate::rewrite::integer(ctx, m)?, a)?);
             previous = position + 1;
@@ -54,6 +56,7 @@ pub(crate) fn combine(
     }
     // A common exponent over nonnegative real bases.
     for (i, &first) in parts.iter().enumerate() {
+        super::checkpoint(ctx, i)?;
         let (x, Some(a)) = power_parts(ctx, first)? else {
             continue;
         };
@@ -63,6 +66,7 @@ pub(crate) fn combine(
         let mut bases = vec![x];
         let mut others = Vec::new();
         for (j, &other) in parts.iter().enumerate() {
+            super::checkpoint(ctx, j)?;
             if j == i {
                 continue;
             }

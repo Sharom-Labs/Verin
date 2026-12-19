@@ -1,7 +1,10 @@
 module
 
 public import Verin.Rules.Hyperbolic
+public import Verin.Rules.ComplexParts
 public import Mathlib.Analysis.SpecialFunctions.Pow.Complex
+public import Mathlib.Analysis.SpecialFunctions.Gamma.Beta
+public import Mathlib.Analysis.SpecialFunctions.Bessel
 
 /-! Rules `simplify` cites (see `docs/design/simplify.md`). Each holds for
     every complex value of its variables, or under the hypotheses stated
@@ -74,5 +77,95 @@ theorem simplifyLogAddPositive (x : ℝ) (hx : 0 < x) (y : ℂ) (hy : y ≠ 0) :
 
 theorem simplifyExpLog (x c : ℂ) (hx : x ≠ 0) : exp (c * log x) = x ^ c := by
   rw [Complex.cpow_def_of_ne_zero hx, mul_comm]
+
+/- components -/
+
+open ComplexConjugate in
+theorem simplifyConjugateNorm (z : ℂ) :
+    (z * conj z) ^ (1 / 2 : ℂ) = absValue z := by
+  rw [Complex.mul_conj, ← Complex.sq_norm, Complex.ofReal_pow, simplifySquareRootSquare]
+  simp [absValue, abs_of_nonneg (norm_nonneg z)]
+
+/- radicals.denest -/
+
+theorem simplifyRadicalPositiveSquare (z : ℝ) (hz : 0 ≤ z) :
+    ((z : ℂ) ^ 2) ^ (1 / 2 : ℂ) = z := by
+  rw [simplifySquareRootSquare, abs_of_nonneg hz]
+
+theorem simplifyRadicalInverse (x y : ℂ) (h : x * y = 1) : x⁻¹ = y := by
+  have hx : x ≠ 0 := by intro hx; simp [hx] at h
+  calc x⁻¹ = x⁻¹ * (x * y) := by rw [h, mul_one]
+       _ = y := by rw [← mul_assoc, inv_mul_cancel₀ hx, one_mul]
+
+/- kronecker -/
+
+open Classical in
+@[expose] noncomputable def kroneckerDelta (a b : ℂ) : ℂ := if a = b then 1 else 0
+
+open Classical in
+theorem kroneckerEvaluate (a b : ℂ) : kroneckerDelta a b = if a = b then 1 else 0 := rfl
+
+theorem kroneckerDiagonal (a : ℂ) : kroneckerDelta a a = 1 := by simp [kroneckerDelta]
+
+theorem kroneckerPositivePower (a b : ℂ) (n : ℕ) (hn : n ≠ 0) :
+    kroneckerDelta a b ^ n = kroneckerDelta a b := by
+  by_cases h : a = b <;> simp [kroneckerDelta, h, hn]
+
+/- Gamma. The engine excludes poles before using these identities. -/
+
+theorem gammaNatural (n : ℕ) : Complex.Gamma (n + 1) = n.factorial :=
+  Complex.Gamma_nat_eq_factorial n
+
+theorem gammaHalfNatural (n : ℕ) :
+    Complex.Gamma (n + 1 / 2) = ((Real.pi : ℂ) ^ (1 / 2 : ℂ)) *
+      ∏ k ∈ Finset.range n, ((k : ℂ) + 1 / 2) := by
+  induction n with
+  | zero => simpa using Complex.Gamma_one_half_eq
+  | succ n ih =>
+    have hn : (n : ℂ) + 1 / 2 ≠ 0 := by
+      simpa only [Complex.ofReal_add, Complex.ofReal_natCast, Complex.ofReal_div,
+        Complex.ofReal_one, Complex.ofReal_ofNat] using
+        (Complex.ofReal_ne_zero.mpr (show (n : ℝ) + 1 / 2 ≠ 0 by positivity))
+    rw [Nat.cast_succ, add_right_comm, Complex.Gamma_add_one _ hn, ih, Finset.prod_range_succ]
+    ring
+
+theorem simplifyGammaRatio (z : ℝ) (hz : 0 < z) :
+    Complex.Gamma ((z : ℂ) + 1) / Complex.Gamma z = z := by
+  rw [Complex.Gamma_add_one _ (by exact_mod_cast hz.ne'), mul_div_cancel_right₀ _
+    (Complex.Gamma_ne_zero_of_re_pos (by simpa using hz))]
+
+theorem simplifyGammaReflection (z : ℝ) (_h0 : 0 < z) (_h1 : z < 1) :
+    Complex.Gamma z * Complex.Gamma (1 - (z : ℂ)) = (Real.pi : ℂ) / sin ((Real.pi : ℂ) * z) :=
+  Complex.Gamma_mul_Gamma_one_sub z
+
+theorem simplifyGammaDuplication (z : ℝ) (_h : 0 < z) :
+    Complex.Gamma (2 * (z : ℂ)) * (2 : ℂ) ^ (1 - 2 * (z : ℂ)) * ↑(√Real.pi) =
+      Complex.Gamma z * Complex.Gamma ((z : ℂ) + 1 / 2) :=
+  (Complex.Gamma_mul_Gamma_add_half z).symm
+
+/- Bessel J: integer orders avoid a cut in the argument. -/
+
+open Classical in
+theorem besselJAtZero (n : ℤ) : Complex.besselJ n 0 = if n = 0 then 1 else 0 := by
+  rw [Complex.besselJ_zero]
+  simp
+
+theorem besselJNegativeOrder (n : ℤ) (x : ℂ) :
+    Complex.besselJ (-(n : ℂ)) x = (-1 : ℂ) ^ n * Complex.besselJ n x := by
+  exact Complex.besselJ_neg_int n x
+
+theorem besselJNegativeArgument (n : ℤ) (x : ℂ) :
+    Complex.besselJ n (-x) = (-1 : ℂ) ^ n * Complex.besselJ n x :=
+  Complex.besselJ_int_neg n x
+
+theorem besselJScaledOrders (n x : ℂ) :
+    x * Complex.besselJ (n - 1) x + x * Complex.besselJ (n + 1) x =
+      2 * n * Complex.besselJ n x :=
+  (Complex.two_mul_self_mul_besselJ n x).symm
+
+theorem besselJAdjacentOrders (n x : ℂ) (hx : x ≠ 0) :
+    Complex.besselJ (n - 1) x + Complex.besselJ (n + 1) x =
+      (2 * n * Complex.besselJ n x) / x := by
+  rw [eq_div_iff hx, mul_comm _ x, mul_add, ← Complex.two_mul_self_mul_besselJ]
 
 end Verin.Rules

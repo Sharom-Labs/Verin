@@ -71,9 +71,31 @@ pub(crate) fn simplify_impl(
             },
         ));
     }
+    // A small tree without a circular wave offers no Fu move, in either
+    // phase. Leave explicitly budgeted, weighted and custom calls on the
+    // regular path so their costs and stops retain the same meaning.
+    if matches!(options.methods.as_slice(), [method] if METHODS[*method].name == "trig.fu")
+        && options.custom.is_empty()
+        && options.weights.is_empty()
+        && options.cost_function.is_none()
+        && options.time_budget.is_none()
+        && options.memory_budget.is_none()
+        && !search::may_have_circular_wave(ctx, value, &mut 16)?
+    {
+        ctx.check()?;
+        return Ok((
+            e,
+            Report {
+                elapsed: elapsed(),
+                ..Report::default()
+            },
+        ));
+    }
+    let method_mask = options.methods.iter().fold(0, |mask, &i| mask | (1 << i));
     let mut engine = Engine {
-        tools: Tools::new(ctx),
+        tools: Tools::new(ctx, method_mask),
         methods: &options.methods,
+        method_mask,
         report: Report::default(),
         memo: IdMap::default(),
         infinite: IdMap::default(),
@@ -94,10 +116,6 @@ pub(crate) fn simplify_impl(
     if let Some(callback) = &options.cost_function {
         engine.tools.measure.set_callback(Some(callback.clone()));
     }
-    engine.tools.matching_selected = options
-        .methods
-        .iter()
-        .any(|&index| METHODS[index].name == "trig.matching");
     let start = if resumable {
         match ctx.load_checkpoint()? {
             Some(Value::Expr(current)) => current,
@@ -178,6 +196,7 @@ mod stop;
 struct Engine<'c, 'w, 'o> {
     tools: Tools<'c, 'w>,
     methods: &'o [usize],
+    method_mask: u64,
     report: Report,
     /// Per sweep: each part's rewritten form, by (part, root).
     memo: IdMap<(Expr, bool), Expr>,
@@ -305,7 +324,13 @@ impl Engine<'_, '_, '_> {
                 function,
                 arguments,
             } => {
-                if !enters(ctx, function) {
+                let descriptor = named_descriptor(ctx, function);
+                if let Some(descriptor) = descriptor {
+                    self.tools.special.observe(ctx, function, &descriptor.name);
+                } else if function == BuiltinFunction::Piecewise.id() {
+                    self.tools.special.observe_piecewise();
+                }
+                if !enters_with_descriptor(ctx, function, descriptor) {
                     e
                 } else {
                     let arithmetic = function == BuiltinFunction::Add.id()
@@ -376,11 +401,15 @@ impl Engine<'_, '_, '_> {
                 return Ok(node);
             }
             let mut best: Option<(u64, usize, crate::rewrite::Rewrite, Duration, usize)> = None;
-            for &index in self.methods {
+            let base = crate::methods::base_head(ctx, function, arguments)?;
+            for index in crate::methods::applicable(
+                function,
+                base,
+                self.tools.special.kronecker,
+                self.tools.special.bessel,
+                self.tools.special.selected(self.method_mask),
+            ) {
                 let method = &METHODS[index];
-                if !method.has_head(function) {
-                    continue;
-                }
                 if let Some(applies) = method.applies
                     && !applies(&self.tools, function, arguments)?
                 {
@@ -393,9 +422,8 @@ impl Engine<'_, '_, '_> {
                 let proposal = if let Some(remaining) = self.remaining() {
                     let attempt = ctx.with_time_budget(remaining, |bounded| {
                         // Reuse measured forms even in the bounded scope.
-                        let mut tools = Tools::new(bounded);
+                        let mut tools = self.tools.with_context(bounded);
                         std::mem::swap(&mut tools.measure, &mut self.tools.measure);
-                        tools.matching_selected = self.tools.matching_selected;
                         let proposal =
                             checked_proposal(&mut tools, &mut self.equality, method, value, root)
                                 .and_then(|proposal| {
@@ -512,25 +540,37 @@ impl Engine<'_, '_, '_> {
 /// Parts whose arguments are values to simplify: not `hold`, binders,
 /// tuples, piecewise values (their branches keep their own conditions),
 /// rules, or placeholders.
+fn named_descriptor<'w>(
+    ctx: &Ctx<'w>,
+    function: verin_kernel::FunctionId,
+) -> Option<&'w verin_kernel::FunctionDescriptor> {
+    // Registered names have IDs after the kernel's built-ins.
+    if function <= BuiltinFunction::Magnitude.id() {
+        None
+    } else {
+        ctx.registry().function_descriptor(function)
+    }
+}
+
 fn enters(ctx: &Ctx<'_>, function: verin_kernel::FunctionId) -> bool {
+    enters_with_descriptor(ctx, function, named_descriptor(ctx, function))
+}
+
+fn enters_with_descriptor(
+    ctx: &Ctx<'_>,
+    function: verin_kernel::FunctionId,
+    named: Option<&verin_kernel::FunctionDescriptor>,
+) -> bool {
     let excluded = [
         BuiltinFunction::Hold,
         BuiltinFunction::ForAll,
         BuiltinFunction::Exists,
         BuiltinFunction::Piecewise,
     ];
-    if excluded.iter().any(|b| function == b.id()) {
-        return false;
-    }
-    let registry = ctx.registry();
-    // Looking up an interned descriptor is cheaper than hashing these two
-    // names for every visited arithmetic or elementary call. Keep decorated
-    // functions with the same name distinct from the two special heads.
-    registry
-        .function_descriptor(function)
-        .is_none_or(|descriptor| {
+    !excluded.iter().any(|b| function == b.id())
+        && named.is_none_or(|descriptor| {
             !matches!(descriptor.name.as_str(), "rule" | "pattern_variable")
-                || Some(function) != registry.function(&descriptor.name)
+                || Some(function) != ctx.registry().function(&descriptor.name)
         })
 }
 
@@ -545,7 +585,20 @@ fn checked_proposal(
     root: bool,
 ) -> Result<Option<crate::rewrite::Rewrite>, Error> {
     let proposal = (method.run)(tools, input, root);
-    if !matches!(method.name, "trig" | "trig.fu" | "uncommon_trig") {
+    if method.family != "gamma"
+        && !matches!(
+            method.name,
+            "trig"
+                | "trig.fu"
+                | "uncommon_trig"
+                | "components"
+                | "piecewise"
+                | "radicals.denest"
+                | "radicals.rationalize"
+                | "kronecker"
+                | "bessel"
+        )
+    {
         return proposal;
     }
     let Some(proposal) = (match proposal {
@@ -555,7 +608,17 @@ fn checked_proposal(
         return Ok(None);
     };
     use verin_kernel::EvidenceLevel as E;
-    let minimum = if method.name == "trig" {
+    let minimum = if method.family == "gamma"
+        || matches!(
+            method.name,
+            "trig"
+                | "components"
+                | "piecewise"
+                | "radicals.denest"
+                | "radicals.rationalize"
+                | "kronecker"
+                | "bessel"
+        ) {
         E::VerinProved
     } else {
         E::NumericallyChecked

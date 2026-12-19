@@ -11,23 +11,28 @@
 //! (unequal exact values, or disjoint boxes where both sides are defined)
 //! raises `ClaimRefuted`: a bug in Verin.
 
+mod bessel;
 mod boxes;
 mod closed;
 mod closed_numeric;
 mod compare;
-mod quadrature;
+mod components;
 pub use closed_numeric::{ClosedEvaluation, RealComponent, evaluate_closed};
 pub use quadrature::{integrate_improper_real, integrate_real};
 pub mod derivatives;
 mod enclosures;
 mod evaluate;
+mod gamma;
 mod gaussian;
+mod kronecker;
 mod lifted;
 pub mod limits;
 pub mod matrices;
 mod piecewise;
 mod points;
 pub(crate) mod polynomial;
+mod quadrature;
+mod radicals;
 pub mod roots;
 mod sampling;
 pub mod solutions;
@@ -176,6 +181,35 @@ fn split_guards<'w>(ctx: &Ctx<'w>, e: Expr) -> Result<(Expr, &'w [Expr]), Error>
     })
 }
 
+/// Avoid hashing a registered name on the common path through built-ins.
+fn has_name(ctx: &Ctx<'_>, head: verin_kernel::FunctionId, name: &str) -> bool {
+    head > BuiltinFunction::Magnitude.id()
+        && ctx
+            .registry()
+            .function_descriptor(head)
+            .is_some_and(|d| d.name == name)
+        && ctx.registry().function(name) == Some(head)
+}
+
+fn special_identity(ctx: &Ctx<'_>, input: Expr, output: Expr) -> Result<bool, Error> {
+    let NodeView::Call {
+        function,
+        arguments,
+    } = ctx.view(input)?
+    else {
+        return Ok(false);
+    };
+    if function == BuiltinFunction::Multiply.id() {
+        gamma::identity(ctx, arguments, output)
+    } else if function == BuiltinFunction::Add.id() {
+        bessel::adjacent(ctx, arguments, output)
+    } else if has_name(ctx, function, "bessel_j") {
+        bessel::parity(ctx, function, arguments, output)
+    } else {
+        Ok(false)
+    }
+}
+
 /// `simplify(expression) = result`: equal wherever `expression` is defined.
 fn check_simplify(ctx: &Ctx<'_>, inputs: &[Value], output: &Value) -> Result<EvidenceLevel, Error> {
     let [Value::Expr(expression), ..] = inputs else {
@@ -192,6 +226,32 @@ fn check_simplify(ctx: &Ctx<'_>, inputs: &[Value], output: &Value) -> Result<Evi
     if polynomial::square_instance(ctx, *expression, *result)?
         || polynomial::exact_identity(ctx, *expression, *result)?
         || polynomial::euler::identity(ctx, *expression, *result)?
+        || match ctx.view(*result)? {
+            NodeView::Call {
+                function,
+                arguments: [z],
+            } if function == BuiltinFunction::Magnitude.id() => {
+                components::norm_identity(ctx, *expression, *z)?
+            }
+            NodeView::Call {
+                function,
+                arguments,
+            } if function == BuiltinFunction::Piecewise.id() => {
+                piecewise::zipped_identity(ctx, *expression, arguments)?
+            }
+            NodeView::Call {
+                function,
+                arguments,
+            } if function == BuiltinFunction::Add.id() => {
+                radicals::identity(ctx, *expression, arguments)?
+            }
+            NodeView::Call { function, .. } if has_name(ctx, function, "kronecker_delta") => {
+                kronecker::idempotent(ctx, *expression, *result)?
+            }
+            NodeView::Integer(n) if n.to_i64() == Some(1) => kronecker::diagonal(ctx, *expression)?,
+            _ => false,
+        }
+        || special_identity(ctx, *expression, *result)?
     {
         return Ok(EvidenceLevel::VerinProved);
     }
