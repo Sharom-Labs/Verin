@@ -417,6 +417,24 @@
     }
    },
    {
+    "id": "verin:integrate:risch-affine-resonant-exponential",
+    "title": "Carry affine constraints through a nested exponential resonance",
+    "source": {
+     "kind": "verin",
+     "pointer": "crates/benchmarks/src/programs/integration.rs",
+     "license": "MIT OR Apache-2.0 OR BSD-3-Clause",
+     "redistributable": true
+    },
+    "program": {
+     "language": "rust",
+     "function": "integration::affine_resonant_exponential"
+    },
+    "translation": "Solve a descended affine RDE with an extra homogeneous mode and verify the primitive by differentiation.",
+    "expected": {
+     "text": "complete, checked derivative"
+    }
+   },
+   {
     "id": "verin:integrate:risch-affine-growing-rate",
     "title": "Constrain a free logarithmic mode through a nested exponential",
     "source": {

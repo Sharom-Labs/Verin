@@ -1297,6 +1297,20 @@ fn affine_logarithmic_modes_preserve_constraints_below_an_exponential() {
             (3, "exp(x)+1/exp(x)+2", "exp(x)-1/exp(x)", "log(x)", "1/x"),
             (
                 2,
+                "exp(1/(1+exp(x)))*exp(x)+exp(x)+2",
+                "(1-exp(x)/(1+exp(x))^2)*exp(1/(1+exp(x)))*exp(x)+exp(x)",
+                "log(x*exp(1/(1+exp(x))))",
+                "(1/x-exp(x)/(1+exp(x))^2)",
+            ),
+            (
+                3,
+                "1/(exp(1/(1+exp(x)))*(1+exp(x)))+2",
+                "-exp(x)^2/(exp(1/(1+exp(x)))*(1+exp(x))^3)",
+                "log(x*exp(1/(1+exp(x))))",
+                "(1/x-exp(x)/(1+exp(x))^2)",
+            ),
+            (
+                2,
                 "exp(exp(x))*exp(x)+exp(x)+2",
                 "(1+exp(x))*exp(exp(x))*exp(x)+exp(x)",
                 "log(x*exp(exp(x)))",

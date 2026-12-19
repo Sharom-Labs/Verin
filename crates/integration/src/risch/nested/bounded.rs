@@ -541,8 +541,7 @@ fn recursive_laurent(
     Ok(Some(Ok((map, values))))
 }
 
-/// Solve an affine RDE with an exact rate that grows in the current
-/// monomial, or with a rational-base rate independent of the tower.
+/// Solve a family of RDEs with the same exact rate D(u).
 fn exponential_family(
     level: &Lower<'_, '_>,
     upper: &K<'_, '_>,
@@ -554,7 +553,8 @@ fn exponential_family(
     }
     let k = &level.qx;
     let (h, hd) = level.parts(rate)?;
-    if h.degree_or_zero() <= hd.degree_or_zero() {
+    let grows = h.degree_or_zero() > hd.degree_or_zero();
+    if !grows && !level.exp {
         return Ok(None);
     }
     let parts = rhs
@@ -579,18 +579,39 @@ fn exponential_family(
     )?;
     let v = p::multiply(k, &hd, &d)?;
     let common = p::multiply(k, &v, &d)?;
-    let mut values = Vec::with_capacity(rhs.len());
-    let mut residuals = Vec::with_capacity(rhs.len());
-    // deg(m) > deg(v), so every leading coefficient is solved by
-    // division, without integration or an additional free parameter.
-    // Only the remaining lower coefficients constrain the columns.
-    for (a, divisor) in parts {
-        let r = p::multiply(k, &a, &p::divide_with_remainder(k, &common, &divisor)?.0)?;
-        let (y, r) = growing_column(level, &m, &v, r)?;
-        residuals.push(r);
-        values.push(y);
-    }
+    let mut residuals = parts
+        .iter()
+        .map(|(a, divisor)| p::multiply(k, a, &p::divide_with_remainder(k, &common, divisor)?.0))
+        .collect::<Result<Vec<_>, _>>()?;
     let mut map = coordinates(k, rhs.len() - 1);
+    let mut values;
+    if grows {
+        // Multiplication by m dominates differentiation; each column
+        // projects onto the polynomial image without any new constants.
+        values = Vec::with_capacity(rhs.len());
+        for r in &mut residuals {
+            let (y, remainder) = growing_column(level, &m, &v, std::mem::replace(r, P::zero()))?;
+            *r = remainder;
+            values.push(y);
+        }
+    } else {
+        let n = d.degree_or_zero();
+        let h_inf = k.divide(
+            &h.coefficient(k, hd.degree_or_zero()),
+            &hd.leading_coefficient(k),
+        )?;
+        let at_infinity = k.subtract(&h_inf, &k.multiply(&level.h, &k.integer(n as i64)?)?)?;
+        let lc = d.leading_coefficient(k);
+        let lead = k.multiply(&v.leading_coefficient(k), &lc)?;
+        let Some(solved) = exponential_modes(level, &m, &v, (&at_infinity, &lc, &lead), residuals)?
+        else {
+            return Ok(None);
+        };
+        match solved {
+            Ok(solution) => (map, values, residuals) = solution,
+            Err(degree) => return Ok(Some(Err(degree))),
+        }
+    }
     while let Some(degree) = residuals.iter().filter_map(Polynomial::degree).max() {
         let remainder = residuals.iter().map(|r| r.coefficient(k, degree)).collect();
         if !constrain(k, remainder, [&mut map, &mut residuals, &mut values])? {
@@ -611,6 +632,122 @@ fn exponential_family(
             ))
         })
         .collect::<Result<Vec<_>, Error>>()?;
+    Ok(Some(Ok((map, values))))
+}
+
+type Modes = (Vec<P>, Vec<P>, Vec<P>);
+
+/// A bounded exact rate at exponential infinity. All modes descend to
+/// affine RDEs over the lower field, except the unique possible resonance.
+/// There division by the homogeneous solution turns the leading equation
+/// into affine primitive integration and introduces one constant.
+fn exponential_modes(
+    level: &Lower<'_, '_>,
+    m: &P,
+    v: &P,
+    (at_infinity, lc, lead): (&F, &F, &F),
+    mut r: Vec<P>,
+) -> Result<Option<Result<Modes, usize>>, Error> {
+    let k = &level.qx;
+    let shift = v.degree_or_zero();
+    let mut pivot = match shifted::resonance(level, at_infinity, 1, None)? {
+        log_derivative::Resonance::None => None,
+        log_derivative::Resonance::Limit => return Ok(None),
+        log_derivative::Resonance::Mode { index, homogeneous } => Some((index, homogeneous)),
+    };
+    let mut map = coordinates(k, r.len() - 1);
+    let mut values = vec![P::zero(); r.len()];
+    while let Some(j) = r
+        .iter()
+        .filter_map(|r| r.degree()?.checked_sub(shift))
+        .chain(pivot.as_ref().map(|(j, _)| *j))
+        .max()
+    {
+        k.check()?;
+        let degree = shift + j;
+        let rhs = r
+            .iter()
+            .map(|c| k.divide(&c.coefficient(k, degree), lead))
+            .collect::<Result<Vec<_>, _>>()?;
+        let (gauge, solved) = if pivot.as_ref().is_some_and(|(i, _)| *i == j) {
+            let (_, g) = pivot.take().expect("resonant pivot");
+            let rhs = rhs
+                .iter()
+                .map(|f| k.divide(f, &g))
+                .collect::<Result<Vec<_>, _>>()?;
+            let solved = match &level.previous {
+                Some(previous) => primitive_family(previous, k, &rhs)?,
+                None => base_family(k, None, &rhs)?,
+            };
+            (Some(g), solved)
+        } else {
+            let q = k.add(at_infinity, &k.multiply(&level.h, &k.integer(j as i64)?)?)?;
+            let solved = match &level.previous {
+                Some(previous) => exponential_family(previous, k, &q, &rhs)?,
+                None => base_family(k, Some(&q), &rhs)?,
+            };
+            (None, solved)
+        };
+        let (next, mut modes) = match solved {
+            Some(Ok(solution)) => solution,
+            Some(Err(_)) => return Ok(Some(Err(j))),
+            None => return Ok(None),
+        };
+        map = reparameterize(k, &map, &next)?;
+        values = reparameterize(k, &values, &next)?;
+        r = reparameterize(k, &r, &next)?;
+        if let Some(g) = gauge {
+            for c in &mut modes {
+                *c = p::scale(k, c, &g)?;
+            }
+            map.push(P::zero());
+            r.push(P::zero());
+            values.push(P::zero());
+            modes.push(P::constant(k, g));
+        }
+        for ((term, value), coefficient) in r.iter_mut().zip(&mut values).zip(modes) {
+            let q = P::monomial(k, k.multiply(lc, &coefficient.coefficient(k, 0))?, j);
+            if q.is_zero() {
+                continue;
+            }
+            let image = p::add(
+                k,
+                &p::multiply(k, m, &q)?,
+                &p::multiply(k, v, &level.derive_polynomial(&q)?)?,
+            )?;
+            *term = p::subtract(k, term, &image)?;
+            *value = p::add(k, value, &q)?;
+        }
+        if r.iter().any(|r| r.degree().is_some_and(|n| n >= degree)) {
+            return Ok(None);
+        }
+    }
+    Ok(Some(Ok((map, values, r))))
+}
+
+fn base_family(
+    k: &K<'_, '_>,
+    q: Option<&F>,
+    rhs: &[F],
+) -> Result<Option<Result<Affine, usize>>, Error> {
+    let columns = match q {
+        Some(q) => match base::exponential_columns(k, q, rhs)? {
+            Some(columns) => columns,
+            None => return Ok(None),
+        },
+        None => rhs
+            .iter()
+            .map(|f| base::primitive_part(k, f))
+            .collect::<Result<Vec<_>, _>>()?,
+    };
+    let (mut values, residuals): (Vec<_>, Vec<_>) = columns
+        .into_iter()
+        .map(|(v, r)| (P::constant(k, v), r))
+        .unzip();
+    let mut map = coordinates(k, rhs.len() - 1);
+    if !constrain(k, residuals, [&mut map, &mut values])? {
+        return Ok(Some(Err(0)));
+    }
     Ok(Some(Ok((map, values))))
 }
 

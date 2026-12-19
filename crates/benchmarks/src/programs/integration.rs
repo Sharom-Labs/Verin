@@ -257,6 +257,19 @@ fn affine_growing_rate(session: &Session<'_, '_>) -> Result<String, Error> {
     )
 }
 
+fn affine_resonant_exponential(session: &Session<'_, '_>) -> Result<String, Error> {
+    let x = declared(session.ctx(), "x", "PositiveReals")?;
+    checked_primitive_with(
+        session,
+        x,
+        "exp(1/(1+log(x*exp(1/(1+exp(x))))))*(((1-exp(x)/(1+exp(x))^2)*exp(1/(1+exp(x)))*exp(x)+exp(x))*log(x*exp(1/(1+exp(x))))^2+(exp(1/(1+exp(x)))*exp(x)+exp(x)+2)*log(x*exp(1/(1+exp(x))))*(2-log(x*exp(1/(1+exp(x))))/(1+log(x*exp(1/(1+exp(x)))))^2)*(1/x-exp(x)/(1+exp(x))^2))",
+        IntegrateOptions {
+            method: IntegrateMethod::Risch,
+            ..Default::default()
+        },
+    )
+}
+
 fn sparse_nested_risch_equation(session: &Session<'_, '_>) -> Result<String, Error> {
     let x = declared(session.ctx(), "x", "Reals")?;
     checked_primitive_with(
@@ -797,6 +810,10 @@ pub(crate) fn programs() -> Vec<(String, crate::session::Program)> {
         ("risch-affine-exponential-modes", affine_exponential_modes),
         ("risch-affine-independent-tower", affine_independent_tower),
         ("risch-affine-growing-rate", affine_growing_rate),
+        (
+            "risch-affine-resonant-exponential",
+            affine_resonant_exponential,
+        ),
         ("rational-keyhole", contour::<0>),
         ("fourier-semicircle", contour::<1>),
         ("logarithmic-keyhole", contour::<2>),

@@ -842,6 +842,11 @@ lower monomial also gives an injective polynomial equation at infinity:
 its multiplication term has greater degree than the derivative term.
 Include possible special-prime poles in the common denominator, then
 project the columns and impose their residual constraints over the constants.
+If the rate is instead bounded at exponential infinity, descending a
+mode gives another affine RDE in the lower field. At the unique possible
+resonance, divide by the leading homogeneous factor and solve an affine
+primitive equation. Carry its extra integration constant through every
+lower mode and impose the remaining constraints before returning a value.
 The zero Laurent mode uses the affine rational primitive equations, first
 imposing any normal-pole constraints.
 Over `ℚ(x)`, a simple pole of the RDE
