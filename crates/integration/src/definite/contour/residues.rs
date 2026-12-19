@@ -27,7 +27,7 @@ impl Contour<'_, '_, '_> {
         let b = self.b;
         let i_pi = b.multiply(&[self.i, self.pi])?;
         let mut values = Vec::new();
-        let complete = self.each_pole(a, d, |location, root, jet| {
+        let complete = self.each_pole(a, d, |location, root, jet, _| {
             let (multiplier, boundary_value) = match location {
                 RootLocation::Complex(z) if z.imaginary_lower.signum() >= 0 => {
                     (b.integer(2)?, None)
@@ -173,7 +173,7 @@ impl Contour<'_, '_, '_> {
         let phase_needed = !phase.is_empty() || !absolute && scale.signum() < 0;
         let mut values = Vec::new();
         let mut arguments = Vec::new();
-        if !self.each_pole(a, d, |location, root, jet| {
+        if !self.each_pole(a, d, |location, root, jet, _| {
             match location {
                 RootLocation::Real(_) => return Ok(false),
                 RootLocation::Complex(z) if z.imaginary_lower.signum() >= 0 => {}
@@ -231,11 +231,11 @@ impl Contour<'_, '_, '_> {
         d: &Q,
         log_power: usize,
         shift: Expr,
-        removable: Option<&Rational>,
+        removable: Option<(&Rational, i64)>,
     ) -> Result<Option<Expr>, Error> {
         let b = self.b;
         let mut residues = vec![Vec::new(); log_power + 1];
-        let complete = self.each_pole(a, d, |location, root, jet| {
+        let complete = self.each_pole(a, d, |location, root, jet, factor| {
             let on_cut = matches!(location, RootLocation::Real(r)
                 if r.upper.signum() > 0 || r.is_exact() && r.upper.is_zero());
             let log_at_root = if on_cut {
@@ -245,15 +245,30 @@ impl Contour<'_, '_, '_> {
                 // identical principal parts. Their two clockwise detours
                 // then contribute one negative residue, equivalently the
                 // average of the bank residues before recombining moments.
-                let Some(allowed) = removable else {
+                let Some((scale, degree)) = removable.filter(|_| jet.len() <= log_power) else {
                     return Ok(false);
                 };
-                if jet.len() > log_power
-                    || super::super::path::rational(b.ctx, root)?.as_ref() != Some(allowed)
-                {
+                // The positive root of |scale| x^degree = 1 is
+                // simple and can be algebraic. Membership is an exact
+                // polynomial divisibility test in the local pole field.
+                let k = self.k;
+                let value = if degree > 0 {
+                    k.inverse(&scale.abs())?
+                } else {
+                    scale.abs()
+                };
+                let zeroes = p::subtract(
+                    k,
+                    &Q::monomial(k, k.one(), degree.unsigned_abs() as usize),
+                    &Q::constant(k, value),
+                )?;
+                if !p::divide_with_remainder(k, &zeroes, factor)?.1.is_zero() {
                     return Ok(false);
                 }
-                b.add(&[b.logarithm(root, false)?, b.multiply(&[self.i, self.pi])?])?
+                b.add(&[
+                    b.multiply(&[b.integer(-1)?, shift])?,
+                    b.multiply(&[self.i, self.pi])?,
+                ])?
             } else {
                 b.logarithm(b.multiply(&[b.integer(-1)?, root])?, false)?
             };
@@ -342,7 +357,7 @@ impl Contour<'_, '_, '_> {
         &self,
         a: &Q,
         d: &Q,
-        mut visit: impl FnMut(RootLocation, Expr, &[Q]) -> Result<bool, Error>,
+        mut visit: impl FnMut(RootLocation, Expr, &[Q], &Q) -> Result<bool, Error>,
     ) -> Result<bool, Error> {
         let k = self.k;
         for (order, squarefree) in p::square_free(k, d)?.into_iter().enumerate() {
@@ -355,7 +370,7 @@ impl Contour<'_, '_, '_> {
                         Some(coefficients) => coefficients,
                         None => jet.insert(local(k, a, d, &s, m)?),
                     };
-                    visit(location, root, coefficients)
+                    visit(location, root, coefficients, &s)
                 })?
                 else {
                     return Ok(false);

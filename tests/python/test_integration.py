@@ -428,6 +428,14 @@ def test_absolutely_convergent_half_line_fourier_with_unknown_frequency_sign(val
         assert exact(expected).element_of(interval).always()
 
 
+def test_keyhole_admits_a_removable_algebraic_logarithmic_pole():
+    from verin import exact, infinity
+
+    answer = Expression.parse("log(2*r^2)/(2*r^2-1)").integrate(r, over=(0, infinity))
+    assert answer.is_complete()
+    assert exact("3.489432099819439767").element_of(answer.numeric(bits=22).enclosure).always()
+
+
 def test_fourier_contour_accounts_for_both_removable_cosine_poles():
     from verin import infinity
 

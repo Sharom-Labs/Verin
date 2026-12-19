@@ -414,6 +414,31 @@ fn a_removable_logarithmic_pole_agrees_with_certified_quadrature() {
         let error = endpoint.add(&pole, ctx.run())?.add(&tail, ctx.run())?;
         let (lo, hi) = area.subtract(&result, 44)?.enclosure();
         assert!(lo <= error && hi >= error.negate());
+        // For q>0 change variable y=√q x. The original quadrature,
+        // scaled by ±2/√q, encloses the two monomial logarithm rays.
+        for q in [2, 3, 5] {
+            for (arg, sign) in [(format!("{q}*x^2"), 1), (format!("1/({q}*x^2)"), -1)] {
+                let input = parse(ctx, &format!("log({arg})/({q}*x^2-1)"));
+                let result = enclosed(ctx, definite(ctx, input, "(0,∞)")?)?;
+                let scale = enclosed(ctx, parse(ctx, &format!("{sign}*sqrt({q})/2")))?;
+                let (lo, hi) = area
+                    .subtract(&result.multiply(&scale, 44, ctx.run())?, 44)?
+                    .enclosure();
+                assert!(lo <= error && hi >= error.negate(), "q={q}, sign={sign}");
+            }
+        }
+        for invalid in [
+            "log(-2*x^2)/(2*x^2-1)",
+            "log(2*x^2)/(3*x^2-1)",
+            "log(2*x^2)/(2*x^2-1)^2",
+        ] {
+            let result = definite(ctx, parse(ctx, invalid), "(0,∞)")?;
+            assert!(
+                !ctx.is_complete(result, Default::default())?,
+                "{}",
+                text(ctx, result)
+            );
+        }
         Ok(())
     });
 }

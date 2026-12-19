@@ -107,7 +107,10 @@ identity by rational translation, reduce each ray to `n^m (log(t)+b)^m`
 where `b` includes the principal imaginary shift on a negative argument.
 The same endpoint and degree-gap checks apply. A real pole of the
 rational factor is removable only at a proved zero of the requested
-logarithm and within the same order bound as for the affine case.
+logarithm and within the same order bound as for the affine case. The
+positive root of $|c| t^n = 1$ may be algebraic: exact divisibility by the
+pole's minimal polynomial proves cancellation. If the requested branch
+adds $i\pi$ instead of taking the absolute value, the pole is not removable.
 
 Exact multiples of `π/2` are stripped before the affine phase check.
 For sine and cosine this rotates the projection, so the parity test and

@@ -334,13 +334,6 @@ pub(super) fn integrate(
         } if gap >= 2 => {
             if let Some((scale, branch, degree)) = logarithmic_monomial(k, x, argument)? {
                 let dilation = b.logarithm(b.rational(&scale.abs())?, false)?;
-                let removable = if degree == 1 {
-                    Some(k.inverse(&scale.abs())?)
-                } else if scale.abs() == k.one() {
-                    Some(k.one())
-                } else {
-                    None
-                };
                 let exponent = b.integer(degree)?;
                 let multiplier = if degree == 1 {
                     None
@@ -365,7 +358,7 @@ pub(super) fn integrate(
                         } else {
                             shift
                         },
-                        removable.as_ref().filter(|_| !principal_negative),
+                        (!principal_negative).then_some((&scale, degree)),
                     )?;
                     match (moment, multiplier) {
                         (Some(v), Some(m)) => b.multiply(&[m, v]).map(Some),
@@ -678,7 +671,8 @@ fn whole_log_rational(
                 let mut rays = Vec::with_capacity(2);
                 for direction in [-1, 1] {
                     let (a, d) = chart(k, [numerator, denominator], &root, direction)?;
-                    let Some(value) = contour.keyhole(&a, &d, 1, b.integer(0)?, Some(&k.one()))?
+                    let Some(value) =
+                        contour.keyhole(&a, &d, 1, b.integer(0)?, Some((&k.one(), 1)))?
                     else {
                         return Ok(None);
                     };
