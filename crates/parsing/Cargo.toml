@@ -13,6 +13,7 @@ test = false
 verin-incomplete.workspace = true
 verin-core-functions.workspace = true
 verin-kernel.workspace = true
+verin-rewriting.workspace = true
 
 [lints]
 workspace = true

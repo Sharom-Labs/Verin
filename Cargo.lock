@@ -564,6 +564,7 @@ dependencies = [
  "verin-incomplete",
  "verin-kernel",
  "verin-printing",
+ "verin-rewriting",
  "verin-test-support",
 ]
 

@@ -19,6 +19,10 @@ pub fn abstract_body(ctx: &Ctx<'_>, body: Expr, variables: &[Expr]) -> Result<Ex
 
 /// Specializes a lexical lambda, lifting free slots to avoid capture.
 pub fn instantiate(ctx: &Ctx<'_>, lambda: Expr, values: &[Expr]) -> Result<Expr, Error> {
+    instantiate_at(ctx, lambda, values, 0)
+}
+
+fn instantiate_at(ctx: &Ctx<'_>, lambda: Expr, values: &[Expr], calls: u32) -> Result<Expr, Error> {
     let NodeView::Lambda { arity, body } = ctx.view(lambda)? else {
         return Err(invalid("variables", "expected a bound summand or factor"));
     };
@@ -28,16 +32,50 @@ pub fn instantiate(ctx: &Ctx<'_>, lambda: Expr, values: &[Expr]) -> Result<Expr,
     walk(
         ctx,
         body,
-        Mode::Instantiate(values),
+        Mode::Instantiate(values, calls),
         0,
         &mut IdMap::default(),
     )
 }
 
+/// Apply a lexical head using the same capture-avoiding substitution as
+/// scoped folds. Keep guards on the application, even for unused arguments.
+pub fn apply(ctx: &Ctx<'_>, head: Expr, arguments: &[Expr]) -> Result<Expr, Error> {
+    apply_at(ctx, head, arguments, 0)
+}
+
+fn apply_at(ctx: &Ctx<'_>, head: Expr, arguments: &[Expr], calls: u32) -> Result<Expr, Error> {
+    let (plain, mut guards) = match ctx.view(head)? {
+        NodeView::Guarded { value, conditions } => (value, conditions.to_vec()),
+        _ => (head, Vec::new()),
+    };
+    if !matches!(ctx.view(plain)?, NodeView::Lambda { arity, .. } if arity as usize == arguments.len())
+    {
+        return ctx.apply(head, arguments);
+    }
+    // An untyped lambda may call itself forever. Bound the nested reductions
+    // even when no wall-clock budget was supplied.
+    if calls >= 64 {
+        return Err(invalid("arguments", "too many nested lexical calls"));
+    }
+    let args = arguments
+        .iter()
+        .map(|&argument| match ctx.view(argument)? {
+            NodeView::Guarded { value, conditions } => {
+                guards.extend_from_slice(conditions);
+                Ok(value)
+            }
+            _ => Ok(argument),
+        })
+        .collect::<Result<Vec<_>, Error>>()?;
+    let result = instantiate_at(ctx, plain, &args, calls + 1)?;
+    ctx.guarded(result, &guards)
+}
+
 #[derive(Clone, Copy)]
 enum Mode<'a> {
     Abstract(&'a [Expr]),
-    Instantiate(&'a [Expr]),
+    Instantiate(&'a [Expr], u32),
     // Insert an expression at greater lexical depth without changing its free slots.
     Lift(u32),
 }
@@ -78,7 +116,7 @@ fn walk(
             NodeView::Slot(i) if i >= depth => match mode {
                 Mode::Abstract(v) => ctx.slot(plus(i, v.len() as u32)?)?,
                 Mode::Lift(amount) => ctx.slot(plus(i, amount)?)?,
-                Mode::Instantiate(values) => match values.get((i - depth) as usize) {
+                Mode::Instantiate(values, _) => match values.get((i - depth) as usize) {
                     Some(&v) if depth == 0 => v,
                     Some(&v) => walk(ctx, v, Mode::Lift(depth), 0, &mut IdMap::default())?,
                     None => ctx.slot(i - values.len() as u32)?,
@@ -135,7 +173,11 @@ fn walk(
                 if new_head == head && args == arguments {
                     e
                 } else {
-                    ctx.apply(new_head, &args)?
+                    let calls = match mode {
+                        Mode::Instantiate(_, calls) => calls,
+                        _ => 0,
+                    };
+                    apply_at(ctx, new_head, &args, calls)?
                 }
             }
             NodeView::Guarded { value, conditions } => {

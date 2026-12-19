@@ -256,6 +256,9 @@ int main(void) {
     CHECK(verin_complex_interval(ctx, real_interval, imaginary_interval, NULL, &rectangle) == VERIN_OK);
     CHECK(enclosure == rectangle);
 
+    /* Calling a printed lexical function must not capture its arguments. */
+    CHECK(parse(ctx, "(a ↦ (b ↦ a-b))(7)(2)") == parse(ctx, "5"));
+
     /* A held summand prints transparently but is not collected with x. */
     verin_expression held = VERIN_NO_EXPRESSION, held_sum = VERIN_NO_EXPRESSION;
     CHECK(verin_hold(ctx, x, NULL, &held) == VERIN_OK);

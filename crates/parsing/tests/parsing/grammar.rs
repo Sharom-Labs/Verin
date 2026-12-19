@@ -148,6 +148,31 @@ fn hold_keeps_the_text_as_written() {
 }
 
 #[test]
+fn lexical_calls_keep_outer_values_and_guards() {
+    with_ctx(|ctx| {
+        for (input, expected) in [
+            ("(sin)(0)", "sin(0)"),
+            ("(x ↦ (y ↦ x-y))(7)(2)", "5"),
+            ("(x ↦ (y ↦ (z ↦ z-y)(x)))(7)(2)", "5"),
+            ("(x ↦ 3)(y/y)", "3  (y ≠ 0)"),
+            ("(x ↦ 1  (x ≠ 0))(2)", "1  (2 ≠ 0)"),
+        ] {
+            assert_eq!(parse(ctx, input), parse(ctx, expected), "{input}");
+        }
+        Ok(())
+    });
+}
+
+#[test]
+fn a_nonterminating_lexical_call_returns_an_error() {
+    with_ctx(|ctx| {
+        let error = parse_error(ctx, "(f ↦ f(f))((f ↦ f(f)))");
+        assert!(error.message.contains("too many nested lexical calls"));
+        Ok(())
+    });
+}
+
+#[test]
 fn implicit_multiplication_raises_and_says_what_to_write() {
     with_ctx(|ctx| {
         for (text, advice) in [
