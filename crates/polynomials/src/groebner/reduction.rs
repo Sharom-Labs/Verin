@@ -5,7 +5,7 @@
 use crate::{MonomialOrder, PolynomialError};
 
 use super::coefficients::Coefficients;
-use super::sparse::{Sparse, combine, divides, mask, quotient_into, scaled};
+use super::sparse::{Sparse, combine, combine_into, divides, mask, quotient_into, scaled};
 
 /// Integer reductions between two content removals.
 const STEPS_PER_CONTENT: usize = 32;
@@ -90,6 +90,8 @@ pub(crate) fn reduce<R: Coefficients>(
 ) -> Result<Element<R::Value>, PolynomialError> {
     let mut element = element;
     let mut quotient = Vec::new();
+    let mut scratch = Sparse::zero(element.polynomial.width);
+    let mut product = Vec::new();
     let mut steps = 0;
     let mut index = start;
     while index < element.polynomial.len() {
@@ -111,7 +113,8 @@ pub(crate) fn reduce<R: Coefficients>(
             divisor.polynomial.leading(),
             &mut quotient,
         );
-        element.polynomial = combine(
+        product.resize(element.polynomial.width, 0);
+        combine_into(
             ring,
             order,
             s.as_ref(),
@@ -121,7 +124,11 @@ pub(crate) fn reduce<R: Coefficients>(
             &t,
             &quotient,
             &divisor.polynomial,
+            &mut scratch,
+            &mut product,
         )?;
+        std::mem::swap(&mut element.polynomial, &mut scratch);
+        scratch.coefficients.clear();
         let mut k = 0;
         while k < element.cofactors.len() {
             element.cofactors[k] = combine(

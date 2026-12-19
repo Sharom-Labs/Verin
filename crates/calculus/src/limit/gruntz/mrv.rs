@@ -44,7 +44,8 @@ impl Mrv {
 }
 
 /// How two classes compare.
-enum Comparison {
+#[derive(Clone, Copy)]
+pub(super) enum Comparison {
     Faster,
     Same,
     Slower,
@@ -65,7 +66,6 @@ impl Gruntz<'_, '_> {
                 function,
                 arguments,
             } => {
-                let arguments = arguments.to_vec();
                 let is = |builtin: BuiltinFunction| function == builtin.id();
                 if is(BuiltinFunction::Exp) {
                     let inner = self.mrv(arguments[0])?;
@@ -88,7 +88,7 @@ impl Gruntz<'_, '_> {
                     return Err(Stop::Undecided);
                 }
                 let mut set = Mrv::default();
-                for argument in arguments {
+                for &argument in arguments {
                     let other = self.mrv(argument)?;
                     set = self.maximum(set, other)?;
                 }
@@ -173,6 +173,18 @@ impl Gruntz<'_, '_> {
     /// `lim h/log y` alone would move `y` up into `exp(y)` and ask the same
     /// question again.
     fn against_variable(&mut self, element: Expr) -> Result<Option<Comparison>, Stop> {
+        if let Some(&known) = self.against_variable.get(&element) {
+            return Ok(known);
+        }
+        let result = self.leading_comparison_against_variable(element)?;
+        self.against_variable.insert(element, result);
+        Ok(result)
+    }
+
+    fn leading_comparison_against_variable(
+        &self,
+        element: Expr,
+    ) -> Result<Option<Comparison>, Stop> {
         let NodeView::Call { arguments, .. } = self.ctx.view(element)? else {
             return Ok(None);
         };
