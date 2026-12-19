@@ -2,7 +2,7 @@
 use super::*;
 use verin_polynomials::RationalPolynomial;
 
-fn regular(k: &RationalField<'_, '_>, d: &Q, whole: bool) -> Result<bool, Error> {
+pub(super) fn regular(k: &RationalField<'_, '_>, d: &Q, whole: bool) -> Result<bool, Error> {
     let (_, integer) = RationalPolynomial::new(d.coefficients().to_vec())
         .content_and_primitive_part(k.ctx.run())
         .map_err(crate::polynomial_error)?;

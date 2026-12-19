@@ -395,7 +395,8 @@ pub(super) fn integrate(
             power,
             argument,
         } if gap >= 2 => {
-            if let Some((scale, branch, degree)) = logarithmic_monomial(k, x, argument)? {
+            let value = if let Some((scale, branch, degree)) = logarithmic_monomial(k, x, argument)?
+            {
                 log_moments::evaluate(
                     &contour,
                     [&a, &d],
@@ -458,6 +459,12 @@ pub(super) fn integrate(
                 }
             } else {
                 None
+            };
+            match (value, half.as_ref()) {
+                (None, Some(ray)) if power == 1 => {
+                    log_moments::rational_boundary(&contour, x, argument, [&a, &d], ray, absolute)?
+                }
+                (value, _) => value,
             }
         }
         Weight::Fourier { mode, argument } => {

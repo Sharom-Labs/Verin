@@ -201,3 +201,71 @@ pub(super) fn projective(
         (value, _) => Ok(value),
     }
 }
+
+/// If R=G' with a proper rational G, integrate R log(A) by parts.
+/// The log germ on the ray is continuous with derivative A'/A (also
+/// on the negative principal bank); G log(A) tends to zero at infinity.
+/// The remaining rational integral is absolutely convergent and can
+/// use a keyhole without an indentation or a principal value.
+pub(super) fn rational_boundary(
+    contour: &residues::Contour<'_, '_, '_>,
+    x: Expr,
+    argument: Expr,
+    density: [&Q; 2],
+    (origin, direction): &(Rational, i32),
+    absolute: bool,
+) -> Result<Option<Expr>, Error> {
+    let k = contour.k;
+    let b = contour.b;
+    let (a, d) = chart(k, density, origin, *direction)?;
+    let inverse = k.inverse(&d.leading_coefficient(k))?;
+    let a = p::scale(k, &a, &inverse)?;
+    let d = p::scale(k, &d, &inverse)?;
+    let reduced = rational::hermite::reduce(k, &a, &d)?;
+    let (g, h) = (reduced.numerator, reduced.denominator);
+    if !reduced.remaining.is_zero() || g.degree_or_zero() >= h.degree_or_zero() {
+        return Ok(None);
+    }
+    let Some((u, v)) = read(k, x, argument)? else {
+        return Ok(None);
+    };
+    if u.is_zero() || u.degree_or_zero() + v.degree_or_zero() > 12 {
+        return Ok(None);
+    }
+    let (u, v) = chart(k, [&u, &v], origin, *direction)?;
+    for polynomial in [&h, &u, &v] {
+        if !endpoint_wave::regular(k, polynomial, false)? {
+            return Ok(None);
+        }
+    }
+    let du = p::derivative(k, &u)?;
+    let dv = p::derivative(k, &v)?;
+    let rate = p::subtract(k, &p::multiply(k, &du, &v)?, &p::multiply(k, &dv, &u)?)?;
+    let (a, d) = rational::lowest_terms(
+        k,
+        &p::multiply(k, &g, &rate)?,
+        &p::multiply(k, &p::multiply(k, &h, &u)?, &v)?,
+    )?;
+    let zero = b.integer(0)?;
+    let moment = if a.is_zero() {
+        zero
+    } else {
+        let Some(value) = contour.keyhole(&a, &d, 0, zero, None)? else {
+            return Ok(None);
+        };
+        value
+    };
+    let endpoint = k.divide(&u.coefficient(k, 0), &v.coefficient(k, 0))?;
+    let log = b.logarithm(b.rational(&endpoint.abs())?, false)?;
+    let log = if !absolute && endpoint.signum() < 0 {
+        b.add(&[log, b.multiply(&[contour.i, contour.pi])?])?
+    } else {
+        log
+    };
+    let g0 = k.divide(&g.coefficient(k, 0), &h.coefficient(k, 0))?;
+    b.multiply(&[
+        b.integer(-1)?,
+        b.add(&[moment, b.multiply(&[b.rational(&g0)?, log])?])?,
+    ])
+    .map(Some)
+}

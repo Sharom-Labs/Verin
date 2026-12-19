@@ -238,6 +238,16 @@ no poles on the closed ray and degree gap at least two, so cancellations
 introduced by the fold cannot hide divergence. Zeros and poles of the
 log argument are locally integrable under those checks.
 
+A half-line weighted by one rational logarithm also admits a boundary
+reduction when Hermite reduction finds the density to be the derivative
+of a proper rational function $G$. In the ray coordinate the argument
+$A$ must have neither zero nor pole on the closed ray, and $G$ must have
+no pole there. Then $G\log A$ vanishes at infinity (the logarithm grows
+at most logarithmically), and $G A'/A$ is absolutely integrable: it is
+$O(t^{-2})$ or smaller. A rational keyhole evaluates that term. The
+finite boundary uses the original logarithm, including $+i\pi$ on the
+negative principal bank; no principal-value interpretation is needed.
+
 Translations and reflection use rational coordinates. On the reflected
 part where the affine argument is negative, the principal logarithm
 without absolute value adds `+iπ` to the real logarithm. The keyhole

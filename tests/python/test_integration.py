@@ -640,6 +640,17 @@ def test_rational_log_contour_indents_removable_poles(whole_line, reference):
     assert exact(reference).element_of(answer.evaluate().numeric(bits=24).enclosure).always()
 
 
+def test_logarithmic_ray_with_rational_boundary_agrees_with_quadrature():
+    from verin import exact, infinity
+
+    source = Expression.parse("(1-2*r-r^2)*log((r+2)/(r+3))/(1+r^2)^2")
+    pending = source.integrate(r, over=(0, infinity))
+    reference = exact("0.172398864370817974")  # 6*log(3/2)/5 - pi/10
+    assert pending.is_complete()
+    assert reference.element_of(pending.numeric(bits=23).enclosure).always()
+    assert reference.element_of(pending.evaluate().numeric(bits=23).enclosure).always()
+
+
 def test_fourier_contour_accounts_for_both_removable_cosine_poles():
     from verin import infinity
 

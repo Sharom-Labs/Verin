@@ -1024,3 +1024,48 @@ fn fourier_residue_scales_with_the_pole_and_frequency() {
         Ok(())
     });
 }
+
+#[test]
+#[ignore = "slow: independent quadrature of logarithmic rays after Hermite reduction"]
+fn logarithmic_ray_reduces_a_rational_derivative_to_a_keyhole() {
+    with_plain_ctx(|ctx| {
+        declare(ctx, &[("x", "Reals")]);
+        let x = parse(ctx, "x");
+        let q = |n| Rational::from_integer(Integer::from_i64(n));
+        for a in [2, 3, 4] {
+            let ratio = format!("(x+{a})/(x+{})", a + 1);
+            let density = "(1-2*x-x^2)/(1+x^2)^2";
+            let source = parse(ctx, &format!("({density})*log({ratio})"));
+            let result = definite(ctx, source, "(0,∞)")?;
+            assert!(
+                ctx.is_complete(result, Default::default())?,
+                "{}",
+                text(ctx, result)
+            );
+            let lambda = verin_rewriting::binder::abstract_body(ctx, source, &[x])?;
+            let NodeView::Lambda { body, .. } = ctx.view(lambda)? else {
+                unreachable!()
+            };
+            let panel = integrate_real(ctx, body, &q(0), &q(64), 25)?.expect("certified panel");
+            // For x >= 64, |g'| <= 2/x² and |log(1+1/(x+a))| <= 1/x.
+            let tail = q(64 * 64).reciprocal()?;
+            let (lo, hi) = enclosed(ctx, result)?.subtract(&panel, 42)?.enclosure();
+            assert!(lo <= tail && hi >= Rational::ZERO);
+            let negative = definite(
+                ctx,
+                parse(ctx, &format!("({density})*log(-({ratio}))")),
+                "(0,∞)",
+            )?;
+            let im = ctx.construct(
+                ctx.registry().function("imaginary_part").unwrap(),
+                &[negative],
+            )?;
+            assert!(
+                enclosed(ctx, im)?
+                    .subtract(&enclosed(ctx, parse(ctx, "-pi"))?, 44)?
+                    .contains_zero()
+            );
+        }
+        Ok(())
+    });
+}
