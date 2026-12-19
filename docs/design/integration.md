@@ -29,8 +29,10 @@ only where its answer is incomplete (in `auto` and in the algorithms behind
 Rubi's residuals and radical charts):
 
 - **A denominator over ℚ** (up to a factor free of `x`) with a numerator
-  over the parameters, such as `∫ (u + v x)/(x³ + 1)`: by linearity,
-  `Σ cⱼ ∫ xʲ/d`, each integral over ℚ. Nothing is divided by the
+  over the parameters, such as `∫ (u + v x)/(x³ + 1)`: by linearity in
+  the parameters. The numerator is `Σ cₖ Pₖ`, with `cₖ` a monomial of the
+  parameters over a polynomial in them and `Pₖ` over ℚ, so the integral is
+  `Σ cₖ ∫ Pₖ/d`, each integral over ℚ. Nothing is divided by the
   numerator's coefficients, so the answer needs no condition on them;
   the logarithmic algorithm over the parameters inverts polynomials in
   them (`u² − u v + v² ≠ 0`) that no parameter solves linearly.
