@@ -54,6 +54,8 @@ pub(crate) struct Gruntz<'c, 'w> {
     omega: Expr,
     dependence: Dependence,
     limits: IdMap<Expr, Outcome>,
+    /// Comparisons of exponential scales against `y`, by exponential node.
+    against_variable: IdMap<Expr, Option<mrv::Comparison>>,
     depth: u32,
     spent: u32,
     /// Rule theorems the steps rely on.
@@ -86,6 +88,7 @@ impl<'c, 'w> Gruntz<'c, 'w> {
             omega,
             dependence: Dependence::new(ctx, vec![y])?,
             limits: IdMap::default(),
+            against_variable: IdMap::default(),
             depth: 0,
             spent: 0,
             cites: Vec::new(),

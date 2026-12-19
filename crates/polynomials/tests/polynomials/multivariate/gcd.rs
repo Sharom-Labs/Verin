@@ -333,6 +333,15 @@ fn modular_images_return_identical_gcd_and_cofactors() {
 #[ignore = "slow: interrupt a large modular gcd from another thread"]
 fn modular_images_observe_host_cancellation() {
     let (common, left, right) = modular_inputs();
+    // Keep both the gcd and a cofactor wide, so the calculation still
+    // enters the prime-batch loop even if a small cofactor can be lifted.
+    let right = right
+        .add(&Polynomial::constant(
+            3,
+            right.order(),
+            Integer::ONE.shift_left(6300),
+        ))
+        .unwrap();
     let a = product(&[&common, &left]);
     let b = product(&[&common, &right]);
     let token = CancelToken::new();

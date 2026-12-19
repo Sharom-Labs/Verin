@@ -5,7 +5,7 @@
 use crate::{MonomialOrder, PolynomialError};
 
 use super::coefficients::Coefficients;
-use super::sparse::{Sparse, combine, divides, mask, quotient_into, scaled};
+use super::sparse::{Sparse, combine, combine_into, divides, mask, quotient_into, scaled};
 
 /// Integer reductions between two content removals.
 const STEPS_PER_CONTENT: usize = 32;
@@ -39,23 +39,40 @@ pub(crate) struct Divisors<'a, V> {
 
 impl<V: Clone> Divisors<'_, V> {
     /// The first applicable divisor by default. When eliminating a wide
-    /// integer, prefer the applicable divisor with the fewest terms,
-    /// using the original order to break ties.
-    fn find(&self, row: &[u32], prefer_sparse: bool) -> Option<usize> {
+    /// integer, estimate the work of the two products in a cancellation:
+    /// the divisor's lead scales the whole row, while the current lead
+    /// scales each term of the divisor.
+    fn find<R: Coefficients<Value = V>>(
+        &self,
+        ring: &R,
+        row: &[u32],
+        terms: usize,
+        lead_bits: u64,
+    ) -> Option<usize> {
         let row_mask = mask(row);
-        if prefer_sparse {
+        if lead_bits > u64::from(u64::BITS) {
             let mut best = None;
-            let mut terms = usize::MAX;
+            let mut cost = u64::MAX;
+            let per_term = lead_bits.div_ceil(u64::from(u64::BITS));
             for (index, divisor) in self.list.iter().enumerate() {
                 if divisor.mask & !row_mask != 0 {
                     continue;
                 }
                 let polynomial = &self.elements[divisor.element].polynomial;
-                if polynomial.len() < terms && divides(polynomial.leading(), row) {
-                    if polynomial.len() == 1 {
+                let divisor_lead = ring.leading_weight(&polynomial.coefficients[0]);
+                let multiplier = if divisor_lead <= 1 {
+                    0
+                } else {
+                    divisor_lead.div_ceil(u64::from(u64::BITS))
+                };
+                let this = (polynomial.len() as u64)
+                    .saturating_mul(per_term)
+                    .saturating_add((terms as u64).saturating_mul(multiplier));
+                if this < cost && divides(polynomial.leading(), row) {
+                    if this == per_term {
                         return Some(index);
                     }
-                    terms = polynomial.len();
+                    cost = this;
                     best = Some(index);
                 }
             }
@@ -90,12 +107,22 @@ pub(crate) fn reduce<R: Coefficients>(
 ) -> Result<Element<R::Value>, PolynomialError> {
     let mut element = element;
     let mut quotient = Vec::new();
+    let mut scratch = Sparse::zero(element.polynomial.width);
+    let mut product = Vec::new();
     let mut steps = 0;
     let mut index = start;
     while index < element.polynomial.len() {
-        let prefer_sparse =
-            !R::FIELD && ring.costly_elimination(&element.polynomial.coefficients[index]);
-        let Some(found) = divisors.find(element.polynomial.row(index), prefer_sparse) else {
+        let lead_bits = if R::FIELD {
+            0
+        } else {
+            ring.leading_weight(&element.polynomial.coefficients[index])
+        };
+        let Some(found) = divisors.find(
+            ring,
+            element.polynomial.row(index),
+            element.polynomial.len(),
+            lead_bits,
+        ) else {
             index += 1;
             continue;
         };
@@ -111,7 +138,8 @@ pub(crate) fn reduce<R: Coefficients>(
             divisor.polynomial.leading(),
             &mut quotient,
         );
-        element.polynomial = combine(
+        product.resize(element.polynomial.width, 0);
+        combine_into(
             ring,
             order,
             s.as_ref(),
@@ -121,7 +149,11 @@ pub(crate) fn reduce<R: Coefficients>(
             &t,
             &quotient,
             &divisor.polynomial,
+            &mut scratch,
+            &mut product,
         )?;
+        std::mem::swap(&mut element.polynomial, &mut scratch);
+        scratch.coefficients.clear();
         let mut k = 0;
         while k < element.cofactors.len() {
             element.cofactors[k] = combine(

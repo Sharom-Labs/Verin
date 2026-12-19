@@ -21,13 +21,7 @@ pub(crate) fn power(
     };
     let (mut domain, entries, denominator) = read.whole(ctx)?;
     let arithmetic = &mut domain.arithmetic;
-    let result = match super::modular_power::power(
-        &arithmetic.layout,
-        n,
-        &entries,
-        exponent,
-        arithmetic.run,
-    )? {
+    let result = match super::modular_power::power(arithmetic, n, &entries, exponent)? {
         Some(result) => result,
         None => binary_power(arithmetic, n, entries, exponent)?,
     };

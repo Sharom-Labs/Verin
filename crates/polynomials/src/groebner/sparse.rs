@@ -199,8 +199,45 @@ pub(crate) fn combine<R: Coefficients>(
     monomial: &[u32],
     g: &Sparse<R::Value>,
 ) -> Result<Sparse<R::Value>, PolynomialError> {
+    let mut result = Sparse::zero(p.width);
+    let mut product = vec![0; p.width];
+    combine_into(
+        ring,
+        order,
+        s,
+        p,
+        start,
+        cancels,
+        t,
+        monomial,
+        g,
+        &mut result,
+        &mut product,
+    )?;
+    Ok(result)
+}
+
+/// The same merge, reusing the caller's term storage and shifted row.
+#[allow(clippy::too_many_arguments)]
+pub(crate) fn combine_into<R: Coefficients>(
+    ring: &R,
+    order: MonomialOrder,
+    s: Option<&R::Value>,
+    p: &Sparse<R::Value>,
+    start: usize,
+    cancels: bool,
+    t: &R::Value,
+    monomial: &[u32],
+    g: &Sparse<R::Value>,
+    result: &mut Sparse<R::Value>,
+    product: &mut [u32],
+) -> Result<(), PolynomialError> {
     let width = p.width;
-    let mut result = Sparse::with_capacity(width, p.len() + g.len());
+    result.exponents.clear();
+    result.coefficients.clear();
+    let capacity = p.len() + g.len();
+    result.exponents.reserve(capacity * width);
+    result.coefficients.reserve(capacity);
     if s.is_none() {
         result
             .exponents
@@ -215,9 +252,8 @@ pub(crate) fn combine<R: Coefficients>(
         }
     }
     let (mut i, mut j) = if cancels { (start + 1, 1) } else { (start, 0) };
-    let mut product = vec![0; width];
     if j < g.len() {
-        product_into(monomial, g.row(j), &mut product)?;
+        product_into(monomial, g.row(j), product)?;
     }
     while i < p.len() || j < g.len() {
         let comparison = if i == p.len() {
@@ -225,7 +261,7 @@ pub(crate) fn combine<R: Coefficients>(
         } else if j == g.len() {
             Ordering::Greater
         } else {
-            compare(order, p.row(i), &product)
+            compare(order, p.row(i), product)
         };
         match comparison {
             Ordering::Greater => {
@@ -235,27 +271,27 @@ pub(crate) fn combine<R: Coefficients>(
             }
             Ordering::Less => {
                 let coefficient = ring.negated_product(t, &g.coefficients[j])?;
-                result.push(&product, coefficient);
+                result.push(product, coefficient);
                 j += 1;
                 if j < g.len() {
-                    product_into(monomial, g.row(j), &mut product)?;
+                    product_into(monomial, g.row(j), product)?;
                 }
             }
             Ordering::Equal => {
                 let coefficient =
                     ring.scaled_difference(s, &p.coefficients[i], t, &g.coefficients[j])?;
                 if !ring.is_zero(&coefficient) {
-                    result.push(&product, coefficient);
+                    result.push(product, coefficient);
                 }
                 i += 1;
                 j += 1;
                 if j < g.len() {
-                    product_into(monomial, g.row(j), &mut product)?;
+                    product_into(monomial, g.row(j), product)?;
                 }
             }
         }
     }
-    Ok(result)
+    Ok(())
 }
 
 /// `p` with every coefficient multiplied by `factor`.
