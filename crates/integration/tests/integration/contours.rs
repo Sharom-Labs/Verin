@@ -73,6 +73,9 @@ fn keyhole_branch_and_simple_indentation() {
             ("log(x)/(1+x^4)", "(0,∞)", "-pi^2*sqrt(2)/16"),
             ("log(abs(x))/(1+x^4)", "(-∞,∞)", "-pi^2*sqrt(2)/8"),
             ("log(x)^2/(1+x^2)", "(0,∞)", "pi^3/8"),
+            ("log(2*(x-3))/(1+(x-3)^2)^2", "(3,∞)", "pi*(log(2)-1)/4"),
+            ("cos(2*(x-2))/(1+(x-2)^2)", "(-∞,2)", "pi*exp(-2)/2"),
+            ("1/(1+(x-2)^4)", "(2,∞)", "pi*sqrt(2)/4"),
             ("sin(x)/x", "(0,∞)", "pi/2"),
             ("sin(x-1)/(x-1)", "(-∞,∞)", "pi"),
             ("exp(ⅈ*x)/(1+x^2)", "(-∞,∞)", "pi*exp(-1)"),
@@ -87,6 +90,40 @@ fn keyhole_branch_and_simple_indentation() {
             let delta =
                 enclosed(ctx, result)?.subtract(&enclosed(ctx, parse(ctx, expected))?, 48)?;
             assert!(delta.contains_zero(), "{input}: {}", text(ctx, result));
+        }
+        Ok(())
+    });
+}
+
+#[test]
+#[ignore = "slow: principal-branch keyhole against known real and imaginary moments"]
+fn principal_log_on_the_negative_ray_keeps_its_imaginary_part() {
+    with_plain_ctx(|ctx| {
+        declare(ctx, &[("x", "Reals")]);
+        let input = parse(ctx, "log(x)/(1+x^4)");
+        for (bounds, real) in [
+            ("(-∞,0)", "-pi^2*sqrt(2)/16"),
+            ("(-∞,∞)", "-pi^2*sqrt(2)/8"),
+        ] {
+            let result = definite(ctx, input, bounds)?;
+            assert!(
+                ctx.is_complete(result, Default::default())?,
+                "{}",
+                text(ctx, result)
+            );
+            for (projection, expected) in
+                [("real_part", real), ("imaginary_part", "pi^2*sqrt(2)/4")]
+            {
+                let part =
+                    ctx.construct(ctx.registry().function(projection).unwrap(), &[result])?;
+                let difference =
+                    enclosed(ctx, part)?.subtract(&enclosed(ctx, parse(ctx, expected))?, 48)?;
+                assert!(
+                    difference.contains_zero(),
+                    "{projection}: {}",
+                    text(ctx, result)
+                );
+            }
         }
         Ok(())
     });

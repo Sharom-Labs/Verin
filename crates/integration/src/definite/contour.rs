@@ -3,7 +3,7 @@
 //! only after proving that the requested real component is removable.
 use verin_kernel::{BuiltinFunction as B, Ctx, Error, Expr, NodeView, Rational};
 
-use super::path::{Path, infinity};
+use super::path::{Path, infinity, rational as endpoint};
 use crate::{
     build::{self, Builder, Expressible},
     dependence::Dependence,
@@ -19,8 +19,15 @@ type Q = Polynomial<Rational>;
 #[derive(Clone, Copy)]
 enum Weight {
     Unit,
-    Log { absolute: bool, power: usize },
-    Fourier { mode: B, argument: Expr },
+    Log {
+        absolute: bool,
+        power: usize,
+        argument: Expr,
+    },
+    Fourier {
+        mode: B,
+        argument: Expr,
+    },
 }
 
 fn read(k: &RationalField<'_, '_>, x: Expr, e: Expr) -> Result<Option<Pair<Rational>>, Error> {
@@ -73,17 +80,18 @@ fn peel(b: &Builder<'_, '_>, e: Expr) -> Result<(Weight, Expr), Error> {
         else {
             continue;
         };
-        let weight = if function == B::Log.id() && *argument == b.variable {
+        let weight = if function == B::Log.id() {
+            let (argument, absolute) = match ctx.view(*argument)? {
+                NodeView::Call {
+                    function,
+                    arguments: [inner],
+                } if function == B::Magnitude.id() => (*inner, true),
+                _ => (*argument, false),
+            };
             Weight::Log {
-                absolute: false,
+                absolute,
                 power,
-            }
-        } else if function == B::Log.id()
-            && matches!(ctx.view(*argument)?, NodeView::Call { function, arguments: [x] } if function == B::Magnitude.id() && *x == b.variable)
-        {
-            Weight::Log {
-                absolute: true,
-                power,
+                argument,
             }
         } else if power == 1
             && let Some(mode) = [B::Sin, B::Cos, B::Exp]
@@ -163,11 +171,21 @@ pub(super) fn integrate(
         real: true,
     };
     let zero = b.integer(0)?;
-    let left_half = lo < 0 && path.b == zero;
-    let half = left_half || hi > 0 && path.a == zero;
-    if !(half || lo < 0 && hi > 0) {
+    let half = if lo < 0 && hi == 0 {
+        let Some(a) = endpoint(ctx, path.b)? else {
+            return Ok(None);
+        };
+        Some((a, -1))
+    } else if lo == 0 && hi > 0 {
+        let Some(a) = endpoint(ctx, path.a)? else {
+            return Ok(None);
+        };
+        Some((a, 1))
+    } else if lo < 0 && hi > 0 {
+        None
+    } else {
         return Ok(None);
-    }
+    };
     let (weight, r) = peel(&b, e)?;
     let k = &RationalField { ctx };
     let Some((a, d)) = read(k, x, r)? else {
@@ -193,27 +211,39 @@ pub(super) fn integrate(
     let contour = residues::Contour { b: &b, k, i, pi };
     let result = match weight {
         Weight::Unit if gap >= 2 => {
-            if half {
-                let (a, d) = if left_half {
-                    (reflect(k, &a), reflect(k, &d))
-                } else {
-                    (a, d)
-                };
-                contour.keyhole(&a, &d, 0)?
+            if let Some((origin, direction)) = &half {
+                let (a, d) = chart(k, [&a, &d], origin, *direction)?;
+                contour.keyhole(&a, &d, 0, zero)?
             } else {
                 contour.semicircle(&a, &d, None)?
             }
         }
-        Weight::Log { absolute, power } if gap >= 2 && (absolute || half && !left_half) => {
-            if left_half {
-                contour.keyhole(&reflect(k, &a), &reflect(k, &d), power)?
-            } else if half {
-                contour.keyhole(&a, &d, power)?
+        Weight::Log {
+            absolute,
+            power,
+            argument,
+        } if gap >= 2 => {
+            let Some((slope, offset)) = affine(k, x, argument)? else {
+                return Ok(None);
+            };
+            let branch = k.negate(&k.divide(&offset, &slope)?)?;
+            let dilation = b.logarithm(b.rational(&slope.abs())?, false)?;
+            let evaluate_ray = |direction| {
+                let (a, d) = chart(k, [&a, &d], &branch, direction)?;
+                let shift = if !absolute && direction * slope.signum() < 0 {
+                    b.add(&[dilation, b.multiply(&[pi, i])?])?
+                } else {
+                    dilation
+                };
+                contour.keyhole(&a, &d, power, shift)
+            };
+            if let Some((origin, direction)) = half.as_ref() {
+                if *origin != branch {
+                    return Ok(None);
+                }
+                evaluate_ray(*direction)?
             } else {
-                let (Some(p), Some(n)) = (
-                    contour.keyhole(&a, &d, power)?,
-                    contour.keyhole(&reflect(k, &a), &reflect(k, &d), power)?,
-                ) else {
+                let (Some(p), Some(n)) = (evaluate_ray(1)?, evaluate_ray(-1)?) else {
                     return Ok(None);
                 };
                 Some(b.add(&[p, n])?)
@@ -228,19 +258,20 @@ pub(super) fn integrate(
             } else {
                 argument
             };
-            let Some((u, v)) = read(k, x, argument)? else {
+            let Some((mut omega, mut phase)) = affine(k, x, argument)? else {
                 return Ok(None);
             };
-            if u.degree() != Some(1) || v.degree() != Some(0) {
-                return Ok(None);
-            }
-            let scale = v.coefficient(k, 0);
-            let mut omega = k.divide(&u.coefficient(k, 1), &scale)?;
-            let mut phase = k.divide(&u.coefficient(k, 0), &scale)?;
-            if half {
-                // Reflection extends the positive ray only for an even
-                // integrand. The opposite parity is not a contour formula
-                // for the half-line transform.
+            let (a, d) = if let Some((origin, direction)) = &half {
+                phase = k.add(&phase, &k.multiply(&omega, origin)?)?;
+                if *direction < 0 {
+                    omega = omega.negate();
+                }
+                chart(k, [&a, &d], origin, *direction)?
+            } else {
+                (a, d)
+            };
+            if half.is_some() {
+                // Reflection extends the ray only for an even integrand.
                 if mode == B::Exp || !phase.is_zero() {
                     return Ok(None);
                 }
@@ -269,7 +300,7 @@ pub(super) fn integrate(
                     result = b.function("conjugate", result)?;
                 }
             }
-            if half {
+            if half.is_some() {
                 result = b.divide(result, b.integer(2)?)?;
             }
             Some(result)
@@ -281,6 +312,54 @@ pub(super) fn integrate(
     } else {
         Ok(result)
     }
+}
+
+fn affine(
+    k: &RationalField<'_, '_>,
+    x: Expr,
+    argument: Expr,
+) -> Result<Option<(Rational, Rational)>, Error> {
+    let Some((u, v)) = read(k, x, argument)? else {
+        return Ok(None);
+    };
+    if u.degree() != Some(1) || v.degree() != Some(0) {
+        return Ok(None);
+    }
+    let denominator = v.coefficient(k, 0);
+    Ok(Some((
+        k.divide(&u.coefficient(k, 1), &denominator)?,
+        k.divide(&u.coefficient(k, 0), &denominator)?,
+    )))
+}
+
+// Write the normalized positive ray as x=origin+direction*t. The
+// reversed physical traversal on the left ray cancels the negative dx.
+fn chart(
+    k: &RationalField<'_, '_>,
+    [a, d]: [&Q; 2],
+    origin: &Rational,
+    direction: i32,
+) -> Result<(Q, Q), Error> {
+    let affine = Q::new(k, vec![origin.clone(), k.integer(i64::from(direction))?]);
+    let translate = |v: &Q| -> Result<Q, Error> {
+        if origin.is_zero() {
+            return Ok(if direction > 0 {
+                v.clone()
+            } else {
+                reflect(k, v)
+            });
+        }
+        let mut value = Q::zero();
+        for c in v.coefficients().iter().rev() {
+            value = p::add(
+                k,
+                &p::multiply(k, &value, &affine)?,
+                &Q::constant(k, c.clone()),
+            )?;
+        }
+        Ok(value)
+    };
+    Ok((translate(a)?, translate(d)?))
 }
 
 fn reflect(k: &RationalField<'_, '_>, a: &Q) -> Q {

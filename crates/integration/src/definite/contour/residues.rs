@@ -87,7 +87,13 @@ impl Contour<'_, '_, '_> {
         }
     }
 
-    pub(super) fn keyhole(&self, a: &Q, d: &Q, log_power: usize) -> Result<Option<Expr>, Error> {
+    pub(super) fn keyhole(
+        &self,
+        a: &Q,
+        d: &Q,
+        log_power: usize,
+        shift: Expr,
+    ) -> Result<Option<Expr>, Error> {
         let b = self.b;
         let mut residues = vec![Vec::new(); log_power + 1];
         let complete = self.each_pole(a, d, |location, root, jet| {
@@ -144,7 +150,24 @@ impl Contour<'_, '_, '_> {
             }
             moments.push(b.divide(b.add(&terms)?, b.integer(m)?)?);
         }
-        Ok(moments.pop())
+        if shift == b.integer(0)? || log_power == 0 {
+            return Ok(moments.pop());
+        }
+        // Apply the real dilation and, on the negative bank of the
+        // original principal log, the +iπ branch value.
+        let mut binomial = 1;
+        let n = log_power as i64;
+        let mut terms = Vec::with_capacity(moments.len());
+        for (j, moment) in moments.into_iter().enumerate() {
+            let j = j as i64;
+            terms.push(b.multiply(&[
+                b.integer(binomial)?,
+                b.ctx.power(shift, b.integer(n - j)?)?,
+                moment,
+            ])?);
+            binomial = binomial * (n - j) / (j + 1);
+        }
+        b.add(&terms).map(Some)
     }
 
     fn residue(&self, root: Expr, jet: &[Q], weight: &[Expr]) -> Result<Expr, Error> {
