@@ -307,7 +307,14 @@ because every match is an instance of the rule's theorem:
    antiderivative and its guards are evaluated at the residual's argument. A rule whose residual integral stays unsolved is
    not used (the next match, then the next rule, is tried). The rule's
    theorem holds for *every* antiderivative of the residual integrands, so
-   who finds them does not matter.
+   who finds them does not matter. Only if the whole search completes
+   nothing does it run again with the algorithms' changes of coordinates
+   (what `auto` tries last: radicals of linear fractional functions
+   rationalized, with a case split where the chart's determinant may
+   vanish, two radicals of linear functions merged into one, Euler
+   coordinates, affine parts, pullbacks) also filling residuals. Rubi reaches these integrals through substitution rules
+   with local variables (`With`), which OSR v1 cannot state. Every chain
+   found without them keeps its answer and its cost.
 4. **Linearity first:** sums term by term, factors free of the variable
    pulled out (Verin's own steps, checked like the rest). Over ℝ, a
    non-integer power of a product, of a power, or of a sum with a repeated
@@ -515,10 +522,17 @@ regular gate does not build or publish it.
   unevaluated; no partial Rubi steps are kept.
 - `method="auto"` (built on `osr-2`; decision 3): the algorithms, then Rubi
   on the terms they leave unevaluated, keeping Rubi's answer only when it is
-  complete; its citations join the certificate. Rubi's own residual integrals
-  and case branches use the algorithms only (no recursion back into Rubi
-  through `auto`). Existing complete answers do not change. The opposite
-  order (Rubi first, for its often simpler forms) would change existing
+  complete; its citations join the certificate. For a single unresolved term,
+  `auto` tries the bounded real radical methods before Rubi unless the term
+  has a direct rule shape. Rubi's residuals and case branches do not recurse
+  through `auto`. After the remainder's own changes of coordinates fail or
+  leave a partial answer, Rubi can run once more with those methods
+  available to fill its residuals. When the rational algorithm leaves a
+  case of the whole input unevaluated (a condition no parameter solves),
+  Rubi runs on the input as `method="rubi"` would, and a complete answer
+  replaces the partial one. A
+  blanket Rubi-first order
+  would change existing
   answers and certificates and lose case splits.
 
 ## Conformance
@@ -673,7 +687,7 @@ are single-run observations, not a speedup claim.
   `format` (the adapter: JSON reader with the schema's checks, compact
   notation), `reference` (the reference strategy and closed-condition
   decision), `conformance` (running a suite), `data` (the pinned Rubi rules:
-  an index built at compile time, each rule read on first use), and the `osr-rules` tool (`import`,
+  an index built at compile time, each rule read on first use), and the `verin-osr-rules` tool (`import`,
   `conformance`). Depends only on `serde_json` (already in the workspace).
 - `crates/integration/src/rubi`: `pattern` (compiling OSR patterns for
   Verin's forms), `matching` (AC matching with defaults, by continuation),

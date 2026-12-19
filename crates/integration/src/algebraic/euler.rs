@@ -43,6 +43,7 @@ pub(super) fn chart(
             at,
             inverse,
             root,
+            degenerate: None,
         })
     };
     // Preserve the cheap original path when an exact rational point
@@ -74,6 +75,7 @@ pub(super) fn chart(
             at,
             inverse,
             root,
+            degenerate: None,
         }));
     }
     if true_for(B::Greater, c)? {

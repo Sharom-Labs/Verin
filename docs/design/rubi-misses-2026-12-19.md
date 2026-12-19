@@ -136,6 +136,203 @@ rational functions with six parameters, and Verin's rational algorithm
 spends the time in greatest common divisors over the parameters. The same
 happens when they are written that way directly.
 
+## Follow-up: residuals that a change of coordinates fills
+
+Measured at `4c440976`, the same sample and limits. Other changes since the
+note moved the starting point to 658 complete for Rubi, 881 for `auto`, and
+927 for either. The class "a proved rule matches; no complete chain" then
+held 494 problems.
+
+**Why the matching rules led nowhere.** A trace of 60 random problems of
+the class showed one cause above the rest: the chain reaches a residual
+such as `∫ 1/(x (2 - 3x)^(3/4)) dx` or `∫ 1/(√x (a + b x)) dx` that no
+certified rule integrates as written. Rubi reaches these through
+substitution rules with local variables (`With`, such as
+`x → (a + b x)^(1/q)` in 1.1.1.2), which OSR v1 cannot state; only 16
+of Rubi's 1.1.1.2 rules are in the fork. Verin's algorithms integrate many
+of them, but only through the changes of coordinates that `auto` tries
+last (a linear fractional radical as coordinate, Euler coordinates,
+affine parts, pullbacks), and residuals did not use those.
+
+**The change.** When the whole search completes nothing, it runs again
+with these changes of coordinates also filling residuals (and case
+branches). Every chain found without them keeps its answer and its cost,
+so no problem completed before changes. In `auto` the same search comes
+after `auto`'s own changes of coordinates (or after its full-budget Rubi
+retry, when that runs). The changes of coordinates are Verin's checked
+algorithms; the rules' theorems hold for any antiderivative of their
+residuals, so nothing about the rules' regions changes.
+
+| | Before | After |
+|---|---:|---:|
+| `method="rubi"` complete | 658 | 759 |
+| `method="auto"` complete | 881 | 919 |
+| Either | 927 | 965 |
+| Refuted by the checker | 0 | 0 |
+| Rows with a method out of time (2 s) | 57 | 72 |
+
+No problem either method completed before is lost. Of the 101 new Rubi
+answers, 97 are numerically checked; the checker is inconclusive on three
+(Stewart #238, 1.1.1.3 #2320 and #2500) and does not support one
+(1.1.1.3 #880). These four agree with the integrand at 7 to 18 sample
+points each when differentiated numerically (40 digits, the differences
+below 10⁻¹² relative). The 15 more rows out of time were incomplete
+before; the longer search reaches the limit instead of giving up. On the
+612 problems both methods completed before, the coverage run retires the
+same number of instructions (83.28 and 83.28 billion before, 83.33 and
+83.24 billion after: within run-to-run variation).
+
+By class, 81 of the new Rubi answers come from this class, 14 from "no
+rule matches as written" (the search's own normalizations reach a rule),
+and 6 from "only rules without a non-integer proof match". Six problems of
+the class now run out of time.
+
+**What is left of the class** (407 problems), from a trace of each. A dead
+end is a subproblem where no rule applies and the algorithms find nothing;
+each problem is counted by the kind of its most frequent dead end:
+
+| Cause | Problems |
+|---|---:|
+| Chains end at residuals with radicals | 160 |
+| The only proved match is the identity scale of 1.1.3.2 #83 (in effect no rule matches) | 75 |
+| Chains end at trigonometric residuals, such as `∫ 1/(a + b sin(c + d x))` | 67 |
+| Every chain loops or is cut off | 46 |
+| Chains end at rational residuals with parameters, such as `∫ 1/((a + b x²)(c + d x²)²)` | 29 |
+| Chains end at exponentials and logarithms, mostly non-elementary (`∫ e^(4x)/x`) | 16 |
+| Chains end at symbolic powers | 14 |
+
+The radical dead ends are mostly Rubi's 1.1.1.2 base cases:
+`∫ 1/((a + b x) √(c + d x))`, `∫ 1/(√(a + b x) √(c + d x))`,
+`∫ √(c + d x)/√(a + b x)`, and their numeric counterparts such as
+`∫ 1/(√(1 - 2x) (2 + 3x) √(3 + 5x))`. Of the 160, 125 have symbolic
+parameters. Neither method integrates these residuals today. Two pieces
+would reach them: two square roots of linear functions combined into one
+root of a linear fractional function (`√u √v` and `√(u/v) v` differ by a
+factor that is constant wherever `u v ≠ 0`, as for the factors above), so
+that the
+existing linear fractional coordinate applies; and rational integrals
+whose quadratic denominators need a sign case on a parameter expression
+(`∫ 1/(b t² + a d - b c) dt`).
+
+## Follow-up: radicals of linear functions and parameter cases
+
+Measured on the same sample and limits, against main after the previous
+follow-up and a change that tries bounded radical charts before Rubi in
+`auto` (758 complete for Rubi, 919 for `auto`, 964 for either). Four
+general changes, none specific to a problem:
+
+1. **Charts whose determinant may vanish.** The linear fractional chart
+   `t = ((a x + c)/(h x + j))^(1/n)` needs `a j − c h ≠ 0`. When that is
+   undecided (`d` in `√(c + d x)`), the chart is now used where it is
+   nonzero and the answer split on it, as the rational algorithm splits on
+   its coefficients. Where it vanishes the radicand is a constant; that
+   branch is integrated again with the radical of the constant, and its
+   other radicals get the changes of coordinates too.
+2. **Two radicals of linear functions merged into one.** `u^p v^r` with
+   `p + r` an integer is `R (u/v)^p v^(p+r)`, and `R` is constant on every
+   interval where `u v ≠ 0` (the same argument as for the locally constant
+   factors above). `∫ f` is `R` times the integral with the single radical
+   `(u/v)^p`, which the chart above rationalizes, guarded by `u ≠ 0` and
+   `v ≠ 0`. This reaches `∫ 1/(√(a + b x) √(c + d x))`,
+   `∫ √(c + d x)/√(a + b x)`, and `∫ 1/(√(1 − 2x) (2 + 3x) √(3 + 5x))`.
+3. **Case splits through a symbolic coefficient.** A condition `k p + r`
+   that is linear in a parameter `p` whose coefficient `k` is not a number
+   is now solved: first the branch `k = 0` (with `k` solved), then
+   `p = −r/k`. Before, such a condition (`a d − b c`) left the answer
+   incomplete. A special integrand that divides by an identically zero
+   denominator needs no branch, like a substitution that is undefined.
+4. **Sign cases for the algorithms behind Rubi.** The real quadratic case
+   split (`∫ 2/(b t² + a d − b c)` by the sign of the discriminant), which
+   `auto` already used, now also fills Rubi's residuals and the integrals in
+   a chart's coordinate, where the logarithmic algorithm's answer is
+   incomplete.
+
+In `auto`, the split charts and merged radicals come with the changes of
+coordinates after Rubi's rules; before them, Rubi keeps what it reads
+directly.
+
+| | Before | After |
+|---|---:|---:|
+| `method="rubi"` complete | 758 | 853 |
+| `method="auto"` complete | 919 | 1,028 |
+| Either | 964 | 1,067 |
+| Refuted by the checker | 0 | 0 |
+| Rows with a method out of time (2 s) | 53 | 61 |
+
+No problem either method completed before is lost. The checker is
+inconclusive on 7 new answers (six from 1.1.1.3, #2300 to #2640, and 5.1.5
+#128); differentiated numerically at 40 digits they agree with the
+integrand at every sampled point (13 real points each, and 40 for #128,
+the differences below 10⁻¹² relative). The 8 more rows out of time were
+incomplete before. On the 713 problems both methods completed before and
+after, run one at a time, the instructions retired fall from 273.5 to
+245.6 billion; no problem rises by more than 5%, and 54 fall by more.
+
+Of the 161 problems in the class "chains end at residuals with radicals",
+Rubi now completes 46. Of the whole class "a proved rule matches; no
+complete chain" (407), it completes 66 more, 46 of them radical and 17
+rational; 29 more come from other classes.
+
+**What is left of the radical class** (115 problems, 94 with parameters),
+by the kind of their most frequent dead end in a trace taken before the
+last of the changes above (which completed 12 more of the first kind):
+
+| Dead end | Problems |
+|---|---:|
+| Square roots of linear functions, mostly with parameters, whose chains still end there | about 52 |
+| Square roots of quadratics or higher (`x^(3/2) √(b x² + a)`), Rubi's 1.1.2 and 1.2 base cases | 30 |
+| Cube and higher roots (`x^(5/3)/(b x + a)`, `∛(a + b x)/∛(c + d x)`): the chart gives a rational function whose cubic denominator has parameters | 27 |
+| Symbolic exponents and proportional radicands (`√(b x + b c/d)`) | 6 |
+
+## Follow-up: binomial denominators and partial answers
+
+Measured on the same sample and limits, against main after the previous
+follow-up. Four general changes:
+
+1. **Binomial denominators over the parameters.** A factor `xⁿ + c`
+   (`n` = 3, 4, 6, or 8) with `c` free of `x` gives residues of degree `n`
+   over the parameters, which the logarithmic algorithm does not split.
+   Where `c/κ > 0`, `x = ρ s` with `ρ = (c/κ)^(1/n)` makes it a multiple
+   of `sⁿ + κ`, which splits over ℚ (`κ` is `±1`, `4`, `27`, or `−16`, by `n`
+   and the sign of `c`); the answer is split on the sign of `c` and where `c` or the
+   leading coefficient vanishes. Several binomials are first separated by
+   partial fractions. A denominator over ℚ with a numerator over the
+   parameters is integrated by linearity in the parameters, with no
+   condition on them (see [integration](integration.md)).
+2. **Rubi after a partial answer in `auto`.** Rubi's full search with the
+   changes of coordinates now also runs when the remainder's changes of
+   coordinates leave a partial answer, and on the whole input when the
+   rational algorithm leaves a case unevaluated.
+3. **Proportional radicands.** `u^p v^r` with `u = k v` is one radical of
+   `v` for any exponents (`(b c + b d x)^(1/3)` and `√(c + d x)`).
+4. **Binomial differentials with a fractional power of `x`** answer where
+   `x > 0`, the only place the integrand is real.
+
+| | Before | After |
+|---|---:|---:|
+| `method="rubi"` complete | 852 | 882 |
+| `method="auto"` complete | 1,028 | 1,118 |
+| Either | 1,066 | 1,124 |
+| Only `method="rubi"` | 38 | 6 |
+| Refuted by the checker | 0 | 0 |
+| Rows with a method out of time (2 s) | 62 | 55 |
+
+The 121 new method answers are all checked (116 numerically, 5 proved).
+One Rubi row, 1.1.1.3 #1100, ran out of time in the sample run; it takes
+1.6 to 1.8 s with either build and completes with both when run alone. On
+the 813 problems both methods completed before, run one at a time, the
+instructions retired fall from 379.3 to 378.4 billion; 10 problems fall by
+more than 5% and 4 rise by more: 7.1.5 #59 (36%), 1.2.3.2 #130 (14%),
+1.1.1.2 #500 (9%), and 1.1.3.2 #1769 (7%). In each, a method that failed
+early on an intermediate integral now completes it, and the answer comes
+through another route.
+
+Of the 19 sample rows whose chart leaves a cubic or higher denominator with
+parameters, 12 now complete. Of the rest, 1.1.3.8 #413 completes in 7.7 s,
+three more of 1.1.3.8 (#173, #193, #493) run out of time, one needs
+`x⁵ + a⁵` and one `x⁸ + c` with `c > 0` (real factors with `√5` or
+`cos(π/8)`), and 1.1.2.4 #1105 ends elsewhere.
+
 ## Reproduction
 
 `VERIN_RUBI_PROBLEMS` names the sample TSV (problem id, parameter names,

@@ -20,6 +20,41 @@ the latter, split by the sign of the discriminant, and use a rational
 primitive at a double pole. Linear and constant denominators are the
 zero-leading-coefficient cases. This uses the explicit discriminant
 condition rather than asking which parameter must vanish to produce it.
+The algorithms that fill Rubi's residuals and the integrals in a radical
+chart's coordinate use it too, but only where the logarithmic algorithm's
+answer is incomplete (for example `∫ 1/(b t² + a d − b c)`).
+
+Two more cases follow the logarithmic algorithm over the parameters, again
+only where its answer is incomplete (in `auto` and in the algorithms behind
+Rubi's residuals and radical charts):
+
+- **A denominator over ℚ** (up to a factor free of `x`) with a numerator
+  over the parameters, such as `∫ (u + v x)/(x³ + 1)`: by linearity in
+  the parameters. The numerator is `Σ cₖ Pₖ`, with `cₖ` a monomial of the
+  parameters over a polynomial in them and `Pₖ` over ℚ, so the integral is
+  `Σ cₖ ∫ Pₖ/d`, each integral over ℚ. Nothing is divided by the
+  numerator's coefficients, so the answer needs no condition on them;
+  the logarithmic algorithm over the parameters inverts polynomials in
+  them (`u² − u v + v² ≠ 0`) that no parameter solves linearly.
+- **A binomial factor `xⁿ + c`** (`n` = 3, 4, 6, or 8, and `c` free of `x`
+  but not `κ` below), every other factor of degree at most two, such as
+  `∫ 1/(a + b x³)` or what a chart makes of `∫ x^(5/3)/(a + b x)`. The
+  residues are then roots of a degree-`n` polynomial over the parameters.
+  Where `c/κ > 0`, put `x = ρ s` with `ρ = (c/κ)^(1/n)`, so that
+  `xⁿ + c = (c/κ)(sⁿ + κ)`. `κ` has the sign of `c` and makes `sⁿ + κ`
+  split into linear and quadratic factors over ℚ: `s³ ± 1`, `s⁴ − 1`,
+  `s⁴ + 4 = (s² − 2s + 2)(s² + 2s + 2)`, `s⁶ − 1`,
+  `s⁶ + 27 = (s² + 3)(s² − 3s + 3)(s² + 3s + 3)`, and `s⁸ − 16`. In the
+  scaled integrand `ρ` is a positive indeterminate with `ρⁿ` replaced by
+  `c/κ`, so its antiderivative holds at `ρ = (c/κ)^(1/n)`, and at
+  `s = x/ρ` it is one of the input. The answer is split on the sign of `c`,
+  and on the points where `c` or the leading coefficient vanishes, as the
+  rational algorithm splits on its coefficients. Several binomials
+  (`(a + b x³)(c + d x³)`) are first separated by partial fractions over
+  the parameters, split on the conditions that inverts. There is no such
+  form for `x⁵ + c`, or for `x⁸ + c` with `c > 0`, whose real factors
+  need `√5` or `cos(π/8)`. Each answer must pass the independent
+  derivative check before it is used.
 
 ## When no method succeeds
 
@@ -167,7 +202,12 @@ between logarithms and arctangents. With real parameters it becomes a case split
 **Case splits.** Working over ℚ(parameters), every inverted non-constant numerator is a
 condition. Each irreducible factor `c` of a condition that can be solved linearly for a
 parameter is substituted (`c = 0`) and the integrand integrated again as its own branch,
-to depth 3. The branches are, in order: the specialized ones, the generic answer under
+to depth 3. When `c = k p + r` is linear in a parameter `p` whose coefficient `k` is not a
+number but is itself solved linearly, the branch `k = 0` (with `k` solved) comes first, then
+`p = −r/k`, which then never divides by zero: `a d − b c` gives `d = 0`, then `a = b c/d`.
+A special integrand that divides by an identically zero denominator is undefined for every
+`x` and needs no branch, as when the substitution itself is undefined. The branches are, in
+order: the specialized ones, the generic answer under
 `c ≠ 0` for the unsolved conditions, and `otherwise=integral(f, x)` when some condition was
 not solvable. Examples:
 
@@ -184,7 +224,9 @@ integral, never a wrong answer.
 rational base), and `"rubi"` (Rubi's rules that Lean certifies in the variable's domain, from
 OpenSymbolicRules; proposed, see [OpenSymbolicRules and Rubi](osr.md)). `"auto"` runs the
 algorithms first, then Rubi on the terms they leave unevaluated, keeping only a complete Rubi
-answer. Any other string is an error that lists the methods.
+answer. A single unresolved term gets the bounded real radical methods before Rubi
+unless it has a direct rule shape, such as an affine radical or a bare reciprocal
+square root. Any other string is an error that lists the methods.
 
 **Certification.** Recording stores an `antiderivative` certificate `[f, x, F]`. Its checker
 is the operation's `taylor_at_points` checker:
@@ -341,8 +383,11 @@ all 65 used fewer instructions; the total fell 35.6%.
 
 ## Real radical coordinates and finite parameter cases
 
-When the existing automatic algorithms and OSR rules leave a term held,
-try a real algebraic change of coordinate. A positive root of a linear
+Automatic integration tries a real algebraic change of coordinate for a
+single unresolved term before OSR search, apart from direct rule shapes such
+as an affine radical or a bare reciprocal square root. When several terms
+remain, OSR still gets the whole remainder first; if that fails, the terms
+are tried separately. A positive root of a linear
 fractional function is an invertible rational chart after raising it to
 its degree. For a quadratic square root, an Euler chart gives both the
 old coordinate and the radical as rational functions of the new one. A
@@ -353,7 +398,25 @@ downward conic with positive discriminant, may have an exact algebraic
 height. Nondegeneracy and the needed signs must be decided. A bounded sequence of changes can
 rationalize nested radicals. The inverse needs a nonzero determinant;
 if the zero-determinant fraction is constant and nonpositive, the
-positive-base chart already excludes that case. The positive-base and
+positive-base chart already excludes that case. A determinant that may
+vanish (`d` in `√(c + d x)`, `a d − b c` in `√((a + b x)/(c + d x))`) is
+split on like the rational algorithm's coefficients: the chart's answer
+holds where it is nonzero, and where it vanishes, solved for a parameter,
+the radicand is a constant and the integrand is integrated again. Two
+radicals of linear functions with exponents `p` and `r`, `p + r` an
+integer, become one: `u^p v^r = R (u/v)^p v^(p+r)`, where `R` is constant
+on every interval where `u v ≠ 0` (with principal powers,
+`log(u/v) − log u + log v` is `2πi n` for an integer `n` that changes only
+where `u` or `v` changes sign). The answer is `R` times the chart's answer
+for the single radical, guarded by `u ≠ 0` and `v ≠ 0`, as for Rubi's
+piecewise constant extraction. This reaches `∫ 1/(√(a + b x) √(c + d x))`.
+When `u = k v` for some `k` free of `x` (`b c + b d x` and `c + d x`),
+`u^p v^r = R k^p v^(p+r)` for any exponents: one radical of `v`, or
+none.
+In `auto`, the charts that need such a split and the merged radicals come
+only with the changes of coordinates after Rubi's rules: before them, Rubi
+keeps the integrands it reads directly and more cheaply.
+The positive-base and
 derivative guards survive pullback, and
 an independent derivative check must accept the candidate. This is not a
 general algebraic-function integrator and does not affect explicit method

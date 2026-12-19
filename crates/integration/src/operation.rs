@@ -227,6 +227,11 @@ pub(crate) struct Integrator<'c, 'w> {
 /// unevaluated.
 pub(crate) const DEEPEST_CASE: u32 = 3;
 
+struct RemainderSearch {
+    algebraic: bool,
+    rubi_coordinates: bool,
+}
+
 impl Integrator<'_, '_> {
     /// The antiderivative, or the unevaluated integral, or a sum of both.
     pub(crate) fn integrate(&self, e: Expr, depth: u32) -> Result<Expr, Error> {
@@ -360,6 +365,16 @@ impl Integrator<'_, '_> {
             && let Some(parameters) = reading::parameters(ctx, &mut dependence, e)?
             && let Some(result) = self.rational(e, &dependence, parameters, depth, true)?
         {
+            // A case left unevaluated: Rubi on the input, as `method="rubi"`
+            // would run it, may complete it.
+            if self.method == Method::Automatic
+                && depth == 0
+                && !verin_rewriting::is_complete(ctx, result)?
+                && let (Some(found), _) =
+                    self.rubi_fallback(e, crate::rubi::MOST_STEPS, crate::rubi::Coordinates::Last)?
+            {
+                return Ok(Some(found));
+            }
             return Ok(Some(result));
         }
         let risch = matches!(
@@ -438,23 +453,75 @@ impl Integrator<'_, '_> {
             }
         }
         if !unknown.is_empty() {
+            // A lone radical remainder can go straight to checked
+            // coordinate or recurrence solvers, unless Rubi has a direct
+            // route. For sums Rubi still gets the combined remainder first.
+            let mut algebraic_tried = false;
+            if self.method == Method::Automatic
+                && let [term] = unknown.as_slice()
+            {
+                match crate::algebraic::integrate_early(self, *term, depth) {
+                    Ok(crate::algebraic::Early::Found(found)) => {
+                        known.push(found);
+                        return builder.add(&known).map(Some);
+                    }
+                    Ok(crate::algebraic::Early::NoAnswer) => algebraic_tried = true,
+                    Ok(crate::algebraic::Early::Defer) => {}
+                    Err(error) => {
+                        return Err(self.partial(depth, e, error, &known, [&unknown, &[], &[]]));
+                    }
+                }
+            }
             let attempt = (|| {
                 let rest = builder.add(&unknown)?;
                 Ok((
                     rest,
-                    self.rubi_fallback(rest, crate::rubi::MOST_STEPS_AFTER_ALGORITHMS)?,
+                    self.rubi_fallback(
+                        rest,
+                        crate::rubi::MOST_STEPS_AFTER_ALGORITHMS,
+                        crate::rubi::Coordinates::Never,
+                    )?,
                 ))
             })();
             match attempt {
                 Ok((_, (Some(found), _))) => known.push(found),
                 Ok((rest, (None, starved))) => {
-                    let finished = self.finish_remainder(depth, e, rest, &unknown, known)?;
+                    // Rubi with coordinate changes in its residuals comes
+                    // last, after either the full-budget search below or
+                    // the remainder's own changes of coordinates.
+                    let retry = depth == 0 && starved;
+                    let mut known_before = known.clone();
+                    let finished = self.finish_remainder(
+                        depth,
+                        e,
+                        rest,
+                        &unknown,
+                        known,
+                        RemainderSearch {
+                            algebraic: !algebraic_tried,
+                            rubi_coordinates: !retry,
+                        },
+                    )?;
                     // Nothing solved the input at all, and the quick search
                     // ran out of budget: this is Rubi on the input, so give
                     // it the budget of `method="rubi"` and `auto` completes
                     // what Rubi alone would.
-                    if finished.is_none() && depth == 0 && starved {
-                        return Ok(self.rubi_fallback(rest, crate::rubi::MOST_STEPS)?.0);
+                    let partial = match finished {
+                        Some(value) => !verin_rewriting::is_complete(ctx, value)?,
+                        None => true,
+                    };
+                    if partial && retry {
+                        let rubi = self
+                            .rubi_fallback(
+                                rest,
+                                crate::rubi::MOST_STEPS,
+                                crate::rubi::Coordinates::Last,
+                            )?
+                            .0;
+                        if let Some(found) = rubi {
+                            known_before.push(found);
+                            return builder.add(&known_before).map(Some);
+                        }
                     }
                     return Ok(finished);
                 }
@@ -469,6 +536,34 @@ impl Integrator<'_, '_> {
         builder.add(&known).map(Some)
     }
 
+    /// Radicals rationalized, affine parts, pullbacks: the changes of
+    /// coordinates tried last, possibly partial.
+    pub(crate) fn change_coordinates(&self, term: Expr, cases: u32) -> Result<Option<Expr>, Error> {
+        self.change_coordinates_with(term, true, cases)
+    }
+
+    /// `algebraic`: whether the radical charts that need no case split are
+    /// still untried; those that do come here in any case.
+    fn change_coordinates_with(
+        &self,
+        term: Expr,
+        algebraic: bool,
+        cases: u32,
+    ) -> Result<Option<Expr>, Error> {
+        let charts = if algebraic {
+            crate::algebraic::Charts::Every
+        } else {
+            crate::algebraic::Charts::Split
+        };
+        if let Some(answer) = crate::algebraic::integrate(self, term, cases, charts)? {
+            return Ok(Some(answer));
+        }
+        if let Some(answer) = crate::affine_parts::integrate(self, term)? {
+            return Ok(Some(answer));
+        }
+        crate::pullback::integrate(self, term)
+    }
+
     /// Last resort: leave the already successful algorithm and OSR
     /// paths free of the coordinate search and its error handling.
     #[cold]
@@ -480,19 +575,33 @@ impl Integrator<'_, '_> {
         rest: Expr,
         unknown: &[Expr],
         mut known: Vec<Expr>,
+        search: RemainderSearch,
     ) -> Result<Option<Expr>, Error> {
         let builder = self.builder(Vec::new())?;
         if self.method == Method::Automatic {
             let mut remaining = Vec::new();
             for (index, &term) in unknown.iter().enumerate() {
                 let attempt = (|| {
-                    if let Some(answer) = crate::algebraic::integrate(self, term)? {
+                    let changed = self.change_coordinates_with(term, search.algebraic, depth)?;
+                    if let Some(answer) = changed
+                        && verin_rewriting::is_complete(self.ctx, answer)?
+                    {
                         return Ok(Some(answer));
                     }
-                    if let Some(answer) = crate::affine_parts::integrate(self, term)? {
-                        return Ok(Some(answer));
+                    if !search.rubi_coordinates {
+                        return Ok(changed);
                     }
-                    crate::pullback::integrate(self, term)
+                    // Rubi again, now with these changes of coordinates
+                    // for its residuals; a partial answer above stays the
+                    // fallback.
+                    Ok(self
+                        .rubi_fallback(
+                            term,
+                            crate::rubi::MOST_STEPS_AFTER_ALGORITHMS,
+                            crate::rubi::Coordinates::Only,
+                        )?
+                        .0
+                        .or(changed))
                 })();
                 match attempt {
                     Ok(Some(found)) => known.push(found),
@@ -566,7 +675,11 @@ impl Integrator<'_, '_> {
     /// `method="rubi"`: Rubi's certified rules, the theorems they cite
     /// recorded for the certificate.
     fn by_rubi(&self, e: Expr) -> Result<Option<Expr>, Error> {
-        let rubi = crate::rubi::Rubi::new(self, crate::rubi::MOST_STEPS)?;
+        let rubi = crate::rubi::Rubi::new(
+            self,
+            crate::rubi::MOST_STEPS,
+            crate::rubi::Coordinates::Last,
+        )?;
         let found = rubi.search(e)?;
         let found = match found {
             Some(value) => Some(self.with_derivative_guards(value)?),
@@ -581,11 +694,16 @@ impl Integrator<'_, '_> {
     /// For `auto`: Rubi's complete answer for what the algorithms left
     /// unevaluated within `steps` rule applications, or `None`; and whether
     /// the budget cut the search short.
-    fn rubi_fallback(&self, e: Expr, steps: u32) -> Result<(Option<Expr>, bool), Error> {
+    fn rubi_fallback(
+        &self,
+        e: Expr,
+        steps: u32,
+        coordinates: crate::rubi::Coordinates,
+    ) -> Result<(Option<Expr>, bool), Error> {
         if self.method != Method::Automatic {
             return Ok((None, false));
         }
-        let rubi = crate::rubi::Rubi::new(self, steps)?;
+        let rubi = crate::rubi::Rubi::new(self, steps, coordinates)?;
         let found = rubi.search(e)?;
         let Some(found) = found else {
             return Ok((None, rubi.starved()));
@@ -646,31 +764,92 @@ impl Integrator<'_, '_> {
         if fraction.denominator.is_zero() {
             return Ok(None);
         }
-        if self.method == Method::Automatic
-            && fraction.denominator.degree() == Some(2)
+        let quadratic = fraction.denominator.degree() == Some(2)
             && fraction.numerator.degree_or_zero() <= 6
             && parameters.len() <= 8
             // The unshifted quadratics with a small parameter field
             // already have a compact split in the logarithmic algorithm.
             && (parameters.len() > 3 || !field.is_zero(&fraction.denominator.coefficient(&field, 1)))
-            && self.is_real(self.variable)?
-        {
+            && self.is_real(self.variable)?;
+        let by_quadratic = |field: &ParameterField<'_, '_>| -> Result<Option<Expr>, Error> {
             let builder = self.builder(parameters.clone())?;
-            if builder.real
-                && let Some(value) =
-                    rational::quadratic::integrate(self, &builder, &field, e, &fraction)?
+            if !builder.real {
+                return Ok(None);
+            }
+            rational::quadratic::integrate(self, &builder, field, e, &fraction)
+        };
+        if self.method == Method::Automatic
+            && quadratic
+            && let Some(value) = by_quadratic(&field)?
+        {
+            return Ok(Some(value));
+        }
+        let generic = self.rational_generic(e, &field, &fraction, parameters.clone(), depth)?;
+        // The algorithms behind Rubi's residuals and radical charts keep the
+        // logarithmic algorithm's answer, and use the quadratic case split
+        // only where that answer is incomplete.
+        if self.method == Method::Algorithms
+            && quadratic
+            && match generic {
+                Some(value) => !verin_rewriting::is_complete(ctx, value)?,
+                None => true,
+            }
+        {
+            let field = ParameterField::new(ctx, parameters.len());
+            if let Some(value) = by_quadratic(&field)?
+                && verin_rewriting::is_complete(ctx, value)?
             {
                 return Ok(Some(value));
             }
         }
+        // Only where the answer is incomplete: a denominator over ℚ by
+        // linearity in the numerator, then a binomial factor `xⁿ + c` with
+        // `n ≥ 3` over the parameters by a scaled coordinate.
+        if matches!(self.method, Method::Algorithms | Method::Automatic)
+            && match generic {
+                Some(value) => !verin_rewriting::is_complete(ctx, value)?,
+                None => true,
+            }
+        {
+            let builder = self.builder(parameters.clone())?;
+            if let Some(value) = rational::binomial::numeric_denominator(self, &builder, &fraction)?
+            {
+                let lead = fraction.denominator.leading_coefficient(&field);
+                let mut conditions = vec![lead.numerator, lead.denominator];
+                conditions.retain(|p| p.total_degree().unwrap_or(0) > 0);
+                let value = self.with_derivative_guards(value)?;
+                let value = cases::split(self, &builder, e, value, &conditions, depth)?;
+                if verin_rewriting::is_complete(ctx, value)? {
+                    return Ok(Some(value));
+                }
+            }
+            if let Some(value) =
+                rational::binomial::integrate(self, e, &fraction, &parameters, depth)?
+            {
+                return Ok(Some(value));
+            }
+        }
+        Ok(generic)
+    }
+
+    /// The logarithmic algorithm over the parameters, split on every
+    /// condition it inverted.
+    pub(crate) fn rational_generic(
+        &self,
+        e: Expr,
+        field: &ParameterField<'_, '_>,
+        fraction: &reading::Fraction,
+        parameters: Vec<Expr>,
+        depth: u32,
+    ) -> Result<Option<Expr>, Error> {
         field.recording.set(true);
-        let result = match rational::integrate(&field, &fraction.numerator, &fraction.denominator) {
+        let result = match rational::integrate(field, &fraction.numerator, &fraction.denominator) {
             Ok(result) => result,
             Err(error) if is_not_a_field(&error) => return Ok(None),
             Err(error) => return Err(error),
         };
         let builder = self.builder(parameters)?;
-        let generic = match build::antiderivative(&field, &builder, &result) {
+        let generic = match build::antiderivative(field, &builder, &result) {
             Ok(Some(value)) => self.with_derivative_guards(value)?,
             Ok(None) => return Ok(None),
             Err(error) if is_not_a_field(&error) => return Ok(None),

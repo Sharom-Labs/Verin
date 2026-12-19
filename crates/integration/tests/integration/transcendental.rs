@@ -247,16 +247,116 @@ fn path_guards() {
 
 #[test]
 #[ignore = "slow: rationalization and independent derivative checks"]
+fn linear_radicals_with_parameters_and_products_of_two_have_checked_primitives() {
+    use crate::engine::*;
+    with_plain_ctx(|ctx| {
+        declare(
+            ctx,
+            &[
+                ("x", "Reals"),
+                ("a", "Reals"),
+                ("b", "Reals"),
+                ("c", "Reals"),
+                ("d", "Reals"),
+            ],
+        );
+        let x = parse(ctx, "x");
+        for source in [
+            // A chart whose determinant may vanish: `d = 0` is a branch.
+            "sqrt(c+d*x)/(a+b*x)",
+            "1/((a+b*x)*sqrt(c+d*x))",
+            // Two square roots of linear functions merged into one.
+            "1/(sqrt(1-2*x)*(3*x+2)*sqrt(5*x+3))",
+            "1/(sqrt(a+3*x)*sqrt(b+2*x))",
+            "1/(sqrt(a+b*x)*sqrt(c+d*x))",
+        ] {
+            let input = parse(ctx, source);
+            let primitive = integrate_with(ctx, input, "x", "auto")?;
+            assert!(
+                ctx.is_complete(primitive, IsCompleteOptions::default())?,
+                "{source}: {}",
+                text(ctx, primitive)
+            );
+            let check = ctx.registry().checkers(ctx.operation("integrate").unwrap())[0];
+            assert!(
+                check(
+                    ctx,
+                    &[Value::Expr(input), Value::Expr(x)],
+                    &Value::Expr(primitive)
+                )? <= EvidenceLevel::NumericallyChecked,
+                "{source}: {}",
+                text(ctx, primitive)
+            );
+        }
+        Ok(())
+    });
+}
+
+#[test]
+#[ignore = "slow: scaled coordinates, case splits, and independent derivative checks"]
+fn binomial_denominators_with_parameters_have_checked_primitives() {
+    use crate::engine::*;
+    with_plain_ctx(|ctx| {
+        let mut declared = vec![("x", "Reals")];
+        declared.extend(["a", "b", "c", "d", "u", "v"].map(|p| (p, "Reals")));
+        declare(ctx, &declared);
+        let x = parse(ctx, "x");
+        for (source, method) in [
+            // A denominator over ℚ: linear in the numerator's coefficients.
+            ("(u + v*x)/(x^3 + 1)", "auto"),
+            ("(u + v*x)/(x^4 + 4)", "auto"),
+            // `xⁿ + c` scaled by `ρ = |c|^(1/n)`, split on the sign of `c`.
+            ("1/(a + b*x^3)", "auto"),
+            ("x^7/(a + b*x^3)", "auto"),
+            ("1/(a + c*x^4)", "auto"),
+            ("(u + v*x)/(a + b*x^3)^2", "auto"),
+            // Two binomials, separated by partial fractions first.
+            ("1/((a + b*x^3)*(c + d*x^3))", "auto"),
+            // The same after a radical chart, inside Rubi's residuals too.
+            ("x^(5/3)/(a + b*x)", "auto"),
+            ("x^(5/3)/(a + b*x)", "rubi"),
+            // Proportional radicands: one radical of `c + d x`.
+            ("1/((c + d*x)^(3/2)*(b*c + b*d*x)^(5/2))", "auto"),
+            ("1/(sqrt(c + d*x)*(b*c + b*d*x)^(1/3))", "auto"),
+            // `auto` falls back to Rubi when its rational answer is partial.
+            ("(a + b*x)*(u + v*x)/x^4", "auto"),
+        ] {
+            let input = parse(ctx, source);
+            let primitive = integrate_with(ctx, input, "x", method)?;
+            assert!(
+                ctx.is_complete(primitive, IsCompleteOptions::default())?,
+                "{source} ({method}): {}",
+                text(ctx, primitive)
+            );
+            let check = ctx.registry().checkers(ctx.operation("integrate").unwrap())[0];
+            assert!(
+                check(
+                    ctx,
+                    &[Value::Expr(input), Value::Expr(x)],
+                    &Value::Expr(primitive)
+                )? <= EvidenceLevel::NumericallyChecked,
+                "{source} ({method}): {}",
+                text(ctx, primitive)
+            );
+        }
+        Ok(())
+    });
+}
+
+#[test]
+#[ignore = "slow: rationalization and independent derivative checks"]
 fn rationalized_real_radicals_have_checked_primitives() {
     use crate::engine::*;
     with_plain_ctx(|ctx| {
-        declare(ctx, &[("x", "Reals")]);
+        declare(ctx, &[("x", "Reals"), ("a", "Reals")]);
         let x = parse(ctx, "x");
         for source in [
+            "(5*x^3+4)/sqrt(2+3*x)",
             "sqrt(x+sqrt(x))",
             "(2*x+3+sqrt(4*x+5))^(3/2)",
             "1/(x+sqrt(x+1))",
             "sqrt((x+1)/(x+2))/x",
+            "sqrt((a-x)/(a+x))/x",
         ] {
             let input = parse(ctx, source);
             let primitive = integrate_with(ctx, input, "x", "auto")?;

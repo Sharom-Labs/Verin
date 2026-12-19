@@ -4,7 +4,7 @@
 
 use std::cell::RefCell;
 
-use verin_arithmetic::{Ball, Dyadic, Integer, Rational};
+use verin_arithmetic::{Integer, Rational};
 use verin_kernel::{
     BuiltinFunction, Ctx, Error, Expr, FunctionId, IdMap, NodeView, PropertyKey, SymbolId, Truth,
 };
@@ -236,7 +236,7 @@ impl<'c, 'w> Evaluator<'c, 'w> {
         }
         self.ctx.check()?;
         let right = self.compute_view(b, b_node, false)?;
-        self.apply_values(function, &[left, right])
+        self.apply(function, &[left, right])
     }
 
     /// The value of `function(arguments)` without building the call. An
@@ -250,10 +250,10 @@ impl<'c, 'w> Evaluator<'c, 'w> {
             return self.piecewise(arguments);
         }
         match arguments {
-            [] => return self.apply_values(function, &[]),
+            [] => return self.apply(function, &[]),
             [argument] => {
                 let value = self.value(*argument)?;
-                return self.apply_values(function, &[value]);
+                return self.apply(function, &[value]);
             }
             [a, b] => {
                 let a = self.value(*a)?;
@@ -261,7 +261,7 @@ impl<'c, 'w> Evaluator<'c, 'w> {
                     return Ok(Evaluation::Undefined);
                 }
                 let b = self.value(*b)?;
-                return self.apply_values(function, &[a, b]);
+                return self.apply(function, &[a, b]);
             }
             _ => {}
         }
@@ -280,7 +280,7 @@ impl<'c, 'w> Evaluator<'c, 'w> {
         if let Some(blocked) = blocked {
             return Ok(blocked);
         }
-        self.apply(function, values)
+        self.apply(function, &values)
     }
 
     /// The value of `function` at these argument values (each `Value` or
@@ -289,24 +289,23 @@ impl<'c, 'w> Evaluator<'c, 'w> {
     pub(crate) fn apply(
         &mut self,
         function: FunctionId,
-        values: Vec<Evaluation>,
-    ) -> Result<Evaluation, Error> {
-        self.apply_values(function, &values)
-    }
-
-    fn apply_values(
-        &mut self,
-        function: FunctionId,
         values: &[Evaluation],
     ) -> Result<Evaluation, Error> {
-        if values.contains(&Evaluation::Undefined) {
-            return Ok(Evaluation::Undefined);
+        let mut blocked = None;
+        let mut approximate = false;
+        for value in values {
+            match value {
+                Evaluation::Undefined => return Ok(Evaluation::Undefined),
+                Evaluation::Unknown => blocked = Some(Evaluation::Unknown),
+                Evaluation::Undecided => {
+                    blocked.get_or_insert(Evaluation::Undecided);
+                }
+                Evaluation::Approximate(_) => approximate = true,
+                Evaluation::Value(_) => {}
+            }
         }
-        if values.contains(&Evaluation::Unknown) {
-            return Ok(Evaluation::Unknown);
-        }
-        if values.contains(&Evaluation::Undecided) {
-            return Ok(Evaluation::Undecided);
+        if let Some(blocked) = blocked {
+            return Ok(blocked);
         }
         let builtin = |b: BuiltinFunction| function == b.id();
         if builtin(BuiltinFunction::Power) && values.len() == 2 {
@@ -314,10 +313,10 @@ impl<'c, 'w> Evaluator<'c, 'w> {
         }
         let is_sum = builtin(BuiltinFunction::Add);
         if is_sum || builtin(BuiltinFunction::Multiply) {
-            return if values.iter().all(|v| matches!(v, Evaluation::Value(_))) {
-                self.exact_fold(is_sum, values)
-            } else {
+            return if approximate {
                 self.box_fold(is_sum, values)
+            } else {
+                self.exact_fold(is_sum, values)
             };
         }
         if values.len() == 2 && super::has_name(self.ctx, function, "kronecker_delta") {
@@ -370,11 +369,19 @@ impl<'c, 'w> Evaluator<'c, 'w> {
 
     fn exact_fold(&self, is_sum: bool, values: &[Evaluation]) -> Result<Evaluation, Error> {
         let run = self.ctx.run();
-        let mut total = Gaussian::from_i64(if is_sum { 0 } else { 1 });
+        let mut values = values.iter().map(|value| match value {
+            Evaluation::Value(exact) => exact,
+            _ => unreachable!("exact fold checked every operand"),
+        });
+        let Some(first) = values.next() else {
+            return Ok(Evaluation::Value(Gaussian::from_i64(if is_sum {
+                0
+            } else {
+                1
+            })));
+        };
+        let mut total = first.clone();
         for value in values {
-            let Evaluation::Value(value) = value else {
-                unreachable!("checked that the fold is exact");
-            };
             total = if is_sum {
                 total.add(value, run)?
             } else {
@@ -398,17 +405,8 @@ impl<'c, 'w> Evaluator<'c, 'w> {
         {
             return Ok(Evaluation::Approximate(scaled));
         }
-        let (mut total, remaining) = if !self.closed_root {
-            let identity = if is_sum {
-                ComplexBox::real(Ball::from_dyadic(Dyadic::ZERO))
-            } else {
-                ComplexBox::one()
-            };
-            (identity, values)
-        } else {
-            (self.box_of(first)?, rest)
-        };
-        for value in remaining {
+        let mut total = self.box_of(first)?;
+        for value in rest {
             let value = self.box_of(value)?;
             total = if is_sum {
                 total.add(&value, precision)?
@@ -593,11 +591,11 @@ impl<'c, 'w> Evaluator<'c, 'w> {
                     factors.push(value.clone());
                 }
             }
-            sum.push(self.apply(BuiltinFunction::Multiply.id(), factors)?);
+            sum.push(self.apply(BuiltinFunction::Multiply.id(), &factors)?);
         }
         if sum.is_empty() {
             return Ok(Evaluation::Value(Gaussian::ZERO));
         }
-        self.apply(BuiltinFunction::Add.id(), sum)
+        self.apply(BuiltinFunction::Add.id(), &sum)
     }
 }

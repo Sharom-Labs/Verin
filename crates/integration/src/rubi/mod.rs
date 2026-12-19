@@ -14,9 +14,12 @@
 //! - **Order.** Rules in profile order; the first that applies wins.
 //!   Sums are integrated term by term and factors free of the variable
 //!   are pulled out first (Verin's own linearity, checked like any step).
-//! - **Residual integrals** are integrated by the same method, then
-//!   evaluated at their argument; a rule whose residual integral is not
-//!   found is not used.
+//! - **Residual integrals** are integrated by the same method, else by
+//!   the algorithms, then evaluated at their argument; a rule whose
+//!   residual integral is not found is not used. Only if that completes
+//!   nothing is the search repeated with the algorithms' changes of
+//!   coordinates (radicals rationalized, affine parts, pullbacks) also
+//!   filling residuals.
 //! - **Budgets:** a shallow search with the rules as written first; only
 //!   without a complete answer, integer powers are searched again with
 //!   neutral factors. Both passes share work and application budgets and
@@ -240,6 +243,17 @@ fn real_extensions() -> &'static [&'static Slot] {
     })
 }
 
+/// When the algorithms' changes of coordinates may fill residuals.
+#[derive(Clone, Copy, PartialEq, Eq)]
+pub(crate) enum Coordinates {
+    /// Never (`auto`, before its own changes of coordinates).
+    Never,
+    /// Only after the search without them completes nothing.
+    Last,
+    /// From the start (`auto`, after its own changes of coordinates).
+    Only,
+}
+
 /// An integral already searched for: the answer with what it cites, or
 /// `None` for a refusal.
 type Remembered = Option<(Expr, Vec<Citation>)>;
@@ -289,6 +303,10 @@ pub(crate) struct Rubi<'i, 'c, 'w> {
     fractional_candidate: Cell<bool>,
     /// Do not preempt a replayable neutral-factor rule with a change of variable.
     last_pass: Cell<bool>,
+    /// When the algorithms' changes of coordinates fill residuals.
+    stages: Coordinates,
+    /// The algorithms' changes of coordinates also fill residuals.
+    coordinates: Cell<bool>,
     /// The integrands being integrated, outermost first.
     active: RefCell<Vec<Expr>>,
     pub(crate) citations: RefCell<Vec<Citation>>,
@@ -316,6 +334,7 @@ impl<'i, 'c, 'w> Rubi<'i, 'c, 'w> {
     pub(crate) fn new(
         integrator: &'i Integrator<'c, 'w>,
         most_steps: u32,
+        coordinates: Coordinates,
     ) -> Result<Rubi<'i, 'c, 'w>, Error> {
         let domain = if integrator.is_real(integrator.variable)? {
             Domain::Real
@@ -333,6 +352,8 @@ impl<'i, 'c, 'w> Rubi<'i, 'c, 'w> {
             extensions_only: Cell::new(false),
             fractional_candidate: Cell::new(false),
             last_pass: Cell::new(false),
+            stages: coordinates,
+            coordinates: Cell::new(coordinates == Coordinates::Only),
             active: RefCell::new(Vec::new()),
             citations: RefCell::new(Vec::new()),
             splits: Cell::new(0),
@@ -425,15 +446,71 @@ impl<'i, 'c, 'w> Rubi<'i, 'c, 'w> {
         Ok(true)
     }
 
-    /// Find a completed chain, keeping the first answer if matching with
-    /// neutral factors does not improve it.
+    /// Find a completed chain: the passes below with the algorithms as the
+    /// residuals' fallback, then, only if they complete nothing, the same
+    /// passes with the algorithms' changes of coordinates as well.
     pub(crate) fn search(&self, f: Expr) -> Result<Option<Expr>, Error> {
-        let complete = |found: Option<Expr>| -> Result<bool, Error> {
-            match found {
-                Some(value) => verin_rewriting::is_complete(self.ctx(), value),
-                None => Ok(false),
+        let found = self.passes(f)?;
+        if self.stages != Coordinates::Last
+            || self.complete(found)?
+            || self.steps.get() >= self.most_steps
+            || self.work_left.get() == 0
+        {
+            return Ok(found);
+        }
+        // Changes of coordinates (radicals rationalized, affine parts,
+        // pullbacks) are what `auto` tries last; for residuals they come
+        // last too, so every chain found without them keeps its answer and
+        // its cost. Complete answers stay valid; refusals may now succeed.
+        let cited = self.citations.take();
+        self.forget_incomplete()?;
+        self.coordinates.set(true);
+        self.neutral.set(false);
+        self.extensions_only.set(false);
+        let better = self.passes(f)?;
+        if self.complete(better)? {
+            return Ok(better);
+        }
+        self.citations.replace(cited);
+        Ok(found)
+    }
+
+    fn complete(&self, found: Option<Expr>) -> Result<bool, Error> {
+        match found {
+            Some(value) => verin_rewriting::is_complete(self.ctx(), value),
+            None => Ok(false),
+        }
+    }
+
+    /// Keep only complete subproblems: refusals and partial answers may
+    /// improve with more matches or more fallbacks.
+    fn forget_incomplete(&self) -> Result<(), Error> {
+        let mut kept = HashMap::new();
+        for (key, entry) in self.memo.take() {
+            if let Some((value, _)) = &entry
+                && verin_rewriting::is_complete(self.ctx(), *value)?
+            {
+                kept.insert(key, entry);
             }
-        };
+        }
+        self.memo.replace(kept);
+        let mut kept = HashMap::new();
+        for (key, entry) in self.algorithm_memo.take() {
+            if let Some(value) = entry
+                && verin_rewriting::is_complete(self.ctx(), value)?
+            {
+                kept.insert(key, entry);
+            }
+        }
+        self.algorithm_memo.replace(kept);
+        Ok(())
+    }
+
+    /// The rules as written, then (without a complete answer) with neutral
+    /// factors, keeping the first answer if matching with neutral factors
+    /// does not improve it.
+    fn passes(&self, f: Expr) -> Result<Option<Expr>, Error> {
+        let complete = |found: Option<Expr>| self.complete(found);
         // First the plain search: rules as written, no neutral factors.
         // What it solves keeps its answer (and its cost). Expanded matching
         // is for the v1 integer-power fragment; there the plain search gets
@@ -442,7 +519,12 @@ impl<'i, 'c, 'w> Rubi<'i, 'c, 'w> {
         let integer = self.integer_powers(f)?;
         self.last_pass.set(!integer);
         if integer {
-            self.step_limit.set(self.most_steps / 4);
+            self.step_limit.set(
+                self.steps
+                    .get()
+                    .saturating_add(self.most_steps / 4)
+                    .min(self.most_steps),
+            );
         }
         let found = Agenda::search(self, f);
         self.step_limit.set(self.most_steps);
@@ -895,13 +977,34 @@ impl<'i, 'c, 'w> Rubi<'i, 'c, 'w> {
             citations: Default::default(),
             partial_guards: None,
         };
-        let found = if let NodeView::Guarded { value, conditions } = self.ctx().view(f)? {
-            algorithms
-                .solve(value, 0)?
-                .map(|answer| self.ctx().guarded(answer, conditions))
-                .transpose()?
+        let (value, conditions) = match self.ctx().view(f)? {
+            NodeView::Guarded { value, conditions } => (value, conditions.to_vec()),
+            _ => (f, Vec::new()),
+        };
+        let mut found = algorithms.solve(value, 0)?;
+        let complete = match found {
+            Some(v) => verin_rewriting::is_complete(self.ctx(), v)?,
+            None => false,
+        };
+        if !complete && self.coordinates.get() {
+            match algorithms.change_coordinates(value, 0) {
+                Ok(Some(answer)) if verin_rewriting::is_complete(self.ctx(), answer)? => {
+                    found = Some(answer);
+                }
+                Ok(_)
+                | Err(Error {
+                    kind: ErrorKind::Undefined { .. },
+                    ..
+                }) => {}
+                Err(error) => return Err(error),
+            }
+        }
+        let found = if conditions.is_empty() {
+            found
         } else {
-            algorithms.solve(f, 0)?
+            found
+                .map(|answer| self.ctx().guarded(answer, &conditions))
+                .transpose()?
         };
         self.algorithm_memo.borrow_mut().insert(f, found);
         Ok(found)
