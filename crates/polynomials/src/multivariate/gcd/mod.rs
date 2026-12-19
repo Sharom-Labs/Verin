@@ -1,26 +1,38 @@
 //! Greatest common divisors over the integers with cofactors.
 //!
-//! Integer contents are split off; the variables either polynomial uses
-//! are reordered by decreasing degree. One variable goes to the dense
-//! modular algorithm. Several try the heuristic gcd first (a few big
+//! Integer contents and monomial factors are split off; the variables
+//! either polynomial uses are reordered by decreasing degree. One variable
+//! goes to the dense modular algorithm. Several first try what is cheap
+//! to see: one dividing the other, or a proof that the two are coprime
+//! (univariate images modulo a prime); then the heuristic gcd (a few big
 //! integer evaluations, fast on sparse inputs and moderate degrees), then
-//! Brown's dense modular algorithm, which always finishes. Both return
-//! only cofactors that multiply back exactly.
+//! Brown's modular algorithm, which always finishes (with sparse images
+//! after the first and an early trial division, so a small gcd costs
+//! little). Both return only cofactors that multiply back exactly.
 
 mod brown;
+mod coprime;
 mod heuristic;
 pub(crate) mod modular;
+mod sparse;
 
 pub(crate) use brown::combine;
 
 use verin_arithmetic::Integer;
 use verin_execution::Run;
 
+use super::exact_division::divide_exactly;
 use super::variables::{
     degrees, divide_coefficients, is_constant, restore_variables, scale, select_variables,
 };
 use super::{Monomial, MonomialOrder, MultivariateIntegerPolynomial};
 use crate::{IntegerPolynomial, PolynomialError};
+
+/// From this many variables, or this dense grid size, monomial factors
+/// are split off and divisibility is checked first; coprimality only from
+/// this grid size.
+const MANY_VARIABLES: usize = 4;
+const LARGE_GRID: u64 = 10_000;
 
 type Triple = (
     MultivariateIntegerPolynomial,
@@ -53,6 +65,23 @@ impl MultivariateIntegerPolynomial {
             divide_coefficients(self, &left_content, run)?.with_order(MonomialOrder::Lexicographic);
         let right = divide_coefficients(other, &right_content, run)?
             .with_order(MonomialOrder::Lexicographic);
+        // Monomial factors: x^k p and x^m q have gcd x^min(k, m) gcd(p, q)
+        // when x divides neither p nor q. Dividing them out first keeps
+        // high powers of a variable from widening Brown's dense grid; on a
+        // small grid it would cost more than it saves.
+        let (left_shift, right_shift) = if large(&left, &right) {
+            (lowest_exponents(&left), lowest_exponents(&right))
+        } else {
+            (None, None)
+        };
+        let left = match &left_shift {
+            Some(by) => shift(left, by, false)?,
+            None => left,
+        };
+        let right = match &right_shift {
+            Some(by) => shift(right, by, false)?,
+            None => right,
+        };
         let chosen = choose_variables(&left, &right);
         let (gcd, left, right) = if is_constant(&left) || is_constant(&right) {
             let one = MultivariateIntegerPolynomial::constant(count, order, Integer::ONE);
@@ -75,6 +104,26 @@ impl MultivariateIntegerPolynomial {
                 restore_variables(&right, &chosen, count, order)?,
             )
         };
+        let (gcd, left, right) = if left_shift.is_none() && right_shift.is_none() {
+            (gcd, left, right)
+        } else {
+            let zero = vec![0; count];
+            let left_shift = left_shift.unwrap_or_else(|| zero.clone());
+            let right_shift = right_shift.unwrap_or(zero);
+            let common: Vec<u32> = left_shift
+                .iter()
+                .zip(&right_shift)
+                .map(|(a, b)| *a.min(b))
+                .collect();
+            let rest = |shift: &[u32]| -> Vec<u32> {
+                shift.iter().zip(&common).map(|(a, c)| a - c).collect()
+            };
+            (
+                shift(gcd, &common, true)?,
+                shift(left, &rest(&left_shift), true)?,
+                shift(right, &rest(&right_shift), true)?,
+            )
+        };
         let left_scale = left_content.divide_floor(&content, run)?.0;
         let right_scale = right_content.divide_floor(&content, run)?.0;
         let negative = gcd.leading_term().is_some_and(|term| term.1.is_negative());
@@ -89,6 +138,65 @@ impl MultivariateIntegerPolynomial {
             scale(&right, &right_scale.multiply(&sign, run)?, run)?,
         ))
     }
+}
+
+/// The lowest exponent of each variable over the terms, or `None` when
+/// all are zero (allocating nothing then). In lexicographic order the
+/// last term is the smallest: a constant term there settles it at once.
+fn lowest_exponents(polynomial: &MultivariateIntegerPolynomial) -> Option<Vec<u32>> {
+    let (last, _) = polynomial.terms().last()?;
+    let lowest = |variable: usize| {
+        polynomial
+            .terms()
+            .iter()
+            .map(|(monomial, _)| monomial.exponents()[variable])
+            .min()
+            .unwrap_or(0)
+    };
+    let count = polynomial.variable_count();
+    let first = last
+        .exponents()
+        .iter()
+        .enumerate()
+        .position(|(variable, &exponent)| exponent > 0 && lowest(variable) > 0)?;
+    Some(
+        (0..count)
+            .map(|variable| {
+                if variable < first {
+                    0
+                } else {
+                    lowest(variable)
+                }
+            })
+            .collect(),
+    )
+}
+
+/// `polynomial` times (or, without `up`, divided by) the monomial with
+/// exponents `by`.
+fn shift(
+    polynomial: MultivariateIntegerPolynomial,
+    by: &[u32],
+    up: bool,
+) -> Result<MultivariateIntegerPolynomial, PolynomialError> {
+    if by.iter().all(|&exponent| exponent == 0) {
+        return Ok(polynomial);
+    }
+    let mut terms = Vec::with_capacity(polynomial.terms().len());
+    for (monomial, coefficient) in polynomial.terms() {
+        let mut exponents = monomial.exponents().to_vec();
+        for (exponent, &step) in exponents.iter_mut().zip(by) {
+            *exponent = if up {
+                exponent
+                    .checked_add(step)
+                    .ok_or(PolynomialError::ExponentOverflow)?
+            } else {
+                *exponent - step
+            };
+        }
+        terms.push((Monomial::new(exponents), coefficient.clone()));
+    }
+    MultivariateIntegerPolynomial::new(polynomial.variable_count(), polynomial.order(), terms)
 }
 
 /// `gcd(0, b) = ±b` with cofactors `0` and `±1`.
@@ -164,10 +272,131 @@ fn primitive_gcd(
             deflate(&right, &steps, true)?,
         ));
     }
+    // With few variables and a small dense grid the heuristic gcd is fast
+    // and these checks would only add to it. Otherwise its evaluation
+    // points grow with every level, and the cheap cases are worth seeing
+    // first: one dividing the other (equal inputs, a factor and its
+    // multiple; the end terms rule most other pairs out, and the division
+    // stops at the first term that does not divide), or, on a large grid,
+    // a proof from univariate images modulo a prime that the two are
+    // coprime.
+    let (used, grid) = size(left, right);
+    if used >= MANY_VARIABLES || grid >= LARGE_GRID {
+        let one = || {
+            MultivariateIntegerPolynomial::constant(
+                count,
+                MonomialOrder::Lexicographic,
+                Integer::ONE,
+            )
+        };
+        if let Some(quotient) = divides(right, left, run)? {
+            return Ok((right.clone(), quotient, one()));
+        }
+        if let Some(quotient) = divides(left, right, run)? {
+            return Ok((left.clone(), one(), quotient));
+        }
+        if grid >= LARGE_GRID && coprime::coprime(left, right, run)? {
+            return Ok((one(), left.clone(), right.clone()));
+        }
+    }
     if let Some(result) = heuristic::heuristic_gcd(left, right, count, run)? {
         return Ok(result);
     }
     brown::brown_gcd(left, right, run)
+}
+
+/// The number of variables the inputs use and the size of the dense grid
+/// they fit in (the product of the degrees plus one).
+fn size(
+    left: &MultivariateIntegerPolynomial,
+    right: &MultivariateIntegerPolynomial,
+) -> (usize, u64) {
+    let highest = |polynomial: &MultivariateIntegerPolynomial, variable: usize| {
+        polynomial
+            .terms()
+            .iter()
+            .map(|(monomial, _)| monomial.exponents()[variable])
+            .max()
+            .unwrap_or(0)
+    };
+    let mut used = 0;
+    let mut grid = 1u64;
+    for variable in 0..left.variable_count() {
+        let degree = highest(left, variable).max(highest(right, variable));
+        if degree > 0 {
+            used += 1;
+            grid = grid.saturating_mul(u64::from(degree) + 1);
+        }
+    }
+    (used, grid)
+}
+
+/// Whether the inputs use many variables or fill a large dense grid: then
+/// the heuristic gcd's evaluation points grow large, and Brown's grid with
+/// them.
+fn large(left: &MultivariateIntegerPolynomial, right: &MultivariateIntegerPolynomial) -> bool {
+    let (used, grid) = size(left, right);
+    used >= MANY_VARIABLES || grid >= LARGE_GRID
+}
+
+/// `multiple / divisor` when `divisor` divides `multiple`; degrees are
+/// compared first.
+fn divides(
+    divisor: &MultivariateIntegerPolynomial,
+    multiple: &MultivariateIntegerPolynomial,
+    run: &Run,
+) -> Result<Option<MultivariateIntegerPolynomial>, PolynomialError> {
+    // In lexicographic order the first and last terms of a product are
+    // the products of the factors' first and last terms.
+    let below = |low: &Monomial, high: &Monomial| {
+        low.exponents()
+            .iter()
+            .zip(high.exponents())
+            .all(|(low, high)| low <= high)
+    };
+    let (Some(first), Some(last)) = (divisor.terms().first(), divisor.terms().last()) else {
+        return Ok(None);
+    };
+    let (Some(multiple_first), Some(multiple_last)) =
+        (multiple.terms().first(), multiple.terms().last())
+    else {
+        return Ok(None);
+    };
+    let fits = divisor.terms().len() <= multiple.terms().len()
+        && below(&first.0, &multiple_first.0)
+        && below(&last.0, &multiple_last.0)
+        && (0..divisor.variable_count()).all(|variable| {
+            let highest = |polynomial: &MultivariateIntegerPolynomial| {
+                polynomial
+                    .terms()
+                    .iter()
+                    .map(|(monomial, _)| monomial.exponents()[variable])
+                    .max()
+                    .unwrap_or(0)
+            };
+            highest(divisor) <= highest(multiple)
+        });
+    if !fits {
+        return Ok(None);
+    }
+    // Equal leading monomials leave only a constant quotient: the
+    // monomials must agree and the coefficients be proportional.
+    if first.0 == multiple_first.0 {
+        if divisor.terms().len() != multiple.terms().len() {
+            return Ok(None);
+        }
+        for ((monomial, coefficient), (multiple_monomial, multiple_coefficient)) in
+            divisor.terms().iter().zip(multiple.terms())
+        {
+            if monomial != multiple_monomial
+                || multiple_coefficient.multiply(&first.1, run)?
+                    != coefficient.multiply(&multiple_first.1, run)?
+            {
+                return Ok(None);
+            }
+        }
+    }
+    divide_exactly(multiple, divisor, run)
 }
 
 /// For each variable, the gcd of its exponents in all the polynomials
