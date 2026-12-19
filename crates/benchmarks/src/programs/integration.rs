@@ -161,6 +161,11 @@ fn bondarenko_radical<const I: usize>(session: &Session<'_, '_>) -> Result<Strin
 
 fn elementary_coordinate<const I: usize>(session: &Session<'_, '_>) -> Result<String, Error> {
     let x = declared(session.ctx(), "x", "Reals")?;
+    if I == 5 {
+        for param in ["a", "b"] {
+            declared(session.ctx(), param, "Reals")?;
+        }
+    }
     checked_real_primitive(
         session,
         x,
@@ -170,6 +175,7 @@ fn elementary_coordinate<const I: usize>(session: &Session<'_, '_>) -> Result<St
             "1/((1-sin(x))*(2+cos(x)))",
             "1/(exp(x/2)+exp(x/3))",
             "artanh(tanh(2+x))^4",
+            "x*artanh(tanh(a+b*x))^3",
         ][I],
     )
 }
@@ -319,6 +325,7 @@ pub(crate) fn programs() -> Vec<(String, crate::session::Program)> {
         ("pole-aligned-trig", elementary_coordinate::<2>),
         ("commensurate-exponentials", elementary_coordinate::<3>),
         ("osr-inverse-wave", elementary_coordinate::<4>),
+        ("osr-weighted-inverse-wave", elementary_coordinate::<5>),
     ] {
         programs.push((format!("verin:integrate:{id}"), program));
     }

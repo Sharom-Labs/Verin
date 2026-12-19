@@ -52,6 +52,15 @@ pub(crate) fn integrate_observing<K: Factoring>(
     denominator: &Polynomial<K::Element>,
     checkpoint: Option<&mut Option<Checkpoint<K::Element>>>,
 ) -> Result<Antiderivative<K::Element>, Error> {
+    // The polynomial case has no Hermite reduction or logarithmic
+    // boundary. Avoid dividing twice by a unit and normalizing it again.
+    if denominator.degree() == Some(0) && k.is_one(&denominator.coefficient(k, 0)) {
+        return Ok(Antiderivative {
+            numerator: polynomial::antiderivative(k, numerator)?,
+            denominator: denominator.clone(),
+            logarithms: Vec::new(),
+        });
+    }
     // Lowest terms with a monic denominator.
     let common = polynomial::gcd(k, numerator, denominator)?;
     let mut a = polynomial::divide_with_remainder(k, numerator, &common)?.0;

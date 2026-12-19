@@ -127,6 +127,24 @@
    "expected": {
     "text": "complete, checked derivative"
    }
+  },
+  {
+   "id": "verin:integrate:osr-weighted-inverse-wave",
+   "title": "Checked OSR reduction of a weighted inverse-wave composition",
+   "source": {
+    "kind": "verin",
+    "pointer": "crates/benchmarks/src/programs/integration.rs",
+    "license": "MIT OR Apache-2.0 OR BSD-3-Clause",
+    "redistributable": true
+   },
+   "program": {
+    "language": "rust",
+    "function": "integration::elementary_coordinate::<5>"
+   },
+   "translation": "x*artanh(tanh(a+b*x))³ with real a and b. Require a complete primitive with an independent derivative verdict against the original expression.",
+   "expected": {
+    "text": "complete, checked derivative"
+   }
   }
  ]
 }

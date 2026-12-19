@@ -753,6 +753,8 @@ impl<'i, 'c, 'w> Rubi<'i, 'c, 'w> {
             && self.last_pass.get()
             && self.domain == Domain::Real
             && !self.exhausted()
+            && (self.integrator.method == crate::operation::Method::Rubi
+                || matches!(ctx.view(f)?, NodeView::Call { function, .. } if function == BuiltinFunction::Multiply.id()))
             && ["arsinh", "artanh", "arcosh"].iter().any(|name| {
                 ctx.registry()
                     .function(name)
