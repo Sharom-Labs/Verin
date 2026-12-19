@@ -14,6 +14,15 @@ fn endpoints(x: &Ball) -> (Dyadic, Dyadic) {
 
 fn reference_real_root(ctx: &Ctx<'_>, bits: u64, radius: Dyadic) -> Result<(), Error> {
     let midpoint = Dyadic::from_parts(Integer::from_i64(5), -2)?;
+    reference_real_root_at(ctx, midpoint, radius, bits)
+}
+
+fn reference_real_root_at(
+    ctx: &Ctx<'_>,
+    midpoint: Dyadic,
+    radius: Dyadic,
+    bits: u64,
+) -> Result<(), Error> {
     let id = ctx.registry().function("sqrt").unwrap();
     let input = Ball::new(midpoint, &radius)?;
     let image = enclose(ctx, id, &[Region::real(input.clone())], bits)?;
@@ -34,8 +43,11 @@ fn high_precision_real_square_root_bounds_both_input_endpoints() {
 #[test]
 fn short_real_square_root_bounds_the_exact_radicand() {
     with_ctx(|ctx| {
-        reference_real_root(ctx, 61, Dyadic::ZERO)?;
-        reference_real_root(ctx, 69, Dyadic::ZERO)
+        for bits in [61, 69, 124, 125, 126, 3330] {
+            reference_real_root(ctx, bits, Dyadic::ZERO)?;
+        }
+        let near_four = Dyadic::from_parts(Integer::from_i64((1 << 61) - 1), -59)?;
+        reference_real_root_at(ctx, near_four, Dyadic::ZERO, 125)
     });
 }
 

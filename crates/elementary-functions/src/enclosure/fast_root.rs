@@ -58,18 +58,42 @@ pub(super) fn floor_root(n: &Integer, run: &Run) -> Result<(Integer, bool)> {
     }
 }
 
+/// One stack lift beyond the native square root. Splitting a radicand
+/// of at most 252 bits leaves at most 127 bits in the initial radicand,
+/// and the final root has at most 126 bits. Its remainder, the
+/// correction square, and both sides of their comparison fit in u128.
+fn stack_shifted_root(word: u64, shift: u64, bits: u64) -> (u128, u128) {
+    if bits <= 128 {
+        let n = u128::from(word) << shift;
+        let s = n.isqrt();
+        (s, n - s * s)
+    } else {
+        let k = bits.div_ceil(2) / 2;
+        let n = u128::from(word) << (shift - 2 * k);
+        let s = n.isqrt();
+        let numerator = (n - s * s) << (k - 1);
+        let q = numerator / s;
+        let y = (s << k) + q;
+        let remainder_term = (numerator % s) << (k + 1);
+        let square = q * q;
+        if remainder_term < square {
+            (y - 1, (y << 1) - 1 - (square - remainder_term))
+        } else {
+            (y, remainder_term - square)
+        }
+    }
+}
+
+const STACK_RADICAND_BITS: u64 = 252;
+
 /// Integer square root and remainder of `word * 2^shift`. A short
 /// dyadic's scaled radicand has only one nonzero word; keep its trailing
 /// zeros implicit, and return the remainder so each lift reuses `n-s²`.
 fn shifted_root(word: u64, shift: u64, run: &Run) -> Result<(Integer, Integer)> {
     let bits = u64::from(64 - word.leading_zeros()) + shift;
-    if bits <= 128 {
-        let n = u128::from(word) << shift;
-        let s = n.isqrt();
-        return Ok((
-            Integer::from_u64(s as u64),
-            Integer::from_i128((n - s * s) as i128),
-        ));
+    if bits <= STACK_RADICAND_BITS {
+        let (s, r) = stack_shifted_root(word, shift, bits);
+        return Ok((Integer::from_i128(s as i128), Integer::from_i128(r as i128)));
     }
     run.check()?;
     let k = lift_bits(bits);
@@ -80,13 +104,31 @@ fn shifted_root(word: u64, shift: u64, run: &Run) -> Result<(Integer, Integer)> 
     // overestimates sqrt(n) by <1. The single possible excess is
     // detected by n-y² = 2B·rem - q², where rem = (rB/2) mod s.
     let (q, rem) = r.shift_left(k - 1).divide_floor(&s, run)?;
-    let y = s.shift_left(k).add(&q);
+    let y = append_correction(&s, &q, k);
     let residual = rem.shift_left(k + 1).subtract(&q.multiply(&q, run)?);
     if residual.is_negative() {
         let remainder = residual.add(&y.shift_left(1)).subtract(&Integer::ONE);
         Ok((y.subtract(&Integer::ONE), remainder))
     } else {
         Ok((y, residual))
+    }
+}
+
+/// When the lift split is limb aligned and the correction fits below
+/// it, the addition has no carry. Write only the final root instead of
+/// allocating a shifted root with zero limbs and then adding to it.
+fn append_correction(root: &Integer, correction: &Integer, shift: u64) -> Integer {
+    if shift.is_multiple_of(64) && correction.bit_length() <= shift {
+        let lower = correction.magnitude_limbs();
+        let upper = root.magnitude_limbs();
+        let split = (shift / 64) as usize;
+        let mut words = Vec::with_capacity(split + upper.len());
+        words.extend_from_slice(&lower);
+        words.resize(split, 0);
+        words.extend_from_slice(&upper);
+        Integer::from_sign_and_limbs(false, words)
+    } else {
+        root.shift_left(shift).add(correction)
     }
 }
 
@@ -102,9 +144,9 @@ fn lift_bits(bits: u64) -> u64 {
 /// step is covered by the same one-ulp radius, without squaring q.
 fn enclose_shifted(word: u64, shift: u64, run: &Run) -> Result<(Integer, bool)> {
     let bits = u64::from(64 - word.leading_zeros()) + shift;
-    if bits <= 128 {
-        let (root, remainder) = shifted_root(word, shift, run)?;
-        return Ok((root, remainder.is_zero()));
+    if bits <= STACK_RADICAND_BITS {
+        let (root, remainder) = stack_shifted_root(word, shift, bits);
+        return Ok((Integer::from_i128(root as i128), remainder == 0));
     }
     run.check()?;
     // Here `word` is odd: the radicand is a square only if `word` is
@@ -118,7 +160,7 @@ fn enclose_shifted(word: u64, shift: u64, run: &Run) -> Result<(Integer, bool)> 
     let k = lift_bits(bits);
     let (s, r) = shifted_root(word, shift - 2 * k, run)?;
     let q = r.shift_left(k - 1).divide_floor(&s, run)?.0;
-    Ok((s.shift_left(k).add(&q), false))
+    Ok((append_correction(&s, &q, k), false))
 }
 
 fn point(x: &Dyadic, precision: u64, run: &Run) -> Result<Ball> {
