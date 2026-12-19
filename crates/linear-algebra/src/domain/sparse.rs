@@ -130,6 +130,17 @@ impl Sparse {
         Ok(self.take())
     }
 
+    pub(crate) fn signed_dot<'p>(
+        &mut self,
+        terms: impl Iterator<Item = (&'p Polynomial, &'p Polynomial, bool)>,
+        run: &Run,
+    ) -> Result<Polynomial, Error> {
+        for (a, b, subtract) in terms {
+            self.accumulate(a, b, subtract, run)?;
+        }
+        Ok(self.take())
+    }
+
     pub(crate) fn dot(
         &mut self,
         left: &[&Polynomial],

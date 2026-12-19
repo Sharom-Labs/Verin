@@ -183,6 +183,27 @@ impl<'r> Arithmetic<'r> {
         }
     }
 
+    pub(crate) fn uses_sparse_accumulator(&self) -> bool {
+        self.sparse.is_some()
+    }
+
+    /// Accumulate a signed sum of products before sorting the result.
+    pub(crate) fn signed_dot<'p>(
+        &mut self,
+        terms: impl Iterator<Item = (&'p Polynomial, &'p Polynomial, bool)>,
+    ) -> Result<Polynomial, Error> {
+        if let Some(sparse) = &mut self.sparse {
+            return sparse.signed_dot(terms, self.run);
+        }
+        for (a, b, subtract) in terms {
+            self.accumulate(a, b, subtract)?;
+        }
+        if self.slots.is_empty() {
+            return Ok(Polynomial::zero());
+        }
+        Ok(self.take())
+    }
+
     fn ensure_slots(&mut self) {
         if self.slots.is_empty() {
             let space = self.layout.space();

@@ -299,6 +299,26 @@ pub(crate) fn solve_square(
         return Ok(Square::Outside);
     };
     let (mut domain, entries, multipliers) = read.by_rows(ctx)?;
+    // For a small sparse polynomial system with one right-hand side,
+    // share the column-subset minors rather than multiplying pairs of
+    // minors and dividing the resulting expanded polynomials again.
+    if width == 1 && (2..=4).contains(&n) && domain.arithmetic.uses_sparse_accumulator() {
+        let (denominator, numerators) = shared_solve_minors(&mut domain, n, &entries)?;
+        if denominator.is_zero() {
+            return Ok(Square::Singular);
+        }
+        let determinant = domain.expression(ctx, &denominator, &product(ctx, &multipliers)?)?;
+        if is_zero(ctx, determinant)? {
+            return Ok(Square::Outside);
+        }
+        let mut ring = None;
+        let solution = numerators
+            .iter()
+            .map(|entry| quotient(ctx, &mut domain, entry, &denominator, &mut ring))
+            .collect::<Result<Vec<_>, _>>()?;
+        let guards = nonzero_condition(ctx, determinant)?.into_iter().collect();
+        return Ok(Square::Solved((solution, guards)));
+    }
     // For narrow right-hand sides, do not reduce every earlier row on
     // the way down: compute the corresponding adjugate products on the
     // way back up instead.
@@ -353,6 +373,58 @@ pub(crate) fn solve_square(
     }
     let guards = nonzero_condition(ctx, determinant)?.into_iter().collect();
     Ok(Square::Solved((solution, guards)))
+}
+
+/// The `n`-row minors of `[M | b]`, by Laplace expansion on the last
+/// row. Each column subset needs only one minor of the first `k` rows,
+/// shared by every containing subset of size `k + 1`.
+fn shared_solve_minors(
+    domain: &mut Domain<'_>,
+    n: usize,
+    entries: &[Polynomial],
+) -> Result<(Polynomial, Vec<Polynomial>), Error> {
+    let columns = n + 1;
+    let len = 1usize << columns;
+    let mut minors = vec![Polynomial::zero(); len];
+    for (column, entry) in entries[..columns].iter().enumerate() {
+        minors[1 << column] = entry.clone();
+    }
+    for count in 2..=n {
+        domain.arithmetic.run.check()?;
+        let row = &entries[(count - 1) * columns..count * columns];
+        for subset in 1..len {
+            if subset.count_ones() as usize != count {
+                continue;
+            }
+            let mut remaining = subset;
+            let mut subtract = count.is_multiple_of(2);
+            let summands = std::iter::from_fn(|| {
+                if remaining == 0 {
+                    return None;
+                }
+                let column = remaining.trailing_zeros() as usize;
+                let bit = 1 << column;
+                remaining ^= bit;
+                let negate = subtract;
+                subtract = !subtract;
+                Some((&minors[subset ^ bit], &row[column], negate))
+            });
+            minors[subset] = domain.arithmetic.signed_dot(summands)?;
+        }
+    }
+    let all = len - 1;
+    let determinant = std::mem::take(&mut minors[all ^ (1 << n)]);
+    let numerators = (0..n)
+        .map(|column| {
+            let minor = std::mem::take(&mut minors[all ^ (1 << column)]);
+            if (n - 1 - column).is_multiple_of(2) {
+                minor
+            } else {
+                minor.negate()
+            }
+        })
+        .collect();
+    Ok((determinant, numerators))
 }
 
 /// The inverse of a square matrix and its guard, or `None` outside the
