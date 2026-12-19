@@ -1,0 +1,62 @@
+//! Verify high-precision roots by exact inequalities, not by another root.
+
+use super::*;
+use verin_arithmetic::{Ball, Dyadic};
+
+const BITS: u64 = 2_048;
+
+fn endpoints(x: &Ball) -> (Dyadic, Dyadic) {
+    (
+        x.midpoint().subtract(x.radius()).unwrap(),
+        x.midpoint().add(x.radius()).unwrap(),
+    )
+}
+
+#[test]
+fn high_precision_real_square_root_bounds_both_input_endpoints() {
+    with_ctx(|ctx| {
+        let midpoint = Dyadic::from_parts(Integer::from_i64(5), -2)?;
+        let radius = Dyadic::power_of_two(-(BITS as i64) + 4);
+        let input = Ball::new(midpoint, &radius)?;
+        let id = ctx.registry().function("sqrt").unwrap();
+        let image = enclose(ctx, id, &[Region::real(input.clone())], BITS)?;
+        assert!(image.narrower_than(BITS as i64 - 8));
+        let (a, b) = endpoints(&input);
+        let (l, h) = endpoints(&image.real);
+        assert!(l.signum() > 0);
+        assert!(l.multiply(&l, ctx.run())? <= a);
+        assert!(h.multiply(&h, ctx.run())? >= b);
+        Ok(())
+    });
+}
+
+#[test]
+fn high_precision_complex_square_root_encloses_both_principal_components() {
+    with_ctx(|ctx| {
+        let input = Region::exact(ctx, &rational(ctx, -5, 4), &rational(ctx, -3, 8));
+        let id = ctx.registry().function("sqrt").unwrap();
+        let image = enclose(ctx, id, std::slice::from_ref(&input), BITS)?;
+        assert!(image.narrower_than(BITS as i64 - 8));
+        let (a, b) = (input.real.midpoint(), input.imaginary.midpoint());
+        let (lo, hi) = endpoints(&image.imaginary);
+        assert!(hi.is_negative()); // the input is below the cut
+        let square = |x: &Dyadic| x.multiply(x, ctx.run());
+        let norm_squared = square(a)?.add(&square(b)?)?;
+        // The positive u and |v| obey (2u²-a)² = (2v²+a)² = a²+b².
+        // Both inside expressions are positive at these test endpoints.
+        for (part, shift) in [
+            (&image.real, a.negate()),
+            (&image.imaginary.negate(), a.clone()),
+        ] {
+            let (low, high) = endpoints(part);
+            assert!(low.signum() > 0);
+            let low = square(&low)?.multiply_by_power_of_two(1)?.add(&shift)?;
+            let high = square(&high)?.multiply_by_power_of_two(1)?.add(&shift)?;
+            assert!(low.signum() > 0);
+            assert!(square(&low)? <= norm_squared);
+            assert!(square(&high)? >= norm_squared);
+        }
+        assert!(lo < hi);
+        Ok(())
+    });
+}

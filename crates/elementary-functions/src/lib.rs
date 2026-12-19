@@ -174,7 +174,13 @@ pub fn register(builder: &mut RegistryBuilder) -> Result<(), RegistrationError> 
             Some(enclosure::tan),
         ),
         // Never interned: it constructs a power.
-        (BuiltinFunction::Sqrt, "sqrt", roots::construct, None, None),
+        (
+            BuiltinFunction::Sqrt,
+            "sqrt",
+            roots::construct,
+            None,
+            Some(enclosure::sqrt),
+        ),
     ];
     for (function, name, construct, facts, enclosure) in builtins {
         let id = builder.builtin_function(function, descriptor(name, 1, Some(construct), facts))?;

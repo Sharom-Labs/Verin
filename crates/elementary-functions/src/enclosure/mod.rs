@@ -8,6 +8,7 @@ mod constants;
 mod exponential;
 mod fast_constants;
 mod fast_exponential;
+mod fast_root;
 mod fast_trigonometric;
 mod fixed;
 mod hooks;
@@ -129,6 +130,12 @@ fn nullary(
 
 pub(crate) fn exp(ctx: &Ctx<'_>, arguments: &[Value]) -> Result<Value, Error> {
     unary(ctx, arguments, complex::exp)
+}
+
+pub(crate) fn sqrt(ctx: &Ctx<'_>, arguments: &[Value]) -> Result<Value, Error> {
+    unary(ctx, arguments, |z, bits, run| {
+        Ok(fast_root::complex(z, bits, run)?)
+    })
 }
 
 pub(crate) fn log(ctx: &Ctx<'_>, arguments: &[Value]) -> Result<Value, Error> {

@@ -11,6 +11,8 @@ mod inverse_sweep;
 mod inverse_trigonometric;
 mod point_angle;
 mod reference;
+mod square_root;
+
 mod sweep;
 
 use super::*;

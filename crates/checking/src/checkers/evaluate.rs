@@ -2,7 +2,7 @@
 //! possible, and as guaranteed complex boxes where not (calls of functions
 //! with an enclosure, irrational powers). Conditions are in `truth`.
 
-use verin_arithmetic::{Ball, Dyadic, Rational};
+use verin_arithmetic::{Ball, Dyadic, Integer, Rational};
 use verin_kernel::{
     BuiltinFunction, Ctx, Error, Expr, FunctionId, IdMap, NodeView, SymbolId, Truth,
 };
@@ -296,6 +296,15 @@ impl<'c, 'w> Evaluator<'c, 'w> {
         let Some(precision) = self.box_precision() else {
             return Ok(Evaluation::Unknown);
         };
+        if let Evaluation::Value(value) = exponent
+            && value.is_real()
+            && value.real.numerator() == &Integer::ONE
+            && value.real.denominator().to_i64() == Some(2)
+            && let Some(root) = self.enclosures.hook(BuiltinFunction::Sqrt.id())
+        {
+            let base_box = self.boxes(std::slice::from_ref(base))?;
+            return classify(self.enclosures.call(root, &base_box, precision));
+        }
         let boxes = self.boxes(&[base.clone(), exponent.clone()])?;
         self.enclosures
             .power(&boxes[0], &boxes[1], integer, precision)

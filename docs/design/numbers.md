@@ -87,6 +87,25 @@ complex box combines the resulting magnitude with guaranteed circular
 enclosures; independent ball-arithmetic series check real endpoints and a
 complex point.
 
+| Square root | Digits | Verin before | Verin after | mpmath |
+|---|---:|---:|---:|---:|
+| `sqrt(5/4)` | 53 | 6.52 | 1.10 | 0.05 |
+| `sqrt(5/4 + 3I/8)` | 53 | 3.96 | 1.78 | 0.16 |
+| `sqrt(5/4)` | 1,000 | 585.90 | 11.83 | 0.48 |
+| `sqrt(5/4 + 3I/8)` | 1,000 | 1,041.55 | 23.35 | 1.75 |
+| `sqrt(5/4)` | 10,000 | refused after 4,706,876.94 | 450.93 | 11.88 |
+| `sqrt(5/4 + 3I/8)` | 10,000 | ≥493,547.52 | 924.31 | 61.49 |
+| `sqrt(5/4)` | 30,000 | ≥517,553.81 | 3,368.20 | 53.37 |
+| `sqrt(5/4 + 3I/8)` | 30,000 | ≥541,819.55 | 6,893.07 | 318.02 |
+
+A `≥` before-count is a lower bound: the baseline process was interrupted
+at 25 seconds without a result. The longer 10,000-digit real baseline
+completed with a refusal. Exact half powers now use a principal square-root
+enclosure rather than `exp(log(z)/2)`. At high precision the integer root
+uses progressively larger prefixes and one directed Newton correction at
+each size. Exact squared-endpoint inequalities check both real and complex
+components independently.
+
 ### Literal readings and complex enclosures (approved 2026-12-18)
 
 - `exact(value)` reads decimal text exactly, including signed exponents:
