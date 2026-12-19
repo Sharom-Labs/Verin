@@ -280,22 +280,24 @@ pub(super) fn integrate(
         real: true,
     };
     let zero = b.integer(0)?;
-    let half = if lo < 0 && hi == 0 {
-        let Some(a) = endpoint(ctx, path.b)? else {
-            return Ok(None);
-        };
-        Some((a, -1))
+    let origin = if lo < 0 && hi == 0 {
+        Some((path.b, -1))
     } else if lo == 0 && hi > 0 {
-        let Some(a) = endpoint(ctx, path.a)? else {
-            return Ok(None);
-        };
-        Some((a, 1))
+        Some((path.a, 1))
     } else if lo < 0 && hi > 0 {
         None
     } else {
         return Ok(None);
     };
+    let half = match origin {
+        Some((value, direction)) => endpoint(ctx, value)?.map(|a| (a, direction)),
+        None => None,
+    };
+    let untranslated = origin.filter(|_| half.is_none());
     let (weight, r) = peel(&b, e)?;
+    if untranslated.is_some() && (!matches!(weight, Weight::Unit) || !path.real(ctx)?) {
+        return Ok(None);
+    }
     let k = &RationalField { ctx };
     let Some((a, d)) = read(k, x, r)? else {
         return Ok(None);
@@ -323,6 +325,8 @@ pub(super) fn integrate(
             if let Some((origin, direction)) = &half {
                 let (a, d) = chart(k, [&a, &d], origin, *direction)?;
                 contour.keyhole(&a, &d, 0, zero, None)?
+            } else if let Some((origin, direction)) = untranslated {
+                contour.rational_ray(&a, &d, origin, i64::from(direction))?
             } else {
                 contour.semicircle(&a, &d, None)?
             }

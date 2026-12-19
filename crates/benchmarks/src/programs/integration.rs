@@ -216,6 +216,11 @@ fn contour<const I: usize>(session: &Session<'_, '_>) -> Result<String, Error> {
     } else {
         None
     };
+    let origin = if I == 15 {
+        Some(declared(ctx, "a", "Reals")?)
+    } else {
+        None
+    };
     let (input, bounds, expected) = [
         ("1/(1+x^4)^2", "(0,∞)", "3*pi*sqrt(2)/16"),
         ("cos(2*x)/(1+x^2)", "(-∞,∞)", "pi*exp(-2)"),
@@ -236,6 +241,7 @@ fn contour<const I: usize>(session: &Session<'_, '_>) -> Result<String, Error> {
         ("cos(pi*x)/(x^2-1/4)", "(-∞,∞)", "-2*pi"),
         ("log(2*x^2)/(2*x^2-1)", "(0,∞)", "pi^2/(2*sqrt(2))"),
         ("x*sin(omega*x)/(1+x^2)", "(0,∞)", "-pi*exp(-2)/2"),
+        ("1/(1+x^4)^2", "(a,∞)", "3*pi*sqrt(2)/16"),
     ][I];
     let f = parse(ctx, input)?;
     let over = Some(Value::Expr(parse(ctx, bounds)?));
@@ -260,6 +266,8 @@ fn contour<const I: usize>(session: &Session<'_, '_>) -> Result<String, Error> {
     }
     let answer = if let Some(omega) = frequency {
         ctx.substitute(answer, &[(omega, parse(ctx, "-2")?)], Default::default())?
+    } else if let Some(a) = origin {
+        ctx.substitute(answer, &[(a, parse(ctx, "0")?)], Default::default())?
     } else {
         answer
     };
@@ -561,6 +569,7 @@ pub(crate) fn programs() -> Vec<(String, crate::session::Program)> {
         ("fourier-removable-cosine-poles", contour::<12>),
         ("keyhole-removable-algebraic-pole", contour::<13>),
         ("half-line-conditional-sine", contour::<14>),
+        ("rational-keyhole-variable-origin", contour::<15>),
         ("oscillatory-tail-quadrature", weighted_quadrature::<0>),
         ("damped-tail-quadrature", weighted_quadrature::<1>),
         ("removable-sine-tail-quadrature", weighted_quadrature::<2>),

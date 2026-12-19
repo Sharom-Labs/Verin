@@ -225,6 +225,48 @@ impl Contour<'_, '_, '_> {
         Ok(weight)
     }
 
+    /// Keep the rational denominator in its original coordinate. The
+    /// ray with origin c and direction s uses Log(-s(z-c)); substitution
+    /// y=s(z-c) multiplies every residue of the weighted function by s.
+    /// Every real pole must lie strictly off the closed ray.
+    pub(super) fn rational_ray(
+        &self,
+        a: &Q,
+        d: &Q,
+        origin: Expr,
+        direction: i64,
+    ) -> Result<Option<Expr>, Error> {
+        let b = self.b;
+        let relation = if direction > 0 { B::Less } else { B::Greater };
+        let sign = b.integer(-direction)?;
+        let reflected_origin = b.multiply(&[b.integer(direction)?, origin])?;
+        let mut values = Vec::new();
+        let complete = self.each_pole(a, d, |location, root, jet, _| {
+            if matches!(location, RootLocation::Real(_))
+                && !super::super::path::proved(b.ctx, relation, root, origin)?
+            {
+                return Ok(false);
+            }
+            let arg = b.add(&[b.multiply(&[sign, root])?, reflected_origin])?;
+            let mut weight = vec![b.logarithm(arg, false)?];
+            if jet.len() > 1 {
+                let ratio = b.divide(b.integer(direction)?, arg)?;
+                let mut coefficient = b.integer(-1)?;
+                for j in 1..jet.len() {
+                    coefficient = b.multiply(&[coefficient, ratio])?;
+                    weight.push(b.divide(coefficient, b.integer(j as i64)?)?);
+                }
+            }
+            values.push(self.residue(root, jet, &weight)?);
+            Ok(true)
+        })?;
+        if !complete {
+            return Ok(None);
+        }
+        b.multiply(&[sign, b.function("real_part", b.add(&values)?)?])
+            .map(Some)
+    }
+
     pub(super) fn keyhole(
         &self,
         a: &Q,

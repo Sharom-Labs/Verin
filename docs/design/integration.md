@@ -101,6 +101,12 @@ or return an unmarked principal value.
 | Upper semicircle and reflection | Sine or cosine on a half-line | The same pole and degree checks, and an even extension about the finite endpoint (odd rational factor for sine, even for cosine, with zero phase in the translated coordinate). |
 | Keyhole about the positive ray | `1` or a nonnegative integer power of the logarithm of a rational affine function (optionally in absolute value) | Translate the logarithmic branch point to the endpoint; split the whole line there. The rational function must be regular at the small circle, and the degree gap must be at least two. A pole in the open ray is allowed only at an exact zero of the requested logarithm, with order at most the logarithmic power. |
 
+A rational ray may have a symbolic real endpoint $c$. Keep the poles in
+original coordinates and use the branch weight $\operatorname{Log}(-s(z-c))$
+for direction $s=1$ or $-1$. Every real pole of the reduced rational factor
+must be proved strictly outside the closed ray. This preserves the degree-gap
+condition without adjoining $c$ to the coefficient field.
+
 The keyhole also accepts `log(c (x-r)^n)^m` for a nonzero integer `n`
 (including a pole of the argument at `r`). After proving this monomial
 identity by rational translation, reduce each ray to `n^m (log(t)+b)^m`

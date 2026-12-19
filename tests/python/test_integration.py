@@ -455,6 +455,16 @@ def test_half_line_fourier_with_unknown_frequency_sign(value, cosine, sine):
         assert exact(expected).element_of(interval).always()
 
 
+def test_rational_keyhole_keeps_a_real_symbolic_endpoint():
+    from verin import exact, infinity
+
+    endpoint = Symbol("endpoint", domain=Reals)
+    pending = Expression.parse("1/(1+r^4)^2").integrate(r, over=(endpoint, infinity))
+    assert pending.is_complete()
+    value = pending.evaluate().substitute({endpoint: 0}).numeric(bits=24).enclosure
+    assert exact("0.8330405509046936").element_of(value).always()
+
+
 def test_keyhole_admits_a_removable_algebraic_logarithmic_pole():
     from verin import exact, infinity
 

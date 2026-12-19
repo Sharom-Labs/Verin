@@ -66,6 +66,78 @@ fn residues_agree_with_independent_real_quadrature() {
 }
 
 #[test]
+#[ignore = "slow: root isolation and certified panels for varying ray origins"]
+fn rational_keyholes_with_varying_endpoints_match_quadrature() {
+    with_plain_ctx(|ctx| {
+        declare(ctx, &[("x", "Reals"), ("a", "Reals")]);
+        let x = parse(ctx, "x");
+        let a = parse(ctx, "a");
+        let input = parse(ctx, "1/(1+x^4)^2");
+        let right = definite(ctx, input, "(a,∞)")?;
+        let left = definite(ctx, input, "(-∞,a)")?;
+        let reversed = definite(ctx, input, "(∞,a)")?;
+        for answer in [left, right, reversed] {
+            assert!(
+                ctx.is_complete(answer, Default::default())?,
+                "{}",
+                text(ctx, answer)
+            );
+        }
+        let lambda = verin_rewriting::binder::abstract_body(ctx, input, &[x])?;
+        let NodeView::Lambda { body, .. } = ctx.view(lambda)? else {
+            unreachable!()
+        };
+        let rat = |n| Rational::from_integer(Integer::from_i64(n));
+        let tail = rat(7 * 8_i64.pow(7)).reciprocal()?;
+        for n in [-2_i64, 0, 3] {
+            let at = |e| ctx.substitute(e, &[(a, parse(ctx, &n.to_string()))], Default::default());
+            let r = enclosed(ctx, at(right)?)?;
+            let l = enclosed(ctx, at(left)?)?;
+            assert!(r.add(&enclosed(ctx, at(reversed)?)?, 44)?.contains_zero());
+            for (value, start, end) in [(r, n, 8), (l, -8, n)] {
+                let mut area = Ball::from_integer(&Integer::ZERO, 44)?;
+                for j in start..end {
+                    let panel = integrate_real(ctx, body, &rat(j), &rat(j + 1), 31)?
+                        .expect("certified panel");
+                    area = area.add(&panel, 44)?;
+                }
+                let (lo, hi) = value.subtract(&area, 44)?.enclosure();
+                assert!(lo <= tail && hi >= rat(0), "a={n}");
+            }
+        }
+        let direct = enclosed(ctx, definite(ctx, input, "(sqrt(2),∞)")?)?;
+        let lo = Rational::new(
+            Integer::from_i64(1_414_213),
+            Integer::from_i64(1_000_000),
+            ctx.run(),
+        )?;
+        let hi = Rational::new(
+            Integer::from_i64(1_414_214),
+            Integer::from_i64(1_000_000),
+            ctx.run(),
+        )?;
+        for (endpoint, lower_bound) in [(lo, false), (hi, true)] {
+            let mut area = integrate_real(ctx, body, &endpoint, &rat(2), 31)?.expect("first panel");
+            for j in 2..8 {
+                let panel =
+                    integrate_real(ctx, body, &rat(j), &rat(j + 1), 31)?.expect("certified panel");
+                area = area.add(&panel, 44)?;
+            }
+            let (lo, hi) = direct.subtract(&area, 44)?.enclosure();
+            assert!(if lower_bound {
+                hi >= rat(0)
+            } else {
+                lo <= tail
+            });
+        }
+        let singular = parse(ctx, "1/(x^2-2)^2");
+        let unknown = definite(ctx, singular, "(a,∞)")?;
+        assert!(!ctx.is_complete(unknown, Default::default())?);
+        Ok(())
+    });
+}
+
+#[test]
 #[ignore = "slow: logarithmic keyhole and improper-endpoint checks"]
 fn keyhole_branch_and_simple_indentation() {
     with_plain_ctx(|ctx| {

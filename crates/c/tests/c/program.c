@@ -662,6 +662,15 @@ int main(void) {
     CHECK(verin_is_complete(ctx, definite, NULL, &complete) == VERIN_OK && complete);
     verin_value_free(over);
 
+    verin_expression ray_endpoint;
+    CHECK(verin_symbol(ctx, "ray_endpoint", 12, &real, &ray_endpoint) == VERIN_OK);
+    over = verin_value_new_expression(parse(ctx, "(ray_endpoint, ∞)"));
+    integration.over = over;
+    CHECK(verin_integrate(ctx, parse(ctx, "1/(1+t^4)^2"), t, &integration, &definite) == VERIN_OK);
+    CHECK(verin_evaluate(ctx, definite, &definite) == VERIN_OK);
+    CHECK(verin_is_complete(ctx, definite, NULL, &complete) == VERIN_OK && complete);
+    verin_value_free(over);
+
     /* A parameter split can occur inside the antiderivative's product. */
     verin_expression rate;
     CHECK(verin_symbol(ctx, "rate", 4, &real, &rate) == VERIN_OK);
