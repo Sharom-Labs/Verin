@@ -542,6 +542,16 @@ int main(void) {
     CHECK(definite == parse(ctx, "4"));
     verin_value_free(over);
 
+    /* Certified quadrature encloses the original rational ray, not a primitive. */
+    over = verin_value_new_expression(parse(ctx, "(0, ∞)"));
+    integration.over = over;
+    CHECK(verin_integrate(ctx, parse(ctx, "1/(1+t)^2"), t, &integration, &definite) == VERIN_OK);
+    CHECK(verin_numeric(ctx, definite, NULL, &integral_ball) == VERIN_OK);
+    verin_expression ray_enclosure;
+    CHECK(verin_enclosure(ctx, integral_ball, NULL, &ray_enclosure) == VERIN_OK);
+    CHECK(ray_enclosure == parse(ctx, "Interval(1, 1, false, false)"));
+    verin_value_free(over);
+
     /* A half-line contour may indent a removable sine pole. */
     over = verin_value_new_expression(parse(ctx, "(0, ∞)"));
     integration.over = over;

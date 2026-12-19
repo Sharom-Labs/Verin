@@ -380,3 +380,68 @@ fn reflect(k: &RationalField<'_, '_>, a: &Q) -> Q {
             .collect(),
     )
 }
+
+/// Independent quadrature input: compactify each ray, without isolating
+/// poles or computing residues. Quadrature must still certify smoothness
+/// of each panel of the transformed quotient.
+pub(super) fn unit_panels(
+    ctx: &Ctx<'_>,
+    body: Expr,
+    lower: Option<&Rational>,
+    upper: Option<&Rational>,
+) -> Result<Option<Vec<Expr>>, Error> {
+    let k = &RationalField { ctx };
+    let u = ctx.slot(0)?;
+    let Some((a, d)) = read(k, u, body)? else {
+        return Ok(None);
+    };
+    let gap = d.degree_or_zero().saturating_sub(a.degree_or_zero());
+    if !a.is_zero() && gap < 2 {
+        return Ok(None);
+    }
+    if d.degree_or_zero() > 24 {
+        return Ok(None);
+    }
+    let b = Builder {
+        ctx,
+        variable: u,
+        parameters: vec![],
+        real: true,
+    };
+    if a.is_zero() {
+        return Ok(Some(vec![b.integer(0)?]));
+    }
+    let complement = Q::new(k, vec![k.one(), k.integer(-1)?]);
+    let ray = |origin: &Rational, direction: i64| {
+        // x = origin + direction*u/(1-u). Its Jacobian in the
+        // positively oriented ray is (1-u)^-2 after reflection.
+        let x = Q::new(
+            k,
+            vec![origin.clone(), k.subtract(&k.integer(direction)?, origin)?],
+        );
+        let homogenize = |v: &Q| {
+            let mut value = Q::zero();
+            let mut scale = Q::constant(k, k.one());
+            for c in v.coefficients().iter().rev() {
+                value = p::add(k, &p::multiply(k, &value, &x)?, &p::scale(k, &scale, c)?)?;
+                scale = p::multiply(k, &scale, &complement)?;
+            }
+            Ok::<_, Error>(value)
+        };
+        let a = p::multiply(
+            k,
+            &homogenize(&a)?,
+            &p::power(k, &complement, (gap - 2) as u32)?,
+        )?;
+        b.divide(
+            build::polynomial(k, &b, &a, u)?,
+            build::polynomial(k, &b, &homogenize(&d)?, u)?,
+        )
+    };
+    Ok(match (lower, upper) {
+        (Some(a), None) => Some(vec![ray(a, 1)?]),
+        (None, Some(b)) => Some(vec![ray(b, -1)?]),
+        (None, None) => Some(vec![ray(&Rational::ZERO, -1)?, ray(&Rational::ZERO, 1)?]),
+        _ => None,
+    })
+}

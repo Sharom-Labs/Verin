@@ -247,6 +247,24 @@ def test_numeric_improper_integral_uses_a_certified_tail():
     assert (1 / r**2).integrate(r, over=(1, infinity)).numeric(bits=40).enclosure == Expression.parse("Interval(1, 1, false, false)")
 
 
+@pytest.mark.parametrize(
+    "source, endpoints, reference",
+    [
+        ("1/(1+r^4)", ("-∞", "∞"), "2.221441469079183123507940495"),
+        ("1/(1+(r-2)^4)", ("-∞", "2"), "1.110720734539591561753970248"),
+        ("1/(1+r)^2", ("∞", "0"), "-1"),
+    ],
+)
+def test_certified_quadrature_on_rational_improper_paths(source, endpoints, reference):
+    from verin import exact
+
+    over = tuple(Expression.parse(bound) for bound in endpoints)
+    integral = Expression.parse(source).integrate(r, over=over)
+    value = exact(reference)
+    assert value.element_of(integral.numeric(bits=32).enclosure).always()
+    assert value.element_of(integral.evaluate().numeric(bits=32).enclosure).always()
+
+
 @pytest.mark.parametrize("coordinate, dummy", [("x", "t"), ("t", "u")])
 def test_algebraic_residue_binders_in_an_antiderivative_are_readable(coordinate, dummy):
     variable = Symbol(coordinate)

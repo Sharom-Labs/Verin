@@ -97,6 +97,40 @@ pub(crate) fn numeric_source(ctx: &Ctx<'_>, source: Expr) -> Result<Expr, Error>
     }
 }
 
+fn enclose_path(
+    ctx: &Ctx<'_>,
+    path: &verin_integration::NumericPath,
+    bits: u64,
+    rational_panels: &mut Option<Option<Vec<Expr>>>,
+) -> Result<Option<Ball>, Error> {
+    use verin_arithmetic::Integer;
+    use verin_checking::checkers::{integrate_improper_real, integrate_real};
+    let (a, b) = (path.lower.as_ref(), path.upper.as_ref());
+    if let (Some(a), Some(b)) = (a, b) {
+        return integrate_real(ctx, path.body, a, b, bits);
+    }
+    if let Some(ball) = integrate_improper_real(ctx, path.body, a, b, bits)? {
+        return Ok(Some(ball));
+    }
+    let panels = match rational_panels {
+        Some(panels) => panels,
+        cache => cache.insert(path.rational_unit_panels(ctx)?),
+    };
+    let Some(panels) = panels else {
+        return Ok(None);
+    };
+    let zero = Rational::ZERO;
+    let one = Rational::from_integer(Integer::ONE);
+    let mut total = Ball::from_integer(&Integer::ZERO, bits)?;
+    for &panel in panels.iter() {
+        let Some(part) = integrate_real(ctx, panel, &zero, &one, bits)? else {
+            return Ok(None);
+        };
+        total = total.add(&part, bits)?;
+    }
+    Ok(Some(total))
+}
+
 pub(crate) fn refine<T>(
     ctx: &Ctx<'_>,
     source: Expr,
@@ -118,6 +152,7 @@ pub(crate) fn refine<T>(
     }
     let sum = verin_calculus::numeric_sum(ctx, source)?;
     let integral = verin_integration::numeric_path(ctx, source)?;
+    let mut rational_panels = None;
     let mut work = (target + 16).min(precision::MAXIMUM);
     loop {
         ctx.check()?;
@@ -125,13 +160,7 @@ pub(crate) fn refine<T>(
             Some(sum) => crate::summation::enclose(ctx, sum, work)?,
             None => {
                 if let Some(path) = &integral {
-                    use verin_checking::checkers::{integrate_improper_real, integrate_real};
-                    let ball = match (&path.lower, &path.upper) {
-                        (Some(a), Some(b)) => integrate_real(ctx, path.body, a, b, work)?,
-                        (a, b) => {
-                            integrate_improper_real(ctx, path.body, a.as_ref(), b.as_ref(), work)?
-                        }
-                    };
+                    let ball = enclose_path(ctx, path, work, &mut rational_panels)?;
                     let Some(ball) = ball else {
                         return Err(precision::not_reached(
                             "certified quadrature could not enclose this integral",

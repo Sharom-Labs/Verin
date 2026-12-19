@@ -118,7 +118,11 @@ contour answers with independent interval quadrature and bound the omitted
 endpoint tails; no evidence is inferred from the indefinite checker.
 
 `.numeric()` takes the scoped integrand directly, even if the symbolic
-integrator has no antiderivative. On supported finite real intervals it
+integrator has no antiderivative. An absolutely convergent rational ray can also be compactified via
+`x=a±u/(1-u)`: cancel the powers of `1-u` against the Jacobian before
+certifying the transformed integrand on `[0,1]`. The same test splits
+whole-line paths into two rays. A pole on a compact panel still prevents
+certification. On supported finite real intervals it
 integrates a Taylor polynomial on each panel and encloses the remainder
 with an interval bound on the next derivative. For supported infinite
 paths it also uses reciprocal coordinates for inverse powers or an

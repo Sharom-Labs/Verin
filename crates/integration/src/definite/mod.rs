@@ -289,6 +289,15 @@ pub struct NumericPath {
     pub reversed: bool,
 }
 
+impl NumericPath {
+    /// Rational improper integrals on compact unit panels for certified
+    /// quadrature, independent of the symbolic contour result.
+    #[doc(hidden)]
+    pub fn rational_unit_panels(&self, ctx: &Ctx<'_>) -> Result<Option<Vec<Expr>>, Error> {
+        contour::unit_panels(ctx, self.body, self.lower.as_ref(), self.upper.as_ref())
+    }
+}
+
 #[doc(hidden)]
 pub fn numeric_path(ctx: &Ctx<'_>, e: Expr) -> Result<Option<NumericPath>, Error> {
     let e = binder::names(ctx, e)?.map_or(e, |(value, _)| value);
