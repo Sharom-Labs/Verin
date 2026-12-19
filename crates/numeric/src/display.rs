@@ -148,7 +148,7 @@ fn refine(ctx: &Ctx<'_>, source: Expr) -> Result<Option<Components>, Error> {
     match evaluate::refine(ctx, source, 53, |result| match result {
         ClosedEvaluation::Real(real) => Ok(part(real)?.map(Components::Real)),
         ClosedEvaluation::Complex(pair) => {
-            let [real, imaginary] = *pair;
+            let [real, imaginary] = pair;
             Ok(part(real)?
                 .zip(part(imaginary)?)
                 .map(|(r, i)| Components::Complex(r, i)))

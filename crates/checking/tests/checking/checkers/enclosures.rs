@@ -274,3 +274,38 @@ fn an_ordinary_real_enclosure_stays_within_its_allocation_budget() {
         Ok(())
     });
 }
+
+#[test]
+fn an_ordinary_complex_enclosure_stays_within_its_allocation_budget() {
+    use verin_arithmetic::Dyadic;
+    use verin_checking::checkers::{ClosedEvaluation, RealComponent, evaluate_closed};
+    use verin_test_support::thread_allocations;
+
+    with_ctx(|ctx| {
+        let source = call(ctx, BuiltinFunction::Sqrt, fraction(ctx, -5, 4));
+        let before = thread_allocations().allocations;
+        let result = evaluate_closed(ctx, source, 61)?;
+        let allocated = thread_allocations().allocations - before;
+        assert!(
+            allocated <= 3,
+            "enclosing sqrt(-5/4) allocated {allocated} times"
+        );
+        let ClosedEvaluation::Complex(parts) = result else {
+            panic!("expected the principal root on the positive imaginary axis");
+        };
+        let [real, RealComponent::Enclosed(imaginary)] = parts.as_slice() else {
+            panic!("expected an imaginary enclosure");
+        };
+        assert!(match real {
+            RealComponent::Exact(real) => real.is_zero(),
+            RealComponent::Enclosed(real) => real.is_exact() && real.midpoint().is_zero(),
+        });
+        let lower = imaginary.midpoint().subtract(imaginary.radius())?;
+        let upper = imaginary.midpoint().add(imaginary.radius())?;
+        let norm = Dyadic::from_parts(Integer::from_i64(5), -2)?;
+        assert!(lower.signum() > 0);
+        assert!(lower.multiply(&lower, ctx.run())? <= norm);
+        assert!(upper.multiply(&upper, ctx.run())? >= norm);
+        Ok(())
+    });
+}

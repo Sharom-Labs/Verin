@@ -8,7 +8,7 @@ type Endpoints = (Rational, Rational);
 
 pub(crate) enum Bounds {
     Real(Endpoints),
-    Complex(Box<[Endpoints; 2]>),
+    Complex([Endpoints; 2]),
 }
 
 pub(crate) fn bound_prepared(
@@ -30,11 +30,11 @@ pub(crate) fn bound_prepared(
     refine_prepared(ctx, source, precision.bits, |result| match result {
         ClosedEvaluation::Real(part) => Ok(component(part)?.map(Bounds::Real)),
         ClosedEvaluation::Complex(parts) => {
-            let [real, imaginary] = *parts;
+            let [real, imaginary] = parts;
             let (Some(real), Some(imaginary)) = (component(real)?, component(imaginary)?) else {
                 return Ok(None);
             };
-            Ok(Some(Bounds::Complex(Box::new([real, imaginary]))))
+            Ok(Some(Bounds::Complex([real, imaginary])))
         }
         _ => Ok(None),
     })

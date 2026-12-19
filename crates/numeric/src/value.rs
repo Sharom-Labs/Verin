@@ -249,7 +249,7 @@ fn enclosure_for(
     match crate::evaluate::bound_prepared(ctx, source, precision)? {
         Bounds::Real(part) => interval(part),
         Bounds::Complex(parts) => {
-            let [real, imaginary] = *parts;
+            let [real, imaginary] = parts;
             build(
                 ctx,
                 crate::rectangle::COMPLEX_INTERVAL,

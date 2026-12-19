@@ -819,7 +819,7 @@ fn high_precision_complex_power_encloses_the_principal_value() {
         let [
             RealComponent::Enclosed(real),
             RealComponent::Enclosed(imaginary),
-        ] = *parts
+        ] = parts
         else {
             panic!("expected two nonrational components");
         };
