@@ -92,6 +92,59 @@ static void check_c_result(verin_context* ctx, const char* name,
     verin_value_free(value);
 }
 
+/* Polynomial results through the typed ABI, including the list
+ * boundary and an exact decision that must be allowed to return false. */
+static void polynomial_example(verin_context* ctx) {
+    verin_expression x = parse(ctx, "x"), y = parse(ctx, "y");
+    verin_expression left = parse(ctx, "x^2 - 1"), right = parse(ctx, "x^2 - 2*x + 1");
+    verin_expression gcd = VERIN_NO_EXPRESSION, resultant = VERIN_NO_EXPRESSION;
+    verin_value* left_arg = verin_value_new_expression(left);
+    verin_value* right_arg = verin_value_new_expression(right);
+    const verin_value* gcd_args[] = { left_arg, right_arg };
+    CHECK(verin_gcd(ctx, left, right, NULL, &gcd) == VERIN_OK);
+    check_c_result(ctx, "gcd", gcd_args, 2, gcd, "x - 1");
+    verin_value_free(left_arg);
+    verin_value_free(right_arg);
+
+    CHECK(verin_resultant(ctx, parse(ctx, "x^2 - y"), parse(ctx, "x - 3"), x,
+                          NULL, &resultant) == VERIN_OK);
+    CHECK(resultant == parse(ctx, "9 - y"));
+
+    verin_value* x_arg = verin_value_new_expression(x);
+    verin_value* y_arg = verin_value_new_expression(y);
+    const verin_value* coordinates[] = { x_arg, y_arg };
+    verin_value *variables = NULL, *generators = NULL, *basis = NULL;
+    CHECK(verin_value_new_list(coordinates, 2, &variables) == VERIN_OK);
+    verin_value* curve = verin_value_new_expression(parse(ctx, "y - x^2"));
+    verin_value* line = verin_value_new_expression(parse(ctx, "x - 1"));
+    const verin_value* equations[] = { curve, line };
+    CHECK(verin_value_new_list(equations, 2, &generators) == VERIN_OK);
+    CHECK(verin_groebner_basis(ctx, generators, variables, NULL, &basis) == VERIN_OK);
+    CHECK(verin_value_list_length(basis) == 2);
+    verin_expression element = VERIN_NO_EXPRESSION;
+    CHECK(verin_value_expression(verin_value_list_item(basis, 0), &element) == VERIN_OK);
+    CHECK(element == parse(ctx, "x - 1"));
+    CHECK(verin_value_expression(verin_value_list_item(basis, 1), &element) == VERIN_OK);
+    CHECK(element == parse(ctx, "y - 1"));
+
+    verin_expression remainder = VERIN_NO_EXPRESSION;
+    CHECK(verin_reduce(ctx, parse(ctx, "x^2 + y"), basis, variables, NULL, &remainder) == VERIN_OK);
+    CHECK(remainder == parse(ctx, "2"));
+    bool member = false;
+    CHECK(verin_is_in_ideal(ctx, element, generators, variables, NULL, &member) == VERIN_OK);
+    CHECK(member);
+    CHECK(verin_is_in_ideal(ctx, y, generators, variables, NULL, &member) == VERIN_OK);
+    CHECK(!member);
+
+    verin_value_free(basis);
+    verin_value_free(generators);
+    verin_value_free(variables);
+    verin_value_free(curve);
+    verin_value_free(line);
+    verin_value_free(x_arg);
+    verin_value_free(y_arg);
+}
+
 static void operation_reachability(verin_context* ctx) {
 #include "reachability/all.inc"
 }
@@ -127,6 +180,7 @@ int main(void) {
     operation_reachability(ctx);
     generic_pattern_match(ctx);
     printing_example(ctx);
+    polynomial_example(ctx);
 
     /* Build x + 2 and print it. */
     verin_expression x, two, sum;
@@ -756,6 +810,18 @@ int main(void) {
     CHECK(verin_integrate(ctx, parse(ctx, "1/(1+t^4)^2"), t, &integration, &definite) == VERIN_OK);
     CHECK(verin_evaluate(ctx, definite, &definite) == VERIN_OK);
     CHECK(verin_is_complete(ctx, definite, NULL, &complete) == VERIN_OK && complete);
+    verin_value_free(over);
+
+    /* The enclosure of ∫₀¹ sinh(t) dt contains cosh(1) − 1. */
+    over = verin_value_new_expression(parse(ctx, "(0, 1)"));
+    integration.over = over;
+    CHECK(verin_integrate(ctx, parse(ctx, "sinh(t)"), t, &integration, &definite) == VERIN_OK);
+    CHECK(verin_numeric(ctx, definite, NULL, &integral_ball) == VERIN_OK);
+    CHECK(verin_enclosure(ctx, integral_ball, NULL, &enclosure) == VERIN_OK);
+    CHECK(verin_element_of(ctx, parse(ctx, "54308063481524377847790562075706168260/10^38"),
+                           enclosure, NULL, &membership) == VERIN_OK);
+    CHECK(verin_always(ctx, membership, NULL, &member) == VERIN_OK);
+    CHECK(member == VERIN_TRUE);
     verin_value_free(over);
 
     /* A parameter split can occur inside the antiderivative's product. */

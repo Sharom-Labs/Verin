@@ -441,6 +441,21 @@ def test_numeric_definite_integrals_enclose_independent_quadrature(bounds, bits,
     assert integral.is_deferred and not integral.evaluate().is_complete()
 
 
+@pytest.mark.parametrize("head, reference", [
+    ("sinh", "0.54308063481524377847790562075706168260"),
+    ("cosh", "1.17520119364380145688238185059560081516"),
+    ("tanh", "0.43378083048302718702649468490012786336"),
+])
+def test_numeric_definite_integral_supports_hyperbolic_terms(head, reference):
+    from verin import exact
+
+    # References on [0, 1] are cosh(1) - 1, sinh(1), and log(cosh(1)).
+    integral = Expression.parse(f"{head}(r)").integrate(r, over=(0, 1))
+    enclosure = integral.numeric(bits=32).enclosure
+    assert exact(reference).element_of(enclosure).always()
+    assert not (exact(reference) + exact("0.00000001")).element_of(enclosure).sometimes()
+
+
 def test_numeric_improper_integral_uses_a_certified_tail():
     from verin import exact, infinity
 
