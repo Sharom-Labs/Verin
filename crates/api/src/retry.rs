@@ -1,26 +1,28 @@
 //! Explicit evaluation may continue a stopped computation. Merely printing
 //! or inspecting the same expression never dispatches its invocation.
 
-use verin_kernel::{Ctx, Error, Expr, NodeView, Value};
+use verin_kernel::{Ctx, Error, Expr, IncompletePart, NodeView, Value};
 
-use crate::{CallOutcome, RewritingOperations, run_operation};
+use crate::{CallOutcome, RewritingOperations, evaluate_outcome, into_list, run_operation};
 
 /// Replace retryable markers, not their already-computed siblings. A parsed
 /// marker is data: only the supported mathematical calls below can run,
 /// with their arguments checked by the normal operation dispatch.
 #[doc(hidden)]
 pub fn retry_incomplete(ctx: &Ctx<'_>, value: Expr) -> Result<Expr, Error> {
+    // Use unwrapped dispatch: if inspecting the input runs out of time,
+    // the caller must report a stopped evaluation, not a stopped inspection.
+    let inspect = |ctx: &Ctx<'_>| ctx.call_named("incomplete_parts", &[Value::Expr(value)]);
     let parts = if ctx.recording() {
         let mut settings = ctx.settings().clone();
         std::sync::Arc::make_mut(&mut settings).recording = false;
-        ctx.with_settings(settings, |ctx| {
-            ctx.incomplete_parts(value, Default::default())
-        })?
+        ctx.with_settings(settings, inspect)?
     } else {
-        ctx.incomplete_parts(value, Default::default())?
+        inspect(ctx)?
     };
     let mut replacements = Vec::new();
-    for entry in parts {
+    for part in into_list("incomplete_parts", parts)? {
+        let entry = IncompletePart::from_value("incomplete_parts", part)?;
         let NodeView::Call {
             function,
             arguments,
@@ -31,6 +33,17 @@ pub fn retry_incomplete(ctx: &Ctx<'_>, value: Expr) -> Result<Expr, Error> {
         let Some(invocation) = verin_incomplete::view(ctx, entry.part, function, arguments)? else {
             continue;
         };
+        if let ("evaluate", [source]) = (invocation.name.as_str(), invocation.inputs) {
+            match evaluate_outcome(ctx, "evaluate", *source)? {
+                CallOutcome::Value(Value::Expr(result)) | CallOutcome::Incomplete(result)
+                    if result != entry.part =>
+                {
+                    replacements.push((entry.part, result))
+                }
+                _ => {}
+            }
+            continue;
+        }
         let expr = |e| Value::Expr(e);
         let args = match (invocation.name.as_str(), invocation.inputs) {
             ("factor", [remainder]) => vec![expr(*remainder)],
