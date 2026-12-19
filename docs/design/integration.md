@@ -344,9 +344,13 @@ all 65 used fewer instructions; the total fell 35.6%.
 When the existing automatic algorithms and OSR rules leave a term held,
 try a real algebraic change of coordinate. A positive root of a linear
 fractional function is an invertible rational chart after raising it to
-its degree. For a quadratic square root, an Euler chart through a known
-rational point gives both the old coordinate and the radical as rational
-functions of the new coordinate. A bounded sequence of changes can
+its degree. For a quadratic square root, an Euler chart gives both the
+old coordinate and the radical as rational functions of the new one. A
+known rational point is preferred. When the leading coefficient is
+positive, a line of slope equal to its square root gives a chart at
+infinity. Otherwise a known real point, for instance the vertex of a
+downward conic with positive discriminant, may have an exact algebraic
+height. Nondegeneracy and the needed signs must be decided. A bounded sequence of changes can
 rationalize nested radicals. The inverse needs a nonzero determinant;
 if the zero-determinant fraction is constant and nonpositive, the
 positive-base chart already excludes that case. The positive-base and

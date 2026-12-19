@@ -318,3 +318,12 @@ def test_elementary_binomial_chart_handles_both_signs_of_the_coordinate():
     for point in (-1, 1):
         # Compare after specialization so the correct chart is selected.
         assert derivative.substitute({r: point}).equal_to(f.substitute({r: point})).always()
+
+
+def test_euler_chart_without_a_small_rational_point():
+    f = Expression.parse("sqrt(r^2+20)/(r+2)^2")
+    primitive = f.integrate(r)
+    assert primitive.is_complete()
+    assert primitive.derivative(r).substitute({r: 4}).equal_to(
+        Expression.parse("1/6")
+    ).always()

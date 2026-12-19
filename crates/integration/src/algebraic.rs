@@ -4,6 +4,7 @@
 //! coordinate through a rational point of its conic.
 
 mod binomial;
+mod euler;
 mod quadratic;
 
 use verin_kernel::{
@@ -143,7 +144,7 @@ fn chart(
             root: t,
         }));
     }
-    if n != 2 || d != 0 || degree != 2 || !b.parameters.is_empty() {
+    if n != 2 || d != 0 || degree != 2 || b.parameters.len() > 3 {
         return Ok(None);
     }
     let coeff = |j| {
@@ -184,32 +185,7 @@ fn chart(
             root,
         }));
     }
-    // Find an exact point (p,s) on s²=Q(p). A root is also usable;
-    // then the omitted point is outside the positive-base region.
-    for point in [0, 1, -1, 2, -2, 3, -3] {
-        let p = b.integer(point)?;
-        let s = b.square_root(b.polynomial_at(&[c, h, a], p)?)?;
-        if !matches!(ctx.view(s)?, NodeView::Integer(_) | NodeView::Rational(_)) {
-            continue;
-        }
-        // Q(p+z) = s² + h₁ z + a z²; sqrt(Q(p+z)) = s + t z.
-        // Use t = (h₁+a z)/(sqrt(Q)+s), not a quotient by z.
-        let h1 = b.add(&[h, b.multiply(&[two, a, p])?])?;
-        let z = b.divide(sub(h1, b.multiply(&[two, s, t])?)?, sub(pow(t, 2)?, a)?)?;
-        let inverse = b.add(&[p, z])?;
-        let root = b.add(&[s, ctx.multiply(t, z)?])?;
-        let at = b.divide(
-            b.add(&[h1, ctx.multiply(a, sub(i.variable, p)?)?])?,
-            b.add(&[b.square_root(base)?, s])?,
-        )?;
-        return Ok(Some(Chart {
-            variable: t,
-            at,
-            inverse,
-            root,
-        }));
-    }
-    Ok(None)
+    euler::chart(&b, base, t, [a, h, c], discriminant)
 }
 
 fn coordinate(ctx: &Ctx<'_>, depth: u32, positive: bool) -> Result<Expr, Error> {

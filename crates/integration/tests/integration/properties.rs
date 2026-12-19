@@ -391,3 +391,35 @@ fn elementary_binomial_differentials_pull_back() {
         Ok(())
     });
 }
+
+#[test]
+#[ignore = "slow: rationalize and differentiate conics without small rational points"]
+fn euler_charts_do_not_require_a_rational_affine_point() {
+    use crate::engine::*;
+    with_plain_ctx(|ctx| {
+        declare(ctx, &[("x", "Reals"), ("c", "PositiveReals")]);
+        let x = parse(ctx, "x");
+        let check = ctx.registry().checkers(ctx.operation("integrate").unwrap())[0];
+        for f in [
+            "sqrt(x^2+2)/(x+1)^2",
+            "sqrt(3*x^2+7)/(x+1)^2",
+            "sqrt(3-x^2)/(1+x^2)",
+            "1/(sqrt(x^2+c)*(2+x)^2)",
+        ] {
+            let input = parse(ctx, f);
+            let answer = integrate_with(ctx, input, "x", "auto")?;
+            assert!(
+                ctx.is_complete(answer, IsCompleteOptions::default())?,
+                "{f}: {}",
+                text(ctx, answer)
+            );
+            let e = check(
+                ctx,
+                &[Value::Expr(input), Value::Expr(x)],
+                &Value::Expr(answer),
+            )?;
+            assert!(e <= EvidenceLevel::NumericallyChecked, "{f}: {e:?}");
+        }
+        Ok(())
+    });
+}
