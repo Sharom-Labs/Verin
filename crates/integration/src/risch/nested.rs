@@ -288,24 +288,9 @@ impl Lower<'_, '_> {
             };
             d = bound;
         }
-        if self.exp && !k.is_zero(&hd.coefficient(k, 0)) {
-            let at_zero = k.divide(&h.coefficient(k, 0), &hd.coefficient(k, 0))?;
-            // An extra pole at t=0 needs a homogeneous leading
-            // coefficient for D + h(0) - n*eta. Specializing at the
-            // exponential prime commutes with D on regular functions.
-            let order = match shifted::resonance(self, &at_zero, -1, log)? {
-                log_derivative::Resonance::None => None,
-                log_derivative::Resonance::Limit => return Ok(None),
-                log_derivative::Resonance::Mode { index, .. } => Some(index),
-            };
-            if let Some(n) = order {
-                let order = d.coefficients().iter().take_while(|c| k.is_zero(c)).count();
-                let extra = n.saturating_sub(order);
-                if extra != 0 {
-                    d = p::multiply(k, &d, &P::monomial(k, k.one(), extra))?;
-                }
-            }
-        }
+        let Some(d) = self.special_denominator(&h, &hd, d, log)? else {
+            return Ok(None);
+        };
         // Use the original denominator when forming f*d^2, then cancel
         // the known divisor exactly. All normal poles of y are cleared by d.
         let target = p::multiply(
@@ -354,29 +339,42 @@ impl Lower<'_, '_> {
                 Err(degree) => Err(degree),
             }));
         }
-        let mut r = target;
-        let mut y = P::zero();
-        while let Some(j) = r.degree().and_then(|n| n.checked_sub(m.degree_or_zero())) {
-            k.check()?;
-            let q = P::monomial(
-                k,
-                k.divide(&r.leading_coefficient(k), &m.leading_coefficient(k))?,
-                j,
-            );
-            let image = p::add(
-                k,
-                &p::multiply(k, &m, &q)?,
-                &p::multiply(k, &derivative_multiplier, &self.derive_polynomial(&q)?)?,
-            )?;
-            r = p::subtract(k, &r, &image)?;
-            y = p::add(k, &y, &q)?;
-        }
+        let (y, r) = bounded::growing_column(self, &m, &derivative_multiplier, target)?;
         if let Some(degree) = r.degree() {
             return Ok(Some(Err(degree)));
         }
         Ok(Some(Ok(
             upper.divide(&self.at(upper, &y)?, &self.at(upper, &d)?)?
         )))
+    }
+
+    fn special_denominator(
+        &self,
+        h: &P,
+        hd: &P,
+        mut d: P,
+        log: Option<&shifted::LogRate<'_>>,
+    ) -> Result<Option<P>, Error> {
+        let k = &self.qx;
+        if self.exp && !k.is_zero(&hd.coefficient(k, 0)) {
+            let at_zero = k.divide(&h.coefficient(k, 0), &hd.coefficient(k, 0))?;
+            // An extra pole at t=0 needs a homogeneous leading
+            // coefficient for D + h(0) - n*eta. Specializing at the
+            // exponential prime commutes with D on regular functions.
+            let order = match shifted::resonance(self, &at_zero, -1, log)? {
+                log_derivative::Resonance::None => None,
+                log_derivative::Resonance::Limit => return Ok(None),
+                log_derivative::Resonance::Mode { index, .. } => Some(index),
+            };
+            if let Some(n) = order {
+                let order = d.coefficients().iter().take_while(|c| k.is_zero(c)).count();
+                let extra = n.saturating_sub(order);
+                if extra != 0 {
+                    d = p::multiply(k, &d, &P::monomial(k, k.one(), extra))?;
+                }
+            }
+        }
+        Ok(Some(d))
     }
 
     /// Limited integration under a primitive upper logarithm: f = Dv + c h.

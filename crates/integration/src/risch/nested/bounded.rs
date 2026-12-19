@@ -507,7 +507,7 @@ fn recursive_laurent(
             primitive_family(previous, k, &f)?
         } else {
             let rate = k.multiply(&level.h, &k.integer(power)?)?;
-            independent::affine(previous, k, &rate, &f)?
+            exponential_family(previous, k, &rate, &f)?
         };
         let (next, modes) = match solved {
             Some(Ok(solved)) => solved,
@@ -539,6 +539,104 @@ fn recursive_laurent(
         .map(|column| p::map(k, upper, column, |c| level.promote(upper, c)))
         .collect::<Result<Vec<_>, _>>()?;
     Ok(Some(Ok((map, values))))
+}
+
+/// Solve an affine RDE with an exact rate that grows in the current
+/// monomial, or with a rational-base rate independent of the tower.
+fn exponential_family(
+    level: &Lower<'_, '_>,
+    upper: &K<'_, '_>,
+    rate: &F,
+    rhs: &[F],
+) -> Result<Option<Result<Affine, usize>>, Error> {
+    if let Some(result) = independent::affine(level, upper, rate, rhs)? {
+        return Ok(Some(result));
+    }
+    let k = &level.qx;
+    let (h, hd) = level.parts(rate)?;
+    if h.degree_or_zero() <= hd.degree_or_zero() {
+        return Ok(None);
+    }
+    let parts = rhs
+        .iter()
+        .map(|f| level.parts(f))
+        .collect::<Result<Vec<_>, _>>()?;
+    // A common denominator clears every possible solution: at a normal
+    // prime the exact rate cannot have a simple pole. At the special
+    // prime there can also be a pole from the homogeneous leading mode.
+    let mut d = P::constant(k, k.one());
+    for (_, divisor) in &parts {
+        let shared = p::gcd(k, &d, divisor)?;
+        d = p::multiply(k, &d, &p::divide_with_remainder(k, divisor, &shared)?.0)?;
+    }
+    let Some(d) = level.special_denominator(&h, &hd, d, None)? else {
+        return Ok(None);
+    };
+    let m = p::subtract(
+        k,
+        &p::multiply(k, &h, &d)?,
+        &p::multiply(k, &hd, &level.derive_polynomial(&d)?)?,
+    )?;
+    let v = p::multiply(k, &hd, &d)?;
+    let common = p::multiply(k, &v, &d)?;
+    let mut values = Vec::with_capacity(rhs.len());
+    let mut residuals = Vec::with_capacity(rhs.len());
+    // deg(m) > deg(v), so every leading coefficient is solved by
+    // division, without integration or an additional free parameter.
+    // Only the remaining lower coefficients constrain the columns.
+    for (a, divisor) in parts {
+        let r = p::multiply(k, &a, &p::divide_with_remainder(k, &common, &divisor)?.0)?;
+        let (y, r) = growing_column(level, &m, &v, r)?;
+        residuals.push(r);
+        values.push(y);
+    }
+    let mut map = coordinates(k, rhs.len() - 1);
+    while let Some(degree) = residuals.iter().filter_map(Polynomial::degree).max() {
+        let remainder = residuals.iter().map(|r| r.coefficient(k, degree)).collect();
+        if !constrain(k, remainder, [&mut map, &mut residuals, &mut values])? {
+            return Ok(Some(Err(degree)));
+        }
+    }
+    let denominator = level.at(upper, &d)?;
+    let map = map
+        .iter()
+        .map(|q| p::map(k, upper, q, |c| level.promote(upper, c)))
+        .collect::<Result<Vec<_>, _>>()?;
+    let values = values
+        .iter()
+        .map(|y| {
+            Ok(P::constant(
+                upper,
+                upper.divide(&level.at(upper, y)?, &denominator)?,
+            ))
+        })
+        .collect::<Result<Vec<_>, Error>>()?;
+    Ok(Some(Ok((map, values))))
+}
+
+/// Project a polynomial onto the image of vD+m when deg(m) > deg(v).
+pub(super) fn growing_column(
+    level: &Lower<'_, '_>,
+    m: &P,
+    v: &P,
+    mut r: P,
+) -> Result<(P, P), Error> {
+    let k = &level.qx;
+    let degree = m.degree_or_zero();
+    let lead = m.leading_coefficient(k);
+    let mut y = P::zero();
+    while let Some(j) = r.degree().and_then(|n| n.checked_sub(degree)) {
+        k.check()?;
+        let q = P::monomial(k, k.divide(&r.leading_coefficient(k), &lead)?, j);
+        let image = p::add(
+            k,
+            &p::multiply(k, m, &q)?,
+            &p::multiply(k, v, &level.derive_polynomial(&q)?)?,
+        )?;
+        r = p::subtract(k, &r, &image)?;
+        y = p::add(k, &y, &q)?;
+    }
+    Ok((y, r))
 }
 
 /// Eliminate the constant parameters from sum(residual[i] * C[i])=0,

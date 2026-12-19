@@ -1292,23 +1292,41 @@ fn affine_logarithmic_modes_preserve_constraints_below_an_exponential() {
     with_plain_ctx(|ctx| {
         declare(ctx, &[("x", "PositiveReals")]);
         let x = parse(ctx, "x");
-        for (n, e, de) in [
-            (2, "exp(x)+2", "exp(x)"),
-            (3, "exp(x)+1/exp(x)+2", "exp(x)-1/exp(x)"),
+        for (n, e, de, l, dl) in [
+            (2, "exp(x)+2", "exp(x)", "log(x)", "1/x"),
+            (3, "exp(x)+1/exp(x)+2", "exp(x)-1/exp(x)", "log(x)", "1/x"),
+            (
+                2,
+                "exp(exp(x))*exp(x)+exp(x)+2",
+                "(1+exp(x))*exp(exp(x))*exp(x)+exp(x)",
+                "log(x*exp(exp(x)))",
+                "(1/x+exp(x))",
+            ),
+            (
+                3,
+                "1/(exp(exp(x))*(1+exp(x)))+2",
+                "-exp(x)*(2+exp(x))/(exp(exp(x))*(1+exp(x))^2)",
+                "log(x*exp(exp(x)))",
+                "(1/x+exp(x))",
+            ),
             (
                 2,
                 "exp(x)*exp(x^2)+exp(x)+2",
                 "(1+2*x)*exp(x)*exp(x^2)+exp(x)",
+                "log(x)",
+                "1/x",
             ),
             (
                 3,
                 "exp(x^2)*exp(x)/(1+exp(x))+exp(x)+2",
                 "exp(x^2)*exp(x)*(2*x+1/(1+exp(x)))/(1+exp(x))+exp(x)",
+                "log(x)",
+                "1/x",
             ),
         ] {
-            let wave = "exp(1/(1+log(x)))";
+            let wave = format!("exp(1/(1+{l}))");
             let rhs = format!(
-                "({de})*log(x)^{n}+({e})*log(x)^{}*({n}-log(x)/(1+log(x))^2)/x",
+                "({de})*({l})^{n}+({e})*({l})^{}*({n}-({l})/(1+{l})^2)*({dl})",
                 n - 1
             );
             let source = parse(ctx, &format!("{wave}*({rhs})"));

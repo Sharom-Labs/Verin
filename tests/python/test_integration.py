@@ -156,6 +156,7 @@ def test_risch_reduces_a_repeated_pole_in_a_lower_exponential():
     ("exp(1/(1+log(r)))*(exp(r)*log(r)^2+(exp(r)+2)*log(r)*(2-log(r)/(1+log(r))^2)/r)",
      "16.73564690829352354378249"),
     ("exp(1/(1+log(r)))*(((1+2*r)*exp(r)*exp(r^2)+exp(r))*log(r)^2+(exp(r)*exp(r^2)+exp(r)+2)*log(r)*(2-log(r)/(1+log(r))^2)/r)", "2209.88198904460413112777"),
+    ("exp(1/(1+log(r*exp(exp(r)))))*(((1+exp(r))*exp(exp(r))*exp(r)+exp(r))*log(r*exp(exp(r)))^2+(exp(exp(r))*exp(r)+exp(r)+2)*log(r*exp(exp(r)))*(2-log(r*exp(exp(r)))/(1+log(r*exp(exp(r))))^2)*(1/r+exp(r)))", "8935506.90548655599520013973"),
 ])
 def test_affine_risch_modes_descend_to_lower_exponentials(source, reference):
     from verin import exact

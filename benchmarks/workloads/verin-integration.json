@@ -417,6 +417,24 @@
     }
    },
    {
+    "id": "verin:integrate:risch-affine-growing-rate",
+    "title": "Constrain a free logarithmic mode through a nested exponential",
+    "source": {
+     "kind": "verin",
+     "pointer": "crates/benchmarks/src/programs/integration.rs",
+     "license": "MIT OR Apache-2.0 OR BSD-3-Clause",
+     "redistributable": true
+    },
+    "program": {
+     "language": "rust",
+     "function": "integration::affine_growing_rate"
+    },
+    "translation": "Descend an affine Laurent coefficient with a growing rate and verify the primitive by differentiation.",
+    "expected": {
+     "text": "complete, checked derivative"
+    }
+   },
+   {
     "id": "verin:integrate:risch-affine-independent-tower",
     "title": "Constrain a free logarithmic mode through two independent exponentials",
     "source": {

@@ -828,8 +828,13 @@ rational-argument exponential rates, recurse through lower fields: clear a
 common denominator for the whole family, solve each descending coefficient
 family, and compose its surviving constraints before studying the next
 coefficient. Independence rules out hidden homogeneous modes both at
-infinity and at the special prime. The zero Laurent mode uses the affine
-rational primitive equations, first imposing any normal-pole constraints.
+infinity and at the special prime. An exact rate that grows in the next
+lower monomial also gives an injective polynomial equation at infinity:
+its multiplication term has greater degree than the derivative term.
+Include possible special-prime poles in the common denominator, then
+project the columns and impose their residual constraints over the constants.
+The zero Laurent mode uses the affine rational primitive equations, first
+imposing any normal-pole constraints.
 Over `ℚ(x)`, a simple pole of the RDE
 coefficient can permit an extra denominator factor: its residue must be
 a positive integer, found by the residue resultant. A `1/x` term at
