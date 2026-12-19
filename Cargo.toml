@@ -71,6 +71,25 @@ opt-level = 1
 [profile.dev.package.verin-polynomials]
 opt-level = 1
 
+# The enclosure path spends a large share of ordinary calls on fixed
+# dispatch and arithmetic setup in development builds. Optimize the hot
+# crates moderately and the Python glue for size; see the paired profiles
+# in docs/design/numbers.md. This does not change the release profile.
+[profile.dev.package.verin-elementary-functions]
+opt-level = 1
+
+[profile.dev.package.verin-checking]
+opt-level = 1
+
+[profile.dev.package.verin-numeric]
+opt-level = 1
+
+[profile.dev.package.verin-api]
+opt-level = 1
+
+[profile.dev.package.verin-python]
+opt-level = "s"
+
 # OSR files are large JSON (the Rubi set is 70 MB); reading them unoptimized
 # costs most of a test's 1 ms budget even for small rule sets.
 [profile.dev.package.serde_json]
