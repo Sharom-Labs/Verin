@@ -87,15 +87,13 @@ fn rewrite_exponentials(
     Ok(Some((reduced, generators)))
 }
 
-/// Normalize dependent outer exponentials of rational expressions in
-/// lower generators. The argument equality is checked in a formal
-/// rational field; no independence of the lower expressions is needed
-/// for the substitution. The actual differential tower is admitted anew.
-pub(super) fn normalize_composed(
+/// Collect outer generators that can be compared over one formal
+/// lower field. Never replace a generator used in another argument.
+fn composed_field(
     b: &Builder<'_, '_>,
-    e: Expr,
     heads: &[(Expr, Expr, bool)],
-) -> Result<Option<Expr>, Error> {
+    exponential: bool,
+) -> Result<Option<(Vec<Expr>, Generators)>, Error> {
     let ctx = b.ctx;
     let dep = &mut Dependence::new(b.variable);
     let mut inner = Vec::new();
@@ -103,7 +101,7 @@ pub(super) fn normalize_composed(
     for &head in heads {
         let mut generators = Vec::new();
         collect(ctx, dep, head.1, &mut generators)?;
-        if head.2 && !generators.is_empty() {
+        if head.2 == exponential && !generators.is_empty() {
             candidates.push(head);
         }
         for h in generators {
@@ -133,36 +131,62 @@ pub(super) fn normalize_composed(
     let mut parameters: Vec<_> = inner.into_iter().map(|h| h.0).collect();
     parameters.push(b.variable);
     parameters.sort_by(|&a, &b| ctx.compare(a, b));
-    let k = &K::new(ctx, parameters.len());
-    let q = &RationalField { ctx };
-    let mut pivots = std::collections::BTreeMap::<Vec<i64>, (Rational, F, Q)>::new();
-    let mut indices = Vec::new();
-    let mut coordinates = Vec::new();
-    for (i, &(t, u, _)) in candidates.iter().enumerate() {
+    Ok(Some((parameters, candidates)))
+}
+
+fn formal_arguments(
+    k: &K<'_, '_>,
+    parameters: &[Expr],
+    candidates: &[(Expr, Expr, bool)],
+) -> Result<Option<Vec<F>>, Error> {
+    let mut arguments = Vec::new();
+    for &(t, u, _) in candidates {
         let dep = &mut Dependence::new(t);
-        if !reading::parameters(ctx, dep, u)?
+        if !reading::parameters(k.ctx, dep, u)?
             .is_some_and(|ps| ps.iter().all(|p| parameters.contains(p)))
         {
             return Ok(None);
         }
-        let arg = reading::read(k, dep, &parameters, u)?;
+        let arg = reading::read(k, dep, parameters, u)?;
         if !arg.numerator.degree().is_none_or(|n| n == 0) || arg.denominator.degree() != Some(0) {
             return Ok(None);
         }
-        let mut row = k.divide(
+        arguments.push(k.divide(
             &arg.numerator.coefficient(k, 0),
             &arg.denominator.coefficient(k, 0),
-        )?;
+        )?);
+    }
+    Ok(Some(arguments))
+}
+
+/// Rational row reduction of tuples of formal rational functions. A
+/// pivot is a coordinate index and the leading monomial of that entry.
+fn formal_coordinates(
+    k: &K<'_, '_>,
+    vectors: impl IntoIterator<Item = Vec<F>>,
+) -> Result<(Vec<usize>, Vec<Q>), Error> {
+    type Pivot = (Rational, Vec<F>, Q);
+    let q = &RationalField { ctx: k.ctx };
+    let mut pivots = std::collections::BTreeMap::<(usize, Vec<i64>), Pivot>::new();
+    let mut indices = Vec::new();
+    let mut coordinates = Vec::new();
+    for (i, mut row) in vectors.into_iter().enumerate() {
         let mut image = Q::zero();
-        while let Some((powers, c)) = log_derivative::leading(k, &row)? {
+        while let Some(j) = row.iter().position(|v| !k.is_zero(v)) {
+            let Some((powers, c)) = log_derivative::leading(k, &row[j])? else {
+                break;
+            };
             k.check()?;
-            if let Some((p, v, pre)) = pivots.get(&powers) {
+            if let Some((p, v, pre)) = pivots.get(&(j, powers.clone())) {
                 let ratio = q.divide(&c, p)?;
-                row = k.subtract(&row, &k.multiply(v, &k.rational(&ratio))?)?;
+                let scalar = k.rational(&ratio);
+                for (value, col) in row.iter_mut().zip(v).skip(j) {
+                    *value = k.subtract(value, &k.multiply(col, &scalar)?)?;
+                }
                 image = p::add(q, &image, &p::scale(q, pre, &ratio)?)?;
             } else {
                 let unit = Q::monomial(q, q.one(), indices.len());
-                pivots.insert(powers, (c, row, p::subtract(q, &unit, &image)?));
+                pivots.insert((j, powers), (c, row, p::subtract(q, &unit, &image)?));
                 indices.push(i);
                 image = unit;
                 break;
@@ -170,7 +194,50 @@ pub(super) fn normalize_composed(
         }
         coordinates.push(image);
     }
-    Ok(rewrite_exponentials(b, e, &candidates, indices, coordinates)?.map(|(reduced, _)| reduced))
+    Ok((indices, coordinates))
+}
+
+/// Formal equality of arguments suffices for exponentials. For
+/// logarithms use all formal logarithmic partial derivatives to propose
+/// a multiplicative identity, and then check the constant and branch.
+pub(super) fn normalize_composed(
+    b: &Builder<'_, '_>,
+    e: Expr,
+    heads: &[(Expr, Expr, bool)],
+    exponential: bool,
+) -> Result<Option<Expr>, Error> {
+    let Some((parameters, candidates)) = composed_field(b, heads, exponential)? else {
+        return Ok(None);
+    };
+    let k = &K::new(b.ctx, parameters.len());
+    let Some(values) = formal_arguments(k, &parameters, &candidates)? else {
+        return Ok(None);
+    };
+    if exponential {
+        let (indices, coordinates) = formal_coordinates(k, values.into_iter().map(|a| vec![a]))?;
+        return Ok(
+            rewrite_exponentials(b, e, &candidates, indices, coordinates)?
+                .map(|(reduced, _)| reduced),
+        );
+    }
+    let mut vectors = Vec::with_capacity(values.len());
+    for v in &values {
+        if k.is_zero(v) {
+            return Ok(None);
+        }
+        vectors.push(
+            (0..parameters.len())
+                .map(|j| k.divide(&base::partial(k, v, j)?, v))
+                .collect::<Result<Vec<_>, _>>()?,
+        );
+    }
+    let (indices, coordinates) = formal_coordinates(k, vectors)?;
+    let arguments = candidates
+        .into_iter()
+        .zip(values)
+        .map(|((t, u, _), v)| (t, u, v))
+        .collect::<Vec<_>>();
+    rewrite_logarithms(b, k, e, &arguments, &indices, &coordinates)
 }
 
 /// Clear the denominators and retain the coordinates of the original
@@ -242,6 +309,19 @@ pub(super) fn normalize_logarithms(
         return Ok(None);
     }
     let (basis, coordinates) = linear_coordinates(q, rates)?;
+    rewrite_logarithms(b, k, e, &arguments, &basis, &coordinates)
+}
+
+fn rewrite_logarithms(
+    b: &Builder<'_, '_>,
+    k: &K<'_, '_>,
+    e: Expr,
+    arguments: &[(Expr, Expr, F)],
+    basis: &[usize],
+    coordinates: &[Q],
+) -> Result<Option<Expr>, Error> {
+    let ctx = b.ctx;
+    let q = &RationalField { ctx };
     if basis.len() == arguments.len() {
         return Ok(None);
     }
@@ -265,7 +345,7 @@ pub(super) fn normalize_logarithms(
         if basis.contains(&i) || !proves_positive(i)? {
             continue;
         }
-        let Some(identity) = multiplicative_identity(k, &arguments, &basis, coordinate, i)? else {
+        let Some(identity) = multiplicative_identity(k, arguments, basis, coordinate, i)? else {
             continue;
         };
         let mut terms = Vec::new();

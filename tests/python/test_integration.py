@@ -97,6 +97,16 @@ def test_dependent_composed_exponentials_share_one_coordinate():
     assert exact("0.09003057317038045799802210150").element_of(derivative_at_zero.numeric(bits=30).enclosure).always()
 
 
+def test_dependent_composed_logarithms_share_one_positive_coordinate():
+    from verin import exact
+
+    source = Expression.parse("log(1+2*exp(r)+exp(r)^2)*log(1+exp(r))*exp(r)/(1+exp(r))")
+    answer = source.integrate(r, method="risch")
+    assert answer.is_complete()
+    interval = answer.derivative(r).substitute({r: 0}).numeric(bits=30).enclosure
+    assert exact("0.4804530139182014246671").element_of(interval).always()
+
+
 @pytest.mark.parametrize(("source", "reason"), [
     ("log(x)**2/(x+1)", "simple-pole"),
     ("x*exp(exp(x))", "Risch differential equation"),

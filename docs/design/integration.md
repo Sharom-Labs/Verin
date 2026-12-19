@@ -629,7 +629,10 @@ between logarithmic derivatives to propose a multiplicative relation.
 Verify that relation exactly, including its constant factor, before
 substituting rational linear combinations of the basis logarithms. If the
 branch is unknown or an additive logarithmic constant would be required,
-this normalization declines.
+this normalization declines. The same test works over lower generators:
+apply all formal logarithmic partial derivatives to propose a relation,
+then verify the multiplicative identity of the rational arguments and
+prove positivity in the original expressions.
 
 ### Trigonometric and hyperbolic functions
 

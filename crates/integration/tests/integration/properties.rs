@@ -316,6 +316,34 @@ fn dependent_composed_exponentials_differentiate_back() {
 }
 
 #[test]
+#[ignore = "slow: derivative checks for composed logarithmic towers"]
+fn dependent_composed_logarithms_differentiate_back() {
+    use crate::engine::*;
+    with_plain_ctx(|ctx| {
+        declare(ctx, &[("x", "Reals")]);
+        let x = parse(ctx, "x");
+        for u in ["(1+exp(x))^2", "1+2*exp(x)+exp(x)^2", "(1+exp(x))^3"] {
+            let source = parse(ctx, &format!("log({u})*log(1+exp(x))*exp(x)/(1+exp(x))"));
+            let result = integrate_with(ctx, source, "x", "risch")?;
+            assert!(
+                ctx.is_complete(result, Default::default())?,
+                "{}",
+                text(ctx, result)
+            );
+            let check = ctx.registry().checkers(ctx.operation("integrate").unwrap())[0];
+            assert!(
+                check(
+                    ctx,
+                    &[Value::Expr(source), Value::Expr(x)],
+                    &Value::Expr(result)
+                )? <= EvidenceLevel::NumericallyChecked
+            );
+        }
+        Ok(())
+    });
+}
+
+#[test]
 #[ignore = "slow: generated dependencies between rational-argument positive logarithms"]
 fn positive_logarithmic_dependencies_differentiate_back() {
     use crate::engine::*;
