@@ -9,7 +9,9 @@
 pub(crate) mod name;
 pub(crate) mod script;
 
-use verin_kernel::{BuiltinFunction, Ctx, Error, Expr, FunctionId, IdSet, Integer, NodeView};
+use verin_kernel::{
+    BuiltinFunction, Ctx, Error, Expr, FunctionId, IdSet, Integer, NodeView, SymbolId,
+};
 
 use crate::numbers::{small, write_integer, write_unsigned};
 use crate::numeric_value::{self, Number};
@@ -218,7 +220,7 @@ impl<'w> Printer<'_, 'w> {
                 write_integer(self.out, value.denominator(), false);
                 self.out.push(')');
             }
-            NodeView::Symbol(id) => name::write_symbol(self.ctx, id, self.out)?,
+            NodeView::Symbol(id) => self.symbol(id)?,
             NodeView::Function(id) => name::write_function(self.ctx, id, self.out)?,
             NodeView::Slot(0) if self.operator_parameter.is_some() => {
                 self.out
@@ -273,6 +275,43 @@ impl<'w> Printer<'_, 'w> {
             }
             NodeView::Pending(_) => unreachable!("pending values are forced before printing"),
         }
+        Ok(())
+    }
+
+    fn symbol(&mut self, id: SymbolId) -> Result<(), Error> {
+        let def = self.ctx.symbol_definition(id)?;
+        if let Some(origin) = def.fresh {
+            self.out.push('_');
+            write_unsigned(self.out, u64::from(origin.local_index));
+            return Ok(());
+        }
+        if name::bare_symbol(self.ctx, def.name, def.decorations) {
+            self.out.push_str(def.name);
+            return Ok(());
+        }
+        let function = name::function_domain(self.ctx, def.domain)?;
+        self.out.push_str(if function.is_some() {
+            "Function("
+        } else {
+            "Symbol("
+        });
+        name::write_string(def.name, self.out);
+        if !def.decorations.is_empty() {
+            self.out.push_str(", decorations=");
+            name::write_decorations(def.decorations, self.out);
+        }
+        if let Some((codomain, arity)) = function {
+            self.out.push_str(", codomain=");
+            self.expression(codomain, level::OR)?;
+            if let Some(arity) = arity {
+                self.out.push_str(", arity=");
+                self.expression(arity, level::OR)?;
+            }
+        } else if let Some(domain) = def.domain {
+            self.out.push_str(", domain=");
+            self.expression(domain, level::OR)?;
+        }
+        self.out.push(')');
         Ok(())
     }
 

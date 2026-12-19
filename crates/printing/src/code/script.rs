@@ -6,7 +6,7 @@ use std::fmt::Write as _;
 use verin_kernel::{Ctx, Error, Expr, FunctionId, NodeView, SymbolId, Value};
 use verin_storage::{SaveOptions, SavedItem, WallClock};
 
-use super::name::{descriptor, is_python_name, write_decorations, write_string};
+use super::name::{descriptor, function_domain, is_python_name, write_decorations, write_string};
 use crate::numbers::write_integer;
 
 pub(crate) fn render(ctx: &Ctx<'_>, expression: Expr) -> Result<String, Error> {
@@ -93,7 +93,7 @@ impl Script<'_, '_> {
             NodeView::Apply { head, arguments } => {
                 // A declared function can be called in Python. Other
                 // expression heads need the exact data constructor.
-                matches!(self.ctx.view(head)?, NodeView::Symbol(id) if self.function_domain(id)?.is_some())
+                matches!(self.ctx.view(head)?, NodeView::Symbol(id) if function_domain(self.ctx, self.ctx.symbol_definition(id)?.domain)?.is_some())
                     && self.can_write(head)?
                     && self.all_writable(arguments)?
             }
@@ -126,28 +126,12 @@ impl Script<'_, '_> {
         Ok(true)
     }
 
-    fn function_domain(&self, id: SymbolId) -> Result<Option<(Expr, Option<Expr>)>, Error> {
-        let Some(domain) = self.ctx.symbol_definition(id)?.domain else {
-            return Ok(None);
-        };
-        match self.ctx.view(domain)? {
-            NodeView::Call {
-                function,
-                arguments: [codomain, arity],
-            } if descriptor(self.ctx, function)?.name == "Functions" => Ok(Some((
-                *codomain,
-                matches!(self.ctx.view(*arity)?, NodeView::Integer(_)).then_some(*arity),
-            ))),
-            _ => Ok(None),
-        }
-    }
-
     fn symbol(&mut self, id: SymbolId) -> Result<usize, Error> {
         if let Some(&index) = self.symbols.get(&id) {
             return Ok(index);
         }
         let def = self.ctx.symbol_definition(id)?;
-        let function = self.function_domain(id)?;
+        let function = function_domain(self.ctx, def.domain)?;
         let mut source = String::from(if function.is_some() {
             "Function("
         } else {
