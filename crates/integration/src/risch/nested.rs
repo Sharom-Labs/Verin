@@ -164,20 +164,37 @@ impl Lower<'_, '_> {
         let (hn, hd) = self.parts(h)?;
         let grows = hn.degree_or_zero() > hd.degree_or_zero();
         let mut lower_log = None;
-        if !self.exp
-            && !grows
+        let mut shifted_descent = None;
+        if !grows
+            && !self.exp
             && let Some(log) = log
         {
-            // A nonconstant leading argument can contribute another
-            // logarithmic rate at primitive infinity. Here only the
-            // case with a vanishing degree-zero rate has a bound.
-            if !k.is_zero(&hn.coefficient(k, hd.degree_or_zero()))
-                || !k.is_constant(&shifted::coefficient(self, log, true)?)
-            {
-                return Ok(None);
+            let infinity = hn.coefficient(k, hd.degree_or_zero());
+            if !k.is_zero(&infinity) {
+                match shifted::primitive_infinity(self, &infinity, log)? {
+                    shifted::PrimitiveInfinity::Gauge {
+                        homogeneous,
+                        leading,
+                    } => {
+                        let homogeneous = self.promote(upper, &homogeneous)?;
+                        let leading = self.promote(upper, &leading)?;
+                        let argument = upper.divide(log.argument, &leading)?;
+                        let log = shifted::LogRate {
+                            argument: &argument,
+                            scale: log.scale.clone(),
+                        };
+                        let h = upper.subtract(h, &self.promote(upper, &infinity)?)?;
+                        let f = upper.divide(f, &homogeneous)?;
+                        return match self.exponential_with_log(upper, &h, &f, Some(&log))? {
+                            Some(Ok(y)) => Ok(Some(Ok(upper.multiply(&y, &homogeneous)?))),
+                            other => Ok(other),
+                        };
+                    }
+                    shifted::PrimitiveInfinity::Injective(log) => shifted_descent = log,
+                    shifted::PrimitiveInfinity::Limit => return Ok(None),
+                }
             }
-        }
-        if !grows
+        } else if !grows
             && !self.exp
             && let Some(previous) = &self.previous
         {
@@ -304,12 +321,14 @@ impl Lower<'_, '_> {
         let derivative_multiplier = p::multiply(k, &hd, &d)?;
         let target = p::multiply(k, &target, &hd)?;
         if !grows {
-            let inherited = log
-                .filter(|_| self.previous.is_some())
-                .map(|log| {
+            let inherited = if self.exp && self.previous.is_some() {
+                log.map(|log| {
                     Ok::<_, Error>((shifted::coefficient(self, log, true)?, log.scale.clone()))
                 })
-                .transpose()?;
+                .transpose()?
+            } else {
+                shifted_descent
+            };
             let from_above = inherited
                 .as_ref()
                 .map(|(argument, scale)| shifted::LogRate {

@@ -381,6 +381,24 @@
     }
    },
    {
+    "id": "verin:integrate:risch-primitive-shift-product",
+    "title": "Combine fractional logarithmic rates in a nested primitive tower",
+    "source": {
+     "kind": "verin",
+     "pointer": "crates/benchmarks/src/programs/integration.rs",
+     "license": "MIT OR Apache-2.0 OR BSD-3-Clause",
+     "redistributable": true
+    },
+    "program": {
+     "language": "rust",
+     "function": "integration::primitive_shift_product"
+    },
+    "translation": "Specialize the rate at a primitive infinity and descend with the combined half and third powers.",
+    "expected": {
+     "text": "complete, checked derivative"
+    }
+   },
+   {
     "id": "verin:integrate:rational-keyhole",
     "title": "Half-line rational integral with repeated poles",
     "source": {

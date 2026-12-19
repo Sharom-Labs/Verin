@@ -508,7 +508,7 @@ int main(void) {
     positive_coordinate.domain = parse(ctx, "PositiveReals");
     verin_expression p;
     CHECK(verin_symbol(ctx, "p", 1, &positive_coordinate, &p) == VERIN_OK);
-    CHECK(verin_integrate(ctx, parse(ctx, "exp(1/log(1+log(p+1)^2)-log(1+log(p+1)^2)/2)*(1-2*log(p+1)^2/log(1+log(p+1)^2)^2)/((p+1)*(1+log(p+1)^2))"), p,
+    CHECK(verin_integrate(ctx, parse(ctx, "exp(1/log((p+2)*(1+log(p+1)^2))-log((p+2)*(1+log(p+1)^2))/2)*(1/((p+1)*(1+log(p+1)^2))-log(p+1)/(2*(p+2))-log(p+1)*(1/(p+2)+2*log(p+1)/((p+1)*(1+log(p+1)^2)))/log((p+2)*(1+log(p+1)^2))^2)"), p,
                           &integration, &primitive) == VERIN_OK);
     CHECK(verin_is_complete(ctx, primitive, NULL, &complete) == VERIN_OK && complete);
     CHECK(verin_integrate(ctx, parse(ctx, "log(p^2+2*p+1)*log(p+1)/(p+1)"), p,

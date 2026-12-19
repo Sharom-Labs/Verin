@@ -690,20 +690,24 @@ it in the same product as the earlier factors. For example, the half
 powers of `(x+1)(x+2)^2` and `x+1` combine to the rational gauge
 `(x+1)(x+2)`. The test uses the exact factor multiplicities of the
 combined product, not separate integer-exponent checks.
-When the joint product is not rational, retain the shifted logarithmic derivative. A normal pole
-can permit an extra denominator power only if its scaled multiplicity is
-a positive integer. At an exponential special prime or infinity, account
-for the logarithmic derivative of the corresponding coefficient separately
-from the exact derivative. Descend with this updated argument and test all
-candidate powers jointly for a rational homogeneous mode; fractional
-multiplicities can cancel in the product.
-At a primitive lower monomial `s`, if that argument has constant leading
-coefficient and the rate vanishes at infinity, its `1/s` coefficient adds
-`c degₛ(a) Ds` to an exact derivative, where `c Dlog(a)` is the shift.
-The coefficient just below a candidate leading term can then vanish if
-`deg(y) = −c degₛ(a)`. Include the corresponding nonnegative integer
-numerator degree after clearing the denominator. For other bounded
-primitive shifts with nonzero rate at infinity, this reduction declines.
+When the joint product is not rational, retain the shifted logarithmic
+derivative. A normal pole can permit an extra denominator power only if
+its scaled multiplicity is a positive integer. At an exponential special
+prime or infinity, account for the logarithmic derivative of the
+corresponding coefficient separately from the exact derivative.
+At a primitive infinity, specialize the incoming argument to its leading
+coefficient `b`. The exact part can also contribute a multiple of the
+new primitive's defining logarithmic derivative. Collect both log rates
+by clearing the scales' denominators: for example, `Dlog(a)/3−Dlog(b)/2`
+becomes `Dlog(a²/b³)/6`. If the joint rate is a rational logarithmic
+derivative, its homogeneous factor gauges away the entire degree-zero
+term. Otherwise the leading coefficient equation is injective and the
+combined shift descends to the coefficient field.
+When the rate at primitive infinity vanishes, the `1/s` coefficient
+adds `c degₛ(a) Ds` to an exact derivative, where `c Dlog(a)` is the
+shift. The coefficient just below a candidate leading term can then
+vanish if `deg(y) = −c degₛ(a)`. Include the corresponding nonnegative
+integer numerator degree after clearing the denominator.
 With a vanishing leading coefficient, intersect the affine space of
 integration constants with the exact normal-residue equations of each
 mode before descending further. If individual columns are obstructed

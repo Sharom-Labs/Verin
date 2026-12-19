@@ -171,19 +171,28 @@ def test_risch_combines_fractional_logarithmic_gauges():
     assert exact("8.317606184018909695").element_of(interval).always()
 
 
-def test_risch_descends_a_fractional_logarithmic_rate_through_a_primitive():
+@pytest.mark.parametrize("m, reference", [
+    (0, "-18.612416827913948"),
+    (1, "-0.02572090262105006"),
+    (2, "0.26655245377186169"),
+])
+def test_risch_descends_a_fractional_logarithmic_rate_through_a_primitive(m, reference):
     from verin import PositiveReals, exact
 
     x = Symbol("risch_positive_coordinate", domain=PositiveReals)
     u = "risch_positive_coordinate"
     s = f"log({u}+1)"
     a = f"(1+{s}^2)"
-    t = f"log({a})"
-    source = Expression.parse(f"exp(1/{t}-{t}/2)*(1-2*{s}^2/{t}^2)/(({u}+1)*{a})")
+    t = f"log(({u}+2)^{m}*{a})"
+    dt = f"({m}/({u}+2)+2*{s}/(({u}+1)*{a}))"
+    b = m // 2
+    source = Expression.parse(
+        f"exp(1/{t}-{t}/2)*({u}+2)^{b}*(1/(({u}+1)*{a})+({b}-{m}/2)*{s}/({u}+2)-{s}*{dt}/{t}^2)"
+    )
     answer = source.integrate(x, method="risch")
     assert answer.is_complete()
     enclosure = answer.derivative(x).substitute({x: 1}).numeric(bits=26).enclosure
-    assert exact("-18.612416827913948").element_of(enclosure).always()
+    assert exact(reference).element_of(enclosure).always()
 
 
 def test_risch_normalizes_mixed_rational_and_composed_logarithms():
@@ -225,6 +234,8 @@ def test_risch_descends_a_fractional_logarithmic_rate_through_exponentials():
     ("exp(x+log(1+exp(exp(x)))/2+1/(1+log(1+exp(exp(x)))))/(1+log(1+exp(exp(x))))", "Risch differential equation"),
     ("log(1+exp(x))**2/(2+exp(x))", "limited logarithmic equation"),
     ("exp(1/log(1+log(x+1)^4)-log(1+log(x+1)^4)/2)/((x+1)*(1+log(x+1)^4))",
+     "Risch differential equation"),
+    ("exp(1/log((x+2)*(1+log(x+1)^2))-log((x+2)*(1+log(x+1)^2))/2)/((x+1)*(1+log(x+1)^2))",
      "Risch differential equation"),
 ])
 def test_risch_obstruction_is_reachable_from_the_incomplete_part(source, reason):

@@ -197,6 +197,22 @@ fn nested_tower<const I: usize>(session: &Session<'_, '_>) -> Result<String, Err
     )
 }
 
+fn primitive_shift_product(session: &Session<'_, '_>) -> Result<String, Error> {
+    let x = declared(session.ctx(), "x", "PositiveReals")?;
+    let u = "log(x+1)";
+    let s = format!("log(1+{u})");
+    let a = format!("(1+{s}^2)");
+    let t = format!("log(({u}+2)*{a})");
+    let du = "1/(x+1)";
+    let ds = format!("({du}/(1+{u}))");
+    let dt = format!("({du}/({u}+2)+2*{s}*{ds}/{a})");
+    checked_real_primitive(
+        session,
+        x,
+        &format!("exp(1/{t}-{t}/2+{s}/3)*({ds}/{a}+{s}*({ds}/3-{du}/(2*({u}+2))-{dt}/{t}^2))",),
+    )
+}
+
 fn elementary_coordinate<const I: usize>(session: &Session<'_, '_>) -> Result<String, Error> {
     let x = declared(session.ctx(), "x", "Reals")?;
     if I == 5 {
@@ -592,6 +608,7 @@ pub(crate) fn programs() -> Vec<(String, crate::session::Program)> {
         ("risch-joint-fractional-gauge", nested_tower::<17>),
         ("risch-mixed-exponential-coordinates", nested_tower::<18>),
         ("risch-fractional-primitive-mode", nested_tower::<19>),
+        ("risch-primitive-shift-product", primitive_shift_product),
         ("rational-keyhole", contour::<0>),
         ("fourier-semicircle", contour::<1>),
         ("logarithmic-keyhole", contour::<2>),

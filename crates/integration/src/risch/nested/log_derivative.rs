@@ -284,22 +284,9 @@ pub(super) fn rational_product(
     powers: &[Rational],
 ) -> Result<Product, Error> {
     let q = &RationalField { ctx: k.ctx };
-    let gcd = |mut a: i64, mut b: i64| {
-        while b != 0 {
-            (a, b) = (b, a % b);
-        }
-        a
+    let Some(denominator) = common_denominator(powers) else {
+        return Ok(Product::Limit);
     };
-    let mut denominator = 1;
-    for n in powers {
-        let Some(d) = n.denominator().to_i64().filter(|&d| d <= 128) else {
-            return Ok(Product::Limit);
-        };
-        denominator *= d / gcd(d, denominator);
-        if denominator > 128 {
-            return Ok(Product::Limit);
-        }
-    }
     let mut value = k.one();
     for (t, n) in factors.into_iter().zip(powers) {
         let exponent = q.multiply(n, &q.integer(denominator)?)?;
@@ -332,6 +319,24 @@ pub(super) fn rational_product(
         }
     }
     Ok(Product::Value(root))
+}
+
+pub(super) fn common_denominator(powers: &[Rational]) -> Option<i64> {
+    let gcd = |mut a: i64, mut b: i64| {
+        while b != 0 {
+            (a, b) = (b, a % b);
+        }
+        a
+    };
+    let mut denominator = 1;
+    for n in powers {
+        let d = n.denominator().to_i64().filter(|&d| d <= 128)?;
+        denominator *= d / gcd(d, denominator);
+        if denominator > 128 {
+            return None;
+        }
+    }
+    Some(denominator)
 }
 
 fn pow(k: &K<'_, '_>, mut t: F, mut n: u64) -> Result<F, Error> {

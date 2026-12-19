@@ -586,18 +586,37 @@ fn fractional_shift_at_primitive_infinity_differentiates_back() {
     with_plain_ctx(|ctx| {
         declare(ctx, &[("x", "PositiveReals")]);
         let x = parse(ctx, "x");
-        for n in [1, 2, 3] {
+        let mut sources = vec![];
+        for (n, m, j) in [
+            (1, 0, 0),
+            (2, 0, 0),
+            (3, 0, 0),
+            (1, 1, 0),
+            (2, 2, 0),
+            (1, 2, 1),
+        ] {
             let s = "log(x+1)";
             let a = format!("(1+{s}^{})", 2 * n);
-            let t = format!("log({a})");
-            let source = parse(
-                ctx,
-                &format!(
-                    "exp(1/{t}-{t}/2)*{n}*{s}^{}*(1-2*{s}^{}/{t}^2)/((x+1)*{a})",
-                    n - 1,
-                    2 * n,
-                ),
-            );
+            let t = format!("log((x+1)^{j}*(x+2)^{m}*{a})");
+            let ds = "1/(x+1)";
+            let dt = format!("{j}*{ds}+{m}/(x+2)+{}*{s}^{}*{ds}/{a}", 2 * n, 2 * n - 1);
+            let b = m / 2;
+            sources.push(format!(
+                "exp(1/{t}-{t}/2+{j}*{s}/2)*(x+2)^{b}*({n}*{s}^{}*{ds}/{a}+({b}-{m}/2)*{s}^{n}/(x+2)-{s}^{n}*({dt})/{t}^2)", n - 1,
+            ));
+        }
+        let u = "log(x+1)";
+        let s = format!("log(1+{u})");
+        let a = format!("(1+{s}^2)");
+        let t = format!("log(({u}+2)*{a})");
+        let du = "1/(x+1)";
+        let ds = format!("({du}/(1+{u}))");
+        let dt = format!("({du}/({u}+2)+2*{s}*{ds}/{a})");
+        sources.push(format!(
+            "exp(1/{t}-{t}/2+{s}/3)*({ds}/{a}+{s}*({ds}/3-{du}/(2*({u}+2))-{dt}/{t}^2))"
+        ));
+        for source in sources {
+            let source = parse(ctx, &source);
             let result = integrate_with(ctx, source, "x", "risch")?;
             assert!(
                 ctx.is_complete(result, Default::default())?,
