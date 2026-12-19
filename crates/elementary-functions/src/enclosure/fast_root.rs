@@ -267,11 +267,9 @@ fn short_complex(a: &Ball, b: &Ball, run: &Run) -> Result<Option<Complex>> {
     let small_hi = numerator.div_ceil(lo);
     let interval = |lo: u128, hi: u128, negative: bool| {
         let sum = (lo + hi) as i128;
-        let center = Dyadic::from_parts(
-            Integer::from_i128(if negative { -sum } else { sum }),
-            -SCALE - 1,
-        )?;
-        let radius = Dyadic::from_parts(Integer::from_i128((hi - lo) as i128), -SCALE - 1)?;
+        use super::short_series::dyadic_from_stack;
+        let center = dyadic_from_stack(if negative { -sum } else { sum }, -SCALE - 1)?;
+        let radius = dyadic_from_stack((hi - lo) as i128, -SCALE - 1)?;
         Ball::new(center, &radius)
     };
     let negative_imaginary = b.midpoint().is_negative();

@@ -235,6 +235,13 @@ fn an_ordinary_real_enclosure_stays_within_its_allocation_budget() {
         let exp = call(ctx, BuiltinFunction::Exp, fraction(ctx, 5, 4));
         for (source, name, left, right, budget) in [
             (exp, "exp(5/4)", 3, 4, 1),
+            (
+                call(ctx, BuiltinFunction::Exp, int(ctx, 2)),
+                "exp(2)",
+                7,
+                8,
+                1,
+            ),
             (constant(ctx, "pi"), "pi", 3, 4, 0),
             (constant(ctx, "E"), "E", 2, 3, 0),
         ] {

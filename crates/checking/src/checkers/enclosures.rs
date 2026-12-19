@@ -183,9 +183,22 @@ impl<'c, 'w> Enclosures<'c, 'w> {
             if !denominator.is_power_of_two() || q.numerator().bit_length() > precision {
                 return None;
             }
+            let exponent = -i64::from(denominator.trailing_zeros());
+            let numerator = q.numerator();
+            let (mantissa, exponent) = if let Some(word) = numerator.to_i64() {
+                // Strip trailing zeros in the word, not with a shifting
+                // allocation in the receiver's dyadic constructor.
+                let zeros = word.trailing_zeros().min(63);
+                (
+                    Integer::from_i64(word >> zeros),
+                    exponent + i64::from(zeros),
+                )
+            } else {
+                (numerator.clone(), exponent)
+            };
             Some([
-                Value::Integer(q.numerator().clone()),
-                Value::Integer(Integer::from_i64(-i64::from(denominator.trailing_zeros()))),
+                Value::Integer(mantissa),
+                Value::Integer(Integer::from_i64(exponent)),
             ])
         };
         let [a, b] = component(&value.real)?;

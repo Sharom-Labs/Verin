@@ -8,6 +8,19 @@ use verin_execution::Run;
 use super::complex::Complex;
 use super::fixed::Result;
 
+/// Convert a stack fixed-point value without allocating to shift its low
+/// zeros out (or first boxing a wide, unnormalized mantissa).
+pub(super) fn dyadic_from_stack(word: i128, exponent: i64) -> Result<Dyadic> {
+    if word == 0 {
+        return Ok(Dyadic::ZERO);
+    }
+    let zeros = word.trailing_zeros();
+    let exponent = exponent
+        .checked_add(i64::from(zeros))
+        .ok_or(ArithmeticError::ExponentOutOfRange)?;
+    Dyadic::from_parts(Integer::from_i128(word >> zeros), exponent)
+}
+
 struct Sum {
     even: i128,
     odd: i128,
@@ -126,8 +139,8 @@ impl Fixed {
     fn ball(self) -> Result<Ball> {
         let error = i128::try_from(self.error).map_err(|_| ArithmeticError::NotDetermined)?;
         Ball::new(
-            Dyadic::from_parts(Integer::from_i128(self.midpoint), self.exponent)?,
-            &Dyadic::from_parts(Integer::from_i128(error), self.exponent)?,
+            dyadic_from_stack(self.midpoint, self.exponent)?,
+            &dyadic_from_stack(error, self.exponent)?,
         )
     }
 
