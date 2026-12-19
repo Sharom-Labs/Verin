@@ -1,11 +1,10 @@
-//! Compile the small first-order OSR fragment directly to canonical heads.
+//! Match the compiled first-order OSR fragment on canonical expressions.
 //! The two orders of a binary sum/product are tried without allocating or
 //! making up terms for missing operands.
 
 use verin_kernel::{
     BuiltinFunction as B, Ctx, Error, Expr, FunctionId, Integer, NodeView, Rational,
 };
-use verin_osr::Term;
 
 use crate::rewrite::{integer, small_integer};
 
@@ -13,8 +12,8 @@ pub(super) enum Pattern {
     Slot(usize),
     Integer(i64),
     Half,
-    Call(B, Vec<Pattern>),
-    Arctan(Box<Pattern>),
+    Call(B, &'static [Pattern]),
+    Arctan(&'static Pattern),
 }
 
 /// A cheap upper bound on which compiled patterns can start at a node.
@@ -81,71 +80,16 @@ impl Shape {
     }
 }
 
-impl Pattern {
-    pub(super) fn shape(&self) -> Option<Shape> {
-        Some(match self {
-            Self::Slot(_) => return None,
-            Self::Integer(n) => Shape::integer(*n),
-            Self::Half => Shape::Half,
-            Self::Call(head, _) => Shape::call(head.id()),
-            Self::Arctan(_) => Shape::Other,
-        })
-    }
-}
-
 #[derive(Clone, Copy, Default)]
 pub(crate) struct Bindings([Option<Expr>; 3]);
 
 impl Bindings {
+    pub(super) fn get(&self, i: usize) -> Option<Expr> {
+        self.0[i]
+    }
+
     pub(super) fn iter(&self) -> impl Iterator<Item = Expr> + '_ {
         self.0.iter().flatten().copied()
-    }
-}
-
-pub(super) fn compile(term: &Term, variables: &[String]) -> Option<Pattern> {
-    use Pattern::{Arctan, Call, Half, Integer, Slot};
-    match term {
-        Term::Integer(n) => Some(Integer(*n)),
-        Term::Variable(name) => variables
-            .iter()
-            .position(|v| v == name)
-            .filter(|&i| i < 3)
-            .map(Slot),
-        Term::Apply(symbol, args) => {
-            let mut args = args
-                .iter()
-                .map(|arg| compile(arg, variables))
-                .collect::<Option<Vec<_>>>()?;
-            let head = match (symbol.cd.as_str(), symbol.name.as_str(), args.len()) {
-                ("arith1", "plus", 2) => B::Add,
-                ("arith1", "times", 2) => B::Multiply,
-                ("arith1", "power", 2) => B::Power,
-                ("arith1", "abs", 1) => B::Magnitude,
-                ("arith1", "minus", 2) => {
-                    let rhs = args.pop()?;
-                    args.push(Call(B::Multiply, vec![Integer(-1), rhs]));
-                    B::Add
-                }
-                ("arith1", "divide", 2) => {
-                    let rhs = args.pop()?;
-                    args.push(Call(B::Power, vec![rhs, Integer(-1)]));
-                    B::Multiply
-                }
-                ("arith1", "root", 2) if matches!(args[1], Integer(2)) => {
-                    args[1] = Half;
-                    B::Power
-                }
-                ("transc1", "sin", 1) => B::Sin,
-                ("transc1", "cos", 1) => B::Cos,
-                ("transc1", "tan", 1) => B::Tan,
-                ("transc1", "ln", 1) => B::Log,
-                ("transc1", "exp", 1) => B::Exp,
-                ("transc1", "arctan", 1) => return Some(Arctan(Box::new(args.pop()?))),
-                _ => return None,
-            };
-            Some(Call(head, args))
-        }
-        _ => None,
     }
 }
 
@@ -257,7 +201,7 @@ pub(super) fn instantiate(
         )?)?),
         Pattern::Call(head, patterns) => {
             let mut args = Vec::with_capacity(patterns.len());
-            for p in patterns {
+            for p in *patterns {
                 let Some(arg) = instantiate(ctx, p, env)? else {
                     return Ok(None);
                 };

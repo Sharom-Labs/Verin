@@ -187,7 +187,7 @@ impl<'w> Graph<'w> {
     }
 }
 
-impl Engine<'_, '_, '_> {
+impl<'w> Engine<'_, 'w, '_> {
     pub(super) fn explore(
         &mut self,
         input: Expr,
@@ -287,9 +287,30 @@ impl Engine<'_, '_, '_> {
         let mut seen = IdSet::default();
         let mut cursor = 0;
         let mut stalled = 0;
+        // Finish the native circular-expansion frontier before attempting
+        // the overlapping external trig pack. A native winner that reaches
+        // the floor or exhausts the budget pays no extra proof work.
+        let mut external_trig_active =
+            self.method_mask & ((1 << method_index("trig")) | (1 << method_index("trig.fu"))) == 0;
+        let mut pending = Vec::new();
         'round: loop {
             let previous = best;
             let mut changed = false;
+            if external_trig_active && !pending.is_empty() {
+                for (id, rules) in pending.drain(..) {
+                    let Some(joined) = self.saturate_external(
+                        &mut graph,
+                        (root, id),
+                        rules,
+                        (&mut limits, &mut seen),
+                        (baseline, &mut best),
+                    )?
+                    else {
+                        break 'round;
+                    };
+                    changed |= joined;
+                }
+            }
             let end = graph.nodes.len();
             for id in cursor..end {
                 if !limits.visit(self)? {
@@ -333,7 +354,7 @@ impl Engine<'_, '_, '_> {
                             && rule.applies(function, base, special.kronecker, special.bessel)
                     })
                     .peekable();
-                let external = match kids {
+                let mut external = match kids {
                     [a] => packs.moves(function, graph.nodes[*a].shape, None, circular),
                     [a, b] => packs.moves(
                         function,
@@ -343,40 +364,27 @@ impl Engine<'_, '_, '_> {
                     ),
                     _ => Default::default(),
                 };
-                if (applicable.peek().is_none() && external.iter().all(osr::Candidates::is_empty))
-                    || self.may_be_infinite(expr)?
-                {
-                    continue;
+                if !external_trig_active && !external[0].is_empty() {
+                    pending.push((
+                        id,
+                        [std::mem::take(&mut external[0]), osr::Candidates::default()],
+                    ));
                 }
-                for rule in external.into_iter().flatten() {
-                    let Some(bindings) = rule.bindings(ctx, arguments)? else {
-                        continue;
-                    };
-                    if !limits.visit(self)? {
-                        break 'round;
-                    }
-                    let Some((output, citation)) = self.propose_external(rule, expr, &bindings)?
+                if external.iter().any(|rules| !rules.is_empty()) {
+                    let Some(joined) = self.saturate_external(
+                        &mut graph,
+                        (root, id),
+                        external,
+                        (&mut limits, &mut seen),
+                        (baseline, &mut best),
+                    )?
                     else {
-                        continue;
-                    };
-                    if graph
-                        .ids
-                        .get(&output)
-                        .is_some_and(|&other| graph.class(other) == graph.class(id))
-                        || !self.check_candidate_to(expr, output, true)?
-                    {
-                        continue;
-                    }
-                    let Some(other) = graph.add(self, output)? else {
                         break 'round;
                     };
-                    changed |= graph.union(id, other, Reason::External(citation));
-                    if graph.class(id) == graph.class(root) && seen.insert(output) {
-                        best = self.compete("search", citation, baseline, best, output)?.0;
-                        if self.tools.size(best)? == 0 {
-                            break 'round;
-                        }
-                    }
+                    changed |= joined;
+                }
+                if applicable.peek().is_none() || self.may_be_infinite(expr)? {
+                    continue;
                 }
                 for rule in applicable {
                     if !limits.visit(self)? {
@@ -486,12 +494,15 @@ impl Engine<'_, '_, '_> {
                 }
             }
             stalled = if best == previous { stalled + 1 } else { 0 };
-            if !self.room()
-                || stalled == STALLED_ROUNDS
-                || self.tools.size(best)? == 0
-                || (!changed && cursor == graph.nodes.len())
-            {
+            if !self.room() || self.tools.size(best)? == 0 {
                 break;
+            }
+            if stalled == STALLED_ROUNDS || (!changed && cursor == graph.nodes.len()) {
+                if external_trig_active || pending.is_empty() {
+                    break;
+                }
+                external_trig_active = true;
+                stalled = 0;
             }
         }
         self.mark_winner(start, best);
@@ -515,6 +526,55 @@ impl Engine<'_, '_, '_> {
         self.record_winner("search", baseline, best, theorems);
         self.room();
         Ok(best)
+    }
+
+    // Returns None when the search must stop, including when a candidate
+    // attains the extraction floor of zero.
+    fn saturate_external(
+        &mut self,
+        graph: &mut Graph<'w>,
+        (root, id): (usize, usize),
+        rules: [osr::Candidates; 2],
+        (limits, seen): (&mut Checks, &mut IdSet<Expr>),
+        (baseline, best): (Expr, &mut Expr),
+    ) -> Result<Option<bool>, Error> {
+        let ctx = self.tools.ctx;
+        let expr = graph.nodes[id].expr;
+        if self.may_be_infinite(expr)? {
+            return Ok(Some(false));
+        }
+        let arguments = graph.nodes[id].arguments;
+        let mut changed = false;
+        for rule in rules.into_iter().flatten() {
+            let Some(bindings) = rule.bindings(ctx, arguments)? else {
+                continue;
+            };
+            if !limits.visit(self)? {
+                return Ok(None);
+            }
+            let Some((output, citation)) = self.propose_external(rule, expr, &bindings)? else {
+                continue;
+            };
+            if graph
+                .ids
+                .get(&output)
+                .is_some_and(|&other| graph.class(other) == graph.class(id))
+                || !self.check_candidate_to(expr, output, true)?
+            {
+                continue;
+            }
+            let Some(other) = graph.add(self, output)? else {
+                return Ok(None);
+            };
+            changed |= graph.union(id, other, Reason::External(citation));
+            if graph.class(id) == graph.class(root) && seen.insert(output) {
+                *best = self.compete("search", citation, baseline, *best, output)?.0;
+                if self.tools.size(*best)? == 0 {
+                    return Ok(None);
+                }
+            }
+        }
+        Ok(Some(changed))
     }
 
     fn portfolio(&mut self, baseline: Expr, moves: &[Move]) -> Result<Expr, Error> {

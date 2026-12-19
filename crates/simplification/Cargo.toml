@@ -15,8 +15,10 @@ verin-conditions.workspace = true
 verin-execution.workspace = true
 verin-incomplete.workspace = true
 verin-kernel.workspace = true
-verin-osr.workspace = true
 verin-rewriting.workspace = true
+
+[build-dependencies]
+verin-osr.workspace = true
 
 [dev-dependencies]
 verin.workspace = true
