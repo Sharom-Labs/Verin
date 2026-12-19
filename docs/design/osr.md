@@ -1,7 +1,7 @@
 # OpenSymbolicRules (OSR) and Rubi
 
-Proposed 2026-12-17. The fractional-power direction is approved; the
-Verin interpretation below is provisional. Built on the `osr`
+Proposed 2026-12-17. The fractional-power direction is approved; non-integer
+exponents use OSR's extension `fractional_powers/1`. Built on the `osr`
 branch: the crate `verin-osr` (reading OSR v1 files, the reference rewriter,
 the pinned Rubi rules) and `integrate(method="rubi")` in `verin-integration`.
 
@@ -111,14 +111,19 @@ changes and nothing else does.
 
 ### Pinned data
 
-`crates/osr/data/integration/integration.osr.txt` holds the rules of
-`v1/integration.osr.json` certified in some domain (1,803 of 4,096), in
-profile order. Its header records the repository, commit (`cdbe5b7`), path,
+`crates/osr/data/integration/integration.osr.txt` holds the rules of the
+OSR-Lean export `integration.osr.json` certified in some domain (1,862 of
+4,155), in profile order. Its header records the repository, commit, path,
 the file's SHA-256, the OSR build (source digest, Lean toolchain, Mathlib
-revision, generator), and the selection. `just osr-import CLONE` writes it
-(the import reads the JSON, checks it, writes the compact form, and reads it
-back to compare); `--check` fails when the clone's file and the data differ.
-The clone must be clean at the file; no network is used. The data is
+revision, generator), and the selection. `just osr-import CHECKOUT --export
+DIR` writes it from the files `just export` wrote at the checkout's clean
+HEAD (the import reads the JSON, checks it, writes the compact form, and
+reads it back to compare); `--check` fails when the export and the data
+differ. No network is used. The same command pins
+`integration.fractional_powers.txt`: the certified proofs of the extension
+`fractional_powers/1` (`integration.fractional_powers.json`, checked
+against the same build's rules), one line per rule and domain. Rubi uses
+them for non-integer exponents ([below](#fractional-powers)). The data is
 compiled into the binary (`include_str!`). The build script indexes it
 (`crates/osr/build.rs`, `data/scan.rs`: each rule's byte range, the domains
 it is certified in, its pattern's symbols, whether a rule variable may hold
@@ -173,43 +178,50 @@ answer's guards then come from its own derivative (below).
 Rules whose terms use a symbol outside this table are not used (none in the
 pinned data).
 
-### Fractional powers (Verin provisional extension, not part of OSR)
+### Fractional powers
 
-Verin extends Rubi locally. V1-E-005 is
-unchanged. In particular, a v1 proof on `defined_pattern` gives **no**
-information at a fractional binding. The OSR reader, reference strategy,
-verification records, profile order and pinned data are unchanged.
+OSR's extension `fractional_powers/1` gives the same rule data a second
+reading in which `arith1#power` has every exponent. V1-E-005 is unchanged,
+and so are the v1 records: a v1 proof on `defined_pattern` gives **no**
+information at a fractional binding. A rule's statement under the extension
+is `CRule.HoldsF`: the v1 statement with these values and this definedness.
 
-| `arith1#power(u, p)` when `p` is not proved integral | Meaning | Required open region |
+| `arith1#power(u, p)` | Meaning | Defined (`DefinedF`) |
 |---|---|---|
-| ℝ | `Real.rpow u p` | `u > 0` |
-| ℂ | principal `Complex.cpow u p` | `u ∈ Complex.slitPlane`, i.e. `¬(u ∈ NonpositiveReals)` |
+| ℝ | `Real.rpow u p` | `u > 0`, or `u ≠ 0` and `p` an integer |
+| ℂ | principal `Complex.cpow u p` | `u` off the cut (`¬(u ∈ NonpositiveReals)`), or `u ≠ 0` and `p` an integer |
+| either, `p` a closed integer `k` | as in v1 | as in v1: `k ≥ 0`, or `u ≠ 0` |
 
 This includes symbolic exponents. Over ℝ the match still needs real
 parameters. A negative base is **not** assigned Mathlib's totalized real
-value. A guard proved false refuses the match; an unknown guard travels
-with the answer. For example `∫ √(2+3x) dx` gives `2(2+3x)^(3/2)/9`
-where `2+3x > 0` over ℝ, or off the cut over ℂ. This is a local primitive,
-not a claim to cover the largest possible domain. In mixed reductions
-`Regular` allows a negative base only for an integer exponent. The proofs
-that shift powers require nonzero bases even for positive integral factors;
-complex formulas using `cpow_const` can require the slit for those factors
-too. A pure integer match keeps v1's guards and citation.
+value. `region` turns `DefinedF` into guards: a literal integer exponent
+keeps v1's guard, a variable exponent Verin knows to be an integer needs
+`u ≠ 0`, and any other exponent `u > 0` over ℝ or off the cut over ℂ. A
+guard proved false refuses the match; an unknown guard travels with the
+answer. For example `∫ √(2+3x) dx` gives `2(2+3x)^(3/2)/9` where
+`2+3x > 0` over ℝ, or off the cut over ℂ. This is a local primitive, not a
+claim to cover the largest possible domain. A pure integer match keeps v1's
+guards and citation.
 
-The adapter `crates/integration/src/rubi/fractional.rs` pairs pinned ids
-and domains with theorems under `lean/Verin/Rules/Rubi/`. No family-wide
-permission follows from proving one recurrence. `accept` requires a named
-Verin proof for an extended instance; refuted records are excluded. For the
-complex logarithm recurrence only `p = 1` was proved: its residual is just
-the power, and the logarithm's argument must also avoid the cut. This is
-an independent proof of a specialization of an **unproved** complex record,
-not use of the refuted complex power-log formula. Conditional identities
-use `HasDerivAt` of each residual primitive at the substitution point.
-For example r83 changes coordinate to `c*x` without distributing a
+The adapter `crates/integration/src/rubi/fractional.rs` takes the certified
+proofs from the pinned `integration.fractional_powers.txt` by rule id and
+domain (38 rules over ℝ, 21 over ℂ). No family-wide permission follows from
+proving one recurrence. `accept` requires a named proof for an extended
+instance; refuted records are excluded. The order-free 1.1.3.4 #27–#29 rules
+hold only for integer exponents; their `integer_order_free` variants, which
+add `n ∈ ℤ`, carry the extension proofs but stay out of the search
+(`outside_search`): they completed no sampled problem and one recurrence
+spent the whole time budget. One proof is Verin's own, not
+OSR's: the complex logarithm recurrence (`rubi_3_1_2_r5`) at `p = 1`, whose
+residual is just the power and whose logarithm's argument must also avoid the
+cut. It is an independent proof of a specialization of an **unproved** complex
+record, and it alone keeps the cut guard on every variable power. Conditional
+identities use `HasDerivAt` of each residual primitive at the substitution
+point. For example r83 changes coordinate to `c*x` without distributing a
 fractional power over a product. The identity scale is skipped.
 
-`Verin.MustFail.Rubi` checks why a negative real base, zero for the
-inverse square root, and the two lips of the complex cut cannot simply be
+OSR's own must-fail tests (and `Verin.MustFail.Rubi`) check why a negative
+real base, zero for a symbolic exponent, and the complex cut cannot simply be
 admitted. See the [proof queue](osr-proof-queue.md) for priorities and
 measurements. A citation identifies a rule proof; the **answer** still
 needs independent differentiation. No proof of matching, residual search,
@@ -435,8 +447,9 @@ have to agree with the derivative checker to pass.
 ### Lean replay of a Rubi answer
 
 1. **Citation check:** each cited theorem exists in OSR's Lean project at the
-   pinned commit, its type is `OSR.Calculus.CRule.Holds <rule> <domain>` for
-   the rule as exported (the exporter checks this too, V1-V-002), and its
+   pinned commit, its type is `OSR.Calculus.CRule.Holds <rule> <domain>` (or
+   `CRule.HoldsF` for a proof under `fractional_powers/1`) for the rule as
+   exported (the exporter checks this too, V1-V-002), and its
    axioms are the accepted three. Cached by theorem and OSR commit.
 2. **Instantiation:** per step, instantiate the statement at Verin's match:
    `env` maps each rule variable to the bound value (a real or complex term),
@@ -457,7 +470,8 @@ have to agree with the derivative checker to pass.
 The [opt-in Lake project](../../lean-osr/README.md) now implements this
 replay for the supported real fragment. It pins the local OSR revision,
 checks the exported real theorem and its axioms, and uses the match only
-as a witness. Lean instantiates `CRule.Holds`, checks the conditions and
+as a witness. Lean instantiates `CRule.Holds` (or `CRule.HoldsF`, unfolding
+the extension's `evalF` and `DefinedF`), checks the conditions and
 local definedness, verifies the residual derivatives (at their actual
 substitution points), and checks the construction equalities against the
 original integrand and returned primitive. The cached verdict depends on
@@ -591,6 +605,27 @@ symbolic inverse square root above, the `c = 0` branch now splits at
 `b = 0` and solves both branches. The zero-discriminant branch is still
 incomplete. SymPy `test_heurisch_issue_26930` now has a workload for its
 indefinite integral, checked by exact differentiation.
+
+### OSR-Lean data and `fractional_powers/1` (2026-12-19)
+
+The same 3,384-problem sample, 2 s each, before and after pinning the
+OSR-Lean export (1,862 rules; 59 more than before) and taking non-integer
+powers from the extension's records (38 real rules instead of 13):
+
+| | Before | After |
+|---|---:|---:|
+| `method="rubi"` complete | 533 (15.8%) | 539 (15.9%) |
+| `method="auto"` complete | 786 (23.2%) | 787 (23.3%) |
+| Either | 821 (24.3%) | 824 (24.3%) |
+| Refuted by the checker | 0 | 0 |
+
+Rubi gains nine problems and loses three, all in 1.2.1.3: #1114 and #1214
+because the new rule `release4173_1_2_1_2_r68_hermite` blocks the route that
+solved them, and #2315 now needs 5.6 s instead of 36 ms. The integer
+order-free variants of 1.1.3.4 #27-#29 completed no sampled problem and one
+recurrence spent the whole time budget (1.1.2.4 #405: 9 s, against 40 ms by
+another route), so the search leaves them out. Most extension hits still need
+a residual the search cannot find.
 
 ### Residual agenda depth
 

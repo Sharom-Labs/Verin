@@ -3,6 +3,12 @@
 //! order), and writes the compact form with the given header lines (the
 //! pin). `just osr-import` passes the pin.
 //!
+//! `osr-rules import-extension EXTENSION RULES OUTPUT [KEY=VALUE...]`: reads
+//! the records of the extension `fractional_powers/1`
+//! (`integration.fractional_powers.json`) against their rule set, keeps the
+//! certified proofs of rules the pinned data selects, and writes them one per
+//! line with the given header lines (`verin_osr::data::fractional`).
+//!
 //! `osr-rules conformance CASES...`: runs Conformance suites against the
 //! reference engine and prints the pass counts.
 
@@ -10,8 +16,9 @@ use std::collections::BTreeMap;
 use std::path::Path;
 use std::process::ExitCode;
 
+use verin_osr::data::fractional;
 use verin_osr::format::{compact, ruleset};
-use verin_osr::model::RuleSet;
+use verin_osr::model::{Domain, RuleSet};
 
 fn import(source: &Path, output: &Path, header: &[String]) -> Result<(), String> {
     let text = std::fs::read_to_string(source).map_err(|e| e.to_string())?;
@@ -73,6 +80,93 @@ fn import(source: &Path, output: &Path, header: &[String]) -> Result<(), String>
     Ok(())
 }
 
+fn import_extension(
+    extension: &Path,
+    rules: &Path,
+    output: &Path,
+    header: &[String],
+) -> Result<(), String> {
+    let read = |path: &Path| -> Result<serde_json::Value, String> {
+        let text = std::fs::read_to_string(path).map_err(|e| format!("{}: {e}", path.display()))?;
+        serde_json::from_str(&text).map_err(|e| format!("{}: {e}", path.display()))
+    };
+    let all = ruleset::read_ruleset_value(&read(rules)?).map_err(|e| e.to_string())?;
+    let value = read(extension)?;
+    let text = |v: &serde_json::Value, key: &str| -> Result<String, String> {
+        v.get(key)
+            .and_then(|s| s.as_str())
+            .map(String::from)
+            .ok_or_else(|| format!("{key:?}: a string is expected"))
+    };
+    let semantics = value.get("extension").ok_or("no \"extension\" object")?;
+    if text(semantics, "id")? != fractional::EXTENSION {
+        return Err(format!("not the extension {}", fractional::EXTENSION));
+    }
+    if text(&value, "ruleset")? != all.name || text(&value, "osr_format")? != all.osr_format {
+        return Err("the records are not for this rule set".into());
+    }
+    let build = value.get("build").ok_or("no \"build\" object")?;
+    if text(build, "source_digest")? != all.build.source_digest {
+        return Err("the records and the rules come from different sources".into());
+    }
+    let mut proofs = Vec::new();
+    for record in value
+        .get("records")
+        .and_then(|r| r.as_array())
+        .ok_or("no \"records\" array")?
+    {
+        let id = text(record, "id")?;
+        let rule = all
+            .rule(&id)
+            .ok_or_else(|| format!("{id}: not a rule of the rule set"))?;
+        if !rule.verification.iter().any(|v| v.certified) {
+            return Err(format!("{id}: the pinned data does not select this rule"));
+        }
+        for v in record
+            .get("verification")
+            .and_then(|v| v.as_array())
+            .ok_or_else(|| format!("{id}: no verification"))?
+        {
+            let domain = Domain::parse(&text(v, "domain")?)
+                .ok_or_else(|| format!("{id}: unknown domain"))?;
+            let theorem = text(v, "theorem")?;
+            let statement = text(v, "statement")?;
+            if text(v, "extension")? != fractional::EXTENSION
+                || text(v, "status")? != "proved"
+                || !statement.starts_with("OSR.Calculus.CRule.HoldsF ")
+                || !statement.ends_with(&format!(" OSR.Domain.{}", domain.name()))
+            {
+                return Err(format!("{id}: not a proof under {}", fractional::EXTENSION));
+            }
+            if v.get("certified").and_then(|c| c.as_bool()) == Some(true) {
+                proofs.push((id.clone(), domain, theorem));
+            }
+        }
+    }
+    let mut fields = BTreeMap::new();
+    for pair in header {
+        let (key, value) = pair
+            .split_once('=')
+            .ok_or_else(|| format!("{pair:?}: KEY=VALUE expected"))?;
+        fields.insert(key.to_string(), value.to_string());
+    }
+    fields.insert("extension".into(), fractional::EXTENSION.into());
+    fields.insert("ruleset".into(), all.name.clone());
+    fields.insert("source_digest".into(), all.build.source_digest.clone());
+    fields.insert("selection".into(), "certified proofs".into());
+    let written = fractional::write(&fields, &proofs);
+    if fractional::read(&written)? != proofs {
+        return Err("the extension records do not read back".into());
+    }
+    std::fs::write(output, written).map_err(|e| e.to_string())?;
+    println!(
+        "wrote {} ({} certified proofs)",
+        output.display(),
+        proofs.len()
+    );
+    Ok(())
+}
+
 fn conformance(paths: &[String]) -> Result<bool, String> {
     let mut all_passed = true;
     for path in paths {
@@ -96,11 +190,20 @@ fn main() -> ExitCode {
         Some((command, rest)) if command == "import" && rest.len() >= 2 => {
             import(Path::new(&rest[0]), Path::new(&rest[1]), &rest[2..]).map(|()| true)
         }
+        Some((command, rest)) if command == "import-extension" && rest.len() >= 3 => {
+            import_extension(
+                Path::new(&rest[0]),
+                Path::new(&rest[1]),
+                Path::new(&rest[2]),
+                &rest[3..],
+            )
+            .map(|()| true)
+        }
         Some((command, rest)) if command == "conformance" && !rest.is_empty() => conformance(rest),
-        _ => Err(
-            "usage: osr-rules import SOURCE OUTPUT [KEY=VALUE...] | osr-rules conformance CASES..."
-                .into(),
-        ),
+        _ => Err("usage: osr-rules import SOURCE OUTPUT [KEY=VALUE...] | \
+             osr-rules import-extension EXTENSION RULES OUTPUT [KEY=VALUE...] | \
+             osr-rules conformance CASES..."
+            .into()),
     };
     match result {
         Ok(true) => ExitCode::SUCCESS,

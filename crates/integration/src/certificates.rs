@@ -81,9 +81,9 @@ pub(crate) fn record(
     {
         cites.push(RuleTheorem("Verin.Rules.antiderivativeLogAbs".into()));
     }
-    // `method="rubi"`: the Lean theorems of the OSR rules applied
-    // (`OSR.` for v1, `Verin.Rules.Rubi.` for extended powers), each
-    // once, in order of first use.
+    // `method="rubi"`: the Lean theorems of the OSR rules applied (v1, or
+    // `fractional_powers/1` for non-integer exponents; one complex case is
+    // Verin's own `Verin.Rules.Rubi.`), each once, in order of first use.
     for citation in citations {
         let theorem = RuleTheorem(citation.theorem.into());
         if !cites.contains(&theorem) {
