@@ -54,8 +54,12 @@ unsafe_code = "forbid"
 debug = "line-tables-only"
 
 # Frozen foundation crates are rarely rebuilt, so dev and test builds compile them
-# optimized: every test that does big-number or ball arithmetic runs much faster.
+# optimized: exact arithmetic and the resource checks on its hot paths both
+# run more cheaply.
 [profile.dev.package.verin-arithmetic]
+opt-level = 2
+
+[profile.dev.package.verin-execution]
 opt-level = 2
 
 # The engine's hot crates build at opt-level 1 for tests: a third fewer test
@@ -76,13 +80,13 @@ opt-level = 1
 # crates moderately and the Python glue for size; see the paired profiles
 # in docs/design/numbers.md. This does not change the release profile.
 [profile.dev.package.verin-elementary-functions]
-opt-level = 1
+opt-level = 2
 
 [profile.dev.package.verin-checking]
-opt-level = 1
+opt-level = 2
 
 [profile.dev.package.verin-numeric]
-opt-level = 1
+opt-level = 2
 
 # Keep the editable extension's dispatch and binding code more compact
 # on first use. The release profile is unaffected.
