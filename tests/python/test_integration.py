@@ -468,6 +468,18 @@ def test_half_line_fourier_with_unknown_frequency_sign(value, cosine, sine):
         assert exact(expected).element_of(interval).always()
 
 
+def test_whole_line_cosine_contour_keeps_symbolic_frequency_and_phase():
+    from verin import exact, infinity
+
+    frequency = Symbol("fourier_rate", domain=Reals)
+    phase = Symbol("fourier_phase", domain=Reals)
+    source = Expression.parse("(1+r)*cos(fourier_rate*r+fourier_phase)/(1+r^2)^2")
+    result = source.integrate(r, over=(-infinity, infinity))
+    assert result.is_complete()
+    enclosure = result.evaluate().substitute({frequency: -2, phase: 1}).numeric(bits=26).enclosure
+    assert exact("0.7023459595985433").element_of(enclosure).always()
+
+
 def test_rational_keyhole_keeps_a_real_symbolic_endpoint():
     from verin import exact, infinity
 

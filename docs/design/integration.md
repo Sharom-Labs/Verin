@@ -136,6 +136,12 @@ use the absolute frequency and multiply by the sign at nonzero frequency;
 at zero the integrand itself vanishes. This also covers the conditionally
 convergent degree-gap-one sine transform. The parity and real-pole checks
 are unchanged.
+For a whole-line rational factor with degree gap at least two and no real
+poles, arbitrary real phases also work without a frequency sign assumption.
+First compute the zero-phase complex transform at the absolute frequency;
+its real component is even and its imaginary component is odd in frequency.
+Restore the sign, rotate by the phase, and take the requested projection.
+Absolute convergence permits the zero-frequency value as well.
 
 On the whole line, `log(abs(a(x)/d(x)))` also splits into affine
 logarithms when the reduced argument has only rational real zeros and

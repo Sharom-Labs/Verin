@@ -212,7 +212,7 @@ fn elementary_coordinate<const I: usize>(session: &Session<'_, '_>) -> Result<St
 fn contour<const I: usize>(session: &Session<'_, '_>) -> Result<String, Error> {
     let ctx = session.ctx();
     let x = declared(ctx, "x", "Reals")?;
-    let frequency = if I == 11 || I == 14 {
+    let frequency = if matches!(I, 11 | 14 | 16) {
         Some(declared(ctx, "omega", "Reals")?)
     } else {
         None
@@ -243,6 +243,11 @@ fn contour<const I: usize>(session: &Session<'_, '_>) -> Result<String, Error> {
         ("log(2*x^2)/(2*x^2-1)", "(0,∞)", "pi^2/(2*sqrt(2))"),
         ("x*sin(omega*x)/(1+x^2)", "(0,∞)", "-pi*exp(-2)/2"),
         ("1/(1+x^4)^2", "(a,∞)", "3*pi*sqrt(2)/16"),
+        (
+            "(1+x)*cos(omega*x+1)/(1+x^2)^2",
+            "(-∞,∞)",
+            "pi*exp(-2)*(3*cos(1)/2+sin(1))",
+        ),
     ][I];
     let f = parse(ctx, input)?;
     let over = Some(Value::Expr(parse(ctx, bounds)?));
@@ -575,6 +580,7 @@ pub(crate) fn programs() -> Vec<(String, crate::session::Program)> {
         ("keyhole-removable-algebraic-pole", contour::<13>),
         ("half-line-conditional-sine", contour::<14>),
         ("rational-keyhole-variable-origin", contour::<15>),
+        ("fourier-symbolic-frequency-and-phase", contour::<16>),
         ("oscillatory-tail-quadrature", weighted_quadrature::<0>),
         ("damped-tail-quadrature", weighted_quadrature::<1>),
         ("removable-sine-tail-quadrature", weighted_quadrature::<2>),

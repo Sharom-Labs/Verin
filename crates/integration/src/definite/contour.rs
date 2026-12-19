@@ -424,6 +424,7 @@ pub(super) fn integrate(
                 (argument, 0)
             };
             let mut sine_orientation = None;
+            let mut complex_orientation = None;
             let (a, d, wave, negative) =
                 if let Some((mut omega, mut phase)) = affine(k, x, argument)? {
                     let (a, d) = if let Some((origin, direction)) = &half {
@@ -490,14 +491,26 @@ pub(super) fn integrate(
                         // needs absolute decay. Sine vanishes identically
                         // there: the orientation factor supplies zero,
                         // even if the auxiliary arc does not vanish.
-                        if phase != zero || mode == B::Exp || mode == B::Cos && gap < 2 {
-                            return Ok(None);
-                        }
-                        if mode == B::Sin {
-                            sine_orientation = Some(b.function("sign", omega)?);
+                        if half.is_none() && gap >= 2 && (phase != zero || mode == B::Exp) {
+                            // Compute F(|omega|) at zero phase, then use
+                            // F(-w) = conjugate(F(w)) for real rational R.
+                            complex_orientation = Some((b.function("sign", omega)?, phase));
+                            phase = zero;
+                        } else {
+                            if phase != zero || mode == B::Exp || mode == B::Cos && gap < 2 {
+                                return Ok(None);
+                            }
+                            if mode == B::Sin {
+                                sine_orientation = Some(b.function("sign", omega)?);
+                            }
                         }
                         omega = ctx.construct_builtin(B::Magnitude, &[omega])?;
                     }
+                    let mode = if complex_orientation.is_some() {
+                        B::Exp
+                    } else {
+                        mode
+                    };
                     let root = if mode == B::Sin && phase == zero {
                         Some(k.zero())
                     } else {
@@ -524,6 +537,27 @@ pub(super) fn integrate(
                 }
                 if mode == B::Exp {
                     result = b.function("conjugate", result)?;
+                }
+            }
+            if let Some((orientation, phase)) = complex_orientation {
+                let real = b.function("real_part", result)?;
+                let imaginary =
+                    b.multiply(&[orientation, b.function("imaginary_part", result)?])?;
+                if mode == B::Exp {
+                    result = b.add(&[real, b.multiply(&[i, imaginary])?])?;
+                    let phase = ctx.construct_builtin(B::Exp, &[b.multiply(&[i, phase])?])?;
+                    result = b.multiply(&[phase, result])?;
+                } else {
+                    let c = ctx.construct_builtin(B::Cos, &[phase])?;
+                    let s = ctx.construct_builtin(B::Sin, &[phase])?;
+                    result = if mode == B::Cos {
+                        b.add(&[
+                            b.multiply(&[c, real])?,
+                            b.multiply(&[b.integer(-1)?, s, imaginary])?,
+                        ])?
+                    } else {
+                        b.add(&[b.multiply(&[s, real])?, b.multiply(&[c, imaginary])?])?
+                    };
                 }
             }
             if let Some(orientation) = sine_orientation {

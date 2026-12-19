@@ -618,6 +618,66 @@ fn symbolic_sine_with_either_decay_matches_finite_quadrature() {
 }
 
 #[test]
+#[ignore = "slow: certify the two Fourier projections at signed frequencies"]
+fn symbolic_whole_line_affine_waves_match_quadrature() {
+    with_plain_ctx(|ctx| {
+        declare(ctx, &[("x", "Reals"), ("omega", "Reals"), ("phi", "Reals")]);
+        let x = parse(ctx, "x");
+        let omega = parse(ctx, "omega");
+        let phi = parse(ctx, "phi");
+        let source = |wave: &str| parse(ctx, &format!("(1+x)*{wave}/(1+x^2)^2"));
+        let complex = definite(ctx, source("exp(I*(omega*x+phi))"), "(-∞,∞)")?;
+        assert!(
+            ctx.is_complete(complex, Default::default())?,
+            "{}",
+            text(ctx, complex)
+        );
+        let rat = |n| Rational::from_integer(Integer::from_i64(n));
+        for (mode, component) in [("cos", "real_part"), ("sin", "imaginary_part")] {
+            let f = source(&format!("{mode}(omega*x+phi)"));
+            let exact = definite(ctx, f, "(-∞,∞)")?;
+            assert!(
+                ctx.is_complete(exact, Default::default())?,
+                "{}",
+                text(ctx, exact)
+            );
+            let function = ctx.registry().function(component).unwrap();
+            let projected = ctx.construct(function, &[complex])?;
+            for n in [-2_i64, 0, 3] {
+                let at = |e| {
+                    ctx.substitute(
+                        e,
+                        &[(omega, parse(ctx, &n.to_string())), (phi, parse(ctx, "1"))],
+                        Default::default(),
+                    )
+                };
+                let value = enclosed(ctx, at(exact)?)?;
+                assert!(
+                    value
+                        .subtract(&enclosed(ctx, at(projected)?)?, 44)?
+                        .contains_zero()
+                );
+                let lambda = verin_rewriting::binder::abstract_body(ctx, at(f)?, &[x])?;
+                let NodeView::Lambda { body, .. } = ctx.view(lambda)? else {
+                    unreachable!()
+                };
+                let mut area = Ball::from_integer(&Integer::ZERO, 44)?;
+                for j in -4..4 {
+                    let panel = integrate_real(ctx, body, &rat(4 * j), &rat(4 * j + 4), 30)?
+                        .expect("certified panel");
+                    area = area.add(&panel, 44)?;
+                }
+                // Both omitted tails are bounded by integrating 2/|x|³.
+                let tail = rat(128).reciprocal()?;
+                let (lo, hi) = value.subtract(&area, 44)?.enclosure();
+                assert!(lo <= tail && hi >= tail.negate(), "{mode}, omega={n}");
+            }
+        }
+        Ok(())
+    });
+}
+
+#[test]
 #[ignore = "slow: Fourier transforms of rational functions with scaled poles"]
 fn fourier_residue_scales_with_the_pole_and_frequency() {
     with_plain_ctx(|ctx| {

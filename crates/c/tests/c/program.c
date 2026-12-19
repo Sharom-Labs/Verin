@@ -666,6 +666,14 @@ int main(void) {
     CHECK(verin_is_complete(ctx, definite, NULL, &complete) == VERIN_OK && complete);
     verin_value_free(over);
 
+    over = verin_value_new_expression(parse(ctx, "(-∞, ∞)"));
+    integration.over = over;
+    CHECK(verin_integrate(ctx, parse(ctx, "(1+t)*exp(I*(fourier_rate*t+1))/(1+t^2)^2"), t,
+                          &integration, &definite) == VERIN_OK);
+    CHECK(verin_evaluate(ctx, definite, &definite) == VERIN_OK);
+    CHECK(verin_is_complete(ctx, definite, NULL, &complete) == VERIN_OK && complete);
+    verin_value_free(over);
+
     verin_expression ray_endpoint;
     CHECK(verin_symbol(ctx, "ray_endpoint", 12, &real, &ray_endpoint) == VERIN_OK);
     over = verin_value_new_expression(parse(ctx, "(ray_endpoint, ∞)"));
