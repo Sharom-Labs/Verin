@@ -126,9 +126,6 @@ pub(crate) fn integrate_operation(ctx: &Ctx<'_>, arguments: &[Value]) -> Result<
             Method::parse(method)?;
             crate::definite::integrate(ctx, *body, *variable, method, over).map(Value::Expr)
         }
-        [indefinite @ .., Value::Nothing] => {
-            integrate_at_depth(ctx, indefinite, crate::rubi::SEARCH_DEPTH)
-        }
         _ => integrate_at_depth(ctx, arguments, crate::rubi::SEARCH_DEPTH),
     }
 }
@@ -138,16 +135,26 @@ pub(crate) fn integrate_at_depth(
     arguments: &[Value],
     rubi_depth: Option<u32>,
 ) -> Result<Value, Error> {
-    let [
-        Value::Expr(expression),
-        Value::Expr(variable),
-        Value::Text(method),
-    ] = arguments
-    else {
-        return Err(crate::invalid(
-            "expression",
-            "integrate takes an expression, a variable, and a method",
-        ));
+    // Keep the dispatcher's input list intact for recording. The typed
+    // indefinite call includes `over = Nothing`; older calls omit it.
+    let (expression, variable, method) = match arguments {
+        [
+            Value::Expr(expression),
+            Value::Expr(variable),
+            Value::Text(method),
+        ]
+        | [
+            Value::Expr(expression),
+            Value::Expr(variable),
+            Value::Text(method),
+            Value::Nothing,
+        ] => (expression, variable, method),
+        _ => {
+            return Err(crate::invalid(
+                "expression",
+                "integrate takes an expression, a variable, and a method",
+            ));
+        }
     };
     let method = Method::parse(method)?;
     let variable = variable_argument(ctx, *variable)?;
