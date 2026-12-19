@@ -87,17 +87,20 @@ impl Taylor {
         evaluator: &mut Evaluator<'_, '_>,
         e: Expr,
     ) -> Result<Evaluation, Error> {
-        let jet = self.jet(evaluator, e)?;
+        let mut jet = self.jet(evaluator, e)?;
+        if self.order <= 1 {
+            return Ok(jet.swap_remove(self.order));
+        }
         let mut factorial = number(1);
         for k in 2..=self.order {
             factorial = evaluator.apply(
                 builtin(BuiltinFunction::Multiply),
-                vec![factorial, number(k as i64)],
+                &[factorial, number(k as i64)],
             )?;
         }
         evaluator.apply(
             builtin(BuiltinFunction::Multiply),
-            vec![factorial, jet[self.order].clone()],
+            &[factorial, jet[self.order].clone()],
         )
     }
 
@@ -373,7 +376,7 @@ impl Taylor {
         Ok(false)
     }
 
-    fn sum(evaluator: &mut Evaluator<'_, '_>, terms: Vec<Evaluation>) -> Result<Evaluation, Error> {
+    fn sum(evaluator: &mut Evaluator<'_, '_>, terms: &[Evaluation]) -> Result<Evaluation, Error> {
         if terms.is_empty() {
             return Ok(number(0));
         }
@@ -382,7 +385,7 @@ impl Taylor {
 
     fn product(
         evaluator: &mut Evaluator<'_, '_>,
-        factors: Vec<Evaluation>,
+        factors: &[Evaluation],
     ) -> Result<Evaluation, Error> {
         evaluator.apply(builtin(BuiltinFunction::Multiply), factors)
     }
@@ -390,7 +393,7 @@ impl Taylor {
     fn add(&self, evaluator: &mut Evaluator<'_, '_>, a: &Jet, b: &Jet) -> Result<Jet, Error> {
         let mut jet = Vec::with_capacity(self.order + 1);
         for k in 0..=self.order {
-            jet.push(Self::sum(evaluator, vec![a[k].clone(), b[k].clone()])?);
+            jet.push(Self::sum(evaluator, &[a[k].clone(), b[k].clone()])?);
         }
         Ok(jet)
     }
@@ -401,35 +404,30 @@ impl Taylor {
         for k in 0..=self.order {
             let mut terms = Vec::with_capacity(k + 1);
             for j in 0..=k {
-                terms.push(Self::product(
-                    evaluator,
-                    vec![a[j].clone(), b[k - j].clone()],
-                )?);
+                terms.push(Self::product(evaluator, &[a[j].clone(), b[k - j].clone()])?);
             }
-            jet.push(Self::sum(evaluator, terms)?);
+            jet.push(Self::sum(evaluator, &terms)?);
         }
         Ok(jet)
     }
 
     /// `1/a`: `q_0 = 1/a_0`, `q_k = -q_0 Σ_{j=1..k} a_j q_(k-j)`.
     fn reciprocal(&self, evaluator: &mut Evaluator<'_, '_>, a: &Jet) -> Result<Jet, Error> {
-        let first = evaluator.apply(
-            builtin(BuiltinFunction::Power),
-            vec![a[0].clone(), number(-1)],
-        )?;
+        let first =
+            evaluator.apply(builtin(BuiltinFunction::Power), &[a[0].clone(), number(-1)])?;
         let mut jet = vec![first.clone()];
         for k in 1..=self.order {
             let mut terms = Vec::with_capacity(k);
             for j in 1..=k {
                 terms.push(Self::product(
                     evaluator,
-                    vec![a[j].clone(), jet[k - j].clone()],
+                    &[a[j].clone(), jet[k - j].clone()],
                 )?);
             }
-            let total = Self::sum(evaluator, terms)?;
+            let total = Self::sum(evaluator, &terms)?;
             jet.push(Self::product(
                 evaluator,
-                vec![number(-1), first.clone(), total],
+                &[number(-1), first.clone(), total],
             )?);
         }
         Ok(jet)
@@ -437,18 +435,19 @@ impl Taylor {
 
     /// `e_0 = exp(u_0)`, `e_k = (1/k) Σ_{j=1..k} j u_j e_(k-j)`.
     fn exp(&self, evaluator: &mut Evaluator<'_, '_>, u: &Jet) -> Result<Jet, Error> {
-        let mut jet = vec![evaluator.apply(builtin(BuiltinFunction::Exp), vec![u[0].clone()])?];
+        let mut jet =
+            vec![evaluator.apply(builtin(BuiltinFunction::Exp), std::slice::from_ref(&u[0]))?];
         for k in 1..=self.order {
             let mut terms = Vec::with_capacity(k);
             for j in 1..=k {
                 terms.push(Self::product(
                     evaluator,
-                    vec![number(j as i64), u[j].clone(), jet[k - j].clone()],
+                    &[number(j as i64), u[j].clone(), jet[k - j].clone()],
                 )?);
             }
-            let total = Self::sum(evaluator, terms)?;
+            let total = Self::sum(evaluator, &terms)?;
             let weight = rational(evaluator, 1, k)?;
-            jet.push(Self::product(evaluator, vec![weight, total])?);
+            jet.push(Self::product(evaluator, &[weight, total])?);
         }
         Ok(jet)
     }
@@ -456,27 +455,26 @@ impl Taylor {
     /// `l_0 = log(u_0)`, `l_k = (u_k - (1/k) Σ_{j=1..k-1} j l_j u_(k-j)) / u_0`;
     /// with `cut`, undefined beyond the value on the cut.
     fn log(&self, evaluator: &mut Evaluator<'_, '_>, u: &Jet, cut: bool) -> Result<Jet, Error> {
-        let mut jet = vec![evaluator.apply(builtin(BuiltinFunction::Log), vec![u[0].clone()])?];
+        let mut jet =
+            vec![evaluator.apply(builtin(BuiltinFunction::Log), std::slice::from_ref(&u[0]))?];
         if cut && let Some(filler) = Self::cut_filler(&u[0]) {
             return Ok(self.after(jet.swap_remove(0), filler));
         }
-        let inverse = evaluator.apply(
-            builtin(BuiltinFunction::Power),
-            vec![u[0].clone(), number(-1)],
-        )?;
+        let inverse =
+            evaluator.apply(builtin(BuiltinFunction::Power), &[u[0].clone(), number(-1)])?;
         for k in 1..=self.order {
             let mut terms = Vec::with_capacity(k);
             for j in 1..k {
                 terms.push(Self::product(
                     evaluator,
-                    vec![number(j as i64), jet[j].clone(), u[k - j].clone()],
+                    &[number(j as i64), jet[j].clone(), u[k - j].clone()],
                 )?);
             }
-            let total = Self::sum(evaluator, terms)?;
+            let total = Self::sum(evaluator, &terms)?;
             let weight = rational(evaluator, -1, k)?;
-            let scaled = Self::product(evaluator, vec![weight, total])?;
-            let difference = Self::sum(evaluator, vec![u[k].clone(), scaled])?;
-            jet.push(Self::product(evaluator, vec![inverse.clone(), difference])?);
+            let scaled = Self::product(evaluator, &[weight, total])?;
+            let difference = Self::sum(evaluator, &[u[k].clone(), scaled])?;
+            jet.push(Self::product(evaluator, &[inverse.clone(), difference])?);
         }
         Ok(jet)
     }
@@ -489,8 +487,8 @@ impl Taylor {
             (Evaluation::Value(s), Evaluation::Value(c))
         } else {
             (
-                evaluator.apply(builtin(BuiltinFunction::Sin), vec![u[0].clone()])?,
-                evaluator.apply(builtin(BuiltinFunction::Cos), vec![u[0].clone()])?,
+                evaluator.apply(builtin(BuiltinFunction::Sin), std::slice::from_ref(&u[0]))?,
+                evaluator.apply(builtin(BuiltinFunction::Cos), std::slice::from_ref(&u[0]))?,
             )
         };
         let (mut sine, mut cosine) = (vec![s], vec![c]);
@@ -500,18 +498,18 @@ impl Taylor {
                 let weight = number(j as i64);
                 for_sine.push(Self::product(
                     evaluator,
-                    vec![weight.clone(), u[j].clone(), cosine[k - j].clone()],
+                    &[weight.clone(), u[j].clone(), cosine[k - j].clone()],
                 )?);
                 for_cosine.push(Self::product(
                     evaluator,
-                    vec![weight, u[j].clone(), sine[k - j].clone()],
+                    &[weight, u[j].clone(), sine[k - j].clone()],
                 )?);
             }
-            let s = Self::sum(evaluator, for_sine)?;
-            let c = Self::sum(evaluator, for_cosine)?;
+            let s = Self::sum(evaluator, &for_sine)?;
+            let c = Self::sum(evaluator, &for_cosine)?;
             let (positive, negative) = (rational(evaluator, 1, k)?, rational(evaluator, -1, k)?);
-            sine.push(Self::product(evaluator, vec![positive, s])?);
-            cosine.push(Self::product(evaluator, vec![negative, c])?);
+            sine.push(Self::product(evaluator, &[positive, s])?);
+            cosine.push(Self::product(evaluator, &[negative, c])?);
         }
         Ok((sine, cosine))
     }
@@ -536,7 +534,7 @@ impl Taylor {
         if cut && let Some(filler) = Self::cut_filler(&base[0]) {
             let value = evaluator.apply(
                 builtin(BuiltinFunction::Power),
-                vec![base[0].clone(), w.clone()],
+                &[base[0].clone(), w.clone()],
             )?;
             return Ok(self.after(value, filler));
         }
@@ -546,10 +544,22 @@ impl Taylor {
             && let Some(n) = exact.real.numerator().to_i64()
             && n.unsigned_abs() <= 64
         {
-            let mut result = self.constant(number(1));
-            for _ in 0..n.unsigned_abs() {
-                result = self.multiply(evaluator, &result, base)?;
+            let mut remaining = n.unsigned_abs();
+            let mut power = base.clone();
+            let mut result = None;
+            while remaining != 0 {
+                if remaining & 1 != 0 {
+                    result = Some(match result {
+                        Some(current) => self.multiply(evaluator, &current, &power)?,
+                        None => power.clone(),
+                    });
+                }
+                remaining >>= 1;
+                if remaining != 0 {
+                    power = self.multiply(evaluator, &power, &power)?;
+                }
             }
+            let result = result.unwrap_or_else(|| self.constant(number(1)));
             return if n < 0 {
                 self.reciprocal(evaluator, &result)
             } else {
@@ -559,34 +569,31 @@ impl Taylor {
         if is_zero(&base[0]) {
             // Not differentiable at a zero base (or not by this rule).
             let mut jet = self.filled(Evaluation::Undefined);
-            jet[0] = evaluator.apply(builtin(BuiltinFunction::Power), vec![base[0].clone(), w])?;
+            jet[0] = evaluator.apply(builtin(BuiltinFunction::Power), &[base[0].clone(), w])?;
             return Ok(jet);
         }
         let inverse = evaluator.apply(
             builtin(BuiltinFunction::Power),
-            vec![base[0].clone(), number(-1)],
+            &[base[0].clone(), number(-1)],
         )?;
         let mut jet = vec![evaluator.apply(
             builtin(BuiltinFunction::Power),
-            vec![base[0].clone(), w.clone()],
+            &[base[0].clone(), w.clone()],
         )?];
         for k in 1..=self.order {
             let mut terms = Vec::with_capacity(k);
             for j in 1..=k {
                 // (w j - (k - j)) b_j p_(k-j)
-                let scaled = Self::product(evaluator, vec![w.clone(), number(j as i64)])?;
-                let weight = Self::sum(evaluator, vec![scaled, number(j as i64 - k as i64)])?;
+                let scaled = Self::product(evaluator, &[w.clone(), number(j as i64)])?;
+                let weight = Self::sum(evaluator, &[scaled, number(j as i64 - k as i64)])?;
                 terms.push(Self::product(
                     evaluator,
-                    vec![weight, base[j].clone(), jet[k - j].clone()],
+                    &[weight, base[j].clone(), jet[k - j].clone()],
                 )?);
             }
-            let total = Self::sum(evaluator, terms)?;
+            let total = Self::sum(evaluator, &terms)?;
             let weight = rational(evaluator, 1, k)?;
-            jet.push(Self::product(
-                evaluator,
-                vec![weight, inverse.clone(), total],
-            )?);
+            jet.push(Self::product(evaluator, &[weight, inverse.clone(), total])?);
         }
         Ok(jet)
     }

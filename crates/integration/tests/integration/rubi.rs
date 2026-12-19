@@ -559,7 +559,8 @@ fn coverage_on_rubi_problems() {
         let mut times = [String::new(), String::new()];
         let mut status = [String::new(), String::new()];
         let mut evidence = ["-".to_string(), "-".to_string()];
-        let mut printed = String::new();
+        // Both answers, for checks outside the engine.
+        let mut printed = [String::new(), String::new()];
         for (i, (method, answer)) in ["rubi", "auto"].into_iter().zip(answers).enumerate() {
             match answer {
                 Ok((value, complete, elapsed)) => {
@@ -567,10 +568,8 @@ fn coverage_on_rubi_problems() {
                     done[i] = complete;
                     solved[i] += usize::from(complete);
                     times[i] = format!("{:.1}ms", elapsed.as_secs_f64() * 1e3);
-                    if i == 0 {
-                        printed = workspace
-                            .run(settings.clone(), &Run::unlimited(), |ctx| text(ctx, value));
-                    }
+                    printed[i] =
+                        workspace.run(settings.clone(), &Run::unlimited(), |ctx| text(ctx, value));
                     if !complete {
                         continue;
                     }
@@ -614,8 +613,15 @@ fn coverage_on_rubi_problems() {
         only_rubi += usize::from(done[0] && !done[1]);
         timeouts += usize::from(row_timeout);
         println!(
-            "{id}\t{}\t{}\t{}\t{}\t{input}\t{printed}\t{}\t{}",
-            status[0], status[1], evidence[0], times[0], evidence[1], times[1],
+            "{id}\t{}\t{}\t{}\t{}\t{input}\t{}\t{}\t{}\t{}",
+            status[0],
+            status[1],
+            evidence[0],
+            times[0],
+            printed[0],
+            evidence[1],
+            times[1],
+            printed[1],
         );
     }
     println!(

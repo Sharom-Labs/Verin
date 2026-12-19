@@ -310,8 +310,9 @@ because every match is an instance of the rule's theorem:
    who finds them does not matter. Only if the whole search completes
    nothing does it run again with the algorithms' changes of coordinates
    (what `auto` tries last: radicals of linear fractional functions
-   rationalized, Euler coordinates, affine parts, pullbacks) also filling
-   residuals. Rubi reaches these integrals through substitution rules
+   rationalized, with a case split where the chart's determinant may
+   vanish, two radicals of linear functions merged into one, Euler
+   coordinates, affine parts, pullbacks) also filling residuals. Rubi reaches these integrals through substitution rules
    with local variables (`With`), which OSR v1 cannot state. Every chain
    found without them keeps its answer and its cost.
 4. **Linearity first:** sums term by term, factors free of the variable

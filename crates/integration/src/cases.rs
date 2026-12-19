@@ -25,6 +25,28 @@ pub(crate) fn split(
     conditions: &[Polynomial],
     depth: u32,
 ) -> Result<Expr, Error> {
+    split_with(
+        integrator,
+        builder,
+        integrand,
+        generic,
+        conditions,
+        depth,
+        &|special, depth| integrator.integrate(special, depth),
+    )
+}
+
+/// [`split`], with each special integrand integrated by `again` (given the
+/// case depth), which may integrate it differently from the integrator.
+pub(crate) fn split_with(
+    integrator: &Integrator<'_, '_>,
+    builder: &Builder<'_, '_>,
+    integrand: Expr,
+    generic: Expr,
+    conditions: &[Polynomial],
+    depth: u32,
+    again: &dyn Fn(Expr, u32) -> Result<Expr, Error>,
+) -> Result<Expr, Error> {
     if conditions.is_empty() {
         return Ok(generic);
     }
@@ -40,29 +62,61 @@ pub(crate) fn split(
     let zero = builder.integer(0)?;
     let mut arguments = Vec::new();
     let mut unsolved = Vec::new();
+    // `∫ f` with `parameter = value`; `None` where that substitution, or the
+    // integrand it gives, is undefined for every `x`: no branch is needed
+    // there (the generic value is undefined there too).
+    let special = |parameter: Expr, value: Expr| -> Result<Option<Expr>, Error> {
+        let special = match verin_rewriting::substitute(ctx, integrand, &[(parameter, value)]) {
+            Ok(special) => special,
+            Err(error) if matches!(error.kind, ErrorKind::Undefined { .. }) => return Ok(None),
+            Err(error) => return Err(error),
+        };
+        // Construction may guard the special integrand (`0` where a
+        // cancelled denominator is nonzero): integrate its value and keep
+        // the guards on the primitive.
+        let (bare, guards) = match ctx.view(special)? {
+            NodeView::Guarded { value, conditions } => (value, conditions.to_vec()),
+            _ => (special, Vec::new()),
+        };
+        match again(bare, depth + 1) {
+            Ok(value) => ctx.guarded(value, &guards).map(Some),
+            Err(error)
+                if matches!(error.kind, ErrorKind::Undefined { .. })
+                    && reads_undefined(integrator, bare)? =>
+            {
+                Ok(None)
+            }
+            Err(error) => Err(error),
+        }
+    };
     for factor in &factors {
         let expression = crate::build::parameter_polynomial(builder, factor)?;
         let solved = if depth < DEEPEST_CASE {
-            solve_linear(builder, factor)?
+            match solve_linear(builder, factor)? {
+                Some(solution) => Some((None, solution)),
+                None => solve_through_coefficient(builder, factor)?
+                    .map(|(coefficient, solution)| (Some(coefficient), solution)),
+            }
         } else {
             None
         };
         match solved {
-            Some((parameter, value)) => {
-                // Where the substitution is undefined, so is the integrand
-                // for every `x`: no branch is needed (the generic value is
-                // undefined there too).
-                let special =
-                    match verin_rewriting::substitute(ctx, integrand, &[(parameter, value)]) {
-                        Ok(special) => special,
-                        Err(error) if matches!(error.kind, ErrorKind::Undefined { .. }) => {
-                            continue;
-                        }
-                        Err(error) => return Err(error),
-                    };
-                let value = integrator.integrate(special, depth + 1)?;
-                arguments.push(value);
-                arguments.push(ctx.construct_builtin(BuiltinFunction::Equal, &[expression, zero])?);
+            Some((coefficient, (parameter, value))) => {
+                // A coefficient `k` of the solved parameter that may vanish
+                // comes first: where `k = 0` the integrand is integrated
+                // again with `k` solved instead, so `parameter = value`
+                // never divides by zero.
+                if let Some((k, (k_parameter, k_value))) = coefficient
+                    && let Some(value) = special(k_parameter, k_value)?
+                {
+                    arguments.push(value);
+                    arguments.push(ctx.construct_builtin(BuiltinFunction::Equal, &[k, zero])?);
+                }
+                if let Some(value) = special(parameter, value)? {
+                    arguments.push(value);
+                    arguments
+                        .push(ctx.construct_builtin(BuiltinFunction::Equal, &[expression, zero])?);
+                }
             }
             None => unsolved
                 .push(ctx.construct_builtin(BuiltinFunction::NotEqual, &[expression, zero])?),
@@ -83,6 +137,23 @@ pub(crate) fn split(
         arguments.push(otherwise);
     }
     ctx.construct_builtin(BuiltinFunction::Piecewise, &arguments)
+}
+
+/// Whether `e` is a rational function whose reading divides by an
+/// identically zero denominator: then it is undefined for every `x`, like
+/// an integrand whose substitution is undefined.
+fn reads_undefined(integrator: &Integrator<'_, '_>, e: Expr) -> Result<bool, Error> {
+    let ctx = integrator.ctx;
+    let mut dependence = crate::dependence::Dependence::new(integrator.variable);
+    let Some(parameters) = crate::reading::parameters(ctx, &mut dependence, e)? else {
+        return Ok(false);
+    };
+    let field = crate::field::ParameterField::new(ctx, parameters.len());
+    match crate::reading::read(&field, &dependence, &parameters, e) {
+        Ok(_) => Ok(false),
+        Err(error) if matches!(error.kind, ErrorKind::Undefined { .. }) => Ok(true),
+        Err(error) => Err(error),
+    }
 }
 
 /// The distinct irreducible factors of `c`; a monomial's are its
@@ -159,6 +230,50 @@ fn solve_linear(builder: &Builder<'_, '_>, c: &Polynomial) -> Result<Option<(Exp
         let scale = Rational::new(Integer::from_i64(-1), coefficient, ctx.run())?;
         let value = builder.multiply(&[builder.rational(&scale)?, rest])?;
         return Ok(Some((parameter, value)));
+    }
+    Ok(None)
+}
+
+/// `c = 0` solved for a parameter symbol `p` in which `c = k p + r` is
+/// linear with a coefficient `k` that is not a number but is itself solved
+/// by [`solve_linear`]: `(k, (k's parameter, its value), (p, -r/k))`.
+#[allow(clippy::type_complexity)]
+fn solve_through_coefficient(
+    builder: &Builder<'_, '_>,
+    c: &Polynomial,
+) -> Result<Option<((Expr, (Expr, Expr)), (Expr, Expr))>, Error> {
+    let ctx = builder.ctx;
+    for (index, &parameter) in builder.parameters.iter().enumerate() {
+        if !matches!(ctx.view(parameter)?, NodeView::Symbol(_)) {
+            continue;
+        }
+        let mut coefficient = Vec::new();
+        let mut rest = Vec::new();
+        let mut linear = true;
+        for (monomial, value) in c.terms() {
+            match monomial.exponents()[index] {
+                0 => rest.push((monomial.clone(), value.clone())),
+                1 => coefficient.push((monomial.with_exponent(index, 0), value.clone())),
+                _ => linear = false,
+            }
+        }
+        if !linear || coefficient.is_empty() {
+            continue;
+        }
+        let k = Polynomial::new(c.variable_count(), c.order(), coefficient)
+            .map_err(polynomial_error)?;
+        if k.total_degree().unwrap_or(0) == 0 {
+            continue;
+        }
+        let Some(k_solution) = solve_linear(builder, &k)? else {
+            continue;
+        };
+        let rest =
+            Polynomial::new(c.variable_count(), c.order(), rest).map_err(polynomial_error)?;
+        let k = crate::build::parameter_polynomial(builder, &k)?;
+        let rest = crate::build::parameter_polynomial(builder, &rest)?;
+        let value = builder.divide(builder.multiply(&[builder.integer(-1)?, rest])?, k)?;
+        return Ok(Some(((k, k_solution), (parameter, value))));
     }
     Ok(None)
 }

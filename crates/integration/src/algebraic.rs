@@ -2,14 +2,23 @@
 //! fractional power of a linear fractional function, use its positive
 //! root as coordinate. A quadratic square root can instead use an Euler
 //! coordinate through a rational point of its conic.
+//!
+//! A linear fractional radicand `(a x + c)/(h x + j)` with parameters is
+//! charted even when `a j − c h` may vanish: the chart's answer holds where
+//! it does not, and the points where it does are integrated again with a
+//! parameter solved for ([`crate::cases::split`]); there the radicand is
+//! constant. Two radicals of linear functions become one radical of their
+//! ratio first ([`merge`]).
 
 mod binomial;
 mod euler;
+mod merge;
 mod quadratic;
 
 use verin_kernel::{
     BuiltinFunction as B, Ctx, Error, ErrorKind, Expr, IdSet, NodeView, SymbolOptions, Truth,
 };
+use verin_polynomials::MultivariateIntegerPolynomial;
 use verin_rewriting::{decide_condition, is_complete, substitute_exact};
 
 use crate::{
@@ -21,6 +30,20 @@ use crate::{
 };
 
 const MAX_NODES: usize = 96;
+
+/// Which changes of coordinate to try. `auto` tries the charts that need
+/// no case split before Rubi's rules (which read many such integrands
+/// directly and more cheaply), and the rest only after them.
+#[derive(Clone, Copy, PartialEq, Eq)]
+pub(crate) enum Charts {
+    /// Charts whose determinant is decided nonzero, and the recurrences.
+    Settled,
+    /// Only what `Settled` leaves out: charts split on a determinant that
+    /// may vanish, and two linear radicals merged into one.
+    Split,
+    /// Both.
+    Every,
+}
 const MAX_CHARTS: u32 = 3;
 
 struct Power {
@@ -77,6 +100,9 @@ struct Chart {
     at: Expr,
     inverse: Expr,
     root: Expr,
+    /// When `a j − c h` may vanish: its numerator over the radicand's
+    /// parameters, which the answer is split on.
+    degenerate: Option<(MultivariateIntegerPolynomial, Vec<Expr>)>,
 }
 
 fn chart(
@@ -85,6 +111,7 @@ fn chart(
     degree: i64,
     depth: u32,
     extended: bool,
+    charts: Charts,
 ) -> Result<Option<Chart>, Error> {
     let ctx = i.ctx;
     let mut dep = Dependence::new(i.variable);
@@ -115,16 +142,38 @@ fn chart(
         let c = k.expression(&b, &f.numerator.coefficient(&k, 0))?;
         let h = k.expression(&b, &f.denominator.coefficient(&k, 1))?;
         let j = k.expression(&b, &f.denominator.coefficient(&k, 0))?;
-        if !nonzero(sub(ctx.multiply(a, j)?, ctx.multiply(c, h)?)?)? {
+        let mut degenerate = None;
+        let determinant = sub(ctx.multiply(a, j)?, ctx.multiply(c, h)?)?;
+        if !nonzero(determinant)? {
             // A zero determinant would make N/D the constant a/h when
             // h is nonzero. If that constant is nonpositive, this chart's
             // positive-base guard already excludes the degeneration.
-            if !nonzero(h)? {
-                return Ok(None);
-            }
-            let nonpositive = ctx.construct_builtin(B::LessOrEqual, &[b.divide(a, h)?, zero])?;
-            if decide_condition(ctx, nonpositive)? != Truth::True {
-                return Ok(None);
+            let excluded = nonzero(h)? && {
+                let nonpositive =
+                    ctx.construct_builtin(B::LessOrEqual, &[b.divide(a, h)?, zero])?;
+                decide_condition(ctx, nonpositive)? == Truth::True
+            };
+            if !excluded {
+                if charts == Charts::Settled {
+                    return Ok(None);
+                }
+                // Otherwise chart where the determinant is nonzero, and
+                // split on its numerator (a parameter polynomial).
+                let vanishes = ctx.construct_builtin(B::Equal, &[determinant, zero])?;
+                let determinant = k.subtract(
+                    &k.multiply(
+                        &f.numerator.coefficient(&k, 1),
+                        &f.denominator.coefficient(&k, 0),
+                    )?,
+                    &k.multiply(
+                        &f.numerator.coefficient(&k, 0),
+                        &f.denominator.coefficient(&k, 1),
+                    )?,
+                )?;
+                if k.is_zero(&determinant) || decide_condition(ctx, vanishes)? == Truth::True {
+                    return Ok(None);
+                }
+                degenerate = Some((determinant.numerator, b.parameters.clone()));
             }
         }
         let t = coordinate(ctx, depth, true)?;
@@ -143,6 +192,7 @@ fn chart(
             at,
             inverse,
             root: t,
+            degenerate,
         }));
     }
     let parameter_limit = if extended { 3 } else { 0 };
@@ -185,6 +235,7 @@ fn chart(
             at: i.variable,
             inverse: t,
             root,
+            degenerate: None,
         }));
     }
     euler::chart(&b, base, t, [a, h, c], discriminant, extended)
@@ -284,7 +335,7 @@ pub(crate) enum Early {
 
 #[cold]
 #[inline(never)]
-pub(crate) fn integrate_early(i: &Integrator<'_, '_>, e: Expr) -> Result<Early, Error> {
+pub(crate) fn integrate_early(i: &Integrator<'_, '_>, e: Expr, cases: u32) -> Result<Early, Error> {
     if !i.is_real(i.variable)? {
         return Ok(Early::NoAnswer);
     }
@@ -293,10 +344,12 @@ pub(crate) fn integrate_early(i: &Integrator<'_, '_>, e: Expr) -> Result<Early, 
         if prefer_rubi(i, e, &radicals)? {
             return Ok(Early::Defer);
         }
-        Ok(match with_radicals(i, e, &radicals)? {
-            Some(answer) => Early::Found(answer),
-            None => Early::NoAnswer,
-        })
+        Ok(
+            match with_radicals(i, e, &radicals, cases, Charts::Settled)? {
+                Some(answer) => Early::Found(answer),
+                None => Early::NoAnswer,
+            },
+        )
     })();
     match attempt {
         Err(Error {
@@ -307,11 +360,20 @@ pub(crate) fn integrate_early(i: &Integrator<'_, '_>, e: Expr) -> Result<Early, 
     }
 }
 
-pub(crate) fn integrate(i: &Integrator<'_, '_>, e: Expr) -> Result<Option<Expr>, Error> {
+/// `∫ e` through a change of coordinates that rationalizes its radicals;
+/// `cases` is the depth of parameter case splits already around `e`.
+pub(crate) fn integrate(
+    i: &Integrator<'_, '_>,
+    e: Expr,
+    cases: u32,
+    charts: Charts,
+) -> Result<Option<Expr>, Error> {
     if !i.is_real(i.variable)? {
         return Ok(None);
     }
-    match powers(i.ctx, i.variable, e).and_then(|radicals| with_radicals(i, e, &radicals)) {
+    match powers(i.ctx, i.variable, e)
+        .and_then(|radicals| with_radicals(i, e, &radicals, cases, charts))
+    {
         Err(error) if matches!(error.kind, ErrorKind::Undefined { .. }) => Ok(None),
         other => other,
     }
@@ -321,12 +383,22 @@ fn with_radicals(
     i: &Integrator<'_, '_>,
     e: Expr,
     radicals: &[Power],
+    cases: u32,
+    charts: Charts,
 ) -> Result<Option<Expr>, Error> {
     if radicals.is_empty() {
         return Ok(None);
     }
-    if let Some(v) = solve(i, e, 0, radicals, false)? {
+    if let Some(v) = solve(i, e, 0, radicals, false, cases, charts)? {
         return Ok(Some(v));
+    }
+    if charts != Charts::Settled
+        && let Some(v) = merge::integrate(i, e, radicals, cases)?
+    {
+        return Ok(Some(v));
+    }
+    if charts == Charts::Split {
+        return Ok(None);
     }
     if let Some(v) = quadratic::integrate(i, e, radicals)? {
         return Ok(Some(v));
@@ -336,7 +408,7 @@ fn with_radicals(
     }
     // Late chart: its algebraic coefficients can be much costlier
     // than the dedicated quadratic recurrence or rational charts.
-    solve(i, e, 0, radicals, true)
+    solve(i, e, 0, radicals, true, cases, charts)
 }
 
 fn solve(
@@ -345,6 +417,8 @@ fn solve(
     depth: u32,
     radicals: &[Power],
     extended: bool,
+    cases: u32,
+    charts: Charts,
 ) -> Result<Option<Expr>, Error> {
     if depth == MAX_CHARTS || radicals.is_empty() {
         return Ok(None);
@@ -360,9 +434,12 @@ fn solve(
         if tried.len() > MAX_CHARTS as usize {
             break;
         }
-        let Some(c) = chart(i, p.base, p.denominator, depth, extended)? else {
+        let Some(c) = chart(i, p.base, p.denominator, depth, extended, charts)? else {
             continue;
         };
+        if charts == Charts::Split && c.degenerate.is_none() {
+            continue;
+        }
         let t = c.variable;
         let lower = Integrator {
             ctx,
@@ -402,7 +479,20 @@ fn solve(
             && is_complete(ctx, v)?
         {
             v
-        } else if let Some(v) = solve(&lower, body, depth + 1, &powers(ctx, t, body)?, extended)? {
+        } else if let Some(v) = solve(
+            &lower,
+            body,
+            depth + 1,
+            &powers(ctx, t, body)?,
+            extended,
+            0,
+            // A new coordinate: nothing in it was tried before.
+            if charts == Charts::Split {
+                Charts::Every
+            } else {
+                charts
+            },
+        )? {
             v
         } else {
             continue;
@@ -410,10 +500,95 @@ fn solve(
         let primitive = ctx.guarded(primitive, &guards)?;
         let result = substitute_exact(ctx, primitive, &[(t, c.at)])?;
         let positive = ctx.construct_builtin(B::Greater, &[p.base, b.integer(0)?])?;
-        let result = i.with_derivative_guards(ctx.guarded(result, &[positive])?)?;
+        let mut result = i.with_derivative_guards(ctx.guarded(result, &[positive])?)?;
+        if let Some((determinant, parameters)) = c.degenerate {
+            // The points where the radicand is constant, integrated again.
+            let builder = i.builder(parameters)?;
+            result = crate::cases::split_with(
+                i,
+                &builder,
+                e,
+                result,
+                &[determinant],
+                cases,
+                &|special, cases| again(i, special, cases),
+            )?;
+        }
+        // A degenerate branch left unevaluated must not preempt the
+        // other methods.
+        if !is_complete(ctx, result)? {
+            continue;
+        }
         if depth != 0 || i.checked_candidate(e, result)? {
             return Ok(Some(result));
         }
     }
     Ok(None)
+}
+
+/// `∫ e` where a chart's radicand is constant. Its other radicals still
+/// need changes of coordinates, which the algorithms behind Rubi's
+/// residuals do not otherwise try.
+fn again(i: &Integrator<'_, '_>, e: Expr, cases: u32) -> Result<Expr, Error> {
+    let e = constant_radicands(i, e)?;
+    let value = i.integrate(e, cases)?;
+    if i.method == Method::Algorithms
+        && !is_complete(i.ctx, value)?
+        && let Some(answer) = i.change_coordinates(e, cases)?
+        && is_complete(i.ctx, answer)?
+    {
+        return Ok(answer);
+    }
+    Ok(value)
+}
+
+/// `e` with each fractional power of a radicand that reads as a constant
+/// (`(3 x + 3 b/2)/(2 x + b)` is `3/2` wherever it is defined) taken of that
+/// constant: equal wherever `e` is defined.
+fn constant_radicands(i: &Integrator<'_, '_>, e: Expr) -> Result<Expr, Error> {
+    let ctx = i.ctx;
+    let mut replacements = Vec::new();
+    for r in powers(ctx, i.variable, e)? {
+        let mut dependence = Dependence::new(i.variable);
+        let Some(parameters) = reading::parameters(ctx, &mut dependence, r.base)? else {
+            continue;
+        };
+        let b = i.builder(parameters)?;
+        let k = ParameterField::new(ctx, b.parameters.len());
+        let f = match reading::read(&k, &dependence, &b.parameters, r.base) {
+            Ok(f) => f,
+            Err(error) if matches!(error.kind, ErrorKind::Undefined { .. }) => continue,
+            Err(error) => return Err(error),
+        };
+        // N/D is the constant lc(N)/lc(D) when N lc(D) = D lc(N).
+        if f.denominator.is_zero()
+            || f.numerator.is_zero()
+            || f.numerator.degree_or_zero() != f.denominator.degree_or_zero()
+        {
+            continue;
+        }
+        let (n, d) = (
+            f.numerator.leading_coefficient(&k),
+            f.denominator.leading_coefficient(&k),
+        );
+        let cross = crate::polynomial::subtract(
+            &k,
+            &crate::polynomial::scale(&k, &f.numerator, &d)?,
+            &crate::polynomial::scale(&k, &f.denominator, &n)?,
+        )?;
+        if !cross.is_zero() {
+            continue;
+        }
+        let constant = k.expression(&b, &k.divide(&n, &d)?)?;
+        let exponent = ctx.rational(verin_kernel::Rational::new(
+            verin_kernel::Integer::from_i64(r.numerator),
+            verin_kernel::Integer::from_i64(r.denominator),
+            ctx.run(),
+        )?)?;
+        replacements.push((r.expression, ctx.power(constant, exponent)?));
+    }
+    if replacements.is_empty() {
+        return Ok(e);
+    }
+    substitute_exact(ctx, e, &replacements)
 }

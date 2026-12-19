@@ -70,6 +70,10 @@ fn integer_root(value: &Integer, degree: u32) -> Option<i64> {
     if value < 0 {
         return None;
     }
+    if degree == 2 {
+        let root = value.isqrt();
+        return (root * root == value).then_some(root);
+    }
     let (mut low, mut high) = (0i64, 1i64 << (64 / degree.max(1)).min(62));
     while low < high {
         let middle = low + (high - low + 1) / 2;

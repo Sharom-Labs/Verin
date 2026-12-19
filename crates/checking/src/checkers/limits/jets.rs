@@ -179,14 +179,14 @@ pub(super) fn check(
             }
             let reciprocal = evaluator.apply(
                 BuiltinFunction::Power.id(),
-                vec![
+                &[
                     denominator[n].clone(),
                     Evaluation::Value(Gaussian::from_i64(-1)),
                 ],
             )?;
             let ratio = evaluator.apply(
                 BuiltinFunction::Multiply.id(),
-                vec![numerator[m].clone(), reciprocal],
+                &[numerator[m].clone(), reciprocal],
             )?;
             if m == n {
                 let expected = Expected::Value(ratio);

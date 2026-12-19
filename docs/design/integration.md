@@ -20,6 +20,9 @@ the latter, split by the sign of the discriminant, and use a rational
 primitive at a double pole. Linear and constant denominators are the
 zero-leading-coefficient cases. This uses the explicit discriminant
 condition rather than asking which parameter must vanish to produce it.
+The algorithms that fill Rubi's residuals and the integrals in a radical
+chart's coordinate use it too, but only where the logarithmic algorithm's
+answer is incomplete (for example `∫ 1/(b t² + a d − b c)`).
 
 ## When no method succeeds
 
@@ -365,7 +368,12 @@ between logarithms and arctangents. With real parameters it becomes a case split
 **Case splits.** Working over ℚ(parameters), every inverted non-constant numerator is a
 condition. Each irreducible factor `c` of a condition that can be solved linearly for a
 parameter is substituted (`c = 0`) and the integrand integrated again as its own branch,
-to depth 3. The branches are, in order: the specialized ones, the generic answer under
+to depth 3. When `c = k p + r` is linear in a parameter `p` whose coefficient `k` is not a
+number but is itself solved linearly, the branch `k = 0` (with `k` solved) comes first, then
+`p = −r/k`, which then never divides by zero: `a d − b c` gives `d = 0`, then `a = b c/d`.
+A special integrand that divides by an identically zero denominator is undefined for every
+`x` and needs no branch, as when the substitution itself is undefined. The branches are, in
+order: the specialized ones, the generic answer under
 `c ≠ 0` for the unsolved conditions, and `otherwise=integral(f, x)` when some condition was
 not solvable. Examples:
 
@@ -556,7 +564,22 @@ downward conic with positive discriminant, may have an exact algebraic
 height. Nondegeneracy and the needed signs must be decided. A bounded sequence of changes can
 rationalize nested radicals. The inverse needs a nonzero determinant;
 if the zero-determinant fraction is constant and nonpositive, the
-positive-base chart already excludes that case. The positive-base and
+positive-base chart already excludes that case. A determinant that may
+vanish (`d` in `√(c + d x)`, `a d − b c` in `√((a + b x)/(c + d x))`) is
+split on like the rational algorithm's coefficients: the chart's answer
+holds where it is nonzero, and where it vanishes, solved for a parameter,
+the radicand is a constant and the integrand is integrated again. Two
+radicals of linear functions with exponents `p` and `r`, `p + r` an
+integer, become one: `u^p v^r = R (u/v)^p v^(p+r)`, where `R` is constant
+on every interval where `u v ≠ 0` (with principal powers,
+`log(u/v) − log u + log v` is `2πi n` for an integer `n` that changes only
+where `u` or `v` changes sign). The answer is `R` times the chart's answer
+for the single radical, guarded by `u ≠ 0` and `v ≠ 0`, as for Rubi's
+piecewise constant extraction. This reaches `∫ 1/(√(a + b x) √(c + d x))`.
+In `auto`, the charts that need such a split and the merged radicals come
+only with the changes of coordinates after Rubi's rules: before them, Rubi
+keeps the integrands it reads directly and more cheaply.
+The positive-base and
 derivative guards survive pullback, and
 an independent derivative check must accept the candidate. This is not a
 general algebraic-function integrator and does not affect explicit method
