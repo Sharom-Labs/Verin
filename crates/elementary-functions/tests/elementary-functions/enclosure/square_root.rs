@@ -12,26 +12,30 @@ fn endpoints(x: &Ball) -> (Dyadic, Dyadic) {
     )
 }
 
+fn reference_real_root(ctx: &Ctx<'_>, bits: u64, radius: Dyadic) -> Result<(), Error> {
+    let midpoint = Dyadic::from_parts(Integer::from_i64(5), -2)?;
+    let id = ctx.registry().function("sqrt").unwrap();
+    let input = Ball::new(midpoint, &radius)?;
+    let image = enclose(ctx, id, &[Region::real(input.clone())], bits)?;
+    assert!(image.narrower_than(bits as i64 - 8));
+    let (a, b) = endpoints(&input);
+    let (l, h) = endpoints(&image.real);
+    assert!(l.signum() > 0);
+    assert!(l.multiply(&l, ctx.run())? <= a);
+    assert!(h.multiply(&h, ctx.run())? >= b);
+    Ok(())
+}
+
 #[test]
 fn high_precision_real_square_root_bounds_both_input_endpoints() {
+    with_ctx(|ctx| reference_real_root(ctx, BITS, Dyadic::power_of_two(-(BITS as i64) + 4)));
+}
+
+#[test]
+fn short_real_square_root_bounds_the_exact_radicand() {
     with_ctx(|ctx| {
-        let midpoint = Dyadic::from_parts(Integer::from_i64(5), -2)?;
-        let id = ctx.registry().function("sqrt").unwrap();
-        for (bits, radius) in [
-            (61, Dyadic::ZERO),
-            (69, Dyadic::ZERO),
-            (BITS, Dyadic::power_of_two(-(BITS as i64) + 4)),
-        ] {
-            let input = Ball::new(midpoint.clone(), &radius)?;
-            let image = enclose(ctx, id, &[Region::real(input.clone())], bits)?;
-            assert!(image.narrower_than(bits as i64 - 8));
-            let (a, b) = endpoints(&input);
-            let (l, h) = endpoints(&image.real);
-            assert!(l.signum() > 0);
-            assert!(l.multiply(&l, ctx.run())? <= a);
-            assert!(h.multiply(&h, ctx.run())? >= b);
-        }
-        Ok(())
+        reference_real_root(ctx, 61, Dyadic::ZERO)?;
+        reference_real_root(ctx, 69, Dyadic::ZERO)
     });
 }
 

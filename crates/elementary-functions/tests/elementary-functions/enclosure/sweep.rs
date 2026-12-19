@@ -406,21 +406,33 @@ fn short_real_series_enclose_independent_values() {
     });
 }
 
-#[test]
-fn short_complex_circular_series_enclose_independent_values() {
+fn short_complex_value_contains_reference(function: Function) {
     with_ctx(|ctx| {
         let bits = 61;
         let point = Region::exact(ctx, &rational(ctx, -5, 4), &rational(ctx, -3, 8));
-        for function in [Function::Exp, Function::Sin, Function::Cos] {
-            let name = function.name();
-            let f = ctx.registry().function(name).unwrap();
-            let actual = enclose(ctx, f, std::slice::from_ref(&point), bits)?;
-            let reference = expected(function, &point, bits + 40).unwrap();
-            assert!(contains(&actual, &reference), "{name}");
-            assert!(actual.narrower_than(bits as i64 - 8), "{name}");
-        }
+        let name = function.name();
+        let f = ctx.registry().function(name).unwrap();
+        let actual = enclose(ctx, f, std::slice::from_ref(&point), bits)?;
+        let reference = expected(function, &point, bits + 40).unwrap();
+        assert!(contains(&actual, &reference), "{name}");
+        assert!(actual.narrower_than(bits as i64 - 8), "{name}");
         Ok(())
     });
+}
+
+#[test]
+fn short_complex_exp_encloses_an_independent_value() {
+    short_complex_value_contains_reference(Function::Exp);
+}
+
+#[test]
+fn short_complex_sin_encloses_an_independent_value() {
+    short_complex_value_contains_reference(Function::Sin);
+}
+
+#[test]
+fn short_complex_cos_encloses_an_independent_value() {
+    short_complex_value_contains_reference(Function::Cos);
 }
 
 #[test]
