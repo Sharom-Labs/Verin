@@ -5,6 +5,7 @@ mod exact;
 mod facts;
 mod guards;
 pub mod infinite;
+mod kronecker;
 mod multiply;
 mod piecewise;
 mod power;
@@ -101,7 +102,8 @@ pub fn register(builder: &mut RegistryBuilder) -> Result<(), RegistrationError> 
         }
         builder.builtin_function(function, descriptor)?;
     }
-    piecewise::register(builder)
+    piecewise::register(builder)?;
+    kronecker::register(builder)
 }
 
 /// Keys collected on the stack up to this many; more go to the heap.

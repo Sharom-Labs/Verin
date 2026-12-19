@@ -183,3 +183,19 @@ fn closed_quadratic_radicals_preserve_the_principal_branch_and_decline_unknown_s
     );
     assert_eq!(simplified_with(&[], "1/(1+sqrt(x))", options), "1/(√x + 1)");
 }
+
+#[test]
+fn kronecker_delta_is_idempotent_but_cannot_drop_a_partial_argument() {
+    with_ctx(|ctx| {
+        let delta = parse(ctx, "kronecker_delta(x, y)");
+        let options = SimplifyOptions {
+            method: methods(&["kronecker"]),
+            ..Default::default()
+        };
+        let input = parse(ctx, "kronecker_delta(x, y)^4");
+        assert_eq!(ctx.simplify(input, options.clone())?, delta);
+        let partial = parse(ctx, "kronecker_delta(1/x, 1/x)");
+        assert_eq!(ctx.simplify(partial, options)?, partial);
+        Ok(())
+    });
+}

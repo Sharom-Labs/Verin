@@ -21,6 +21,7 @@ pub mod derivatives;
 mod enclosures;
 mod evaluate;
 mod gaussian;
+mod kronecker;
 mod lifted;
 pub mod limits;
 pub mod matrices;
@@ -211,6 +212,12 @@ fn check_simplify(ctx: &Ctx<'_>, inputs: &[Value], output: &Value) -> Result<Evi
             } if function == BuiltinFunction::Add.id() => {
                 radicals::identity(ctx, *expression, arguments)?
             }
+            NodeView::Call { function, .. }
+                if Some(function) == ctx.registry().function("kronecker_delta") =>
+            {
+                kronecker::idempotent(ctx, *expression, *result)?
+            }
+            NodeView::Integer(n) if n.to_i64() == Some(1) => kronecker::diagonal(ctx, *expression)?,
             _ => false,
         }
     {

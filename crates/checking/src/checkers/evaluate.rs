@@ -213,6 +213,16 @@ impl<'c, 'w> Evaluator<'c, 'w> {
                 None => self.box_fold(is_sum, &values),
             };
         }
+        if values.len() == 2 && Some(function) == self.ctx.registry().function("kronecker_delta") {
+            return Ok(match values.as_slice() {
+                [Evaluation::Value(a), Evaluation::Value(b)] => Evaluation::Value(if a == b {
+                    Gaussian::ONE
+                } else {
+                    Gaussian::ZERO
+                }),
+                _ => Evaluation::Undecided,
+            });
+        }
         let Some(hook) = self.enclosures.hook(function) else {
             return Ok(Evaluation::Unknown);
         };

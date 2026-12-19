@@ -72,6 +72,7 @@ module and a line.
 | `piecewise` | built; initial rule set for review | Zip binary sums and products with identical ordered piecewise tests, using strict scalar arithmetic on corresponding branches. Leave unmatched tests and unproved instances in place; never form a cross-product of branches. | `piecewiseZipStrict` |
 | `radicals.denest` | built; initial rule set for review | Real quadratic surd denesting with exact integral coefficients: `√(a + b√c)` for `a,c > 0` and a nonnegative square discriminant `a² − b²c`. The result is the nonnegative root, including the sign when `b < 0`. | `simplifyRadicalPositiveSquare` |
 | `radicals.rationalize` | built; initial rule set for review | `1/(a + b√c) → (a − b√c)/(a² − b²c)` for closed integer coefficients, `c > 0`, and a nonzero norm; verify the inverse by multiplication. | `simplifyRadicalInverse` |
+| `kronecker` | built; initial rule set for review | The Kronecker equality indicator `kronecker_delta(a,b)` has values 0 or 1 on finite scalar indices. Fold the symbolic diagonal when its index is a bare symbol, and drop positive integer powers without dropping the indices or their definedness. | `kroneckerDiagonal`, `kroneckerPositivePower` |
 | `terms` | **proposed** | collect terms sharing a factor: `a·x + b·x + c → c + x·(a + b)` | none (ring identity) |
 
 Simplify theorems are in `lean/Verin/Rules/Simplification.lean` and
@@ -79,7 +80,7 @@ Simplify theorems are in `lean/Verin/Rules/Simplification.lean` and
 Mathlib (the file compiles; it was checked with Lean v4.36.0 and the
 project's Mathlib). The bounded Fu implementation is not a transcription of
 all published Fu chains. Other unbuilt work includes `gamma.*`,
-`bessel` and `kronecker`.
+and `bessel`.
 
 Examples (`crates/simplification/tests/simplification/methods.rs`):
 
@@ -208,6 +209,10 @@ searches: ordinary powers need not call rules for a tower, product, or
 quadratic sum. The same 27 cases again agree; median ratios were 0.990×,
 0.999×, and 0.996×, with worst observed per-case medians of 1.025×,
 1.026×, and 1.015×, within variation across alternating runs.
+
+The Kronecker batch kept the same rule ordering and the same 27 results.
+Median new/old ratios were 0.995×, 0.999×, and 1.001×; maximum per-case
+medians were 1.023×, 1.028× and 1.035×, within pair-to-pair variation.
 
 ## Custom methods
 

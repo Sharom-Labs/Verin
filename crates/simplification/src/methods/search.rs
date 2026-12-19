@@ -35,7 +35,8 @@ impl Move {
             | "components"
             | "piecewise"
             | "radicals.denest"
-            | "radicals.rationalize" => {
+            | "radicals.rationalize"
+            | "kronecker" => {
                 moves.push(Self::Guarded(method));
                 if method.name == "logs" {
                     moves.extend([Self::LogOfExp, Self::LogOfPower]);
@@ -58,12 +59,21 @@ impl Move {
         }
     }
 
-    pub(crate) fn applies(self, function: FunctionId, base: Option<FunctionId>) -> bool {
+    pub(crate) fn applies(
+        self,
+        function: FunctionId,
+        base: Option<FunctionId>,
+        named: Option<FunctionId>,
+    ) -> bool {
         let is = |b: B| function == b.id();
         match self {
+            Self::Guarded(method) if method.named => {
+                named.is_some() && (Some(function) == named || (is(B::Power) && base == named))
+            }
             Self::Guarded(method) => {
                 method.has_head(function)
-                    && method.base_head.is_none_or(|head| base == Some(head.id()))
+                    && (!is(B::Power)
+                        || method.base_head.is_none_or(|head| base == Some(head.id())))
             }
             Self::Angle => is(B::Sin) || is(B::Cos),
             Self::ProductToSum => is(B::Multiply),

@@ -95,4 +95,18 @@ theorem simplifyRadicalInverse (x y : ℂ) (h : x * y = 1) : x⁻¹ = y := by
   calc x⁻¹ = x⁻¹ * (x * y) := by rw [h, mul_one]
        _ = y := by rw [← mul_assoc, inv_mul_cancel₀ hx, one_mul]
 
+/- kronecker -/
+
+open Classical in
+@[expose] noncomputable def kroneckerDelta (a b : ℂ) : ℂ := if a = b then 1 else 0
+
+open Classical in
+theorem kroneckerEvaluate (a b : ℂ) : kroneckerDelta a b = if a = b then 1 else 0 := rfl
+
+theorem kroneckerDiagonal (a : ℂ) : kroneckerDelta a a = 1 := by simp [kroneckerDelta]
+
+theorem kroneckerPositivePower (a b : ℂ) (n : ℕ) (hn : n ≠ 0) :
+    kroneckerDelta a b ^ n = kroneckerDelta a b := by
+  by_cases h : a = b <;> simp [kroneckerDelta, h, hn]
+
 end Verin.Rules

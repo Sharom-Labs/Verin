@@ -10,6 +10,7 @@
 mod components;
 mod fu;
 mod fu_chains;
+mod kronecker;
 mod logs;
 mod piecewise;
 mod powers;
@@ -51,6 +52,8 @@ pub struct Method {
     /// A cheap head filter before constructing proposal state. Methods
     /// with dynamic applicability use the predicate below instead.
     heads: &'static [B],
+    /// A named function which is also accepted as the head or (for Power) the base.
+    named: bool,
     /// When present, the Power base must have this head.
     base_head: Option<B>,
     pub(crate) applies: Option<Applicability>,
@@ -73,6 +76,7 @@ pub const FAMILIES: &[&str] = &[
     "components",
     "piecewise",
     "radicals",
+    "kronecker",
 ];
 
 /// Every built-in method, in the order they run (the order of a selection
@@ -84,6 +88,7 @@ pub static METHODS: &[Method] = &[
         description: "Pythagorean identities (also hyperbolic), power reduction to double angles, sin·cos to a double angle, sin/cos to tan.",
         run: trig::matching,
         heads: &[B::Add, B::Multiply],
+        named: false,
         base_head: None,
         applies: None,
     },
@@ -93,6 +98,7 @@ pub static METHODS: &[Method] = &[
         description: "Checked angle contractions supplied by the trig umbrella.",
         run: trig_checked::simplify,
         heads: &[B::Add],
+        named: false,
         base_head: None,
         applies: Some(trig_checked::applies),
     },
@@ -102,6 +108,7 @@ pub static METHODS: &[Method] = &[
         description: "Circular trigonometric transformations, including angle addition and multiple angles.",
         run: fu::simplify,
         heads: &[],
+        named: false,
         base_head: None,
         applies: Some(fu::applies),
     },
@@ -111,6 +118,7 @@ pub static METHODS: &[Method] = &[
         description: "Unfold haversine-family definitions if the matching result is smaller.",
         run: uncommon::simplify,
         heads: &[],
+        named: false,
         base_head: None,
         applies: Some(uncommon::applies),
     },
@@ -120,6 +128,7 @@ pub static METHODS: &[Method] = &[
         description: "exp(a)·exp(b) to exp(a + b); x^a·y^a to (x·y)^a for nonnegative real x and y.",
         run: powers::combine,
         heads: &[B::Multiply],
+        named: false,
         base_head: None,
         applies: None,
     },
@@ -129,6 +138,7 @@ pub static METHODS: &[Method] = &[
         description: "(x^a)^b to x^(a·b) for positive real x and real a; sqrt(x²) to |x| for real x.",
         run: powers::denest,
         heads: &[B::Power],
+        named: false,
         base_head: Some(B::Power),
         applies: None,
     },
@@ -138,6 +148,7 @@ pub static METHODS: &[Method] = &[
         description: "c·log(a) + c·log(b) to c·log(a·b) when a is positive; exp(c·log(x)) to x^c.",
         run: logs::logs,
         heads: &[B::Add, B::Exp],
+        named: false,
         base_head: None,
         applies: None,
     },
@@ -147,6 +158,7 @@ pub static METHODS: &[Method] = &[
         description: "Rational normalization of a whole arithmetic tree: cancel common factors (keeping holes as guards), or factor a polynomial.",
         run: rational::rational,
         heads: &[B::Add, B::Multiply, B::Power],
+        named: false,
         base_head: None,
         applies: None,
     },
@@ -156,6 +168,7 @@ pub static METHODS: &[Method] = &[
         description: "Contract the principal square root of a complex conjugate product to its magnitude.",
         run: components::simplify,
         heads: &[B::Power],
+        named: false,
         base_head: Some(B::Multiply),
         applies: None,
     },
@@ -165,6 +178,7 @@ pub static METHODS: &[Method] = &[
         description: "Zip sums and products of piecewise values with identical ordered tests.",
         run: piecewise::simplify,
         heads: &[B::Add, B::Multiply],
+        named: false,
         base_head: None,
         applies: Some(piecewise::applies),
     },
@@ -174,6 +188,7 @@ pub static METHODS: &[Method] = &[
         description: "Denest a real quadratic surd with a square discriminant.",
         run: radicals::denest,
         heads: &[B::Power],
+        named: false,
         base_head: Some(B::Add),
         applies: Some(radicals::applies),
     },
@@ -183,8 +198,19 @@ pub static METHODS: &[Method] = &[
         description: "Use the conjugate and nonzero rational norm of a closed quadratic denominator.",
         run: radicals::rationalize,
         heads: &[B::Power],
+        named: false,
         base_head: Some(B::Add),
         applies: Some(radicals::reciprocal),
+    },
+    Method {
+        name: "kronecker",
+        family: "kronecker",
+        description: "Reduce the Kronecker delta on the diagonal or under a positive integer power.",
+        run: kronecker::simplify,
+        heads: &[B::Power],
+        named: true,
+        base_head: None,
+        applies: None,
     },
     Method {
         name: "terms",
@@ -192,6 +218,7 @@ pub static METHODS: &[Method] = &[
         description: "Collect terms with a common factor: a·x + b·x to (a + b)·x.",
         run: terms::collect,
         heads: &[B::Add],
+        named: false,
         base_head: None,
         applies: None,
     },
@@ -246,11 +273,13 @@ const fn base_mask(base: Option<B>) -> u64 {
     let mut mask = 0;
     let mut index = 0;
     while index < METHODS.len() {
-        if match (METHODS[index].base_head, base) {
-            (None, _) => true,
-            (Some(a), Some(b)) => a as u32 == b as u32,
-            _ => false,
-        } {
+        if !METHODS[index].named
+            && match (METHODS[index].base_head, base) {
+                (None, _) => true,
+                (Some(a), Some(b)) => a as u32 == b as u32,
+                _ => false,
+            }
+        {
             mask |= 1 << index;
         }
         index += 1;
@@ -261,6 +290,7 @@ const fn base_mask(base: Option<B>) -> u64 {
 pub(crate) fn applicable(
     head: FunctionId,
     base: Option<FunctionId>,
+    named: Option<FunctionId>,
     selected: u64,
 ) -> impl Iterator<Item = usize> {
     const ADD: u64 = head_mask(Some(B::Add));
@@ -268,6 +298,17 @@ pub(crate) fn applicable(
     const POWER: u64 = head_mask(Some(B::Power));
     const EXP: u64 = head_mask(Some(B::Exp));
     const PIECEWISE: u64 = head_mask(Some(B::Piecewise));
+    const NAMED: u64 = {
+        let mut mask = 0;
+        let mut i = 0;
+        while i < METHODS.len() {
+            if METHODS[i].named {
+                mask |= 1 << i;
+            }
+            i += 1;
+        }
+        mask
+    };
     const ALL_HEADS: u64 = head_mask(None);
     let static_mask = match head {
         head if head == B::Add.id() => ADD,
@@ -282,11 +323,13 @@ pub(crate) fn applicable(
                     Some(f) if f == B::Power.id() => TOWER,
                     Some(f) if f == B::Multiply.id() => PRODUCT,
                     Some(f) if f == B::Add.id() => SUM,
+                    Some(f) if Some(f) == named => ORDINARY | NAMED,
                     _ => ORDINARY,
                 }
         }
         head if head == B::Exp.id() => EXP,
         head if head == B::Piecewise.id() => PIECEWISE,
+        head if Some(head) == named => ALL_HEADS | NAMED,
         _ => ALL_HEADS,
     };
     let mut mask = selected & static_mask;
@@ -307,6 +350,7 @@ pub(crate) struct Tools<'c, 'w> {
     pub(crate) measure: Measure,
     pub(crate) sinh: Option<FunctionId>,
     pub(crate) cosh: Option<FunctionId>,
+    pub(crate) kronecker: Option<FunctionId>,
     pub(crate) matching_selected: bool,
     pub(crate) exploring: bool,
 }
@@ -319,6 +363,7 @@ impl<'c, 'w> Tools<'c, 'w> {
             measure: Measure::new(ctx),
             sinh: registry.function("sinh"),
             cosh: registry.function("cosh"),
+            kronecker: registry.function("kronecker_delta"),
             matching_selected: false,
             exploring: false,
         }

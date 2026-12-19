@@ -368,6 +368,15 @@ fn simplify_radicals_can_be_selected_from_c() {
     simplify_with_method(c"radicals.rationalize", "1/(1+sqrt(2))", "sqrt(2)-1");
 }
 
+#[test]
+fn simplify_kronecker_can_be_selected_from_c() {
+    simplify_with_method(
+        c"kronecker",
+        "kronecker_delta(x, y)^4",
+        "kronecker_delta(x, y)",
+    );
+}
+
 fn simplify_with_method(method: &std::ffi::CStr, source: &str, expected: &str) {
     let session = Session::new();
     let input = session.parse(source);

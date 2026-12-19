@@ -375,7 +375,9 @@ impl Engine<'_, '_, '_> {
             }
             let mut best: Option<(u64, usize, crate::rewrite::Rewrite, Duration, usize)> = None;
             let base = crate::methods::base_head(ctx, function, arguments)?;
-            for index in crate::methods::applicable(function, base, self.method_mask) {
+            for index in
+                crate::methods::applicable(function, base, self.tools.kronecker, self.method_mask)
+            {
                 let method = &METHODS[index];
                 if let Some(applies) = method.applies
                     && !applies(&self.tools, function, arguments)?
@@ -550,6 +552,7 @@ fn checked_proposal(
             | "piecewise"
             | "radicals.denest"
             | "radicals.rationalize"
+            | "kronecker"
     ) {
         return proposal;
     }
@@ -562,7 +565,12 @@ fn checked_proposal(
     use verin_kernel::EvidenceLevel as E;
     let minimum = if matches!(
         method.name,
-        "trig" | "components" | "piecewise" | "radicals.denest" | "radicals.rationalize"
+        "trig"
+            | "components"
+            | "piecewise"
+            | "radicals.denest"
+            | "radicals.rationalize"
+            | "kronecker"
     ) {
         E::VerinProved
     } else {

@@ -368,3 +368,34 @@ def test_radicals_search_can_rewrite_a_locally_tied_child(strategy, source, resu
     options = dict(method=method, cost=lambda form: int(form != target))
     assert expression.simplify(**options) == expression
     assert expression.simplify(strategy=strategy, **options) == target
+
+
+def test_kronecker_positive_powers_and_partial_indices():
+    from random import Random
+
+    parse = Expression.parse
+    x, y = parse("x"), parse("y")
+    delta = parse("kronecker_delta(x, y)")
+    expr = delta**3
+    report = expr.simplify.report(method="kronecker", minimum_evidence="proved")
+    assert report.result == delta
+    assert sum(step.size_before - step.size_after for step in report.steps if step.accepted) > 0
+    assert parse("kronecker_delta(x, x)").simplify(method="kronecker") == Integer(1)
+    assert (1 / delta).simplify(method="kronecker") == 1 / delta
+    rng = Random(303)
+    for k in rng.sample(range(-20, 21), 8):
+        for l in (k, k + 1):
+            env = {x: k, y: l}
+            assert expr.substitute(env) == report.result.substitute(env) == Integer(int(k == l))
+    # A diagonal contraction must not erase a possible pole of an index.
+    partial = parse("kronecker_delta(1/x, 1/x)")
+    assert partial.simplify(method="kronecker") == partial
+
+
+@pytest.mark.parametrize("strategy", ["search", "portfolio"])
+def test_kronecker_search_can_rewrite_a_locally_tied_child(strategy):
+    expression = Expression.parse("kronecker_delta(x,y)^3 + 2")
+    target = Expression.parse("kronecker_delta(x,y) + 2")
+    options = dict(method="kronecker", cost=lambda form: int(form != target))
+    assert expression.simplify(**options) == expression
+    assert expression.simplify(strategy=strategy, **options) == target
