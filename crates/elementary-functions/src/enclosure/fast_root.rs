@@ -15,10 +15,17 @@ pub(super) const THRESHOLD: u64 = 2_048;
 /// use one full-size Newton correction and (at most) one decrement.
 fn floor_root(n: &Integer, run: &Run) -> Result<(Integer, bool)> {
     let length = n.bit_length();
-    if length <= 64 {
-        let word = n.magnitude_limbs().first().copied().unwrap_or(0);
-        let root = word.isqrt();
-        return Ok((Integer::from_u64(root), root * root == word));
+    if length <= 128 {
+        let root = if let Some(word) = n.to_i64() {
+            let root = word.isqrt();
+            return Ok((Integer::from_i64(root), root * root == word));
+        } else {
+            let limbs = n.magnitude_limbs();
+            let value = u128::from(limbs[0]) | (u128::from(*limbs.get(1).unwrap_or(&0)) << 64);
+            let root = value.isqrt();
+            (Integer::from_u64(root as u64), root * root == value)
+        };
+        return Ok(root);
     }
     run.check()?;
     let root_bits = length.div_ceil(2);
@@ -99,10 +106,22 @@ pub(super) fn positive_root(x: &Ball, precision: u64, run: &Run) -> Result<Ball>
 /// the more detailed cut and continuity cases to the retained kernel.
 pub(super) fn complex(z: &Complex, precision: u64, run: &Run) -> Result<Complex> {
     let retained = || super::square_root::square_root(z, precision, run);
+    let (a, b) = (&z.real, &z.imaginary);
+    if is_real(z) && a.is_exact() {
+        root_input(a)?;
+        let root = point(&a.midpoint().abs(), precision, run)?;
+        return Ok(if a.midpoint().is_negative() {
+            Complex {
+                real: zero(),
+                imaginary: root,
+            }
+        } else {
+            Complex::real(root)
+        });
+    }
     if precision < THRESHOLD {
         return retained();
     }
-    let (a, b) = (&z.real, &z.imaginary);
     root_input(a)?;
     root_input(b)?;
     if is_real(z) {

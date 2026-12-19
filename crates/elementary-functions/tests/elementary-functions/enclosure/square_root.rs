@@ -16,16 +16,21 @@ fn endpoints(x: &Ball) -> (Dyadic, Dyadic) {
 fn high_precision_real_square_root_bounds_both_input_endpoints() {
     with_ctx(|ctx| {
         let midpoint = Dyadic::from_parts(Integer::from_i64(5), -2)?;
-        let radius = Dyadic::power_of_two(-(BITS as i64) + 4);
-        let input = Ball::new(midpoint, &radius)?;
         let id = ctx.registry().function("sqrt").unwrap();
-        let image = enclose(ctx, id, &[Region::real(input.clone())], BITS)?;
-        assert!(image.narrower_than(BITS as i64 - 8));
-        let (a, b) = endpoints(&input);
-        let (l, h) = endpoints(&image.real);
-        assert!(l.signum() > 0);
-        assert!(l.multiply(&l, ctx.run())? <= a);
-        assert!(h.multiply(&h, ctx.run())? >= b);
+        for (bits, radius) in [
+            (61, Dyadic::ZERO),
+            (69, Dyadic::ZERO),
+            (BITS, Dyadic::power_of_two(-(BITS as i64) + 4)),
+        ] {
+            let input = Ball::new(midpoint.clone(), &radius)?;
+            let image = enclose(ctx, id, &[Region::real(input.clone())], bits)?;
+            assert!(image.narrower_than(bits as i64 - 8));
+            let (a, b) = endpoints(&input);
+            let (l, h) = endpoints(&image.real);
+            assert!(l.signum() > 0);
+            assert!(l.multiply(&l, ctx.run())? <= a);
+            assert!(h.multiply(&h, ctx.run())? >= b);
+        }
         Ok(())
     });
 }

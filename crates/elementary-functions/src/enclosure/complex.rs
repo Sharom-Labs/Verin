@@ -37,6 +37,17 @@ impl Complex {
 }
 
 pub(crate) fn exp(z: &Complex, precision: u64, run: &Run) -> Result<Complex, Error> {
+    if let Some((even, odd)) = super::short_series::pair(&z.real, precision, false, run)? {
+        let magnitude = even.add(&odd, precision + 8)?;
+        if z.is_real() {
+            return Ok(Complex::real(magnitude));
+        }
+        let (sine, cosine) = sine_cosine(&z.imaginary, precision, run)?;
+        return Ok(Complex {
+            real: magnitude.multiply(&cosine, precision, run)?,
+            imaginary: magnitude.multiply(&sine, precision, run)?,
+        });
+    }
     if precision >= super::fast_exponential::THRESHOLD {
         return Ok(fast_exp_box(z, precision, run)?);
     }
@@ -267,6 +278,11 @@ fn select_sine_and_cosine(
     precision: u64,
     run: &Run,
 ) -> Result<(Complex, Complex), ArithmeticError> {
+    if z.is_real()
+        && let Some((cosine, sine)) = super::short_series::pair(&z.real, precision, true, run)?
+    {
+        return Ok((Complex::real(sine), Complex::real(cosine)));
+    }
     if precision < super::fast_exponential::THRESHOLD {
         return compute_sine_and_cosine(z, precision, run);
     }

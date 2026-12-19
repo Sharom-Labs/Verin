@@ -135,6 +135,12 @@ pub(crate) fn arctan_xy(ctx: &Ctx<'_>, arguments: &[Value]) -> Result<Value, Err
 
 pub(crate) fn sinh(ctx: &Ctx<'_>, arguments: &[Value]) -> Result<Value, Error> {
     unary(ctx, arguments, |z, bits, run| {
+        if z.imaginary.is_exact()
+            && z.imaginary.midpoint().is_zero()
+            && let Some((_cosine, sine)) = super::short_series::pair(&z.real, bits, false, run)?
+        {
+            return Ok(Complex::real(sine));
+        }
         if bits >= super::fast_exponential::THRESHOLD {
             super::fast_hyperbolic::sinh(z, bits, run)
         } else {
@@ -145,6 +151,12 @@ pub(crate) fn sinh(ctx: &Ctx<'_>, arguments: &[Value]) -> Result<Value, Error> {
 
 pub(crate) fn cosh(ctx: &Ctx<'_>, arguments: &[Value]) -> Result<Value, Error> {
     unary(ctx, arguments, |z, bits, run| {
+        if z.imaginary.is_exact()
+            && z.imaginary.midpoint().is_zero()
+            && let Some((cosine, _sine)) = super::short_series::pair(&z.real, bits, false, run)?
+        {
+            return Ok(Complex::real(cosine));
+        }
         if bits >= super::fast_exponential::THRESHOLD {
             super::fast_hyperbolic::cosh(z, bits, run)
         } else {
@@ -155,6 +167,12 @@ pub(crate) fn cosh(ctx: &Ctx<'_>, arguments: &[Value]) -> Result<Value, Error> {
 
 pub(crate) fn tanh(ctx: &Ctx<'_>, arguments: &[Value]) -> Result<Value, Error> {
     unary(ctx, arguments, |z, bits, run| {
+        if z.imaginary.is_exact()
+            && z.imaginary.midpoint().is_zero()
+            && let Some((cosine, sine)) = super::short_series::pair(&z.real, bits, false, run)?
+        {
+            return Ok(Complex::real(sine.divide(&cosine, bits + 8, run)?));
+        }
         if bits >= super::fast_exponential::THRESHOLD {
             super::fast_hyperbolic::tanh(z, bits, run)
         } else {

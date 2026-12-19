@@ -387,6 +387,26 @@ fn high_precision_exp_encloses_real_endpoints() {
 }
 
 #[test]
+fn short_real_series_enclose_independent_values() {
+    with_ctx(|ctx| {
+        let bits = 61;
+        let point = Region::exact(ctx, &rational(ctx, -5, 4), &rational(ctx, 0, 1));
+        for (name, function) in [
+            ("exp", Function::Exp),
+            ("sin", Function::Sin),
+            ("cos", Function::Cos),
+        ] {
+            let f = ctx.registry().function(name).unwrap();
+            let actual = enclose(ctx, f, std::slice::from_ref(&point), bits)?;
+            let reference = expected(function, &point, bits + 48).unwrap();
+            assert!(contains(&actual, &reference), "{name}");
+            assert!(actual.narrower_than(bits as i64 - 8), "{name}");
+        }
+        Ok(())
+    });
+}
+
+#[test]
 #[ignore = "slow: independent high-precision trigonometric and exponential series"]
 fn high_precision_exp_encloses_a_complex_point() {
     with_ctx(|ctx| {

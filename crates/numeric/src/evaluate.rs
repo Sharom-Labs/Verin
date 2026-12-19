@@ -124,7 +124,7 @@ fn refine_prepared<T>(
     }
     let sum = verin_calculus::numeric_sum(ctx, source)?;
     let integral = verin_integration::numeric_path(ctx, source)?;
-    let mut work = (target + 16).min(precision::MAXIMUM);
+    let mut work = (target + 8).min(precision::MAXIMUM);
     loop {
         ctx.check()?;
         let result = match &sum {
@@ -166,6 +166,10 @@ fn refine_prepared<T>(
                 "could not establish the requested precision from the enclosure",
             ));
         }
-        work = (work * 2).min(precision::MAXIMUM);
+        work = if work == target + 8 {
+            (target + 16).min(precision::MAXIMUM)
+        } else {
+            (work * 2).min(precision::MAXIMUM)
+        };
     }
 }
