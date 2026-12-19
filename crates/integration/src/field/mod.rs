@@ -11,8 +11,11 @@
 mod extension;
 mod parameters;
 mod rational;
+mod remainder_sequence;
 
 use verin_kernel::{Ctx, Error, ErrorKind};
+
+use crate::polynomial::Polynomial;
 
 pub(crate) use extension::ExtensionField;
 pub(crate) use parameters::{ParameterField, ParameterFraction};
@@ -47,6 +50,16 @@ pub(crate) trait Field {
 
     fn check(&self) -> Result<(), Error> {
         Ok(self.ctx().check()?)
+    }
+
+    /// The monic gcd of `a` and `b` by a faster route than the Euclidean
+    /// algorithm, recording exactly what it would record; `None` to use it.
+    fn faster_gcd(
+        &self,
+        _a: &Polynomial<Self::Element>,
+        _b: &Polynomial<Self::Element>,
+    ) -> Result<Option<Polynomial<Self::Element>>, Error> {
+        Ok(None)
     }
 }
 

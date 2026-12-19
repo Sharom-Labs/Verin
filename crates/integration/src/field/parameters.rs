@@ -15,6 +15,7 @@ use verin_kernel::{Ctx, Error, Integer, Rational};
 use verin_polynomials::{Monomial, MonomialOrder, MultivariateIntegerPolynomial as Polynomial};
 
 use super::Field;
+use crate::polynomial::Polynomial as FieldPolynomial;
 use crate::polynomial_error;
 
 #[derive(Clone, Debug, PartialEq)]
@@ -32,7 +33,7 @@ pub(crate) struct ParameterField<'c, 'w> {
     pub(crate) conditions: RefCell<Vec<Polynomial>>,
 }
 
-const ORDER: MonomialOrder = MonomialOrder::Lexicographic;
+pub(super) const ORDER: MonomialOrder = MonomialOrder::Lexicographic;
 
 impl<'c, 'w> ParameterField<'c, 'w> {
     pub(crate) fn new(ctx: &'c Ctx<'w>, count: usize) -> Self {
@@ -195,7 +196,7 @@ impl<'c, 'w> ParameterField<'c, 'w> {
         Polynomial::new(self.count, ORDER, terms).map_err(polynomial_error)
     }
 
-    fn record(&self, polynomial: &Polynomial) {
+    pub(super) fn record(&self, polynomial: &Polynomial) {
         if !self.recording.get() || constant_value(polynomial).is_some() {
             return;
         }
@@ -378,6 +379,14 @@ impl Field for ParameterField<'_, '_> {
             numerator: a.numerator.negate(),
             denominator: a.denominator.clone(),
         })
+    }
+
+    fn faster_gcd(
+        &self,
+        a: &FieldPolynomial<ParameterFraction>,
+        b: &FieldPolynomial<ParameterFraction>,
+    ) -> Result<Option<FieldPolynomial<ParameterFraction>>, Error> {
+        self.remainder_sequence_gcd(a, b)
     }
 
     fn inverse(&self, a: &ParameterFraction) -> Result<ParameterFraction, Error> {

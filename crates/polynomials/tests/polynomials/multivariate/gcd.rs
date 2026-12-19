@@ -141,6 +141,40 @@ fn property_common_factors_are_recovered() {
     }
 }
 
+/// Six variables, where the dense grid is large and the gcd small: the
+/// coprimality proof, sparse images, and early trial division all apply.
+/// Products of powers of binomials are the shape parametric integrands
+/// give.
+#[test]
+fn property_small_gcds_in_six_variables() {
+    let _test = verin_test_support::start();
+    let mut generator = Generator::new(0x6a7);
+    for case in 0..CASES {
+        let common = generator.sparse_polynomial(6, 3, 2);
+        let mut a = vec![common.clone()];
+        let mut b = vec![common.clone()];
+        for _ in 0..3 {
+            a.push(generator.sparse_polynomial(6, 2, 2));
+            b.push(generator.sparse_polynomial(6, 2, 2));
+        }
+        if case % 2 == 0 {
+            // Coprime inputs.
+            b[0] = generator.sparse_polynomial(6, 3, 2);
+        }
+        let a = product(&a.iter().collect::<Vec<_>>());
+        let b = product(&b.iter().collect::<Vec<_>>());
+        let (g, left, right) = assert_gcd(&a, &b);
+        if a.is_zero() || b.is_zero() {
+            continue;
+        }
+        if case % 2 == 1 {
+            assert!(g.divide_exact(&common, &run()).is_ok());
+        }
+        let (unit, _, _) = left.gcd(&right, &run()).unwrap();
+        assert_eq!(unit.total_degree(), Some(0));
+    }
+}
+
 #[test]
 #[ignore = "slow: a sweep of random gcds in four variables"]
 fn property_sweep() {

@@ -10,6 +10,8 @@ use crate::field::Field;
 pub(crate) use euclid::{
     divide_with_remainder, extended_gcd, gcd, half_extended_gcd, resultant, square_free,
 };
+#[cfg(test)]
+pub(crate) use euclid::euclidean_gcd;
 
 /// Two polynomials: a quotient and remainder, a fraction, ...
 pub(crate) type Pair<E> = (Polynomial<E>, Polynomial<E>);
