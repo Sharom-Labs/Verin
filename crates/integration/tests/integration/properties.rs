@@ -1112,3 +1112,37 @@ fn risch_reduces_high_multiplicities_before_limiting_residue_degree() {
         Ok(())
     });
 }
+
+#[test]
+#[ignore = "slow: high-degree rational-exponent Risch equations and differentiation"]
+fn rational_risch_equation_handles_sparse_high_degree_inputs() {
+    use crate::engine::*;
+    use verin_checking::checkers::{ClosedEvaluation, RealComponent, evaluate_closed};
+    with_plain_ctx(|ctx| {
+        declare(ctx, &[("x", "Reals")]);
+        let x = parse(ctx, "x");
+        for n in [129, 145] {
+            let source = parse(
+                ctx,
+                &format!("x^{}*({n}*(1+x^2)^2-2*x^2)*exp(1/(1+x^2))/(1+x^2)^2", n - 1),
+            );
+            let primitive = integrate_with(ctx, source, "x", "risch")?;
+            assert!(
+                ctx.is_complete(primitive, Default::default())?,
+                "{}",
+                text(ctx, primitive)
+            );
+            let back = ctx.force(ctx.derivative(primitive, x, DerivativeOptions::default())?)?;
+            for point in ["-1", "1"] {
+                let at = |e| ctx.substitute(e, &[(x, parse(ctx, point))], Default::default());
+                let delta = ctx.add(at(back)?, ctx.multiply(parse(ctx, "-1"), at(source)?)?)?;
+                assert!(match evaluate_closed(ctx, delta, 38)? {
+                    ClosedEvaluation::Real(RealComponent::Exact(q)) => q.is_zero(),
+                    ClosedEvaluation::Real(RealComponent::Enclosed(b)) => b.contains_zero(),
+                    _ => false,
+                });
+            }
+        }
+        Ok(())
+    });
+}

@@ -399,6 +399,24 @@
     }
    },
    {
+    "id": "verin:integrate:risch-sparse-rational-equation",
+    "title": "Sparse high-degree Risch differential equation for a rational exponent",
+    "source": {
+     "kind": "verin",
+     "pointer": "crates/benchmarks/src/programs/integration.rs",
+     "license": "MIT OR Apache-2.0 OR BSD-3-Clause",
+     "redistributable": true
+    },
+    "program": {
+     "language": "rust",
+     "function": "integration::sparse_rational_risch_equation"
+    },
+    "translation": "Project a sparse high-degree right-hand side against the rational Risch operator and check the primitive by differentiation.",
+    "expected": {
+     "text": "complete, checked derivative"
+    }
+   },
+   {
     "id": "verin:integrate:risch-high-order-normal-pole",
     "title": "Hermite reduction of a fifteenth-order tower pole",
     "source": {

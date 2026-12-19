@@ -692,6 +692,12 @@ general algebraic number field.
    A pole of `y` has strictly higher order on the left, so the denominator of `fⱼ`
    clears `y`. For a polynomial exponent, eliminate leading terms downwards. Otherwise
    the degree at infinity bounds a finite polynomial image problem (including resonance).
+   Over the rational base, the cleared operator $vD+m$ has successive degree
+   pivots except for at most one column: the leading coefficient on $x^j$
+   is affine in $j$. Reduce that exceptional column once, then eliminate only
+   nonzero terms of each right-hand side. The remainder is also a linear
+   projection for equations with a free constant. High input degree does not
+   require building all the intervening columns.
 4. Logarithmic polynomial: in descending positive degrees `j`, solve
    `fⱼ−(j+1)h yⱼ₊₁ = Dv + c h`. Hermite reduction leaves a proper square-free part which
    must be a **constant** multiple of `h`. Put `yⱼ=v`, adding `c/(j+1)` to `yⱼ₊₁`.

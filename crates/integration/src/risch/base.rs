@@ -74,63 +74,164 @@ pub(crate) fn reduce(
     Ok((b, rhs))
 }
 
-/// For a rational exponent u, every pole of h=u' is multiple. Thus d
-/// still clears all poles of y. At infinity h has a polynomial part or
-/// decays at least quadratically: if deg b > deg d then deg b ≤ deg a+1.
-/// Echelonize the images of 1,…,x^limit under vD+m, retaining their
-/// preimages; this also covers resonance at deg b = deg d.
-fn image_reduction(
-    q: &RationalField<'_, '_>,
-    v: &Polynomial<Rational>,
-    m: &Polynomial<Rational>,
-    rhs: &Polynomial<Rational>,
+/// For L(b)=v b'+m b the top degree of L(x^j) is j+shift,
+/// except at the at most one integer j where the leading coefficient
+/// vanishes. Eliminate that column once, then reduce any right side
+/// against these distinct pivots without building the polynomial image.
+struct Image<'a> {
+    v: &'a Polynomial<Rational>,
+    m: &'a Polynomial<Rational>,
+    shift: usize,
+    derivative: Rational,
+    multiplier: Rational,
     limit: usize,
-) -> Result<Pair<Rational>, Error> {
-    let mut pivots = std::collections::BTreeMap::<usize, Pair<Rational>>::new();
-    for j in 0..=limit + 1 {
-        q.check()?;
-        let target = j > limit;
-        let mut b = if target {
-            Polynomial::zero()
-        } else {
-            Polynomial::monomial(q, q.one(), j)
-        };
-        let mut r = if target {
-            p::negate(q, rhs)?
-        } else {
-            p::add(
-                q,
-                &p::multiply(q, m, &b)?,
-                &p::multiply(q, v, &p::derivative(q, &b)?)?,
-            )?
-        };
-        let mut remainder = Polynomial::zero();
-        while let Some(n) = r.degree() {
-            let coefficient = r.leading_coefficient(q);
-            if let Some((pre, image)) = pivots.get(&n) {
-                let c = q.divide(&coefficient, &image.leading_coefficient(q))?;
-                r = p::subtract(q, &r, &p::scale(q, image, &c)?)?;
-                b = p::subtract(q, &b, &p::scale(q, pre, &c)?)?;
-            } else if target {
-                // A gap in the pivot degrees does not mean the terms
-                // below it are irreducible. Return a linear projection
-                // onto the entire complement for affine right sides.
-                let term = Polynomial::monomial(q, coefficient, n);
-                r = p::subtract(q, &r, &term)?;
-                remainder = p::add(q, &remainder, &term)?;
+    exceptional: Option<Pair<Rational>>,
+}
+
+impl<'a> Image<'a> {
+    fn new(
+        q: &RationalField<'_, '_>,
+        v: &'a Polynomial<Rational>,
+        m: &'a Polynomial<Rational>,
+        limit: usize,
+    ) -> Result<Self, Error> {
+        let derivative_degree = v.degree_or_zero().checked_sub(1);
+        let shift = derivative_degree.max(m.degree()).unwrap_or(0);
+        let mut image = Self {
+            v,
+            m,
+            shift,
+            derivative: if derivative_degree == Some(shift) {
+                v.leading_coefficient(q)
             } else {
-                break;
+                q.zero()
+            },
+            multiplier: m.coefficient(q, shift),
+            limit,
+            exceptional: None,
+        };
+        if !image.derivative.is_zero() {
+            let index = q.divide(&image.multiplier.negate(), &image.derivative)?;
+            if index.is_integer()
+                && let Some(j) = index
+                    .numerator()
+                    .to_i64()
+                    .and_then(|j| usize::try_from(j).ok())
+                    .filter(|&j| j <= limit)
+            {
+                let mut rhs = Vec::new();
+                image.add_image(q, &mut rhs, j, &q.one())?;
+                let (known, reduced) = image.project(q, &Polynomial::new(q, rhs))?;
+                if !reduced.is_zero() {
+                    image.exceptional = Some((
+                        p::subtract(q, &Polynomial::monomial(q, q.one(), j), &known)?,
+                        reduced,
+                    ));
+                }
             }
         }
-        if target {
-            return Ok((b, remainder));
-        }
-        if let Some(n) = r.degree() {
-            pivots.insert(n, (b, r));
-        }
+        Ok(image)
     }
-    unreachable!()
+
+    fn add_image(
+        &self,
+        q: &RationalField<'_, '_>,
+        coefficients: &mut Vec<Rational>,
+        j: usize,
+        c: &Rational,
+    ) -> Result<(), Error> {
+        Self::add_scaled(q, coefficients, self.m, j, c)?;
+        if j != 0 {
+            Self::add_scaled(
+                q,
+                coefficients,
+                self.v,
+                j - 1,
+                &q.multiply(c, &q.integer(j as i64)?)?,
+            )?;
+        }
+        Ok(())
+    }
+
+    fn add_scaled(
+        q: &RationalField<'_, '_>,
+        coefficients: &mut Vec<Rational>,
+        poly: &Polynomial<Rational>,
+        shift: usize,
+        c: &Rational,
+    ) -> Result<(), Error> {
+        for (i, a) in poly
+            .coefficients()
+            .iter()
+            .enumerate()
+            .filter(|(_, a)| !a.is_zero())
+        {
+            let j = i + shift;
+            if j >= coefficients.len() {
+                coefficients.resize(j + 1, q.zero());
+            }
+            coefficients[j] = q.add(&coefficients[j], &q.multiply(a, c)?)?;
+        }
+        Ok(())
+    }
+
+    /// Return both a preimage and a canonical remainder, so affine
+    /// right sides can be compared in the quotient by the image.
+    fn project(
+        &self,
+        q: &RationalField<'_, '_>,
+        rhs: &Polynomial<Rational>,
+    ) -> Result<Pair<Rational>, Error> {
+        if self.v.degree() == Some(0) && self.m.is_zero() {
+            return Ok((
+                p::scale(
+                    q,
+                    &p::antiderivative(q, rhs)?,
+                    &q.inverse(&self.v.leading_coefficient(q))?,
+                )?,
+                Polynomial::zero(),
+            ));
+        }
+        let mut rhs = rhs.coefficients().to_vec();
+        let mut preimage = Vec::new();
+        let mut remainder = Vec::new();
+        while let Some(n) = rhs.len().checked_sub(1) {
+            q.check()?;
+            let c = rhs[n].clone();
+            if c.is_zero() {
+                rhs.pop();
+                continue;
+            }
+            if let Some((x, image)) = &self.exceptional
+                && image.degree() == Some(n)
+            {
+                let c = q.divide(&c, &image.leading_coefficient(q))?;
+                Self::add_scaled(q, &mut rhs, image, 0, &c.negate())?;
+                Self::add_scaled(q, &mut preimage, x, 0, &c)?;
+                continue;
+            }
+            if let Some(j) = n.checked_sub(self.shift).filter(|&j| j <= self.limit) {
+                let leading = q.add(
+                    &self.multiplier,
+                    &q.multiply(&self.derivative, &q.integer(j as i64)?)?,
+                )?;
+                if !leading.is_zero() {
+                    let c = q.divide(&c, &leading)?;
+                    Self::add_scaled(q, &mut preimage, &Polynomial::constant(q, q.one()), j, &c)?;
+                    self.add_image(q, &mut rhs, j, &c.negate())?;
+                    continue;
+                }
+            }
+            if remainder.is_empty() {
+                remainder.resize(n + 1, q.zero());
+            }
+            remainder[n] = c;
+            rhs.pop();
+        }
+        Ok((Polynomial::new(q, preimage), Polynomial::new(q, remainder)))
+    }
 }
+
 /// At a simple pole of H, a rational y can have a pole larger than
 /// the one already allowed by the right hand side only when its order
 /// equals the residue of H. Such orders are positive integer roots of
@@ -188,14 +289,19 @@ fn degree_limit(
             let c = q.divide(&h.leading_coefficient(q), &den.leading_coefficient(q))?;
             let n = q.subtract(&q.integer(d.degree_or_zero() as i64)?, &c)?;
             if n.is_integer() && n.signum() >= 0 {
-                let Some(n) = n.numerator().to_i64().filter(|&n| n <= 128) else {
+                let Some(n) = n.numerator().to_i64().and_then(|n| usize::try_from(n).ok()) else {
                     return Ok(None);
                 };
-                limit = limit.max(n as usize);
+                // Unlike the input degree, a resonance can encode a
+                // huge dense degree in a single small rational number.
+                if n > limit.max(128) {
+                    return Ok(None);
+                }
+                limit = limit.max(n);
             }
         }
     }
-    Ok((limit <= 128).then_some(limit))
+    Ok(Some(limit))
 }
 
 /// `None` is reserved for an unsupported equation or a resource cutoff;
@@ -222,7 +328,7 @@ pub(super) fn exponential(k: &K<'_, '_>, h: &F, f: &F) -> Result<Option<Result<F
             &p::multiply(q, &h, &d)?,
             &p::multiply(q, &den, &p::derivative(q, &d)?)?,
         )?;
-        let (b, r) = image_reduction(q, &v, &m, &p::multiply(q, &a, &v)?, limit)?;
+        let (b, r) = Image::new(q, &v, &m, limit)?.project(q, &p::multiply(q, &a, &v)?)?;
         (b, r, d)
     };
     if let Some(degree) = r.degree() {
@@ -272,8 +378,9 @@ pub(super) fn exponential_affine(
         &p::multiply(q, &h, &d)?,
         &p::multiply(q, &den, &p::derivative(q, &d)?)?,
     )?;
-    let (b0, r0) = image_reduction(q, &v, &m, &p::multiply(q, &a0, &v)?, limit)?;
-    let (b1, r1) = image_reduction(q, &v, &m, &p::multiply(q, &a1, &v)?, limit)?;
+    let image = Image::new(q, &v, &m, limit)?;
+    let (b0, r0) = image.project(q, &p::multiply(q, &a0, &v)?)?;
+    let (b1, r1) = image.project(q, &p::multiply(q, &a1, &v)?)?;
     let constraint = if r1.is_zero() {
         if let Some(degree) = r0.degree() {
             return Ok(Some(Err(degree)));

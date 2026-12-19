@@ -205,6 +205,19 @@ fn nested_tower<const I: usize>(session: &Session<'_, '_>) -> Result<String, Err
     )
 }
 
+fn sparse_rational_risch_equation(session: &Session<'_, '_>) -> Result<String, Error> {
+    let x = declared(session.ctx(), "x", "Reals")?;
+    checked_primitive_with(
+        session,
+        x,
+        "x^128*(129*(1+x^2)^2-2*x^2)*exp(1/(1+x^2))/(1+x^2)^2",
+        IntegrateOptions {
+            method: IntegrateMethod::Risch,
+            ..Default::default()
+        },
+    )
+}
+
 fn high_order_risch_pole(session: &Session<'_, '_>) -> Result<String, Error> {
     let x = declared(session.ctx(), "x", "Reals")?;
     checked_primitive_with(
@@ -636,6 +649,10 @@ pub(crate) fn programs() -> Vec<(String, crate::session::Program)> {
         ("risch-fractional-primitive-mode", nested_tower::<19>),
         ("risch-primitive-shift-product", primitive_shift_product),
         ("risch-high-order-normal-pole", high_order_risch_pole),
+        (
+            "risch-sparse-rational-equation",
+            sparse_rational_risch_equation,
+        ),
         ("rational-keyhole", contour::<0>),
         ("fourier-semicircle", contour::<1>),
         ("logarithmic-keyhole", contour::<2>),

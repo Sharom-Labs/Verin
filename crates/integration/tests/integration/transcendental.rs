@@ -98,6 +98,10 @@ fn incomplete_risch_results_explain_which_obstruction_was_proved() {
 fn risch_tower_obstruction_families() {
     check_risch_attempts(&[
         ("exp(1/x)^2/x", Some("exponential power")),
+        (
+            "(1+x^128*(129*(1+x^2)^2-2*x^2)/(1+x^2)^2)*exp(1/(1+x^2))",
+            Some("exponential power"),
+        ),
         ("log(x)^2/(x+1)", Some("logarithm power")),
         ("1/(1+log(x)^2)", Some("normal-pole residue")),
         (
