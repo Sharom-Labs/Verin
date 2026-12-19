@@ -219,12 +219,22 @@ Not unblocked: `TimeSolveLinSys189x49` (a ring-level API), `TimeSparseSystem`'s 
 forms (`linear_eq_to_matrix`, `linsolve` of a matrix), and the solver test-suite and
 Stack Overflow items (inequalities, radicals, Lambert W, and more).
 
+## Zero-dimensional Gröbner fibres
+
+Outside shape position, a bivariate rational system can now extend an
+irrational projection root when the specialized univariate equations give
+an unconditional finite set. This covers rational fibres and exact linear
+or quadratic fibres over algebraic coefficients. For example, over the
+reals `x² = y ∧ y² = 2` has two points above `y = √2` and none above
+`y = −√2`. Every equation in the specialized basis must hold. If the
+fibre cannot be decided, its residual retains the original equations and the
+fixed projection coordinate. This adds no method or evidence level.
+
 ## Not built
 
 - Disjunctions and general multivariate inequalities.
 - General positive-dimensional varieties outside polynomial graphs and coupled
-  systems whose triangular back-substitution meets an irrational root outside shape
-  position.
+  systems with irrational fibres outside the supported triangular cases.
 - Multivariate radical systems, symbolic radical projections, nonlinear congruences,
   and general nonlinear Diophantine equations.
 - Cubic and quartic formulas (`form=`); `root(…)` covers them.

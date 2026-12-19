@@ -6,15 +6,16 @@
 //!   any domain).
 //! - Zero-dimensional: the basis is triangular. The last unknown's
 //!   polynomial is solved exactly; at each root the rest of the basis is
-//!   solved again (a rational root leaves rational coefficients), or read
-//!   off directly when the basis is in shape position (`xᵢ = gᵢ(xₙ)`).
+//!   solved again over the rationals or, for a single remaining coordinate,
+//!   by a supported exact formula at an algebraic root. In shape position
+//!   (`xᵢ = gᵢ(xₙ)`) the values can be read off directly.
 //!   Complete: every common zero has its last coordinate among those
 //!   roots.
 //! - Positive-dimensional (infinitely many complex solutions, and the
 //!   basis is a polynomial graph): eliminate dependent coordinates and
 //!   range the remaining free coordinates over their declared domains.
 
-use verin_kernel::{Error, Expr, Value};
+use verin_kernel::{Error, Expr, Truth, Value};
 
 use crate::build::{self, mentions};
 use crate::operation::Solver;
@@ -123,10 +124,9 @@ fn triangular(
             members.push(value::element(ctx, &values)?);
             continue;
         }
-        if build::rational_value(ctx, root)?.is_none() {
-            let mut with_root = forms.to_vec();
-            with_root.push(build::subtract(ctx, last, root)?);
-            unsolved.push(solver.unsolved_set(&with_root, unknowns)?);
+        let rational_root = build::rational_value(ctx, root)?.is_some();
+        if !rational_root && others.len() != 1 {
+            unsolved.push(residual_fibre(solver, forms, unknowns, last, root)?);
             continue;
         }
         let mut specialized = Vec::with_capacity(rest.len());
@@ -136,12 +136,15 @@ fn triangular(
             };
             specialized.push(build::simplify_value(ctx, v)?);
         }
-        let inner = solver.solve(&specialized, others, 0)?;
-        let [case] = inner.as_slice() else {
-            return solver.unsolved_set(forms, unknowns);
+        let found = if rational_root {
+            let inner = solver.solve(&specialized, others, 0)?;
+            finite_fibre(ctx, &inner)?
+        } else {
+            algebraic_fibre(solver, &specialized, others[0])?
         };
-        let Some(found) = value::finite_members(ctx, case.set)? else {
-            return solver.unsolved_set(forms, unknowns);
+        let Some(found) = found else {
+            unsolved.push(residual_fibre(solver, forms, unknowns, last, root)?);
+            continue;
         };
         for element in found {
             let mut values = value::element_values(ctx, element, n - 1)?;
@@ -152,6 +155,62 @@ fn triangular(
     let mut sets = vec![value::finite_set(ctx, &members)?];
     sets.extend(unsolved);
     value::union(ctx, &sets)
+}
+
+/// For one remaining coordinate the existing exact univariate solver can
+/// use its linear and quadratic formulas on the specialized coefficients.
+/// Accept only an unconditional finite fibre, including a proved empty one.
+fn algebraic_fibre(
+    solver: &Solver<'_, '_>,
+    specialized: &[Expr],
+    unknown: Expr,
+) -> Result<Option<Vec<Expr>>, Error> {
+    let ctx = solver.ctx;
+    let mut forms = Vec::new();
+    let mut polys = Vec::new();
+    for &f in specialized {
+        if !mentions(ctx, f, &[unknown])? {
+            let zero = build::integer(ctx, 0)?;
+            match build::decide(ctx, build::equal(ctx, f, zero)?)? {
+                Truth::True => continue,
+                Truth::False => return Ok(Some(Vec::new())),
+                _ => return Ok(None),
+            }
+        }
+        let Some(p) = polynomial::read(ctx, f, &[unknown])? else {
+            return Ok(None);
+        };
+        forms.push(f);
+        polys.push(p);
+    }
+    let Some(lowest) = polys.iter().min_by_key(|p| p.total_degree()) else {
+        return Ok(None);
+    };
+    if lowest.total_degree() > 2 && !lowest.is_rational(ctx)? {
+        return Ok(None);
+    }
+    let cases = crate::univariate::solve(solver, &forms, &polys, unknown, 0)?;
+    finite_fibre(ctx, &cases)
+}
+
+fn finite_fibre(ctx: &verin_kernel::Ctx<'_>, cases: &[Case]) -> Result<Option<Vec<Expr>>, Error> {
+    let [case] = cases else { return Ok(None) };
+    if build::decide(ctx, case.condition)? != Truth::True {
+        return Ok(None);
+    }
+    value::finite_members(ctx, case.set)
+}
+
+fn residual_fibre(
+    solver: &Solver<'_, '_>,
+    forms: &[Expr],
+    unknowns: &[Expr],
+    last: Expr,
+    root: Expr,
+) -> Result<Expr, Error> {
+    let mut with_root = forms.to_vec();
+    with_root.push(build::subtract(solver.ctx, last, root)?);
+    solver.unsolved_set(&with_root, unknowns)
 }
 
 /// For a basis in shape position (`αᵢ·xᵢ + rᵢ(xₙ)` for every other

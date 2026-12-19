@@ -60,3 +60,26 @@ fn resultant_lifts_irrational_coordinates_without_a_pole() {
         Ok(())
     });
 }
+
+#[test]
+#[ignore = "slow: exact lexicographic basis and algebraic fibre solving"]
+fn a_quadratic_fibre_over_an_irrational_root_keeps_exactly_the_real_solutions() {
+    use crate::engine::*;
+    with_plain_ctx(|ctx| {
+        declare(ctx, &[("x", "Reals"), ("y", "Reals")]);
+        let result = solve_with(ctx, "x^2 = y ∧ y^2 = 2", "x, y", "groebner")?;
+        assert!(
+            ctx.is_complete(result, IsCompleteOptions::default())?,
+            "{}",
+            cases_text(ctx, result)
+        );
+        let actual = ctx.solution_set(result, Default::default())?;
+        assert_eq!(
+            actual,
+            parse(ctx, "FiniteSet((-2^(1/4), sqrt(2)), (2^(1/4), sqrt(2)))"),
+            "{}",
+            text(ctx, actual)
+        );
+        Ok(())
+    });
+}
