@@ -293,8 +293,8 @@ follow-up. Four general changes:
    (`n` = 3, 4, 6, or 8) with `c` free of `x` gives residues of degree `n`
    over the parameters, which the logarithmic algorithm does not split.
    Where `c/κ > 0`, `x = ρ s` with `ρ = (c/κ)^(1/n)` makes it a multiple
-   of `sⁿ + κ`, which splits over ℚ (`κ = ±1`, `4`, or `27`, by `n` and the
-   sign of `c`); the answer is split on the sign of `c` and where `c` or the
+   of `sⁿ + κ`, which splits over ℚ (`κ` is `±1`, `4`, `27`, or `−16`, by `n`
+   and the sign of `c`); the answer is split on the sign of `c` and where `c` or the
    leading coefficient vanishes. Several binomials are first separated by
    partial fractions. A denominator over ℚ with a numerator over the
    parameters is integrated by linearity in the parameters, with no
