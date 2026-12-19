@@ -428,3 +428,23 @@ fn calls_are_generators_and_other_entries_use_expressions() {
         Ok(())
     });
 }
+
+#[test]
+fn a_symbolic_cofactor_matrix_matches_individual_minors() {
+    with_ctx(|ctx| {
+        let rows: &[&[&str]] = &[
+            &["x/2", "1/3", "0", "I"],
+            &["1", "y/5", "1/7", "0"],
+            &["0", "x/3", "y + I/2", "-1"],
+            &["0", "2*x/3", "2*y + I", "-2"],
+        ];
+        let a = matrix(ctx, rows);
+        let cofactors = entries(ctx, cofactor_matrix(ctx, a)?)?;
+        for (row, values) in cofactors.iter().enumerate() {
+            for (column, &value) in values.iter().enumerate() {
+                assert_eq!(value, cofactor(ctx, a, row as i64, column as i64)?);
+            }
+        }
+        Ok(())
+    });
+}
