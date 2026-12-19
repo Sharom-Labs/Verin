@@ -155,7 +155,7 @@ integer literals use `derivativeNaturalPower`; negative ones use
 sign is unknown cites both cases. Neither requires continuity of log.
 
 `(x**x).derivative(x)` is `(log(x) + 1)·x^x  (¬(x ∈ NonpositiveReals))` for a
-complex `x` and `(log(x) + 1)·x^x` for a real or positive one; lane D's
+complex `x` and `(log(x) + 1)·x^x` for a real or positive one; the counterexample
 `b(t)^t` gives a guard `¬(exp((t² - π)·ⅈ) ∈ NonpositiveReals)`, which is
 `¬(-1 ∈ NonpositiveReals)`, false, at `t = 0`.
 

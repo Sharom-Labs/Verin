@@ -823,10 +823,9 @@ theorem series_sound : verify e S = true →
 
 Each stage lands with its extraction (`just extract-checking --check` in the
 gate), its Lean proof, a property test of the native fast path against the
-verified core where one exists, and a must-fail test per bug it closes. "Lane"
-means one Pi or Claude lane; stages on separate lines can run at the same time.
+verified core where one exists, and a must-fail test per bug it closes. Independent stages can proceed in parallel.
 
-**Stage 0: fix and fence. No extraction; one lane; blocks nothing else.**
+**Stage 0: fix and fence. No extraction; blocks nothing else.**
 
 - Fix B1 to B14, each with a must-fail test in `crates/checking/tests/checking/`.
 - Bind every certificate's claim to its payload. `check_certificate` recomputes
@@ -838,7 +837,7 @@ means one Pi or Claude lane; stages on separate lines can run at the same time.
   inventory), so those paths become `numerically_checked` or keep a recorded
   exception pending open question 1.
 
-**Stage 1: Gaussian rationals. The smallest trust-root win; one lane.**
+**Stage 1: Gaussian rationals. The smallest trust-root win.**
 
 - Move `gaussian.rs` to `core/gaussian.rs`, then create `just extract-checking`
   and `Verin.Verified.Checking.Gaussian`.

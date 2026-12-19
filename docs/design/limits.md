@@ -6,7 +6,7 @@ As built 2026-12-17 in `verin-calculus` (`crates/calculus/src/limit/`) on the
 variable's domain deciding sequence limits, cases for parameters, "outcomes
 stay distinct", no interval values) and Verin's decisions that failures and
 partial answers live in the value ([integration](integration.md), the
-solve decision in [open questions](open-questions.md)). On 2026-12-18 the user approved `NoLimit` as a value instead of an exception.
+solve decision in [open questions](open-questions.md)). `NoLimit` is a value, not an exception.
 Other proposals are listed in [open questions](open-questions.md#limits-2026-12-17).
 
 ## Operation

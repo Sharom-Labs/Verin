@@ -1,11 +1,10 @@
 # Verin
 
-Verin is a working name (a placeholder; the final name is still to be chosen).
-
 Verin is a native-first computer algebra system with a Rust core, Python and C
-interfaces, and Lean certificates for its answers. It succeeds the symrs engine,
-which continues separately as a fast SymPy backend and serves here as a
-reference implementation only.
+interfaces, and Lean certificates for supported operations. It is in active
+development; the APIs and certificate formats may change.
 
-**Status:** design phase. There is no code yet. The design lives in
-[`docs/design/`](docs/design/index.md).
+- [Design](docs/design/index.md)
+- [Operation reference](docs/reference/operations/index.md)
+- [Contributor checks](docs/landing.md)
+- [Third-party material](docs/third-party.md)

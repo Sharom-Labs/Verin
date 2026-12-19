@@ -279,7 +279,7 @@ exact budget applies to each reduced numerator and denominator; `sqrt(t)` is `t*
   only pointers are stored.
 - **Enclosure speed follow-ups (2026-12-17):** `Ball` operations in verin-arithmetic cost
   10–50k instructions each (allocations in `Scaled::round`) and now dominate the checker's box
-  time — to fix after lane D's arithmetic proofs land (it touches the frozen crate). Should the
+  time — to fix after the arithmetic proofs land (it touches the frozen crate). Should the
   new fixed-point limb code (`elementary-functions/src/enclosure/limbs.rs`) move into
   verin-arithmetic and be verified?
 - **Multivariate polynomials (2026-12-17):** proposed names `MultivariateIntegerPolynomial::{gcd,
@@ -360,7 +360,7 @@ exact budget applies to each reduced numerator and denominator; `sqrt(t)` is `t*
 - **Allocation in the verified arithmetic (2026-12-17):** 30–40% of heuristic-gcd time and most
   of the checker's ball time is `malloc`, because every `Integer`/`Ball` operation allocates.
   In-place operations in verin-arithmetic are the next big win, but the crate is now fully
-  proved in Lean: changing it means re-proving the touched functions (lane D can). Also to
+  proved in Lean: changing it means re-proving the touched functions. Also to
   review: the new hand-written soundness arguments for the heuristic gcd's smaller evaluation
   point and cofactor route (`crates/polynomials/src/multivariate/gcd/heuristic/mod.rs`) —
   candidates for Lean statements.
@@ -457,7 +457,7 @@ exact budget applies to each reduced numerator and denominator; `sqrt(t)` is `t*
 
 - **Algebraic numbers (approved direction 2026-12-17):** Verin gets a first-class exact value
   for "the k-th root of an integer polynomial p", certified by a proved isolating interval or
-  box (like SymPy's `CRootOf` and Mathematica's `Root`). The user will review the specifics
+  box (like SymPy's `CRootOf` and Mathematica's `Root`). The specifics remain open for review
   (radical preference by degree, root order and indexing, the name, arithmetic representation)
   before they are final; see `docs/design/algebraic-numbers.md` once written.
 
@@ -692,7 +692,7 @@ approval.
   guard (the path stays on the reals); `x^(3/2)` then keeps `x ≠ 0`, as the Lean theorem
   requires though the derivative exists at 0 — accept? (3) An exponent not an integer by its
   facts gets the guard even where its value is an integer (`x^y` at `y = 2`) — accept, or
-  guard `y ∈ Integers ∨ ¬(x ∈ NonpositiveReals)`? (4) Lean (lane D): slit-plane and
+  guard `y ∈ Integers ∨ ¬(x ∈ NonpositiveReals)`? (4) Lean: slit-plane and
   real-path forms of each derivative theorem, and an integer-power theorem without a branch
   hypothesis, so certificates can cite theorems whose hypotheses are exactly the guards.
 - **Gröbner bases (proposed, 2026-12-17; see [Gröbner bases](groebner-bases.md)):** names to
@@ -875,13 +875,13 @@ Names to approve (everything not approved in the symrs design):
 
 ## Solve: failures inside `Solution` (decided 2026-12-17)
 
-The user decided: Verin's `solve` keeps the approved symrs `Solution` value
+Verin's `solve` keeps the symrs `Solution` value
 (cases with conditions, solution sets, free unknowns, `is_complete`) but has
 no `SolutionNotFound` exception and no `partial_result`. A region the solver
 could not handle becomes an unsolved case whose answer is the unevaluated
 `solve(...)` under that case's condition, and the solution's `is_complete()`
 is false. This matches the integration decision (partial answers are values,
-not exceptions): "fewer exceptions are good". It reverses the symrs
+not exceptions). It reverses the symrs
 `SolutionNotFound` design of 2026-12-10. Errors for invalid input (wrong
 arguments, misspelled methods) stay errors.
 
