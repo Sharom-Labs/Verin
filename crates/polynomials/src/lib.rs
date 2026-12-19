@@ -22,7 +22,10 @@ mod roots;
 mod univariate;
 
 pub use error::PolynomialError;
-pub use factor::{IntegerFactorization, IrreducibilityEvidence, RationalFactorization};
+pub use factor::{
+    FactorLayer, FactorProgress, IntegerFactorization, IrreducibilityEvidence,
+    RationalFactorization,
+};
 pub use groebner::{GroebnerCofactors, is_zero_dimensional};
 pub use multivariate::{
     Monomial, MonomialOrder, MultivariateGaussianPolynomial, MultivariateIntegerFactorization,

@@ -93,6 +93,37 @@ impl IntegerFactorization {
     }
 }
 
+/// Exact decomposition published at completed steps of a bounded factorization.
+/// Each layer contributes `(product(factors) * product(pending))^multiplicity`.
+#[doc(hidden)]
+pub struct FactorProgress<P> {
+    pub content: Integer,
+    pub layers: Vec<FactorLayer<P>>,
+}
+
+#[doc(hidden)]
+pub struct FactorLayer<P> {
+    pub multiplicity: usize,
+    pub factors: Vec<P>,
+    pub pending: Vec<P>,
+}
+
+impl<P: Clone> FactorProgress<P> {
+    pub(crate) fn new(content: &Integer, layers: &[(P, usize)]) -> Self {
+        Self {
+            content: content.clone(),
+            layers: layers
+                .iter()
+                .map(|(p, m)| FactorLayer {
+                    multiplicity: *m,
+                    factors: Vec::new(),
+                    pending: vec![p.clone()],
+                })
+                .collect(),
+        }
+    }
+}
+
 type Progress<'a> = dyn FnMut(&IntegerPolynomial, &IntegerPolynomial) + 'a;
 
 impl IntegerPolynomial {
@@ -103,34 +134,55 @@ impl IntegerPolynomial {
         self.factor_with_progress(run, None)
     }
 
-    /// Progress for a primitive, square-free polynomial: each exact divisor
-    /// removed and the quotient remaining. No claim about a stopped search.
+    /// Capture exact factors and the unresolved parts of each square-free layer.
     #[doc(hidden)]
     pub fn factor_with_progress(
         &self,
         run: &Run,
-        progress: Option<&mut Progress<'_>>,
+        progress: Option<&mut Option<FactorProgress<Self>>>,
+    ) -> Result<IntegerFactorization, PolynomialError> {
+        self.factor_observing(run, progress, None)
+    }
+
+    /// Capture the frontier and notify the caller on each discovered divisor.
+    #[doc(hidden)]
+    pub fn factor_observing(
+        &self,
+        run: &Run,
+        progress: Option<&mut Option<FactorProgress<Self>>>,
+        mut observe: Option<&mut dyn FnMut()>,
     ) -> Result<IntegerFactorization, PolynomialError> {
         run.check()?;
         let (content, layers) = self.square_free_decomposition(run)?;
-        let mut progress = if content == Integer::ONE && layers.len() == 1 && layers[0].1 == 1 {
-            progress
-        } else {
-            None
-        };
+        let mut progress = progress.map(|slot| slot.insert(FactorProgress::new(&content, &layers)));
         let mut result = IntegerFactorization {
             content,
             factors: Vec::new(),
             evidence: Vec::new(),
         };
-        for (mut layer, multiplicity) in layers {
+        for (index, (mut layer, multiplicity)) in layers.into_iter().enumerate() {
             run.check()?;
+            let mut state = progress
+                .as_deref_mut()
+                .map(|progress| &mut progress.layers[index]);
+            let progress_checkpoint = state.is_some() || observe.is_some();
+            let mut update =
+                |state: &mut Option<&mut FactorLayer<Self>>, factor: &Self, rest: &Self| {
+                    if let Some(state) = state {
+                        state.factors.push(factor.clone());
+                        state.pending.clear();
+                        if rest.degree().is_some_and(|degree| degree > 0) {
+                            state.pending.push(rest.clone());
+                        }
+                    }
+                    if let Some(observe) = observe.as_deref_mut() {
+                        observe();
+                    }
+                };
             if layer.coefficient(0).is_zero() {
                 let variable = Self::variable();
                 layer = layer.divide_exact(&variable, run)?;
-                if let Some(progress) = progress.as_deref_mut() {
-                    progress(&variable, &layer);
-                }
+                update(&mut state, &variable, &layer);
                 result.insert(
                     (variable, IrreducibilityEvidence::Linear),
                     multiplicity,
@@ -140,13 +192,27 @@ impl IntegerPolynomial {
             match layer.degree() {
                 None | Some(0) => (),
                 Some(1) => {
+                    if let Some(state) = state {
+                        state.factors.push(layer.clone());
+                        state.pending.clear();
+                    }
                     result.insert((layer, IrreducibilityEvidence::Linear), multiplicity, run)?
                 }
                 _ => {
-                    let callback = progress
-                        .as_mut()
-                        .map(|callback| &mut **callback as &mut Progress<'_>);
-                    for piece in recombine::split(layer, run, callback)? {
+                    let mut callback =
+                        |factor: &Self, rest: &Self| update(&mut state, factor, rest);
+                    let callback =
+                        progress_checkpoint.then_some(&mut callback as &mut Progress<'_>);
+                    let pieces = recombine::split(layer, run, callback)?;
+                    if let Some(state) = state {
+                        // Recombination already reported every factor except
+                        // the final quotient (or an irreducible input).
+                        if let Some((factor, _)) = pieces.last() {
+                            state.factors.push(factor.clone());
+                        }
+                        state.pending.clear();
+                    }
+                    for piece in pieces {
                         run.check()?;
                         result.insert(piece, multiplicity, run)?;
                     }

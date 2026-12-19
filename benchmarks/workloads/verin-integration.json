@@ -1,0 +1,24 @@
+{
+ "format": 1,
+ "description": "Unlimited integration through the Hermite reduction and logarithmic stages.",
+ "workloads": [
+  {
+   "id": "verin:integrate:hermite-checkpoint",
+   "title": "Hermite integration of a repeated quadratic denominator",
+   "source": {
+    "kind": "verin",
+    "pointer": "crates/benchmarks/src/programs/integration.rs",
+    "license": "MIT OR Apache-2.0 OR BSD-3-Clause",
+    "redistributable": true
+   },
+   "program": {
+    "language": "rust",
+    "function": "integration::hermite_repeated_denominator"
+   },
+   "translation": "The derivative of x/(2(x^2 + 1)) is (1 - x^2)/(2(x^2 + 1)^2); the difference from the integrand is 1/(2(x^2 + 1)), whose partial fractions at +/- i give the two logarithms.",
+   "expected": {
+    "text": "x/(2·(x² + 1)) - log(x - ⅈ)·ⅈ/4 + log(x + ⅈ)·ⅈ/4  (¬(x - ⅈ ∈ NonpositiveReals), ¬(x + ⅈ ∈ NonpositiveReals))"
+   }
+  }
+ ]
+}

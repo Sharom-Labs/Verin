@@ -7,7 +7,7 @@ use pyo3::exceptions::PyTypeError;
 use pyo3::prelude::*;
 use pyo3::types::PyTuple;
 use pyo3::{IntoPyObjectExt, PyClassInitializer};
-use verin::{Error, ErrorKind, Integer as ExactInteger, Rational as ExactRational, SymbolOptions};
+use verin::{Error, ErrorKind, Integer as ExactInteger, SymbolOptions};
 
 use crate::classes::{Integer, Number, Symbol};
 use crate::conversion::{Handle, Operand, operand, python_integer};
@@ -146,16 +146,7 @@ pub(crate) fn rational(
             else {
                 unreachable!("rational arguments are exact integers");
             };
-            if denominator.is_zero() {
-                // Construction raises `Undefined` with the failed condition.
-                let numerator = ctx.integer(numerator.clone())?;
-                let denominator = ctx.integer(denominator.clone())?;
-                let reciprocal =
-                    ctx.power(denominator, ctx.integer(ExactInteger::from_i64(-1))?)?;
-                return ctx.multiply(numerator, reciprocal).map(verin::Value::Expr);
-            }
-            let value = ExactRational::new(numerator.clone(), denominator.clone(), ctx.run())?;
-            ctx.rational(value).map(verin::Value::Expr)
+            verin::construct_rational(ctx, numerator, denominator).map(verin::Value::Expr)
         })? {
             verin::CallOutcome::Value(verin::Value::Expr(expression))
             | verin::CallOutcome::Incomplete(expression) => Ok(expression),

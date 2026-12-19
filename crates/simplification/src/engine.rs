@@ -21,18 +21,19 @@ pub fn simplify_with_report(
     e: Expr,
     options: &Options,
 ) -> Result<(Expr, Report), Error> {
-    simplify_impl(ctx, e, options, false, false)
+    simplify_impl(ctx, e, options, None, false)
 }
 
 pub(crate) fn simplify_impl(
     ctx: &Ctx<'_>,
     e: Expr,
     options: &Options,
-    resumable: bool,
+    invocation: Option<&[Value]>,
     diagnostic: bool,
 ) -> Result<(Expr, Report), Error> {
     // An unlimited plain call never exposes elapsed time. Do not read the
     // clock there; reports and operation-local time limits still use it.
+    let resumable = invocation.is_some();
     let timed = !resumable || diagnostic || options.time_budget.is_some();
     let started = if timed {
         ctx.run().clock().elapsed()
@@ -140,12 +141,15 @@ pub(crate) fn simplify_impl(
         }
     })();
     let result = attempt.map_err(|error| {
-        if !resumable || engine.accepted == value {
+        let Some(arguments) = invocation else {
+            return error;
+        };
+        if engine.accepted == value {
             return error;
         }
         verin_incomplete::publish_partial(ctx, error, |ctx, reason| {
             let best = ctx.guarded(engine.accepted, guards)?;
-            let part = verin_incomplete::build(ctx, reason, "simplify", &[best])?;
+            let part = verin_incomplete::simplify(ctx, reason, best, arguments)?;
             Ok((part, part))
         })
     })?;

@@ -235,7 +235,11 @@ impl<'w> Printer<'_, 'w> {
                 self.out.push(c);
             }
             self.out.push_str(r"}\left(");
-            for (position, index) in invocation.display_inputs(self.ctx)?.into_iter().enumerate() {
+            for (position, index) in invocation
+                .display_inputs(self.ctx, false)?
+                .into_iter()
+                .enumerate()
+            {
                 if position != 0 {
                     self.out.push_str(", ");
                 }
