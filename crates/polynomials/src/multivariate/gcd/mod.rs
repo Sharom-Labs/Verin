@@ -28,9 +28,9 @@ use super::variables::{
 use super::{Monomial, MonomialOrder, MultivariateIntegerPolynomial};
 use crate::{IntegerPolynomial, PolynomialError};
 
-/// Dense grid size (the product of the degrees plus one) from which
-/// monomial factors are split off and divisibility and coprimality are
-/// checked first.
+/// From this many variables, or this dense grid size, monomial factors
+/// are split off and divisibility and coprimality are checked first.
+const MANY_VARIABLES: usize = 4;
 const LARGE_GRID: u64 = 10_000;
 
 type Triple = (
@@ -68,10 +68,10 @@ impl MultivariateIntegerPolynomial {
         // when x divides neither p nor q. Dividing them out first keeps
         // high powers of a variable from widening Brown's dense grid; on a
         // small grid it would cost more than it saves.
-        let (left_shift, right_shift) = match (lowest_exponents(&left), lowest_exponents(&right)) {
-            (None, None) => (None, None),
-            shifts if grid(&left, &right) >= LARGE_GRID => shifts,
-            _ => (None, None),
+        let (left_shift, right_shift) = if large(&left, &right) {
+            (lowest_exponents(&left), lowest_exponents(&right))
+        } else {
+            (None, None)
         };
         let left = match &left_shift {
             Some(by) => shift(left, by, false)?,
@@ -140,23 +140,35 @@ impl MultivariateIntegerPolynomial {
 }
 
 /// The lowest exponent of each variable over the terms, or `None` when
-/// all are zero. In lexicographic order the last term is the smallest: a
-/// constant term there settles it without looking further.
+/// all are zero (allocating nothing then). In lexicographic order the
+/// last term is the smallest: a constant term there settles it at once.
 fn lowest_exponents(polynomial: &MultivariateIntegerPolynomial) -> Option<Vec<u32>> {
     let (last, _) = polynomial.terms().last()?;
-    if last.exponents().iter().all(|&exponent| exponent == 0) {
-        return None;
-    }
-    let mut lowest = last.exponents().to_vec();
-    for (monomial, _) in polynomial.terms() {
-        for (low, &exponent) in lowest.iter_mut().zip(monomial.exponents()) {
-            *low = (*low).min(exponent);
-        }
-    }
-    lowest
+    let lowest = |variable: usize| {
+        polynomial
+            .terms()
+            .iter()
+            .map(|(monomial, _)| monomial.exponents()[variable])
+            .min()
+            .unwrap_or(0)
+    };
+    let count = polynomial.variable_count();
+    let first = last
+        .exponents()
         .iter()
-        .any(|&exponent| exponent > 0)
-        .then_some(lowest)
+        .enumerate()
+        .position(|(variable, &exponent)| exponent > 0 && lowest(variable) > 0)?;
+    Some(
+        (0..count)
+            .map(|variable| {
+                if variable < first {
+                    0
+                } else {
+                    lowest(variable)
+                }
+            })
+            .collect(),
+    )
 }
 
 /// `polynomial` times (or, without `up`, divided by) the monomial with
@@ -259,27 +271,29 @@ fn primitive_gcd(
             deflate(&right, &steps, true)?,
         ));
     }
-    // On a small dense grid the heuristic gcd is fast and these checks
-    // would only add to it. On a large one (several variables, high
-    // degrees) its evaluation points grow with every level and it gives
-    // way to Brown's algorithm, so the cheap cases are worth seeing first:
-    // one dividing the other (equal inputs, a factor and its multiple; the
-    // division stops at the first term that does not divide), or a proof
-    // that the two are coprime.
-    if grid(left, right) >= LARGE_GRID {
-        let one = MultivariateIntegerPolynomial::constant(
-            count,
-            MonomialOrder::Lexicographic,
-            Integer::ONE,
-        );
+    // With few variables and a small dense grid the heuristic gcd is fast
+    // and these checks would only add to it. Otherwise its evaluation
+    // points grow with every level, and the cheap cases are worth seeing
+    // first: one dividing the other (equal inputs, a factor and its
+    // multiple; the end terms rule most other pairs out, and the division
+    // stops at the first term that does not divide), or a proof from
+    // univariate images modulo a prime that the two are coprime.
+    if large(left, right) {
+        let one = || {
+            MultivariateIntegerPolynomial::constant(
+                count,
+                MonomialOrder::Lexicographic,
+                Integer::ONE,
+            )
+        };
         if let Some(quotient) = divides(right, left, run)? {
-            return Ok((right.clone(), quotient, one));
+            return Ok((right.clone(), quotient, one()));
         }
         if let Some(quotient) = divides(left, right, run)? {
-            return Ok((left.clone(), one, quotient));
+            return Ok((left.clone(), one(), quotient));
         }
         if coprime::coprime(left, right, run)? {
-            return Ok((one, left.clone(), right.clone()));
+            return Ok((one(), left.clone(), right.clone()));
         }
     }
     if let Some(result) = heuristic::heuristic_gcd(left, right, count, run)? {
@@ -288,14 +302,28 @@ fn primitive_gcd(
     brown::brown_gcd(left, right, run)
 }
 
-/// The number of points of the dense grid both fit in.
-fn grid(left: &MultivariateIntegerPolynomial, right: &MultivariateIntegerPolynomial) -> u64 {
-    degrees(left)
-        .iter()
-        .zip(degrees(right))
-        .fold(1u64, |size, (a, b)| {
-            size.saturating_mul(u64::from((*a).max(b)) + 1)
-        })
+/// Whether the inputs use many variables or fill a large dense grid (the
+/// product of the degrees plus one): then the heuristic gcd's evaluation
+/// points grow large, and Brown's grid with them.
+fn large(left: &MultivariateIntegerPolynomial, right: &MultivariateIntegerPolynomial) -> bool {
+    let highest = |polynomial: &MultivariateIntegerPolynomial, variable: usize| {
+        polynomial
+            .terms()
+            .iter()
+            .map(|(monomial, _)| monomial.exponents()[variable])
+            .max()
+            .unwrap_or(0)
+    };
+    let mut used = 0;
+    let mut grid = 1u64;
+    for variable in 0..left.variable_count() {
+        let degree = highest(left, variable).max(highest(right, variable));
+        if degree > 0 {
+            used += 1;
+            grid = grid.saturating_mul(u64::from(degree) + 1);
+        }
+    }
+    used >= MANY_VARIABLES || grid >= LARGE_GRID
 }
 
 /// `multiple / divisor` when `divisor` divides `multiple`; degrees are
@@ -305,11 +333,36 @@ fn divides(
     multiple: &MultivariateIntegerPolynomial,
     run: &Run,
 ) -> Result<Option<MultivariateIntegerPolynomial>, PolynomialError> {
-    let fits = divisor.terms().len() <= multiple.terms().len()
-        && degrees(divisor)
+    // In lexicographic order the first and last terms of a product are
+    // the products of the factors' first and last terms.
+    let below = |low: &Monomial, high: &Monomial| {
+        low.exponents()
             .iter()
-            .zip(degrees(multiple))
-            .all(|(low, high)| *low <= high);
+            .zip(high.exponents())
+            .all(|(low, high)| low <= high)
+    };
+    let (Some(first), Some(last)) = (divisor.terms().first(), divisor.terms().last()) else {
+        return Ok(None);
+    };
+    let (Some(multiple_first), Some(multiple_last)) =
+        (multiple.terms().first(), multiple.terms().last())
+    else {
+        return Ok(None);
+    };
+    let fits = divisor.terms().len() <= multiple.terms().len()
+        && below(&first.0, &multiple_first.0)
+        && below(&last.0, &multiple_last.0)
+        && (0..divisor.variable_count()).all(|variable| {
+            let highest = |polynomial: &MultivariateIntegerPolynomial| {
+                polynomial
+                    .terms()
+                    .iter()
+                    .map(|(monomial, _)| monomial.exponents()[variable])
+                    .max()
+                    .unwrap_or(0)
+            };
+            highest(divisor) <= highest(multiple)
+        });
     if !fits {
         return Ok(None);
     }
