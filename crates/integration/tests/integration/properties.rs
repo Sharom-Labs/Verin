@@ -201,3 +201,32 @@ fn quadratic_radical_reduction_survives_specialization() {
         Ok(())
     });
 }
+
+/// Recover a fractional primitive after dividing out a non-polynomial
+/// coordinate's derivative. Require a complete answer before checking it.
+#[test]
+fn inverse_trig_pullback_differentiates_back() {
+    use crate::engine::*;
+    let mut g = Generator(0x873a_51d2);
+    with_plain_ctx(|ctx| {
+        declare(ctx, &[("x", "Reals")]);
+        let x = parse(ctx, "x");
+        let check = ctx.registry().checkers(ctx.operation("integrate").unwrap())[0];
+        for p in [1, 3, 5, 7] {
+            let scale = 4 + g.small();
+            let f = parse(
+                ctx,
+                &format!("arctan({scale}*x)^({p}/2)/(1+{}*x^2)", scale * scale),
+            );
+            let answer = integrate_with(ctx, f, "x", "auto")?;
+            assert!(
+                ctx.is_complete(answer, IsCompleteOptions::default())?,
+                "{}",
+                text(ctx, answer)
+            );
+            let level = check(ctx, &[Value::Expr(f), Value::Expr(x)], &Value::Expr(answer))?;
+            assert!(level <= EvidenceLevel::NumericallyChecked, "{level:?}");
+        }
+        Ok(())
+    });
+}

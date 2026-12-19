@@ -264,3 +264,13 @@ def test_quadratic_radical_reduction_keeps_degenerate_parameter_cases():
     assert primitive.is_complete()
     degenerate = primitive.substitute({a: 0, b: 0})
     assert degenerate.derivative(r).equal_to(Integer(1)).always()
+
+
+def test_fractional_inverse_trig_pullback_is_complete():
+    f = Expression.parse("arctan(3*r)^(5/2)/(1+9*r^2)")
+    primitive = f.integrate(r)
+    assert primitive.is_complete()
+    for point in (1, 2):
+        assert primitive.derivative(r).substitute({r: point}).equal_to(
+            f.substitute({r: point})
+        ).always()

@@ -453,6 +453,12 @@ int main(void) {
     CHECK(verin_is_complete(ctx, primitive, NULL, &complete) == VERIN_OK);
     CHECK(complete);
 
+    CHECK(verin_integrate(ctx,
+                          parse(ctx, "arctan(3*radical_x)^(5/2)/(1+9*radical_x^2)"),
+                          coordinate, &integration, &primitive) == VERIN_OK);
+    CHECK(verin_is_complete(ctx, primitive, NULL, &complete) == VERIN_OK);
+    CHECK(complete);
+
     /* A definite integral uses the same shared options, and can be
        enclosed before its symbolic result is forced. */
     verin_value* over = verin_value_new_expression(parse(ctx, "(0, 2)"));

@@ -21,6 +21,7 @@ mod operation;
 mod pending;
 mod polynomial;
 mod power_rule;
+mod pullback;
 mod rational;
 mod reading;
 mod risch;
