@@ -1,6 +1,6 @@
 //! An exact derivative may specialize to a derivative plus c*Dlog(a)
 //! at primitive infinity. Track that logarithmic term through exponential
-//! levels without adjoining a fractional power of its argument.
+//! and primitive levels without adjoining a fractional power of its argument.
 use super::*;
 use crate::field::RationalField;
 use log_derivative::Resonance;
@@ -63,6 +63,33 @@ pub(super) fn coefficient(
         }
     };
     k.divide(&at(&a), &at(&d))
+}
+
+/// For a primitive s and an argument whose leading coefficient is
+/// constant, Dlog(a) = deg(a)*Ds/s plus an exact derivative to order 1/s.
+/// A polynomial numerator can therefore have an extra leading mode at
+/// deg(bound) - c*deg(a). Fractional or negative degrees cannot occur.
+pub(super) fn primitive_limit(
+    level: &Lower<'_, '_>,
+    log: &LogRate<'_>,
+    denominator_degree: usize,
+    limit: usize,
+) -> Result<Option<usize>, Error> {
+    let q = &RationalField { ctx: level.qx.ctx };
+    let (a, d) = level.parts(log.argument)?;
+    let degree = q.integer(a.degree_or_zero() as i64 - d.degree_or_zero() as i64)?;
+    let shifted = q.subtract(
+        &q.integer(denominator_degree as i64)?,
+        &q.multiply(&log.scale, &degree)?,
+    )?;
+    if !shifted.is_integer() || shifted.signum() < 0 {
+        return Ok(Some(limit));
+    }
+    Ok(shifted
+        .numerator()
+        .to_i64()
+        .filter(|&n| n <= 128)
+        .map(|n| limit.max(n as usize)))
 }
 
 pub(super) fn resonance(

@@ -138,14 +138,6 @@ impl Lower<'_, '_> {
         p::add(k, &d, &p::multiply(k, &dt, &p::derivative(k, poly)?)?)
     }
 
-    /// For a polynomial h = j D(u) of positive degree in the lower
-    /// monomial, the cleared RDE has an image whose degree strictly
-    /// increases. The only extra denominator bound needed is at the
-    /// lower exponential's special prime t=0 (a possible homogeneous mode).
-    fn exponential_chain(&self) -> bool {
-        self.exp && self.previous.as_deref().is_none_or(Self::exponential_chain)
-    }
-
     pub(super) fn exponential(
         &self,
         upper: &K<'_, '_>,
@@ -162,8 +154,8 @@ impl Lower<'_, '_> {
         f: &F,
         log: Option<&shifted::LogRate<'_>>,
     ) -> Result<Option<Result<F, usize>>, Error> {
-        debug_assert!(log.is_none() || self.exponential_chain());
-        if self.previous.is_some()
+        if log.is_none()
+            && self.previous.is_some()
             && let Some(solution) = independent::exponential(self, upper, h, f)?
         {
             return Ok(Some(solution));
@@ -172,6 +164,19 @@ impl Lower<'_, '_> {
         let (hn, hd) = self.parts(h)?;
         let grows = hn.degree_or_zero() > hd.degree_or_zero();
         let mut lower_log = None;
+        if !self.exp
+            && !grows
+            && let Some(log) = log
+        {
+            // A nonconstant leading argument can contribute another
+            // logarithmic rate at primitive infinity. Here only the
+            // case with a vanishing degree-zero rate has a bound.
+            if !k.is_zero(&hn.coefficient(k, hd.degree_or_zero()))
+                || !k.is_constant(&shifted::coefficient(self, log, true)?)
+            {
+                return Ok(None);
+            }
+        }
         if !grows
             && !self.exp
             && let Some(previous) = &self.previous
@@ -231,13 +236,8 @@ impl Lower<'_, '_> {
                                     other => Ok(other),
                                 };
                             }
-                            log_derivative::Product::Irrational if previous.exponential_chain() => {
-                                lower_log = Some(log);
-                            }
-                            // Retaining a fractional logarithmic shift in
-                            // the equation is implemented for exponential
-                            // chains only. A limit is not an obstruction.
-                            _ => return Ok(None),
+                            log_derivative::Product::Irrational => lower_log = Some(log),
+                            log_derivative::Product::Limit => return Ok(None),
                         }
                     }
                     log_derivative::Product::Limit => return Ok(None),

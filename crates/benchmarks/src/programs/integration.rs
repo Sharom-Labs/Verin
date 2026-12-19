@@ -163,7 +163,7 @@ fn nested_tower<const I: usize>(session: &Session<'_, '_>) -> Result<String, Err
     let x = declared(
         session.ctx(),
         "x",
-        if matches!(I, 9 | 15 | 16 | 17) {
+        if matches!(I, 9 | 15 | 16 | 17 | 19) {
             "PositiveReals"
         } else {
             "Reals"
@@ -192,6 +192,7 @@ fn nested_tower<const I: usize>(session: &Session<'_, '_>) -> Result<String, Err
             "exp((log(x+1)*log(x+2)+1)/log(x+2))*(log(x+1)*(1/(x+1)-1/((x+2)*log(x+2)^2))+1/(x+1))",
             "exp((log(x+1)*log((x+1)*(x+2)^2)+log((x+1)*(x+2)^2)^2+2)/(2*log((x+1)*(x+2)^2)))*(1/(x+1)+log(x+1)*(1/(x+1)+1/(x+2)-(1/(x+1)+2/(x+2))/log((x+1)*(x+2)^2)^2))",
             "1/(1+exp(x+exp(x^2))+exp(x)*exp(exp(x^2)))-x*(1+2*x*exp(x^2))*(exp(x+exp(x^2))+exp(x)*exp(exp(x^2)))/(1+exp(x+exp(x^2))+exp(x)*exp(exp(x^2)))^2",
+            "exp(1/log(1+log(x+1)^2)-log(1+log(x+1)^2)/2)*(1-2*log(x+1)^2/log(1+log(x+1)^2)^2)/((x+1)*(1+log(x+1)^2))",
         ][I],
     )
 }
@@ -590,6 +591,7 @@ pub(crate) fn programs() -> Vec<(String, crate::session::Program)> {
         ("risch-affine-coefficient-descent", nested_tower::<16>),
         ("risch-joint-fractional-gauge", nested_tower::<17>),
         ("risch-mixed-exponential-coordinates", nested_tower::<18>),
+        ("risch-fractional-primitive-mode", nested_tower::<19>),
         ("rational-keyhole", contour::<0>),
         ("fourier-semicircle", contour::<1>),
         ("logarithmic-keyhole", contour::<2>),

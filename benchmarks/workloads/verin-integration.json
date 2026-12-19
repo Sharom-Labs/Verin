@@ -363,6 +363,24 @@
     }
    },
    {
+    "id": "verin:integrate:risch-fractional-primitive-mode",
+    "title": "Fractional log rate and a resonant leading primitive mode",
+    "source": {
+     "kind": "verin",
+     "pointer": "crates/benchmarks/src/programs/integration.rs",
+     "license": "MIT OR Apache-2.0 OR BSD-3-Clause",
+     "redistributable": true
+    },
+    "program": {
+     "language": "rust",
+     "function": "integration::nested_tower::<19>"
+    },
+    "translation": "Check the primitive obtained with the additional leading degree allowed by the logarithmic rate.",
+    "expected": {
+     "text": "complete, checked derivative"
+    }
+   },
+   {
     "id": "verin:integrate:rational-keyhole",
     "title": "Half-line rational integral with repeated poles",
     "source": {

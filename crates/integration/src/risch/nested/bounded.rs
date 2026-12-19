@@ -49,6 +49,13 @@ pub(super) fn solve(
         // unless N=0; thus N <= max(0, deg(f)+1).
         let limit =
             denominator_degree.max(target.degree().map_or(0, |n| (n + 1).saturating_sub(shift)));
+        let limit = match log {
+            Some(log) => match shifted::primitive_limit(lower, log, denominator_degree, limit)? {
+                Some(limit) => limit,
+                None => return Ok(None),
+            },
+            None => limit,
+        };
         if limit > 128 {
             return Ok(None);
         }
