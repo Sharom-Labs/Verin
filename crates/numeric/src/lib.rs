@@ -1,6 +1,7 @@
 //! Exact numeric literals, correctly rounded values, and guaranteed enclosures.
 
 mod arithmetic;
+mod compact_enclosure;
 mod decimal_powers;
 mod display;
 mod evaluate;

@@ -7,6 +7,7 @@ use crate::{precision, value};
 type Endpoints = (Rational, Rational);
 
 pub(crate) enum Bounds {
+    Compact(i64),
     Real(Endpoints),
     Complex([Endpoints; 2]),
 }
@@ -15,6 +16,7 @@ pub(crate) fn bound_prepared(
     ctx: &Ctx<'_>,
     source: Expr,
     precision: precision::Precision,
+    compact: bool,
 ) -> Result<Bounds, Error> {
     let component = |part| match part {
         RealComponent::Exact(value) => Ok(Some((value.clone(), value))),
@@ -41,6 +43,13 @@ pub(crate) fn bound_prepared(
         }
     };
     refine_prepared(ctx, source, precision.bits, |result| match result {
+        ClosedEvaluation::Real(RealComponent::Enclosed(ref ball))
+            if compact
+                && precision.decimal.is_none()
+                && let Some(word) = crate::compact_enclosure::encode(ball, precision.bits) =>
+        {
+            Ok(Some(Bounds::Compact(word)))
+        }
         ClosedEvaluation::Real(part) => Ok(component(part)?.map(Bounds::Real)),
         ClosedEvaluation::Complex(parts) => {
             let [real, imaginary] = parts;

@@ -325,6 +325,35 @@ def test_approximation_decimal_is_the_rounding_certified_by_its_enclosure(bits):
     assert eval(repr(value), {"pi": pi, "Expression": Expression}) == value
 
 
+@pytest.mark.parametrize(("sign", "square"), [
+    (1, "5/4"),
+    (-1, "5/4"),
+    (1, "1+3/2^52+1/2^60"),  # just above a binary64 rounding boundary
+    (1, "5*2^80"),            # outside the short witness's exponent range
+])
+def test_binary_root_approximation_contains_the_root_and_certifies_rounding(sign, square):
+    from fractions import Fraction
+    from pickle import dumps, loads
+    from verin import Condition, Expression
+
+    source = Expression.parse(f"{'' if sign > 0 else '-'}sqrt({square})")
+    approximation = source.numeric(bits=53)
+    restored = loads(dumps(approximation))
+    assert restored == approximation
+    assert restored.enclosure == approximation.enclosure
+    lo, hi = eval(repr(restored.enclosure), {
+        "Interval": lambda a, b, *_: (Fraction(a), Fraction(b)),
+        "Condition": Condition,
+        "Rational": Fraction,
+        "Integer": int,
+    })
+    radicand = eval(repr(Expression.parse(square)), {"Rational": Fraction, "Integer": int})
+    a, b = (lo, hi) if sign > 0 else (-hi, -lo)
+    assert 0 < a <= b
+    assert a * a <= radicand <= b * b
+    assert float(lo) == float(hi)
+
+
 @pytest.mark.parametrize("exponent", [-15000, 15000])
 def test_decimal_outside_binary64_keeps_exact_rebuild_and_reports_range(exponent):
     from decimal import Decimal

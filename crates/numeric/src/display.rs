@@ -174,7 +174,8 @@ pub(crate) fn hook(ctx: &Ctx<'_>, args: &[Value]) -> Result<Value, Error> {
             arguments[2],
             None,
         )
-    } else if let Some((source, interval)) = value::read_approximation(ctx, *expression)? {
+    } else if let Some((source, witness)) = value::read_approximation(ctx, *expression)? {
+        let interval = value::materialize_enclosure(ctx, witness)?;
         let digits = match enclosed(ctx, interval)? {
             Some(digits) => Some(digits),
             None => refine(ctx, source)?,
