@@ -166,7 +166,11 @@ When a method needs the sign of a real symbol (by its facts) it stops with
 that symbol, and the operation splits: the limit with the symbol replaced by
 a fresh positive symbol, by `0`, and by a fresh negative symbol, each put
 back, as `Piecewise((L₊, a > 0), (L₀, a = 0), otherwise=L₋)`, nested at most
-three deep (deeper: unevaluated). A branch whose input is undefined (`1/a`
+three deep (deeper: unevaluated). For a fixed real exponent, a positive
+real base tending to zero uses this split even when the base vanishes at
+the finite endpoint. The one-sided leading term can establish positivity
+for shifted or composed bases, such as `2 - x` as `x → 2⁻`. The real-power
+rule does not apply across a branch cut. A branch whose input is undefined (`1/a`
 at `a = 0`) is left out, and then `a < 0` stays a condition (no otherwise
 branch). Complex parameters are not split (the answer would need
 `real_part(a)` cases and directed infinities): those limits stay

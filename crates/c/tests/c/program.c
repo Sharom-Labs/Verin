@@ -278,6 +278,14 @@ int main(void) {
     CHECK(left == parse(ctx, "-∞"));
     CHECK(right == parse(ctx, "∞"));
 
+    /* A real exponent gives distinct positive, zero and negative cases. */
+    verin_expression exponent, limit_cases;
+    CHECK(verin_symbol(ctx, "b", 1, &real, &exponent) == VERIN_OK);
+    approach.side = VERIN_LIMIT_SIDE_RIGHT;
+    CHECK(verin_limit(ctx, parse(ctx, "t^b"), t, &approach, &limit_cases) == VERIN_OK);
+    CHECK(limit_cases == parse(ctx, "Piecewise((0, b > 0), (1, b = 0), otherwise=∞)"));
+    approach.side = VERIN_LIMIT_SIDE_BOTH;
+
     /* Undecided limit results have inspectable parts and a next step. */
     approach.to = parse(ctx, "∞");
     verin_expression undecided, part;
