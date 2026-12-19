@@ -170,7 +170,9 @@ fn deeper_tower_modes_differentiate_back() {
         "exp(x+exp(x)/(1+exp(x^2)))",
         "exp(x+1/(1+exp(x)))",
         "exp(x+1/(1+log(x)))",
+        "exp(x+log(x)/2+1/(1+log(x)))",
         "exp(1/(1+log(x)))",
+        "exp(1/(1+log(1+exp(x))))",
         "exp(x^2+1/(1+log(1+exp(x))))",
         "exp(x^2+log(1+exp(x))+1/(1+log(1+exp(x))))",
     ] {
@@ -224,6 +226,7 @@ fn independent_generators_differentiate_back() {
         "x*exp(x)*log(1+x)",
         "x*log(x)*log(1+x)*log(2+x)",
         "x*log(1+exp(x)+exp(x^2))",
+        "x*log(1+exp(x))*exp(exp(x))",
         "exp(x^3)*(1+exp(x))/(2+exp(x^2))",
         "x/(1+exp(x)+exp(x^2))",
         "x/(1+exp(x)+exp(x^2)+exp(x+x^2))",

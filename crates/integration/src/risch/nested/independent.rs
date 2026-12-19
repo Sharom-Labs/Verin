@@ -51,7 +51,7 @@ pub(super) fn admit<'c, 'w>(
     b: &Builder<'c, 'w>,
     heads: &[(Expr, Expr, bool)],
 ) -> Result<Option<Lower<'c, 'w>>, Error> {
-    if !(2..=16).contains(&heads.len()) {
+    if heads.is_empty() || heads.len() > 16 {
         return Ok(None);
     }
     let qx = K::new(b.ctx, 1);

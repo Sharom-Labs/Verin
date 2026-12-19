@@ -41,11 +41,7 @@ pub(super) fn solve(
         if limit > 128 {
             return Ok(None);
         }
-        return primitive_modes(lower, v, m, target, limit).map(Some);
-    } else if lower.previous.is_none() && base::primitive(k, &at_infinity)?.is_none() {
-        // A primitive lower monomial has no j*eta term. The base RDE
-        // below requires a nonzero rational derivative as its coefficient.
-        return Ok(None);
+        return primitive_modes(lower, v, m, target, limit);
     }
     if degree.is_some_and(|n| n > 128) {
         return Ok(None);
@@ -175,7 +171,7 @@ fn primitive_modes(
     m: &P,
     target: P,
     limit: usize,
-) -> Result<Result<P, usize>, Error> {
+) -> Result<Option<Result<P, usize>>, Error> {
     let k = &lower.qx;
     let shift = v.degree_or_zero();
     let lead = v.leading_coefficient(k);
@@ -188,12 +184,36 @@ fn primitive_modes(
         let mut residues = Vec::with_capacity(r.len());
         for term in &r {
             let rhs = k.divide(&term.coefficient(k, shift + j), &lead)?;
-            let (p, q) = base::primitive_part(k, &rhs)?;
-            values.push(as_constant(p));
-            residues.push(q);
+            let (primitive, residue) = match &lower.previous {
+                Some(previous) => {
+                    let Some(parts) = previous.primitive_normal(k, &rhs)? else {
+                        return Ok(None);
+                    };
+                    parts
+                }
+                None => base::primitive_part(k, &rhs)?,
+            };
+            values.push(as_constant(primitive));
+            residues.push(residue);
         }
         if !constrain(k, residues, [&mut b, &mut r, &mut values])? {
-            return Ok(Err(j));
+            return Ok(Some(Err(j)));
+        }
+        if let Some(previous) = &lower.previous {
+            let mut impossible = false;
+            for (i, (value, term)) in values.iter_mut().zip(&r).enumerate() {
+                let rhs = k.divide(&term.coefficient(k, shift + j), &lead)?;
+                let g = value.coefficient(k, 0);
+                let rest = k.subtract(&rhs, &previous.derive(k, &g)?)?;
+                match previous.primitive(k, &rest)? {
+                    Decision::Elementary(w) => *value = as_constant(k.add(&g, &w)?),
+                    Decision::NonElementary(_) if i == 0 => impossible = true,
+                    _ => return Ok(None),
+                }
+            }
+            if impossible {
+                return Ok(Some(Err(j)));
+            }
         }
         b.push(P::zero());
         r.push(P::zero());
@@ -215,58 +235,59 @@ fn primitive_modes(
     while let Some(j) = r.iter().filter_map(|p| p.degree()).max() {
         let residual = r.iter().map(|p| p.coefficient(k, j)).collect();
         if !constrain(k, residual, [&mut b, &mut r])? {
-            return Ok(Err(j));
+            return Ok(Some(Err(j)));
         }
     }
     // All remaining free parameters can take value zero.
-    Ok(Ok(b.swap_remove(0)))
+    Ok(Some(Ok(b.swap_remove(0))))
 }
 
 /// Eliminate the constant parameters from sum(residual[i] * C[i])=0,
-/// with C[0]=1. Clear the denominators first, then use one rational row
-/// per power of x. Apply the substitutions to each carried affine vector.
+/// with C[0]=1. Compare rational leading monomials over Q and apply
+/// each substitution to all carried affine vectors.
 fn constrain<const N: usize>(
     k: &K<'_, '_>,
-    residual: Vec<F>,
+    mut residual: Vec<F>,
     mut affine: [&mut Vec<P>; N],
 ) -> Result<bool, Error> {
-    if residual.iter().all(|v| k.is_zero(v)) {
-        return Ok(true);
-    }
     let q = &crate::field::RationalField { ctx: k.ctx };
-    let parts = residual
-        .iter()
-        .map(|r| base::parts(q, r))
-        .collect::<Result<Vec<_>, _>>()?;
-    let mut common = Polynomial::constant(q, q.one());
-    for (_, d) in &parts {
-        common = p::multiply(q, &common, d)?;
-    }
-    let mut polys = parts
-        .into_iter()
-        .map(|(a, d)| p::multiply(q, &a, &p::divide_with_remainder(q, &common, &d)?.0))
-        .collect::<Result<Vec<_>, _>>()?;
-    while let Some(j) = polys.iter().filter_map(|p| p.degree()).max() {
-        q.check()?;
-        let Some(pivot) = (1..polys.len()).find(|&i| !q.is_zero(&polys[i].coefficient(q, j)))
+    loop {
+        k.check()?;
+        let leaders = residual
+            .iter()
+            .map(|f| log_derivative::leading(k, f))
+            .collect::<Result<Vec<_>, _>>()?;
+        let Some(degree) = leaders
+            .iter()
+            .filter_map(|x| x.as_ref().map(|(d, _)| d))
+            .max()
         else {
+            return Ok(true);
+        };
+        let mut coefficients = leaders
+            .iter()
+            .map(|x| match x {
+                Some((d, c)) if d == degree => c.clone(),
+                _ => q.zero(),
+            })
+            .collect::<Vec<_>>();
+        let Some(pivot) = (1..coefficients.len()).find(|&i| !q.is_zero(&coefficients[i])) else {
             return Ok(false);
         };
-        let column = polys.remove(pivot);
-        let pivot_coefficient = column.coefficient(q, j);
-        let constants = polys
-            .iter()
-            .map(|p| q.divide(&p.coefficient(q, j).negate(), &pivot_coefficient))
+        let leading = coefficients.remove(pivot);
+        let column = residual.remove(pivot);
+        let constants = coefficients
+            .into_iter()
+            .map(|c| q.divide(&c.negate(), &leading).map(|c| k.rational(&c)))
             .collect::<Result<Vec<_>, _>>()?;
-        for (p, factor) in polys.iter_mut().zip(&constants) {
-            *p = p::add(q, p, &p::scale(q, &column, factor)?)?;
+        for (r, factor) in residual.iter_mut().zip(&constants) {
+            *r = k.add(r, &k.multiply(&column, factor)?)?;
         }
         for vector in &mut affine {
             let replaced = vector.remove(pivot);
             for (p, factor) in vector.iter_mut().zip(&constants) {
-                *p = p::add(k, p, &p::scale(k, &replaced, &k.rational(factor))?)?;
+                *p = p::add(k, p, &p::scale(k, &replaced, factor)?)?;
             }
         }
     }
-    Ok(true)
 }

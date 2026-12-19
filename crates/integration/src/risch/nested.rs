@@ -139,14 +139,16 @@ impl Lower<'_, '_> {
             && let Some(previous) = &self.previous
         {
             let infinity = hn.coefficient(k, hd.degree_or_zero());
-            if k.is_zero(&infinity) {
-                return Ok(None);
-            }
             // If an exponent has bounded derivative at primitive infinity,
             // its polynomial part is c*t+u_0. Remove c*Dt by a rational
             // gauge when the required power of the logarithm's argument
             // belongs to the coefficient field.
-            let Decision::Elementary((_, c)) = previous.limited(k, &self.h, &infinity)? else {
+            let limited = if k.is_zero(&infinity) {
+                Decision::Elementary((k.zero(), k.zero()))
+            } else {
+                previous.limited(k, &self.h, &infinity)?
+            };
+            let Decision::Elementary((_, c)) = limited else {
                 return Ok(None);
             };
             if !k.is_zero(&c) {
@@ -171,7 +173,7 @@ impl Lower<'_, '_> {
                     other => Ok(other),
                 };
             }
-            if log_derivative::in_span(previous, k, &infinity)? {
+            if !k.is_zero(&infinity) && log_derivative::in_span(previous, k, &infinity)? {
                 return Ok(None);
             }
         }
@@ -265,8 +267,8 @@ impl Lower<'_, '_> {
         let reduced =
             rational::hermite::differential(k, &rest, &normal, |v| self.derive_polynomial(v))?;
         let simple = p::divide_with_remainder(k, &reduced.remaining, &reduced.squarefree)?.1;
-        let (n, d) = self.parts(h)?;
-        let normal_h = tower::partition(k, &n, &d, self.exp)?;
+        let (hn, hd) = self.parts(h)?;
+        let normal_h = tower::partition(k, &hn, &hd, self.exp)?;
         if normal_h.rest.is_zero() {
             if !normal_h.principal.is_zero() || normal_h.poly.degree_or_zero() != 0 {
                 return Ok(Decision::Unsupported);
@@ -456,6 +458,27 @@ impl Lower<'_, '_> {
             )?;
         }
         Ok(Decision::Elementary((w, self.promote(upper, &c)?)))
+    }
+
+    /// Remove normal poles of order greater than one, exposing the exact
+    /// linear constraint on a primitive at the simple normal poles.
+    fn primitive_normal(&self, upper: &K<'_, '_>, value: &F) -> Result<Option<(F, F)>, Error> {
+        let k = &self.qx;
+        let (a, d) = self.parts(value)?;
+        let part = tower::partition(k, &a, &d, self.exp)?;
+        if part.normal.degree_or_zero() > 12 {
+            return Ok(None);
+        }
+        let r = rational::hermite::differential(k, &part.rest, &part.normal, |v| {
+            self.derive_polynomial(v)
+        })?;
+        let g = upper.divide(
+            &self.at(upper, &r.numerator)?,
+            &self.at(upper, &r.denominator)?,
+        )?;
+        let rem = p::divide_with_remainder(k, &r.remaining, &r.squarefree)?.1;
+        let residue = upper.divide(&self.at(upper, &rem)?, &self.at(upper, &r.squarefree)?)?;
+        Ok(Some((g, residue)))
     }
 
     fn primitive(&self, upper: &K<'_, '_>, value: &F) -> Result<Decision<F>, Error> {
@@ -680,7 +703,7 @@ fn admit_branching<'c, 'w>(
             pending.extend(inner);
         }
     }
-    if base.len() < 2 || composed.is_empty() {
+    if base.is_empty() || composed.is_empty() {
         return Ok(None);
     }
     base.sort_by(|a, b_head| b.ctx.compare(a.0, b_head.0));

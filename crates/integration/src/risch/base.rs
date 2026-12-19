@@ -1,7 +1,7 @@
 //! The lower field Q(x), represented by ParameterField with x in slot 0.
 //! Convert to dense polynomials only for Euclidean algorithms in x.
 use super::*;
-use crate::{field::RationalField, polynomial::Pair};
+use crate::{field::RationalField, polynomial::Pair, rational::Factoring};
 use verin_kernel::Rational;
 use verin_polynomials::MultivariateIntegerPolynomial;
 
@@ -131,29 +131,99 @@ fn image_reduction(
     }
     unreachable!()
 }
+/// At a simple pole of H, a rational y can have a pole larger than
+/// the one already allowed by the right hand side only when its order
+/// equals the residue of H. Such orders are positive integer roots of
+/// the residue resultant. At multiple poles Hy strictly dominates Dy.
+fn pole_denominator(
+    q: &RationalField<'_, '_>,
+    h: &Polynomial<Rational>,
+    den: &Polynomial<Rational>,
+    input: &Polynomial<Rational>,
+) -> Result<Option<Polynomial<Rational>>, Error> {
+    let factors = p::square_free(q, den)?;
+    let Some(simple) = factors.first().filter(|p| p.degree_or_zero() != 0) else {
+        return Ok(Some(input.clone()));
+    };
+    let dh = p::derivative(q, den)?;
+    let residues = rational::logarithm::resultant_in_t(q, h, simple, &dh)?;
+    let mut bound = input.clone();
+    for value in q.irreducible_factors(&residues)? {
+        if value.degree() != Some(1) {
+            continue;
+        }
+        let n = q.divide(&value.coefficient(q, 0).negate(), &value.coefficient(q, 1))?;
+        if !n.is_integer() || n.signum() <= 0 {
+            continue;
+        }
+        let Some(n) = n.numerator().to_i64().filter(|&n| n <= 128) else {
+            return Ok(None);
+        };
+        let prime = p::gcd(
+            q,
+            simple,
+            &p::subtract(q, h, &p::scale(q, &dh, &q.integer(n)?)?)?,
+        )?;
+        let power = p::power(q, &prime, n as u32)?;
+        let shared = p::gcd(q, &bound, &power)?;
+        bound = p::multiply(q, &bound, &p::divide_with_remainder(q, &power, &shared)?.0)?;
+    }
+    Ok(Some(bound))
+}
+
+/// For y=b/d, the highest power of Dy+Hy cannot cancel if H is
+/// bounded away from zero at infinity or grows. For H~c/x it can
+/// cancel at deg(b)=deg(d)-c; for H=o(1/x) use c=0.
+fn degree_limit(
+    q: &RationalField<'_, '_>,
+    h: &Polynomial<Rational>,
+    den: &Polynomial<Rational>,
+    d: &Polynomial<Rational>,
+    rhs_degree: usize,
+) -> Result<Option<usize>, Error> {
+    let mut limit = rhs_degree.saturating_add(1);
+    if h.degree_or_zero() < den.degree_or_zero() || h.is_zero() {
+        limit = limit.max(d.degree_or_zero());
+        if h.degree().is_some_and(|n| n + 1 == den.degree_or_zero()) {
+            let c = q.divide(&h.leading_coefficient(q), &den.leading_coefficient(q))?;
+            let n = q.subtract(&q.integer(d.degree_or_zero() as i64)?, &c)?;
+            if n.is_integer() && n.signum() >= 0 {
+                let Some(n) = n.numerator().to_i64().filter(|&n| n <= 128) else {
+                    return Ok(None);
+                };
+                limit = limit.max(n as usize);
+            }
+        }
+    }
+    Ok((limit <= 128).then_some(limit))
+}
+
 /// `None` is reserved for an unsupported equation or a resource cutoff;
 /// `Err(degree)` is an exact obstruction, not a search failure.
 pub(super) fn exponential(k: &K<'_, '_>, h: &F, f: &F) -> Result<Option<Result<F, usize>>, Error> {
     let q = &RationalField { ctx: k.ctx };
     let (a, d) = parts(q, f)?;
     let (h, den) = parts(q, h)?;
-    if h.is_zero() {
-        return Ok(None);
-    }
-    let (b, r) = if den.degree() == Some(0) {
-        reduce(q, &h, &a, &d)?
+    let (b, r, d) = if den.degree() == Some(0) && !h.is_zero() {
+        let (b, r) = reduce(q, &h, &a, &d)?;
+        (b, r, d)
     } else {
-        let limit = d.degree_or_zero().max(a.degree_or_zero() + 1);
-        if limit > 128 {
+        let Some(bound) = pole_denominator(q, &h, &den, &d)? else {
             return Ok(None);
-        }
+        };
+        let a = p::multiply(q, &a, &p::divide_with_remainder(q, &bound, &d)?.0)?;
+        let d = bound;
+        let Some(limit) = degree_limit(q, &h, &den, &d, a.degree_or_zero())? else {
+            return Ok(None);
+        };
         let v = p::multiply(q, &den, &d)?;
         let m = p::subtract(
             q,
             &p::multiply(q, &h, &d)?,
             &p::multiply(q, &den, &p::derivative(q, &d)?)?,
         )?;
-        image_reduction(q, &v, &m, &p::multiply(q, &a, &v)?, limit)?
+        let (b, r) = image_reduction(q, &v, &m, &p::multiply(q, &a, &v)?, limit)?;
+        (b, r, d)
     };
     if let Some(degree) = r.degree() {
         return Ok(Some(Err(degree)));
@@ -179,12 +249,23 @@ pub(super) fn exponential_affine(
     let a0 = p::multiply(q, &a0, &d1)?;
     let a1 = p::multiply(q, &a1, &d0)?;
     let (h, den) = parts(q, h)?;
-    let limit = d
-        .degree_or_zero()
-        .max(a0.degree_or_zero().max(a1.degree_or_zero()) + 1);
-    if limit > 128 {
+    let Some(bound) = pole_denominator(q, &h, &den, &d)? else {
         return Ok(None);
-    }
+    };
+    let scale = p::divide_with_remainder(q, &bound, &d)?.0;
+    let a0 = p::multiply(q, &a0, &scale)?;
+    let a1 = p::multiply(q, &a1, &scale)?;
+    let d = bound;
+    let Some(limit) = degree_limit(
+        q,
+        &h,
+        &den,
+        &d,
+        a0.degree_or_zero().max(a1.degree_or_zero()),
+    )?
+    else {
+        return Ok(None);
+    };
     let v = p::multiply(q, &den, &d)?;
     let m = p::subtract(
         q,

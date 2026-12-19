@@ -37,7 +37,7 @@ fn rates(level: &Lower<'_, '_>, upper: &K<'_, '_>) -> Result<Vec<Rate>, Error> {
 /// leading monomials of its numerator and denominator. Lex order on
 /// these exponent differences is compatible with multiplication, so
 /// subtracting a matching leading term strictly decreases the leader.
-fn leading(k: &K<'_, '_>, f: &F) -> Result<Option<Leading>, Error> {
+pub(super) fn leading(k: &K<'_, '_>, f: &F) -> Result<Option<Leading>, Error> {
     let Some((a, c)) = f.numerator.leading_term() else {
         return Ok(None);
     };

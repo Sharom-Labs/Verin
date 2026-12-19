@@ -519,9 +519,13 @@ exponentials or logarithm arguments; test fractional powers by exact
 multiplicities. Keep the resonance constant until subsequent equations
 determine it. At primitive infinity, a rational power of the logarithm
 argument can remove a logarithmic-derivative term before descending.
-With a vanishing leading coefficient over `ℚ(x)`, intersect the affine
-space of integration constants with the rational residue equations of
-each mode.
+With a vanishing leading coefficient, intersect the affine space of
+integration constants with the exact normal-residue equations of each
+mode before descending further. Over `ℚ(x)`, a simple pole of the RDE
+coefficient can permit an extra denominator factor: its residue must be
+a positive integer, found by the residue resultant. A `1/x` term at
+infinity can also allow one extra leading mode. Both bounds include the
+candidates before the cleared polynomial equation is solved.
 
 An outer logarithm can be adjoined if its argument has a zero or pole on a lower
 normal prime. In limited integration, the post-Hermite normal simple-pole parts
