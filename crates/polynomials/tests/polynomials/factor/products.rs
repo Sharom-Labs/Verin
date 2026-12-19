@@ -136,7 +136,7 @@ fn every_reported_divisor_leaves_an_exact_retryable_quotient() {
             panic!("expected a divisor and its quotient");
         };
         let fresh = run();
-        assert_eq!(factor.multiply(&rest, &fresh).unwrap(), input);
+        assert_eq!(factor.multiply(rest, &fresh).unwrap(), input);
         let mut resumed = rest.factor(&fresh).unwrap().factors;
         resumed.push((factor.clone(), 1));
         let full = input.factor(&fresh).unwrap();
