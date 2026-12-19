@@ -233,9 +233,8 @@ Stack Overflow items (inequalities, radicals, Lambert W, and more).
 branch `W₀`, not the complete inverse relation; for example, `−1/e < z < 0`
 has two real preimages. SymPy spells this `LambertW(z)` and takes the branch
 as a second argument (`LambertW(z, k)`). Mathematica spells it `ProductLog[z]`
-and puts the branch first (`ProductLog[k, z]`). Mathlib's
-[complex Lambert W proposal](https://github.com/leanprover-community/mathlib4/pull/43811)
-uses branch-first `Complex.lambertW k z`; this is a proposal, not a spelling
+and puts the branch first (`ProductLog[k, z]`). The proposed Mathlib complex
+function uses branch-first `Complex.lambertW k z`; this is not a spelling
 available in the repository's pinned Mathlib.
 
 Should Verin use short `W(z)` for the principal branch, use `LambertW(z)` to
