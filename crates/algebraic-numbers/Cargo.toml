@@ -3,7 +3,9 @@ name = "verin-algebraic-numbers"
 version.workspace = true
 edition.workspace = true
 license.workspace = true
-publish = false
+repository.workspace = true
+exclude.workspace = true
+description = "Internal part of Verin: exact algebraic numbers. No stability promise; depend on the verin crate instead."
 
 # Tests live in tests/ (one binary per crate); no unit-test target.
 [lib]
@@ -16,19 +18,19 @@ verin-checking.workspace = true
 verin-number-theory.workspace = true
 
 [dev-dependencies]
-verin-algebra.workspace = true
-verin-api.workspace = true
-verin-conditions.workspace = true
-verin-core-functions.workspace = true
-verin-elementary-functions.workspace = true
-verin-execution.workspace = true
-verin-format.workspace = true
-verin-parsing.workspace = true
-verin-printing.workspace = true
-verin-rewriting.workspace = true
-verin-sets.workspace = true
-verin-simplification.workspace = true
-verin-test-support.workspace = true
+verin-algebra = { path = "../algebra" }
+verin-api = { path = "../api" }
+verin-conditions = { path = "../conditions" }
+verin-core-functions = { path = "../core-functions" }
+verin-elementary-functions = { path = "../elementary-functions" }
+verin-execution = { path = "../execution" }
+verin-format = { path = "../format" }
+verin-parsing = { path = "../parsing" }
+verin-printing = { path = "../printing" }
+verin-rewriting = { path = "../rewriting" }
+verin-sets = { path = "../sets" }
+verin-simplification = { path = "../simplification" }
+verin-test-support = { path = "../test-support" }
 
 [lints]
 workspace = true

@@ -3,6 +3,8 @@ name = "verin-oracle"
 version.workspace = true
 edition.workspace = true
 license.workspace = true
+# The local Angreal oracle program: built from the repository, not published.
+publish = false
 
 [lints]
 workspace = true

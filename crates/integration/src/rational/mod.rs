@@ -7,6 +7,7 @@
 //! Generic over the coefficient field `K` (rationals, or rational
 //! functions of the parameters).
 
+pub(crate) mod binomial;
 mod factoring;
 pub(crate) mod hermite;
 pub(crate) mod logarithm;

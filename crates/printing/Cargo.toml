@@ -3,7 +3,9 @@ name = "verin-printing"
 version.workspace = true
 edition.workspace = true
 license.workspace = true
-publish = false
+repository.workspace = true
+exclude.workspace = true
+description = "Internal part of Verin: printing as text, code, LaTeX, and two-dimensional layout. No stability promise; depend on the verin crate instead."
 
 # Tests live in tests/ (one binary per crate); no unit-test target.
 [lib]
@@ -21,6 +23,6 @@ verin-rewriting.workspace = true
 workspace = true
 
 [dev-dependencies]
-verin-api.workspace = true
-verin-core-functions.workspace = true
-verin-test-support.workspace = true
+verin-api = { path = "../api" }
+verin-core-functions = { path = "../core-functions" }
+verin-test-support = { path = "../test-support" }

@@ -365,6 +365,16 @@ impl Integrator<'_, '_> {
             && let Some(parameters) = reading::parameters(ctx, &mut dependence, e)?
             && let Some(result) = self.rational(e, &dependence, parameters, depth, true)?
         {
+            // A case left unevaluated: Rubi on the input, as `method="rubi"`
+            // would run it, may complete it.
+            if self.method == Method::Automatic
+                && depth == 0
+                && !verin_rewriting::is_complete(ctx, result)?
+                && let (Some(found), _) =
+                    self.rubi_fallback(e, crate::rubi::MOST_STEPS, crate::rubi::Coordinates::Last)?
+            {
+                return Ok(Some(found));
+            }
             return Ok(Some(result));
         }
         let risch = matches!(
@@ -480,6 +490,7 @@ impl Integrator<'_, '_> {
                     // last, after either the full-budget search below or
                     // the remainder's own changes of coordinates.
                     let retry = depth == 0 && starved;
+                    let mut known_before = known.clone();
                     let finished = self.finish_remainder(
                         depth,
                         e,
@@ -495,14 +506,22 @@ impl Integrator<'_, '_> {
                     // ran out of budget: this is Rubi on the input, so give
                     // it the budget of `method="rubi"` and `auto` completes
                     // what Rubi alone would.
-                    if finished.is_none() && retry {
-                        return Ok(self
+                    let partial = match finished {
+                        Some(value) => !verin_rewriting::is_complete(ctx, value)?,
+                        None => true,
+                    };
+                    if partial && retry {
+                        let rubi = self
                             .rubi_fallback(
                                 rest,
                                 crate::rubi::MOST_STEPS,
                                 crate::rubi::Coordinates::Last,
                             )?
-                            .0);
+                            .0;
+                        if let Some(found) = rubi {
+                            known_before.push(found);
+                            return builder.add(&known_before).map(Some);
+                        }
                     }
                     return Ok(finished);
                 }
@@ -563,23 +582,26 @@ impl Integrator<'_, '_> {
             let mut remaining = Vec::new();
             for (index, &term) in unknown.iter().enumerate() {
                 let attempt = (|| {
-                    if let Some(answer) =
-                        self.change_coordinates_with(term, search.algebraic, depth)?
+                    let changed = self.change_coordinates_with(term, search.algebraic, depth)?;
+                    if let Some(answer) = changed
+                        && verin_rewriting::is_complete(self.ctx, answer)?
                     {
                         return Ok(Some(answer));
                     }
                     if !search.rubi_coordinates {
-                        return Ok(None);
+                        return Ok(changed);
                     }
                     // Rubi again, now with these changes of coordinates
-                    // for its residuals.
+                    // for its residuals; a partial answer above stays the
+                    // fallback.
                     Ok(self
                         .rubi_fallback(
                             term,
                             crate::rubi::MOST_STEPS_AFTER_ALGORITHMS,
                             crate::rubi::Coordinates::Only,
                         )?
-                        .0)
+                        .0
+                        .or(changed))
                 })();
                 match attempt {
                     Ok(Some(found)) => known.push(found),
@@ -780,12 +802,39 @@ impl Integrator<'_, '_> {
                 return Ok(Some(value));
             }
         }
+        // Only where the answer is incomplete: a denominator over ℚ by
+        // linearity in the numerator, then a binomial factor `xⁿ + c` with
+        // `n ≥ 3` over the parameters by a scaled coordinate.
+        if matches!(self.method, Method::Algorithms | Method::Automatic)
+            && match generic {
+                Some(value) => !verin_rewriting::is_complete(ctx, value)?,
+                None => true,
+            }
+        {
+            let builder = self.builder(parameters.clone())?;
+            if let Some(value) = rational::binomial::numeric_denominator(self, &builder, &fraction)?
+            {
+                let lead = fraction.denominator.leading_coefficient(&field);
+                let mut conditions = vec![lead.numerator, lead.denominator];
+                conditions.retain(|p| p.total_degree().unwrap_or(0) > 0);
+                let value = self.with_derivative_guards(value)?;
+                let value = cases::split(self, &builder, e, value, &conditions, depth)?;
+                if verin_rewriting::is_complete(ctx, value)? {
+                    return Ok(Some(value));
+                }
+            }
+            if let Some(value) =
+                rational::binomial::integrate(self, e, &fraction, &parameters, depth)?
+            {
+                return Ok(Some(value));
+            }
+        }
         Ok(generic)
     }
 
     /// The logarithmic algorithm over the parameters, split on every
     /// condition it inverted.
-    fn rational_generic(
+    pub(crate) fn rational_generic(
         &self,
         e: Expr,
         field: &ParameterField<'_, '_>,
