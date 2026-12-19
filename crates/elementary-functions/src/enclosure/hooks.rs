@@ -80,28 +80,52 @@ fn unary(
     Ok(encode(&function(&z, bits, ctx.run())?))
 }
 
+fn circular_inverse(
+    ctx: &Ctx<'_>,
+    arguments: &[Value],
+    short: impl FnOnce(&Ball, u64, &Run) -> Result<Option<Ball>, ArithmeticError>,
+    retained: Unary,
+    fast: Unary,
+) -> Result<Value, Error> {
+    unary(ctx, arguments, |z, bits, run| {
+        if super::intervals::is_real(z)
+            && let Some(value) = short(&z.real, bits, run)?
+        {
+            return Ok(Complex::real(value));
+        }
+        if bits >= super::fast_atan::THRESHOLD {
+            fast(z, bits, run)
+        } else {
+            retained(z, bits, run)
+        }
+    })
+}
+
 pub(crate) fn arcsin(ctx: &Ctx<'_>, arguments: &[Value]) -> Result<Value, Error> {
-    inverse(
+    circular_inverse(
         ctx,
         arguments,
+        |x, bits, run| super::short_inverse::sin_cos(x, bits, false, run),
         inverse_trigonometric::arcsin,
         fast_inverse::arcsin,
     )
 }
 
 pub(crate) fn arccos(ctx: &Ctx<'_>, arguments: &[Value]) -> Result<Value, Error> {
-    inverse(
+    circular_inverse(
         ctx,
         arguments,
+        |x, bits, run| super::short_inverse::sin_cos(x, bits, true, run),
         inverse_trigonometric::arccos,
         fast_inverse::arccos,
     )
 }
 
 pub(crate) fn arctan(ctx: &Ctx<'_>, arguments: &[Value]) -> Result<Value, Error> {
-    inverse(
+    circular_inverse(
         ctx,
         arguments,
+        |x, bits, run| super::short_inverse::angle(x, &super::balls::one(), bits, run),
         inverse_hyperbolic_tangent::arctan,
         fast_inverse::arctan,
     )
@@ -116,6 +140,12 @@ pub(crate) fn arctan_xy(ctx: &Ctx<'_>, arguments: &[Value]) -> Result<Value, Err
     let (y, x) = (decode(y)?, decode(x)?);
     ordinary(&y)?;
     ordinary(&x)?;
+    if super::intervals::is_real(&x)
+        && super::intervals::is_real(&y)
+        && let Some(value) = super::short_inverse::angle(&y.real, &x.real, bits, ctx.run())?
+    {
+        return Ok(encode(&Complex::real(value)));
+    }
     let value = if bits >= super::fast_atan::THRESHOLD
         && super::intervals::is_real(&x)
         && super::intervals::is_real(&y)

@@ -511,6 +511,69 @@ fn agm_logarithm_contains_independent_bounds() {
     });
 }
 
+fn short_real_inverse_contains_reference(name: &str, numerator: i64) {
+    with_ctx(|ctx| {
+        let bits = 61;
+        let work = bits + 56;
+        let run = ctx.run();
+        let zero = rational(ctx, 0, 1);
+        let point = Region::exact(ctx, &rational(ctx, numerator, 8), &zero);
+        let x = &point.real;
+        let atan = if name == "arctan" {
+            reference::inverse_tangent(x, work, run)?
+        } else {
+            // In the short real branch, asin(x) = atan(x / sqrt(1-x²)).
+            // This uses an independent reference angle rather than the
+            // arcsine Taylor recurrence under test.
+            let one = Ball::from_dyadic(Dyadic::ONE);
+            let other = one
+                .subtract(&x.multiply(x, work, run)?, work)?
+                .square_root(work, run)?;
+            reference::inverse_tangent(&x.divide(&other, work, run)?, work, run)?
+        };
+        let reference = if name == "arccos" {
+            reference::scale(&reference::pi(work, run)?, -1)?.subtract(&atan, work)?
+        } else {
+            atan
+        };
+        let actual = super::boxes::single(ctx, name, &point, bits)?;
+        assert!(actual.narrower_than(bits as i64 - 8));
+        assert!(contains(&actual, &Region::real(reference)));
+        Ok(())
+    });
+}
+
+#[test]
+fn short_arcsine_contains_an_independent_real_value() {
+    short_real_inverse_contains_reference("arcsin", 3);
+}
+
+#[test]
+fn short_arccosine_contains_an_independent_real_value() {
+    short_real_inverse_contains_reference("arccos", -4);
+}
+
+#[test]
+fn short_arctangent_contains_an_independent_real_value() {
+    short_real_inverse_contains_reference("arctan", -15);
+}
+
+#[test]
+fn short_angle_contains_an_independent_point_angle_below_the_cut() {
+    with_ctx(|ctx| {
+        let bits = 61;
+        let zero = rational(ctx, 0, 1);
+        let x = Region::exact(ctx, &rational(ctx, -3, 8), &zero);
+        let y = Region::exact(ctx, &rational(ctx, -5, 4), &zero);
+        let reference = argument(&x.real, &y.real, bits + 56).unwrap();
+        let function = ctx.registry().function("arctan_xy").unwrap();
+        let actual = enclose(ctx, function, &[x, y], bits)?;
+        assert!(actual.narrower_than(bits as i64 - 8));
+        assert!(contains(&actual, &Region::real(reference)));
+        Ok(())
+    });
+}
+
 #[test]
 #[ignore = "slow: independent high-precision inverse tangent and pi series"]
 fn high_precision_angle_contains_independent_bounds() {

@@ -30,6 +30,7 @@ mod near_zero;
 pub(crate) mod parts;
 mod point_angle;
 mod seeded_constants;
+mod short_inverse;
 mod short_series;
 mod square_root;
 mod trigonometric;
