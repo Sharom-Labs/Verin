@@ -29,8 +29,12 @@ fn lift(k: &K<'_, '_>, p: &Polynomial<Rational>) -> Result<F, Error> {
 }
 
 pub(super) fn derive(k: &K<'_, '_>, f: &F) -> Result<F, Error> {
+    partial(k, f, 0)
+}
+
+pub(super) fn partial(k: &K<'_, '_>, f: &F, index: usize) -> Result<F, Error> {
     let d = |p: &MultivariateIntegerPolynomial| {
-        p.derivative(0, k.ctx.run())
+        p.derivative(index, k.ctx.run())
             .map_err(crate::polynomial_error)
     };
     let a = k.polynomial_fraction(d(&f.numerator)?, f.denominator.clone())?;
@@ -171,6 +175,23 @@ pub(super) fn limited(k: &K<'_, '_>, h: &F, f: &F) -> Result<Option<(F, F)>, Err
         )?,
     )?;
     Ok(Some((v, c)))
+}
+
+/// A rational primitive, not an elementary one. A nonzero proper
+/// square-free part is an exact obstruction to rational integration.
+pub(super) fn primitive(k: &K<'_, '_>, f: &F) -> Result<Option<F>, Error> {
+    let q = &RationalField { ctx: k.ctx };
+    let (a, d) = parts(q, f)?;
+    let (poly, proper) = p::divide_with_remainder(q, &a, &d)?;
+    let r = rational::hermite::reduce(q, &proper, &d)?;
+    if !r.remaining.is_zero() {
+        return Ok(None);
+    }
+    k.add(
+        &lift(k, &p::antiderivative(q, &poly)?)?,
+        &k.divide(&lift(k, &r.numerator)?, &lift(k, &r.denominator)?)?,
+    )
+    .map(Some)
 }
 
 pub(super) fn integrate(b: &Builder<'_, '_>, f: &F) -> Result<Option<Expr>, Error> {

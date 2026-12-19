@@ -91,6 +91,10 @@ fn incomplete_risch_results_explain_which_obstruction_was_proved() {
         ("exp(1/x)^2/x", Some("exponential power")),
         ("log(x)^2/(x+1)", Some("logarithm power")),
         ("1/(1+log(x)^2)", Some("normal-pole residue")),
+        ("x*exp(exp(x))", Some("exponential power")),
+        ("exp(log(x)^2)", Some("exponential power")),
+        ("1/(1+log(1+exp(x)))", Some("normal-pole residue")),
+        ("log(1+exp(x))^2/(2+exp(x))", Some("limited logarithmic")),
         ("exp(sin(x^2))", None),
     ] {
         with_plain_ctx(|ctx| {

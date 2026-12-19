@@ -442,7 +442,7 @@ int main(void) {
     /* A proof of non-elementarity is a search record on the held part. */
     verin_integrate_options_init(&integration);
     integration.method = VERIN_INTEGRATE_METHOD_RISCH;
-    CHECK(verin_integrate(ctx, parse(ctx, "1/(1+log(x)^2)"), x,
+    CHECK(verin_integrate(ctx, parse(ctx, "x*exp(exp(x))"), x,
                           &integration, &primitive) == VERIN_OK);
     verin_value* diagnostics = NULL;
     CHECK(verin_incomplete_parts(ctx, primitive, NULL, &diagnostics) == VERIN_OK);

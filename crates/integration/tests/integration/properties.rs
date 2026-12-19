@@ -116,6 +116,46 @@ fn elementary_tower_derivatives_are_recovered() {
 }
 
 #[test]
+#[ignore = "slow: generated two-generator differential towers"]
+fn elementary_nested_tower_derivatives_are_recovered() {
+    use crate::engine::*;
+    let mut g = Generator(1151);
+    for t in ["exp(exp(x))", "exp(log(x)^2)", "log(1+exp(x))"] {
+        for _ in 0..4 {
+            let q = format!("({t}+x+({}))", g.small());
+            let p = g.polynomial(2);
+            let input = format!("({p})/{q}^2+({})*log({q})+({p})*{t}^2", g.small());
+            with_plain_ctx(|ctx| {
+                let x = parse(ctx, "x");
+                let primitive = parse(ctx, &input);
+                let derivative =
+                    ctx.force(ctx.derivative(primitive, x, DerivativeOptions::default())?)?;
+                let actual = integrate_with(ctx, derivative, "x", "risch")?;
+                assert!(
+                    ctx.is_complete(actual, Default::default())?,
+                    "{input}: {}",
+                    text(ctx, actual)
+                );
+                let check = ctx.registry().checkers(ctx.operation("integrate").unwrap())[0];
+                let level = check(
+                    ctx,
+                    &[Value::Expr(derivative), Value::Expr(x)],
+                    &Value::Expr(actual),
+                )?;
+                assert!(
+                    matches!(
+                        level,
+                        EvidenceLevel::VerinProved | EvidenceLevel::NumericallyChecked
+                    ),
+                    "{input}: {level:?}"
+                );
+                Ok(())
+            });
+        }
+    }
+}
+
+#[test]
 #[ignore = "slow: generated Möbius radical pullbacks"]
 fn rational_mobius_radical_primitives_are_recovered() {
     use crate::engine::*;

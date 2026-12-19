@@ -434,8 +434,8 @@ on the generic answer do not restrict the zero-frequency branch.
 
 ### Field and reductions
 
-`crates/integration/src/risch/` uses the rational base `K=ℚ(x)` and one transcendental
-monomial at a time. For nonconstant rational `u`:
+`crates/integration/src/risch/` uses a rational base `K=ℚ(x)` and extends it by
+transcendental monomials. At the first level, for nonconstant rational `u`:
 
 - `t=exp(u)`, `Dt=h t`, `h=Du`. No nonzero integer multiple of `h` is a rational
   logarithmic derivative: it has a multiple finite pole or a nonzero polynomial part.
@@ -449,7 +449,7 @@ pullbacks can lower another level (e.g. `exp(exp(x)) exp(x)` and `log(log(x))/(x
 Products of exponentials add exponents. Integer frequencies use powers of one generator;
 we never split a principal logarithm. Constant factors and affine rates may be algebraic or
 symbolic. Unknown zero rates use complete case splits. This is not factorization over a
-general algebraic number field or an arbitrary-height Risch solver.
+general algebraic number field.
 
 1. Cancel over `K`, divide out the polynomial part, and separate the principal part at
    the special exponential prime `t` by Bézout. All other factors are normal. Hermite
@@ -468,6 +468,22 @@ general algebraic number field or an arbitrary-height Risch solver.
    `fⱼ−(j+1)h yⱼ₊₁ = Dv + c h`. Hermite reduction leaves a proper square-free part which
    must be a **constant** multiple of `h`. Put `yⱼ=v`, adding `c/(j+1)` to `yⱼ₊₁`.
    The final coefficient is integrated by the rational algorithm.
+
+For a two-level tower with inner monomial `t`, an outer exponential can be
+adjoined when its polynomial exponent in `t` has a derivative of positive
+`t`-degree. Lower logarithmic derivatives are bounded at `t=∞`, which gives the
+structure test. The upper RDE then clears the normal finite poles and eliminates
+leading terms in `t`: the product with the positive-degree coefficient raises
+degree, unlike differentiation. At the inner exponential's special prime `t=0`,
+the denominator must also allow the resonant pole where the constant term of the
+RDE coefficient cancels `n Dt/t`.
+
+An outer logarithm can be adjoined if its argument has a zero or pole on a lower
+normal prime. In limited integration, the post-Hermite normal simple-pole parts
+determine the only possible scalar multiple of `Dlog(argument)`. After subtracting
+that term, the lower polynomial and special parts must have a **rational** primitive,
+not just an elementary one. The reduction recurses to Laurent-mode RDEs or limited
+integration over `ℚ(x)` and finally ordinary rational Hermite reduction.
 
 ### Trigonometric and hyperbolic functions
 

@@ -7,6 +7,7 @@ mod exponentials;
 mod negative;
 pub(crate) use negative::obstruction;
 mod modes;
+mod nested;
 mod tower;
 mod trig;
 
@@ -192,6 +193,9 @@ fn extension(b: &Builder<'_, '_>, e: Expr) -> Result<Option<Expr>, Error> {
     } else if let Some(v) = change::dependent(b, e, &heads)? {
         return Ok(Some(v));
     }
+    if let tower::Decision::Elementary(v) = nested::decide(b, e, &heads)? {
+        return Ok(Some(v));
+    }
     // A sum of distinct monomials falls through to linearity. Trying
     // every differential against the *whole* sum would be quadratic.
     if heads.len() > 1
@@ -233,16 +237,20 @@ pub(crate) fn attempts(ctx: &Ctx<'_>, arguments: &[Value]) -> Result<Value, Erro
     }
     let mut heads = Vec::new();
     collect(ctx, &mut Dependence::new(*x), *e, &mut heads)?;
-    let &[(t, u, exp)] = heads.as_slice() else {
-        return empty();
-    };
     let builder = Builder {
         ctx,
         variable: *x,
         parameters: vec![],
         real: false,
     };
-    match tower::decide(&builder, *e, t, u, exp) {
+    let decision = match heads.as_slice() {
+        &[(t, u, exp)] => match tower::decide(&builder, *e, t, u, exp) {
+            Ok(tower::Decision::Unsupported) => nested::decide(&builder, *e, &heads),
+            outcome => outcome,
+        },
+        _ => nested::decide(&builder, *e, &heads),
+    };
+    match decision {
         Ok(tower::Decision::NonElementary(reason)) => Ok(Value::List(vec![Value::List(vec![
             Value::Text("risch".into()),
             Value::Text("not elementary".into()),
