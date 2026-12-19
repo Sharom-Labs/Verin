@@ -511,6 +511,42 @@ fn agm_logarithm_contains_independent_bounds() {
     });
 }
 
+#[test]
+fn short_real_log_contains_an_independent_value_after_binary_reduction() {
+    with_ctx(|ctx| {
+        let bits = 61;
+        for (n, d) in [(5, 32), (11, 2)] {
+            let point = Region::exact(ctx, &rational(ctx, n, d), &Rational::ZERO);
+            let reference = reference::logarithm(&point.real, bits + 56, ctx.run())?;
+            let actual = super::boxes::single(ctx, "log", &point, bits)?;
+            assert!(contains(&actual, &Region::real(reference)));
+            assert!(actual.narrower_than(bits as i64 - 8));
+        }
+        Ok(())
+    });
+}
+
+#[test]
+fn short_exponential_encloses_both_ends_of_a_narrow_argument() {
+    with_ctx(|ctx| {
+        let bits = 61;
+        for n in [-3, 3] {
+            let midpoint = Dyadic::from_parts(Integer::from_i64(n), -3)?;
+            let radius = Dyadic::power_of_two(-70);
+            let endpoints = [midpoint.subtract(&radius)?, midpoint.add(&radius)?];
+            let input = Ball::new(midpoint, &radius)?;
+            let actual = super::boxes::single(ctx, "exp", &Region::real(input), bits)?;
+            for endpoint in endpoints {
+                let reference =
+                    reference::exponential(&Ball::from_dyadic(endpoint), bits + 56, ctx.run())?;
+                assert!(contains(&actual, &Region::real(reference)));
+            }
+            assert!(actual.narrower_than(bits as i64 - 8));
+        }
+        Ok(())
+    });
+}
+
 fn short_real_inverse_contains_reference(name: &str, numerator: i64) {
     with_ctx(|ctx| {
         let bits = 61;

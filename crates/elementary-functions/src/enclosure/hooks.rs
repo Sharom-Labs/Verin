@@ -80,6 +80,25 @@ fn unary(
     Ok(encode(&function(&z, bits, ctx.run())?))
 }
 
+// Runtime dispatch is intentionally outside the extracted kernel modules.
+pub(super) fn exp(z: &Complex, bits: u64, run: &Run) -> Result<Complex, Error> {
+    if super::intervals::is_real(z)
+        && let Some(value) = super::short_fixed::exp(&z.real, bits, run)?
+    {
+        return Ok(Complex::real(value));
+    }
+    super::complex::exp(z, bits, run)
+}
+
+pub(super) fn log(z: &Complex, bits: u64, run: &Run) -> Result<Complex, Error> {
+    if super::intervals::is_real(z)
+        && let Some(value) = super::short_fixed::log(&z.real, bits, run)?
+    {
+        return Ok(Complex::real(value));
+    }
+    super::complex::log(z, bits, run)
+}
+
 fn circular_inverse(
     ctx: &Ctx<'_>,
     arguments: &[Value],
@@ -105,7 +124,7 @@ pub(crate) fn arcsin(ctx: &Ctx<'_>, arguments: &[Value]) -> Result<Value, Error>
     circular_inverse(
         ctx,
         arguments,
-        |x, bits, run| super::short_inverse::sin_cos(x, bits, false, run),
+        |x, bits, run| super::short_fixed::sin_cos(x, bits, false, run),
         inverse_trigonometric::arcsin,
         fast_inverse::arcsin,
     )
@@ -115,7 +134,7 @@ pub(crate) fn arccos(ctx: &Ctx<'_>, arguments: &[Value]) -> Result<Value, Error>
     circular_inverse(
         ctx,
         arguments,
-        |x, bits, run| super::short_inverse::sin_cos(x, bits, true, run),
+        |x, bits, run| super::short_fixed::sin_cos(x, bits, true, run),
         inverse_trigonometric::arccos,
         fast_inverse::arccos,
     )
@@ -125,7 +144,7 @@ pub(crate) fn arctan(ctx: &Ctx<'_>, arguments: &[Value]) -> Result<Value, Error>
     circular_inverse(
         ctx,
         arguments,
-        |x, bits, run| super::short_inverse::angle(x, &super::balls::one(), bits, run),
+        |x, bits, run| super::short_fixed::angle(x, &super::balls::one(), bits, run),
         inverse_hyperbolic_tangent::arctan,
         fast_inverse::arctan,
     )
@@ -142,7 +161,7 @@ pub(crate) fn arctan_xy(ctx: &Ctx<'_>, arguments: &[Value]) -> Result<Value, Err
     ordinary(&x)?;
     if super::intervals::is_real(&x)
         && super::intervals::is_real(&y)
-        && let Some(value) = super::short_inverse::angle(&y.real, &x.real, bits, ctx.run())?
+        && let Some(value) = super::short_fixed::angle(&y.real, &x.real, bits, ctx.run())?
     {
         return Ok(encode(&Complex::real(value)));
     }

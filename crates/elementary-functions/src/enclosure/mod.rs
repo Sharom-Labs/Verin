@@ -30,7 +30,7 @@ mod near_zero;
 pub(crate) mod parts;
 mod point_angle;
 mod seeded_constants;
-mod short_inverse;
+mod short_fixed;
 mod short_series;
 mod square_root;
 mod trigonometric;
@@ -140,7 +140,7 @@ fn nullary(
 }
 
 pub(crate) fn exp(ctx: &Ctx<'_>, arguments: &[Value]) -> Result<Value, Error> {
-    unary(ctx, arguments, complex::exp)
+    unary(ctx, arguments, hooks::exp)
 }
 
 pub(crate) fn sqrt(ctx: &Ctx<'_>, arguments: &[Value]) -> Result<Value, Error> {
@@ -150,7 +150,7 @@ pub(crate) fn sqrt(ctx: &Ctx<'_>, arguments: &[Value]) -> Result<Value, Error> {
 }
 
 pub(crate) fn log(ctx: &Ctx<'_>, arguments: &[Value]) -> Result<Value, Error> {
-    unary(ctx, arguments, complex::log)
+    unary(ctx, arguments, hooks::log)
 }
 
 pub(crate) fn sin(ctx: &Ctx<'_>, arguments: &[Value]) -> Result<Value, Error> {

@@ -347,11 +347,11 @@ def test_high_precision_trigonometric_enclosure_contains_an_independent_series_b
     assert hi - lo < Fraction(1, 1 << bits)
 
 
-def test_high_precision_fractional_power_encloses_the_positive_algebraic_value():
+@pytest.mark.parametrize("bits", [53, 2200])
+def test_fractional_power_encloses_the_positive_algebraic_value(bits):
     from fractions import Fraction
     from verin import Condition, Expression
 
-    bits = 2200
     result = Expression.parse("(5/4)^(3/8)").numeric(bits=bits)
     lo, hi = eval(repr(result.enclosure), {
         "Interval": lambda lo, hi, *ends: (lo, hi), "Condition": Condition, "Rational": Fraction,
