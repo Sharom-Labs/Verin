@@ -44,12 +44,39 @@ pub(super) fn atan(t: &Ball, precision: u64, run: &Run) -> Result<Ball> {
 /// For x in [1/2, 1], atan(x) = π/4 + atan((x-1)/(1+x)).
 fn reduced(x: &Integer, scale: u64, run: &Run) -> Result<(Integer, u64)> {
     if x < &power_of_two(scale - 1) {
-        return fast_series::odd(x, scale, true, run);
+        return reduced_series(x, scale, run);
     }
     let unit = power_of_two(scale);
     let v = quotient(&x.subtract(&unit), &x.add(&unit), scale, run)?;
-    let (sum, error) = fast_series::odd(&v, scale, true, run)?;
+    let (sum, error) = reduced_series(&v, scale, run)?;
     Ok((pi(scale - 2, run)?.add(&sum), error + CONSTANT_ERROR + 1))
+}
+
+/// Halve angles whose Taylor series would otherwise have a long tail.
+/// This trades at most two roots and divisions for substantially fewer
+/// full-width divisions across the subsequent series.
+fn reduced_series(x: &Integer, scale: u64, run: &Run) -> Result<(Integer, u64)> {
+    if scale > 8_192 || x.bit_length() + 3 < scale {
+        return fast_series::odd(x, scale, true, run);
+    }
+    let unit = power_of_two(scale);
+    let unit_square = power_of_two(2 * scale);
+    let mut x = x.clone();
+    let mut halvings = 0;
+    while halvings < 2 && x.bit_length() + 3 >= scale {
+        // atan(x) = 2 atan(x / (1 + sqrt(1 + x^2))). On the fixed
+        // grid the floor root differs by less than one unit, and the
+        // slope of x / (1 + root) in root has magnitude at most 1/8.
+        // Including division rounding the reduced argument is within
+        // two units; atan is 1-Lipschitz.
+        let square = x.multiply(&x, run)?;
+        let (root, _) = super::fast_root::floor_root(&unit_square.add(&square), run)?;
+        x = quotient(&x, &unit.add(&root), scale, run)?;
+        halvings += 1;
+    }
+    let (sum, error) = fast_series::odd(&x, scale, true, run)?;
+    let inherited = 4 * ((1 << halvings) - 1);
+    Ok((sum.shift_left(halvings), (error << halvings) + inherited))
 }
 
 pub(super) fn angle(y: &Ball, x: &Ball, precision: u64, run: &Run) -> Result<Ball> {

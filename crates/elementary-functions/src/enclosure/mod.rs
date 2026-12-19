@@ -29,8 +29,13 @@ mod logarithm;
 mod near_zero;
 pub(crate) mod parts;
 mod point_angle;
+mod seeded_constants;
+mod short_fixed;
+mod short_series;
 mod square_root;
 mod trigonometric;
+
+use std::sync::Mutex;
 
 use verin_arithmetic::{Ball, Dyadic, Integer};
 use verin_kernel::{Ctx, Error, ErrorKind, Value};
@@ -110,16 +115,45 @@ fn encode(value: &Complex) -> Value {
     Value::List(parts)
 }
 
+/// Decode the usual unary box or the allocation-free exact point form.
+fn unary_input(arguments: &[Value]) -> Result<Complex, Error> {
+    let point = |mantissa: &Integer, exponent: &Integer| {
+        let exponent = exponent
+            .to_i64()
+            .ok_or_else(|| invalid("an exponent is too large"))?;
+        Ok::<_, Error>(Ball::from_dyadic(Dyadic::from_parts(
+            mantissa.clone(),
+            exponent,
+        )?))
+    };
+    match arguments {
+        [_, argument] => decode(argument),
+        [_, Value::Integer(a), Value::Integer(b)] => Ok(Complex::real(point(a, b)?)),
+        [
+            _,
+            Value::Integer(a),
+            Value::Integer(b),
+            Value::Integer(c),
+            Value::Integer(d),
+        ] => Ok(Complex {
+            real: point(a, b)?,
+            imaginary: point(c, d)?,
+        }),
+        _ => Err(invalid("expected the precision and one argument")),
+    }
+}
+
 fn unary(
     ctx: &Ctx<'_>,
     arguments: &[Value],
     function: fn(&Complex, u64, &verin_execution::Run) -> Result<Complex, Error>,
 ) -> Result<Value, Error> {
     let bits = precision(arguments.first())?;
-    let [_, argument] = arguments else {
-        return Err(invalid("expected the precision and one argument"));
-    };
-    Ok(encode(&function(&decode(argument)?, bits, ctx.run())?))
+    Ok(encode(&function(
+        &unary_input(arguments)?,
+        bits,
+        ctx.run(),
+    )?))
 }
 
 fn nullary(
@@ -134,8 +168,60 @@ fn nullary(
     Ok(encode(&constant(bits, ctx.run())?))
 }
 
+fn real_point_series(
+    ctx: &Ctx<'_>,
+    args: &[Value],
+    mode: short_series::RealSeries,
+    fallback: verin_kernel::Implementation,
+) -> Result<Value, Error> {
+    if let [
+        Value::Integer(bits),
+        Value::Integer(word),
+        Value::Integer(exponent),
+    ] = args
+        && let (Some(bits @ 1..=61), Some(word), Some(exponent @ -24..=1)) =
+            (bits.to_i64(), word.to_i64(), exponent.to_i64())
+        && (word == 0 || word & 1 != 0)
+        && let Some(cell) = short_series::real_point(word, exponent, bits as u64, mode, ctx.run())?
+    {
+        return Ok(cell);
+    }
+    fallback(ctx, args)
+}
+
+pub(crate) fn exp_point(ctx: &Ctx<'_>, args: &[Value]) -> Result<Value, Error> {
+    real_point_series(ctx, args, short_series::RealSeries::Exp, exp)
+}
+
+pub(crate) fn sinh_point(ctx: &Ctx<'_>, args: &[Value]) -> Result<Value, Error> {
+    real_point_series(ctx, args, short_series::RealSeries::Sinh, sinh)
+}
+
+pub(crate) fn cosh_point(ctx: &Ctx<'_>, args: &[Value]) -> Result<Value, Error> {
+    real_point_series(ctx, args, short_series::RealSeries::Cosh, cosh)
+}
+
+pub(crate) fn tanh_point(ctx: &Ctx<'_>, args: &[Value]) -> Result<Value, Error> {
+    real_point_series(ctx, args, short_series::RealSeries::Tanh, tanh)
+}
+
+pub(crate) fn sqrt_point(ctx: &Ctx<'_>, args: &[Value]) -> Result<Value, Error> {
+    if let [
+        Value::Integer(bits),
+        Value::Integer(word),
+        Value::Integer(exponent),
+    ] = args
+        && let (Some(bits @ 1..=64), Some(word), Some(exponent)) =
+            (bits.to_i64(), word.to_i64(), exponent.to_i64())
+        && let Some(midpoint) = fast_root::point_cell(word, exponent, bits as u64)
+    {
+        return Ok(Value::Integer(Integer::from_i64(midpoint)));
+    }
+    sqrt(ctx, args)
+}
+
 pub(crate) fn exp(ctx: &Ctx<'_>, arguments: &[Value]) -> Result<Value, Error> {
-    unary(ctx, arguments, complex::exp)
+    unary(ctx, arguments, hooks::exp)
 }
 
 pub(crate) fn sqrt(ctx: &Ctx<'_>, arguments: &[Value]) -> Result<Value, Error> {
@@ -145,7 +231,7 @@ pub(crate) fn sqrt(ctx: &Ctx<'_>, arguments: &[Value]) -> Result<Value, Error> {
 }
 
 pub(crate) fn log(ctx: &Ctx<'_>, arguments: &[Value]) -> Result<Value, Error> {
-    unary(ctx, arguments, complex::log)
+    unary(ctx, arguments, hooks::log)
 }
 
 pub(crate) fn sin(ctx: &Ctx<'_>, arguments: &[Value]) -> Result<Value, Error> {
@@ -164,12 +250,81 @@ pub(crate) fn tan(ctx: &Ctx<'_>, arguments: &[Value]) -> Result<Value, Error> {
     unary(ctx, arguments, complex::tan)
 }
 
+fn short_constant(ctx: &Ctx<'_>, args: &[Value], lower: i64) -> Option<Result<Value, Error>> {
+    let [Value::Integer(bits)] = args else {
+        return None;
+    };
+    use seeded_constants::SHORT_SCALE;
+    if !(1..=SHORT_SCALE as i64).contains(&bits.to_i64()?) {
+        return None;
+    }
+    Some(ctx.check().map_err(Error::from).map(|()| {
+        // The point is between `lower` and `lower+1` on this grid.
+        // Emit the ordinary real enclosure without first building a box.
+        let e = -(SHORT_SCALE as i64);
+        Value::List(
+            [lower, e, 1, e, 0, 0, 0, 0]
+                .map(|word| Value::Integer(Integer::from_i64(word)))
+                .into(),
+        )
+    }))
+}
+
 pub(crate) fn pi(ctx: &Ctx<'_>, arguments: &[Value]) -> Result<Value, Error> {
-    nullary(ctx, arguments, complex::constant_pi)
+    short_constant(ctx, arguments, seeded_constants::SHORT_PI)
+        .unwrap_or_else(|| nullary(ctx, arguments, complex::constant_pi))
 }
 
 pub(crate) fn euler(ctx: &Ctx<'_>, arguments: &[Value]) -> Result<Value, Error> {
-    nullary(ctx, arguments, complex::constant_euler)
+    if let Some(short) = short_constant(ctx, arguments, seeded_constants::SHORT_E) {
+        return short;
+    }
+    // Bounded per-precision cache. Keep the lock out of computation so a
+    // cancelled worker cannot leave an incomplete enclosure in the cache.
+    static CACHE: Mutex<[Option<(u64, Complex)>; 4]> = Mutex::new([const { None }; 4]);
+    nullary(ctx, arguments, |bits, run| {
+        run.check()?;
+        let index = ((bits ^ (bits >> 4)) % 4) as usize;
+        if let Some((_, known)) = CACHE.lock().unwrap_or_else(|e| e.into_inner())[index]
+            .as_ref()
+            .filter(|(precision, _)| *precision == bits)
+        {
+            return Ok(known.clone());
+        }
+        let result = complex::constant_euler(bits, run)?;
+        CACHE.lock().unwrap_or_else(|e| e.into_inner())[index] = Some((bits, result.clone()));
+        Ok(result)
+    })
+}
+
+/// Compact form of the constant-call protocol: a certified lower grid
+/// point counts units of 2^-61, and the next grid point is an upper bound.
+fn constant_call(
+    ctx: &Ctx<'_>,
+    arguments: &[Value],
+    lower: i64,
+    ordinary: fn(&Ctx<'_>, &[Value]) -> Result<Value, Error>,
+) -> Result<Value, Error> {
+    let [bits, Value::Expr(_)] = arguments else {
+        return Err(invalid("expected the precision and a constant call"));
+    };
+    if let Value::Integer(bits) = bits
+        && bits
+            .to_i64()
+            .is_some_and(|bits| (1..=seeded_constants::SHORT_SCALE as i64).contains(&bits))
+    {
+        ctx.check()?;
+        return Ok(Value::Integer(Integer::from_i64(lower)));
+    }
+    ordinary(ctx, std::slice::from_ref(bits))
+}
+
+pub(crate) fn pi_call(ctx: &Ctx<'_>, arguments: &[Value]) -> Result<Value, Error> {
+    constant_call(ctx, arguments, seeded_constants::SHORT_PI, pi)
+}
+
+pub(crate) fn euler_call(ctx: &Ctx<'_>, arguments: &[Value]) -> Result<Value, Error> {
+    constant_call(ctx, arguments, seeded_constants::SHORT_E, euler)
 }
 
 pub(crate) fn imaginary_unit(ctx: &Ctx<'_>, arguments: &[Value]) -> Result<Value, Error> {

@@ -28,14 +28,23 @@ def test_settings_are_immutable_values_with_a_readable_repr():
     assert repr(precise) == "settings(digits=50, time_limit=2)"
 
 
-def test_zero_call_time_budget_returns_an_incomplete_rational():
-    stopped = Rational(2, 3, budget={"time": timedelta(0)})
+@pytest.mark.parametrize("operation", ["rational", "numeric"])
+def test_zero_call_time_budget_returns_an_incomplete_expression(operation):
+    if operation == "rational":
+        def call(budget):
+            return Rational(2, 3, budget=budget)
+    else:
+        source = Expression.parse("sqrt(2)")
+
+        def call(budget):
+            return source.numeric(bits=19, budget=budget)
+
+    stopped = call({"time": timedelta(0)})
     assert_time_limit(stopped)
     assert Expression.parse(str(stopped)) == stopped
     assert eval(repr(stopped), {"Expression": Expression}) == stopped
     assert "time_limit" in stopped._repr_markdown_().split("\n\n", 1)[1]
-    assert Rational(2, 3, budget={"time": timedelta(seconds=1)}).is_complete()
-
+    assert call({"time": timedelta(seconds=1)}).is_complete()
 
 
 def test_lazy_call_budget_covers_its_deferred_operands():

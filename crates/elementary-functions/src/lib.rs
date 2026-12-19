@@ -71,6 +71,12 @@ use verin_kernel::{
 /// `log`), never a junk value.
 pub const ENCLOSURE: &str = "enclosure";
 
+// Optional unary convention for an exact dyadic point: the precision,
+// then the real and optional imaginary mantissa/exponent pairs. The
+// result is the usual box or, for a real point, an odd word `m` whose
+// interval is [(m-1) * 2^-61, (m+1) * 2^-61].
+const POINT_ENCLOSURE: &str = "point_enclosure";
+
 /// The per-function property `Flag(true)` of a total function: a call is
 /// a finite complex value wherever its arguments are defined. The core
 /// functions' erasure check reads it (core's `TOTAL`, the same name), so
@@ -129,7 +135,9 @@ fn construct_notation(
 /// Registers the functions, constants, and their enclosures.
 pub fn register(builder: &mut RegistryBuilder) -> Result<(), RegistrationError> {
     let key = builder.property_key(ENCLOSURE);
+    let point = builder.property_key(POINT_ENCLOSURE);
     let total = builder.property_key(TOTAL);
+    let constant = builder.property_key("constant_enclosure");
     type Entry = (
         BuiltinFunction,
         &'static str,
@@ -186,6 +194,12 @@ pub fn register(builder: &mut RegistryBuilder) -> Result<(), RegistrationError> 
         let id = builder.builtin_function(function, descriptor(name, 1, Some(construct), facts))?;
         if let Some(hook) = enclosure {
             builder.function_property(id, key, PropertyValue::Native(hook))?;
+            let at_point = match function {
+                BuiltinFunction::Exp => enclosure::exp_point,
+                BuiltinFunction::Sqrt => enclosure::sqrt_point,
+                _ => hook,
+            };
+            builder.function_property(id, point, PropertyValue::Native(at_point))?;
         }
         if matches!(
             function,
@@ -197,9 +211,15 @@ pub fn register(builder: &mut RegistryBuilder) -> Result<(), RegistrationError> 
     let facts = Some(constants::facts as FactsRule);
     let pi = builder.function(descriptor(constants::PI, 0, None, facts))?;
     builder.function_property(pi, key, PropertyValue::Native(enclosure::pi))?;
+    builder.function_property(pi, constant, PropertyValue::Native(enclosure::pi_call))?;
     builder.function_property(pi, total, PropertyValue::Flag(true))?;
     let euler = builder.function(descriptor(constants::EULER, 0, None, facts))?;
     builder.function_property(euler, key, PropertyValue::Native(enclosure::euler))?;
+    builder.function_property(
+        euler,
+        constant,
+        PropertyValue::Native(enclosure::euler_call),
+    )?;
     builder.function_property(euler, total, PropertyValue::Flag(true))?;
     let base = builder.property_key(EXPONENTIAL_BASE);
     builder.function_property(euler, base, PropertyValue::Flag(true))?;
@@ -208,7 +228,7 @@ pub fn register(builder: &mut RegistryBuilder) -> Result<(), RegistrationError> 
     let unit = Some(constants::imaginary_unit as ConstructRule);
     let unit = builder.function(descriptor(constants::IMAGINARY_UNIT, 0, unit, None))?;
     builder.function_property(unit, key, PropertyValue::Native(enclosure::imaginary_unit))?;
-    register_named(builder, key, total)?;
+    register_named(builder, key, point, total)?;
     for (name, construct) in reciprocal::RULES {
         builder.function(descriptor(name, 1, Some(construct), None))?;
     }
@@ -225,6 +245,7 @@ pub fn register(builder: &mut RegistryBuilder) -> Result<(), RegistrationError> 
 fn register_named(
     builder: &mut RegistryBuilder,
     key: verin_kernel::PropertyKey,
+    point: verin_kernel::PropertyKey,
     total: verin_kernel::PropertyKey,
 ) -> Result<(), RegistrationError> {
     use names::Named;
@@ -299,6 +320,15 @@ fn register_named(
             Some(facts),
         ))?;
         builder.function_property(id, key, PropertyValue::Native(enclosure))?;
+        if named.arity() == 1 {
+            let at_point = match named {
+                Named::Sinh => enclosure::sinh_point,
+                Named::Cosh => enclosure::cosh_point,
+                Named::Tanh => enclosure::tanh_point,
+                _ => enclosure,
+            };
+            builder.function_property(id, point, PropertyValue::Native(at_point))?;
+        }
         if named.is_total() {
             builder.function_property(id, total, PropertyValue::Flag(true))?;
         }

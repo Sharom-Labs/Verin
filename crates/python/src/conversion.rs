@@ -360,9 +360,6 @@ const CONVERTERS: &[(&str, Converter)] = &[
             Err(_) => None,
         })
     }),
-    ("None", |o| {
-        Ok(o.is_none().then_some(Argument::Ready(Value::Nothing)))
-    }),
     ("list or tuple", |o| {
         if !(o.is_instance_of::<PyList>() || o.is_instance_of::<PyTuple>()) {
             return Ok(None);
@@ -541,6 +538,9 @@ fn fraction(object: &Bound<'_, PyAny>) -> PyResult<Option<Argument>> {
 }
 
 pub(crate) fn argument(object: &Bound<'_, PyAny>) -> PyResult<Argument> {
+    if object.is_none() {
+        return Ok(Argument::Ready(Value::Nothing));
+    }
     for (_, converter) in CONVERTERS {
         if let Some(argument) = converter(object)? {
             return Ok(argument);
@@ -553,7 +553,7 @@ pub(crate) fn argument(object: &Bound<'_, PyAny>) -> PyResult<Argument> {
     let accepted: Vec<&str> = CONVERTERS
         .iter()
         .map(|(name, _)| *name)
-        .chain(["Fraction"])
+        .chain(["None", "Fraction"])
         .collect();
     Err(PyTypeError::new_err(format!(
         "cannot pass a {} to Verin; accepted: {}",

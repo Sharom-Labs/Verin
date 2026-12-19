@@ -224,3 +224,133 @@ fn a_box_decided_branch_does_not_prove_an_exact_number() {
         Ok(())
     });
 }
+
+#[test]
+fn an_ordinary_real_enclosure_stays_within_its_allocation_budget() {
+    use verin_arithmetic::Dyadic;
+    use verin_checking::checkers::{ClosedEvaluation, RealComponent, evaluate_closed};
+    use verin_test_support::thread_allocations;
+
+    with_ctx(|ctx| {
+        let exp = call(ctx, BuiltinFunction::Exp, fraction(ctx, 5, 4));
+        let half = fraction(ctx, 1, 2);
+        let root = ctx.power(int(ctx, 5), half)?;
+        for (source, name, left, right, budget) in [
+            (exp, "exp(5/4)", 3, 4, 0),
+            (
+                call(ctx, BuiltinFunction::Exp, int(ctx, 2)),
+                "exp(2)",
+                7,
+                8,
+                1,
+            ),
+            (
+                ctx.construct_builtin(BuiltinFunction::Sqrt, &[fraction(ctx, 5, 4)])?,
+                "sqrt(5/4)",
+                1,
+                2,
+                0,
+            ),
+            (
+                ctx.multiply(fraction(ctx, -1, 4), root)?,
+                "-sqrt(5)/4",
+                -1,
+                0,
+                2,
+            ),
+            (constant(ctx, "pi"), "pi", 3, 4, 0),
+            (constant(ctx, "E"), "E", 2, 3, 0),
+        ] {
+            let before = thread_allocations().allocations;
+            let result = evaluate_closed(ctx, source, 61)?;
+            let allocated = thread_allocations().allocations - before;
+            assert!(
+                allocated <= budget,
+                "enclosing {name} allocated {allocated} times"
+            );
+            let ClosedEvaluation::Real(RealComponent::Enclosed(boxed)) = result else {
+                panic!("expected a real enclosure of {name}");
+            };
+            assert!(
+                boxed.midpoint().subtract(boxed.radius())?
+                    > Dyadic::from_integer(&Integer::from_i64(left))
+            );
+            assert!(
+                boxed.midpoint().add(boxed.radius())?
+                    < Dyadic::from_integer(&Integer::from_i64(right))
+            );
+        }
+        Ok(())
+    });
+}
+
+#[test]
+fn a_short_square_root_resolves_near_a_binary_midpoint_without_more_bits() {
+    use verin_arithmetic::{Dyadic, Rounding};
+    use verin_checking::checkers::{ClosedEvaluation, RealComponent, evaluate_closed};
+
+    with_ctx(|ctx| {
+        // The root is just above the midpoint between 1 + 2^-52 and
+        // 1 + 2*2^-52. The midpoint itself rounds up (ties to even).
+        let numerator = (1i64 << 60) + (3 << 8) + 1;
+        let source = call(
+            ctx,
+            BuiltinFunction::Sqrt,
+            fraction(ctx, numerator, 1 << 60),
+        );
+        let ClosedEvaluation::Real(RealComponent::Enclosed(ball)) =
+            evaluate_closed(ctx, source, 61)?
+        else {
+            panic!("expected a real square root enclosure");
+        };
+        let expected = Dyadic::from_parts(Integer::from_i64((1 << 51) + 1), -51)?;
+        let radicand = Dyadic::from_parts(Integer::from_i64(numerator), -60)?;
+        let lower = ball.midpoint().subtract(ball.radius())?;
+        let upper = ball.midpoint().add(ball.radius())?;
+        assert!(lower.signum() > 0);
+        assert!(lower.multiply(&lower, ctx.run())? <= radicand);
+        assert!(upper.multiply(&upper, ctx.run())? >= radicand);
+        for end in [lower, upper] {
+            assert_eq!(end.round(53, Rounding::Nearest)?.0, expected);
+        }
+        Ok(())
+    });
+}
+
+#[test]
+fn an_ordinary_complex_enclosure_stays_within_its_allocation_budget() {
+    use verin_arithmetic::Dyadic;
+    use verin_checking::checkers::{ClosedEvaluation, RealComponent, evaluate_closed};
+    use verin_test_support::thread_allocations;
+
+    with_ctx(|ctx| {
+        let source = call(ctx, BuiltinFunction::Sqrt, fraction(ctx, -5, 4));
+        let before = thread_allocations().allocations;
+        let result = evaluate_closed(ctx, source, 61)?;
+        let allocated = thread_allocations().allocations - before;
+        assert!(
+            allocated <= 3,
+            "enclosing sqrt(-5/4) allocated {allocated} times"
+        );
+        let ClosedEvaluation::Complex(parts) = result else {
+            panic!("expected the principal root on the positive imaginary axis");
+        };
+        let [real, RealComponent::Enclosed(imaginary)] = parts.as_slice() else {
+            panic!("expected an imaginary enclosure");
+        };
+        assert!(match real {
+            RealComponent::Exact(real) => real.is_zero(),
+            RealComponent::Enclosed(real) => real.is_exact() && real.midpoint().is_zero(),
+        });
+        let lower = imaginary.midpoint().subtract(imaginary.radius())?;
+        let upper = imaginary.midpoint().add(imaginary.radius())?;
+        let norm = Dyadic::from_parts(Integer::from_i64(5), -2)?;
+        // Scaling and rotating the positive square root must not widen
+        // the single grid step bracketing its imaginary component.
+        assert!(upper.subtract(&lower)? <= Dyadic::power_of_two(-61));
+        assert!(lower.signum() > 0);
+        assert!(lower.multiply(&lower, ctx.run())? <= norm);
+        assert!(upper.multiply(&upper, ctx.run())? >= norm);
+        Ok(())
+    });
+}

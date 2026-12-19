@@ -2,6 +2,7 @@
 //! poles of `tanh`, saturation, and argument radii.
 
 use verin_arithmetic::{Ball, Dyadic, Integer};
+use verin_checking::checkers::{ClosedEvaluation, RealComponent, evaluate_closed};
 
 use super::boxes::*;
 use crate::*;
@@ -105,13 +106,49 @@ const ROWS: &[Row] = &[
         "0",
         "1.557407724654902230506974807458360173087250772381520038383947",
     ),
+    (
+        "sinh",
+        "-2",
+        "0",
+        "-3.626860407847018767668213982801261704886342012321135721310968",
+        "0",
+    ),
+    (
+        "cosh",
+        "-2",
+        "0",
+        "3.762195691083631459562213477773746108293973558230711602777643",
+        "0",
+    ),
+    (
+        "tanh",
+        "-2",
+        "0",
+        "-0.964027580075816883946413724100923150255029976240934776048264",
+        "0",
+    ),
 ];
 
 /// Real points, small and large.
 #[test]
 fn hyperbolic_real_points() {
     with_ctx(|ctx| {
-        check_some(ctx, ROWS, &[0, 1, 2, 5, 6, 9, 10], 64);
+        for bits in [61, 64] {
+            check_some(ctx, ROWS, &[0, 1, 2, 5, 6, 9, 10], bits);
+        }
+        for &(name, argument, _, value, _) in ROWS.iter().filter(|row| row.2 == "0") {
+            let function = ctx.registry().function(name).unwrap();
+            let source = ctx.construct(function, &[ctx.rational(decimal(argument))?])?;
+            let ClosedEvaluation::Real(RealComponent::Enclosed(ball)) =
+                evaluate_closed(ctx, source, 61)?
+            else {
+                panic!("expected a real enclosure for {name}({argument})");
+            };
+            assert!(
+                holds(&ball, value),
+                "{name}({argument}) misses its reference"
+            );
+        }
         Ok(())
     })
 }
@@ -120,7 +157,9 @@ fn hyperbolic_real_points() {
 #[test]
 fn sinh_complex_points() {
     with_ctx(|ctx| {
-        check_some(ctx, ROWS, &[3, 4], 64);
+        for bits in [61, 64] {
+            check_some(ctx, ROWS, &[3, 4], bits);
+        }
         Ok(())
     })
 }
@@ -129,7 +168,9 @@ fn sinh_complex_points() {
 #[test]
 fn cosh_complex_points() {
     with_ctx(|ctx| {
-        check_some(ctx, ROWS, &[7, 8], 64);
+        for bits in [61, 64] {
+            check_some(ctx, ROWS, &[7, 8], bits);
+        }
         Ok(())
     })
 }

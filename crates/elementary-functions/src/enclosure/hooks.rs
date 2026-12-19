@@ -14,7 +14,7 @@ use super::balls::top;
 use super::complex::Complex;
 use super::{
     decode, encode, fast_inverse, hyperbolic, invalid, inverse_hyperbolic,
-    inverse_hyperbolic_tangent, inverse_trigonometric, point_angle, precision,
+    inverse_hyperbolic_tangent, inverse_trigonometric, point_angle, precision, unary_input,
 };
 
 /// Sizes beyond `2^(2^20)` (and gaps between midpoint and radius beyond
@@ -72,36 +72,76 @@ fn unary(
     function: impl FnOnce(&Complex, u64, &Run) -> Result<Complex, Error>,
 ) -> Result<Value, Error> {
     let bits = precision(arguments.first())?;
-    let [_, argument] = arguments else {
-        return Err(invalid("expected the precision and one argument"));
-    };
-    let z = decode(argument)?;
+    let z = unary_input(arguments)?;
     ordinary(&z)?;
     Ok(encode(&function(&z, bits, ctx.run())?))
 }
 
+// Runtime dispatch is intentionally outside the extracted kernel modules.
+pub(super) fn exp(z: &Complex, bits: u64, run: &Run) -> Result<Complex, Error> {
+    if super::intervals::is_real(z)
+        && let Some(value) = super::short_fixed::exp(&z.real, bits, run)?
+    {
+        return Ok(Complex::real(value));
+    }
+    super::complex::exp(z, bits, run)
+}
+
+pub(super) fn log(z: &Complex, bits: u64, run: &Run) -> Result<Complex, Error> {
+    if super::intervals::is_real(z)
+        && let Some(value) = super::short_fixed::log(&z.real, bits, run)?
+    {
+        return Ok(Complex::real(value));
+    }
+    super::complex::log(z, bits, run)
+}
+
+fn circular_inverse(
+    ctx: &Ctx<'_>,
+    arguments: &[Value],
+    short: impl FnOnce(&Ball, u64, &Run) -> Result<Option<Ball>, ArithmeticError>,
+    retained: Unary,
+    fast: Unary,
+) -> Result<Value, Error> {
+    unary(ctx, arguments, |z, bits, run| {
+        if super::intervals::is_real(z)
+            && let Some(value) = short(&z.real, bits, run)?
+        {
+            return Ok(Complex::real(value));
+        }
+        if bits >= super::fast_atan::THRESHOLD {
+            fast(z, bits, run)
+        } else {
+            retained(z, bits, run)
+        }
+    })
+}
+
 pub(crate) fn arcsin(ctx: &Ctx<'_>, arguments: &[Value]) -> Result<Value, Error> {
-    inverse(
+    circular_inverse(
         ctx,
         arguments,
+        |x, bits, run| super::short_fixed::sin_cos(x, bits, false, run),
         inverse_trigonometric::arcsin,
         fast_inverse::arcsin,
     )
 }
 
 pub(crate) fn arccos(ctx: &Ctx<'_>, arguments: &[Value]) -> Result<Value, Error> {
-    inverse(
+    circular_inverse(
         ctx,
         arguments,
+        |x, bits, run| super::short_fixed::sin_cos(x, bits, true, run),
         inverse_trigonometric::arccos,
         fast_inverse::arccos,
     )
 }
 
 pub(crate) fn arctan(ctx: &Ctx<'_>, arguments: &[Value]) -> Result<Value, Error> {
-    inverse(
+    circular_inverse(
         ctx,
         arguments,
+        |x, bits, run| super::short_fixed::angle(x, &super::balls::one(), bits, run),
         inverse_hyperbolic_tangent::arctan,
         fast_inverse::arctan,
     )
@@ -116,6 +156,12 @@ pub(crate) fn arctan_xy(ctx: &Ctx<'_>, arguments: &[Value]) -> Result<Value, Err
     let (y, x) = (decode(y)?, decode(x)?);
     ordinary(&y)?;
     ordinary(&x)?;
+    if super::intervals::is_real(&x)
+        && super::intervals::is_real(&y)
+        && let Some(value) = super::short_fixed::angle(&y.real, &x.real, bits, ctx.run())?
+    {
+        return Ok(encode(&Complex::real(value)));
+    }
     let value = if bits >= super::fast_atan::THRESHOLD
         && super::intervals::is_real(&x)
         && super::intervals::is_real(&y)
@@ -135,6 +181,9 @@ pub(crate) fn arctan_xy(ctx: &Ctx<'_>, arguments: &[Value]) -> Result<Value, Err
 
 pub(crate) fn sinh(ctx: &Ctx<'_>, arguments: &[Value]) -> Result<Value, Error> {
     unary(ctx, arguments, |z, bits, run| {
+        if let Some(sine) = super::short_series::hyperbolic(z, bits, false, run)? {
+            return Ok(sine);
+        }
         if bits >= super::fast_exponential::THRESHOLD {
             super::fast_hyperbolic::sinh(z, bits, run)
         } else {
@@ -145,6 +194,9 @@ pub(crate) fn sinh(ctx: &Ctx<'_>, arguments: &[Value]) -> Result<Value, Error> {
 
 pub(crate) fn cosh(ctx: &Ctx<'_>, arguments: &[Value]) -> Result<Value, Error> {
     unary(ctx, arguments, |z, bits, run| {
+        if let Some(cosine) = super::short_series::hyperbolic(z, bits, true, run)? {
+            return Ok(cosine);
+        }
         if bits >= super::fast_exponential::THRESHOLD {
             super::fast_hyperbolic::cosh(z, bits, run)
         } else {
@@ -155,6 +207,9 @@ pub(crate) fn cosh(ctx: &Ctx<'_>, arguments: &[Value]) -> Result<Value, Error> {
 
 pub(crate) fn tanh(ctx: &Ctx<'_>, arguments: &[Value]) -> Result<Value, Error> {
     unary(ctx, arguments, |z, bits, run| {
+        if let Some(result) = super::short_series::quotient(z, bits, false, run)? {
+            return Ok(result);
+        }
         if bits >= super::fast_exponential::THRESHOLD {
             super::fast_hyperbolic::tanh(z, bits, run)
         } else {

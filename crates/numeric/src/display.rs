@@ -148,7 +148,7 @@ fn refine(ctx: &Ctx<'_>, source: Expr) -> Result<Option<Components>, Error> {
     match evaluate::refine(ctx, source, 53, |result| match result {
         ClosedEvaluation::Real(real) => Ok(part(real)?.map(Components::Real)),
         ClosedEvaluation::Complex(pair) => {
-            let [real, imaginary] = *pair;
+            let [real, imaginary] = pair;
             Ok(part(real)?
                 .zip(part(imaginary)?)
                 .map(|(r, i)| Components::Complex(r, i)))
@@ -174,7 +174,8 @@ pub(crate) fn hook(ctx: &Ctx<'_>, args: &[Value]) -> Result<Value, Error> {
             arguments[2],
             None,
         )
-    } else if let Some((source, interval)) = value::read_approximation(ctx, *expression)? {
+    } else if let Some((source, witness)) = value::read_approximation(ctx, *expression)? {
+        let interval = value::materialize_enclosure(ctx, witness)?;
         let digits = match enclosed(ctx, interval)? {
             Some(digits) => Some(digits),
             None => refine(ctx, source)?,

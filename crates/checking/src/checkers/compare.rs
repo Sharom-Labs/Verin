@@ -34,7 +34,7 @@ pub(crate) fn boxed(
 ) -> Result<Option<ComplexBox>, Error> {
     Ok(match value {
         Evaluation::Value(exact) => Some(ComplexBox::exact(exact, precision, run)?),
-        Evaluation::Approximate(approximate) => Some((**approximate).clone()),
+        Evaluation::Approximate(approximate) => Some(approximate.clone()),
         _ => None,
     })
 }

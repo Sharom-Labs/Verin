@@ -13,34 +13,173 @@ pub(super) const THRESHOLD: u64 = 2_048;
 
 /// Floor sqrt and exactness. Seed from the upper half of the radicand, then
 /// use one full-size Newton correction and (at most) one decrement.
-fn floor_root(n: &Integer, run: &Run) -> Result<(Integer, bool)> {
+pub(super) fn floor_root(n: &Integer, run: &Run) -> Result<(Integer, bool)> {
     let length = n.bit_length();
-    if length <= 64 {
-        let word = n.magnitude_limbs().first().copied().unwrap_or(0);
-        let root = word.isqrt();
-        return Ok((Integer::from_u64(root), root * root == word));
+    if length <= 128 {
+        let root = if let Some(word) = n.to_i64() {
+            let root = word.isqrt();
+            return Ok((Integer::from_i64(root), root * root == word));
+        } else {
+            let limbs = n.magnitude_limbs();
+            let value = u128::from(limbs[0]) | (u128::from(*limbs.get(1).unwrap_or(&0)) << 64);
+            let root = value.isqrt();
+            (Integer::from_u64(root as u64), root * root == value)
+        };
+        return Ok(root);
     }
     run.check()?;
     let root_bits = length.div_ceil(2);
     let k = root_bits / 2;
     let high = n.shift_right_toward_zero(2 * k);
     let (seed, _) = floor_root(&high, run)?;
-    let x = seed.add(&Integer::ONE).shift_left(k);
+    let high = seed.add(&Integer::ONE);
+    let x = high.shift_left(k);
     // sqrt(n) < x <= sqrt(n) + 2^k. The exact Newton iterate has
     // excess (x - sqrt(n))²/(2x) < 1 since 2x > 2^root_bits >= 2^(2k).
     // Computing x + floor((n-x²)/(2x)) is its exact floor, and only
     // divides a correction with at most about 1.5*root_bits bits.
-    let deficit = n.subtract(&x.multiply(&x, run)?);
-    let correction = deficit.divide_floor(&x.shift_left(1), run)?.0;
+    // 2x has a known power-of-two factor. Strip it from both operands
+    // before dividing; the low bits of n are part of the remainder.
+    let shift = k + 1;
+    let upper = n.shift_right_toward_zero(shift);
+    let lower = n.subtract(&upper.shift_left(shift));
+    let deficit = upper.subtract(&high.multiply(&high, run)?.shift_left(k - 1));
+    let (correction, remainder) = deficit.divide_floor(&high, run)?;
+    let remainder = remainder.shift_left(shift).add(&lower);
     let y = x.add(&correction);
-    let yy = y.multiply(&y, run)?;
-    if yy > *n {
-        // (y-1)² = y² - 2y + 1.
-        let exact = yy.subtract(&y.shift_left(1)).add(&Integer::ONE) == *n;
+    // Since deficit = 2x*correction + remainder, n - y² is just
+    // remainder - correction². Square only the short correction.
+    let correction_square = correction.multiply(&correction, run)?;
+    if correction_square > remainder {
+        let exact = remainder.add(&y.shift_left(1)) == correction_square.add(&Integer::ONE);
         Ok((y.subtract(&Integer::ONE), exact))
     } else {
-        Ok((y, yy == *n))
+        Ok((y, correction_square == remainder))
     }
+}
+
+/// One stack lift beyond the native square root. Splitting a radicand
+/// of at most 252 bits leaves at most 127 bits in the initial radicand,
+/// and the final root has at most 126 bits. Its remainder, the
+/// correction square, and both sides of their comparison fit in u128.
+fn stack_shifted_root(word: u64, shift: u64, bits: u64) -> (u128, u128) {
+    if bits <= 128 {
+        let n = u128::from(word) << shift;
+        let s = n.isqrt();
+        (s, n - s * s)
+    } else {
+        let k = bits.div_ceil(2) / 2;
+        let n = u128::from(word) << (shift - 2 * k);
+        let s = n.isqrt();
+        let numerator = (n - s * s) << (k - 1);
+        let q = numerator / s;
+        let y = (s << k) + q;
+        let remainder_term = (numerator % s) << (k + 1);
+        let square = q * q;
+        if remainder_term < square {
+            (y - 1, (y << 1) - 1 - (square - remainder_term))
+        } else {
+            (y, remainder_term - square)
+        }
+    }
+}
+
+const STACK_RADICAND_BITS: u64 = 252;
+
+/// Integer square root and remainder of `word * 2^shift`. A short
+/// dyadic's scaled radicand has only one nonzero word; keep its trailing
+/// zeros implicit, and return the remainder so each lift reuses `n-s²`.
+fn shifted_root(word: u64, shift: u64, run: &Run) -> Result<(Integer, Integer)> {
+    let bits = u64::from(64 - word.leading_zeros()) + shift;
+    if bits <= STACK_RADICAND_BITS {
+        let (s, r) = stack_shifted_root(word, shift, bits);
+        return Ok((Integer::from_i128(s as i128), Integer::from_i128(r as i128)));
+    }
+    run.check()?;
+    let k = lift_bits(bits);
+    let (s, r) = shifted_root(word, shift - 2 * k, run)?;
+    // Write B=2^k and n=(s²+r)B². The correction q is the exact
+    // floor of rB/(2s), so y=sB+q floors the Newton step from sB.
+    // Since sB <= sqrt(n) < sB+B and 2sB >= B², the Newton step
+    // overestimates sqrt(n) by <1. The single possible excess is
+    // detected by n-y² = 2B·rem - q², where rem = (rB/2) mod s.
+    let (q, rem) = r.shift_left(k - 1).divide_floor(&s, run)?;
+    let y = append_correction(&s, &q, k);
+    let residual = rem.shift_left(k + 1).subtract(&q.multiply(&q, run)?);
+    if residual.is_negative() {
+        let remainder = residual.add(&y.shift_left(1)).subtract(&Integer::ONE);
+        Ok((y.subtract(&Integer::ONE), remainder))
+    } else {
+        Ok((y, residual))
+    }
+}
+
+/// When the lift split is limb aligned and the correction fits below
+/// it, the addition has no carry. Write only the final root instead of
+/// allocating a shifted root with zero limbs and then adding to it.
+fn append_correction(root: &Integer, correction: &Integer, shift: u64) -> Integer {
+    if shift.is_multiple_of(64) && correction.bit_length() <= shift {
+        let lower = correction.magnitude_limbs();
+        let upper = root.magnitude_limbs();
+        let split = (shift / 64) as usize;
+        let mut words = Vec::with_capacity(split + upper.len());
+        words.extend_from_slice(&lower);
+        words.resize(split, 0);
+        words.extend_from_slice(&upper);
+        Integer::from_sign_and_limbs(false, words)
+    } else {
+        root.shift_left(shift).add(correction)
+    }
+}
+
+fn lift_bits(bits: u64) -> u64 {
+    let half = bits.div_ceil(2) / 2;
+    // At wide sizes, keep the split on limb boundaries without making
+    // the correction larger. This saves the shifts across limb edges.
+    if half >= 128 { half / 64 * 64 } else { half }
+}
+
+/// One Newton lift for the final enclosure. There is no next step that
+/// needs the remainder, so the possible excess of the floored Newton
+/// step is covered by the same one-ulp radius, without squaring q.
+fn enclose_shifted(word: u64, shift: u64, bits: u64, run: &Run) -> Result<(Integer, bool)> {
+    run.check()?;
+    // Here `word` is odd: the radicand is a square only if `word` is
+    // a square and the shift is even. Keep exact roots exact.
+    if shift.is_multiple_of(2) {
+        let exact = word.isqrt();
+        if exact * exact == word {
+            return Ok((Integer::from_u64(exact).shift_left(shift / 2), true));
+        }
+    }
+    let k = lift_bits(bits);
+    let (s, r) = shifted_root(word, shift - 2 * k, run)?;
+    let q = r.shift_left(k - 1).divide_floor(&s, run)?.0;
+    Ok((append_correction(&s, &q, k), false))
+}
+
+/// The root grid and the shift of the radicand on its square grid.
+fn point_grid(exponent: i64, length: u64, precision: u64) -> (i128, i128) {
+    let top = i128::from(exponent) + i128::from(length);
+    let grid = (top - 1).div_euclid(2) - i128::from(precision);
+    (grid, i128::from(exponent) - 2 * grid)
+}
+
+/// A short positive root whose ordinary bracket is one cell on the
+/// `2^-60` grid. Return its odd midpoint without constructing a box.
+pub(super) fn point_cell(word: i64, exponent: i64, precision: u64) -> Option<i64> {
+    if word <= 0 || precision > 64 {
+        return None;
+    }
+    let length = u64::from(64 - word.leading_zeros());
+    let (grid, shift) = point_grid(exponent, length, precision);
+    if grid != -60 || shift < 0 || i128::from(length) + shift > 124 {
+        return None;
+    }
+    let shift = shift as u64;
+    let (root, remainder) = stack_shifted_root(word as u64, shift, length + shift);
+    // An exact root remains an exact point on the ordinary path.
+    (remainder != 0).then_some((2 * root + 1) as i64)
 }
 
 fn point(x: &Dyadic, precision: u64, run: &Run) -> Result<Ball> {
@@ -53,19 +192,43 @@ fn point(x: &Dyadic, precision: u64, run: &Run) -> Result<Ball> {
     // Choose a grid with at least `precision` significant root bits.
     // Taking floor of the scaled radicand before taking floor sqrt does
     // not move the answer across an integer square.
-    let top = x.exponent() as i128 + x.mantissa().bit_length() as i128;
-    let exponent = (top - 1).div_euclid(2) - precision as i128;
-    let shift = x.exponent() as i128 - 2 * exponent;
-    let (radicand, truncated) = if shift >= 0 {
-        (x.mantissa().shift_left(shift as u64), false)
+    let (exponent, shift) = point_grid(x.exponent(), x.mantissa().bit_length(), precision);
+    let exponent = i64::try_from(exponent).map_err(|_| ArithmeticError::ExponentOutOfRange)?;
+    let (root, exact) = if shift >= 0
+        && let Some(word) = x.mantissa().to_i64()
+    {
+        let width = x.mantissa().bit_length() + shift as u64;
+        let word = word as u64;
+        if width <= STACK_RADICAND_BITS {
+            let (root, remainder) = stack_shifted_root(word, shift as u64, width);
+            if remainder != 0
+                && root < 1 << 62
+                && let Some(half_grid) = exponent.checked_sub(1)
+            {
+                // The floor and its successor bracket the true root.
+                // Centre between them to keep one grid unit of width,
+                // without allocating a larger mantissa to hold the half.
+                let midpoint =
+                    Dyadic::from_parts(Integer::from_i64((2 * root + 1) as i64), half_grid)?;
+                return Ball::new(midpoint, &Dyadic::power_of_two(half_grid));
+            }
+            let midpoint = super::short_series::dyadic_from_stack(root as i128, exponent)?;
+            return if remainder == 0 {
+                Ok(Ball::from_dyadic(midpoint))
+            } else {
+                Ball::new(midpoint, &Dyadic::power_of_two(exponent))
+            };
+        }
+        enclose_shifted(word, shift as u64, width, run)?
+    } else if shift >= 0 {
+        floor_root(&x.mantissa().shift_left(shift as u64), run)?
     } else {
         // A normalized dyadic has an odd mantissa, so this drops a bit.
-        (x.mantissa().shift_right_toward_zero((-shift) as u64), true)
+        let (root, _) = floor_root(&x.mantissa().shift_right_toward_zero((-shift) as u64), run)?;
+        (root, false)
     };
-    let (root, exact) = floor_root(&radicand, run)?;
-    let exponent = i64::try_from(exponent).map_err(|_| ArithmeticError::ExponentOutOfRange)?;
     let midpoint = Dyadic::from_parts(root, exponent)?;
-    if exact && !truncated {
+    if exact {
         return Ok(Ball::from_dyadic(midpoint));
     }
     Ball::new(midpoint, &Dyadic::from_parts(Integer::ONE, exponent)?)
@@ -75,6 +238,10 @@ pub(super) fn positive_root(x: &Ball, precision: u64, run: &Run) -> Result<Ball>
     if precision < THRESHOLD {
         return super::intervals::root(x, precision, run);
     }
+    positive_point_or_ball(x, precision, run)
+}
+
+fn positive_point_or_ball(x: &Ball, precision: u64, run: &Run) -> Result<Ball> {
     root_input(x)?;
     if x.is_exact() {
         return point(x.midpoint(), precision, run);
@@ -95,14 +262,112 @@ pub(super) fn positive_root(x: &Ball, precision: u64, run: &Run) -> Result<Ball>
     widen(centre, &spread)
 }
 
+/// Directed square roots and quotient for a complex dyadic point on a
+/// bounded grid. Form only the larger component from the modulus, then
+/// use 2 Re(w) Im(w) = Im(z) for the smaller one, so neither subtraction
+/// nor a rounded sign can change the principal root.
+fn short_complex(a: &Ball, b: &Ball, run: &Run) -> Result<Option<Complex>> {
+    const SCALE: i64 = 63;
+    let on_grid = |value: &Ball| -> Option<u128> {
+        if !value.is_exact() {
+            return None;
+        }
+        let middle = value.midpoint();
+        let word = u128::from(middle.mantissa().to_i64()?.unsigned_abs());
+        let shift = middle.exponent().checked_add(SCALE)?;
+        if !(0..64).contains(&shift) {
+            return None;
+        }
+        Some(word << shift)
+    };
+    let (Some(x), Some(y)) = (on_grid(a), on_grid(b)) else {
+        return Ok(None);
+    };
+    if y == 0 || x.max(y) < (1 << (SCALE - 2)) || x.max(y) > (1 << SCALE) + (1 << (SCALE - 1)) {
+        return Ok(None);
+    }
+    run.check()?;
+    // Each square fits on its own: x,y <= 3 * 2^62. If the sum
+    // does not fit, fall back to the general root.
+    let Some(square) = (x * x).checked_add(y * y) else {
+        return Ok(None);
+    };
+    let norm = square.isqrt();
+    let norm_upper = norm + u128::from(norm * norm != square);
+    // The norm is at most 2^64 after the sum check. Adding x and
+    // shifting by 62 fits in u128 and gives the squared component
+    // at scale 126. The lower norm is at least 2^61, so lo > 0.
+    let lo = ((norm + x) << (SCALE - 1)).isqrt();
+    let upper_square = (norm_upper + x) << (SCALE - 1);
+    // The norm grid introduces at most one unit, so the two squared
+    // values differ by at most 2^62. Since norm >= 2^61, lo >= 2^61 and
+    // consecutive squares above lo are separated by more than 2^62.
+    // Thus ceil(sqrt(upper_square)) is at most lo+2: compare the two
+    // candidate squares (which fit since upper_square < 2^127).
+    let hi = if lo * lo == upper_square {
+        lo
+    } else if (lo + 1) * (lo + 1) >= upper_square {
+        lo + 1
+    } else {
+        lo + 2
+    };
+    let numerator = y << (SCALE - 1);
+    let small_lo = numerator / hi;
+    let small_hi = numerator.div_ceil(lo);
+    let interval = |lo: u128, hi: u128, negative: bool| {
+        let sum = (lo + hi) as i128;
+        use super::short_series::dyadic_from_stack;
+        let center = dyadic_from_stack(if negative { -sum } else { sum }, -SCALE - 1)?;
+        let radius = dyadic_from_stack((hi - lo) as i128, -SCALE - 1)?;
+        Ball::new(center, &radius)
+    };
+    let negative_imaginary = b.midpoint().is_negative();
+    Ok(Some(if a.midpoint().is_negative() {
+        Complex {
+            real: interval(small_lo, small_hi, false)?,
+            imaginary: interval(lo, hi, negative_imaginary)?,
+        }
+    } else {
+        Complex {
+            real: interval(lo, hi, false)?,
+            imaginary: interval(small_lo, small_hi, negative_imaginary)?,
+        }
+    }))
+}
+
 /// Principal root. On boxes touching the origin or straddling an axis, leave
 /// the more detailed cut and continuity cases to the retained kernel.
 pub(super) fn complex(z: &Complex, precision: u64, run: &Run) -> Result<Complex> {
     let retained = || super::square_root::square_root(z, precision, run);
-    if precision < THRESHOLD {
+    let (a, b) = (&z.real, &z.imaginary);
+    if is_real(z) && a.is_exact() {
+        root_input(a)?;
+        let root = point(&a.midpoint().abs(), precision, run)?;
+        return Ok(if a.midpoint().is_negative() {
+            Complex {
+                real: zero(),
+                imaginary: root,
+            }
+        } else {
+            Complex::real(root)
+        });
+    }
+    if precision <= 61
+        && let Some(result) = short_complex(a, b, run)?
+    {
+        return Ok(result);
+    }
+    // Away from the cut and at an exact short point, the norm square
+    // stays exact up to the root. The second root gets a narrow input
+    // and needs just one point evaluation plus a derivative bound.
+    let short_point = a.is_exact()
+        && b.is_exact()
+        && a.midpoint().mantissa().bit_length() <= 32
+        && b.midpoint().mantissa().bit_length() <= 32
+        && a.midpoint().exponent().abs_diff(b.midpoint().exponent()) <= 32;
+    if precision < THRESHOLD && !short_point {
         return retained();
     }
-    let (a, b) = (&z.real, &z.imaginary);
     root_input(a)?;
     root_input(b)?;
     if is_real(z) {
@@ -123,11 +388,22 @@ pub(super) fn complex(z: &Complex, precision: u64, run: &Run) -> Result<Complex>
     if !positive_real && !upper_half && !lower_half {
         return retained();
     }
-    let norm_square = square(a, precision, run)?.add(&square(b, precision, run)?, precision)?;
-    let modulus = positive_root(&norm_square, precision, run)?;
+    let precision = if short_point && precision < THRESHOLD {
+        precision + 8
+    } else {
+        precision
+    };
+    let norm_square = if short_point {
+        let a = a.midpoint();
+        let b = b.midpoint();
+        Ball::from_dyadic(a.multiply(a, run)?.add(&b.multiply(b, run)?)?)
+    } else {
+        square(a, precision, run)?.add(&square(b, precision, run)?, precision)?
+    };
+    let modulus = positive_point_or_ball(&norm_square, precision, run)?;
     if positive_real {
         let sum = scale(&modulus.add(a, precision)?, -1)?;
-        let u = positive_root(&sum, precision, run)?;
+        let u = positive_point_or_ball(&sum, precision, run)?;
         let v = b.divide(&scale(&u, 1)?, precision, run)?;
         Ok(Complex {
             real: u,
@@ -135,7 +411,7 @@ pub(super) fn complex(z: &Complex, precision: u64, run: &Run) -> Result<Complex>
         })
     } else {
         let difference = scale(&modulus.subtract(a, precision)?, -1)?;
-        let v = positive_root(&difference, precision, run)?;
+        let v = positive_point_or_ball(&difference, precision, run)?;
         let v = if upper_half { v } else { v.negate() };
         let u = b.divide(&scale(&v, 1)?, precision, run)?;
         Ok(Complex {

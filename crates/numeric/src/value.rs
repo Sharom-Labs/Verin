@@ -1,6 +1,8 @@
 //! Values encoded as registered functions so that workspace identity and
 //! storage do not need a new kernel node kind.
 
+use std::cell::Cell;
+
 use verin_arithmetic::{Dyadic, Integer, Rounding};
 use verin_kernel::{
     Construction, Ctx, Decorations, Error, ErrorKind, Expr, FunctionDescriptor, FunctionProperties,
@@ -107,6 +109,23 @@ fn float_rule(construction: &mut Construction<'_, '_>) -> Result<RuleOutcome, Er
     Ok(RuleOutcome::Keep)
 }
 
+thread_local! {
+    /// A one-shot receipt from the numeric evaluator for the exact three
+    /// arguments it just checked. No retained results or public bypass.
+    static CHECKED_APPROXIMATION: Cell<Option<[Expr; 3]>> = const { Cell::new(None) };
+}
+
+fn construct_checked(ctx: &Ctx<'_>, args: [Expr; 3]) -> Result<Expr, Error> {
+    struct Restore(Option<[Expr; 3]>);
+    impl Drop for Restore {
+        fn drop(&mut self) {
+            CHECKED_APPROXIMATION.set(self.0);
+        }
+    }
+    let _restore = Restore(CHECKED_APPROXIMATION.replace(Some(args)));
+    build(ctx, APPROXIMATION, &args)
+}
+
 fn approximation_rule(construction: &mut Construction<'_, '_>) -> Result<RuleOutcome, Error> {
     let [source, request, interval] = construction.arguments() else {
         return Err(invalid(
@@ -114,9 +133,17 @@ fn approximation_rule(construction: &mut Construction<'_, '_>) -> Result<RuleOut
             "an approximation needs a source and a precision",
         ));
     };
+    if CHECKED_APPROXIMATION.get() == Some([*source, *request, *interval]) {
+        CHECKED_APPROXIMATION.set(None);
+        return Ok(RuleOutcome::Keep);
+    }
     let ctx = construction.ctx();
     let precision = request_precision(ctx, *request)?;
-    if enclosure_for(ctx, *source, precision)? != *interval {
+    // Replay full legacy intervals as full intervals. A compact witness
+    // from parsing or storage must pass the same independent evaluation.
+    let compact = matches!(ctx.view(*interval)?, NodeView::Integer(_));
+    let prepared = crate::evaluate::numeric_source(ctx, *source)?;
+    if enclosure_for(ctx, prepared, precision, compact)? != *interval {
         return Err(invalid("approximation", "invalid stored enclosure"));
     }
     Ok(RuleOutcome::Keep)
@@ -159,13 +186,12 @@ pub(crate) fn approximation(
 ) -> Result<Expr, Error> {
     let source = crate::evaluate::numeric_source(ctx, source)?;
     let request = precision
-        .digits
+        .digits()
         .map_or(precision.bits as i64, |digits| -i64::from(digits));
-    let interval = enclosure_for(ctx, source, precision)?;
-    build(
+    let interval = enclosure_for(ctx, source, precision, true)?;
+    construct_checked(
         ctx,
-        APPROXIMATION,
-        &[source, ctx.integer(Integer::from_i64(request))?, interval],
+        [source, ctx.integer(Integer::from_i64(request))?, interval],
     )
 }
 
@@ -204,29 +230,52 @@ pub(crate) fn float_bits(ctx: &Ctx<'_>, value: Expr) -> Result<u64, Error> {
 }
 
 pub(crate) fn enclosure(ctx: &Ctx<'_>, value: Expr) -> Result<Expr, Error> {
-    read_approximation(ctx, value)?
-        .map(|(_, interval)| interval)
-        .ok_or_else(|| invalid("approximation", "an Approximation is required"))
+    let (_, interval) = read_approximation(ctx, value)?
+        .ok_or_else(|| invalid("approximation", "an Approximation is required"))?;
+    materialize_enclosure(ctx, interval)
+}
+
+pub(crate) fn materialize_enclosure(ctx: &Ctx<'_>, witness: Expr) -> Result<Expr, Error> {
+    let NodeView::Integer(word) = ctx.view(witness)? else {
+        return Ok(witness);
+    };
+    let word = word
+        .to_i64()
+        .ok_or_else(|| invalid("approximation", "invalid stored enclosure"))?;
+    let closed = ctx.construct_builtin(verin_kernel::BuiltinFunction::False, &[])?;
+    closed_interval(ctx, crate::compact_enclosure::bounds(word)?, closed)
+}
+
+fn closed_interval(
+    ctx: &Ctx<'_>,
+    (lo, hi): (verin_arithmetic::Rational, verin_arithmetic::Rational),
+    closed: Expr,
+) -> Result<Expr, Error> {
+    build(
+        ctx,
+        "Interval",
+        &[ctx.rational(lo)?, ctx.rational(hi)?, closed, closed],
+    )
 }
 
 fn enclosure_for(
     ctx: &Ctx<'_>,
     source: Expr,
     precision: precision::Precision,
+    compact: bool,
 ) -> Result<Expr, Error> {
     use crate::evaluate::Bounds;
+    let bounds = crate::evaluate::bound_prepared(ctx, source, precision, compact)?;
+    if let Bounds::Compact(word) = bounds {
+        return ctx.integer(Integer::from_i64(word));
+    }
     let closed = ctx.construct_builtin(verin_kernel::BuiltinFunction::False, &[])?;
-    let interval = |(lo, hi)| {
-        build(
-            ctx,
-            "Interval",
-            &[ctx.rational(lo)?, ctx.rational(hi)?, closed, closed],
-        )
-    };
-    match crate::evaluate::bound(ctx, source, precision)? {
+    let interval = |ends| closed_interval(ctx, ends, closed);
+    match bounds {
+        Bounds::Compact(_) => unreachable!(),
         Bounds::Real(part) => interval(part),
         Bounds::Complex(parts) => {
-            let [real, imaginary] = *parts;
+            let [real, imaginary] = parts;
             build(
                 ctx,
                 crate::rectangle::COMPLEX_INTERVAL,
