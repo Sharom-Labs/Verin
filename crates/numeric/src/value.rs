@@ -183,7 +183,7 @@ pub(crate) fn approximation(
 ) -> Result<Expr, Error> {
     let source = crate::evaluate::numeric_source(ctx, source)?;
     let request = precision
-        .digits
+        .digits()
         .map_or(precision.bits as i64, |digits| -i64::from(digits));
     let interval = enclosure_for(ctx, source, precision)?;
     construct_checked(

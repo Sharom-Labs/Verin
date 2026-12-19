@@ -359,3 +359,29 @@ def test_high_precision_fractional_power_encloses_the_positive_algebraic_value()
     # On positive reals, taking eighth powers is strictly increasing.
     assert 0 < lo and lo**8 <= Fraction(125, 64) <= hi**8
     assert hi - lo < Fraction(1, 1 << bits)
+
+
+@pytest.mark.parametrize(("midpoint", "below", "above"), [
+    ("9.95", "9.9", "10"),
+    ("10.5", "10", "11"),
+    ("-0.0995", "-0.099", "-0.10"),
+])
+def test_decimal_numeric_refines_an_enclosure_across_a_rounding_cell(midpoint, below, above):
+    from decimal import Decimal, localcontext
+    from fractions import Fraction
+    from verin import Condition, Expression
+
+    boundary = Fraction(midpoint)
+    for side, wanted in [(-1, below), (1, above)]:
+        square = boundary**2 + side * Fraction(1, 1 << 48)
+        sign = "-" if boundary < 0 else ""
+        result = Expression.parse(f"{sign}sqrt({square})").numeric(digits=2)
+        lo, hi = eval(repr(result.enclosure), {
+            "Interval": lambda lo, hi, *ends: (lo, hi), "Condition": Condition, "Rational": Fraction,
+        })
+        small, large = (abs(hi), abs(lo)) if boundary < 0 else (lo, hi)
+        assert 0 < small and small**2 <= square <= large**2
+        with localcontext() as ctx:
+            ctx.prec = 2
+            assert Decimal(lo.numerator) / Decimal(lo.denominator) == Decimal(wanted)
+            assert Decimal(hi.numerator) / Decimal(hi.denominator) == Decimal(wanted)

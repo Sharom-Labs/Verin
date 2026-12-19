@@ -1,6 +1,6 @@
 use std::cmp::Ordering;
 
-use verin_arithmetic::{Integer, Rational};
+use verin_arithmetic::{Dyadic, Integer, Rational};
 use verin_kernel::{Ctx, Error, ErrorKind, Value};
 
 use crate::invalid;
@@ -14,10 +14,14 @@ pub(crate) fn not_reached(message: &str) -> Error {
 
 pub(crate) struct Precision {
     pub(crate) bits: u64,
-    pub(crate) digits: Option<u32>,
+    pub(crate) decimal: Option<DecimalPrecision>,
 }
 
 impl Precision {
+    pub(crate) fn digits(&self) -> Option<u32> {
+        self.decimal.as_ref().map(|d| d.digits)
+    }
+
     pub(crate) fn of(ctx: &Ctx<'_>, digits: &Value, bits: &Value) -> Result<Self, Error> {
         let read = |name, value: &Value| match value {
             Value::Nothing => Ok(None),
@@ -36,7 +40,7 @@ impl Precision {
         }
         let digits = read("digits", digits)?;
         let bits = read("bits", bits)?;
-        let (bits, digits) = if let Some(digits) = digits {
+        let (bits, decimal) = if let Some(digits) = digits {
             // 10^n needs more than 3n bits. Bound the integer before building it.
             if digits > MAXIMUM / 3 {
                 return Err(not_reached(
@@ -44,8 +48,8 @@ impl Precision {
                 ));
             }
             let digits = digits as u32;
-            let bits = Integer::from_i64(10).power(digits, ctx.run())?.bit_length();
-            (bits, Some(digits))
+            let power = power_of_ten(ctx, digits)?;
+            (power.bit_length(), Some(DecimalPrecision { digits, power }))
         } else {
             (
                 bits.unwrap_or(u64::from(ctx.settings().precision_bits)),
@@ -57,18 +61,139 @@ impl Precision {
                 "the requested precision exceeds the supported range",
             ));
         }
-        Ok(Self { bits, digits })
+        Ok(Self { bits, decimal })
     }
 }
 
-/// Round a rational to `digits` significant decimal digits (ties to even),
-/// using integer arithmetic at the decimal boundary, including decade carries.
-pub(crate) fn decimal(ctx: &Ctx<'_>, value: &Rational, digits: u32) -> Result<Rational, Error> {
-    if value.is_zero() {
-        return Ok(Rational::ZERO);
+const POWERS_OF_TEN: [i128; 39] = {
+    let mut values = [1; 39];
+    let mut index = 1;
+    while index < values.len() {
+        values[index] = 10 * values[index - 1];
+        index += 1;
     }
-    let (integer, _, unit) = decimal_rounding(ctx, value, digits)?;
-    Ok(unit.multiply(&Rational::from_integer(integer), ctx.run())?)
+    values
+};
+
+fn power_of_ten(ctx: &Ctx<'_>, power: u32) -> Result<Integer, Error> {
+    if let Some(&small) = POWERS_OF_TEN.get(power as usize) {
+        return Ok(Integer::from_i128(small));
+    }
+    Ok(Integer::from_i64(10).power(power, ctx.run())?)
+}
+
+pub(crate) struct DecimalPrecision {
+    digits: u32,
+    power: Integer,
+}
+
+impl DecimalPrecision {
+    /// One exact rounding followed by an exact comparison to the outer
+    /// boundary of its rounding cell. Endpoints never pass through a
+    /// printed decimal, reduced decimal rational, or binary approximation.
+    pub(crate) fn agree(&self, ctx: &Ctx<'_>, lo: &Dyadic, hi: &Dyadic) -> Result<bool, Error> {
+        if lo == hi {
+            return Ok(true);
+        }
+        if lo.signum() != hi.signum() {
+            return Ok(false);
+        }
+        let (small, large) = if lo.is_negative() {
+            (hi.abs(), lo.abs())
+        } else {
+            (lo.clone(), hi.clone())
+        };
+        let decade = decimal_decade(ctx, &small)?;
+        let grid = decade + 1 - i64::from(self.digits);
+        let unit = if grid == -i64::from(self.digits) {
+            self.power.clone()
+        } else if grid == 1 - i64::from(self.digits) {
+            // The ordinary [1, 10) decade shares the requested power.
+            self.power
+                .divide_floor(&Integer::from_i64(10), ctx.run())?
+                .0
+        } else {
+            power_of_ten(ctx, grid.unsigned_abs() as u32)?
+        };
+        let (n, d) = scaled_ratio(ctx, &small, grid, &unit)?;
+        let mut rounded = round_ratio(ctx, &n, &d)?;
+        let (boundary, even) = if rounded == self.power {
+            // A carry reaches the next decade. Its upper rounding boundary
+            // is half of the *next* quantum, ten times the current quantum.
+            let ten = Integer::from_i64(10);
+            let last = rounded.divide_floor(&ten, ctx.run())?.0;
+            (rounded.shift_left(1).add(&ten), even(ctx, &last)?)
+        } else {
+            let even = even(ctx, &rounded)?;
+            rounded = rounded.shift_left(1).add(&Integer::ONE);
+            (rounded, even)
+        };
+        let (n, d) = scaled_ratio(ctx, &large, grid, &unit)?;
+        let compare = n.shift_left(1).cmp(&boundary.multiply(&d, ctx.run())?);
+        Ok(compare == Ordering::Less || (compare == Ordering::Equal && even))
+    }
+}
+
+// Selection of the decimal grid is an estimate followed by exact comparison.
+// Given the separate endpoint size limit, the signed log estimate is within
+// one decade, but correctness does not depend on that bound.
+fn decimal_decade(ctx: &Ctx<'_>, value: &Dyadic) -> Result<i64, Error> {
+    let binade = value.exponent() + value.mantissa().bit_length() as i64 - 1;
+    let mut decade = (binade * 30_103).div_euclid(100_000);
+    while compare_power(ctx, value, decade)? == Ordering::Less {
+        decade -= 1;
+    }
+    while compare_power(ctx, value, decade + 1)? != Ordering::Less {
+        decade += 1;
+    }
+    Ok(decade)
+}
+
+fn compare_power(ctx: &Ctx<'_>, value: &Dyadic, power: i64) -> Result<Ordering, Error> {
+    let unit = power_of_ten(ctx, power.unsigned_abs() as u32)?;
+    let (n, d) = scaled_ratio(ctx, value, power, &unit)?;
+    Ok(n.cmp(&d))
+}
+
+/// Numerator and denominator of `value / 10^grid` without gcd or conversion.
+fn scaled_ratio(
+    ctx: &Ctx<'_>,
+    value: &Dyadic,
+    grid: i64,
+    power: &Integer,
+) -> Result<(Integer, Integer), Error> {
+    let m = value.mantissa();
+    let exponent = value.exponent();
+    let (mut n, mut d) = if grid < 0 {
+        (m.multiply(power, ctx.run())?, Integer::ONE)
+    } else {
+        (m.clone(), power.clone())
+    };
+    if exponent < 0 {
+        d = d.shift_left(exponent.unsigned_abs());
+    } else {
+        n = n.shift_left(exponent as u64);
+    }
+    Ok((n, d))
+}
+
+fn even(ctx: &Ctx<'_>, n: &Integer) -> Result<bool, Error> {
+    Ok(match n.to_i128() {
+        Some(n) => n & 1 == 0,
+        None => n
+            .divide_floor(&Integer::from_i64(2), ctx.run())?
+            .1
+            .is_zero(),
+    })
+}
+
+fn round_ratio(ctx: &Ctx<'_>, n: &Integer, d: &Integer) -> Result<Integer, Error> {
+    let (mut integer, remainder) = n.divide_floor(d, ctx.run())?;
+    let twice = remainder.add(&remainder);
+    if twice > *d || (twice == *d && !even(ctx, &integer)?) {
+        integer = integer.add(&Integer::ONE);
+    }
+    Ok(integer)
 }
 
 pub(crate) fn decimal_parts(
@@ -76,17 +201,8 @@ pub(crate) fn decimal_parts(
     value: &Rational,
     digits: u32,
 ) -> Result<(Integer, i64), Error> {
-    let (integer, exponent, _) = decimal_rounding(ctx, value, digits)?;
-    Ok((integer, exponent))
-}
-
-fn decimal_rounding(
-    ctx: &Ctx<'_>,
-    value: &Rational,
-    digits: u32,
-) -> Result<(Integer, i64, Rational), Error> {
     if value.is_zero() {
-        return Ok((Integer::ZERO, 0, Rational::ONE));
+        return Ok((Integer::ZERO, 0));
     }
     let positive = value.abs();
     let numerator_digits = positive.numerator().to_decimal().len() as i64;
@@ -103,7 +219,7 @@ fn decimal_rounding(
     if value.signum() < 0 {
         integer = integer.negate();
     }
-    Ok((integer, exponent, unit))
+    Ok((integer, exponent))
 }
 
 /// Round a nonnegative rational directly to an integer, ties to even.

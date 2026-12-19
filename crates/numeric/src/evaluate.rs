@@ -19,14 +19,12 @@ pub(crate) fn bound_prepared(
     let component = |part| match part {
         RealComponent::Exact(value) => Ok(Some((value.clone(), value))),
         RealComponent::Enclosed(ball) => {
-            let (lo, hi) = endpoints(&ball)?;
-            let enough = match precision.digits {
-                Some(digits) => {
-                    precision::decimal(ctx, &lo, digits)? == precision::decimal(ctx, &hi, digits)?
-                }
-                None => same_rounding(ctx, &lo, &hi, precision.bits, Rounding::Nearest)?.is_some(),
+            let (lo, hi) = dyadic_ends(&ball)?;
+            let enough = match &precision.decimal {
+                Some(decimal) => decimal.agree(ctx, &lo, &hi)?,
+                None => agree_binary(&lo, &hi, precision.bits, Rounding::Nearest)?.is_some(),
             };
-            Ok::<_, Error>(enough.then_some((lo, hi)))
+            Ok::<_, Error>(enough.then(|| (lo.to_rational(), hi.to_rational())))
         }
     };
     refine_prepared(ctx, source, precision.bits, |result| match result {
@@ -50,8 +48,8 @@ pub(crate) fn rounded(ctx: &Ctx<'_>, source: Expr, bits: u64) -> Result<Expr, Er
                 Some(Dyadic::from_rational(&value, bits, rounding, ctx.run())?.0)
             }
             ClosedEvaluation::Real(RealComponent::Enclosed(ball)) => {
-                let (lo, hi) = endpoints(&ball)?;
-                same_rounding(ctx, &lo, &hi, bits, rounding)?
+                let (lo, hi) = dyadic_ends(&ball)?;
+                agree_binary(&lo, &hi, bits, rounding)?
             }
             ClosedEvaluation::Complex(_) => {
                 return Err(precision::not_reached("Float needs a real value"));
@@ -64,22 +62,24 @@ pub(crate) fn rounded(ctx: &Ctx<'_>, source: Expr, bits: u64) -> Result<Expr, Er
     })
 }
 
-fn same_rounding(
-    ctx: &Ctx<'_>,
-    lo: &Rational,
-    hi: &Rational,
+fn agree_binary(
+    lo: &Dyadic,
+    hi: &Dyadic,
     bits: u64,
     rounding: Rounding,
 ) -> Result<Option<Dyadic>, Error> {
-    let lower = Dyadic::from_rational(lo, bits, rounding, ctx.run())?.0;
-    let upper = Dyadic::from_rational(hi, bits, rounding, ctx.run())?.0;
+    let lower = lo.round(bits, rounding)?.0;
+    let upper = hi.round(bits, rounding)?.0;
     Ok((lower == upper).then_some(lower))
 }
 
-fn endpoints(ball: &Ball) -> Result<(Rational, Rational), Error> {
+fn dyadic_ends(ball: &Ball) -> Result<(Dyadic, Dyadic), Error> {
     value::check_rational_size(ball.midpoint())?;
     value::check_rational_size(ball.radius())?;
-    Ok(ball.enclosure())
+    Ok((
+        ball.midpoint().subtract(ball.radius())?,
+        ball.midpoint().add(ball.radius())?,
+    ))
 }
 
 pub(crate) fn numeric_source(ctx: &Ctx<'_>, source: Expr) -> Result<Expr, Error> {
