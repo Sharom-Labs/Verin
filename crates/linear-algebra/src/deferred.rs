@@ -7,8 +7,8 @@ use crate::{
 };
 use verin_kernel::{
     BuiltinFunction as F, Ctx, Error, ErrorKind, Expr, FactBits, FactSlotDescriptor, FactValue,
-    Facts, FunctionDescriptor, FunctionId, NodeView, PropertyValue, RegistrationError,
-    RegistryBuilder, Shape, Value,
+    Facts, FunctionDescriptor, FunctionId, Integer, NodeView, PropertyValue, Rational,
+    RegistrationError, RegistryBuilder, Shape, Value,
 };
 
 mod comparison;
@@ -451,8 +451,78 @@ fn propagate(ctx: &Ctx<'_>, a: Expr, b: Expr) -> Result<Option<Expr>, Error> {
         term = invoke(ctx, "matrix_multiply", &[scale, term])?;
         out = invoke(ctx, "matrix_add", &[out, term])?;
     }
-    Ok(None)
+    quadratic_action(ctx, a, b)
 }
+
+/// If A²B = q B, the even and odd series on these columns split into
+/// scalar trigonometric or hyperbolic series. The relation is verified on
+/// every entry, rather than inferred from one component or an approximation.
+fn quadratic_action(ctx: &Ctx<'_>, a: Expr, b: Expr) -> Result<Option<Expr>, Error> {
+    let matrix = read_dense(ctx, "exp", a)?;
+    let columns = read_dense(ctx, "exp", b)?;
+    if matrix.rows > 8 || columns.columns > 8 {
+        return Ok(None);
+    }
+    let rational = |e| {
+        Ok::<_, Error>(match ctx.view(e)? {
+            NodeView::Integer(n) => Some(Rational::from_integer(n.clone())),
+            NodeView::Rational(q) => Some(q.clone()),
+            _ => None,
+        })
+    };
+    for &entry in matrix.entries.iter().chain(&columns.entries) {
+        if rational(entry)?.is_none() {
+            return Ok(None);
+        }
+    }
+    let ab = invoke(ctx, "matrix_multiply", &[a, b])?;
+    let aab = invoke(ctx, "matrix_multiply", &[a, ab])?;
+    let square = read_dense(ctx, "exp", aab)?;
+    let mut ratio = None;
+    for (&x, &y) in columns.entries.iter().zip(&square.entries) {
+        ctx.check()?;
+        let (Some(x), Some(y)) = (rational(x)?, rational(y)?) else {
+            return Ok(None);
+        };
+        if x.is_zero() {
+            if !y.is_zero() {
+                return Ok(None);
+            }
+        } else if let Some(q) = &ratio {
+            if y != x.multiply(q, ctx.run())? {
+                return Ok(None);
+            }
+        } else {
+            ratio = Some(y.divide(&x, ctx.run())?);
+        }
+    }
+    let Some(q) = ratio.filter(|q| !q.is_zero()) else {
+        return Ok(None);
+    };
+    let (even, odd) = if q.signum() < 0 {
+        ("cos", "sin")
+    } else {
+        ("cosh", "sinh")
+    };
+    let (Some(even), Some(odd)) = (ctx.registry().function(even), ctx.registry().function(odd))
+    else {
+        return Ok(None);
+    };
+    let half = ctx.rational(Rational::new(
+        Integer::ONE,
+        Integer::from_i64(2),
+        ctx.run(),
+    )?)?;
+    let root = ctx.power(ctx.rational(q.abs())?, half)?;
+    let scale = ctx.multiply(
+        ctx.construct(odd, &[root])?,
+        ctx.power(root, integer(ctx, -1)?)?,
+    )?;
+    let even = invoke(ctx, "matrix_multiply", &[ctx.construct(even, &[root])?, b])?;
+    let odd = invoke(ctx, "matrix_multiply", &[scale, ab])?;
+    invoke(ctx, "matrix_add", &[even, odd]).map(Some)
+}
+
 pub(super) fn exp(ctx: &Ctx<'_>, args: &[Value]) -> Result<Value, Error> {
     let a = ctx.force(expression("exp", args, 0)?)?;
     if shape(ctx, a)?.is_none() {

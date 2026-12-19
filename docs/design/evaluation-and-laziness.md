@@ -165,12 +165,19 @@ handle equality is not a mathematical equality test.
   than accidentally returning a solution family for a singular matrix.
 - Integer determinant comparisons use exact row norm bounds, a zero row,
   strict diagonal dominance or exclusion modulo a prime. A zero modular
-  image does not prove singularity. Triangular integer determinants compare
-  exactly from the diagonal without forming a pending result. Triangular
-  rational determinants also use the diagonal when forced. Undecided cases can force the determinant.
+  image does not prove singularity. Triangular integer and rational determinants
+  compare exactly from their diagonals without forcing. For bounded small
+  ordinary rational matrices, identical rows exhibit a left-kernel vector,
+  and exact symmetric elimination can prove positive or negative definiteness
+  and hence the determinant sign. Strict entry rings keep their own arithmetic.
+  Undecided cases can force the determinant.
 - Exponential actions use exact terminating propagation, including scalar
-  shifts. A nonzero remainder is not rounded away: unsupported cases stay
-  symbolic. Determinant and inverse can use the trace and negation identities.
+  shifts. On small rational matrices and supplied columns $B$, the engine
+  can also check $A^2 B=qB$ exactly and apply the even and odd scalar series
+  to $B$ and $AB$ (trigonometric for negative $q$, hyperbolic for positive
+  $q$). The relation need not hold on other columns. A nonzero remainder is
+  not rounded away: unsupported cases stay symbolic. Determinant and inverse
+  can use the trace and negation identities.
 - Small positive powers act by repeated products. A single numeric entry
   can use binary powers applied to one basis vector. Other cases use the
   existing matrix-power implementation.

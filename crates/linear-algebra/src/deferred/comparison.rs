@@ -1,12 +1,12 @@
-//! Exact enclosures and modular exclusions for integer determinants. No
-//! conclusion about singularity follows from a zero modular image alone.
+//! Exact determinant comparisons without materialising the deferred result.
+//! A zero modular image alone never proves singularity.
 use super::{DET, explicit, get};
 use crate::{
     exact::modular::{self, ModularMatrix},
     matrix::read_dense,
 };
 use std::cmp::Ordering;
-use verin_kernel::{BuiltinFunction as F, Ctx, Error, Expr, Integer, NodeView, Value};
+use verin_kernel::{BuiltinFunction as F, Ctx, Error, Expr, Integer, NodeView, Rational, Value};
 use verin_number_theory::{Modulus, remainder_u64};
 
 pub(super) fn decision(ctx: &Ctx<'_>, args: &[Value]) -> Result<Value, Error> {
@@ -24,11 +24,16 @@ pub(super) fn decision(ctx: &Ctx<'_>, args: &[Value]) -> Result<Value, Error> {
         let Some(base) = get(ctx, left, DET)? else {
             continue;
         };
-        let NodeView::Integer(target) = ctx.view(right)? else {
-            continue;
-        };
         let equality = function == F::Equal.id() || function == F::NotEqual.id();
-        let Some(order) = compare(ctx, base, target, equality)? else {
+        let order = match ctx.view(right)? {
+            NodeView::Integer(target) => match compare_integer(ctx, base, target, equality)? {
+                Some(order) => Some(order),
+                None => compare_rational(ctx, base, &Rational::from_integer(target.clone()))?,
+            },
+            NodeView::Rational(target) => compare_rational(ctx, base, target)?,
+            _ => None,
+        };
+        let Some(order) = order else {
             continue;
         };
         let order = if reversed { order.reverse() } else { order };
@@ -52,7 +57,7 @@ pub(super) fn decision(ctx: &Ctx<'_>, args: &[Value]) -> Result<Value, Error> {
 }
 
 // In equality-only mode either non-equal ordering represents exclusion.
-fn compare(
+fn compare_integer(
     ctx: &Ctx<'_>,
     base: Expr,
     target: &Integer,
@@ -155,4 +160,90 @@ fn compare(
         }
     }
     Ok(None)
+}
+
+/// Over the rationals the integer magnitude shortcut is invalid: a later
+/// diagonal factor can have magnitude below one. Multiply the whole diagonal.
+fn compare_rational(
+    ctx: &Ctx<'_>,
+    base: Expr,
+    target: &Rational,
+) -> Result<Option<Ordering>, Error> {
+    // Strict entry-ring matrices have different arithmetic and are handled by
+    // their own ordinary determinant operation, not by this real comparison.
+    if !explicit(ctx, base)? {
+        return Ok(None);
+    }
+    let matrix = read_dense(ctx, "determinant", base)?;
+    let n = matrix.rows;
+    let one = Rational::from_integer(Integer::ONE);
+    let zero = Rational::from_integer(Integer::ZERO);
+    if n == 0 {
+        return Ok(Some(one.cmp(target)));
+    }
+    let mut entries = Vec::with_capacity(matrix.entries.len());
+    let mut upper = true;
+    let mut lower = true;
+    for (i, entry) in matrix.entries.into_iter().enumerate() {
+        ctx.check()?;
+        let q = match ctx.view(entry)? {
+            NodeView::Integer(n) => Rational::from_integer(n.clone()),
+            NodeView::Rational(q) => q.clone(),
+            _ => return Ok(None),
+        };
+        if !q.is_zero() {
+            upper &= i / n <= i % n;
+            lower &= i / n >= i % n;
+        }
+        entries.push(q);
+    }
+    if upper || lower {
+        let mut det = one;
+        for i in 0..n {
+            det = det.multiply(&entries[i * (n + 1)], ctx.run())?;
+        }
+        return Ok(Some(det.cmp(target)));
+    }
+    if n <= 16
+        && entries.chunks_exact(n).enumerate().any(|(i, row)| {
+            row.iter().all(Rational::is_zero)
+                || entries[..i * n]
+                    .chunks_exact(n)
+                    .any(|earlier| row == earlier)
+        })
+    {
+        // A zero row, or the difference of two identical rows, is a
+        // nonzero vector in the left kernel.
+        return Ok(Some(zero.cmp(target)));
+    }
+    if n > 16 || !(0..n).all(|i| (0..i).all(|j| entries[i * n + j] == entries[j * n + i])) {
+        return Ok(None);
+    }
+    // For symmetric A, positive pivots of A or -A prove definiteness by
+    // successive congruences. Only use the sign when it separates target.
+    let negative = entries[0].signum() < 0;
+    let sign = if negative && n % 2 == 1 { -1 } else { 1 };
+    if target.signum() == sign {
+        return Ok(None);
+    }
+    if negative {
+        for q in &mut entries {
+            *q = q.negate();
+        }
+    }
+    for k in 0..n {
+        ctx.check()?;
+        let pivot = entries[k * n + k].clone();
+        if pivot.signum() <= 0 {
+            return Ok(None);
+        }
+        for i in k + 1..n {
+            let multiplier = entries[i * n + k].divide(&pivot, ctx.run())?;
+            for j in k + 1..=i {
+                let product = multiplier.multiply(&entries[j * n + k], ctx.run())?;
+                entries[i * n + j] = entries[i * n + j].subtract(&product, ctx.run())?;
+            }
+        }
+    }
+    Ok(Some(sign.cmp(&target.signum())))
 }

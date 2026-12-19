@@ -124,8 +124,11 @@ def test_determinant_comparisons_need_more_than_one_zero_residue():
 
 
 @pytest.mark.parametrize("diagonal", [(2, -3, 5), (-2, -3, 5), (2, 0, 5)])
-def test_triangular_determinant_comparisons_do_not_force(diagonal):
-    a, b, c = diagonal
+@pytest.mark.parametrize("denominators", [(1, 1, 1), (2, 11, 7)])
+def test_triangular_determinant_comparisons_do_not_force(diagonal, denominators):
+    from verin import Rational
+
+    a, b, c = [Rational(n, d) for n, d in zip(diagonal, denominators)]
     determinant = Matrix([[a, 30, 3], [0, b, 40], [0, 0, c]]).determinant()
     target = a * b * c
     assert determinant.equal_to(target).always() is True
@@ -215,3 +218,38 @@ def test_strict_characteristic_polynomial_stays_in_characteristic_three():
     polynomial = symbolic.characteristic_polynomial(Symbol("char_t"))
     assert polynomial.ring == enlarged
     assert polynomial == T-X-Y
+
+
+@pytest.mark.parametrize("n,sign", [(2, 1), (2, -1), (3, 1), (3, -1)])
+def test_definite_determinant_sign_uses_congruence_without_forcing(n, sign):
+    from verin import Integer
+
+    # A = sign * L L^T, with L triangular and diagonal 1. These matrices
+    # need not be diagonally dominant; the determinant is independently ±1.
+    l = [[1, 0, 0], [3, 1, 0], [2, 2, 1]]
+    a = Matrix([[sign * sum(l[i][k] * l[j][k] for k in range(n)) for j in range(n)] for i in range(n)])
+    determinant = a.determinant()
+    assert (determinant > 0).always() is (sign ** n > 0)
+    assert (determinant < 0).always() is (sign ** n < 0)
+    assert determinant.is_deferred
+    assert determinant.evaluate() == Integer(sign ** n)
+
+
+def test_duplicate_rows_certify_a_zero_determinant_without_forcing():
+    determinant = Matrix([[2, 3], [2, 3]]).determinant()
+    assert determinant.equal_to(0).always() is True
+    assert determinant.is_deferred
+
+
+@pytest.mark.parametrize("sign,k", [(-1, 1), (-1, 3), (1, 1), (1, 2)])
+def test_matrix_exponential_propagates_on_an_invariant_plane(sign, k):
+    from verin import cos, cosh, exp, sin, sinh
+
+    # The third coordinate is outside the quadratic relation. The action
+    # on the specified vector still belongs to the invariant plane.
+    a = Matrix([[0, sign * k, 0], [k, 0, 0], [0, 0, 7]])
+    b = Matrix([[1], [0], [0]])
+    exponential = exp(a)
+    expected = Matrix([[(cos if sign < 0 else cosh)(k)], [(sin if sign < 0 else sinh)(k)], [0]])
+    assert exponential * b == expected
+    assert exponential.is_deferred

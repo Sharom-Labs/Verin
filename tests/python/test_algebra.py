@@ -221,4 +221,41 @@ def test_ring_arithmetic_commutes_with_conversion_and_evaluation(a, b, u, v):
     p = ring(f, variables=mapping)*ring(g, variables=mapping) + ring(g, variables=mapping)**2
     assert p == ring(expression, variables=mapping)
     assert p({x: u, y: v}) == expression.substitute({s: u, t: v})
-    assert p({x: u})({y: v}) == p({x: u, y: v})
+    assert p({x: u})({y: v}) == p({y: v})({x: u}) == p({x: u, y: v})
+
+
+@pytest.mark.parametrize("alternate", [False, True])
+def test_ring_conversion_rejects_a_guard_on_the_polynomial_generator(alternate):
+    from verin import InvalidArgument, PolynomialRing, Rationals
+
+    ring, x, y = PolynomialRing("x", "y", coefficient_domain=Rationals)
+    s = Symbol("ring_guard_source")
+    # Check both a previously converted expression and one whose source
+    # variable is bound by the explicit conversion mapping.
+    if alternate:
+        value = (s + 1).assume(s.not_equal_to(0))
+        with pytest.raises(InvalidArgument, match="conditions on the polynomial variable"):
+            ring(value, variables={s: y})
+    else:
+        value = (x + y).assume((x + 1).not_equal_to(0))
+        with pytest.raises(InvalidArgument, match="conditions on the polynomial variable"):
+            ring(value)
+    # A separate parameter guard is legal and must survive conversion.
+    guard = s.not_equal_to(0)
+    assert ring((x + y).assume(guard)) == (x + y).assume(guard)
+
+
+
+def test_ring_evaluation_cannot_leave_a_guard_on_an_evaluated_coordinate():
+    from verin import InvalidArgument, PolynomialRing, Rationals
+
+    ring, x, y = PolynomialRing("x", "y", coefficient_domain=Rationals)
+    p = (x + y).assume(x.not_equal_to(0))
+    partial = p({y: 4})
+    assert partial.ring == ring
+    assert partial.equal_to(x + 4).always() is True
+    with pytest.raises(InvalidArgument, match="conditions on the polynomial variable"):
+        partial({x: 0})
+
+    external = Symbol("x").not_equal_to(0)
+    assert (x + y).assume(external)({x: 0, y: 4}) == Integer(4).assume(external)
