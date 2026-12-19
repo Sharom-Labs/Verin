@@ -232,7 +232,7 @@ fn sparse_nested_risch_equation(session: &Session<'_, '_>) -> Result<String, Err
 }
 
 fn high_order_limited_risch_pole(session: &Session<'_, '_>) -> Result<String, Error> {
-    let x = declared(session.ctx(), "Reals")?;
+    let x = declared(session.ctx(), "x", "Reals")?;
     checked_primitive_with(
         session,
         x,
