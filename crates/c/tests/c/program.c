@@ -481,6 +481,38 @@ int main(void) {
     CHECK(verin_is_complete(ctx, primitive, NULL, &complete) == VERIN_OK);
     CHECK(complete);
 
+    CHECK(verin_integrate(ctx,
+                          parse(ctx, "radical_x^2*(2+3*radical_x^4)^(1/4)"),
+                          coordinate, &integration, &primitive) == VERIN_OK);
+    CHECK(verin_is_complete(ctx, primitive, NULL, &complete) == VERIN_OK);
+    CHECK(complete);
+
+    CHECK(verin_integrate(ctx,
+                          parse(ctx, "sqrt(radical_x^2+20)/(radical_x+2)^2"),
+                          coordinate, &integration, &primitive) == VERIN_OK);
+    CHECK(verin_is_complete(ctx, primitive, NULL, &complete) == VERIN_OK);
+    CHECK(complete);
+
+    CHECK(verin_integrate(ctx,
+                          parse(ctx, "1/(cos(radical_x)+sin(radical_x)-1)"),
+                          coordinate, &integration, &primitive) == VERIN_OK);
+    CHECK(verin_is_complete(ctx, primitive, NULL, &complete) == VERIN_OK);
+    CHECK(complete);
+
+    CHECK(verin_integrate(ctx,
+                          parse(ctx, "1/(exp(radical_x/2)+exp(radical_x/3))"),
+                          coordinate, &integration, &primitive) == VERIN_OK);
+    CHECK(verin_is_complete(ctx, primitive, NULL, &complete) == VERIN_OK);
+    CHECK(complete);
+
+    integration.method = VERIN_INTEGRATE_METHOD_RUBI;
+    CHECK(verin_integrate(ctx,
+                          parse(ctx, "artanh(tanh(2+radical_x))^4"),
+                          coordinate, &integration, &primitive) == VERIN_OK);
+    CHECK(verin_is_complete(ctx, primitive, NULL, &complete) == VERIN_OK);
+    CHECK(complete);
+    verin_integrate_options_init(&integration);
+
     /* A definite integral uses the same shared options, and can be
        enclosed before its symbolic result is forced. */
     verin_value* over = verin_value_new_expression(parse(ctx, "(0, 2)"));

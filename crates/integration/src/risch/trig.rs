@@ -90,7 +90,7 @@ impl Wave<'_, '_, '_> {
     /// to y=(z−1)/(j(z+1)). S=2y/(1−σy²), C=(1+σy²)/(1−σy²),
     /// du=2dy/(1−σy²). All coefficients then lie in Q. Evaluate the
     /// result at S/(1+C) on real paths to keep the paired real form.
-    fn rational(&self, e: Expr, u: Expr, du: Expr) -> Result<Option<Expr>, Error> {
+    fn rational(&self, e: Expr, u: Expr, du: Expr, rotation: usize) -> Result<Option<Expr>, Error> {
         let b = self.b;
         let ctx = b.ctx;
         let y = b.variable;
@@ -100,6 +100,15 @@ impl Wave<'_, '_, '_> {
         let d = b.add(&[one, b.multiply(&[b.integer(-1)?, square])?])?;
         let sin = b.divide(b.multiply(&[two, y])?, d)?;
         let cos = b.divide(b.add(&[one, square])?, d)?;
+        let neg = |v| b.multiply(&[b.integer(-1)?, v]);
+        // Rotate by an exact quarter-turn without rewriting the input angle.
+        let (sin, cos) = match rotation {
+            0 => (sin, cos),
+            1 => (cos, neg(sin)?),
+            2 => (neg(sin)?, neg(cos)?),
+            3 => (neg(cos)?, sin),
+            _ => unreachable!(),
+        };
         let transformed =
             verin_rewriting::substitute_exact(ctx, e, &[(self.s, sin), (self.c, cos)])?;
         let differential = b.divide(b.multiply(&[two, transformed])?, d)?;
@@ -108,7 +117,14 @@ impl Wave<'_, '_, '_> {
             _ => differential,
         };
         let at = if b.real {
-            b.divide(self.s, b.add(&[one, self.c])?)?
+            let (s, c) = match rotation {
+                0 => (self.s, self.c),
+                1 => (neg(self.c)?, self.s),
+                2 => (neg(self.s)?, neg(self.c)?),
+                3 => (self.c, neg(self.s)?),
+                _ => unreachable!(),
+            };
+            b.divide(s, b.add(&[one, c])?)?
         } else {
             let j = if self.sign == 1 {
                 one
@@ -269,7 +285,7 @@ pub(super) fn integrate(b: &Builder<'_, '_>, e: Expr) -> Result<Option<Expr>, Er
                 function,
                 arguments: &[a, n],
             } if function == B::Power.id()
-                && reading::integer_exponent(ctx, n)?.is_some_and(|n| n.abs() <= 64) =>
+                && reading::integer_exponent(ctx, n)?.is_some_and(|n| n.unsigned_abs() <= 64) =>
             {
                 stack.push(a)
             }
@@ -301,10 +317,17 @@ pub(super) fn integrate(b: &Builder<'_, '_>, e: Expr) -> Result<Option<Expr>, Er
     let Some(du) = derivative(b, u)? else {
         return Ok(None);
     };
-    if !matches!(ctx.view(du)?, NodeView::Integer(_) | NodeView::Rational(_))
-        || du == b.integer(0)?
-    {
+    if du == b.integer(0)? {
         return Ok(None);
+    }
+    if !matches!(ctx.view(du)?, NodeView::Integer(_) | NodeView::Rational(_)) {
+        let mut dep = Dependence::new(x);
+        let nonzero = ctx.construct_builtin(B::NotEqual, &[du, b.integer(0)?])?;
+        if dep.mentions(ctx, du)?
+            || verin_rewriting::decide_condition(ctx, nonzero)? != verin_kernel::Truth::True
+        {
+            return Ok(None);
+        }
     }
     let s = b.function(if hyper { "sinh" } else { "sin" }, u)?;
     let c = b.function(if hyper { "cosh" } else { "cos" }, u)?;
@@ -343,25 +366,30 @@ pub(super) fn integrate(b: &Builder<'_, '_>, e: Expr) -> Result<Option<Expr>, Er
         if let Some(v) = w.periodic(&r, i, u, du)? {
             return Ok(Some(v));
         }
-        // The real circular chart misses S=0,C=-1. Use it only
-        // when that point is already a pole of the input.
+        // A real circular chart may omit only a genuine pole of the input.
+        // Try all four exact quarter-turns, starting with the unrotated chart.
         if b.real && !hyper {
-            let mut point = [Integer::ZERO, Integer::ZERO];
-            point[1 - i] = Integer::from_i64(-1);
-            if !r
-                .denominator
-                .evaluate(&point, ctx.run())
-                .map_err(crate::polynomial_error)?
-                .is_zero()
-                || r.numerator
+            for (rotation, (s, c)) in [(0, -1), (-1, 0), (0, 1), (1, 0)].into_iter().enumerate() {
+                let mut point = [Integer::ZERO, Integer::ZERO];
+                point[i] = Integer::from_i64(s);
+                point[1 - i] = Integer::from_i64(c);
+                let den = r
+                    .denominator
                     .evaluate(&point, ctx.run())
-                    .map_err(crate::polynomial_error)?
-                    .is_zero()
-            {
-                return Ok(None);
+                    .map_err(crate::polynomial_error)?;
+                if den.is_zero()
+                    && !r
+                        .numerator
+                        .evaluate(&point, ctx.run())
+                        .map_err(crate::polynomial_error)?
+                        .is_zero()
+                {
+                    return w.rational(e, u, du, rotation);
+                }
             }
+            return Ok(None);
         }
-        return w.rational(e, u, du);
+        return w.rational(e, u, du, 0);
     };
     let mut terms = vec![];
     for (power, a) in r.numerator.terms() {

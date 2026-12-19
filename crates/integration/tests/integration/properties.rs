@@ -344,3 +344,178 @@ fn rational_quadratic_degree_and_discriminant_cases_differentiate() {
         Ok(())
     });
 }
+
+#[test]
+#[ignore = "slow: all three binomial reductions and both real chart signs"]
+fn elementary_binomial_differentials_pull_back() {
+    use crate::engine::*;
+    with_plain_ctx(|ctx| {
+        declare(ctx, &[("x", "Reals"), ("t", "PositiveReals")]);
+        let check = ctx.registry().checkers(ctx.operation("integrate").unwrap())[0];
+        for (variable, sources) in [
+            (
+                "x",
+                [
+                    "x^2*(2+3*x^4)^(1/4)",
+                    "(2+3*x^4)^(3/4)",
+                    "x^2*sqrt(2+3*x^6)",
+                ],
+            ),
+            (
+                "t",
+                [
+                    "t^(1/3)/(2+3*t^(2/3))",
+                    "t^3*(2+3*t^4)^(-2/3)",
+                    "t^2*(2+3*t^6)^(3/2)",
+                ],
+            ),
+        ] {
+            let x = parse(ctx, variable);
+            for source in sources {
+                let f = parse(ctx, source);
+                let answer = integrate_with(ctx, f, variable, "auto")?;
+                assert!(
+                    ctx.is_complete(answer, IsCompleteOptions::default())?,
+                    "{source}: {}",
+                    text(ctx, answer)
+                );
+                let e = check(ctx, &[Value::Expr(f), Value::Expr(x)], &Value::Expr(answer))?;
+                assert!(e <= EvidenceLevel::NumericallyChecked, "{source}: {e:?}");
+            }
+        }
+        let f = parse(ctx, "t^2*(2+3*t^4)^(2/3)");
+        assert!(!ctx.is_complete(
+            integrate_with(ctx, f, "t", "auto")?,
+            IsCompleteOptions::default()
+        )?);
+        Ok(())
+    });
+}
+
+#[test]
+#[ignore = "slow: rationalize and differentiate conics without small rational points"]
+fn euler_charts_do_not_require_a_rational_affine_point() {
+    use crate::engine::*;
+    with_plain_ctx(|ctx| {
+        declare(ctx, &[("x", "Reals"), ("c", "PositiveReals")]);
+        let x = parse(ctx, "x");
+        let check = ctx.registry().checkers(ctx.operation("integrate").unwrap())[0];
+        for f in [
+            "sqrt(x^2+2)/(x+1)^2",
+            "sqrt(3*x^2+7)/(x+1)^2",
+            "sqrt(3-x^2)/(1+x^2)",
+            "1/(sqrt(x^2+c)*(2+x)^2)",
+        ] {
+            let input = parse(ctx, f);
+            let answer = integrate_with(ctx, input, "x", "auto")?;
+            assert!(
+                ctx.is_complete(answer, IsCompleteOptions::default())?,
+                "{f}: {}",
+                text(ctx, answer)
+            );
+            let e = check(
+                ctx,
+                &[Value::Expr(input), Value::Expr(x)],
+                &Value::Expr(answer),
+            )?;
+            assert!(e <= EvidenceLevel::NumericallyChecked, "{f}: {e:?}");
+        }
+        Ok(())
+    });
+}
+
+#[test]
+#[ignore = "slow: check rotated rational charts and signed integer-power reductions"]
+fn wave_charts_keep_regular_points_and_integrate_signed_powers() {
+    use crate::engine::*;
+    with_plain_ctx(|ctx| {
+        declare(ctx, &[("x", "Reals"), ("a", "PositiveReals")]);
+        let x = parse(ctx, "x");
+        let check = ctx.registry().checkers(ctx.operation("integrate").unwrap())[0];
+        for f in [
+            "1/((1-sin(x))*(2+cos(x)))",
+            "1/((1+sin(x))*(2+cos(x)))",
+            "1/(cos(x)+sin(x)-1)",
+            "sin(a*x)^6*cos(a*x)^(-3)",
+            "sinh(a*x)^6*cosh(a*x)^(-3)",
+        ] {
+            let input = parse(ctx, f);
+            let answer = integrate_with(ctx, input, "x", "auto")?;
+            assert!(
+                ctx.is_complete(answer, IsCompleteOptions::default())?,
+                "{f}: {}",
+                text(ctx, answer)
+            );
+            let e = check(
+                ctx,
+                &[Value::Expr(input), Value::Expr(x)],
+                &Value::Expr(answer),
+            )?;
+            assert!(e <= EvidenceLevel::NumericallyChecked, "{f}: {e:?}");
+        }
+        Ok(())
+    });
+}
+
+#[test]
+#[ignore = "slow: check fractional rates, a pole, and a symbolic offset"]
+fn rational_exponential_modes_use_a_common_fractional_rate() {
+    use crate::engine::*;
+    with_plain_ctx(|ctx| {
+        declare(ctx, &[("x", "Reals"), ("a", "Reals")]);
+        let x = parse(ctx, "x");
+        let check = ctx.registry().checkers(ctx.operation("integrate").unwrap())[0];
+        for f in [
+            "1/(exp(x/2)+exp(x/3))",
+            "exp(x/3)/(1-exp(x/2))",
+            "1/(exp(x)+exp(a+x/2))",
+        ] {
+            let input = parse(ctx, f);
+            let answer = integrate_with(ctx, input, "x", "auto")?;
+            assert!(
+                ctx.is_complete(answer, IsCompleteOptions::default())?,
+                "{f}: {}",
+                text(ctx, answer)
+            );
+            let e = check(
+                ctx,
+                &[Value::Expr(input), Value::Expr(x)],
+                &Value::Expr(answer),
+            )?;
+            assert!(e <= EvidenceLevel::NumericallyChecked, "{f}: {e:?}");
+        }
+        Ok(())
+    });
+}
+
+#[test]
+#[ignore = "slow: exercise checked OSR inverse-wave moves across signs and at poles"]
+fn inverse_hyperbolic_compositions_can_use_elementary_osr_rules() {
+    use crate::engine::*;
+    with_plain_ctx(|ctx| {
+        declare(ctx, &[("x", "Reals")]);
+        let x = parse(ctx, "x");
+        let check = ctx.registry().checkers(ctx.operation("integrate").unwrap())[0];
+        for f in [
+            "artanh(tanh(2+x))^4",
+            "arsinh(sinh(2+x))^3",
+            "1/artanh(tanh(2+x))",
+            "arcosh(cosh(x))^4",
+        ] {
+            let input = parse(ctx, f);
+            let answer = integrate_with(ctx, input, "x", "rubi")?;
+            assert!(
+                ctx.is_complete(answer, IsCompleteOptions::default())?,
+                "{f}: {}",
+                text(ctx, answer)
+            );
+            let e = check(
+                ctx,
+                &[Value::Expr(input), Value::Expr(x)],
+                &Value::Expr(answer),
+            )?;
+            assert!(e <= EvidenceLevel::NumericallyChecked, "{f}: {e:?}");
+        }
+        Ok(())
+    });
+}

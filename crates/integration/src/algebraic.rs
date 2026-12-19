@@ -3,6 +3,8 @@
 //! root as coordinate. A quadratic square root can instead use an Euler
 //! coordinate through a rational point of its conic.
 
+mod binomial;
+mod euler;
 mod quadratic;
 
 use verin_kernel::{
@@ -82,6 +84,7 @@ fn chart(
     base: Expr,
     degree: i64,
     depth: u32,
+    extended: bool,
 ) -> Result<Option<Chart>, Error> {
     let ctx = i.ctx;
     let mut dep = Dependence::new(i.variable);
@@ -107,7 +110,7 @@ fn chart(
         let neq = ctx.construct_builtin(B::NotEqual, &[u, zero])?;
         Ok::<_, Error>(decide_condition(ctx, neq)? == Truth::True)
     };
-    if n <= 1 && d <= 1 {
+    if n <= 1 && d <= 1 && (!extended || depth != 0) {
         let a = k.expression(&b, &f.numerator.coefficient(&k, 1))?;
         let c = k.expression(&b, &f.numerator.coefficient(&k, 0))?;
         let h = k.expression(&b, &f.denominator.coefficient(&k, 1))?;
@@ -142,7 +145,8 @@ fn chart(
             root: t,
         }));
     }
-    if n != 2 || d != 0 || degree != 2 || !b.parameters.is_empty() {
+    let parameter_limit = if extended { 3 } else { 0 };
+    if n != 2 || d != 0 || degree != 2 || b.parameters.len() > parameter_limit {
         return Ok(None);
     }
     let coeff = |j| {
@@ -158,7 +162,7 @@ fn chart(
     let two = b.integer(2)?;
     let discriminant = sub(pow(h, 2)?, b.multiply(&[b.integer(4)?, a, c])?)?;
     let t = coordinate(ctx, depth, false)?;
-    if discriminant == zero {
+    if discriminant == zero && !extended {
         let shift = b.divide(h, ctx.multiply(two, a)?)?;
         let line = b.add(&[i.variable, shift])?;
         let positive = |e| {
@@ -183,32 +187,7 @@ fn chart(
             root,
         }));
     }
-    // Find an exact point (p,s) on s²=Q(p). A root is also usable;
-    // then the omitted point is outside the positive-base region.
-    for point in [0, 1, -1, 2, -2, 3, -3] {
-        let p = b.integer(point)?;
-        let s = b.square_root(b.polynomial_at(&[c, h, a], p)?)?;
-        if !matches!(ctx.view(s)?, NodeView::Integer(_) | NodeView::Rational(_)) {
-            continue;
-        }
-        // Q(p+z) = s² + h₁ z + a z²; sqrt(Q(p+z)) = s + t z.
-        // Use t = (h₁+a z)/(sqrt(Q)+s), not a quotient by z.
-        let h1 = b.add(&[h, b.multiply(&[two, a, p])?])?;
-        let z = b.divide(sub(h1, b.multiply(&[two, s, t])?)?, sub(pow(t, 2)?, a)?)?;
-        let inverse = b.add(&[p, z])?;
-        let root = b.add(&[s, ctx.multiply(t, z)?])?;
-        let at = b.divide(
-            b.add(&[h1, ctx.multiply(a, sub(i.variable, p)?)?])?,
-            b.add(&[b.square_root(base)?, s])?,
-        )?;
-        return Ok(Some(Chart {
-            variable: t,
-            at,
-            inverse,
-            root,
-        }));
-    }
-    Ok(None)
+    euler::chart(&b, base, t, [a, h, c], discriminant, extended)
 }
 
 fn coordinate(ctx: &Ctx<'_>, depth: u32, positive: bool) -> Result<Expr, Error> {
@@ -233,28 +212,42 @@ pub(crate) fn integrate(i: &Integrator<'_, '_>, e: Expr) -> Result<Option<Expr>,
         return Ok(None);
     }
     match (|| {
-        if let Some(v) = solve(i, e, 0)? {
+        let radicals = powers(i.ctx, i.variable, e)?;
+        if radicals.is_empty() {
+            return Ok(None);
+        }
+        if let Some(v) = solve(i, e, 0, &radicals, false)? {
             return Ok(Some(v));
         }
-        quadratic::integrate(i, e, &powers(i.ctx, i.variable, e)?)
+        if let Some(v) = quadratic::integrate(i, e, &radicals)? {
+            return Ok(Some(v));
+        }
+        if let Some(v) = binomial::try_integrate(i, e)? {
+            return Ok(Some(v));
+        }
+        // Late chart: its algebraic coefficients can be much costlier
+        // than the dedicated quadratic recurrence or rational charts.
+        solve(i, e, 0, &radicals, true)
     })() {
         Err(error) if matches!(error.kind, ErrorKind::Undefined { .. }) => Ok(None),
         other => other,
     }
 }
 
-fn solve(i: &Integrator<'_, '_>, e: Expr, depth: u32) -> Result<Option<Expr>, Error> {
-    if depth == MAX_CHARTS {
+fn solve(
+    i: &Integrator<'_, '_>,
+    e: Expr,
+    depth: u32,
+    radicals: &[Power],
+    extended: bool,
+) -> Result<Option<Expr>, Error> {
+    if depth == MAX_CHARTS || radicals.is_empty() {
         return Ok(None);
     }
     let ctx = i.ctx;
-    let radicals = powers(ctx, i.variable, e)?;
-    if radicals.is_empty() {
-        return Ok(None);
-    }
     let b = i.builder(vec![])?;
     let mut tried = Vec::new();
-    for p in &radicals {
+    for p in radicals {
         if tried.contains(&(p.base, p.denominator)) {
             continue;
         }
@@ -262,7 +255,7 @@ fn solve(i: &Integrator<'_, '_>, e: Expr, depth: u32) -> Result<Option<Expr>, Er
         if tried.len() > MAX_CHARTS as usize {
             break;
         }
-        let Some(c) = chart(i, p.base, p.denominator, depth)? else {
+        let Some(c) = chart(i, p.base, p.denominator, depth, extended)? else {
             continue;
         };
         let t = c.variable;
@@ -304,7 +297,7 @@ fn solve(i: &Integrator<'_, '_>, e: Expr, depth: u32) -> Result<Option<Expr>, Er
             && is_complete(ctx, v)?
         {
             v
-        } else if let Some(v) = solve(&lower, body, depth + 1)? {
+        } else if let Some(v) = solve(&lower, body, depth + 1, &powers(ctx, t, body)?, extended)? {
             v
         } else {
             continue;

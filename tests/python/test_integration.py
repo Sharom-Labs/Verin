@@ -308,3 +308,49 @@ def test_rational_quadratic_keeps_the_repeated_pole_case():
     assert repeated.derivative(r).substitute({r: 2}).equal_to(
         Expression.parse("1/2")
     ).always()
+
+
+def test_elementary_binomial_chart_handles_both_signs_of_the_coordinate():
+    f = Expression.parse("r^2*(15+r^4)^(1/4)")
+    primitive = f.integrate(r)
+    assert primitive.is_complete()
+    derivative = primitive.derivative(r)
+    for point in (-1, 1):
+        # Compare after specialization so the correct chart is selected.
+        assert derivative.substitute({r: point}).equal_to(f.substitute({r: point})).always()
+
+
+def test_euler_chart_without_a_small_rational_point():
+    f = Expression.parse("sqrt(r^2+20)/(r+2)^2")
+    primitive = f.integrate(r)
+    assert primitive.is_complete()
+    assert primitive.derivative(r).substitute({r: 4}).equal_to(
+        Expression.parse("1/6")
+    ).always()
+
+
+def test_rational_trig_chart_keeps_the_integrand_regular_at_pi():
+    f = Expression.parse("1/(cos(r)+sin(r)-1)")
+    primitive = f.integrate(r)
+    assert primitive.is_complete()
+    assert primitive.derivative(r).substitute({r: Expression.parse("pi")}).equal_to(
+        Expression.parse("-1/2")
+    ).always()
+
+
+def test_rational_exponentials_with_fractional_rates_use_one_coordinate():
+    f = Expression.parse("1/(exp(r/2)+exp(r/3))")
+    primitive = f.integrate(r)
+    assert primitive.is_complete()
+    assert primitive.derivative(r).substitute({r: 0}).equal_to(
+        Expression.parse("1/2")
+    ).always()
+
+
+def test_osr_inverse_hyperbolic_move_keeps_both_real_sides():
+    f = Expression.parse("artanh(tanh(2+r))^4")
+    primitive = f.integrate(r, method="rubi")
+    assert primitive.is_complete()
+    derivative = primitive.derivative(r)
+    for point in (-3, -1):
+        assert derivative.substitute({r: point}).equal_to(Expression.parse("1")).always()

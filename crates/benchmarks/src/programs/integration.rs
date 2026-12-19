@@ -159,6 +159,27 @@ fn bondarenko_radical<const I: usize>(session: &Session<'_, '_>) -> Result<Strin
     )
 }
 
+fn elementary_coordinate<const I: usize>(session: &Session<'_, '_>) -> Result<String, Error> {
+    let x = declared(session.ctx(), "x", "Reals")?;
+    if I == 5 {
+        for param in ["a", "b"] {
+            declared(session.ctx(), param, "Reals")?;
+        }
+    }
+    checked_real_primitive(
+        session,
+        x,
+        [
+            "x^2*(2+3*x^4)^(1/4)",
+            "sqrt(3*x^2+7)/(x+1)^2",
+            "1/((1-sin(x))*(2+cos(x)))",
+            "1/(exp(x/2)+exp(x/3))",
+            "artanh(tanh(2+x))^4",
+            "x*artanh(tanh(a+b*x))^3",
+        ][I],
+    )
+}
+
 fn finite_affine_parts(session: &Session<'_, '_>) -> Result<String, Error> {
     let ctx = session.ctx();
     let x = declared(ctx, "x", "Reals")?;
@@ -294,6 +315,19 @@ pub(crate) fn programs() -> Vec<(String, crate::session::Program)> {
             format!("{MANUAL}TimeManualIntegrateSymbolicQuadratic.time_{name}[0]"),
             program,
         ));
+    }
+    for (id, program) in [
+        (
+            "chebyshev-binomial",
+            elementary_coordinate::<0> as crate::session::Program,
+        ),
+        ("euler-conic", elementary_coordinate::<1>),
+        ("pole-aligned-trig", elementary_coordinate::<2>),
+        ("commensurate-exponentials", elementary_coordinate::<3>),
+        ("osr-inverse-wave", elementary_coordinate::<4>),
+        ("osr-weighted-inverse-wave", elementary_coordinate::<5>),
+    ] {
+        programs.push((format!("verin:integrate:{id}"), program));
     }
     let polynomials: [crate::session::Program; 3] = [
         polynomial_degree_10,
