@@ -110,6 +110,18 @@ An undecided candidate stays in a residual solve restricted to that candidate se
 coefficients, identically zero projections, and projections above the elimination budget
 are not handled by this method. No new `method=` name or evidence level is introduced.
 
+### Linear equations over the integers
+
+With every unknown declared or requested in `Integers`, automatic solving
+clears rational coefficient denominators and intersects an integer lattice
+with each linear equation. Bézout column updates are changes of integer
+coordinates with determinant one; a pivot that does not divide its right-hand
+side proves the set empty. The remaining lattice coordinates are independent
+introduced integer symbols. The engine substitutes the resulting affine
+expressions into the original equations and checks exact zero before returning
+a family. Symbolic coefficients and unsupported domain restrictions remain
+unevaluated.
+
 ## Qualified problems
 
 - `domain=` narrows, never changes, the declared domain. Pass a mapping from unknowns to sets, or a set for one unknown in Python. A detected empty intersection raises. Real branches are solved over the reals; other restrictions test membership. Undecided candidate tests split the current condition into `c ∧ test` and `c ∧ ¬test`; the cases therefore stay exhaustive and disjoint. Too many branches leave the problem unsolved.
@@ -192,7 +204,7 @@ Stack Overflow items (inequalities, radicals, Lambert W, and more).
   systems whose triangular back-substitution meets an irrational root outside shape
   position.
 - Radical systems and radical equations with symbolic coefficients, modular
-  and Diophantine equations.
+  and nonlinear Diophantine equations.
 - Cubic and quartic formulas (`form=`); `root(…)` covers them.
 - General nonlinear separable flows, implicit ODE relations and boundary-value systems.
 

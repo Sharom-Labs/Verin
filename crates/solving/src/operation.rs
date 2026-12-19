@@ -1,7 +1,7 @@
 //! The `solve` operation: reading the input, choosing a method, and the
 //! unsolved case where no method applies.
 
-use std::cell::RefCell;
+use std::cell::{Cell, RefCell};
 
 use verin_kernel::{Ctx, Error, Expr, NodeView, Truth, Value};
 
@@ -122,6 +122,7 @@ pub(crate) fn solve_operation(ctx: &Ctx<'_>, args: &[Value]) -> Result<Value, Er
         method,
         excluded,
         definedness: RefCell::new(Vec::new()),
+        next_integer_parameter: Cell::new(2 + unknowns.len() as u32),
     };
     let restricted = crate::request::prepare(
         ctx, &mut input, &unknowns, domain, given, over, modulus, for_all,
@@ -163,7 +164,13 @@ pub(crate) fn solve_operation(ctx: &Ctx<'_>, args: &[Value]) -> Result<Value, Er
                 .collect::<Result<Vec<_>, _>>()?;
             solver.solve(&forms, &local, 0)?
         };
-        crate::request::filter(ctx, &input, &unknowns, cases)?
+        crate::request::filter(
+            ctx,
+            &input,
+            &unknowns,
+            cases,
+            solver.next_integer_parameter.get(),
+        )?
     };
     let mut result = value::solution(ctx, &input.equations, &unknowns, &cases)?;
     let mut guards = input.guards;
@@ -242,6 +249,9 @@ pub(crate) struct Solver<'c, 'w> {
     pub(crate) ctx: &'c Ctx<'w>,
     pub(crate) method: Method,
     excluded: u16,
+    /// Distinct in independent blocks. Start after the inverse and local
+    /// domain slots; the restriction pass starts after the integer slots.
+    pub(crate) next_integer_parameter: Cell<u32>,
     /// Where the equations are defined, as conditions on the parameters
     /// alone (`y ≠ 0` for `(x + 1)/y = 0`): attached to the solution as
     /// guards, not cases.
@@ -414,6 +424,12 @@ impl Solver<'_, '_> {
         let linear = polynomials.iter().all(|p| p.total_degree() <= 1);
         let parameters = parameters(ctx, forms, unknowns)?;
         if linear && (self.allows(Method::Gauss) || self.allows(Method::Lu)) {
+            if self.method == Method::Automatic
+                && crate::diophantine::all_integer(ctx, unknowns)?
+                && let Some(cases) = crate::diophantine::solve(self, forms, polynomials, unknowns)?
+            {
+                return Ok(cases);
+            }
             return linear::solve(self, forms, polynomials, unknowns, depth);
         }
         if self.method == Method::Resultant

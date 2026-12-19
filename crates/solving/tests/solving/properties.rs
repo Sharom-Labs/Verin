@@ -201,3 +201,60 @@ fn irrational_sign_cells_have_the_expected_boundaries() {
         Ok(())
     });
 }
+
+#[test]
+#[ignore = "slow: lattice coverage and exact substitution on random integer systems"]
+fn integer_linear_families_cover_known_solutions_and_stay_integral() {
+    use crate::engine::{Expr, NodeView, RewritingOperations};
+
+    let mut rng = Generator(10223);
+    with_plain_ctx(|ctx| {
+        declare(
+            ctx,
+            &[("x", "Integers"), ("y", "Integers"), ("z", "Integers")],
+        );
+        let vars = ["x", "y", "z"].map(|s| parse(ctx, s));
+        for _ in 0..36 {
+            let (a, b) = (2 + (rng.next() % 11) as i64, 2 + (rng.next() % 11) as i64);
+            let target = std::array::from_fn::<_, 3, _>(|_| rng.small());
+            let [x0, y0, z0] = target;
+            let eq = format!(
+                "{a}*x + {b}*y + 2*z = {} ∧ -{b}*x + {a}*y + z = {}",
+                a * x0 + b * y0 + 2 * z0,
+                -b * x0 + a * y0 + z0
+            );
+            let solution = solve_with(ctx, &eq, "x,y,z", "auto")?;
+            let [n] = ctx.solution_introduced_symbols(solution, Default::default())?[..] else {
+                panic!("expected one independent integer parameter for {eq}");
+            };
+            let general = ctx.solution_general(solution, Default::default())?;
+            let exprs = vars.map(|v| general.iter().find(|p| p[0] == v).unwrap()[1]);
+            let evaluate = |n_value: i64| -> Result<[i64; 3], crate::engine::Error> {
+                let m = parse(ctx, &n_value.to_string());
+                let mut data = [0; 3];
+                for (e, coord) in exprs.into_iter().zip(&mut data) {
+                    let at: Expr = ctx.substitute(e, &[(n, m)], Default::default())?;
+                    let NodeView::Integer(q) = ctx.view(at)? else {
+                        panic!("noninteger member for {eq}: {}", text(ctx, at));
+                    };
+                    *coord = q.to_i64().unwrap();
+                }
+                Ok(data)
+            };
+            for n_value in [-3, 0, 1, 4] {
+                let [x, y, z] = evaluate(n_value)?;
+                assert_eq!(a * x + b * y + 2 * z, a * x0 + b * y0 + 2 * z0);
+                assert_eq!(-b * x + a * y + z, -b * x0 + a * y0 + z0);
+            }
+            // Recover the parameter from a changing coordinate and check
+            // that it gives the independently planted integer solution.
+            let origin = evaluate(0)?;
+            let step = evaluate(1)?;
+            let i = (0..3).find(|&i| origin[i] != step[i]).unwrap();
+            let delta = step[i] - origin[i];
+            assert_eq!((target[i] - origin[i]) % delta, 0, "{eq}");
+            assert_eq!(evaluate((target[i] - origin[i]) / delta)?, target, "{eq}");
+        }
+        Ok(())
+    });
+}

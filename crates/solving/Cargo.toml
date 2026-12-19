@@ -12,6 +12,7 @@ test = false
 [dependencies]
 verin-checking.workspace = true
 verin-kernel.workspace = true
+verin-number-theory.workspace = true
 verin-rewriting.workspace = true
 
 [dev-dependencies]

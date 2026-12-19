@@ -6,6 +6,7 @@ mod support;
 mod blocks;
 mod cases;
 mod certificates;
+mod diophantine;
 mod domains;
 mod groebner;
 mod inequalities;

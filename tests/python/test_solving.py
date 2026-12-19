@@ -189,3 +189,18 @@ def test_irrational_sign_chart_can_leave_a_single_closed_endpoint():
     t = Symbol("sign_root", domain=Reals)
     eq = (t**2 <= 2) & (2*t**2 >= 4) & (t > 0)
     assert eq.solve(t).solution == Expression.parse("sqrt(2)")
+
+
+def test_integer_linear_solver_introduces_a_lattice_parameter():
+    from verin import Integers
+
+    linear = 4*x + 6*y
+    eq = linear.equal_to(2)
+    sol = eq.solve(x, y, domain={x: Integers, y: Integers})
+    assert sol.is_complete and not sol.is_finite
+    [n] = sol.introduced_symbols
+    family = sol.general_solution
+    members = [tuple(family[v].substitute({n: k}) for v in (x, y)) for k in range(-2, 3)]
+    for xx, yy in members:
+        assert (4*xx + 6*yy) == I(2)
+    assert (I(-1), I(1)) in members

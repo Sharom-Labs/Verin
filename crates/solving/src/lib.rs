@@ -19,6 +19,7 @@ mod blocks;
 mod build;
 mod cases;
 mod certificates;
+mod diophantine;
 mod domain;
 mod elimination;
 mod equations;
