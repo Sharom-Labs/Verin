@@ -20,6 +20,15 @@ const VERIN_ONLY: &[(&str, Domain, &str)] = &[(
     "Verin.Rules.Rubi.rubi312r5Nondeg_complex",
 )];
 
+/// Pinned rules the search leaves out in every domain: the integer-exponent
+/// variants of the order-free 1.1.3.4 #27-#29 rules. For integer exponents
+/// the order-free rules come first and need less; for other exponents the
+/// variants' recurrences completed no sampled problem and could spend the
+/// whole time budget (1.1.2.4 #405: 9 s, against 40 ms by another route).
+pub(super) fn outside_search(id: &str) -> bool {
+    id.ends_with("_integer_order_free")
+}
+
 /// (rule id, theorem) in arbitrary order; their positions in the pinned
 /// profile are looked up before the integration table is built.
 pub(super) fn proofs(domain: Domain) -> impl Iterator<Item = (&'static str, &'static str)> {

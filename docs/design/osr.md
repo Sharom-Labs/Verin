@@ -209,7 +209,9 @@ domain (38 rules over ℝ, 21 over ℂ). No family-wide permission follows from
 proving one recurrence. `accept` requires a named proof for an extended
 instance; refuted records are excluded. The order-free 1.1.3.4 #27–#29 rules
 hold only for integer exponents; their `integer_order_free` variants, which
-add `n ∈ ℤ`, carry the extension proofs. One proof is Verin's own, not
+add `n ∈ ℤ`, carry the extension proofs but stay out of the search
+(`outside_search`): they completed no sampled problem and one recurrence
+spent the whole time budget. One proof is Verin's own, not
 OSR's: the complex logarithm recurrence (`rubi_3_1_2_r5`) at `p = 1`, whose
 residual is just the power and whose logarithm's argument must also avoid the
 cut. It is an independent proof of a specialization of an **unproved** complex
@@ -612,19 +614,18 @@ powers from the extension's records (38 real rules instead of 13):
 
 | | Before | After |
 |---|---:|---:|
-| `method="rubi"` complete | 533 (15.8%) | 538 (15.9%) |
-| `method="auto"` complete | 786 (23.2%) | 786 (23.2%) |
-| Either | 821 (24.3%) | 823 (24.3%) |
+| `method="rubi"` complete | 533 (15.8%) | 539 (15.9%) |
+| `method="auto"` complete | 786 (23.2%) | 787 (23.3%) |
+| Either | 821 (24.3%) | 824 (24.3%) |
 | Refuted by the checker | 0 | 0 |
 
-Rubi gains nine problems and loses four. Two losses (1.2.1.3 #1114 and
-#1214) come from the new rule `release4173_1_2_1_2_r68_hermite`, which
-matches first and leaves a residual the search does not close; one (1.1.2.4
-#405) from `rubi_1_1_3_4_r28_integer_order_free`, whose recurrence spends the
-time budget (9 s alone; the other route takes 40 ms); and 1.2.1.3 #2315 now
-needs 5.6 s instead of 36 ms. The
-integer order-free rules complete no sample problem yet. Most extension hits
-still need a residual the search cannot find.
+Rubi gains nine problems and loses three, all in 1.2.1.3: #1114 and #1214
+because the new rule `release4173_1_2_1_2_r68_hermite` blocks the route that
+solved them, and #2315 now needs 5.6 s instead of 36 ms. The integer
+order-free variants of 1.1.3.4 #27-#29 completed no sampled problem and one
+recurrence spent the whole time budget (1.1.2.4 #405: 9 s, against 40 ms by
+another route), so the search leaves them out. Most extension hits still need
+a residual the search cannot find.
 
 ### Residual agenda depth
 
