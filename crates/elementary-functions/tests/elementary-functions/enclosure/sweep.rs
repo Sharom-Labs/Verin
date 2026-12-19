@@ -68,7 +68,8 @@ impl Function {
     }
 }
 
-/// The reference value at an exact point, at `precision` bits.
+/// The reference enclosure at `precision` bits. Only the exponential
+/// case is also used with a non-point argument.
 fn expected(function: Function, point: &Region, precision: u64) -> Option<Region> {
     let run = Run::unlimited();
     let (a, b) = (&point.real, &point.imaginary);
@@ -591,4 +592,43 @@ fn high_precision_inverse_circular_contains_exact_preimages() {
 #[ignore = "slow: independent high-precision forward series"]
 fn high_precision_inverse_hyperbolic_contains_exact_preimages() {
     check_inverse_references(true);
+}
+
+#[test]
+#[ignore = "slow: independent high-precision log, angle and exp series"]
+fn high_precision_complex_power_encloses_the_principal_value() {
+    use verin_checking::checkers::{ClosedEvaluation, RealComponent, evaluate_closed};
+
+    with_ctx(|ctx| {
+        let bits = 8_448;
+        let work = bits + 128;
+        let source = parse(ctx, "(5/4 + 3/8*I)^(3/8 + 5/8*I)");
+        let ClosedEvaluation::Complex(parts) = evaluate_closed(ctx, source, bits)? else {
+            panic!("expected a complex enclosure for the general power");
+        };
+        let [
+            RealComponent::Enclosed(real),
+            RealComponent::Enclosed(imaginary),
+        ] = *parts
+        else {
+            panic!("expected two nonrational components");
+        };
+        let actual = Region { real, imaginary };
+        let base = Region::exact(ctx, &rational(ctx, 5, 4), &rational(ctx, 3, 8));
+        let log = expected(Function::Log, &base, work).unwrap();
+        let scale = |ball: &Ball, numerator: i64| {
+            let factor = Region::exact(ctx, &rational(ctx, numerator, 8), &Rational::ZERO);
+            ball.multiply(&factor.real, work, ctx.run())
+        };
+        let exponent = Region {
+            real: scale(&log.real, 3)?.subtract(&scale(&log.imaginary, 5)?, work)?,
+            imaginary: scale(&log.real, 5)?.add(&scale(&log.imaginary, 3)?, work)?,
+        };
+        // This reference uses the linear logarithm/angle series and the
+        // older bounded Taylor sums, not the power's log or exp machinery.
+        let reference = expected(Function::Exp, &exponent, work).unwrap();
+        assert!(contains(&actual, &reference));
+        assert!(actual.narrower_than(bits as i64 - 8));
+        Ok(())
+    });
 }

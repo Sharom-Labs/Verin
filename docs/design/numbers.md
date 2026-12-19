@@ -39,26 +39,30 @@ such as `exp(0)` are recognized first.
 
 ### Guaranteed evaluation performance
 
-Retired instructions, in millions, for one evaluation per cold process. Verin uses its development build, with the disk cache off;
-before and after use the same Python and build mode. Imports, parsing, input
+Retired instructions, in millions, for one evaluation per cold process.
+Verin uses its development build with the disk cache off; before and after use the same Python and build mode. Imports, parsing, input
 construction and output rendering are outside the measured interval. mpmath
 1.3.0 uses `mp.dps = digits` and is a speed reference, not an enclosure check.
 Here 53 means **decimal digits**, not 53 bits. The baseline is `84701e94`.
+The after column uses one final build for all families. `refused after`
+reports measurements to a precision error; `≥` reports measurements to
+an interruption, not the cost to finish. The constants are real values;
+there is no separate complex input to benchmark for them.
 
 | Constant | Digits | Verin before | Verin after | mpmath |
 |---|---:|---:|---:|---:|
 | `pi` | 53 | 1.14 | 1.14 | 0.12 |
-| `E` | 53 | 1.48 | 1.51 | 0.20 |
+| `E` | 53 | 1.48 | 1.52 | 0.20 |
 | `log(2)` | 53 | 1.29 | 1.30 | 0.56 |
-| `pi` | 1,000 | 44.56 | 15.11 | 1.96 |
-| `E` | 1,000 | 135.82 | 13.26 | 1.64 |
-| `log(2)` | 1,000 | 49.95 | 15.88 | 5.70 |
-| `pi` | 10,000 | 3,516.45 | 583.76 | 63.39 |
-| `E` | 10,000 | refused after 290,091.66 | 487.66 | 30.66 |
-| `log(2)` | 10,000 | 4,011.45 | 627.97 | 156.79 |
-| `pi` | 30,000 | 30,869.98 | 4,294.79 | 355.78 |
-| `E` | 30,000 | refused after 456,987.58 | 3,555.84 | 153.13 |
-| `log(2)` | 30,000 | 35,307.82 | 4,695.43 | 913.31 |
+| `pi` | 1,000 | 44.56 | 15.00 | 1.96 |
+| `E` | 1,000 | 135.82 | 13.18 | 1.64 |
+| `log(2)` | 1,000 | 49.95 | 15.79 | 5.70 |
+| `pi` | 10,000 | 3,516.45 | 583.27 | 63.39 |
+| `E` | 10,000 | refused after 290,091.66 | 486.79 | 30.66 |
+| `log(2)` | 10,000 | 4,011.45 | 627.93 | 156.79 |
+| `pi` | 30,000 | 30,869.98 | 4,295.45 | 355.78 |
+| `E` | 30,000 | refused after 456,987.58 | 3,555.16 | 153.13 |
+| `log(2)` | 30,000 | 35,307.82 | 4,700.87 | 913.31 |
 
 Above the small-input threshold, the constants use binary splitting of
 exact rational series and one final directed division, with explicit tail
@@ -70,13 +74,13 @@ extracted kernel bodies do not change.
 | Exponential | Digits | Verin before | Verin after | mpmath |
 |---|---:|---:|---:|---:|
 | `exp(5/4)` | 53 | 1.52 | 1.53 | 0.08 |
-| `exp(5/4 + 3I/8)` | 53 | 2.85 | 2.89 | 0.30 |
-| `exp(5/4)` | 1,000 | 134.34 | 14.60 | 3.78 |
-| `exp(5/4 + 3I/8)` | 1,000 | 408.76 | 41.18 | 7.72 |
-| `exp(5/4)` | 10,000 | refused after 288,725.13 | 484.69 | 307.05 |
-| `exp(5/4 + 3I/8)` | 10,000 | refused after 288,747.33 | 2,374.74 | 620.53 |
-| `exp(5/4)` | 30,000 | refused after 455,352.95 | 3,536.08 | 2,669.43 |
-| `exp(5/4 + 3I/8)` | 30,000 | refused after 455,358.56 | 18,290.86 | 5,366.49 |
+| `exp(5/4 + 3I/8)` | 53 | 2.85 | 2.92 | 0.30 |
+| `exp(5/4)` | 1,000 | 134.34 | 14.56 | 3.78 |
+| `exp(5/4 + 3I/8)` | 1,000 | 408.76 | 29.36 | 7.72 |
+| `exp(5/4)` | 10,000 | refused after 288,725.13 | 485.43 | 307.05 |
+| `exp(5/4 + 3I/8)` | 10,000 | refused after 288,747.33 | 1,000.67 | 620.53 |
+| `exp(5/4)` | 30,000 | refused after 455,352.95 | 3,536.76 | 2,669.43 |
+| `exp(5/4 + 3I/8)` | 30,000 | refused after 455,358.56 | 7,268.24 | 5,366.49 |
 
 High-precision `exp` uses exact halving and binary splitting on short
 dyadic inputs. The general path reduces by log 2, then uses adaptive
@@ -89,13 +93,13 @@ complex point.
 | Square root | Digits | Verin before | Verin after | mpmath |
 |---|---:|---:|---:|---:|
 | `sqrt(5/4)` | 53 | 6.52 | 1.10 | 0.05 |
-| `sqrt(5/4 + 3I/8)` | 53 | 3.96 | 1.78 | 0.16 |
-| `sqrt(5/4)` | 1,000 | 585.90 | 11.83 | 0.48 |
-| `sqrt(5/4 + 3I/8)` | 1,000 | 1,041.55 | 23.35 | 1.75 |
-| `sqrt(5/4)` | 10,000 | refused after 4,706,876.94 | 450.93 | 11.88 |
-| `sqrt(5/4 + 3I/8)` | 10,000 | ≥493,547.52 | 924.31 | 61.49 |
-| `sqrt(5/4)` | 30,000 | ≥517,553.81 | 3,368.20 | 53.37 |
-| `sqrt(5/4 + 3I/8)` | 30,000 | ≥541,819.55 | 6,893.07 | 318.02 |
+| `sqrt(5/4 + 3I/8)` | 53 | 3.96 | 1.80 | 0.16 |
+| `sqrt(5/4)` | 1,000 | 585.90 | 11.87 | 0.48 |
+| `sqrt(5/4 + 3I/8)` | 1,000 | 1,041.55 | 23.32 | 1.75 |
+| `sqrt(5/4)` | 10,000 | refused after 4,706,876.94 | 451.50 | 11.88 |
+| `sqrt(5/4 + 3I/8)` | 10,000 | ≥493,547.52 | 922.29 | 61.49 |
+| `sqrt(5/4)` | 30,000 | ≥517,553.81 | 3,371.14 | 53.37 |
+| `sqrt(5/4 + 3I/8)` | 30,000 | ≥541,819.55 | 6,891.89 | 318.02 |
 
 A `≥` before-count is a lower bound: the baseline process was interrupted
 at 25 seconds without a result. The longer 10,000-digit real baseline
@@ -105,32 +109,24 @@ uses progressively larger prefixes and one directed Newton correction at
 each size. Exact squared-endpoint inequalities check both real and complex
 components independently.
 
-| Logarithm, power and real angles | Digits | Verin before | Verin after | mpmath |
+| Logarithm and general power | Digits | Verin before | Verin after | mpmath |
 |---|---:|---:|---:|---:|
 | `log(5/4)` | 53 | 1.33 | 1.29 | 0.76 |
-| `log(5/4)` | 1,000 | 313.10 | 24.58 | 18.33 |
-| `log(5/4)` | 10,000 | 247,584.31 | 1,646.86 | 736.59 |
-| `log(5/4)` | 30,000 | ≥248,241.46 | 11,837.66 | 4,616.06 |
+| `log(5/4)` | 1,000 | 313.10 | 24.55 | 18.33 |
+| `log(5/4)` | 10,000 | 247,584.31 | 1,646.56 | 736.59 |
+| `log(5/4)` | 30,000 | ≥248,241.46 | 11,838.22 | 4,616.06 |
 | `log(5/4 + 3I/8)` | 53 | 3.06 | 2.84 | 1.54 |
-| `log(5/4 + 3I/8)` | 1,000 | 568.99 | 71.01 | 25.10 |
-| `log(5/4 + 3I/8)` | 10,000 | ≥260,461.46 | 5,268.73 | 1,302.44 |
-| `log(5/4 + 3I/8)` | 30,000 | ≥252,090.02 | 42,626.21 | 9,484.39 |
-| `(5/4)^(3/8)` | 53 | 2.76 | 2.66 | 0.83 |
-| `(5/4)^(3/8)` | 1,000 | 669.32 | 61.98 | 22.23 |
-| `(5/4)^(3/8)` | 10,000 | ≥206,386.98 | 5,764.92 | 1,140.03 |
-| `(5/4)^(3/8)` | 30,000 | ≥128,286.53 | 49,053.35 | 8,111.11 |
-| `(5/4 + 3I/8)^(3/8 + 5I/8)` | 53 | 4.08 | 4.15 | 1.90 |
-| `(5/4 + 3I/8)^(3/8 + 5I/8)` | 1,000 | 1,060.80 | 110.95 | 33.33 |
-| `(5/4 + 3I/8)^(3/8 + 5I/8)` | 10,000 | ≥249,689.59 | 9,952.49 | 2,130.66 |
-| `(5/4 + 3I/8)^(3/8 + 5I/8)` | 30,000 | ≥254,464.98 | 84,490.88 | 16,591.74 |
-| `arctan(5/4)` | 53 | 1.84 | 1.83 | 0.74 |
-| `arctan(5/4)` | 1,000 | 256.67 | 28.62 | 10.43 |
-| `arctan(5/4)` | 10,000 | 162,302.53 | 2,134.06 | 667.02 |
-| `arctan(5/4)` | 30,000 | ≥267,380.71 | 17,611.02 | 5,378.46 |
-| `arctan(x=-5/4, y=3/8)` | 53 | 1.87 | 1.86 | 0.82 |
-| `arctan(x=-5/4, y=3/8)` | 1,000 | 287.74 | 46.77 | 10.37 |
-| `arctan(x=-5/4, y=3/8)` | 10,000 | 183,327.99 | 3,786.69 | 667.15 |
-| `arctan(x=-5/4, y=3/8)` | 30,000 | ≥268,737.41 | 31,869.00 | 5,404.42 |
+| `log(5/4 + 3I/8)` | 1,000 | 568.99 | 70.92 | 25.10 |
+| `log(5/4 + 3I/8)` | 10,000 | ≥260,461.46 | 5,263.96 | 1,302.44 |
+| `log(5/4 + 3I/8)` | 30,000 | ≥252,090.02 | 42,608.12 | 9,484.39 |
+| `(5/4)^(3/8)` | 53 | 2.76 | 2.65 | 0.83 |
+| `(5/4)^(3/8)` | 1,000 | 669.32 | 61.93 | 22.23 |
+| `(5/4)^(3/8)` | 10,000 | ≥206,386.98 | 5,768.52 | 1,140.03 |
+| `(5/4)^(3/8)` | 30,000 | ≥128,286.53 | 49,005.44 | 8,111.11 |
+| `(5/4 + 3I/8)^(3/8 + 5I/8)` | 53 | 4.08 | 4.12 | 1.90 |
+| `(5/4 + 3I/8)^(3/8 + 5I/8)` | 1,000 | 1,060.80 | 111.07 | 33.33 |
+| `(5/4 + 3I/8)^(3/8 + 5I/8)` | 10,000 | ≥249,689.59 | 9,946.76 | 2,130.66 |
+| `(5/4 + 3I/8)^(3/8 + 5I/8)` | 30,000 | ≥254,464.98 | 84,529.16 | 16,591.74 |
 
 For these rows, `≥` means the baseline was interrupted after 12 seconds
 without a result. Real logarithms use a rectangularly split atanh series
@@ -141,34 +137,35 @@ integral's remainder ([DLMF 19.8.5](https://dlmf.nist.gov/19.8.E5),
 principal point-angle enclosure, with rectangular splitting for arctangent.
 General powers reuse these bounds and the exponential, keeping the
 principal branch. Independent ball series check the logarithm and angles;
-exact algebraic inequalities check a positive fractional power.
+exact algebraic inequalities check a positive fractional power, and
+independent logarithm, angle and exponential series check a complex power.
 
 | Circular | Digits | Verin before | Verin after | mpmath |
 |---|---:|---:|---:|---:|
-| `sin(5/4)` | 53 | 5.38 | 1.45 | 0.32 |
-| `sin(5/4)` | 1,000 | 51.09 | 13.44 | 5.85 |
-| `sin(5/4)` | 10,000 | 4,668.59 | 477.87 | 373.06 |
-| `sin(5/4)` | 30,000 | 41,285.06 | 3,516.21 | 3,028.65 |
+| `sin(5/4)` | 53 | 5.38 | 1.40 | 0.32 |
+| `sin(5/4)` | 1,000 | 51.09 | 13.49 | 5.85 |
+| `sin(5/4)` | 10,000 | 4,668.59 | 478.53 | 373.06 |
+| `sin(5/4)` | 30,000 | 41,285.06 | 3,518.03 | 3,028.65 |
 | `sin(5/4 + 3I/8)` | 53 | 2.92 | 2.62 | 0.42 |
 | `sin(5/4 + 3I/8)` | 1,000 | 252.78 | 26.14 | 9.81 |
-| `sin(5/4 + 3I/8)` | 10,000 | ≥237,550.96 | 944.57 | 686.60 |
-| `sin(5/4 + 3I/8)` | 30,000 | ≥229,416.73 | 6,975.28 | 5,712.69 |
-| `cos(5/4)` | 53 | 1.45 | 1.50 | 0.32 |
-| `cos(5/4)` | 1,000 | 51.10 | 13.57 | 5.85 |
-| `cos(5/4)` | 10,000 | 4,669.63 | 478.67 | 373.26 |
-| `cos(5/4)` | 30,000 | 41,277.98 | 3,520.48 | 3,028.81 |
-| `cos(5/4 + 3I/8)` | 53 | 2.61 | 2.71 | 0.43 |
-| `cos(5/4 + 3I/8)` | 1,000 | 252.61 | 26.04 | 9.81 |
-| `cos(5/4 + 3I/8)` | 10,000 | ≥237,146.96 | 952.28 | 686.49 |
-| `cos(5/4 + 3I/8)` | 30,000 | ≥230,918.09 | 6,964.96 | 5,712.98 |
-| `tan(5/4)` | 53 | 1.47 | 1.50 | 0.33 |
-| `tan(5/4)` | 1,000 | 51.44 | 13.83 | 6.02 |
-| `tan(5/4)` | 10,000 | 4,686.17 | 496.63 | 381.90 |
-| `tan(5/4)` | 30,000 | 41,431.67 | 3,663.15 | 3,075.79 |
-| `tan(5/4 + 3I/8)` | 53 | 2.88 | 2.92 | 0.51 |
-| `tan(5/4 + 3I/8)` | 1,000 | 253.95 | 27.39 | 10.42 |
-| `tan(5/4 + 3I/8)` | 10,000 | ≥238,028.24 | 1,019.28 | 804.33 |
-| `tan(5/4 + 3I/8)` | 30,000 | ≥229,845.97 | 7,445.77 | 6,693.04 |
+| `sin(5/4 + 3I/8)` | 10,000 | ≥237,550.96 | 946.11 | 686.60 |
+| `sin(5/4 + 3I/8)` | 30,000 | ≥229,416.73 | 6,973.40 | 5,712.69 |
+| `cos(5/4)` | 53 | 1.45 | 1.42 | 0.32 |
+| `cos(5/4)` | 1,000 | 51.10 | 13.58 | 5.85 |
+| `cos(5/4)` | 10,000 | 4,669.63 | 479.01 | 373.26 |
+| `cos(5/4)` | 30,000 | 41,277.98 | 3,524.00 | 3,028.81 |
+| `cos(5/4 + 3I/8)` | 53 | 2.61 | 2.63 | 0.43 |
+| `cos(5/4 + 3I/8)` | 1,000 | 252.61 | 25.87 | 9.81 |
+| `cos(5/4 + 3I/8)` | 10,000 | ≥237,146.96 | 950.65 | 686.49 |
+| `cos(5/4 + 3I/8)` | 30,000 | ≥230,918.09 | 6,962.31 | 5,712.98 |
+| `tan(5/4)` | 53 | 1.47 | 1.46 | 0.33 |
+| `tan(5/4)` | 1,000 | 51.44 | 13.77 | 6.02 |
+| `tan(5/4)` | 10,000 | 4,686.17 | 496.65 | 381.90 |
+| `tan(5/4)` | 30,000 | 41,431.67 | 3,663.52 | 3,075.79 |
+| `tan(5/4 + 3I/8)` | 53 | 2.88 | 2.86 | 0.51 |
+| `tan(5/4 + 3I/8)` | 1,000 | 253.95 | 27.52 | 10.42 |
+| `tan(5/4 + 3I/8)` | 10,000 | ≥238,028.24 | 1,021.03 | 804.33 |
+| `tan(5/4 + 3I/8)` | 30,000 | ≥229,845.97 | 7,442.08 | 6,693.04 |
 
 A `≥` before-count is a 12-second lower bound. The circular functions
 use exact halving and binary splitting for short dyadics; larger or
@@ -180,30 +177,30 @@ checks complex tangent.
 
 | Direct hyperbolic | Digits | Verin before | Verin after | mpmath |
 |---|---:|---:|---:|---:|
-| `sinh(5/4)` | 53 | 5.69 | 1.68 | 0.11 |
-| `sinh(5/4)` | 1,000 | 135.21 | 14.98 | 3.87 |
-| `sinh(5/4)` | 10,000 | ≥187,314.31 | 502.86 | 309.41 |
-| `sinh(5/4)` | 30,000 | ≥206,021.50 | 3,691.68 | 2,670.16 |
-| `sinh(5/4 + 3I/8)` | 53 | 3.71 | 3.42 | 0.32 |
-| `sinh(5/4 + 3I/8)` | 1,000 | 413.65 | 30.19 | 7.81 |
-| `sinh(5/4 + 3I/8)` | 10,000 | ≥185,716.51 | 1,028.82 | 622.13 |
-| `sinh(5/4 + 3I/8)` | 30,000 | ≥206,975.38 | 7,486.02 | 5,367.17 |
-| `cosh(5/4)` | 53 | 1.68 | 1.68 | 0.11 |
-| `cosh(5/4)` | 1,000 | 135.15 | 14.88 | 3.86 |
-| `cosh(5/4)` | 10,000 | ≥199,763.90 | 504.35 | 309.14 |
-| `cosh(5/4)` | 30,000 | ≥208,101.01 | 3,691.59 | 2,681.31 |
-| `cosh(5/4 + 3I/8)` | 53 | 3.40 | 3.42 | 0.33 |
-| `cosh(5/4 + 3I/8)` | 1,000 | 413.77 | 30.06 | 7.80 |
-| `cosh(5/4 + 3I/8)` | 10,000 | ≥196,266.78 | 1,029.85 | 622.17 |
-| `cosh(5/4 + 3I/8)` | 30,000 | ≥207,508.91 | 7,480.84 | 5,367.00 |
-| `tanh(5/4)` | 53 | 1.72 | 1.74 | 0.11 |
-| `tanh(5/4)` | 1,000 | 136.92 | 14.79 | 4.00 |
-| `tanh(5/4)` | 10,000 | ≥190,756.29 | 509.36 | 318.82 |
-| `tanh(5/4)` | 30,000 | ≥203,890.87 | 3,717.80 | 2,718.05 |
-| `tanh(5/4 + 3I/8)` | 53 | 3.50 | 3.48 | 0.89 |
-| `tanh(5/4 + 3I/8)` | 1,000 | 443.46 | 30.39 | 13.96 |
-| `tanh(5/4 + 3I/8)` | 10,000 | ≥191,716.97 | 1,060.94 | 895.42 |
-| `tanh(5/4 + 3I/8)` | 30,000 | ≥207,202.51 | 7,752.09 | 7,244.10 |
+| `sinh(5/4)` | 53 | 5.69 | 1.66 | 0.11 |
+| `sinh(5/4)` | 1,000 | 135.21 | 14.96 | 3.87 |
+| `sinh(5/4)` | 10,000 | ≥187,314.31 | 502.12 | 309.41 |
+| `sinh(5/4)` | 30,000 | ≥206,021.50 | 3,684.59 | 2,670.16 |
+| `sinh(5/4 + 3I/8)` | 53 | 3.71 | 3.40 | 0.32 |
+| `sinh(5/4 + 3I/8)` | 1,000 | 413.65 | 29.81 | 7.81 |
+| `sinh(5/4 + 3I/8)` | 10,000 | ≥185,716.51 | 1,031.46 | 622.13 |
+| `sinh(5/4 + 3I/8)` | 30,000 | ≥206,975.38 | 7,483.54 | 5,367.17 |
+| `cosh(5/4)` | 53 | 1.68 | 1.65 | 0.11 |
+| `cosh(5/4)` | 1,000 | 135.15 | 14.84 | 3.86 |
+| `cosh(5/4)` | 10,000 | ≥199,763.90 | 504.90 | 309.14 |
+| `cosh(5/4)` | 30,000 | ≥208,101.01 | 3,691.45 | 2,681.31 |
+| `cosh(5/4 + 3I/8)` | 53 | 3.40 | 3.40 | 0.33 |
+| `cosh(5/4 + 3I/8)` | 1,000 | 413.77 | 30.07 | 7.80 |
+| `cosh(5/4 + 3I/8)` | 10,000 | ≥196,266.78 | 1,029.34 | 622.17 |
+| `cosh(5/4 + 3I/8)` | 30,000 | ≥207,508.91 | 7,473.63 | 5,367.00 |
+| `tanh(5/4)` | 53 | 1.72 | 1.72 | 0.11 |
+| `tanh(5/4)` | 1,000 | 136.92 | 14.88 | 4.00 |
+| `tanh(5/4)` | 10,000 | ≥190,756.29 | 509.19 | 318.82 |
+| `tanh(5/4)` | 30,000 | ≥203,890.87 | 3,718.43 | 2,718.05 |
+| `tanh(5/4 + 3I/8)` | 53 | 3.50 | 3.53 | 0.89 |
+| `tanh(5/4 + 3I/8)` | 1,000 | 443.46 | 30.41 | 13.96 |
+| `tanh(5/4 + 3I/8)` | 10,000 | ≥191,716.97 | 1,056.22 | 895.42 |
+| `tanh(5/4 + 3I/8)` | 30,000 | ≥207,202.51 | 7,751.09 | 7,244.10 |
 
 A `≥` before-count is a 12-second lower bound. The direct hyperbolic
 functions share the high-precision exponential and circular enclosures.
@@ -213,34 +210,34 @@ series give inclusion checks for all three complex outputs.
 
 | Inverse circular | Digits | Verin before | Verin after | mpmath |
 |---|---:|---:|---:|---:|
-| `arcsin(3/8)` | 53 | 5.60 | 1.74 | 0.83 |
-| `arcsin(3/8)` | 1,000 | 231.04 | 44.12 | 10.83 |
-| `arcsin(3/8)` | 10,000 | 152,156.79 | 3,671.83 | 683.85 |
-| `arcsin(3/8)` | 30,000 | ≥237,643.22 | 31,114.53 | 5,533.02 |
-| `arcsin(3/8 + 5I/8)` | 53 | 4.58 | 4.26 | 1.84 |
-| `arcsin(3/8 + 5I/8)` | 1,000 | 533.87 | 74.36 | 29.98 |
-| `arcsin(3/8 + 5I/8)` | 10,000 | ≥253,672.86 | 5,518.25 | 1,491.27 |
-| `arcsin(3/8 + 5I/8)` | 30,000 | ≥163,359.27 | 44,320.61 | 10,517.18 |
-| `arccos(3/8)` | 53 | 1.98 | 2.00 | 0.84 |
-| `arccos(3/8)` | 1,000 | 261.01 | 47.67 | 10.92 |
-| `arccos(3/8)` | 10,000 | 155,315.20 | 3,828.62 | 681.84 |
-| `arccos(3/8)` | 30,000 | ≥208,811.50 | 32,197.25 | 5,461.33 |
-| `arccos(3/8 + 5I/8)` | 53 | 4.52 | 4.45 | 1.86 |
-| `arccos(3/8 + 5I/8)` | 1,000 | 512.99 | 64.50 | 30.17 |
-| `arccos(3/8 + 5I/8)` | 10,000 | ≥241,895.92 | 4,850.34 | 1,503.34 |
-| `arccos(3/8 + 5I/8)` | 30,000 | ≥226,221.31 | 37,903.25 | 10,521.56 |
-| `arctan(5/4)` | 53 | 1.86 | 1.83 | 0.74 |
-| `arctan(5/4)` | 1,000 | 256.54 | 28.58 | 10.49 |
-| `arctan(5/4)` | 10,000 | 162,377.78 | 2,132.16 | 670.01 |
-| `arctan(5/4)` | 30,000 | ≥188,677.62 | 17,601.13 | 5,379.26 |
-| `arctan(5/4 + 3I/8)` | 53 | 4.33 | 4.34 | 2.32 |
-| `arctan(5/4 + 3I/8)` | 1,000 | 678.43 | 84.32 | 43.74 |
-| `arctan(5/4 + 3I/8)` | 10,000 | ≥235,649.44 | 6,606.45 | 2,438.75 |
-| `arctan(5/4 + 3I/8)` | 30,000 | ≥246,236.24 | 54,001.62 | 17,860.30 |
-| `arctan(x=-5/4, y=3/8)` | 53 | 2.01 | 1.86 | 0.82 |
-| `arctan(x=-5/4, y=3/8)` | 1,000 | 287.59 | 46.96 | 10.40 |
-| `arctan(x=-5/4, y=3/8)` | 10,000 | 183,323.37 | 3,786.69 | 670.45 |
-| `arctan(x=-5/4, y=3/8)` | 30,000 | ≥228,325.88 | 31,870.83 | 5,404.21 |
+| `arcsin(3/8)` | 53 | 5.60 | 1.70 | 0.83 |
+| `arcsin(3/8)` | 1,000 | 231.04 | 43.75 | 10.83 |
+| `arcsin(3/8)` | 10,000 | 152,156.79 | 3,672.10 | 683.85 |
+| `arcsin(3/8)` | 30,000 | ≥237,643.22 | 31,112.41 | 5,533.02 |
+| `arcsin(3/8 + 5I/8)` | 53 | 4.58 | 4.22 | 1.84 |
+| `arcsin(3/8 + 5I/8)` | 1,000 | 533.87 | 74.09 | 29.98 |
+| `arcsin(3/8 + 5I/8)` | 10,000 | ≥253,672.86 | 5,521.36 | 1,491.27 |
+| `arcsin(3/8 + 5I/8)` | 30,000 | ≥163,359.27 | 44,321.55 | 10,517.18 |
+| `arccos(3/8)` | 53 | 1.98 | 1.98 | 0.84 |
+| `arccos(3/8)` | 1,000 | 261.01 | 47.99 | 10.92 |
+| `arccos(3/8)` | 10,000 | 155,315.20 | 3,828.58 | 681.84 |
+| `arccos(3/8)` | 30,000 | ≥208,811.50 | 32,243.12 | 5,461.33 |
+| `arccos(3/8 + 5I/8)` | 53 | 4.52 | 4.44 | 1.86 |
+| `arccos(3/8 + 5I/8)` | 1,000 | 512.99 | 64.65 | 30.17 |
+| `arccos(3/8 + 5I/8)` | 10,000 | ≥241,895.92 | 4,853.91 | 1,503.34 |
+| `arccos(3/8 + 5I/8)` | 30,000 | ≥226,221.31 | 37,904.01 | 10,521.56 |
+| `arctan(5/4)` | 53 | 1.86 | 1.82 | 0.74 |
+| `arctan(5/4)` | 1,000 | 256.54 | 28.49 | 10.49 |
+| `arctan(5/4)` | 10,000 | 162,377.78 | 2,129.43 | 670.01 |
+| `arctan(5/4)` | 30,000 | ≥188,677.62 | 17,609.75 | 5,379.26 |
+| `arctan(5/4 + 3I/8)` | 53 | 4.33 | 4.35 | 2.32 |
+| `arctan(5/4 + 3I/8)` | 1,000 | 678.43 | 84.39 | 43.74 |
+| `arctan(5/4 + 3I/8)` | 10,000 | ≥235,649.44 | 6,604.37 | 2,438.75 |
+| `arctan(5/4 + 3I/8)` | 30,000 | ≥246,236.24 | 53,999.52 | 17,860.30 |
+| `arctan(x=-5/4, y=3/8)` | 53 | 2.01 | 1.90 | 0.82 |
+| `arctan(x=-5/4, y=3/8)` | 1,000 | 287.59 | 46.58 | 10.40 |
+| `arctan(x=-5/4, y=3/8)` | 10,000 | 183,323.37 | 3,784.88 | 670.45 |
+| `arctan(x=-5/4, y=3/8)` | 30,000 | ≥228,325.88 | 31,872.37 | 5,404.21 |
 
 A `≥` before-count is a 12-second lower bound. The inverse circular
 functions reuse the retained principal-branch formulas with the fast
@@ -248,6 +245,79 @@ root, logarithm and angle primitives. Exact real and complex preimages
 are recovered from independent forward-series enclosures; independent
 arctangent and π bounds check the two-coordinate form. That form takes
 real coordinates (complex coordinates are outside its domain).
+
+| Inverse hyperbolic | Digits | Verin before | Verin after | mpmath |
+|---|---:|---:|---:|---:|
+| `arsinh(5/4)` | 53 | 2.03 | 1.97 | 0.83 |
+| `arsinh(5/4)` | 1,000 | 448.10 | 34.55 | 19.28 |
+| `arsinh(5/4)` | 10,000 | ≥204,161.22 | 1,707.67 | 800.09 |
+| `arsinh(5/4)` | 30,000 | ≥231,061.38 | 12,219.39 | 5,057.90 |
+| `arsinh(5/4 + 3I/8)` | 53 | 4.50 | 4.49 | 1.81 |
+| `arsinh(5/4 + 3I/8)` | 1,000 | 676.61 | 67.80 | 29.43 |
+| `arsinh(5/4 + 3I/8)` | 10,000 | ≥233,908.19 | 4,307.55 | 1,465.86 |
+| `arsinh(5/4 + 3I/8)` | 30,000 | ≥240,836.31 | 33,889.88 | 10,388.76 |
+| `arcosh(5/4)` | 53 | 1.41 | 1.38 | 0.65 |
+| `arcosh(5/4)` | 1,000 | 52.64 | 16.21 | 6.80 |
+| `arcosh(5/4)` | 10,000 | 4,287.08 | 645.77 | 189.17 |
+| `arcosh(5/4)` | 30,000 | 37,946.90 | 4,814.82 | 1,128.00 |
+| `arcosh(5/4 + 3I/8)` | 53 | 4.21 | 4.23 | 1.88 |
+| `arcosh(5/4 + 3I/8)` | 1,000 | 578.90 | 62.73 | 30.08 |
+| `arcosh(5/4 + 3I/8)` | 10,000 | ≥242,665.77 | 4,296.96 | 1,494.58 |
+| `arcosh(5/4 + 3I/8)` | 30,000 | ≥240,292.54 | 33,801.23 | 10,542.27 |
+| `artanh(3/8)` | 53 | 1.65 | 1.65 | 0.80 |
+| `artanh(3/8)` | 1,000 | 276.56 | 26.79 | 18.83 |
+| `artanh(3/8)` | 10,000 | ≥150,997.84 | 1,683.20 | 791.84 |
+| `artanh(3/8)` | 30,000 | ≥240,861.42 | 12,044.66 | 4,993.72 |
+| `artanh(3/8 + 5I/8)` | 53 | 3.68 | 3.72 | 2.26 |
+| `artanh(3/8 + 5I/8)` | 1,000 | 740.67 | 80.51 | 42.98 |
+| `artanh(3/8 + 5I/8)` | 10,000 | ≥198,190.76 | 5,302.95 | 2,378.47 |
+| `artanh(3/8 + 5I/8)` | 30,000 | ≥240,187.33 | 42,829.56 | 17,646.83 |
+
+A `≥` before-count is a 12-second lower bound. The inverse hyperbolic
+functions also reuse the retained branch and interval formulas with the fast
+primitives. Independent forward series for each real and complex case check
+that these enclosures contain exact principal preimages. Both inverse
+families were also checked against the one-sided limits on their cuts.
+
+### Raising the working limit
+
+The public/work-precision cap stays at **100,000 bits**. A temporary build
+with a 220,000-bit numeric and elementary-hook ceiling completed the cases
+below at 60,000 decimal digits (about 199,316 bits), including decimal
+rounding of both endpoints. No scratch, exponent or proof limit was lifted.
+These are cold, one-call samples; peak memory is the whole process, including
+the interpreter, not an allocation bound.
+
+| Example | 30,000 digits (B instructions) | 60,000 digits (B instructions) | 30,000 → 60,000 digits (peak MiB) |
+|---|---:|---:|---:|
+| `pi` | 4.30 | 16.13 | 36.0 → 38.0 |
+| `sin(1)` | 3.49 | 13.20 | 35.4 → 36.5 |
+| `sqrt(5/4 + 3I/8)` | 6.89 | 26.25 | 35.9 → 36.8 |
+| `exp(5/4 + 3I/8)` | 7.27 | 27.29 | 35.8 → 37.0 |
+| `log(5/4)` | 11.85 | 43.95 | 37.3 → 40.1 |
+| `arctan(x=-5/4, y=3/8)` | 31.92 | 130.55 | 37.7 → 42.3 |
+| `arcsin(3/8 + 5I/8)` | 44.32 | 176.56 | 39.2 → 44.4 |
+| `(5/4 + 3I/8)^(3/8 + 5I/8)` | 84.50 | 347.83 | 41.5 → 47.2 |
+
+Doubling the precision used 3.7–4.1× the retired instructions here; the
+largest case used 347.83 billion instructions. Observed peak memory grew
+by at most about 5.8 MiB, but that does not bound harder inputs: the
+rectangular series keeps O(√p) powers of up to p bits at scale p, and exact
+binary-split products can be much longer than p. Guards, argument reduction,
+near-cut cancellation, and failed rounding can cost extra precision or a
+retry. The constant cache can compute at twice its previous scale, and exact
+endpoint conversion independently limits `|exponent| + mantissa_bits` to
+2²⁰; several working scales also stop at 2²⁰. Those are not interchangeable
+with a public precision limit.
+
+A **bounded opt-in** near 200,000 requested bits looks feasible with separate
+working headroom (the tested prototype used 220,000 bits). A blanket
+increase is not yet justified. Before shipping one, align the public and
+hook limits, keep the existing scratch/exponent/endpoint refusals and evidence
+rules, budget time and memory for refinement and cache growth, and verify
+near-cut, large-exponent, long-mantissa and cancellation cases at the new
+ceiling. An input whose precision cannot be established must still fail
+closed. The prototype is not part of the shipped change.
 
 ### Literal readings and complex enclosures (approved 2026-12-18)
 
