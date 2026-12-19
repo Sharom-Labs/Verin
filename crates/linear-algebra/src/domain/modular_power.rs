@@ -264,8 +264,14 @@ impl Field {
         for row in 0..n {
             result[row * n + row] = top.clone();
         }
-        for diagonal in remainder.iter().rev() {
-            result = self.product(n, &result, base, diagonal, run)?;
+        if let Some(mut horner) = ShortProduct::new(n, base, self.prime, self.real.len()) {
+            for diagonal in remainder.iter().rev() {
+                result = horner.product(&result, diagonal, run)?;
+            }
+        } else {
+            for diagonal in remainder.iter().rev() {
+                result = self.product(n, &result, base, diagonal, run)?;
+            }
         }
         Ok(result)
     }
@@ -328,6 +334,140 @@ impl Field {
             }
         }
         terms
+    }
+}
+
+type CenteredTerms = Vec<(usize, i64, i64)>;
+
+/// Horner multiplies by the same original matrix at every step. Its
+/// coefficients can be small even when the accumulated powers are wide.
+/// Center those coefficients and use narrow sums when the bound proves it
+/// safe, regardless of the size of the powers.
+struct ShortProduct {
+    prime: i64,
+    n: usize,
+    right: Vec<CenteredTerms>,
+    sums: Vec<[i64; 2]>,
+    touched: Keys,
+}
+
+impl ShortProduct {
+    fn new(n: usize, base: &[Residues], prime: u64, space: usize) -> Option<Self> {
+        let p = prime as i64;
+        let center = |x: u64| {
+            if x > prime / 2 {
+                x as i64 - p
+            } else {
+                x as i64
+            }
+        };
+        let mut right = Vec::with_capacity(base.len());
+        // A given right monomial selects at most one left term for a
+        // given output key. Either component is bounded by (p − 1)
+        // times the column's sum of |re|+|im|, plus one diagonal residue.
+        let limit = (i64::MAX as u64) / (prime - 1) - 1;
+        for column in 0..n {
+            let mut weight = 0;
+            for terms in base[column..].iter().step_by(n) {
+                let mut centered = Vec::with_capacity(terms.len());
+                for &(key, re, im) in terms {
+                    let (re, im) = (center(re), center(im));
+                    weight += re.unsigned_abs() + im.unsigned_abs();
+                    if weight > limit {
+                        return None;
+                    }
+                    centered.push((key as usize, re, im));
+                }
+                right.push(centered);
+            }
+        }
+        Some(Self {
+            prime: p,
+            n,
+            right,
+            sums: vec![[0; 2]; space],
+            touched: Keys::new(space),
+        })
+    }
+
+    fn product(
+        &mut self,
+        left: &[Residues],
+        diagonal: &[(u64, u64, u64)],
+        run: &Run,
+    ) -> Result<Vec<Residues>, Error> {
+        let n = self.n;
+        let mut result = Vec::with_capacity(n * n);
+        for (row, left) in left.chunks_exact(n).enumerate() {
+            run.check()?;
+            for (column, right) in self.right.chunks_exact(n).enumerate() {
+                for (left, right) in left.iter().zip(right) {
+                    for &(shift, re, im) in right {
+                        if im == 0 {
+                            Self::shifted_product::<true>(
+                                &mut self.sums,
+                                &mut self.touched,
+                                left,
+                                shift,
+                                re,
+                                im,
+                            );
+                        } else {
+                            Self::shifted_product::<false>(
+                                &mut self.sums,
+                                &mut self.touched,
+                                left,
+                                shift,
+                                re,
+                                im,
+                            );
+                        }
+                    }
+                }
+                if row == column {
+                    for &(key, re, im) in diagonal {
+                        let key = key as usize;
+                        self.touched.insert(key);
+                        self.sums[key][0] += re as i64;
+                        self.sums[key][1] += im as i64;
+                    }
+                }
+                let mut output = Vec::with_capacity(self.touched.len());
+                for key in self.touched.take() {
+                    let [re, im] = std::mem::take(&mut self.sums[key]);
+                    let re = re.rem_euclid(self.prime) as u64;
+                    let im = im.rem_euclid(self.prime) as u64;
+                    if re != 0 || im != 0 {
+                        output.push((key as u64, re, im));
+                    }
+                }
+                result.push(output);
+            }
+        }
+        Ok(result)
+    }
+
+    fn shifted_product<const REAL: bool>(
+        sums: &mut [[i64; 2]],
+        touched: &mut Keys,
+        left: &[(u64, u64, u64)],
+        shift: usize,
+        re: i64,
+        im: i64,
+    ) {
+        for &(key, a, b) in left {
+            let key = key as usize + shift;
+            let (a, b) = (a as i64, b as i64);
+            touched.insert(key);
+            let [real, imaginary] = &mut sums[key];
+            if REAL {
+                *real += a * re;
+                *imaginary += b * re;
+            } else {
+                *real += a * re - b * im;
+                *imaginary += a * im + b * re;
+            }
+        }
     }
 }
 
