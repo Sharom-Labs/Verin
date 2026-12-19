@@ -193,20 +193,30 @@ fn extension(b: &Builder<'_, '_>, e: Expr) -> Result<Option<Expr>, Error> {
     } else if let Some(v) = change::dependent(b, e, &heads)? {
         return Ok(Some(v));
     }
+    let split_sum = heads.len() > 1
+        && matches!(b.ctx.view(e)?,NodeView::Call{function,..} if function==B::Add.id());
+    // Dependent affine exponentials have a cheap common coordinate.
+    // Do not try to adjoin them independently before that reduction.
+    let tried_affine = heads.len() > 1 && !split_sum && heads.iter().all(|h| h.2);
+    if tried_affine && let Some(v) = exponentials::integrate(b, e, &heads)? {
+        return Ok(Some(v));
+    }
     if let tower::Decision::Elementary(v) = nested::decide(b, e, &heads)? {
         return Ok(Some(v));
     }
     // A sum of distinct monomials falls through to linearity. Trying
     // every differential against the *whole* sum would be quadratic.
-    if heads.len() > 1
-        && matches!(b.ctx.view(e)?,NodeView::Call{function,..} if function==B::Add.id())
-    {
+    if split_sum {
         return Ok(None);
     }
     if let Some(v) = change::pullback(b, e)? {
         return Ok(Some(v));
     }
-    exponentials::integrate(b, e, &heads)
+    if tried_affine {
+        Ok(None)
+    } else {
+        exponentials::integrate(b, e, &heads)
+    }
 }
 pub(crate) fn integrate(i: &Integrator<'_, '_>, e: Expr) -> Result<Option<Expr>, Error> {
     match solve(&i.builder(vec![])?, e) {
