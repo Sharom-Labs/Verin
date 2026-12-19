@@ -265,12 +265,24 @@ fn select_sine_and_cosine(
     precision: u64,
     run: &Run,
 ) -> Result<(Complex, Complex), ArithmeticError> {
-    if precision >= 2048 && z.is_real() {
-        let (sin, cos) = super::fast_trigonometric::evaluate(&z.real, precision, run)?;
-        Ok((Complex::real(sin), Complex::real(cos)))
-    } else {
-        compute_sine_and_cosine(z, precision, run)
+    if precision < super::fast_exponential::THRESHOLD {
+        return compute_sine_and_cosine(z, precision, run);
     }
+    let (sine, cosine) = super::fast_trigonometric::evaluate(&z.real, precision, run)?;
+    if z.is_real() {
+        return Ok((Complex::real(sine), Complex::real(cosine)));
+    }
+    let (sinh, cosh) = super::fast_hyperbolic::real_pair(&z.imaginary, precision, run)?;
+    Ok((
+        Complex {
+            real: sine.multiply(&cosh, precision, run)?,
+            imaginary: cosine.multiply(&sinh, precision, run)?,
+        },
+        Complex {
+            real: cosine.multiply(&cosh, precision, run)?,
+            imaginary: sine.multiply(&sinh, precision, run)?.negate(),
+        },
+    ))
 }
 
 /// Runtime-only composition: keep `exp_box` and its scalar kernels as the

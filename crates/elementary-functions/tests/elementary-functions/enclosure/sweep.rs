@@ -437,3 +437,42 @@ fn high_precision_angle_contains_independent_bounds() {
         Ok(())
     });
 }
+
+#[test]
+#[ignore = "slow: independent high-precision sine, cosine and exponential series"]
+fn high_precision_circular_functions_contain_complex_references() {
+    with_ctx(|ctx| {
+        let bits = 2_200;
+        let work = bits + 112;
+        let point = Region::exact(ctx, &rational(ctx, -5, 4), &rational(ctx, 3, 8));
+        for function in [Function::Sin, Function::Cos] {
+            let id = ctx.registry().function(function.name()).unwrap();
+            let actual = enclose(ctx, id, std::slice::from_ref(&point), bits)?;
+            assert!(contains(
+                &actual,
+                &expected(function, &point, work).unwrap()
+            ));
+            assert!(actual.narrower_than(bits as i64 - 8));
+        }
+        // tan(a+ib)=(sin(2a)+i sinh(2b))/(cos(2a)+cosh(2b)),
+        // instead of the implementation's quotient of complex sin and cos.
+        let run = ctx.run();
+        let a = reference::scale(&point.real, 1)?;
+        let b = reference::scale(&point.imaginary, 1)?;
+        let (s, c) = reference::sine_cosine(&a, work, run)?;
+        let up = reference::exponential(&b, work, run)?;
+        let down = reference::exponential(&b.negate(), work, run)?;
+        let sh = reference::scale(&up.subtract(&down, work)?, -1)?;
+        let ch = reference::scale(&up.add(&down, work)?, -1)?;
+        let denom = c.add(&ch, work)?;
+        let target = Region {
+            real: s.divide(&denom, work, run)?,
+            imaginary: sh.divide(&denom, work, run)?,
+        };
+        let id = ctx.registry().function("tan").unwrap();
+        let actual = enclose(ctx, id, &[point], bits)?;
+        assert!(contains(&actual, &target));
+        assert!(actual.narrower_than(bits as i64 - 8));
+        Ok(())
+    });
+}

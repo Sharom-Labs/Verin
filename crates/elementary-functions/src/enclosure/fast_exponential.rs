@@ -136,56 +136,12 @@ fn reconstruct(
     Ok((sum, relative))
 }
 
-/// On [a,b), products of the term ratios are `p/(q 2^d)` and
-/// the sum relative to the term at a is `sum/(q 2^d)`, where
-/// `d = (b-a) * denominator_bits`. Keeping the power of two separate
-/// avoids multiplying it into each factorial product.
-struct Split {
-    p: Integer,
-    q: Integer,
-    sum: Integer,
-}
-
-fn split(a: u64, b: u64, p: &Integer, d: u64, run: &Run) -> Result<Split> {
-    if b - a == 1 {
-        let q = Integer::from_u64(a + 1);
-        return Ok(Split {
-            p: p.clone(),
-            sum: q.shift_left(d),
-            q,
-        });
-    }
-    run.check()?;
-    let mid = a + (b - a) / 2;
-    let left = split(a, mid, p, d, run)?;
-    let right = split(mid, b, p, d, run)?;
-    let sum = left
-        .sum
-        .multiply(&right.q, run)?
-        .shift_left((b - mid) * d)
-        .add(&left.p.multiply(&right.sum, run)?);
-    Ok(Split {
-        p: left.p.multiply(&right.p, run)?,
-        q: left.q.multiply(&right.q, run)?,
-        sum,
-    })
-}
-
 fn short_dyadic(p: &Integer, d: u64, s: u64, precision: u64, run: &Run) -> Result<Ball> {
     let magnitude_bits = 24; // |m| < 16, so exp(m) < 2^24
     let scale = precision + super::balls::GUARD + s + magnitude_bits;
     let n = taylor_length(d - bits(p), scale + 1);
-    let value = split(0, n, p, d, run)?;
-    // The exact truncated sum is positive: with |u| < 1/2 even the
-    // alternating series stays at least 1 + u > 1/2. Nested floors
-    // when dropping denominator powers of two are exact for a floor quotient.
-    let sum = if n * d <= scale {
-        value.sum.shift_left(scale - n * d)
-    } else {
-        shift_right(&value.sum, n * d - scale)
-    }
-    .divide_floor(&value.q, run)?
-    .0;
+    // The exact truncated sum of exp(u) is positive.
+    let sum = super::dyadic_series::sum(n, (p, d), (&Integer::ONE, 0), |j| j + 1, scale, run)?;
     // One unit of tail plus one of truncation; dividing by exp(u) > 1/2
     // needs no more than four units of relative error.
     let (value, relative) = reconstruct(sum, 4, scale, s, run)?;

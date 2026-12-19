@@ -143,6 +143,41 @@ General powers reuse these bounds and the exponential, keeping the
 principal branch. Independent ball series check the logarithm and angles;
 exact algebraic inequalities check a positive fractional power.
 
+| Circular | Digits | Verin before | Verin after | mpmath |
+|---|---:|---:|---:|---:|
+| `sin(5/4)` | 53 | 5.38 | 1.45 | 0.32 |
+| `sin(5/4)` | 1,000 | 51.09 | 13.44 | 5.85 |
+| `sin(5/4)` | 10,000 | 4,668.59 | 477.87 | 373.06 |
+| `sin(5/4)` | 30,000 | 41,285.06 | 3,516.21 | 3,028.65 |
+| `sin(5/4 + 3I/8)` | 53 | 2.92 | 2.62 | 0.42 |
+| `sin(5/4 + 3I/8)` | 1,000 | 252.78 | 26.14 | 9.81 |
+| `sin(5/4 + 3I/8)` | 10,000 | ≥237,550.96 | 944.57 | 686.60 |
+| `sin(5/4 + 3I/8)` | 30,000 | ≥229,416.73 | 6,975.28 | 5,712.69 |
+| `cos(5/4)` | 53 | 1.45 | 1.50 | 0.32 |
+| `cos(5/4)` | 1,000 | 51.10 | 13.57 | 5.85 |
+| `cos(5/4)` | 10,000 | 4,669.63 | 478.67 | 373.26 |
+| `cos(5/4)` | 30,000 | 41,277.98 | 3,520.48 | 3,028.81 |
+| `cos(5/4 + 3I/8)` | 53 | 2.61 | 2.71 | 0.43 |
+| `cos(5/4 + 3I/8)` | 1,000 | 252.61 | 26.04 | 9.81 |
+| `cos(5/4 + 3I/8)` | 10,000 | ≥237,146.96 | 952.28 | 686.49 |
+| `cos(5/4 + 3I/8)` | 30,000 | ≥230,918.09 | 6,964.96 | 5,712.98 |
+| `tan(5/4)` | 53 | 1.47 | 1.50 | 0.33 |
+| `tan(5/4)` | 1,000 | 51.44 | 13.83 | 6.02 |
+| `tan(5/4)` | 10,000 | 4,686.17 | 496.63 | 381.90 |
+| `tan(5/4)` | 30,000 | 41,431.67 | 3,663.15 | 3,075.79 |
+| `tan(5/4 + 3I/8)` | 53 | 2.88 | 2.92 | 0.51 |
+| `tan(5/4 + 3I/8)` | 1,000 | 253.95 | 27.39 | 10.42 |
+| `tan(5/4 + 3I/8)` | 10,000 | ≥238,028.24 | 1,019.28 | 804.33 |
+| `tan(5/4 + 3I/8)` | 30,000 | ≥229,845.97 | 7,445.77 | 6,693.04 |
+
+A `≥` before-count is a 12-second lower bound. The circular functions
+use exact halving and binary splitting for short dyadics; larger or
+longer arguments still use verified range reduction and adaptive
+fixed-point products. Complex arguments now use the same high-precision
+real kernels for their circular and hyperbolic components. Independent
+series check complex sine and cosine, and a separate double-angle formula
+checks complex tangent.
+
 ### Literal readings and complex enclosures (approved 2026-12-18)
 
 - `exact(value)` reads decimal text exactly, including signed exponents:

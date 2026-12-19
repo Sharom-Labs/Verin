@@ -5,10 +5,12 @@
 mod balls;
 mod complex;
 mod constants;
+mod dyadic_series;
 mod exponential;
 mod fast_atan;
 mod fast_constants;
 mod fast_exponential;
+mod fast_hyperbolic;
 mod fast_logarithm;
 mod fast_root;
 mod fast_series;
