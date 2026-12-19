@@ -3,7 +3,9 @@ name = "verin-conditions"
 version.workspace = true
 edition.workspace = true
 license.workspace = true
-publish = false
+repository.workspace = true
+exclude.workspace = true
+description = "Internal part of Verin: conditions and the operations on them. No stability promise; depend on the verin crate instead."
 
 # Tests live in tests/ (one binary per crate); no unit-test target.
 [lib]
@@ -18,7 +20,7 @@ verin-kernel.workspace = true
 workspace = true
 
 [dev-dependencies]
-verin-api.workspace = true
-verin-execution.workspace = true
-verin-sets.workspace = true
-verin-test-support.workspace = true
+verin-api = { path = "../api" }
+verin-execution = { path = "../execution" }
+verin-sets = { path = "../sets" }
+verin-test-support = { path = "../test-support" }

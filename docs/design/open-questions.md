@@ -792,7 +792,7 @@ Names to approve:
 
 1. `integrate(method="rubi")`: Rubi's rules certified in Lean in the
    variable's domain. Alternatives: `"rules"`, `"osr"`.
-2. The crate `verin-osr` and its tool `osr-rules` (`import`, `conformance`).
+2. The crate `verin-osr` and its tool `verin-osr-rules` (`import`, `conformance`).
 3. The recipes `just osr-import CLONE [--check]` and `just osr-conformance
    SUITES...`.
 4. `RuleTheorem` holding external theorem names (`OSR.…`), so certificates

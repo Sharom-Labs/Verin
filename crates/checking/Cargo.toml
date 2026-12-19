@@ -3,7 +3,9 @@ name = "verin-checking"
 version.workspace = true
 edition.workspace = true
 license.workspace = true
-publish = false
+repository.workspace = true
+exclude.workspace = true
+description = "Internal part of Verin: certificates, the step recorder, and the checker framework. No stability promise; depend on the verin crate instead."
 
 # Tests live in tests/ (one binary per crate); no unit-test target.
 [lib]
@@ -20,24 +22,24 @@ verin-osr.workspace = true
 verin-polynomials.workspace = true
 
 [dev-dependencies]
-verin-algebra.workspace = true
-verin-algebraic-numbers.workspace = true
-verin-api.workspace = true
-verin-calculus.workspace = true
-verin-conditions.workspace = true
-verin-core-functions.workspace = true
-verin-declarations.workspace = true
-verin-elementary-functions.workspace = true
-verin-integration.workspace = true
-verin-linear-algebra.workspace = true
-verin-parsing.workspace = true
-verin-rewriting.workspace = true
-verin-sets.workspace = true
-verin-simplification.workspace = true
-verin-solving.workspace = true
-verin-test-counters.workspace = true
-verin-test-support.workspace = true
-verin-units.workspace = true
+verin-algebra = { path = "../algebra" }
+verin-algebraic-numbers = { path = "../algebraic-numbers" }
+verin-api = { path = "../api" }
+verin-calculus = { path = "../calculus" }
+verin-conditions = { path = "../conditions" }
+verin-core-functions = { path = "../core-functions" }
+verin-declarations = { path = "../declarations" }
+verin-elementary-functions = { path = "../elementary-functions" }
+verin-integration = { path = "../integration" }
+verin-linear-algebra = { path = "../linear-algebra" }
+verin-parsing = { path = "../parsing" }
+verin-rewriting = { path = "../rewriting" }
+verin-sets = { path = "../sets" }
+verin-simplification = { path = "../simplification" }
+verin-solving = { path = "../solving" }
+verin-test-counters = { path = "../test-counters" }
+verin-test-support = { path = "../test-support" }
+verin-units = { path = "../units" }
 
 [lints]
 workspace = true

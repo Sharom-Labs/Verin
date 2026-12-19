@@ -3,7 +3,9 @@ name = "verin-core-functions"
 version.workspace = true
 edition.workspace = true
 license.workspace = true
-publish = false
+repository.workspace = true
+exclude.workspace = true
+description = "Internal part of Verin: construction over finite complex scalars. No stability promise; depend on the verin crate instead."
 
 # Tests live in tests/ (one binary per crate); no unit-test target.
 [lib]
@@ -18,5 +20,5 @@ verin-number-theory.workspace = true
 workspace = true
 
 [dev-dependencies]
-verin-execution.workspace = true
-verin-test-support.workspace = true
+verin-execution = { path = "../execution" }
+verin-test-support = { path = "../test-support" }

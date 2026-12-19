@@ -12,7 +12,7 @@
 //! (`sin² + cos² = 1`) are not used, as on the expression path, whose
 //! `expand` does not use them either.
 
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, btree_map::Entry};
 
 use verin_kernel::{BuiltinFunction, Ctx, Error, Expr, Integer, NodeView, Rational};
 
@@ -115,7 +115,9 @@ impl Reader<'_, '_> {
             let Some(terms) = self.read(argument)? else {
                 return Ok(None);
             };
-            total = add(&total, &terms, self.ctx)?;
+            for (exponents, (re, im)) in terms {
+                insert(&mut total, exponents, re, im, self.ctx)?;
+            }
         }
         Ok(Some(total))
     }
@@ -181,24 +183,23 @@ fn insert(
     ctx: &Ctx<'_>,
 ) -> Result<(), Error> {
     let run = ctx.run();
-    let value = match total.get(&exponents) {
-        Some((a, b)) => (a.add(&re, run)?, b.add(&im, run)?),
-        None => (re, im),
-    };
-    if value.0.is_zero() && value.1.is_zero() {
-        total.remove(&exponents);
-    } else {
-        total.insert(exponents, value);
+    match total.entry(exponents) {
+        Entry::Occupied(mut entry) => {
+            let (a, b) = entry.get();
+            let value = (a.add(&re, run)?, b.add(&im, run)?);
+            if value.0.is_zero() && value.1.is_zero() {
+                entry.remove();
+            } else {
+                *entry.get_mut() = value;
+            }
+        }
+        Entry::Vacant(entry) => {
+            if !re.is_zero() || !im.is_zero() {
+                entry.insert((re, im));
+            }
+        }
     }
     Ok(())
-}
-
-fn add(left: &Terms, right: &Terms, ctx: &Ctx<'_>) -> Result<Terms, Error> {
-    let mut total = left.clone();
-    for (exponents, (re, im)) in right {
-        insert(&mut total, exponents.clone(), re.clone(), im.clone(), ctx)?;
-    }
-    Ok(total)
 }
 
 fn multiply(left: &Terms, right: &Terms, ctx: &Ctx<'_>) -> Result<Terms, Error> {
@@ -213,8 +214,15 @@ fn multiply(left: &Terms, right: &Terms, ctx: &Ctx<'_>) -> Result<Terms, Error> 
                     + u64::from(right_exponents.get(index).copied().unwrap_or(0));
                 *slot = u32::try_from(sum).unwrap_or(u32::MAX);
             }
-            let re = a.multiply(c, run)?.subtract(&b.multiply(d, run)?, run)?;
-            let im = a.multiply(d, run)?.add(&b.multiply(c, run)?, run)?;
+            let (re, im) = match (b.is_zero(), d.is_zero()) {
+                (true, true) => (a.multiply(c, run)?, Rational::ZERO),
+                (true, false) => (a.multiply(c, run)?, a.multiply(d, run)?),
+                (false, true) => (a.multiply(c, run)?, b.multiply(c, run)?),
+                (false, false) => (
+                    a.multiply(c, run)?.subtract(&b.multiply(d, run)?, run)?,
+                    a.multiply(d, run)?.add(&b.multiply(c, run)?, run)?,
+                ),
+            };
             insert(&mut total, trimmed(exponents), re, im, ctx)?;
         }
     }
