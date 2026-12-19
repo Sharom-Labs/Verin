@@ -739,6 +739,10 @@ int main(void) {
 
     over = verin_value_new_expression(parse(ctx, "(-∞, ∞)"));
     integration.over = over;
+    CHECK(verin_integrate(ctx, parse(ctx, "(-t^6-4*t^4-11*t^2+4)*log((t^2+t+2)/(t^2-t+2))^2/(1+t^2)^4"), t,
+                          &integration, &definite) == VERIN_OK);
+    CHECK(verin_evaluate(ctx, definite, &definite) == VERIN_OK);
+    CHECK(verin_is_complete(ctx, definite, NULL, &complete) == VERIN_OK && complete);
     CHECK(verin_integrate(ctx, parse(ctx, "(1+t)*exp(I*(fourier_rate*t+1))/(1+t^2)^2"), t,
                           &integration, &definite) == VERIN_OK);
     CHECK(verin_evaluate(ctx, definite, &definite) == VERIN_OK);

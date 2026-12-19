@@ -683,6 +683,16 @@ def test_squared_logarithm_reduces_to_a_rational_keyhole():
     assert reference.element_of(answer.evaluate().numeric(bits=26).enclosure).always()
 
 
+def test_whole_line_squared_logarithm_reduces_to_rational_residues():
+    from verin import exact, infinity
+
+    source = Expression.parse("(-r^6-4*r^4-11*r^2+4)*log((r^2+r+2)/(r^2-r+2))^2/(1+r^2)^4")
+    answer = source.integrate(r, over=(-infinity, infinity))
+    assert answer.is_complete()
+    reference = exact("-0.817221204923146599")  # (9 - 7*sqrt(7)/2)*pi
+    assert reference.element_of(answer.evaluate().numeric(bits=26).enclosure).always()
+
+
 def test_fourier_contour_accounts_for_both_removable_cosine_poles():
     from verin import infinity
 

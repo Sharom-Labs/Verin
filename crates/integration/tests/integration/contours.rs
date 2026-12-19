@@ -1171,3 +1171,51 @@ fn logarithmic_rays_lower_powers_and_keep_integrable_branch_points() {
         Ok(())
     });
 }
+
+#[test]
+#[ignore = "slow: certified original-integrand panels for whole-line squared logarithms"]
+fn whole_line_logarithmic_powers_reduce_to_rational_residues() {
+    with_plain_ctx(|ctx| {
+        declare(ctx, &[("x", "Reals")]);
+        let x = parse(ctx, "x");
+        let q = |n| Rational::from_integer(Integer::from_i64(n));
+        for a in [2, 3] {
+            let numerator = format!(
+                "-x^6+{}*x^4+{}*x^2+{}",
+                8 - 6 * a,
+                6 * a - 3 - 5 * a * a,
+                a * a
+            );
+            let source = parse(
+                ctx,
+                &format!("({numerator})*log((x^2+x+{a})/(x^2-x+{a}))^2/(1+x^2)^4"),
+            );
+            let result = definite(ctx, source, "(-∞,∞)")?;
+            assert!(
+                ctx.is_complete(result, Default::default())?,
+                "{}",
+                text(ctx, result)
+            );
+            let lambda = verin_rewriting::binder::abstract_body(ctx, source, &[x])?;
+            let NodeView::Lambda { body, .. } = ctx.view(lambda)? else {
+                unreachable!()
+            };
+            let mut panel =
+                integrate_real(ctx, body, &q(0), &q(1), 27)?.expect("certified panel [0,1]");
+            for j in 0..6 {
+                let next = integrate_real(ctx, body, &q(1 << j), &q(2 << j), 27)?
+                    .unwrap_or_else(|| panic!("certified panel for a={a}, j={j}"));
+                panel = panel.add(&next, 42)?;
+            }
+            // For |x|>=64 the rational factor is bounded by 2/x²,
+            // and the absolute logarithm by 3/|x|. The two tails
+            // therefore sum to at most 12/64³ in absolute value.
+            let bound = q(12).divide(&q(64_i64.pow(3)), ctx.run())?;
+            let (lo, hi) = enclosed(ctx, result)?
+                .subtract(&panel.add(&panel, 42)?, 42)?
+                .enclosure();
+            assert!(lo <= bound && hi >= bound.negate(), "a={a}: {lo}..{hi}");
+        }
+        Ok(())
+    });
+}

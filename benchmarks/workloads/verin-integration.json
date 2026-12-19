@@ -939,6 +939,24 @@
     }
    },
    {
+    "id": "verin:integrate:whole-line-logarithmic-boundary",
+    "title": "Reduce a squared logarithm over the real line to ordinary residues",
+    "source": {
+     "kind": "verin",
+     "pointer": "crates/benchmarks/src/programs/integration.rs",
+     "license": "MIT OR Apache-2.0 OR BSD-3-Clause",
+     "redistributable": true
+    },
+    "program": {
+     "language": "rust",
+     "function": "integration::contour::<25>"
+    },
+    "translation": "Use two rational boundary reductions, then compare the semicircle residue sum with the closed form from partial fractions.",
+    "expected": {
+     "text": "complete, enclosed reference"
+    }
+   },
+   {
     "id": "verin:integrate:oscillatory-tail-quadrature",
     "title": "Certified quadrature of a conditionally convergent oscillatory ray",
     "source": {

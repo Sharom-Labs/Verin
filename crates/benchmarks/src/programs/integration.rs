@@ -387,6 +387,11 @@ fn contour<const I: usize>(session: &Session<'_, '_>) -> Result<String, Error> {
             "(0,∞)",
             "(8*log(2)-9*log(3))/5+pi/10",
         ),
+        (
+            "(-x^6-4*x^4-11*x^2+4)*log((x^2+x+2)/(x^2-x+2))^2/(1+x^2)^4",
+            "(-∞,∞)",
+            "(9-7*sqrt(7)/2)*pi",
+        ),
     ][I];
     let f = parse(ctx, input)?;
     let over = Some(Value::Expr(parse(ctx, bounds)?));
@@ -748,6 +753,7 @@ pub(crate) fn programs() -> Vec<(String, crate::session::Program)> {
         ("branch-endpoint-projective-keyhole", contour::<22>),
         ("rational-boundary-logarithmic-ray", contour::<23>),
         ("repeated-logarithmic-boundary-ray", contour::<24>),
+        ("whole-line-logarithmic-boundary", contour::<25>),
         ("oscillatory-tail-quadrature", weighted_quadrature::<0>),
         ("damped-tail-quadrature", weighted_quadrature::<1>),
         ("removable-sine-tail-quadrature", weighted_quadrature::<2>),

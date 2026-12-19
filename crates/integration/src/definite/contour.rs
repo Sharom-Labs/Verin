@@ -460,17 +460,18 @@ pub(super) fn integrate(
             } else {
                 None
             };
-            match (value, half.as_ref()) {
-                (None, Some(ray)) => log_moments::rational_boundary(
+            if value.is_none() {
+                log_moments::rational_boundary(
                     &contour,
                     x,
                     argument,
                     [&a, &d],
-                    ray,
+                    half.as_ref(),
                     absolute,
                     power,
-                )?,
-                (value, _) => value,
+                )?
+            } else {
+                value
             }
         }
         Weight::Fourier { mode, argument } => {

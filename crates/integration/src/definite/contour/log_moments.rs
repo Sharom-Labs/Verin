@@ -213,7 +213,7 @@ pub(super) fn rational_boundary(
     x: Expr,
     argument: Expr,
     density: [&Q; 2],
-    (origin, direction): &(Rational, i32),
+    half: Option<&(Rational, i32)>,
     absolute: bool,
     power: usize,
 ) -> Result<Option<Expr>, Error> {
@@ -225,12 +225,20 @@ pub(super) fn rational_boundary(
     if u.is_zero() || u.degree_or_zero() + v.degree_or_zero() > 12 {
         return Ok(None);
     }
-    let (u, v) = chart(k, [&u, &v], origin, *direction)?;
+    let (u, v) = if let Some((origin, direction)) = half {
+        chart(k, [&u, &v], origin, *direction)?
+    } else {
+        (u, v)
+    };
     let du = p::derivative(k, &u)?;
     let dv = p::derivative(k, &v)?;
     let rate = p::subtract(k, &p::multiply(k, &du, &v)?, &p::multiply(k, &dv, &u)?)?;
     let uv = p::multiply(k, &u, &v)?;
-    let (mut a, mut d) = chart(k, density, origin, *direction)?;
+    let (mut a, mut d) = if let Some((origin, direction)) = half {
+        chart(k, density, origin, *direction)?
+    } else {
+        (density[0].clone(), density[1].clone())
+    };
     let inverse = k.inverse(&d.leading_coefficient(k))?;
     a = p::scale(k, &a, &inverse)?;
     d = p::scale(k, &d, &inverse)?;
@@ -245,32 +253,39 @@ pub(super) fn rational_boundary(
         if !reduced.remaining.is_zero() || g.degree_or_zero() >= h.degree_or_zero() {
             return Ok(None);
         }
-        if exponent == power && !endpoint_wave::regular(k, &h, false)? {
+        if exponent == power && !endpoint_wave::regular(k, &h, half.is_none())? {
             return Ok(None);
         }
         (a, d) = rational::lowest_terms(k, &p::multiply(k, &g, &rate)?, &p::multiply(k, &h, &uv)?)?;
-        if !endpoint_wave::regular(k, &d, false)? {
+        if !endpoint_wave::regular(k, &d, half.is_none())? {
             return Ok(None);
         }
         // The infinity term is zero: G=O(1/t) and log(A)=O(log t).
         // At zero the finite boundary can be omitted if G vanishes,
         // including when the logarithm itself is singular there.
-        let g0 = k.divide(&g.coefficient(k, 0), &h.coefficient(k, 0))?;
-        if !g0.is_zero() {
-            let endpoint = k.divide(&u.coefficient(k, 0), &v.coefficient(k, 0))?;
-            let log = b.logarithm(b.rational(&endpoint.abs())?, false)?;
-            let log = if !absolute && endpoint.signum() < 0 {
-                b.add(&[log, b.multiply(&[contour.i, contour.pi])?])?
-            } else {
-                log
-            };
-            let log_power = b.ctx.power(log, b.integer(exponent as i64)?)?;
-            terms.push(b.multiply(&[b.integer(-scale)?, b.rational(&g0)?, log_power])?);
+        if half.is_some() {
+            let g0 = k.divide(&g.coefficient(k, 0), &h.coefficient(k, 0))?;
+            if !g0.is_zero() {
+                let endpoint = k.divide(&u.coefficient(k, 0), &v.coefficient(k, 0))?;
+                let log = b.logarithm(b.rational(&endpoint.abs())?, false)?;
+                let log = if !absolute && endpoint.signum() < 0 {
+                    b.add(&[log, b.multiply(&[contour.i, contour.pi])?])?
+                } else {
+                    log
+                };
+                let log_power = b.ctx.power(log, b.integer(exponent as i64)?)?;
+                terms.push(b.multiply(&[b.integer(-scale)?, b.rational(&g0)?, log_power])?);
+            }
         }
         scale *= -(exponent as i64);
     }
     if !a.is_zero() {
-        let Some(value) = contour.keyhole(&a, &d, 0, b.integer(0)?, None)? else {
+        let value = if half.is_some() {
+            contour.keyhole(&a, &d, 0, b.integer(0)?, None)?
+        } else {
+            contour.semicircle(&a, &d, None)?
+        };
+        let Some(value) = value else {
             return Ok(None);
         };
         terms.push(b.multiply(&[b.integer(scale)?, value])?);

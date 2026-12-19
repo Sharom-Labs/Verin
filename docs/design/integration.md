@@ -273,18 +273,20 @@ no poles on the closed ray and degree gap at least two, so cancellations
 introduced by the fold cannot hide divergence. Zeros and poles of the
 log argument are locally integrable under those checks.
 
-A half-line weighted by an integer power of a rational logarithm also
+A line or half-line weighted by an integer power of a rational logarithm also
 admits a boundary reduction when Hermite reduction finds the density to
 be the derivative of a proper rational function $G$. It must have no
-pole on the closed ray, and at any zero or pole of the log argument $A$,
+pole on the path, and at any zero or pole of the log argument $A$,
 $G$ must vanish. We prove the latter by testing that the reduced
-$G A'/A$ has no pole on the closed ray, because $A'/A$ has a simple pole
+$G A'/A$ has no pole on the path, because $A'/A$ has a simple pole
 with nonzero residue at every branch point. This makes the boundary
 terms from either side of those points zero. At infinity $G$ decays at
 least as $1/t$ and the logarithm is $O(\log t)$, while $G A'/A$ is
 $O(t^{-2})$ or smaller. Thus each reduction is absolutely convergent.
-Repeat with the new density and one lower logarithmic power; a rational
-keyhole evaluates the last term. A regular finite endpoint retains the
+Repeat with the new density and one lower logarithmic power. At both
+ends of the whole line the boundary vanishes, and a rational semicircle
+closes the remaining integral. On the half-line a rational keyhole
+evaluates the last term. A regular finite endpoint retains the
 original logarithm, including $+i\pi$ on the negative principal bank.
 No principal-value interpretation is needed.
 
