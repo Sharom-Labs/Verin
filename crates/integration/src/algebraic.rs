@@ -3,6 +3,8 @@
 //! root as coordinate. A quadratic square root can instead use an Euler
 //! coordinate through a rational point of its conic.
 
+mod quadratic;
+
 use verin_kernel::{
     BuiltinFunction as B, Ctx, Error, ErrorKind, Expr, IdSet, NodeView, SymbolOptions, Truth,
 };
@@ -221,7 +223,12 @@ pub(crate) fn integrate(i: &Integrator<'_, '_>, e: Expr) -> Result<Option<Expr>,
     if !i.is_real(i.variable)? {
         return Ok(None);
     }
-    match solve(i, e, 0) {
+    match (|| {
+        if let Some(v) = solve(i, e, 0)? {
+            return Ok(Some(v));
+        }
+        quadratic::integrate(i, e, &powers(i.ctx, i.variable, e)?)
+    })() {
         Err(error) if matches!(error.kind, ErrorKind::Undefined { .. }) => Ok(None),
         other => other,
     }

@@ -308,6 +308,63 @@
    "expected": {
     "text": "complete, checked derivative"
    }
+  },
+  {
+   "id": "sympy-bench:benchmarks.manualintegrate:TimeManualIntegrateSymbolicQuadratic.time_linear_over_sqrt_quadratic[0]",
+   "title": "Linear numerator over a symbolic quadratic square root",
+   "source": {
+    "kind": "sympy-benchmarks",
+    "revision": "3a6f8897c0837c628a0cdb8a20663638b5de53ed",
+    "license": "none stated in the repository",
+    "redistributable": false,
+    "pointer": "sympy_benchmarks benchmarks.manualintegrate:TimeManualIntegrateSymbolicQuadratic.time_linear_over_sqrt_quadratic[0]"
+   },
+   "program": {
+    "language": "rust",
+    "function": "integration::symbolic_quadratic_radical::<1>"
+   },
+   "translation": "Integrate (d+e*x)/sqrt(a+b*x+c*x^2) with real variable and real coefficients. Require a complete answer under its guards and check by differentiation outside timing.",
+   "expected": {
+    "text": "complete, checked derivative"
+   }
+  },
+  {
+   "id": "sympy-bench:benchmarks.manualintegrate:TimeManualIntegrateSymbolicQuadratic.time_quadratic_power_reduction[0]",
+   "title": "Negative half-integer power of a symbolic quadratic",
+   "source": {
+    "kind": "sympy-benchmarks",
+    "revision": "3a6f8897c0837c628a0cdb8a20663638b5de53ed",
+    "license": "none stated in the repository",
+    "redistributable": false,
+    "pointer": "sympy_benchmarks benchmarks.manualintegrate:TimeManualIntegrateSymbolicQuadratic.time_quadratic_power_reduction[0]"
+   },
+   "program": {
+    "language": "rust",
+    "function": "integration::symbolic_quadratic_radical::<2>"
+   },
+   "translation": "Integrate 1/(a*x^2+b*x+c)^(5/2) with real variable and real coefficients. Require a complete answer under its guards and check by differentiation outside timing.",
+   "expected": {
+    "text": "complete, checked derivative"
+   }
+  },
+  {
+   "id": "sympy-bench:benchmarks.manualintegrate:TimeManualIntegrateSymbolicQuadratic.time_sqrt_quadratic[0]",
+   "title": "Reciprocal square root of a symbolic quadratic",
+   "source": {
+    "kind": "sympy-benchmarks",
+    "revision": "3a6f8897c0837c628a0cdb8a20663638b5de53ed",
+    "license": "none stated in the repository",
+    "redistributable": false,
+    "pointer": "sympy_benchmarks benchmarks.manualintegrate:TimeManualIntegrateSymbolicQuadratic.time_sqrt_quadratic[0]"
+   },
+   "program": {
+    "language": "rust",
+    "function": "integration::symbolic_quadratic_radical::<0>"
+   },
+   "translation": "Integrate 1/sqrt(a+b*x+c*x^2) with real variable and real coefficients. Require a complete answer under its guards and check by differentiation outside timing.",
+   "expected": {
+    "text": "complete, checked derivative"
+   }
   }
  ]
 }

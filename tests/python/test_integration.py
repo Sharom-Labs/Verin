@@ -253,3 +253,14 @@ def test_definite_parameter_case_under_a_constant_factor(slope):
     actual = result.substitute({rate: slope, upper: 2})
     expected = 6 if slope == 0 else 3 * (exp(2 * slope) - 1) / slope
     assert (actual - expected).expand() == Integer(0)
+
+
+def test_quadratic_radical_reduction_keeps_degenerate_parameter_cases():
+    from verin import Integer
+
+    a, b = [Symbol(name, domain=Reals) for name in ("radical_a", "radical_b")]
+    integrand = (a * r**2 + b * r + 1) ** Expression.parse("-5/2")
+    primitive = integrand.integrate(r)
+    assert primitive.is_complete()
+    degenerate = primitive.substitute({a: 0, b: 0})
+    assert degenerate.derivative(r).equal_to(Integer(1)).always()

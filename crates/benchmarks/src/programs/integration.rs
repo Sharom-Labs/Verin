@@ -83,17 +83,13 @@ fn declared(ctx: &Ctx<'_>, name: &str, domain: &str) -> Result<Expr, Error> {
     )
 }
 
-fn nested_radical<const CUBED: bool>(session: &Session<'_, '_>) -> Result<String, Error> {
+fn checked_real_primitive(
+    session: &Session<'_, '_>,
+    x: Expr,
+    source: &str,
+) -> Result<String, Error> {
     let ctx = session.ctx();
-    let x = declared(ctx, "x", "Reals")?;
-    let f = parse(
-        ctx,
-        if CUBED {
-            "(2*x + 3 + sqrt(4*x + 5))^(3/2)"
-        } else {
-            "sqrt(x + sqrt(x))"
-        },
-    )?;
+    let f = parse(ctx, source)?;
     let result =
         session.measure(|| ctx.force(ctx.integrate(f, x, IntegrateOptions::default())?))?;
     let check = ctx
@@ -107,9 +103,38 @@ fn nested_radical<const CUBED: bool>(session: &Session<'_, '_>) -> Result<String
     } else {
         Err(Error::new(
             ErrorKind::Internal,
-            "nested radical primitive is incomplete or did not pass differentiation",
+            format!("the primitive for {source} is incomplete or did not pass differentiation"),
         ))
     }
+}
+
+fn nested_radical<const CUBED: bool>(session: &Session<'_, '_>) -> Result<String, Error> {
+    let x = declared(session.ctx(), "x", "Reals")?;
+    checked_real_primitive(
+        session,
+        x,
+        if CUBED {
+            "(2*x + 3 + sqrt(4*x + 5))^(3/2)"
+        } else {
+            "sqrt(x + sqrt(x))"
+        },
+    )
+}
+
+fn symbolic_quadratic_radical<const I: usize>(session: &Session<'_, '_>) -> Result<String, Error> {
+    let x = declared(session.ctx(), "x", "Reals")?;
+    for p in ["a", "b", "c", "d", "e"] {
+        declared(session.ctx(), p, "Reals")?;
+    }
+    checked_real_primitive(
+        session,
+        x,
+        [
+            "1/sqrt(a+b*x+c*x^2)",
+            "(d+e*x)/sqrt(a+b*x+c*x^2)",
+            "1/(a*x^2+b*x+c)^(5/2)",
+        ][I],
+    )
 }
 
 fn exponential_convolution(session: &Session<'_, '_>) -> Result<String, Error> {
@@ -189,6 +214,22 @@ pub(crate) fn programs() -> Vec<(String, crate::session::Program)> {
             rational_quadratic,
         ),
     ];
+    for (name, program) in [
+        (
+            "sqrt_quadratic",
+            symbolic_quadratic_radical::<0> as crate::session::Program,
+        ),
+        (
+            "linear_over_sqrt_quadratic",
+            symbolic_quadratic_radical::<1>,
+        ),
+        ("quadratic_power_reduction", symbolic_quadratic_radical::<2>),
+    ] {
+        programs.push((
+            format!("{MANUAL}TimeManualIntegrateSymbolicQuadratic.time_{name}[0]"),
+            program,
+        ));
+    }
     let polynomials: [crate::session::Program; 3] = [
         polynomial_degree_10,
         polynomial_degree_30,

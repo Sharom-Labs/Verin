@@ -343,7 +343,15 @@ rationalize nested radicals. An inverse with an undecided determinant is
 not used. The positive-base and derivative guards survive pullback, and
 an independent derivative check must accept the candidate. This is not a
 general algebraic-function integrator and does not affect explicit method
-selection.
+selection. A complementary reduction needs no rational point on a
+quadratic conic: write a bounded polynomial numerator in `z=Q'(x)`,
+replace even powers using `z^2=4aQ+b^2-4ac`, and integrate odd terms
+with `dQ=z\,dx`. For even terms a differentiated product reduces the
+power of `Q` toward the reciprocal square root (or eliminates negative
+powers). The reciprocal square root uses logarithms for an upward
+quadratic and an arcsine for a downward one. Repeated roots, zero
+quadratic coefficient, and zero linear coefficient have separate
+branches. The result is checked with its real positive-base guard.
 
 On finite paths, a parameter-only split can occur inside a sum or
 product in the primitive, not just at the top level. Evaluate the two

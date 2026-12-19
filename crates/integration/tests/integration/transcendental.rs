@@ -278,3 +278,37 @@ fn rationalized_real_radicals_have_checked_primitives() {
         Ok(())
     });
 }
+
+#[test]
+#[ignore = "slow: generic conic coefficient and discriminant cases"]
+fn quadratic_half_powers_reduce_even_and_odd_parts() {
+    use crate::engine::*;
+    with_plain_ctx(|ctx| {
+        declare(
+            ctx,
+            &[
+                ("x", "Reals"),
+                ("a", "Reals"),
+                ("b", "Reals"),
+                ("c", "Reals"),
+                ("d", "Reals"),
+                ("e", "Reals"),
+            ],
+        );
+        for f in [
+            "1/(a*x^2+b*x+c)^(5/2)",
+            "(d+e*x)/sqrt(a+b*x+c*x^2)",
+            "1/sqrt(a+b*x+c*x^2)",
+            "(x^2+x+1)*sqrt(2*x^2+3)",
+        ] {
+            let input = parse(ctx, f);
+            let primitive = integrate_with(ctx, input, "x", "auto")?;
+            assert!(
+                ctx.is_complete(primitive, IsCompleteOptions::default())?,
+                "{f}: {}",
+                text(ctx, primitive)
+            );
+        }
+        Ok(())
+    });
+}

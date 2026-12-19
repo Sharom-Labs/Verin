@@ -150,3 +150,54 @@ fn rational_mobius_radical_primitives_are_recovered() {
         });
     }
 }
+
+#[test]
+#[ignore = "slow: differentiate every sampled conic branch"]
+fn quadratic_radical_reduction_survives_specialization() {
+    use crate::engine::*;
+    let mut g = Generator(0x8eca_9153);
+    with_plain_ctx(|ctx| {
+        declare(
+            ctx,
+            &[
+                ("x", "Reals"),
+                ("a", "Reals"),
+                ("b", "Reals"),
+                ("c", "Reals"),
+            ],
+        );
+        let [x, a, b, c] = ["x", "a", "b", "c"].map(|s| parse(ctx, s));
+        let check = ctx.registry().checkers(ctx.operation("integrate").unwrap())[0];
+        for p in [-5, -1, 3] {
+            let input = parse(ctx, &format!("(1+x+2*x^2)*(a*x^2+b*x+c)^({p}/2)"));
+            let primitive = integrate_with(ctx, input, "x", "auto")?;
+            assert!(
+                ctx.is_complete(primitive, IsCompleteOptions::default())?,
+                "{}",
+                text(ctx, primitive)
+            );
+            let h = g.small();
+            let w = 4 + g.small();
+            for [aa, bb, cc] in [
+                [w, -2 * w * h, w * h * h + 8],
+                [-w, 2 * w * h, 40 - w * h * h],
+                [w, -2 * w * h, w * h * h],
+                [0, w, 8],
+                [0, 0, w],
+            ] {
+                let replacements =
+                    [(a, aa), (b, bb), (c, cc)].map(|(v, n)| (v, parse(ctx, &n.to_string())));
+                let f = verin_rewriting::substitute(ctx, input, &replacements)?;
+                let v = verin_rewriting::substitute(ctx, primitive, &replacements)?;
+                assert!(ctx.is_complete(v, IsCompleteOptions::default())?);
+                let evidence = check(ctx, &[Value::Expr(f), Value::Expr(x)], &Value::Expr(v))?;
+                assert!(
+                    evidence <= EvidenceLevel::NumericallyChecked,
+                    "p={p}, Q={aa}x^2+{bb}x+{cc}: {evidence:?} for {}",
+                    text(ctx, v)
+                );
+            }
+        }
+        Ok(())
+    });
+}
