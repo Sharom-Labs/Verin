@@ -142,6 +142,21 @@ def test_risch_removes_a_rational_rate_at_primitive_infinity(nested, reference):
     assert exact(reference).element_of(interval).always()
 
 
+def test_risch_combines_fractional_logarithmic_gauges():
+    from verin import PositiveReals, exact
+
+    x = Symbol("risch_positive_coordinate", domain=PositiveReals)
+    u = "risch_positive_coordinate"
+    b = f"log({u}+1)"
+    t = f"log(({u}+1)*({u}+2)^2)"
+    rate = f"1/({u}+1)+1/({u}+2)-(1/({u}+1)+2/({u}+2))/{t}^2"
+    source = Expression.parse(f"exp(({b}*{t}+{t}^2+2)/(2*{t}))*(1/({u}+1)+{b}*({rate}))")
+    answer = source.integrate(x, method="risch")
+    assert answer.is_complete()
+    interval = answer.derivative(x).substitute({x: 1}).numeric(bits=26).enclosure
+    assert exact("8.317606184018909695").element_of(interval).always()
+
+
 def test_risch_normalizes_mixed_rational_and_composed_logarithms():
     from verin import exact
 

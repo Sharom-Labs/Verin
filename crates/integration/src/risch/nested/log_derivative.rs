@@ -129,7 +129,7 @@ pub(super) fn shifted_product(
     exact: &F,
     log: &shifted::LogRate<'_>,
 ) -> Result<Product, Error> {
-    if level.previous.is_none() {
+    if level.previous.is_none() && level.exp {
         let ratio = k.divide(exact, &level.promote(k, &level.h)?)?;
         if !k.is_constant(&ratio) {
             return Ok(Product::Irrational);

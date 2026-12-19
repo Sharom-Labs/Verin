@@ -327,6 +327,24 @@
     }
    },
    {
+    "id": "verin:integrate:risch-joint-fractional-gauge",
+    "title": "Rational differential-equation gauge from jointly fractional powers",
+    "source": {
+     "kind": "verin",
+     "pointer": "crates/benchmarks/src/programs/integration.rs",
+     "license": "MIT OR Apache-2.0 OR BSD-3-Clause",
+     "redistributable": true
+    },
+    "program": {
+     "language": "rust",
+     "function": "integration::nested_tower::<17>"
+    },
+    "translation": "Check a primitive that requires cancellation of fractional factor orders at a logarithmic tower level.",
+    "expected": {
+     "text": "complete, checked derivative"
+    }
+   },
+   {
     "id": "verin:integrate:rational-keyhole",
     "title": "Half-line rational integral with repeated poles",
     "source": {

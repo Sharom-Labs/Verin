@@ -210,25 +210,37 @@ impl Lower<'_, '_> {
                             other => Ok(other),
                         };
                     }
-                    log_derivative::Product::Irrational if previous.exponential_chain() => {
+                    log_derivative::Product::Irrational => {
                         let rate = k.multiply(&k.rational(&c), &self.h)?;
                         let exact = k.subtract(&infinity, &rate)?;
                         let log = shifted::LogRate {
                             argument: &self.argument,
                             scale: c,
                         };
-                        // With a homogeneous mode at primitive infinity the
-                        // degree bound differs. Only proceed once it has
-                        // been excluded, including cancellation of powers.
-                        if !matches!(
-                            log_derivative::shifted_product(previous, k, &exact, &log)?,
-                            log_derivative::Product::Irrational
-                        ) {
-                            return Ok(None);
+                        match log_derivative::shifted_product(previous, k, &exact, &log)? {
+                            log_derivative::Product::Value(inverse) => {
+                                // The powers of the current argument and
+                                // the earlier factors can be rational as a
+                                // product even when neither is rational alone.
+                                let inverse = self.promote(upper, &inverse)?;
+                                let rate = self.promote(upper, &infinity)?;
+                                let h = upper.subtract(h, &rate)?;
+                                let f = upper.divide(f, &inverse)?;
+                                return match self.exponential(upper, &h, &f)? {
+                                    Some(Ok(y)) => Ok(Some(Ok(upper.multiply(&y, &inverse)?))),
+                                    other => Ok(other),
+                                };
+                            }
+                            log_derivative::Product::Irrational if previous.exponential_chain() => {
+                                lower_log = Some(log);
+                            }
+                            // Retaining a fractional logarithmic shift in
+                            // the equation is implemented for exponential
+                            // chains only. A limit is not an obstruction.
+                            _ => return Ok(None),
                         }
-                        lower_log = Some(log);
                     }
-                    _ => return Ok(None),
+                    log_derivative::Product::Limit => return Ok(None),
                 }
             } else if !k.is_zero(&infinity) {
                 match log_derivative::exact_product(previous, k, &infinity)? {

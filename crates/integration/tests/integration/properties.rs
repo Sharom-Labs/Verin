@@ -500,6 +500,45 @@ fn rational_gauge_at_primitive_infinity_differentiates_back() {
 }
 
 #[test]
+#[ignore = "slow: joint fractional gauges checked by certified differentiation"]
+fn cancelling_fractional_gauges_differentiate_back() {
+    use crate::engine::*;
+    use verin_checking::checkers::{ClosedEvaluation, RealComponent, evaluate_closed};
+    with_plain_ctx(|ctx| {
+        declare(ctx, &[("x", "PositiveReals")]);
+        let x = parse(ctx, "x");
+        for offset in [2, 3, 4] {
+            let b = "log(x+1)";
+            let t = format!("log((x+1)*(x+{offset})^2)");
+            let dt = format!("1/(x+1)+2/(x+{offset})");
+            let source = parse(
+                ctx,
+                &format!(
+                    "exp(({b}*{t}+{t}^2+2)/(2*{t}))*(1/(x+1)+{b}*(1/(x+1)+1/(x+{offset})-({dt})/{t}^2))"
+                ),
+            );
+            let result = integrate_with(ctx, source, "x", "risch")?;
+            assert!(
+                ctx.is_complete(result, Default::default())?,
+                "{}",
+                text(ctx, result)
+            );
+            let back = ctx.force(ctx.derivative(result, x, DerivativeOptions::default())?)?;
+            for point in ["1/2", "3"] {
+                let at = |e| ctx.substitute(e, &[(x, parse(ctx, point))], Default::default());
+                let diff = ctx.add(at(back)?, ctx.multiply(parse(ctx, "-1"), at(source)?)?)?;
+                assert!(match evaluate_closed(ctx, diff, 38)? {
+                    ClosedEvaluation::Real(RealComponent::Exact(q)) => q.is_zero(),
+                    ClosedEvaluation::Real(RealComponent::Enclosed(b)) => b.contains_zero(),
+                    _ => false,
+                });
+            }
+        }
+        Ok(())
+    });
+}
+
+#[test]
 #[ignore = "slow: generated dependencies between rational-argument positive logarithms"]
 fn positive_logarithmic_dependencies_differentiate_back() {
     use crate::engine::*;

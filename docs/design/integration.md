@@ -631,7 +631,12 @@ the corresponding rational product of earlier generators or logarithm
 arguments. When it exists, use it as a gauge to remove the entire
 leading rate before solving the remaining polynomial equation. A span
 match alone does not imply a rational gauge.
-When that power is not rational and the preceding tower is exponential
+When the primitive argument's power is not rational on its own, test
+it in the same product as the earlier factors. For example, the half
+powers of `(x+1)(x+2)^2` and `x+1` combine to the rational gauge
+`(x+1)(x+2)`. The test uses the exact factor multiplicities of the
+combined product, not separate integer-exponent checks.
+When the joint product is not rational and the preceding tower is exponential
 over `ℚ(x)`, retain the shifted logarithmic derivative. A normal pole
 can permit an extra denominator power only if its scaled multiplicity is
 a positive integer. At an exponential special prime or infinity, account
