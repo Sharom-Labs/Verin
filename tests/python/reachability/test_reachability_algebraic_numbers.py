@@ -15,5 +15,21 @@ def test_public_operation(public_operation, owner, member, mode):
     public_operation(owner, member, mode)
 
 
+def test_call_root_of():
+    v.Expression.parse("x^2 - 2").root_of(v.Expression.parse("x"), 0)
+
+
+def test_call_all_roots():
+    v.Expression.parse("x^2 - 2").all_roots(v.Expression.parse("x"))
+
+
+def test_call_real_roots():
+    v.Expression.parse("x^2 - 2").real_roots(v.Expression.parse("x"))
+
+
 def test_call_minimal_polynomial():
     assert v.Expression.parse("sqrt(2)").minimal_polynomial(v.Expression.parse("x")) == v.Expression.parse("x^2-2")
+
+
+def test_call_to_root():
+    v.Expression.parse("sqrt(2)").to_root()

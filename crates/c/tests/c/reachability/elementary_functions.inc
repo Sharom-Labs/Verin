@@ -17,20 +17,6 @@ CHECK_C_SYMBOL(verin_arctan);
 CHECK_C_SYMBOL(verin_arctan_options_init);
 CHECK_C_SYMBOL(verin_arctan_xy);
 CHECK_C_SYMBOL(verin_arctan_xy_options_init);
-{
-    verin_expression typed = VERIN_NO_EXPRESSION;
-    verin_expression a0 = parse(ctx, "1");
-    verin_value* v0 = verin_value_new_expression(a0);
-    CHECK(v0 != NULL);
-    verin_expression a1 = parse(ctx, "1");
-    verin_value* v1 = verin_value_new_expression(a1);
-    CHECK(v1 != NULL);
-    CHECK(verin_arctan_xy(ctx, a0, a1, NULL, &typed) == VERIN_OK);
-    const verin_value* args[] = { v0, v1 };
-    check_c_result(ctx, "arctan_xy", args, 2, typed, "pi/4");
-    verin_value_free(v0);
-    verin_value_free(v1);
-}
 CHECK_C_SYMBOL(verin_sinh);
 CHECK_C_SYMBOL(verin_sinh_options_init);
 CHECK_C_SYMBOL(verin_cosh);
@@ -57,11 +43,6 @@ CHECK_C_SYMBOL(verin_coth);
 CHECK_C_SYMBOL(verin_coth_options_init);
 CHECK_C_SYMBOL(verin_pi);
 CHECK_C_SYMBOL(verin_pi_options_init);
-{
-    verin_expression typed = VERIN_NO_EXPRESSION;
-    CHECK(verin_pi(ctx, NULL, &typed) == VERIN_OK);
-    check_c_result(ctx, "pi", NULL, 0, typed, "pi");
-}
 CHECK_C_SYMBOL(verin_e);
 CHECK_C_SYMBOL(verin_e_options_init);
 CHECK_C_SYMBOL(verin_i);
@@ -78,3 +59,132 @@ CHECK_C_SYMBOL(verin_sign);
 CHECK_C_SYMBOL(verin_sign_options_init);
 CHECK_C_SYMBOL(verin_phase);
 CHECK_C_SYMBOL(verin_phase_options_init);
+{
+    verin_expression result = VERIN_NO_EXPRESSION;
+    check_operation_status(ctx, verin_log(ctx, parse(ctx, "1/2"), NULL, &result), "verin_log");
+}
+{
+    verin_expression result = VERIN_NO_EXPRESSION;
+    check_operation_status(ctx, verin_sin(ctx, parse(ctx, "1/2"), NULL, &result), "verin_sin");
+}
+{
+    verin_expression result = VERIN_NO_EXPRESSION;
+    check_operation_status(ctx, verin_cos(ctx, parse(ctx, "1/2"), NULL, &result), "verin_cos");
+}
+{
+    verin_expression result = VERIN_NO_EXPRESSION;
+    check_operation_status(ctx, verin_tan(ctx, parse(ctx, "1/2"), NULL, &result), "verin_tan");
+}
+{
+    verin_expression result = VERIN_NO_EXPRESSION;
+    check_operation_status(ctx, verin_sqrt(ctx, parse(ctx, "1/2"), NULL, &result), "verin_sqrt");
+}
+{
+    verin_expression result = VERIN_NO_EXPRESSION;
+    check_operation_status(ctx, verin_arcsin(ctx, parse(ctx, "1/2"), NULL, &result), "verin_arcsin");
+}
+{
+    verin_expression result = VERIN_NO_EXPRESSION;
+    check_operation_status(ctx, verin_arccos(ctx, parse(ctx, "1/2"), NULL, &result), "verin_arccos");
+}
+{
+    verin_expression result = VERIN_NO_EXPRESSION;
+    check_operation_status(ctx, verin_arctan(ctx, parse(ctx, "1/2"), NULL, &result), "verin_arctan");
+}
+{
+    verin_expression result = VERIN_NO_EXPRESSION;
+    check_operation_status(ctx, verin_arctan_xy(ctx, parse(ctx, "1"), parse(ctx, "1"), NULL, &result), "verin_arctan_xy");
+    verin_value* g0 = verin_value_new_expression(parse(ctx, "1"));
+    CHECK(g0 != NULL);
+    verin_value* g1 = verin_value_new_expression(parse(ctx, "1"));
+    CHECK(g1 != NULL);
+    const verin_value* args[] = { g0, g1 };
+    check_c_result(ctx, "arctan_xy", args, 2, result, "pi/4");
+    verin_value_free(g1);
+    verin_value_free(g0);
+}
+{
+    verin_expression result = VERIN_NO_EXPRESSION;
+    check_operation_status(ctx, verin_sinh(ctx, parse(ctx, "1/2"), NULL, &result), "verin_sinh");
+}
+{
+    verin_expression result = VERIN_NO_EXPRESSION;
+    check_operation_status(ctx, verin_cosh(ctx, parse(ctx, "1/2"), NULL, &result), "verin_cosh");
+}
+{
+    verin_expression result = VERIN_NO_EXPRESSION;
+    check_operation_status(ctx, verin_tanh(ctx, parse(ctx, "1/2"), NULL, &result), "verin_tanh");
+}
+{
+    verin_expression result = VERIN_NO_EXPRESSION;
+    check_operation_status(ctx, verin_arsinh(ctx, parse(ctx, "1/2"), NULL, &result), "verin_arsinh");
+}
+{
+    verin_expression result = VERIN_NO_EXPRESSION;
+    check_operation_status(ctx, verin_arcosh(ctx, parse(ctx, "2"), NULL, &result), "verin_arcosh");
+}
+{
+    verin_expression result = VERIN_NO_EXPRESSION;
+    check_operation_status(ctx, verin_artanh(ctx, parse(ctx, "1/2"), NULL, &result), "verin_artanh");
+}
+{
+    verin_expression result = VERIN_NO_EXPRESSION;
+    check_operation_status(ctx, verin_sec(ctx, parse(ctx, "1/2"), NULL, &result), "verin_sec");
+}
+{
+    verin_expression result = VERIN_NO_EXPRESSION;
+    check_operation_status(ctx, verin_csc(ctx, parse(ctx, "1/2"), NULL, &result), "verin_csc");
+}
+{
+    verin_expression result = VERIN_NO_EXPRESSION;
+    check_operation_status(ctx, verin_cot(ctx, parse(ctx, "1/2"), NULL, &result), "verin_cot");
+}
+{
+    verin_expression result = VERIN_NO_EXPRESSION;
+    check_operation_status(ctx, verin_sech(ctx, parse(ctx, "1/2"), NULL, &result), "verin_sech");
+}
+{
+    verin_expression result = VERIN_NO_EXPRESSION;
+    check_operation_status(ctx, verin_csch(ctx, parse(ctx, "1/2"), NULL, &result), "verin_csch");
+}
+{
+    verin_expression result = VERIN_NO_EXPRESSION;
+    check_operation_status(ctx, verin_coth(ctx, parse(ctx, "1/2"), NULL, &result), "verin_coth");
+}
+{
+    verin_expression result = VERIN_NO_EXPRESSION;
+    check_operation_status(ctx, verin_pi(ctx, NULL, &result), "verin_pi");
+    check_c_result(ctx, "pi", NULL, 0, result, "pi");
+}
+{
+    verin_expression result = VERIN_NO_EXPRESSION;
+    check_operation_status(ctx, verin_e(ctx, NULL, &result), "verin_e");
+}
+{
+    verin_expression result = VERIN_NO_EXPRESSION;
+    check_operation_status(ctx, verin_i(ctx, NULL, &result), "verin_i");
+}
+{
+    verin_expression result = VERIN_NO_EXPRESSION;
+    check_operation_status(ctx, verin_magnitude(ctx, parse(ctx, "1/2"), NULL, &result), "verin_magnitude");
+}
+{
+    verin_expression result = VERIN_NO_EXPRESSION;
+    check_operation_status(ctx, verin_conjugate(ctx, parse(ctx, "1/2"), NULL, &result), "verin_conjugate");
+}
+{
+    verin_expression result = VERIN_NO_EXPRESSION;
+    check_operation_status(ctx, verin_real_part(ctx, parse(ctx, "1/2"), NULL, &result), "verin_real_part");
+}
+{
+    verin_expression result = VERIN_NO_EXPRESSION;
+    check_operation_status(ctx, verin_imaginary_part(ctx, parse(ctx, "1/2"), NULL, &result), "verin_imaginary_part");
+}
+{
+    verin_expression result = VERIN_NO_EXPRESSION;
+    check_operation_status(ctx, verin_sign(ctx, parse(ctx, "1/2"), NULL, &result), "verin_sign");
+}
+{
+    verin_expression result = VERIN_NO_EXPRESSION;
+    check_operation_status(ctx, verin_phase(ctx, parse(ctx, "I"), NULL, &result), "verin_phase");
+}

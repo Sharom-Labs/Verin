@@ -5,12 +5,180 @@ use verin::*;
 use crate::support::with_ctx;
 
 #[test]
+#[rustfmt::skip]
+fn sum_reaches_the_public_rust_api() {
+    with_ctx(|ctx| {
+        let observed = ctx.sum(
+            ctx.parse("x", Default::default())?,
+            ctx.parse("x", Default::default())?,
+            ctx.parse("(1, 3)", Default::default())?,
+            Default::default(),
+        )?;
+        let _ = ctx.force(observed)?;
+        Ok(())
+    });
+}
+
+#[test]
+#[rustfmt::skip]
+fn product_reaches_the_public_rust_api() {
+    with_ctx(|ctx| {
+        let _ = ctx.product(
+            ctx.parse("x", Default::default())?,
+            ctx.parse("x", Default::default())?,
+            ctx.parse("(1, 3)", Default::default())?,
+            Default::default(),
+        )?;
+        Ok(())
+    });
+}
+
+#[test]
+#[rustfmt::skip]
+fn no_limit_left_reaches_the_public_rust_api() {
+    with_ctx(|ctx| {
+        let _ = ctx.no_limit_left(
+            ctx.parse("no_limit(1/x, x, 0, one_sided_limits(-infinity, infinity))", Default::default())?,
+            Default::default(),
+        )?;
+        Ok(())
+    });
+}
+
+#[test]
+#[rustfmt::skip]
+fn no_limit_right_reaches_the_public_rust_api() {
+    with_ctx(|ctx| {
+        let _ = ctx.no_limit_right(
+            ctx.parse("no_limit(1/x, x, 0, one_sided_limits(-infinity, infinity))", Default::default())?,
+            Default::default(),
+        )?;
+        Ok(())
+    });
+}
+
+#[test]
+#[rustfmt::skip]
+fn no_limit_bounds_reaches_the_public_rust_api() {
+    with_ctx(|ctx| {
+        let _ = ctx.no_limit_bounds(
+            ctx.parse("no_limit(1/x, x, 0, one_sided_limits(-infinity, infinity))", Default::default())?,
+            Default::default(),
+        )?;
+        Ok(())
+    });
+}
+
+#[test]
+#[rustfmt::skip]
 fn derivative_reaches_the_public_rust_api() {
     with_ctx(|ctx| {
-        let a0 = ctx.parse("x^3", Default::default())?;
-        let a1 = ctx.parse("x", Default::default())?;
-        let observed = ctx.derivative(a0, a1, Default::default())?;
+        let observed = ctx.derivative(
+            ctx.parse("x^3", Default::default())?,
+            ctx.parse("x", Default::default())?,
+            Default::default(),
+        )?;
         assert_eq!(observed, ctx.parse("3*x^2", Default::default())?);
+        Ok(())
+    });
+}
+
+#[test]
+#[rustfmt::skip]
+fn jacobian_reaches_the_public_rust_api() {
+    with_ctx(|ctx| {
+        let _ = ctx.jacobian(
+            ctx.parse("matrix((x,), (x^2,))", Default::default())?,
+            &[ctx.parse("x", Default::default())?],
+            Default::default(),
+        )?;
+        Ok(())
+    });
+}
+
+#[test]
+#[rustfmt::skip]
+fn series_expansion_reaches_the_public_rust_api() {
+    with_ctx(|ctx| {
+        let _ = ctx.series_expansion(
+            ctx.parse("x^2", Default::default())?,
+            ctx.parse("x", Default::default())?,
+            SeriesExpansionOptions { up_to: Some(ctx.parse("3", Default::default())?), ..Default::default() },
+        )?;
+        Ok(())
+    });
+}
+
+#[test]
+#[rustfmt::skip]
+fn without_big_o_reaches_the_public_rust_api() {
+    with_ctx(|ctx| {
+        let _ = ctx.without_big_o(
+            ctx.parse("truncated_series(x, 0, 0, 0, 3, 0, 1, 1, 1/2)", Default::default())?,
+            Default::default(),
+        )?;
+        Ok(())
+    });
+}
+
+#[test]
+#[rustfmt::skip]
+fn big_o_reaches_the_public_rust_api() {
+    with_ctx(|ctx| {
+        let _ = ctx.big_o(
+            ctx.parse("truncated_series(x, 0, 0, 0, 3, 0, 1, 1, 1/2)", Default::default())?,
+            Default::default(),
+        )?;
+        Ok(())
+    });
+}
+
+#[test]
+#[rustfmt::skip]
+fn up_to_reaches_the_public_rust_api() {
+    with_ctx(|ctx| {
+        let _ = ctx.up_to(
+            ctx.parse("truncated_series(x, 0, 0, 0, 3, 0, 1, 1, 1/2)", Default::default())?,
+            Default::default(),
+        )?;
+        Ok(())
+    });
+}
+
+#[test]
+#[rustfmt::skip]
+fn general_term_reaches_the_public_rust_api() {
+    with_ctx(|ctx| {
+        let _ = ctx.general_term(
+            ctx.parse("truncated_series(x, 0, 0, 0, 3, 0, 1, 1, 1/2)", Default::default())?,
+            Default::default(),
+        )?;
+        Ok(())
+    });
+}
+
+#[test]
+#[rustfmt::skip]
+fn coefficient_of_reaches_the_public_rust_api() {
+    with_ctx(|ctx| {
+        let _ = ctx.coefficient_of(
+            ctx.parse("truncated_series(x, 0, 0, 0, 3, 0, 1, 1, 1/2)", Default::default())?,
+            ctx.parse("x^2", Default::default())?,
+            Default::default(),
+        )?;
+        Ok(())
+    });
+}
+
+#[test]
+#[rustfmt::skip]
+fn limit_reaches_the_public_rust_api() {
+    with_ctx(|ctx| {
+        let _ = ctx.limit(
+            ctx.parse("x^2", Default::default())?,
+            ctx.parse("x", Default::default())?,
+            LimitOptions { to: Some(ctx.parse("0", Default::default())?), ..Default::default() },
+        )?;
         Ok(())
     });
 }

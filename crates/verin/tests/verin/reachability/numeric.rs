@@ -5,6 +5,7 @@ use verin::*;
 use crate::support::with_ctx;
 
 #[test]
+#[rustfmt::skip]
 fn exact_reaches_the_public_rust_api() {
     with_ctx(|ctx| {
         let observed = ctx.exact("1e-1", Default::default())?;
@@ -14,32 +15,86 @@ fn exact_reaches_the_public_rust_api() {
 }
 
 #[test]
+#[rustfmt::skip]
 fn float_reaches_the_public_rust_api() {
     with_ctx(|ctx| {
-        let a0 = ctx.parse("1/8", Default::default())?;
-        let observed = ctx.float(Value::Expr(a0), Default::default())?;
+        let observed = ctx.float(
+            Value::Expr(ctx.parse("1/8", Default::default())?),
+            Default::default(),
+        )?;
         assert_eq!(observed, ctx.parse("Float(1/8,bits=53)", Default::default())?);
         Ok(())
     });
 }
 
 #[test]
+#[rustfmt::skip]
+fn float_bits_reaches_the_public_rust_api() {
+    with_ctx(|ctx| {
+        let _ = ctx.float_bits(
+            ctx.parse("Float(1/8,bits=53)", Default::default())?,
+            Default::default(),
+        )?;
+        Ok(())
+    });
+}
+
+#[test]
+#[rustfmt::skip]
+fn numeric_reaches_the_public_rust_api() {
+    with_ctx(|ctx| {
+        let _ = ctx.numeric(ctx.parse("1/2", Default::default())?, Default::default())?;
+        Ok(())
+    });
+}
+
+#[test]
+#[rustfmt::skip]
 fn enclosure_reaches_the_public_rust_api() {
     with_ctx(|ctx| {
-        let a0 = ctx.parse("numeric(1/3,bits=53)", Default::default())?;
-        let observed = ctx.enclosure(a0, Default::default())?;
+        let observed = ctx.enclosure(
+            ctx.parse("numeric(1/3,bits=53)", Default::default())?,
+            Default::default(),
+        )?;
         assert_eq!(observed, ctx.parse("Interval(1/3,1/3,false,false)", Default::default())?);
         Ok(())
     });
 }
 
 #[test]
+#[rustfmt::skip]
 fn complex_interval_reaches_the_public_rust_api() {
     with_ctx(|ctx| {
-        let a0 = ctx.parse("Interval(1,2,false,false)", Default::default())?;
-        let a1 = ctx.parse("Interval(3,4,false,false)", Default::default())?;
-        let observed = ctx.complex_interval(a0, a1, Default::default())?;
+        let observed = ctx.complex_interval(
+            ctx.parse("Interval(1,2,false,false)", Default::default())?,
+            ctx.parse("Interval(3,4,false,false)", Default::default())?,
+            Default::default(),
+        )?;
         assert_eq!(observed, ctx.parse("ComplexInterval(Interval(1,2,false,false),Interval(3,4,false,false))", Default::default())?);
+        Ok(())
+    });
+}
+
+#[test]
+#[rustfmt::skip]
+fn complex_interval_real_reaches_the_public_rust_api() {
+    with_ctx(|ctx| {
+        let _ = ctx.complex_interval_real(
+            ctx.parse("ComplexInterval(Interval(1,2,false,false), Interval(3,4,false,false))", Default::default())?,
+            Default::default(),
+        )?;
+        Ok(())
+    });
+}
+
+#[test]
+#[rustfmt::skip]
+fn complex_interval_imaginary_reaches_the_public_rust_api() {
+    with_ctx(|ctx| {
+        let _ = ctx.complex_interval_imaginary(
+            ctx.parse("ComplexInterval(Interval(1,2,false,false), Interval(3,4,false,false))", Default::default())?,
+            Default::default(),
+        )?;
         Ok(())
     });
 }

@@ -14,20 +14,6 @@ CHECK_C_SYMBOL(verin_no_limit_bounds_options_init);
 CHECK_C_SYMBOL(verin_derivative);
 CHECK_C_SYMBOL(verin_derivative_options_init);
 CHECK_C_SYMBOL(verin_derivative_lazy);
-{
-    verin_expression typed = VERIN_NO_EXPRESSION;
-    verin_expression a0 = parse(ctx, "x^3");
-    verin_value* v0 = verin_value_new_expression(a0);
-    CHECK(v0 != NULL);
-    verin_expression a1 = parse(ctx, "x");
-    verin_value* v1 = verin_value_new_expression(a1);
-    CHECK(v1 != NULL);
-    CHECK(verin_derivative(ctx, a0, a1, NULL, &typed) == VERIN_OK);
-    const verin_value* args[] = { v0, v1 };
-    check_c_result(ctx, "derivative", args, 2, typed, "3*x^2");
-    verin_value_free(v0);
-    verin_value_free(v1);
-}
 CHECK_C_SYMBOL(verin_jacobian);
 CHECK_C_SYMBOL(verin_jacobian_options_init);
 CHECK_C_SYMBOL(verin_jacobian_lazy);
@@ -47,3 +33,94 @@ CHECK_C_SYMBOL(verin_coefficient_of_options_init);
 CHECK_C_SYMBOL(verin_limit);
 CHECK_C_SYMBOL(verin_limit_options_init);
 CHECK_C_SYMBOL(verin_limit_lazy);
+{
+    verin_value* a1 = verin_value_new_expression(parse(ctx, "x"));
+    CHECK(a1 != NULL);
+    verin_value* a2 = verin_value_new_expression(parse(ctx, "(1, 3)"));
+    CHECK(a2 != NULL);
+    verin_expression result = VERIN_NO_EXPRESSION;
+    check_operation_status(ctx, verin_sum(ctx, parse(ctx, "x"), a1, a2, NULL, &result), "verin_sum");
+    check_operation_status(ctx, verin_evaluate(ctx, result, &result), "observe deferred result");
+    verin_value_free(a2);
+    verin_value_free(a1);
+}
+{
+    verin_value* a1 = verin_value_new_expression(parse(ctx, "x"));
+    CHECK(a1 != NULL);
+    verin_value* a2 = verin_value_new_expression(parse(ctx, "(1, 3)"));
+    CHECK(a2 != NULL);
+    verin_expression result = VERIN_NO_EXPRESSION;
+    check_operation_status(ctx, verin_product(ctx, parse(ctx, "x"), a1, a2, NULL, &result), "verin_product");
+    verin_value_free(a2);
+    verin_value_free(a1);
+}
+{
+    verin_expression result = VERIN_NO_EXPRESSION;
+    check_operation_status(ctx, verin_no_limit_left(ctx, parse(ctx, "no_limit(1/x, x, 0, one_sided_limits(-infinity, infinity))"), NULL, &result), "verin_no_limit_left");
+}
+{
+    verin_expression result = VERIN_NO_EXPRESSION;
+    check_operation_status(ctx, verin_no_limit_right(ctx, parse(ctx, "no_limit(1/x, x, 0, one_sided_limits(-infinity, infinity))"), NULL, &result), "verin_no_limit_right");
+}
+{
+    verin_value* result = NULL;
+    check_operation_status(ctx, verin_no_limit_bounds(ctx, parse(ctx, "no_limit(1/x, x, 0, one_sided_limits(-infinity, infinity))"), NULL, &result), "verin_no_limit_bounds");
+    verin_value_free(result);
+}
+{
+    verin_expression result = VERIN_NO_EXPRESSION;
+    check_operation_status(ctx, verin_derivative(ctx, parse(ctx, "x^3"), parse(ctx, "x"), NULL, &result), "verin_derivative");
+    verin_value* g0 = verin_value_new_expression(parse(ctx, "x^3"));
+    CHECK(g0 != NULL);
+    verin_value* g1 = verin_value_new_expression(parse(ctx, "x"));
+    CHECK(g1 != NULL);
+    const verin_value* args[] = { g0, g1 };
+    check_c_result(ctx, "derivative", args, 2, result, "3*x^2");
+    verin_value_free(g1);
+    verin_value_free(g0);
+}
+{
+    verin_value* a1_0 = verin_value_new_expression(parse(ctx, "x"));
+    CHECK(a1_0 != NULL);
+    const verin_value* a1_items[] = { a1_0 };
+    verin_value* a1 = NULL;
+    CHECK(verin_value_new_list(a1_items, 1, &a1) == VERIN_OK);
+    verin_expression result = VERIN_NO_EXPRESSION;
+    check_operation_status(ctx, verin_jacobian(ctx, parse(ctx, "matrix((x,), (x^2,))"), a1, NULL, &result), "verin_jacobian");
+    verin_value_free(a1);
+    verin_value_free(a1_0);
+}
+{
+    verin_series_expansion_options options;
+    verin_series_expansion_options_init(&options);
+    options.up_to = parse(ctx, "3");
+    verin_expression result = VERIN_NO_EXPRESSION;
+    check_operation_status(ctx, verin_series_expansion(ctx, parse(ctx, "x^2"), parse(ctx, "x"), &options, &result), "verin_series_expansion");
+}
+{
+    verin_expression result = VERIN_NO_EXPRESSION;
+    check_operation_status(ctx, verin_without_big_o(ctx, parse(ctx, "truncated_series(x, 0, 0, 0, 3, 0, 1, 1, 1/2)"), NULL, &result), "verin_without_big_o");
+}
+{
+    verin_expression result = VERIN_NO_EXPRESSION;
+    check_operation_status(ctx, verin_big_o(ctx, parse(ctx, "truncated_series(x, 0, 0, 0, 3, 0, 1, 1, 1/2)"), NULL, &result), "verin_big_o");
+}
+{
+    verin_expression result = VERIN_NO_EXPRESSION;
+    check_operation_status(ctx, verin_up_to(ctx, parse(ctx, "truncated_series(x, 0, 0, 0, 3, 0, 1, 1, 1/2)"), NULL, &result), "verin_up_to");
+}
+{
+    verin_expression result = VERIN_NO_EXPRESSION;
+    check_operation_status(ctx, verin_general_term(ctx, parse(ctx, "truncated_series(x, 0, 0, 0, 3, 0, 1, 1, 1/2)"), NULL, &result), "verin_general_term");
+}
+{
+    verin_expression result = VERIN_NO_EXPRESSION;
+    check_operation_status(ctx, verin_coefficient_of(ctx, parse(ctx, "truncated_series(x, 0, 0, 0, 3, 0, 1, 1, 1/2)"), parse(ctx, "x^2"), NULL, &result), "verin_coefficient_of");
+}
+{
+    verin_limit_options options;
+    verin_limit_options_init(&options);
+    options.to = parse(ctx, "0");
+    verin_expression result = VERIN_NO_EXPRESSION;
+    check_operation_status(ctx, verin_limit(ctx, parse(ctx, "x^2"), parse(ctx, "x"), &options, &result), "verin_limit");
+}

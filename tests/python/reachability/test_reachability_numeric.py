@@ -26,9 +26,25 @@ def test_call_float():
     assert v.Float(v.Expression.parse("1/8")) == v.Expression.parse("Float(1/8,bits=53)")
 
 
+def test_call_float_bits():
+    v.Expression.parse("Float(1/8,bits=53)").bits
+
+
+def test_call_numeric():
+    v.Expression.parse("1/2").numeric()
+
+
 def test_call_enclosure():
     assert v.Expression.parse("numeric(1/3,bits=53)").enclosure == v.Expression.parse("Interval(1/3,1/3,false,false)")
 
 
 def test_call_complex_interval():
     assert v.ComplexInterval(real=v.Expression.parse("Interval(1,2,false,false)"), imaginary=v.Expression.parse("Interval(3,4,false,false)")) == v.Expression.parse("ComplexInterval(Interval(1,2,false,false),Interval(3,4,false,false))")
+
+
+def test_call_complex_interval_real():
+    v.Expression.parse("ComplexInterval(Interval(1,2,false,false), Interval(3,4,false,false))").real
+
+
+def test_call_complex_interval_imaginary():
+    v.Expression.parse("ComplexInterval(Interval(1,2,false,false), Interval(3,4,false,false))").imaginary

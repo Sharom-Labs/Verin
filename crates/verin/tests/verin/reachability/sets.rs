@@ -5,12 +5,39 @@ use verin::*;
 use crate::support::with_ctx;
 
 #[test]
+#[rustfmt::skip]
+fn operator_from_formula_reaches_the_public_rust_api() {
+    with_ctx(|ctx| {
+        let _ = ctx.operator_from_formula(
+            ctx.parse("(f ↦ f)", Default::default())?,
+            Default::default(),
+        )?;
+        Ok(())
+    });
+}
+
+#[test]
+#[rustfmt::skip]
 fn operator_apply_reaches_the_public_rust_api() {
     with_ctx(|ctx| {
-        let a0 = ctx.parse("Operator((f ↦ f))", Default::default())?;
-        let a1 = ctx.parse("sin", Default::default())?;
-        let observed = ctx.operator_apply(a0, a1, Default::default())?;
+        let observed = ctx.operator_apply(
+            ctx.parse("Operator((f ↦ f))", Default::default())?,
+            ctx.parse("sin", Default::default())?,
+            Default::default(),
+        )?;
         assert_eq!(observed, ctx.parse("sin", Default::default())?);
+        Ok(())
+    });
+}
+
+#[test]
+#[rustfmt::skip]
+fn operator_is_linear_reaches_the_public_rust_api() {
+    with_ctx(|ctx| {
+        let _ = ctx.operator_is_linear(
+            ctx.parse("Operator((f ↦ f))", Default::default())?,
+            Default::default(),
+        )?;
         Ok(())
     });
 }

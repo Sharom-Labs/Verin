@@ -3,3 +3,15 @@ CHECK_C_SYMBOL(verin_to_text);
 CHECK_C_SYMBOL(verin_to_text_options_init);
 CHECK_C_SYMBOL(verin_to_python);
 CHECK_C_SYMBOL(verin_to_python_options_init);
+{
+    char* result = NULL;
+    size_t length = 0;
+    check_operation_status(ctx, verin_to_text(ctx, parse(ctx, "1/2"), NULL, &result, &length), "verin_to_text");
+    verin_text_free(result);
+}
+{
+    char* result = NULL;
+    size_t length = 0;
+    check_operation_status(ctx, verin_to_python(ctx, parse(ctx, "1/2"), NULL, &result, &length), "verin_to_python");
+    verin_text_free(result);
+}

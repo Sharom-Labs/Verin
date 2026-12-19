@@ -29,5 +29,77 @@ def test_public_operation(public_operation, owner, member, mode):
     public_operation(owner, member, mode)
 
 
+def test_call_polynomial_ring():
+    v.PolynomialRing("reachability_ring_x", coefficient_domain=v.Expression.parse("Rationals"))
+
+
+def test_call_finite_field():
+    v.FiniteField(2)
+
+
+def test_call_ring():
+    v.PolynomialRing("reachability_ring_x", coefficient_domain=v.Rationals)[1].ring
+
+
+def test_call_polynomial_ring_apply():
+    v.PolynomialRing("reachability_ring_x", coefficient_domain=v.Rationals)[0](v.Expression.parse("1/2"))
+
+
+def test_call_polynomial_ring_evaluate():
+    v.PolynomialRing("reachability_ring_x", coefficient_domain=v.Rationals)[1](v.Expression.parse("1/2"))
+
+
 def test_call_expand():
     assert v.Expression.parse("(x+1)^2").expand().evaluate() == v.Expression.parse("x^2+2*x+1")
+
+
+def test_call_factor():
+    v.Expression.parse("1/2").factor()
+
+
+def test_call_cancel():
+    v.Expression.parse("1/2").cancel()
+
+
+def test_call_together():
+    v.Expression.parse("1/2").together()
+
+
+def test_call_gcd():
+    v.gcd(v.Expression.parse("x^2 - 1"), v.Expression.parse("x - 1"))
+
+
+def test_call_pseudo_remainder():
+    v.pseudo_remainder(v.Expression.parse("x^2 - 1"), v.Expression.parse("x - 1"), v.Expression.parse("x"))
+
+
+def test_call_subresultants():
+    v.subresultants(v.Expression.parse("x^2 - 1"), v.Expression.parse("x - 1"), v.Expression.parse("x"))
+
+
+def test_call_resultant():
+    v.resultant(v.Expression.parse("x^2 - 1"), v.Expression.parse("x - 1"), v.Expression.parse("x"))
+
+
+def test_call_discriminant():
+    v.Expression.parse("x^2 - 1").discriminant(v.Expression.parse("x"))
+
+
+def test_call_degree():
+    v.Expression.parse("x^2 - 1").degree([v.Expression.parse("x")])
+
+
+def test_call_groebner_basis():
+    v.groebner_basis([v.Expression.parse("x - 1")], [v.Expression.parse("x")])
+
+
+def test_call_reduce():
+    v.Expression.parse("x^2 - 1").reduce([v.Expression.parse("x - 1")], [v.Expression.parse("x")])
+
+
+def test_call_is_in_ideal():
+    v.Expression.parse("x^2 - 1").is_in_ideal([v.Expression.parse("x - 1")], [v.Expression.parse("x")])
+
+
+def test_call_is_zero_dimensional():
+    v.is_zero_dimensional([v.Expression.parse("x - 1")], [v.Expression.parse("x")])

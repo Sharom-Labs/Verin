@@ -1,11 +1,17 @@
-//! The public surface promised by the declarations, checked from a Python
-//! consumer and from a program linked against the installed C library.
-//! Representative calls use the same operands and expected results on both
-//! sides; the C program also checks its typed and generic entry points.
+//! The public surface promised by the declarations, exercised in Rust,
+//! Python and a program linked against the installed C library. Small shared
+//! operands let every operation run. Representative calls additionally check
+//! their results and compare the typed and generic C entry points.
 
 use std::fmt::Write as _;
 
-use verin_declarations::{Area, CallStyle, LazyForm, Operation, Type};
+use verin_declarations::{Area, CallStyle, LazyForm, Operation};
+
+mod emit;
+mod fixtures;
+
+use emit::Call;
+use fixtures::Input;
 
 use crate::{OutputFile, c, python};
 
@@ -19,6 +25,7 @@ pub(crate) struct PythonPath {
     pub(crate) owner: &'static str,
     pub(crate) member: String,
     pub(crate) display: String,
+    style: CallStyle,
 }
 
 pub(crate) fn python_path(operation: &Operation) -> PythonPath {
@@ -31,6 +38,7 @@ pub(crate) fn python_path(operation: &Operation) -> PythonPath {
         "polynomial_ring.apply" => (owner, member, "ring(…)".into()),
         "polynomial_ring.evaluate" => (owner, member, "polynomial(…)".into()),
         "ring" => (owner, member, "polynomial.ring".into()),
+        "solution_set" => ("Solution", member, "solution.solution_set".into()),
         "temperature_at" => (owner, member, "scale.at(…)".into()),
         "temperature_difference" => (owner, member, "scale.difference(…)".into()),
         _ => match operation.style {
@@ -65,6 +73,11 @@ pub(crate) fn python_path(operation: &Operation) -> PythonPath {
         },
     };
     PythonPath {
+        style: if operation.name == "solution_set" {
+            CallStyle::Property
+        } else {
+            operation.style
+        },
         owner,
         member,
         display,
@@ -75,22 +88,30 @@ pub(crate) fn outputs(areas: &[(Area, Vec<&Operation>)]) -> Vec<OutputFile> {
     let mut files = Vec::new();
     let mut includes = C_HEADER.to_owned();
     let mut rust_modules = RUST_HEADER.to_owned();
+    // Synthetic declarations in generator tests exercise signature emission,
+    // but only the published table needs domain-correct runtime operands.
+    let declared = verin_declarations::operations();
     for (area, operations) in areas {
+        let probes = operations
+            .iter()
+            .filter(|op| declared.contains(op))
+            .map(|op| probe(op))
+            .collect::<Vec<_>>();
         let module = area.module_name();
         writeln!(includes, "#include \"{module}.inc\"").unwrap();
         files.push(OutputFile {
             path: format!("{C_DIRECTORY}/{module}.inc"),
-            contents: c_cases(operations),
+            contents: c_cases(operations, &probes),
         });
         files.push(OutputFile {
             path: format!("{PYTHON_DIRECTORY}/test_reachability_{module}.py"),
-            contents: python_cases(operations),
+            contents: python_cases(operations, &probes),
         });
-        if operations.iter().any(|op| example(op).is_some()) {
+        if !probes.is_empty() {
             writeln!(rust_modules, "mod {module};").unwrap();
             files.push(OutputFile {
                 path: format!("{RUST_DIRECTORY}/{module}.rs"),
-                contents: rust_cases(operations),
+                contents: rust_cases(&probes),
             });
         }
     }
@@ -105,7 +126,7 @@ pub(crate) fn outputs(areas: &[(Area, Vec<&Operation>)]) -> Vec<OutputFile> {
     files
 }
 
-fn python_cases(operations: &[&Operation]) -> String {
+fn python_cases(operations: &[&Operation], probes: &[Call<'_>]) -> String {
     let mut out = format!(
         "{}\nimport pytest\nimport verin as v\n\n\n@pytest.mark.parametrize(\"owner, member, mode\", [\n",
         python::HEADER
@@ -117,7 +138,7 @@ fn python_cases(operations: &[&Operation]) -> String {
         } else {
             (
                 path.member.as_str(),
-                match op.style {
+                match path.style {
                     CallStyle::Constant { .. } => "value",
                     CallStyle::Property => "property",
                     CallStyle::Constructor { .. } => "constructor",
@@ -129,117 +150,21 @@ fn python_cases(operations: &[&Operation]) -> String {
         writeln!(out, "    ({:?}, {member:?}, {mode:?}),", path.owner).unwrap();
     }
     out.push_str("])\ndef test_public_operation(public_operation, owner, member, mode):\n    public_operation(owner, member, mode)\n");
-    for operation in operations {
-        if let Some(case) = example(operation) {
-            writeln!(
-                out,
-                "\n\ndef test_call_{}():",
-                crate::names::identifier(operation)
-            )
-            .unwrap();
-            let prefix = "v.Expression.parse";
-            let args: Vec<_> = case
-                .arguments
-                .iter()
-                .map(|argument| match argument {
-                    Input::Expression(source) => format!("{prefix}({source:?})"),
-                    Input::Text(text) => format!("{text:?}"),
-                })
-                .collect();
-            let path = python_path(operation);
-            let arguments = args
-                .iter()
-                .zip(operation.required())
-                .map(|(value, parameter)| {
-                    if parameter.keyword_only || operation.name == "arctan_xy" {
-                        format!("{}={value}", parameter.name)
-                    } else {
-                        value.clone()
-                    }
-                })
-                .collect::<Vec<_>>();
-            let member = path.member;
-            let call = match operation.style {
-                CallStyle::Constant { .. } => format!("v.{member}"),
-                CallStyle::Method => format!("{}.{member}({})", args[0], arguments[1..].join(", ")),
-                CallStyle::Property => format!("{}.{member}", args[0]),
-                CallStyle::Callable => format!("{}({})", args[0], arguments[1..].join(", ")),
-                CallStyle::Static { .. } => {
-                    format!("v.{}.{member}({})", path.owner, arguments.join(", "))
-                }
-                CallStyle::Constructor { .. } => {
-                    format!("v.{}({})", path.owner, arguments.join(", "))
-                }
-                _ => format!("v.{member}({})", arguments.join(", ")),
-            };
-            let observed = if operation.lazy == LazyForm::DeferredByDefault {
-                format!("{call}.evaluate()")
-            } else {
-                call
-            };
-            writeln!(
-                out,
-                "    assert {observed} == {prefix}({:?})",
-                case.expected
-            )
-            .unwrap();
-        }
+    for case in probes {
+        case.python(&mut out);
     }
     out
 }
 
-fn rust_cases(operations: &[&Operation]) -> String {
+fn rust_cases(probes: &[Call<'_>]) -> String {
     let mut out = format!("{RUST_HEADER}\nuse verin::*;\n\nuse crate::support::with_ctx;\n");
-    for operation in operations {
-        let Some(case) = example(operation) else {
-            continue;
-        };
-        let name = crate::names::identifier(operation);
-        writeln!(
-            out,
-            "\n#[test]\nfn {name}_reaches_the_public_rust_api() {{\n    with_ctx(|ctx| {{"
-        )
-        .unwrap();
-        let mut arguments = Vec::new();
-        for (i, (arg, parameter)) in case.arguments.iter().zip(operation.required()).enumerate() {
-            let argument = match arg {
-                Input::Expression(source) => {
-                    writeln!(
-                        out,
-                        "        let a{i} = ctx.parse({source:?}, Default::default())?;"
-                    )
-                    .unwrap();
-                    format!("a{i}")
-                }
-                Input::Text(text) => format!("{text:?}"),
-            };
-            let argument = match (arg, parameter.kind) {
-                (Input::Expression(_), Type::FloatInput | Type::UnitTarget) => {
-                    format!("Value::Expr({argument})")
-                }
-                (Input::Text(_), Type::FloatInput | Type::UnitTarget) => {
-                    format!("Value::Text({argument}.to_owned())")
-                }
-                _ => argument,
-            };
-            arguments.push(argument);
-        }
-        arguments.push("Default::default()".into());
-        writeln!(
-            out,
-            "        let observed = ctx.{name}({})?;",
-            arguments.join(", ")
-        )
-        .unwrap();
-        if operation.lazy == LazyForm::DeferredByDefault {
-            out.push_str("        let observed = ctx.force(observed)?;\n");
-        }
-        writeln!(out, "        assert_eq!(observed, ctx.parse({:?}, Default::default())?);\n        Ok(())\n    }});\n}}", case.expected).unwrap();
+    for case in probes {
+        case.rust(&mut out);
     }
     out
 }
 
-fn c_cases(operations: &[&Operation]) -> String {
+fn c_cases(operations: &[&Operation], probes: &[Call<'_>]) -> String {
     let mut out = C_HEADER.to_owned();
     for operation in operations {
         let name = c::names::function(operation);
@@ -253,71 +178,36 @@ fn c_cases(operations: &[&Operation]) -> String {
             )
             .unwrap();
         }
-        if let Some(case) = example(operation) {
-            out.push_str("{\n    verin_expression typed = VERIN_NO_EXPRESSION;\n");
-            let mut args = vec!["ctx".into()];
-            for (i, (argument, parameter)) in
-                case.arguments.iter().zip(operation.required()).enumerate()
-            {
-                let is_value = matches!(
-                    c::shapes::argument(parameter.kind),
-                    c::shapes::Argument::Value { .. }
-                );
-                match argument {
-                    Input::Expression(source) => {
-                        writeln!(out, "    verin_expression a{i} = parse(ctx, {source:?});\n    verin_value* v{i} = verin_value_new_expression(a{i});\n    CHECK(v{i} != NULL);").unwrap();
-                        args.push(if is_value {
-                            format!("v{i}")
-                        } else {
-                            format!("a{i}")
-                        });
-                    }
-                    Input::Text(text) => {
-                        writeln!(out, "    verin_value* v{i} = NULL;\n    CHECK(verin_value_new_text({text:?}, VERIN_NUL_TERMINATED, &v{i}) == VERIN_OK);").unwrap();
-                        if is_value {
-                            args.push(format!("v{i}"));
-                        } else {
-                            args.push(format!("{text:?}"));
-                            args.push("VERIN_NUL_TERMINATED".into());
-                        }
-                    }
-                }
-            }
-            args.extend(["NULL".into(), "&typed".into()]);
-            writeln!(out, "    CHECK({name}({}) == VERIN_OK);", args.join(", ")).unwrap();
-            if operation.lazy == LazyForm::DeferredByDefault {
-                out.push_str("    verin_expression evaluated = VERIN_NO_EXPRESSION;\n    CHECK(verin_evaluate(ctx, typed, &evaluated) == VERIN_OK);\n    typed = evaluated;\n");
-            }
-            let count = case.arguments.len();
-            let values = if count == 0 {
-                "NULL"
-            } else {
-                let values = (0..count)
-                    .map(|i| format!("v{i}"))
-                    .collect::<Vec<_>>()
-                    .join(", ");
-                writeln!(out, "    const verin_value* args[] = {{ {values} }};").unwrap();
-                "args"
-            };
-            writeln!(
-                out,
-                "    check_c_result(ctx, {:?}, {values}, {count}, typed, {:?});",
-                operation.name, case.expected
-            )
-            .unwrap();
-            for i in 0..count {
-                writeln!(out, "    verin_value_free(v{i});").unwrap();
-            }
-            out.push_str("}\n");
-        }
+    }
+    for case in probes {
+        case.c(&mut out);
     }
     out
 }
 
-#[derive(Clone, Copy)]
-enum Input {
-    Expression(&'static str),
-    Text(&'static str),
+fn probe(operation: &Operation) -> Call<'_> {
+    let (arguments, expected) = if let Some(case) = example(operation) {
+        (case.arguments.to_vec(), Some(case.expected))
+    } else {
+        (
+            operation
+                .required()
+                .map(|p| fixtures::argument(operation, p))
+                .collect(),
+            None,
+        )
+    };
+    assert_eq!(
+        arguments.len(),
+        operation.required().count(),
+        "fixture for {}",
+        operation.name
+    );
+    Call {
+        operation,
+        arguments,
+        expected,
+    }
 }
 
 struct Example {
@@ -326,7 +216,7 @@ struct Example {
 }
 
 fn example(operation: &Operation) -> Option<Example> {
-    use Input::{Expression as E, Text as T};
+    use Input::{Expr as E, Text as T};
     let (arguments, expected): (&[_], _) = match operation.name {
         "expand" => (&[E("(x+1)^2")], "x^2+2*x+1"),
         "minimal_polynomial" => (&[E("sqrt(2)"), E("x")], "x^2-2"),

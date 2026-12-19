@@ -26,3 +26,55 @@ def test_public_operation(public_operation, owner, member, mode):
 
 def test_call_hold():
     assert v.hold(v.Expression.parse("x")) == v.Expression.parse("hold(x)")
+
+
+def test_call_pattern_variable():
+    v.pattern_variable("reachability_argument")
+
+
+def test_call_pattern_variables():
+    v.pattern_variables("reachability_argument")
+
+
+def test_call_rule():
+    v.Rule(v.Expression.parse("x"), becomes=v.Expression.parse("1/2"))
+
+
+def test_call_as_equation():
+    v.Expression.parse("rule((t ↦ (pattern_variable(t, Complexes, (), ()), 2, true)))").as_equation()
+
+
+def test_call_replace_matching():
+    v.Expression.parse("x").replace_matching([v.Expression.parse("rule((t ↦ (pattern_variable(t, Complexes, (), ()), 2, true)))")])
+
+
+def test_call_free_symbols():
+    v.Expression.parse("1/2").free_symbols()
+
+
+def test_call_is_complete():
+    v.Expression.parse("1/2").is_complete()
+
+
+def test_call_incomplete_parts():
+    v.Expression.parse("1/2").incomplete_parts()
+
+
+def test_call_describe():
+    v.Expression.parse("1/2").describe()
+
+
+def test_call_operation_count():
+    v.Expression.parse("1/2").operation_count()
+
+
+def test_call_substitute():
+    v.Expression.parse("x + 1").substitute({v.Expression.parse("x"): v.Expression.parse("2")})
+
+
+def test_call_substitute_exact():
+    v.Expression.parse("x + 1").substitute_exact({v.Expression.parse("x"): v.Expression.parse("2")})
+
+
+def test_call_lift_repeated():
+    v.Expression.parse("1/2").lift_repeated()

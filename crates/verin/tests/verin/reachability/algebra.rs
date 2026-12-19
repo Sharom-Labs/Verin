@@ -5,12 +5,231 @@ use verin::*;
 use crate::support::with_ctx;
 
 #[test]
+#[rustfmt::skip]
+fn polynomial_ring_reaches_the_public_rust_api() {
+    with_ctx(|ctx| {
+        let _ = ctx.polynomial_ring(
+            "reachability_ring_x",
+            ctx.parse("Rationals", Default::default())?,
+            Default::default(),
+        )?;
+        Ok(())
+    });
+}
+
+#[test]
+#[rustfmt::skip]
+fn finite_field_reaches_the_public_rust_api() {
+    with_ctx(|ctx| {
+        let _ = ctx.finite_field(&Integer::from_i64(2), Default::default())?;
+        Ok(())
+    });
+}
+
+#[test]
+#[rustfmt::skip]
+fn ring_reaches_the_public_rust_api() {
+    with_ctx(|ctx| {
+        let _ = ctx.ring(crate::support::reachability_ring(ctx)?[1], Default::default())?;
+        Ok(())
+    });
+}
+
+#[test]
+#[rustfmt::skip]
+fn polynomial_ring_apply_reaches_the_public_rust_api() {
+    with_ctx(|ctx| {
+        let _ = ctx.polynomial_ring_apply(
+            crate::support::reachability_ring(ctx)?[0],
+            ctx.parse("1/2", Default::default())?,
+            Default::default(),
+        )?;
+        Ok(())
+    });
+}
+
+#[test]
+#[rustfmt::skip]
+fn polynomial_ring_evaluate_reaches_the_public_rust_api() {
+    with_ctx(|ctx| {
+        let _ = ctx.polynomial_ring_evaluate(
+            crate::support::reachability_ring(ctx)?[1],
+            ctx.parse("1/2", Default::default())?,
+            Default::default(),
+        )?;
+        Ok(())
+    });
+}
+
+#[test]
+#[rustfmt::skip]
 fn expand_reaches_the_public_rust_api() {
     with_ctx(|ctx| {
-        let a0 = ctx.parse("(x+1)^2", Default::default())?;
-        let observed = ctx.expand(a0, Default::default())?;
+        let observed = ctx.expand(ctx.parse("(x+1)^2", Default::default())?, Default::default())?;
         let observed = ctx.force(observed)?;
         assert_eq!(observed, ctx.parse("x^2+2*x+1", Default::default())?);
+        Ok(())
+    });
+}
+
+#[test]
+#[rustfmt::skip]
+fn factor_reaches_the_public_rust_api() {
+    with_ctx(|ctx| {
+        let _ = ctx.factor(ctx.parse("1/2", Default::default())?, Default::default())?;
+        Ok(())
+    });
+}
+
+#[test]
+#[rustfmt::skip]
+fn cancel_reaches_the_public_rust_api() {
+    with_ctx(|ctx| {
+        let _ = ctx.cancel(ctx.parse("1/2", Default::default())?, Default::default())?;
+        Ok(())
+    });
+}
+
+#[test]
+#[rustfmt::skip]
+fn together_reaches_the_public_rust_api() {
+    with_ctx(|ctx| {
+        let _ = ctx.together(ctx.parse("1/2", Default::default())?, Default::default())?;
+        Ok(())
+    });
+}
+
+#[test]
+#[rustfmt::skip]
+fn gcd_reaches_the_public_rust_api() {
+    with_ctx(|ctx| {
+        let _ = ctx.gcd(
+            ctx.parse("x^2 - 1", Default::default())?,
+            ctx.parse("x - 1", Default::default())?,
+            Default::default(),
+        )?;
+        Ok(())
+    });
+}
+
+#[test]
+#[rustfmt::skip]
+fn pseudo_remainder_reaches_the_public_rust_api() {
+    with_ctx(|ctx| {
+        let _ = ctx.pseudo_remainder(
+            ctx.parse("x^2 - 1", Default::default())?,
+            ctx.parse("x - 1", Default::default())?,
+            ctx.parse("x", Default::default())?,
+            Default::default(),
+        )?;
+        Ok(())
+    });
+}
+
+#[test]
+#[rustfmt::skip]
+fn subresultants_reaches_the_public_rust_api() {
+    with_ctx(|ctx| {
+        let _ = ctx.subresultants(
+            ctx.parse("x^2 - 1", Default::default())?,
+            ctx.parse("x - 1", Default::default())?,
+            ctx.parse("x", Default::default())?,
+            Default::default(),
+        )?;
+        Ok(())
+    });
+}
+
+#[test]
+#[rustfmt::skip]
+fn resultant_reaches_the_public_rust_api() {
+    with_ctx(|ctx| {
+        let _ = ctx.resultant(
+            ctx.parse("x^2 - 1", Default::default())?,
+            ctx.parse("x - 1", Default::default())?,
+            ctx.parse("x", Default::default())?,
+            Default::default(),
+        )?;
+        Ok(())
+    });
+}
+
+#[test]
+#[rustfmt::skip]
+fn discriminant_reaches_the_public_rust_api() {
+    with_ctx(|ctx| {
+        let _ = ctx.discriminant(
+            ctx.parse("x^2 - 1", Default::default())?,
+            ctx.parse("x", Default::default())?,
+            Default::default(),
+        )?;
+        Ok(())
+    });
+}
+
+#[test]
+#[rustfmt::skip]
+fn degree_reaches_the_public_rust_api() {
+    with_ctx(|ctx| {
+        let _ = ctx.degree(
+            ctx.parse("x^2 - 1", Default::default())?,
+            &[ctx.parse("x", Default::default())?],
+            Default::default(),
+        )?;
+        Ok(())
+    });
+}
+
+#[test]
+#[rustfmt::skip]
+fn groebner_basis_reaches_the_public_rust_api() {
+    with_ctx(|ctx| {
+        let _ = ctx.groebner_basis(
+            &[ctx.parse("x - 1", Default::default())?],
+            &[ctx.parse("x", Default::default())?],
+            Default::default(),
+        )?;
+        Ok(())
+    });
+}
+
+#[test]
+#[rustfmt::skip]
+fn reduce_reaches_the_public_rust_api() {
+    with_ctx(|ctx| {
+        let _ = ctx.reduce(
+            ctx.parse("x^2 - 1", Default::default())?,
+            &[ctx.parse("x - 1", Default::default())?],
+            &[ctx.parse("x", Default::default())?],
+            Default::default(),
+        )?;
+        Ok(())
+    });
+}
+
+#[test]
+#[rustfmt::skip]
+fn is_in_ideal_reaches_the_public_rust_api() {
+    with_ctx(|ctx| {
+        let _ = ctx.is_in_ideal(
+            ctx.parse("x^2 - 1", Default::default())?,
+            &[ctx.parse("x - 1", Default::default())?],
+            &[ctx.parse("x", Default::default())?],
+            Default::default(),
+        )?;
+        Ok(())
+    });
+}
+
+#[test]
+#[rustfmt::skip]
+fn is_zero_dimensional_reaches_the_public_rust_api() {
+    with_ctx(|ctx| {
+        let _ = ctx.is_zero_dimensional(
+            &[ctx.parse("x - 1", Default::default())?],
+            &[ctx.parse("x", Default::default())?],
+            Default::default(),
+        )?;
         Ok(())
     });
 }

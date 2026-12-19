@@ -21,5 +21,25 @@ def test_call_unit():
     assert v.unit("m") == v.Expression.parse("[m]")
 
 
+def test_call_quantity_kind():
+    v.quantity_kind("length")
+
+
+def test_call_unit_catalogue():
+    v.unit_catalogue()
+
+
 def test_call_convert_units():
     assert v.Expression.parse("1[km]").convert_units(v.Expression.parse("[m]")) == v.Expression.parse("1000[m]")
+
+
+def test_call_as_kind():
+    v.Expression.parse("1[m]").as_kind(v.Expression.parse("Quantities(0, Reals)"))
+
+
+def test_call_temperature_at():
+    v.Expression.parse("[celsius]").at(v.Expression.parse("1/2"))
+
+
+def test_call_temperature_difference():
+    v.Expression.parse("[celsius]").difference(v.Expression.parse("1/2"))

@@ -5,10 +5,20 @@ use verin::*;
 use crate::support::with_ctx;
 
 #[test]
+#[rustfmt::skip]
 fn parse_reaches_the_public_rust_api() {
     with_ctx(|ctx| {
         let observed = ctx.parse("2*x+x", Default::default())?;
         assert_eq!(observed, ctx.parse("3*x", Default::default())?);
+        Ok(())
+    });
+}
+
+#[test]
+#[rustfmt::skip]
+fn characters_reaches_the_public_rust_api() {
+    with_ctx(|ctx| {
+        let _ = ctx.characters(Default::default())?;
         Ok(())
     });
 }

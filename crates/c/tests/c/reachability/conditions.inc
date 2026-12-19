@@ -5,20 +5,6 @@ CHECK_C_SYMBOL(verin_not_equal_to);
 CHECK_C_SYMBOL(verin_not_equal_to_options_init);
 CHECK_C_SYMBOL(verin_less_than);
 CHECK_C_SYMBOL(verin_less_than_options_init);
-{
-    verin_expression typed = VERIN_NO_EXPRESSION;
-    verin_expression a0 = parse(ctx, "x");
-    verin_value* v0 = verin_value_new_expression(a0);
-    CHECK(v0 != NULL);
-    verin_expression a1 = parse(ctx, "3");
-    verin_value* v1 = verin_value_new_expression(a1);
-    CHECK(v1 != NULL);
-    CHECK(verin_less_than(ctx, a0, a1, NULL, &typed) == VERIN_OK);
-    const verin_value* args[] = { v0, v1 };
-    check_c_result(ctx, "less_than", args, 2, typed, "x<3");
-    verin_value_free(v0);
-    verin_value_free(v1);
-}
 CHECK_C_SYMBOL(verin_less_than_or_equal_to);
 CHECK_C_SYMBOL(verin_less_than_or_equal_to_options_init);
 CHECK_C_SYMBOL(verin_greater_than);
@@ -38,3 +24,59 @@ CHECK_C_SYMBOL(verin_allows_options_init);
 CHECK_C_SYMBOL(verin_assume);
 CHECK_C_SYMBOL(verin_assume_options_init);
 CHECK_C_SYMBOL(verin_assume_lazy);
+{
+    verin_expression result = VERIN_NO_EXPRESSION;
+    check_operation_status(ctx, verin_equal_to(ctx, parse(ctx, "1/2"), parse(ctx, "1/2"), NULL, &result), "verin_equal_to");
+}
+{
+    verin_expression result = VERIN_NO_EXPRESSION;
+    check_operation_status(ctx, verin_not_equal_to(ctx, parse(ctx, "1/2"), parse(ctx, "1/2"), NULL, &result), "verin_not_equal_to");
+}
+{
+    verin_expression result = VERIN_NO_EXPRESSION;
+    check_operation_status(ctx, verin_less_than(ctx, parse(ctx, "x"), parse(ctx, "3"), NULL, &result), "verin_less_than");
+    verin_value* g0 = verin_value_new_expression(parse(ctx, "x"));
+    CHECK(g0 != NULL);
+    verin_value* g1 = verin_value_new_expression(parse(ctx, "3"));
+    CHECK(g1 != NULL);
+    const verin_value* args[] = { g0, g1 };
+    check_c_result(ctx, "less_than", args, 2, result, "x<3");
+    verin_value_free(g1);
+    verin_value_free(g0);
+}
+{
+    verin_expression result = VERIN_NO_EXPRESSION;
+    check_operation_status(ctx, verin_less_than_or_equal_to(ctx, parse(ctx, "1/2"), parse(ctx, "1/2"), NULL, &result), "verin_less_than_or_equal_to");
+}
+{
+    verin_expression result = VERIN_NO_EXPRESSION;
+    check_operation_status(ctx, verin_greater_than(ctx, parse(ctx, "1/2"), parse(ctx, "1/2"), NULL, &result), "verin_greater_than");
+}
+{
+    verin_expression result = VERIN_NO_EXPRESSION;
+    check_operation_status(ctx, verin_greater_than_or_equal_to(ctx, parse(ctx, "1/2"), parse(ctx, "1/2"), NULL, &result), "verin_greater_than_or_equal_to");
+}
+{
+    verin_expression result = VERIN_NO_EXPRESSION;
+    check_operation_status(ctx, verin_element_of(ctx, parse(ctx, "1/2"), parse(ctx, "Reals"), NULL, &result), "verin_element_of");
+}
+{
+    verin_expression result = VERIN_NO_EXPRESSION;
+    check_operation_status(ctx, verin_implies(ctx, parse(ctx, "x = 1"), parse(ctx, "x = 1"), NULL, &result), "verin_implies");
+}
+{
+    verin_truth result = VERIN_UNKNOWN;
+    check_operation_status(ctx, verin_always(ctx, parse(ctx, "x = 1"), NULL, &result), "verin_always");
+}
+{
+    verin_truth result = VERIN_UNKNOWN;
+    check_operation_status(ctx, verin_sometimes(ctx, parse(ctx, "x = 1"), NULL, &result), "verin_sometimes");
+}
+{
+    verin_truth result = VERIN_UNKNOWN;
+    check_operation_status(ctx, verin_allows(ctx, parse(ctx, "1/2"), parse(ctx, "x = 1"), NULL, &result), "verin_allows");
+}
+{
+    verin_expression result = VERIN_NO_EXPRESSION;
+    check_operation_status(ctx, verin_assume(ctx, parse(ctx, "1/2"), parse(ctx, "x = 1"), NULL, &result), "verin_assume");
+}

@@ -5,12 +5,320 @@ use verin::*;
 use crate::support::with_ctx;
 
 #[test]
+#[rustfmt::skip]
+fn exp_reaches_the_public_rust_api() {
+    with_ctx(|ctx| {
+        let observed = ctx.exp(ctx.parse("1/2", Default::default())?, Default::default())?;
+        let _ = ctx.force(observed)?;
+        Ok(())
+    });
+}
+
+#[test]
+#[rustfmt::skip]
+fn matrix_reaches_the_public_rust_api() {
+    with_ctx(|ctx| {
+        let _ = ctx.matrix(
+            ctx.parse("matrix((2,0),(0,3))", Default::default())?,
+            Default::default(),
+        )?;
+        Ok(())
+    });
+}
+
+#[test]
+#[rustfmt::skip]
+fn identity_matrix_reaches_the_public_rust_api() {
+    with_ctx(|ctx| {
+        let _ = ctx.identity_matrix(&Integer::from_i64(1), Default::default())?;
+        Ok(())
+    });
+}
+
+#[test]
+#[rustfmt::skip]
+fn zero_matrix_reaches_the_public_rust_api() {
+    with_ctx(|ctx| {
+        let _ = ctx.zero_matrix(&Integer::from_i64(1), &Integer::from_i64(1), Default::default())?;
+        Ok(())
+    });
+}
+
+#[test]
+#[rustfmt::skip]
+fn shape_reaches_the_public_rust_api() {
+    with_ctx(|ctx| {
+        let _ = ctx.shape(
+            ctx.parse("matrix((2,0),(0,3))", Default::default())?,
+            Default::default(),
+        )?;
+        Ok(())
+    });
+}
+
+#[test]
+#[rustfmt::skip]
+fn entry_reaches_the_public_rust_api() {
+    with_ctx(|ctx| {
+        let _ = ctx.entry(
+            ctx.parse("matrix((2,0),(0,3))", Default::default())?,
+            &Integer::from_i64(1),
+            &Integer::from_i64(1),
+            Default::default(),
+        )?;
+        Ok(())
+    });
+}
+
+#[test]
+#[rustfmt::skip]
+fn transpose_reaches_the_public_rust_api() {
+    with_ctx(|ctx| {
+        let _ = ctx.transpose(
+            ctx.parse("matrix((2,0),(0,3))", Default::default())?,
+            Default::default(),
+        )?;
+        Ok(())
+    });
+}
+
+#[test]
+#[rustfmt::skip]
+fn matrix_add_reaches_the_public_rust_api() {
+    with_ctx(|ctx| {
+        let _ = ctx.matrix_add(
+            ctx.parse("matrix((2,0),(0,3))", Default::default())?,
+            ctx.parse("matrix((2,0),(0,3))", Default::default())?,
+            Default::default(),
+        )?;
+        Ok(())
+    });
+}
+
+#[test]
+#[rustfmt::skip]
+fn matrix_multiply_reaches_the_public_rust_api() {
+    with_ctx(|ctx| {
+        let _ = ctx.matrix_multiply(
+            ctx.parse("matrix((2,0),(0,3))", Default::default())?,
+            ctx.parse("matrix((2,0),(0,3))", Default::default())?,
+            Default::default(),
+        )?;
+        Ok(())
+    });
+}
+
+#[test]
+#[rustfmt::skip]
+fn trace_reaches_the_public_rust_api() {
+    with_ctx(|ctx| {
+        let _ = ctx.trace(
+            ctx.parse("matrix((2,0),(0,3))", Default::default())?,
+            Default::default(),
+        )?;
+        Ok(())
+    });
+}
+
+#[test]
+#[rustfmt::skip]
 fn determinant_reaches_the_public_rust_api() {
     with_ctx(|ctx| {
-        let a0 = ctx.parse("matrix((1,2),(3,4))", Default::default())?;
-        let observed = ctx.determinant(a0, Default::default())?;
+        let observed = ctx.determinant(
+            ctx.parse("matrix((1,2),(3,4))", Default::default())?,
+            Default::default(),
+        )?;
         let observed = ctx.force(observed)?;
         assert_eq!(observed, ctx.parse("-2", Default::default())?);
+        Ok(())
+    });
+}
+
+#[test]
+#[rustfmt::skip]
+fn inverse_reaches_the_public_rust_api() {
+    with_ctx(|ctx| {
+        let observed = ctx.inverse(
+            ctx.parse("matrix((2,0),(0,3))", Default::default())?,
+            Default::default(),
+        )?;
+        let _ = ctx.force(observed)?;
+        Ok(())
+    });
+}
+
+#[test]
+#[rustfmt::skip]
+fn linear_solve_reaches_the_public_rust_api() {
+    with_ctx(|ctx| {
+        let _ = ctx.linear_solve(
+            ctx.parse("matrix((2,0),(0,3))", Default::default())?,
+            ctx.parse("matrix((4,), (9,))", Default::default())?,
+            Default::default(),
+        )?;
+        Ok(())
+    });
+}
+
+#[test]
+#[rustfmt::skip]
+fn row_reduce_reaches_the_public_rust_api() {
+    with_ctx(|ctx| {
+        let _ = ctx.row_reduce(
+            ctx.parse("matrix((2,0),(0,3))", Default::default())?,
+            Default::default(),
+        )?;
+        Ok(())
+    });
+}
+
+#[test]
+#[rustfmt::skip]
+fn pivot_columns_reaches_the_public_rust_api() {
+    with_ctx(|ctx| {
+        let _ = ctx.pivot_columns(
+            ctx.parse("matrix((2,0),(0,3))", Default::default())?,
+            Default::default(),
+        )?;
+        Ok(())
+    });
+}
+
+#[test]
+#[rustfmt::skip]
+fn rank_reaches_the_public_rust_api() {
+    with_ctx(|ctx| {
+        let _ = ctx.rank(
+            ctx.parse("matrix((2,0),(0,3))", Default::default())?,
+            Default::default(),
+        )?;
+        Ok(())
+    });
+}
+
+#[test]
+#[rustfmt::skip]
+fn null_space_reaches_the_public_rust_api() {
+    with_ctx(|ctx| {
+        let _ = ctx.null_space(
+            ctx.parse("matrix((2,0),(0,3))", Default::default())?,
+            Default::default(),
+        )?;
+        Ok(())
+    });
+}
+
+#[test]
+#[rustfmt::skip]
+fn characteristic_polynomial_reaches_the_public_rust_api() {
+    with_ctx(|ctx| {
+        let _ = ctx.characteristic_polynomial(
+            ctx.parse("matrix((2,0),(0,3))", Default::default())?,
+            ctx.parse("x", Default::default())?,
+            Default::default(),
+        )?;
+        Ok(())
+    });
+}
+
+#[test]
+#[rustfmt::skip]
+fn matrix_power_reaches_the_public_rust_api() {
+    with_ctx(|ctx| {
+        let observed = ctx.matrix_power(
+            ctx.parse("matrix((2,0),(0,3))", Default::default())?,
+            &Integer::from_i64(1),
+            Default::default(),
+        )?;
+        let _ = ctx.force(observed)?;
+        Ok(())
+    });
+}
+
+#[test]
+#[rustfmt::skip]
+fn echelon_form_reaches_the_public_rust_api() {
+    with_ctx(|ctx| {
+        let _ = ctx.echelon_form(
+            ctx.parse("matrix((2,0),(0,3))", Default::default())?,
+            Default::default(),
+        )?;
+        Ok(())
+    });
+}
+
+#[test]
+#[rustfmt::skip]
+fn row_space_reaches_the_public_rust_api() {
+    with_ctx(|ctx| {
+        let _ = ctx.row_space(
+            ctx.parse("matrix((2,0),(0,3))", Default::default())?,
+            Default::default(),
+        )?;
+        Ok(())
+    });
+}
+
+#[test]
+#[rustfmt::skip]
+fn column_space_reaches_the_public_rust_api() {
+    with_ctx(|ctx| {
+        let _ = ctx.column_space(
+            ctx.parse("matrix((2,0),(0,3))", Default::default())?,
+            Default::default(),
+        )?;
+        Ok(())
+    });
+}
+
+#[test]
+#[rustfmt::skip]
+fn cofactor_reaches_the_public_rust_api() {
+    with_ctx(|ctx| {
+        let _ = ctx.cofactor(
+            ctx.parse("matrix((2,0),(0,3))", Default::default())?,
+            &Integer::from_i64(1),
+            &Integer::from_i64(1),
+            Default::default(),
+        )?;
+        Ok(())
+    });
+}
+
+#[test]
+#[rustfmt::skip]
+fn cofactor_matrix_reaches_the_public_rust_api() {
+    with_ctx(|ctx| {
+        let observed = ctx.cofactor_matrix(
+            ctx.parse("matrix((2,0),(0,3))", Default::default())?,
+            Default::default(),
+        )?;
+        let _ = ctx.force(observed)?;
+        Ok(())
+    });
+}
+
+#[test]
+#[rustfmt::skip]
+fn adjugate_reaches_the_public_rust_api() {
+    with_ctx(|ctx| {
+        let observed = ctx.adjugate(
+            ctx.parse("matrix((2,0),(0,3))", Default::default())?,
+            Default::default(),
+        )?;
+        let _ = ctx.force(observed)?;
+        Ok(())
+    });
+}
+
+#[test]
+#[rustfmt::skip]
+fn is_nilpotent_reaches_the_public_rust_api() {
+    with_ctx(|ctx| {
+        let _ = ctx.is_nilpotent(
+            ctx.parse("matrix((2,0),(0,3))", Default::default())?,
+            Default::default(),
+        )?;
         Ok(())
     });
 }

@@ -5,11 +5,147 @@ use verin::*;
 use crate::support::with_ctx;
 
 #[test]
+#[rustfmt::skip]
 fn hold_reaches_the_public_rust_api() {
     with_ctx(|ctx| {
-        let a0 = ctx.parse("x", Default::default())?;
-        let observed = ctx.hold(a0, Default::default())?;
+        let observed = ctx.hold(ctx.parse("x", Default::default())?, Default::default())?;
         assert_eq!(observed, ctx.parse("hold(x)", Default::default())?);
+        Ok(())
+    });
+}
+
+#[test]
+#[rustfmt::skip]
+fn pattern_variable_reaches_the_public_rust_api() {
+    with_ctx(|ctx| {
+        let _ = ctx.pattern_variable("reachability_argument", Default::default())?;
+        Ok(())
+    });
+}
+
+#[test]
+#[rustfmt::skip]
+fn pattern_variables_reaches_the_public_rust_api() {
+    with_ctx(|ctx| {
+        let _ = ctx.pattern_variables("reachability_argument", Default::default())?;
+        Ok(())
+    });
+}
+
+#[test]
+#[rustfmt::skip]
+fn rule_reaches_the_public_rust_api() {
+    with_ctx(|ctx| {
+        let _ = ctx.rule(
+            ctx.parse("x", Default::default())?,
+            ctx.parse("1/2", Default::default())?,
+            Default::default(),
+        )?;
+        Ok(())
+    });
+}
+
+#[test]
+#[rustfmt::skip]
+fn as_equation_reaches_the_public_rust_api() {
+    with_ctx(|ctx| {
+        let _ = ctx.as_equation(
+            ctx.parse("rule((t ↦ (pattern_variable(t, Complexes, (), ()), 2, true)))", Default::default())?,
+            Default::default(),
+        )?;
+        Ok(())
+    });
+}
+
+#[test]
+#[rustfmt::skip]
+fn replace_matching_reaches_the_public_rust_api() {
+    with_ctx(|ctx| {
+        let _ = ctx.replace_matching(
+            ctx.parse("x", Default::default())?,
+            &[ctx.parse("rule((t ↦ (pattern_variable(t, Complexes, (), ()), 2, true)))", Default::default())?],
+            Default::default(),
+        )?;
+        Ok(())
+    });
+}
+
+#[test]
+#[rustfmt::skip]
+fn free_symbols_reaches_the_public_rust_api() {
+    with_ctx(|ctx| {
+        let _ = ctx.free_symbols(ctx.parse("1/2", Default::default())?, Default::default())?;
+        Ok(())
+    });
+}
+
+#[test]
+#[rustfmt::skip]
+fn is_complete_reaches_the_public_rust_api() {
+    with_ctx(|ctx| {
+        let _ = ctx.is_complete(ctx.parse("1/2", Default::default())?, Default::default())?;
+        Ok(())
+    });
+}
+
+#[test]
+#[rustfmt::skip]
+fn incomplete_parts_reaches_the_public_rust_api() {
+    with_ctx(|ctx| {
+        let _ = ctx.incomplete_parts(ctx.parse("1/2", Default::default())?, Default::default())?;
+        Ok(())
+    });
+}
+
+#[test]
+#[rustfmt::skip]
+fn describe_reaches_the_public_rust_api() {
+    with_ctx(|ctx| {
+        let _ = ctx.describe(ctx.parse("1/2", Default::default())?, Default::default())?;
+        Ok(())
+    });
+}
+
+#[test]
+#[rustfmt::skip]
+fn operation_count_reaches_the_public_rust_api() {
+    with_ctx(|ctx| {
+        let _ = ctx.operation_count(ctx.parse("1/2", Default::default())?, Default::default())?;
+        Ok(())
+    });
+}
+
+#[test]
+#[rustfmt::skip]
+fn substitute_reaches_the_public_rust_api() {
+    with_ctx(|ctx| {
+        let _ = ctx.substitute(
+            ctx.parse("x + 1", Default::default())?,
+            &[(ctx.parse("x", Default::default())?, ctx.parse("2", Default::default())?)],
+            Default::default(),
+        )?;
+        Ok(())
+    });
+}
+
+#[test]
+#[rustfmt::skip]
+fn substitute_exact_reaches_the_public_rust_api() {
+    with_ctx(|ctx| {
+        let _ = ctx.substitute_exact(
+            ctx.parse("x + 1", Default::default())?,
+            &[(ctx.parse("x", Default::default())?, ctx.parse("2", Default::default())?)],
+            Default::default(),
+        )?;
+        Ok(())
+    });
+}
+
+#[test]
+#[rustfmt::skip]
+fn lift_repeated_reaches_the_public_rust_api() {
+    with_ctx(|ctx| {
+        let _ = ctx.lift_repeated(ctx.parse("1/2", Default::default())?, Default::default())?;
         Ok(())
     });
 }

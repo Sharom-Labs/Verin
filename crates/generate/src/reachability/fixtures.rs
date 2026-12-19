@@ -1,0 +1,108 @@
+//! Small, valid operands shared by the generated calls in all three bindings.
+//! Most come from the declared argument shape; semantic refinements (e.g. a
+//! polynomial's generator or a scoped ring element) are supplied here.
+
+use verin_declarations::{Operation, Parameter, Type};
+
+use Input::{Expr as E, Integer as I, List as L, Text as T};
+
+#[derive(Clone, Copy)]
+pub(super) enum Input {
+    Expr(&'static str),
+    Integer(i64),
+    Text(&'static str),
+    List(&'static [Input]),
+    Ring,
+    RingElement,
+}
+
+const MATRIX: Input = E("matrix((2,0),(0,3))");
+const X: Input = E("x");
+const XS: Input = L(&[X]);
+const COND: Input = E("x = 1");
+const POLYNOMIAL: Input = E("x^2 - 1");
+const SOLUTION: Input = E("solution((x = 1,), (x,), FiniteSet(1))");
+const SERIES: Input = E("truncated_series(x, 0, 0, 0, 3, 0, 1, 1, 1/2)");
+const INTERVAL: Input = E("Interval(1, 2, false, false)");
+const RECTANGLE: Input = E("ComplexInterval(Interval(1,2,false,false), Interval(3,4,false,false))");
+const RULE: Input = E("rule((t ↦ (pattern_variable(t, Complexes, (), ()), 2, true)))");
+
+pub(super) fn argument(op: &Operation, p: &Parameter) -> Input {
+    match (op.name, p.name) {
+        ("polynomial_ring.apply", "ring") => Input::Ring,
+        ("ring" | "polynomial_ring.evaluate", "expression") => Input::RingElement,
+        ("polynomial_ring", "coefficient_domain") => E("Rationals"),
+        ("degree" | "reduce" | "is_in_ideal", "expression") => POLYNOMIAL,
+        (
+            "gcd" | "pseudo_remainder" | "subresultants" | "resultant" | "discriminant",
+            "expression",
+        ) => POLYNOMIAL,
+        ("gcd" | "pseudo_remainder" | "subresultants" | "resultant", "other") => E("x - 1"),
+        ("root_of", "index") => I(0),
+        ("to_root" | "minimal_polynomial", "expression") => E("sqrt(2)"),
+        ("sum" | "product", "expression" | "variables") => X,
+        ("sum" | "product", "over") => E("(1, 3)"),
+        (_, "answer") if p.kind == Type::NoLimit => {
+            E("no_limit(1/x, x, 0, one_sided_limits(-infinity, infinity))")
+        }
+        (_, "series") => SERIES,
+        ("coefficient_of", "power") => E("x^2"),
+        ("limit" | "series_expansion" | "derivative" | "integrate", "expression") => E("x^2"),
+        ("element_of", "set") => E("Reals"),
+        ("arcosh", _) => E("2"),
+        ("phase", _) => E("I"),
+        ("matrix_add" | "matrix_multiply", "other") => MATRIX,
+        ("linear_solve", "right_side") => E("matrix((4,), (9,))"),
+        ("complex_interval", _) => INTERVAL,
+        ("complex_interval_real" | "complex_interval_imaginary", _) => RECTANGLE,
+        ("parse", _) => T("x + 1"),
+        ("rule", "pattern") => X,
+        ("as_equation", _) => RULE,
+        ("replace_matching", "pattern") => L(&[RULE]),
+        ("replace_matching", "expression") => X,
+        ("substitute" | "substitute_exact", "expression") => E("x + 1"),
+        ("substitute" | "substitute_exact", "replacements") => L(&[L(&[X, E("2")])]),
+        ("operator.from_formula", _) => E("(f ↦ f)"),
+        ("operator.apply", "f") => E("sin"),
+        ("solve", "expression") => COND,
+        ("explicit", _) | ("when", "expression") => SOLUTION,
+        ("jacobian", "matrix") => E("matrix((x,), (x^2,))"),
+        ("convert_units" | "as_kind", "expression") => E("1[m]"),
+        ("unit", _) => T("m"),
+        ("quantity_kind", _) => T("length"),
+        (name, _) if name.starts_with("solution_") => SOLUTION,
+        (_, "matrix") => MATRIX,
+        (_, "polynomial") => E("x^2 - 2"),
+        (_, "polynomials") => L(&[E("x - 1")]),
+        (_, "variable") => X,
+        (_, "variables" | "unknowns") if p.kind == Type::List(&Type::Expression) => XS,
+        _ => match p.kind {
+            Type::Integer => I(1 + i64::from(op.name == "finite_field")),
+            Type::Text => T("reachability_argument"),
+            Type::DecimalLiteral => T("0.125"),
+            Type::RingNames => T("reachability_ring_x"),
+            Type::Expression | Type::FloatInput | Type::RingValues => E("1/2"),
+            Type::Condition => COND,
+            Type::Matrix | Type::MatrixInput => MATRIX,
+            Type::Float => E("Float(1/8,bits=53)"),
+            Type::Approximation => E("numeric(1/3,bits=53)"),
+            Type::Operator => E("Operator((f ↦ f))"),
+            Type::OffsetScale => E("[celsius]"),
+            Type::UnitTarget => E("[cm]"),
+            Type::QuantityKind => E("Quantities(0, Reals)"),
+            _ => panic!(
+                "no reachability fixture for {}.{} ({:?})",
+                op.name, p.name, p.kind
+            ),
+        },
+    }
+}
+
+// The two operations that require a non-default option for a bounded test.
+pub(super) fn option(op: &Operation) -> Option<(&'static str, Input)> {
+    match op.name {
+        "series_expansion" => Some(("up_to", E("3"))),
+        "limit" => Some(("to", E("0"))),
+        _ => None,
+    }
+}

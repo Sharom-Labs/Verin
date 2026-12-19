@@ -40,9 +40,121 @@ def test_public_operation(public_operation, owner, member, mode):
     public_operation(owner, member, mode)
 
 
+def test_call_log():
+    v.log(v.Expression.parse("1/2"))
+
+
+def test_call_sin():
+    v.sin(v.Expression.parse("1/2"))
+
+
+def test_call_cos():
+    v.cos(v.Expression.parse("1/2"))
+
+
+def test_call_tan():
+    v.tan(v.Expression.parse("1/2"))
+
+
+def test_call_sqrt():
+    v.sqrt(v.Expression.parse("1/2"))
+
+
+def test_call_arcsin():
+    v.arcsin(v.Expression.parse("1/2"))
+
+
+def test_call_arccos():
+    v.arccos(v.Expression.parse("1/2"))
+
+
+def test_call_arctan():
+    v.arctan(v.Expression.parse("1/2"))
+
+
 def test_call_arctan_xy():
     assert v.arctan(x=v.Expression.parse("1"), y=v.Expression.parse("1")) == v.Expression.parse("pi/4")
 
 
+def test_call_sinh():
+    v.sinh(v.Expression.parse("1/2"))
+
+
+def test_call_cosh():
+    v.cosh(v.Expression.parse("1/2"))
+
+
+def test_call_tanh():
+    v.tanh(v.Expression.parse("1/2"))
+
+
+def test_call_arsinh():
+    v.arsinh(v.Expression.parse("1/2"))
+
+
+def test_call_arcosh():
+    v.arcosh(v.Expression.parse("2"))
+
+
+def test_call_artanh():
+    v.artanh(v.Expression.parse("1/2"))
+
+
+def test_call_sec():
+    v.sec(v.Expression.parse("1/2"))
+
+
+def test_call_csc():
+    v.csc(v.Expression.parse("1/2"))
+
+
+def test_call_cot():
+    v.cot(v.Expression.parse("1/2"))
+
+
+def test_call_sech():
+    v.sech(v.Expression.parse("1/2"))
+
+
+def test_call_csch():
+    v.csch(v.Expression.parse("1/2"))
+
+
+def test_call_coth():
+    v.coth(v.Expression.parse("1/2"))
+
+
 def test_call_pi():
     assert v.pi == v.Expression.parse("pi")
+
+
+def test_call_e():
+    v.E
+
+
+def test_call_i():
+    v.I
+
+
+def test_call_magnitude():
+    v.Expression.parse("1/2").magnitude()
+
+
+def test_call_conjugate():
+    v.Expression.parse("1/2").conjugate()
+
+
+def test_call_real_part():
+    v.Expression.parse("1/2").real_part()
+
+
+def test_call_imaginary_part():
+    v.Expression.parse("1/2").imaginary_part()
+
+
+def test_call_sign():
+    v.Expression.parse("1/2").sign()
+
+
+def test_call_phase():
+    v.Expression.parse("I").phase()

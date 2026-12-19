@@ -11,7 +11,7 @@ import verin as v
     ("Expression", "solution_cases", "call"),
     ("Expression", "solution_values", "call"),
     ("Expression", "solution_unknowns", "call"),
-    ("Expression", "solution_set", "call"),
+    ("Solution", "solution_set", "property"),
     ("Expression", "solution_is_finite", "call"),
     ("Expression", "solution_free_unknowns", "call"),
     ("Expression", "solution_introduced_symbols", "call"),
@@ -20,3 +20,51 @@ import verin as v
 ])
 def test_public_operation(public_operation, owner, member, mode):
     public_operation(owner, member, mode)
+
+
+def test_call_solve():
+    v.Expression.parse("x = 1").solve(*[v.Expression.parse("x")])
+
+
+def test_call_explicit():
+    v.Expression.parse("solution((x = 1,), (x,), FiniteSet(1))").explicit()
+
+
+def test_call_when():
+    v.Expression.parse("solution((x = 1,), (x,), FiniteSet(1))").when(v.Expression.parse("x = 1"))
+
+
+def test_call_solution_cases():
+    v.Expression.parse("solution((x = 1,), (x,), FiniteSet(1))").solution_cases()
+
+
+def test_call_solution_values():
+    v.Expression.parse("solution((x = 1,), (x,), FiniteSet(1))").solution_values()
+
+
+def test_call_solution_unknowns():
+    v.Expression.parse("solution((x = 1,), (x,), FiniteSet(1))").solution_unknowns()
+
+
+def test_call_solution_set():
+    v.Expression.parse("solution((x = 1,), (x,), FiniteSet(1))").solution_set
+
+
+def test_call_solution_is_finite():
+    v.Expression.parse("solution((x = 1,), (x,), FiniteSet(1))").solution_is_finite()
+
+
+def test_call_solution_free_unknowns():
+    v.Expression.parse("solution((x = 1,), (x,), FiniteSet(1))").solution_free_unknowns()
+
+
+def test_call_solution_introduced_symbols():
+    v.Expression.parse("solution((x = 1,), (x,), FiniteSet(1))").solution_introduced_symbols()
+
+
+def test_call_solution_general():
+    v.Expression.parse("solution((x = 1,), (x,), FiniteSet(1))").solution_general()
+
+
+def test_call_solution_definedness():
+    v.Expression.parse("solution((x = 1,), (x,), FiniteSet(1))").solution_definedness()

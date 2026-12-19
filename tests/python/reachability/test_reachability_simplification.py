@@ -14,3 +14,7 @@ def test_public_operation(public_operation, owner, member, mode):
 
 def test_call_simplify():
     assert v.Expression.parse("sin(x)^2+cos(x)^2").simplify() == v.Expression.parse("1")
+
+
+def test_call_simplify_report():
+    v.Expression.parse("1/2").simplify.report()

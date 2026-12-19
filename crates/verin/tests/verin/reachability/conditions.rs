@@ -5,12 +5,150 @@ use verin::*;
 use crate::support::with_ctx;
 
 #[test]
+#[rustfmt::skip]
+fn equal_to_reaches_the_public_rust_api() {
+    with_ctx(|ctx| {
+        let _ = ctx.equal_to(
+            ctx.parse("1/2", Default::default())?,
+            ctx.parse("1/2", Default::default())?,
+            Default::default(),
+        )?;
+        Ok(())
+    });
+}
+
+#[test]
+#[rustfmt::skip]
+fn not_equal_to_reaches_the_public_rust_api() {
+    with_ctx(|ctx| {
+        let _ = ctx.not_equal_to(
+            ctx.parse("1/2", Default::default())?,
+            ctx.parse("1/2", Default::default())?,
+            Default::default(),
+        )?;
+        Ok(())
+    });
+}
+
+#[test]
+#[rustfmt::skip]
 fn less_than_reaches_the_public_rust_api() {
     with_ctx(|ctx| {
-        let a0 = ctx.parse("x", Default::default())?;
-        let a1 = ctx.parse("3", Default::default())?;
-        let observed = ctx.less_than(a0, a1, Default::default())?;
+        let observed = ctx.less_than(
+            ctx.parse("x", Default::default())?,
+            ctx.parse("3", Default::default())?,
+            Default::default(),
+        )?;
         assert_eq!(observed, ctx.parse("x<3", Default::default())?);
+        Ok(())
+    });
+}
+
+#[test]
+#[rustfmt::skip]
+fn less_than_or_equal_to_reaches_the_public_rust_api() {
+    with_ctx(|ctx| {
+        let _ = ctx.less_than_or_equal_to(
+            ctx.parse("1/2", Default::default())?,
+            ctx.parse("1/2", Default::default())?,
+            Default::default(),
+        )?;
+        Ok(())
+    });
+}
+
+#[test]
+#[rustfmt::skip]
+fn greater_than_reaches_the_public_rust_api() {
+    with_ctx(|ctx| {
+        let _ = ctx.greater_than(
+            ctx.parse("1/2", Default::default())?,
+            ctx.parse("1/2", Default::default())?,
+            Default::default(),
+        )?;
+        Ok(())
+    });
+}
+
+#[test]
+#[rustfmt::skip]
+fn greater_than_or_equal_to_reaches_the_public_rust_api() {
+    with_ctx(|ctx| {
+        let _ = ctx.greater_than_or_equal_to(
+            ctx.parse("1/2", Default::default())?,
+            ctx.parse("1/2", Default::default())?,
+            Default::default(),
+        )?;
+        Ok(())
+    });
+}
+
+#[test]
+#[rustfmt::skip]
+fn element_of_reaches_the_public_rust_api() {
+    with_ctx(|ctx| {
+        let _ = ctx.element_of(
+            ctx.parse("1/2", Default::default())?,
+            ctx.parse("Reals", Default::default())?,
+            Default::default(),
+        )?;
+        Ok(())
+    });
+}
+
+#[test]
+#[rustfmt::skip]
+fn implies_reaches_the_public_rust_api() {
+    with_ctx(|ctx| {
+        let _ = ctx.implies(
+            ctx.parse("x = 1", Default::default())?,
+            ctx.parse("x = 1", Default::default())?,
+            Default::default(),
+        )?;
+        Ok(())
+    });
+}
+
+#[test]
+#[rustfmt::skip]
+fn always_reaches_the_public_rust_api() {
+    with_ctx(|ctx| {
+        let _ = ctx.always(ctx.parse("x = 1", Default::default())?, Default::default())?;
+        Ok(())
+    });
+}
+
+#[test]
+#[rustfmt::skip]
+fn sometimes_reaches_the_public_rust_api() {
+    with_ctx(|ctx| {
+        let _ = ctx.sometimes(ctx.parse("x = 1", Default::default())?, Default::default())?;
+        Ok(())
+    });
+}
+
+#[test]
+#[rustfmt::skip]
+fn allows_reaches_the_public_rust_api() {
+    with_ctx(|ctx| {
+        let _ = ctx.allows(
+            ctx.parse("1/2", Default::default())?,
+            ctx.parse("x = 1", Default::default())?,
+            Default::default(),
+        )?;
+        Ok(())
+    });
+}
+
+#[test]
+#[rustfmt::skip]
+fn assume_reaches_the_public_rust_api() {
+    with_ctx(|ctx| {
+        let _ = ctx.assume(
+            ctx.parse("1/2", Default::default())?,
+            ctx.parse("x = 1", Default::default())?,
+            Default::default(),
+        )?;
         Ok(())
     });
 }

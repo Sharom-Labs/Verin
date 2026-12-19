@@ -24,3 +24,64 @@ CHECK_C_SYMBOL(verin_solution_general);
 CHECK_C_SYMBOL(verin_solution_general_options_init);
 CHECK_C_SYMBOL(verin_solution_definedness);
 CHECK_C_SYMBOL(verin_solution_definedness_options_init);
+{
+    verin_value* a1_0 = verin_value_new_expression(parse(ctx, "x"));
+    CHECK(a1_0 != NULL);
+    const verin_value* a1_items[] = { a1_0 };
+    verin_value* a1 = NULL;
+    CHECK(verin_value_new_list(a1_items, 1, &a1) == VERIN_OK);
+    verin_expression result = VERIN_NO_EXPRESSION;
+    check_operation_status(ctx, verin_solve(ctx, parse(ctx, "x = 1"), a1, NULL, &result), "verin_solve");
+    verin_value_free(a1);
+    verin_value_free(a1_0);
+}
+{
+    verin_expression result = VERIN_NO_EXPRESSION;
+    check_operation_status(ctx, verin_explicit(ctx, parse(ctx, "solution((x = 1,), (x,), FiniteSet(1))"), NULL, &result), "verin_explicit");
+}
+{
+    verin_expression result = VERIN_NO_EXPRESSION;
+    check_operation_status(ctx, verin_when(ctx, parse(ctx, "solution((x = 1,), (x,), FiniteSet(1))"), parse(ctx, "x = 1"), NULL, &result), "verin_when");
+}
+{
+    verin_value* result = NULL;
+    check_operation_status(ctx, verin_solution_cases(ctx, parse(ctx, "solution((x = 1,), (x,), FiniteSet(1))"), NULL, &result), "verin_solution_cases");
+    verin_value_free(result);
+}
+{
+    verin_value* result = NULL;
+    check_operation_status(ctx, verin_solution_values(ctx, parse(ctx, "solution((x = 1,), (x,), FiniteSet(1))"), NULL, &result), "verin_solution_values");
+    verin_value_free(result);
+}
+{
+    verin_value* result = NULL;
+    check_operation_status(ctx, verin_solution_unknowns(ctx, parse(ctx, "solution((x = 1,), (x,), FiniteSet(1))"), NULL, &result), "verin_solution_unknowns");
+    verin_value_free(result);
+}
+{
+    verin_expression result = VERIN_NO_EXPRESSION;
+    check_operation_status(ctx, verin_solution_set(ctx, parse(ctx, "solution((x = 1,), (x,), FiniteSet(1))"), NULL, &result), "verin_solution_set");
+}
+{
+    verin_truth result = VERIN_UNKNOWN;
+    check_operation_status(ctx, verin_solution_is_finite(ctx, parse(ctx, "solution((x = 1,), (x,), FiniteSet(1))"), NULL, &result), "verin_solution_is_finite");
+}
+{
+    verin_value* result = NULL;
+    check_operation_status(ctx, verin_solution_free_unknowns(ctx, parse(ctx, "solution((x = 1,), (x,), FiniteSet(1))"), NULL, &result), "verin_solution_free_unknowns");
+    verin_value_free(result);
+}
+{
+    verin_value* result = NULL;
+    check_operation_status(ctx, verin_solution_introduced_symbols(ctx, parse(ctx, "solution((x = 1,), (x,), FiniteSet(1))"), NULL, &result), "verin_solution_introduced_symbols");
+    verin_value_free(result);
+}
+{
+    verin_value* result = NULL;
+    check_operation_status(ctx, verin_solution_general(ctx, parse(ctx, "solution((x = 1,), (x,), FiniteSet(1))"), NULL, &result), "verin_solution_general");
+    verin_value_free(result);
+}
+{
+    verin_expression result = VERIN_NO_EXPRESSION;
+    check_operation_status(ctx, verin_solution_definedness(ctx, parse(ctx, "solution((x = 1,), (x,), FiniteSet(1))"), NULL, &result), "verin_solution_definedness");
+}

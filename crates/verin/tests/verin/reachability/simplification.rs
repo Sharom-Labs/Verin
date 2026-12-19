@@ -5,11 +5,23 @@ use verin::*;
 use crate::support::with_ctx;
 
 #[test]
+#[rustfmt::skip]
 fn simplify_reaches_the_public_rust_api() {
     with_ctx(|ctx| {
-        let a0 = ctx.parse("sin(x)^2+cos(x)^2", Default::default())?;
-        let observed = ctx.simplify(a0, Default::default())?;
+        let observed = ctx.simplify(
+            ctx.parse("sin(x)^2+cos(x)^2", Default::default())?,
+            Default::default(),
+        )?;
         assert_eq!(observed, ctx.parse("1", Default::default())?);
+        Ok(())
+    });
+}
+
+#[test]
+#[rustfmt::skip]
+fn simplify_report_reaches_the_public_rust_api() {
+    with_ctx(|ctx| {
+        let _ = ctx.simplify_report(ctx.parse("1/2", Default::default())?, Default::default())?;
         Ok(())
     });
 }

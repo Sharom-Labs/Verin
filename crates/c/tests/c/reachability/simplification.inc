@@ -2,15 +2,19 @@
 CHECK_C_SYMBOL(verin_simplify);
 CHECK_C_SYMBOL(verin_simplify_options_init);
 CHECK_C_SYMBOL(verin_simplify_lazy);
-{
-    verin_expression typed = VERIN_NO_EXPRESSION;
-    verin_expression a0 = parse(ctx, "sin(x)^2+cos(x)^2");
-    verin_value* v0 = verin_value_new_expression(a0);
-    CHECK(v0 != NULL);
-    CHECK(verin_simplify(ctx, a0, NULL, &typed) == VERIN_OK);
-    const verin_value* args[] = { v0 };
-    check_c_result(ctx, "simplify", args, 1, typed, "1");
-    verin_value_free(v0);
-}
 CHECK_C_SYMBOL(verin_simplify_report);
 CHECK_C_SYMBOL(verin_simplify_report_options_init);
+{
+    verin_expression result = VERIN_NO_EXPRESSION;
+    check_operation_status(ctx, verin_simplify(ctx, parse(ctx, "sin(x)^2+cos(x)^2"), NULL, &result), "verin_simplify");
+    verin_value* g0 = verin_value_new_expression(parse(ctx, "sin(x)^2+cos(x)^2"));
+    CHECK(g0 != NULL);
+    const verin_value* args[] = { g0 };
+    check_c_result(ctx, "simplify", args, 1, result, "1");
+    verin_value_free(g0);
+}
+{
+    verin_value* result = NULL;
+    check_operation_status(ctx, verin_simplify_report(ctx, parse(ctx, "1/2"), NULL, &result), "verin_simplify_report");
+    verin_value_free(result);
+}

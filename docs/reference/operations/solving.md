@@ -98,7 +98,7 @@ Returns the unknowns solved for, in order.
 
 Returns the answer set: a set (`FiniteSet`, `ImageSet`, their `Union`, with the unevaluated `solve(...)` for what was not found), or a piecewise value of sets for cases.
 
-- Python: `value.solution_set(…)`
+- Python: `solution.solution_set`
 - Rust: `ctx.solution_set(…)`
 - C: `verin_solution_set(…)`
 - Result: `expression`

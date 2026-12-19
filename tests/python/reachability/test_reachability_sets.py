@@ -13,5 +13,13 @@ def test_public_operation(public_operation, owner, member, mode):
     public_operation(owner, member, mode)
 
 
+def test_call_operator_from_formula():
+    v.Operator.from_formula(v.Expression.parse("(f ↦ f)"))
+
+
 def test_call_operator_apply():
     assert v.Expression.parse("Operator((f ↦ f))")(v.Expression.parse("sin")) == v.Expression.parse("sin")
+
+
+def test_call_operator_is_linear():
+    v.Expression.parse("Operator((f ↦ f))").is_linear

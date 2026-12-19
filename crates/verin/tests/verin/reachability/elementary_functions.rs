@@ -5,21 +5,277 @@ use verin::*;
 use crate::support::with_ctx;
 
 #[test]
+#[rustfmt::skip]
+fn log_reaches_the_public_rust_api() {
+    with_ctx(|ctx| {
+        let _ = ctx.log(ctx.parse("1/2", Default::default())?, Default::default())?;
+        Ok(())
+    });
+}
+
+#[test]
+#[rustfmt::skip]
+fn sin_reaches_the_public_rust_api() {
+    with_ctx(|ctx| {
+        let _ = ctx.sin(ctx.parse("1/2", Default::default())?, Default::default())?;
+        Ok(())
+    });
+}
+
+#[test]
+#[rustfmt::skip]
+fn cos_reaches_the_public_rust_api() {
+    with_ctx(|ctx| {
+        let _ = ctx.cos(ctx.parse("1/2", Default::default())?, Default::default())?;
+        Ok(())
+    });
+}
+
+#[test]
+#[rustfmt::skip]
+fn tan_reaches_the_public_rust_api() {
+    with_ctx(|ctx| {
+        let _ = ctx.tan(ctx.parse("1/2", Default::default())?, Default::default())?;
+        Ok(())
+    });
+}
+
+#[test]
+#[rustfmt::skip]
+fn sqrt_reaches_the_public_rust_api() {
+    with_ctx(|ctx| {
+        let _ = ctx.sqrt(ctx.parse("1/2", Default::default())?, Default::default())?;
+        Ok(())
+    });
+}
+
+#[test]
+#[rustfmt::skip]
+fn arcsin_reaches_the_public_rust_api() {
+    with_ctx(|ctx| {
+        let _ = ctx.arcsin(ctx.parse("1/2", Default::default())?, Default::default())?;
+        Ok(())
+    });
+}
+
+#[test]
+#[rustfmt::skip]
+fn arccos_reaches_the_public_rust_api() {
+    with_ctx(|ctx| {
+        let _ = ctx.arccos(ctx.parse("1/2", Default::default())?, Default::default())?;
+        Ok(())
+    });
+}
+
+#[test]
+#[rustfmt::skip]
+fn arctan_reaches_the_public_rust_api() {
+    with_ctx(|ctx| {
+        let _ = ctx.arctan(ctx.parse("1/2", Default::default())?, Default::default())?;
+        Ok(())
+    });
+}
+
+#[test]
+#[rustfmt::skip]
 fn arctan_xy_reaches_the_public_rust_api() {
     with_ctx(|ctx| {
-        let a0 = ctx.parse("1", Default::default())?;
-        let a1 = ctx.parse("1", Default::default())?;
-        let observed = ctx.arctan_xy(a0, a1, Default::default())?;
+        let observed = ctx.arctan_xy(
+            ctx.parse("1", Default::default())?,
+            ctx.parse("1", Default::default())?,
+            Default::default(),
+        )?;
         assert_eq!(observed, ctx.parse("pi/4", Default::default())?);
         Ok(())
     });
 }
 
 #[test]
+#[rustfmt::skip]
+fn sinh_reaches_the_public_rust_api() {
+    with_ctx(|ctx| {
+        let _ = ctx.sinh(ctx.parse("1/2", Default::default())?, Default::default())?;
+        Ok(())
+    });
+}
+
+#[test]
+#[rustfmt::skip]
+fn cosh_reaches_the_public_rust_api() {
+    with_ctx(|ctx| {
+        let _ = ctx.cosh(ctx.parse("1/2", Default::default())?, Default::default())?;
+        Ok(())
+    });
+}
+
+#[test]
+#[rustfmt::skip]
+fn tanh_reaches_the_public_rust_api() {
+    with_ctx(|ctx| {
+        let _ = ctx.tanh(ctx.parse("1/2", Default::default())?, Default::default())?;
+        Ok(())
+    });
+}
+
+#[test]
+#[rustfmt::skip]
+fn arsinh_reaches_the_public_rust_api() {
+    with_ctx(|ctx| {
+        let _ = ctx.arsinh(ctx.parse("1/2", Default::default())?, Default::default())?;
+        Ok(())
+    });
+}
+
+#[test]
+#[rustfmt::skip]
+fn arcosh_reaches_the_public_rust_api() {
+    with_ctx(|ctx| {
+        let _ = ctx.arcosh(ctx.parse("2", Default::default())?, Default::default())?;
+        Ok(())
+    });
+}
+
+#[test]
+#[rustfmt::skip]
+fn artanh_reaches_the_public_rust_api() {
+    with_ctx(|ctx| {
+        let _ = ctx.artanh(ctx.parse("1/2", Default::default())?, Default::default())?;
+        Ok(())
+    });
+}
+
+#[test]
+#[rustfmt::skip]
+fn sec_reaches_the_public_rust_api() {
+    with_ctx(|ctx| {
+        let _ = ctx.sec(ctx.parse("1/2", Default::default())?, Default::default())?;
+        Ok(())
+    });
+}
+
+#[test]
+#[rustfmt::skip]
+fn csc_reaches_the_public_rust_api() {
+    with_ctx(|ctx| {
+        let _ = ctx.csc(ctx.parse("1/2", Default::default())?, Default::default())?;
+        Ok(())
+    });
+}
+
+#[test]
+#[rustfmt::skip]
+fn cot_reaches_the_public_rust_api() {
+    with_ctx(|ctx| {
+        let _ = ctx.cot(ctx.parse("1/2", Default::default())?, Default::default())?;
+        Ok(())
+    });
+}
+
+#[test]
+#[rustfmt::skip]
+fn sech_reaches_the_public_rust_api() {
+    with_ctx(|ctx| {
+        let _ = ctx.sech(ctx.parse("1/2", Default::default())?, Default::default())?;
+        Ok(())
+    });
+}
+
+#[test]
+#[rustfmt::skip]
+fn csch_reaches_the_public_rust_api() {
+    with_ctx(|ctx| {
+        let _ = ctx.csch(ctx.parse("1/2", Default::default())?, Default::default())?;
+        Ok(())
+    });
+}
+
+#[test]
+#[rustfmt::skip]
+fn coth_reaches_the_public_rust_api() {
+    with_ctx(|ctx| {
+        let _ = ctx.coth(ctx.parse("1/2", Default::default())?, Default::default())?;
+        Ok(())
+    });
+}
+
+#[test]
+#[rustfmt::skip]
 fn pi_reaches_the_public_rust_api() {
     with_ctx(|ctx| {
         let observed = ctx.pi(Default::default())?;
         assert_eq!(observed, ctx.parse("pi", Default::default())?);
+        Ok(())
+    });
+}
+
+#[test]
+#[rustfmt::skip]
+fn e_reaches_the_public_rust_api() {
+    with_ctx(|ctx| {
+        let _ = ctx.e(Default::default())?;
+        Ok(())
+    });
+}
+
+#[test]
+#[rustfmt::skip]
+fn i_reaches_the_public_rust_api() {
+    with_ctx(|ctx| {
+        let _ = ctx.i(Default::default())?;
+        Ok(())
+    });
+}
+
+#[test]
+#[rustfmt::skip]
+fn magnitude_reaches_the_public_rust_api() {
+    with_ctx(|ctx| {
+        let _ = ctx.magnitude(ctx.parse("1/2", Default::default())?, Default::default())?;
+        Ok(())
+    });
+}
+
+#[test]
+#[rustfmt::skip]
+fn conjugate_reaches_the_public_rust_api() {
+    with_ctx(|ctx| {
+        let _ = ctx.conjugate(ctx.parse("1/2", Default::default())?, Default::default())?;
+        Ok(())
+    });
+}
+
+#[test]
+#[rustfmt::skip]
+fn real_part_reaches_the_public_rust_api() {
+    with_ctx(|ctx| {
+        let _ = ctx.real_part(ctx.parse("1/2", Default::default())?, Default::default())?;
+        Ok(())
+    });
+}
+
+#[test]
+#[rustfmt::skip]
+fn imaginary_part_reaches_the_public_rust_api() {
+    with_ctx(|ctx| {
+        let _ = ctx.imaginary_part(ctx.parse("1/2", Default::default())?, Default::default())?;
+        Ok(())
+    });
+}
+
+#[test]
+#[rustfmt::skip]
+fn sign_reaches_the_public_rust_api() {
+    with_ctx(|ctx| {
+        let _ = ctx.sign(ctx.parse("1/2", Default::default())?, Default::default())?;
+        Ok(())
+    });
+}
+
+#[test]
+#[rustfmt::skip]
+fn phase_reaches_the_public_rust_api() {
+    with_ctx(|ctx| {
+        let _ = ctx.phase(ctx.parse("I", Default::default())?, Default::default())?;
         Ok(())
     });
 }

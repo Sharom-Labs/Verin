@@ -7,19 +7,35 @@ CHECK_C_SYMBOL(verin_real_roots);
 CHECK_C_SYMBOL(verin_real_roots_options_init);
 CHECK_C_SYMBOL(verin_minimal_polynomial);
 CHECK_C_SYMBOL(verin_minimal_polynomial_options_init);
-{
-    verin_expression typed = VERIN_NO_EXPRESSION;
-    verin_expression a0 = parse(ctx, "sqrt(2)");
-    verin_value* v0 = verin_value_new_expression(a0);
-    CHECK(v0 != NULL);
-    verin_expression a1 = parse(ctx, "x");
-    verin_value* v1 = verin_value_new_expression(a1);
-    CHECK(v1 != NULL);
-    CHECK(verin_minimal_polynomial(ctx, a0, a1, NULL, &typed) == VERIN_OK);
-    const verin_value* args[] = { v0, v1 };
-    check_c_result(ctx, "minimal_polynomial", args, 2, typed, "x^2-2");
-    verin_value_free(v0);
-    verin_value_free(v1);
-}
 CHECK_C_SYMBOL(verin_to_root);
 CHECK_C_SYMBOL(verin_to_root_options_init);
+{
+    verin_expression result = VERIN_NO_EXPRESSION;
+    check_operation_status(ctx, verin_root_of(ctx, parse(ctx, "x^2 - 2"), parse(ctx, "x"), 0, NULL, &result), "verin_root_of");
+}
+{
+    verin_value* result = NULL;
+    check_operation_status(ctx, verin_all_roots(ctx, parse(ctx, "x^2 - 2"), parse(ctx, "x"), NULL, &result), "verin_all_roots");
+    verin_value_free(result);
+}
+{
+    verin_value* result = NULL;
+    check_operation_status(ctx, verin_real_roots(ctx, parse(ctx, "x^2 - 2"), parse(ctx, "x"), NULL, &result), "verin_real_roots");
+    verin_value_free(result);
+}
+{
+    verin_expression result = VERIN_NO_EXPRESSION;
+    check_operation_status(ctx, verin_minimal_polynomial(ctx, parse(ctx, "sqrt(2)"), parse(ctx, "x"), NULL, &result), "verin_minimal_polynomial");
+    verin_value* g0 = verin_value_new_expression(parse(ctx, "sqrt(2)"));
+    CHECK(g0 != NULL);
+    verin_value* g1 = verin_value_new_expression(parse(ctx, "x"));
+    CHECK(g1 != NULL);
+    const verin_value* args[] = { g0, g1 };
+    check_c_result(ctx, "minimal_polynomial", args, 2, result, "x^2-2");
+    verin_value_free(g1);
+    verin_value_free(g0);
+}
+{
+    verin_expression result = VERIN_NO_EXPRESSION;
+    check_operation_status(ctx, verin_to_root(ctx, parse(ctx, "sqrt(2)"), NULL, &result), "verin_to_root");
+}
