@@ -475,16 +475,35 @@ pub(crate) struct Tools<'c, 'w> {
 }
 
 impl<'c, 'w> Tools<'c, 'w> {
-    pub(crate) fn new(ctx: &'c Ctx<'w>) -> Tools<'c, 'w> {
-        let registry = ctx.registry();
+    pub(crate) fn new(ctx: &'c Ctx<'w>, methods: u64) -> Tools<'c, 'w> {
+        const MATCHING: u64 = 1 << method_index("trig.matching");
+        const CHECKED_TRIG: u64 = 1 << method_index("trig");
+        let (sinh, cosh) = if methods & (MATCHING | CHECKED_TRIG) != 0 {
+            let registry = ctx.registry();
+            (registry.function("sinh"), registry.function("cosh"))
+        } else {
+            (None, None)
+        };
         Tools {
             ctx,
             measure: Measure::new(ctx),
-            sinh: registry.function("sinh"),
-            cosh: registry.function("cosh"),
+            sinh,
+            cosh,
             special: SpecialHeads::default(),
-            matching_selected: false,
+            matching_selected: methods & MATCHING != 0,
             exploring: false,
+        }
+    }
+
+    pub(crate) fn with_context<'b>(&self, ctx: &'b Ctx<'w>) -> Tools<'b, 'w> {
+        Tools {
+            ctx,
+            measure: Measure::new(ctx),
+            sinh: self.sinh,
+            cosh: self.cosh,
+            special: self.special,
+            matching_selected: self.matching_selected,
+            exploring: self.exploring,
         }
     }
 

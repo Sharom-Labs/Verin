@@ -70,10 +70,31 @@ pub(crate) fn simplify_impl(
             },
         ));
     }
+    // A small tree without a circular wave offers no Fu move, in either
+    // phase. Leave explicitly budgeted, weighted and custom calls on the
+    // regular path so their costs and stops retain the same meaning.
+    if matches!(options.methods.as_slice(), [method] if METHODS[*method].name == "trig.fu")
+        && options.custom.is_empty()
+        && options.weights.is_empty()
+        && options.cost_function.is_none()
+        && options.time_budget.is_none()
+        && options.memory_budget.is_none()
+        && !search::may_have_circular_wave(ctx, value, &mut 16)?
+    {
+        ctx.check()?;
+        return Ok((
+            e,
+            Report {
+                elapsed: elapsed(),
+                ..Report::default()
+            },
+        ));
+    }
+    let method_mask = options.methods.iter().fold(0, |mask, &i| mask | (1 << i));
     let mut engine = Engine {
-        tools: Tools::new(ctx),
+        tools: Tools::new(ctx, method_mask),
         methods: &options.methods,
-        method_mask: options.methods.iter().fold(0, |mask, &i| mask | (1 << i)),
+        method_mask,
         report: Report::default(),
         memo: IdMap::default(),
         infinite: IdMap::default(),
@@ -94,10 +115,6 @@ pub(crate) fn simplify_impl(
     if let Some(callback) = &options.cost_function {
         engine.tools.measure.set_callback(Some(callback.clone()));
     }
-    engine.tools.matching_selected = options
-        .methods
-        .iter()
-        .any(|&index| METHODS[index].name == "trig.matching");
     let start = if resumable {
         match ctx.load_checkpoint()? {
             Some(Value::Expr(current)) => current,
@@ -401,10 +418,8 @@ impl Engine<'_, '_, '_> {
                 let proposal = if let Some(remaining) = self.remaining() {
                     let attempt = ctx.with_time_budget(remaining, |bounded| {
                         // Reuse measured forms even in the bounded scope.
-                        let mut tools = Tools::new(bounded);
+                        let mut tools = self.tools.with_context(bounded);
                         std::mem::swap(&mut tools.measure, &mut self.tools.measure);
-                        tools.matching_selected = self.tools.matching_selected;
-                        tools.special = self.tools.special;
                         let proposal =
                             checked_proposal(&mut tools, &mut self.equality, method, value, root)
                                 .and_then(|proposal| {

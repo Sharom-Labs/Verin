@@ -7,13 +7,20 @@ use verin_kernel::{
     StandardDomain,
 };
 
-pub(super) fn identity(ctx: &Ctx<'_>, input: Expr, output: Expr) -> Result<bool, Error> {
-    let Some(parts) = args(ctx, input, B::Multiply.id())? else {
+pub(super) fn identity(ctx: &Ctx<'_>, parts: &[Expr], output: Expr) -> Result<bool, Error> {
+    if !matches!(parts.len(), 2 | 3) {
         return Ok(false);
-    };
-    let Some(gamma) = ctx.registry().function("gamma") else {
-        return Ok(false);
-    };
+    }
+    let mut gamma = None;
+    for &part in parts {
+        if let NodeView::Call { function, .. } = ctx.view(part)?
+            && super::has_name(ctx, function, "gamma")
+        {
+            gamma = Some(function);
+            break;
+        }
+    }
+    let Some(gamma) = gamma else { return Ok(false) };
     let one = || ctx.integer(Integer::ONE);
     let minus_one = || ctx.integer(Integer::from_i64(-1));
     let at = |e| arg(ctx, e, gamma);
@@ -71,7 +78,7 @@ pub(super) fn identity(ctx: &Ctx<'_>, input: Expr, output: Expr) -> Result<bool,
                         ctx.power(ctx.construct(pi, &[])?, h)?,
                     ],
                 )?;
-                if side == input {
+                if args(ctx, side, B::Multiply.id())? == Some(parts) {
                     return Ok(true);
                 }
             }

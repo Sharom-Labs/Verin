@@ -5,67 +5,82 @@ use verin_kernel::{
     BuiltinFunction as B, Ctx, Error, Expr, FactBits, FunctionId, Integer, NodeView,
 };
 
-pub(super) fn identity(ctx: &Ctx<'_>, input: Expr, output: Expr) -> Result<bool, Error> {
-    let Some(id) = ctx.registry().function("bessel_j") else {
+pub(super) fn adjacent(ctx: &Ctx<'_>, terms: &[Expr], output: Expr) -> Result<bool, Error> {
+    let &[a, b] = terms else { return Ok(false) };
+    let integer = |n| ctx.integer(Integer::from_i64(n));
+    let Some((id, i, x, divided)) = term(ctx, a)? else {
         return Ok(false);
     };
-    let integer = |n| ctx.integer(Integer::from_i64(n));
-    let Some(input_args) = args(ctx, input, id)? else {
-        let Some(&[a, b]) = args(ctx, input, B::Add.id())? else {
-            return Ok(false);
-        };
-        let mut calls = [None; 2];
-        for (entry, term) in calls.iter_mut().zip([a, b]) {
-            *entry = if let Some(&[n, x]) = args(ctx, term, id)? {
-                Some((n, x, true))
-            } else if let Some(&[first, second]) = args(ctx, term, B::Multiply.id())? {
-                let mut found = None;
-                for (value, scale) in [(first, second), (second, first)] {
-                    if let Some(&[n, x]) = args(ctx, value, id)?
-                        && x == scale
-                    {
-                        found = Some((n, x, false));
-                    }
-                }
-                found
-            } else {
-                None
-            };
-        }
-        let [Some((i, x, divided)), Some((j, y, divided2))] = calls else {
-            return Ok(false);
-        };
-        if x != y || divided != divided2 {
-            return Ok(false);
-        }
-        let f = ctx.facts(x)?;
-        if !f.is_finite_scalar()
-            || (divided && !f.bits.contains(FactBits::NONZERO | FactBits::POSITIVE))
-        {
-            return Ok(false);
-        }
-        let (Some(i), Some(j)) = (literal(ctx, i)?, literal(ctx, j)?) else {
-            return Ok(false);
-        };
-        let lo = i.min(j);
-        if lo < 0 || lo.checked_add(2) != Some(i.max(j)) {
-            return Ok(false);
-        }
-        let n = lo + 1;
-        let Some(k) = n.checked_mul(2) else {
-            return Ok(false);
-        };
-        let atom = ctx.construct(id, &[integer(n)?, x])?;
-        return Ok(output
-            == if divided {
-                ctx.construct_builtin(
-                    B::Multiply,
-                    &[integer(k)?, atom, ctx.power(x, integer(-1)?)?],
-                )?
-            } else {
-                ctx.multiply(integer(k)?, atom)?
-            });
+    let Some((id2, j, y, divided2)) = term(ctx, b)? else {
+        return Ok(false);
     };
+    if id != id2 {
+        return Ok(false);
+    }
+    if x != y || divided != divided2 {
+        return Ok(false);
+    }
+    let f = ctx.facts(x)?;
+    if !f.is_finite_scalar()
+        || (divided && !f.bits.contains(FactBits::NONZERO | FactBits::POSITIVE))
+    {
+        return Ok(false);
+    }
+    let (Some(i), Some(j)) = (literal(ctx, i)?, literal(ctx, j)?) else {
+        return Ok(false);
+    };
+    let lo = i.min(j);
+    if lo < 0 || lo.checked_add(2) != Some(i.max(j)) {
+        return Ok(false);
+    }
+    let n = lo + 1;
+    let Some(k) = n.checked_mul(2) else {
+        return Ok(false);
+    };
+    let atom = ctx.construct(id, &[integer(n)?, x])?;
+    Ok(output
+        == if divided {
+            ctx.construct_builtin(
+                B::Multiply,
+                &[integer(k)?, atom, ctx.power(x, integer(-1)?)?],
+            )?
+        } else {
+            ctx.multiply(integer(k)?, atom)?
+        })
+}
+
+fn term(ctx: &Ctx<'_>, e: Expr) -> Result<Option<(FunctionId, Expr, Expr, bool)>, Error> {
+    let atom = |e| -> Result<Option<(FunctionId, Expr, Expr)>, Error> {
+        Ok(match ctx.view(e)? {
+            NodeView::Call {
+                function,
+                arguments: [n, x],
+            } if super::has_name(ctx, function, "bessel_j") => Some((function, *n, *x)),
+            _ => None,
+        })
+    };
+    if let Some((id, n, x)) = atom(e)? {
+        return Ok(Some((id, n, x, true)));
+    }
+    if let Some(&[a, b]) = args(ctx, e, B::Multiply.id())? {
+        for (value, scale) in [(a, b), (b, a)] {
+            if let Some((id, n, x)) = atom(value)?
+                && scale == x
+            {
+                return Ok(Some((id, n, x, false)));
+            }
+        }
+    }
+    Ok(None)
+}
+
+pub(super) fn parity(
+    ctx: &Ctx<'_>,
+    id: FunctionId,
+    input_args: &[Expr],
+    output: Expr,
+) -> Result<bool, Error> {
+    let integer = |n| ctx.integer(Integer::from_i64(n));
     let &[order, x] = input_args else {
         return Ok(false);
     };

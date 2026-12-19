@@ -14,7 +14,7 @@ use verin_kernel::{
 };
 
 use super::{Engine, enters};
-use crate::methods::{METHODS, Tools, search::Move};
+use crate::methods::{METHODS, search::Move};
 use crate::options::Strategy;
 use crate::report::SimplifyStep;
 
@@ -176,7 +176,7 @@ impl Engine<'_, '_, '_> {
             && cost <= 8
             && self.tools.measure.is_default()
             && matches!(self.methods, [method] if METHODS[*method].name == "trig.fu")
-            && !may_have_circular_wave(self.tools.ctx, baseline, 16)?
+            && !may_have_circular_wave(self.tools.ctx, baseline, &mut 16)?
         {
             self.room();
             return Ok(baseline);
@@ -205,6 +205,7 @@ impl Engine<'_, '_, '_> {
 
     fn saturate(&mut self, input: Expr, baseline: Expr, moves: &[Move]) -> Result<Expr, Error> {
         let ctx = self.tools.ctx;
+        let needs_base = moves.iter().copied().any(Move::needs_power_base);
         let mut graph = Graph::default();
         let mut limits = Checks::default();
         let mut best = baseline;
@@ -244,7 +245,11 @@ impl Engine<'_, '_, '_> {
                 if graph.nodes[id].children.is_empty() || self.may_be_infinite(expr)? {
                     continue;
                 }
-                let base = crate::methods::base_head(ctx, function, arguments)?;
+                let base = if needs_base {
+                    crate::methods::base_head(ctx, function, arguments)?
+                } else {
+                    None
+                };
                 for &rule in moves {
                     if !rule.applies(
                         function,
@@ -441,6 +446,7 @@ impl Engine<'_, '_, '_> {
         limits: &mut Checks,
     ) -> Result<Expr, Error> {
         let ctx = self.tools.ctx;
+        let needs_base = rules.clone().any(|(_, rule)| rule.needs_power_base());
         let mut next: [Option<(u64, Expr)>; WIDTH] = [None; WIDTH];
         let mut seen = IdSet::default();
         let mut pending = Vec::new();
@@ -472,7 +478,11 @@ impl Engine<'_, '_, '_> {
                 if self.may_be_infinite(part)? {
                     continue;
                 }
-                let base = crate::methods::base_head(ctx, function, arguments)?;
+                let base = if needs_base {
+                    crate::methods::base_head(ctx, function, arguments)?
+                } else {
+                    None
+                };
                 for (index, rule) in rules.clone() {
                     if !rule.applies(
                         function,
@@ -581,10 +591,8 @@ impl Engine<'_, '_, '_> {
         let remaining = self.remaining();
         let attempt = match remaining {
             Some(remaining) => ctx.with_time_budget(remaining, |bounded| {
-                let mut tools = Tools::new(bounded);
+                let mut tools = self.tools.with_context(bounded);
                 tools.exploring = true;
-                tools.matching_selected = self.tools.matching_selected;
-                tools.special = self.tools.special;
                 std::mem::swap(&mut tools.measure, &mut self.tools.measure);
                 let proposal = rule.run(&mut tools, input);
                 std::mem::swap(&mut tools.measure, &mut self.tools.measure);
@@ -742,10 +750,15 @@ impl Beam {
 /// Every local Fu move needs a circular wave in the expression it visits.
 /// This shortcut is only an applicability test; if walking a deep tree
 /// would be costly, decline the shortcut and run the full strategy.
-fn may_have_circular_wave(ctx: &Ctx<'_>, e: Expr, depth: usize) -> Result<bool, Error> {
-    if depth == 0 {
+pub(super) fn may_have_circular_wave(
+    ctx: &Ctx<'_>,
+    e: Expr,
+    remaining: &mut usize,
+) -> Result<bool, Error> {
+    let Some(next) = remaining.checked_sub(1) else {
         return Ok(true);
-    }
+    };
+    *remaining = next;
     let args = match ctx.view(e)? {
         NodeView::Call {
             function,
@@ -762,10 +775,11 @@ fn may_have_circular_wave(ctx: &Ctx<'_>, e: Expr, depth: usize) -> Result<bool, 
             arguments
         }
         NodeView::Apply { arguments, .. } => arguments,
+        NodeView::Guarded { value, .. } => return may_have_circular_wave(ctx, value, remaining),
         _ => return Ok(false),
     };
     for &arg in args {
-        if may_have_circular_wave(ctx, arg, depth - 1)? {
+        if may_have_circular_wave(ctx, arg, remaining)? {
             return Ok(true);
         }
     }

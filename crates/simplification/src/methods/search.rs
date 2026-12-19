@@ -9,6 +9,8 @@ use crate::rewrite::{integer, power_parts, sign, small_integer, sum};
 #[derive(Clone, Copy)]
 pub(crate) enum Move {
     Guarded(&'static Method),
+    Kronecker(&'static Method),
+    Bessel(&'static Method),
     Angle,
     ProductToSum,
     SumToProduct,
@@ -36,16 +38,16 @@ impl Move {
             | "piecewise"
             | "radicals.denest"
             | "radicals.rationalize"
-            | "kronecker"
             | "gamma.recurrence"
             | "gamma.reflection"
-            | "gamma.duplication"
-            | "bessel" => {
+            | "gamma.duplication" => {
                 moves.push(Self::Guarded(method));
                 if method.name == "logs" {
                     moves.extend([Self::LogOfExp, Self::LogOfPower]);
                 }
             }
+            "kronecker" => moves.push(Self::Kronecker(method)),
+            "bessel" => moves.push(Self::Bessel(method)),
             "rational" => moves.push(Self::Distribute),
             _ => {} // In particular, no algorithm runs inside the e-graph.
         }
@@ -53,13 +55,21 @@ impl Move {
 
     pub(crate) fn name(self) -> &'static str {
         match self {
-            Self::Guarded(method) => method.name,
+            Self::Guarded(method) | Self::Kronecker(method) | Self::Bessel(method) => method.name,
             Self::Angle => "angle-expansion",
             Self::ProductToSum => "product-to-sum",
             Self::SumToProduct => "sum-to-product",
             Self::LogOfExp => "log-exp",
             Self::LogOfPower => "log-power",
             Self::Distribute => "distribute",
+        }
+    }
+
+    pub(crate) fn needs_power_base(self) -> bool {
+        match self {
+            Self::Guarded(method) => method.base_head.is_some(),
+            Self::Kronecker(_) | Self::Distribute => true,
+            _ => false,
         }
     }
 
@@ -72,16 +82,13 @@ impl Move {
     ) -> bool {
         let is = |b: B| function == b.id();
         match self {
-            Self::Guarded(method) if method.name == "bessel" => {
-                is(B::Add) || Some(function) == bessel
-            }
-            Self::Guarded(method) if method.named => {
+            Self::Bessel(_) => is(B::Add) || Some(function) == bessel,
+            Self::Kronecker(_) => {
                 named.is_some() && (Some(function) == named || (is(B::Power) && base == named))
             }
             Self::Guarded(method) => {
                 method.has_head(function)
-                    && (!is(B::Power)
-                        || method.base_head.is_none_or(|head| base == Some(head.id())))
+                    && method.base_head.is_none_or(|head| base == Some(head.id()))
             }
             Self::Angle => is(B::Sin) || is(B::Cos),
             Self::ProductToSum => is(B::Multiply),
@@ -94,7 +101,7 @@ impl Move {
     pub(crate) fn run(self, tools: &mut Tools<'_, '_>, e: Expr) -> Result<Expr, Error> {
         let ctx = tools.ctx;
         match self {
-            Self::Guarded(method) => {
+            Self::Guarded(method) | Self::Kronecker(method) | Self::Bessel(method) => {
                 if let Some(applies) = method.applies
                     && let NodeView::Call {
                         function,
