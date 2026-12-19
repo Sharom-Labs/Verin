@@ -400,7 +400,7 @@ def test_rational_logarithm_contour_agrees_with_original_integrand_quadrature(so
     assert not (expected + exact("0.000001")).element_of(enclosure).sometimes()
 
 
-def test_half_line_fourier_frequency_requires_a_proved_direction():
+def test_half_line_fourier_with_positive_frequency():
     from verin import PositiveReals, exact, infinity
 
     a = Symbol("frequency", domain=PositiveReals)
@@ -409,6 +409,25 @@ def test_half_line_fourier_frequency_requires_a_proved_direction():
     assert result.is_complete()
     interval = result.evaluate().substitute({a: 1}).numeric(bits=26).enclosure
     assert exact("0.577863674895460858955").element_of(interval).always()
+
+
+@pytest.mark.parametrize("value, cosine, sine", [
+    (-1, "0.577863674895460859", "-0.288931837447730429"),
+    (0, "1.570796326794896619", "0"),
+    (1, "0.577863674895460859", "0.288931837447730429"),
+])
+def test_absolutely_convergent_half_line_fourier_with_unknown_frequency_sign(value, cosine, sine):
+    from verin import exact, infinity
+
+    a = Symbol("fourier_rate", domain=Reals)
+    for source, expected in [
+        ("cos(fourier_rate*r)/(1+r^2)", cosine),
+        ("r*sin(fourier_rate*r)/(1+r^2)^2", sine),
+    ]:
+        result = Expression.parse(source).integrate(r, over=(0, infinity))
+        assert result.is_complete()
+        interval = result.evaluate().substitute({a: value}).numeric(bits=26).enclosure
+        assert exact(expected).element_of(interval).always()
 
 
 @pytest.mark.slow

@@ -426,6 +426,7 @@ pub(super) fn integrate(
             } else {
                 (argument, 0)
             };
+            let mut sine_orientation = None;
             let (a, d, wave, negative) =
                 if let Some((mut omega, mut phase)) = affine(k, x, argument)? {
                     let (a, d) = if let Some((origin, direction)) = &half {
@@ -487,7 +488,16 @@ pub(super) fn integrate(
                         omega = b.multiply(&[b.integer(-1)?, omega])?;
                         phase = b.multiply(&[b.integer(-1)?, phase])?;
                     } else if !super::path::proved(ctx, B::Greater, omega, zero)? {
-                        return Ok(None);
+                        // With absolute decay the arc vanishes also at
+                        // zero frequency. For zero phase the required
+                        // projection is even (cos) or odd (sin) in omega.
+                        if gap < 2 || phase != zero || mode == B::Exp {
+                            return Ok(None);
+                        }
+                        if mode == B::Sin {
+                            sine_orientation = Some(b.function("sign", omega)?);
+                        }
+                        omega = ctx.construct_builtin(B::Magnitude, &[omega])?;
                     }
                     let root = if mode == B::Sin && phase == zero {
                         Some(k.zero())
@@ -516,6 +526,9 @@ pub(super) fn integrate(
                 if mode == B::Exp {
                     result = b.function("conjugate", result)?;
                 }
+            }
+            if let Some(orientation) = sine_orientation {
+                result = b.multiply(&[orientation, result])?;
             }
             if half.is_some() {
                 result = b.divide(result, b.integer(2)?)?;

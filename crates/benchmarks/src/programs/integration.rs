@@ -209,6 +209,11 @@ fn elementary_coordinate<const I: usize>(session: &Session<'_, '_>) -> Result<St
 fn contour<const I: usize>(session: &Session<'_, '_>) -> Result<String, Error> {
     let ctx = session.ctx();
     let x = declared(ctx, "x", "Reals")?;
+    let frequency = if I == 11 {
+        Some(declared(ctx, "omega", "Reals")?)
+    } else {
+        None
+    };
     let (input, bounds, expected) = [
         ("1/(1+x^4)^2", "(0,∞)", "3*pi*sqrt(2)/16"),
         ("cos(2*x)/(1+x^2)", "(-∞,∞)", "pi*exp(-2)"),
@@ -225,6 +230,7 @@ fn contour<const I: usize>(session: &Session<'_, '_>) -> Result<String, Error> {
             "pi*log(2/9)+I*pi^2/2",
         ),
         ("cos(2*x+pi/3)/(1+x^2)", "(-∞,∞)", "pi*exp(-2)/2"),
+        ("cos(omega*x)/(1+x^2)", "(0,∞)", "pi*exp(-2)/2"),
     ][I];
     let f = parse(ctx, input)?;
     let over = Some(Value::Expr(parse(ctx, bounds)?));
@@ -247,6 +253,11 @@ fn contour<const I: usize>(session: &Session<'_, '_>) -> Result<String, Error> {
     if !ctx.is_complete(answer, Default::default())? {
         return Err(error());
     }
+    let answer = if let Some(omega) = frequency {
+        ctx.substitute(answer, &[(omega, parse(ctx, "-2")?)], Default::default())?
+    } else {
+        answer
+    };
     let reference = parse(ctx, expected)?;
     let parts = if I == 9 {
         ["real_part", "imaginary_part"]
@@ -539,6 +550,7 @@ pub(crate) fn programs() -> Vec<(String, crate::session::Program)> {
         ("monomial-logarithm-keyhole", contour::<8>),
         ("principal-logarithm-real-cuts", contour::<9>),
         ("nonrational-affine-fourier", contour::<10>),
+        ("half-line-fourier-unsigned-frequency", contour::<11>),
         ("oscillatory-tail-quadrature", weighted_quadrature::<0>),
         ("damped-tail-quadrature", weighted_quadrature::<1>),
         ("removable-sine-tail-quadrature", weighted_quadrature::<2>),

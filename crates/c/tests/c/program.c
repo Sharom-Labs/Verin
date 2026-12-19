@@ -628,6 +628,15 @@ int main(void) {
     CHECK(verin_is_complete(ctx, definite, NULL, &complete) == VERIN_OK && complete);
     verin_value_free(over);
 
+    verin_expression fourier_rate;
+    CHECK(verin_symbol(ctx, "fourier_rate", 12, &real, &fourier_rate) == VERIN_OK);
+    over = verin_value_new_expression(parse(ctx, "(0, ∞)"));
+    integration.over = over;
+    CHECK(verin_integrate(ctx, parse(ctx, "cos(fourier_rate*t)/(1+t^2)"), t, &integration, &definite) == VERIN_OK);
+    CHECK(verin_evaluate(ctx, definite, &definite) == VERIN_OK);
+    CHECK(verin_is_complete(ctx, definite, NULL, &complete) == VERIN_OK && complete);
+    verin_value_free(over);
+
     /* A parameter split can occur inside the antiderivative's product. */
     verin_expression rate;
     CHECK(verin_symbol(ctx, "rate", 4, &real, &rate) == VERIN_OK);

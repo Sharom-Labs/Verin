@@ -412,6 +412,45 @@ fn rational_logarithmic_weight_agrees_with_certified_quadrature() {
 }
 
 #[test]
+#[ignore = "slow: symbolic Fourier transform and independent finite panels"]
+fn absolutely_convergent_symbolic_sine_matches_finite_quadrature() {
+    with_plain_ctx(|ctx| {
+        declare(ctx, &[("x", "Reals"), ("omega", "Reals")]);
+        let x = parse(ctx, "x");
+        let omega = parse(ctx, "omega");
+        let source = parse(ctx, "x*sin(omega*x)/(1+x^2)^2");
+        let answer = definite(ctx, source, "(0,∞)")?;
+        assert!(ctx.is_complete(answer, Default::default())?);
+        let rat = |n| Rational::from_integer(Integer::from_i64(n));
+        for n in [-2_i64, 0, 3] {
+            let at = |v| {
+                ctx.substitute(
+                    v,
+                    &[(omega, parse(ctx, &n.to_string()))],
+                    Default::default(),
+                )
+            };
+            let value = enclosed(ctx, at(answer)?)?;
+            let lambda = verin_rewriting::binder::abstract_body(ctx, at(source)?, &[x])?;
+            let NodeView::Lambda { body, .. } = ctx.view(lambda)? else {
+                unreachable!()
+            };
+            let mut area = Ball::from_integer(&Integer::ZERO, 44)?;
+            for j in 0..4 {
+                let panel = integrate_real(ctx, body, &rat(4 * j), &rat(4 * j + 4), 30)?
+                    .expect("certified finite panel");
+                area = area.add(&panel, 44)?;
+            }
+            // On x >= 16, |x*sin(omega*x)/(1+x²)^2| <= 1/x³.
+            let tail = rat(512).reciprocal()?;
+            let (lo, hi) = value.subtract(&area, 44)?.enclosure();
+            assert!(lo <= tail && hi >= tail.negate());
+        }
+        Ok(())
+    });
+}
+
+#[test]
 #[ignore = "slow: Fourier transforms of rational functions with scaled poles"]
 fn fourier_residue_scales_with_the_pole_and_frequency() {
     with_plain_ctx(|ctx| {

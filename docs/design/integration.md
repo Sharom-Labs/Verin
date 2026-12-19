@@ -119,6 +119,11 @@ phase and even parity. For nonrational coefficients the indentation
 currently only recognizes a sine zero at the chart origin; other real
 poles leave the integral unresolved. Independent oscillatory quadrature
 also accepts exact real offsets at rational nonzero frequency.
+With zero translated phase and degree gap at least two, the arc also
+vanishes at frequency zero. The symbolic cosine transform can then use
+the absolute frequency without a sign assumption, and the sine transform
+also multiplies by the sign of the original frequency. The parity and
+real-pole checks are unchanged.
 
 On the whole line, `log(abs(a(x)/d(x)))` also splits into affine
 logarithms when the reduced argument has only rational real zeros and
