@@ -12,6 +12,7 @@ mod inverse;
 mod linear;
 mod methods;
 mod properties;
+mod radical;
 mod rational;
 mod univariate;
 mod unsolved;

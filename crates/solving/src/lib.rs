@@ -30,6 +30,7 @@ mod linear;
 mod operation;
 mod polynomial;
 mod products;
+mod radical;
 mod rational;
 mod reading;
 mod request;

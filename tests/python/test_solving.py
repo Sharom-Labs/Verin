@@ -173,3 +173,11 @@ def test_cancellation_does_not_turn_the_identity_variable_into_a_parameter():
     sol = (a - x/x).solve(a, for_all=x)
     assert sol.solution == I(1)
     assert sol.definedness.always() is True
+
+
+def test_radical_projection_checks_the_original_branch_and_requested_domain():
+    from verin import Interval
+
+    eq = Expression.parse("sqrt(x) = x - 2")
+    assert eq.solve(x).solution == I(4)
+    assert list(eq.solve(x, domain=Interval(0, 3))) == []

@@ -1,0 +1,30 @@
+//! Projection is only necessary: keep principal-branch roots, not every
+//! root of the polynomial obtained by eliminating the radicals.
+use crate::{engine::SolvingOperations, support::*};
+
+#[test]
+fn checks_principal_branches_after_elimination() {
+    assert_eq!(solved("sqrt(x) = x - 2", "x"), "FiniteSet(4)");
+    assert_eq!(solved("sqrt(x) + sqrt(x - 5) = 5", "x"), "FiniteSet(9)");
+    assert_eq!(solved("sqrt(sqrt(x) + 7) = 3", "x"), "FiniteSet(4)");
+    assert_eq!(solved("sqrt(x) = -3", "x"), "FiniteSet()");
+}
+
+#[test]
+fn retains_an_irrational_root_and_rejects_its_conjugate() {
+    with_ctx(|ctx| {
+        declare(ctx, &[("x", "Reals")]);
+        let result = solve_with(ctx, "sqrt(x) = x - 1", "x", "auto")?;
+
+        assert_eq!(
+            ctx.solution_values(result, Default::default())?,
+            vec![vec![parse(ctx, "3/2 + sqrt(5)/2")]],
+        );
+        Ok(())
+    });
+}
+
+#[test]
+fn radical_elimination_does_not_reintroduce_a_pole() {
+    assert_eq!(solved("(sqrt(x) - x)/(x - 1)", "x"), "FiniteSet(0)");
+}

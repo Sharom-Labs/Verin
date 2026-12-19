@@ -137,3 +137,26 @@ fn resultant_preserves_exact_fibres() {
         });
     }
 }
+
+#[test]
+#[ignore = "slow: exact elimination and branch checks at random roots"]
+fn radical_equations_keep_the_known_root_and_not_its_extraneous_companion() {
+    let mut rng = Generator(2081);
+    with_plain_ctx(|ctx| {
+        // With y = sqrt(x - a), the two projected branches correspond to
+        // y = k and y = 1 - k. The latter is negative for k > 1.
+        for _ in 0..32 {
+            let a = 1 + (rng.next() % 19) as i64;
+            let k = 2 + (rng.next() % 13) as i64;
+            let root = a + k * k;
+            let equation = format!("sqrt(x - {a}) = x - {}", root - k);
+            let result = solve_with(ctx, &equation, "x", "auto")?;
+            assert_eq!(
+                ctx.solution_values(result, Default::default())?,
+                vec![vec![parse(ctx, &root.to_string())]],
+                "{equation}",
+            );
+        }
+        Ok(())
+    });
+}

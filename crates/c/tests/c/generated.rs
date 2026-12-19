@@ -643,3 +643,27 @@ fn simplify_applies_an_ordered_custom_rule_set_from_c() {
         }
     }
 }
+
+#[test]
+fn radical_solve_returns_verified_roots_not_the_whole_projection() {
+    let session = Session::new();
+    let equation = session.parse("sqrt(x) = x - 2");
+    let mut solution = 0;
+    let mut set = 0;
+    unsafe {
+        let x = verin_value_new_expression(session.symbol("x"));
+        let mut vars = std::ptr::null_mut();
+        assert_eq!(verin_value_new_list(&x.cast_const(), 1, &mut vars), OK);
+        verin_value_free(x);
+        let status = verin_solve(session.ctx, equation, vars, std::ptr::null(), &mut solution);
+        verin_value_free(vars);
+        assert_eq!(status, OK, "{}", session.message());
+        assert_eq!(
+            verin_solution_set(session.ctx, solution, std::ptr::null(), &mut set),
+            OK,
+            "{}",
+            session.message(),
+        );
+    }
+    assert_eq!(set, session.parse("FiniteSet(4)"));
+}

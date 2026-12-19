@@ -472,6 +472,13 @@ impl Solver<'_, '_> {
             return Ok(cases);
         }
         if let ([form], [unknown]) = (forms, unknowns)
+            && self.method == Method::Automatic
+            && self.allows(Method::Polynomial)
+            && let Some(cases) = crate::radical::solve(self, *form, *unknown, depth)?
+        {
+            return Ok(cases);
+        }
+        if let ([form], [unknown]) = (forms, unknowns)
             && let Some(cases) = crate::products::solve(self, *form, *unknown, depth)?
         {
             return Ok(cases);

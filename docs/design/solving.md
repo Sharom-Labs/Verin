@@ -81,7 +81,8 @@ go to `"gauss"` (or `"lu"` when Gauss is excluded); one polynomial in one unknow
 eliminate an unknown that appears linearly with a number coefficient (substitute, solve
 the rest, back-substitute), else go to `"groebner"` when there are no parameters; fractions
 solve their numerators and drop members where a denominator vanishes (denominators of
-parameters alone become definedness guards); products solve each factor (a member is kept
+parameters alone become definedness guards); one radical equation with rational
+coefficients goes to algebraic elimination; products solve each factor (a member is kept
 only where the whole product is defined); one function of the unknown goes to `"inverse"`.
 Anything else is unsolved.
 
@@ -98,7 +99,18 @@ cases (`> 0`, `= 0`, `< 0`) for real coefficients, and `log` only for a positive
 Other domains keep the members the facts decide; one undecided member splits the case into
 `v ∈ D` and its negation; a family whose membership is undecided is unsolved.
 
-### Qualified problems
+### Radical equations
+
+Automatic solving uses successive resultants to project a single univariate equation
+with rational coefficients and rational powers onto the original unknown. Fresh variables
+stand for the radicals, with inner radicals eliminated last. The projected polynomial may
+also vanish for the wrong branches or at poles, so every candidate is substituted into the
+original expression and checked exactly, including definedness and domain restrictions.
+An undecided candidate stays in a residual solve restricted to that candidate set. Symbolic
+coefficients, identically zero projections, and projections above the elimination budget
+are not handled by this method. No new `method=` name or evidence level is introduced.
+
+## Qualified problems
 
 - `domain=` narrows, never changes, the declared domain. Pass a mapping from unknowns to sets, or a set for one unknown in Python. A detected empty intersection raises. Real branches are solved over the reals; other restrictions test membership. Undecided candidate tests split the current condition into `c ∧ test` and `c ∧ ¬test`; the cases therefore stay exhaustive and disjoint. Too many branches leave the problem unsolved.
 - Conjunctions can include `≠` and real order comparisons. On a family with one free real coordinate, rational polynomials with rational real roots give a sign chart. Test each root and one point in each intervening open interval: continuity fixes the sign throughout that interval. Adjacent accepted cells form interval-domain `ImageSet`s; isolated points are finite members. Unsupported constraints stay in the residual statement.
@@ -179,6 +191,7 @@ Stack Overflow items (inequalities, radicals, Lambert W, and more).
 - General positive-dimensional varieties outside polynomial graphs and coupled
   systems whose triangular back-substitution meets an irrational root outside shape
   position.
-- Radical equations (`unrad`), Lambert W, modular and Diophantine equations.
+- Radical systems and radical equations with symbolic coefficients, Lambert W, modular
+  and Diophantine equations.
 - Cubic and quartic formulas (`form=`); `root(…)` covers them.
 - General nonlinear separable flows, implicit ODE relations and boundary-value systems.
