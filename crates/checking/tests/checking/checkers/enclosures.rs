@@ -224,3 +224,32 @@ fn a_box_decided_branch_does_not_prove_an_exact_number() {
         Ok(())
     });
 }
+
+#[test]
+fn an_ordinary_real_enclosure_stays_within_its_allocation_budget() {
+    use verin_arithmetic::Dyadic;
+    use verin_checking::checkers::{ClosedEvaluation, RealComponent, evaluate_closed};
+    use verin_test_support::thread_allocations;
+
+    with_ctx(|ctx| {
+        let source = call(ctx, BuiltinFunction::Exp, fraction(ctx, 5, 4));
+        let before = thread_allocations().allocations;
+        let result = evaluate_closed(ctx, source, 61)?;
+        let allocated = thread_allocations().allocations - before;
+        assert!(
+            allocated <= 6,
+            "enclosing exp(5/4) allocated {allocated} times"
+        );
+        let ClosedEvaluation::Real(RealComponent::Enclosed(boxed)) = result else {
+            panic!("expected a real enclosure of exp(5/4)");
+        };
+        assert!(
+            boxed.midpoint().subtract(boxed.radius())?
+                > Dyadic::from_integer(&Integer::from_i64(3))
+        );
+        assert!(
+            boxed.midpoint().add(boxed.radius())? < Dyadic::from_integer(&Integer::from_i64(4))
+        );
+        Ok(())
+    });
+}

@@ -20,9 +20,8 @@ use super::undefined::{Term, sample};
 pub(crate) enum Evaluation {
     /// The exact value.
     Value(Gaussian),
-    /// A box guaranteed to hold the value (which is defined); boxed, so
-    /// exact evaluations stay small.
-    Approximate(Box<ComplexBox>),
+    /// A box guaranteed to hold the value (which is defined).
+    Approximate(ComplexBox),
     /// The expression is not defined at this point.
     Undefined,
     /// The boxes were too wide to decide (definedness or the value); more
@@ -334,7 +333,7 @@ impl<'c, 'w> Evaluator<'c, 'w> {
                 total.multiply(&value, self.precision(), run)?
             };
         }
-        Ok(Evaluation::Approximate(Box::new(total)))
+        Ok(Evaluation::Approximate(total))
     }
 
     /// Exactly when both are exact and the power is a complex rational;

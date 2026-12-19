@@ -141,10 +141,10 @@ impl Quadrature<'_, '_> {
             ctx.run(),
         )?
         .0;
-        let interval = Evaluation::Approximate(Box::new(ComplexBox::real(Ball::new(
+        let interval = Evaluation::Approximate(ComplexBox::real(Ball::new(
             center.midpoint().clone(),
             &radius,
-        )?)));
+        )?));
         let mut evaluator = Evaluator::new(ctx, &point, Some(work), 0).without_function_samples();
         evaluator.bind(self.slot, interval);
         let jet =

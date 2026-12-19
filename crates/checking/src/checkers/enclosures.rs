@@ -75,7 +75,7 @@ fn decode(value: &Value) -> Option<ComplexBox> {
 /// (more precision may decide), `Unknown` where the hook refuses the input.
 pub(crate) fn classify(result: Result<ComplexBox, Error>) -> Result<Evaluation, Error> {
     match result {
-        Ok(value) => Ok(Evaluation::Approximate(Box::new(value))),
+        Ok(value) => Ok(Evaluation::Approximate(value)),
         Err(error) => match error.kind {
             ErrorKind::Undefined { .. } => Ok(Evaluation::Undefined),
             ErrorKind::PrecisionNotReached => Ok(Evaluation::Undecided),
@@ -174,7 +174,7 @@ impl<'c, 'w> Enclosures<'c, 'w> {
         let run = self.ctx.run();
         if let Some(integer) = exponent_integer {
             return match base.integer_power(integer, precision, run) {
-                Ok(Some(value)) => Ok(Evaluation::Approximate(Box::new(value))),
+                Ok(Some(value)) => Ok(Evaluation::Approximate(value)),
                 Ok(None) => Ok(Evaluation::Unknown),
                 Err(error) => classify(Err(error)),
             };
@@ -183,10 +183,10 @@ impl<'c, 'w> Enclosures<'c, 'w> {
             // Zero for a positive real part, `0^0 = 1`, and undefined
             // otherwise (as the exact checker decides it).
             return Ok(match sign(&exponent.real) {
-                Some(Ordering::Greater) => Evaluation::Approximate(Box::new(base.clone())),
+                Some(Ordering::Greater) => Evaluation::Approximate(base.clone()),
                 Some(Ordering::Less) => Evaluation::Undefined,
                 Some(Ordering::Equal) => match sign(&exponent.imaginary) {
-                    Some(Ordering::Equal) => Evaluation::Approximate(Box::new(ComplexBox::one())),
+                    Some(Ordering::Equal) => Evaluation::Approximate(ComplexBox::one()),
                     Some(_) => Evaluation::Undefined,
                     None => Evaluation::Undecided,
                 },
