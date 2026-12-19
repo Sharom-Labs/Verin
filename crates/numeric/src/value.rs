@@ -1,6 +1,8 @@
 //! Values encoded as registered functions so that workspace identity and
 //! storage do not need a new kernel node kind.
 
+use std::cell::Cell;
+
 use verin_arithmetic::{Dyadic, Integer, Rounding};
 use verin_kernel::{
     Construction, Ctx, Decorations, Error, ErrorKind, Expr, FunctionDescriptor, FunctionProperties,
@@ -107,6 +109,23 @@ fn float_rule(construction: &mut Construction<'_, '_>) -> Result<RuleOutcome, Er
     Ok(RuleOutcome::Keep)
 }
 
+thread_local! {
+    /// A one-shot receipt from the numeric evaluator for the exact three
+    /// arguments it just checked. No retained results or public bypass.
+    static CHECKED_APPROXIMATION: Cell<Option<[Expr; 3]>> = const { Cell::new(None) };
+}
+
+fn construct_checked(ctx: &Ctx<'_>, args: [Expr; 3]) -> Result<Expr, Error> {
+    struct Restore(Option<[Expr; 3]>);
+    impl Drop for Restore {
+        fn drop(&mut self) {
+            CHECKED_APPROXIMATION.set(self.0);
+        }
+    }
+    let _restore = Restore(CHECKED_APPROXIMATION.replace(Some(args)));
+    build(ctx, APPROXIMATION, &args)
+}
+
 fn approximation_rule(construction: &mut Construction<'_, '_>) -> Result<RuleOutcome, Error> {
     let [source, request, interval] = construction.arguments() else {
         return Err(invalid(
@@ -114,9 +133,14 @@ fn approximation_rule(construction: &mut Construction<'_, '_>) -> Result<RuleOut
             "an approximation needs a source and a precision",
         ));
     };
+    if CHECKED_APPROXIMATION.get() == Some([*source, *request, *interval]) {
+        CHECKED_APPROXIMATION.set(None);
+        return Ok(RuleOutcome::Keep);
+    }
     let ctx = construction.ctx();
     let precision = request_precision(ctx, *request)?;
-    if enclosure_for(ctx, *source, precision)? != *interval {
+    let prepared = crate::evaluate::numeric_source(ctx, *source)?;
+    if enclosure_for(ctx, prepared, precision)? != *interval {
         return Err(invalid("approximation", "invalid stored enclosure"));
     }
     Ok(RuleOutcome::Keep)
@@ -162,10 +186,9 @@ pub(crate) fn approximation(
         .digits
         .map_or(precision.bits as i64, |digits| -i64::from(digits));
     let interval = enclosure_for(ctx, source, precision)?;
-    build(
+    construct_checked(
         ctx,
-        APPROXIMATION,
-        &[source, ctx.integer(Integer::from_i64(request))?, interval],
+        [source, ctx.integer(Integer::from_i64(request))?, interval],
     )
 }
 
@@ -223,7 +246,7 @@ fn enclosure_for(
             &[ctx.rational(lo)?, ctx.rational(hi)?, closed, closed],
         )
     };
-    match crate::evaluate::bound(ctx, source, precision)? {
+    match crate::evaluate::bound_prepared(ctx, source, precision)? {
         Bounds::Real(part) => interval(part),
         Bounds::Complex(parts) => {
             let [real, imaginary] = *parts;

@@ -11,7 +11,7 @@ pub(crate) enum Bounds {
     Complex(Box<[Endpoints; 2]>),
 }
 
-pub(crate) fn bound(
+pub(crate) fn bound_prepared(
     ctx: &Ctx<'_>,
     source: Expr,
     precision: precision::Precision,
@@ -29,7 +29,7 @@ pub(crate) fn bound(
             Ok::<_, Error>(enough.then_some((lo, hi)))
         }
     };
-    refine(ctx, source, precision.bits, |result| match result {
+    refine_prepared(ctx, source, precision.bits, |result| match result {
         ClosedEvaluation::Real(part) => Ok(component(part)?.map(Bounds::Real)),
         ClosedEvaluation::Complex(parts) => {
             let [real, imaginary] = *parts;
@@ -103,7 +103,15 @@ pub(crate) fn refine<T>(
     target: u64,
     test: impl Fn(ClosedEvaluation) -> Result<Option<T>, Error>,
 ) -> Result<T, Error> {
-    let mut source = numeric_source(ctx, source)?;
+    refine_prepared(ctx, numeric_source(ctx, source)?, target, test)
+}
+
+fn refine_prepared<T>(
+    ctx: &Ctx<'_>,
+    mut source: Expr,
+    target: u64,
+    test: impl Fn(ClosedEvaluation) -> Result<Option<T>, Error>,
+) -> Result<T, Error> {
     while let Some((original, _)) = value::read_approximation(ctx, source)? {
         ctx.check()?;
         source = numeric_source(ctx, original)?;

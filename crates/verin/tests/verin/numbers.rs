@@ -162,3 +162,33 @@ fn assert_complex_enclosure(a: i64, b: i64, digits: i64) {
         Ok(())
     });
 }
+
+#[test]
+fn reconstructing_an_approximation_rejects_another_values_interval() {
+    with_ctx(|ctx| {
+        let approximate = |n| {
+            let root = ctx
+                .construct_builtin(BuiltinFunction::Sqrt, &[ctx.integer(Integer::from_i64(n))?])?;
+            ctx.numeric(root, NumericOptions::default())
+        };
+        let value = approximate(2)?;
+        let other = approximate(3)?;
+        let replacement = ctx.enclosure(other, EnclosureOptions::default())?;
+        let NodeView::Call {
+            function,
+            arguments: [source, request, _],
+        } = ctx.view(value)?
+        else {
+            panic!("expected a stored approximation");
+        };
+        let rejected = ctx.construct(function, &[*source, *request, replacement]);
+        assert!(matches!(
+            rejected,
+            Err(Error {
+                kind: ErrorKind::InvalidArgument { .. },
+                ..
+            })
+        ));
+        Ok(())
+    });
+}
