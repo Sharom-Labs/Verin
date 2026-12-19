@@ -511,7 +511,7 @@ fn solve(
                 result,
                 &[determinant],
                 cases,
-                &|special| constant_radicands(i, special),
+                &|special, cases| again(i, special, cases),
             )?;
         }
         // A degenerate branch left unevaluated must not preempt the
@@ -524,6 +524,22 @@ fn solve(
         }
     }
     Ok(None)
+}
+
+/// `∫ e` where a chart's radicand is constant. Its other radicals still
+/// need changes of coordinates, which the algorithms behind Rubi's
+/// residuals do not otherwise try.
+fn again(i: &Integrator<'_, '_>, e: Expr, cases: u32) -> Result<Expr, Error> {
+    let e = constant_radicands(i, e)?;
+    let value = i.integrate(e, cases)?;
+    if i.method == Method::Algorithms
+        && !is_complete(i.ctx, value)?
+        && let Some(answer) = i.change_coordinates(e, cases)?
+        && is_complete(i.ctx, answer)?
+    {
+        return Ok(answer);
+    }
+    Ok(value)
 }
 
 /// `e` with each fractional power of a radicand that reads as a constant

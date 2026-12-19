@@ -26,13 +26,18 @@ pub(crate) fn split(
     depth: u32,
 ) -> Result<Expr, Error> {
     split_with(
-        integrator, builder, integrand, generic, conditions, depth, &Ok,
+        integrator,
+        builder,
+        integrand,
+        generic,
+        conditions,
+        depth,
+        &|special, depth| integrator.integrate(special, depth),
     )
 }
 
-/// [`split`], with each special integrand rewritten by `prepare` (an
-/// equal expression wherever the integrand is defined) before it is
-/// integrated again.
+/// [`split`], with each special integrand integrated by `again` (given the
+/// case depth), which may integrate it differently from the integrator.
 pub(crate) fn split_with(
     integrator: &Integrator<'_, '_>,
     builder: &Builder<'_, '_>,
@@ -40,7 +45,7 @@ pub(crate) fn split_with(
     generic: Expr,
     conditions: &[Polynomial],
     depth: u32,
-    prepare: &dyn Fn(Expr) -> Result<Expr, Error>,
+    again: &dyn Fn(Expr, u32) -> Result<Expr, Error>,
 ) -> Result<Expr, Error> {
     if conditions.is_empty() {
         return Ok(generic);
@@ -69,12 +74,11 @@ pub(crate) fn split_with(
         // Construction may guard the special integrand (`0` where a
         // cancelled denominator is nonzero): integrate its value and keep
         // the guards on the primitive.
-        let special = prepare(special)?;
         let (bare, guards) = match ctx.view(special)? {
             NodeView::Guarded { value, conditions } => (value, conditions.to_vec()),
             _ => (special, Vec::new()),
         };
-        match integrator.integrate(bare, depth + 1) {
+        match again(bare, depth + 1) {
             Ok(value) => ctx.guarded(value, &guards).map(Some),
             Err(error)
                 if matches!(error.kind, ErrorKind::Undefined { .. })
