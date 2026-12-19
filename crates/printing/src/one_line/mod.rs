@@ -66,20 +66,24 @@ fn root_sign(denominator: i64) -> Option<char> {
     }
 }
 
-fn is_minus_one(ctx: &Ctx<'_>, e: Expr) -> Result<bool, Error> {
-    let (_, view) = resolve(ctx, e, true)?;
+fn is_minus_one(ctx: &Ctx<'_>, e: Expr, transparent: bool) -> Result<bool, Error> {
+    let (_, view) = resolve(ctx, e, transparent)?;
     Ok(matches!(view, NodeView::Integer(n) if small(n) == Some(-1)))
 }
 
 /// `(-1)^(1/2)`, printed `ⅈ` (the parser reads it as `I`).
 pub(crate) fn is_imaginary_unit(ctx: &Ctx<'_>, arguments: &[Expr]) -> Result<bool, Error> {
+    imaginary_unit(ctx, arguments, true)
+}
+
+fn imaginary_unit(ctx: &Ctx<'_>, arguments: &[Expr], transparent: bool) -> Result<bool, Error> {
     let [base, exponent] = arguments else {
         return Ok(false);
     };
-    let (_, exponent) = resolve(ctx, *exponent, true)?;
+    let (_, exponent) = resolve(ctx, *exponent, transparent)?;
     let half = matches!(exponent, NodeView::Rational(q)
         if small(q.numerator()) == Some(1) && small(q.denominator()) == Some(2));
-    Ok(half && is_minus_one(ctx, *base)? && imaginary_unit_registered(ctx))
+    Ok(half && is_minus_one(ctx, *base, transparent)? && imaginary_unit_registered(ctx))
 }
 
 /// `ⅈ` reads back as `I` only where the area defining `I` is loaded.
@@ -119,8 +123,12 @@ impl<'w> Printer<'_, 'w> {
             } => match classify(*function) {
                 Operator::Add => level::SUM,
                 Operator::Multiply => level::PRODUCT,
-                Operator::Power if is_reciprocal(self.ctx, view, true)? => level::PRODUCT,
-                Operator::Power if is_imaginary_unit(self.ctx, arguments)? => level::ATOM,
+                Operator::Power if is_reciprocal(self.ctx, view, !self.reconstruct)? => {
+                    level::PRODUCT
+                }
+                Operator::Power if imaginary_unit(self.ctx, arguments, !self.reconstruct)? => {
+                    level::ATOM
+                }
                 Operator::Power => level::POWER,
                 Operator::Relation(_) => level::RELATION,
                 Operator::And | Operator::Or if arguments.len() < 2 => level::ATOM,
@@ -319,8 +327,8 @@ impl<'w> Printer<'_, 'w> {
                 self.bracketed(&[e])
             }
             (Operator::Power, [base, exponent]) => {
-                let (_, view) = resolve(self.ctx, e, true)?;
-                if is_reciprocal(self.ctx, &view, true)? {
+                let (_, view) = resolve(self.ctx, e, !self.reconstruct)?;
+                if is_reciprocal(self.ctx, &view, !self.reconstruct)? {
                     self.product(std::slice::from_ref(&e), false)
                 } else {
                     self.power(*base, *exponent, false)
@@ -485,12 +493,12 @@ impl<'w> Printer<'_, 'w> {
     }
 
     fn sum(&mut self, terms: &[Expr]) -> Result<(), Error> {
-        let range = order_terms(self.ctx, terms, true, &mut self.scratch)?;
+        let range = order_terms(self.ctx, terms, !self.reconstruct, &mut self.scratch)?;
         for index in range.clone() {
             let term = self.scratch.terms[index].1;
             if index == range.start {
                 self.expression(term, level::PRODUCT)?;
-            } else if is_negative_term(self.ctx, term, true)? {
+            } else if is_negative_term(self.ctx, term, !self.reconstruct)? {
                 self.out.push_str(" - ");
                 self.absolute(term)?;
             } else {
@@ -504,7 +512,7 @@ impl<'w> Printer<'_, 'w> {
 
     /// A negative term without its sign.
     fn absolute(&mut self, term: Expr) -> Result<(), Error> {
-        let (_, view) = resolve(self.ctx, term, true)?;
+        let (_, view) = resolve(self.ctx, term, !self.reconstruct)?;
         match view {
             NodeView::Integer(value) => write_integer(self.out, value, true),
             NodeView::Rational(value) => write_fraction(self.out, value, true),
@@ -566,7 +574,7 @@ impl<'w> Printer<'_, 'w> {
 
     /// `-3·x/(2·y)`; the sign is left out when `absolute`.
     fn product(&mut self, factors: &[Expr], absolute: bool) -> Result<(), Error> {
-        let product = split_product(self.ctx, factors, true, &mut self.scratch)?;
+        let product = split_product(self.ctx, factors, !self.reconstruct, &mut self.scratch)?;
         if product.negative && !absolute {
             self.out.push('-');
         }
@@ -615,7 +623,7 @@ impl<'w> Printer<'_, 'w> {
 
     /// A power with a negative exponent, written with the exponent negated.
     fn reciprocal(&mut self, factor: Expr) -> Result<(), Error> {
-        let (_, view) = resolve(self.ctx, factor, true)?;
+        let (_, view) = resolve(self.ctx, factor, !self.reconstruct)?;
         let NodeView::Call {
             arguments: [base, exponent],
             ..
@@ -623,7 +631,7 @@ impl<'w> Printer<'_, 'w> {
         else {
             unreachable!("reciprocal factors are powers")
         };
-        let (_, exponent_view) = resolve(self.ctx, *exponent, true)?;
+        let (_, exponent_view) = resolve(self.ctx, *exponent, !self.reconstruct)?;
         if matches!(exponent_view, NodeView::Integer(n) if small(n) == Some(-1)) {
             return self.expression(*base, level::POWER);
         }
@@ -632,7 +640,7 @@ impl<'w> Printer<'_, 'w> {
 
     /// `x²`, `√x`, `x^(1/3)`, `x^y`; `negated` prints the exponent's magnitude.
     fn power(&mut self, base: Expr, exponent: Expr, negated: bool) -> Result<(), Error> {
-        let (exponent, view) = resolve(self.ctx, exponent, true)?;
+        let (exponent, view) = resolve(self.ctx, exponent, !self.reconstruct)?;
         match view {
             NodeView::Integer(value) => {
                 self.expression(base, level::ATOM)?;
@@ -657,7 +665,7 @@ impl<'w> Printer<'_, 'w> {
                     _ => None,
                 };
                 if root == Some('√')
-                    && is_minus_one(self.ctx, base)?
+                    && is_minus_one(self.ctx, base, !self.reconstruct)?
                     && imaginary_unit_registered(self.ctx)
                 {
                     // (-1)^(1/2) is the imaginary unit `I`.
