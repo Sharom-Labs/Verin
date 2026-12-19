@@ -121,7 +121,7 @@ fn reject_offsets(ctx: &Ctx<'_>, arguments: &[Expr]) -> Result<(), Error> {
                 ErrorKind::InvalidArgument {
                     parameter: "unit".into(),
                 },
-                "celsius is an offset scale, not a factor: write celsius.at(20) for the temperature 20 °C, or celsius.difference(5) for a change of 5 °C",
+                "an offset scale is not a factor: write celsius.at(20) for the temperature 20 °C, or celsius.difference(5) for a change of 5 °C",
             ));
         }
     }

@@ -22,8 +22,10 @@ See also [discrete products](product.md).
 ## Implementation status
 
 Shared Rust, Python and C operations bind indices in a canonical lambda.
-Their one-line form round-trips through the parser; the pretty and LaTeX
-printers lay out an unevaluated sum. Free-symbol queries and substitution
+The one-line call `sum(body, index, over)` uses the index name supplied by
+the caller and round-trips through the parser. The name belongs to the
+presentation, not to equality or hashing; the pretty and LaTeX printers and
+`NoLimit` results use it as well. Free-symbol queries and substitution
 leave the bound slots alone. Finite integer ranges and finite sets of
 provably distinct members are evaluated exactly; an empty sum is zero.
 The closed-form methods use Newton's forward-difference basis for polynomial
@@ -34,12 +36,16 @@ be integers, and empty intervals return zero. Geometric tails are decided
 separately on a two-sided integer set; an oscillating one-sided progression
 can return `NoLimit` with oscillation bounds. Undecided sums retain the
 scoped expression; for a proved `NoLimit`, Python's deferred sum exposes the
-`NoLimit` value after `.evaluate()`.
+`NoLimit` value after `.evaluate()`. Small univariate rational answers are
+normalized by the usual factorizer. A positive harmonic tail has signed
+infinite sum by integral comparison.
 
 Sums are deferred. `.numeric()` uses the bound summand directly without
 forcing or reusing its symbolic result. It encloses finite terms separately
 and adds their enclosures. For proved geometric tails (including sums of
 contracting progressions), it encloses a finite prefix using ball arithmetic
 and bounds the absolute remainder; on two-sided integer sets it does this
-for each tail. It reports `PrecisionNotReached` when it cannot certify the
+for each tail. Positive decreasing inverse powers of nonvanishing affine
+indexes use an integral-test bound, refined by Euler–Maclaurin with an
+explicit integral bound on the remainder. It reports `PrecisionNotReached` when it cannot certify the
 requested precision. No new Lean evidence level is claimed.

@@ -11,6 +11,115 @@ extern "C" {
 #endif
 
 /*
+ * log: Returns the principal natural logarithm (undefined at zero).
+ *   expression (expression): A scalar expression, Python int, or fractions.Fraction; use Float(value, read_as=...) for a host float.
+ * Result (expression): an expression.
+ * No claim: Builds the call; construction applies the function's rules, which cite their own rule theorems.
+ * No certificate: There is no claim beyond construction to certify; rewrites applied while building it cite their own rule theorems, checked by the function's enclosure.
+ */
+typedef struct verin_log_options {
+    size_t size; /* sizeof(verin_log_options), set by verin_log_options_init */
+    const verin_call_budget* budget; /* NULL inherits the scope limits. */
+} verin_log_options;
+void verin_log_options_init(verin_log_options* options);
+verin_status verin_log(verin_context* ctx, verin_expression expression, const verin_log_options* options, verin_expression* result);
+
+/*
+ * sin: Returns the sine of the expression in radians.
+ *   expression (expression): A scalar expression, Python int, or fractions.Fraction; use Float(value, read_as=...) for a host float.
+ * Result (expression): an expression.
+ * No claim: Builds the call; construction applies the function's rules, which cite their own rule theorems.
+ * No certificate: There is no claim beyond construction to certify; rewrites applied while building it cite their own rule theorems, checked by the function's enclosure.
+ */
+typedef struct verin_sin_options {
+    size_t size; /* sizeof(verin_sin_options), set by verin_sin_options_init */
+    const verin_call_budget* budget; /* NULL inherits the scope limits. */
+} verin_sin_options;
+void verin_sin_options_init(verin_sin_options* options);
+verin_status verin_sin(verin_context* ctx, verin_expression expression, const verin_sin_options* options, verin_expression* result);
+
+/*
+ * cos: Returns the cosine of the expression in radians.
+ *   expression (expression): A scalar expression, Python int, or fractions.Fraction; use Float(value, read_as=...) for a host float.
+ * Result (expression): an expression.
+ * No claim: Builds the call; construction applies the function's rules, which cite their own rule theorems.
+ * No certificate: There is no claim beyond construction to certify; rewrites applied while building it cite their own rule theorems, checked by the function's enclosure.
+ */
+typedef struct verin_cos_options {
+    size_t size; /* sizeof(verin_cos_options), set by verin_cos_options_init */
+    const verin_call_budget* budget; /* NULL inherits the scope limits. */
+} verin_cos_options;
+void verin_cos_options_init(verin_cos_options* options);
+verin_status verin_cos(verin_context* ctx, verin_expression expression, const verin_cos_options* options, verin_expression* result);
+
+/*
+ * tan: Returns the tangent of the expression in radians, where defined.
+ *   expression (expression): A scalar expression, Python int, or fractions.Fraction; use Float(value, read_as=...) for a host float.
+ * Result (expression): an expression.
+ * No claim: Builds the call; construction applies the function's rules, which cite their own rule theorems.
+ * No certificate: There is no claim beyond construction to certify; rewrites applied while building it cite their own rule theorems, checked by the function's enclosure.
+ */
+typedef struct verin_tan_options {
+    size_t size; /* sizeof(verin_tan_options), set by verin_tan_options_init */
+    const verin_call_budget* budget; /* NULL inherits the scope limits. */
+} verin_tan_options;
+void verin_tan_options_init(verin_tan_options* options);
+verin_status verin_tan(verin_context* ctx, verin_expression expression, const verin_tan_options* options, verin_expression* result);
+
+/*
+ * sqrt: Returns the principal square root, as a power with exponent 1/2.
+ *   expression (expression): A scalar expression, Python int, or fractions.Fraction; use Float(value, read_as=...) for a host float.
+ * Result (expression): an expression.
+ * No claim: Builds the call; construction applies the function's rules, which cite their own rule theorems.
+ * No certificate: There is no claim beyond construction to certify; rewrites applied while building it cite their own rule theorems, checked by the function's enclosure.
+ */
+typedef struct verin_sqrt_options {
+    size_t size; /* sizeof(verin_sqrt_options), set by verin_sqrt_options_init */
+    const verin_call_budget* budget; /* NULL inherits the scope limits. */
+} verin_sqrt_options;
+void verin_sqrt_options_init(verin_sqrt_options* options);
+verin_status verin_sqrt(verin_context* ctx, verin_expression expression, const verin_sqrt_options* options, verin_expression* result);
+
+/*
+ * pi: The exact circle constant π.
+ * Result (expression): an expression.
+ * No claim: Builds the call; construction applies the function's rules, which cite their own rule theorems.
+ * No certificate: There is no claim beyond construction to certify; rewrites applied while building it cite their own rule theorems, checked by the function's enclosure.
+ */
+typedef struct verin_pi_options {
+    size_t size; /* sizeof(verin_pi_options), set by verin_pi_options_init */
+    const verin_call_budget* budget; /* NULL inherits the scope limits. */
+} verin_pi_options;
+void verin_pi_options_init(verin_pi_options* options);
+verin_status verin_pi(verin_context* ctx, const verin_pi_options* options, verin_expression* result);
+
+/*
+ * e: The exact base of the natural logarithm, exp(1).
+ * Result (expression): an expression.
+ * No claim: Builds the call; construction applies the function's rules, which cite their own rule theorems.
+ * No certificate: There is no claim beyond construction to certify; rewrites applied while building it cite their own rule theorems, checked by the function's enclosure.
+ */
+typedef struct verin_e_options {
+    size_t size; /* sizeof(verin_e_options), set by verin_e_options_init */
+    const verin_call_budget* budget; /* NULL inherits the scope limits. */
+} verin_e_options;
+void verin_e_options_init(verin_e_options* options);
+verin_status verin_e(verin_context* ctx, const verin_e_options* options, verin_expression* result);
+
+/*
+ * i: The exact imaginary unit, the principal square root of -1.
+ * Result (expression): an expression.
+ * No claim: Builds the call; construction applies the function's rules, which cite their own rule theorems.
+ * No certificate: There is no claim beyond construction to certify; rewrites applied while building it cite their own rule theorems, checked by the function's enclosure.
+ */
+typedef struct verin_i_options {
+    size_t size; /* sizeof(verin_i_options), set by verin_i_options_init */
+    const verin_call_budget* budget; /* NULL inherits the scope limits. */
+} verin_i_options;
+void verin_i_options_init(verin_i_options* options);
+verin_status verin_i(verin_context* ctx, const verin_i_options* options, verin_expression* result);
+
+/*
  * magnitude: Returns the magnitude |z| of this expression (Python's `abs(z)` calls it).
  *   expression (expression): The expression whose magnitude to take.
  * Result (expression): an expression.

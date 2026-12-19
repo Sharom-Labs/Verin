@@ -42,7 +42,31 @@ pub(crate) fn register(builder: &mut RegistryBuilder) -> Result<(), Registration
     let limit = plain(builder, LIMIT, None)?;
     let key = builder.property_key(UNEVALUATED_OPERATION);
     builder.function_property(limit, key, PropertyValue::Flag(true))?;
-    let no_limit = plain(builder, NO_LIMIT, None)?;
+    let no_limit = builder.function(FunctionDescriptor {
+        name: NO_LIMIT.into(),
+        decorations: Decorations::default(),
+        arity: None,
+        properties: FunctionProperties {
+            holds_arguments: true,
+            ..Default::default()
+        },
+        construct: Some(|call| {
+            let ctx = call.ctx();
+            let [problem, rest @ ..] = call.arguments() else {
+                return Ok(verin_kernel::RuleOutcome::Keep);
+            };
+            let Some((value, names)) = verin_rewriting::binder::names(ctx, *problem)? else {
+                return Ok(verin_kernel::RuleOutcome::Keep);
+            };
+            let mut arguments = vec![value];
+            arguments.extend_from_slice(rest);
+            let canonical = ctx.construct(call.function(), &arguments)?;
+            Ok(verin_kernel::RuleOutcome::Replace(
+                verin_rewriting::binder::with_names(ctx, canonical, names)?,
+            ))
+        }),
+        facts: None,
+    })?;
     let complete = builder.property_key(verin_rewriting::COMPLETE_OUTCOME);
     builder.function_property(no_limit, complete, PropertyValue::Flag(true))?;
     plain(builder, ONE_SIDED_LIMITS, Some(2))?;
@@ -120,6 +144,9 @@ fn evidence_parts(ctx: &Ctx<'_>, args: &[Value], kind: &str) -> Result<Option<[E
     let &[Value::Expr(mut answer)] = args else {
         return Err(invalid());
     };
+    if let Some((value, _)) = verin_rewriting::binder::names(ctx, answer)? {
+        answer = value;
+    }
     let evidence = loop {
         match ctx.view(answer)? {
             NodeView::Guarded { value, .. } => answer = value,

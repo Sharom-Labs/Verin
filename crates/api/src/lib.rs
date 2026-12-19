@@ -19,8 +19,15 @@
 mod generated;
 
 mod call_budget;
+mod evaluation;
 mod incomplete;
 mod retry;
+#[rustfmt::skip]
+#[path = "generated/services.rs"]
+mod services;
+#[doc(hidden)]
+pub use evaluation::evaluate_outcome;
+pub use services::*;
 
 pub use call_budget::{
     CallBudget, CallOutcome, CallResultKind, capture_interrupt, defer_operation, run_intrinsic,
@@ -63,6 +70,7 @@ pub fn cacheable_operations() -> Vec<&'static str> {
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum ParameterType {
     UnitTarget,
+    PatternMatch,
     DecimalLiteral,
     FloatInput,
     RingNames,

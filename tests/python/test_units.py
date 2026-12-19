@@ -136,3 +136,31 @@ def test_solve_retains_solution_units_and_filters_by_quantity_domain():
     assert list(mass.equal_to(-kg).solve(mass)) == []
     with pytest.raises(InvalidArgument, match="different dimensions"):
         position.equal_to(time).solve(position)
+
+
+def test_system_names_distinguish_gallons_and_round_trip():
+    from verin.units.imperial import gallon as british
+    from verin.units.us_customary import gallon as american
+    from verin.units.si import L
+
+    assert british.convert_units(L) == Rational(454609, 100000) * L
+    assert american.convert_units(L) == Rational(3785411784, 1000000000) * L
+    assert not hasattr(units.volume, "gallon")
+    for gallon in (british, american):
+        quantity = 3 * gallon
+        assert Expression.parse(str(quantity)) == quantity
+        assert eval(repr(quantity), {"units": units}) == quantity
+        assert quantity.convert_units(L).convert_units(gallon) == quantity
+
+
+def test_fahrenheit_uses_the_absolute_offset_only_for_readings():
+    from verin.units.us_customary import fahrenheit, rankine
+    from verin.units.si import K
+
+    freezing = Rational(27315, 100) * K
+    assert fahrenheit.at(32) == freezing
+    assert (Rational(49167, 100) * rankine).convert_units(K) == freezing
+    assert fahrenheit.difference(18) == units.temperature.celsius.difference(10)
+    display = freezing.convert_units(units.us_customary)
+    assert str(display) == "32 °F"
+    assert eval(repr(display), {"units": units, "Rational": Rational}) == display

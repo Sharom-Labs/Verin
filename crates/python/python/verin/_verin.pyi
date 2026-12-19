@@ -4,19 +4,20 @@ and the one generic entry point."""
 import os
 from collections.abc import Callable, Iterator, Sequence
 from datetime import timedelta
+from fractions import Fraction
 from typing import Any, ClassVar, Literal, overload
 
 from verin import Decorations
 from verin._storage import SaveReport
-from verin._operations._services import WorkspaceMethods
+from verin._operations._services import EvaluationMethods, WorkspaceMethods
 from verin._operations._types import ExpressionMethods
 from verin._operations.numeric import NumericApproximationMethods, NumericComplexIntervalMethods, NumericFloatMethods
 
 Form = Literal["pretty", "latex", "code"]
 Operand = Expression | int
+_ExactOperand = Operand | Fraction
 
-class Expression(ExpressionMethods):
-    def evaluate(self) -> Expression: ...
+class Expression(ExpressionMethods, EvaluationMethods):
     def __add__(self, other: Operand) -> Expression: ...
     def __radd__(self, other: Operand) -> Expression: ...
     def __sub__(self, other: Operand) -> Expression: ...

@@ -1,11 +1,12 @@
 //! Abstract and instantiate discrete indices using lexical slots. The
 //! domain argument of a nested sum is *outside* its own binder.
 
-use verin_kernel::{BuiltinFunction as B, Ctx, Error, Expr, IdMap, NodeView};
+use verin_kernel::{BuiltinFunction as B, Ctx, Error, ErrorKind, Expr, IdMap, NodeView};
 
-pub(super) fn abstract_body(ctx: &Ctx<'_>, body: Expr, variables: &[Expr]) -> Result<Expr, Error> {
-    let arity = u32::try_from(variables.len())
-        .map_err(|_| crate::invalid("variables", "too many indices"))?;
+/// Abstracts the given symbols into a canonical lexical lambda.
+pub fn abstract_body(ctx: &Ctx<'_>, body: Expr, variables: &[Expr]) -> Result<Expr, Error> {
+    let arity =
+        u32::try_from(variables.len()).map_err(|_| invalid("variables", "too many indices"))?;
     let body = walk(
         ctx,
         body,
@@ -16,18 +17,13 @@ pub(super) fn abstract_body(ctx: &Ctx<'_>, body: Expr, variables: &[Expr]) -> Re
     ctx.lambda(arity, body)
 }
 
-pub(super) fn instantiate(ctx: &Ctx<'_>, lambda: Expr, values: &[Expr]) -> Result<Expr, Error> {
+/// Specializes a lexical lambda, lifting free slots to avoid capture.
+pub fn instantiate(ctx: &Ctx<'_>, lambda: Expr, values: &[Expr]) -> Result<Expr, Error> {
     let NodeView::Lambda { arity, body } = ctx.view(lambda)? else {
-        return Err(crate::invalid(
-            "variables",
-            "expected a bound summand or factor",
-        ));
+        return Err(invalid("variables", "expected a bound summand or factor"));
     };
     if arity as usize != values.len() {
-        return Err(crate::invalid(
-            "over",
-            "each point must give one value per index",
-        ));
+        return Err(invalid("over", "each point must give one value per index"));
     }
     walk(
         ctx,
@@ -61,13 +57,22 @@ fn walk(
     }
     let plus = |a: u32, b: u32| {
         a.checked_add(b)
-            .ok_or_else(|| crate::invalid("variables", "too many nested indices"))
+            .ok_or_else(|| invalid("variables", "too many nested indices"))
     };
     let result = if let Mode::Abstract(variables) = mode
         && matches!(ctx.view(e)?, NodeView::Symbol(_))
         && let Some(i) = variables.iter().position(|&v| v == e)
     {
         ctx.slot(plus(depth, i as u32)?)?
+    } else if let Some((value, names)) = names(ctx, e)? {
+        let replacement = walk(ctx, value, mode, depth, memo)?;
+        if matches!(mode, Mode::Abstract(_)) {
+            replacement
+        } else if value == replacement {
+            e
+        } else {
+            with_names(ctx, replacement, names)?
+        }
     } else {
         match ctx.view(e)? {
             NodeView::Slot(i) if i >= depth => match mode {
@@ -153,4 +158,67 @@ fn walk(
     };
     memo.insert((e, depth), result);
     Ok(result)
+}
+
+fn invalid(parameter: &str, message: &str) -> Error {
+    Error::new(
+        ErrorKind::InvalidArgument {
+            parameter: parameter.into(),
+        },
+        message,
+    )
+}
+
+const NAMES: &str = "binder_names";
+
+/// Register a presentation view, distinct from the canonical lexical value.
+pub fn register_names(
+    builder: &mut verin_kernel::RegistryBuilder,
+) -> Result<(), verin_kernel::RegistrationError> {
+    builder.function(verin_kernel::FunctionDescriptor {
+        name: NAMES.into(),
+        decorations: Default::default(),
+        arity: None,
+        properties: verin_kernel::FunctionProperties {
+            holds_arguments: true,
+            keeps_argument_guards: true,
+            ..Default::default()
+        },
+        construct: Some(|call| match call.arguments() {
+            [_, one, rest @ ..]
+                if std::iter::once(one)
+                    .chain(rest)
+                    .all(|&e| matches!(call.ctx().view(e), Ok(NodeView::Symbol(_)))) =>
+            {
+                Ok(verin_kernel::RuleOutcome::Keep)
+            }
+            _ => Err(invalid("variables", "presentation names must be symbols")),
+        }),
+        facts: Some(|ctx, _, args| {
+            let mut facts = ctx.facts(args[0]).expect("checked value").into_owned();
+            facts.bits.0 |= verin_kernel::FactBits::PRESENTATION;
+            facts
+        }),
+    })?;
+    Ok(())
+}
+
+pub fn with_names(ctx: &Ctx<'_>, value: Expr, names: &[Expr]) -> Result<Expr, Error> {
+    let head = ctx
+        .registry()
+        .function(NAMES)
+        .ok_or_else(|| invalid("variables", "binder presentation is not registered"))?;
+    let mut arguments = vec![value];
+    arguments.extend_from_slice(names);
+    ctx.construct(head, &arguments)
+}
+
+pub fn names<'w>(ctx: &Ctx<'w>, e: Expr) -> Result<Option<(Expr, &'w [Expr])>, Error> {
+    Ok(match ctx.view(e)? {
+        NodeView::Call {
+            function,
+            arguments: [value, names @ ..],
+        } if ctx.registry().function(NAMES) == Some(function) => Some((*value, names)),
+        _ => None,
+    })
 }

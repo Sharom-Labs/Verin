@@ -8,6 +8,32 @@ use verin_c::*;
 use crate::support::{Session, take_text};
 
 #[test]
+fn elementary_constructors_match_mathematical_notation() {
+    let session = Session::new();
+    let x = session.symbol("x");
+    let mut result = 0;
+    macro_rules! check {
+        ($operation:ident, $notation:literal $(, $argument:expr)?) => {{
+            assert_eq!(
+                unsafe { $operation(session.ctx, $($argument,)? std::ptr::null(), &mut result) },
+                OK,
+                "{}",
+                session.message(),
+            );
+            assert_eq!(result, session.parse($notation));
+        }};
+    }
+    check!(verin_log, "log(x)", x);
+    check!(verin_sin, "sin(x)", x);
+    check!(verin_cos, "cos(x)", x);
+    check!(verin_tan, "tan(x)", x);
+    check!(verin_sqrt, "x^(1/2)", x);
+    check!(verin_pi, "π");
+    check!(verin_e, "E");
+    check!(verin_i, "(-1)^(1/2)");
+}
+
+#[test]
 fn options_start_from_their_init_function() {
     let session = Session::new();
     let e = session.parse("x^3");
@@ -432,6 +458,69 @@ fn system_and_affine_unit_targets_work_from_c() {
         verin_value_free(target);
         assert_eq!(status, OK, "{}", session.message());
         assert_eq!(session.text(output), "20 °C");
+    }
+}
+
+#[test]
+fn a_named_unit_system_selects_its_own_gallon() {
+    let session = Session::new();
+    let quantity = session.parse("3 [imperial.gallon]");
+    let mut target = std::ptr::null_mut();
+    let mut result = 0;
+    unsafe {
+        assert_eq!(
+            verin_value_new_text(c"imperial".as_ptr(), 8, &mut target),
+            OK
+        );
+        assert_eq!(
+            verin_convert_units(session.ctx, quantity, target, std::ptr::null(), &mut result),
+            OK,
+            "{}",
+            session.message(),
+        );
+        verin_value_free(target);
+    }
+    assert_eq!(result, quantity);
+}
+
+#[test]
+fn a_matrix_pattern_does_not_rewrite_scalars() {
+    let session = Session::new();
+    let matrix = session.parse("matrix((1, 2), (3, 4))");
+    let number = session.integer(5);
+    let marker = session.integer(7);
+    let mut placeholder = 0;
+    let mut result = 0;
+    unsafe {
+        let mut options = MaybeUninit::<verin_pattern_variable_options>::uninit();
+        verin_pattern_variable_options_init(options.as_mut_ptr());
+        let mut options = options.assume_init();
+        options.matches = session.parse("matrix");
+        assert_eq!(
+            verin_pattern_variable(session.ctx, c"a".as_ptr(), 1, &options, &mut placeholder),
+            OK
+        );
+        let item = verin_value_new_expression(placeholder);
+        let mut pattern = std::ptr::null_mut();
+        assert_eq!(
+            verin_value_new_list(&item.cast_const(), 1, &mut pattern),
+            OK
+        );
+        let mut options = MaybeUninit::<verin_replace_matching_options>::uninit();
+        verin_replace_matching_options_init(options.as_mut_ptr());
+        let mut options = options.assume_init();
+        options.becomes = marker;
+        for (value, expected) in [(matrix, marker), (number, number)] {
+            assert_eq!(
+                verin_replace_matching(session.ctx, value, pattern, &options, &mut result),
+                OK,
+                "{}",
+                session.message()
+            );
+            assert_eq!(result, expected);
+        }
+        verin_value_free(pattern);
+        verin_value_free(item);
     }
 }
 

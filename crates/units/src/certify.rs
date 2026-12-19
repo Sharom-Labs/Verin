@@ -81,7 +81,7 @@ fn coherent(ctx: &Ctx<'_>, unit: Expr) -> Result<bool, Error> {
     let Scale::Exact {
         numerator,
         denominator,
-        pi: false,
+        pi: 0,
     } = unit.entry.scale
     else {
         return Ok(false);
@@ -266,8 +266,8 @@ impl Reader {
                     axes.push((base, Rational::from_integer(Integer::from_i64(n.into()))));
                 }
             }
-            if pi {
-                axes.push((9, Rational::ONE));
+            if pi != 0 {
+                axes.push((9, Rational::from_integer(Integer::from_i64(i64::from(pi)))));
             }
             let mut factors = vec![self.push(MonomialKind::Number(scale), true, true)];
             for (i, power) in axes {

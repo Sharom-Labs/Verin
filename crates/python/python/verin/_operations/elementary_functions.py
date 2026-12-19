@@ -7,6 +7,9 @@ from typing import TYPE_CHECKING
 
 from datetime import timedelta
 
+
+if TYPE_CHECKING:
+    from verin._verin import _ExactOperand
 from verin import _verin
 
 if TYPE_CHECKING:
@@ -71,4 +74,66 @@ EXPRESSION_METHODS = (ElementaryFunctionsMethods,)
 
 CONDITION_METHODS = ()
 
-__all__ = ["ElementaryFunctionsMethods"]
+
+def log(expression: _ExactOperand, *, budget: timedelta | dict[str, int | timedelta] | None = None) -> Expression:
+    """Returns the principal natural logarithm (undefined at zero).
+
+    Args:
+        expression: A scalar expression, Python int, or fractions.Fraction; use Float(value, read_as=...) for a host float.
+        budget: Time and/or process memory caps for this call.
+    """
+    return _verin.call("log", expression, budget=budget)
+
+
+def sin(expression: _ExactOperand, *, budget: timedelta | dict[str, int | timedelta] | None = None) -> Expression:
+    """Returns the sine of the expression in radians.
+
+    Args:
+        expression: A scalar expression, Python int, or fractions.Fraction; use Float(value, read_as=...) for a host float.
+        budget: Time and/or process memory caps for this call.
+    """
+    return _verin.call("sin", expression, budget=budget)
+
+
+def cos(expression: _ExactOperand, *, budget: timedelta | dict[str, int | timedelta] | None = None) -> Expression:
+    """Returns the cosine of the expression in radians.
+
+    Args:
+        expression: A scalar expression, Python int, or fractions.Fraction; use Float(value, read_as=...) for a host float.
+        budget: Time and/or process memory caps for this call.
+    """
+    return _verin.call("cos", expression, budget=budget)
+
+
+def tan(expression: _ExactOperand, *, budget: timedelta | dict[str, int | timedelta] | None = None) -> Expression:
+    """Returns the tangent of the expression in radians, where defined.
+
+    Args:
+        expression: A scalar expression, Python int, or fractions.Fraction; use Float(value, read_as=...) for a host float.
+        budget: Time and/or process memory caps for this call.
+    """
+    return _verin.call("tan", expression, budget=budget)
+
+
+def sqrt(expression: _ExactOperand, *, budget: timedelta | dict[str, int | timedelta] | None = None) -> Expression:
+    """Returns the principal square root, as a power with exponent 1/2.
+
+    Args:
+        expression: A scalar expression, Python int, or fractions.Fraction; use Float(value, read_as=...) for a host float.
+        budget: Time and/or process memory caps for this call.
+    """
+    return _verin.call("sqrt", expression, budget=budget)
+
+
+pi: Expression = _verin.call("pi")
+"""The exact circle constant π."""
+
+
+E: Expression = _verin.call("e")
+"""The exact base of the natural logarithm, exp(1)."""
+
+
+I: Expression = _verin.call("i")
+"""The exact imaginary unit, the principal square root of -1."""
+
+__all__ = ["ElementaryFunctionsMethods", "log", "sin", "cos", "tan", "sqrt", "pi", "E", "I"]

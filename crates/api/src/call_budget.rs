@@ -300,14 +300,16 @@ pub(crate) fn pending_body(ctx: &Ctx<'_>, args: &[Value]) -> Result<Value, Error
         let Ok(Some(id)) = ctx.pending_operation(*source) else {
             return error;
         };
-        interrupted_call(
-            ctx,
-            ctx.registry().operation_name(id),
-            &[Value::Expr(*source)],
-            resource,
-        )
-        .and_then(|part| crate::incomplete_error(ctx, part))
-        .unwrap_or(error)
+        let inputs = verin_incomplete::pending_inputs(ctx, *source)
+            .ok()
+            .flatten()
+            .map_or_else(
+                || vec![Value::Expr(*source)],
+                |args| args.iter().copied().map(Value::Expr).collect(),
+            );
+        interrupted_call(ctx, ctx.registry().operation_name(id), &inputs, resource)
+            .and_then(|part| crate::incomplete_error(ctx, part))
+            .unwrap_or(error)
     })
 }
 

@@ -125,3 +125,30 @@ fn quantity_symbols_convert_by_their_kind() {
         Ok(())
     });
 }
+
+#[test]
+fn non_si_preferences_round_trip_through_coherent_units() {
+    with_ctx(|ctx| {
+        for (system, target, coherent) in [
+            ("imperial", "imperial.yard", "m"),
+            ("us_customary", "us_customary.gallon", "L"),
+            ("astronomical", "astronomical.parsec", "au"),
+            ("cgs", "cgs.erg", "J"),
+        ] {
+            let target = unit(ctx, target);
+            let coherent = unit(ctx, coherent);
+            for numerator in [-3, 1, 5] {
+                let e = ctx.multiply(fraction(ctx, numerator, 7), target)?;
+                let si = verin_units::convert_units(ctx, e, coherent)?;
+                assert_eq!(
+                    ctx.call_named(
+                        "convert_units",
+                        &[Value::Expr(si), Value::Text(system.into())]
+                    )?,
+                    Value::Expr(e),
+                );
+            }
+        }
+        Ok(())
+    });
+}

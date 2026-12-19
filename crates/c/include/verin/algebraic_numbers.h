@@ -31,7 +31,7 @@ verin_status verin_root_of(verin_context* ctx, verin_expression polynomial, veri
  *   polynomial (expression): A nonconstant polynomial in `variable` with rational coefficients.
  *   variable (expression): The polynomial's variable, a symbol.
  * Result (list[expression]): a verin_value, freed with verin_value_free.
- * Claim (root_isolation): The result lists every root of `polynomial` in `variable` (with multiplicity), in root order: real roots ascending, then the others by real part, then by the size of the imaginary part, negative imaginary part first. Each is a rational, a canonical radical, or `root(#1 ↦ p(#1), k)` for an irreducible factor `p`.
+ * Claim (root_isolation): The result lists every root of `polynomial` in `variable` (with multiplicity), in root order: real roots ascending, then the others by real part, then by the size of the imaginary part, negative imaginary part first. Each is a rational, a canonical radical, or `root((t ↦ p(t)), k)` for an irreducible factor `p`.
  * Certificate: root_isolation, checked by root_counts.
  */
 typedef struct verin_all_roots_options {

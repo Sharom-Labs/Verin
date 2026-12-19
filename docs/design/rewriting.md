@@ -118,9 +118,14 @@ awaiting approval (marked).
   `a_.`; also lets `x^n` with `n` defaulting to 1 match `x`); a public
   fixed-point or innermost rewrite mode and its step limit. The internal
   matcher still supports these controls for engine callers.
+- **Ordered associative matching:** when the registered function is
+  associative but not commutative, a placeholder can bind a contiguous group
+  of arguments. Matches never reorder the arguments.
+- **Kind constraints:** `matches=Matrix` accepts expressions known to have a
+  matrix shape, not just literal calls of the matrix constructor. Rust and
+  C use the `matrix` function value as the kind marker.
 - **Not yet:** deferred operations on placeholders, `Function.from_table` and
-  `from_python`, `matches=` for kinds (`Matrix`), sequence placeholders,
-  associative matching for non-commutative functions, and preserving the
+  `from_python`, sequence placeholders, and preserving the
   original placeholder names when printing an alpha-normalized rule.
 
 ## Structural operations (as built, 2026-12-17, `verin-rewriting`)

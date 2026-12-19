@@ -10,6 +10,7 @@
 //! `ctx.check()`, so long searches can be cancelled.
 
 mod commutative;
+mod ordered;
 pub(crate) mod pattern;
 
 use verin_kernel::{Ctx, Error, Expr, NodeView};
@@ -82,6 +83,28 @@ impl<'c, 'w> Matcher<'c, 'w> {
                     && g == *function
                     && items.len() == arguments.len()
                     && self.sequence(arguments, items, next)?
+                {
+                    return Ok(true);
+                }
+                self.collapse(p, arguments, s, next)
+            }
+            Pattern::Call {
+                function,
+                arguments,
+                kind: CallKind::AssociativeOrdered,
+            } => {
+                if let NodeView::Call {
+                    function: head,
+                    arguments: items,
+                } = self.ctx.view(s)?
+                    && head == *function
+                    && self.associative_ordered(*function, arguments, items, &mut |m| {
+                        if m.instantiate(p)? == s {
+                            next(m)
+                        } else {
+                            Ok(false)
+                        }
+                    })?
                 {
                     return Ok(true);
                 }
@@ -235,11 +258,24 @@ impl<'c, 'w> Matcher<'c, 'w> {
 
     fn admits(&self, index: u32, value: Expr) -> Result<bool, Error> {
         let variable = &self.variables[index as usize];
-        if let Some(head) = variable.head {
-            match self.ctx.view(value)? {
+        match variable.restrict {
+            Some(pattern::Restriction::Matrix) => {
+                if !self
+                    .ctx
+                    .facts(value)?
+                    .domain
+                    .shape
+                    .as_ref()
+                    .is_some_and(|shape| shape.0.len() == 2)
+                {
+                    return Ok(false);
+                }
+            }
+            Some(pattern::Restriction::Head(head)) => match self.ctx.view(value)? {
                 NodeView::Call { function, .. } if function == head => {}
                 _ => return Ok(false),
-            }
+            },
+            None => {}
         }
         variable.domain.admits(self.ctx, value)
     }

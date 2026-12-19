@@ -30,16 +30,12 @@ fn run(
             })
             .collect::<Result<Vec<_>, Error>>()
     })?;
-    let check = ctx.registry().checkers(ctx.operation("integrate").unwrap())[0];
     for (&f, &v) in fs.iter().zip(&solutions) {
-        if !ctx.is_complete(v, IsCompleteOptions::default())?
-            || check(ctx, &[Value::Expr(f), Value::Expr(x)], &Value::Expr(v))?
-                != EvidenceLevel::VerinProved
-        {
+        if !crate::antiderivative::agrees(ctx, f, x, v)? {
             return Err(Error::new(
                 ErrorKind::Internal,
                 format!(
-                    "no exact derivative proof for {}: {}",
+                    "could not verify the derivative for {}: {}",
                     text(ctx, f)?,
                     text(ctx, v)?
                 ),

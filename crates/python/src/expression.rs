@@ -140,6 +140,13 @@ impl Expression {
 }
 
 impl Expression {
+    fn identity(&self, py: Python<'_>) -> PyResult<Expr> {
+        let e = self.observed(py)?;
+        engine::run_attached(py, &self.workspace, move |ctx| {
+            Ok(verin::binder::names(ctx, e)?.map_or(e, |(value, _)| value))
+        })
+    }
+
     fn observed(&self, py: Python<'_>) -> PyResult<Expr> {
         let e = self.handle;
         let pending = self
@@ -150,7 +157,13 @@ impl Expression {
         if !pending {
             return Ok(e);
         }
-        engine::run(py, &self.workspace, move |ctx| ctx.force_tree(e))
+        engine::run(py, &self.workspace, move |ctx| match ctx.force_tree(e) {
+            Err(verin::Error {
+                kind: verin::ErrorKind::Incomplete { expression, .. },
+                ..
+            }) => Ok(expression),
+            outcome => outcome,
+        })
     }
 }
 
@@ -281,7 +294,7 @@ impl Expression {
                 let Ok(other) = other.cast::<Expression>() else {
                     return Ok(py.NotImplemented());
                 };
-                let equal = self.observed(py)? == other.get().observed(py)?;
+                let equal = self.identity(py)? == other.get().identity(py)?;
                 return (equal == matches!(op, CompareOp::Eq)).into_py_any(py);
             }
             CompareOp::Lt => BuiltinFunction::Less,
@@ -294,7 +307,7 @@ impl Expression {
 
     /// From the content hash: the same on every run for the same build.
     fn __hash__(&self, py: Python<'_>) -> PyResult<u64> {
-        let e = self.observed(py)?;
+        let e = self.identity(py)?;
         let stored = self.hash.load(Ordering::Relaxed);
         if stored != 0 {
             return Ok(stored);
@@ -316,22 +329,10 @@ impl Expression {
         engine::run_attached(py, &self.workspace, move |ctx| ctx.is_deferred(e))
     }
 
-    /// Computes deferred work, or continues a stopped mathematical call.
-    fn evaluate(&self, py: Python<'_>) -> PyResult<Py<PyAny>> {
+    fn _evaluate(&self, py: Python<'_>) -> PyResult<Py<PyAny>> {
         let handle = self.handle;
         engine::run_expression(py, &self.workspace, move |ctx| {
-            let outcome = verin::run_intrinsic(
-                ctx,
-                "evaluate",
-                &[verin::Value::Expr(handle)],
-                Default::default(),
-                |ctx| verin::evaluate_incomplete(ctx, handle).map(verin::Value::Expr),
-            )?;
-            match outcome {
-                verin::CallOutcome::Value(verin::Value::Expr(e))
-                | verin::CallOutcome::Incomplete(e) => Ok(e),
-                _ => unreachable!("evaluation always returns an expression"),
-            }
+            verin::Evaluation::evaluate(ctx, handle)
         })
     }
 

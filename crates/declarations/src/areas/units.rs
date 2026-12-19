@@ -66,7 +66,7 @@ pub const OPERATIONS: &[Operation] = &[
             Parameter::required(
                 "target",
                 Type::UnitTarget,
-                "A unit, a product of units such as `m/s`, or the system module `units.si`.",
+                "A unit, a product of units such as `m/s`, or a system module such as `units.si` or `units.imperial`.",
             ),
         ],
         result: Type::Expression,
@@ -80,7 +80,7 @@ pub const OPERATIONS: &[Operation] = &[
             kind: "unit_conversion",
             checker: "unit_conversion",
         },
-        documentation: "Converts exactly within SI, accepting an explicit unit, a coherent system target, or Celsius for display; incompatible dimensions and kinds raise.",
+        documentation: "Converts exactly within the SI dimension system, accepting explicit units, system preferences, or an absolute offset scale; incompatible dimensions and kinds raise.",
     },
     Operation {
         name: "as_kind",

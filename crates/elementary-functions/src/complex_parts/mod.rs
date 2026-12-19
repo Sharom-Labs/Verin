@@ -25,8 +25,6 @@ use verin_kernel::{
     Implementation, PropertyKey, PropertyValue, RegistrationError, RegistryBuilder,
 };
 
-pub(crate) use operations::OPERATIONS;
-
 /// One of the complex-component functions.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub(crate) enum Component {

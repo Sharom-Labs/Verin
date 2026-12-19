@@ -19,7 +19,7 @@ const fn exact(numerator: i128, denominator: i128) -> Scale {
     Scale::Exact {
         numerator,
         denominator,
-        pi: false,
+        pi: 0,
     }
 }
 
@@ -27,7 +27,7 @@ const fn times_pi(numerator: i128, denominator: i128) -> Scale {
     Scale::Exact {
         numerator,
         denominator,
-        pi: true,
+        pi: 1,
     }
 }
 
@@ -122,8 +122,10 @@ pub(crate) static ENTRIES: [Entry; 44] = [
     // The degree Celsius: an offset scale of kelvin-sized degrees.
     Entry {
         scale: Scale::Offset {
-            numerator: 27315,
-            denominator: 100,
+            numerator: 1,
+            denominator: 1,
+            offset_numerator: 27315,
+            offset_denominator: 100,
         },
         prefixable: false,
         ..coherent("celsius", TEMPERATURE)

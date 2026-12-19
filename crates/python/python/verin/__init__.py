@@ -8,6 +8,7 @@ x = Symbol("x")
 """
 
 from dataclasses import dataclass
+from typing import TYPE_CHECKING as _TYPE_CHECKING
 
 from verin import _verin
 from verin._characters import Character
@@ -66,7 +67,7 @@ from verin._operations import (
 )
 from verin import errors as _errors
 from verin.errors import *  # noqa: F403
-from verin._operations._services import WorkspaceMethods
+from verin._operations._services import EvaluationMethods, WorkspaceMethods
 from verin._predicates import Unknown
 from verin._lazy import LazyExpression
 from verin import _interrupts
@@ -95,7 +96,7 @@ def _mix_in(target: type, mixins: tuple[type, ...]) -> None:
 from verin._incomplete import _expression_html, _expression_markdown
 
 _mix_in(Workspace, (WorkspaceMethods,))
-_mix_in(Expression, EXPRESSION_METHODS)
+_mix_in(Expression, (*EXPRESSION_METHODS, EvaluationMethods))
 Expression._repr_html_ = _expression_html
 Expression._repr_markdown_ = _expression_markdown
 _mix_in(Condition, CONDITION_METHODS)
@@ -107,17 +108,20 @@ _mix_in(Rule, RULE_METHODS)
 _mix_in(Operator, OPERATOR_METHODS)
 _mix_in(_OffsetScale, OFFSETSCALE_METHODS)
 
-# Generated free functions (such as `gcd`) are exported at the top level.
+# Generated free functions and mathematical constants are exported at the top level.
 from verin import _operations  # noqa: E402
 
-_FREE_FUNCTIONS = [
+if _TYPE_CHECKING:
+    from verin._operations import *  # noqa: F403
+
+_FREE_EXPORTS = [
     name
     for module in vars(_operations).values()
     if isinstance(module, type(_operations))
     for name in getattr(module, "__all__", ())
     if not name.endswith("Methods")
 ]
-globals().update({name: getattr(_operations, name) for name in _FREE_FUNCTIONS})
+globals().update({name: getattr(_operations, name) for name in _FREE_EXPORTS})
 
 
 def _rational(cls: type, numerator: int, denominator: int, *, budget=None) -> Expression:
@@ -264,7 +268,7 @@ __all__ = [
     "infinity",
     "settings",
     "units",
-    *_FREE_FUNCTIONS,
+    *_FREE_EXPORTS,
     *_storage.__all__,
     *_sets.__all__,
     *_errors.__all__,

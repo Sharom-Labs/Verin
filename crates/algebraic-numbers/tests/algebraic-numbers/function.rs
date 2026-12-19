@@ -87,7 +87,7 @@ fn roots_print_as_latex() {
         };
         assert_eq!(
             ctx.to_text(root, options)?,
-            "\\operatorname{root}\\left(\\left(\\#1 \\mapsto -\\#1 + \\#1^{3} - 1\\right), 0\\right)"
+            "\\operatorname{root}\\left(\\left(t \\mapsto -t + t^{3} - 1\\right), 0\\right)"
         );
         Ok(())
     });

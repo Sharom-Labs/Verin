@@ -19,6 +19,7 @@ mod conversion;
 pub mod dimension;
 mod hooks;
 mod kinds;
+mod nominal;
 mod offset;
 mod operations;
 mod quantities;
@@ -30,6 +31,7 @@ use verin_kernel::{Ctx, Error, Expr, RegistrationError, RegistryBuilder};
 pub use checks::dimension_of;
 pub use conversion::convert_units;
 pub use dimension::Dimension;
+pub use nominal::Nominal;
 pub use offset::{temperature_at, temperature_difference};
 
 /// The operations this crate implements, by exact name.

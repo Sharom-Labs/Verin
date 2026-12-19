@@ -8,6 +8,7 @@
 //! its own area's files.
 
 mod c;
+mod elementary;
 mod files;
 mod names;
 mod python;
@@ -46,6 +47,7 @@ pub fn generate(operations: &[&Operation]) -> Result<Vec<OutputFile>, Vec<Proble
         .collect();
     let mut files = rust::outputs(&areas);
     files.extend(python::outputs(&areas));
+    files.push(elementary::output(operations));
     files.extend(c::outputs(&areas));
     files.extend(session::GENERATED.files.iter().cloned());
     files.sort_by(|a, b| a.path.cmp(&b.path));

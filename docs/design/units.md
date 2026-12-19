@@ -154,6 +154,32 @@ unit-free printing costs one facts read per print.
 (non-negative, real); `domain=` narrows the values. Both modules are built at
 import from `unit_catalogue()`, so the catalogue lives in Rust only.
 
+## Additional SI-compatible unit systems
+
+`units.imperial` and `units.us_customary` keep their gallons, pints and fluid
+ounces separate. The international inch, foot, yard and pound are shared
+standards, exposed from `units.imperial`. The US survey foot is historical
+and never preferred. `units.astronomical` supplies parsec, Julian year,
+light-year and jansky; `units.cgs` supplies dyne, erg, gal, poise and stokes.
+Each scale is exact, including the parsec's factor of $1/\pi$. The
+append-only table in `crates/units/data/systems.tsv` is compiled by Cargo's
+cached build step. Qualified names work in Rust and C unit lookup and in
+text, for example `Expression.parse("3 [imperial.gallon]")`.
+
+Convert to a specific unit or to a module's preferred units. The imperial
+and US modules prefer yard, pound and their respective gallons. The US
+module also prefers Fahrenheit for absolute temperatures, not differences.
+The astronomical module prefers parsec, Julian year and jansky; mechanical
+CGS prefers its listed units. Unlisted kinds fall back to coherent SI.
+
+## Nominal astronomical constants
+
+`verin_units::Nominal` builds the IAU 2015 Resolution B3 nominal values as
+exact coherent-SI quantities in Rust. The cached build step compiles
+`crates/units/data/nominal.tsv` to data. A nominal mass parameter is $GM$,
+with units of cubic metres per second squared, not a mass in kilograms.
+The Python and C spellings still need approval.
+
 ## Offset scales
 
 `units.temperature.celsius.at(20)` constructs exactly `5863/20·K`;
@@ -181,9 +207,11 @@ through registered properties and do not depend on the units crate.
 
 ## Not built yet
 
-Logarithmic units, additional unit-system modules, and stages 3 to 6 of the
-approved design (imperial, US customary, astronomical, constants, CGS, and
-natural units). No new Lean proofs are part of this build.
+The IAU nominal quantities' adapter names still need approval. Solar mass
+requires measured-constant uncertainty. Logarithmic levels and gains, the
+CODATA quantity and uncertainty bridge, the electromagnetic CGS dimension
+systems, and natural-unit correspondence and restoration are not built.
+No new Lean proofs are part of this build.
 
 ## Speed
 
@@ -215,3 +243,13 @@ instructions:
 No SymPy units workload is in `benchmarks/blocked.json` (its physics items
 are mechanics and second quantization), so none was unblocked and there is
 no speed against symrs to report yet.
+
+### Exact catalogue follow-up
+
+Paired `just bench --compare main --threads 1 --baselines never` against
+`167450f0775f`, 445 measured workloads: B/A geometric mean 0.9996 and median
+absolute log ratio 0.0023; `Add_thousands` 1.0000 and matrix entry workloads
+unchanged within spread. Four GCD workloads were flagged 2.0–3.1% slower;
+no printing workload was flagged slower. Seven integration workloads failed
+reference checks on both builds, so the command returned nonzero and excluded
+those rows from the ratios.

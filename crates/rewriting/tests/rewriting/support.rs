@@ -46,6 +46,9 @@ pub fn build_registry(extra_functions: usize) -> Arc<Registry> {
     for name in TEST_FUNCTIONS {
         builder.function(plain(name)).unwrap();
     }
+    let mut chain = plain("chain");
+    chain.properties.associative = true;
+    builder.function(chain).unwrap();
     builder
         .builtin_function(BuiltinFunction::Log, plain("log"))
         .unwrap();

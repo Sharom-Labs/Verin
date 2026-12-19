@@ -164,6 +164,11 @@ pub enum CallStyle {
     Constructor { on: Type },
     /// A free function, allowed only for the reasons the principles list.
     Function,
+    /// Mathematical notation taking expressions or exact Python numbers.
+    MathFunction,
+    /// A nullary constructor in Rust and C, exposed as a value in Python.
+    /// The Python spelling is also the registered mathematical name.
+    Constant { python: &'static str },
 }
 
 /// Whether an operation has a lazy form (see evaluation and laziness).
@@ -176,6 +181,8 @@ pub enum LazyForm {
     /// Returns a pending value by default. Needs the same justification as
     /// the default-deferred operations listed in the design.
     DeferredByDefault,
+    /// Deferred by default when the named optional parameter is supplied.
+    DeferredWithOption(&'static str),
 }
 
 /// What the result asserts.

@@ -62,18 +62,26 @@ fn invoke(
             ))) => conversion::custom_methods(&argument),
             Some(ParameterType::DecimalLiteral) => conversion::literal_argument(&argument, false),
             Some(ParameterType::FloatInput) => conversion::literal_argument(&argument, true),
+            Some(ParameterType::Optional(ParameterType::PatternMatch))
+                if argument.is(py.get_type::<crate::classes::Matrix>()) =>
+            {
+                Ok(Argument::Function("matrix"))
+            }
             Some(ParameterType::UnitTarget) => {
-                if argument.is_instance_of::<PyModule>() {
-                    if argument.is(py.import("verin.units.si")?) {
-                        return Ok(Argument::Ready(verin::Value::Text("si".into())));
+                const SYSTEMS: &[&str] = &["si", "imperial", "us_customary", "astronomical", "cgs"];
+                if let Ok(module) = argument.cast::<PyModule>() {
+                    let name = module.name()?;
+                    let name = name.to_str()?;
+                    if let Some(system) = name.strip_prefix("verin.units.")
+                        && SYSTEMS.contains(&system)
+                        && argument.is(py.import(name)?)
+                    {
+                        return Ok(Argument::Ready(verin::Value::Text(system.into())));
                     }
-                    return Err(pyo3::exceptions::PyTypeError::new_err(
-                        "use a unit expression or the units.si module as the target",
-                    ));
                 }
-                if argument.is_instance_of::<pyo3::types::PyString>() {
+                if argument.is_instance_of::<PyModule>() || argument.is_instance_of::<pyo3::types::PyString>() {
                     return Err(pyo3::exceptions::PyTypeError::new_err(
-                        "use a unit expression or the units.si module as the target",
+                        "use a unit expression or a units system module, such as units.si, as the target",
                     ));
                 }
                 conversion::argument(&argument)

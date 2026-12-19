@@ -58,7 +58,7 @@ fn read_arguments(ctx: &Ctx<'_>, arguments: &[Expr]) -> Result<(IntegerPolynomia
     let Some(coefficients) = lambda_polynomial(ctx, *lambda)? else {
         return Err(invalid(
             "polynomial",
-            "the first argument of root must be a polynomial function #1 ↦ p(#1) with rational coefficients",
+            "the first argument of root must be a polynomial function (t ↦ p(t)) with rational coefficients",
         ));
     };
     let polynomial = integer_form(ctx, &coefficients)?;

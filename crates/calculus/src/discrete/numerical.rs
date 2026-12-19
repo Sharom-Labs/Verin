@@ -7,10 +7,13 @@ use verin_kernel::{
 };
 
 use super::{
-    SUM, admissible, binder, domain::Domain, expression, geometric, input, int, scoped, specialize,
-    tuple, visit_finite,
+    SUM, admissible, binder, domain::Domain, expression, geometric, input, int, powers, scoped,
+    specialize, tuple, visit_finite,
 };
 use verin_kernel::Expr;
+
+#[doc(hidden)]
+pub use powers::InversePower;
 
 const INPUT_SLOTS: [&str; 3] = [
     "sum.numeric_source",
@@ -82,7 +85,8 @@ pub fn pending_sum(ctx: &Ctx<'_>, e: Expr) -> Result<Option<Expr>, Error> {
     ];
     let call = input(ctx, &args)?;
     let body = binder::abstract_body(ctx, call.source, &call.variables)?;
-    scoped(ctx, body, call.over, &call.domains, SUM).map(Some)
+    let source = scoped(ctx, body, call.over, &call.domains, SUM)?;
+    binder::with_names(ctx, source, &call.variables).map(Some)
 }
 
 /// Internal bridge to the numerical evaluator. Outer `None` is not a sum;
@@ -92,10 +96,12 @@ pub enum NumericSum {
     Unsupported,
     Finite(Vec<Expr>),
     Geometric(Vec<(Rational, Rational)>),
+    InversePowers(Vec<powers::InversePower>),
 }
 
 #[doc(hidden)]
 pub fn numeric_sum(ctx: &Ctx<'_>, e: Expr) -> Result<Option<NumericSum>, Error> {
+    let e = binder::names(ctx, e)?.map_or(e, |(value, _)| value);
     let (body, over, domains) = match ctx.view(e)? {
         NodeView::Call {
             function,
@@ -138,6 +144,12 @@ pub fn numeric_sum(ctx: &Ctx<'_>, e: Expr) -> Result<Option<NumericSum>, Error> 
     }
     if domains.len() != 1 || !admissible(ctx, domains[0], domain)? {
         return Ok(Some(NumericSum::Unsupported));
+    }
+    if let Domain::Right(start) | Domain::Left(start) = domain
+        && let Some(terms) = powers::read(ctx, body, start, matches!(domain, Domain::Left(_)))?
+        && terms.iter().all(|p| p.exponent > 1)
+    {
+        return Ok(Some(NumericSum::InversePowers(terms)));
     }
     let tails = match domain {
         Domain::Right(a) => geometric::tail(ctx, body, a, false)?,

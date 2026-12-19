@@ -41,3 +41,18 @@ def test_rule_round_trips_with_the_approved_constructor(bound):
                  "Complexes": Complexes, "Integer": Integer}
     assert eval(repr(original), namespace) == original
     assert Expression.parse(str(original)) == original
+
+
+def test_matrix_kind_constraint_accepts_matrices_not_scalars():
+    from verin import Matrix
+
+    (a,) = pattern_variables("a", matches=Matrix)
+    marker = Integer(7)
+    rule = Rule(a, becomes=marker)
+    matrix = Matrix([[1, 2], [3, 4]])
+    assert matrix.replace_matching(rule) == marker
+    assert Integer(5).replace_matching(rule) == Integer(5)
+    reconstructed = eval(repr(rule), {"Rule": Rule, "Matrix": Matrix,
+                                      "pattern_variables": pattern_variables,
+                                      "Integer": Integer})
+    assert matrix.replace_matching(reconstructed) == marker

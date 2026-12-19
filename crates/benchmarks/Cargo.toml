@@ -6,8 +6,8 @@ license.workspace = true
 publish = false
 description = "Dev-only: the real-workload benchmark programs and the `just bench` command."
 
-# No tests: the harness's tests are in `verin-benchmark-harness`, which does
-# not link the engine; the programs are checked by every `just bench` run.
+# The engine-independent harness tests are in `verin-benchmark-harness`;
+# the benchmark result comparison tests below link the engine.
 [lib]
 test = false
 
@@ -28,3 +28,7 @@ serde_json = "1"
 
 [lints]
 workspace = true
+
+[[test]]
+name = "benchmarks"
+path = "tests/benchmarks/main.rs"

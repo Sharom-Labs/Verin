@@ -1,11 +1,12 @@
 //! Discrete folds: make a scoped value, then use only methods whose
 //! domain, order and definedness requirements have been established.
 
-mod binder;
+use verin_rewriting::binder;
 mod domain;
 mod geometric;
 pub(super) mod numerical;
 mod polynomial;
+mod powers;
 mod rational_folds;
 
 use verin_kernel::{
@@ -21,6 +22,7 @@ const SUM: &str = "sum";
 const PRODUCT: &str = "product";
 
 pub(crate) fn register(builder: &mut RegistryBuilder) -> Result<(), RegistrationError> {
+    binder::register_names(builder)?;
     numerical::register(builder)?;
     let incomplete = builder.property_key(verin_rewriting::UNEVALUATED_OPERATION);
     for name in [SUM, PRODUCT] {
@@ -57,9 +59,31 @@ fn validate_node(call: &mut Construction<'_, '_>) -> Result<RuleOutcome, Error> 
         {
             Ok(RuleOutcome::Keep)
         }
+        [source, indices, over] => {
+            let input = input(
+                ctx,
+                &[
+                    Value::Expr(*source),
+                    Value::Expr(*indices),
+                    Value::Expr(*over),
+                ],
+            )?;
+            let body = binder::abstract_body(ctx, input.source, &input.variables)?;
+            let name = &ctx
+                .registry()
+                .function_descriptor(call.function())
+                .expect("registered fold")
+                .name;
+            let value = scoped(ctx, body, input.over, &input.domains, name)?;
+            Ok(RuleOutcome::Replace(binder::with_names(
+                ctx,
+                value,
+                &input.variables,
+            )?))
+        }
         _ => Err(crate::invalid(
             "expression",
-            "a stored sum or product takes a nonempty lambda and its domain",
+            "a stored fold takes a body, indices and a domain",
         )),
     }
 }
@@ -147,9 +171,15 @@ fn operation(ctx: &Ctx<'_>, args: &[Value], product: bool) -> Result<Value, Erro
         && admissible(ctx, declared_domain(&domains), domain)?
         && let Some(value) = closed_form(ctx, body, domain, product, problem)?
     {
+        let value = if matches!(ctx.view(value)?, NodeView::Call { function, .. } if ctx.registry().function(crate::NO_LIMIT) == Some(function))
+        {
+            binder::with_names(ctx, value, &variables)?
+        } else {
+            value
+        };
         return Ok(Value::Expr(value));
     }
-    Ok(Value::Expr(problem))
+    Ok(Value::Expr(binder::with_names(ctx, problem, &variables)?))
 }
 
 fn scoped(
@@ -242,6 +272,7 @@ fn closed_form(
             let Some(mut value) = value else {
                 return Ok(None);
             };
+            value = normalize(ctx, value)?;
             if empty_truth == Truth::Unknown {
                 let yes = ctx.construct_builtin(B::True, &[])?;
                 value = ctx.construct_builtin(
@@ -264,6 +295,11 @@ fn closed_form(
             }
             ctx.guarded(value, &guards).map(Some)
         }
+        Domain::Right(start)
+            if !product && let Some(infinity) = powers::harmonic(ctx, body, start)? =>
+        {
+            Ok(Some(infinity))
+        }
         Domain::Right(start) | Domain::Left(start) => geometric::infinite(
             ctx,
             body,
@@ -275,6 +311,76 @@ fn closed_form(
         Domain::Both => geometric::two_sided(ctx, body, product, problem),
         _ => Ok(None),
     }
+}
+
+// Restrict the general factorizer to small univariate rational expressions.
+// In particular, never submit factorials, symbolic exponents, or case splits.
+fn normalize(ctx: &Ctx<'_>, e: Expr) -> Result<Expr, Error> {
+    fn weight(
+        ctx: &Ctx<'_>,
+        e: Expr,
+        symbol: &mut Option<Expr>,
+        fuel: &mut u32,
+    ) -> Result<Option<u32>, Error> {
+        if *fuel == 0 {
+            return Ok(None);
+        }
+        *fuel -= 1;
+        let size = match ctx.view(e)? {
+            NodeView::Integer(n) if n.bit_length() <= 64 => 0,
+            NodeView::Rational(q)
+                if q.numerator().bit_length().max(q.denominator().bit_length()) <= 64 =>
+            {
+                0
+            }
+            NodeView::Symbol(_)
+                if ctx.facts(e)?.is_finite_scalar() && symbol.is_none_or(|s| s == e) =>
+            {
+                *symbol = Some(e);
+                1
+            }
+            NodeView::Call {
+                function,
+                arguments,
+            } if function == B::Add.id() || function == B::Multiply.id() => {
+                let mut sum = 0;
+                for &part in arguments {
+                    let Some(w) = weight(ctx, part, symbol, fuel)? else {
+                        return Ok(None);
+                    };
+                    sum += w;
+                    if sum > 12 {
+                        return Ok(None);
+                    }
+                }
+                sum
+            }
+            NodeView::Call {
+                function,
+                arguments: [base, exponent],
+            } if function == B::Power.id() => {
+                let NodeView::Integer(n) = ctx.view(*exponent)? else {
+                    return Ok(None);
+                };
+                let Some(p) = n.to_i64().map(i64::unsigned_abs).filter(|&p| p <= 8) else {
+                    return Ok(None);
+                };
+                let Some(w) = weight(ctx, *base, symbol, fuel)? else {
+                    return Ok(None);
+                };
+                w * p as u32
+            }
+            _ => return Ok(None),
+        };
+        Ok((size <= 12).then_some(size))
+    }
+    if let Some(op) = ctx.operation("factor")
+        && weight(ctx, e, &mut None, &mut 48)?.is_some_and(|d| d != 0)
+        && let Value::Expr(value) = ctx.call(op, &[Value::Expr(e)])?
+    {
+        return Ok(value);
+    }
+    Ok(e)
 }
 
 fn int(ctx: &Ctx<'_>, n: i64) -> Result<Expr, Error> {

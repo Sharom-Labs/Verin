@@ -153,3 +153,50 @@ def test_numeric_sum_encloses_multiple_contracting_progressions():
     result = pending.numeric(bits=30)
     assert Rational(9, 10).element_of(result.enclosure).always()
     assert pending.is_deferred
+
+
+def test_bound_names_are_round_trip_presentation_only():
+    from verin import Naturals, NoLimit, infinity
+
+    k, j = Symbol("shownK"), Symbol("shownJ")
+    a, b = (1 / k**2).sum(k, (1, infinity)), (1 / j**2).sum(j, (1, infinity))
+    assert a == b and hash(a) == hash(b)
+    for variable, value in (("shownK", a), ("shownJ", b)):
+        assert variable in str(value) and "#1" not in str(value)
+        assert variable in repr(value) and eval(repr(value), {"Expression": Expression}) == value
+        assert variable in value.to_latex() and r"\#1" not in value.to_latex()
+        assert variable in value.to_text("pretty") and value.free_symbols() == []
+    divergent = ((-1)**k).sum(k, Naturals).evaluate()
+    assert isinstance(divergent, NoLimit)
+    assert "shownK" in str(divergent) and "#1" not in str(divergent)
+    assert eval(repr(divergent), {"Expression": Expression}) == divergent
+    assert divergent.bounds == [Integer(0), Integer(1)]
+
+
+def test_inverse_power_numeric_tail_and_harmonic_divergence():
+    from verin import exact, infinity
+
+    k = Symbol("inverse_power_index")
+    series = (1 / k**2).sum(k, (1, infinity))
+    enclosure = series.numeric(digits=20).enclosure
+    assert series.is_deferred
+    # 40-digit rational reference from π²/6, well inside the requested ball.
+    value = exact("1.644934066848226436472415166646025189219")
+    assert value.element_of(enclosure).always()
+    assert not exact("1.64493406684822643646").element_of(enclosure).sometimes()
+    assert (1 / k).sum(k, (1, infinity)) == infinity
+
+
+def test_small_symbolic_closed_forms_are_normalized():
+    from verin import Integers
+
+    k = Symbol("normalize_index")
+    n = Symbol("normalizeN", domain=Integers)
+    squares = (k**2).sum(k, (1, n)).substitute({n: n + 1})
+    # A concrete check protects definedness and the factor shape is examined
+    # with the normal form users see. The empty-range case remains explicit.
+    assert squares.substitute({n: Integer(3)}) == Integer(30)
+    square_text = str((k**2).sum(k, (1, n)))
+    assert "(normalizeN + 1)" in square_text and "(2·normalizeN + 1)" in square_text
+    telescope_text = str((1 / (k * (k + 1))).sum(k, (1, n)))
+    assert "normalizeN/(normalizeN + 1)" in telescope_text
