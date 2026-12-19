@@ -149,7 +149,7 @@ Built on the `symbolic-solve-speed` branch; measurements in
 
 ## Toolchain findings (2026-12-17)
 
-- Aeneas and Charon work on this Mac (smoke test proved a lemma end to end). Verin's
+- A smoke test on macOS proved a lemma end to end with Aeneas and Charon. Verin's
   Lean project pins `leanprover/lean4:v4.36.0` and Mathlib `v4.36.0` to match the
   Aeneas Lean backend.
 - Anneal only verifies on x86_64 Linux: its MIR capture refuses other systems and
@@ -157,7 +157,7 @@ Built on the `symbolic-solve-speed` branch; measurements in
   machine, or an emulated VM, which is untested and likely slow). Nothing needs it until
   the first unsafe fast path exists; until then the code stays free of unsafe.
 
-## Needs the user (from core-function rules, 2026-12-17)
+## Open core-function decisions (2026-12-17)
 
 - ~~`0**0`~~ Decided 2026-12-17: `0**0 = 1`, following Lean (see principles).
 
@@ -506,8 +506,7 @@ exact budget applies to each reduced numerator and denominator; `sqrt(t)` is `t*
     `FunctionCall` only; `Function.__call__` builds calls for any function value (`sin` too).
   - **Checker:** undefined functions sampled as random polynomials (degree 3 for up to two
     arguments, 2 for three or four, 1 beyond), fixed per check.
-- **Undefined functions (approved 2026-12-17, subject to review of the new parts):** the user
-  approved `Function("q1")` / `q1(t)` building a `FunctionCall` (as in expressions-and-types).
+- **Undefined functions (approved 2026-12-17, subject to review of the new parts):** `Function("q1")` / `q1(t)` builds a `FunctionCall` (as in expressions-and-types).
   Still to review: per-workspace declaration, `arity=`, `codomain=`, `derivative_of(f, i)` and
   its printed forms `f′`/`∂₁f`, derivatives with respect to a call, wrong-arity behaviour.
 - **Eigenvalues deferred (2026-12-17):** beyond the bones; algebraic numbers stop at the number
@@ -1049,8 +1048,7 @@ See [parallelism](parallelism.md).
 
 **Decided 2026-12-17:**
 
-- *Default `threads` (the user):* "for now default to 2 simply so we can
-  test parallelism while keeping things under control". 2 everywhere:
+- *Default `threads`:* 2 everywhere:
   Python, Rust, C, the test runner, and `just bench`
   (`verin_execution::DEFAULT_THREADS`). For now: revisit (performance cores
   for Python?) once parallel paths have been exercised.
@@ -1090,8 +1088,7 @@ Still open, most important first:
 
 ## Simplify (2026-12-17)
 
-Built on the `simplify` branch; see [simplify](simplify.md). Decisions for
-the user, in priority order:
+Built on the `simplify` branch; see [simplify](simplify.md). Decisions in priority order:
 
 1. **Default method name: `"auto"` or `"all"`?** symrs approved `"all"`
    (2026-12-09); Verin's later convention (integration, 2026-12-17) is

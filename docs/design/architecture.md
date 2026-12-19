@@ -77,7 +77,7 @@ direction.
 - A crate splits by concept when its incremental build or test time crosses a
   budget. Every landing records the time from editing a leaf crate to its test
   result, and the build's critical path.
-- Lanes work in separate area crates and share one build cache across
+- Contributors can work in separate area crates and share one build cache across
   worktrees.
 
 **Kernel change (2026-12-17, undefined functions):** one hook,
@@ -443,9 +443,8 @@ work included, so the runner controls what else lands in a test's region:
 - **Baselines summarize each metric by how reproducible it is**: the latest
   sample for memory metrics (exactly reproducible), the median of the latest 3
   for instructions (a few percent of noise), and the median of all 9 for wall
-  time. A median of 9 kept flagging a change landed on main, in every lane
-  that merged main, until five main runs had caught up (18 tests were in that
-  state on 2026-12-17).
+  time. A longer instruction window retained outdated samples after
+  measurements had settled at their new baseline.
 - **Guard regular tests where possible.** Frozen foundation tests that
   predate measurement still use the wall budget on quiet runs. Their wall
   time is read from the harness's output and is too noisy for "slowed alone"
@@ -453,8 +452,7 @@ work included, so the runner controls what else lands in a test's region:
   as explained, not as a failure. Use the slow tier for regular tests that
   genuinely exceed 1 ms when the worker is quiet.
 
-Evidence (unchanged tree, every binary relinked between most runs, other
-lanes building): before, 6 runs after seeding flagged 6 to 53 tests each (1 to
+Evidence (unchanged tree, binaries relinked between most runs): before, 6 runs after seeding flagged 6 to 53 tests each (1 to
 9 instruction increases of +12% to +76%, the rest "slowed alone" on unmeasured
 tests); after, 7 runs in a row flagged nothing, at calibration up to 1.9x
 (one increase was rerun and dropped). An injected loop of about 60,000

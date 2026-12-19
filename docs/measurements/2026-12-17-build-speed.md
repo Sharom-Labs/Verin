@@ -7,16 +7,9 @@ Two iteration-speed questions, measured on branch `build-speed`:
 - **B.** Can the hash tables keyed by Cedar-assigned identifiers use a
   fixed-seed hasher, and does that make instruction counts repeatable?
 
-Machine: 8 cores (4P + 4E), 24 GB, macOS; rustc 1.99 (Homebrew) until 13:15,
-then rustup's 1.100.1 (now pinned on main); sccache as `rustc-wrapper` (user
-config); Apple `ld` (ld-prime, `ld-1267`). Other lanes
-were building and benchmarking throughout: load averages ran from 4 to 93
-(an Aeneas extraction alone holds about six cores, whatever the cargo job
-cap). Wall times are therefore only compared within back-to-back pairs
-(A/B/A/B, alternating which goes first), with the 1-minute load average
-recorded at each start, and reported as ratios. From 12:05 the machine-local
-A machine-local Cargo configuration caps every cargo run at 2 jobs; all final
-pairs run at 2 jobs.
+The measurements used macOS and two Rust toolchains; each before/after pair
+used the same toolchain. Wall times are compared only within back-to-back
+pairs because of background load. The final pairs used two Cargo jobs.
 
 ## A. Edit-to-test
 
@@ -76,8 +69,7 @@ units as a signature edit):
 
 Neither changes any release or bench artifact.
 
-Same toolchain on both sides of every pair. The coordinator replaced
-Homebrew's rustc 1.99 with rustup's 1.100.1 at 13:15, so there are two sets.
+Each pair uses one toolchain: either Rust 1.99 or the pinned Rust 1.100.1.
 
 Before/after: back-to-back pairs, the build command as the runner runs it
 (`cargo test --no-run`, plus `--tests` on the branch) after one edit; load =

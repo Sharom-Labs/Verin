@@ -212,7 +212,7 @@ stating the result's own claim, generated from its certificate
   without it, `InsufficientEvidence` with the instructions. The Rust entry
   point for many certificates at once is `lean_certify`
   (`lean_certify_with` takes the Lean check as a function).
-- **Measured** (loaded machine: lanes running): one claim alone, 2.1 s
+- **Measured under contention:** one claim alone, 2.1 s
   cold (13 s when Mathlib's files are not in the OS cache), almost all of
   it Lean and Mathlib loading; ten more in one run, 3.0 s (about 0.1 s per
   claim beyond startup); a repeat from the cache, 0.4 to 0.6 ms per claim,

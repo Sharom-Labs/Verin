@@ -12,13 +12,12 @@ in OSR's v1 fragment: 4,096 rules, of which Lean certifies 1,800 over ℝ and
 419 over ℂ. Verin's certification page already says "Rubi builds on
 OpenSymbolicRules"; this page says how.
 
-## Decisions for the user, in priority order
+## Decisions in priority order
 
 Each is one question; the recommendation comes first, then why.
 
 1. **The Lean version mismatch** (Verin: Lean v4.36.0 and Mathlib `fc4f59e`;
-   OSR: Lean v4.35.0 and Mathlib `56a0058`). *Recommendation:* ask OSR's
-   author (you, personally) whether OSR can follow Verin's pin, or both follow
+   OSR: Lean v4.35.0 and Mathlib `56a0058`). *Recommendation:* ask the OSR project whether OSR can follow Verin's pin, or both follow
    Mathlib's tagged releases on a shared cadence. Until then, OSR citations
    are recorded but never reach `lean_certified`. *Why:* one Lean environment
    is the only arrangement in which "Lean's kernel only" stays true for a
@@ -475,13 +474,13 @@ answers and terms outside the real printer still use Verin's checker.
 
 | Option | Cost | Trust | Verdict |
 |---|---|---|---|
-| **A. OSR moves to Verin's pin** (or both follow Mathlib's tagged releases) | a conversation (the user's), then OSR rebuilds | one kernel | **recommended** |
+| **A. OSR moves to Verin's pin** (or both follow Mathlib's tagged releases) | coordinate with OSR, then rebuild | one kernel | **recommended** |
 | B. Build OSR at its own pin as a second Lean project; check citations there; vendor OSR's semantic core (`Expr`, `eval`, `Defined`, `CRule.Holds`) into Verin's project so the statements also exist at 4.36; compose with the OSR statements as hypotheses | a second Mathlib build (hours of CPU, about 5 GB; or Mathlib's cache, which needs the network), and a text check that the two cores are identical | two kernels plus a textual bridge: not "Lean's kernel only" | interim at best; would need its own evidence label |
 | C. Vendor OSR's proofs into Verin's project and build them at 4.36 | 81 MB of Lean source; proofs may break on a newer Mathlib; every OSR update is a port | one kernel | only for a small, used subset |
 | D. Verin moves to OSR's pin | Verin's library and the replay proofs move back a version | one kernel | no: OSR would pin Verin's toolchain |
 
 Option A now works against the local OSR fork at Verin's Lean pin. The
-regular gate does not build it; publishing the fork is the user's decision.
+regular gate does not build or publish it.
 
 ## `method="rubi"` and `method="auto"`
 

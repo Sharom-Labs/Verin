@@ -72,7 +72,7 @@ them before any extraction starts.
 - *Input:* `f` declared in `Functions(Integers, Integers)`. Both
   `check_claim(f(0) = f(1))` and `simplify(f(0) - f(1)) = 0` give
   `verin_proved`.
-- *Also in calculus* (from the planning agent): `limits/mod.rs:154,162` uses
+- *Also in calculus*: `limits/mod.rs:154,162` uses
   the same `symbols()`, so a sampled cubic decides `g`. Let
   `N = g(4x) - 4g(3x) + 6g(2x) - 4g(x) + g(0)`, which is zero for every cubic.
   - `limit((N + x^4)/x^4, x, 0) = 1` gives `verin_proved`; for `g(t) = t^4`
@@ -131,7 +131,7 @@ them before any extraction starts.
   and `:47-52`), even when `e` contains the variable. `degree.rs` and
   `InVariable` (`variable.rs:29`) read "the variable is not an atom" as "the
   variable does not occur".
-- *Inputs (from the planning agent):* all of these give `verin_proved`:
+- *Inputs:* all of these give `verin_proved`:
   - `degree(x^5000, [x]) = 0`. The true answer 5000 is *refuted*;
   - `pseudo_remainder(x^5000, x - 1, x) = x^5000`;
   - `resultant(x^5000 + 1, x - 1, x) = x^5000 + 1`;
@@ -292,8 +292,7 @@ Each `Checks` entry gains a `verified: bool`. Until a checker's core is
 extracted, the options are:
 
 - **(a)** It keeps `verin_proved`, and the evidence trace lists the trusted
-  Rust components, so the remaining trust stays visible and shrinks lane by
-  lane.
+  Rust components, so the remaining trust stays visible and shrinks incrementally.
 - **(b)** It is reported as `numerically_checked` until its core lands.
 
 **Proposed: (a) for checkers whose Stage 0 audit is clean, (b) for paths that
@@ -853,7 +852,7 @@ verified core where one exists, and a must-fail test per bug it closes. Independ
   verifies a component, not a whole checker; `Checks::verified` stays false
   for checkers that use this component.
 
-**Stage 2: closed exact checks. Depends on 1. Two lanes in parallel.**
+**Stage 2: closed exact checks. Depends on 1; the two parts are independent.**
 
 - **2a, numbers-only matrices.** Move `PointMatrix` and `row_reduce` into the
   core. Prove multiplication first, which covers `inverse`, `linear_solve`,
@@ -873,15 +872,14 @@ verified core where one exists, and a must-fail test per bug it closes. Independ
 - **3a.** Represent Gaussian polynomials as pairs of extracted
   `MultivariateRationalPolynomial`s. Prove `vanish_together` and the cross
   products, which needs the open `add` and single-term contracts of
-  `Verin.Verified.Poly.Multivariate` that the polynomial lane is proving now.
-  Coordinate with the `poly-contract-proofs` worktree and do not duplicate it.
+  `Verin.Verified.Poly.Multivariate`.
 - **3b.** The reading core over the tree, with `reading_spec`.
 - Once both land, `expand`, `factor`, `cancel`, `together`, exact `simplify`,
   the `expansion`/`factorization` certificates, and the exact ending of
   `rewrite_chain` are proved. This is the biggest single win by call volume.
-- 3a and 3b can be two lanes.
+- 3a and 3b can proceed independently.
 
-**Stage 4: three lanes in parallel, after 3.**
+**Stage 4: three independent components, after 3.**
 
 - **4a, Euler coordinates (`euler.rs`).** Linear forms, the coordinate
   lattice, the wave readings, and the obstruction list. The proof is
@@ -923,8 +921,7 @@ verified core where one exists, and a must-fail test per bug it closes. Independ
 - **Obstruction** is not scheduled (open question 4).
 
 Parallelism summary: stage 0 runs alone. Stage 1 runs alone. Then 2a ∥ 2b, then
-3a ∥ 3b, then 4a ∥ 4b ∥ 4c, then 5, and 6 as lanes free up. The
-`poly-contract-proofs` lane's open contracts (multivariate `add`, single-term
+3a ∥ 3b, then 4a ∥ 4b ∥ 4c, then 5, and 6. The open polynomial contracts (multivariate `add`, single-term
 multiplication, and the division loop trace) are on the critical path for 3a.
 
 ### Stage 3a as built: Gaussian polynomial identities
