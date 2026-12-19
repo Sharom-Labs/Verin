@@ -305,48 +305,48 @@ exp(5/4)*sin(3/8) + log(9/8)*cos(7/8)
 
 | Workload | 53 bits (default) | 53 decimal digits | 1,000 decimal digits |
 |---|---:|---:|---:|
-| `pi` | 0.565 / 0.288 / 0.085 | 1.127 / 0.318 / 0.132 | 15.002 / 0.429 / 1.964 |
-| `E` | 0.676 / 0.321 / 0.141 | 1.458 / 0.362 / 0.202 | 13.237 / 0.464 / 1.646 |
-| `log(2)` | 0.633 / 0.342 / 0.423 | 1.285 / 0.390 / 0.568 | 15.700 / 0.496 / 5.699 |
-| `arctan(x=-5/4, y=3/8)` | 0.893 / 0.418 / 0.569 | 1.854 / 0.900 / 0.819 | 46.784 / 7.976 / 10.364 |
-| Four-product sum | 3.067 / 0.909 / 1.645 | 5.793 / 2.573 / 2.153 | 77.520 / 23.450 / 44.957 |
-| `exp` (real) | 0.715 / 0.354 / 0.065 | 1.514 / 0.533 / 0.086 | 14.634 / 2.195 / 3.787 |
-| `exp` (complex) | 1.305 / 0.456 / 0.271 | 2.907 / 0.906 / 0.309 | 29.314 / 4.442 / 7.726 |
-| `sqrt` (real) | 0.698 / 0.461 / 0.048 | 1.106 / 0.543 / 0.058 | 11.775 / 0.812 / 0.485 |
-| `sqrt` (complex) | 1.000 / 0.596 / 0.144 | 1.834 / 0.697 / 0.164 | 23.281 / 1.319 / 1.751 |
-| `log` (real) | 0.606 / 0.338 / 0.545 | 1.309 / 0.589 / 0.749 | 24.557 / 7.126 / 18.326 |
-| `log` (complex) | 1.240 / 0.696 / 1.081 | 2.813 / 1.131 / 1.535 | 71.015 / 14.634 / 25.086 |
-| `power` (real) | 1.418 / 0.667 / 0.602 | 2.627 / 1.144 / 0.827 | 61.806 / 16.823 / 22.229 |
-| `power` (complex) | 1.853 / 0.978 / 1.386 | 4.108 / 1.656 / 1.893 | 110.898 / 26.105 / 33.326 |
-| `sin` (real) | 0.685 / 0.376 / 0.284 | 1.429 / 0.637 / 0.318 | 13.447 / 2.822 / 5.846 |
-| `sin` (complex) | 1.190 / 0.486 / 0.363 | 2.603 / 0.992 / 0.417 | 26.134 / 4.923 / 9.811 |
-| `cos` (real) | 0.683 / 0.371 / 0.285 | 1.417 / 0.642 / 0.313 | 13.526 / 2.792 / 5.842 |
-| `cos` (complex) | 1.204 / 0.481 / 0.370 | 2.631 / 0.984 / 0.422 | 26.046 / 4.928 / 9.804 |
-| `tan` (real) | 0.720 / 0.371 / 0.300 | 1.444 / 0.651 / 0.322 | 13.771 / 2.924 / 6.014 |
-| `tan` (complex) | 1.457 / 0.509 / 0.401 | 2.865 / 1.125 / 0.513 | 27.448 / 5.575 / 10.412 |
-| `sinh` (real) | 0.830 / 0.347 / 0.079 | 1.677 / 0.573 / 0.105 | 14.945 / 2.315 / 3.853 |
-| `sinh` (complex) | 1.584 / 0.463 / 0.299 | 3.381 / 1.058 / 0.320 | 30.111 / 4.767 / 7.805 |
-| `cosh` (real) | 0.828 / 0.358 / 0.080 | 1.650 / 0.559 / 0.105 | 14.844 / 2.324 / 3.853 |
-| `cosh` (complex) | 1.598 / 0.469 / 0.298 | 3.395 / 1.067 / 0.323 | 30.118 / 4.781 / 7.796 |
-| `tanh` (real) | 0.873 / 0.369 / 0.073 | 1.716 / 0.589 / 0.097 | 14.892 / 2.402 / 3.993 |
-| `tanh` (complex) | 1.673 / 0.523 / 0.716 | 3.509 / 1.106 / 0.886 | 30.456 / 4.976 / 13.948 |
-| `asin` (real) | 0.824 / 0.347 / 0.578 | 1.653 / 0.940 / 0.833 | 43.812 / 8.194 / 10.826 |
-| `asin` (complex) | 2.285 / 1.184 / 1.313 | 4.260 / 1.803 / 1.842 | 74.145 / 15.581 / 29.994 |
-| `acos` (real) | 0.977 / 0.350 / 0.579 | 1.950 / 0.939 / 0.828 | 47.951 / 8.191 / 10.917 |
-| `acos` (complex) | 2.433 / 1.163 / 1.331 | 4.435 / 1.620 / 1.850 | 64.501 / 14.362 / 30.190 |
-| `atan` (real) | 0.880 / 0.345 / 0.516 | 1.816 / 0.736 / 0.741 | 28.570 / 6.461 / 10.426 |
-| `atan` (complex) | 1.841 / 0.851 / 1.639 | 4.353 / 1.404 / 2.314 | 84.039 / 19.351 / 43.694 |
-| `asinh` (real) | 0.896 / 0.481 / 0.582 | 1.978 / 0.760 / 0.821 | 34.556 / 9.854 / 19.261 |
-| `asinh` (complex) | 2.383 / 1.223 / 1.287 | 4.466 / 1.867 / 1.803 | 67.997 / 18.047 / 29.431 |
-| `acosh` (real) | 0.735 / 0.388 / 0.481 | 1.380 / 0.447 / 0.643 | 16.302 / 0.703 / 6.808 |
-| `acosh` (complex) | 2.239 / 1.171 / 1.349 | 4.204 / 1.751 / 1.871 | 62.911 / 15.548 / 30.067 |
-| `atanh` (real) | 0.773 / 0.419 / 0.570 | 1.638 / 0.568 / 0.798 | 26.828 / 6.096 / 18.818 |
-| `atanh` (complex) | 1.643 / 0.831 / 1.603 | 3.724 / 1.397 / 2.250 | 80.075 / 17.224 / 42.994 |
+| `pi` | 0.565 / 0.294 / 0.085 | 1.127 / 0.325 / 0.132 | 15.002 / 0.399 / 1.964 |
+| `E` | 0.676 / 0.309 / 0.141 | 1.458 / 0.341 / 0.202 | 13.237 / 0.434 / 1.646 |
+| `log(2)` | 0.633 / 0.325 / 0.423 | 1.285 / 0.364 / 0.568 | 15.700 / 0.447 / 5.699 |
+| `arctan(x=-5/4, y=3/8)` | 0.893 / 0.411 / 0.569 | 1.854 / 0.856 / 0.819 | 46.784 / 7.927 / 10.364 |
+| Four-product sum | 3.067 / 0.867 / 1.645 | 5.793 / 2.510 / 2.153 | 77.520 / 23.301 / 44.957 |
+| `exp` (real) | 0.715 / 0.357 / 0.065 | 1.514 / 0.513 / 0.086 | 14.634 / 2.130 / 3.787 |
+| `exp` (complex) | 1.305 / 0.452 / 0.271 | 2.907 / 0.858 / 0.309 | 29.314 / 4.416 / 7.726 |
+| `sqrt` (real) | 0.698 / 0.452 / 0.048 | 1.106 / 0.499 / 0.058 | 11.775 / 0.692 / 0.485 |
+| `sqrt` (complex) | 1.000 / 0.589 / 0.144 | 1.834 / 0.636 / 0.164 | 23.281 / 1.174 / 1.751 |
+| `log` (real) | 0.606 / 0.333 / 0.545 | 1.309 / 0.557 / 0.749 | 24.557 / 7.096 / 18.326 |
+| `log` (complex) | 1.240 / 0.662 / 1.081 | 2.813 / 1.091 / 1.535 | 71.015 / 14.605 / 25.086 |
+| `power` (real) | 1.418 / 0.642 / 0.602 | 2.627 / 1.114 / 0.827 | 61.806 / 16.749 / 22.229 |
+| `power` (complex) | 1.853 / 0.972 / 1.386 | 4.108 / 1.643 / 1.893 | 110.898 / 26.066 / 33.326 |
+| `sin` (real) | 0.685 / 0.361 / 0.284 | 1.429 / 0.597 / 0.318 | 13.447 / 2.737 / 5.846 |
+| `sin` (complex) | 1.190 / 0.462 / 0.363 | 2.603 / 0.949 / 0.417 | 26.134 / 4.868 / 9.811 |
+| `cos` (real) | 0.683 / 0.357 / 0.285 | 1.417 / 0.606 / 0.313 | 13.526 / 2.778 / 5.842 |
+| `cos` (complex) | 1.204 / 0.463 / 0.370 | 2.631 / 0.960 / 0.422 | 26.046 / 4.860 / 9.804 |
+| `tan` (real) | 0.720 / 0.346 / 0.300 | 1.444 / 0.621 / 0.322 | 13.771 / 2.882 / 6.014 |
+| `tan` (complex) | 1.457 / 0.479 / 0.401 | 2.865 / 1.115 / 0.513 | 27.448 / 5.543 / 10.412 |
+| `sinh` (real) | 0.830 / 0.342 / 0.079 | 1.677 / 0.556 / 0.105 | 14.945 / 2.255 / 3.853 |
+| `sinh` (complex) | 1.584 / 0.456 / 0.299 | 3.381 / 1.043 / 0.320 | 30.111 / 4.739 / 7.805 |
+| `cosh` (real) | 0.828 / 0.347 / 0.080 | 1.650 / 0.537 / 0.105 | 14.844 / 2.291 / 3.853 |
+| `cosh` (complex) | 1.598 / 0.470 / 0.298 | 3.395 / 1.047 / 0.323 | 30.118 / 4.743 / 7.796 |
+| `tanh` (real) | 0.873 / 0.338 / 0.073 | 1.716 / 0.586 / 0.097 | 14.892 / 2.345 / 3.993 |
+| `tanh` (complex) | 1.673 / 0.472 / 0.716 | 3.509 / 1.096 / 0.886 | 30.456 / 4.901 / 13.948 |
+| `asin` (real) | 0.824 / 0.341 / 0.578 | 1.653 / 0.932 / 0.833 | 43.812 / 8.063 / 10.826 |
+| `asin` (complex) | 2.285 / 1.222 / 1.313 | 4.260 / 1.793 / 1.842 | 74.145 / 15.360 / 29.994 |
+| `acos` (real) | 0.977 / 0.344 / 0.579 | 1.950 / 0.923 / 0.828 | 47.951 / 8.096 / 10.917 |
+| `acos` (complex) | 2.433 / 1.120 / 1.331 | 4.435 / 1.598 / 1.850 | 64.501 / 14.225 / 30.190 |
+| `atan` (real) | 0.880 / 0.342 / 0.516 | 1.816 / 0.732 / 0.741 | 28.570 / 6.398 / 10.426 |
+| `atan` (complex) | 1.841 / 0.859 / 1.639 | 4.353 / 1.374 / 2.314 | 84.039 / 19.246 / 43.694 |
+| `asinh` (real) | 0.896 / 0.469 / 0.582 | 1.978 / 0.752 / 0.821 | 34.556 / 9.713 / 19.261 |
+| `asinh` (complex) | 2.383 / 1.224 / 1.287 | 4.466 / 1.840 / 1.803 | 67.997 / 17.884 / 29.431 |
+| `acosh` (real) | 0.735 / 0.381 / 0.481 | 1.380 / 0.432 / 0.643 | 16.302 / 0.480 / 6.808 |
+| `acosh` (complex) | 2.239 / 1.155 / 1.349 | 4.204 / 1.731 / 1.871 | 62.911 / 15.300 / 30.067 |
+| `atanh` (real) | 0.773 / 0.426 / 0.570 | 1.638 / 0.571 / 0.798 | 26.828 / 6.061 / 18.818 |
+| `atanh` (complex) | 1.643 / 0.828 / 1.603 | 3.724 / 1.384 / 2.250 | 80.075 / 17.189 / 42.994 |
 
 At the default setting, 19 of 37 rows meet the mpmath count;
 the across-the-board target is not met. At 1,000 decimal digits,
 36 of 37 rows meet it; only the real square root remains above it
-(0.812M versus 0.485M). The four-product sum takes 0.909M instructions
+(0.692M versus 0.485M). The four-product sum takes 0.867M instructions
 at default precision versus 1.645M for mpmath. These counts compare
 end-to-end calls, not just elementary kernels.
 
@@ -359,8 +359,8 @@ first-use allocation and interning from the steady-state arithmetic cost.
 | Float operation | Cold: before / after / mpmath | Repeated: before / after / mpmath |
 |---|---:|---:|
 | Add | 240.2 / 82.5 / 30.4 | 67.1 / 39.5 / 22.2 |
-| Multiply | 245.0 / 82.1 / 31.7 | 72.9 / 39.3 / 23.8 |
-| Divide | 251.5 / 83.4 / 34.6 | 71.2 / 39.7 / 28.3 |
+| Multiply | 245.0 / 82.4 / 31.7 | 72.9 / 39.3 / 23.8 |
+| Divide | 251.5 / 83.3 / 34.6 | 71.2 / 39.7 / 28.3 |
 
 **Where the time goes.** Instruction snapshots around the evaluation phases
 and stack samples show different costs. After removing the second enclosure
@@ -380,6 +380,10 @@ must be proved at better precision or the call fails closed.
 The rounding proof checks the first box at increased working precision and
 only refines when it cannot prove the requested accuracy. Construction uses
 that result once and still revalidates independently reconstructed values.
+For an ordinary fractional decimal grid, a short window of the scaled
+midpoint suffices when the full box is away from a rounding boundary.
+The exact endpoint check still handles borderline cases. Prepared limb
+blocks give exact powers of five for modest decimal requests.
 Fixed-point seeds computed at build time provide certified bounds for π,
 log 2 and E; beyond the seed, bounded caches still reuse and extend bounds.
 The fractional decimal grid is built directly from powers of five and
@@ -387,11 +391,13 @@ binary shifts. Short dyadics use bounded stack intermediates, and larger
 or unsupported operands take the general path. Short complex elementary
 series also multiply their real factors on the stack, rounding each
 product outward, and use a common sum-of-squares denominator for
-complex `tan` and `tanh`. Short real inverse angles use bounded
+complex `tan` and `tanh`. When the short denominator excludes zero,
+these quotients also bound both endpoints with directed stack arithmetic. Short real inverse angles use bounded
 fixed-point series directly, with principal-quadrant reconstruction for
 `atan2`. Short positive real logarithms and narrow exponential
 arguments use a shared fixed-point grid; the exponential widens its
-result for the input radius before passing it back to the evaluator. The evidence level,
+result for the input radius before passing it back to the evaluator. Short dyadic square roots carry the integer remainder between precision
+lifts, without constructing the full zero-padded radicand. The evidence level,
 extracted kernel bodies, and working-precision cap are unchanged.
 
 In a later run with warm caches and instrumented phases, Python entry
