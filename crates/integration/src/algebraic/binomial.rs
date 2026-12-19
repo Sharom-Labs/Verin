@@ -175,7 +175,11 @@ pub(super) fn integrate(i: &Integrator<'_, '_>, e: Expr) -> Result<Option<Expr>,
             _ => None,
         }
     } else {
-        None
+        // A fractional power of `x` is real only for `x > 0`: the answer
+        // holds there, as a chart's holds where its radicand is positive.
+        f.solve(i, i.variable, f.b, f.scale, &q, &sum)?
+            .map(|answer| ctx.guarded(answer, &[positive]))
+            .transpose()?
     };
     let Some(answer) = answer else {
         return Ok(None);

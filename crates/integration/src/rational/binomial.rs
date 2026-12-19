@@ -328,21 +328,23 @@ fn scaled(
 }
 
 /// `∫ f` when its denominator is `λ d` with `d` over ℚ and `λ` free of
-/// `x`: by linearity in the numerator's coefficients, `Σ (cⱼ/λ) ∫ xʲ/d`,
-/// each integral over ℚ. Nothing is divided by a parameter except `λ`,
-/// so the answer holds wherever `λ ≠ 0` (the caller's condition), where
-/// the logarithmic algorithm over the parameters needs conditions on the
-/// numerator's coefficients (`∫ (u + v x)/(x³ + 1)`). `None` when the
-/// denominator is not of that form or a part has no form.
+/// `x`: by linearity in the parameters. The numerator over `λ` is
+/// `Σ (mₖ/qₖ) Pₖ(x)` for monomials `mₖ` of the parameters, polynomials `qₖ`
+/// of them, and `Pₖ` over ℚ, so `∫ f = Σ (mₖ/qₖ) ∫ Pₖ/d`, each integral
+/// over ℚ. Nothing is divided by a parameter except `λ`, so the answer
+/// holds wherever `λ ≠ 0` (the caller's condition), where the logarithmic
+/// algorithm over the parameters needs conditions on the numerator's
+/// coefficients (`∫ (u + v x)/(x³ + 1)`). `None` when the denominator is
+/// not of that form or a part has no form.
 pub(crate) fn numeric_denominator(
     i: &Integrator<'_, '_>,
     builder: &crate::build::Builder<'_, '_>,
     f: &Fraction,
 ) -> Result<Option<Expr>, Error> {
-    const MOST_TERMS: usize = 32;
+    const MOST_PARTS: usize = 32;
     let ctx = i.ctx;
     let k = ParameterField::new(ctx, builder.parameters.len());
-    if f.denominator.degree_or_zero() == 0 || f.numerator.coefficients().len() > MOST_TERMS {
+    if f.denominator.degree_or_zero() == 0 {
         return Ok(None);
     }
     let inverse = k.inverse(&f.denominator.leading_coefficient(&k))?;
@@ -355,19 +357,45 @@ pub(crate) fn numeric_denominator(
     }
     let rationals = RationalField { ctx };
     let d = Polynomial::new(&rationals, d);
-    let plain = i.builder(Vec::new())?;
-    let mut terms = Vec::new();
+    // The parts `(mₖ, qₖ, Pₖ)`, `Pₖ` by its coefficients.
+    let mut parts: Vec<(Monomial, MultivariateIntegerPolynomial, Vec<Rational>)> = Vec::new();
     for (power, c) in f.numerator.coefficients().iter().enumerate() {
-        if k.is_zero(c) {
-            continue;
+        let c = k.multiply(c, &inverse)?;
+        for (monomial, value) in c.numerator.terms() {
+            let index = match parts
+                .iter()
+                .position(|(m, q, _)| m == monomial && *q == c.denominator)
+            {
+                Some(index) => index,
+                None if parts.len() < MOST_PARTS => {
+                    parts.push((monomial.clone(), c.denominator.clone(), Vec::new()));
+                    parts.len() - 1
+                }
+                None => return Ok(None),
+            };
+            let coefficients = &mut parts[index].2;
+            if coefficients.len() <= power {
+                coefficients.resize(power + 1, rationals.zero());
+            }
+            coefficients[power] = Rational::from_integer(value.clone());
         }
-        let monomial = Polynomial::monomial(&rationals, Rational::ONE, power);
-        let result = crate::rational::integrate(&rationals, &monomial, &d)?;
+    }
+    let plain = i.builder(Vec::new())?;
+    let mut terms = Vec::with_capacity(parts.len());
+    for (monomial, denominator, coefficients) in parts {
+        let numerator = Polynomial::new(&rationals, coefficients);
+        let result = crate::rational::integrate(&rationals, &numerator, &d)?;
         let Some(value) = build::antiderivative(&rationals, &plain, &result)? else {
             return Ok(None);
         };
-        let coefficient = k.expression(builder, &k.multiply(c, &inverse)?)?;
-        terms.push(builder.multiply(&[coefficient, value])?);
+        let monomial = MultivariateIntegerPolynomial::new(
+            denominator.variable_count(),
+            denominator.order(),
+            vec![(monomial, Integer::ONE)],
+        )
+        .map_err(polynomial_error)?;
+        let coefficient = k.polynomial_fraction(monomial, denominator)?;
+        terms.push(builder.multiply(&[k.expression(builder, &coefficient)?, value])?);
     }
     builder.add(&terms).map(Some)
 }
