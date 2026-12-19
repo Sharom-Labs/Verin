@@ -82,7 +82,7 @@ osr-import clone *options:
 # Run OpenSymbolicRules Conformance suites (`<suite>.cases.json` files)
 # against Verin's OSR reference engine.
 osr-conformance +cases:
-    cargo run --release --quiet --package verin-osr --bin osr-rules -- conformance {{cases}}
+    cargo run --release --quiet --package verin-osr --bin verin-osr-rules -- conformance {{cases}}
 
 # Release instruction crossover for the dense exact linear algebra kernels.
 bench-linear-algebra *sizes:

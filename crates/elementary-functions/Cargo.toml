@@ -3,7 +3,9 @@ name = "verin-elementary-functions"
 version.workspace = true
 edition.workspace = true
 license.workspace = true
-publish = false
+repository.workspace = true
+exclude.workspace = true
+description = "Internal part of Verin: the elementary functions. No stability promise; depend on the verin crate instead."
 
 # Tests live in tests/ (one binary per crate); no unit-test target.
 [lib]
@@ -20,10 +22,10 @@ workspace = true
 
 
 [dev-dependencies]
-verin-checking.workspace = true
-verin-format.workspace = true
-verin-parsing.workspace = true
-verin-printing.workspace = true
-verin-sets.workspace = true
-verin-test-counters.workspace = true
-verin-test-support.workspace = true
+verin-checking = { path = "../checking" }
+verin-format = { path = "../format" }
+verin-parsing = { path = "../parsing" }
+verin-printing = { path = "../printing" }
+verin-sets = { path = "../sets" }
+verin-test-counters = { path = "../test-counters" }
+verin-test-support = { path = "../test-support" }
