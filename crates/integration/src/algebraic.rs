@@ -84,6 +84,7 @@ fn chart(
     base: Expr,
     degree: i64,
     depth: u32,
+    extended: bool,
 ) -> Result<Option<Chart>, Error> {
     let ctx = i.ctx;
     let mut dep = Dependence::new(i.variable);
@@ -109,7 +110,7 @@ fn chart(
         let neq = ctx.construct_builtin(B::NotEqual, &[u, zero])?;
         Ok::<_, Error>(decide_condition(ctx, neq)? == Truth::True)
     };
-    if n <= 1 && d <= 1 {
+    if n <= 1 && d <= 1 && (!extended || depth != 0) {
         let a = k.expression(&b, &f.numerator.coefficient(&k, 1))?;
         let c = k.expression(&b, &f.numerator.coefficient(&k, 0))?;
         let h = k.expression(&b, &f.denominator.coefficient(&k, 1))?;
@@ -144,7 +145,8 @@ fn chart(
             root: t,
         }));
     }
-    if n != 2 || d != 0 || degree != 2 || b.parameters.len() > 3 {
+    let parameter_limit = if extended { 3 } else { 0 };
+    if n != 2 || d != 0 || degree != 2 || b.parameters.len() > parameter_limit {
         return Ok(None);
     }
     let coeff = |j| {
@@ -160,7 +162,7 @@ fn chart(
     let two = b.integer(2)?;
     let discriminant = sub(pow(h, 2)?, b.multiply(&[b.integer(4)?, a, c])?)?;
     let t = coordinate(ctx, depth, false)?;
-    if discriminant == zero {
+    if discriminant == zero && !extended {
         let shift = b.divide(h, ctx.multiply(two, a)?)?;
         let line = b.add(&[i.variable, shift])?;
         let positive = |e| {
@@ -185,7 +187,7 @@ fn chart(
             root,
         }));
     }
-    euler::chart(&b, base, t, [a, h, c], discriminant)
+    euler::chart(&b, base, t, [a, h, c], discriminant, extended)
 }
 
 fn coordinate(ctx: &Ctx<'_>, depth: u32, positive: bool) -> Result<Expr, Error> {
@@ -210,31 +212,42 @@ pub(crate) fn integrate(i: &Integrator<'_, '_>, e: Expr) -> Result<Option<Expr>,
         return Ok(None);
     }
     match (|| {
-        if let Some(v) = solve(i, e, 0)? {
+        let radicals = powers(i.ctx, i.variable, e)?;
+        if radicals.is_empty() {
+            return Ok(None);
+        }
+        if let Some(v) = solve(i, e, 0, &radicals, false)? {
             return Ok(Some(v));
         }
-        if let Some(v) = quadratic::integrate(i, e, &powers(i.ctx, i.variable, e)?)? {
+        if let Some(v) = quadratic::integrate(i, e, &radicals)? {
             return Ok(Some(v));
         }
-        binomial::try_integrate(i, e)
+        if let Some(v) = binomial::try_integrate(i, e)? {
+            return Ok(Some(v));
+        }
+        // Late chart: its algebraic coefficients can be much costlier
+        // than the dedicated quadratic recurrence or rational charts.
+        solve(i, e, 0, &radicals, true)
     })() {
         Err(error) if matches!(error.kind, ErrorKind::Undefined { .. }) => Ok(None),
         other => other,
     }
 }
 
-fn solve(i: &Integrator<'_, '_>, e: Expr, depth: u32) -> Result<Option<Expr>, Error> {
-    if depth == MAX_CHARTS {
+fn solve(
+    i: &Integrator<'_, '_>,
+    e: Expr,
+    depth: u32,
+    radicals: &[Power],
+    extended: bool,
+) -> Result<Option<Expr>, Error> {
+    if depth == MAX_CHARTS || radicals.is_empty() {
         return Ok(None);
     }
     let ctx = i.ctx;
-    let radicals = powers(ctx, i.variable, e)?;
-    if radicals.is_empty() {
-        return Ok(None);
-    }
     let b = i.builder(vec![])?;
     let mut tried = Vec::new();
-    for p in &radicals {
+    for p in radicals {
         if tried.contains(&(p.base, p.denominator)) {
             continue;
         }
@@ -242,7 +255,7 @@ fn solve(i: &Integrator<'_, '_>, e: Expr, depth: u32) -> Result<Option<Expr>, Er
         if tried.len() > MAX_CHARTS as usize {
             break;
         }
-        let Some(c) = chart(i, p.base, p.denominator, depth)? else {
+        let Some(c) = chart(i, p.base, p.denominator, depth, extended)? else {
             continue;
         };
         let t = c.variable;
@@ -284,7 +297,7 @@ fn solve(i: &Integrator<'_, '_>, e: Expr, depth: u32) -> Result<Option<Expr>, Er
             && is_complete(ctx, v)?
         {
             v
-        } else if let Some(v) = solve(&lower, body, depth + 1)? {
+        } else if let Some(v) = solve(&lower, body, depth + 1, &powers(ctx, t, body)?, extended)? {
             v
         } else {
             continue;

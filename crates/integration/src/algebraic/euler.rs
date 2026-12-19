@@ -15,6 +15,7 @@ pub(super) fn chart(
     t: Expr,
     [a, h, c]: [Expr; 3],
     discriminant: Expr,
+    extended: bool,
 ) -> Result<Option<Chart>, Error> {
     let ctx = b.ctx;
     let zero = b.integer(0)?;
@@ -46,18 +47,16 @@ pub(super) fn chart(
     };
     // Preserve the cheap original path when an exact rational point
     // is available. Its pullback stays over the rational field.
-    if b.parameters.is_empty() {
+    if !extended {
         for point in [0, 1, -1, 2, -2, 3, -3] {
             let p = b.integer(point)?;
             let q = b.polynomial_at(&[c, h, a], p)?;
-            if !true_for(B::GreaterOrEqual, q)? {
-                continue;
-            }
             let s = b.square_root(q)?;
             if matches!(ctx.view(s)?, NodeView::Integer(_) | NodeView::Rational(_)) {
                 return through(p, s).map(Some);
             }
         }
+        return Ok(None);
     }
     if !true_for(B::NotEqual, discriminant)? {
         return Ok(None);
