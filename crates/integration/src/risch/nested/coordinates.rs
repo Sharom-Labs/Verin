@@ -120,7 +120,7 @@ pub(super) fn normalize_logarithms(
     e: Expr,
     heads: &[(Expr, Expr, bool)],
 ) -> Result<Option<Expr>, Error> {
-    if !b.real || heads.len() < 2 {
+    if heads.iter().filter(|h| !h.2).take(2).count() != 2 {
         return Ok(None);
     }
     let ctx = b.ctx;

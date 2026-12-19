@@ -131,22 +131,28 @@ fn peel(b: &Builder<'_, '_>, e: Expr) -> Result<(Weight, Expr), Error> {
 /// zeros at rational removable poles without rounding pi.
 fn quarter_turn(b: &Builder<'_, '_>, argument: Expr) -> Result<(Expr, i64), Error> {
     let ctx = b.ctx;
-    let Some(pi) = ctx.registry().function("pi") else {
-        return Ok((argument, 0));
-    };
-    let pi = ctx.construct(pi, &[])?;
     let terms = match ctx.view(argument)? {
         NodeView::Call {
             function,
             arguments,
         } if function == B::Add.id() => arguments,
-        _ => std::slice::from_ref(&argument),
+        NodeView::Call { .. } => std::slice::from_ref(&argument),
+        _ => return Ok((argument, 0)),
     };
     let k = &RationalField { ctx };
     let mut pi_coefficient = k.zero();
     let mut rest = Vec::new();
     for &term in terms {
-        if let Some(factor) = strip_factor(b, term, pi)?
+        let candidate = match ctx.view(term)? {
+            NodeView::Call {
+                function,
+                arguments,
+            } if function == B::Multiply.id() => arguments.iter().copied().find(|&x| is_pi(ctx, x)),
+            NodeView::Call { arguments: [], .. } if is_pi(ctx, term) => Some(term),
+            _ => None,
+        };
+        if let Some(pi) = candidate
+            && let Some(factor) = strip_factor(b, term, pi)?
             && let Some(q) = endpoint(ctx, factor)?
         {
             pi_coefficient = k.add(&pi_coefficient, &q)?;
@@ -162,6 +168,11 @@ fn quarter_turn(b: &Builder<'_, '_>, argument: Expr) -> Result<(Expr, i64), Erro
         return Ok((argument, 0));
     };
     Ok((b.add(&rest)?, turn.rem_euclid(4)))
+}
+
+fn is_pi(ctx: &Ctx<'_>, value: Expr) -> bool {
+    matches!(ctx.view(value), Ok(NodeView::Call { function, arguments: [] })
+        if Some(function) == ctx.registry().function("pi"))
 }
 
 /// Recover the argument of a magnitude even when construction has
