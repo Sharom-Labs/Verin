@@ -157,6 +157,16 @@ def test_stopped_integration_formats_the_method_as_text_not_an_integer():
         assert_time_limit(stopped)
 
 
+def test_stopped_definite_integration_keeps_its_bounds():
+    x = Expression.parse("x")
+    source = Expression.parse("x^2")
+    stopped = source.integrate(x, over=(0, 2), budget=timedelta(0)).evaluate()
+    assert_time_limit(stopped)
+    rebuilt = eval(repr(stopped), {"Expression": Expression, "x": x})
+    with settings(time_limit=1):
+        assert rebuilt.evaluate() == Rational(8, 3)
+
+
 def test_incomplete_reason_spelling_is_exact_and_the_head_is_inert():
     stopped = Expression.parse('incomplete("interrupted", _exp(x))')
     assert str(stopped) == 'incomplete("interrupted", _exp(x))'
@@ -225,24 +235,28 @@ def test_retry_replays_declared_arguments_and_returns_the_original_result_type(o
 
 
 @pytest.mark.slow
-@pytest.mark.parametrize("text, prefix", [
-    ("(x + 2)^3*(x^60 - 1)", None),
-    ("(x^8 - 1)/(x^60 - 2)", "(x - 1)"),
-    ("(y+1)*(x^6+x*y^9+2)*(x^7+x*y^10+3)", None),
+@pytest.mark.parametrize("text, earned, residual", [
+    ("(x + 2)^3*(x^60 - 1)", None, "(x + 2)³"),
+    ("(x^8 - 1)/(x^60 - 2)", "(x - 1)", "1/(x⁶⁰ - 2)"),
+    ("(y+1)*(x^6+x*y^9+2)*(x^7+x*y^10+3)", "(y + 1)", None),
 ])
-def test_factor_continues_each_exact_decomposition(text, prefix):
+def test_factor_continues_each_exact_decomposition(text, earned, residual):
     source = Expression.parse(text)
     expected = source.factor()
     for us in sorted({round(40 * 1.1**step) for step in range(66)}):
         stopped = source.factor(budget=timedelta(microseconds=us))
-        if not stopped.is_complete() and not str(stopped).startswith('incomplete('):
-            break
+        parts = stopped.incomplete_parts()
+        if not parts or (len(parts) == 1 and stopped == parts[0].part):
+            continue
+        visible = str(stopped)
+        if earned and all(earned not in piece for piece in visible.split('·') if 'incomplete' not in piece):
+            continue
+        if residual and not any(residual in str(part.part) for part in parts):
+            continue
+        break
     else:
-        pytest.fail(f"no decomposition survived a stop for {text}")
-    for part in stopped.incomplete_parts():
-        assert part.reason == "time_limit"
-    if prefix:
-        assert prefix in str(stopped)
+        pytest.fail(f"no matching decomposition survived a stop for {text}")
+    assert all(part.reason == "time_limit" for part in parts)
     rebuilt = eval(repr(stopped), {"Expression": Expression, "x": Expression.parse("x"), "y": Expression.parse("y")})
     with settings(time_limit=1):
         assert rebuilt.evaluate() == expected
