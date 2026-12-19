@@ -308,3 +308,13 @@ def test_rational_quadratic_keeps_the_repeated_pole_case():
     assert repeated.derivative(r).substitute({r: 2}).equal_to(
         Expression.parse("1/2")
     ).always()
+
+
+def test_elementary_binomial_chart_handles_both_signs_of_the_coordinate():
+    f = Expression.parse("r^2*(15+r^4)^(1/4)")
+    primitive = f.integrate(r)
+    assert primitive.is_complete()
+    derivative = primitive.derivative(r)
+    for point in (-1, 1):
+        # Compare after specialization so the correct chart is selected.
+        assert derivative.substitute({r: point}).equal_to(f.substitute({r: point})).always()

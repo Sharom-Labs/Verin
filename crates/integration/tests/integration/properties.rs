@@ -344,3 +344,50 @@ fn rational_quadratic_degree_and_discriminant_cases_differentiate() {
         Ok(())
     });
 }
+
+#[test]
+#[ignore = "slow: all three binomial reductions and both real chart signs"]
+fn elementary_binomial_differentials_pull_back() {
+    use crate::engine::*;
+    with_plain_ctx(|ctx| {
+        declare(ctx, &[("x", "Reals"), ("t", "PositiveReals")]);
+        let check = ctx.registry().checkers(ctx.operation("integrate").unwrap())[0];
+        for (variable, sources) in [
+            (
+                "x",
+                [
+                    "x^2*(2+3*x^4)^(1/4)",
+                    "(2+3*x^4)^(3/4)",
+                    "x^2*sqrt(2+3*x^6)",
+                ],
+            ),
+            (
+                "t",
+                [
+                    "t^(1/3)/(2+3*t^(2/3))",
+                    "t^3*(2+3*t^4)^(-2/3)",
+                    "t^2*(2+3*t^6)^(3/2)",
+                ],
+            ),
+        ] {
+            let x = parse(ctx, variable);
+            for source in sources {
+                let f = parse(ctx, source);
+                let answer = integrate_with(ctx, f, variable, "auto")?;
+                assert!(
+                    ctx.is_complete(answer, IsCompleteOptions::default())?,
+                    "{source}: {}",
+                    text(ctx, answer)
+                );
+                let e = check(ctx, &[Value::Expr(f), Value::Expr(x)], &Value::Expr(answer))?;
+                assert!(e <= EvidenceLevel::NumericallyChecked, "{source}: {e:?}");
+            }
+        }
+        let f = parse(ctx, "t^2*(2+3*t^4)^(2/3)");
+        assert!(!ctx.is_complete(
+            integrate_with(ctx, f, "t", "auto")?,
+            IsCompleteOptions::default()
+        )?);
+        Ok(())
+    });
+}

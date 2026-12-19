@@ -363,6 +363,16 @@ quadratic and an arcsine for a downward one. Repeated roots, zero
 quadratic coefficient, and zero linear coefficient have separate
 branches. The result is checked with its real positive-base guard.
 
+For a binomial differential `x^m (a+b x^n)^p` with bounded rational
+exponents, put `u=x^n` and `q=(m+1)/n`. When `p` is integral, a power of
+`u` clears the fractional exponent `q`. When `q` is integral, use a
+root of `a+b u`; when `p+q` is integral, use a root of `a/u+b`. The
+last two are inverse rational charts in the new coordinate. Use only a
+positive-coordinate factorization, reflecting through the origin for
+integer monomials where necessary. The rational primitive is pulled
+back with its branch guards and independently differentiated. This is
+a bounded elementary solver, not a non-elementarity test.
+
 On finite paths, a parameter-only split can occur inside a sum or
 product in the primitive, not just at the top level. Evaluate the two
 endpoints in each branch only after checking continuity of both the
