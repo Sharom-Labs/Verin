@@ -304,7 +304,7 @@ fn a_neutral_factor_can_expose_an_already_proved_real_power_recurrence() {
     assert!(
         cites
             .iter()
-            .any(|name| name.starts_with("Verin.Rules.Rubi.rubi1113") && name.ends_with("_real")),
+            .any(|name| name.starts_with("OSR.FractionalPower.rubi1113") && name.ends_with("_real")),
         "{cites:?}"
     );
 }
@@ -618,7 +618,7 @@ fn fractional_primitives_differentiate_on_the_cited_domain() {
             &[][..],
             "x^(4/3)*log(x)",
             "¬(x ∈ NonpositiveReals)",
-            "rubi312r5Nondeg_complex",
+            "Verin.Rules.Rubi.rubi312r5Nondeg_complex",
         ),
     ] {
         let (answer, level, cites) = certified(symbols, input);
@@ -628,11 +628,15 @@ fn fractional_primitives_differentiate_on_the_cited_domain() {
             EvidenceLevel::NumericallyChecked,
             "{answer} {cites:?}"
         );
-        let name = format!("Verin.Rules.Rubi.{proof}");
-        assert!(
-            cites.contains(&name) && verin_format::theorems::is_known_theorem(&name),
-            "{cites:?}"
-        );
+        // OSR's proofs under `fractional_powers/1`, except Verin's own
+        // complex log recurrence.
+        let name = if proof.starts_with("Verin.") {
+            assert!(verin_format::theorems::is_known_theorem(proof));
+            proof.to_string()
+        } else {
+            format!("OSR.FractionalPower.{proof}")
+        };
+        assert!(cites.contains(&name), "{cites:?}");
     }
 }
 
@@ -660,7 +664,7 @@ fn mixed_powers_keep_each_base_and_parameter_case() {
             "{level:?} {answer}"
         );
         assert!(
-            cites.contains(&format!("Verin.Rules.Rubi.{proof}")),
+            cites.contains(&format!("OSR.FractionalPower.{proof}")),
             "{answer} {cites:?}"
         );
     }
@@ -729,7 +733,7 @@ fn polynomial_multipliers_in_a_power_coordinate() {
                 "{answer}"
             );
             assert!(
-                cites.iter().any(|t| t == "Verin.Rules.Rubi.power_real"),
+                cites.iter().any(|t| t == "OSR.FractionalPower.power_real"),
                 "{cites:?}"
             );
         }

@@ -2,6 +2,7 @@ import Verin.Rules.Integration
 import Verin.Rules.Rubi.Reductions
 import Verin.Rules.Rubi.Binomial
 import OSR.Integration
+import OSR.FractionalPower.Catalog
 import Mathlib.Analysis.Calculus.Deriv.ZPow
 import Mathlib.Analysis.Calculus.Deriv.Abs
 import Mathlib.Tactic.NormNum
@@ -70,9 +71,28 @@ macro "verin_osr_total_guard" : tactic => `(tactic|
   | exact (Real.cosh_pos _).ne'
   | positivity)
 
+/-- A power under `fractional_powers/1` is defined at a positive base, or at
+    a nonzero base with an integer exponent; a closed integer exponent may
+    instead meet its v1 condition. Only tried on a disjunction. -/
+elab "verin_osr_power_guard" : tactic => withMainContext do
+  unless (← whnfR (← getMainTarget)).isAppOfArity ``Or 2 do
+    throwError "guard is not a disjunction"
+  evalTactic (← `(tactic| first
+    | (apply Or.inl; verin_osr_total_guard; done)
+    | (apply Or.inr; verin_osr_total_guard; done)
+    | (apply Or.inr; apply Or.inl; verin_osr_total_guard; done)
+    | (apply Or.inr
+       apply Verin.OSRReplay.regularOfInt
+       · verin_osr_total_guard
+       · simp only [Verin.OSRReplay.realIntValue, Option.isSome_some])
+    | (apply Verin.OSRReplay.regularOfInt
+       · verin_osr_total_guard
+       · simp only [Verin.OSRReplay.realIntValue, Option.isSome_some])))
+
 macro "verin_osr_atomic_guard" : tactic => `(tactic|
   first
   | verin_osr_total_guard
+  | verin_osr_power_guard
   | (solve | norm_num1)
   | (solve | grind only)
   | (norm_num at * <;> grind))
@@ -149,15 +169,22 @@ macro "verin_osr_residual " proof:term " on " h:ident : tactic => `(tactic|
        | (apply Filter.Eventually.of_forall; intro v; verin_osr_identity)
      · verin_osr_identity))
 
-private initialize citationCache : IO.Ref (Std.HashMap (Name × String) Name) ← IO.mkRef {}
+private initialize citationCache : IO.Ref (Std.HashMap (Name × String) (Name × Bool)) ←
+  IO.mkRef {}
 private initialize catalogue : IO.Ref (Option (Std.HashMap String (Name × Option Name))) ←
   IO.mkRef none
+private initialize fractionalCatalogue :
+    IO.Ref (Option (Std.HashMap String (Name × Option Name))) ← IO.mkRef none
 
 /-- Check the exact exported declaration and its real proof in the current
-    Lean environment. The table is read once per process from OSR itself. -/
-private unsafe def checkedRule (theoremName : Name) (id : String) : MetaM Name := do
-  if let some rule := (← citationCache.get).get? (theoremName, id) then
-    return rule
+    Lean environment: a v1 proof (`CRule.Holds`) from OSR's Integration
+    catalogue, or a proof under the extension `fractional_powers/1`
+    (`CRule.HoldsF`) from its record catalogue. Each table is read once per
+    process from OSR itself. Returns the rule declaration and whether the
+    proof is under the extension. -/
+private unsafe def checkedRule (theoremName : Name) (id : String) : MetaM (Name × Bool) := do
+  if let some checked := (← citationCache.get).get? (theoremName, id) then
+    return checked
   let entries ← match ← catalogue.get with
     | some es => pure es
     | none =>
@@ -166,28 +193,46 @@ private unsafe def checkedRule (theoremName : Name) (id : String) : MetaM Name :
         ({} : Std.HashMap String (Name × Option Name))
       catalogue.set (some es)
       pure es
-  let some (rule, some expected) := entries.get? id
-    | throwError "OSR does not export a real proof for {id}"
-  unless expected == theoremName do
-    throwError "OSR exports {expected}, not {theoremName}, for {id}"
+  let fractional ← match ← fractionalCatalogue.get with
+    | some es => pure es
+    | none =>
+      let cat ← evalConst (List OSR.FractionalPower.Entry) ``OSR.FractionalPower.catalog
+      let es := cat.foldl (fun es e => es.insert e.rule.id (e.ruleDecl, e.proofs.lookup .real))
+        ({} : Std.HashMap String (Name × Option Name))
+      fractionalCatalogue.set (some es)
+      pure es
+  let (rule, extended) ← match entries.get? id, fractional.get? id with
+    | some (rule, some expected), _ =>
+      if expected == theoremName then pure (rule, false) else
+      match fractional.get? id with
+      | some (rule', some expected') =>
+        unless expected' == theoremName do
+          throwError "OSR exports {expected} or {expected'}, not {theoremName}, for {id}"
+        pure (rule', true)
+      | _ => throwError "OSR exports {expected}, not {theoremName}, for {id}"
+    | _, some (rule, some expected) =>
+      unless expected == theoremName do
+        throwError "OSR exports {expected}, not {theoremName}, for {id}"
+      pure (rule, true)
+    | _, _ => throwError "OSR does not export a real proof for {id}"
   let info ← getConstInfo theoremName
   let .thmInfo info := info | throwError "OSR citation is not a theorem: {theoremName}"
-  let expected := mkApp2 (mkConst ``OSR.Calculus.CRule.Holds) (mkConst rule)
-    (mkConst ``OSR.Domain.real)
+  let statement := if extended then ``OSR.Calculus.CRule.HoldsF else ``OSR.Calculus.CRule.Holds
+  let expected := mkApp2 (mkConst statement) (mkConst rule) (mkConst ``OSR.Domain.real)
   unless info.type == expected do
-    throwError "OSR citation does not have the exported CRule.Holds type: {theoremName}"
+    throwError "OSR citation does not have the exported {statement} type: {theoremName}"
   let used ← Lean.collectAxioms theoremName
   unless used.all (fun n => n == ``propext || n == ``Classical.choice || n == ``Quot.sound) do
     throwError "OSR citation uses a nonstandard axiom: {theoremName}"
-  citationCache.modify (·.insert (theoremName, id) rule)
-  return rule
+  citationCache.modify (·.insert (theoremName, id) (rule, extended))
+  return (rule, extended)
 
 /-- Bind the named theorem and its CRule declaration, after checking the
     citation. Both names are local hypotheses in the generated proof. -/
 elab "verin_osr_cite " citation:ident id:str " as " h:ident ", " r:ident : tactic =>
   withMainContext do
     let name ← realizeGlobalConstNoOverloadWithInfo citation
-    let rule ← unsafe checkedRule name id.getString
+    let (rule, _) ← unsafe checkedRule name id.getString
     evalTactic (← `(tactic| have $h := $(mkIdent name)))
     evalTactic (← `(tactic| let $r := $(mkIdent rule)))
 
@@ -200,13 +245,23 @@ namespace Verin.OSRReplay
 elab "verin_osr_reduce " citation:ident id:str loc:(location)? : tactic =>
   withMainContext do
     let name ← realizeGlobalConstNoOverloadWithInfo citation
-    let rule ← unsafe checkedRule name id.getString
-    evalTactic (← `(tactic| simp (config := { zetaDelta := true }) [$(mkIdent rule):term,
-      OSR.eval, OSR.Defined, OSR.Cond.Holds, OSR.Interp.real, Function.update,
-      OSR.Calculus.recEnv, OSR.Calculus.substEnv, OSR.Calculus.substAt,
-      OSR.Fn.sec, OSR.Fn.csc, OSR.Fn.sech, OSR.Fn.csch, OSR.Fn.coth,
-      id_eq, Pi.add_apply, Pi.sub_apply, Pi.mul_apply, Pi.div_apply, Pi.pow_apply,
-      Function.comp_apply, zpow_natCast, zpow_neg] $[$loc]?))
+    let (rule, extended) ← unsafe checkedRule name id.getString
+    if extended then
+      evalTactic (← `(tactic| simp (config := { zetaDelta := true }) [$(mkIdent rule):term,
+        OSR.FractionalPower.evalF, OSR.FractionalPower.DefinedF, OSR.FractionalPower.CondF,
+        OSR.FractionalPower.PowerExt.real, OSR.FractionalPower.substAtF,
+        OSR.FractionalPower.substEnvF, OSR.Expr.closed, OSR.Interp.real, Function.update,
+        OSR.Calculus.recEnv,
+        OSR.Fn.sec, OSR.Fn.csc, OSR.Fn.sech, OSR.Fn.csch, OSR.Fn.coth,
+        id_eq, Pi.add_apply, Pi.sub_apply, Pi.mul_apply, Pi.div_apply, Pi.pow_apply,
+        Function.comp_apply, zpow_natCast, zpow_neg] $[$loc]?))
+    else
+      evalTactic (← `(tactic| simp (config := { zetaDelta := true }) [$(mkIdent rule):term,
+        OSR.eval, OSR.Defined, OSR.Cond.Holds, OSR.Interp.real, Function.update,
+        OSR.Calculus.recEnv, OSR.Calculus.substEnv, OSR.Calculus.substAt,
+        OSR.Fn.sec, OSR.Fn.csc, OSR.Fn.sech, OSR.Fn.csch, OSR.Fn.coth,
+        id_eq, Pi.add_apply, Pi.sub_apply, Pi.mul_apply, Pi.div_apply, Pi.pow_apply,
+        Function.comp_apply, zpow_natCast, zpow_neg] $[$loc]?))
 
 end Verin.OSRReplay
 

@@ -157,34 +157,32 @@ fn collect(
     };
     let pushed = match (head.cd.as_str(), head.name.as_str(), built.as_slice()) {
         ("arith1", "power", [base, exponent]) => {
-            // Provisional Verin semantics (not OSR). For mixed real
-            // reductions the Regular lemma shifts integer powers as well:
-            // require nonzero, not positivity, for those factors.
-            if fractional {
-                // Mixed complex formulas use cpow_const for every variable
-                // exponent, even integer instances. The p=1 log factor in
-                // the log-parts specialization is differentiated directly.
-                if !real
-                    && !matches!(arguments[1], Term::Integer(_))
-                    && !(log_parts && matches!(&arguments[1],Term::Variable(v) if v=="p"))
-                {
-                    return Ok(push(off_cut(ctx, *base)?));
-                }
-                if !ctx
+            // `fractional_powers/1` (`DefinedF`): an exponent that is not a
+            // literal integer needs a positive base (ℝ) or one off the cut
+            // (ℂ), or a nonzero base when the exponent is an integer; a
+            // literal integer exponent keeps its v1 condition (below).
+            if fractional && !matches!(arguments[1], Term::Integer(_)) {
+                let integer = ctx
                     .facts(*exponent)?
                     .domain
                     .standard
-                    .contains(StandardDomain::INTEGERS)
-                {
-                    return if real {
-                        Ok(push(Some(compare(BuiltinFunction::Greater, *base, zero)?)))
-                    } else {
-                        Ok(push(off_cut(ctx, *base)?))
-                    };
+                    .contains(StandardDomain::INTEGERS);
+                // Verin's own complex log-parts lemma differentiates every
+                // variable power by cpow_const, except its p=1 log factor.
+                if log_parts && !real {
+                    if matches!(&arguments[1], Term::Variable(v) if v == "p") {
+                        return Ok(true);
+                    }
+                    return Ok(push(off_cut(ctx, *base)?));
                 }
-                if real && !matches!(arguments[1], Term::Integer(_)) {
-                    return Ok(push(Some(compare(BuiltinFunction::NotEqual, *base, zero)?)));
-                }
+                let guard = if integer {
+                    Some(compare(BuiltinFunction::NotEqual, *base, zero)?)
+                } else if real {
+                    Some(compare(BuiltinFunction::Greater, *base, zero)?)
+                } else {
+                    off_cut(ctx, *base)?
+                };
+                return Ok(push(guard));
             }
             let negative_possible =
                 !matches!(ctx.view(*exponent)?, NodeView::Integer(k) if !k.is_negative());
