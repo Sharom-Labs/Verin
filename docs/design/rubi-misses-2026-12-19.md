@@ -70,7 +70,10 @@ one, without proofs, to bound what proving them could gain:
 
 So even proving every such rule completes at most 24 more problems for
 Rubi on this sample: after the first step, the residuals still don't
-close. The most frequent rules are the 1.2.1.3 transfers `r57` (31
+close. The same measurement on the 516 problems where a proved rule
+matches gives 25 more for Rubi and 10 more for either method. Across both
+classes, then, all 1,821 proofs would complete at most 49 more problems
+with Rubi and 26 more with either method. The most frequent rules are the 1.2.1.3 transfers `r57` (31
 problems), `r55` (20), and `r54` (10), then `rubi_5_1_6_r3` (11) and
 `rubi_7_1_6_r2` (10).
 
