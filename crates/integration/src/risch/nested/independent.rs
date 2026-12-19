@@ -133,6 +133,13 @@ pub(super) fn exponential(
     h: &F,
     f: &F,
 ) -> Result<Option<Result<F, usize>>, Error> {
+    let Some(rate) = independent_rate(level, upper, h)? else {
+        return Ok(None);
+    };
+    solve(level, upper, &rate, f)
+}
+
+fn independent_rate(level: &Lower<'_, '_>, upper: &K<'_, '_>, h: &F) -> Result<Option<F>, Error> {
     let Some(rate) = level.drop_base(h)? else {
         return Ok(None);
     };
@@ -157,7 +164,7 @@ pub(super) fn exponential(
     if in_span(&qx, &rates, &rate)? {
         return Ok(None);
     }
-    solve(level, upper, &rate, f)
+    Ok(Some(rate))
 }
 
 fn solve(
@@ -218,4 +225,125 @@ fn solve(
     Ok(Some(Ok(
         upper.divide(&level.at(upper, &y)?, &level.at(upper, &d)?)?
     )))
+}
+
+/// Affine RDE with a base rate independent of all lower exponential
+/// rates. Use a common denominator for the image and compose the exact
+/// coefficient constraints in descending degree. The independence
+/// proof for `solve` also excludes a homogeneous mode for every column.
+pub(super) fn affine(
+    level: &Lower<'_, '_>,
+    upper: &K<'_, '_>,
+    h: &F,
+    f: &[F],
+) -> Result<Option<Result<bounded::Affine, usize>>, Error> {
+    let Some(rate) = independent_rate(level, upper, h)? else {
+        return Ok(None);
+    };
+    affine_solve(level, upper, &rate, f)
+}
+
+fn affine_solve(
+    level: &Lower<'_, '_>,
+    upper: &K<'_, '_>,
+    rate: &F,
+    f: &[F],
+) -> Result<Option<Result<bounded::Affine, usize>>, Error> {
+    use bounded::{constrain, coordinates, reparameterize};
+    let k = &level.qx;
+    let parts = f
+        .iter()
+        .map(|f| level.parts(f))
+        .collect::<Result<Vec<_>, _>>()?;
+    let mut d = P::constant(k, k.one());
+    for (_, divisor) in &parts {
+        let common = p::gcd(k, &d, divisor)?;
+        d = p::multiply(k, &d, &p::divide_with_remainder(k, divisor, &common)?.0)?;
+    }
+    let n = d.degree_or_zero();
+    let lc = d.leading_coefficient(k);
+    let h = match &level.previous {
+        Some(lower) => lift(lower, k, rate)?,
+        None => rate.clone(),
+    };
+    let m = p::subtract(k, &p::scale(k, &d, &h)?, &level.derive_polynomial(&d)?)?;
+    let square = p::multiply(k, &d, &d)?;
+    let mut residuals = parts
+        .iter()
+        .map(|(a, d0)| p::multiply(k, a, &p::divide_with_remainder(k, &square, d0)?.0))
+        .collect::<Result<Vec<_>, _>>()?;
+    let mut values = vec![P::zero(); f.len()];
+    let mut map = coordinates(k, f.len() - 1);
+    let lc2 = k.multiply(&lc, &lc)?;
+    while let Some(degree) = residuals.iter().filter_map(Polynomial::degree).max() {
+        k.check()?;
+        if let Some(j) = degree.checked_sub(n) {
+            let shifted = if level.exp {
+                k.add(&h, &k.multiply(&level.h, &k.integer(j as i64 - n as i64)?)?)?
+            } else {
+                h.clone()
+            };
+            let rhs = residuals
+                .iter()
+                .map(|r| k.divide(&r.coefficient(k, degree), &lc2))
+                .collect::<Result<Vec<_>, _>>()?;
+            let (next, modes) = if let Some(lower) = &level.previous {
+                let Some(shifted) = lower.drop_base(&shifted)? else {
+                    return Ok(None);
+                };
+                match affine_solve(lower, k, &shifted, &rhs)? {
+                    Some(Ok(solved)) => solved,
+                    Some(Err(_)) => return Ok(Some(Err(j))),
+                    None => return Ok(None),
+                }
+            } else {
+                let Some(columns) = base::exponential_columns(k, &shifted, &rhs)? else {
+                    return Ok(None);
+                };
+                let (mut modes, remainder): (Vec<_>, Vec<_>) = columns
+                    .into_iter()
+                    .map(|(v, r)| (P::constant(k, v), r))
+                    .unzip();
+                let mut next = coordinates(k, rhs.len() - 1);
+                if !constrain(k, remainder, [&mut next, &mut modes])? {
+                    return Ok(Some(Err(j)));
+                }
+                (next, modes)
+            };
+            map = reparameterize(k, &map, &next)?;
+            residuals = reparameterize(k, &residuals, &next)?;
+            values = reparameterize(k, &values, &next)?;
+            for ((r, y), mode) in residuals.iter_mut().zip(&mut values).zip(modes) {
+                let term = P::monomial(k, k.multiply(&lc, &mode.coefficient(k, 0))?, j);
+                let image = p::add(
+                    k,
+                    &p::multiply(k, &m, &term)?,
+                    &p::multiply(k, &d, &level.derive_polynomial(&term)?)?,
+                )?;
+                *r = p::subtract(k, r, &image)?;
+                *y = p::add(k, y, &term)?;
+            }
+            if residuals
+                .iter()
+                .any(|r| r.degree().is_some_and(|n| n >= degree))
+            {
+                return Ok(None);
+            }
+        } else {
+            let remainder = residuals.iter().map(|r| r.coefficient(k, degree)).collect();
+            if !constrain(k, remainder, [&mut map, &mut values, &mut residuals])? {
+                return Ok(Some(Err(degree)));
+            }
+        }
+    }
+    let map = map
+        .iter()
+        .map(|column| p::map(k, upper, column, |c| level.promote(upper, c)))
+        .collect::<Result<Vec<_>, _>>()?;
+    let d = level.at(upper, &d)?;
+    let values = values
+        .iter()
+        .map(|y| Ok(P::constant(upper, upper.divide(&level.at(upper, y)?, &d)?)))
+        .collect::<Result<Vec<_>, Error>>()?;
+    Ok(Some(Ok((map, values))))
 }

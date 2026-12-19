@@ -417,6 +417,24 @@
     }
    },
    {
+    "id": "verin:integrate:risch-affine-independent-tower",
+    "title": "Constrain a free logarithmic mode through two independent exponentials",
+    "source": {
+     "kind": "verin",
+     "pointer": "crates/benchmarks/src/programs/integration.rs",
+     "license": "MIT OR Apache-2.0 OR BSD-3-Clause",
+     "redistributable": true
+    },
+    "program": {
+     "language": "rust",
+     "function": "integration::affine_independent_tower"
+    },
+    "translation": "Descend the affine Laurent coefficients through a second exponential and verify the resulting primitive by differentiation.",
+    "expected": {
+     "text": "complete, checked derivative"
+    }
+   },
+   {
     "id": "verin:integrate:risch-affine-exponential-modes",
     "title": "Constrain a free logarithmic mode through a lower exponential",
     "source": {

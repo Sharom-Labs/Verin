@@ -823,7 +823,14 @@ constraints back into the original RDE. For an exponential over `ℚ(x)`,
 after removing normal poles, the Laurent modes are independent. Reduce all
 columns of each nonzero mode against the same rational RDE image, and
 reduce the zero mode by rational Hermite reduction. A single set of
-constants must annihilate the residuals in every mode. Over `ℚ(x)`, a simple pole of the RDE
+constants must annihilate the residuals in every mode. For independent
+rational-argument exponential rates, recurse through lower fields: clear a
+common denominator for the whole family, solve each descending coefficient
+family, and compose its surviving constraints before studying the next
+coefficient. Independence rules out hidden homogeneous modes both at
+infinity and at the special prime. The zero Laurent mode uses the affine
+rational primitive equations, first imposing any normal-pole constraints.
+Over `ℚ(x)`, a simple pole of the RDE
 coefficient can permit an extra denominator factor: its residue must be
 a positive integer, found by the residue resultant. A `1/x` term at
 infinity can also allow one extra leading mode. Both bounds include the

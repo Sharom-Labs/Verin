@@ -1295,6 +1295,16 @@ fn affine_logarithmic_modes_preserve_constraints_below_an_exponential() {
         for (n, e, de) in [
             (2, "exp(x)+2", "exp(x)"),
             (3, "exp(x)+1/exp(x)+2", "exp(x)-1/exp(x)"),
+            (
+                2,
+                "exp(x)*exp(x^2)+exp(x)+2",
+                "(1+2*x)*exp(x)*exp(x^2)+exp(x)",
+            ),
+            (
+                3,
+                "exp(x^2)*exp(x)/(1+exp(x))+exp(x)+2",
+                "exp(x^2)*exp(x)*(2*x+1/(1+exp(x)))/(1+exp(x))+exp(x)",
+            ),
         ] {
             let wave = "exp(1/(1+log(x)))";
             let rhs = format!(

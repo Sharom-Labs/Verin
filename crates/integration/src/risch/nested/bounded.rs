@@ -192,16 +192,16 @@ pub(super) fn solve(
 /// An affine family, in the remaining free constants. The map expresses
 /// the original parameters in those constants; the values are exact
 /// primitives (or numerators for the cleared RDE).
-type Affine = (Vec<P>, Vec<P>);
+pub(super) type Affine = (Vec<P>, Vec<P>);
 
-fn coordinates(k: &K<'_, '_>, n: usize) -> Vec<P> {
+pub(super) fn coordinates(k: &K<'_, '_>, n: usize) -> Vec<P> {
     std::iter::once(P::zero())
         .chain((0..n).map(|i| P::monomial(k, k.one(), i)))
         .collect()
 }
 
 /// Apply an affine parameter substitution simultaneously to every column.
-fn reparameterize(k: &K<'_, '_>, old: &[P], map: &[P]) -> Result<Vec<P>, Error> {
+pub(super) fn reparameterize(k: &K<'_, '_>, old: &[P], map: &[P]) -> Result<Vec<P>, Error> {
     map.iter()
         .enumerate()
         .map(|(j, image)| {
@@ -356,6 +356,47 @@ fn affine_primitive(
     Ok(Some(Ok((map, values))))
 }
 
+/// Remove normal poles before passing the constrained family to the
+/// logarithmic polynomial or exponential Laurent reduction.
+fn primitive_family(
+    level: &Lower<'_, '_>,
+    upper: &K<'_, '_>,
+    rhs: &[F],
+) -> Result<Option<Result<Affine, usize>>, Error> {
+    let mut residuals = Vec::with_capacity(rhs.len());
+    let mut exact = Vec::with_capacity(rhs.len());
+    let mut remaining = Vec::with_capacity(rhs.len());
+    for column in rhs {
+        let (g, residue) = level.primitive_normal(upper, column)?;
+        remaining.push(P::constant(
+            upper,
+            upper.subtract(column, &level.derive(upper, &g)?)?,
+        ));
+        residuals.push(residue);
+        exact.push(P::constant(upper, g));
+    }
+    let mut map = coordinates(upper, rhs.len() - 1);
+    if !constrain(upper, residuals, [&mut map, &mut exact, &mut remaining])? {
+        return Ok(Some(Err(0)));
+    }
+    let remaining = remaining
+        .iter()
+        .map(|p| p.coefficient(upper, 0))
+        .collect::<Vec<_>>();
+    match affine_primitive(level, upper, &remaining)? {
+        Some(Ok((next, values))) => {
+            let exact = reparameterize(upper, &exact, &next)?;
+            let values = values
+                .iter()
+                .zip(exact)
+                .map(|(f, g)| p::add(upper, f, &g))
+                .collect::<Result<Vec<_>, _>>()?;
+            Ok(Some(Ok((reparameterize(upper, &map, &next)?, values))))
+        }
+        other => Ok(other),
+    }
+}
+
 /// An exponential's derivation preserves each Laurent mode. Reduce each
 /// coefficient family in Q(x) and intersect all its residual constraints
 /// over Q, instead of requiring the individual columns to be integrable.
@@ -364,9 +405,6 @@ fn affine_laurent(
     upper: &K<'_, '_>,
     rhs: &[F],
 ) -> Result<Option<Result<Affine, usize>>, Error> {
-    if level.previous.is_some() {
-        return Ok(None);
-    }
     let k = &level.qx;
     let mut modes = std::collections::BTreeMap::<i64, Vec<F>>::new();
     for (i, f) in rhs.iter().enumerate() {
@@ -393,6 +431,9 @@ fn affine_laurent(
                 modes.entry(j).or_insert_with(|| vec![k.zero(); rhs.len()])[i] = c.clone();
             }
         }
+    }
+    if let Some(previous) = &level.previous {
+        return recursive_laurent(level, previous, upper, rhs.len(), modes);
     }
     let max_mode = modes.keys().map(|p| p.unsigned_abs()).max().unwrap_or(0) as usize;
     let mut residues = vec![upper.zero(); rhs.len()];
@@ -437,6 +478,66 @@ fn affine_laurent(
     if !constrain(upper, residues, [&mut map, &mut values])? {
         return Ok(Some(Err(max_mode)));
     }
+    Ok(Some(Ok((map, values))))
+}
+
+fn recursive_laurent(
+    level: &Lower<'_, '_>,
+    previous: &Lower<'_, '_>,
+    upper: &K<'_, '_>,
+    n: usize,
+    modes: std::collections::BTreeMap<i64, Vec<F>>,
+) -> Result<Option<Result<Affine, usize>>, Error> {
+    let k = &level.qx;
+    let mut map = coordinates(k, n - 1);
+    let mut values = vec![P::zero(); n];
+    for (power, coefficients) in modes {
+        let f = coefficients
+            .into_iter()
+            .map(|c| P::constant(k, c))
+            .collect::<Vec<_>>();
+        let f = reparameterize(k, &f, &map)?
+            .iter()
+            .map(|p| p.coefficient(k, 0))
+            .collect::<Vec<_>>();
+        if f.iter().all(|v| k.is_zero(v)) {
+            continue;
+        }
+        let solved = if power == 0 {
+            primitive_family(previous, k, &f)?
+        } else {
+            let rate = k.multiply(&level.h, &k.integer(power)?)?;
+            independent::affine(previous, k, &rate, &f)?
+        };
+        let (next, modes) = match solved {
+            Some(Ok(solved)) => solved,
+            Some(Err(_)) => return Ok(Some(Err(power.unsigned_abs() as usize))),
+            None => return Ok(None),
+        };
+        map = reparameterize(k, &map, &next)?;
+        let next = next
+            .iter()
+            .map(|q| p::map(k, upper, q, |c| level.promote(upper, c)))
+            .collect::<Result<Vec<_>, _>>()?;
+        values = reparameterize(upper, &values, &next)?;
+        let t = level.at(
+            upper,
+            &P::monomial(k, k.one(), power.unsigned_abs() as usize),
+        )?;
+        for (value, mode) in values.iter_mut().zip(modes) {
+            let c = level.promote(upper, &mode.coefficient(k, 0))?;
+            let term = if power < 0 {
+                upper.divide(&c, &t)?
+            } else {
+                upper.multiply(&c, &t)?
+            };
+            *value = p::add(upper, value, &P::constant(upper, term))?;
+        }
+    }
+    let map = map
+        .iter()
+        .map(|column| p::map(k, upper, column, |c| level.promote(upper, c)))
+        .collect::<Result<Vec<_>, _>>()?;
     Ok(Some(Ok((map, values))))
 }
 
