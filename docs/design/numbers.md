@@ -210,7 +210,12 @@ names `infinity`, `negative_infinity`, `complex_infinity`.
 
 ## Large exact values
 
-Exact evaluation stops at 10,000 bits: `factorial(10**6)` stays symbolic, and
-construction rules work on the compact form (a ratio of factorials whose
-arguments differ by a small integer becomes a short product). `.evaluate()`
-computes the full value on request.
+Ordinary construction stops folding exact values at 10,000 bits:
+`factorial(10**6)` stays symbolic. A ratio of compact factorials with
+nearby nonnegative integer arguments cancels their common prefix, in either
+orientation; `factorial(1000001)/factorial(1000000)` is `1000001` without
+computing either factorial. The short product uses the same construction cutoff.
+
+`.evaluate()` computes the full value on request for exact factorials and
+closed integer/rational arithmetic (`+`, `*`, and integer powers). It obeys
+active work limits and leaves arithmetic with symbolic arguments symbolic.

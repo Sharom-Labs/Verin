@@ -256,6 +256,17 @@ int main(void) {
     CHECK(verin_complex_interval(ctx, real_interval, imaginary_interval, NULL, &rectangle) == VERIN_OK);
     CHECK(enclosure == rectangle);
 
+    /* Exact evaluation expands a power that ordinary construction keeps compact. */
+    char power_digits[3102];
+    power_digits[0] = '1';
+    memset(power_digits + 1, '0', 3100);
+    power_digits[3101] = '\0';
+    verin_expression huge = parse(ctx, "10^3100"), huge_full = VERIN_NO_EXPRESSION;
+    CHECK(huge != parse(ctx, power_digits));
+    CHECK(verin_evaluate(ctx, huge, &huge_full) == VERIN_OK);
+    CHECK(huge_full == parse(ctx, power_digits));
+    CHECK(parse(ctx, "factorial(1000001)/factorial(1000000)") == parse(ctx, "1000001"));
+
     /* Calling a printed lexical function must not capture its arguments. */
     CHECK(parse(ctx, "(a ↦ (b ↦ a-b))(7)(2)") == parse(ctx, "5"));
 

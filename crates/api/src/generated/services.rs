@@ -3,7 +3,7 @@ use verin_kernel::{Ctx, Error, Expr, Value};
 use crate::{CallOutcome, evaluate_outcome};
 
 pub trait Evaluation {
-    /// Computes pending operations or continues stopped calls, and releases holds.
+    /// Computes pending operations, continues stopped calls, releases holds, and finishes compact exact arithmetic.
     fn evaluate(&self, expression: Expr) -> Result<Expr, Error>;
 }
 
