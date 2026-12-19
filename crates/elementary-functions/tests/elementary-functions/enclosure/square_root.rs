@@ -39,13 +39,12 @@ fn short_real_square_root_bounds_the_exact_radicand() {
     });
 }
 
-#[test]
-fn high_precision_complex_square_root_encloses_both_principal_components() {
+fn check_complex_square_root(bits: u64) {
     with_ctx(|ctx| {
         let input = Region::exact(ctx, &rational(ctx, -5, 4), &rational(ctx, -3, 8));
         let id = ctx.registry().function("sqrt").unwrap();
-        let image = enclose(ctx, id, std::slice::from_ref(&input), BITS)?;
-        assert!(image.narrower_than(BITS as i64 - 8));
+        let image = enclose(ctx, id, std::slice::from_ref(&input), bits)?;
+        assert!(image.narrower_than(bits as i64 - 8));
         let (a, b) = (input.real.midpoint(), input.imaginary.midpoint());
         let (lo, hi) = endpoints(&image.imaginary);
         assert!(hi.is_negative()); // the input is below the cut
@@ -68,4 +67,14 @@ fn high_precision_complex_square_root_encloses_both_principal_components() {
         assert!(lo < hi);
         Ok(())
     });
+}
+
+#[test]
+fn high_precision_complex_square_root_encloses_both_principal_components() {
+    check_complex_square_root(BITS);
+}
+
+#[test]
+fn short_complex_square_root_encloses_both_principal_components() {
+    check_complex_square_root(61);
 }

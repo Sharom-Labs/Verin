@@ -154,7 +154,19 @@ impl<'c, 'w> Evaluator<'c, 'w> {
                 }
             }
         } else {
-            self.compute(e)?
+            let node = self.ctx.view(e)?;
+            // A literal already lives in the workspace. Caching a clone in
+            // the DAG map adds an allocation on the first unary call and
+            // can cost more than loading the literal again on shared input.
+            match node {
+                NodeView::Integer(n) => {
+                    return Ok(Evaluation::Value(Gaussian::real(Rational::from_integer(
+                        n.clone(),
+                    ))));
+                }
+                NodeView::Rational(q) => return Ok(Evaluation::Value(Gaussian::real(q.clone()))),
+                _ => self.compute_view(e, node)?,
+            }
         };
         self.memory.insert(e, result.clone());
         Ok(result)
@@ -364,7 +376,11 @@ impl<'c, 'w> Evaluator<'c, 'w> {
     }
 
     fn compute(&mut self, e: Expr) -> Result<Evaluation, Error> {
-        Ok(match self.ctx.view(e)? {
+        self.compute_view(e, self.ctx.view(e)?)
+    }
+
+    fn compute_view(&mut self, e: Expr, node: NodeView<'w>) -> Result<Evaluation, Error> {
+        Ok(match node {
             NodeView::Integer(value) => {
                 Evaluation::Value(Gaussian::real(Rational::from_integer(value.clone())))
             }

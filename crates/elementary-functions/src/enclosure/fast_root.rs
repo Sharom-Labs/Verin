@@ -38,8 +38,14 @@ pub(super) fn floor_root(n: &Integer, run: &Run) -> Result<(Integer, bool)> {
     // excess (x - sqrt(n))²/(2x) < 1 since 2x > 2^root_bits >= 2^(2k).
     // Computing x + floor((n-x²)/(2x)) is its exact floor, and only
     // divides a correction with at most about 1.5*root_bits bits.
-    let deficit = n.subtract(&high.multiply(&high, run)?.shift_left(2 * k));
-    let (correction, remainder) = deficit.divide_floor(&x.shift_left(1), run)?;
+    // 2x has a known power-of-two factor. Strip it from both operands
+    // before dividing; the low bits of n are part of the remainder.
+    let shift = k + 1;
+    let upper = n.shift_right_toward_zero(shift);
+    let lower = n.subtract(&upper.shift_left(shift));
+    let deficit = upper.subtract(&high.multiply(&high, run)?.shift_left(k - 1));
+    let (correction, remainder) = deficit.divide_floor(&high, run)?;
+    let remainder = remainder.shift_left(shift).add(&lower);
     let y = x.add(&correction);
     // Since deficit = 2x*correction + remainder, n - y² is just
     // remainder - correction². Square only the short correction.
@@ -84,6 +90,10 @@ pub(super) fn positive_root(x: &Ball, precision: u64, run: &Run) -> Result<Ball>
     if precision < THRESHOLD {
         return super::intervals::root(x, precision, run);
     }
+    positive_point_or_ball(x, precision, run)
+}
+
+fn positive_point_or_ball(x: &Ball, precision: u64, run: &Run) -> Result<Ball> {
     root_input(x)?;
     if x.is_exact() {
         return point(x.midpoint(), precision, run);
@@ -121,7 +131,15 @@ pub(super) fn complex(z: &Complex, precision: u64, run: &Run) -> Result<Complex>
             Complex::real(root)
         });
     }
-    if precision < THRESHOLD {
+    // Away from the cut and at an exact short point, the norm square
+    // stays exact up to the root. The second root gets a narrow input
+    // and needs just one point evaluation plus a derivative bound.
+    let short_point = a.is_exact()
+        && b.is_exact()
+        && a.midpoint().mantissa().bit_length() <= 32
+        && b.midpoint().mantissa().bit_length() <= 32
+        && a.midpoint().exponent().abs_diff(b.midpoint().exponent()) <= 32;
+    if precision < THRESHOLD && !short_point {
         return retained();
     }
     root_input(a)?;
@@ -144,11 +162,22 @@ pub(super) fn complex(z: &Complex, precision: u64, run: &Run) -> Result<Complex>
     if !positive_real && !upper_half && !lower_half {
         return retained();
     }
-    let norm_square = square(a, precision, run)?.add(&square(b, precision, run)?, precision)?;
-    let modulus = positive_root(&norm_square, precision, run)?;
+    let precision = if short_point && precision < THRESHOLD {
+        precision + 8
+    } else {
+        precision
+    };
+    let norm_square = if short_point {
+        let a = a.midpoint();
+        let b = b.midpoint();
+        Ball::from_dyadic(a.multiply(a, run)?.add(&b.multiply(b, run)?)?)
+    } else {
+        square(a, precision, run)?.add(&square(b, precision, run)?, precision)?
+    };
+    let modulus = positive_point_or_ball(&norm_square, precision, run)?;
     if positive_real {
         let sum = scale(&modulus.add(a, precision)?, -1)?;
-        let u = positive_root(&sum, precision, run)?;
+        let u = positive_point_or_ball(&sum, precision, run)?;
         let v = b.divide(&scale(&u, 1)?, precision, run)?;
         Ok(Complex {
             real: u,
@@ -156,7 +185,7 @@ pub(super) fn complex(z: &Complex, precision: u64, run: &Run) -> Result<Complex>
         })
     } else {
         let difference = scale(&modulus.subtract(a, precision)?, -1)?;
-        let v = positive_root(&difference, precision, run)?;
+        let v = positive_point_or_ball(&difference, precision, run)?;
         let v = if upper_half { v } else { v.negate() };
         let u = b.divide(&scale(&v, 1)?, precision, run)?;
         Ok(Complex {
