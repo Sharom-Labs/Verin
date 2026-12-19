@@ -402,6 +402,17 @@ pub fn publish_partial(
     error: Error,
     finish: impl FnOnce(&Ctx<'_>, Reason) -> Result<(Expr, Expr), Error>,
 ) -> Error {
+    publish_parts(ctx, error, |ctx, reason| {
+        finish(ctx, reason).map(|(value, part)| (value, vec![part]))
+    })
+}
+
+/// Publish several independent stopped parts of an exact partial result.
+pub fn publish_parts(
+    ctx: &Ctx<'_>,
+    error: Error,
+    finish: impl FnOnce(&Ctx<'_>, Reason) -> Result<(Expr, Vec<Expr>), Error>,
+) -> Error {
     let Some(reason @ Reason::Time) = Reason::from_error(&error) else {
         return error;
     };
@@ -423,17 +434,20 @@ pub fn publish_partial(
         .workspace()
         .run(ctx.settings().clone(), &run, |ctx| finish(ctx, reason))
     {
-        Ok((expression, part)) => Error::new(
+        Ok((expression, parts)) if !parts.is_empty() => Error::new(
             ErrorKind::Incomplete {
                 expression,
-                parts: vec![verin_kernel::IncompletePart {
-                    part,
-                    reason: reason.key().into(),
-                    hint: reason.hint().into(),
-                }],
+                parts: parts
+                    .into_iter()
+                    .map(|part| verin_kernel::IncompletePart {
+                        part,
+                        reason: reason.key().into(),
+                        hint: reason.hint().into(),
+                    })
+                    .collect(),
             },
             error.message,
         ),
-        Err(_) => error,
+        _ => error,
     }
 }

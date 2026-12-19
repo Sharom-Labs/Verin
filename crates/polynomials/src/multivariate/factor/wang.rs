@@ -44,6 +44,10 @@ pub(super) struct Split {
     pub(super) evidence: Vec<IrreducibilityEvidence>,
 }
 
+/// A verified split of the input into exact divisors and a quotient. This
+/// need not be the final Wang image, so callers still factor the pieces.
+type Checkpoint = Option<Vec<MultivariateIntegerPolynomial>>;
+
 struct Candidate {
     point: Vec<Integer>,
     lead_value: Integer,
@@ -63,11 +67,19 @@ struct Candidate {
 pub(super) fn split(
     polynomial: &MultivariateIntegerPolynomial,
     run: &Run,
+    mut checkpoint: Option<&mut Checkpoint>,
 ) -> Result<Split, PolynomialError> {
     let lead = coefficients_in(polynomial, 0)?.remove(0);
     let degree = degrees(polynomial)[0] as usize;
     if let Some(leading) = leading_factors(&lead, run)?
-        && let Some(split) = split_distributed(polynomial, &lead, &leading, degree, run)?
+        && let Some(split) = split_distributed(
+            polynomial,
+            &lead,
+            &leading,
+            degree,
+            run,
+            checkpoint.as_deref_mut(),
+        )?
     {
         return Ok(split);
     }
@@ -99,7 +111,9 @@ pub(super) fn split(
             }
         }
         let best = best.expect("at least one candidate");
-        if let Some(factors) = lift_candidate(polynomial, &lead, &best, run)? {
+        if let Some(factors) =
+            lift_candidate(polynomial, &lead, &best, run, checkpoint.as_deref_mut())?
+        {
             return Ok(Split {
                 factors,
                 point: best.point,
@@ -119,6 +133,7 @@ fn split_distributed(
     leading: &LeadingFactors,
     degree: usize,
     run: &Run,
+    mut checkpoint: Option<&mut Checkpoint>,
 ) -> Result<Option<Split>, PolynomialError> {
     let mut best: Option<Candidate> = None;
     let mut found = 0;
@@ -174,10 +189,11 @@ fn split_distributed(
             &best.image,
             &distribution.lead_value,
             run,
+            checkpoint.as_deref_mut(),
         )?;
     }
     if factors.is_none() {
-        factors = lift_candidate(polynomial, lead, &best, run)?;
+        factors = lift_candidate(polynomial, lead, &best, run, checkpoint)?;
     }
     Ok(factors.map(|factors| Split {
         factors,
@@ -307,6 +323,7 @@ fn lift_candidate(
     lead: &MultivariateIntegerPolynomial,
     candidate: &Candidate,
     run: &Run,
+    checkpoint: Option<&mut Checkpoint>,
 ) -> Result<Option<Vec<MultivariateIntegerPolynomial>>, PolynomialError> {
     let count = candidate.factors.len();
     let mut starts = Vec::with_capacity(count);
@@ -333,7 +350,14 @@ fn lift_candidate(
     for start in &starts {
         lead_value = lead_value.multiply(&start.leading_coefficient(), run)?;
     }
-    lift_problem(polynomial, &problem, &candidate.image, &lead_value, run)
+    lift_problem(
+        polynomial,
+        &problem,
+        &candidate.image,
+        &lead_value,
+        run,
+        checkpoint,
+    )
 }
 
 /// Lifts modulo successive primes (each keeping `image` square-free and
@@ -345,6 +369,7 @@ fn lift_problem(
     image: &IntegerPolynomial,
     lead_value: &Integer,
     run: &Run,
+    mut checkpoint: Option<&mut Checkpoint>,
 ) -> Result<Option<Vec<MultivariateIntegerPolynomial>>, PolynomialError> {
     let count = problem.starts.len();
     let bound_bits = bound_bits(problem.target, run)?;
@@ -376,7 +401,7 @@ fn lift_problem(
         }
         modulus = modulus.multiply(&Integer::from_u64(prime), run)?;
         if (stable || small(&images, &modulus))
-            && let Some(factors) = reconstruct(polynomial, &images, run)?
+            && let Some(factors) = reconstruct(polynomial, &images, run, checkpoint.as_deref_mut())?
         {
             return Ok(Some(factors));
         }
@@ -435,6 +460,7 @@ fn reconstruct(
     polynomial: &MultivariateIntegerPolynomial,
     images: &[MultivariateIntegerPolynomial],
     run: &Run,
+    mut checkpoint: Option<&mut Checkpoint>,
 ) -> Result<Option<Vec<MultivariateIntegerPolynomial>>, PolynomialError> {
     let mut factors = Vec::with_capacity(images.len());
     let mut product = MultivariateIntegerPolynomial::constant(
@@ -442,6 +468,8 @@ fn reconstruct(
         polynomial.order(),
         Integer::ONE,
     );
+    let mut remainder = checkpoint.as_ref().map(|_| polynomial.clone());
+    let mut verified = Vec::new();
     for image in images {
         run.check()?;
         if image.is_zero() {
@@ -456,6 +484,27 @@ fn reconstruct(
             .is_some_and(|term| term.1.is_negative())
         {
             factor = factor.negate();
+        }
+        if let Some(rest) = &mut remainder {
+            match rest.divide_exact(&factor, run) {
+                Ok(quotient) => {
+                    *rest = quotient;
+                    verified.push(factor.clone());
+                    if !super::is_constant(rest) {
+                        let slot = checkpoint.as_deref_mut().expect("checkpoint is enabled");
+                        if slot
+                            .as_ref()
+                            .is_none_or(|current| current.len() <= verified.len())
+                        {
+                            let mut pieces = verified.clone();
+                            pieces.push(rest.clone());
+                            *slot = Some(pieces);
+                        }
+                    }
+                }
+                Err(PolynomialError::NotDivisible) => {}
+                Err(error) => return Err(error),
+            }
         }
         product = product.multiply(&factor, run)?;
         factors.push(factor);

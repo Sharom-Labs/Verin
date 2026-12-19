@@ -222,3 +222,27 @@ def test_retry_replays_declared_arguments_and_returns_the_original_result_type(o
     with settings(time_limit=1):
         assert type(reconstructed.evaluate()) is type(call())
         assert reconstructed.evaluate() == call()
+
+
+@pytest.mark.slow
+@pytest.mark.parametrize("text, prefix", [
+    ("(x + 2)^3*(x^40 - 1)", None),
+    ("(x^8 - 1)/(x^60 - 2)", "(x - 1)"),
+    ("(y+1)*(x^6+x*y^9+2)*(x^7+x*y^10+3)", None),
+])
+def test_factor_continues_each_exact_decomposition(text, prefix):
+    source = Expression.parse(text)
+    expected = source.factor()
+    for us in [180, 300, 550, 900, 1500, 2400, 4000, 8000, 12000]:
+        stopped = source.factor(budget=timedelta(microseconds=us))
+        if not stopped.is_complete() and not str(stopped).startswith('incomplete('):
+            break
+    else:
+        pytest.fail(f"no decomposition survived a stop for {text}")
+    for part in stopped.incomplete_parts():
+        assert part.reason == "time_limit"
+    if prefix:
+        assert prefix in str(stopped).split('incomplete(', 1)[0]
+    rebuilt = eval(repr(stopped), {"Expression": Expression, "x": Expression.parse("x"), "y": Expression.parse("y")})
+    with settings(time_limit=1):
+        assert rebuilt.evaluate() == expected

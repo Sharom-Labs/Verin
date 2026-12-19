@@ -16,7 +16,9 @@ use verin_execution::Run;
 
 use super::variables::{degrees, is_constant, restore_variables, select_variables};
 use super::{Monomial, MonomialOrder, MultivariateIntegerPolynomial};
-use crate::{IntegerPolynomial, IrreducibilityEvidence, PolynomialError};
+use crate::{
+    FactorLayer, FactorProgress, IntegerPolynomial, IrreducibilityEvidence, PolynomialError,
+};
 
 /// How the search concluded that a factor is irreducible; not a checked
 /// certificate. Each case assumes the factor is primitive (content 1 in
@@ -91,8 +93,6 @@ impl MultivariateIntegerFactorization {
     }
 }
 
-type Progress<'a> = dyn FnMut(MultivariateIntegerPolynomial, MultivariateIntegerPolynomial) + 'a;
-
 impl MultivariateIntegerPolynomial {
     /// Factor into irreducibles over the integers, each listed once with
     /// its multiplicity. Constants, including zero, are their own content
@@ -101,12 +101,12 @@ impl MultivariateIntegerPolynomial {
         self.factor_with_progress(run, None)
     }
 
-    /// Only the univariate path has cheap exact-division snapshots.
+    /// Captures the factorization frontier through square-free layers and exact splits.
     #[doc(hidden)]
     pub fn factor_with_progress(
         &self,
         run: &Run,
-        progress: Option<&mut Progress<'_>>,
+        progress: Option<&mut Option<FactorProgress<Self>>>,
     ) -> Result<MultivariateIntegerFactorization, PolynomialError> {
         run.check()?;
         let order = self.order();
@@ -119,14 +119,18 @@ impl MultivariateIntegerPolynomial {
         }
         let lexicographic = self.with_order(MonomialOrder::Lexicographic);
         let (content, layers) = lexicographic.square_free_decomposition(run)?;
+        let mut progress = progress.map(|slot| slot.insert(FactorProgress::new(&content, &layers)));
         let mut entries: Vec<(
             MultivariateIntegerPolynomial,
             usize,
             MultivariateIrreducibilityEvidence,
         )> = Vec::new();
-        for (layer, multiplicity) in layers {
+        for (index, (layer, multiplicity)) in layers.into_iter().enumerate() {
             run.check()?;
-            for (factor, evidence) in split(&layer, run)? {
+            let state = progress
+                .as_deref_mut()
+                .map(|state| &mut state.layers[index]);
+            for (factor, evidence) in split(&layer, run, state)? {
                 entries.push((factor.with_order(order), multiplicity, evidence));
             }
         }
@@ -179,9 +183,21 @@ fn compare(
 
 /// Irreducible factors of a lexicographic, primitive, square-free,
 /// nonconstant polynomial with a positive leading coefficient.
+type Layer = FactorLayer<MultivariateIntegerPolynomial>;
+
+fn finish(state: Option<&mut Layer>, pieces: &[Piece]) {
+    if let Some(state) = state {
+        state.pending.pop();
+        state
+            .factors
+            .extend(pieces.iter().map(|(factor, _)| factor.clone()));
+    }
+}
+
 fn split(
     polynomial: &MultivariateIntegerPolynomial,
     run: &Run,
+    mut state: Option<&mut Layer>,
 ) -> Result<Vec<Piece>, PolynomialError> {
     run.check()?;
     let count = polynomial.variable_count();
@@ -195,21 +211,27 @@ fn split(
         index += 1;
     }
     if used.len() == 1 {
-        return univariate(polynomial, used[0], run);
+        return univariate(polynomial, used[0], run, state);
     }
     let main = choose_main(polynomial, &used, &degree_list)?;
     let content = polynomial.content_in(main, run)?;
     if !is_constant(&content) {
         let (_, rest, _) = polynomial.gcd(&content, run)?;
-        let mut pieces = split(&content, run)?;
-        pieces.extend(split(&rest, run)?);
+        if let Some(state) = &mut state {
+            state.pending.pop();
+            state.pending.extend([rest.clone(), content.clone()]);
+        }
+        let mut pieces = split(&content, run, state.as_deref_mut())?;
+        pieces.extend(split(&rest, run, state)?);
         return Ok(pieces);
     }
     if degree_list[main] == 1 {
-        return Ok(vec![(
+        let pieces = vec![(
             polynomial.clone(),
             MultivariateIrreducibilityEvidence::Linear { variable: main },
-        )]);
+        )];
+        finish(state, &pieces);
+        return Ok(pieces);
     }
     let mut chosen = vec![main];
     for &variable in &used {
@@ -218,7 +240,23 @@ fn split(
         }
     }
     let selected = select_variables(polynomial, &chosen)?;
-    let result = wang::split(&selected, run)?;
+    let mut checkpoint = None;
+    let result = wang::split(&selected, run, state.as_ref().map(|_| &mut checkpoint));
+    if result.is_err()
+        && let Some(state) = &mut state
+        && let Some(parts) = checkpoint
+    {
+        state.pending.pop();
+        for part in parts {
+            state.pending.push(restore_variables(
+                &part,
+                &chosen,
+                count,
+                MonomialOrder::Lexicographic,
+            )?);
+        }
+    }
+    let result = result?;
     let mut point = vec![Integer::ZERO; count];
     let mut index = 1;
     while index < chosen.len() {
@@ -250,6 +288,7 @@ fn split(
         ));
         index += 1;
     }
+    finish(state, &pieces);
     Ok(pieces)
 }
 
@@ -297,23 +336,38 @@ fn univariate_factorization(
     polynomial: &MultivariateIntegerPolynomial,
     variable: usize,
     run: &Run,
-    progress: Option<&mut Progress<'_>>,
+    progress: Option<&mut Option<FactorProgress<MultivariateIntegerPolynomial>>>,
 ) -> Result<MultivariateIntegerFactorization, PolynomialError> {
     let count = polynomial.variable_count();
     let order = polynomial.order();
     let input = dense(polynomial, variable);
     let factorization = if let Some(progress) = progress {
-        input.factor_with_progress(
-            run,
-            Some(&mut |factor, rest| {
-                if let (Ok(factor), Ok(rest)) = (
-                    sparse(factor, count, variable),
-                    sparse(rest, count, variable),
-                ) {
-                    progress(factor.with_order(order), rest.with_order(order));
-                }
-            }),
-        )?
+        let mut dense_state = None;
+        let answer = input.factor_with_progress(run, Some(&mut dense_state));
+        if let Some(state) = dense_state {
+            let layers = state
+                .layers
+                .into_iter()
+                .map(|layer| {
+                    let convert = |parts: Vec<IntegerPolynomial>| {
+                        parts
+                            .into_iter()
+                            .map(|p| sparse(&p, count, variable).map(|p| p.with_order(order)))
+                            .collect::<Result<Vec<_>, _>>()
+                    };
+                    Ok(FactorLayer {
+                        multiplicity: layer.multiplicity,
+                        factors: convert(layer.factors)?,
+                        pending: convert(layer.pending)?,
+                    })
+                })
+                .collect::<Result<_, PolynomialError>>()?;
+            *progress = Some(FactorProgress {
+                content: state.content,
+                layers,
+            });
+        }
+        answer?
     } else {
         input.factor(run)?
     };
@@ -369,8 +423,27 @@ fn univariate(
     polynomial: &MultivariateIntegerPolynomial,
     variable: usize,
     run: &Run,
+    mut state: Option<&mut Layer>,
 ) -> Result<Vec<Piece>, PolynomialError> {
-    let factorization = univariate_factorization(polynomial, variable, run, None)?;
+    let mut checkpoint = None;
+    let result = univariate_factorization(
+        polynomial,
+        variable,
+        run,
+        state.as_ref().map(|_| &mut checkpoint),
+    );
+    if result.is_err()
+        && let Some(state) = &mut state
+        && let Some(mut checkpoint) = checkpoint
+        && checkpoint.content == Integer::ONE
+        && let [layer] = checkpoint.layers.as_mut_slice()
+        && layer.multiplicity == 1
+    {
+        state.pending.pop();
+        state.pending.append(&mut layer.pending);
+        state.factors.append(&mut layer.factors);
+    }
+    let factorization = result?;
     let mut pieces = Vec::with_capacity(factorization.factors.len());
     for ((factor, _), evidence) in factorization
         .factors
@@ -379,5 +452,6 @@ fn univariate(
     {
         pieces.push((factor, evidence));
     }
+    finish(state, &pieces);
     Ok(pieces)
 }
