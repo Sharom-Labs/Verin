@@ -29,15 +29,25 @@ fn entries_count_from_zero_and_out_of_range_raises() {
             EntryOptions::default(),
         )?;
         assert_eq!(text(ctx, entry), "x");
-        let error = ctx
-            .entry(
-                m,
-                &Integer::from_i64(2),
-                &Integer::ZERO,
-                EntryOptions::default(),
-            )
-            .unwrap_err();
-        assert!(matches!(error.kind, ErrorKind::InvalidArgument { .. }));
+        for (matrix, row, column, parameter, dimensions) in [
+            (m, 2, 0, "row", "2 × 2"),
+            (m, 0, 2, "column", "2 × 2"),
+            (matrix(ctx, &[&[], &[]]), 1, 0, "column", "2 × 0"),
+            (matrix(ctx, &[]), 0, 0, "row", "0 × 0"),
+        ] {
+            let error = ctx
+                .entry(
+                    matrix,
+                    &Integer::from_i64(row),
+                    &Integer::from_i64(column),
+                    EntryOptions::default(),
+                )
+                .unwrap_err();
+            assert!(
+                matches!(error.kind, ErrorKind::InvalidArgument { parameter: p } if p == parameter)
+            );
+            assert!(error.message.contains(dimensions));
+        }
         Ok(())
     });
 }
