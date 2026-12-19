@@ -322,6 +322,16 @@ int main(void) {
     verin_value_free(rules);
     verin_value_free(item);
 
+    /* Finite-set membership is decided through the generated conditions API. */
+    verin_expression finite_set = parse(ctx, "FiniteSet(1, 3)"), membership;
+    verin_truth member = VERIN_UNKNOWN;
+    CHECK(verin_element_of(ctx, parse(ctx, "1"), finite_set, NULL, &membership) == VERIN_OK);
+    CHECK(verin_always(ctx, membership, NULL, &member) == VERIN_OK);
+    CHECK(member == VERIN_TRUE);
+    CHECK(verin_element_of(ctx, parse(ctx, "2"), finite_set, NULL, &membership) == VERIN_OK);
+    CHECK(verin_always(ctx, membership, NULL, &member) == VERIN_OK);
+    CHECK(member == VERIN_FALSE);
+
     /* A typed operation with options. */
     verin_expression cube = parse(ctx, "(x + 1)^3"), expanded, derivative;
     CHECK(verin_expand(ctx, cube, NULL, &expanded) == VERIN_OK);

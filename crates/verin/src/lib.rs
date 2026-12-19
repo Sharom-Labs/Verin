@@ -19,6 +19,8 @@
 use std::sync::{Arc, OnceLock};
 
 pub use verin_api::{Budget, *};
+#[doc(hidden)]
+pub use verin_elementary_functions::is_imaginary_unit;
 pub use verin_execution::{
     CancelToken, Clock, EngineMemory, Interrupt, InterruptKind, Limits, Run,
 };

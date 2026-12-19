@@ -73,7 +73,9 @@ result costs one node read (about 100 instructions on `x + y`).
 
 ## Constants and infinities
 
-- `NamedConstant` is a `Number`, a sibling of `Symbol`.
+- `NamedConstant` is a `Number`, a sibling of `Symbol`. Python wraps `pi`,
+  `E`, and `I` as `NamedConstant` regardless of how they were built, including
+  the canonical `(-1)^(1/2)` spelling of `I`.
 - `InfiniteValue` covers `infinity` and `-infinity` (in the extended reals, as
   Lean's `EReal`) and `complex_infinity`. `infinity - infinity` and
   `0 * infinity` raise `Undefined`.
@@ -90,6 +92,10 @@ and `Condition.false` (printed lowercase). Equations are written
 **Status (2026-12-18):** `Condition.always()` and `Condition.sometimes()`
 return Python booleans or `Unknown`, as does `Expression.allows(condition)`.
 Neither a condition nor `Unknown` converts implicitly to a boolean.
+
+Finite sets can be read as `Expression.parse("FiniteSet(1, 2)")`. Membership
+proves inclusion when any member equals the candidate, and exclusion only
+when every member is proved different. Undecided equalities stay unknown.
 
 ## Rings and polynomials
 

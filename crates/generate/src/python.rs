@@ -264,6 +264,7 @@ fn class_name(kind: Type) -> &'static str {
         Type::OffsetScale => "OffsetScale",
         Type::Float => "Float",
         Type::Approximation => "Approximation",
+        Type::NamedConstant => "NamedConstant",
         Type::ComplexInterval => "ComplexInterval",
         Type::NoLimit => "NoLimit",
         Type::Rule => "Rule",
@@ -408,6 +409,7 @@ fn names(kind: Type, typing: &mut BTreeSet<&'static str>, classes: &mut BTreeSet
         Type::Float
         | Type::ComplexInterval
         | Type::Approximation
+        | Type::NamedConstant
         | Type::Matrix
         | Type::Solution
         | Type::NoLimit
@@ -729,6 +731,7 @@ fn hint(kind: Type) -> String {
         Type::ComplexInterval => "ComplexInterval".to_owned(),
         Type::Float
         | Type::Approximation
+        | Type::NamedConstant
         | Type::Matrix
         | Type::Solution
         | Type::NoLimit
