@@ -1,5 +1,6 @@
-//! Bounded RDE coefficients over Q(x)(t).
-//! The leading coefficient equations lie in Q(x) and descend in t-degree.
+//! Bounded RDE coefficients. The leading coefficient equations descend
+//! in t-degree and recurse in the tower. In a higher exponential field
+//! this route needs the RDE coefficient to vanish at infinity.
 //! At most one of them is resonant; its integration constant is kept until
 //! the lower coefficients determine it or give an exact obstruction.
 use super::*;
@@ -72,11 +73,45 @@ pub(super) fn solve(
             let cs = if k.is_zero(&q) {
                 // There is exactly one possible resonant degree because eta != 0.
                 debug_assert!(!free);
-                let Some(value) = base::primitive(k, &f0)? else {
-                    return Ok(Some(Err(j)));
+                let value = match &lower.previous {
+                    Some(previous) => match previous.primitive(k, &f0)? {
+                        Decision::Elementary(v) => v,
+                        Decision::NonElementary(_) => return Ok(Some(Err(j))),
+                        Decision::Unsupported => return Ok(None),
+                    },
+                    None => match base::primitive(k, &f0)? {
+                        Some(v) => v,
+                        None => return Ok(Some(Err(j))),
+                    },
                 };
                 free = true;
                 [value, k.one()]
+            } else if let Some(previous) = &lower.previous {
+                let solve = |f: &F| {
+                    if k.is_zero(f) {
+                        Ok(Some(Ok(k.zero())))
+                    } else {
+                        previous.exponential(k, &q, f)
+                    }
+                };
+                let a = solve(&f0)?;
+                let b1 = solve(&f1)?;
+                match (a, b1) {
+                    (Some(Ok(a)), Some(Ok(b1))) => [a, b1],
+                    (Some(Ok(a)), Some(Err(_))) => {
+                        // A nonzero free constant would put an obstructed
+                        // right-hand side outside the image.
+                        fix(&mut b, &k.zero())?;
+                        fix(&mut r, &k.zero())?;
+                        free = false;
+                        [a, k.zero()]
+                    }
+                    (Some(Err(n)), Some(Ok(_))) => return Ok(Some(Err(n))),
+                    // Two obstructed right-hand sides might cancel in
+                    // the quotient by the lower RDE image. Do not claim
+                    // non-elementarity without reducing that quotient.
+                    _ => return Ok(None),
+                }
             } else if free {
                 match base::exponential_affine(k, &q, [&f0, &f1])? {
                     Some(Ok((mut cs, constraint))) => {

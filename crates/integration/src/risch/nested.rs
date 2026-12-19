@@ -132,22 +132,25 @@ impl Lower<'_, '_> {
         let k = &self.qx;
         let (h, hd) = self.parts(h)?;
         let grows = h.degree_or_zero() > hd.degree_or_zero();
-        if !grows && self.previous.is_some() {
+        let decays = h.is_zero() || h.degree_or_zero() < hd.degree_or_zero();
+        if !grows && self.previous.is_some() && !(self.exp && decays) {
             return Ok(None);
         }
         let (a, divisor) = self.parts(f)?;
         let mut d = divisor.clone();
         if self.exp && !k.is_zero(&hd.coefficient(k, 0)) {
             let at_zero = k.divide(&h.coefficient(k, 0), &hd.coefficient(k, 0))?;
-            if self.previous.is_some() && !k.is_zero(&at_zero) {
-                // The parametric logarithmic derivative problem over a
-                // nonrational coefficient field can have other resonances.
+            let resonance = k.divide(&at_zero, &self.h)?;
+            if self.previous.is_some() && !k.is_constant(&resonance) {
+                // Without proportionality this needs the general
+                // parametric logarithmic derivative problem.
                 return Ok(None);
             }
-            let resonance = k.divide(&at_zero, &self.h)?;
             // A pole of order n beyond the poles of f would require a
-            // rational solution to D(c)+[h(0)-n eta]c=0. The bracket is
-            // the derivative of a rational function, so it must be zero.
+            // rational solution to D(c)+[h(0)-n eta]c=0. Over Q(x) the
+            // bracket is a rational derivative, so it must be zero. In
+            // a higher field proportionality reduces to the no-new-
+            // constants test for eta, after clearing the scalar denominator.
             if k.is_constant(&resonance) {
                 let Some(resonance) = k.as_rational(&resonance) else {
                     k.check()?;

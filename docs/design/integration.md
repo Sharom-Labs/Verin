@@ -481,7 +481,10 @@ nonzero constant term can require a parametrized logarithmic derivative
 solver; in that case the implementation does not infer a negative result.
 For a two-generator tower, bounded RDE coefficients yield descending base-field
 equations instead. A lower exponential has at most one resonant mode; carry the
-unfixed constant of that mode into the lower equations. For a lower primitive
+unfixed constant of that mode into the lower equations. If the RDE coefficient
+vanishes at infinity in a taller exponential tower, the nonresonant leading
+coefficients recurse at integer multiples of the lower exponential rate.
+For a lower primitive
 with a vanishing leading RDE coefficient, intersect the affine space of
 integration constants with the rational residue equations of each mode.
 

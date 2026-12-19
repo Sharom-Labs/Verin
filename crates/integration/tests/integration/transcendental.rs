@@ -115,6 +115,7 @@ fn risch_tower_obstruction_families() {
         ("x*exp(exp(x))", Some("exponential power")),
         ("x*exp(exp(exp(x)))", Some("exponential power")),
         ("exp(1/(1+exp(x)))", Some("exponential power")),
+        ("x*exp(1/(1+exp(exp(x))))", Some("exponential power")),
         ("exp(x+1/(1+exp(x)))/exp(x)", Some("exponential power")),
         ("1/(1+log(1+log(1+exp(x))))", Some("normal-pole residue")),
         ("x*exp(exp(x)+1/(1+exp(x)))", Some("exponential power")),

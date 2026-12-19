@@ -164,6 +164,7 @@ fn deeper_tower_modes_differentiate_back() {
         "log(1+log(1+exp(x)))",
         "exp(exp(x)+1/(1+exp(x)))",
         "exp(1/(1+exp(x)))",
+        "exp(1/(1+exp(exp(x))))",
         "exp(x+1/(1+exp(x)))",
         "exp(x+1/(1+log(x)))",
         "exp(1/(1+log(x)))",
