@@ -285,3 +285,33 @@ fn assert_expired_exploration(strategy: SimplifyStrategy, report: Option<Simplif
     drop(workspace);
     test.finish();
 }
+
+#[test]
+fn checked_custom_methods_require_an_independent_equality() {
+    with_ctx(|ctx| {
+        let input = parse(ctx, "sin(x)^2+cos(x)^2");
+        for candidate in ["1", "2"] {
+            let output = parse(ctx, candidate);
+            let rule = ctx.rule(input, output, RuleOptions::default())?;
+            let options = SimplifyOptions {
+                method: methods(&["custom"]),
+                method_custom: Some(vec![("candidate".into(), CustomMethod::rules(vec![rule]))]),
+                checked: true,
+                ..SimplifyOptions::default()
+            };
+            let result = ctx.simplify(input, options);
+            if candidate == "1" {
+                assert_eq!(result?, output);
+            } else {
+                assert!(matches!(
+                    result,
+                    Err(Error {
+                        kind: ErrorKind::InsufficientEvidence,
+                        ..
+                    })
+                ));
+            }
+        }
+        Ok(())
+    });
+}

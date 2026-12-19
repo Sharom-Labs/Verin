@@ -12,7 +12,7 @@ pub(super) fn simplify(
     _: bool,
 ) -> Result<Option<Rewrite>, Error> {
     let ctx = tools.ctx;
-    let Some(id) = tools.bessel else {
+    let Some(id) = tools.special.bessel else {
         return Ok(None);
     };
     if let Some((n, x)) = parts(ctx, e, id)? {

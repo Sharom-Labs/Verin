@@ -10,7 +10,7 @@ pub(super) fn simplify(
     e: Expr,
     _: bool,
 ) -> Result<Option<Rewrite>, Error> {
-    let Some(delta) = tools.kronecker else {
+    let Some(delta) = tools.special.kronecker else {
         return Ok(None);
     };
     if let Some(&[a, b]) = arguments_of(tools.ctx, e, delta)? {

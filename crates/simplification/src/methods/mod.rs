@@ -268,7 +268,7 @@ pub static METHODS: &[Method] = &[
     },
 ];
 
-const fn method_index(name: &str) -> usize {
+pub(crate) const fn method_index(name: &str) -> usize {
     let mut i = 0;
     while i < METHODS.len() {
         if const_str_eq(METHODS[i].name, name) {
@@ -379,7 +379,6 @@ pub(crate) fn applicable(
         }
         mask
     };
-    const BESSEL: u64 = 1 << method_index("bessel");
     const ALL_HEADS: u64 = head_mask(None);
     let static_mask = match head {
         head if head == B::Add.id() => ADD,
@@ -401,7 +400,7 @@ pub(crate) fn applicable(
         head if head == B::Exp.id() => EXP,
         head if head == B::Piecewise.id() => PIECEWISE,
         head if Some(head) == kronecker => ALL_HEADS | NAMED,
-        head if Some(head) == bessel => ALL_HEADS | BESSEL,
+        head if Some(head) == bessel => ALL_HEADS | SpecialHeads::BESSEL,
         _ => ALL_HEADS,
     };
     let mut mask = selected & static_mask;
@@ -415,6 +414,54 @@ pub(crate) fn applicable(
     })
 }
 
+/// Function IDs are recorded as the bottom-up pass sees them. On inputs
+/// without special functions we neither look up their registered names at
+/// start-up nor schedule their local rules at arithmetic nodes.
+#[derive(Clone, Copy, Default)]
+pub(crate) struct SpecialHeads {
+    pub(crate) bessel: Option<FunctionId>,
+    pub(crate) gamma: Option<FunctionId>,
+    pub(crate) kronecker: Option<FunctionId>,
+    seen: u64,
+}
+
+impl SpecialHeads {
+    const GAMMA: u64 = (1 << method_index("gamma.recurrence"))
+        | (1 << method_index("gamma.reflection"))
+        | (1 << method_index("gamma.duplication"));
+    const BESSEL: u64 = 1 << method_index("bessel");
+    const KRONECKER: u64 = 1 << method_index("kronecker");
+    const COMPONENTS: u64 = 1 << method_index("components");
+    const PIECEWISE: u64 = 1 << method_index("piecewise");
+    const SPECIAL: u64 =
+        Self::GAMMA | Self::BESSEL | Self::KRONECKER | Self::COMPONENTS | Self::PIECEWISE;
+
+    pub(crate) fn observe_piecewise(&mut self) {
+        self.seen |= Self::PIECEWISE;
+    }
+
+    pub(crate) fn observe(&mut self, ctx: &Ctx<'_>, head: FunctionId, name: &str) {
+        let (id, mask) = match name {
+            "gamma" => (&mut self.gamma, Self::GAMMA),
+            "bessel_j" => (&mut self.bessel, Self::BESSEL),
+            "kronecker_delta" => (&mut self.kronecker, Self::KRONECKER),
+            "conjugate" => {
+                self.seen |= Self::COMPONENTS;
+                return;
+            }
+            _ => return,
+        };
+        if id.is_none() && ctx.registry().function(name) == Some(head) {
+            *id = Some(head);
+            self.seen |= mask;
+        }
+    }
+
+    pub(crate) fn selected(self, mask: u64) -> u64 {
+        mask & (!Self::SPECIAL | self.seen)
+    }
+}
+
 /// What methods read: the context, the measure (to compare candidates),
 /// and functions that are not kernel built-ins.
 pub(crate) struct Tools<'c, 'w> {
@@ -422,9 +469,7 @@ pub(crate) struct Tools<'c, 'w> {
     pub(crate) measure: Measure,
     pub(crate) sinh: Option<FunctionId>,
     pub(crate) cosh: Option<FunctionId>,
-    pub(crate) bessel: Option<FunctionId>,
-    pub(crate) gamma: Option<FunctionId>,
-    pub(crate) kronecker: Option<FunctionId>,
+    pub(crate) special: SpecialHeads,
     pub(crate) matching_selected: bool,
     pub(crate) exploring: bool,
 }
@@ -437,9 +482,7 @@ impl<'c, 'w> Tools<'c, 'w> {
             measure: Measure::new(ctx),
             sinh: registry.function("sinh"),
             cosh: registry.function("cosh"),
-            bessel: registry.function("bessel_j"),
-            gamma: registry.function("gamma"),
-            kronecker: registry.function("kronecker_delta"),
+            special: SpecialHeads::default(),
             matching_selected: false,
             exploring: false,
         }

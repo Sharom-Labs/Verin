@@ -9,7 +9,7 @@ use crate::rewrite::{
 };
 
 pub(super) fn applies(tools: &Tools<'_, '_>, _: FunctionId, args: &[Expr]) -> Result<bool, Error> {
-    let Some(gamma) = tools.gamma else {
+    let Some(gamma) = tools.special.gamma else {
         return Ok(false);
     };
     if !matches!(args.len(), 2 | 3) {
@@ -29,7 +29,7 @@ pub(super) fn recurrence(
     _: bool,
 ) -> Result<Option<Rewrite>, Error> {
     let ctx = tools.ctx;
-    let Some(gamma) = tools.gamma else {
+    let Some(gamma) = tools.special.gamma else {
         return Ok(None);
     };
     let Some(&[a, b]) = arguments_of(ctx, e, B::Multiply.id())? else {
@@ -61,7 +61,7 @@ pub(super) fn reflection(
     _: bool,
 ) -> Result<Option<Rewrite>, Error> {
     let ctx = tools.ctx;
-    let Some(gamma) = tools.gamma else {
+    let Some(gamma) = tools.special.gamma else {
         return Ok(None);
     };
     let Some(&[a, b]) = arguments_of(ctx, e, B::Multiply.id())? else {
@@ -86,7 +86,7 @@ pub(super) fn duplication(
     _: bool,
 ) -> Result<Option<Rewrite>, Error> {
     let ctx = tools.ctx;
-    let Some(gamma) = tools.gamma else {
+    let Some(gamma) = tools.special.gamma else {
         return Ok(None);
     };
     let Some(&[a, b, c]) = arguments_of(ctx, e, B::Multiply.id())? else {

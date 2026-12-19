@@ -571,6 +571,13 @@ fn simplify_applies_an_ordered_custom_rule_set_from_c() {
             session.message()
         );
         assert_eq!(result, output);
+        options.checked = true;
+        assert_eq!(
+            verin_simplify(session.ctx, input, &options, &mut result),
+            EVIDENCE_ERROR,
+            "{}",
+            session.message(),
+        );
         for value in [rule, name, rules, entry, methods] {
             verin_value_free(value);
         }

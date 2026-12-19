@@ -303,7 +303,13 @@ impl Engine<'_, '_, '_> {
                 function,
                 arguments,
             } => {
-                if !enters(ctx, function) {
+                let descriptor = named_descriptor(ctx, function);
+                if let Some(descriptor) = descriptor {
+                    self.tools.special.observe(ctx, function, &descriptor.name);
+                } else if function == BuiltinFunction::Piecewise.id() {
+                    self.tools.special.observe_piecewise();
+                }
+                if !enters_with_descriptor(ctx, function, descriptor) {
                     e
                 } else {
                     let arithmetic = function == BuiltinFunction::Add.id()
@@ -378,9 +384,9 @@ impl Engine<'_, '_, '_> {
             for index in crate::methods::applicable(
                 function,
                 base,
-                self.tools.kronecker,
-                self.tools.bessel,
-                self.method_mask,
+                self.tools.special.kronecker,
+                self.tools.special.bessel,
+                self.tools.special.selected(self.method_mask),
             ) {
                 let method = &METHODS[index];
                 if let Some(applies) = method.applies
@@ -398,6 +404,7 @@ impl Engine<'_, '_, '_> {
                         let mut tools = Tools::new(bounded);
                         std::mem::swap(&mut tools.measure, &mut self.tools.measure);
                         tools.matching_selected = self.tools.matching_selected;
+                        tools.special = self.tools.special;
                         let proposal =
                             checked_proposal(&mut tools, &mut self.equality, method, value, root)
                                 .and_then(|proposal| {
@@ -514,25 +521,37 @@ impl Engine<'_, '_, '_> {
 /// Parts whose arguments are values to simplify: not `hold`, binders,
 /// tuples, piecewise values (their branches keep their own conditions),
 /// rules, or placeholders.
+fn named_descriptor<'w>(
+    ctx: &Ctx<'w>,
+    function: verin_kernel::FunctionId,
+) -> Option<&'w verin_kernel::FunctionDescriptor> {
+    // Registered names have IDs after the kernel's built-ins.
+    if function <= BuiltinFunction::Magnitude.id() {
+        None
+    } else {
+        ctx.registry().function_descriptor(function)
+    }
+}
+
 fn enters(ctx: &Ctx<'_>, function: verin_kernel::FunctionId) -> bool {
+    enters_with_descriptor(ctx, function, named_descriptor(ctx, function))
+}
+
+fn enters_with_descriptor(
+    ctx: &Ctx<'_>,
+    function: verin_kernel::FunctionId,
+    named: Option<&verin_kernel::FunctionDescriptor>,
+) -> bool {
     let excluded = [
         BuiltinFunction::Hold,
         BuiltinFunction::ForAll,
         BuiltinFunction::Exists,
         BuiltinFunction::Piecewise,
     ];
-    if excluded.iter().any(|b| function == b.id()) {
-        return false;
-    }
-    let registry = ctx.registry();
-    // Looking up an interned descriptor is cheaper than hashing these two
-    // names for every visited arithmetic or elementary call. Keep decorated
-    // functions with the same name distinct from the two special heads.
-    registry
-        .function_descriptor(function)
-        .is_none_or(|descriptor| {
+    !excluded.iter().any(|b| function == b.id())
+        && named.is_none_or(|descriptor| {
             !matches!(descriptor.name.as_str(), "rule" | "pattern_variable")
-                || Some(function) != registry.function(&descriptor.name)
+                || Some(function) != ctx.registry().function(&descriptor.name)
         })
 }
 

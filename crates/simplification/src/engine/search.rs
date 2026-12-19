@@ -187,7 +187,10 @@ impl Engine<'_, '_, '_> {
             return Ok(baseline);
         }
         let mut moves = Vec::new();
-        for &method in self.methods {
+        let mut mask = self.tools.special.selected(self.method_mask);
+        while mask != 0 {
+            let method = mask.trailing_zeros() as usize;
+            mask &= mask - 1;
             Move::for_method(&METHODS[method], &mut moves);
         }
         if moves.is_empty() {
@@ -243,7 +246,12 @@ impl Engine<'_, '_, '_> {
                 }
                 let base = crate::methods::base_head(ctx, function, arguments)?;
                 for &rule in moves {
-                    if !rule.applies(function, base, self.tools.kronecker, self.tools.bessel) {
+                    if !rule.applies(
+                        function,
+                        base,
+                        self.tools.special.kronecker,
+                        self.tools.special.bessel,
+                    ) {
                         continue;
                     }
                     if !limits.visit(self)? {
@@ -466,7 +474,12 @@ impl Engine<'_, '_, '_> {
                 }
                 let base = crate::methods::base_head(ctx, function, arguments)?;
                 for (index, rule) in rules.clone() {
-                    if !rule.applies(function, base, self.tools.kronecker, self.tools.bessel) {
+                    if !rule.applies(
+                        function,
+                        base,
+                        self.tools.special.kronecker,
+                        self.tools.special.bessel,
+                    ) {
                         continue;
                     }
                     if !limits.visit(self)? {
@@ -571,6 +584,7 @@ impl Engine<'_, '_, '_> {
                 let mut tools = Tools::new(bounded);
                 tools.exploring = true;
                 tools.matching_selected = self.tools.matching_selected;
+                tools.special = self.tools.special;
                 std::mem::swap(&mut tools.measure, &mut self.tools.measure);
                 let proposal = rule.run(&mut tools, input);
                 std::mem::swap(&mut tools.measure, &mut self.tools.measure);
