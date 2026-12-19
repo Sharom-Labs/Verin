@@ -346,6 +346,9 @@ pub(super) fn primitive(k: &K<'_, '_>, f: &F) -> Result<Option<F>, Error> {
 pub(super) fn primitive_part(k: &K<'_, '_>, f: &F) -> Result<(F, F), Error> {
     let q = &RationalField { ctx: k.ctx };
     let (a, d) = parts(q, f)?;
+    if d.degree_or_zero() == 1 && a.degree_or_zero() == 0 {
+        return Ok((k.zero(), f.clone()));
+    }
     let (poly, proper) = p::divide_with_remainder(q, &a, &d)?;
     let r = rational::hermite::reduce(q, &proper, &d)?;
     let value = k.add(

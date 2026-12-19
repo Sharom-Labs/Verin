@@ -58,7 +58,9 @@ pub(super) fn descend(
     }
     let constants = read(k, &map[0], rates.len());
     for (c, h) in constants.iter().zip(&exact) {
-        v = k.subtract(&v, &k.multiply(c, h)?)?;
+        if !k.is_zero(c) && !k.is_zero(h) {
+            v = k.subtract(&v, &k.multiply(c, h)?)?;
+        }
     }
     Ok(Decision::Elementary((v, constants)))
 }
@@ -87,18 +89,37 @@ pub(super) fn tower(
     let mut constants = Vec::with_capacity(rates.len());
     let mut primitives = Vec::with_capacity(rates.len());
     for h in rates {
-        let Some((part, normal, rational)) = normal_part(level, upper, h)? else {
+        let (a, d) = level.parts(h)?;
+        let part = super::tower::partition(k, &a, &d, level.exp)?;
+        if part.normal.degree_or_zero() > 12 {
             return Ok(Decision::Unsupported);
-        };
-        // Descending Dlog pays an exact derivative from the exponential
-        // degree term. Its finite and nonconstant modes must be removed
-        // before deciding the one constant that multiplies the rate.
-        let Decision::Elementary((modes, constant)) = level.split_modes(upper, part)? else {
-            return Ok(Decision::Unsupported);
-        };
-        columns.push(upper.negate(&normal)?);
-        constants.push(constant);
-        primitives.push(upper.add(&rational, &modes)?);
+        }
+        if part.principal.is_zero()
+            && part.poly.degree_or_zero() == 0
+            && (part.normal.degree_or_zero() <= 1
+                || p::gcd(k, &part.normal, &p::derivative(k, &part.normal)?)?.degree_or_zero() == 0)
+        {
+            // The common unshifted logarithmic column is already fully
+            // reduced. Do not build a zero primitive or solve its modes.
+            let residue = upper.divide(
+                &level.at(upper, &part.rest)?,
+                &level.at(upper, &part.normal)?,
+            )?;
+            columns.push(upper.negate(&residue)?);
+            constants.push(part.poly.coefficient(k, 0));
+            primitives.push(upper.zero());
+        } else {
+            let (part, normal, rational) = reduce_normal(level, upper, part)?;
+            // Descending Dlog pays an exact derivative from the exponential
+            // degree term. Its finite and nonconstant modes must be removed
+            // before deciding the one constant that multiplies the rate.
+            let Decision::Elementary((modes, constant)) = level.split_modes(upper, part)? else {
+                return Ok(Decision::Unsupported);
+            };
+            columns.push(upper.negate(&normal)?);
+            constants.push(constant);
+            primitives.push(upper.add(&rational, &modes)?);
+        }
     }
     let mut map = coordinates(upper, rates.len());
     if !bounded::constrain(upper, columns, [&mut map])? {
@@ -150,7 +171,9 @@ pub(super) fn tower(
     }
     let coefficients = read(upper, &result, rates.len());
     for (c, primitive) in coefficients.iter().zip(&primitives) {
-        exact = upper.subtract(&exact, &upper.multiply(c, primitive)?)?;
+        if !upper.is_zero(c) && !upper.is_zero(primitive) {
+            exact = upper.subtract(&exact, &upper.multiply(c, primitive)?)?;
+        }
     }
     Ok(Decision::Elementary((
         upper.add(&exact, &upper.add(&w, &v)?)?,
@@ -165,21 +188,30 @@ fn normal_part(
 ) -> Result<Option<(Partition, F, F)>, Error> {
     let k = &level.qx;
     let (a, d) = level.parts(f)?;
-    let mut partition = super::tower::partition(k, &a, &d, level.exp)?;
+    let partition = super::tower::partition(k, &a, &d, level.exp)?;
     if partition.normal.degree_or_zero() > 12 {
         return Ok(None);
     }
+    reduce_normal(level, upper, partition).map(Some)
+}
+
+fn reduce_normal(
+    level: &Lower<'_, '_>,
+    upper: &K<'_, '_>,
+    mut partition: Partition,
+) -> Result<(Partition, F, F), Error> {
+    let k = &level.qx;
     let r = rational::hermite::differential(k, &partition.rest, &partition.normal, |v| {
         level.derive_polynomial(v)
     })?;
     let (extra, normal) = p::divide_with_remainder(k, &r.remaining, &r.squarefree)?;
     partition.poly = p::add(k, &partition.poly, &extra)?;
-    Ok(Some((
+    Ok((
         partition,
         upper.divide(&level.at(upper, &normal)?, &level.at(upper, &r.squarefree)?)?,
         upper.divide(
             &level.at(upper, &r.numerator)?,
             &level.at(upper, &r.denominator)?,
         )?,
-    )))
+    ))
 }
