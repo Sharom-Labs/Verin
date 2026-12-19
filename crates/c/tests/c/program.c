@@ -585,7 +585,7 @@ int main(void) {
     CHECK(verin_integrate(ctx, parse(ctx, "sinh(t)"), t, &integration, &definite) == VERIN_OK);
     CHECK(verin_numeric(ctx, definite, NULL, &integral_ball) == VERIN_OK);
     CHECK(verin_enclosure(ctx, integral_ball, NULL, &enclosure) == VERIN_OK);
-    CHECK(verin_element_of(ctx, parse(ctx, "0.54308063481524377847790562075706168260"),
+    CHECK(verin_element_of(ctx, parse(ctx, "54308063481524377847790562075706168260/10^38"),
                            enclosure, NULL, &membership) == VERIN_OK);
     CHECK(verin_always(ctx, membership, NULL, &member) == VERIN_OK);
     CHECK(member == VERIN_TRUE);
