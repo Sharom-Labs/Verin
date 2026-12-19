@@ -247,6 +247,53 @@ fn path_guards() {
 
 #[test]
 #[ignore = "slow: rationalization and independent derivative checks"]
+fn linear_radicals_with_parameters_and_products_of_two_have_checked_primitives() {
+    use crate::engine::*;
+    with_plain_ctx(|ctx| {
+        declare(
+            ctx,
+            &[
+                ("x", "Reals"),
+                ("a", "Reals"),
+                ("b", "Reals"),
+                ("c", "Reals"),
+                ("d", "Reals"),
+            ],
+        );
+        let x = parse(ctx, "x");
+        for source in [
+            // A chart whose determinant may vanish: `d = 0` is a branch.
+            "sqrt(c+d*x)/(a+b*x)",
+            "1/((a+b*x)*sqrt(c+d*x))",
+            // Two square roots of linear functions merged into one.
+            "1/(sqrt(1-2*x)*(3*x+2)*sqrt(5*x+3))",
+            "1/(sqrt(a+3*x)*sqrt(b+2*x))",
+            "1/(sqrt(a+b*x)*sqrt(c+d*x))",
+        ] {
+            let input = parse(ctx, source);
+            let primitive = integrate_with(ctx, input, "x", "auto")?;
+            assert!(
+                ctx.is_complete(primitive, IsCompleteOptions::default())?,
+                "{source}: {}",
+                text(ctx, primitive)
+            );
+            let check = ctx.registry().checkers(ctx.operation("integrate").unwrap())[0];
+            assert!(
+                check(
+                    ctx,
+                    &[Value::Expr(input), Value::Expr(x)],
+                    &Value::Expr(primitive)
+                )? <= EvidenceLevel::NumericallyChecked,
+                "{source}: {}",
+                text(ctx, primitive)
+            );
+        }
+        Ok(())
+    });
+}
+
+#[test]
+#[ignore = "slow: rationalization and independent derivative checks"]
 fn rationalized_real_radicals_have_checked_primitives() {
     use crate::engine::*;
     with_plain_ctx(|ctx| {

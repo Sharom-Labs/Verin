@@ -487,8 +487,8 @@ impl Integrator<'_, '_> {
 
     /// Radicals rationalized, affine parts, pullbacks: the changes of
     /// coordinates tried last, possibly partial.
-    pub(crate) fn change_coordinates(&self, term: Expr) -> Result<Option<Expr>, Error> {
-        if let Some(answer) = crate::algebraic::integrate(self, term)? {
+    pub(crate) fn change_coordinates(&self, term: Expr, cases: u32) -> Result<Option<Expr>, Error> {
+        if let Some(answer) = crate::algebraic::integrate(self, term, cases)? {
             return Ok(Some(answer));
         }
         if let Some(answer) = crate::affine_parts::integrate(self, term)? {
@@ -515,7 +515,7 @@ impl Integrator<'_, '_> {
             let mut remaining = Vec::new();
             for (index, &term) in unknown.iter().enumerate() {
                 let attempt = (|| {
-                    if let Some(answer) = self.change_coordinates(term)? {
+                    if let Some(answer) = self.change_coordinates(term, depth)? {
                         return Ok(Some(answer));
                     }
                     if !rubi_coordinates {
@@ -692,7 +692,7 @@ impl Integrator<'_, '_> {
         if fraction.denominator.is_zero() {
             return Ok(None);
         }
-        if self.method == Method::Automatic
+        if matches!(self.method, Method::Automatic | Method::Algorithms)
             && fraction.denominator.degree() == Some(2)
             && fraction.numerator.degree_or_zero() <= 6
             && parameters.len() <= 8

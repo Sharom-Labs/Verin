@@ -987,7 +987,7 @@ impl<'i, 'c, 'w> Rubi<'i, 'c, 'w> {
             None => false,
         };
         if !complete && self.coordinates.get() {
-            match algorithms.change_coordinates(value) {
+            match algorithms.change_coordinates(value, 0) {
                 Ok(Some(answer)) if verin_rewriting::is_complete(self.ctx(), answer)? => {
                     found = Some(answer);
                 }
