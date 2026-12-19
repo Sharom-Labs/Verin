@@ -410,9 +410,9 @@ on every interval where `u v ≠ 0` (with principal powers,
 where `u` or `v` changes sign). The answer is `R` times the chart's answer
 for the single radical, guarded by `u ≠ 0` and `v ≠ 0`, as for Rubi's
 piecewise constant extraction. This reaches `∫ 1/(√(a + b x) √(c + d x))`.
-When `u = k v` for some `k` free of `x` (`b x + b c/d` and `c + d x`, as
-Rubi's residuals spell them), `u^p v^r = R k^p v^(p+r)` for any exponents:
-one radical of `v`, or none.
+When `u = k v` for some `k` free of `x` (`b c + b d x` and `c + d x`),
+`u^p v^r = R k^p v^(p+r)` for any exponents: one radical of `v`, or
+none.
 In `auto`, the charts that need such a split and the merged radicals come
 only with the changes of coordinates after Rubi's rules: before them, Rubi
 keeps the integrands it reads directly and more cheaply.

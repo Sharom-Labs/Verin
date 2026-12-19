@@ -316,7 +316,8 @@ fn binomial_denominators_with_parameters_have_checked_primitives() {
             ("x^(5/3)/(a + b*x)", "auto"),
             ("x^(5/3)/(a + b*x)", "rubi"),
             // Proportional radicands: one radical of `c + d x`.
-            ("1/((d*x + c)^(3/2)*(b*x + b*c/d)^(5/2))", "auto"),
+            ("1/((c + d*x)^(3/2)*(b*c + b*d*x)^(5/2))", "auto"),
+            ("1/(sqrt(c + d*x)*(b*c + b*d*x)^(1/3))", "auto"),
             // `auto` falls back to Rubi when its rational answer is partial.
             ("(a + b*x)*(u + v*x)/x^4", "auto"),
         ] {

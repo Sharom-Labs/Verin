@@ -11,7 +11,7 @@
 //! This reaches Rubi's base cases such as `∫ 1/(√(a + b x) √(c + d x))` and
 //! `∫ 1/(√(1 − 2x) (2 + 3x) √(3 + 5x))`.
 //!
-//! When `u = k v` for a constant `k` (`b x + b c/d` and `c + d x`), the
+//! When `u = k v` for a constant `k` (`b c + b d x` and `c + d x`), the
 //! same argument gives `u^p v^r = R · k^p · v^(p+r)` for any exponents:
 //! one radical of `v`, or none.
 
