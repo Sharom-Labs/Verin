@@ -82,6 +82,7 @@ fn peel(b: &Builder<'_, '_>, e: Expr) -> Result<(Weight, Expr), Error> {
         else {
             continue;
         };
+        let mut sign = 1;
         let weight = if function == B::Log.id() {
             let (argument, absolute) = if let Some(inner) = absolute_argument(b, *argument)? {
                 (inner, true)
@@ -98,18 +99,69 @@ fn peel(b: &Builder<'_, '_>, e: Expr) -> Result<(Weight, Expr), Error> {
                 .into_iter()
                 .find(|h| h.id() == function)
         {
-            Weight::Fourier {
-                mode,
-                argument: *argument,
+            let mut argument = *argument;
+            let mut mode = mode;
+            if mode != B::Exp {
+                let (rest, turn) = quarter_turn(b, argument)?;
+                argument = rest;
+                let sine = mode == B::Sin;
+                if turn % 2 == 1 {
+                    mode = if sine { B::Cos } else { B::Sin };
+                }
+                if turn == 2 || (turn == 3 && sine) || (turn == 1 && !sine) {
+                    sign = -1;
+                }
             }
+            Weight::Fourier { mode, argument }
         } else {
             continue;
         };
         let mut factors = terms.to_vec();
         factors.remove(i);
+        if sign < 0 {
+            factors.push(b.integer(-1)?);
+        }
         return Ok((weight, b.multiply(&factors)?));
     }
     Ok((Weight::Unit, e))
+}
+
+/// Remove exact multiples of pi/2 from a phase. Rotating before the
+/// affine read preserves parity about a half-line endpoint and proves
+/// zeros at rational removable poles without rounding pi.
+fn quarter_turn(b: &Builder<'_, '_>, argument: Expr) -> Result<(Expr, i64), Error> {
+    let ctx = b.ctx;
+    let Some(pi) = ctx.registry().function("pi") else {
+        return Ok((argument, 0));
+    };
+    let pi = ctx.construct(pi, &[])?;
+    let terms = match ctx.view(argument)? {
+        NodeView::Call {
+            function,
+            arguments,
+        } if function == B::Add.id() => arguments,
+        _ => std::slice::from_ref(&argument),
+    };
+    let k = &RationalField { ctx };
+    let mut pi_coefficient = k.zero();
+    let mut rest = Vec::new();
+    for &term in terms {
+        if let Some(factor) = strip_factor(b, term, pi)?
+            && let Some(q) = endpoint(ctx, factor)?
+        {
+            pi_coefficient = k.add(&pi_coefficient, &q)?;
+        } else {
+            rest.push(term);
+        }
+    }
+    if pi_coefficient.is_zero() {
+        return Ok((argument, 0));
+    }
+    let turns = k.multiply(&pi_coefficient, &k.integer(2)?)?;
+    let Some(turn) = turns.numerator().to_i64().filter(|_| turns.is_integer()) else {
+        return Ok((argument, 0));
+    };
+    Ok((b.add(&rest)?, turn.rem_euclid(4)))
 }
 
 /// Recover the argument of a magnitude even when construction has
@@ -158,8 +210,8 @@ fn absolute_argument(b: &Builder<'_, '_>, value: Expr) -> Result<Option<Expr>, E
     })
 }
 
-fn strip_i(b: &Builder<'_, '_>, e: Expr, i: Expr) -> Result<Option<Expr>, Error> {
-    if e == i {
+fn strip_factor(b: &Builder<'_, '_>, e: Expr, common: Expr) -> Result<Option<Expr>, Error> {
+    if e == common {
         return b.integer(1).map(Some);
     }
     if let NodeView::Call {
@@ -168,7 +220,7 @@ fn strip_i(b: &Builder<'_, '_>, e: Expr, i: Expr) -> Result<Option<Expr>, Error>
     } = b.ctx.view(e)?
     {
         if function == B::Multiply.id()
-            && let Some(j) = arguments.iter().position(|v| *v == i)
+            && let Some(j) = arguments.iter().position(|v| *v == common)
         {
             let mut factors = arguments.to_vec();
             factors.remove(j);
@@ -177,7 +229,7 @@ fn strip_i(b: &Builder<'_, '_>, e: Expr, i: Expr) -> Result<Option<Expr>, Error>
         if function == B::Add.id() {
             let mut terms = Vec::new();
             for &v in arguments {
-                let Some(w) = strip_i(b, v, i)? else {
+                let Some(w) = strip_factor(b, v, common)? else {
                     return Ok(None);
                 };
                 terms.push(w);
@@ -335,13 +387,13 @@ pub(super) fn integrate(
             }
         }
         Weight::Fourier { mode, argument } => {
-            let argument = if mode == B::Exp {
-                let Some(real) = strip_i(&b, argument, i)? else {
+            let (argument, turn) = if mode == B::Exp {
+                let Some(real) = strip_factor(&b, argument, i)? else {
                     return Ok(None);
                 };
-                real
+                quarter_turn(&b, real)?
             } else {
-                argument
+                (argument, 0)
             };
             let Some((mut omega, mut phase)) = affine(k, x, argument)? else {
                 return Ok(None);
@@ -387,6 +439,9 @@ pub(super) fn integrate(
             }
             if half.is_some() {
                 result = b.divide(result, b.integer(2)?)?;
+            }
+            if turn != 0 {
+                result = b.multiply(&[ctx.power(i, b.integer(turn)?)?, result])?;
             }
             Some(result)
         }

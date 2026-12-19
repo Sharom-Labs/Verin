@@ -309,6 +309,24 @@
     }
    },
    {
+    "id": "verin:integrate:quarter-turn-fourier-contour",
+    "title": "Half-line Fourier contour with an exact quarter turn",
+    "source": {
+     "kind": "verin",
+     "pointer": "crates/benchmarks/src/programs/integration.rs",
+     "license": "MIT OR Apache-2.0 OR BSD-3-Clause",
+     "redistributable": true
+    },
+    "program": {
+     "language": "rust",
+     "function": "integration::contour::<7>"
+    },
+    "translation": "Check the contour result against the enclosed independent reference value.",
+    "expected": {
+     "text": "complete, enclosed reference"
+    }
+   },
+   {
     "id": "verin:integrate:oscillatory-tail-quadrature",
     "title": "Certified quadrature of a conditionally convergent oscillatory ray",
     "source": {

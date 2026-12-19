@@ -50,7 +50,7 @@ pub(in crate::definite) fn complex_parts(
     let Some(imaginary) = ctx.registry().function("I") else {
         return Ok(None);
     };
-    let Some(argument) = strip_i(b, argument, ctx.construct(imaginary, &[])?)? else {
+    let Some(argument) = strip_factor(b, argument, ctx.construct(imaginary, &[])?)? else {
         return Ok(None);
     };
     let k = &RationalField { ctx };

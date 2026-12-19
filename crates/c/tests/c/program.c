@@ -583,6 +583,9 @@ int main(void) {
     CHECK(verin_integrate(ctx, parse(ctx, "sin(t)/t"), t, &integration, &definite) == VERIN_OK);
     CHECK(verin_evaluate(ctx, definite, &definite) == VERIN_OK);
     CHECK(definite == parse(ctx, "pi/2"));
+    CHECK(verin_integrate(ctx, parse(ctx, "cos(t-pi/2)/t"), t, &integration, &definite) == VERIN_OK);
+    CHECK(verin_evaluate(ctx, definite, &definite) == VERIN_OK);
+    CHECK(definite == parse(ctx, "pi/2"));
     CHECK(verin_integrate(ctx, parse(ctx, "log(t)/(t^2-1)"), t, &integration, &definite) == VERIN_OK);
     CHECK(verin_evaluate(ctx, definite, &definite) == VERIN_OK);
     CHECK(verin_is_complete(ctx, definite, NULL, &complete) == VERIN_OK);
