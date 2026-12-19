@@ -935,12 +935,19 @@ pub(super) fn decide(
             return Ok(result);
         }
     }
-    if let Some(reduced) = coordinates::normalize_logarithms(b, e, heads)? {
+    let reduced = match coordinates::normalize_composed(b, e, heads)? {
+        Some(reduced) => Some(reduced),
+        None => coordinates::normalize_logarithms(b, e, heads)?,
+    };
+    if let Some(reduced) = reduced {
         let mut generators = Vec::new();
         let mut dep = Dependence::new(b.variable);
         collect(b.ctx, &mut dep, reduced, &mut generators)?;
         if let [(t, u, exp)] = generators.as_slice() {
-            return tower::decide(b, reduced, *t, *u, *exp);
+            let result = tower::decide(b, reduced, *t, *u, *exp)?;
+            if !matches!(result, Decision::Unsupported) {
+                return Ok(result);
+            }
         }
         if generators.len() < heads.len() && !generators.is_empty() {
             return decide(b, reduced, &generators);

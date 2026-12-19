@@ -279,6 +279,43 @@ fn independent_generators_differentiate_back() {
 }
 
 #[test]
+#[ignore = "slow: derivative checks for composed exponential towers"]
+fn dependent_composed_exponentials_differentiate_back() {
+    use crate::engine::*;
+    with_plain_ctx(|ctx| {
+        let x = parse(ctx, "x");
+        for (m, n) in [(1, 2), (2, 3), (3, 2), (1, -2)] {
+            let den = format!("1+exp({m}*exp(x))+exp({n}*exp(x))");
+            let diff = format!("{m}*exp(exp(x))^({m})+{n}*exp(exp(x))^({n})");
+            let source = parse(ctx, &format!("1/({den})-x*exp(x)*({diff})/({den})^2"));
+            let result = integrate_with(ctx, source, "x", "risch")?;
+            assert!(
+                ctx.is_complete(result, Default::default())?,
+                "{}",
+                text(ctx, result)
+            );
+            let expected = parse(ctx, &format!("x/({den})"));
+            let check = ctx.registry().checkers(ctx.operation("integrate").unwrap())[0];
+            assert!(
+                check(
+                    ctx,
+                    &[Value::Expr(source), Value::Expr(x)],
+                    &Value::Expr(result)
+                )? <= EvidenceLevel::NumericallyChecked
+            );
+            assert!(
+                check(
+                    ctx,
+                    &[Value::Expr(source), Value::Expr(x)],
+                    &Value::Expr(expected)
+                )? <= EvidenceLevel::NumericallyChecked
+            );
+        }
+        Ok(())
+    });
+}
+
+#[test]
 #[ignore = "slow: generated dependencies between rational-argument positive logarithms"]
 fn positive_logarithmic_dependencies_differentiate_back() {
     use crate::engine::*;

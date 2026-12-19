@@ -463,6 +463,10 @@ int main(void) {
     CHECK(verin_is_complete(ctx, primitive, NULL, &complete) == VERIN_OK);
     CHECK(complete);
 
+    CHECK(verin_integrate(ctx, parse(ctx, "1/(1+exp(2*exp(x)))-2*x*exp(x)*exp(exp(x))^2/(1+exp(2*exp(x)))^2"), x,
+                          &integration, &primitive) == VERIN_OK);
+    CHECK(verin_is_complete(ctx, primitive, NULL, &complete) == VERIN_OK && complete);
+
     verin_symbol_options positive_coordinate;
     verin_symbol_options_init(&positive_coordinate);
     positive_coordinate.domain = parse(ctx, "PositiveReals");

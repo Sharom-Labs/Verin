@@ -27,6 +27,18 @@ pub(super) fn normalize(
         arguments.push(base::parts(q, &f.u)?);
     }
     let (indices, coordinates) = linear_coordinates(q, arguments)?;
+    rewrite_exponentials(b, e, heads, indices, coordinates)
+}
+
+fn rewrite_exponentials(
+    b: &Builder<'_, '_>,
+    e: Expr,
+    heads: &[(Expr, Expr, bool)],
+    indices: Vec<usize>,
+    coordinates: Vec<Q>,
+) -> Result<Option<(Expr, Generators)>, Error> {
+    let ctx = b.ctx;
+    let q = &RationalField { ctx };
     let basis: Vec<_> = indices.into_iter().map(|i| heads[i]).collect();
     if basis.len() == heads.len() {
         return Ok(None);
@@ -73,6 +85,95 @@ pub(super) fn normalize(
     }
     let reduced = verin_rewriting::substitute_exact(ctx, e, &replacements)?;
     Ok(Some((reduced, generators)))
+}
+
+/// Normalize dependent outer exponentials of rational expressions in
+/// lower generators. The argument equality is checked in a formal
+/// rational field; no independence of the lower expressions is needed
+/// for the substitution. The actual differential tower is admitted anew.
+pub(super) fn normalize_composed(
+    b: &Builder<'_, '_>,
+    e: Expr,
+    heads: &[(Expr, Expr, bool)],
+) -> Result<Option<Expr>, Error> {
+    if heads.iter().filter(|h| h.2).take(2).count() != 2 {
+        return Ok(None);
+    }
+    let ctx = b.ctx;
+    let dep = &mut Dependence::new(b.variable);
+    let mut inner = Vec::new();
+    let mut candidates = Vec::new();
+    for &head in heads {
+        let mut generators = Vec::new();
+        collect(ctx, dep, head.1, &mut generators)?;
+        if head.2 && !generators.is_empty() {
+            candidates.push(head);
+        }
+        for h in generators {
+            if !inner.contains(&h) {
+                inner.push(h);
+            }
+        }
+    }
+    if candidates.len() < 2 {
+        return Ok(None);
+    }
+    // Never replace a generator also used inside another argument. In
+    // particular, a replacement must not contain any of its own sources.
+    let mut i = 0;
+    while i < inner.len() {
+        let (_, u, _) = inner[i];
+        collect(ctx, dep, u, &mut inner)?;
+        if inner.len() > 16 {
+            return Ok(None);
+        }
+        i += 1;
+    }
+    candidates.retain(|h| !inner.contains(h));
+    if candidates.len() < 2 {
+        return Ok(None);
+    }
+    let mut parameters: Vec<_> = inner.into_iter().map(|h| h.0).collect();
+    parameters.push(b.variable);
+    parameters.sort_by(|&a, &b| ctx.compare(a, b));
+    let k = &K::new(ctx, parameters.len());
+    let q = &RationalField { ctx };
+    let mut pivots = std::collections::BTreeMap::<Vec<i64>, (Rational, F, Q)>::new();
+    let mut indices = Vec::new();
+    let mut coordinates = Vec::new();
+    for (i, &(t, u, _)) in candidates.iter().enumerate() {
+        let dep = &mut Dependence::new(t);
+        if !reading::parameters(ctx, dep, u)?
+            .is_some_and(|ps| ps.iter().all(|p| parameters.contains(p)))
+        {
+            return Ok(None);
+        }
+        let arg = reading::read(k, dep, &parameters, u)?;
+        if !arg.numerator.degree().is_none_or(|n| n == 0) || arg.denominator.degree() != Some(0) {
+            return Ok(None);
+        }
+        let mut row = k.divide(
+            &arg.numerator.coefficient(k, 0),
+            &arg.denominator.coefficient(k, 0),
+        )?;
+        let mut image = Q::zero();
+        while let Some((powers, c)) = log_derivative::leading(k, &row)? {
+            k.check()?;
+            if let Some((p, v, pre)) = pivots.get(&powers) {
+                let ratio = q.divide(&c, p)?;
+                row = k.subtract(&row, &k.multiply(v, &k.rational(&ratio))?)?;
+                image = p::add(q, &image, &p::scale(q, pre, &ratio)?)?;
+            } else {
+                let unit = Q::monomial(q, q.one(), indices.len());
+                pivots.insert(powers, (c, row, p::subtract(q, &unit, &image)?));
+                indices.push(i);
+                image = unit;
+                break;
+            }
+        }
+        coordinates.push(image);
+    }
+    Ok(rewrite_exponentials(b, e, &candidates, indices, coordinates)?.map(|(reduced, _)| reduced))
 }
 
 /// Clear the denominators and retain the coordinates of the original

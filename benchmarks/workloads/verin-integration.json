@@ -183,6 +183,24 @@
     }
    },
    {
+    "id": "verin:integrate:dependent-composed-exponentials",
+    "title": "Dependent exponential generators over a lower exponential",
+    "source": {
+     "kind": "verin",
+     "pointer": "crates/benchmarks/src/programs/integration.rs",
+     "license": "MIT OR Apache-2.0 OR BSD-3-Clause",
+     "redistributable": true
+    },
+    "program": {
+     "language": "rust",
+     "function": "integration::nested_tower::<10>"
+    },
+    "translation": "Check a primitive whose outer exponential generators share a coordinate over a lower tower.",
+    "expected": {
+     "text": "complete, checked derivative"
+    }
+   },
+   {
     "id": "verin:integrate:rational-keyhole",
     "title": "Half-line rational integral with repeated poles",
     "source": {
