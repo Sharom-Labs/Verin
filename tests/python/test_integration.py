@@ -321,6 +321,14 @@ def test_weighted_improper_quadrature_certifies_the_tail(source, endpoints, refe
     assert not (exact(reference) + exact("0.00000001")).element_of(enclosure).sometimes()
 
 
+def test_keyhole_with_a_multiple_logarithmic_zero():
+    from verin import exact, infinity
+
+    result = Expression.parse("log(r^2)^2/(1+r^2)").integrate(r, over=(0, infinity))
+    assert result.is_complete()
+    assert exact("15.503138340149910").element_of(result.evaluate().numeric(bits=30).enclosure).always()
+
+
 @pytest.mark.slow
 @pytest.mark.parametrize("source, endpoints, reference", [
     ("log(1+r^2)/(1+r^2)", ("-∞", "∞"), "4.3551721806072043"),

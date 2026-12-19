@@ -84,6 +84,10 @@ fn keyhole_branch_and_simple_indentation() {
                 "3*pi*log(2)/2",
             ),
             ("log(x)^2/(1+x^2)", "(0,∞)", "pi^3/8"),
+            ("log(x^2)^2/(1+x^2)", "(0,∞)", "pi^3/2"),
+            ("log(1/(x^2-6*x+9))^2/(1+(x-3)^2)", "(-∞,3)", "pi^3/2"),
+            ("log(4*x^2)^2/(1+x^2)", "(0,∞)", "pi^3/2+pi*log(4)^2/2"),
+            ("log(-x^2)^2/(1+x^2)", "(0,∞)", "0"),
             ("log(x)/(x^2-1)", "(0,∞)", "pi^2/4"),
             ("log(x)^2/(x-1)^2", "(0,∞)", "2*pi^2/3"),
             ("log(2*x)/(4*x^2-1)", "(0,∞)", "pi^2/8"),
@@ -108,6 +112,39 @@ fn keyhole_branch_and_simple_indentation() {
             let delta =
                 enclosed(ctx, result)?.subtract(&enclosed(ctx, parse(ctx, expected))?, 48)?;
             assert!(delta.contains_zero(), "{input}: {}", text(ctx, result));
+        }
+        Ok(())
+    });
+}
+
+#[test]
+#[ignore = "slow: certified panels near a logarithmic branch point"]
+fn monomial_logarithm_agrees_with_inverted_tail_quadrature() {
+    with_plain_ctx(|ctx| {
+        declare(ctx, &[("x", "Reals")]);
+        let x = parse(ctx, "x");
+        let r = |n| Rational::from_integer(Integer::from_i64(n));
+        let dyadic = |n| r(1_i64 << n).reciprocal().unwrap();
+        for n in [2, 3] {
+            let input = parse(ctx, &format!("log(x^{n})^2/(1+x^2)"));
+            let lambda = verin_rewriting::binder::abstract_body(ctx, input, &[x])?;
+            let NodeView::Lambda { body, .. } = ctx.view(lambda)? else {
+                panic!("expected lambda");
+            };
+            let result = enclosed(ctx, definite(ctx, input, "(0,∞)")?)?;
+            let mut area = Ball::from_integer(&Integer::ZERO, 44)?;
+            for j in 0..20 {
+                let piece = integrate_real(ctx, body, &dyadic(j + 1), &dyadic(j), 30)?
+                    .expect("certified panel");
+                area = area.add(&piece, 44)?;
+                // Under x=1/t the tail contributes the identical panel.
+                area = area.add(&piece, 44)?;
+            }
+            // On each omitted part use n² log²(t). At δ=2^-20 its
+            // integral is n²δ(log²δ-2logδ+2) <= n²δ(400+40+2).
+            let error = dyadic(20).multiply(&r(2 * n * n * 442), ctx.run())?;
+            let (lo, hi) = result.subtract(&area, 44)?.enclosure();
+            assert!(lo <= error && hi >= Rational::ZERO);
         }
         Ok(())
     });
@@ -286,7 +323,7 @@ fn rational_logarithmic_weight_agrees_with_certified_quadrature() {
         };
         for n in 1..=12 {
             let a = r(1 << (n - 1)).reciprocal()?;
-            let b = r(1 << n).reciprocal()?;
+            let b = r(1_i64 << n).reciprocal()?;
             add(interior, &r(1).subtract(&a, run)?, &r(1).subtract(&b, run)?)?;
             add(exterior, &r(1).add(&b, run)?, &r(1).add(&a, run)?)?;
             add(exterior, &r(1 << n), &r(1 << (n + 1)))?;

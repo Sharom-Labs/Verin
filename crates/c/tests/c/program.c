@@ -590,6 +590,9 @@ int main(void) {
     CHECK(verin_evaluate(ctx, definite, &definite) == VERIN_OK);
     CHECK(verin_is_complete(ctx, definite, NULL, &complete) == VERIN_OK);
     CHECK(complete);
+    CHECK(verin_integrate(ctx, parse(ctx, "log(t^2)^2/(1+t^2)"), t, &integration, &definite) == VERIN_OK);
+    CHECK(verin_evaluate(ctx, definite, &definite) == VERIN_OK);
+    CHECK(verin_is_complete(ctx, definite, NULL, &complete) == VERIN_OK && complete);
     verin_value_free(over);
 
     /* A positive rational logarithm can have complex zeros and poles. */

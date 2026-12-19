@@ -332,25 +332,45 @@ pub(super) fn integrate(
             power,
             argument,
         } if gap >= 2 => {
-            if let Some((slope, offset)) = affine(k, x, argument)? {
-                let branch = k.negate(&k.divide(&offset, &slope)?)?;
-                let dilation = b.logarithm(b.rational(&slope.abs())?, false)?;
-                let removable = k.inverse(&slope.abs())?;
+            if let Some((scale, branch, degree)) = logarithmic_monomial(k, x, argument)? {
+                let dilation = b.logarithm(b.rational(&scale.abs())?, false)?;
+                let removable = if degree == 1 {
+                    Some(k.inverse(&scale.abs())?)
+                } else if scale.abs() == k.one() {
+                    Some(k.one())
+                } else {
+                    None
+                };
+                let exponent = b.integer(degree)?;
+                let multiplier = if degree == 1 {
+                    None
+                } else {
+                    Some(ctx.power(exponent, b.integer(power as i64)?)?)
+                };
                 let evaluate_ray = |direction| {
                     let (a, d) = chart(k, [&a, &d], &branch, direction)?;
-                    let principal_negative = !absolute && direction * slope.signum() < 0;
+                    let sign = if degree % 2 == 0 { 1 } else { direction };
+                    let principal_negative = !absolute && sign * scale.signum() < 0;
                     let shift = if principal_negative {
                         b.add(&[dilation, b.multiply(&[pi, i])?])?
                     } else {
                         dilation
                     };
-                    contour.keyhole(
+                    let moment = contour.keyhole(
                         &a,
                         &d,
                         power,
-                        shift,
-                        (!principal_negative).then_some(&removable),
-                    )
+                        if multiplier.is_some() {
+                            b.divide(shift, exponent)?
+                        } else {
+                            shift
+                        },
+                        removable.as_ref().filter(|_| !principal_negative),
+                    )?;
+                    match (moment, multiplier) {
+                        (Some(v), Some(m)) => b.multiply(&[m, v]).map(Some),
+                        (v, _) => Ok(v),
+                    }
                 };
                 if let Some((origin, direction)) = half.as_ref() {
                     if *origin != branch {
@@ -552,6 +572,37 @@ fn whole_log_rational(
         }
     }
     b.add(&terms).map(Some)
+}
+
+/// Recognize c*(x-r)^n in reduced rational coordinates. The next
+/// coefficient determines the only possible r; verify by translation.
+fn logarithmic_monomial(
+    k: &RationalField<'_, '_>,
+    x: Expr,
+    argument: Expr,
+) -> Result<Option<(Rational, Rational, i64)>, Error> {
+    let Some((u, v)) = read(k, x, argument)? else {
+        return Ok(None);
+    };
+    let (p, sign) = match (u.degree(), v.degree()) {
+        (Some(1..=12), Some(0)) => (&u, 1),
+        (Some(0), Some(1..=12)) => (&v, -1),
+        _ => return Ok(None),
+    };
+    let n = p.degree_or_zero();
+    let lead = p.leading_coefficient(k);
+    let center = k.negate(&k.divide(
+        &p.coefficient(k, n - 1),
+        &k.multiply(&lead, &k.integer(n as i64)?)?,
+    )?)?;
+    if n > 1 {
+        let (translated, _) = chart(k, [p, &Q::zero()], &center, 1)?;
+        if translated.coefficients()[..n].iter().any(|c| !c.is_zero()) {
+            return Ok(None);
+        }
+    }
+    let scale = k.divide(&u.leading_coefficient(k), &v.leading_coefficient(k))?;
+    Ok(Some((scale, center, sign * n as i64)))
 }
 
 fn affine(

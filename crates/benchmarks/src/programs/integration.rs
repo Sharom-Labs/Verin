@@ -216,6 +216,7 @@ fn contour<const I: usize>(session: &Session<'_, '_>) -> Result<String, Error> {
         ("log(abs(x^2-1))/(1+x^2)", "(-∞,∞)", "pi*log(2)"),
         ("log((x^2+4)/(x^2+9))/(x^2+1)", "(-∞,∞)", "2*pi*log(3/4)"),
         ("cos(x-pi/2)/x", "(0,∞)", "pi/2"),
+        ("log(x^2)^2/(1+x^2)", "(0,∞)", "pi^3/2"),
     ][I];
     let f = parse(ctx, input)?;
     let over = Some(Value::Expr(parse(ctx, bounds)?));
@@ -467,6 +468,7 @@ pub(crate) fn programs() -> Vec<(String, crate::session::Program)> {
         ("rational-logarithmic-weight", contour::<5>),
         ("complex-root-logarithmic-weight", contour::<6>),
         ("quarter-turn-fourier-contour", contour::<7>),
+        ("monomial-logarithm-keyhole", contour::<8>),
         ("oscillatory-tail-quadrature", weighted_quadrature::<0>),
         ("damped-tail-quadrature", weighted_quadrature::<1>),
         ("removable-sine-tail-quadrature", weighted_quadrature::<2>),

@@ -101,6 +101,14 @@ or return an unmarked principal value.
 | Upper semicircle and reflection | Sine or cosine on a half-line | The same pole and degree checks, and an even extension about the finite endpoint (odd rational factor for sine, even for cosine, with zero phase in the translated coordinate). |
 | Keyhole about the positive ray | `1` or a nonnegative integer power of the logarithm of a rational affine function (optionally in absolute value) | Translate the logarithmic branch point to the endpoint; split the whole line there. The rational function must be regular at the small circle, and the degree gap must be at least two. A pole in the open ray is allowed only at an exact zero of the requested logarithm, with order at most the logarithmic power. |
 
+The keyhole also accepts `log(c (x-r)^n)^m` for a nonzero integer `n`
+(including a pole of the argument at `r`). After proving this monomial
+identity by rational translation, reduce each ray to `n^m (log(t)+b)^m`
+where `b` includes the principal imaginary shift on a negative argument.
+The same endpoint and degree-gap checks apply. A real pole of the
+rational factor is removable only at a proved zero of the requested
+logarithm and within the same order bound as for the affine case.
+
 Exact multiples of `π/2` are stripped before the affine phase check.
 For sine and cosine this rotates the projection, so the parity test and
 removable-pole test run in the translated phase. For a complex exponential
