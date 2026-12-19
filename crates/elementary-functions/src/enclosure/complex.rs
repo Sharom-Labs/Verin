@@ -37,8 +37,8 @@ impl Complex {
 }
 
 pub(crate) fn exp(z: &Complex, precision: u64, run: &Run) -> Result<Complex, Error> {
-    if let Some((even, odd)) = super::short_series::pair(&z.real, precision, false, run)? {
-        let magnitude = even.add(&odd, precision + 8)?;
+    if let Some(magnitude) = super::short_series::exp(&z.real, precision, run)? {
+        // A real argument needs no circular factors.
         if z.is_real() {
             return Ok(Complex::real(magnitude));
         }

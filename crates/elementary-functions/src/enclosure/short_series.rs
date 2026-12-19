@@ -8,6 +8,21 @@ use verin_execution::Run;
 use super::complex::Complex;
 use super::fixed::{Result, to_ball};
 
+struct Sum {
+    even: i128,
+    odd: i128,
+    error: u64,
+    exponent: i64,
+}
+
+/// `exp` is the sum of the even and odd series. Combine on their shared
+/// grid, where there is no rounding cost or extra enclosure to construct.
+pub(super) fn exp(x: &Ball, bits: u64, run: &Run) -> Result<Option<Ball>> {
+    sum(x, bits, false, run)?
+        .map(|s| to_ball(Integer::from_i128(s.even + s.odd), s.error, s.exponent))
+        .transpose()
+}
+
 /// Even and odd Taylor sums, optionally with alternating signs within each.
 /// This is (cosh, sinh) when positive, and (cos, sin) when alternating.
 pub(super) fn pair(
@@ -16,12 +31,28 @@ pub(super) fn pair(
     alternating: bool,
     run: &Run,
 ) -> Result<Option<(Ball, Ball)>> {
+    sum(x, precision, alternating, run)?
+        .map(|s| {
+            Ok((
+                to_ball(Integer::from_i128(s.even), s.error, s.exponent)?,
+                to_ball(Integer::from_i128(s.odd), s.error, s.exponent)?,
+            ))
+        })
+        .transpose()
+}
+
+fn sum(x: &Ball, precision: u64, alternating: bool, run: &Run) -> Result<Option<Sum>> {
     if !x.is_exact() || precision > 96 {
         return Ok(None);
     }
     let dyadic = x.midpoint();
     if dyadic.is_zero() {
-        return Ok(Some((super::balls::one(), super::balls::zero())));
+        return Ok(Some(Sum {
+            even: 1,
+            odd: 0,
+            error: 0,
+            exponent: 0,
+        }));
     }
     let exponent = dyadic.exponent();
     if !(-24..=1).contains(&exponent) {
@@ -74,15 +105,18 @@ pub(super) fn pair(
     // previous error plus one; it stays below three units (check n=1,
     // 2, 3, then use 2/n <= 1/2). When the computed term first vanishes
     // at n >= 4, the exact omitted tail is below six units, since all
-    // following ratios are at most 1/2. Bound each sum by the full error.
+    // following ratios are at most 1/2. The full error bounds both the
+    // combined sum and each part separately.
     let error = 3 * n + 6;
     if mantissa < 0 {
         odd = -odd;
     }
-    Ok(Some((
-        to_ball(Integer::from_i128(even), error, -(scale as i64))?,
-        to_ball(Integer::from_i128(odd), error, -(scale as i64))?,
-    )))
+    Ok(Some(Sum {
+        even,
+        odd,
+        error,
+        exponent: -(scale as i64),
+    }))
 }
 
 /// Compose the even/odd real sums directly on short complex points. `None`
