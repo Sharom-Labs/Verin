@@ -221,9 +221,11 @@ def test_a_resource_stop_keeps_earned_work_and_continues_only_the_remainder(oper
     assert continued == run().evaluate()
 
 
-@pytest.mark.parametrize("operation", ["rational", "expand", "derivative", "numeric", "degree", "always", "undecided"])
+@pytest.mark.parametrize("operation", ["rational", "expand", "derivative", "numeric", "degree", "subresultants", "always", "undecided"])
 def test_retry_replays_declared_arguments_and_returns_the_original_result_type(operation):
     x = Expression.parse("x")
+    from verin import subresultants
+
     expression = (x + 1)**3
     call = {
         "rational": lambda **kwargs: Rational(123, 456, **kwargs),
@@ -231,6 +233,7 @@ def test_retry_replays_declared_arguments_and_returns_the_original_result_type(o
         "derivative": lambda **kwargs: expression.derivative(x, order=2, **kwargs),
         "numeric": lambda **kwargs: Expression.parse("pi").numeric(bits=40, **kwargs),
         "degree": lambda **kwargs: expression.degree([x], **kwargs),
+        "subresultants": lambda **kwargs: subresultants(expression, x**2 - 1, x, **kwargs),
         "always": lambda **kwargs: Expression.parse("2 > 1").always(**kwargs),
         "undecided": lambda **kwargs: (x**2 >= 0).always(**kwargs),
     }[operation]
@@ -243,13 +246,17 @@ def test_retry_replays_declared_arguments_and_returns_the_original_result_type(o
 
 
 @pytest.mark.slow
-@pytest.mark.parametrize("text, earned, residual", [
-    ("(x + 2)^3*(x^60 - 1)", None, "(x + 2)³"),
-    ("(x^8 - 1)/(x^60 - 2)", "(x - 1)", "1/(x⁶⁰ - 2)"),
-    ("(y+1)*(x^6+x*y^9+2)*(x^7+x*y^10+3)", "(y + 1)", None),
+@pytest.mark.parametrize("text, earned, residual, guarded", [
+    ("(x + 2)^3*(x^60 - 1)", None, "(x + 2)³", False),
+    ("(x^8 - 1)/(x^60 - 2)", "(x - 1)", "1/(x⁶⁰ - 2)", False),
+    ("(x^8 - 1)/(x^60 - 2)", "(x - 1)", "1/(x⁶⁰ - 2)", True),
+    ("(y+1)*(x^6+x*y^9+2)*(x^7+x*y^10+3)", "(y + 1)", None, False),
 ])
-def test_factor_continues_each_exact_decomposition(text, earned, residual):
+def test_factor_continues_each_exact_decomposition(text, earned, residual, guarded):
     source = Expression.parse(text)
+    x = Expression.parse("x")
+    if guarded:
+        source = source.assume(x.not_equal_to(0))
     expected = source.factor()
     for us in sorted({round(40 * 1.1**step) for step in range(66)}):
         stopped = source.factor(budget=timedelta(microseconds=us))

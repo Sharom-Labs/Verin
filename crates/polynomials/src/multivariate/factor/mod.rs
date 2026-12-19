@@ -108,6 +108,17 @@ impl MultivariateIntegerPolynomial {
         run: &Run,
         progress: Option<&mut Option<FactorProgress<Self>>>,
     ) -> Result<MultivariateIntegerFactorization, PolynomialError> {
+        self.factor_observing_lifts(run, progress, || {})
+    }
+
+    /// Notify a caller once an exact divisor has been recovered during lifting.
+    #[doc(hidden)]
+    pub fn factor_observing_lifts(
+        &self,
+        run: &Run,
+        progress: Option<&mut Option<FactorProgress<Self>>>,
+        mut notify: impl FnMut(),
+    ) -> Result<MultivariateIntegerFactorization, PolynomialError> {
         run.check()?;
         let order = self.order();
         let degree_list = degrees(self);
@@ -130,7 +141,7 @@ impl MultivariateIntegerPolynomial {
             let state = progress
                 .as_deref_mut()
                 .map(|state| &mut state.layers[index]);
-            for (factor, evidence) in split(&layer, run, state)? {
+            for (factor, evidence) in split(&layer, run, state, &mut notify)? {
                 entries.push((factor.with_order(order), multiplicity, evidence));
             }
         }
@@ -198,6 +209,7 @@ fn split(
     polynomial: &MultivariateIntegerPolynomial,
     run: &Run,
     mut state: Option<&mut Layer>,
+    notify: &mut dyn FnMut(),
 ) -> Result<Vec<Piece>, PolynomialError> {
     run.check()?;
     let count = polynomial.variable_count();
@@ -221,8 +233,8 @@ fn split(
             state.pending.pop();
             state.pending.extend([rest.clone(), content.clone()]);
         }
-        let mut pieces = split(&content, run, state.as_deref_mut())?;
-        pieces.extend(split(&rest, run, state)?);
+        let mut pieces = split(&content, run, state.as_deref_mut(), notify)?;
+        pieces.extend(split(&rest, run, state, notify)?);
         return Ok(pieces);
     }
     if degree_list[main] == 1 {
@@ -240,11 +252,14 @@ fn split(
         }
     }
     let selected = select_variables(polynomial, &chosen)?;
-    let mut checkpoint = None;
+    let mut checkpoint = wang::Checkpoint {
+        parts: None,
+        notify,
+    };
     let result = wang::split(&selected, run, state.as_ref().map(|_| &mut checkpoint));
     if result.is_err()
         && let Some(state) = &mut state
-        && let Some(parts) = checkpoint
+        && let Some(parts) = checkpoint.parts
     {
         state.pending.pop();
         for part in parts {

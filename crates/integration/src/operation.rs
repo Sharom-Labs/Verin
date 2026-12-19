@@ -611,7 +611,7 @@ impl Integrator<'_, '_> {
                 ctx,
                 variable: self.variable,
                 parameters: Vec::new(),
-                real: self.is_real(self.variable)?,
+                real: false, // Only polynomial expressions are built here.
             };
             let fraction = |(a, b): &polynomial::Pair<_>| {
                 builder.divide(

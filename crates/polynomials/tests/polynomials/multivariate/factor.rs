@@ -82,6 +82,47 @@ fn a_polynomial_leading_coefficient() {
 }
 
 #[test]
+fn an_interrupted_lift_keeps_an_exact_divisor_and_quotient() {
+    use std::time::Duration;
+    use verin_execution::{CancelToken, Clock, EngineMemory, FakeClock, Limits, Run};
+
+    let _test = verin_test_support::start();
+    let p = sparse(2, "x^3 + x*y + y^2 + 1");
+    let q = sparse(2, "x^2 + x*y^2 + y^3 + 2");
+    let input = product(&[&p, &q]);
+    let clock = FakeClock::new();
+    let limit = Duration::from_secs(1);
+    let bounded = Run::new(
+        Limits {
+            time_limit: Some(limit),
+            ..Limits::default()
+        },
+        Clock::Fake(clock.clone()),
+        CancelToken::new(),
+        EngineMemory::new(),
+        1,
+    );
+    let mut saved = None;
+    let result = input.factor_observing_lifts(&bounded, Some(&mut saved), || clock.advance(limit));
+    assert!(matches!(result, Err(PolynomialError::Interrupted(_))));
+    let saved = saved.expect("an exact split survives the interrupted lift");
+    let [layer] = &saved.layers[..] else {
+        panic!("expected one square-free layer")
+    };
+    assert_eq!(layer.multiplicity, 1);
+    let [left, right] = &layer.pending[..] else {
+        panic!("expected a divisor and exact quotient")
+    };
+    assert_eq!(product(&[left, right]), input);
+    let fresh = run();
+    let mut resumed = left.factor(&fresh).unwrap().factors;
+    resumed.extend(right.factor(&fresh).unwrap().factors);
+    let full = input.factor(&fresh).unwrap();
+    assert_eq!(resumed.len(), full.factors.len());
+    assert!(resumed.iter().all(|piece| full.factors.contains(piece)));
+}
+
+#[test]
 #[ignore = "slow: three factors with polynomial leading coefficients"]
 fn non_monic_leading_coefficients() {
     // Leading coefficients in x that are polynomials in y and z.

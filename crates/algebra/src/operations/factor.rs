@@ -21,13 +21,16 @@ use crate::guards::removed_definedness;
 use crate::ring::{IntegerPolynomial, primitive_form, to_rational};
 
 pub(crate) fn factor_operation(ctx: &Ctx<'_>, arguments: &[Value]) -> Result<Value, Error> {
-    let original = super::one_expression("factor", arguments)?;
-    guarded_operation(ctx, "factor", "factorization", arguments, |value| {
-        factor(ctx, value, original == value)
-    })
+    guarded_operation(
+        ctx,
+        "factor",
+        "factorization",
+        arguments,
+        |value, guards| factor(ctx, value, guards),
+    )
 }
 
-fn factor(ctx: &Ctx<'_>, e: Expr, unguarded: bool) -> Result<(Expr, Vec<Expr>), Error> {
+fn factor(ctx: &Ctx<'_>, e: Expr, input_guards: &[Expr]) -> Result<(Expr, Vec<Expr>), Error> {
     let generators = Generators::of(ctx, &[e], Mode::Fraction)?;
     let fraction = to_fraction(ctx, &generators, e)?;
     let (numerator_content, numerator) = primitive_form(ctx, &fraction.numerator)?;
@@ -43,7 +46,7 @@ fn factor(ctx: &Ctx<'_>, e: Expr, unguarded: bool) -> Result<(Expr, Vec<Expr>), 
         return Ok((ctx.integer(Integer::ZERO)?, guards));
     }
     let (denominator_content, denominator) = primitive_form(ctx, &fraction.denominator)?;
-    let bounded = unguarded && ctx.run().limits().time_limit.is_some();
+    let bounded = ctx.run().limits().time_limit.is_some();
     // The bounded path computes domain guards before starting the search, so
     // a published checkpoint cannot forget one on the interrupted path.
     let early_guards = if bounded {
@@ -64,6 +67,7 @@ fn factor(ctx: &Ctx<'_>, e: Expr, unguarded: bool) -> Result<(Expr, Vec<Expr>), 
                 denominator: &denominator,
                 numerator_content: &numerator_content,
                 denominator_content: &denominator_content,
+                input_guards,
                 guards,
             };
             pair.factor(ctx)?
@@ -134,6 +138,7 @@ struct FactorPair<'a> {
     denominator: &'a IntegerPolynomial,
     numerator_content: &'a Rational,
     denominator_content: &'a Rational,
+    input_guards: &'a [Expr],
     guards: &'a [Expr],
 }
 
@@ -218,7 +223,8 @@ impl FactorPair<'_> {
                     }
                 }
             }
-            let value = super::with_guards(ctx, product(ctx, &parts)?, self.guards)?;
+            let guards = [self.input_guards, self.guards].concat();
+            let value = super::with_guards(ctx, product(ctx, &parts)?, &guards)?;
             Ok((value, markers))
         })
     }

@@ -46,7 +46,10 @@ pub(super) struct Split {
 
 /// A verified split of the input into exact divisors and a quotient. This
 /// need not be the final Wang image, so callers still factor the pieces.
-type Checkpoint = Option<Vec<MultivariateIntegerPolynomial>>;
+pub(super) struct Checkpoint<'a> {
+    pub(super) parts: Option<Vec<MultivariateIntegerPolynomial>>,
+    pub(super) notify: &'a mut dyn FnMut(),
+}
 
 struct Candidate {
     point: Vec<Integer>,
@@ -67,7 +70,7 @@ struct Candidate {
 pub(super) fn split(
     polynomial: &MultivariateIntegerPolynomial,
     run: &Run,
-    mut checkpoint: Option<&mut Checkpoint>,
+    mut checkpoint: Option<&mut Checkpoint<'_>>,
 ) -> Result<Split, PolynomialError> {
     let lead = coefficients_in(polynomial, 0)?.remove(0);
     let degree = degrees(polynomial)[0] as usize;
@@ -133,7 +136,7 @@ fn split_distributed(
     leading: &LeadingFactors,
     degree: usize,
     run: &Run,
-    mut checkpoint: Option<&mut Checkpoint>,
+    mut checkpoint: Option<&mut Checkpoint<'_>>,
 ) -> Result<Option<Split>, PolynomialError> {
     let mut best: Option<Candidate> = None;
     let mut found = 0;
@@ -323,7 +326,7 @@ fn lift_candidate(
     lead: &MultivariateIntegerPolynomial,
     candidate: &Candidate,
     run: &Run,
-    checkpoint: Option<&mut Checkpoint>,
+    checkpoint: Option<&mut Checkpoint<'_>>,
 ) -> Result<Option<Vec<MultivariateIntegerPolynomial>>, PolynomialError> {
     let count = candidate.factors.len();
     let mut starts = Vec::with_capacity(count);
@@ -369,7 +372,7 @@ fn lift_problem(
     image: &IntegerPolynomial,
     lead_value: &Integer,
     run: &Run,
-    mut checkpoint: Option<&mut Checkpoint>,
+    mut checkpoint: Option<&mut Checkpoint<'_>>,
 ) -> Result<Option<Vec<MultivariateIntegerPolynomial>>, PolynomialError> {
     let count = problem.starts.len();
     let bound_bits = bound_bits(problem.target, run)?;
@@ -460,7 +463,7 @@ fn reconstruct(
     polynomial: &MultivariateIntegerPolynomial,
     images: &[MultivariateIntegerPolynomial],
     run: &Run,
-    mut checkpoint: Option<&mut Checkpoint>,
+    mut checkpoint: Option<&mut Checkpoint<'_>>,
 ) -> Result<Option<Vec<MultivariateIntegerPolynomial>>, PolynomialError> {
     let mut factors = Vec::with_capacity(images.len());
     let mut product = MultivariateIntegerPolynomial::constant(
@@ -493,12 +496,14 @@ fn reconstruct(
                     if !super::is_constant(rest) {
                         let slot = checkpoint.as_deref_mut().expect("checkpoint is enabled");
                         if slot
+                            .parts
                             .as_ref()
                             .is_none_or(|current| current.len() <= verified.len())
                         {
                             let mut pieces = verified.clone();
                             pieces.push(rest.clone());
-                            *slot = Some(pieces);
+                            slot.parts = Some(pieces);
+                            (slot.notify)();
                         }
                     }
                 }
