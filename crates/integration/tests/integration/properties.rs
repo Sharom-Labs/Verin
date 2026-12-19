@@ -218,6 +218,8 @@ fn independent_generators_differentiate_back() {
         "x*log(1+exp(x)+exp(x^2))",
         "exp(x^3)*(1+exp(x))/(2+exp(x^2))",
         "x/(1+exp(x)+exp(x^2))",
+        "x/(1+exp(x)+exp(x^2)+exp(x+x^2))",
+        "x/(1+exp(x^2)+exp(x^2/2))",
     ] {
         with_plain_ctx(|ctx| {
             let x = parse(ctx, "x");

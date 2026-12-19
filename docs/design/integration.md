@@ -496,8 +496,11 @@ order if their rates within each family are linearly independent over
 `ℚ`. Composed arguments can then refer to multiple earlier generators.
 For an RDE whose rate is a rational derivative independent of the earlier
 exponential rates, the degree-by-degree equation descends recursively
-without resonance. General dependent generators are not treated as
-independent.
+without resonance. Rational linear dependencies among rational
+exponential arguments can be eliminated by choosing a basis and replacing
+each exponential by integer powers of scaled basis exponentials. Dependent
+principal logarithms, which would require branch information, are not
+treated as independent.
 
 ### Trigonometric and hyperbolic functions
 

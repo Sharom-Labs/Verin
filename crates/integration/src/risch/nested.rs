@@ -2,6 +2,7 @@
 //! no-new-constants test before its reduction can prove anything.
 use super::*;
 mod bounded;
+mod coordinates;
 mod independent;
 use crate::polynomial::Pair;
 use tower::{Decision, Obstruction, Partition, Tower};
@@ -712,6 +713,14 @@ pub(super) fn decide(
     }
     if let Some(level) = independent::admit(b, heads)? {
         return solve_in(b, level, e);
+    }
+    if let Some((reduced, generators)) = coordinates::normalize(b, e, heads)? {
+        if let [(t, u, exp)] = generators.as_slice() {
+            return tower::decide(b, reduced, *t, *u, *exp);
+        }
+        if let Some(level) = independent::admit(b, &generators)? {
+            return solve_in(b, level, reduced);
+        }
     }
     if let Some(level) = admit_branching(b, heads)? {
         return solve_in(b, level, e);
