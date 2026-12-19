@@ -223,8 +223,9 @@ def test_risch_normalizes_mixed_rational_and_composed_logarithms():
     )
     answer = source.integrate(r, method="risch")
     assert answer.is_complete()
-    interval = answer.derivative(r).substitute({r: 0}).numeric(bits=26).enclosure
-    assert exact("0.6931471805599453094").element_of(interval).always()
+    value = answer.derivative(r).substitute({r: 0})
+    interval = (value - Expression.parse("log(2)")).numeric(bits=26).enclosure
+    assert exact("0").element_of(interval).always()
 
 
 def test_risch_pairs_algebraic_residues_with_variable_coefficients():
@@ -527,9 +528,9 @@ def test_projective_keyhole_logarithmic_moments(argument, over_whole_line, refer
 
 
 @pytest.mark.parametrize("source, lower, upper, reference", [
-    ("log(r/(r+1))^2/(r^2+(r+1)^2)", "0", "∞", "1.9378922925187385"),
-    ("log(abs(r/(r+1)))^2/(r^2+(r+1)^2)", "-∞", "0", "5.813676877556216"),
-    ("(2*r+1)*log(r/(r+1))/(r^2+(r+1)^2)^2", "0", "∞", "-0.7853981633974483"),
+    ("log(r/(r+1))^2/(r^2+(r+1)^2)", "0", "∞", "pi^3/16"),
+    ("log(abs(r/(r+1)))^2/(r^2+(r+1)^2)", "-∞", "0", "3*pi^3/16"),
+    ("(2*r+1)*log(r/(r+1))/(r^2+(r+1)^2)^2", "0", "∞", "-pi/4"),
 ])
 def test_projective_keyhole_ray_starting_at_a_branch_point(source, lower, upper, reference):
     from verin import exact
@@ -537,7 +538,8 @@ def test_projective_keyhole_ray_starting_at_a_branch_point(source, lower, upper,
     over = tuple(Expression.parse(bound) for bound in (lower, upper))
     answer = Expression.parse(source).integrate(r, over=over)
     assert answer.is_complete()
-    assert exact(reference).element_of(answer.evaluate().numeric(bits=26).enclosure).always()
+    error = answer.evaluate() - Expression.parse(reference)
+    assert exact("0").element_of(error.numeric(bits=26).enclosure).always()
 
 
 def test_keyhole_with_a_multiple_logarithmic_zero():
@@ -684,13 +686,13 @@ def test_squared_logarithm_reduces_to_a_rational_keyhole():
 
 
 def test_whole_line_squared_logarithm_reduces_to_rational_residues():
-    from verin import exact, infinity
+    from verin import infinity
 
     source = Expression.parse("(-r^6-4*r^4-11*r^2+4)*log((r^2+r+2)/(r^2-r+2))^2/(1+r^2)^4")
     answer = source.integrate(r, over=(-infinity, infinity))
     assert answer.is_complete()
-    reference = exact("-0.817221204923146599")  # (9 - 7*sqrt(7)/2)*pi
-    assert reference.element_of(answer.evaluate().numeric(bits=26).enclosure).always()
+    error = answer.evaluate() - Expression.parse("(9-7*sqrt(7)/2)*pi")
+    assert error.expand() == Expression.parse("0")
 
 
 def test_fourier_contour_accounts_for_both_removable_cosine_poles():
