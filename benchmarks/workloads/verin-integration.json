@@ -417,6 +417,24 @@
     }
    },
    {
+    "id": "verin:integrate:risch-affine-exponential-modes",
+    "title": "Constrain a free logarithmic mode through a lower exponential",
+    "source": {
+     "kind": "verin",
+     "pointer": "crates/benchmarks/src/programs/integration.rs",
+     "license": "MIT OR Apache-2.0 OR BSD-3-Clause",
+     "redistributable": true
+    },
+    "program": {
+     "language": "rust",
+     "function": "integration::affine_exponential_modes"
+    },
+    "translation": "Reduce the Laurent coefficient family over the rational base and verify the resulting primitive by differentiation.",
+    "expected": {
+     "text": "complete, checked derivative"
+    }
+   },
+   {
     "id": "verin:integrate:risch-sparse-nested-equation",
     "title": "High-degree Risch differential equation over an exponential field",
     "source": {

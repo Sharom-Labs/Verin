@@ -152,6 +152,16 @@ def test_risch_reduces_a_repeated_pole_in_a_lower_exponential():
     assert exact("-0.0008310115408946996656").element_of(enclosure).always()
 
 
+def test_affine_risch_modes_descend_to_a_lower_exponential():
+    from verin import exact
+
+    source = Expression.parse("exp(1/(1+log(r)))*(exp(r)*log(r)^2+(exp(r)+2)*log(r)*(2-log(r)/(1+log(r))^2)/r)")
+    answer = source.integrate(r, method="risch")
+    assert answer.is_complete()
+    enclosure = answer.derivative(r).substitute({r: 2}).numeric(bits=26).enclosure
+    assert exact("16.73564690829352354378249").element_of(enclosure).always()
+
+
 def test_risch_keeps_high_degree_exponential_modes():
     from verin import exact
 

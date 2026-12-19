@@ -337,6 +337,59 @@ pub(super) fn exponential(k: &K<'_, '_>, h: &F, f: &F) -> Result<Option<Result<F
     Ok(Some(Ok(k.divide(&lift(k, &b)?, &lift(k, &d)?)?)))
 }
 
+/// Reduce all columns through a common polynomial image. The residual
+/// columns have the same clearing multiplier, so linear constraints on them
+/// are equivalent to solvability of the original affine family.
+pub(super) fn exponential_columns(
+    k: &K<'_, '_>,
+    h: &F,
+    rhs: &[F],
+) -> Result<Option<Vec<(F, F)>>, Error> {
+    let q = &RationalField { ctx: k.ctx };
+    let parts = rhs
+        .iter()
+        .map(|f| parts(q, f))
+        .collect::<Result<Vec<_>, _>>()?;
+    let mut d = Polynomial::constant(q, q.one());
+    for (_, divisor) in &parts {
+        let common = p::gcd(q, &d, divisor)?;
+        d = p::multiply(q, &d, &p::divide_with_remainder(q, divisor, &common)?.0)?;
+    }
+    let (h, den) = self::parts(q, h)?;
+    let Some(d) = pole_denominator(q, &h, &den, &d)? else {
+        return Ok(None);
+    };
+    let targets = parts
+        .iter()
+        .map(|(a, d0)| p::multiply(q, a, &p::divide_with_remainder(q, &d, d0)?.0))
+        .collect::<Result<Vec<_>, _>>()?;
+    let degree = targets
+        .iter()
+        .map(Polynomial::degree_or_zero)
+        .max()
+        .unwrap_or(0);
+    let Some(limit) = degree_limit(q, &h, &den, &d, degree)? else {
+        return Ok(None);
+    };
+    let v = p::multiply(q, &den, &d)?;
+    let m = p::subtract(
+        q,
+        &p::multiply(q, &h, &d)?,
+        &p::multiply(q, &den, &p::derivative(q, &d)?)?,
+    )?;
+    let image = Image::new(q, &v, &m, limit)?;
+    let divisor = lift(k, &d)?;
+    let reduce = |a| {
+        let (b, r) = image.project(q, &p::multiply(q, &a, &v)?)?;
+        Ok((k.divide(&lift(k, &b)?, &divisor)?, lift(k, &r)?))
+    };
+    targets
+        .into_iter()
+        .map(reduce)
+        .collect::<Result<_, _>>()
+        .map(Some)
+}
+
 type AffineSolution = ([F; 2], Option<F>);
 
 /// Solve a rational-coefficient RDE with right hand side f0 + c*f1.

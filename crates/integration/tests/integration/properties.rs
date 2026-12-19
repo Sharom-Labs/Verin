@@ -1283,3 +1283,54 @@ fn limited_integration_handles_high_order_normal_poles_in_lower_fields() {
         Ok(())
     });
 }
+
+#[test]
+#[ignore = "slow: derivative replay for affine integration through a lower exponential"]
+fn affine_logarithmic_modes_preserve_constraints_below_an_exponential() {
+    use crate::engine::*;
+    use verin_checking::checkers::{ClosedEvaluation, RealComponent, evaluate_closed};
+    with_plain_ctx(|ctx| {
+        declare(ctx, &[("x", "PositiveReals")]);
+        let x = parse(ctx, "x");
+        for (n, e, de) in [
+            (2, "exp(x)+2", "exp(x)"),
+            (3, "exp(x)+1/exp(x)+2", "exp(x)-1/exp(x)"),
+        ] {
+            let wave = "exp(1/(1+log(x)))";
+            let rhs = format!(
+                "({de})*log(x)^{n}+({e})*log(x)^{}*({n}-log(x)/(1+log(x))^2)/x",
+                n - 1
+            );
+            let source = parse(ctx, &format!("{wave}*({rhs})"));
+            let answer = integrate_with(ctx, source, "x", "risch")?;
+            assert!(
+                ctx.is_complete(answer, Default::default())?,
+                "{}",
+                text(ctx, answer)
+            );
+            let derivative =
+                ctx.force(ctx.derivative(answer, x, DerivativeOptions::default())?)?;
+            let at = |e| ctx.substitute(e, &[(x, parse(ctx, "2"))], Default::default());
+            let delta = ctx.add(
+                at(derivative)?,
+                ctx.multiply(parse(ctx, "-1"), at(source)?)?,
+            )?;
+            assert!(match evaluate_closed(ctx, delta, 46)? {
+                ClosedEvaluation::Real(RealComponent::Exact(q)) => q.is_zero(),
+                ClosedEvaluation::Real(RealComponent::Enclosed(b)) => b.contains_zero(),
+                _ => false,
+            });
+            let held = integrate_with(ctx, parse(ctx, &format!("{wave}*({rhs}+1)")), "x", "risch")?;
+            let parts = ctx.incomplete_parts(held, Default::default())?;
+            let [part] = parts.as_slice() else {
+                panic!("{}", text(ctx, held));
+            };
+            let [attempt] = part.attempts.as_slice() else {
+                panic!("{parts:?}");
+            };
+            assert_eq!(attempt.outcome, "not elementary");
+            assert!(attempt.reason.contains("Risch differential equation"));
+        }
+        Ok(())
+    });
+}

@@ -819,7 +819,11 @@ below the current level, descend with the whole affine family rather
 than rejecting the columns separately. For a primitive lower monomial,
 normal Hermite reduction leaves polynomial modes; solve their
 coefficient equations recursively and substitute the surviving affine
-constraints back into the original RDE. Over `ℚ(x)`, a simple pole of the RDE
+constraints back into the original RDE. For an exponential over `ℚ(x)`,
+after removing normal poles, the Laurent modes are independent. Reduce all
+columns of each nonzero mode against the same rational RDE image, and
+reduce the zero mode by rational Hermite reduction. A single set of
+constants must annihilate the residuals in every mode. Over `ℚ(x)`, a simple pole of the RDE
 coefficient can permit an extra denominator factor: its residue must be
 a positive integer, found by the residue resultant. A `1/x` term at
 infinity can also allow one extra leading mode. Both bounds include the

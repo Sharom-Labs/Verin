@@ -324,7 +324,7 @@ fn affine_primitive(
     rhs: &[F],
 ) -> Result<Option<Result<Affine, usize>>, Error> {
     if level.exp {
-        return Ok(None);
+        return affine_laurent(level, upper, rhs);
     }
     let k = &level.qx;
     let mut polys = Vec::with_capacity(rhs.len());
@@ -353,6 +353,90 @@ fn affine_primitive(
         .iter()
         .map(|poly| Ok(P::constant(upper, level.at(upper, poly)?)))
         .collect::<Result<Vec<_>, Error>>()?;
+    Ok(Some(Ok((map, values))))
+}
+
+/// An exponential's derivation preserves each Laurent mode. Reduce each
+/// coefficient family in Q(x) and intersect all its residual constraints
+/// over Q, instead of requiring the individual columns to be integrable.
+fn affine_laurent(
+    level: &Lower<'_, '_>,
+    upper: &K<'_, '_>,
+    rhs: &[F],
+) -> Result<Option<Result<Affine, usize>>, Error> {
+    if level.previous.is_some() {
+        return Ok(None);
+    }
+    let k = &level.qx;
+    let mut modes = std::collections::BTreeMap::<i64, Vec<F>>::new();
+    for (i, f) in rhs.iter().enumerate() {
+        let (a, d) = level.parts(f)?;
+        let part = super::tower::partition(k, &a, &d, true)?;
+        if !part.rest.is_zero() {
+            return Ok(None);
+        }
+        for (j, c) in part
+            .poly
+            .coefficients()
+            .iter()
+            .enumerate()
+            .map(|(j, c)| (j as i64, c))
+            .chain(
+                part.principal
+                    .coefficients()
+                    .iter()
+                    .enumerate()
+                    .map(|(j, c)| (j as i64 - part.order as i64, c)),
+            )
+        {
+            if !k.is_zero(c) {
+                modes.entry(j).or_insert_with(|| vec![k.zero(); rhs.len()])[i] = c.clone();
+            }
+        }
+    }
+    let max_mode = modes.keys().map(|p| p.unsigned_abs()).max().unwrap_or(0) as usize;
+    let mut residues = vec![upper.zero(); rhs.len()];
+    let mut values = vec![upper.zero(); rhs.len()];
+    for (power, f) in modes {
+        upper.check()?;
+        let columns = if power == 0 {
+            f.iter()
+                .map(|column| base::primitive_part(k, column))
+                .collect::<Result<Vec<_>, _>>()?
+        } else {
+            let rate = k.multiply(&level.h, &k.integer(power)?)?;
+            let Some(columns) = base::exponential_columns(k, &rate, &f)? else {
+                return Ok(None);
+            };
+            columns
+        };
+        let t = level.at(
+            upper,
+            &P::monomial(k, k.one(), power.unsigned_abs() as usize),
+        )?;
+        let lift = |c: &F| {
+            let c = level.promote(upper, c)?;
+            if power < 0 {
+                upper.divide(&c, &t)
+            } else {
+                upper.multiply(&c, &t)
+            }
+        };
+        for ((value, residue), (v, r)) in values.iter_mut().zip(&mut residues).zip(columns) {
+            *value = upper.add(value, &lift(&v)?)?;
+            *residue = upper.add(residue, &lift(&r)?)?;
+        }
+    }
+    // Each mode's image was cleared by its own common nonzero factor.
+    // Even with different factors, the Laurent monomials are independent.
+    let mut map = coordinates(upper, rhs.len() - 1);
+    let mut values = values
+        .into_iter()
+        .map(|v| P::constant(upper, v))
+        .collect::<Vec<_>>();
+    if !constrain(upper, residues, [&mut map, &mut values])? {
+        return Ok(Some(Err(max_mode)));
+    }
     Ok(Some(Ok((map, values))))
 }
 
