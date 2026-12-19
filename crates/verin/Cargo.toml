@@ -3,7 +3,12 @@ name = "verin"
 version.workspace = true
 edition.workspace = true
 license.workspace = true
-publish = false
+repository.workspace = true
+exclude.workspace = true
+description = "A computer algebra system with exact results and Lean certificates. An early preview: the API is not stable."
+readme = "README.md"
+keywords = ["computer-algebra", "symbolic", "math", "cas", "lean"]
+categories = ["mathematics", "science"]
 
 # Tests live in tests/ (one binary per crate); no unit-test target.
 [lib]
@@ -33,8 +38,8 @@ verin-solving.workspace = true
 verin-integration.workspace = true
 
 [dev-dependencies]
-verin-test-counters.workspace = true
-verin-test-support.workspace = true
+verin-test-counters = { path = "../test-counters" }
+verin-test-support = { path = "../test-support" }
 
 [lints]
 workspace = true

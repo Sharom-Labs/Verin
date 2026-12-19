@@ -3,7 +3,9 @@ name = "verin-units"
 version.workspace = true
 edition.workspace = true
 license.workspace = true
-publish = false
+repository.workspace = true
+exclude.workspace = true
+description = "Internal part of Verin: dimensions, quantities, and SI units. No stability promise; depend on the verin crate instead."
 
 # Tests live in tests/ (one binary per crate); no unit-test target.
 [lib]
@@ -19,10 +21,10 @@ verin-arithmetic.workspace = true
 workspace = true
 
 [dev-dependencies]
-verin-core-functions.workspace = true
-verin-elementary-functions.workspace = true
-verin-execution.workspace = true
-verin-parsing.workspace = true
-verin-printing.workspace = true
-verin-sets.workspace = true
-verin-test-support.workspace = true
+verin-core-functions = { path = "../core-functions" }
+verin-elementary-functions = { path = "../elementary-functions" }
+verin-execution = { path = "../execution" }
+verin-parsing = { path = "../parsing" }
+verin-printing = { path = "../printing" }
+verin-sets = { path = "../sets" }
+verin-test-support = { path = "../test-support" }

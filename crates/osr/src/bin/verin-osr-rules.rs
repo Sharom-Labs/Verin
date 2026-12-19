@@ -1,15 +1,15 @@
-//! `osr-rules import SOURCE OUTPUT [KEY=VALUE...]`: reads and checks an OSR v1
+//! `verin-osr-rules import SOURCE OUTPUT [KEY=VALUE...]`: reads and checks an OSR v1
 //! rule set, keeps the rules certified in some domain (profiles keep their
 //! order), and writes the compact form with the given header lines (the
 //! pin). `just osr-import` passes the pin.
 //!
-//! `osr-rules import-extension EXTENSION RULES OUTPUT [KEY=VALUE...]`: reads
+//! `verin-osr-rules import-extension EXTENSION RULES OUTPUT [KEY=VALUE...]`: reads
 //! the records of the extension `fractional_powers/1`
 //! (`integration.fractional_powers.json`) against their rule set, keeps the
 //! certified proofs of rules the pinned data selects, and writes them one per
 //! line with the given header lines (`verin_osr::data::fractional`).
 //!
-//! `osr-rules conformance CASES...`: runs Conformance suites against the
+//! `verin-osr-rules conformance CASES...`: runs Conformance suites against the
 //! reference engine and prints the pass counts.
 
 use std::collections::BTreeMap;
@@ -200,16 +200,18 @@ fn main() -> ExitCode {
             .map(|()| true)
         }
         Some((command, rest)) if command == "conformance" && !rest.is_empty() => conformance(rest),
-        _ => Err("usage: osr-rules import SOURCE OUTPUT [KEY=VALUE...] | \
-             osr-rules import-extension EXTENSION RULES OUTPUT [KEY=VALUE...] | \
-             osr-rules conformance CASES..."
-            .into()),
+        _ => Err(
+            "usage: verin-osr-rules import SOURCE OUTPUT [KEY=VALUE...] | \
+             verin-osr-rules import-extension EXTENSION RULES OUTPUT [KEY=VALUE...] | \
+             verin-osr-rules conformance CASES..."
+                .into(),
+        ),
     };
     match result {
         Ok(true) => ExitCode::SUCCESS,
         Ok(false) => ExitCode::FAILURE,
         Err(message) => {
-            eprintln!("osr-rules: {message}");
+            eprintln!("verin-osr-rules: {message}");
             ExitCode::FAILURE
         }
     }

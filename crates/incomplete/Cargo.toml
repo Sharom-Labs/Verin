@@ -3,7 +3,9 @@ name = "verin-incomplete"
 version.workspace = true
 edition.workspace = true
 license.workspace = true
-publish = false
+repository.workspace = true
+exclude.workspace = true
+description = "Internal part of Verin: the shared format of stopped calls. No stability promise; depend on the verin crate instead."
 
 [lib]
 test = false

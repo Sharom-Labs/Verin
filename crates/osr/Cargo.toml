@@ -3,16 +3,17 @@ name = "verin-osr"
 version.workspace = true
 edition.workspace = true
 license.workspace = true
-publish = false
-description = "OpenSymbolicRules (OSR) v1: reading rule files, the reference rewriter, and the pinned rule data (docs/design/osr.md)."
+repository.workspace = true
+exclude.workspace = true
+description = "Internal part of Verin: OpenSymbolicRules (OSR) rule files, the reference rewriter, and the pinned rule data. No stability promise; depend on the verin crate instead."
 
 # Tests live in tests/ (one binary per crate); no unit-test target.
 [lib]
 test = false
 
 [[bin]]
-name = "osr-rules"
-path = "src/bin/osr-rules.rs"
+name = "verin-osr-rules"
+path = "src/bin/verin-osr-rules.rs"
 test = false
 
 # serde_json is already in the workspace (benchmarks, test runner). Only the
@@ -22,7 +23,7 @@ test = false
 serde_json = "1"
 
 [dev-dependencies]
-verin-test-support.workspace = true
+verin-test-support = { path = "../test-support" }
 
 [lints]
 workspace = true

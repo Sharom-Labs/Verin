@@ -186,7 +186,7 @@ checksum = "ca718471876992059f251e33aafc334346ada08042b7661dd1fe313a9bced557"
 
 [[package]]
 name = "verin"
-version = "0.0.0"
+version = "0.0.1"
 dependencies = [
  "verin-algebra",
  "verin-algebraic-numbers",
@@ -215,7 +215,7 @@ dependencies = [
 
 [[package]]
 name = "verin-algebra"
-version = "0.0.0"
+version = "0.0.1"
 dependencies = [
  "verin-api",
  "verin-checking",
@@ -238,7 +238,7 @@ dependencies = [
 
 [[package]]
 name = "verin-algebraic-numbers"
-version = "0.0.0"
+version = "0.0.1"
 dependencies = [
  "verin-algebra",
  "verin-api",
@@ -261,7 +261,7 @@ dependencies = [
 
 [[package]]
 name = "verin-api"
-version = "0.0.0"
+version = "0.0.1"
 dependencies = [
  "verin-core-functions",
  "verin-execution",
@@ -271,14 +271,14 @@ dependencies = [
 
 [[package]]
 name = "verin-arithmetic"
-version = "0.0.0"
+version = "0.0.1"
 dependencies = [
  "verin-execution",
 ]
 
 [[package]]
 name = "verin-benchmark-harness"
-version = "0.0.0"
+version = "0.0.1"
 dependencies = [
  "serde_json",
  "verin-test-runner",
@@ -287,7 +287,7 @@ dependencies = [
 
 [[package]]
 name = "verin-benchmarks"
-version = "0.0.0"
+version = "0.0.1"
 dependencies = [
  "serde_json",
  "verin",
@@ -297,7 +297,7 @@ dependencies = [
 
 [[package]]
 name = "verin-c"
-version = "0.0.0"
+version = "0.0.1"
 dependencies = [
  "verin",
  "verin-format",
@@ -310,14 +310,14 @@ dependencies = [
 
 [[package]]
 name = "verin-c-library"
-version = "0.0.0"
+version = "0.0.1"
 dependencies = [
  "verin-c",
 ]
 
 [[package]]
 name = "verin-calculus"
-version = "0.0.0"
+version = "0.0.1"
 dependencies = [
  "verin-algebra",
  "verin-api",
@@ -340,7 +340,7 @@ dependencies = [
 
 [[package]]
 name = "verin-checking"
-version = "0.0.0"
+version = "0.0.1"
 dependencies = [
  "verin-algebra",
  "verin-algebraic-numbers",
@@ -372,7 +372,7 @@ dependencies = [
 
 [[package]]
 name = "verin-conditions"
-version = "0.0.0"
+version = "0.0.1"
 dependencies = [
  "verin-algebra",
  "verin-api",
@@ -385,7 +385,7 @@ dependencies = [
 
 [[package]]
 name = "verin-core-functions"
-version = "0.0.0"
+version = "0.0.1"
 dependencies = [
  "verin-arithmetic",
  "verin-execution",
@@ -396,14 +396,14 @@ dependencies = [
 
 [[package]]
 name = "verin-declarations"
-version = "0.0.0"
+version = "0.0.1"
 dependencies = [
  "verin-test-support",
 ]
 
 [[package]]
 name = "verin-elementary-functions"
-version = "0.0.0"
+version = "0.0.1"
 dependencies = [
  "verin-arithmetic",
  "verin-checking",
@@ -420,14 +420,14 @@ dependencies = [
 
 [[package]]
 name = "verin-execution"
-version = "0.0.0"
+version = "0.0.1"
 dependencies = [
  "libc",
 ]
 
 [[package]]
 name = "verin-format"
-version = "0.0.0"
+version = "0.0.1"
 dependencies = [
  "verin-arithmetic",
  "verin-kernel",
@@ -435,7 +435,7 @@ dependencies = [
 
 [[package]]
 name = "verin-generate"
-version = "0.0.0"
+version = "0.0.1"
 dependencies = [
  "verin-declarations",
  "verin-test-support",
@@ -443,11 +443,11 @@ dependencies = [
 
 [[package]]
 name = "verin-hints"
-version = "0.0.0"
+version = "0.0.1"
 
 [[package]]
 name = "verin-incomplete"
-version = "0.0.0"
+version = "0.0.1"
 dependencies = [
  "verin-execution",
  "verin-kernel",
@@ -455,7 +455,7 @@ dependencies = [
 
 [[package]]
 name = "verin-integration"
-version = "0.0.0"
+version = "0.0.1"
 dependencies = [
  "verin-algebra",
  "verin-algebraic-numbers",
@@ -481,7 +481,7 @@ dependencies = [
 
 [[package]]
 name = "verin-kernel"
-version = "0.0.0"
+version = "0.0.1"
 dependencies = [
  "verin-arithmetic",
  "verin-execution",
@@ -490,14 +490,14 @@ dependencies = [
 
 [[package]]
 name = "verin-lean"
-version = "0.0.0"
+version = "0.0.1"
 dependencies = [
  "verin-test-support",
 ]
 
 [[package]]
 name = "verin-linear-algebra"
-version = "0.0.0"
+version = "0.0.1"
 dependencies = [
  "verin-algebra",
  "verin-api",
@@ -520,7 +520,7 @@ dependencies = [
 
 [[package]]
 name = "verin-number-theory"
-version = "0.0.0"
+version = "0.0.1"
 dependencies = [
  "verin-arithmetic",
  "verin-execution",
@@ -529,7 +529,7 @@ dependencies = [
 
 [[package]]
 name = "verin-numeric"
-version = "0.0.0"
+version = "0.0.1"
 dependencies = [
  "verin-arithmetic",
  "verin-calculus",
@@ -541,7 +541,7 @@ dependencies = [
 
 [[package]]
 name = "verin-oracle"
-version = "0.0.0"
+version = "0.0.1"
 dependencies = [
  "serde_json",
  "verin-arithmetic",
@@ -551,7 +551,7 @@ dependencies = [
 
 [[package]]
 name = "verin-osr"
-version = "0.0.0"
+version = "0.0.1"
 dependencies = [
  "serde_json",
  "verin-test-support",
@@ -559,7 +559,7 @@ dependencies = [
 
 [[package]]
 name = "verin-parsing"
-version = "0.0.0"
+version = "0.0.1"
 dependencies = [
  "verin-api",
  "verin-core-functions",
@@ -574,7 +574,7 @@ dependencies = [
 
 [[package]]
 name = "verin-polynomials"
-version = "0.0.0"
+version = "0.0.1"
 dependencies = [
  "verin-arithmetic",
  "verin-execution",
@@ -584,7 +584,7 @@ dependencies = [
 
 [[package]]
 name = "verin-printing"
-version = "0.0.0"
+version = "0.0.1"
 dependencies = [
  "unicode-width",
  "verin-api",
@@ -599,7 +599,7 @@ dependencies = [
 
 [[package]]
 name = "verin-python"
-version = "0.0.0"
+version = "0.0.1"
 dependencies = [
  "pyo3",
  "verin",
@@ -611,7 +611,7 @@ dependencies = [
 
 [[package]]
 name = "verin-rewriting"
-version = "0.0.0"
+version = "0.0.1"
 dependencies = [
  "verin-algebra",
  "verin-core-functions",
@@ -624,7 +624,7 @@ dependencies = [
 
 [[package]]
 name = "verin-session"
-version = "0.0.0"
+version = "0.0.1"
 dependencies = [
  "verin",
  "verin-checking",
@@ -633,7 +633,7 @@ dependencies = [
 
 [[package]]
 name = "verin-sets"
-version = "0.0.0"
+version = "0.0.1"
 dependencies = [
  "verin-core-functions",
  "verin-execution",
@@ -643,7 +643,7 @@ dependencies = [
 
 [[package]]
 name = "verin-simplification"
-version = "0.0.0"
+version = "0.0.1"
 dependencies = [
  "verin",
  "verin-checking",
@@ -658,7 +658,7 @@ dependencies = [
 
 [[package]]
 name = "verin-solving"
-version = "0.0.0"
+version = "0.0.1"
 dependencies = [
  "verin-algebra",
  "verin-algebraic-numbers",
@@ -682,7 +682,7 @@ dependencies = [
 
 [[package]]
 name = "verin-storage"
-version = "0.0.0"
+version = "0.0.1"
 dependencies = [
  "verin-checking",
  "verin-core-functions",
@@ -696,11 +696,11 @@ dependencies = [
 
 [[package]]
 name = "verin-test-counters"
-version = "0.0.0"
+version = "0.0.1"
 
 [[package]]
 name = "verin-test-runner"
-version = "0.0.0"
+version = "0.0.1"
 dependencies = [
  "serde_json",
  "verin-test-counters",
@@ -709,7 +709,7 @@ dependencies = [
 
 [[package]]
 name = "verin-test-support"
-version = "0.0.0"
+version = "0.0.1"
 dependencies = [
  "verin-execution",
  "verin-test-counters",
@@ -717,7 +717,7 @@ dependencies = [
 
 [[package]]
 name = "verin-units"
-version = "0.0.0"
+version = "0.0.1"
 dependencies = [
  "verin-arithmetic",
  "verin-checking",
@@ -734,7 +734,7 @@ dependencies = [
 
 [[package]]
 name = "verin-webassembly"
-version = "0.0.0"
+version = "0.0.1"
 
 [[package]]
 name = "zmij"
