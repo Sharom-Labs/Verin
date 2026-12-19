@@ -27,3 +27,28 @@ fn common_principal_base_adds_exponents() {
         Ok(())
     });
 }
+
+#[test]
+fn integer_coefficients_stay_exact_at_the_word_boundary() {
+    let _test = verin_test_support::start();
+    with_context(|ctx| {
+        let x = symbol(ctx, "x");
+        let y = symbol(ctx, "y");
+        for (left, right, coefficient) in [
+            (3, -7, -21),
+            (-1, -1, 1),
+            (i64::MAX, 2, 18_446_744_073_709_551_614_i128),
+        ] {
+            let factors = [integer(ctx, left), x, integer(ctx, right), y];
+            let expected = ctx.construct_builtin(
+                BuiltinFunction::Multiply,
+                &[ctx.integer(Integer::from_i128(coefficient))?, x, y],
+            )?;
+            assert_eq!(
+                ctx.construct_builtin(BuiltinFunction::Multiply, &factors)?,
+                expected
+            );
+        }
+        Ok(())
+    });
+}

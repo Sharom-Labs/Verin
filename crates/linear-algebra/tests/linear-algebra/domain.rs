@@ -347,6 +347,28 @@ fn row_reductions_rebuild_their_matrices() {
     });
 }
 
+#[test]
+#[ignore = "slow: expands successive wide Gaussian polynomial matrix products"]
+fn wide_polynomial_powers_agree_with_matrix_products() {
+    with_plain_ctx(|ctx| {
+        let a = matrix(ctx, &[&["-1048576*x + 1048576*I", "y"], &["0", "1"]]);
+        let base = entries(ctx, a)?;
+        let mut repeated = base.clone();
+        for exponent in 2..=8 {
+            repeated = times(ctx, &repeated, &base)?;
+            if exponent >= 6 {
+                let powered = entries(ctx, power(ctx, a, exponent)?)?;
+                for (row, expected) in powered.iter().zip(&repeated) {
+                    for (&got, &expected) in row.iter().zip(expected) {
+                        assert_eq!(residual(ctx, got, expected)?, "0");
+                    }
+                }
+            }
+        }
+        Ok(())
+    });
+}
+
 /// Entries outside the domain (functions, negative powers) take the
 /// expression path, with the same results.
 #[test]

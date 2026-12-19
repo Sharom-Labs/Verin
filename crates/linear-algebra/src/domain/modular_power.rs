@@ -3,11 +3,12 @@
 //!
 //! Every entry of `N^k` (`N` an `n × n` matrix of polynomials over the
 //! Gaussian integers) has coefficients whose real and imaginary parts are
-//! at most `n^(k−1) · s^k` in absolute value, with `s` the largest
-//! entry's 1-norm (the sum of `|re| + |im|` over its coefficients): the
-//! 1-norm is submultiplicative for Gaussian integers and subadditive for
-//! sums. Working modulo enough primes `p ≡ 3 (mod 4)` below `2^31`, where
-//! `ℤ[ⅈ]/p` is a field and every product fits in 62 bits, the products
+//! at most `r^(k−1) · s` in absolute value, where `s` is the largest
+//! entry's 1-norm (the sum of `|re| + |im|` over its coefficients) and
+//! `r` is the largest row sum of the entry norms. The entry 1-norm is
+//! submultiplicative; multiplying by `N` on the left grows the largest
+//! entry norm by at most `r`. Modulo a prime `p ≡ 3 (mod 4)` below
+//! `2^31`, `ℤ[ⅈ]/p` is a field. The products fit in 62 bits and
 //! accumulate in 128-bit slots with one reduction per coefficient, and the
 //! symmetric residues modulo the primes' product (more than twice the
 //! bound) are exactly the coefficients.
@@ -47,12 +48,23 @@ pub(crate) fn power(
     if layout.space > SPACE_LIMIT {
         return Ok(None);
     }
-    let Some(bits) = bound_bits(n, base, exponent) else {
+    let Some(bound) = twice_coefficient_bound(n, base, exponent, run)? else {
         return Ok(None);
     };
     // Coefficients that fit in 128 bits are cheaper directly.
-    let count = bits.div_ceil(30) as usize;
-    if bits <= 120 || count > PRIMES.len() {
+    if bound.bit_length() <= 120 {
+        return Ok(None);
+    }
+    let mut modulus = Integer::ONE;
+    let mut count = 0;
+    for &prime in &PRIMES {
+        modulus = modulus.multiply(&Integer::from_u64(prime), run)?;
+        count += 1;
+        if modulus > bound {
+            break;
+        }
+    }
+    if modulus <= bound {
         return Ok(None);
     }
     let primes = &PRIMES[..count];
@@ -63,7 +75,7 @@ pub(crate) fn power(
         let reduced: Vec<Residues> = base.iter().map(|entry| reduce(entry, prime)).collect();
         images.push(Field::new(prime, layout.space as usize).power(n, reduced, exponent, run)?);
     }
-    let crt = Recombination::new(primes, run)?;
+    let crt = Recombination::new(primes, modulus, run)?;
     let mut result = Vec::with_capacity(n * n);
     for index in 0..n * n {
         result.push(crt.combine(&images, index, run)?);
@@ -71,25 +83,47 @@ pub(crate) fn power(
     Ok(Some(result))
 }
 
-/// Bits for twice the coefficient bound, with the sign: `(k−1)·bits(n) +
-/// k·bits(s) + 2` bounds the bits of `2·n^(k−1)·s^k` plus a sign.
-fn bound_bits(n: usize, base: &[Polynomial], exponent: u64) -> Option<u64> {
-    let mut largest = Integer::ZERO;
-    for entry in base {
-        let mut norm = Integer::ZERO;
-        for (_, value) in &entry.terms {
-            norm = norm.add(&value.re.to_integer().abs());
-            norm = norm.add(&value.im.to_integer().abs());
-        }
-        if norm > largest {
-            largest = norm;
-        }
+/// Twice the coefficient bound, or `None` if it cannot fit below the
+/// product of the available primes.
+fn twice_coefficient_bound(
+    n: usize,
+    base: &[Polynomial],
+    exponent: u64,
+    run: &Run,
+) -> Result<Option<Integer>, Error> {
+    if n == 0 {
+        return Ok(None);
     }
-    let size_bits = u64::from(u64::BITS - (n as u64).leading_zeros());
-    (exponent - 1)
-        .checked_mul(size_bits)?
-        .checked_add(exponent.checked_mul(largest.bit_length())?)?
-        .checked_add(2)
+    let mut largest = Integer::ZERO;
+    let mut row_norm = Integer::ZERO;
+    for row in base.chunks_exact(n) {
+        let mut sum = Integer::ZERO;
+        for entry in row {
+            let mut norm = Integer::ZERO;
+            for (_, value) in &entry.terms {
+                norm = norm.add(&value.re.to_integer().abs());
+                norm = norm.add(&value.im.to_integer().abs());
+            }
+            sum = sum.add(&norm);
+            largest = largest.max(norm);
+        }
+        row_norm = row_norm.max(sum);
+    }
+    // A cheap upper bound avoids constructing the exact bound when the
+    // coefficients are already small enough for direct powering.
+    let power_bits = (exponent - 1).saturating_mul(row_norm.bit_length());
+    if row_norm <= Integer::ONE || power_bits.saturating_add(largest.bit_length() + 1) <= 120 {
+        return Ok(None);
+    }
+    // Use a lower bound on the size of this estimate to rule out enormous
+    // exponents without ever building `r^(k−1)`. Every prime is < 2^31.
+    if (exponent - 1).saturating_mul(row_norm.bit_length() - 1) >= 31 * PRIMES.len() as u64 {
+        return Ok(None);
+    }
+    // Since r ≥ 2, the size check bounds the exponent by 31·PRIMES.len().
+    let power = row_norm.power((exponent - 1) as u32, run)?;
+    let bound = power.multiply(&largest, run)?;
+    Ok(Some(bound.add(&bound)))
 }
 
 fn residue(value: &Wide, prime: u64) -> u64 {
@@ -217,7 +251,7 @@ struct Recombination<'p> {
 }
 
 impl<'p> Recombination<'p> {
-    fn new(primes: &'p [u64], run: &Run) -> Result<Recombination<'p>, Error> {
+    fn new(primes: &'p [u64], modulus: Integer, run: &Run) -> Result<Recombination<'p>, Error> {
         let mut inverses = Vec::with_capacity(primes.len());
         for (index, &prime) in primes.iter().enumerate() {
             let mut product = 1u64;
@@ -225,10 +259,6 @@ impl<'p> Recombination<'p> {
                 product = product * (earlier % prime) % prime;
             }
             inverses.push(inverse(product, prime));
-        }
-        let mut modulus = Integer::ONE;
-        for &prime in primes {
-            modulus = modulus.multiply(&Integer::from_u64(prime), run)?;
         }
         let (half, _) = modulus.divide_floor(&Integer::from_i64(2), run)?;
         Ok(Recombination {
