@@ -15,7 +15,7 @@ Angreal's `docs/design/protocol.md`, not a second schema here.
 
 Prepare a clean Angreal checkout at `bdcc2205f36cddec1b4bd14818729c8eb67226e8`
 with its pinned Lean toolchain and Lake dependencies built (`just build` in
-Angreal). Set `ANGREAL_DIR` to its absolute path. The default for linked worktrees is `<worktree>/../../angreal/main`. The gate does not fetch or switch
+Angreal). Set `ANGREAL_DIR` to its absolute path. The gate does not fetch or switch
 that checkout. Update the pin in `just/angreal.py` with this page when
 adopting a new client revision.
 

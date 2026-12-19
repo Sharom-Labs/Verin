@@ -38,8 +38,7 @@ Each is one question; the recommendation comes first, then why.
    case splits and exact certificates; Rubi's certified subset is partial
    (most basic table rules such as `∫ exp`, `∫ cos` are absent from the
    proved set) and refuses undecided conditions. Measured on Rubi's own test
-   problems: see [coverage](#coverage). Built on `osr-2` (the coordinator's
-   default until you decide): `auto` tries Rubi on the terms the algorithms
+   problems: see [coverage](#coverage). In the current implementation, `auto` tries Rubi on the terms the algorithms
    leave unevaluated and keeps only a complete answer.
 4. **Undecided conditions.** Settled by the approved complete case splits
    and built on `osr-2`: an undecided `u ≠ 0` on the parameters splits the
