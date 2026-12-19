@@ -229,7 +229,7 @@ def test_ring_conversion_rejects_a_guard_on_the_polynomial_generator(alternate):
     from verin import InvalidArgument, PolynomialRing, Rationals
 
     ring, x, y = PolynomialRing("x", "y", coefficient_domain=Rationals)
-    s = Symbol("s")
+    s = Symbol("ring_guard_source")
     # Check both a previously converted expression and one whose source
     # variable is bound by the explicit conversion mapping.
     if alternate:
