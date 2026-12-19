@@ -227,6 +227,11 @@ pub(crate) struct Integrator<'c, 'w> {
 /// unevaluated.
 pub(crate) const DEEPEST_CASE: u32 = 3;
 
+struct RemainderSearch {
+    algebraic: bool,
+    rubi_coordinates: bool,
+}
+
 impl Integrator<'_, '_> {
     /// The antiderivative, or the unevaluated integral, or a sum of both.
     pub(crate) fn integrate(&self, e: Expr, depth: u32) -> Result<Expr, Error> {
@@ -461,20 +466,43 @@ impl Integrator<'_, '_> {
                 let rest = builder.add(&unknown)?;
                 Ok((
                     rest,
-                    self.rubi_fallback(rest, crate::rubi::MOST_STEPS_AFTER_ALGORITHMS)?,
+                    self.rubi_fallback(
+                        rest,
+                        crate::rubi::MOST_STEPS_AFTER_ALGORITHMS,
+                        crate::rubi::Coordinates::Never,
+                    )?,
                 ))
             })();
             match attempt {
                 Ok((_, (Some(found), _))) => known.push(found),
                 Ok((rest, (None, starved))) => {
-                    let finished =
-                        self.finish_remainder(depth, e, rest, &unknown, known, algebraic_tried)?;
+                    // Rubi with coordinate changes in its residuals comes
+                    // last, after either the full-budget search below or
+                    // the remainder's own changes of coordinates.
+                    let retry = depth == 0 && starved;
+                    let finished = self.finish_remainder(
+                        depth,
+                        e,
+                        rest,
+                        &unknown,
+                        known,
+                        RemainderSearch {
+                            algebraic: !algebraic_tried,
+                            rubi_coordinates: !retry,
+                        },
+                    )?;
                     // Nothing solved the input at all, and the quick search
                     // ran out of budget: this is Rubi on the input, so give
                     // it the budget of `method="rubi"` and `auto` completes
                     // what Rubi alone would.
-                    if finished.is_none() && depth == 0 && starved {
-                        return Ok(self.rubi_fallback(rest, crate::rubi::MOST_STEPS)?.0);
+                    if finished.is_none() && retry {
+                        return Ok(self
+                            .rubi_fallback(
+                                rest,
+                                crate::rubi::MOST_STEPS,
+                                crate::rubi::Coordinates::Last,
+                            )?
+                            .0);
                     }
                     return Ok(finished);
                 }
@@ -489,6 +517,22 @@ impl Integrator<'_, '_> {
         builder.add(&known).map(Some)
     }
 
+    /// Radicals rationalized, affine parts, pullbacks: the changes of
+    /// coordinates tried last, possibly partial.
+    pub(crate) fn change_coordinates(&self, term: Expr) -> Result<Option<Expr>, Error> {
+        self.change_coordinates_with(term, true)
+    }
+
+    fn change_coordinates_with(&self, term: Expr, algebraic: bool) -> Result<Option<Expr>, Error> {
+        if algebraic && let Some(answer) = crate::algebraic::integrate(self, term)? {
+            return Ok(Some(answer));
+        }
+        if let Some(answer) = crate::affine_parts::integrate(self, term)? {
+            return Ok(Some(answer));
+        }
+        crate::pullback::integrate(self, term)
+    }
+
     /// Last resort: leave the already successful algorithm and OSR
     /// paths free of the coordinate search and its error handling.
     #[cold]
@@ -500,22 +544,28 @@ impl Integrator<'_, '_> {
         rest: Expr,
         unknown: &[Expr],
         mut known: Vec<Expr>,
-        algebraic_tried: bool,
+        search: RemainderSearch,
     ) -> Result<Option<Expr>, Error> {
         let builder = self.builder(Vec::new())?;
         if self.method == Method::Automatic {
             let mut remaining = Vec::new();
             for (index, &term) in unknown.iter().enumerate() {
                 let attempt = (|| {
-                    if !algebraic_tried
-                        && let Some(answer) = crate::algebraic::integrate(self, term)?
-                    {
+                    if let Some(answer) = self.change_coordinates_with(term, search.algebraic)? {
                         return Ok(Some(answer));
                     }
-                    if let Some(answer) = crate::affine_parts::integrate(self, term)? {
-                        return Ok(Some(answer));
+                    if !search.rubi_coordinates {
+                        return Ok(None);
                     }
-                    crate::pullback::integrate(self, term)
+                    // Rubi again, now with these changes of coordinates
+                    // for its residuals.
+                    Ok(self
+                        .rubi_fallback(
+                            term,
+                            crate::rubi::MOST_STEPS_AFTER_ALGORITHMS,
+                            crate::rubi::Coordinates::Only,
+                        )?
+                        .0)
                 })();
                 match attempt {
                     Ok(Some(found)) => known.push(found),
@@ -589,7 +639,11 @@ impl Integrator<'_, '_> {
     /// `method="rubi"`: Rubi's certified rules, the theorems they cite
     /// recorded for the certificate.
     fn by_rubi(&self, e: Expr) -> Result<Option<Expr>, Error> {
-        let rubi = crate::rubi::Rubi::new(self, crate::rubi::MOST_STEPS)?;
+        let rubi = crate::rubi::Rubi::new(
+            self,
+            crate::rubi::MOST_STEPS,
+            crate::rubi::Coordinates::Last,
+        )?;
         let found = rubi.search(e)?;
         let found = match found {
             Some(value) => Some(self.with_derivative_guards(value)?),
@@ -604,11 +658,16 @@ impl Integrator<'_, '_> {
     /// For `auto`: Rubi's complete answer for what the algorithms left
     /// unevaluated within `steps` rule applications, or `None`; and whether
     /// the budget cut the search short.
-    fn rubi_fallback(&self, e: Expr, steps: u32) -> Result<(Option<Expr>, bool), Error> {
+    fn rubi_fallback(
+        &self,
+        e: Expr,
+        steps: u32,
+        coordinates: crate::rubi::Coordinates,
+    ) -> Result<(Option<Expr>, bool), Error> {
         if self.method != Method::Automatic {
             return Ok((None, false));
         }
-        let rubi = crate::rubi::Rubi::new(self, steps)?;
+        let rubi = crate::rubi::Rubi::new(self, steps, coordinates)?;
         let found = rubi.search(e)?;
         let Some(found) = found else {
             return Ok((None, rubi.starved()));
