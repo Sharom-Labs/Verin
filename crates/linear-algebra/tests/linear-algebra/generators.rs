@@ -178,3 +178,45 @@ fn quotients_are_written_as_cancel_writes_them() {
         Ok(())
     });
 }
+
+#[test]
+fn sparse_symbolic_solve_agrees_with_solving_after_specialization() {
+    with_ctx(|ctx| {
+        let a = matrix(
+            ctx,
+            &[
+                &["0", "a+b", "c", "d"],
+                &["e", "f/2", "0", "0"],
+                &["g", "0", "h", "0"],
+                &["0", "i", "0", "j"],
+            ],
+        );
+        let b = matrix(ctx, &[&["p"], &["q"], &["r"], &["s"]]);
+        let symbolic = solve(ctx, a, b)?;
+        let bindings = [
+            ("a", "1"),
+            ("b", "2"),
+            ("c", "3"),
+            ("d", "4"),
+            ("e", "5"),
+            ("f", "-2"),
+            ("g", "3"),
+            ("h", "6"),
+            ("i", "2"),
+            ("j", "7"),
+            ("p", "1"),
+            ("q", "-3"),
+            ("r", "4"),
+            ("s", "2"),
+        ];
+        let point: Vec<_> = bindings
+            .iter()
+            .map(|&(name, value)| (parse(ctx, name), parse(ctx, value)))
+            .collect();
+        let at =
+            |e| ctx.force(ctx.substitute_exact(e, &point, SubstituteExactOptions::default())?);
+        let specialized = solve(ctx, at(a)?, at(b)?)?;
+        assert_eq!(column(ctx, at(symbolic)?)?, column(ctx, specialized)?);
+        Ok(())
+    });
+}

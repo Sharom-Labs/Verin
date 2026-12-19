@@ -33,18 +33,22 @@ pub(crate) struct Definedness {
     requirements: Vec<Expr>,
     seen: IdMap<Expr, ()>,
     named: NamedFunctions,
+    pending: Vec<Expr>,
 }
 
 impl Definedness {
     /// Adds the requirements of `e` (a dropped term).
     pub(crate) fn add_term(&mut self, ctx: &Ctx<'_>, e: Expr) -> Result<(), Error> {
+        if self.visited.contains_key(&e) {
+            return Ok(());
+        }
         let mut found = Vec::new();
         let mut walk = Walk {
             visited: &mut self.visited,
             named: &mut self.named,
             found: &mut found,
         };
-        walk.collect(ctx, e)?;
+        walk.collect(ctx, e, &mut self.pending)?;
         for requirement in found {
             if self.seen.insert(requirement, ()).is_none() {
                 self.requirements.push(requirement);
@@ -87,8 +91,9 @@ impl Definedness {
             named: &mut self.named,
             found: &mut stated,
         };
+        let mut pending = Vec::new();
         for &result in results {
-            walk.collect(ctx, result)?;
+            walk.collect(ctx, result, &mut pending)?;
         }
         let stated: IdMap<Expr, ()> = stated.into_iter().map(|c| (c, ())).collect();
         Ok(self
@@ -108,8 +113,9 @@ struct Walk<'a> {
 
 impl Walk<'_> {
     /// Appends the requirements of every node under `e` not yet visited.
-    fn collect(&mut self, ctx: &Ctx<'_>, e: Expr) -> Result<(), Error> {
-        let mut pending = vec![e];
+    fn collect(&mut self, ctx: &Ctx<'_>, e: Expr, pending: &mut Vec<Expr>) -> Result<(), Error> {
+        pending.clear();
+        pending.push(e);
         while let Some(node) = pending.pop() {
             let view = ctx.view(node)?;
             let arguments = match view {

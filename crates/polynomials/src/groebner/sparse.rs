@@ -104,13 +104,14 @@ pub(crate) fn coprime(left: &[u32], right: &[u32]) -> bool {
 
 /// `left * right` into `product`; exponents beyond `u32` are an error.
 fn product_into(left: &[u32], right: &[u32], product: &mut [u32]) -> Result<(), PolynomialError> {
-    let mut index = 0;
-    while index < left.len() {
-        match left[index].checked_add(right[index]) {
-            Some(sum) => product[index] = sum,
-            None => return Err(PolynomialError::ExponentOverflow),
-        }
-        index += 1;
+    let degree = left[0]
+        .checked_add(right[0])
+        .ok_or(PolynomialError::ExponentOverflow)?;
+    product[0] = degree;
+    // Every exponent is bounded by its row's total degree. Once the
+    // degree sum is known to fit, no exponent sum can overflow.
+    for ((slot, &a), &b) in product[1..].iter_mut().zip(&left[1..]).zip(&right[1..]) {
+        *slot = a + b;
     }
     Ok(())
 }
@@ -200,11 +201,18 @@ pub(crate) fn combine<R: Coefficients>(
 ) -> Result<Sparse<R::Value>, PolynomialError> {
     let width = p.width;
     let mut result = Sparse::with_capacity(width, p.len() + g.len());
-    let mut index = 0;
-    while index < start {
-        let coefficient = ring.scale(s, &p.coefficients[index])?;
-        result.push(p.row(index), coefficient);
-        index += 1;
+    if s.is_none() {
+        result
+            .exponents
+            .extend_from_slice(&p.exponents[..start * width]);
+        result
+            .coefficients
+            .extend_from_slice(&p.coefficients[..start]);
+    } else {
+        for index in 0..start {
+            let coefficient = ring.scale(s, &p.coefficients[index])?;
+            result.push(p.row(index), coefficient);
+        }
     }
     let (mut i, mut j) = if cancels { (start + 1, 1) } else { (start, 0) };
     let mut product = vec![0; width];

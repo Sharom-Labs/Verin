@@ -69,13 +69,9 @@ impl Expander<'_, '_> {
         }
     }
 
-    /// The part of `u` at `t⁰` and the rest, for functions defined on all
-    /// of `ℂ` near `u₀`. A pole (`u → ∞`) has no power series.
-    fn split_constant(
-        &mut self,
-        u: &Series,
-        function: &str,
-    ) -> Result<(Coefficient, Series), Error> {
+    /// The part of `u` at `t⁰`, for functions defined on all of `ℂ` near
+    /// `u₀`. A pole (`u → ∞`) has no power series.
+    fn constant_part(&mut self, u: &Series, function: &str) -> Result<Coefficient, Error> {
         if u.valuation().is_some_and(|v| v < 0) {
             return Err(crate::invalid(
                 "expression",
@@ -93,16 +89,26 @@ impl Expander<'_, '_> {
                 ),
             ));
         }
-        let mut rest = u.clone();
-        if !u0.is_zero() {
-            let negated = Series::constant(self.arithmetic.negate(&u0)?);
-            rest = Series::add(&self.arithmetic, &rest, &negated)?;
+        Ok(u0)
+    }
+
+    fn split_constant(
+        &mut self,
+        mut u: Series,
+        function: &str,
+    ) -> Result<(Coefficient, Series), Error> {
+        let constant = self.constant_part(&u, function)?;
+        if !constant.is_zero() {
+            // The preceding pole check means this is the first term.
+            u.coefficients.remove(0);
+            u.start += 1;
+            u = u.normalized();
         }
-        Ok((u0, rest))
+        Ok((constant, u))
     }
 
     pub(crate) fn exponential(&mut self, u: Series, bound: Bound) -> Result<Series, Error> {
-        let (u0, w) = self.split_constant(&u, "exp")?;
+        let (u0, w) = self.split_constant(u, "exp")?;
         let series = recurrences::exp(&self.arithmetic, &w, bound)?;
         if u0.is_zero() {
             return Ok(series);
@@ -118,7 +124,7 @@ impl Expander<'_, '_> {
         hyperbolic: bool,
     ) -> Result<(Series, Series), Error> {
         let name = if hyperbolic { "sinh" } else { "sin" };
-        let (u0, w) = self.split_constant(&u, name)?;
+        let (u0, w) = self.split_constant(u, name)?;
         let (s, c) = recurrences::sine_cosine(&self.arithmetic, &w, bound, hyperbolic)?;
         if u0.is_zero() {
             return Ok((s, c));
@@ -211,7 +217,7 @@ impl Expander<'_, '_> {
         // The integrand loses no precision beyond u′'s one order; probe for
         // u's leading behavior first.
         let u = self.expand(argument, bound.plus_integer(1))?;
-        let (u0, _) = self.split_constant(&u, name)?;
+        let u0 = self.constant_part(&u, name)?;
         let a = &self.arithmetic;
         let one = Series::constant(Coefficient::one());
         let square = Series::multiply(a, &u, &u)?;

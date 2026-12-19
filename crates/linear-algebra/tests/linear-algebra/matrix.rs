@@ -46,6 +46,8 @@ fn guarded_entries_guard_the_matrix() {
     with_ctx(|ctx| {
         let m = matrix(ctx, &[&["x/x", "2"]]);
         assert_eq!(text(ctx, m), "matrix((1, 2))  (x ≠ 0)");
+        let entry = ctx.entry(m, &Integer::ZERO, &Integer::ONE, EntryOptions::default())?;
+        assert_eq!(text(ctx, entry), "2  (x ≠ 0)");
         Ok(())
     });
 }

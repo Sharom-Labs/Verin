@@ -6,7 +6,7 @@
 //! each variable the rows share one memo of derivatives (the entries of a
 //! real Jacobian share most of their subexpressions).
 
-use verin_kernel::{Ctx, Error, ErrorKind, Expr, Value};
+use verin_kernel::{Ctx, Error, ErrorKind, Expr, Integer, Value};
 
 use crate::derivative::dependence::VARIABLES_PER_MASK;
 use crate::derivative::{Definedness, Differentiator, guard, strip, variable_argument};
@@ -62,7 +62,8 @@ pub(crate) fn jacobian(
         ));
     }
     let functions = vector.entries;
-    let mut entries = vec![Option::<Expr>::None; functions.len() * variables.len()];
+    let zero = ctx.integer(Integer::ZERO)?;
+    let mut entries = vec![zero; functions.len() * variables.len()];
     for (chunk, group) in variables.chunks(VARIABLES_PER_MASK).enumerate() {
         let mut differentiator = Differentiator::new(ctx, group.to_vec())?;
         differentiator.cites = cites;
@@ -71,7 +72,7 @@ pub(crate) fn jacobian(
             let column = chunk * VARIABLES_PER_MASK + index;
             for (row, &function) in functions.iter().enumerate() {
                 let derivative = differentiator.repeated(function, index, 1)?;
-                entries[row * variables.len() + column] = Some(derivative);
+                entries[row * variables.len() + column] = derivative;
             }
         }
         definedness = differentiator.definedness;
@@ -80,7 +81,7 @@ pub(crate) fn jacobian(
     let dense = Dense {
         rows: functions.len(),
         columns: variables.len(),
-        entries: entries.into_iter().flatten().collect(),
+        entries,
     };
     let guards = definedness.guards_for(ctx, &dense.entries)?;
     Ok((

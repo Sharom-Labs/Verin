@@ -30,6 +30,16 @@ pub(crate) struct Denominator {
     monomial: u64,
     /// `D / (c · x^μ)`, when it is known irreducible (or constant).
     rest: Option<Polynomial>,
+    /// The rest specialized at all ones, when the check can pay for itself.
+    at_ones: Option<Wide>,
+}
+
+/// Evaluates a real polynomial with every generator set to one.
+fn at_ones(polynomial: &Polynomial) -> Wide {
+    polynomial
+        .terms
+        .iter()
+        .fold(Wide::ZERO, |sum, (_, value)| sum.add(&value.re))
 }
 
 impl Layout {
@@ -105,10 +115,14 @@ impl Domain<'_> {
                 let primitive = self.to_ring(ring, &rest, &Wide::ONE)?;
                 is_irreducible(&primitive, self.arithmetic.run)?
             };
+            let at_ones = (irreducible && rest.terms.len() >= 8)
+                .then(|| at_ones(&rest))
+                .filter(|value| !matches!(value, Wide::Small(1 | -1)));
             ring.denominator = Some(Denominator {
                 polynomial: denominator.clone(),
                 monomial,
                 rest: irreducible.then_some(rest),
+                at_ones,
             });
         }
         Ok(ring.denominator.as_ref().expect("set above"))
@@ -134,6 +148,21 @@ impl Domain<'_> {
         let bottom = shift_down(denominator, common);
         if rest.constant_value().is_some() {
             return Ok(Some((top, bottom)));
+        }
+        if let Some(value) = &known.at_ones
+            && top.terms.len() >= 8
+        {
+            let specialized = at_ones(&top);
+            let fails = if value.is_zero() {
+                !specialized.is_zero()
+            } else {
+                specialized
+                    .divide_exact(value, self.arithmetic.run)?
+                    .is_none()
+            };
+            if fails {
+                return Ok(Some((top, bottom)));
+            }
         }
         let rest = rest.clone();
         Ok(Some(

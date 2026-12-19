@@ -169,6 +169,12 @@ fn spelling(cd: &str, name: &str) -> Option<(Option<FunctionName>, FunctionName)
 /// `variables` the rule's variables other than `x`. `None` when the term
 /// uses something without a Verin form (the rule is then not used).
 pub(crate) fn compile(term: &Term, bound: &str, variables: &[String]) -> Option<Pattern> {
+    let mut pattern = compile_inner(term, bound, variables)?;
+    order_for_matching(&mut pattern);
+    Some(pattern)
+}
+
+fn compile_inner(term: &Term, bound: &str, variables: &[String]) -> Option<Pattern> {
     let pattern = match term {
         Term::Variable(name) if name == bound => Pattern::Bound,
         Term::Variable(name) => Pattern::Variable(variables.iter().position(|v| v == name)?),
@@ -177,7 +183,7 @@ pub(crate) fn compile(term: &Term, bound: &str, variables: &[String]) -> Option<
         Term::Apply(head, arguments) => {
             let compiled: Vec<Pattern> = arguments
                 .iter()
-                .map(|a| compile(a, bound, variables))
+                .map(|a| compile_inner(a, bound, variables))
                 .collect::<Option<_>>()?;
             match (head.cd.as_str(), head.name.as_str(), compiled.as_slice()) {
                 ("arith1", "plus", _) => sum(compiled)?,
@@ -213,6 +219,24 @@ pub(crate) fn compile(term: &Term, bound: &str, variables: &[String]) -> Option<
         _ => return None,
     };
     Some(pattern)
+}
+
+/// Try constrained patterns first, keeping the order within each group.
+/// Do this after flattening and rewriting powers, which can change whether
+/// a subpattern is a bare variable.
+fn order_for_matching(pattern: &mut Pattern) {
+    match pattern {
+        Pattern::Call(_, parts) => parts.iter_mut().for_each(order_for_matching),
+        Pattern::Sum(_, parts) | Pattern::Product(_, parts) => {
+            parts.sort_by_key(|p| matches!(p, Pattern::Variable(_)));
+            parts.iter_mut().for_each(order_for_matching);
+        }
+        Pattern::Power(base, exponent) => {
+            order_for_matching(base);
+            order_for_matching(exponent);
+        }
+        _ => {}
+    }
 }
 
 fn sum(parts: Vec<Pattern>) -> Option<Pattern> {

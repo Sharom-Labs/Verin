@@ -210,8 +210,20 @@ impl<'c, 'w> Differentiator<'c, 'w> {
     /// The n-ary Leibniz rule: for each factor `a_i` with the variable,
     /// the product with `a_i` replaced by its derivative.
     fn product(&mut self, factors: &[Expr]) -> Result<Expr, Error> {
+        // One varying factor is common, so keep the first Leibniz term
+        // separately and avoid a heap buffer for short products.
+        let mut first = None;
         let mut terms = Vec::new();
-        let mut buffer = factors.to_vec();
+        let mut inline = [self.zero; 8];
+        let mut heap = Vec::new();
+        let buffer = if factors.len() <= inline.len() {
+            let used = &mut inline[..factors.len()];
+            used.copy_from_slice(factors);
+            used
+        } else {
+            heap.extend_from_slice(factors);
+            &mut heap
+        };
         for (index, &factor) in factors.iter().enumerate() {
             if !self.mentions(factor)? {
                 continue;
@@ -221,8 +233,19 @@ impl<'c, 'w> Differentiator<'c, 'w> {
                 continue;
             }
             buffer[index] = derivative;
-            terms.push(self.multiply(&buffer)?);
+            let term = self.multiply(buffer)?;
             buffer[index] = factor;
+            if let Some(prior) = first.take() {
+                terms.push(prior);
+                terms.push(term);
+            } else if terms.is_empty() {
+                first = Some(term);
+            } else {
+                terms.push(term);
+            }
+        }
+        if let Some(term) = first {
+            return Ok(term);
         }
         if terms.is_empty() {
             for &factor in factors {

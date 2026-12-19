@@ -502,6 +502,7 @@ version = "0.0.0"
 dependencies = [
  "verin-algebra",
  "verin-api",
+ "verin-arithmetic",
  "verin-checking",
  "verin-conditions",
  "verin-core-functions",

@@ -9,6 +9,8 @@
 //! factor. An exact series (a polynomial in `t`, such as the variable
 //! itself) has no remainder: `order` is [`EXACT`].
 
+use std::borrow::Cow;
+
 use verin_kernel::Error;
 
 use super::coefficient::{Arithmetic, Coefficient};
@@ -136,12 +138,14 @@ impl Series {
 
     /// The coefficient of `t^(index/q)` (zero outside the known range).
     pub(crate) fn at(&self, index: i64) -> Coefficient {
-        let offset = index - self.start;
-        if offset < 0 || offset >= self.coefficients.len() as i64 {
-            Coefficient::zero()
-        } else {
-            self.coefficients[offset as usize].clone()
-        }
+        self.at_ref(index)
+            .cloned()
+            .unwrap_or_else(Coefficient::zero)
+    }
+
+    pub(crate) fn at_ref(&self, index: i64) -> Option<&Coefficient> {
+        self.coefficients
+            .get(usize::try_from(index - self.start).ok()?)
     }
 
     /// The same series with exponents in units of `1/(q·factor)`.
@@ -173,10 +177,22 @@ impl Series {
         }
     }
 
-    /// Both series over a common denominator.
-    pub(crate) fn common(a: &Series, b: &Series) -> (Series, Series) {
+    /// Both series over a common denominator, borrowing those already
+    /// expressed in the needed units.
+    fn common<'a>(a: &'a Series, b: &'a Series) -> (Cow<'a, Series>, Cow<'a, Series>) {
+        if a.denominator == b.denominator {
+            return (Cow::Borrowed(a), Cow::Borrowed(b));
+        }
         let q = lcm(a.denominator, b.denominator);
-        (a.ramified(q), b.ramified(q))
+        (a.in_units(q), b.in_units(q))
+    }
+
+    fn in_units(&self, denominator: i64) -> Cow<'_, Series> {
+        if denominator == self.denominator {
+            Cow::Borrowed(self)
+        } else {
+            Cow::Owned(self.ramified(denominator))
+        }
     }
 
     /// The series with the remainder moved down to `order` (units of
@@ -228,8 +244,12 @@ impl Series {
             order
         };
         let mut coefficients = Vec::with_capacity((end - start).max(0) as usize);
+        let zero = Coefficient::zero();
         for index in start..end {
-            coefficients.push(arithmetic.add(&a.at(index), &b.at(index))?);
+            coefficients.push(arithmetic.add(
+                a.at_ref(index).unwrap_or(&zero),
+                b.at_ref(index).unwrap_or(&zero),
+            )?);
         }
         Ok(Series {
             denominator: a.denominator,

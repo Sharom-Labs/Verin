@@ -38,9 +38,29 @@ pub(crate) struct Divisors<'a, V> {
 }
 
 impl<V: Clone> Divisors<'_, V> {
-    /// The first divisor whose leading monomial divides `row`.
-    fn find(&self, row: &[u32]) -> Option<usize> {
+    /// The first applicable divisor by default. When eliminating a wide
+    /// integer, prefer the applicable divisor with the fewest terms,
+    /// using the original order to break ties.
+    fn find(&self, row: &[u32], prefer_sparse: bool) -> Option<usize> {
         let row_mask = mask(row);
+        if prefer_sparse {
+            let mut best = None;
+            let mut terms = usize::MAX;
+            for (index, divisor) in self.list.iter().enumerate() {
+                if divisor.mask & !row_mask != 0 {
+                    continue;
+                }
+                let polynomial = &self.elements[divisor.element].polynomial;
+                if polynomial.len() < terms && divides(polynomial.leading(), row) {
+                    if polynomial.len() == 1 {
+                        return Some(index);
+                    }
+                    terms = polynomial.len();
+                    best = Some(index);
+                }
+            }
+            return best;
+        }
         let mut index = 0;
         while index < self.list.len() {
             let divisor = &self.list[index];
@@ -73,7 +93,9 @@ pub(crate) fn reduce<R: Coefficients>(
     let mut steps = 0;
     let mut index = start;
     while index < element.polynomial.len() {
-        let Some(found) = divisors.find(element.polynomial.row(index)) else {
+        let prefer_sparse =
+            !R::FIELD && ring.costly_elimination(&element.polynomial.coefficients[index]);
+        let Some(found) = divisors.find(element.polynomial.row(index), prefer_sparse) else {
             index += 1;
             continue;
         };

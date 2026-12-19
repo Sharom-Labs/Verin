@@ -8,7 +8,7 @@ use std::collections::{BinaryHeap, HashMap};
 use verin_execution::Run;
 use verin_kernel::{Error, ErrorKind};
 
-use super::gaussian::Gaussian;
+use super::gaussian::{Division, Gaussian};
 use super::key_hash::KeyHasher;
 use super::polynomial::{Layout, Polynomial, not_exact};
 
@@ -79,25 +79,26 @@ impl Sparse {
                 "division by the zero polynomial",
             ));
         };
+        let mut division = Division::new(lead);
         self.heap.extend(self.touched.drain(..));
         let mut quotient = Vec::new();
-        let mut exact = true;
-        while let Some(key) = self.heap.pop() {
+        loop {
+            let Some(key) = self.heap.pop() else {
+                return Ok(Some(Polynomial { terms: quotient }));
+            };
             let Some(value) = self.map.remove(&key) else {
                 continue;
             };
-            if value.is_zero() || !exact {
+            if value.is_zero() {
                 continue;
             }
             if !layout.divides(*lead_key, key)
                 || limit.is_some_and(|limit| !layout.divides(key - lead_key, limit))
             {
-                exact = false;
-                continue;
+                break;
             }
-            let Some(coefficient) = value.divide_exact(lead, run)? else {
-                exact = false;
-                continue;
+            let Some(coefficient) = division.divide_exact(&value, run)? else {
+                break;
             };
             let shift = key - lead_key;
             for (divisor_key, divisor_value) in &divisor.terms[1..] {
@@ -112,7 +113,11 @@ impl Sparse {
             }
             quotient.push((shift, coefficient));
         }
-        Ok(exact.then_some(Polynomial { terms: quotient }))
+        // Inexact division: clear the remaining slots in arbitrary order.
+        for key in self.heap.drain() {
+            self.map.remove(&key);
+        }
+        Ok(None)
     }
 
     pub(crate) fn multiply(
@@ -122,6 +127,17 @@ impl Sparse {
         run: &Run,
     ) -> Result<Polynomial, Error> {
         self.accumulate(left, right, false, run)?;
+        Ok(self.take())
+    }
+
+    pub(crate) fn signed_dot<'p>(
+        &mut self,
+        terms: impl Iterator<Item = (&'p Polynomial, &'p Polynomial, bool)>,
+        run: &Run,
+    ) -> Result<Polynomial, Error> {
+        for (a, b, subtract) in terms {
+            self.accumulate(a, b, subtract, run)?;
+        }
         Ok(self.take())
     }
 
@@ -150,6 +166,22 @@ impl Sparse {
             self.touched.push(*key);
         }
         self.take_divided(divisor, layout, limit, run)
+    }
+
+    /// `(a·b − Σ left[i]·right[i]) / divisor`, if exact.
+    pub(crate) fn back_substitute<'p>(
+        &mut self,
+        [a, b]: [&Polynomial; 2],
+        products: impl Iterator<Item = (&'p Polynomial, &'p Polynomial)>,
+        divisor: &Polynomial,
+        layout: &Layout,
+        run: &Run,
+    ) -> Result<Option<Polynomial>, Error> {
+        self.accumulate(a, b, false, run)?;
+        for (left, right) in products {
+            self.accumulate(left, right, true, run)?;
+        }
+        self.take_divided(divisor, layout, None, run)
     }
 
     pub(crate) fn cross(
