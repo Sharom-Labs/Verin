@@ -12,8 +12,7 @@ The machine was quiet (calibration 1.10x).
 The reference numbers are stored, not rerun (`benchmarks/references.json`):
 
 - **SymPy** 1.14.0 on CPython 3.14.3 and **symrs** (abaCAS 0.1.0 wheel, SymPy
-  dialect; engine main at `cee6b93cd511`, inferred from the building worktree's
-  reflog because the harness did not record it), both from symrs's
+  dialect; attributed to engine commit `cee6b93cd511`; the harness did not record it), both from symrs's
   `slow_review` bench phase of 2026-12-13: one call of the benchmark method
   after its setup, instructions read around the call. That machine was shared
   with other work, so their seconds are screening numbers and are not compared.

@@ -1,7 +1,7 @@
 # Solving
 
 Includes the solve-surface additions. The approved parts come from the symrs
-`Solution` and `Case` pages and the user's decision of 2026-12-17 (no `SolutionNotFound`,
+`Solution` and `Case` pages and the decision of 2026-12-17 (no `SolutionNotFound`,
 no `partial_result`: an unsolved region is a case holding the unevaluated `solve(...)`).
 Everything marked **proposed** needs approval; the names are listed in
 [open questions](open-questions.md#solve-as-built-2026-12-17).

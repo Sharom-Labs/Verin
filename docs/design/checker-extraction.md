@@ -72,7 +72,7 @@ them before any extraction starts.
 - *Input:* `f` declared in `Functions(Integers, Integers)`. Both
   `check_claim(f(0) = f(1))` and `simplify(f(0) - f(1)) = 0` give
   `verin_proved`.
-- *Also in calculus* (from the planning agent): `limits/mod.rs:154,162` uses
+- *Also in calculus*: `limits/mod.rs:154,162` uses
   the same `symbols()`, so a sampled cubic decides `g`. Let
   `N = g(4x) - 4g(3x) + 6g(2x) - 4g(x) + g(0)`, which is zero for every cubic.
   - `limit((N + x^4)/x^4, x, 0) = 1` gives `verin_proved`; for `g(t) = t^4`
@@ -131,7 +131,7 @@ them before any extraction starts.
   and `:47-52`), even when `e` contains the variable. `degree.rs` and
   `InVariable` (`variable.rs:29`) read "the variable is not an atom" as "the
   variable does not occur".
-- *Inputs (from the planning agent):* all of these give `verin_proved`:
+- *Inputs:* all of these give `verin_proved`:
   - `degree(x^5000, [x]) = 0`. The true answer 5000 is *refuted*;
   - `pseudo_remainder(x^5000, x - 1, x) = x^5000`;
   - `resultant(x^5000 + 1, x - 1, x) = x^5000 + 1`;
@@ -292,8 +292,7 @@ Each `Checks` entry gains a `verified: bool`. Until a checker's core is
 extracted, the options are:
 
 - **(a)** It keeps `verin_proved`, and the evidence trace lists the trusted
-  Rust components, so the remaining trust stays visible and shrinks lane by
-  lane.
+  Rust components, so the remaining trust stays visible and shrinks incrementally.
 - **(b)** It is reported as `numerically_checked` until its core lands.
 
 **Proposed: (a) for checkers whose Stage 0 audit is clean, (b) for paths that
@@ -680,7 +679,7 @@ These checks do not replace or require the [per-claim Lean replay](certification
 | 10 | `derivative`, `jacobian` (`taylor_at_points`) | **not exact for a symbol variable**: jets of the input are compared with the result at sample points (`numerically_checked`). `verin_proved` only through the closed-claim rule, when the variable is an application such as `g(0)` and no symbol is free (which hits B3) | `derivatives/mod.rs:66`, `:93`, `:139`, `:160` → `check_claims` `:259` → `sampling.rs:104`; jets in `taylor.rs` | jets over Gaussian and boxes, `IdMap` memo, constant shortcut (B13) |
 | 11a | antiderivative, closed | no free symbols: jets of `F` at one exact point | `antiderivative.rs:86` → `sampling.rs:104` | jets, closed-claim rule |
 | 11 | antiderivative, exact | `F′` (from the **engine** `derivative`, `antiderivative.rs:121`) and `f`, with guards dropped and `log|u|` read as `log u` for real `u`, are the same rational function (`same_rational_function`), optionally after the Euler normalization `normalize` (`:257`) | `antiderivative.rs:64`, verdict `:83`; `exactly` `:112` | engine `derivative` and construction, #3 (B14) |
-| 12 | non-elementarity (obstruction) | an integral has no elementary antiderivative, by Liouville-type obstructions for `t = exp(U/V)` or `log(U/V)`: an exponential preimage witness, log limited integration, or a normal simple pole (a Wronskian nonvanishing test, square-freeness, and degree conditions on the certificate's `A`, `D`, `p`, `q`); the planning agent traced the three cases as sound | `obstruction.rs:92`, verdict `:180` | `verin_polynomials::RationalPolynomial` (derivative, multiply, `divide_with_remainder`), #3 |
+| 12 | non-elementarity (obstruction) | an integral has no elementary antiderivative, by Liouville-type obstructions for `t = exp(U/V)` or `log(U/V)`: an exponential preimage witness, log limited integration, or a normal simple pole (a Wronskian nonvanishing test, square-freeness, and degree conditions on the certificate's `A`, `D`, `p`, `q`); see the three-case soundness trace below | `obstruction.rs:92`, verdict `:180` | `verin_polynomials::RationalPolynomial` (derivative, multiply, `divide_with_remainder`), #3 |
 | 13 | series, exact | the claimed expansion's sparse jets, with valuations, log weights, and symbolic coefficients (parameters as formal indeterminates), equal the exactly computed ones along the path `a ± t` or `±1/t` | `series.rs:169-174` → `series/exact.rs:333` `verify` | Gaussian, `BTreeMap<Key, Gaussian>` jets with `split_off` (`jet.rs:48,98`), `Expr::to_bits` keys (`exact.rs:226,407`), fuel-bounded reader (`exact.rs:197`, good for Aeneas) |
 | 14 | series, closed | Taylor coefficients at a numeric centre by forward-mode jets, with a closed exact evaluation | `series.rs:227` → `sampling.rs:104` | jets, closed-claim rule (B3, B13) |
 | 15 | limits of rational functions at `±∞` | from the leading coefficients and degrees of numerator and denominator in the one atom | `limits/rational.rs:21`, verdicts `:57`, `:64` | Reading, Gaussian, Evaluator |
@@ -823,10 +822,9 @@ theorem series_sound : verify e S = true →
 
 Each stage lands with its extraction (`just extract-checking --check` in the
 gate), its Lean proof, a property test of the native fast path against the
-verified core where one exists, and a must-fail test per bug it closes. "Lane"
-means one Pi or Claude lane; stages on separate lines can run at the same time.
+verified core where one exists, and a must-fail test per bug it closes. Independent stages can proceed in parallel.
 
-**Stage 0: fix and fence. No extraction; one lane; blocks nothing else.**
+**Stage 0: fix and fence. No extraction; blocks nothing else.**
 
 - Fix B1 to B14, each with a must-fail test in `crates/checking/tests/checking/`.
 - Bind every certificate's claim to its payload. `check_certificate` recomputes
@@ -838,7 +836,7 @@ means one Pi or Claude lane; stages on separate lines can run at the same time.
   inventory), so those paths become `numerically_checked` or keep a recorded
   exception pending open question 1.
 
-**Stage 1: Gaussian rationals. The smallest trust-root win; one lane.**
+**Stage 1: Gaussian rationals. The smallest trust-root win.**
 
 - Move `gaussian.rs` to `core/gaussian.rs`, then create `just extract-checking`
   and `Verin.Verified.Checking.Gaussian`.
@@ -854,7 +852,7 @@ means one Pi or Claude lane; stages on separate lines can run at the same time.
   verifies a component, not a whole checker; `Checks::verified` stays false
   for checkers that use this component.
 
-**Stage 2: closed exact checks. Depends on 1. Two lanes in parallel.**
+**Stage 2: closed exact checks. Depends on 1; the two parts are independent.**
 
 - **2a, numbers-only matrices.** Move `PointMatrix` and `row_reduce` into the
   core. Prove multiplication first, which covers `inverse`, `linear_solve`,
@@ -874,15 +872,14 @@ means one Pi or Claude lane; stages on separate lines can run at the same time.
 - **3a.** Represent Gaussian polynomials as pairs of extracted
   `MultivariateRationalPolynomial`s. Prove `vanish_together` and the cross
   products, which needs the open `add` and single-term contracts of
-  `Verin.Verified.Poly.Multivariate` that the polynomial lane is proving now.
-  Coordinate with the `poly-contract-proofs` worktree and do not duplicate it.
+  `Verin.Verified.Poly.Multivariate`.
 - **3b.** The reading core over the tree, with `reading_spec`.
 - Once both land, `expand`, `factor`, `cancel`, `together`, exact `simplify`,
   the `expansion`/`factorization` certificates, and the exact ending of
   `rewrite_chain` are proved. This is the biggest single win by call volume.
-- 3a and 3b can be two lanes.
+- 3a and 3b can proceed independently.
 
-**Stage 4: three lanes in parallel, after 3.**
+**Stage 4: three independent components, after 3.**
 
 - **4a, Euler coordinates (`euler.rs`).** Linear forms, the coordinate
   lattice, the wave readings, and the obstruction list. The proof is
@@ -924,8 +921,7 @@ means one Pi or Claude lane; stages on separate lines can run at the same time.
 - **Obstruction** is not scheduled (open question 4).
 
 Parallelism summary: stage 0 runs alone. Stage 1 runs alone. Then 2a ∥ 2b, then
-3a ∥ 3b, then 4a ∥ 4b ∥ 4c, then 5, and 6 as lanes free up. The
-`poly-contract-proofs` lane's open contracts (multivariate `add`, single-term
+3a ∥ 3b, then 4a ∥ 4b ∥ 4c, then 5, and 6. The open polynomial contracts (multivariate `add`, single-term
 multiplication, and the division loop trace) are on the critical path for 3a.
 
 ### Stage 3a as built: Gaussian polynomial identities

@@ -304,8 +304,7 @@ fn class_name(kind: Type) -> &'static str {
 }
 
 // A Python property has no argument slot. Its operation still uses the
-// shared dispatch and inherits the scope limits. Lane C owns the removal
-// of the old simplify-specific `budget` parameter.
+// shared dispatch and inherits the scope limits.
 fn budget_keyword(operation: &Operation) -> bool {
     operation.style != CallStyle::Property && operation.has_call_budget()
 }

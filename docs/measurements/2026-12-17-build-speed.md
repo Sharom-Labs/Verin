@@ -7,16 +7,9 @@ Two iteration-speed questions, measured on branch `build-speed`:
 - **B.** Can the hash tables keyed by Cedar-assigned identifiers use a
   fixed-seed hasher, and does that make instruction counts repeatable?
 
-Machine: 8 cores (4P + 4E), 24 GB, macOS; rustc 1.99 (Homebrew) until 13:15,
-then rustup's 1.100.1 (now pinned on main); sccache as `rustc-wrapper` (user
-config); Apple `ld` (ld-prime, `ld-1267`). Other lanes
-were building and benchmarking throughout: load averages ran from 4 to 93
-(an Aeneas extraction alone holds about six cores, whatever the cargo job
-cap). Wall times are therefore only compared within back-to-back pairs
-(A/B/A/B, alternating which goes first), with the 1-minute load average
-recorded at each start, and reported as ratios. From 12:05 the machine-local
-A machine-local Cargo configuration caps every cargo run at 2 jobs; all final
-pairs run at 2 jobs.
+The measurements used macOS and two Rust toolchains; each before/after pair
+used the same toolchain. Wall times are compared only within back-to-back
+pairs because of background load. The final pairs used two Cargo jobs.
 
 ## A. Edit-to-test
 
@@ -76,8 +69,7 @@ units as a signature edit):
 
 Neither changes any release or bench artifact.
 
-Same toolchain on both sides of every pair. The coordinator replaced
-Homebrew's rustc 1.99 with rustup's 1.100.1 at 13:15, so there are two sets.
+Each pair uses one toolchain: either Rust 1.99 or the pinned Rust 1.100.1.
 
 Before/after: back-to-back pairs, the build command as the runner runs it
 (`cargo test --no-run`, plus `--tests` on the branch) after one edit; load =
@@ -124,11 +116,9 @@ the above.
   calibration, instruction, and memory measurements nextest lacks; nextest's
   process-per-test model would add about 1,400 process starts. It does not
   touch build time, which is 99% of edit-to-test.
-- **Job scaling** (the coordinator's question, a kernel edit through the
-  whole runner, `CARGO_BUILD_JOBS` and `--workers` 1, 2, 4, 4, 2, 1):
-  measured at 12:45–12:52 through
-  the whole runner while an Aeneas extraction held about six cores and with
-  Homebrew's 1.99: 80–91 s at 1 job, 85–95 s at 2, 70–77 s at 4. Not
+- **Job scaling** (a kernel edit through the test runner, changing
+  `CARGO_BUILD_JOBS` and `--workers`): measured under background load
+  with Rust 1.99: 80–91 s at 1 job, 85–95 s at 2, 70–77 s at 4. Not
   trustworthy. The unit timings answer the question better: at 2 jobs, a
   kernel edit's units keep both jobs busy the whole time (sum of unit times
   ÷ span = 1.93–1.98 in all twelve 1.100.1 builds above), and the critical
@@ -142,8 +132,8 @@ the above.
 
 ### Test profile: optimize hot crates?
 
-The coordinator asked whether optimizing hot crates in the test profile
-keeps certificate checks under 1 ms. Two variants against the current
+Can optimizing hot crates in the test profile keep certificate checks
+under 1 ms? Two variants against the current
 settings (`opt-level` 0 except arithmetic and generate at 2), full regular
 tier, per-test instructions from the runner (robust to load):
 
@@ -333,8 +323,8 @@ Nothing is slower.
 
 ## C. Follow-up (branch `build-speed-2`)
 
-Same machine and toolchain (rustc 1.100.1), 2 jobs, load 34 to 81
-throughout (other lanes building). Each structural change was measured
+Same machine and toolchain (rustc 1.100.1), two jobs, under contention.
+Each structural change was measured
 against the commit before it: an A/B pair run twice in alternating order,
 the same probe edit (a private function added to `lib.rs` of the kernel, and
 of calculus as a leaf area), `cargo test --workspace --no-run --tests`
