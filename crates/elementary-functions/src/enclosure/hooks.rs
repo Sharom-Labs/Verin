@@ -14,7 +14,7 @@ use super::balls::top;
 use super::complex::Complex;
 use super::{
     decode, encode, fast_inverse, hyperbolic, invalid, inverse_hyperbolic,
-    inverse_hyperbolic_tangent, inverse_trigonometric, point_angle, precision,
+    inverse_hyperbolic_tangent, inverse_trigonometric, point_angle, precision, unary_input,
 };
 
 /// Sizes beyond `2^(2^20)` (and gaps between midpoint and radius beyond
@@ -72,10 +72,7 @@ fn unary(
     function: impl FnOnce(&Complex, u64, &Run) -> Result<Complex, Error>,
 ) -> Result<Value, Error> {
     let bits = precision(arguments.first())?;
-    let [_, argument] = arguments else {
-        return Err(invalid("expected the precision and one argument"));
-    };
-    let z = decode(argument)?;
+    let z = unary_input(arguments)?;
     ordinary(&z)?;
     Ok(encode(&function(&z, bits, ctx.run())?))
 }

@@ -269,10 +269,15 @@ impl<'c, 'w> Evaluator<'c, 'w> {
                 _ => Evaluation::Undecided,
             });
         }
-        let Some(hook) = self.enclosures.hook(function) else {
+        let Some(precision) = self.box_precision() else {
             return Ok(Evaluation::Unknown);
         };
-        let Some(precision) = self.box_precision() else {
+        if let [Evaluation::Value(value)] = values
+            && let Some(result) = self.enclosures.point(function, value, precision)
+        {
+            return classify(result);
+        }
+        let Some(hook) = self.enclosures.hook(function) else {
             return Ok(Evaluation::Unknown);
         };
         let result = match values {
@@ -362,9 +367,16 @@ impl<'c, 'w> Evaluator<'c, 'w> {
             && value.is_real()
             && value.real.numerator() == &Integer::ONE
             && value.real.denominator().to_i64() == Some(2)
-            && let Some(root) = self.enclosures.hook(BuiltinFunction::Sqrt.id())
         {
-            return classify(self.enclosures.call(root, &[self.box_of(base)?], precision));
+            let sqrt = BuiltinFunction::Sqrt.id();
+            if let Evaluation::Value(value) = base
+                && let Some(result) = self.enclosures.point(sqrt, value, precision)
+            {
+                return classify(result);
+            }
+            if let Some(root) = self.enclosures.hook(sqrt) {
+                return classify(self.enclosures.call(root, &[self.box_of(base)?], precision));
+            }
         }
         self.enclosures.power(
             &self.box_of(base)?,

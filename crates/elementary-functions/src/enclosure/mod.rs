@@ -115,16 +115,45 @@ fn encode(value: &Complex) -> Value {
     Value::List(parts)
 }
 
+/// Decode the usual unary box or the allocation-free exact point form.
+fn unary_input(arguments: &[Value]) -> Result<Complex, Error> {
+    let point = |mantissa: &Integer, exponent: &Integer| {
+        let exponent = exponent
+            .to_i64()
+            .ok_or_else(|| invalid("an exponent is too large"))?;
+        Ok::<_, Error>(Ball::from_dyadic(Dyadic::from_parts(
+            mantissa.clone(),
+            exponent,
+        )?))
+    };
+    match arguments {
+        [_, argument] => decode(argument),
+        [_, Value::Integer(a), Value::Integer(b)] => Ok(Complex::real(point(a, b)?)),
+        [
+            _,
+            Value::Integer(a),
+            Value::Integer(b),
+            Value::Integer(c),
+            Value::Integer(d),
+        ] => Ok(Complex {
+            real: point(a, b)?,
+            imaginary: point(c, d)?,
+        }),
+        _ => Err(invalid("expected the precision and one argument")),
+    }
+}
+
 fn unary(
     ctx: &Ctx<'_>,
     arguments: &[Value],
     function: fn(&Complex, u64, &verin_execution::Run) -> Result<Complex, Error>,
 ) -> Result<Value, Error> {
     let bits = precision(arguments.first())?;
-    let [_, argument] = arguments else {
-        return Err(invalid("expected the precision and one argument"));
-    };
-    Ok(encode(&function(&decode(argument)?, bits, ctx.run())?))
+    Ok(encode(&function(
+        &unary_input(arguments)?,
+        bits,
+        ctx.run(),
+    )?))
 }
 
 fn nullary(

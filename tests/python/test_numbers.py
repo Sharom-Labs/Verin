@@ -379,6 +379,23 @@ def test_decimal_square_root_encloses_one_correctly_rounded_value(numerator, den
         assert Decimal(hi.numerator) / Decimal(hi.denominator) == expected
 
 
+def test_numeric_encloses_the_principal_root_of_a_complex_dyadic_point():
+    from fractions import Fraction
+    from verin import Condition, Expression
+
+    a, b = Fraction(5, 4), Fraction(-3, 8)
+    rectangle = Expression.parse(f"sqrt({a} + ({b})*I)").numeric().enclosure
+    namespace = {"Interval": lambda lo, hi, *ends: (lo, hi),
+                 "Condition": Condition, "Rational": Fraction}
+    u, v = (eval(repr(part), namespace) for part in (rectangle.real, rectangle.imaginary))
+    assert u[0] > 0 and v[1] < 0
+    norm_squared = a*a + b*b
+    for (lo, hi), offset in [(u, -a), ((-v[1], -v[0]), a)]:
+        # The exact positive component x obeys 2*x² + offset = |a + bi|.
+        lower, upper = 2*lo*lo + offset, 2*hi*hi + offset
+        assert 0 < lower and lower**2 <= norm_squared <= upper**2
+
+
 @pytest.mark.parametrize(("midpoint", "below", "above", "digits", "delta_bits"), [
     ("9.95", "9.9", "10", 2, 48),
     ("10.5", "10", "11", 2, 48),

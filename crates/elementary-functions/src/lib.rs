@@ -71,6 +71,11 @@ use verin_kernel::{
 /// `log`), never a junk value.
 pub const ENCLOSURE: &str = "enclosure";
 
+// Optional unary convention for an exact dyadic point: the precision,
+// then the real and optional imaginary mantissa/exponent pairs. The
+// result is the same box as for the usual ENCLOSURE property.
+const POINT_ENCLOSURE: &str = "point_enclosure";
+
 /// The per-function property `Flag(true)` of a total function: a call is
 /// a finite complex value wherever its arguments are defined. The core
 /// functions' erasure check reads it (core's `TOTAL`, the same name), so
@@ -129,6 +134,7 @@ fn construct_notation(
 /// Registers the functions, constants, and their enclosures.
 pub fn register(builder: &mut RegistryBuilder) -> Result<(), RegistrationError> {
     let key = builder.property_key(ENCLOSURE);
+    let point = builder.property_key(POINT_ENCLOSURE);
     let total = builder.property_key(TOTAL);
     type Entry = (
         BuiltinFunction,
@@ -186,6 +192,7 @@ pub fn register(builder: &mut RegistryBuilder) -> Result<(), RegistrationError> 
         let id = builder.builtin_function(function, descriptor(name, 1, Some(construct), facts))?;
         if let Some(hook) = enclosure {
             builder.function_property(id, key, PropertyValue::Native(hook))?;
+            builder.function_property(id, point, PropertyValue::Native(hook))?;
         }
         if matches!(
             function,
@@ -208,7 +215,7 @@ pub fn register(builder: &mut RegistryBuilder) -> Result<(), RegistrationError> 
     let unit = Some(constants::imaginary_unit as ConstructRule);
     let unit = builder.function(descriptor(constants::IMAGINARY_UNIT, 0, unit, None))?;
     builder.function_property(unit, key, PropertyValue::Native(enclosure::imaginary_unit))?;
-    register_named(builder, key, total)?;
+    register_named(builder, key, point, total)?;
     for (name, construct) in reciprocal::RULES {
         builder.function(descriptor(name, 1, Some(construct), None))?;
     }
@@ -225,6 +232,7 @@ pub fn register(builder: &mut RegistryBuilder) -> Result<(), RegistrationError> 
 fn register_named(
     builder: &mut RegistryBuilder,
     key: verin_kernel::PropertyKey,
+    point: verin_kernel::PropertyKey,
     total: verin_kernel::PropertyKey,
 ) -> Result<(), RegistrationError> {
     use names::Named;
@@ -299,6 +307,9 @@ fn register_named(
             Some(facts),
         ))?;
         builder.function_property(id, key, PropertyValue::Native(enclosure))?;
+        if named.arity() == 1 {
+            builder.function_property(id, point, PropertyValue::Native(enclosure))?;
+        }
         if named.is_total() {
             builder.function_property(id, total, PropertyValue::Flag(true))?;
         }

@@ -6,7 +6,7 @@
 
 use std::cmp::Ordering;
 
-use verin_arithmetic::{Ball, Dyadic, Integer};
+use verin_arithmetic::{Ball, Dyadic, Integer, Rational};
 use verin_kernel::{
     BuiltinFunction, Ctx, Error, ErrorKind, FunctionId, Implementation, PropertyKey, PropertyValue,
     Value,
@@ -15,9 +15,14 @@ use verin_kernel::{
 use super::boxes::ComplexBox;
 use super::compare::sign;
 use super::evaluate::Evaluation;
+use super::gaussian::Gaussian;
 
 /// The registry property holding a function's enclosure hook.
 pub(crate) const ENCLOSURE: &str = "enclosure";
+
+/// A unary hook for a precision and one (real) or two (complex) exact
+/// dyadics, each given by a mantissa and exponent. The result is the usual box.
+const POINT_ENCLOSURE: &str = "point_enclosure";
 
 /// The registry property of functions whose calls are constants whatever
 /// their arguments' form (`root(#1 ↦ p(#1), k)`): a hook taking a
@@ -70,6 +75,17 @@ fn decode(value: Value) -> Option<ComplexBox> {
     Some(ComplexBox {
         real: decode_ball([a, b, c, d])?,
         imaginary: decode_ball([e, f, g, h])?,
+    })
+}
+
+fn decode_result(value: Value) -> Result<ComplexBox, Error> {
+    decode(value).ok_or_else(|| {
+        Error::new(
+            ErrorKind::InvalidArgument {
+                parameter: ENCLOSURE.into(),
+            },
+            "an enclosure hook returned something other than a box",
+        )
     })
 }
 
@@ -133,6 +149,42 @@ impl<'c, 'w> Enclosures<'c, 'w> {
         }
     }
 
+    /// Pass an exact short point without first building an intermediately
+    /// boxed value and encoding it as a heap-allocated argument.
+    pub(crate) fn point(
+        &self,
+        function: FunctionId,
+        value: &Gaussian,
+        precision: u64,
+    ) -> Option<Result<ComplexBox, Error>> {
+        if precision > 64 {
+            return None;
+        }
+        let component = |q: &Rational| {
+            let denominator = q.denominator().to_i64()? as u64;
+            if !denominator.is_power_of_two() || q.numerator().bit_length() > precision {
+                return None;
+            }
+            Some([
+                Value::Integer(q.numerator().clone()),
+                Value::Integer(Integer::from_i64(-i64::from(denominator.trailing_zeros()))),
+            ])
+        };
+        let [a, b] = component(&value.real)?;
+        let key = self.ctx.registry().property_key(POINT_ENCLOSURE)?;
+        let PropertyValue::Native(hook) = self.ctx.property(function, key)? else {
+            return None;
+        };
+        let bits = Value::Integer(Integer::from_u64(precision));
+        let result = if value.is_real() {
+            hook(self.ctx, &[bits, a, b])
+        } else {
+            let [c, d] = component(&value.imaginary)?;
+            hook(self.ctx, &[bits, a, b, c, d])
+        };
+        Some(result.and_then(decode_result))
+    }
+
     /// `function(arguments)` on boxes through its hook.
     pub(crate) fn call(
         &self,
@@ -152,14 +204,7 @@ impl<'c, 'w> Enclosures<'c, 'w> {
                 hook(self.ctx, &values)
             }
         }?;
-        decode(result).ok_or_else(|| {
-            Error::new(
-                ErrorKind::InvalidArgument {
-                    parameter: ENCLOSURE.into(),
-                },
-                "an enclosure hook returned something other than a box",
-            )
-        })
+        decode_result(result)
     }
 
     /// The principal power `base^exponent` on boxes, by Verin's power
