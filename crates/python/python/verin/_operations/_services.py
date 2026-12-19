@@ -11,5 +11,5 @@ class EvaluationMethods:
     __slots__ = ()
 
     def evaluate(self):
-        """Computes pending operations or continues stopped calls, and releases holds."""
+        """Computes pending operations, continues stopped calls, releases holds, and finishes compact exact arithmetic."""
         return self._evaluate()

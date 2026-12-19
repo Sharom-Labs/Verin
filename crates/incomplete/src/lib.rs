@@ -114,7 +114,8 @@ impl Reason {
         ))
     }
 
-    fn from_key(key: &str) -> Option<Self> {
+    #[doc(hidden)]
+    pub fn from_key(key: &str) -> Option<Self> {
         Self::ALL.into_iter().find(|reason| reason.key() == key)
     }
 }

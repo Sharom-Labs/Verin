@@ -1,9 +1,9 @@
 //! Explicit evaluation observes pending operations or retries stopped calls,
-//! then releases holds.
+//! then releases holds and finishes compact exact computations.
 //! Ordinary observation never releases holds.
 
 use std::collections::HashMap;
-use verin_kernel::{BuiltinFunction, Ctx, Error, Expr, FactBits, NodeView, Value};
+use verin_kernel::{BuiltinFunction, Ctx, Error, Expr, NodeView, Value};
 
 use crate::{CallOutcome, evaluate_incomplete, run_intrinsic};
 
@@ -12,7 +12,7 @@ use crate::{CallOutcome, evaluate_incomplete, run_intrinsic};
 pub fn evaluate_outcome(ctx: &Ctx<'_>, name: &str, e: Expr) -> Result<CallOutcome, Error> {
     run_intrinsic(ctx, name, &[Value::Expr(e)], Default::default(), |ctx| {
         let value = evaluate_incomplete(ctx, e)?;
-        Ok(Value::Expr(release(ctx, value)?))
+        Ok(Value::Expr(materialize(ctx, value)?))
     })
 }
 
@@ -27,20 +27,27 @@ pub fn evaluate_dynamic(ctx: &Ctx<'_>, e: Expr) -> Result<(CallOutcome, Option<S
     }
 }
 
-fn release(ctx: &Ctx<'_>, root: Expr) -> Result<Expr, Error> {
-    let held = |e| Ok::<_, Error>(ctx.facts(e)?.bits.contains(FactBits::HAS_HOLD));
-    if !held(root)? {
-        return Ok(root);
-    }
+fn materialize(ctx: &Ctx<'_>, root: Expr) -> Result<Expr, Error> {
+    let stopped = ctx.registry().property_key("unevaluated_operation");
     let mut memo = HashMap::new();
     let mut stack = vec![(root, false)];
     while let Some((e, rebuilding)) = stack.pop() {
-        if memo.contains_key(&e) || !held(e)? {
+        if memo.contains_key(&e) {
             continue;
         }
         ctx.check()?;
         let node = ctx.view(e)?;
         if !rebuilding {
+            if let NodeView::Call { function, .. } = node
+                && let Some(verin_kernel::PropertyValue::Text(reason)) =
+                    stopped.and_then(|key| ctx.property(function, key))
+                && verin_incomplete::Reason::from_key(reason).is_some()
+            {
+                // A diagnostic's inputs are an inert retry recipe, not work
+                // the exact evaluator or hold release may do independently.
+                memo.insert(e, e);
+                continue;
+            }
             stack.push((e, true));
             let mut push = |children: &[Expr]| stack.extend(children.iter().map(|&x| (x, false)));
             match node {
@@ -70,11 +77,28 @@ fn release(ctx: &Ctx<'_>, root: Expr) -> Result<Expr, Error> {
             NodeView::Call {
                 function,
                 arguments,
-            } => ctx.construct(function, &all(arguments))?,
-            NodeView::Apply { head, arguments } => ctx.apply(one(head), &all(arguments))?,
-            NodeView::Guarded { value, conditions } => ctx.guarded(one(value), &all(conditions))?,
-            NodeView::Lambda { arity, body } => ctx.lambda(arity, one(body))?,
-            NodeView::Operator { formula, .. } => {
+            } => {
+                let rebuilt = if arguments.iter().any(|&arg| one(arg) != arg) {
+                    ctx.construct(function, &all(arguments))?
+                } else {
+                    e
+                };
+                verin_core_functions::evaluate_exact_call(ctx, rebuilt)?
+            }
+            NodeView::Apply { head, arguments }
+                if one(head) != head || arguments.iter().any(|&arg| one(arg) != arg) =>
+            {
+                ctx.apply(one(head), &all(arguments))?
+            }
+            NodeView::Guarded { value, conditions }
+                if one(value) != value || conditions.iter().any(|&arg| one(arg) != arg) =>
+            {
+                ctx.guarded(one(value), &all(conditions))?
+            }
+            NodeView::Lambda { arity, body } if one(body) != body => {
+                ctx.lambda(arity, one(body))?
+            }
+            NodeView::Operator { formula, .. } if one(formula) != formula => {
                 // A changed formula cannot claim the original workspace name.
                 ctx.restore_operator(None, one(formula))?
             }

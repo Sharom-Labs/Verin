@@ -1,7 +1,7 @@
 //! Explicit evaluation may continue a stopped computation. Merely printing
 //! or inspecting the same expression never dispatches its invocation.
 
-use verin_kernel::{Ctx, Error, Expr, NodeView, Value};
+use verin_kernel::{Ctx, Error, Expr, IncompletePart, NodeView, Value};
 
 use crate::{
     CallOutcome, CallResultKind, RewritingOperations, operation_signature, run_intrinsic,
@@ -138,17 +138,19 @@ pub fn retry_value(ctx: &Ctx<'_>, part: Expr) -> Result<Option<(CallOutcome, Str
 /// with their arguments checked by the normal operation dispatch.
 #[doc(hidden)]
 pub fn retry_incomplete(ctx: &Ctx<'_>, value: Expr) -> Result<Expr, Error> {
+    // Use unwrapped dispatch: if inspecting the input runs out of time,
+    // the caller must report a stopped evaluation, not a stopped inspection.
+    let inspect = |ctx: &Ctx<'_>| ctx.call_named("incomplete_parts", &[Value::Expr(value)]);
     let parts = if ctx.recording() {
         let mut settings = ctx.settings().clone();
         std::sync::Arc::make_mut(&mut settings).recording = false;
-        ctx.with_settings(settings, |ctx| {
-            ctx.incomplete_parts(value, Default::default())
-        })?
+        ctx.with_settings(settings, inspect)?
     } else {
-        ctx.incomplete_parts(value, Default::default())?
+        inspect(ctx)?
     };
     let mut replacements = Vec::new();
-    for entry in parts {
+    for part in crate::into_list("incomplete_parts", parts)? {
+        let entry = IncompletePart::from_value("incomplete_parts", part)?;
         let Some(result) = retry_call(ctx, entry.part, false)? else {
             continue;
         };

@@ -137,6 +137,17 @@ def test_stopped_factor_prints_and_round_trips_as_an_inert_invocation(power, cap
         assert stopped.evaluate() == source.factor()
 
 
+def test_a_stopped_exact_evaluation_can_be_retried():
+    from math import factorial
+    from verin import Integer
+
+    source = Expression.parse("factorial(2000)")
+    with settings(time_limit=0.000001):
+        stopped = source.evaluate()
+    assert_time_limit(stopped)
+    assert stopped.evaluate() == Integer(factorial(2000))
+
+
 def test_the_scoped_timeout_prints_a_reason_before_the_factor_call(capsys):
     x = Expression.parse("x")
     polynomial = x**40 - 1
@@ -176,6 +187,11 @@ def test_incomplete_reason_spelling_is_exact_and_the_head_is_inert():
     with pytest.raises(UnknownName, match="time limit") as error:
         Expression.parse('incomplete("time lmit", factor(x))')
     assert error.value.suggestions == ["time limit"]
+
+
+def test_evaluation_does_not_materialize_inputs_of_an_unretryable_marker():
+    stopped = Expression.parse('incomplete("interrupted", unavailable(hold(x), factorial(3000)))')
+    assert stopped.evaluate() == stopped
 
 
 @pytest.mark.slow
