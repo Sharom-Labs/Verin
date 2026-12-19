@@ -33,15 +33,19 @@ const FINE: u64 = BITS + 80;
 
 fn check(ctx: &Ctx<'_>, name: &str, args: &[Region], approximate: Integer, error: u64) {
     let function = ctx.registry().function(name).unwrap();
-    let actual = enclose(ctx, function, args, BITS).unwrap();
-    assert!(actual.narrower_than(BITS as i64 - 8));
     let midpoint = Dyadic::from_parts(approximate, -(FINE as i64)).unwrap();
     let radius = Dyadic::from_parts(Integer::from_u64(error), -(FINE as i64)).unwrap();
-    let difference = actual.real.midpoint().subtract(&midpoint).unwrap().abs();
-    assert!(
-        difference.add(&radius).unwrap() <= *actual.real.radius(),
-        "{name}"
-    );
+    // Ascending and then descending requests cross the short-series
+    // boundary and exercise both a constant's cold and reused enclosures.
+    for bits in [53, 64, 88, BITS, 53] {
+        let actual = enclose(ctx, function, args, bits).unwrap();
+        assert!(actual.narrower_than(bits as i64 - 8));
+        let difference = actual.real.midpoint().subtract(&midpoint).unwrap().abs();
+        assert!(
+            difference.add(&radius).unwrap() <= *actual.real.radius(),
+            "{name} at {bits} bits"
+        );
+    }
 }
 
 #[test]

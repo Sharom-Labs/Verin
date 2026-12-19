@@ -29,8 +29,11 @@ mod logarithm;
 mod near_zero;
 pub(crate) mod parts;
 mod point_angle;
+mod short_constants;
 mod square_root;
 mod trigonometric;
+
+use std::sync::Mutex;
 
 use verin_arithmetic::{Ball, Dyadic, Integer};
 use verin_kernel::{Ctx, Error, ErrorKind, Value};
@@ -169,7 +172,22 @@ pub(crate) fn pi(ctx: &Ctx<'_>, arguments: &[Value]) -> Result<Value, Error> {
 }
 
 pub(crate) fn euler(ctx: &Ctx<'_>, arguments: &[Value]) -> Result<Value, Error> {
-    nullary(ctx, arguments, complex::constant_euler)
+    // Bounded per-precision cache. Keep the lock out of computation so a
+    // cancelled worker cannot leave an incomplete enclosure in the cache.
+    static CACHE: Mutex<[Option<(u64, Complex)>; 4]> = Mutex::new([const { None }; 4]);
+    nullary(ctx, arguments, |bits, run| {
+        run.check()?;
+        let index = ((bits ^ (bits >> 4)) % 4) as usize;
+        if let Some((_, known)) = CACHE.lock().unwrap_or_else(|e| e.into_inner())[index]
+            .as_ref()
+            .filter(|(precision, _)| *precision == bits)
+        {
+            return Ok(known.clone());
+        }
+        let result = complex::constant_euler(bits, run)?;
+        CACHE.lock().unwrap_or_else(|e| e.into_inner())[index] = Some((bits, result.clone()));
+        Ok(result)
+    })
 }
 
 pub(crate) fn imaginary_unit(ctx: &Ctx<'_>, arguments: &[Value]) -> Result<Value, Error> {

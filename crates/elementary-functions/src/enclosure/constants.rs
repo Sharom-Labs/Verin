@@ -19,6 +19,7 @@ use super::balls::GUARD;
 use super::fast_constants;
 use super::fixed::{Result, power_of_two, shift_left, shift_right, to_ball};
 use super::limbs::{Magnitude, SignedSum, length_for};
+use super::short_constants;
 
 /// Units of `2^-w` within which a constant at scale `w` is guaranteed.
 pub(crate) const CONSTANT_ERROR: u64 = 3;
@@ -88,6 +89,9 @@ static INVERSE_TANGENT_OF_EIGHTHS: [Cache; 7] = [const { Cache::new() }; 7];
 
 /// `π` at `scale`, within [`CONSTANT_ERROR`] units.
 pub(crate) fn pi(scale: u64, run: &Run) -> Result<Integer> {
+    if scale <= short_constants::SCALE {
+        return short_constants::pi(scale, run);
+    }
     PI.get(scale, run, |scale, run| {
         if scale >= fast_constants::THRESHOLD {
             fast_constants::pi(scale, run)
@@ -105,6 +109,9 @@ pub(crate) fn pi_ball(precision: u64, run: &Run) -> Result<Ball> {
 
 /// `log 2` at `scale`, within [`CONSTANT_ERROR`] units.
 pub(crate) fn logarithm_of_two(scale: u64, run: &Run) -> Result<Integer> {
+    if scale <= short_constants::SCALE {
+        return short_constants::logarithm_of_two(scale, run);
+    }
     LOGARITHM_OF_TWO.get(scale, run, |scale, run| {
         if scale >= fast_constants::THRESHOLD {
             fast_constants::logarithm_of_two(scale, run)
