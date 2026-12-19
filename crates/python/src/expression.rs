@@ -10,7 +10,7 @@ use pyo3::IntoPyObjectExt;
 use pyo3::basic::CompareOp;
 use pyo3::prelude::*;
 use verin::{
-    BuiltinFunction, Ctx, Error, ErrorKind, Expr, Integer, NodeKind, PrintingOperations,
+    BuiltinFunction, Ctx, Error, ErrorKind, Expr, FactBits, Integer, NodeKind, PrintingOperations,
     ToTextForm, ToTextOptions,
 };
 
@@ -64,10 +64,25 @@ fn apply_arithmetic(
     /// Subtraction is adding the product with -1; division is multiplying
     /// by the power -1.
     use BuiltinFunction::{Add, Multiply, Power};
-    if let Some(value) = verin::matrix_binary(ctx, operation, a, b)? {
+    // Shape and pending are carried by the same facts. Check both before
+    // following the matrix and forcing paths, which must keep their order.
+    let left = ctx.facts(a)?;
+    let right_pending;
+    if left.domain.shape.is_some() || {
+        let right = ctx.facts(b)?;
+        right_pending = right.bits.0 & FactBits::HAS_PENDING != 0;
+        right.domain.shape.is_some()
+    } {
+        let value =
+            verin::matrix_binary(ctx, operation, a, b)?.expect("a matrix operand was observed");
         return Ok((value, ctx.node_kind(value)?));
     }
-    let (forced_a, forced_b) = (ctx.force_tree(a)?, ctx.force_tree(b)?);
+    let forced_a = if left.bits.0 & FactBits::HAS_PENDING != 0 {
+        ctx.force_tree(a)?
+    } else {
+        a
+    };
+    let forced_b = if right_pending { ctx.force_tree(b)? } else { b };
     if (forced_a, forced_b) != (a, b)
         && let Some(value) = verin::matrix_binary(ctx, operation, forced_a, forced_b)?
     {

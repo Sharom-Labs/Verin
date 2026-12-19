@@ -1,6 +1,7 @@
 //! Arithmetic on rounded operands. Decode the stored dyadics exactly,
 //! compute before rounding, then use the same evaluator as the constructor.
 
+use verin_arithmetic::Dyadic;
 use verin_kernel::{BuiltinFunction, Ctx, Error, Expr, NodeView, Value};
 
 use crate::{evaluate, invalid, precision, value};
@@ -73,8 +74,38 @@ fn operator(name: &str) -> Result<Arithmetic, Error> {
     }
 }
 
+/// A small exact operand is already on a binary grid. Do not first
+/// construct a new rational expression to mix it with a Float.
+fn exact_word(ctx: &Ctx<'_>, e: Expr) -> Result<Option<Dyadic>, Error> {
+    let (numerator, exponent) = match ctx.view(e)? {
+        NodeView::Integer(n) => (n, 0),
+        NodeView::Rational(q) => {
+            let Some(d) = q
+                .denominator()
+                .to_i64()
+                .map(|d| d as u64)
+                .filter(|d| d.is_power_of_two())
+            else {
+                return Ok(None);
+            };
+            (q.numerator(), -i64::from(d.trailing_zeros()))
+        }
+        _ => return Ok(None),
+    };
+    if numerator.to_i64().is_none() {
+        return Ok(None);
+    }
+    Ok(Some(Dyadic::from_parts(numerator.clone(), exponent)?))
+}
+
 fn dyadic_pair(ctx: &Ctx<'_>, op: Arithmetic, a: Expr, b: Expr) -> Result<Option<Expr>, Error> {
-    let (Some(a), Some(b)) = (value::read_float(ctx, a)?, value::read_float(ctx, b)?) else {
+    let pair = match (value::read_float(ctx, a)?, value::read_float(ctx, b)?) {
+        (Some(a), Some(b)) => (Some(a), Some(b)),
+        (Some(a), None) => (Some(a), exact_word(ctx, b)?),
+        (None, Some(b)) => (exact_word(ctx, a)?, Some(b)),
+        (None, None) => return Ok(None),
+    };
+    let (Some(a), Some(b)) = pair else {
         return Ok(None);
     };
     if matches!(op, Arithmetic::Divide) && b.is_zero() {

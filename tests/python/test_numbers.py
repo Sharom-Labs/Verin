@@ -447,4 +447,7 @@ def test_float_arithmetic_matches_rounding_an_exact_ratio(mode, n, e, m, f, bits
     left, right = (Float(rational(x), bits=53) for x in [a, b])
     with settings(bits=bits, rounding=mode):
         for op in [add, sub, mul, truediv]:
-            assert op(left, right) == Float(rational(op(a, b)))
+            expected = Float(rational(op(a, b)))
+            assert op(left, right) == expected
+            assert op(left, rational(b)) == expected
+            assert op(rational(a), right) == expected
