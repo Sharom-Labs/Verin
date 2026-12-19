@@ -32,6 +32,29 @@ def test_rounding_changes_float_but_not_an_enclosure(mode, rounded):
     assert result.enclosure == Interval(value, value)
 
 
+@pytest.mark.parametrize(("mode", "boundary", "below", "above"), [
+    ("nearest", 514, 512, 516),
+    ("nearest", -514, -516, -512),
+    ("toward_zero", -512, -512, -510),
+    ("toward_positive_infinity", 512, 512, 516),
+    ("toward_negative_infinity", 512, 510, 512),
+])
+def test_float_refines_a_root_near_a_binary_rounding_boundary(mode, boundary, below, above):
+    from fractions import Fraction
+    from verin import Expression, Float, settings
+
+    # The boundary is exact, but neither result is: a too-wide first box
+    # cannot tell which side of the boundary contains the root.
+    with settings(rounding=mode):
+        for side, expected in [(-1, below), (1, above)]:
+            square = Fraction(boundary, 256)**2 + Fraction(
+                side if boundary > 0 else -side, 1 << 20,
+            )
+            sign = "-" if boundary < 0 else ""
+            source = Expression.parse(f"{sign}sqrt({square})")
+            assert Float(source, bits=8) == Float(Rational(expected, 256), bits=8)
+
+
 def test_float_division_rounds_the_quotient_not_the_reciprocal():
     from verin import Float, settings
 
@@ -302,6 +325,35 @@ def test_approximation_decimal_is_the_rounding_certified_by_its_enclosure(bits):
     assert eval(repr(value), {"pi": pi, "Expression": Expression}) == value
 
 
+@pytest.mark.parametrize(("sign", "square"), [
+    (1, "5/4"),
+    (-1, "5/4"),
+    (1, "1+3/2^52+1/2^60"),  # just above a binary64 rounding boundary
+    (1, "5*2^80"),            # outside the short witness's exponent range
+])
+def test_binary_root_approximation_contains_the_root_and_certifies_rounding(sign, square):
+    from fractions import Fraction
+    from pickle import dumps, loads
+    from verin import Condition, Expression
+
+    source = Expression.parse(f"{'' if sign > 0 else '-'}sqrt({square})")
+    approximation = source.numeric(bits=53)
+    restored = loads(dumps(approximation))
+    assert restored == approximation
+    assert restored.enclosure == approximation.enclosure
+    lo, hi = eval(repr(restored.enclosure), {
+        "Interval": lambda a, b, *_: (Fraction(a), Fraction(b)),
+        "Condition": Condition,
+        "Rational": Fraction,
+        "Integer": int,
+    })
+    radicand = eval(repr(Expression.parse(square)), {"Rational": Fraction, "Integer": int})
+    a, b = (lo, hi) if sign > 0 else (-hi, -lo)
+    assert 0 < a <= b
+    assert a * a <= radicand <= b * b
+    assert float(lo) == float(hi)
+
+
 @pytest.mark.parametrize("exponent", [-15000, 15000])
 def test_decimal_outside_binary64_keeps_exact_rebuild_and_reports_range(exponent):
     from decimal import Decimal
@@ -347,11 +399,11 @@ def test_high_precision_trigonometric_enclosure_contains_an_independent_series_b
     assert hi - lo < Fraction(1, 1 << bits)
 
 
-def test_high_precision_fractional_power_encloses_the_positive_algebraic_value():
+@pytest.mark.parametrize("bits", [53, 2200])
+def test_fractional_power_encloses_the_positive_algebraic_value(bits):
     from fractions import Fraction
     from verin import Condition, Expression
 
-    bits = 2200
     result = Expression.parse("(5/4)^(3/8)").numeric(bits=bits)
     lo, hi = eval(repr(result.enclosure), {
         "Interval": lambda lo, hi, *ends: (lo, hi), "Condition": Condition, "Rational": Fraction,
@@ -359,3 +411,95 @@ def test_high_precision_fractional_power_encloses_the_positive_algebraic_value()
     # On positive reals, taking eighth powers is strictly increasing.
     assert 0 < lo and lo**8 <= Fraction(125, 64) <= hi**8
     assert hi - lo < Fraction(1, 1 << bits)
+
+
+@pytest.mark.parametrize(("numerator", "denominator", "digits"), [(5, 4, 1000), (5, 32, 53), (5, 512, 1025)])
+def test_decimal_square_root_encloses_one_correctly_rounded_value(numerator, denominator, digits):
+    from decimal import Decimal, localcontext
+    from fractions import Fraction
+    from verin import Condition, Expression
+
+    enclosure = Expression.parse(f"sqrt({numerator}/{denominator})").numeric(digits=digits).enclosure
+    lo, hi = eval(repr(enclosure), {
+        "Interval": lambda lo, hi, *ends: (lo, hi), "Condition": Condition, "Rational": Fraction,
+    })
+    assert 0 < lo and lo**2 <= Fraction(numerator, denominator) <= hi**2
+    with localcontext() as ctx:
+        ctx.prec = digits
+        expected = (Decimal(numerator) / Decimal(denominator)).sqrt()
+        assert Decimal(lo.numerator) / Decimal(lo.denominator) == expected
+        assert Decimal(hi.numerator) / Decimal(hi.denominator) == expected
+
+
+def test_numeric_encloses_the_principal_root_of_a_complex_dyadic_point():
+    from fractions import Fraction
+    from verin import Condition, Expression
+
+    a, b = Fraction(5, 4), Fraction(-3, 8)
+    rectangle = Expression.parse(f"sqrt({a} + ({b})*I)").numeric().enclosure
+    namespace = {"Interval": lambda lo, hi, *ends: (lo, hi),
+                 "Condition": Condition, "Rational": Fraction}
+    u, v = (eval(repr(part), namespace) for part in (rectangle.real, rectangle.imaginary))
+    assert u[0] > 0 and v[1] < 0
+    norm_squared = a*a + b*b
+    for (lo, hi), offset in [(u, -a), ((-v[1], -v[0]), a)]:
+        # The exact positive component x obeys 2*x² + offset = |a + bi|.
+        lower, upper = 2*lo*lo + offset, 2*hi*hi + offset
+        assert 0 < lower and lower**2 <= norm_squared <= upper**2
+
+
+@pytest.mark.parametrize(("midpoint", "below", "above", "digits", "delta_bits"), [
+    ("9.95", "9.9", "10", 2, 48),
+    ("10.5", "10", "11", 2, 48),
+    ("-0.0995", "-0.099", "-0.10", 2, 48),
+    ("9." + "9" * 69 + "5", "9." + "9" * 69, "10", 70, 300),
+    ("1." + "2" * 149 + "5", "1." + "2" * 149, "1." + "2" * 148 + "3", 150, 530),
+])
+def test_decimal_numeric_refines_an_enclosure_across_a_rounding_cell(
+    midpoint, below, above, digits, delta_bits,
+):
+    from decimal import Decimal, localcontext
+    from fractions import Fraction
+    from verin import Condition, Expression
+
+    boundary = Fraction(midpoint)
+    for side, wanted in [(-1, below), (1, above)]:
+        square = boundary**2 + side * Fraction(1, 1 << delta_bits)
+        sign = "-" if boundary < 0 else ""
+        result = Expression.parse(f"{sign}sqrt({square})").numeric(digits=digits)
+        lo, hi = eval(repr(result.enclosure), {
+            "Interval": lambda lo, hi, *ends: (lo, hi), "Condition": Condition, "Rational": Fraction,
+        })
+        small, large = (abs(hi), abs(lo)) if boundary < 0 else (lo, hi)
+        assert 0 < small and small**2 <= square <= large**2
+        with localcontext() as ctx:
+            ctx.prec = digits
+            assert Decimal(lo.numerator) / Decimal(lo.denominator) == Decimal(wanted)
+            assert Decimal(hi.numerator) / Decimal(hi.denominator) == Decimal(wanted)
+
+
+@pytest.mark.parametrize("mode", [
+    "nearest", "toward_zero", "toward_positive_infinity", "toward_negative_infinity",
+])
+@pytest.mark.parametrize(("n", "e", "m", "f", "bits"), [
+    ((1 << 52) + 1, -52, -(1 << 52) + 1, -52, 53),  # cancellation and wide product
+    (1, 0, 1, -53, 53),  # addition halfway; subtraction in the binade below
+    (-9, -85, 5, -7, 53),  # alignment can decline to arbitrary precision
+    ((1 << 52) - 1, 20, 9, -3, 4),  # inexpensive quotient with a sticky bit
+    (7, -2, 3, 0, 120),  # extended precision
+])
+def test_float_arithmetic_matches_rounding_an_exact_ratio(mode, n, e, m, f, bits):
+    from fractions import Fraction
+    from operator import add, mul, sub, truediv
+    from verin import Float, settings
+
+    a = n * Fraction(2)**e
+    b = m * Fraction(2)**f
+    rational = lambda value: Rational(value.numerator, value.denominator)
+    left, right = (Float(rational(x), bits=53) for x in [a, b])
+    with settings(bits=bits, rounding=mode):
+        for op in [add, sub, mul, truediv]:
+            expected = Float(rational(op(a, b)))
+            assert op(left, right) == expected
+            assert op(left, rational(b)) == expected
+            assert op(rational(a), right) == expected

@@ -6,7 +6,7 @@
 
 use std::cmp::Ordering;
 
-use verin_arithmetic::{Ball, Dyadic, Integer};
+use verin_arithmetic::{Ball, Dyadic, Integer, Rational};
 use verin_kernel::{
     BuiltinFunction, Ctx, Error, ErrorKind, FunctionId, Implementation, PropertyKey, PropertyValue,
     Value,
@@ -15,13 +15,22 @@ use verin_kernel::{
 use super::boxes::ComplexBox;
 use super::compare::sign;
 use super::evaluate::Evaluation;
+use super::gaussian::Gaussian;
 
 /// The registry property holding a function's enclosure hook.
 pub(crate) const ENCLOSURE: &str = "enclosure";
 
+/// A unary hook for a precision and one (real) or two (complex) exact
+/// dyadics, each given by a mantissa and exponent. The result is the usual
+/// box, or for a real point an odd word `m` bounding the result between
+/// `(m - 1) * 2^-61` and `(m + 1) * 2^-61`.
+const POINT_ENCLOSURE: &str = "point_enclosure";
+
 /// The registry property of functions whose calls are constants whatever
 /// their arguments' form (`root(#1 ↦ p(#1), k)`): a hook taking a
-/// precision and the call itself, returning one box.
+/// precision and the call itself, returning one box. A short integer instead
+/// certifies the real value within one unit of that midpoint on the 2^-61
+/// grid.
 pub(crate) const CONSTANT_ENCLOSURE: &str = "constant_enclosure";
 
 /// The enclosure hooks of one registry.
@@ -45,7 +54,7 @@ fn encode(value: &ComplexBox) -> Value {
     Value::List(parts)
 }
 
-fn decode_ball(parts: &[Value]) -> Option<Ball> {
+fn decode_ball(parts: [Value; 4]) -> Option<Ball> {
     let [
         Value::Integer(mantissa),
         Value::Integer(exponent),
@@ -55,19 +64,36 @@ fn decode_ball(parts: &[Value]) -> Option<Ball> {
     else {
         return None;
     };
-    let midpoint = Dyadic::from_parts(mantissa.clone(), exponent.to_i64()?).ok()?;
-    let radius = Dyadic::from_parts(radius_mantissa.clone(), radius_exponent.to_i64()?).ok()?;
+    let midpoint = Dyadic::from_parts(mantissa, exponent.to_i64()?).ok()?;
+    let radius = Dyadic::from_parts(radius_mantissa, radius_exponent.to_i64()?).ok()?;
     Ball::new(midpoint, &radius).ok()
 }
 
-fn decode(value: &Value) -> Option<ComplexBox> {
-    match value {
-        Value::List(parts) if parts.len() == 8 => Some(ComplexBox {
-            real: decode_ball(&parts[..4])?,
-            imaginary: decode_ball(&parts[4..])?,
-        }),
-        _ => None,
-    }
+fn decode(value: Value) -> Option<ComplexBox> {
+    let Value::List(parts) = value else {
+        return None;
+    };
+    // The result is owned. Transfer its mantissas into the dyadics
+    // instead of allocating a second copy of every wide integer.
+    let [a, b, c, d, e, f, g, h]: [Value; 8] = parts.try_into().ok()?;
+    Some(ComplexBox {
+        real: decode_ball([a, b, c, d])?,
+        imaginary: decode_ball([e, f, g, h])?,
+    })
+}
+
+fn decode_result(value: Value) -> Result<ComplexBox, Error> {
+    decode(value).ok_or_else(invalid_box)
+}
+
+#[cold]
+fn invalid_box() -> Error {
+    Error::new(
+        ErrorKind::InvalidArgument {
+            parameter: ENCLOSURE.into(),
+        },
+        "an enclosure hook returned an invalid box",
+    )
 }
 
 /// The evaluation a box computation gives: `Undefined` where the value is
@@ -75,7 +101,7 @@ fn decode(value: &Value) -> Option<ComplexBox> {
 /// (more precision may decide), `Unknown` where the hook refuses the input.
 pub(crate) fn classify(result: Result<ComplexBox, Error>) -> Result<Evaluation, Error> {
     match result {
-        Ok(value) => Ok(Evaluation::Approximate(Box::new(value))),
+        Ok(value) => Ok(Evaluation::Approximate(value)),
         Err(error) => match error.kind {
             ErrorKind::Undefined { .. } => Ok(Evaluation::Undefined),
             ErrorKind::PrecisionNotReached => Ok(Evaluation::Undecided),
@@ -113,12 +139,28 @@ impl<'c, 'w> Enclosures<'c, 'w> {
             Value::Expr(call),
         ];
         let result = hook(self.ctx, &values)?;
-        decode(&result).ok_or_else(|| {
+        if let Value::Integer(prefix) = &result
+            && let Some(word) = prefix.to_i64()
+        {
+            const EXPONENT: i64 = -61;
+            // Normalize in the word before handing the parts to Dyadic.
+            // Its generic integer shift can allocate even for one limb.
+            let zeros = word.trailing_zeros().min(63);
+            let midpoint = Dyadic::from_parts(
+                Integer::from_i64(word >> zeros),
+                EXPONENT + i64::from(zeros),
+            )?;
+            return Ok(ComplexBox::real(Ball::new(
+                midpoint,
+                &Dyadic::power_of_two(EXPONENT),
+            )?));
+        }
+        decode(result).ok_or_else(|| {
             Error::new(
                 ErrorKind::InvalidArgument {
                     parameter: CONSTANT_ENCLOSURE.into(),
                 },
-                "a constant enclosure hook returned something other than a box",
+                "a constant enclosure hook returned something other than a box or short prefix",
             )
         })
     }
@@ -130,6 +172,66 @@ impl<'c, 'w> Enclosures<'c, 'w> {
         }
     }
 
+    /// Pass an exact short point without first building an intermediately
+    /// boxed value and encoding it as a heap-allocated argument.
+    pub(crate) fn point(
+        &self,
+        function: FunctionId,
+        value: &Gaussian,
+        precision: u64,
+    ) -> Option<Result<ComplexBox, Error>> {
+        if precision > 64 {
+            return None;
+        }
+        let component = |q: &Rational| {
+            let denominator = q.denominator().to_i64()? as u64;
+            if !denominator.is_power_of_two() || q.numerator().bit_length() > precision {
+                return None;
+            }
+            let exponent = -i64::from(denominator.trailing_zeros());
+            let numerator = q.numerator();
+            let (mantissa, exponent) = if let Some(word) = numerator.to_i64() {
+                // Strip trailing zeros in the word, not with a shifting
+                // allocation in the receiver's dyadic constructor.
+                let zeros = word.trailing_zeros().min(63);
+                (
+                    Integer::from_i64(word >> zeros),
+                    exponent + i64::from(zeros),
+                )
+            } else {
+                (numerator.clone(), exponent)
+            };
+            Some([
+                Value::Integer(mantissa),
+                Value::Integer(Integer::from_i64(exponent)),
+            ])
+        };
+        let [a, b] = component(&value.real)?;
+        let key = self.ctx.registry().property_key(POINT_ENCLOSURE)?;
+        let PropertyValue::Native(hook) = self.ctx.property(function, key)? else {
+            return None;
+        };
+        let bits = Value::Integer(Integer::from_u64(precision));
+        if value.is_real() {
+            return Some(hook(self.ctx, &[bits, a, b]).and_then(|result| {
+                if let Value::Integer(m) = result {
+                    if !m.to_i64().is_some_and(|m| m & 1 != 0) {
+                        return Err(invalid_box());
+                    }
+                    let midpoint = Dyadic::from_parts(m, -61)?;
+                    Ok(ComplexBox::real(Ball::new(
+                        midpoint,
+                        &Dyadic::power_of_two(-61),
+                    )?))
+                } else {
+                    decode_result(result)
+                }
+            }));
+        }
+        let [c, d] = component(&value.imaginary)?;
+        Some(hook(self.ctx, &[bits, a, b, c, d]).and_then(decode_result))
+    }
+
     /// `function(arguments)` on boxes through its hook.
     pub(crate) fn call(
         &self,
@@ -137,18 +239,19 @@ impl<'c, 'w> Enclosures<'c, 'w> {
         arguments: &[ComplexBox],
         precision: u64,
     ) -> Result<ComplexBox, Error> {
-        let mut values = Vec::with_capacity(arguments.len() + 1);
-        values.push(Value::Integer(Integer::from_i64(precision as i64)));
-        values.extend(arguments.iter().map(encode));
-        let result = hook(self.ctx, &values)?;
-        decode(&result).ok_or_else(|| {
-            Error::new(
-                ErrorKind::InvalidArgument {
-                    parameter: ENCLOSURE.into(),
-                },
-                "an enclosure hook returned something other than a box",
-            )
-        })
+        let bits = Value::Integer(Integer::from_u64(precision));
+        let result = match arguments {
+            [] => hook(self.ctx, &[bits]),
+            [x] => hook(self.ctx, &[bits, encode(x)]),
+            [x, y] => hook(self.ctx, &[bits, encode(x), encode(y)]),
+            _ => {
+                let mut values = Vec::with_capacity(arguments.len() + 1);
+                values.push(bits);
+                values.extend(arguments.iter().map(encode));
+                hook(self.ctx, &values)
+            }
+        }?;
+        decode_result(result)
     }
 
     /// The principal power `base^exponent` on boxes, by Verin's power
@@ -166,7 +269,7 @@ impl<'c, 'w> Enclosures<'c, 'w> {
         let run = self.ctx.run();
         if let Some(integer) = exponent_integer {
             return match base.integer_power(integer, precision, run) {
-                Ok(Some(value)) => Ok(Evaluation::Approximate(Box::new(value))),
+                Ok(Some(value)) => Ok(Evaluation::Approximate(value)),
                 Ok(None) => Ok(Evaluation::Unknown),
                 Err(error) => classify(Err(error)),
             };
@@ -175,10 +278,10 @@ impl<'c, 'w> Enclosures<'c, 'w> {
             // Zero for a positive real part, `0^0 = 1`, and undefined
             // otherwise (as the exact checker decides it).
             return Ok(match sign(&exponent.real) {
-                Some(Ordering::Greater) => Evaluation::Approximate(Box::new(base.clone())),
+                Some(Ordering::Greater) => Evaluation::Approximate(base.clone()),
                 Some(Ordering::Less) => Evaluation::Undefined,
                 Some(Ordering::Equal) => match sign(&exponent.imaginary) {
-                    Some(Ordering::Equal) => Evaluation::Approximate(Box::new(ComplexBox::one())),
+                    Some(Ordering::Equal) => Evaluation::Approximate(ComplexBox::one()),
                     Some(_) => Evaluation::Undefined,
                     None => Evaluation::Undecided,
                 },

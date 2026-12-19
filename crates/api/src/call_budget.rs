@@ -5,7 +5,7 @@ use std::time::Duration;
 
 use verin_execution::InterruptKind;
 use verin_kernel::{
-    Ctx, Error, ErrorKind, Expr, FactValue, Integer, OperationId, PendingSpec, Value,
+    Ctx, Error, ErrorKind, Expr, FactBits, FactValue, Integer, OperationId, PendingSpec, Value,
 };
 
 use crate::incomplete::{Resource, interrupted_call};
@@ -129,7 +129,24 @@ pub fn run_observing_operation(
         ctx.registry().operation_name(operation),
         args,
         budget,
-        |inner| inner.call_observing(operation, args.to_vec()),
+        |inner| {
+            // For a flat argument list already free of pending values,
+            // observation would keep every argument. Borrow the original
+            // slice rather than building a second list. If the scan cannot
+            // establish this, normal observation decides what to force
+            // (including errors and structural queries of pending nodes).
+            if args.iter().all(|arg| match arg {
+                Value::Expr(e) => inner
+                    .facts(*e)
+                    .is_ok_and(|f| f.bits.0 & FactBits::HAS_PENDING == 0),
+                Value::List(_) => false,
+                _ => true,
+            }) {
+                inner.call(operation, args)
+            } else {
+                inner.call_observing(operation, args.to_vec())
+            }
+        },
     )
 }
 

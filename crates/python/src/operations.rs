@@ -2,7 +2,7 @@
 
 use pyo3::prelude::*;
 use pyo3::types::{PyModule, PyTuple};
-use verin::ParameterType;
+use verin::{ParameterType, Value};
 
 use crate::conversion::{self, Argument, IntegerAs, Output};
 use crate::{engine, workspaces};
@@ -42,92 +42,53 @@ fn invoke(
     defer: bool,
     budget: verin::CallBudget,
 ) -> PyResult<Py<PyAny>> {
-    let declared =
-        verin::operation_signature(name).map_or(&[][..], |signature| signature.parameters);
-    let arguments = arguments
-        .iter()
-        .enumerate()
-        .map(|(index, argument)| match declared.get(index) {
-            Some(ParameterType::Budget | ParameterType::Optional(ParameterType::Budget)) => {
-                conversion::budget(&argument)
-            }
-            Some(ParameterType::Cost | ParameterType::Optional(ParameterType::Cost))
-                if argument.is_callable() =>
-            {
-                Ok(Argument::CostFunction(argument.unbind()))
-            }
-            Some(ParameterType::Optional(ParameterType::Mapping(
-                ParameterType::Text,
-                ParameterType::RewriteMethod,
-            ))) => conversion::custom_methods(&argument),
-            Some(ParameterType::DecimalLiteral) => conversion::literal_argument(&argument, false),
-            Some(ParameterType::FloatInput) => conversion::literal_argument(&argument, true),
-            Some(ParameterType::Optional(ParameterType::PatternMatch))
-                if argument.is(py.get_type::<crate::classes::Matrix>()) =>
-            {
-                Ok(Argument::Function("matrix"))
-            }
-            Some(ParameterType::UnitTarget) => {
-                const SYSTEMS: &[&str] = &["si", "imperial", "us_customary", "astronomical", "cgs"];
-                if let Ok(module) = argument.cast::<PyModule>() {
-                    let name = module.name()?;
-                    let name = name.to_str()?;
-                    if let Some(system) = name.strip_prefix("verin.units.")
-                        && SYSTEMS.contains(&system)
-                        && argument.is(py.import(name)?)
-                    {
-                        return Ok(Argument::Ready(verin::Value::Text(system.into())));
-                    }
-                }
-                if argument.is_instance_of::<PyModule>() || argument.is_instance_of::<pyo3::types::PyString>() {
-                    return Err(pyo3::exceptions::PyTypeError::new_err(
-                        "use a unit expression or a units system module, such as units.si, as the target",
-                    ));
-                }
-                conversion::argument(&argument)
-            }
-            _ => conversion::argument(&argument),
-        })
-        .collect::<PyResult<Vec<Argument>>>()?;
-    let workspace = match arguments.iter().find_map(Argument::workspace) {
+    let signature = verin::operation_signature(name);
+    let declared = signature.map_or(&[][..], |signature| signature.parameters);
+    let count = arguments.len();
+    let arguments = Arguments::build(
+        count,
+        arguments
+            .iter()
+            .enumerate()
+            .map(|(index, argument)| convert_argument(py, declared.get(index), &argument)),
+        || Argument::Ready(Value::Nothing),
+    )?;
+    let workspace = match arguments.as_slice().iter().find_map(Argument::workspace) {
         _ if name == "polynomial_ring" => workspaces::current(py)?,
         Some(workspace) => workspace.clone(),
         None => workspaces::current(py)?,
-    };
-    // Looked up only when a Python int needs it.
-    let integers: Vec<IntegerAs> = if arguments.iter().any(Argument::has_integer) {
-        integer_parameters(name, arguments.len())
-    } else {
-        Vec::new()
     };
     // Resolved before the engine call, so the name is not copied.
     let operation = verin::registry().operation(name);
     let unknown = operation.is_none().then(|| name.to_owned());
     let home = workspace.clone();
     let result = engine::run(py, &workspace, move |ctx| {
-        let values = arguments
-            .into_iter()
-            .enumerate()
-            .map(|(index, argument)| {
-                let integer = integers
-                    .get(index)
-                    .copied()
-                    .unwrap_or(IntegerAs::Expression);
+        let values = arguments.try_map(
+            |index, argument| {
+                let integer = match declared.get(index) {
+                    Some(kind) if argument.has_integer() && takes_integer_values(*kind) => {
+                        IntegerAs::Value
+                    }
+                    _ => IntegerAs::Expression,
+                };
                 argument.into_value(ctx, &home, integer)
-            })
-            .collect::<Result<Vec<_>, _>>()?;
+            },
+            || Value::Nothing,
+        )?;
         let value = match (operation, unknown) {
-            (Some(operation), _) if defer => {
-                verin::Value::Expr(verin::defer_operation(ctx, operation, values, budget)?)
-            }
+            (Some(operation), _) if defer => verin::Value::Expr(verin::defer_operation(
+                ctx,
+                operation,
+                values.into_vec(),
+                budget,
+            )?),
             (Some(operation), _) => {
-                match verin::run_observing_operation(ctx, operation, &values, budget)? {
+                match verin::run_observing_operation(ctx, operation, values.as_slice(), budget)? {
                     verin::CallOutcome::Value(value) => value,
                     verin::CallOutcome::Incomplete(part)
-                        if verin::operation_signature(ctx.registry().operation_name(operation))
-                            .is_some_and(|signature| {
-                                signature.result == verin::CallResultKind::Truth
-                            }) =>
+                        if signature.is_some_and(|signature| {
+                            signature.result == verin::CallResultKind::Truth
+                        }) =>
                     {
                         verin::Value::Truth(verin::Truth::UnknownWith(part))
                     }
@@ -135,24 +96,126 @@ fn invoke(
                 }
             }
             // Raises with "did you mean" suggestions.
-            (None, name) => ctx.call_named(&name.unwrap_or_default(), &values)?,
+            (None, name) => ctx.call_named(&name.unwrap_or_default(), values.as_slice())?,
         };
         Output::of(ctx, value)
     })?;
     result.into_python(py, &workspace)
 }
 
-/// What each of the first `count` parameters of `name` makes of an `int`,
-/// from its declared type. An unknown name raises later, in the engine.
-fn integer_parameters(name: &str, count: usize) -> Vec<IntegerAs> {
-    let declared =
-        verin::operation_signature(name).map_or(&[][..], |signature| signature.parameters);
-    (0..count)
-        .map(|index| match declared.get(index) {
-            Some(kind) if takes_integer_values(*kind) => IntegerAs::Value,
-            _ => IntegerAs::Expression,
-        })
-        .collect()
+fn convert_argument(
+    py: Python<'_>,
+    shape: Option<&ParameterType>,
+    argument: &Bound<'_, PyAny>,
+) -> PyResult<Argument> {
+    match shape {
+        Some(ParameterType::Budget | ParameterType::Optional(ParameterType::Budget)) => {
+            conversion::budget(argument)
+        }
+        Some(ParameterType::Cost | ParameterType::Optional(ParameterType::Cost))
+            if argument.is_callable() =>
+        {
+            Ok(Argument::CostFunction(argument.clone().unbind()))
+        }
+        Some(ParameterType::Optional(ParameterType::Mapping(
+            ParameterType::Text,
+            ParameterType::RewriteMethod,
+        ))) => conversion::custom_methods(argument),
+        Some(ParameterType::DecimalLiteral) => conversion::literal_argument(argument, false),
+        Some(ParameterType::FloatInput) => conversion::literal_argument(argument, true),
+        Some(ParameterType::Optional(ParameterType::PatternMatch))
+            if argument.is(py.get_type::<crate::classes::Matrix>()) =>
+        {
+            Ok(Argument::Function("matrix"))
+        }
+        Some(ParameterType::UnitTarget) => {
+            const SYSTEMS: &[&str] = &["si", "imperial", "us_customary", "astronomical", "cgs"];
+            if let Ok(module) = argument.cast::<PyModule>() {
+                let name = module.name()?;
+                let name = name.to_str()?;
+                if let Some(system) = name.strip_prefix("verin.units.")
+                    && SYSTEMS.contains(&system)
+                    && argument.is(py.import(name)?)
+                {
+                    return Ok(Argument::Ready(verin::Value::Text(system.into())));
+                }
+            }
+            if argument.is_instance_of::<PyModule>()
+                || argument.is_instance_of::<pyo3::types::PyString>()
+            {
+                return Err(pyo3::exceptions::PyTypeError::new_err(
+                    "use a unit expression or a units system module, such as units.si, as the target",
+                ));
+            }
+            conversion::argument(argument)
+        }
+        _ => conversion::argument(argument),
+    }
+}
+
+/// Most binding calls have at most three arguments. Keep the Python-to-
+/// engine staging buffers inline in that case. Deferred calls still take
+/// ownership of their captured arguments as a vector.
+enum Arguments<T> {
+    Short { values: [T; 3], length: usize },
+    Long(Vec<T>),
+}
+
+impl<T> Arguments<T> {
+    fn as_slice(&self) -> &[T] {
+        match self {
+            Self::Short { values, length } => &values[..*length],
+            Self::Long(values) => values,
+        }
+    }
+
+    fn into_vec(self) -> Vec<T> {
+        match self {
+            Self::Short { values, length } => values.into_iter().take(length).collect(),
+            Self::Long(values) => values,
+        }
+    }
+
+    fn build<E>(
+        length: usize,
+        iter: impl Iterator<Item = Result<T, E>>,
+        empty: impl Fn() -> T,
+    ) -> Result<Self, E> {
+        if length <= 3 {
+            let mut values = std::array::from_fn(|_| empty());
+            for (slot, item) in values.iter_mut().zip(iter) {
+                *slot = item?;
+            }
+            Ok(Self::Short { values, length })
+        } else {
+            Ok(Self::Long(iter.collect::<Result<_, _>>()?))
+        }
+    }
+
+    fn try_map<U, E>(
+        self,
+        mut f: impl FnMut(usize, T) -> Result<U, E>,
+        empty: impl Fn() -> U,
+    ) -> Result<Arguments<U>, E> {
+        match self {
+            Self::Short { values, length } => Arguments::build(
+                length,
+                values
+                    .into_iter()
+                    .take(length)
+                    .enumerate()
+                    .map(|(i, v)| f(i, v)),
+                empty,
+            ),
+            Self::Long(values) => Ok(Arguments::Long(
+                values
+                    .into_iter()
+                    .enumerate()
+                    .map(|(i, v)| f(i, v))
+                    .collect::<Result<_, _>>()?,
+            )),
+        }
+    }
 }
 
 fn takes_integer_values(kind: ParameterType) -> bool {

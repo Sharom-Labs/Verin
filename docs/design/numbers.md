@@ -279,6 +279,429 @@ primitives. Independent forward series for each real and complex case check
 that these enclosures contain exact principal preimages. Both inverse
 families were also checked against the one-sided limits on their cuts.
 
+### Fixed cost at ordinary precision
+
+Each cell is **baseline / same profile / current dev / mpmath**, in
+millions of retired instructions. The baseline is `1eecd104`. “Same
+profile” runs the current code using the baseline's optimization settings;
+“current dev” uses level 2 for the numeric, elementary, checking and
+execution crates, level 1 for the shared API, and size optimization for
+the Python binding. The shared API and Python binding each build as one codegen unit
+in current dev. Release settings are unchanged. The four variants were
+interleaved, with the median of three fresh processes per variant. Parsing,
+operand construction, imports, and printing are outside the counter interval;
+result creation and validation are inside it. The disk cache is off. The
+first column uses `numeric()` at the default **53 binary bits** (mpmath
+`mp.prec = 53`); the next two set matching decimal digit requests explicitly.
+The 53-decimal-digit column corresponds to the small rows in the preceding
+high-precision tables. mpmath 1.3.0 computes point values, not enclosures.
+
+To reproduce the cold table, use three already built package directories
+(each containing `verin/`) and an interpreter with mpmath 1.3.0 available
+locally. The runner starts a fresh process per sample and does not install
+any packages:
+
+```sh
+just measure-numeric --baseline BASELINE --same-profile SAME --current CURRENT
+```
+
+Add `--repeated-float` for the warm Float table, or `--row sqrt-r
+--precision default --samples 7` for a longer comparison on one row.
+The output is JSON Lines with each variant's median and individual
+measurements, in retired instructions.
+
+Operands match the earlier tables. The common real input is `5/4`, and its
+complex counterpart is `5/4 + 3I/8`. For inverse sine, inverse cosine and
+inverse hyperbolic tangent the inputs are `3/8` and `3/8 + 5I/8` instead.
+Power uses `3/8` and `3/8 + 5I/8` as the respective exponents. The
+four-product sum is built before calling `numeric`, and has 20 distinct
+source nodes when the two uses of `5/4` share their input:
+
+```text
+exp(5/4)*sin(3/8) + log(9/8)*cos(7/8)
+  + arctan(15/8)*sinh(1/8) + sqrt(3/2)*tanh(5/4)
+```
+
+| Workload | 53 bits (default) | 53 decimal digits | 1,000 decimal digits |
+|---|---:|---:|---:|
+| `pi` | 0.582 / 0.199 / 0.110 / 0.082 | 1.133 / 0.255 / 0.163 / 0.122 | 15.031 / 0.298 / 0.173 / 1.964 |
+| `E` | 0.673 / 0.206 / 0.114 / 0.138 | 1.487 / 0.269 / 0.157 / 0.200 | 13.224 / 0.308 / 0.177 / 1.643 |
+| `log(2)` | 0.642 / 0.258 / 0.162 / 0.420 | 1.254 / 0.352 / 0.221 / 0.561 | 15.692 / 0.390 / 0.211 / 5.708 |
+| `arctan(x=-5/4, y=3/8)` | 0.899 / 0.379 / 0.246 / 0.561 | 1.835 / 0.829 / 0.386 / 0.812 | 46.948 / 7.886 / 7.354 / 10.376 |
+| Four-product sum | 3.054 / 0.670 / 0.334 / 1.643 | 5.779 / 2.416 / 0.851 / 2.152 | 77.620 / 23.303 / 20.082 / 45.104 |
+| `exp` (real) | 0.713 / 0.248 / 0.134 / 0.062 | 1.484 / 0.488 / 0.256 / 0.083 | 14.537 / 2.029 / 1.489 / 3.778 |
+| `exp` (complex) | 1.281 / 0.431 / 0.183 / 0.267 | 2.930 / 0.858 / 0.372 / 0.299 | 29.279 / 4.361 / 3.273 / 7.717 |
+| `sqrt` (real) | 0.700 / 0.285 / 0.145 / 0.048 | 1.087 / 0.394 / 0.204 / 0.052 | 11.767 / 0.544 / 0.325 / 0.482 |
+| `sqrt` (complex) | 1.000 / 0.420 / 0.198 / 0.134 | 1.804 / 0.570 / 0.331 / 0.158 | 23.470 / 1.033 / 0.757 / 1.747 |
+| `log` (real) | 0.605 / 0.275 / 0.163 / 0.538 | 1.265 / 0.531 / 0.241 / 0.746 | 24.490 / 7.018 / 6.629 / 18.330 |
+| `log` (complex) | 1.237 / 0.646 / 0.299 / 1.078 | 2.830 / 1.093 / 0.391 / 1.529 | 70.951 / 14.550 / 13.669 / 25.117 |
+| `power` (real) | 1.422 / 0.564 / 0.312 / 0.598 | 2.634 / 1.026 / 0.453 / 0.822 | 61.718 / 16.622 / 15.801 / 22.233 |
+| `power` (complex) | 1.861 / 0.902 / 0.442 / 1.382 | 4.103 / 1.588 / 0.646 / 1.892 | 111.173 / 25.989 / 24.873 / 33.418 |
+| `sin` (real) | 0.685 / 0.286 / 0.166 / 0.275 | 1.410 / 0.568 / 0.257 / 0.306 | 13.440 / 2.679 / 2.057 / 5.849 |
+| `sin` (complex) | 1.206 / 0.425 / 0.190 / 0.354 | 2.606 / 0.959 / 0.433 / 0.419 | 26.177 / 4.802 / 3.778 / 9.802 |
+| `cos` (real) | 0.680 / 0.286 / 0.172 / 0.275 | 1.390 / 0.581 / 0.272 / 0.309 | 13.574 / 2.681 / 2.105 / 5.841 |
+| `cos` (complex) | 1.212 / 0.434 / 0.216 / 0.361 | 2.598 / 0.961 / 0.442 / 0.416 | 25.974 / 4.790 / 3.650 / 9.818 |
+| `tan` (real) | 0.736 / 0.269 / 0.155 / 0.288 | 1.430 / 0.632 / 0.281 / 0.319 | 13.686 / 2.817 / 2.226 / 6.011 |
+| `tan` (complex) | 1.476 / 0.428 / 0.192 / 0.391 | 2.842 / 1.083 / 0.586 / 0.501 | 27.426 / 5.507 / 4.439 / 10.408 |
+| `sinh` (real) | 0.843 / 0.253 / 0.135 / 0.077 | 1.669 / 0.522 / 0.295 / 0.101 | 14.806 / 2.223 / 1.647 / 3.852 |
+| `sinh` (complex) | 1.580 / 0.411 / 0.186 / 0.286 | 3.408 / 1.044 / 0.447 / 0.310 | 29.901 / 4.645 / 3.510 / 7.790 |
+| `cosh` (real) | 0.817 / 0.254 / 0.137 / 0.076 | 1.629 / 0.522 / 0.261 / 0.101 | 14.877 / 2.222 / 1.648 / 3.852 |
+| `cosh` (complex) | 1.579 / 0.425 / 0.195 / 0.290 | 3.387 / 1.047 / 0.447 / 0.314 | 30.144 / 4.724 / 3.560 / 7.788 |
+| `tanh` (real) | 0.858 / 0.265 / 0.153 / 0.069 | 1.708 / 0.536 / 0.286 / 0.093 | 14.930 / 2.290 / 1.726 / 3.993 |
+| `tanh` (complex) | 1.644 / 0.439 / 0.211 / 0.712 | 3.494 / 1.094 / 0.485 / 0.876 | 30.304 / 4.823 / 3.739 / 13.944 |
+| `asin` (real) | 0.840 / 0.265 / 0.170 / 0.571 | 1.658 / 0.887 / 0.396 / 0.827 | 43.855 / 7.956 / 7.514 / 10.828 |
+| `asin` (complex) | 2.269 / 1.146 / 0.750 / 1.313 | 4.234 / 1.734 / 0.976 / 1.844 | 74.131 / 15.295 / 14.348 / 29.970 |
+| `acos` (real) | 0.992 / 0.268 / 0.169 / 0.569 | 1.979 / 0.888 / 0.381 / 0.829 | 47.770 / 7.984 / 7.523 / 10.955 |
+| `acos` (complex) | 2.378 / 1.066 / 0.714 / 1.313 | 4.438 / 1.574 / 0.912 / 1.847 | 64.409 / 14.093 / 13.270 / 30.203 |
+| `atan` (real) | 0.880 / 0.264 / 0.166 / 0.505 | 1.801 / 0.684 / 0.310 / 0.741 | 28.594 / 6.370 / 5.929 / 10.434 |
+| `atan` (complex) | 1.860 / 0.801 / 0.386 / 1.624 | 4.331 / 1.362 / 0.537 / 2.309 | 84.012 / 19.237 / 18.139 / 43.708 |
+| `asinh` (real) | 0.907 / 0.394 / 0.263 / 0.578 | 1.976 / 0.700 / 0.358 / 0.825 | 34.387 / 9.673 / 9.091 / 19.278 |
+| `asinh` (complex) | 2.344 / 1.187 / 0.769 / 1.279 | 4.440 / 1.810 / 0.971 / 1.809 | 68.138 / 17.746 / 16.583 / 29.444 |
+| `acosh` (real) | 0.710 / 0.301 / 0.221 / 0.474 | 1.368 / 0.396 / 0.273 / 0.642 | 16.256 / 0.383 / 0.230 / 6.819 |
+| `acosh` (complex) | 2.235 / 1.121 / 0.749 / 1.347 | 4.191 / 1.696 / 0.928 / 1.868 | 62.837 / 15.252 / 14.302 / 30.075 |
+| `atanh` (real) | 0.770 / 0.343 / 0.244 / 0.562 | 1.607 / 0.525 / 0.292 / 0.789 | 26.778 / 6.006 / 5.580 / 18.824 |
+| `atanh` (complex) | 1.659 / 0.774 / 0.375 / 1.598 | 3.722 / 1.346 / 0.509 / 2.249 | 80.432 / 17.089 / 16.105 / 43.001 |
+
+At default precision, 21 of 37 same-profile rows and 30 of 37 current-dev
+rows meet the mpmath count. The median per-row current-dev count is about
+55% of the same-profile count. The across-the-board target is not met:
+π, real exp, both square roots, and real sinh, cosh and tanh remain
+above mpmath. At 1,000 decimal digits, 36 of 37 same-profile rows and all
+37 current-dev rows meet the mpmath count. The real square root takes
+0.325M instructions in current dev versus 0.482M in mpmath. The four-product
+sum takes 0.334M instructions at default precision versus 1.643M for
+mpmath. These are end-to-end costs, not just elementary kernels.
+
+The 53-bit Float rows use the same two decimal inputs rounded before
+counting: `1.2345678901234567` and `-0.7654321098765432`. Counts below are
+in **thousands**. “Repeated” is the median of 25 calls after 16 warm-up
+calls in one process, taking the median over three processes, with the
+disk cache still disabled. This separates first-use allocation and interning
+from the steady-state arithmetic cost.
+
+| Float operation | Cold: baseline / same profile / current dev / mpmath | Repeated: same four variants |
+|---|---:|---:|
+| Add | 240.0 / 67.5 / 40.0 / 27.1 | 63.5 / 35.8 / 22.7 / 20.1 |
+| Multiply | 245.8 / 67.1 / 40.3 / 28.3 | 69.2 / 35.6 / 22.8 / 21.6 |
+| Divide | 248.9 / 68.1 / 41.0 / 31.0 | 67.7 / 35.9 / 23.0 / 25.8 |
+
+Mixing the same first Float with the exact dyadic `5/4` now uses the
+rounded arithmetic path without constructing an intermediate expression.
+No operand is rounded before the arithmetic. The Python operators also
+read matrix shape and pending status together before choosing the dispatch
+path. In nine alternating processes, before and after this change:
+
+| Float and exact `5/4` | Cold (thousands) | Repeated (thousands) |
+|---|---:|---:|
+| Add | 152.4 / 65.7 | 49.8 / 28.3 |
+| Multiply | 150.8 / 65.7 | 48.0 / 28.2 |
+| Divide | 162.8 / 71.0 | 53.6 / 28.4 |
+
+In that same run, repeated two-Float operations saved about 0.8K
+instructions each. Cold two-Float counts were mixed.
+
+**Where the time goes.** Instruction snapshots around the evaluation phases
+and stack samples show different costs. After removing the second enclosure
+pass, the default-precision closed evaluator still spent about 329K/445K/389K
+instructions on π/exp/sqrt, respectively, including the first constant-cache
+fill, definedness and box arithmetic. In the same instrumented build,
+accuracy checking took about 18–19K and endpoint materialization about 16K
+for those rows. These phase readings include the counter probes and are not
+subtotals of the uninstrumented rows. At 1,000 digits the decimal rounding
+proof alone took about 0.3M even with integer grid comparisons; it does not
+render decimal text. The sampled stacks also show temporary allocation,
+limb copies and small-limb series loops. Guard evaluation is part of the
+closed evaluator, not an independently timed kernel in these rows. A
+proved guard is now reused across retries, but an unresolved comparison
+must be proved at better precision or the call fails closed.
+
+The checker keeps intermediate enclosures inline rather than putting
+another heap allocation around each box. It also moves mantissas out of
+owned hook results rather than copying their limbs. At ordinary working
+precision, short real series round the output midpoint to an inline
+mantissa and widen the radius for the discarded bits. Short `sinh` and
+`cosh` only build the requested output box. A 61-working-bit `exp(5/4)`
+evaluation now fits within three allocations, down from five after the
+checker changes. Seven alternating repeated samples against the prior
+implementation saved about 7K instructions for real exp and 9K each for
+real sinh and cosh.
+
+Exact short dyadic points now travel to opted-in unary enclosure hooks on
+the stack, rather than being materialized and serialized as input boxes.
+The hooks still apply the same domain checks and return the same kind of
+box; uncertain inputs and functions without the point hook use the ordinary
+path. The 61-working-bit `exp(5/4)` checker call now allocates once instead
+of twice. In seven alternating repeated samples, the affected scalar calls
+save about 1–2K instructions and the four-product sum drops from 0.228M to
+0.214M. Cold scalar gains are mixed.
+
+At ordinary working precision, π and E hand the checker their certified
+fixed-grid prefixes as single integers, without allocating a list for a
+complex box. The checker normalizes the word before forming its real ball.
+Both checker calls fit a zero-allocation budget at 61 working bits; larger
+requests still use the normal per-precision cache. In seven alternating
+samples, π and E saved about 14K instructions on the cold path and about
+2K and 1.5K on repeated calls, respectively.
+
+Short fixed-point outputs and exact point inputs now strip trailing zero
+bits while still on the stack. Enclosing `exp(2)` at 61 working bits takes
+one allocation rather than three, with the same enclosure.
+
+A seven-process-per-variant A/B of the prior dev profile versus single
+codegen units for the shared API and Python binding found little difference
+in repeated calls. First-use counts dropped instead: relative to the prior
+profile in this run, cold real `exp` and `sqrt` fell by about 30K and 23K
+instructions respectively. The change is confined to the development
+profile and does not change the enclosures or the proof path.
+
+Short Taylor terms divide by their small series index with native-word
+arithmetic when the dividend fits the split, keeping the exact same
+quotient and error bound. Real square roots normalize their stack root
+before converting it to an integer: the 61-working-bit `sqrt(5/4)` checker
+call now uses two allocations, down from three. Short complex roots obtain
+the upper bound of the larger component by comparing adjacent squares
+rather than taking a second integer root of that component. In seven
+alternating samples, repeated real exp, sinh, cosh and tanh save about 1K
+instructions each; the four-product sum saves about 5K. Cold gains vary
+with the row.
+
+Complex results now keep their two components inline when returning from
+the checker and when passing rational endpoints to interval construction.
+These changes remove two wrapper allocations on a successful complex
+path without changing the components or their precision. At 61 working
+bits, `sqrt(-5/4)` uses three allocations in the checker instead of four.
+In seven interleaved A/B samples against the same source base, cold
+complex exp, sqrt, sinh and cosh saved about 7–13K instructions each;
+repeated calls saved about 1K. Cold real rows had mixed changes.
+
+Optimizing the execution crate as well as the numeric, checking and
+elementary-function crates reduces the cost of the resource checks and
+scalar evaluation. In a same-source A/B, repeated real exp and sqrt saved
+about 5K and 7K instructions, respectively; repeated complex calls saved
+about 11–12K. First-call savings were larger but varied by workload. A
+separate thin link-time optimization trial on the preceding profile saved
+about 14K and 17K on repeated real exp and sqrt, respectively. It is not
+used in the current-dev column because it substantially lengthens a full
+build, and still did not meet the cold target.
+
+The rounding proof checks the first box at increased working precision and
+only refines when it cannot prove the requested accuracy. Construction uses
+that result once and still revalidates independently reconstructed values.
+For an ordinary fractional decimal grid, a short window of the scaled
+midpoint suffices when the full box is away from a rounding boundary.
+For wide products the window is bounded directly from the few limb
+products that intersect it; omitted low bits contribute a bounded carry.
+The exact endpoint check still handles borderline cases. Prepared bit lengths size the working enclosure for modest decimal requests
+without building a power of five. Once the grid is known, the prepared
+limb blocks give the exact factor with at most one word multiplication
+per limb.
+Fixed-point seeds computed at build time provide certified bounds for π,
+log 2 and E. At the ordinary working precision, π and E use one-word
+prefixes whose distance from the next grid point is checked at build time.
+Beyond the seed, bounded caches still reuse and extend bounds.
+The fractional decimal grid is built directly from powers of five and
+binary shifts. Short dyadics use bounded stack intermediates, and larger
+or unsupported operands take the general path. Short complex elementary
+series also multiply their real factors on the stack, rounding each
+product outward, and use a common sum-of-squares denominator for
+complex `tan` and `tanh`. When the short denominator excludes zero,
+these quotients also bound both endpoints with directed stack arithmetic. Short real inverse angles use bounded
+fixed-point series directly, with principal-quadrant reconstruction for
+`atan2`. Short positive real logarithms and narrow exponential
+arguments use a shared fixed-point grid; the exponential widens its
+result for the input radius before passing it back to the evaluator. Short
+complex square roots on a bounded grid use directed machine-word roots
+and a directed quotient, choosing the larger component to avoid
+cancellation. Short real dyadic square roots carry the integer remainder
+between precision lifts, without constructing the full zero-padded
+radicand. The first lift can keep both the correction and the remainder
+on the stack. Wider limb-aligned lifts append a nonoverlapping correction
+in place in the new root, instead of creating a shifted root first.
+The final lift does not
+need the remainder: the floored Newton estimate is within one grid unit
+of the root. Ordinary scalar arithmetic also skips the sum and integral
+recognizers. The evidence level, extracted kernel bodies, and
+working-precision cap are unchanged.
+
+In a later run with warm caches and instrumented phases, Python entry
+through argument conversion and engine entry cost about 45K instructions,
+compared with 20K/44K/49K for default-precision π/exp/sqrt evaluation itself.
+Accuracy checking and result construction added about 37–44K across these
+cases. At 1,000 digits, the real square root spent about 247K on evaluating
+the box and 87K on the decimal-grid check. Each phase includes a probe
+worth about 6K instructions, so these figures locate costs rather than
+replacing the paired measurements.
+
+The Python binding keeps short argument lists on the stack, and shared
+observing dispatch borrows flat arguments that are already free of pending
+values. Pending or nested inputs still go through normal observation.
+A separate repeated-call comparison against the immediately preceding
+implementation saved about 3–4K instructions on each of π, E, real exp,
+and real sqrt. The cold measurements include first touches of different
+code paths and do not show a uniform gain.
+
+In nine alternating fresh-process samples against the preceding version,
+the wider root lifts reduced the 1,000-digit real square root from 0.567M
+to 0.548M instructions. With warm pages and repeated calls, the same
+comparison was 0.261M to 0.253M. These are a separate comparison from
+the full matrix's three-sample medians.
+
+A dispatch-only diagnostic with the original optimization settings returned
+an already constructed `Approximation` from the numeric operation. After 16 warm-up calls, the median of 35
+calls in each of three processes was about 53K instructions. The same
+probe measured about 113K for `sqrt(5/4)` and 104K for `exp(5/4)` with
+warm caches and real enclosure evaluation. This is the cost of the
+current dispatch path in that diagnostic, not a theoretical lower bound.
+It already exceeds the 48K mpmath square-root count in the paired table,
+so further improvements to the root arithmetic alone cannot close that gap.
+The dispatch-only change was not retained and is not part of the paired counts.
+
+Closed expressions use a separate entry into the same precision loop as
+bound sums and integrals. The quadrature and sum setup stays out of the
+scalar path. In seven alternating cold A/B samples against the preceding
+build, this saved about 22K instructions for π, 13K for real exp, 29K for
+real sqrt and 47K for the four-product sum. Repeated counts were essentially
+unchanged. Both paths retain the same directed arithmetic, refinement
+schedule, and acceptance checks.
+
+A closed binary root with a numeric literal does not memoize its other
+argument's final result; that is the only compound argument. Its descendants
+still share memoized values. Closed sums and products also start from the
+first operand rather than enclosing an extra `+0` or `×1`. Short enclosures
+multiplied by an exact signed power of two scale both components' binary
+exponents and the absolute radii without rounding a product. The canonical
+`sqrt(5/4)` (`sqrt(5)/2`) and `-sqrt(5)/4` each take one checker allocation
+at 61 working bits, down from two. The paired pilot saved about 13K cold
+and 2.5K repeated instructions for real sqrt, and about 9K repeated for
+the four-product sum. Cold results on the other rows were mixed. The
+sample-point checking path and extracted kernels are unchanged.
+
+For a short real dyadic square root, the floor root and its successor
+bracket the result on the working grid. Centring the ball between them
+halves its width without allocating a larger mantissa. Closed products
+with one short enclosure and exact signed binary powers on the real or
+imaginary axes combine the factors into an exact binary scale and
+quarter-turn. This keeps the tighter bound for the principal root on the
+negative real axis without rounding an intermediate rectangle.
+
+In seven alternating processes, `sqrt(1+3/2^52+1/2^60)` took 196K
+cold and 34K repeated instructions instead of 225K and 58K. This root
+is just above a nearest-even midpoint; the first enclosure now proves
+both endpoints round alike. `sqrt(-5/4)` saved about 6K cold and 5K
+repeated instructions; repeated `sqrt(5/4)` was effectively unchanged.
+In a separate `just python-layout` run, 32 of 37 cold default rows and
+all 37 at 1,000 digits met mpmath. The ordered build took 93K instructions
+for real sqrt versus 45K for mpmath, and 235K for the four-product sum
+versus 1,647K. Real exp, sqrt, sinh, cosh and tanh still missed in that run.
+
+At ordinary working precision, a short real point hook can return a
+proved grid cell in one inline integer. The checker reconstructs the
+midpoint and radius without an allocated list. The exponential and
+hyperbolic series use this form only when both bounds fit the same cell
+and it preserves the requested relative precision. An inexact short square
+root can use its adjacent square bounds directly. The checker takes no
+heap allocations for `exp(5/4)` and `sqrt(5/4)` at 61 working bits; exact
+roots and inputs outside the compact case keep the ordinary result form.
+
+In the new paired run, 30 of 37 cold default rows meet mpmath in the
+ordinary development build. The separately trained ordered build also
+meets 30 rows: most misses narrow, but it no longer matches the previous
+ordered build's 32 rows. Its real square root takes 101K instructions
+versus 45K for mpmath; the four-product sum takes 254K versus 1,637K.
+All three builds meet every 1,000-digit row in that comparison. With
+pages ready, the ordinary build meets every default row except real
+square root (56K versus 45K).
+
+For short real dyadics with magnitude from 1/4 to 2, the exponential
+and hyperbolic point hooks can evaluate a bounded Taylor polynomial using
+only stack shifts and products. Coefficients are rounded down on a common
+binary grid at compile time; the radius accounts for both the rounding of
+all coefficients and products and the omitted tail. The general series
+and box paths remain available. In particular, at 61 working bits the
+real enclosure for `exp(-109/64)` is half as wide and still contains an
+independent higher-precision reference enclosure.
+
+In seven alternating samples with the same merged base, repeated calls
+save about 0.3K instructions for real exp and tanh and about 0.8K for real
+sinh and cosh. Cold results are mixed; total cold default coverage remains
+30 of 37 rows, and all 37 at 1,000 digits meet the comparison.
+
+**Page-ready diagnostic.** Add `--page-ready` to `just measure-numeric`
+to touch every loaded Verin extension page in the text and data segments
+before opening the counter interval. That mode does not call `numeric`,
+fill the constant caches, or construct a result before counting. The
+mpmath worker keeps its ordinary setup: it does not use the extension.
+This isolates first touches of the native library from evaluation and
+result construction; it does not replace the cold table above.
+
+Use `--text-ready` instead to touch only the executable section, leaving
+native constants, unwind tables and data alone. On the same ordinary
+extension, real exp took 134K instructions cold, 73K with text ready,
+and 55K with all segments ready. Real sqrt took 142K, 69K, and 56K,
+respectively. A separate fault-counting probe found 16, 2, and 0 minor
+faults on real sqrt. Neither diagnostic warms the numeric evaluator or
+changes the mpmath worker.
+
+With a freshly trained frequency-ordered build on the same sources,
+33 of 37 cold default rows meet mpmath, as do all 37 at 1,000 digits.
+The four misses are real exp, both square roots and real tanh. In a
+separate five-sample comparison, packing sampled symbols into page-sized
+groups also meets 33 of 37 default rows but does not improve the median
+row over frequency ordering; the build recipe retains frequency ordering.
+
+In a separate nine-sample probe with the same source, real `sqrt` retired
+184K instructions and incurred 20 minor page faults on its first call;
+with the extension pages ready, it retired 75K with no faults. Compiling
+only the kernel with one codegen unit raised its cold count to 229K and
+28 faults, while its page-ready count hardly changed. No major faults
+were observed. This probe includes the extra counter work, so its totals
+are not interchangeable with the paired table. The kernel retains its
+normal codegen-unit setting.
+
+| Workload | Precision | Baseline / current dev / mpmath (millions) |
+|---|---:|---:|
+| `pi` | 53 bits | 0.281 / 0.057 / 0.082 |
+| `E` | 53 bits | 0.413 / 0.061 / 0.138 |
+| `exp` (real) | 53 bits | 0.441 / 0.054 / 0.062 |
+| `sqrt` (real) | 53 bits | 0.350 / 0.063 / 0.045 |
+| Four-product sum | 53 bits | 2.728 / 0.183 / 1.637 |
+| `sqrt` (real) | 1,000 digits | 11.457 / 0.210 / 0.488 |
+
+With the extension pages ready, 36 of 37 current-dev default rows and
+37 of 37 at 1,000 digits meet the mpmath counts. The cold target remains unmet.
+
+**Short binary endpoints.** When the exact endpoints of a ball fit in
+signed words on a common dyadic grid, test their rounding on that grid
+before constructing dyadics or rationals. The two endpoints can discard
+different numbers of bits (for example across a power of two), and a
+halfway case still uses ties to even. Directed Float rounding uses the
+same exact endpoint test. Wide endpoints and decimal acceptance keep the
+existing paths; the returned interval still holds the original endpoints.
+
+Seven alternating cold samples of independently trained ordered wheels
+meet 34 of 37 default rows with this change (previously 33). Both wheels
+meet all 37 at 1,000 digits; the median row ratio is 0.989 at default
+precision and 1.006 at 1,000 digits. Selected counts in thousands:
+
+| Workload (default) | Previous ordered | Current ordered | mpmath |
+|---|---:|---:|---:|
+| Real exp | 77.7 | 76.6 | 61.5 |
+| Real sqrt | 84.8 | 81.3 | 45.3 |
+| Complex sqrt | 138.9 | 130.7 | 134.4 |
+| Real tanh | 83.5 | 86.7 | 69.0 |
+| Four-product sum | 227.7 | 233.8 | 1,645.3 |
+| 53-bit Float add | 34.3 | 34.4 | 32.9 |
+| 53-bit Float multiply | 34.4 | 34.5 | 34.0 |
+| 53-bit Float divide | 35.3 | 35.2 | 37.3 |
+
+Repeated Float add, multiply and divide take 22.7K, 22.7K and 23.0K
+instructions versus 20.1K, 21.5K and 25.9K for mpmath. In ordinary
+wheels with all extension pages resident, real sqrt drops from 56K to
+52–53K and complex sqrt from 102K to 96K. Cold ordinary real sqrt
+rises from 143K to 150K, and that build still meets only 30 of 37
+default rows. The 1,000-digit four-product sum takes 20.02M on the
+current ordered build versus 45.01M for mpmath.
+
 ### Raising the working limit
 
 The public/work-precision cap stays at **100,000 bits**. A temporary build

@@ -62,8 +62,12 @@ unsafe_code = "forbid"
 debug = "line-tables-only"
 
 # Frozen foundation crates are rarely rebuilt, so dev and test builds compile them
-# optimized: every test that does big-number or ball arithmetic runs much faster.
+# optimized: exact arithmetic and the resource checks on its hot paths both
+# run more cheaply.
 [profile.dev.package.verin-arithmetic]
+opt-level = 2
+
+[profile.dev.package.verin-execution]
 opt-level = 2
 
 # The engine's hot crates build at opt-level 1 for tests: a third fewer test
@@ -78,6 +82,29 @@ opt-level = 1
 
 [profile.dev.package.verin-polynomials]
 opt-level = 1
+
+# The enclosure path spends a large share of ordinary calls on fixed
+# dispatch and arithmetic setup in development builds. Optimize the hot
+# crates moderately and the Python glue for size; see the paired profiles
+# in docs/design/numbers.md. This does not change the release profile.
+[profile.dev.package.verin-elementary-functions]
+opt-level = 2
+
+[profile.dev.package.verin-checking]
+opt-level = 2
+
+[profile.dev.package.verin-numeric]
+opt-level = 2
+
+# Keep the editable extension's dispatch and binding code more compact
+# on first use. The release profile is unaffected.
+[profile.dev.package.verin-api]
+opt-level = 1
+codegen-units = 1
+
+[profile.dev.package.verin-python]
+opt-level = "s"
+codegen-units = 1
 
 # OSR files are large JSON (the Rubi set is 70 MB); reading them unoptimized
 # costs most of a test's 1 ms budget even for small rule sets.

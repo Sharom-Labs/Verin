@@ -28,7 +28,7 @@ fn finite(ctx: &Ctx<'_>, terms: &[Expr], bits: u64) -> Result<ClosedEvaluation, 
         match evaluate_closed(ctx, term, bits)? {
             Real(real) => re = add(ctx, re, real, bits)?,
             Complex(parts) => {
-                let [real, imaginary] = *parts;
+                let [real, imaginary] = parts;
                 re = add(ctx, re, real, bits)?;
                 im = add(ctx, im, imaginary, bits)?;
             }
@@ -40,7 +40,7 @@ fn finite(ctx: &Ctx<'_>, terms: &[Expr], bits: u64) -> Result<ClosedEvaluation, 
         Exact(n) if n.is_zero() => Real(re),
         Enclosed(ball) if ball.is_exact() && ball.contains_zero() => Real(re),
         Enclosed(ball) if ball.contains_zero() => Undecided,
-        _ => Complex(Box::new([re, im])),
+        _ => Complex([re, im]),
     })
 }
 

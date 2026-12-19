@@ -37,6 +37,9 @@ impl Complex {
 }
 
 pub(crate) fn exp(z: &Complex, precision: u64, run: &Run) -> Result<Complex, Error> {
+    if let Some(result) = super::short_series::exp(z, precision, run)? {
+        return Ok(result);
+    }
     if precision >= super::fast_exponential::THRESHOLD {
         return Ok(fast_exp_box(z, precision, run)?);
     }
@@ -135,6 +138,9 @@ fn undecided(error: ArithmeticError) -> Error {
 
 /// `sin z / cos z`; a cosine box containing zero cannot be decided.
 pub(crate) fn tan(z: &Complex, precision: u64, run: &Run) -> Result<Complex, Error> {
+    if let Some(result) = super::short_series::quotient(z, precision, true, run)? {
+        return Ok(result);
+    }
     let (sine, cosine) = sine_and_cosine(z, precision, run)?;
     if z.is_real() {
         let quotient = sine
@@ -250,7 +256,9 @@ pub(crate) fn constant_imaginary_unit(_precision: u64, _run: &Run) -> Result<Com
 }
 
 pub(crate) fn constant_euler(precision: u64, run: &Run) -> Result<Complex, Error> {
-    let value = if precision >= super::fast_constants::THRESHOLD {
+    let value = if precision + super::balls::GUARD <= super::seeded_constants::SCALE {
+        super::seeded_constants::euler(precision, run)?
+    } else if precision >= super::fast_constants::THRESHOLD {
         super::fast_constants::euler(precision, run)?
     } else {
         euler(precision, run)?
@@ -265,6 +273,9 @@ fn select_sine_and_cosine(
     precision: u64,
     run: &Run,
 ) -> Result<(Complex, Complex), ArithmeticError> {
+    if let Some(pair) = super::short_series::circular_pair(z, precision, run)? {
+        return Ok(pair);
+    }
     if precision < super::fast_exponential::THRESHOLD {
         return compute_sine_and_cosine(z, precision, run);
     }
