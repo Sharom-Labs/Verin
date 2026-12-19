@@ -13,7 +13,7 @@ pub(super) const THRESHOLD: u64 = 2_048;
 
 /// Floor sqrt and exactness. Seed from the upper half of the radicand, then
 /// use one full-size Newton correction and (at most) one decrement.
-fn floor_root(n: &Integer, run: &Run) -> Result<(Integer, bool)> {
+pub(super) fn floor_root(n: &Integer, run: &Run) -> Result<(Integer, bool)> {
     let length = n.bit_length();
     if length <= 128 {
         let root = if let Some(word) = n.to_i64() {
@@ -32,21 +32,23 @@ fn floor_root(n: &Integer, run: &Run) -> Result<(Integer, bool)> {
     let k = root_bits / 2;
     let high = n.shift_right_toward_zero(2 * k);
     let (seed, _) = floor_root(&high, run)?;
-    let x = seed.add(&Integer::ONE).shift_left(k);
+    let high = seed.add(&Integer::ONE);
+    let x = high.shift_left(k);
     // sqrt(n) < x <= sqrt(n) + 2^k. The exact Newton iterate has
     // excess (x - sqrt(n))²/(2x) < 1 since 2x > 2^root_bits >= 2^(2k).
     // Computing x + floor((n-x²)/(2x)) is its exact floor, and only
     // divides a correction with at most about 1.5*root_bits bits.
-    let deficit = n.subtract(&x.multiply(&x, run)?);
-    let correction = deficit.divide_floor(&x.shift_left(1), run)?.0;
+    let deficit = n.subtract(&high.multiply(&high, run)?.shift_left(2 * k));
+    let (correction, remainder) = deficit.divide_floor(&x.shift_left(1), run)?;
     let y = x.add(&correction);
-    let yy = y.multiply(&y, run)?;
-    if yy > *n {
-        // (y-1)² = y² - 2y + 1.
-        let exact = yy.subtract(&y.shift_left(1)).add(&Integer::ONE) == *n;
+    // Since deficit = 2x*correction + remainder, n - y² is just
+    // remainder - correction². Square only the short correction.
+    let correction_square = correction.multiply(&correction, run)?;
+    if correction_square > remainder {
+        let exact = remainder.add(&y.shift_left(1)) == correction_square.add(&Integer::ONE);
         Ok((y.subtract(&Integer::ONE), exact))
     } else {
-        Ok((y, yy == *n))
+        Ok((y, correction_square == remainder))
     }
 }
 

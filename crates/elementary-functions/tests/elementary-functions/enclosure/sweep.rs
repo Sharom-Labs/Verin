@@ -476,10 +476,13 @@ fn high_precision_angle_contains_independent_bounds() {
         let coordinate = ctx.registry().function("arctan_xy").unwrap();
         let x = Region::exact(ctx, &rational(ctx, -5, 4), &rational(ctx, 0, 1));
         let y = Region::exact(ctx, &rational(ctx, 3, 8), &rational(ctx, 0, 1));
-        let unary_actual = enclose(ctx, unary, std::slice::from_ref(&x), bits)?;
-        let unary_reference = reference::inverse_tangent(&x.real, bits + 96, ctx.run())?;
-        assert!(unary_actual.narrower_than(bits as i64 - 8));
-        assert!(contains(&unary_actual, &Region::real(unary_reference)));
+        for (n, d) in [(-5, 4), (7, 16), (-7, 16)] {
+            let point = Region::exact(ctx, &rational(ctx, n, d), &rational(ctx, 0, 1));
+            let actual = enclose(ctx, unary, std::slice::from_ref(&point), bits)?;
+            let reference = reference::inverse_tangent(&point.real, bits + 96, ctx.run())?;
+            assert!(actual.narrower_than(bits as i64 - 8));
+            assert!(contains(&actual, &Region::real(reference)));
+        }
         let point_reference = argument(&x.real, &y.real, bits + 96).unwrap();
         let point_actual = enclose(ctx, coordinate, &[x, y], bits)?;
         assert!(point_actual.narrower_than(bits as i64 - 8));
