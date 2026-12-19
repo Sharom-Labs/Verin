@@ -265,6 +265,7 @@ fn weighted_quadrature<const I: usize>(session: &Session<'_, '_>) -> Result<Stri
     let (source, reference) = [
         ("sin(x)/(1+x)", "62144962423581335763926573/10^26"),
         ("exp(-x)/(1+x)", "59634736232319407434107850/10^26"),
+        ("sin(x)/x", "157079632679489661923132169/10^26"),
     ][I];
     let pending = ctx.integrate(
         parse(ctx, source)?,
@@ -456,6 +457,7 @@ pub(crate) fn programs() -> Vec<(String, crate::session::Program)> {
         ("rational-logarithmic-weight", contour::<5>),
         ("oscillatory-tail-quadrature", weighted_quadrature::<0>),
         ("damped-tail-quadrature", weighted_quadrature::<1>),
+        ("removable-sine-tail-quadrature", weighted_quadrature::<2>),
     ] {
         programs.push((format!("verin:integrate:{id}"), program));
     }

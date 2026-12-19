@@ -289,6 +289,23 @@
     "expected": {
      "text": "enclosed reference"
     }
+   },   {
+    "id": "verin:integrate:removable-sine-tail-quadrature",
+    "title": "Certified quadrature through a removable sine pole",
+    "source": {
+     "kind": "verin",
+     "pointer": "crates/benchmarks/src/programs/integration.rs",
+     "license": "MIT OR Apache-2.0 OR BSD-3-Clause",
+     "redistributable": true
+    },
+    "program": {
+     "language": "rust",
+     "function": "integration::weighted_quadrature::<2>"
+    },
+    "translation": "Independently enclose the weighted ray without evaluating its symbolic integral.",
+    "expected": {
+     "text": "enclosed reference"
+    }
    },
   {
    "id": "verin:integrate:hermite-checkpoint",

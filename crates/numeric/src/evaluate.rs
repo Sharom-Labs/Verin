@@ -117,7 +117,7 @@ fn enclose_path(
         cache => cache.insert(path.rational_unit_panels(ctx)?),
     };
     let Some(panels) = panels else {
-        return enclose_weighted_path(ctx, path, bits);
+        return enclose_weighted_path(ctx, path.weighted_panels(ctx, bits)?, bits);
     };
     let zero = Rational::ZERO;
     let one = Rational::from_integer(Integer::ONE);
@@ -133,10 +133,10 @@ fn enclose_path(
 
 fn enclose_weighted_path(
     ctx: &Ctx<'_>,
-    path: &verin_integration::NumericPath,
+    panels: Option<Vec<verin_integration::NumericWavePanel>>,
     bits: u64,
 ) -> Result<Option<Ball>, Error> {
-    let Some(panels) = path.weighted_panels(ctx, bits)? else {
+    let Some(panels) = panels else {
         return Ok(None);
     };
     let mut total = Ball::from_integer(&verin_arithmetic::Integer::ZERO, bits)?;
@@ -147,8 +147,12 @@ fn enclose_weighted_path(
             let b = a
                 .add(&panel.panel_width, ctx.run())?
                 .min(panel.cutoff.clone());
-            let Some(area) =
-                verin_checking::checkers::integrate_real(ctx, panel.body, &a, &b, bits)?
+            let (body, b) = match &panel.patch {
+                Some(patch) if a < patch.start => (panel.body, b.min(patch.start.clone())),
+                Some(patch) if a < patch.end => (patch.body, b.min(patch.end.clone())),
+                _ => (panel.body, b),
+            };
+            let Some(area) = verin_checking::checkers::integrate_real(ctx, body, &a, &b, bits)?
             else {
                 return Ok(None);
             };
@@ -174,6 +178,37 @@ fn enclose_weighted_path(
     Ok(Some(total))
 }
 
+fn enclose_complex_wave(
+    ctx: &Ctx<'_>,
+    path: &verin_integration::NumericPath,
+    [(real, real_odd), (imaginary, imaginary_odd)]: [(Expr, bool); 2],
+    bits: u64,
+) -> Result<Option<ClosedEvaluation>, Error> {
+    let enclose = |body, odd| {
+        let part = verin_integration::NumericPath {
+            body,
+            lower: path.lower.clone(),
+            upper: path.upper.clone(),
+            reversed: path.reversed,
+        };
+        let ball = enclose_weighted_path(ctx, part.weighted_panels(ctx, bits)?, bits)?;
+        Ok::<_, Error>(ball.map(|ball| {
+            if odd {
+                RealComponent::Exact(Rational::ZERO)
+            } else {
+                RealComponent::Enclosed(if path.reversed { ball.negate() } else { ball })
+            }
+        }))
+    };
+    let Some(real) = enclose(real, real_odd)? else {
+        return Ok(None);
+    };
+    let Some(imaginary) = enclose(imaginary, imaginary_odd)? else {
+        return Ok(None);
+    };
+    Ok(Some(ClosedEvaluation::Complex(Box::new([real, imaginary]))))
+}
+
 pub(crate) fn refine<T>(
     ctx: &Ctx<'_>,
     source: Expr,
@@ -195,6 +230,10 @@ pub(crate) fn refine<T>(
     }
     let sum = verin_calculus::numeric_sum(ctx, source)?;
     let integral = verin_integration::numeric_path(ctx, source)?;
+    let wave = match &integral {
+        Some(path) => path.complex_wave_parts(ctx)?,
+        None => None,
+    };
     let mut rational_panels = None;
     let mut work = (target + 16).min(precision::MAXIMUM);
     loop {
@@ -203,17 +242,22 @@ pub(crate) fn refine<T>(
             Some(sum) => crate::summation::enclose(ctx, sum, work)?,
             None => {
                 if let Some(path) = &integral {
-                    let ball = enclose_path(ctx, path, work, &mut rational_panels)?;
-                    let Some(ball) = ball else {
-                        return Err(precision::not_reached(
+                    let failure = || {
+                        precision::not_reached(
                             "certified quadrature could not enclose this integral",
-                        ));
+                        )
                     };
-                    ClosedEvaluation::Real(RealComponent::Enclosed(if path.reversed {
-                        ball.negate()
+                    if let Some(parts) = wave {
+                        enclose_complex_wave(ctx, path, parts, work)?.ok_or_else(failure)?
                     } else {
-                        ball
-                    }))
+                        let ball = enclose_path(ctx, path, work, &mut rational_panels)?
+                            .ok_or_else(failure)?;
+                        ClosedEvaluation::Real(RealComponent::Enclosed(if path.reversed {
+                            ball.negate()
+                        } else {
+                            ball
+                        }))
+                    }
                 } else {
                     evaluate_closed(ctx, source, work)?
                 }

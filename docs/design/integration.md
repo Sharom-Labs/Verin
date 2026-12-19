@@ -130,11 +130,15 @@ whole-line paths into two rays. A pole on a compact panel still prevents
 certification. For a real sine or cosine with nonzero rational frequency
 and a rational factor decaying at least as `1/x`, integrate the tail by
 parts repeatedly. Cauchy's estimate on disks of radius `x/2` bounds the
-remaining derivative once the leading denominator term dominates. For a
+remaining derivative once the leading denominator term dominates. At an
+exactly canceled simple sine pole, a Taylor polynomial for the local
+quotient and a real remainder bound cover the removable singularity. For a
 real affine exponential decaying on the ray, bound the rational factor
 by a power of `x` and the tail by a slower exponential. Both estimates
 leave certified finite panels and do not depend on the exact contour
-method or any reflection symmetry. On supported finite real intervals it
+method. For an imaginary affine exponential, quadrature encloses the
+real and imaginary components separately. An odd component is exactly
+zero only after both rays have been checked. On supported finite real intervals it
 integrates a Taylor polynomial on each panel and encloses the remainder
 with an interval bound on the next derivative. For supported infinite
 paths it also uses reciprocal coordinates for inverse powers or an

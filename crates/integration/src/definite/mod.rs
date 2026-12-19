@@ -308,6 +308,19 @@ impl NumericPath {
         )
     }
 
+    /// Euler components of an imaginary affine exponential on an improper ray.
+    #[doc(hidden)]
+    pub fn complex_wave_parts(&self, ctx: &Ctx<'_>) -> Result<Option<[(Expr, bool); 2]>, Error> {
+        if self.lower.is_some() && self.upper.is_some() {
+            return Ok(None);
+        }
+        contour::numeric_wave::complex_parts(
+            ctx,
+            self.body,
+            self.lower.is_none() && self.upper.is_none(),
+        )
+    }
+
     /// Rational improper integrals on compact unit panels for certified
     /// quadrature, independent of the symbolic contour result.
     #[doc(hidden)]

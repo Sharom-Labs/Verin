@@ -1,17 +1,79 @@
 //! Independent quadrature data for oscillatory and exponentially damped rays. The bounded
 //! panel is still checked by interval Taylor quadrature. Integrate the
 //! omitted tail by parts and bound its remaining derivative by Cauchy's
-//! estimate. No pole isolation, reflection symmetry, or residues are
-//! used to calculate the value.
+//! estimate. No pole isolation or residues are used to calculate the value.
 use super::*;
 
 #[doc(hidden)]
 pub struct NumericWavePanel {
     pub body: Expr,
+    pub patch: Option<NumericWavePatch>,
     pub cutoff: Rational,
     pub panel_width: Rational,
     pub correction: Expr,
     pub error: Rational,
+}
+
+/// Replacement for a bounded segment through a removable sine zero.
+#[doc(hidden)]
+pub struct NumericWavePatch {
+    pub body: Expr,
+    pub start: Rational,
+    pub end: Rational,
+}
+
+// The two component expressions are Euler's identity, not a residue
+// result. An oddness flag is used only after quadrature has established
+// convergence of the component on both rays.
+pub(in crate::definite) fn complex_parts(
+    ctx: &Ctx<'_>,
+    body: Expr,
+    whole_line: bool,
+) -> Result<Option<[(Expr, bool); 2]>, Error> {
+    let t = ctx.slot(0)?;
+    let b = &Builder {
+        ctx,
+        variable: t,
+        parameters: vec![],
+        real: true,
+    };
+    let (
+        Weight::Fourier {
+            mode: B::Exp,
+            argument,
+        },
+        rational,
+    ) = peel(b, body)?
+    else {
+        return Ok(None);
+    };
+    let Some(imaginary) = ctx.registry().function("I") else {
+        return Ok(None);
+    };
+    let Some(argument) = strip_i(b, argument, ctx.construct(imaginary, &[])?)? else {
+        return Ok(None);
+    };
+    let k = &RationalField { ctx };
+    let Some((a, d)) = read(k, t, rational)? else {
+        return Ok(None);
+    };
+    let Some((_, phase)) = affine(k, t, argument)? else {
+        return Ok(None);
+    };
+    // Construct the component with a single affine weight; constructing
+    // it from an expanded complex value could distribute the weight.
+    let component = |mode| b.multiply(&[rational, ctx.construct_builtin(mode, &[argument])?]);
+    let (mut cos_odd, mut sin_odd) = (false, false);
+    if whole_line && phase.is_zero() {
+        let left = p::multiply(k, &reflect(k, &a), &d)?;
+        let right = p::multiply(k, &a, &reflect(k, &d))?;
+        sin_odd = left == right;
+        cos_odd = left == p::negate(k, &right)?;
+    }
+    Ok(Some([
+        (component(B::Cos)?, cos_odd),
+        (component(B::Sin)?, sin_odd),
+    ]))
 }
 
 pub(in crate::definite) fn panels(
@@ -131,6 +193,7 @@ fn damped(
             ])?;
             return Ok(Some(NumericWavePanel {
                 body,
+                patch: None,
                 cutoff,
                 panel_width,
                 correction: b.integer(0)?,
@@ -254,13 +317,90 @@ fn ray(
     if cutoff > k.multiply(&panel_width, &k.integer(256)?)? {
         return Ok(None);
     }
+    let mut error = error;
+    let mut patch = None;
+    if mode == B::Sin {
+        let pole = k.divide(&phase.negate(), omega)?;
+        if pole.signum() >= 0 && pole < cutoff {
+            let linear = Q::new(k, vec![pole.negate(), k.one()]);
+            let (reduced, remainder) = p::divide_with_remainder(k, d, &linear)?;
+            if remainder.is_zero() {
+                let Some((segment, new_error)) =
+                    sine_patch(b, k, (a, &reduced), (omega, &pole), &target)?
+                else {
+                    return Ok(None);
+                };
+                error = k.add(&error, &new_error)?;
+                patch = Some(segment);
+            }
+        }
+    }
     Ok(Some(NumericWavePanel {
         body,
+        patch,
         cutoff,
         panel_width,
         correction,
         error,
     }))
+}
+
+// Taylor's theorem with real remainder bounds replaces sin(omega*s)/s
+// near s=0. The rest of the rational factor is bounded by shifted
+// coefficient norms, without approximating or isolating any pole.
+fn sine_patch(
+    b: &Builder<'_, '_>,
+    k: &RationalField<'_, '_>,
+    (a, d): (&Q, &Q),
+    (omega, pole): (&Rational, &Rational),
+    target: &Rational,
+) -> Result<Option<(NumericWavePatch, Rational)>, Error> {
+    let a = taylor(k, a, pole, a.degree_or_zero() + 1)?;
+    let d = taylor(k, d, pole, d.degree_or_zero() + 1)?;
+    let norm = |cs: &[Rational]| cs.iter().try_fold(k.zero(), |s, c| k.add(&s, &c.abs()));
+    if d[0].is_zero() {
+        return Ok(None);
+    }
+    let two = k.integer(2)?;
+    let mut radius = k.one().min(k.inverse(&omega.abs())?);
+    let variation = norm(&d[1..])?;
+    if !variation.is_zero() {
+        radius = radius.min(k.divide(&d[0].abs(), &k.multiply(&two, &variation)?)?);
+    }
+    let start = k.zero().max(k.subtract(pole, &radius)?);
+    let end = k.add(pole, &radius)?;
+    // The original body outside the patch is integrated independently.
+    // Avoid asking fixed-depth quadrature to resolve an arbitrarily tiny patch.
+    if radius < k.divide(&k.one(), &k.integer(4096)?)? {
+        return Ok(None);
+    }
+    let length = k.subtract(&end, &start)?;
+    let mut error = k.divide(&k.multiply(&two, &norm(&a)?)?, &d[0].abs())?;
+    error = k.multiply(&error, &k.multiply(&length, &omega.abs())?)?;
+    let mut coefficients = Vec::new();
+    let mut coefficient = omega.clone();
+    let omega_squared = k.multiply(omega, omega)?;
+    for j in 1_i64..=100 {
+        k.check()?;
+        coefficients.push(coefficient.clone());
+        // Bound |omega*s|^(2j) by one in the remainder after j terms.
+        let factor = k.integer((2 * j) * (2 * j + 1))?;
+        error = k.divide(&error, &factor)?;
+        if error <= *target {
+            let s = b.add(&[b.variable, b.rational(&pole.negate())?])?;
+            let square = b.ctx.power(s, b.integer(2)?)?;
+            let body = b.divide(
+                b.multiply(&[
+                    build::polynomial(k, b, &Q::new(k, coefficients), square)?,
+                    build::polynomial(k, b, &Q::new(k, a), s)?,
+                ])?,
+                build::polynomial(k, b, &Q::new(k, d), s)?,
+            )?;
+            return Ok(Some((NumericWavePatch { body, start, end }, error)));
+        }
+        coefficient = k.divide(&k.multiply(&coefficient, &omega_squared.negate())?, &factor)?;
+    }
+    Ok(None)
 }
 
 fn taylor(

@@ -272,6 +272,8 @@ def test_certified_quadrature_on_rational_improper_paths(source, endpoints, refe
         ("cos(r)/(1+r^2)", ("0", "∞"), "0.57786367489546085895504659"),
         ("cos(2*r)/(1+r^2)", ("∞", "-∞"), "-0.42516833158763632843912236"),
         ("sin(r)/(1+r)", ("0", "∞"), "0.62144962423581335763926573"),
+        ("sin(r)/r", ("0", "∞"), "1.57079632679489661923132169"),
+        ("sin(r-1)/(r-1)", ("-∞", "∞"), "3.14159265358979323846264338"),
         ("exp(-r)/(1+r)", ("0", "∞"), "0.59634736232319407434107850"),
         ("exp(2*r)*(1-r)/(2-r)", ("-∞", "0"), "0.29365435009894416689795424"),
     ],
@@ -280,7 +282,8 @@ def test_weighted_improper_quadrature_certifies_the_tail(source, endpoints, refe
     from verin import exact
 
     # The first two references are pi/(2e) and -pi/e²; the third is
-    # cos(1)*(pi/2-Si(1)) + sin(1)*Ci(1). The last two are e*E1(1)
+    # cos(1)*(pi/2-Si(1)) + sin(1)*Ci(1). The removable sine cases
+    # use the Dirichlet integral. The last two are e*E1(1)
     # and 1/2-e^4*E1(4), using the convergent series at 1 and 4.
     over = tuple(Expression.parse(bound) for bound in endpoints)
     integral = Expression.parse(source).integrate(r, over=over)
@@ -290,10 +293,25 @@ def test_weighted_improper_quadrature_certifies_the_tail(source, endpoints, refe
 
 
 @pytest.mark.slow
-def test_weighted_improper_quadrature_refuses_a_damped_pole():
+@pytest.mark.parametrize("phase, references", [
+    (0, ("1.1557273497909217179", "0")),
+    (1, ("0.6244421520469090871", "0.9725110311979871808")),
+])
+def test_complex_fourier_quadrature_encloses_both_components(phase, references):
+    from verin import exact, infinity
+
+    source = Expression.parse(f"exp(I*(r+{phase}))/(1+r^2)")
+    rectangle = source.integrate(r, over=(-infinity, infinity)).numeric(bits=20).enclosure
+    for reference, interval in zip(references, (rectangle.real, rectangle.imaginary)):
+        assert exact(reference).element_of(interval).always()
+
+
+@pytest.mark.slow
+@pytest.mark.parametrize("source", ["exp(-r)/(r-1)^2", "exp(I*(r-1))/(r-1)"])
+def test_weighted_improper_quadrature_refuses_a_nonremovable_pole(source):
     from verin import PrecisionNotReached, infinity
 
-    pending = Expression.parse("exp(-r)/(r-1)^2").integrate(r, over=(0, infinity))
+    pending = Expression.parse(source).integrate(r, over=(0, infinity))
     with pytest.raises(PrecisionNotReached):
         pending.numeric(bits=16)
 
