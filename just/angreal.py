@@ -8,7 +8,7 @@ from pathlib import Path
 from machine_lock import machine_lock
 
 ROOT = Path(__file__).resolve().parent.parent
-REVISION = "b04c77c7d28800f26307d9226acef19ba250c4b4"
+REVISION = "bdcc2205f36cddec1b4bd14818729c8eb67226e8"
 
 
 def test_verin(binary_dir: Path) -> int:
