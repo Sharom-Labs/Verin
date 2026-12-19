@@ -5,6 +5,7 @@
 use verin_arithmetic::{Ball, Integer};
 use verin_execution::Run;
 
+use super::complex::Complex;
 use super::fixed::{Result, to_ball};
 
 /// Even and odd Taylor sums, optionally with alternating signs within each.
@@ -19,6 +20,9 @@ pub(super) fn pair(
         return Ok(None);
     }
     let dyadic = x.midpoint();
+    if dyadic.is_zero() {
+        return Ok(Some((super::balls::one(), super::balls::zero())));
+    }
     let exponent = dyadic.exponent();
     if !(-24..=1).contains(&exponent) {
         return Ok(None);
@@ -26,7 +30,7 @@ pub(super) fn pair(
     let Some(mantissa) = dyadic.mantissa().to_i64() else {
         return Ok(None);
     };
-    if mantissa == 0 || dyadic.abs() > verin_arithmetic::Dyadic::power_of_two(1) {
+    if dyadic.abs() > verin_arithmetic::Dyadic::power_of_two(1) {
         return Ok(None);
     }
     run.check()?;
@@ -79,4 +83,68 @@ pub(super) fn pair(
         to_ball(Integer::from_i128(even), error, -(scale as i64))?,
         to_ball(Integer::from_i128(odd), error, -(scale as i64))?,
     )))
+}
+
+/// Compose the even/odd real sums directly on short complex points. `None`
+/// leaves the argument reduction, pole checks and interval handling to the
+/// ordinary kernels.
+pub(super) fn complex_pair(
+    z: &Complex,
+    bits: u64,
+    circular: bool,
+    run: &Run,
+) -> Result<Option<(Complex, Complex)>> {
+    let Some((a_even, a_odd)) = pair(&z.real, bits, circular, run)? else {
+        return Ok(None);
+    };
+    if super::intervals::is_real(z) {
+        return Ok(Some((Complex::real(a_odd), Complex::real(a_even))));
+    }
+    let Some((b_even, b_odd)) = pair(&z.imaginary, bits, !circular, run)? else {
+        return Ok(None);
+    };
+    let work = bits + 8;
+    let even_imaginary = a_odd.multiply(&b_odd, work, run)?;
+    Ok(Some((
+        Complex {
+            real: a_odd.multiply(&b_even, work, run)?,
+            imaginary: a_even.multiply(&b_odd, work, run)?,
+        },
+        Complex {
+            real: a_even.multiply(&b_even, work, run)?,
+            imaginary: if circular {
+                even_imaginary.negate()
+            } else {
+                even_imaginary
+            },
+        },
+    )))
+}
+
+/// tanh(a + bi) = (sinh(a)cosh(a) + i sin(b)cos(b)) / (sinh²(a) + cos²(b)).
+pub(super) fn tanh(z: &Complex, bits: u64, run: &Run) -> Result<Option<Complex>> {
+    let Some((ch, sh)) = pair(&z.real, bits, false, run)? else {
+        return Ok(None);
+    };
+    let work = bits + 8;
+    if super::intervals::is_real(z) {
+        return Ok(Some(Complex::real(sh.divide(&ch, work, run)?)));
+    }
+    let Some((cos, sin)) = pair(&z.imaginary, bits, true, run)? else {
+        return Ok(None);
+    };
+    let denominator = sh
+        .multiply(&sh, work, run)?
+        .add(&cos.multiply(&cos, work, run)?, work)?;
+    if denominator.contains_zero() {
+        return Ok(None);
+    }
+    Ok(Some(Complex {
+        real: sh
+            .multiply(&ch, work, run)?
+            .divide(&denominator, work, run)?,
+        imaginary: sin
+            .multiply(&cos, work, run)?
+            .divide(&denominator, work, run)?,
+    }))
 }
