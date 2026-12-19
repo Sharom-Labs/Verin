@@ -7,7 +7,7 @@ fn the_pinned_integration_rules_read_and_match_their_header() {
     let (rules, header) = data::integration();
     assert_eq!(
         header["selected"],
-        format!("{} of 4096 rules", rules.rules.len())
+        format!("{} of 4155 rules", rules.rules.len())
     );
     let real = rules
         .rules
@@ -19,7 +19,7 @@ fn the_pinned_integration_rules_read_and_match_their_header() {
         .iter()
         .filter(|r| r.is_certified(Domain::Complex))
         .count();
-    assert_eq!((real, complex), (1800, 419));
+    assert_eq!((real, complex), (1859, 442));
     assert!(
         rules
             .rules
@@ -61,5 +61,51 @@ fn the_compiled_index_reads_each_rule_as_the_whole_file_does() {
                 .contains(&(s.cd.as_str(), s.name.as_str()))
         }));
         assert_eq!(entry.pattern_symbols.len(), symbols.len());
+    }
+}
+
+#[test]
+fn the_pinned_extension_proofs_name_pinned_rules_from_the_same_build() {
+    let header: std::collections::BTreeMap<&str, &str> = data::fractional::INTEGRATION
+        .split("\n\n")
+        .next()
+        .unwrap()
+        .lines()
+        .skip(1)
+        .filter_map(|line| line.split_once(' '))
+        .collect();
+    let rules: std::collections::BTreeMap<&str, &str> = data::INTEGRATION
+        .split("\n\n")
+        .next()
+        .unwrap()
+        .lines()
+        .skip(1)
+        .filter_map(|line| line.split_once(' '))
+        .collect();
+    for key in ["commit", "source_digest", "repository"] {
+        assert_eq!(header[key], rules[key], "{key}");
+    }
+    assert_eq!(header["rules_file_sha256"], rules["file_sha256"]);
+    assert_eq!(header["extension"], data::fractional::EXTENSION);
+    for domain in [Domain::Real, Domain::Complex] {
+        let proofs = data::fractional::integration(domain);
+        assert!(!proofs.is_empty());
+        for (id, theorem) in proofs {
+            assert!(data::integration_position(id).is_some(), "{id}");
+            assert!(
+                theorem.starts_with("OSR.") && theorem.ends_with(domain.name()),
+                "{theorem}"
+            );
+        }
+    }
+    // The order-free 1.1.3.4 rules are false for non-integer exponents;
+    // their integer-exponent variants carry the extension proofs.
+    for r in [27, 28, 29] {
+        let free = format!("integration.rubi_1_1_3_4_r{r}_order_free");
+        let integer = format!("integration.rubi_1_1_3_4_r{r}_integer_order_free");
+        for domain in [Domain::Real, Domain::Complex] {
+            assert_eq!(data::fractional::integration_theorem(&free, domain), None);
+            assert!(data::fractional::integration_theorem(&integer, domain).is_some());
+        }
     }
 }

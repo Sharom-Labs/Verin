@@ -1,13 +1,16 @@
 # Third-party notices for the OSR rule data
 
-`integration/integration.osr.txt` is derived from
-`v1/integration.osr.json` of OpenSymbolicRules/Integration (the commit and
-the file's SHA-256 are in its header), converted to Verin's compact form by
-`just osr-import`: the rules certified in some domain, with the fields Verin
-uses (ids, priorities, variables, independence constraints, patterns,
-replacements, conditions, and verification records). The rules derive from
-Rubi (Rule-based integration) by Albert D. Rich. Both works are under the MIT
-license; their notices follow.
+`integration/integration.osr.txt` is derived from `integration.osr.json` as
+exported by OSR-Lean, the Lean library of OpenSymbolicRules (the repository,
+commit and the file's SHA-256 are in its header), converted to Verin's
+compact form by `just osr-import`: the rules certified in some domain, with
+the fields Verin uses (ids, priorities, variables, independence constraints,
+patterns, replacements, conditions, and verification records).
+`integration/integration.fractional_powers.txt` lists, from the same export's
+`integration.fractional_powers.json`, the certified proofs under the
+extension `fractional_powers/1`. The rules derive from Rubi (Rule-based
+integration) by Albert D. Rich. Both works are under the MIT license; their
+notices follow.
 
 `trigonometry/trigonometry.osr.txt` and `algebra/algebra.osr.txt` are
 compact extracts from the same-named `v1/*.osr.json` rule sets at

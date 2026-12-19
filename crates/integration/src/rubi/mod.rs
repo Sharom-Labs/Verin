@@ -197,6 +197,9 @@ fn rules(domain: Domain) -> &'static [Slot] {
         let mut slots = Vec::with_capacity(certified.len() + extensions.len());
         let mut add = |position, extension| {
             let entry: &'static Entry = &entries[position];
+            if fractional::outside_search(entry.id) {
+                return;
+            }
             let calls = entry
                 .pattern_symbols
                 .iter()

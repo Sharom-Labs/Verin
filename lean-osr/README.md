@@ -38,8 +38,9 @@ unproved rule instances, and unsupported translations do not get upgraded
 by a citation. Piecewise primitives with parameter-only tests are checked
 in first-match order, with a proof for each branch. Tests that depend on the
 integration coordinate need a boundary proof and are not treated as simple
-parameter splits. Verin's existing guarded fractional-power lemmas are
-replayed separately from the OSR integer-power theorems.
+parameter splits. A step with a non-integer exponent replays the rule's
+proof under OSR's extension `fractional_powers/1` (`CRule.HoldsF`) the same
+way as a v1 proof.
 
 To run the opt-in tests and the survey (the TSV has the same format as in
 [`osr-proof-queue.md`](../docs/design/osr-proof-queue.md#reproduction)):
