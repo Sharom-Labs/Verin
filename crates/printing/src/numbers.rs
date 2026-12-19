@@ -34,6 +34,36 @@ const STACK_LIMBS: usize = 8;
 const DECIMAL_BASE: u128 = 10_000_000_000_000_000_000;
 const DECIMAL_WIDTH: usize = 19;
 
+const DIGIT_PAIRS: [[u8; 2]; 100] = {
+    let mut pairs = [[0; 2]; 100];
+    let mut i = 0;
+    while i < 100 {
+        pairs[i] = [b'0' + (i / 10) as u8, b'0' + (i % 10) as u8];
+        i += 1;
+    }
+    pairs
+};
+
+/// Right-align the unpadded decimal form in a buffer of at least 19 bytes
+/// (20 when the full `u64` range is needed). The caller can retain padding.
+fn fill_digits(buffer: &mut [u8], mut word: u64) -> usize {
+    let mut end = buffer.len();
+    while word >= 100 {
+        let pair = DIGIT_PAIRS[(word % 100) as usize];
+        word /= 100;
+        end -= 2;
+        buffer[end..end + 2].copy_from_slice(&pair);
+    }
+    if word < 10 {
+        end -= 1;
+        buffer[end] = b'0' + word as u8;
+    } else {
+        end -= 2;
+        buffer[end..end + 2].copy_from_slice(&DIGIT_PAIRS[word as usize]);
+    }
+    end
+}
+
 fn write_wide_integer(out: &mut String, value: &Integer, absolute: bool) {
     if value.is_negative() && !absolute {
         out.push('-');
@@ -64,15 +94,9 @@ fn write_wide_integer(out: &mut String, value: &Integer, absolute: bool) {
             active = &mut active[..length];
         }
         start -= DECIMAL_WIDTH;
-        let mut word = remainder as u64;
-        let mut end = start + DECIMAL_WIDTH;
-        while word != 0 {
-            end -= 1;
-            digits[end] = b'0' + (word % 10) as u8;
-            word /= 10;
-        }
+        let end = fill_digits(&mut digits[start..start + DECIMAL_WIDTH], remainder as u64);
         if active.is_empty() {
-            start = end;
+            start += end;
         }
     }
     out.push_str(std::str::from_utf8(&digits[start..]).expect("decimal digits are ASCII"));
@@ -97,7 +121,9 @@ pub(crate) fn write_unsigned_mapped(out: &mut String, value: u64, digit: fn(u8) 
 }
 
 pub(crate) fn write_unsigned(out: &mut String, value: u64) {
-    write_unsigned_mapped(out, value, |d| char::from(b'0' + d));
+    let mut digits = [0; 20];
+    let start = fill_digits(&mut digits, value);
+    out.push_str(std::str::from_utf8(&digits[start..]).expect("decimal digits are ASCII"));
 }
 
 /// `p/q` (or `|p|/q` when `absolute`).
