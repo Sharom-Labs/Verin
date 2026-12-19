@@ -349,6 +349,52 @@ fn rational_log_indentations_match_quadrature() {
 }
 
 #[test]
+#[ignore = "slow: certified panels and explicit tails for slow rational decay"]
+fn vanishing_logarithms_supply_the_missing_decay() {
+    with_plain_ctx(|ctx| {
+        declare(ctx, &[("x", "Reals")]);
+        let x = parse(ctx, "x");
+        let rat = |n| Rational::from_integer(Integer::from_i64(n));
+        for (slope, angle) in [("1", "pi/6"), ("6/5", "arcsin(3/5)"), ("-1", "-pi/6")] {
+            let f = parse(
+                ctx,
+                &format!("x*log((x^2+({slope})*x+1)/(x^2-({slope})*x+1))/(1+x^2)"),
+            );
+            let whole = enclosed(ctx, definite(ctx, f, "(-∞,∞)")?)?;
+            let half = enclosed(ctx, definite(ctx, f, "(0,∞)")?)?;
+            let expected = enclosed(ctx, parse(ctx, &format!("pi*({angle})")))?;
+            assert!(
+                half.subtract(&expected, 44)?.contains_zero(),
+                "slope={slope}"
+            );
+            assert!(
+                whole
+                    .subtract(&expected.add(&expected, 44)?, 44)?
+                    .contains_zero()
+            );
+            let lambda = verin_rewriting::binder::abstract_body(ctx, f, &[x])?;
+            let NodeView::Lambda { body, .. } = ctx.view(lambda)? else {
+                unreachable!()
+            };
+            let mut area = Ball::from_integer(&Integer::ZERO, 44)?;
+            for (lo, hi) in std::iter::once((0, 1)).chain((0..6).map(|j| (1 << j, 2 << j))) {
+                let panel =
+                    integrate_real(ctx, body, &rat(lo), &rat(hi), 25)?.expect("certified panel");
+                area = area.add(&panel, 44)?;
+            }
+            // Above 64, the difference of the two logarithms is bounded
+            // by (2*|slope|*x)/(x²-|slope|*x+1) <= 5/x by the mean-value theorem.
+            let err = Rational::new(Integer::from_i64(5), Integer::from_i64(64), ctx.run())?;
+            let (lo, hi) = half.subtract(&area, 44)?.enclosure();
+            assert!(lo <= err && hi >= err.negate());
+        }
+        let nonunit = parse(ctx, "x*log(2*(x^2+x+1)/(x^2-x+1))/(1+x^2)");
+        assert!(!ctx.is_complete(definite(ctx, nonunit, "(-∞,∞)")?, Default::default())?);
+        Ok(())
+    });
+}
+
+#[test]
 #[ignore = "slow: certified panels next to two projective logarithmic branch points"]
 fn projective_logarithmic_moments_agree_with_quadrature() {
     with_plain_ctx(|ctx| {

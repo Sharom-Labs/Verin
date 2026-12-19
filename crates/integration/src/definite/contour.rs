@@ -365,6 +365,33 @@ pub(super) fn integrate(
         }
         Weight::Log {
             absolute,
+            power: 1,
+            argument,
+        } if gap == 1 => {
+            if let Some((origin, direction)) = &half {
+                even_log_ray(
+                    &contour,
+                    x,
+                    argument,
+                    [&a, &d],
+                    origin,
+                    *direction,
+                    absolute,
+                )?
+            } else {
+                match read(k, x, argument)? {
+                    Some((u, v))
+                        if unit_log_at_infinity(k, &u, &v, absolute)
+                            && u.degree_or_zero() + v.degree_or_zero() <= 12 =>
+                    {
+                        contour.logarithmic_semicircle(&a, &d, [&u, &v], absolute)?
+                    }
+                    _ => None,
+                }
+            }
+        }
+        Weight::Log {
+            absolute,
             power,
             argument,
         } if gap >= 2 => {
@@ -691,7 +718,29 @@ fn even_log_ray(
     let even = |a: &Q, d: &Q| -> Result<bool, Error> {
         Ok(reflected(a, d)? == p::multiply(k, a, &reflect(k, d))?)
     };
-    let (a, d, divisor) = if even(&a, &d)? {
+    let gap = d.degree_or_zero().saturating_sub(a.degree_or_zero());
+    if gap == 1 && !unit_log_at_infinity(k, &u, &v, absolute) {
+        return Ok(None);
+    }
+    let left = reflected(&a, &d)?;
+    let right = p::multiply(k, &a, &reflect(k, &d))?;
+    let is_even = left == right;
+    // An odd rational factor can reflect against an odd real logarithm.
+    // Invert the argument exactly and prove positivity before using the
+    // identity for a principal logarithm.
+    if !is_even && left == p::negate(k, &right)? {
+        let inverse_left = p::multiply(k, &reflect(k, &u), &u)?;
+        let inverse_right = p::multiply(k, &reflect(k, &v), &v)?;
+        let reciprocal = inverse_left == inverse_right
+            || absolute && inverse_left == p::negate(k, &inverse_right)?;
+        if reciprocal && (absolute || positive_on_line(k, &u, &v)?) {
+            let value = contour.logarithmic_semicircle(&a, &d, [&u, &v], absolute)?;
+            return value
+                .map(|v| contour.b.divide(v, contour.b.integer(2)?))
+                .transpose();
+        }
+    }
+    let (a, d, divisor) = if is_even {
         (a, d, 2)
     } else {
         let Some((a, d)) = reciprocal::fold(k, [&a, &d], [&u, &v], absolute)? else {
@@ -717,6 +766,36 @@ fn even_log_ray(
         .b
         .divide(value, contour.b.integer(divisor)?)
         .map(Some)
+}
+
+/// The requested logarithm and its auxiliary analytic weights have no
+/// constant or log(z) term at infinity in this case.
+fn unit_log_at_infinity(k: &RationalField<'_, '_>, u: &Q, v: &Q, absolute: bool) -> bool {
+    if u.is_zero() || u.degree() != v.degree() {
+        return false;
+    }
+    let (u, v) = (u.leading_coefficient(k), v.leading_coefficient(k));
+    u == v || absolute && u == v.negate()
+}
+
+fn positive_on_line(k: &RationalField<'_, '_>, u: &Q, v: &Q) -> Result<bool, Error> {
+    use verin_polynomials::RationalPolynomial;
+    if u.leading_coefficient(k).signum() != v.leading_coefficient(k).signum() {
+        return Ok(false);
+    }
+    for poly in [u, v] {
+        let (_, integer) = RationalPolynomial::new(poly.coefficients().to_vec())
+            .content_and_primitive_part(k.ctx.run())
+            .map_err(crate::polynomial_error)?;
+        if integer
+            .real_root_count(None, None, k.ctx.run())
+            .map_err(crate::polynomial_error)?
+            != Some(0)
+        {
+            return Ok(false);
+        }
+    }
+    Ok(true)
 }
 
 /// For a rational argument with only rational real zeros and poles,

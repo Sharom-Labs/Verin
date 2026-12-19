@@ -205,6 +205,18 @@ real zeros and poles do not change the sign.
 On a half-line, reflection around its finite endpoint also works when the
 rational factor and the logarithmic weight are even in that coordinate.
 
+A single rational logarithm can itself supply one degree of decay.
+When its numerator and denominator have equal degree and the requested
+logarithm tends to zero (leading ratio `+1`, or `±1` in absolute form),
+the auxiliary analytic weights are $O(1/z)$ and a rational factor of
+degree gap one suffices. Finite pole and branch checks are unchanged.
+On a half-line an odd rational factor can also reflect against an odd
+real logarithm: require inversion of the argument under reflection,
+and positivity throughout the line for the principal branch. Independent
+quadrature inverts the tail and bounds the Taylor remainder of the
+product before dividing by the tail coordinate; its constant term
+vanishes, so that division is regular.
+
 If the rational factor is not even, first try the substitution $t=1/s$
 about the translated ray's endpoint. When the logarithm is invariant or
 changes sign under inversion, average the original rational factor with

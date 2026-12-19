@@ -48,7 +48,9 @@ pub(in crate::definite) fn rays(
     };
     if a.is_zero()
         || u.is_zero()
-        || d.degree_or_zero() < a.degree_or_zero() + 2
+        || d.degree_or_zero() <= a.degree_or_zero()
+        || d.degree_or_zero() == a.degree_or_zero() + 1
+            && !unit_log_at_infinity(k, &u, &v, absolute)
         || d.degree_or_zero() > 24
         || u.degree_or_zero() + v.degree_or_zero() > 12
     {
@@ -143,6 +145,16 @@ fn ray(
     ])?;
     let (aa, dd) = (inverted(a)?, inverted(d)?);
     let gap = d.degree_or_zero() - a.degree_or_zero();
+    if gap == 1 {
+        let (correction, error) = unit_tail(b, k, [&aa, &dd, &inverted(u)?, &inverted(v)?], bits)?;
+        return Ok(Some(NumericLogRay {
+            body,
+            cutoff,
+            regular_tail: b.integer(0)?,
+            correction,
+            error,
+        }));
+    }
     let mut jacobian_scale = k.one();
     for _ in 1..gap {
         jacobian_scale = k.multiply(&jacobian_scale, &delta)?;
@@ -173,6 +185,68 @@ fn ray(
         correction,
         error,
     }))
+}
+
+// With a unit limiting argument and degree gap one, inversion gives
+// A(s)/D(s) * log(U(s)/V(s)) / s (with positive sign inside log).
+// Its numerator vanishes at zero. On |s|=2, each reverse denominator
+// or log polynomial differs from its constant by <= half its modulus.
+// The normalized log has absolute value <= 2 log(2) < 2 on that circle.
+fn unit_tail(
+    b: &Builder<'_, '_>,
+    k: &RationalField<'_, '_>,
+    [a, d, u, v]: [&Q; 4],
+    bits: u64,
+) -> Result<(Expr, Rational), Error> {
+    let norm = a.coefficients().iter().rev().try_fold(k.zero(), |sum, c| {
+        k.add(&k.multiply(&sum, &k.integer(2)?)?, &c.abs())
+    })?;
+    let mut bound = k.divide(
+        &k.multiply(&k.integer(4)?, &norm)?,
+        &d.coefficient(k, 0).abs(),
+    )?;
+    let target = Rational::from_integer(
+        verin_kernel::Integer::from_i64(2).power(bits as u32 + 6, k.ctx.run())?,
+    )
+    .reciprocal()?;
+    let q0 = |num: &Q, den: &Q, known: &[Rational]| -> Result<Rational, Error> {
+        let n = known.len();
+        let mut c = num.coefficient(k, n);
+        for j in 1..=n.min(den.degree_or_zero()) {
+            c = k.subtract(&c, &k.multiply(&known[n - j], &den.coefficient(k, j))?)?;
+        }
+        k.divide(&c, &den.coefficient(k, 0))
+    };
+    let du = p::derivative(k, u)?;
+    let dv = p::derivative(k, v)?;
+    let mut qs = Vec::new();
+    let mut us = Vec::new();
+    let mut vs = Vec::new();
+    let mut logarithm = Vec::new();
+    let mut area = k.zero();
+    for n in 0..=768 {
+        k.check()?;
+        let order = k.integer((n + 1) as i64)?;
+        let error = k.divide(&bound, &order)?;
+        if error <= target {
+            return Ok((b.rational(&area)?, error));
+        }
+        qs.push(q0(a, d, &qs)?);
+        us.push(q0(&du, u, &us)?);
+        vs.push(q0(&dv, v, &vs)?);
+        logarithm.push(k.divide(&k.subtract(&us[n], &vs[n])?, &order)?);
+        // Coefficient of s^(n+1) in (A/D) log(U/V). Division
+        // by s and exact integration from 0 to 1 divides by n+1.
+        let mut coefficient = k.zero();
+        for j in 0..=n {
+            coefficient = k.add(&coefficient, &k.multiply(&qs[j], &logarithm[n - j])?)?;
+        }
+        area = k.add(&area, &k.divide(&coefficient, &order)?)?;
+        bound = k.divide(&bound, &k.integer(2)?)?;
+    }
+    // Precision can exceed the configured series budget. The partial
+    // sum still has a rigorous remainder; the caller can reject it.
+    Ok((b.rational(&area)?, k.divide(&bound, &k.integer(770)?)?))
 }
 
 // On |s|=2, D_rev(delta*s) is at least half its leading (original)

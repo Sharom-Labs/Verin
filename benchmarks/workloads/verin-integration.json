@@ -741,6 +741,24 @@
     }
    },
    {
+    "id": "verin:integrate:logarithmic-decay-ray",
+    "title": "Logarithmic ray whose weight supplies convergence",
+    "source": {
+     "kind": "verin",
+     "pointer": "crates/benchmarks/src/programs/integration.rs",
+     "license": "MIT OR Apache-2.0 OR BSD-3-Clause",
+     "redistributable": true
+    },
+    "program": {
+     "language": "rust",
+     "function": "integration::contour::<21>"
+    },
+    "translation": "An odd rational factor of degree gap one multiplied by an odd logarithm; compare the reflected contour against π²/6.",
+    "expected": {
+     "text": "complete, enclosed reference"
+    }
+   },
+   {
     "id": "verin:integrate:oscillatory-tail-quadrature",
     "title": "Certified quadrature of a conditionally convergent oscillatory ray",
     "source": {
