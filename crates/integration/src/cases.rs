@@ -7,8 +7,11 @@
 //! otherwise branch is the unevaluated integral: the value is total and
 //! nothing in it is false.
 
-use verin_kernel::{BuiltinFunction, Error, ErrorKind, Expr, Integer, NodeView, Rational};
+use verin_kernel::{
+    BuiltinFunction, Ctx, Error, ErrorKind, Expr, Integer, NodeView, Rational, Truth,
+};
 use verin_polynomials::MultivariateIntegerPolynomial as Polynomial;
+use verin_rewriting::decide_condition;
 
 use crate::build::Builder;
 use crate::operation::{DEEPEST_CASE, Integrator};
@@ -158,4 +161,26 @@ fn solve_linear(builder: &Builder<'_, '_>, c: &Polynomial) -> Result<Option<(Exp
         return Ok(Some((parameter, value)));
     }
     Ok(None)
+}
+
+/// Build only reachable branches when the condition is already decided.
+pub(crate) fn choose(
+    ctx: &Ctx<'_>,
+    condition: Expr,
+    yes: impl FnOnce() -> Result<Expr, Error>,
+    no: impl FnOnce() -> Result<Expr, Error>,
+) -> Result<Expr, Error> {
+    match decide_condition(ctx, condition)? {
+        Truth::True => yes(),
+        Truth::False => no(),
+        Truth::Unknown | Truth::UnknownWith(_) => ctx.construct_builtin(
+            BuiltinFunction::Piecewise,
+            &[
+                yes()?,
+                condition,
+                no()?,
+                ctx.construct_builtin(BuiltinFunction::True, &[])?,
+            ],
+        ),
+    }
 }

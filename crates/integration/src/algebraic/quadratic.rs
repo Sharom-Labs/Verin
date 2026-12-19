@@ -3,11 +3,11 @@
 //! replace z² by 4aQ+Δ. Odd terms then use dQ=z dx. Even terms use
 //! D(z Q^(j−1/2))=4aj Q^(j−1/2)+(j−1/2)Δ Q^(j−3/2).
 
-use verin_kernel::{BuiltinFunction as B, Ctx, Error, Expr, NodeView, Truth};
-use verin_rewriting::decide_condition;
+use verin_kernel::{BuiltinFunction as B, Error, Expr, NodeView};
 
 use crate::{
     build::{Builder, Expressible, polynomial},
+    cases::choose,
     dependence::Dependence,
     field::{Field, ParameterField},
     operation::Integrator,
@@ -330,26 +330,5 @@ impl Reduction<'_, '_, '_> {
             b.multiply(&[b.integer(2)?, self.power(q, twice)?])?,
             b.integer(twice)?,
         )
-    }
-}
-
-fn choose(
-    ctx: &Ctx<'_>,
-    condition: Expr,
-    yes: impl FnOnce() -> Result<Expr, Error>,
-    no: impl FnOnce() -> Result<Expr, Error>,
-) -> Result<Expr, Error> {
-    match decide_condition(ctx, condition)? {
-        Truth::True => yes(),
-        Truth::False => no(),
-        Truth::Unknown | Truth::UnknownWith(_) => ctx.construct_builtin(
-            B::Piecewise,
-            &[
-                yes()?,
-                condition,
-                no()?,
-                ctx.construct_builtin(B::True, &[])?,
-            ],
-        ),
     }
 }

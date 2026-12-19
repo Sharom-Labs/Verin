@@ -13,6 +13,14 @@ it (differentiate and compare, through `derivative` and the `taylor_at_points` c
 result is one expression plus conditions; the first algorithms (polynomials, rational
 functions by Hermite reduction and Lazard–Rioboo–Trager) use machinery Verin already has.
 
+For real quadratic denominators whose generic coefficient case is not
+compact, polynomial division leaves a multiple of the denominator's
+logarithmic derivative and a constant remainder. Complete the square for
+the latter, split by the sign of the discriminant, and use a rational
+primitive at a double pole. Linear and constant denominators are the
+zero-leading-coefficient cases. This uses the explicit discriminant
+condition rather than asking which parameter must vanish to produce it.
+
 ## When no method succeeds
 
 `integrate` returns the integral **unevaluated**: an integral value that can still be

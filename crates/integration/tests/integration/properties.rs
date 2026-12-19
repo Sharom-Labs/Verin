@@ -296,3 +296,51 @@ fn affine_parts_preserve_the_zero_frequency_branch() {
         Ok(())
     });
 }
+
+#[test]
+#[ignore = "slow: check all degrees and discriminant signs after specialization"]
+fn rational_quadratic_degree_and_discriminant_cases_differentiate() {
+    use crate::engine::*;
+    let mut g = Generator(0x957f_21a0);
+    with_plain_ctx(|ctx| {
+        declare(
+            ctx,
+            &[
+                ("x", "Reals"),
+                ("a", "Reals"),
+                ("b", "Reals"),
+                ("c", "Reals"),
+            ],
+        );
+        let [x, a, b, c] = ["x", "a", "b", "c"].map(|s| parse(ctx, s));
+        let input = parse(ctx, "(2*x^2+5*x+3)/(a*x^2+b*x+c)");
+        let primitive = integrate_with(ctx, input, "x", "auto")?;
+        assert!(
+            ctx.is_complete(primitive, IsCompleteOptions::default())?,
+            "{}",
+            text(ctx, primitive)
+        );
+        let check = ctx.registry().checkers(ctx.operation("integrate").unwrap())[0];
+        for shift in [1, 2 + g.small()] {
+            for [aa, bb, cc] in [
+                [2, -4 * shift, 2 * shift * shift],
+                [2, -4 * shift, 2 * shift * shift + 1],
+                [2, -4 * shift, 2 * shift * shift - 1],
+                [0, 2, 3],
+                [0, 0, 3],
+            ] {
+                let parameters = [(a, aa), (b, bb), (c, cc)]
+                    .map(|(symbol, n)| (symbol, parse(ctx, &n.to_string())));
+                let f = verin_rewriting::substitute(ctx, input, &parameters)?;
+                let v = verin_rewriting::substitute(ctx, primitive, &parameters)?;
+                assert!(ctx.is_complete(v, IsCompleteOptions::default())?);
+                let e = check(ctx, &[Value::Expr(f), Value::Expr(x)], &Value::Expr(v))?;
+                assert!(
+                    e <= EvidenceLevel::NumericallyChecked,
+                    "{aa}, {bb}, {cc}: {e:?}"
+                );
+            }
+        }
+        Ok(())
+    });
+}

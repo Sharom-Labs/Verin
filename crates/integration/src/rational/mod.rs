@@ -10,6 +10,7 @@
 mod factoring;
 pub(crate) mod hermite;
 pub(crate) mod logarithm;
+pub(crate) mod quadratic;
 
 use verin_kernel::Error;
 

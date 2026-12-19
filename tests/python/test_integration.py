@@ -297,3 +297,14 @@ def test_affine_parts_gives_a_finite_integral_at_zero_and_nonzero_rate():
         assert definite.substitute({rate: value}).equal_to(
             Expression.parse(expected)
         ).always()
+
+
+def test_rational_quadratic_keeps_the_repeated_pole_case():
+    a, b, c = [Symbol(name, domain=Reals) for name in ("pole_a", "pole_b", "pole_c")]
+    f = 1 / (a * r**2 + b * r + c)
+    primitive = f.integrate(r)
+    assert primitive.is_complete()
+    repeated = primitive.substitute({a: 2, b: -4, c: 2})
+    assert repeated.derivative(r).substitute({r: 2}).equal_to(
+        Expression.parse("1/2")
+    ).always()

@@ -5,7 +5,7 @@ use verin_kernel::{Ctx, Error, Expr, Integer, NodeView, StandardDomain, Value};
 
 use crate::build::{self, Builder};
 use crate::dependence::Dependence;
-use crate::field::{ParameterField, RationalField, is_not_a_field};
+use crate::field::{Field, ParameterField, RationalField, is_not_a_field};
 use crate::polynomial::{self, Polynomial};
 use crate::{cases, power_rule, rational, reading};
 
@@ -625,6 +625,23 @@ impl Integrator<'_, '_> {
         }
         if fraction.denominator.is_zero() {
             return Ok(None);
+        }
+        if self.method == Method::Automatic
+            && fraction.denominator.degree() == Some(2)
+            && fraction.numerator.degree_or_zero() <= 6
+            && parameters.len() <= 8
+            // The unshifted quadratics with a small parameter field
+            // already have a compact split in the logarithmic algorithm.
+            && (parameters.len() > 3 || !field.is_zero(&fraction.denominator.coefficient(&field, 1)))
+            && self.is_real(self.variable)?
+        {
+            let builder = self.builder(parameters.clone())?;
+            if builder.real
+                && let Some(value) =
+                    rational::quadratic::integrate(self, &builder, &field, e, &fraction)?
+            {
+                return Ok(Some(value));
+            }
         }
         field.recording.set(true);
         let result = match rational::integrate(&field, &fraction.numerator, &fraction.denominator) {
