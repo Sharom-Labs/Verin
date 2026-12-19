@@ -493,38 +493,53 @@ fn rational_logarithmic_weight_agrees_with_certified_quadrature() {
 
 #[test]
 #[ignore = "slow: symbolic Fourier transform and independent finite panels"]
-fn absolutely_convergent_symbolic_sine_matches_finite_quadrature() {
+fn symbolic_sine_with_either_decay_matches_finite_quadrature() {
     with_plain_ctx(|ctx| {
         declare(ctx, &[("x", "Reals"), ("omega", "Reals")]);
         let x = parse(ctx, "x");
         let omega = parse(ctx, "omega");
-        let source = parse(ctx, "x*sin(omega*x)/(1+x^2)^2");
-        let answer = definite(ctx, source, "(0,∞)")?;
-        assert!(ctx.is_complete(answer, Default::default())?);
-        let rat = |n| Rational::from_integer(Integer::from_i64(n));
-        for n in [-2_i64, 0, 3] {
-            let at = |v| {
-                ctx.substitute(
-                    v,
-                    &[(omega, parse(ctx, &n.to_string()))],
-                    Default::default(),
-                )
-            };
-            let value = enclosed(ctx, at(answer)?)?;
-            let lambda = verin_rewriting::binder::abstract_body(ctx, at(source)?, &[x])?;
-            let NodeView::Lambda { body, .. } = ctx.view(lambda)? else {
-                unreachable!()
-            };
-            let mut area = Ball::from_integer(&Integer::ZERO, 44)?;
-            for j in 0..4 {
-                let panel = integrate_real(ctx, body, &rat(4 * j), &rat(4 * j + 4), 30)?
-                    .expect("certified finite panel");
-                area = area.add(&panel, 44)?;
+        for power in [1, 2] {
+            let source = parse(ctx, &format!("x*sin(omega*x)/(1+x^2)^{power}"));
+            let answer = definite(ctx, source, "(0,∞)")?;
+            assert!(ctx.is_complete(answer, Default::default())?);
+            let rat = |n| Rational::from_integer(Integer::from_i64(n));
+            for n in [-2_i64, 0, 3] {
+                let at = |v| {
+                    ctx.substitute(
+                        v,
+                        &[(omega, parse(ctx, &n.to_string()))],
+                        Default::default(),
+                    )
+                };
+                let value = enclosed(ctx, at(answer)?)?;
+                let lambda = verin_rewriting::binder::abstract_body(ctx, at(source)?, &[x])?;
+                let NodeView::Lambda { body, .. } = ctx.view(lambda)? else {
+                    unreachable!()
+                };
+                let mut area = Ball::from_integer(&Integer::ZERO, 44)?;
+                for j in 0..4 {
+                    let panel = integrate_real(ctx, body, &rat(4 * j), &rat(4 * j + 4), 30)?
+                        .expect("certified finite panel");
+                    area = area.add(&panel, 44)?;
+                }
+                let tail = if n == 0 {
+                    assert!(value.contains_zero());
+                    rat(0)
+                } else if power == 1 {
+                    // One integration by parts and monotone decrease of
+                    // R=x/(1+x²) gives 2*R(16)/|omega|.
+                    Rational::new(
+                        Integer::from_i64(32),
+                        Integer::from_i64(257 * n.abs()),
+                        ctx.run(),
+                    )?
+                } else {
+                    // Absolute bound by x^-3 on x>=16.
+                    rat(512).reciprocal()?
+                };
+                let (lo, hi) = value.subtract(&area, 44)?.enclosure();
+                assert!(lo <= tail && hi >= tail.negate());
             }
-            // On x >= 16, |x*sin(omega*x)/(1+x²)^2| <= 1/x³.
-            let tail = rat(512).reciprocal()?;
-            let (lo, hi) = value.subtract(&area, 44)?.enclosure();
-            assert!(lo <= tail && hi >= tail.negate());
         }
         Ok(())
     });

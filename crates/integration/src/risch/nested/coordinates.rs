@@ -101,7 +101,10 @@ fn composed_field(
     for &head in heads {
         let mut generators = Vec::new();
         collect(ctx, dep, head.1, &mut generators)?;
-        if head.2 == exponential && !generators.is_empty() {
+        if head.2 == exponential && (!exponential || !generators.is_empty()) {
+            // A composed logarithm can depend on a rational-argument
+            // logarithm as well as another composed one. Treat both as
+            // columns in the same formal lower field.
             candidates.push(head);
         }
         for h in generators {

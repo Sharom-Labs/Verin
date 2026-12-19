@@ -481,10 +481,12 @@ pub(super) fn integrate(
                         omega = b.multiply(&[b.integer(-1)?, omega])?;
                         phase = b.multiply(&[b.integer(-1)?, phase])?;
                     } else if !super::path::proved(ctx, B::Greater, omega, zero)? {
-                        // With absolute decay the arc vanishes also at
-                        // zero frequency. For zero phase the required
-                        // projection is even (cos) or odd (sin) in omega.
-                        if gap < 2 || phase != zero || mode == B::Exp {
+                        // For zero phase the projection is even (cos) or
+                        // odd (sin) in omega. At zero frequency cosine
+                        // needs absolute decay. Sine vanishes identically
+                        // there: the orientation factor supplies zero,
+                        // even if the auxiliary arc does not vanish.
+                        if phase != zero || mode == B::Exp || mode == B::Cos && gap < 2 {
                             return Ok(None);
                         }
                         if mode == B::Sin {

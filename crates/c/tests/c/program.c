@@ -475,6 +475,10 @@ int main(void) {
                           &integration, &primitive) == VERIN_OK);
     CHECK(verin_is_complete(ctx, primitive, NULL, &complete) == VERIN_OK && complete);
 
+    CHECK(verin_integrate(ctx, parse(ctx, "(log((1+t^2)*(1+exp(t)))-log(1+t^2)+log(1+exp(t)))*exp(t)/(1+exp(t))"), t,
+                          &integration, &primitive) == VERIN_OK);
+    CHECK(verin_is_complete(ctx, primitive, NULL, &complete) == VERIN_OK && complete);
+
     verin_symbol_options positive_coordinate;
     verin_symbol_options_init(&positive_coordinate);
     positive_coordinate.domain = parse(ctx, "PositiveReals");
@@ -647,6 +651,9 @@ int main(void) {
     over = verin_value_new_expression(parse(ctx, "(0, ∞)"));
     integration.over = over;
     CHECK(verin_integrate(ctx, parse(ctx, "cos(fourier_rate*t)/(1+t^2)"), t, &integration, &definite) == VERIN_OK);
+    CHECK(verin_evaluate(ctx, definite, &definite) == VERIN_OK);
+    CHECK(verin_is_complete(ctx, definite, NULL, &complete) == VERIN_OK && complete);
+    CHECK(verin_integrate(ctx, parse(ctx, "t*sin(fourier_rate*t)/(1+t^2)"), t, &integration, &definite) == VERIN_OK);
     CHECK(verin_evaluate(ctx, definite, &definite) == VERIN_OK);
     CHECK(verin_is_complete(ctx, definite, NULL, &complete) == VERIN_OK && complete);
     verin_value_free(over);

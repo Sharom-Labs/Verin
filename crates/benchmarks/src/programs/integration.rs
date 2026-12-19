@@ -181,6 +181,7 @@ fn nested_tower<const I: usize>(session: &Session<'_, '_>) -> Result<String, Err
             "log(x+1)*log(x^2+2*x+1)/(1+x)",
             "1/(1+exp(2*exp(x)))-2*x*exp(x)*exp(exp(x))^2/(1+exp(2*exp(x)))^2",
             "log(1+2*exp(x)+exp(x)^2)*log(1+exp(x))*exp(x)/(1+exp(x))",
+            "(log((1+x^2)*(1+exp(x)))-log(1+x^2)+log(1+exp(x)))*exp(x)/(1+exp(x))",
         ][I],
     )
 }
@@ -209,7 +210,7 @@ fn elementary_coordinate<const I: usize>(session: &Session<'_, '_>) -> Result<St
 fn contour<const I: usize>(session: &Session<'_, '_>) -> Result<String, Error> {
     let ctx = session.ctx();
     let x = declared(ctx, "x", "Reals")?;
-    let frequency = if I == 11 {
+    let frequency = if I == 11 || I == 14 {
         Some(declared(ctx, "omega", "Reals")?)
     } else {
         None
@@ -233,6 +234,7 @@ fn contour<const I: usize>(session: &Session<'_, '_>) -> Result<String, Error> {
         ("cos(omega*x)/(1+x^2)", "(0,∞)", "pi*exp(-2)/2"),
         ("cos(pi*x)/(x^2-1/4)", "(-∞,∞)", "-2*pi"),
         ("log(2*x^2)/(2*x^2-1)", "(0,∞)", "pi^2/(2*sqrt(2))"),
+        ("x*sin(omega*x)/(1+x^2)", "(0,∞)", "-pi*exp(-2)/2"),
     ][I];
     let f = parse(ctx, input)?;
     let over = Some(Value::Expr(parse(ctx, bounds)?));
@@ -540,6 +542,7 @@ pub(crate) fn programs() -> Vec<(String, crate::session::Program)> {
         ("positive-dependent-logarithms", nested_tower::<9>),
         ("dependent-composed-exponentials", nested_tower::<10>),
         ("dependent-composed-logarithms", nested_tower::<11>),
+        ("mixed-dependent-logarithms", nested_tower::<12>),
         ("guarded-residue-primitive", guarded_residue_primitive),
         ("rational-keyhole", contour::<0>),
         ("fourier-semicircle", contour::<1>),
@@ -555,6 +558,7 @@ pub(crate) fn programs() -> Vec<(String, crate::session::Program)> {
         ("half-line-fourier-unsigned-frequency", contour::<11>),
         ("fourier-removable-cosine-poles", contour::<12>),
         ("keyhole-removable-algebraic-pole", contour::<13>),
+        ("half-line-conditional-sine", contour::<14>),
         ("oscillatory-tail-quadrature", weighted_quadrature::<0>),
         ("damped-tail-quadrature", weighted_quadrature::<1>),
         ("removable-sine-tail-quadrature", weighted_quadrature::<2>),

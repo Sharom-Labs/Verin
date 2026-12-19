@@ -107,6 +107,18 @@ def test_dependent_composed_logarithms_share_one_positive_coordinate():
     assert exact("0.4804530139182014246671").element_of(interval).always()
 
 
+def test_risch_normalizes_mixed_rational_and_composed_logarithms():
+    from verin import exact
+
+    source = Expression.parse(
+        "(log((1+r^2)*(1+exp(r)))-log(1+r^2)+log(1+exp(r)))*exp(r)/(1+exp(r))"
+    )
+    answer = source.integrate(r, method="risch")
+    assert answer.is_complete()
+    interval = answer.derivative(r).substitute({r: 0}).numeric(bits=26).enclosure
+    assert exact("0.6931471805599453094").element_of(interval).always()
+
+
 def test_risch_pairs_algebraic_residues_with_variable_coefficients():
     source = Expression.parse("(exp(r)+1)/(exp(r)^3+3*r*exp(r)^2+(3*r^2+1)*exp(r)+r^3+r+1)")
     answer = source.integrate(r, method="risch")
@@ -414,13 +426,14 @@ def test_half_line_fourier_with_positive_frequency():
     (0, "1.570796326794896619", "0"),
     (1, "0.577863674895460859", "0.288931837447730429"),
 ])
-def test_absolutely_convergent_half_line_fourier_with_unknown_frequency_sign(value, cosine, sine):
+def test_half_line_fourier_with_unknown_frequency_sign(value, cosine, sine):
     from verin import exact, infinity
 
     a = Symbol("fourier_rate", domain=Reals)
     for source, expected in [
         ("cos(fourier_rate*r)/(1+r^2)", cosine),
         ("r*sin(fourier_rate*r)/(1+r^2)^2", sine),
+        ("r*sin(fourier_rate*r)/(1+r^2)", cosine if value > 0 else f"-{cosine}" if value < 0 else "0"),
     ]:
         result = Expression.parse(source).integrate(r, over=(0, infinity))
         assert result.is_complete()

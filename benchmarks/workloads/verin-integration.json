@@ -219,6 +219,24 @@
     }
    },
    {
+    "id": "verin:integrate:mixed-dependent-logarithms",
+    "title": "Mixed rational and composed positive logarithms",
+    "source": {
+     "kind": "verin",
+     "pointer": "crates/benchmarks/src/programs/integration.rs",
+     "license": "MIT OR Apache-2.0 OR BSD-3-Clause",
+     "redistributable": true
+    },
+    "program": {
+     "language": "rust",
+     "function": "integration::nested_tower::<12>"
+    },
+    "translation": "Check a primitive whose composed logarithms share a positive real coordinate over a lower tower.",
+    "expected": {
+     "text": "complete, checked derivative"
+    }
+   },
+   {
     "id": "verin:integrate:guarded-residue-primitive",
     "title": "Guarded primitive with higher algebraic residues",
     "source": {
@@ -482,6 +500,24 @@
     "program": {
      "language": "rust",
      "function": "integration::contour::<13>"
+    },
+    "translation": "Check the contour result against the enclosed independent reference value.",
+    "expected": {
+     "text": "complete, enclosed reference"
+    }
+   },
+   {
+    "id": "verin:integrate:half-line-conditional-sine",
+    "title": "Symbolic sine transform with a conditionally convergent tail",
+    "source": {
+     "kind": "verin",
+     "pointer": "crates/benchmarks/src/programs/integration.rs",
+     "license": "MIT OR Apache-2.0 OR BSD-3-Clause",
+     "redistributable": true
+    },
+    "program": {
+     "language": "rust",
+     "function": "integration::contour::<14>"
     },
     "translation": "Check the contour result against the enclosed independent reference value.",
     "expected": {

@@ -125,9 +125,11 @@ of order at least two, is not accepted. Independent oscillatory quadrature
 also accepts exact real offsets at rational nonzero frequency.
 With zero translated phase and degree gap at least two, the arc also
 vanishes at frequency zero. The symbolic cosine transform can then use
-the absolute frequency without a sign assumption, and the sine transform
-also multiplies by the sign of the original frequency. The parity and
-real-pole checks are unchanged.
+the absolute frequency without a sign assumption. For the sine transform,
+use the absolute frequency and multiply by the sign at nonzero frequency;
+at zero the integrand itself vanishes. This also covers the conditionally
+convergent degree-gap-one sine transform. The parity and real-pole checks
+are unchanged.
 
 On the whole line, `log(abs(a(x)/d(x)))` also splits into affine
 logarithms when the reduced argument has only rational real zeros and
@@ -641,7 +643,9 @@ branch is unknown or an additive logarithmic constant would be required,
 this normalization declines. The same test works over lower generators:
 apply all formal logarithmic partial derivatives to propose a relation,
 then verify the multiplicative identity of the rational arguments and
-prove positivity in the original expressions.
+prove positivity in the original expressions. A single relation can mix
+composed and rational-argument logarithms: the formal lower field includes
+the base variable as well as the lower generators.
 
 For constant algebraic residues of higher degree, the fields below the
 top generator can occur in the logarithm arguments. If a global real
