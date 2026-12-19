@@ -143,11 +143,17 @@ requires a witness to be in the target's defined domain.
   Sign facts propagate through chains without depending on conjunct order.
   A cycle of real order constraints is contradictory if it contains a
   strict inequality; a cycle of weak inequalities may hold at equality.
-  Negating an inequality by reversing it requires real operands.
+  Negating an inequality by reversing it requires real operands. For small
+  exact affine comparisons in one declared real symbol, the engine compares
+  bounds in the symbol's own coordinate. This handles different affine forms
+  on either side, reverses the relation for negative scale, and preserves open
+  bounds. Nonlinear expressions and other domains are not normalized by this
+  step.
 - The opposite answers require a witness or counterexample, not just lack of
   a proof. The bounded search tries exact rationals for up to two symbols,
   checks each declared domain and every guard at the same point, and
-  rejects poles. Missing such a point is inconclusive. General quantifier
+  rejects poles. Affine cuts also seed exact interior witness candidates, but
+  do not replace these checks. Missing such a point is inconclusive. General quantifier
   elimination and arbitrary function evaluation are not assumed.
 - For example `(x > 0).always()` is false (take 0), while
   `(x > 0).sometimes()` is true (take 1) for a default symbol. A parameter

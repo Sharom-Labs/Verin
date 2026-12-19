@@ -1,5 +1,6 @@
 //! A uniform answer holds throughout the defined domain, which may be
 //! empty. Only a checked point can prove existence (or refute universality).
+mod affine;
 mod bounds;
 mod order;
 mod witness;

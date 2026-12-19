@@ -20,6 +20,7 @@ pub(super) fn find(
     let mut seen = IdSet::default();
     let mut symbols = Vec::new();
     let mut points = Vec::new();
+    let mut affine_cuts = Vec::new();
     while let Some(e) = pending.pop() {
         ctx.check()?;
         if !seen.insert(e) {
@@ -27,6 +28,14 @@ pub(super) fn find(
         }
         if seen.len() > 128 {
             return Ok(false);
+        }
+        if affine_cuts.len() < 4
+            && let Some((_, _, cut)) = super::affine::relation(ctx, e)?
+        {
+            let cut = ctx.rational(cut)?;
+            if !affine_cuts.contains(&cut) {
+                affine_cuts.push(cut);
+            }
         }
         match ctx.view(e)? {
             NodeView::Symbol(id) => {
@@ -62,9 +71,15 @@ pub(super) fn find(
     }
     if !symbols.is_empty() {
         // Try both sides of a boundary and interiors of narrow ranges.
-        let mut boundaries = points.clone();
-        boundaries.sort_by(|a, b| ctx.compare(*a, *b));
-        boundaries.dedup();
+        points.splice(0..0, affine_cuts);
+        let mut boundaries = Vec::new();
+        for &p in &points {
+            if let Some(value) = super::bounds::literal(ctx, p)? {
+                boundaries.push((value, p));
+            }
+        }
+        boundaries.sort_by(|(a, _), (b, _)| a.cmp(b));
+        boundaries.dedup_by(|(a, _), (b, _)| a == b);
         let half = ctx.rational(Rational::new(
             Integer::ONE,
             Integer::from_i64(2),
@@ -77,7 +92,7 @@ pub(super) fn find(
             }
         }
         points.push(half);
-        for &b in &boundaries {
+        for &(_, b) in &boundaries {
             for n in [-1, 1] {
                 let p = ctx.add(b, ctx.integer(Integer::from_i64(n))?)?;
                 if !points.contains(&p) {
@@ -86,7 +101,7 @@ pub(super) fn find(
             }
         }
         for pair in boundaries.windows(2) {
-            let p = ctx.multiply(ctx.add(pair[0], pair[1])?, half)?;
+            let p = ctx.multiply(ctx.add(pair[0].1, pair[1].1)?, half)?;
             if !points.contains(&p) {
                 points.push(p)
             }

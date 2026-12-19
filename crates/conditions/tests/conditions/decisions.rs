@@ -127,29 +127,37 @@ fn decisions_agree_with_complete_sampling_on_guarded_integer_domains() {
                 for a in -2..=2 {
                     let affine = ctx.add(ctx.multiply(int(ctx, a), x)?, int(ctx, 1))?;
                     for b in -3..=3 {
-                        let test =
-                            assume(ctx, relation(ctx, F::Greater, affine, int(ctx, b)), domain)?;
-                        let samples = (lo..=hi).map(|n| a * n + 1 > b);
-                        for (i, (answer, expected)) in [
-                            (
-                                ctx.always(test, Default::default())?,
-                                samples.clone().all(|v| v),
-                            ),
-                            (
-                                ctx.sometimes(test, Default::default())?,
-                                samples.clone().any(|v| v),
-                            ),
-                        ]
-                        .into_iter()
-                        .enumerate()
-                        {
-                            if answer != Truth::Unknown {
-                                witnessed[i] = true;
-                                assert_eq!(
-                                    answer == Truth::True,
-                                    expected,
-                                    "{lo}..={hi}, {a}x + 1 > {b}"
-                                );
+                        // Compare two presentations, including a nonconstant
+                        // right-hand side. Samples use independent arithmetic.
+                        for slope in [0, 1] {
+                            let rhs = if slope == 0 {
+                                int(ctx, b)
+                            } else {
+                                ctx.add(x, int(ctx, b))?
+                            };
+                            let test = assume(ctx, relation(ctx, F::Greater, affine, rhs), domain)?;
+                            let samples = (lo..=hi).map(|n| a * n + 1 > slope * n + b);
+                            for (i, (answer, expected)) in [
+                                (
+                                    ctx.always(test, Default::default())?,
+                                    samples.clone().all(|v| v),
+                                ),
+                                (
+                                    ctx.sometimes(test, Default::default())?,
+                                    samples.clone().any(|v| v),
+                                ),
+                            ]
+                            .into_iter()
+                            .enumerate()
+                            {
+                                if answer != Truth::Unknown {
+                                    witnessed[i] = true;
+                                    assert_eq!(
+                                        answer == Truth::True,
+                                        expected,
+                                        "{lo}..={hi}, {a}x + 1 > {slope}x + {b}"
+                                    );
+                                }
                             }
                         }
                     }
@@ -192,6 +200,48 @@ fn assumptions_never_change_an_unrelated_target() {
                 }
             }
         }
+        Ok(())
+    });
+}
+
+#[test]
+fn affine_bounds_can_prove_implications_across_different_forms() {
+    with_ctx(|ctx| {
+        let x = member(ctx, "x", "Reals");
+        // 3 - 2x < -97 implies x > 50, hence 3x - 2 > 148.
+        let premise = relation(
+            ctx,
+            F::Less,
+            ctx.add(int(ctx, 3), ctx.multiply(int(ctx, -2), x)?)?,
+            int(ctx, -97),
+        );
+        let conclusion = relation(
+            ctx,
+            F::Greater,
+            ctx.add(ctx.multiply(int(ctx, 3), x)?, int(ctx, -2))?,
+            int(ctx, 148),
+        );
+        let claim = ctx.construct_builtin(F::Implies, &[premise, conclusion])?;
+        assert_eq!(ctx.always(claim, Default::default())?, Truth::True);
+        assert_eq!(ctx.always(premise, Default::default())?, Truth::False);
+        Ok(())
+    });
+}
+
+#[test]
+fn a_narrow_affine_region_has_a_checked_interior_witness() {
+    with_ctx(|ctx| {
+        let x = member(ctx, "x", "Reals");
+        let y = ctx.add(ctx.multiply(int(ctx, 5), x)?, int(ctx, 1))?;
+        let a = relation(ctx, F::Greater, y, int(ctx, 251));
+        let b = relation(ctx, F::Less, y, int(ctx, 252));
+        let test = ctx.construct_builtin(F::And, &[a, b])?;
+        assert_eq!(ctx.sometimes(test, Default::default())?, Truth::True);
+        let irrational = relation(ctx, F::Equal, ctx.power(x, int(ctx, 2))?, int(ctx, 2));
+        assert_eq!(
+            ctx.sometimes(irrational, Default::default())?,
+            Truth::Unknown
+        );
         Ok(())
     });
 }
