@@ -14,6 +14,7 @@ use verin_execution::{Interrupt, Run, map_in_order};
 use verin_number_theory::{Modulus, remainder_u64};
 
 use super::modular::{IMAGE_BATCH, modular_image};
+use crate::multivariate::exact_division::divide_exactly;
 use crate::multivariate::modular::{ModularMultivariate, compare_lexicographic};
 use crate::multivariate::variables::{degrees, divide_coefficients, leading_coefficient, scale};
 use crate::primes::{FIRST_PRIME_CANDIDATE, previous_prime};
@@ -49,6 +50,7 @@ pub(crate) fn brown_gcd(
     let batch_primes = height >= 126 * IMAGE_BATCH as u64
         && prime_work(a, b).saturating_mul(IMAGE_BATCH) >= PRIME_BATCH_WORK;
     let mut examined = 0u64;
+    let mut tried_cofactor = false;
     let next_prime = |candidate: &mut u64| -> Result<u64, PolynomialError> {
         loop {
             run.check()?;
@@ -102,21 +104,29 @@ pub(crate) fn brown_gcd(
         }
         let gcd = gcd.scale(remainder_u64(&gamma, prime));
         let residues = [gcd, left_cofactor, right_cofactor];
-        let (next, stable) = match state {
+        let (next, stable, stable_cofactors) = match state {
             Some(current) => match compare_lexicographic(&lead, &current.lead) {
                 Ordering::Greater => {
                     state = Some(current);
                     continue;
                 }
-                Ordering::Less => (start(lead, prime, &residues)?, false),
+                Ordering::Less => (start(lead, prime, &residues)?, false, false),
                 Ordering::Equal => combine_all(current, &residues, run)?,
             },
-            None => (start(lead, prime, &residues)?, false),
+            None => (start(lead, prime, &residues)?, false, false),
         };
         if (stable || small(&next))
             && let Some(result) = verify(&next, a, b, &gamma, run)?
         {
             return Ok(result);
+        }
+        // A wide gcd needs more primes than its short cofactors. An exact
+        // division by a reconstructed cofactor can recover it immediately.
+        if !stable && stable_cofactors && !tried_cofactor && height >= 512 {
+            tried_cofactor = true;
+            if let Some(result) = verify_cofactor(&next, a, b, run)? {
+                return Ok(result);
+            }
         }
         state = Some(next);
     }
@@ -157,17 +167,18 @@ fn start(
     })
 }
 
-/// Adds one prime's images; whether nothing changed.
+/// Adds one prime's images; whether all images or just the cofactors
+/// stayed unchanged.
 fn combine_all(
     current: Combination,
     residues: &[ModularMultivariate; 3],
     run: &Run,
-) -> Result<(Combination, bool), PolynomialError> {
+) -> Result<(Combination, bool, bool), PolynomialError> {
     let first = combine(&current.images[0], &current.modulus, &residues[0], run)?;
     let second = combine(&current.images[1], &current.modulus, &residues[1], run)?;
     let third = combine(&current.images[2], &current.modulus, &residues[2], run)?;
-    let stable =
-        first == current.images[0] && second == current.images[1] && third == current.images[2];
+    let stable_cofactors = second == current.images[1] && third == current.images[2];
+    let stable = stable_cofactors && first == current.images[0];
     let prime = Integer::from_u64(residues[0].modulus.value());
     Ok((
         Combination {
@@ -176,6 +187,7 @@ fn combine_all(
             images: [first, second, third],
         },
         stable,
+        stable_cofactors,
     ))
 }
 
@@ -220,6 +232,51 @@ fn verify(
         return Ok(None);
     }
     Ok(Some((primitive, left, right)))
+}
+
+/// The leading monomial of the true gcd divides the leading monomial of
+/// its modular image: the prime leaves both input leading terms nonzero,
+/// so it also leaves the true gcd's leading term nonzero. Thus an exact
+/// common divisor with the image's leading monomial is maximal.
+fn verify_cofactor(
+    combination: &Combination,
+    a: &MultivariateIntegerPolynomial,
+    b: &MultivariateIntegerPolynomial,
+    run: &Run,
+) -> Result<Option<Triple>, PolynomialError> {
+    let cofactor = &combination.images[1];
+    let content = cofactor.content(run)?;
+    let left = divide_coefficients(cofactor, &content, run)?;
+    if !left
+        .leading_term()
+        .zip(a.leading_term())
+        .is_some_and(|((q, _), (m, _))| {
+            q.exponents()
+                .iter()
+                .zip(&combination.lead)
+                .zip(m.exponents())
+                .all(|((&q, &g), &m)| q.checked_add(g) == Some(m))
+        })
+    {
+        return Ok(None);
+    }
+    let gcd = match divide_exactly(a, &left, run) {
+        Ok(Some(gcd)) => gcd,
+        Ok(None) | Err(PolynomialError::ExponentOverflow) => return Ok(None),
+        Err(error) => return Err(error),
+    };
+    if !gcd
+        .leading_term()
+        .is_some_and(|(m, _)| m.exponents() == combination.lead)
+    {
+        return Ok(None);
+    }
+    let right = match divide_exactly(b, &gcd, run) {
+        Ok(Some(right)) => right,
+        Ok(None) | Err(PolynomialError::ExponentOverflow) => return Ok(None),
+        Err(error) => return Err(error),
+    };
+    Ok(Some((gcd, left, right)))
 }
 
 /// Combines an image with symmetric residues modulo `modulus` and one
