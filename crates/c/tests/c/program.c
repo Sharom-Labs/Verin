@@ -580,6 +580,21 @@ int main(void) {
     CHECK(complete);
     verin_value_free(over);
 
+    /* A positive rational logarithm can have complex zeros and poles. */
+    over = verin_value_new_expression(parse(ctx, "(-∞, ∞)"));
+    integration.over = over;
+    CHECK(verin_integrate(ctx, parse(ctx, "log(1+t^2)/(1+t^2)^2"), t, &integration, &definite) == VERIN_OK);
+    ray_bits = verin_value_new_expression(parse(ctx, "8"));
+    low_precision.bits = ray_bits;
+    CHECK(verin_numeric(ctx, definite, &low_precision, &integral_ball) == VERIN_OK);
+    CHECK(verin_enclosure(ctx, integral_ball, NULL, &ray_enclosure) == VERIN_OK);
+    CHECK(verin_element_of(ctx, parse(ctx, "60678976/100000000"), ray_enclosure, NULL, &membership) == VERIN_OK);
+    CHECK(verin_always(ctx, membership, NULL, &member) == VERIN_OK && member == VERIN_TRUE);
+    CHECK(verin_evaluate(ctx, definite, &definite) == VERIN_OK);
+    CHECK(verin_is_complete(ctx, definite, NULL, &complete) == VERIN_OK && complete);
+    verin_value_free(ray_bits);
+    verin_value_free(over);
+
     /* A parameter split can occur inside the antiderivative's product. */
     verin_expression rate;
     CHECK(verin_symbol(ctx, "rate", 4, &real, &rate) == VERIN_OK);

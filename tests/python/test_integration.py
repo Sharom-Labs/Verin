@@ -306,6 +306,23 @@ def test_weighted_improper_quadrature_certifies_the_tail(source, endpoints, refe
 
 
 @pytest.mark.slow
+@pytest.mark.parametrize("source, reference", [
+    ("log(1+r^2)/(1+r^2)", "4.3551721806072043"),
+    ("log(1+r^2)/(1+r^2)^2", "0.6067897635087056"),
+    ("log((r^2+4)/(r^2+9))/(r^2+1)", "-1.8075597707680032"),
+])
+def test_rational_logarithm_contour_agrees_with_original_integrand_quadrature(source, reference):
+    from verin import exact, infinity
+
+    pending = Expression.parse(source).integrate(r, over=(-infinity, infinity))
+    assert pending.is_complete()
+    expected = exact(reference)
+    enclosure = pending.numeric(bits=26).enclosure
+    assert expected.element_of(enclosure).always()
+    assert not (expected + exact("0.000001")).element_of(enclosure).sometimes()
+
+
+@pytest.mark.slow
 @pytest.mark.parametrize("phase, references", [
     (0, ("1.1557273497909217179", "0")),
     (1, ("0.6244421520469090871", "0.9725110311979871808")),

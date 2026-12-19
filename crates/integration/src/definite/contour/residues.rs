@@ -87,6 +87,81 @@ impl Contour<'_, '_, '_> {
         }
     }
 
+    /// A nonreal conjugate pair of roots of the log argument contributes
+    /// twice the real part of Log(z-r), choosing its lower root r. A real
+    /// root contributes once. All of these logarithms are analytic in
+    /// the upper half-plane, with at most logarithmic boundary points.
+    pub(super) fn logarithmic_semicircle(
+        &self,
+        a: &Q,
+        d: &Q,
+        [u, v]: [&Q; 2],
+        absolute: bool,
+    ) -> Result<Option<Expr>, Error> {
+        let k = self.k;
+        let b = self.b;
+        let scale = k.divide(&u.leading_coefficient(k), &v.leading_coefficient(k))?;
+        if !absolute && scale.signum() < 0 {
+            return Ok(None);
+        }
+        let constant = b.logarithm(b.rational(&scale.abs())?, false)?;
+        let mut factors = Vec::new();
+        for (poly, sign) in [(u, 1_i64), (v, -1)] {
+            for (j, squarefree) in p::square_free(k, poly)?.into_iter().enumerate() {
+                for factor in k.irreducible_factors(&squarefree)? {
+                    let Some(complete) = self.each_root(&factor, |location, root| {
+                        let multiplicity = match location {
+                            RootLocation::Real(_) if !absolute => return Ok(false),
+                            RootLocation::Real(_) => 1,
+                            RootLocation::Complex(z) if z.imaginary_upper.signum() <= 0 => 2,
+                            _ => return Ok(true),
+                        };
+                        factors.push((root, sign * multiplicity * (j as i64 + 1)));
+                        Ok(true)
+                    })?
+                    else {
+                        return Ok(None);
+                    };
+                    if !complete {
+                        return Ok(None);
+                    }
+                }
+            }
+        }
+        let mut residues = Vec::new();
+        if !self.each_pole(a, d, |location, root, jet| {
+            match location {
+                RootLocation::Real(_) => return Ok(false),
+                RootLocation::Complex(z) if z.imaginary_lower.signum() >= 0 => {}
+                _ => return Ok(true),
+            }
+            let mut weight = vec![b.integer(0)?; jet.len()];
+            weight[0] = constant;
+            for &(branch, n) in &factors {
+                let difference = b.add(&[root, b.multiply(&[b.integer(-1)?, branch])?])?;
+                weight[0] = b.add(&[
+                    weight[0],
+                    b.multiply(&[b.integer(n)?, b.logarithm(difference, false)?])?,
+                ])?;
+                let inverse = b.divide(b.integer(-1)?, difference)?;
+                let mut coefficient = b.integer(-n)?;
+                for (j, term) in weight.iter_mut().enumerate().skip(1) {
+                    coefficient = b.multiply(&[coefficient, inverse])?;
+                    *term = b.add(&[*term, b.divide(coefficient, b.integer(j as i64)?)?])?;
+                }
+            }
+            residues.push(self.residue(root, jet, &weight)?);
+            Ok(true)
+        })? {
+            return Ok(None);
+        }
+        b.function(
+            "real_part",
+            b.multiply(&[b.integer(2)?, self.pi, self.i, b.add(&residues)?])?,
+        )
+        .map(Some)
+    }
+
     pub(super) fn keyhole(
         &self,
         a: &Q,
@@ -207,35 +282,57 @@ impl Contour<'_, '_, '_> {
         mut visit: impl FnMut(RootLocation, Expr, &[Q]) -> Result<bool, Error>,
     ) -> Result<bool, Error> {
         let k = self.k;
-        let b = self.b;
-        let Some(root_fn) = b.ctx.registry().function("root") else {
-            return Ok(false);
-        };
         for (order, squarefree) in p::square_free(k, d)?.into_iter().enumerate() {
             let m = order + 1;
             for s in k.irreducible_factors(&squarefree)? {
                 k.check()?;
-                let (_, integer) = RationalPolynomial::new(s.coefficients().to_vec())
-                    .content_and_primitive_part(k.ctx.run())
-                    .map_err(crate::polynomial_error)?;
-                let boxes = integer
-                    .isolate_roots(k.ctx.run())
-                    .map_err(crate::polynomial_error)?;
-                let slot = b.ctx.slot(0)?;
-                let polynomial = b.ctx.lambda(1, build::polynomial(k, b, &s, slot)?)?;
-                let jet = local(k, a, d, &s, m)?;
-                for j in 0..boxes.len() {
-                    let location = boxes.location(j).expect("root isolation index in range");
-                    let z = b
-                        .ctx
-                        .construct(root_fn, &[polynomial, b.integer(j as i64)?])?;
-                    if !visit(location, z, &jet)? {
-                        return Ok(false);
-                    }
+                let mut jet = None;
+                let Some(complete) = self.each_root(&s, |location, root| {
+                    let coefficients = match &jet {
+                        Some(coefficients) => coefficients,
+                        None => jet.insert(local(k, a, d, &s, m)?),
+                    };
+                    visit(location, root, coefficients)
+                })?
+                else {
+                    return Ok(false);
+                };
+                if !complete {
+                    return Ok(false);
                 }
             }
         }
         Ok(true)
+    }
+
+    fn each_root(
+        &self,
+        s: &Q,
+        mut visit: impl FnMut(RootLocation, Expr) -> Result<bool, Error>,
+    ) -> Result<Option<bool>, Error> {
+        let k = self.k;
+        let b = self.b;
+        let Some(root_fn) = b.ctx.registry().function("root") else {
+            return Ok(None);
+        };
+        let (_, integer) = RationalPolynomial::new(s.coefficients().to_vec())
+            .content_and_primitive_part(k.ctx.run())
+            .map_err(crate::polynomial_error)?;
+        let boxes = integer
+            .isolate_roots(k.ctx.run())
+            .map_err(crate::polynomial_error)?;
+        let slot = b.ctx.slot(0)?;
+        let polynomial = b.ctx.lambda(1, build::polynomial(k, b, s, slot)?)?;
+        for j in 0..boxes.len() {
+            let location = boxes.location(j).expect("root isolation index in range");
+            let z = b
+                .ctx
+                .construct(root_fn, &[polynomial, b.integer(j as i64)?])?;
+            if !visit(location, z)? {
+                return Ok(Some(false));
+            }
+        }
+        Ok(Some(true))
     }
 }
 

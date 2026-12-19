@@ -9,7 +9,7 @@ mod continuity;
 mod contour;
 mod path;
 mod symbolic;
-pub use contour::numeric_wave::NumericWavePanel;
+pub use contour::{numeric_log::NumericLogRay, numeric_wave::NumericWavePanel};
 
 use verin_rewriting::binder;
 
@@ -318,6 +318,22 @@ impl NumericPath {
             ctx,
             self.body,
             self.lower.is_none() && self.upper.is_none(),
+        )
+    }
+
+    /// Rational logarithm rays with no branch point or pole on the ray.
+    #[doc(hidden)]
+    pub fn logarithmic_rays(
+        &self,
+        ctx: &Ctx<'_>,
+        bits: u64,
+    ) -> Result<Option<Vec<NumericLogRay>>, Error> {
+        contour::numeric_log::rays(
+            ctx,
+            self.body,
+            self.lower.as_ref(),
+            self.upper.as_ref(),
+            bits,
         )
     }
 

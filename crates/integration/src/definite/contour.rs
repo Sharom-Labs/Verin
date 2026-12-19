@@ -12,6 +12,7 @@ use crate::{
     rational, reading,
 };
 
+pub(super) mod numeric_log;
 pub(super) mod numeric_wave;
 mod residues;
 
@@ -269,8 +270,24 @@ pub(super) fn integrate(
             argument,
         } if gap >= 2 => {
             let Some((slope, offset)) = affine(k, x, argument)? else {
-                if absolute && power == 1 && half.is_none() {
-                    let result = whole_log_rational(&contour, x, argument, &a, &d)?;
+                if power == 1 && half.is_none() {
+                    let result = if absolute {
+                        whole_log_rational(&contour, x, argument, &a, &d)?
+                    } else {
+                        None
+                    };
+                    let result = match result {
+                        Some(value) => Some(value),
+                        None => match read(k, x, argument)? {
+                            Some((u, v))
+                                if !u.is_zero()
+                                    && u.degree_or_zero() + v.degree_or_zero() <= 12 =>
+                            {
+                                contour.logarithmic_semicircle(&a, &d, [&u, &v], absolute)?
+                            }
+                            _ => None,
+                        },
+                    };
                     return if reverse {
                         result.map(|v| b.multiply(&[b.integer(-1)?, v])).transpose()
                     } else {

@@ -74,6 +74,8 @@ fn keyhole_branch_and_simple_indentation() {
             ("log(x)/(1+x^4)", "(0,∞)", "-pi^2*sqrt(2)/16"),
             ("log(abs(x))/(1+x^4)", "(-∞,∞)", "-pi^2*sqrt(2)/8"),
             ("log(abs((x-1)*(x+1)))/(1+x^2)", "(-∞,∞)", "pi*log(2)"),
+            ("log(abs(x^2-2))/(1+x^2)", "(-∞,∞)", "pi*log(3)"),
+            ("log(x^2+1)/(1+x^2)^2", "(-∞,∞)", "pi*(log(2)-1/2)"),
             (
                 "log(abs(2*(x-1)^2/(x+1)))/(1+x^2)",
                 "(-∞,∞)",
@@ -100,6 +102,28 @@ fn keyhole_branch_and_simple_indentation() {
             let delta =
                 enclosed(ctx, result)?.subtract(&enclosed(ctx, parse(ctx, expected))?, 48)?;
             assert!(delta.contains_zero(), "{input}: {}", text(ctx, result));
+        }
+        Ok(())
+    });
+}
+
+#[test]
+#[ignore = "slow: algebraic root isolation and logarithmic semicircle moments"]
+fn rational_logarithm_scales_with_cauchy_pole() {
+    with_plain_ctx(|ctx| {
+        declare(ctx, &[("x", "Reals")]);
+        for (a, b, c) in [(1, 2, 1), (1, 3, 2), (3, 2, 1), (2, 3, 3)] {
+            let source = format!("log((x^2+{})/(x^2+{}))/(x^2+{})", a * a, b * b, c * c);
+            let result = definite(ctx, parse(ctx, &source), "(-∞,∞)")?;
+            assert!(ctx.is_complete(result, Default::default())?, "{source}");
+            let reference = parse(ctx, &format!("2*pi/{c}*log({}/{})", a + c, b + c));
+            assert!(
+                enclosed(ctx, result)?
+                    .subtract(&enclosed(ctx, reference)?, 48)?
+                    .contains_zero(),
+                "{source}: {}",
+                text(ctx, result)
+            );
         }
         Ok(())
     });

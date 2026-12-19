@@ -105,6 +105,19 @@ On the whole line, `log(abs(a(x)/d(x)))` also splits into affine
 logarithms when the reduced argument has only rational real zeros and
 poles. Each separated integral must independently converge.
 
+
+For a single rational logarithm on the whole line, choose each nonreal
+zero or pole from the lower half-plane of its conjugate pair. On the
+real boundary the pair contributes twice the real part of `Log(z-r)`.
+A real root contributes its own upper boundary logarithm. Their linear
+combination is analytic in the open upper half-plane, so the real part
+of the semicircle residue sum gives the `log(abs(·))` moment. This
+requires a rational factor with no real poles and degree gap at least
+two. At real zeros and poles of the log argument, the boundary growth
+is logarithmic and the small arcs vanish. The ordinary principal `log`
+uses the same rule only when its rational argument has no real zeros or
+poles and has a positive leading ratio, so it is positive everywhere.
+
 Translations and reflection use rational coordinates. On the reflected
 part where the affine argument is negative, the principal logarithm
 without absolute value adds `+iπ` to the real logarithm. The keyhole
@@ -138,7 +151,12 @@ by a power of `x` and the tail by a slower exponential. Both estimates
 leave certified finite panels and do not depend on the exact contour
 method. For an imaginary affine exponential, quadrature encloses the
 real and imaginary components separately. An odd component is exactly
-zero only after both rays have been checked. On supported finite real intervals it
+zero only after both rays have been checked. For a rational logarithm
+without a pole or branch point on the ray, reciprocal coordinates split
+the distant tail into an ordinary smooth Taylor panel and a rational
+factor times a logarithmic endpoint. Integrate that factor's Taylor
+coefficients against the exact logarithmic moments and bound the rest
+using leading-term dominance and Cauchy's estimate. On supported finite real intervals it
 integrates a Taylor polynomial on each panel and encloses the remainder
 with an interval bound on the next derivative. For supported infinite
 paths it also uses reciprocal coordinates for inverse powers or an
