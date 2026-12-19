@@ -108,13 +108,11 @@ def test_dependent_composed_logarithms_share_one_positive_coordinate():
 
 
 def test_risch_pairs_algebraic_residues_with_variable_coefficients():
-    from verin import exact
-
     source = Expression.parse("(exp(r)+1)/(exp(r)^3+3*r*exp(r)^2+(3*r^2+1)*exp(r)+r^3+r+1)")
     answer = source.integrate(r, method="risch")
     assert answer.is_complete()
     result = answer.derivative(r).substitute({r: 0}).numeric(bits=20).enclosure
-    assert exact("2/3").element_of(result).always()
+    assert Expression.parse("2/3").element_of(result).always()
 
 
 @pytest.mark.parametrize(("source", "reason"), [
