@@ -10,10 +10,21 @@
 //! `v ≠ 0`, as for Rubi's piecewise constant extraction (`power_factors`).
 //! This reaches Rubi's base cases such as `∫ 1/(√(a + b x) √(c + d x))` and
 //! `∫ 1/(√(1 − 2x) (2 + 3x) √(3 + 5x))`.
+//!
+//! When `u = k v` for a constant `k` (`b x + b c/d` and `c + d x`), the
+//! same argument gives `u^p v^r = R · k^p · v^(p+r)` for any exponents:
+//! one radical of `v`, or none.
 
-use verin_kernel::{BuiltinFunction as B, Error, Expr, Integer, NodeView, Rational};
+use verin_kernel::{BuiltinFunction as B, Error, Expr, Integer, NodeView, Rational, Truth};
+use verin_rewriting::is_complete;
 
-use crate::{dependence::Dependence, field::ParameterField, operation::Integrator, reading};
+use crate::{
+    build::Expressible,
+    dependence::Dependence,
+    field::{Field, ParameterField},
+    operation::Integrator,
+    reading,
+};
 
 use super::{Charts, Power, powers, solve};
 
@@ -41,15 +52,25 @@ pub(super) fn integrate(
     if first.base == second.base
         || !factors.contains(&first.expression)
         || !factors.contains(&second.expression)
-        || (first.numerator * second.denominator + second.numerator * first.denominator)
-            % (first.denominator * second.denominator)
-            != 0
-        || !linear(i, first.base)?
-        || !linear(i, second.base)?
     {
         return Ok(None);
     }
+    let (Some(u_line), Some(v_line)) = (linear(i, first.base)?, linear(i, second.base)?) else {
+        return Ok(None);
+    };
     let (u, v) = (first.base, second.base);
+    // `u = k v` with `k` free of `x`: `u₁ v₀ = u₀ v₁`.
+    let proportional = {
+        let left = ctx.multiply(u_line[1], v_line[0])?;
+        let right = ctx.multiply(u_line[0], v_line[1])?;
+        verin_rewriting::decide_condition(ctx, ctx.construct_builtin(B::Equal, &[left, right])?)?
+            == Truth::True
+    };
+    let numerator = first.numerator * second.denominator + second.numerator * first.denominator;
+    let denominator = first.denominator * second.denominator;
+    if !proportional && numerator % denominator != 0 {
+        return Ok(None);
+    }
     let exponent = |numerator: i64, denominator: i64| -> Result<Expr, Error> {
         ctx.rational(Rational::new(
             Integer::from_i64(numerator),
@@ -58,13 +79,16 @@ pub(super) fn integrate(
         )?)
     };
     let p = exponent(first.numerator, first.denominator)?;
-    let sum = (first.numerator * second.denominator + second.numerator * first.denominator)
-        / (first.denominator * second.denominator);
-    let ratio = ctx.multiply(u, ctx.power(v, ctx.integer(Integer::from_i64(-1))?)?)?;
-    let merged = ctx.multiply(
-        ctx.power(ratio, p)?,
-        ctx.power(v, ctx.integer(Integer::from_i64(sum))?)?,
-    )?;
+    let sum = exponent(numerator, denominator)?;
+    let ratio = if proportional {
+        ctx.multiply(
+            u_line[1],
+            ctx.power(v_line[1], ctx.integer(Integer::from_i64(-1))?)?,
+        )?
+    } else {
+        ctx.multiply(u, ctx.power(v, ctx.integer(Integer::from_i64(-1))?)?)?
+    };
+    let merged = ctx.multiply(ctx.power(ratio, p)?, ctx.power(v, sum)?)?;
     let mut rest: Vec<Expr> = factors
         .iter()
         .copied()
@@ -73,11 +97,28 @@ pub(super) fn integrate(
     rest.push(merged);
     let integrand = ctx.construct_builtin(B::Multiply, &rest)?;
     let radicals = powers(ctx, i.variable, integrand)?;
-    if radicals.len() != 1 || radicals[0].base != ratio {
-        return Ok(None);
-    }
-    let Some(value) = solve(i, integrand, 0, &radicals, false, cases, Charts::Every)? else {
-        return Ok(None);
+    let value = if proportional {
+        // One radical of `v`, or a rational integrand.
+        if radicals.iter().any(|r| r.base != v) {
+            return Ok(None);
+        }
+        let value = if radicals.is_empty() {
+            Some(i.integrate(integrand, cases)?)
+        } else {
+            solve(i, integrand, 0, &radicals, false, cases, Charts::Every)?
+        };
+        match value {
+            Some(value) if is_complete(ctx, value)? => value,
+            _ => return Ok(None),
+        }
+    } else {
+        if radicals.len() != 1 || radicals[0].base != ratio {
+            return Ok(None);
+        }
+        let Some(value) = solve(i, integrand, 0, &radicals, false, cases, Charts::Every)? else {
+            return Ok(None);
+        };
+        value
     };
     // The locally constant `u^p v^r / ((u/v)^p v^(p+r))`.
     let constant = ctx.multiply(
@@ -93,17 +134,28 @@ pub(super) fn integrate(
         .map(Some)
 }
 
-/// Whether `e` is a real polynomial of degree one in the variable.
-fn linear(i: &Integrator<'_, '_>, e: Expr) -> Result<bool, Error> {
+/// The coefficients `[e₀, e₁]` of `e` when it is a real polynomial of
+/// degree one in the variable.
+fn linear(i: &Integrator<'_, '_>, e: Expr) -> Result<Option<[Expr; 2]>, Error> {
     let ctx = i.ctx;
     let mut dependence = Dependence::new(i.variable);
     let Some(parameters) = reading::parameters(ctx, &mut dependence, e)? else {
-        return Ok(false);
+        return Ok(None);
     };
-    if !i.builder(parameters.clone())?.real {
-        return Ok(false);
+    let builder = i.builder(parameters.clone())?;
+    if !builder.real {
+        return Ok(None);
     }
     let field = ParameterField::new(ctx, parameters.len());
     let f = reading::read(&field, &dependence, &parameters, e)?;
-    Ok(f.numerator.degree() == Some(1) && f.denominator.degree() == Some(0))
+    if f.numerator.degree() != Some(1) || f.denominator.degree() != Some(0) {
+        return Ok(None);
+    }
+    let scale = field.inverse(&f.denominator.coefficient(&field, 0))?;
+    let mut line = [ctx.integer(Integer::ZERO)?; 2];
+    for (power, slot) in line.iter_mut().enumerate() {
+        let c = field.multiply(&f.numerator.coefficient(&field, power), &scale)?;
+        *slot = field.expression(&builder, &c)?;
+    }
+    Ok(Some(line))
 }
