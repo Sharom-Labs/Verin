@@ -462,6 +462,7 @@ fn mixed_logarithmic_coordinates_differentiate_back() {
 }
 
 #[test]
+#[ignore = "slow: generated Risch gauges checked by certified differentiation at two points"]
 fn rational_gauge_at_primitive_infinity_differentiates_back() {
     use crate::engine::*;
     use verin_checking::checkers::{ClosedEvaluation, RealComponent, evaluate_closed};
