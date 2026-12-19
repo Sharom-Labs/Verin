@@ -199,3 +199,18 @@ fn kronecker_delta_is_idempotent_but_cannot_drop_a_partial_argument() {
         Ok(())
     });
 }
+
+#[test]
+fn gamma_recurrence_leaves_unproved_poles_alone() {
+    with_ctx(|ctx| {
+        let options = SimplifyOptions {
+            method: methods(&["gamma"]),
+            ..Default::default()
+        };
+        let input = parse(ctx, "gamma(4/3)/gamma(1/3)");
+        assert_eq!(ctx.simplify(input, options.clone())?, parse(ctx, "1/3"));
+        let unknown = parse(ctx, "gamma(x+1)/gamma(x)");
+        assert_eq!(ctx.simplify(unknown, options)?, unknown);
+        Ok(())
+    });
+}

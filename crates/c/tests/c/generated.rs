@@ -403,6 +403,11 @@ fn simplify_kronecker_can_be_selected_from_c() {
     );
 }
 
+#[test]
+fn simplify_gamma_can_be_selected_from_c() {
+    simplify_with_method(c"gamma.recurrence", "gamma(4/3)/gamma(1/3)", "1/3");
+}
+
 fn simplify_with_method(method: &std::ffi::CStr, source: &str, expected: &str) {
     let session = Session::new();
     let input = session.parse(source);

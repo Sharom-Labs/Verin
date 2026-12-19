@@ -3,6 +3,7 @@ module
 public import Verin.Rules.Hyperbolic
 public import Verin.Rules.ComplexParts
 public import Mathlib.Analysis.SpecialFunctions.Pow.Complex
+public import Mathlib.Analysis.SpecialFunctions.Gamma.Beta
 
 /-! Rules `simplify` cites (see `docs/design/simplify.md`). Each holds for
     every complex value of its variables, or under the hypotheses stated
@@ -108,5 +109,37 @@ theorem kroneckerDiagonal (a : ℂ) : kroneckerDelta a a = 1 := by simp [kroneck
 theorem kroneckerPositivePower (a b : ℂ) (n : ℕ) (hn : n ≠ 0) :
     kroneckerDelta a b ^ n = kroneckerDelta a b := by
   by_cases h : a = b <;> simp [kroneckerDelta, h, hn]
+
+/- Gamma. The engine excludes poles before using these identities. -/
+
+theorem gammaNatural (n : ℕ) : Complex.Gamma (n + 1) = n.factorial :=
+  Complex.Gamma_nat_eq_factorial n
+
+theorem gammaHalfNatural (n : ℕ) :
+    Complex.Gamma (n + 1 / 2) = ((Real.pi : ℂ) ^ (1 / 2 : ℂ)) *
+      ∏ k ∈ Finset.range n, ((k : ℂ) + 1 / 2) := by
+  induction n with
+  | zero => simpa using Complex.Gamma_one_half_eq
+  | succ n ih =>
+    have hn : (n : ℂ) + 1 / 2 ≠ 0 := by
+      simpa only [Complex.ofReal_add, Complex.ofReal_natCast, Complex.ofReal_div,
+        Complex.ofReal_one, Complex.ofReal_ofNat] using
+        (Complex.ofReal_ne_zero.mpr (show (n : ℝ) + 1 / 2 ≠ 0 by positivity))
+    rw [Nat.cast_succ, add_right_comm, Complex.Gamma_add_one _ hn, ih, Finset.prod_range_succ]
+    ring
+
+theorem simplifyGammaRatio (z : ℝ) (hz : 0 < z) :
+    Complex.Gamma ((z : ℂ) + 1) / Complex.Gamma z = z := by
+  rw [Complex.Gamma_add_one _ (by exact_mod_cast hz.ne'), mul_div_cancel_right₀ _
+    (Complex.Gamma_ne_zero_of_re_pos (by simpa using hz))]
+
+theorem simplifyGammaReflection (z : ℝ) (_h0 : 0 < z) (_h1 : z < 1) :
+    Complex.Gamma z * Complex.Gamma (1 - (z : ℂ)) = (Real.pi : ℂ) / sin ((Real.pi : ℂ) * z) :=
+  Complex.Gamma_mul_Gamma_one_sub z
+
+theorem simplifyGammaDuplication (z : ℝ) (_h : 0 < z) :
+    Complex.Gamma (2 * (z : ℂ)) * (2 : ℂ) ^ (1 - 2 * (z : ℂ)) * ↑(√Real.pi) =
+      Complex.Gamma z * Complex.Gamma ((z : ℂ) + 1 / 2) :=
+  (Complex.Gamma_mul_Gamma_add_half z).symm
 
 end Verin.Rules

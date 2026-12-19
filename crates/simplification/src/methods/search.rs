@@ -36,7 +36,10 @@ impl Move {
             | "piecewise"
             | "radicals.denest"
             | "radicals.rationalize"
-            | "kronecker" => {
+            | "kronecker"
+            | "gamma.recurrence"
+            | "gamma.reflection"
+            | "gamma.duplication" => {
                 moves.push(Self::Guarded(method));
                 if method.name == "logs" {
                     moves.extend([Self::LogOfExp, Self::LogOfPower]);

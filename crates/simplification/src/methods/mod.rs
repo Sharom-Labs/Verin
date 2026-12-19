@@ -10,6 +10,7 @@
 mod components;
 mod fu;
 mod fu_chains;
+mod gamma;
 mod kronecker;
 mod logs;
 mod piecewise;
@@ -77,6 +78,7 @@ pub const FAMILIES: &[&str] = &[
     "piecewise",
     "radicals",
     "kronecker",
+    "gamma",
 ];
 
 /// Every built-in method, in the order they run (the order of a selection
@@ -211,6 +213,36 @@ pub static METHODS: &[Method] = &[
         named: true,
         base_head: None,
         applies: None,
+    },
+    Method {
+        name: "gamma.recurrence",
+        family: "gamma",
+        description: "Contract a quotient of consecutive positive-real Gamma arguments.",
+        run: gamma::recurrence,
+        heads: &[B::Multiply],
+        named: false,
+        base_head: None,
+        applies: Some(gamma::applies),
+    },
+    Method {
+        name: "gamma.reflection",
+        family: "gamma",
+        description: "Contract the Gamma reflection product on the open real unit interval.",
+        run: gamma::reflection,
+        heads: &[B::Multiply],
+        named: false,
+        base_head: None,
+        applies: Some(gamma::applies),
+    },
+    Method {
+        name: "gamma.duplication",
+        family: "gamma",
+        description: "Contract a scaled Gamma at twice its positive real argument by duplication.",
+        run: gamma::duplication,
+        heads: &[B::Multiply],
+        named: false,
+        base_head: None,
+        applies: Some(gamma::applies),
     },
     Method {
         name: "terms",
@@ -350,6 +382,7 @@ pub(crate) struct Tools<'c, 'w> {
     pub(crate) measure: Measure,
     pub(crate) sinh: Option<FunctionId>,
     pub(crate) cosh: Option<FunctionId>,
+    pub(crate) gamma: Option<FunctionId>,
     pub(crate) kronecker: Option<FunctionId>,
     pub(crate) matching_selected: bool,
     pub(crate) exploring: bool,
@@ -363,6 +396,7 @@ impl<'c, 'w> Tools<'c, 'w> {
             measure: Measure::new(ctx),
             sinh: registry.function("sinh"),
             cosh: registry.function("cosh"),
+            gamma: registry.function("gamma"),
             kronecker: registry.function("kronecker_delta"),
             matching_selected: false,
             exploring: false,

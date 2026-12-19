@@ -543,17 +543,19 @@ fn checked_proposal(
     root: bool,
 ) -> Result<Option<crate::rewrite::Rewrite>, Error> {
     let proposal = (method.run)(tools, input, root);
-    if !matches!(
-        method.name,
-        "trig"
-            | "trig.fu"
-            | "uncommon_trig"
-            | "components"
-            | "piecewise"
-            | "radicals.denest"
-            | "radicals.rationalize"
-            | "kronecker"
-    ) {
+    if method.family != "gamma"
+        && !matches!(
+            method.name,
+            "trig"
+                | "trig.fu"
+                | "uncommon_trig"
+                | "components"
+                | "piecewise"
+                | "radicals.denest"
+                | "radicals.rationalize"
+                | "kronecker"
+        )
+    {
         return proposal;
     }
     let Some(proposal) = (match proposal {
@@ -563,15 +565,16 @@ fn checked_proposal(
         return Ok(None);
     };
     use verin_kernel::EvidenceLevel as E;
-    let minimum = if matches!(
-        method.name,
-        "trig"
-            | "components"
-            | "piecewise"
-            | "radicals.denest"
-            | "radicals.rationalize"
-            | "kronecker"
-    ) {
+    let minimum = if method.family == "gamma"
+        || matches!(
+            method.name,
+            "trig"
+                | "components"
+                | "piecewise"
+                | "radicals.denest"
+                | "radicals.rationalize"
+                | "kronecker"
+        ) {
         E::VerinProved
     } else {
         E::NumericallyChecked

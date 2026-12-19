@@ -21,6 +21,7 @@ pub use quadrature::{integrate_improper_real, integrate_real};
 pub mod derivatives;
 mod enclosures;
 mod evaluate;
+mod gamma;
 mod gaussian;
 mod kronecker;
 mod lifted;
@@ -222,6 +223,7 @@ fn check_simplify(ctx: &Ctx<'_>, inputs: &[Value], output: &Value) -> Result<Evi
             NodeView::Integer(n) if n.to_i64() == Some(1) => kronecker::diagonal(ctx, *expression)?,
             _ => false,
         }
+        || gamma::identity(ctx, *expression, *result)?
     {
         return Ok(EvidenceLevel::VerinProved);
     }

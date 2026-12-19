@@ -73,14 +73,16 @@ module and a line.
 | `radicals.denest` | built; initial rule set for review | Real quadratic surd denesting with exact integral coefficients: `√(a + b√c)` for `a,c > 0` and a nonnegative square discriminant `a² − b²c`. The result is the nonnegative root, including the sign when `b < 0`. | `simplifyRadicalPositiveSquare` |
 | `radicals.rationalize` | built; initial rule set for review | `1/(a + b√c) → (a − b√c)/(a² − b²c)` for closed integer coefficients, `c > 0`, and a nonzero norm; verify the inverse by multiplication. | `simplifyRadicalInverse` |
 | `kronecker` | built; initial rule set for review | The Kronecker equality indicator `kronecker_delta(a,b)` has values 0 or 1 on finite scalar indices. Fold the symbolic diagonal when its index is a bare symbol, and drop positive integer powers without dropping the indices or their definedness. | `kroneckerDiagonal`, `kroneckerPositivePower` |
+| `gamma.recurrence` | built; initial rule set for review | `gamma(x+1)/gamma(x) → x` when `x` is positive real | `simplifyGammaRatio` |
+| `gamma.reflection` | built; initial rule set for review | `gamma(x)·gamma(1−x) → π/sin(πx)` when `0 < x < 1` is proved | `simplifyGammaReflection` |
+| `gamma.duplication` | built; initial rule set for review | `gamma(2x)·2^(1−2x)·√π → gamma(x)·gamma(x+1/2)` for positive real `x` | `simplifyGammaDuplication` |
 | `terms` | **proposed** | collect terms sharing a factor: `a·x + b·x + c → c + x·(a + b)` | none (ring identity) |
 
 Simplify theorems are in `lean/Verin/Rules/Simplification.lean` and
 `lean/Verin/Rules/Piecewise.lean`, proved against
 Mathlib (the file compiles; it was checked with Lean v4.36.0 and the
 project's Mathlib). The bounded Fu implementation is not a transcription of
-all published Fu chains. Other unbuilt work includes `gamma.*`,
-and `bessel`.
+all published Fu chains. Other unbuilt work includes `bessel`.
 
 Examples (`crates/simplification/tests/simplification/methods.rs`):
 
