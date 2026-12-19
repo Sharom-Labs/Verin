@@ -125,54 +125,70 @@ fn refine_prepared<T>(
     // A bound sum or integral has at least a body and a domain, even
     // when wrapped in a binder's presentation node. Do not start either
     // domain recognizer for a literal, scalar arithmetic, or a unary call.
-    let (sum, integral) = match ctx.view(source)? {
-        NodeView::Call {
-            function,
-            arguments: [_, _, ..],
-        } if function != B::Add.id()
-            && function != B::Multiply.id()
-            && function != B::Power.id() =>
-        {
-            let sum = verin_calculus::numeric_sum(ctx, source)?;
-            let integral = if sum.is_none() {
-                verin_integration::numeric_path(ctx, source)?
-            } else {
-                None
-            };
-            (sum, integral)
-        }
-        _ => (None, None),
-    };
+    if let NodeView::Call {
+        function,
+        arguments: [_, _, ..],
+    } = ctx.view(source)?
+        && function != B::Add.id()
+        && function != B::Multiply.id()
+        && function != B::Power.id()
+        && let Some(result) = refine_binder(ctx, source, target, &test)?
+    {
+        return Ok(result);
+    }
     let closed = ClosedRefinement::new(ctx, source);
+    refine_with(ctx, target, |bits| closed.evaluate(bits), test)
+}
+
+// Keep the quadrature and sum setup out of the ordinary closed-expression
+// path. Both use the same precision schedule and acceptance checks.
+#[inline(never)]
+fn refine_binder<T>(
+    ctx: &Ctx<'_>,
+    source: Expr,
+    target: u64,
+    test: impl Fn(ClosedEvaluation) -> Result<Option<T>, Error>,
+) -> Result<Option<T>, Error> {
+    if let Some(sum) = verin_calculus::numeric_sum(ctx, source)? {
+        return refine_with(
+            ctx,
+            target,
+            |bits| crate::summation::enclose(ctx, &sum, bits),
+            test,
+        )
+        .map(Some);
+    }
+    let Some(path) = verin_integration::numeric_path(ctx, source)? else {
+        return Ok(None);
+    };
+    use verin_checking::checkers::{integrate_improper_real, integrate_real};
+    let enclose = |bits| {
+        let ball = match (&path.lower, &path.upper) {
+            (Some(a), Some(b)) => integrate_real(ctx, path.body, a, b, bits)?,
+            (a, b) => integrate_improper_real(ctx, path.body, a.as_ref(), b.as_ref(), bits)?,
+        };
+        let Some(ball) = ball else {
+            return Err(precision::not_reached(
+                "certified quadrature could not enclose this integral",
+            ));
+        };
+        Ok(ClosedEvaluation::Real(RealComponent::Enclosed(
+            if path.reversed { ball.negate() } else { ball },
+        )))
+    };
+    refine_with(ctx, target, enclose, test).map(Some)
+}
+
+fn refine_with<T>(
+    ctx: &Ctx<'_>,
+    target: u64,
+    evaluate: impl Fn(u64) -> Result<ClosedEvaluation, Error>,
+    test: impl Fn(ClosedEvaluation) -> Result<Option<T>, Error>,
+) -> Result<T, Error> {
     let mut work = (target + 8).min(precision::MAXIMUM);
     loop {
         ctx.check()?;
-        let result = match &sum {
-            Some(sum) => crate::summation::enclose(ctx, sum, work)?,
-            None => {
-                if let Some(path) = &integral {
-                    use verin_checking::checkers::{integrate_improper_real, integrate_real};
-                    let ball = match (&path.lower, &path.upper) {
-                        (Some(a), Some(b)) => integrate_real(ctx, path.body, a, b, work)?,
-                        (a, b) => {
-                            integrate_improper_real(ctx, path.body, a.as_ref(), b.as_ref(), work)?
-                        }
-                    };
-                    let Some(ball) = ball else {
-                        return Err(precision::not_reached(
-                            "certified quadrature could not enclose this integral",
-                        ));
-                    };
-                    ClosedEvaluation::Real(RealComponent::Enclosed(if path.reversed {
-                        ball.negate()
-                    } else {
-                        ball
-                    }))
-                } else {
-                    closed.evaluate(work)?
-                }
-            }
-        };
+        let result = evaluate(work)?;
         if matches!(result, ClosedEvaluation::Unsupported) {
             return Err(precision::not_reached(
                 "no guaranteed evaluation is available for this expression",
