@@ -652,6 +652,16 @@ def test_logarithmic_ray_with_rational_boundary_agrees_with_quadrature():
     assert reference.element_of(pending.evaluate().numeric(bits=23).enclosure).always()
 
 
+def test_squared_logarithm_reduces_to_a_rational_keyhole():
+    from verin import exact, infinity
+
+    source = Expression.parse("(2*r^4+20*r^3+30*r^2-20*r-12)*log((r+2)/(r+3))^2/(1+r^2)^3")
+    answer = source.integrate(r, over=(0, infinity))
+    assert answer.is_complete()
+    reference = exact("-0.5543073653477055")  # (8*log(2)-9*log(3))/5 + pi/10
+    assert reference.element_of(answer.evaluate().numeric(bits=26).enclosure).always()
+
+
 def test_fourier_contour_accounts_for_both_removable_cosine_poles():
     from verin import infinity
 

@@ -1069,3 +1069,105 @@ fn logarithmic_ray_reduces_a_rational_derivative_to_a_keyhole() {
         Ok(())
     });
 }
+
+#[test]
+#[ignore = "slow: certified original-integrand panels for repeated logarithmic boundary reduction"]
+fn logarithmic_rays_lower_powers_and_keep_integrable_branch_points() {
+    with_plain_ctx(|ctx| {
+        declare(ctx, &[("x", "Reals")]);
+        let x = parse(ctx, "x");
+        let q = |n| Rational::from_integer(Integer::from_i64(n));
+        let panel = |f, a: &Rational, b: &Rational| {
+            let lambda = verin_rewriting::binder::abstract_body(ctx, f, &[x])?;
+            let NodeView::Lambda { body, .. } = ctx.view(lambda)? else {
+                unreachable!()
+            };
+            integrate_real(ctx, body, a, b, 24)?.ok_or_else(|| {
+                Error::new(
+                    ErrorKind::Internal,
+                    format!(
+                        "expected a certified panel from {a} to {b}: {}",
+                        text(ctx, f)
+                    ),
+                )
+            })
+        };
+        for a in [2, 3] {
+            let s = 2 * a + 1;
+            let p = a * (a + 1);
+            let f = parse(
+                ctx,
+                &format!(
+                    "(2*x^4+{}*x^3+{}*x^2-{}*x-{})*log((x+{a})/(x+{}))^2/(1+x^2)^3",
+                    4 * s,
+                    6 * p - 6,
+                    4 * s,
+                    2 * p,
+                    a + 1
+                ),
+            );
+            let result = definite(ctx, f, "(0,∞)")?;
+            assert!(
+                ctx.is_complete(result, Default::default())?,
+                "{}",
+                text(ctx, result)
+            );
+            let integral = panel(f, &q(0), &q(64))?;
+            // For x>=64 the rational factor is bounded by 4/x²
+            // and |log(A)| <= 1/x, so use 2/64³ for the tail.
+            let tail = q(2).divide(&q(64_i64.pow(3)), ctx.run())?;
+            let (lo, hi) = enclosed(ctx, result)?.subtract(&integral, 42)?.enclosure();
+            assert!(lo <= tail && hi >= tail.negate());
+        }
+        let density = "(1+2*x-x^2)/(1+x^2)^2";
+        let ratio = "(x-1)/(x+2)";
+        let f = parse(ctx, &format!("({density})*log(abs({ratio}))"));
+        let result = definite(ctx, f, "(0,∞)")?;
+        assert!(
+            ctx.is_complete(result, Default::default())?,
+            "{}",
+            text(ctx, result)
+        );
+        let delta = q(1024).reciprocal()?;
+        let left_f = parse(ctx, &format!("({density})*log((1-x)/(x+2))"));
+        let right_f = parse(ctx, &format!("({density})*log({ratio})"));
+        let mut area = panel(right_f, &q(2), &q(64))?;
+        for j in 0..10 {
+            let outer = q(1 << j).reciprocal()?;
+            let inner = q(2 << j).reciprocal()?;
+            let left = panel(
+                left_f,
+                &q(1).subtract(&outer, ctx.run())?,
+                &q(1).subtract(&inner, ctx.run())?,
+            )?;
+            let right = panel(
+                right_f,
+                &q(1).add(&inner, ctx.run())?,
+                &q(1).add(&outer, ctx.run())?,
+            )?;
+            area = area.add(&left, 42)?.add(&right, 42)?;
+        }
+        // On |x-1|<=delta, |R|<=2 and |log(A)|<= -log|x-1|+log(4).
+        // For x>=64, |R|<=2/x² and |log(A)|<=4/x.
+        let omitted = q(52)
+            .multiply(&delta, ctx.run())?
+            .add(&q(4).divide(&q(64 * 64), ctx.run())?, ctx.run())?;
+        let (lo, hi) = enclosed(ctx, result)?.subtract(&area, 42)?.enclosure();
+        assert!(lo <= omitted && hi >= omitted.negate());
+        let principal = definite(
+            ctx,
+            parse(ctx, &format!("({density})*log({ratio})")),
+            "(0,∞)",
+        )?;
+        let im = ctx.construct(
+            ctx.registry().function("imaginary_part").unwrap(),
+            &[principal],
+        )?;
+        assert!(
+            enclosed(ctx, im)?
+                .subtract(&enclosed(ctx, parse(ctx, "pi"))?, 44)?
+                .contains_zero()
+        );
+        Ok(())
+    });
+}

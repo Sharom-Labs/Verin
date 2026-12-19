@@ -461,9 +461,15 @@ pub(super) fn integrate(
                 None
             };
             match (value, half.as_ref()) {
-                (None, Some(ray)) if power == 1 => {
-                    log_moments::rational_boundary(&contour, x, argument, [&a, &d], ray, absolute)?
-                }
+                (None, Some(ray)) => log_moments::rational_boundary(
+                    &contour,
+                    x,
+                    argument,
+                    [&a, &d],
+                    ray,
+                    absolute,
+                    power,
+                )?,
                 (value, _) => value,
             }
         }

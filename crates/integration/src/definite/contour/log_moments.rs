@@ -202,11 +202,12 @@ pub(super) fn projective(
     }
 }
 
-/// If R=G' with a proper rational G, integrate R log(A) by parts.
-/// The log germ on the ray is continuous with derivative A'/A (also
-/// on the negative principal bank); G log(A) tends to zero at infinity.
-/// The remaining rational integral is absolutely convergent and can
-/// use a keyhole without an indentation or a principal value.
+/// Reduce a logarithmic power by parts when its density is an exact
+/// rational derivative. At a branch point of A the boundary vanishes
+/// if G is zero there; equivalently, G·A'/A has no pole there. This
+/// equivalence uses the *reduced* quotient: A'/A has simple poles with
+/// nonzero residue at all zeros and poles of A. On each open piece the
+/// derivative of either logarithm branch is A'/A.
 pub(super) fn rational_boundary(
     contour: &residues::Contour<'_, '_, '_>,
     x: Expr,
@@ -214,18 +215,10 @@ pub(super) fn rational_boundary(
     density: [&Q; 2],
     (origin, direction): &(Rational, i32),
     absolute: bool,
+    power: usize,
 ) -> Result<Option<Expr>, Error> {
     let k = contour.k;
     let b = contour.b;
-    let (a, d) = chart(k, density, origin, *direction)?;
-    let inverse = k.inverse(&d.leading_coefficient(k))?;
-    let a = p::scale(k, &a, &inverse)?;
-    let d = p::scale(k, &d, &inverse)?;
-    let reduced = rational::hermite::reduce(k, &a, &d)?;
-    let (g, h) = (reduced.numerator, reduced.denominator);
-    if !reduced.remaining.is_zero() || g.degree_or_zero() >= h.degree_or_zero() {
-        return Ok(None);
-    }
     let Some((u, v)) = read(k, x, argument)? else {
         return Ok(None);
     };
@@ -233,39 +226,54 @@ pub(super) fn rational_boundary(
         return Ok(None);
     }
     let (u, v) = chart(k, [&u, &v], origin, *direction)?;
-    for polynomial in [&h, &u, &v] {
-        if !endpoint_wave::regular(k, polynomial, false)? {
-            return Ok(None);
-        }
-    }
     let du = p::derivative(k, &u)?;
     let dv = p::derivative(k, &v)?;
     let rate = p::subtract(k, &p::multiply(k, &du, &v)?, &p::multiply(k, &dv, &u)?)?;
-    let (a, d) = rational::lowest_terms(
-        k,
-        &p::multiply(k, &g, &rate)?,
-        &p::multiply(k, &p::multiply(k, &h, &u)?, &v)?,
-    )?;
-    let zero = b.integer(0)?;
-    let moment = if a.is_zero() {
-        zero
-    } else {
-        let Some(value) = contour.keyhole(&a, &d, 0, zero, None)? else {
+    let uv = p::multiply(k, &u, &v)?;
+    let (mut a, mut d) = chart(k, density, origin, *direction)?;
+    let inverse = k.inverse(&d.leading_coefficient(k))?;
+    a = p::scale(k, &a, &inverse)?;
+    d = p::scale(k, &d, &inverse)?;
+    let mut terms = Vec::with_capacity(power + 1);
+    let mut scale = 1;
+    for exponent in (1..=power).rev() {
+        if a.is_zero() {
+            break;
+        }
+        let reduced = rational::hermite::reduce(k, &a, &d)?;
+        let (g, h) = (reduced.numerator, reduced.denominator);
+        if !reduced.remaining.is_zero() || g.degree_or_zero() >= h.degree_or_zero() {
+            return Ok(None);
+        }
+        if exponent == power && !endpoint_wave::regular(k, &h, false)? {
+            return Ok(None);
+        }
+        (a, d) = rational::lowest_terms(k, &p::multiply(k, &g, &rate)?, &p::multiply(k, &h, &uv)?)?;
+        if !endpoint_wave::regular(k, &d, false)? {
+            return Ok(None);
+        }
+        // The infinity term is zero: G=O(1/t) and log(A)=O(log t).
+        // At zero the finite boundary can be omitted if G vanishes,
+        // including when the logarithm itself is singular there.
+        let g0 = k.divide(&g.coefficient(k, 0), &h.coefficient(k, 0))?;
+        if !g0.is_zero() {
+            let endpoint = k.divide(&u.coefficient(k, 0), &v.coefficient(k, 0))?;
+            let log = b.logarithm(b.rational(&endpoint.abs())?, false)?;
+            let log = if !absolute && endpoint.signum() < 0 {
+                b.add(&[log, b.multiply(&[contour.i, contour.pi])?])?
+            } else {
+                log
+            };
+            let log_power = b.ctx.power(log, b.integer(exponent as i64)?)?;
+            terms.push(b.multiply(&[b.integer(-scale)?, b.rational(&g0)?, log_power])?);
+        }
+        scale *= -(exponent as i64);
+    }
+    if !a.is_zero() {
+        let Some(value) = contour.keyhole(&a, &d, 0, b.integer(0)?, None)? else {
             return Ok(None);
         };
-        value
-    };
-    let endpoint = k.divide(&u.coefficient(k, 0), &v.coefficient(k, 0))?;
-    let log = b.logarithm(b.rational(&endpoint.abs())?, false)?;
-    let log = if !absolute && endpoint.signum() < 0 {
-        b.add(&[log, b.multiply(&[contour.i, contour.pi])?])?
-    } else {
-        log
-    };
-    let g0 = k.divide(&g.coefficient(k, 0), &h.coefficient(k, 0))?;
-    b.multiply(&[
-        b.integer(-1)?,
-        b.add(&[moment, b.multiply(&[b.rational(&g0)?, log])?])?,
-    ])
-    .map(Some)
+        terms.push(b.multiply(&[b.integer(scale)?, value])?);
+    }
+    b.add(&terms).map(Some)
 }

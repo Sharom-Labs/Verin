@@ -867,6 +867,24 @@
     }
    },
    {
+    "id": "verin:integrate:repeated-logarithmic-boundary-ray",
+    "title": "Lower a squared logarithm to a rational keyhole",
+    "source": {
+     "kind": "verin",
+     "pointer": "crates/benchmarks/src/programs/integration.rs",
+     "license": "MIT OR Apache-2.0 OR BSD-3-Clause",
+     "redistributable": true
+    },
+    "program": {
+     "language": "rust",
+     "function": "integration::contour::<24>"
+    },
+    "translation": "Integrate by parts twice and compare the resulting rational residue sum and endpoint terms with an independent closed form.",
+    "expected": {
+     "text": "complete, enclosed reference"
+    }
+   },
+   {
     "id": "verin:integrate:oscillatory-tail-quadrature",
     "title": "Certified quadrature of a conditionally convergent oscillatory ray",
     "source": {
