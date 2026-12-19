@@ -475,6 +475,21 @@ fn short_complex_tan_encloses_an_independent_value() {
 }
 
 #[test]
+fn short_tangent_encloses_its_negative_value_past_the_first_pole() {
+    with_ctx(|ctx| {
+        let bits = 61;
+        let work = bits + 40;
+        let point = Region::exact(ctx, &rational(ctx, 7, 4), &Rational::ZERO);
+        let (sin, cos) = reference::sine_cosine(&point.real, work, ctx.run())?;
+        let reference = Region::real(sin.divide(&cos, work, ctx.run())?);
+        let actual = super::boxes::single(ctx, "tan", &point, bits)?;
+        assert!(actual.narrower_than(bits as i64 - 8));
+        assert!(contains(&actual, &reference));
+        Ok(())
+    });
+}
+
+#[test]
 fn short_complex_tanh_encloses_an_independent_value() {
     short_complex_tangent_contains_reference(true);
 }

@@ -46,6 +46,69 @@ impl Fixed {
         }
     }
 
+    /// Align a narrowed box to a coarser grid. Drop centre bits toward
+    /// zero and include them when rounding the new radius up.
+    fn coarsen(self, exponent: i64) -> Option<Self> {
+        let shift = u32::try_from(exponent - self.exponent).ok()?;
+        let unit = 1u128.checked_shl(shift)?;
+        let magnitude = self.midpoint.unsigned_abs();
+        let rounded = magnitude >> shift;
+        let error = (magnitude % unit + self.error).div_ceil(unit);
+        Some(Self {
+            midpoint: if self.midpoint < 0 {
+                -(rounded as i128)
+            } else {
+                rounded as i128
+            },
+            error,
+            exponent,
+        })
+    }
+
+    fn plus(self, other: Self) -> Option<Self> {
+        let exponent = self.exponent.max(other.exponent);
+        let a = self.coarsen(exponent)?;
+        let b = other.coarsen(exponent)?;
+        Some(
+            Self {
+                midpoint: a.midpoint + b.midpoint,
+                error: a.error + b.error,
+                exponent,
+            }
+            .narrow(),
+        )
+    }
+
+    /// Directed bounds for a sign-separated quotient on the stack.
+    /// Both inputs are narrowed; up to 64 extra numerator bits fit.
+    fn over(self, other: Self) -> Option<Self> {
+        let n = self.midpoint.unsigned_abs();
+        let d = other.midpoint.unsigned_abs();
+        if d <= other.error || n < self.error {
+            return None;
+        }
+        let unit = 1u128 << 64;
+        let lo = (n - self.error).checked_mul(unit)? / (d + other.error);
+        let hi = (n + self.error)
+            .checked_mul(unit)?
+            .div_ceil(d - other.error);
+        // Average without summing two potentially large endpoints.
+        let error = (hi - lo).div_ceil(2);
+        if error > i128::MAX as u128 {
+            return None;
+        }
+        let centre = i128::try_from(hi - error).ok()?;
+        Some(Self {
+            midpoint: if (self.midpoint < 0) != (other.midpoint < 0) {
+                -centre
+            } else {
+                centre
+            },
+            error,
+            exponent: self.exponent - other.exponent - 64,
+        })
+    }
+
     fn ball(self) -> Result<Ball> {
         let error = i128::try_from(self.error).map_err(|_| ArithmeticError::NotDetermined)?;
         Ball::new(
@@ -273,6 +336,11 @@ pub(super) fn quotient(
     let (a_even, a_odd) = (a.on_grid(a.even), a.on_grid(a.odd));
     let work = bits + 8;
     if super::intervals::is_real(z) {
+        if bits <= 61
+            && let Some(value) = a_odd.narrow().over(a_even.narrow())
+        {
+            return Ok(Some(Complex::real(value.ball()?)));
+        }
         let denominator = a_even.ball()?;
         if denominator.contains_zero() {
             return Ok(None);
@@ -292,6 +360,25 @@ pub(super) fn quotient(
     } else {
         (a_odd, b_even)
     };
+    if bits <= 61 {
+        let (a_odd, a_even, b_odd, b_even, x, y) = (
+            a_odd.narrow(),
+            a_even.narrow(),
+            b_odd.narrow(),
+            b_even.narrow(),
+            x.narrow(),
+            y.narrow(),
+        );
+        if let Some(denominator) = x.times(x).plus(y.times(y))
+            && let Some(real) = a_odd.times(a_even).over(denominator)
+            && let Some(imaginary) = b_odd.times(b_even).over(denominator)
+        {
+            return Ok(Some(Complex {
+                real: real.ball()?,
+                imaginary: imaginary.ball()?,
+            }));
+        }
+    }
     let product = |u: Fixed, v: Fixed| {
         if bits <= 61 {
             u.narrow().times(v.narrow()).ball()
