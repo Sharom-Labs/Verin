@@ -54,6 +54,15 @@ fn numbers() {
             line(ctx, add(ctx, &[x, negate(ctx, big)])),
             "x - 1180591620717411303424"
         );
+        // Full zero chunks between significant digits must keep their padding.
+        for exponent in [38, 154, 155] {
+            let padded = format!("1{}7", "0".repeat(exponent - 1));
+            let value = Integer::from_i64(10).power(exponent as u32, ctx.run())?;
+            let coefficient = ctx.integer(value.add(&Integer::from_i64(7)))?;
+            assert_eq!(line(ctx, coefficient), padded);
+            assert_eq!(line(ctx, negate(ctx, coefficient)), format!("-{padded}"));
+            assert_eq!(latex(ctx, coefficient), padded);
+        }
         assert_eq!(line(ctx, integer(ctx, i64::MIN)), "-9223372036854775808");
         Ok(())
     });
