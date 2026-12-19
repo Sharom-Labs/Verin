@@ -27,10 +27,6 @@ use crate::{ModularPolynomial, PolynomialError};
 /// Evaluation points tried per level before giving the prime up.
 const MAXIMUM_POINTS: u64 = 1 << 16;
 
-/// Images the degree test would still need before trial division is
-/// worth trying.
-const TRIAL_SAVING: usize = 4;
-
 /// Grain is independent of the thread count. Neither a prime task nor a
 /// point task starts another map: only one axis of Brown runs in parallel.
 pub(super) const IMAGE_BATCH: usize = 4;
@@ -195,11 +191,10 @@ pub(super) fn modular_image(
         });
         let current = state.as_ref().expect("just set");
         let gcd_degree = degree(&current.gcd);
-        // The last point changed nothing: try `H` by trial division, when
-        // that can save a few images.
+        // The last point changed nothing: try `H` by trial division.
         if current.points >= gcd_degree + 2
             && current.points >= next_trial
-            && current.points + TRIAL_SAVING <= left_bound.max(right_bound)
+            && current.points <= left_bound.max(right_bound)
         {
             if let Some(found) = divided(
                 &current.gcd,

@@ -13,6 +13,8 @@
 //! with nothing in common are common (cancelling fractions whose numerator
 //! and denominator are already coprime).
 
+use std::sync::OnceLock;
+
 use verin_execution::Run;
 use verin_number_theory::{Modulus, remainder_u64};
 
@@ -31,8 +33,12 @@ pub(crate) fn coprime(
 ) -> Result<bool, PolynomialError> {
     let left_degrees = degrees(a);
     let right_degrees = degrees(b);
-    let mut candidate = FIRST_PRIME_CANDIDATE;
-    let prime = previous_prime(&mut candidate);
+    // Finding the prime is a primality search: do it once.
+    static PRIME: OnceLock<u64> = OnceLock::new();
+    let prime = *PRIME.get_or_init(|| {
+        let mut candidate = FIRST_PRIME_CANDIDATE;
+        previous_prime(&mut candidate)
+    });
     let modulus = Modulus::new(prime).expect("a prime is a modulus");
     let points = points(modulus, a.variable_count());
     let maximum = left_degrees
@@ -59,8 +65,8 @@ pub(crate) fn coprime(
         if degree == 0 {
             continue;
         }
-        let left = image(a, variable, &powers, modulus);
-        let right = image(b, variable, &powers, modulus);
+        let left = image(a, variable, left_degrees[variable], &powers, modulus);
+        let right = image(b, variable, right_degrees[variable], &powers, modulus);
         let kept = left.degree() == Some(left_degrees[variable] as usize)
             || right.degree() == Some(right_degrees[variable] as usize);
         if !kept || left.gcd_only(&right, run)?.degree() != Some(0) {
@@ -74,10 +80,11 @@ pub(crate) fn coprime(
 fn image(
     p: &MultivariateIntegerPolynomial,
     variable: usize,
+    degree: u32,
     powers: &[Vec<u64>],
     modulus: Modulus,
 ) -> ModularPolynomial {
-    let mut coefficients = vec![0; degrees(p)[variable] as usize + 1];
+    let mut coefficients = vec![0; degree as usize + 1];
     for (monomial, coefficient) in p.terms() {
         let mut value = remainder_u64(coefficient, modulus.value());
         for (index, &exponent) in monomial.exponents().iter().enumerate() {

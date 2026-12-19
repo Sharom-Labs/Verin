@@ -366,6 +366,23 @@ fn divides(
     if !fits {
         return Ok(None);
     }
+    // Equal leading monomials leave only a constant quotient: the
+    // monomials must agree and the coefficients be proportional.
+    if first.0 == multiple_first.0 {
+        if divisor.terms().len() != multiple.terms().len() {
+            return Ok(None);
+        }
+        for ((monomial, coefficient), (multiple_monomial, multiple_coefficient)) in
+            divisor.terms().iter().zip(multiple.terms())
+        {
+            if monomial != multiple_monomial
+                || multiple_coefficient.multiply(&first.1, run)?
+                    != coefficient.multiply(&multiple_first.1, run)?
+            {
+                return Ok(None);
+            }
+        }
+    }
     divide_exactly(multiple, divisor, run)
 }
 
