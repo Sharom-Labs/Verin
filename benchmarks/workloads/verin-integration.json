@@ -37,6 +37,96 @@
    "expected": {
     "text": "complete in both rate cases"
    }
+  },
+  {
+   "id": "verin:integrate:chebyshev-binomial",
+   "title": "Elementary quartic binomial differential",
+   "source": {
+    "kind": "verin",
+    "pointer": "crates/benchmarks/src/programs/integration.rs",
+    "license": "MIT OR Apache-2.0 OR BSD-3-Clause",
+    "redistributable": true
+   },
+   "program": {
+    "language": "rust",
+    "function": "integration::elementary_coordinate::<0>"
+   },
+   "translation": "x²(2+3x⁴)^(1/4), with a chart on each real half-axis. Verify completeness and independently check the derivative.",
+   "expected": {
+    "text": "complete, checked derivative"
+   }
+  },
+  {
+   "id": "verin:integrate:euler-conic",
+   "title": "Euler chart at infinity for a real quadratic radical",
+   "source": {
+    "kind": "verin",
+    "pointer": "crates/benchmarks/src/programs/integration.rs",
+    "license": "MIT OR Apache-2.0 OR BSD-3-Clause",
+    "redistributable": true
+   },
+   "program": {
+    "language": "rust",
+    "function": "integration::elementary_coordinate::<1>"
+   },
+   "translation": "sqrt(3x²+7)/(x+1)², whose real conic does not need a small rational affine point. Verify completeness and independently check the derivative.",
+   "expected": {
+    "text": "complete, checked derivative"
+   }
+  },
+  {
+   "id": "verin:integrate:pole-aligned-trig",
+   "title": "Rational trigonometric integration through a rotated chart",
+   "source": {
+    "kind": "verin",
+    "pointer": "crates/benchmarks/src/programs/integration.rs",
+    "license": "MIT OR Apache-2.0 OR BSD-3-Clause",
+    "redistributable": true
+   },
+   "program": {
+    "language": "rust",
+    "function": "integration::elementary_coordinate::<2>"
+   },
+   "translation": "1/((1-sin(x))(2+cos(x))), with a chart chosen to omit a pole of the input. Verify completeness and independently check the derivative.",
+   "expected": {
+    "text": "complete, checked derivative"
+   }
+  },
+  {
+   "id": "verin:integrate:commensurate-exponentials",
+   "title": "Rational integration with commensurate exponential rates",
+   "source": {
+    "kind": "verin",
+    "pointer": "crates/benchmarks/src/programs/integration.rs",
+    "license": "MIT OR Apache-2.0 OR BSD-3-Clause",
+    "redistributable": true
+   },
+   "program": {
+    "language": "rust",
+    "function": "integration::elementary_coordinate::<3>"
+   },
+   "translation": "1/(exp(x/2)+exp(x/3)), rational in exp(x/6). Verify completeness and independently check the derivative.",
+   "expected": {
+    "text": "complete, checked derivative"
+   }
+  },
+  {
+   "id": "verin:integrate:osr-inverse-wave",
+   "title": "Elementary integration of a real inverse-wave composition",
+   "source": {
+    "kind": "verin",
+    "pointer": "crates/benchmarks/src/programs/integration.rs",
+    "license": "MIT OR Apache-2.0 OR BSD-3-Clause",
+    "redistributable": true
+   },
+   "program": {
+    "language": "rust",
+    "function": "integration::elementary_coordinate::<4>"
+   },
+   "translation": "artanh(tanh(2+x))⁴, reduced on the real axis and checked in its original form. Verify completeness and independently check the derivative.",
+   "expected": {
+    "text": "complete, checked derivative"
+   }
   }
  ]
 }
