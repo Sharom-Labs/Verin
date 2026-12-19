@@ -763,7 +763,10 @@ and eliminate leading terms in `t`: multiplication by the coefficient
 raises degree, unlike differentiation. At `t=0`, include the candidate
 pole order from the parametrized logarithmic derivative equation in the
 denominator bound. For a bounded coefficient, solve the leading equations
-in the lower field. The at-most-one exponential resonance gives a
+in the lower field. When only one mode can be homogeneous, visit the
+occupied degrees in the remaining polynomial plus that homogeneous
+pivot. The degree of the input itself is not a cutoff; the separate
+limits on speculative resonance or pole order still apply. The at-most-one exponential resonance gives a
 homogeneous coefficient that is a rational product of powers of earlier
 exponentials or logarithm arguments; test fractional powers by exact
 multiplicities. Keep the resonance constant until subsequent equations

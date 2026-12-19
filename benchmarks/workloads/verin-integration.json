@@ -417,6 +417,24 @@
     }
    },
    {
+    "id": "verin:integrate:risch-sparse-nested-equation",
+    "title": "High-degree Risch differential equation over an exponential field",
+    "source": {
+     "kind": "verin",
+     "pointer": "crates/benchmarks/src/programs/integration.rs",
+     "license": "MIT OR Apache-2.0 OR BSD-3-Clause",
+     "redistributable": true
+    },
+    "program": {
+     "language": "rust",
+     "function": "integration::sparse_nested_risch_equation"
+    },
+    "translation": "Use sparse mode descent over the lower exponential and verify the recovered primitive by differentiation.",
+    "expected": {
+     "text": "complete, checked derivative"
+    }
+   },
+   {
     "id": "verin:integrate:risch-high-order-normal-pole",
     "title": "Hermite reduction of a fifteenth-order tower pole",
     "source": {

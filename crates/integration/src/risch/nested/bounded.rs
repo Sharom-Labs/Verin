@@ -27,7 +27,6 @@ pub(super) fn solve(
     let shift = v.degree_or_zero();
     let lead = v.leading_coefficient(k);
     let at_infinity = k.divide(&m.coefficient(k, shift), &lead)?;
-    let mut degree = target.degree().and_then(|n| n.checked_sub(shift));
     let mut homogeneous = None;
     if lower.exp {
         match shifted::resonance(lower, &at_infinity, 1, log)? {
@@ -37,7 +36,6 @@ pub(super) fn solve(
                 index,
                 homogeneous: value,
             } => {
-                degree = degree.max(Some(index));
                 homogeneous = Some((index, value));
             }
         }
@@ -56,14 +54,8 @@ pub(super) fn solve(
             },
             None => limit,
         };
-        if limit > 128 {
-            return Ok(None);
-        }
         return Ok(primitive_modes(lower, v, m, vec![target], limit)?
             .map(|value| value.map(|(_, mut values)| values.swap_remove(0))));
-    }
-    if degree.is_some_and(|n| n > 128) {
-        return Ok(None);
     }
 
     let mut r = [target, P::zero()];
@@ -74,96 +66,112 @@ pub(super) fn solve(
         array[1] = P::zero();
         Ok(())
     };
-    if let Some(limit) = degree {
-        for j in (0..=limit).rev() {
-            k.check()?;
-            let q = if lower.exp {
-                k.add(&at_infinity, &k.multiply(&lower.h, &k.integer(j as i64)?)?)?
-            } else {
-                at_infinity.clone()
+    // A nonresonant zero leading coefficient gives a zero mode. Walk
+    // the occupied degrees of either residual, but visit the homogeneous
+    // pivot even if its right-hand side vanishes.
+    while let Some(j) = r
+        .iter()
+        .filter_map(|p| p.degree()?.checked_sub(shift))
+        .chain(homogeneous.as_ref().map(|(i, _)| *i))
+        .max()
+    {
+        k.check()?;
+        let resonance = if homogeneous.as_ref().is_some_and(|(i, _)| *i == j) {
+            homogeneous.take()
+        } else {
+            None
+        };
+        let f0 = r[0].coefficient(k, shift + j);
+        let f1 = r[1].coefficient(k, shift + j);
+        let q = if lower.exp {
+            k.add(&at_infinity, &k.multiply(&lower.h, &k.integer(j as i64)?)?)?
+        } else {
+            at_infinity.clone()
+        };
+        let f0 = k.divide(&f0, &lead)?;
+        let f1 = k.divide(&f1, &lead)?;
+        let cs = if let Some((_, g)) = resonance.as_ref() {
+            let f0 = k.divide(&f0, g)?;
+            // There is exactly one possible resonant degree because eta != 0.
+            debug_assert!(!free);
+            let value = match &lower.previous {
+                Some(previous) => match previous.primitive(k, &f0)? {
+                    Decision::Elementary(v) => v,
+                    Decision::NonElementary(_) => return Ok(Some(Err(j))),
+                    Decision::Unsupported => return Ok(None),
+                },
+                None => match base::primitive(k, &f0)? {
+                    Some(v) => v,
+                    None => return Ok(Some(Err(j))),
+                },
             };
-            let f0 = k.divide(&r[0].coefficient(k, shift + j), &lead)?;
-            let f1 = k.divide(&r[1].coefficient(k, shift + j), &lead)?;
-            let cs = if let Some((_, g)) = homogeneous.as_ref().filter(|(i, _)| *i == j) {
-                let f0 = k.divide(&f0, g)?;
-                // There is exactly one possible resonant degree because eta != 0.
-                debug_assert!(!free);
-                let value = match &lower.previous {
-                    Some(previous) => match previous.primitive(k, &f0)? {
-                        Decision::Elementary(v) => v,
-                        Decision::NonElementary(_) => return Ok(Some(Err(j))),
-                        Decision::Unsupported => return Ok(None),
-                    },
-                    None => match base::primitive(k, &f0)? {
-                        Some(v) => v,
-                        None => return Ok(Some(Err(j))),
-                    },
-                };
-                free = true;
-                [k.multiply(g, &value)?, g.clone()]
-            } else if let Some(previous) = &lower.previous {
-                let solve = |f: &F| {
-                    if k.is_zero(f) {
-                        Ok(Some(Ok(k.zero())))
-                    } else {
-                        previous.exponential_with_log(k, &q, f, lower_log)
-                    }
-                };
-                let a = solve(&f0)?;
-                let b1 = solve(&f1)?;
-                match (a, b1) {
-                    (Some(Ok(a)), Some(Ok(b1))) => [a, b1],
-                    (Some(Ok(a)), Some(Err(_))) => {
-                        // A nonzero free constant would put an obstructed
-                        // right-hand side outside the image.
-                        fix(&mut b, &k.zero())?;
-                        fix(&mut r, &k.zero())?;
-                        free = false;
-                        [a, k.zero()]
-                    }
-                    (Some(Err(n)), Some(Ok(_))) => return Ok(Some(Err(n))),
-                    // Two obstructed right-hand sides might cancel in
-                    // the quotient by the lower RDE image. Do not claim
-                    // non-elementarity without reducing that quotient.
-                    _ => return Ok(None),
-                }
-            } else if free {
-                match base::exponential_affine(k, &q, [&f0, &f1])? {
-                    Some(Ok((mut cs, constraint))) => {
-                        if let Some(c) = constraint {
-                            fix(&mut b, &c)?;
-                            fix(&mut r, &c)?;
-                            cs[0] = k.add(&cs[0], &k.multiply(&c, &cs[1])?)?;
-                            cs[1] = k.zero();
-                            free = false;
-                        }
-                        cs
-                    }
-                    Some(Err(n)) => return Ok(Some(Err(n))),
-                    None => return Ok(None),
-                }
-            } else if k.is_zero(&f0) {
-                [k.zero(), k.zero()]
-            } else {
-                match base::exponential(k, &q, &f0)? {
-                    Some(Ok(value)) => [value, k.zero()],
-                    Some(Err(n)) => return Ok(Some(Err(n))),
-                    None => return Ok(None),
+            free = true;
+            [k.multiply(g, &value)?, g.clone()]
+        } else if let Some(previous) = &lower.previous {
+            let solve = |f: &F| {
+                if k.is_zero(f) {
+                    Ok(Some(Ok(k.zero())))
+                } else {
+                    previous.exponential_with_log(k, &q, f, lower_log)
                 }
             };
-            for (i, c) in cs.into_iter().enumerate() {
-                if k.is_zero(&c) {
-                    continue;
+            let a = solve(&f0)?;
+            let b1 = solve(&f1)?;
+            match (a, b1) {
+                (Some(Ok(a)), Some(Ok(b1))) => [a, b1],
+                (Some(Ok(a)), Some(Err(_))) => {
+                    // A nonzero free constant would put an obstructed
+                    // right-hand side outside the image.
+                    fix(&mut b, &k.zero())?;
+                    fix(&mut r, &k.zero())?;
+                    free = false;
+                    [a, k.zero()]
                 }
-                let q = P::monomial(k, c, j);
-                let image = p::add(
-                    k,
-                    &p::multiply(k, m, &q)?,
-                    &p::multiply(k, v, &lower.derive_polynomial(&q)?)?,
-                )?;
-                r[i] = p::subtract(k, &r[i], &image)?;
-                b[i] = p::add(k, &b[i], &q)?;
+                (Some(Err(n)), Some(Ok(_))) => return Ok(Some(Err(n))),
+                // Two obstructed right-hand sides might cancel in
+                // the quotient by the lower RDE image. Do not claim
+                // non-elementarity without reducing that quotient.
+                _ => return Ok(None),
             }
+        } else if free {
+            match base::exponential_affine(k, &q, [&f0, &f1])? {
+                Some(Ok((mut cs, constraint))) => {
+                    if let Some(c) = constraint {
+                        fix(&mut b, &c)?;
+                        fix(&mut r, &c)?;
+                        cs[0] = k.add(&cs[0], &k.multiply(&c, &cs[1])?)?;
+                        cs[1] = k.zero();
+                        free = false;
+                    }
+                    cs
+                }
+                Some(Err(n)) => return Ok(Some(Err(n))),
+                None => return Ok(None),
+            }
+        } else if k.is_zero(&f0) {
+            [k.zero(), k.zero()]
+        } else {
+            match base::exponential(k, &q, &f0)? {
+                Some(Ok(value)) => [value, k.zero()],
+                Some(Err(n)) => return Ok(Some(Err(n))),
+                None => return Ok(None),
+            }
+        };
+        for (i, c) in cs.into_iter().enumerate() {
+            if k.is_zero(&c) {
+                continue;
+            }
+            let q = P::monomial(k, c, j);
+            let image = p::add(
+                k,
+                &p::multiply(k, m, &q)?,
+                &p::multiply(k, v, &lower.derive_polynomial(&q)?)?,
+            )?;
+            r[i] = p::subtract(k, &r[i], &image)?;
+            b[i] = p::add(k, &b[i], &q)?;
+        }
+        if r.iter().any(|p| p.degree().is_some_and(|n| n >= shift + j)) {
+            return Ok(None);
         }
     }
     if !r[1].is_zero() {
@@ -333,9 +341,6 @@ fn affine_primitive(
         }
         limit = limit.max(a.degree_or_zero().saturating_add(1));
         polys.push(p::scale(k, &a, &k.divide(&k.one(), &d.coefficient(k, 0))?)?);
-    }
-    if limit > 128 {
-        return Ok(None);
     }
     let one = P::constant(k, k.one());
     let Some(result) = primitive_modes(level, &one, &P::zero(), polys, limit)? else {

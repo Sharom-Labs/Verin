@@ -1179,3 +1179,53 @@ fn large_constant_residue_polynomials_recover_elementary_primitives() {
         });
     }
 }
+
+#[test]
+#[ignore = "slow: derivative checks for high-degree Risch mode descent"]
+fn nested_risch_equations_keep_high_degree_supplied_by_the_input() {
+    use crate::engine::*;
+    use verin_checking::checkers::{ClosedEvaluation, RealComponent, evaluate_closed};
+    with_plain_ctx(|ctx| {
+        declare(ctx, &[("x", "PositiveReals")]);
+        let x = parse(ctx, "x");
+        for (t, dt) in [("exp(x)", "exp(x)"), ("log(x)", "1/x")] {
+            for n in [129, 133] {
+                let h = format!("2*x-({dt})/(1+{t})^2");
+                let wave = format!("exp(x^2+1/(1+{t}))");
+                let source = parse(
+                    ctx,
+                    &format!("{wave}*(({t}^{n}+1)*({h})+{n}*({dt})*{t}^{})", n - 1),
+                );
+                let answer = integrate_with(ctx, source, "x", "risch")?;
+                assert!(
+                    ctx.is_complete(answer, Default::default())?,
+                    "{}",
+                    text(ctx, answer)
+                );
+                let back = ctx.force(ctx.derivative(answer, x, DerivativeOptions::default())?)?;
+                let at = |e| ctx.substitute(e, &[(x, parse(ctx, "2"))], Default::default());
+                let delta = ctx.add(at(back)?, ctx.multiply(parse(ctx, "-1"), at(source)?)?)?;
+                assert!(match evaluate_closed(ctx, delta, 48)? {
+                    ClosedEvaluation::Real(RealComponent::Exact(q)) => q.is_zero(),
+                    ClosedEvaluation::Real(RealComponent::Enclosed(b)) => b.contains_zero(),
+                    _ => false,
+                });
+                let impossible = parse(
+                    ctx,
+                    &format!("{wave}*(1+({t}^{n}+1)*({h})+{n}*({dt})*{t}^{})", n - 1),
+                );
+                let held = integrate_with(ctx, impossible, "x", "risch")?;
+                let parts = ctx.incomplete_parts(held, Default::default())?;
+                let [part] = parts.as_slice() else {
+                    panic!("{}", text(ctx, held));
+                };
+                let [attempt] = part.attempts.as_slice() else {
+                    panic!("{parts:?}");
+                };
+                assert_eq!(attempt.outcome, "not elementary");
+                assert!(attempt.reason.contains("Risch differential equation"));
+            }
+        }
+        Ok(())
+    });
+}

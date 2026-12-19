@@ -218,6 +218,19 @@ fn sparse_rational_risch_equation(session: &Session<'_, '_>) -> Result<String, E
     )
 }
 
+fn sparse_nested_risch_equation(session: &Session<'_, '_>) -> Result<String, Error> {
+    let x = declared(session.ctx(), "x", "Reals")?;
+    checked_primitive_with(
+        session,
+        x,
+        "exp(x^2+1/(1+exp(x)))*((exp(x)^129+1)*(2*x-exp(x)/(1+exp(x))^2)+129*exp(x)^129)",
+        IntegrateOptions {
+            method: IntegrateMethod::Risch,
+            ..Default::default()
+        },
+    )
+}
+
 fn high_order_risch_pole(session: &Session<'_, '_>) -> Result<String, Error> {
     let x = declared(session.ctx(), "x", "Reals")?;
     checked_primitive_with(
@@ -692,6 +705,7 @@ pub(crate) fn programs() -> Vec<(String, crate::session::Program)> {
             "risch-sparse-rational-equation",
             sparse_rational_risch_equation,
         ),
+        ("risch-sparse-nested-equation", sparse_nested_risch_equation),
         ("rational-keyhole", contour::<0>),
         ("fourier-semicircle", contour::<1>),
         ("logarithmic-keyhole", contour::<2>),

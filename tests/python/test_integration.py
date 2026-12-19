@@ -142,6 +142,16 @@ def test_risch_removes_a_rational_rate_at_primitive_infinity(nested, reference):
     assert exact(reference).element_of(interval).always()
 
 
+def test_risch_keeps_high_degree_exponential_modes():
+    from verin import exact
+
+    source = Expression.parse("exp(r^2+1/(1+exp(r)))*((exp(r)^129+1)*(2*r-exp(r)/(1+exp(r))^2)+129*exp(r)^129)")
+    answer = source.integrate(r, method="risch")
+    assert answer.is_complete()
+    enclosure = answer.derivative(r).substitute({r: 0}).numeric(bits=30).enclosure
+    assert exact("211.86068328496648").element_of(enclosure).always()
+
+
 def test_risch_normalizes_mixed_exponential_arguments():
     from verin import exact
 
