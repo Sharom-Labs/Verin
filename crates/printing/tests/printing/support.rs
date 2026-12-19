@@ -46,6 +46,9 @@ pub fn register_stand_ins(builder: &mut RegistryBuilder) {
         )
         .unwrap();
     builder
+        .function(function("arctan_xy", Some(2), Decorations::default()))
+        .unwrap();
+    builder
         .function(function("pi", Some(0), Decorations::default()))
         .unwrap();
     builder
