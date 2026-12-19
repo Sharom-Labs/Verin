@@ -233,28 +233,33 @@ pub(super) enum RealSeries {
 }
 
 pub(super) fn real_point(
-    x: &Dyadic,
+    word: i64,
+    exponent: i64,
     bits: u64,
     mode: RealSeries,
     run: &Run,
 ) -> Result<Option<verin_kernel::Value>> {
     use verin_kernel::Value;
-    let Some(sum) = sum_point(x, bits, false, run)? else {
-        return Ok(None);
-    };
-    let value = match mode {
-        RealSeries::Exp => sum.on_grid(sum.even + sum.odd),
-        RealSeries::Sinh => sum.on_grid(sum.odd),
-        RealSeries::Cosh => sum.on_grid(sum.even),
-        RealSeries::Tanh => {
-            let Some(quotient) = sum
-                .on_grid(sum.odd)
-                .narrow()
-                .over(sum.on_grid(sum.even).narrow())
-            else {
-                return Ok(None);
-            };
-            quotient
+    let value = if let Some(value) = horner_point(word, exponent, mode, run)? {
+        value
+    } else {
+        let Some(sum) = sum_word(word, exponent, bits, false, run)? else {
+            return Ok(None);
+        };
+        match mode {
+            RealSeries::Exp => sum.on_grid(sum.even + sum.odd),
+            RealSeries::Sinh => sum.on_grid(sum.odd),
+            RealSeries::Cosh => sum.on_grid(sum.even),
+            RealSeries::Tanh => {
+                let Some(quotient) = sum
+                    .on_grid(sum.odd)
+                    .narrow()
+                    .over(sum.on_grid(sum.even).narrow())
+                else {
+                    return Ok(None);
+                };
+                quotient
+            }
         }
     };
     if let Some(m) = value.cell(bits) {
@@ -266,6 +271,69 @@ pub(super) fn real_point(
         value.output(bits)?
     };
     Ok(Some(super::encode(&Complex::real(ball))))
+}
+
+const HORNER_BITS: i64 = 110;
+const HORNER_COEFFICIENTS: [i128; 33] = {
+    let mut coefficients = [0; 33];
+    coefficients[0] = 1 << HORNER_BITS;
+    let mut n = 1;
+    while n < coefficients.len() {
+        // floor(floor(Q / (n - 1)!) / n) = floor(Q / n!).
+        coefficients[n] = coefficients[n - 1] / n as i128;
+        n += 1;
+    }
+    coefficients
+};
+
+/// Taylor evaluation with no divisions at runtime. Floor each coefficient
+/// and each multiply on a common grid. With |x| <= 2, each of these errors
+/// is amplified by at most 2^n at degree n (or 4^n in the squared
+/// argument). Their total is below 2 * sum(2^n, n=0..32) grid units.
+/// The exact omitted Taylor tail is below 2^-88: 33! > 2^122 and the
+/// ratios after term 33 are below 1/2. A 2^-75 radius covers both losses.
+fn horner_point(word: i64, exponent: i64, mode: RealSeries, run: &Run) -> Result<Option<Fixed>> {
+    let (word, shift) = if exponent > 0 {
+        (i128::from(word) << 1, 0)
+    } else {
+        (i128::from(word), -exponent as u32)
+    };
+    // Do not use an absolute grid for tiny odd results. The normalized
+    // numerator limit also bounds all intermediate products: the Horner
+    // accumulators have magnitude < 8 * 2^110, and multipliers < 2^14.
+    if word.abs() >= 128 || word.abs() > 2i128 << shift || word.abs() * 4 < 1i128 << shift {
+        return Ok(None);
+    }
+    run.check()?;
+    let fixed = |midpoint| Fixed {
+        midpoint,
+        exponent: -HORNER_BITS,
+        error: 1 << 35,
+    };
+    let parity = |offset: usize| {
+        let squared = word * word;
+        let mut total = 0;
+        for coefficient in HORNER_COEFFICIENTS[offset..].iter().step_by(2).rev() {
+            total = ((total * squared) >> (2 * shift)) + coefficient;
+        }
+        fixed(if offset == 1 {
+            (total * word) >> shift
+        } else {
+            total
+        })
+    };
+    Ok(match mode {
+        RealSeries::Exp => {
+            let mut total = 0;
+            for coefficient in HORNER_COEFFICIENTS.iter().rev() {
+                total = ((total * word) >> shift) + coefficient;
+            }
+            Some(fixed(total))
+        }
+        RealSeries::Sinh => Some(parity(1)),
+        RealSeries::Cosh => Some(parity(0)),
+        RealSeries::Tanh => parity(1).narrow().over(parity(0).narrow()),
+    })
 }
 
 /// Exact division by a small series index using native word division.
@@ -295,7 +363,25 @@ fn sum_point(dyadic: &Dyadic, precision: u64, alternating: bool, run: &Run) -> R
     if precision > 96 {
         return Ok(None);
     }
-    if dyadic.is_zero() {
+    let Some(word) = dyadic.mantissa().to_i64() else {
+        return Ok(None);
+    };
+    let exponent = dyadic.exponent();
+    if !(-24..=1).contains(&exponent) {
+        return Ok(None);
+    }
+    sum_word(word, exponent, precision, alternating, run)
+}
+
+/// Evaluate a short word with exponent in -24..=1.
+fn sum_word(
+    mantissa: i64,
+    exponent: i64,
+    precision: u64,
+    alternating: bool,
+    run: &Run,
+) -> Result<Option<Sum>> {
+    if mantissa == 0 {
         return Ok(Some(Sum {
             even: 1,
             odd: 0,
@@ -303,14 +389,7 @@ fn sum_point(dyadic: &Dyadic, precision: u64, alternating: bool, run: &Run) -> R
             exponent: 0,
         }));
     }
-    let exponent = dyadic.exponent();
-    if !(-24..=1).contains(&exponent) {
-        return Ok(None);
-    }
-    let Some(mantissa) = dyadic.mantissa().to_i64() else {
-        return Ok(None);
-    };
-    if dyadic.abs() > verin_arithmetic::Dyadic::power_of_two(1) {
+    if mantissa.unsigned_abs() > 1 << (1 - exponent) {
         return Ok(None);
     }
     run.check()?;

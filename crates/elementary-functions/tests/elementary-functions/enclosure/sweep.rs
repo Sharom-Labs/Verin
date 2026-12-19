@@ -4,6 +4,7 @@
 //! same sweep must catch a deliberately too narrow radius.
 
 use verin_arithmetic::{Ball, Dyadic, Integer};
+use verin_checking::checkers::{ClosedEvaluation, RealComponent, evaluate_closed};
 use verin_execution::Run;
 
 use super::reference;
@@ -402,6 +403,27 @@ fn short_real_series_enclose_independent_values() {
             assert!(contains(&actual, &reference), "{name}");
             assert!(actual.narrower_than(bits as i64 - 8), "{name}");
         }
+        Ok(())
+    });
+}
+
+#[test]
+fn a_short_negative_exponential_has_a_full_relative_width_bound() {
+    with_ctx(|ctx| {
+        let bits = 61;
+        let argument = rational(ctx, -109, 64);
+        let point = Region::exact(ctx, &argument, &Rational::ZERO);
+        let reference = expected(Function::Exp, &point, bits + 48).unwrap();
+        let source = ctx.construct_builtin(BuiltinFunction::Exp, &[ctx.rational(argument)?])?;
+        let ClosedEvaluation::Real(RealComponent::Enclosed(real)) =
+            evaluate_closed(ctx, source, bits)?
+        else {
+            panic!("expected a real enclosure for exp(-109/64)");
+        };
+        let lower = real.midpoint().subtract(real.radius())?;
+        let width = real.radius().multiply_by_power_of_two(1)?;
+        assert!(width < lower.multiply_by_power_of_two(-(bits as i64))?);
+        assert!(contains(&Region::real(real), &reference));
         Ok(())
     });
 }

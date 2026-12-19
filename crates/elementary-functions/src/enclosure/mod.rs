@@ -179,14 +179,10 @@ fn real_point_series(
         Value::Integer(word),
         Value::Integer(exponent),
     ] = args
-        && let (Some(bits @ 1..=61), Some(exponent @ -24..=1)) = (bits.to_i64(), exponent.to_i64())
-        && word.to_i64().is_some()
-        && let Some(cell) = short_series::real_point(
-            &Dyadic::from_parts(word.clone(), exponent)?,
-            bits as u64,
-            mode,
-            ctx.run(),
-        )?
+        && let (Some(bits @ 1..=61), Some(word), Some(exponent @ -24..=1)) =
+            (bits.to_i64(), word.to_i64(), exponent.to_i64())
+        && (word == 0 || word & 1 != 0)
+        && let Some(cell) = short_series::real_point(word, exponent, bits as u64, mode, ctx.run())?
     {
         return Ok(cell);
     }
