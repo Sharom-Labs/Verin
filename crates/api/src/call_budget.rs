@@ -255,9 +255,14 @@ fn create_pending(
     let operation = ctx
         .operation(RESUME_BUDGETED)
         .ok_or_else(|| pending_error("missing registry entry"))?;
+    let payload = verin_incomplete::resume_payload(ctx, args)?;
     ctx.pending(PendingSpec {
         operation,
-        arguments: vec![Value::Expr(original), Value::List(limits)],
+        arguments: vec![
+            Value::Expr(original),
+            Value::List(limits),
+            Value::Expr(payload),
+        ],
         settings: ctx.settings().clone(),
         facts,
     })
@@ -280,7 +285,7 @@ pub fn pending_budget_source(ctx: &Ctx<'_>, e: Expr) -> Result<Expr, Error> {
 }
 
 pub(crate) fn pending_body(ctx: &Ctx<'_>, args: &[Value]) -> Result<Value, Error> {
-    let [Value::Expr(source), budget] = args else {
+    let [Value::Expr(source), budget, Value::Expr(payload)] = args else {
         return Err(pending_error("invalid arguments"));
     };
     let budget = CallBudget::from_value(budget)?;
@@ -300,14 +305,21 @@ pub(crate) fn pending_body(ctx: &Ctx<'_>, args: &[Value]) -> Result<Value, Error
         let Ok(Some(id)) = ctx.pending_operation(*source) else {
             return error;
         };
-        interrupted_call(
-            ctx,
-            ctx.registry().operation_name(id),
-            &[Value::Expr(*source)],
-            resource,
-        )
-        .and_then(|part| crate::incomplete_error(ctx, part))
-        .unwrap_or(error)
+        let arguments = verin_incomplete::read_resume(ctx, *payload).ok().flatten();
+        let name = ctx.registry().operation_name(id);
+        let part = match arguments {
+            Some(arguments) => interrupted_call(ctx, name, &arguments, resource),
+            None => {
+                // Keep unavailable inputs marked; do not apply defaults or
+                // observe an operand outside the original budget.
+                let visible = crate::incomplete::diagnostic_input(ctx, &Value::Expr(*source));
+                visible.and_then(|value| {
+                    verin_incomplete::build(ctx, resource, name, &[value, *payload])
+                })
+            }
+        };
+        part.and_then(|part| crate::incomplete_error(ctx, part))
+            .unwrap_or(error)
     })
 }
 

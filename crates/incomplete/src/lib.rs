@@ -272,20 +272,31 @@ impl Invocation<'_> {
     }
 
     pub fn display_len(&self, ctx: &Ctx<'_>, reconstruct: bool) -> Result<usize, Error> {
+        let mut count = self.inputs.len();
         if !reconstruct
-            && self.name == "simplify"
-            && self.inputs.len() == 2
-            && values::is_payload(ctx, self.inputs[1])?
+            && let Some(last) = self.inputs.last()
+            && values::is_payload(ctx, *last)?
         {
-            return Ok(1);
+            count -= 1;
         }
         if self.name == "integrate"
-            && self.inputs.len() == 3
+            && count == 3
             && self.input_text(ctx, 2)?.as_deref() == Some("auto")
         {
             return Ok(2);
         }
-        Ok(self.inputs.len())
+        Ok(count)
+    }
+
+    /// Distinguish a missing payload (legacy marker) from a payload whose
+    /// arguments cannot be replayed (for example an opaque host callback).
+    pub fn resume_payload(&self, ctx: &Ctx<'_>) -> Result<Option<Expr>, Error> {
+        if let Some(&last) = self.inputs.last()
+            && values::is_payload(ctx, last)?
+        {
+            return Ok(Some(last));
+        }
+        Ok(None)
     }
 
     pub fn input_text(&self, ctx: &Ctx<'_>, index: usize) -> Result<Option<String>, Error> {

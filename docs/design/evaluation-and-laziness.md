@@ -50,10 +50,18 @@ incomplete outcome through their existing error-information path; Python
 returns the diagnostic expression even for calls that usually return a
 scalar or collection.
 
+Explicit retry uses the shared declarations for stopped mathematical calls,
+not a hard-coded list of algorithm names. The ordinary readable marker keeps
+its inputs; reconstruction also retains type information when the declaration
+cannot recover it from the printed operands alone. Python evaluation of a
+whole marker can return the operation's scalar, truth, or collection result.
+A marker inside an expression can only be replaced by an expression. Session
+I/O is resumed by the original session's explicit `resume`, not by a parsed
+marker; opaque inputs still require the original invocation.
+
 **Partial-result follow-ups:** save progress through multivariate lifting and
 across square-free layers or rational denominators; keep progress within a
-single long integration method (and for dimensioned integrals); extend explicit retry
-past the supported operations. Hard memory stops do not do extra work to
+single long integration method (and for dimensioned integrals). Hard memory stops do not do extra work to
 assemble a partial sum or product.
 
 ## Eager by default, `.lazy()` on request

@@ -16,6 +16,17 @@ pub fn evaluate_outcome(ctx: &Ctx<'_>, name: &str, e: Expr) -> Result<CallOutcom
     })
 }
 
+/// Dynamic evaluation also returns completed scalars, lists and truth values.
+#[doc(hidden)]
+pub fn evaluate_dynamic(ctx: &Ctx<'_>, e: Expr) -> Result<(CallOutcome, Option<String>), Error> {
+    match crate::retry::retry_value(ctx, e) {
+        Ok(Some((outcome, name))) => Ok((outcome, Some(name))),
+        Ok(None) => evaluate_outcome(ctx, "evaluate", e).map(|result| (result, None)),
+        Err(error) => crate::capture_interrupt(ctx, "evaluate", &[Value::Expr(e)], Err(error))
+            .map(|result| (result, None)),
+    }
+}
+
 fn release(ctx: &Ctx<'_>, root: Expr) -> Result<Expr, Error> {
     let held = |e| Ok::<_, Error>(ctx.facts(e)?.bits.contains(FactBits::HAS_HOLD));
     if !held(root)? {

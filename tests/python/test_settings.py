@@ -201,3 +201,24 @@ def test_a_resource_stop_keeps_earned_work_and_continues_only_the_remainder(oper
     with settings(time_limit=1):
         continued = restored.evaluate()
     assert continued == run().evaluate()
+
+
+@pytest.mark.parametrize("operation", ["rational", "expand", "derivative", "numeric", "degree", "always", "undecided"])
+def test_retry_replays_declared_arguments_and_returns_the_original_result_type(operation):
+    x = Expression.parse("x")
+    expression = (x + 1)**3
+    call = {
+        "rational": lambda **kwargs: Rational(123, 456, **kwargs),
+        "expand": lambda **kwargs: expression.expand(**kwargs).evaluate(),
+        "derivative": lambda **kwargs: expression.derivative(x, order=2, **kwargs),
+        "numeric": lambda **kwargs: Expression.parse("pi").numeric(bits=40, **kwargs),
+        "degree": lambda **kwargs: expression.degree([x], **kwargs),
+        "always": lambda **kwargs: Expression.parse("2 > 1").always(**kwargs),
+        "undecided": lambda **kwargs: (x**2 >= 0).always(**kwargs),
+    }[operation]
+    stopped = call(budget=timedelta(0))
+    assert_time_limit(stopped)
+    reconstructed = eval(repr(stopped), {"Expression": Expression})
+    with settings(time_limit=1):
+        assert type(reconstructed.evaluate()) is type(call())
+        assert reconstructed.evaluate() == call()
