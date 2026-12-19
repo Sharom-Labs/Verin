@@ -244,7 +244,12 @@ pub(crate) fn constant_imaginary_unit(_precision: u64, _run: &Run) -> Result<Com
 }
 
 pub(crate) fn constant_euler(precision: u64, run: &Run) -> Result<Complex, Error> {
-    Ok(Complex::real(euler(precision, run)?))
+    let value = if precision >= super::fast_constants::THRESHOLD {
+        super::fast_constants::euler(precision, run)?
+    } else {
+        euler(precision, run)?
+    };
+    Ok(Complex::real(value))
 }
 
 // Keep the extracted enclosure implementation above separate from this

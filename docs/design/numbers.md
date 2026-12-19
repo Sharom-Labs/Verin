@@ -37,6 +37,37 @@ such as `exp(0)` are recognized first.
   of the elementary enclosure kernels. At or near that ceiling a particular
   evaluation may still need more guard bits than are available.
 
+### Guaranteed evaluation performance
+
+Retired instructions, in millions, for one evaluation per cold process on
+Apple Silicon. Verin uses its development build, with the disk cache off;
+before and after use the same Python and build mode. Imports, parsing, input
+construction and output rendering are outside the measured interval. mpmath
+1.3.0 uses `mp.dps = digits` and is a speed reference, not an enclosure check.
+Here 53 means **decimal digits**, not 53 bits. The baseline is `84701e94`.
+
+| Constant | Digits | Verin before | Verin after | mpmath |
+|---|---:|---:|---:|---:|
+| `pi` | 53 | 1.14 | 1.14 | 0.12 |
+| `E` | 53 | 1.48 | 1.51 | 0.20 |
+| `log(2)` | 53 | 1.29 | 1.30 | 0.56 |
+| `pi` | 1,000 | 44.56 | 15.11 | 1.96 |
+| `E` | 1,000 | 135.82 | 13.26 | 1.64 |
+| `log(2)` | 1,000 | 49.95 | 15.88 | 5.70 |
+| `pi` | 10,000 | 3,516.45 | 583.76 | 63.39 |
+| `E` | 10,000 | refused after 290,091.66 | 487.66 | 30.66 |
+| `log(2)` | 10,000 | 4,011.45 | 627.97 | 156.79 |
+| `pi` | 30,000 | 30,869.98 | 4,294.79 | 355.78 |
+| `E` | 30,000 | refused after 456,987.58 | 3,555.84 | 153.13 |
+| `log(2)` | 30,000 | 35,307.82 | 4,695.43 | 913.31 |
+
+Above the small-input threshold, the constants use binary splitting of
+exact rational series and one final directed division, with explicit tail
+bounds. Independent linear sums bound the fast results using different
+identities for π and log 2. `E` no longer depends on the old exponential
+kernel's fixed-size relative-error accumulator. The evidence levels and
+extracted kernel bodies do not change.
+
 ### Literal readings and complex enclosures (approved 2026-12-18)
 
 - `exact(value)` reads decimal text exactly, including signed exponents:

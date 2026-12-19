@@ -2,6 +2,8 @@
 //! mpmath 1.3 at 70 digits) and are narrow at the requested precision.
 
 mod boxes;
+mod constants;
+
 mod hyperbolic;
 mod inverse_hyperbolic;
 mod inverse_hyperbolic_tangent;
