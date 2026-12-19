@@ -37,12 +37,12 @@ def git(clone: Path, *args: str) -> str:
 
 
 def convert(command: str, inputs: list[Path], header: list[str]) -> str:
-    """Run `osr-rules COMMAND INPUTS... OUTPUT HEADER...`; return OUTPUT's text."""
+    """Run `verin-osr-rules COMMAND INPUTS... OUTPUT HEADER...`; return OUTPUT's text."""
     with tempfile.TemporaryDirectory() as scratch:
         written = Path(scratch) / "converted.txt"
         subprocess.run(
             ["cargo", "run", "--release", "--quiet", "--package", "verin-osr",
-             "--bin", "osr-rules", "--", command, *map(str, inputs), str(written), *header],
+             "--bin", "verin-osr-rules", "--", command, *map(str, inputs), str(written), *header],
             check=True, cwd=ROOT,
         )
         return written.read_text(encoding="utf-8")

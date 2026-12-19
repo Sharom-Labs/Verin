@@ -683,7 +683,7 @@ are single-run observations, not a speedup claim.
   `format` (the adapter: JSON reader with the schema's checks, compact
   notation), `reference` (the reference strategy and closed-condition
   decision), `conformance` (running a suite), `data` (the pinned Rubi rules:
-  an index built at compile time, each rule read on first use), and the `osr-rules` tool (`import`,
+  an index built at compile time, each rule read on first use), and the `verin-osr-rules` tool (`import`,
   `conformance`). Depends only on `serde_json` (already in the workspace).
 - `crates/integration/src/rubi`: `pattern` (compiling OSR patterns for
   Verin's forms), `matching` (AC matching with defaults, by continuation),
