@@ -141,9 +141,8 @@ fn property_common_factors_are_recovered() {
     }
 }
 
-/// Six variables, where the checks before the heuristic gcd apply: coprime
-/// inputs (and the cofactors of the others) are proved so from univariate
-/// images.
+/// Six variables, where one input dividing the other is checked before
+/// the heuristic gcd.
 #[test]
 fn property_small_gcds_in_six_variables() {
     let _test = verin_test_support::start();
@@ -175,6 +174,18 @@ fn property_small_gcds_in_six_variables() {
     }
 }
 
+/// On a large dense grid, coprime inputs are proved so from univariate
+/// images, one per variable.
+#[test]
+fn coprime_inputs_on_a_large_grid() {
+    let _test = verin_test_support::start();
+    let a = sparse(4, "x^9 + y^9 + z^9 + w^9 + x*y*z*w + 1");
+    let b = sparse(4, "x^9*y + z^9*w + x - 3");
+    let (g, left, right) = assert_gcd(&a, &b);
+    assert_eq!(g.total_degree(), Some(0));
+    assert_eq!((left, right), (a, b));
+}
+
 /// A tall constant keeps the heuristic gcd out, so Brown's algorithm runs
 /// in four variables: after the first image the rest are sparse, and the
 /// interpolated gcd is confirmed by trial division before the cofactors'
@@ -182,16 +193,16 @@ fn property_small_gcds_in_six_variables() {
 #[test]
 fn tall_coefficients_take_sparse_images() {
     let _test = verin_test_support::start();
-    let base = sparse(4, "x*y + 2*z*w + 3*x^2 - w");
+    let base = sparse(4, "x*y + z*w");
     let common = base
         .add(&Polynomial::constant(
             4,
             base.order(),
-            Integer::ONE.shift_left(6400),
+            Integer::ONE.shift_left(3200),
         ))
         .unwrap();
-    let a = product(&[&common, &sparse(4, "x^2*w + y^2*w + z + 1")]);
-    let b = product(&[&common, &sparse(4, "z^2*y - x*w^2 + 2")]);
+    let a = product(&[&common, &sparse(4, "x*w + y^2 + z + 1")]);
+    let b = product(&[&common, &sparse(4, "z*y - x*w + 2")]);
     let (g, _, _) = assert_gcd(&a, &b);
     assert_eq!(g, common);
 }

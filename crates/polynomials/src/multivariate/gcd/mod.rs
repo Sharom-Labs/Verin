@@ -29,7 +29,8 @@ use super::{Monomial, MonomialOrder, MultivariateIntegerPolynomial};
 use crate::{IntegerPolynomial, PolynomialError};
 
 /// From this many variables, or this dense grid size, monomial factors
-/// are split off and divisibility and coprimality are checked first.
+/// are split off and divisibility is checked first; coprimality only from
+/// this grid size.
 const MANY_VARIABLES: usize = 4;
 const LARGE_GRID: u64 = 10_000;
 
@@ -276,9 +277,11 @@ fn primitive_gcd(
     // points grow with every level, and the cheap cases are worth seeing
     // first: one dividing the other (equal inputs, a factor and its
     // multiple; the end terms rule most other pairs out, and the division
-    // stops at the first term that does not divide), or a proof from
-    // univariate images modulo a prime that the two are coprime.
-    if large(left, right) {
+    // stops at the first term that does not divide), or, on a large grid,
+    // a proof from univariate images modulo a prime that the two are
+    // coprime.
+    let (used, grid) = size(left, right);
+    if used >= MANY_VARIABLES || grid >= LARGE_GRID {
         let one = || {
             MultivariateIntegerPolynomial::constant(
                 count,
@@ -292,7 +295,7 @@ fn primitive_gcd(
         if let Some(quotient) = divides(left, right, run)? {
             return Ok((left.clone(), one(), quotient));
         }
-        if coprime::coprime(left, right, run)? {
+        if grid >= LARGE_GRID && coprime::coprime(left, right, run)? {
             return Ok((one(), left.clone(), right.clone()));
         }
     }
@@ -302,10 +305,12 @@ fn primitive_gcd(
     brown::brown_gcd(left, right, run)
 }
 
-/// Whether the inputs use many variables or fill a large dense grid (the
-/// product of the degrees plus one): then the heuristic gcd's evaluation
-/// points grow large, and Brown's grid with them.
-fn large(left: &MultivariateIntegerPolynomial, right: &MultivariateIntegerPolynomial) -> bool {
+/// The number of variables the inputs use and the size of the dense grid
+/// they fit in (the product of the degrees plus one).
+fn size(
+    left: &MultivariateIntegerPolynomial,
+    right: &MultivariateIntegerPolynomial,
+) -> (usize, u64) {
     let highest = |polynomial: &MultivariateIntegerPolynomial, variable: usize| {
         polynomial
             .terms()
@@ -323,6 +328,14 @@ fn large(left: &MultivariateIntegerPolynomial, right: &MultivariateIntegerPolyno
             grid = grid.saturating_mul(u64::from(degree) + 1);
         }
     }
+    (used, grid)
+}
+
+/// Whether the inputs use many variables or fill a large dense grid: then
+/// the heuristic gcd's evaluation points grow large, and Brown's grid with
+/// them.
+fn large(left: &MultivariateIntegerPolynomial, right: &MultivariateIntegerPolynomial) -> bool {
+    let (used, grid) = size(left, right);
     used >= MANY_VARIABLES || grid >= LARGE_GRID
 }
 
