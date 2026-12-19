@@ -96,6 +96,10 @@ The seventh complex theorem, `rubi312r5Nondeg_complex`, is specifically
 for `p = 1`. The real power-log formula and this complex recurrence solve
 the same SymPy integral without appealing to the refuted complex record.
 
+Since the search reads OSR's `fractional_powers/1` records, these matches
+cite the OSR extension proofs instead. Of the Verin theorems above only
+`rubi312r5Nondeg_complex` is still cited, and the others were removed.
+
 **Next:** r27 and r24 for three affine factors; then reduce the linear
 factor over the symbolic quadratic and solve the repeated-root branch.
 The latter blocks the inverse square root even after the affine branch
