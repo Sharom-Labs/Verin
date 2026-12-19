@@ -362,3 +362,49 @@ fn pell_families_cover_planted_units_and_their_members_substitute_back() {
         Ok(())
     });
 }
+
+#[test]
+#[ignore = "slow: all canonical pairs for random planted congruences"]
+fn linear_congruence_solutions_match_modular_substitution() {
+    use crate::engine::{Integer, NodeView, SolveOptions};
+
+    let mut rng = Generator(41559);
+    with_plain_ctx(|ctx| {
+        let vars = [parse(ctx, "x"), parse(ctx, "y")];
+        for _ in 0..45 {
+            let m = 1 + (rng.next() % 17) as i64;
+            let (a, b, c, d) = (rng.small(), rng.small(), rng.small(), rng.small());
+            let (x0, y0) = (rng.small(), rng.small());
+            let (p, q) = (a * x0 + b * y0, c * x0 + d * y0);
+            let eq = format!("({a})*x + ({b})*y = {p} ∧ ({c})*x + ({d})*y = {q}");
+            let sol = ctx.solve(
+                parse(ctx, &eq),
+                &vars,
+                SolveOptions {
+                    modulus: Some(Integer::from_i64(m)),
+                    ..Default::default()
+                },
+            )?;
+            let mut got = Vec::new();
+            for pair in ctx.solution_values(sol, Default::default())? {
+                let (NodeView::Integer(a), NodeView::Integer(b)) =
+                    (ctx.view(pair[0])?, ctx.view(pair[1])?)
+                else {
+                    panic!("noninteger residue for {eq} (mod {m})");
+                };
+                got.push((a.to_i64().unwrap(), b.to_i64().unwrap()));
+            }
+            got.sort_unstable();
+            let mut expected = Vec::new();
+            for x in 0..m {
+                for y in 0..m {
+                    if (a * x + b * y - p) % m == 0 && (c * x + d * y - q) % m == 0 {
+                        expected.push((x, y));
+                    }
+                }
+            }
+            assert_eq!(got, expected, "{eq} (mod {m})");
+        }
+        Ok(())
+    });
+}

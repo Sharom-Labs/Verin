@@ -289,8 +289,8 @@ pub(crate) fn prepare(
                 "pass polynomial equations for a congruence",
             ));
         }
-        // Modular solving is not an ordinary polynomial solve. Preserve the
-        // congruences and canonical residue range, including composite m.
+        // Modular solving uses a separate path. The residual preserves
+        // the original congruences and the canonical residue bounds.
         let m = ctx.integer(m.clone())?;
         let z = build::integer(ctx, 0)?;
         let integers = build::call(ctx, "Integers", &[])?;

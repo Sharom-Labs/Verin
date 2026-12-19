@@ -131,7 +131,13 @@ pub(crate) fn solve_operation(ctx: &Ctx<'_>, args: &[Value]) -> Result<Value, Er
     for &form in &input.forms {
         unsupported = unsupported || ctx.may_be_infinite(form)?;
     }
-    let cases = if restricted
+    let cases = if let Value::Integer(m) = modulus
+        && method == Method::Automatic
+        && solver.allows(Method::Gauss)
+        && let Some(cases) = crate::diophantine::solve_congruences(ctx, &input.forms, &unknowns, m)?
+    {
+        cases
+    } else if restricted
         && solver.allows(Method::Separable)
         && matches!(for_all, Value::Nothing)
         && matches!(modulus, Value::Nothing)

@@ -11,7 +11,10 @@ use crate::{
     value::{self, Case},
 };
 
+mod congruence;
 mod quadratic;
+
+pub(crate) use congruence::solve as solve_congruences;
 
 pub(crate) fn solve_quadratic(
     solver: &Solver<'_, '_>,
@@ -37,18 +40,13 @@ pub(crate) fn is_integer(ctx: &Ctx<'_>, x: Expr) -> Result<bool, Error> {
     )
 }
 
-pub(crate) struct Row {
-    pub(crate) coefficients: Vec<Integer>,
-    pub(crate) rhs: Integer,
+struct Row {
+    coefficients: Vec<Integer>,
+    rhs: Integer,
 }
 
 impl Row {
-    pub(crate) fn read(
-        ctx: &Ctx<'_>,
-        p: &Polynomial,
-        n: usize,
-        clear: bool,
-    ) -> Result<Option<Self>, Error> {
+    fn read(ctx: &Ctx<'_>, p: &Polynomial, n: usize, clear: bool) -> Result<Option<Self>, Error> {
         if p.total_degree() > 1 {
             return Ok(None);
         }
@@ -90,13 +88,13 @@ impl Row {
 
 /// `origin + basis * z`, where the basis vectors are stored as columns and
 /// each z coordinate ranges independently over all integers.
-pub(crate) struct Lattice {
-    pub(crate) origin: Vec<Integer>,
-    pub(crate) basis: Vec<Vec<Integer>>,
+struct Lattice {
+    origin: Vec<Integer>,
+    basis: Vec<Vec<Integer>>,
 }
 
 impl Lattice {
-    pub(crate) fn new(n: usize) -> Self {
+    fn new(n: usize) -> Self {
         Self {
             origin: vec![Integer::ZERO; n],
             basis: (0..n)
@@ -109,12 +107,24 @@ impl Lattice {
         }
     }
 
-    /// Intersect this lattice with one equation. The two-column update is
-    /// unimodular: its determinant is (a*s+b*t)/g = 1. Thus replacing the
-    /// basis with it is a bijective change of integer coordinates. After
-    /// reduction the equation fixes only the first coordinate, provided
-    /// its coefficient divides the right-hand side.
-    pub(crate) fn intersect(&mut self, ctx: &Ctx<'_>, row: &Row) -> Result<bool, Error> {
+    fn intersect(&mut self, ctx: &Ctx<'_>, row: &Row) -> Result<bool, Error> {
+        let (a, rhs) = self.reduce(ctx, row)?;
+        if a.is_zero() {
+            return Ok(rhs.is_zero());
+        }
+        let (fixed, remainder) = rhs.divide_floor(&a, ctx.run())?;
+        if !remainder.is_zero() {
+            return Ok(false);
+        }
+        self.shift(ctx, &fixed)?;
+        self.basis.remove(0);
+        Ok(true)
+    }
+
+    /// Transform the equation on the lattice to `a*z₀ = rhs`. The
+    /// two-column update is unimodular: its determinant is
+    /// (a*s+b*t)/g = 1, so it changes integer coordinates bijectively.
+    fn reduce(&mut self, ctx: &Ctx<'_>, row: &Row) -> Result<(Integer, Integer), Error> {
         ctx.check()?;
         let run = ctx.run();
         let rhs = row
@@ -126,7 +136,7 @@ impl Lattice {
             .map(|v| dot(ctx, &row.coefficients, v))
             .collect::<Result<Vec<_>, _>>()?;
         let Some(pivot) = weights.iter().position(|a| !a.is_zero()) else {
-            return Ok(rhs.is_zero());
+            return Ok((Integer::ZERO, rhs));
         };
         weights.swap(0, pivot);
         self.basis.swap(0, pivot);
@@ -149,19 +159,18 @@ impl Lattice {
             }
             a = gcd;
         }
-        let (fixed, remainder) = rhs.divide_floor(&a, run)?;
-        if !remainder.is_zero() {
-            return Ok(false);
+        Ok((a, rhs))
+    }
+
+    fn shift(&mut self, ctx: &Ctx<'_>, fixed: &Integer) -> Result<(), Error> {
+        for (v, u) in self.origin.iter_mut().zip(&self.basis[0]) {
+            *v = v.add(&fixed.multiply(u, ctx.run())?);
         }
-        for (v, u) in self.origin.iter_mut().zip(left) {
-            *v = v.add(&fixed.multiply(u, run)?);
-        }
-        self.basis.remove(0);
-        Ok(true)
+        Ok(())
     }
 }
 
-pub(crate) fn dot(ctx: &Ctx<'_>, a: &[Integer], b: &[Integer]) -> Result<Integer, Error> {
+fn dot(ctx: &Ctx<'_>, a: &[Integer], b: &[Integer]) -> Result<Integer, Error> {
     let mut out = Integer::ZERO;
     for (a, b) in a.iter().zip(b) {
         out = out.add(&a.multiply(b, ctx.run())?);

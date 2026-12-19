@@ -222,3 +222,8 @@ def test_pell_families_use_an_introduced_integer_index():
     assert sol.is_complete and not sol.is_finite
     [n] = sol.introduced_symbols
     assert Expression.parse("x ∈ Integers").substitute({x: n}).always() is True
+
+
+def test_linear_congruence_returns_canonical_residues_for_composite_modulus():
+    assert set((4*x).equal_to(8).solve(x, modulus=12)) == {I(2), I(5), I(8), I(11)}
+    assert list((4*x).equal_to(2).solve(x, modulus=12)) == []

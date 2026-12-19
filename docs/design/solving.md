@@ -147,7 +147,7 @@ continued-fraction budget remain unevaluated.
 - Conjunctions can include `≠` and real order comparisons. On a family with one free real coordinate, rational-coefficient polynomials give a sign chart, including irrational real roots. Compare cuts by refining guaranteed algebraic enclosures until they separate, then sample exactly at a rational between cuts. Continuity fixes the sign in the open cells and at any boundary where the polynomial does not vanish; isolated real roots give the exact zeros. Adjacent accepted cells form interval-domain `ImageSet`s; isolated points are finite members. Unsupported constraints stay in the residual statement.
 - `for_all=x` matches polynomial coefficients in an independent real or complex symbol, including rational identities where defined with a nonzero rational-coefficient polynomial denominator. Vanishing on this infinite domain is equivalent to all coefficients vanishing.
 - `given={f(0): 1}` fixes the integration constant at one rational initial point with rational value. Without it the family ranges over the codomain. `over={x: Interval(0, 1)}` guards the returned function on the specified region; an initial point known to be outside raises. Other boundary problems stay unevaluated.
-- `modulus=m` preserves congruences and the canonical residue range for a positive integer `m` as an unevaluated problem. There is no modular solver yet.
+- `modulus=m` seeks canonical integer residues `0 ≤ x < m` for positive integer `m`. Automatic solving handles linear systems with integer coefficients for prime or composite moduli. Bézout reduction computes the solution lattice, and enumeration of its distinct residue cosets gives the finite set without scanning the full residue space. Every returned tuple is substituted into the original congruences. Nonlinear or symbolic congruences and residue sets above the enumeration budget remain unevaluated with the residue range intact.
 - `method_exclude=` removes names after selection (Python: a name or iterable of names). Removing every choice raises. An inapplicable remaining method does not change the problem.
 - The unqualified polynomial certificate does not certify a qualified problem.
 
@@ -222,8 +222,8 @@ Stack Overflow items (inequalities, radicals, Lambert W, and more).
 - General positive-dimensional varieties outside polynomial graphs and coupled
   systems whose triangular back-substitution meets an irrational root outside shape
   position.
-- Radical systems and radical equations with symbolic coefficients, modular
-  and general nonlinear Diophantine equations.
+- Radical systems and radical equations with symbolic coefficients, nonlinear
+  congruences, and general nonlinear Diophantine equations.
 - Cubic and quartic formulas (`form=`); `root(…)` covers them.
 - General nonlinear separable flows, implicit ODE relations and boundary-value systems.
 
