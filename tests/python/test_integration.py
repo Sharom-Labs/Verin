@@ -274,3 +274,15 @@ def test_fractional_inverse_trig_pullback_is_complete():
         assert primitive.derivative(r).substitute({r: point}).equal_to(
             f.substitute({r: point})
         ).always()
+
+
+def test_fractional_radical_chart_excludes_impossible_degeneracy():
+    a = Symbol("mobius_a", domain=Reals)
+    f = Expression.parse("sqrt((mobius_a-r)/(mobius_a+r))/r")
+    primitive = f.integrate(r)
+    assert primitive.is_complete()
+    for sign in (-1, 1):
+        point = {a: 5 * sign, r: 3 * sign}
+        assert primitive.derivative(r).substitute(point).equal_to(
+            f.substitute(point)
+        ).always()

@@ -362,6 +362,18 @@ particular, a product of exponentials with opposite rates can use a
 linear primitive when the two rates coincide; no division by their
 difference is made in that case.
 
+A real linear-fractional chart whose determinant is not known to be
+nonzero can still be used if its zero-determinant constant is nonpositive:
+that case has no points on the positive-base chart. Otherwise the
+solver does not assume that the inverse exists.
+
+For a product or power with a transcendental coordinate `u`, the final
+fallback can divide by `u'` and try the algorithms on the resulting
+expression in `u`. It proceeds only after exact cancellation removes every
+other occurrence of the old integration variable. Pullback retains the
+construction guards, and the original integrand is checked against the
+derivative of the result. If that fails, the integrand stays unevaluated.
+
 ## Transcendental integration (2026-12-17)
 
 `auto` and `risch` try a differential tower before falling back to linearity. For example,

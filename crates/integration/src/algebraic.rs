@@ -113,7 +113,16 @@ fn chart(
         let h = k.expression(&b, &f.denominator.coefficient(&k, 1))?;
         let j = k.expression(&b, &f.denominator.coefficient(&k, 0))?;
         if !nonzero(sub(ctx.multiply(a, j)?, ctx.multiply(c, h)?)?)? {
-            return Ok(None);
+            // A zero determinant would make N/D the constant a/h when
+            // h is nonzero. If that constant is nonpositive, this chart's
+            // positive-base guard already excludes the degeneration.
+            if !nonzero(h)? {
+                return Ok(None);
+            }
+            let nonpositive = ctx.construct_builtin(B::LessOrEqual, &[b.divide(a, h)?, zero])?;
+            if decide_condition(ctx, nonpositive)? != Truth::True {
+                return Ok(None);
+            }
         }
         let t = coordinate(ctx, depth, true)?;
         let u = pow(t, degree)?;

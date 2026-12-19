@@ -365,6 +365,44 @@
    "expected": {
     "text": "complete, checked derivative"
    }
+  },
+  {
+   "id": "sympy-bench:benchmarks.manualintegrate:TimeManualIntegrateNestedRadical.time_polynomial_over_sqrt_linear[0]",
+   "title": "Polynomial divided by the square root of an affine function",
+   "source": {
+    "kind": "sympy-benchmarks",
+    "revision": "3a6f8897c0837c628a0cdb8a20663638b5de53ed",
+    "license": "none stated in the repository",
+    "redistributable": false,
+    "pointer": "sympy_benchmarks benchmarks.manualintegrate:TimeManualIntegrateNestedRadical.time_polynomial_over_sqrt_linear[0]"
+   },
+   "program": {
+    "language": "rust",
+    "function": "integration::linear_radical::<false>"
+   },
+   "translation": "Integrate (5*x^3+4)/sqrt(2+3*x) with real variable and real coefficients. Require a complete answer under its guards and check by differentiation outside timing.",
+   "expected": {
+    "text": "complete, checked derivative"
+   }
+  },
+  {
+   "id": "sympy-bench:benchmarks.manualintegrate:TimeManualIntegrateNestedRadical.time_sqrt_fractional_linear[0]",
+   "title": "Square root of a linear fraction divided by x",
+   "source": {
+    "kind": "sympy-benchmarks",
+    "revision": "3a6f8897c0837c628a0cdb8a20663638b5de53ed",
+    "license": "none stated in the repository",
+    "redistributable": false,
+    "pointer": "sympy_benchmarks benchmarks.manualintegrate:TimeManualIntegrateNestedRadical.time_sqrt_fractional_linear[0]"
+   },
+   "program": {
+    "language": "rust",
+    "function": "integration::linear_radical::<true>"
+   },
+   "translation": "Integrate sqrt((a-x)/(a+x))/x with real variable and real coefficients. Require a complete answer under its guards and check by differentiation outside timing.",
+   "expected": {
+    "text": "complete, checked derivative"
+   }
   }
  ]
 }

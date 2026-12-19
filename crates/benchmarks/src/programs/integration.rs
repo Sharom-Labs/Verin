@@ -121,6 +121,16 @@ fn nested_radical<const CUBED: bool>(session: &Session<'_, '_>) -> Result<String
     )
 }
 
+fn linear_radical<const FRACTIONAL: bool>(session: &Session<'_, '_>) -> Result<String, Error> {
+    let x = declared(session.ctx(), "x", "Reals")?;
+    if FRACTIONAL {
+        declared(session.ctx(), "a", "Reals")?;
+        checked_real_primitive(session, x, "sqrt((a-x)/(a+x))/x")
+    } else {
+        checked_real_primitive(session, x, "(5*x^3+4)/sqrt(2+3*x)")
+    }
+}
+
 fn symbolic_quadratic_radical<const I: usize>(session: &Session<'_, '_>) -> Result<String, Error> {
     let x = declared(session.ctx(), "x", "Reals")?;
     for p in ["a", "b", "c", "d", "e"] {
@@ -192,6 +202,14 @@ pub(crate) fn programs() -> Vec<(String, crate::session::Program)> {
         (
             format!("{MANUAL}TimeManualIntegrateNestedRadical.time_nested_sqrt_cubed[0]"),
             nested_radical::<true>,
+        ),
+        (
+            format!("{MANUAL}TimeManualIntegrateNestedRadical.time_polynomial_over_sqrt_linear[0]"),
+            linear_radical::<false>,
+        ),
+        (
+            format!("{MANUAL}TimeManualIntegrateNestedRadical.time_sqrt_fractional_linear[0]"),
+            linear_radical::<true>,
         ),
         (
             format!("{RISCH}TimeIntegrationRisch02.time_doit[0]"),

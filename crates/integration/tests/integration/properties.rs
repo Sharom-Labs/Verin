@@ -149,6 +149,26 @@ fn rational_mobius_radical_primitives_are_recovered() {
             Ok(())
         });
     }
+    for slope in [1, 2, 4] {
+        with_plain_ctx(|ctx| {
+            declare(ctx, &[("x", "Reals"), ("a", "Reals")]);
+            let x = parse(ctx, "x");
+            let source = format!("sqrt((a-{slope}*x)/(a+{slope}*x))/x");
+            let f = parse(ctx, &source);
+            let answer = integrate_with(ctx, f, "x", "auto")?;
+            assert!(
+                ctx.is_complete(answer, IsCompleteOptions::default())?,
+                "{source}: {}",
+                text(ctx, answer)
+            );
+            let check = ctx.registry().checkers(ctx.operation("integrate").unwrap())[0];
+            assert!(
+                check(ctx, &[Value::Expr(f), Value::Expr(x)], &Value::Expr(answer))?
+                    <= EvidenceLevel::NumericallyChecked
+            );
+            Ok(())
+        });
+    }
 }
 
 #[test]
