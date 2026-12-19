@@ -242,6 +242,13 @@ fn an_ordinary_real_enclosure_stays_within_its_allocation_budget() {
                 8,
                 1,
             ),
+            (
+                ctx.construct_builtin(BuiltinFunction::Sqrt, &[fraction(ctx, 5, 4)])?,
+                "sqrt(5/4)",
+                1,
+                2,
+                2,
+            ),
             (constant(ctx, "pi"), "pi", 3, 4, 0),
             (constant(ctx, "E"), "E", 2, 3, 0),
         ] {

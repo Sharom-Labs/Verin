@@ -204,6 +204,22 @@ pub(super) fn exp(z: &Complex, bits: u64, run: &Run) -> Result<Option<Complex>> 
     }))
 }
 
+/// Exact division by a small series index using native word division.
+/// Split off 56 low bits: the remainder of the first division then fits
+/// beside them in another word. The series kernel bounds `index` below 128.
+#[inline]
+fn divide_term(value: u128, index: u64) -> u128 {
+    if value <= u128::from(u64::MAX) {
+        return u128::from(value as u64 / index);
+    }
+    const SHIFT: u32 = 56;
+    let upper = (value >> SHIFT) as u64;
+    let quotient = upper / index;
+    let remainder = upper - quotient * index;
+    let low = (remainder << SHIFT) | (value as u64 & ((1 << SHIFT) - 1));
+    (u128::from(quotient) << SHIFT) | u128::from(low / index)
+}
+
 fn sum(x: &Ball, precision: u64, alternating: bool, run: &Run) -> Result<Option<Sum>> {
     if !x.is_exact() || precision > 96 {
         return Ok(None);
@@ -240,13 +256,21 @@ fn sum(x: &Ball, precision: u64, alternating: bool, run: &Run) -> Result<Option<
     };
     let mut term = 1 << scale;
     let (mut even, mut odd) = (term as i128, 0i128);
-    let mut n = 0;
+    let mut n = 0u64;
     loop {
         n += 1;
         let Some(product) = u128::checked_mul(term, factor) else {
             return Ok(None);
         };
-        term = (product >> shift) / u128::from(n);
+        let scaled = product >> shift;
+        // The running term stays <= 2 * 2^scale, and |x| <= 2.
+        // Use the full-width fallback if the 56-bit split leaves >64 bits
+        // on top. This cannot happen for ordinary working precision.
+        term = if n < 128 && scaled >> 120 == 0 {
+            divide_term(scaled, n)
+        } else {
+            scaled / u128::from(n)
+        };
         if term == 0 && n >= 4 {
             break;
         }

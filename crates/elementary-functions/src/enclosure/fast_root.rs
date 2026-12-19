@@ -142,12 +142,7 @@ fn lift_bits(bits: u64) -> u64 {
 /// One Newton lift for the final enclosure. There is no next step that
 /// needs the remainder, so the possible excess of the floored Newton
 /// step is covered by the same one-ulp radius, without squaring q.
-fn enclose_shifted(word: u64, shift: u64, run: &Run) -> Result<(Integer, bool)> {
-    let bits = u64::from(64 - word.leading_zeros()) + shift;
-    if bits <= STACK_RADICAND_BITS {
-        let (root, remainder) = stack_shifted_root(word, shift, bits);
-        return Ok((Integer::from_i128(root as i128), remainder == 0));
-    }
+fn enclose_shifted(word: u64, shift: u64, bits: u64, run: &Run) -> Result<(Integer, bool)> {
     run.check()?;
     // Here `word` is odd: the radicand is a square only if `word` is
     // a square and the shift is even. Keep exact roots exact.
@@ -176,10 +171,22 @@ fn point(x: &Dyadic, precision: u64, run: &Run) -> Result<Ball> {
     let top = x.exponent() as i128 + x.mantissa().bit_length() as i128;
     let exponent = (top - 1).div_euclid(2) - precision as i128;
     let shift = x.exponent() as i128 - 2 * exponent;
+    let exponent = i64::try_from(exponent).map_err(|_| ArithmeticError::ExponentOutOfRange)?;
     let (root, exact) = if shift >= 0
         && let Some(word) = x.mantissa().to_i64()
     {
-        enclose_shifted(word as u64, shift as u64, run)?
+        let width = x.mantissa().bit_length() + shift as u64;
+        let word = word as u64;
+        if width <= STACK_RADICAND_BITS {
+            let (root, remainder) = stack_shifted_root(word, shift as u64, width);
+            let midpoint = super::short_series::dyadic_from_stack(root as i128, exponent)?;
+            return if remainder == 0 {
+                Ok(Ball::from_dyadic(midpoint))
+            } else {
+                Ball::new(midpoint, &Dyadic::power_of_two(exponent))
+            };
+        }
+        enclose_shifted(word, shift as u64, width, run)?
     } else if shift >= 0 {
         floor_root(&x.mantissa().shift_left(shift as u64), run)?
     } else {
@@ -187,7 +194,6 @@ fn point(x: &Dyadic, precision: u64, run: &Run) -> Result<Ball> {
         let (root, _) = floor_root(&x.mantissa().shift_right_toward_zero((-shift) as u64), run)?;
         (root, false)
     };
-    let exponent = i64::try_from(exponent).map_err(|_| ArithmeticError::ExponentOutOfRange)?;
     let midpoint = Dyadic::from_parts(root, exponent)?;
     if exact {
         return Ok(Ball::from_dyadic(midpoint));
@@ -260,8 +266,18 @@ fn short_complex(a: &Ball, b: &Ball, run: &Run) -> Result<Option<Complex>> {
     // at scale 126. The lower norm is at least 2^61, so lo > 0.
     let lo = ((norm + x) << (SCALE - 1)).isqrt();
     let upper_square = (norm_upper + x) << (SCALE - 1);
-    let hi = upper_square.isqrt();
-    let hi = hi + u128::from(hi * hi != upper_square);
+    // The norm grid introduces at most one unit, so the two squared
+    // values differ by at most 2^62. Since norm >= 2^61, lo >= 2^61 and
+    // consecutive squares above lo are separated by more than 2^62.
+    // Thus ceil(sqrt(upper_square)) is at most lo+2: compare the two
+    // candidate squares (which fit since upper_square < 2^127).
+    let hi = if lo * lo == upper_square {
+        lo
+    } else if (lo + 1) * (lo + 1) >= upper_square {
+        lo + 1
+    } else {
+        lo + 2
+    };
     let numerator = y << (SCALE - 1);
     let small_lo = numerator / hi;
     let small_hi = numerator.div_ceil(lo);
