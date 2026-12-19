@@ -129,6 +129,24 @@
     }
    },
    {
+    "id": "verin:integrate:dependent-exponential-logarithmic-factor",
+    "title": "Dependent exponentials with a rational logarithmic factor",
+    "source": {
+     "kind": "verin",
+     "pointer": "crates/benchmarks/src/programs/integration.rs",
+     "license": "MIT OR Apache-2.0 OR BSD-3-Clause",
+     "redistributable": true
+    },
+    "program": {
+     "language": "rust",
+     "function": "integration::nested_tower::<14>"
+    },
+    "translation": "Check a primitive after extracting a rational factor from a composed exponential.",
+    "expected": {
+     "text": "complete, checked derivative"
+    }
+   },
+   {
     "id": "verin:integrate:joint-limited-logarithmic-rates",
     "title": "Joint limited integration of logarithmic rates",
     "source": {

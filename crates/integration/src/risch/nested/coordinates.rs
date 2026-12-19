@@ -87,6 +87,62 @@ fn rewrite_exponentials(
     Ok(Some((reduced, generators)))
 }
 
+/// Extract the rational factors of an exponential with integer linear
+/// logarithms in its exponent. This can identify two exponential heads
+/// that differ by a factor in the lower rational-function field.
+pub(super) fn normalize_positive_log_factors(
+    b: &Builder<'_, '_>,
+    e: Expr,
+    heads: &[(Expr, Expr, bool)],
+) -> Result<Option<Expr>, Error> {
+    let ctx = b.ctx;
+    let Some(always) = ctx.operation("always") else {
+        return Ok(None);
+    };
+    let mut replacements = Vec::new();
+    for &(t, argument, _) in heads.iter().filter(|h| h.2) {
+        let mut factors = Vec::new();
+        let mut rest = Vec::new();
+        for term in args(ctx, argument, B::Add)? {
+            let (log, power) = match ctx.view(term)? {
+                NodeView::Call {
+                    function,
+                    arguments: &[a, b],
+                } if function == B::Multiply.id() => match reading::integer_exponent(ctx, a)? {
+                    Some(n) if n.unsigned_abs() <= 64 => (b, n),
+                    _ => (term, 1),
+                },
+                _ => (term, 1),
+            };
+            if let NodeView::Call {
+                function,
+                arguments: &[u],
+            } = ctx.view(log)?
+                && function == B::Log.id()
+            {
+                let positive = ctx.construct_builtin(B::Greater, &[u, b.integer(0)?])?;
+                if ctx.call(always, &[Value::Expr(positive)])?
+                    == Value::Truth(verin_kernel::Truth::True)
+                {
+                    factors.push(ctx.power(u, b.integer(power)?)?);
+                    continue;
+                }
+            }
+            rest.push(term);
+        }
+        if !factors.is_empty() {
+            if !rest.is_empty() {
+                factors.push(ctx.construct_builtin(B::Exp, &[b.add(&rest)?])?);
+            }
+            replacements.push((t, b.multiply(&factors)?));
+        }
+    }
+    if replacements.is_empty() {
+        return Ok(None);
+    }
+    verin_rewriting::substitute_exact(ctx, e, &replacements).map(Some)
+}
+
 /// Collect outer generators that can be compared over one formal
 /// lower field. Never replace a generator used in another argument.
 fn composed_field(

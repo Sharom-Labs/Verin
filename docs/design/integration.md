@@ -655,6 +655,13 @@ prove positivity in the original expressions. A single relation can mix
 composed and rational-argument logarithms: the formal lower field includes
 the base variable as well as the lower generators.
 
+For an exponential generator with an integer linear term $n\log(a)$
+in its exponent, proved positivity of $a$ allows extracting the lower-field
+factor $a^n$ before readmission. This can identify generators whose
+arguments are not linearly dependent but whose exponentials have a
+rational ratio. No fractional powers or unproved logarithm branches are
+used by this normalization.
+
 For constant algebraic residues of higher degree, the fields below the
 top generator can occur in the logarithm arguments. If a global real
 arctangent conversion is not available, a conjugate pair is represented

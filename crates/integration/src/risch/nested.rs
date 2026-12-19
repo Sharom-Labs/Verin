@@ -901,6 +901,15 @@ pub(super) fn decide(
     e: Expr,
     heads: &[(Expr, Expr, bool)],
 ) -> Result<Decision<Expr>, Error> {
+    decide_with_log_factors(b, e, heads, true)
+}
+
+fn decide_with_log_factors(
+    b: &Builder<'_, '_>,
+    e: Expr,
+    heads: &[(Expr, Expr, bool)],
+    normalize_log_factors: bool,
+) -> Result<Decision<Expr>, Error> {
     // Larger sums are better left to ordinary integration by linearity.
     // No candidate order here can adjoin more than sixteen generators.
     if heads.len() > 16 {
@@ -971,8 +980,32 @@ pub(super) fn decide(
             }
         }
         if generators.len() < heads.len() && !generators.is_empty() {
-            return decide(b, reduced, &generators);
+            return decide_with_log_factors(b, reduced, &generators, normalize_log_factors);
         }
+    }
+    if normalize_log_factors
+        && composed[1] > 0
+        && let Some(reduced) = coordinates::normalize_positive_log_factors(b, e, heads)?
+        && reduced != e
+    {
+        let mut generators = Vec::new();
+        collect(
+            b.ctx,
+            &mut Dependence::new(b.variable),
+            reduced,
+            &mut generators,
+        )?;
+        if generators.is_empty() {
+            if let Some(v) = change::rational_at(b, b.variable, reduced, b.variable, b.real)? {
+                return Ok(Decision::Elementary(v));
+            }
+        } else if let [(t, u, exp)] = generators.as_slice() {
+            let result = tower::decide(b, reduced, *t, *u, *exp)?;
+            if !matches!(result, Decision::Unsupported) {
+                return Ok(result);
+            }
+        }
+        return decide_with_log_factors(b, reduced, &generators, false);
     }
     Ok(Decision::Unsupported)
 }

@@ -319,6 +319,37 @@ fn dependent_composed_exponentials_differentiate_back() {
 }
 
 #[test]
+#[ignore = "slow: derivative checks over exponentials with logarithmic factors"]
+fn exponential_coordinates_recover_positive_logarithmic_factors() {
+    use crate::engine::*;
+    with_plain_ctx(|ctx| {
+        declare(ctx, &[("x", "Reals")]);
+        let x = parse(ctx, "x");
+        for n in [1, -1, 2, -2] {
+            let t = "exp(exp(x))";
+            let u = format!("exp(exp(x)+({n})*log(1+exp(x)))");
+            let d = format!("1+{t}+{u}");
+            let f = parse(
+                ctx,
+                &format!("1/({d})-x*exp(x)*({t}+(1+({n})/(1+exp(x)))*{u})/({d})^2"),
+            );
+            let actual = integrate_with(ctx, f, "x", "risch")?;
+            assert!(
+                ctx.is_complete(actual, Default::default())?,
+                "{}",
+                text(ctx, actual)
+            );
+            let check = ctx.registry().checkers(ctx.operation("integrate").unwrap())[0];
+            assert!(
+                check(ctx, &[Value::Expr(f), Value::Expr(x)], &Value::Expr(actual))?
+                    <= EvidenceLevel::NumericallyChecked
+            );
+        }
+        Ok(())
+    });
+}
+
+#[test]
 #[ignore = "slow: evaluate differentiated algebraic logarithms"]
 fn signed_algebraic_residue_pairs_differentiate_back() {
     use crate::engine::*;

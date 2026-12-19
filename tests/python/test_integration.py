@@ -97,6 +97,19 @@ def test_dependent_composed_exponentials_share_one_coordinate():
     assert exact("0.09003057317038045799802210150").element_of(derivative_at_zero.numeric(bits=30).enclosure).always()
 
 
+def test_risch_extracts_a_positive_logarithmic_factor_from_a_composed_exponential():
+    from verin import exact
+
+    t = "exp(exp(r))"
+    u = "exp(exp(r)+log(1+exp(r)))"
+    d = f"1+{t}+{u}"
+    source = Expression.parse(f"1/({d})-r*exp(r)*({t}+(1+1/(1+exp(r)))*{u})/({d})^2")
+    answer = source.integrate(r, method="risch")
+    assert answer.is_complete()
+    enclosure = answer.derivative(r).substitute({r: 0}).numeric(bits=28).enclosure
+    assert exact("0.10923177257303593").element_of(enclosure).always()
+
+
 def test_dependent_composed_logarithms_share_one_positive_coordinate():
     from verin import exact
 
