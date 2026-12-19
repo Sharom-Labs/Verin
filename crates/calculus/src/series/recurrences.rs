@@ -65,12 +65,12 @@ pub(crate) fn exp(
     for k in 1..n as i64 {
         arithmetic.ctx.check()?;
         let mut terms = Vec::new();
-        for j in 1..=k {
-            let wj = w.at(j);
+        for j in w.start.max(1)..(k + 1).min(w.start + w.coefficients.len() as i64) {
+            let wj = &w.coefficients[(j - w.start) as usize];
             if wj.is_zero() || e[(k - j) as usize].is_zero() {
                 continue;
             }
-            terms.push(arithmetic.multiply(&arithmetic.scale(&wj, j)?, &e[(k - j) as usize])?);
+            terms.push(arithmetic.multiply(&arithmetic.scale(wj, j)?, &e[(k - j) as usize])?);
         }
         let total = arithmetic.sum(terms)?;
         e.push(arithmetic.divide_integer(&total, k)?);
@@ -91,13 +91,18 @@ pub(crate) fn log_one_plus(
     }
     for k in 1..n as i64 {
         arithmetic.ctx.check()?;
-        let mut terms = vec![arithmetic.scale(&r.at(k), k)?];
-        for j in 1..k {
-            let rj = r.at(k - j);
-            if rj.is_zero() || l[j as usize].is_zero() {
+        let mut terms = Vec::new();
+        if let Some(rk) = r.at_ref(k) {
+            terms.push(arithmetic.scale(rk, k)?);
+        }
+        let end = k.min(r.start + r.coefficients.len() as i64);
+        for i in (r.start.max(1)..end).rev() {
+            let ri = &r.coefficients[(i - r.start) as usize];
+            let j = k - i;
+            if ri.is_zero() || l[j as usize].is_zero() {
                 continue;
             }
-            let term = arithmetic.multiply(&arithmetic.scale(&l[j as usize], j)?, &rj)?;
+            let term = arithmetic.multiply(&arithmetic.scale(&l[j as usize], j)?, ri)?;
             terms.push(arithmetic.negate(&term)?);
         }
         let total = arithmetic.sum(terms)?;
@@ -125,12 +130,12 @@ pub(crate) fn sine_cosine(
         arithmetic.ctx.check()?;
         let mut sine_terms = Vec::new();
         let mut cosine_terms = Vec::new();
-        for j in 1..=k {
-            let wj = w.at(j);
+        for j in w.start.max(1)..(k + 1).min(w.start + w.coefficients.len() as i64) {
+            let wj = &w.coefficients[(j - w.start) as usize];
             if wj.is_zero() {
                 continue;
             }
-            let scaled = arithmetic.scale(&wj, j)?;
+            let scaled = arithmetic.scale(wj, j)?;
             let previous = (k - j) as usize;
             if !c[previous].is_zero() {
                 sine_terms.push(arithmetic.multiply(&scaled, &c[previous])?);
