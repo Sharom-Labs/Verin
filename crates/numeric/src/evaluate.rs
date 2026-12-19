@@ -21,7 +21,7 @@ pub(crate) fn bound_prepared(
         RealComponent::Enclosed(ball) => {
             let (lo, hi) = dyadic_ends(&ball)?;
             let enough = match &precision.decimal {
-                Some(decimal) => decimal.agree(ctx, &lo, &hi)?,
+                Some(decimal) => decimal.agree(ctx, &ball, &lo, &hi)?,
                 None => agree_binary(&lo, &hi, precision.bits, Rounding::Nearest)?.is_some(),
             };
             Ok::<_, Error>(enough.then(|| (lo.to_rational(), hi.to_rational())))

@@ -1,6 +1,6 @@
 use std::cmp::Ordering;
 
-use verin_arithmetic::{Dyadic, Integer, Rational};
+use verin_arithmetic::{Ball, Dyadic, Integer, Rational};
 use verin_kernel::{Ctx, Error, ErrorKind, Value};
 
 use crate::invalid;
@@ -91,18 +91,21 @@ impl DecimalPrecision {
     /// One exact rounding followed by an exact comparison to the outer
     /// boundary of its rounding cell. Endpoints never pass through a
     /// printed decimal, reduced decimal rational, or binary approximation.
-    pub(crate) fn agree(&self, ctx: &Ctx<'_>, lo: &Dyadic, hi: &Dyadic) -> Result<bool, Error> {
+    pub(crate) fn agree(
+        &self,
+        ctx: &Ctx<'_>,
+        ball: &Ball,
+        lo: &Dyadic,
+        hi: &Dyadic,
+    ) -> Result<bool, Error> {
         if lo == hi {
             return Ok(true);
         }
         if lo.signum() != hi.signum() {
             return Ok(false);
         }
-        let (small, large) = if lo.is_negative() {
-            (hi.abs(), lo.abs())
-        } else {
-            (lo.clone(), hi.clone())
-        };
+        let negative = lo.is_negative();
+        let small = if negative { hi.abs() } else { lo.clone() };
         let decade = decimal_decade(ctx, &small)?;
         let grid = decade + 1 - i64::from(self.digits);
         let unit = if grid == -i64::from(self.digits) {
@@ -115,22 +118,60 @@ impl DecimalPrecision {
         } else {
             power_of_ten(ctx, grid.unsigned_abs() as u32)?
         };
-        let (n, d) = scaled_ratio(ctx, &small, grid, &unit)?;
-        let mut rounded = round_ratio(ctx, &n, &d)?;
-        let (boundary, even) = if rounded == self.power {
+        let (compare, even) = if grid < 0 {
+            // Scale the centre and radius, not two long endpoints.
+            // Multiply by 5^k and absorb the other factor into the binary
+            // exponent. On this grid no big-integer quotient is needed.
+            let k = grid.unsigned_abs();
+            let five = unit.shift_right_toward_zero(k);
+            let midpoint = ball.midpoint();
+            let radius = ball.radius();
+            let e = midpoint.exponent().min(radius.exponent());
+            let m = midpoint
+                .mantissa()
+                .abs()
+                .multiply(&five, ctx.run())?
+                .shift_left((midpoint.exponent() - e) as u64);
+            let r = radius
+                .mantissa()
+                .multiply(&five, ctx.run())?
+                .shift_left((radius.exponent() - e) as u64);
+            let e = e + k as i64;
+            let lower = m.subtract(&r);
+            let round = round_power_of_two(&lower, e);
+            let (boundary, even) = self.upper_boundary(ctx, round)?;
+            let upper = m.add(&r);
+            let compare = if e >= -1 {
+                upper.shift_left((e + 1) as u64).cmp(&boundary)
+            } else {
+                upper.cmp(&boundary.shift_left((-e - 1) as u64))
+            };
+            (compare, even)
+        } else {
+            let (n, d) = scaled_ratio(ctx, &small, grid, &unit)?;
+            let round = round_ratio(ctx, &n, &d)?;
+            let (boundary, even) = self.upper_boundary(ctx, round)?;
+            let large = if negative { lo.abs() } else { hi.clone() };
+            let (n, d) = scaled_ratio(ctx, &large, grid, &unit)?;
+            (
+                n.shift_left(1).cmp(&boundary.multiply(&d, ctx.run())?),
+                even,
+            )
+        };
+        Ok(compare == Ordering::Less || (compare == Ordering::Equal && even))
+    }
+
+    fn upper_boundary(&self, ctx: &Ctx<'_>, rounded: Integer) -> Result<(Integer, bool), Error> {
+        if rounded == self.power {
             // A carry reaches the next decade. Its upper rounding boundary
             // is half of the *next* quantum, ten times the current quantum.
             let ten = Integer::from_i64(10);
             let last = rounded.divide_floor(&ten, ctx.run())?.0;
-            (rounded.shift_left(1).add(&ten), even(ctx, &last)?)
+            Ok((rounded.shift_left(1).add(&ten), even(&last)))
         } else {
-            let even = even(ctx, &rounded)?;
-            rounded = rounded.shift_left(1).add(&Integer::ONE);
-            (rounded, even)
-        };
-        let (n, d) = scaled_ratio(ctx, &large, grid, &unit)?;
-        let compare = n.shift_left(1).cmp(&boundary.multiply(&d, ctx.run())?);
-        Ok(compare == Ordering::Less || (compare == Ordering::Equal && even))
+            let boundary = rounded.shift_left(1).add(&Integer::ONE);
+            Ok((boundary, even(&rounded)))
+        }
     }
 }
 
@@ -177,20 +218,36 @@ fn scaled_ratio(
     Ok((n, d))
 }
 
-fn even(ctx: &Ctx<'_>, n: &Integer) -> Result<bool, Error> {
-    Ok(match n.to_i128() {
-        Some(n) => n & 1 == 0,
-        None => n
-            .divide_floor(&Integer::from_i64(2), ctx.run())?
-            .1
-            .is_zero(),
-    })
+fn even(n: &Integer) -> bool {
+    if let Some(n) = n.to_i64() {
+        n & 1 == 0
+    } else {
+        n.magnitude_limbs()[0] & 1 == 0
+    }
+}
+
+/// Round a nonnegative n * 2^e to an integer, ties to even.
+fn round_power_of_two(n: &Integer, e: i64) -> Integer {
+    if e >= 0 {
+        return n.shift_left(e as u64);
+    }
+    let shift = e.unsigned_abs();
+    let floor = n.shift_right_toward_zero(shift);
+    let remainder = n.subtract(&floor.shift_left(shift));
+    // The only way to round up is to reach the upper half of this bin.
+    if remainder.bit_length() == shift
+        && (!even(&floor) || remainder != Integer::ONE.shift_left(shift - 1))
+    {
+        floor.add(&Integer::ONE)
+    } else {
+        floor
+    }
 }
 
 fn round_ratio(ctx: &Ctx<'_>, n: &Integer, d: &Integer) -> Result<Integer, Error> {
     let (mut integer, remainder) = n.divide_floor(d, ctx.run())?;
     let twice = remainder.add(&remainder);
-    if twice > *d || (twice == *d && !even(ctx, &integer)?) {
+    if twice > *d || (twice == *d && !even(&integer)) {
         integer = integer.add(&Integer::ONE);
     }
     Ok(integer)

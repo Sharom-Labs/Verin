@@ -361,28 +361,31 @@ def test_high_precision_fractional_power_encloses_the_positive_algebraic_value()
     assert hi - lo < Fraction(1, 1 << bits)
 
 
-@pytest.mark.parametrize(("midpoint", "below", "above"), [
-    ("9.95", "9.9", "10"),
-    ("10.5", "10", "11"),
-    ("-0.0995", "-0.099", "-0.10"),
+@pytest.mark.parametrize(("midpoint", "below", "above", "digits", "delta_bits"), [
+    ("9.95", "9.9", "10", 2, 48),
+    ("10.5", "10", "11", 2, 48),
+    ("-0.0995", "-0.099", "-0.10", 2, 48),
+    ("9." + "9" * 69 + "5", "9." + "9" * 69, "10", 70, 300),
 ])
-def test_decimal_numeric_refines_an_enclosure_across_a_rounding_cell(midpoint, below, above):
+def test_decimal_numeric_refines_an_enclosure_across_a_rounding_cell(
+    midpoint, below, above, digits, delta_bits,
+):
     from decimal import Decimal, localcontext
     from fractions import Fraction
     from verin import Condition, Expression
 
     boundary = Fraction(midpoint)
     for side, wanted in [(-1, below), (1, above)]:
-        square = boundary**2 + side * Fraction(1, 1 << 48)
+        square = boundary**2 + side * Fraction(1, 1 << delta_bits)
         sign = "-" if boundary < 0 else ""
-        result = Expression.parse(f"{sign}sqrt({square})").numeric(digits=2)
+        result = Expression.parse(f"{sign}sqrt({square})").numeric(digits=digits)
         lo, hi = eval(repr(result.enclosure), {
             "Interval": lambda lo, hi, *ends: (lo, hi), "Condition": Condition, "Rational": Fraction,
         })
         small, large = (abs(hi), abs(lo)) if boundary < 0 else (lo, hi)
         assert 0 < small and small**2 <= square <= large**2
         with localcontext() as ctx:
-            ctx.prec = 2
+            ctx.prec = digits
             assert Decimal(lo.numerator) / Decimal(lo.denominator) == Decimal(wanted)
             assert Decimal(hi.numerator) / Decimal(hi.denominator) == Decimal(wanted)
 
