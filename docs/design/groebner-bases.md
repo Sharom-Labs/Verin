@@ -79,7 +79,10 @@ systems.
   Czichowski: every 2 steps cost 1.6× to 1.9× more instructions than every
   32, since the content's gcds dominate). Results are primitive integer
   polynomials; `MultivariateRationalPolynomial::groebner_basis` divides by
-  the leading coefficient.
+  the leading coefficient. For a multiword coefficient, choose an applicable
+  reducer by estimating both cross-products: its leading coefficient scales
+  the current row, and the current coefficient scales the reducer. The
+  original divisor order breaks ties and is unchanged for field reductions.
 - **Modulo a prime** the same code runs over `u64` residues (a field).
 - **Cofactors** (`groebner_basis_with_cofactors`, used while recording) run
   over the rationals and carry, for every element, its expression in the
