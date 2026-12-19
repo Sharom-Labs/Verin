@@ -428,6 +428,14 @@ def test_absolutely_convergent_half_line_fourier_with_unknown_frequency_sign(val
         assert exact(expected).element_of(interval).always()
 
 
+def test_fourier_contour_accounts_for_both_removable_cosine_poles():
+    from verin import infinity
+
+    answer = Expression.parse("cos(pi*r)/(r^2-1/4)").integrate(r, over=(-infinity, infinity))
+    assert answer.is_complete()
+    assert answer.evaluate() == Expression.parse("-2*pi")
+
+
 @pytest.mark.slow
 @pytest.mark.parametrize("phase, references", [
     (0, ("1.1557273497909217179", "0")),

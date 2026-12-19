@@ -122,6 +122,61 @@ fn keyhole_branch_and_simple_indentation() {
 }
 
 #[test]
+#[ignore = "slow: certified panels around removable Fourier poles"]
+fn removable_fourier_poles_match_finite_quadrature() {
+    with_plain_ctx(|ctx| {
+        declare(ctx, &[("x", "Reals")]);
+        let x = parse(ctx, "x");
+        let rat = |n| Rational::from_integer(Integer::from_i64(n));
+        let q = |n, d| Rational::new(Integer::from_i64(n), Integer::from_i64(d), ctx.run());
+        for n in [1, 3, 5] {
+            let f = parse(ctx, &format!("cos({n}*pi*x)/(x^2-1/4)"));
+            let answer = definite(ctx, f, "(-∞,∞)")?;
+            assert!(
+                ctx.is_complete(answer, Default::default())?,
+                "{}",
+                text(ctx, answer)
+            );
+            let value = enclosed(ctx, answer)?;
+            let lambda = verin_rewriting::binder::abstract_body(ctx, f, &[x])?;
+            let NodeView::Lambda { body, .. } = ctx.view(lambda)? else {
+                unreachable!()
+            };
+            // Evenness lets us integrate only the positive half-line. Skip
+            // a strip of width 2/32 around the pole and use the mean
+            // value bound |cos(nπx)| <= 4n |x-1/2| there. On x>=16 use 2/x².
+            let mut area = Ball::from_integer(&Integer::ZERO, 44)?;
+            for (lo, hi) in [
+                (rat(0), q(15, 32)?),
+                (q(17, 32)?, rat(1)),
+                (rat(1), rat(4)),
+                (rat(4), rat(8)),
+                (rat(8), rat(12)),
+                (rat(12), rat(16)),
+            ] {
+                area = area.add(
+                    &integrate_real(ctx, body, &lo, &hi, 30)?.expect("certified panel"),
+                    44,
+                )?;
+            }
+            let area = area.add(&area, 44)?;
+            let error = q(16 * n, 31)?.add(&q(1, 4)?, ctx.run())?;
+            let (lo, hi) = value.subtract(&area, 44)?.enclosure();
+            assert!(lo <= error && hi >= error.negate(), "n={n}");
+        }
+        for f in ["cos(pi*x)/(x^2-1)", "cos(pi*x)/(x^2-1/4)^2"] {
+            let result = definite(ctx, parse(ctx, f), "(-∞,∞)")?;
+            assert!(
+                !ctx.is_complete(result, Default::default())?,
+                "{}",
+                text(ctx, result)
+            );
+        }
+        Ok(())
+    });
+}
+
+#[test]
 #[ignore = "slow: independent certified quadrature across rational logarithm cuts"]
 fn principal_rational_logarithm_agrees_with_piecewise_quadrature() {
     with_plain_ctx(|ctx| {

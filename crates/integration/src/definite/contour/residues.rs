@@ -28,31 +28,28 @@ impl Contour<'_, '_, '_> {
         let i_pi = b.multiply(&[self.i, self.pi])?;
         let mut values = Vec::new();
         let complete = self.each_pole(a, d, |location, root, jet| {
-            let (multiplier, real) = match location {
+            let (multiplier, boundary_value) = match location {
                 RootLocation::Complex(z) if z.imaginary_lower.signum() >= 0 => {
-                    (b.integer(2)?, false)
+                    (b.integer(2)?, None)
                 }
                 RootLocation::Complex(_) => return Ok(true),
                 RootLocation::Real(_) => {
-                    // A simple pole is removable in the sine projection
-                    // if its affine phase vanishes there. Its indentation
-                    // contributes half the residue to the complex contour.
-                    let Some(w) = wave else {
+                    // The projected real integrand must be regular at the
+                    // pole. The auxiliary exponential contour still has a
+                    // simple pole there and picks up half its residue.
+                    let Some(w) = wave.filter(|_| jet.len() == 1) else {
                         return Ok(false);
                     };
-                    let Some(pole) = super::super::path::rational(b.ctx, root)? else {
+                    let Some(at) = self.removable_wave_value(w, root)? else {
                         return Ok(false);
                     };
-                    if jet.len() != 1 || w.root.as_ref() != Some(&pole) {
-                        return Ok(false);
-                    }
-                    (b.integer(1)?, true)
+                    (b.integer(1)?, Some(at))
                 }
             };
             let weight = if let Some(w) = wave {
                 let c = b.multiply(&[self.i, w.omega])?;
-                let at = if real {
-                    b.integer(1)?
+                let at = if let Some(value) = boundary_value {
+                    value
                 } else {
                     let arg = b.add(&[b.multiply(&[c, root])?, b.multiply(&[self.i, w.phase])?])?;
                     b.ctx.construct_builtin(B::Exp, &[arg])?
@@ -77,6 +74,28 @@ impl Contour<'_, '_, '_> {
         } else {
             b.function("real_part", value).map(Some)
         }
+    }
+
+    fn removable_wave_value(&self, wave: &Wave, pole: Expr) -> Result<Option<Expr>, Error> {
+        let b = self.b;
+        let (complement, scale) = match wave.mode {
+            B::Sin => (B::Cos, b.integer(1)?),
+            B::Cos => (B::Sin, self.i),
+            _ => return Ok(None),
+        };
+        if let Some(root) = &wave.root
+            && super::super::path::rational(b.ctx, pole)?.as_ref() == Some(root)
+        {
+            return Ok(Some(scale));
+        }
+        let phase = b.add(&[b.multiply(&[wave.omega, pole])?, wave.phase])?;
+        // Exactly ±1 for the complementary projection proves that the
+        // requested projection vanishes; interval estimates do not suffice.
+        let value = b.ctx.construct_builtin(complement, &[phase])?;
+        if value == b.integer(1)? || value == b.integer(-1)? {
+            return b.multiply(&[value, scale]).map(Some);
+        }
+        Ok(None)
     }
 
     /// A nonreal conjugate pair of roots of the log argument contributes

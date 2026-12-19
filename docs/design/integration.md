@@ -115,9 +115,10 @@ removable-pole test run in the translated phase. For a complex exponential
 the turn contributes an exact power of `i` to the whole-line result.
 The affine coefficients may be nonrational real constants when the sign
 of the frequency is proved. Reflection still requires zero translated
-phase and even parity. For nonrational coefficients the indentation
-currently only recognizes a sine zero at the chart origin; other real
-poles leave the integral unresolved. Independent oscillatory quadrature
+phase and even parity. For a simple real pole, exact reduction of the complementary projection
+to ±1 also establishes a removable sine or cosine zero. The indentation
+uses that signed exponential boundary value; a surviving pole, or a pole
+of order at least two, is not accepted. Independent oscillatory quadrature
 also accepts exact real offsets at rational nonzero frequency.
 With zero translated phase and degree gap at least two, the arc also
 vanishes at frequency zero. The symbolic cosine transform can then use
