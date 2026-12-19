@@ -231,6 +231,36 @@ fn high_order_risch_pole(session: &Session<'_, '_>) -> Result<String, Error> {
     )
 }
 
+fn high_degree_risch_residues(session: &Session<'_, '_>) -> Result<String, Error> {
+    let ctx = session.ctx();
+    let x = declared(ctx, "x", "PositiveReals")?;
+    let integrand = parse(ctx, "1/(1+log(x)^13)")?;
+    let result = session.measure(|| {
+        ctx.force(ctx.integrate(
+            integrand,
+            x,
+            IntegrateOptions {
+                method: IntegrateMethod::Risch,
+                ..Default::default()
+            },
+        )?)
+    })?;
+    let parts = ctx.incomplete_parts(result, Default::default())?;
+    if let [part] = parts.as_slice()
+        && let [attempt] = part.attempts.as_slice()
+        && attempt.method == "risch"
+        && attempt.outcome == "not elementary"
+        && attempt.reason.contains("normal-pole residue")
+    {
+        Ok("proved residue obstruction".to_owned())
+    } else {
+        Err(Error::new(
+            ErrorKind::Internal,
+            "missing normal-pole residue obstruction",
+        ))
+    }
+}
+
 fn primitive_shift_product(session: &Session<'_, '_>) -> Result<String, Error> {
     let x = declared(session.ctx(), "x", "PositiveReals")?;
     let u = "log(x+1)";
@@ -654,6 +684,10 @@ pub(crate) fn programs() -> Vec<(String, crate::session::Program)> {
         ("risch-fractional-primitive-mode", nested_tower::<19>),
         ("risch-primitive-shift-product", primitive_shift_product),
         ("risch-high-order-normal-pole", high_order_risch_pole),
+        (
+            "risch-high-degree-residue-obstruction",
+            high_degree_risch_residues,
+        ),
         (
             "risch-sparse-rational-equation",
             sparse_rational_risch_equation,

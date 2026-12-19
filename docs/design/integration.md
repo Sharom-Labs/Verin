@@ -685,11 +685,14 @@ general algebraic number field.
 1. Cancel over `K`, divide out the polynomial part, and separate the principal part at
    the special exponential prime `t` by Bézout. All other factors are normal. Hermite
    reduction uses the formal derivative in `t` for multiplicities but **D**, including
-   derivatives of coefficients, for eliminating repeated poles. A high
-   multiplicity alone does not exceed the residue-resultant degree budget;
-   this budget is applied only to the remaining square-free denominator.
-2. For the proper square-free remainder `a/d`, compute the monic normalization of
-   `res_t(d, a−z Dd)`. Its coefficients must be constant. Factor over ℚ, then take gcds
+   derivatives of coefficients, for eliminating repeated poles.
+2. For a high-degree square-free remainder `a/d`, first test whether any
+   residue moves. On the roots of `d`, the derivation is `D − (Dd/∂ₜd)∂ₜ`.
+   Apply it to `a/Dd`, clear the denominators (units modulo `d`), and
+   reduce modulo `d`. A nonzero remainder proves that some residue is
+   nonconstant without constructing a resultant. Otherwise, or at low
+   degree, compute the monic normalization of `res_t(d, a−z Dd)`.
+   Its coefficients must be constant. Factor over ℚ, then take gcds
    over the residue extensions as in the rational algorithm. For monic gcd `s`, the
    polynomial part of `Dlog s` is `deg(s) h` in the exponential case. Subtract the
    resulting trace contribution before integrating in the lower field.
@@ -888,6 +891,5 @@ certify the negative implication. Formalizing it would
 require Liouville's theorem for elementary extensions with algebraically closed constants,
 trace/norm descent, the monomial structure tests, and the pole and degree arguments above.
 The existing Lean citations are for the **positive derivative claim only**. Unrecognized
-shapes, unsupported extensions, and resource cutoffs (including normal denominators above
-degree 12 in the tower) can leave a held integral without negative evidence. For example,
+shapes, unsupported extensions, and resource cutoffs can leave a held integral without negative evidence. For example,
 `exp(sin(x))` receives no such claim. There is no general decision of non-elementarity.

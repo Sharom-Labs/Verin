@@ -21,7 +21,7 @@ pub(super) enum Obstruction {
 impl std::fmt::Display for Obstruction {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
         match self {
-            Self::NormalResidues => f.write_str("The normal-pole residue polynomial after differential Hermite reduction has a nonconstant coefficient; Liouville residues must be constant."),
+            Self::NormalResidues => f.write_str("A normal-pole residue after differential Hermite reduction varies under the tower derivation; Liouville residues must be constant."),
             Self::ExponentialRde { power, degree } => write!(f, "The Risch differential equation for exponential power {power} has no rational solution: reduction against its polynomial image leaves a nonzero remainder of degree {degree}."),
             Self::LimitedNormalResidues => f.write_str("The limited logarithmic equation requires proportional normal simple-pole parts over the constants; the reduced coefficient and Dlog(argument) are not so proportional."),
             Self::RationalBaseResidues => f.write_str("The limited logarithmic equation leaves a lower rational coefficient with nonzero simple-pole residues, which no rational derivative can have."),
@@ -49,6 +49,29 @@ impl Tower<'_, '_, '_> {
         Ok(d)
     }
 
+    /// Check all normal residues in the square-free quotient at once.
+    /// `Dt` is not the motion of a root of d. At a root the correction
+    /// to the ambient derivation is `-Dd / ∂t d` times `∂t`.
+    /// Clear ∂t d and (Dd)² from the derivative of a/Dd before reducing
+    /// modulo d. Both are units there (square-free, normal d).
+    fn moving_residues(&self, a: &P, d: &P, dd: &P) -> Result<bool, Error> {
+        let k = self.k;
+        let dt = p::derivative(k, d)?;
+        let corrected = |f| {
+            p::subtract(
+                k,
+                &p::multiply(k, &dt, &self.derive(f)?)?,
+                &p::multiply(k, dd, &p::derivative(k, f)?)?,
+            )
+        };
+        let numerator = p::subtract(
+            k,
+            &p::multiply(k, &corrected(a)?, dd)?,
+            &p::multiply(k, a, &corrected(dd)?)?,
+        )?;
+        Ok(!p::divide_with_remainder(k, &numerator, d)?.1.is_zero())
+    }
+
     /// For a monic gcd s, Dlog(s) has polynomial part deg(s) h in
     /// an exponential extension. Sum α deg(s) over roots via the trace.
     fn normal(&self, a: &P, d: &P, out: &mut Vec<Expr>) -> Result<Decision<F>, Error> {
@@ -66,12 +89,14 @@ impl Tower<'_, '_, '_> {
         if proper.is_zero() {
             return Ok(Decision::Elementary(c));
         }
-        // The residue resultant scales with the square-free normal part,
-        // not with the multiplicities of poles just removed by Hermite.
-        if r.squarefree.degree_or_zero() > 12 {
-            return Ok(Decision::Unsupported);
-        }
         let dd = self.derive(&r.squarefree)?;
+        // For a large square-free denominator, first try the quotient
+        // obstruction: no resultant is needed unless all residues are constant.
+        if r.squarefree.degree_or_zero() > 12
+            && self.moving_residues(&proper, &r.squarefree, &dd)?
+        {
+            return Ok(Decision::NonElementary(Obstruction::NormalResidues));
+        }
         // Test the monic resultant *before* factoring. Its roots are
         // constant iff its coefficients are. Factor over Q, not Q(x).
         use rational::Factoring;

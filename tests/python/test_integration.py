@@ -230,6 +230,7 @@ def test_risch_descends_a_fractional_logarithmic_rate_through_exponentials():
 
 @pytest.mark.parametrize(("source", "reason"), [
     ("log(x)**2/(x+1)", "simple-pole"),
+    ("1/(1+log(x)^13)", "normal-pole residue"),
     ("x*exp(exp(x))", "Risch differential equation"),
     ("(1+x^128*(129*(1+x^2)^2-2*x^2)/(1+x^2)^2)*exp(1/(1+x^2))", "Risch differential equation"),
     ("((2+exp(x^2))^14+(2+exp(x^2))-28*x*(x+1)*exp(x^2))/(2+exp(x^2))^15", "normal-pole residue"),

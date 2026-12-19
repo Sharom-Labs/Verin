@@ -442,19 +442,21 @@ int main(void) {
     /* A proof of non-elementarity is a search record on the held part. */
     verin_integrate_options_init(&integration);
     integration.method = VERIN_INTEGRATE_METHOD_RISCH;
-    CHECK(verin_integrate(ctx, parse(ctx, "x*exp(exp(x))"), x,
-                          &integration, &primitive) == VERIN_OK);
-    verin_value* diagnostics = NULL;
-    CHECK(verin_incomplete_parts(ctx, primitive, NULL, &diagnostics) == VERIN_OK);
-    const verin_value* attempts = verin_value_list_item(verin_value_list_item(diagnostics, 0), 3);
-    CHECK(verin_value_list_length(attempts) == 1);
-    const verin_attempt* attempt = verin_value_list_item(attempts, 0);
-    char* outcome = NULL;
-    size_t outcome_length = 0;
-    CHECK(verin_value_text(verin_value_list_item(attempt, 1), &outcome, &outcome_length) == VERIN_OK);
-    CHECK(strcmp(outcome, "not elementary") == 0);
-    verin_text_free(outcome);
-    verin_value_free(diagnostics);
+    const char* obstructions[] = {"x*exp(exp(x))", "1/(1+log(x)^13)"};
+    for (size_t i = 0; i < sizeof(obstructions) / sizeof(obstructions[0]); ++i) {
+        CHECK(verin_integrate(ctx, parse(ctx, obstructions[i]), x, &integration, &primitive) == VERIN_OK);
+        verin_value* diagnostics = NULL;
+        CHECK(verin_incomplete_parts(ctx, primitive, NULL, &diagnostics) == VERIN_OK);
+        const verin_value* attempts = verin_value_list_item(verin_value_list_item(diagnostics, 0), 3);
+        CHECK(verin_value_list_length(attempts) == 1);
+        const verin_attempt* attempt = verin_value_list_item(attempts, 0);
+        char* outcome = NULL;
+        size_t outcome_length = 0;
+        CHECK(verin_value_text(verin_value_list_item(attempt, 1), &outcome, &outcome_length) == VERIN_OK);
+        CHECK(strcmp(outcome, "not elementary") == 0);
+        verin_text_free(outcome);
+        verin_value_free(diagnostics);
+    }
 
     /* Repeated normal poles are reduced before the residue search. */
     CHECK(verin_integrate(ctx, parse(ctx, "((2+exp(x^2))-28*x*(x+1)*exp(x^2))/(2+exp(x^2))^15"), x,

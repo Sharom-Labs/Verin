@@ -1146,3 +1146,36 @@ fn rational_risch_equation_handles_sparse_high_degree_inputs() {
         Ok(())
     });
 }
+
+#[test]
+#[ignore = "slow: algebraic logarithmic residues and derivative checking"]
+fn large_constant_residue_polynomials_recover_elementary_primitives() {
+    use crate::engine::*;
+
+    for n in [13, 14] {
+        with_plain_ctx(|ctx| {
+            let x = parse(ctx, "x");
+            let f = parse(ctx, &format!("2*x*exp(x^2)/(1+exp(x^2)^{n})"));
+            let primitive = integrate_with(ctx, f, "x", "risch")?;
+            assert!(
+                ctx.is_complete(primitive, Default::default())?,
+                "{}",
+                text(ctx, primitive)
+            );
+            let checker = ctx.registry().checkers(ctx.operation("integrate").unwrap())[0];
+            let evidence = checker(
+                ctx,
+                &[Value::Expr(f), Value::Expr(x)],
+                &Value::Expr(primitive),
+            )?;
+            assert!(
+                matches!(
+                    evidence,
+                    EvidenceLevel::VerinProved | EvidenceLevel::NumericallyChecked
+                ),
+                "{evidence:?}"
+            );
+            Ok(())
+        });
+    }
+}

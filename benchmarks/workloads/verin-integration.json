@@ -435,6 +435,24 @@
     }
    },
    {
+    "id": "verin:integrate:risch-high-degree-residue-obstruction",
+    "title": "Detect varying residues of a high-degree logarithmic tower denominator",
+    "source": {
+     "kind": "verin",
+     "pointer": "crates/benchmarks/src/programs/integration.rs",
+     "license": "MIT OR Apache-2.0 OR BSD-3-Clause",
+     "redistributable": true
+    },
+    "program": {
+     "language": "rust",
+     "function": "integration::high_degree_risch_residues"
+    },
+    "translation": "Use the explicit Risch method and check the resulting non-elementarity Attempt.",
+    "expected": {
+     "text": "proved residue obstruction"
+    }
+   },
+   {
     "id": "verin:integrate:rational-keyhole",
     "title": "Half-line rational integral with repeated poles",
     "source": {

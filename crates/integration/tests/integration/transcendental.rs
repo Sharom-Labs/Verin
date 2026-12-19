@@ -104,6 +104,9 @@ fn risch_tower_obstruction_families() {
         ),
         ("log(x)^2/(x+1)", Some("logarithm power")),
         ("1/(1+log(x)^2)", Some("normal-pole residue")),
+        ("1/(1+log(x)^13)", Some("normal-pole residue")),
+        ("1/(1+exp(x^2)^14)", Some("normal-pole residue")),
+        ("1/(1+log(1+exp(x))^13)", Some("normal-pole residue")),
         (
             "((2+exp(x^2))^14+(2+exp(x^2))-28*x*(x+1)*exp(x^2))/(2+exp(x^2))^15",
             Some("normal-pole residue"),
