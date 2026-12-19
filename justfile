@@ -53,6 +53,10 @@ test-python *options:
 measure-python:
     uv run just/python.py measure
 
+# Compare cold numeric calls using already built Python extensions (macOS)
+measure-numeric *options:
+    uv run --offline just/measure_numeric.py {{options}}
+
 # Write the known Lean rule theorems and the audit's imports (--check: fail if out of date)
 lean-theorems *arguments:
     uv run just/lean_theorems.py {{arguments}}
