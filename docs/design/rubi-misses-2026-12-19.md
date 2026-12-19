@@ -112,6 +112,30 @@ logarithms (89). Some of these do match after the search's own
 normalizations, which the survey does not apply. Those problems are then
 in the search's other failure modes, not counted again here.
 
+## Follow-up: locally constant factors
+
+Many problems in the no-match class have a non-integer power of a product,
+of a power, or of a sum with a repeated factor: `(c (a + b x)³)^(1/2)`,
+`(a sinh⁴ x)^(3/2)`, `(a² + 2abx + b²x²)^(5/2)`. Rubi's piecewise constant
+extraction splits these; Verin now does the same
+([OSR search, step 4](osr.md)). On the same sample:
+
+| | Before | After |
+|---|---:|---:|
+| `method="rubi"` complete | 548 | 651 |
+| `method="auto"` complete | 793 | 880 |
+| Either | 833 | 920 |
+| Refuted by the checker | 0 | 0 |
+
+No problem either method completed before is lost. Products and powers
+alone gave 55 more for Rubi and 53 more for either method; repeated factors
+of sums gave the rest. Three problems in 1.2.1.3 (#1735, #1755, and #1775)
+used to end unevaluated in a few milliseconds and now run out of time.
+Their split integrands, such as `(A + B x)(a + b x)³/(d + e x)⁹`, are
+rational functions with six parameters, and Verin's rational algorithm
+spends the time in greatest common divisors over the parameters. The same
+happens when they are written that way directly.
+
 ## Reproduction
 
 `VERIN_RUBI_PROBLEMS` names the sample TSV (problem id, parameter names,

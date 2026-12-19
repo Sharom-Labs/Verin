@@ -36,6 +36,7 @@ mod coordinate;
 mod fractional;
 mod matching;
 mod pattern;
+mod power_factors;
 mod region;
 pub mod survey;
 mod trig_normalize;
@@ -299,6 +300,9 @@ pub(crate) struct Rubi<'i, 'c, 'w> {
     memo: RefCell<HashMap<Goal, Remembered>>,
     /// Algorithms do not inspect the parameter premises of the rule search.
     algorithm_memo: RefCell<HashMap<Expr, Option<Expr>>>,
+    /// Sums under non-integer powers and their repeated factors
+    /// (`power_factors`).
+    factored: RefCell<HashMap<Expr, Option<Vec<(Expr, Expr)>>>>,
     /// How many searches a budget or the loop check cut short.
     cutoffs: Cell<u32>,
     /// Whether the step or work budget (or a root rule's slice of it) cut
@@ -335,6 +339,7 @@ impl<'i, 'c, 'w> Rubi<'i, 'c, 'w> {
             nonzero: RefCell::default(),
             memo: RefCell::default(),
             algorithm_memo: RefCell::default(),
+            factored: RefCell::default(),
             cutoffs: Cell::new(0),
             starved: Cell::new(false),
         })
@@ -639,6 +644,9 @@ impl<'i, 'c, 'w> Rubi<'i, 'c, 'w> {
         if self.active.borrow().contains(&f) {
             self.cutoffs.set(self.cutoffs.get() + 1);
             return Ok(None);
+        }
+        if let Some(answer) = self.by_power_factors(agenda, f, depth).await? {
+            return Ok(Some(answer));
         }
         self.active.borrow_mut().push(f);
         let found = self.by_rules(agenda, f, depth).await;

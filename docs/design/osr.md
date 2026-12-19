@@ -309,7 +309,18 @@ because every match is an instance of the rule's theorem:
    theorem holds for *every* antiderivative of the residual integrands, so
    who finds them does not matter.
 4. **Linearity first:** sums term by term, factors free of the variable
-   pulled out (Verin's own steps, checked like the rest).
+   pulled out (Verin's own steps, checked like the rest). Over ℝ, a
+   non-integer power of a product, of a power, or of a sum with a repeated
+   factor over the rationals then splits, as in Rubi's piecewise constant
+   extraction: `B^p` with `B = c · Π Qᵢ^kᵢ` (`c`, `kᵢ`, and `p` free of `x`,
+   each `Qᵢ` real) is `R · Π Qᵢ^(kᵢ p)`, and the ratio `R` is constant on
+   every interval where each `Qᵢ ≠ 0`: with principal powers,
+   `log B − Σ kᵢ log Qᵢ = log c + 2πi n`, where the integer `n` can change
+   only where some `Qᵢ` changes sign. The split integrand is integrated by
+   the rules, then the algorithms; a complete answer is `R` times it,
+   guarded by `Qᵢ ≠ 0`. Otherwise the integrand goes on as written. This
+   reaches `(c (a + b x)³)^(1/2)`, `(a sinh⁴ x)^(3/2)`, and
+   `(a² + 2abx + b²x²)^(5/2)`, which no rule matches as written.
 5. **The theorem's region becomes guards.** A rule holds only where its
    pattern is defined (registry definedness: `ln u` needs `u > 0` over ℝ and
    `u ≠ 0` over ℂ, `√u` needs `u > 0` over ℝ, `tan u` needs `cos u ≠ 0`,
@@ -602,8 +613,9 @@ and the algorithms don't do it either. `∫ (d + e x)/√(quadratic)` and
 
 See the [measured coverage and rankings](osr-proof-queue.md). In the
 symbolic inverse square root above, the `c = 0` branch now splits at
-`b = 0` and solves both branches. The zero-discriminant branch is still
-incomplete. SymPy `test_heurisch_issue_26930` now has a workload for its
+`b = 0` and solves both branches. Since 2026-12-19 the zero-discriminant
+branch is complete too: its radicand `(2cx + b)²/(4c)` has a repeated
+factor, which splits off a locally constant ratio. SymPy `test_heurisch_issue_26930` now has a workload for its
 indefinite integral, checked by exact differentiation.
 
 ### OSR-Lean data and `fractional_powers/1` (2026-12-19)
@@ -668,7 +680,8 @@ are single-run observations, not a speedup claim.
   `build` (OSR terms to Verin expressions, conditions included), `region`
   (the theorems' regions as guards), `fractional` (Verin proof mapping),
   `survey` (match reporting and coverage settings), `cases` (splits on
-  undecided `u ≠ 0`), `agenda` (schedules residual and other child goals),
+  undecided `u ≠ 0`), `power_factors` (locally constant factors split off
+  non-integer powers), `agenda` (schedules residual and other child goals),
   `mod` (the engine, the rule prefilter, budgets, remembered
   sub-integrals, citations).
 - `verin-rewriting` exports `decide_condition` (how `where=` is decided).
