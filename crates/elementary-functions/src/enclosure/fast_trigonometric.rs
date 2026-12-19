@@ -4,7 +4,7 @@
 use verin_arithmetic::{ArithmeticError, Ball, Integer};
 use verin_execution::Run;
 
-use super::balls::{top, widen};
+use super::balls::{GUARD, top, widen};
 use super::constants::pi;
 use super::fixed::{Result, bits, from_dyadic, power_of_two, shift_right, taylor_length, to_ball};
 use super::trigonometric::{parameters, quadrant_integer, rotate};
@@ -18,7 +18,22 @@ pub(super) fn evaluate(x: &Ball, precision: u64, run: &Run) -> Result<(Ball, Bal
         ));
     }
     let m = x.midpoint();
+    if m.exponent() > 62 || precision > 1 << 20 {
+        return Err(ArithmeticError::NotDetermined);
+    }
     let size = top(m);
+    let halves = (size + 1).max(0) as u64;
+    let d = halves as i128 - m.exponent() as i128;
+    if size <= 2 && bits(m.mantissa()) <= 32 && (1..=32).contains(&d) {
+        let scale = precision + GUARD;
+        let (mut sine, cosine, error) =
+            short_dyadic(&m.mantissa().abs(), d as u64, halves, scale, run)?;
+        if m.is_negative() {
+            sine = sine.negate();
+        }
+        let ball = |value| widen(to_ball(value, error, -(scale as i64))?, x.radius());
+        return Ok((ball(sine)?, ball(cosine)?));
+    }
     let (scale, extra) = parameters(m, size, precision);
     if size > 62 || scale > 1048576 {
         return Err(ArithmeticError::NotDetermined);
@@ -58,12 +73,7 @@ fn reduced_pair(t: &Integer, scale: u64, run: &Run) -> Result<(Integer, Integer,
     // throughout (error * 8^halves / 2^work = error / 2^scale).
     // Two truncated components add < 2 units, so 8-fold growth covers
     // each step, even including arithmetic rounding.
-    for _ in 0..halves {
-        let twice_sin_cos = sin.multiply(&cos, run)?.shift_left(1);
-        let cos2_minus_sin2 = cos.add(&sin).multiply(&cos.subtract(&sin), run)?;
-        sin = shift_right(&twice_sin_cos, work);
-        cos = shift_right(&cos2_minus_sin2, work);
-    }
+    (sin, cos) = square_pair(sin, cos, halves, work, run)?;
     Ok((
         shift_right(&sin, guard),
         shift_right(&cos, guard),
@@ -90,4 +100,51 @@ fn series(t: &Integer, scale: u64, length: u64, run: &Run) -> Result<(Integer, I
         };
     }
     Ok((if t.is_negative() { sin.negate() } else { sin }, cos))
+}
+
+fn short_dyadic(
+    p: &Integer,
+    d: u64,
+    halves: u64,
+    scale: u64,
+    run: &Run,
+) -> Result<(Integer, Integer, u64)> {
+    let guard = 3 * halves;
+    let work = scale + guard;
+    let terms = taylor_length(d - bits(p), work + 1).div_ceil(2);
+    let square = p.multiply(p, run)?.negate();
+    let sum =
+        |lead, factor| super::dyadic_series::sum(terms, (&square, 2 * d), lead, factor, work, run);
+    // Leading terms are 1 for cosine and p/2^d for sine. Both sums are
+    // positive for 0 < p/2^d < 1/2, and alternating with decreasing terms.
+    let one = Integer::ONE;
+    let c = sum((&one, 0), even_ratio as fn(u64) -> u64)?;
+    let s = sum((p, d), odd_ratio as fn(u64) -> u64)?;
+    let (s, c) = square_pair(s, c, halves, work, run)?;
+    // Tail plus division is <2 per component, hence <4 Euclidean;
+    // the same 8-fold growth bound and final truncation as above apply.
+    Ok((shift_right(&s, guard), shift_right(&c, guard), 5))
+}
+
+fn even_ratio(j: u64) -> u64 {
+    (2 * j + 1) * (2 * j + 2)
+}
+fn odd_ratio(j: u64) -> u64 {
+    (2 * j + 2) * (2 * j + 3)
+}
+
+fn square_pair(
+    mut sin: Integer,
+    mut cos: Integer,
+    halves: u64,
+    scale: u64,
+    run: &Run,
+) -> Result<(Integer, Integer)> {
+    for _ in 0..halves {
+        let twice_sin_cos = sin.multiply(&cos, run)?.shift_left(1);
+        let cos2_minus_sin2 = cos.add(&sin).multiply(&cos.subtract(&sin), run)?;
+        sin = shift_right(&twice_sin_cos, scale);
+        cos = shift_right(&cos2_minus_sin2, scale);
+    }
+    Ok((sin, cos))
 }

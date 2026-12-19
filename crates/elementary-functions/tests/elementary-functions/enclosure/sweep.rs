@@ -68,7 +68,8 @@ impl Function {
     }
 }
 
-/// The reference value at an exact point, at `precision` bits.
+/// The reference enclosure at `precision` bits. Only the exponential
+/// case is also used with a non-point argument.
 fn expected(function: Function, point: &Region, precision: u64) -> Option<Region> {
     let run = Run::unlimited();
     let (a, b) = (&point.real, &point.imaginary);
@@ -352,4 +353,282 @@ fn a_too_narrow_radius_is_caught() {
         outcome.outside.len(),
         outcome.checked
     );
+}
+
+#[test]
+#[ignore = "slow: independent high-precision ball arithmetic at multiple endpoints"]
+fn high_precision_exp_encloses_real_endpoints() {
+    with_ctx(|ctx| {
+        let bits = 2304;
+        let f = ctx.registry().function("exp").unwrap();
+        let short = Dyadic::from_parts(Integer::from_i64(-5), -2)?;
+        let long = Dyadic::from_parts(Integer::ONE.shift_left(129).add(&Integer::ONE), -128)?;
+        for (midpoint, radius) in [
+            (short.clone(), Dyadic::ZERO),
+            (long.clone(), Dyadic::power_of_two(-2288)),
+            (short, Dyadic::ONE),
+        ] {
+            let argument = Ball::new(midpoint, &radius)?;
+            let actual = enclose(ctx, f, &[Region::real(argument.clone())], bits)?;
+            for endpoint in [
+                argument.midpoint().subtract(&radius)?,
+                argument.midpoint().add(&radius)?,
+            ] {
+                let endpoint = Region::real(Ball::from_dyadic(endpoint));
+                let reference = expected(Function::Exp, &endpoint, bits + 96).unwrap();
+                assert!(contains(&actual, &reference));
+            }
+            if radius < Dyadic::ONE {
+                assert!(actual.narrower_than(bits as i64 - 22));
+            }
+        }
+        Ok(())
+    });
+}
+
+#[test]
+#[ignore = "slow: independent high-precision trigonometric and exponential series"]
+fn high_precision_exp_encloses_a_complex_point() {
+    with_ctx(|ctx| {
+        let bits = 2304;
+        let argument = Region::exact(ctx, &rational(ctx, 5, 4), &rational(ctx, 3, 8));
+        let f = ctx.registry().function("exp").unwrap();
+        let actual = enclose(ctx, f, std::slice::from_ref(&argument), bits)?;
+        let reference = expected(Function::Exp, &argument, bits + 96).unwrap();
+        assert!(contains(&actual, &reference));
+        assert!(actual.narrower_than(bits as i64 - 8));
+        Ok(())
+    });
+}
+
+#[test]
+#[ignore = "slow: independent high-precision logarithm from a linear atanh sum"]
+fn agm_logarithm_contains_independent_bounds() {
+    with_ctx(|ctx| {
+        let bits = 8_448;
+        let id = ctx.registry().function("log").unwrap();
+        for (real, imaginary) in [(5, 0), (5, 3)] {
+            let point = Region::exact(ctx, &rational(ctx, real, 4), &rational(ctx, imaginary, 8));
+            let actual = enclose(ctx, id, std::slice::from_ref(&point), bits)?;
+            let reference = expected(Function::Log, &point, bits + 128).unwrap();
+            assert!(actual.narrower_than(bits as i64 - 8));
+            assert!(contains(&actual, &reference));
+        }
+        Ok(())
+    });
+}
+
+#[test]
+#[ignore = "slow: independent high-precision inverse tangent and pi series"]
+fn high_precision_angle_contains_independent_bounds() {
+    with_ctx(|ctx| {
+        let bits = 2_176;
+        let unary = ctx.registry().function("arctan").unwrap();
+        let coordinate = ctx.registry().function("arctan_xy").unwrap();
+        let x = Region::exact(ctx, &rational(ctx, -5, 4), &rational(ctx, 0, 1));
+        let y = Region::exact(ctx, &rational(ctx, 3, 8), &rational(ctx, 0, 1));
+        let unary_actual = enclose(ctx, unary, std::slice::from_ref(&x), bits)?;
+        let unary_reference = reference::inverse_tangent(&x.real, bits + 96, ctx.run())?;
+        assert!(unary_actual.narrower_than(bits as i64 - 8));
+        assert!(contains(&unary_actual, &Region::real(unary_reference)));
+        let point_reference = argument(&x.real, &y.real, bits + 96).unwrap();
+        let point_actual = enclose(ctx, coordinate, &[x, y], bits)?;
+        assert!(point_actual.narrower_than(bits as i64 - 8));
+        assert!(contains(&point_actual, &Region::real(point_reference)));
+        Ok(())
+    });
+}
+
+#[test]
+#[ignore = "slow: independent high-precision sine, cosine and exponential series"]
+fn high_precision_circular_functions_contain_complex_references() {
+    with_ctx(|ctx| {
+        let bits = 2_200;
+        let work = bits + 112;
+        let point = Region::exact(ctx, &rational(ctx, -5, 4), &rational(ctx, 3, 8));
+        for function in [Function::Sin, Function::Cos] {
+            let id = ctx.registry().function(function.name()).unwrap();
+            let actual = enclose(ctx, id, std::slice::from_ref(&point), bits)?;
+            assert!(contains(
+                &actual,
+                &expected(function, &point, work).unwrap()
+            ));
+            assert!(actual.narrower_than(bits as i64 - 8));
+        }
+        // tan(a+ib)=(sin(2a)+i sinh(2b))/(cos(2a)+cosh(2b)),
+        // instead of the implementation's quotient of complex sin and cos.
+        let run = ctx.run();
+        let a = reference::scale(&point.real, 1)?;
+        let b = reference::scale(&point.imaginary, 1)?;
+        let (s, c) = reference::sine_cosine(&a, work, run)?;
+        let up = reference::exponential(&b, work, run)?;
+        let down = reference::exponential(&b.negate(), work, run)?;
+        let sh = reference::scale(&up.subtract(&down, work)?, -1)?;
+        let ch = reference::scale(&up.add(&down, work)?, -1)?;
+        let denom = c.add(&ch, work)?;
+        let target = Region {
+            real: s.divide(&denom, work, run)?,
+            imaginary: sh.divide(&denom, work, run)?,
+        };
+        let id = ctx.registry().function("tan").unwrap();
+        let actual = enclose(ctx, id, &[point], bits)?;
+        assert!(contains(&actual, &target));
+        assert!(actual.narrower_than(bits as i64 - 8));
+        Ok(())
+    });
+}
+
+#[test]
+#[ignore = "slow: independent high-precision complex circular series"]
+fn hyperbolic_functions_enclose_independent_rotated_circular_series() {
+    with_ctx(|ctx| {
+        let bits = 2_176;
+        let work = bits + 112;
+        let point = Region::exact(ctx, &rational(ctx, -5, 4), &rational(ctx, 3, 8));
+        let rotated = Region {
+            real: point.imaginary.negate(),
+            imaginary: point.real.clone(),
+        };
+        // sinh(z)=-i sin(iz), cosh(z)=cos(iz); the reference evaluates
+        // real exp and the circular series independently of the fast path.
+        let sine = expected(Function::Sin, &rotated, work).unwrap();
+        let sh = Region {
+            real: sine.imaginary,
+            imaginary: sine.real.negate(),
+        };
+        let ch = expected(Function::Cos, &rotated, work).unwrap();
+        let run = ctx.run();
+        let product = |a: &Ball, b: &Ball| a.multiply(b, work, run);
+        let norm =
+            product(&ch.real, &ch.real)?.add(&product(&ch.imaginary, &ch.imaginary)?, work)?;
+        let th = Region {
+            real: product(&sh.real, &ch.real)?
+                .add(&product(&sh.imaginary, &ch.imaginary)?, work)?
+                .divide(&norm, work, run)?,
+            imaginary: product(&sh.imaginary, &ch.real)?
+                .subtract(&product(&sh.real, &ch.imaginary)?, work)?
+                .divide(&norm, work, run)?,
+        };
+        for (name, target) in [("sinh", sh), ("cosh", ch), ("tanh", th)] {
+            let id = ctx.registry().function(name).unwrap();
+            let actual = enclose(ctx, id, std::slice::from_ref(&point), bits)?;
+            assert!(contains(&actual, &target), "{name}");
+            assert!(actual.narrower_than(bits as i64 - 8), "{name}");
+        }
+        Ok(())
+    });
+}
+
+fn quotient_reference(a: &Region, b: &Region, bits: u64, run: &Run) -> Region {
+    let p = |x: &Ball, y: &Ball| x.multiply(y, bits, run).unwrap();
+    let norm = p(&b.real, &b.real)
+        .add(&p(&b.imaginary, &b.imaginary), bits)
+        .unwrap();
+    Region {
+        real: p(&a.real, &b.real)
+            .add(&p(&a.imaginary, &b.imaginary), bits)
+            .unwrap()
+            .divide(&norm, bits, run)
+            .unwrap(),
+        imaginary: p(&a.imaginary, &b.real)
+            .subtract(&p(&a.real, &b.imaginary), bits)
+            .unwrap()
+            .divide(&norm, bits, run)
+            .unwrap(),
+    }
+}
+
+fn check_inverse_references(hyperbolic: bool) {
+    with_ctx(|ctx| {
+        let bits = 8_448;
+        let work = bits + 128;
+        for imaginary in [0, -1] {
+            // This exact value is strictly inside all six principal ranges.
+            let output = Region::exact(ctx, &rational(ctx, 3, 8), &rational(ctx, imaginary, 4));
+            let rotated;
+            let input = if hyperbolic {
+                rotated = Region {
+                    real: output.imaginary.negate(),
+                    imaginary: output.real.clone(),
+                };
+                &rotated
+            } else {
+                &output
+            };
+            let mut sine = expected(Function::Sin, input, work).unwrap();
+            let cosine = expected(Function::Cos, input, work).unwrap();
+            let names = if hyperbolic {
+                sine = Region {
+                    real: sine.imaginary,
+                    imaginary: sine.real.negate(),
+                };
+                ["arsinh", "arcosh", "artanh"]
+            } else {
+                ["arcsin", "arccos", "arctan"]
+            };
+            let tangent = quotient_reference(&sine, &cosine, work, ctx.run());
+            // Independently enclose the forward images of an exact point;
+            // their inverse boxes must contain the original point.
+            for (name, argument) in names.into_iter().zip([sine, cosine, tangent]) {
+                let actual = super::boxes::single(ctx, name, &argument, bits)?;
+                assert!(
+                    contains(&actual, &output),
+                    "{name} misses the exact preimage"
+                );
+                assert!(actual.narrower_than(bits as i64 - 8), "{name} is too wide");
+            }
+        }
+        Ok(())
+    });
+}
+
+#[test]
+#[ignore = "slow: independent high-precision forward series"]
+fn high_precision_inverse_circular_contains_exact_preimages() {
+    check_inverse_references(false);
+}
+
+#[test]
+#[ignore = "slow: independent high-precision forward series"]
+fn high_precision_inverse_hyperbolic_contains_exact_preimages() {
+    check_inverse_references(true);
+}
+
+#[test]
+#[ignore = "slow: independent high-precision log, angle and exp series"]
+fn high_precision_complex_power_encloses_the_principal_value() {
+    use verin_checking::checkers::{ClosedEvaluation, RealComponent, evaluate_closed};
+
+    with_ctx(|ctx| {
+        let bits = 8_448;
+        let work = bits + 128;
+        let source = parse(ctx, "(5/4 + 3/8*I)^(3/8 + 5/8*I)");
+        let ClosedEvaluation::Complex(parts) = evaluate_closed(ctx, source, bits)? else {
+            panic!("expected a complex enclosure for the general power");
+        };
+        let [
+            RealComponent::Enclosed(real),
+            RealComponent::Enclosed(imaginary),
+        ] = *parts
+        else {
+            panic!("expected two nonrational components");
+        };
+        let actual = Region { real, imaginary };
+        let base = Region::exact(ctx, &rational(ctx, 5, 4), &rational(ctx, 3, 8));
+        let log = expected(Function::Log, &base, work).unwrap();
+        let scale = |ball: &Ball, numerator: i64| {
+            let factor = Region::exact(ctx, &rational(ctx, numerator, 8), &Rational::ZERO);
+            ball.multiply(&factor.real, work, ctx.run())
+        };
+        let exponent = Region {
+            real: scale(&log.real, 3)?.subtract(&scale(&log.imaginary, 5)?, work)?,
+            imaginary: scale(&log.real, 5)?.add(&scale(&log.imaginary, 3)?, work)?,
+        };
+        // This reference uses the linear logarithm/angle series and the
+        // older bounded Taylor sums, not the power's log or exp machinery.
+        let reference = expected(Function::Exp, &exponent, work).unwrap();
+        assert!(contains(&actual, &reference));
+        assert!(actual.narrower_than(bits as i64 - 8));
+        Ok(())
+    });
 }

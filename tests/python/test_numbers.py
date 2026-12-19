@@ -345,3 +345,17 @@ def test_high_precision_trigonometric_enclosure_contains_an_independent_series_b
             break
     assert lo <= min(total, previous) <= max(total, previous) <= hi
     assert hi - lo < Fraction(1, 1 << bits)
+
+
+def test_high_precision_fractional_power_encloses_the_positive_algebraic_value():
+    from fractions import Fraction
+    from verin import Condition, Expression
+
+    bits = 2200
+    result = Expression.parse("(5/4)^(3/8)").numeric(bits=bits)
+    lo, hi = eval(repr(result.enclosure), {
+        "Interval": lambda lo, hi, *ends: (lo, hi), "Condition": Condition, "Rational": Fraction,
+    })
+    # On positive reals, taking eighth powers is strictly increasing.
+    assert 0 < lo and lo**8 <= Fraction(125, 64) <= hi**8
+    assert hi - lo < Fraction(1, 1 << bits)

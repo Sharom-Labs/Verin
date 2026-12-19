@@ -16,6 +16,7 @@ use verin_arithmetic::{ArithmeticError, Ball, Integer};
 use verin_execution::Run;
 
 use super::balls::GUARD;
+use super::fast_constants;
 use super::fixed::{Result, power_of_two, shift_left, shift_right, to_ball};
 use super::limbs::{Magnitude, SignedSum, length_for};
 
@@ -87,7 +88,13 @@ static INVERSE_TANGENT_OF_EIGHTHS: [Cache; 7] = [const { Cache::new() }; 7];
 
 /// `π` at `scale`, within [`CONSTANT_ERROR`] units.
 pub(crate) fn pi(scale: u64, run: &Run) -> Result<Integer> {
-    PI.get(scale, run, compute_pi)
+    PI.get(scale, run, |scale, run| {
+        if scale >= fast_constants::THRESHOLD {
+            fast_constants::pi(scale, run)
+        } else {
+            compute_pi(scale, run)
+        }
+    })
 }
 
 /// The ball of `π` at `precision` bits (plus guard bits).
@@ -98,7 +105,13 @@ pub(crate) fn pi_ball(precision: u64, run: &Run) -> Result<Ball> {
 
 /// `log 2` at `scale`, within [`CONSTANT_ERROR`] units.
 pub(crate) fn logarithm_of_two(scale: u64, run: &Run) -> Result<Integer> {
-    LOGARITHM_OF_TWO.get(scale, run, compute_logarithm_of_two)
+    LOGARITHM_OF_TWO.get(scale, run, |scale, run| {
+        if scale >= fast_constants::THRESHOLD {
+            fast_constants::logarithm_of_two(scale, run)
+        } else {
+            compute_logarithm_of_two(scale, run)
+        }
+    })
 }
 
 /// `atan(j/8)` for `j` in `1..=7` at `scale`, within [`CONSTANT_ERROR`]
