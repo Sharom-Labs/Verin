@@ -116,10 +116,22 @@ pub(super) fn oscillatory(
     if omega.is_zero() || d.degree_or_zero() <= a.degree_or_zero() {
         return Ok(None);
     }
-    if !regular(k, d, false)? {
+    let origin_pole = d.coefficient(k, 0).is_zero();
+    if origin_pole {
+        // Reflection can carry a simple pole at the origin only for
+        // the zero-phase sine. Its linear zero removes that pole on
+        // either side; the even part of the reduced density is regular.
+        if mode != B::Sin
+            || !phase.is_zero()
+            || d.coefficient(k, 1).is_zero()
+            || !regular(k, &Q::new(k, d.coefficients()[1..].to_vec()), true)?
+        {
+            return Ok(None);
+        }
+    } else if !regular(k, d, false)? {
         return Ok(None);
     }
-    if let Some((re, im)) = fourier_boundary(k, [a, d], omega)? {
+    if !origin_pole && let Some((re, im)) = fourier_boundary(k, [a, d], omega)? {
         let phase = b.rational(phase)?;
         return match mode {
             B::Exp => {
@@ -152,13 +164,13 @@ pub(super) fn oscillatory(
             _ => Ok(None),
         };
     }
-    if mode == B::Exp || !phase.is_zero() || !regular(k, d, true)? {
+    if mode == B::Exp || !phase.is_zero() || !origin_pole && !regular(k, d, true)? {
         return Ok(None);
     }
     // Split the density by parity. Reflection and residues can evaluate
     // one projection; the complementary rational term sometimes has
-    // an elementary primitive. Require absolute convergence locally
-    // on both rays before introducing the reflected denominator.
+    // an elementary primitive. Before reflecting, prove local absolute
+    // convergence on both rays, including projected removability.
     let rd = reflect(k, d);
     let direct = p::multiply(k, a, &rd)?;
     let reflected = p::multiply(k, &reflect(k, a), d)?;
@@ -178,7 +190,7 @@ pub(super) fn oscillatory(
         mode,
         omega: b.rational(&omega.abs())?,
         phase: b.integer(0)?,
-        root: None,
+        root: origin_pole.then_some(Rational::ZERO),
     };
     let Some(value) = contour.semicircle(&matching, &md, Some(&wave))? else {
         return Ok(None);

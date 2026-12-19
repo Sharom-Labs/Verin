@@ -211,6 +211,8 @@ fn fourier_half_line_combines_rational_boundaries_and_residues() {
                     format!("pi*exp(-{n})/2-1"),
                 ),
                 (format!("cos({n}*x+1)*({odd})"), format!("cos(1)/{n}")),
+                (format!("sin({n}*x)*(1/x+{even})"), "pi/2-1".to_owned()),
+                (format!("sin(-{n}*x)*(1/x+{even})"), "1-pi/2".to_owned()),
             ] {
                 let answer = definite(ctx, parse(ctx, &input), "(0,∞)")?;
                 assert!(

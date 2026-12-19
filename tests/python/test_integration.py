@@ -369,6 +369,8 @@ def test_half_line_contour_cancels_a_removable_sine_pole_but_not_a_cosine_pole()
 
     sine = Expression.parse("sin(r)/r").integrate(r, over=(0, infinity)).evaluate()
     assert sine == Expression.parse("pi/2")
+    mixed = Expression.parse("sin(r)*(1/r+(1-8*r^2-r^4)/(1+r^2)^3)").integrate(r, over=(0, infinity)).evaluate()
+    assert (mixed - Expression.parse("pi/2-1")).expand() == Expression.parse("0")
     cosine = Expression.parse("cos(r)/r").integrate(r, over=(0, infinity)).evaluate()
     assert isinstance(cosine, NoLimit) or not cosine.is_complete()
 
@@ -492,6 +494,7 @@ def test_certified_quadrature_on_rational_improper_paths(source, endpoints, refe
         ("sin(r)/(1+r)", ("0", "∞"), "0.62144962423581335763926573"),
         ("sin(r)/r", ("0", "∞"), "1.57079632679489661923132169"),
         ("cos(r-pi/2)/r", ("0", "∞"), "1.57079632679489661923132169"),
+        ("sin(r)*(1/r+(1-8*r^2-r^4)/(1+r^2)^3)", ("0", "∞"), "0.57079632679489661923132169"),
         ("sin(r-1)/(r-1)", ("-∞", "∞"), "3.14159265358979323846264338"),
         ("exp(-r)/(1+r)", ("0", "∞"), "0.59634736232319407434107850"),
         ("exp(2*r)*(1-r)/(2-r)", ("-∞", "0"), "0.29365435009894416689795424"),
@@ -502,7 +505,8 @@ def test_weighted_improper_quadrature_certifies_the_tail(source, endpoints, refe
 
     # The first two references are pi/(2e) and -pi/e²; the third is
     # cos(1)*(pi/2-Si(1)) + sin(1)*Ci(1). The removable sine cases
-    # use the Dirichlet integral. The last two are e*E1(1)
+    # use the Dirichlet integral, including one with a -1 endpoint
+    # contribution. The last two are e*E1(1)
     # and 1/2-e^4*E1(4), using the convergent series at 1 and 4.
     over = tuple(Expression.parse(bound) for bound in endpoints)
     integral = Expression.parse(source).integrate(r, over=over)

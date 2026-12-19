@@ -957,6 +957,24 @@
     }
    },
    {
+    "id": "verin:integrate:fourier-ray-removable-endpoint",
+    "title": "Combine a removable sine endpoint with a rational primitive term",
+    "source": {
+     "kind": "verin",
+     "pointer": "crates/benchmarks/src/programs/integration.rs",
+     "license": "MIT OR Apache-2.0 OR BSD-3-Clause",
+     "redistributable": true
+    },
+    "program": {
+     "language": "rust",
+     "function": "integration::contour::<26>"
+    },
+    "translation": "Reflect the odd part of the rational density and combine its indented sine contour with the even part's elementary endpoint.",
+    "expected": {
+     "text": "complete, enclosed reference"
+    }
+   },
+   {
     "id": "verin:integrate:oscillatory-tail-quadrature",
     "title": "Certified quadrature of a conditionally convergent oscillatory ray",
     "source": {

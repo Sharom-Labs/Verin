@@ -212,7 +212,12 @@ this also forces its primitive coefficient to decay. Include the phase
 in the finite endpoint term. At zero translated phase, when the rational
 factor has no real poles, split it by parity: the matching component uses
 the reflected semicircle and the complementary component can use the
-endpoint equation. The reflected component can converge conditionally.
+endpoint equation. A zero-phase sine also permits an isolated simple
+pole of the rational factor at the ray origin. First exclude all other
+real poles. The sine zero cancels the pole on both sides, and splitting
+by parity confines it to the odd factor. Use the indentation only in
+that factor's reflected semicircle; the even factor stays regular.
+The reflected component can converge conditionally.
 For a real exponential $e^{\omega t}$ use $Y'+\omega Y=R$ instead. A
 negative rate on the translated positive ray forces the primitive to
 vanish at infinity even if $Y$ grows polynomially, and regularity at the
