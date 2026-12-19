@@ -36,8 +36,10 @@ pub fn gcd_u64(a: u64, b: u64) -> u64 {
 pub fn extended_gcd_u64(a: u64, b: u64) -> (u64, i128, i128) {
     // Invariants: old_r = old_s*a + old_t*b and r = s*a + t*b; all
     // coefficients stay below max(a, b) in magnitude, so i128 suffices.
-    let mut old_r = a as i128;
-    let mut r = b as i128;
+    // The remainders never exceed the inputs, so the quotient needs only
+    // a machine-word division even though the coefficients are wider.
+    let mut old_r = a;
+    let mut r = b;
     let mut old_s: i128 = 1;
     let mut s: i128 = 0;
     let mut old_t: i128 = 0;
@@ -47,6 +49,7 @@ pub fn extended_gcd_u64(a: u64, b: u64) -> (u64, i128, i128) {
         let next_r = old_r - quotient * r;
         old_r = r;
         r = next_r;
+        let quotient = i128::from(quotient);
         let next_s = old_s - quotient * s;
         old_s = s;
         s = next_s;
@@ -57,7 +60,7 @@ pub fn extended_gcd_u64(a: u64, b: u64) -> (u64, i128, i128) {
     if old_r == 0 {
         return (0, 0, 0);
     }
-    (old_r as u64, old_s, old_t)
+    (old_r, old_s, old_t)
 }
 
 /// `(g, s, t)` with `g = gcd(a, b) ≥ 0` and `g = s*a + t*b`. `gcd(0, 0)` is
