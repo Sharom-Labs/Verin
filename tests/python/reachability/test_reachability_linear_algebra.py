@@ -36,5 +36,105 @@ def test_public_operation(public_operation, owner, member, mode):
     public_operation(owner, member, mode)
 
 
+def test_call_exp():
+    v.exp(v.Expression.parse("1/2")).evaluate()
+
+
+def test_call_matrix():
+    v.Expression.matrix(v.Expression.parse("matrix((2,0),(0,3))"))
+
+
+def test_call_identity_matrix():
+    v.Expression.identity_matrix(1)
+
+
+def test_call_zero_matrix():
+    v.Expression.zero_matrix(1, 1)
+
+
+def test_call_shape():
+    v.Expression.parse("matrix((2,0),(0,3))").shape()
+
+
+def test_call_entry():
+    v.Expression.parse("matrix((2,0),(0,3))").entry(1, 1)
+
+
+def test_call_transpose():
+    v.Expression.parse("matrix((2,0),(0,3))").transpose()
+
+
+def test_call_matrix_add():
+    v.Expression.parse("matrix((2,0),(0,3))").matrix_add(v.Expression.parse("matrix((2,0),(0,3))"))
+
+
+def test_call_matrix_multiply():
+    v.Expression.parse("matrix((2,0),(0,3))").matrix_multiply(v.Expression.parse("matrix((2,0),(0,3))"))
+
+
+def test_call_trace():
+    v.Expression.parse("matrix((2,0),(0,3))").trace()
+
+
 def test_call_determinant():
     assert v.Expression.parse("matrix((1,2),(3,4))").determinant().evaluate() == v.Expression.parse("-2")
+
+
+def test_call_inverse():
+    v.Expression.parse("matrix((2,0),(0,3))").inverse().evaluate()
+
+
+def test_call_linear_solve():
+    v.Expression.parse("matrix((2,0),(0,3))").linear_solve(v.Expression.parse("matrix((4,), (9,))"))
+
+
+def test_call_row_reduce():
+    v.Expression.parse("matrix((2,0),(0,3))").row_reduce()
+
+
+def test_call_pivot_columns():
+    v.Expression.parse("matrix((2,0),(0,3))").pivot_columns()
+
+
+def test_call_rank():
+    v.Expression.parse("matrix((2,0),(0,3))").rank()
+
+
+def test_call_null_space():
+    v.Expression.parse("matrix((2,0),(0,3))").null_space()
+
+
+def test_call_characteristic_polynomial():
+    v.Expression.parse("matrix((2,0),(0,3))").characteristic_polynomial(v.Expression.parse("x"))
+
+
+def test_call_matrix_power():
+    v.Expression.parse("matrix((2,0),(0,3))").matrix_power(1).evaluate()
+
+
+def test_call_echelon_form():
+    v.Expression.parse("matrix((2,0),(0,3))").echelon_form()
+
+
+def test_call_row_space():
+    v.Expression.parse("matrix((2,0),(0,3))").row_space()
+
+
+def test_call_column_space():
+    v.Expression.parse("matrix((2,0),(0,3))").column_space()
+
+
+def test_call_cofactor():
+    v.Expression.parse("matrix((2,0),(0,3))").cofactor(1, 1)
+
+
+def test_call_cofactor_matrix():
+    v.Expression.parse("matrix((2,0),(0,3))").cofactor_matrix().evaluate()
+
+
+def test_call_adjugate():
+    v.Expression.parse("matrix((2,0),(0,3))").adjugate().evaluate()
+
+
+def test_call_is_nilpotent():
+    v.Expression.parse("matrix((2,0),(0,3))").is_nilpotent()

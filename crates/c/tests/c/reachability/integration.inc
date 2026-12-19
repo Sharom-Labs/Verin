@@ -3,16 +3,14 @@ CHECK_C_SYMBOL(verin_integrate);
 CHECK_C_SYMBOL(verin_integrate_options_init);
 CHECK_C_SYMBOL(verin_integrate_lazy);
 {
-    verin_expression typed = VERIN_NO_EXPRESSION;
-    verin_expression a0 = parse(ctx, "x");
-    verin_value* v0 = verin_value_new_expression(a0);
-    CHECK(v0 != NULL);
-    verin_expression a1 = parse(ctx, "x");
-    verin_value* v1 = verin_value_new_expression(a1);
-    CHECK(v1 != NULL);
-    CHECK(verin_integrate(ctx, a0, a1, NULL, &typed) == VERIN_OK);
-    const verin_value* args[] = { v0, v1 };
-    check_c_result(ctx, "integrate", args, 2, typed, "x^2/2");
-    verin_value_free(v0);
-    verin_value_free(v1);
+    verin_expression result = VERIN_NO_EXPRESSION;
+    check_operation_status(ctx, verin_integrate(ctx, parse(ctx, "x"), parse(ctx, "x"), NULL, &result), "verin_integrate");
+    verin_value* g0 = verin_value_new_expression(parse(ctx, "x"));
+    CHECK(g0 != NULL);
+    verin_value* g1 = verin_value_new_expression(parse(ctx, "x"));
+    CHECK(g1 != NULL);
+    const verin_value* args[] = { g0, g1 };
+    check_c_result(ctx, "integrate", args, 2, result, "x^2/2");
+    verin_value_free(g1);
+    verin_value_free(g0);
 }

@@ -3,7 +3,9 @@
 
 use std::fmt::Write as _;
 
-use verin_declarations::{Area, Claim, DefaultValue, LazyForm, Operation};
+use verin_declarations::{
+    Area, Claim, DefaultValue, LazyForm, Operation, session::RECORDING_METHODS,
+};
 
 use crate::{OutputFile, c, names, reachability};
 
@@ -30,11 +32,30 @@ pub(crate) fn outputs(areas: &[(Area, Vec<&Operation>)]) -> Vec<OutputFile> {
             contents: page,
         });
     }
+    contents.push_str("\n- [Eager recording in Python](recording.md)\n");
+    files.push(recording());
     files.push(OutputFile {
         path: format!("{DIRECTORY}/index.md"),
         contents,
     });
     files
+}
+
+fn recording() -> OutputFile {
+    let mut contents = format!(
+        "{HEADER}\n# Eager recording in Python\n\n[All areas](index.md) · [Recording design](../../design/certification.md#recording).\n\nUse `with settings(recording=True) as cfg:` around an eager operation.\n`cfg.recording` queries the results of that recording scope.\n"
+    );
+    for &(name, _, documentation) in RECORDING_METHODS {
+        writeln!(
+            contents,
+            "\n## `cfg.recording.{name}(result)`\n\n{documentation}"
+        )
+        .unwrap();
+    }
+    OutputFile {
+        path: format!("{DIRECTORY}/recording.md"),
+        contents,
+    }
 }
 
 fn operation_section(out: &mut String, operation: &Operation) {

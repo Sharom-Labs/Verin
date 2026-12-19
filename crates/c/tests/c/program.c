@@ -145,6 +145,25 @@ static void polynomial_example(verin_context* ctx) {
     verin_value_free(y_arg);
 }
 
+static void check_operation_status(verin_context* ctx, verin_status status, const char* name) {
+    if (status != VERIN_OK) {
+        fprintf(stderr, "%s: %s\n", name, verin_error_message(verin_context_error(ctx), NULL));
+        ++failures;
+    }
+}
+
+/* A scoped ring and its generator must be created together. */
+static verin_expression reachability_ring(verin_context* ctx, size_t index) {
+    verin_value *name = NULL, *pair = NULL;
+    verin_expression result = VERIN_NO_EXPRESSION;
+    CHECK(verin_value_new_text("reachability_ring_x", VERIN_NUL_TERMINATED, &name) == VERIN_OK);
+    CHECK(verin_polynomial_ring(ctx, name, parse(ctx, "Rationals"), NULL, &pair) == VERIN_OK);
+    CHECK(verin_value_expression(verin_value_list_item(pair, index), &result) == VERIN_OK);
+    verin_value_free(pair);
+    verin_value_free(name);
+    return result;
+}
+
 static void operation_reachability(verin_context* ctx) {
 #include "reachability/all.inc"
 }

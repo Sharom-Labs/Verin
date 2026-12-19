@@ -12,19 +12,6 @@ CHECK_C_SYMBOL(verin_polynomial_ring_evaluate_options_init);
 CHECK_C_SYMBOL(verin_expand);
 CHECK_C_SYMBOL(verin_expand_options_init);
 CHECK_C_SYMBOL(verin_expand_lazy);
-{
-    verin_expression typed = VERIN_NO_EXPRESSION;
-    verin_expression a0 = parse(ctx, "(x+1)^2");
-    verin_value* v0 = verin_value_new_expression(a0);
-    CHECK(v0 != NULL);
-    CHECK(verin_expand(ctx, a0, NULL, &typed) == VERIN_OK);
-    verin_expression evaluated = VERIN_NO_EXPRESSION;
-    CHECK(verin_evaluate(ctx, typed, &evaluated) == VERIN_OK);
-    typed = evaluated;
-    const verin_value* args[] = { v0 };
-    check_c_result(ctx, "expand", args, 1, typed, "x^2+2*x+1");
-    verin_value_free(v0);
-}
 CHECK_C_SYMBOL(verin_factor);
 CHECK_C_SYMBOL(verin_factor_options_init);
 CHECK_C_SYMBOL(verin_factor_lazy);
@@ -59,3 +46,157 @@ CHECK_C_SYMBOL(verin_is_in_ideal);
 CHECK_C_SYMBOL(verin_is_in_ideal_options_init);
 CHECK_C_SYMBOL(verin_is_zero_dimensional);
 CHECK_C_SYMBOL(verin_is_zero_dimensional_options_init);
+{
+    verin_value* a0 = NULL;
+    CHECK(verin_value_new_text("reachability_ring_x", VERIN_NUL_TERMINATED, &a0) == VERIN_OK);
+    verin_value* result = NULL;
+    check_operation_status(ctx, verin_polynomial_ring(ctx, a0, parse(ctx, "Rationals"), NULL, &result), "verin_polynomial_ring");
+    verin_value_free(result);
+    verin_value_free(a0);
+}
+{
+    verin_expression result = VERIN_NO_EXPRESSION;
+    check_operation_status(ctx, verin_finite_field(ctx, 2, NULL, &result), "verin_finite_field");
+}
+{
+    verin_expression result = VERIN_NO_EXPRESSION;
+    check_operation_status(ctx, verin_ring(ctx, reachability_ring(ctx, 1), NULL, &result), "verin_ring");
+}
+{
+    verin_expression result = VERIN_NO_EXPRESSION;
+    check_operation_status(ctx, verin_polynomial_ring_apply(ctx, reachability_ring(ctx, 0), parse(ctx, "1/2"), NULL, &result), "verin_polynomial_ring_apply");
+}
+{
+    verin_value* a1 = verin_value_new_expression(parse(ctx, "1/2"));
+    CHECK(a1 != NULL);
+    verin_expression result = VERIN_NO_EXPRESSION;
+    check_operation_status(ctx, verin_polynomial_ring_evaluate(ctx, reachability_ring(ctx, 1), a1, NULL, &result), "verin_polynomial_ring_evaluate");
+    verin_value_free(a1);
+}
+{
+    verin_expression result = VERIN_NO_EXPRESSION;
+    check_operation_status(ctx, verin_expand(ctx, parse(ctx, "(x+1)^2"), NULL, &result), "verin_expand");
+    check_operation_status(ctx, verin_evaluate(ctx, result, &result), "observe deferred result");
+    verin_value* g0 = verin_value_new_expression(parse(ctx, "(x+1)^2"));
+    CHECK(g0 != NULL);
+    const verin_value* args[] = { g0 };
+    check_c_result(ctx, "expand", args, 1, result, "x^2+2*x+1");
+    verin_value_free(g0);
+}
+{
+    verin_expression result = VERIN_NO_EXPRESSION;
+    check_operation_status(ctx, verin_factor(ctx, parse(ctx, "1/2"), NULL, &result), "verin_factor");
+}
+{
+    verin_expression result = VERIN_NO_EXPRESSION;
+    check_operation_status(ctx, verin_cancel(ctx, parse(ctx, "1/2"), NULL, &result), "verin_cancel");
+}
+{
+    verin_expression result = VERIN_NO_EXPRESSION;
+    check_operation_status(ctx, verin_together(ctx, parse(ctx, "1/2"), NULL, &result), "verin_together");
+}
+{
+    verin_expression result = VERIN_NO_EXPRESSION;
+    check_operation_status(ctx, verin_gcd(ctx, parse(ctx, "x^2 - 1"), parse(ctx, "x - 1"), NULL, &result), "verin_gcd");
+}
+{
+    verin_expression result = VERIN_NO_EXPRESSION;
+    check_operation_status(ctx, verin_pseudo_remainder(ctx, parse(ctx, "x^2 - 1"), parse(ctx, "x - 1"), parse(ctx, "x"), NULL, &result), "verin_pseudo_remainder");
+}
+{
+    verin_value* result = NULL;
+    check_operation_status(ctx, verin_subresultants(ctx, parse(ctx, "x^2 - 1"), parse(ctx, "x - 1"), parse(ctx, "x"), NULL, &result), "verin_subresultants");
+    verin_value_free(result);
+}
+{
+    verin_expression result = VERIN_NO_EXPRESSION;
+    check_operation_status(ctx, verin_resultant(ctx, parse(ctx, "x^2 - 1"), parse(ctx, "x - 1"), parse(ctx, "x"), NULL, &result), "verin_resultant");
+}
+{
+    verin_expression result = VERIN_NO_EXPRESSION;
+    check_operation_status(ctx, verin_discriminant(ctx, parse(ctx, "x^2 - 1"), parse(ctx, "x"), NULL, &result), "verin_discriminant");
+}
+{
+    verin_value* a1_0 = verin_value_new_expression(parse(ctx, "x"));
+    CHECK(a1_0 != NULL);
+    const verin_value* a1_items[] = { a1_0 };
+    verin_value* a1 = NULL;
+    CHECK(verin_value_new_list(a1_items, 1, &a1) == VERIN_OK);
+    verin_expression result = VERIN_NO_EXPRESSION;
+    check_operation_status(ctx, verin_degree(ctx, parse(ctx, "x^2 - 1"), a1, NULL, &result), "verin_degree");
+    verin_value_free(a1);
+    verin_value_free(a1_0);
+}
+{
+    verin_value* a0_0 = verin_value_new_expression(parse(ctx, "x - 1"));
+    CHECK(a0_0 != NULL);
+    const verin_value* a0_items[] = { a0_0 };
+    verin_value* a0 = NULL;
+    CHECK(verin_value_new_list(a0_items, 1, &a0) == VERIN_OK);
+    verin_value* a1_0 = verin_value_new_expression(parse(ctx, "x"));
+    CHECK(a1_0 != NULL);
+    const verin_value* a1_items[] = { a1_0 };
+    verin_value* a1 = NULL;
+    CHECK(verin_value_new_list(a1_items, 1, &a1) == VERIN_OK);
+    verin_value* result = NULL;
+    check_operation_status(ctx, verin_groebner_basis(ctx, a0, a1, NULL, &result), "verin_groebner_basis");
+    verin_value_free(result);
+    verin_value_free(a1);
+    verin_value_free(a1_0);
+    verin_value_free(a0);
+    verin_value_free(a0_0);
+}
+{
+    verin_value* a1_0 = verin_value_new_expression(parse(ctx, "x - 1"));
+    CHECK(a1_0 != NULL);
+    const verin_value* a1_items[] = { a1_0 };
+    verin_value* a1 = NULL;
+    CHECK(verin_value_new_list(a1_items, 1, &a1) == VERIN_OK);
+    verin_value* a2_0 = verin_value_new_expression(parse(ctx, "x"));
+    CHECK(a2_0 != NULL);
+    const verin_value* a2_items[] = { a2_0 };
+    verin_value* a2 = NULL;
+    CHECK(verin_value_new_list(a2_items, 1, &a2) == VERIN_OK);
+    verin_expression result = VERIN_NO_EXPRESSION;
+    check_operation_status(ctx, verin_reduce(ctx, parse(ctx, "x^2 - 1"), a1, a2, NULL, &result), "verin_reduce");
+    verin_value_free(a2);
+    verin_value_free(a2_0);
+    verin_value_free(a1);
+    verin_value_free(a1_0);
+}
+{
+    verin_value* a1_0 = verin_value_new_expression(parse(ctx, "x - 1"));
+    CHECK(a1_0 != NULL);
+    const verin_value* a1_items[] = { a1_0 };
+    verin_value* a1 = NULL;
+    CHECK(verin_value_new_list(a1_items, 1, &a1) == VERIN_OK);
+    verin_value* a2_0 = verin_value_new_expression(parse(ctx, "x"));
+    CHECK(a2_0 != NULL);
+    const verin_value* a2_items[] = { a2_0 };
+    verin_value* a2 = NULL;
+    CHECK(verin_value_new_list(a2_items, 1, &a2) == VERIN_OK);
+    bool result = false;
+    check_operation_status(ctx, verin_is_in_ideal(ctx, parse(ctx, "x^2 - 1"), a1, a2, NULL, &result), "verin_is_in_ideal");
+    verin_value_free(a2);
+    verin_value_free(a2_0);
+    verin_value_free(a1);
+    verin_value_free(a1_0);
+}
+{
+    verin_value* a0_0 = verin_value_new_expression(parse(ctx, "x - 1"));
+    CHECK(a0_0 != NULL);
+    const verin_value* a0_items[] = { a0_0 };
+    verin_value* a0 = NULL;
+    CHECK(verin_value_new_list(a0_items, 1, &a0) == VERIN_OK);
+    verin_value* a1_0 = verin_value_new_expression(parse(ctx, "x"));
+    CHECK(a1_0 != NULL);
+    const verin_value* a1_items[] = { a1_0 };
+    verin_value* a1 = NULL;
+    CHECK(verin_value_new_list(a1_items, 1, &a1) == VERIN_OK);
+    bool result = false;
+    check_operation_status(ctx, verin_is_zero_dimensional(ctx, a0, a1, NULL, &result), "verin_is_zero_dimensional");
+    verin_value_free(a1);
+    verin_value_free(a1_0);
+    verin_value_free(a0);
+    verin_value_free(a0_0);
+}

@@ -22,5 +22,49 @@ def test_public_operation(public_operation, owner, member, mode):
     public_operation(owner, member, mode)
 
 
+def test_call_equal_to():
+    v.Expression.parse("1/2").equal_to(v.Expression.parse("1/2"))
+
+
+def test_call_not_equal_to():
+    v.Expression.parse("1/2").not_equal_to(v.Expression.parse("1/2"))
+
+
 def test_call_less_than():
     assert v.Expression.parse("x").less_than(v.Expression.parse("3")) == v.Expression.parse("x<3")
+
+
+def test_call_less_than_or_equal_to():
+    v.Expression.parse("1/2").less_than_or_equal_to(v.Expression.parse("1/2"))
+
+
+def test_call_greater_than():
+    v.Expression.parse("1/2").greater_than(v.Expression.parse("1/2"))
+
+
+def test_call_greater_than_or_equal_to():
+    v.Expression.parse("1/2").greater_than_or_equal_to(v.Expression.parse("1/2"))
+
+
+def test_call_element_of():
+    v.Expression.parse("1/2").element_of(v.Expression.parse("Reals"))
+
+
+def test_call_implies():
+    v.Expression.parse("x = 1").implies(v.Expression.parse("x = 1"))
+
+
+def test_call_always():
+    v.Expression.parse("x = 1").always()
+
+
+def test_call_sometimes():
+    v.Expression.parse("x = 1").sometimes()
+
+
+def test_call_allows():
+    v.Expression.parse("1/2").allows(v.Expression.parse("x = 1"))
+
+
+def test_call_assume():
+    v.Expression.parse("1/2").assume(v.Expression.parse("x = 1"))

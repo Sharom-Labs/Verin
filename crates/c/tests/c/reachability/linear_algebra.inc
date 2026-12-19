@@ -23,19 +23,6 @@ CHECK_C_SYMBOL(verin_trace_options_init);
 CHECK_C_SYMBOL(verin_determinant);
 CHECK_C_SYMBOL(verin_determinant_options_init);
 CHECK_C_SYMBOL(verin_determinant_lazy);
-{
-    verin_expression typed = VERIN_NO_EXPRESSION;
-    verin_expression a0 = parse(ctx, "matrix((1,2),(3,4))");
-    verin_value* v0 = verin_value_new_expression(a0);
-    CHECK(v0 != NULL);
-    CHECK(verin_determinant(ctx, a0, NULL, &typed) == VERIN_OK);
-    verin_expression evaluated = VERIN_NO_EXPRESSION;
-    CHECK(verin_evaluate(ctx, typed, &evaluated) == VERIN_OK);
-    typed = evaluated;
-    const verin_value* args[] = { v0 };
-    check_c_result(ctx, "determinant", args, 1, typed, "-2");
-    verin_value_free(v0);
-}
 CHECK_C_SYMBOL(verin_inverse);
 CHECK_C_SYMBOL(verin_inverse_options_init);
 CHECK_C_SYMBOL(verin_inverse_lazy);
@@ -74,3 +61,126 @@ CHECK_C_SYMBOL(verin_adjugate_options_init);
 CHECK_C_SYMBOL(verin_adjugate_lazy);
 CHECK_C_SYMBOL(verin_is_nilpotent);
 CHECK_C_SYMBOL(verin_is_nilpotent_options_init);
+{
+    verin_expression result = VERIN_NO_EXPRESSION;
+    check_operation_status(ctx, verin_exp(ctx, parse(ctx, "1/2"), NULL, &result), "verin_exp");
+    check_operation_status(ctx, verin_evaluate(ctx, result, &result), "observe deferred result");
+}
+{
+    verin_value* a0 = verin_value_new_expression(parse(ctx, "matrix((2,0),(0,3))"));
+    CHECK(a0 != NULL);
+    verin_expression result = VERIN_NO_EXPRESSION;
+    check_operation_status(ctx, verin_matrix(ctx, a0, NULL, &result), "verin_matrix");
+    verin_value_free(a0);
+}
+{
+    verin_expression result = VERIN_NO_EXPRESSION;
+    check_operation_status(ctx, verin_identity_matrix(ctx, 1, NULL, &result), "verin_identity_matrix");
+}
+{
+    verin_expression result = VERIN_NO_EXPRESSION;
+    check_operation_status(ctx, verin_zero_matrix(ctx, 1, 1, NULL, &result), "verin_zero_matrix");
+}
+{
+    verin_value* result = NULL;
+    check_operation_status(ctx, verin_shape(ctx, parse(ctx, "matrix((2,0),(0,3))"), NULL, &result), "verin_shape");
+    verin_value_free(result);
+}
+{
+    verin_expression result = VERIN_NO_EXPRESSION;
+    check_operation_status(ctx, verin_entry(ctx, parse(ctx, "matrix((2,0),(0,3))"), 1, 1, NULL, &result), "verin_entry");
+}
+{
+    verin_expression result = VERIN_NO_EXPRESSION;
+    check_operation_status(ctx, verin_transpose(ctx, parse(ctx, "matrix((2,0),(0,3))"), NULL, &result), "verin_transpose");
+}
+{
+    verin_expression result = VERIN_NO_EXPRESSION;
+    check_operation_status(ctx, verin_matrix_add(ctx, parse(ctx, "matrix((2,0),(0,3))"), parse(ctx, "matrix((2,0),(0,3))"), NULL, &result), "verin_matrix_add");
+}
+{
+    verin_expression result = VERIN_NO_EXPRESSION;
+    check_operation_status(ctx, verin_matrix_multiply(ctx, parse(ctx, "matrix((2,0),(0,3))"), parse(ctx, "matrix((2,0),(0,3))"), NULL, &result), "verin_matrix_multiply");
+}
+{
+    verin_expression result = VERIN_NO_EXPRESSION;
+    check_operation_status(ctx, verin_trace(ctx, parse(ctx, "matrix((2,0),(0,3))"), NULL, &result), "verin_trace");
+}
+{
+    verin_expression result = VERIN_NO_EXPRESSION;
+    check_operation_status(ctx, verin_determinant(ctx, parse(ctx, "matrix((1,2),(3,4))"), NULL, &result), "verin_determinant");
+    check_operation_status(ctx, verin_evaluate(ctx, result, &result), "observe deferred result");
+    verin_value* g0 = verin_value_new_expression(parse(ctx, "matrix((1,2),(3,4))"));
+    CHECK(g0 != NULL);
+    const verin_value* args[] = { g0 };
+    check_c_result(ctx, "determinant", args, 1, result, "-2");
+    verin_value_free(g0);
+}
+{
+    verin_expression result = VERIN_NO_EXPRESSION;
+    check_operation_status(ctx, verin_inverse(ctx, parse(ctx, "matrix((2,0),(0,3))"), NULL, &result), "verin_inverse");
+    check_operation_status(ctx, verin_evaluate(ctx, result, &result), "observe deferred result");
+}
+{
+    verin_expression result = VERIN_NO_EXPRESSION;
+    check_operation_status(ctx, verin_linear_solve(ctx, parse(ctx, "matrix((2,0),(0,3))"), parse(ctx, "matrix((4,), (9,))"), NULL, &result), "verin_linear_solve");
+}
+{
+    verin_expression result = VERIN_NO_EXPRESSION;
+    check_operation_status(ctx, verin_row_reduce(ctx, parse(ctx, "matrix((2,0),(0,3))"), NULL, &result), "verin_row_reduce");
+}
+{
+    verin_value* result = NULL;
+    check_operation_status(ctx, verin_pivot_columns(ctx, parse(ctx, "matrix((2,0),(0,3))"), NULL, &result), "verin_pivot_columns");
+    verin_value_free(result);
+}
+{
+    verin_expression result = VERIN_NO_EXPRESSION;
+    check_operation_status(ctx, verin_rank(ctx, parse(ctx, "matrix((2,0),(0,3))"), NULL, &result), "verin_rank");
+}
+{
+    verin_value* result = NULL;
+    check_operation_status(ctx, verin_null_space(ctx, parse(ctx, "matrix((2,0),(0,3))"), NULL, &result), "verin_null_space");
+    verin_value_free(result);
+}
+{
+    verin_expression result = VERIN_NO_EXPRESSION;
+    check_operation_status(ctx, verin_characteristic_polynomial(ctx, parse(ctx, "matrix((2,0),(0,3))"), parse(ctx, "x"), NULL, &result), "verin_characteristic_polynomial");
+}
+{
+    verin_expression result = VERIN_NO_EXPRESSION;
+    check_operation_status(ctx, verin_matrix_power(ctx, parse(ctx, "matrix((2,0),(0,3))"), 1, NULL, &result), "verin_matrix_power");
+    check_operation_status(ctx, verin_evaluate(ctx, result, &result), "observe deferred result");
+}
+{
+    verin_expression result = VERIN_NO_EXPRESSION;
+    check_operation_status(ctx, verin_echelon_form(ctx, parse(ctx, "matrix((2,0),(0,3))"), NULL, &result), "verin_echelon_form");
+}
+{
+    verin_value* result = NULL;
+    check_operation_status(ctx, verin_row_space(ctx, parse(ctx, "matrix((2,0),(0,3))"), NULL, &result), "verin_row_space");
+    verin_value_free(result);
+}
+{
+    verin_value* result = NULL;
+    check_operation_status(ctx, verin_column_space(ctx, parse(ctx, "matrix((2,0),(0,3))"), NULL, &result), "verin_column_space");
+    verin_value_free(result);
+}
+{
+    verin_expression result = VERIN_NO_EXPRESSION;
+    check_operation_status(ctx, verin_cofactor(ctx, parse(ctx, "matrix((2,0),(0,3))"), 1, 1, NULL, &result), "verin_cofactor");
+}
+{
+    verin_expression result = VERIN_NO_EXPRESSION;
+    check_operation_status(ctx, verin_cofactor_matrix(ctx, parse(ctx, "matrix((2,0),(0,3))"), NULL, &result), "verin_cofactor_matrix");
+    check_operation_status(ctx, verin_evaluate(ctx, result, &result), "observe deferred result");
+}
+{
+    verin_expression result = VERIN_NO_EXPRESSION;
+    check_operation_status(ctx, verin_adjugate(ctx, parse(ctx, "matrix((2,0),(0,3))"), NULL, &result), "verin_adjugate");
+    check_operation_status(ctx, verin_evaluate(ctx, result, &result), "observe deferred result");
+}
+{
+    verin_expression result = VERIN_NO_EXPRESSION;
+    check_operation_status(ctx, verin_is_nilpotent(ctx, parse(ctx, "matrix((2,0),(0,3))"), NULL, &result), "verin_is_nilpotent");
+}

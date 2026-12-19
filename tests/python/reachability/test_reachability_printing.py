@@ -10,3 +10,11 @@ import verin as v
 ])
 def test_public_operation(public_operation, owner, member, mode):
     public_operation(owner, member, mode)
+
+
+def test_call_to_text():
+    v.Expression.parse("1/2").to_text()
+
+
+def test_call_to_python():
+    v.Expression.parse("1/2").to_python()

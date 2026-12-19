@@ -5,6 +5,7 @@ use verin::*;
 use crate::support::with_ctx;
 
 #[test]
+#[rustfmt::skip]
 fn unit_reaches_the_public_rust_api() {
     with_ctx(|ctx| {
         let observed = ctx.unit("m", Default::default())?;
@@ -14,12 +15,72 @@ fn unit_reaches_the_public_rust_api() {
 }
 
 #[test]
+#[rustfmt::skip]
+fn quantity_kind_reaches_the_public_rust_api() {
+    with_ctx(|ctx| {
+        let _ = ctx.quantity_kind("length", Default::default())?;
+        Ok(())
+    });
+}
+
+#[test]
+#[rustfmt::skip]
+fn unit_catalogue_reaches_the_public_rust_api() {
+    with_ctx(|ctx| {
+        let _ = ctx.unit_catalogue(Default::default())?;
+        Ok(())
+    });
+}
+
+#[test]
+#[rustfmt::skip]
 fn convert_units_reaches_the_public_rust_api() {
     with_ctx(|ctx| {
-        let a0 = ctx.parse("1[km]", Default::default())?;
-        let a1 = ctx.parse("[m]", Default::default())?;
-        let observed = ctx.convert_units(a0, Value::Expr(a1), Default::default())?;
+        let observed = ctx.convert_units(
+            ctx.parse("1[km]", Default::default())?,
+            Value::Expr(ctx.parse("[m]", Default::default())?),
+            Default::default(),
+        )?;
         assert_eq!(observed, ctx.parse("1000[m]", Default::default())?);
+        Ok(())
+    });
+}
+
+#[test]
+#[rustfmt::skip]
+fn as_kind_reaches_the_public_rust_api() {
+    with_ctx(|ctx| {
+        let _ = ctx.as_kind(
+            ctx.parse("1[m]", Default::default())?,
+            ctx.parse("Quantities(0, Reals)", Default::default())?,
+            Default::default(),
+        )?;
+        Ok(())
+    });
+}
+
+#[test]
+#[rustfmt::skip]
+fn temperature_at_reaches_the_public_rust_api() {
+    with_ctx(|ctx| {
+        let _ = ctx.temperature_at(
+            ctx.parse("[celsius]", Default::default())?,
+            ctx.parse("1/2", Default::default())?,
+            Default::default(),
+        )?;
+        Ok(())
+    });
+}
+
+#[test]
+#[rustfmt::skip]
+fn temperature_difference_reaches_the_public_rust_api() {
+    with_ctx(|ctx| {
+        let _ = ctx.temperature_difference(
+            ctx.parse("[celsius]", Default::default())?,
+            ctx.parse("1/2", Default::default())?,
+            Default::default(),
+        )?;
         Ok(())
     });
 }

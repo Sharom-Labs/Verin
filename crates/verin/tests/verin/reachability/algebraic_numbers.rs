@@ -5,12 +5,64 @@ use verin::*;
 use crate::support::with_ctx;
 
 #[test]
+#[rustfmt::skip]
+fn root_of_reaches_the_public_rust_api() {
+    with_ctx(|ctx| {
+        let _ = ctx.root_of(
+            ctx.parse("x^2 - 2", Default::default())?,
+            ctx.parse("x", Default::default())?,
+            &Integer::from_i64(0),
+            Default::default(),
+        )?;
+        Ok(())
+    });
+}
+
+#[test]
+#[rustfmt::skip]
+fn all_roots_reaches_the_public_rust_api() {
+    with_ctx(|ctx| {
+        let _ = ctx.all_roots(
+            ctx.parse("x^2 - 2", Default::default())?,
+            ctx.parse("x", Default::default())?,
+            Default::default(),
+        )?;
+        Ok(())
+    });
+}
+
+#[test]
+#[rustfmt::skip]
+fn real_roots_reaches_the_public_rust_api() {
+    with_ctx(|ctx| {
+        let _ = ctx.real_roots(
+            ctx.parse("x^2 - 2", Default::default())?,
+            ctx.parse("x", Default::default())?,
+            Default::default(),
+        )?;
+        Ok(())
+    });
+}
+
+#[test]
+#[rustfmt::skip]
 fn minimal_polynomial_reaches_the_public_rust_api() {
     with_ctx(|ctx| {
-        let a0 = ctx.parse("sqrt(2)", Default::default())?;
-        let a1 = ctx.parse("x", Default::default())?;
-        let observed = ctx.minimal_polynomial(a0, a1, Default::default())?;
+        let observed = ctx.minimal_polynomial(
+            ctx.parse("sqrt(2)", Default::default())?,
+            ctx.parse("x", Default::default())?,
+            Default::default(),
+        )?;
         assert_eq!(observed, ctx.parse("x^2-2", Default::default())?);
+        Ok(())
+    });
+}
+
+#[test]
+#[rustfmt::skip]
+fn to_root_reaches_the_public_rust_api() {
+    with_ctx(|ctx| {
+        let _ = ctx.to_root(ctx.parse("sqrt(2)", Default::default())?, Default::default())?;
         Ok(())
     });
 }

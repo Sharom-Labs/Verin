@@ -14,3 +14,7 @@ def test_public_operation(public_operation, owner, member, mode):
 
 def test_call_parse():
     assert v.Expression.parse("2*x+x") == v.Expression.parse("3*x")
+
+
+def test_call_characters():
+    v.characters()

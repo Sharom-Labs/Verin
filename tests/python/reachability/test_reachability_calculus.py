@@ -24,5 +24,57 @@ def test_public_operation(public_operation, owner, member, mode):
     public_operation(owner, member, mode)
 
 
+def test_call_sum():
+    v.Expression.parse("x").sum(v.Expression.parse("x"), v.Expression.parse("(1, 3)")).evaluate()
+
+
+def test_call_product():
+    v.Expression.parse("x").product(v.Expression.parse("x"), v.Expression.parse("(1, 3)"))
+
+
+def test_call_no_limit_left():
+    v.Expression.parse("no_limit(1/x, x, 0, one_sided_limits(-infinity, infinity))").left
+
+
+def test_call_no_limit_right():
+    v.Expression.parse("no_limit(1/x, x, 0, one_sided_limits(-infinity, infinity))").right
+
+
+def test_call_no_limit_bounds():
+    v.Expression.parse("no_limit(1/x, x, 0, one_sided_limits(-infinity, infinity))").bounds
+
+
 def test_call_derivative():
     assert v.Expression.parse("x^3").derivative(v.Expression.parse("x")) == v.Expression.parse("3*x^2")
+
+
+def test_call_jacobian():
+    v.Expression.parse("matrix((x,), (x^2,))").jacobian([v.Expression.parse("x")])
+
+
+def test_call_series_expansion():
+    v.Expression.parse("x^2").series_expansion(v.Expression.parse("x"), up_to=v.Expression.parse("3"))
+
+
+def test_call_without_big_o():
+    v.Expression.parse("truncated_series(x, 0, 0, 0, 3, 0, 1, 1, 1/2)").without_big_o()
+
+
+def test_call_big_o():
+    v.Expression.parse("truncated_series(x, 0, 0, 0, 3, 0, 1, 1, 1/2)").big_o()
+
+
+def test_call_up_to():
+    v.Expression.parse("truncated_series(x, 0, 0, 0, 3, 0, 1, 1, 1/2)").up_to()
+
+
+def test_call_general_term():
+    v.Expression.parse("truncated_series(x, 0, 0, 0, 3, 0, 1, 1, 1/2)").general_term
+
+
+def test_call_coefficient_of():
+    v.Expression.parse("truncated_series(x, 0, 0, 0, 3, 0, 1, 1, 1/2)").coefficient_of(v.Expression.parse("x^2"))
+
+
+def test_call_limit():
+    v.Expression.parse("x^2").limit(v.Expression.parse("x"), to=v.Expression.parse("0"))

@@ -3,19 +3,25 @@ CHECK_C_SYMBOL(verin_operator_from_formula);
 CHECK_C_SYMBOL(verin_operator_from_formula_options_init);
 CHECK_C_SYMBOL(verin_operator_apply);
 CHECK_C_SYMBOL(verin_operator_apply_options_init);
-{
-    verin_expression typed = VERIN_NO_EXPRESSION;
-    verin_expression a0 = parse(ctx, "Operator((f ↦ f))");
-    verin_value* v0 = verin_value_new_expression(a0);
-    CHECK(v0 != NULL);
-    verin_expression a1 = parse(ctx, "sin");
-    verin_value* v1 = verin_value_new_expression(a1);
-    CHECK(v1 != NULL);
-    CHECK(verin_operator_apply(ctx, a0, a1, NULL, &typed) == VERIN_OK);
-    const verin_value* args[] = { v0, v1 };
-    check_c_result(ctx, "operator.apply", args, 2, typed, "sin");
-    verin_value_free(v0);
-    verin_value_free(v1);
-}
 CHECK_C_SYMBOL(verin_operator_is_linear);
 CHECK_C_SYMBOL(verin_operator_is_linear_options_init);
+{
+    verin_expression result = VERIN_NO_EXPRESSION;
+    check_operation_status(ctx, verin_operator_from_formula(ctx, parse(ctx, "(f ↦ f)"), NULL, &result), "verin_operator_from_formula");
+}
+{
+    verin_expression result = VERIN_NO_EXPRESSION;
+    check_operation_status(ctx, verin_operator_apply(ctx, parse(ctx, "Operator((f ↦ f))"), parse(ctx, "sin"), NULL, &result), "verin_operator_apply");
+    verin_value* g0 = verin_value_new_expression(parse(ctx, "Operator((f ↦ f))"));
+    CHECK(g0 != NULL);
+    verin_value* g1 = verin_value_new_expression(parse(ctx, "sin"));
+    CHECK(g1 != NULL);
+    const verin_value* args[] = { g0, g1 };
+    check_c_result(ctx, "operator.apply", args, 2, result, "sin");
+    verin_value_free(g1);
+    verin_value_free(g0);
+}
+{
+    verin_truth result = VERIN_UNKNOWN;
+    check_operation_status(ctx, verin_operator_is_linear(ctx, parse(ctx, "Operator((f ↦ f))"), NULL, &result), "verin_operator_is_linear");
+}

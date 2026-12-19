@@ -5,11 +5,14 @@ use verin::*;
 use crate::support::with_ctx;
 
 #[test]
+#[rustfmt::skip]
 fn integrate_reaches_the_public_rust_api() {
     with_ctx(|ctx| {
-        let a0 = ctx.parse("x", Default::default())?;
-        let a1 = ctx.parse("x", Default::default())?;
-        let observed = ctx.integrate(a0, a1, Default::default())?;
+        let observed = ctx.integrate(
+            ctx.parse("x", Default::default())?,
+            ctx.parse("x", Default::default())?,
+            Default::default(),
+        )?;
         assert_eq!(observed, ctx.parse("x^2/2", Default::default())?);
         Ok(())
     });

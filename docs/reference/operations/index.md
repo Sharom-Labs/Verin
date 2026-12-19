@@ -20,3 +20,5 @@ These reference skeletons describe the implemented interfaces. See the
 - [`simplification`](simplification.md)
 - [`solving`](solving.md)
 - [`integration`](integration.md)
+
+- [Eager recording in Python](recording.md)
