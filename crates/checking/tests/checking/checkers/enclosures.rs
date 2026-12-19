@@ -236,7 +236,7 @@ fn an_ordinary_real_enclosure_stays_within_its_allocation_budget() {
         let half = fraction(ctx, 1, 2);
         let root = ctx.power(int(ctx, 5), half)?;
         for (source, name, left, right, budget) in [
-            (exp, "exp(5/4)", 3, 4, 1),
+            (exp, "exp(5/4)", 3, 4, 0),
             (
                 call(ctx, BuiltinFunction::Exp, int(ctx, 2)),
                 "exp(2)",
@@ -249,7 +249,7 @@ fn an_ordinary_real_enclosure_stays_within_its_allocation_budget() {
                 "sqrt(5/4)",
                 1,
                 2,
-                1,
+                0,
             ),
             (
                 ctx.multiply(fraction(ctx, -1, 4), root)?,

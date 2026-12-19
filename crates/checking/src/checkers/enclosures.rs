@@ -21,7 +21,9 @@ use super::gaussian::Gaussian;
 pub(crate) const ENCLOSURE: &str = "enclosure";
 
 /// A unary hook for a precision and one (real) or two (complex) exact
-/// dyadics, each given by a mantissa and exponent. The result is the usual box.
+/// dyadics, each given by a mantissa and exponent. The result is the usual
+/// box, or for a real point an odd word `m` bounding the result between
+/// `(m - 1) * 2^-61` and `(m + 1) * 2^-61`.
 const POINT_ENCLOSURE: &str = "point_enclosure";
 
 /// The registry property of functions whose calls are constants whatever
@@ -81,14 +83,17 @@ fn decode(value: Value) -> Option<ComplexBox> {
 }
 
 fn decode_result(value: Value) -> Result<ComplexBox, Error> {
-    decode(value).ok_or_else(|| {
-        Error::new(
-            ErrorKind::InvalidArgument {
-                parameter: ENCLOSURE.into(),
-            },
-            "an enclosure hook returned something other than a box",
-        )
-    })
+    decode(value).ok_or_else(invalid_box)
+}
+
+#[cold]
+fn invalid_box() -> Error {
+    Error::new(
+        ErrorKind::InvalidArgument {
+            parameter: ENCLOSURE.into(),
+        },
+        "an enclosure hook returned an invalid box",
+    )
 }
 
 /// The evaluation a box computation gives: `Undefined` where the value is
@@ -207,13 +212,24 @@ impl<'c, 'w> Enclosures<'c, 'w> {
             return None;
         };
         let bits = Value::Integer(Integer::from_u64(precision));
-        let result = if value.is_real() {
-            hook(self.ctx, &[bits, a, b])
-        } else {
-            let [c, d] = component(&value.imaginary)?;
-            hook(self.ctx, &[bits, a, b, c, d])
-        };
-        Some(result.and_then(decode_result))
+        if value.is_real() {
+            return Some(hook(self.ctx, &[bits, a, b]).and_then(|result| {
+                if let Value::Integer(m) = result {
+                    if !m.to_i64().is_some_and(|m| m & 1 != 0) {
+                        return Err(invalid_box());
+                    }
+                    let midpoint = Dyadic::from_parts(m, -61)?;
+                    Ok(ComplexBox::real(Ball::new(
+                        midpoint,
+                        &Dyadic::power_of_two(-61),
+                    )?))
+                } else {
+                    decode_result(result)
+                }
+            }));
+        }
+        let [c, d] = component(&value.imaginary)?;
+        Some(hook(self.ctx, &[bits, a, b, c, d]).and_then(decode_result))
     }
 
     /// `function(arguments)` on boxes through its hook.

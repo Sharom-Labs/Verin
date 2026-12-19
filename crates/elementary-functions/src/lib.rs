@@ -73,7 +73,8 @@ pub const ENCLOSURE: &str = "enclosure";
 
 // Optional unary convention for an exact dyadic point: the precision,
 // then the real and optional imaginary mantissa/exponent pairs. The
-// result is the same box as for the usual ENCLOSURE property.
+// result is the usual box or, for a real point, an odd word `m` whose
+// interval is [(m-1) * 2^-61, (m+1) * 2^-61].
 const POINT_ENCLOSURE: &str = "point_enclosure";
 
 /// The per-function property `Flag(true)` of a total function: a call is
@@ -193,7 +194,12 @@ pub fn register(builder: &mut RegistryBuilder) -> Result<(), RegistrationError> 
         let id = builder.builtin_function(function, descriptor(name, 1, Some(construct), facts))?;
         if let Some(hook) = enclosure {
             builder.function_property(id, key, PropertyValue::Native(hook))?;
-            builder.function_property(id, point, PropertyValue::Native(hook))?;
+            let at_point = match function {
+                BuiltinFunction::Exp => enclosure::exp_point,
+                BuiltinFunction::Sqrt => enclosure::sqrt_point,
+                _ => hook,
+            };
+            builder.function_property(id, point, PropertyValue::Native(at_point))?;
         }
         if matches!(
             function,
@@ -315,7 +321,13 @@ fn register_named(
         ))?;
         builder.function_property(id, key, PropertyValue::Native(enclosure))?;
         if named.arity() == 1 {
-            builder.function_property(id, point, PropertyValue::Native(enclosure))?;
+            let at_point = match named {
+                Named::Sinh => enclosure::sinh_point,
+                Named::Cosh => enclosure::cosh_point,
+                Named::Tanh => enclosure::tanh_point,
+                _ => enclosure,
+            };
+            builder.function_property(id, point, PropertyValue::Native(at_point))?;
         }
         if named.is_total() {
             builder.function_property(id, total, PropertyValue::Flag(true))?;

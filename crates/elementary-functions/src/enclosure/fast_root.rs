@@ -158,6 +158,30 @@ fn enclose_shifted(word: u64, shift: u64, bits: u64, run: &Run) -> Result<(Integ
     Ok((append_correction(&s, &q, k), false))
 }
 
+/// The root grid and the shift of the radicand on its square grid.
+fn point_grid(exponent: i64, length: u64, precision: u64) -> (i128, i128) {
+    let top = i128::from(exponent) + i128::from(length);
+    let grid = (top - 1).div_euclid(2) - i128::from(precision);
+    (grid, i128::from(exponent) - 2 * grid)
+}
+
+/// A short positive root whose ordinary bracket is one cell on the
+/// `2^-60` grid. Return its odd midpoint without constructing a box.
+pub(super) fn point_cell(word: i64, exponent: i64, precision: u64) -> Option<i64> {
+    if word <= 0 || precision > 64 {
+        return None;
+    }
+    let length = u64::from(64 - word.leading_zeros());
+    let (grid, shift) = point_grid(exponent, length, precision);
+    if grid != -60 || shift < 0 || i128::from(length) + shift > 124 {
+        return None;
+    }
+    let shift = shift as u64;
+    let (root, remainder) = stack_shifted_root(word as u64, shift, length + shift);
+    // An exact root remains an exact point on the ordinary path.
+    (remainder != 0).then_some((2 * root + 1) as i64)
+}
+
 fn point(x: &Dyadic, precision: u64, run: &Run) -> Result<Ball> {
     if x.is_zero() {
         return Ok(zero());
@@ -168,9 +192,7 @@ fn point(x: &Dyadic, precision: u64, run: &Run) -> Result<Ball> {
     // Choose a grid with at least `precision` significant root bits.
     // Taking floor of the scaled radicand before taking floor sqrt does
     // not move the answer across an integer square.
-    let top = x.exponent() as i128 + x.mantissa().bit_length() as i128;
-    let exponent = (top - 1).div_euclid(2) - precision as i128;
-    let shift = x.exponent() as i128 - 2 * exponent;
+    let (exponent, shift) = point_grid(x.exponent(), x.mantissa().bit_length(), precision);
     let exponent = i64::try_from(exponent).map_err(|_| ArithmeticError::ExponentOutOfRange)?;
     let (root, exact) = if shift >= 0
         && let Some(word) = x.mantissa().to_i64()

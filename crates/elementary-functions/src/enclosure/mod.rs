@@ -168,6 +168,62 @@ fn nullary(
     Ok(encode(&constant(bits, ctx.run())?))
 }
 
+fn real_point_series(
+    ctx: &Ctx<'_>,
+    args: &[Value],
+    mode: short_series::RealSeries,
+    fallback: verin_kernel::Implementation,
+) -> Result<Value, Error> {
+    if let [
+        Value::Integer(bits),
+        Value::Integer(word),
+        Value::Integer(exponent),
+    ] = args
+        && let (Some(bits @ 1..=61), Some(exponent @ -24..=1)) = (bits.to_i64(), exponent.to_i64())
+        && word.to_i64().is_some()
+        && let Some(cell) = short_series::real_point(
+            &Dyadic::from_parts(word.clone(), exponent)?,
+            bits as u64,
+            mode,
+            ctx.run(),
+        )?
+    {
+        return Ok(cell);
+    }
+    fallback(ctx, args)
+}
+
+pub(crate) fn exp_point(ctx: &Ctx<'_>, args: &[Value]) -> Result<Value, Error> {
+    real_point_series(ctx, args, short_series::RealSeries::Exp, exp)
+}
+
+pub(crate) fn sinh_point(ctx: &Ctx<'_>, args: &[Value]) -> Result<Value, Error> {
+    real_point_series(ctx, args, short_series::RealSeries::Sinh, sinh)
+}
+
+pub(crate) fn cosh_point(ctx: &Ctx<'_>, args: &[Value]) -> Result<Value, Error> {
+    real_point_series(ctx, args, short_series::RealSeries::Cosh, cosh)
+}
+
+pub(crate) fn tanh_point(ctx: &Ctx<'_>, args: &[Value]) -> Result<Value, Error> {
+    real_point_series(ctx, args, short_series::RealSeries::Tanh, tanh)
+}
+
+pub(crate) fn sqrt_point(ctx: &Ctx<'_>, args: &[Value]) -> Result<Value, Error> {
+    if let [
+        Value::Integer(bits),
+        Value::Integer(word),
+        Value::Integer(exponent),
+    ] = args
+        && let (Some(bits @ 1..=64), Some(word), Some(exponent)) =
+            (bits.to_i64(), word.to_i64(), exponent.to_i64())
+        && let Some(midpoint) = fast_root::point_cell(word, exponent, bits as u64)
+    {
+        return Ok(Value::Integer(Integer::from_i64(midpoint)));
+    }
+    sqrt(ctx, args)
+}
+
 pub(crate) fn exp(ctx: &Ctx<'_>, arguments: &[Value]) -> Result<Value, Error> {
     unary(ctx, arguments, hooks::exp)
 }

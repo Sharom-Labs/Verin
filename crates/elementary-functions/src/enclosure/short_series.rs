@@ -126,6 +126,23 @@ impl Fixed {
         })
     }
 
+    /// A single cell on the 2^-60 grid, represented by its odd midpoint
+    /// on the half-step grid. Both ends of the fixed-point box must lie
+    /// in the same cell. If not, retain the original enclosure.
+    fn cell(self, bits: u64) -> Option<i64> {
+        let shift = u32::try_from((-60i64).checked_sub(self.exponent)?).ok()?;
+        let error = i128::try_from(self.error).ok()?;
+        let lo = self.midpoint.checked_sub(error)?.checked_shr(shift)?;
+        let hi = self.midpoint.checked_add(error)?.checked_shr(shift)?;
+        if lo != hi {
+            return None;
+        }
+        let m = i64::try_from(lo.checked_mul(2)?.checked_add(1)?).ok()?;
+        // Do not trade away relative accuracy near zero for a shorter
+        // return value. The midpoint needs at least `bits` binary digits.
+        (m.unsigned_abs() >= 1 << (bits - 1)).then_some(m)
+    }
+
     fn output(self, bits: u64) -> Result<Ball> {
         // At ordinary working precision keep the signed mantissa inline.
         // The radius includes all discarded bits before it is rounded up.
@@ -204,6 +221,53 @@ pub(super) fn exp(z: &Complex, bits: u64, run: &Run) -> Result<Option<Complex>> 
     }))
 }
 
+/// Real-point shortcuts outside the enclosure kernels. A compact result
+/// carries one already-proved cell; other successful short sums keep
+/// their ordinary ball without repeating any series work.
+#[derive(Clone, Copy)]
+pub(super) enum RealSeries {
+    Exp,
+    Sinh,
+    Cosh,
+    Tanh,
+}
+
+pub(super) fn real_point(
+    x: &Dyadic,
+    bits: u64,
+    mode: RealSeries,
+    run: &Run,
+) -> Result<Option<verin_kernel::Value>> {
+    use verin_kernel::Value;
+    let Some(sum) = sum_point(x, bits, false, run)? else {
+        return Ok(None);
+    };
+    let value = match mode {
+        RealSeries::Exp => sum.on_grid(sum.even + sum.odd),
+        RealSeries::Sinh => sum.on_grid(sum.odd),
+        RealSeries::Cosh => sum.on_grid(sum.even),
+        RealSeries::Tanh => {
+            let Some(quotient) = sum
+                .on_grid(sum.odd)
+                .narrow()
+                .over(sum.on_grid(sum.even).narrow())
+            else {
+                return Ok(None);
+            };
+            quotient
+        }
+    };
+    if let Some(m) = value.cell(bits) {
+        return Ok(Some(Value::Integer(Integer::from_i64(m))));
+    }
+    let ball = if matches!(mode, RealSeries::Tanh) {
+        value.ball()?
+    } else {
+        value.output(bits)?
+    };
+    Ok(Some(super::encode(&Complex::real(ball))))
+}
+
 /// Exact division by a small series index using native word division.
 /// Split off 56 low bits: the remainder of the first division then fits
 /// beside them in another word. The series kernel bounds `index` below 128.
@@ -221,10 +285,16 @@ fn divide_term(value: u128, index: u64) -> u128 {
 }
 
 fn sum(x: &Ball, precision: u64, alternating: bool, run: &Run) -> Result<Option<Sum>> {
-    if !x.is_exact() || precision > 96 {
+    if !x.is_exact() {
         return Ok(None);
     }
-    let dyadic = x.midpoint();
+    sum_point(x.midpoint(), precision, alternating, run)
+}
+
+fn sum_point(dyadic: &Dyadic, precision: u64, alternating: bool, run: &Run) -> Result<Option<Sum>> {
+    if precision > 96 {
+        return Ok(None);
+    }
     if dyadic.is_zero() {
         return Ok(Some(Sum {
             even: 1,

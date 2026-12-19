@@ -2,6 +2,7 @@
 //! poles of `tanh`, saturation, and argument radii.
 
 use verin_arithmetic::{Ball, Dyadic, Integer};
+use verin_checking::checkers::{ClosedEvaluation, RealComponent, evaluate_closed};
 
 use super::boxes::*;
 use crate::*;
@@ -113,6 +114,19 @@ fn hyperbolic_real_points() {
     with_ctx(|ctx| {
         for bits in [61, 64] {
             check_some(ctx, ROWS, &[0, 1, 2, 5, 6, 9, 10], bits);
+        }
+        for &(name, argument, _, value, _) in ROWS.iter().filter(|row| row.2 == "0") {
+            let function = ctx.registry().function(name).unwrap();
+            let source = ctx.construct(function, &[ctx.rational(decimal(argument))?])?;
+            let ClosedEvaluation::Real(RealComponent::Enclosed(ball)) =
+                evaluate_closed(ctx, source, 61)?
+            else {
+                panic!("expected a real enclosure for {name}({argument})");
+            };
+            assert!(
+                holds(&ball, value),
+                "{name}({argument}) misses its reference"
+            );
         }
         Ok(())
     })
