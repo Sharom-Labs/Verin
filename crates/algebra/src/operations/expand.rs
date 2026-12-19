@@ -21,7 +21,7 @@ pub(crate) fn expand_operation(ctx: &Ctx<'_>, arguments: &[Value]) -> Result<Val
     {
         return Ok(Value::Expr(ctx.force(*e)?));
     }
-    guarded_operation(ctx, "expand", "expansion", arguments, |value| {
+    guarded_operation(ctx, "expand", "expansion", arguments, |value, _| {
         Ok((expand(ctx, value, &mut IdMap::default())?, Vec::new()))
     })
 }

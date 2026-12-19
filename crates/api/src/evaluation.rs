@@ -16,7 +16,19 @@ pub fn evaluate_outcome(ctx: &Ctx<'_>, name: &str, e: Expr) -> Result<CallOutcom
     })
 }
 
+/// Dynamic evaluation also returns completed scalars, lists and truth values.
+#[doc(hidden)]
+pub fn evaluate_dynamic(ctx: &Ctx<'_>, e: Expr) -> Result<(CallOutcome, Option<String>), Error> {
+    match crate::retry::retry_value(ctx, e) {
+        Ok(Some((outcome, name))) => Ok((outcome, Some(name))),
+        Ok(None) => evaluate_outcome(ctx, "evaluate", e).map(|result| (result, None)),
+        Err(error) => crate::capture_interrupt(ctx, "evaluate", &[Value::Expr(e)], Err(error))
+            .map(|result| (result, None)),
+    }
+}
+
 fn materialize(ctx: &Ctx<'_>, root: Expr) -> Result<Expr, Error> {
+    let stopped = ctx.registry().property_key("unevaluated_operation");
     let mut memo = HashMap::new();
     let mut stack = vec![(root, false)];
     while let Some((e, rebuilding)) = stack.pop() {
@@ -26,6 +38,16 @@ fn materialize(ctx: &Ctx<'_>, root: Expr) -> Result<Expr, Error> {
         ctx.check()?;
         let node = ctx.view(e)?;
         if !rebuilding {
+            if let NodeView::Call { function, .. } = node
+                && let Some(verin_kernel::PropertyValue::Text(reason)) =
+                    stopped.and_then(|key| ctx.property(function, key))
+                && verin_incomplete::Reason::from_key(reason).is_some()
+            {
+                // A diagnostic's inputs are an inert retry recipe, not work
+                // the exact evaluator or hold release may do independently.
+                memo.insert(e, e);
+                continue;
+            }
             stack.push((e, true));
             let mut push = |children: &[Expr]| stack.extend(children.iter().map(|&x| (x, false)));
             match node {

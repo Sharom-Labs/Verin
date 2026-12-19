@@ -13,7 +13,7 @@ use super::guarded_operation;
 use crate::convert::{Exponent, exponent, product, sum};
 
 pub(crate) fn together_operation(ctx: &Ctx<'_>, arguments: &[Value]) -> Result<Value, Error> {
-    guarded_operation(ctx, "together", "expansion", arguments, |value| {
+    guarded_operation(ctx, "together", "expansion", arguments, |value, _| {
         // `a/b + c/d = (a·d + b·c)/(b·d)` fails where a part may be
         // infinite (`1/x + 1/x` is 0 at `x = ∞`, `2·x/x²` is undefined
         // there): such a value is left as built, as `expand` leaves it.

@@ -34,6 +34,23 @@ pub(crate) fn integrate<K: Factoring>(
     numerator: &Polynomial<K::Element>,
     denominator: &Polynomial<K::Element>,
 ) -> Result<Antiderivative<K::Element>, Error> {
+    integrate_observing(k, numerator, denominator, None)
+}
+
+/// Invariant at the logarithmic boundary: derivative(known) + remaining
+/// equals the input rational function. The remaining numerator is proper
+/// and the denominator is square-free, so no Hermite work is repeated.
+pub(crate) struct Checkpoint<E> {
+    pub(crate) known: Pair<E>,
+    pub(crate) remaining: Pair<E>,
+}
+
+pub(crate) fn integrate_observing<K: Factoring>(
+    k: &K,
+    numerator: &Polynomial<K::Element>,
+    denominator: &Polynomial<K::Element>,
+    checkpoint: Option<&mut Option<Checkpoint<K::Element>>>,
+) -> Result<Antiderivative<K::Element>, Error> {
     // Lowest terms with a monic denominator.
     let common = polynomial::gcd(k, numerator, denominator)?;
     let mut a = polynomial::divide_with_remainder(k, numerator, &common)?.0;
@@ -69,6 +86,15 @@ pub(crate) fn integrate<K: Factoring>(
         )?;
         (sum, denominator)
     };
+    if let Some(checkpoint) = checkpoint
+        && !numerator.is_zero()
+        && !remainder.is_zero()
+    {
+        *checkpoint = Some(Checkpoint {
+            known: (numerator.clone(), denominator.clone()),
+            remaining: (remainder.clone(), reduced.squarefree.clone()),
+        });
+    }
     let logarithms = logarithm::terms(k, &remainder, &reduced.squarefree)?;
     Ok(Antiderivative {
         numerator,

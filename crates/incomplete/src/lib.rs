@@ -2,12 +2,17 @@
 //! stopped call, and neither its name nor its text options are math symbols.
 
 use verin_kernel::{
-    Ctx, Decorations, Error, ErrorKind, Expr, FunctionDescriptor, FunctionId, FunctionProperties,
-    IncompleteLimit, Integer, NodeView, PropertyValue, RegistrationError, RegistryBuilder,
+    Ctx, Decorations, Error, ErrorKind, Expr, FactBits, FunctionDescriptor, FunctionId,
+    FunctionProperties, IncompleteLimit, Integer, NodeView, PropertyValue, RegistrationError,
+    RegistryBuilder,
 };
+
+mod values;
+pub use values::{read_resume, resume_payload, simplify};
 
 const CALL: &str = "uncomputed";
 const TEXT: &str = "verin.internal.incomplete_text";
+const RESUME_VIEW: &str = "verin.internal.incomplete_resume_view";
 const PENDING_INPUTS: &str = "incomplete.pending_inputs";
 
 /// Save the inert invocation arguments that a deferred operation wants to
@@ -109,7 +114,8 @@ impl Reason {
         ))
     }
 
-    fn from_key(key: &str) -> Option<Self> {
+    #[doc(hidden)]
+    pub fn from_key(key: &str) -> Option<Self> {
         Self::ALL.into_iter().find(|reason| reason.key() == key)
     }
 }
@@ -141,6 +147,25 @@ pub fn register(builder: &mut RegistryBuilder) -> Result<(), RegistrationError> 
     }
     register_head(builder, CALL, None)?;
     register_head(builder, TEXT, Some(1))?;
+    // Nest a presentation-only view inside the ordinary best-result
+    // wrapper. The kernel already projects the first argument of such a
+    // view for mathematics; only the diagnostic printer opens the payload.
+    builder.function(FunctionDescriptor {
+        name: RESUME_VIEW.into(),
+        decorations: Decorations::default(),
+        arity: Some(2),
+        properties: FunctionProperties {
+            holds_arguments: true,
+            keeps_argument_guards: true,
+            ..FunctionProperties::default()
+        },
+        construct: None,
+        facts: Some(|ctx, _, args| {
+            let mut facts = ctx.stored_facts(args[0]).expect("checked argument").clone();
+            facts.bits.0 |= FactBits::PRESENTATION;
+            facts
+        }),
+    })?;
     Ok(())
 }
 
@@ -173,7 +198,10 @@ fn head(ctx: &Ctx<'_>, name: &str) -> Result<FunctionId, Error> {
 }
 
 pub fn build(ctx: &Ctx<'_>, reason: Reason, name: &str, inputs: &[Expr]) -> Result<Expr, Error> {
-    if let [best] = inputs {
+    if let [best, rest @ ..] = inputs
+        && rest.len() <= 1
+        && (rest.is_empty() || values::is_payload(ctx, rest[0])?)
+    {
         let limit = match reason {
             Reason::Time => Some(IncompleteLimit::Time),
             Reason::Memory => Some(IncompleteLimit::Memory),
@@ -189,7 +217,11 @@ pub fn build(ctx: &Ctx<'_>, reason: Reason, name: &str, inputs: &[Expr]) -> Resu
                 ))
                 .is_some()
         {
-            return ctx.incomplete_best(name, *best, limit);
+            let best = match rest {
+                [payload] => ctx.construct(head(ctx, RESUME_VIEW)?, &[*best, *payload])?,
+                _ => *best,
+            };
+            return ctx.incomplete_best(name, best, limit);
         }
     }
     let inputs = if name == "integrate"
@@ -284,9 +316,12 @@ impl Invocation<'_> {
         }
     }
 
-    pub fn display_inputs(&self, ctx: &Ctx<'_>) -> Result<Vec<usize>, Error> {
+    pub fn display_inputs(&self, ctx: &Ctx<'_>, reconstruct: bool) -> Result<Vec<usize>, Error> {
         let mut indices: Vec<usize> = (0..self.inputs.len()).collect();
-        if self.name == "integrate" && indices.len() >= 3 {
+        if !reconstruct && self.resume_payload(ctx)?.is_some() {
+            indices.pop();
+        }
+        if self.name == "integrate" && self.resume_payload(ctx)?.is_none() && indices.len() >= 3 {
             if let [_, _, _, over] = self.inputs
                 && matches!(ctx.view(*over)?, NodeView::Call { function, arguments: [] } if function == verin_kernel::BuiltinFunction::Tuple.id())
             {
@@ -297,6 +332,17 @@ impl Invocation<'_> {
             }
         }
         Ok(indices)
+    }
+
+    /// Distinguish a missing payload (legacy marker) from a payload whose
+    /// arguments cannot be replayed (for example an opaque host callback).
+    pub fn resume_payload(&self, ctx: &Ctx<'_>) -> Result<Option<Expr>, Error> {
+        if let Some(&last) = self.inputs.last()
+            && values::is_payload(ctx, last)?
+        {
+            return Ok(Some(last));
+        }
+        Ok(None)
     }
 
     pub fn input_text(&self, ctx: &Ctx<'_>, index: usize) -> Result<Option<String>, Error> {
@@ -314,12 +360,12 @@ pub fn view<'w>(
     function: FunctionId,
     arguments: &'w [Expr],
 ) -> Result<Option<Invocation<'w>>, Error> {
-    let [call] = arguments else { return Ok(None) };
     let registry = ctx.registry();
     let Some(descriptor) = registry.function_descriptor(function) else {
         return Ok(None);
     };
     if let Some(reason) = Reason::from_key(&descriptor.name) {
+        let [call] = arguments else { return Ok(None) };
         let NodeView::Call {
             function,
             arguments: [name, inputs @ ..],
@@ -360,10 +406,17 @@ pub fn view<'w>(
             .strip_suffix(reason.key())
             .and_then(|s| s.strip_suffix('_'))
     {
+        let inputs = match ctx.view(best.value)? {
+            NodeView::Call {
+                function,
+                arguments,
+            } if Some(function) == registry.function(RESUME_VIEW) => arguments,
+            _ => arguments,
+        };
         return Ok(Some(Invocation {
             reason,
             name: decode_name(encoded),
-            inputs: arguments,
+            inputs,
             legacy: false,
         }));
     }
@@ -395,6 +448,17 @@ pub fn publish_partial(
     error: Error,
     finish: impl FnOnce(&Ctx<'_>, Reason) -> Result<(Expr, Expr), Error>,
 ) -> Error {
+    publish_parts(ctx, error, |ctx, reason| {
+        finish(ctx, reason).map(|(value, part)| (value, vec![part]))
+    })
+}
+
+/// Publish several independent stopped parts of an exact partial result.
+pub fn publish_parts(
+    ctx: &Ctx<'_>,
+    error: Error,
+    finish: impl FnOnce(&Ctx<'_>, Reason) -> Result<(Expr, Vec<Expr>), Error>,
+) -> Error {
     let Some(reason @ Reason::Time) = Reason::from_error(&error) else {
         return error;
     };
@@ -416,17 +480,20 @@ pub fn publish_partial(
         .workspace()
         .run(ctx.settings().clone(), &run, |ctx| finish(ctx, reason))
     {
-        Ok((expression, part)) => Error::new(
+        Ok((expression, parts)) if !parts.is_empty() => Error::new(
             ErrorKind::Incomplete {
                 expression,
-                parts: vec![verin_kernel::IncompletePart {
-                    part,
-                    reason: reason.key().into(),
-                    hint: reason.hint().into(),
-                }],
+                parts: parts
+                    .into_iter()
+                    .map(|part| verin_kernel::IncompletePart {
+                        part,
+                        reason: reason.key().into(),
+                        hint: reason.hint().into(),
+                    })
+                    .collect(),
             },
             error.message,
         ),
-        Err(_) => error,
+        _ => error,
     }
 }

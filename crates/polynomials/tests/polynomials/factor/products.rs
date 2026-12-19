@@ -115,10 +115,10 @@ fn every_reported_divisor_leaves_an_exact_retryable_quotient() {
             1,
         );
         let mut saved = None;
-        let stopped = input.factor_with_progress(
+        let stopped = input.factor_observing(
             &limited,
-            Some(&mut |factor, rest| {
-                saved = Some((factor.clone(), rest.clone()));
+            Some(&mut saved),
+            Some(&mut || {
                 clock.advance(limit);
             }),
         );
@@ -126,11 +126,19 @@ fn every_reported_divisor_leaves_an_exact_retryable_quotient() {
             stopped,
             Err(verin_polynomials::PolynomialError::Interrupted(_))
         ));
-        let (factor, rest) = saved.expect("the discovered divisor survives a stop");
+        let saved = saved.expect("the discovered divisor survives a stop");
+        assert_eq!(saved.content, integer(1));
+        let [layer] = &saved.layers[..] else {
+            panic!("expected one square-free layer")
+        };
+        assert_eq!(layer.multiplicity, 1);
+        let ([factor], [rest]) = (&layer.factors[..], &layer.pending[..]) else {
+            panic!("expected a divisor and its quotient");
+        };
         let fresh = run();
-        assert_eq!(factor.multiply(&rest, &fresh).unwrap(), input);
+        assert_eq!(factor.multiply(rest, &fresh).unwrap(), input);
         let mut resumed = rest.factor(&fresh).unwrap().factors;
-        resumed.push((factor, 1));
+        resumed.push((factor.clone(), 1));
         let full = input.factor(&fresh).unwrap();
         assert_eq!(resumed.len(), full.factors.len());
         assert!(resumed.iter().all(|piece| full.factors.contains(piece)));
