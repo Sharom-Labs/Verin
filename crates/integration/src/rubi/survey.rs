@@ -61,7 +61,7 @@ impl<'r> Survey<'r> {
             citations: Default::default(),
             partial_guards: None,
         };
-        let rubi = Rubi::new(&i, MOST_STEPS)?;
+        let rubi = Rubi::new(&i, MOST_STEPS, Coordinates::Never)?;
         let mut hits = BTreeMap::new();
         let mut pending = vec![f];
         while let Some(mut f) = pending.pop() {

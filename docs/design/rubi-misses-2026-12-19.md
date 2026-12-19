@@ -136,6 +136,84 @@ rational functions with six parameters, and Verin's rational algorithm
 spends the time in greatest common divisors over the parameters. The same
 happens when they are written that way directly.
 
+## Follow-up: residuals that a change of coordinates fills
+
+Measured at `4c440976`, the same sample and limits. Other changes since the
+note moved the starting point to 658 complete for Rubi, 881 for `auto`, and
+927 for either. The class "a proved rule matches; no complete chain" then
+held 494 problems.
+
+**Why the matching rules led nowhere.** A trace of 60 random problems of
+the class showed one cause above the rest: the chain reaches a residual
+such as `∫ 1/(x (2 - 3x)^(3/4)) dx` or `∫ 1/(√x (a + b x)) dx` that no
+certified rule integrates as written. Rubi reaches these through
+substitution rules with local variables (`With`, such as
+`x → (a + b x)^(1/q)` in 1.1.1.2), which OSR v1 cannot state; only 16
+of Rubi's 1.1.1.2 rules are in the fork. Verin's algorithms integrate many
+of them, but only through the changes of coordinates that `auto` tries
+last (a linear fractional radical as coordinate, Euler coordinates,
+affine parts, pullbacks), and residuals did not use those.
+
+**The change.** When the whole search completes nothing, it runs again
+with these changes of coordinates also filling residuals (and case
+branches). Every chain found without them keeps its answer and its cost,
+so no problem completed before changes. In `auto` the same search comes
+after `auto`'s own changes of coordinates (or after its full-budget Rubi
+retry, when that runs). The changes of coordinates are Verin's checked
+algorithms; the rules' theorems hold for any antiderivative of their
+residuals, so nothing about the rules' regions changes.
+
+| | Before | After |
+|---|---:|---:|
+| `method="rubi"` complete | 658 | 759 |
+| `method="auto"` complete | 881 | 919 |
+| Either | 927 | 965 |
+| Refuted by the checker | 0 | 0 |
+| Rows with a method out of time (2 s) | 57 | 72 |
+
+No problem either method completed before is lost. Of the 101 new Rubi
+answers, 97 are numerically checked; the checker is inconclusive on three
+(Stewart #238, 1.1.1.3 #2320 and #2500) and does not support one
+(1.1.1.3 #880). These four agree with the integrand at 7 to 18 sample
+points each when differentiated numerically (40 digits, the differences
+below 10⁻¹² relative). The 15 more rows out of time were incomplete
+before; the longer search reaches the limit instead of giving up. On the
+612 problems both methods completed before, the coverage run retires the
+same number of instructions (83.28 and 83.28 billion before, 83.33 and
+83.24 billion after: within run-to-run variation).
+
+By class, 81 of the new Rubi answers come from this class, 14 from "no
+rule matches as written" (the search's own normalizations reach a rule),
+and 6 from "only rules without a non-integer proof match". Six problems of
+the class now run out of time.
+
+**What is left of the class** (407 problems), from a trace of each. A dead
+end is a subproblem where no rule applies and the algorithms find nothing;
+each problem is counted by the kind of its most frequent dead end:
+
+| Cause | Problems |
+|---|---:|
+| Chains end at residuals with radicals | 160 |
+| The only proved match is the identity scale of 1.1.3.2 #83 (in effect no rule matches) | 75 |
+| Chains end at trigonometric residuals, such as `∫ 1/(a + b sin(c + d x))` | 67 |
+| Every chain loops or is cut off | 46 |
+| Chains end at rational residuals with parameters, such as `∫ 1/((a + b x²)(c + d x²)²)` | 29 |
+| Chains end at exponentials and logarithms, mostly non-elementary (`∫ e^(4x)/x`) | 16 |
+| Chains end at symbolic powers | 14 |
+
+The radical dead ends are mostly Rubi's 1.1.1.2 base cases:
+`∫ 1/((a + b x) √(c + d x))`, `∫ 1/(√(a + b x) √(c + d x))`,
+`∫ √(c + d x)/√(a + b x)`, and their numeric counterparts such as
+`∫ 1/(√(1 - 2x) (2 + 3x) √(3 + 5x))`. Of the 160, 125 have symbolic
+parameters. Neither method integrates these residuals today. Two pieces
+would reach them: two square roots of linear functions combined into one
+root of a linear fractional function (`√u √v` and `√(u/v) v` differ by a
+factor that is constant wherever `u v ≠ 0`, as for the factors above), so
+that the
+existing linear fractional coordinate applies; and rational integrals
+whose quadratic denominators need a sign case on a parameter expression
+(`∫ 1/(b t² + a d - b c) dt`).
+
 ## Reproduction
 
 `VERIN_RUBI_PROBLEMS` names the sample TSV (problem id, parameter names,
