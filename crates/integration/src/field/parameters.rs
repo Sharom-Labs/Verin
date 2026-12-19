@@ -85,6 +85,12 @@ impl<'c, 'w> ParameterField<'c, 'w> {
         numerator: Polynomial,
         denominator: Polynomial,
     ) -> Result<ParameterFraction, Error> {
+        if polynomial_is_one(&denominator) {
+            return Ok(ParameterFraction {
+                numerator,
+                denominator,
+            });
+        }
         if numerator.is_zero() {
             return Ok(ParameterFraction {
                 numerator,
@@ -179,20 +185,30 @@ fn common_term(
 ) -> Result<(Integer, Monomial), Error> {
     let run = ctx.run();
     let mut value = Integer::ZERO;
-    let mut exponents: Option<Vec<u32>> = None;
-    for (monomial, coefficient) in a.terms().iter().chain(b.terms()) {
-        value = value.gcd(coefficient, run)?;
-        exponents = Some(match exponents {
-            None => monomial.exponents().to_vec(),
-            Some(current) => current
-                .iter()
-                .zip(monomial.exponents())
-                .map(|(x, y)| (*x).min(*y))
-                .collect(),
-        });
+    let mut terms = a.terms().iter().chain(b.terms());
+    let mut exponents = match terms.next() {
+        Some((monomial, coefficient)) => {
+            value = coefficient.abs();
+            monomial.exponents().to_vec()
+        }
+        None => vec![0; a.variable_count()],
+    };
+    for (monomial, coefficient) in terms {
+        if value != Integer::ONE {
+            value = value.gcd(coefficient, run)?;
+        }
+        for (x, y) in exponents.iter_mut().zip(monomial.exponents()) {
+            *x = (*x).min(*y);
+        }
+        if value == Integer::ONE && exponents.iter().all(|&x| x == 0) {
+            break;
+        }
     }
-    let monomial = Monomial::new(exponents.unwrap_or_else(|| vec![0; a.variable_count()]));
-    Ok((value.abs(), monomial))
+    Ok((value, Monomial::new(exponents)))
+}
+
+fn polynomial_is_one(polynomial: &Polynomial) -> bool {
+    matches!(polynomial.terms(), [(monomial, c)] if monomial.total_degree() == 0 && *c == Integer::ONE)
 }
 
 fn constant_value(polynomial: &Polynomial) -> Option<Integer> {
@@ -233,6 +249,10 @@ impl Field for ParameterField<'_, '_> {
 
     fn is_zero(&self, a: &ParameterFraction) -> bool {
         a.numerator.is_zero()
+    }
+
+    fn is_one(&self, a: &ParameterFraction) -> bool {
+        polynomial_is_one(&a.numerator) && polynomial_is_one(&a.denominator)
     }
 
     fn add(
@@ -287,10 +307,15 @@ impl Field for ParameterField<'_, '_> {
             .numerator
             .multiply(&b.numerator, run)
             .map_err(polynomial_error)?;
-        let denominator = a
-            .denominator
-            .multiply(&b.denominator, run)
-            .map_err(polynomial_error)?;
+        let denominator = if polynomial_is_one(&a.denominator) {
+            b.denominator.clone()
+        } else if polynomial_is_one(&b.denominator) {
+            a.denominator.clone()
+        } else {
+            a.denominator
+                .multiply(&b.denominator, run)
+                .map_err(polynomial_error)?
+        };
         self.normalize(numerator, denominator)
     }
 
