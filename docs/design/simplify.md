@@ -354,7 +354,10 @@ An unsupported match or an inconclusive check leaves the e-class unchanged.
 An OSR move can grow a child: expanding `sin(2x)` inside
 `sin(2x)^2 + 4 sin(x)^4 − 4 sin(x)^2` exposes the constant `0`, even though
 `sin(2x)` alone keeps its smaller spelling under the default cost. Neither
-the fixed-point passes nor the portfolio use these external rules.
+the fixed-point passes nor the portfolio use these external rules. The
+rule indexes are built at compile time; search tries overlapping external
+trig rules after the native angle frontier, and skips them if it already
+reached the extraction floor.
 The search report and `rewrite_chain` certificate cite the winning path's
 `OSR.Trigonometry.*` and `OSR.Algebra.*` theorems, including through
 congruence. The checker recognizes the pinned names as external provenance;

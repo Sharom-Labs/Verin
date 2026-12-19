@@ -145,6 +145,7 @@ struct Bucket<'a> {
     second: [u32; SHAPES.len()],
     unary: u32,
     binary: u32,
+    commutative: u32,
 }
 
 impl<'a> Bucket<'a> {
@@ -173,7 +174,7 @@ impl<'a> Bucket<'a> {
             [a, b] => {
                 mark(a.shape(), b.shape());
                 if matches!(*head, "Add" | "Multiply") {
-                    mark(b.shape(), a.shape());
+                    self.commutative |= bit;
                 }
                 self.binary |= bit;
             }
@@ -185,8 +186,8 @@ impl<'a> Bucket<'a> {
     fn emit(&self, out: &mut String) {
         write!(
             out,
-            "Bucket {{ unary: {}, binary: {}, rules: &[",
-            self.unary, self.binary
+            "Bucket {{ unary: {}, binary: {}, commutative: {}, rules: &[",
+            self.unary, self.binary, self.commutative
         )
         .unwrap();
         for (rule, pattern) in &self.rules {

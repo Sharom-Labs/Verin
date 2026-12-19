@@ -559,7 +559,7 @@ impl<'w> Engine<'_, 'w, '_> {
                 .ids
                 .get(&output)
                 .is_some_and(|&other| graph.class(other) == graph.class(id))
-                || !self.check_candidate_to(expr, output, true)?
+                || !self.check_external(expr, output)?
             {
                 continue;
             }
@@ -837,15 +837,6 @@ impl<'w> Engine<'_, 'w, '_> {
     }
 
     fn check_candidate(&mut self, input: Expr, output: Expr) -> Result<bool, Error> {
-        self.check_candidate_to(input, output, false)
-    }
-
-    fn check_candidate_to(
-        &mut self,
-        input: Expr,
-        output: Expr,
-        exact: bool,
-    ) -> Result<bool, Error> {
         if input == output {
             return Ok(true);
         }
@@ -853,15 +844,6 @@ impl<'w> Engine<'_, 'w, '_> {
             return Ok(false);
         }
         let ctx = self.tools.ctx;
-        let guards = |expr| {
-            Ok::<_, Error>(match ctx.view(expr)? {
-                NodeView::Guarded { conditions, .. } => conditions,
-                _ => &[][..],
-            })
-        };
-        if exact && guards(input)? != guards(output)? {
-            return Ok(false);
-        }
         let remaining = self.remaining();
         let mut check = |bounded: &Ctx<'_>| {
             // Fall back to the full independent exact-first checker when
@@ -871,13 +853,6 @@ impl<'w> Engine<'_, 'w, '_> {
                 .in_arithmetic_context(bounded, input, output)?
             {
                 EvidenceLevel::VerinProved
-            } else if exact {
-                if verin_checking::exact_simplification(bounded, input, output)? {
-                    self.equality.join_exact(input, output);
-                    EvidenceLevel::VerinProved
-                } else {
-                    EvidenceLevel::Inconclusive
-                }
             } else {
                 self.equality.check(bounded, input, output)?
             };
@@ -892,11 +867,48 @@ impl<'w> Engine<'_, 'w, '_> {
             return Ok(false);
         };
         // Samples alone must not admit a change in explicit obstructions.
-        if exact {
-            return Ok(verdict <= EvidenceLevel::VerinProved);
-        }
+        let guards = |expr| {
+            Ok::<_, Error>(match ctx.view(expr)? {
+                NodeView::Guarded { conditions, .. } => conditions,
+                _ => &[][..],
+            })
+        };
         Ok(verdict <= EvidenceLevel::VerinProved
             || (verdict == EvidenceLevel::NumericallyChecked && guards(input)? == guards(output)?))
+    }
+
+    fn check_external(&mut self, input: Expr, output: Expr) -> Result<bool, Error> {
+        if !self.room() {
+            return Ok(false);
+        }
+        let ctx = self.tools.ctx;
+        let guards = |expr| {
+            Ok::<_, Error>(match ctx.view(expr)? {
+                NodeView::Guarded { conditions, .. } => conditions,
+                _ => &[][..],
+            })
+        };
+        if guards(input)? != guards(output)? {
+            return Ok(false);
+        }
+        let prove = |bounded: &Ctx<'_>| {
+            let exact = self
+                .equality
+                .in_arithmetic_context(bounded, input, output)?
+                || verin_checking::exact_simplification(bounded, input, output)?;
+            bounded.check()?;
+            Ok(exact)
+        };
+        let attempt = match self.remaining() {
+            Some(remaining) => ctx.with_time_budget(remaining, prove),
+            None => prove(ctx),
+        };
+        if self.completed(attempt)? == Some(true) {
+            self.equality.join_exact(input, output);
+            Ok(true)
+        } else {
+            Ok(false)
+        }
     }
 
     fn compete(

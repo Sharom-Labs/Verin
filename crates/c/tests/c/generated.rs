@@ -389,12 +389,20 @@ fn simplify_search_surfaces_the_osr_citation_to_c() {
             verin_value_new_text(c"trig.matching".as_ptr(), NUL_TERMINATED, &mut method),
             OK
         );
-        options.method = method;
+        let mut methods = std::ptr::null_mut();
+        assert_eq!(
+            verin_value_new_list(&method.cast_const(), 1, &mut methods),
+            OK
+        );
+        verin_value_free(method);
+        options.method = methods;
         options.strategy = 3; // VERIN_SIMPLIFY_REPORT_STRATEGY_SEARCH
         options.minimum_evidence = 1; // VERIN_SIMPLIFY_REPORT_MINIMUM_EVIDENCE_PROVED
         assert_eq!(
             verin_simplify_report(session.ctx, input, &options, &mut report),
-            OK
+            OK,
+            "{}",
+            session.message()
         );
         let mut result = 0;
         assert_eq!(
@@ -422,7 +430,7 @@ fn simplify_search_surfaces_the_osr_citation_to_c() {
             take_text(name, len).contains("OSR.Trigonometry.sinTwoMul_complex")
         }));
         verin_value_free(report);
-        verin_value_free(method);
+        verin_value_free(methods);
     }
 }
 

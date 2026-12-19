@@ -238,6 +238,7 @@ fn check_simplify(ctx: &Ctx<'_>, inputs: &[Value], output: &Value) -> Result<Evi
 
 /// Exact, domain-preserving part of the simplification check. Callers
 /// accepting only a proof need not run (and then discard) sampling.
+#[inline]
 pub fn exact_simplification(ctx: &Ctx<'_>, expression: Expr, result: Expr) -> Result<bool, Error> {
     if expression == result {
         return Ok(true);

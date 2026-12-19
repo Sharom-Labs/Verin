@@ -37,6 +37,7 @@ struct Bucket {
     second: [u32; Shape::COUNT],
     unary: u32,
     binary: u32,
+    commutative: u32,
 }
 
 include!(concat!(env!("OUT_DIR"), "/osr.rs"));
@@ -45,11 +46,15 @@ impl Bucket {
     fn candidates(&'static self, first: Shape, second: Option<Shape>) -> Candidates {
         Candidates {
             rules: self.rules,
-            mask: self.first[first.index()]
-                & match second {
-                    Some(second) => self.binary & self.second[second.index()],
-                    None => self.unary,
-                },
+            mask: match second {
+                Some(second) => {
+                    let (a, b) = (first.index(), second.index());
+                    self.binary
+                        & ((self.first[a] & self.second[b])
+                            | (self.commutative & self.first[b] & self.second[a]))
+                }
+                None => self.unary & self.first[first.index()],
+            },
         }
     }
 }
@@ -126,6 +131,14 @@ impl Move {
         input: Expr,
         bindings: &Bindings,
     ) -> Result<Option<(Expr, &'static str)>, Error> {
+        for (i, test) in self.conditions {
+            let Some(x) = bindings.get(*i) else {
+                return Ok(None);
+            };
+            if !test.proved(ctx, x)? {
+                return Ok(None);
+            }
+        }
         let mut real = true;
         for x in bindings.iter() {
             let facts = ctx.facts(x)?;
@@ -137,14 +150,6 @@ impl Move {
         let Some(theorem) = self.complex.or(self.real.filter(|_| real)) else {
             return Ok(None);
         };
-        for (i, test) in self.conditions {
-            let Some(x) = bindings.get(*i) else {
-                return Ok(None);
-            };
-            if !test.proved(ctx, x)? {
-                return Ok(None);
-            }
-        }
         // OSR's arith1#power is the integer-power operation for this pack.
         // Verin's negative powers are partial: require a nonzero base when
         // an exponent has not been proved nonnegative.
