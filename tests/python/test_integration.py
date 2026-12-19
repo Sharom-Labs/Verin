@@ -358,6 +358,7 @@ def test_improper_integrals_use_independent_one_sided_limits(source, bounds, ans
     ("1/x", x, (1, "∞"), "∞"),
     ("1/r", r, (-1, 1), "0"),
     ("1/(r² - 1)", r, (-2, 2), "-1"),
+    ("exp(2*r-3)*r/(1+r^4)", r, ("-∞", "∞"), "∞"),
 ])
 def test_divergence_reports_a_singular_endpoint_and_never_a_principal_value(source, variable, bounds, endpoint):
     from verin import NoLimit

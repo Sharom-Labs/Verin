@@ -407,7 +407,7 @@ fn endpoint(
     }
 }
 
-fn divergence(
+pub(super) fn divergence(
     ctx: &Ctx<'_>,
     problem: Expr,
     point: Expr,

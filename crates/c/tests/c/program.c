@@ -725,6 +725,13 @@ int main(void) {
     verin_value_free(ray_bits);
     verin_value_free(over);
 
+    over = verin_value_new_expression(parse(ctx, "(0, ∞)"));
+    integration.over = over;
+    CHECK(verin_integrate(ctx, parse(ctx, "exp(2*t-3)*t/(1+t^4)"), t, &integration, &definite) == VERIN_OK);
+    CHECK(verin_evaluate(ctx, definite, &definite) == VERIN_OK);
+    CHECK(verin_is_complete(ctx, definite, NULL, &complete) == VERIN_OK && complete);
+    verin_value_free(over);
+
     /* A half-line contour may indent a removable sine pole. */
     over = verin_value_new_expression(parse(ctx, "(0, ∞)"));
     integration.over = over;

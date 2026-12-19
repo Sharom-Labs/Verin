@@ -194,6 +194,39 @@ fn keyhole_branch_and_simple_indentation() {
 }
 
 #[test]
+#[ignore = "slow: compare the two improper exponential tails"]
+fn real_exponential_tails_report_the_growing_endpoint() {
+    with_plain_ctx(|ctx| {
+        declare(ctx, &[("x", "Reals")]);
+        for n in [1, 2, 3] {
+            let positive = parse(ctx, &format!("exp(2*x-3)*x^{n}/(1+x^4)"));
+            let reflected = parse(ctx, &format!("exp(-2*x-3)*x^{n}/(1+x^4)"));
+            for (source, bounds, witness) in [
+                (positive, "(1,∞)", "improper_endpoint(∞, 0, ∞)"),
+                (positive, "(-∞,∞)", "improper_endpoint(∞, 0, ∞)"),
+                (
+                    reflected,
+                    "(-∞,-1)",
+                    if n % 2 == 0 {
+                        "improper_endpoint(-∞, 0, -∞)"
+                    } else {
+                        "improper_endpoint(-∞, 0, ∞)"
+                    },
+                ),
+            ] {
+                let value = definite(ctx, source, bounds)?;
+                assert!(ctx.is_complete(value, Default::default())?);
+                assert!(text(ctx, value).contains(witness), "{}", text(ctx, value));
+            }
+            // On the other side this integrand is absolutely convergent.
+            let value = definite(ctx, positive, "(-∞,-1)")?;
+            assert!(!text(ctx, value).contains("improper_endpoint"));
+        }
+        Ok(())
+    });
+}
+
+#[test]
 #[ignore = "slow: generated Fourier rays with coupled endpoint and residue terms"]
 fn fourier_half_line_combines_rational_boundaries_and_residues() {
     with_plain_ctx(|ctx| {

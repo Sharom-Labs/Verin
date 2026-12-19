@@ -260,6 +260,7 @@ pub(super) fn integrate(
     x: Expr,
     domain: Option<Expr>,
     mut path: Path,
+    problem: Expr,
 ) -> Result<Option<Expr>, Error> {
     let (mut lo, mut hi) = (infinity(ctx, path.a)?, infinity(ctx, path.b)?);
     if lo == hi {
@@ -477,10 +478,31 @@ pub(super) fn integrate(
         Weight::Fourier { mode, argument } => {
             let (argument, turn) = if mode == B::Exp {
                 let Some(real) = strip_factor(&b, argument, i)? else {
-                    let Some((origin, direction)) = &half else {
+                    let Some((mut omega, phase)) = affine(k, x, argument)? else {
                         return Ok(None);
                     };
-                    let Some((mut omega, phase)) = affine(k, x, argument)? else {
+                    let direction = omega.signum();
+                    if (direction > 0 && hi > 0) || (direction < 0 && lo < 0) {
+                        // On the growing ray x=s*t, A/D is asymptotic to
+                        // lc(A)/lc(D) * s^(deg(A)-deg(D)) * t^(deg(A)-deg(D)).
+                        // Its sign is eventually fixed and the exponential
+                        // dominates every power of t; a tail primitive
+                        // diverges in the direction of traversal.
+                        let odd = (a.degree_or_zero() ^ d.degree_or_zero()) & 1 != 0;
+                        let negative = (a.leading_coefficient(k).signum()
+                            != d.leading_coefficient(k).signum())
+                            ^ (direction < 0 && !odd);
+                        let head = if negative {
+                            B::NegativeInfinity
+                        } else {
+                            B::Infinity
+                        };
+                        let end = if direction > 0 { path.b } else { path.a };
+                        let value = ctx.construct_builtin(head, &[])?;
+                        return super::symbolic::divergence(ctx, problem, end, "both", value)
+                            .map(Some);
+                    }
+                    let Some((origin, direction)) = &half else {
                         return Ok(None);
                     };
                     let phase = k.add(&phase, &k.multiply(&omega, origin)?)?;

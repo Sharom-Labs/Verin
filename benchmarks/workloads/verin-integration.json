@@ -1047,6 +1047,24 @@
     }
    },
    {
+    "id": "verin:integrate:growing-exponential-ray",
+    "title": "Report divergence of a rational exponential at its growing endpoint",
+    "source": {
+     "kind": "verin",
+     "pointer": "crates/benchmarks/src/programs/integration.rs",
+     "license": "MIT OR Apache-2.0 OR BSD-3-Clause",
+     "redistributable": true
+    },
+    "program": {
+     "language": "rust",
+     "function": "integration::growing_exponential_ray"
+    },
+    "translation": "Identify the signed divergence at positive infinity without a closed antiderivative.",
+    "expected": {
+     "text": "diverges at positive infinity"
+    }
+   },
+   {
     "id": "verin:integrate:damped-tail-quadrature",
     "title": "Certified quadrature of a rational damped ray",
     "source": {

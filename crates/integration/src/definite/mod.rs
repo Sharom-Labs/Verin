@@ -154,22 +154,19 @@ pub(super) fn integrate(
     let names = variables.iter().map(|&(name, _)| name).collect::<Vec<_>>();
     if let [(variable, domain)] = variables.as_slice()
         && let Some(path) = path::Path::read(ctx, over)?
-        && let Some(value) =
-            symbolic::integrate(ctx, body, *variable, *domain, path, problem, method)?
     {
-        return if matches!(ctx.view(value)?, NodeView::Call { function, .. } if ctx.registry().function("no_limit") == Some(function))
-        {
-            binder::with_names(ctx, value, &names)
-        } else {
-            Ok(value)
-        };
-    }
-    if method == "auto"
-        && let [(variable, domain)] = variables.as_slice()
-        && let Some(path) = path::Path::read(ctx, over)?
-        && let Some(value) = contour::integrate(ctx, body, *variable, *domain, path)?
-    {
-        return Ok(value);
+        let mut value = symbolic::integrate(ctx, body, *variable, *domain, path, problem, method)?;
+        if value.is_none() && method == "auto" {
+            value = contour::integrate(ctx, body, *variable, *domain, path, problem)?;
+        }
+        if let Some(value) = value {
+            return if matches!(ctx.view(value)?, NodeView::Call { function, .. } if ctx.registry().function("no_limit") == Some(function))
+            {
+                binder::with_names(ctx, value, &names)
+            } else {
+                Ok(value)
+            };
+        }
     }
     binder::with_names(ctx, problem, &names)
 }

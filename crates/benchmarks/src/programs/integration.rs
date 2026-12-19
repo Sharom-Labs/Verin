@@ -363,6 +363,32 @@ fn elementary_coordinate<const I: usize>(session: &Session<'_, '_>) -> Result<St
     )
 }
 
+fn growing_exponential_ray(session: &Session<'_, '_>) -> Result<String, Error> {
+    let ctx = session.ctx();
+    let x = declared(ctx, "x", "Reals")?;
+    let input = parse(ctx, "exp(2*x-3)*x/(1+x^4)")?;
+    let bounds = parse(ctx, "(0,∞)")?;
+    let answer = session.measure(|| {
+        ctx.force(ctx.integrate(
+            input,
+            x,
+            IntegrateOptions {
+                over: Some(Value::Expr(bounds)),
+                ..Default::default()
+            },
+        )?)
+    })?;
+    if !ctx.is_complete(answer, Default::default())?
+        || !text(ctx, answer)?.contains("improper_endpoint(∞, 0, ∞)")
+    {
+        return Err(Error::new(
+            ErrorKind::Internal,
+            "expected divergence at positive infinity",
+        ));
+    }
+    Ok("diverges at positive infinity".into())
+}
+
 fn contour<const I: usize>(session: &Session<'_, '_>) -> Result<String, Error> {
     let ctx = session.ctx();
     let x = declared(ctx, "x", "Reals")?;
@@ -800,6 +826,7 @@ pub(crate) fn programs() -> Vec<(String, crate::session::Program)> {
         ("fourier-ray-removable-endpoint", contour::<26>),
         ("oscillatory-tail-quadrature", weighted_quadrature::<0>),
         ("damped-tail-quadrature", weighted_quadrature::<1>),
+        ("growing-exponential-ray", growing_exponential_ray),
         ("removable-sine-tail-quadrature", weighted_quadrature::<2>),
     ] {
         programs.push((format!("verin:integrate:{id}"), program));
