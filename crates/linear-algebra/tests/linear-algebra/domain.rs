@@ -353,6 +353,8 @@ fn wide_polynomial_powers_agree_with_matrix_products() {
     with_plain_ctx(|ctx| {
         for diagonal in [
             "-1048576*x + 1048576*I",
+            // Dense support crosses packed-mask word boundaries when shifted.
+            "-1048576*(1 + I)*(1 + x)*(1 + y)",
             // Whole terms can disappear in one image without being zero.
             "-2147483647*x",
             // A column of large centered residues can require wide sums.
