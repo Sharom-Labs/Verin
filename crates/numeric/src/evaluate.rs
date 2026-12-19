@@ -1,6 +1,6 @@
 use verin_arithmetic::{Ball, Dyadic, Rational, Rounding};
 use verin_checking::checkers::{ClosedEvaluation, ClosedRefinement, RealComponent};
-use verin_kernel::{Ctx, Error, Expr, NodeKind, NodeView};
+use verin_kernel::{BuiltinFunction as B, Ctx, Error, Expr, NodeKind, NodeView};
 
 use crate::{precision, value};
 
@@ -124,12 +124,15 @@ fn refine_prepared<T>(
     }
     // A bound sum or integral has at least a body and a domain, even
     // when wrapped in a binder's presentation node. Do not start either
-    // domain recognizer for a literal, constant, or unary scalar call.
+    // domain recognizer for a literal, scalar arithmetic, or a unary call.
     let (sum, integral) = match ctx.view(source)? {
         NodeView::Call {
+            function,
             arguments: [_, _, ..],
-            ..
-        } => {
+        } if function != B::Add.id()
+            && function != B::Multiply.id()
+            && function != B::Power.id() =>
+        {
             let sum = verin_calculus::numeric_sum(ctx, source)?;
             let integral = if sum.is_none() {
                 verin_integration::numeric_path(ctx, source)?

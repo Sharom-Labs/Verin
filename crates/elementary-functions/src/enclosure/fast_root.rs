@@ -72,7 +72,7 @@ fn shifted_root(word: u64, shift: u64, run: &Run) -> Result<(Integer, Integer)> 
         ));
     }
     run.check()?;
-    let k = bits.div_ceil(2) / 2;
+    let k = lift_bits(bits);
     let (s, r) = shifted_root(word, shift - 2 * k, run)?;
     // Write B=2^k and n=(s²+r)B². The correction q is the exact
     // floor of rB/(2s), so y=sB+q floors the Newton step from sB.
@@ -88,6 +88,37 @@ fn shifted_root(word: u64, shift: u64, run: &Run) -> Result<(Integer, Integer)> 
     } else {
         Ok((y, residual))
     }
+}
+
+fn lift_bits(bits: u64) -> u64 {
+    let half = bits.div_ceil(2) / 2;
+    // At wide sizes, keep the split on limb boundaries without making
+    // the correction larger. This saves the shifts across limb edges.
+    if half >= 128 { half / 64 * 64 } else { half }
+}
+
+/// One Newton lift for the final enclosure. There is no next step that
+/// needs the remainder, so the possible excess of the floored Newton
+/// step is covered by the same one-ulp radius, without squaring q.
+fn enclose_shifted(word: u64, shift: u64, run: &Run) -> Result<(Integer, bool)> {
+    let bits = u64::from(64 - word.leading_zeros()) + shift;
+    if bits <= 128 {
+        let (root, remainder) = shifted_root(word, shift, run)?;
+        return Ok((root, remainder.is_zero()));
+    }
+    run.check()?;
+    // Here `word` is odd: the radicand is a square only if `word` is
+    // a square and the shift is even. Keep exact roots exact.
+    if shift.is_multiple_of(2) {
+        let exact = word.isqrt();
+        if exact * exact == word {
+            return Ok((Integer::from_u64(exact).shift_left(shift / 2), true));
+        }
+    }
+    let k = lift_bits(bits);
+    let (s, r) = shifted_root(word, shift - 2 * k, run)?;
+    let q = r.shift_left(k - 1).divide_floor(&s, run)?.0;
+    Ok((s.shift_left(k).add(&q), false))
 }
 
 fn point(x: &Dyadic, precision: u64, run: &Run) -> Result<Ball> {
@@ -106,8 +137,7 @@ fn point(x: &Dyadic, precision: u64, run: &Run) -> Result<Ball> {
     let (root, exact) = if shift >= 0
         && let Some(word) = x.mantissa().to_i64()
     {
-        let (root, remainder) = shifted_root(word as u64, shift as u64, run)?;
-        (root, remainder.is_zero())
+        enclose_shifted(word as u64, shift as u64, run)?
     } else if shift >= 0 {
         floor_root(&x.mantissa().shift_left(shift as u64), run)?
     } else {
