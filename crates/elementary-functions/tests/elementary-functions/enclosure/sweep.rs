@@ -866,3 +866,30 @@ fn high_precision_complex_power_encloses_the_principal_value() {
         Ok(())
     });
 }
+
+#[test]
+#[ignore = "slow: exact endpoint powers of high-precision bounds"]
+fn positive_binary_fractional_powers_bracket_the_exact_rational_power() {
+    use verin_checking::checkers::{ClosedEvaluation, RealComponent, evaluate_closed};
+
+    with_ctx(|ctx| {
+        let bits = 8_448;
+        let base = parse(ctx, "5/4");
+        for (p, q) in [(3, 8), (-3, 8), (1, 4), (5, 16)] {
+            let power = ctx.power(base, ctx.rational(rational(ctx, p, q))?)?;
+            let ClosedEvaluation::Real(RealComponent::Enclosed(ball)) =
+                evaluate_closed(ctx, power, bits)?
+            else {
+                panic!("expected a real enclosure for the positive power");
+            };
+            assert!(Region::real(ball.clone()).narrower_than(bits as i64 - 8));
+            let lo = ball.midpoint().subtract(ball.radius())?;
+            let hi = ball.midpoint().add(ball.radius())?;
+            let exact = rational(ctx, 5, 4).power(p, ctx.run())?;
+            assert!(lo > Dyadic::ZERO);
+            assert!(lo.to_rational().power(q, ctx.run())? < exact);
+            assert!(hi.to_rational().power(q, ctx.run())? > exact);
+        }
+        Ok(())
+    });
+}
