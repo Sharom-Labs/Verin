@@ -231,3 +231,126 @@ def test_a_continuous_unevaluated_integral_differentiates_at_its_variable_endpoi
     assert pending.is_deferred
     assert pending.evaluate().derivative(upper) == integrand.substitute({r: upper})
     assert integrand.integrate(r, over=(upper, 0)).derivative(upper) == -integrand.substitute({r: upper})
+
+
+def test_nested_radical_integrates_without_assuming_x_is_positive_in_advance():
+    integrand = Expression.parse("sqrt(r + sqrt(r))")
+    primitive = integrand.integrate(r)
+    assert primitive.is_complete()
+    # The nested radical is outside the power rule alone.
+    assert not integrand.integrate(r, method="power_rule").is_complete()
+
+
+@pytest.mark.parametrize("slope", [-3, -1, 0, 1, 4])
+def test_definite_parameter_case_under_a_constant_factor(slope):
+    from verin import Integer, exp
+
+    rate = Symbol("definite_rate", domain=Reals)
+    upper = Symbol("definite_upper", domain=Reals)
+    integrand = 3 * exp(rate * r)
+    result = integrand.integrate(r, over=(0, upper)).evaluate()
+    assert result.is_complete()
+    actual = result.substitute({rate: slope, upper: 2})
+    expected = 6 if slope == 0 else 3 * (exp(2 * slope) - 1) / slope
+    assert (actual - expected).expand() == Integer(0)
+
+
+def test_quadratic_radical_reduction_keeps_degenerate_parameter_cases():
+    from verin import Integer
+
+    a, b = [Symbol(name, domain=Reals) for name in ("radical_a", "radical_b")]
+    integrand = (a * r**2 + b * r + 1) ** Expression.parse("-5/2")
+    primitive = integrand.integrate(r)
+    assert primitive.is_complete()
+    degenerate = primitive.substitute({a: 0, b: 0})
+    assert degenerate.derivative(r).equal_to(Integer(1)).always()
+
+
+def test_fractional_inverse_trig_pullback_is_complete():
+    f = Expression.parse("arctan(3*r)^(5/2)/(1+9*r^2)")
+    primitive = f.integrate(r)
+    assert primitive.is_complete()
+    for point in (1, 2):
+        assert primitive.derivative(r).substitute({r: point}).equal_to(
+            f.substitute({r: point})
+        ).always()
+
+
+def test_fractional_radical_chart_excludes_impossible_degeneracy():
+    a = Symbol("mobius_a", domain=Reals)
+    f = Expression.parse("sqrt((mobius_a-r)/(mobius_a+r))/r")
+    primitive = f.integrate(r)
+    assert primitive.is_complete()
+    for sign in (-1, 1):
+        point = {a: 5 * sign, r: 3 * sign}
+        assert primitive.derivative(r).substitute(point).equal_to(
+            f.substitute(point)
+        ).always()
+
+
+def test_affine_parts_gives_a_finite_integral_at_zero_and_nonzero_rate():
+    rate = Symbol("parts_rate", domain=Reals)
+    f = (2 + r) ** 2 * Expression.parse("exp(parts_rate*r)")
+    definite = f.integrate(r, over=(0, 1))
+    assert definite.is_complete()
+    for value, expected in ((0, "19/3"), (1, "5*exp(1)-2")):
+        assert definite.substitute({rate: value}).equal_to(
+            Expression.parse(expected)
+        ).always()
+
+
+def test_rational_quadratic_keeps_the_repeated_pole_case():
+    a, b, c = [Symbol(name, domain=Reals) for name in ("pole_a", "pole_b", "pole_c")]
+    f = 1 / (a * r**2 + b * r + c)
+    primitive = f.integrate(r)
+    assert primitive.is_complete()
+    repeated = primitive.substitute({a: 2, b: -4, c: 2})
+    assert repeated.derivative(r).substitute({r: 2}).equal_to(
+        Expression.parse("1/2")
+    ).always()
+
+
+def test_elementary_binomial_chart_handles_both_signs_of_the_coordinate():
+    f = Expression.parse("r^2*(15+r^4)^(1/4)")
+    primitive = f.integrate(r)
+    assert primitive.is_complete()
+    derivative = primitive.derivative(r)
+    for point in (-1, 1):
+        # Compare after specialization so the correct chart is selected.
+        assert derivative.substitute({r: point}).equal_to(f.substitute({r: point})).always()
+
+
+def test_euler_chart_without_a_small_rational_point():
+    f = Expression.parse("sqrt(r^2+20)/(r+2)^2")
+    primitive = f.integrate(r)
+    assert primitive.is_complete()
+    assert primitive.derivative(r).substitute({r: 4}).equal_to(
+        Expression.parse("1/6")
+    ).always()
+
+
+def test_rational_trig_chart_keeps_the_integrand_regular_at_pi():
+    f = Expression.parse("1/(cos(r)+sin(r)-1)")
+    primitive = f.integrate(r)
+    assert primitive.is_complete()
+    assert primitive.derivative(r).substitute({r: Expression.parse("pi")}).equal_to(
+        Expression.parse("-1/2")
+    ).always()
+
+
+def test_rational_exponentials_with_fractional_rates_use_one_coordinate():
+    f = Expression.parse("1/(exp(r/2)+exp(r/3))")
+    primitive = f.integrate(r)
+    assert primitive.is_complete()
+    assert primitive.derivative(r).substitute({r: 0}).equal_to(
+        Expression.parse("1/2")
+    ).always()
+
+
+def test_osr_inverse_hyperbolic_move_keeps_both_real_sides():
+    f = Expression.parse("artanh(tanh(2+r))^4")
+    primitive = f.integrate(r, method="rubi")
+    assert primitive.is_complete()
+    derivative = primitive.derivative(r)
+    for point in (-3, -1):
+        assert derivative.substitute({r: point}).equal_to(Expression.parse("1")).always()

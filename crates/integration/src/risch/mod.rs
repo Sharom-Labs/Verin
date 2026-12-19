@@ -3,6 +3,7 @@
 //! recognition/reduction is *not* evidence of non-elementarity.
 mod base;
 mod change;
+mod exponentials;
 mod negative;
 pub(crate) use negative::obstruction;
 mod modes;
@@ -29,7 +30,7 @@ fn args(ctx: &Ctx<'_>, e: Expr, head: B) -> Result<Vec<Expr>, Error> {
         _ => vec![e],
     })
 }
-fn derivative(b: &Builder<'_, '_>, f: Expr) -> Result<Option<Expr>, Error> {
+pub(crate) fn derivative(b: &Builder<'_, '_>, f: Expr) -> Result<Option<Expr>, Error> {
     if b.ctx.operation("derivative").is_none() {
         return Ok(None);
     }
@@ -198,7 +199,10 @@ fn extension(b: &Builder<'_, '_>, e: Expr) -> Result<Option<Expr>, Error> {
     {
         return Ok(None);
     }
-    change::pullback(b, e)
+    if let Some(v) = change::pullback(b, e)? {
+        return Ok(Some(v));
+    }
+    exponentials::integrate(b, e, &heads)
 }
 pub(crate) fn integrate(i: &Integrator<'_, '_>, e: Expr) -> Result<Option<Expr>, Error> {
     match solve(&i.builder(vec![])?, e) {

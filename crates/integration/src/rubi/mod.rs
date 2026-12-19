@@ -31,6 +31,7 @@
 mod agenda;
 mod build;
 mod cases;
+mod checked;
 mod coordinate;
 mod fractional;
 mod matching;
@@ -742,6 +743,31 @@ impl<'i, 'c, 'w> Rubi<'i, 'c, 'w> {
                 }) => {
                     self.citations.borrow_mut().truncate(mark);
                 }
+                Err(error) => return Err(error),
+            }
+        }
+        // Keep this move behind the original profile and its coordinate
+        // retries. Inverse compositions are not identities on arbitrary
+        // complex arguments and do not inherit a replay certificate.
+        if share
+            && self.last_pass.get()
+            && self.domain == Domain::Real
+            && !self.exhausted()
+            && (self.integrator.method == crate::operation::Method::Rubi
+                || matches!(ctx.view(f)?, NodeView::Call { function, .. } if function == BuiltinFunction::Multiply.id()))
+            && ["arsinh", "artanh", "arcosh"].iter().any(|name| {
+                ctx.registry()
+                    .function(name)
+                    .is_some_and(|head| on_variable.contains(&head))
+            })
+        {
+            match self.inverse_wave_move(agenda, f, depth).await {
+                Ok(Some(answer)) => return Ok(Some(answer)),
+                Ok(None)
+                | Err(Error {
+                    kind: ErrorKind::Undefined { .. },
+                    ..
+                }) => {}
                 Err(error) => return Err(error),
             }
         }

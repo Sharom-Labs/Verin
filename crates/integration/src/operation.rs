@@ -5,7 +5,7 @@ use verin_kernel::{Ctx, Error, Expr, Integer, NodeView, StandardDomain, Value};
 
 use crate::build::{self, Builder};
 use crate::dependence::Dependence;
-use crate::field::{ParameterField, RationalField, is_not_a_field};
+use crate::field::{Field, ParameterField, RationalField, is_not_a_field};
 use crate::polynomial::{self, Polynomial};
 use crate::{cases, power_rule, rational, reading};
 
@@ -437,8 +437,9 @@ impl Integrator<'_, '_> {
             })();
             match attempt {
                 Ok((_, Some(found))) => known.push(found),
-                Ok((_, None)) if known.is_empty() => return Ok(None),
-                Ok((rest, None)) => known.push(self.unevaluated(rest)?),
+                Ok((rest, None)) => {
+                    return self.finish_remainder(depth, e, rest, &unknown, known);
+                }
                 Err(error) => {
                     return Err(self.partial(depth, e, error, &known, [&unknown, &[], &[]]));
                 }
@@ -448,6 +449,58 @@ impl Integrator<'_, '_> {
             return Ok(None);
         }
         builder.add(&known).map(Some)
+    }
+
+    /// Last resort: leave the already successful algorithm and OSR
+    /// paths free of the coordinate search and its error handling.
+    #[cold]
+    #[inline(never)]
+    fn finish_remainder(
+        &self,
+        depth: u32,
+        input: Expr,
+        rest: Expr,
+        unknown: &[Expr],
+        mut known: Vec<Expr>,
+    ) -> Result<Option<Expr>, Error> {
+        let builder = self.builder(Vec::new())?;
+        if self.method == Method::Automatic {
+            let mut remaining = Vec::new();
+            for (index, &term) in unknown.iter().enumerate() {
+                let attempt = (|| {
+                    if let Some(answer) = crate::algebraic::integrate(self, term)? {
+                        return Ok(Some(answer));
+                    }
+                    if let Some(answer) = crate::affine_parts::integrate(self, term)? {
+                        return Ok(Some(answer));
+                    }
+                    crate::pullback::integrate(self, term)
+                })();
+                match attempt {
+                    Ok(Some(found)) => known.push(found),
+                    Ok(None) => remaining.push(term),
+                    Err(error) => {
+                        return Err(self.partial(
+                            depth,
+                            input,
+                            error,
+                            &known,
+                            [&remaining, &unknown[index..], &[]],
+                        ));
+                    }
+                }
+            }
+            if !known.is_empty() && !remaining.is_empty() {
+                known.push(self.unevaluated(builder.add(&remaining)?)?);
+            }
+        } else if !known.is_empty() {
+            known.push(self.unevaluated(rest)?);
+        }
+        if known.is_empty() {
+            Ok(None)
+        } else {
+            builder.add(&known).map(Some)
+        }
     }
 
     fn partial(
@@ -573,6 +626,23 @@ impl Integrator<'_, '_> {
         if fraction.denominator.is_zero() {
             return Ok(None);
         }
+        if self.method == Method::Automatic
+            && fraction.denominator.degree() == Some(2)
+            && fraction.numerator.degree_or_zero() <= 6
+            && parameters.len() <= 8
+            // The unshifted quadratics with a small parameter field
+            // already have a compact split in the logarithmic algorithm.
+            && (parameters.len() > 3 || !field.is_zero(&fraction.denominator.coefficient(&field, 1)))
+            && self.is_real(self.variable)?
+        {
+            let builder = self.builder(parameters.clone())?;
+            if builder.real
+                && let Some(value) =
+                    rational::quadratic::integrate(self, &builder, &field, e, &fraction)?
+            {
+                return Ok(Some(value));
+            }
+        }
         field.recording.set(true);
         let result = match rational::integrate(&field, &fraction.numerator, &fraction.denominator) {
             Ok(result) => result,
@@ -630,6 +700,28 @@ impl Integrator<'_, '_> {
             )?;
             Ok((ctx.guarded(builder.add(&[known, part])?, guards)?, part))
         })
+    }
+
+    /// A new candidate is admitted only after the independent derivative
+    /// checker confirms it, without turning sampled evidence into a proof.
+    pub(crate) fn checked_candidate(&self, input: Expr, result: Expr) -> Result<bool, Error> {
+        use verin_kernel::{ErrorKind, EvidenceLevel};
+        let ctx = self.ctx;
+        let Some(operation) = ctx.operation("integrate") else {
+            return Ok(false);
+        };
+        let Some(check) = ctx.registry().checkers(operation).first() else {
+            return Ok(false);
+        };
+        match check(
+            ctx,
+            &[Value::Expr(input), Value::Expr(self.variable)],
+            &Value::Expr(result),
+        ) {
+            Ok(level) => Ok(level <= EvidenceLevel::NumericallyChecked),
+            Err(error) if matches!(error.kind, ErrorKind::ClaimRefuted { .. }) => Ok(false),
+            Err(error) => Err(error),
+        }
     }
 
     /// `value` with every guard its derivative needs (branch cuts, roots'

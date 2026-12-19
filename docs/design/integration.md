@@ -13,6 +13,14 @@ it (differentiate and compare, through `derivative` and the `taylor_at_points` c
 result is one expression plus conditions; the first algorithms (polynomials, rational
 functions by Hermite reduction and Lazard–Rioboo–Trager) use machinery Verin already has.
 
+For real quadratic denominators whose generic coefficient case is not
+compact, polynomial division leaves a multiple of the denominator's
+logarithmic derivative and a constant remainder. Complete the square for
+the latter, split by the sign of the discriminant, and use a rational
+primitive at a double pole. Linear and constant denominators are the
+zero-leading-coefficient cases. This uses the explicit discriminant
+condition rather than asking which parameter must vanish to produce it.
+
 ## When no method succeeds
 
 `integrate` returns the integral **unevaluated**: an integral value that can still be
@@ -330,6 +338,91 @@ profile of the slow tail (65 shared completions) found essentially flat
 retired instructions on the earlier patch despite the wall-time variation.
 With the optimized retry and numeric-identity fast path in the matcher,
 all 65 used fewer instructions; the total fell 35.6%.
+
+## Real radical coordinates and finite parameter cases
+
+When the existing automatic algorithms and OSR rules leave a term held,
+try a real algebraic change of coordinate. A positive root of a linear
+fractional function is an invertible rational chart after raising it to
+its degree. For a quadratic square root, an Euler chart gives both the
+old coordinate and the radical as rational functions of the new one. A
+known rational point is preferred. When the leading coefficient is
+positive, a line of slope equal to its square root gives a chart at
+infinity. Otherwise a known real point, for instance the vertex of a
+downward conic with positive discriminant, may have an exact algebraic
+height. Nondegeneracy and the needed signs must be decided. A bounded sequence of changes can
+rationalize nested radicals. The inverse needs a nonzero determinant;
+if the zero-determinant fraction is constant and nonpositive, the
+positive-base chart already excludes that case. The positive-base and
+derivative guards survive pullback, and
+an independent derivative check must accept the candidate. This is not a
+general algebraic-function integrator and does not affect explicit method
+selection. A complementary reduction needs no rational point on a
+quadratic conic: write a bounded polynomial numerator in `z=Q'(x)`,
+replace even powers using `z^2=4aQ+b^2-4ac`, and integrate odd terms
+with `dQ = z dx`. For even terms a differentiated product reduces the
+power of `Q` toward the reciprocal square root (or eliminates negative
+powers). The reciprocal square root uses logarithms for an upward
+quadratic and an arcsine for a downward one. Repeated roots, zero
+quadratic coefficient, and zero linear coefficient have separate
+branches. The result is checked with its real positive-base guard.
+
+For a binomial differential `x^m (a+b x^n)^p` with bounded rational
+exponents, put `u=x^n` and `q=(m+1)/n`. When `p` is integral, a power of
+`u` clears the fractional exponent `q`. When `q` is integral, use a
+root of `a+b u`; when `p+q` is integral, use a root of `a/u+b`. The
+last two are inverse rational charts in the new coordinate. Use only a
+positive-coordinate factorization, reflecting through the origin for
+integer monomials where necessary. The rational primitive is pulled
+back with its branch guards and independently differentiated. This is
+a bounded elementary solver, not a non-elementarity test.
+
+Paired trigonometric and hyperbolic integer powers also admit a reduction
+with any structurally constant, provably nonzero affine slope. A real
+circular half-angle chart is selected only if its missing point is
+already a genuine pole. Try the four quarter-turns; rotating the sine
+and cosine pair gives the other charts without rewriting the argument.
+
+For rational expressions in real affine exponential modes with
+commensurate rational slopes, choose their greatest common rate `λ`.
+In `t=exp(λ x)>0` each mode becomes an integer power times an
+independent coefficient `exp(offset)`, and the Jacobian is `1/(λ t)`.
+Require a bounded rational function in `t` and check that no dependence
+on `x` remains before solving it. Pull back by direct substitution;
+no logarithmic inverse is used.
+
+After ordinary OSR search and its existing coordinate retries, the real
+inverse-hyperbolic composition families can use a checked move:
+`arsinh(sinh(u))`, `sinh(arsinh(u))`, and `artanh(tanh(u))` lower to
+`u` for real `u`. `arcosh(cosh(u))` lowers to `|u|`, so only a decided
+sign or an even integer power permits reducing it to a signed power.
+The ordinary elementary rules solve the lowered integral in the same
+coordinate under the existing work limit. Require a complete primitive
+checked against the original integrand, not the lowered expression;
+do not carry over a rule replay or claim stronger evidence.
+
+On finite paths, a parameter-only split can occur inside a sum or
+product in the primitive, not just at the top level. Evaluate the two
+endpoints in each branch only after checking continuity of both the
+integrand and primitive under that branch's conditions. A branch that
+still cannot be checked keeps the original definite integral. In
+particular, a product of exponentials with opposite rates can use a
+linear primitive when the two rates coincide; no division by their
+difference is made in that case.
+
+For a product or power with a transcendental coordinate `u`, the final
+fallback can divide by `u'` and try the algorithms on the resulting
+expression in `u`. It proceeds only after exact cancellation removes every
+other occurrence of the old integration variable. Pullback retains the
+construction guards, and the original integrand is checked against the
+derivative of the result. If that fails, the integrand stays unevaluated.
+
+For a polynomial times an exponential, sine, cosine, sinh, or cosh of
+an affine phase, integration by parts lowers the polynomial degree.
+The recurrence can use rational functions of the parameters as
+coefficients. It divides by the phase slope only in the nonzero branch;
+when the slope vanishes, the mode is a constant times the ordinary
+polynomial primitive. The original integrand is checked by differentiation.
 
 ## Transcendental integration (2026-12-17)
 

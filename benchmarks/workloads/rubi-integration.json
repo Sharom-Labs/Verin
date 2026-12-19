@@ -1,0 +1,42 @@
+{
+ "format": 1,
+ "description": "Checked real integration from the Rubi independent test suites.",
+ "workloads": [
+  {
+   "id": "rubi:Bondarenko:9",
+   "title": "Reciprocal radical product with a nested square root",
+   "source": {
+    "kind": "rubi",
+    "pointer": "Rubi MathematicaSyntaxTestSuite, 0 Independent test suites, rubi:Bondarenko:9",
+    "license": "MIT",
+    "redistributable": true
+   },
+   "program": {
+    "language": "rust",
+    "function": "integration::bondarenko_radical::<0>"
+   },
+   "translation": "Integrate over a real coordinate, retaining the radical and pole guards. Require a complete result and an independent derivative check outside timing.",
+   "expected": {
+    "text": "complete, checked derivative"
+   }
+  },
+  {
+   "id": "rubi:Bondarenko:11",
+   "title": "Linear numerator over a radical sum with a nested square root",
+   "source": {
+    "kind": "rubi",
+    "pointer": "Rubi MathematicaSyntaxTestSuite, 0 Independent test suites, rubi:Bondarenko:11",
+    "license": "MIT",
+    "redistributable": true
+   },
+   "program": {
+    "language": "rust",
+    "function": "integration::bondarenko_radical::<1>"
+   },
+   "translation": "Integrate over a real coordinate, retaining the radical and pole guards. Require a complete result and an independent derivative check outside timing.",
+   "expected": {
+    "text": "complete, checked derivative"
+   }
+  }
+ ]
+}

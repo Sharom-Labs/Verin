@@ -73,14 +73,211 @@ fn hermite_repeated_denominator(session: &Session<'_, '_>) -> Result<String, Err
     text(ctx, output)
 }
 
+fn declared(ctx: &Ctx<'_>, name: &str, domain: &str) -> Result<Expr, Error> {
+    ctx.symbol(
+        name,
+        SymbolOptions {
+            domain: Some(parse(ctx, domain)?),
+            ..Default::default()
+        },
+    )
+}
+
+fn checked_real_primitive(
+    session: &Session<'_, '_>,
+    x: Expr,
+    source: &str,
+) -> Result<String, Error> {
+    let ctx = session.ctx();
+    let f = parse(ctx, source)?;
+    let result =
+        session.measure(|| ctx.force(ctx.integrate(f, x, IntegrateOptions::default())?))?;
+    let check = ctx
+        .registry()
+        .checkers(ctx.operation("integrate").expect("registered operation"))[0];
+    if ctx.is_complete(result, IsCompleteOptions::default())?
+        && check(ctx, &[Value::Expr(f), Value::Expr(x)], &Value::Expr(result))?
+            <= EvidenceLevel::NumericallyChecked
+    {
+        Ok("complete, checked derivative".into())
+    } else {
+        Err(Error::new(
+            ErrorKind::Internal,
+            format!("the primitive for {source} is incomplete or did not pass differentiation"),
+        ))
+    }
+}
+
+fn nested_radical<const CUBED: bool>(session: &Session<'_, '_>) -> Result<String, Error> {
+    let x = declared(session.ctx(), "x", "Reals")?;
+    checked_real_primitive(
+        session,
+        x,
+        if CUBED {
+            "(2*x + 3 + sqrt(4*x + 5))^(3/2)"
+        } else {
+            "sqrt(x + sqrt(x))"
+        },
+    )
+}
+
+fn linear_radical<const FRACTIONAL: bool>(session: &Session<'_, '_>) -> Result<String, Error> {
+    let x = declared(session.ctx(), "x", "Reals")?;
+    if FRACTIONAL {
+        declared(session.ctx(), "a", "Reals")?;
+        checked_real_primitive(session, x, "sqrt((a-x)/(a+x))/x")
+    } else {
+        checked_real_primitive(session, x, "(5*x^3+4)/sqrt(2+3*x)")
+    }
+}
+
+fn symbolic_quadratic_radical<const I: usize>(session: &Session<'_, '_>) -> Result<String, Error> {
+    let x = declared(session.ctx(), "x", "Reals")?;
+    for p in ["a", "b", "c", "d", "e"] {
+        declared(session.ctx(), p, "Reals")?;
+    }
+    checked_real_primitive(
+        session,
+        x,
+        [
+            "1/sqrt(a+b*x+c*x^2)",
+            "(d+e*x)/sqrt(a+b*x+c*x^2)",
+            "1/(a*x^2+b*x+c)^(5/2)",
+        ][I],
+    )
+}
+
+fn bondarenko_radical<const I: usize>(session: &Session<'_, '_>) -> Result<String, Error> {
+    let x = declared(session.ctx(), "x", "Reals")?;
+    checked_real_primitive(
+        session,
+        x,
+        [
+            "1/(sqrt(1+x)*(x+sqrt(1+sqrt(1+x))))",
+            "x/(x+sqrt(1-sqrt(1+x)))",
+        ][I],
+    )
+}
+
+fn elementary_coordinate<const I: usize>(session: &Session<'_, '_>) -> Result<String, Error> {
+    let x = declared(session.ctx(), "x", "Reals")?;
+    if I == 5 {
+        for param in ["a", "b"] {
+            declared(session.ctx(), param, "Reals")?;
+        }
+    }
+    checked_real_primitive(
+        session,
+        x,
+        [
+            "x^2*(2+3*x^4)^(1/4)",
+            "sqrt(3*x^2+7)/(x+1)^2",
+            "1/((1-sin(x))*(2+cos(x)))",
+            "1/(exp(x/2)+exp(x/3))",
+            "artanh(tanh(2+x))^4",
+            "x*artanh(tanh(a+b*x))^3",
+        ][I],
+    )
+}
+
+fn finite_affine_parts(session: &Session<'_, '_>) -> Result<String, Error> {
+    let ctx = session.ctx();
+    let x = declared(ctx, "x", "Reals")?;
+    let a = declared(ctx, "a", "Reals")?;
+    let f = parse(ctx, "(2+x)^2*exp(a*x)")?;
+    let options = IntegrateOptions {
+        over: Some(Value::Expr(parse(ctx, "(0,1)")?)),
+        ..Default::default()
+    };
+    let answer = session.measure(|| ctx.force(ctx.integrate(f, x, options)?))?;
+    if ctx.is_complete(answer, IsCompleteOptions::default())? {
+        for (rate, expected) in [("0", "19/3"), ("1", "5*exp(1)-2")] {
+            let at = ctx.substitute(answer, &[(a, parse(ctx, rate)?)], Default::default())?;
+            let identity = ctx.equal_to(at, parse(ctx, expected)?, Default::default())?;
+            if ctx.always(identity, Default::default())? != Truth::True {
+                return Err(Error::new(
+                    ErrorKind::Internal,
+                    "incorrect affine-parts endpoint value",
+                ));
+            }
+        }
+        return Ok("complete in both rate cases".into());
+    }
+    Err(Error::new(
+        ErrorKind::Internal,
+        "affine-parts definite integral remained incomplete",
+    ))
+}
+
+fn exponential_convolution(session: &Session<'_, '_>) -> Result<String, Error> {
+    let ctx = session.ctx();
+    let vars = ["t", "u", "k", "l", "u0"].map(|name| declared(ctx, name, "PositiveReals"));
+    let [t, u, k, l, u0] = vars;
+    let (t, u, k, l, u0) = (t?, u?, k?, l?, u0?);
+    let f = parse(ctx, "k*u0*exp(l*u)*exp(-k*u)")?;
+    let options = IntegrateOptions {
+        over: Some(Value::Expr(parse(ctx, "(0,t)")?)),
+        ..Default::default()
+    };
+    let result = session.measure(|| ctx.force(ctx.integrate(f, u, options)?))?;
+    if !ctx.is_complete(result, IsCompleteOptions::default())? {
+        return Err(Error::new(
+            ErrorKind::Internal,
+            "parameterized definite integral is incomplete",
+        ));
+    }
+    // Check each rate regime against a definite value, including resonance.
+    for (a, b, expected) in [(1, 1, "3"), (1, 2, "3*exp(1)-3"), (2, 1, "6-6*exp(-1)")] {
+        let pair = |symbol, value| Ok::<_, Error>((symbol, ctx.integer(Integer::from_i64(value))?));
+        let at = ctx.substitute(
+            result,
+            &[pair(t, 1)?, pair(k, a)?, pair(l, b)?, pair(u0, 3)?],
+            Default::default(),
+        )?;
+        if ctx.force(ctx.expand(at, Default::default())?)? != parse(ctx, expected)? {
+            return Err(Error::new(
+                ErrorKind::Internal,
+                "a rate specialization of the definite integral is incorrect",
+            ));
+        }
+    }
+    Ok("complete in all rate cases".into())
+}
+
 /// `benchmarks/integrate.py` and `benchmarks/manualintegrate.py`.
 pub(crate) fn programs() -> Vec<(String, crate::session::Program)> {
     const RISCH: &str = "sympy-bench:benchmarks.integrate:";
     const MANUAL: &str = "sympy-bench:benchmarks.manualintegrate:";
     let mut programs: Vec<(String, crate::session::Program)> = vec![
+        ("rubi:Bondarenko:9".into(), bondarenko_radical::<0>),
+        ("rubi:Bondarenko:11".into(), bondarenko_radical::<1>),
         (
             "verin:integrate:hermite-checkpoint".into(),
             hermite_repeated_denominator,
+        ),
+        (
+            "verin:integrate:finite-affine-parts".into(),
+            finite_affine_parts,
+        ),
+        (
+            format!("{RISCH}TimeIntegration01.time_doit[0]"),
+            exponential_convolution,
+        ),
+        (
+            format!("{MANUAL}TimeManualIntegrateNestedRadical.time_nested_sqrt[0]"),
+            nested_radical::<false>,
+        ),
+        (
+            format!("{MANUAL}TimeManualIntegrateNestedRadical.time_nested_sqrt_cubed[0]"),
+            nested_radical::<true>,
+        ),
+        (
+            format!("{MANUAL}TimeManualIntegrateNestedRadical.time_polynomial_over_sqrt_linear[0]"),
+            linear_radical::<false>,
+        ),
+        (
+            format!("{MANUAL}TimeManualIntegrateNestedRadical.time_sqrt_fractional_linear[0]"),
+            linear_radical::<true>,
         ),
         (
             format!("{RISCH}TimeIntegrationRisch02.time_doit[0]"),
@@ -103,6 +300,35 @@ pub(crate) fn programs() -> Vec<(String, crate::session::Program)> {
             rational_quadratic,
         ),
     ];
+    for (name, program) in [
+        (
+            "sqrt_quadratic",
+            symbolic_quadratic_radical::<0> as crate::session::Program,
+        ),
+        (
+            "linear_over_sqrt_quadratic",
+            symbolic_quadratic_radical::<1>,
+        ),
+        ("quadratic_power_reduction", symbolic_quadratic_radical::<2>),
+    ] {
+        programs.push((
+            format!("{MANUAL}TimeManualIntegrateSymbolicQuadratic.time_{name}[0]"),
+            program,
+        ));
+    }
+    for (id, program) in [
+        (
+            "chebyshev-binomial",
+            elementary_coordinate::<0> as crate::session::Program,
+        ),
+        ("euler-conic", elementary_coordinate::<1>),
+        ("pole-aligned-trig", elementary_coordinate::<2>),
+        ("commensurate-exponentials", elementary_coordinate::<3>),
+        ("osr-inverse-wave", elementary_coordinate::<4>),
+        ("osr-weighted-inverse-wave", elementary_coordinate::<5>),
+    ] {
+        programs.push((format!("verin:integrate:{id}"), program));
+    }
     let polynomials: [crate::session::Program; 3] = [
         polynomial_degree_10,
         polynomial_degree_30,

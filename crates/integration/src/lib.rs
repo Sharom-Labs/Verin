@@ -9,6 +9,8 @@
 //! complete case splits; integrands outside these methods are returned
 //! as the unevaluated `integral(f, x)`.
 
+mod affine_parts;
+mod algebraic;
 mod build;
 mod cases;
 mod certificates;
@@ -20,6 +22,7 @@ mod operation;
 mod pending;
 mod polynomial;
 mod power_rule;
+mod pullback;
 mod rational;
 mod reading;
 mod risch;
