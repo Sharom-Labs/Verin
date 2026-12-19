@@ -19,6 +19,8 @@ pub(crate) struct State<'c, 'w> {
     pub(crate) used_neutral: bool,
 }
 
+const INLINE_ARITY: usize = 8;
+
 type Continuation<'k, 'c, 'w> = dyn FnMut(&mut State<'c, 'w>) -> Result<bool, Error> + 'k;
 
 impl State<'_, '_> {
@@ -107,8 +109,7 @@ pub(crate) fn match_pattern<'c, 'w>(
                     arguments,
                 },
             ) if f == function && arguments.len() == parts.len() => {
-                let arguments = arguments.to_vec();
-                match_list(s, parts, &arguments, next)
+                match_list(s, parts, arguments, next)
             }
             _ => Ok(false),
         },
@@ -166,12 +167,12 @@ fn match_commutative<'c, 'w>(
     next: &mut Continuation<'_, 'c, 'w>,
 ) -> Result<bool, Error> {
     let ctx = s.ctx;
-    let mut items: Vec<Expr> = match ctx.view(e)? {
+    let arguments = match ctx.view(e)? {
         NodeView::Call {
             function,
             arguments,
-        } if function == operation.id() => arguments.to_vec(),
-        _ => vec![e],
+        } if function == operation.id() => arguments,
+        _ => std::slice::from_ref(&e),
     };
     let identity = if operation == BuiltinFunction::Add {
         Number::ZERO
@@ -179,10 +180,10 @@ fn match_commutative<'c, 'w>(
         Number::ONE
     };
     let identity_expr = s.number(identity)?;
-    let numeric = items
+    let number_position = arguments
         .iter()
-        .position(|&i| is_number(ctx, i).unwrap_or(false))
-        .map_or(identity_expr, |position| items.remove(position));
+        .position(|&i| is_number(ctx, i).unwrap_or(false));
+    let numeric = number_position.map_or(identity_expr, |position| arguments[position]);
     // The common unit-coefficient product and zero-constant sum already
     // have the right numeric part. Do not reconstruct it on every match.
     let residual = if constant == identity {
@@ -206,28 +207,46 @@ fn match_commutative<'c, 'w>(
             ctx.multiply(numeric, adjustment)?
         }
     };
-    if residual != identity_expr {
-        items.push(residual);
-    }
-    // Patterns other than bare variables first: they constrain the most.
-    let mut ordered: Vec<&Pattern> = parts
+    let residual = (residual != identity_expr).then_some(residual);
+    let len =
+        arguments.len() - usize::from(number_position.is_some()) + usize::from(residual.is_some());
+    let items = arguments
         .iter()
-        .filter(|p| !matches!(p, Pattern::Variable(_)))
-        .collect();
-    ordered.extend(parts.iter().filter(|p| matches!(p, Pattern::Variable(_))));
-    let mut used = vec![false; items.len()];
-    match_parts(s, operation, &ordered, &items, &mut used, next)
+        .copied()
+        .enumerate()
+        .filter_map(|(i, value)| (Some(i) != number_position).then_some(value))
+        .chain(residual);
+    // Most commutative nodes are short. Keep both lists on the stack in
+    // that case; a long sum or product follows the same search on slices.
+    if len <= INLINE_ARITY {
+        let mut inline = [e; INLINE_ARITY];
+        for (slot, item) in inline.iter_mut().zip(items) {
+            *slot = item;
+        }
+        match_parts(
+            s,
+            operation,
+            parts,
+            &inline[..len],
+            &mut [false; INLINE_ARITY][..len],
+            next,
+        )
+    } else {
+        let mut owned = Vec::with_capacity(len);
+        owned.extend(items);
+        match_parts(s, operation, parts, &owned, &mut vec![false; len], next)
+    }
 }
 
 fn match_parts<'c, 'w>(
     s: &mut State<'c, 'w>,
     operation: BuiltinFunction,
-    parts: &[&Pattern],
+    parts: &[Pattern],
     items: &[Expr],
-    used: &mut Vec<bool>,
+    used: &mut [bool],
     next: &mut Continuation<'_, 'c, 'w>,
 ) -> Result<bool, Error> {
-    let Some((&part, rest)) = parts.split_first() else {
+    let Some((part, rest)) = parts.split_first() else {
         return if used.iter().all(|&u| u) {
             next(s)
         } else {
@@ -236,21 +255,35 @@ fn match_parts<'c, 'w>(
     };
     if rest.is_empty() && matches!(part, Pattern::Variable(_)) {
         // The last variable takes every remaining item.
-        let remaining: Vec<Expr> = items
+        let mut remaining = items
             .iter()
             .zip(used.iter())
-            .filter(|&(_, &u)| !u)
-            .map(|(&i, _)| i)
-            .collect();
-        let value = match remaining.as_slice() {
+            .filter_map(|(&item, &taken)| (!taken).then_some(item));
+        let value = match (remaining.next(), remaining.next()) {
             // Rubi's default: an absent term is 0, an absent factor 1.
-            [] => s.number(if operation == BuiltinFunction::Add {
+            (None, _) => s.number(if operation == BuiltinFunction::Add {
                 Number::ZERO
             } else {
                 Number::ONE
             })?,
-            [one] => *one,
-            many => s.ctx.construct_builtin(operation, many)?,
+            (Some(one), None) => one,
+            (Some(first), Some(second)) => {
+                if items.len() <= INLINE_ARITY {
+                    let mut inline = [first; INLINE_ARITY];
+                    inline[1] = second;
+                    let mut len = 2;
+                    for item in remaining {
+                        inline[len] = item;
+                        len += 1;
+                    }
+                    s.ctx.construct_builtin(operation, &inline[..len])?
+                } else {
+                    let mut many = Vec::with_capacity(items.len());
+                    many.extend([first, second]);
+                    many.extend(remaining);
+                    s.ctx.construct_builtin(operation, &many)?
+                }
+            }
         };
         return match_pattern(s, part, value, next);
     }
@@ -262,13 +295,11 @@ fn match_parts<'c, 'w>(
             continue;
         }
         used[i] = true;
-        let mut inner = std::mem::take(used);
         let accepted = match_pattern(s, part, items[i], &mut |s| {
-            match_parts(s, operation, rest, items, &mut inner, next)
-        })?;
-        *used = inner;
+            match_parts(s, operation, rest, items, used, next)
+        });
         used[i] = false;
-        if accepted {
+        if accepted? {
             return Ok(true);
         }
     }
