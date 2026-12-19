@@ -687,6 +687,24 @@
     }
    },
    {
+    "id": "verin:integrate:projective-logarithmic-keyhole",
+    "title": "Whole-line logarithmic moment with two finite branch points",
+    "source": {
+     "kind": "verin",
+     "pointer": "crates/benchmarks/src/programs/integration.rs",
+     "license": "MIT OR Apache-2.0 OR BSD-3-Clause",
+     "redistributable": true
+    },
+    "program": {
+     "language": "rust",
+     "function": "integration::contour::<19>"
+    },
+    "translation": "Send the log argument's zero and pole to zero and infinity, and check the log-squared moment against π³/4.",
+    "expected": {
+     "text": "complete, enclosed reference"
+    }
+   },
+   {
     "id": "verin:integrate:oscillatory-tail-quadrature",
     "title": "Certified quadrature of a conditionally convergent oscillatory ray",
     "source": {

@@ -306,6 +306,84 @@ fn rational_log_indentations_match_quadrature() {
 }
 
 #[test]
+#[ignore = "slow: certified panels next to two projective logarithmic branch points"]
+fn projective_logarithmic_moments_agree_with_quadrature() {
+    with_plain_ctx(|ctx| {
+        declare(ctx, &[("x", "Reals")]);
+        let x = parse(ctx, "x");
+        let rat = |n| Rational::from_integer(Integer::from_i64(n));
+        for a in [1, 3] {
+            let f = parse(ctx, &format!("{a}*log(abs((x-{a})/(x+{a})))^2/(x^2+{a}^2)"));
+            let exact = enclosed(ctx, definite(ctx, f, "(-∞,∞)")?)?;
+            let reference = enclosed(ctx, parse(ctx, "pi^3/4"))?;
+            assert!(exact.subtract(&reference, 44)?.contains_zero());
+            let half = enclosed(ctx, definite(ctx, f, "(0,∞)")?)?;
+            assert!(
+                half.add(&half, 44)?
+                    .subtract(&reference, 44)?
+                    .contains_zero()
+            );
+            // Use the exact sign of the log argument on either side of
+            // the branch point, so the Taylor checker sees a smooth log.
+            let panel_body = |numerator| -> Result<Expr, Error> {
+                let integrand = parse(
+                    ctx,
+                    &format!("{a}*log(({numerator})/(x+{a}))^2/(x^2+{a}^2)"),
+                );
+                let lambda = verin_rewriting::binder::abstract_body(ctx, integrand, &[x])?;
+                let NodeView::Lambda { body, .. } = ctx.view(lambda)? else {
+                    unreachable!()
+                };
+                Ok(body)
+            };
+            let left = panel_body(format!("{a}-x"))?;
+            let right = panel_body(format!("x-{a}"))?;
+            let q = |n, d| Rational::new(Integer::from_i64(n * a), Integer::from_i64(d), ctx.run());
+            let mut area = Ball::from_integer(&Integer::ZERO, 44)?;
+            let mut add_panel = |lo: Rational, hi: Rational| -> Result<(), Error> {
+                let body = if hi <= rat(a) { left } else { right };
+                let panel = integrate_real(ctx, body, &lo, &hi, 25)?
+                    .unwrap_or_else(|| panic!("uncertified panel {lo} to {hi}"));
+                area = area.add(&panel, 44)?;
+                Ok(())
+            };
+            add_panel(q(0, 1)?, q(1, 2)?)?;
+            for j in 1..16 {
+                let d = 1 << j;
+                add_panel(q(d - 1, d)?, q(2 * d - 1, 2 * d)?)?;
+                add_panel(q(2 * d + 1, 2 * d)?, q(d + 1, d)?)?;
+            }
+            add_panel(q(3, 2)?, q(2, 1)?)?;
+            for j in 1..4 {
+                add_panel(q(1 << j, 1)?, q(2 << j, 1)?)?;
+            }
+            // Evenness doubles the positive panels. In x/a, a strip
+            // eps=2^-16 around 1 has weight bounded by (2-log|s|)^2.
+            // Integrating this gives a total <4*226*eps for both strips.
+            // Beyond 16, |log((y-1)/(y+1))| <= 4/y, so both tails
+            // contribute at most 32/(3*16^3). Together these are <1/32.
+            let estimate = area.add(&area, 44)?;
+            let err = Rational::new(Integer::ONE, Integer::from_i64(32), ctx.run())?;
+            let (lo, hi) = exact.subtract(&estimate, 44)?.enclosure();
+            assert!(lo <= err && hi >= err.negate(), "a={a}");
+        }
+        let principal = parse(ctx, "log((x-1)/(x+1))^2/(1+x^2)");
+        let exact = definite(ctx, principal, "(-∞,∞)")?;
+        for (name, reference) in [("real_part", "-pi^3/4"), ("imaginary_part", "0")] {
+            let head = ctx.registry().function(name).unwrap();
+            let v = enclosed(ctx, ctx.construct(head, &[exact])?)?;
+            assert!(
+                v.subtract(&enclosed(ctx, parse(ctx, reference))?, 44)?
+                    .contains_zero()
+            );
+        }
+        let bad = parse(ctx, "log(abs((x-1)/(x+1)))^2/(x+1)^2");
+        assert!(!ctx.is_complete(definite(ctx, bad, "(-∞,∞)")?, Default::default())?);
+        Ok(())
+    });
+}
+
+#[test]
 #[ignore = "slow: certified panels for inversion-symmetric logarithmic weights"]
 fn reciprocal_logarithmic_rays_agree_with_quadrature() {
     with_plain_ctx(|ctx| {

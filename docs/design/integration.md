@@ -118,6 +118,21 @@ positive root of $|c| t^n = 1$ may be algebraic: exact divisibility by the
 pole's minimal polynomial proves cancellation. If the requested branch
 adds $i\pi$ instead of taking the absolute value, the pole is not removable.
 
+For higher powers of a logarithm on the whole line, its argument can
+also be a constant times a power of a rational Möbius coordinate
+$t=(x-a)/(x-b)$ with $a\ne b$. Change coordinates with the absolute
+Jacobian $|a-b|/(t-1)^2$. The degree gap in the original rational factor
+makes the density regular at $t=1$, which represents the two original
+infinite endpoints. The new gap test at infinity checks the original
+logarithmic pole at $b$; the small circle checks the zero at $a$.
+Each ray checks surviving rational poles separately. Finite exclusions
+from rational nonzero guards do not change a convergent integral. A negative
+principal branch contributes its own $+i\pi$ before taking powers.
+The corresponding half-line can use reflection about $(a+b)/2$ if
+the rational factor is even there, the logarithm has unit absolute
+scale and an even moment power, and the logarithm is real on both
+rays (absolute form or a positive principal argument).
+
 Exact multiples of `π/2` are stripped before the affine phase check.
 For sine and cosine this rotates the projection, so the parity test and
 removable-pole test run in the translated phase. For a complex exponential

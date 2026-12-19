@@ -12,6 +12,7 @@ use crate::{
     rational, reading,
 };
 
+mod log_moments;
 pub(super) mod numeric_log;
 pub(super) mod numeric_wave;
 mod reciprocal;
@@ -295,11 +296,40 @@ pub(super) fn integrate(
         None => None,
     };
     let untranslated = origin.filter(|_| half.is_none());
-    let (weight, r) = peel(&b, e)?;
+    let k = &RationalField { ctx };
+    let input = match ctx.view(e)? {
+        NodeView::Guarded { value, conditions } => {
+            // A nonzero rational exclusion removes at most finitely many
+            // points. The contour must still prove ordinary convergence
+            // there from the reduced integrand, not take a principal value.
+            for &condition in conditions {
+                let NodeView::Call {
+                    function,
+                    arguments: [left, right],
+                } = ctx.view(condition)?
+                else {
+                    return Ok(None);
+                };
+                if function != B::NotEqual.id() {
+                    return Ok(None);
+                }
+                let difference = if *right == zero {
+                    *left
+                } else {
+                    b.add(&[*left, b.multiply(&[b.integer(-1)?, *right])?])?
+                };
+                if !read(k, x, difference)?.is_some_and(|(a, _)| !a.is_zero()) {
+                    return Ok(None);
+                }
+            }
+            value
+        }
+        _ => e,
+    };
+    let (weight, r) = peel(&b, input)?;
     if untranslated.is_some() && (!matches!(weight, Weight::Unit) || !path.real(ctx)?) {
         return Ok(None);
     }
-    let k = &RationalField { ctx };
     let Some((a, d)) = read(k, x, r)? else {
         return Ok(None);
     };
@@ -338,49 +368,24 @@ pub(super) fn integrate(
             argument,
         } if gap >= 2 => {
             if let Some((scale, branch, degree)) = logarithmic_monomial(k, x, argument)? {
-                let dilation = b.logarithm(b.rational(&scale.abs())?, false)?;
-                let exponent = b.integer(degree)?;
-                let multiplier = if degree == 1 {
-                    None
-                } else {
-                    Some(ctx.power(exponent, b.integer(power as i64)?)?)
-                };
-                let evaluate_ray = |direction| {
-                    let (a, d) = chart(k, [&a, &d], &branch, direction)?;
-                    let sign = if degree % 2 == 0 { 1 } else { direction };
-                    let principal_negative = !absolute && sign * scale.signum() < 0;
-                    let shift = if principal_negative {
-                        b.add(&[dilation, b.multiply(&[pi, i])?])?
-                    } else {
-                        dilation
-                    };
-                    let moment = contour.keyhole(
-                        &a,
-                        &d,
-                        power,
-                        if multiplier.is_some() {
-                            b.divide(shift, exponent)?
-                        } else {
-                            shift
-                        },
-                        (!principal_negative).then_some((&scale, degree)),
-                    )?;
-                    match (moment, multiplier) {
-                        (Some(v), Some(m)) => b.multiply(&[m, v]).map(Some),
-                        (v, _) => Ok(v),
-                    }
-                };
-                if let Some((origin, direction)) = half.as_ref() {
-                    if *origin != branch {
-                        return Ok(None);
-                    }
-                    evaluate_ray(*direction)?
-                } else {
-                    let (Some(p), Some(n)) = (evaluate_ray(1)?, evaluate_ray(-1)?) else {
-                        return Ok(None);
-                    };
-                    Some(b.add(&[p, n])?)
-                }
+                log_moments::evaluate(
+                    &contour,
+                    [&a, &d],
+                    (&scale, &branch, degree),
+                    half.as_ref(),
+                    absolute,
+                    power,
+                )?
+            } else if power > 1 {
+                log_moments::projective(
+                    &contour,
+                    x,
+                    argument,
+                    [&a, &d],
+                    half.as_ref(),
+                    absolute,
+                    power,
+                )?
             } else if power == 1 {
                 if let Some((origin, direction)) = &half {
                     even_log_ray(
@@ -758,6 +763,15 @@ fn logarithmic_monomial(
         (Some(0), Some(1..=12)) => (&v, -1),
         _ => return Ok(None),
     };
+    let Some(center) = pure_linear_power(k, p)? else {
+        return Ok(None);
+    };
+    let scale = k.divide(&u.leading_coefficient(k), &v.leading_coefficient(k))?;
+    Ok(Some((scale, center, sign * p.degree_or_zero() as i64)))
+}
+
+/// Detect a polynomial whose sole root is rational and has full multiplicity.
+fn pure_linear_power(k: &RationalField<'_, '_>, p: &Q) -> Result<Option<Rational>, Error> {
     let n = p.degree_or_zero();
     let lead = p.leading_coefficient(k);
     let center = k.negate(&k.divide(
@@ -770,8 +784,7 @@ fn logarithmic_monomial(
             return Ok(None);
         }
     }
-    let scale = k.divide(&u.leading_coefficient(k), &v.leading_coefficient(k))?;
-    Ok(Some((scale, center, sign * n as i64)))
+    Ok(Some(center))
 }
 
 fn affine(

@@ -1,0 +1,152 @@
+//! Logarithmic moments of rational powers of linear coordinates.
+use super::*;
+
+pub(super) fn evaluate(
+    contour: &residues::Contour<'_, '_, '_>,
+    [a, d]: [&Q; 2],
+    (scale, branch, degree): (&Rational, &Rational, i64),
+    half: Option<&(Rational, i32)>,
+    absolute: bool,
+    power: usize,
+) -> Result<Option<Expr>, Error> {
+    let b = contour.b;
+    let k = contour.k;
+    let dilation = b.logarithm(b.rational(&scale.abs())?, false)?;
+    let exponent = b.integer(degree)?;
+    let multiplier = if degree == 1 {
+        None
+    } else {
+        Some(b.ctx.power(exponent, b.integer(power as i64)?)?)
+    };
+    let evaluate_ray = |direction| {
+        let (a, d) = chart(k, [a, d], branch, direction)?;
+        let sign = if degree % 2 == 0 { 1 } else { direction };
+        let principal_negative = !absolute && sign * scale.signum() < 0;
+        let shift = if principal_negative {
+            b.add(&[dilation, b.multiply(&[contour.pi, contour.i])?])?
+        } else {
+            dilation
+        };
+        let moment = contour.keyhole(
+            &a,
+            &d,
+            power,
+            if multiplier.is_some() {
+                b.divide(shift, exponent)?
+            } else {
+                shift
+            },
+            (!principal_negative).then_some((scale, degree)),
+        )?;
+        match (moment, multiplier) {
+            (Some(v), Some(m)) => b.multiply(&[m, v]).map(Some),
+            (v, _) => Ok(v),
+        }
+    };
+    if let Some((origin, direction)) = half {
+        if origin != branch {
+            return Ok(None);
+        }
+        evaluate_ray(*direction)
+    } else {
+        let (Some(p), Some(n)) = (evaluate_ray(1)?, evaluate_ray(-1)?) else {
+            return Ok(None);
+        };
+        b.add(&[p, n]).map(Some)
+    }
+}
+
+/// A projective change t=(x-zero)/(x-pole) sends the two branch points
+/// to 0 and infinity. On the real projective line it is one-to-one;
+/// use the absolute Jacobian because the integral has real measure.
+pub(super) fn projective(
+    contour: &residues::Contour<'_, '_, '_>,
+    x: Expr,
+    argument: Expr,
+    [a, d]: [&Q; 2],
+    half: Option<&(Rational, i32)>,
+    absolute: bool,
+    power: usize,
+) -> Result<Option<Expr>, Error> {
+    let k = contour.k;
+    let Some((u, v)) = read(k, x, argument)? else {
+        return Ok(None);
+    };
+    let Some(degree @ 1..=12) = u.degree() else {
+        return Ok(None);
+    };
+    if v.degree() != Some(degree) {
+        return Ok(None);
+    }
+    let (Some(zero), Some(pole)) = (pure_linear_power(k, &u)?, pure_linear_power(k, &v)?) else {
+        return Ok(None);
+    };
+    if zero == pole {
+        return Ok(None);
+    }
+    let scale = k.divide(&u.leading_coefficient(k), &v.leading_coefficient(k))?;
+    if let Some((origin, _)) = half {
+        // Reflection about the midpoint inverts the argument's projective
+        // coordinate. A unit scale then negates the real logarithm, and
+        // an even power erases that sign. With a principal logarithm
+        // require a positive argument on both sides before reflecting.
+        let midpoint = k.divide(&k.add(&zero, &pole)?, &k.integer(2)?)?;
+        if *origin != midpoint
+            || !power.is_multiple_of(2)
+            || scale.abs() != k.one()
+            || !absolute && (scale.signum() < 0 || !degree.is_multiple_of(2))
+        {
+            return Ok(None);
+        }
+        let (centered_a, centered_d) = chart(k, [a, d], origin, 1)?;
+        if p::multiply(k, &reflect(k, &centered_a), &centered_d)?
+            != p::multiply(k, &centered_a, &reflect(k, &centered_d))?
+        {
+            return Ok(None);
+        }
+    }
+    let numerator = Q::new(k, vec![zero.negate(), pole.clone()]);
+    let denominator = Q::new(k, vec![k.one().negate(), k.one()]);
+    // Homogeneous Horner evaluation of (t-1)^degree(f) f(x(t)).
+    let transform = |f: &Q| -> Result<Q, Error> {
+        let mut value = Q::zero();
+        let mut power = Q::constant(k, k.one());
+        for c in f.coefficients().iter().rev() {
+            value = p::add(
+                k,
+                &p::multiply(k, &value, &numerator)?,
+                &p::scale(k, &power, c)?,
+            )?;
+            power = p::multiply(k, &power, &denominator)?;
+        }
+        Ok(value)
+    };
+    // The original degree gap >=2 cancels the Jacobian's two powers
+    // of t-1, so at the original infinities the density stays bounded.
+    let gap = d.degree_or_zero() - a.degree_or_zero();
+    let a = p::multiply(
+        k,
+        &transform(a)?,
+        &p::power(k, &denominator, (gap - 2) as u32)?,
+    )?;
+    let a = p::scale(k, &a, &k.subtract(&zero, &pole)?.abs())?;
+    let (a, d) = rational::lowest_terms(k, &a, &transform(d)?)?;
+    // The new infinite endpoint now tests the original pole of the log
+    // argument. The keyhole tests the finite branch point and any
+    // surviving rational pole, independently on the two real rays.
+    if d.degree_or_zero() < a.degree_or_zero() + 2 {
+        return Ok(None);
+    }
+    let value = evaluate(
+        contour,
+        [&a, &d],
+        (&scale, &k.zero(), degree as i64),
+        None,
+        absolute,
+        power,
+    )?;
+    match (value, half) {
+        (Some(v), Some(_)) => contour.b.divide(v, contour.b.integer(2)?).map(Some),
+        (value, _) => Ok(value),
+    }
+}
