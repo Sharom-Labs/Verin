@@ -57,6 +57,10 @@ measure-python:
 measure-numeric *options:
     uv run --offline just/measure_numeric.py {{options}}
 
+# Build ordinary and profile-ordered development wheels side by side (macOS)
+python-layout output:
+    uv run --offline just/python_layout.py {{output}}
+
 # Write the known Lean rule theorems and the audit's imports (--check: fail if out of date)
 lean-theorems *arguments:
     uv run just/lean_theorems.py {{arguments}}

@@ -593,6 +593,42 @@ normal codegen-unit setting.
 With the extension pages ready, 36 of 37 current-dev default rows and
 37 of 37 at 1,000 digits meet the mpmath counts. The cold target remains unmet.
 
+**Profile-guided link layout (optional).** On macOS,
+`just python-layout target/python-layout` builds two development wheels
+without replacing the installed package. It samples the first wheel while
+running numeric evaluation, Float arithmetic, parsing, printing,
+differentiation, expansion, and simplification. The second wheel links the
+same compiled code with the sampled text symbols ordered by frequency across
+workloads. The profile uses operands different from the comparison inputs.
+The build keeps its samples and linker input local; it doesn't pre-touch
+pages in the measured worker, change the arithmetic, or change ordinary builds.
+
+Use `ordinary/package` and `ordered/package` from that directory in
+`just measure-numeric` as `--baseline` and `--current`, respectively.
+Keep the separate `--same-profile` control when comparing with the main table.
+Some default-precision cold results (millions of retired instructions):
+
+| Workload | Ordinary / ordered / mpmath |
+|---|---:|
+| `pi` | 0.109 / 0.069 / 0.082 |
+| `exp` (real) | 0.148 / 0.079 / 0.062 |
+| `sqrt` (real) | 0.187 / 0.089 / 0.045 |
+| `sqrt` (complex) | 0.204 / 0.128 / 0.134 |
+| `sinh` (real) | 0.148 / 0.090 / 0.076 |
+| `cosh` (real) | 0.137 / 0.079 / 0.076 |
+| `tanh` (real) | 0.141 / 0.092 / 0.069 |
+| Four-product sum | 0.334 / 0.249 / 1.634 |
+
+The median default-precision row used 64% of the ordinary instructions.
+This ordered build meets mpmath in 32/37 cold default rows and 37/37 at 1,000
+decimal digits. Profile sampling is statistical: a second training run cut
+real sqrt from 0.187M to 0.108M but left complex sqrt at 0.151M, above mpmath.
+Repeated 53-bit Float add, multiply and divide stayed within 0.2% of the
+ordinary build in the full matrix. Counting parsing *inside* the interval as a
+cross-check, real sqrt fell from 0.337M to 0.257M instructions; the separate
+`2*sqrt(41/17)+exp(-11/13)` fell from 0.563M to 0.461M. The cold improvement
+is not just moving work into expression preparation.
+
 ### Raising the working limit
 
 The public/work-precision cap stays at **100,000 bits**. A temporary build
