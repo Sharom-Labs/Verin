@@ -145,6 +145,28 @@ fn an_undecided_condition_on_a_parameter_splits_the_cases() {
 
 #[test]
 #[ignore = "slow: loads the pinned Rubi rules"]
+fn a_case_branch_left_open_by_a_rule_is_closed_by_the_algorithms() {
+    // Rubi 1.2.1.3 #1214. In one parameter case a Hermite reduction leaves
+    // an integral unevaluated, while the algorithms integrate that case
+    // completely: the branch keeps the complete answer.
+    let (answer, level, _) = certified(
+        &[
+            ("x", "Reals"),
+            ("A", "Reals"),
+            ("B", "Reals"),
+            ("b", "Reals"),
+            ("c", "Reals"),
+            ("d", "Reals"),
+            ("e", "Reals"),
+        ],
+        "(A+B*x)*(d+e*x)^(5/2)*(b*x+c*x^2)",
+    );
+    assert!(!answer.contains("integral("), "{answer}");
+    assert_eq!(level, EvidenceLevel::NumericallyChecked);
+}
+
+#[test]
+#[ignore = "slow: loads the pinned Rubi rules"]
 fn a_nonzero_condition_is_solved_for_a_parameter() {
     // ∫ 1/√(a + b x + c x²) needs b² − 4ac ≠ 0, solved for a where c ≠ 0;
     // c = 0 comes first. The generic answer holds under both.

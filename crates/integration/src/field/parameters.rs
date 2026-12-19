@@ -125,6 +125,46 @@ impl<'c, 'w> ParameterField<'c, 'w> {
         })
     }
 
+    /// `(g, p / g, q / g)` with `g` the gcd of nonzero `p` and `q`.
+    fn cancel(&self, p: &Polynomial, q: &Polynomial) -> Result<[Polynomial; 3], Error> {
+        if constant_value(p).is_some_and(|v| v == Integer::ONE)
+            || constant_value(q).is_some_and(|v| v == Integer::ONE)
+        {
+            return Ok([self.polynomial_constant(Integer::ONE), p.clone(), q.clone()]);
+        }
+        if p.terms().len() == 1 || q.terms().len() == 1 {
+            let common = common_term(p, q, self.ctx)?;
+            let (value, monomial) = &common;
+            let g = Polynomial::new(self.count, ORDER, vec![(monomial.clone(), value.clone())])
+                .map_err(polynomial_error)?;
+            return Ok([
+                g,
+                self.divide_terms(p, &common)?,
+                self.divide_terms(q, &common)?,
+            ]);
+        }
+        let (g, p, q) = p.gcd(q, self.ctx.run()).map_err(polynomial_error)?;
+        Ok([g, p, q])
+    }
+
+    /// A fraction already in lowest terms, with the sign moved so the
+    /// denominator's leading term is positive.
+    fn reduced(&self, numerator: Polynomial, denominator: Polynomial) -> ParameterFraction {
+        if denominator
+            .leading_term()
+            .is_some_and(|(_, c)| c.is_negative())
+        {
+            return ParameterFraction {
+                numerator: numerator.negate(),
+                denominator: denominator.negate(),
+            };
+        }
+        ParameterFraction {
+            numerator,
+            denominator,
+        }
+    }
+
     /// `p` divided exactly by the term `divisor` (a positive integer
     /// times a monomial).
     fn divide_terms(
@@ -251,19 +291,29 @@ impl Field for ParameterField<'_, '_> {
             let numerator = a.numerator.add(&b.numerator).map_err(polynomial_error)?;
             return self.normalize(numerator, a.denominator.clone());
         }
+        // Henrici: with g = gcd of the denominators, a/(g a') + b/(g b')
+        // = (a b' + b a') / (g a' b'), and only g can share a factor with
+        // the new numerator. Smaller gcds than reducing the full product.
+        let [common, left_rest, right_rest] = self.cancel(&a.denominator, &b.denominator)?;
         let left = a
             .numerator
-            .multiply(&b.denominator, run)
+            .multiply(&right_rest, run)
             .map_err(polynomial_error)?;
         let right = b
             .numerator
-            .multiply(&a.denominator, run)
+            .multiply(&left_rest, run)
             .map_err(polynomial_error)?;
-        let denominator = a
-            .denominator
-            .multiply(&b.denominator, run)
+        let numerator = left.add(&right).map_err(polynomial_error)?;
+        if numerator.is_zero() {
+            return Ok(self.zero());
+        }
+        let [_, numerator, common] = self.cancel(&numerator, &common)?;
+        let denominator = common
+            .multiply(&left_rest, run)
+            .map_err(polynomial_error)?
+            .multiply(&right_rest, run)
             .map_err(polynomial_error)?;
-        self.normalize(left.add(&right).map_err(polynomial_error)?, denominator)
+        Ok(self.reduced(numerator, denominator))
     }
 
     fn subtract(
@@ -283,15 +333,15 @@ impl Field for ParameterField<'_, '_> {
             return Ok(self.zero());
         }
         let run = self.ctx.run();
-        let numerator = a
-            .numerator
-            .multiply(&b.numerator, run)
+        // Henrici: both inputs are reduced, so cancelling each numerator
+        // against the other denominator leaves a reduced product.
+        let [_, left, right_denominator] = self.cancel(&a.numerator, &b.denominator)?;
+        let [_, right, left_denominator] = self.cancel(&b.numerator, &a.denominator)?;
+        let numerator = left.multiply(&right, run).map_err(polynomial_error)?;
+        let denominator = left_denominator
+            .multiply(&right_denominator, run)
             .map_err(polynomial_error)?;
-        let denominator = a
-            .denominator
-            .multiply(&b.denominator, run)
-            .map_err(polynomial_error)?;
-        self.normalize(numerator, denominator)
+        Ok(self.reduced(numerator, denominator))
     }
 
     fn negate(&self, a: &ParameterFraction) -> Result<ParameterFraction, Error> {
