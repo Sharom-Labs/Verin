@@ -148,3 +148,20 @@ fn an_unhandled_head_in_the_bundled_renderer_is_an_internal_error() -> Result<()
     test.finish();
     Ok(())
 }
+
+#[test]
+fn arctangent_coordinates_preserve_both_arguments() {
+    with_ctx(|ctx| {
+        let x = symbol(ctx, "x");
+        let y = symbol(ctx, "y");
+        let inner = named(ctx, "arctan_xy", &[x, y]);
+        let inner_text = r"\arctan\left(x=x, y=y\right)";
+        assert_eq!(latex(ctx, inner), inner_text);
+        let outer = named(ctx, "arctan_xy", &[inner, inner]);
+        assert_eq!(
+            latex(ctx, outer),
+            format!(r"\arctan\left(x={inner_text}, y={inner_text}\right)")
+        );
+        Ok(())
+    });
+}

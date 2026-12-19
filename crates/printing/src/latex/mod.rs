@@ -554,9 +554,15 @@ impl<'w> Printer<'_, 'w> {
             && let [x, y] = arguments
         {
             self.out.push_str(r"\arctan\left(x=");
+            let start = self.out.len();
             self.expression(*x, level::IMPLIES)?;
+            let end = self.out.len();
             self.out.push_str(", y=");
-            self.expression(*y, level::IMPLIES)?;
+            if x == y {
+                self.out.extend_from_within(start..end);
+            } else {
+                self.expression(*y, level::IMPLIES)?;
+            }
             self.out.push_str(r"\right)");
             return Ok(());
         }
