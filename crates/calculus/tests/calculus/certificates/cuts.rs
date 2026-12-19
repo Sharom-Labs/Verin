@@ -24,7 +24,7 @@ fn off(ctx: &Ctx<'_>, value: &str, member: &str, set: &str) -> Expr {
 
 const POWER_ACROSS_THE_CUT: &str = "exp(I*(t**2 - pi))**t";
 
-/// Lane D's counterexample (`Verin.MustFail.derivativePowerAcrossCut`):
+/// Branch-cut counterexample (`Verin.MustFail.derivativePowerAcrossCut`):
 /// for real `t`, `b(t) = exp(i(t² − π))` has `b(0) = −1` and `b′(0) = 0`;
 /// `b(t)^t` has derivative `−iπ` at 0, but the power rule's formula gives
 /// `log(−1) = +iπ`. The result's guard fails at `t = 0`, so nothing false

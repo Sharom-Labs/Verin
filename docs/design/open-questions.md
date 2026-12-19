@@ -149,7 +149,7 @@ Built on the `symbolic-solve-speed` branch; measurements in
 
 ## Toolchain findings (2026-12-17)
 
-- Aeneas and Charon work on this Mac (smoke test proved a lemma end to end). Verin's
+- A smoke test on macOS proved a lemma end to end with Aeneas and Charon. Verin's
   Lean project pins `leanprover/lean4:v4.36.0` and Mathlib `v4.36.0` to match the
   Aeneas Lean backend.
 - Anneal only verifies on x86_64 Linux: its MIR capture refuses other systems and
@@ -157,7 +157,7 @@ Built on the `symbolic-solve-speed` branch; measurements in
   machine, or an emulated VM, which is untested and likely slow). Nothing needs it until
   the first unsafe fast path exists; until then the code stays free of unsafe.
 
-## Needs the user (from core-function rules, 2026-12-17)
+## Open core-function decisions (2026-12-17)
 
 - ~~`0**0`~~ Decided 2026-12-17: `0**0 = 1`, following Lean (see principles).
 
@@ -279,7 +279,7 @@ exact budget applies to each reduced numerator and denominator; `sqrt(t)` is `t*
   only pointers are stored.
 - **Enclosure speed follow-ups (2026-12-17):** `Ball` operations in verin-arithmetic cost
   10–50k instructions each (allocations in `Scaled::round`) and now dominate the checker's box
-  time — to fix after lane D's arithmetic proofs land (it touches the frozen crate). Should the
+  time — to fix after the arithmetic proofs land (it touches the frozen crate). Should the
   new fixed-point limb code (`elementary-functions/src/enclosure/limbs.rs`) move into
   verin-arithmetic and be verified?
 - **Multivariate polynomials (2026-12-17):** proposed names `MultivariateIntegerPolynomial::{gcd,
@@ -360,7 +360,7 @@ exact budget applies to each reduced numerator and denominator; `sqrt(t)` is `t*
 - **Allocation in the verified arithmetic (2026-12-17):** 30–40% of heuristic-gcd time and most
   of the checker's ball time is `malloc`, because every `Integer`/`Ball` operation allocates.
   In-place operations in verin-arithmetic are the next big win, but the crate is now fully
-  proved in Lean: changing it means re-proving the touched functions (lane D can). Also to
+  proved in Lean: changing it means re-proving the touched functions. Also to
   review: the new hand-written soundness arguments for the heuristic gcd's smaller evaluation
   point and cofactor route (`crates/polynomials/src/multivariate/gcd/heuristic/mod.rs`) —
   candidates for Lean statements.
@@ -457,7 +457,7 @@ exact budget applies to each reduced numerator and denominator; `sqrt(t)` is `t*
 
 - **Algebraic numbers (approved direction 2026-12-17):** Verin gets a first-class exact value
   for "the k-th root of an integer polynomial p", certified by a proved isolating interval or
-  box (like SymPy's `CRootOf` and Mathematica's `Root`). The user will review the specifics
+  box (like SymPy's `CRootOf` and Mathematica's `Root`). The specifics remain open for review
   (radical preference by degree, root order and indexing, the name, arithmetic representation)
   before they are final; see `docs/design/algebraic-numbers.md` once written.
 
@@ -506,8 +506,7 @@ exact budget applies to each reduced numerator and denominator; `sqrt(t)` is `t*
     `FunctionCall` only; `Function.__call__` builds calls for any function value (`sin` too).
   - **Checker:** undefined functions sampled as random polynomials (degree 3 for up to two
     arguments, 2 for three or four, 1 beyond), fixed per check.
-- **Undefined functions (approved 2026-12-17, subject to review of the new parts):** the user
-  approved `Function("q1")` / `q1(t)` building a `FunctionCall` (as in expressions-and-types).
+- **Undefined functions (approved 2026-12-17, subject to review of the new parts):** `Function("q1")` / `q1(t)` builds a `FunctionCall` (as in expressions-and-types).
   Still to review: per-workspace declaration, `arity=`, `codomain=`, `derivative_of(f, i)` and
   its printed forms `f′`/`∂₁f`, derivatives with respect to a call, wrong-arity behaviour.
 - **Eigenvalues deferred (2026-12-17):** beyond the bones; algebraic numbers stop at the number
@@ -692,7 +691,7 @@ approval.
   guard (the path stays on the reals); `x^(3/2)` then keeps `x ≠ 0`, as the Lean theorem
   requires though the derivative exists at 0 — accept? (3) An exponent not an integer by its
   facts gets the guard even where its value is an integer (`x^y` at `y = 2`) — accept, or
-  guard `y ∈ Integers ∨ ¬(x ∈ NonpositiveReals)`? (4) Lean (lane D): slit-plane and
+  guard `y ∈ Integers ∨ ¬(x ∈ NonpositiveReals)`? (4) Lean: slit-plane and
   real-path forms of each derivative theorem, and an integer-power theorem without a branch
   hypothesis, so certificates can cite theorems whose hypotheses are exactly the guards.
 - **Gröbner bases (proposed, 2026-12-17; see [Gröbner bases](groebner-bases.md)):** names to
@@ -875,13 +874,13 @@ Names to approve (everything not approved in the symrs design):
 
 ## Solve: failures inside `Solution` (decided 2026-12-17)
 
-The user decided: Verin's `solve` keeps the approved symrs `Solution` value
+Verin's `solve` keeps the symrs `Solution` value
 (cases with conditions, solution sets, free unknowns, `is_complete`) but has
 no `SolutionNotFound` exception and no `partial_result`. A region the solver
 could not handle becomes an unsolved case whose answer is the unevaluated
 `solve(...)` under that case's condition, and the solution's `is_complete()`
 is false. This matches the integration decision (partial answers are values,
-not exceptions): "fewer exceptions are good". It reverses the symrs
+not exceptions). It reverses the symrs
 `SolutionNotFound` design of 2026-12-10. Errors for invalid input (wrong
 arguments, misspelled methods) stay errors.
 
@@ -1049,8 +1048,7 @@ See [parallelism](parallelism.md).
 
 **Decided 2026-12-17:**
 
-- *Default `threads` (the user):* "for now default to 2 simply so we can
-  test parallelism while keeping things under control". 2 everywhere:
+- *Default `threads`:* 2 everywhere:
   Python, Rust, C, the test runner, and `just bench`
   (`verin_execution::DEFAULT_THREADS`). For now: revisit (performance cores
   for Python?) once parallel paths have been exercised.
@@ -1090,8 +1088,7 @@ Still open, most important first:
 
 ## Simplify (2026-12-17)
 
-Built on the `simplify` branch; see [simplify](simplify.md). Decisions for
-the user, in priority order:
+Built on the `simplify` branch; see [simplify](simplify.md). Decisions in priority order:
 
 1. **Default method name: `"auto"` or `"all"`?** symrs approved `"all"`
    (2026-12-09); Verin's later convention (integration, 2026-12-17) is

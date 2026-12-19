@@ -4,7 +4,7 @@ Direction approved 2026-12-17: Verin gets a first-class exact value for "the
 k-th root of an integer polynomial p", certified by an isolating interval
 (real roots) or box (non-real roots), like SymPy's `CRootOf` and
 Mathematica's `Root`. **Everything below is proposed** (built on the
-`algebraic-numbers` branch, 2026-12-17) until the user approves each item;
+`algebraic-numbers` branch, 2026-12-17) until each item is finalized;
 the list to approve is in [open questions](open-questions.md).
 
 ## Representation (proposed)

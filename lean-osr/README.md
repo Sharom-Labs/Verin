@@ -5,16 +5,18 @@ Verin Lake project and gate do not use OSR. The fork is not published by
 this project; use the exact clean revision in [`osr-revision`](osr-revision).
 It must already be built at Verin's Lean pin and use the same Mathlib pin.
 
-From the Verin checkout, point both projects at the existing package cache.
-The following commands are for the shared development machine. If a package
-link already exists, check that it points to that cache instead of replacing it.
+From the Verin checkout, set `VERIN_OSR_LEAN` to the prepared OSR checkout
+and `VERIN_LEAN_PACKAGES` to a directory containing the already-built Lake
+packages. If a package link already exists, verify that it points to that
+cache instead of replacing it.
 
 ```sh
-export VERIN_OSR_LEAN="$HOME/ws/osr-lean-fork"
+: "${VERIN_OSR_LEAN:?Set VERIN_OSR_LEAN to the OSR checkout}"
+export VERIN_OSR_LEAN
 export VERIN_LEAN_PROJECT="$PWD/lean-osr"
 export LEAN_NUM_THREADS=1
 export GIT_ALLOW_PROTOCOL=file MATHLIB_NO_CACHE_ON_UPDATE=1
-shared="$HOME/ws/verin/lean-rules/lean/.lake/packages"
+shared="${VERIN_LEAN_PACKAGES:?Set VERIN_LEAN_PACKAGES to the Lake package directory}"
 test -d "$shared/mathlib/.lake/build" || exit 1
 for project in lean lean-osr; do
   mkdir -p "$project/.lake"

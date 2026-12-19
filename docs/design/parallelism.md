@@ -1,7 +1,7 @@
 # Parallelism (2026-12-17; partly decided)
 
 How heavy operations use several cores. Decided 2026-12-17: the default of
-2 threads (by the user, "for now"), and as technical choices the thread
+2 threads, and the technical choices are the thread
 budget with the caller working too (no rayon), smallest-position-wins for
 searches, the `Run` as the one source of `threads`, and `just bench
 --threads N`. The rest is **proposed**; open items are in
@@ -305,8 +305,7 @@ Workers check the caller's `Run`, so:
 
 ## Defaults
 
-**Decided 2026-12-17 by the user:** "for now default to 2 simply so we can
-test parallelism while keeping things under control". The default is 2
+The default is 2
 everywhere: Python, Rust, and C (`Settings::default()`), `Run::unlimited()`,
 the test runner, and `just bench` (`verin_execution::DEFAULT_THREADS`). So
 every parallel site is exercised by the ordinary tests and benchmarks;
@@ -450,5 +449,4 @@ from about 20 (its 128-bit remainders run at a low IPC; Montgomery or
 floating-point reduction would lower the crossover). At size 64 with
 64-bit entries it takes a third of Bareiss's instructions (976 million
 against 2,949 million). The parallel path adds 0.03% to 2.5% instructions.
-Wall-time speedup on 2 and 4 threads: **pending a quiet machine** (every run
-so far was at load 28 to 38).
+Wall-time speedup on 2 and 4 threads: **not yet measured without contention**.

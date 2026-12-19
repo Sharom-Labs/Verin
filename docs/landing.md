@@ -11,7 +11,7 @@ just gate --show [N]         # print the last N gates (default 10); run nothing
 ```
 
 Run it in the `main` worktree. Options: `--jobs N` (build jobs and test
-workers, default 2, matching the machine's Cargo configuration), `--no-skip` (run every extraction check), `--lean-build DIR` (check out the gated
+workers, default 2), `--no-skip` (run every extraction check), `--lean-build DIR` (check out the gated
 commit in `DIR`, the `lean/` folder of another clean checkout with Mathlib
 built, and run the Lean build and audit there).
 `--restart-baselines`: when landing on `main`, the test run's numbers replace
@@ -137,7 +137,7 @@ prebuilt caches).
 
 Run `nice -n 15 just nightly` (or `just nightly` on Windows). This takes a
 snapshot of local `main` without fetching, and only switches the dedicated
-`lean-check-nightly` worktree beside the clone's lane worktrees. It refuses
+`lean-check-nightly` worktree beside the other worktrees. It refuses
 local changes or an attached branch there. Preinstall the pinned toolchains,
 UV dependencies and compiled Lake packages locally; the checkout links its
 packages to `lean-rules/lean/.lake/packages` and never cleans that directory.
@@ -163,8 +163,7 @@ send notifications.
 ## Timing history
 
 Each gate appends one JSON line to
-`<git-common-dir>/cedar-gate-history/<machine>.jsonl` (for this clone,
-`.git/cedar-gate-history/` in the bare repository): date, commit, branch, the
+`<git-common-dir>/cedar-gate-history/<machine>.jsonl`: date, commit, branch, the
 merged branch, whether the tree had uncommitted changes, the result, whether it landed, each
 step's wall time, and the test runner's build time and edit-to-test time. The
 file sits beside the test runner's baselines for the same reasons: timings are
@@ -173,12 +172,7 @@ machine-specific, so they are never committed; every worktree shares it; and
 
 The summary line compares the total with the median of the last 9 passing gates
 with the same steps, and prints `ROSE` with the step that rose most when the
-total is more than 25% above that median. The first gate, on a heavily loaded
-machine (load average 25):
-
-```
-gate passed on ed46bf13bf (merge-tooling) in 16 m 14 s: first recorded gate of these steps; slowest extract-arithmetic 6 m 34 s (test build 26.5 s, edit-to-test 30.8 s)
-```
+total is more than 25% above that median.
 
 ## Shared lists
 

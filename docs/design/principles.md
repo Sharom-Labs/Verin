@@ -87,7 +87,7 @@ translated to Lean) and Anneal (unsafe Rust, specified in Lean). See
   cache, certificates, and the C API. No stability is promised yet, but the
   version field exists.
 - **Real workloads are benchmarked from the first landing,** in instruction
-  counts, against stored Mathematica, Sage, and symrs numbers. Speed
+  counts, against available reference measurements. Speed
   regressions are caught like test failures.
 - **Design pages record why, not only what:** each decision keeps the
   alternatives rejected and the reasons, before other developers join.

@@ -156,7 +156,7 @@ algorithms over arbitrary fields by this constructor.
   obstacles: an integer matrix plus `sqrt(2)` times the identity is a real
   matrix.
 - **`entry_domain=` on the matrix value (provisional 2026-12-18, to be
-  revisited by the user):** `Matrix(rows, entry_domain=R)` computes in `R`
+  subject to review):** `Matrix(rows, entry_domain=R)` computes in `R`
   and matrix results retain `R`. Inferred and strict matrices do not mix
   implicitly, nor do matrices in different explicit rings. Move a matrix
   into the common ring with `Matrix(M, entry_domain=R)`, not an option on

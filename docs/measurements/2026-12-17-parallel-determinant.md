@@ -7,8 +7,7 @@ many 64-bit limbs, either sign). Retired instructions and cycles are the whole
 process's (`proc_pid_rusage`), so they **sum over threads**; the best of the
 repeats by wall time is shown.
 
-**The machine was loaded throughout** (1-minute load 28 to 38 on 8 cores,
-other lanes building, a gate running). Instruction counts are reliable under
+**The measurements were taken under contention.** Instruction counts are reliable under
 load; wall times and cycles are not, and the wall-time speedups below are
 **not results** (superlinear "speedups" of 4.4x on 2 threads show the
 single-thread runs were preempted or put on efficiency cores). The wall-time

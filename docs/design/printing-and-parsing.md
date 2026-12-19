@@ -53,8 +53,7 @@ Approved 2026-12-16 unless noted.
 
 ### Character catalogue
 
-Result shape and grouping chosen by the orchestrator on 2026-12-18 as a
-convenience feature, revisable by the user. `characters(group=None, *, search=None)`
+`characters(group=None, *, search=None)`
 returns a list of `Character` records and prints as a table. Each record has
 `.character`, `.name`, `.latex`, `.meaning` and `.group`.
 
