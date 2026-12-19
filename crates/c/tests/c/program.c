@@ -461,6 +461,16 @@ int main(void) {
     CHECK(definite == parse(ctx, "4"));
     verin_value_free(over);
 
+    /* A parameter split can occur inside the antiderivative's product. */
+    verin_expression rate;
+    CHECK(verin_symbol(ctx, "rate", 4, &real, &rate) == VERIN_OK);
+    over = verin_value_new_expression(parse(ctx, "(0, 1)"));
+    integration.over = over;
+    CHECK(verin_integrate(ctx, parse(ctx, "2*exp(rate*t)"), t, &integration, &definite) == VERIN_OK);
+    CHECK(verin_is_complete(ctx, definite, NULL, &complete) == VERIN_OK);
+    CHECK(complete);
+    verin_value_free(over);
+
     verin_to_text_options latex;
     verin_to_text_options_init(&latex);
     latex.form = VERIN_TO_TEXT_FORM_LATEX;

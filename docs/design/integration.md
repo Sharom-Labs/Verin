@@ -331,6 +331,29 @@ retired instructions on the earlier patch despite the wall-time variation.
 With the optimized retry and numeric-identity fast path in the matcher,
 all 65 used fewer instructions; the total fell 35.6%.
 
+## Real radical coordinates and finite parameter cases
+
+When the existing automatic algorithms and OSR rules leave a term held,
+try a real algebraic change of coordinate. A positive root of a linear
+fractional function is an invertible rational chart after raising it to
+its degree. For a quadratic square root, an Euler chart through a known
+rational point gives both the old coordinate and the radical as rational
+functions of the new coordinate. A bounded sequence of changes can
+rationalize nested radicals. An inverse with an undecided determinant is
+not used. The positive-base and derivative guards survive pullback, and
+an independent derivative check must accept the candidate. This is not a
+general algebraic-function integrator and does not affect explicit method
+selection.
+
+On finite paths, a parameter-only split can occur inside a sum or
+product in the primitive, not just at the top level. Evaluate the two
+endpoints in each branch only after checking continuity of both the
+integrand and primitive under that branch's conditions. A branch that
+still cannot be checked keeps the original definite integral. In
+particular, a product of exponentials with opposite rates can use a
+linear primitive when the two rates coincide; no division by their
+difference is made in that case.
+
 ## Transcendental integration (2026-12-17)
 
 `auto` and `risch` try a differential tower before falling back to linearity. For example,

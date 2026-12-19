@@ -5763,27 +5763,6 @@
    }
   },
   {
-   "id": "sympy-bench:benchmarks.integrate:TimeIntegration01.time_doit[0]",
-   "source": "sympy-benchmarks",
-   "pointer": "sympy_benchmarks benchmarks.integrate:TimeIntegration01.time_doit[0]",
-   "redistributable": false,
-   "blocked_on": [
-    "integration"
-   ],
-   "references": {
-    "sympy": {
-     "run": "sympy-1.14.0-slow-review-2026-12-13",
-     "instructions": 1274691088,
-     "seconds": 0.196051542
-    },
-    "symrs": {
-     "run": "symrs-cee6b93-slow-review-2026-12-13",
-     "instructions": 54642255,
-     "seconds": 0.01231675
-    }
-   }
-  },
-  {
    "id": "sympy-bench:benchmarks.integrate:TimeIntegration01.time_doit_meijerg[0]",
    "source": "sympy-benchmarks",
    "pointer": "sympy_benchmarks benchmarks.integrate:TimeIntegration01.time_doit_meijerg[0]",
@@ -6011,48 +5990,6 @@
      "run": "symrs-cee6b93-slow-review-2026-12-13",
      "instructions": 22041655,
      "seconds": 0.002783125
-    }
-   }
-  },
-  {
-   "id": "sympy-bench:benchmarks.manualintegrate:TimeManualIntegrateNestedRadical.time_nested_sqrt[0]",
-   "source": "sympy-benchmarks",
-   "pointer": "sympy_benchmarks benchmarks.manualintegrate:TimeManualIntegrateNestedRadical.time_nested_sqrt[0]",
-   "redistributable": false,
-   "blocked_on": [
-    "integration"
-   ],
-   "references": {
-    "sympy": {
-     "run": "sympy-1.14.0-slow-review-2026-12-13",
-     "instructions": 232110452,
-     "seconds": 0.036288417
-    },
-    "symrs": {
-     "run": "symrs-cee6b93-slow-review-2026-12-13",
-     "instructions": 18985601,
-     "seconds": 0.002016666
-    }
-   }
-  },
-  {
-   "id": "sympy-bench:benchmarks.manualintegrate:TimeManualIntegrateNestedRadical.time_nested_sqrt_cubed[0]",
-   "source": "sympy-benchmarks",
-   "pointer": "sympy_benchmarks benchmarks.manualintegrate:TimeManualIntegrateNestedRadical.time_nested_sqrt_cubed[0]",
-   "redistributable": false,
-   "blocked_on": [
-    "integration"
-   ],
-   "references": {
-    "sympy": {
-     "run": "sympy-1.14.0-slow-review-2026-12-13",
-     "instructions": 300803776,
-     "seconds": 0.042963375
-    },
-    "symrs": {
-     "run": "symrs-cee6b93-slow-review-2026-12-13",
-     "instructions": 27425507,
-     "seconds": 0.002850584
     }
    }
   },

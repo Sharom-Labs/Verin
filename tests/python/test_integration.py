@@ -239,3 +239,17 @@ def test_nested_radical_integrates_without_assuming_x_is_positive_in_advance():
     assert primitive.is_complete()
     # The nested radical is outside the power rule alone.
     assert not integrand.integrate(r, method="power_rule").is_complete()
+
+
+@pytest.mark.parametrize("slope", [-3, -1, 0, 1, 4])
+def test_definite_parameter_case_under_a_constant_factor(slope):
+    from verin import Integer, exp
+
+    rate = Symbol("definite_rate", domain=Reals)
+    upper = Symbol("definite_upper", domain=Reals)
+    integrand = 3 * exp(rate * r)
+    result = integrand.integrate(r, over=(0, upper)).evaluate()
+    assert result.is_complete()
+    actual = result.substitute({rate: slope, upper: 2})
+    expected = 6 if slope == 0 else 3 * (exp(2 * slope) - 1) / slope
+    assert (actual - expected).expand() == Integer(0)

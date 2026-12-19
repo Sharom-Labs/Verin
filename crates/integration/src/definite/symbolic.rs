@@ -78,7 +78,14 @@ pub(super) fn integrate(
     };
     let f = body(ctx, input)?;
     if ia == 0 && ib == 0 {
-        if let Some(result) = proper(ctx, f, primitive, variable, oriented, problem, &[])? {
+        let check = Proper {
+            ctx,
+            integrand: f,
+            variable,
+            path: oriented,
+            problem,
+        };
+        if let Some(result) = check.evaluate(primitive, &[], 0)? {
             return Ok(Some(result));
         }
         if continuous(ctx, f, path, false)? {
@@ -174,61 +181,105 @@ pub(super) fn integrate(
     signed(ctx, ctx.construct_builtin(B::Add, &pieces)?, reverse).map(Some)
 }
 
-/// Transport parameter-only piecewise branches from the primitive to
-/// the definite result, without switching branches as x traverses the path.
-fn proper(
-    ctx: &Ctx<'_>,
-    f: Expr,
-    primitive: Expr,
+// Only distribute through scalar arithmetic. A split inside an opaque
+// function, a binder, or a guarded condition is not a top-level case.
+fn parameter_split(ctx: &Ctx<'_>, e: Expr, variable: Expr) -> Result<Option<Expr>, Error> {
+    match ctx.view(e)? {
+        NodeView::Call {
+            function,
+            arguments,
+        } if function == B::Piecewise.id() => {
+            for &[_, condition] in arguments.as_chunks::<2>().0 {
+                if free_symbols(ctx, condition)?.contains(&variable) {
+                    return Ok(None);
+                }
+            }
+            Ok(Some(e))
+        }
+        NodeView::Call {
+            function,
+            arguments,
+        } if function == B::Add.id() || function == B::Multiply.id() => {
+            for &item in arguments {
+                if let Some(split) = parameter_split(ctx, item, variable)? {
+                    return Ok(Some(split));
+                }
+            }
+            Ok(None)
+        }
+        NodeView::Guarded { value, .. } => parameter_split(ctx, value, variable),
+        _ => Ok(None),
+    }
+}
+
+struct Proper<'a, 'w> {
+    ctx: &'a Ctx<'w>,
+    integrand: Expr,
     variable: Expr,
     path: Path,
     problem: Expr,
-    conditions: &[Expr],
-) -> Result<Option<Expr>, Error> {
-    if let NodeView::Call {
-        function,
-        arguments,
-    } = ctx.view(primitive)?
-        && function == B::Piecewise.id()
-    {
-        let mut known = conditions.to_vec();
-        let mut branches = Vec::with_capacity(arguments.len());
-        let mut solved = false;
-        for &[value, condition] in arguments.as_chunks::<2>().0 {
-            if free_symbols(ctx, condition)?.contains(&variable) {
-                return Ok(None);
-            }
-            known.push(condition);
-            let answer = proper(ctx, f, value, variable, path, problem, &known)?;
-            solved |= answer.is_some();
-            branches.extend([answer.unwrap_or(problem), condition]);
-            known.pop();
-            known.push(ctx.construct_builtin(B::Not, &[condition])?);
+}
+
+impl Proper<'_, '_> {
+    /// Transport parameter-only piecewise branches from the primitive to
+    /// the definite result, without switching branches as x traverses the path.
+    fn evaluate(
+        &self,
+        primitive: Expr,
+        conditions: &[Expr],
+        depth: u32,
+    ) -> Result<Option<Expr>, Error> {
+        let Self {
+            ctx,
+            variable,
+            path,
+            ..
+        } = *self;
+        // Bound the depth of the cross-product of separate case splits.
+        if depth > 4 {
+            return Ok(None);
         }
-        return if solved {
-            ctx.construct_builtin(B::Piecewise, &branches).map(Some)
+        if let Some(split) = parameter_split(ctx, primitive, variable)?
+            && let NodeView::Call { arguments, .. } = ctx.view(split)?
+        {
+            let mut known = conditions.to_vec();
+            let mut branches = Vec::with_capacity(arguments.len());
+            let mut solved = false;
+            for &[value, condition] in arguments.as_chunks::<2>().0 {
+                let branch = verin_rewriting::substitute_exact(ctx, primitive, &[(split, value)])?;
+                known.push(condition);
+                let answer = self.evaluate(branch, &known, depth + 1)?;
+                solved |= answer.is_some();
+                branches.extend([answer.unwrap_or(self.problem), condition]);
+                known.pop();
+                known.push(ctx.construct_builtin(B::Not, &[condition])?);
+            }
+            return if solved {
+                ctx.construct_builtin(B::Piecewise, &branches).map(Some)
+            } else {
+                Ok(None)
+            };
+        }
+        if !is_complete(ctx, primitive)? {
+            return Ok(None);
+        }
+        let lambda = binder::abstract_body(ctx, primitive, &[variable])?;
+        let g = body(ctx, lambda)?;
+        if !with_conditions(ctx, self.integrand, path, false, conditions)?
+            || !with_conditions(ctx, g, path, false, conditions)?
+        {
+            return Ok(None);
+        }
+        // Both have been checked throughout this closed path, within the
+        // parameter case. The primitive's guards need not be reasserted at
+        // the endpoints.
+        let lambda = if let NodeView::Guarded { value, .. } = ctx.view(g)? {
+            ctx.lambda(1, value)?
         } else {
-            Ok(None)
+            lambda
         };
+        difference(ctx, at(ctx, lambda, path.b)?, at(ctx, lambda, path.a)?).map(Some)
     }
-    if !is_complete(ctx, primitive)? {
-        return Ok(None);
-    }
-    let lambda = binder::abstract_body(ctx, primitive, &[variable])?;
-    let g = body(ctx, lambda)?;
-    if !with_conditions(ctx, f, path, false, conditions)?
-        || !with_conditions(ctx, g, path, false, conditions)?
-    {
-        return Ok(None);
-    }
-    // The guards were proved throughout this closed path, under this
-    // parameter branch. They need not be reasserted on its endpoints.
-    let lambda = if let NodeView::Guarded { value, .. } = ctx.view(g)? {
-        ctx.lambda(1, value)?
-    } else {
-        lambda
-    };
-    difference(ctx, at(ctx, lambda, path.b)?, at(ctx, lambda, path.a)?).map(Some)
 }
 
 /// Preserve a finite partial answer only when the original sum and the

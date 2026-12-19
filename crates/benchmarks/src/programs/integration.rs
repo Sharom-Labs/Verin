@@ -73,6 +73,80 @@ fn hermite_repeated_denominator(session: &Session<'_, '_>) -> Result<String, Err
     text(ctx, output)
 }
 
+fn declared(ctx: &Ctx<'_>, name: &str, domain: &str) -> Result<Expr, Error> {
+    ctx.symbol(
+        name,
+        SymbolOptions {
+            domain: Some(parse(ctx, domain)?),
+            ..Default::default()
+        },
+    )
+}
+
+fn nested_radical<const CUBED: bool>(session: &Session<'_, '_>) -> Result<String, Error> {
+    let ctx = session.ctx();
+    let x = declared(ctx, "x", "Reals")?;
+    let f = parse(
+        ctx,
+        if CUBED {
+            "(2*x + 3 + sqrt(4*x + 5))^(3/2)"
+        } else {
+            "sqrt(x + sqrt(x))"
+        },
+    )?;
+    let result =
+        session.measure(|| ctx.force(ctx.integrate(f, x, IntegrateOptions::default())?))?;
+    let check = ctx
+        .registry()
+        .checkers(ctx.operation("integrate").expect("registered operation"))[0];
+    if ctx.is_complete(result, IsCompleteOptions::default())?
+        && check(ctx, &[Value::Expr(f), Value::Expr(x)], &Value::Expr(result))?
+            <= EvidenceLevel::NumericallyChecked
+    {
+        Ok("complete, checked derivative".into())
+    } else {
+        Err(Error::new(
+            ErrorKind::Internal,
+            "nested radical primitive is incomplete or did not pass differentiation",
+        ))
+    }
+}
+
+fn exponential_convolution(session: &Session<'_, '_>) -> Result<String, Error> {
+    let ctx = session.ctx();
+    let vars = ["t", "u", "k", "l", "u0"].map(|name| declared(ctx, name, "PositiveReals"));
+    let [t, u, k, l, u0] = vars;
+    let (t, u, k, l, u0) = (t?, u?, k?, l?, u0?);
+    let f = parse(ctx, "k*u0*exp(l*u)*exp(-k*u)")?;
+    let options = IntegrateOptions {
+        over: Some(Value::Expr(parse(ctx, "(0,t)")?)),
+        ..Default::default()
+    };
+    let result = session.measure(|| ctx.force(ctx.integrate(f, u, options)?))?;
+    if !ctx.is_complete(result, IsCompleteOptions::default())? {
+        return Err(Error::new(
+            ErrorKind::Internal,
+            "parameterized definite integral is incomplete",
+        ));
+    }
+    // Check each rate regime against a definite value, including resonance.
+    for (a, b, expected) in [(1, 1, "3"), (1, 2, "3*exp(1)-3"), (2, 1, "6-6*exp(-1)")] {
+        let pair = |symbol, value| Ok::<_, Error>((symbol, ctx.integer(Integer::from_i64(value))?));
+        let at = ctx.substitute(
+            result,
+            &[pair(t, 1)?, pair(k, a)?, pair(l, b)?, pair(u0, 3)?],
+            Default::default(),
+        )?;
+        if ctx.force(ctx.expand(at, Default::default())?)? != parse(ctx, expected)? {
+            return Err(Error::new(
+                ErrorKind::Internal,
+                "a rate specialization of the definite integral is incorrect",
+            ));
+        }
+    }
+    Ok("complete in all rate cases".into())
+}
+
 /// `benchmarks/integrate.py` and `benchmarks/manualintegrate.py`.
 pub(crate) fn programs() -> Vec<(String, crate::session::Program)> {
     const RISCH: &str = "sympy-bench:benchmarks.integrate:";
@@ -81,6 +155,18 @@ pub(crate) fn programs() -> Vec<(String, crate::session::Program)> {
         (
             "verin:integrate:hermite-checkpoint".into(),
             hermite_repeated_denominator,
+        ),
+        (
+            format!("{RISCH}TimeIntegration01.time_doit[0]"),
+            exponential_convolution,
+        ),
+        (
+            format!("{MANUAL}TimeManualIntegrateNestedRadical.time_nested_sqrt[0]"),
+            nested_radical::<false>,
+        ),
+        (
+            format!("{MANUAL}TimeManualIntegrateNestedRadical.time_nested_sqrt_cubed[0]"),
+            nested_radical::<true>,
         ),
         (
             format!("{RISCH}TimeIntegrationRisch02.time_doit[0]"),

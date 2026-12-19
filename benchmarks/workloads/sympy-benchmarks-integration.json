@@ -1,6 +1,6 @@
 {
  "format": 1,
- "description": "SymPy's benchmark suite: the polynomial and rational integrands of benchmarks/integrate.py (TimeIntegrationRisch02 and 03 at n = 1, where the integrands are 0 and 1) and benchmarks/manualintegrate.py (TimeManualIntegratePolynomial, TimeManualIntegrateSymbolicQuadratic.time_rational_quadratic)",
+ "description": "SymPy's benchmark suite: the polynomial and rational integrands of benchmarks/integrate.py (TimeIntegrationRisch02 and 03 at n = 1, where the integrands are 0 and 1) and benchmarks/manualintegrate.py (TimeManualIntegratePolynomial, TimeManualIntegrateSymbolicQuadratic.time_rational_quadratic); nested radicals and a finite exponential convolution.",
  "workloads": [
   {
    "id": "sympy-bench:benchmarks.integrate:TimeIntegrationRisch02.time_doit[0]",
@@ -250,6 +250,63 @@
      "instructions": 3322028,
      "seconds": 0.000680208
     }
+   }
+  },
+  {
+   "id": "sympy-bench:benchmarks.integrate:TimeIntegration01.time_doit[0]",
+   "title": "Finite exponential convolution with possibly equal rates",
+   "source": {
+    "kind": "sympy-benchmarks",
+    "revision": "3a6f8897c0837c628a0cdb8a20663638b5de53ed",
+    "license": "none stated in the repository",
+    "redistributable": false,
+    "pointer": "sympy_benchmarks benchmarks.integrate:TimeIntegration01.time_doit[0]"
+   },
+   "program": {
+    "language": "rust",
+    "function": "integration::exponential_convolution"
+   },
+   "translation": "Integrate k*u0*exp((l-k)*u) over (0,t), retaining the original factors in setup. The equal-rate branch is k*u0*t; other rates use the exponential primitive. Check all three rate regimes outside timing.",
+   "expected": {
+    "text": "complete in all rate cases"
+   }
+  },
+  {
+   "id": "sympy-bench:benchmarks.manualintegrate:TimeManualIntegrateNestedRadical.time_nested_sqrt[0]",
+   "title": "Integral of a nested square root",
+   "source": {
+    "kind": "sympy-benchmarks",
+    "revision": "3a6f8897c0837c628a0cdb8a20663638b5de53ed",
+    "license": "none stated in the repository",
+    "redistributable": false,
+    "pointer": "sympy_benchmarks benchmarks.manualintegrate:TimeManualIntegrateNestedRadical.time_nested_sqrt[0]"
+   },
+   "program": {
+    "language": "rust",
+    "function": "integration::nested_radical::<false>"
+   },
+   "translation": "Integrate sqrt(x+sqrt(x)) along the reals. Require a complete guarded answer and check by differentiation outside timing.",
+   "expected": {
+    "text": "complete, checked derivative"
+   }
+  },
+  {
+   "id": "sympy-bench:benchmarks.manualintegrate:TimeManualIntegrateNestedRadical.time_nested_sqrt_cubed[0]",
+   "title": "Integral of a cubed nested square root",
+   "source": {
+    "kind": "sympy-benchmarks",
+    "revision": "3a6f8897c0837c628a0cdb8a20663638b5de53ed",
+    "license": "none stated in the repository",
+    "redistributable": false,
+    "pointer": "sympy_benchmarks benchmarks.manualintegrate:TimeManualIntegrateNestedRadical.time_nested_sqrt_cubed[0]"
+   },
+   "program": {
+    "language": "rust",
+    "function": "integration::nested_radical::<true>"
+   },
+   "translation": "Integrate (2*x+3+sqrt(4*x+5))^(3/2) along the reals. Require a complete guarded answer and check by differentiation outside timing.",
+   "expected": {
+    "text": "complete, checked derivative"
    }
   }
  ]

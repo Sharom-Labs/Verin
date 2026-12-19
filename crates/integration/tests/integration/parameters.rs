@@ -43,3 +43,35 @@ fn unsolvable_cases_stay_unevaluated() {
         "Piecewise(((-log(x - 2·√(-1/(4·a² + 4)))·√(-1/(4·a² + 4)) + log(x + 2·√(-1/(4·a² + 4)))·√(-1/(4·a² + 4))  (¬(x - 2·√(-1/(4·a² + 4)) ∈ NonpositiveReals), ¬(x + 2·√(-1/(4·a² + 4)) ∈ NonpositiveReals))), a² + 1 ≠ 0), otherwise=integral(1/((a² + 1)·x² + 1), x))"
     );
 }
+
+#[test]
+#[ignore = "slow: specialize a definite result at a resonant rate"]
+fn definite_exp_product_keeps_the_equal_rate_case() {
+    use crate::engine::*;
+    with_plain_ctx(|ctx| {
+        declare(
+            ctx,
+            &[
+                ("x", "PositiveReals"),
+                ("a", "PositiveReals"),
+                ("b", "PositiveReals"),
+                ("h", "PositiveReals"),
+            ],
+        );
+        let x = parse(ctx, "x");
+        let input = parse(ctx, "a*exp(a*x)*exp(-b*x)");
+        let result = ctx.force(ctx.integrate(
+            input,
+            x,
+            IntegrateOptions {
+                over: Some(Value::Expr(parse(ctx, "(0,h)"))),
+                ..Default::default()
+            },
+        )?)?;
+        assert!(ctx.is_complete(result, IsCompleteOptions::default())?);
+        let at_equal =
+            verin_rewriting::substitute(ctx, result, &[(parse(ctx, "b"), parse(ctx, "a"))])?;
+        assert_eq!(at_equal, parse(ctx, "a*h"));
+        Ok(())
+    });
+}
