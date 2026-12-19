@@ -117,9 +117,20 @@ fn update_row(
     let columns = result.columns;
     let factor = result.at(target, column).clone();
     let same = pivot == previous;
-    // Left of `column` the pivot row is zero except at earlier pivots, and
-    // Bareiss rows below are zero there.
-    let first = if every_row { 0 } else { column };
+    // When every earlier column has a pivot, those columns form a block
+    // of `previous * I` above this row, and are zero from this row down.
+    // The pivot row contributes nothing there, so the update is just to
+    // replace its diagonal entry with `pivot`, without expanding a product
+    // and dividing it back out. With free columns interleaved, keep the
+    // general update instead.
+    let first = if every_row && result.pivots.len() != column {
+        0
+    } else {
+        if every_row && target < row && !same {
+            result.entries[target * columns + target] = pivot.clone();
+        }
+        column
+    };
     for other in first..columns {
         let index = target * columns + other;
         if other == column {

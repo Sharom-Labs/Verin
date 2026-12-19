@@ -38,16 +38,20 @@ pub(crate) fn with_guards(ctx: &Ctx<'_>, value: Expr, conditions: &[Expr]) -> Re
     ctx.guarded(value, conditions)
 }
 
-/// The explicit matrix `e` (guards already split off), forcing a pending
-/// value first. Anything else raises naming `operation`.
-pub(crate) fn read_dense(ctx: &Ctx<'_>, operation: &str, e: Expr) -> Result<Dense, Error> {
+/// Borrows the explicit matrix's row tuples after forcing `e` (guards
+/// already split off). Anything else raises naming `operation`.
+pub(crate) fn explicit_rows<'w>(
+    ctx: &Ctx<'w>,
+    operation: &str,
+    e: Expr,
+) -> Result<&'w [Expr], Error> {
     let e = ctx.force(e)?;
     let function = matrix_function(ctx)?;
-    let rows = match ctx.view(e)? {
+    match ctx.view(e)? {
         NodeView::Call {
             function: head,
             arguments,
-        } if head == function => arguments,
+        } if head == function => Ok(arguments),
         _ => {
             let symbolic = ctx.facts(e)?.domain.shape.is_some();
             let message = if symbolic {
@@ -57,14 +61,19 @@ pub(crate) fn read_dense(ctx: &Ctx<'_>, operation: &str, e: Expr) -> Result<Dens
             } else {
                 format!("{operation} needs a matrix, such as Matrix([[1, 2], [3, 4]])")
             };
-            return Err(Error::new(
+            Err(Error::new(
                 ErrorKind::InvalidArgument {
                     parameter: "matrix".into(),
                 },
                 message,
-            ));
+            ))
         }
-    };
+    }
+}
+
+/// The explicit matrix `e` (guards already split off), copied row-major.
+pub(crate) fn read_dense(ctx: &Ctx<'_>, operation: &str, e: Expr) -> Result<Dense, Error> {
+    let rows = explicit_rows(ctx, operation, e)?;
     let mut entries = Vec::new();
     let mut columns = 0;
     for &row in rows {

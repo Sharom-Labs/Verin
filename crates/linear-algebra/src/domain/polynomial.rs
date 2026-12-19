@@ -16,7 +16,7 @@ use std::collections::BinaryHeap;
 use verin_execution::Run;
 use verin_kernel::{Error, ErrorKind};
 
-use super::gaussian::Gaussian;
+use super::gaussian::{Division, Gaussian};
 use super::sparse::Sparse;
 use super::wide::Wide;
 
@@ -183,6 +183,27 @@ impl<'r> Arithmetic<'r> {
         }
     }
 
+    pub(crate) fn uses_sparse_accumulator(&self) -> bool {
+        self.sparse.is_some()
+    }
+
+    /// Accumulate a signed sum of products before sorting the result.
+    pub(crate) fn signed_dot<'p>(
+        &mut self,
+        terms: impl Iterator<Item = (&'p Polynomial, &'p Polynomial, bool)>,
+    ) -> Result<Polynomial, Error> {
+        if let Some(sparse) = &mut self.sparse {
+            return sparse.signed_dot(terms, self.run);
+        }
+        for (a, b, subtract) in terms {
+            self.accumulate(a, b, subtract)?;
+        }
+        if self.slots.is_empty() {
+            return Ok(Polynomial::zero());
+        }
+        Ok(self.take())
+    }
+
     fn ensure_slots(&mut self) {
         if self.slots.is_empty() {
             let space = self.layout.space();
@@ -259,29 +280,30 @@ impl<'r> Arithmetic<'r> {
                 "division by the zero polynomial",
             ));
         };
+        let mut division = Division::new(lead);
         self.heap.extend(self.touched.drain(..));
         let mut quotient = Vec::new();
-        let mut exact = true;
         let run = self.run;
-        while let Some(key) = self.heap.pop() {
+        loop {
+            let Some(key) = self.heap.pop() else {
+                return Ok(Some(Polynomial { terms: quotient }));
+            };
             let index = key as usize;
             if !self.marked[index] {
                 continue;
             }
             self.marked[index] = false;
             let value = std::mem::replace(&mut self.slots[index], Gaussian::ZERO);
-            if value.is_zero() || !exact {
+            if value.is_zero() {
                 continue;
             }
             if !self.layout.divides(*lead_key, key)
                 || limit.is_some_and(|limit| !self.layout.divides(key - lead_key, limit))
             {
-                exact = false;
-                continue;
+                break;
             }
-            let Some(coefficient) = value.divide_exact(lead, run)? else {
-                exact = false;
-                continue;
+            let Some(coefficient) = division.divide_exact(&value, run)? else {
+                break;
             };
             let shift = key - lead_key;
             for (divisor_key, divisor_value) in &divisor.terms[1..] {
@@ -295,7 +317,13 @@ impl<'r> Arithmetic<'r> {
             }
             quotient.push((shift, coefficient));
         }
-        Ok(exact.then_some(Polynomial { terms: quotient }))
+        // Inexact division: clear the remaining slots in arbitrary order.
+        for key in self.heap.drain() {
+            let index = key as usize;
+            self.marked[index] = false;
+            self.slots[index] = Gaussian::ZERO;
+        }
+        Ok(None)
     }
 
     pub(crate) fn multiply(
@@ -347,9 +375,10 @@ impl<'r> Arithmetic<'r> {
             return Ok(Some(dividend.clone()));
         }
         if let Some(value) = divisor.constant_value() {
+            let mut division = Division::new(&value);
             let mut terms = Vec::with_capacity(dividend.terms.len());
             for (key, coefficient) in &dividend.terms {
-                let Some(quotient) = coefficient.divide_exact(&value, self.run)? else {
+                let Some(quotient) = division.divide_exact(coefficient, self.run)? else {
                     return Ok(None);
                 };
                 terms.push((*key, quotient));
@@ -403,6 +432,23 @@ impl<'r> Arithmetic<'r> {
             *self.slot(*key) = value.clone();
         }
         self.take_divided(divisor, limit)
+    }
+
+    /// `(a·b − Σ left[i]·right[i]) / divisor`, if exact.
+    pub(crate) fn back_substitute<'p>(
+        &mut self,
+        [a, b]: [&Polynomial; 2],
+        products: impl Iterator<Item = (&'p Polynomial, &'p Polynomial)>,
+        divisor: &Polynomial,
+    ) -> Result<Option<Polynomial>, Error> {
+        if let Some(sparse) = &mut self.sparse {
+            return sparse.back_substitute([a, b], products, divisor, &self.layout, self.run);
+        }
+        self.accumulate(a, b, false)?;
+        for (left, right) in products {
+            self.accumulate(left, right, true)?;
+        }
+        self.take_divided(divisor, None)
     }
 
     /// `(a·b − c·d) / divisor`, which must divide exactly (a Bareiss step).

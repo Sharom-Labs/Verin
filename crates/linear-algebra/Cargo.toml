@@ -11,6 +11,7 @@ test = false
 
 [dependencies]
 verin-algebra.workspace = true
+verin-arithmetic.workspace = true
 verin-execution.workspace = true
 verin-kernel.workspace = true
 verin-number-theory.workspace = true

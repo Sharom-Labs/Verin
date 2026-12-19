@@ -16,7 +16,7 @@
 mod read;
 pub(crate) mod strict;
 
-pub(crate) use read::{Dense, read_dense, split_guards, with_guards};
+pub(crate) use read::{Dense, explicit_rows, read_dense, split_guards, with_guards};
 
 use verin_kernel::{
     BuiltinFunction, Construction, Ctx, Decorations, Error, ErrorKind, Expr, FactBits, Facts,

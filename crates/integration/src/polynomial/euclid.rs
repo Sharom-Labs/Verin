@@ -18,7 +18,12 @@ pub(crate) fn divide_with_remainder<K: Field>(
             "polynomial division by zero",
         ));
     };
-    let inverse_lead = k.inverse(&b.leading_coefficient(k))?;
+    let leading = &b.coefficients[divisor_degree];
+    if divisor_degree == 0 && k.is_one(leading) {
+        k.check()?;
+        return Ok((a.clone(), Polynomial::zero()));
+    }
+    let inverse_lead = k.inverse(leading)?;
     let mut remainder: Vec<K::Element> = a.coefficients.clone();
     let quotient_length = remainder.len().saturating_sub(divisor_degree);
     let mut quotient = vec![k.zero(); quotient_length];

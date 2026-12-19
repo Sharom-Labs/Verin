@@ -155,7 +155,13 @@ pub(crate) fn multiply<K: Field>(
             if k.is_zero(y) {
                 continue;
             }
-            result[i + j] = k.add(&result[i + j], &k.multiply(x, y)?)?;
+            let product = k.multiply(x, y)?;
+            let slot = &mut result[i + j];
+            *slot = if k.is_zero(slot) {
+                product
+            } else {
+                k.add(slot, &product)?
+            };
         }
     }
     Ok(Polynomial::new(k, result))
@@ -166,6 +172,35 @@ pub(crate) fn power<K: Field>(
     a: &Polynomial<K::Element>,
     exponent: u32,
 ) -> Result<Polynomial<K::Element>, Error> {
+    if exponent == 0 {
+        return Ok(Polynomial::constant(k, k.one()));
+    }
+    if let Some((leading, below)) = a.coefficients.split_last()
+        && below.iter().all(|c| k.is_zero(c))
+    {
+        // (c t^d)^n = c^n t^(dn). No intermediate zero coefficient
+        // vectors are needed, and a unit leading coefficient stays one.
+        k.check()?;
+        let degree = below
+            .len()
+            .checked_mul(exponent as usize)
+            .ok_or_else(|| crate::internal("polynomial degree overflow"))?;
+        let mut coefficient = k.one();
+        if !k.is_one(leading) {
+            let mut base = leading.clone();
+            let mut remaining = exponent;
+            while remaining > 0 {
+                if remaining % 2 == 1 {
+                    coefficient = k.multiply(&coefficient, &base)?;
+                }
+                remaining /= 2;
+                if remaining > 0 {
+                    base = k.multiply(&base, &base)?;
+                }
+            }
+        }
+        return Ok(Polynomial::monomial(k, coefficient, degree));
+    }
     let mut result = Polynomial::constant(k, k.one());
     let mut square = a.clone();
     let mut remaining = exponent;

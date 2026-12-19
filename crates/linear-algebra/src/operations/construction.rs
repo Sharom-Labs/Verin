@@ -3,7 +3,7 @@
 use verin_kernel::{Ctx, Error, ErrorKind, Expr, Value};
 
 use super::{expression, invalid, matrix_argument, size};
-use crate::matrix::{build, with_guards};
+use crate::matrix::{build, explicit_rows, row_entries, split_guards, with_guards};
 use crate::symbolic::integer;
 
 pub(crate) fn matrix_operation(ctx: &Ctx<'_>, arguments: &[Value]) -> Result<Value, Error> {
@@ -113,23 +113,28 @@ pub(crate) fn entry_operation(ctx: &Ctx<'_>, arguments: &[Value]) -> Result<Valu
         return Ok(Value::Expr(v));
     }
 
-    let (dense, guards) = matrix_argument(ctx, "entry", arguments, 0)?;
+    let matrix = expression("entry", arguments, 0)?;
+    let (value, guards) = split_guards(ctx, ctx.force(matrix)?)?;
+    let rows = explicit_rows(ctx, "entry", value)?;
     let row = size(arguments, 1, "row")?;
     let column = size(arguments, 2, "column")?;
-    if row >= dense.rows || column >= dense.columns {
+    // Construction establishes that all rows have equal length. Read
+    // just the selected tuple; on a bad row, get the width for the error.
+    let entries = match rows.get(row).or_else(|| rows.first()) {
+        Some(&tuple) => row_entries(ctx, tuple)?.unwrap_or(&[]),
+        None => &[],
+    };
+    if row >= rows.len() || column >= entries.len() {
         return Err(invalid(
-            if row >= dense.rows { "row" } else { "column" },
+            if row >= rows.len() { "row" } else { "column" },
             format!(
                 "entry ({row}, {column}) is outside this {} × {} matrix; rows and columns count from 0",
-                dense.rows, dense.columns
+                rows.len(),
+                entries.len()
             ),
         ));
     }
-    Ok(Value::Expr(with_guards(
-        ctx,
-        dense.entry(row, column),
-        &guards,
-    )?))
+    Ok(Value::Expr(with_guards(ctx, entries[column], &guards)?))
 }
 
 pub(crate) fn transpose_operation(ctx: &Ctx<'_>, arguments: &[Value]) -> Result<Value, Error> {

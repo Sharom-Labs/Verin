@@ -175,9 +175,11 @@ impl Field {
                                 self.touched.push(key as u64);
                             }
                             // (a + bⅈ)(c + dⅈ) = (ac − bd) + (ad + bc)ⅈ, with
-                            // −bd as b·(p − d) so every term is nonnegative.
-                            self.real[key] += u128::from(a * c) + u128::from(b * ((p - d) % p));
-                            self.imaginary[key] += u128::from(a * d) + u128::from(b * c);
+                            // Use b·(p − d) for −bd. Even at d = 0 the extra
+                            // multiple of p disappears at the final reduction.
+                            // Each sum of two products fits in 63 bits.
+                            self.real[key] += u128::from(a * c + b * (p - d));
+                            self.imaginary[key] += u128::from(a * d + b * c);
                         }
                     }
                 }
@@ -241,17 +243,22 @@ impl<'p> Recombination<'p> {
     /// shifted down by `modulus` above half).
     fn value(&self, residues: &[u64], run: &Run) -> Result<Integer, Error> {
         // Mixed-radix digits: x = d_0 + p_0·(d_1 + p_1·(d_2 + ...)).
-        let mut digits: Vec<u64> = Vec::with_capacity(residues.len());
-        for (index, &prime) in self.primes.iter().enumerate() {
-            // The partial value x_(i) = d_0 + p_0·d_1 + ... modulo p_i.
+        let mut digits = [0; PRIMES.len()];
+        let digits = &mut digits[..self.primes.len()];
+        for (index, (&residue, &prime)) in residues.iter().zip(self.primes).enumerate() {
+            // Horner evaluation needs one reduction per earlier digit.
+            // All digits and primes fit in 31 bits, so the sum fits in u64.
             let mut partial = 0u64;
-            let mut radix = 1u64;
-            for (earlier, &digit) in digits.iter().enumerate() {
-                partial = (partial + digit % prime * radix) % prime;
-                radix = radix * (self.primes[earlier] % prime) % prime;
+            for (&digit, &radix) in digits[..index].iter().zip(self.primes).rev() {
+                partial = (digit + radix * partial) % prime;
             }
-            let difference = (residues[index] % prime + prime - partial) % prime;
-            digits.push(difference * self.inverses[index] % prime);
+            let difference = residue + prime - partial;
+            let difference = if difference >= prime {
+                difference - prime
+            } else {
+                difference
+            };
+            digits[index] = difference * self.inverses[index] % prime;
         }
         let mut value = Integer::ZERO;
         for (index, &digit) in digits.iter().enumerate().rev() {

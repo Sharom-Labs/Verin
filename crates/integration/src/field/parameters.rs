@@ -85,6 +85,12 @@ impl<'c, 'w> ParameterField<'c, 'w> {
         numerator: Polynomial,
         denominator: Polynomial,
     ) -> Result<ParameterFraction, Error> {
+        if polynomial_is_one(&denominator) {
+            return Ok(ParameterFraction {
+                numerator,
+                denominator,
+            });
+        }
         if numerator.is_zero() {
             return Ok(ParameterFraction {
                 numerator,
@@ -127,9 +133,7 @@ impl<'c, 'w> ParameterField<'c, 'w> {
 
     /// `(g, p / g, q / g)` with `g` the gcd of nonzero `p` and `q`.
     fn cancel(&self, p: &Polynomial, q: &Polynomial) -> Result<[Polynomial; 3], Error> {
-        if constant_value(p).is_some_and(|v| v == Integer::ONE)
-            || constant_value(q).is_some_and(|v| v == Integer::ONE)
-        {
+        if polynomial_is_one(p) || polynomial_is_one(q) {
             return Ok([self.polynomial_constant(Integer::ONE), p.clone(), q.clone()]);
         }
         if p.terms().len() == 1 || q.terms().len() == 1 {
@@ -219,20 +223,30 @@ fn common_term(
 ) -> Result<(Integer, Monomial), Error> {
     let run = ctx.run();
     let mut value = Integer::ZERO;
-    let mut exponents: Option<Vec<u32>> = None;
-    for (monomial, coefficient) in a.terms().iter().chain(b.terms()) {
-        value = value.gcd(coefficient, run)?;
-        exponents = Some(match exponents {
-            None => monomial.exponents().to_vec(),
-            Some(current) => current
-                .iter()
-                .zip(monomial.exponents())
-                .map(|(x, y)| (*x).min(*y))
-                .collect(),
-        });
+    let mut terms = a.terms().iter().chain(b.terms());
+    let mut exponents = match terms.next() {
+        Some((monomial, coefficient)) => {
+            value = coefficient.abs();
+            monomial.exponents().to_vec()
+        }
+        None => vec![0; a.variable_count()],
+    };
+    for (monomial, coefficient) in terms {
+        if value != Integer::ONE {
+            value = value.gcd(coefficient, run)?;
+        }
+        for (x, y) in exponents.iter_mut().zip(monomial.exponents()) {
+            *x = (*x).min(*y);
+        }
+        if value == Integer::ONE && exponents.iter().all(|&x| x == 0) {
+            break;
+        }
     }
-    let monomial = Monomial::new(exponents.unwrap_or_else(|| vec![0; a.variable_count()]));
-    Ok((value.abs(), monomial))
+    Ok((value, Monomial::new(exponents)))
+}
+
+fn polynomial_is_one(polynomial: &Polynomial) -> bool {
+    matches!(polynomial.terms(), [(monomial, c)] if monomial.total_degree() == 0 && *c == Integer::ONE)
 }
 
 fn constant_value(polynomial: &Polynomial) -> Option<Integer> {
@@ -273,6 +287,10 @@ impl Field for ParameterField<'_, '_> {
 
     fn is_zero(&self, a: &ParameterFraction) -> bool {
         a.numerator.is_zero()
+    }
+
+    fn is_one(&self, a: &ParameterFraction) -> bool {
+        polynomial_is_one(&a.numerator) && polynomial_is_one(&a.denominator)
     }
 
     fn add(
@@ -333,6 +351,17 @@ impl Field for ParameterField<'_, '_> {
             return Ok(self.zero());
         }
         let run = self.ctx.run();
+        // Unit denominators leave no factors to cancel.
+        if polynomial_is_one(&a.denominator) && polynomial_is_one(&b.denominator) {
+            let numerator = a
+                .numerator
+                .multiply(&b.numerator, run)
+                .map_err(polynomial_error)?;
+            return Ok(ParameterFraction {
+                numerator,
+                denominator: a.denominator.clone(),
+            });
+        }
         // Henrici: both inputs are reduced, so cancelling each numerator
         // against the other denominator leaves a reduced product.
         let [_, left, right_denominator] = self.cancel(&a.numerator, &b.denominator)?;

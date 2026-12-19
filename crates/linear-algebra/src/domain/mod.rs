@@ -38,12 +38,13 @@ mod sparse;
 
 mod wide;
 
+use verin_arithmetic::Dyadic;
 use verin_execution::Run;
 use verin_kernel::{BuiltinFunction, Ctx, Error, Expr, Integer, Rational};
 
 pub(crate) use gaussian::Gaussian;
 use polynomial::{Arithmetic, Layout, Polynomial};
-use read::{Reader, Terms, denominator, lcm_of};
+use read::{Reader, Terms, include_denominators};
 pub(crate) use wide::Wide;
 
 /// The domain of one computation: its variables, the `ⅈ` expression if the
@@ -185,7 +186,7 @@ impl<'r> ReadMatrix<'r> {
         for row in 0..self.rows {
             let mut lcm = Integer::ONE;
             for entry in &self.terms[row * self.columns..(row + 1) * self.columns] {
-                lcm = lcm_of(&lcm, &denominator(entry, ctx)?, ctx)?;
+                include_denominators(&mut lcm, entry, ctx)?;
             }
             multipliers.push(lcm);
         }
@@ -205,7 +206,7 @@ impl<'r> ReadMatrix<'r> {
     ) -> Result<(Domain<'r>, Vec<Polynomial>, Integer), Error> {
         let mut lcm = Integer::ONE;
         for entry in &self.terms {
-            lcm = lcm_of(&lcm, &denominator(entry, ctx)?, ctx)?;
+            include_denominators(&mut lcm, entry, ctx)?;
         }
         let mut entries = Vec::with_capacity(self.terms.len());
         for entry in &self.terms {
@@ -263,14 +264,16 @@ impl Domain<'_> {
         extra: Option<Expr>,
         parts: &mut Vec<Expr>,
     ) -> Result<(), Error> {
+        let scale = CoefficientScale::new(denominator);
+        let mut factors = Vec::with_capacity(self.variables.len() + 2);
         for (key, value) in &polynomial.terms {
             ctx.check()?;
             for (part, imaginary) in [(&value.re, false), (&value.im, true)] {
                 if part.is_zero() {
                     continue;
                 }
-                let coefficient = Rational::new(part.to_integer(), denominator.clone(), ctx.run())?;
-                parts.push(self.term(ctx, *key, coefficient, imaginary, extra)?);
+                let coefficient = scale.apply(part.to_integer(), ctx.run())?;
+                parts.push(self.term(ctx, *key, coefficient, imaginary, extra, &mut factors)?);
             }
         }
         Ok(())
@@ -283,7 +286,7 @@ impl Domain<'_> {
             parts.push(rational_expression(ctx, re)?);
         }
         if !im.is_zero() {
-            parts.push(self.term(ctx, 0, im, true, None)?);
+            parts.push(self.term(ctx, 0, im, true, None, &mut Vec::new())?);
         }
         combine(ctx, BuiltinFunction::Add, &parts, 0)
     }
@@ -296,9 +299,10 @@ impl Domain<'_> {
         coefficient: Rational,
         imaginary: bool,
         extra: Option<Expr>,
+        factors: &mut Vec<Expr>,
     ) -> Result<Expr, Error> {
         let layout = &self.arithmetic.layout;
-        let mut factors = Vec::with_capacity(self.variables.len() + 2);
+        factors.clear();
         if coefficient != Rational::ONE {
             factors.push(rational_expression(ctx, coefficient)?);
         }
@@ -314,7 +318,7 @@ impl Domain<'_> {
             }
         }
         factors.extend(extra);
-        combine(ctx, BuiltinFunction::Multiply, &factors, 1)
+        combine(ctx, BuiltinFunction::Multiply, factors, 1)
     }
 
     fn imaginary_unit(&self, ctx: &Ctx<'_>) -> Result<Expr, Error> {
@@ -332,11 +336,66 @@ impl Domain<'_> {
     }
 }
 
+/// An exact scale shared across the coefficients of one entry. Binary
+/// denominators can be normalized by shifts, with no per-term integer gcd.
+enum CoefficientScale<'a> {
+    Unit,
+    Binary(i64),
+    General(&'a Integer),
+}
+
+impl<'a> CoefficientScale<'a> {
+    fn new(denominator: &'a Integer) -> Self {
+        if let Some(word) = denominator.to_i64() {
+            return match word {
+                1 => Self::Unit,
+                word if word > 0 && (word as u64).is_power_of_two() => {
+                    Self::Binary(-i64::from(word.trailing_zeros()))
+                }
+                _ => Self::General(denominator),
+            };
+        }
+        let limbs = denominator.magnitude_limbs();
+        if let Some((leading, rest)) = limbs.split_last()
+            && !denominator.is_negative()
+            && leading.is_power_of_two()
+            && rest.iter().all(|&limb| limb == 0)
+            && let Ok(shift) = i64::try_from(denominator.bit_length() - 1)
+        {
+            Self::Binary(-shift)
+        } else {
+            Self::General(denominator)
+        }
+    }
+
+    fn apply(&self, coefficient: Integer, run: &Run) -> Result<Rational, Error> {
+        Ok(match self {
+            Self::Unit => Rational::from_integer(coefficient),
+            Self::Binary(exponent) => Dyadic::from_parts(coefficient, *exponent)?.to_rational(),
+            Self::General(denominator) => Rational::new(coefficient, (*denominator).clone(), run)?,
+        })
+    }
+}
+
 fn scaled(value: &Rational, multiplier: &Integer, run: &Run) -> Result<Integer, Error> {
     if value.is_zero() {
         return Ok(Integer::ZERO);
     }
-    let (factor, _) = multiplier.divide_floor(value.denominator(), run)?;
+    let denominator = value.denominator();
+    if let (Some(top), Some(bottom), Some(numerator)) = (
+        multiplier.to_i64(),
+        denominator.to_i64(),
+        value.numerator().to_i64(),
+    ) && (top as u64).is_power_of_two()
+        && (bottom as u64).is_power_of_two()
+    {
+        // Both denominators are positive and the row multiplier is a
+        // multiple of the coefficient's denominator. All three words
+        // fit in i64, so the scaled value fits in i128.
+        let shift = top.trailing_zeros() - bottom.trailing_zeros();
+        return Ok(Integer::from_i128(i128::from(numerator) << shift));
+    }
+    let (factor, _) = multiplier.divide_floor(denominator, run)?;
     Ok(value.numerator().multiply(&factor, run)?)
 }
 

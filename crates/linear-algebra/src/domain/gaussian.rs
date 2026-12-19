@@ -70,19 +70,21 @@ impl Gaussian {
         if self.is_real() {
             return other.scale(&self.re, run);
         }
-        if [&self.re, &self.im, &other.re, &other.im]
-            .iter()
-            .all(|part| matches!(part, Wide::Small(_)))
+        if let (Wide::Small(a), Wide::Small(b), Wide::Small(c), Wide::Small(d)) =
+            (&self.re, &self.im, &other.re, &other.im)
+            && let Some(re) = a
+                .checked_mul(*c)
+                .zip(b.checked_mul(*d))
+                .and_then(|(ac, bd)| ac.checked_sub(bd))
+            && let Some(im) = a
+                .checked_mul(*d)
+                .zip(b.checked_mul(*c))
+                .and_then(|(ad, bc)| ad.checked_add(bc))
         {
-            let re = self
-                .re
-                .multiply(&other.re, run)?
-                .subtract(&self.im.multiply(&other.im, run)?);
-            let im = self
-                .re
-                .multiply(&other.im, run)?
-                .add(&self.im.multiply(&other.re, run)?);
-            return Ok(Gaussian { re, im });
+            return Ok(Gaussian {
+                re: Wide::Small(re),
+                im: Wide::Small(im),
+            });
         }
         // Large parts: Gauss's three products, re = ac − bd and
         // im = (a + b)(c + d) − ac − bd.
@@ -124,26 +126,46 @@ impl Gaussian {
             .add(&self.im.multiply(&self.im, run)?))
     }
 
-    /// `self / divisor` if it is a Gaussian integer (`divisor` nonzero).
-    pub(crate) fn divide_exact(
-        &self,
-        divisor: &Gaussian,
-        run: &Run,
-    ) -> Result<Option<Gaussian>, Error> {
-        if divisor.is_real() {
-            return self.divide_by_integer(&divisor.re, run);
-        }
-        let numerator = self.multiply(&divisor.conjugate(), run)?;
-        numerator.divide_by_integer(&divisor.norm(run)?, run)
-    }
-
     fn divide_by_integer(&self, divisor: &Wide, run: &Run) -> Result<Option<Gaussian>, Error> {
         let Some(re) = self.re.divide_exact(divisor, run)? else {
             return Ok(None);
         };
+        if self.im.is_zero() {
+            return Ok(Some(Gaussian { re, im: Wide::ZERO }));
+        }
         let Some(im) = self.im.divide_exact(divisor, run)? else {
             return Ok(None);
         };
         Ok(Some(Gaussian { re, im }))
+    }
+}
+
+/// Reuses the conjugate and norm of one divisor across coefficient divisions.
+pub(crate) struct Division<'a> {
+    divisor: &'a Gaussian,
+    complex: Option<(Gaussian, Wide)>,
+}
+
+impl<'a> Division<'a> {
+    pub(crate) fn new(divisor: &'a Gaussian) -> Self {
+        Self {
+            divisor,
+            complex: None,
+        }
+    }
+
+    pub(crate) fn divide_exact(
+        &mut self,
+        value: &Gaussian,
+        run: &Run,
+    ) -> Result<Option<Gaussian>, Error> {
+        if self.divisor.is_real() {
+            return value.divide_by_integer(&self.divisor.re, run);
+        }
+        if self.complex.is_none() {
+            self.complex = Some((self.divisor.conjugate(), self.divisor.norm(run)?));
+        }
+        let (conjugate, norm) = self.complex.as_ref().expect("prepared above");
+        value.multiply(conjugate, run)?.divide_by_integer(norm, run)
     }
 }

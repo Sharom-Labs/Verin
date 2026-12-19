@@ -14,6 +14,8 @@ pub(crate) struct Dependence {
     /// Whether some variable is a call (`q(t)`), not a symbol: then inner
     /// nodes are compared with the variables too.
     calls: bool,
+    /// For wider Jacobians, avoid scanning all variables at every leaf.
+    positions: Option<IdMap<Expr, u64>>,
     masks: IdMap<Expr, u64>,
 }
 
@@ -25,9 +27,17 @@ impl Dependence {
         for &variable in &variables {
             calls |= !matches!(ctx.view(variable)?, NodeView::Symbol(_));
         }
+        let positions = (variables.len() >= 8).then(|| {
+            let mut positions = IdMap::default();
+            for (index, &variable) in variables.iter().enumerate() {
+                *positions.entry(variable).or_default() |= 1 << index;
+            }
+            positions
+        });
         Ok(Dependence {
             variables,
             calls,
+            positions,
             masks: IdMap::default(),
         })
     }
@@ -92,6 +102,9 @@ impl Dependence {
 
     /// The positions `node` holds among the variables.
     fn positions(&self, node: Expr) -> u64 {
+        if let Some(positions) = &self.positions {
+            return positions.get(&node).copied().unwrap_or(0);
+        }
         let mut mask = 0;
         for (index, &variable) in self.variables.iter().enumerate() {
             if variable == node {

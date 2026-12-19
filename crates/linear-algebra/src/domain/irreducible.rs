@@ -97,6 +97,30 @@ pub(crate) fn divides(
     dividend: &MultivariateIntegerPolynomial,
     run: &Run,
 ) -> Result<bool, Error> {
+    // An exact polynomial division remains exact after substituting one
+    // for every generator. A failure here proves nondivisibility without
+    // expanding a polynomial remainder. Units give no information.
+    if divisor.terms().len() >= 8 && dividend.terms().len() >= 8 {
+        run.check()?;
+        let at_ones = |p: &MultivariateIntegerPolynomial| {
+            p.terms()
+                .iter()
+                .fold(Integer::ZERO, |sum, (_, c)| sum.add(c))
+        };
+        let bottom = at_ones(divisor);
+        if bottom.bit_length() != 1 {
+            let top = at_ones(dividend);
+            let fails = if bottom.is_zero() {
+                !top.is_zero()
+            } else {
+                let (_, remainder) = top.divide_floor(&bottom, run)?;
+                !remainder.is_zero()
+            };
+            if fails {
+                return Ok(false);
+            }
+        }
+    }
     match dividend.divide_exact(divisor, run) {
         Ok(_) => Ok(true),
         Err(PolynomialError::NotDivisible) => Ok(false),
