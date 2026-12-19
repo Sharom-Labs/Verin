@@ -240,6 +240,106 @@ fn coordinate(ctx: &Ctx<'_>, depth: u32, positive: bool) -> Result<Expr, Error> 
     )
 }
 
+/// An affine radicand needs no change beyond the power rule and
+/// polynomial multiplication; leave Rubi its direct rules for it.
+fn affine(ctx: &Ctx<'_>, x: Expr, e: Expr) -> Result<bool, Error> {
+    let mut dep = Dependence::new(x);
+    let terms = match ctx.view(e)? {
+        NodeView::Call {
+            function,
+            arguments,
+        } if function == B::Add.id() => arguments,
+        _ => std::slice::from_ref(&e),
+    };
+    for &term in terms {
+        if term == x || !dep.mentions(ctx, term)? {
+            continue;
+        }
+        let NodeView::Call {
+            function,
+            arguments,
+        } = ctx.view(term)?
+        else {
+            return Ok(false);
+        };
+        if function != B::Multiply.id() || !arguments.contains(&x) {
+            return Ok(false);
+        }
+        let mut seen = false;
+        for &factor in arguments {
+            if factor == x && !seen {
+                seen = true;
+            } else if dep.mentions(ctx, factor)? {
+                return Ok(false);
+            }
+        }
+    }
+    Ok(true)
+}
+
+/// Whether to leave a lone radical to Rubi before trying charts. Rubi
+/// can read an affine power directly, and a bare reciprocal square root
+/// is a base case of the quadratic recurrence, not a reduction step.
+fn prefer_rubi(i: &Integrator<'_, '_>, e: Expr, radicals: &[Power]) -> Result<bool, Error> {
+    let [p] = radicals else { return Ok(false) };
+    if p.numerator == -1 && p.denominator == 2 {
+        if e == p.expression {
+            return Ok(true);
+        }
+        if let NodeView::Call {
+            function,
+            arguments,
+        } = i.ctx.view(e)?
+            && function == B::Multiply.id()
+            && arguments.contains(&p.expression)
+        {
+            let mut dep = Dependence::new(i.variable);
+            let mut bare = true;
+            for &factor in arguments {
+                if factor != p.expression && dep.mentions(i.ctx, factor)? {
+                    bare = false;
+                    break;
+                }
+            }
+            if bare {
+                return Ok(true);
+            }
+        }
+    }
+    affine(i.ctx, i.variable, p.base)
+}
+
+pub(crate) enum Early {
+    Defer,
+    NoAnswer,
+    Found(Expr),
+}
+
+#[cold]
+#[inline(never)]
+pub(crate) fn integrate_early(i: &Integrator<'_, '_>, e: Expr, cases: u32) -> Result<Early, Error> {
+    if !i.is_real(i.variable)? {
+        return Ok(Early::NoAnswer);
+    }
+    let attempt = (|| {
+        let radicals = powers(i.ctx, i.variable, e)?;
+        if prefer_rubi(i, e, &radicals)? {
+            return Ok(Early::Defer);
+        }
+        Ok(match with_radicals(i, e, &radicals, cases)? {
+            Some(answer) => Early::Found(answer),
+            None => Early::NoAnswer,
+        })
+    })();
+    match attempt {
+        Err(Error {
+            kind: ErrorKind::Undefined { .. },
+            ..
+        }) => Ok(Early::NoAnswer),
+        other => other,
+    }
+}
+
 /// `∫ e` through a change of coordinates that rationalizes its radicals;
 /// `cases` is the depth of parameter case splits already around `e`.
 pub(crate) fn integrate(
@@ -250,30 +350,36 @@ pub(crate) fn integrate(
     if !i.is_real(i.variable)? {
         return Ok(None);
     }
-    match (|| {
-        let radicals = powers(i.ctx, i.variable, e)?;
-        if radicals.is_empty() {
-            return Ok(None);
-        }
-        if let Some(v) = solve(i, e, 0, &radicals, false, cases)? {
-            return Ok(Some(v));
-        }
-        if let Some(v) = merge::integrate(i, e, &radicals, cases)? {
-            return Ok(Some(v));
-        }
-        if let Some(v) = quadratic::integrate(i, e, &radicals)? {
-            return Ok(Some(v));
-        }
-        if let Some(v) = binomial::try_integrate(i, e)? {
-            return Ok(Some(v));
-        }
-        // Late chart: its algebraic coefficients can be much costlier
-        // than the dedicated quadratic recurrence or rational charts.
-        solve(i, e, 0, &radicals, true, cases)
-    })() {
+    match powers(i.ctx, i.variable, e).and_then(|radicals| with_radicals(i, e, &radicals, cases)) {
         Err(error) if matches!(error.kind, ErrorKind::Undefined { .. }) => Ok(None),
         other => other,
     }
+}
+
+fn with_radicals(
+    i: &Integrator<'_, '_>,
+    e: Expr,
+    radicals: &[Power],
+    cases: u32,
+) -> Result<Option<Expr>, Error> {
+    if radicals.is_empty() {
+        return Ok(None);
+    }
+    if let Some(v) = solve(i, e, 0, radicals, false, cases)? {
+        return Ok(Some(v));
+    }
+    if let Some(v) = merge::integrate(i, e, radicals, cases)? {
+        return Ok(Some(v));
+    }
+    if let Some(v) = quadratic::integrate(i, e, radicals)? {
+        return Ok(Some(v));
+    }
+    if let Some(v) = binomial::try_integrate(i, e)? {
+        return Ok(Some(v));
+    }
+    // Late chart: its algebraic coefficients can be much costlier
+    // than the dedicated quadratic recurrence or rational charts.
+    solve(i, e, 0, radicals, true, cases)
 }
 
 fn solve(
