@@ -221,24 +221,36 @@ fn multiply(left: &Terms, right: &Terms, ctx: &Ctx<'_>) -> Result<Terms, Error> 
     Ok(total)
 }
 
-/// The least common multiple of the coefficients' denominators.
-pub(crate) fn denominator(terms: &Terms, ctx: &Ctx<'_>) -> Result<Integer, Error> {
-    let mut lcm = Integer::ONE;
+/// Includes this entry's coefficient denominators in the row or matrix LCM.
+pub(crate) fn include_denominators(
+    lcm: &mut Integer,
+    terms: &Terms,
+    ctx: &Ctx<'_>,
+) -> Result<(), Error> {
     for (re, im) in terms.values() {
         for part in [re, im] {
-            lcm = lcm_of(&lcm, part.denominator(), ctx)?;
+            *lcm = lcm_of(lcm, part.denominator(), ctx)?;
         }
     }
-    Ok(lcm)
+    Ok(())
 }
 
-pub(crate) fn lcm_of(a: &Integer, b: &Integer, ctx: &Ctx<'_>) -> Result<Integer, Error> {
+fn lcm_of(a: &Integer, b: &Integer, ctx: &Ctx<'_>) -> Result<Integer, Error> {
     let run = ctx.run();
     if b == &Integer::ONE {
         return Ok(a.clone());
     }
     if a == &Integer::ONE {
         return Ok(b.clone());
+    }
+    if a == b {
+        return Ok(a.clone());
+    }
+    if let (Some(x), Some(y)) = (a.to_i64(), b.to_i64())
+        && (x as u64).is_power_of_two()
+        && (y as u64).is_power_of_two()
+    {
+        return Ok(Integer::from_i64(x.max(y)));
     }
     let common = a.gcd(b, run)?;
     let (part, _) = b.divide_floor(&common, run)?;

@@ -44,7 +44,7 @@ use verin_kernel::{BuiltinFunction, Ctx, Error, Expr, Integer, Rational};
 
 pub(crate) use gaussian::Gaussian;
 use polynomial::{Arithmetic, Layout, Polynomial};
-use read::{Reader, Terms, denominator, lcm_of};
+use read::{Reader, Terms, include_denominators};
 pub(crate) use wide::Wide;
 
 /// The domain of one computation: its variables, the `ⅈ` expression if the
@@ -186,7 +186,7 @@ impl<'r> ReadMatrix<'r> {
         for row in 0..self.rows {
             let mut lcm = Integer::ONE;
             for entry in &self.terms[row * self.columns..(row + 1) * self.columns] {
-                lcm = lcm_of(&lcm, &denominator(entry, ctx)?, ctx)?;
+                include_denominators(&mut lcm, entry, ctx)?;
             }
             multipliers.push(lcm);
         }
@@ -206,7 +206,7 @@ impl<'r> ReadMatrix<'r> {
     ) -> Result<(Domain<'r>, Vec<Polynomial>, Integer), Error> {
         let mut lcm = Integer::ONE;
         for entry in &self.terms {
-            lcm = lcm_of(&lcm, &denominator(entry, ctx)?, ctx)?;
+            include_denominators(&mut lcm, entry, ctx)?;
         }
         let mut entries = Vec::with_capacity(self.terms.len());
         for entry in &self.terms {
@@ -381,7 +381,21 @@ fn scaled(value: &Rational, multiplier: &Integer, run: &Run) -> Result<Integer, 
     if value.is_zero() {
         return Ok(Integer::ZERO);
     }
-    let (factor, _) = multiplier.divide_floor(value.denominator(), run)?;
+    let denominator = value.denominator();
+    if let (Some(top), Some(bottom), Some(numerator)) = (
+        multiplier.to_i64(),
+        denominator.to_i64(),
+        value.numerator().to_i64(),
+    ) && (top as u64).is_power_of_two()
+        && (bottom as u64).is_power_of_two()
+    {
+        // Both denominators are positive and the row multiplier is a
+        // multiple of the coefficient's denominator. All three words
+        // fit in i64, so the scaled value fits in i128.
+        let shift = top.trailing_zeros() - bottom.trailing_zeros();
+        return Ok(Integer::from_i128(i128::from(numerator) << shift));
+    }
+    let (factor, _) = multiplier.divide_floor(denominator, run)?;
     Ok(value.numerator().multiply(&factor, run)?)
 }
 
