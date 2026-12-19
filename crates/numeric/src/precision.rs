@@ -88,7 +88,7 @@ fn power_of_five(ctx: &Ctx<'_>, power: u32) -> Result<Integer, Error> {
     if let Some(&small) = POWERS_OF_TEN.get(power as usize) {
         return Ok(Integer::from_i128(small >> power));
     }
-    Ok(Integer::from_i64(5).power(power, ctx.run())?)
+    crate::decimal_powers::power(ctx, power)
 }
 
 pub(crate) struct DecimalPrecision {
@@ -132,12 +132,19 @@ impl DecimalPrecision {
             };
             let midpoint = ball.midpoint();
             let radius = ball.radius();
+            let scaled = midpoint.mantissa().abs().multiply(&five, ctx.run())?;
+            if away_from_half(
+                &scaled,
+                midpoint.exponent() + k as i64,
+                radius.exponent()
+                    + radius.mantissa().bit_length() as i64
+                    + five.bit_length() as i64
+                    + k as i64,
+            ) {
+                return Ok(true);
+            }
             let e = midpoint.exponent().min(radius.exponent());
-            let m = midpoint
-                .mantissa()
-                .abs()
-                .multiply(&five, ctx.run())?
-                .shift_left((midpoint.exponent() - e) as u64);
+            let m = scaled.shift_left((midpoint.exponent() - e) as u64);
             let r = radius
                 .mantissa()
                 .multiply(&five, ctx.run())?
@@ -184,6 +191,42 @@ impl DecimalPrecision {
     }
 }
 
+/// A sufficient rounding proof on the uniform grid. `centre * 2^exponent`
+/// is the scaled midpoint and the scaled radius is strictly below
+/// `2^radius_top`. Read just the leading eight fractional bits; unless
+/// they are in the two bins next to 1/2, the midpoint is at least 2^-8
+/// away from a rounding boundary. A carry into the next decade can only
+/// widen that last rounding cell. If near a midpoint, use the full
+/// endpoint/tie check, including carries and parity.
+fn away_from_half(centre: &Integer, exponent: i64, radius_top: i64) -> bool {
+    if radius_top > -8 {
+        return false;
+    }
+    if exponent >= 0 {
+        return true;
+    }
+    let fractional = exponent.unsigned_abs();
+    let shift = fractional.saturating_sub(8);
+    let index = (shift / 64) as usize;
+    let offset = shift % 64;
+    let window = if let Some(word) = centre.to_i64() {
+        if index == 0 {
+            (word as u64) >> offset
+        } else {
+            0
+        }
+    } else {
+        let limbs = centre.magnitude_limbs();
+        let mut window = limbs.get(index).copied().unwrap_or(0) >> offset;
+        if offset > 56 {
+            window |= limbs.get(index + 1).copied().unwrap_or(0) << (64 - offset);
+        }
+        window
+    };
+    let fraction = (window << 8u64.saturating_sub(fractional)) as u8;
+    fraction != 127 && fraction != 128
+}
+
 // Selection of the decimal grid is an estimate followed by exact comparison.
 // Given the separate endpoint size limit, the signed log estimate is within
 // one decade, but correctness does not depend on that bound.
@@ -201,8 +244,12 @@ fn decimal_decade(ctx: &Ctx<'_>, value: &Dyadic) -> Result<i64, Error> {
 
 fn compare_power(ctx: &Ctx<'_>, value: &Dyadic, power: i64) -> Result<Ordering, Error> {
     let unit = power_of_ten(ctx, power.unsigned_abs() as u32)?;
-    let (n, d) = scaled_ratio(ctx, value, power, &unit)?;
-    Ok(n.cmp(&d))
+    if power >= 0 {
+        Ok(value.cmp(&Dyadic::from_integer(&unit)))
+    } else {
+        let (n, d) = scaled_ratio(ctx, value, power, &unit)?;
+        Ok(n.cmp(&d))
+    }
 }
 
 /// Numerator and denominator of `value / 10^grid` without gcd or conversion.

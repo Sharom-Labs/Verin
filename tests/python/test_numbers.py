@@ -361,6 +361,24 @@ def test_fractional_power_encloses_the_positive_algebraic_value(bits):
     assert hi - lo < Fraction(1, 1 << bits)
 
 
+@pytest.mark.parametrize(("numerator", "denominator", "digits"), [(5, 4, 1000), (5, 32, 53)])
+def test_decimal_square_root_encloses_one_correctly_rounded_value(numerator, denominator, digits):
+    from decimal import Decimal, localcontext
+    from fractions import Fraction
+    from verin import Condition, Expression
+
+    enclosure = Expression.parse(f"sqrt({numerator}/{denominator})").numeric(digits=digits).enclosure
+    lo, hi = eval(repr(enclosure), {
+        "Interval": lambda lo, hi, *ends: (lo, hi), "Condition": Condition, "Rational": Fraction,
+    })
+    assert 0 < lo and lo**2 <= Fraction(numerator, denominator) <= hi**2
+    with localcontext() as ctx:
+        ctx.prec = digits
+        expected = (Decimal(numerator) / Decimal(denominator)).sqrt()
+        assert Decimal(lo.numerator) / Decimal(lo.denominator) == expected
+        assert Decimal(hi.numerator) / Decimal(hi.denominator) == expected
+
+
 @pytest.mark.parametrize(("midpoint", "below", "above", "digits", "delta_bits"), [
     ("9.95", "9.9", "10", 2, 48),
     ("10.5", "10", "11", 2, 48),
