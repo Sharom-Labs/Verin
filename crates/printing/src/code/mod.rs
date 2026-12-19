@@ -444,6 +444,11 @@ impl<'w> Printer<'_, 'w> {
                     return self.piecewise(arguments);
                 }
                 let descriptor = name::descriptor(self.ctx, function)?;
+                if descriptor.name == "FiniteSet" {
+                    // The math-text head is registered, but has no Python export.
+                    self.out.push_str("Expression.parse(\"FiniteSet\")");
+                    return self.arguments(arguments);
+                }
                 if let Some(value) = numeric_value::read(self.ctx, &descriptor.name, arguments)? {
                     return self.numeric(value);
                 }

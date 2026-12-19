@@ -148,11 +148,17 @@ c14 = Symbol("C", decorations=Decorations(left_superscript="14", left_subscript=
   (`log(x) + x + O(x², x → 0⁺)`, `1 + 1/x + O(1/x², x → ∞)`); `O(...)` as a
   whole term of the whole expression parses back to the series (`→` is in
   the character table). See [series expansions](series.md).
-- **Not round-tripping (known):** holds (transparent in the one-line form),
-  fresh symbols (`_1`), names that are not identifiers or that equal a
-  registered function's name, application of a non-symbol head other than
-  a derivative of a function, lambdas,
-  and left scripts with characters that have no super- or subscript form.
+- **Lexical functions and anonymous operators:** `(t ↦ t + 1)` and
+  `Operator((f ↦ f))` read back as values. Tight calls on a parenthesized
+  function, such as `(t ↦ t + 1)(2)`, use lexical binding; parentheses on a
+  scalar still require an explicit multiplication sign. The exact code form
+  preserves holds inside lexical bodies.
+- **Not round-tripping (known):** holds are transparent in the one-line form
+  by the [holding contract](construction-and-conditions.md#holding-evaluation-approved-2026-12-16).
+  Other exceptions include fresh symbols (`_1`), names that are not identifiers
+  or that equal a registered function's name, named operators, applications
+  with arbitrary scalar heads, and left scripts with characters that have no
+  super- or subscript form.
 
 ### Pretty layout and notebook display
 

@@ -11,7 +11,7 @@
 //! product  = unary { ("*" | "·" | "×" | "/" | "÷") unary }        no implicit multiplication
 //! unary    = ("-" | "+") unary | power
 //! power    = postfix [ ("^" | "**") unary ]                        right associative
-//! postfix  = primary { superscript }
+//! postfix  = primary { superscript | "(" arguments ")" }  tight calls on function values
 //! primary  = integer | slot | name [ "(" arguments ")" ] | "(" implies ")"
 //!          | "(" [ implies { "," implies } [","] ] ")"             tuple
 //!          | "(" parameters "↦" implies ")"                              lambda
@@ -232,7 +232,9 @@ impl<'w> Parser<'_, 'w, '_> {
         self.position = ahead + 1;
         let previous = self.binders.len();
         self.binders.extend(parameters.into_iter().rev());
-        let body = self.implies();
+        self.nesting += 1;
+        let body = self.item();
+        self.nesting -= 1;
         self.binders.truncate(previous);
         let body = body?;
         if self.peek().kind != Kind::Close {
@@ -731,7 +733,25 @@ impl<'w> Parser<'_, 'w, '_> {
 
     fn postfix(&mut self) -> Result<Expr, Error> {
         let mut value = self.primary()?;
-        while let Kind::Superscript(text) = &self.peek().kind {
+        loop {
+            if self.peek().kind == Kind::Open && self.peek().spaces == 0 {
+                let view = match self.ctx.view(value)? {
+                    NodeView::Guarded { value, .. } => self.ctx.view(value)?,
+                    view => view,
+                };
+                if matches!(
+                    view,
+                    NodeView::Lambda { .. } | NodeView::Function(_) | NodeView::Slot(_)
+                ) {
+                    self.advance();
+                    let args = self.list(Kind::Close)?;
+                    value = verin_rewriting::binder::apply(self.ctx, value, &args)?;
+                    continue;
+                }
+            }
+            let Kind::Superscript(text) = &self.peek().kind else {
+                break;
+            };
             if self.side_marks && (text == "+" || text == "-") {
                 break;
             }
@@ -1069,6 +1089,14 @@ impl<'w> Parser<'_, 'w, '_> {
                     self.advance();
                     if name == "incomplete" && decorations.is_empty() {
                         return self.incomplete();
+                    }
+                    if name == "Operator"
+                        && decorations.is_empty()
+                        && self.ctx.operation("operator.from_formula").is_some()
+                    {
+                        let formula = self.item()?;
+                        self.expect(Kind::Close)?;
+                        return self.ctx.restore_operator(None, formula);
                     }
                     if name == "Piecewise" && decorations.is_empty() {
                         return self.piecewise(token.start);

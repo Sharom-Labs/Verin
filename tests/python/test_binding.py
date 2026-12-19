@@ -72,6 +72,23 @@ def test_eval_of_repr_gives_the_expression_back(expression):
     assert eval(repr(expression), names) == expression
 
 
+@pytest.mark.parametrize("text", ["(t ↦ t^hold(2))", "(t ↦ hold(-2) + t)", "FiniteSet(x, 2)"])
+def test_repr_rebuilds_values_that_need_math_text(text):
+    expression = Expression.parse(text)
+    assert eval(repr(expression), {"Expression": Expression, "x": x}) == expression
+
+
+def test_anonymous_operator_round_trips_through_math_text():
+    from verin import Operator
+
+    sin = Expression.parse("sin")
+    operator = Operator.from_formula(lambda f: f)
+    for value in (operator, operator * operator):
+        rebuilt = Expression.parse(str(value))
+        assert rebuilt == value
+        assert rebuilt(sin) == sin
+
+
 def test_equality_is_structural_and_hashing_agrees():
     assert Symbol("x") == x
     assert hash(Symbol("x")) == hash(x)
