@@ -58,17 +58,18 @@ fn reduced(x: &Integer, scale: u64, run: &Run) -> Result<(Integer, u64)> {
 }
 
 /// Halve angles whose Taylor series would otherwise have a long tail.
-/// This trades at most two roots and divisions for substantially fewer
-/// full-width divisions across the subsequent series.
+/// At very high precision, a few more roots are cheaper than repeatedly
+/// dividing a working-width integer for each of the original terms.
 fn reduced_series(x: &Integer, scale: u64, run: &Run) -> Result<(Integer, u64)> {
-    if scale > 8_192 || x.bit_length() + 3 < scale {
+    let (max_halvings, target) = if scale >= 8_192 { (6, 7) } else { (2, 3) };
+    if x.bit_length() + target < scale {
         return fast_series::odd(x, scale, true, run);
     }
     let unit = power_of_two(scale);
     let unit_square = power_of_two(2 * scale);
     let mut x = x.clone();
     let mut halvings = 0;
-    while halvings < 2 && x.bit_length() + 3 >= scale {
+    while halvings < max_halvings && x.bit_length() + target >= scale {
         // atan(x) = 2 atan(x / (1 + sqrt(1 + x^2))). On the fixed
         // grid the floor root differs by less than one unit, and the
         // slope of x / (1 + root) in root has magnitude at most 1/8.

@@ -47,13 +47,48 @@ pub(super) fn evaluate(x: &Ball, precision: u64, run: &Run) -> Result<(Ball, Bal
     if bits(&reduced) > scale {
         return Err(ArithmeticError::NotDetermined);
     }
-    let (sin, cos, error) = reduced_pair(&reduced, scale, run)?;
+    let (sin, cos, error) = if precision >= super::dyadic_series::BURST_THRESHOLD {
+        burst_pair(&reduced, scale, run)?
+    } else {
+        reduced_pair(&reduced, scale, run)?
+    };
     let (sin, cos) = rotate(sin, cos, quadrant);
     // As in the small-precision path, account for π reduction and the
     // input radius separately: sine and cosine are both 1-Lipschitz.
     let error = error + ((super::exponential::reduction_error(quadrant) >> extra) + 2) as u64;
     let ball = |value| widen(to_ball(value, error, -(scale as i64))?, x.radius());
     Ok((ball(sin)?, ball(cos)?))
+}
+
+/// Multiply unit rotations for exact dyadic chunks of the argument. The
+/// chunk with the widest mantissa also has the smallest magnitude, so
+/// the full-width input does not force full-width products at every term.
+fn burst_pair(t: &Integer, scale: u64, run: &Run) -> Result<(Integer, Integer, u64)> {
+    const EXTRA: u64 = 12;
+    let work = scale + EXTRA;
+    let (mut sin, mut cos) = (Integer::ZERO, power_of_two(work));
+    let mut error = 0u64;
+    for (p, d) in super::dyadic_series::Chunks::new(&t.abs(), scale) {
+        let (s, c) = split_pair(&p, d, work, run)?;
+        let a = cos.multiply(&c, run)?;
+        let b = sin.multiply(&s, run)?;
+        let cross = cos.add(&sin).multiply(&c.add(&s), run)?;
+        sin = shift_right(&cross.subtract(&a).subtract(&b), work);
+        cos = shift_right(&a.subtract(&b), work);
+        // An exact rotation preserves Euclidean error. The rounded
+        // rotation has Euclidean error < 3 units, applied to a vector
+        // of norm < 2 (the accumulated error is < 8*18 units).
+        // Truncating two components adds < 2 more units.
+        error += 8;
+    }
+    if t.is_negative() {
+        sin = sin.negate();
+    }
+    Ok((
+        shift_right(&sin, EXTRA),
+        shift_right(&cos, EXTRA),
+        error.div_ceil(1 << EXTRA) + 1,
+    ))
 }
 
 fn reduced_pair(t: &Integer, scale: u64, run: &Run) -> Result<(Integer, Integer, u64)> {
@@ -111,19 +146,24 @@ fn short_dyadic(
 ) -> Result<(Integer, Integer, u64)> {
     let guard = 3 * halves;
     let work = scale + guard;
+    let (s, c) = split_pair(p, d, work, run)?;
+    let (s, c) = square_pair(s, c, halves, work, run)?;
+    // Tail plus division is <2 per component, hence <4 Euclidean;
+    // the same 8-fold growth bound and final truncation as above apply.
+    Ok((shift_right(&s, guard), shift_right(&c, guard), 5))
+}
+
+fn split_pair(p: &Integer, d: u64, work: u64, run: &Run) -> Result<(Integer, Integer)> {
     let terms = taylor_length(d - bits(p), work + 1).div_ceil(2);
     let square = p.multiply(p, run)?.negate();
     let sum =
         |lead, factor| super::dyadic_series::sum(terms, (&square, 2 * d), lead, factor, work, run);
     // Leading terms are 1 for cosine and p/2^d for sine. Both sums are
-    // positive for 0 < p/2^d < 1/2, and alternating with decreasing terms.
+    // positive for 0 < p/2^d < 1, and alternating with decreasing terms.
     let one = Integer::ONE;
     let c = sum((&one, 0), even_ratio as fn(u64) -> u64)?;
     let s = sum((p, d), odd_ratio as fn(u64) -> u64)?;
-    let (s, c) = square_pair(s, c, halves, work, run)?;
-    // Tail plus division is <2 per component, hence <4 Euclidean;
-    // the same 8-fold growth bound and final truncation as above apply.
-    Ok((shift_right(&s, guard), shift_right(&c, guard), 5))
+    Ok((s, c))
 }
 
 fn even_ratio(j: u64) -> u64 {

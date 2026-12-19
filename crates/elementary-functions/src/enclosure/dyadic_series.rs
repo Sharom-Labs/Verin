@@ -6,6 +6,9 @@ use verin_execution::Run;
 
 use super::fixed::{Result, shift_right};
 
+/// Below this range, direct fixed-grid evaluation avoids split setup.
+pub(super) const BURST_THRESHOLD: u64 = 8_192;
+
 /// On [a,b), products of term ratios are `p/(q 2^d)` and the sum relative
 /// to the term at a is `sum/(q 2^d)`, where `d = (b-a) * denominator_bits`.
 struct Split {
@@ -66,4 +69,44 @@ pub(super) fn sum(
         shift_right(&product, sh - scale)
     };
     Ok(numerator.divide_floor(&value.q, run)?.0)
+}
+
+/// Exact dyadic chunks of a fixed-point integer, in increasing precision.
+/// After the first eight bits each prefix doubles in length. A later
+/// chunk thus starts with as many zero fractional bits as it adds, and
+/// needs proportionately fewer Taylor terms than the first chunk.
+pub(super) struct Chunks<'a> {
+    value: &'a Integer,
+    scale: u64,
+    width: u64,
+    prefix: Integer,
+}
+
+impl<'a> Chunks<'a> {
+    pub(super) fn new(value: &'a Integer, scale: u64) -> Self {
+        Self {
+            value,
+            scale,
+            width: 0,
+            prefix: Integer::ZERO,
+        }
+    }
+}
+
+impl Iterator for Chunks<'_> {
+    type Item = (Integer, u64);
+
+    fn next(&mut self) -> Option<Self::Item> {
+        while self.width < self.scale {
+            let width = (2 * self.width).max(8).min(self.scale);
+            let prefix = shift_right(self.value, self.scale - width);
+            let part = prefix.subtract(&self.prefix.shift_left(width - self.width));
+            self.width = width;
+            self.prefix = prefix;
+            if !part.is_zero() {
+                return Some((part, width));
+            }
+        }
+        None
+    }
 }

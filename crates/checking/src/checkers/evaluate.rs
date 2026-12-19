@@ -471,7 +471,7 @@ impl<'c, 'w> Evaluator<'c, 'w> {
         exponent: &Evaluation,
         precision: u64,
     ) -> Result<Option<Evaluation>, Error> {
-        if precision < 8_192 || !base.is_real() || base.real.midpoint() <= base.real.radius() {
+        if precision < 512 || !base.is_real() || base.real.midpoint() <= base.real.radius() {
             return Ok(None);
         }
         let Evaluation::Value(exponent) = exponent else {

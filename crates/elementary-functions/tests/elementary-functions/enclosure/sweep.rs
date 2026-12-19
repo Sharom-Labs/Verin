@@ -360,14 +360,14 @@ fn a_too_narrow_radius_is_caught() {
 #[ignore = "slow: independent high-precision ball arithmetic at multiple endpoints"]
 fn high_precision_exp_encloses_real_endpoints() {
     with_ctx(|ctx| {
-        let bits = 2304;
         let f = ctx.registry().function("exp").unwrap();
         let short = Dyadic::from_parts(Integer::from_i64(-5), -2)?;
         let long = Dyadic::from_parts(Integer::ONE.shift_left(129).add(&Integer::ONE), -128)?;
-        for (midpoint, radius) in [
-            (short.clone(), Dyadic::ZERO),
-            (long.clone(), Dyadic::power_of_two(-2288)),
-            (short, Dyadic::ONE),
+        for (bits, midpoint, radius) in [
+            (2304, short.clone(), Dyadic::ZERO),
+            (8300, long.clone(), Dyadic::power_of_two(-8284)),
+            (8300, long.negate(), Dyadic::ZERO),
+            (2304, short, Dyadic::ONE),
         ] {
             let argument = Ball::new(midpoint, &radius)?;
             let actual = enclose(ctx, f, &[Region::real(argument.clone())], bits)?;
@@ -381,6 +381,29 @@ fn high_precision_exp_encloses_real_endpoints() {
             }
             if radius < Dyadic::ONE {
                 assert!(actual.narrower_than(bits as i64 - 22));
+            }
+        }
+        Ok(())
+    });
+}
+
+#[test]
+#[ignore = "slow: independent full-width sine and cosine enclosures"]
+fn wide_circular_values_enclose_independent_series() {
+    with_ctx(|ctx| {
+        let bits = 8_300;
+        let base = Integer::ONE.shift_left(256).add(&Integer::from_u64(43));
+        for mantissa in [&base, &base.negate()] {
+            let point = Region::real(Ball::from_dyadic(Dyadic::from_parts(
+                mantissa.clone(),
+                -255,
+            )?));
+            for function in [Function::Sin, Function::Cos] {
+                let id = ctx.registry().function(function.name()).unwrap();
+                let actual = enclose(ctx, id, std::slice::from_ref(&point), bits)?;
+                let reference = expected(function, &point, bits + 96).unwrap();
+                assert!(contains(&actual, &reference), "{}", function.name());
+                assert!(actual.narrower_than(bits as i64 - 8));
             }
         }
         Ok(())
@@ -877,9 +900,15 @@ fn positive_binary_fractional_powers_bracket_the_exact_rational_power() {
     use verin_checking::checkers::{ClosedEvaluation, RealComponent, evaluate_closed};
 
     with_ctx(|ctx| {
-        let bits = 8_448;
         let base = parse(ctx, "5/4");
-        for (p, q) in [(3, 8), (-3, 8), (1, 4), (5, 16)] {
+        for (bits, p, q) in [
+            (200, 3, 8),
+            (850, -3, 8),
+            (8_448, 3, 8),
+            (8_448, -3, 8),
+            (8_448, 1, 4),
+            (8_448, 5, 16),
+        ] {
             let power = ctx.power(base, ctx.rational(rational(ctx, p, q))?)?;
             let ClosedEvaluation::Real(RealComponent::Enclosed(ball)) =
                 evaluate_closed(ctx, power, bits)?
