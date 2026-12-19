@@ -384,6 +384,7 @@ def test_decimal_square_root_encloses_one_correctly_rounded_value(numerator, den
     ("10.5", "10", "11", 2, 48),
     ("-0.0995", "-0.099", "-0.10", 2, 48),
     ("9." + "9" * 69 + "5", "9." + "9" * 69, "10", 70, 300),
+    ("1." + "2" * 149 + "5", "1." + "2" * 149, "1." + "2" * 148 + "3", 150, 530),
 ])
 def test_decimal_numeric_refines_an_enclosure_across_a_rounding_cell(
     midpoint, below, above, digits, delta_bits,

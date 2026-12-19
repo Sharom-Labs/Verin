@@ -132,15 +132,16 @@ impl DecimalPrecision {
             };
             let midpoint = ball.midpoint();
             let radius = ball.radius();
+            let exponent = midpoint.exponent() + k as i64;
+            let radius_top = radius.exponent()
+                + radius.mantissa().bit_length() as i64
+                + five.bit_length() as i64
+                + k as i64;
+            if radius_top <= -8 && product_away_from_half(midpoint.mantissa(), &five, exponent) {
+                return Ok(true);
+            }
             let scaled = midpoint.mantissa().abs().multiply(&five, ctx.run())?;
-            if away_from_half(
-                &scaled,
-                midpoint.exponent() + k as i64,
-                radius.exponent()
-                    + radius.mantissa().bit_length() as i64
-                    + five.bit_length() as i64
-                    + k as i64,
-            ) {
+            if away_from_half(&scaled, exponent, radius_top) {
                 return Ok(true);
             }
             let e = midpoint.exponent().min(radius.exponent());
@@ -225,6 +226,53 @@ fn away_from_half(centre: &Integer, exponent: i64, radius_top: i64) -> bool {
     };
     let fraction = (window << 8u64.saturating_sub(fractional)) as u8;
     fraction != 127 && fraction != 128
+}
+
+/// Certify a wide fractional product without building all its limbs.
+/// Keep the 64 bits just below the binary point. Rounding each unsigned
+/// word product down to this window loses less than one window unit per
+/// product (including products entirely below it). Dropping integer bits
+/// is exact modulo one. With at most 2^32 products the total truncation
+/// is at most 2^-32; allow two bins on either side of the midpoint for
+/// this error and the caller's radius of at most 2^-8.
+fn product_away_from_half(a: &Integer, b: &Integer, exponent: i64) -> bool {
+    if exponent >= 0 {
+        return true;
+    }
+    if a.bit_length() <= 256 || b.bit_length() <= 256 {
+        return false;
+    }
+    let a = a.magnitude_limbs();
+    let b = b.magnitude_limbs();
+    if (a.len() as u64) * (b.len() as u64) > 1 << 32 {
+        return false;
+    }
+    let window = -exponent - 64;
+    // A product for diagonal i+j starts at bit 64(i+j), and
+    // occupies at most 128 bits. Only diagonals touching the window
+    // can contribute; the others round to zero modulo one.
+    let first = (window - 64).div_euclid(64);
+    let last = (window + 63).div_euclid(64);
+    let mut fraction = 0u64;
+    for diagonal in first.max(0)..=last.min((a.len() + b.len() - 2) as i64) {
+        let diagonal = diagonal as usize;
+        let shift = 64 * diagonal as i64 - window;
+        let start = diagonal.saturating_sub(b.len() - 1);
+        let end = diagonal.min(a.len() - 1);
+        for (&left, &right) in a[start..=end]
+            .iter()
+            .zip(b[diagonal - end..=diagonal - start].iter().rev())
+        {
+            let product = u128::from(left) * u128::from(right);
+            let part = if shift < 0 {
+                (product >> -shift) as u64
+            } else {
+                (product as u64) << shift
+            };
+            fraction = fraction.wrapping_add(part);
+        }
+    }
+    !matches!(fraction >> 56, 126..=129)
 }
 
 // Selection of the decimal grid is an estimate followed by exact comparison.
