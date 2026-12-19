@@ -5,6 +5,8 @@
 //! vectors with nonzero residues, so the form is unique.
 
 use std::cmp::Ordering;
+use std::collections::BTreeMap;
+use std::collections::btree_map::Entry;
 
 use verin_arithmetic::Integer;
 use verin_execution::Run;
@@ -177,6 +179,58 @@ impl ModularMultivariate {
             terms.push((exponents.clone(), self.modulus.multiply(*value, factor)));
         }
         self.with_terms(terms)
+    }
+
+    /// `self / divisor` when `divisor` (nonzero) divides `self`, by
+    /// division on leading terms; `None` otherwise.
+    pub(crate) fn divide_exact(
+        &self,
+        divisor: &ModularMultivariate,
+        run: &Run,
+    ) -> Result<Option<ModularMultivariate>, PolynomialError> {
+        let modulus = self.modulus;
+        let (divisor_lead, divisor_value) = &divisor.terms[0];
+        let Some(inverse) = modulus.inverse(*divisor_value) else {
+            return Err(PolynomialError::NotInvertible);
+        };
+        // Vec<u32> orders lexicographically, as the terms are kept.
+        let mut remainder: BTreeMap<Vec<u32>, u64> = self.terms.iter().cloned().collect();
+        let mut quotient = Vec::new();
+        let mut since_check = 0;
+        while let Some((exponents, value)) = remainder.pop_last() {
+            let mut shift = Vec::with_capacity(exponents.len());
+            for (&have, &need) in exponents.iter().zip(divisor_lead) {
+                if have < need {
+                    return Ok(None);
+                }
+                shift.push(have - need);
+            }
+            let factor = modulus.multiply(value, inverse);
+            for (other, other_value) in &divisor.terms[1..] {
+                let key: Vec<u32> = shift.iter().zip(other).map(|(a, b)| a + b).collect();
+                let product = modulus.multiply(factor, *other_value);
+                match remainder.entry(key) {
+                    Entry::Occupied(mut slot) => {
+                        let value = modulus.subtract(*slot.get(), product);
+                        if value == 0 {
+                            slot.remove();
+                        } else {
+                            *slot.get_mut() = value;
+                        }
+                    }
+                    Entry::Vacant(slot) => {
+                        slot.insert(modulus.negate(product));
+                    }
+                }
+            }
+            quotient.push((shift, factor));
+            since_check += divisor.terms.len();
+            if since_check >= PRODUCTS_PER_CHECK {
+                run.check()?;
+                since_check = 0;
+            }
+        }
+        Ok(Some(self.with_terms(quotient)))
     }
 
     pub(crate) fn multiply(

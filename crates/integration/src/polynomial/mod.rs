@@ -7,6 +7,8 @@ use verin_kernel::Error;
 
 use crate::field::Field;
 
+#[cfg(test)]
+pub(crate) use euclid::euclidean_gcd;
 pub(crate) use euclid::{
     divide_with_remainder, extended_gcd, gcd, half_extended_gcd, resultant, square_free,
 };

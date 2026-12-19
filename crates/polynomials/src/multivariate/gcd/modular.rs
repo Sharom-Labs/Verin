@@ -7,17 +7,20 @@
 //! coefficients, and images at `x_v = alpha` (computed recursively) are
 //! scaled to leading coefficient `gamma(alpha)`. Images whose leading
 //! monomial is larger than the smallest seen are unlucky and dropped.
-//! Interpolation stops by Brown's degree test: once
+//! After the first image, later ones are found by sparse interpolation
+//! on its monomials when that works (see `sparse`), and the
+//! interpolated gcd is tried by trial division as soon as a point leaves
+//! it unchanged. Otherwise interpolation stops by Brown's degree test: once
 //! `n > deg H + deg A` (and likewise for `B`, `gamma a`, and `gamma b`),
 //! `H * A = gamma * a` holds identically because it holds at `n` points,
 //! so `H` is a common divisor; its leading monomial then makes it the gcd.
-//! No trial division is needed.
 
 use std::cmp::Ordering;
 
 use verin_execution::{Interrupt, Run, map_in_order};
 use verin_number_theory::Modulus;
 
+use super::sparse::sparse_image;
 use crate::multivariate::modular::{ModularMultivariate, compare_lexicographic};
 use crate::{ModularPolynomial, PolynomialError};
 
@@ -111,18 +114,26 @@ pub(super) fn modular_image(
     let parallel = batch_points
         && minimum_points >= IMAGE_BATCH
         && point_work(&left, &right, variable).saturating_mul(IMAGE_BATCH) >= POINT_BATCH_WORK;
-    let point = |index| -> Result<_, PolynomialError> {
+    let point = |index, form: Option<&ModularMultivariate>| -> Result<_, PolynomialError> {
         let alpha = evaluation_point(modulus, index);
         if left_lead.evaluate(alpha) == 0 || right_lead.evaluate(alpha) == 0 {
             return Ok((alpha, None));
         }
         let left = evaluate(&left, alpha, modulus, count);
         let right = evaluate(&right, alpha, modulus, count);
+        if let Some(form) = form
+            && let Some(image) = sparse_image(&left, &right, form, level - 1, run)?
+        {
+            return Ok((alpha, Some(Some(image))));
+        }
         let image = modular_image(&left, &right, level - 1, false, run)?;
         Ok((alpha, Some(image)))
     };
+    // The first image's gcd: later images assume its monomials.
+    let mut form: Option<ModularMultivariate> = None;
     let mut pending = Vec::new().into_iter();
     let mut index = 0;
+    let mut next_trial = 0;
     loop {
         run.check()?;
         let points = state.as_ref().map_or(0, |state| state.points);
@@ -131,18 +142,23 @@ pub(super) fn modular_image(
         } else if index == limit {
             return Ok(None);
         } else if parallel
+            // The first image alone: the rest take its monomials.
+            && form.is_some()
             && minimum_points.saturating_sub(points) >= IMAGE_BATCH
             && limit - index >= IMAGE_BATCH as u64
         {
             let indices = std::array::from_fn::<_, IMAGE_BATCH, _>(|i| index + i as u64);
             // The parent consumes results in point order, including unusable
             // images and errors. A later failed image must not win the race.
-            let batch = map_in_order(run, &indices, |_, &index| Ok::<_, Interrupt>(point(index)))?;
+            let shape = form.as_ref();
+            let batch = map_in_order(run, &indices, |_, &index| {
+                Ok::<_, Interrupt>(point(index, shape))
+            })?;
             index += IMAGE_BATCH as u64;
             pending = batch.into_iter();
             pending.next().expect("nonempty point batch")
         } else {
-            let sample = point(index);
+            let sample = point(index, form.as_ref());
             index += 1;
             sample
         };
@@ -154,6 +170,14 @@ pub(super) fn modular_image(
             return Ok(None);
         };
         let lead = gcd.terms[0].0.clone();
+        // Sparse images need three variables below this one.
+        if level > 3
+            && form
+                .as_ref()
+                .is_none_or(|form| compare_lexicographic(&lead, &form.terms[0].0) == Ordering::Less)
+        {
+            form = Some(gcd.clone());
+        }
         let gcd = gcd.scale(gamma.evaluate(alpha));
         state = Some(match state {
             Some(current) => match compare_lexicographic(&lead, &current.lead) {
@@ -167,6 +191,24 @@ pub(super) fn modular_image(
         });
         let current = state.as_ref().expect("just set");
         let gcd_degree = degree(&current.gcd);
+        // The last point changed nothing: try `H` by trial division.
+        if current.points >= gcd_degree + 2
+            && current.points >= next_trial
+            && current.points <= left_bound.max(right_bound)
+        {
+            if let Some(found) = divided(
+                &current.gcd,
+                &left,
+                &right,
+                [&left_content, &right_content, &common_content],
+                variable,
+                count,
+                run,
+            )? {
+                return Ok(Some(found));
+            }
+            next_trial = current.points * 2;
+        }
         if current.points > gcd_degree + degree(&current.left)
             && current.points > gcd_degree + degree(&current.right)
             && current.points > left_bound
@@ -242,6 +284,55 @@ fn finish(
     let right = from_recursive(&right, variable, count, common_content.modulus());
     let lead = gcd.leading_coefficient();
     let Some(inverse) = gcd.modulus.inverse(lead) else {
+        return Err(PolynomialError::NotInvertible);
+    };
+    Ok(Some((
+        gcd.scale(inverse),
+        left.scale(lead),
+        right.scale(lead),
+    )))
+}
+
+/// The gcd and cofactors when the interpolated `H` is already right:
+/// `pp(H)` divides `a'` and `b'` (the inputs without their contents in
+/// `x_v`). It then divides `g' = gcd(a', b')`, and its leading monomial in
+/// the other variables is that of the images, which is at least that of
+/// `g'` (`lc g'` divides `gamma`, nonzero at every point used); so `g'` is
+/// `pp(H)` times a polynomial in `x_v` alone, a constant as `g'` is
+/// primitive. Interpolation needs only `deg H + 2` points instead of
+/// enough for the cofactors, far fewer when the gcd is small.
+fn divided(
+    gcd: &Recursive,
+    left: &Recursive,
+    right: &Recursive,
+    contents: [&ModularPolynomial; 3],
+    variable: usize,
+    count: usize,
+    run: &Run,
+) -> Result<Option<Image>, PolynomialError> {
+    let [left_content, right_content, common_content] = contents;
+    let modulus = common_content.modulus();
+    let gcd_content = content(gcd, run)?;
+    let primitive = divide_coefficients(gcd.clone(), &gcd_content, run)?;
+    let divisor = from_recursive(&primitive, variable, count, modulus);
+    let a = from_recursive(left, variable, count, modulus);
+    let Some(left_part) = a.divide_exact(&divisor, run)? else {
+        return Ok(None);
+    };
+    let b = from_recursive(right, variable, count, modulus);
+    let Some(right_part) = b.divide_exact(&divisor, run)? else {
+        return Ok(None);
+    };
+    let left_scale = left_content.divide_exact(common_content, run)?;
+    let right_scale = right_content.divide_exact(common_content, run)?;
+    let gcd = multiply_coefficients(primitive, common_content, run)?;
+    let left = multiply_coefficients(to_recursive(&left_part, variable), &left_scale, run)?;
+    let right = multiply_coefficients(to_recursive(&right_part, variable), &right_scale, run)?;
+    let gcd = from_recursive(&gcd, variable, count, modulus);
+    let left = from_recursive(&left, variable, count, modulus);
+    let right = from_recursive(&right, variable, count, modulus);
+    let lead = gcd.leading_coefficient();
+    let Some(inverse) = modulus.inverse(lead) else {
         return Err(PolynomialError::NotInvertible);
     };
     Ok(Some((
