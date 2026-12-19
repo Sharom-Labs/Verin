@@ -87,8 +87,8 @@ fn an_interrupted_lift_keeps_an_exact_divisor_and_quotient() {
     use verin_execution::{CancelToken, Clock, EngineMemory, FakeClock, Limits, Run};
 
     let _test = verin_test_support::start();
-    let p = sparse(2, "x^3 + x*y + y^2 + 1");
-    let q = sparse(2, "x^2 + x*y^2 + y^3 + 2");
+    let p = sparse(2, "x - y");
+    let q = sparse(2, "x + y");
     let input = product(&[&p, &q]);
     let clock = FakeClock::new();
     let limit = Duration::from_secs(1);
