@@ -160,7 +160,8 @@ fn finite_affine_parts(session: &Session<'_, '_>) -> Result<String, Error> {
     if ctx.is_complete(answer, IsCompleteOptions::default())? {
         for (rate, expected) in [("0", "19/3"), ("1", "5*exp(1)-2")] {
             let at = ctx.substitute(answer, &[(a, parse(ctx, rate)?)], Default::default())?;
-            if ctx.force(ctx.expand(at, Default::default())?)? != parse(ctx, expected)? {
+            let identity = ctx.equal_to(at, parse(ctx, expected)?, Default::default())?;
+            if ctx.always(identity, Default::default())? != Truth::True {
                 return Err(Error::new(
                     ErrorKind::Internal,
                     "incorrect affine-parts endpoint value",
