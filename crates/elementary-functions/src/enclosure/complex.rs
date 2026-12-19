@@ -37,6 +37,9 @@ impl Complex {
 }
 
 pub(crate) fn exp(z: &Complex, precision: u64, run: &Run) -> Result<Complex, Error> {
+    if precision >= super::fast_exponential::THRESHOLD {
+        return Ok(fast_exp_box(z, precision, run)?);
+    }
     exp_box(z, precision, run).map_err(Error::from)
 }
 
@@ -169,6 +172,9 @@ pub(crate) fn log(z: &Complex, precision: u64, run: &Run) -> Result<Complex, Err
     if z.is_real() && super::exponential::exact_zero(&z.real) {
         return Err(logarithm_undefined());
     }
+    if precision >= super::fast_logarithm::THRESHOLD {
+        return Ok(fast_log_box(z, precision, run)?);
+    }
     log_box(z, precision, run).map_err(Error::from)
 }
 
@@ -244,7 +250,12 @@ pub(crate) fn constant_imaginary_unit(_precision: u64, _run: &Run) -> Result<Com
 }
 
 pub(crate) fn constant_euler(precision: u64, run: &Run) -> Result<Complex, Error> {
-    Ok(Complex::real(euler(precision, run)?))
+    let value = if precision >= super::fast_constants::THRESHOLD {
+        super::fast_constants::euler(precision, run)?
+    } else {
+        euler(precision, run)?
+    };
+    Ok(Complex::real(value))
 }
 
 // Keep the extracted enclosure implementation above separate from this
@@ -254,10 +265,57 @@ fn select_sine_and_cosine(
     precision: u64,
     run: &Run,
 ) -> Result<(Complex, Complex), ArithmeticError> {
-    if precision >= 2048 && z.is_real() {
-        let (sin, cos) = super::fast_trigonometric::evaluate(&z.real, precision, run)?;
-        Ok((Complex::real(sin), Complex::real(cos)))
-    } else {
-        compute_sine_and_cosine(z, precision, run)
+    if precision < super::fast_exponential::THRESHOLD {
+        return compute_sine_and_cosine(z, precision, run);
     }
+    let (sine, cosine) = super::fast_trigonometric::evaluate(&z.real, precision, run)?;
+    if z.is_real() {
+        return Ok((Complex::real(sine), Complex::real(cosine)));
+    }
+    let (sinh, cosh) = super::fast_hyperbolic::real_pair(&z.imaginary, precision, run)?;
+    Ok((
+        Complex {
+            real: sine.multiply(&cosh, precision, run)?,
+            imaginary: cosine.multiply(&sinh, precision, run)?,
+        },
+        Complex {
+            real: cosine.multiply(&cosh, precision, run)?,
+            imaginary: sine.multiply(&sinh, precision, run)?.negate(),
+        },
+    ))
+}
+
+/// Runtime-only composition: keep `exp_box` and its scalar kernels as the
+/// extraction targets without adding a high-precision branch to the model.
+fn fast_exp_box(z: &Complex, precision: u64, run: &Run) -> Result<Complex, ArithmeticError> {
+    let magnitude = super::fast_exponential::evaluate(&z.real, precision, run)?;
+    if z.is_real() {
+        return Ok(Complex::real(magnitude));
+    }
+    let (sine, cosine) = super::fast_trigonometric::evaluate(&z.imaginary, precision, run)?;
+    Ok(Complex {
+        real: magnitude.multiply(&cosine, precision, run)?,
+        imaginary: magnitude.multiply(&sine, precision, run)?,
+    })
+}
+
+fn fast_log_box(z: &Complex, precision: u64, run: &Run) -> Result<Complex, ArithmeticError> {
+    use super::fast_logarithm::positive;
+    if z.is_real() {
+        return match z.real.compare(&zero()) {
+            Some(Ordering::Greater) => Ok(Complex::real(positive(&z.real, precision, run)?)),
+            Some(Ordering::Less) => Ok(Complex {
+                real: positive(&z.real.negate(), precision, run)?,
+                imaginary: pi(precision, run)?,
+            }),
+            _ => Err(ArithmeticError::NotDetermined),
+        };
+    }
+    Ok(Complex {
+        real: scale(
+            &positive(&norm_square(z, precision, run)?, precision, run)?,
+            -1,
+        )?,
+        imaginary: super::fast_atan::angle(&z.imaginary, &z.real, precision, run)?,
+    })
 }

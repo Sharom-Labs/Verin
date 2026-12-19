@@ -13,8 +13,8 @@ use verin_kernel::{Ctx, Error, Value};
 use super::balls::top;
 use super::complex::Complex;
 use super::{
-    decode, encode, hyperbolic, invalid, inverse_hyperbolic, inverse_hyperbolic_tangent,
-    inverse_trigonometric, point_angle, precision,
+    decode, encode, fast_inverse, hyperbolic, invalid, inverse_hyperbolic,
+    inverse_hyperbolic_tangent, inverse_trigonometric, point_angle, precision,
 };
 
 /// Sizes beyond `2^(2^20)` (and gaps between midpoint and radius beyond
@@ -48,11 +48,28 @@ fn ordinary(z: &Complex) -> Result<(), Error> {
     }
 }
 
+type Unary = fn(&Complex, u64, &Run) -> Result<Complex, Error>;
+
+fn inverse(
+    ctx: &Ctx<'_>,
+    arguments: &[Value],
+    retained: Unary,
+    fast: Unary,
+) -> Result<Value, Error> {
+    unary(ctx, arguments, |z, bits, run| {
+        if bits >= super::fast_atan::THRESHOLD {
+            fast(z, bits, run)
+        } else {
+            retained(z, bits, run)
+        }
+    })
+}
+
 /// The precision and one box in, one box out.
 fn unary(
     ctx: &Ctx<'_>,
     arguments: &[Value],
-    function: fn(&Complex, u64, &Run) -> Result<Complex, Error>,
+    function: impl FnOnce(&Complex, u64, &Run) -> Result<Complex, Error>,
 ) -> Result<Value, Error> {
     let bits = precision(arguments.first())?;
     let [_, argument] = arguments else {
@@ -64,15 +81,30 @@ fn unary(
 }
 
 pub(crate) fn arcsin(ctx: &Ctx<'_>, arguments: &[Value]) -> Result<Value, Error> {
-    unary(ctx, arguments, inverse_trigonometric::arcsin)
+    inverse(
+        ctx,
+        arguments,
+        inverse_trigonometric::arcsin,
+        fast_inverse::arcsin,
+    )
 }
 
 pub(crate) fn arccos(ctx: &Ctx<'_>, arguments: &[Value]) -> Result<Value, Error> {
-    unary(ctx, arguments, inverse_trigonometric::arccos)
+    inverse(
+        ctx,
+        arguments,
+        inverse_trigonometric::arccos,
+        fast_inverse::arccos,
+    )
 }
 
 pub(crate) fn arctan(ctx: &Ctx<'_>, arguments: &[Value]) -> Result<Value, Error> {
-    unary(ctx, arguments, inverse_hyperbolic_tangent::arctan)
+    inverse(
+        ctx,
+        arguments,
+        inverse_hyperbolic_tangent::arctan,
+        fast_inverse::arctan,
+    )
 }
 
 /// `arctan(x=x, y=y)`: the precision and two boxes.
@@ -84,30 +116,76 @@ pub(crate) fn arctan_xy(ctx: &Ctx<'_>, arguments: &[Value]) -> Result<Value, Err
     let (y, x) = (decode(y)?, decode(x)?);
     ordinary(&y)?;
     ordinary(&x)?;
-    let value = point_angle::arctan_xy(&x, &y, bits, ctx.run())?;
+    let value = if bits >= super::fast_atan::THRESHOLD
+        && super::intervals::is_real(&x)
+        && super::intervals::is_real(&y)
+        && !(super::intervals::is_zero(&x.real) && super::intervals::is_zero(&y.real))
+    {
+        Complex::real(super::fast_atan::angle(
+            &y.real,
+            &x.real,
+            bits + super::balls::GUARD,
+            ctx.run(),
+        )?)
+    } else {
+        point_angle::arctan_xy(&x, &y, bits, ctx.run())?
+    };
     Ok(encode(&value))
 }
 
 pub(crate) fn sinh(ctx: &Ctx<'_>, arguments: &[Value]) -> Result<Value, Error> {
-    unary(ctx, arguments, hyperbolic::sinh)
+    unary(ctx, arguments, |z, bits, run| {
+        if bits >= super::fast_exponential::THRESHOLD {
+            super::fast_hyperbolic::sinh(z, bits, run)
+        } else {
+            hyperbolic::sinh(z, bits, run)
+        }
+    })
 }
 
 pub(crate) fn cosh(ctx: &Ctx<'_>, arguments: &[Value]) -> Result<Value, Error> {
-    unary(ctx, arguments, hyperbolic::cosh)
+    unary(ctx, arguments, |z, bits, run| {
+        if bits >= super::fast_exponential::THRESHOLD {
+            super::fast_hyperbolic::cosh(z, bits, run)
+        } else {
+            hyperbolic::cosh(z, bits, run)
+        }
+    })
 }
 
 pub(crate) fn tanh(ctx: &Ctx<'_>, arguments: &[Value]) -> Result<Value, Error> {
-    unary(ctx, arguments, hyperbolic::tanh)
+    unary(ctx, arguments, |z, bits, run| {
+        if bits >= super::fast_exponential::THRESHOLD {
+            super::fast_hyperbolic::tanh(z, bits, run)
+        } else {
+            hyperbolic::tanh(z, bits, run)
+        }
+    })
 }
 
 pub(crate) fn arsinh(ctx: &Ctx<'_>, arguments: &[Value]) -> Result<Value, Error> {
-    unary(ctx, arguments, inverse_hyperbolic::arsinh)
+    inverse(
+        ctx,
+        arguments,
+        inverse_hyperbolic::arsinh,
+        fast_inverse::arsinh,
+    )
 }
 
 pub(crate) fn arcosh(ctx: &Ctx<'_>, arguments: &[Value]) -> Result<Value, Error> {
-    unary(ctx, arguments, inverse_hyperbolic::arcosh)
+    inverse(
+        ctx,
+        arguments,
+        inverse_hyperbolic::arcosh,
+        fast_inverse::arcosh,
+    )
 }
 
 pub(crate) fn artanh(ctx: &Ctx<'_>, arguments: &[Value]) -> Result<Value, Error> {
-    unary(ctx, arguments, inverse_hyperbolic_tangent::artanh)
+    inverse(
+        ctx,
+        arguments,
+        inverse_hyperbolic_tangent::artanh,
+        fast_inverse::artanh,
+    )
 }

@@ -43,14 +43,14 @@ pub(crate) fn point_angle(y: &Ball, x: &Ball, precision: u64, run: &Run) -> Resu
     }
 }
 
-enum Axis {
+pub(super) enum Axis {
     Right,
     Above,
     Below,
     Vertical(bool),
 }
 
-fn choose(y: &Ball, x: &Ball) -> Result<Axis> {
+pub(super) fn choose(y: &Ball, x: &Ball) -> Result<Axis> {
     let x_wins = x.midpoint().abs() >= y.midpoint().abs();
     let up = positive(y)?;
     let down = negative(y)?;

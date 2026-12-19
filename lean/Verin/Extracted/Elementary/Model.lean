@@ -1011,7 +1011,7 @@ def enclosure.fixed.from_dyadic
     enclosure.fixed.shift_right i3 i5
 
 /-- [verin_elementary_functions::enclosure::constants::CONSTANT_ERROR]
-    Source: 'crates/elementary-functions/src/enclosure/constants.rs', lines 23:0-23:41 -/
+    Source: 'crates/elementary-functions/src/enclosure/constants.rs', lines 24:0-24:41 -/
 @[global_simps, irreducible]
 def enclosure.constants.CONSTANT_ERROR : Std.U64 := 3#u64
 
@@ -1031,7 +1031,7 @@ def enclosure.exponential.reduction_error (k : Std.I64) : Result Std.U128 := do
   1#u128 + i1
 
 /-- [verin_elementary_functions::enclosure::constants::pi]:
-    Source: 'crates/elementary-functions/src/enclosure/constants.rs', lines 89:0-91:1 -/
+    Source: 'crates/elementary-functions/src/enclosure/constants.rs', lines 90:0-98:1 -/
 abbrev enclosure.cachedPiType := Std.U64 → verin_arithmetic.verin_execution.run.Run → Result (core.result.Result
     verin_arithmetic.integer.Integer verin_arithmetic.error.ArithmeticError)
 
@@ -1652,7 +1652,7 @@ abbrev enclosure.suggestType := verin_arithmetic.dyadic.Dyadic → Std.I64 →
     verin_arithmetic.error.ArithmeticError)
 
 /-- [verin_elementary_functions::enclosure::constants::logarithm_of_two]:
-    Source: 'crates/elementary-functions/src/enclosure/constants.rs', lines 100:0-102:1 -/
+    Source: 'crates/elementary-functions/src/enclosure/constants.rs', lines 107:0-115:1 -/
 abbrev enclosure.cachedType := Std.U64 → verin_arithmetic.verin_execution.run.Run → Result (core.result.Result
     verin_arithmetic.integer.Integer verin_arithmetic.error.ArithmeticError)
 
@@ -1907,7 +1907,7 @@ def enclosure.exponential.exponential
           verin_arithmetic.error.ArithmeticError) residual
 
 /-- [verin_elementary_functions::enclosure::complex::exp_box]:
-    Source: 'crates/elementary-functions/src/enclosure/complex.rs', lines 43:0-53:1 -/
+    Source: 'crates/elementary-functions/src/enclosure/complex.rs', lines 46:0-56:1 -/
 def enclosure.complex.exp_box
   (cached : enclosure.cachedType) (plan : enclosure.planType) (suggest : enclosure.suggestType) (cachedPi : enclosure.cachedPiType) (trigPlan : enclosure.trigPlanType) (quadrant : enclosure.quadrantType)
   (z : enclosure.complex.Complex) (precision : Std.U64)
@@ -1961,7 +1961,7 @@ def enclosure.complex.exp_box
       verin_arithmetic.error.ArithmeticError) residual
 
 /-- [verin_elementary_functions::enclosure::complex::hyperbolic]:
-    Source: 'crates/elementary-functions/src/enclosure/complex.rs', lines 56:0-63:1 -/
+    Source: 'crates/elementary-functions/src/enclosure/complex.rs', lines 59:0-66:1 -/
 def enclosure.complex.hyperbolic
   (cached : enclosure.cachedType) (plan : enclosure.planType) (suggest : enclosure.suggestType)
   (b : verin_arithmetic.ball.Ball) (precision : Std.U64)
@@ -2027,7 +2027,7 @@ def enclosure.complex.hyperbolic
       (core.convert.FromSame verin_arithmetic.error.ArithmeticError) residual
 
 /-- [verin_elementary_functions::enclosure::complex::compute_sine_and_cosine]:
-    Source: 'crates/elementary-functions/src/enclosure/complex.rs', lines 97:0-117:1 -/
+    Source: 'crates/elementary-functions/src/enclosure/complex.rs', lines 100:0-120:1 -/
 def enclosure.complex.compute_sine_and_cosine
   (cached : enclosure.cachedType) (plan : enclosure.planType) (suggest : enclosure.suggestType) (cachedPi : enclosure.cachedPiType) (trigPlan : enclosure.trigPlanType) (quadrant : enclosure.quadrantType)
   (z : enclosure.complex.Complex) (precision : Std.U64)
@@ -2110,7 +2110,7 @@ def enclosure.complex.compute_sine_and_cosine
       (core.convert.FromSame verin_arithmetic.error.ArithmeticError) residual
 
 /-- [verin_elementary_functions::enclosure::complex::norm_square]:
-    Source: 'crates/elementary-functions/src/enclosure/complex.rs', lines 175:0-180:1 -/
+    Source: 'crates/elementary-functions/src/enclosure/complex.rs', lines 181:0-186:1 -/
 def enclosure.complex.norm_square
   (z : enclosure.complex.Complex) (precision : Std.U64)
   (run : verin_arithmetic.verin_execution.run.Run) :
@@ -2299,7 +2299,7 @@ def enclosure.limbs.Magnitude.divide_from
   enclosure.limbs.Magnitude.divide self1 divisor
 
 /-- [verin_elementary_functions::enclosure::constants::log_term]:
-    Source: 'crates/elementary-functions/src/enclosure/constants.rs', lines 211:0-221:1 -/
+    Source: 'crates/elementary-functions/src/enclosure/constants.rs', lines 224:0-234:1 -/
 def enclosure.constants.log_term
   (sum : enclosure.limbs.Magnitude) (term : enclosure.limbs.Magnitude)
   (power : enclosure.limbs.Magnitude) (j : Std.U64)
@@ -2602,7 +2602,7 @@ def enclosure.logarithm.logarithm
           verin_arithmetic.error.ArithmeticError) residual
 
 /-- [verin_elementary_functions::enclosure::constants::pi_ball]:
-    Source: 'crates/elementary-functions/src/enclosure/constants.rs', lines 94:0-97:1 -/
+    Source: 'crates/elementary-functions/src/enclosure/constants.rs', lines 101:0-104:1 -/
 def enclosure.constants.pi_ball
   (cachedPi : enclosure.cachedPiType)
   (precision : Std.U64) (run : verin_arithmetic.verin_execution.run.Run) :
@@ -2761,7 +2761,7 @@ def enclosure.inverse_tangent.alternating
         verin_arithmetic.error.ArithmeticError) residual
 
 /-- [verin_elementary_functions::enclosure::constants::inverse_tangent_of_eighth]:
-    Source: 'crates/elementary-functions/src/enclosure/constants.rs', lines 106:0-110:1 -/
+    Source: 'crates/elementary-functions/src/enclosure/constants.rs', lines 119:0-123:1 -/
 abbrev enclosure.eighthType := Std.U64 → Std.U64 → verin_arithmetic.verin_execution.run.Run → Result
     (core.result.Result verin_arithmetic.integer.Integer
     verin_arithmetic.error.ArithmeticError)
@@ -3036,7 +3036,7 @@ def enclosure.inverse_tangent.inverse_tangent
                   verin_arithmetic.error.ArithmeticError) residual
 
 /-- [verin_elementary_functions::enclosure::complex::half_pi]:
-    Source: 'crates/elementary-functions/src/enclosure/complex.rs', lines 201:0-203:1 -/
+    Source: 'crates/elementary-functions/src/enclosure/complex.rs', lines 207:0-209:1 -/
 def enclosure.complex.half_pi
   (cachedPi : enclosure.cachedPiType)
   (precision : Std.U64) (run : verin_arithmetic.verin_execution.run.Run) :
@@ -3054,7 +3054,7 @@ def enclosure.complex.half_pi
       verin_arithmetic.error.ArithmeticError) residual
 
 /-- [verin_elementary_functions::enclosure::complex::argument]:
-    Source: 'crates/elementary-functions/src/enclosure/complex.rs', lines 207:0-232:1 -/
+    Source: 'crates/elementary-functions/src/enclosure/complex.rs', lines 213:0-238:1 -/
 def enclosure.complex.argument
   (cachedPi : enclosure.cachedPiType) (eighth : enclosure.eighthType) (atanScale : enclosure.atanScaleType)
   (a : verin_arithmetic.ball.Ball) (b : verin_arithmetic.ball.Ball)
@@ -3247,7 +3247,7 @@ def enclosure.complex.argument
             verin_arithmetic.error.ArithmeticError) residual
 
 /-- [verin_elementary_functions::enclosure::complex::log_box]:
-    Source: 'crates/elementary-functions/src/enclosure/complex.rs', lines 182:0-199:1 -/
+    Source: 'crates/elementary-functions/src/enclosure/complex.rs', lines 188:0-205:1 -/
 def enclosure.complex.log_box
   (cached : enclosure.cachedType) (logScale : enclosure.logScaleType) (cachedPi : enclosure.cachedPiType) (eighth : enclosure.eighthType) (atanScale : enclosure.atanScaleType)
   (z : enclosure.complex.Complex) (precision : Std.U64)
@@ -3336,7 +3336,7 @@ def enclosure.complex.log_box
         verin_arithmetic.error.ArithmeticError) residual
 
 /-- [verin_elementary_functions::enclosure::complex::constant_imaginary_unit]:
-    Source: 'crates/elementary-functions/src/enclosure/complex.rs', lines 239:0-244:1 -/
+    Source: 'crates/elementary-functions/src/enclosure/complex.rs', lines 245:0-250:1 -/
 def enclosure.complex.constant_imaginary_unit
   (KernelError : Type) (_precision : Std.U64) (_run : verin_arithmetic.verin_execution.run.Run) :
   Result (core.result.Result enclosure.complex.Complex
@@ -3347,7 +3347,7 @@ def enclosure.complex.constant_imaginary_unit
   ok (core.result.Result.Ok { real := b, imaginary := b1 })
 
 /-- [verin_elementary_functions::enclosure::constants::truncate]:
-    Source: 'crates/elementary-functions/src/enclosure/constants.rs', lines 115:0-120:1 -/
+    Source: 'crates/elementary-functions/src/enclosure/constants.rs', lines 128:0-133:1 -/
 def enclosure.constants.truncate
   (value : verin_arithmetic.integer.Integer) (error : Std.U64)
   (extra : Std.U64) :
@@ -3364,7 +3364,7 @@ def enclosure.constants.truncate
     ok (core.result.Result.Ok i1)
 
 /-- [verin_elementary_functions::enclosure::constants::atan_sum]: loop body 0:
-    Source: 'crates/elementary-functions/src/enclosure/constants.rs', lines 162:4-170:1 -/
+    Source: 'crates/elementary-functions/src/enclosure/constants.rs', lines 175:4-183:1 -/
 @[rust_loop_body]
 def enclosure.constants.atan_sum_loop.body
   (k : Std.U64) (terms : Std.U64) (run : verin_arithmetic.verin_execution.run.Run)
@@ -3413,7 +3413,7 @@ def enclosure.constants.atan_sum_loop.body
     ok (done (core.result.Result.Ok (i, i2)))
 
 /-- [verin_elementary_functions::enclosure::constants::atan_sum]: loop 0:
-    Source: 'crates/elementary-functions/src/enclosure/constants.rs', lines 162:4-170:1 -/
+    Source: 'crates/elementary-functions/src/enclosure/constants.rs', lines 175:4-183:1 -/
 @[rust_loop]
 def enclosure.constants.atan_sum_loop
   (k : Std.U64) (terms : Std.U64) (power : enclosure.limbs.Magnitude)
@@ -3428,7 +3428,7 @@ def enclosure.constants.atan_sum_loop
     (power, term, sum, j)
 
 /-- [verin_elementary_functions::enclosure::constants::atan_sum]:
-    Source: 'crates/elementary-functions/src/enclosure/constants.rs', lines 153:0-170:1 -/
+    Source: 'crates/elementary-functions/src/enclosure/constants.rs', lines 166:0-183:1 -/
 @[reducible]
 def enclosure.constants.atan_sum
   (k : Std.U64) (terms : Std.U64) (power : enclosure.limbs.Magnitude)
@@ -3440,7 +3440,7 @@ def enclosure.constants.atan_sum
   enclosure.constants.atan_sum_loop k terms power term sum run 0#u64
 
 /-- [verin_elementary_functions::enclosure::constants::inverse_tangent_of_reciprocal]:
-    Source: 'crates/elementary-functions/src/enclosure/constants.rs', lines 131:0-151:1 -/
+    Source: 'crates/elementary-functions/src/enclosure/constants.rs', lines 144:0-164:1 -/
 def enclosure.constants.inverse_tangent_of_reciprocal
   (k : Std.U64) (quarter_bits : Std.U64) (scale : Std.U64)
   (run : verin_arithmetic.verin_execution.run.Run) :
@@ -3468,7 +3468,7 @@ def enclosure.constants.inverse_tangent_of_reciprocal
       verin_arithmetic.error.ArithmeticError) residual
 
 /-- [verin_elementary_functions::enclosure::constants::compute_pi]:
-    Source: 'crates/elementary-functions/src/enclosure/constants.rs', lines 173:0-182:1 -/
+    Source: 'crates/elementary-functions/src/enclosure/constants.rs', lines 186:0-195:1 -/
 def enclosure.constants.compute_pi
   (scale : Std.U64) (run : verin_arithmetic.verin_execution.run.Run) :
   Result (core.result.Result verin_arithmetic.integer.Integer
@@ -3508,7 +3508,7 @@ def enclosure.constants.compute_pi
       verin_arithmetic.error.ArithmeticError) residual
 
 /-- [verin_elementary_functions::enclosure::constants::compute_logarithm_of_two]: loop body 0:
-    Source: 'crates/elementary-functions/src/enclosure/constants.rs', lines 203:4-209:1 -/
+    Source: 'crates/elementary-functions/src/enclosure/constants.rs', lines 216:4-222:1 -/
 @[rust_loop_body]
 def enclosure.constants.compute_logarithm_of_two_loop.body
   (run : verin_arithmetic.verin_execution.run.Run) (terms : Std.U64)
@@ -3541,7 +3541,7 @@ def enclosure.constants.compute_logarithm_of_two_loop.body
     ok (done r)
 
 /-- [verin_elementary_functions::enclosure::constants::compute_logarithm_of_two]: loop 0:
-    Source: 'crates/elementary-functions/src/enclosure/constants.rs', lines 203:4-209:1 -/
+    Source: 'crates/elementary-functions/src/enclosure/constants.rs', lines 216:4-222:1 -/
 @[rust_loop]
 def enclosure.constants.compute_logarithm_of_two_loop
   (run : verin_arithmetic.verin_execution.run.Run) (terms : Std.U64)
@@ -3557,7 +3557,7 @@ def enclosure.constants.compute_logarithm_of_two_loop
     (power, term, sum, j)
 
 /-- [verin_elementary_functions::enclosure::constants::compute_logarithm_of_two]:
-    Source: 'crates/elementary-functions/src/enclosure/constants.rs', lines 192:0-209:1 -/
+    Source: 'crates/elementary-functions/src/enclosure/constants.rs', lines 205:0-222:1 -/
 def enclosure.constants.compute_logarithm_of_two
   (scale : Std.U64) (run : verin_arithmetic.verin_execution.run.Run) :
   Result (core.result.Result verin_arithmetic.integer.Integer
@@ -3641,7 +3641,7 @@ def enclosure.limbs.Magnitude.multiply_small
   else ok (core.result.Result.Ok (), { limbs := v })
 
 /-- [verin_elementary_functions::enclosure::constants::euler_sum]: loop body 0:
-    Source: 'crates/elementary-functions/src/enclosure/constants.rs', lines 286:4-294:1 -/
+    Source: 'crates/elementary-functions/src/enclosure/constants.rs', lines 299:4-307:1 -/
 @[rust_loop_body]
 def enclosure.constants.euler_sum_loop.body
   (p : Std.U64) (denominator : Std.U64) (terms : Std.U64)
@@ -3700,7 +3700,7 @@ def enclosure.constants.euler_sum_loop.body
     ok (done (core.result.Result.Ok (i, i2)))
 
 /-- [verin_elementary_functions::enclosure::constants::euler_sum]: loop 0:
-    Source: 'crates/elementary-functions/src/enclosure/constants.rs', lines 286:4-294:1 -/
+    Source: 'crates/elementary-functions/src/enclosure/constants.rs', lines 299:4-307:1 -/
 @[rust_loop]
 def enclosure.constants.euler_sum_loop
   (p : Std.U64) (denominator : Std.U64) (terms : Std.U64)
@@ -3715,7 +3715,7 @@ def enclosure.constants.euler_sum_loop
     (term, sum, n)
 
 /-- [verin_elementary_functions::enclosure::constants::euler_sum]:
-    Source: 'crates/elementary-functions/src/enclosure/constants.rs', lines 277:0-294:1 -/
+    Source: 'crates/elementary-functions/src/enclosure/constants.rs', lines 290:0-307:1 -/
 @[reducible]
 def enclosure.constants.euler_sum
   (p : Std.U64) (denominator : Std.U64) (terms : Std.U64)
@@ -3727,7 +3727,7 @@ def enclosure.constants.euler_sum
   enclosure.constants.euler_sum_loop p denominator terms term sum run 1#u64
 
 /-- [verin_elementary_functions::enclosure::constants::euler_inverse_tangent]:
-    Source: 'crates/elementary-functions/src/enclosure/constants.rs', lines 250:0-275:1 -/
+    Source: 'crates/elementary-functions/src/enclosure/constants.rs', lines 263:0-288:1 -/
 def enclosure.constants.euler_inverse_tangent
   (p : Std.U64) (q : Std.U64) (scale : Std.U64) (run : verin_arithmetic.verin_execution.run.Run)
   :
@@ -3777,7 +3777,7 @@ def enclosure.constants.euler_inverse_tangent
       verin_arithmetic.error.ArithmeticError) residual
 
 /-- [verin_elementary_functions::enclosure::constants::compute_inverse_tangent_of_eighth]:
-    Source: 'crates/elementary-functions/src/enclosure/constants.rs', lines 226:0-237:1 -/
+    Source: 'crates/elementary-functions/src/enclosure/constants.rs', lines 239:0-250:1 -/
 def enclosure.constants.compute_inverse_tangent_of_eighth
   (cachedPi : enclosure.cachedPiType)
   (j : Std.U64) (scale : Std.U64) (run : verin_arithmetic.verin_execution.run.Run) :

@@ -1,0 +1,146 @@
+//! Directed square roots for numerical evaluation, separate from the
+//! extracted enclosure and integer square-root kernels.
+
+use verin_arithmetic::{ArithmeticError, Ball, Dyadic, Integer, Rounding};
+use verin_execution::Run;
+
+use super::balls::{hull, scale, widen, zero};
+use super::complex::Complex;
+use super::fixed::Result;
+use super::intervals::{is_real, lower, positive, root_input, square, upper};
+
+pub(super) const THRESHOLD: u64 = 2_048;
+
+/// Floor sqrt and exactness. Seed from the upper half of the radicand, then
+/// use one full-size Newton correction and (at most) one decrement.
+fn floor_root(n: &Integer, run: &Run) -> Result<(Integer, bool)> {
+    let length = n.bit_length();
+    if length <= 64 {
+        let word = n.magnitude_limbs().first().copied().unwrap_or(0);
+        let root = word.isqrt();
+        return Ok((Integer::from_u64(root), root * root == word));
+    }
+    run.check()?;
+    let root_bits = length.div_ceil(2);
+    let k = root_bits / 2;
+    let high = n.shift_right_toward_zero(2 * k);
+    let (seed, _) = floor_root(&high, run)?;
+    let x = seed.add(&Integer::ONE).shift_left(k);
+    // sqrt(n) < x <= sqrt(n) + 2^k. The exact Newton iterate has
+    // excess (x - sqrt(n))²/(2x) < 1 since 2x > 2^root_bits >= 2^(2k).
+    // Computing x + floor((n-x²)/(2x)) is its exact floor, and only
+    // divides a correction with at most about 1.5*root_bits bits.
+    let deficit = n.subtract(&x.multiply(&x, run)?);
+    let correction = deficit.divide_floor(&x.shift_left(1), run)?.0;
+    let y = x.add(&correction);
+    let yy = y.multiply(&y, run)?;
+    if yy > *n {
+        // (y-1)² = y² - 2y + 1.
+        let exact = yy.subtract(&y.shift_left(1)).add(&Integer::ONE) == *n;
+        Ok((y.subtract(&Integer::ONE), exact))
+    } else {
+        Ok((y, yy == *n))
+    }
+}
+
+fn point(x: &Dyadic, precision: u64, run: &Run) -> Result<Ball> {
+    if x.is_zero() {
+        return Ok(zero());
+    }
+    if x.is_negative() || precision > 1 << 20 {
+        return Err(ArithmeticError::NotDetermined);
+    }
+    // Choose a grid with at least `precision` significant root bits.
+    // Taking floor of the scaled radicand before taking floor sqrt does
+    // not move the answer across an integer square.
+    let top = x.exponent() as i128 + x.mantissa().bit_length() as i128;
+    let exponent = (top - 1).div_euclid(2) - precision as i128;
+    let shift = x.exponent() as i128 - 2 * exponent;
+    let (radicand, truncated) = if shift >= 0 {
+        (x.mantissa().shift_left(shift as u64), false)
+    } else {
+        // A normalized dyadic has an odd mantissa, so this drops a bit.
+        (x.mantissa().shift_right_toward_zero((-shift) as u64), true)
+    };
+    let (root, exact) = floor_root(&radicand, run)?;
+    let exponent = i64::try_from(exponent).map_err(|_| ArithmeticError::ExponentOutOfRange)?;
+    let midpoint = Dyadic::from_parts(root, exponent)?;
+    if exact && !truncated {
+        return Ok(Ball::from_dyadic(midpoint));
+    }
+    Ball::new(midpoint, &Dyadic::from_parts(Integer::ONE, exponent)?)
+}
+
+pub(super) fn positive_root(x: &Ball, precision: u64, run: &Run) -> Result<Ball> {
+    if precision < THRESHOLD {
+        return super::intervals::root(x, precision, run);
+    }
+    root_input(x)?;
+    if x.is_exact() {
+        return point(x.midpoint(), precision, run);
+    }
+    let low = lower(x)?;
+    if low.is_negative() {
+        return Err(ArithmeticError::NotDetermined);
+    }
+    if low.is_zero() {
+        return hull(&zero(), &point(&upper(x)?, precision, run)?);
+    }
+    let centre = point(x.midpoint(), precision, run)?;
+    // |sqrt(x)-sqrt(m)| <= r / (2 sqrt(low)). Use a short, downward
+    // rounded radicand here so the derivative bound stays inexpensive.
+    let short = low.round(32, Rounding::TowardNegativeInfinity)?.0;
+    let twice = super::intervals::root_down(&short, run)?.multiply_by_power_of_two(1)?;
+    let spread = super::intervals::quotient_up(x.radius(), &twice, run)?;
+    widen(centre, &spread)
+}
+
+/// Principal root. On boxes touching the origin or straddling an axis, leave
+/// the more detailed cut and continuity cases to the retained kernel.
+pub(super) fn complex(z: &Complex, precision: u64, run: &Run) -> Result<Complex> {
+    let retained = || super::square_root::square_root(z, precision, run);
+    if precision < THRESHOLD {
+        return retained();
+    }
+    let (a, b) = (&z.real, &z.imaginary);
+    root_input(a)?;
+    root_input(b)?;
+    if is_real(z) {
+        if lower(a)?.signum() >= 0 {
+            return Ok(Complex::real(positive_root(a, precision, run)?));
+        }
+        if upper(a)?.signum() <= 0 {
+            return Ok(Complex {
+                real: zero(),
+                imaginary: positive_root(&a.negate(), precision, run)?,
+            });
+        }
+        return retained();
+    }
+    let positive_real = positive(a)?;
+    let upper_half = lower(b)?.signum() > 0;
+    let lower_half = upper(b)?.signum() < 0;
+    if !positive_real && !upper_half && !lower_half {
+        return retained();
+    }
+    let norm_square = square(a, precision, run)?.add(&square(b, precision, run)?, precision)?;
+    let modulus = positive_root(&norm_square, precision, run)?;
+    if positive_real {
+        let sum = scale(&modulus.add(a, precision)?, -1)?;
+        let u = positive_root(&sum, precision, run)?;
+        let v = b.divide(&scale(&u, 1)?, precision, run)?;
+        Ok(Complex {
+            real: u,
+            imaginary: v,
+        })
+    } else {
+        let difference = scale(&modulus.subtract(a, precision)?, -1)?;
+        let v = positive_root(&difference, precision, run)?;
+        let v = if upper_half { v } else { v.negate() };
+        let u = b.divide(&scale(&v, 1)?, precision, run)?;
+        Ok(Complex {
+            real: u,
+            imaginary: v,
+        })
+    }
+}

@@ -5,7 +5,16 @@
 mod balls;
 mod complex;
 mod constants;
+mod dyadic_series;
 mod exponential;
+mod fast_atan;
+mod fast_constants;
+mod fast_exponential;
+mod fast_hyperbolic;
+mod fast_inverse;
+mod fast_logarithm;
+mod fast_root;
+mod fast_series;
 mod fast_trigonometric;
 mod fixed;
 mod hooks;
@@ -127,6 +136,12 @@ fn nullary(
 
 pub(crate) fn exp(ctx: &Ctx<'_>, arguments: &[Value]) -> Result<Value, Error> {
     unary(ctx, arguments, complex::exp)
+}
+
+pub(crate) fn sqrt(ctx: &Ctx<'_>, arguments: &[Value]) -> Result<Value, Error> {
+    unary(ctx, arguments, |z, bits, run| {
+        Ok(fast_root::complex(z, bits, run)?)
+    })
 }
 
 pub(crate) fn log(ctx: &Ctx<'_>, arguments: &[Value]) -> Result<Value, Error> {
