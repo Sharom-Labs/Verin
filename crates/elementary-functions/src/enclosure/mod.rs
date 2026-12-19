@@ -169,11 +169,35 @@ pub(crate) fn tan(ctx: &Ctx<'_>, arguments: &[Value]) -> Result<Value, Error> {
     unary(ctx, arguments, complex::tan)
 }
 
+fn short_constant(ctx: &Ctx<'_>, args: &[Value], lower: i64) -> Option<Result<Value, Error>> {
+    let [Value::Integer(bits)] = args else {
+        return None;
+    };
+    use seeded_constants::SHORT_SCALE;
+    if !(1..=SHORT_SCALE as i64).contains(&bits.to_i64()?) {
+        return None;
+    }
+    Some(ctx.check().map_err(Error::from).map(|()| {
+        // The point is between `lower` and `lower+1` on this grid.
+        // Emit the ordinary real enclosure without first building a box.
+        let e = -(SHORT_SCALE as i64);
+        Value::List(
+            [lower, e, 1, e, 0, 0, 0, 0]
+                .map(|word| Value::Integer(Integer::from_i64(word)))
+                .into(),
+        )
+    }))
+}
+
 pub(crate) fn pi(ctx: &Ctx<'_>, arguments: &[Value]) -> Result<Value, Error> {
-    nullary(ctx, arguments, complex::constant_pi)
+    short_constant(ctx, arguments, seeded_constants::SHORT_PI)
+        .unwrap_or_else(|| nullary(ctx, arguments, complex::constant_pi))
 }
 
 pub(crate) fn euler(ctx: &Ctx<'_>, arguments: &[Value]) -> Result<Value, Error> {
+    if let Some(short) = short_constant(ctx, arguments, seeded_constants::SHORT_E) {
+        return short;
+    }
     // Bounded per-precision cache. Keep the lock out of computation so a
     // cancelled worker cannot leave an incomplete enclosure in the cache.
     static CACHE: Mutex<[Option<(u64, Complex)>; 4]> = Mutex::new([const { None }; 4]);

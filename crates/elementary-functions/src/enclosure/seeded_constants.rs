@@ -127,6 +127,26 @@ static PI: Words = subtract(
 static LOG_TWO: Words = shift(odd_series(3, false, 1), 1);
 static E: Words = euler_series();
 
+/// One-word constant boxes on the default working grid. The eight
+/// following seed bits are neither all zero nor all one, so even the
+/// full seed error cannot move the value across an integer grid point.
+pub(super) const SHORT_SCALE: u64 = 61;
+const fn short_lower(value: &Words) -> i64 {
+    const SHIFT: u64 = FINE - SHORT_SCALE;
+    const WORD: usize = (SHIFT / 64) as usize;
+    const OFFSET: u64 = SHIFT % 64;
+    const CHECK: u64 = 8;
+    let fraction = (value[WORD] >> (OFFSET - CHECK)) & 255;
+    assert!(fraction != 0 && fraction != 255);
+    const { assert!(SHIFT - CHECK >= EXTRA) };
+    let lower = (value[WORD] >> OFFSET) | (value[WORD + 1] << (64 - OFFSET));
+    assert!(lower < i64::MAX as u64);
+    lower as i64
+}
+
+pub(super) const SHORT_PI: i64 = short_lower(&PI);
+pub(super) const SHORT_E: i64 = short_lower(&E);
+
 fn at_scale(value: &Words, scale: u64, run: &Run) -> Result<Integer> {
     run.check()?;
     let drop = FINE - scale;
