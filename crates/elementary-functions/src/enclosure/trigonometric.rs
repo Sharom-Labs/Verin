@@ -31,7 +31,7 @@ pub(crate) fn sine_cosine(x: &Ball, precision: u64, run: &Run) -> Result<(Ball, 
 /// `t = m - n π/2` has `|t| < 1`. From a double while that is accurate
 /// enough (`|m| < 2^40` puts the double within `2^-12` of `m`, so
 /// `|t| <= π/2 (1/2 + 2^-11) < 0.8`), otherwise from the fixed-point values.
-fn quadrant_integer(
+pub(super) fn quadrant_integer(
     m: &Dyadic,
     size: i64,
     scaled: &Integer,
@@ -101,7 +101,7 @@ pub(crate) fn point(m: &Dyadic, precision: u64, run: &Run) -> Result<(Integer, I
     Ok((sine, cosine, error as u64, scale))
 }
 
-fn parameters(m: &Dyadic, size: i64, precision: u64) -> (u64, u64) {
+pub(super) fn parameters(m: &Dyadic, size: i64, precision: u64) -> (u64, u64) {
     (
         precision + GUARD + relative_bits(m, precision),
         size.max(0) as u64 + 3,
@@ -164,7 +164,7 @@ fn add_term(
 
 // Aeneas supports signed remainder but not rem_euclid.
 #[allow(clippy::manual_rem_euclid)]
-fn rotate(sine: Integer, cosine: Integer, n: i64) -> (Integer, Integer) {
+pub(super) fn rotate(sine: Integer, cosine: Integer, n: i64) -> (Integer, Integer) {
     match (n % 4 + 4) % 4 {
         0 => (sine, cosine),
         1 => (cosine, sine.negate()),

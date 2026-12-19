@@ -17,6 +17,8 @@ CONDITION_METHODS: tuple[type, ...] = ()
 
 class NumericFloatMethods:
     def __new__(cls, value: Expression | int | str | float, *, digits: int | None = None, bits: int | None = None, read_as: Literal["printed", "stored"] | None = None, budget: timedelta | dict[str, int | timedelta] | None = None) -> Float | Expression: ...
+    @property
+    def bits(self) -> int | Expression: ...
 
 
 FLOAT_METHODS: tuple[type, ...] = (NumericFloatMethods,)

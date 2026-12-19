@@ -300,6 +300,23 @@ impl<'w> Printer<'_, 'w> {
     fn numeric(&mut self, value: Number) -> Result<(), Error> {
         let (option, precision) = match value {
             Number::Float(numerator, denominator, bits) => {
+                // Python limits decimal integer literals (4300 digits by
+                // default). Use exact Verin math text for large components.
+                if numerator.bit_length().max(denominator.bit_length()) > 2000 {
+                    let mut math = String::from("Float(");
+                    write_integer(&mut math, &numerator, false);
+                    if denominator != Integer::ONE {
+                        math.push('/');
+                        write_integer(&mut math, &denominator, false);
+                    }
+                    math.push_str(", bits=");
+                    crate::numbers::write_unsigned(&mut math, bits);
+                    math.push(')');
+                    self.out.push_str("Expression.parse(");
+                    name::write_string(&math, self.out);
+                    self.out.push(')');
+                    return Ok(());
+                }
                 self.out.push_str("Float(");
                 if denominator == Integer::ONE {
                     write_integer(self.out, &numerator, false);

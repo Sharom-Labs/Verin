@@ -95,6 +95,20 @@ impl<'w> Printer<'_, 'w> {
     /// Prints `e`, in parentheses if it binds more loosely than `required`.
     fn expression(&mut self, e: Expr, required: u8) -> Result<(), Error> {
         let (e, view) = resolve(self.ctx, e, !self.reconstruct)?;
+        if !self.reconstruct
+            && matches!(view, NodeView::Call { .. })
+            && let Some(number) = verin_rewriting::numeric_presentation::read(self.ctx, e)?
+            && let Some(text) = number.text
+        {
+            if required > level::PRODUCT && text.starts_with('-') {
+                self.out.push('(');
+                self.out.push_str(&text);
+                self.out.push(')');
+            } else {
+                self.out.push_str(&text);
+            }
+            return Ok(());
+        }
         if self.level(&view)? < required {
             self.out.push('(');
             self.node(e, view)?;

@@ -229,6 +229,14 @@ int main(void) {
     CHECK(verin_context_set_rounding(ctx, VERIN_ROUNDING_TOWARD_NEGATIVE_INFINITY) == VERIN_OK);
     CHECK(verin_enclosure(ctx, approximation, NULL, &enclosure) == VERIN_OK);
     CHECK(enclosure == parse(ctx, "Interval(1/3, 1/3, false, false)"));
+    char *digits = NULL, *end = NULL;
+    size_t digit_length = 0;
+    CHECK(verin_to_text(ctx, approximation, NULL, &digits, &digit_length) == VERIN_OK);
+    if (digits != NULL) {
+        CHECK(strtod(digits, &end) == 1.0 / 3.0);
+        CHECK(strcmp(end, "\xe2\x80\xa6") == 0);
+    }
+    verin_text_free(digits);
     CHECK(verin_float(ctx, input, NULL, &rounded) == VERIN_OK);
     CHECK(rounded == parse(ctx, "Float(5/16, bits=3)"));
     verin_value_free(input);
@@ -244,6 +252,13 @@ int main(void) {
     float_options.read_as = VERIN_FLOAT_READ_AS_PRINTED;
     CHECK(verin_float(ctx, decimal, &float_options, &rounded) == VERIN_OK);
     CHECK(rounded == parse(ctx, "Float(3/32, bits=3)"));
+    CHECK(verin_context_set_rounding(ctx, VERIN_ROUNDING_NEAREST) == VERIN_OK);
+    CHECK(verin_context_set_bits(ctx, 53) == VERIN_OK);
+    CHECK(verin_float(ctx, decimal, &float_options, &rounded) == VERIN_OK);
+    digits = NULL;
+    CHECK(verin_to_text(ctx, rounded, NULL, &digits, &digit_length) == VERIN_OK);
+    CHECK(digits != NULL && strcmp(digits, "0.1") == 0);
+    verin_text_free(digits);
     verin_value_free(decimal);
 
     verin_expression real_interval, imaginary_interval, rectangle;

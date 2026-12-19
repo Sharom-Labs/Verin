@@ -46,6 +46,20 @@ void verin_float_options_init(verin_float_options* options);
 verin_status verin_float(verin_context* ctx, const verin_value* value, const verin_float_options* options, verin_expression* result);
 
 /*
+ * float_bits: The stored binary precision, in bits.
+ *   value (float): A rounded Float.
+ * Result (integer): an integer expression.
+ * No claim: Reads the precision stored with the Float.
+ * No certificate: A numerical guarantee is not a formal proof certificate.
+ */
+typedef struct verin_float_bits_options {
+    size_t size; /* sizeof(verin_float_bits_options), set by verin_float_bits_options_init */
+    const verin_call_budget* budget; /* NULL inherits the scope limits. */
+} verin_float_bits_options;
+void verin_float_bits_options_init(verin_float_bits_options* options);
+verin_status verin_float_bits(verin_context* ctx, verin_expression value, const verin_float_bits_options* options, verin_expression* result);
+
+/*
  * numeric: Computes an approximation with guaranteed digits, independent of the rounding setting.
  *   expression (expression): A closed real or complex expression.
  * Result (approximation): an expression.

@@ -576,6 +576,10 @@ fn write_function(
         "__new__".to_owned()
     } else if operation.style == CallStyle::Callable {
         "__call__".to_owned()
+    } else if on(operation) == Some("Float") {
+        identifier(operation)
+            .trim_start_matches("float_")
+            .to_owned()
     } else if on(operation) == Some("ComplexInterval") {
         identifier(operation)
             .trim_start_matches("complex_interval_")

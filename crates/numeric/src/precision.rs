@@ -67,6 +67,27 @@ pub(crate) fn decimal(ctx: &Ctx<'_>, value: &Rational, digits: u32) -> Result<Ra
     if value.is_zero() {
         return Ok(Rational::ZERO);
     }
+    let (integer, _, unit) = decimal_rounding(ctx, value, digits)?;
+    Ok(unit.multiply(&Rational::from_integer(integer), ctx.run())?)
+}
+
+pub(crate) fn decimal_parts(
+    ctx: &Ctx<'_>,
+    value: &Rational,
+    digits: u32,
+) -> Result<(Integer, i64), Error> {
+    let (integer, exponent, _) = decimal_rounding(ctx, value, digits)?;
+    Ok((integer, exponent))
+}
+
+fn decimal_rounding(
+    ctx: &Ctx<'_>,
+    value: &Rational,
+    digits: u32,
+) -> Result<(Integer, i64, Rational), Error> {
+    if value.is_zero() {
+        return Ok((Integer::ZERO, 0, Rational::ONE));
+    }
     let positive = value.abs();
     let numerator_digits = positive.numerator().to_decimal().len() as i64;
     let denominator_digits = positive.denominator().to_decimal().len() as i64;
@@ -75,8 +96,18 @@ pub(crate) fn decimal(ctx: &Ctx<'_>, value: &Rational, digits: u32) -> Result<Ra
     if positive < ten.power(decade, ctx.run())? {
         decade -= 1;
     }
-    let unit = ten.power(decade + 1 - i64::from(digits), ctx.run())?;
+    let exponent = decade + 1 - i64::from(digits);
+    let unit = ten.power(exponent, ctx.run())?;
     let scaled = positive.divide(&unit, ctx.run())?;
+    let mut integer = nearest_integer(ctx, &scaled)?;
+    if value.signum() < 0 {
+        integer = integer.negate();
+    }
+    Ok((integer, exponent, unit))
+}
+
+/// Round a nonnegative rational directly to an integer, ties to even.
+pub(crate) fn nearest_integer(ctx: &Ctx<'_>, scaled: &Rational) -> Result<Integer, Error> {
     let (mut integer, remainder) = scaled
         .numerator()
         .divide_floor(scaled.denominator(), ctx.run())?;
@@ -88,8 +119,5 @@ pub(crate) fn decimal(ctx: &Ctx<'_>, value: &Rational, digits: u32) -> Result<Ra
     {
         integer = integer.add(&Integer::ONE);
     }
-    if value.signum() < 0 {
-        integer = integer.negate();
-    }
-    Ok(unit.multiply(&Rational::from_integer(integer), ctx.run())?)
+    Ok(integer)
 }

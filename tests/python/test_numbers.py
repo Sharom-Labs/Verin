@@ -33,13 +33,12 @@ def test_rounding_changes_float_but_not_an_enclosure(mode, rounded):
 
 
 def test_float_division_rounds_the_quotient_not_the_reciprocal():
-    from verin import Expression, Float, settings
+    from verin import Float, settings
 
     a, b = Float(5, bits=6), Float(3, bits=6)
     with settings(bits=3):
         assert a / b == Float(Rational(7, 4))
         assert -a / b == Float(Rational(-7, 4))
-        assert Expression.parse(f"{a}/{b}") == a / b
 
 
 def test_float_handles_a_transcendental_and_an_exact_special_value():
@@ -70,15 +69,18 @@ def test_precision_options_are_exclusive_on_both_layers():
 
 
 @pytest.mark.parametrize("approximation", [False, True])
-def test_numeric_values_print_with_explicit_precision(approximation):
-    from verin import Expression, Float, Integer, settings
+def test_numeric_repr_preserves_value_and_precision_across_settings(approximation):
+    from verin import Expression, Float, Integer, InvalidArgument, settings
 
     source = Rational(1, 3)
     with settings(rounding="toward_positive_infinity"):
         value = source.numeric(digits=4) if approximation else Float(source, bits=3)
     with settings(bits=12, rounding="toward_negative_infinity"):
-        assert Expression.parse(str(value)) == value
         assert eval(repr(value), {"Float": Float, "Rational": Rational, "Integer": Integer}) == value
+        precision = "4 significant decimal digits" if approximation else "3 bits"
+        assert f"Precision: {precision}" in value.describe()
+        with pytest.raises(InvalidArgument, match="decimal numbers"):
+            Expression.parse(str(value))
 
 
 @pytest.mark.parametrize("whole", [4, 5, 6, 7, -4, -5, -6, -7])
@@ -100,12 +102,11 @@ def test_binary_midpoints_round_in_the_requested_direction(whole, mode):
 
 
 def test_arithmetic_identity_still_uses_current_precision():
-    from verin import Expression, Float, settings
+    from verin import Float, settings
 
     value = Float(Rational(17, 16), bits=5)
     with settings(bits=3):
         assert value + 0 == Float(1)
-        assert Expression.parse(f"{value} + 0") == Float(1)
 
 
 @pytest.mark.parametrize(("text", "ratio"), [
@@ -134,12 +135,16 @@ def _binary64_cases():
 @pytest.mark.parametrize("value", tuple(_binary64_cases()))
 def test_python_float_exact_repr_and_stored_round_trip(value):
     from fractions import Fraction
+    import sys
     from verin import Float
 
     assert exact(value) == Rational(*Fraction(repr(value)).as_integer_ratio())
     stored = Float(value, bits=53, read_as="stored")
     assert stored == Float(Rational(*value.as_integer_ratio()), bits=53)
     assert float(stored) == value
+    assert float(str(stored)) == value
+    if value == 0 or abs(value) >= sys.float_info.min:
+        assert Float(str(stored), bits=stored.bits, read_as="printed") == stored
 
 
 def test_exact_offers_no_alternative_reading():
@@ -245,3 +250,98 @@ def test_explicit_evaluation_finishes_exact_power_arithmetic(exponent):
     assert not isinstance(power, Integer)
     assert (3 * power + 7).evaluate() == Integer(3 * (1 << exponent) + 7)
     assert (Integer(2) ** -exponent).evaluate() == Rational(1, 1 << exponent)
+
+
+@pytest.mark.parametrize("bits", [3, 17, 53, 54, 64, 113, 257, 2048])
+def test_decimal_prefix_rounds_the_exact_value_directly_to_binary64(bits):
+    from fractions import Fraction
+    import random
+    from verin import Expression, Float, Integer
+
+    rng = random.Random(bits)
+    for exponent in (-1055, -100, 0, 303):
+        n = (1 << (bits - 1)) | rng.getrandbits(bits - 1)
+        n *= rng.choice((-1, 1))
+        value = Fraction(n, 1 << (bits - 1)) * Fraction(2) ** exponent
+        stored = Float(Rational(*value.as_integer_ratio()), bits=bits)
+        shown = str(stored)
+        assert shown.endswith("…") == (bits > 53)
+        assert float(shown.removesuffix("…")) == float(value)
+        assert eval(repr(stored), {"Expression": Expression, "Float": Float,
+                                  "Integer": Integer, "Rational": Rational}) == stored
+
+
+@pytest.mark.parametrize(("numerator", "denominator"), [
+    ((1 << 53) + 1, 1 << 53),     # halfway above 1; round down to even
+    ((1 << 53) + 3, 1 << 53),     # next halfway point; round up to even
+    ((1 << 55) + 5, 1 << 55),     # strictly above the first midpoint
+    ((5 << 53) + 1, 1 << 1128),   # strictly above a subnormal midpoint that would round down
+    (3, 1 << 1075),               # exactly halfway between two subnormals
+])
+def test_decimal_prefix_handles_binary64_rounding_boundaries(numerator, denominator):
+    from fractions import Fraction
+    from verin import Float
+
+    value = Float(Rational(numerator, denominator), bits=80)
+    assert float(str(value).removesuffix("…")) == float(Fraction(numerator, denominator))
+
+
+@pytest.mark.parametrize("bits", [4, 53, 100])
+def test_approximation_decimal_is_the_rounding_certified_by_its_enclosure(bits):
+    from fractions import Fraction
+    from verin import Condition, Expression, pi
+
+    value = pi.numeric(bits=bits)
+    assert str(value) == "3.141592653589793…"
+    # Compare with the complete interval obtained at sufficient precision,
+    # not with a decimal approximation to its midpoint.
+    tight = pi.numeric(bits=max(bits, 100)).enclosure
+    lo, hi = eval(repr(tight), {"Interval": lambda lo, hi, *args, **kw: (lo, hi),
+                               "Rational": Fraction, "Condition": Condition})
+    assert float(lo) == float(hi) == float(str(value).removesuffix("…"))
+    assert eval(repr(value), {"pi": pi, "Expression": Expression}) == value
+
+
+@pytest.mark.parametrize("exponent", [-15000, 15000])
+def test_decimal_outside_binary64_keeps_exact_rebuild_and_reports_range(exponent):
+    from decimal import Decimal
+    from verin import Expression, Float, Integer
+
+    value = Float(Rational(1, 1 << -exponent) if exponent < 0 else Integer(1 << exponent), bits=60)
+    shown = str(value)
+    assert shown.endswith("…")
+    assert Decimal(shown[:-1]) == round_to_17_significant_digits(exponent)
+    assert "outside binary64 range" in value.describe()
+    assert eval(repr(value), {"Expression": Expression, "Float": Float,
+                              "Integer": Integer, "Rational": Rational}) == value
+
+
+def round_to_17_significant_digits(exponent):
+    from decimal import Decimal, localcontext
+
+    with localcontext() as ctx:
+        ctx.prec = 17
+        return Decimal(2) ** exponent
+
+
+@pytest.mark.parametrize(("name", "x", "first"), [("sin", 1, 1), ("cos", -2, 0)])
+def test_high_precision_trigonometric_enclosure_contains_an_independent_series_bound(name, x, first):
+    from fractions import Fraction
+    from math import factorial
+    from verin import Condition, Expression
+
+    bits = 2200
+    result = Expression.parse(f"{name}({x})").numeric(bits=bits)
+    lo, hi = eval(repr(result.enclosure), {
+        "Interval": lambda lo, hi, *ends: (lo, hi), "Condition": Condition, "Rational": Fraction,
+    })
+    # Alternating Taylor bounds with exact fractions at the unreduced
+    # argument. The consecutive partial sums straddle the true result.
+    previous = total = Fraction(0)
+    for k in range(256):
+        term = Fraction((-1)**k * x**(2*k + first), factorial(2*k + first))
+        previous, total = total, total + term
+        if abs(term) < Fraction(1, 1 << (bits + 80)):
+            break
+    assert lo <= min(total, previous) <= max(total, previous) <= hi
+    assert hi - lo < Fraction(1, 1 << bits)

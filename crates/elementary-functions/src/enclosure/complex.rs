@@ -87,7 +87,7 @@ pub(crate) fn sine_and_cosine(
     if let Some(result) = latest {
         return Ok(result);
     }
-    let (sine, cosine) = compute_sine_and_cosine(z, precision, run)?;
+    let (sine, cosine) = select_sine_and_cosine(z, precision, run)?;
     LATEST_SINE_COSINE.set(Some((z.clone(), precision, sine.clone(), cosine.clone())));
     Ok((sine, cosine))
 }
@@ -245,4 +245,19 @@ pub(crate) fn constant_imaginary_unit(_precision: u64, _run: &Run) -> Result<Com
 
 pub(crate) fn constant_euler(precision: u64, run: &Run) -> Result<Complex, Error> {
     Ok(Complex::real(euler(precision, run)?))
+}
+
+// Keep the extracted enclosure implementation above separate from this
+// runtime choice of a high-precision numerical kernel.
+fn select_sine_and_cosine(
+    z: &Complex,
+    precision: u64,
+    run: &Run,
+) -> Result<(Complex, Complex), ArithmeticError> {
+    if precision >= 2048 && z.is_real() {
+        let (sin, cos) = super::fast_trigonometric::evaluate(&z.real, precision, run)?;
+        Ok((Complex::real(sin), Complex::real(cos)))
+    } else {
+        compute_sine_and_cosine(z, precision, run)
+    }
 }

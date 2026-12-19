@@ -1,6 +1,7 @@
 //! Exact numeric literals, correctly rounded values, and guaranteed enclosures.
 
 mod arithmetic;
+mod display;
 mod evaluate;
 mod input;
 mod literal;
@@ -24,6 +25,7 @@ pub fn register(builder: &mut RegistryBuilder) -> Result<(), RegistrationError> 
     rectangle::register(builder)?;
     builder.operation("exact", exact)?;
     builder.operation("float", float)?;
+    builder.operation("float_bits", float_bits)?;
     builder.operation_with_structural_query("numeric", numeric)?;
     builder.operation("enclosure", enclosure)?;
     builder.operation("complex_interval", rectangle::construct)?;
@@ -48,6 +50,14 @@ fn float(ctx: &Ctx<'_>, arguments: &[Value]) -> Result<Value, Error> {
     };
     let precision = precision::Precision::of(ctx, digits, bits)?;
     input::rounded(ctx, value, read_as, precision).map(Value::Expr)
+}
+
+fn float_bits(ctx: &Ctx<'_>, args: &[Value]) -> Result<Value, Error> {
+    let [Value::Expr(value)] = args else {
+        return Err(invalid("value", "expected a Float"));
+    };
+    let bits = value::float_bits(ctx, *value)?;
+    Ok(Value::Integer(verin_kernel::Integer::from_u64(bits)))
 }
 
 fn numeric(ctx: &Ctx<'_>, arguments: &[Value]) -> Result<Value, Error> {
