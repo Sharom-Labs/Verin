@@ -14,6 +14,7 @@ pub(crate) fn enclose(
         NumericSum::Unsupported => Ok(ClosedEvaluation::Unsupported),
         NumericSum::Finite(terms) => finite(ctx, terms, bits),
         NumericSum::Geometric(tails) => geometric(ctx, tails, bits),
+        NumericSum::InversePowers(terms) => crate::power_tails::enclose(ctx, terms, bits),
     }
 }
 

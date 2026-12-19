@@ -240,3 +240,9 @@ original symbol names, which need not be Python identifiers. Values with
 no approved Python constructor, such as fresh symbols identified by an
 invocation, use embedded data in the standard Verin save format. The script
 has no dependencies other than Python and Verin, and needs no sidecar file.
+
+Lexical lambdas print with readable names, as in `(t ↦ t³ - t - 1)`
+inside `root((t ↦ t³ - t - 1), 0)`. The parser binds these names at their
+lexical depth and still reads the older slot notation. When a binder has
+no caller-supplied name, printers pick an unused one without creating a
+symbol in the workspace.

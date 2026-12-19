@@ -1,0 +1,316 @@
+//! Oriented real interval integrals and scoped, as yet unsolved regions.
+
+use verin_kernel::{
+    BuiltinFunction as B, Ctx, Error, Expr, FactSlotDescriptor, FactValue, Facts, NodeView,
+    RegistrationError, RegistryBuilder, Value,
+};
+
+mod continuity;
+mod path;
+mod symbolic;
+
+use verin_rewriting::binder;
+
+const SLOTS: [&str; 3] = [
+    "integrate.numeric_body",
+    "integrate.numeric_variable",
+    "integrate.numeric_over",
+];
+
+pub(crate) fn register(builder: &mut RegistryBuilder) -> Result<(), RegistrationError> {
+    for name in SLOTS {
+        builder.fact_slot(FactSlotDescriptor {
+            name: name.into(),
+            hook: |_, _| Ok(None),
+        })?;
+    }
+    builder.function(verin_kernel::FunctionDescriptor {
+        name: "improper_endpoint".into(),
+        decorations: Default::default(),
+        arity: Some(3),
+        properties: Default::default(),
+        construct: None,
+        facts: None,
+    })?;
+    builder.operation(crate::ENDPOINT_DERIVATIVE, endpoint_derivative)?;
+    Ok(())
+}
+
+fn region(ctx: &Ctx<'_>, over: &Value) -> Result<Expr, Error> {
+    match over {
+        Value::Expr(e) => Ok(*e),
+        Value::List(pair) => {
+            let [a, b] = pair.as_slice() else {
+                return Err(crate::invalid(
+                    "over",
+                    "give a pair of endpoints or a region",
+                ));
+            };
+            let expr = |v: &Value| match v {
+                Value::Expr(e) => Ok(*e),
+                Value::Integer(n) => ctx.integer(n.clone()),
+                _ => Err(crate::invalid(
+                    "over",
+                    "interval endpoints must be expressions",
+                )),
+            };
+            ctx.construct_builtin(B::Tuple, &[expr(a)?, expr(b)?])
+        }
+        _ => Err(crate::invalid(
+            "over",
+            "give a pair of endpoints or a region",
+        )),
+    }
+}
+
+fn variables(ctx: &Ctx<'_>, variable: Expr) -> Result<Vec<(Expr, Option<Expr>)>, Error> {
+    let variables = match ctx.view(variable)? {
+        NodeView::Call {
+            function,
+            arguments,
+        } if function == B::Tuple.id() => arguments,
+        _ => std::slice::from_ref(&variable),
+    };
+    let invalid = || crate::invalid("variable", "give one or more distinct bound symbols");
+    if variables.is_empty() {
+        return Err(invalid());
+    }
+    variables
+        .iter()
+        .enumerate()
+        .map(|(i, &e)| {
+            let NodeView::Symbol(id) = ctx.view(e)? else {
+                return Err(invalid());
+            };
+            if variables[..i].contains(&e) {
+                return Err(invalid());
+            }
+            Ok((e, ctx.symbol_definition(id)?.domain))
+        })
+        .collect()
+}
+
+pub(super) fn pending_facts(
+    ctx: &Ctx<'_>,
+    body: Expr,
+    variable: Expr,
+    method: &str,
+    over: &Value,
+) -> Result<Facts, Error> {
+    variables(ctx, variable)?;
+    let over = region(ctx, over)?;
+    let mut facts = Facts::default();
+    for (name, e) in SLOTS.into_iter().zip([body, variable, over]) {
+        facts.slots.push((
+            ctx.fact_slot(name)
+                .expect("registered definite integral metadata"),
+            FactValue(e.to_bits()),
+        ));
+    }
+    let method = verin_incomplete::text(ctx, method)?;
+    verin_incomplete::save_pending_inputs(ctx, &mut facts, &[body, variable, method, over])?;
+    Ok(facts)
+}
+
+pub(super) fn scoped(
+    ctx: &Ctx<'_>,
+    body: Expr,
+    variables: &[(Expr, Option<Expr>)],
+    over: Expr,
+) -> Result<Expr, Error> {
+    let symbols = variables.iter().map(|&(e, _)| e).collect::<Vec<_>>();
+    let lambda = binder::abstract_body(ctx, body, &symbols)?;
+    let mut args = vec![lambda, over];
+    if variables.iter().any(|(_, domain)| domain.is_some()) {
+        let untyped = ctx.construct_builtin(B::Tuple, &[])?;
+        let domains = variables
+            .iter()
+            .map(|(_, domain)| domain.unwrap_or(untyped))
+            .collect::<Vec<_>>();
+        args.push(ctx.construct_builtin(B::Tuple, &domains)?);
+    }
+    ctx.construct(
+        ctx.registry()
+            .function(crate::INTEGRAL)
+            .expect("registered integral"),
+        &args,
+    )
+}
+
+pub(super) fn integrate(
+    ctx: &Ctx<'_>,
+    body: Expr,
+    variable: Expr,
+    method: &str,
+    over: &Value,
+) -> Result<Expr, Error> {
+    let variables = variables(ctx, variable)?;
+    let over = region(ctx, over)?;
+    let body = ctx.force_tree(body)?;
+    let over = ctx.force_tree(over)?;
+    let problem = scoped(ctx, body, &variables, over)?;
+    let names = variables.iter().map(|&(name, _)| name).collect::<Vec<_>>();
+    if let [(variable, domain)] = variables.as_slice()
+        && let Some(path) = path::Path::read(ctx, over)?
+        && let Some(value) =
+            symbolic::integrate(ctx, body, *variable, *domain, path, problem, method)?
+    {
+        return if matches!(ctx.view(value)?, NodeView::Call { function, .. } if ctx.registry().function("no_limit") == Some(function))
+        {
+            binder::with_names(ctx, value, &names)
+        } else {
+            Ok(value)
+        };
+    }
+    binder::with_names(ctx, problem, &names)
+}
+
+pub(super) fn named_node(
+    ctx: &Ctx<'_>,
+    body: Expr,
+    variable: Expr,
+    over: Expr,
+) -> Result<Expr, Error> {
+    let variables = variables(ctx, variable)?;
+    let names = variables.iter().map(|&(name, _)| name).collect::<Vec<_>>();
+    binder::with_names(ctx, scoped(ctx, body, &variables, over)?, &names)
+}
+
+/// Obtain the numerical source without running the symbolic integrator.
+#[doc(hidden)]
+pub fn pending_integral(ctx: &Ctx<'_>, e: Expr) -> Result<Option<Expr>, Error> {
+    if !matches!(ctx.view(e)?, NodeView::Pending(_)) {
+        return Ok(None);
+    }
+    let facts = ctx.facts(e)?;
+    let [Some(body), Some(variable), Some(over)] = SLOTS.map(|name| {
+        let key = ctx.fact_slot(name)?;
+        facts
+            .slots
+            .iter()
+            .find_map(|(k, value)| (*k == key).then_some(Expr::from_bits(value.0)))
+    }) else {
+        return Ok(None);
+    };
+    named_node(ctx, ctx.force_tree(body)?, variable, ctx.force_tree(over)?).map(Some)
+}
+
+/// FTC for a moving bound of an unevaluated integral. Proving continuity
+/// on the whole real line is sufficient for existence and for a two-sided
+/// derivative; do not mistake a single sample or one-sided domain for it.
+fn endpoint_derivative(ctx: &Ctx<'_>, args: &[Value]) -> Result<Value, Error> {
+    let [Value::Expr(value), Value::Expr(variable)] = args else {
+        return Ok(Value::Nothing);
+    };
+    let value = pending_integral(ctx, *value)?.unwrap_or(*value);
+    let value = binder::names(ctx, value)?.map_or(value, |(canonical, _)| canonical);
+    let Some((lambda, over, domain)) = one_dimensional(ctx, value)? else {
+        return Ok(Value::Nothing);
+    };
+    let Some(path) = path::Path::read(ctx, over)? else {
+        return Ok(Value::Nothing);
+    };
+    if path.set || !path.real(ctx)? || !matches!(ctx.view(*variable)?, NodeView::Symbol(_)) {
+        return Ok(Value::Nothing);
+    }
+    let (fixed, negative) = if path.b == *variable {
+        (path.a, false)
+    } else if path.a == *variable {
+        (path.b, true)
+    } else {
+        return Ok(Value::Nothing);
+    };
+    if path::infinity(ctx, fixed)? != 0
+        || verin_rewriting::free_symbols(ctx, fixed)?.contains(variable)
+        || verin_rewriting::free_symbols(ctx, lambda)?.contains(variable)
+    {
+        return Ok(Value::Nothing);
+    }
+    let line = path::Path {
+        a: ctx.construct_builtin(B::NegativeInfinity, &[])?,
+        b: ctx.construct_builtin(B::Infinity, &[])?,
+        set: false,
+    };
+    if !line.interior_in(ctx, domain)?
+        || !continuity::continuous(ctx, continuity::body(ctx, lambda)?, line, true)?
+    {
+        return Ok(Value::Nothing);
+    }
+    let answer = continuity::at(ctx, lambda, *variable)?;
+    Ok(Value::Expr(if negative {
+        ctx.multiply(ctx.integer(verin_kernel::Integer::from_i64(-1))?, answer)?
+    } else {
+        answer
+    }))
+}
+
+fn one_dimensional(ctx: &Ctx<'_>, e: Expr) -> Result<Option<(Expr, Expr, Option<Expr>)>, Error> {
+    let NodeView::Call {
+        function,
+        arguments: [lambda, over, extra @ ..],
+    } = ctx.view(e)?
+    else {
+        return Ok(None);
+    };
+    if ctx.registry().function(crate::INTEGRAL) != Some(function)
+        || !matches!(ctx.view(*lambda)?, NodeView::Lambda { arity: 1, .. })
+    {
+        return Ok(None);
+    }
+    let domain = match extra {
+        [] => None,
+        [domains] => match ctx.view(*domains)? {
+            NodeView::Call {
+                function,
+                arguments: [domain],
+            } if function == B::Tuple.id() => Some(*domain),
+            _ => return Ok(None),
+        },
+        _ => return Ok(None),
+    };
+    Ok(Some((*lambda, *over, domain)))
+}
+
+/// Integration data for certified quadrature, already checked against
+/// the bound variable's declared domain. Absent bounds denote infinities.
+#[doc(hidden)]
+pub struct NumericPath {
+    pub body: Expr,
+    pub lower: Option<verin_kernel::Rational>,
+    pub upper: Option<verin_kernel::Rational>,
+    pub reversed: bool,
+}
+
+#[doc(hidden)]
+pub fn numeric_path(ctx: &Ctx<'_>, e: Expr) -> Result<Option<NumericPath>, Error> {
+    let e = binder::names(ctx, e)?.map_or(e, |(value, _)| value);
+    let Some((lambda, over, domain)) = one_dimensional(ctx, e)? else {
+        return Ok(None);
+    };
+    let body = continuity::body(ctx, lambda)?;
+    let Some(path) = path::Path::read(ctx, over)? else {
+        return Ok(None);
+    };
+    let (mut a, mut b) = (path::rational(ctx, path.a)?, path::rational(ctx, path.b)?);
+    let (l, r) = (path::infinity(ctx, path.a)?, path::infinity(ctx, path.b)?);
+    if (a.is_none() && l == 0)
+        || (b.is_none() && r == 0)
+        || (l == r && l != 0)
+        || !path.interior_in(ctx, domain)?
+    {
+        return Ok(None);
+    }
+    let reversed = l > r || matches!((&a, &b), (Some(a), Some(b)) if a > b);
+    if reversed {
+        if path.set {
+            return Ok(None);
+        }
+        std::mem::swap(&mut a, &mut b);
+    }
+    Ok(Some(NumericPath {
+        body,
+        lower: a,
+        upper: b,
+        reversed,
+    }))
+}

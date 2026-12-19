@@ -50,6 +50,45 @@ A case Verin can't solve is a branch whose value is the **unevaluated integral**
 answers. Their guards stay on the branch that uses them (see
 [construction and conditions](construction-and-conditions.md)).
 
+## Definite integrals (approved 2026-12-18)
+
+`e.integrate(x, over=(a, b))` uses the same `over=` as `sum` and `product`.
+Omit it for an antiderivative. A pair is oriented; reversing it changes
+sign. A real set interval such as `Interval(a, b, left_open=True,
+right_open=True)` is not oriented: a reversed set interval is empty.
+Multiple variables can bind over a set describing a region. Regions
+without a supported integration method stay scoped and unevaluated.
+The integration coordinates are bound only in the integrand, not in
+bounds. For example, the upper `x` in `integral(f(x), x, (0, x))` is
+free. The original coordinate names are used for display, not identity.
+
+A definite integral is deferred. Symbolic evaluation uses the fundamental
+theorem only where it proves the required continuity and checks the open
+path against the coordinate's declared domain. For implemented real
+paths, it can split at isolated zeros of polynomial denominators and at
+branch boundaries it can locate. Each side and each infinite endpoint
+is evaluated independently. A proven infinite or non-existent endpoint
+limit returns `no_limit(integral(...), improper_endpoint(point, side,
+limit))`, where `side` is −1 (from the left), 1 (from the right), or 0
+(at infinity). Opposite divergent sides are never cancelled as a
+principal value. Unknown endpoints and unproved continuity stay
+unevaluated. For a continuous integrand with a moving real endpoint, an
+unevaluated definite integral can still be differentiated by the
+fundamental theorem when the engine proves continuity. Parameter cases
+and finite continuous partial answers retain
+the unsolved part. Resource stops use `incomplete(...)` with the request,
+including its bounds, so the call can be retried.
+
+`.numeric()` takes the scoped integrand directly, even if the symbolic
+integrator has no antiderivative. On supported finite real intervals it
+integrates a Taylor polynomial on each panel and encloses the remainder
+with an interval bound on the next derivative. For supported infinite
+paths it also uses reciprocal coordinates for inverse powers or an
+exponential envelope for concave quadratic exponents. If it cannot prove
+an enclosure at the requested precision, it declines; it never falls back
+to evaluating a symbolic antiderivative. The antiderivative checker is not
+an independent certificate of the definite result.
+
 ## Following the variable's domain (approved 2026-12-17)
 
 Antiderivatives follow the variable's domain; ignoring it is a correctness bug. `∫ 1/x dx` is

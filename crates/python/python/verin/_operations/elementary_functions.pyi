@@ -2,7 +2,7 @@
 from datetime import timedelta
 
 from verin._verin import _ExactOperand
-from verin import Expression
+from verin import Expression, NamedConstant
 
 
 class ElementaryFunctionsMethods:
@@ -34,13 +34,13 @@ def tan(expression: _ExactOperand, *, budget: timedelta | dict[str, int | timede
 def sqrt(expression: _ExactOperand, *, budget: timedelta | dict[str, int | timedelta] | None = None) -> Expression: ...
 
 
-pi: Expression
+pi: NamedConstant
 """The exact circle constant π."""
 
 
-E: Expression
+E: NamedConstant
 """The exact base of the natural logarithm, exp(1)."""
 
 
-I: Expression
+I: NamedConstant
 """The exact imaginary unit, the principal square root of -1."""

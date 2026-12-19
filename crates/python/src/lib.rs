@@ -41,6 +41,7 @@ fn _verin(module: &Bound<'_, PyModule>) -> PyResult<()> {
     module.add_class::<classes::_LazySolution>()?;
     module.add_class::<computation::StepIterator>()?;
     module.add_class::<classes::Number>()?;
+    module.add_class::<classes::NamedConstant>()?;
     module.add_class::<classes::Integer>()?;
     module.add_class::<classes::Rational>()?;
     module.add_class::<classes::Float>()?;

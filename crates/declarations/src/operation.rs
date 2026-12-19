@@ -181,6 +181,8 @@ pub enum LazyForm {
     /// Returns a pending value by default. Needs the same justification as
     /// the default-deferred operations listed in the design.
     DeferredByDefault,
+    /// Deferred by default when the named optional parameter is supplied.
+    DeferredWithOption(&'static str),
 }
 
 /// What the result asserts.

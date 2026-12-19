@@ -264,6 +264,7 @@ fn class_name(kind: Type) -> &'static str {
         Type::OffsetScale => "OffsetScale",
         Type::Float => "Float",
         Type::Approximation => "Approximation",
+        Type::NamedConstant => "NamedConstant",
         Type::ComplexInterval => "ComplexInterval",
         Type::NoLimit => "NoLimit",
         Type::Rule => "Rule",
@@ -408,6 +409,7 @@ fn names(kind: Type, typing: &mut BTreeSet<&'static str>, classes: &mut BTreeSet
         Type::Float
         | Type::ComplexInterval
         | Type::Approximation
+        | Type::NamedConstant
         | Type::Matrix
         | Type::Solution
         | Type::NoLimit
@@ -622,6 +624,9 @@ fn write_function(
     if operation.name == "polynomial_ring.apply" {
         writeln!(out,"{indent}    if variables is not None and not isinstance(variables, dict):\n{indent}        variables = {{variables: _verin.construct(\"Indeterminate\", self)}}").unwrap();
     }
+    if let LazyForm::DeferredWithOption(parameter) = operation.lazy {
+        writeln!(out, "{indent}    if {parameter} is not None:\n{indent}        return _verin._defer({arguments})").unwrap();
+    }
     let entry = if deferred { "_defer" } else { "call" };
     let dispatch = format!("_verin.{entry}({arguments})");
     let conversion = if operation.name == "characters" {
@@ -726,6 +731,7 @@ fn hint(kind: Type) -> String {
         Type::ComplexInterval => "ComplexInterval".to_owned(),
         Type::Float
         | Type::Approximation
+        | Type::NamedConstant
         | Type::Matrix
         | Type::Solution
         | Type::NoLimit

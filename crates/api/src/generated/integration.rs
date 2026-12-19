@@ -14,7 +14,7 @@ pub(crate) const CACHEABLE_OPERATIONS: &[&str] = &["integrate"];
 
 /// The declared parameter types of this area's operations, for bindings.
 pub(crate) const OPERATION_SIGNATURES: &[crate::OperationSignature] = &[
-    crate::OperationSignature { name: "integrate", parameters: &[crate::ParameterType::Expression, crate::ParameterType::Expression, crate::ParameterType::Choice(&["auto", "power_rule", "hermite", "risch", "rubi"])], pending_class: crate::PendingClass::Expression, result: crate::CallResultKind::Expression },
+    crate::OperationSignature { name: "integrate", parameters: &[crate::ParameterType::Expression, crate::ParameterType::Expression, crate::ParameterType::Choice(&["auto", "power_rule", "hermite", "risch", "rubi"]), crate::ParameterType::Optional(&crate::ParameterType::ExpressionOrTuple)], pending_class: crate::PendingClass::Expression, result: crate::CallResultKind::Expression },
 ];
 
 static INTEGRATE: OperationCache = OperationCache::new("integrate");
@@ -59,6 +59,8 @@ impl IntegrateMethod {
 pub struct IntegrateOptions {
     /// How to integrate: `"auto"` tries every method; `"power_rule"` integrates term by term with the power rule (`c·xⁿ`, symbolic `n` split at `n = −1`); `"hermite"` integrates rational functions of the variable by Hermite reduction and the Rothstein–Trager logarithmic part; `"risch"` uses differential towers, including the rational base case; `"rubi"` applies Rubi's rules that Lean certifies in the variable's domain (OpenSymbolicRules), in order.
     pub method: IntegrateMethod,
+    /// An oriented pair of endpoints, a real interval (open or closed), or a set describing a region. Omit for an antiderivative.
+    pub over: Option<Value>,
     /// Time and memory caps for this call.
     pub budget: CallBudget,
 }
@@ -67,6 +69,7 @@ impl Default for IntegrateOptions {
     fn default() -> IntegrateOptions {
         IntegrateOptions {
             method: IntegrateMethod::Auto,
+            over: None,
             budget: CallBudget::default(),
         }
     }
@@ -74,23 +77,30 @@ impl Default for IntegrateOptions {
 
 /// Operations owned by `verin-integration`, as methods on [`Ctx`].
 pub trait IntegrationOperations {
-    /// Returns an antiderivative of this expression with respect to `variable`, or the integral unevaluated where no method finds one.
+    /// Integrates this expression with respect to `variable`. With `over=`, returns a deferred definite integral; otherwise, finds an antiderivative. An unsolved integral stays unevaluated. A definite integral can be passed to `numeric()` for certified quadrature without evaluating its symbolic form.
     ///
     /// - `expression`: The integrand.
-    /// - `variable`: The symbol to integrate with respect to; other symbols are parameters.
+    /// - `variable`: The bound symbol, or a tuple of bound symbols for a region integral. Other symbols are parameters.
     ///
-    /// Claim (`antiderivative`): Wherever the result's guards hold and it is differentiable in `variable` (complex-differentiable; along the reals for a real `variable`), its derivative is `expression`; it keeps the guards of `expression` and carries every guard its derivative needs (branch cuts: `¬(w ∈ NonpositiveReals)`, dropped where the facts prove them or the path stays on the real line). Along a real `variable` with real parameters, logarithms of real arguments are `log(|u|)` and conjugate residues give arctangents. An answer that depends on the parameters is a piecewise value whose branches cover every input: special cases first, under conditions `c = 0`; where a case cannot be solved, the generic branch is guarded by `c ≠ 0` and the otherwise branch is the unevaluated `integral(expression, variable)`. A part no method integrates stays as `integral(part, variable)`, whose derivative is `part`; nothing is claimed on the boundary of a condition that mentions `variable`.
+    /// Claim (`antiderivative`): Without `over=`, wherever the result's guards hold and it is differentiable in `variable` (complex-differentiable; along the reals for a real `variable`), its derivative is `expression`; it keeps the guards of `expression` and carries every guard its derivative needs (branch cuts: `¬(w ∈ NonpositiveReals)`, dropped where the facts prove them or the path stays on the real line). Along a real `variable` with real parameters, logarithms of real arguments are `log(|u|)` and conjugate residues give arctangents. An answer that depends on the parameters is a piecewise value whose branches cover every input: special cases first, under conditions `c = 0`; where a case cannot be solved, the generic branch is guarded by `c ≠ 0` and the otherwise branch is the unevaluated `integral(expression, variable)`. A part no method integrates stays as `integral(part, variable)`, whose derivative is `part`; nothing is claimed on the boundary of a condition that mentions `variable`. With `over=`, a complete result is the integral on that region under its guards; divergence is a `NoLimit` outcome with endpoint evidence.
     /// Certificate: `antiderivative`, checked by `taylor_at_points`.
     fn integrate(&self, expression: Expr, variable: Expr, options: IntegrateOptions) -> Result<Expr, Error>;
 }
 
 macro_rules! methods { () => {
     fn integrate(&self, expression: Expr, variable: Expr, options: IntegrateOptions) -> Result<Expr, Error> {
-        let IntegrateOptions { method, budget } = options;
+        let IntegrateOptions { method, over, budget } = options;
+        if over.is_some() { return lazy_call(self, &INTEGRATE, vec![
+            Value::Expr(expression),
+            Value::Expr(variable),
+            Value::Text(method.name().to_owned()),
+            over.unwrap_or(Value::Nothing),
+        ], budget); }
         let result = self.typed_call(&INTEGRATE, &[
             Value::Expr(expression),
             Value::Expr(variable),
             Value::Text(method.name().to_owned()),
+            over.unwrap_or(Value::Nothing),
         ], budget, crate::CallResultKind::Expression)?;
         into_expression("integrate", result)
     }
@@ -104,11 +114,12 @@ impl Lazy<'_, '_> {
     ///
     /// Its facts are unknown until it runs: declarations cannot name a facts hook yet.
     pub fn integrate(&self, expression: Expr, variable: Expr, options: IntegrateOptions) -> Result<Expr, Error> {
-        let IntegrateOptions { method, budget } = options;
+        let IntegrateOptions { method, over, budget } = options;
         lazy_call(self.ctx, &INTEGRATE, vec![
             Value::Expr(expression),
             Value::Expr(variable),
             Value::Text(method.name().to_owned()),
+            over.unwrap_or(Value::Nothing),
         ], budget)
     }
 }

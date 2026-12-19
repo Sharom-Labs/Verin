@@ -4,6 +4,7 @@ mod arithmetic;
 mod evaluate;
 mod input;
 mod literal;
+mod power_tails;
 mod precision;
 mod rectangle;
 mod summation;

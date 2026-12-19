@@ -83,10 +83,18 @@ fn endpoints(ball: &Ball) -> Result<(Rational, Rational), Error> {
 }
 
 pub(crate) fn numeric_source(ctx: &Ctx<'_>, source: Expr) -> Result<Expr, Error> {
+    if let Some(integral) = verin_integration::pending_integral(ctx, source)? {
+        return Ok(integral);
+    }
     if let Some(sum) = verin_calculus::pending_sum(ctx, source)? {
         return Ok(sum);
     }
-    ctx.force(ctx.force_tree(source)?)
+    let source = ctx.force_tree(source)?;
+    if verin_rewriting::binder::names(ctx, source)?.is_some() {
+        Ok(source)
+    } else {
+        ctx.force(source)
+    }
 }
 
 fn refine<T>(
@@ -109,12 +117,35 @@ fn refine<T>(
         }
     }
     let sum = verin_calculus::numeric_sum(ctx, source)?;
+    let integral = verin_integration::numeric_path(ctx, source)?;
     let mut work = (target + 16).min(precision::MAXIMUM);
     loop {
         ctx.check()?;
         let result = match &sum {
             Some(sum) => crate::summation::enclose(ctx, sum, work)?,
-            None => evaluate_closed(ctx, source, work)?,
+            None => {
+                if let Some(path) = &integral {
+                    use verin_checking::checkers::{integrate_improper_real, integrate_real};
+                    let ball = match (&path.lower, &path.upper) {
+                        (Some(a), Some(b)) => integrate_real(ctx, path.body, a, b, work)?,
+                        (a, b) => {
+                            integrate_improper_real(ctx, path.body, a.as_ref(), b.as_ref(), work)?
+                        }
+                    };
+                    let Some(ball) = ball else {
+                        return Err(precision::not_reached(
+                            "certified quadrature could not enclose this integral",
+                        ));
+                    };
+                    ClosedEvaluation::Real(RealComponent::Enclosed(if path.reversed {
+                        ball.negate()
+                    } else {
+                        ball
+                    }))
+                } else {
+                    evaluate_closed(ctx, source, work)?
+                }
+            }
         };
         if matches!(result, ClosedEvaluation::Unsupported) {
             return Err(precision::not_reached(

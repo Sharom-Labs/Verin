@@ -169,6 +169,23 @@ fn membership(ctx: &Ctx<'_>, element: Expr, set: Expr) -> Result<Truth, Error> {
             ));
         }
     }
+    if let NodeView::Call {
+        function,
+        arguments,
+    } = ctx.view(set)?
+        && Some(function) == ctx.registry().function("FiniteSet")
+    {
+        let mut result = Truth::False;
+        for &member in arguments {
+            ctx.check()?;
+            match equal(ctx, element, member)? {
+                Truth::True => return Ok(Truth::True),
+                Truth::Unknown | Truth::UnknownWith(_) => result = Truth::Unknown,
+                Truth::False => {}
+            }
+        }
+        return Ok(result);
+    }
     // Member facts are necessary, not sufficient, for intervals and plug-in
     // sets. Only the standard sets are characterized by these bits.
     let NodeView::Call {

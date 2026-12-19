@@ -322,6 +322,16 @@ int main(void) {
     verin_value_free(rules);
     verin_value_free(item);
 
+    /* Finite-set membership is decided through the generated conditions API. */
+    verin_expression finite_set = parse(ctx, "FiniteSet(1, 3)"), membership;
+    verin_truth member = VERIN_UNKNOWN;
+    CHECK(verin_element_of(ctx, parse(ctx, "1"), finite_set, NULL, &membership) == VERIN_OK);
+    CHECK(verin_always(ctx, membership, NULL, &member) == VERIN_OK);
+    CHECK(member == VERIN_TRUE);
+    CHECK(verin_element_of(ctx, parse(ctx, "2"), finite_set, NULL, &membership) == VERIN_OK);
+    CHECK(verin_always(ctx, membership, NULL, &member) == VERIN_OK);
+    CHECK(member == VERIN_FALSE);
+
     /* A typed operation with options. */
     verin_expression cube = parse(ctx, "(x + 1)^3"), expanded, derivative;
     CHECK(verin_expand(ctx, cube, NULL, &expanded) == VERIN_OK);
@@ -343,6 +353,18 @@ int main(void) {
     CHECK(primitive == parse(ctx, "x^4/4"));
     CHECK(verin_derivative(ctx, primitive, x, NULL, &back) == VERIN_OK);
     CHECK(back == monomial);
+
+    /* A definite integral uses the same shared options, and can be
+       enclosed before its symbolic result is forced. */
+    verin_value* over = verin_value_new_expression(parse(ctx, "(0, 2)"));
+    verin_integrate_options_init(&integration);
+    integration.over = over;
+    verin_expression definite = VERIN_NO_EXPRESSION, integral_ball = VERIN_NO_EXPRESSION;
+    CHECK(verin_integrate(ctx, monomial, x, &integration, &definite) == VERIN_OK);
+    CHECK(verin_numeric(ctx, definite, NULL, &integral_ball) == VERIN_OK);
+    CHECK(verin_evaluate(ctx, definite, &definite) == VERIN_OK);
+    CHECK(definite == parse(ctx, "4"));
+    verin_value_free(over);
 
     verin_to_text_options latex;
     verin_to_text_options_init(&latex);

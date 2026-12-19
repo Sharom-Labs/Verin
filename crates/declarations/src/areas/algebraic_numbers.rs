@@ -10,7 +10,7 @@ const VARIABLE: Parameter = Parameter::required(
     Type::Expression,
     "The polynomial's variable, a symbol.",
 );
-const ROOTS_CLAIM: &str = "The result lists every root of `polynomial` in `variable` (with multiplicity), in root order: real roots ascending, then the others by real part, then by the size of the imaginary part, negative imaginary part first. Each is a rational, a canonical radical, or `root(#1 ↦ p(#1), k)` for an irreducible factor `p`.";
+const ROOTS_CLAIM: &str = "The result lists every root of `polynomial` in `variable` (with multiplicity), in root order: real roots ascending, then the others by real part, then by the size of the imaginary part, negative imaginary part first. Each is a rational, a canonical radical, or `root((t ↦ p(t)), k)` for an irreducible factor `p`.";
 
 const ALGEBRAIC: Parameter = Parameter::required(
     "expression",

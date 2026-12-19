@@ -13,7 +13,7 @@ if TYPE_CHECKING:
 from verin import _verin
 
 if TYPE_CHECKING:
-    from verin import Expression
+    from verin import Expression, NamedConstant
 
 
 class ElementaryFunctionsMethods:
@@ -125,15 +125,15 @@ def sqrt(expression: _ExactOperand, *, budget: timedelta | dict[str, int | timed
     return _verin.call("sqrt", expression, budget=budget)
 
 
-pi: Expression = _verin.call("pi")
+pi: NamedConstant = _verin.call("pi")
 """The exact circle constant π."""
 
 
-E: Expression = _verin.call("e")
+E: NamedConstant = _verin.call("e")
 """The exact base of the natural logarithm, exp(1)."""
 
 
-I: Expression = _verin.call("i")
+I: NamedConstant = _verin.call("i")
 """The exact imaginary unit, the principal square root of -1."""
 
 __all__ = ["ElementaryFunctionsMethods", "log", "sin", "cos", "tan", "sqrt", "pi", "E", "I"]

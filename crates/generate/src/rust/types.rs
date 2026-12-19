@@ -17,6 +17,7 @@ pub(super) fn kernel_names(kind: Type, names: &mut BTreeSet<&'static str>) {
         | Type::Operator
         | Type::Float
         | Type::Approximation
+        | Type::NamedConstant
         | Type::ComplexInterval
         | Type::Enclosure
         | Type::NoLimit
@@ -127,6 +128,7 @@ pub(super) fn plain_type(kind: Type) -> &'static str {
         | Type::Operator
         | Type::Float
         | Type::Approximation
+        | Type::NamedConstant
         | Type::ComplexInterval
         | Type::Enclosure
         | Type::NoLimit

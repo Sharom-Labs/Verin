@@ -19,7 +19,7 @@ fn finite_integer_folds_and_lexical_ranges() {
         let inner = ctx.sum(parse(ctx, "j+k"), j, (one, n), Default::default())?;
         let outer = ctx.sum(inner, k, (one, n), Default::default())?;
         assert_eq!(ctx.free_symbols(outer, Default::default())?, vec![n]);
-        assert_eq!(parse(ctx, &text(ctx, outer)), ctx.force(outer)?);
+        assert_eq!(ctx.force(parse(ctx, &text(ctx, outer)))?, ctx.force(outer)?);
         Ok(())
     });
 }

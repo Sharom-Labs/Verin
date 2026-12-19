@@ -37,6 +37,7 @@ pub(crate) fn write(ctx: &Ctx<'_>, e: Expr, out: &mut String) -> Result<(), Erro
         ctx,
         out,
         scratch: Scratch::default(),
+        scope: crate::bound::Scope::new(e),
         units: units::anywhere(ctx, e)?,
         wrap_integer: false,
         operator_parameter: None,
@@ -49,6 +50,7 @@ struct Printer<'c, 'w> {
     ctx: &'c Ctx<'w>,
     out: &'c mut String,
     scratch: Scratch,
+    scope: crate::bound::Scope<'w>,
     /// Whether the printed expression holds units at all.
     units: bool,
     /// Write the next integer as `Integer(n)`, if nothing else comes first.
@@ -227,19 +229,11 @@ impl<'w> Printer<'_, 'w> {
                 crate::numbers::write_unsigned(self.out, u64::from(index));
                 self.out.push(')');
             }
-            NodeView::Lambda { arity, body } => {
-                if self.operator_parameter.is_some() {
-                    let mut math = String::new();
-                    crate::one_line::write(self.ctx, e, &mut math)?;
-                    self.out.push_str("Expression.parse(");
-                    name::write_string(&math, self.out);
-                    self.out.push(')');
-                    return Ok(());
-                }
-                self.out.push_str("Lambda(");
-                crate::numbers::write_unsigned(self.out, u64::from(arity));
-                self.out.push_str(", ");
-                self.expression(body, level::OR)?;
+            NodeView::Lambda { .. } => {
+                let mut math = String::new();
+                crate::one_line::write_with_scope(self.ctx, e, &mut math, &self.scope, &[], true)?;
+                self.out.push_str("Expression.parse(");
+                name::write_string(&math, self.out);
                 self.out.push(')');
             }
             NodeView::Call {
@@ -333,9 +327,18 @@ impl<'w> Printer<'_, 'w> {
     }
 
     fn call(&mut self, e: Expr, function: FunctionId, arguments: &'w [Expr]) -> Result<(), Error> {
-        if verin_incomplete::view(self.ctx, e, function, arguments)?.is_some() {
+        if verin_rewriting::binder::names(self.ctx, e)?.is_some()
+            || matches!(
+                self.ctx
+                    .registry()
+                    .function_descriptor(function)
+                    .map(|f| f.name.as_str()),
+                Some("root" | "root_sum" | "RootSum" | "integral")
+            )
+            || verin_incomplete::view(self.ctx, e, function, arguments)?.is_some()
+        {
             let mut text = String::new();
-            crate::one_line::write_reconstruction(self.ctx, e, &mut text)?;
+            crate::one_line::write_with_scope(self.ctx, e, &mut text, &self.scope, &[], true)?;
             self.out.push_str("Expression.parse(");
             name::write_string(&text, self.out);
             self.out.push(')');
@@ -497,7 +500,13 @@ impl<'w> Printer<'_, 'w> {
                 }
                 if matches!(
                     descriptor.name.as_str(),
-                    "no_limit" | "time_limit" | "memory_limit" | "uncomputed"
+                    "root"
+                        | "root_sum"
+                        | "RootSum"
+                        | "no_limit"
+                        | "time_limit"
+                        | "memory_limit"
+                        | "uncomputed"
                 ) {
                     // These inert heads have no corresponding Python callable.
                     let mut text = String::new();

@@ -141,6 +141,17 @@ impl IntegerPolynomial {
         run: &Run,
         progress: Option<&mut Option<FactorProgress<Self>>>,
     ) -> Result<IntegerFactorization, PolynomialError> {
+        self.factor_observing(run, progress, None)
+    }
+
+    /// Capture the frontier and notify the caller on each discovered divisor.
+    #[doc(hidden)]
+    pub fn factor_observing(
+        &self,
+        run: &Run,
+        progress: Option<&mut Option<FactorProgress<Self>>>,
+        mut observe: Option<&mut dyn FnMut()>,
+    ) -> Result<IntegerFactorization, PolynomialError> {
         run.check()?;
         let (content, layers) = self.square_free_decomposition(run)?;
         let mut progress = progress.map(|slot| slot.insert(FactorProgress::new(&content, &layers)));
@@ -154,8 +165,8 @@ impl IntegerPolynomial {
             let mut state = progress
                 .as_deref_mut()
                 .map(|progress| &mut progress.layers[index]);
-            let progress_checkpoint = state.is_some();
-            let update =
+            let progress_checkpoint = state.is_some() || observe.is_some();
+            let mut update =
                 |state: &mut Option<&mut FactorLayer<Self>>, factor: &Self, rest: &Self| {
                     if let Some(state) = state {
                         state.factors.push(factor.clone());
@@ -163,6 +174,9 @@ impl IntegerPolynomial {
                         if rest.degree().is_some_and(|degree| degree > 0) {
                             state.pending.push(rest.clone());
                         }
+                    }
+                    if let Some(observe) = observe.as_deref_mut() {
+                        observe();
                     }
                 };
             if layer.coefficient(0).is_zero() {

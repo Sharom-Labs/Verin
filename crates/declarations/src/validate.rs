@@ -138,7 +138,7 @@ fn check_operation(operation: &Operation, report: &mut impl FnMut(String)) {
         }
         CallStyle::Constant { python } => {
             if !operation.parameters.is_empty()
-                || operation.result != Type::Expression
+                || !matches!(operation.result, Type::Expression | Type::NamedConstant)
                 || operation.lazy != LazyForm::No
             {
                 report("a constant is an eager nullary expression constructor".to_owned());

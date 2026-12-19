@@ -49,7 +49,7 @@ fn retry_call(ctx: &Ctx<'_>, part: Expr, value_result: bool) -> Result<Option<Ca
                 vec![Value::Integer(n.clone()), Value::Integer(d.clone())]
             }
             ("factor", [remainder]) => vec![Value::Expr(*remainder)],
-            ("integrate", [integrand, variable, _]) => {
+            ("integrate", [integrand, variable, _, over @ ..]) if over.len() < 2 => {
                 let Some(method) = invocation.input_text(ctx, 2)? else {
                     return Ok(None);
                 };
@@ -57,6 +57,7 @@ fn retry_call(ctx: &Ctx<'_>, part: Expr, value_result: bool) -> Result<Option<Ca
                     Value::Expr(*integrand),
                     Value::Expr(*variable),
                     Value::Text(method),
+                    over.first().map_or(Value::Nothing, |&e| Value::Expr(e)),
                 ]
             }
             ("simplify", [best]) => vec![

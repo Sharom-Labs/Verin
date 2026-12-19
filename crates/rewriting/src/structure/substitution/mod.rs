@@ -110,6 +110,14 @@ impl Rebuild<'_, '_> {
             self.ctx.check()?;
         }
         let ctx = self.ctx;
+        if let Some((value, names)) = crate::binder::names(ctx, e)? {
+            let updated = self.run(value)?;
+            return if updated == value {
+                Ok(e)
+            } else {
+                crate::binder::with_names(ctx, updated, names)
+            };
+        }
         let result = match ctx.view(e)? {
             NodeView::Call {
                 function,

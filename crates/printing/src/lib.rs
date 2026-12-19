@@ -5,6 +5,7 @@
 //! form composes terminal cells. Output depends on structure. Holds print transparently except in the code form, and
 //! pending values are forced.
 
+mod bound;
 mod code;
 mod derivatives;
 mod form;

@@ -21,6 +21,7 @@ pub enum Type {
     Solution,
     Float,
     Approximation,
+    NamedConstant,
     ComplexInterval,
     /// A real interval or a complex rectangle. Both cross as expressions.
     Enclosure,
@@ -120,6 +121,7 @@ impl Type {
                 | Type::Solution
                 | Type::Float
                 | Type::Approximation
+                | Type::NamedConstant
                 | Type::ComplexInterval
                 | Type::Enclosure
                 | Type::NoLimit
