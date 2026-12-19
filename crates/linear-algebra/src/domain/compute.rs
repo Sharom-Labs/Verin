@@ -11,7 +11,7 @@ use verin_kernel::{Ctx, Error, ErrorKind, Expr, Integer, NodeView, Rational};
 
 use super::elimination::{Elimination, eliminate, is_constant_multiple};
 use super::lowest_terms::Ring;
-use super::polynomial::Polynomial;
+use super::polynomial::{Polynomial, not_exact};
 use super::{Domain, Gaussian, Reach, berkowitz, read_matrix};
 use crate::matrix::Dense;
 use crate::symbolic::elimination::SymbolicReduction;
@@ -299,18 +299,49 @@ pub(crate) fn solve_square(
         return Ok(Square::Outside);
     };
     let (mut domain, entries, multipliers) = read.by_rows(ctx)?;
-    let elimination = eliminate(&mut domain.arithmetic, n, total, entries, n, true)?;
+    // For narrow right-hand sides, do not reduce every earlier row on
+    // the way down: compute the corresponding adjugate products on the
+    // way back up instead.
+    let triangular = width < n;
+    let elimination = eliminate(&mut domain.arithmetic, n, total, entries, n, !triangular)?;
     if elimination.pivots.len() < n {
         return Ok(Square::Singular);
     }
-    // The left block is now D·I, so the solution is the right block over D.
     let last = elimination.last_pivot();
+    let numerators = if triangular {
+        let mut numerators = vec![Polynomial::zero(); n * width];
+        for row in (0..n).rev() {
+            ctx.check()?;
+            for column in 0..width {
+                let rhs = elimination.at(row, n + column);
+                // For U X = B, compute N = D X. Its entries are minors
+                // by Cramer's rule, so each U[i,i] divides the residual.
+                numerators[row * width + column] = if row == n - 1 {
+                    rhs.clone()
+                } else {
+                    let products = ((row + 1)..n)
+                        .map(|j| (elimination.at(row, j), &numerators[j * width + column]));
+                    domain
+                        .arithmetic
+                        .back_substitute([&last, rhs], products, elimination.at(row, row))?
+                        .ok_or_else(not_exact)?
+                };
+            }
+        }
+        Some(numerators)
+    } else {
+        // The left block is D·I, so the solution is the right block over D.
+        None
+    };
     let mut ring = None;
     let mut solution = Vec::with_capacity(n * width);
     for row in 0..n {
         for column in 0..width {
-            let entry = elimination.at(row, n + column).clone();
-            solution.push(quotient(ctx, &mut domain, &entry, &last, &mut ring)?);
+            let entry = match &numerators {
+                Some(entries) => &entries[row * width + column],
+                None => elimination.at(row, n + column),
+            };
+            solution.push(quotient(ctx, &mut domain, entry, &last, &mut ring)?);
         }
     }
     let determinant = determinant_expression(ctx, &domain, &elimination, &multipliers)?;

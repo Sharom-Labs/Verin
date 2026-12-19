@@ -405,6 +405,23 @@ impl<'r> Arithmetic<'r> {
         self.take_divided(divisor, limit)
     }
 
+    /// `(a·b − Σ left[i]·right[i]) / divisor`, if exact.
+    pub(crate) fn back_substitute<'p>(
+        &mut self,
+        [a, b]: [&Polynomial; 2],
+        products: impl Iterator<Item = (&'p Polynomial, &'p Polynomial)>,
+        divisor: &Polynomial,
+    ) -> Result<Option<Polynomial>, Error> {
+        if let Some(sparse) = &mut self.sparse {
+            return sparse.back_substitute([a, b], products, divisor, &self.layout, self.run);
+        }
+        self.accumulate(a, b, false)?;
+        for (left, right) in products {
+            self.accumulate(left, right, true)?;
+        }
+        self.take_divided(divisor, None)
+    }
+
     /// `(a·b − c·d) / divisor`, which must divide exactly (a Bareiss step).
     pub(crate) fn cross(
         &mut self,

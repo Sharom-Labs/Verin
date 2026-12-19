@@ -152,6 +152,22 @@ impl Sparse {
         self.take_divided(divisor, layout, limit, run)
     }
 
+    /// `(a·b − Σ left[i]·right[i]) / divisor`, if exact.
+    pub(crate) fn back_substitute<'p>(
+        &mut self,
+        [a, b]: [&Polynomial; 2],
+        products: impl Iterator<Item = (&'p Polynomial, &'p Polynomial)>,
+        divisor: &Polynomial,
+        layout: &Layout,
+        run: &Run,
+    ) -> Result<Option<Polynomial>, Error> {
+        self.accumulate(a, b, false, run)?;
+        for (left, right) in products {
+            self.accumulate(left, right, true, run)?;
+        }
+        self.take_divided(divisor, layout, None, run)
+    }
+
     pub(crate) fn cross(
         &mut self,
         [a, b, c, d]: [&Polynomial; 4],
