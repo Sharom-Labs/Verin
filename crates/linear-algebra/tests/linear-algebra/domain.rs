@@ -351,9 +351,13 @@ fn row_reductions_rebuild_their_matrices() {
 #[ignore = "slow: expands successive wide Gaussian polynomial matrix products"]
 fn wide_polynomial_powers_agree_with_matrix_products() {
     with_plain_ctx(|ctx| {
-        for diagonal in ["-1048576*x + 1048576*I", "-2147483647*x"] {
-            // In the second case whole terms can disappear in one image
-            // without being zero in the reconstructed polynomial.
+        for diagonal in [
+            "-1048576*x + 1048576*I",
+            // Whole terms can disappear in one image without being zero.
+            "-2147483647*x",
+            // A column of large centered residues can require wide sums.
+            "1073741823*x^4 - 1073741823*x^3 + 1073741823*x^2 - 1073741823*x + 1073741823",
+        ] {
             let a = matrix(ctx, &[&[diagonal, "y"], &["0", "1"]]);
             let base = entries(ctx, a)?;
             let mut repeated = base.clone();
