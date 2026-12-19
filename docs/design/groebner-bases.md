@@ -63,12 +63,15 @@ symbolic preprocessing step and a sparse linear algebra kernel over ℚ and
 SymPy workload. F4 (or F5-style signatures) is the next step for larger
 systems.
 
-- **Pair selection: the normal strategy** (least lcm in the monomial order),
-  ties broken by sugar. Pure sugar (Giovini et al.) was tried first and blew
-  up on SymPy's lexicographic minimal-polynomial example: it kept pairing
-  older high-degree univariate elements, giving a remainder sequence of
-  39,000-limb coefficients (minutes); the normal strategy takes 3.8 million
-  instructions. Sugar is still carried for ties.
+- **Pair selection.** Fraction-free computations in a graded order still
+  take the lowest total degree first; within a degree they prefer the lowest
+  sugar (the degree of the corresponding homogenized computation), then the
+  least lcm in the monomial order. This avoids unnecessary coefficient growth
+  when two pairs of the same degree have different reduction histories.
+  Lexicographic and field computations use the normal strategy (least lcm
+  in the monomial order), with sugar as a tie break. Putting sugar first
+  regardless of degree was tried and fared poorly on lexicographic
+  elimination, repeatedly pairing older high-degree univariate elements.
 - **Fraction-free over the rationals.** Inputs are scaled to integer
   polynomials; a reduction step is `p ← s p − t m g` with `s lc(p) = t lc(g)`
   (`s = lc(g)/gcd`, `t = lc(p)/gcd`), and the content is divided out after

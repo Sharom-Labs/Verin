@@ -55,7 +55,7 @@ pub(crate) fn reduced_basis<R: Coefficients>(
             return Ok(vec![unit]);
         }
     }
-    while let Some(pair) = select(&mut computation.pairs, order) {
+    while let Some(pair) = select(&mut computation.pairs, order, !R::FIELD) {
         ring.run().check()?;
         let element = computation.s_polynomial(&pair)?;
         if let Some(unit) = computation.insert(element)? {
