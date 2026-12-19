@@ -688,6 +688,11 @@ pub(super) fn decide(
     e: Expr,
     heads: &[(Expr, Expr, bool)],
 ) -> Result<Decision<Expr>, Error> {
+    // Larger sums are better left to ordinary integration by linearity.
+    // No candidate order here can adjoin more than sixteen generators.
+    if heads.len() > 16 {
+        return Ok(Decision::Unsupported);
+    }
     for &(top, argument, exp) in heads {
         let mut inner = Vec::new();
         collect(
