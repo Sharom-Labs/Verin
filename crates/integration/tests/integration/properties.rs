@@ -214,6 +214,9 @@ fn independent_generators_differentiate_back() {
     for source in [
         "x*log(x)*log(1+x)",
         "x*exp(x)*log(1+x)",
+        "x*log(x)*log(1+x)*log(2+x)",
+        "x*log(1+exp(x)+exp(x^2))",
+        "exp(x^3)*(1+exp(x))/(2+exp(x^2))",
         "x/(1+exp(x)+exp(x^2))",
     ] {
         with_plain_ctx(|ctx| {

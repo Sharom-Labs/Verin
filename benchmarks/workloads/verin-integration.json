@@ -38,6 +38,42 @@
      "text": "complete, checked derivative"
     }
    },
+   {
+    "id": "verin:integrate:bounded-risch-exponential",
+    "title": "Bounded Risch coefficient in an exponential tower",
+    "source": {
+     "kind": "verin",
+     "pointer": "crates/benchmarks/src/programs/integration.rs",
+     "license": "MIT OR Apache-2.0 OR BSD-3-Clause",
+     "redistributable": true
+    },
+    "program": {
+     "language": "rust",
+     "function": "integration::nested_tower::<2>"
+    },
+    "translation": "Differentiate the primitive x exp(1/(1+exp(x))) after solving its bounded exponential modes.",
+    "expected": {
+     "text": "complete, checked derivative"
+    }
+   },
+   {
+    "id": "verin:integrate:branching-risch-logarithm",
+    "title": "Logarithm over two independent exponential generators",
+    "source": {
+     "kind": "verin",
+     "pointer": "crates/benchmarks/src/programs/integration.rs",
+     "license": "MIT OR Apache-2.0 OR BSD-3-Clause",
+     "redistributable": true
+    },
+    "program": {
+     "language": "rust",
+     "function": "integration::nested_tower::<3>"
+    },
+    "translation": "Differentiate the primitive x log(1+exp(x)+exp(x^2)) after reducing the composed logarithmic tower.",
+    "expected": {
+     "text": "complete, checked derivative"
+    }
+   },
   {
    "id": "verin:integrate:hermite-checkpoint",
    "title": "Hermite integration of a repeated quadratic denominator",

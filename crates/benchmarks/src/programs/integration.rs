@@ -167,6 +167,8 @@ fn nested_tower<const I: usize>(session: &Session<'_, '_>) -> Result<String, Err
         [
             "(1+x*exp(x))*exp(exp(x))",
             "log(1+log(1+exp(x)))+x*exp(x)/((1+exp(x))*(1+log(1+exp(x))))",
+            "(1-x*exp(x)/(1+exp(x))^2)*exp(1/(1+exp(x)))",
+            "log(1+exp(x)+exp(x^2))+x*(exp(x)+2*x*exp(x^2))/(1+exp(x)+exp(x^2))",
         ][I],
     )
 }
@@ -340,6 +342,8 @@ pub(crate) fn programs() -> Vec<(String, crate::session::Program)> {
         ("osr-weighted-inverse-wave", elementary_coordinate::<5>),
         ("nested-risch-exponential", nested_tower::<0>),
         ("nested-risch-logarithm", nested_tower::<1>),
+        ("bounded-risch-exponential", nested_tower::<2>),
+        ("branching-risch-logarithm", nested_tower::<3>),
     ] {
         programs.push((format!("verin:integrate:{id}"), program));
     }

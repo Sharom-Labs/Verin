@@ -104,16 +104,26 @@ fn image_reduction(
                 &p::multiply(q, v, &p::derivative(q, &b)?)?,
             )?
         };
+        let mut remainder = Polynomial::zero();
         while let Some(n) = r.degree() {
-            let Some((pre, image)) = pivots.get(&n) else {
+            let coefficient = r.leading_coefficient(q);
+            if let Some((pre, image)) = pivots.get(&n) {
+                let c = q.divide(&coefficient, &image.leading_coefficient(q))?;
+                r = p::subtract(q, &r, &p::scale(q, image, &c)?)?;
+                b = p::subtract(q, &b, &p::scale(q, pre, &c)?)?;
+            } else if target {
+                // A gap in the pivot degrees does not mean the terms
+                // below it are irreducible. Return a linear projection
+                // onto the entire complement for affine right sides.
+                let term = Polynomial::monomial(q, coefficient, n);
+                r = p::subtract(q, &r, &term)?;
+                remainder = p::add(q, &remainder, &term)?;
+            } else {
                 break;
-            };
-            let c = q.divide(&r.leading_coefficient(q), &image.leading_coefficient(q))?;
-            r = p::subtract(q, &r, &p::scale(q, image, &c)?)?;
-            b = p::subtract(q, &b, &p::scale(q, pre, &c)?)?;
+            }
         }
         if target {
-            return Ok((b, r));
+            return Ok((b, remainder));
         }
         if let Some(n) = r.degree() {
             pivots.insert(n, (b, r));

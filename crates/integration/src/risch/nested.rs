@@ -2,6 +2,7 @@
 //! no-new-constants test before its reduction can prove anything.
 use super::*;
 mod bounded;
+mod independent;
 use crate::polynomial::Pair;
 use tower::{Decision, Obstruction, Partition, Tower};
 use verin_kernel::StandardDomain;
@@ -122,6 +123,11 @@ impl Lower<'_, '_> {
         h: &F,
         f: &F,
     ) -> Result<Option<Result<F, usize>>, Error> {
+        if self.previous.is_some()
+            && let Some(solution) = independent::exponential(self, upper, h, f)?
+        {
+            return Ok(Some(solution));
+        }
         let k = &self.qx;
         let (h, hd) = self.parts(h)?;
         let grows = h.degree_or_zero() > hd.degree_or_zero();
@@ -495,56 +501,6 @@ impl Lower<'_, '_> {
     }
 }
 
-/// Adjoin a generator with rational argument to one independent lower
-/// monomial. At lower exponential infinity, logarithmic derivatives have
-/// leading coefficient Dlog(lc) + n eta. At primitive infinity they have
-/// leading coefficient Dlog(lc). A rational derivative in Q(x) cannot
-/// also be a nonzero logarithmic derivative there.
-fn sibling<'c, 'w>(
-    b: &Builder<'c, 'w>,
-    top: Expr,
-    argument: Expr,
-    exp: bool,
-    lower: Lower<'c, 'w>,
-) -> Result<Option<Lower<'c, 'w>>, Error> {
-    if lower.previous.is_some() {
-        return Ok(None);
-    }
-    let ctx = b.ctx;
-    let q = &lower.qx;
-    let Some(value) = tower::read(q, b.variable, top, top, argument)? else {
-        return Ok(None);
-    };
-    let h = if exp {
-        value.du
-    } else {
-        q.divide(&value.du, &value.u)?
-    };
-    if lower.exp == exp && q.is_constant(&q.divide(&h, &lower.h)?) {
-        // Proportional rates (or primitive logarithmic derivatives) can
-        // satisfy algebraic dependencies. Do not adjoin them independently.
-        return Ok(None);
-    }
-    // For a new logarithm over an exponential, a rational primitive of
-    // h could only come from the constant Laurent mode. For a new
-    // logarithm over a primitive, a primitive could only be linear in
-    // the lower monomial with constant coefficient plus a base term.
-    // Both would contradict the nonzero, nonproportional simple residues.
-    let parameters = lower.full_parameters();
-    let qx = K::new(ctx, parameters.len());
-    let h = lower.promote(&qx, &h)?;
-    let axis = parameters.partition_point(|a| ctx.compare(*a, top).is_lt());
-    Ok(Some(Lower {
-        qx,
-        axis,
-        t: top,
-        parameters,
-        h,
-        exp,
-        previous: Some(Box::new(lower)),
-    }))
-}
-
 fn admit<'c, 'w>(
     b: &Builder<'c, 'w>,
     t: Expr,
@@ -576,55 +532,12 @@ fn admit<'c, 'w>(
             let Some(lower) = admit(b, lower_t, u, lower_exp, depth + 1)? else {
                 continue;
             };
-            let parameters = lower.full_parameters();
-            let dep = &mut Dependence::new(t);
-            if !reading::parameters(ctx, dep, argument)?
-                .is_some_and(|ps| ps.iter().all(|p| parameters.contains(p)))
-            {
-                continue;
+            if let Some(level) = extend_nested(b, (t, argument, exp), &lower)? {
+                candidate = Some(level.with_previous(lower));
+                break;
             }
-            let k = K::new(ctx, parameters.len());
-            let arg = reading::read(&k, dep, &parameters, argument)?;
-            let arg = k.divide(
-                &arg.numerator.coefficient(&k, 0),
-                &arg.denominator.coefficient(&k, 0),
-            )?;
-            let h = if exp {
-                let h = lower.derive(&k, &arg)?;
-                let (n, d) = lower.parts(&h)?;
-                // Positive degree at infinity or a finite normal pole
-                // of order >= 2 rules out a logarithmic derivative. A
-                // pole at a special prime also rules it out since there
-                // logarithmic derivatives are regular in this coordinate.
-                if n.degree_or_zero() <= d.degree_or_zero() && d.degree_or_zero() == 0 {
-                    continue;
-                }
-                h
-            } else {
-                let (n, d) = lower.parts(&arg)?;
-                // A normal simple pole of Dlog(arg) cannot be produced
-                // by any rational derivative, even over algebraic constants.
-                if lower.normal_degree(&n) == 0 && lower.normal_degree(&d) == 0 {
-                    continue;
-                }
-                k.divide(&lower.derive(&k, &arg)?, &arg)?
-            };
-            candidate = Some((parameters, k, h, Box::new(lower)));
-            break;
         }
-        let Some((parameters, k, h, lower)) = candidate else {
-            return Ok(None);
-        };
-        let axis = parameters.partition_point(|a| ctx.compare(*a, t).is_lt());
-        return Ok(Some(Lower {
-            qx: k,
-            axis,
-            t,
-            parameters,
-            h,
-            exp,
-            previous: Some(lower),
-        }));
+        return Ok(candidate);
     };
     let axis = parameters.partition_point(|a| ctx.compare(*a, t).is_lt());
     Ok(Some(Lower {
@@ -636,6 +549,123 @@ fn admit<'c, 'w>(
         exp,
         previous: None,
     }))
+}
+
+impl<'c, 'w> Lower<'c, 'w> {
+    fn with_previous(mut self, lower: Self) -> Self {
+        self.previous = Some(Box::new(lower));
+        self
+    }
+}
+
+/// Admit a new nonrational-argument generator over an already admitted
+/// coefficient field. Read the argument in that field before applying
+/// the structure tests; the argument can involve several generators.
+fn extend_nested<'c, 'w>(
+    b: &Builder<'c, 'w>,
+    (t, argument, exp): (Expr, Expr, bool),
+    lower: &Lower<'c, 'w>,
+) -> Result<Option<Lower<'c, 'w>>, Error> {
+    let ctx = b.ctx;
+    let parameters = lower.full_parameters();
+    let dep = &mut Dependence::new(t);
+    if !reading::parameters(ctx, dep, argument)?
+        .is_some_and(|ps| ps.iter().all(|p| parameters.contains(p)))
+    {
+        return Ok(None);
+    }
+    let k = K::new(ctx, parameters.len());
+    let arg = reading::read(&k, dep, &parameters, argument)?;
+    let arg = k.divide(
+        &arg.numerator.coefficient(&k, 0),
+        &arg.denominator.coefficient(&k, 0),
+    )?;
+    let differentiated = lower.derive(&k, &arg)?;
+    let h = if exp {
+        let (n, d) = lower.parts(&differentiated)?;
+        // A logarithmic derivative is bounded at infinity and has only
+        // simple normal poles, with no pole at the special prime. A pole
+        // of a rational derivative is multiple at normal primes.
+        if n.degree_or_zero() <= d.degree_or_zero() && d.degree_or_zero() == 0 {
+            return Ok(None);
+        }
+        differentiated
+    } else {
+        let (n, d) = lower.parts(&arg)?;
+        let h = k.divide(&differentiated, &arg)?;
+        // A normal simple pole of Dlog(arg) excludes a rational primitive.
+        // If both normal parts vanish, test the lower modes explicitly.
+        if lower.normal_degree(&n) == 0
+            && lower.normal_degree(&d) == 0
+            && !matches!(lower.primitive(&k, &h)?, Decision::NonElementary(_))
+        {
+            return Ok(None);
+        }
+        h
+    };
+    let axis = parameters.partition_point(|a| ctx.compare(*a, t).is_lt());
+    Ok(Some(Lower {
+        qx: k,
+        axis,
+        t,
+        parameters,
+        h,
+        exp,
+        previous: None,
+    }))
+}
+
+/// Build a topological ordering from all generator occurrences, not just
+/// one chain of nested arguments. The rational-argument levels are
+/// ordered first, after checking their independence together.
+fn admit_branching<'c, 'w>(
+    b: &Builder<'c, 'w>,
+    heads: &[(Expr, Expr, bool)],
+) -> Result<Option<Lower<'c, 'w>>, Error> {
+    let mut pending = heads.to_vec();
+    let mut base = vec![];
+    let mut composed = vec![];
+    let dep = &mut Dependence::new(b.variable);
+    let mut seen = std::collections::HashSet::new();
+    while let Some(head) = pending.pop() {
+        if !seen.insert(head.0) {
+            continue;
+        }
+        if seen.len() > 16 {
+            return Ok(None);
+        }
+        let mut inner = vec![];
+        collect(b.ctx, dep, head.1, &mut inner)?;
+        if inner.is_empty() {
+            base.push(head);
+        } else {
+            composed.push(head);
+            pending.extend(inner);
+        }
+    }
+    if base.len() < 2 || composed.is_empty() {
+        return Ok(None);
+    }
+    base.sort_by(|a, b_head| b.ctx.compare(a.0, b_head.0));
+    composed.sort_by(|a, b_head| b.ctx.compare(a.0, b_head.0));
+    let Some(mut lower) = independent::admit(b, &base)? else {
+        return Ok(None);
+    };
+    while !composed.is_empty() {
+        let mut next = None;
+        for (i, head) in composed.iter().copied().enumerate() {
+            if let Some(level) = extend_nested(b, head, &lower)? {
+                next = Some((i, level));
+                break;
+            }
+        }
+        let Some((i, level)) = next else {
+            return Ok(None);
+        };
+        composed.remove(i);
+        lower = level.with_previous(lower);
+    }
+    Ok(Some(lower))
 }
 
 fn solve_in(b: &Builder<'_, '_>, level: Lower<'_, '_>, e: Expr) -> Result<Decision<Expr>, Error> {
@@ -666,29 +696,20 @@ pub(super) fn decide(
             argument,
             &mut inner,
         )?;
-        if !inner.is_empty() {
-            if let Some(level) = admit(b, top, argument, exp, 0)? {
-                let result = solve_in(b, level, e)?;
-                if !matches!(result, Decision::Unsupported) {
-                    return Ok(result);
-                }
-            }
-        } else if let &[first, second] = heads {
-            let (t, u, t_exp) = if first.0 == top { second } else { first };
-            // For a mixed pair prefer an outer logarithm. It uses limited
-            // integration rather than an exponential RDE over a primitive.
-            if exp && !t_exp {
-                continue;
-            }
-            if let Some(lower) = admit(b, t, u, t_exp, 1)?
-                && let Some(level) = sibling(b, top, argument, exp, lower)?
-            {
-                let result = solve_in(b, level, e)?;
-                if !matches!(result, Decision::Unsupported) {
-                    return Ok(result);
-                }
+        if !inner.is_empty()
+            && let Some(level) = admit(b, top, argument, exp, 0)?
+        {
+            let result = solve_in(b, level, e)?;
+            if !matches!(result, Decision::Unsupported) {
+                return Ok(result);
             }
         }
+    }
+    if let Some(level) = independent::admit(b, heads)? {
+        return solve_in(b, level, e);
+    }
+    if let Some(level) = admit_branching(b, heads)? {
+        return solve_in(b, level, e);
     }
     Ok(Decision::Unsupported)
 }

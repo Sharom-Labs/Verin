@@ -491,10 +491,13 @@ determine the only possible scalar multiple of `Dlog(argument)`. After subtracti
 that term, the lower polynomial and special parts must have a **rational** primitive,
 not just an elementary one. The reduction recurses to Laurent-mode RDEs or limited
 integration at the preceding level and finally ordinary rational Hermite
-reduction over `ℚ(x)`. Two independent rational-argument generators can
-also be adjoined when their rational derivatives or logarithmic derivatives
-pass the leading-coefficient and residue tests. General dependent generators
-are not treated as independent.
+reduction over `ℚ(x)`. Rational-argument generators can be adjoined in
+order if their rates within each family are linearly independent over
+`ℚ`. Composed arguments can then refer to multiple earlier generators.
+For an RDE whose rate is a rational derivative independent of the earlier
+exponential rates, the degree-by-degree equation descends recursively
+without resonance. General dependent generators are not treated as
+independent.
 
 ### Trigonometric and hyperbolic functions
 
