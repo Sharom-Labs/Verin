@@ -188,6 +188,21 @@ fn auto_completes_what_rubi_alone_completes() {
 
 #[test]
 #[ignore = "slow: loads the pinned Rubi rules"]
+fn a_residual_filled_by_a_change_of_coordinates_completes_the_chain() {
+    // A 1.1.1.3 recurrence lowers the power of `a + b x` and leaves
+    // `∫ 1/(√x (a + b x))`, which no certified rule integrates. The
+    // algorithms do, with `√x` as the coordinate; only after the search
+    // without changes of coordinates completes nothing.
+    let (answer, level, cites) = certified(REAL, "1/(sqrt(x)*(a+b*x)^2)");
+    assert!(!answer.contains("integral("), "{answer}");
+    assert_eq!(level, EvidenceLevel::NumericallyChecked, "{answer}");
+    assert!(cites.iter().any(|c| c.starts_with("OSR.")), "{cites:?}");
+    // The input itself is no rule's instance: `method="rubi"` leaves it.
+    assert!(rubi(REAL, "1/(sqrt(x)*(a+b*x))").contains("integral("));
+}
+
+#[test]
+#[ignore = "slow: loads the pinned Rubi rules"]
 fn a_power_of_a_product_splits_off_a_locally_constant_factor() {
     // Rubi 6.1.5 #153 and 1.1.3.2: `(a sinh⁴ x)^(3/2)` is
     // `(a sinh⁴ x)^(3/2) / sinh⁶ x` times `sinh⁶ x`, and that ratio is

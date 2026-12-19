@@ -307,7 +307,13 @@ because every match is an instance of the rule's theorem:
    antiderivative and its guards are evaluated at the residual's argument. A rule whose residual integral stays unsolved is
    not used (the next match, then the next rule, is tried). The rule's
    theorem holds for *every* antiderivative of the residual integrands, so
-   who finds them does not matter.
+   who finds them does not matter. Only if the whole search completes
+   nothing does it run again with the algorithms' changes of coordinates
+   (what `auto` tries last: radicals of linear fractional functions
+   rationalized, Euler coordinates, affine parts, pullbacks) also filling
+   residuals. Rubi reaches these integrals through substitution rules
+   with local variables (`With`), which OSR v1 cannot state. Every chain
+   found without them keeps its answer and its cost.
 4. **Linearity first:** sums term by term, factors free of the variable
    pulled out (Verin's own steps, checked like the rest). Over ℝ, a
    non-integer power of a product, of a power, or of a sum with a repeated
@@ -517,7 +523,9 @@ regular gate does not build or publish it.
   on the terms they leave unevaluated, keeping Rubi's answer only when it is
   complete; its citations join the certificate. Rubi's own residual integrals
   and case branches use the algorithms only (no recursion back into Rubi
-  through `auto`). Existing complete answers do not change. The opposite
+  through `auto`). After `auto`'s own changes of coordinates fail on a
+  term, Rubi runs once more with them filling its residuals. Existing
+  complete answers do not change. The opposite
   order (Rubi first, for its often simpler forms) would change existing
   answers and certificates and lose case splits.
 
