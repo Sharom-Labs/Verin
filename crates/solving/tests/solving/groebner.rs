@@ -83,3 +83,29 @@ fn a_quadratic_fibre_over_an_irrational_root_keeps_exactly_the_real_solutions() 
         Ok(())
     });
 }
+
+#[test]
+#[ignore = "slow: a lexicographic basis with two nested algebraic fibres"]
+fn successive_irrational_fibres_keep_the_right_real_branches() {
+    use crate::engine::*;
+    with_plain_ctx(|ctx| {
+        declare(ctx, &[("x", "Reals"), ("y", "Reals"), ("z", "Reals")]);
+        let result = solve_with(ctx, "x^2 = y ∧ y^2 = z ∧ z^2 = 2", "x, y, z", "groebner")?;
+        assert!(
+            ctx.is_complete(result, IsCompleteOptions::default())?,
+            "{}",
+            cases_text(ctx, result)
+        );
+        let actual = ctx.solution_set(result, Default::default())?;
+        assert_eq!(
+            actual,
+            parse(
+                ctx,
+                "FiniteSet((-2^(1/8), 2^(1/4), sqrt(2)), (2^(1/8), 2^(1/4), sqrt(2)))"
+            ),
+            "{}",
+            text(ctx, actual)
+        );
+        Ok(())
+    });
+}

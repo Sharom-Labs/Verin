@@ -6,8 +6,8 @@
 //!   any domain).
 //! - Zero-dimensional: the basis is triangular. The last unknown's
 //!   polynomial is solved exactly; at each root the rest of the basis is
-//!   solved again over the rationals or, for a single remaining coordinate,
-//!   by a supported exact formula at an algebraic root. In shape position
+//!   solved again over the rationals or, one coordinate at a time, by
+//!   supported exact formulas at algebraic roots. In shape position
 //!   (`xᵢ = gᵢ(xₙ)`) the values can be read off directly.
 //!   Complete: every common zero has its last coordinate among those
 //!   roots.
@@ -110,6 +110,7 @@ fn triangular(
     let shape = shape(ctx, &rest, others, last)?;
     let mut members = Vec::new();
     let mut unsolved = Vec::new();
+    let mut fibre_budget = 128;
     for root in roots {
         let at = [(last, root)];
         if let Some(shape) = &shape {
@@ -124,26 +125,25 @@ fn triangular(
             members.push(value::element(ctx, &values)?);
             continue;
         }
-        let rational_root = build::rational_value(ctx, root)?.is_some();
-        if !rational_root && others.len() != 1 {
-            unsolved.push(residual_fibre(solver, forms, unknowns, last, root)?);
+        if build::rational_value(ctx, root)?.is_none() {
+            let mut search = Fibres {
+                solver,
+                forms,
+                unknowns,
+                budget: &mut fibre_budget,
+                members: &mut members,
+                unsolved: &mut unsolved,
+            };
+            search.extend(&rest, &mut vec![(last, root)])?;
             continue;
         }
-        let mut specialized = Vec::with_capacity(rest.len());
-        for &b in &rest {
-            let Some(v) = build::substitute(ctx, b, &at)? else {
-                return solver.unsolved_set(forms, unknowns);
-            };
-            specialized.push(build::simplify_value(ctx, v)?);
-        }
-        let found = if rational_root {
-            let inner = solver.solve(&specialized, others, 0)?;
-            finite_fibre(ctx, &inner)?
-        } else {
-            algebraic_fibre(solver, &specialized, others[0])?
+        let Some(specialized) = specialize(ctx, &rest, at[0])? else {
+            unsolved.push(residual_fibre(solver, forms, unknowns, &at)?);
+            continue;
         };
-        let Some(found) = found else {
-            unsolved.push(residual_fibre(solver, forms, unknowns, last, root)?);
+        let inner = solver.solve(&specialized, others, 0)?;
+        let Some(found) = finite_fibre(ctx, &inner)? else {
+            unsolved.push(residual_fibre(solver, forms, unknowns, &at)?);
             continue;
         };
         for element in found {
@@ -155,6 +155,86 @@ fn triangular(
     let mut sets = vec![value::finite_set(ctx, &members)?];
     sets.extend(unsolved);
     value::union(ctx, &sets)
+}
+
+/// Restrict the triangular basis one coordinate at a time. At each node,
+/// the ready equations are imposed now and the rest survive into *each*
+/// child. A residual keeps all fixed coordinates, not only the first root.
+struct Fibres<'a, 'c, 'w> {
+    solver: &'a Solver<'c, 'w>,
+    forms: &'a [Expr],
+    unknowns: &'a [Expr],
+    budget: &'a mut usize,
+    members: &'a mut Vec<Expr>,
+    unsolved: &'a mut Vec<Expr>,
+}
+
+impl Fibres<'_, '_, '_> {
+    fn extend(&mut self, basis: &[Expr], suffix: &mut Vec<(Expr, Expr)>) -> Result<(), Error> {
+        let ctx = self.solver.ctx;
+        ctx.check()?;
+        if *self.budget == 0 {
+            return self.residual(suffix);
+        }
+        *self.budget -= 1;
+        let Some(specialized) = specialize(ctx, basis, suffix[suffix.len() - 1])? else {
+            return self.residual(suffix);
+        };
+        let remaining = &self.unknowns[..self.unknowns.len() - suffix.len()];
+        let Some((&last, prefix)) = remaining.split_last() else {
+            // A leaf has consumed all its equations. Any pending equation
+            // here signals that the fibre could not be finished exactly.
+            if !specialized.is_empty() {
+                return self.residual(suffix);
+            }
+            let values: Vec<_> = suffix.iter().rev().map(|&(_, root)| root).collect();
+            self.members.push(value::element(ctx, &values)?);
+            return Ok(());
+        };
+        let mut ready = Vec::new();
+        let mut rest = Vec::new();
+        for f in specialized {
+            if mentions(ctx, f, prefix)? {
+                rest.push(f);
+            } else {
+                ready.push(f);
+            }
+        }
+        let Some(roots) = algebraic_fibre(self.solver, &ready, last)? else {
+            return self.residual(suffix);
+        };
+        for root in roots {
+            suffix.push((last, root));
+            self.extend(&rest, suffix)?;
+            suffix.pop();
+        }
+        Ok(())
+    }
+
+    fn residual(&mut self, suffix: &[(Expr, Expr)]) -> Result<(), Error> {
+        self.unsolved.push(residual_fibre(
+            self.solver,
+            self.forms,
+            self.unknowns,
+            suffix,
+        )?);
+        Ok(())
+    }
+}
+
+fn specialize(
+    ctx: &verin_kernel::Ctx<'_>,
+    forms: &[Expr],
+    at: (Expr, Expr),
+) -> Result<Option<Vec<Expr>>, Error> {
+    let mut specialized = Vec::with_capacity(forms.len());
+    for &f in forms {
+        let Some(value) = build::substitute(ctx, f, &[at])? else {
+            return Ok(None);
+        };
+        specialized.push(build::simplify_value(ctx, value)?);
+    }
+    Ok(Some(specialized))
 }
 
 /// For one remaining coordinate the existing exact univariate solver can
@@ -205,12 +285,13 @@ fn residual_fibre(
     solver: &Solver<'_, '_>,
     forms: &[Expr],
     unknowns: &[Expr],
-    last: Expr,
-    root: Expr,
+    suffix: &[(Expr, Expr)],
 ) -> Result<Expr, Error> {
-    let mut with_root = forms.to_vec();
-    with_root.push(build::subtract(solver.ctx, last, root)?);
-    solver.unsolved_set(&with_root, unknowns)
+    let mut with_roots = forms.to_vec();
+    for &(coordinate, root) in suffix {
+        with_roots.push(build::subtract(solver.ctx, coordinate, root)?);
+    }
+    solver.unsolved_set(&with_roots, unknowns)
 }
 
 /// For a basis in shape position (`αᵢ·xᵢ + rᵢ(xₙ)` for every other
