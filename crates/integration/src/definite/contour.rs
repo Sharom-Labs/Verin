@@ -81,12 +81,10 @@ fn peel(b: &Builder<'_, '_>, e: Expr) -> Result<(Weight, Expr), Error> {
             continue;
         };
         let weight = if function == B::Log.id() {
-            let (argument, absolute) = match ctx.view(*argument)? {
-                NodeView::Call {
-                    function,
-                    arguments: [inner],
-                } if function == B::Magnitude.id() => (*inner, true),
-                _ => (*argument, false),
+            let (argument, absolute) = if let Some(inner) = absolute_argument(b, *argument)? {
+                (inner, true)
+            } else {
+                (*argument, false)
             };
             Weight::Log {
                 absolute,
@@ -110,6 +108,52 @@ fn peel(b: &Builder<'_, '_>, e: Expr) -> Result<(Weight, Expr), Error> {
         return Ok((weight, b.multiply(&factors)?));
     }
     Ok((Weight::Unit, e))
+}
+
+/// Recover the argument of a magnitude even when construction has
+/// distributed it over products or integer powers. An even power is
+/// also nonnegative on the real chart if the final rational read succeeds.
+fn absolute_argument(b: &Builder<'_, '_>, value: Expr) -> Result<Option<Expr>, Error> {
+    let ctx = b.ctx;
+    ctx.check()?;
+    if endpoint(ctx, value)?.is_some_and(|q| q.signum() >= 0) {
+        return Ok(Some(value));
+    }
+    Ok(match ctx.view(value)? {
+        NodeView::Call {
+            function,
+            arguments: [inner],
+        } if function == B::Magnitude.id() => Some(*inner),
+        NodeView::Call {
+            function,
+            arguments,
+        } if function == B::Multiply.id() => {
+            let mut factors = Vec::new();
+            for &factor in arguments {
+                let Some(inner) = absolute_argument(b, factor)? else {
+                    return Ok(None);
+                };
+                factors.push(inner);
+            }
+            Some(b.multiply(&factors)?)
+        }
+        NodeView::Call {
+            function,
+            arguments: [base, exponent],
+        } if function == B::Power.id() => {
+            let Some(n) = reading::integer_exponent(ctx, *exponent)? else {
+                return Ok(None);
+            };
+            if n % 2 == 0 {
+                Some(value)
+            } else if let Some(inner) = absolute_argument(b, *base)? {
+                Some(ctx.power(inner, *exponent)?)
+            } else {
+                None
+            }
+        }
+        _ => None,
+    })
 }
 
 fn strip_i(b: &Builder<'_, '_>, e: Expr, i: Expr) -> Result<Option<Expr>, Error> {
@@ -224,6 +268,14 @@ pub(super) fn integrate(
             argument,
         } if gap >= 2 => {
             let Some((slope, offset)) = affine(k, x, argument)? else {
+                if absolute && power == 1 && half.is_none() {
+                    let result = whole_log_rational(&contour, x, argument, &a, &d)?;
+                    return if reverse {
+                        result.map(|v| b.multiply(&[b.integer(-1)?, v])).transpose()
+                    } else {
+                        Ok(result)
+                    };
+                }
                 return Ok(None);
             };
             let branch = k.negate(&k.divide(&offset, &slope)?)?;
@@ -320,6 +372,62 @@ pub(super) fn integrate(
     } else {
         Ok(result)
     }
+}
+
+/// For a rational argument with only rational real zeros and poles,
+/// log|arg| splits exactly into real logarithms. Evaluate each on the
+/// whole line, translating its own branch point, and only add the
+/// answers when every separated integral converges.
+fn whole_log_rational(
+    contour: &residues::Contour<'_, '_, '_>,
+    x: Expr,
+    argument: Expr,
+    numerator: &Q,
+    denominator: &Q,
+) -> Result<Option<Expr>, Error> {
+    use rational::Factoring;
+    let k = contour.k;
+    let b = contour.b;
+    let Some((a, d)) = read(k, x, argument)? else {
+        return Ok(None);
+    };
+    if a.is_zero() || a.degree_or_zero() + d.degree_or_zero() > 12 {
+        return Ok(None);
+    }
+    let mut terms = Vec::new();
+    let scale = k
+        .divide(&a.leading_coefficient(k), &d.leading_coefficient(k))?
+        .abs();
+    if scale != k.one() {
+        let Some(moment) = contour.semicircle(numerator, denominator, None)? else {
+            return Ok(None);
+        };
+        terms.push(b.multiply(&[b.logarithm(b.rational(&scale)?, false)?, moment])?);
+    }
+    for (poly, sign) in [(a, 1_i64), (d, -1)] {
+        for (j, factor) in p::square_free(k, &poly)?.into_iter().enumerate() {
+            for linear in k.irreducible_factors(&factor)? {
+                if linear.degree() != Some(1) {
+                    return Ok(None);
+                }
+                let root = k.divide(
+                    &linear.coefficient(k, 0).negate(),
+                    &linear.coefficient(k, 1),
+                )?;
+                let mut rays = Vec::with_capacity(2);
+                for direction in [-1, 1] {
+                    let (a, d) = chart(k, [numerator, denominator], &root, direction)?;
+                    let Some(value) = contour.keyhole(&a, &d, 1, b.integer(0)?, Some(&k.one()))?
+                    else {
+                        return Ok(None);
+                    };
+                    rays.push(value);
+                }
+                terms.push(b.multiply(&[b.integer(sign * (j as i64 + 1))?, b.add(&rays)?])?);
+            }
+        }
+    }
+    b.add(&terms).map(Some)
 }
 
 fn affine(

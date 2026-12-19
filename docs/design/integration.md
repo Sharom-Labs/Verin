@@ -101,6 +101,10 @@ or return an unmarked principal value.
 | Upper semicircle and reflection | Sine or cosine on a half-line | The same pole and degree checks, and an even extension about the finite endpoint (odd rational factor for sine, even for cosine, with zero phase in the translated coordinate). |
 | Keyhole about the positive ray | `1` or a nonnegative integer power of the logarithm of a rational affine function (optionally in absolute value) | Translate the logarithmic branch point to the endpoint; split the whole line there. The rational function must be regular at the small circle, and the degree gap must be at least two. A pole in the open ray is allowed only at an exact zero of the requested logarithm, with order at most the logarithmic power. |
 
+On the whole line, `log(abs(a(x)/d(x)))` also splits into affine
+logarithms when the reduced argument has only rational real zeros and
+poles. Each separated integral must independently converge.
+
 Translations and reflection use rational coordinates. On the reflected
 part where the affine argument is negative, the principal logarithm
 without absolute value adds `+iπ` to the real logarithm. The keyhole

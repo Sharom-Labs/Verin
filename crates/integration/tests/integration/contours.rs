@@ -73,6 +73,12 @@ fn keyhole_branch_and_simple_indentation() {
         for (input, bounds, expected) in [
             ("log(x)/(1+x^4)", "(0,∞)", "-pi^2*sqrt(2)/16"),
             ("log(abs(x))/(1+x^4)", "(-∞,∞)", "-pi^2*sqrt(2)/8"),
+            ("log(abs((x-1)*(x+1)))/(1+x^2)", "(-∞,∞)", "pi*log(2)"),
+            (
+                "log(abs(2*(x-1)^2/(x+1)))/(1+x^2)",
+                "(-∞,∞)",
+                "3*pi*log(2)/2",
+            ),
             ("log(x)^2/(1+x^2)", "(0,∞)", "pi^3/8"),
             ("log(x)/(x^2-1)", "(0,∞)", "pi^2/4"),
             ("log(x)^2/(x-1)^2", "(0,∞)", "2*pi^2/3"),
@@ -217,6 +223,54 @@ fn a_removable_logarithmic_pole_agrees_with_certified_quadrature() {
         let tail = rat(26).multiply(&dyadic(-12), ctx.run())?;
         let error = endpoint.add(&pole, ctx.run())?.add(&tail, ctx.run())?;
         let (lo, hi) = area.subtract(&result, 44)?.enclosure();
+        assert!(lo <= error && hi >= error.negate());
+        Ok(())
+    });
+}
+
+#[test]
+#[ignore = "slow: independently enclose both sides of a logarithmic branch point"]
+fn rational_logarithmic_weight_agrees_with_certified_quadrature() {
+    with_plain_ctx(|ctx| {
+        declare(ctx, &[("x", "Reals")]);
+        let exact = definite(ctx, parse(ctx, "log(abs(x^2-1))/(1+x^2)"), "(-∞,∞)")?;
+        let value = enclosed(ctx, exact)?;
+        let x = parse(ctx, "x");
+        let body = |source| {
+            let lambda = verin_rewriting::binder::abstract_body(ctx, parse(ctx, source), &[x])?;
+            let NodeView::Lambda { body, .. } = ctx.view(lambda)? else {
+                panic!("expected lambda")
+            };
+            Ok::<_, Error>(body)
+        };
+        let interior = body("log(1-x^2)/(1+x^2)")?;
+        let exterior = body("log(x^2-1)/(1+x^2)")?;
+        let r = |n| Rational::from_integer(Integer::from_i64(n));
+        let eps = r(4096).reciprocal()?;
+        let run = ctx.run();
+        let mut sum = Ball::from_integer(&Integer::ZERO, 44)?;
+        let mut add = |body, a: &Rational, b: &Rational| -> Result<(), Error> {
+            let area = integrate_real(ctx, body, a, b, 29)?.expect("certified logarithmic panel");
+            sum = sum.add(&area, 44)?;
+            Ok(())
+        };
+        for n in 1..=12 {
+            let a = r(1 << (n - 1)).reciprocal()?;
+            let b = r(1 << n).reciprocal()?;
+            add(interior, &r(1).subtract(&a, run)?, &r(1).subtract(&b, run)?)?;
+            add(exterior, &r(1).add(&b, run)?, &r(1).add(&a, run)?)?;
+            add(exterior, &r(1 << n), &r(1 << (n + 1)))?;
+        }
+        let two = Ball::from_integer(&Integer::from_i64(2), 44)?;
+        let (lo, hi) = sum
+            .multiply(&two, 44, run)?
+            .subtract(&value, 44)?
+            .enclosure();
+        // On the omitted branch interval use |log|x-1||+2;
+        // on the tail use 2 log(x)/x². Double both for evenness.
+        let error = r(60)
+            .multiply(&eps, run)?
+            .add(&r(56).divide(&r(8192), run)?, run)?;
         assert!(lo <= error && hi >= error.negate());
         Ok(())
     });

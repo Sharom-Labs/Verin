@@ -206,6 +206,7 @@ fn contour<const I: usize>(session: &Session<'_, '_>) -> Result<String, Error> {
         ("log(x)^2/(1+x^2)", "(0,∞)", "pi^3/8"),
         ("log(2*(x-3))/(1+(x-3)^2)^2", "(3,∞)", "pi*(log(2)-1)/4"),
         ("log(x)/(x^2-1)", "(0,∞)", "pi^2/4"),
+        ("log(abs(x^2-1))/(1+x^2)", "(-∞,∞)", "pi*log(2)"),
     ][I];
     let f = parse(ctx, input)?;
     let over = Some(Value::Expr(parse(ctx, bounds)?));
@@ -415,6 +416,7 @@ pub(crate) fn programs() -> Vec<(String, crate::session::Program)> {
         ("logarithmic-keyhole", contour::<2>),
         ("translated-keyhole", contour::<3>),
         ("removable-keyhole-pole", contour::<4>),
+        ("rational-logarithmic-weight", contour::<5>),
     ] {
         programs.push((format!("verin:integrate:{id}"), program));
     }
