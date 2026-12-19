@@ -94,6 +94,10 @@ fn keyhole_branch_and_simple_indentation() {
             ("log(2*(x-3))/(1+(x-3)^2)^2", "(3,∞)", "pi*(log(2)-1)/4"),
             ("cos(2*(x-2))/(1+(x-2)^2)", "(-∞,2)", "pi*exp(-2)/2"),
             ("1/(1+(x-2)^4)", "(2,∞)", "pi*sqrt(2)/4"),
+            ("cos(2*x+pi/3)/(1+x^2)", "(-∞,∞)", "pi*exp(-2)/2"),
+            ("sin(-2*x+pi/3)/(1+x^2)", "(-∞,∞)", "sqrt(3)*pi*exp(-2)/2"),
+            ("cos(sqrt(2)*x)/(1+x^2)", "(0,∞)", "pi*exp(-sqrt(2))/2"),
+            ("sin(-sqrt(2)*x)/x", "(0,∞)", "-pi/2"),
             ("sin(x+pi/2)/(1+x^2)", "(0,∞)", "pi*exp(-1)/2"),
             ("cos(x-pi/2)/x", "(0,∞)", "pi/2"),
             ("cos(x+3*pi/2)/x", "(0,∞)", "pi/2"),
@@ -414,14 +418,20 @@ fn fourier_residue_scales_with_the_pole_and_frequency() {
         declare(ctx, &[("x", "Reals")]);
         for a in [1, 2, 3] {
             for k in [-2_i32, 1, 3] {
-                let input = parse(ctx, &format!("cos(({k})*x)/(x^2+{})", a * a));
-                let result = definite(ctx, input, "(-∞,∞)")?;
-                let expected = parse(ctx, &format!("pi*exp(-{})/{a}", a * k.abs()));
-                assert!(
-                    enclosed(ctx, result)?
-                        .subtract(&enclosed(ctx, expected)?, 48)?
-                        .contains_zero()
-                );
+                for (phase, scale, norm) in [("0", "1", "1"), ("pi/3", "sqrt(2)", "1/2")] {
+                    let source = format!("cos(({k})*{scale}*x+{phase})/(x^2+{})", a * a);
+                    let result = definite(ctx, parse(ctx, &source), "(-∞,∞)")?;
+                    let expected = parse(
+                        ctx,
+                        &format!("({norm})*pi*exp(-{}*{scale})/{a}", a * k.abs()),
+                    );
+                    assert!(
+                        enclosed(ctx, result)?
+                            .subtract(&enclosed(ctx, expected)?, 48)?
+                            .contains_zero(),
+                        "{source}"
+                    );
+                }
             }
         }
         Ok(())

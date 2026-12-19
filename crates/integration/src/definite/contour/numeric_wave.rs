@@ -58,14 +58,22 @@ pub(in crate::definite) fn complex_parts(
     let Some((a, d)) = read(k, t, rational)? else {
         return Ok(None);
     };
-    let Some((_, phase)) = affine(k, t, argument)? else {
-        return Ok(None);
+    let phase_zero = if let Some((_, phase)) = affine(k, t, argument)? {
+        phase.is_zero()
+    } else {
+        let Some((slope, phase)) = real_affine(b, argument)? else {
+            return Ok(None);
+        };
+        if endpoint(ctx, slope)?.is_none() {
+            return Ok(None);
+        }
+        phase == b.integer(0)?
     };
     // Construct the component with a single affine weight; constructing
     // it from an expanded complex value could distribute the weight.
     let component = |mode| b.multiply(&[rational, ctx.construct_builtin(mode, &[argument])?]);
     let (mut cos_odd, mut sin_odd) = (false, false);
-    if whole_line && phase.is_zero() {
+    if whole_line && phase_zero {
         let left = p::multiply(k, &reflect(k, &a), &d)?;
         let right = p::multiply(k, &a, &reflect(k, &d))?;
         sin_odd = left == right;
@@ -108,7 +116,17 @@ pub(in crate::definite) fn panels(
     let Some((a, d)) = read(k, t, rational)? else {
         return Ok(None);
     };
-    let Some((omega, phase)) = affine(k, t, argument)? else {
+    let (omega, phase) = if let Some((omega, phase)) = affine(k, t, argument)? {
+        (omega, b.rational(&phase)?)
+    } else if mode != B::Exp {
+        let Some((omega, phase)) = real_affine(b, argument)? else {
+            return Ok(None);
+        };
+        let Some(omega) = endpoint(ctx, omega)?.filter(|q| !q.is_zero()) else {
+            return Ok(None);
+        };
+        (omega, phase)
+    } else {
         return Ok(None);
     };
     if a.is_zero()
@@ -128,16 +146,19 @@ pub(in crate::definite) fn panels(
     let mut out = Vec::new();
     for (origin, sign) in rays {
         let (a, d) = chart(k, [&a, &d], origin, sign)?;
-        let offset = k.add(&phase, &k.multiply(&omega, origin)?)?;
+        let offset = b.add(&[phase, b.rational(&k.multiply(&omega, origin)?)?])?;
         let omega = if sign < 0 {
             omega.negate()
         } else {
             omega.clone()
         };
         let panel = if mode == B::Exp {
+            let Some(offset) = endpoint(ctx, offset)? else {
+                return Ok(None);
+            };
             damped(b, k, (&a, &d), (&omega, &offset), bits)?
         } else {
-            ray(b, k, (&a, &d), (&omega, &offset), mode, bits)?
+            ray(b, k, (&a, &d), (&omega, offset), mode, bits)?
         };
         let Some(panel) = panel else {
             return Ok(None);
@@ -238,7 +259,7 @@ fn ray(
     b: &Builder<'_, '_>,
     k: &RationalField<'_, '_>,
     (a, d): (&Q, &Q),
-    (omega, phase): (&Rational, &Rational),
+    (omega, phase): (&Rational, Expr),
     mode: B,
     bits: u64,
 ) -> Result<Option<NumericWavePanel>, Error> {
@@ -300,7 +321,7 @@ fn ray(
         factorial = k.multiply(&factorial, &k.integer(-((j + 1) as i64))?)?;
     }
     let t = b.variable;
-    let argument = |x: Expr| b.add(&[b.multiply(&[b.rational(omega)?, x])?, b.rational(phase)?]);
+    let argument = |x: Expr| b.add(&[b.multiply(&[b.rational(omega)?, x])?, phase]);
     let at_cutoff = argument(b.rational(&cutoff)?)?;
     let correction = b.add(&[
         b.multiply(&[
@@ -325,7 +346,9 @@ fn ray(
     }
     let mut error = error;
     let mut patch = None;
-    if mode == B::Sin {
+    if mode == B::Sin
+        && let Some(phase) = endpoint(b.ctx, phase)?
+    {
         let pole = k.divide(&phase.negate(), omega)?;
         if pole.signum() >= 0 && pole < cutoff {
             let linear = Q::new(k, vec![pole.negate(), k.one()]);

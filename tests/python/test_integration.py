@@ -312,6 +312,7 @@ def test_certified_quadrature_on_rational_improper_paths(source, endpoints, refe
     "source, endpoints, reference",
     [
         ("cos(r)/(1+r^2)", ("0", "∞"), "0.57786367489546085895504659"),
+        ("cos(r+pi/3)/(1+r^2)", ("-∞", "∞"), "0.57786367489546085895504659"),
         ("cos(2*r)/(1+r^2)", ("∞", "-∞"), "-0.42516833158763632843912236"),
         ("sin(r)/(1+r)", ("0", "∞"), "0.62144962423581335763926573"),
         ("sin(r)/r", ("0", "∞"), "1.57079632679489661923132169"),
@@ -379,11 +380,23 @@ def test_rational_logarithm_contour_agrees_with_original_integrand_quadrature(so
     assert not (expected + exact("0.000001")).element_of(enclosure).sometimes()
 
 
+def test_half_line_fourier_frequency_requires_a_proved_direction():
+    from verin import PositiveReals, exact, infinity
+
+    a = Symbol("frequency", domain=PositiveReals)
+    source = Expression.parse("cos(frequency*r)/(1+r^2)")
+    result = source.integrate(r, over=(0, infinity))
+    assert result.is_complete()
+    interval = result.evaluate().substitute({a: 1}).numeric(bits=26).enclosure
+    assert exact("0.577863674895460858955").element_of(interval).always()
+
+
 @pytest.mark.slow
 @pytest.mark.parametrize("phase, references", [
     (0, ("1.1557273497909217179", "0")),
     (1, ("0.6244421520469090871", "0.9725110311979871808")),
     ("pi/2", ("0", "1.1557273497909217179")),
+    ("pi/3", ("0.57786367489546085896", "1.000889244767402")),
 ])
 def test_complex_fourier_quadrature_encloses_both_components(phase, references):
     from verin import exact, infinity

@@ -12,8 +12,9 @@ pub(super) struct Contour<'a, 'c, 'w> {
 
 pub(super) struct Wave {
     pub mode: B,
-    pub omega: Rational,
-    pub phase: Rational,
+    pub omega: Expr,
+    pub phase: Expr,
+    pub root: Option<Rational>,
 }
 
 impl Contour<'_, '_, '_> {
@@ -42,27 +43,18 @@ impl Contour<'_, '_, '_> {
                     let Some(pole) = super::super::path::rational(b.ctx, root)? else {
                         return Ok(false);
                     };
-                    if w.mode != B::Sin
-                        || jet.len() != 1
-                        || !self
-                            .k
-                            .add(&self.k.multiply(&w.omega, &pole)?, &w.phase)?
-                            .is_zero()
-                    {
+                    if jet.len() != 1 || w.root.as_ref() != Some(&pole) {
                         return Ok(false);
                     }
                     (b.integer(1)?, true)
                 }
             };
             let weight = if let Some(w) = wave {
-                let c = b.multiply(&[self.i, b.rational(&w.omega)?])?;
+                let c = b.multiply(&[self.i, w.omega])?;
                 let at = if real {
                     b.integer(1)?
                 } else {
-                    let arg = b.add(&[
-                        b.multiply(&[c, root])?,
-                        b.multiply(&[self.i, b.rational(&w.phase)?])?,
-                    ])?;
+                    let arg = b.add(&[b.multiply(&[c, root])?, b.multiply(&[self.i, w.phase])?])?;
                     b.ctx.construct_builtin(B::Exp, &[arg])?
                 };
                 exp_jet(b, c, at, jet.len())?

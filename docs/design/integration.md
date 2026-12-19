@@ -97,7 +97,7 @@ or return an unmarked principal value.
 | Contour | Weight | Conditions checked before returning a value |
 | --- | --- | --- |
 | Upper semicircle | `1` | No real poles. The denominator degree exceeds the numerator degree by at least two. |
-| Upper semicircle | `sin`, `cos`, or `exp(i⋅)` of a real rational affine phase with nonzero frequency | Degree gap at least one, to make the arc vanish and ensure one-sided convergence. A real pole must be absent or a simple pole canceled by a zero of the requested sine; the indentation accounts for it in the auxiliary complex contour. |
+| Upper semicircle | `sin`, `cos`, or `exp(i⋅)` of a real affine phase with a proved nonzero frequency | Degree gap at least one, to make the arc vanish and ensure one-sided convergence. A real pole must be absent or a simple pole canceled by a zero of the requested sine; the indentation accounts for it in the auxiliary complex contour. |
 | Upper semicircle and reflection | Sine or cosine on a half-line | The same pole and degree checks, and an even extension about the finite endpoint (odd rational factor for sine, even for cosine, with zero phase in the translated coordinate). |
 | Keyhole about the positive ray | `1` or a nonnegative integer power of the logarithm of a rational affine function (optionally in absolute value) | Translate the logarithmic branch point to the endpoint; split the whole line there. The rational function must be regular at the small circle, and the degree gap must be at least two. A pole in the open ray is allowed only at an exact zero of the requested logarithm, with order at most the logarithmic power. |
 
@@ -113,6 +113,12 @@ Exact multiples of `π/2` are stripped before the affine phase check.
 For sine and cosine this rotates the projection, so the parity test and
 removable-pole test run in the translated phase. For a complex exponential
 the turn contributes an exact power of `i` to the whole-line result.
+The affine coefficients may be nonrational real constants when the sign
+of the frequency is proved. Reflection still requires zero translated
+phase and even parity. For nonrational coefficients the indentation
+currently only recognizes a sine zero at the chart origin; other real
+poles leave the integral unresolved. Independent oscillatory quadrature
+also accepts exact real offsets at rational nonzero frequency.
 
 On the whole line, `log(abs(a(x)/d(x)))` also splits into affine
 logarithms when the reduced argument has only rational real zeros and

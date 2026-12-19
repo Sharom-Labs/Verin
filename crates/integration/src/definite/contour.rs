@@ -1,7 +1,7 @@
 //! Exact real-axis semicircles and positive-axis keyholes. A convergent
 //! improper integral is not a principal value: an indentation is allowed
 //! only after proving that the requested real component is removable.
-use verin_kernel::{BuiltinFunction as B, Ctx, Error, Expr, NodeView, Rational};
+use verin_kernel::{BuiltinFunction as B, Ctx, Error, Expr, NodeView, Rational, StandardDomain};
 
 use super::path::{Path, infinity, rational as endpoint};
 use crate::{
@@ -426,37 +426,86 @@ pub(super) fn integrate(
             } else {
                 (argument, 0)
             };
-            let Some((mut omega, mut phase)) = affine(k, x, argument)? else {
-                return Ok(None);
-            };
-            let (a, d) = if let Some((origin, direction)) = &half {
-                phase = k.add(&phase, &k.multiply(&omega, origin)?)?;
-                if *direction < 0 {
-                    omega = omega.negate();
-                }
-                chart(k, [&a, &d], origin, *direction)?
-            } else {
-                (a, d)
-            };
-            if half.is_some() {
-                // Reflection extends the ray only for an even integrand.
-                if mode == B::Exp || !phase.is_zero() {
-                    return Ok(None);
-                }
-                let even =
-                    p::multiply(k, &reflect(k, &a), &d)? == p::multiply(k, &a, &reflect(k, &d))?;
-                let odd = p::multiply(k, &reflect(k, &a), &d)?
-                    == p::negate(k, &p::multiply(k, &a, &reflect(k, &d))?)?;
-                if !(mode == B::Cos && even || mode == B::Sin && odd) {
-                    return Ok(None);
-                }
-            }
-            let negative = omega.signum() < 0;
-            if negative {
-                omega = omega.negate();
-                phase = phase.negate();
-            }
-            let wave = residues::Wave { mode, omega, phase };
+            let (a, d, wave, negative) =
+                if let Some((mut omega, mut phase)) = affine(k, x, argument)? {
+                    let (a, d) = if let Some((origin, direction)) = &half {
+                        phase = k.add(&phase, &k.multiply(&omega, origin)?)?;
+                        if *direction < 0 {
+                            omega = omega.negate();
+                        }
+                        chart(k, [&a, &d], origin, *direction)?
+                    } else {
+                        (a, d)
+                    };
+                    if half.is_some() && (!phase.is_zero() || !even_projection(k, &a, &d, mode)?) {
+                        return Ok(None);
+                    }
+                    let negative = omega.signum() < 0;
+                    if negative {
+                        omega = omega.negate();
+                        phase = phase.negate();
+                    }
+                    let root = if mode == B::Sin {
+                        Some(k.negate(&k.divide(&phase, &omega)?)?)
+                    } else {
+                        None
+                    };
+                    (
+                        a,
+                        d,
+                        residues::Wave {
+                            mode,
+                            omega: b.rational(&omega)?,
+                            phase: b.rational(&phase)?,
+                            root,
+                        },
+                        negative,
+                    )
+                } else {
+                    let Some((mut omega, mut phase)) = real_affine(&b, argument)? else {
+                        return Ok(None);
+                    };
+                    let (a, d) = if let Some((origin, direction)) = &half {
+                        phase = b.add(&[phase, b.multiply(&[omega, b.rational(origin)?])?])?;
+                        if phase != zero && !super::path::proved(ctx, B::Equal, phase, zero)? {
+                            return Ok(None);
+                        }
+                        phase = zero;
+                        if *direction < 0 {
+                            omega = b.multiply(&[b.integer(-1)?, omega])?;
+                        }
+                        let (a, d) = chart(k, [&a, &d], origin, *direction)?;
+                        if !even_projection(k, &a, &d, mode)? {
+                            return Ok(None);
+                        }
+                        (a, d)
+                    } else {
+                        (a, d)
+                    };
+                    let negative = super::path::proved(ctx, B::Less, omega, zero)?;
+                    if negative {
+                        omega = b.multiply(&[b.integer(-1)?, omega])?;
+                        phase = b.multiply(&[b.integer(-1)?, phase])?;
+                    } else if !super::path::proved(ctx, B::Greater, omega, zero)? {
+                        return Ok(None);
+                    }
+                    let root = if mode == B::Sin && phase == zero {
+                        Some(k.zero())
+                    } else {
+                        None
+                    };
+                    (
+                        a,
+                        d,
+                        residues::Wave {
+                            mode,
+                            omega,
+                            phase,
+                            root,
+                        },
+                        negative,
+                    )
+                };
             let Some(mut result) = contour.semicircle(&a, &d, Some(&wave))? else {
                 return Ok(None);
             };
@@ -483,6 +532,61 @@ pub(super) fn integrate(
     } else {
         Ok(result)
     }
+}
+
+fn even_projection(k: &RationalField<'_, '_>, a: &Q, d: &Q, mode: B) -> Result<bool, Error> {
+    if mode == B::Exp {
+        return Ok(false);
+    }
+    let left = p::multiply(k, &reflect(k, a), d)?;
+    let right = p::multiply(k, a, &reflect(k, d))?;
+    Ok(if mode == B::Cos {
+        left == right
+    } else {
+        left == p::negate(k, &right)?
+    })
+}
+
+/// Parse affine arguments with exact real coefficients without guessing
+/// a symbolic sign or treating an x-dependent quantity as a constant.
+fn real_affine(b: &Builder<'_, '_>, argument: Expr) -> Result<Option<(Expr, Expr)>, Error> {
+    let ctx = b.ctx;
+    let terms = match ctx.view(argument)? {
+        NodeView::Call {
+            function,
+            arguments,
+        } if function == B::Add.id() => arguments,
+        _ => std::slice::from_ref(&argument),
+    };
+    let mut dep = Dependence::new(b.variable);
+    let mut linear = Vec::new();
+    let mut constant = Vec::new();
+    for &term in terms {
+        if !dep.mentions(ctx, term)? {
+            constant.push(term);
+        } else if let Some(c) = strip_factor(b, term, b.variable)?
+            && !dep.mentions(ctx, c)?
+        {
+            linear.push(c);
+        } else {
+            return Ok(None);
+        }
+    }
+    if linear.is_empty() {
+        return Ok(None);
+    }
+    let (slope, offset) = (b.add(&linear)?, b.add(&constant)?);
+    for value in [slope, offset] {
+        if !ctx
+            .facts(value)?
+            .domain
+            .standard
+            .contains(StandardDomain::REALS)
+        {
+            return Ok(None);
+        }
+    }
+    Ok(Some((slope, offset)))
 }
 
 fn even_log_ray(
