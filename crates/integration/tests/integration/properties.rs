@@ -114,3 +114,233 @@ fn elementary_tower_derivatives_are_recovered() {
         }
     }
 }
+
+#[test]
+#[ignore = "slow: generated Möbius radical pullbacks"]
+fn rational_mobius_radical_primitives_are_recovered() {
+    use crate::engine::*;
+    let mut g = Generator(0x00c0_ffe5);
+    for _ in 0..8 {
+        let shift = 4 + g.small();
+        let gap = 4 + g.small();
+        let power = 4 + g.small();
+        with_plain_ctx(|ctx| {
+            declare(ctx, &[("x", "PositiveReals")]);
+            let x = parse(ctx, "x");
+            let model = parse(
+                ctx,
+                &format!("(1 + sqrt((x+{shift})/(x+{})))^(-{power})", shift + gap),
+            );
+            let input = ctx.force(ctx.derivative(model, x, DerivativeOptions::default())?)?;
+            let primitive = integrate_with(ctx, input, "x", "auto")?;
+            assert!(
+                ctx.is_complete(primitive, IsCompleteOptions::default())?,
+                "{}",
+                text(ctx, input)
+            );
+            let check = ctx.registry().checkers(ctx.operation("integrate").unwrap())[0];
+            assert!(
+                check(
+                    ctx,
+                    &[Value::Expr(input), Value::Expr(x)],
+                    &Value::Expr(primitive)
+                )? <= EvidenceLevel::NumericallyChecked
+            );
+            Ok(())
+        });
+    }
+    for slope in [1, 2, 4] {
+        with_plain_ctx(|ctx| {
+            declare(ctx, &[("x", "Reals"), ("a", "Reals")]);
+            let x = parse(ctx, "x");
+            let source = format!("sqrt((a-{slope}*x)/(a+{slope}*x))/x");
+            let f = parse(ctx, &source);
+            let answer = integrate_with(ctx, f, "x", "auto")?;
+            assert!(
+                ctx.is_complete(answer, IsCompleteOptions::default())?,
+                "{source}: {}",
+                text(ctx, answer)
+            );
+            let check = ctx.registry().checkers(ctx.operation("integrate").unwrap())[0];
+            assert!(
+                check(ctx, &[Value::Expr(f), Value::Expr(x)], &Value::Expr(answer))?
+                    <= EvidenceLevel::NumericallyChecked
+            );
+            Ok(())
+        });
+    }
+}
+
+#[test]
+#[ignore = "slow: differentiate every sampled conic branch"]
+fn quadratic_radical_reduction_survives_specialization() {
+    use crate::engine::*;
+    let mut g = Generator(0x8eca_9153);
+    with_plain_ctx(|ctx| {
+        declare(
+            ctx,
+            &[
+                ("x", "Reals"),
+                ("a", "Reals"),
+                ("b", "Reals"),
+                ("c", "Reals"),
+            ],
+        );
+        let [x, a, b, c] = ["x", "a", "b", "c"].map(|s| parse(ctx, s));
+        let check = ctx.registry().checkers(ctx.operation("integrate").unwrap())[0];
+        for p in [-5, -1, 3] {
+            let input = parse(ctx, &format!("(1+x+2*x^2)*(a*x^2+b*x+c)^({p}/2)"));
+            let primitive = integrate_with(ctx, input, "x", "auto")?;
+            assert!(
+                ctx.is_complete(primitive, IsCompleteOptions::default())?,
+                "{}",
+                text(ctx, primitive)
+            );
+            let h = g.small();
+            let w = 4 + g.small();
+            for [aa, bb, cc] in [
+                [w, -2 * w * h, w * h * h + 8],
+                [-w, 2 * w * h, 40 - w * h * h],
+                [w, -2 * w * h, w * h * h],
+                [0, w, 8],
+                [0, 0, w],
+            ] {
+                let replacements =
+                    [(a, aa), (b, bb), (c, cc)].map(|(v, n)| (v, parse(ctx, &n.to_string())));
+                let f = verin_rewriting::substitute(ctx, input, &replacements)?;
+                let v = verin_rewriting::substitute(ctx, primitive, &replacements)?;
+                assert!(ctx.is_complete(v, IsCompleteOptions::default())?);
+                let evidence = check(ctx, &[Value::Expr(f), Value::Expr(x)], &Value::Expr(v))?;
+                assert!(
+                    evidence <= EvidenceLevel::NumericallyChecked,
+                    "p={p}, Q={aa}x^2+{bb}x+{cc}: {evidence:?} for {}",
+                    text(ctx, v)
+                );
+            }
+        }
+        Ok(())
+    });
+}
+
+/// Recover a fractional primitive after dividing out a non-polynomial
+/// coordinate's derivative. Require a complete answer before checking it.
+#[test]
+#[ignore = "slow: seeded pullback and independent checks"]
+fn inverse_trig_pullback_differentiates_back() {
+    use crate::engine::*;
+    let mut g = Generator(0x873a_51d2);
+    with_plain_ctx(|ctx| {
+        declare(ctx, &[("x", "Reals")]);
+        let x = parse(ctx, "x");
+        let check = ctx.registry().checkers(ctx.operation("integrate").unwrap())[0];
+        for p in [1, 3, 5, 7] {
+            let scale = 4 + g.small();
+            let f = parse(
+                ctx,
+                &format!("arctan({scale}*x)^({p}/2)/(1+{}*x^2)", scale * scale),
+            );
+            let answer = integrate_with(ctx, f, "x", "auto")?;
+            assert!(
+                ctx.is_complete(answer, IsCompleteOptions::default())?,
+                "{}",
+                text(ctx, answer)
+            );
+            let level = check(ctx, &[Value::Expr(f), Value::Expr(x)], &Value::Expr(answer))?;
+            assert!(level <= EvidenceLevel::NumericallyChecked, "{level:?}");
+        }
+        Ok(())
+    });
+}
+
+#[test]
+#[ignore = "slow: specialize both frequency branches and differentiate"]
+fn affine_parts_preserve_the_zero_frequency_branch() {
+    use crate::engine::*;
+    let mut g = Generator(0x56ab_319d);
+    with_plain_ctx(|ctx| {
+        declare(
+            ctx,
+            &[
+                ("x", "Reals"),
+                ("a", "Reals"),
+                ("b", "Reals"),
+                ("d", "Reals"),
+            ],
+        );
+        let [x, d] = ["x", "d"].map(|s| parse(ctx, s));
+        let check = ctx.registry().checkers(ctx.operation("integrate").unwrap())[0];
+        for mode in ["exp", "sin", "cos", "sinh", "cosh"] {
+            let degree = 4 + g.small();
+            let f = parse(ctx, &format!("(a+b*x)^{degree}*{mode}(1+d*x)"));
+            let answer = integrate_with(ctx, f, "x", "auto")?;
+            assert!(
+                ctx.is_complete(answer, IsCompleteOptions::default())?,
+                "{mode}: {}",
+                text(ctx, answer)
+            );
+            for rate in [0, 4 + g.small()] {
+                let replacements = [(d, parse(ctx, &rate.to_string()))];
+                let input = verin_rewriting::substitute(ctx, f, &replacements)?;
+                let primitive = verin_rewriting::substitute(ctx, answer, &replacements)?;
+                let level = check(
+                    ctx,
+                    &[Value::Expr(input), Value::Expr(x)],
+                    &Value::Expr(primitive),
+                )?;
+                assert!(
+                    level <= EvidenceLevel::NumericallyChecked,
+                    "{mode} at {rate}: {level:?}"
+                );
+            }
+        }
+        Ok(())
+    });
+}
+
+#[test]
+#[ignore = "slow: check all degrees and discriminant signs after specialization"]
+fn rational_quadratic_degree_and_discriminant_cases_differentiate() {
+    use crate::engine::*;
+    let mut g = Generator(0x957f_21a0);
+    with_plain_ctx(|ctx| {
+        declare(
+            ctx,
+            &[
+                ("x", "Reals"),
+                ("a", "Reals"),
+                ("b", "Reals"),
+                ("c", "Reals"),
+            ],
+        );
+        let [x, a, b, c] = ["x", "a", "b", "c"].map(|s| parse(ctx, s));
+        let input = parse(ctx, "(2*x^2+5*x+3)/(a*x^2+b*x+c)");
+        let primitive = integrate_with(ctx, input, "x", "auto")?;
+        assert!(
+            ctx.is_complete(primitive, IsCompleteOptions::default())?,
+            "{}",
+            text(ctx, primitive)
+        );
+        let check = ctx.registry().checkers(ctx.operation("integrate").unwrap())[0];
+        for shift in [1, 2 + g.small()] {
+            for [aa, bb, cc] in [
+                [2, -4 * shift, 2 * shift * shift],
+                [2, -4 * shift, 2 * shift * shift + 1],
+                [2, -4 * shift, 2 * shift * shift - 1],
+                [0, 2, 3],
+                [0, 0, 3],
+            ] {
+                let parameters = [(a, aa), (b, bb), (c, cc)]
+                    .map(|(symbol, n)| (symbol, parse(ctx, &n.to_string())));
+                let f = verin_rewriting::substitute(ctx, input, &parameters)?;
+                let v = verin_rewriting::substitute(ctx, primitive, &parameters)?;
+                assert!(ctx.is_complete(v, IsCompleteOptions::default())?);
+                let e = check(ctx, &[Value::Expr(f), Value::Expr(x)], &Value::Expr(v))?;
+                assert!(
+                    e <= EvidenceLevel::NumericallyChecked,
+                    "{aa}, {bb}, {cc}: {e:?}"
+                );
+            }
+        }
+        Ok(())
+    });
+}

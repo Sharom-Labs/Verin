@@ -1,6 +1,6 @@
 {
  "format": 1,
- "description": "Unlimited integration through the Hermite reduction and logarithmic stages.",
+ "description": "Exact indefinite and definite integration checkpoints.",
  "workloads": [
   {
    "id": "verin:integrate:hermite-checkpoint",
@@ -18,6 +18,24 @@
    "translation": "The derivative of x/(2(x^2 + 1)) is (1 - x^2)/(2(x^2 + 1)^2); the difference from the integrand is 1/(2(x^2 + 1)), whose partial fractions at +/- i give the two logarithms.",
    "expected": {
     "text": "x/(2·(x² + 1)) - log(x - ⅈ)·ⅈ/4 + log(x + ⅈ)·ⅈ/4  (¬(x - ⅈ ∈ NonpositiveReals), ¬(x + ⅈ ∈ NonpositiveReals))"
+   }
+  },
+  {
+   "id": "verin:integrate:finite-affine-parts",
+   "title": "Finite integration of a polynomial times an exponential at a symbolic rate",
+   "source": {
+    "kind": "verin",
+    "pointer": "crates/benchmarks/src/programs/integration.rs",
+    "license": "MIT OR Apache-2.0 OR BSD-3-Clause",
+    "redistributable": true
+   },
+   "program": {
+    "language": "rust",
+    "function": "integration::finite_affine_parts"
+   },
+   "translation": "Integrate (2+x)^2 exp(a*x) on [0,1]. Check 19/3 for a=0 by the power rule and 5 exp(1)-2 for a=1 using the primitive (x^2+2x+2) exp(x).",
+   "expected": {
+    "text": "complete in both rate cases"
    }
   }
  ]

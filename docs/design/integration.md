@@ -13,6 +13,14 @@ it (differentiate and compare, through `derivative` and the `taylor_at_points` c
 result is one expression plus conditions; the first algorithms (polynomials, rational
 functions by Hermite reduction and Lazard–Rioboo–Trager) use machinery Verin already has.
 
+For real quadratic denominators whose generic coefficient case is not
+compact, polynomial division leaves a multiple of the denominator's
+logarithmic derivative and a constant remainder. Complete the square for
+the latter, split by the sign of the discriminant, and use a rational
+primitive at a double pole. Linear and constant denominators are the
+zero-leading-coefficient cases. This uses the explicit discriminant
+condition rather than asking which parameter must vanish to produce it.
+
 ## When no method succeeds
 
 `integrate` returns the integral **unevaluated**: an integral value that can still be
@@ -330,6 +338,53 @@ profile of the slow tail (65 shared completions) found essentially flat
 retired instructions on the earlier patch despite the wall-time variation.
 With the optimized retry and numeric-identity fast path in the matcher,
 all 65 used fewer instructions; the total fell 35.6%.
+
+## Real radical coordinates and finite parameter cases
+
+When the existing automatic algorithms and OSR rules leave a term held,
+try a real algebraic change of coordinate. A positive root of a linear
+fractional function is an invertible rational chart after raising it to
+its degree. For a quadratic square root, an Euler chart through a known
+rational point gives both the old coordinate and the radical as rational
+functions of the new coordinate. A bounded sequence of changes can
+rationalize nested radicals. The inverse needs a nonzero determinant;
+if the zero-determinant fraction is constant and nonpositive, the
+positive-base chart already excludes that case. The positive-base and
+derivative guards survive pullback, and
+an independent derivative check must accept the candidate. This is not a
+general algebraic-function integrator and does not affect explicit method
+selection. A complementary reduction needs no rational point on a
+quadratic conic: write a bounded polynomial numerator in `z=Q'(x)`,
+replace even powers using `z^2=4aQ+b^2-4ac`, and integrate odd terms
+with `dQ = z dx`. For even terms a differentiated product reduces the
+power of `Q` toward the reciprocal square root (or eliminates negative
+powers). The reciprocal square root uses logarithms for an upward
+quadratic and an arcsine for a downward one. Repeated roots, zero
+quadratic coefficient, and zero linear coefficient have separate
+branches. The result is checked with its real positive-base guard.
+
+On finite paths, a parameter-only split can occur inside a sum or
+product in the primitive, not just at the top level. Evaluate the two
+endpoints in each branch only after checking continuity of both the
+integrand and primitive under that branch's conditions. A branch that
+still cannot be checked keeps the original definite integral. In
+particular, a product of exponentials with opposite rates can use a
+linear primitive when the two rates coincide; no division by their
+difference is made in that case.
+
+For a product or power with a transcendental coordinate `u`, the final
+fallback can divide by `u'` and try the algorithms on the resulting
+expression in `u`. It proceeds only after exact cancellation removes every
+other occurrence of the old integration variable. Pullback retains the
+construction guards, and the original integrand is checked against the
+derivative of the result. If that fails, the integrand stays unevaluated.
+
+For a polynomial times an exponential, sine, cosine, sinh, or cosh of
+an affine phase, integration by parts lowers the polynomial degree.
+The recurrence can use rational functions of the parameters as
+coefficients. It divides by the phase slope only in the nonzero branch;
+when the slope vanishes, the mode is a constant times the ordinary
+polynomial primitive. The original integrand is checked by differentiation.
 
 ## Transcendental integration (2026-12-17)
 

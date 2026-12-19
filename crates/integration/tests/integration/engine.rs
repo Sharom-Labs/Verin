@@ -1,5 +1,5 @@
 //! The engine as these tests see it: the API the `verin` crate re-exports,
-//! and a registry of only the areas the tests use (core-functions, elementary-functions, sets, conditions, algebra, algebraic-numbers, calculus, integration, rewriting, simplification, printing, parsing, checking).
+//! and a registry of only the areas the tests use (core-functions, elementary-functions, sets, conditions, algebra, algebraic-numbers, calculus, incomplete, integration, rewriting, simplification, printing, parsing, checking).
 //! Not the `verin` crate itself, which links every area: an edit to an
 //! area not listed here does not rebuild these tests.
 
@@ -19,6 +19,7 @@ const AREAS: &[Registration] = &[
     verin_algebra::register,
     verin_algebraic_numbers::register,
     verin_calculus::register,
+    verin_incomplete::register,
     verin_integration::register,
     verin_rewriting::register,
     verin_simplification::register,

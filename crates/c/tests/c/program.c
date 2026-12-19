@@ -439,6 +439,48 @@ int main(void) {
     CHECK(verin_derivative(ctx, primitive, x, NULL, &back) == VERIN_OK);
     CHECK(back == monomial);
 
+    /* The same generated entry point finds a complete real radical primitive. */
+    verin_expression coordinate = VERIN_NO_EXPRESSION;
+    CHECK(verin_symbol(ctx, "radical_x", 9, &real, &coordinate) == VERIN_OK);
+    verin_integrate_options_init(&integration);
+    CHECK(verin_integrate(ctx, parse(ctx, "sqrt(radical_x + sqrt(radical_x))"),
+                          coordinate, &integration, &primitive) == VERIN_OK);
+    bool complete = false;
+    CHECK(verin_is_complete(ctx, primitive, NULL, &complete) == VERIN_OK);
+    CHECK(complete);
+    CHECK(verin_integrate(ctx, parse(ctx, "(2*radical_x^2 + 3)^(-5/2)"),
+                          coordinate, &integration, &primitive) == VERIN_OK);
+    CHECK(verin_is_complete(ctx, primitive, NULL, &complete) == VERIN_OK);
+    CHECK(complete);
+
+    CHECK(verin_integrate(ctx,
+                          parse(ctx, "arctan(3*radical_x)^(5/2)/(1+9*radical_x^2)"),
+                          coordinate, &integration, &primitive) == VERIN_OK);
+    CHECK(verin_is_complete(ctx, primitive, NULL, &complete) == VERIN_OK);
+    CHECK(complete);
+
+    verin_expression radical_a;
+    CHECK(verin_symbol(ctx, "radical_a", 9, &real, &radical_a) == VERIN_OK);
+    CHECK(verin_integrate(ctx,
+                          parse(ctx, "sqrt((radical_a-radical_x)/(radical_a+radical_x))/radical_x"),
+                          coordinate, &integration, &primitive) == VERIN_OK);
+    CHECK(verin_is_complete(ctx, primitive, NULL, &complete) == VERIN_OK);
+    CHECK(complete);
+
+    CHECK(verin_integrate(ctx,
+                          parse(ctx, "(2+radical_x)^2*exp(radical_a*radical_x)"),
+                          coordinate, &integration, &primitive) == VERIN_OK);
+    CHECK(verin_is_complete(ctx, primitive, NULL, &complete) == VERIN_OK);
+    CHECK(complete);
+
+    verin_expression radical_b;
+    CHECK(verin_symbol(ctx, "radical_b", 9, &real, &radical_b) == VERIN_OK);
+    CHECK(verin_integrate(ctx,
+                          parse(ctx, "1/(radical_a*radical_x^2+radical_b*radical_x+1)"),
+                          coordinate, &integration, &primitive) == VERIN_OK);
+    CHECK(verin_is_complete(ctx, primitive, NULL, &complete) == VERIN_OK);
+    CHECK(complete);
+
     /* A definite integral uses the same shared options, and can be
        enclosed before its symbolic result is forced. */
     verin_value* over = verin_value_new_expression(parse(ctx, "(0, 2)"));
@@ -449,6 +491,16 @@ int main(void) {
     CHECK(verin_numeric(ctx, definite, NULL, &integral_ball) == VERIN_OK);
     CHECK(verin_evaluate(ctx, definite, &definite) == VERIN_OK);
     CHECK(definite == parse(ctx, "4"));
+    verin_value_free(over);
+
+    /* A parameter split can occur inside the antiderivative's product. */
+    verin_expression rate;
+    CHECK(verin_symbol(ctx, "rate", 4, &real, &rate) == VERIN_OK);
+    over = verin_value_new_expression(parse(ctx, "(0, 1)"));
+    integration.over = over;
+    CHECK(verin_integrate(ctx, parse(ctx, "2*exp(rate*t)"), t, &integration, &definite) == VERIN_OK);
+    CHECK(verin_is_complete(ctx, definite, NULL, &complete) == VERIN_OK);
+    CHECK(complete);
     verin_value_free(over);
 
     verin_to_text_options latex;

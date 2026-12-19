@@ -244,3 +244,71 @@ fn path_guards() {
         Ok(())
     });
 }
+
+#[test]
+#[ignore = "slow: rationalization and independent derivative checks"]
+fn rationalized_real_radicals_have_checked_primitives() {
+    use crate::engine::*;
+    with_plain_ctx(|ctx| {
+        declare(ctx, &[("x", "Reals")]);
+        let x = parse(ctx, "x");
+        for source in [
+            "sqrt(x+sqrt(x))",
+            "(2*x+3+sqrt(4*x+5))^(3/2)",
+            "1/(x+sqrt(x+1))",
+            "sqrt((x+1)/(x+2))/x",
+        ] {
+            let input = parse(ctx, source);
+            let primitive = integrate_with(ctx, input, "x", "auto")?;
+            assert!(
+                ctx.is_complete(primitive, IsCompleteOptions::default())?,
+                "{source}: {}",
+                text(ctx, primitive)
+            );
+            let check = ctx.registry().checkers(ctx.operation("integrate").unwrap())[0];
+            assert!(
+                check(
+                    ctx,
+                    &[Value::Expr(input), Value::Expr(x)],
+                    &Value::Expr(primitive)
+                )? <= EvidenceLevel::NumericallyChecked,
+                "{source}"
+            );
+        }
+        Ok(())
+    });
+}
+
+#[test]
+#[ignore = "slow: generic conic coefficient and discriminant cases"]
+fn quadratic_half_powers_reduce_even_and_odd_parts() {
+    use crate::engine::*;
+    with_plain_ctx(|ctx| {
+        declare(
+            ctx,
+            &[
+                ("x", "Reals"),
+                ("a", "Reals"),
+                ("b", "Reals"),
+                ("c", "Reals"),
+                ("d", "Reals"),
+                ("e", "Reals"),
+            ],
+        );
+        for f in [
+            "1/(a*x^2+b*x+c)^(5/2)",
+            "(d+e*x)/sqrt(a+b*x+c*x^2)",
+            "1/sqrt(a+b*x+c*x^2)",
+            "(x^2+x+1)*sqrt(2*x^2+3)",
+        ] {
+            let input = parse(ctx, f);
+            let primitive = integrate_with(ctx, input, "x", "auto")?;
+            assert!(
+                ctx.is_complete(primitive, IsCompleteOptions::default())?,
+                "{f}: {}",
+                text(ctx, primitive)
+            );
+        }
+        Ok(())
+    });
+}
