@@ -828,12 +828,30 @@ impl<'i, 'c, 'w> Rubi<'i, 'c, 'w> {
         }
     }
 
-    /// `∫ f` by the rules, else by the algorithms; possibly partial.
+    /// `∫ f` by the rules, else by the algorithms; possibly partial. A rule
+    /// that leaves an integral unevaluated does not preempt a complete
+    /// answer from the algorithms; it is kept only if they have none.
     async fn anything(&self, agenda: &Agenda, f: Expr, depth: u32) -> Result<Option<Expr>, Error> {
-        if let Some(found) = agenda.solve(f, depth).await? {
-            return Ok(Some(found));
+        let ctx = self.ctx();
+        let mark = self.citations.borrow().len();
+        let found = agenda.solve(f, depth).await?;
+        if let Some(value) = found
+            && verin_rewriting::is_complete(ctx, value)?
+        {
+            return Ok(Some(value));
         }
-        self.algorithms(f)
+        let cited: Vec<Citation> = self.citations.borrow_mut().drain(mark..).collect();
+        let algorithm = self.algorithms(f)?;
+        if let Some(value) = algorithm
+            && verin_rewriting::is_complete(ctx, value)?
+        {
+            return Ok(Some(value));
+        }
+        if found.is_some() {
+            self.citations.borrow_mut().extend(cited);
+            return Ok(found);
+        }
+        Ok(algorithm)
     }
 
     fn algorithms(&self, f: Expr) -> Result<Option<Expr>, Error> {
