@@ -172,6 +172,7 @@ fn nested_tower<const I: usize>(session: &Session<'_, '_>) -> Result<String, Err
             "(1-x*exp(x)/((1+exp(x))*(1+log(1+exp(x)))^2))*exp(1/(1+log(1+exp(x))))",
             "(1+x*(1+1/(2*x)-1/(x*(1+log(x))^2)))*exp(x+log(x)/2+1/(1+log(x)))",
             "(log(1+exp(x))+1/(1+exp(x))^2)/(1+x)+log(1+x)*(exp(x)/(1+exp(x))-2*exp(x)/(1+exp(x))^3)",
+            "(1+x*(1+(1/2-1/(1+log(1+exp(x)))^2)*exp(x)/(1+exp(x))))*exp(x+log(1+exp(x))/2+1/(1+log(1+exp(x))))",
         ][I],
     )
 }
@@ -411,6 +412,7 @@ pub(crate) fn programs() -> Vec<(String, crate::session::Program)> {
         ("decaying-over-nested-logarithm", nested_tower::<4>),
         ("fractional-logarithmic-rate", nested_tower::<5>),
         ("joint-limited-logarithmic-rates", nested_tower::<6>),
+        ("shifted-logarithmic-rate", nested_tower::<7>),
         ("rational-keyhole", contour::<0>),
         ("fourier-semicircle", contour::<1>),
         ("logarithmic-keyhole", contour::<2>),

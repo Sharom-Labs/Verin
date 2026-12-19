@@ -6,6 +6,7 @@ mod coordinates;
 mod independent;
 mod limited;
 mod log_derivative;
+mod shifted;
 use crate::polynomial::Pair;
 use tower::{Decision, Obstruction, Partition, Tower};
 use verin_kernel::StandardDomain;
@@ -147,6 +148,17 @@ impl Lower<'_, '_> {
         h: &F,
         f: &F,
     ) -> Result<Option<Result<F, usize>>, Error> {
+        self.exponential_with_log(upper, h, f, None)
+    }
+
+    fn exponential_with_log(
+        &self,
+        upper: &K<'_, '_>,
+        h: &F,
+        f: &F,
+        log: Option<&shifted::LogRate<'_>>,
+    ) -> Result<Option<Result<F, usize>>, Error> {
+        debug_assert!(log.is_none() || self.exp && self.previous.is_none());
         if self.previous.is_some()
             && let Some(solution) = independent::exponential(self, upper, h, f)?
         {
@@ -155,6 +167,7 @@ impl Lower<'_, '_> {
         let k = &self.qx;
         let (hn, hd) = self.parts(h)?;
         let grows = hn.degree_or_zero() > hd.degree_or_zero();
+        let mut lower_log = None;
         if !grows
             && !self.exp
             && let Some(previous) = &self.previous
@@ -177,36 +190,72 @@ impl Lower<'_, '_> {
                     k.check()?;
                     return Ok(None);
                 };
-                let log_derivative::Product::Value(gauge) = log_derivative::rational_product(
+                let gauge = log_derivative::rational_product(
                     k,
                     [self.argument.clone()],
                     std::slice::from_ref(&c),
-                )?
-                else {
-                    return Ok(None);
-                };
-                let gauge = self.promote(upper, &gauge)?;
-                let shift = self.promote(upper, &k.multiply(&k.rational(&c), &self.h)?)?;
-                let h = upper.subtract(h, &shift)?;
-                let f = upper.multiply(f, &gauge)?;
-                return match self.exponential(upper, &h, &f)? {
-                    Some(Ok(y)) => Ok(Some(Ok(upper.divide(&y, &gauge)?))),
-                    other => Ok(other),
-                };
-            }
-            if !k.is_zero(&infinity) && log_derivative::in_span(previous, k, &infinity)? {
+                )?;
+                match gauge {
+                    log_derivative::Product::Value(gauge) => {
+                        let gauge = self.promote(upper, &gauge)?;
+                        let shift = self.promote(upper, &k.multiply(&k.rational(&c), &self.h)?)?;
+                        let h = upper.subtract(h, &shift)?;
+                        let f = upper.multiply(f, &gauge)?;
+                        return match self.exponential(upper, &h, &f)? {
+                            Some(Ok(y)) => Ok(Some(Ok(upper.divide(&y, &gauge)?))),
+                            other => Ok(other),
+                        };
+                    }
+                    log_derivative::Product::Irrational
+                        if previous.exp && previous.previous.is_none() =>
+                    {
+                        let rate = k.multiply(&k.rational(&c), &self.h)?;
+                        let exact = k.subtract(&infinity, &rate)?;
+                        let eta = previous.promote(k, &previous.h)?;
+                        let ratio = k.divide(&exact, &eta)?;
+                        if k.is_constant(&ratio) {
+                            let Some(power) = k.as_rational(&ratio) else {
+                                k.check()?;
+                                return Ok(None);
+                            };
+                            let t = k.parameter(previous.axis)?;
+                            match log_derivative::rational_product(
+                                k,
+                                [self.argument.clone(), t],
+                                &[c.clone(), power],
+                            )? {
+                                log_derivative::Product::Irrational => {}
+                                // A homogeneous mode at primitive infinity
+                                // would need a different degree bound.
+                                _ => return Ok(None),
+                            }
+                        }
+                        lower_log = Some(shifted::LogRate {
+                            argument: &self.argument,
+                            scale: c,
+                        });
+                    }
+                    _ => return Ok(None),
+                }
+            } else if !k.is_zero(&infinity) && log_derivative::in_span(previous, k, &infinity)? {
                 return Ok(None);
             }
         }
         let h = hn;
         let (a, divisor) = self.parts(f)?;
         let mut d = divisor.clone();
+        if let Some(log) = log {
+            let Some(bound) = shifted::normal_bound(self, log, d)? else {
+                return Ok(None);
+            };
+            d = bound;
+        }
         if self.exp && !k.is_zero(&hd.coefficient(k, 0)) {
             let at_zero = k.divide(&h.coefficient(k, 0), &hd.coefficient(k, 0))?;
             // An extra pole at t=0 needs a homogeneous leading
             // coefficient for D + h(0) - n*eta. Specializing at the
             // exponential prime commutes with D on regular functions.
-            let order = match log_derivative::resonance(self, &at_zero, -1, false)? {
+            let order = match shifted::resonance(self, &at_zero, -1, log)? {
                 log_derivative::Resonance::None => None,
                 log_derivative::Resonance::Limit => return Ok(None),
                 log_derivative::Resonance::Mode { index, .. } => Some(index),
@@ -234,8 +283,17 @@ impl Lower<'_, '_> {
         let derivative_multiplier = p::multiply(k, &hd, &d)?;
         let target = p::multiply(k, &target, &hd)?;
         if !grows {
-            let Some(solution) =
-                bounded::solve(self, &derivative_multiplier, &m, target, d.degree_or_zero())?
+            let Some(solution) = bounded::solve(
+                self,
+                &derivative_multiplier,
+                &m,
+                target,
+                bounded::Bounds {
+                    denominator_degree: d.degree_or_zero(),
+                    log,
+                    lower_log: lower_log.as_ref(),
+                },
+            )?
             else {
                 return Ok(None);
             };

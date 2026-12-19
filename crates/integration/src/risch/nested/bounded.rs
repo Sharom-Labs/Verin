@@ -5,13 +5,24 @@
 //! the lower coefficients determine it or give an exact obstruction.
 use super::*;
 
+pub(super) struct Bounds<'a, 'b> {
+    pub(super) denominator_degree: usize,
+    pub(super) log: Option<&'a shifted::LogRate<'b>>,
+    pub(super) lower_log: Option<&'a shifted::LogRate<'b>>,
+}
+
 pub(super) fn solve(
     lower: &Lower<'_, '_>,
     v: &P,
     m: &P,
     target: P,
-    denominator_degree: usize,
+    bounds: Bounds<'_, '_>,
 ) -> Result<Option<Result<P, usize>>, Error> {
+    let Bounds {
+        denominator_degree,
+        log,
+        lower_log,
+    } = bounds;
     let k = &lower.qx;
     let shift = v.degree_or_zero();
     let lead = v.leading_coefficient(k);
@@ -19,7 +30,7 @@ pub(super) fn solve(
     let mut degree = target.degree().and_then(|n| n.checked_sub(shift));
     let mut homogeneous = None;
     if lower.exp {
-        match log_derivative::resonance(lower, &at_infinity, 1, true)? {
+        match shifted::resonance(lower, &at_infinity, 1, log)? {
             log_derivative::Resonance::None => {}
             log_derivative::Resonance::Limit => return Ok(None),
             log_derivative::Resonance::Mode {
@@ -87,7 +98,7 @@ pub(super) fn solve(
                     if k.is_zero(f) {
                         Ok(Some(Ok(k.zero())))
                     } else {
-                        previous.exponential(k, &q, f)
+                        previous.exponential_with_log(k, &q, f, lower_log)
                     }
                 };
                 let a = solve(&f0)?;

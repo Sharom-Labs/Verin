@@ -114,6 +114,10 @@ fn risch_tower_obstruction_families() {
         ("exp(x+1/(1+log(x)))", Some("exponential power")),
         ("exp(1/(1+log(x)))", Some("exponential power")),
         (
+            "exp(x+log(1+exp(x))/2+1/(1+log(1+exp(x))))",
+            Some("exponential power"),
+        ),
+        (
             "exp(x^2+log(1+exp(x))+1/(1+log(1+exp(x))))",
             Some("exponential power"),
         ),

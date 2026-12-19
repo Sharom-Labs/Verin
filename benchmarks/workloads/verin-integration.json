@@ -129,6 +129,24 @@
     }
    },
    {
+    "id": "verin:integrate:shifted-logarithmic-rate",
+    "title": "Fractional logarithmic rate over an exponential generator",
+    "source": {
+     "kind": "verin",
+     "pointer": "crates/benchmarks/src/programs/integration.rs",
+     "license": "MIT OR Apache-2.0 OR BSD-3-Clause",
+     "redistributable": true
+    },
+    "program": {
+     "language": "rust",
+     "function": "integration::nested_tower::<7>"
+    },
+    "translation": "Check a primitive whose leading RDE coefficient includes a logarithmic derivative with no rational gauge.",
+    "expected": {
+     "text": "complete, checked derivative"
+    }
+   },
+   {
     "id": "verin:integrate:rational-keyhole",
     "title": "Half-line rational integral with repeated poles",
     "source": {
