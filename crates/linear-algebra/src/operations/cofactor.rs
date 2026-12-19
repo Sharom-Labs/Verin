@@ -2,10 +2,10 @@
 //!
 //! A cofactor is `(−1)^(row+column)` times the determinant of the matrix
 //! without that row and column. The adjugate (the transposed cofactor
-//! matrix) is division-free: from fraction-free Gauss-Jordan for full rank,
-//! zero below rank `n − 1`, and Cayley-Hamilton at rank `n − 1` (see
-//! `domain::adjugate`); outside the entry domain, Cayley-Hamilton on
-//! expressions. Entries are expanded; the matrix's guards carry over.
+//! matrix) is division-free: shared minors or a rank-dependent method in
+//! the entry domain (see `domain::adjugate`), and Cayley-Hamilton on
+//! expressions outside it. Entries are expanded; the matrix's guards carry
+//! over.
 
 use verin_kernel::{Ctx, Error, Expr, Value};
 
