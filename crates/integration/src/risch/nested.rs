@@ -23,6 +23,26 @@ pub(super) struct Lower<'c, 'w> {
 }
 
 impl Lower<'_, '_> {
+    /// An exact constant has primitive c*x in every admitted field.
+    fn constant_primitive(&self, upper: &K<'_, '_>, c: &F) -> Result<Option<F>, Error> {
+        if upper.is_zero(c) {
+            return Ok(Some(upper.zero()));
+        }
+        if !upper.is_constant(c) {
+            return Ok(None);
+        }
+        let mut base = self;
+        while let Some(previous) = &base.previous {
+            base = previous;
+        }
+        let x = base.parameters[0];
+        let index = self
+            .parameters
+            .partition_point(|p| upper.ctx.compare(*p, x).is_lt());
+        let axis = index + usize::from(index >= self.axis);
+        upper.multiply(c, &upper.parameter(axis)?).map(Some)
+    }
+
     fn coefficients(&self, poly: &Multi) -> Result<P, Error> {
         let mut groups = Vec::<Vec<_>>::new();
         for (m, c) in poly.terms() {
@@ -259,6 +279,9 @@ impl Lower<'_, '_> {
         h: &F,
         f: &F,
     ) -> Result<Decision<(F, F)>, Error> {
+        if let Some(v) = self.constant_primitive(upper, f)? {
+            return Ok(Decision::Elementary((v, upper.zero())));
+        }
         let k = &self.qx;
         let (a, d) = self.parts(f)?;
         let Partition { rest, normal, .. } = tower::partition(k, &a, &d, self.exp)?;
@@ -346,6 +369,15 @@ impl Lower<'_, '_> {
             Decision::Elementary(value) => value,
             other => return Ok(other),
         };
+        if k.is_zero(&constant) {
+            return Ok(Decision::Elementary((w, upper.zero())));
+        }
+        if k.is_constant(&constant) {
+            let c = self.promote(upper, &constant)?;
+            if let Some(v) = self.constant_primitive(upper, &c)? {
+                return Ok(Decision::Elementary((upper.add(&w, &v)?, upper.zero())));
+            }
+        }
         if !self.exp {
             let mut rates = limited.into_iter().cloned().collect::<Vec<_>>();
             rates.push(self.h.clone());
@@ -521,6 +553,9 @@ impl Lower<'_, '_> {
     }
 
     fn primitive(&self, upper: &K<'_, '_>, value: &F) -> Result<Decision<F>, Error> {
+        if let Some(v) = self.constant_primitive(upper, value)? {
+            return Ok(Decision::Elementary(v));
+        }
         let k = &self.qx;
         let (a, d) = self.parts(value)?;
         let mut partition = tower::partition(k, &a, &d, self.exp)?;
