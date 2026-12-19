@@ -56,6 +56,11 @@ fn large_coefficients_are_exact() {
         let fibonacci = integers(ctx, &[&[1, 1], &[1, 0]]);
         let result = text(ctx, power(ctx, fibonacci, 100)?);
         assert!(result.starts_with("matrix((573147844013817084101, 354224848179261915075)"));
+
+        // (-1 + i)^8 = 16. The 129th power has a negative real component.
+        let gaussian = matrix(ctx, &[&["-1 + I"]]);
+        let expected = matrix(ctx, &[&["-18446744073709551616 + 18446744073709551616*I"]]);
+        assert_eq!(text(ctx, power(ctx, gaussian, 129)?), text(ctx, expected));
         Ok(())
     });
 }
