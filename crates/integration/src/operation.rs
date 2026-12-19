@@ -438,34 +438,7 @@ impl Integrator<'_, '_> {
             match attempt {
                 Ok((_, Some(found))) => known.push(found),
                 Ok((rest, None)) => {
-                    if self.method == Method::Automatic {
-                        let mut remaining = Vec::new();
-                        for (index, &term) in unknown.iter().enumerate() {
-                            match crate::algebraic::integrate(self, term) {
-                                Ok(Some(found)) => known.push(found),
-                                Ok(None) => remaining.push(term),
-                                Err(error) => {
-                                    return Err(self.partial(
-                                        depth,
-                                        e,
-                                        error,
-                                        &known,
-                                        [&remaining, &unknown[index..], &[]],
-                                    ));
-                                }
-                            }
-                        }
-                        if known.is_empty() {
-                            return Ok(None);
-                        }
-                        if !remaining.is_empty() {
-                            known.push(self.unevaluated(builder.add(&remaining)?)?);
-                        }
-                    } else if known.is_empty() {
-                        return Ok(None);
-                    } else {
-                        known.push(self.unevaluated(rest)?);
-                    }
+                    return self.finish_remainder(depth, e, rest, &unknown, known);
                 }
                 Err(error) => {
                     return Err(self.partial(depth, e, error, &known, [&unknown, &[], &[]]));
@@ -476,6 +449,49 @@ impl Integrator<'_, '_> {
             return Ok(None);
         }
         builder.add(&known).map(Some)
+    }
+
+    /// Last resort: leave the already successful algorithm and OSR
+    /// paths free of the coordinate search and its error handling.
+    #[cold]
+    #[inline(never)]
+    fn finish_remainder(
+        &self,
+        depth: u32,
+        input: Expr,
+        rest: Expr,
+        unknown: &[Expr],
+        mut known: Vec<Expr>,
+    ) -> Result<Option<Expr>, Error> {
+        let builder = self.builder(Vec::new())?;
+        if self.method == Method::Automatic {
+            let mut remaining = Vec::new();
+            for (index, &term) in unknown.iter().enumerate() {
+                match crate::algebraic::integrate(self, term) {
+                    Ok(Some(found)) => known.push(found),
+                    Ok(None) => remaining.push(term),
+                    Err(error) => {
+                        return Err(self.partial(
+                            depth,
+                            input,
+                            error,
+                            &known,
+                            [&remaining, &unknown[index..], &[]],
+                        ));
+                    }
+                }
+            }
+            if !known.is_empty() && !remaining.is_empty() {
+                known.push(self.unevaluated(builder.add(&remaining)?)?);
+            }
+        } else if !known.is_empty() {
+            known.push(self.unevaluated(rest)?);
+        }
+        if known.is_empty() {
+            Ok(None)
+        } else {
+            builder.add(&known).map(Some)
+        }
     }
 
     fn partial(
