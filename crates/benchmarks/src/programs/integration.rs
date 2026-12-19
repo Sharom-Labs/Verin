@@ -147,6 +147,18 @@ fn symbolic_quadratic_radical<const I: usize>(session: &Session<'_, '_>) -> Resu
     )
 }
 
+fn bondarenko_radical<const I: usize>(session: &Session<'_, '_>) -> Result<String, Error> {
+    let x = declared(session.ctx(), "x", "Reals")?;
+    checked_real_primitive(
+        session,
+        x,
+        [
+            "1/(sqrt(1+x)*(x+sqrt(1+sqrt(1+x))))",
+            "x/(x+sqrt(1-sqrt(1+x)))",
+        ][I],
+    )
+}
+
 fn finite_affine_parts(session: &Session<'_, '_>) -> Result<String, Error> {
     let ctx = session.ctx();
     let x = declared(ctx, "x", "Reals")?;
@@ -216,6 +228,8 @@ pub(crate) fn programs() -> Vec<(String, crate::session::Program)> {
     const RISCH: &str = "sympy-bench:benchmarks.integrate:";
     const MANUAL: &str = "sympy-bench:benchmarks.manualintegrate:";
     let mut programs: Vec<(String, crate::session::Program)> = vec![
+        ("rubi:Bondarenko:9".into(), bondarenko_radical::<0>),
+        ("rubi:Bondarenko:11".into(), bondarenko_radical::<1>),
         (
             "verin:integrate:hermite-checkpoint".into(),
             hermite_repeated_denominator,

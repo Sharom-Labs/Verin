@@ -4439,27 +4439,6 @@
    }
   },
   {
-   "id": "rubi:Bondarenko:9",
-   "source": "rubi",
-   "pointer": "Rubi MathematicaSyntaxTestSuite, 0 Independent test suites, rubi:Bondarenko:9",
-   "redistributable": true,
-   "blocked_on": [
-    "integration"
-   ],
-   "references": {
-    "sympy": {
-     "run": "sympy-1.14.0-slow-corpus-2026-12-14",
-     "instructions": 29728456392,
-     "seconds": 6.724909208
-    },
-    "symrs": {
-     "run": "symrs-547ea04-slow-corpus-2026-12-14",
-     "instructions": 2320800097,
-     "seconds": 0.212345
-    }
-   }
-  },
-  {
    "id": "sympy-test:integrals/tests/test_failing_integrals.py::test_issue_14078b",
    "source": "sympy-tests",
    "pointer": "sympy/integrals/tests/test_failing_integrals.py::test_issue_14078b",
@@ -5065,27 +5044,6 @@
      "run": "symrs-547ea04-slow-corpus-2026-12-14",
      "instructions": 2097942036,
      "seconds": 0.222274166
-    }
-   }
-  },
-  {
-   "id": "rubi:Bondarenko:11",
-   "source": "rubi",
-   "pointer": "Rubi MathematicaSyntaxTestSuite, 0 Independent test suites, rubi:Bondarenko:11",
-   "redistributable": true,
-   "blocked_on": [
-    "integration"
-   ],
-   "references": {
-    "sympy": {
-     "run": "sympy-1.14.0-slow-corpus-2026-12-14",
-     "instructions": 24870195758,
-     "seconds": 5.390531542
-    },
-    "symrs": {
-     "run": "symrs-547ea04-slow-corpus-2026-12-14",
-     "instructions": 1906642233,
-     "seconds": 0.167853167
     }
    }
   },
