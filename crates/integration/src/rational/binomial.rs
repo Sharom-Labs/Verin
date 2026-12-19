@@ -140,7 +140,7 @@ fn separated(
     k: &ParameterField<'_, '_>,
     e: Expr,
     f: &Fraction,
-    binomials: &[(usize, K, Polynomial<K>)],
+    binomials: &[BinomialFactor],
     depth: u32,
 ) -> Result<Option<Expr>, Error> {
     let ctx = i.ctx;
@@ -216,6 +216,10 @@ fn separated(
     crate::cases::split(i, builder, e, generic, &conditions, depth).map(Some)
 }
 
+/// A binomial factor `xⁿ + c` as `(n, c, (xⁿ + c)ᵐ)`, with its power `m`
+/// in the denominator.
+type BinomialFactor = (usize, K, Polynomial<K>);
+
 /// The distinct binomials `xⁿ + c` (`n ≥ 3`, `c` not zero) among the monic
 /// irreducible factors of `d`, each with its power in `d`, when every other
 /// factor has degree at most two; `None` when there is none, or the only
@@ -223,11 +227,11 @@ fn separated(
 fn binomial_factors(
     k: &ParameterField<'_, '_>,
     d: &Polynomial<K>,
-) -> Result<Option<Vec<(usize, K, Polynomial<K>)>>, Error> {
+) -> Result<Option<Vec<BinomialFactor>>, Error> {
     if d.degree_or_zero() < 3 {
         return Ok(None);
     }
-    let mut found: Vec<(usize, K, Polynomial<K>)> = Vec::new();
+    let mut found: Vec<BinomialFactor> = Vec::new();
     for (index, part) in poly::square_free(k, d)?.into_iter().enumerate() {
         if part.degree_or_zero() <= 2 {
             continue;
