@@ -3,7 +3,9 @@ name = "verin-kernel"
 version.workspace = true
 edition.workspace = true
 license.workspace = true
-publish = false
+repository.workspace = true
+exclude.workspace = true
+description = "Internal part of Verin: expression nodes, the workspace store, construction, and dispatch. No stability promise; depend on the verin crate instead."
 
 # Tests live in tests/ (one binary per crate); no unit-test target.
 [lib]
@@ -14,7 +16,7 @@ verin-arithmetic.workspace = true
 verin-execution.workspace = true
 
 [dev-dependencies]
-verin-test-support.workspace = true
+verin-test-support = { path = "../test-support" }
 
 [lints]
 workspace = true
