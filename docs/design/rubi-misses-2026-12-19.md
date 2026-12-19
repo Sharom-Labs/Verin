@@ -284,6 +284,55 @@ last of the changes above (which completed 12 more of the first kind):
 | Cube and higher roots (`x^(5/3)/(b x + a)`, `∛(a + b x)/∛(c + d x)`): the chart gives a rational function whose cubic denominator has parameters | 27 |
 | Symbolic exponents and proportional radicands (`√(b x + b c/d)`) | 6 |
 
+## Follow-up: binomial denominators and partial answers
+
+Measured on the same sample and limits, against main after the previous
+follow-up. Four general changes:
+
+1. **Binomial denominators over the parameters.** A factor `xⁿ + c`
+   (`n` = 3, 4, 6, or 8) with `c` free of `x` gives residues of degree `n`
+   over the parameters, which the logarithmic algorithm does not split.
+   Where `c/κ > 0`, `x = ρ s` with `ρ = (c/κ)^(1/n)` makes it a multiple
+   of `sⁿ + κ`, which splits over ℚ (`κ = ±1`, `4`, or `27`, by `n` and the
+   sign of `c`); the answer is split on the sign of `c` and where `c` or the
+   leading coefficient vanishes. Several binomials are first separated by
+   partial fractions. A denominator over ℚ with a numerator over the
+   parameters is integrated by linearity in the parameters, with no
+   condition on them (see [integration](integration.md)).
+2. **Rubi after a partial answer in `auto`.** Rubi's full search with the
+   changes of coordinates now also runs when the remainder's changes of
+   coordinates leave a partial answer, and on the whole input when the
+   rational algorithm leaves a case unevaluated.
+3. **Proportional radicands.** `u^p v^r` with `u = k v` is one radical of
+   `v` for any exponents (`(b c + b d x)^(1/3)` and `√(c + d x)`).
+4. **Binomial differentials with a fractional power of `x`** answer where
+   `x > 0`, the only place the integrand is real.
+
+| | Before | After |
+|---|---:|---:|
+| `method="rubi"` complete | 852 | 882 |
+| `method="auto"` complete | 1,028 | 1,118 |
+| Either | 1,066 | 1,124 |
+| Only `method="rubi"` | 38 | 6 |
+| Refuted by the checker | 0 | 0 |
+| Rows with a method out of time (2 s) | 62 | 55 |
+
+The 121 new method answers are all checked (116 numerically, 5 proved).
+One Rubi row, 1.1.1.3 #1100, ran out of time in the sample run; it takes
+1.6 to 1.8 s with either build and completes with both when run alone. On
+the 813 problems both methods completed before, run one at a time, the
+instructions retired fall from 379.3 to 378.4 billion; 10 problems fall by
+more than 5% and 4 rise by more: 7.1.5 #59 (36%), 1.2.3.2 #130 (14%),
+1.1.1.2 #500 (9%), and 1.1.3.2 #1769 (7%). In each, a method that failed
+early on an intermediate integral now completes it, and the answer comes
+through another route.
+
+Of the 19 sample rows whose chart leaves a cubic or higher denominator with
+parameters, 12 now complete. Of the rest, 1.1.3.8 #413 completes in 7.7 s,
+three more of 1.1.3.8 (#173, #193, #493) run out of time, one needs
+`x⁵ + a⁵` and one `x⁸ + c` with `c > 0` (real factors with `√5` or
+`cos(π/8)`), and 1.1.2.4 #1105 ends elsewhere.
+
 ## Reproduction
 
 `VERIN_RUBI_PROBLEMS` names the sample TSV (problem id, parameter names,
