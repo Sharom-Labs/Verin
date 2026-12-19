@@ -597,6 +597,24 @@
     }
    },
    {
+    "id": "verin:integrate:rational-logarithm-removable-poles",
+    "title": "Rational logarithm with removable real poles",
+    "source": {
+     "kind": "verin",
+     "pointer": "crates/benchmarks/src/programs/integration.rs",
+     "license": "MIT OR Apache-2.0 OR BSD-3-Clause",
+     "redistributable": true
+    },
+    "program": {
+     "language": "rust",
+     "function": "integration::contour::<17>"
+    },
+    "translation": "Check the indented contour for log((1+x²)/2)/(x²-1) over the real line against π²/2.",
+    "expected": {
+     "text": "complete, enclosed reference"
+    }
+   },
+   {
     "id": "verin:integrate:oscillatory-tail-quadrature",
     "title": "Certified quadrature of a conditionally convergent oscillatory ray",
     "source": {

@@ -248,6 +248,7 @@ fn contour<const I: usize>(session: &Session<'_, '_>) -> Result<String, Error> {
             "(-∞,∞)",
             "pi*exp(-2)*(3*cos(1)/2+sin(1))",
         ),
+        ("log((x^2+1)/2)/(x^2-1)", "(-∞,∞)", "pi^2/2"),
     ][I];
     let f = parse(ctx, input)?;
     let over = Some(Value::Expr(parse(ctx, bounds)?));
@@ -581,6 +582,7 @@ pub(crate) fn programs() -> Vec<(String, crate::session::Program)> {
         ("half-line-conditional-sine", contour::<14>),
         ("rational-keyhole-variable-origin", contour::<15>),
         ("fourier-symbolic-frequency-and-phase", contour::<16>),
+        ("rational-logarithm-removable-poles", contour::<17>),
         ("oscillatory-tail-quadrature", weighted_quadrature::<0>),
         ("damped-tail-quadrature", weighted_quadrature::<1>),
         ("removable-sine-tail-quadrature", weighted_quadrature::<2>),

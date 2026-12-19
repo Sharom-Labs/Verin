@@ -154,8 +154,15 @@ real boundary the pair contributes twice the real part of `Log(z-r)`.
 A real root contributes its own upper boundary logarithm. Their linear
 combination is analytic in the open upper half-plane, so the real part
 of the semicircle residue sum gives the `log(abs(·))` moment. This
-requires a rational factor with no real poles and degree gap at least
-two. At real zeros and poles of the log argument, the boundary growth
+requires a degree gap of at least two. For a real pole of order $m$
+of the rational factor, the irreducible pole factor to the power $m$
+must divide the reduced log argument’s numerator minus its denominator.
+For an absolute logarithm, the sum is also allowed. This proves that
+the requested logarithm vanishes through the full pole order. The
+auxiliary analytic weights may still have an imaginary or real principal
+part, respectively, which the projection removes. A clockwise indentation
+then leaves half the usual residue contribution at the boundary pole.
+At real zeros and poles of the log argument, the boundary growth
 is logarithmic and the small arcs vanish. For the principal `log`, a
 second analytic weight represents the imaginary part: start with `iπ`
 if the argument is negative at positive infinity, and add signed

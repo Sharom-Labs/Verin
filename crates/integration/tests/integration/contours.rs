@@ -249,6 +249,63 @@ fn removable_fourier_poles_match_finite_quadrature() {
 }
 
 #[test]
+#[ignore = "slow: certified panels around removable rational-log poles"]
+fn rational_log_indentations_match_quadrature() {
+    with_plain_ctx(|ctx| {
+        declare(ctx, &[("x", "Reals")]);
+        let x = parse(ctx, "x");
+        let rat = |n| Rational::from_integer(Integer::from_i64(n));
+        let q = |n, d| Rational::new(Integer::from_i64(n), Integer::from_i64(d), ctx.run());
+        for c in [1, 2, 3] {
+            let f = parse(ctx, &format!("log((x^2+{c}^2)/(1+{c}^2))/(x^2-1)"));
+            let exact = definite(ctx, f, "(-∞,∞)")?;
+            let value = enclosed(ctx, exact)?;
+            let lambda = verin_rewriting::binder::abstract_body(ctx, f, &[x])?;
+            let NodeView::Lambda { body, .. } = ctx.view(lambda)? else {
+                unreachable!()
+            };
+            // Evenness halves the work. Near x=1 the mean-value theorem
+            // bounds the canceled logarithmic ratio by 1. Beyond 64 it
+            // is bounded by 4 log(x)/x², with log(64)<5.
+            let mut area = Ball::from_integer(&Integer::ZERO, 44)?;
+            for (lo, hi) in [(rat(0), q(31, 32)?), (q(33, 32)?, rat(2))]
+                .into_iter()
+                .chain((1..6).map(|j| (rat(1 << j), rat(2 << j))))
+            {
+                let panel = integrate_real(ctx, body, &lo, &hi, 28)?.expect("certified panel");
+                area = area.add(&panel, 44)?;
+            }
+            let area = area.add(&area, 44)?;
+            let error = q(7, 8)?;
+            let (lo, hi) = value.subtract(&area, 44)?.enclosure();
+            assert!(lo <= error && hi >= error.negate(), "c={c}");
+            let reference = enclosed(ctx, parse(ctx, &format!("2*pi*arctan(1/{c})")))?;
+            assert!(value.subtract(&reference, 44)?.contains_zero());
+        }
+        let source = parse(ctx, "log((4*x^2-1)/3)/(x^2-1)");
+        let exact = definite(ctx, source, "(-∞,∞)")?;
+        for (name, reference) in [("real_part", "pi^2"), ("imaginary_part", "-pi*log(3)")] {
+            let head = ctx.registry().function(name).unwrap();
+            let component = enclosed(ctx, ctx.construct(head, &[exact])?)?;
+            assert!(
+                component
+                    .subtract(&enclosed(ctx, parse(ctx, reference))?, 44)?
+                    .contains_zero()
+            );
+        }
+        for f in ["log(-(x^2+1)/2)/(x^2-1)", "log((x^2+1)/2)/(x^2-1)^2"] {
+            let exact = definite(ctx, parse(ctx, f), "(-∞,∞)")?;
+            assert!(
+                !ctx.is_complete(exact, Default::default())?,
+                "{}",
+                text(ctx, exact)
+            );
+        }
+        Ok(())
+    });
+}
+
+#[test]
 #[ignore = "slow: independent certified quadrature across rational logarithm cuts"]
 fn principal_rational_logarithm_agrees_with_piecewise_quadrature() {
     with_plain_ctx(|ctx| {

@@ -645,6 +645,9 @@ int main(void) {
     CHECK(verin_integrate(ctx, parse(ctx, "cos(pi*t)/(t^2-1/4)"), t, &integration, &definite) == VERIN_OK);
     CHECK(verin_evaluate(ctx, definite, &definite) == VERIN_OK);
     CHECK(definite == parse(ctx, "-2*pi"));
+    CHECK(verin_integrate(ctx, parse(ctx, "log((t^2+1)/2)/(t^2-1)"), t, &integration, &definite) == VERIN_OK);
+    CHECK(verin_evaluate(ctx, definite, &definite) == VERIN_OK);
+    CHECK(verin_is_complete(ctx, definite, NULL, &complete) == VERIN_OK && complete);
     verin_value_free(over);
 
     over = verin_value_new_expression(parse(ctx, "(0, ∞)"));

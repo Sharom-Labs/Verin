@@ -498,6 +498,20 @@ def test_keyhole_admits_a_removable_algebraic_logarithmic_pole():
     assert exact("3.489432099819439767").element_of(answer.evaluate().numeric(bits=22).enclosure).always()
 
 
+@pytest.mark.parametrize("whole_line, reference", [
+    (True, "4.934802200544679309"),  # pi²/2
+    (False, "2.467401100272339655"),  # pi²/4
+])
+def test_rational_log_contour_indents_removable_poles(whole_line, reference):
+    from verin import exact, infinity
+
+    source = Expression.parse("log((r^2+1)/2)/(r^2-1)")
+    endpoint = -infinity if whole_line else 0
+    answer = source.integrate(r, over=(endpoint, infinity))
+    assert answer.is_complete()
+    assert exact(reference).element_of(answer.evaluate().numeric(bits=24).enclosure).always()
+
+
 def test_fourier_contour_accounts_for_both_removable_cosine_poles():
     from verin import infinity
 

@@ -173,29 +173,76 @@ impl Contour<'_, '_, '_> {
         let phase_needed = !phase.is_empty() || !absolute && scale.signum() < 0;
         let mut values = Vec::new();
         let mut arguments = Vec::new();
-        if !self.each_pole(a, d, |location, root, jet, _| {
-            match location {
-                RootLocation::Real(_) => return Ok(false),
-                RootLocation::Complex(z) if z.imaginary_lower.signum() >= 0 => {}
+        let mut boundary_values = Vec::new();
+        let mut boundary_arguments = Vec::new();
+        if !self.each_pole(a, d, |location, root, jet, factor| {
+            let boundary = match location {
+                RootLocation::Real(_) => {
+                    // For a reduced argument u/v, Log(u/v) vanishes at
+                    // u=v to the same order as u-v; Log|u/v| can also
+                    // vanish at u=-v. Check through the full pole order.
+                    let modulus = p::power(k, factor, jet.len() as u32)?;
+                    let divisible = |candidate| -> Result<bool, Error> {
+                        Ok(p::divide_with_remainder(k, &candidate, &modulus)?
+                            .1
+                            .is_zero())
+                    };
+                    if !divisible(p::subtract(k, u, v)?)?
+                        && !(absolute && divisible(p::add(k, u, v)?)?)
+                    {
+                        return Ok(false);
+                    }
+                    true
+                }
+                RootLocation::Complex(z) if z.imaginary_lower.signum() >= 0 => false,
                 _ => return Ok(true),
-            }
-            let weight = self.logarithm_jet(root, jet.len(), constant, &factors)?;
-            values.push(self.residue(root, jet, &weight)?);
+            };
+            // For an indent at a removable pole, the projected principal
+            // part is zero. Powers of (z-root)^{-1} above the first integrate
+            // to primitives with zero projection at the real endpoints;
+            // only the clockwise semicircle's simple-residue term remains.
+            let append = |values: &mut Vec<_>, constant, factors| -> Result<(), Error> {
+                let weight = self.logarithm_jet(root, jet.len(), constant, factors)?;
+                values.push(self.residue(root, jet, &weight)?);
+                Ok(())
+            };
+            append(
+                if boundary {
+                    &mut boundary_values
+                } else {
+                    &mut values
+                },
+                constant,
+                &factors,
+            )?;
             if phase_needed {
-                let weight = self.logarithm_jet(root, jet.len(), start, &phase)?;
-                arguments.push(self.residue(root, jet, &weight)?);
+                append(
+                    if boundary {
+                        &mut boundary_arguments
+                    } else {
+                        &mut arguments
+                    },
+                    start,
+                    &phase,
+                )?;
             }
             Ok(true)
         })? {
             return Ok(None);
         }
         let scale = b.multiply(&[b.integer(2)?, self.pi, self.i])?;
-        let sum = |terms: &[Expr]| b.multiply(&[scale, b.add(terms)?]);
-        let real = b.function("real_part", sum(&values)?)?;
+        let sum = |terms: &[Expr], boundary: &[Expr]| {
+            let interior = b.multiply(&[scale, b.add(terms)?])?;
+            if boundary.is_empty() {
+                return Ok(interior);
+            }
+            b.add(&[interior, b.multiply(&[self.pi, self.i, b.add(boundary)?])?])
+        };
+        let real = b.function("real_part", sum(&values, &boundary_values)?)?;
         if !phase_needed {
             return Ok(Some(real));
         }
-        let imaginary = b.function("imaginary_part", sum(&arguments)?)?;
+        let imaginary = b.function("imaginary_part", sum(&arguments, &boundary_arguments)?)?;
         b.add(&[real, b.multiply(&[self.i, imaginary])?]).map(Some)
     }
 
