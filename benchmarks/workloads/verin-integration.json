@@ -309,6 +309,24 @@
     }
    },
    {
+    "id": "verin:integrate:risch-affine-coefficient-descent",
+    "title": "Affine coefficient constraints across primitive tower levels",
+    "source": {
+     "kind": "verin",
+     "pointer": "crates/benchmarks/src/programs/integration.rs",
+     "license": "MIT OR Apache-2.0 OR BSD-3-Clause",
+     "redistributable": true
+    },
+    "program": {
+     "language": "rust",
+     "function": "integration::nested_tower::<16>"
+    },
+    "translation": "Check the derivative when an exponential RDE has coupled constraints in two independent primitive logarithms.",
+    "expected": {
+     "text": "complete, checked derivative"
+    }
+   },
+   {
     "id": "verin:integrate:rational-keyhole",
     "title": "Half-line rational integral with repeated poles",
     "source": {

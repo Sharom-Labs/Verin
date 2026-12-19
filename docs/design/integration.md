@@ -630,7 +630,12 @@ candidate powers jointly for a rational homogeneous mode; fractional
 multiplicities can cancel in the product.
 With a vanishing leading coefficient, intersect the affine space of
 integration constants with the exact normal-residue equations of each
-mode before descending further. Over `ℚ(x)`, a simple pole of the RDE
+mode before descending further. If individual columns are obstructed
+below the current level, descend with the whole affine family rather
+than rejecting the columns separately. For a primitive lower monomial,
+normal Hermite reduction leaves polynomial modes; solve their
+coefficient equations recursively and substitute the surviving affine
+constraints back into the original RDE. Over `ℚ(x)`, a simple pole of the RDE
 coefficient can permit an extra denominator factor: its residue must be
 a positive integer, found by the residue resultant. A `1/x` term at
 infinity can also allow one extra leading mode. Both bounds include the

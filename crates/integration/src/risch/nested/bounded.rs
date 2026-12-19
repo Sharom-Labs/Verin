@@ -52,7 +52,8 @@ pub(super) fn solve(
         if limit > 128 {
             return Ok(None);
         }
-        return primitive_modes(lower, v, m, target, limit);
+        return Ok(primitive_modes(lower, v, m, vec![target], limit)?
+            .map(|value| value.map(|(_, mut values)| values.swap_remove(0))));
     }
     if degree.is_some_and(|n| n > 128) {
         return Ok(None);
@@ -173,22 +174,49 @@ pub(super) fn solve(
     Ok(Some(Ok(value)))
 }
 
+/// An affine family, in the remaining free constants. The map expresses
+/// the original parameters in those constants; the values are exact
+/// primitives (or numerators for the cleared RDE).
+type Affine = (Vec<P>, Vec<P>);
+
+fn coordinates(k: &K<'_, '_>, n: usize) -> Vec<P> {
+    std::iter::once(P::zero())
+        .chain((0..n).map(|i| P::monomial(k, k.one(), i)))
+        .collect()
+}
+
+/// Apply an affine parameter substitution simultaneously to every column.
+fn reparameterize(k: &K<'_, '_>, old: &[P], map: &[P]) -> Result<Vec<P>, Error> {
+    map.iter()
+        .enumerate()
+        .map(|(j, image)| {
+            let mut value = if j == 0 { old[0].clone() } else { P::zero() };
+            for (i, column) in old[1..].iter().enumerate() {
+                let c = image.coefficient(k, i);
+                if !k.is_zero(&c) {
+                    value = p::add(k, &value, &p::scale(k, column, &c)?)?;
+                }
+            }
+            Ok(value)
+        })
+        .collect()
+}
+
 /// Under a primitive lower monomial with zero leading coefficient each
 /// mode may introduce an integration constant. Keep the entire affine
-/// space and intersect it with the successive rational residue equations.
+/// space and intersect it with the residue equations at each tower level.
 fn primitive_modes(
     lower: &Lower<'_, '_>,
     v: &P,
     m: &P,
-    target: P,
+    mut r: Vec<P>,
     limit: usize,
-) -> Result<Option<Result<P, usize>>, Error> {
+) -> Result<Option<Result<Affine, usize>>, Error> {
     let k = &lower.qx;
     let shift = v.degree_or_zero();
     let lead = v.leading_coefficient(k);
-    let mut r = vec![target];
-    let mut b = vec![P::zero()];
-    let as_constant = |c| P::constant(k, c);
+    let mut map = coordinates(k, r.len() - 1);
+    let mut b = vec![P::zero(); r.len()];
     for j in (0..=limit).rev() {
         k.check()?;
         let mut values = Vec::with_capacity(r.len());
@@ -204,31 +232,54 @@ fn primitive_modes(
                 }
                 None => base::primitive_part(k, &rhs)?,
             };
-            values.push(as_constant(primitive));
+            values.push(P::constant(k, primitive));
             residues.push(residue);
         }
-        if !constrain(k, residues, [&mut b, &mut r, &mut values])? {
+        if !constrain(k, residues, [&mut b, &mut r, &mut values, &mut map])? {
             return Ok(Some(Err(j)));
         }
         if let Some(previous) = &lower.previous {
+            let mut remaining = Vec::with_capacity(r.len());
+            let mut solved = Vec::with_capacity(r.len());
+            let mut uncertain = false;
             let mut impossible = false;
-            for (i, (value, term)) in values.iter_mut().zip(&r).enumerate() {
+            for (i, (value, term)) in values.iter().zip(&r).enumerate() {
                 let rhs = k.divide(&term.coefficient(k, shift + j), &lead)?;
                 let g = value.coefficient(k, 0);
                 let rest = k.subtract(&rhs, &previous.derive(k, &g)?)?;
                 match previous.primitive(k, &rest)? {
-                    Decision::Elementary(w) => *value = as_constant(k.add(&g, &w)?),
+                    Decision::Elementary(w) => solved.push(P::constant(k, k.add(&g, &w)?)),
                     Decision::NonElementary(_) if i == 0 => impossible = true,
-                    _ => return Ok(None),
+                    _ => uncertain = true,
                 }
+                remaining.push(rest);
             }
-            if impossible {
+            if uncertain {
+                // Elements obstructed separately can cancel modulo
+                // derivatives. Do not fix the constants independently.
+                let Some(result) = affine_primitive(previous, k, &remaining)? else {
+                    return Ok(None);
+                };
+                let Ok((next, exact)) = result else {
+                    return Ok(Some(Err(j)));
+                };
+                b = reparameterize(k, &b, &next)?;
+                r = reparameterize(k, &r, &next)?;
+                map = reparameterize(k, &map, &next)?;
+                values = reparameterize(k, &values, &next)?;
+                for (value, w) in values.iter_mut().zip(exact) {
+                    *value = p::add(k, value, &w)?;
+                }
+            } else if impossible {
                 return Ok(Some(Err(j)));
+            } else {
+                values = solved;
             }
         }
         b.push(P::zero());
         r.push(P::zero());
-        values.push(as_constant(k.one()));
+        map.push(P::zero());
+        values.push(P::constant(k, k.one()));
         for (i, c) in values.into_iter().enumerate() {
             let q = P::monomial(k, c.coefficient(k, 0), j);
             if q.is_zero() {
@@ -245,12 +296,57 @@ fn primitive_modes(
     }
     while let Some(j) = r.iter().filter_map(|p| p.degree()).max() {
         let residual = r.iter().map(|p| p.coefficient(k, j)).collect();
-        if !constrain(k, residual, [&mut b, &mut r])? {
+        if !constrain(k, residual, [&mut b, &mut r, &mut map])? {
             return Ok(Some(Err(j)));
         }
     }
-    // All remaining free parameters can take value zero.
-    Ok(Some(Ok(b.swap_remove(0))))
+    Ok(Some(Ok((map, b))))
+}
+
+/// Recurse on a family known to have no normal residues at this level.
+/// For a primitive monomial all remaining parts are polynomial. If the
+/// largest input degree is n, a polynomial primitive has degree <= n+1:
+/// a larger leading coefficient would be constant, and its next equation
+/// would require a primitive of Dt in the lower field.
+fn affine_primitive(
+    level: &Lower<'_, '_>,
+    upper: &K<'_, '_>,
+    rhs: &[F],
+) -> Result<Option<Result<Affine, usize>>, Error> {
+    if level.exp {
+        return Ok(None);
+    }
+    let k = &level.qx;
+    let mut polys = Vec::with_capacity(rhs.len());
+    let mut limit = 0;
+    for value in rhs {
+        let (a, d) = level.parts(value)?;
+        if d.degree_or_zero() != 0 {
+            return Ok(None);
+        }
+        limit = limit.max(a.degree_or_zero().saturating_add(1));
+        polys.push(p::scale(k, &a, &k.divide(&k.one(), &d.coefficient(k, 0))?)?);
+    }
+    if limit > 128 {
+        return Ok(None);
+    }
+    let one = P::constant(k, k.one());
+    let Some(result) = primitive_modes(level, &one, &P::zero(), polys, limit)? else {
+        return Ok(None);
+    };
+    let (map, values) = match result {
+        Ok(result) => result,
+        Err(j) => return Ok(Some(Err(j))),
+    };
+    let map = map
+        .iter()
+        .map(|column| p::map(k, upper, column, |c| level.promote(upper, c)))
+        .collect::<Result<Vec<_>, _>>()?;
+    let values = values
+        .iter()
+        .map(|poly| Ok(P::constant(upper, level.at(upper, poly)?)))
+        .collect::<Result<Vec<_>, Error>>()?;
+    Ok(Some(Ok((map, values))))
 }
 
 /// Eliminate the constant parameters from sum(residual[i] * C[i])=0,

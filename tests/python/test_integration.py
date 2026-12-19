@@ -120,19 +120,26 @@ def test_dependent_composed_logarithms_share_one_positive_coordinate():
     assert exact("0.4804530139182014246671").element_of(interval).always()
 
 
-def test_risch_removes_a_rational_rate_at_primitive_infinity():
+@pytest.mark.parametrize("nested, reference", [
+    (True, "3.9262968137711723962"),
+    (False, "3.2559431713767022208"),
+])
+def test_risch_removes_a_rational_rate_at_primitive_infinity(nested, reference):
     from verin import PositiveReals, exact
 
     u = Symbol("risch_positive_coordinate", domain=PositiveReals)
-    a = "log(risch_positive_coordinate+1)"
-    t = f"log(2+{a})"
+    v = "risch_positive_coordinate+1"
+    a = f"log({v})"
+    arg = f"2+{a}" if nested else "2+risch_positive_coordinate"
+    darg = f"1/({v})" if nested else "1"
+    t = f"log({arg})"
     source = Expression.parse(
-        f"exp(({a}*{t}+1)/{t})*({a}*(1/(risch_positive_coordinate+1)-1/((risch_positive_coordinate+1)*(2+{a})*{t}^2))+1/(risch_positive_coordinate+1))"
+        f"exp(({a}*{t}+1)/{t})*({a}*(1/({v})-({darg})/(({arg})*{t}^2))+1/({v}))"
     )
     answer = source.integrate(u, method="risch")
     assert answer.is_complete()
     interval = answer.derivative(u).substitute({u: 1}).numeric(bits=26).enclosure
-    assert exact("3.9262968137711723962").element_of(interval).always()
+    assert exact(reference).element_of(interval).always()
 
 
 def test_risch_normalizes_mixed_rational_and_composed_logarithms():

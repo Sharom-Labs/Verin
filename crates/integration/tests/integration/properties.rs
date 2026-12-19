@@ -468,13 +468,13 @@ fn rational_gauge_at_primitive_infinity_differentiates_back() {
     with_plain_ctx(|ctx| {
         declare(ctx, &[("x", "PositiveReals")]);
         let x = parse(ctx, "x");
-        for offset in [2, 3, 4] {
+        for (offset, u, du) in [(2, "x", "1"), (3, "x", "1"), (4, "log(x+1)", "1/(x+1)")] {
             let a = "log(x+1)";
-            let t = format!("log({offset}+{a})");
+            let t = format!("log({offset}+{u})");
             let source = parse(
                 ctx,
                 &format!(
-                    "exp(({a}*{t}+1)/{t})*({a}*(1/(x+1)-1/((x+1)*({offset}+{a})*{t}^2))+1/(x+1))"
+                    "exp(({a}*{t}+1)/{t})*({a}*(1/(x+1)-({du})/(({offset}+{u})*{t}^2))+1/(x+1))"
                 ),
             );
             let result = integrate_with(ctx, source, "x", "risch")?;
