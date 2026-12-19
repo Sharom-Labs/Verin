@@ -71,8 +71,8 @@ def prepare(reference, key, precision, Expression, Float):
     return getattr(mp, name), (mp.mpc(a, b) if region == "c" else a,), {}
 
 
-def page_in_extension():
-    """Touch the extension's loaded segments without calling the engine."""
+def page_in_extension(*, text_only=False):
+    """Touch the extension's loaded pages without calling the engine."""
     import ctypes as c
     import os
 
@@ -93,18 +93,36 @@ def page_in_extension():
     segment.argtypes = (c.c_void_p, c.c_char_p, c.POINTER(c.c_size_t))
     segment.restype = c.POINTER(c.c_uint8)
     page_size = os.sysconf("SC_PAGE_SIZE")
+    if text_only:
+        section = lib.getsectiondata
+        section.argtypes = (c.c_void_p, c.c_char_p, c.c_char_p, c.POINTER(c.c_size_t))
+        section.restype = c.POINTER(c.c_uint8)
+
+    def touch(data, size):
+        for offset in range(0, size, page_size):
+            _ = data[offset]
+        if size:
+            _ = data[size - 1]
+
     for index in range(image_count()):
         path = name(index)
-        if path is not None and os.path.realpath(os.fsdecode(path)) == dylib:
+        if path is None or os.path.realpath(os.fsdecode(path)) != dylib:
+            continue
+        image = header(index)
+        size = c.c_size_t()
+        if text_only:
+            # __TEXT also contains constants and unwind metadata. Touch only
+            # the executable section to distinguish their first-use costs.
+            data = section(image, b"__TEXT", b"__text", c.byref(size))
+            if not data or not size.value:
+                raise RuntimeError(f"Cannot find the extension's code: {dylib}")
+            touch(data, size.value)
+        else:
             for key in (b"__TEXT", b"__DATA_CONST", b"__DATA"):
-                size = c.c_size_t()
-                data = segment(header(index), key, c.byref(size))
+                data = segment(image, key, c.byref(size))
                 if data:
-                    for offset in range(0, size.value, page_size):
-                        _ = data[offset]
-                    if size.value:
-                        _ = data[size.value - 1]
-            return
+                    touch(data, size.value)
+        return
     raise RuntimeError(f"Cannot find the loaded extension: {dylib}")
 
 
@@ -121,8 +139,8 @@ def worker(engine, key, precision, timing, pages):
     def call():
         return function(*args, **kwargs)
 
-    if pages == "ready" and engine != "mpmath":
-        page_in_extension()
+    if pages != "demand" and engine != "mpmath":
+        page_in_extension(text_only=pages == "text")
     if timing == "repeated":
         for _ in range(16):
             call()
@@ -151,7 +169,9 @@ def main(argv):
     parser.add_argument("--row", action="append", choices=[*ROWS, *FLOATS])
     parser.add_argument("--precision", choices=("default", "53", "1000"), action="append")
     parser.add_argument("--repeated-float", action="store_true", help="measure the 53-bit Float rows after warm-up")
-    parser.add_argument("--page-ready", action="store_true", help="touch extension pages but not engine caches")
+    residency = parser.add_mutually_exclusive_group()
+    residency.add_argument("--page-ready", action="store_true", help="touch extension pages but not engine caches")
+    residency.add_argument("--text-ready", action="store_true", help="touch only the extension's executable section")
     args = parser.parse_args(argv)
     if sys.platform != "darwin" or args.samples < 1:
         parser.error("macOS retired-instruction counters and a positive sample count are required")
@@ -163,8 +183,8 @@ def main(argv):
     script = str(Path(__file__).resolve())
     keys = args.row or ([*FLOATS] if args.repeated_float else [*ROWS, *FLOATS])
     timing = "repeated" if args.repeated_float else "cold"
-    if args.page_ready and args.repeated_float:
-        parser.error("--page-ready is a diagnostic for first-call measurements")
+    if (args.page_ready or args.text_ready) and args.repeated_float:
+        parser.error("--page-ready and --text-ready are diagnostics for first-call measurements")
     if args.repeated_float and any(key not in FLOATS for key in keys):
         parser.error("--repeated-float only measures add, mul, and div")
     cases = [
@@ -175,7 +195,7 @@ def main(argv):
     ]
     if not cases:
         parser.error("the selected rows have no measurements at the selected precision")
-    pages = "ready" if args.page_ready else "demand"
+    pages = "ready" if args.page_ready else "text" if args.text_ready else "demand"
     for key, precision in cases:
         counts = {mode: [] for mode in builds}
         modes = list(builds)

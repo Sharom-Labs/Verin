@@ -634,6 +634,21 @@ mpmath worker keeps its ordinary setup: it does not use the extension.
 This isolates first touches of the native library from evaluation and
 result construction; it does not replace the cold table above.
 
+Use `--text-ready` instead to touch only the executable section, leaving
+native constants, unwind tables and data alone. On the same ordinary
+extension, real exp took 134K instructions cold, 73K with text ready,
+and 55K with all segments ready. Real sqrt took 142K, 69K, and 56K,
+respectively. A separate fault-counting probe found 16, 2, and 0 minor
+faults on real sqrt. Neither diagnostic warms the numeric evaluator or
+changes the mpmath worker.
+
+With a freshly trained frequency-ordered build on the same sources,
+33 of 37 cold default rows meet mpmath, as do all 37 at 1,000 digits.
+The four misses are real exp, both square roots and real tanh. In a
+separate five-sample comparison, packing sampled symbols into page-sized
+groups also meets 33 of 37 default rows but does not improve the median
+row over frequency ordering; the build recipe retains frequency ordering.
+
 In a separate nine-sample probe with the same source, real `sqrt` retired
 184K instructions and incurred 20 minor page faults on its first call;
 with the extension pages ready, it retired 75K with no faults. Compiling
