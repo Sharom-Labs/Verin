@@ -73,7 +73,7 @@ impl Factoring for ParameterField<'_, '_> {
 impl ParameterField<'_, '_> {
     /// Factors by clearing denominators and factoring in `t` and the
     /// parameters together.
-    fn factor_over_integers(
+    pub(crate) fn factor_over_integers(
         &self,
         p: &Polynomial<ParameterFraction>,
     ) -> Result<Vec<Polynomial<ParameterFraction>>, Error> {

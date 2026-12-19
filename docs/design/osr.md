@@ -525,8 +525,12 @@ regular gate does not build or publish it.
   complete; its citations join the certificate. For a single unresolved term,
   `auto` tries the bounded real radical methods before Rubi unless the term
   has a direct rule shape. Rubi's residuals and case branches do not recurse
-  through `auto`. After the remainder's own changes of coordinates fail, Rubi
-  can run once more with those methods available to fill its residuals. A
+  through `auto`. After the remainder's own changes of coordinates fail or
+  leave a partial answer, Rubi can run once more with those methods
+  available to fill its residuals. When the rational algorithm leaves a
+  case of the whole input unevaluated (a condition no parameter solves),
+  Rubi runs on the input as `method="rubi"` would, and a complete answer
+  replaces the partial one. A
   blanket Rubi-first order
   would change existing
   answers and certificates and lose case splits.
