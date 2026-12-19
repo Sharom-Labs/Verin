@@ -264,8 +264,8 @@ pub(crate) fn constant_imaginary_unit(_precision: u64, _run: &Run) -> Result<Com
 }
 
 pub(crate) fn constant_euler(precision: u64, run: &Run) -> Result<Complex, Error> {
-    let value = if precision + super::balls::GUARD <= super::short_constants::SCALE {
-        super::short_constants::euler(precision, run)?
+    let value = if precision + super::balls::GUARD <= super::seeded_constants::SCALE {
+        super::seeded_constants::euler(precision, run)?
     } else if precision >= super::fast_constants::THRESHOLD {
         super::fast_constants::euler(precision, run)?
     } else {
