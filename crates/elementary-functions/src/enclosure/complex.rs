@@ -37,19 +37,8 @@ impl Complex {
 }
 
 pub(crate) fn exp(z: &Complex, precision: u64, run: &Run) -> Result<Complex, Error> {
-    if let Some(magnitude) = super::short_series::exp(&z.real, precision, run)? {
-        // A real argument needs no circular factors.
-        if z.is_real() {
-            return Ok(Complex::real(magnitude));
-        }
-        let (sine, cosine) = match super::short_series::pair(&z.imaginary, precision, true, run)? {
-            Some((cosine, sine)) => (sine, cosine),
-            None => sine_cosine(&z.imaginary, precision, run)?,
-        };
-        return Ok(Complex {
-            real: magnitude.multiply(&cosine, precision, run)?,
-            imaginary: magnitude.multiply(&sine, precision, run)?,
-        });
+    if let Some(result) = super::short_series::exp(z, precision, run)? {
+        return Ok(result);
     }
     if precision >= super::fast_exponential::THRESHOLD {
         return Ok(fast_exp_box(z, precision, run)?);
@@ -149,6 +138,9 @@ fn undecided(error: ArithmeticError) -> Error {
 
 /// `sin z / cos z`; a cosine box containing zero cannot be decided.
 pub(crate) fn tan(z: &Complex, precision: u64, run: &Run) -> Result<Complex, Error> {
+    if let Some(result) = super::short_series::quotient(z, precision, true, run)? {
+        return Ok(result);
+    }
     let (sine, cosine) = sine_and_cosine(z, precision, run)?;
     if z.is_real() {
         let quotient = sine

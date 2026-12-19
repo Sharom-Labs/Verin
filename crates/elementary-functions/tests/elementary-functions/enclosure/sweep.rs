@@ -435,6 +435,50 @@ fn short_complex_cos_encloses_an_independent_value() {
     short_complex_value_contains_reference(Function::Cos);
 }
 
+fn short_complex_tangent_contains_reference(hyperbolic: bool) {
+    with_ctx(|ctx| {
+        let bits = 61;
+        let work = bits + 40;
+        let point = Region::exact(ctx, &rational(ctx, -5, 4), &rational(ctx, -3, 8));
+        let rotated = if hyperbolic {
+            Region {
+                real: point.imaginary.negate(),
+                imaginary: point.real.clone(),
+            }
+        } else {
+            point.clone()
+        };
+        let sin = expected(Function::Sin, &rotated, work).unwrap();
+        let cos = expected(Function::Cos, &rotated, work).unwrap();
+        let tan = quotient_reference(&sin, &cos, work, ctx.run());
+        let (name, reference) = if hyperbolic {
+            (
+                "tanh",
+                Region {
+                    real: tan.imaginary,
+                    imaginary: tan.real.negate(),
+                },
+            )
+        } else {
+            ("tan", tan)
+        };
+        let actual = super::boxes::single(ctx, name, &point, bits)?;
+        assert!(actual.narrower_than(bits as i64 - 8), "{name}");
+        assert!(contains(&actual, &reference), "{name}");
+        Ok(())
+    });
+}
+
+#[test]
+fn short_complex_tan_encloses_an_independent_value() {
+    short_complex_tangent_contains_reference(false);
+}
+
+#[test]
+fn short_complex_tanh_encloses_an_independent_value() {
+    short_complex_tangent_contains_reference(true);
+}
+
 #[test]
 #[ignore = "slow: independent high-precision trigonometric and exponential series"]
 fn high_precision_exp_encloses_a_complex_point() {

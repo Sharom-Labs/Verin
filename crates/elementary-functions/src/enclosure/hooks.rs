@@ -161,7 +161,7 @@ pub(crate) fn cosh(ctx: &Ctx<'_>, arguments: &[Value]) -> Result<Value, Error> {
 
 pub(crate) fn tanh(ctx: &Ctx<'_>, arguments: &[Value]) -> Result<Value, Error> {
     unary(ctx, arguments, |z, bits, run| {
-        if let Some(result) = super::short_series::tanh(z, bits, run)? {
+        if let Some(result) = super::short_series::quotient(z, bits, false, run)? {
             return Ok(result);
         }
         if bits >= super::fast_exponential::THRESHOLD {

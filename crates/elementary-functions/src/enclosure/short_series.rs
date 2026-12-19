@@ -2,11 +2,11 @@
 //! Other inputs keep the ordinary ball kernels, including their range
 //! reduction, branch handling and treatment of nonzero input radii.
 
-use verin_arithmetic::{Ball, Integer};
+use verin_arithmetic::{ArithmeticError, Ball, Dyadic, Integer};
 use verin_execution::Run;
 
 use super::complex::Complex;
-use super::fixed::{Result, to_ball};
+use super::fixed::Result;
 
 struct Sum {
     even: i128,
@@ -15,30 +15,103 @@ struct Sum {
     exponent: i64,
 }
 
-/// `exp` is the sum of the even and odd series. Combine on their shared
-/// grid, where there is no rounding cost or extra enclosure to construct.
-pub(super) fn exp(x: &Ball, bits: u64, run: &Run) -> Result<Option<Ball>> {
-    sum(x, bits, false, run)?
-        .map(|s| to_ball(Integer::from_i128(s.even + s.odd), s.error, s.exponent))
-        .transpose()
+/// A fixed-point ball kept on the stack for short products. Both the
+/// midpoint and error are magnitudes in units of 2^exponent, except that
+/// the midpoint carries a sign.
+#[derive(Clone, Copy)]
+struct Fixed {
+    midpoint: i128,
+    error: u128,
+    exponent: i64,
 }
 
-/// Even and odd Taylor sums, optionally with alternating signs within each.
-/// This is (cosh, sinh) when positive, and (cos, sin) when alternating.
-pub(super) fn pair(
-    x: &Ball,
-    precision: u64,
-    alternating: bool,
-    run: &Run,
-) -> Result<Option<(Ball, Ball)>> {
-    sum(x, precision, alternating, run)?
-        .map(|s| {
-            Ok((
-                to_ball(Integer::from_i128(s.even), s.error, s.exponent)?,
-                to_ball(Integer::from_i128(s.odd), s.error, s.exponent)?,
-            ))
-        })
-        .transpose()
+impl Fixed {
+    fn narrow(self) -> Self {
+        // Bound the product of two midpoint mantissas by 2^124. Keep
+        // discarded midpoint bits in the outward-rounded error.
+        let magnitude = self.midpoint.unsigned_abs();
+        let shift = 128u32.saturating_sub(magnitude.leading_zeros() + 62);
+        let top = magnitude >> shift;
+        let discarded = magnitude - (top << shift);
+        let unit = 1u128 << shift;
+        let error = (discarded + self.error).div_ceil(unit);
+        Self {
+            midpoint: if self.midpoint < 0 {
+                -(top as i128)
+            } else {
+                top as i128
+            },
+            error,
+            exponent: self.exponent + i64::from(shift),
+        }
+    }
+
+    fn ball(self) -> Result<Ball> {
+        let error = i128::try_from(self.error).map_err(|_| ArithmeticError::NotDetermined)?;
+        Ball::new(
+            Dyadic::from_parts(Integer::from_i128(self.midpoint), self.exponent)?,
+            &Dyadic::from_parts(Integer::from_i128(error), self.exponent)?,
+        )
+    }
+
+    fn times(self, other: Self) -> Self {
+        // Two narrowed midpoints are less than 2^62 each. The errors
+        // after narrowing are no larger than the (small) series errors
+        // plus one. The product and its bound both fit in i128.
+        debug_assert!(self.midpoint.unsigned_abs() < 1 << 62);
+        debug_assert!(other.midpoint.unsigned_abs() < 1 << 62);
+        let error = self.error * other.midpoint.unsigned_abs()
+            + other.error * self.midpoint.unsigned_abs()
+            + self.error * other.error;
+        Self {
+            midpoint: self.midpoint * other.midpoint,
+            error,
+            exponent: self.exponent + other.exponent,
+        }
+        .narrow()
+    }
+}
+
+impl Sum {
+    fn on_grid(&self, midpoint: i128) -> Fixed {
+        Fixed {
+            midpoint,
+            error: u128::from(self.error),
+            exponent: self.exponent,
+        }
+    }
+}
+
+/// `exp` is the sum of the even and odd series. Combine on their shared
+/// grid, then apply the circular factors directly when they are short.
+pub(super) fn exp(z: &Complex, bits: u64, run: &Run) -> Result<Option<Complex>> {
+    let Some(real) = sum(&z.real, bits, false, run)? else {
+        return Ok(None);
+    };
+    let magnitude = real.on_grid(real.even + real.odd);
+    if super::intervals::is_real(z) {
+        return Ok(Some(Complex::real(magnitude.ball()?)));
+    }
+    let (sine, cosine) = match sum(&z.imaginary, bits, true, run)? {
+        Some(imaginary) if bits <= 61 => {
+            let magnitude = magnitude.narrow();
+            return Ok(Some(Complex {
+                real: magnitude
+                    .times(imaginary.on_grid(imaginary.even).narrow())
+                    .ball()?,
+                imaginary: magnitude
+                    .times(imaginary.on_grid(imaginary.odd).narrow())
+                    .ball()?,
+            }));
+        }
+        Some(s) => (s.on_grid(s.odd).ball()?, s.on_grid(s.even).ball()?),
+        None => super::trigonometric::sine_cosine(&z.imaginary, bits, run)?,
+    };
+    let magnitude = magnitude.ball()?;
+    Ok(Some(Complex {
+        real: magnitude.multiply(&cosine, bits, run)?,
+        imaginary: magnitude.multiply(&sine, bits, run)?,
+    }))
 }
 
 fn sum(x: &Ball, precision: u64, alternating: bool, run: &Run) -> Result<Option<Sum>> {
@@ -128,15 +201,45 @@ pub(super) fn complex_pair(
     circular: bool,
     run: &Run,
 ) -> Result<Option<(Complex, Complex)>> {
-    let Some((a_even, a_odd)) = pair(&z.real, bits, circular, run)? else {
+    let Some(a) = sum(&z.real, bits, circular, run)? else {
         return Ok(None);
     };
+    let (a_even, a_odd) = (a.on_grid(a.even), a.on_grid(a.odd));
     if super::intervals::is_real(z) {
-        return Ok(Some((Complex::real(a_odd), Complex::real(a_even))));
+        return Ok(Some((
+            Complex::real(a_odd.ball()?),
+            Complex::real(a_even.ball()?),
+        )));
     }
-    let Some((b_even, b_odd)) = pair(&z.imaginary, bits, !circular, run)? else {
+    let Some(b) = sum(&z.imaginary, bits, !circular, run)? else {
         return Ok(None);
     };
+    let (b_even, b_odd) = (b.on_grid(b.even), b.on_grid(b.odd));
+    if bits <= 61 {
+        let (a_even, a_odd, b_even, b_odd) = (
+            a_even.narrow(),
+            a_odd.narrow(),
+            b_even.narrow(),
+            b_odd.narrow(),
+        );
+        let even_imaginary = a_odd.times(b_odd).ball()?;
+        return Ok(Some((
+            Complex {
+                real: a_odd.times(b_even).ball()?,
+                imaginary: a_even.times(b_odd).ball()?,
+            },
+            Complex {
+                real: a_even.times(b_even).ball()?,
+                imaginary: if circular {
+                    even_imaginary.negate()
+                } else {
+                    even_imaginary
+                },
+            },
+        )));
+    }
+    let (a_even, a_odd, b_even, b_odd) =
+        (a_even.ball()?, a_odd.ball()?, b_even.ball()?, b_odd.ball()?);
     let work = bits + 8;
     let even_imaginary = a_odd.multiply(&b_odd, work, run)?;
     Ok(Some((
@@ -155,30 +258,53 @@ pub(super) fn complex_pair(
     )))
 }
 
-/// tanh(a + bi) = (sinh(a)cosh(a) + i sin(b)cos(b)) / (sinh²(a) + cos²(b)).
-pub(super) fn tanh(z: &Complex, bits: u64, run: &Run) -> Result<Option<Complex>> {
-    let Some((ch, sh)) = pair(&z.real, bits, false, run)? else {
+/// The real and imaginary parts share a positive sum-of-squares
+/// denominator: cos²(a) + sinh²(b) for tan, sinh²(a) + cos²(b) for tanh. If the denominator box cannot
+/// exclude zero, defer to the usual pole and branch handling.
+pub(super) fn quotient(
+    z: &Complex,
+    bits: u64,
+    circular: bool,
+    run: &Run,
+) -> Result<Option<Complex>> {
+    let Some(a) = sum(&z.real, bits, circular, run)? else {
         return Ok(None);
     };
+    let (a_even, a_odd) = (a.on_grid(a.even), a.on_grid(a.odd));
     let work = bits + 8;
     if super::intervals::is_real(z) {
-        return Ok(Some(Complex::real(sh.divide(&ch, work, run)?)));
+        let denominator = a_even.ball()?;
+        if denominator.contains_zero() {
+            return Ok(None);
+        }
+        return Ok(Some(Complex::real(a_odd.ball()?.divide(
+            &denominator,
+            work,
+            run,
+        )?)));
     }
-    let Some((cos, sin)) = pair(&z.imaginary, bits, true, run)? else {
+    let Some(b) = sum(&z.imaginary, bits, !circular, run)? else {
         return Ok(None);
     };
-    let denominator = sh
-        .multiply(&sh, work, run)?
-        .add(&cos.multiply(&cos, work, run)?, work)?;
+    let (b_even, b_odd) = (b.on_grid(b.even), b.on_grid(b.odd));
+    let (x, y) = if circular {
+        (a_even, b_odd)
+    } else {
+        (a_odd, b_even)
+    };
+    let product = |u: Fixed, v: Fixed| {
+        if bits <= 61 {
+            u.narrow().times(v.narrow()).ball()
+        } else {
+            u.ball()?.multiply(&v.ball()?, work, run)
+        }
+    };
+    let denominator = product(x, x)?.add(&product(y, y)?, work)?;
     if denominator.contains_zero() {
         return Ok(None);
     }
     Ok(Some(Complex {
-        real: sh
-            .multiply(&ch, work, run)?
-            .divide(&denominator, work, run)?,
-        imaginary: sin
-            .multiply(&cos, work, run)?
-            .divide(&denominator, work, run)?,
+        real: product(a_odd, a_even)?.divide(&denominator, work, run)?,
+        imaginary: product(b_odd, b_even)?.divide(&denominator, work, run)?,
     }))
 }
