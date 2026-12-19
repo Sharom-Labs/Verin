@@ -32,6 +32,10 @@ pub(super) fn positive(x: &Ball, precision: u64, run: &Run) -> Result<Ball> {
     }
     let centre = if y == Dyadic::ONE {
         log_two_multiple(k as i128, scale, run)?
+    } else if precision >= AGM_THRESHOLD
+        && let Some(value) = short_logarithm(&y, k, scale, run)?
+    {
+        value
     } else if precision < AGM_THRESHOLD
         || super::balls::relative_bits(&y.subtract(&Dyadic::ONE)?, precision) >= 24
     {
@@ -59,6 +63,30 @@ fn log_two_multiple(k: i128, scale: u64, run: &Run) -> Result<Ball> {
         Dyadic::from_parts(value, exponent)?,
         &Dyadic::from_parts(error, exponent)?,
     )
+}
+
+/// For normalized short dyadics, the atanh transform stays a short
+/// exact rational instead of introducing full working-width operands.
+fn short_logarithm(y: &Dyadic, k: i64, scale: u64, run: &Run) -> Result<Option<Ball>> {
+    let Some(n) = y.mantissa().to_i64().filter(|n| (1..255).contains(n)) else {
+        return Ok(None);
+    };
+    let exponent = y.exponent();
+    if !(-7..=0).contains(&exponent) {
+        return Ok(None);
+    }
+    let d = 1i64 << -exponent;
+    let (p, q) = ((n - d).unsigned_abs(), (n + d) as u64);
+    // The caller already handles y=1, and normalization gives 3/4<=y<3/2.
+    if q > 255 {
+        return Ok(None);
+    }
+    let magnitude = super::fast_constants::short_odd_ratio(p, q, scale, false, run)?;
+    let sum = if n < d { magnitude.negate() } else { magnitude };
+    let value = to_ball(sum.shift_left(1), 8, -(scale as i64))?;
+    Ok(Some(
+        log_two_multiple(i128::from(k), scale, run)?.add(&value, scale)?,
+    ))
 }
 
 fn reduced_series(y: &Dyadic, k: i64, scale: u64, run: &Run) -> Result<Ball> {

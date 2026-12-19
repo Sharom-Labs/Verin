@@ -533,12 +533,16 @@ fn high_precision_exp_encloses_a_complex_point() {
 
 #[test]
 #[ignore = "slow: independent high-precision logarithm from a linear atanh sum"]
-fn agm_logarithm_contains_independent_bounds() {
+fn wide_logarithm_contains_independent_bounds() {
     with_ctx(|ctx| {
         let bits = 8_448;
         let id = ctx.registry().function("log").unwrap();
-        for (real, imaginary) in [(5, 0), (5, 3)] {
-            let point = Region::exact(ctx, &rational(ctx, real, 4), &rational(ctx, imaginary, 8));
+        for (real, denominator, imaginary) in [(5, 4, 0), (5, 4, 3), (7, 8, 0), (1013, 1024, 0)] {
+            let point = Region::exact(
+                ctx,
+                &rational(ctx, real, denominator),
+                &rational(ctx, imaginary, 8),
+            );
             let actual = enclose(ctx, id, std::slice::from_ref(&point), bits)?;
             let reference = expected(Function::Log, &point, bits + 128).unwrap();
             assert!(actual.narrower_than(bits as i64 - 8));

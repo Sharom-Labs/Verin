@@ -123,12 +123,12 @@ fn short_ratio(n: &Dyadic, d: &Dyadic, precision: u64, run: &Run) -> Result<Opti
         super::fast_constants::short_odd_ratio(p, q, scale, true, run)?
     };
     let mut error = 4;
-    if quarter {
-        value = pi(scale - 2, run)?.subtract(&value);
+    if quarter && inverse {
+        value = pi(scale - 2, run)?.add(&value);
         error += CONSTANT_ERROR;
-    }
-    if inverse {
-        value = pi(scale - 1, run)?.subtract(&value);
+    } else if quarter || inverse {
+        let shift = if quarter { 2 } else { 1 };
+        value = pi(scale - shift, run)?.subtract(&value);
         error += CONSTANT_ERROR;
     }
     if n.is_negative() != d.is_negative() {
