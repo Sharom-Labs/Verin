@@ -72,6 +72,29 @@ def test_eval_of_repr_gives_the_expression_back(expression):
     assert eval(repr(expression), names) == expression
 
 
+@pytest.mark.parametrize("case", ["head", "constant", "constructor", "domain", "function"])
+def test_repr_distinguishes_workspace_symbols_from_public_names(case):
+    from verin import Function, Workspace, cos
+
+    with Workspace():
+        pi = Expression.parse("pi")
+        reals = Expression.parse("Reals")
+        t = Symbol("t")
+        if case == "head":
+            expression = cos(Symbol("cos"))
+        elif case == "constant":
+            expression = pi + Symbol("pi")
+        elif case == "constructor":
+            expression = cos(Symbol("Symbol"))
+        elif case == "domain":
+            expression = cos(Symbol("cos", domain=reals))
+        else:
+            f = Function("cos", arity=1, codomain=reals)
+            expression = cos(t) + f(t)
+        names = dict(Symbol=Symbol, Function=Function, Reals=reals, cos=cos, pi=pi, t=t)
+        assert eval(repr(expression), names) == expression
+
+
 @pytest.mark.parametrize("text", ["(t ↦ t^hold(2))", "(t ↦ hold(-2) + t)", "FiniteSet(x, 2)"])
 def test_repr_rebuilds_values_that_need_math_text(text):
     expression = Expression.parse(text)

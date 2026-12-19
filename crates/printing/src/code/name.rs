@@ -2,7 +2,8 @@
 //! `Symbol("x", decorations=Decorations(over="hat"))`.
 
 use verin_kernel::{
-    BuiltinFunction, Ctx, Decorations, Error, ErrorKind, FunctionDescriptor, FunctionId, SymbolId,
+    BuiltinFunction, Ctx, Decorations, Error, ErrorKind, Expr, FunctionDescriptor, FunctionId,
+    NodeView,
 };
 
 use crate::names::mark_name;
@@ -23,15 +24,53 @@ pub(super) fn is_python_name(name: &str) -> bool {
         && !KEYWORDS.contains(&name)
 }
 
-pub(super) fn write_symbol(ctx: &Ctx<'_>, id: SymbolId, out: &mut String) -> Result<(), Error> {
-    let definition = ctx.symbol_definition(id)?;
-    if let Some(origin) = definition.fresh {
-        out.push('_');
-        write_unsigned(out, u64::from(origin.local_index));
-        return Ok(());
+/// Registered names and Python helpers emitted by the code printer must
+/// stay available even when a workspace symbol has the same spelling.
+pub(super) fn bare_symbol(ctx: &Ctx<'_>, name: &str, decorations: &Decorations) -> bool {
+    decorations.is_empty()
+        && is_python_name(name)
+        && !matches!(
+            name,
+            "ComplexInterval"
+                | "Condition"
+                | "Decorations"
+                | "Expression"
+                | "Float"
+                | "Function"
+                | "Integer"
+                | "Matrix"
+                | "Operator"
+                | "Rational"
+                | "Rule"
+                | "Slot"
+                | "Symbol"
+                | "Tuple"
+                | "arctan"
+                | "pattern_variables"
+                | "units"
+        )
+        && ctx.registry().function(name).is_none()
+        && ctx.registry().operation(name).is_none()
+}
+
+/// A named function is stored as a symbol with a function-space domain.
+pub(super) fn function_domain(
+    ctx: &Ctx<'_>,
+    domain: Option<Expr>,
+) -> Result<Option<(Expr, Option<Expr>)>, Error> {
+    let Some(domain) = domain else {
+        return Ok(None);
+    };
+    match ctx.view(domain)? {
+        NodeView::Call {
+            function,
+            arguments: [codomain, arity],
+        } if Some(function) == ctx.registry().function("Functions") => Ok(Some((
+            *codomain,
+            matches!(ctx.view(*arity)?, NodeView::Integer(_)).then_some(*arity),
+        ))),
+        _ => Ok(None),
     }
-    write_constructor("Symbol", definition.name, definition.decorations, out);
-    Ok(())
 }
 
 pub(super) fn descriptor<'w>(

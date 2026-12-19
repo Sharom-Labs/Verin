@@ -13,7 +13,9 @@ Approved 2026-12-16 unless noted.
   abbreviated; `eval(repr(e)) == e` with your names in scope. Holds, guards,
   and decorations all have readable exact spellings
   (`Integer(1).assume(x.not_equal_to(0))`). A pending value is forced by
-  `repr`. Everything `repr` prints parses back as Python code.
+  `repr`. A workspace name that would shadow a registered head or a code
+  helper uses its constructor: `cos(Symbol("cos"))`. Everything `repr`
+  prints parses back as Python code.
 - `e.to_python()`: a self-contained script, including the symbol
   declarations, that runs in a fresh session. `exec(e.to_python(), names)`
   puts the exact value in `names["result"]`. It forces a pending value.
