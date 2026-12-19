@@ -179,7 +179,7 @@ def test_incomplete_reason_spelling_is_exact_and_the_head_is_inert():
 
 
 @pytest.mark.slow
-@pytest.mark.parametrize("operation", ["factor", "integrate"])
+@pytest.mark.parametrize("operation", ["factor", "integrate", "hermite"])
 def test_a_resource_stop_keeps_earned_work_and_continues_only_the_remainder(operation):
     x = Expression.parse("x")
     if operation == "factor":
@@ -187,6 +187,14 @@ def test_a_resource_stop_keeps_earned_work_and_continues_only_the_remainder(oper
         run = source.factor
         expected_part = 'incomplete("time limit", factor(x⁴⁰ - 1))'
         expected = f"x·{expected_part}"
+    elif operation == "hermite":
+        source = Expression.parse("1/(x^5 + 1)^2")
+
+        def run(**kwargs):
+            return source.integrate(x, method="hermite", **kwargs)
+
+        expected_part = 'incomplete("time limit", integral(4/(5·(x⁵ + 1)), x, "hermite"))'
+        expected = f"x/(5·(x⁵ + 1)) + {expected_part}"
     else:
         source = Expression.parse("1 + x^3 + exp(x)*x^7 + 1/(x^5 + 1)")
 
@@ -197,7 +205,7 @@ def test_a_resource_stop_keeps_earned_work_and_continues_only_the_remainder(oper
         expected = f"x⁴/4 + x + {expected_part}"
     # Catch the window after cheap progress and before the expensive tail.
     # Try several deadlines rather than pin a platform's absolute timings.
-    for us in [100, 175, 300, 550, 900, 1500, 2500]:
+    for us in sorted({round(50 * 1.15**step) for step in range(41)}):
         stopped = run(budget=timedelta(microseconds=us))
         if str(stopped) == expected:
             break

@@ -59,10 +59,20 @@ A marker inside an expression can only be replaced by an expression. Session
 I/O is resumed by the original session's explicit `resume`, not by a parsed
 marker; opaque inputs still require the original invocation.
 
-**Partial-result follow-ups:** save progress through multivariate lifting and
-across square-free layers or rational denominators; keep progress within a
-single long integration method (and for dimensioned integrals). Hard memory stops do not do extra work to
+**Checkpoints within an algorithm.** A bounded factorization can retain its
+square-free layers and their multiplicities, exact divisors verified during
+multivariate lifting, and factors already found on either side of a rational
+function. It marks each unfinished factorization separately. A bounded
+Hermite integration over rational coefficients can retain its rational
+antiderivative and mark only the remaining square-free integrand for the
+logarithmic stage. The original method and input guards still apply. A
+checkpoint is published only when the finished and remaining parts together
+account for the input exactly. Hard memory stops do not do extra work to
 assemble a partial sum or product.
+
+Dimensioned partial integrals still need a diagnostic that can carry the
+result's dimension. Parameter-dependent Hermite cases still finish as a unit
+so a partial generic answer cannot lose its exceptional cases.
 
 ## Eager by default, `.lazy()` on request
 
