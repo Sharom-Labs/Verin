@@ -28,6 +28,26 @@ running out of resources.
 - Only unfinished work goes in the marker. For example, an integral sum
   can print `x⁴/4 + x + incomplete("time limit", integral(exp(x²), x))`;
   a factorization can put an exact divisor outside a marker for the quotient.
+
+### Derivation steps and attempts (approved 2026-12-18, provisional)
+
+A derivation and a search record are separate things. A `Step` is a true
+statement justified by a rule under conditions; it can be checked on its own
+and nests into substeps. Lazy iteration, `describe()`, recordings, and
+certificates share it (C `verin_step`). An `Attempt` records what an algorithm
+tried, including methods that failed and candidates it rejected, with the
+outcome and the reason; negative results are information, not debug output.
+An incomplete part whose reason is `"no_method"` exposes `.attempts`, so the
+reason an answer is incomplete is one attribute away:
+
+```python
+part = r.incomplete_parts()[0]
+for attempt in part.attempts:
+    print(attempt.method, attempt.outcome, attempt.reason)
+```
+
+C spells the record `verin_attempt`. The attributes of `Step` and `Attempt`
+beyond these are still proposals; the type names may be revisited.
   A stopped simplification shows `incomplete("time limit", simplify(best))`,
   where `best` is the best justified form rather than a speculative rewrite.
 - Hints appear in `incomplete_parts()` and `describe()`, not in printed or
