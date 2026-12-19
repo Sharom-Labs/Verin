@@ -17,10 +17,26 @@ const MAX_DEGREE: u32 = 32;
 
 pub(crate) fn solve(
     solver: &Solver<'_, '_>,
-    form: Expr,
+    forms: &[Expr],
     x: Expr,
     depth: u32,
 ) -> Result<Option<Vec<Case>>, Error> {
+    let ctx = solver.ctx;
+    for &form in forms {
+        let Some(roots) = projected_roots(solver, form, x, depth)? else {
+            continue;
+        };
+        return check_candidates(ctx, forms, x, roots).map(Some);
+    }
+    Ok(None)
+}
+
+fn projected_roots(
+    solver: &Solver<'_, '_>,
+    form: Expr,
+    x: Expr,
+    depth: u32,
+) -> Result<Option<Vec<Expr>>, Error> {
     let ctx = solver.ctx;
     let mut tower = Tower {
         ctx,
@@ -67,35 +83,50 @@ pub(crate) fn solve(
     let [case] = roots.as_slice() else {
         return Ok(None);
     };
-    let Some(roots) = value::finite_members(ctx, case.set)? else {
-        return Ok(None);
-    };
+    value::finite_members(ctx, case.set)
+}
+
+fn check_candidates(
+    ctx: &Ctx<'_>,
+    forms: &[Expr],
+    x: Expr,
+    roots: Vec<Expr>,
+) -> Result<Vec<Case>, Error> {
     let mut members = Vec::new();
     let mut remainder = Vec::new();
-    for root in roots {
+    'candidate: for root in roots {
         ctx.check()?;
-        match vanishes_at(ctx, form, x, root)? {
-            Truth::True => members.push(root),
-            Truth::False => {}
-            _ => remainder.push(root),
+        let mut verified = match domain::admits(ctx, root, x)? {
+            Truth::True => true,
+            Truth::False => continue,
+            _ => false,
+        };
+        for &form in forms {
+            match vanishes_at(ctx, form, x, root)? {
+                Truth::True => {}
+                Truth::False => continue 'candidate,
+                _ => verified = false,
+            }
+        }
+        if verified {
+            members.push(root);
+        } else {
+            remainder.push(root);
         }
     }
     let mut parts = vec![value::finite_set(ctx, &members)?];
     if !remainder.is_empty() {
-        // Solve the original equation, restricted to the candidates we
-        // could neither verify nor reject. Never return the eliminant here.
+        // Preserve the whole input system, not just the projected equation.
         let candidates = value::finite_set(ctx, &remainder)?;
         let zero = build::integer(ctx, 0)?;
-        parts.push(crate::function::unsolved(
-            ctx,
-            &[
-                build::equal(ctx, form, zero)?,
-                crate::request::member(ctx, x, candidates)?,
-            ],
-            &[x],
-        )?);
+        let mut equations = forms
+            .iter()
+            .map(|&form| build::equal(ctx, form, zero))
+            .collect::<Result<Vec<_>, _>>()?;
+        equations.push(crate::request::member(ctx, x, candidates)?);
+        parts.push(crate::function::unsolved(ctx, &equations, &[x])?);
     }
-    Ok(Some(value::always(ctx, value::union(ctx, &parts)?)?))
+    value::always(ctx, value::union(ctx, &parts)?)
 }
 
 struct Tower<'a, 'w> {
@@ -202,10 +233,6 @@ impl Tower<'_, '_> {
 }
 
 fn vanishes_at(ctx: &Ctx<'_>, form: Expr, x: Expr, root: Expr) -> Result<Truth, Error> {
-    let admits = domain::admits(ctx, root, x)?;
-    if admits != Truth::True {
-        return Ok(admits);
-    }
     let Some(at) = build::substitute(ctx, form, &[(x, root)])? else {
         return Ok(Truth::False);
     };

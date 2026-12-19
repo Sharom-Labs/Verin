@@ -36,3 +36,15 @@ fn retains_an_irrational_root_and_rejects_its_conjugate() {
 fn radical_elimination_does_not_reintroduce_a_pole() {
     assert_eq!(solved("(sqrt(x) - x)/(x - 1)", "x"), "FiniteSet(0)");
 }
+
+#[test]
+fn radical_conjunction_keeps_only_members_that_satisfy_every_equation() {
+    assert_eq!(
+        solved("sqrt(x) + sqrt(x-5) = 5 ∧ sqrt(x-8) = 1", "x"),
+        "FiniteSet(9)"
+    );
+    assert_eq!(
+        solved("sqrt(x) + sqrt(x-5) = 5 ∧ sqrt(x-7) = 1", "x"),
+        "FiniteSet()"
+    );
+}

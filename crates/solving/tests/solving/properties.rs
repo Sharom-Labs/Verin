@@ -150,12 +150,19 @@ fn radical_equations_keep_the_known_root_and_not_its_extraneous_companion() {
             let k = 2 + (rng.next() % 13) as i64;
             let root = a + k * k;
             let equation = format!("sqrt(x - {a}) = x - {}", root - k);
-            let result = solve_with(ctx, &equation, "x", "auto")?;
-            assert_eq!(
-                ctx.solution_values(result, Default::default())?,
-                vec![vec![parse(ctx, &root.to_string())]],
-                "{equation}",
+            let second = k + 1;
+            let system = format!(
+                "{equation} ∧ sqrt(x - ({})) = {second}",
+                root - second * second
             );
+            for eq in [&equation, &system] {
+                let result = solve_with(ctx, eq, "x", "auto")?;
+                assert_eq!(
+                    ctx.solution_values(result, Default::default())?,
+                    vec![vec![parse(ctx, &root.to_string())]],
+                    "{eq}",
+                );
+            }
         }
         Ok(())
     });

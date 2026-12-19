@@ -500,10 +500,10 @@ impl Solver<'_, '_> {
         if let Some(cases) = rational::solve(self, forms, unknowns, depth)? {
             return Ok(cases);
         }
-        if let ([form], [unknown]) = (forms, unknowns)
+        if let [unknown] = unknowns
             && self.method == Method::Automatic
             && self.allows(Method::Polynomial)
-            && let Some(cases) = crate::radical::solve(self, *form, *unknown, depth)?
+            && let Some(cases) = crate::radical::solve(self, forms, *unknown, depth)?
         {
             return Ok(cases);
         }

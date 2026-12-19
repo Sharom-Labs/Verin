@@ -101,14 +101,17 @@ Other domains keep the members the facts decide; one undecided member splits the
 
 ### Radical equations
 
-Automatic solving uses successive resultants to project a single univariate equation
+Automatic solving uses successive resultants to project a univariate equation
 with rational coefficients and rational powers onto the original unknown. Fresh variables
 stand for the radicals, with inner radicals eliminated last. The projected polynomial may
 also vanish for the wrong branches or at poles, so every candidate is substituted into the
-original expression and checked exactly, including definedness and domain restrictions.
-An undecided candidate stays in a residual solve restricted to that candidate set. Symbolic
-coefficients, identically zero projections, and projections above the elimination budget
-are not handled by this method. No new `method=` name or evidence level is introduced.
+original system and checked exactly, including definedness and domain restrictions.
+A conjunction only needs one equation to provide a finite candidate set, but a member
+must satisfy every conjunct. An undecided candidate stays in a residual solve that
+preserves all original equations and restricts them to the remaining candidates.
+Equations with symbolic coefficients, identically zero projections, and projections
+above the elimination budget cannot produce a candidate set by this method. No new
+`method=` name or evidence level is introduced.
 
 ### Linear equations over the integers
 
@@ -222,8 +225,8 @@ Stack Overflow items (inequalities, radicals, Lambert W, and more).
 - General positive-dimensional varieties outside polynomial graphs and coupled
   systems whose triangular back-substitution meets an irrational root outside shape
   position.
-- Radical systems and radical equations with symbolic coefficients, nonlinear
-  congruences, and general nonlinear Diophantine equations.
+- Multivariate radical systems, symbolic radical projections, nonlinear congruences,
+  and general nonlinear Diophantine equations.
 - Cubic and quartic formulas (`form=`); `root(…)` covers them.
 - General nonlinear separable flows, implicit ODE relations and boundary-value systems.
 

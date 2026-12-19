@@ -183,6 +183,16 @@ def test_radical_projection_checks_the_original_branch_and_requested_domain():
     assert list(eq.solve(x, domain=Interval(0, 3))) == []
 
 
+def test_radical_conjunction_preserves_an_undecided_parameter_equation():
+    first = Expression.parse("sqrt(x) = x - 2")
+    restricted = first & Expression.parse("sqrt(x + a) = 3")
+    residual = restricted.solve(x)
+    assert not residual.is_complete
+    assert a in residual.solution_set.free_symbols()
+    assert restricted.substitute({a: 5}).solve(x).solution == I(4)
+    assert list(restricted.substitute({a: 12}).solve(x)) == []
+
+
 def test_irrational_sign_chart_can_leave_a_single_closed_endpoint():
     from verin import Reals
 

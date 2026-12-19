@@ -722,7 +722,13 @@ fn solution_set(session: &Session, solution: u64) -> u64 {
 #[test]
 fn radical_solve_returns_verified_roots_not_the_whole_projection() {
     let session = Session::new();
-    let solution = solve_result(&session, "sqrt(x) = x - 2", &["x"], None, None);
+    let solution = solve_result(
+        &session,
+        "sqrt(x) = x - 2 ∧ sqrt(x - 3) = 1",
+        &["x"],
+        None,
+        None,
+    );
     assert_eq!(
         solution_set(&session, solution),
         session.parse("FiniteSet(4)")
