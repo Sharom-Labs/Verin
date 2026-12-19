@@ -1,4 +1,4 @@
-use verin_arithmetic::{Ball, Dyadic, Rational, Rounding};
+use verin_arithmetic::{Ball, Dyadic, Integer, Rational, Rounding};
 use verin_checking::checkers::{ClosedEvaluation, ClosedRefinement, RealComponent};
 use verin_kernel::{BuiltinFunction as B, Ctx, Error, Expr, NodeKind, NodeView};
 
@@ -19,6 +19,19 @@ pub(crate) fn bound_prepared(
     let component = |part| match part {
         RealComponent::Exact(value) => Ok(Some((value.clone(), value))),
         RealComponent::Enclosed(ball) => {
+            if precision.decimal.is_none()
+                && let Some(ends) = WordEndpoints::of(&ball)
+            {
+                return Ok(ends
+                    .agree(precision.bits, Rounding::Nearest)
+                    .is_some()
+                    .then(|| {
+                        (
+                            word_dyadic(ends.lo.into(), ends.exponent).to_rational(),
+                            word_dyadic(ends.hi.into(), ends.exponent).to_rational(),
+                        )
+                    }));
+            }
             let (lo, hi) = dyadic_ends(&ball)?;
             let enough = match &precision.decimal {
                 Some(decimal) => decimal.agree(ctx, &ball, &lo, &hi)?,
@@ -48,8 +61,13 @@ pub(crate) fn rounded(ctx: &Ctx<'_>, source: Expr, bits: u64) -> Result<Expr, Er
                 Some(Dyadic::from_rational(&value, bits, rounding, ctx.run())?.0)
             }
             ClosedEvaluation::Real(RealComponent::Enclosed(ball)) => {
-                let (lo, hi) = dyadic_ends(&ball)?;
-                agree_binary(&lo, &hi, bits, rounding)?
+                if let Some(ends) = WordEndpoints::of(&ball) {
+                    ends.agree(bits, rounding)
+                        .map(|word| word_dyadic(word, ends.exponent))
+                } else {
+                    let (lo, hi) = dyadic_ends(&ball)?;
+                    agree_binary(&lo, &hi, bits, rounding)?
+                }
             }
             ClosedEvaluation::Complex(_) => {
                 return Err(precision::not_reached("Float needs a real value"));
@@ -60,6 +78,76 @@ pub(crate) fn rounded(ctx: &Ctx<'_>, source: Expr, bits: u64) -> Result<Expr, Er
             .map(|dyadic| value::float(ctx, &dyadic, bits))
             .transpose()
     })
+}
+
+/// Exact endpoints on one grid, when both fit in signed words. A wider
+/// alignment or an exponent outside this small window uses generic dyadics.
+struct WordEndpoints {
+    lo: i64,
+    hi: i64,
+    exponent: i64,
+}
+
+impl WordEndpoints {
+    fn of(ball: &Ball) -> Option<Self> {
+        let (mid, rad) = (ball.midpoint(), ball.radius());
+        let exponent = mid.exponent().min(rad.exponent());
+        // Also keep this path inside the rational endpoint allocation limit.
+        if !(-1024..=1024).contains(&exponent) {
+            return None;
+        }
+        let align = |value: &Dyadic| {
+            let shift = value.exponent().checked_sub(exponent)?;
+            if shift >= 63 {
+                return None;
+            }
+            Some(i128::from(value.mantissa().to_i64()?) << shift)
+        };
+        let (m, r) = (align(mid)?, align(rad)?);
+        Some(Self {
+            lo: (m - r).try_into().ok()?,
+            hi: (m + r).try_into().ok()?,
+            exponent,
+        })
+    }
+
+    fn agree(&self, bits: u64, rounding: Rounding) -> Option<i128> {
+        let lo = round_word(self.lo, bits, rounding);
+        let hi = round_word(self.hi, bits, rounding);
+        (lo == hi).then_some(lo)
+    }
+}
+
+/// Return the rounded value in units of the *original* grid. This also
+/// compares endpoints across a power of two without assuming that they
+/// discard the same number of bits.
+fn round_word(word: i64, bits: u64, rounding: Rounding) -> i128 {
+    let magnitude = word.unsigned_abs();
+    let drop = u64::from(u64::BITS - magnitude.leading_zeros()).saturating_sub(bits);
+    if drop == 0 {
+        return word.into();
+    }
+    let mask = (1 << drop) - 1;
+    let rest = magnitude & mask;
+    let truncated = magnitude & !mask;
+    let half = 1 << (drop - 1);
+    let up = match rounding {
+        Rounding::Nearest => rest > half || (rest == half && (truncated >> drop) & 1 != 0),
+        Rounding::TowardZero => false,
+        Rounding::TowardPositiveInfinity => word > 0 && rest != 0,
+        Rounding::TowardNegativeInfinity => word < 0 && rest != 0,
+    };
+    let rounded = i128::from(truncated) + (i128::from(up) << drop);
+    if word < 0 { -rounded } else { rounded }
+}
+
+fn word_dyadic(word: i128, exponent: i64) -> Dyadic {
+    let zeros = word.trailing_zeros().min(127);
+    Dyadic::from_parts(
+        Integer::from_i128(word >> zeros),
+        exponent + i64::from(zeros),
+    )
+    .expect("short endpoints are far from the exponent limit")
 }
 
 fn agree_binary(

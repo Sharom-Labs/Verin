@@ -670,6 +670,38 @@ normal codegen-unit setting.
 With the extension pages ready, 36 of 37 current-dev default rows and
 37 of 37 at 1,000 digits meet the mpmath counts. The cold target remains unmet.
 
+**Short binary endpoints.** When the exact endpoints of a ball fit in
+signed words on a common dyadic grid, test their rounding on that grid
+before constructing dyadics or rationals. The two endpoints can discard
+different numbers of bits (for example across a power of two), and a
+halfway case still uses ties to even. Directed Float rounding uses the
+same exact endpoint test. Wide endpoints and decimal acceptance keep the
+existing paths; the returned interval still holds the original endpoints.
+
+Seven alternating cold samples of independently trained ordered wheels
+meet 34 of 37 default rows with this change (previously 33). Both wheels
+meet all 37 at 1,000 digits; the median row ratio is 0.989 at default
+precision and 1.006 at 1,000 digits. Selected counts in thousands:
+
+| Workload (default) | Previous ordered | Current ordered | mpmath |
+|---|---:|---:|---:|
+| Real exp | 77.7 | 76.6 | 61.5 |
+| Real sqrt | 84.8 | 81.3 | 45.3 |
+| Complex sqrt | 138.9 | 130.7 | 134.4 |
+| Real tanh | 83.5 | 86.7 | 69.0 |
+| Four-product sum | 227.7 | 233.8 | 1,645.3 |
+| 53-bit Float add | 34.3 | 34.4 | 32.9 |
+| 53-bit Float multiply | 34.4 | 34.5 | 34.0 |
+| 53-bit Float divide | 35.3 | 35.2 | 37.3 |
+
+Repeated Float add, multiply and divide take 22.7K, 22.7K and 23.0K
+instructions versus 20.1K, 21.5K and 25.9K for mpmath. In ordinary
+wheels with all extension pages resident, real sqrt drops from 56K to
+52–53K and complex sqrt from 102K to 96K. Cold ordinary real sqrt
+rises from 143K to 150K, and that build still meets only 30 of 37
+default rows. The 1,000-digit four-product sum takes 20.02M on the
+current ordered build versus 45.01M for mpmath.
+
 ### Raising the working limit
 
 The public/work-precision cap stays at **100,000 bits**. A temporary build

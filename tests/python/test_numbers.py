@@ -32,6 +32,29 @@ def test_rounding_changes_float_but_not_an_enclosure(mode, rounded):
     assert result.enclosure == Interval(value, value)
 
 
+@pytest.mark.parametrize(("mode", "boundary", "below", "above"), [
+    ("nearest", 514, 512, 516),
+    ("nearest", -514, -516, -512),
+    ("toward_zero", -512, -512, -510),
+    ("toward_positive_infinity", 512, 512, 516),
+    ("toward_negative_infinity", 512, 510, 512),
+])
+def test_float_refines_a_root_near_a_binary_rounding_boundary(mode, boundary, below, above):
+    from fractions import Fraction
+    from verin import Expression, Float, settings
+
+    # The boundary is exact, but neither result is: a too-wide first box
+    # cannot tell which side of the boundary contains the root.
+    with settings(rounding=mode):
+        for side, expected in [(-1, below), (1, above)]:
+            square = Fraction(boundary, 256)**2 + Fraction(
+                side if boundary > 0 else -side, 1 << 20,
+            )
+            sign = "-" if boundary < 0 else ""
+            source = Expression.parse(f"{sign}sqrt({square})")
+            assert Float(source, bits=8) == Float(Rational(expected, 256), bits=8)
+
+
 def test_float_division_rounds_the_quotient_not_the_reciprocal():
     from verin import Float, settings
 
