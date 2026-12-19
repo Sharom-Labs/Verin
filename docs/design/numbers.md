@@ -211,6 +211,44 @@ They retain the near-zero and saturation bounds for real arguments, and
 the denominator check for complex `tanh`. Independent rotated circular
 series give inclusion checks for all three complex outputs.
 
+| Inverse circular | Digits | Verin before | Verin after | mpmath |
+|---|---:|---:|---:|---:|
+| `arcsin(3/8)` | 53 | 5.60 | 1.74 | 0.83 |
+| `arcsin(3/8)` | 1,000 | 231.04 | 44.12 | 10.83 |
+| `arcsin(3/8)` | 10,000 | 152,156.79 | 3,671.83 | 683.85 |
+| `arcsin(3/8)` | 30,000 | ≥237,643.22 | 31,114.53 | 5,533.02 |
+| `arcsin(3/8 + 5I/8)` | 53 | 4.58 | 4.26 | 1.84 |
+| `arcsin(3/8 + 5I/8)` | 1,000 | 533.87 | 74.36 | 29.98 |
+| `arcsin(3/8 + 5I/8)` | 10,000 | ≥253,672.86 | 5,518.25 | 1,491.27 |
+| `arcsin(3/8 + 5I/8)` | 30,000 | ≥163,359.27 | 44,320.61 | 10,517.18 |
+| `arccos(3/8)` | 53 | 1.98 | 2.00 | 0.84 |
+| `arccos(3/8)` | 1,000 | 261.01 | 47.67 | 10.92 |
+| `arccos(3/8)` | 10,000 | 155,315.20 | 3,828.62 | 681.84 |
+| `arccos(3/8)` | 30,000 | ≥208,811.50 | 32,197.25 | 5,461.33 |
+| `arccos(3/8 + 5I/8)` | 53 | 4.52 | 4.45 | 1.86 |
+| `arccos(3/8 + 5I/8)` | 1,000 | 512.99 | 64.50 | 30.17 |
+| `arccos(3/8 + 5I/8)` | 10,000 | ≥241,895.92 | 4,850.34 | 1,503.34 |
+| `arccos(3/8 + 5I/8)` | 30,000 | ≥226,221.31 | 37,903.25 | 10,521.56 |
+| `arctan(5/4)` | 53 | 1.86 | 1.83 | 0.74 |
+| `arctan(5/4)` | 1,000 | 256.54 | 28.58 | 10.49 |
+| `arctan(5/4)` | 10,000 | 162,377.78 | 2,132.16 | 670.01 |
+| `arctan(5/4)` | 30,000 | ≥188,677.62 | 17,601.13 | 5,379.26 |
+| `arctan(5/4 + 3I/8)` | 53 | 4.33 | 4.34 | 2.32 |
+| `arctan(5/4 + 3I/8)` | 1,000 | 678.43 | 84.32 | 43.74 |
+| `arctan(5/4 + 3I/8)` | 10,000 | ≥235,649.44 | 6,606.45 | 2,438.75 |
+| `arctan(5/4 + 3I/8)` | 30,000 | ≥246,236.24 | 54,001.62 | 17,860.30 |
+| `arctan(x=-5/4, y=3/8)` | 53 | 2.01 | 1.86 | 0.82 |
+| `arctan(x=-5/4, y=3/8)` | 1,000 | 287.59 | 46.96 | 10.40 |
+| `arctan(x=-5/4, y=3/8)` | 10,000 | 183,323.37 | 3,786.69 | 670.45 |
+| `arctan(x=-5/4, y=3/8)` | 30,000 | ≥228,325.88 | 31,870.83 | 5,404.21 |
+
+A `≥` before-count is a 12-second lower bound. The inverse circular
+functions reuse the retained principal-branch formulas with the fast
+root, logarithm and angle primitives. Exact real and complex preimages
+are recovered from independent forward-series enclosures; independent
+arctangent and π bounds check the two-coordinate form. That form takes
+real coordinates (complex coordinates are outside its domain).
+
 ### Literal readings and complex enclosures (approved 2026-12-18)
 
 - `exact(value)` reads decimal text exactly, including signed exponents:

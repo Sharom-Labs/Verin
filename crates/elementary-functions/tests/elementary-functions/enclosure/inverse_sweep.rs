@@ -251,6 +251,16 @@ fn corners(region: &Region) -> Vec<Region> {
 #[test]
 #[ignore = "slow: hundreds of complex enclosures"]
 fn cut_points_take_the_limit_from_their_side() {
+    check_cut_limits(64, 12);
+}
+
+#[test]
+#[ignore = "slow: high-precision limits on both sides of the inverse-function cuts"]
+fn high_precision_cut_points_take_the_limit_from_their_side() {
+    check_cut_limits(2_176, 1);
+}
+
+fn check_cut_limits(bits: u64, rounds: usize) {
     with_ctx(|ctx| {
         let mut random = Random(17);
         // (function, on the imaginary axis?, sign of the cut's points, side
@@ -268,7 +278,7 @@ fn cut_points_take_the_limit_from_their_side() {
             ("arsinh", true, 1, 1),
             ("arsinh", true, -1, -1),
         ];
-        for _ in 0..12 {
+        for _ in 0..rounds {
             // A size in (1, 9), beyond each branch point.
             let size = random.dyadic(3).abs().add(&Dyadic::ONE).unwrap();
             for (function, imaginary_axis, sign, side) in cuts {
@@ -306,10 +316,10 @@ fn cut_points_take_the_limit_from_their_side() {
                         imaginary: Ball::from_dyadic(Dyadic::ZERO),
                     }
                 };
-                let value = single(ctx, function, &on, 64)?;
+                let value = single(ctx, function, &on, bits)?;
                 // The limits differ from these by about 2^-300.
-                let near = loosen(&named(ctx, function, &[off(side)], 128)?);
-                let far = loosen(&named(ctx, function, &[off(-side)], 128)?);
+                let near = loosen(&named(ctx, function, &[off(side)], bits + 64)?);
+                let far = loosen(&named(ctx, function, &[off(-side)], bits + 64)?);
                 assert!(
                     value.overlaps(&near),
                     "{function}({on:?}) is not the limit from its side: {value:?} {near:?} {far:?}"

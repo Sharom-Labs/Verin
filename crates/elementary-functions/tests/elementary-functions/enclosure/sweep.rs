@@ -517,3 +517,78 @@ fn hyperbolic_functions_enclose_independent_rotated_circular_series() {
         Ok(())
     });
 }
+
+fn quotient_reference(a: &Region, b: &Region, bits: u64, run: &Run) -> Region {
+    let p = |x: &Ball, y: &Ball| x.multiply(y, bits, run).unwrap();
+    let norm = p(&b.real, &b.real)
+        .add(&p(&b.imaginary, &b.imaginary), bits)
+        .unwrap();
+    Region {
+        real: p(&a.real, &b.real)
+            .add(&p(&a.imaginary, &b.imaginary), bits)
+            .unwrap()
+            .divide(&norm, bits, run)
+            .unwrap(),
+        imaginary: p(&a.imaginary, &b.real)
+            .subtract(&p(&a.real, &b.imaginary), bits)
+            .unwrap()
+            .divide(&norm, bits, run)
+            .unwrap(),
+    }
+}
+
+fn check_inverse_references(hyperbolic: bool) {
+    with_ctx(|ctx| {
+        let bits = 8_448;
+        let work = bits + 128;
+        for imaginary in [0, -1] {
+            // This exact value is strictly inside all six principal ranges.
+            let output = Region::exact(ctx, &rational(ctx, 3, 8), &rational(ctx, imaginary, 4));
+            let rotated;
+            let input = if hyperbolic {
+                rotated = Region {
+                    real: output.imaginary.negate(),
+                    imaginary: output.real.clone(),
+                };
+                &rotated
+            } else {
+                &output
+            };
+            let mut sine = expected(Function::Sin, input, work).unwrap();
+            let cosine = expected(Function::Cos, input, work).unwrap();
+            let names = if hyperbolic {
+                sine = Region {
+                    real: sine.imaginary,
+                    imaginary: sine.real.negate(),
+                };
+                ["arsinh", "arcosh", "artanh"]
+            } else {
+                ["arcsin", "arccos", "arctan"]
+            };
+            let tangent = quotient_reference(&sine, &cosine, work, ctx.run());
+            // Independently enclose the forward images of an exact point;
+            // their inverse boxes must contain the original point.
+            for (name, argument) in names.into_iter().zip([sine, cosine, tangent]) {
+                let actual = super::boxes::single(ctx, name, &argument, bits)?;
+                assert!(
+                    contains(&actual, &output),
+                    "{name} misses the exact preimage"
+                );
+                assert!(actual.narrower_than(bits as i64 - 8), "{name} is too wide");
+            }
+        }
+        Ok(())
+    });
+}
+
+#[test]
+#[ignore = "slow: independent high-precision forward series"]
+fn high_precision_inverse_circular_contains_exact_preimages() {
+    check_inverse_references(false);
+}
+
+#[test]
+#[ignore = "slow: independent high-precision forward series"]
+fn high_precision_inverse_hyperbolic_contains_exact_preimages() {
+    check_inverse_references(true);
+}
