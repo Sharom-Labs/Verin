@@ -200,9 +200,12 @@ parameters, defaults, result, and declared claim. `just generate --check`
 checks these files alongside the bindings. The generated reachability suites
 check public Python entry points (including their lazy/report variants) and
 link every published typed C operation, lazy variant, and options initializer.
-A shared set of representative expressions then exercises public calls in
-Rust, Python, and compiled C; C checks both typed and by-name calls. These are
-binding contracts, not a second suite of mathematical algorithms.
+For every declared operation the generator emits a runnable public call in
+Rust, Python and compiled C using small operands valid for all three bindings.
+Representative cases also compare exact results, including typed and by-name
+C calls. These are binding contracts, not a second suite of mathematical
+algorithms. The [eager Python recording reference](../reference/operations/recording.md)
+is generated from the declarations used by its Python wrappers and stubs.
 
 ## Functions and dialects (approved 2026-12-16)
 
