@@ -6,7 +6,7 @@
 //! points of its input boxes. A box too wide to decide a result raises
 //! `PrecisionNotReached`; an exact zero divisor raises `Undefined`.
 
-use verin_arithmetic::{ArithmeticError, Ball, Dyadic, Rational};
+use verin_arithmetic::{ArithmeticError, Ball, Dyadic, Integer, Rational};
 use verin_execution::Run;
 use verin_kernel::Error;
 
@@ -91,6 +91,46 @@ impl ComplexBox {
         Ok(ComplexBox {
             real: self.real.subtract(&other.real, precision)?,
             imaginary: self.imaginary.subtract(&other.imaginary, precision)?,
+        })
+    }
+
+    /// Short multiplication by an exact signed power of two. Both
+    /// components scale by the same change of binary grid, and the radii
+    /// use the absolute multiplier even when it reverses the endpoints.
+    pub(crate) fn scale_binary(&self, scale: &Gaussian) -> Option<ComplexBox> {
+        if !scale.is_real() {
+            return None;
+        }
+        let numerator = scale.real.numerator().to_i64()?;
+        let denominator = scale.real.denominator().to_i64()? as u64;
+        if !numerator.unsigned_abs().is_power_of_two() || !denominator.is_power_of_two() {
+            return None;
+        }
+        let shift = i64::from(numerator.trailing_zeros()) - i64::from(denominator.trailing_zeros());
+        let dyadic = |value: &Dyadic, negative| {
+            let mantissa = value.mantissa().to_i64()?;
+            let mantissa = if negative {
+                mantissa.checked_neg()?
+            } else {
+                mantissa
+            };
+            let exponent = value.exponent().checked_add(shift)?;
+            Dyadic::from_parts(Integer::from_i64(mantissa), exponent).ok()
+        };
+        let ball = |value: &Ball| {
+            Ball::new(
+                dyadic(value.midpoint(), numerator < 0)?,
+                &dyadic(value.radius(), false)?,
+            )
+            .ok()
+        };
+        Some(if self.is_real() {
+            ComplexBox::real(ball(&self.real)?)
+        } else {
+            ComplexBox {
+                real: ball(&self.real)?,
+                imaginary: ball(&self.imaginary)?,
+            }
         })
     }
 

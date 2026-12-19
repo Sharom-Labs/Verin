@@ -164,7 +164,7 @@ impl<'c, 'w> Evaluator<'c, 'w> {
                     ))));
                 }
                 NodeView::Rational(q) => return Ok(Evaluation::Value(Gaussian::real(q.clone()))),
-                _ => self.compute_view(e, node)?,
+                _ => self.compute_view(e, node, false)?,
             }
         };
         self.memory.insert(e, result.clone());
@@ -175,7 +175,34 @@ impl<'c, 'w> Evaluator<'c, 'w> {
     pub(super) fn closed_root(&mut self, e: Expr) -> Result<Evaluation, Error> {
         self.ctx.check()?;
         self.closed_root = true;
-        self.compute(e)
+        self.compute_view(e, self.ctx.view(e)?, true)
+    }
+
+    /// A binary root with one numeric leaf has only one subtree worth
+    /// evaluating. Skip memoizing that subtree's final value: no other
+    /// nonleaf argument can ask for it again. Its descendants can still
+    /// share values through the ordinary evaluator.
+    #[inline(never)]
+    fn call_closed_pair(
+        &mut self,
+        function: FunctionId,
+        a: Expr,
+        b: Expr,
+    ) -> Result<Evaluation, Error> {
+        let a_node = self.ctx.view(a)?;
+        let b_node = self.ctx.view(b)?;
+        let literal = |node| matches!(node, NodeView::Integer(_) | NodeView::Rational(_));
+        if !literal(a_node) && !literal(b_node) {
+            return self.call(function, &[a, b]);
+        }
+        self.ctx.check()?;
+        let left = self.compute_view(a, a_node, false)?;
+        if matches!(left, Evaluation::Undefined) {
+            return Ok(Evaluation::Undefined);
+        }
+        self.ctx.check()?;
+        let right = self.compute_view(b, b_node, false)?;
+        self.apply_values(function, &[left, right])
     }
 
     /// The value of `function(arguments)` without building the call. An
@@ -323,19 +350,41 @@ impl<'c, 'w> Evaluator<'c, 'w> {
         Ok(Evaluation::Value(total))
     }
 
+    // Keep approximate n-ary arithmetic out of the scalar hook dispatch.
+    #[inline(never)]
     fn box_fold(&self, is_sum: bool, values: &[Evaluation]) -> Result<Evaluation, Error> {
         let run = self.ctx.run();
-        let mut total = if is_sum {
-            ComplexBox::real(Ball::from_dyadic(Dyadic::ZERO))
-        } else {
-            ComplexBox::one()
+        let precision = self.precision();
+        let [first, rest @ ..] = values else {
+            unreachable!("a boxed fold has at least one enclosed factor or term");
         };
-        for value in values {
+        if self.closed_root && !is_sum {
+            match values {
+                [Evaluation::Value(scale), Evaluation::Approximate(enclosed)]
+                | [Evaluation::Approximate(enclosed), Evaluation::Value(scale)] => {
+                    if let Some(scaled) = enclosed.scale_binary(scale) {
+                        return Ok(Evaluation::Approximate(scaled));
+                    }
+                }
+                _ => {}
+            }
+        }
+        let (mut total, remaining) = if !self.closed_root {
+            let identity = if is_sum {
+                ComplexBox::real(Ball::from_dyadic(Dyadic::ZERO))
+            } else {
+                ComplexBox::one()
+            };
+            (identity, values)
+        } else {
+            (self.box_of(first)?, rest)
+        };
+        for value in remaining {
             let value = self.box_of(value)?;
             total = if is_sum {
-                total.add(&value, self.precision())?
+                total.add(&value, precision)?
             } else {
-                total.multiply(&value, self.precision(), run)?
+                total.multiply(&value, precision, run)?
             };
         }
         Ok(Evaluation::Approximate(total))
@@ -386,11 +435,12 @@ impl<'c, 'w> Evaluator<'c, 'w> {
         )
     }
 
-    fn compute(&mut self, e: Expr) -> Result<Evaluation, Error> {
-        self.compute_view(e, self.ctx.view(e)?)
-    }
-
-    fn compute_view(&mut self, e: Expr, node: NodeView<'w>) -> Result<Evaluation, Error> {
+    fn compute_view(
+        &mut self,
+        e: Expr,
+        node: NodeView<'w>,
+        root: bool,
+    ) -> Result<Evaluation, Error> {
         Ok(match node {
             NodeView::Integer(value) => {
                 Evaluation::Value(Gaussian::real(Rational::from_integer(value.clone())))
@@ -435,6 +485,8 @@ impl<'c, 'w> Evaluator<'c, 'w> {
                             Err(error) => return Err(error),
                             _ => Evaluation::Unknown,
                         }
+                    } else if root && let [a, b] = arguments {
+                        self.call_closed_pair(function, *a, *b)?
                     } else {
                         self.call(function, arguments)?
                     }
