@@ -7,7 +7,7 @@
 use verin_kernel::{BuiltinFunction, Expr, Integer, NodeView};
 
 use super::{Gruntz, Lead};
-use crate::limit::outcome::{Stop, constant_sign, is_real};
+use crate::limit::outcome::{Outcome, Stop, constant_sign, is_real};
 
 impl Gruntz<'_, '_> {
     pub(crate) fn sign(&mut self, e: Expr) -> Result<i8, Stop> {
@@ -16,6 +16,14 @@ impl Gruntz<'_, '_> {
         }
         if e == self.y {
             return Ok(1);
+        }
+        // The most rapidly varying set contains exponentials only after
+        // their exponents have already been shown to diverge. Their
+        // cached limits determine those signs without expanding again.
+        match self.limits.get(&e) {
+            Some(Outcome::PositiveInfinity) => return Ok(1),
+            Some(Outcome::NegativeInfinity) => return Ok(-1),
+            _ => {}
         }
         let ctx = self.ctx;
         if let NodeView::Guarded { value, conditions } = ctx.view(e)? {
@@ -31,11 +39,10 @@ impl Gruntz<'_, '_> {
             arguments,
         } = ctx.view(e)?
         {
-            let arguments = arguments.to_vec();
             let is = |builtin: BuiltinFunction| function == builtin.id();
             if is(BuiltinFunction::Multiply) {
                 let mut sign = 1;
-                for factor in arguments {
+                for &factor in arguments {
                     sign *= self.sign(factor)?;
                     if sign == 0 {
                         return Ok(0);

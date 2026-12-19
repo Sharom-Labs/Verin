@@ -16,8 +16,9 @@
 use verin_execution::Run;
 use verin_kernel::{Error, Integer};
 
+use super::berkowitz::characteristic_coefficients;
 use super::gaussian::Gaussian;
-use super::polynomial::{Layout, Polynomial};
+use super::polynomial::{Arithmetic, Polynomial};
 use super::wide::Wide;
 
 /// Primes `p ≡ 3 (mod 4)` just below `2^31`, largest first.
@@ -39,13 +40,14 @@ type Residues = Vec<(u64, u64, u64)>;
 /// `base^exponent` (`exponent ≥ 2`), or `None` when the bound needs more
 /// primes than listed or the key space is too large.
 pub(crate) fn power(
-    layout: &Layout,
+    arithmetic: &mut Arithmetic<'_>,
     n: usize,
     base: &[Polynomial],
     exponent: u64,
-    run: &Run,
 ) -> Result<Option<Vec<Polynomial>>, Error> {
-    if layout.space > SPACE_LIMIT {
+    let run = arithmetic.run;
+    let space = arithmetic.layout.space;
+    if space > SPACE_LIMIT {
         return Ok(None);
     }
     let Some(bound) = twice_coefficient_bound(n, base, exponent, run)? else {
@@ -68,12 +70,30 @@ pub(crate) fn power(
         return Ok(None);
     }
     let primes = &PRIMES[..count];
+    // A high power of a small matrix with short polynomial entries can
+    // replace the last dense matrix squaring by scalar polynomial work
+    // and a Horner evaluation that only multiplies by the original matrix.
+    let characteristic = if (2..=8).contains(&n)
+        && exponent >= 2 * n as u64
+        && exponent <= 32
+        && base.iter().all(|entry| entry.terms.len() <= 8)
+        && arithmetic.layout.variables() > 1
+    {
+        Some(characteristic_coefficients(arithmetic, n, base)?)
+    } else {
+        None
+    };
     let mut images = Vec::with_capacity(count);
     for &prime in primes {
         run.check()?;
         // Terms keep the polynomial's decreasing key order.
         let reduced: Vec<Residues> = base.iter().map(|entry| reduce(entry, prime)).collect();
-        images.push(Field::new(prime, layout.space as usize).power(n, reduced, exponent, run)?);
+        let mut field = Field::new(prime, space as usize);
+        images.push(if let Some(characteristic) = &characteristic {
+            field.power_by_characteristic(n, &reduced, exponent, characteristic, run)?
+        } else {
+            field.power(n, reduced, exponent, run)?
+        });
     }
     let crt = Recombination::new(primes, modulus, run)?;
     let mut result = Vec::with_capacity(n * n);
@@ -176,16 +196,68 @@ impl Field {
             if remaining & 1 == 1 {
                 result = Some(match result {
                     None => square.clone(),
-                    Some(current) => self.product(n, &current, &square, run)?,
+                    Some(current) => self.product(n, &current, &square, &[], run)?,
                 });
             }
             remaining >>= 1;
             if remaining == 0 {
                 break;
             }
-            square = self.product(n, &square, &square, run)?;
+            square = self.product(n, &square, &square, &[], run)?;
         }
         Ok(result.unwrap_or(square))
+    }
+
+    /// Compute `t^k mod characteristic(t)`, then evaluate it at the matrix.
+    /// A monomial's degree in the entry generators never exceeds the bound
+    /// for `base^k`: the coefficient of `t^j` has weight at most `k − j`
+    /// times the componentwise maximum degree of a base entry.
+    fn power_by_characteristic(
+        &mut self,
+        n: usize,
+        base: &[Residues],
+        exponent: u64,
+        characteristic: &[Polynomial],
+        run: &Run,
+    ) -> Result<Vec<Residues>, Error> {
+        let negative: Vec<_> = characteristic[1..]
+            .iter()
+            .rev()
+            .map(|coefficient| {
+                let mut terms = reduce(coefficient, self.prime);
+                for (_, re, im) in &mut terms {
+                    if *re != 0 {
+                        *re = self.prime - *re;
+                    }
+                    if *im != 0 {
+                        *im = self.prime - *im;
+                    }
+                }
+                terms
+            })
+            .collect();
+        let mut remainder = vec![Vec::new(); n];
+        remainder[n - 1].push((0, 1, 0));
+        for _ in n as u64..=exponent {
+            run.check()?;
+            let leading = std::mem::take(&mut remainder[n - 1]);
+            for index in (0..n).rev() {
+                if index > 0 {
+                    self.add(&remainder[index - 1]);
+                }
+                self.accumulate(&leading, &negative[index]);
+                remainder[index] = self.take();
+            }
+        }
+        let top = remainder.pop().expect("positive matrix size");
+        let mut result = vec![Vec::new(); n * n];
+        for row in 0..n {
+            result[row * n + row] = top.clone();
+        }
+        for diagonal in remainder.iter().rev() {
+            result = self.product(n, &result, base, diagonal, run)?;
+        }
+        Ok(result)
     }
 
     fn product(
@@ -193,34 +265,54 @@ impl Field {
         n: usize,
         left: &[Residues],
         right: &[Residues],
+        diagonal: &[(u64, u64, u64)],
         run: &Run,
     ) -> Result<Vec<Residues>, Error> {
-        let p = self.prime;
         let mut result = Vec::with_capacity(n * n);
         for row in 0..n {
             run.check()?;
             for column in 0..n {
                 for k in 0..n {
-                    for &(left_key, a, b) in &left[row * n + k] {
-                        for &(right_key, c, d) in &right[k * n + column] {
-                            let key = (left_key + right_key) as usize;
-                            if !self.marked[key] {
-                                self.marked[key] = true;
-                                self.touched.push(key as u64);
-                            }
-                            // (a + bⅈ)(c + dⅈ) = (ac − bd) + (ad + bc)ⅈ, with
-                            // Use b·(p − d) for −bd. Even at d = 0 the extra
-                            // multiple of p disappears at the final reduction.
-                            // Each sum of two products fits in 63 bits.
-                            self.real[key] += u128::from(a * c + b * (p - d));
-                            self.imaginary[key] += u128::from(a * d + b * c);
-                        }
-                    }
+                    self.accumulate(&left[row * n + k], &right[k * n + column]);
+                }
+                if row == column {
+                    self.add(diagonal);
                 }
                 result.push(self.take());
             }
         }
         Ok(result)
+    }
+
+    #[inline]
+    fn mark(&mut self, key: usize) {
+        if !self.marked[key] {
+            self.marked[key] = true;
+            self.touched.push(key as u64);
+        }
+    }
+
+    fn add(&mut self, polynomial: &[(u64, u64, u64)]) {
+        for &(key, re, im) in polynomial {
+            let index = key as usize;
+            self.mark(index);
+            self.real[index] += u128::from(re);
+            self.imaginary[index] += u128::from(im);
+        }
+    }
+
+    fn accumulate(&mut self, left: &[(u64, u64, u64)], right: &[(u64, u64, u64)]) {
+        let p = self.prime;
+        for &(left_key, a, b) in left {
+            for &(right_key, c, d) in right {
+                let key = (left_key + right_key) as usize;
+                self.mark(key);
+                // Use b·(p − d) for −bd. Even at d = 0 the extra multiple
+                // of p disappears at reduction. Both sums fit in 63 bits.
+                self.real[key] += u128::from(a * c + b * (p - d));
+                self.imaginary[key] += u128::from(a * d + b * c);
+            }
+        }
     }
 
     fn take(&mut self) -> Residues {

@@ -25,10 +25,9 @@ pub(crate) trait Coefficients {
 
     fn one(&self) -> Self::Value;
 
-    /// A coefficient large enough that a reducer's extra products can
-    /// dominate the cost of checking more lead monomials.
-    fn costly_elimination(&self, _: &Self::Value) -> bool {
-        false
+    /// Bit width of an integer leading coefficient before cancellation.
+    fn leading_weight(&self, _: &Self::Value) -> u64 {
+        0
     }
 
     /// `(s, t)` with `s * a = t * b` (`s = None` for one), `b` nonzero.
@@ -244,8 +243,8 @@ impl Coefficients for Integers<'_> {
         value.is_zero()
     }
 
-    fn costly_elimination(&self, value: &Integer) -> bool {
-        value.bit_length() > u64::from(u64::BITS)
+    fn leading_weight(&self, value: &Integer) -> u64 {
+        value.bit_length()
     }
 
     fn one(&self) -> Integer {
