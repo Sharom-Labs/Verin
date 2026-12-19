@@ -26,3 +26,9 @@ system was rerun.
 | Quadratic square root | 30,763,743 | 24,994,486 | −18.75% |
 | Polynomial over a linear square root | 6,829,227 | 3,312,210 | −51.50% |
 | Square root of a fractional-linear expression | 31,444,467 | 26,403,358 | −16.03% |
+
+The full paired screen covered 460 real workloads, with 453 verified
+answers on both sides. It used 3 process pairs and
+3 measured runs per process. Its A/A median absolute log ratio
+was 0.0045. 4 apparent slowdowns were remeasured with eleven pairs;
+none reproduced beyond the measured tolerance.
