@@ -50,6 +50,18 @@ pub(crate) fn gcd<K: Field>(
     a: &Polynomial<K::Element>,
     b: &Polynomial<K::Element>,
 ) -> Result<Polynomial<K::Element>, Error> {
+    if let Some(found) = k.faster_gcd(a, b)? {
+        return Ok(found);
+    }
+    euclidean_gcd(k, a, b)
+}
+
+/// [`gcd`] by Euclid's algorithm alone.
+pub(crate) fn euclidean_gcd<K: Field>(
+    k: &K,
+    a: &Polynomial<K::Element>,
+    b: &Polynomial<K::Element>,
+) -> Result<Polynomial<K::Element>, Error> {
     let (mut x, mut y) = (a.clone(), b.clone());
     while !y.is_zero() {
         let (_, r) = divide_with_remainder(k, &x, &y)?;
