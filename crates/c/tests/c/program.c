@@ -684,6 +684,10 @@ int main(void) {
     CHECK(verin_symbol(ctx, "fourier_rate", 12, &real, &fourier_rate) == VERIN_OK);
     over = verin_value_new_expression(parse(ctx, "(0, ∞)"));
     integration.over = over;
+    CHECK(verin_integrate(ctx, parse(ctx, "cos(t)*((1-t)/(1+t^2)-2*t*(t^2-3)/(1+t^2)^3)"), t,
+                          &integration, &definite) == VERIN_OK);
+    CHECK(verin_evaluate(ctx, definite, &definite) == VERIN_OK);
+    CHECK(verin_is_complete(ctx, definite, NULL, &complete) == VERIN_OK && complete);
     CHECK(verin_integrate(ctx, parse(ctx, "cos(fourier_rate*t)/(1+t^2)"), t, &integration, &definite) == VERIN_OK);
     CHECK(verin_evaluate(ctx, definite, &definite) == VERIN_OK);
     CHECK(verin_is_complete(ctx, definite, NULL, &complete) == VERIN_OK && complete);

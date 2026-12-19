@@ -2,6 +2,7 @@
 //! integrator; only admit an extension after a structure check. A failed
 //! recognition/reduction is *not* evidence of non-elementarity.
 mod base;
+pub(crate) use base::reduce as reduce_exponential;
 mod change;
 mod exponentials;
 mod negative;

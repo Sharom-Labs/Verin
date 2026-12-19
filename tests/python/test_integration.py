@@ -521,6 +521,22 @@ def test_half_line_fourier_with_unknown_frequency_sign(value, cosine, sine):
         assert exact(expected).element_of(interval).always()
 
 
+@pytest.mark.slow
+@pytest.mark.parametrize("source, reference", [
+    ("cos(r)*((1-r)/(1+r^2)-2*r*(r^2-3)/(1+r^2)^3)", "1.577863674895460859"),
+    ("sin(r)*((r-1)/(1+r^2)-(6*r^2-2)/(1+r^2)^3)", "-0.422136325104539141"),
+    ("exp(-2*r)*((1-2*r-r^2)/(1+r^2)^2-2*(1+r)/(1+r^2))", "-1"),
+])
+def test_half_line_wave_endpoints_agree_with_original_integrand_quadrature(source, reference):
+    from verin import exact, infinity
+
+    pending = Expression.parse(source).integrate(r, over=(0, infinity))
+    assert pending.is_complete()
+    expected = exact(reference)
+    assert expected.element_of(pending.evaluate().numeric(bits=24).enclosure).always()
+    assert expected.element_of(pending.numeric(bits=23).enclosure).always()
+
+
 def test_whole_line_cosine_contour_keeps_symbolic_frequency_and_phase():
     from verin import exact, infinity
 

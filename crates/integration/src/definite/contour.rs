@@ -12,6 +12,7 @@ use crate::{
     rational, reading,
 };
 
+mod endpoint_wave;
 mod log_moments;
 pub(super) mod numeric_log;
 pub(super) mod numeric_wave;
@@ -339,7 +340,7 @@ pub(super) fn integrate(
     // Absolute convergence for unweighted rational functions and logs;
     // the Fourier case also admits degree gap one by Jordan's lemma.
     let gap = d.degree_or_zero().saturating_sub(a.degree_or_zero());
-    if gap == 0 || d.degree_or_zero() > 24 {
+    if d.degree_or_zero() > 24 {
         return Ok(None);
     }
     let Some(pi) = ctx.registry().function("pi") else {
@@ -423,12 +424,27 @@ pub(super) fn integrate(
         Weight::Fourier { mode, argument } => {
             let (argument, turn) = if mode == B::Exp {
                 let Some(real) = strip_factor(&b, argument, i)? else {
-                    return Ok(None);
+                    let Some((origin, direction)) = &half else {
+                        return Ok(None);
+                    };
+                    let Some((mut omega, phase)) = affine(k, x, argument)? else {
+                        return Ok(None);
+                    };
+                    let phase = k.add(&phase, &k.multiply(&omega, origin)?)?;
+                    if *direction < 0 {
+                        omega = omega.negate();
+                    }
+                    let (a, d) = chart(k, [&a, &d], origin, *direction)?;
+                    let value = endpoint_wave::damped(&contour, [&a, &d], &omega, &phase)?;
+                    return orient(&b, value, reverse);
                 };
                 quarter_turn(&b, real)?
             } else {
                 (argument, 0)
             };
+            if gap == 0 {
+                return Ok(None);
+            }
             let mut sine_orientation = None;
             let mut complex_orientation = None;
             let (a, d, wave, negative) =
@@ -443,7 +459,15 @@ pub(super) fn integrate(
                         (a, d)
                     };
                     if half.is_some() && (!phase.is_zero() || !even_projection(k, &a, &d, mode)?) {
-                        return Ok(None);
+                        let value =
+                            endpoint_wave::oscillatory(&contour, [&a, &d], &omega, &phase, mode)?;
+                        let value = match (value, turn) {
+                            (Some(v), turn) if turn != 0 => {
+                                Some(b.multiply(&[ctx.power(i, b.integer(turn)?)?, v])?)
+                            }
+                            (v, _) => v,
+                        };
+                        return orient(&b, value, reverse);
                     }
                     let negative = omega.signum() < 0;
                     if negative {
@@ -579,10 +603,14 @@ pub(super) fn integrate(
         }
         _ => None,
     };
+    orient(&b, result, reverse)
+}
+
+fn orient(b: &Builder<'_, '_>, value: Option<Expr>, reverse: bool) -> Result<Option<Expr>, Error> {
     if reverse {
-        result.map(|v| b.multiply(&[b.integer(-1)?, v])).transpose()
+        value.map(|v| b.multiply(&[b.integer(-1)?, v])).transpose()
     } else {
-        Ok(result)
+        Ok(value)
     }
 }
 

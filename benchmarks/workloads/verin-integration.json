@@ -705,6 +705,24 @@
     }
    },
    {
+    "id": "verin:integrate:fourier-ray-endpoint-and-residues",
+    "title": "Half-line Fourier moment with both boundary and residue terms",
+    "source": {
+     "kind": "verin",
+     "pointer": "crates/benchmarks/src/programs/integration.rs",
+     "license": "MIT OR Apache-2.0 OR BSD-3-Clause",
+     "redistributable": true
+    },
+    "program": {
+     "language": "rust",
+     "function": "integration::contour::<20>"
+    },
+    "translation": "Check a mixed-parity rational cosine ray against 1 + π exp(−1)/2.",
+    "expected": {
+     "text": "complete, enclosed reference"
+    }
+   },
+   {
     "id": "verin:integrate:oscillatory-tail-quadrature",
     "title": "Certified quadrature of a conditionally convergent oscillatory ray",
     "source": {

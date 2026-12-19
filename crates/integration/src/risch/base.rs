@@ -47,7 +47,7 @@ pub(super) fn partial(k: &K<'_, '_>, f: &F, index: usize) -> Result<F, Error> {
 /// clears all poles of y. For y=b/d, solve d b' + (hd-d') b = a d.
 /// Every nonzero image has degree deg(hd)+deg(b); the nonzero remainder
 /// below deg(hd) is therefore an obstruction over *any* constant extension.
-pub(super) fn reduce(
+pub(crate) fn reduce(
     q: &RationalField<'_, '_>,
     h: &Polynomial<Rational>,
     a: &Polynomial<Rational>,

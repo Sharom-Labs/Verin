@@ -194,6 +194,49 @@ fn keyhole_branch_and_simple_indentation() {
 }
 
 #[test]
+#[ignore = "slow: generated Fourier rays with coupled endpoint and residue terms"]
+fn fourier_half_line_combines_rational_boundaries_and_residues() {
+    with_plain_ctx(|ctx| {
+        declare(ctx, &[("x", "Reals")]);
+        for n in [1, 2, 3] {
+            let odd = format!("-{n}*x/(1+x^2)-2*x*(x^2-3)/({n}*(1+x^2)^3)");
+            let even = format!("-{n}/(1+x^2)-(6*x^2-2)/({n}*(1+x^2)^3)");
+            for (input, reference) in [
+                (
+                    format!("cos({n}*x)*(1/(1+x^2)+{odd})"),
+                    format!("pi*exp(-{n})/2+1/{n}"),
+                ),
+                (
+                    format!("sin({n}*x)*(x/(1+x^2)+{even})"),
+                    format!("pi*exp(-{n})/2-1"),
+                ),
+                (format!("cos({n}*x+1)*({odd})"), format!("cos(1)/{n}")),
+            ] {
+                let answer = definite(ctx, parse(ctx, &input), "(0,∞)")?;
+                assert!(
+                    ctx.is_complete(answer, Default::default())?,
+                    "{input}: {}",
+                    text(ctx, answer)
+                );
+                let delta =
+                    enclosed(ctx, answer)?.subtract(&enclosed(ctx, parse(ctx, &reference))?, 44)?;
+                assert!(delta.contains_zero(), "{input}: {}", text(ctx, answer));
+            }
+        }
+        let divergent = parse(ctx, "cos(x)/(x-1)^2");
+        assert!(!ctx.is_complete(definite(ctx, divergent, "(0,∞)")?, Default::default())?);
+        let damped = parse(ctx, "exp(-2*x)*((1-2*x-x^2)/(1+x^2)^2-2*(1+x)/(1+x^2))");
+        let value = enclosed(ctx, definite(ctx, damped, "(0,∞)")?)?;
+        assert!(
+            value
+                .subtract(&enclosed(ctx, parse(ctx, "-1"))?, 44)?
+                .contains_zero()
+        );
+        Ok(())
+    });
+}
+
+#[test]
 #[ignore = "slow: certified panels around removable Fourier poles"]
 fn removable_fourier_poles_match_finite_quadrature() {
     with_plain_ctx(|ctx| {

@@ -158,6 +158,23 @@ its real component is even and its imaginary component is odd in frequency.
 Restore the sign, rotate by the phase, and take the requested projection.
 Absolute convergence permits the zero-frequency value as well.
 
+For a rational-frequency half-line wave, a complementary method removes
+an elementary endpoint term when one exists. For $R(t)e^{i\omega t}$,
+solve $V''+\omega^2V=-\omega R$ in rational functions, so that
+$e^{i\omega t}(-V'/\omega+iV)$ is a primitive. The rational factor
+must have no poles on the closed ray and degree gap at least one;
+this also forces its primitive coefficient to decay. Include the phase
+in the finite endpoint term. At zero translated phase, when the rational
+factor has no real poles, split it by parity: the matching component uses
+the reflected semicircle and the complementary component can use the
+endpoint equation. The reflected component can converge conditionally.
+For a real exponential $e^{\omega t}$ use $Y'+\omega Y=R$ instead. A
+negative rate on the translated positive ray forces the primitive to
+vanish at infinity even if $Y$ grows polynomially, and regularity at the
+finite endpoint and throughout the ray is still required. These reductions
+leave the integral unresolved when neither the rational endpoint equation
+nor the residue contour can supply the required terms.
+
 On the whole line, `log(abs(a(x)/d(x)))` also splits into affine
 logarithms when the reduced argument has only rational real zeros and
 poles. Each separated integral must independently converge.
