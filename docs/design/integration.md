@@ -21,7 +21,8 @@ primitive at a double pole. Linear and constant denominators are the
 zero-leading-coefficient cases. This uses the explicit discriminant
 condition rather than asking which parameter must vanish to produce it.
 The algorithms that fill Rubi's residuals and the integrals in a radical
-chart's coordinate use it too, as `auto` does.
+chart's coordinate use it too, but only where the logarithmic algorithm's
+answer is incomplete (for example `∫ 1/(b t² + a d − b c)`).
 
 ## When no method succeeds
 
@@ -377,6 +378,9 @@ on every interval where `u v ≠ 0` (with principal powers,
 where `u` or `v` changes sign). The answer is `R` times the chart's answer
 for the single radical, guarded by `u ≠ 0` and `v ≠ 0`, as for Rubi's
 piecewise constant extraction. This reaches `∫ 1/(√(a + b x) √(c + d x))`.
+In `auto`, the charts that need such a split and the merged radicals come
+only with the changes of coordinates after Rubi's rules: before them, Rubi
+keeps the integrands it reads directly and more cheaply.
 The positive-base and
 derivative guards survive pullback, and
 an independent derivative check must accept the candidate. This is not a

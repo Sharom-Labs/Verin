@@ -214,6 +214,76 @@ existing linear fractional coordinate applies; and rational integrals
 whose quadratic denominators need a sign case on a parameter expression
 (`∫ 1/(b t² + a d - b c) dt`).
 
+## Follow-up: radicals of linear functions and parameter cases
+
+Measured on the same sample and limits, against main after the previous
+follow-up and a change that tries bounded radical charts before Rubi in
+`auto` (758 complete for Rubi, 919 for `auto`, 964 for either). Four
+general changes, none specific to a problem:
+
+1. **Charts whose determinant may vanish.** The linear fractional chart
+   `t = ((a x + c)/(h x + j))^(1/n)` needs `a j − c h ≠ 0`. When that is
+   undecided (`d` in `√(c + d x)`), the chart is now used where it is
+   nonzero and the answer split on it, as the rational algorithm splits on
+   its coefficients. Where it vanishes the radicand is a constant; that
+   branch is integrated again with the radical of the constant, and its
+   other radicals get the changes of coordinates too.
+2. **Two radicals of linear functions merged into one.** `u^p v^r` with
+   `p + r` an integer is `R (u/v)^p v^(p+r)`, and `R` is constant on every
+   interval where `u v ≠ 0` (the same argument as for the locally constant
+   factors above). `∫ f` is `R` times the integral with the single radical
+   `(u/v)^p`, which the chart above rationalizes, guarded by `u ≠ 0` and
+   `v ≠ 0`. This reaches `∫ 1/(√(a + b x) √(c + d x))`,
+   `∫ √(c + d x)/√(a + b x)`, and `∫ 1/(√(1 − 2x) (2 + 3x) √(3 + 5x))`.
+3. **Case splits through a symbolic coefficient.** A condition `k p + r`
+   that is linear in a parameter `p` whose coefficient `k` is not a number
+   is now solved: first the branch `k = 0` (with `k` solved), then
+   `p = −r/k`. Before, such a condition (`a d − b c`) left the answer
+   incomplete. A special integrand that divides by an identically zero
+   denominator needs no branch, like a substitution that is undefined.
+4. **Sign cases for the algorithms behind Rubi.** The real quadratic case
+   split (`∫ 2/(b t² + a d − b c)` by the sign of the discriminant), which
+   `auto` already used, now also fills Rubi's residuals and the integrals in
+   a chart's coordinate, where the logarithmic algorithm's answer is
+   incomplete.
+
+In `auto`, the split charts and merged radicals come with the changes of
+coordinates after Rubi's rules; before them, Rubi keeps what it reads
+directly.
+
+| | Before | After |
+|---|---:|---:|
+| `method="rubi"` complete | 758 | 853 |
+| `method="auto"` complete | 919 | 1,028 |
+| Either | 964 | 1,067 |
+| Refuted by the checker | 0 | 0 |
+| Rows with a method out of time (2 s) | 53 | 61 |
+
+No problem either method completed before is lost. The checker is
+inconclusive on 7 new answers (six from 1.1.1.3, #2300 to #2640, and 5.1.5
+#128); differentiated numerically at 40 digits they agree with the
+integrand at every sampled point (13 real points each, and 40 for #128,
+the differences below 10⁻¹² relative). The 8 more rows out of time were
+incomplete before. On the 713 problems both methods completed before and
+after, run one at a time, the instructions retired fall from 273.5 to
+245.6 billion; no problem rises by more than 5%, and 54 fall by more.
+
+Of the 161 problems in the class "chains end at residuals with radicals",
+Rubi now completes 46. Of the whole class "a proved rule matches; no
+complete chain" (407), it completes 66 more, 46 of them radical and 17
+rational; 29 more come from other classes.
+
+**What is left of the radical class** (115 problems, 94 with parameters),
+by the kind of their most frequent dead end in a trace taken before the
+last of the changes above (which completed 12 more of the first kind):
+
+| Dead end | Problems |
+|---|---:|
+| Square roots of linear functions, mostly with parameters, whose chains still end there | about 52 |
+| Square roots of quadratics or higher (`x^(3/2) √(b x² + a)`), Rubi's 1.1.2 and 1.2 base cases | 30 |
+| Cube and higher roots (`x^(5/3)/(b x + a)`, `∛(a + b x)/∛(c + d x)`): the chart gives a rational function whose cubic denominator has parameters | 27 |
+| Symbolic exponents and proportional radicands (`√(b x + b c/d)`) | 6 |
+
 ## Reproduction
 
 `VERIN_RUBI_PROBLEMS` names the sample TSV (problem id, parameter names,
