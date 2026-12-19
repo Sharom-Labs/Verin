@@ -344,6 +344,38 @@ Other gaps:
   +7.7% over recording off on the same build (and 3.5% above what recording
   off cost before the round). The default is still to be decided.
 
+
+### Eager recording in Python
+
+```python
+from verin import Symbol, settings
+
+x = Symbol("x")
+with settings(recording=True) as cfg:
+    factored = (x**2 - 1).factor()
+    steps = cfg.recording.trace(factored)
+    certificate, level = cfg.recording.certify(factored)
+
+assert steps.first_refuted() is None
+```
+
+`cfg.recording.certificate(factored)` reads the same certificate without
+checking it. `certify` returns the certificate and the evidence-level name;
+it honors the active minimum evidence and uses only existing checkers.
+`step.check()` returns an evidence-level name or raises `ClaimRefuted` on a
+counterexample. An operation step with no certificate is `unsupported`;
+`first_refuted()` returns the first refuted step's index, not the index of an
+unsupported or inconclusive check. Trace reading and checks use the active
+time and memory limits.
+
+A settings scope that explicitly enables recording starts a new recording.
+Nested settings that do not specify recording inherit it; explicitly
+disabling it records nothing in that scope. The entered `cfg` retains its
+recording after the `with` block. Asking for the certificate of a value no
+operation in that recording returned raises an error. This does not prevent
+an operation's existing independent checker from certifying its result
+without a trace.
+
 ## Running Lean
 
 - Lean and Mathlib are an optional install:

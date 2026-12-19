@@ -5,6 +5,7 @@ use std::sync::{Arc, Mutex};
 use pyo3::prelude::*;
 use pyo3::types::PyTuple;
 use verin::{Ctx, Error, ErrorKind, Expr, Value};
+use verin_session::{Advance, RecordedStep};
 
 use crate::{conversion::Output, engine, expression::Expression, workspaces::Workspace};
 
@@ -49,12 +50,12 @@ impl StepIterator {
             let workspace = self.workspace.computation_workspace();
             let next = current.run(ctx, |ctx, current| {
                 ctx.with_call_budget(self.budget.time, self.budget.memory, |inner| {
-                    current.next(inner, &workspace, self.pending)
+                    current.advance(inner, &workspace, self.pending)
                 })
             });
-            match next.and_then(|value| match field(&value, "step") {
-                Some(record) => PythonStep::of(ctx, record).map(Some),
-                None => Ok(None),
+            match next.and_then(|advance| match advance {
+                Advance::Step(step) => PythonStep::of(ctx, *step).map(Some),
+                Advance::Result(_) => Ok(None),
             }) {
                 Ok(Some(step)) => Ok(Some(step)),
                 result => {
@@ -95,7 +96,8 @@ fn field<'a>(record: &'a Value, name: &str) -> Option<&'a Value> {
     })
 }
 
-struct PythonStep {
+pub(crate) struct PythonStep {
+    step: RecordedStep,
     method: String,
     rule: Option<String>,
     before: Option<Output>,
@@ -104,7 +106,9 @@ struct PythonStep {
 }
 
 impl PythonStep {
-    fn of(ctx: &Ctx<'_>, record: &Value) -> Result<Self, Error> {
+    pub(crate) fn of(ctx: &Ctx<'_>, step: RecordedStep) -> Result<Self, Error> {
+        ctx.check()?;
+        let record = &verin_session::step(ctx, &step)?;
         let text = |value: Option<&Value>| match value {
             Some(Value::Text(s)) => Some(s.clone()),
             _ => None,
@@ -138,6 +142,7 @@ impl PythonStep {
             _ => Vec::new(),
         };
         Ok(Self {
+            step,
             method,
             rule: text(field(record, "rule")),
             before,
@@ -146,7 +151,11 @@ impl PythonStep {
         })
     }
 
-    fn into_python(self, py: Python<'_>, workspace: &Arc<Workspace>) -> PyResult<Py<PyAny>> {
+    pub(crate) fn into_python(
+        self,
+        py: Python<'_>,
+        workspace: &Arc<Workspace>,
+    ) -> PyResult<Py<PyAny>> {
         let wrap = |value: Option<Output>| value.map(|v| v.into_python(py, workspace)).transpose();
         let conditions = self
             .conditions
@@ -156,7 +165,7 @@ impl PythonStep {
         // The generic recorder does not measure per-step size or time and
         // does not claim evidence. Specialized reports can supply these.
         py.import("verin._reports")?
-            .getattr("Step")?
+            .getattr("_recorded_step")?
             .call1((
                 self.method,
                 self.rule,
@@ -168,6 +177,13 @@ impl PythonStep {
                 true,
                 PyTuple::new(py, conditions)?,
                 py.None(),
+                Py::new(
+                    py,
+                    crate::recording::StepCheck {
+                        step: self.step,
+                        workspace: workspace.clone(),
+                    },
+                )?,
             ))
             .map(Bound::unbind)
     }

@@ -97,6 +97,26 @@ fn an_assume_certificate_cites_the_rules_the_rebuild_used() {
 }
 
 #[test]
+fn certifying_a_recorded_assumption_honors_the_minimum_evidence() {
+    with_ctx(|ctx| {
+        let x = symbol(ctx, "x");
+        let root = ctx.power(ctx.power(x, int(ctx, 2))?, fraction(ctx, 1, 2))?;
+        let condition = relation(ctx, BuiltinFunction::GreaterOrEqual, x, int(ctx, 0));
+        let (result, recording) = record(ctx, |ctx| assume(ctx, root, condition));
+        let result = result?;
+        let settings = std::sync::Arc::new(Settings {
+            minimum_evidence: Some(EvidenceLevel::VerinProved),
+            ..ctx.settings().as_ref().clone()
+        });
+        let error = ctx
+            .with_settings(settings, |ctx| recording.certify(ctx, result))
+            .unwrap_err();
+        assert!(matches!(error.kind, ErrorKind::InsufficientEvidence));
+        Ok(())
+    });
+}
+
+#[test]
 fn a_value_no_operation_returned_has_no_certificate() {
     with_ctx(|ctx| {
         let x = symbol(ctx, "x");

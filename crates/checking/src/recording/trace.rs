@@ -16,6 +16,7 @@ fn add_subterms(ctx: &Ctx<'_>, e: Expr, found: &mut IdSet<Expr>) -> Result<(), E
         if !found.insert(e) {
             continue;
         }
+        ctx.check()?;
         match ctx.view(e)? {
             NodeView::Call { arguments, .. } => pending.extend_from_slice(arguments),
             NodeView::Apply { head, arguments } => {
@@ -56,6 +57,8 @@ impl Recording {
     /// backward from it: a step belongs if its output is part of `result`
     /// or of an input of a step that belongs.
     pub fn trace(&self, ctx: &Ctx<'_>, result: Expr) -> Result<Vec<RecordedStep>, Error> {
+        ctx.check_handle(result)?;
+        ctx.check()?;
         let steps = self.steps();
         trace_before(ctx, &steps, steps.len(), result)
     }
@@ -66,6 +69,8 @@ impl Recording {
     /// `rewrite_chain` certificate of its claim and the construction steps
     /// in the call's trace.
     pub fn certificate(&self, ctx: &Ctx<'_>, result: Expr) -> Result<Certificate, Error> {
+        ctx.check_handle(result)?;
+        ctx.check()?;
         let steps = self.steps();
         let output = Value::Expr(result);
         let Some((index, call)) =
@@ -126,11 +131,22 @@ impl Recording {
         result: Expr,
     ) -> Result<(Certificate, EvidenceLevel), Error> {
         let certificate = self.certificate(ctx, result)?;
-        if ctx.settings().minimum_evidence == Some(EvidenceLevel::LeanCertified) {
-            let level = certify_with_lean(ctx, &certificate)?;
-            return Ok((certificate, level));
+        let required = ctx.settings().minimum_evidence;
+        let level = if required == Some(EvidenceLevel::LeanCertified) {
+            certify_with_lean(ctx, &certificate)?
+        } else {
+            check_certificate(ctx, &certificate)?
+        };
+        if let Some(required) = required
+            && level > required
+        {
+            return Err(Error::new(
+                ErrorKind::InsufficientEvidence,
+                format!(
+                    "reached {level:?}, need {required:?}; choose a weaker minimum or another method"
+                ),
+            ));
         }
-        let level = check_certificate(ctx, &certificate)?;
         Ok((certificate, level))
     }
 }
@@ -171,6 +187,7 @@ fn trace_before(
     add_subterms(ctx, result, &mut wanted)?;
     let mut found = Vec::new();
     for step in steps[..end].iter().rev() {
+        ctx.check()?;
         match step {
             RecordedStep::Construction(construction) if wanted.contains(&construction.output) => {
                 for &argument in &construction.arguments {
