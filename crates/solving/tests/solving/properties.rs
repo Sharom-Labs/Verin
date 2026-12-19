@@ -160,3 +160,44 @@ fn radical_equations_keep_the_known_root_and_not_its_extraneous_companion() {
         Ok(())
     });
 }
+
+#[test]
+#[ignore = "slow: random multi-cut sign charts with known endpoints"]
+fn irrational_sign_cells_have_the_expected_boundaries() {
+    use crate::engine::NodeView;
+
+    let mut rng = Generator(2141);
+    with_plain_ctx(|ctx| {
+        declare(ctx, &[("x", "Reals")]);
+        for _ in 0..28 {
+            let center = (rng.next() % 31) as i64 - 15;
+            let k = 2 + (rng.next() % 7) as i64;
+            let low = k * k + 1;
+            let high = k * k + 2;
+            let eq = format!("(x - ({center}))^2 > {low} ∧ (x - ({center}))^2 <= {high}");
+            let result = solve_with(ctx, &eq, "x", "auto")?;
+            let mut actual = Vec::new();
+            for symbol in ctx.solution_introduced_symbols(result, Default::default())? {
+                let NodeView::Symbol(id) = ctx.view(symbol)? else {
+                    unreachable!()
+                };
+                actual.push(ctx.symbol_definition(id)?.domain.unwrap());
+            }
+            let left = parse(
+                ctx,
+                &format!("Interval({center} - sqrt({high}), {center} - sqrt({low}), false, true)"),
+            );
+            let right = parse(
+                ctx,
+                &format!("Interval({center} + sqrt({low}), {center} + sqrt({high}), true, false)"),
+            );
+            assert_eq!(actual.len(), 2, "{}", cases_text(ctx, result));
+            assert!(
+                actual.contains(&left) && actual.contains(&right),
+                "{}",
+                cases_text(ctx, result)
+            );
+        }
+        Ok(())
+    });
+}

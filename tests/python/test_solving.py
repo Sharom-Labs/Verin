@@ -181,3 +181,11 @@ def test_radical_projection_checks_the_original_branch_and_requested_domain():
     eq = Expression.parse("sqrt(x) = x - 2")
     assert eq.solve(x).solution == I(4)
     assert list(eq.solve(x, domain=Interval(0, 3))) == []
+
+
+def test_irrational_sign_chart_can_leave_a_single_closed_endpoint():
+    from verin import Reals
+
+    t = Symbol("sign_root", domain=Reals)
+    eq = (t**2 <= 2) & (2*t**2 >= 4) & (t > 0)
+    assert eq.solve(t).solution == Expression.parse("sqrt(2)")

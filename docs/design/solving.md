@@ -113,7 +113,7 @@ are not handled by this method. No new `method=` name or evidence level is intro
 ## Qualified problems
 
 - `domain=` narrows, never changes, the declared domain. Pass a mapping from unknowns to sets, or a set for one unknown in Python. A detected empty intersection raises. Real branches are solved over the reals; other restrictions test membership. Undecided candidate tests split the current condition into `c ∧ test` and `c ∧ ¬test`; the cases therefore stay exhaustive and disjoint. Too many branches leave the problem unsolved.
-- Conjunctions can include `≠` and real order comparisons. On a family with one free real coordinate, rational polynomials with rational real roots give a sign chart. Test each root and one point in each intervening open interval: continuity fixes the sign throughout that interval. Adjacent accepted cells form interval-domain `ImageSet`s; isolated points are finite members. Unsupported constraints stay in the residual statement.
+- Conjunctions can include `≠` and real order comparisons. On a family with one free real coordinate, rational-coefficient polynomials give a sign chart, including irrational real roots. Compare cuts by refining guaranteed algebraic enclosures until they separate, then sample exactly at a rational between cuts. Continuity fixes the sign in the open cells and at any boundary where the polynomial does not vanish; isolated real roots give the exact zeros. Adjacent accepted cells form interval-domain `ImageSet`s; isolated points are finite members. Unsupported constraints stay in the residual statement.
 - `for_all=x` matches polynomial coefficients in an independent real or complex symbol, including rational identities where defined with a nonzero rational-coefficient polynomial denominator. Vanishing on this infinite domain is equivalent to all coefficients vanishing.
 - `given={f(0): 1}` fixes the integration constant at one rational initial point with rational value. Without it the family ranges over the codomain. `over={x: Interval(0, 1)}` guards the returned function on the specified region; an initial point known to be outside raises. Other boundary problems stay unevaluated.
 - `modulus=m` preserves congruences and the canonical residue range for a positive integer `m` as an unevaluated problem. There is no modular solver yet.
@@ -187,11 +187,27 @@ Stack Overflow items (inequalities, radicals, Lambert W, and more).
 
 ## Not built
 
-- Disjunctions, general multivariate inequalities and sign charts requiring irrational cuts.
+- Disjunctions and general multivariate inequalities.
 - General positive-dimensional varieties outside polynomial graphs and coupled
   systems whose triangular back-substitution meets an irrational root outside shape
   position.
-- Radical systems and radical equations with symbolic coefficients, Lambert W, modular
+- Radical systems and radical equations with symbolic coefficients, modular
   and Diophantine equations.
 - Cubic and quartic formulas (`form=`); `root(…)` covers them.
 - General nonlinear separable flows, implicit ODE relations and boundary-value systems.
+
+### Open question: Lambert W spelling and branches
+
+`W` inverts `w ↦ w exp(w)`. A one-argument `W(z)` would denote the principal
+branch `W₀`, not the complete inverse relation; for example, `−1/e < z < 0`
+has two real preimages. SymPy spells this `LambertW(z)` and takes the branch
+as a second argument (`LambertW(z, k)`). Mathematica spells it `ProductLog[z]`
+and puts the branch first (`ProductLog[k, z]`). Mathlib's
+[complex Lambert W proposal](https://github.com/leanprover-community/mathlib4/pull/43811)
+uses branch-first `Complex.lambertW k z`; this is a proposal, not a spelling
+available in the repository's pinned Mathlib.
+
+Should Verin use short `W(z)` for the principal branch, use `LambertW(z)` to
+spell out the name, or require a branch even for the principal value? If a
+branch argument is approved, decide its position before exposing it. No
+function name, branch syntax, or inverse solver is introduced here.

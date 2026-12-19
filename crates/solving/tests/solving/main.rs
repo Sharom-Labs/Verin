@@ -8,6 +8,8 @@ mod cases;
 mod certificates;
 mod domains;
 mod groebner;
+mod inequalities;
+
 mod inverse;
 mod linear;
 mod methods;

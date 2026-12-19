@@ -10,6 +10,7 @@ publish = false
 test = false
 
 [dependencies]
+verin-checking.workspace = true
 verin-kernel.workspace = true
 verin-rewriting.workspace = true
 
@@ -18,7 +19,6 @@ verin-algebra.workspace = true
 verin-algebraic-numbers.workspace = true
 verin-api.workspace = true
 verin-calculus.workspace = true
-verin-checking.workspace = true
 verin-conditions.workspace = true
 verin-core-functions.workspace = true
 verin-elementary-functions.workspace = true
