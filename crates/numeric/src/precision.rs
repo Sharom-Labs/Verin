@@ -48,8 +48,10 @@ impl Precision {
                 ));
             }
             let digits = digits as u32;
-            let power = power_of_ten(ctx, digits)?;
-            (power.bit_length(), Some(DecimalPrecision { digits, power }))
+            let five = power_of_five(ctx, digits)?;
+            // The other factor of 10^digits just shifts the bits.
+            let bits = five.bit_length() + u64::from(digits);
+            (bits, Some(DecimalPrecision { digits, five, bits }))
         } else {
             (
                 bits.unwrap_or(u64::from(ctx.settings().precision_bits)),
@@ -82,9 +84,17 @@ fn power_of_ten(ctx: &Ctx<'_>, power: u32) -> Result<Integer, Error> {
     Ok(Integer::from_i64(10).power(power, ctx.run())?)
 }
 
+fn power_of_five(ctx: &Ctx<'_>, power: u32) -> Result<Integer, Error> {
+    if let Some(&small) = POWERS_OF_TEN.get(power as usize) {
+        return Ok(Integer::from_i128(small >> power));
+    }
+    Ok(Integer::from_i64(5).power(power, ctx.run())?)
+}
+
 pub(crate) struct DecimalPrecision {
     digits: u32,
-    power: Integer,
+    five: Integer,
+    bits: u64,
 }
 
 impl DecimalPrecision {
@@ -108,22 +118,18 @@ impl DecimalPrecision {
         let small = if negative { hi.abs() } else { lo.clone() };
         let decade = decimal_decade(ctx, &small)?;
         let grid = decade + 1 - i64::from(self.digits);
-        let unit = if grid == -i64::from(self.digits) {
-            self.power.clone()
-        } else if grid == 1 - i64::from(self.digits) {
-            // The ordinary [1, 10) decade shares the requested power.
-            self.power
-                .divide_floor(&Integer::from_i64(10), ctx.run())?
-                .0
-        } else {
-            power_of_ten(ctx, grid.unsigned_abs() as u32)?
-        };
         let (compare, even) = if grid < 0 {
             // Scale the centre and radius, not two long endpoints.
             // Multiply by 5^k and absorb the other factor into the binary
             // exponent. On this grid no big-integer quotient is needed.
             let k = grid.unsigned_abs();
-            let five = unit.shift_right_toward_zero(k);
+            let five = if k == u64::from(self.digits) {
+                self.five.clone()
+            } else if k + 1 == u64::from(self.digits) {
+                self.five.divide_floor(&Integer::from_i64(5), ctx.run())?.0
+            } else {
+                power_of_five(ctx, k as u32)?
+            };
             let midpoint = ball.midpoint();
             let radius = ball.radius();
             let e = midpoint.exponent().min(radius.exponent());
@@ -148,6 +154,7 @@ impl DecimalPrecision {
             };
             (compare, even)
         } else {
+            let unit = power_of_ten(ctx, grid as u32)?;
             let (n, d) = scaled_ratio(ctx, &small, grid, &unit)?;
             let round = round_ratio(ctx, &n, &d)?;
             let (boundary, even) = self.upper_boundary(ctx, round)?;
@@ -162,7 +169,9 @@ impl DecimalPrecision {
     }
 
     fn upper_boundary(&self, ctx: &Ctx<'_>, rounded: Integer) -> Result<(Integer, bool), Error> {
-        if rounded == self.power {
+        if rounded.bit_length() == self.bits
+            && rounded == self.five.shift_left(u64::from(self.digits))
+        {
             // A carry reaches the next decade. Its upper rounding boundary
             // is half of the *next* quantum, ten times the current quantum.
             let ten = Integer::from_i64(10);

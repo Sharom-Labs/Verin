@@ -183,6 +183,14 @@ impl<'c, 'w> Evaluator<'c, 'w> {
                 let value = self.value(*argument)?;
                 return self.apply_values(function, &[value]);
             }
+            [a, b] => {
+                let a = self.value(*a)?;
+                if matches!(a, Evaluation::Undefined) {
+                    return Ok(Evaluation::Undefined);
+                }
+                let b = self.value(*b)?;
+                return self.apply_values(function, &[a, b]);
+            }
             _ => {}
         }
         let mut values = Vec::with_capacity(arguments.len());
@@ -234,16 +242,10 @@ impl<'c, 'w> Evaluator<'c, 'w> {
         }
         let is_sum = builtin(BuiltinFunction::Add);
         if is_sum || builtin(BuiltinFunction::Multiply) {
-            let exact: Option<Vec<&Gaussian>> = values
-                .iter()
-                .map(|value| match value {
-                    Evaluation::Value(exact) => Some(exact),
-                    _ => None,
-                })
-                .collect();
-            return match exact {
-                Some(exact) => self.exact_fold(is_sum, &exact),
-                None => self.box_fold(is_sum, values),
+            return if values.iter().all(|v| matches!(v, Evaluation::Value(_))) {
+                self.exact_fold(is_sum, values)
+            } else {
+                self.box_fold(is_sum, values)
             };
         }
         if values.len() == 2 && super::has_name(self.ctx, function, "kronecker_delta") {
@@ -289,10 +291,13 @@ impl<'c, 'w> Evaluator<'c, 'w> {
         Ok(boxes)
     }
 
-    fn exact_fold(&self, is_sum: bool, values: &[&Gaussian]) -> Result<Evaluation, Error> {
+    fn exact_fold(&self, is_sum: bool, values: &[Evaluation]) -> Result<Evaluation, Error> {
         let run = self.ctx.run();
         let mut total = Gaussian::from_i64(if is_sum { 0 } else { 1 });
         for value in values {
+            let Evaluation::Value(value) = value else {
+                unreachable!("checked that the fold is exact");
+            };
             total = if is_sum {
                 total.add(value, run)?
             } else {
@@ -309,7 +314,8 @@ impl<'c, 'w> Evaluator<'c, 'w> {
         } else {
             ComplexBox::one()
         };
-        for value in self.boxes(values)? {
+        for value in values {
+            let value = self.box_of(value)?;
             total = if is_sum {
                 total.add(&value, self.precision())?
             } else {
