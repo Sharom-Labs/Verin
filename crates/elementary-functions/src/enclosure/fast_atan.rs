@@ -21,6 +21,11 @@ pub(super) fn atan(t: &Ball, precision: u64, run: &Run) -> Result<Ball> {
     if scale > 1 << 20 {
         return Err(ArithmeticError::NotDetermined);
     }
+    if precision >= 8_192
+        && let Some(ball) = short_ratio(m, &Dyadic::ONE, precision, run)?
+    {
+        return widen(ball, t.radius());
+    }
     let abs = m.abs();
     let reciprocal = abs > Dyadic::ONE;
     let x = if reciprocal {
@@ -79,6 +84,70 @@ fn reduced_series(x: &Integer, scale: u64, run: &Run) -> Result<(Integer, u64)> 
     Ok((sum.shift_left(halvings), (error << halvings) + inherited))
 }
 
+/// Keep a short dyadic quotient exact through the reciprocal and π/4
+/// reductions. This is optional: full-width mantissas still use the fixed
+/// point path. Signs are restored only after evaluating the positive ratio.
+fn short_ratio(n: &Dyadic, d: &Dyadic, precision: u64, run: &Run) -> Result<Option<Ball>> {
+    if n.is_zero() {
+        return Ok(Some(super::balls::zero()));
+    }
+    let (Some(a), Some(b)) = (n.mantissa().to_i64(), d.mantissa().to_i64()) else {
+        return Ok(None);
+    };
+    let shift = i128::from(n.exponent()) - i128::from(d.exponent());
+    if !(-8..=8).contains(&shift) || a.unsigned_abs() > 255 || b.unsigned_abs() > 255 || b == 0 {
+        return Ok(None);
+    }
+    let mut a = a.unsigned_abs() << shift.max(0) as u32;
+    let mut b = b.unsigned_abs() << (-shift).max(0) as u32;
+    let inverse = a > b;
+    if inverse {
+        std::mem::swap(&mut a, &mut b);
+    }
+    let quarter = 2 * a >= b;
+    let (mut p, mut q) = if quarter { (b - a, a + b) } else { (a, b) };
+    let (mut u, mut v) = (p, q);
+    while v != 0 {
+        (u, v) = (v, u % v);
+    }
+    p /= u;
+    q /= u;
+    if q > 255 {
+        return Ok(None);
+    }
+    // Eight extra bits cover the smallest nonzero supported ratio.
+    let scale = precision + GUARD + 8;
+    let mut value = if p == 0 {
+        Integer::ZERO
+    } else {
+        super::fast_constants::short_odd_ratio(p, q, scale, true, run)?
+    };
+    let mut error = 4;
+    if quarter {
+        value = pi(scale - 2, run)?.subtract(&value);
+        error += CONSTANT_ERROR;
+    }
+    if inverse {
+        value = pi(scale - 1, run)?.subtract(&value);
+        error += CONSTANT_ERROR;
+    }
+    if n.is_negative() != d.is_negative() {
+        value = value.negate();
+    }
+    Ok(Some(to_ball(value, error, -(scale as i64))?))
+}
+
+fn slope(n: &Ball, d: &Ball, precision: u64, run: &Run) -> Result<Ball> {
+    if precision >= 8_192
+        && n.radius().is_zero()
+        && d.radius().is_zero()
+        && let Some(angle) = short_ratio(n.midpoint(), d.midpoint(), precision, run)?
+    {
+        return Ok(angle);
+    }
+    atan(&n.divide(d, precision, run)?, precision, run)
+}
+
 pub(super) fn angle(y: &Ball, x: &Ball, precision: u64, run: &Run) -> Result<Ball> {
     if precision < THRESHOLD {
         return super::point_angle::point_angle(y, x, precision, run);
@@ -90,13 +159,10 @@ pub(super) fn angle(y: &Ball, x: &Ball, precision: u64, run: &Run) -> Result<Bal
         Axis::Vertical(up) => {
             let half = scale(&pi_ball(precision, run)?, -1)?;
             let offset = if up { half } else { half.negate() };
-            offset.subtract(
-                &atan(&x.divide(y, precision, run)?, precision, run)?,
-                precision,
-            )
+            offset.subtract(&slope(x, y, precision, run)?, precision)
         }
         _ => {
-            let slope = atan(&y.divide(x, precision, run)?, precision, run)?;
+            let slope = slope(y, x, precision, run)?;
             match quadrant {
                 Axis::Right => Ok(slope),
                 Axis::Above => slope.add(&pi_ball(precision, run)?, precision),

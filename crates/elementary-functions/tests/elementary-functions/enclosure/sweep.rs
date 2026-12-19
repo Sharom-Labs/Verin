@@ -651,22 +651,24 @@ fn short_angle_contains_an_independent_point_angle_below_the_cut() {
 #[ignore = "slow: independent high-precision inverse tangent and pi series"]
 fn high_precision_angle_contains_independent_bounds() {
     with_ctx(|ctx| {
-        let bits = 2_176;
         let unary = ctx.registry().function("arctan").unwrap();
         let coordinate = ctx.registry().function("arctan_xy").unwrap();
-        let x = Region::exact(ctx, &rational(ctx, -5, 4), &rational(ctx, 0, 1));
-        let y = Region::exact(ctx, &rational(ctx, 3, 8), &rational(ctx, 0, 1));
-        for (n, d) in [(-5, 4), (7, 16), (-7, 16)] {
-            let point = Region::exact(ctx, &rational(ctx, n, d), &rational(ctx, 0, 1));
-            let actual = enclose(ctx, unary, std::slice::from_ref(&point), bits)?;
-            let reference = reference::inverse_tangent(&point.real, bits + 96, ctx.run())?;
-            assert!(actual.narrower_than(bits as i64 - 8));
-            assert!(contains(&actual, &Region::real(reference)));
+        let point = |n, d| Region::exact(ctx, &rational(ctx, n, d), &Rational::ZERO);
+        for bits in [2_176, 8_256] {
+            for (n, d) in [(-5, 4), (7, 16), (-7, 16), (1, 1)] {
+                let point = point(n, d);
+                let actual = enclose(ctx, unary, std::slice::from_ref(&point), bits)?;
+                let reference = reference::inverse_tangent(&point.real, bits + 96, ctx.run())?;
+                assert!(actual.narrower_than(bits as i64 - 8));
+                assert!(contains(&actual, &Region::real(reference)));
+            }
+            for (x, y) in [(point(-5, 4), point(3, 8)), (point(3, 8), point(-5, 4))] {
+                let reference = argument(&x.real, &y.real, bits + 96).unwrap();
+                let actual = enclose(ctx, coordinate, &[x, y], bits)?;
+                assert!(actual.narrower_than(bits as i64 - 8));
+                assert!(contains(&actual, &Region::real(reference)));
+            }
         }
-        let point_reference = argument(&x.real, &y.real, bits + 96).unwrap();
-        let point_actual = enclose(ctx, coordinate, &[x, y], bits)?;
-        assert!(point_actual.narrower_than(bits as i64 - 8));
-        assert!(contains(&point_actual, &Region::real(point_reference)));
         Ok(())
     });
 }
