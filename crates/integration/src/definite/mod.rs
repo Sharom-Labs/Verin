@@ -9,6 +9,7 @@ mod continuity;
 mod contour;
 mod path;
 mod symbolic;
+pub use contour::numeric_wave::NumericWavePanel;
 
 use verin_rewriting::binder;
 
@@ -290,6 +291,23 @@ pub struct NumericPath {
 }
 
 impl NumericPath {
+    /// Bounded real panels and rigorously bounded tails for real linear
+    /// exponential, sine, and cosine weights on rational rays.
+    #[doc(hidden)]
+    pub fn weighted_panels(
+        &self,
+        ctx: &Ctx<'_>,
+        bits: u64,
+    ) -> Result<Option<Vec<NumericWavePanel>>, Error> {
+        contour::numeric_wave::panels(
+            ctx,
+            self.body,
+            self.lower.as_ref(),
+            self.upper.as_ref(),
+            bits,
+        )
+    }
+
     /// Rational improper integrals on compact unit panels for certified
     /// quadrature, independent of the symbolic contour result.
     #[doc(hidden)]

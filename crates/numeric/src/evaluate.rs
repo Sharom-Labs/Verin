@@ -117,7 +117,7 @@ fn enclose_path(
         cache => cache.insert(path.rational_unit_panels(ctx)?),
     };
     let Some(panels) = panels else {
-        return Ok(None);
+        return enclose_weighted_path(ctx, path, bits);
     };
     let zero = Rational::ZERO;
     let one = Rational::from_integer(Integer::ONE);
@@ -127,6 +127,49 @@ fn enclose_path(
             return Ok(None);
         };
         total = total.add(&part, bits)?;
+    }
+    Ok(Some(total))
+}
+
+fn enclose_weighted_path(
+    ctx: &Ctx<'_>,
+    path: &verin_integration::NumericPath,
+    bits: u64,
+) -> Result<Option<Ball>, Error> {
+    let Some(panels) = path.weighted_panels(ctx, bits)? else {
+        return Ok(None);
+    };
+    let mut total = Ball::from_integer(&verin_arithmetic::Integer::ZERO, bits)?;
+    for panel in panels {
+        let mut a = Rational::ZERO;
+        while a < panel.cutoff {
+            ctx.check()?;
+            let b = a
+                .add(&panel.panel_width, ctx.run())?
+                .min(panel.cutoff.clone());
+            let Some(area) =
+                verin_checking::checkers::integrate_real(ctx, panel.body, &a, &b, bits)?
+            else {
+                return Ok(None);
+            };
+            total = total.add(&area, bits)?;
+            a = b;
+        }
+        let correction = match evaluate_closed(ctx, panel.correction, bits)? {
+            ClosedEvaluation::Real(RealComponent::Enclosed(v)) => v,
+            ClosedEvaluation::Real(RealComponent::Exact(v)) => {
+                Ball::from_rational(&v, bits, ctx.run())?
+            }
+            _ => return Ok(None),
+        };
+        let (radius, _) = Dyadic::from_rational(
+            &panel.error,
+            bits,
+            Rounding::TowardPositiveInfinity,
+            ctx.run(),
+        )?;
+        let tail = correction.add(&Ball::new(Dyadic::ZERO, &radius)?, bits)?;
+        total = total.add(&tail, bits)?;
     }
     Ok(Some(total))
 }

@@ -12,6 +12,7 @@ use crate::{
     rational, reading,
 };
 
+pub(super) mod numeric_wave;
 mod residues;
 
 type Q = Polynomial<Rational>;

@@ -259,6 +259,41 @@ fn contour<const I: usize>(session: &Session<'_, '_>) -> Result<String, Error> {
     Ok("complete, enclosed reference".into())
 }
 
+fn weighted_quadrature<const I: usize>(session: &Session<'_, '_>) -> Result<String, Error> {
+    let ctx = session.ctx();
+    let x = declared(ctx, "x", "Reals")?;
+    let (source, reference) = [
+        ("sin(x)/(1+x)", "62144962423581335763926573/10^26"),
+        ("exp(-x)/(1+x)", "59634736232319407434107850/10^26"),
+    ][I];
+    let pending = ctx.integrate(
+        parse(ctx, source)?,
+        x,
+        IntegrateOptions {
+            over: Some(Value::Expr(parse(ctx, "(0,∞)")?)),
+            ..Default::default()
+        },
+    )?;
+    let result = session.measure(|| {
+        ctx.force(ctx.numeric(
+            pending,
+            NumericOptions {
+                bits: Some(Integer::from_i64(16)),
+                ..Default::default()
+            },
+        )?)
+    })?;
+    let interval = ctx.force(ctx.enclosure(result, Default::default())?)?;
+    let member = ctx.element_of(parse(ctx, reference)?, interval, Default::default())?;
+    if ctx.always(member, Default::default())? != Truth::True {
+        return Err(Error::new(
+            ErrorKind::Internal,
+            "certified tail did not enclose the reference",
+        ));
+    }
+    Ok("enclosed reference".into())
+}
+
 fn finite_affine_parts(session: &Session<'_, '_>) -> Result<String, Error> {
     let ctx = session.ctx();
     let x = declared(ctx, "x", "Reals")?;
@@ -419,6 +454,8 @@ pub(crate) fn programs() -> Vec<(String, crate::session::Program)> {
         ("translated-keyhole", contour::<3>),
         ("removable-keyhole-pole", contour::<4>),
         ("rational-logarithmic-weight", contour::<5>),
+        ("oscillatory-tail-quadrature", weighted_quadrature::<0>),
+        ("damped-tail-quadrature", weighted_quadrature::<1>),
     ] {
         programs.push((format!("verin:integrate:{id}"), program));
     }

@@ -265,6 +265,39 @@ def test_certified_quadrature_on_rational_improper_paths(source, endpoints, refe
     assert value.element_of(integral.evaluate().numeric(bits=32).enclosure).always()
 
 
+@pytest.mark.slow
+@pytest.mark.parametrize(
+    "source, endpoints, reference",
+    [
+        ("cos(r)/(1+r^2)", ("0", "∞"), "0.57786367489546085895504659"),
+        ("cos(2*r)/(1+r^2)", ("∞", "-∞"), "-0.42516833158763632843912236"),
+        ("sin(r)/(1+r)", ("0", "∞"), "0.62144962423581335763926573"),
+        ("exp(-r)/(1+r)", ("0", "∞"), "0.59634736232319407434107850"),
+        ("exp(2*r)*(1-r)/(2-r)", ("-∞", "0"), "0.29365435009894416689795424"),
+    ],
+)
+def test_weighted_improper_quadrature_certifies_the_tail(source, endpoints, reference):
+    from verin import exact
+
+    # The first two references are pi/(2e) and -pi/e²; the third is
+    # cos(1)*(pi/2-Si(1)) + sin(1)*Ci(1). The last two are e*E1(1)
+    # and 1/2-e^4*E1(4), using the convergent series at 1 and 4.
+    over = tuple(Expression.parse(bound) for bound in endpoints)
+    integral = Expression.parse(source).integrate(r, over=over)
+    enclosure = integral.numeric(bits=32).enclosure
+    assert exact(reference).element_of(enclosure).always()
+    assert not (exact(reference) + exact("0.00000001")).element_of(enclosure).sometimes()
+
+
+@pytest.mark.slow
+def test_weighted_improper_quadrature_refuses_a_damped_pole():
+    from verin import PrecisionNotReached, infinity
+
+    pending = Expression.parse("exp(-r)/(r-1)^2").integrate(r, over=(0, infinity))
+    with pytest.raises(PrecisionNotReached):
+        pending.numeric(bits=16)
+
+
 @pytest.mark.parametrize("coordinate, dummy", [("x", "t"), ("t", "u")])
 def test_algebraic_residue_binders_in_an_antiderivative_are_readable(coordinate, dummy):
     variable = Symbol(coordinate)

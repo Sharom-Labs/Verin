@@ -550,6 +550,16 @@ int main(void) {
     verin_expression ray_enclosure;
     CHECK(verin_enclosure(ctx, integral_ball, NULL, &ray_enclosure) == VERIN_OK);
     CHECK(ray_enclosure == parse(ctx, "Interval(1, 1, false, false)"));
+    verin_numeric_options low_precision;
+    verin_numeric_options_init(&low_precision);
+    verin_value* ray_bits = verin_value_new_expression(parse(ctx, "8"));
+    low_precision.bits = ray_bits;
+    CHECK(verin_integrate(ctx, parse(ctx, "exp(-t)/(1+t)"), t, &integration, &definite) == VERIN_OK);
+    CHECK(verin_numeric(ctx, definite, &low_precision, &integral_ball) == VERIN_OK);
+    CHECK(verin_enclosure(ctx, integral_ball, NULL, &ray_enclosure) == VERIN_OK);
+    CHECK(verin_element_of(ctx, parse(ctx, "596347/1000000"), ray_enclosure, NULL, &membership) == VERIN_OK);
+    CHECK(verin_always(ctx, membership, NULL, &member) == VERIN_OK && member == VERIN_TRUE);
+    verin_value_free(ray_bits);
     verin_value_free(over);
 
     /* A half-line contour may indent a removable sine pole. */

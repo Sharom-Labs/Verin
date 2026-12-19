@@ -122,11 +122,19 @@ contour answers with independent interval quadrature and bound the omitted
 endpoint tails; no evidence is inferred from the indefinite checker.
 
 `.numeric()` takes the scoped integrand directly, even if the symbolic
-integrator has no antiderivative. An absolutely convergent rational ray can also be compactified via
+integrator has no antiderivative. An absolutely convergent rational ray can
+also be compactified via
 `x=a±u/(1-u)`: cancel the powers of `1-u` against the Jacobian before
 certifying the transformed integrand on `[0,1]`. The same test splits
 whole-line paths into two rays. A pole on a compact panel still prevents
-certification. On supported finite real intervals it
+certification. For a real sine or cosine with nonzero rational frequency
+and a rational factor decaying at least as `1/x`, integrate the tail by
+parts repeatedly. Cauchy's estimate on disks of radius `x/2` bounds the
+remaining derivative once the leading denominator term dominates. For a
+real affine exponential decaying on the ray, bound the rational factor
+by a power of `x` and the tail by a slower exponential. Both estimates
+leave certified finite panels and do not depend on the exact contour
+method or any reflection symmetry. On supported finite real intervals it
 integrates a Taylor polynomial on each panel and encloses the remainder
 with an interval bound on the next derivative. For supported infinite
 paths it also uses reciprocal coordinates for inverse powers or an

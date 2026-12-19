@@ -254,6 +254,42 @@
      "text": "complete, enclosed reference"
     }
    },
+   {
+    "id": "verin:integrate:oscillatory-tail-quadrature",
+    "title": "Certified quadrature of a conditionally convergent oscillatory ray",
+    "source": {
+     "kind": "verin",
+     "pointer": "crates/benchmarks/src/programs/integration.rs",
+     "license": "MIT OR Apache-2.0 OR BSD-3-Clause",
+     "redistributable": true
+    },
+    "program": {
+     "language": "rust",
+     "function": "integration::weighted_quadrature::<0>"
+    },
+    "translation": "Independently enclose the weighted ray without evaluating its symbolic integral.",
+    "expected": {
+     "text": "enclosed reference"
+    }
+   },
+   {
+    "id": "verin:integrate:damped-tail-quadrature",
+    "title": "Certified quadrature of a rational damped ray",
+    "source": {
+     "kind": "verin",
+     "pointer": "crates/benchmarks/src/programs/integration.rs",
+     "license": "MIT OR Apache-2.0 OR BSD-3-Clause",
+     "redistributable": true
+    },
+    "program": {
+     "language": "rust",
+     "function": "integration::weighted_quadrature::<1>"
+    },
+    "translation": "Independently enclose the weighted ray without evaluating its symbolic integral.",
+    "expected": {
+     "text": "enclosed reference"
+    }
+   },
   {
    "id": "verin:integrate:hermite-checkpoint",
    "title": "Hermite integration of a repeated quadratic denominator",
