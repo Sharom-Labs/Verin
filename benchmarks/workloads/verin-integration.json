@@ -75,6 +75,42 @@
     }
    },
    {
+    "id": "verin:integrate:decaying-over-nested-logarithm",
+    "title": "Decaying Risch coefficient over a nested logarithm",
+    "source": {
+     "kind": "verin",
+     "pointer": "crates/benchmarks/src/programs/integration.rs",
+     "license": "MIT OR Apache-2.0 OR BSD-3-Clause",
+     "redistributable": true
+    },
+    "program": {
+     "language": "rust",
+     "function": "integration::nested_tower::<4>"
+    },
+    "translation": "Check the derivative of a primitive recovered through a zero leading coefficient at logarithmic infinity.",
+    "expected": {
+     "text": "complete, checked derivative"
+    }
+   },
+   {
+    "id": "verin:integrate:fractional-logarithmic-rate",
+    "title": "Risch equation with a fractional logarithmic rate",
+    "source": {
+     "kind": "verin",
+     "pointer": "crates/benchmarks/src/programs/integration.rs",
+     "license": "MIT OR Apache-2.0 OR BSD-3-Clause",
+     "redistributable": true
+    },
+    "program": {
+     "language": "rust",
+     "function": "integration::nested_tower::<5>"
+    },
+    "translation": "Check the derivative of a primitive using the rational RDE with a simple pole in its rate.",
+    "expected": {
+     "text": "complete, checked derivative"
+    }
+   },
+   {
     "id": "verin:integrate:rational-keyhole",
     "title": "Half-line rational integral with repeated poles",
     "source": {
