@@ -3,9 +3,9 @@
 from __future__ import annotations
 
 from collections.abc import Sequence
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from functools import partial, update_wrapper
-from typing import TYPE_CHECKING
+from typing import TYPE_CHECKING, Callable
 
 if TYPE_CHECKING:
     from verin import Expression
@@ -38,6 +38,54 @@ class Step:
     accepted: bool
     conditions: tuple[Expression, ...]
     evidence: Evidence | None
+
+    _checker: Callable[[], str] | None = field(default=None, init=False, repr=False, compare=False)
+
+    def check(self) -> str:
+        """Check this step without changing the recorded computation."""
+        return self._checker() if self._checker is not None else "unsupported"
+
+
+def _recorded_step(*args):
+    *fields, checker = args
+    step = Step(*fields)
+    object.__setattr__(step, "_checker", checker)
+    return step
+
+
+@dataclass(frozen=True)
+class _Certificate:
+    kind: str
+    version: int
+    claim: Expression
+    payload: tuple[Expression, ...]
+    cites: tuple[str, ...]
+
+
+def _recorded_certificate(fields):
+    fields = dict(fields)
+    fields["payload"] = tuple(fields["payload"])
+    fields["cites"] = tuple(fields["cites"])
+    return _Certificate(**fields)
+
+
+class _RecordedSteps(Sequence[Step]):
+    def __init__(self, steps):
+        self._steps = tuple(steps)
+
+    def __len__(self):
+        return len(self._steps)
+
+    def __getitem__(self, index):
+        if isinstance(index, slice):
+            return _RecordedSteps(self._steps[index])
+        return self._steps[index]
+
+    def first_refuted(self) -> int | None:
+        """The index of the first refuted step, or None if none is refuted."""
+        from verin._verin import _first_refuted
+
+        return _first_refuted([step._checker for step in self._steps])
 
 
 class _Steps(Sequence[Step]):

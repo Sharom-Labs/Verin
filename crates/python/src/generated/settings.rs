@@ -61,5 +61,5 @@ if digits.is_some() && bits.is_some(){return Err(PyValueError::new_err("give dig
         changes.minimum_evidence = Some(Some(x));
         text.push(format!("minimum_evidence={}", format_args!("{v:?}")));
     }
-Ok(PythonSettings{changes,text:text.join(", ")})
+Ok(PythonSettings{changes,text:text.join(", "),scope_recording:None})
 }

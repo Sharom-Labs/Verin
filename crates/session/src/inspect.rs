@@ -1,5 +1,7 @@
 use super::{fields, invalid, list, number, text};
-use verin::{Ctx, Decorations, Error, Expr, FunctionId, NodeView, RuleTheorem, Value};
+use verin::{
+    Ctx, Decorations, Error, EvidenceLevel, Expr, FunctionId, NodeView, RuleTheorem, Value,
+};
 use verin_checking::RecordedStep;
 
 fn expressions(es: &[Expr]) -> Value {
@@ -180,4 +182,36 @@ pub fn step(ctx: &Ctx<'_>, s: &RecordedStep) -> Result<Value, Error> {
             ("theorems", cites(&c.theorems)),
         ]),
     })
+}
+
+/// Check a recorded construction with the existing checker, or an operation
+/// with its own certificate. A log entry alone is not evidence of correctness.
+pub fn check_recorded_step(ctx: &Ctx<'_>, step: &RecordedStep) -> Result<EvidenceLevel, Error> {
+    match step {
+        RecordedStep::Construction(step) => verin_checking::check_step(ctx, step),
+        RecordedStep::Operation(step) => match &step.certificate {
+            Some(certificate) => verin_checking::check_certificate(ctx, certificate),
+            None => Ok(EvidenceLevel::Unsupported),
+        },
+    }
+}
+
+/// The first refutation in this trace. An unsupported or inconclusive step
+/// does not establish a wrong result.
+pub fn first_refuted<'a>(
+    ctx: &Ctx<'_>,
+    steps: impl IntoIterator<Item = &'a RecordedStep>,
+) -> Result<Option<usize>, Error> {
+    for (index, step) in steps.into_iter().enumerate() {
+        ctx.check()?;
+        match check_recorded_step(ctx, step) {
+            Ok(_) => {}
+            Err(Error {
+                kind: verin::ErrorKind::ClaimRefuted { .. },
+                ..
+            }) => return Ok(Some(index)),
+            Err(error) => return Err(error),
+        }
+    }
+    Ok(None)
 }

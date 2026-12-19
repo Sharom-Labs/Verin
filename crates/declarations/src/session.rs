@@ -85,3 +85,22 @@ pub const SERVICES: &[(&str, Service)] = &[
     ("save", Save),
     ("load_into", Load),
 ];
+
+/// Approved accessors on an entered settings scope's recording.
+pub const RECORDING_METHODS: &[(&str, &str, &str)] = &[
+    (
+        "trace",
+        "_RecordedSteps",
+        "Find the recorded steps that led to this result.",
+    ),
+    (
+        "certificate",
+        "_Certificate",
+        "Read the certificate for this recorded result without checking it.",
+    ),
+    (
+        "certify",
+        "tuple[_Certificate, str]",
+        "Return the certificate and the evidence level reached by checking it.",
+    ),
+];

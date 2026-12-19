@@ -2,9 +2,10 @@
 mod computation;
 mod inspect;
 mod work;
-pub use computation::{Generation, Session, Shared};
-pub use inspect::{certificate, step, structure};
+pub use computation::{Advance, Generation, Session, Shared};
+pub use inspect::{certificate, check_recorded_step, first_refuted, step, structure};
 use verin::{Error, ErrorKind, Integer, Value};
+pub use verin_checking::{RecordedStep, Recording};
 use work::{load, save};
 
 fn invalid(parameter: &str, message: impl Into<String>) -> Error {

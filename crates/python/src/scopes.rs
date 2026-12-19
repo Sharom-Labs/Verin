@@ -17,6 +17,7 @@ use std::sync::atomic::{AtomicBool, Ordering};
 use pyo3::prelude::*;
 use pyo3::sync::PyOnceLock;
 use verin::Settings;
+use verin_session::Recording;
 
 use crate::workspaces::Workspace;
 
@@ -34,6 +35,7 @@ pub(crate) enum Scope {
 #[pyclass(module = "verin._verin", frozen)]
 pub(crate) struct ScopeNode {
     settings: Option<Arc<Settings>>,
+    recording: Option<Arc<Recording>>,
     workspace: Option<Arc<Workspace>>,
     parent: Py<PyAny>,
 }
@@ -69,24 +71,30 @@ fn top(py: Python<'_>, scope: Scope) -> PyResult<Option<Bound<'_, ScopeNode>>> {
 }
 
 /// Enters a settings scope with `settings` (already merged).
-pub(crate) fn enter_settings(py: Python<'_>, settings: Arc<Settings>) -> PyResult<()> {
-    enter(py, Scope::Settings, Some(settings), None)
+pub(crate) fn enter_settings(
+    py: Python<'_>,
+    settings: Arc<Settings>,
+    recording: Option<Arc<Recording>>,
+) -> PyResult<()> {
+    enter(py, Scope::Settings, Some(settings), recording, None)
 }
 
 pub(crate) fn enter_workspace(py: Python<'_>, workspace: Arc<Workspace>) -> PyResult<()> {
-    enter(py, Scope::Workspace, None, Some(workspace))
+    enter(py, Scope::Workspace, None, None, Some(workspace))
 }
 
 fn enter(
     py: Python<'_>,
     scope: Scope,
     settings: Option<Arc<Settings>>,
+    recording: Option<Arc<Recording>>,
     workspace: Option<Arc<Workspace>>,
 ) -> PyResult<()> {
     let variable = variable(py, scope)?;
     let parent = variable.call_method0("get")?.unbind();
     let node = ScopeNode {
         settings,
+        recording,
         workspace,
         parent,
     };
@@ -107,9 +115,15 @@ pub(crate) fn leave(py: Python<'_>, scope: Scope) -> PyResult<()> {
     Ok(())
 }
 
-/// The settings of the innermost settings scope, if any.
-pub(crate) fn settings(py: Python<'_>) -> PyResult<Option<Arc<Settings>>> {
-    Ok(top(py, Scope::Settings)?.and_then(|node| node.get().settings.clone()))
+/// Settings and recorder of the innermost settings scope.
+pub(crate) fn settings(py: Python<'_>) -> PyResult<Option<crate::settings::Active>> {
+    Ok(top(py, Scope::Settings)?.and_then(|node| {
+        let node = node.get();
+        Some(crate::settings::Active {
+            settings: node.settings.clone()?,
+            recording: node.recording.clone(),
+        })
+    }))
 }
 
 /// The workspace of the innermost workspace scope, if any.

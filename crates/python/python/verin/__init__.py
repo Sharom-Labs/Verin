@@ -68,7 +68,7 @@ from verin._operations import (
 )
 from verin import errors as _errors
 from verin.errors import *  # noqa: F403
-from verin._operations._services import EvaluationMethods, WorkspaceMethods
+from verin._operations._services import EvaluationMethods, RecordingMethods, WorkspaceMethods
 from verin._predicates import Unknown
 from verin._lazy import LazyExpression
 from verin import _interrupts
@@ -97,6 +97,7 @@ def _mix_in(target: type, mixins: tuple[type, ...]) -> None:
 from verin._incomplete import _expression_html, _expression_markdown
 
 _mix_in(Workspace, (WorkspaceMethods,))
+_mix_in(_verin._Recording, (RecordingMethods,))
 _mix_in(Expression, (*EXPRESSION_METHODS, EvaluationMethods))
 Expression._repr_html_ = _expression_html
 Expression._repr_markdown_ = _expression_markdown
