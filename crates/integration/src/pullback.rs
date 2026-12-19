@@ -42,7 +42,7 @@ fn candidates(i: &Integrator<'_, '_>, e: Expr) -> Result<Vec<Expr>, Error> {
         } else if [B::Log.id(), B::Exp.id(), B::Sin.id(), B::Cos.id()].contains(&function)
             || waves.contains(&Some(function))
         {
-            if !result.contains(&part) && dep.mentions(ctx, part)? {
+            if dep.mentions(ctx, part)? {
                 result.push(part);
             }
             stack.extend(arguments.iter().rev().copied());
@@ -53,6 +53,13 @@ fn candidates(i: &Integrator<'_, '_>, e: Expr) -> Result<Vec<Expr>, Error> {
 }
 
 pub(crate) fn integrate(i: &Integrator<'_, '_>, f: Expr) -> Result<Option<Expr>, Error> {
+    // A quotient/product or a composed power can present a Jacobian
+    // factor. Leave lone function calls to the function/tower integrators.
+    if !matches!(i.ctx.view(f)?, NodeView::Call { function, .. }
+        if function == B::Multiply.id() || function == B::Power.id())
+    {
+        return Ok(None);
+    }
     for u in candidates(i, f)? {
         match attempt(i, f, u) {
             Ok(None) => {}

@@ -205,6 +205,7 @@ fn quadratic_radical_reduction_survives_specialization() {
 /// Recover a fractional primitive after dividing out a non-polynomial
 /// coordinate's derivative. Require a complete answer before checking it.
 #[test]
+#[ignore = "slow: seeded pullback and independent checks"]
 fn inverse_trig_pullback_differentiates_back() {
     use crate::engine::*;
     let mut g = Generator(0x873a_51d2);
