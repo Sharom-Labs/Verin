@@ -433,7 +433,7 @@ def test_keyhole_admits_a_removable_algebraic_logarithmic_pole():
 
     answer = Expression.parse("log(2*r^2)/(2*r^2-1)").integrate(r, over=(0, infinity))
     assert answer.is_complete()
-    assert exact("3.489432099819439767").element_of(answer.numeric(bits=22).enclosure).always()
+    assert exact("3.489432099819439767").element_of(answer.evaluate().numeric(bits=22).enclosure).always()
 
 
 def test_fourier_contour_accounts_for_both_removable_cosine_poles():
