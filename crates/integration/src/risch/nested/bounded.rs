@@ -239,12 +239,7 @@ fn primitive_modes(
         for term in &r {
             let rhs = k.divide(&term.coefficient(k, shift + j), &lead)?;
             let (primitive, residue) = match &lower.previous {
-                Some(previous) => {
-                    let Some(parts) = previous.primitive_normal(k, &rhs)? else {
-                        return Ok(None);
-                    };
-                    parts
-                }
+                Some(previous) => previous.primitive_normal(k, &rhs)?,
                 None => base::primitive_part(k, &rhs)?,
             };
             values.push(P::constant(k, primitive));

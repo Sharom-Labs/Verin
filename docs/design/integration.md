@@ -720,7 +720,9 @@ general algebraic number field.
 1. Cancel over `K`, divide out the polynomial part, and separate the principal part at
    the special exponential prime `t` by Bézout. All other factors are normal. Hermite
    reduction uses the formal derivative in `t` for multiplicities but **D**, including
-   derivatives of coefficients, for eliminating repeated poles.
+   derivatives of coefficients, for eliminating repeated poles. The lower-field
+   rational-primitive and limited logarithmic equations also reduce repeated
+   poles first: only the square-free normal part supplies residue constraints.
 2. For a high-degree square-free remainder `a/d`, first test whether any
    residue moves. On the roots of `d`, the derivation is `D − (Dd/∂ₜd)∂ₜ`.
    Apply it to `a/Dd`, clear the denominators (units modulo `d`), and

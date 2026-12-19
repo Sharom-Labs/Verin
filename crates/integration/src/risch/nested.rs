@@ -395,9 +395,6 @@ impl Lower<'_, '_> {
         let k = &self.qx;
         let (a, d) = self.parts(f)?;
         let Partition { rest, normal, .. } = tower::partition(k, &a, &d, self.exp)?;
-        if normal.degree_or_zero() > 12 {
-            return Ok(Decision::Unsupported);
-        }
         let reduced =
             rational::hermite::differential(k, &rest, &normal, |v| self.derive_polynomial(v))?;
         let simple = p::divide_with_remainder(k, &reduced.remaining, &reduced.squarefree)?.1;
@@ -659,13 +656,10 @@ impl Lower<'_, '_> {
 
     /// Remove normal poles of order greater than one, exposing the exact
     /// linear constraint on a primitive at the simple normal poles.
-    fn primitive_normal(&self, upper: &K<'_, '_>, value: &F) -> Result<Option<(F, F)>, Error> {
+    fn primitive_normal(&self, upper: &K<'_, '_>, value: &F) -> Result<(F, F), Error> {
         let k = &self.qx;
         let (a, d) = self.parts(value)?;
         let part = tower::partition(k, &a, &d, self.exp)?;
-        if part.normal.degree_or_zero() > 12 {
-            return Ok(None);
-        }
         let r = rational::hermite::differential(k, &part.rest, &part.normal, |v| {
             self.derive_polynomial(v)
         })?;
@@ -675,7 +669,7 @@ impl Lower<'_, '_> {
         )?;
         let rem = p::divide_with_remainder(k, &r.remaining, &r.squarefree)?.1;
         let residue = upper.divide(&self.at(upper, &rem)?, &self.at(upper, &r.squarefree)?)?;
-        Ok(Some((g, residue)))
+        Ok((g, residue))
     }
 
     fn primitive(&self, upper: &K<'_, '_>, value: &F) -> Result<Decision<F>, Error> {
@@ -685,9 +679,6 @@ impl Lower<'_, '_> {
         let k = &self.qx;
         let (a, d) = self.parts(value)?;
         let mut partition = tower::partition(k, &a, &d, self.exp)?;
-        if partition.normal.degree_or_zero() > 12 {
-            return Ok(Decision::Unsupported);
-        }
         let reduced =
             rational::hermite::differential(k, &partition.rest, &partition.normal, |v| {
                 self.derive_polynomial(v)

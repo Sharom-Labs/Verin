@@ -464,6 +464,10 @@ int main(void) {
     bool complete = false;
     CHECK(verin_is_complete(ctx, primitive, NULL, &complete) == VERIN_OK && complete);
 
+    CHECK(verin_integrate(ctx, parse(ctx, "exp(x)/((2+exp(x))*(1+exp(x))^13)-13*exp(x)*log(2+exp(x))/(1+exp(x))^14"), x,
+                          &integration, &primitive) == VERIN_OK);
+    CHECK(verin_is_complete(ctx, primitive, NULL, &complete) == VERIN_OK && complete);
+
     /* The rational-exponent Risch equation needs only its degree pivots. */
     CHECK(verin_integrate(ctx, parse(ctx, "x^128*(129*(1+x^2)^2-2*x^2)*exp(1/(1+x^2))/(1+x^2)^2"), x,
                           &integration, &primitive) == VERIN_OK);

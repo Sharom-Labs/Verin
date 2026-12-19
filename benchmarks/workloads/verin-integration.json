@@ -435,6 +435,24 @@
     }
    },
    {
+    "id": "verin:integrate:risch-high-order-limited-pole",
+    "title": "Limited logarithmic integration at a repeated lower exponential pole",
+    "source": {
+     "kind": "verin",
+     "pointer": "crates/benchmarks/src/programs/integration.rs",
+     "license": "MIT OR Apache-2.0 OR BSD-3-Clause",
+     "redistributable": true
+    },
+    "program": {
+     "language": "rust",
+     "function": "integration::high_order_limited_risch_pole"
+    },
+    "translation": "Remove the repeated normal pole before comparing the simple-pole parts in the lower exponential field, then verify by differentiation.",
+    "expected": {
+     "text": "complete, checked derivative"
+    }
+   },
+   {
     "id": "verin:integrate:risch-high-order-normal-pole",
     "title": "Hermite reduction of a fifteenth-order tower pole",
     "source": {

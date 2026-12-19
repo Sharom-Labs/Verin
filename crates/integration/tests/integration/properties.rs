@@ -1229,3 +1229,57 @@ fn nested_risch_equations_keep_high_degree_supplied_by_the_input() {
         Ok(())
     });
 }
+
+#[test]
+#[ignore = "slow: nested limited integration and original derivative check"]
+fn limited_integration_handles_high_order_normal_poles_in_lower_fields() {
+    use crate::engine::*;
+    use verin_checking::checkers::{ClosedEvaluation, RealComponent, evaluate_closed};
+    with_plain_ctx(|ctx| {
+        declare(ctx, &[("x", "PositiveReals")]);
+        let x = parse(ctx, "x");
+        for (t, dt) in [("exp(x)", "exp(x)"), ("log(x)", "1/x")] {
+            for n in [13, 15] {
+                let log = format!("log(2+{t})");
+                let source = format!(
+                    "({dt})/((2+{t})*(1+{t})^{n})-{n}*({dt})*{log}/(1+{t})^{}",
+                    n + 1
+                );
+                let f = parse(ctx, &source);
+                let primitive = integrate_with(ctx, f, "x", "risch")?;
+                assert!(
+                    ctx.is_complete(primitive, Default::default())?,
+                    "{}",
+                    text(ctx, primitive)
+                );
+                let back =
+                    ctx.force(ctx.derivative(primitive, x, DerivativeOptions::default())?)?;
+                for point in ["2", "3"] {
+                    let at = |e| ctx.substitute(e, &[(x, parse(ctx, point))], Default::default());
+                    let delta = ctx.add(at(back)?, ctx.multiply(parse(ctx, "-1"), at(f)?)?)?;
+                    assert!(match evaluate_closed(ctx, delta, 44)? {
+                        ClosedEvaluation::Real(RealComponent::Exact(q)) => q.is_zero(),
+                        ClosedEvaluation::Real(RealComponent::Enclosed(b)) => b.contains_zero(),
+                        _ => false,
+                    });
+                }
+                let held = integrate_with(
+                    ctx,
+                    parse(ctx, &format!("{source}+{log}/(1+{t})")),
+                    "x",
+                    "risch",
+                )?;
+                let parts = ctx.incomplete_parts(held, Default::default())?;
+                let [part] = parts.as_slice() else {
+                    panic!("{}", text(ctx, held));
+                };
+                let [attempt] = part.attempts.as_slice() else {
+                    panic!("{parts:?}");
+                };
+                assert_eq!(attempt.outcome, "not elementary");
+                assert!(attempt.reason.contains("limited logarithmic equation"));
+            }
+        }
+        Ok(())
+    });
+}

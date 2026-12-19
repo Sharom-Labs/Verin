@@ -142,6 +142,16 @@ def test_risch_removes_a_rational_rate_at_primitive_infinity(nested, reference):
     assert exact(reference).element_of(interval).always()
 
 
+def test_risch_reduces_a_repeated_pole_in_a_lower_exponential():
+    from verin import exact
+
+    source = Expression.parse("exp(r)/((2+exp(r))*(1+exp(r))^13)-13*exp(r)*log(2+exp(r))/(1+exp(r))^14")
+    answer = source.integrate(r, method="risch")
+    assert answer.is_complete()
+    enclosure = answer.derivative(r).substitute({r: 0}).numeric(bits=30).enclosure
+    assert exact("-0.0008310115408946996656").element_of(enclosure).always()
+
+
 def test_risch_keeps_high_degree_exponential_modes():
     from verin import exact
 

@@ -231,6 +231,19 @@ fn sparse_nested_risch_equation(session: &Session<'_, '_>) -> Result<String, Err
     )
 }
 
+fn high_order_limited_risch_pole(session: &Session<'_, '_>) -> Result<String, Error> {
+    let x = declared(session.ctx(), "Reals")?;
+    checked_primitive_with(
+        session,
+        x,
+        "exp(x)/((2+exp(x))*(1+exp(x))^13)-13*exp(x)*log(2+exp(x))/(1+exp(x))^14",
+        IntegrateOptions {
+            method: IntegrateMethod::Risch,
+            ..Default::default()
+        },
+    )
+}
+
 fn high_order_risch_pole(session: &Session<'_, '_>) -> Result<String, Error> {
     let x = declared(session.ctx(), "x", "Reals")?;
     checked_primitive_with(
@@ -697,6 +710,10 @@ pub(crate) fn programs() -> Vec<(String, crate::session::Program)> {
         ("risch-fractional-primitive-mode", nested_tower::<19>),
         ("risch-primitive-shift-product", primitive_shift_product),
         ("risch-high-order-normal-pole", high_order_risch_pole),
+        (
+            "risch-high-order-limited-pole",
+            high_order_limited_risch_pole,
+        ),
         (
             "risch-high-degree-residue-obstruction",
             high_degree_risch_residues,

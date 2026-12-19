@@ -82,18 +82,15 @@ pub(super) fn tower(
     f: &F,
 ) -> Result<Decision<Solution>, Error> {
     let k = &level.qx;
-    let Some((partition, normal, mut exact)) = normal_part(level, upper, f)? else {
-        return Ok(Decision::Unsupported);
-    };
+    let (a, d) = level.parts(f)?;
+    let partition = super::tower::partition(k, &a, &d, level.exp)?;
+    let (partition, normal, mut exact) = reduce_normal(level, upper, partition)?;
     let mut columns = vec![normal];
     let mut constants = Vec::with_capacity(rates.len());
     let mut primitives = Vec::with_capacity(rates.len());
     for h in rates {
         let (a, d) = level.parts(h)?;
         let part = super::tower::partition(k, &a, &d, level.exp)?;
-        if part.normal.degree_or_zero() > 12 {
-            return Ok(Decision::Unsupported);
-        }
         if part.principal.is_zero()
             && part.poly.degree_or_zero() == 0
             && (part.normal.degree_or_zero() <= 1
@@ -179,20 +176,6 @@ pub(super) fn tower(
         upper.add(&exact, &upper.add(&w, &v)?)?,
         coefficients,
     )))
-}
-
-fn normal_part(
-    level: &Lower<'_, '_>,
-    upper: &K<'_, '_>,
-    f: &F,
-) -> Result<Option<(Partition, F, F)>, Error> {
-    let k = &level.qx;
-    let (a, d) = level.parts(f)?;
-    let partition = super::tower::partition(k, &a, &d, level.exp)?;
-    if partition.normal.degree_or_zero() > 12 {
-        return Ok(None);
-    }
-    reduce_normal(level, upper, partition).map(Some)
 }
 
 fn reduce_normal(
