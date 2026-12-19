@@ -417,6 +417,16 @@ the box and 87K on the decimal-grid check. Each phase includes a probe
 worth about 6K instructions, so these figures locate costs rather than
 replacing the paired measurements.
 
+A dispatch-only diagnostic returned an already constructed `Approximation`
+from the numeric operation. After 16 warm-up calls, the median of 35
+calls in each of three processes was about 53K instructions. The same
+probe measured about 113K for `sqrt(5/4)` and 104K for `exp(5/4)` with
+warm caches and real enclosure evaluation. This is the cost of the
+current dispatch path in that diagnostic, not a theoretical lower bound.
+It already exceeds the 48K mpmath square-root count in the paired table,
+so further improvements to the root arithmetic alone cannot close that gap.
+The dispatch-only change was not retained and is not part of the paired counts.
+
 ### Raising the working limit
 
 The public/work-precision cap stays at **100,000 bits**. A temporary build
