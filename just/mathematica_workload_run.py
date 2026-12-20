@@ -39,7 +39,8 @@ def run_verin(ids: list[str], repeats: int) -> dict:
     completed = subprocess.run(
         kernel.low_priority([str(HARNESS), "child", str(repeats), *ids]),
         capture_output=True, text=True, check=True,
-        env=dict(kernel.bench_environment(), VERIN_CACHE="off", VERIN_BENCH_THREADS="1"),
+        env=dict(kernel.bench_environment(), VERIN_CACHE="off", VERIN_BENCH_THREADS="1",
+                 VERIN_MATHEMATICA_WITNESS="1"),
     )
     lines = [json.loads(line) for line in completed.stdout.splitlines() if line.strip()]
     floor = lines[0]["floor"]
@@ -77,9 +78,122 @@ def to_code(parts: list[str]) -> list[str]:
     return [p for p in result_parts(reply["result"])]
 
 
+def _pretty_wolfram(text: str) -> str:
+    """Restricted pretty forms emitted by the benchmark programs."""
+    text = text.translate(str.maketrans({"·": "*", "−": "-", "ℯ": "E", "ⅈ": "I",
+                                        "ν": "nu", "γ": "gamma", "ω": "omega", "μ": "mu"}))
+    text = text.replace("∞", "oo").replace("≠", "!=").replace("∧", "&").replace("∨", "|")
+    text = re.sub(r"(?<![!<>=])=(?!=)", "==", text)
+    text = text.translate(str.maketrans("₀₁₂₃₄₅₆₇₈₉", "0123456789"))
+    powers = str.maketrans("⁰¹²³⁴⁵⁶⁷⁸⁹⁻", "0123456789-")
+    text = re.sub(r"[⁻⁰¹²³⁴⁵⁶⁷⁸⁹]+", lambda m: "^(" + m[0].translate(powers) + ")", text)
+    return verin.to_wolfram(text)
+
+
+def _printed_tex(text: str) -> str:
+    """Decode the restricted Verin LaTeX of the printing corpus."""
+    if text.startswith(r"\begin{pmatrix}") and text.endswith(r"\end{pmatrix}"):
+        inner = text.removeprefix(r"\begin{pmatrix}").removesuffix(r"\end{pmatrix}")
+        return "{" + ",".join("{" + ",".join(_printed_tex(x) for x in row.split("&")) + "}"
+                             for row in inner.split(r"\\")) + "}"
+    text = text.strip().replace(r"\left", "").replace(r"\right", "")
+    text = text.replace(r"\log", "log").replace(r"\arctan", "arctan")
+    text = re.sub(r"\^\{(\d+)\}", r"^(\1)", text)
+    if "\\" in text or "{" in text or "}" in text:
+        raise ValueError("unsupported LaTeX in printer check")
+    text = re.sub(r"(?<=[0-9xy)]) +(?=[xy])", "*", text)
+    return _pretty_wolfram(text.replace("arctan(x=", "arctan(").replace(", y=", ","))
+
+
+def _solution_set(text: str) -> str:
+    if not text.startswith("solution(") or not text.endswith(")"):
+        raise ValueError("expected a solution with an explicit set")
+    level, separators = 0, []
+    for i, token in enumerate(text[len("solution("):-1], len("solution(")):
+        level += {"(": 1, ")": -1}.get(token, 0)
+        if token == "," and level == 0:
+            separators.append(i)
+    if level or len(separators) != 2:
+        raise ValueError("expected equations, variables and set")
+    printed = text[separators[1]+1:-1].replace("ImageSet(", "verinImageSet(").replace("√(", "sqrt(")
+    return _pretty_wolfram(re.sub(r"√(\d+)", r"sqrt(\1)", printed))
+
+
+def _conditional_solutions(verin_result: str, *, cubic_fit: bool = False) -> str:
+    answer = _solution_set(verin_result)
+    comparison = 'TrueQ[Reduce[Xor[r, got], Join[vs, ps], as] === False]'
+    success = "same solution condition, including exceptional parameters"
+    if cubic_fit:
+        # In each open order cell and on its boundaries, keep the four
+        # data values and all unknowns symbolic; no numerical root pairing.
+        comparison = ("And @@ Table[With[{at = Thread[{x0,x1} -> cell]}, "
+                      "TrueQ[Reduce[Xor[r /. at, got /. at], Join[vs, Drop[ps,2]], Reals] === False]], "
+                      "{cell, {{-3,-2},{-2,-3},{-2,-2},{-1,0},{-1,2},{0,-1},{0,0},{0,1},"
+                      "{1,-2},{1,0},{2,3},{3,2},{2,2}}}]")
+        success = "same solution condition in all 13 sampled order cells"
+    return (f"cs = ToExpression[{_quote(answer)}]; "
+            "Module[{lower, branches, got}, "
+            "lower[z_List] := Or @@ (And @@ Thread[vs == Flatten[{#}]] & /@ z); "
+            # Each free parameter is also a coordinate of the tuple. Rename
+            # it to the corresponding unknown before comparing the graph.
+            "lower[verinImageSet[v_, pars__]] := Module[{coords = Flatten[{v}], slots}, "
+            "slots = (Flatten[Position[coords, #, {1}]] & /@ {pars}); "
+            "If[Length[coords] != Length[vs] || !AllTrue[slots, Length[#] == 1 &], Return[$Failed]]; "
+            "And @@ Thread[vs == (coords /. Thread[{pars} -> (vs[[First[#]]] & /@ slots)])]]; "
+            "branches[verinPiecewise[pairs__List]] := Module[{xs = {pairs}, prior = True, tests = {}, part}, "
+            "Do[part = lower[First[br]]; If[part === $Failed, Return[$Failed]]; "
+            "AppendTo[tests, prior && Last[br] && part]; prior = prior && !Last[br], {br, xs}]; Or @@ tests]; "
+            "branches[z_] := lower[z]; got = branches[cs]; "
+            f"ok = FreeQ[got, lower | $Failed] && {comparison}; "
+            f'detail = If[ok, "{success}", "solution conditions not equivalent"]];')
+
+
 def check_code(kind: str, verin_result: str | None) -> str:
-    valid = ("valid[f_, g_] := FreeQ[g, Integrate] && AllTrue[{7/3, 29/7}, "
-             "verinNumericZero[(D[g, x] - f) /. {a -> 3/7, b -> 5/11, x -> #}] &];")
+    valid = ("valid[f_, g_] := FreeQ[g, Integrate] && "
+             "TrueQ[FullSimplify[D[g,x] - f, Element[x, Reals]] === 0];")
+    if kind == "enclosure":
+        try:
+            bounds = json.loads(verin_result or "null")
+            if not isinstance(bounds, list) or len(bounds) not in (1, 2) or not all(
+                isinstance(part, list) and len(part) == 2 and all(
+                    isinstance(x, str) and re.fullmatch(r"-?\d+(?:/\d+)?", x) for x in part
+                ) for part in bounds
+            ):
+                raise ValueError("expected one or two exact endpoint pairs")
+        except ValueError as error:
+            return f'ok = False; detail = {_quote(str(error))};'
+        pairs = "{" + ",".join("{" + ",".join(pair) + "}" for pair in bounds) + "}"
+        parts = "{Re[z]}" if len(bounds) == 1 else "{Re[z],Im[z]}"
+        real = " && TrueQ[Im[z] == 0]" if len(bounds) == 1 else ""
+        return (f"Module[{{z = N[f, p + 40], bounds = {pairs}}}, "
+                "ok = NumericQ[r] && Precision[r] >= p - 2 && "
+                f"TrueQ[Abs[r-z] <= Max[1, Abs[z]] 10^(2-p)]{real} && "
+                f"And @@ MapThread[TrueQ[#2[[1]] <= Rationalize[#1, 0] <= #2[[2]]] &, {{{parts}, bounds}}]]; "
+                'detail = If[ok, "requested digits agree; independent value lies in the Verin enclosure", "precision or enclosure disagrees"];')
+    if kind == "definite_rate_cases":
+        if verin_result not in ("complete in both rate cases", "complete in all rate cases"):
+            return 'ok = False; detail = "Verin did not verify every rate case";'
+        return ('ok = FreeQ[r, Integrate] && And @@ MapThread[TrueQ[FullSimplify[(r /. #1) - #2] === 0] &, {ps, e}]; '
+                'detail = If[ok, "same exact rate specializations", "rate specialization differs"];')
+    if kind == "quadratic_antiderivative":
+        match = re.fullmatch(
+            r"Piecewise\(\((.+), b = 0\), \((.+), a = 0\), otherwise=\((.+)  "
+            r"\(¬\((.+) ∈ NonpositiveReals\), ¬\((.+) ∈ NonpositiveReals\)\)\)\)",
+            verin_result or "",
+        )
+        if not match:
+            return 'ok = False; detail = "expected the two exceptional branches and both log guards";'
+        try:
+            code = _pretty_wolfram("(" + ",".join(match.groups()).replace("√(", "sqrt(") + ")")
+        except ValueError as error:
+            return f'ok = False; detail = {_quote(str(error))};'
+        return (f"cs = ToExpression[{_quote(code)}]; "
+                "ok = Length[r] == 3 && Length[cs] == 5 && FreeQ[r, Integrate] "
+                "&& Sort[DeleteDuplicates[Cases[cs[[3]], Log[z_] :> z, Infinity]]] === Sort[cs[[4;;5]]] "
+                "&& And @@ MapThread[TrueQ[Together[D[#1,x] - #2] === 0] &, {r,fs}] "
+                "&& And @@ MapThread[TrueQ[Together[D[#1,x] - #2] === 0] &, {cs[[;;3]],fs}]; "
+                'detail = If[ok, "exact derivatives on all coefficient branches; both log guards checked", '
+                '"primitive or log guards differ"];')
     if kind == "checked_primitives":
         if verin_result == "complete, checked derivative":
             count = 1
@@ -89,12 +203,48 @@ def check_code(kind: str, verin_result: str | None) -> str:
             return 'ok = False; detail = "no independently verified Verin primitive";'
         return (f"ok = Length[fs] == Length[r] == {count} && "
                 "And @@ MapThread[Function[{input, primitive}, FreeQ[primitive, Integrate] && "
-                "With[{d0 = Refine[D[primitive, x] - input, as]}, "
-                "AllTrue[ps, verinNumericZero[d0 /. {a -> 3/7, b -> 5/11, c -> 7/13, "
-                "d -> 11/17, e -> 13/19, x -> #}] &]]], {fs, r}]; "
-                "detail = If[ok, \"both checked against the shared derivative\", \"derivative check did not pass\"];")
+                "TrueQ[FullSimplify[D[primitive, x] - input, as] === 0]], {fs, r}]; "
+                'detail = If[ok, "both checked against the shared derivative", "exact derivative check did not pass"];')
     if verin_result is None:
         return 'ok = Missing["no Verin result"]; detail = "";'
+    if kind in ("conditional_solutions", "cubic_fit_solutions", "series_value", "puiseux_series_value", "guarded_series_value", "limit_values"):
+        try:
+            if kind in ("conditional_solutions", "cubic_fit_solutions"):
+                return _conditional_solutions(verin_result, cubic_fit=kind == "cubic_fit_solutions")
+            if kind in ("series_value", "puiseux_series_value", "guarded_series_value"):
+                series_text, _, guards = verin_result.partition("  (")
+                guarded = kind == "guarded_series_value"
+                if guarded != bool(guards) or (guards and not guards.endswith(")")):
+                    raise ValueError("unexpected or missing series guard")
+                order = re.search(r"(?: \+ )?O\((.+)\)$", series_text)
+                if not order:
+                    raise ValueError("Verin did not report the series order")
+                polynomial = _pretty_wolfram(series_text[:order.start()] or "0")
+                exponent = _pretty_wolfram(order[1]).replace("a^", "") if order[1] != "a" else "1"
+                if not re.fullmatch(r"[0-9/()]+", exponent):
+                    raise ValueError("invalid Verin series order")
+                degree = exponent
+                domain = "True"
+                setup = f"cs = ToExpression[{_quote(polynomial)}]; "
+                extra = ""
+                if guarded:
+                    setup += f"cv = ToExpression[{_quote(_pretty_wolfram(guards[:-1]))}]; "
+                    extra = " && TrueQ[FullSimplify[Equivalent[cv, as]]]"
+                    domain = "as"
+                if kind == "puiseux_series_value":
+                    setup += "cs = FullSimplify[cs /. a -> t^15, t > 0]; "
+                    degree = f"15*({degree})"
+                    domain = "t > 0"
+                return (setup + f"ok = Head[r] === SeriesData && TrueQ[r[[5]]/r[[6]] == {degree}]{extra} "
+                        f"&& TrueQ[FullSimplify[Expand[Normal[r] - cs], {domain}] === 0]; "
+                        'detail = If[ok, "same terms and order", "series terms or order differ"];')
+            limits = "{" + ", ".join(_pretty_wolfram(part) for part in result_parts(verin_result)) + "}"
+            return (f"cs = ToExpression[{_quote(limits)}]; "
+                    "ok = FreeQ[r, Limit | Indeterminate] && Length[cs] == Length[r] && "
+                    "And @@ MapThread[#1 === #2 || TrueQ[FullSimplify[#1 == #2]] &, {r, cs}]; "
+                    'detail = If[ok, "all limits agree", "at least one limit differs or remains unevaluated"];')
+        except ValueError as error:
+            return f'ok = False; detail = {_quote(str(error))};'
     if kind == "sampled_linear_solve":
         # One-line printing preserves undefined functions such as q1(t),
         # but the generic text parser does not declare them on re-entry.
@@ -114,6 +264,127 @@ def check_code(kind: str, verin_result: str | None) -> str:
                        "Det[a] != 0 && Together[vc - mc] === ConstantArray[0, Length[b]] && "
                        "Together[a . vc - rhs] === ConstantArray[0, Length[b]]]]]; "
                        "detail = If[ok, \"agree and solve the equations at all three exact points\", \"sample mismatch\"];")
+    if kind in ("printed_input", "printed_tex"):
+        try:
+            if kind == "printed_input":
+                converted = _pretty_wolfram(verin_result.replace("arctan(x=", "arctan(").replace(", y=", ","))
+                read = 'Quiet[Check[ToExpression[r, InputForm], $Failed]]'
+            else:
+                converted = _printed_tex(verin_result)
+                read = 'Quiet[Check[ToExpression[r, TeXForm], $Failed]]'
+                # The general TeX importer stops at modest nesting depth.
+                # This corpus only emits these two applications and x.
+                if converted.startswith(("Log[", "ArcTan[")):
+                    read = r'''Module[{input},
+                        input = StringReplace[StringReplace[r, {"\\left" -> "", "\\right" -> ""}],
+                          {"\\log (" -> "Log[", "\\tan ^{-1}(" -> "ArcTan[", ")" -> "]"}];
+                        If[StringMatchQ[StringReplace[input, {"Log[" -> "[", "ArcTan[" -> "["}],
+                          (WhitespaceCharacter | "[" | "]" | "," | "x")..],
+                          Quiet[Check[ToExpression[input, InputForm], $Failed]], $Failed]]'''
+                if converted.startswith("{{"):
+                    # The kernel imports TeX arrays as document cells rather
+                    # than lists. Read the exact entries and retain row shape.
+                    read = r'''Module[{arrays},
+                        arrays = StringCases[r, StartOfString ~~ "\\left(" ~~ Whitespace ~~
+                          "\\begin{array}{" ~~ ("c"..) ~~ "}" ~~ (body : Shortest[__]) ~~
+                          "\\end{array}" ~~ Whitespace ~~ "\\right)" ~~ EndOfString :> body];
+                        If[Length[arrays] != 1, $Failed,
+                          Map[Quiet[Check[ToExpression[StringTrim[#], TeXForm], $Failed]] &,
+                            StringSplit[#, "&"] & /@ Select[StringSplit[First[arrays], "\\\\"],
+                              StringTrim[#] != "" &], {2}]]] '''
+        except ValueError as error:
+            return f'ok = False; detail = {_quote(str(error))};'
+        return (f'cv = ToExpression[{_quote(converted)}]; cs = {read}; '
+                'ok = StringQ[r] && cs =!= $Failed && cv === f && cs === f; '
+                'detail = If[ok, "both print the input expression", "output did not round-trip"];')
+    if kind in ("nilpotent_conditions", "exact_finite_solutions"):
+        try:
+            if kind == "exact_finite_solutions":
+                code = _solution_set(verin_result)
+                return (f"cs = ToExpression[{_quote(code)}]; cs = Flatten[{{#}}] & /@ cs; ms = vs /. r; "
+                        "ok = MatrixQ[cs] && MatrixQ[ms] && Dimensions[cs] === Dimensions[ms] && "
+                        "Sort[RootReduce[cs]] === Sort[RootReduce[ms]]; "
+                        'detail = If[ok, "identical exact solution sets", "solution values or cardinality differ"];')
+            code = _pretty_wolfram(verin_result)
+        except ValueError as error:
+            return f'ok = False; detail = {_quote(str(error))};'
+        return (f"cs = ToExpression[{_quote(code)}]; "
+                "ok = TrueQ[Reduce[Xor[And @@ Thread[r == ConstantArray[0, Length[r]]], cs], {x,y,z}, Complexes] === False]; "
+                'detail = If[ok, "equivalent conditions over the complexes", "nilpotence conditions differ"];')
+    if kind == "gait_fingerprint":
+        try:
+            # Here the bars are unnested real absolute values. Do not use
+            # this lowering for the general pretty grammar (where | is Or).
+            expression = re.sub(r"\|([^|]+)\|", r"abs(\1)", verin_result)
+            if "|" in expression:
+                raise ValueError("unbalanced absolute values in the Jacobian")
+            code = _pretty_wolfram(expression)
+        except ValueError as error:
+            return f'ok = False; detail = {_quote(str(error))};'
+        return (f'cv = ToExpression[{_quote(code)}]; '
+                'ok = Dimensions[r] === Dimensions[cv] && Dimensions[r] === {18,42} && '
+                'Module[{names, angles, point, entries, left, right}, '
+                'names = Sort[DeleteDuplicates[Cases[f, _Symbol, {0,Infinity}]]]; '
+                'angles = Select[names, StringMatchQ[SymbolName[#], "q" ~~ ("a"|"b"|"c"|"d"|"e"|"f"|"g") ~~ ("i"|"p")] &]; '
+                'point[k_] := Join[{qayi -> If[k==2,-1009,1009]}, '
+                'MapIndexed[#1 -> (Mod[First[#2]+k,7]*Pi/2 + If[k==3,Pi/6,0]) &, angles], '
+                'MapIndexed[#1 -> (1+Mod[First[#2]*k,17])/13 &, names]]; '
+                'entries[j_, k_] := Flatten[j /. point[k]]; '
+                'And @@ Table[left = entries[r,k]; right = entries[cv,k]; '
+                'FreeQ[{left,right}, Indeterminate | ComplexInfinity | DirectedInfinity[_]] && '
+                'And @@ MapThread[Function[{a0,b0}, a0 === b0 || TrueQ[FullSimplify[a0-b0] === 0]], {left,right}], '
+                '{k,1,3}]]; '
+                'detail = If[ok, "all 756 entries agree at three exact real points", "Jacobian entries or domain disagree"];')
+    if kind in ("structural_values", "lifted_values", "symbol_set"):
+        parts = result_parts(verin_result)
+        try:
+            if kind == "lifted_values":
+                definitions = []
+                for pair in parts[:-1]:
+                    name, _, value = pair.partition(" = ")
+                    if not re.fullmatch(r"_\d+", name) or not value:
+                        raise ValueError("expected temporary bindings followed by a result")
+                    definitions.append(_pretty_wolfram(name) + "->" + _pretty_wolfram(value))
+                body = _pretty_wolfram(parts[-1])
+                code = "{" + body + ",{" + ",".join(definitions) + "}}"
+            elif kind == "symbol_set":
+                code = "{" + ",".join(_pretty_wolfram(part.strip()) for part in verin_result.split(",")) + "}"
+            else:
+                code = ",".join(_pretty_wolfram(part) for part in parts)
+                code = "{" + code + "}" if len(parts) != 1 else code
+        except ValueError as error:
+            return f'ok = False; detail = {_quote(str(error))};'
+        load = f"cv = ToExpression[{_quote(code)}]; "
+        if kind == "symbol_set":
+            return load + 'ok = Sort[r] === Sort[cv]; detail = "compare exact symbol sets";'
+        eq = ('same[u_,v_] := ListQ[u] === ListQ[v] && If[ListQ[u], Length[u] == Length[v] '
+              '&& And @@ MapThread[same,{u,v}], TrueQ[Together[TrigExpand[u-v]] === 0] '
+              '|| TrueQ[FullSimplify[u == v]]]; ')
+        if kind == "lifted_values":
+            return load + eq + ('cs = Fold[ReplaceAll, r[[1]], Reverse[r[[2]]]]; '
+                                'cv = Fold[ReplaceAll, cv[[1]], Reverse[cv[[2]]]]; '
+                                'ok = same[cs,f] && same[cv,f]; detail = "check by inlining all temporaries";')
+        return load + eq + 'ok = same[r,cv]; detail = "compare every entry";'
+    if kind == "zero_entries":
+        return ('ok = r === ConstantArray[0,25]; detail = "all 25 entries zero";'
+                if verin_result == "25 entries, 25 zero" else 'ok = False; detail = "Verin entry check failed";')
+    if kind == "known_gcd":
+        return ('ok = MemberQ[{1,-1}, Cancel[r/e]]; detail = "same exact gcd up to sign";'
+                if verin_result == "verified gcd" else 'ok = False; detail = "Verin gcd check failed";')
+    if kind == "boolean_vector":
+        bits = verin_result.split()
+        if len(bits) != 2 or not all(x in ("true", "false") for x in bits):
+            return 'ok = False; detail = "Verin did not report both comparisons";'
+        return 'ok = r === {' + ','.join(x.title() for x in bits) + '}; detail = ToString[r];'
+    if kind == "polynomial_values":
+        parts = result_parts(verin_result)
+        try:
+            code = ",".join(_pretty_wolfram(part) for part in parts)
+        except ValueError as error:
+            return f'ok = False; detail = {_quote(str(error))};'
+        return (f"cs = ToExpression[{_quote('{' + code + '}')}]; cv = If[ListQ[r], r, {{r}}]; "
+                "ok = Length[cv] == Length[cs] && And @@ MapThread[Expand[#1-#2] === 0 &, {cv,cs}]; "
+                'detail = If[ok, "all polynomials agree exactly", "at least one polynomial differs"];')
     if kind == "null_space" and not verin_result:
         return 'ok = r === {}; detail = "compare the empty null space basis";'
     if verin_result in ("false", "true", "Truth.false", "Truth.true"):
@@ -130,6 +401,9 @@ def check_code(kind: str, verin_result: str | None) -> str:
         return f'ok = Missing["untranslated"]; detail = {_quote(str(error))};'
     c = parts[0] if len(parts) == 1 else "{" + ", ".join(parts) + "}"
     load = f"verinWorkloadAnswer = ToExpression[{_quote(c)}]; "
+    if kind == "constant_identity":
+        return load + ("ok = TrueQ[FullSimplify[r == verinWorkloadAnswer && r == f]]; "
+                       'detail = If[ok, "both preserve the exact constant", "symbolic comparison did not finish"];')
     if kind == "antiderivative":
         return load + valid + ("cs = Flatten[{verinWorkloadAnswer}]; "
                                "ok = Length[fs] == Length[r] == Length[cs] && "
@@ -154,9 +428,25 @@ def check_code(kind: str, verin_result: str | None) -> str:
         return load + ("cv = Flatten /@ If[Length[Dimensions[verinWorkloadAnswer]] == 2, {verinWorkloadAnswer}, verinWorkloadAnswer]; "
                        "ok = Length[cv] == Length[r] && MatrixRank[cv] == Length[r] && MatrixRank[Join[r, cv]] == Length[r]; "
                        "detail = ToString[{Length[r], Length[cv]}];")
+    if kind in ("row_space", "column_space", "echelon_space"):
+        group = "Transpose[m]" if kind == "column_space" else "m"
+        vector = ("cv = Flatten /@ If[Length[Dimensions[verinWorkloadAnswer]] == 2, "
+                  "{verinWorkloadAnswer}, verinWorkloadAnswer]; ")
+        if kind == "echelon_space":
+            vector = ("cv = verinWorkloadAnswer; "
+                      "echelon[z_] := Module[{pivots}, pivots = (SelectFirst[Range[Length[#]], "
+                      "Function[j, !PossibleZeroQ[#[[j]]]], Infinity] & /@ z); "
+                      "OrderedQ[pivots] && DuplicateFreeQ[DeleteCases[pivots, Infinity]]]; ")
+            test = "Dimensions[r] === Dimensions[m] && Dimensions[cv] === Dimensions[m] && echelon[r] && echelon[cv]"
+        else:
+            test = "Length[r] == rank && Length[cv] == rank"
+        return (load + vector + f"Module[{{original = {group}, rank}}, rank = MatrixRank[original]; "
+                f"ok = {test} && MatrixRank[r] == rank && MatrixRank[cv] == rank "
+                "&& MatrixRank[Join[r, cv, original]] == rank]; "
+                'detail = If[ok, "same subspace", "form or subspace differs"];')
     if kind == "rank":
         return load + "ok = r === verinWorkloadAnswer; detail = ToString[{r, verinWorkloadAnswer}];"
-    return load + ("ok = r === verinWorkloadAnswer || Quiet@Check[AllTrue[Flatten[{Together[ExpandAll[r - verinWorkloadAnswer]]}], PossibleZeroQ], False]; "
+    return load + ("ok = r === verinWorkloadAnswer || Quiet@Check[Dimensions[r] === Dimensions[verinWorkloadAnswer] && AllTrue[Flatten[{Together[ExpandAll[r - verinWorkloadAnswer]]}], PossibleZeroQ], False]; "
                    "detail = If[ok, \"equal\", StringTake[ToString[r, InputForm], UpTo[200]]];")
 
 
@@ -164,11 +454,11 @@ def wolfram_batch(items: list[tuple[str, dict, str | None]], repeats: int) -> st
     lines = []
     for key, translation, verin_result in items:
         lines.append(
-            f"Block[{{fs, f, g, m, o4, b, ps, as, vs, ord, eqs, p, e, r, ok, detail, samples}}, "
+            f"Block[{{fs, f, g, m, o4, b, ps, as, vs, ord, eqs, p, e, r, ok, detail, samples, deg, lc, prem, echelon, lift, same, qq, uu, ls, ms, rules, gaitCoordinates}}, "
             f"{translation['setup']} "
             f"{{samples, r}} = verinMeasure[{translation['body']}, {repeats}, 1, 60, 30]; "
             f"If[r === $Aborted, ok = Missing[\"timeout\"]; detail = \"\", "
-            f"TimeConstrained[Block[{{verinWorkloadAnswer, q, cs, ms, cv}}, {check_code(translation['check'], verin_result)}], "
+            f"TimeConstrained[Block[{{verinWorkloadAnswer, q, cs, cv}}, {check_code(translation['check'], verin_result)}], "
             "60, (ok = False; detail = \"check timeout\")]]; "
             f"verinEmit[<|\"key\" -> {_quote(key)}, \"samples\" -> samples, "
             f"\"ok\" -> If[MissingQ[ok], ToString[ok], TrueQ[ok]], \"detail\" -> StringTake[ToString[detail], UpTo[300]]|>]];"
@@ -220,8 +510,8 @@ def run(options) -> dict:
                 row["notes"] = translated[function]["notes"]
                 row["verin"] = _summary([s for v in verin_values for s in v.get("samples", [])])
                 row["mathematica"] = _summary(samples)
-                failures = [v for v in wolfram_values if v.get("ok") is not True
-                            or any(s["aborted"] for s in v.get("samples", []))]
+                failures = [v for v in wolfram_values if v.get("ok") is not True or not v.get("samples")
+                            or any(s["aborted"] for s in v["samples"])]
                 row["check"] = not failures
                 check_result = failures[0] if failures else wolfram_values[-1]
                 row["check_detail"] = check_result.get("detail") or str(check_result.get("ok", "kernel did not report"))

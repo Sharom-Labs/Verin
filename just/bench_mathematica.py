@@ -48,8 +48,9 @@ def wolfram_script(item: dict, warm: dict | None, verin_result: dict, reps: int,
         lines.append(f"Block[{{}}, {warm['setup']} TimeConstrained[{warm['body']}, {limit}]];")
     lines.append(item["setup"])
     lines.append(f"{{samples, r}} = verinMeasure[{item['body']}, {reps}, 0, {limit}, {stop}];")
-    lines.append(f"If[r === $Aborted, ok = Missing[\"timeout\"]; detail = \"\", "
-                 f"{check_code(item['check'], item, verin_result)}];")
+    lines.append(f'If[r === $Aborted, ok = Missing["timeout"]; detail = "", '
+                 f'TimeConstrained[({check_code(item["check"], item, verin_result)}), {limit}, '
+                 '(ok = False; detail = "check timeout")]];')
     lines.append('verinEmit[<|"samples" -> samples, "ok" -> If[MissingQ[ok], ToString[ok], TrueQ[ok]], '
                  '"detail" -> StringTake[ToString[detail], UpTo[400]], "leaf_count" -> LeafCount[r]|>];')
     return "\n".join(lines)
@@ -70,12 +71,13 @@ def side_summary(samples: list[dict], key_seconds: str) -> dict:
 def run_size(name: str, n, sizes: list, plan: dict, options, session) -> dict:
     build, _, _ = SWEEPS[name]
     item = build(n)
-    warm = build(sizes[0]) if n == sizes[0] else None
+    warm = build(sizes[0]) if sizes and n == sizes[0] else None
     verin_samples, wolfram_samples, checks, row = [], [], [], {"n": n}
     for _ in range(plan["rounds"]):
         kernel.wait_until_quiet(None if options.no_wait else options.load)
         request = dict(item["verin"], repeats=plan["reps"], warm_up=plan["warm"])
-        result = verin.run(request, timeout=options.limit * (plan["reps"] + 1) + 30)
+        timeout = options.verin_timeout or options.limit * (plan["reps"] + 1) + 30
+        result = verin.run(request, timeout=timeout)
         if result.get("error"):
             row["verin_error"] = str(result["error"])[:300]
         else:
@@ -131,7 +133,9 @@ def load_store() -> dict:
 
 def save_store(store: dict) -> None:
     STORE.parent.mkdir(parents=True, exist_ok=True)
-    STORE.write_text(json.dumps(store, indent=1, ensure_ascii=False) + "\n", encoding="utf-8", newline="\n")
+    pending = STORE.with_name(STORE.name + ".tmp")
+    pending.write_text(json.dumps(store, indent=1, ensure_ascii=False) + "\n", encoding="utf-8", newline="\n")
+    pending.replace(STORE)
 
 
 def machine() -> str:
@@ -154,12 +158,43 @@ def run_record(version: str) -> dict:
     }
 
 
+def sweep_point(text: str) -> tuple[str, int]:
+    name, _, number = text.partition(":")
+    try:
+        n = int(number)
+        if n in SWEEPS[name][1]:
+            return name, n
+    except (ValueError, KeyError):
+        pass
+    raise argparse.ArgumentTypeError(f"unknown sweep point {text!r}; use NAME:SIZE")
+
+
+def retry_points(options, store, run_key):
+    """Retry selected outliers without running or replacing their neighbors."""
+    with kernel.Session() as session:
+        for name, n in dict.fromkeys(options.point):
+            _, _, title = SWEEPS[name]
+            print(f"{name}[{n}]: {title}", flush=True)
+            row = run_size(name, n, [], {"rounds": 1, "reps": 1, "warm": False}, options, session)
+            row["run"] = run_key
+            stored = store["sweeps"].setdefault(name, {"title": title, "rows": []})
+            stored["rows"] = sorted(
+                [old for old in stored["rows"] if old["n"] != n] + [row], key=lambda entry: entry["n"],
+            )
+            save_store(store)
+            print("  ", json.dumps(row), flush=True)
+
+
 def sweeps(options) -> None:
     verin.build()
     version = kernel.kernel_version()
     store = load_store()
-    run_key = f"{datetime.date.today().isoformat()}"
+    run_key = (datetime.datetime.now(datetime.timezone.utc).strftime("retry-%Y-%m-%dT%H%M%SZ")
+               if options.point else datetime.date.today().isoformat())
     store["runs"][run_key] = run_record(version)
+    if options.point:
+        retry_points(options, store, run_key)
+        return
     names = [n for n in SWEEPS if not options.only or any(o in n for o in options.only)]
     for name in names:
         _, sizes, title = SWEEPS[name]
@@ -189,9 +224,10 @@ def workloads(options) -> None:
     version = kernel.kernel_version()
     rows = run(options)
     store = load_store()
-    key = f"mathematica-workloads-{datetime.date.today().isoformat()}"
+    stamp = datetime.datetime.now(datetime.timezone.utc).strftime("%Y-%m-%dT%H%M%SZ")
+    key = f"mathematica-workloads-{stamp}"
     store["runs"][key] = run_record(version)
-    store.setdefault("workloads", {}).update(rows)
+    store.setdefault("workloads", {}).update({label: {**row, "run": key} for label, row in rows.items()})
     save_store(store)
     if options.store_references:
         store_references(rows, key, store["runs"][key])
@@ -206,6 +242,9 @@ def main() -> None:
     sweep.add_argument("--load", type=float, default=8.0, help="wait while the 1-minute load is above this")
     sweep.add_argument("--stop", type=float, default=30.0, help="stop a sweep after a size slower than this (s)")
     sweep.add_argument("--limit", type=float, default=120.0, help="time limit of one call (s)")
+    sweep.add_argument("--point", action="append", type=sweep_point, default=[],
+                       help="retry a single NAME:SIZE, preserving other stored sizes (repeatable)")
+    sweep.add_argument("--verin-timeout", type=float, help="override the Verin process timeout in seconds")
     sweep.add_argument("--sizes", type=int, default=None, help="only the first N sizes of each sweep")
     sweep.add_argument("--store", type=Path, default=None, help="write here instead (trial runs)")
     sweep.add_argument("--no-wait", action="store_true", help="ignore load (still wait for gates)")
@@ -220,13 +259,19 @@ def main() -> None:
                        help="also write mathematica references into benchmarks/workloads/")
     validate = commands.add_parser("validate", help="check the counters and timing boundary")
     report_parser = commands.add_parser("report", help="print the stored results as Markdown")
+    report_parser.add_argument("--ranked", action="store_true", help="rank checked slowdowns by instructions")
     for command in (validate, report_parser):
         command.add_argument("--store", type=Path, help="use this results file instead of the default")
     options = parser.parse_args()
+    if options.command == "sweeps":
+        if options.point and (options.only or options.sizes is not None):
+            parser.error("--point cannot be combined with --only or --sizes")
+        if options.verin_timeout is not None and not 0 < options.verin_timeout < float("inf"):
+            parser.error("--verin-timeout must be a positive finite number of seconds")
     STORE = getattr(options, "store", None) or STORE
     if options.command == "report":
-        from mathematica_report import report
-        print(report(load_store()))
+        from mathematica_report import ranked_gaps, report
+        print((ranked_gaps if options.ranked else report)(load_store()), end="")
         return
     # The lock covers the entire run, even across different worktrees.
     with machine_lock("mathematica"):

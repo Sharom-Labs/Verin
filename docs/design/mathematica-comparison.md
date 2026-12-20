@@ -25,7 +25,11 @@ checked speed comparisons. Synthetic size sweeps show scaling, not usage
 frequency. For a smoke run, select one sweep with `--only` and `--sizes 1`,
 or use `workloads --only TimeLUsolve --rounds 1 --repeats 1`. `--no-wait`
 bypasses the one-minute load threshold, but still waits for active gates;
-prefer instructions to wall time in such runs.
+prefer instructions to wall time in such runs. To retry one failed size
+without changing the neighbors, use `sweeps --point NAME:SIZE`. Set
+`--verin-timeout SECONDS` to extend the Verin process deadline independently
+of Mathematica’s per-call `--limit SECONDS`. `report --ranked` lists checked,
+counted slowdowns by retired instructions with both wall times in milliseconds.
 
 ## How it is measured
 
@@ -76,8 +80,14 @@ to the closest built-in: `expand` → `Expand`, `factor` → `Factor`, `gcd` →
 → `Series` (the same inclusive order), `limit` → `Limit`. Semantic
 differences are recorded per item: Verin attaches conditions (`det ≠ 0`,
 branch-cut guards on antiderivatives) where Mathematica answers the generic
-case; Verin's `integrate` of `1/(a + b x²)` splits `a = 0` and `b = 0`, which
-`Integrate` does not.
+case. The `1/(a + b x²)` comparison explicitly asks `Integrate` for the two
+singular coefficient branches as well as the generic primitive and checks
+all three derivatives; it does not treat the generic answer as complete. Structural comparisons without a corresponding
+built-in (such as common-subexpression lifting and the polynomial
+subresultant sequence) identify their Wolfram Language implementation in
+the workload notes. The two data-backed Jacobians require the same local
+`VERIN_SYMPY_BENCHMARKS` checkout on both sides; no inputs are copied into
+the repository.
 
 **Checked answers.** No answer is timed as a win unless it agrees
 (`just/mathematica_checks.py`): polynomials and matrices are evaluated exactly
@@ -85,11 +95,36 @@ at the same random rational point on both sides (Verin in its own process),
 gcds agree up to a unit, factorizations have the same multiset of (degree,
 multiplicity) and the same product, Gröbner bases are equal once made monic,
 antiderivatives differentiate back to the integrand on both sides (40 digits
-at two points; they may differ by a constant), series have the same terms,
-solution sets the same size with every Mathematica solution numerically equal
-to one of Verin's, and limits are equal.
+at two points for the original sweeps, or exactly on the stated domain for
+the logarithm-power sweep and the workload primitive checks). Series also
+compare the order when both programs return it; fractional orders use an
+integer coordinate on the positive real germ. Finite solution sets use
+exact algebraic equality where supported, and cardinality plus numerical
+matching in the older sweeps. Parameterized solutions compare conditions
+including singular cases; the cubic fit comparison keeps the data values
+symbolic at 13 exact abscissa pairs. The Gait2D Jacobian compares all 756
+entries at three exact real points, not by a global identity proof.
+High-precision numerical comparisons check the requested digits and compare
+an independently evaluated Wolfram value with the exact Verin enclosure
+endpoints. Limits are checked against the same exact values.
 
 **Verdicts** are "Verin N× faster" or "N× slower" by instructions.
 Failed checks and timeouts have no verdict. Very small measurements can be
 sensitive to the size and variability of the floor; they should not drive
 priorities. The report also gives totals over checked heavy workload rows.
+
+## Workload coverage
+
+The 219 workload IDs that originally had no translation cover 180 distinct
+programs. Each program now has a checked pair in the results store: one warm-up
+and three measured calls per engine, with medians and ranges relative to the
+median. Workload IDs that share a program share the measurements. All 527 IDs
+now have translations; 518 have checked pairs, and the nine previously unchecked
+rows retain their earlier status. The local fixture checkout is needed to rerun
+the data-backed workloads, not to read the results.
+
+Among the new pairs, the 30,000-digit real cube root is a clear performance gap:
+86.4 ms versus 2.13 ms, with 37.7 times Mathematica’s retired instructions.
+Complex power, logarithm and arcsine at the same precision also take more
+instructions in Verin. The very short arithmetic calls in the ranking should
+not be interpreted as comparable optimization priorities.
