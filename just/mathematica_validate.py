@@ -32,18 +32,18 @@ def whole_process(repeats: int) -> int | None:
         launch = Path(directory) / "launch"
         launch.write_text('exec nice -n 10 env GOVERNOR_EXEMPT=1 "$WOLFRAM_KERNEL" -noprompt -script "$1"\n',
                           encoding="utf-8")
-        kernel.wait_until_quiet()
-        completed = subprocess.run(
-            ["/usr/bin/time", "-l", "/bin/sh", str(launch), str(path)],
-            env=dict(kernel.bench_environment(), WOLFRAM_KERNEL=kernel.kernel_path()),
-            capture_output=True, text=True, check=True, timeout=900,
-        )
+        with kernel.measurement():
+            completed = subprocess.run(
+                ["/usr/bin/time", "-l", "/bin/sh", str(launch), str(path)],
+                env=dict(kernel.bench_environment(), WOLFRAM_KERNEL=kernel.kernel_path()),
+                capture_output=True, text=True, check=True, timeout=900,
+            )
     match = re.search(r"(\d+)\s+instructions retired", completed.stderr)
     return int(match.group(1)) if match else None
 
 
 def validate() -> dict:
-    with kernel.Session() as session:
+    with kernel.measurement(), kernel.Session() as session:
         out = session.run(
             f"floor = Table[verinOnce[Null, 10][[1, 1]], {{9}}]; "
             f"verinOnce[{CALL}, 600]; "

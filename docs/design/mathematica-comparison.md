@@ -134,3 +134,14 @@ Among the new pairs, the 30,000-digit real cube root is a clear performance gap:
 Complex power, logarithm and arcsine at the same precision also take more
 instructions in Verin. The very short arithmetic calls in the ranking should
 not be interpreted as comparable optimization priorities.
+
+### Concurrent comparisons
+
+The machine lock is released between paired rounds of a sweep point,
+workload, or simplification, so another comparison can run without
+waiting for the full sweep. Both engines in a pair still run alone.
+Loading the current results, merging completed rows, and atomically
+replacing the JSON use a separate short-lived lock. Different sweep sizes
+and workload IDs coexist; a repeat replaces only its own row. Concurrent
+simplification comparisons can share an output when their measurement
+settings agree; otherwise, use distinct `--output` paths.

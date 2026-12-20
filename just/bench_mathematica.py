@@ -24,6 +24,7 @@ import platform
 import statistics
 import subprocess
 import sys
+from contextlib import contextmanager
 from pathlib import Path
 
 import mathematica_verin as verin
@@ -74,33 +75,33 @@ def run_size(name: str, n, sizes: list, plan: dict, options, session) -> dict:
     warm = build(sizes[0]) if sizes and n == sizes[0] else None
     verin_samples, wolfram_samples, checks, row = [], [], [], {"n": n}
     for _ in range(plan["rounds"]):
-        kernel.wait_until_quiet(None if options.no_wait else options.load)
-        request = dict(item["verin"], repeats=plan["reps"], warm_up=plan["warm"])
-        timeout = options.verin_timeout or options.limit * (plan["reps"] + 1) + 30
-        result = verin.run(request, timeout=timeout)
-        if result.get("error"):
-            row["verin_error"] = str(result["error"])[:300]
-        else:
-            floor = median(result["floor_instructions"])
-            verin_samples += [
-                {"instructions": max(0, i - floor) if i is not None and floor is not None else None,
-                 "seconds": w / 1e9}
-                for i, w in zip(result["instructions"], result["wall_nanoseconds"])
-            ]
-            row["verin_result_length"] = len(result.get("result") or "")
-        script = wolfram_script(item, warm, result, plan["reps"], options.limit, options.stop)
-        output = (session.run(script, timeout=options.limit * (plan["reps"] + 2) + 600) or [{"error": "no output"}])[-1]
-        if "error" in output:
-            row["mathematica_error"] = output.get("error") + " " + output.get("stdout", "")[-300:]
-            break
-        wolfram_samples += [s for s in output["samples"] if not s["aborted"]]
-        checks.append(output["ok"])
-        row["check_detail"] = output["detail"]
-        row["mathematica_leaf_count"] = output.get("leaf_count")
-        if any(s.get("aborted") for s in output["samples"]):
-            row["mathematica_timeout"] = options.limit
-        if result.get("error"):
-            break
+        with kernel.measurement(None if options.no_wait else options.load):
+            request = dict(item["verin"], repeats=plan["reps"], warm_up=plan["warm"])
+            timeout = options.verin_timeout or options.limit * (plan["reps"] + 1) + 30
+            result = verin.run(request, timeout=timeout)
+            if result.get("error"):
+                row["verin_error"] = str(result["error"])[:300]
+            else:
+                floor = median(result["floor_instructions"])
+                verin_samples += [
+                    {"instructions": max(0, i - floor) if i is not None and floor is not None else None,
+                     "seconds": w / 1e9}
+                    for i, w in zip(result["instructions"], result["wall_nanoseconds"])
+                ]
+                row["verin_result_length"] = len(result.get("result") or "")
+            script = wolfram_script(item, warm, result, plan["reps"], options.limit, options.stop)
+            output = (session.run(script, timeout=options.limit * (plan["reps"] + 2) + 600) or [{"error": "no output"}])[-1]
+            if "error" in output:
+                row["mathematica_error"] = output.get("error") + " " + output.get("stdout", "")[-300:]
+                break
+            wolfram_samples += [s for s in output["samples"] if not s["aborted"]]
+            checks.append(output["ok"])
+            row["check_detail"] = output["detail"]
+            row["mathematica_leaf_count"] = output.get("leaf_count")
+            if any(s.get("aborted") for s in output["samples"]):
+                row["mathematica_timeout"] = options.limit
+            if result.get("error"):
+                break
     row["check"] = (True if len(checks) == plan["rounds"] and all(c is True for c in checks)
                     and not any(k.endswith(("_error", "_timeout")) for k in row)
                     else next((c for c in checks if c is not True), False))
@@ -131,7 +132,16 @@ def load_store() -> dict:
     return {"format": 1, "runs": {}, "sweeps": {}}
 
 
-def save_store(store: dict) -> None:
+@contextmanager
+def update_store():
+    """Reload under the writer lock; callers update only rows they own."""
+    with machine_lock("mathematica-store"):
+        store = load_store()
+        yield store
+        _write_store(store)
+
+
+def _write_store(store: dict) -> None:
     STORE.parent.mkdir(parents=True, exist_ok=True)
     pending = STORE.with_name(STORE.name + ".tmp")
     pending.write_text(json.dumps(store, indent=1, ensure_ascii=False) + "\n", encoding="utf-8", newline="\n")
@@ -169,46 +179,51 @@ def sweep_point(text: str) -> tuple[str, int]:
     raise argparse.ArgumentTypeError(f"unknown sweep point {text!r}; use NAME:SIZE")
 
 
-def retry_points(options, store, run_key):
+def store_point(name, title, row, run_key, record):
+    with update_store() as store:
+        store["runs"][run_key] = record
+        stored = store["sweeps"].setdefault(name, {"title": title, "rows": []})
+        rows = {old["n"]: old for old in stored["rows"]}
+        rows[row["n"]] = {**row, "run": run_key}
+        stored["rows"] = [rows[n] for n in sorted(rows)]
+
+
+def retry_points(options, run_key, record):
     """Retry selected outliers without running or replacing their neighbors."""
     with kernel.Session() as session:
         for name, n in dict.fromkeys(options.point):
             _, _, title = SWEEPS[name]
             print(f"{name}[{n}]: {title}", flush=True)
             row = run_size(name, n, [], {"rounds": 1, "reps": 1, "warm": False}, options, session)
-            row["run"] = run_key
-            stored = store["sweeps"].setdefault(name, {"title": title, "rows": []})
-            stored["rows"] = sorted(
-                [old for old in stored["rows"] if old["n"] != n] + [row], key=lambda entry: entry["n"],
-            )
-            save_store(store)
+            store_point(name, title, row, run_key, record)
             print("  ", json.dumps(row), flush=True)
 
 
+def comparison_setup(command):
+    # Do not let a new comparison build or start a kernel during a sample.
+    with kernel.measurement():
+        verin.build()
+        version = kernel.kernel_version()
+    stamp = datetime.datetime.now(datetime.timezone.utc).strftime("%Y-%m-%dT%H%M%S.%fZ")
+    return f"{command}-{stamp}", run_record(version)
+
+
 def sweeps(options) -> None:
-    verin.build()
-    version = kernel.kernel_version()
-    store = load_store()
-    run_key = (datetime.datetime.now(datetime.timezone.utc).strftime("retry-%Y-%m-%dT%H%M%SZ")
-               if options.point else datetime.date.today().isoformat())
-    store["runs"][run_key] = run_record(version)
+    run_key, record = comparison_setup("retry" if options.point else "sweeps")
     if options.point:
-        retry_points(options, store, run_key)
+        retry_points(options, run_key, record)
         return
     names = [n for n in SWEEPS if not options.only or any(o in n for o in options.only)]
     for name in names:
         _, sizes, title = SWEEPS[name]
-        rows, previous = [], None
+        previous = None
         with kernel.Session() as session:
             print(f"{name}: {title}", flush=True)
             for n in sizes[: options.sizes]:
                 row = run_size(name, n, sizes, plan_after(previous), options, session)
-                row["run"] = run_key
-                rows.append(row)
-                print("  ", json.dumps({k: row[k] for k in row if k not in ("check_detail",)}), flush=True)
+                store_point(name, title, row, run_key, record)
+                print("  ", json.dumps({k: row[k] for k in row if k != "check_detail"}), flush=True)
                 previous = row
-                store["sweeps"][name] = {"title": title, "rows": rows}
-                save_store(store)
                 slow = max((row.get(s, {}).get("seconds") or 0) for s in ("verin", "mathematica"))
                 if name.startswith("limit_"):
                     continue
@@ -220,17 +235,14 @@ def workloads(options) -> None:
     from mathematica_workload_run import run
     from mathematica_references import store_references
 
-    verin.build()
-    version = kernel.kernel_version()
+    key, record = comparison_setup("mathematica-workloads")
     rows = run(options)
-    store = load_store()
-    stamp = datetime.datetime.now(datetime.timezone.utc).strftime("%Y-%m-%dT%H%M%SZ")
-    key = f"mathematica-workloads-{stamp}"
-    store["runs"][key] = run_record(version)
-    store.setdefault("workloads", {}).update({label: {**row, "run": key} for label, row in rows.items()})
-    save_store(store)
+    with update_store() as store:
+        store["runs"][key] = record
+        store.setdefault("workloads", {}).update({label: {**row, "run": key} for label, row in rows.items()})
     if options.store_references:
-        store_references(rows, key, store["runs"][key])
+        with machine_lock("mathematica-store"):
+            store_references(rows, key, record)
 
 
 def main() -> None:
@@ -273,20 +285,16 @@ def main() -> None:
         from mathematica_report import ranked_gaps, report
         print((ranked_gaps if options.ranked else report)(load_store()), end="")
         return
-    # The lock covers the entire run, even across different worktrees.
-    with machine_lock("mathematica"):
-        if options.command == "validate":
-            from mathematica_validate import validate
-            result = validate()
-            store = load_store()
+    if options.command == "validate":
+        from mathematica_validate import validate
+        result = validate()
+        with update_store() as store:
             store["validation"] = result
-            save_store(store)
-            print(json.dumps(result, indent=1))
-        elif options.command == "workloads":
-            workloads(options)
-        else:
-            sweeps(options)
-
+        print(json.dumps(result, indent=1))
+    elif options.command == "workloads":
+        workloads(options)
+    else:
+        sweeps(options)
 
 
 if __name__ == "__main__":

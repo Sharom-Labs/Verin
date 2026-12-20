@@ -191,13 +191,26 @@ def report(metadata, rows):
     return "\n".join(lines) + "\n"
 
 
-def save(path, metadata, rows):
-    # Keep completed rows if the runner is interrupted by a gate or timeout.
-    path.parent.mkdir(parents=True, exist_ok=True)
-    tmp = path.with_suffix(path.suffix + ".tmp")
-    tmp.write_text(json.dumps(dict(metadata, rows=rows, **rankings(rows)), indent=2) + "\n", encoding="utf-8")
-    tmp.replace(path)
-    path.with_suffix(".md").write_text(report(metadata, rows), encoding="utf-8")
+def save(path, metadata, row):
+    # Commit only this pairing. Another run may have written while it was timed.
+    with machine_lock("mathematica-store"):
+        prior = json.loads(path.read_text(encoding="utf-8")) if path.exists() else {}
+        settings = {k: v for k, v in metadata.items() if k != "requested_rows"}
+        if prior and any(prior.get(k) != v for k, v in settings.items()):
+            raise ValueError(f"different comparison settings in {path}; choose another --output")
+        merged = {(old["id"], old["pairing"]): old for old in prior.get("rows", [])}
+        wanted = (set(metadata["requested_rows"]) | set(merged)
+                  | {tuple(pair) for pair in prior.get("requested_rows", [])})
+        merged[row["id"], row["pairing"]] = row
+        rows = list(merged.values())
+        record = dict(settings, requested_rows=sorted(wanted),
+                      expected_rows=max(len(wanted), prior.get("expected_rows", 0)))
+        path.parent.mkdir(parents=True, exist_ok=True)
+        for dest, content in ((path, json.dumps(dict(record, rows=rows, **rankings(rows)), indent=2) + "\n"),
+                              (path.with_suffix(".md"), report(record, rows))):
+            tmp = dest.with_suffix(dest.suffix + ".tmp")
+            tmp.write_text(content, encoding="utf-8")
+            tmp.replace(dest)
 
 
 def main():
@@ -227,14 +240,15 @@ def main():
     if not cases:
         parser.error("no matching cases")
     budget = fixture["full_simplify_budget_ms"]
-    rows = []
-    with machine_lock("mathematica"), kernel.Session() as session:
-        kernel.wait_until_quiet(args.load)
-        info = session.run(CHECK + 'verinEmit[<|"version" -> $Version|>];', 30)[0]
+    with kernel.Session() as session:
+        with kernel.measurement(args.load):
+            info = session.run(CHECK + 'verinEmit[<|"version" -> $Version|>];', 30)[0]
         metadata = dict(version=info["version"], machine=platform.machine(),
                         repetitions=args.repeats, paired_rounds=args.rounds, load_limit=args.load,
-                        commit=revision, expected_rows=len(cases) * len(PAIRS),
-                        full_simplify_budget_ms=budget, sympy_revision=fixture["sympy_revision"])
+                        commit=revision, full_simplify_budget_ms=budget,
+                        sympy_revision=fixture["sympy_revision"],
+                        requested_rows=[(case["id"], f"{strategy}/{function}") for case in cases
+                                        for strategy, function in PAIRS.items()])
         for i, case in enumerate(cases):
             for j, (strategy, function) in enumerate(PAIRS.items()):
                 request = dict(operation="simplify", expressions=[case["expression"]],
@@ -243,11 +257,11 @@ def main():
                     request["budget_ms"] = budget
                 rust_runs, math_runs = [], []
                 for r in range(args.rounds):
-                    kernel.wait_until_quiet(args.load)
-                    funcs = (lambda: rust_runs.append(verin.run(request, max(60, (args.repeats + 1) * (budget / 1000 + 2)), executable)),
-                             lambda: math_runs.append(measure(session, case, strategy, budget, args.repeats)))
-                    for f in funcs[::(-1 if (i + j + r) % 2 else 1)]:
-                        f()
+                    with kernel.measurement(args.load):
+                        funcs = (lambda: rust_runs.append(verin.run(request, max(60, (args.repeats + 1) * (budget / 1000 + 2)), executable)),
+                                 lambda: math_runs.append(measure(session, case, strategy, budget, args.repeats)))
+                        for f in funcs[::(-1 if (i + j + r) % 2 else 1)]:
+                            f()
                 results = {(m.get("result"), v.get("result"), json.dumps(v.get("simplify")))
                            for m, v in zip(math_runs, rust_runs)}
                 if any(m.get("error") for m in math_runs):
@@ -258,14 +272,17 @@ def main():
                       or any(not v.get("simplify_stable", True) for v in rust_runs)):
                     audit = {"status": "unstable"}
                 else:
-                    audit = check(session, case, math_runs[0], rust_runs[0])
+                    with kernel.measurement(args.load):
+                        audit = check(session, case, math_runs[0], rust_runs[0])
                 row = dict(id=case["id"], pairing=f"{strategy}/{function}", check=audit,
                            verin=rust_runs[0] | {"wall_nanoseconds": [s for v in rust_runs for s in v.get("wall_nanoseconds", [])]},
                            mathematica=math_runs[0] | {"samples": [s for m in math_runs for s in m.get("samples", [])]},
                            rounds=[dict(verin=v, mathematica=m) for v, m in zip(rust_runs, math_runs)])
-                rows.append(row)
                 print(summary(row), flush=True)
-                save(args.output, metadata, rows)
+                try:
+                    save(args.output, metadata, row)
+                except ValueError as error:
+                    parser.error(str(error))
 
 
 if __name__ == "__main__":

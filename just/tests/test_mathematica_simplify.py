@@ -1,11 +1,13 @@
 """Ranking answer quality must not reward a worse or unverified answer."""
 
+import json
 import sys
 import unittest
 from pathlib import Path
+from tempfile import TemporaryDirectory
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
-from mathematica_simplify import rankings
+from mathematica_simplify import rankings, save
 
 
 def case(name, verin_leaves, verin_ms, *, status="value-equal", hole=False):
@@ -41,3 +43,20 @@ class SimplifyRankingsTests(unittest.TestCase):
         self.assertEqual([row["id"] for row in results["quality"]], ["guarded-but-larger"])
         self.assertTrue(results["quality"][0]["mathematica_extended_domain"])
         self.assertEqual(results["clock"], [])
+
+    def test_interleaved_simplification_runs_keep_both_results_and_report(self):
+        settings = dict(commit="revision", version="15", full_simplify_budget_ms=50)
+        a, b, c = (case(name, 10, ms) for name, ms in (("a", 4), ("b", 6), ("c", 7)))
+        first = dict(settings, requested_rows=[(r["id"], r["pairing"]) for r in (a, c)])
+        second = dict(settings, requested_rows=[(b["id"], b["pairing"])])
+        with TemporaryDirectory() as directory:
+            output = Path(directory) / "simplify.json"
+            save(output, first, a)
+            save(output, second, b)
+            save(output, first, c)
+            result = json.loads(output.read_text(encoding="utf-8"))
+            self.assertEqual({r["id"] for r in result["rows"]}, {"a", "b", "c"})
+            self.assertIn("Compared 3 of 3 requested pairings", output.with_suffix(".md").read_text(encoding="utf-8"))
+            with self.assertRaisesRegex(ValueError, "different comparison settings"):
+                save(output, dict(second, commit="other-revision"), b)
+            self.assertEqual(json.loads(output.read_text(encoding="utf-8")), result)
