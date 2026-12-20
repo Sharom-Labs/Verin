@@ -2,11 +2,13 @@
 //! integrator; only admit an extension after a structure check. A failed
 //! recognition/reduction is *not* evidence of non-elementarity.
 mod base;
+pub(crate) use base::reduce as reduce_exponential;
 mod change;
 mod exponentials;
 mod negative;
 pub(crate) use negative::obstruction;
 mod modes;
+mod nested;
 mod tower;
 mod trig;
 
@@ -90,7 +92,7 @@ fn collect(
     e: Expr,
     heads: &mut Vec<(Expr, Expr, bool)>,
 ) -> Result<(), Error> {
-    if !dep.mentions(ctx, e)? {
+    if e == dep.variable() || !dep.mentions(ctx, e)? {
         return Ok(());
     }
     if let NodeView::Call {
@@ -192,22 +194,81 @@ fn extension(b: &Builder<'_, '_>, e: Expr) -> Result<Option<Expr>, Error> {
     } else if let Some(v) = change::dependent(b, e, &heads)? {
         return Ok(Some(v));
     }
+    let split_sum = heads.len() > 1
+        && matches!(b.ctx.view(e)?,NodeView::Call{function,..} if function==B::Add.id());
+    // Dependent affine exponentials have a cheap common coordinate.
+    // Do not try to adjoin them independently before that reduction.
+    let tried_affine = heads.len() > 1 && !split_sum && heads.iter().all(|h| h.2);
+    if tried_affine && let Some(v) = exponentials::integrate(b, e, &heads)? {
+        return Ok(Some(v));
+    }
+    if let tower::Decision::Elementary(v) = nested::decide(b, e, &heads)? {
+        return Ok(Some(v));
+    }
     // A sum of distinct monomials falls through to linearity. Trying
     // every differential against the *whole* sum would be quadratic.
-    if heads.len() > 1
-        && matches!(b.ctx.view(e)?,NodeView::Call{function,..} if function==B::Add.id())
-    {
+    if split_sum {
         return Ok(None);
     }
     if let Some(v) = change::pullback(b, e)? {
         return Ok(Some(v));
     }
-    exponentials::integrate(b, e, &heads)
+    if tried_affine {
+        Ok(None)
+    } else {
+        exponentials::integrate(b, e, &heads)
+    }
 }
 pub(crate) fn integrate(i: &Integrator<'_, '_>, e: Expr) -> Result<Option<Expr>, Error> {
     match solve(&i.builder(vec![])?, e) {
         Ok(Some(answer)) => i.with_derivative_guards(answer).map(Some),
         Err(error) if crate::field::is_not_a_field(&error) => Ok(None),
         other => other,
+    }
+}
+
+/// Replay the exact decision on a held integral, not an annotation supplied
+/// by the caller. This also works after loading the expression from a cache.
+pub(crate) fn attempts(ctx: &Ctx<'_>, arguments: &[Value]) -> Result<Value, Error> {
+    let empty = || Ok(Value::List(vec![]));
+    let [Value::Expr(part)] = arguments else {
+        return empty();
+    };
+    let NodeView::Call {
+        function,
+        arguments: [e, x],
+    } = ctx.view(*part)?
+    else {
+        return empty();
+    };
+    if Some(function) != ctx.registry().function(crate::INTEGRAL)
+        || !matches!(ctx.view(*x)?, NodeView::Symbol(_))
+    {
+        return empty();
+    }
+    let mut heads = Vec::new();
+    collect(ctx, &mut Dependence::new(*x), *e, &mut heads)?;
+    let builder = Builder {
+        ctx,
+        variable: *x,
+        parameters: vec![],
+        real: false,
+    };
+    let decision = match heads.as_slice() {
+        &[(t, u, exp)] => match tower::decide(&builder, *e, t, u, exp) {
+            Ok(tower::Decision::Unsupported) => nested::decide(&builder, *e, &heads),
+            outcome => outcome,
+        },
+        _ => nested::decide(&builder, *e, &heads),
+    };
+    match decision {
+        Ok(tower::Decision::NonElementary(reason)) => Ok(Value::List(vec![Value::List(vec![
+            Value::Text("risch".into()),
+            Value::Text("not elementary".into()),
+            Value::Text(reason.to_string()),
+        ])])),
+        Ok(_) => empty(),
+        Err(error) if crate::field::is_not_a_field(&error) => empty(),
+        Err(error) => Err(error),
     }
 }

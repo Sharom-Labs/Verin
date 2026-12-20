@@ -22,6 +22,7 @@ verin-osr.workspace = true
 verin-algebra = { path = "../algebra" }
 verin-algebraic-numbers = { path = "../algebraic-numbers" }
 verin-api = { path = "../api" }
+verin-arithmetic = { path = "../arithmetic" }
 verin-calculus = { path = "../calculus" }
 verin-checking = { path = "../checking" }
 verin-conditions = { path = "../conditions" }

@@ -2,6 +2,1211 @@
  "format": 1,
  "description": "Exact indefinite and definite integration checkpoints.",
  "workloads": [
+   {
+    "id": "verin:integrate:nested-risch-exponential",
+    "title": "Risch integration of a nested exponential differential",
+    "source": {
+     "kind": "verin",
+     "pointer": "crates/benchmarks/src/programs/integration.rs",
+     "license": "MIT OR Apache-2.0 OR BSD-3-Clause",
+     "redistributable": true
+    },
+    "program": {
+     "language": "rust",
+     "function": "integration::nested_tower::<0>"
+    },
+    "translation": "Solve the inner exponential Risch differential equation for the outer exponential mode. The derivative check recovers the integrand from x exp(exp(x)).",
+    "expected": {
+     "text": "complete, checked derivative"
+    }
+   },
+   {
+    "id": "verin:integrate:nested-risch-logarithm",
+    "title": "Risch integration of a nested logarithm differential",
+    "source": {
+     "kind": "verin",
+     "pointer": "crates/benchmarks/src/programs/integration.rs",
+     "license": "MIT OR Apache-2.0 OR BSD-3-Clause",
+     "redistributable": true
+    },
+    "program": {
+     "language": "rust",
+     "function": "integration::nested_tower::<1>"
+    },
+    "translation": "Use normal residues and limited integration in a three-generator logarithmic tower. The derivative check recovers the integrand from x log(1+log(1+exp(x))).",
+    "expected": {
+     "text": "complete, checked derivative"
+    }
+   },
+   {
+    "id": "verin:integrate:bounded-risch-exponential",
+    "title": "Bounded Risch coefficient in an exponential tower",
+    "source": {
+     "kind": "verin",
+     "pointer": "crates/benchmarks/src/programs/integration.rs",
+     "license": "MIT OR Apache-2.0 OR BSD-3-Clause",
+     "redistributable": true
+    },
+    "program": {
+     "language": "rust",
+     "function": "integration::nested_tower::<2>"
+    },
+    "translation": "Differentiate the primitive x exp(1/(1+exp(x))) after solving its bounded exponential modes.",
+    "expected": {
+     "text": "complete, checked derivative"
+    }
+   },
+   {
+    "id": "verin:integrate:branching-risch-logarithm",
+    "title": "Logarithm over two independent exponential generators",
+    "source": {
+     "kind": "verin",
+     "pointer": "crates/benchmarks/src/programs/integration.rs",
+     "license": "MIT OR Apache-2.0 OR BSD-3-Clause",
+     "redistributable": true
+    },
+    "program": {
+     "language": "rust",
+     "function": "integration::nested_tower::<3>"
+    },
+    "translation": "Differentiate the primitive x log(1+exp(x)+exp(x^2)) after reducing the composed logarithmic tower.",
+    "expected": {
+     "text": "complete, checked derivative"
+    }
+   },
+   {
+    "id": "verin:integrate:decaying-over-nested-logarithm",
+    "title": "Decaying Risch coefficient over a nested logarithm",
+    "source": {
+     "kind": "verin",
+     "pointer": "crates/benchmarks/src/programs/integration.rs",
+     "license": "MIT OR Apache-2.0 OR BSD-3-Clause",
+     "redistributable": true
+    },
+    "program": {
+     "language": "rust",
+     "function": "integration::nested_tower::<4>"
+    },
+    "translation": "Check the derivative of a primitive recovered through a zero leading coefficient at logarithmic infinity.",
+    "expected": {
+     "text": "complete, checked derivative"
+    }
+   },
+   {
+    "id": "verin:integrate:fractional-logarithmic-rate",
+    "title": "Risch equation with a fractional logarithmic rate",
+    "source": {
+     "kind": "verin",
+     "pointer": "crates/benchmarks/src/programs/integration.rs",
+     "license": "MIT OR Apache-2.0 OR BSD-3-Clause",
+     "redistributable": true
+    },
+    "program": {
+     "language": "rust",
+     "function": "integration::nested_tower::<5>"
+    },
+    "translation": "Check the derivative of a primitive using the rational RDE with a simple pole in its rate.",
+    "expected": {
+     "text": "complete, checked derivative"
+    }
+   },
+   {
+    "id": "verin:integrate:fractional-rate-over-exponential-tower",
+    "title": "Fractional logarithmic rate over an exponential tower",
+    "source": {
+     "kind": "verin",
+     "pointer": "crates/benchmarks/src/programs/integration.rs",
+     "license": "MIT OR Apache-2.0 OR BSD-3-Clause",
+     "redistributable": true
+    },
+    "program": {
+     "language": "rust",
+     "function": "integration::nested_tower::<13>"
+    },
+    "translation": "Check the derivative after descending the shifted logarithmic rate over two exponential generators.",
+    "expected": {
+     "text": "complete, checked derivative"
+    }
+   },
+   {
+    "id": "verin:integrate:dependent-exponential-logarithmic-factor",
+    "title": "Dependent exponentials with a rational logarithmic factor",
+    "source": {
+     "kind": "verin",
+     "pointer": "crates/benchmarks/src/programs/integration.rs",
+     "license": "MIT OR Apache-2.0 OR BSD-3-Clause",
+     "redistributable": true
+    },
+    "program": {
+     "language": "rust",
+     "function": "integration::nested_tower::<14>"
+    },
+    "translation": "Check a primitive after extracting a rational factor from a composed exponential.",
+    "expected": {
+     "text": "complete, checked derivative"
+    }
+   },
+   {
+    "id": "verin:integrate:joint-limited-logarithmic-rates",
+    "title": "Joint limited integration of logarithmic rates",
+    "source": {
+     "kind": "verin",
+     "pointer": "crates/benchmarks/src/programs/integration.rs",
+     "license": "MIT OR Apache-2.0 OR BSD-3-Clause",
+     "redistributable": true
+    },
+    "program": {
+     "language": "rust",
+     "function": "integration::nested_tower::<6>"
+    },
+    "translation": "Check a primitive whose constant mode must carry two independent logarithmic rates through an exponential field.",
+    "expected": {
+     "text": "complete, checked derivative"
+    }
+   },
+   {
+    "id": "verin:integrate:shifted-logarithmic-rate",
+    "title": "Fractional logarithmic rate over an exponential generator",
+    "source": {
+     "kind": "verin",
+     "pointer": "crates/benchmarks/src/programs/integration.rs",
+     "license": "MIT OR Apache-2.0 OR BSD-3-Clause",
+     "redistributable": true
+    },
+    "program": {
+     "language": "rust",
+     "function": "integration::nested_tower::<7>"
+    },
+    "translation": "Check a primitive whose leading RDE coefficient includes a logarithmic derivative with no rational gauge.",
+    "expected": {
+     "text": "complete, checked derivative"
+    }
+   },
+   {
+    "id": "verin:integrate:logarithmic-rate-with-exact-part",
+    "title": "Logarithmic rate with a rational exact part",
+    "source": {
+     "kind": "verin",
+     "pointer": "crates/benchmarks/src/programs/integration.rs",
+     "license": "MIT OR Apache-2.0 OR BSD-3-Clause",
+     "redistributable": true
+    },
+    "program": {
+     "language": "rust",
+     "function": "integration::nested_tower::<8>"
+    },
+    "translation": "Check a primitive whose descended logarithmic rate contains both a rational derivative and a normal residue.",
+    "expected": {
+     "text": "complete, checked derivative"
+    }
+   },
+   {
+    "id": "verin:integrate:positive-dependent-logarithms",
+    "title": "Dependent positive logarithms in a rational tower",
+    "source": {
+     "kind": "verin",
+     "pointer": "crates/benchmarks/src/programs/integration.rs",
+     "license": "MIT OR Apache-2.0 OR BSD-3-Clause",
+     "redistributable": true
+    },
+    "program": {
+     "language": "rust",
+     "function": "integration::nested_tower::<9>"
+    },
+    "translation": "Check a primitive whose logarithm generators become dependent after the positive branch is proved.",
+    "expected": {
+     "text": "complete, checked derivative"
+    }
+   },
+   {
+    "id": "verin:integrate:dependent-composed-exponentials",
+    "title": "Dependent exponential generators over a lower exponential",
+    "source": {
+     "kind": "verin",
+     "pointer": "crates/benchmarks/src/programs/integration.rs",
+     "license": "MIT OR Apache-2.0 OR BSD-3-Clause",
+     "redistributable": true
+    },
+    "program": {
+     "language": "rust",
+     "function": "integration::nested_tower::<10>"
+    },
+    "translation": "Check a primitive whose outer exponential generators share a coordinate over a lower tower.",
+    "expected": {
+     "text": "complete, checked derivative"
+    }
+   },
+   {
+    "id": "verin:integrate:dependent-composed-logarithms",
+    "title": "Dependent positive logarithms over a lower exponential",
+    "source": {
+     "kind": "verin",
+     "pointer": "crates/benchmarks/src/programs/integration.rs",
+     "license": "MIT OR Apache-2.0 OR BSD-3-Clause",
+     "redistributable": true
+    },
+    "program": {
+     "language": "rust",
+     "function": "integration::nested_tower::<11>"
+    },
+    "translation": "Check a primitive whose composed logarithms share a positive real coordinate over a lower tower.",
+    "expected": {
+     "text": "complete, checked derivative"
+    }
+   },
+   {
+    "id": "verin:integrate:mixed-dependent-logarithms",
+    "title": "Mixed rational and composed positive logarithms",
+    "source": {
+     "kind": "verin",
+     "pointer": "crates/benchmarks/src/programs/integration.rs",
+     "license": "MIT OR Apache-2.0 OR BSD-3-Clause",
+     "redistributable": true
+    },
+    "program": {
+     "language": "rust",
+     "function": "integration::nested_tower::<12>"
+    },
+    "translation": "Check a primitive whose composed logarithms share a positive real coordinate over a lower tower.",
+    "expected": {
+     "text": "complete, checked derivative"
+    }
+   },
+   {
+    "id": "verin:integrate:guarded-residue-primitive",
+    "title": "Guarded primitive with higher algebraic residues",
+    "source": {
+     "kind": "verin",
+     "pointer": "crates/benchmarks/src/programs/integration.rs",
+     "license": "MIT OR Apache-2.0 OR BSD-3-Clause",
+     "redistributable": true
+    },
+    "program": {
+     "language": "rust",
+     "function": "integration::guarded_residue_primitive"
+    },
+    "translation": "Check the differentiated local primitive at a regular point.",
+    "expected": {
+     "text": "complete, checked derivative"
+    }
+   },
+   {
+    "id": "verin:integrate:risch-primitive-infinity-gauge",
+    "title": "Rational gauge at a primitive level of a differential tower",
+    "source": {
+     "kind": "verin",
+     "pointer": "crates/benchmarks/src/programs/integration.rs",
+     "license": "MIT OR Apache-2.0 OR BSD-3-Clause",
+     "redistributable": true
+    },
+    "program": {
+     "language": "rust",
+     "function": "integration::nested_tower::<15>"
+    },
+    "translation": "Check the derivative of a primitive with an exponential over two nested logarithms.",
+    "expected": {
+     "text": "complete, checked derivative"
+    }
+   },
+   {
+    "id": "verin:integrate:risch-affine-coefficient-descent",
+    "title": "Affine coefficient constraints across primitive tower levels",
+    "source": {
+     "kind": "verin",
+     "pointer": "crates/benchmarks/src/programs/integration.rs",
+     "license": "MIT OR Apache-2.0 OR BSD-3-Clause",
+     "redistributable": true
+    },
+    "program": {
+     "language": "rust",
+     "function": "integration::nested_tower::<16>"
+    },
+    "translation": "Check the derivative when an exponential RDE has coupled constraints in two independent primitive logarithms.",
+    "expected": {
+     "text": "complete, checked derivative"
+    }
+   },
+   {
+    "id": "verin:integrate:risch-joint-fractional-gauge",
+    "title": "Rational differential-equation gauge from jointly fractional powers",
+    "source": {
+     "kind": "verin",
+     "pointer": "crates/benchmarks/src/programs/integration.rs",
+     "license": "MIT OR Apache-2.0 OR BSD-3-Clause",
+     "redistributable": true
+    },
+    "program": {
+     "language": "rust",
+     "function": "integration::nested_tower::<17>"
+    },
+    "translation": "Check a primitive that requires cancellation of fractional factor orders at a logarithmic tower level.",
+    "expected": {
+     "text": "complete, checked derivative"
+    }
+   },
+   {
+    "id": "verin:integrate:risch-mixed-exponential-coordinates",
+    "title": "Dependent exponential coordinates across base and composed arguments",
+    "source": {
+     "kind": "verin",
+     "pointer": "crates/benchmarks/src/programs/integration.rs",
+     "license": "MIT OR Apache-2.0 OR BSD-3-Clause",
+     "redistributable": true
+    },
+    "program": {
+     "language": "rust",
+     "function": "integration::nested_tower::<18>"
+    },
+    "translation": "Check a derivative using an exponent relation that mixes two composed arguments and the base variable.",
+    "expected": {
+     "text": "complete, checked derivative"
+    }
+   },
+   {
+    "id": "verin:integrate:risch-fractional-primitive-mode",
+    "title": "Fractional log rate and a resonant leading primitive mode",
+    "source": {
+     "kind": "verin",
+     "pointer": "crates/benchmarks/src/programs/integration.rs",
+     "license": "MIT OR Apache-2.0 OR BSD-3-Clause",
+     "redistributable": true
+    },
+    "program": {
+     "language": "rust",
+     "function": "integration::nested_tower::<19>"
+    },
+    "translation": "Check the primitive obtained with the additional leading degree allowed by the logarithmic rate.",
+    "expected": {
+     "text": "complete, checked derivative"
+    }
+   },
+   {
+    "id": "verin:integrate:risch-primitive-shift-product",
+    "title": "Combine fractional logarithmic rates in a nested primitive tower",
+    "source": {
+     "kind": "verin",
+     "pointer": "crates/benchmarks/src/programs/integration.rs",
+     "license": "MIT OR Apache-2.0 OR BSD-3-Clause",
+     "redistributable": true
+    },
+    "program": {
+     "language": "rust",
+     "function": "integration::primitive_shift_product"
+    },
+    "translation": "Specialize the rate at a primitive infinity and descend with the combined half and third powers.",
+    "expected": {
+     "text": "complete, checked derivative"
+    }
+   },
+   {
+    "id": "verin:integrate:risch-sparse-rational-equation",
+    "title": "Sparse high-degree Risch differential equation for a rational exponent",
+    "source": {
+     "kind": "verin",
+     "pointer": "crates/benchmarks/src/programs/integration.rs",
+     "license": "MIT OR Apache-2.0 OR BSD-3-Clause",
+     "redistributable": true
+    },
+    "program": {
+     "language": "rust",
+     "function": "integration::sparse_rational_risch_equation"
+    },
+    "translation": "Project a sparse high-degree right-hand side against the rational Risch operator and check the primitive by differentiation.",
+    "expected": {
+     "text": "complete, checked derivative"
+    }
+   },
+   {
+    "id": "verin:integrate:risch-affine-fractional-logarithmic-rate",
+    "title": "Descend affine equations with a fractional logarithmic rate",
+    "source": {
+     "kind": "verin",
+     "pointer": "crates/benchmarks/src/programs/integration.rs",
+     "license": "MIT OR Apache-2.0 OR BSD-3-Clause",
+     "redistributable": true
+    },
+    "program": {
+     "language": "rust",
+     "function": "integration::affine_fractional_logarithmic_rate"
+    },
+    "translation": "Descend an affine family through a fractional shift and verify the result by differentiation.",
+    "expected": {
+     "text": "complete, checked derivative"
+    }
+   },
+   {
+    "id": "verin:integrate:risch-affine-logarithmic-infinity",
+    "title": "Solve affine equations with a nonzero rate at logarithmic infinity",
+    "source": {
+     "kind": "verin",
+     "pointer": "crates/benchmarks/src/programs/integration.rs",
+     "license": "MIT OR Apache-2.0 OR BSD-3-Clause",
+     "redistributable": true
+    },
+    "program": {
+     "language": "rust",
+     "function": "integration::affine_logarithmic_infinity"
+    },
+    "translation": "Descend a bounded rate without a homogeneous leading mode and verify the result by differentiation.",
+    "expected": {
+     "text": "complete, checked derivative"
+    }
+   },
+   {
+    "id": "verin:integrate:risch-affine-decaying-primitive-rate",
+    "title": "Solve affine equations with a rate that decays at logarithmic infinity",
+    "source": {
+     "kind": "verin",
+     "pointer": "crates/benchmarks/src/programs/integration.rs",
+     "license": "MIT OR Apache-2.0 OR BSD-3-Clause",
+     "redistributable": true
+    },
+    "program": {
+     "language": "rust",
+     "function": "integration::affine_decaying_primitive_rate"
+    },
+    "translation": "Keep affine constraints through a lower primitive level and verify the result by differentiation.",
+    "expected": {
+     "text": "complete, checked derivative"
+    }
+   },
+   {
+    "id": "verin:integrate:risch-affine-resonant-exponential",
+    "title": "Carry affine constraints through a nested exponential resonance",
+    "source": {
+     "kind": "verin",
+     "pointer": "crates/benchmarks/src/programs/integration.rs",
+     "license": "MIT OR Apache-2.0 OR BSD-3-Clause",
+     "redistributable": true
+    },
+    "program": {
+     "language": "rust",
+     "function": "integration::affine_resonant_exponential"
+    },
+    "translation": "Solve a descended affine RDE with an extra homogeneous mode and verify the primitive by differentiation.",
+    "expected": {
+     "text": "complete, checked derivative"
+    }
+   },
+   {
+    "id": "verin:integrate:risch-affine-growing-rate",
+    "title": "Constrain a free logarithmic mode through a nested exponential",
+    "source": {
+     "kind": "verin",
+     "pointer": "crates/benchmarks/src/programs/integration.rs",
+     "license": "MIT OR Apache-2.0 OR BSD-3-Clause",
+     "redistributable": true
+    },
+    "program": {
+     "language": "rust",
+     "function": "integration::affine_growing_rate"
+    },
+    "translation": "Descend an affine Laurent coefficient with a growing rate and verify the primitive by differentiation.",
+    "expected": {
+     "text": "complete, checked derivative"
+    }
+   },
+   {
+    "id": "verin:integrate:risch-affine-independent-tower",
+    "title": "Constrain a free logarithmic mode through two independent exponentials",
+    "source": {
+     "kind": "verin",
+     "pointer": "crates/benchmarks/src/programs/integration.rs",
+     "license": "MIT OR Apache-2.0 OR BSD-3-Clause",
+     "redistributable": true
+    },
+    "program": {
+     "language": "rust",
+     "function": "integration::affine_independent_tower"
+    },
+    "translation": "Descend the affine Laurent coefficients through a second exponential and verify the resulting primitive by differentiation.",
+    "expected": {
+     "text": "complete, checked derivative"
+    }
+   },
+   {
+    "id": "verin:integrate:risch-affine-exponential-modes",
+    "title": "Constrain a free logarithmic mode through a lower exponential",
+    "source": {
+     "kind": "verin",
+     "pointer": "crates/benchmarks/src/programs/integration.rs",
+     "license": "MIT OR Apache-2.0 OR BSD-3-Clause",
+     "redistributable": true
+    },
+    "program": {
+     "language": "rust",
+     "function": "integration::affine_exponential_modes"
+    },
+    "translation": "Reduce the Laurent coefficient family over the rational base and verify the resulting primitive by differentiation.",
+    "expected": {
+     "text": "complete, checked derivative"
+    }
+   },
+   {
+    "id": "verin:integrate:risch-large-exponential-resonance",
+    "title": "Recover a high resonant exponential mode near the input degree",
+    "source": {
+     "kind": "verin",
+     "pointer": "crates/benchmarks/src/programs/integration.rs",
+     "license": "MIT OR Apache-2.0 OR BSD-3-Clause",
+     "redistributable": true
+    },
+    "program": {
+     "language": "rust",
+     "function": "integration::large_exponential_resonance"
+    },
+    "translation": "Recover a high mode whose leading term cancels and verify the result by differentiation.",
+    "expected": {
+     "text": "complete, checked derivative"
+    }
+   },
+   {
+    "id": "verin:integrate:risch-sparse-nested-equation",
+    "title": "High-degree Risch differential equation over an exponential field",
+    "source": {
+     "kind": "verin",
+     "pointer": "crates/benchmarks/src/programs/integration.rs",
+     "license": "MIT OR Apache-2.0 OR BSD-3-Clause",
+     "redistributable": true
+    },
+    "program": {
+     "language": "rust",
+     "function": "integration::sparse_nested_risch_equation"
+    },
+    "translation": "Use sparse mode descent over the lower exponential and verify the recovered primitive by differentiation.",
+    "expected": {
+     "text": "complete, checked derivative"
+    }
+   },
+   {
+    "id": "verin:integrate:risch-high-order-limited-pole",
+    "title": "Limited logarithmic integration at a repeated lower exponential pole",
+    "source": {
+     "kind": "verin",
+     "pointer": "crates/benchmarks/src/programs/integration.rs",
+     "license": "MIT OR Apache-2.0 OR BSD-3-Clause",
+     "redistributable": true
+    },
+    "program": {
+     "language": "rust",
+     "function": "integration::high_order_limited_risch_pole"
+    },
+    "translation": "Remove the repeated normal pole before comparing the simple-pole parts in the lower exponential field, then verify by differentiation.",
+    "expected": {
+     "text": "complete, checked derivative"
+    }
+   },
+   {
+    "id": "verin:integrate:risch-high-order-normal-pole",
+    "title": "Hermite reduction of a fifteenth-order tower pole",
+    "source": {
+     "kind": "verin",
+     "pointer": "crates/benchmarks/src/programs/integration.rs",
+     "license": "MIT OR Apache-2.0 OR BSD-3-Clause",
+     "redistributable": true
+    },
+    "program": {
+     "language": "rust",
+     "function": "integration::high_order_risch_pole"
+    },
+    "translation": "Use the explicit Risch method and verify the recovered rational primitive by differentiation.",
+    "expected": {
+     "text": "complete, checked derivative"
+    }
+   },
+   {
+    "id": "verin:integrate:risch-high-degree-residue-obstruction",
+    "title": "Detect varying residues of a high-degree logarithmic tower denominator",
+    "source": {
+     "kind": "verin",
+     "pointer": "crates/benchmarks/src/programs/integration.rs",
+     "license": "MIT OR Apache-2.0 OR BSD-3-Clause",
+     "redistributable": true
+    },
+    "program": {
+     "language": "rust",
+     "function": "integration::high_degree_risch_residues"
+    },
+    "translation": "Use the explicit Risch method and check the resulting non-elementarity Attempt.",
+    "expected": {
+     "text": "proved residue obstruction"
+    }
+   },
+   {
+    "id": "verin:integrate:rational-keyhole",
+    "title": "Half-line rational integral with repeated poles",
+    "source": {
+     "kind": "verin",
+     "pointer": "crates/benchmarks/src/programs/integration.rs",
+     "license": "MIT OR Apache-2.0 OR BSD-3-Clause",
+     "redistributable": true
+    },
+    "program": {
+     "language": "rust",
+     "function": "integration::contour::<0>"
+    },
+    "translation": "Check the contour result against the enclosed independent reference value.",
+    "expected": {
+     "text": "complete, enclosed reference"
+    }
+   },
+   {
+    "id": "verin:integrate:fourier-semicircle",
+    "title": "Whole-line rational Fourier integral",
+    "source": {
+     "kind": "verin",
+     "pointer": "crates/benchmarks/src/programs/integration.rs",
+     "license": "MIT OR Apache-2.0 OR BSD-3-Clause",
+     "redistributable": true
+    },
+    "program": {
+     "language": "rust",
+     "function": "integration::contour::<1>"
+    },
+    "translation": "Check the contour result against the enclosed independent reference value.",
+    "expected": {
+     "text": "complete, enclosed reference"
+    }
+   },
+   {
+    "id": "verin:integrate:logarithmic-keyhole",
+    "title": "Half-line rational integral with squared logarithm",
+    "source": {
+     "kind": "verin",
+     "pointer": "crates/benchmarks/src/programs/integration.rs",
+     "license": "MIT OR Apache-2.0 OR BSD-3-Clause",
+     "redistributable": true
+    },
+    "program": {
+     "language": "rust",
+     "function": "integration::contour::<2>"
+    },
+    "translation": "Check the contour result against the enclosed independent reference value.",
+    "expected": {
+     "text": "complete, enclosed reference"
+    }
+   },
+   {
+    "id": "verin:integrate:translated-keyhole",
+    "title": "Translated and dilated logarithmic half-line integral",
+    "source": {
+     "kind": "verin",
+     "pointer": "crates/benchmarks/src/programs/integration.rs",
+     "license": "MIT OR Apache-2.0 OR BSD-3-Clause",
+     "redistributable": true
+    },
+    "program": {
+     "language": "rust",
+     "function": "integration::contour::<3>"
+    },
+    "translation": "Check the contour result against the enclosed independent reference value.",
+    "expected": {
+     "text": "complete, enclosed reference"
+    }
+   },
+   {
+    "id": "verin:integrate:removable-keyhole-pole",
+    "title": "Logarithmic half-line integral with a removable interior pole",
+    "source": {
+     "kind": "verin",
+     "pointer": "crates/benchmarks/src/programs/integration.rs",
+     "license": "MIT OR Apache-2.0 OR BSD-3-Clause",
+     "redistributable": true
+    },
+    "program": {
+     "language": "rust",
+     "function": "integration::contour::<4>"
+    },
+    "translation": "Check the contour result against the enclosed independent reference value.",
+    "expected": {
+     "text": "complete, enclosed reference"
+    }
+   },
+   {
+    "id": "verin:integrate:rational-logarithmic-weight",
+    "title": "Whole-line integral with a rational absolute logarithmic weight",
+    "source": {
+     "kind": "verin",
+     "pointer": "crates/benchmarks/src/programs/integration.rs",
+     "license": "MIT OR Apache-2.0 OR BSD-3-Clause",
+     "redistributable": true
+    },
+    "program": {
+     "language": "rust",
+     "function": "integration::contour::<5>"
+    },
+    "translation": "Check the contour result against the enclosed independent reference value.",
+    "expected": {
+     "text": "complete, enclosed reference"
+    }
+   },
+   {
+    "id": "verin:integrate:complex-root-logarithmic-weight",
+    "title": "Whole-line logarithmic weight with complex zeros and poles",
+    "source": {
+     "kind": "verin",
+     "pointer": "crates/benchmarks/src/programs/integration.rs",
+     "license": "MIT OR Apache-2.0 OR BSD-3-Clause",
+     "redistributable": true
+    },
+    "program": {
+     "language": "rust",
+     "function": "integration::contour::<6>"
+    },
+    "translation": "Check the contour result against the enclosed independent reference value.",
+    "expected": {
+     "text": "complete, enclosed reference"
+    }
+   },
+   {
+    "id": "verin:integrate:quarter-turn-fourier-contour",
+    "title": "Half-line Fourier contour with an exact quarter turn",
+    "source": {
+     "kind": "verin",
+     "pointer": "crates/benchmarks/src/programs/integration.rs",
+     "license": "MIT OR Apache-2.0 OR BSD-3-Clause",
+     "redistributable": true
+    },
+    "program": {
+     "language": "rust",
+     "function": "integration::contour::<7>"
+    },
+    "translation": "Check the contour result against the enclosed independent reference value.",
+    "expected": {
+     "text": "complete, enclosed reference"
+    }
+   },
+   {
+    "id": "verin:integrate:monomial-logarithm-keyhole",
+    "title": "Half-line keyhole for a repeated logarithmic branch point",
+    "source": {
+     "kind": "verin",
+     "pointer": "crates/benchmarks/src/programs/integration.rs",
+     "license": "MIT OR Apache-2.0 OR BSD-3-Clause",
+     "redistributable": true
+    },
+    "program": {
+     "language": "rust",
+     "function": "integration::contour::<8>"
+    },
+    "translation": "Check the contour result against the enclosed independent reference value.",
+    "expected": {
+     "text": "complete, enclosed reference"
+    }
+   },
+   {
+    "id": "verin:integrate:principal-logarithm-real-cuts",
+    "title": "Whole-line principal logarithm with two real branch points",
+    "source": {
+     "kind": "verin",
+     "pointer": "crates/benchmarks/src/programs/integration.rs",
+     "license": "MIT OR Apache-2.0 OR BSD-3-Clause",
+     "redistributable": true
+    },
+    "program": {
+     "language": "rust",
+     "function": "integration::contour::<9>"
+    },
+    "translation": "Check the contour result against the enclosed independent reference value.",
+    "expected": {
+     "text": "complete, enclosed reference"
+    }
+   },
+   {
+    "id": "verin:integrate:nonrational-affine-fourier",
+    "title": "Whole-line Fourier contour with a nonrational phase",
+    "source": {
+     "kind": "verin",
+     "pointer": "crates/benchmarks/src/programs/integration.rs",
+     "license": "MIT OR Apache-2.0 OR BSD-3-Clause",
+     "redistributable": true
+    },
+    "program": {
+     "language": "rust",
+     "function": "integration::contour::<10>"
+    },
+    "translation": "Check the contour result against the enclosed independent reference value.",
+    "expected": {
+     "text": "complete, enclosed reference"
+    }
+   },
+   {
+    "id": "verin:integrate:half-line-fourier-unsigned-frequency",
+    "title": "Half-line cosine transform without an assumed frequency sign",
+    "source": {
+     "kind": "verin",
+     "pointer": "crates/benchmarks/src/programs/integration.rs",
+     "license": "MIT OR Apache-2.0 OR BSD-3-Clause",
+     "redistributable": true
+    },
+    "program": {
+     "language": "rust",
+     "function": "integration::contour::<11>"
+    },
+    "translation": "Check the contour result against the enclosed independent reference value.",
+    "expected": {
+     "text": "complete, enclosed reference"
+    }
+   },
+   {
+    "id": "verin:integrate:fourier-removable-cosine-poles",
+    "title": "Whole-line Fourier contour with two removable cosine poles",
+    "source": {
+     "kind": "verin",
+     "pointer": "crates/benchmarks/src/programs/integration.rs",
+     "license": "MIT OR Apache-2.0 OR BSD-3-Clause",
+     "redistributable": true
+    },
+    "program": {
+     "language": "rust",
+     "function": "integration::contour::<12>"
+    },
+    "translation": "Check the contour result against the enclosed independent reference value.",
+    "expected": {
+     "text": "complete, enclosed reference"
+    }
+   },
+   {
+    "id": "verin:integrate:keyhole-removable-algebraic-pole",
+    "title": "Logarithmic keyhole with a removable algebraic pole",
+    "source": {
+     "kind": "verin",
+     "pointer": "crates/benchmarks/src/programs/integration.rs",
+     "license": "MIT OR Apache-2.0 OR BSD-3-Clause",
+     "redistributable": true
+    },
+    "program": {
+     "language": "rust",
+     "function": "integration::contour::<13>"
+    },
+    "translation": "Check the contour result against the enclosed independent reference value.",
+    "expected": {
+     "text": "complete, enclosed reference"
+    }
+   },
+   {
+    "id": "verin:integrate:half-line-conditional-sine",
+    "title": "Symbolic sine transform with a conditionally convergent tail",
+    "source": {
+     "kind": "verin",
+     "pointer": "crates/benchmarks/src/programs/integration.rs",
+     "license": "MIT OR Apache-2.0 OR BSD-3-Clause",
+     "redistributable": true
+    },
+    "program": {
+     "language": "rust",
+     "function": "integration::contour::<14>"
+    },
+    "translation": "Check the contour result against the enclosed independent reference value.",
+    "expected": {
+     "text": "complete, enclosed reference"
+    }
+   },
+   {
+    "id": "verin:integrate:rational-keyhole-variable-origin",
+    "title": "Rational keyhole with a symbolic real origin",
+    "source": {
+     "kind": "verin",
+     "pointer": "crates/benchmarks/src/programs/integration.rs",
+     "license": "MIT OR Apache-2.0 OR BSD-3-Clause",
+     "redistributable": true
+    },
+    "program": {
+     "language": "rust",
+     "function": "integration::contour::<15>"
+    },
+    "translation": "Check the contour result against the enclosed independent reference value.",
+    "expected": {
+     "text": "complete, enclosed reference"
+    }
+   },
+   {
+    "id": "verin:integrate:fourier-symbolic-frequency-and-phase",
+    "title": "Whole-line Fourier contour with unsigned frequency and nonzero phase",
+    "source": {
+     "kind": "verin",
+     "pointer": "crates/benchmarks/src/programs/integration.rs",
+     "license": "MIT OR Apache-2.0 OR BSD-3-Clause",
+     "redistributable": true
+    },
+    "program": {
+     "language": "rust",
+     "function": "integration::contour::<16>"
+    },
+    "translation": "Check the contour result against the enclosed independent reference value.",
+    "expected": {
+     "text": "complete, enclosed reference"
+    }
+   },
+   {
+    "id": "verin:integrate:rational-logarithm-removable-poles",
+    "title": "Rational logarithm with removable real poles",
+    "source": {
+     "kind": "verin",
+     "pointer": "crates/benchmarks/src/programs/integration.rs",
+     "license": "MIT OR Apache-2.0 OR BSD-3-Clause",
+     "redistributable": true
+    },
+    "program": {
+     "language": "rust",
+     "function": "integration::contour::<17>"
+    },
+    "translation": "Check the indented contour for log((1+x²)/2)/(x²-1) over the real line against π²/2.",
+    "expected": {
+     "text": "complete, enclosed reference"
+    }
+   },
+   {
+    "id": "verin:integrate:reciprocal-logarithmic-ray",
+    "title": "Logarithmic half-line moment folded by reciprocal substitution",
+    "source": {
+     "kind": "verin",
+     "pointer": "crates/benchmarks/src/programs/integration.rs",
+     "license": "MIT OR Apache-2.0 OR BSD-3-Clause",
+     "redistributable": true
+    },
+    "program": {
+     "language": "rust",
+     "function": "integration::contour::<18>"
+    },
+    "translation": "A rational factor with mixed parity becomes even after folding against an inversion-antisymmetric logarithm; compare against −π/3.",
+    "expected": {
+     "text": "complete, enclosed reference"
+    }
+   },
+   {
+    "id": "verin:integrate:projective-logarithmic-tail-decay",
+    "title": "Evaluate a projective logarithmic weight that provides all the tail decay",
+    "source": {
+     "kind": "verin",
+     "pointer": "crates/benchmarks/src/programs/integration.rs",
+     "license": "MIT OR Apache-2.0 OR BSD-3-Clause",
+     "redistributable": true
+    },
+    "program": {
+     "language": "rust",
+     "function": "integration::contour::<27>"
+    },
+    "translation": "Use a logarithm squared to remove the projective Jacobian pole at the original infinities.",
+    "expected": {
+     "text": "complete, enclosed reference"
+    }
+   },
+   {
+    "id": "verin:integrate:projective-logarithmic-keyhole",
+    "title": "Whole-line logarithmic moment with two finite branch points",
+    "source": {
+     "kind": "verin",
+     "pointer": "crates/benchmarks/src/programs/integration.rs",
+     "license": "MIT OR Apache-2.0 OR BSD-3-Clause",
+     "redistributable": true
+    },
+    "program": {
+     "language": "rust",
+     "function": "integration::contour::<19>"
+    },
+    "translation": "Send the log argument's zero and pole to zero and infinity, and check the log-squared moment against π³/4.",
+    "expected": {
+     "text": "complete, enclosed reference"
+    }
+   },
+   {
+    "id": "verin:integrate:fourier-ray-endpoint-and-residues",
+    "title": "Half-line Fourier moment with both boundary and residue terms",
+    "source": {
+     "kind": "verin",
+     "pointer": "crates/benchmarks/src/programs/integration.rs",
+     "license": "MIT OR Apache-2.0 OR BSD-3-Clause",
+     "redistributable": true
+    },
+    "program": {
+     "language": "rust",
+     "function": "integration::contour::<20>"
+    },
+    "translation": "Check a mixed-parity rational cosine ray against 1 + π exp(−1)/2.",
+    "expected": {
+     "text": "complete, enclosed reference"
+    }
+   },
+   {
+    "id": "verin:integrate:logarithmic-decay-ray",
+    "title": "Logarithmic ray whose weight supplies convergence",
+    "source": {
+     "kind": "verin",
+     "pointer": "crates/benchmarks/src/programs/integration.rs",
+     "license": "MIT OR Apache-2.0 OR BSD-3-Clause",
+     "redistributable": true
+    },
+    "program": {
+     "language": "rust",
+     "function": "integration::contour::<21>"
+    },
+    "translation": "An odd rational factor of degree gap one multiplied by an odd logarithm; compare the reflected contour against π²/6.",
+    "expected": {
+     "text": "complete, enclosed reference"
+    }
+   },
+   {
+    "id": "verin:integrate:branch-endpoint-projective-keyhole",
+    "title": "Half-line logarithmic moment starting at a branch point",
+    "source": {
+     "kind": "verin",
+     "pointer": "crates/benchmarks/src/programs/integration.rs",
+     "license": "MIT OR Apache-2.0 OR BSD-3-Clause",
+     "redistributable": true
+    },
+    "program": {
+     "language": "rust",
+     "function": "integration::contour::<22>"
+    },
+    "translation": "Fold the projective positive interval into a full keyhole and compare against π³/16.",
+    "expected": {
+     "text": "complete, enclosed reference"
+    }
+   },
+   {
+    "id": "verin:integrate:rational-boundary-logarithmic-ray",
+    "title": "Logarithmic half-line with a rational boundary term",
+    "source": {
+     "kind": "verin",
+     "pointer": "crates/benchmarks/src/programs/integration.rs",
+     "license": "MIT OR Apache-2.0 OR BSD-3-Clause",
+     "redistributable": true
+    },
+    "program": {
+     "language": "rust",
+     "function": "integration::contour::<23>"
+    },
+    "translation": "Remove the logarithm by parts and evaluate the remaining rational keyhole.",
+    "expected": {
+     "text": "complete, enclosed reference"
+    }
+   },
+   {
+    "id": "verin:integrate:repeated-logarithmic-boundary-ray",
+    "title": "Lower a squared logarithm to a rational keyhole",
+    "source": {
+     "kind": "verin",
+     "pointer": "crates/benchmarks/src/programs/integration.rs",
+     "license": "MIT OR Apache-2.0 OR BSD-3-Clause",
+     "redistributable": true
+    },
+    "program": {
+     "language": "rust",
+     "function": "integration::contour::<24>"
+    },
+    "translation": "Integrate by parts twice and compare the resulting rational residue sum and endpoint terms with an independent closed form.",
+    "expected": {
+     "text": "complete, enclosed reference"
+    }
+   },
+   {
+    "id": "verin:integrate:whole-line-logarithmic-boundary",
+    "title": "Reduce a squared logarithm over the real line to ordinary residues",
+    "source": {
+     "kind": "verin",
+     "pointer": "crates/benchmarks/src/programs/integration.rs",
+     "license": "MIT OR Apache-2.0 OR BSD-3-Clause",
+     "redistributable": true
+    },
+    "program": {
+     "language": "rust",
+     "function": "integration::contour::<25>"
+    },
+    "translation": "Use two rational boundary reductions, then compare the semicircle residue sum with the closed form from partial fractions.",
+    "expected": {
+     "text": "complete, enclosed reference"
+    }
+   },
+   {
+    "id": "verin:integrate:fourier-ray-removable-endpoint",
+    "title": "Combine a removable sine endpoint with a rational primitive term",
+    "source": {
+     "kind": "verin",
+     "pointer": "crates/benchmarks/src/programs/integration.rs",
+     "license": "MIT OR Apache-2.0 OR BSD-3-Clause",
+     "redistributable": true
+    },
+    "program": {
+     "language": "rust",
+     "function": "integration::contour::<26>"
+    },
+    "translation": "Reflect the odd part of the rational density and combine its indented sine contour with the even part's elementary endpoint.",
+    "expected": {
+     "text": "complete, enclosed reference"
+    }
+   },
+   {
+    "id": "verin:integrate:oscillatory-tail-quadrature",
+    "title": "Certified quadrature of a conditionally convergent oscillatory ray",
+    "source": {
+     "kind": "verin",
+     "pointer": "crates/benchmarks/src/programs/integration.rs",
+     "license": "MIT OR Apache-2.0 OR BSD-3-Clause",
+     "redistributable": true
+    },
+    "program": {
+     "language": "rust",
+     "function": "integration::weighted_quadrature::<0>"
+    },
+    "translation": "Independently enclose the weighted ray without evaluating its symbolic integral.",
+    "expected": {
+     "text": "enclosed reference"
+    }
+   },
+   {
+    "id": "verin:integrate:growing-exponential-ray",
+    "title": "Report divergence of a rational exponential at its growing endpoint",
+    "source": {
+     "kind": "verin",
+     "pointer": "crates/benchmarks/src/programs/integration.rs",
+     "license": "MIT OR Apache-2.0 OR BSD-3-Clause",
+     "redistributable": true
+    },
+    "program": {
+     "language": "rust",
+     "function": "integration::growing_exponential_ray"
+    },
+    "translation": "Identify the signed divergence at positive infinity without a closed antiderivative.",
+    "expected": {
+     "text": "diverges at positive infinity"
+    }
+   },
+   {
+    "id": "verin:integrate:damped-tail-quadrature",
+    "title": "Certified quadrature of a rational damped ray",
+    "source": {
+     "kind": "verin",
+     "pointer": "crates/benchmarks/src/programs/integration.rs",
+     "license": "MIT OR Apache-2.0 OR BSD-3-Clause",
+     "redistributable": true
+    },
+    "program": {
+     "language": "rust",
+     "function": "integration::weighted_quadrature::<1>"
+    },
+    "translation": "Independently enclose the weighted ray without evaluating its symbolic integral.",
+    "expected": {
+     "text": "enclosed reference"
+    }
+   },   {
+    "id": "verin:integrate:removable-sine-tail-quadrature",
+    "title": "Certified quadrature through a removable sine pole",
+    "source": {
+     "kind": "verin",
+     "pointer": "crates/benchmarks/src/programs/integration.rs",
+     "license": "MIT OR Apache-2.0 OR BSD-3-Clause",
+     "redistributable": true
+    },
+    "program": {
+     "language": "rust",
+     "function": "integration::weighted_quadrature::<2>"
+    },
+    "translation": "Independently enclose the weighted ray without evaluating its symbolic integral.",
+    "expected": {
+     "text": "enclosed reference"
+    }
+   },
   {
    "id": "verin:integrate:hermite-checkpoint",
    "title": "Hermite integration of a repeated quadratic denominator",

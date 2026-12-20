@@ -11,10 +11,24 @@ if TYPE_CHECKING:
 
 
 @dataclass(frozen=True, slots=True)
+class Attempt:
+    """An algorithm's search outcome, not a derivation step."""
+
+    method: str
+    outcome: str
+    reason: str
+
+
+@dataclass(frozen=True, slots=True)
 class _IncompletePart:
     part: Expression
     reason: str
     hint: str
+    attempts: tuple[Attempt, ...] = ()
+
+    @classmethod
+    def _from_row(cls, part, reason, hint, attempts=()):
+        return cls(part, reason, hint, tuple(Attempt(*record) for record in attempts))
 
 
 def _notes(parts: list[_IncompletePart]) -> str:

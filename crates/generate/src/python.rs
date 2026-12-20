@@ -674,7 +674,7 @@ fn write_function(
     let conversion = if operation.name == "characters" {
         Some("_character_table(result)")
     } else if operation.result == Type::List(&Type::IncompletePart) {
-        Some("[_IncompletePart(*row) for row in result]")
+        Some("[_IncompletePart._from_row(*row) for row in result]")
     } else if operation.result == Type::Report {
         Some("Report(*result)")
     } else {

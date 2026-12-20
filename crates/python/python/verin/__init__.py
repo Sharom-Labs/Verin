@@ -12,6 +12,7 @@ from typing import TYPE_CHECKING as _TYPE_CHECKING
 
 from verin import _verin
 from verin._characters import Character
+from verin._incomplete import Attempt
 from verin._verin import (
     Approximation,
     ComplexInterval,
@@ -231,6 +232,7 @@ class Decorations:
 
 
 __all__ = [
+    "Attempt",
     "Approximation",
     "ComplexInterval",
     "NoLimit",
