@@ -1,6 +1,8 @@
 //! Exact determinant of a large matrix over ℚ[x]. After row denominator
-//! clearing, evaluate and interpolate modulo distinct primes; use a bound
-//! on the integer coefficients to decide when their CRT lifts are unique.
+//! clearing, recover the coefficient vector over distinct prime fields and
+//! use a coefficient bound to decide when the signed CRT lift is unique.
+//! Affine pencils use a characteristic polynomial when the leading matrix
+//! is invertible; other images evaluate and interpolate.
 
 use verin_execution::{Interrupt, Run, map_in_order};
 use verin_kernel::{Error, Integer};

@@ -550,3 +550,31 @@ fn dense_polynomial_inverse_keeps_row_scales_and_singularity() {
         Ok(())
     });
 }
+
+#[test]
+#[ignore = "slow: compare dense polynomial determinants coefficient by coefficient"]
+fn affine_determinants_keep_row_scales_when_the_leading_matrix_is_singular_modulo_a_prime() {
+    with_plain_ctx(|ctx| {
+        let n = 10;
+        let d = parse(ctx, "x + 3");
+        // For dI + rJ, the all-ones vector has eigenvalue d + nr,
+        // and the sum-zero subspace has eigenvalue d. Use both an
+        // invertible leading coefficient and one whose first image is singular.
+        for r in [parse(ctx, "2 - 3*x"), parse(ctx, "2 + 2147483646*x/10")] {
+            let mut rows = vec![vec![r; n]; n];
+            for (i, row) in rows.iter_mut().enumerate() {
+                row[i] = ctx.add(d, r)?;
+            }
+            let seventh = parse(ctx, "1/7");
+            for e in &mut rows[0] {
+                *e = expand(ctx, ctx.multiply(*e, seventh)?)?;
+            }
+            rows.swap(0, 1);
+            let got = determinant(ctx, ctx.matrix(&rows, MatrixOptions::default())?)?;
+            let eigenvalue = ctx.add(d, ctx.multiply(integer(ctx, n as i64), r)?)?;
+            let expected = expand(ctx, ctx.multiply(parse(ctx, "-(x + 3)^9/7"), eigenvalue)?)?;
+            assert_eq!(residual(ctx, got, expected)?, "0");
+        }
+        Ok(())
+    });
+}
