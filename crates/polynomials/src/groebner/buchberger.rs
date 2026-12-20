@@ -156,6 +156,10 @@ impl<R: Coefficients> Computation<'_, R> {
     /// representation using the old g can use the new g and h instead.
     fn refresh_tails(&mut self, h: usize) -> Result<(), PolynomialError> {
         let lead = self.elements[h].polynomial.leading().to_vec();
+        let new_lead_is_nonunit = self
+            .ring
+            .leading_weight(&self.elements[h].polynomial.coefficients[0])
+            > 1;
         let newest = Divisor {
             element: h,
             mask: mask(&lead),
@@ -165,6 +169,17 @@ impl<R: Coefficients> Computation<'_, R> {
                 continue;
             }
             let element = &self.elements[old.element];
+            // A unit-leading row cancels terms without scaling the left
+            // polynomial. Keep that cheap divisor rather than risk losing
+            // its unit lead in a rewrite by a nonunit-leading row.
+            if new_lead_is_nonunit
+                && self
+                    .ring
+                    .leading_weight(&element.polynomial.coefficients[0])
+                    == 1
+            {
+                continue;
+            }
             if !(1..element.polynomial.len()).any(|i| divides(&lead, element.polynomial.row(i))) {
                 continue;
             }
