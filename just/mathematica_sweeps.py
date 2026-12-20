@@ -177,7 +177,7 @@ def integrate_polynomial_exponential(n):
 
 
 def integrate_logarithm_power(n):
-    return _integrate(f"log(x)**{n}")
+    return dict(_integrate(f"log(x)**{n}"), check="antiderivative_log_power")
 
 
 def solve_circles(n):
