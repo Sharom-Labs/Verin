@@ -1,0 +1,95 @@
+# Verin against Mathematica (measurement design and results, 2026-12-17)
+
+Principle 3 ([principles](principles.md)) asks for speed competitive with
+Mathematica and Sage: parity on heavy kernels, ahead through the cache,
+resumability, parallelism, and low per-call overhead. Mathematica is now the
+primary competitor. This page records how Verin is compared with it, what was
+measured, and what to do about the gaps. The tooling is
+`just bench-mathematica`; use `--store` to keep results under `target/`.
+Verified workload numbers can optionally be exported as Mathematica references.
+
+## Running the comparison
+
+The Wolfram Engine is used locally; neither measurements nor version discovery
+contact a remote comparison service. Run the commands in order:
+
+```sh
+just bench-mathematica validate --store target/mathematica.json
+just bench-mathematica sweeps --store target/mathematica.json
+just bench-mathematica workloads --store target/mathematica.json
+just bench-mathematica report --store target/mathematica.json
+```
+
+The workload report distinguishes untranslated items and failed checks from
+checked speed comparisons. Synthetic size sweeps show scaling, not usage
+frequency. For a smoke run, select one sweep with `--only` and `--sizes 1`,
+or use `workloads --only TimeLUsolve --rounds 1 --repeats 1`. `--no-wait`
+bypasses the one-minute load threshold, but still waits for active gates;
+prefer instructions to wall time in such runs.
+
+## How it is measured
+
+**What counts.** The CAS work of one call, in retired instructions, on both
+sides; wall time is recorded too, but the machine is shared with several build
+lanes, so instructions lead. Neither side counts startup, parsing of the input,
+package loading, or printing.
+
+- **Verin:** the `sweep` example of `verin-benchmarks` (sizes) and the
+  harness's own child mode (workloads): release build, a fresh workspace per
+  run, the result cache off, one unmeasured warm-up run, then the measured
+  region read with the process's hardware counters (`proc_pid_rusage`), the
+  empty-region floor subtracted. Inputs are parsed or built before the region.
+  The real-workload comparison requests one Verin worker.
+- **Mathematica (Wolfram Engine 15.0, `$ProcessorCount` 8):** the kernel reads
+  its own process-wide counters (all threads) through `ForeignFunctionLoad` of
+  `proc_pid_rusage` around each call, so kernel startup (about 13 billion
+  instructions, varying by a few hundred million from run to run) never enters
+  the number. Each measured call runs after `ClearSystemCache[]` and inside
+  `TimeConstrained`; the floor (two counter reads around
+  `AbsoluteTiming[Null]`) is subtracted. A warm-up call of the same operation
+  on the sweep's smallest size runs first, so package autoloading is not
+  counted, matching Verin's warm-up. Wall time is `AbsoluteTiming`. Cycles per
+  second above about 4 GHz show that Mathematica used more than one core.
+- **Pairing:** each size runs as a Verin process, then the same calls in one
+  persistent kernel (one kernel per sweep), and again for a second round when
+  the size is cheap. The workload comparison pairs passes through the same
+  corpus, with one persistent Wolfram kernel. Counts are medians.
+- **Validation** (`just bench-mathematica validate`): the floor, linearity
+  (two and four back-to-back calls in one region cost two and four times one),
+  the whole-process count (`/usr/bin/time -l` on a kernel running the call four
+  times, minus an empty kernel, divided by four) against the in-kernel count,
+  and the A/A spread (max − min over median of identical repeated calls),
+  recorded per item as `spread`.
+- **Priority:** `nice -n 10` on both measured processes, `GOVERNOR_EXEMPT=1`
+  on the Wolfram kernel only. A shared lock serializes comparisons across
+  worktrees. By default the runner waits while a gate is active or the
+  one-minute load exceeds 8. Cargo uses two build jobs.
+
+**Same question, faithful translation.** Inputs are generated once as text and
+read by both systems (`just/mathematica_inputs.py`), or, for workloads, built
+in Wolfram Language using the Rust programs' constant tables where available
+(`just/mathematica_workloads.py`). Each operation maps
+to the closest built-in: `expand` → `Expand`, `factor` → `Factor`, `gcd` →
+`PolynomialGCD`, `groebner_basis` → `GroebnerBasis` with the same
+`MonomialOrder` and variable order, `determinant` → `Det`, `inverse` →
+`Inverse`, `integrate` → `Integrate`, `solve` → `Solve`, `series_expansion`
+→ `Series` (the same inclusive order), `limit` → `Limit`. Semantic
+differences are recorded per item: Verin attaches conditions (`det ≠ 0`,
+branch-cut guards on antiderivatives) where Mathematica answers the generic
+case; Verin's `integrate` of `1/(a + b x²)` splits `a = 0` and `b = 0`, which
+`Integrate` does not.
+
+**Checked answers.** No answer is timed as a win unless it agrees
+(`just/mathematica_checks.py`): polynomials and matrices are evaluated exactly
+at the same random rational point on both sides (Verin in its own process),
+gcds agree up to a unit, factorizations have the same multiset of (degree,
+multiplicity) and the same product, Gröbner bases are equal once made monic,
+antiderivatives differentiate back to the integrand on both sides (40 digits
+at two points; they may differ by a constant), series have the same terms,
+solution sets the same size with every Mathematica solution numerically equal
+to one of Verin's, and limits are equal.
+
+**Verdicts** are "Verin N× faster" or "N× slower" by instructions.
+Failed checks and timeouts have no verdict. Very small measurements can be
+sensitive to the size and variability of the floor; they should not drive
+priorities. The report also gives totals over checked heavy workload rows.

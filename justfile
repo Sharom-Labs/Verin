@@ -29,6 +29,11 @@ test-changed base="main" *options:
 bench *options:
     cargo run --release --quiet --package verin-benchmarks -- {{options}}
 
+# Verin against Mathematica: `sweeps`, `workloads`, `validate`, or `report`.
+# Uses one local Wolfram kernel; never part of the regular test suite.
+bench-mathematica *options:
+    uv run just/bench_mathematica.py {{options}}
+
 fmt:
     cargo fmt --all
 

@@ -1,0 +1,357 @@
+//! One operation on inputs given as text, measured like a workload: the
+//! Verin side of `just bench-mathematica` (size sweeps and per-call
+//! overhead). Not a workload: nothing is stored or judged here.
+//!
+//! `cargo run --release -p verin-benchmarks --example sweep -- REQUEST.json`
+//!
+//! The request names an `operation` and its inputs as Verin text
+//! (`expressions`, `variables`, `matrix` rows, `order`, `at`, `up_to`,
+//! `to`; `expand_inputs` expands them in setup), how many measured `repeats` to run after one unmeasured warm-up,
+//! and optionally a `point` (symbol name to value text) at which every
+//! result is evaluated exactly, a fingerprint to compare with Mathematica's
+//! answer when the result is too long to compare whole. Prints one JSON
+//! object: instructions and wall nanoseconds per repeat, the result in code
+//! form (unless `"print": false`), and the fingerprint.
+
+use std::cell::RefCell;
+
+use serde_json::{Value, json};
+use verin::*;
+use verin_benchmarks::session::{self, Session};
+
+thread_local! {
+    static REQUEST: RefCell<Value> = const { RefCell::new(Value::Null) };
+    static FINGERPRINT: RefCell<Option<String>> = const { RefCell::new(None) };
+}
+
+fn invalid(message: impl Into<String>) -> Error {
+    Error::new(
+        ErrorKind::InvalidArgument {
+            parameter: "request".to_string(),
+        },
+        message.into(),
+    )
+}
+
+fn field(request: &Value, name: &str) -> Result<String, Error> {
+    request
+        .get(name)
+        .and_then(Value::as_str)
+        .map(str::to_string)
+        .ok_or_else(|| invalid(format!("the request needs text {name:?}")))
+}
+
+fn texts(request: &Value, name: &str) -> Vec<String> {
+    request
+        .get(name)
+        .and_then(Value::as_array)
+        .map(|items| {
+            items
+                .iter()
+                .filter_map(Value::as_str)
+                .map(str::to_string)
+                .collect()
+        })
+        .unwrap_or_default()
+}
+
+fn parse(ctx: &Ctx<'_>, source: &str) -> Result<Expr, Error> {
+    ctx.parse(source, ParseOptions::default())
+}
+
+fn code(ctx: &Ctx<'_>, e: Expr) -> Result<String, Error> {
+    ctx.to_text(
+        e,
+        ToTextOptions {
+            form: Some(ToTextForm::Code),
+            ..Default::default()
+        },
+    )
+}
+
+fn matrix(ctx: &Ctx<'_>, request: &Value) -> Result<Expr, Error> {
+    let rows = request
+        .get("matrix")
+        .and_then(Value::as_array)
+        .ok_or_else(|| invalid("the request needs matrix rows"))?;
+    let mut built = Vec::with_capacity(rows.len());
+    for row in rows {
+        let entries = row
+            .as_array()
+            .ok_or_else(|| invalid("a matrix row is not a list"))?;
+        let mut parsed = Vec::with_capacity(entries.len());
+        for entry in entries {
+            parsed.push(parse(ctx, entry.as_str().unwrap_or("0"))?);
+        }
+        built.push(parsed);
+    }
+    ctx.matrix(&built, MatrixOptions::default())
+}
+
+fn symbols(ctx: &Ctx<'_>, names: &[String]) -> Result<Vec<Expr>, Error> {
+    names
+        .iter()
+        .map(|name| ctx.symbol(name, SymbolOptions::default()))
+        .collect()
+}
+
+/// `count` small builds and operations in a loop, the per-call overhead
+/// items: `expand((x + k)*(y + k))` or `cancel((x**2 - k**2)/(x - k))`
+/// for `k = 1, ..., count`. Returns how many results were sums.
+fn small_calls(session: &Session<'_, '_>, count: usize, cancel: bool) -> Result<Vec<Expr>, Error> {
+    let ctx = session.ctx();
+    let x = ctx.symbol("x", SymbolOptions::default())?;
+    let y = ctx.symbol("y", SymbolOptions::default())?;
+    let two = ctx.integer(Integer::from_i64(2))?;
+    let minus_one = ctx.integer(Integer::from_i64(-1))?;
+    session.measure(|| {
+        let mut last = x;
+        for k in 1..=count {
+            let k = ctx.integer(Integer::from_i64(k as i64))?;
+            let result = if cancel {
+                let numerator = ctx.add(
+                    ctx.power(x, two)?,
+                    ctx.multiply(minus_one, ctx.power(k, two)?)?,
+                )?;
+                let denominator = ctx.add(x, ctx.multiply(minus_one, k)?)?;
+                let quotient = ctx.multiply(numerator, ctx.power(denominator, minus_one)?)?;
+                ctx.cancel(quotient, CancelOptions::default())?
+            } else {
+                ctx.expand(
+                    ctx.multiply(ctx.add(x, k)?, ctx.add(y, k)?)?,
+                    ExpandOptions::default(),
+                )?
+            };
+            last = std::hint::black_box(ctx.force(result)?);
+        }
+        Ok::<_, Error>(vec![last])
+    })
+}
+
+fn run(session: &Session<'_, '_>, request: &Value) -> Result<Vec<Expr>, Error> {
+    let ctx = session.ctx();
+    let operation = field(request, "operation")?;
+    let expressions = texts(request, "expressions")
+        .iter()
+        .map(|source| parse(ctx, source))
+        .collect::<Result<Vec<_>, _>>()?;
+    // Setup, not measured: `"expand_inputs": true` expands every input.
+    let expressions = if request.get("expand_inputs").and_then(Value::as_bool) == Some(true) {
+        expressions
+            .into_iter()
+            .map(|e| ctx.force(ctx.expand(e, ExpandOptions::default())?))
+            .collect::<Result<Vec<_>, _>>()?
+    } else {
+        expressions
+    };
+    let variables = symbols(ctx, &texts(request, "variables"))?;
+    let first = || {
+        expressions
+            .first()
+            .copied()
+            .ok_or_else(|| invalid("the request needs an expression"))
+    };
+    let variable = || {
+        variables
+            .first()
+            .copied()
+            .ok_or_else(|| invalid("the request needs a variable"))
+    };
+    let optional = |name: &str| -> Result<Option<Expr>, Error> {
+        request
+            .get(name)
+            .and_then(Value::as_str)
+            .map(|source| parse(ctx, source))
+            .transpose()
+    };
+    // Forced inside the measured region: a deferred result is not an answer.
+    let one = |e: Expr| Ok(vec![ctx.force(e)?]);
+    match operation.as_str() {
+        "expand" => {
+            let e = first()?;
+            session.measure(|| one(ctx.expand(e, ExpandOptions::default())?))
+        }
+        "multiply_expand" => {
+            let (f, g) = (first()?, expressions[1]);
+            session.measure(|| one(ctx.expand(ctx.multiply(f, g)?, ExpandOptions::default())?))
+        }
+        "factor" => {
+            let e = first()?;
+            session.measure(|| one(ctx.factor(e, FactorOptions::default())?))
+        }
+        "gcd" => {
+            let (f, g) = (first()?, expressions[1]);
+            session.measure(|| one(ctx.gcd(f, g, GcdOptions::default())?))
+        }
+        "groebner_basis" => {
+            let order = match field(request, "order")?.as_str() {
+                "lexicographic" => GroebnerBasisOrder::Lexicographic,
+                "graded_lexicographic" => GroebnerBasisOrder::GradedLexicographic,
+                _ => GroebnerBasisOrder::GradedReverseLexicographic,
+            };
+            let options = GroebnerBasisOptions {
+                order,
+                ..Default::default()
+            };
+            session.measure(|| ctx.groebner_basis(&expressions, &variables, options))
+        }
+        "determinant" => {
+            let m = matrix(ctx, request)?;
+            session.measure(|| one(ctx.determinant(m, DeterminantOptions::default())?))
+        }
+        "inverse" => {
+            let m = matrix(ctx, request)?;
+            session.measure(|| one(ctx.inverse(m, InverseOptions::default())?))
+        }
+        "integrate" => {
+            let (e, x) = (first()?, variable()?);
+            session.measure(|| one(ctx.integrate(e, x, IntegrateOptions::default())?))
+        }
+        "solve" => {
+            let zero = ctx.integer(Integer::from_i64(0))?;
+            let parts = expressions
+                .iter()
+                .map(|&e| ctx.construct_builtin(BuiltinFunction::Equal, &[e, zero]))
+                .collect::<Result<Vec<_>, _>>()?;
+            let system = ctx.construct_builtin(BuiltinFunction::And, &parts)?;
+            session.measure(|| one(ctx.solve(system, &variables, SolveOptions::default())?))
+        }
+        "series" => {
+            let (e, x) = (first()?, variable()?);
+            let options = SeriesExpansionOptions {
+                at: optional("at")?,
+                up_to: optional("up_to")?,
+                ..Default::default()
+            };
+            session.measure(|| one(ctx.series_expansion(e, x, options)?))
+        }
+        "limit" => {
+            let (e, x) = (first()?, variable()?);
+            let side = match request.get("side").and_then(Value::as_str) {
+                Some("right") => LimitSide::Right,
+                Some("left") => LimitSide::Left,
+                _ => LimitSide::Both,
+            };
+            let options = LimitOptions {
+                to: optional("to")?,
+                side,
+                ..Default::default()
+            };
+            session.measure(|| one(ctx.limit(e, x, options)?))
+        }
+        // Not a measurement: the inputs in code form, for translating
+        // Verin's one-line results into Wolfram Language.
+        "code" => session.measure(|| Ok(expressions.clone())),
+        "small_calls" => {
+            let count = request.get("count").and_then(Value::as_u64).unwrap_or(1000);
+            let cancel = request
+                .get("cancel")
+                .and_then(Value::as_bool)
+                .unwrap_or(false);
+            small_calls(session, count as usize, cancel)
+        }
+        other => Err(invalid(format!("unknown operation {other:?}"))),
+    }
+}
+
+/// The results evaluated at the request's point, exactly.
+fn fingerprint(ctx: &Ctx<'_>, request: &Value, results: &[Expr]) -> Result<Option<String>, Error> {
+    let Some(point) = request.get("point").and_then(Value::as_object) else {
+        return Ok(None);
+    };
+    let mut replacements = Vec::with_capacity(point.len());
+    for (name, value) in point {
+        let symbol = ctx.symbol(name, SymbolOptions::default())?;
+        replacements.push((symbol, parse(ctx, value.as_str().unwrap_or("0"))?));
+    }
+    let mut values = Vec::with_capacity(results.len());
+    for &result in results {
+        let value = ctx.substitute(result, &replacements, SubstituteOptions::default())?;
+        // The matrix entries are already evaluated by substitution. Expand
+        // is deferred and applying it to the matrix would fail during printing.
+        let value = if request["operation"] == "inverse" {
+            ctx.force(value)?
+        } else {
+            ctx.force(ctx.expand(value, ExpandOptions::default())?)?
+        };
+        values.push(code(ctx, value)?);
+    }
+    Ok(Some(values.join("; ")))
+}
+
+fn program(session: &Session<'_, '_>) -> Result<String, Error> {
+    let request = REQUEST.with(|cell| cell.borrow().clone());
+    let mut results = run(session, &request)?;
+    let ctx = session.ctx();
+    if request.get("operation").and_then(Value::as_str) == Some("series") {
+        for result in &mut results {
+            *result = ctx.without_big_o(*result, WithoutBigOOptions::default())?;
+        }
+    }
+    let print = request
+        .get("print")
+        .and_then(Value::as_bool)
+        .unwrap_or(true);
+    let printed = if print {
+        results
+            .iter()
+            .map(|&e| code(ctx, e))
+            .collect::<Result<Vec<_>, _>>()?
+            .join("; ")
+    } else {
+        String::new()
+    };
+    let fingerprint = fingerprint(ctx, &request, &results)?;
+    FINGERPRINT.with(|cell| *cell.borrow_mut() = fingerprint);
+    Ok(printed)
+}
+
+fn main() {
+    let path = std::env::args().nth(1).expect("usage: sweep REQUEST.json");
+    let content = std::fs::read_to_string(&path).expect("cannot read the request");
+    let request: Value = serde_json::from_str(&content).expect("the request is not JSON");
+    let repeats = request.get("repeats").and_then(Value::as_u64).unwrap_or(3) as usize;
+    let warm_up = request
+        .get("warm_up")
+        .and_then(Value::as_bool)
+        .unwrap_or(true);
+    REQUEST.with(|cell| *cell.borrow_mut() = request);
+    let floor: Vec<Option<u64>> = (0..3)
+        .map(|_| {
+            session::execute(session::empty)
+                .ok()
+                .and_then(|e| e.sample.instructions)
+        })
+        .collect();
+    let mut instructions = Vec::new();
+    let mut wall = Vec::new();
+    let mut result = None;
+    let mut error = None;
+    for repeat in usize::from(!warm_up)..=repeats {
+        match session::execute(program) {
+            Ok(execution) => {
+                if repeat > 0 {
+                    instructions.push(execution.sample.instructions);
+                    wall.push(execution.sample.wall_nanoseconds);
+                }
+                result.get_or_insert(execution.result);
+            }
+            Err(message) => {
+                error = Some(message);
+                break;
+            }
+        }
+    }
+    let fingerprint = FINGERPRINT.with(|cell| cell.borrow().clone());
+    println!(
+        "{}",
+        json!({
+            "floor_instructions": floor,
+            "instructions": instructions,
+            "wall_nanoseconds": wall,
+            "result": result,
+            "fingerprint": fingerprint,
+            "error": error,
+        })
+    );
+}

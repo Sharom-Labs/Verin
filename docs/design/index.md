@@ -25,6 +25,7 @@ Every page records decisions with the date they were approved. Anything marked
 | [Sums](sum.md) and [products](product.md) | Designed discrete operations; proved nonexistence returns `NoLimit`. |
 | [Limits](limits.md) | `limit`: continuity, leading terms of expansions, Gruntz's algorithm, parameter case splits, `NoLimit` values (approved 2026-12-18) |
 | [Gröbner bases](groebner-bases.md) | `groebner_basis`, `reduce`, `is_in_ideal`, `is_zero_dimensional`: orders, algorithm, certificates, workloads (as built, names proposed) |
+| [Cedar against Mathematica](mathematica-comparison.md) | How speed is compared with Mathematica (instructions in the kernel, checked answers), the sweeps and workload translations, results and status |
 | [OpenSymbolicRules and Rubi](osr.md) | Loading OSR v1 rule files, the term mapping, the reference engine and conformance, Rubi integration by Lean-certified rules (`method="rubi"`), domains, certification, the Lean version problem (proposed, built on the `osr` branch) |
 | [Rewriting](rewriting.md) | `Rule`, `PatternVariable`, `replace_matching`, Python-backed functions |
 | [Parallelism](parallelism.md) | Worker contexts, the pool, thresholds, determinism across thread counts, limits, measurement, defaults, where parallelism pays (proposed; the multi-modular determinant built on the `parallelism` branch) |
