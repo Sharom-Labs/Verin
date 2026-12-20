@@ -83,6 +83,19 @@ def to_code(parts: list[str]) -> list[str]:
 def check_code(kind: str, verin_result: str | None) -> str:
     valid = ("valid[f_, g_] := FreeQ[g, Integrate] && AllTrue[{7/3, 29/7}, "
              "verinNumericZero[(D[g, x] - f) /. {a -> 3/7, b -> 5/11, x -> #}] &];")
+    if kind == "checked_primitives":
+        if verin_result == "complete, checked derivative":
+            count = 1
+        elif match := re.fullmatch(r"(\d+) complete, exact derivative", verin_result or ""):
+            count = int(match[1])
+        else:
+            return 'ok = False; detail = "no independently verified Verin primitive";'
+        return (f"ok = Length[fs] == Length[r] == {count} && "
+                "And @@ MapThread[Function[{input, primitive}, FreeQ[primitive, Integrate] && "
+                "With[{d0 = Refine[D[primitive, x] - input, as]}, "
+                "AllTrue[ps, verinNumericZero[d0 /. {a -> 3/7, b -> 5/11, c -> 7/13, "
+                "d -> 11/17, e -> 13/19, x -> #}] &]]], {fs, r}]; "
+                "detail = If[ok, \"both checked against the shared derivative\", \"derivative check did not pass\"];")
     if verin_result is None:
         return 'ok = Missing["no Verin result"]; detail = "";'
     try:
@@ -114,6 +127,11 @@ def check_code(kind: str, verin_result: str | None) -> str:
     if kind == "unit":
         return load + ("q = Together[r / c]; ok = r === c || MemberQ[{1, -1, I, -I}, q]; "
                        "detail = ToString[q, InputForm];")
+    if kind == "factorization":
+        return load + ("signature[e_] := Sort@DeleteCases[Replace[If[Head[e] === Times, List @@ e, {e}], "
+                       "{Power[z_, k_Integer] :> {z, k}, z_ :> {z, 1}}, {1}], {_?NumericQ, _}]; "
+                       "ok = Together[r - c] === 0 && signature[r] === signature[c]; "
+                       "detail = If[ok, \"same factors\", \"factorizations differ\"];")
     if kind == "groebner":
         return load + ("c = Flatten[{c}]; nb[b_] := Sort[Expand[# / CoefficientRules[#, vs, ord][[1, 2]]] & /@ b]; "
                        "ok = nb[r] === nb[c]; detail = ToString[{Length[r], Length[c]}];")
@@ -131,11 +149,12 @@ def wolfram_batch(items: list[tuple[str, dict, str | None]], repeats: int) -> st
     lines = []
     for key, translation, verin_result in items:
         lines.append(
-            f"Block[{{fs, f, m, o4, b, ps, vs, ord, eqs, p, e, r, c, ok, detail, samples}}, "
+            f"Block[{{fs, f, m, o4, b, ps, as, vs, ord, eqs, p, e, r, ok, detail, samples}}, "
             f"{translation['setup']} "
             f"{{samples, r}} = verinMeasure[{translation['body']}, {repeats}, 1, 60, 30]; "
             f"If[r === $Aborted, ok = Missing[\"timeout\"]; detail = \"\", "
-            f"{check_code(translation['check'], verin_result)}]; "
+            f"TimeConstrained[Block[{{c, q, cs, ms, cv}}, {check_code(translation['check'], verin_result)}], "
+            "60, (ok = False; detail = \"check timeout\")]]; "
             f"verinEmit[<|\"key\" -> {_quote(key)}, \"samples\" -> samples, "
             f"\"ok\" -> If[MissingQ[ok], ToString[ok], ok], \"detail\" -> StringTake[ToString[detail], UpTo[300]]|>]];"
         )

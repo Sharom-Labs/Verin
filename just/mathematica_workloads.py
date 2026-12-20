@@ -176,16 +176,20 @@ def groebner(name: str) -> dict:
                 notes=f"order {order}")
 
 
-GCD_EXAMPLES = {
-    "linear_dense": lambda ys, x: (f"(1 + {x} + {ys})^2", f"(-2 + {x} - ({ys}))^2", f"(2 + {x} + {ys})^2"),
-}
-
-
-def algebra(name: str) -> dict:
+def algebra(name: str) -> dict | None:
     if name == "expand_nothing_to_do":
         return item("p = 3*x^2*y*z^7 + 7*x*y*z^2 + 4*x + x*y^4;", "Expand[p]")
     if name == "expand_products":
         return item("", "{Expand[(x + y)*z], Expand[(x + z)*(x + y)*(y + z)]}")
+    factors = {
+        "factor_square_free_layers": "(x^30 - 1)*(x + 2)^3",
+        "factor_rational_function": "(x^10 - 1)/(x^30 + 1)",
+        "factor_multivariate_lifting": "(x^3 + x*y + y^2 + 1)*(x^2 + x*y^2 + y^3 + 2)",
+    }
+    if name in factors:
+        return item(f"f = {factors[name]};", "Factor[f]", "factorization")
+    if not name.startswith("gcd_"):
+        return None
     family, n = name.removeprefix("gcd_").rsplit("_", 1)
     n = int(n)
     y = [f"y{i}" for i in range(1, n + 1)]
@@ -204,12 +208,14 @@ def algebra(name: str) -> dict:
     elif family == "sparse_non_monic":
         mono = "*".join(["x"] + y)
         f, g = f"(-1 + {mono})*(3 + {mono})", f"(-1 + {mono})*(-3 + {mono})"
-    else:  # gaussian_integer
+    elif family == "gaussian_integer":
         d = f"((-x + I*y1)*{n})"
         f = f"(-I*x^{n} - 2*y1*y3 - I*(-y2 + {n}) - I*(y4 + y5))*{d}"
         g = f"(-I*x^{n + 1} - 2*y1*(y3 + {n}) - I*(-y2 + {n + 1}) - I*(y4 + y5))*{d}"
         return item(f"f = {f}; g = {g};", "PolynomialGCD[f, g, Extension -> I]", "unit",
                     "over the Gaussian integers; equal up to a unit")
+    else:
+        return None
     return item(f"f = {f}; g = {g};", "PolynomialGCD[f, g]", "unit", "equal up to sign")
 
 
@@ -247,10 +253,15 @@ def transcendental(name: str) -> dict:
     if name == "nested":
         integrands = ["Exp[x]*Cos[Exp[x]]", "Exp[2*x]*Cos[Exp[x]]", "Exp[10*x]*Sin[Exp[x]]",
                       " + ".join(f"x*Exp[{i + 1}*x]" for i in range(7))]
+    elif name == "issue_10847":
+        integrands = ["(4*x^4+4*x^3+16*x^2+12*x+8)/(x^6+2*x^5+3*x^4+4*x^3+3*x^2+2*x+1)"]
+    elif name == "issue_26930":
+        integrands = ["x^(4/3)*Log[x]"]
     else:
         integrands = _integrands(name)
     notes = "explicit Risch method has no Mathematica counterpart: plain Integrate" if "true" in name else ""
-    return item(f"fs = {{{', '.join(integrands)}}};", "Integrate[#, x] & /@ fs", "antiderivative", notes)
+    return item(f"fs = {{{', '.join(integrands)}}}; ps = {{7/3, 29/7}}; as = x > 0;",
+                "Integrate[#, x] & /@ fs", "checked_primitives", notes)
 
 
 def integration(name: str) -> dict | None:
@@ -262,9 +273,29 @@ def integration(name: str) -> dict | None:
         return item("f = Log[Exp[0*x]];", "{Integrate[f, x]}", "antiderivative_single")
     if name == "risch_powers_of_logarithm_one":
         return item("f = 1;", "{Integrate[f, x]}", "antiderivative_single")
+    if name == "hermite_repeated_denominator":
+        return item("f = 1/(x^2 + 1)^2;", "{Integrate[f, x]}", "antiderivative_single",
+                    "explicit Hermite method compared with plain Integrate")
     if name == "rational_quadratic":
         return item("f = 1/(a + b*x^2);", "{Integrate[f, x]}", "antiderivative_single",
                     "Mathematica answers the generic case only; Verin splits a = 0 and b = 0")
+    primitives = {
+        "nested_radical::<false>": ("Sqrt[x + Sqrt[x]]", "x > 0", "{7/3, 29/7}"),
+        "nested_radical::<true>": ("(2*x+3+Sqrt[4*x+5])^(3/2)", "x > 0", "{7/3, 29/7}"),
+        "linear_radical::<false>": ("(5*x^3+4)/Sqrt[2+3*x]", "x > 0", "{7/3, 29/7}"),
+        "linear_radical::<true>": ("Sqrt[(a-x)/(a+x)]/x", "a > x > 0", "{1/11, 2/11}"),
+        "symbolic_quadratic_radical::<0>": ("1/Sqrt[a+b*x+c*x^2]", "a>0 && b>0 && c>0 && x>0", "{7/3, 29/7}"),
+        "symbolic_quadratic_radical::<1>": ("(d+e*x)/Sqrt[a+b*x+c*x^2]", "a>0 && b>0 && c>0 && x>0 && Element[{d,e}, Reals]", "{7/3, 29/7}"),
+        "symbolic_quadratic_radical::<2>": ("1/(a*x^2+b*x+c)^(5/2)", "a>0 && b>0 && c>0 && x>0", "{7/3, 29/7}"),
+        "bondarenko_radical::<0>": ("1/(Sqrt[1+x]*(x+Sqrt[1+Sqrt[1+x]]))", "x > 0", "{7/3, 29/7}"),
+        "bondarenko_radical::<1>": ("x/(x+Sqrt[1-Sqrt[1+x]])", "-1 < x < 0", "{-1/3, -2/7}"),
+    }
+    if name in primitives:
+        f, assumptions, points = primitives[name]
+        # Mathematica returns its generic primitive under the stated real cell.
+        return item(f"fs = {{{f}}}; ps = {points}; as = {assumptions};",
+                    "{Integrate[First[fs], x, Assumptions -> as]}", "checked_primitives",
+                    "compares a generic real branch; Verin checks completeness and derivative independently")
     return None
 
 

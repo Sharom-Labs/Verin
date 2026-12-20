@@ -18,7 +18,7 @@ EXECUTABLE = ROOT / "target" / "release" / "examples" / ("sweep.exe" if os.name 
 # Verin function name -> Wolfram head. Containers become lists.
 NAMES = {
     "log": "Log", "exp": "Exp", "sin": "Sin", "cos": "Cos", "tan": "Tan",
-    "arcsin": "ArcSin", "arccos": "ArcCos", "arctan": "ArcTan", "sinh": "Sinh",
+    "arcsin": "ArcSin", "arccos": "ArcCos", "arctan": "ArcTan", "sinh": "Sinh", "sec": "Sec", "csc": "Csc", "cot": "Cot",
     "cosh": "Cosh", "tanh": "Tanh", "sqrt": "Sqrt", "abs": "Abs", "sign": "Sign",
     "Rational": "Rational", "matrix": "List", "Tuple": "List", "FiniteSet": "List",
     "root_of": "verinRootOf", "Piecewise": "verinPiecewise", "Integer": "Identity",
@@ -77,6 +77,7 @@ def _skip_group(text: str, start: int) -> int:
 def to_wolfram(text: str) -> str:
     """Verin code form -> Wolfram Language input form. Conditions attached
     with `.assume(...)` are dropped; other method calls are not handled."""
+    text = text.strip()
     text = re.sub(r'Symbol\("([A-Za-z][A-Za-z0-9]*)"\)', r"\1", text)
     output = []
     closers = []
@@ -92,7 +93,7 @@ def to_wolfram(text: str) -> str:
         elif name is not None:
             if position < len(text) and text[position] == "(":
                 output.append(NAMES.get(name, name) + "[")
-                closers.append("]")
+                closers.append(("]", len(output) - 1))
                 position += 1
             else:
                 output.append(CONSTANTS.get(name, name.replace("_", "U")))
@@ -106,9 +107,22 @@ def to_wolfram(text: str) -> str:
                 raise ValueError(f"method call at {position}: {text[position:position + 30]!r}")
         elif other == "(":
             output.append("(")
-            closers.append(")")
+            closers.append((")", len(output) - 1))
+        elif other == "," and closers:
+            close, start = closers[-1]
+            if close == ")":
+                output[start] = "{"
+                closers[-1] = ("}", start)
+            output.append(",")
         elif other == ")":
-            output.append(closers.pop())
+            if not closers:
+                raise ValueError("unbalanced parentheses")
+            close, start = closers.pop()
+            if output[-1] == ",":
+                output.pop()
+            if close == ")" and start == len(output) - 1:
+                output[start], close = "{", "}"
+            output.append(close)
         elif other == "&":
             output.append("&&")
         elif other == "|":
@@ -117,4 +131,6 @@ def to_wolfram(text: str) -> str:
             output.append("!")
         else:
             output.append(other)
+    if closers:
+        raise ValueError("unbalanced parentheses")
     return "".join(output)
