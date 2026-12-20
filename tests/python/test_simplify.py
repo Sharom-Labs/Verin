@@ -474,8 +474,9 @@ def test_exponential_factoring_respects_the_operation_count_and_cost_override():
     symbolic = parse("exp(x+2)+exp(x+3)")
     assert symbolic.simplify.report(**options).result == parse("exp(x+2)*(1+E)")
     source = parse("exp(-1/2)+exp(-3/2)")
-    assert source.simplify(method="powers") == source  # The two forms tie unweighted.
-    assert source.simplify.report(cost={parse("exp"): 2}, **options).result == parse("exp(-3/2)*(1+E)")
+    assert source.simplify.report(**options).result == parse("exp(-3/2)*(1+E)")
+    # With one unit per exponential evaluation the two forms tie.
+    assert source.simplify(method="powers", cost={parse("exp"): 1}) == source
 
 
 def test_gamma_reflection_uses_the_proved_open_interval():
