@@ -172,6 +172,7 @@ def test_affine_risch_modes_descend_to_lower_exponentials(source, reference):
     assert exact(reference).element_of(enclosure).always()
 
 
+@pytest.mark.slow
 def test_risch_keeps_an_exponential_resonance_near_the_input_degree():
     from verin import exact
 
@@ -500,8 +501,8 @@ def test_numeric_improper_integral_uses_a_certified_tail():
 @pytest.mark.parametrize(
     "source, endpoints, reference",
     [
-        ("1/(1+r^4)", ("-∞", "∞"), "2.221441469079183123507940495"),
-        ("1/(1+(r-2)^4)", ("-∞", "2"), "1.110720734539591561753970248"),
+        pytest.param("1/(1+r^4)", ("-∞", "∞"), "2.221441469079183123507940495", marks=pytest.mark.slow),
+        pytest.param("1/(1+(r-2)^4)", ("-∞", "2"), "1.110720734539591561753970248", marks=pytest.mark.slow),
         ("1/(1+r)^2", ("∞", "0"), "-1"),
     ],
 )
@@ -715,6 +716,7 @@ def test_rational_log_contour_indents_removable_poles(whole_line, reference):
     assert exact(reference).element_of(answer.evaluate().numeric(bits=24).enclosure).always()
 
 
+@pytest.mark.slow
 def test_logarithmic_ray_with_rational_boundary_agrees_with_quadrature():
     from verin import exact, infinity
 
