@@ -15,6 +15,7 @@ use verin_kernel::{RegistrationError, RegistryBuilder};
 /// The operations [`register`] adds, for registries built from a subset of
 /// crates (tests): pass them to `RegistryBuilder::finish`.
 pub const OPERATIONS: &[&str] = &[
+    "distribute_piecewise",
     "equal_to",
     "not_equal_to",
     "less_than",
@@ -33,5 +34,6 @@ pub const OPERATIONS: &[&str] = &[
 pub fn register(builder: &mut RegistryBuilder) -> Result<(), RegistrationError> {
     equal_to::register(builder)?;
     relations::register(builder)?;
+    verin_core_functions::register_piecewise_distribution(builder)?;
     assume::register(builder)
 }

@@ -5,6 +5,7 @@ import verin as v
 
 
 @pytest.mark.parametrize("owner, member, mode", [
+    ("verin", "lambert_w", "call"),
     ("verin", "log", "call"),
     ("verin", "sin", "call"),
     ("verin", "cos", "call"),
@@ -38,6 +39,10 @@ import verin as v
 ])
 def test_public_operation(public_operation, owner, member, mode):
     public_operation(owner, member, mode)
+
+
+def test_call_lambert_w():
+    assert v.lambert_w(v.Expression.parse("E"), v.Expression.parse("0")) == v.Expression.parse("1")
 
 
 def test_call_log():

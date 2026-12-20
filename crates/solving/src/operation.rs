@@ -13,7 +13,6 @@ use crate::{domain, equations, groebner, inverse, linear, rational, univariate};
 /// Algorithm selection, never a change in the equations.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub(crate) enum Method {
-    Automatic,
     Gauss,
     Groebner,
     Polynomial,
@@ -23,73 +22,98 @@ pub(crate) enum Method {
     Separable,
 }
 
-pub(crate) const METHODS: &[&str] = &[
-    "auto",
-    "gauss",
-    "groebner",
-    "polynomial",
-    "inverse",
-    "lu",
-    "resultant",
-    "separable",
+const METHODS: &[(&str, Method)] = &[
+    ("gauss", Method::Gauss),
+    ("groebner", Method::Groebner),
+    ("polynomial", Method::Polynomial),
+    ("inverse", Method::Inverse),
+    ("lu", Method::Lu),
+    ("resultant", Method::Resultant),
+    ("separable", Method::Separable),
 ];
+const ALL: u16 = (1 << METHODS.len()) - 1;
 
 impl Method {
-    fn parse(text: &str) -> Result<Method, Error> {
-        Ok(match text {
-            "auto" => Method::Automatic,
-            "gauss" => Method::Gauss,
-            "groebner" => Method::Groebner,
-            "polynomial" => Method::Polynomial,
-            "inverse" => Method::Inverse,
-            "lu" => Method::Lu,
-            "resultant" => Method::Resultant,
-            "separable" => Method::Separable,
-            _ => {
-                return Err(crate::invalid(
-                    "method",
-                    format!(
-                        "solve has no method {text:?}; the methods are {}",
-                        METHODS.join(", ")
-                    ),
-                ));
-            }
-        })
+    const fn bit(self) -> u16 {
+        1 << self as u16
     }
 }
 
-fn selection(method: &Value, exclude: &Value) -> Result<(Method, u16), Error> {
-    let Value::Text(name) = method else {
-        return Err(crate::invalid("method", "choose a solve method by name"));
-    };
-    let method = Method::parse(name)?;
-    let mut excluded = 0;
-    match exclude {
-        Value::Nothing => {}
-        Value::List(names) => {
-            for name in names {
-                let Value::Text(name) = name else {
-                    return Err(crate::invalid("method_exclude", "exclude methods by name"));
-                };
-                let m = Method::parse(name)?;
-                excluded |= if m == Method::Automatic {
-                    u16::MAX
-                } else {
-                    1 << m as u16
-                };
-            }
-        }
-        _ => return Err(crate::invalid("method_exclude", "exclude methods by name")),
+#[derive(Clone, Copy)]
+struct Selection {
+    allowed: u16,
+    /// A pinned method has no automatic-only composite algorithms.
+    automatic: bool,
+}
+
+fn method_bit(text: &str, parameter: &str) -> Result<u16, Error> {
+    if text == "auto" {
+        return Ok(ALL);
     }
-    let selected = if method == Method::Automatic {
-        (1 << METHODS.len()) - 2
-    } else {
-        1 << method as u16
-    };
-    if selected & !excluded == 0 {
+    if let Some((_, method)) = METHODS.iter().find(|(name, _)| *name == text) {
+        return Ok(method.bit());
+    }
+    let names = METHODS.iter().map(|&(name, _)| name).chain(["auto"]);
+    let nearest = names
+        .clone()
+        .map(|name| (name_distance(text, name), name))
+        .min()
+        .filter(|(edits, _)| *edits <= 2)
+        .map(|(_, name)| format!(" (did you mean {name:?}?)"))
+        .unwrap_or_default();
+    Err(crate::invalid(
+        parameter,
+        format!(
+            "solve has no method {text:?}{nearest}; the methods are {}",
+            names.collect::<Vec<_>>().join(", ")
+        ),
+    ))
+}
+
+/// Edit distance to the short ASCII names we accept. The row is bounded
+/// by the longest built-in name, even for an arbitrary input string.
+fn name_distance(input: &str, candidate: &str) -> usize {
+    let mut row: Vec<_> = (0..=candidate.len()).collect();
+    for (i, a) in input.chars().enumerate() {
+        let mut diagonal = row[0];
+        row[0] = i + 1;
+        for (j, b) in candidate.chars().enumerate() {
+            let substitution = diagonal + usize::from(a != b);
+            diagonal = row[j + 1];
+            row[j + 1] = substitution.min(row[j] + 1).min(diagonal + 1);
+        }
+    }
+    row[candidate.len()]
+}
+
+fn mask(value: &Value, parameter: &str, default: u16) -> Result<u16, Error> {
+    match value {
+        Value::Nothing => Ok(default),
+        // Older replay payloads contain a single text value.
+        Value::Text(name) => method_bit(name, parameter),
+        Value::List(names) => names.iter().try_fold(0, |mask, value| {
+            let Value::Text(name) = value else {
+                return Err(crate::invalid(parameter, "choose methods by name"));
+            };
+            Ok(mask | method_bit(name, parameter)?)
+        }),
+        _ => Err(crate::invalid(parameter, "choose methods by name")),
+    }
+}
+
+fn selection(method: &Value, exclude: &Value) -> Result<Selection, Error> {
+    let selected = mask(method, "method", ALL)?;
+    if selected == 0 {
+        return Err(crate::invalid("method", "choose at least one solve method"));
+    }
+    let allowed = selected & !mask(exclude, "method_exclude", 0)?;
+    if allowed == 0 {
         return Err(crate::invalid("method_exclude", "no methods left"));
     }
-    Ok((method, excluded))
+    Ok(Selection {
+        allowed,
+        automatic: !selected.is_power_of_two(),
+    })
 }
 
 pub(crate) fn solve_operation(ctx: &Ctx<'_>, args: &[Value]) -> Result<Value, Error> {
@@ -114,25 +138,24 @@ pub(crate) fn solve_operation(ctx: &Ctx<'_>, args: &[Value]) -> Result<Value, Er
     }) else {
         return Err(crate::invalid("expression", "invalid solve options"));
     };
-    let (method, excluded) = selection(method, exclude)?;
+    let selection = selection(method, exclude)?;
     let mut input = equations::read(ctx, *expression)?;
     let unknowns = unknown_arguments(ctx, vars, &input.equations, for_all)?;
     let solver = Solver {
         ctx,
-        method,
-        excluded,
+        selection,
         definedness: RefCell::new(Vec::new()),
         next_integer_parameter: Cell::new(2 + unknowns.len() as u32),
     };
     let restricted = crate::request::prepare(
         ctx, &mut input, &unknowns, domain, given, over, modulus, for_all,
     )?;
-    let mut unsupported = restricted || method == Method::Separable;
+    let mut unsupported = restricted || solver.only(Method::Separable);
     for &form in &input.forms {
         unsupported = unsupported || ctx.may_be_infinite(form)?;
     }
     let cases = if let Value::Integer(m) = modulus
-        && method == Method::Automatic
+        && selection.automatic
         && solver.allows(Method::Gauss)
         && let Some(cases) = crate::diophantine::solve_congruences(ctx, &input.forms, &unknowns, m)?
     {
@@ -253,8 +276,7 @@ fn unknown_arguments(
 
 pub(crate) struct Solver<'c, 'w> {
     pub(crate) ctx: &'c Ctx<'w>,
-    pub(crate) method: Method,
-    excluded: u16,
+    selection: Selection,
     /// Distinct in independent blocks. Start after the inverse and local
     /// domain slots; the restriction pass starts after the integer slots.
     pub(crate) next_integer_parameter: Cell<u32>,
@@ -270,8 +292,11 @@ pub(crate) const DEEPEST_CASE: u32 = 3;
 
 impl Solver<'_, '_> {
     pub(crate) fn allows(&self, m: Method) -> bool {
-        (self.method == Method::Automatic || self.method == m)
-            && self.excluded & (1 << m as u16) == 0
+        self.selection.allowed & m.bit() != 0
+    }
+
+    fn only(&self, m: Method) -> bool {
+        self.selection.allowed == m.bit()
     }
     /// The cases of `forms = 0` solved for `unknowns`.
     pub(crate) fn solve(
@@ -429,7 +454,8 @@ impl Solver<'_, '_> {
         let ctx = self.ctx;
         let linear = polynomials.iter().all(|p| p.total_degree() <= 1);
         if linear && (self.allows(Method::Gauss) || self.allows(Method::Lu)) {
-            if self.method == Method::Automatic
+            if self.selection.automatic
+                && self.allows(Method::Gauss)
                 && crate::diophantine::all_integer(ctx, unknowns)?
                 && let Some(cases) = crate::diophantine::solve(self, forms, polynomials, unknowns)?
             {
@@ -437,7 +463,7 @@ impl Solver<'_, '_> {
             }
             return linear::solve(self, forms, polynomials, unknowns, depth);
         }
-        if self.method == Method::Automatic
+        if self.selection.automatic
             && self.allows(Method::Polynomial)
             && let ([form], [p], [x, y]) = (forms, polynomials, unknowns)
             && crate::diophantine::all_integer(ctx, unknowns)?
@@ -445,7 +471,7 @@ impl Solver<'_, '_> {
         {
             return Ok(cases);
         }
-        if self.method == Method::Resultant
+        if self.only(Method::Resultant)
             || (unknowns.len() == 2
                 && self.allows(Method::Resultant)
                 && !self.allows(Method::Groebner))
@@ -462,7 +488,9 @@ impl Solver<'_, '_> {
             {
                 return crate::resultant::solve(self, forms, unknowns, depth);
             }
-            return self.unsolved(forms, unknowns);
+            if self.only(Method::Resultant) {
+                return self.unsolved(forms, unknowns);
+            }
         }
         if let Some(cases) = crate::blocks::solve(self, forms, unknowns, depth)? {
             return Ok(cases);
@@ -470,7 +498,7 @@ impl Solver<'_, '_> {
         if unknowns.len() == 1 && self.allows(Method::Polynomial) {
             return univariate::solve(self, forms, polynomials, unknowns[0], depth);
         }
-        if self.method == Method::Automatic && self.allows(Method::Polynomial) {
+        if self.selection.automatic && self.allows(Method::Polynomial) {
             if let Some(cases) =
                 crate::elimination::solve(self, forms, polynomials, unknowns, depth)?
             {
@@ -506,9 +534,15 @@ impl Solver<'_, '_> {
             return Ok(cases);
         }
         if let [unknown] = unknowns
-            && self.method == Method::Automatic
+            && self.selection.automatic
             && self.allows(Method::Polynomial)
             && let Some(cases) = crate::radical::solve(self, forms, *unknown, depth)?
+        {
+            return Ok(cases);
+        }
+        if let ([form], [unknown]) = (forms, unknowns)
+            && self.allows(Method::Inverse)
+            && let Some(cases) = crate::lambert::solve(self, *form, *unknown)?
         {
             return Ok(cases);
         }

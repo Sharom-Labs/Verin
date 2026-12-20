@@ -2,18 +2,19 @@
 
 //! Operations owned by `verin-conditions`.
 
-use verin_kernel::{Ctx, Error, Expr, Truth, Value};
+use verin_kernel::{Ctx, Error, Expr, Integer, Truth, Value};
 
 use crate::{CallBudget, Lazy, OperationCache, TypedCall, into_expression, into_truth, lazy_call};
 
 /// The operations this area declares, for `RegistryBuilder::finish`.
-pub(crate) const OPERATION_NAMES: &[&str] = &["equal_to", "not_equal_to", "less_than", "less_than_or_equal_to", "greater_than", "greater_than_or_equal_to", "element_of", "implies", "always", "sometimes", "allows", "assume"];
+pub(crate) const OPERATION_NAMES: &[&str] = &["distribute_piecewise", "equal_to", "not_equal_to", "less_than", "less_than_or_equal_to", "greater_than", "greater_than_or_equal_to", "element_of", "implies", "always", "sometimes", "allows", "assume"];
 
 /// The operations whose calls may be answered from a result cache.
 pub(crate) const CACHEABLE_OPERATIONS: &[&str] = &["assume"];
 
 /// The declared parameter types of this area's operations, for bindings.
 pub(crate) const OPERATION_SIGNATURES: &[crate::OperationSignature] = &[
+    crate::OperationSignature { name: "distribute_piecewise", parameters: &[crate::ParameterType::Expression, crate::ParameterType::Optional(&crate::ParameterType::Integer)], pending_class: crate::PendingClass::Expression, result: crate::CallResultKind::Expression },
     crate::OperationSignature { name: "equal_to", parameters: &[crate::ParameterType::Expression, crate::ParameterType::Expression], pending_class: crate::PendingClass::Expression, result: crate::CallResultKind::Expression },
     crate::OperationSignature { name: "not_equal_to", parameters: &[crate::ParameterType::Expression, crate::ParameterType::Expression], pending_class: crate::PendingClass::Expression, result: crate::CallResultKind::Expression },
     crate::OperationSignature { name: "less_than", parameters: &[crate::ParameterType::Expression, crate::ParameterType::Expression], pending_class: crate::PendingClass::Expression, result: crate::CallResultKind::Expression },
@@ -27,6 +28,8 @@ pub(crate) const OPERATION_SIGNATURES: &[crate::OperationSignature] = &[
     crate::OperationSignature { name: "allows", parameters: &[crate::ParameterType::Expression, crate::ParameterType::Condition], pending_class: crate::PendingClass::Expression, result: crate::CallResultKind::Truth },
     crate::OperationSignature { name: "assume", parameters: &[crate::ParameterType::Expression, crate::ParameterType::Condition, crate::ParameterType::Bool], pending_class: crate::PendingClass::Expression, result: crate::CallResultKind::Expression },
 ];
+
+static DISTRIBUTE_PIECEWISE: OperationCache = OperationCache::new("distribute_piecewise");
 
 static EQUAL_TO: OperationCache = OperationCache::new("equal_to");
 
@@ -51,6 +54,24 @@ static SOMETIMES: OperationCache = OperationCache::new("sometimes");
 static ALLOWS: OperationCache = OperationCache::new("allows");
 
 static ASSUME: OperationCache = OperationCache::new("assume");
+
+/// Options for `distribute_piecewise`.
+#[derive(Clone, Debug, PartialEq)]
+pub struct DistributePiecewiseOptions {
+    /// A nonnegative cap on emitted branches, including the fallback. At the cap an unfinished distribution keeps the original expression with reason branch limit.
+    pub maximum_branches: Option<Integer>,
+    /// Time and memory caps for this call.
+    pub budget: CallBudget,
+}
+
+impl Default for DistributePiecewiseOptions {
+    fn default() -> DistributePiecewiseOptions {
+        DistributePiecewiseOptions {
+            maximum_branches: None,
+            budget: CallBudget::default(),
+        }
+    }
+}
 
 /// Options for `equal_to`.
 #[derive(Clone, Debug, PartialEq)]
@@ -237,6 +258,14 @@ impl Default for AssumeOptions {
 
 /// Operations owned by `verin-conditions`, as methods on [`Ctx`].
 pub trait ConditionsOperations {
+    /// Lift piecewise values in strict arguments into a single ordered piecewise result.
+    ///
+    /// - `expression`: The expression to distribute over its piecewise values.
+    ///
+    /// Claim (`equivalence`): The result has the same value and definedness as the input.
+    /// No certificate: Distribution follows ordered branch selection; no certificate for this transformation is currently emitted.
+    fn distribute_piecewise(&self, expression: Expr, options: DistributePiecewiseOptions) -> Result<Expr, Error>;
+
     /// Returns the condition that this expression equals `other`.
     ///
     /// - `expression`: The left side.
@@ -345,6 +374,15 @@ pub trait ConditionsOperations {
 }
 
 macro_rules! methods { () => {
+    fn distribute_piecewise(&self, expression: Expr, options: DistributePiecewiseOptions) -> Result<Expr, Error> {
+        let DistributePiecewiseOptions { maximum_branches, budget } = options;
+        let result = self.typed_call(&DISTRIBUTE_PIECEWISE, &[
+            Value::Expr(expression),
+            match maximum_branches { Some(value) => Value::Integer(value), None => Value::Nothing },
+        ], budget, crate::CallResultKind::Expression)?;
+        into_expression("distribute_piecewise", result)
+    }
+
     fn equal_to(&self, expression: Expr, other: Expr, options: EqualToOptions) -> Result<Expr, Error> {
         let EqualToOptions { budget } = options;
         let result = self.typed_call(&EQUAL_TO, &[

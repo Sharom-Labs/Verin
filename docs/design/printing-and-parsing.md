@@ -176,7 +176,11 @@ baselines, stacks numerator over denominator, raises exponents, draws radical
 bars, and lays out matrix columns and piecewise cases. Unevaluated integrals show
 the differential; a limit's approach appears below `lim`. Width is measured in
 terminal cells rather than bytes: a combining accent takes no column and a wide
-character takes two. There is no parser for the 2-D form and no ASCII pretty form. Discrete sums and products print their bound expressions. Definite integrals
+character takes two. `to_text("pretty_ascii")` and `print("pretty_ascii")`
+explicitly use ASCII for the same layout. Widths include the full ASCII
+spellings (for example `alpha_1`); characters without an ASCII spelling are
+printed as `\u{hex}`. Neither 2-D form has a parser. Discrete sums and products
+print their bound expressions. Definite integrals
 have no corresponding expression shape in the engine yet.
 
 `to_latex()` is source without display delimiters. The bundled registry's heads

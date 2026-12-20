@@ -179,3 +179,46 @@ def test_operator_linearity_and_code_for_constant_maps():
     captured = Operator.from_formula(lambda f: _operator_input)
     assert captured(q1) == _operator_input
     assert eval(repr(captured), globals() | locals()) == captured
+
+
+def test_table_function_uses_exact_keys_and_leaves_misses_unevaluated():
+    from fractions import Fraction
+    from verin import Integer, Rational
+
+    table = Function.from_table({(1, 2): 3, (Fraction(1, 2), 1): 7})
+    assert isinstance(table, Function)
+    assert table(1, 2) == Expression.parse("3")
+    assert table(Expression.parse("1/2"), 1) == Expression.parse("7")
+    assert table(2, 1) != table(1, 2)
+    assert not isinstance(table(2, 1), Integer)
+    z = Symbol("table_lookup_arg")
+    assert table(z, 2).substitute({z: 1}) == Integer(3)
+    assert eval(repr(table(2, 1))) == table(2, 1)
+    with pytest.raises(InvalidArgument):
+        table(1)
+    with pytest.raises(InvalidArgument, match="arity"):
+        Function.from_table({(1,): 2, (1, 2): 3})
+
+
+def test_table_function_survives_round_trip_and_workspace_translation(tmp_path):
+    from verin import Integer, save
+
+    table = Function.from_table({(2,): 3, (1,): 5})
+    assert table == Function.from_table({(1,): 5, (2,): 3})
+    assert eval(repr(table)) == table
+    path = tmp_path / "table.verin"
+    save(path, table=table)
+    with Workspace():
+        restored = load(path, merge=True)["table"]
+        assert isinstance(restored, Function)
+        assert restored(1) == Integer(5)
+        assert restored(2) == Integer(3)
+
+
+def test_nullary_table_function():
+    from verin import Integer
+
+    table = Function.from_table({(): 13})
+    assert table() == Integer(13)
+    with pytest.raises(InvalidArgument):
+        table(1)

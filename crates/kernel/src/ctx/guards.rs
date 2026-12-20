@@ -1,8 +1,59 @@
 use crate::handles::Handles;
 use crate::node::Node;
-use crate::{BuiltinFunction, Ctx, Error, ErrorKind, Expr, Facts};
+use crate::workspace::guard_memo::GuardMemo;
+use crate::{BuiltinFunction, Ctx, Error, ErrorKind, Expr, Facts, GuardRewriteHead};
 
 impl<'w> Ctx<'w> {
+    #[cold]
+    #[inline(never)]
+    pub(crate) fn rewrite_guarded_call(
+        &self,
+        head: GuardRewriteHead,
+        args: &[Expr],
+        guards: &[Expr],
+    ) -> Result<Option<Expr>, Error> {
+        if self.assumed.is_some() || args.len() < 2 {
+            return Ok(None);
+        }
+        let Some(rewrite) = self.registry().guard_rewrite else {
+            return Ok(None);
+        };
+        let mut sorted = Handles::with_capacity(guards.len());
+        sorted.extend_from_slice(guards);
+        sorted.as_mut_slice().sort_unstable_by_key(|e| e.index());
+        let mut unique = 0;
+        for i in 0..sorted.len() {
+            let guard = sorted.as_slice()[i];
+            if unique == 0 || sorted.as_slice()[unique - 1] != guard {
+                sorted.as_mut_slice()[unique] = guard;
+                unique += 1;
+            }
+        }
+        sorted.truncate(unique);
+        rewrite(self, head, args, sorted.as_slice())
+    }
+
+    /// A cheap sibling rebuild already performed under these conditions.
+    /// Recording replays the rebuild, so construction steps are not lost.
+    #[doc(hidden)]
+    pub fn guard_rewrite_cached(&self, guards: &[Expr], value: Expr) -> Option<Expr> {
+        if self.recording() {
+            return None;
+        }
+        self.workspace.guard_memo.get()?.get(guards, value)
+    }
+
+    /// Remembers a rewrite in the current workspace and generation only.
+    #[doc(hidden)]
+    pub fn remember_guard_rewrite(&self, guards: &[Expr], value: Expr, result: Expr) {
+        if !self.recording() {
+            self.workspace
+                .guard_memo
+                .get_or_init(|| GuardMemo::new(self.workspace.engine_memory().clone()))
+                .set(guards, value, result);
+        }
+    }
+
     /// Attaches conditions to a value (the mechanism behind `.assume` and
     /// construction guards). Conditions already proved by facts are dropped
     /// by the rules that produce them, not here.

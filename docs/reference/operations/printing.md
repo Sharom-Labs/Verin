@@ -16,7 +16,7 @@ Returns the expression as text in the chosen form (the engine side of str, print
 | Parameter | Type | Default | Description |
 | --- | --- | --- | --- |
 | `expression` | `expression` | Required | The expression to print. |
-| `form` | `optional[choice[pretty, latex, code]]` | Absent | The one-line form when absent, or a 2-D layout, LaTeX source, or code. |
+| `form` | `optional[choice[pretty, latex, code, pretty_ascii]]` | Absent | The one-line form when absent; `pretty` and `pretty_ascii` select the Unicode and ASCII 2-D layouts. |
 
 ## `to_python`
 

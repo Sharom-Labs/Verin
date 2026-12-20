@@ -16,7 +16,7 @@ fn methods_call_the_one_native_entry_point_with_every_argument() {
     let printing = python(&declared(["to_text"]), "printing.py");
     assert!(printing.contains("class PrintingMethods:"));
     assert!(printing.contains(
-        "    def to_text(self, form: Literal[\"pretty\", \"latex\", \"code\"] | None = None, *, budget: timedelta | dict[str, int | timedelta] | None = None) -> str | Expression:"
+        "    def to_text(self, form: Literal[\"pretty\", \"latex\", \"code\", \"pretty_ascii\"] | None = None, *, budget: timedelta | dict[str, int | timedelta] | None = None) -> str | Expression:"
     ));
     assert!(
         printing.contains("        return _verin.call(\"to_text\", self, form, budget=budget)")

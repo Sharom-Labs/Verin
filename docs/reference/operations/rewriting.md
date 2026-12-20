@@ -4,6 +4,33 @@
 
 [All areas](index.md) · Implemented by `verin-rewriting`.
 
+## `sequence_pattern_variable`
+
+A pattern placeholder for a consecutive run of arguments, spliced when the rule is applied.
+
+- Python: `SequencePatternVariable(…)`
+- Rust: `ctx.sequence_pattern_variable(…)`
+- C: `verin_sequence_pattern_variable(…)`
+- Result: `sequence pattern variable`
+
+| Parameter | Type | Default | Description |
+| --- | --- | --- | --- |
+| `name` | `text` | Required | The placeholder's name, unique within a rule. |
+| `minimum` | `integer` | `0` | Use 0 to allow an empty run or 1 to require at least one argument. |
+
+## `function.from_table`
+
+Build a pure lookup function. A call with no exact table key remains unevaluated.
+
+- Python: `Function.from_table(…)`
+- Rust: `ctx.function_from_table(…)`
+- C: `verin_function_from_table(…)`
+- Result: `function`
+
+| Parameter | Type | Default | Description |
+| --- | --- | --- | --- |
+| `table` | `mapping[list[expression], expression]` | Required | A nonempty mapping from exact argument tuples of one arity to expression values. |
+
 ## `hold`
 
 Marks a piece to leave uncombined, without changing its mathematical value.

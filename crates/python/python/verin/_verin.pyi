@@ -13,7 +13,7 @@ from verin._operations._services import EvaluationMethods, RecordingMethods, Wor
 from verin._operations._types import ExpressionMethods
 from verin._operations.numeric import NumericApproximationMethods, NumericComplexIntervalMethods, NumericFloatMethods
 
-Form = Literal["pretty", "latex", "code"]
+Form = Literal["pretty", "pretty_ascii", "latex", "code"]
 Operand = Expression | int
 _ExactOperand = Operand | Fraction
 
@@ -69,7 +69,11 @@ class Symbol(Expression):
         quantity: object | None = None,
     ) -> Symbol: ...
 
-class Function(Expression):
+from verin._operations.rewriting import RewritingFunctionMethods, RewritingSequencePatternVariableMethods
+
+class SequencePatternVariable(Expression, RewritingSequencePatternVariableMethods): ...
+
+class Function(Expression, RewritingFunctionMethods):
     def __new__(
         cls,
         name: str,

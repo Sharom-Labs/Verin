@@ -52,6 +52,7 @@ pub(crate) enum Kind {
     ComplexInterval,
     NoLimit,
     Rule,
+    SequencePatternVariable,
     Symbol,
     InfiniteValue,
     Function,
@@ -172,6 +173,9 @@ pub(crate) struct NoLimit {}
 /// An expression binding a pattern, its replacement, and a condition.
 #[pyclass(module = "verin", extends = Expression, frozen)]
 pub(crate) struct Rule {}
+
+#[pyclass(module = "verin", extends = Expression, frozen)]
+pub(crate) struct SequencePatternVariable {}
 
 /// A value in its domain (by default `Complexes`).
 #[pyclass(module = "verin", name = "Symbol", extends = Expression, frozen)]
@@ -360,6 +364,9 @@ pub(crate) fn wrap(
         Kind::ComplexInterval => any(Py::new(py, base.add_subclass(ComplexInterval {}))),
         Kind::NoLimit => any(Py::new(py, base.add_subclass(NoLimit {}))),
         Kind::Rule => any(Py::new(py, base.add_subclass(Rule {}))),
+        Kind::SequencePatternVariable => {
+            any(Py::new(py, base.add_subclass(SequencePatternVariable {})))
+        }
         Kind::Symbol => any(Py::new(py, base.add_subclass(Symbol {}))),
         Kind::InfiniteValue => any(Py::new(py, base.add_subclass(InfiniteValue {}))),
         Kind::Function => any(Py::new(py, base.add_subclass(Function {}))),
@@ -415,6 +422,9 @@ fn class_of(ctx: &Ctx<'_>, e: Expr, node: NodeKind) -> Result<Kind, Error> {
         }
         NodeKind::Call(function) if Some(function) == no_limit_head() => Kind::NoLimit,
         NodeKind::Call(function) if Some(function) == rule_head() => Kind::Rule,
+        NodeKind::Call(function) if Some(function) == sequence_pattern_head() => {
+            Kind::SequencePatternVariable
+        }
         NodeKind::Call(function)
             if ctx
                 .registry()
@@ -496,6 +506,11 @@ fn numeric_approximation() -> Option<FunctionId> {
 fn no_limit_head() -> Option<FunctionId> {
     static ID: OnceLock<Option<FunctionId>> = OnceLock::new();
     *ID.get_or_init(|| verin::registry().function("no_limit"))
+}
+
+fn sequence_pattern_head() -> Option<FunctionId> {
+    static ID: OnceLock<Option<FunctionId>> = OnceLock::new();
+    *ID.get_or_init(|| verin::registry().function("sequence_pattern_variable"))
 }
 
 fn rule_head() -> Option<FunctionId> {

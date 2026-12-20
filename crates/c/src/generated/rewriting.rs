@@ -18,6 +18,21 @@ use crate::{calls, raw};
 /// The operations' descriptions, for `verin_operation_call` and `verin_declared_operation_*`.
 pub(crate) const OPERATIONS: &[OperationInfo] = &[
     OperationInfo {
+        name: c"sequence_pattern_variable",
+        parameters: &[
+            ParameterInfo { name: c"name", kind: c"text", default: None },
+            ParameterInfo { name: c"minimum", kind: c"integer", default: Some(DefaultValue::Integer(0)) },
+        ],
+        result: c"sequence pattern variable",
+    },
+    OperationInfo {
+        name: c"function.from_table",
+        parameters: &[
+            ParameterInfo { name: c"table", kind: c"mapping[list[expression], expression]", default: None },
+        ],
+        result: c"function",
+    },
+    OperationInfo {
         name: c"hold",
         parameters: &[
             ParameterInfo { name: c"expression", kind: c"expression", default: None },
@@ -130,6 +145,137 @@ pub(crate) const OPERATIONS: &[OperationInfo] = &[
         result: c"list[expression]",
     },
 ];
+
+/// Options for `sequence_pattern_variable`. Start from `verin_sequence_pattern_variable_options_init`.
+#[repr(C)]
+pub struct verin_sequence_pattern_variable_options {
+    /// The struct's size, set by the init function.
+    pub size: usize,
+    /// Use 0 to allow an empty run or 1 to require at least one argument.
+    pub minimum: i64,
+    pub budget: *const crate::CallBudget,
+}
+
+/// Fills `options` with the declared defaults.
+///
+/// # Safety
+///
+/// `options` is null or valid for one write of `verin_sequence_pattern_variable_options`.
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn verin_sequence_pattern_variable_options_init(options: *mut verin_sequence_pattern_variable_options) {
+    let defaults = verin_sequence_pattern_variable_options {
+        size: size_of::<verin_sequence_pattern_variable_options>(),
+        minimum: 0,
+        budget: std::ptr::null(),
+    };
+    // SAFETY: `options` is null or writable, as the header's contract requires.
+    unsafe { raw::clear(options, defaults) }
+}
+
+/// `verin_sequence_pattern_variable_options` (null for the defaults) as the typed API's options.
+///
+/// # Safety
+///
+/// `options` is null or an initialized `verin_sequence_pattern_variable_options` of at least its `size` bytes.
+unsafe fn sequence_pattern_variable_options(ctx: &Ctx<'_>, options: *const verin_sequence_pattern_variable_options) -> Result<SequencePatternVariableOptions, Error> {
+    let mut chosen = SequencePatternVariableOptions::default();
+    let _ = ctx;
+    // SAFETY: fields are read only within the struct's `size`, as the header's contract requires.
+    unsafe {
+        let size = raw::options_size(options);
+        if let Some(value) = raw::field::<_, i64>(options, size, offset_of!(verin_sequence_pattern_variable_options, minimum)) { chosen.minimum = Integer::from_i64(value); }
+        if let Some(budget) = raw::field::<_, *const crate::CallBudget>(options, size, offset_of!(verin_sequence_pattern_variable_options, budget)) {
+            chosen.budget = crate::CallBudget::read(budget)?;
+        }
+    }
+    Ok(chosen)
+}
+
+/// A pattern placeholder for a consecutive run of arguments, spliced when the rule is applied.
+///
+/// # Safety
+///
+/// The header's contract: `ctx` is null or a live context used by this thread only; pointer arguments are null or valid for their documented use.
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn verin_sequence_pattern_variable(
+    ctx: *const Context,
+    name: *const c_char,
+    name_length: usize,
+    options: *const verin_sequence_pattern_variable_options,
+    result: *mut u64,
+) -> Status {
+    // SAFETY: every pointer is null or valid for its documented use, as the header's contract requires of the caller.
+    unsafe {
+        calls::expression(ctx, result, |ctx| {
+            let name = raw::text(name, name_length, "name")?;
+            let options = sequence_pattern_variable_options(ctx, options)?;
+            ctx.sequence_pattern_variable(name, options)
+        })
+    }
+}
+
+/// Options for `function.from_table`. Start from `verin_function_from_table_options_init`.
+#[repr(C)]
+pub struct verin_function_from_table_options {
+    /// The struct's size, set by the init function.
+    pub size: usize,
+    pub budget: *const crate::CallBudget,
+}
+
+/// Fills `options` with the declared defaults.
+///
+/// # Safety
+///
+/// `options` is null or valid for one write of `verin_function_from_table_options`.
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn verin_function_from_table_options_init(options: *mut verin_function_from_table_options) {
+    let defaults = verin_function_from_table_options {
+        size: size_of::<verin_function_from_table_options>(),
+        budget: std::ptr::null(),
+    };
+    // SAFETY: `options` is null or writable, as the header's contract requires.
+    unsafe { raw::clear(options, defaults) }
+}
+
+/// `verin_function_from_table_options` (null for the defaults) as the typed API's options.
+///
+/// # Safety
+///
+/// `options` is null or an initialized `verin_function_from_table_options` of at least its `size` bytes.
+unsafe fn function_from_table_options(ctx: &Ctx<'_>, options: *const verin_function_from_table_options) -> Result<FunctionFromTableOptions, Error> {
+    let mut chosen = FunctionFromTableOptions::default();
+    let _ = ctx;
+    // SAFETY: fields are read only within the struct's `size`, as the header's contract requires.
+    unsafe {
+        let size = raw::options_size(options);
+        if let Some(budget) = raw::field::<_, *const crate::CallBudget>(options, size, offset_of!(verin_function_from_table_options, budget)) {
+            chosen.budget = crate::CallBudget::read(budget)?;
+        }
+    }
+    Ok(chosen)
+}
+
+/// Build a pure lookup function. A call with no exact table key remains unevaluated.
+///
+/// # Safety
+///
+/// The header's contract: `ctx` is null or a live context used by this thread only; pointer arguments are null or valid for their documented use.
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn verin_function_from_table(
+    ctx: *const Context,
+    table: *const Value,
+    options: *const verin_function_from_table_options,
+    result: *mut u64,
+) -> Status {
+    // SAFETY: every pointer is null or valid for its documented use, as the header's contract requires of the caller.
+    unsafe {
+        calls::expression(ctx, result, |ctx| {
+            let table = required_from::<Vec<(Vec<Expr>, Expr)>>(ctx, raw::object(table), "table")?;
+            let options = function_from_table_options(ctx, options)?;
+            ctx.function_from_table(&table, options)
+        })
+    }
+}
 
 /// Options for `hold`. Start from `verin_hold_options_init`.
 #[repr(C)]

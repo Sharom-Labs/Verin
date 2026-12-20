@@ -6,3 +6,5 @@ mod assume;
 mod relations;
 
 mod decisions;
+
+mod piecewise;

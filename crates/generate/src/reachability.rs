@@ -195,7 +195,10 @@ fn c_cases(operations: &[&Operation], probes: &[Call<'_>]) -> String {
 
 fn probe(operation: &Operation) -> Call<'_> {
     let (arguments, expected) = if let Some(case) = example(operation) {
-        (case.arguments.to_vec(), Some(case.expected))
+        (
+            case.arguments.to_vec(),
+            (!case.expected.is_empty()).then_some(case.expected),
+        )
     } else {
         (
             operation
@@ -226,12 +229,20 @@ struct Example {
 fn example(operation: &Operation) -> Option<Example> {
     use Input::{Expr as E, Text as T};
     let (arguments, expected): (&[_], _) = match operation.name {
+        "function.from_table" => (
+            &[Input::List(&[Input::List(&[
+                Input::List(&[E("1"), E("2")]),
+                E("3"),
+            ])])],
+            "",
+        ),
         "expand" => (&[E("(x+1)^2")], "x^2+2*x+1"),
         "minimal_polynomial" => (&[E("sqrt(2)"), E("x")], "x^2-2"),
         "derivative" => (&[E("x^3"), E("x")], "3*x^2"),
         "less_than" => (&[E("x"), E("3")], "x<3"),
         "pi" => (&[], "pi"),
         "arctan_xy" => (&[E("1"), E("1")], "pi/4"),
+        "lambert_w" => (&[E("E"), E("0")], "1"),
         "integrate" => (&[E("x"), E("x")], "x^2/2"),
         "determinant" => (&[E("matrix((1,2),(3,4))")], "-2"),
         "exact" => (&[T("1e-1")], "1/10"),
@@ -248,6 +259,7 @@ fn example(operation: &Operation) -> Option<Example> {
             "ComplexInterval(Interval(1,2,false,false),Interval(3,4,false,false))",
         ),
         "operator.apply" => (&[E("Operator((f ↦ f))"), E("sin")], "sin"),
+        "nominal" => (&[T("earth_mass_parameter")], "398600400000000[m^3/s^2]"),
         "unit" => (&[T("m")], "[m]"),
         "convert_units" => (&[E("1[km]"), E("[m]")], "1000[m]"),
         "parse" => (&[T("2*x+x")], "3*x"),

@@ -93,7 +93,7 @@ fn run(
     session: &Session<'_, '_>,
     equations: &[Expr],
     unknowns: &[Expr],
-    method: SolveMethod,
+    method: &str,
 ) -> Result<String, Error> {
     let ctx = session.ctx();
     let zero = integer(ctx, 0)?;
@@ -103,7 +103,7 @@ fn run(
     }
     let system = ctx.construct_builtin(BuiltinFunction::And, &parts)?;
     let options = SolveOptions {
-        method,
+        method: (method != "auto").then(|| vec![method.into()]),
         ..Default::default()
     };
     let result = session.measure(|| ctx.force(ctx.solve(system, unknowns, options)?))?;
@@ -137,7 +137,7 @@ pub fn cubic_fit(session: &Session<'_, '_>) -> Result<String, Error> {
             equations.push(sum);
         }
     }
-    run(session, &equations, &c, SolveMethod::Auto)
+    run(session, &equations, &c, "auto")
 }
 
 /// The leading `n` rows of `M` against the unknowns `x0, …`, times `y`
@@ -146,7 +146,7 @@ fn rational_system(
     session: &Session<'_, '_>,
     n: usize,
     symbol_factor: bool,
-    method: SolveMethod,
+    method: &str,
 ) -> Result<String, Error> {
     let ctx = session.ctx();
     let unknowns: Vec<Expr> = (0..n)
@@ -169,11 +169,7 @@ fn rational_system(
 }
 
 /// `xᵢ + yᵢ = 0`, `xᵢ − yᵢ + 1 = 0` for `i < n`, solved for `x…, y…`.
-fn sparse_system(
-    session: &Session<'_, '_>,
-    n: usize,
-    method: SolveMethod,
-) -> Result<String, Error> {
+fn sparse_system(session: &Session<'_, '_>, n: usize, method: &str) -> Result<String, Error> {
     let ctx = session.ctx();
     let (xs, ys) = pairs(ctx, n)?;
     let mut equations = Vec::with_capacity(2 * n);
@@ -198,7 +194,7 @@ fn sparse_polynomial_system(session: &Session<'_, '_>, n: usize) -> Result<Strin
         equations.push(ctx.add(ctx.add(x, y)?, integer(ctx, -2)?)?);
     }
     let unknowns: Vec<Expr> = xs.into_iter().chain(ys).collect();
-    run(session, &equations, &unknowns, SolveMethod::Auto)
+    run(session, &equations, &unknowns, "auto")
 }
 
 fn pairs(ctx: &Ctx<'_>, n: usize) -> Result<(Vec<Expr>, Vec<Expr>), Error> {
@@ -222,26 +218,26 @@ macro_rules! sized {
 }
 
 sized! {
-    rational_1 => rational_system(1, false, SolveMethod::Auto);
-    rational_3 => rational_system(3, false, SolveMethod::Auto);
-    rational_5 => rational_system(5, false, SolveMethod::Auto);
-    rational_10 => rational_system(10, false, SolveMethod::Auto);
-    rational_gauss_1 => rational_system(1, false, SolveMethod::Gauss);
-    rational_gauss_3 => rational_system(3, false, SolveMethod::Gauss);
-    rational_gauss_5 => rational_system(5, false, SolveMethod::Gauss);
-    rational_gauss_10 => rational_system(10, false, SolveMethod::Gauss);
-    rational_symbol_1 => rational_system(1, true, SolveMethod::Auto);
-    rational_symbol_3 => rational_system(3, true, SolveMethod::Auto);
-    rational_symbol_5 => rational_system(5, true, SolveMethod::Auto);
-    rational_symbol_gauss_1 => rational_system(1, true, SolveMethod::Gauss);
-    rational_symbol_gauss_3 => rational_system(3, true, SolveMethod::Gauss);
-    rational_symbol_gauss_5 => rational_system(5, true, SolveMethod::Gauss);
-    sparse_10 => sparse_system(10, SolveMethod::Auto);
-    sparse_20 => sparse_system(20, SolveMethod::Auto);
-    sparse_30 => sparse_system(30, SolveMethod::Auto);
-    sparse_gauss_10 => sparse_system(10, SolveMethod::Gauss);
-    sparse_gauss_20 => sparse_system(20, SolveMethod::Gauss);
-    sparse_gauss_30 => sparse_system(30, SolveMethod::Gauss);
+    rational_1 => rational_system(1, false, "auto");
+    rational_3 => rational_system(3, false, "auto");
+    rational_5 => rational_system(5, false, "auto");
+    rational_10 => rational_system(10, false, "auto");
+    rational_gauss_1 => rational_system(1, false, "gauss");
+    rational_gauss_3 => rational_system(3, false, "gauss");
+    rational_gauss_5 => rational_system(5, false, "gauss");
+    rational_gauss_10 => rational_system(10, false, "gauss");
+    rational_symbol_1 => rational_system(1, true, "auto");
+    rational_symbol_3 => rational_system(3, true, "auto");
+    rational_symbol_5 => rational_system(5, true, "auto");
+    rational_symbol_gauss_1 => rational_system(1, true, "gauss");
+    rational_symbol_gauss_3 => rational_system(3, true, "gauss");
+    rational_symbol_gauss_5 => rational_system(5, true, "gauss");
+    sparse_10 => sparse_system(10, "auto");
+    sparse_20 => sparse_system(20, "auto");
+    sparse_30 => sparse_system(30, "auto");
+    sparse_gauss_10 => sparse_system(10, "gauss");
+    sparse_gauss_20 => sparse_system(20, "gauss");
+    sparse_gauss_30 => sparse_system(30, "gauss");
     sparse_polynomial_1 => sparse_polynomial_system(1);
     sparse_polynomial_2 => sparse_polynomial_system(2);
     sparse_polynomial_3 => sparse_polynomial_system(3);

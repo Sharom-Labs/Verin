@@ -127,6 +127,20 @@ theorem arcsinNotAlwaysReal : ¬ ∀ x : ℝ, (arcsin x).im = 0 := by
   simp at bad
   rcases bad with b | b | b <;> linarith [Real.sqrt_nonneg 3]
 
+/-- The factor `i` is required in the rotated sine, even at πi/2. -/
+theorem sinhImaginaryNotSine : sinh ((pi / 2 : ℂ) * I) ≠ sin (pi / 2) := by
+  have hs : sin (pi / 2 : ℂ) = 1 := by
+    simpa [div_eq_mul_inv, mul_comm] using sinPiDivTwo
+  rw [sinhImaginary, hs, mul_one]
+  intro h
+  have him := congrArg Complex.im h
+  norm_num at him
+
+/-- The hyperbolic cosine's imaginary period is not πi. -/
+theorem coshImaginaryNotPiPeriodic : cosh (pi * I) ≠ cosh (0 * I) := by
+  rw [coshImaginary, coshImaginary, Complex.cos_pi, Complex.cos_zero]
+  norm_num
+
 /-- Mathlib's `tanh (πi/2) = 0` is junk: Verin's `tanh` is undefined there. -/
 theorem tanhPoleNotZero : tanhValue ((pi / 2 : ℂ) * I) ≠ some 0 := by
   simp [tanhValue, TanhDefined, Complex.cosh_mul_I, Complex.cos_pi_div_two]

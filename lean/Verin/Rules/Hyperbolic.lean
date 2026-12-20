@@ -86,6 +86,22 @@ theorem tanhNegate (z : ℂ) : tanhValue (-z) = (tanhValue z).map (fun t => -t) 
   · simp [tanhValue, TanhDefined, Complex.cosh_neg, h]
   · simp [tanhValue, TanhDefined, Complex.cosh_neg, Complex.sinh_neg, h, neg_div]
 
+/-- Rotate an imaginary argument to the circular sine. -/
+theorem sinhImaginary (z : ℂ) : sinh (z * I) = I * sin z := by
+  rw [Complex.sinh_mul_I, mul_comm]
+
+/-- Rotate an imaginary argument to the circular cosine. -/
+theorem coshImaginary (z : ℂ) : cosh (z * I) = cos z :=
+  Complex.cosh_mul_I z
+
+/-- Rotation preserves the pole, not Mathlib's junk value at the pole. -/
+theorem tanhImaginary (z : ℂ) : tanhValue (z * I) = (tanValue z).map (I * ·) := by
+  classical
+  by_cases h : cos z = 0
+  · simp [tanhValue, TanhDefined, tanValue, TanDefined, coshImaginary, h]
+  · rw [tanhAt _ (by rwa [coshImaginary]), tanAt _ h, sinhImaginary, coshImaginary]
+    simp [mul_div_assoc]
+
 /-- At the logarithm of a nonzero number: `exp (log r) = r`. -/
 theorem sinhLog (r : ℂ) (hr : r ≠ 0) : sinh (log r) = (r - r⁻¹) / 2 := by
   have e := Complex.two_sinh (log r)

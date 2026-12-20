@@ -7,13 +7,15 @@ use verin_kernel::{Ctx, Error, Expr, Integer, Value};
 use crate::{CallBudget, IncompletePart, Lazy, OperationCache, TypedCall, into_bool, into_expression, into_integer, into_list, into_text, lazy_call};
 
 /// The operations this area declares, for `RegistryBuilder::finish`.
-pub(crate) const OPERATION_NAMES: &[&str] = &["hold", "pattern_variable", "pattern_variables", "rule", "as_equation", "replace_matching", "free_symbols", "is_complete", "incomplete_parts", "describe", "operation_count", "substitute", "substitute_exact", "lift_repeated"];
+pub(crate) const OPERATION_NAMES: &[&str] = &["sequence_pattern_variable", "function.from_table", "hold", "pattern_variable", "pattern_variables", "rule", "as_equation", "replace_matching", "free_symbols", "is_complete", "incomplete_parts", "describe", "operation_count", "substitute", "substitute_exact", "lift_repeated"];
 
 /// The operations whose calls may be answered from a result cache.
-pub(crate) const CACHEABLE_OPERATIONS: &[&str] = &[];
+pub(crate) const CACHEABLE_OPERATIONS: &[&str] = &["function.from_table"];
 
 /// The declared parameter types of this area's operations, for bindings.
 pub(crate) const OPERATION_SIGNATURES: &[crate::OperationSignature] = &[
+    crate::OperationSignature { name: "sequence_pattern_variable", parameters: &[crate::ParameterType::Text, crate::ParameterType::Integer], pending_class: crate::PendingClass::Expression, result: crate::CallResultKind::Expression },
+    crate::OperationSignature { name: "function.from_table", parameters: &[crate::ParameterType::Mapping(&crate::ParameterType::List(&crate::ParameterType::Expression), &crate::ParameterType::Expression)], pending_class: crate::PendingClass::Expression, result: crate::CallResultKind::Expression },
     crate::OperationSignature { name: "hold", parameters: &[crate::ParameterType::Expression], pending_class: crate::PendingClass::Expression, result: crate::CallResultKind::Expression },
     crate::OperationSignature { name: "pattern_variable", parameters: &[crate::ParameterType::Text, crate::ParameterType::Optional(&crate::ParameterType::Expression), crate::ParameterType::Optional(&crate::ParameterType::PatternMatch), crate::ParameterType::Optional(&crate::ParameterType::Expression)], pending_class: crate::PendingClass::Expression, result: crate::CallResultKind::Expression },
     crate::OperationSignature { name: "pattern_variables", parameters: &[crate::ParameterType::Text, crate::ParameterType::Optional(&crate::ParameterType::Expression), crate::ParameterType::Optional(&crate::ParameterType::PatternMatch), crate::ParameterType::Optional(&crate::ParameterType::Expression)], pending_class: crate::PendingClass::Expression, result: crate::CallResultKind::Other },
@@ -29,6 +31,10 @@ pub(crate) const OPERATION_SIGNATURES: &[crate::OperationSignature] = &[
     crate::OperationSignature { name: "substitute_exact", parameters: &[crate::ParameterType::Expression, crate::ParameterType::Mapping(&crate::ParameterType::Expression, &crate::ParameterType::Expression)], pending_class: crate::PendingClass::Expression, result: crate::CallResultKind::Expression },
     crate::OperationSignature { name: "lift_repeated", parameters: &[crate::ParameterType::Expression], pending_class: crate::PendingClass::Expression, result: crate::CallResultKind::Other },
 ];
+
+static SEQUENCE_PATTERN_VARIABLE: OperationCache = OperationCache::new("sequence_pattern_variable");
+
+static FUNCTION_FROM_TABLE: OperationCache = OperationCache::new("function.from_table");
 
 static HOLD: OperationCache = OperationCache::new("hold");
 
@@ -57,6 +63,39 @@ static SUBSTITUTE: OperationCache = OperationCache::new("substitute");
 static SUBSTITUTE_EXACT: OperationCache = OperationCache::new("substitute_exact");
 
 static LIFT_REPEATED: OperationCache = OperationCache::new("lift_repeated");
+
+/// Options for `sequence_pattern_variable`.
+#[derive(Clone, Debug, PartialEq)]
+pub struct SequencePatternVariableOptions {
+    /// Use 0 to allow an empty run or 1 to require at least one argument.
+    pub minimum: Integer,
+    /// Time and memory caps for this call.
+    pub budget: CallBudget,
+}
+
+impl Default for SequencePatternVariableOptions {
+    fn default() -> SequencePatternVariableOptions {
+        SequencePatternVariableOptions {
+            minimum: Integer::from_i64(0),
+            budget: CallBudget::default(),
+        }
+    }
+}
+
+/// Options for `function.from_table`.
+#[derive(Clone, Debug, PartialEq)]
+pub struct FunctionFromTableOptions {
+    /// Time and memory caps for this call.
+    pub budget: CallBudget,
+}
+
+impl Default for FunctionFromTableOptions {
+    fn default() -> FunctionFromTableOptions {
+        FunctionFromTableOptions {
+            budget: CallBudget::default(),
+        }
+    }
+}
 
 /// Options for `hold`.
 #[derive(Clone, Debug, PartialEq)]
@@ -300,6 +339,22 @@ impl Default for LiftRepeatedOptions {
 
 /// Operations owned by `verin-rewriting`, as methods on [`Ctx`].
 pub trait RewritingOperations {
+    /// A pattern placeholder for a consecutive run of arguments, spliced when the rule is applied.
+    ///
+    /// - `name`: The placeholder's name, unique within a rule.
+    ///
+    /// No claim: Builds a pattern piece; a placeholder means nothing until a rule binds it.
+    /// No certificate: There is no claim to certify.
+    fn sequence_pattern_variable(&self, name: &str, options: SequencePatternVariableOptions) -> Result<Expr, Error>;
+
+    /// Build a pure lookup function. A call with no exact table key remains unevaluated.
+    ///
+    /// - `table`: A nonempty mapping from exact argument tuples of one arity to expression values.
+    ///
+    /// No claim: Defines a function by its exact entries.
+    /// No certificate: There is no claim to certify.
+    fn function_from_table(&self, table: &[(Vec<Expr>, Expr)], options: FunctionFromTableOptions) -> Result<Expr, Error>;
+
     /// Marks a piece to leave uncombined, without changing its mathematical value.
     ///
     /// - `expression`: The piece to leave uncombined.
@@ -418,6 +473,21 @@ pub trait RewritingOperations {
 }
 
 macro_rules! methods { () => {
+    fn sequence_pattern_variable(&self, name: &str, options: SequencePatternVariableOptions) -> Result<Expr, Error> {
+        let SequencePatternVariableOptions { minimum, budget } = options;
+        let result = self.typed_call(&SEQUENCE_PATTERN_VARIABLE, &[
+            Value::Text(name.to_owned()),
+            Value::Integer(minimum),
+        ], budget, crate::CallResultKind::Expression)?;
+        into_expression("sequence_pattern_variable", result)
+    }
+
+    fn function_from_table(&self, table: &[(Vec<Expr>, Expr)], options: FunctionFromTableOptions) -> Result<Expr, Error> {
+        let FunctionFromTableOptions { budget } = options;
+        let result = self.typed_call(&FUNCTION_FROM_TABLE, &[Value::List(table.iter().map(|(key, value)| Value::List(vec![Value::List(key.iter().map(|item| Value::Expr(*item)).collect()), Value::Expr(*value)])).collect())], budget, crate::CallResultKind::Expression)?;
+        into_expression("function.from_table", result)
+    }
+
     fn hold(&self, expression: Expr, options: HoldOptions) -> Result<Expr, Error> {
         let HoldOptions { budget } = options;
         let result = self.typed_call(&HOLD, &[Value::Expr(expression)], budget, crate::CallResultKind::Expression)?;

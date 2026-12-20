@@ -69,3 +69,53 @@ def test_saved_and_loaded(tmp_path):
     e = Piecewise((x / x, y.greater_than(0)), (x, y.equal_to(0)), otherwise=y)
     save(tmp_path / "piecewise.verin", value=e, include_cache=False)
     assert load(tmp_path / "piecewise.verin", merge=True)["value"] == e
+
+
+def test_distribution_counts_lexicographic_products_and_preserves_the_original_at_the_cap():
+    from verin import InvalidArgument, Reals
+
+    u, v = Symbol("piece_u", domain=Reals), Symbol("piece_v", domain=Reals)
+    a = Piecewise((2, u.greater_than(0)), otherwise=3)
+    b = Piecewise((2, v.greater_than(0)), otherwise=3)
+    e = a**b
+    folded = e.distribute_piecewise(maximum_branches=4)
+    assert folded.is_complete()
+    for p, q, expected in [(1, 1, 4), (1, 0, 8), (0, 1, 9), (0, 0, 27)]:
+        assert folded.substitute({u: p, v: q}) == Integer(expected)
+    stopped = e.distribute_piecewise(maximum_branches=3)
+    assert not stopped.is_complete()
+    [part] = stopped.incomplete_parts()
+    assert part.reason == "branch_limit"
+    assert "branch limit" in str(stopped)
+    assert stopped.distribute_piecewise(maximum_branches=4) == folded
+    assert Expression.parse(str(stopped)).distribute_piecewise() == folded
+    with pytest.raises(InvalidArgument, match="nonnegative"):
+        e.distribute_piecewise(maximum_branches=-1)
+
+
+def test_distribution_zips_identical_conditions_including_the_fallback():
+    c = x.equal_to(0)
+    e = Piecewise((2, c), otherwise=3) ** Piecewise((3, c), otherwise=2)
+    assert e.distribute_piecewise(maximum_branches=2) == Piecewise((8, c), otherwise=9)
+
+
+def test_distribution_does_not_fall_through_on_an_undefined_chosen_branch():
+    c, d = x.equal_to(0), y.equal_to(0)
+    denominator = Piecewise((0, d), otherwise=2)
+    e = Piecewise((1 / denominator, c), otherwise=5)
+    folded = e.distribute_piecewise()
+    assert folded.substitute({x: 1, y: 0}) == Integer(5)
+    assert folded.substitute({x: 0, y: 1}) == Integer(1) / 2
+    with pytest.raises(Undefined):
+        folded.substitute({x: 0, y: 0})
+
+
+def test_distribution_does_not_read_a_nested_test_in_an_unselected_branch():
+    branch = Piecewise((7, (1 / y).greater_than(0)), otherwise=8)
+    e = Piecewise((branch + 1, x.equal_to(0)), otherwise=10)
+    folded = e.distribute_piecewise()
+    assert folded.substitute({x: 1, y: 0}) == Integer(10)
+    assert folded.substitute({x: 0, y: 1}) == Integer(8)
+    assert folded.substitute({x: 0, y: -1}) == Integer(9)
+    with pytest.raises(Undefined):
+        folded.substitute({x: 0, y: 0})

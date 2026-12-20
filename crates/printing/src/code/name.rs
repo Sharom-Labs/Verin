@@ -42,6 +42,7 @@ pub(super) fn bare_symbol(ctx: &Ctx<'_>, name: &str, decorations: &Decorations) 
                 | "Operator"
                 | "Rational"
                 | "Rule"
+                | "SequencePatternVariable"
                 | "Slot"
                 | "Symbol"
                 | "Tuple"

@@ -75,6 +75,17 @@ EXPRESSION_METHODS = (ElementaryFunctionsMethods,)
 CONDITION_METHODS = ()
 
 
+def lambert_w(z: _ExactOperand, branch: _ExactOperand = 0, *, budget: timedelta | dict[str, int | timedelta] | None = None) -> Expression:
+    """Returns the selected branch of the Lambert W function.
+
+    Args:
+        z: The argument of the inverse of `w*exp(w)`.
+        branch: An integer or a symbol declared in Integers (Python default: 0).
+        budget: Time and/or process memory caps for this call.
+    """
+    return _verin.call("lambert_w", z, branch, budget=budget)
+
+
 def log(expression: _ExactOperand, *, budget: timedelta | dict[str, int | timedelta] | None = None) -> Expression:
     """Returns the principal natural logarithm (undefined at zero).
 
@@ -288,4 +299,4 @@ E: NamedConstant = _verin.call("e")
 I: NamedConstant = _verin.call("i")
 """The exact imaginary unit, the principal square root of -1."""
 
-__all__ = ["ElementaryFunctionsMethods", "log", "sin", "cos", "tan", "sqrt", "arcsin", "arccos", "arctan", "sinh", "cosh", "tanh", "arsinh", "arcosh", "artanh", "sec", "csc", "cot", "sech", "csch", "coth", "pi", "E", "I"]
+__all__ = ["ElementaryFunctionsMethods", "lambert_w", "log", "sin", "cos", "tan", "sqrt", "arcsin", "arccos", "arctan", "sinh", "cosh", "tanh", "arsinh", "arcosh", "artanh", "sec", "csc", "cot", "sech", "csch", "coth", "pi", "E", "I"]

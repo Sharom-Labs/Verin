@@ -1,3 +1,4 @@
+pub(crate) mod guard_memo;
 mod ids;
 
 use std::sync::{Arc, OnceLock};
@@ -20,6 +21,7 @@ pub struct Workspace {
     generation: u16,
     store: Store,
     result_cache: OnceLock<Arc<dyn ResultCache>>,
+    pub(crate) guard_memo: OnceLock<guard_memo::GuardMemo>,
 }
 
 impl Workspace {
@@ -39,6 +41,7 @@ impl Workspace {
             memory,
             generation,
             result_cache: OnceLock::new(),
+            guard_memo: OnceLock::new(),
         }
     }
 
@@ -109,6 +112,7 @@ impl Workspace {
     pub fn restart(&mut self) {
         self.generation = self.generation.wrapping_add(1);
         self.store = Store::new(self.memory.clone());
+        self.guard_memo.take();
     }
 
     pub(crate) fn store(&self) -> &Store {

@@ -223,7 +223,7 @@ declarations are described at run time: `verin_declared_operation_count`,
 `_name`, `_result_type`, `_parameter_count`, `_parameter_name`,
 `_parameter_type`, and `_parameter_default` (a value). Types are spelled
 `expression`, `list[expression]`, `mapping[expression, expression]`,
-`optional[choice[pretty, latex, code]]`.
+`optional[choice[pretty, latex, code, pretty_ascii]]`.
 
 ## Safety inside the library
 

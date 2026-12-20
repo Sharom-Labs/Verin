@@ -18,11 +18,11 @@ class PrintingMethods:
 
     __slots__ = ()
 
-    def to_text(self, form: Literal["pretty", "latex", "code"] | None = None, *, budget: timedelta | dict[str, int | timedelta] | None = None) -> str | Expression:
+    def to_text(self, form: Literal["pretty", "latex", "code", "pretty_ascii"] | None = None, *, budget: timedelta | dict[str, int | timedelta] | None = None) -> str | Expression:
         """Returns the expression as text in the chosen form (the engine side of str, print, and to_latex).
 
         Args:
-            form: The one-line form when absent, or a 2-D layout, LaTeX source, or code.
+            form: The one-line form when absent; `pretty` and `pretty_ascii` select the Unicode and ASCII 2-D layouts.
             budget: Time and/or process memory caps for this call.
         """
         return _verin.call("to_text", self, form, budget=budget)

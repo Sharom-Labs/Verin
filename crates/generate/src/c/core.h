@@ -308,7 +308,7 @@ verin_status verin_operation_call_budgeted(verin_context* ctx, const char* name,
 
 /* The declared operations, for wrapping Verin from another language. Names
  * and type spellings ("expression", "list[expression]",
- * "optional[choice[pretty, latex, code]]") are static strings; indexes past
+ * "optional[choice[pretty, latex, code, pretty_ascii]]") are static strings; indexes past
  * the end give NULL or 0. */
 size_t verin_declared_operation_count(void);
 const char* verin_declared_operation_name(size_t operation, size_t* length);

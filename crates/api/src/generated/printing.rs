@@ -14,7 +14,7 @@ pub(crate) const CACHEABLE_OPERATIONS: &[&str] = &[];
 
 /// The declared parameter types of this area's operations, for bindings.
 pub(crate) const OPERATION_SIGNATURES: &[crate::OperationSignature] = &[
-    crate::OperationSignature { name: "to_text", parameters: &[crate::ParameterType::Expression, crate::ParameterType::Optional(&crate::ParameterType::Choice(&["pretty", "latex", "code"]))], pending_class: crate::PendingClass::Expression, result: crate::CallResultKind::Other },
+    crate::OperationSignature { name: "to_text", parameters: &[crate::ParameterType::Expression, crate::ParameterType::Optional(&crate::ParameterType::Choice(&["pretty", "latex", "code", "pretty_ascii"]))], pending_class: crate::PendingClass::Expression, result: crate::CallResultKind::Other },
     crate::OperationSignature { name: "to_python", parameters: &[crate::ParameterType::Expression], pending_class: crate::PendingClass::Expression, result: crate::CallResultKind::Other },
 ];
 
@@ -28,6 +28,7 @@ pub enum ToTextForm {
     Pretty,
     Latex,
     Code,
+    PrettyAscii,
 }
 
 impl ToTextForm {
@@ -37,6 +38,7 @@ impl ToTextForm {
             ToTextForm::Pretty => "pretty",
             ToTextForm::Latex => "latex",
             ToTextForm::Code => "code",
+            ToTextForm::PrettyAscii => "pretty_ascii",
         }
     }
 
@@ -46,6 +48,7 @@ impl ToTextForm {
             "pretty" => Some(ToTextForm::Pretty),
             "latex" => Some(ToTextForm::Latex),
             "code" => Some(ToTextForm::Code),
+            "pretty_ascii" => Some(ToTextForm::PrettyAscii),
             _ => None,
         }
     }
@@ -54,7 +57,7 @@ impl ToTextForm {
 /// Options for `to_text`.
 #[derive(Clone, Debug, PartialEq)]
 pub struct ToTextOptions {
-    /// The one-line form when absent, or a 2-D layout, LaTeX source, or code.
+    /// The one-line form when absent; `pretty` and `pretty_ascii` select the Unicode and ASCII 2-D layouts.
     pub form: Option<ToTextForm>,
     /// Time and memory caps for this call.
     pub budget: CallBudget,

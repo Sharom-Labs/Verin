@@ -120,6 +120,9 @@ fn visit(
                             "memory_limit",
                             "Try the call again with a larger memory budget or scope memory limit.",
                         ),
+                        PropertyValue::Text(reason) if reason == "branch_limit" => {
+                            ("branch_limit", "Try again with a larger maximum_branches.")
+                        }
                         PropertyValue::Text(reason) if reason == "interrupted" => (
                             "interrupted",
                             "Try the call again when it can run to completion.",

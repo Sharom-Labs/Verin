@@ -76,8 +76,17 @@ fn nominal_values() -> Vec<u8> {
         };
         assert_eq!(dimension.len(), 7, "invalid IAU dimension for {name}");
         assert!(name.bytes().all(|c| c.is_ascii_alphabetic()) && seen.insert(*name));
-        table.push(u8::try_from(name.len()).expect("short IAU identifier"));
-        table.extend(name.as_bytes());
+        // The source names double as Rust selector names; public lookups
+        // use their lower_snake_case spellings in all three bindings.
+        let mut key = String::with_capacity(name.len());
+        for (index, byte) in name.bytes().enumerate() {
+            if index != 0 && byte.is_ascii_uppercase() {
+                key.push('_');
+            }
+            key.push(char::from(byte.to_ascii_lowercase()));
+        }
+        table.push(u8::try_from(key.len()).expect("short IAU identifier"));
+        table.extend(key.as_bytes());
         for field in dimension {
             let exponent: i8 = field.parse().expect("integer dimension exponent");
             assert!((-21..=21).contains(&exponent));

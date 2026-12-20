@@ -5,6 +5,7 @@ import verin as v
 
 
 @pytest.mark.parametrize("owner, member, mode", [
+    ("verin", "nominal", "call"),
     ("verin", "unit", "call"),
     ("verin", "quantity_kind", "call"),
     ("verin", "unit_catalogue", "call"),
@@ -15,6 +16,10 @@ import verin as v
 ])
 def test_public_operation(public_operation, owner, member, mode):
     public_operation(owner, member, mode)
+
+
+def test_call_nominal():
+    assert v.nominal("earth_mass_parameter") == v.Expression.parse("398600400000000[m^3/s^2]")
 
 
 def test_call_unit():

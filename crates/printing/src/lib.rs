@@ -55,7 +55,9 @@ pub fn write_text(
         Form::OneLine => one_line::write(ctx, expression, out),
         Form::Code => code::write(ctx, expression, out),
         Form::Latex => latex::write(ctx, expression, out),
-        Form::Pretty => pretty::write(ctx, expression, out),
+        Form::Pretty | Form::PrettyAscii => {
+            pretty::write(ctx, expression, out, form == Form::PrettyAscii)
+        }
     }
 }
 

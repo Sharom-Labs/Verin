@@ -31,6 +31,8 @@ pub(crate) enum Pattern {
 pub(crate) enum CallKind {
     /// Argument by argument.
     Ordered,
+    /// The stored argument order, with runs bound as tuples.
+    SequenceOrdered,
     /// Associative but not commutative: bind consecutive arguments in order.
     AssociativeOrdered,
     /// Commutative: any pairing of pattern and subject arguments.
@@ -46,6 +48,7 @@ pub(crate) struct Variable {
     pub(crate) domain: DomainTest,
     pub(crate) restrict: Option<Restriction>,
     pub(crate) default: Option<Expr>,
+    pub(crate) minimum: Option<u8>,
 }
 
 #[derive(Clone, Copy, Debug)]
@@ -168,6 +171,7 @@ pub(crate) fn compile(
                 domain,
                 restrict,
                 default: placeholder.default,
+                minimum: placeholder.minimum,
             });
         }
         return Ok(Pattern::Variable(index));
@@ -194,8 +198,12 @@ pub(crate) fn compile(
             }
             Ok(Pattern::Call {
                 function,
+                kind: if compiled.iter().any(|p| minimum(p, variables).is_some()) {
+                    CallKind::SequenceOrdered
+                } else {
+                    kind
+                },
                 arguments: compiled.into_boxed_slice(),
-                kind,
             })
         }
         NodeView::Apply { head, arguments } => {
@@ -222,6 +230,14 @@ fn unsupported() -> Error {
     )
 }
 
+/// The sequence zero/one bound for a call argument, if it is a sequence.
+pub(super) fn minimum(p: &Pattern, variables: &[Option<Variable>]) -> Option<u8> {
+    match p {
+        Pattern::Variable(index) => variables[*index as usize].as_ref()?.minimum,
+        _ => None,
+    }
+}
+
 /// Whether pattern argument `p` may be absent (a placeholder with a default).
 pub(crate) fn optional(p: &Pattern, variables: &[Variable]) -> bool {
     matches!(p, Pattern::Variable(index) if variables[*index as usize].default.is_some())
@@ -242,6 +258,7 @@ pub(crate) fn mandatory(arguments: &[Pattern], variables: &[Variable]) -> usize 
 pub(crate) fn skippable(arguments: &[Pattern], kind: CallKind, variables: &[Variable]) -> bool {
     let mandatory = mandatory(arguments, variables);
     match kind {
+        CallKind::SequenceOrdered => false,
         CallKind::Ordered | CallKind::AssociativeOrdered => mandatory == 1 && arguments.len() > 1,
         CallKind::Commutative => false,
         CallKind::AssociativeCommutative => mandatory < 2,

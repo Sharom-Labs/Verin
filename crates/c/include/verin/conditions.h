@@ -11,6 +11,21 @@ extern "C" {
 #endif
 
 /*
+ * distribute_piecewise: Lift piecewise values in strict arguments into a single ordered piecewise result.
+ *   expression (expression): The expression to distribute over its piecewise values.
+ * Result (expression): an expression.
+ * Claim (equivalence): The result has the same value and definedness as the input.
+ * No certificate: Distribution follows ordered branch selection; no certificate for this transformation is currently emitted.
+ */
+typedef struct verin_distribute_piecewise_options {
+    size_t size; /* sizeof(verin_distribute_piecewise_options), set by verin_distribute_piecewise_options_init */
+    const verin_value* maximum_branches; /* A nonnegative cap on emitted branches, including the fallback. At the cap an unfinished distribution keeps the original expression with reason branch limit. Default: absent. NULL when absent. */
+    const verin_call_budget* budget; /* NULL inherits the scope limits. */
+} verin_distribute_piecewise_options;
+void verin_distribute_piecewise_options_init(verin_distribute_piecewise_options* options);
+verin_status verin_distribute_piecewise(verin_context* ctx, verin_expression expression, const verin_distribute_piecewise_options* options, verin_expression* result);
+
+/*
  * equal_to: Returns the condition that this expression equals `other`.
  *   expression (expression): The left side.
  *   other (expression): The right side.

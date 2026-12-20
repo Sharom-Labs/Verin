@@ -40,6 +40,12 @@ static void printing_example(verin_context* ctx) {
     CHECK(text != NULL && strcmp(text, "x\n─\n2") == 0 && length == strlen(text));
     verin_text_free(text);
 
+    options.form = VERIN_TO_TEXT_FORM_PRETTY_ASCII;
+    text = NULL;
+    CHECK(verin_to_text(ctx, original, &options, &text, &length) == VERIN_OK);
+    CHECK(text != NULL && strcmp(text, "x\n-\n2") == 0 && length == strlen(text));
+    verin_text_free(text);
+
     options.form = VERIN_TO_TEXT_FORM_LATEX;
     text = NULL;
     CHECK(verin_to_text(ctx, original, &options, &text, &length) == VERIN_OK);
@@ -209,10 +215,30 @@ int main(void) {
     check_text(ctx, sum, "x + 2");
     CHECK(sum == parse(ctx, "2 + x")); /* equal expressions, equal handles */
 
+    /* A distribution limit retains a valid value without claiming completion. */
+    verin_expression piecewise_product = parse(ctx, "Piecewise((2,x=0),otherwise=3)^Piecewise((3,x=1),otherwise=2)");
+    verin_distribute_piecewise_options distribution;
+    verin_distribute_piecewise_options_init(&distribution);
+    verin_value* branch_limit = verin_value_new_integer(1);
+    distribution.maximum_branches = branch_limit;
+    verin_expression distributed;
+    bool distribution_complete;
+    CHECK(verin_distribute_piecewise(ctx, piecewise_product, &distribution, &distributed) == VERIN_OK);
+    CHECK(verin_is_complete(ctx, distributed, NULL, &distribution_complete) == VERIN_OK && !distribution_complete);
+    verin_value_free(branch_limit);
+    CHECK(verin_distribute_piecewise(ctx, distributed, NULL, &distributed) == VERIN_OK);
+    CHECK(verin_is_complete(ctx, distributed, NULL, &distribution_complete) == VERIN_OK && distribution_complete);
+
     /* The C path shares the method and restriction contract. */
     verin_solve_options solve_options;
     verin_solve_options_init(&solve_options);
-    solve_options.method = VERIN_SOLVE_METHOD_LU;
+    verin_value *lu = NULL, *inverse_method = NULL;
+    CHECK(verin_value_new_text("lu", 2, &lu) == VERIN_OK);
+    CHECK(verin_value_new_text("inverse", 7, &inverse_method) == VERIN_OK);
+    const verin_value* method_names[] = {inverse_method, lu};
+    verin_value* methods = NULL;
+    CHECK(verin_value_new_list(method_names, 2, &methods) == VERIN_OK);
+    solve_options.method = methods;
     verin_value *unknown = verin_value_new_expression(x), *unknowns = NULL, *answers = NULL;
     const verin_value *variables[] = {unknown};
     CHECK(verin_value_new_list(variables, 1, &unknowns) == VERIN_OK);
@@ -233,6 +259,9 @@ int main(void) {
     CHECK(verin_value_new_list(bindings, 1, &domains) == VERIN_OK);
     solve_options.domain = domains;
     CHECK(verin_solve(ctx, sum, unknowns, &solve_options, &answer) == VERIN_OK);
+    verin_value_free(methods);
+    verin_value_free(lu);
+    verin_value_free(inverse_method);
     CHECK(verin_solution_values(ctx, answer, NULL, &answers) == VERIN_OK);
     CHECK(verin_value_list_length(answers) == 0);
     verin_value_free(answers);

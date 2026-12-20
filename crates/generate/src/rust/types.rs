@@ -26,6 +26,8 @@ pub(super) fn kernel_names(kind: Type, names: &mut BTreeSet<&'static str>) {
         | Type::ComplexInterval
         | Type::Enclosure
         | Type::NoLimit
+        | Type::SequencePatternVariable
+        | Type::Function
         | Type::Rule
         | Type::OffsetScale
         | Type::QuantityKind => {
@@ -142,6 +144,8 @@ pub(super) fn plain_type(kind: Type) -> &'static str {
         | Type::ComplexInterval
         | Type::Enclosure
         | Type::NoLimit
+        | Type::SequencePatternVariable
+        | Type::Function
         | Type::Rule
         | Type::OffsetScale
         | Type::QuantityKind => "Expr",

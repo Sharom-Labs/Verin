@@ -7,11 +7,12 @@ use verin_kernel::{
     BuiltinFunction, Construction, Ctx, Error, Expr, FactBits, NodeView, RuleOutcome,
 };
 
-use crate::angles::leaf;
+use crate::angles::{exact_imaginary_multiple, leaf, reduce};
 use crate::compositions::{Outer, inverse_argument};
 use crate::facts::{eligible, number};
 use crate::names::Named;
 use crate::parity::{negate, negative};
+use crate::trigonometric::{self, Kind};
 
 pub(crate) fn construct(
     construction: &mut Construction<'_, '_>,
@@ -60,6 +61,11 @@ pub(crate) fn construct(
     if let Some(r) = logarithm_of_rational(ctx, argument)? {
         return at_logarithm(construction, named, &r).map(RuleOutcome::Replace);
     }
+    if let Some(multiple) = exact_imaginary_multiple(ctx, argument)?
+        && let Some(value) = at_imaginary_angle(construction, named, &multiple)?
+    {
+        return Ok(RuleOutcome::Replace(value));
+    }
     if !negative(ctx, argument)? {
         return Ok(RuleOutcome::Keep);
     }
@@ -79,6 +85,60 @@ pub(crate) fn construct(
             negate(ctx, value)?
         }
     }))
+}
+
+/// Use the circular table only when it gives a value, not as a general
+/// expansion of hyperbolic functions on the imaginary axis.
+fn at_imaginary_angle(
+    construction: &mut Construction<'_, '_>,
+    named: Named,
+    q: &Rational,
+) -> Result<Option<Expr>, Error> {
+    let (kind, period, identity, periodicity) = match named {
+        Named::Sinh => (
+            Kind::Sine,
+            2,
+            "Verin.Rules.sinhImaginary",
+            "Verin.Rules.sinPeriodic",
+        ),
+        Named::Cosh => (
+            Kind::Cosine,
+            2,
+            "Verin.Rules.coshImaginary",
+            "Verin.Rules.cosPeriodic",
+        ),
+        _ => (
+            Kind::Tangent,
+            1,
+            "Verin.Rules.tanhImaginary",
+            "Verin.Rules.tanPeriodic",
+        ),
+    };
+    let ctx = construction.ctx();
+    let (reduced, removed) = reduce(ctx, q, period)?;
+    if kind == Kind::Tangent
+        && reduced.numerator() == &Integer::ONE
+        && reduced.denominator() == &Integer::from_i64(2)
+    {
+        return Err(crate::guards::undefined(
+            None,
+            "tanh is undefined at (π/2 + kπ)i (cosh is zero there)",
+        ));
+    }
+    let Some(value) = trigonometric::exact_reduced(construction, kind, &reduced)? else {
+        return Ok(None);
+    };
+    construction.cite(identity);
+    if !removed.is_zero() {
+        construction.cite(periodicity);
+    }
+    if kind == Kind::Cosine {
+        Ok(Some(value))
+    } else {
+        Ok(Some(
+            ctx.multiply(crate::constants::imaginary(ctx)?, value)?,
+        ))
+    }
 }
 
 /// `r` when `e` is `log(r)` for an exact rational `r` (nonzero: `log(0)`

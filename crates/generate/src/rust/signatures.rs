@@ -65,6 +65,8 @@ fn parameter_type(kind: Type) -> String {
         | Type::ComplexInterval
         | Type::Enclosure
         | Type::NoLimit
+        | Type::SequencePatternVariable
+        | Type::Function
         | Type::Rule
         | Type::OffsetScale
         | Type::QuantityKind => {

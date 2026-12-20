@@ -82,7 +82,7 @@ fn every_shape_of_argument_and_result() {
 fn every_operation_is_described_for_the_generic_entry_point() {
     let _test = verin_test_support::start();
     let printing = rust(&declared(["to_text"]), "printing");
-    assert!(printing.contains("ParameterInfo { name: c\"form\", kind: c\"optional[choice[pretty, latex, code]]\", default: Some(DefaultValue::Nothing) },"));
+    assert!(printing.contains("ParameterInfo { name: c\"form\", kind: c\"optional[choice[pretty, latex, code, pretty_ascii]]\", default: Some(DefaultValue::Nothing) },"));
     assert!(printing.contains("result: c\"text\","));
     let module = file(
         &generated(&declared(["to_text"])),

@@ -21,6 +21,9 @@ EXPRESSION_METHODS: tuple[type, ...] = (ElementaryFunctionsMethods,)
 CONDITION_METHODS: tuple[type, ...] = ()
 
 
+def lambert_w(z: _ExactOperand, branch: _ExactOperand = 0, *, budget: timedelta | dict[str, int | timedelta] | None = None) -> Expression: ...
+
+
 def log(expression: _ExactOperand, *, budget: timedelta | dict[str, int | timedelta] | None = None) -> Expression: ...
 
 

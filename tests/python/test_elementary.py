@@ -154,3 +154,33 @@ def test_foreign_spellings_suggest_the_public_name(foreign, preferred):
 ])
 def test_reciprocals_construct_powers(name, expected):
     assert getattr(verin, name)(x) == Expression.parse(expected)
+
+
+def test_lambert_w_branch_validation_and_exact_values():
+    from verin import E, Expression, Integer, Integers, InvalidArgument, Symbol, Undefined, lambert_w
+
+    k = Symbol("lambert_branch", domain=Integers)
+    w = Symbol("lambert_argument")
+    assert lambert_w(w) == lambert_w(w, branch=0)
+    assert lambert_w(w, branch=k) != lambert_w(w)
+    assert Expression.parse("lambert_w(0)") == Integer(0)
+    assert lambert_w(E) == Integer(1)
+    assert lambert_w(-1 / E, branch=-1) == lambert_w(-1 / E) == Integer(-1)
+    with pytest.raises(InvalidArgument, match="integer"):
+        lambert_w(w, branch=w)
+    with pytest.raises(InvalidArgument, match="integer"):
+        lambert_w(w, branch=E)
+    with pytest.raises(Undefined):
+        lambert_w(0, branch=-1)
+
+
+@pytest.mark.parametrize("name", ["sinh", "cosh", "tanh"])
+def test_hyperbolic_imaginary_folding_does_not_expand_unknown_angles(name):
+    from verin import Integers
+
+    function = getattr(verin, name)
+    n = Symbol("imaginary_angle_integer", domain=Integers)
+    for angle in (I * pi / 7, I * x, I * pi * n):
+        call = function(angle)
+        assert call.function == Expression.parse(name)
+        assert call.arguments == (angle,)

@@ -18,6 +18,13 @@ use crate::{calls, raw};
 /// The operations' descriptions, for `verin_operation_call` and `verin_declared_operation_*`.
 pub(crate) const OPERATIONS: &[OperationInfo] = &[
     OperationInfo {
+        name: c"nominal",
+        parameters: &[
+            ParameterInfo { name: c"name", kind: c"text", default: None },
+        ],
+        result: c"expression",
+    },
+    OperationInfo {
         name: c"unit",
         parameters: &[
             ParameterInfo { name: c"name", kind: c"text", default: None },
@@ -70,6 +77,70 @@ pub(crate) const OPERATIONS: &[OperationInfo] = &[
         result: c"expression",
     },
 ];
+
+/// Options for `nominal`. Start from `verin_nominal_options_init`.
+#[repr(C)]
+pub struct verin_nominal_options {
+    /// The struct's size, set by the init function.
+    pub size: usize,
+    pub budget: *const crate::CallBudget,
+}
+
+/// Fills `options` with the declared defaults.
+///
+/// # Safety
+///
+/// `options` is null or valid for one write of `verin_nominal_options`.
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn verin_nominal_options_init(options: *mut verin_nominal_options) {
+    let defaults = verin_nominal_options {
+        size: size_of::<verin_nominal_options>(),
+        budget: std::ptr::null(),
+    };
+    // SAFETY: `options` is null or writable, as the header's contract requires.
+    unsafe { raw::clear(options, defaults) }
+}
+
+/// `verin_nominal_options` (null for the defaults) as the typed API's options.
+///
+/// # Safety
+///
+/// `options` is null or an initialized `verin_nominal_options` of at least its `size` bytes.
+unsafe fn nominal_options(ctx: &Ctx<'_>, options: *const verin_nominal_options) -> Result<NominalOptions, Error> {
+    let mut chosen = NominalOptions::default();
+    let _ = ctx;
+    // SAFETY: fields are read only within the struct's `size`, as the header's contract requires.
+    unsafe {
+        let size = raw::options_size(options);
+        if let Some(budget) = raw::field::<_, *const crate::CallBudget>(options, size, offset_of!(verin_nominal_options, budget)) {
+            chosen.budget = crate::CallBudget::read(budget)?;
+        }
+    }
+    Ok(chosen)
+}
+
+/// Return an exact nominal solar or planetary quantity in coherent SI units. A mass parameter is GM, not a mass.
+///
+/// # Safety
+///
+/// The header's contract: `ctx` is null or a live context used by this thread only; pointer arguments are null or valid for their documented use.
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn verin_nominal(
+    ctx: *const Context,
+    name: *const c_char,
+    name_length: usize,
+    options: *const verin_nominal_options,
+    result: *mut u64,
+) -> Status {
+    // SAFETY: every pointer is null or valid for its documented use, as the header's contract requires of the caller.
+    unsafe {
+        calls::expression(ctx, result, |ctx| {
+            let name = raw::text(name, name_length, "name")?;
+            let options = nominal_options(ctx, options)?;
+            ctx.nominal(name, options)
+        })
+    }
+}
 
 /// Options for `unit`. Start from `verin_unit_options_init`.
 #[repr(C)]

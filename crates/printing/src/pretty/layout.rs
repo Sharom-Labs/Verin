@@ -3,6 +3,8 @@
 
 use unicode_width::UnicodeWidthStr;
 
+use super::alphabet::Alphabet;
+
 pub(super) struct Layout {
     rows: Vec<String>,
     width: usize,
@@ -64,8 +66,12 @@ impl Layout {
         joined
     }
 
-    pub(super) fn fraction(top: Self, bottom: Self) -> Self {
-        let bar = Self::text("─".repeat(top.width.max(bottom.width)));
+    pub(super) fn fraction(alphabet: Alphabet, top: Self, bottom: Self) -> Self {
+        let bar = Self::text(
+            alphabet
+                .choose("─", "-")
+                .repeat(top.width.max(bottom.width)),
+        );
         Self::stack(vec![top, bar, bottom], 1)
     }
 
@@ -85,14 +91,14 @@ impl Layout {
         }
     }
 
-    pub(super) fn radical(radicand: Self, index: &str) -> Self {
+    pub(super) fn radical(alphabet: Alphabet, radicand: Self, index: &str) -> Self {
         let height = radicand.rows.len();
-        let roof = Self::text("─".repeat(radicand.width));
+        let roof = Self::text(alphabet.choose("─", "-").repeat(radicand.width));
         let inside = Self::stack(vec![roof, radicand], 1);
         let mut edge = vec![" "; height + 1];
-        edge[0] = "┌";
-        edge[1..height].fill("│");
-        edge[height] = "√";
+        edge[0] = alphabet.choose("┌", "+");
+        edge[1..height].fill(alphabet.choose("│", "|"));
+        edge[height] = alphabet.choose("√", "\\");
         let edge = Self::rows(
             edge.into_iter().map(str::to_owned).collect(),
             inside.baseline,
@@ -158,22 +164,25 @@ impl Layout {
         Self::line([left, self, right])
     }
 
-    pub(super) fn left_brace(self) -> Self {
+    pub(super) fn left_brace(self, alphabet: Alphabet) -> Self {
         let height = self.rows.len();
         if height == 1 {
             return Self::line([Self::text("{ "), self]);
         }
-        let mut rows = vec!["⎪ ".to_owned(); height];
-        rows[0] = "⎧ ".into();
-        rows[height - 1] = "⎩ ".into();
+        let mut rows = vec![alphabet.choose("⎪ ", "| ").to_owned(); height];
+        rows[0] = alphabet.choose("⎧ ", "/ ").into();
+        rows[height - 1] = alphabet.choose("⎩ ", "\\ ").into();
         if height > 2 {
-            rows[height / 2] = "⎨ ".into();
+            rows[height / 2] = alphabet.choose("⎨ ", "{ ").into();
         }
         Self::line([Self::rows(rows, self.baseline), self])
     }
 
-    pub(super) fn parens(self) -> Self {
-        self.fenced(["(", "⎛", "⎜", "⎝"], [")", "⎞", "⎟", "⎠"])
+    pub(super) fn parens(self, alphabet: Alphabet) -> Self {
+        self.fenced(
+            alphabet.choose(["(", "⎛", "⎜", "⎝"], ["(", "/", "|", "\\"]),
+            alphabet.choose([")", "⎞", "⎟", "⎠"], [")", "\\", "|", "/"]),
+        )
     }
 
     pub(super) fn write(self, out: &mut String) {

@@ -23,7 +23,7 @@ pub struct OperationInfo {
 pub struct ParameterInfo {
     pub name: &'static CStr,
     /// The type's spelling: `expression`, `list[expression]`,
-    /// `optional[choice[pretty, latex, code]]`.
+    /// `optional[choice[pretty, latex, code, pretty_ascii]]`.
     pub kind: &'static CStr,
     /// `None` for a required parameter.
     pub default: Option<DefaultValue>,

@@ -1,5 +1,6 @@
 //! One function of the unknown, inverted with every branch.
 use crate::support::*;
+use verin_api::SolvingOperations;
 
 #[test]
 fn sine_zero_is_a_family_over_the_integers() {
@@ -44,4 +45,47 @@ fn cosine_of_a_general_value_has_two_families() {
         solved("cos(x) - a", "x"),
         "union(ImageSet(2·_0·π + arccos(a), _0), ImageSet(2·_0·π - arccos(a), _0))"
     );
+}
+
+#[test]
+fn lambert_w_has_two_real_branches_between_its_minimum_and_zero() {
+    with_ctx(|ctx| {
+        declare(ctx, &[("x", "Reals")]);
+        for (input, expected) in [
+            ("x*exp(x) + 1", "FiniteSet()"),
+            ("x*exp(x) + 1/E", "FiniteSet(-1)"),
+            (
+                "2*x*exp(x) + 1/2",
+                "FiniteSet(lambert_w(-1/4,0),lambert_w(-1/4,-1))",
+            ),
+            ("x*exp(x)", "FiniteSet(0)"),
+            ("x*exp(x) - E", "FiniteSet(1)"),
+        ] {
+            let sol = solve_with(ctx, input, "x", "inverse")?;
+            let set = ctx.solution_set(sol, Default::default())?;
+            assert_eq!(set, parse(ctx, expected), "{input}: {}", text(ctx, set));
+        }
+        Ok(())
+    });
+}
+
+#[test]
+fn lambert_w_cases_can_be_specialized_without_evaluating_unreachable_branches() {
+    use verin_api::RewritingOperations;
+    with_ctx(|ctx| {
+        declare(ctx, &[("x", "Reals"), ("z", "Reals")]);
+        let z = parse(ctx, "z");
+        let sol = solve_with(ctx, "x*exp(x) - z", "x", "inverse")?;
+        let set = ctx.solution_set(sol, Default::default())?;
+        for (input, expected) in [("0", "FiniteSet(0)"), ("-1/E", "FiniteSet(-1)")] {
+            let observed = ctx.substitute(set, &[(z, parse(ctx, input))], Default::default())?;
+            assert_eq!(
+                observed,
+                parse(ctx, expected),
+                "{input}: {}",
+                text(ctx, observed)
+            );
+        }
+        Ok(())
+    });
 }

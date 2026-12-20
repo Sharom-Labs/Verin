@@ -6,6 +6,27 @@ use crate::support::with_ctx;
 
 #[test]
 #[rustfmt::skip]
+fn sequence_pattern_variable_reaches_the_public_rust_api() {
+    with_ctx(|ctx| {
+        let _ = ctx.sequence_pattern_variable("reachability_argument", Default::default())?;
+        Ok(())
+    });
+}
+
+#[test]
+#[rustfmt::skip]
+fn function_from_table_reaches_the_public_rust_api() {
+    with_ctx(|ctx| {
+        let _ = ctx.function_from_table(
+            &[(vec![ctx.parse("1", Default::default())?, ctx.parse("2", Default::default())?], ctx.parse("3", Default::default())?)],
+            Default::default(),
+        )?;
+        Ok(())
+    });
+}
+
+#[test]
+#[rustfmt::skip]
 fn hold_reaches_the_public_rust_api() {
     with_ctx(|ctx| {
         let observed = ctx.hold(ctx.parse("x", Default::default())?, Default::default())?;

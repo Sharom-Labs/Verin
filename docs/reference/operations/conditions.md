@@ -4,6 +4,22 @@
 
 [All areas](index.md) · Implemented by `verin-conditions`.
 
+## `distribute_piecewise`
+
+Lift piecewise values in strict arguments into a single ordered piecewise result.
+
+- Python: `value.distribute_piecewise(…)`
+- Rust: `ctx.distribute_piecewise(…)`
+- C: `verin_distribute_piecewise(…)`
+- Result: `expression`
+
+| Parameter | Type | Default | Description |
+| --- | --- | --- | --- |
+| `expression` | `expression` | Required | The expression to distribute over its piecewise values. |
+| `maximum_branches` | `optional[integer]` | Absent | A nonnegative cap on emitted branches, including the fallback. At the cap an unfinished distribution keeps the original expression with reason branch limit. |
+
+**Claim:** The result has the same value and definedness as the input.
+
 ## `equal_to`
 
 Returns the condition that this expression equals `other`.

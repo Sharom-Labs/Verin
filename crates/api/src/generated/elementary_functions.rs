@@ -7,13 +7,14 @@ use verin_kernel::{Ctx, Error, Expr, Value};
 use crate::{CallBudget, OperationCache, TypedCall, into_expression};
 
 /// The operations this area declares, for `RegistryBuilder::finish`.
-pub(crate) const OPERATION_NAMES: &[&str] = &["log", "sin", "cos", "tan", "sqrt", "arcsin", "arccos", "arctan", "arctan_xy", "sinh", "cosh", "tanh", "arsinh", "arcosh", "artanh", "sec", "csc", "cot", "sech", "csch", "coth", "pi", "e", "i", "magnitude", "conjugate", "real_part", "imaginary_part", "sign", "phase"];
+pub(crate) const OPERATION_NAMES: &[&str] = &["lambert_w", "log", "sin", "cos", "tan", "sqrt", "arcsin", "arccos", "arctan", "arctan_xy", "sinh", "cosh", "tanh", "arsinh", "arcosh", "artanh", "sec", "csc", "cot", "sech", "csch", "coth", "pi", "e", "i", "magnitude", "conjugate", "real_part", "imaginary_part", "sign", "phase"];
 
 /// The operations whose calls may be answered from a result cache.
 pub(crate) const CACHEABLE_OPERATIONS: &[&str] = &[];
 
 /// The declared parameter types of this area's operations, for bindings.
 pub(crate) const OPERATION_SIGNATURES: &[crate::OperationSignature] = &[
+    crate::OperationSignature { name: "lambert_w", parameters: &[crate::ParameterType::Expression, crate::ParameterType::Expression], pending_class: crate::PendingClass::Expression, result: crate::CallResultKind::Expression },
     crate::OperationSignature { name: "log", parameters: &[crate::ParameterType::Expression], pending_class: crate::PendingClass::Expression, result: crate::CallResultKind::Expression },
     crate::OperationSignature { name: "sin", parameters: &[crate::ParameterType::Expression], pending_class: crate::PendingClass::Expression, result: crate::CallResultKind::Expression },
     crate::OperationSignature { name: "cos", parameters: &[crate::ParameterType::Expression], pending_class: crate::PendingClass::Expression, result: crate::CallResultKind::Expression },
@@ -45,6 +46,8 @@ pub(crate) const OPERATION_SIGNATURES: &[crate::OperationSignature] = &[
     crate::OperationSignature { name: "sign", parameters: &[crate::ParameterType::Expression], pending_class: crate::PendingClass::Expression, result: crate::CallResultKind::Expression },
     crate::OperationSignature { name: "phase", parameters: &[crate::ParameterType::Expression], pending_class: crate::PendingClass::Expression, result: crate::CallResultKind::Expression },
 ];
+
+static LAMBERT_W: OperationCache = OperationCache::new("lambert_w");
 
 static LOG: OperationCache = OperationCache::new("log");
 
@@ -105,6 +108,21 @@ static IMAGINARY_PART: OperationCache = OperationCache::new("imaginary_part");
 static SIGN: OperationCache = OperationCache::new("sign");
 
 static PHASE: OperationCache = OperationCache::new("phase");
+
+/// Options for `lambert_w`.
+#[derive(Clone, Debug, PartialEq)]
+pub struct LambertWOptions {
+    /// Time and memory caps for this call.
+    pub budget: CallBudget,
+}
+
+impl Default for LambertWOptions {
+    fn default() -> LambertWOptions {
+        LambertWOptions {
+            budget: CallBudget::default(),
+        }
+    }
+}
 
 /// Options for `log`.
 #[derive(Clone, Debug, PartialEq)]
@@ -558,6 +576,15 @@ impl Default for PhaseOptions {
 
 /// Operations owned by `verin-elementary-functions`, as methods on [`Ctx`].
 pub trait ElementaryFunctionsOperations {
+    /// Returns the selected branch of the Lambert W function.
+    ///
+    /// - `z`: The argument of the inverse of `w*exp(w)`.
+    /// - `branch`: An integer or a symbol declared in Integers (Python default: 0).
+    ///
+    /// No claim: Builds the call; construction applies the function's rules, which cite their own rule theorems.
+    /// No certificate: There is no claim beyond construction to certify; rewrites applied while building it cite their own rule theorems, checked by the function's enclosure.
+    fn lambert_w(&self, z: Expr, branch: Expr, options: LambertWOptions) -> Result<Expr, Error>;
+
     /// Returns the principal natural logarithm (undefined at zero).
     ///
     /// - `expression`: A scalar expression, Python int, or fractions.Fraction; use Float(value, read_as=...) for a host float.
@@ -795,6 +822,15 @@ pub trait ElementaryFunctionsOperations {
 }
 
 macro_rules! methods { () => {
+    fn lambert_w(&self, z: Expr, branch: Expr, options: LambertWOptions) -> Result<Expr, Error> {
+        let LambertWOptions { budget } = options;
+        let result = self.typed_call(&LAMBERT_W, &[
+            Value::Expr(z),
+            Value::Expr(branch),
+        ], budget, crate::CallResultKind::Expression)?;
+        into_expression("lambert_w", result)
+    }
+
     fn log(&self, expression: Expr, options: LogOptions) -> Result<Expr, Error> {
         let LogOptions { budget } = options;
         let result = self.typed_call(&LOG, &[Value::Expr(expression)], budget, crate::CallResultKind::Expression)?;

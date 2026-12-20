@@ -6,6 +6,12 @@ use crate::{atoms, catalogue, conversion, kinds, quantities};
 
 pub(crate) fn register(builder: &mut RegistryBuilder) -> Result<(), RegistrationError> {
     builder.operation("unit", unit)?;
+    builder.operation("nominal", |ctx, args| {
+        let name = text(args, 0, "name")?;
+        crate::nominal::quantity_named(ctx, name)?
+            .map(Value::Expr)
+            .ok_or_else(|| invalid("name", &format!("unknown IAU nominal constant '{name}'; use a full name such as 'solar_mass_parameter'")))
+    })?;
     builder.operation("quantity_kind", quantity_kind)?;
     builder.operation("unit_catalogue", unit_catalogue)?;
     builder.operation("convert_units", convert_units)?;

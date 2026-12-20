@@ -12,6 +12,7 @@ pub(crate) struct Rebuild<'k> {
     mentions: IdMap<Expr, bool>,
     done: IdMap<Expr, Expr>,
     refine: bool,
+    sibling: bool,
 }
 
 impl<'k> Rebuild<'k> {
@@ -21,7 +22,28 @@ impl<'k> Rebuild<'k> {
             mentions: IdMap::default(),
             done,
             refine,
+            sibling: false,
         }
+    }
+
+    pub fn for_siblings(keys: &'k IdSet<Expr>) -> Self {
+        let mut rebuild = Self::new(keys, false, IdMap::default());
+        rebuild.sibling = true;
+        rebuild
+    }
+
+    fn boundary(&self, ctx: &Ctx<'_>, e: Expr) -> Result<bool, Error> {
+        if !self.sibling {
+            return Ok(false);
+        }
+        Ok(match ctx.view(e)? {
+            NodeView::Lambda { .. } | NodeView::Operator { .. } | NodeView::Guarded { .. } => true,
+            NodeView::Call { function, .. } => ctx
+                .registry()
+                .function_descriptor(function)
+                .is_none_or(|d| d.properties.holds_arguments || d.properties.keeps_argument_guards),
+            _ => false,
+        })
     }
 
     /// Whether `e` contains an assumed expression where a rebuild can reach
@@ -34,6 +56,10 @@ impl<'k> Rebuild<'k> {
             return Ok(known);
         }
         ctx.check()?;
+        if self.boundary(ctx, e)? {
+            self.mentions.insert(e, false);
+            return Ok(false);
+        }
         let mut found = self.keys.contains(&e);
         if !found {
             for child in reachable_children(ctx, e)? {

@@ -21,7 +21,7 @@ pub(crate) const OPERATIONS: &[OperationInfo] = &[
         name: c"to_text",
         parameters: &[
             ParameterInfo { name: c"expression", kind: c"expression", default: None },
-            ParameterInfo { name: c"form", kind: c"optional[choice[pretty, latex, code]]", default: Some(DefaultValue::Nothing) },
+            ParameterInfo { name: c"form", kind: c"optional[choice[pretty, latex, code, pretty_ascii]]", default: Some(DefaultValue::Nothing) },
         ],
         result: c"text",
     },
@@ -39,7 +39,7 @@ pub(crate) const OPERATIONS: &[OperationInfo] = &[
 pub struct verin_to_text_options {
     /// The struct's size, set by the init function.
     pub size: usize,
-    /// The one-line form when absent, or a 2-D layout, LaTeX source, or code.
+    /// The one-line form when absent; `pretty` and `pretty_ascii` select the Unicode and ASCII 2-D layouts.
     pub form: i32,
     pub budget: *const crate::CallBudget,
 }
@@ -86,6 +86,7 @@ fn to_text_form(number: i32, parameter: &str) -> Result<Option<ToTextForm>, Erro
         1 => Ok(Some(ToTextForm::Pretty)),
         2 => Ok(Some(ToTextForm::Latex)),
         3 => Ok(Some(ToTextForm::Code)),
+        4 => Ok(Some(ToTextForm::PrettyAscii)),
         other => Err(raw::invalid(parameter, format!("`{parameter}` is {other}, not one of the VERIN_TO_TEXT_FORM_* constants"))),
     }
 }

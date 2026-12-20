@@ -276,3 +276,41 @@ def test_curve_restrictions_remain_local_to_the_parameter():
     sol = ((u * v).equal_to(1) & positive).solve(u, v)
     assert sol.is_complete
     assert sol.solution_set == ImageSet((u, 1 / u), u, where=restriction)
+
+
+@pytest.mark.parametrize("target, branches", [(-1, ()), (0, (0,)), (1, (0,))])
+def test_real_lambert_w_solution_branch_counts(target, branches):
+    from verin import exp, lambert_w
+
+    w = Symbol("lambert_real", domain=Reals)
+    sol = (w * exp(w)).equal_to(target).solve(w)
+    assert sol.is_complete
+    assert set(sol) == {lambert_w(target, branch=k) for k in branches}
+
+
+def test_real_lambert_w_solves_on_both_sides_of_its_minimum():
+    from fractions import Fraction
+    from verin import E, exp, lambert_w
+
+    w = Symbol("lambert_both", domain=Reals)
+    a = Fraction(-1, 4)
+    sol = (2 * w * exp(w)).equal_to(2 * a).solve(w, method="inverse")
+    assert sol.is_complete
+    assert set(sol) == {lambert_w(a), lambert_w(a, branch=-1)}
+    assert (w * exp(w)).equal_to(-1 / E).solve(w).solution == Integer(-1)
+    assert not (x * exp(x)).equal_to(a).solve(x).is_complete
+
+
+def test_solve_method_list_is_a_selection_not_an_order():
+    quadratic = x**2 - 4
+    roots = quadratic.solve(x, method=["inverse", "polynomial"])
+    assert list(roots) == [Integer(-2), Integer(2)]
+    assert quadratic.solve.lazy(x, method=["polynomial", "inverse", "inverse"]).evaluate() == roots
+    assert quadratic.solve(x, method=["auto", "gauss"]) == quadratic.solve(x)
+    assert not quadratic.solve(x, method=["inverse", "polynomial"], method_exclude="polynomial").is_complete
+    with pytest.raises(InvalidArgument, match="at least one"):
+        quadratic.solve(x, method=[])
+    with pytest.raises(InvalidArgument, match="did you mean.*gauss"):
+        quadratic.solve(x, method=["auto", "guass"])
+    with pytest.raises(InvalidArgument, match="no methods left"):
+        quadratic.solve(x, method=["polynomial", "polynomial"], method_exclude=["polynomial"])

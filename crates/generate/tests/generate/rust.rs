@@ -51,7 +51,9 @@ fn calls_go_through_a_cached_operation_identifier() {
 fn choices_become_enums_with_their_exact_names() {
     let _test = verin_test_support::start();
     let printing = rust(&declared(["to_text"]), "printing");
-    assert!(printing.contains("pub enum ToTextForm {\n    Pretty,\n    Latex,\n    Code,\n}"));
+    assert!(printing.contains(
+        "pub enum ToTextForm {\n    Pretty,\n    Latex,\n    Code,\n    PrettyAscii,\n}"
+    ));
     assert!(printing.contains("ToTextForm::Latex => \"latex\","));
     assert!(printing.contains("\"latex\" => Some(ToTextForm::Latex),"));
 }

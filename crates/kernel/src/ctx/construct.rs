@@ -4,8 +4,8 @@ use crate::node::Node;
 use crate::store::{QUIET, SETTLED, UNSETTLED};
 use crate::{
     BuiltinFunction, Commutativity, Construction, ConstructionRecord, Ctx, Error, ErrorKind, Expr,
-    FactBits, Facts, FunctionDescriptor, FunctionId, FunctionProperties, Identity, NodeKind,
-    NodeView, RuleOutcome,
+    FactBits, Facts, FunctionDescriptor, FunctionId, FunctionProperties, GuardRewriteHead,
+    Identity, NodeKind, NodeView, RuleOutcome,
 };
 
 /// A rule that keeps asking to rebuild is a bug: stop after this many.
@@ -118,6 +118,7 @@ impl<'w> Ctx<'w> {
             &mut guards,
             &mut run,
         )?;
+        let lifted = guards.len();
         // Recording only: the theorems rules cite and the conditions they
         // require.
         let cited_cell: Cited;
@@ -214,6 +215,16 @@ impl<'w> Ctx<'w> {
         if guards.is_empty() {
             // A guarded result is already in normal form.
             return Ok((result, kind));
+        }
+        if lifted != 0
+            && !properties.holds_arguments
+            && let Some(rebuilt) = self.rewrite_guarded_call(
+                GuardRewriteHead::Call(function),
+                input.arguments,
+                &guards.as_slice()[..lifted],
+            )?
+        {
+            return Ok((rebuilt, None));
         }
         match self.guarded_marked(result, guards.as_slice())? {
             (guarded, true) => Ok((guarded, Some(NodeKind::Guarded))),
@@ -390,14 +401,6 @@ impl<'w> Ctx<'w> {
             }
         }
         Ok(())
-    }
-
-    fn keeps_argument_guards(&self, function: FunctionId) -> Result<bool, Error> {
-        Ok(self
-            .registered_entry(function)?
-            .descriptor
-            .properties
-            .keeps_argument_guards)
     }
 
     fn is_scalar(&self, e: Expr) -> Result<bool, Error> {
@@ -579,15 +582,13 @@ impl<'w> Ctx<'w> {
     pub fn apply(&self, head: Expr, arguments: &[Expr]) -> Result<Expr, Error> {
         let mut guards = Handles::with_capacity(0);
         let head = self.strip_guard(head, &mut guards)?;
-        if let NodeView::Function(function) = self.view(head)?
-            && self.keeps_argument_guards(function)?
-        {
+        if let NodeView::Function(function) = self.view(head)? {
             let result = self.construct(function, arguments)?;
             return self.guarded(result, guards.as_slice());
         }
-        let arguments = self.strip_guards(arguments, &mut guards)?;
+        let given = arguments;
+        let arguments = self.strip_guards(given, &mut guards)?;
         let result = match self.view(head)? {
-            NodeView::Function(function) => self.construct(function, &arguments)?,
             NodeView::Operator { formula, .. } => self.apply_operator(formula, &arguments)?,
             NodeView::Lambda { arity, body } => {
                 if arity as usize != arguments.len() {
@@ -604,24 +605,39 @@ impl<'w> Ctx<'w> {
                 self.substitute_slots(body, &arguments)?
             }
             _ => {
-                let node = Node::Apply {
-                    head,
-                    arguments: arguments.into_boxed_slice(),
-                };
-                self.intern(node, true, |ctx, node| {
-                    let Node::Apply { head, arguments } = node else {
-                        unreachable!()
-                    };
-                    let mut facts = match ctx.registry().application_facts_hook() {
-                        Some(hook) => hook(ctx, *head, arguments)?,
-                        None => Facts::default(),
-                    };
-                    facts.bits.0 |= ctx.contained_bits(node.children())?;
-                    Ok(facts)
-                })?
+                if guards.is_empty() {
+                    return self.intern_application(head, arguments);
+                }
+                if let Some(rebuilt) = self.rewrite_guarded_call(
+                    GuardRewriteHead::Apply(head),
+                    given,
+                    guards.as_slice(),
+                )? {
+                    return Ok(rebuilt);
+                }
+                self.intern_application(head, arguments)?
             }
         };
         self.guarded(result, guards.as_slice())
+    }
+
+    #[inline]
+    fn intern_application(&self, head: Expr, arguments: Vec<Expr>) -> Result<Expr, Error> {
+        let node = Node::Apply {
+            head,
+            arguments: arguments.into_boxed_slice(),
+        };
+        self.intern(node, true, |ctx, node| {
+            let Node::Apply { head, arguments } = node else {
+                unreachable!()
+            };
+            let mut facts = match ctx.registry().application_facts_hook() {
+                Some(hook) => hook(ctx, *head, arguments)?,
+                None => Facts::default(),
+            };
+            facts.bits.0 |= ctx.contained_bits(node.children())?;
+            Ok(facts)
+        })
     }
 
     /// Replaces `slot(i)` by `arguments[i]` and rebuilds through

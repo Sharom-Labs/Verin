@@ -18,18 +18,9 @@ extern "C" {
  * Claim (solution_set): The result is `solution(equations, unknowns, cases)`. The cases' conditions on the parameters cover every value without overlap. Under each condition, every member of the case's set (a value, or a tuple in the order of `unknowns`, for every value of the symbols an `ImageSet` ranges over) satisfies the equations and lies in the unknowns' domains, and the set holds every solution there unless part of it is the unevaluated `solve(equations, unknowns)`, which stands for the solutions not found.
  * Certificate: solution_set, checked by substitute_solutions.
  */
-typedef int32_t verin_solve_method;
-#define VERIN_SOLVE_METHOD_AUTO 1
-#define VERIN_SOLVE_METHOD_GAUSS 2
-#define VERIN_SOLVE_METHOD_GROEBNER 3
-#define VERIN_SOLVE_METHOD_POLYNOMIAL 4
-#define VERIN_SOLVE_METHOD_INVERSE 5
-#define VERIN_SOLVE_METHOD_LU 6
-#define VERIN_SOLVE_METHOD_RESULTANT 7
-#define VERIN_SOLVE_METHOD_SEPARABLE 8
 typedef struct verin_solve_options {
     size_t size; /* sizeof(verin_solve_options), set by verin_solve_options_init */
-    verin_solve_method method; /* How to solve: `"auto"` picks a method; `"gauss"` eliminates a linear system (Gauss–Jordan); `"groebner"` solves a polynomial system through a lexicographic Gröbner basis; `"polynomial"` finds the roots of one polynomial in one unknown; `"inverse"` inverts one function of the unknown (`exp`, `log`, `sin`, `cos`, `tan`) with every branch. `"lu"` factors a linear system, `"resultant"` eliminates polynomial unknowns, and `"separable"` is for first-order differential equations. A method that does not apply leaves the equations unsolved. Default: VERIN_SOLVE_METHOD_AUTO. */
+    const verin_value* method; /* The methods automatic selection may use: `auto` (all methods), `gauss`, `groebner`, `polynomial`, `inverse`, `lu`, `resultant`, and `separable`. Order and duplicates do not matter. A single name also works in Python. An inapplicable selection leaves the unsolved remainder. Default: absent. NULL when absent. */
     const verin_value* domain; /* Restrict each unknown to the intersection with its declared domain. For a single unknown Python also accepts a set. Default: absent. NULL when absent. */
     const verin_value* given; /* Initial or boundary values for a function unknown. Default: absent. NULL when absent. */
     const verin_value* over; /* Independent variables and their regions for a differential equation. Default: absent. NULL when absent. */

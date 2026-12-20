@@ -1,6 +1,6 @@
 //! Pattern variables (placeholders): construction and reading.
 
-use verin_kernel::{BuiltinFunction, Ctx, Error, ErrorKind, Expr, NodeView};
+use verin_kernel::{BuiltinFunction, Ctx, Error, ErrorKind, Expr, Integer, NodeView};
 
 use crate::functions::{Functions, is_absent};
 use crate::names;
@@ -33,6 +33,27 @@ pub fn pattern_variable(
     let functions = Functions::of(ctx)?;
     let name = names::encode(ctx, name)?;
     build(ctx, functions, name, options)
+}
+
+/// A placeholder that binds an ordered run of arguments.
+pub fn sequence_pattern_variable(
+    ctx: &Ctx<'_>,
+    name: &str,
+    minimum: &Integer,
+) -> Result<Expr, Error> {
+    if !matches!(minimum.to_i64(), Some(0 | 1)) {
+        return Err(Error::new(
+            ErrorKind::InvalidArgument {
+                parameter: "minimum".into(),
+            },
+            "use minimum=0 to match an empty run or minimum=1 to require at least one argument",
+        ));
+    }
+    let f = Functions::of(ctx)?.sequence_pattern_variable;
+    ctx.construct(
+        f,
+        &[names::encode(ctx, name)?, ctx.integer(minimum.clone())?],
+    )
 }
 
 /// Several placeholders at once, from names separated by spaces or commas
@@ -111,6 +132,7 @@ fn complexes(ctx: &Ctx<'_>) -> Result<Expr, Error> {
 pub(crate) struct Placeholder {
     /// The encoded name while free; a `Slot` once bound by a rule.
     pub(crate) name: Expr,
+    pub(crate) minimum: Option<u8>,
     pub(crate) domain: Option<Expr>,
     pub(crate) matches: Option<Expr>,
     pub(crate) default: Option<Expr>,
@@ -124,6 +146,12 @@ impl Placeholder {
         functions: Functions,
         name: Expr,
     ) -> Result<Expr, Error> {
+        if let Some(minimum) = self.minimum {
+            return ctx.construct(
+                functions.sequence_pattern_variable,
+                &[name, ctx.integer(Integer::from_i64(i64::from(minimum)))?],
+            );
+        }
         let absent = ctx.construct_builtin(BuiltinFunction::Tuple, &[])?;
         ctx.construct(
             functions.pattern_variable,
@@ -154,6 +182,26 @@ pub(crate) fn read(ctx: &Ctx<'_>, functions: Functions, e: Expr) -> Option<Place
     else {
         return None;
     };
+    if function == functions.sequence_pattern_variable {
+        let &[name, minimum] = arguments else {
+            return None;
+        };
+        let NodeView::Integer(minimum) = ctx.view(minimum).ok()? else {
+            return None;
+        };
+        let minimum = match minimum.to_i64()? {
+            0 => 0,
+            1 => 1,
+            _ => return None,
+        };
+        return Some(Placeholder {
+            name,
+            minimum: Some(minimum),
+            domain: None,
+            matches: None,
+            default: None,
+        });
+    }
     if function != functions.pattern_variable {
         return None;
     }
@@ -163,6 +211,7 @@ pub(crate) fn read(ctx: &Ctx<'_>, functions: Functions, e: Expr) -> Option<Place
     let present = |e: Expr| (!is_absent(ctx, e)).then_some(e);
     Some(Placeholder {
         name,
+        minimum: None,
         domain: present(domain),
         matches: present(matches),
         default: present(default),
@@ -175,4 +224,17 @@ pub(crate) fn display_name(ctx: &Ctx<'_>, placeholder: &Placeholder) -> String {
         Some(index) => format!("#{}", index + 1),
         None => names::decode(ctx, placeholder.name).unwrap_or_else(|| "?".into()),
     }
+}
+
+/// The reconstructing spelling of a sequence placeholder, including bound slots.
+#[doc(hidden)]
+pub fn sequence_spelling(ctx: &Ctx<'_>, e: Expr) -> Option<(String, u8)> {
+    let placeholder = read(ctx, Functions::of(ctx).ok()?, e)?;
+    let minimum = placeholder.minimum?;
+    let name = if let Some(slot) = placeholder.slot(ctx) {
+        format!("a{slot}")
+    } else {
+        names::decode(ctx, placeholder.name)?
+    };
+    Some((name, minimum))
 }

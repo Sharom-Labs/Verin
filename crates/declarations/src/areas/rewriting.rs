@@ -24,6 +24,54 @@ const NO_CERTIFICATE: &str = "There is no claim to certify.";
 
 pub const OPERATIONS: &[Operation] = &[
     Operation {
+        name: "sequence_pattern_variable",
+        area: Area::Rewriting,
+        style: CallStyle::Constructor {
+            on: Type::SequencePatternVariable,
+        },
+        parameters: &[
+            Parameter::required(
+                "name",
+                Type::Text,
+                "The placeholder's name, unique within a rule.",
+            ),
+            Parameter::keyword(
+                "minimum",
+                Type::Integer,
+                DefaultValue::Integer(0),
+                "Use 0 to allow an empty run or 1 to require at least one argument.",
+            ),
+        ],
+        result: Type::SequencePatternVariable,
+        lazy: LazyForm::No,
+        cacheable: false,
+        claim: Claim::None { reason: NO_CLAIM },
+        certificate: Certification::None {
+            reason: NO_CERTIFICATE,
+        },
+        documentation: "A pattern placeholder for a consecutive run of arguments, spliced when the rule is applied.",
+    },
+    Operation {
+        name: "function.from_table",
+        area: Area::Rewriting,
+        style: CallStyle::Static { on: Type::Function },
+        parameters: &[Parameter::required(
+            "table",
+            Type::Mapping(&Type::List(&Type::Expression), &Type::Expression),
+            "A nonempty mapping from exact argument tuples of one arity to expression values.",
+        )],
+        result: Type::Function,
+        lazy: LazyForm::No,
+        cacheable: true,
+        claim: Claim::None {
+            reason: "Defines a function by its exact entries.",
+        },
+        certificate: Certification::None {
+            reason: NO_CERTIFICATE,
+        },
+        documentation: "Build a pure lookup function. A call with no exact table key remains unevaluated.",
+    },
+    Operation {
         name: "hold",
         area: Area::Rewriting,
         style: CallStyle::Function,

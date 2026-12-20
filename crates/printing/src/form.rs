@@ -5,19 +5,22 @@ use verin_kernel::{Error, ErrorKind, Value};
 pub enum Form {
     /// Readable one-line Unicode, such as `x² + π·√2 + 1/2` (`str`).
     OneLine,
-    /// The 2-D layout (not implemented yet).
+    /// The 2-D Unicode layout.
     Pretty,
     /// LaTeX source.
     Latex,
     /// Exact, readable Python (`repr`).
     Code,
+    /// The same 2-D layout with ASCII glyphs.
+    PrettyAscii,
 }
 
 /// The names `to_text` accepts for `form`, in declaration order.
-const NAMES: [(&str, Form); 3] = [
+const NAMES: [(&str, Form); 4] = [
     ("pretty", Form::Pretty),
     ("latex", Form::Latex),
     ("code", Form::Code),
+    ("pretty_ascii", Form::PrettyAscii),
 ];
 
 impl Form {
@@ -55,7 +58,7 @@ fn unknown(name: &str) -> Error {
     let hint = match close.as_slice() {
         [only] => format!("did you mean '{only}'?"),
         _ => {
-            "the forms are 'pretty', 'latex', and 'code', or none for the one-line form".to_string()
+            "the forms are 'pretty', 'pretty_ascii', 'latex', and 'code', or none for the one-line form".to_string()
         }
     };
     Error::new(

@@ -3,8 +3,9 @@ from typing import Protocol
 
 from datetime import timedelta
 
+from verin._verin import _ExactOperand
 from verin._incomplete import _IncompletePart
-from verin import Condition, Expression, LazyExpression, Matrix, Rule
+from verin import Condition, Expression, Function, LazyExpression, Matrix, Rule, SequencePatternVariable
 
 
 class _ReplaceMatchingCall(Protocol):
@@ -45,6 +46,21 @@ class RewritingRuleMethods:
 
 
 RULE_METHODS: tuple[type, ...] = (RewritingRuleMethods,)
+
+
+class RewritingSequencePatternVariableMethods:
+    def __new__(cls, name: str, *, minimum: int = 0, budget: timedelta | dict[str, int | timedelta] | None = None) -> SequencePatternVariable | Expression: ...
+
+
+SEQUENCEPATTERNVARIABLE_METHODS: tuple[type, ...] = (RewritingSequencePatternVariableMethods,)
+
+
+class RewritingFunctionMethods:
+    @staticmethod
+    def from_table(table: dict[tuple[_ExactOperand, ...], _ExactOperand], *, budget: timedelta | dict[str, int | timedelta] | None = None) -> Function | Expression: ...
+
+
+FUNCTION_METHODS: tuple[type, ...] = (RewritingFunctionMethods,)
 
 
 def hold(expression: Expression, *, budget: timedelta | dict[str, int | timedelta] | None = None) -> Expression: ...

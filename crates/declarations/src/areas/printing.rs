@@ -9,9 +9,9 @@ pub const OPERATIONS: &[Operation] = &[
             Parameter::required("expression", Type::Expression, "The expression to print."),
             Parameter::option(
                 "form",
-                Type::Optional(&Type::Choice(&["pretty", "latex", "code"])),
+                Type::Optional(&Type::Choice(&["pretty", "latex", "code", "pretty_ascii"])),
                 DefaultValue::Nothing,
-                "The one-line form when absent, or a 2-D layout, LaTeX source, or code.",
+                "The one-line form when absent; `pretty` and `pretty_ascii` select the Unicode and ASCII 2-D layouts.",
             ),
         ],
         result: Type::Text,

@@ -6,6 +6,20 @@ use crate::support::with_ctx;
 
 #[test]
 #[rustfmt::skip]
+fn lambert_w_reaches_the_public_rust_api() {
+    with_ctx(|ctx| {
+        let observed = ctx.lambert_w(
+            ctx.parse("E", Default::default())?,
+            ctx.parse("0", Default::default())?,
+            Default::default(),
+        )?;
+        assert_eq!(observed, ctx.parse("1", Default::default())?);
+        Ok(())
+    });
+}
+
+#[test]
+#[rustfmt::skip]
 fn log_reaches_the_public_rust_api() {
     with_ctx(|ctx| {
         let _ = ctx.log(ctx.parse("1/2", Default::default())?, Default::default())?;

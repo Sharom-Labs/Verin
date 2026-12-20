@@ -18,6 +18,14 @@ use crate::{calls, raw};
 /// The operations' descriptions, for `verin_operation_call` and `verin_declared_operation_*`.
 pub(crate) const OPERATIONS: &[OperationInfo] = &[
     OperationInfo {
+        name: c"distribute_piecewise",
+        parameters: &[
+            ParameterInfo { name: c"expression", kind: c"expression", default: None },
+            ParameterInfo { name: c"maximum_branches", kind: c"optional[integer]", default: Some(DefaultValue::Nothing) },
+        ],
+        result: c"expression",
+    },
+    OperationInfo {
         name: c"equal_to",
         parameters: &[
             ParameterInfo { name: c"expression", kind: c"expression", default: None },
@@ -113,6 +121,72 @@ pub(crate) const OPERATIONS: &[OperationInfo] = &[
         result: c"expression",
     },
 ];
+
+/// Options for `distribute_piecewise`. Start from `verin_distribute_piecewise_options_init`.
+#[repr(C)]
+pub struct verin_distribute_piecewise_options {
+    /// The struct's size, set by the init function.
+    pub size: usize,
+    /// A nonnegative cap on emitted branches, including the fallback. At the cap an unfinished distribution keeps the original expression with reason branch limit.
+    pub maximum_branches: *const Value,
+    pub budget: *const crate::CallBudget,
+}
+
+/// Fills `options` with the declared defaults.
+///
+/// # Safety
+///
+/// `options` is null or valid for one write of `verin_distribute_piecewise_options`.
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn verin_distribute_piecewise_options_init(options: *mut verin_distribute_piecewise_options) {
+    let defaults = verin_distribute_piecewise_options {
+        size: size_of::<verin_distribute_piecewise_options>(),
+        maximum_branches: std::ptr::null(),
+        budget: std::ptr::null(),
+    };
+    // SAFETY: `options` is null or writable, as the header's contract requires.
+    unsafe { raw::clear(options, defaults) }
+}
+
+/// `verin_distribute_piecewise_options` (null for the defaults) as the typed API's options.
+///
+/// # Safety
+///
+/// `options` is null or an initialized `verin_distribute_piecewise_options` of at least its `size` bytes.
+unsafe fn distribute_piecewise_options(ctx: &Ctx<'_>, options: *const verin_distribute_piecewise_options) -> Result<DistributePiecewiseOptions, Error> {
+    let mut chosen = DistributePiecewiseOptions::default();
+    // SAFETY: fields are read only within the struct's `size`, as the header's contract requires.
+    unsafe {
+        let size = raw::options_size(options);
+        if let Some(pointer) = raw::field::<_, *const Value>(options, size, offset_of!(verin_distribute_piecewise_options, maximum_branches)) { chosen.maximum_branches = optional_from::<Integer>(ctx, raw::object(pointer), "maximum_branches")?; }
+        if let Some(budget) = raw::field::<_, *const crate::CallBudget>(options, size, offset_of!(verin_distribute_piecewise_options, budget)) {
+            chosen.budget = crate::CallBudget::read(budget)?;
+        }
+    }
+    Ok(chosen)
+}
+
+/// Lift piecewise values in strict arguments into a single ordered piecewise result.
+///
+/// # Safety
+///
+/// The header's contract: `ctx` is null or a live context used by this thread only; pointer arguments are null or valid for their documented use.
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn verin_distribute_piecewise(
+    ctx: *const Context,
+    expression: u64,
+    options: *const verin_distribute_piecewise_options,
+    result: *mut u64,
+) -> Status {
+    // SAFETY: every pointer is null or valid for its documented use, as the header's contract requires of the caller.
+    unsafe {
+        calls::expression(ctx, result, |ctx| {
+            let expression = Expr::from_bits(expression);
+            let options = distribute_piecewise_options(ctx, options)?;
+            ctx.distribute_piecewise(expression, options)
+        })
+    }
+}
 
 /// Options for `equal_to`. Start from `verin_equal_to_options_init`.
 #[repr(C)]

@@ -194,7 +194,7 @@ continued-fraction budget remain unevaluated.
   `simplify`: a list is the set automatic selection may use; order and overlap never matter.
   An empty list, an unknown name (with a suggestion), or an exclusion that leaves nothing
   raises `InvalidArgument`; a valid pinned method that does not apply returns the unsolved
-  remainder. C takes a counted list of names. No ordered fallback.
+  remainder. C takes a counted list of names. No ordered fallback. Python, Rust, and C expose this selection through the shared declarations.
 - `method_exclude=` removes names after selection (Python: a name or iterable of names). Removing every choice raises. An inapplicable remaining method does not change the problem.
 - The unqualified polynomial certificate does not certify a qualified problem.
 
@@ -287,17 +287,11 @@ level.
 - Cubic and quartic formulas (`form=`); `root(…)` covers them.
 - General nonlinear separable flows, implicit ODE relations and boundary-value systems.
 
-### Open question: Lambert W spelling and branches
+### Lambert W
 
-`W` inverts `w ↦ w exp(w)`. A one-argument `W(z)` would denote the principal
-branch `W₀`, not the complete inverse relation; for example, `−1/e < z < 0`
-has two real preimages. SymPy spells this `LambertW(z)` and takes the branch
-as a second argument (`LambertW(z, k)`). Mathematica spells it `ProductLog[z]`
-and puts the branch first (`ProductLog[k, z]`). The proposed Mathlib complex
-function uses branch-first `Complex.lambertW k z`; this is not a spelling
-available in the repository's pinned Mathlib.
-
-Should Verin use short `W(z)` for the principal branch, use `LambertW(z)` to
-spell out the name, or require a branch even for the principal value? If a
-branch argument is approved, decide its position before exposing it. No
-function name, branch syntax, or inverse solver is introduced here.
+[`lambert_w(z, branch=0)`](elementary-function-rules.md#lambert-w-approved-2026-12-19)
+spells the principal branch, not the complete inverse relation. The `inverse` method
+recognizes `c*x*exp(x) = a` for a nonzero rational `c` and a real unknown. It follows
+the two monotone real pieces of `x*exp(x)`, so `-1/e < a/c < 0` has two preimages and
+`a/c = -1/e` has one. The complex problem remains unsolved until complex branch
+coverage is available.

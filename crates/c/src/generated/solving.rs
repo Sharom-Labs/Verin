@@ -22,7 +22,7 @@ pub(crate) const OPERATIONS: &[OperationInfo] = &[
         parameters: &[
             ParameterInfo { name: c"expression", kind: c"expression", default: None },
             ParameterInfo { name: c"unknowns", kind: c"list[expression]", default: None },
-            ParameterInfo { name: c"method", kind: c"choice[auto, gauss, groebner, polynomial, inverse, lu, resultant, separable]", default: Some(DefaultValue::Text("auto")) },
+            ParameterInfo { name: c"method", kind: c"optional[list[text]]", default: Some(DefaultValue::Nothing) },
             ParameterInfo { name: c"domain", kind: c"optional[mapping[expression, expression]]", default: Some(DefaultValue::Nothing) },
             ParameterInfo { name: c"given", kind: c"optional[mapping[expression, expression]]", default: Some(DefaultValue::Nothing) },
             ParameterInfo { name: c"over", kind: c"optional[mapping[expression, expression]]", default: Some(DefaultValue::Nothing) },
@@ -117,8 +117,8 @@ pub(crate) const OPERATIONS: &[OperationInfo] = &[
 pub struct verin_solve_options {
     /// The struct's size, set by the init function.
     pub size: usize,
-    /// How to solve: `"auto"` picks a method; `"gauss"` eliminates a linear system (Gauss–Jordan); `"groebner"` solves a polynomial system through a lexicographic Gröbner basis; `"polynomial"` finds the roots of one polynomial in one unknown; `"inverse"` inverts one function of the unknown (`exp`, `log`, `sin`, `cos`, `tan`) with every branch. `"lu"` factors a linear system, `"resultant"` eliminates polynomial unknowns, and `"separable"` is for first-order differential equations. A method that does not apply leaves the equations unsolved.
-    pub method: i32,
+    /// The methods automatic selection may use: `auto` (all methods), `gauss`, `groebner`, `polynomial`, `inverse`, `lu`, `resultant`, and `separable`. Order and duplicates do not matter. A single name also works in Python. An inapplicable selection leaves the unsolved remainder.
+    pub method: *const Value,
     /// Restrict each unknown to the intersection with its declared domain. For a single unknown Python also accepts a set.
     pub domain: *const Value,
     /// Initial or boundary values for a function unknown.
@@ -143,7 +143,7 @@ pub struct verin_solve_options {
 pub unsafe extern "C" fn verin_solve_options_init(options: *mut verin_solve_options) {
     let defaults = verin_solve_options {
         size: size_of::<verin_solve_options>(),
-        method: 1,
+        method: std::ptr::null(),
         domain: std::ptr::null(),
         given: std::ptr::null(),
         over: std::ptr::null(),
@@ -166,7 +166,7 @@ unsafe fn solve_options(ctx: &Ctx<'_>, options: *const verin_solve_options) -> R
     // SAFETY: fields are read only within the struct's `size`, as the header's contract requires.
     unsafe {
         let size = raw::options_size(options);
-        if let Some(number) = raw::field::<_, i32>(options, size, offset_of!(verin_solve_options, method)) { chosen.method = required(solve_method(number, "method")?, "method")?; }
+        if let Some(pointer) = raw::field::<_, *const Value>(options, size, offset_of!(verin_solve_options, method)) { chosen.method = optional_from::<Vec<String>>(ctx, raw::object(pointer), "method")?; }
         if let Some(pointer) = raw::field::<_, *const Value>(options, size, offset_of!(verin_solve_options, domain)) { chosen.domain = optional_from::<Vec<(Expr, Expr)>>(ctx, raw::object(pointer), "domain")?; }
         if let Some(pointer) = raw::field::<_, *const Value>(options, size, offset_of!(verin_solve_options, given)) { chosen.given = optional_from::<Vec<(Expr, Expr)>>(ctx, raw::object(pointer), "given")?; }
         if let Some(pointer) = raw::field::<_, *const Value>(options, size, offset_of!(verin_solve_options, over)) { chosen.over = optional_from::<Vec<(Expr, Expr)>>(ctx, raw::object(pointer), "over")?; }
@@ -178,22 +178,6 @@ unsafe fn solve_options(ctx: &Ctx<'_>, options: *const verin_solve_options) -> R
         }
     }
     Ok(chosen)
-}
-
-/// `verin_solve_method` as a choice of `solve`'s `method` (0: absent).
-fn solve_method(number: i32, parameter: &str) -> Result<Option<SolveMethod>, Error> {
-    match number {
-        0 => Ok(None),
-        1 => Ok(Some(SolveMethod::Auto)),
-        2 => Ok(Some(SolveMethod::Gauss)),
-        3 => Ok(Some(SolveMethod::Groebner)),
-        4 => Ok(Some(SolveMethod::Polynomial)),
-        5 => Ok(Some(SolveMethod::Inverse)),
-        6 => Ok(Some(SolveMethod::Lu)),
-        7 => Ok(Some(SolveMethod::Resultant)),
-        8 => Ok(Some(SolveMethod::Separable)),
-        other => Err(raw::invalid(parameter, format!("`{parameter}` is {other}, not one of the VERIN_SOLVE_METHOD_* constants"))),
-    }
 }
 
 /// Returns every solution of the equations for the unknowns: a Solution whose cases cover every parameter value, the part no method solves left as the unevaluated solve(...).

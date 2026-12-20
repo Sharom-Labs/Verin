@@ -38,6 +38,7 @@ mod rule;
 mod rule_set;
 mod structure;
 mod substitute;
+mod table;
 pub mod unit_hooks;
 mod variable;
 
@@ -53,6 +54,9 @@ pub use structure::{
     COMPLETE_OUTCOME, LiftedExpression, UNEVALUATED_OPERATION, free_symbols, is_complete,
     lift_repeated, operation_count, substitute, substitute_exact,
 };
+pub use table::{TableParts, table_parts};
+#[doc(hidden)]
+pub use variable::sequence_spelling;
 pub use variable::{PatternVariableOptions, pattern_variable, pattern_variables};
 
 /// The operations this crate implements, for registries built in tests.
@@ -61,5 +65,6 @@ pub const OPERATION_NAMES: &[&str] = operations::NAMES;
 /// Registers `pattern_variable` and `rule` and this crate's operations.
 pub fn register(builder: &mut RegistryBuilder) -> Result<(), RegistrationError> {
     functions::register(builder)?;
+    table::register(builder)?;
     operations::register(builder)
 }

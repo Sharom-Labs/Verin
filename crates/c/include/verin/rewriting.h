@@ -11,6 +11,35 @@ extern "C" {
 #endif
 
 /*
+ * sequence_pattern_variable: A pattern placeholder for a consecutive run of arguments, spliced when the rule is applied.
+ *   name (text): The placeholder's name, unique within a rule.
+ * Result (sequence pattern variable): an expression.
+ * No claim: Builds a pattern piece; a placeholder means nothing until a rule binds it.
+ * No certificate: There is no claim to certify.
+ */
+typedef struct verin_sequence_pattern_variable_options {
+    size_t size; /* sizeof(verin_sequence_pattern_variable_options), set by verin_sequence_pattern_variable_options_init */
+    int64_t minimum; /* Use 0 to allow an empty run or 1 to require at least one argument. Default: 0. */
+    const verin_call_budget* budget; /* NULL inherits the scope limits. */
+} verin_sequence_pattern_variable_options;
+void verin_sequence_pattern_variable_options_init(verin_sequence_pattern_variable_options* options);
+verin_status verin_sequence_pattern_variable(verin_context* ctx, const char* name, size_t name_length, const verin_sequence_pattern_variable_options* options, verin_expression* result);
+
+/*
+ * function.from_table: Build a pure lookup function. A call with no exact table key remains unevaluated.
+ *   table (mapping[list[expression], expression]): A nonempty mapping from exact argument tuples of one arity to expression values.
+ * Result (function): an expression.
+ * No claim: Defines a function by its exact entries.
+ * No certificate: There is no claim to certify.
+ */
+typedef struct verin_function_from_table_options {
+    size_t size; /* sizeof(verin_function_from_table_options), set by verin_function_from_table_options_init */
+    const verin_call_budget* budget; /* NULL inherits the scope limits. */
+} verin_function_from_table_options;
+void verin_function_from_table_options_init(verin_function_from_table_options* options);
+verin_status verin_function_from_table(verin_context* ctx, const verin_value* table, const verin_function_from_table_options* options, verin_expression* result);
+
+/*
  * hold: Marks a piece to leave uncombined, without changing its mathematical value.
  *   expression (expression): The piece to leave uncombined.
  * Result (expression): an expression.

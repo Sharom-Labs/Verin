@@ -24,6 +24,9 @@ class UnitsOffsetScaleMethods:
 OFFSETSCALE_METHODS: tuple[type, ...] = (UnitsOffsetScaleMethods,)
 
 
+def nominal(name: str, *, budget: timedelta | dict[str, int | timedelta] | None = None) -> Expression: ...
+
+
 def unit(name: str, *, budget: timedelta | dict[str, int | timedelta] | None = None) -> Expression: ...
 
 

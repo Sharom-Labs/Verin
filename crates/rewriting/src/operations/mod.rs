@@ -18,9 +18,11 @@ pub(crate) const NAMES: &[&str] = &[
     "incomplete_parts",
     "free_symbols",
     "hold",
+    crate::table::OPERATION,
     "is_complete",
     "lift_repeated",
     "operation_count",
+    "sequence_pattern_variable",
     "pattern_variable",
     "pattern_variables",
     "replace_matching",
@@ -33,6 +35,15 @@ pub(crate) fn register(builder: &mut RegistryBuilder) -> Result<(), Registration
     builder.operation("as_equation", as_equation_operation)?;
     builder.operation("hold", hold_operation)?;
     builder.operation("pattern_variable", pattern_variable_operation)?;
+    builder.operation("sequence_pattern_variable", |ctx, args| {
+        let [Value::Text(name), Value::Integer(minimum)] = args else {
+            return Err(invalid(
+                "minimum",
+                "use a placeholder name and minimum=0 or minimum=1",
+            ));
+        };
+        crate::variable::sequence_pattern_variable(ctx, name, minimum).map(Value::Expr)
+    })?;
     builder.operation("pattern_variables", pattern_variables_operation)?;
     builder.operation("replace_matching", replace_matching_operation)?;
     builder.operation("rule", rule_operation)?;

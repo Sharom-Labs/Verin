@@ -16,6 +16,7 @@ use verin_kernel::{
 };
 
 pub(crate) const PATTERN_VARIABLE: &str = "pattern_variable";
+pub(crate) const SEQUENCE_PATTERN_VARIABLE: &str = "sequence_pattern_variable";
 pub(crate) const RULE: &str = "rule";
 
 pub(crate) fn register(builder: &mut RegistryBuilder) -> Result<(), RegistrationError> {
@@ -29,6 +30,21 @@ pub(crate) fn register(builder: &mut RegistryBuilder) -> Result<(), Registration
         },
         construct: None,
         facts: Some(pattern_variable_facts),
+    })?;
+    builder.function(FunctionDescriptor {
+        name: SEQUENCE_PATTERN_VARIABLE.into(),
+        decorations: Decorations::default(),
+        arity: Some(2),
+        properties: FunctionProperties {
+            holds_arguments: true,
+            ..FunctionProperties::default()
+        },
+        construct: None,
+        facts: Some(|_, _, _| {
+            let mut facts = Facts::default();
+            facts.bits.0 |= FactBits::HAS_PATTERN_VARIABLE;
+            facts
+        }),
     })?;
     builder.function(FunctionDescriptor {
         name: RULE.into(),
@@ -72,6 +88,7 @@ pub(crate) fn is_absent(ctx: &Ctx<'_>, e: Expr) -> bool {
 #[derive(Clone, Copy, Debug)]
 pub(crate) struct Functions {
     pub(crate) pattern_variable: FunctionId,
+    pub(crate) sequence_pattern_variable: FunctionId,
     pub(crate) rule: FunctionId,
 }
 
@@ -79,6 +96,10 @@ pub(crate) struct Functions {
 static CACHE: Mutex<Option<(u64, Functions)>> = Mutex::new(None);
 
 impl Functions {
+    pub(crate) fn is_placeholder(self, f: FunctionId) -> bool {
+        f == self.pattern_variable || f == self.sequence_pattern_variable
+    }
+
     pub(crate) fn of(ctx: &Ctx<'_>) -> Result<Functions, Error> {
         let registry = ctx.registry();
         let mut cache = CACHE
@@ -99,6 +120,7 @@ impl Functions {
         };
         let functions = Functions {
             pattern_variable: find(PATTERN_VARIABLE)?,
+            sequence_pattern_variable: find(SEQUENCE_PATTERN_VARIABLE)?,
             rule: find(RULE)?,
         };
         *cache = Some((registry.id(), functions));

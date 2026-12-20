@@ -35,7 +35,7 @@ fn walk(
             function,
             arguments,
         } => {
-            if function == functions.pattern_variable {
+            if functions.is_placeholder(function) {
                 replace(e)?.unwrap_or(e)
             } else {
                 let mut changed = false;
@@ -43,7 +43,7 @@ fn walk(
                 for &argument in arguments {
                     let value = walk(ctx, functions, argument, replace, memo)?;
                     changed |= value != argument;
-                    new.push(value);
+                    extend_argument(ctx, functions, argument, value, &mut new)?;
                 }
                 if changed {
                     ctx.construct(function, &new)?
@@ -56,7 +56,8 @@ fn walk(
             let new_head = walk(ctx, functions, head, replace, memo)?;
             let mut new = Vec::with_capacity(arguments.len());
             for &argument in arguments {
-                new.push(walk(ctx, functions, argument, replace, memo)?);
+                let value = walk(ctx, functions, argument, replace, memo)?;
+                extend_argument(ctx, functions, argument, value, &mut new)?;
             }
             ctx.apply(new_head, &new)?
         }
@@ -78,6 +79,30 @@ fn walk(
     Ok(result)
 }
 
+/// Instantiating a sequence replaces it by its bound tuple, then splices
+/// that tuple into the surrounding argument list. Renaming a placeholder
+/// for a rule returns another placeholder and does not invoke splicing.
+fn extend_argument(
+    ctx: &Ctx<'_>,
+    functions: Functions,
+    argument: Expr,
+    value: Expr,
+    out: &mut Vec<Expr>,
+) -> Result<(), Error> {
+    if matches!(ctx.view(argument)?, NodeView::Call { function, .. } if function == functions.sequence_pattern_variable)
+        && let NodeView::Call {
+            function,
+            arguments,
+        } = ctx.view(value)?
+        && function == verin_kernel::BuiltinFunction::Tuple.id()
+    {
+        out.extend_from_slice(arguments);
+    } else {
+        out.push(value);
+    }
+    Ok(())
+}
+
 /// Every placeholder node in `e`, in first-occurrence order of a preorder
 /// walk (arguments in their stored order).
 pub(crate) fn placeholders(
@@ -96,7 +121,7 @@ pub(crate) fn placeholders(
                 function,
                 arguments,
             } => {
-                if function == functions.pattern_variable {
+                if functions.is_placeholder(function) {
                     if !found.contains(&e) {
                         found.push(e);
                     }

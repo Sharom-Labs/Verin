@@ -153,7 +153,7 @@ fn parameters_have_names_types_and_defaults() {
                 1,
                 std::ptr::null_mut()
             )),
-            "optional[choice[pretty, latex, code]]"
+            "optional[choice[pretty, latex, code, pretty_ascii]]"
         );
         assert_eq!(
             borrowed(verin_declared_operation_result_type(
