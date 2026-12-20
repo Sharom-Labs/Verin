@@ -1,0 +1,319 @@
+{
+  "sympy_revision": "sympy-1.14.0",
+  "sympy_license": "BSD-3-Clause",
+  "full_simplify_budget_ms": 1000,
+  "cases": [
+    {
+      "id": "factorial-over-x",
+      "source": "sympy/simplify/tests/test_simplify.py::test_factorial_simplify",
+      "expression": "factorial(x)/x",
+      "reference": "gamma(x)",
+      "probes": [
+        {
+          "x": "0"
+        },
+        {
+          "x": "-1"
+        }
+      ]
+    },
+    {
+      "id": "reciprocal-sum",
+      "source": "sympy/simplify/tests/test_simplify.py::test_simplify_expr",
+      "expression": "1/x + 1/y",
+      "reference": "(x+y)/(x*y)",
+      "probes": [
+        {
+          "x": "0",
+          "y": "1"
+        }
+      ]
+    },
+    {
+      "id": "rational-square",
+      "source": "sympy/simplify/tests/test_simplify.py::test_simplify_expr",
+      "expression": "(-4*x*y**2 - 2*y**3 - 2*x**2*y)/(x+y)**2",
+      "reference": "-2*y",
+      "probes": [
+        {
+          "x": "1",
+          "y": "-1"
+        }
+      ]
+    },
+    {
+      "id": "rational-difference",
+      "source": "sympy/simplify/tests/test_simplify.py::test_simplify_expr",
+      "expression": "-x-y-y**2/(x+y)+x**2/(x+y)",
+      "reference": "-2*y",
+      "probes": [
+        {
+          "x": "1",
+          "y": "-1"
+        }
+      ]
+    },
+    {
+      "id": "shared-denominator",
+      "source": "sympy/simplify/tests/test_simplify.py::test_simplify_expr",
+      "expression": "-x + y/(z+t) + z*x/(z+t) + z*a/(z+t) + t*x/(z+t)",
+      "reference": "(y+a*z)/(z+t)",
+      "probes": [
+        {
+          "z": "1",
+          "t": "-1"
+        }
+      ]
+    },
+    {
+      "id": "log-constant-sum",
+      "source": "sympy/simplify/tests/test_simplify.py::test_simplify_expr",
+      "expression": "log(2)+log(3)",
+      "reference": "log(6)"
+    },
+    {
+      "id": "log-positive-scaling",
+      "source": "sympy/simplify/tests/test_simplify.py::test_simplify_expr",
+      "expression": "log(2*x)-log(2)",
+      "reference": "log(x)",
+      "probes": [
+        {
+          "x": "0"
+        },
+        {
+          "x": "-1"
+        }
+      ]
+    },
+    {
+      "id": "gamma-recurrence",
+      "source": "sympy/simplify/tests/test_simplify.py::test_simplify_other",
+      "expression": "gamma(x+1)/gamma(x)",
+      "reference": "x",
+      "probes": [
+        {
+          "x": "0"
+        },
+        {
+          "x": "-1"
+        }
+      ]
+    },
+    {
+      "id": "gamma-factorial",
+      "source": "sympy/simplify/tests/test_simplify.py::test_simplify_other",
+      "expression": "sin(x)**2 + cos(x)**2 + factorial(x)/gamma(x)",
+      "reference": "1+x",
+      "probes": [
+        {
+          "x": "0"
+        },
+        {
+          "x": "-1"
+        }
+      ]
+    },
+    {
+      "id": "power-shift",
+      "source": "sympy/simplify/tests/test_simplify.py::test_simplify_other",
+      "expression": "2**(2+x)/4",
+      "reference": "2**x"
+    },
+    {
+      "id": "exponential-sum",
+      "source": "sympy/simplify/tests/test_simplify.py::test_simplify_issue_1308",
+      "expression": "exp(-1/2)+exp(-3/2)",
+      "reference": "(1+E)*exp(-3/2)"
+    },
+    {
+      "id": "closed-log-power",
+      "source": "sympy/simplify/tests/test_simplify.py::test_issue_17141_slow",
+      "expression": "2**((pi+2*I*log(-1+sqrt(1-2*I)+I))**2/4)",
+      "reference": "2**((pi+2*I*log(-1+sqrt(1-2*I)+I))**2/4)",
+      "note": "Explicit principal-log rewrite, as in the existing Verin benchmark. Stored SymPy measurement: timeout (benchmarks/workloads/sympy-simplify.json)."
+    },
+    {
+      "id": "pythagoras",
+      "source": "sympy/simplify/tests/test_trigsimp.py::test_trigsimp1",
+      "expression": "sin(x)**2+cos(x)**2",
+      "reference": "1"
+    },
+    {
+      "id": "tangent-square",
+      "source": "sympy/simplify/tests/test_trigsimp.py::test_trigsimp1",
+      "expression": "1+tan(x)**2",
+      "reference": "1/cos(x)**2",
+      "probes": [
+        {
+          "x": "Pi/2"
+        }
+      ]
+    },
+    {
+      "id": "secant-minus-tangent",
+      "source": "sympy/simplify/tests/test_trigsimp.py::test_trigsimp1",
+      "expression": "1/cos(x)**2-tan(x)**2",
+      "reference": "1",
+      "probes": [
+        {
+          "x": "Pi/2"
+        }
+      ]
+    },
+    {
+      "id": "cosecant-minus-cotangent",
+      "source": "sympy/simplify/tests/test_trigsimp.py::test_trigsimp1",
+      "expression": "1/sin(x)**2-cot(x)**2",
+      "reference": "1",
+      "probes": [
+        {
+          "x": "0"
+        }
+      ]
+    },
+    {
+      "id": "half-angle",
+      "source": "sympy/simplify/tests/test_trigsimp.py::test_trigsimp1",
+      "expression": "5*cos(x/2)**2+2*sin(x/2)**2",
+      "reference": "(3*cos(x)+7)/2"
+    },
+    {
+      "id": "tangent-cosine",
+      "source": "sympy/simplify/tests/test_trigsimp.py::test_trigsimp1",
+      "expression": "2*tan(x)*cos(x)",
+      "reference": "2*sin(x)",
+      "probes": [
+        {
+          "x": "Pi/2"
+        }
+      ]
+    },
+    {
+      "id": "cotangent-power",
+      "source": "sympy/simplify/tests/test_trigsimp.py::test_trigsimp1",
+      "expression": "cot(x)**3*sin(x)**3",
+      "reference": "cos(x)**3",
+      "probes": [
+        {
+          "x": "0"
+        }
+      ]
+    },
+    {
+      "id": "nested-quotient",
+      "source": "sympy/simplify/tests/test_trigsimp.py::test_trigsimp1",
+      "expression": "y*tan(x)**2/sin(x)**2",
+      "reference": "y/cos(x)**2",
+      "probes": [
+        {
+          "x": "0"
+        },
+        {
+          "x": "Pi/2"
+        }
+      ]
+    },
+    {
+      "id": "sine-angle-sum",
+      "source": "sympy/simplify/tests/test_trigsimp.py::test_trigsimp1",
+      "expression": "sin(x+y)+sin(x-y)",
+      "reference": "2*sin(x)*cos(y)"
+    },
+    {
+      "id": "sine-angle-difference",
+      "source": "sympy/simplify/tests/test_trigsimp.py::test_trigsimp1",
+      "expression": "sin(x+y)-sin(x-y)",
+      "reference": "2*sin(y)*cos(x)"
+    },
+    {
+      "id": "cosine-angle-sum",
+      "source": "sympy/simplify/tests/test_trigsimp.py::test_trigsimp1",
+      "expression": "cos(x+y)+cos(x-y)",
+      "reference": "2*cos(x)*cos(y)"
+    },
+    {
+      "id": "sinh-angle-sum",
+      "source": "sympy/simplify/tests/test_trigsimp.py::test_trigsimp1",
+      "expression": "sinh(x+y)+sinh(x-y)",
+      "reference": "2*sinh(x)*cosh(y)"
+    },
+    {
+      "id": "cosh-angle-difference",
+      "source": "sympy/simplify/tests/test_trigsimp.py::test_trigsimp1",
+      "expression": "cosh(x+y)-cosh(x-y)",
+      "reference": "2*sinh(x)*sinh(y)"
+    },
+    {
+      "id": "tanh-addition-residual",
+      "source": "sympy/simplify/tests/test_trigsimp.py::test_trigsimp1",
+      "expression": "tanh(x+y)-tanh(x)/(1+tanh(x)*tanh(y))",
+      "reference": "sinh(y)/(sinh(y)*tanh(x)+cosh(y))"
+    },
+    {
+      "id": "nested-pythagoras",
+      "source": "sympy/simplify/tests/test_trigsimp.py::test_trigsimp2",
+      "expression": "cos(x)**2*sin(y)**2 + cos(x)**2*cos(y)**2 + sin(x)**2",
+      "reference": "1"
+    },
+    {
+      "id": "log-pythagoras",
+      "source": "sympy/simplify/tests/test_trigsimp.py::test_trigsimp1",
+      "expression": "log(2*sin(x)**2 + 2*cos(x)**2)",
+      "reference": "log(2)"
+    },
+    {
+      "id": "quadratic-surd",
+      "source": "sympy/simplify/tests/test_sqrtdenest.py::test_sqrtdenest",
+      "expression": "sqrt(5+2*sqrt(6))",
+      "reference": "sqrt(2)+sqrt(3)"
+    },
+    {
+      "id": "three-surd-square",
+      "source": "sympy/simplify/tests/test_sqrtdenest.py::test_sqrtdenest_rec",
+      "expression": "sqrt(-4*sqrt(14)-2*sqrt(6)+4*sqrt(21)+33)",
+      "reference": "-sqrt(2)+sqrt(3)+2*sqrt(7)"
+    },
+    {
+      "id": "rational-surd-square",
+      "source": "sympy/simplify/tests/test_sqrtdenest.py::test_sqrtdenest_rec",
+      "expression": "sqrt((6*sqrt(2)+2*sqrt(22)+6*sqrt(11)+2)/11)",
+      "reference": "sqrt(11)*(sqrt(2)+3+sqrt(11))/11"
+    },
+    {
+      "id": "positive-triquadratic",
+      "source": "sympy/simplify/tests/test_sqrtdenest.py::test_sqrtdenest_rec",
+      "expression": "sqrt(4*sqrt(15)+8*sqrt(5)+12*sqrt(3)+24)",
+      "reference": "1+sqrt(3)+sqrt(5)+sqrt(15)"
+    },
+    {
+      "id": "rationalize-quadratic",
+      "source": "sympy/simplify/tests/test_radsimp.py::test_radsimp",
+      "expression": "1/(1+sqrt(2))",
+      "reference": "sqrt(2)-1"
+    },
+    {
+      "id": "rationalize-two-roots",
+      "source": "sympy/simplify/tests/test_radsimp.py::test_radsimp",
+      "expression": "1/(sqrt(2)+sqrt(3))",
+      "reference": "sqrt(3)-sqrt(2)"
+    },
+    {
+      "id": "rationalize-nested-root",
+      "source": "sympy/simplify/tests/test_radsimp.py::test_radsimp",
+      "expression": "1/sqrt(5+2*sqrt(6))",
+      "reference": "sqrt(3)-sqrt(2)"
+    },
+    {
+      "id": "rationalize-symbolic-quotient",
+      "source": "sympy/simplify/tests/test_radsimp.py::test_radsimp",
+      "expression": "(y**2-x)/(y-sqrt(x))",
+      "reference": "sqrt(x)+y",
+      "probes": [
+        {
+          "x": "4",
+          "y": "2"
+        }
+      ]
+    }
+  ]
+}
