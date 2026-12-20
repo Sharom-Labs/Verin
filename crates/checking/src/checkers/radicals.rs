@@ -170,6 +170,73 @@ fn nested_positive_square(
         )?)
 }
 
+/// Independently distribute a proposed product inside a principal root.
+/// Only closed positive surds are admitted, so no domain condition is lost.
+pub(super) fn factored_root(ctx: &Ctx<'_>, input: Expr, output: Expr) -> Result<bool, Error> {
+    let NodeView::Call {
+        function,
+        arguments: [base, exponent],
+    } = ctx.view(input)?
+    else {
+        return Ok(false);
+    };
+    if function != B::Power.id()
+        || !matches!(ctx.view(*exponent)?, NodeView::Rational(q)
+            if q.numerator().to_i64() == Some(1) && q.denominator().to_i64() == Some(2))
+    {
+        return Ok(false);
+    }
+    let NodeView::Call {
+        function,
+        arguments: [radicand, exp],
+    } = ctx.view(output)?
+    else {
+        return Ok(false);
+    };
+    if function != B::Power.id() || exp != exponent {
+        return Ok(false);
+    }
+    let NodeView::Call {
+        function,
+        arguments: [a, b],
+    } = ctx.view(*radicand)?
+    else {
+        return Ok(false);
+    };
+    if function != B::Multiply.id() {
+        return Ok(false);
+    }
+    let NodeView::Call {
+        function: f,
+        arguments: left,
+    } = ctx.view(*a)?
+    else {
+        return Ok(false);
+    };
+    let NodeView::Call {
+        function: g,
+        arguments: right,
+    } = ctx.view(*b)?
+    else {
+        return Ok(false);
+    };
+    if f != B::Add.id() || g != B::Add.id() || left.len().saturating_mul(right.len()) > 16 {
+        return Ok(false);
+    }
+    for &term in left.iter().chain(right) {
+        if !closed_surd_term(ctx, term)? || !positive(ctx, term)? {
+            return Ok(false);
+        }
+    }
+    let mut expanded = Vec::with_capacity(left.len() * right.len());
+    for &x in left {
+        for &y in right {
+            expanded.push(ctx.multiply(x, y)?);
+        }
+    }
+    Ok(ctx.construct_builtin(B::Add, &expanded)? == *base)
+}
+
 fn positive(ctx: &Ctx<'_>, e: Expr) -> Result<bool, Error> {
     Ok(ctx.facts(e)?.bits.contains(FactBits::POSITIVE))
 }

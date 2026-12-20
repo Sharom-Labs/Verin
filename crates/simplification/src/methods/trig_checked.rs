@@ -17,6 +17,8 @@ pub(super) fn applies(
     let ctx = tools.ctx;
     Ok(match args {
         [a, b] => {
+            let wave =
+                |id| Some(id) == tools.sinh || Some(id) == tools.cosh || Some(id) == tools.tanh;
             let mut found = false;
             for &term in [a, b] {
                 let NodeView::Call {
@@ -26,14 +28,15 @@ pub(super) fn applies(
                 else {
                     continue;
                 };
-                if Some(function) == tools.sinh || Some(function) == tools.cosh {
+                if wave(function) {
                     found = true;
                     break;
                 }
-                if function == B::Multiply.id() && (2..=3).contains(&arguments.len()) {
-                    for &factor in arguments {
+                if function == B::Multiply.id() {
+                    for (i, &factor) in arguments.iter().enumerate() {
+                        super::checkpoint(ctx, i)?;
                         if matches!(ctx.view(factor)?, NodeView::Call { function, .. }
-                            if Some(function) == tools.sinh || Some(function) == tools.cosh)
+                            if wave(function))
                         {
                             found = true;
                             break;
@@ -178,7 +181,21 @@ pub(super) fn simplify(
         return Ok(None);
     };
     let output = match *arguments {
-        [a, b] => hyperbolic(tools, a, b)?,
+        [a, b] => {
+            let candidates = [
+                hyperbolic(tools, a, b)?,
+                super::hyperbolic::products(tools, a, b)?,
+                super::hyperbolic::tangent(tools, a, b)?,
+            ];
+            let mut best = None;
+            for candidate in candidates.into_iter().flatten() {
+                let size = tools.size(candidate)?;
+                if best.is_none_or(|(prior, _)| size < prior) {
+                    best = Some((size, candidate));
+                }
+            }
+            best.map(|(_, candidate)| candidate)
+        }
         [_, _, _] => quadruple(tools.ctx, arguments)?,
         _ => None,
     };
