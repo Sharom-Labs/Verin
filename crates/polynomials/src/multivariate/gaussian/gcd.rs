@@ -53,7 +53,7 @@ impl Gaussian {
             let right = other.divide_constant(&right_content, run)?;
             primitive_gcd(&left, &right, run)?.scale(&content, run)?
         };
-        let gcd = gcd.rotate(gcd.leading_coefficient().normalizing_power());
+        let gcd = gcd.normalized();
         let cofactor = |side: &Gaussian| -> Result<Gaussian, PolynomialError> {
             side.divide_exact(&gcd, run)?
                 .ok_or(PolynomialError::NotDivisible)
