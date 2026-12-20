@@ -57,6 +57,24 @@ fn fu_angle_addition_checks_in_euler_coordinates() {
 }
 
 #[test]
+fn fu_certifies_double_angles_of_composite_finite_scalars() {
+    with_ctx(|ctx| {
+        let input = parse(ctx, "2*sin(x*y)*cos(x*y)");
+        let expected = parse(ctx, "sin(2*x*y)");
+        let options = SimplifyOptions {
+            method: methods(&["trig.fu"]),
+            ..Default::default()
+        };
+        let (result, recording) = record(ctx, |ctx| ctx.simplify(input, options));
+        let result = result?;
+        assert_eq!(result, expected);
+        let (_, evidence) = recording.certify(ctx, result)?;
+        assert_eq!(evidence, EvidenceLevel::VerinProved);
+        Ok(())
+    });
+}
+
+#[test]
 fn search_records_a_proved_osr_double_angle() {
     certify_osr_move(
         "sin(2*x)",

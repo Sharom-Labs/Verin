@@ -41,8 +41,15 @@ impl<'input> Input<'input> {
     }
 }
 
+#[derive(PartialEq, Eq)]
+enum Slot {
+    Expression(Expr),
+    Product(Vec<Expr>),
+}
+
 struct Coordinates {
-    symbols: Vec<Expr>,
+    symbols: Vec<Slot>,
+    composite_angles: bool,
     denominator: i64,
     remaining: usize,
     waves: bool,
@@ -67,6 +74,7 @@ impl Coordinates {
     fn new(ctx: &Ctx<'_>) -> Self {
         Self {
             symbols: Vec::new(),
+            composite_angles: false,
             waves: false,
             denominator: 1,
             remaining: MAX_NODES,
@@ -109,11 +117,58 @@ impl Coordinates {
         if !finite_symbol(ctx, e)? {
             return Ok(None);
         }
-        if let Some(i) = self.symbols.iter().position(|x| *x == e) {
-            return Ok(Some(i + 1));
+        Ok(Some(self.slot(Slot::Expression(e))))
+    }
+
+    fn slot(&mut self, key: Slot) -> usize {
+        if let Some(i) = self.symbols.iter().position(|slot| *slot == key) {
+            return i + 1;
         }
-        self.symbols.push(e);
-        Ok(Some(self.symbols.len()))
+        self.symbols.push(key);
+        self.symbols.len()
+    }
+
+    fn find_expression(&self, e: Expr) -> Option<usize> {
+        self.symbols
+            .iter()
+            .position(|slot| *slot == Slot::Expression(e))
+    }
+
+    // An opaque angle is a coordinate substitution, not an asserted
+    // identity about the angle. Require a total finite scalar expression:
+    // arbitrary atoms with poles could disappear during a contraction.
+    fn total_angle(&mut self, ctx: &Ctx<'_>, e: Expr, depth: usize) -> Result<bool, Error> {
+        if !self.visit(depth) {
+            return Ok(false);
+        }
+        let children = match ctx.view(e)? {
+            NodeView::Integer(_) | NodeView::Rational(_) => return Ok(true),
+            NodeView::Symbol(_) => return finite_symbol(ctx, e),
+            NodeView::Call {
+                function,
+                arguments,
+            } if [B::Add, B::Multiply, B::Sin, B::Cos, B::Exp]
+                .iter()
+                .any(|b| b.id() == function) =>
+            {
+                arguments
+            }
+            NodeView::Call {
+                function,
+                arguments,
+            } if function == B::Power.id()
+                && reading::integer_exponent(ctx, arguments)?.is_some_and(|k| k > 0) =>
+            {
+                &arguments[..1]
+            }
+            _ => return Ok(false),
+        };
+        for &child in children {
+            if !self.total_angle(ctx, child, depth + 1)? {
+                return Ok(false);
+            }
+        }
+        Ok(true)
     }
 
     fn literal(ctx: &Ctx<'_>, input: Input<'_>) -> Result<Option<Gaussian>, Error> {
@@ -154,7 +209,13 @@ impl Coordinates {
         }
     }
 
-    fn linear(&mut self, ctx: &Ctx<'_>, e: Expr, depth: usize) -> Result<Option<Linear>, Error> {
+    fn linear(
+        &mut self,
+        ctx: &Ctx<'_>,
+        e: Expr,
+        depth: usize,
+        composite: bool,
+    ) -> Result<Option<Linear>, Error> {
         if !self.visit(depth) {
             return Ok(None);
         }
@@ -172,7 +233,8 @@ impl Coordinates {
                 }
                 let mut sum = None;
                 for &term in arguments {
-                    let Some(x) = self.linear(ctx, term, depth + arguments.len())? else {
+                    let Some(x) = self.linear(ctx, term, depth + arguments.len(), composite)?
+                    else {
                         return Ok(None);
                     };
                     sum = Some(match sum {
@@ -189,25 +251,49 @@ impl Coordinates {
                 if depth + arguments.len() > MAX_DEPTH {
                     return Ok(None);
                 }
-                let mut base = None;
+                let mut first = None;
+                let mut others = Vec::new();
                 let mut factors = Vec::new();
                 for &term in arguments {
                     if let Some(q) = Self::literal(ctx, Input::Expr(term))? {
                         factors.push(q);
-                    } else if base.is_none() {
-                        let Some(x) = self.linear(ctx, term, depth + arguments.len())? else {
-                            return Ok(None);
-                        };
-                        base = Some(x);
+                    } else if first.is_none() {
+                        first = Some(term);
+                    } else if composite {
+                        others.push(term);
                     } else {
                         return Ok(None);
                     }
                 }
-                let mut x = base.unwrap_or(Linear::Basis(0));
+                let mut x = match first {
+                    None => Linear::Basis(0),
+                    Some(term) if others.is_empty() => {
+                        let Some(x) = self.linear(ctx, term, depth + arguments.len(), composite)?
+                        else {
+                            return Ok(None);
+                        };
+                        x
+                    }
+                    Some(first) => {
+                        others.insert(0, first);
+                        for &term in &others {
+                            if !self.total_angle(ctx, term, depth + arguments.len())? {
+                                return Ok(None);
+                            }
+                        }
+                        // The canonical factor order survives removal of
+                        // the coefficient. A different order is only a
+                        // different (independent) coordinate, not a proof.
+                        Linear::Basis(self.slot(Slot::Product(others)))
+                    }
+                };
                 for q in factors {
                     x = Linear::Scale(q, Box::new(x));
                 }
                 Ok(Some(x))
+            }
+            _ if composite && self.total_angle(ctx, e, depth + 1)? => {
+                Ok(Some(Linear::Basis(self.slot(Slot::Expression(e)))))
             }
             _ => Ok(None),
         }
@@ -264,11 +350,7 @@ impl Coordinates {
                 let Input::Expr(e) = input else {
                     return Ok(None);
                 };
-                Ok(self
-                    .symbols
-                    .iter()
-                    .position(|x| *x == e)
-                    .map(|i| Term::Symbol(i + 1)))
+                Ok(self.find_expression(e).map(|i| Term::Symbol(i + 1)))
             }
             NodeView::Call {
                 function,
@@ -300,12 +382,14 @@ impl Coordinates {
                     }
                     return Ok(None);
                 };
-                let Some(x) = self.linear(ctx, arg, depth + 1)? else {
+                // The exact circular identities can substitute any total
+                // finite angle; keep the exponential and derivative
+                // readers' affine restrictions.
+                let composite = self.composite_angles && matches!(w, Wave::Sin | Wave::Cos);
+                let Some(x) = self.linear(ctx, arg, depth + 1, composite)? else {
                     // Only derivative sources register non-affine arguments.
                     return Ok(self
-                        .symbols
-                        .iter()
-                        .position(|x| *x == arg)
+                        .find_expression(arg)
                         .map(|i| Term::Wave(w, Linear::Basis(i + 1))));
                 };
                 self.waves = true;
@@ -356,6 +440,7 @@ fn exact(
     rg: &[Expr],
 ) -> Result<bool, Error> {
     let mut c = Coordinates::new(ctx);
+    c.composite_angles = true;
     let (Some(l), Some(r)) = (c.side(ctx, left, lg, rg)?, c.side(ctx, right, rg, lg)?) else {
         return Ok(false);
     };

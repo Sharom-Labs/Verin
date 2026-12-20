@@ -283,6 +283,29 @@ fn inverses_are_cancelled_adjugates_and_invert() {
 }
 
 #[test]
+fn numeric_complex_inverse_pivots_and_keeps_rational_row_scales() {
+    with_ctx(|ctx| {
+        let a = matrix(ctx, &[&["0", "1/3+I/2"], &["1/7-I/5", "1/11"]]);
+        let values = entries(ctx, inverse(ctx, a)?)?;
+        let expected = [
+            ["(-6510+210*I)/(11*962)", "175/74+245*I/74"],
+            ["12/13-18*I/13", "0"],
+        ];
+        for (row, expected) in values.iter().zip(expected) {
+            for (&value, reference) in row.iter().zip(expected) {
+                assert_eq!(residual(ctx, value, parse(ctx, reference))?, "0");
+            }
+        }
+        let singular = matrix(ctx, &[&["0", "1/3+I/2"], &["0", "1/11"]]);
+        assert_eq!(
+            inverse(ctx, singular).unwrap_err().kind,
+            ErrorKind::SingularMatrix
+        );
+        Ok(())
+    });
+}
+
+#[test]
 #[ignore = "slow: property test over seeded symbolic and complex matrices"]
 fn solutions_satisfy_their_systems() {
     let mut random = Random(0x5eed_d003);

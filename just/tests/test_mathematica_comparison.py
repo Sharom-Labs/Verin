@@ -2,6 +2,7 @@
 
 import sys
 import unittest
+from tempfile import TemporaryDirectory
 from types import SimpleNamespace
 from unittest.mock import patch
 from pathlib import Path
@@ -46,15 +47,33 @@ class ComparisonTests(unittest.TestCase):
     def test_retry_replaces_only_the_requested_size(self):
         point = bench.sweep_point("expand_dense:60")
         older = {"n": 40, "check": True, "run": "old-run"}
-        store = {"sweeps": {"expand_dense": {"title": "Expand", "rows": [
-            older, {"n": 60, "check": False, "run": "old-run"},
-        ]}}}
-        fresh = {"n": 60, "check": True}
-        with patch.object(bench, "run_size", return_value=fresh), patch.object(bench, "save_store"):
-            bench.retry_points(SimpleNamespace(point=[point]), store, "retry")
-        self.assertEqual(store["sweeps"]["expand_dense"]["rows"], [
-            older, {"n": 60, "check": True, "run": "retry"},
-        ])
+        with TemporaryDirectory() as directory, patch.object(bench, "STORE", Path(directory) / "results.json"):
+            bench.store_point("expand_dense", "Expand", older, "old-run", {"version": "old"})
+            bench.store_point("expand_dense", "Expand", {"n": 60, "check": False}, "old-run", {"version": "old"})
+            with patch.object(bench, "run_size", return_value={"n": 60, "check": True}):
+                bench.retry_points(SimpleNamespace(point=[point]), "retry", {"version": "new"})
+            self.assertEqual(bench.load_store()["sweeps"]["expand_dense"]["rows"], [
+                older, {"n": 60, "check": True, "run": "retry"},
+            ])
+
+    def test_interleaved_runs_keep_different_sizes_and_run_metadata(self):
+        first = SimpleNamespace(point=[bench.sweep_point("expand_dense:40"),
+                                       bench.sweep_point("expand_dense:80")])
+        second = SimpleNamespace(point=[bench.sweep_point("expand_dense:60")])
+        a, b = {"verin_commit": "A"}, {"verin_commit": "B"}
+
+        def measure(_name, size, *_args):
+            if size == 80:
+                bench.retry_points(second, "second", b)
+            return {"n": size, "check": True}
+
+        with TemporaryDirectory() as directory, patch.object(bench, "STORE", Path(directory) / "results.json"):
+            with patch.object(bench, "run_size", side_effect=measure):
+                bench.retry_points(first, "first", a)
+            store = bench.load_store()
+        self.assertEqual(store["runs"], {"first": a, "second": b})
+        self.assertEqual([(r["n"], r["run"]) for r in store["sweeps"]["expand_dense"]["rows"]],
+                         [(40, "first"), (60, "second"), (80, "first")])
 
     def test_ranking_uses_instructions_and_excludes_uncounted_or_unchecked_answers(self):
         def case(ci, mi, ct, mt, check=True):
@@ -81,6 +100,12 @@ class ComparisonTests(unittest.TestCase):
         self.assertIn("r[[5]]/r[[6]] == (4)", code)
         self.assertIn("did not report the series order", check_code("series_value", "a"))
 
+
+    def test_matrix_comparison_refuses_to_discard_a_non_determinant_guard(self):
+        for kind in ("matrix_inverse", "matrix_linear_solve"):
+            with self.subTest(kind=kind):
+                self.assertEqual(check_code(kind, "matrix((1,),)  (x > 0)"),
+                                 'ok = False; detail = "expected a nonzero determinant condition";')
 
     def test_local_data_preserves_dependent_coordinates_and_exact_literals(self):
         source = "MutableDenseMatrix([[Add(Rational(-2, 3), Function('u5')(Symbol('t')))]])"

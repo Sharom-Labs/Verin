@@ -21,6 +21,7 @@ use verin_benchmarks::session::{self, Session};
 
 thread_local! {
     static REQUEST: RefCell<Value> = const { RefCell::new(Value::Null) };
+    static SIMPLIFY_RESULT: RefCell<Value> = const { RefCell::new(Value::Null) };
     static FINGERPRINT: RefCell<Option<String>> = const { RefCell::new(None) };
 }
 
@@ -203,6 +204,29 @@ fn run(session: &Session<'_, '_>, request: &Value) -> Result<Vec<Expr>, Error> {
             let m = matrix(ctx, request)?;
             session.measure(|| one(ctx.inverse(m, InverseOptions::default())?))
         }
+        "simplify" => {
+            let e = first()?;
+            let strategy = match request.get("strategy").and_then(Value::as_str) {
+                None | Some("passes") => SimplifyStrategy::Passes,
+                Some("search") => SimplifyStrategy::Search,
+                _ => return Err(invalid("simplify strategy must be passes or search")),
+            };
+            let budget = request
+                .get("budget_ms")
+                .map(|ms| {
+                    ms.as_u64()
+                        .filter(|&ms| ms > 0)
+                        .map(|ms| Budget::Time(std::time::Duration::from_millis(ms)))
+                        .ok_or_else(|| invalid("budget_ms must be a positive integer"))
+                })
+                .transpose()?;
+            let options = SimplifyOptions {
+                strategy,
+                budget,
+                ..Default::default()
+            };
+            session.measure(|| one(ctx.simplify(e, options)?))
+        }
         "integrate" => {
             let (e, x) = (first()?, variable()?);
             session.measure(|| one(ctx.integrate(e, x, IntegrateOptions::default())?))
@@ -301,6 +325,28 @@ fn program(session: &Session<'_, '_>) -> Result<String, Error> {
     } else {
         String::new()
     };
+    if request.get("operation").and_then(Value::as_str) == Some("simplify") {
+        let result = results[0];
+        let complete = ctx.is_complete(result, IsCompleteOptions::default())?;
+        let (value, conditions) = match ctx.view(result)? {
+            NodeView::Guarded { value, conditions } => (value, conditions),
+            _ => (result, &[][..]),
+        };
+        let conditions = conditions
+            .iter()
+            .map(|&condition| code(ctx, condition))
+            .collect::<Result<Vec<_>, _>>()?;
+        let value = if complete {
+            Some(code(ctx, value)?)
+        } else {
+            None
+        };
+        SIMPLIFY_RESULT.with(|cell| {
+            *cell.borrow_mut() = json!({
+                "complete": complete, "value": value, "conditions": conditions,
+            })
+        });
+    }
     let fingerprint = fingerprint(ctx, &request, &results)?;
     FINGERPRINT.with(|cell| *cell.borrow_mut() = fingerprint);
     Ok(printed)
@@ -315,6 +361,7 @@ fn main() {
         .get("warm_up")
         .and_then(Value::as_bool)
         .unwrap_or(true);
+    let simplify = request.get("operation").and_then(Value::as_str) == Some("simplify");
     REQUEST.with(|cell| *cell.borrow_mut() = request);
     let floor: Vec<Option<u64>> = (0..3)
         .map(|_| {
@@ -327,6 +374,8 @@ fn main() {
     let mut wall = Vec::new();
     let mut result = None;
     let mut error = None;
+    let mut simplify_result = Value::Null;
+    let mut simplify_stable = true;
     for repeat in usize::from(!warm_up)..=repeats {
         match session::execute(program) {
             Ok(execution) => {
@@ -334,7 +383,17 @@ fn main() {
                     instructions.push(execution.sample.instructions);
                     wall.push(execution.sample.wall_nanoseconds);
                 }
-                result.get_or_insert(execution.result);
+                if !simplify {
+                    result.get_or_insert(execution.result);
+                } else if repeat > 0 {
+                    let current = SIMPLIFY_RESULT.with(|cell| cell.borrow().clone());
+                    if let Some(first) = &result {
+                        simplify_stable &= first == &execution.result && simplify_result == current;
+                    } else {
+                        result = Some(execution.result);
+                        simplify_result = current;
+                    }
+                }
             }
             Err(message) => {
                 error = Some(message);
@@ -351,6 +410,8 @@ fn main() {
             "wall_nanoseconds": wall,
             "result": result,
             "fingerprint": fingerprint,
+            "simplify": simplify_result,
+            "simplify_stable": simplify.then_some(simplify_stable),
             "error": error,
         })
     );
