@@ -266,7 +266,7 @@ values on the cuts were not checked here.
 (`arcsinNegate`, ...): the single-quotient forms some systems use are not.
 *Why the two-coordinate `arctan` is undefined for complex arguments:* the angle of a point is a
 real notion and Mathlib has no complex extension; SymPy's and Mathematica's
-extensions through `log` are a separate function if ever wanted.
+extensions through `log` are a separate function if ever wanted (confirmed 2026-12-19: real coordinates only; no complex extension until a use case needs one).
 **Reciprocal spellings.** `sec`, `csc`, `cot`, `sech`, `csch`, `coth` are
 spellings like `sqrt`: `sec(z)` constructs `cos(z)^-1`, `cot(z)` constructs
 `cos(z)·sin(z)^-1` (so `cot(π/2) = 0`, not undefined as `1/tan` would be),
