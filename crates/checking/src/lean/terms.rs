@@ -331,9 +331,9 @@ impl<'c, 'w> Terms<'c, 'w> {
             defined: vec!["False".into()],
             uses_power_defined: false,
         };
-        for pair in args.chunks_exact(2).rev() {
-            let value = self.side(pair[0])?;
-            let (test, mut defined, uses_power_defined) = self.branch_condition(pair[1])?;
+        for &[value, condition] in args.as_chunks::<2>().0.iter().rev() {
+            let value = self.side(value)?;
+            let (test, mut defined, uses_power_defined) = self.branch_condition(condition)?;
             rest = match test.as_str() {
                 "True" | "False" => {
                     let selected = if test == "True" { value } else { rest };

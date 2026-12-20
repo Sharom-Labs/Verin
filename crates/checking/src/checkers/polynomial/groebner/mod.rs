@@ -374,7 +374,7 @@ pub(crate) fn check_groebner_payload(
     let Some(claim) = basis_claim(ctx, payload)? else {
         return Ok(EvidenceLevel::Failed);
     };
-    let describe = || ctx.construct_builtin(BuiltinFunction::Tuple, payload);
+    let describe = || ctx.claim_call(BuiltinFunction::Tuple, payload);
     Ok(match decide_basis(ctx, &claim, true, &describe)? {
         Some(_) => EvidenceLevel::Inconclusive,
         None => EvidenceLevel::Unsupported,
@@ -419,7 +419,7 @@ pub(crate) fn check_groebner_basis(
             };
             items.push(*e);
         }
-        Ok(Some(ctx.construct_builtin(BuiltinFunction::Tuple, &items)?))
+        Ok(Some(ctx.claim_call(BuiltinFunction::Tuple, &items)?))
     };
     let (Some(polynomials), Some(variables), Some(basis)) =
         (tuple(polynomials)?, tuple(variables)?, tuple(basis)?)
@@ -468,7 +468,7 @@ pub(crate) fn check_reduction_payload(
     ) else {
         return Ok(EvidenceLevel::Unsupported);
     };
-    let describe = || ctx.construct_builtin(BuiltinFunction::Tuple, payload);
+    let describe = || ctx.claim_call(BuiltinFunction::Tuple, payload);
     let mut roots = vec![expression, result];
     roots.extend_from_slice(polynomials);
     roots.extend_from_slice(quotients);
@@ -553,7 +553,7 @@ fn check_membership_payload(
     else {
         return Ok(EvidenceLevel::Failed);
     };
-    let describe = || ctx.construct_builtin(BuiltinFunction::Tuple, payload);
+    let describe = || ctx.claim_call(BuiltinFunction::Tuple, payload);
     let Some((reader, basis)) = decide_basis(ctx, &claim, false, &describe)? else {
         return Ok(EvidenceLevel::Unsupported);
     };
@@ -716,7 +716,7 @@ pub(crate) fn check_reduce(
         None => Ok(EvidenceLevel::Inconclusive),
         Some(expected) if expected == r => Ok(EvidenceLevel::Inconclusive),
         Some(_) => {
-            let tuple = |items: &[Expr]| ctx.construct_builtin(BuiltinFunction::Tuple, items);
+            let tuple = |items: &[Expr]| ctx.claim_call(BuiltinFunction::Tuple, items);
             let claim = tuple(&[
                 *expression,
                 tuple(&polynomials)?,

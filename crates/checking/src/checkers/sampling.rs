@@ -211,10 +211,10 @@ pub(crate) fn refuted(
     for (id, symbol) in symbols(ctx, roots)? {
         if let Some(value) = point.get(&id) {
             let value = expression(ctx, value)?;
-            equations.push(ctx.construct_builtin(BuiltinFunction::Equal, &[symbol, value])?);
+            equations.push(ctx.claim_call(BuiltinFunction::Equal, &[symbol, value])?);
         }
     }
-    let counterexample = ctx.construct_builtin(BuiltinFunction::And, &equations)?;
+    let counterexample = ctx.claim_call(BuiltinFunction::And, &equations)?;
     Ok(Error::new(
         ErrorKind::ClaimRefuted {
             claim,

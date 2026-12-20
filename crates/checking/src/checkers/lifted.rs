@@ -104,7 +104,7 @@ pub(crate) fn check_lifted_payload(
     match answer {
         Some(true) => Ok(EvidenceLevel::VerinProved),
         Some(false) => {
-            let claim = ctx.construct_builtin(BuiltinFunction::Tuple, payload)?;
+            let claim = ctx.claim_call(BuiltinFunction::Tuple, payload)?;
             Err(refuted_exactly(claim, "lifted definitions"))
         }
         None => Ok(EvidenceLevel::Inconclusive),

@@ -20,7 +20,7 @@ pub(crate) fn check_is_nilpotent(
 
 pub(crate) fn check(ctx: &Ctx<'_>, matrix: Expr, condition: Expr) -> Result<EvidenceLevel, Error> {
     let roots = [matrix, condition];
-    let claim = || ctx.construct_builtin(BuiltinFunction::Tuple, &roots);
+    let claim = || ctx.claim_call(BuiltinFunction::Tuple, &roots);
     let outcome = check_at_points(ctx, &roots, |evaluator| {
         let run = evaluator.ctx.run();
         let a = match input_at(evaluator, matrix)? {

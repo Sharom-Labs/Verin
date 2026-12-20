@@ -159,7 +159,7 @@ pub(crate) fn tuple_claim(ctx: &Ctx<'_>, inputs: &[Value], output: &Value) -> Re
     for value in inputs.iter().chain([output]) {
         items.push(value_expression(ctx, value)?);
     }
-    ctx.construct_builtin(BuiltinFunction::Tuple, &items)
+    ctx.claim_call(BuiltinFunction::Tuple, &items)
 }
 
 fn value_expression(ctx: &Ctx<'_>, value: &Value) -> Result<Expr, Error> {
@@ -171,7 +171,7 @@ fn value_expression(ctx: &Ctx<'_>, value: &Value) -> Result<Expr, Error> {
             for item in items {
                 parts.push(value_expression(ctx, item)?);
             }
-            ctx.construct_builtin(BuiltinFunction::Tuple, &parts)
+            ctx.claim_call(BuiltinFunction::Tuple, &parts)
         }
         _ => Err(Error::new(
             verin_kernel::ErrorKind::InvalidArgument {
