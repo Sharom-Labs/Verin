@@ -18,18 +18,9 @@ pub const OPERATIONS: &[Operation] = &[
             ),
             Parameter::keyword(
                 "method",
-                Type::Choice(&[
-                    "auto",
-                    "gauss",
-                    "groebner",
-                    "polynomial",
-                    "inverse",
-                    "lu",
-                    "resultant",
-                    "separable",
-                ]),
-                DefaultValue::Choice("auto"),
-                "How to solve: `\"auto\"` picks a method; `\"gauss\"` eliminates a linear system (Gauss–Jordan); `\"groebner\"` solves a polynomial system through a lexicographic Gröbner basis; `\"polynomial\"` finds the roots of one polynomial in one unknown; `\"inverse\"` inverts one function of the unknown (`exp`, `log`, `sin`, `cos`, `tan`) with every branch. `\"lu\"` factors a linear system, `\"resultant\"` eliminates polynomial unknowns, and `\"separable\"` is for first-order differential equations. A method that does not apply leaves the equations unsolved.",
+                Type::Optional(&Type::List(&Type::Text)),
+                DefaultValue::Nothing,
+                "The methods automatic selection may use: `auto` (all methods), `gauss`, `groebner`, `polynomial`, `inverse`, `lu`, `resultant`, and `separable`. Order and duplicates do not matter. A single name also works in Python. An inapplicable selection leaves the unsolved remainder.",
             ),
             Parameter::keyword(
                 "domain",

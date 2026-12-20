@@ -80,3 +80,37 @@ fn resultant_can_project_a_pair_that_omits_the_first_equation() {
         Ok(())
     });
 }
+
+#[test]
+fn method_lists_allow_independent_blocks_to_use_different_algorithms() {
+    with_ctx(|ctx| {
+        declare(ctx, &[("y", "Reals")]);
+        let x = parse(ctx, "x");
+        let y = parse(ctx, "y");
+        let input = parse(ctx, "x^2 = 4 ∧ exp(y) = 1");
+        let solve = |method: &[&str], method_exclude: &[&str]| {
+            ctx.solve(
+                input,
+                &[x, y],
+                SolveOptions {
+                    method: Some(method.iter().map(|&name| name.into()).collect()),
+                    method_exclude: Some(method_exclude.iter().map(|&name| name.into()).collect()),
+                    ..Default::default()
+                },
+            )
+            .and_then(|result| ctx.force(result))
+        };
+        let first = solve(&["inverse", "polynomial"], &[])?;
+        let reordered = solve(&["polynomial", "inverse", "polynomial"], &[])?;
+        assert_eq!(
+            ctx.solution_set(first, Default::default())?,
+            parse(ctx, "FiniteSet((-2,0),(2,0))")
+        );
+        assert_eq!(first, reordered);
+        assert!(!ctx.is_complete(
+            solve(&["inverse", "polynomial"], &["polynomial"])?,
+            Default::default()
+        )?);
+        Ok(())
+    });
+}

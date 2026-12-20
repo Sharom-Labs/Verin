@@ -3,7 +3,7 @@
 
 from __future__ import annotations
 
-from typing import Iterable, Literal, TYPE_CHECKING
+from typing import Iterable, TYPE_CHECKING
 
 from datetime import timedelta
 
@@ -20,12 +20,12 @@ class SolvingMethods:
     __slots__ = ()
 
     @_WithLazy
-    def solve(self, *unknowns: Expression, method: Literal["auto", "gauss", "groebner", "polynomial", "inverse", "lu", "resultant", "separable"] = "auto", domain: Expression | dict[Expression, Expression] | None = None, given: dict[Expression, Expression] | None = None, over: dict[Expression, Expression] | None = None, modulus: int | None = None, for_all: Expression | None = None, method_exclude: str | Iterable[str] = (), budget: timedelta | dict[str, int | timedelta] | None = None) -> Solution | Expression:
+    def solve(self, *unknowns: Expression, method: str | list[str] = "auto", domain: Expression | dict[Expression, Expression] | None = None, given: dict[Expression, Expression] | None = None, over: dict[Expression, Expression] | None = None, modulus: int | None = None, for_all: Expression | None = None, method_exclude: str | Iterable[str] = (), budget: timedelta | dict[str, int | timedelta] | None = None) -> Solution | Expression:
         """Returns every solution of the equations for the unknowns: a Solution whose cases cover every parameter value, the part no method solves left as the unevaluated solve(...).
 
         Args:
             unknowns: The symbols to solve for, in the order of each solution's values; other symbols are parameters. Empty when the equations have exactly one symbol.
-            method: How to solve: `"auto"` picks a method; `"gauss"` eliminates a linear system (Gauss–Jordan); `"groebner"` solves a polynomial system through a lexicographic Gröbner basis; `"polynomial"` finds the roots of one polynomial in one unknown; `"inverse"` inverts one function of the unknown (`exp`, `log`, `sin`, `cos`, `tan`) with every branch. `"lu"` factors a linear system, `"resultant"` eliminates polynomial unknowns, and `"separable"` is for first-order differential equations. A method that does not apply leaves the equations unsolved.
+            method: The methods automatic selection may use: `auto` (all methods), `gauss`, `groebner`, `polynomial`, `inverse`, `lu`, `resultant`, and `separable`. Order and duplicates do not matter. A single name also works in Python. An inapplicable selection leaves the unsolved remainder.
             domain: Restrict each unknown to the intersection with its declared domain. For a single unknown Python also accepts a set.
             given: Initial or boundary values for a function unknown.
             over: Independent variables and their regions for a differential equation.
@@ -34,16 +34,16 @@ class SolvingMethods:
             method_exclude: Methods to remove after selection. Exclusion wins.
             budget: Time and/or process memory caps for this call.
         """
-        return _verin.call("solve", self, list(unknowns), method, domain, given, over, modulus, for_all, ([method_exclude] if isinstance(method_exclude, str) else list(method_exclude)), budget=budget)
+        return _verin.call("solve", self, list(unknowns), ([method] if isinstance(method, str) else method), domain, given, over, modulus, for_all, ([method_exclude] if isinstance(method_exclude, str) else list(method_exclude)), budget=budget)
 
     @solve._deferred
-    def solve(self, *unknowns: Expression, method: Literal["auto", "gauss", "groebner", "polynomial", "inverse", "lu", "resultant", "separable"] = "auto", domain: Expression | dict[Expression, Expression] | None = None, given: dict[Expression, Expression] | None = None, over: dict[Expression, Expression] | None = None, modulus: int | None = None, for_all: Expression | None = None, method_exclude: str | Iterable[str] = (), budget: timedelta | dict[str, int | timedelta] | None = None) -> LazyExpression[Solution | Expression]:
+    def solve(self, *unknowns: Expression, method: str | list[str] = "auto", domain: Expression | dict[Expression, Expression] | None = None, given: dict[Expression, Expression] | None = None, over: dict[Expression, Expression] | None = None, modulus: int | None = None, for_all: Expression | None = None, method_exclude: str | Iterable[str] = (), budget: timedelta | dict[str, int | timedelta] | None = None) -> LazyExpression[Solution | Expression]:
         """[deferred] Deferred: computed when observed.
         Returns every solution of the equations for the unknowns: a Solution whose cases cover every parameter value, the part no method solves left as the unevaluated solve(...).
 
         Args:
             unknowns: The symbols to solve for, in the order of each solution's values; other symbols are parameters. Empty when the equations have exactly one symbol.
-            method: How to solve: `"auto"` picks a method; `"gauss"` eliminates a linear system (Gauss–Jordan); `"groebner"` solves a polynomial system through a lexicographic Gröbner basis; `"polynomial"` finds the roots of one polynomial in one unknown; `"inverse"` inverts one function of the unknown (`exp`, `log`, `sin`, `cos`, `tan`) with every branch. `"lu"` factors a linear system, `"resultant"` eliminates polynomial unknowns, and `"separable"` is for first-order differential equations. A method that does not apply leaves the equations unsolved.
+            method: The methods automatic selection may use: `auto` (all methods), `gauss`, `groebner`, `polynomial`, `inverse`, `lu`, `resultant`, and `separable`. Order and duplicates do not matter. A single name also works in Python. An inapplicable selection leaves the unsolved remainder.
             domain: Restrict each unknown to the intersection with its declared domain. For a single unknown Python also accepts a set.
             given: Initial or boundary values for a function unknown.
             over: Independent variables and their regions for a differential equation.
@@ -52,7 +52,7 @@ class SolvingMethods:
             method_exclude: Methods to remove after selection. Exclusion wins.
             budget: Time and/or process memory caps for this call.
         """
-        return _verin._defer("solve", self, list(unknowns), method, domain, given, over, modulus, for_all, ([method_exclude] if isinstance(method_exclude, str) else list(method_exclude)), budget=budget)
+        return _verin._defer("solve", self, list(unknowns), ([method] if isinstance(method, str) else method), domain, given, over, modulus, for_all, ([method_exclude] if isinstance(method_exclude, str) else list(method_exclude)), budget=budget)
 
     def explicit(self, *, budget: timedelta | dict[str, int | timedelta] | None = None) -> Solution | Expression:
         """Returns the explicit solution, preserving cases, guards and any unevaluated regions.

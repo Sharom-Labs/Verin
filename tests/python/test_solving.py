@@ -299,3 +299,18 @@ def test_real_lambert_w_solves_on_both_sides_of_its_minimum():
     assert set(sol) == {lambert_w(a), lambert_w(a, branch=-1)}
     assert (w * exp(w)).equal_to(-1 / E).solve(w).solution == Integer(-1)
     assert not (x * exp(x)).equal_to(a).solve(x).is_complete
+
+
+def test_solve_method_list_is_a_selection_not_an_order():
+    quadratic = x**2 - 4
+    roots = quadratic.solve(x, method=["inverse", "polynomial"])
+    assert list(roots) == [Integer(-2), Integer(2)]
+    assert quadratic.solve.lazy(x, method=["polynomial", "inverse", "inverse"]).evaluate() == roots
+    assert quadratic.solve(x, method=["auto", "gauss"]) == quadratic.solve(x)
+    assert not quadratic.solve(x, method=["inverse", "polynomial"], method_exclude="polynomial").is_complete
+    with pytest.raises(InvalidArgument, match="at least one"):
+        quadratic.solve(x, method=[])
+    with pytest.raises(InvalidArgument, match="did you mean.*gauss"):
+        quadratic.solve(x, method=["auto", "guass"])
+    with pytest.raises(InvalidArgument, match="no methods left"):
+        quadratic.solve(x, method=["polynomial", "polynomial"], method_exclude=["polynomial"])

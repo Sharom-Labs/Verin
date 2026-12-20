@@ -14,7 +14,7 @@ pub(crate) const CACHEABLE_OPERATIONS: &[&str] = &["solve"];
 
 /// The declared parameter types of this area's operations, for bindings.
 pub(crate) const OPERATION_SIGNATURES: &[crate::OperationSignature] = &[
-    crate::OperationSignature { name: "solve", parameters: &[crate::ParameterType::Expression, crate::ParameterType::List(&crate::ParameterType::Expression), crate::ParameterType::Choice(&["auto", "gauss", "groebner", "polynomial", "inverse", "lu", "resultant", "separable"]), crate::ParameterType::Optional(&crate::ParameterType::Mapping(&crate::ParameterType::Expression, &crate::ParameterType::Expression)), crate::ParameterType::Optional(&crate::ParameterType::Mapping(&crate::ParameterType::Expression, &crate::ParameterType::Expression)), crate::ParameterType::Optional(&crate::ParameterType::Mapping(&crate::ParameterType::Expression, &crate::ParameterType::Expression)), crate::ParameterType::Optional(&crate::ParameterType::Integer), crate::ParameterType::Optional(&crate::ParameterType::Expression), crate::ParameterType::Optional(&crate::ParameterType::List(&crate::ParameterType::Text))], pending_class: crate::PendingClass::Solution, result: crate::CallResultKind::Expression },
+    crate::OperationSignature { name: "solve", parameters: &[crate::ParameterType::Expression, crate::ParameterType::List(&crate::ParameterType::Expression), crate::ParameterType::Optional(&crate::ParameterType::List(&crate::ParameterType::Text)), crate::ParameterType::Optional(&crate::ParameterType::Mapping(&crate::ParameterType::Expression, &crate::ParameterType::Expression)), crate::ParameterType::Optional(&crate::ParameterType::Mapping(&crate::ParameterType::Expression, &crate::ParameterType::Expression)), crate::ParameterType::Optional(&crate::ParameterType::Mapping(&crate::ParameterType::Expression, &crate::ParameterType::Expression)), crate::ParameterType::Optional(&crate::ParameterType::Integer), crate::ParameterType::Optional(&crate::ParameterType::Expression), crate::ParameterType::Optional(&crate::ParameterType::List(&crate::ParameterType::Text))], pending_class: crate::PendingClass::Solution, result: crate::CallResultKind::Expression },
     crate::OperationSignature { name: "explicit", parameters: &[crate::ParameterType::Expression], pending_class: crate::PendingClass::Solution, result: crate::CallResultKind::Expression },
     crate::OperationSignature { name: "when", parameters: &[crate::ParameterType::Expression, crate::ParameterType::Condition], pending_class: crate::PendingClass::Expression, result: crate::CallResultKind::Expression },
     crate::OperationSignature { name: "solution_cases", parameters: &[crate::ParameterType::Expression], pending_class: crate::PendingClass::Expression, result: crate::CallResultKind::Other },
@@ -52,55 +52,11 @@ static SOLUTION_GENERAL: OperationCache = OperationCache::new("solution_general"
 
 static SOLUTION_DEFINEDNESS: OperationCache = OperationCache::new("solution_definedness");
 
-/// The choices for `solve`'s `method`.
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
-pub enum SolveMethod {
-    Auto,
-    Gauss,
-    Groebner,
-    Polynomial,
-    Inverse,
-    Lu,
-    Resultant,
-    Separable,
-}
-
-impl SolveMethod {
-    /// The exact name the engine receives.
-    pub fn name(self) -> &'static str {
-        match self {
-            SolveMethod::Auto => "auto",
-            SolveMethod::Gauss => "gauss",
-            SolveMethod::Groebner => "groebner",
-            SolveMethod::Polynomial => "polynomial",
-            SolveMethod::Inverse => "inverse",
-            SolveMethod::Lu => "lu",
-            SolveMethod::Resultant => "resultant",
-            SolveMethod::Separable => "separable",
-        }
-    }
-
-    /// The choice with this exact name.
-    pub fn from_name(name: &str) -> Option<Self> {
-        match name {
-            "auto" => Some(SolveMethod::Auto),
-            "gauss" => Some(SolveMethod::Gauss),
-            "groebner" => Some(SolveMethod::Groebner),
-            "polynomial" => Some(SolveMethod::Polynomial),
-            "inverse" => Some(SolveMethod::Inverse),
-            "lu" => Some(SolveMethod::Lu),
-            "resultant" => Some(SolveMethod::Resultant),
-            "separable" => Some(SolveMethod::Separable),
-            _ => None,
-        }
-    }
-}
-
 /// Options for `solve`.
 #[derive(Clone, Debug, PartialEq)]
 pub struct SolveOptions {
-    /// How to solve: `"auto"` picks a method; `"gauss"` eliminates a linear system (Gauss–Jordan); `"groebner"` solves a polynomial system through a lexicographic Gröbner basis; `"polynomial"` finds the roots of one polynomial in one unknown; `"inverse"` inverts one function of the unknown (`exp`, `log`, `sin`, `cos`, `tan`) with every branch. `"lu"` factors a linear system, `"resultant"` eliminates polynomial unknowns, and `"separable"` is for first-order differential equations. A method that does not apply leaves the equations unsolved.
-    pub method: SolveMethod,
+    /// The methods automatic selection may use: `auto` (all methods), `gauss`, `groebner`, `polynomial`, `inverse`, `lu`, `resultant`, and `separable`. Order and duplicates do not matter. A single name also works in Python. An inapplicable selection leaves the unsolved remainder.
+    pub method: Option<Vec<String>>,
     /// Restrict each unknown to the intersection with its declared domain. For a single unknown Python also accepts a set.
     pub domain: Option<Vec<(Expr, Expr)>>,
     /// Initial or boundary values for a function unknown.
@@ -120,7 +76,7 @@ pub struct SolveOptions {
 impl Default for SolveOptions {
     fn default() -> SolveOptions {
         SolveOptions {
-            method: SolveMethod::Auto,
+            method: None,
             domain: None,
             given: None,
             over: None,
@@ -404,7 +360,7 @@ macro_rules! methods { () => {
         let result = self.typed_call(&SOLVE, &[
             Value::Expr(expression),
             Value::List(unknowns.iter().map(|item| Value::Expr(*item)).collect()),
-            Value::Text(method.name().to_owned()),
+            match method { Some(value) => Value::List(value.into_iter().map(|item| Value::Text(item)).collect()), None => Value::Nothing },
             match domain { Some(value) => Value::List(value.into_iter().map(|(key, value)| Value::List(vec![Value::Expr(key), Value::Expr(value)])).collect()), None => Value::Nothing },
             match given { Some(value) => Value::List(value.into_iter().map(|(key, value)| Value::List(vec![Value::Expr(key), Value::Expr(value)])).collect()), None => Value::Nothing },
             match over { Some(value) => Value::List(value.into_iter().map(|(key, value)| Value::List(vec![Value::Expr(key), Value::Expr(value)])).collect()), None => Value::Nothing },
@@ -497,7 +453,7 @@ impl Lazy<'_, '_> {
         lazy_call(self.ctx, &SOLVE, vec![
             Value::Expr(expression),
             Value::List(unknowns.iter().map(|item| Value::Expr(*item)).collect()),
-            Value::Text(method.name().to_owned()),
+            match method { Some(value) => Value::List(value.into_iter().map(|item| Value::Text(item)).collect()), None => Value::Nothing },
             match domain { Some(value) => Value::List(value.into_iter().map(|(key, value)| Value::List(vec![Value::Expr(key), Value::Expr(value)])).collect()), None => Value::Nothing },
             match given { Some(value) => Value::List(value.into_iter().map(|(key, value)| Value::List(vec![Value::Expr(key), Value::Expr(value)])).collect()), None => Value::Nothing },
             match over { Some(value) => Value::List(value.into_iter().map(|(key, value)| Value::List(vec![Value::Expr(key), Value::Expr(value)])).collect()), None => Value::Nothing },

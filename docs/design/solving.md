@@ -194,7 +194,7 @@ continued-fraction budget remain unevaluated.
   `simplify`: a list is the set automatic selection may use; order and overlap never matter.
   An empty list, an unknown name (with a suggestion), or an exclusion that leaves nothing
   raises `InvalidArgument`; a valid pinned method that does not apply returns the unsolved
-  remainder. C takes a counted list of names. No ordered fallback.
+  remainder. C takes a counted list of names. No ordered fallback. Python, Rust, and C expose this selection through the shared declarations.
 - `method_exclude=` removes names after selection (Python: a name or iterable of names). Removing every choice raises. An inapplicable remaining method does not change the problem.
 - The unqualified polynomial certificate does not certify a qualified problem.
 
