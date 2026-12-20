@@ -4,12 +4,12 @@
 //! the integers, normalizing augmented rows on wider systems. A singular Krylov matrix is not a failure of
 //! FGLM: the general change of order can still proceed.
 
-use verin_arithmetic::{Integer, Rational};
+use verin_arithmetic::Integer;
 use verin_execution::Run;
 
 use crate::PolynomialError;
 
-use super::convert;
+use super::coefficients::{Coefficients, Integers};
 use super::fglm::{Basis, NormalForms, Row};
 use super::sparse::Sparse;
 
@@ -39,9 +39,7 @@ impl Column {
         }
         if common != Integer::ONE {
             self.denominator = quotient(&self.denominator, &common, run)?;
-            for x in &mut self.numerators {
-                *x = quotient(x, &common, run)?;
-            }
+            Integers { run }.divide_contents(&mut self.numerators, &common)?
         }
         Ok(self)
     }
@@ -91,7 +89,8 @@ pub(super) fn basis(
             if !x.is_zero() {
                 for (out, c) in numerators.iter_mut().zip(&col.numerators) {
                     if !c.is_zero() {
-                        *out = out.add(&c.multiply(x, run)?);
+                        let product = c.multiply(x, run)?;
+                        *out = std::mem::replace(out, Integer::ZERO).add_owned(product);
                     }
                 }
             }
@@ -121,6 +120,7 @@ pub(super) fn basis(
     else {
         return Ok(None);
     };
+    let ring = Integers { run };
     let mut result = Vec::with_capacity(width - 1);
     for (j, coefficients) in solutions
         .iter()
@@ -138,7 +138,10 @@ pub(super) fn basis(
         };
         row[0] = degree;
         row[variable] = degree;
-        poly.push(&row, Rational::ONE);
+        // All coefficients already have the same denominator. Build the
+        // scaled integer row directly: removing its signed content gives
+        // exactly the row obtained by clearing the monic rational row.
+        poly.push(&row, divisor);
         row[variable] = 0;
         for (i, c) in coefficients.iter().enumerate().rev() {
             if c.is_zero() {
@@ -147,9 +150,10 @@ pub(super) fn basis(
             row[0] = i as u32;
             row[width - 1] = i as u32;
             let numerator = c.multiply(&powers[i].denominator, run)?.negate();
-            poly.push(&row, Rational::new(numerator, divisor.clone(), run)?);
+            poly.push(&row, numerator);
         }
-        result.push(convert::cleared(&poly, run)?);
+        super::reduction::remove_content(&ring, &mut poly)?;
+        result.push(poly);
     }
     Ok(Some(result))
 }
@@ -222,8 +226,6 @@ fn primitive_solve(
     n: usize,
     run: &Run,
 ) -> Result<Option<Solution>, PolynomialError> {
-    use super::coefficients::{Coefficients, Integers};
-
     let ring = Integers { run };
     let mut rows: Vec<Vec<_>> = (0..n)
         .map(|i| columns.iter().map(|c| c.numerators[i].clone()).collect())
@@ -245,19 +247,16 @@ fn primitive_solve(
                 continue;
             }
             let (scale, multiplier) = ring.elimination(&coefficient, &pivot[k])?;
+            let multiplier = multiplier.negate();
             let mut content = Integer::ZERO;
-            for j in k + 1..columns.len() {
-                row[j] = ring
-                    .scale(scale.as_ref(), &row[j])?
-                    .subtract(&pivot[j].multiply(&multiplier, run)?);
-                if content != Integer::ONE && !row[j].is_zero() {
-                    content = content.gcd(&row[j], run)?;
+            for (left, right) in row[k + 1..].iter_mut().zip(&pivot[k + 1..]) {
+                *left = ring.scaled_sum_owned(scale.as_ref(), left, &multiplier, right)?;
+                if content != Integer::ONE && !left.is_zero() {
+                    content = content.gcd(left, run)?;
                 }
             }
             if content > Integer::ONE {
-                for value in &mut row[k + 1..] {
-                    *value = quotient(value, &content, run)?;
-                }
+                ring.divide_contents(&mut row[k + 1..], &content)?;
             }
         }
     }

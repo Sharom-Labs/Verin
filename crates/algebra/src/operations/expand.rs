@@ -63,6 +63,9 @@ fn expand_after_scan(ctx: &Ctx<'_>, e: Expr, memo: &mut IdMap<Expr, Expr>) -> Re
     {
         return Ok(e);
     }
+    if let Some(expanded) = small_affine_product(ctx, e)? {
+        return Ok(expanded);
+    }
     // Expanding inside generators may add guards (construction floats them
     // up); they go back on the result.
     let (prepared, mut guards) = split_guards(ctx, expand_generators(ctx, e, memo)?)?;
@@ -83,6 +86,61 @@ fn expand_after_scan(ctx: &Ctx<'_>, e: Expr, memo: &mut IdMap<Expr, Expr>) -> Re
         &[value],
     )?);
     with_guards(ctx, value, &guards)
+}
+
+/// Distribute two short sums of exact integer constants and finite scalar
+/// symbols directly, without collecting or converting polynomial generators.
+fn small_affine_product(ctx: &Ctx<'_>, value: Expr) -> Result<Option<Expr>, Error> {
+    const MAX_TERMS: usize = 4;
+    let NodeView::Call {
+        function,
+        arguments: [left, right],
+    } = ctx.view(value)?
+    else {
+        return Ok(None);
+    };
+    if function != BuiltinFunction::Multiply.id() {
+        return Ok(None);
+    }
+    let mut sums = [&[][..]; 2];
+    for (&factor, terms) in [left, right].into_iter().zip(&mut sums) {
+        let NodeView::Call {
+            function,
+            arguments,
+        } = ctx.view(factor)?
+        else {
+            return Ok(None);
+        };
+        if function != BuiltinFunction::Add.id() || arguments.len() > MAX_TERMS {
+            return Ok(None);
+        }
+        *terms = arguments;
+    }
+    if ctx.canonical_polynomial_calls().is_none() {
+        return Ok(None);
+    }
+    for &term in sums.into_iter().flatten() {
+        let admissible = match ctx.view(term)? {
+            NodeView::Symbol(_) => ctx.facts(term)?.is_finite_scalar(),
+            NodeView::Integer(n) => n.to_i64().is_some_and(|n| i32::try_from(n).is_ok()),
+            _ => false,
+        };
+        if !admissible {
+            return Ok(None);
+        }
+    }
+    let mut terms = [value; MAX_TERMS * MAX_TERMS];
+    let mut len = 0;
+    for &a in sums[0] {
+        for &b in sums[1] {
+            terms[len] = ctx.construct_builtin(BuiltinFunction::Multiply, &[a, b])?;
+            len += 1;
+        }
+    }
+    // Ordinary construction combines like monomials, including products
+    // in which the same symbol appears on both sides.
+    ctx.construct_builtin(BuiltinFunction::Add, &terms[..len])
+        .map(Some)
 }
 
 /// Canonical sums of monomials in finite scalar symbols need no round trip
