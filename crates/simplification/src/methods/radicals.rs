@@ -7,7 +7,7 @@ use verin_kernel::{
 
 use super::Tools;
 use crate::rewrite::{
-    Rewrite, arguments_of, factor_slice, integer, power_parts, product, sign, small_integer,
+    Rewrite, arguments_of, factor_slice, integer, power_parts, product, sign, small_integer, sum,
 };
 
 pub(super) fn applies(tools: &Tools<'_, '_>, _: FunctionId, args: &[Expr]) -> Result<bool, Error> {
@@ -31,7 +31,11 @@ pub(super) fn denest(
         return Ok(None);
     };
     let Some((a, b, c)) = surd(ctx, base)? else {
-        return denest_three_radicals(tools, node, base, exponent);
+        return match arguments_of(ctx, base, B::Add.id())? {
+            Some(terms @ [_, _, _, _]) => denest_three_radicals(tools, node, terms, exponent),
+            Some(terms) => factor_positive_sum(tools, node, terms, exponent),
+            None => Ok(None),
+        };
     };
     if a <= 0 {
         return Ok(None);
@@ -74,13 +78,10 @@ pub(super) fn denest(
 fn denest_three_radicals(
     tools: &mut Tools<'_, '_>,
     node: Expr,
-    base: Expr,
+    terms: &[Expr],
     half: Expr,
 ) -> Result<Option<Rewrite>, Error> {
     let ctx = tools.ctx;
-    let Some(terms @ &[_, _, _, _]) = arguments_of(ctx, base, B::Add.id())? else {
-        return Ok(None);
-    };
     let two = integer(ctx, 2)?;
     let mut constant = None;
     let mut radicals = Vec::with_capacity(3);
@@ -119,6 +120,7 @@ fn denest_three_radicals(
     let minus_one = integer(ctx, -1)?;
     let four = integer(ctx, 4)?;
     let mut candidates = Vec::new();
+    let mut factorable = false;
     for (i, &(t, tt)) in radicals.iter().enumerate() {
         let (_, pp) = radicals[(i + 1) % 3];
         let (_, qq) = radicals[(i + 2) % 3];
@@ -132,6 +134,9 @@ fn denest_three_radicals(
             continue;
         }
         let b0 = ctx.add(constant, ctx.multiply(minus_one, a)?)?;
+        // A two-by-two product requires constant*t = p*q, i.e.
+        // constant = 2A. Reuse the denesting arithmetic for the test.
+        factorable |= b0 == a;
         if product(ctx, &[four, a, b0])? != ctx.add(pp, qq)? {
             continue;
         }
@@ -142,6 +147,124 @@ fn denest_three_radicals(
         candidates.push(Rewrite::new(
             output,
             &["Verin.Rules.simplifyRadicalPositiveSquare"],
+        ));
+    }
+    if let Some(rewrite) = tools.best(node, candidates)? {
+        return Ok(Some(rewrite));
+    }
+    if factorable {
+        return factor_pairs(tools, node, terms, constant, half);
+    }
+    Ok(None)
+}
+
+/// Find a binomial factor of a positive sum of rational surds. For each
+/// candidate ratio, pair terms in the ratio 1:r, then factor (1+r) out
+/// of all the pairs. The support limit keeps this a cheap simplification
+/// pass, not an unbounded factor search.
+fn factor_positive_sum(
+    tools: &mut Tools<'_, '_>,
+    node: Expr,
+    terms: &[Expr],
+    half: Expr,
+) -> Result<Option<Rewrite>, Error> {
+    let ctx = tools.ctx;
+    if !(6..=16).contains(&terms.len()) || !terms.len().is_multiple_of(2) {
+        return Ok(None);
+    }
+    let mut pivot = None;
+    for &term in terms {
+        if !sign(ctx, term)?.positive {
+            return Ok(None);
+        }
+        let [first, rest @ ..] = factor_slice(ctx, &term)? else {
+            return Ok(None);
+        };
+        let (coefficient, radical) = match ctx.view(*first)? {
+            NodeView::Integer(_) | NodeView::Rational(_) => (Some(*first), rest),
+            _ => (None, std::slice::from_ref(first)),
+        };
+        match radical {
+            [] if coefficient.is_some() && pivot.is_none() => pivot = coefficient,
+            [root] => {
+                let (radicand, exponent) = power_parts(ctx, *root)?;
+                if exponent != Some(half)
+                    || !matches!(
+                        ctx.view(radicand)?,
+                        NodeView::Integer(_) | NodeView::Rational(_)
+                    )
+                    || !sign(ctx, radicand)?.positive
+                {
+                    return Ok(None);
+                }
+            }
+            _ => return Ok(None),
+        }
+    }
+    let Some(pivot) = pivot else { return Ok(None) };
+    factor_pairs(tools, node, terms, pivot, half)
+}
+
+fn factor_pairs(
+    tools: &mut Tools<'_, '_>,
+    node: Expr,
+    terms: &[Expr],
+    pivot: Expr,
+    half: Expr,
+) -> Result<Option<Rewrite>, Error> {
+    let ctx = tools.ctx;
+    let minus = integer(ctx, -1)?;
+    let one = integer(ctx, 1)?;
+    let inverse = ctx.power(pivot, minus)?;
+    let mut candidates = Vec::new();
+    for (i, &term) in terms.iter().enumerate() {
+        super::checkpoint(ctx, i)?;
+        if term == pivot {
+            continue;
+        }
+        let ratio = ctx.multiply(term, inverse)?;
+        let mut unused = terms.to_vec();
+        let mut lower = Vec::with_capacity(terms.len() / 2);
+        while let Some(x) = unused.pop() {
+            let high = ctx.multiply(x, ratio)?;
+            if let Some(j) = unused.iter().position(|&t| t == high) {
+                unused.swap_remove(j);
+                lower.push(x);
+            } else {
+                // Division of simple positive surds can be done by taking
+                // the positive root of the quotient of their squares.
+                let two = integer(ctx, 2)?;
+                let inverse_square = ctx.power(ctx.power(ratio, two)?, minus)?;
+                let low = ctx.power(ctx.multiply(ctx.power(x, two)?, inverse_square)?, half)?;
+                let Some(j) = unused.iter().position(|&t| t == low) else {
+                    break;
+                };
+                unused.swap_remove(j);
+                lower.push(low);
+            }
+        }
+        if lower.len() * 2 != terms.len() {
+            continue;
+        }
+        let first = factor_slice(ctx, &ratio)?[0];
+        let scale = if let NodeView::Rational(q) = ctx.view(first)? {
+            ctx.integer(q.denominator().clone())?
+        } else {
+            one
+        };
+        let inverse_scale = ctx.power(scale, minus)?;
+        let left = ctx.add(scale, ctx.multiply(scale, ratio)?)?;
+        let right = sum(
+            ctx,
+            &lower
+                .iter()
+                .map(|&x| ctx.multiply(x, inverse_scale))
+                .collect::<Result<Vec<_>, _>>()?,
+        )?;
+        let output = ctx.power(ctx.multiply(left, right)?, half)?;
+        candidates.push(Rewrite::new(
+            output,
+            &["Verin.Rules.simplifyRadicalFactorPairs"],
         ));
     }
     tools.best(node, candidates)
