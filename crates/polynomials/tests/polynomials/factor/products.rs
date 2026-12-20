@@ -95,6 +95,25 @@ fn nonmonic_factors_of_unequal_degree() {
 }
 
 #[test]
+fn split_nonmonic_product_of_distinct_rational_linear_factors() {
+    let _test = verin_test_support::start();
+    let run = run();
+    let expected: Vec<_> = [1, 3, 5, 7, 9, 11, 13, 15]
+        .into_iter()
+        .rev()
+        .map(|odd| (polynomial(&[-odd, 2]), 1))
+        .collect();
+    let input = expected
+        .iter()
+        .fold(polynomial(&[1]), |product, (factor, _)| {
+            product.multiply(factor, &run).unwrap()
+        });
+    let result = input.factor(&run).unwrap();
+    assert_eq!(result.factors, expected);
+    assert!(result.check(&input, &run).unwrap());
+}
+
+#[test]
 fn every_reported_divisor_leaves_an_exact_retryable_quotient() {
     use std::time::Duration;
     use verin_execution::{CancelToken, Clock, EngineMemory, FakeClock, Limits, Run};

@@ -2,6 +2,8 @@
 //! prime field. The fixed subalgebra of Frobenius is one copy of the prime
 //! field per irreducible factor. No random choices, even in characteristic 2.
 
+mod dense;
+
 use crate::{ModularPolynomial, PolynomialError};
 use verin_execution::Run;
 
@@ -83,7 +85,10 @@ pub(super) fn split(
     run: &Run,
 ) -> Result<Vec<ModularPolynomial>, PolynomialError> {
     let field = polynomial.modulus();
-    let fixed = basis(&polynomial, run)?;
+    let fixed = match dense::try_basis(&polynomial, run)? {
+        Some(fixed) => fixed,
+        None => basis(&polynomial, run)?,
+    };
     let mut parts = vec![polynomial];
     // The constant basis vector never separates two factors.
     for separator in &fixed[1..] {
