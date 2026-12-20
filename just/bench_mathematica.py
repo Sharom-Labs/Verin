@@ -59,9 +59,11 @@ def wolfram_script(item: dict, warm: dict | None, verin_result: dict, reps: int,
 def side_summary(samples: list[dict], key_seconds: str) -> dict:
     counts = [s.get("instructions") for s in samples if s.get("instructions") is not None]
     middle = median(counts)
+    seconds = [s[key_seconds] for s in samples if s.get(key_seconds) is not None]
     return {
         "instructions": middle,
-        "seconds": median([s.get(key_seconds) for s in samples]),
+        "seconds": median(seconds),
+        "wall_range": [min(seconds), max(seconds)] if len(seconds) > 1 else None,
         "samples": len(samples),
         # A/A noise: (max - min) / median of repeated identical runs.
         "spread": (max(counts) - min(counts)) / middle if len(counts) > 1 and middle else None,
@@ -257,6 +259,8 @@ def main() -> None:
     table.add_argument("--store", type=Path, default=None, help="write here instead of the default store")
     table.add_argument("--store-references", action="store_true",
                        help="also write mathematica references into benchmarks/workloads/")
+    wall = commands.add_parser("wall-report", help="rank checked wall losses outside observed noise")
+    wall.add_argument("--store", type=Path, help="results file with repeated wall samples")
     validate = commands.add_parser("validate", help="check the counters and timing boundary")
     report_parser = commands.add_parser("report", help="print the stored results as Markdown")
     report_parser.add_argument("--ranked", action="store_true", help="rank checked slowdowns by instructions")
@@ -269,6 +273,10 @@ def main() -> None:
         if options.verin_timeout is not None and not 0 < options.verin_timeout < float("inf"):
             parser.error("--verin-timeout must be a positive finite number of seconds")
     STORE = getattr(options, "store", None) or STORE
+    if options.command == "wall-report":
+        from mathematica_report import wall_gaps
+        print(wall_gaps(load_store()), end="")
+        return
     if options.command == "report":
         from mathematica_report import ranked_gaps, report
         print((ranked_gaps if options.ranked else report)(load_store()), end="")

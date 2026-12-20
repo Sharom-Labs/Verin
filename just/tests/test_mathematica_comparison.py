@@ -83,3 +83,36 @@ class ComparisonTests(unittest.TestCase):
                          "{{1,x},{x,x^(2)}}")
         with self.assertRaises(ValueError):
             _printed_tex(r"x^{y}")
+
+    def test_timing_summary_carries_repeated_wall_range_even_when_instruction_counts_match(self):
+        from mathematica_workload_run import _summary
+
+        samples = [{"seconds": seconds, "instructions": 42} for seconds in (.005, .001, .002)]
+        for summary in (_summary(samples), bench.side_summary(samples, "seconds")):
+            self.assertEqual(summary["seconds"], .002)
+            self.assertEqual(summary["wall_range"], [.001, .005])
+
+    def test_wall_ranking_orders_workloads_and_sweeps_by_confirmed_elapsed_loss(self):
+        from mathematica_report import wall_gaps
+
+        def case(vt, mt, vr, mr, vi=10, mi=100):
+            return {"check": True, "verin": {"seconds": vt, "wall_range": vr, "instructions": vi},
+                    "mathematica": {"seconds": mt, "wall_range": mr, "instructions": mi}}
+
+        a = case(.080, .020, [.075, .085], [.018, .021])
+        b = case(.003, .001, [.0029, .0031], [.0009, .0011], 1000, 10)
+        text = wall_gaps({"workloads": {
+            "clock-rank": a, "same-program": a,
+            "overlap": case(.03, .02, [.019, .032], [.018, .026]),
+            "below-resolution": case(.000002, .000001, [.000002, .000002], [.000001, .000001]),
+            "faster": case(.01, .02, [.009, .011], [.019, .022]),
+            "wrong-answer": {**a, "check": False},
+            "single-timing": case(.003, .002, None, None),
+            "single-timing-faster": case(.001, .002, None, None),
+        }, "sweeps": {"sweep": {"rows": [{**b, "n": 4}]}}})
+        self.assertIn("| 1 | `clock-rank` | 80.0000 | 20.0000 | 60.0000 | 0.1× |", text)
+        self.assertIn("| 2 | `same-program` |", text)
+        self.assertIn("| 3 | `sweep[4]` | 3.0000 | 1.0000 | 2.0000 | 100× |", text)
+        self.assertIn("1 not slower; 2 positive gaps within noise; 3 unrankable", text)
+        self.assertIn("| `single-timing` | no repeated wall times |", text)
+        self.assertIn("| `wrong-answer` | no checked result |", text)

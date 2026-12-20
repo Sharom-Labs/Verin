@@ -530,4 +530,6 @@ def _summary(samples: list[dict]) -> dict:
     counts = [s["instructions"] for s in samples if s.get("instructions")]
     middle = median("instructions")
     spread = (max(counts) - min(counts)) / middle if len(counts) > 1 and middle else None
-    return {"instructions": middle, "seconds": median("seconds"), "samples": len(samples), "spread": spread}
+    seconds = [s["seconds"] for s in samples if s.get("seconds") is not None]
+    return {"instructions": middle, "seconds": median("seconds"), "samples": len(samples), "spread": spread,
+            "wall_range": [min(seconds), max(seconds)] if len(seconds) > 1 else None}
