@@ -15,4 +15,5 @@ pub mod rewriting;
 pub mod sets;
 pub mod simplification;
 pub mod solving;
+pub mod special_functions;
 pub mod units;

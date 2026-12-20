@@ -8,6 +8,7 @@ mod numeric;
 mod algebra;
 mod algebraic_numbers;
 mod elementary_functions;
+mod special_functions;
 mod conditions;
 mod linear_algebra;
 mod calculus;

@@ -1,0 +1,62 @@
+"""The named special namespace and the entire error-function family."""
+
+import builtins
+
+import pytest
+
+import verin
+from verin import Expression, I, Symbol, exact, special
+
+
+def test_special_functions_use_only_the_approved_full_word_names():
+    names = {"error_function", "complementary_error_function", "imaginary_error_function"}
+    assert set(special.__all__) == names
+    for name in names:
+        assert callable(getattr(special, name))
+        assert not hasattr(builtins, name)
+        assert not hasattr(verin, name)
+    assert not any(hasattr(special, alias) for alias in ("erf", "erfc", "erfi"))
+
+
+@pytest.mark.parametrize("fun, at_zero, derivative", [
+    (special.error_function, 0, "12*z*exp(-9*z^4)/sqrt(pi)"),
+    (special.complementary_error_function, 1, "-12*z*exp(-9*z^4)/sqrt(pi)"),
+    (special.imaginary_error_function, 0, "12*z*exp(9*z^4)/sqrt(pi)"),
+])
+def test_error_function_chain_rule_has_no_branch_guard(fun, at_zero, derivative):
+    z = Symbol("z")
+    assert fun(0) == Expression.parse(str(at_zero))
+    result = fun(3*z**2).derivative(z)
+    assert result == Expression.parse(derivative)
+
+
+# Decimal references computed independently with mpmath 1.4.1 at 75 digits.
+@pytest.mark.parametrize("fun, reference", [
+    (special.error_function, "0.84270079294971486934"),
+    (special.complementary_error_function, "0.15729920705028513066"),
+    (special.imaginary_error_function, "1.6504257587975428760"),
+])
+def test_error_function_encloses_real_reference(fun, reference):
+    interval = fun(1).numeric(bits=40).enclosure
+    assert exact(reference).element_of(interval).always()
+
+
+@pytest.mark.parametrize("fun, re, im", [
+    (special.error_function, "1.31615128169794764488027108024367037", "0.19045346923783468628410886196916244"),
+    (special.complementary_error_function, "-0.31615128169794764488027108024367037", "-0.19045346923783468628410886196916244"),
+    (special.imaginary_error_function, "0.19045346923783468628410886196916244", "1.31615128169794764488027108024367037"),
+])
+def test_error_function_encloses_both_complex_components(fun, re, im):
+    rect = fun(1+I).numeric(bits=32).enclosure
+    assert exact(re).element_of(rect.real).always()
+    assert exact(im).element_of(rect.imaginary).always()
+
+
+@pytest.mark.parametrize("x, reference", [
+    (10, "2.088487583762544757000786295e-45"),
+    (16, "2.328485751571530693364872855e-113"),
+])
+def test_complementary_error_function_resolves_a_small_positive_tail(x, reference):
+    tail = special.complementary_error_function(x).numeric(bits=30).enclosure
+    assert exact(reference).element_of(tail).always()
+    assert not exact("0").element_of(tail).always()

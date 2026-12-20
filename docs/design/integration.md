@@ -1001,6 +1001,16 @@ also considers the numerator degree that can cancel against differentiation
 of the clearing denominator. This does not assume algebraic independence of
 multiple constants.
 
+A mixed algebraic/transcendental differential can use the principal
+$n$-th root of a composite exponential or logarithmic coordinate $u$.
+Divide the integrand by $u'$ and substitute $u=t^n$ into the quotient,
+with matching fractional powers replaced by integer powers of $t$.
+Multiply by the Jacobian $n t^{n-1}$ and require a rational differential
+in $t$ alone. Pull its primitive back directly, retaining the derivative
+and cancellation guards. For example, $(1+\exp x)/\sqrt{x+\exp x}$
+returns $2\sqrt{x+\exp x}$. This is a pullback, not an admission test
+or a non-elementarity decision for general algebraic extensions.
+
 ### Non-elementarity
 
 An unevaluated result says nothing by itself. On supported tower extensions,
