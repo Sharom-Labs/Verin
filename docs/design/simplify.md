@@ -340,6 +340,13 @@ The remaining items in `benchmarks/blocked.json` are unchanged:
 simplify); `stackoverflow:q79910194` is pure-Python polynomial arithmetic
 (degree 131,072), not CAS work.
 
+For circular identities, a total finite composite angle can be substituted
+for a formal Euler coordinate. For example, the checker can prove the sine
+double-angle identity at `x*y` by assigning one coordinate to that product
+and reusing it in `2*x*y`. It does not make opaque coordinates out of
+arguments with possible poles, nor use this substitution for derivative
+or exponential checks.
+
 ### SymPy-source comparisons with Mathematica
 
 `benchmarks/mathematica/simplify.json` transcribes scalar inputs and stored

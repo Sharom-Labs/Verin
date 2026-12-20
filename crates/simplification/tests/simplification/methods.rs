@@ -52,6 +52,20 @@ fn exponentials_and_logarithms() {
 }
 
 #[test]
+#[ignore = "slow: searches the default method portfolio on a nested trigonometric term"]
+fn search_simplifies_the_log_of_a_scaled_pythagorean_sum() {
+    with_ctx(|ctx| {
+        let input = parse(ctx, "log(2*sin(x)^2 + 2*cos(x)^2)");
+        let options = SimplifyOptions {
+            strategy: SimplifyStrategy::Search,
+            ..Default::default()
+        };
+        assert_eq!(ctx.simplify(input, options)?, parse(ctx, "log(2)"));
+        Ok(())
+    });
+}
+
+#[test]
 fn powers_only_where_valid() {
     assert_eq!(
         simplified(
