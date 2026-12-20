@@ -110,6 +110,12 @@ def check_code(kind: str, item: dict, verin: dict) -> str:
                     "Sort[Map[RootReduce, cs, {2}]] === Sort[Map[RootReduce, ms, {2}]]; "
                     'detail = If[ok, "identical exact solution sets", "solution values or cardinality differ"];')
         c = to_wolfram(verin["result"])
+        if kind in ("exact_determinant", "exact_inverse"):
+            valid = "r === c"
+            if kind == "exact_inverse":
+                valid += " && Dimensions[c] === Dimensions[m]"
+            return (f"c = ToExpression[{_quote(c)}]; ok = TrueQ[{valid}]; "
+                    'detail = If[ok, "same exact result", "different exact results"];')
         if kind == "factors":
             return (f"c = ToExpression[{_quote(c)}]; "
                     "degT[b_] := Exponent[Expand[b /. Thread[Variables[b] -> tt*Variables[b]]], tt]; "

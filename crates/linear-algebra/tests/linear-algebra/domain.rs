@@ -187,6 +187,43 @@ fn check_product(
     Ok(())
 }
 
+#[test]
+#[ignore = "slow: three dense complex determinants and exact residuals"]
+fn dense_gaussian_determinant_preserves_scaling_sign_and_singularity() {
+    with_plain_ctx(|ctx| {
+        // A = d I + a J has eigenvalues d (multiplicity n−1) and d + n a.
+        // Swapping two rows reverses the determinant; replacing a row with
+        // another makes it zero. The rational denominators must survive both.
+        let n = 16;
+        let d = parse(ctx, "-7/5+11*I/7");
+        let a = parse(ctx, "2/3-5*I/11");
+        let diagonal = ctx.add(d, a)?;
+        let mut rows = vec![vec![a; n]; n];
+        for (i, row) in rows.iter_mut().enumerate() {
+            row[i] = diagonal;
+        }
+        let mut expected = ctx.add(d, ctx.multiply(integer(ctx, n as i64), a)?)?;
+        for _ in 1..n {
+            expected = ctx.multiply(expected, d)?;
+        }
+        let value =
+            |rows: &[Vec<Expr>]| determinant(ctx, ctx.matrix(rows, MatrixOptions::default())?);
+        assert_eq!(residual(ctx, value(&rows)?, expected)?, "0");
+        rows.swap(0, 1);
+        assert_eq!(
+            residual(
+                ctx,
+                value(&rows)?,
+                ctx.multiply(integer(ctx, -1), expected)?
+            )?,
+            "0"
+        );
+        rows[0] = rows[1].clone();
+        assert_eq!(residual(ctx, value(&rows)?, integer(ctx, 0))?, "0");
+        Ok(())
+    });
+}
+
 /// Every kind of entry: numbers with `I`, symbols, both.
 const KINDS: [(bool, bool); 3] = [(false, true), (true, false), (true, true)];
 

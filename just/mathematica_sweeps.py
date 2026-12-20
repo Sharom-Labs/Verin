@@ -7,6 +7,9 @@ example of `verin-benchmarks`), Wolfram setup code defining the inputs
 compared (`check`, see `mathematica_checks.py`).
 """
 
+from functools import partial
+from random import Random as PythonRandom
+
 from mathematica_inputs import (
     Random, cyclic, katsura, multiply, point, polynomial_matrix, random_dense,
     rational_matrix, swinnerton_dyer, symbolic_matrix, univariate, wolfram,
@@ -156,6 +159,29 @@ def inverse_polynomial(n):
     return _matrix_item("inverse", polynomial_matrix(Random(3000 + n), n), ["x"], "Inverse[m]")
 
 
+def dense_exact_square(n, *, gaussian, operation):
+    """Strict diagonal dominance ensures every input is invertible."""
+    rng = PythonRandom(1729 + n)
+    rows = []
+    for i in range(n):
+        row = []
+        for j in range(n):
+            a = 12 * n if i == j else rng.randint(-8, 8)
+            b = rng.randint(-8, 8)
+            if gaussian:
+                row.append(f"({a}/7)+({b}/11)*I")
+            else:
+                q = 7 if i == j else rng.randrange(13, 257)
+                row.append(f"{a}/{q}")
+        rows.append(row)
+    inverse = operation == "inverse"
+    return dict(
+        verin={"operation": operation, "matrix": rows},
+        setup=f"m = {wolfram_matrix(rows)};", body="Inverse[m]" if inverse else "Det[m]",
+        check="exact_inverse" if inverse else "exact_determinant",
+    )
+
+
 def _integrate(source):
     return dict(
         verin={"operation": "integrate", "expressions": [source], "variables": ["x"]},
@@ -224,6 +250,14 @@ def series_log_quotient(n):
 
 
 SWEEPS = {
+    "determinant_gaussian_dense": (partial(dense_exact_square, gaussian=True, operation="determinant"),
+                                   [24, 32, 48], "dense Gaussian-rational determinant"),
+    "inverse_gaussian_dense": (partial(dense_exact_square, gaussian=True, operation="inverse"),
+                               [24, 32, 48], "dense Gaussian-rational inverse"),
+    "determinant_rational_mixed": (partial(dense_exact_square, gaussian=False, operation="determinant"),
+                                  [32, 48, 64], "dense mixed-denominator rational determinant"),
+    "inverse_rational_mixed": (partial(dense_exact_square, gaussian=False, operation="inverse"),
+                              [32, 48, 64], "dense mixed-denominator rational inverse"),
     "expand_dense": (expand_dense, [10, 20, 30, 40, 60, 80, 100, 120, 160, 200], "expand (x+y+z+1)^n"),
     "expand_fateman": (expand_fateman, [5, 10, 15, 20, 25, 30, 35, 40], "Fateman: p=(1+x+y+z+t)^n expanded; expand p*(p+1)"),
     "expand_sparse": (expand_sparse, [2, 4, 6, 8, 10, 12, 14, 16], "Monagan-Pearce sparse: f=(1+x+y+2z^2+3t^3+5u^5)^n, g=(1+u+t+2z^2+3y^3+5x^5)^n expanded; expand f*g"),
