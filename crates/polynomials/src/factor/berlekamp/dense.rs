@@ -17,9 +17,6 @@ pub(super) fn try_basis(
     polynomial: &ModularPolynomial,
     run: &Run,
 ) -> Result<Option<Basis>, PolynomialError> {
-    if polynomial.coefficients().len() < 24 {
-        return Ok(None);
-    }
     macro_rules! dispatch {
         ($($p:literal),+) => {
             match polynomial.modulus().value() {

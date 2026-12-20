@@ -5,6 +5,31 @@ use verin_execution::Run;
 use super::ModularPolynomial;
 use crate::PolynomialError;
 
+// Inverse 0 is the sentinel for nonunits, including for composite moduli.
+const fn small_inverses() -> [[u8; 64]; 64] {
+    let mut table = [[0; 64]; 64];
+    let mut modulus = 2;
+    while modulus < 64 {
+        let mut a = 1;
+        while a < modulus {
+            let mut b = a;
+            while b < modulus {
+                if (a * b) % modulus == 1 {
+                    table[modulus][a] = b as u8;
+                    table[modulus][b] = a as u8;
+                    break;
+                }
+                b += 1;
+            }
+            a += 1;
+        }
+        modulus += 1;
+    }
+    table
+}
+
+static SMALL_INVERSES: [[u8; 64]; 64] = small_inverses();
+
 impl ModularPolynomial {
     /// `(g, self / g, other / g)` with `g` the monic greatest common
     /// divisor, so a checker multiplies back. When both are zero, `g` and
@@ -67,11 +92,17 @@ impl ModularPolynomial {
         if a.len() < b.len() {
             std::mem::swap(&mut a, &mut b);
         }
+        let inverses = SMALL_INVERSES.get(m as usize);
         while let Some(&leading) = b.last() {
             run.check()?;
-            let inverse = modulus
-                .inverse(leading)
-                .ok_or(PolynomialError::NotInvertible)?;
+            let inverse = if let Some(inverses) = inverses {
+                u64::from(inverses[leading as usize])
+            } else {
+                modulus.inverse(leading).unwrap_or(0)
+            };
+            if inverse == 0 {
+                return Err(PolynomialError::NotInvertible);
+            }
             let row = &b[..b.len() - 1];
             while a.len() >= b.len() {
                 run.check()?;
@@ -89,6 +120,19 @@ impl ModularPolynomial {
             }
             a.truncate(super::normalized_length(&a));
             std::mem::swap(&mut a, &mut b);
+        }
+        if let Some(&leading) = a.last()
+            && leading != 1
+            && let Some(inverses) = inverses
+        {
+            let inverse = u64::from(inverses[leading as usize]);
+            if inverse == 0 {
+                return Err(PolynomialError::NotInvertible);
+            }
+            for coefficient in &mut a {
+                *coefficient = (*coefficient * inverse) % m;
+            }
+            return Ok(ModularPolynomial::from_normalized(modulus, a));
         }
         ModularPolynomial::from_normalized(modulus, a).make_monic()
     }
