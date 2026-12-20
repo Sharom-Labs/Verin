@@ -2,7 +2,7 @@
 
 use verin_kernel::{
     BuiltinFunction, Certificate, ConstructionStep, Ctx, Error, ErrorKind, EvidenceLevel, Expr,
-    IdSet, NodeView, Value,
+    IdSet, NodeView, Step, Value,
 };
 
 use super::{RecordedStep, Recording};
@@ -59,7 +59,7 @@ fn certificate_binds_result(
     ctx: &Ctx<'_>,
     operation: &str,
     certificate: &Certificate,
-    result: Expr,
+    output: &Value,
 ) -> Result<bool, Error> {
     let Some(kind) = ctx.registry().certificate_kind_descriptor(certificate.kind) else {
         return Ok(false);
@@ -83,13 +83,18 @@ fn certificate_binds_result(
         | ("jacobian", "jacobian")
         | ("characteristic_polynomial", "characteristic_polynomial")
         | ("matrix_power", "matrix_power")
-        | ("linear_solve", "linear_solution") => 2,
+        | ("linear_solve", "linear_solution")
+        | ("degree", "degree")
+        | ("groebner_basis", "groebner_basis")
+        | ("is_zero_dimensional", "zero_dimensional")
+        | ("all_roots" | "real_roots", "root_isolation") => 2,
         ("resultant", "resultant")
         | ("pseudo_remainder", "pseudo_division")
         | ("reduce", "polynomial_reduction")
         | ("derivative", "derivative")
-        | ("cofactor", "cofactor") => 3,
-        ("limit", "limit") => 4,
+        | ("cofactor", "cofactor")
+        | ("subresultants", "subresultant_sequence") => 3,
+        ("limit", "limit") | ("is_in_ideal", "ideal_membership") => 4,
         ("series_expansion", "series_expansion") => 5,
         ("determinant", "determinant")
         | ("inverse", "inverse")
@@ -99,13 +104,78 @@ fn certificate_binds_result(
         | ("cofactor_matrix", "cofactor_matrix")
         | ("is_nilpotent", "is_nilpotent") => 1,
         ("root_of", "root_isolation") => {
-            return Ok(matches!(arguments.get(2), Some(&roots)
-                if matches!(ctx.view(roots)?, NodeView::Call { function, arguments: &[root] }
-                    if function == BuiltinFunction::Tuple.id() && root == result)));
+            let (Some(&roots), Value::Expr(result)) = (arguments.get(2), output) else {
+                return Ok(false);
+            };
+            return Ok(
+                matches!(ctx.view(roots)?, NodeView::Call { function, arguments: &[root] }
+                if function == BuiltinFunction::Tuple.id() && root == *result),
+            );
         }
         _ => return Ok(false),
     };
-    Ok(arguments.get(index) == Some(&result))
+    match arguments.get(index) {
+        Some(&field) => matches_output(ctx, field, output),
+        None => Ok(false),
+    }
+}
+
+/// Compare a diagnostic field with the returned value without constructing
+/// a new expression from it (in particular without moving its guards).
+fn matches_output(ctx: &Ctx<'_>, expression: Expr, output: &Value) -> Result<bool, Error> {
+    if let Value::Expr(result) = output {
+        return Ok(expression == *result);
+    }
+    Ok(match (ctx.view(expression)?, output) {
+        (NodeView::Integer(claimed), Value::Integer(actual)) => claimed == actual,
+        (
+            NodeView::Call {
+                function,
+                arguments: &[],
+            },
+            Value::Bool(value),
+        ) => {
+            function
+                == if *value {
+                    BuiltinFunction::True
+                } else {
+                    BuiltinFunction::False
+                }
+                .id()
+        }
+        (
+            NodeView::Call {
+                function,
+                arguments,
+            },
+            Value::List(items),
+        ) if function == BuiltinFunction::Tuple.id() && arguments.len() == items.len() => {
+            for (&expression, value) in arguments.iter().zip(items) {
+                if !matches_output(ctx, expression, value)? {
+                    return Ok(false);
+                }
+            }
+            true
+        }
+        _ => false,
+    })
+}
+
+/// Checks a recorded operation only when its certificate is about the value
+/// it actually returned, not about an internal witness or a different output.
+pub fn check_operation_step(ctx: &Ctx<'_>, step: &Step) -> Result<EvidenceLevel, Error> {
+    let Some(certificate) = &step.certificate else {
+        return Ok(EvidenceLevel::Unsupported);
+    };
+    let name = ctx.registry().operation_name(step.operation);
+    let bound = match claim(ctx, name, &step.inputs, &step.output) {
+        Ok(expected) => expected == certificate.claim,
+        Err(_) => certificate_binds_result(ctx, name, certificate, &step.output)?,
+    };
+    if !bound {
+        return Ok(EvidenceLevel::Unsupported);
+    }
+    check_certificate(ctx, certificate)
 }
 
 impl Recording {
@@ -165,7 +235,7 @@ impl Recording {
                 if certificate.claim == expected {
                     return Ok(certificate.clone());
                 }
-            } else if certificate_binds_result(ctx, operation, certificate, result)? {
+            } else if certificate_binds_result(ctx, operation, certificate, &output)? {
                 return Ok(certificate.clone());
             }
         }

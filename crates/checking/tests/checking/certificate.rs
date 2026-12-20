@@ -308,3 +308,59 @@ fn a_legacy_outer_guard_cannot_certify_a_narrowed_result() {
         Ok(())
     });
 }
+
+#[test]
+fn a_serialized_operation_step_only_certifies_its_own_answer() {
+    use verin_checking::{RecordedStep, check_operation_step};
+    use verin_format::{read_steps, write_steps};
+    with_ctx(|ctx| {
+        let x = symbol(ctx, "x");
+        let (one, two, negative_one) = (int(ctx, 1), int(ctx, 2), int(ctx, -1));
+        let a = ctx.add(ctx.power(x, two)?, negative_one)?;
+        let b = ctx.add(x, negative_one)?;
+        let expr = ctx.multiply(a, ctx.power(b, negative_one)?)?;
+        let inputs = vec![Value::Expr(expr)];
+        let (answer, log) = record(ctx, |ctx| ctx.call_named("cancel", &inputs));
+        let Value::Expr(answer) = answer? else {
+            panic!("cancel must return an expression");
+        };
+        let cert = log.certificate(ctx, answer)?;
+        let NodeView::Guarded { value, conditions } = ctx.view(answer)? else {
+            panic!("cancel must retain the pole");
+        };
+        let extra = relation(ctx, BuiltinFunction::NotEqual, x, int(ctx, 0));
+        for (index, output) in [
+            answer,
+            ctx.guarded(ctx.add(value, one)?, conditions)?,
+            value,
+            ctx.guarded(answer, &[extra])?,
+        ]
+        .into_iter()
+        .enumerate()
+        {
+            let encoded = write_steps(
+                ctx,
+                &[RecordedStep::Operation(Step {
+                    operation: ctx.operation("cancel").unwrap(),
+                    inputs: inputs.clone(),
+                    output: Value::Expr(output),
+                    rule: None,
+                    certificate: Some(cert.clone()),
+                })],
+            )?;
+            let decoded = read_steps(ctx, &encoded)?;
+            let [RecordedStep::Operation(step)] = decoded.as_slice() else {
+                panic!("expected one operation step");
+            };
+            assert_eq!(
+                check_operation_step(ctx, step)?,
+                if index == 0 {
+                    EvidenceLevel::VerinProved
+                } else {
+                    EvidenceLevel::Unsupported
+                }
+            );
+        }
+        Ok(())
+    });
+}
