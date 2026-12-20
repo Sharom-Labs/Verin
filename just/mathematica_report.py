@@ -166,7 +166,7 @@ def wall_gaps(store: dict) -> str:
             elif row.get("untranslated"):
                 detail = str(row["untranslated"])
             elif row.get("check_detail"):
-                detail = f"answer check did not pass: {row['check_detail']}"
+                detail = f"not all answer checks passed; recorded detail: {row['check_detail']}"
             else:
                 detail = "no checked result"
             unrankable.append((label, detail))
