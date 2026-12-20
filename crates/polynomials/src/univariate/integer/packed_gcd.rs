@@ -194,11 +194,16 @@ fn gcd_image(
         run.check()?;
         let deg = b.len() - 1;
         let inverse = p.inverse(b[deg] as u64).expect("nonzero residue") as u32;
-        while a.len() > deg {
+        while a.len() > deg + 1 {
             let top = a.pop().expect("nonempty dividend");
-            if top == 0 {
-                continue;
-            }
+            let high = PRIME - (top * inverse) % PRIME;
+            let next = a.pop().expect("second leading coefficient");
+            let low = PRIME - ((((next + high * b[deg - 1]) % PRIME) * inverse) % PRIME);
+            let start = a.len() - deg;
+            subtract_two_rows(&mut a[start..], &b[..deg], low, high);
+        }
+        if a.len() > deg {
+            let top = a.pop().expect("nonempty dividend");
             let factor = PRIME - (top * inverse) % PRIME;
             let start = a.len() - deg;
             subtract_row(&mut a[start..], &b[..deg], factor);
@@ -211,21 +216,30 @@ fn gcd_image(
     Ok(if b.is_empty() { a } else { b })
 }
 
-// A standalone row with fixed-size blocks exposes independent coefficient
-// updates to the compiler without target-specific SIMD or unsafe code.
+// Keep the independent row updates in their own unit so the compiler
+// vectorizes across consecutive coefficients, not across quotient steps.
 #[inline(never)]
 fn subtract_row(a: &mut [u32], b: &[u32], factor: u32) {
-    let (a, tail) = a.as_chunks_mut::<8>();
-    let (b, rest) = b.as_chunks::<8>();
-    let update = |r: u32, d: u32| {
-        let x = r + factor * d;
+    for (r, &d) in a.iter_mut().zip(b) {
+        let x = *r + factor * d;
         let x = (x & PRIME) + (x >> 13);
-        x.min(x.wrapping_sub(PRIME))
-    };
-    for (r, d) in a.iter_mut().zip(b) {
-        *r = std::array::from_fn(|i| update(r[i], d[i]));
+        *r = x.min(x.wrapping_sub(PRIME));
     }
-    for (r, &d) in tail.iter_mut().zip(rest) {
-        *r = update(*r, d);
+}
+
+/// Eliminate two leading terms using a linear quotient. The leading
+/// coefficients determine both quotient terms before touching the rest
+/// of the dividend, so the expensive rows need only one pass.
+#[inline(never)]
+fn subtract_two_rows(a: &mut [u32], b: &[u32], low: u32, high: u32) {
+    let Some((first, a)) = a.split_first_mut() else {
+        return;
+    };
+    *first = (*first + low * b[0]) % PRIME;
+    for ((r, &u), &v) in a.iter_mut().zip(&b[1..]).zip(b) {
+        let x = *r + low * u + high * v;
+        let x = (x & PRIME) + (x >> 13);
+        let x = (x & PRIME) + (x >> 13);
+        *r = x.min(x.wrapping_sub(PRIME));
     }
 }
