@@ -192,10 +192,10 @@ impl<'w> Graph<'w> {
     }
 }
 
-/// Fix the congruence frontier after this round's local proposals. A
-/// rebuilt parent may supply a replacement next round, not during this
-/// one. Otherwise traversing the same frontier in topological order can
-/// materialize combinations across several levels before a progress test.
+/// Fix the congruence frontier after this round's local proposals. Newly
+/// rebuilt parents enter this snapshot in the next round. Without a
+/// snapshot, traversing in topological order can materialize combinations
+/// across several levels before a progress test.
 #[derive(Default)]
 struct Congruence {
     classes: Vec<usize>,
