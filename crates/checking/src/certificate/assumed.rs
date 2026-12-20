@@ -58,7 +58,7 @@ fn fact_conditions(
     .and_then(|(_, name)| ctx.registry().function(name));
     if let Some(set) = set {
         let set = ctx.construct(set, &[])?;
-        out.push(ctx.construct_builtin(BuiltinFunction::Element, &[e, set])?);
+        out.push(ctx.claim_call(BuiltinFunction::Element, &[e, set])?);
     }
     let zero = ctx.integer(Integer::ZERO)?;
     for (flag, relation) in [
@@ -70,7 +70,7 @@ fn fact_conditions(
         (FactBits::NONPOSITIVE, BuiltinFunction::LessOrEqual),
     ] {
         if facts.bits.contains(flag) {
-            out.push(ctx.construct_builtin(relation, &[e, zero])?);
+            out.push(ctx.claim_call(relation, &[e, zero])?);
         }
     }
     Ok(())

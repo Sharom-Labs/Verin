@@ -39,7 +39,7 @@ pub(crate) fn check_echelon(
     result: Expr,
 ) -> Result<EvidenceLevel, Error> {
     let roots = [matrix, result];
-    let claim = || ctx.construct_builtin(BuiltinFunction::Tuple, &roots);
+    let claim = || ctx.claim_call(BuiltinFunction::Tuple, &roots);
     let outcome = check_at_points(ctx, &roots, |evaluator| {
         let run = evaluator.ctx.run();
         let a = take!(input_at(evaluator, matrix));
@@ -98,7 +98,7 @@ pub(crate) fn check_basis(
 ) -> Result<EvidenceLevel, Error> {
     let mut roots = vec![matrix];
     roots.extend_from_slice(vectors);
-    let claim = || ctx.construct_builtin(BuiltinFunction::Tuple, &roots);
+    let claim = || ctx.claim_call(BuiltinFunction::Tuple, &roots);
     let outcome = check_at_points(ctx, &roots, |evaluator| {
         let run = evaluator.ctx.run();
         let a = take!(input_at(evaluator, matrix));

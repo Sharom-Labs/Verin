@@ -111,7 +111,11 @@ fn difference(ctx: &Ctx<'_>, left: Expr, right: Expr) -> Result<Option<FactBits>
 
 fn equal(ctx: &Ctx<'_>, left: Expr, right: Expr) -> Result<Truth, Error> {
     if left == right {
-        return Ok(Truth::True);
+        return Ok(if crate::guards::defined(ctx, left)? {
+            Truth::True
+        } else {
+            Truth::Unknown
+        });
     }
     if let (Some(a), Some(b)) = (exact(ctx, left)?, exact(ctx, right)?) {
         return Ok(decided(a == b));

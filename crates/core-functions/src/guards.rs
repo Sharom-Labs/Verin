@@ -39,6 +39,44 @@ pub fn preserve(
     let Some(&first) = expressions.first() else {
         return Ok(true);
     };
+    let Some(Domain {
+        requirements,
+        applications,
+        logarithms,
+    }) = domain(ctx, first, expressions)?
+    else {
+        return Ok(false);
+    };
+    if !requirements.is_empty() {
+        construction.cite("Verin.Rules.nonpositiveDomain");
+    }
+    if applications {
+        construction.cite("Verin.Rules.applicationDomain");
+    }
+    if logarithms {
+        construction.cite("Verin.Rules.logDomain");
+    }
+    // D(t) composes the local domain steps over the erased trees.
+    construction.cite("Verin.Rules.binaryDomain");
+    construction.cite("Verin.Rules.powerDomain");
+    for base in requirements {
+        require_nonzero(construction, base)?;
+    }
+    Ok(true)
+}
+
+/// Whether dropping this value needs no additional definedness conditions.
+pub(crate) fn defined(ctx: &Ctx<'_>, expression: Expr) -> Result<bool, Error> {
+    Ok(domain(ctx, expression, &[expression])?.is_some_and(|d| d.requirements.is_empty()))
+}
+
+struct Domain {
+    requirements: Vec<Expr>,
+    applications: bool,
+    logarithms: bool,
+}
+
+fn domain(ctx: &Ctx<'_>, first: Expr, expressions: &[Expr]) -> Result<Option<Domain>, Error> {
     let mut pending: Buffer<Expr, 16> = Buffer::new(first);
     pending.extend_from_slice(expressions);
     let mut seen = IdSet::default();
@@ -46,6 +84,7 @@ pub fn preserve(
     let mut applications = false;
     let mut logarithms = false;
     let mut total_key = None;
+    let mut total_on_reals_key = None;
     while let Some(expression) = pending.pop() {
         let view = ctx.view(expression)?;
         // Leaves need no visit record: they add nothing.
@@ -73,7 +112,7 @@ pub fn preserve(
                     let exponent = ctx.facts(arguments[1])?.bits;
                     if !facts::nonzero(ctx.facts(base)?.bits) && !facts::nonnegative(exponent) {
                         if !exponent.contains(FactBits::NEGATIVE) {
-                            return Ok(false);
+                            return Ok(None);
                         }
                         requirements.push(base);
                     }
@@ -88,14 +127,27 @@ pub fn preserve(
                 {
                     // A total function's call, as a declared function's
                     // below: defined wherever its arguments are.
-                    if !total(ctx, function, &mut total_key)
+                    let total = has_domain_property(ctx, function, crate::TOTAL, &mut total_key)
+                        || (has_domain_property(
+                            ctx,
+                            function,
+                            crate::TOTAL_ON_REALS,
+                            &mut total_on_reals_key,
+                        ) && match arguments {
+                            [argument] => {
+                                let source = ctx.facts(*argument)?;
+                                facts::eligible(&source) && facts::real(&source)
+                            }
+                            _ => false,
+                        });
+                    if !total
                         || !ctx
                             .facts(expression)?
                             .domain
                             .standard
                             .contains(StandardDomain::COMPLEXES)
                     {
-                        return Ok(false);
+                        return Ok(None);
                     }
                     applications = true;
                 }
@@ -114,30 +166,23 @@ pub fn preserve(
                 applications = true;
                 pending.extend_from_slice(arguments);
             }
-            _ => return Ok(false),
+            _ => return Ok(None),
         }
     }
-    if !requirements.is_empty() {
-        construction.cite("Verin.Rules.nonpositiveDomain");
-    }
-    if applications {
-        construction.cite("Verin.Rules.applicationDomain");
-    }
-    if logarithms {
-        construction.cite("Verin.Rules.logDomain");
-    }
-    // D(t) composes the local domain steps over the erased trees.
-    construction.cite("Verin.Rules.binaryDomain");
-    construction.cite("Verin.Rules.powerDomain");
-    for base in requirements {
-        require_nonzero(construction, base)?;
-    }
-    Ok(true)
+    Ok(Some(Domain {
+        requirements,
+        applications,
+        logarithms,
+    }))
 }
 
-/// Whether `function` carries the [`TOTAL`](crate::TOTAL) property. The
-/// key is looked up by name once per walk, on the first call that asks.
-fn total(ctx: &Ctx<'_>, function: FunctionId, key: &mut Option<Option<PropertyKey>>) -> bool {
-    let key = *key.get_or_insert_with(|| ctx.registry().property_key(crate::TOTAL));
+/// Each property key is looked up by name once per walk, on demand.
+fn has_domain_property(
+    ctx: &Ctx<'_>,
+    function: FunctionId,
+    property: &str,
+    key: &mut Option<Option<PropertyKey>>,
+) -> bool {
+    let key = *key.get_or_insert_with(|| ctx.registry().property_key(property));
     key.is_some_and(|key| matches!(ctx.property(function, key), Some(PropertyValue::Flag(true))))
 }

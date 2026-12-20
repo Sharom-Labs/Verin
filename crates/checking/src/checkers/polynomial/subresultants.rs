@@ -51,7 +51,7 @@ pub(crate) fn check_subresultant_payload(
         return Ok(EvidenceLevel::Failed);
     };
     check(ctx, *a, *b, *variable, elements, || {
-        ctx.construct_builtin(BuiltinFunction::Tuple, payload)
+        ctx.claim_call(BuiltinFunction::Tuple, payload)
     })
 }
 

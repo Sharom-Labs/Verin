@@ -143,7 +143,7 @@ pub(crate) fn is_zero_dimensional_operation(
     };
     let answer = is_zero_dimensional(&leading);
     if let Some(rows) = &basis.cofactors {
-        let tuple = |items: &[Expr]| ctx.construct_builtin(BuiltinFunction::Tuple, items);
+        let tuple = |items: &[Expr]| ctx.claim_call(BuiltinFunction::Tuple, items);
         let mut builder = Builder::new(ctx, &ideal.generators)?;
         let (elements, cofactors) = built_basis(ctx, &ideal, &mut builder, &basis.rational, rows)?;
         let code = ctx.integer(Integer::from_i64(order_code(ORDER)))?;
@@ -156,17 +156,22 @@ pub(crate) fn is_zero_dimensional_operation(
             tuple(&elements)?,
             cofactors,
         ];
-        // The payload proves the basis; the answer read from it is not
-        // part of what the certificate checker checks, so the claim is the
-        // basis (B9 in docs/design/checker-extraction.md).
-        let claim = tuple(&[payload[0], payload[1], payload[4]])?;
+        let result = ctx.claim_call(
+            if answer {
+                BuiltinFunction::True
+            } else {
+                BuiltinFunction::False
+            },
+            &[],
+        )?;
+        let claim = ctx.claim_call(BuiltinFunction::Tuple, &[payload[0], payload[1], result])?;
         crate::certificates::record_step(
             ctx,
             OPERATION,
             arguments.to_vec(),
             Value::Bool(answer),
             claim,
-            "groebner_basis",
+            "zero_dimensional",
             payload,
         )?;
     }
@@ -189,12 +194,9 @@ fn built_basis(
         for cofactor in row {
             built.push(ideal.rational_expression(builder, cofactor)?);
         }
-        tuples.push(ctx.construct_builtin(BuiltinFunction::Tuple, &built)?);
+        tuples.push(ctx.claim_call(BuiltinFunction::Tuple, &built)?);
     }
-    Ok((
-        elements,
-        ctx.construct_builtin(BuiltinFunction::Tuple, &tuples)?,
-    ))
+    Ok((elements, ctx.claim_call(BuiltinFunction::Tuple, &tuples)?))
 }
 
 /// Records `is_in_ideal` with an `ideal_membership` certificate: payload
@@ -217,7 +219,7 @@ fn record_membership(
     remainder: &MultivariateRationalPolynomial,
 ) -> Result<(), Error> {
     let member = remainder.is_zero();
-    let tuple = |items: &[Expr]| ctx.construct_builtin(BuiltinFunction::Tuple, items);
+    let tuple = |items: &[Expr]| ctx.claim_call(BuiltinFunction::Tuple, items);
     let mut builder = Builder::new(ctx, &ideal.generators)?;
     let (elements, cofactors) = built_basis(ctx, ideal, &mut builder, basis, rows)?;
     let mut built = Vec::with_capacity(quotients.len());
@@ -238,7 +240,18 @@ fn record_membership(
         remainder,
         tuple(&built)?,
     ];
-    let claim = tuple(&[expression, polynomials, variables, remainder])?;
+    let result = ctx.claim_call(
+        if member {
+            BuiltinFunction::True
+        } else {
+            BuiltinFunction::False
+        },
+        &[],
+    )?;
+    let claim = ctx.claim_call(
+        BuiltinFunction::Tuple,
+        &[expression, polynomials, variables, remainder, result],
+    )?;
     crate::certificates::record_step(
         ctx,
         "is_in_ideal",

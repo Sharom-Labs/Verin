@@ -7,14 +7,15 @@
 //! each `log x` needs `x ≠ 0`, each `tan x` needs `cos x ≠ 0`, and
 //! every guard must hold. Two statement forms:
 //!
-//! - **Identity** (`expansion`, `factorization`, `simplify`: the two sides are equal
-//!   partial values): `(L ↔ R) ∧ (L₁ → … → Lₙ → left = right)`, where `L`
+//! - **Identity** (`expansion`, `factorization`, `cancellation`, and rewrite
+//!   chains: the two sides are equal partial values): `(L ↔ R) ∧ (L₁ → … → Lₙ → left = right)`, where `L`
 //!   and `R` are the conjunctions of the sides' definedness conditions;
 //!   just `left = right` when neither side has any.
-//! - **Claim** (a certificate's claim `G ⊢ left = right`, as
-//!   `check_claim` reads it): `G₁ → … → [P →] L₁ → … → Lₙ → (R ∧ left =
-//!   right)`: where the guards (and a premise) hold and the left side is
-//!   defined, the right side is defined and equal to it.
+//! - **Construction step**: the input domain and the rule's conditions
+//!   imply that the output is defined and that the values agree. A rewrite
+//!   chain may not use a step until Lean has proved both conclusions.
+//! - A piecewise value also requires each test reached to be defined, and
+//!   requires only the selected branch's value to be defined.
 
 /// A side of an equation: its term, guards stripped, and where it is
 /// defined.
@@ -69,7 +70,8 @@ pub(crate) fn identity_tactic() -> String {
 pub(crate) fn conditions_tactic() -> String {
     format!(
         "first | assumption | (simp_all only [mul_ne_zero_iff, Complex.ofReal_ne_zero]; first | done | grind) \
-         | grind | (simp only [{POWERS}, {REAL_CASTS}] at *; grind) \
+         | (simp_all; done) | grind | (simp_all [Verin.Rules.PowerDefined]; done) \
+         | (simp only [{POWERS}, {REAL_CASTS}] at *; grind) \
          | (norm_num at *; grind)"
     )
 }

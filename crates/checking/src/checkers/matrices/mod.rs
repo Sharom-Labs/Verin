@@ -292,7 +292,7 @@ fn matrix_claim(
         ));
     };
     items.push(result);
-    ctx.construct_builtin(BuiltinFunction::Tuple, &items)
+    ctx.claim_call(BuiltinFunction::Tuple, &items)
 }
 
 fn expressions(inputs: &[Value], output: &Value) -> Option<(Vec<Expr>, Expr)> {
@@ -430,7 +430,7 @@ fn check_rank(ctx: &Ctx<'_>, inputs: &[Value], output: &Value) -> Result<Evidenc
     let (matrix, claimed) = (*matrix, rank.to_i64().unwrap_or(-1));
     let rank_claim = || -> Result<Expr, Error> {
         let rank = ctx.integer(rank.clone())?;
-        ctx.construct_builtin(BuiltinFunction::Tuple, &[matrix, rank])
+        ctx.claim_call(BuiltinFunction::Tuple, &[matrix, rank])
     };
     let outcome = check_at_points(ctx, &[matrix], |evaluator| {
         let run = evaluator.ctx.run();
@@ -498,7 +498,7 @@ fn check_null_space(
     let matrix = *matrix;
     let mut roots = vec![matrix];
     roots.extend_from_slice(&vectors);
-    let null_claim = || ctx.construct_builtin(BuiltinFunction::Tuple, &roots);
+    let null_claim = || ctx.claim_call(BuiltinFunction::Tuple, &roots);
     let outcome = check_at_points(ctx, &roots, |evaluator| {
         let run = evaluator.ctx.run();
         let a = take!(input_at(evaluator, matrix));
@@ -634,7 +634,7 @@ fn check_transform(
     transform: Expr,
 ) -> Result<EvidenceLevel, Error> {
     let roots = [matrix, reduced, transform];
-    let transform_claim = || ctx.construct_builtin(BuiltinFunction::Tuple, &roots);
+    let transform_claim = || ctx.claim_call(BuiltinFunction::Tuple, &roots);
     let outcome = check_at_points(ctx, &roots, |evaluator| {
         let run = evaluator.ctx.run();
         let a = take!(input_at(evaluator, matrix));

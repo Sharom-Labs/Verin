@@ -75,7 +75,7 @@ pub(crate) fn obstruction(b: &Builder<'_, '_>, e: Expr) -> Result<Option<Vec<Exp
             .iter()
             .map(|c| b.rational(c))
             .collect::<Result<Vec<_>, _>>()?;
-        payload.push(ctx.construct_builtin(B::Tuple, &cs)?);
+        payload.push(ctx.claim_call(B::Tuple, &cs)?);
     }
     Ok(Some(payload))
 }

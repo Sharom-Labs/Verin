@@ -39,7 +39,7 @@ pub(crate) fn check_pseudo_division_payload(
     let &[a, b, variable, r, q] = payload else {
         return Ok(EvidenceLevel::Failed);
     };
-    let claim = || ctx.construct_builtin(verin_kernel::BuiltinFunction::Tuple, payload);
+    let claim = || ctx.claim_call(verin_kernel::BuiltinFunction::Tuple, payload);
     check(ctx, a, b, variable, r, Some(q), claim)
 }
 

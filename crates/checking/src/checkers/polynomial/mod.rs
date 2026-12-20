@@ -51,8 +51,8 @@ pub(crate) use variable::refuted_exactly;
 
 use super::{Checks, DEGREE_COUNT, POLYNOMIAL_IDENTITY, SYLVESTER_DETERMINANTS};
 use crate::certificate::{
-    DEGREE, DISCRIMINANT, EXPANSION, FACTORIZATION, GCD_COFACTORS, PSEUDO_DIVISION, RESULTANT,
-    SUBRESULTANT_SEQUENCE,
+    CANCELLATION, DEGREE, DISCRIMINANT, EXPANSION, FACTORIZATION, GCD_COFACTORS, PSEUDO_DIVISION,
+    RESULTANT, SUBRESULTANT_SEQUENCE,
 };
 
 /// The extracted order check; the adapter attests actual coefficient nonvanishing.
@@ -94,6 +94,7 @@ pub(crate) const CHECKS: Checks = Checks {
             Some(|ctx, c| check_discriminant_payload(ctx, &c.payload)),
         ),
         (EXPANSION, Some(check_identity_certificate)),
+        (CANCELLATION, Some(check_identity_certificate)),
         (FACTORIZATION, Some(check_factorization_certificate)),
         (
             GCD_COFACTORS,
@@ -158,7 +159,7 @@ pub(crate) fn tuple_claim(ctx: &Ctx<'_>, inputs: &[Value], output: &Value) -> Re
     for value in inputs.iter().chain([output]) {
         items.push(value_expression(ctx, value)?);
     }
-    ctx.construct_builtin(BuiltinFunction::Tuple, &items)
+    ctx.claim_call(BuiltinFunction::Tuple, &items)
 }
 
 fn value_expression(ctx: &Ctx<'_>, value: &Value) -> Result<Expr, Error> {
@@ -170,7 +171,7 @@ fn value_expression(ctx: &Ctx<'_>, value: &Value) -> Result<Expr, Error> {
             for item in items {
                 parts.push(value_expression(ctx, item)?);
             }
-            ctx.construct_builtin(BuiltinFunction::Tuple, &parts)
+            ctx.claim_call(BuiltinFunction::Tuple, &parts)
         }
         _ => Err(Error::new(
             verin_kernel::ErrorKind::InvalidArgument {
