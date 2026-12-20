@@ -1412,7 +1412,7 @@
     },
     {
      "n": 6,
-     "verin_error": "timeout after 510 s",
+     "verin_error": "timeout after 1800 s",
      "check_detail": "Verin did not answer",
      "mathematica_leaf_count": 6840,
      "check": "Missing[verin failed]",
@@ -1423,13 +1423,13 @@
       "spread": null
      },
      "mathematica": {
-      "instructions": 2224827991,
-      "seconds": 0.203597,
-      "samples": 3,
-      "spread": 0.00011478280614638311,
-      "cycles": 528468349
+      "instructions": 2224369572,
+      "seconds": 0.139059,
+      "samples": 1,
+      "spread": null,
+      "cycles": 446844961
      },
-     "run": "2026-12-19"
+     "run": "retry-2026-12-20T091742Z"
     }
    ]
   },
