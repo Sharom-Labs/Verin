@@ -86,6 +86,9 @@ trait Readable: Clone + Sized {
     fn variable(ctx: &Ctx<'_>, count: usize, index: usize, power: u32) -> Result<Self, Error>;
     fn sum(&self, other: &Self, ctx: &Ctx<'_>) -> Result<Self, Error>;
     fn product(&self, other: &Self, ctx: &Ctx<'_>) -> Result<Self, Error>;
+    fn power(&self, n: u64, count: usize, ctx: &Ctx<'_>) -> Result<Self, Error> {
+        power_in(ctx, self, n, count)
+    }
     fn flat_sum(
         _ctx: &Ctx<'_>,
         _generators: &Generators,
@@ -240,6 +243,10 @@ impl Readable for IntegerPolynomial {
     ) -> Result<IntegerPolynomial, Error> {
         self.multiply(other, ctx.run()).map_err(from_polynomial)
     }
+
+    fn power(&self, n: u64, _count: usize, ctx: &Ctx<'_>) -> Result<Self, Error> {
+        IntegerPolynomial::power(self, n, ctx.run()).map_err(from_polynomial)
+    }
 }
 
 struct Reader<'a, 'w, P> {
@@ -336,7 +343,7 @@ impl<P: Readable> Reader<'_, '_, P> {
                 let Some(base) = self.read(base)? else {
                     return Ok(None);
                 };
-                Rc::new(power_in(self.ctx, &*base, n, self.generators.count())?)
+                Rc::new(base.power(n, self.generators.count(), self.ctx)?)
             }
             Exponent::NegativeInteger(n) => self.variable(base, true, n, 1)?,
             Exponent::Root {

@@ -319,3 +319,5 @@ fn normalize(terms: Vec<(Monomial, Integer)>, order: MonomialOrder) -> Vec<(Mono
     }
     result
 }
+
+mod power;

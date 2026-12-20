@@ -345,3 +345,35 @@ fn large_products_are_identical_on_any_number_of_threads() {
     let negative = p.multiply(&p.negate(), &run_on(4)).unwrap();
     assert!(square.add(&negative).unwrap().terms().is_empty());
 }
+
+#[test]
+fn powers_match_multiplication_with_and_without_exponent_collisions() {
+    let _test = verin_test_support::start();
+    let run = run();
+    let mut generator = Generator::new(0x76390);
+    for power in 8..12 {
+        let order = generator.order();
+        let a = 1 + generator.below(5) as u32;
+        let b = 1 + generator.below(5) as u32;
+        let c = 1 + generator.below(5) as u32;
+        for y in [0, c] {
+            // These have a nonzero anchor. With y=0 there are exponent
+            // collisions; with y>0 the three monomials are independent.
+            let p = MultivariateIntegerPolynomial::new(
+                2,
+                order,
+                vec![
+                    term(&[1, 2], -2),
+                    term(&[1 + a, 2], -1),
+                    term(&[1 + a + b, 2 + y], 3),
+                ],
+            )
+            .unwrap();
+            let mut product = MultivariateIntegerPolynomial::constant(2, order, Integer::ONE);
+            for _ in 0..power {
+                product = product.multiply_schoolbook(&p, &run).unwrap();
+            }
+            assert_eq!(p.power(power, &run).unwrap(), product);
+        }
+    }
+}
