@@ -186,6 +186,7 @@ fn tree(
 pub(super) fn lift(
     input: &IntegerPolynomial,
     parts: &[ModularPolynomial],
+    extra_bits: u64,
     run: &Run,
 ) -> Result<(Integer, Vec<IntegerPolynomial>), PolynomialError> {
     let mut norm = Integer::ZERO;
@@ -195,7 +196,7 @@ pub(super) fn lift(
     }
     let bound = norm
         .multiply(&input.leading_coefficient(), run)?
-        .shift_left(input.coefficients().len() as u64);
+        .shift_left(input.coefficients().len() as u64 + extra_bits);
     lift_above(input, parts, &bound, run)
 }
 

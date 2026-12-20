@@ -2,6 +2,8 @@
 //! divisor found cannot split: a proper factor would have used fewer leaves.
 //! After removing it, previously exhausted smaller sizes stay exhausted.
 
+mod log_derivative;
+
 use super::{IrreducibilityEvidence, Piece, lift, prime};
 use crate::{IntegerPolynomial, ModularPolynomial, PolynomialError};
 use verin_arithmetic::Integer;
@@ -286,7 +288,12 @@ fn split_with_reduction(
         (factors, possible, primes)
     };
     let prime = factors[0].modulus().value();
-    let (modulus, leaves) = lift::lift(&input, factors, run)?;
+    let filter_bits = if log_derivative::applicable(input.degree().unwrap_or(0), factors.len()) {
+        24
+    } else {
+        0
+    };
+    let (modulus, leaves) = lift::lift(&input, factors, filter_bits, run)?;
     let mut search = Search {
         modulus,
         leaves,
@@ -294,6 +301,33 @@ fn split_with_reduction(
         remaining: input,
     };
     let mut pieces = Vec::new();
+    if let Some(mut filter) = log_derivative::Filter::new(&search, run)? {
+        while let Some(candidates) = filter.subsets(run)? {
+            let mut found = false;
+            for mask in candidates {
+                run.check()?;
+                let indices: Vec<_> = (0..search.leaves.len())
+                    .filter(|i| mask & (1 << i) != 0)
+                    .collect();
+                if let Some(divisor) = search.extract(&indices, run)? {
+                    if let Some(progress) = progress.as_deref_mut() {
+                        progress(&divisor, &search.remaining)?;
+                    }
+                    filter.remove(&indices);
+                    pieces.push((divisor, evidence(prime, indices.len(), primes)));
+                    found = true;
+                    break;
+                }
+            }
+            if !found {
+                pieces.push((
+                    search.remaining,
+                    evidence(prime, search.leaves.len(), primes),
+                ));
+                return Ok(pieces);
+            }
+        }
+    }
     let mut size = 1;
     while size <= search.leaves.len() / 2 {
         run.check()?;
