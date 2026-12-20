@@ -8,7 +8,7 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 import bench_mathematica as bench
-from mathematica_report import report
+from mathematica_report import ranked_gaps, report
 from mathematica_verin import to_wolfram
 from mathematica_workloads import translate
 
@@ -43,3 +43,18 @@ class ComparisonTests(unittest.TestCase):
         self.assertEqual(store["sweeps"]["expand_dense"]["rows"], [
             older, {"n": 60, "check": True, "run": "retry"},
         ])
+
+    def test_ranking_uses_instructions_and_excludes_uncounted_or_unchecked_answers(self):
+        def case(ci, mi, ct, mt, check=True):
+            return {"check": check, "verin": {"instructions": ci, "seconds": ct},
+                    "mathematica": {"instructions": mi, "seconds": mt}}
+
+        ranked = ranked_gaps({"workloads": {
+            "more-instructions": case(18, 3, .001, .002),
+            "more-wall-time": case(10, 3, .003, .001),
+            "unchecked": case(100, 3, .001, .002, check=False),
+            "uncounted": case(18, 0, .001, .002),
+        }}).splitlines()[2:]
+        self.assertEqual(len(ranked), 2)
+        self.assertIn("`more-instructions` | 1 | 2 | 6×", ranked[0])
+        self.assertIn("`more-wall-time` | 3 | 1 | 3.333×", ranked[1])

@@ -255,6 +255,7 @@ def main() -> None:
                        help="also write mathematica references into benchmarks/workloads/")
     validate = commands.add_parser("validate", help="check the counters and timing boundary")
     report_parser = commands.add_parser("report", help="print the stored results as Markdown")
+    report_parser.add_argument("--ranked", action="store_true", help="rank checked slowdowns by instructions")
     for command in (validate, report_parser):
         command.add_argument("--store", type=Path, help="use this results file instead of the default")
     options = parser.parse_args()
@@ -265,8 +266,8 @@ def main() -> None:
             parser.error("--verin-timeout must be a positive finite number of seconds")
     STORE = getattr(options, "store", None) or STORE
     if options.command == "report":
-        from mathematica_report import report
-        print(report(load_store()))
+        from mathematica_report import ranked_gaps, report
+        print((ranked_gaps if options.ranked else report)(load_store()))
         return
     # The lock covers the entire run, even across different worktrees.
     with machine_lock("mathematica"):
