@@ -20,6 +20,7 @@ NAMES = {
     "log": "Log", "exp": "Exp", "sin": "Sin", "cos": "Cos", "tan": "Tan",
     "arcsin": "ArcSin", "arccos": "ArcCos", "arctan": "ArcTan", "sinh": "Sinh", "sec": "Sec", "csc": "Csc", "cot": "Cot",
     "cosh": "Cosh", "tanh": "Tanh", "sqrt": "Sqrt", "abs": "Abs", "sign": "Sign",
+    "gamma": "Gamma", "factorial": "Factorial",
     "Rational": "Rational", "Matrix": "Identity", "matrix": "List", "Tuple": "List", "FiniteSet": "List",
     "root_of": "verinRootOf", "Piecewise": "verinPiecewise", "Integer": "Identity",
 }
@@ -38,14 +39,14 @@ def build() -> None:
     )
 
 
-def run(request: dict, timeout: float) -> dict:
+def run(request: dict, timeout: float, executable: Path = EXECUTABLE) -> dict:
     """Runs one request; returns the sweep example's JSON (or an error)."""
     with tempfile.NamedTemporaryFile("w", suffix=".json", delete=False, encoding="utf-8") as handle:
         json.dump(request, handle)
         path = handle.name
     try:
         completed = subprocess.run(
-            low_priority([str(EXECUTABLE), path]),
+            low_priority([str(executable), path]),
             capture_output=True, text=True, timeout=timeout, check=False,
             env=dict(bench_environment(), VERIN_CACHE="off"),
         )

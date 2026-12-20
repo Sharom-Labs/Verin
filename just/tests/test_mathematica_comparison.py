@@ -82,6 +82,12 @@ class ComparisonTests(unittest.TestCase):
         self.assertIn("did not report the series order", check_code("series_value", "a"))
 
 
+    def test_matrix_comparison_refuses_to_discard_a_non_determinant_guard(self):
+        for kind in ("matrix_inverse", "matrix_linear_solve"):
+            with self.subTest(kind=kind):
+                self.assertEqual(check_code(kind, "matrix((1,),)  (x > 0)"),
+                                 'ok = False; detail = "expected a nonzero determinant condition";')
+
     def test_local_data_preserves_dependent_coordinates_and_exact_literals(self):
         source = "MutableDenseMatrix([[Add(Rational(-2, 3), Function('u5')(Symbol('t')))]])"
         self.assertEqual(encode(source, coordinates=True), "Identity[{{Plus[Rational[-2,3],x11]}}]")
