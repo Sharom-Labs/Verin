@@ -116,6 +116,25 @@ pub fn run_operation(
     )
 }
 
+/// Dispatch a declared public call. Conditional deferral precedes operand
+/// observation: building a definite integral must not force its integrand.
+#[doc(hidden)]
+pub fn run_declared_operation(
+    ctx: &Ctx<'_>,
+    operation: OperationId,
+    args: &[Value],
+    budget: CallBudget,
+) -> Result<CallOutcome, Error> {
+    if crate::generated::deferring_option(ctx.registry().operation_name(operation))
+        .and_then(|index| args.get(index))
+        .is_some_and(|value| !matches!(value, Value::Nothing))
+    {
+        defer_outcome(ctx, operation, args, budget)
+    } else {
+        run_observing_operation(ctx, operation, args, budget)
+    }
+}
+
 /// Like [`run_operation`], observing lazy operands through the normal rules.
 #[doc(hidden)]
 pub fn run_observing_operation(
@@ -226,18 +245,26 @@ pub(crate) fn defer_with(
     interrupted: impl FnOnce(),
 ) -> Result<Expr, Error> {
     let name = ctx.registry().operation_name(operation);
-    let outcome = if crate::eager_scalar_exp(ctx, operation, args)? {
-        run_operation(ctx, operation, args, budget)?
-    } else {
-        let result = create_pending(ctx, operation, args, budget).map(Value::Expr);
-        capture_interrupt(ctx, name, args, result)?
-    };
-    match outcome {
+    match defer_outcome(ctx, operation, args, budget)? {
         CallOutcome::Incomplete(part) => {
             interrupted();
             Ok(part)
         }
         CallOutcome::Value(value) => crate::into_expression(name, value),
+    }
+}
+
+fn defer_outcome(
+    ctx: &Ctx<'_>,
+    operation: OperationId,
+    args: &[Value],
+    budget: CallBudget,
+) -> Result<CallOutcome, Error> {
+    if crate::eager_scalar_exp(ctx, operation, args)? {
+        run_operation(ctx, operation, args, budget)
+    } else {
+        let result = create_pending(ctx, operation, args, budget).map(Value::Expr);
+        capture_interrupt(ctx, ctx.registry().operation_name(operation), args, result)
     }
 }
 
