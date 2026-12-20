@@ -86,7 +86,11 @@ fn bound_bits(row: &[Integer], run: &Run) -> Result<u64, Error> {
     bound_bits_with(row, Integer::ZERO, run)
 }
 
-fn bound_bits_with(row: &[Integer], mut squares: Integer, run: &Run) -> Result<u64, Error> {
+pub(super) fn bound_bits_with(
+    row: &[Integer],
+    mut squares: Integer,
+    run: &Run,
+) -> Result<u64, Error> {
     for entry in row {
         squares = squares.add(&entry.multiply(entry, run)?);
     }
@@ -106,7 +110,7 @@ fn prime_candidates() -> impl Iterator<Item = u64> {
 }
 
 /// Select primes in decreasing order, allowing a caller to omit bad primes.
-fn select_primes(
+pub(super) fn select_primes(
     count: usize,
     keep: impl Fn(u64) -> bool,
     run: &Run,
@@ -290,19 +294,19 @@ fn determinant_modulo(
 /// A fixed multiplier modulo a prime below 2^63. Precompute the scaled
 /// reciprocal so a whole row needs no double-width divisions.
 #[derive(Clone, Copy)]
-struct Multiplier {
+pub(super) struct Multiplier {
     factor: u64,
     reciprocal: u64,
 }
 
 impl Multiplier {
-    fn new(factor: u64, prime: u64) -> Self {
+    pub(super) fn new(factor: u64, prime: u64) -> Self {
         let reciprocal = ((u128::from(factor) << 64) / u128::from(prime)) as u64;
         Self { factor, reciprocal }
     }
 
     #[inline]
-    fn apply(self, value: u64, prime: u64) -> u64 {
+    pub(super) fn apply(self, value: u64, prime: u64) -> u64 {
         // Shoup multiplication: q underestimates floor(value * factor / p)
         // by at most one. The difference is < 2p < 2^64, so its low word
         // is the whole difference even though both products can overflow.
@@ -319,7 +323,7 @@ impl Multiplier {
 }
 
 /// `row ← row − factor · source` for a fixed factor and prime < 2^63.
-fn subtract_scaled(row: &mut [u64], source: &[u64], factor: u64, prime: u64) {
+pub(super) fn subtract_scaled(row: &mut [u64], source: &[u64], factor: u64, prime: u64) {
     let multiplier = Multiplier::new(factor, prime);
     subtract_multiple(row, source, multiplier, prime);
 }

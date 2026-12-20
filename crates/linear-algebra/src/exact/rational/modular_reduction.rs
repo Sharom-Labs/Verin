@@ -5,8 +5,8 @@ use verin_execution::Run;
 use verin_kernel::{Error, Integer, Rational};
 use verin_number_theory::Modulus;
 
-use super::{RationalMatrix, Reduction, integer_rows};
-use crate::exact::{modular::ModularMatrix, multimodular};
+use super::{RationalMatrix, Reduction, integer_rows, small_solution};
+use crate::exact::{modular::ModularMatrix, multimodular, residual::Columns};
 
 const PROFILE_PRIME: u64 = (1 << 61) - 1;
 pub(crate) const MINIMUM_SIZE: usize = 12;
@@ -16,6 +16,37 @@ pub(crate) const MINIMUM_SIZE: usize = 12;
 pub(crate) fn try_reduce(matrix: &RationalMatrix, run: &Run) -> Result<Option<Reduction>, Error> {
     let (rows, columns) = (matrix.rows, matrix.columns);
     let integers = integer_rows(matrix, None, run)?;
+    if rows.min(columns) >= small_solution::MIN_SIZE
+        && let Some(image) = small_solution::Image::new(&integers, rows, columns, columns, run)?
+    {
+        let free: Vec<_> = (0..columns)
+            .filter(|j| image.pivots.binary_search(j).is_err())
+            .collect();
+        if let Some(ratios) = image.coordinates(&free, run)?
+            && free.iter().zip(&ratios).all(|(&column, values)| {
+                image
+                    .pivots
+                    .iter()
+                    .zip(values)
+                    .all(|(&pivot, ratio)| pivot <= column || ratio.numerator == 0)
+            })
+        {
+            let mut reduced = RationalMatrix::zeros(rows, columns);
+            for (i, &column) in image.pivots.iter().enumerate() {
+                reduced.set(i, column, Rational::ONE);
+            }
+            for (column, values) in free.into_iter().zip(ratios) {
+                for (row, ratio) in values.into_iter().enumerate() {
+                    reduced.set(row, column, ratio.rational(run)?);
+                }
+            }
+            return Ok(Some(Reduction {
+                reduced,
+                pivots: image.pivots,
+                transform: None,
+            }));
+        }
+    }
     let modulus = Modulus::new(PROFILE_PRIME).expect("a prime is a modulus");
     let image = ModularMatrix::reduce(rows, columns, &integers, &modulus);
     let (row_order, pivots) = image.pivot_profile(&modulus, run)?;
@@ -46,6 +77,35 @@ pub(crate) fn try_reduce(matrix: &RationalMatrix, run: &Run) -> Result<Option<Re
                     .map(|&column| entries[column].clone())
             })
             .collect();
+        if rank >= small_solution::MIN_SIZE
+            && width >= 8
+            && let Some(ratios) = small_solution::wide_coordinates(rank, width, &augmented, run)?
+            && let Some((numerators, denominator)) = common_scale(&ratios)
+            && (Columns {
+                entries: &integers,
+                width: columns,
+                left: &pivots,
+                right: &free,
+            })
+            .verify(0..rows, &numerators, &denominator, run)?
+                == Some(true)
+            && ratios.chunks_exact(width).enumerate().all(|(i, row)| {
+                free.iter()
+                    .zip(row)
+                    .all(|(&column, ratio)| column >= pivots[i] || ratio.numerator == 0)
+            })
+        {
+            for (i, row) in ratios.chunks_exact(width).enumerate() {
+                for (&column, &ratio) in free.iter().zip(row) {
+                    reduced.set(i, column, ratio.rational(run)?);
+                }
+            }
+            return Ok(Some(Reduction {
+                reduced,
+                pivots,
+                transform: None,
+            }));
+        }
         let Some((numerators, determinant)) = multimodular::solve(rank, width, &augmented, run)?
         else {
             return Ok(None);
@@ -54,16 +114,32 @@ pub(crate) fn try_reduce(matrix: &RationalMatrix, run: &Run) -> Result<Option<Re
         // with the common denominator still in place. Thus every free column
         // really is a combination of the independent pivot columns, even
         // if the prime underestimated rank.
-        for &row in &row_order[rank..] {
-            run.check()?;
-            let entries = &integers[row * columns..(row + 1) * columns];
-            for (j, &column) in free.iter().enumerate() {
-                let mut sum = Integer::ZERO;
-                for (i, &pivot) in pivots.iter().enumerate() {
-                    sum = sum.add_owned(entries[pivot].multiply(&numerators[i * width + j], run)?);
-                }
-                if sum != entries[column].multiply(&determinant, run)? {
-                    return Ok(None);
+        let remaining = &row_order[rank..];
+        match (Columns {
+            entries: &integers,
+            width: columns,
+            left: &pivots,
+            right: &free,
+        })
+        .verify(remaining.iter().copied(), &numerators, &determinant, run)?
+        {
+            Some(false) => return Ok(None),
+            Some(true) => (),
+            None => {
+                for &row in remaining {
+                    run.check()?;
+                    let entries = &integers[row * columns..(row + 1) * columns];
+                    for (j, &column) in free.iter().enumerate() {
+                        let mut sum = Integer::ZERO;
+                        for (i, &pivot) in pivots.iter().enumerate() {
+                            sum = sum.add_owned(
+                                entries[pivot].multiply(&numerators[i * width + j], run)?,
+                            );
+                        }
+                        if sum != entries[column].multiply(&determinant, run)? {
+                            return Ok(None);
+                        }
+                    }
                 }
             }
         }
@@ -92,4 +168,15 @@ pub(crate) fn try_reduce(matrix: &RationalMatrix, run: &Run) -> Result<Option<Re
         pivots,
         transform: None,
     }))
+}
+
+fn common_scale(ratios: &[small_solution::Ratio]) -> Option<(Vec<Integer>, Integer)> {
+    let scale = ratios.iter().try_fold(1, |scale, r| {
+        (scale / small_solution::gcd(scale, r.denominator)).checked_mul(r.denominator)
+    })?;
+    let numerators = ratios
+        .iter()
+        .map(|r| Integer::from_i128(i128::from(r.numerator) * i128::from(scale / r.denominator)))
+        .collect();
+    Some((numerators, Integer::from_i64(scale)))
 }
