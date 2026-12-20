@@ -470,10 +470,12 @@ def test_radical_factoring_handles_more_than_two_pairs():
 
 def test_exponential_factoring_respects_the_operation_count_and_cost_override():
     parse = Expression.parse
-    assert parse("exp(x+2)+exp(x+3)").simplify(method="powers") == parse("exp(x+2)*(1+E)")
+    options = dict(method="powers", minimum_evidence="proved")
+    symbolic = parse("exp(x+2)+exp(x+3)")
+    assert symbolic.simplify.report(**options).result == parse("exp(x+2)*(1+E)")
     source = parse("exp(-1/2)+exp(-3/2)")
     assert source.simplify(method="powers") == source  # The two forms tie unweighted.
-    assert source.simplify(method="powers", cost={parse("exp"): 2}) == parse("exp(-3/2)*(1+E)")
+    assert source.simplify.report(cost={parse("exp"): 2}, **options).result == parse("exp(-3/2)*(1+E)")
 
 
 def test_gamma_reflection_uses_the_proved_open_interval():

@@ -313,6 +313,14 @@ impl Coordinates {
         }
         match input.view(ctx)? {
             NodeView::Symbol(_) => Ok(self.symbol(ctx, input)?.map(Term::Symbol)),
+            // Construction spells exp(1) as E (`Verin.Rules.expOne`).
+            NodeView::Call {
+                function,
+                arguments: [],
+            } if super::super::has_name(ctx, function, "E") => {
+                self.waves = true;
+                Ok(Some(Term::Wave(Wave::Exp, Linear::Basis(0))))
+            }
             NodeView::Call {
                 function,
                 arguments,
