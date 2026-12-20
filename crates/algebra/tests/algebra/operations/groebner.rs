@@ -4,11 +4,12 @@ use verin_kernel::{Ctx, Error, ErrorKind, Integer, Value};
 
 use crate::support::*;
 
-/// A list of parsed expressions from `"a, b, c"`.
+/// A list of parsed expressions from `"a, b, c"`, or the empty string.
 pub fn list(ctx: &Ctx<'_>, items: &str) -> Value {
     Value::List(
         items
             .split(", ")
+            .filter(|_| !items.is_empty())
             .map(|item| Value::Expr(parse(ctx, item)))
             .collect(),
     )
@@ -247,6 +248,27 @@ fn modular_coefficients_are_mapped_into_the_field_before_division() {
                 call(ctx, op, args).unwrap_err().kind,
                 ErrorKind::InvalidArgument { .. }
             ));
+        }
+        Ok(())
+    });
+}
+
+#[test]
+fn zero_variables_has_one_solution_unless_a_constant_excludes_it() {
+    with_ctx(|ctx| {
+        for prime in [None, Some(3)] {
+            let dimension = |f: &str, v: &str| {
+                call(
+                    ctx,
+                    "is_zero_dimensional",
+                    vec![list(ctx, f), list(ctx, v), modulus(prime)],
+                )
+            };
+            assert!(matches!(dimension("", "")?, Value::Bool(true)));
+            assert!(matches!(dimension("0", "")?, Value::Bool(true)));
+            assert!(matches!(dimension("1", "")?, Value::Bool(false)));
+            assert!(matches!(dimension("3", "")?, Value::Bool(value) if value == prime.is_some()));
+            assert!(matches!(dimension("", "x")?, Value::Bool(false)));
         }
         Ok(())
     });

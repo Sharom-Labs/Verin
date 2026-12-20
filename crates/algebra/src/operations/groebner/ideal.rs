@@ -141,7 +141,13 @@ pub(crate) fn is_zero_dimensional_operation(
             .map(|p| p.terms()[0].0.clone())
             .collect(),
     };
-    let answer = is_zero_dimensional(&leading);
+    // In zero variables the empty basis has the single empty tuple as its
+    // zero. A constant leading monomial still denotes the unit ideal.
+    let answer = if leading.is_empty() {
+        variables.is_empty()
+    } else {
+        is_zero_dimensional(&leading)
+    };
     if let Some(rows) = &basis.cofactors {
         let tuple = |items: &[Expr]| ctx.claim_call(BuiltinFunction::Tuple, items);
         let mut builder = Builder::new(ctx, &ideal.generators)?;

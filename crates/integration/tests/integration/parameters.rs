@@ -6,11 +6,11 @@ use crate::support::*;
 fn special_cases_come_first() {
     assert_eq!(
         integral("1/(x**2 + a)"),
-        "Piecewise((-1/x, a = 0), otherwise=(-log(x - 2·a·√(-1/(4·a)))·√(-1/(4·a)) + log(x + 2·a·√(-1/(4·a)))·√(-1/(4·a))  (¬(x - 2·a·√(-1/(4·a)) ∈ NonpositiveReals), ¬(x + 2·a·√(-1/(4·a)) ∈ NonpositiveReals))))"
+        "Piecewise((-1/x, a = 0), otherwise=(-log(x - 2·a·√(-1/(4·a)))·√(-1/(4·a)) + log(x + 2·a·√(-1/(4·a)))·√(-1/(4·a))  (¬(x - 2·a·√(-1/(4·a)) ∈ NonpositiveReals), ¬(x + 2·a·√(-1/(4·a)) ∈ NonpositiveReals))))  (x² + a ≠ 0)"
     );
     assert_eq!(
         integral("1/(a*x + 1)"),
-        "Piecewise((x, a = 0), otherwise=(log(x + 1/a)/a  (¬(x + 1/a ∈ NonpositiveReals))))"
+        "Piecewise((x, a = 0), otherwise=(log(x + 1/a)/a  (¬(x + 1/a ∈ NonpositiveReals))))  (a·x + 1 ≠ 0)"
     );
 }
 
@@ -19,7 +19,7 @@ fn special_cases_come_first() {
 fn real_parameters_split_by_sign() {
     assert_eq!(
         integral_declared(&[("x", "Reals"), ("a", "Reals")], "1/(x**2 + a)", "x"),
-        "Piecewise((-1/x, a = 0), (-log(|-x + 2·a·√(-1/(4·a))|)·√(-1/(4·a)) + log(|x + 2·a·√(-1/(4·a))|)·√(-1/(4·a)), -1/(4·a) > 0), otherwise=(2·arctan(x/(2·a·√(1/(4·a))))·√(1/(4·a))  (a ≠ 0)))"
+        "Piecewise((-1/x, a = 0), (-log(|-x + 2·a·√(-1/(4·a))|)·√(-1/(4·a)) + log(|x + 2·a·√(-1/(4·a))|)·√(-1/(4·a)), -1/(4·a) > 0), otherwise=(2·arctan(x/(2·a·√(1/(4·a))))·√(1/(4·a))  (a ≠ 0)))  (x² + a ≠ 0)"
     );
 }
 
@@ -28,7 +28,7 @@ fn real_parameters_split_by_sign() {
 fn several_parameters() {
     assert_eq!(
         integral("1/(a + b*x**2)"),
-        "Piecewise((x/a, b = 0), (-1/(b·x), a = 0), otherwise=(-log(x - 2·a·√(-1/(4·a·b)))·√(-1/(4·a·b)) + log(x + 2·a·√(-1/(4·a·b)))·√(-1/(4·a·b))  (¬(x - 2·a·√(-1/(4·a·b)) ∈ NonpositiveReals), ¬(x + 2·a·√(-1/(4·a·b)) ∈ NonpositiveReals))))"
+        "Piecewise((x/a, b = 0), (-1/(b·x), a = 0), otherwise=(-log(x - 2·a·√(-1/(4·a·b)))·√(-1/(4·a·b)) + log(x + 2·a·√(-1/(4·a·b)))·√(-1/(4·a·b))  (¬(x - 2·a·√(-1/(4·a·b)) ∈ NonpositiveReals), ¬(x + 2·a·√(-1/(4·a·b)) ∈ NonpositiveReals))))  (b·x² + a ≠ 0)"
     );
 }
 
@@ -40,7 +40,7 @@ fn unsolvable_cases_stay_unevaluated() {
     let result = integral("1/((a**2 + 1)*x**2 + 1)");
     assert_eq!(
         result,
-        "Piecewise(((-log(x - 2·√(-1/(4·a² + 4)))·√(-1/(4·a² + 4)) + log(x + 2·√(-1/(4·a² + 4)))·√(-1/(4·a² + 4))  (¬(x - 2·√(-1/(4·a² + 4)) ∈ NonpositiveReals), ¬(x + 2·√(-1/(4·a² + 4)) ∈ NonpositiveReals))), a² + 1 ≠ 0), otherwise=integral(1/((a² + 1)·x² + 1), x))"
+        "Piecewise(((-log(x - 2·√(-1/(4·a² + 4)))·√(-1/(4·a² + 4)) + log(x + 2·√(-1/(4·a² + 4)))·√(-1/(4·a² + 4))  (¬(x - 2·√(-1/(4·a² + 4)) ∈ NonpositiveReals), ¬(x + 2·√(-1/(4·a² + 4)) ∈ NonpositiveReals))), a² + 1 ≠ 0), otherwise=integral(1/((a² + 1)·x² + 1), x))  ((a² + 1)·x² + 1 ≠ 0)"
     );
 }
 
