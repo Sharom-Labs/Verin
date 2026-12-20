@@ -295,8 +295,9 @@ def integration(name: str) -> dict | None:
         return item("f = 1/(x^2 + 1)^2;", "{Integrate[f, x]}", "antiderivative_single",
                     "explicit Hermite method compared with plain Integrate")
     if name == "rational_quadratic":
-        return item("f = 1/(a + b*x^2);", "{Integrate[f, x]}", "antiderivative_single",
-                    "Mathematica answers the generic case only; Verin splits a = 0 and b = 0")
+        return item("f = 1/(a + b*x^2); fs = {1/a, 1/(b*x^2), f};",
+                    "Integrate[#, x] & /@ fs", "quadratic_antiderivative",
+                    "compares exact derivatives on each of the three coefficient branches")
     primitives = {
         "nested_radical::<false>": ("Sqrt[x + Sqrt[x]]", "x > 0", "{7/3, 29/7}"),
         "nested_radical::<true>": ("(2*x+3+Sqrt[4*x+5])^(3/2)", "x > 0", "{7/3, 29/7}"),

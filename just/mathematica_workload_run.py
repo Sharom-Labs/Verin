@@ -174,6 +174,25 @@ def check_code(kind: str, verin_result: str | None) -> str:
             return 'ok = False; detail = "Verin did not verify every rate case";'
         return ('ok = FreeQ[r, Integrate] && And @@ MapThread[TrueQ[FullSimplify[(r /. #1) - #2] === 0] &, {ps, e}]; '
                 'detail = If[ok, "same exact rate specializations", "rate specialization differs"];')
+    if kind == "quadratic_antiderivative":
+        match = re.fullmatch(
+            r"Piecewise\(\((.+), b = 0\), \((.+), a = 0\), otherwise=\((.+)  "
+            r"\(¬\((.+) ∈ NonpositiveReals\), ¬\((.+) ∈ NonpositiveReals\)\)\)\)",
+            verin_result or "",
+        )
+        if not match:
+            return 'ok = False; detail = "expected the two exceptional branches and both log guards";'
+        try:
+            code = _pretty_wolfram("(" + ",".join(match.groups()).replace("√(", "sqrt(") + ")")
+        except ValueError as error:
+            return f'ok = False; detail = {_quote(str(error))};'
+        return (f"cs = ToExpression[{_quote(code)}]; "
+                "ok = Length[r] == 3 && Length[cs] == 5 && FreeQ[r, Integrate] "
+                "&& Sort[DeleteDuplicates[Cases[cs[[3]], Log[z_] :> z, Infinity]]] === Sort[cs[[4;;5]]] "
+                "&& And @@ MapThread[TrueQ[Together[D[#1,x] - #2] === 0] &, {r,fs}] "
+                "&& And @@ MapThread[TrueQ[Together[D[#1,x] - #2] === 0] &, {cs[[;;3]],fs}]; "
+                'detail = If[ok, "exact derivatives on all coefficient branches; both log guards checked", '
+                '"primitive or log guards differ"];')
     if kind == "checked_primitives":
         if verin_result == "complete, checked derivative":
             count = 1
