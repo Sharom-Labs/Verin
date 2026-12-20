@@ -11,7 +11,7 @@
 
 use std::borrow::Cow;
 
-use verin_kernel::Error;
+use verin_kernel::{Error, ErrorKind};
 
 use super::coefficient::{Arithmetic, Coefficient};
 
@@ -294,8 +294,18 @@ impl Series {
     ) -> Result<Series, Error> {
         let (a, b) = Series::common(a, b);
         let q = a.denominator;
-        let logs = (a.logs + b.coefficient_logs).max(b.logs + a.coefficient_logs);
-        let coefficient_logs = a.coefficient_logs + b.coefficient_logs;
+        let add_logs = |left: u32, right: u32| {
+            left.checked_add(right).ok_or_else(|| {
+                Error::new(
+                    ErrorKind::PrecisionNotReached,
+                    "series product exceeds the logarithmic degree limit",
+                )
+            })
+        };
+        let logs = add_logs(a.logs, b.coefficient_logs)?
+            .max(add_logs(b.logs, a.coefficient_logs)?)
+            .max(add_logs(a.logs, b.logs)?);
+        let coefficient_logs = add_logs(a.coefficient_logs, b.coefficient_logs)?;
         let (Some(va), Some(vb)) = (a.valuation(), b.valuation()) else {
             // One factor is a bare remainder (or exactly zero).
             let order = match (a.is_zero_exactly(), b.is_zero_exactly()) {
