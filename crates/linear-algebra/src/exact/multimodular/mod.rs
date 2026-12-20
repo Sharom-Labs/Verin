@@ -13,15 +13,21 @@
 
 use verin_execution::{Interrupt, Run, map_in_order};
 use verin_kernel::{Error, Integer};
-use verin_number_theory::{Modulus, is_prime_u64};
+use verin_number_theory::{Modulus, is_prime_u64, remainder_u64};
 
 use super::modular::ModularMatrix;
 
-mod garner;
+mod blocked;
+mod crt;
+mod divisor;
+pub(crate) mod garner;
+pub(crate) mod pencil;
 mod rank;
 mod solve;
+pub(crate) mod word;
 
 pub use rank::rank;
+pub(super) use solve::inverse;
 pub use solve::solve;
 
 use garner::Garner;
@@ -33,31 +39,55 @@ const LARGEST_PRIME: u64 = 9_223_372_036_854_775_783;
 /// `2^(62 k)`.
 const PRIME_BITS: u64 = 62;
 
-/// Below this estimated number of row updates (a modular multiply and
-/// subtract each, about 180 instructions with the 128-bit remainder) the
-/// primes run on the calling thread. 2^15 is about 6 million instructions,
-/// 1 to 2 ms: at least ten times what starting four workers costs (30 to
-/// 140 µs measured), so a parallel call never pays more than a tenth in
-/// overhead (see docs/design/parallelism.md, "Grain and threshold"). The
-/// estimate is `primes · size³ / 3`.
+/// Below this estimated number of row updates, primes run on the calling
+/// thread to avoid overhead. This cutoff was measured with the shared
+/// general modular arithmetic (see docs/design/parallelism.md); determinant
+/// uses cheaper reciprocal updates but retains the conservative cutoff.
+/// The determinant estimate is `primes · size³ / 3`.
 pub const PARALLEL_MINIMUM_MULTIPLICATIONS: u64 = 1 << 15;
 
-/// The number of primes the determinant of this matrix needs: their product
-/// exceeds twice Hadamard's bound `∏ ‖row‖₂`, so the symmetric residue is
-/// the determinant.
+/// An upper bound on the number of determinant primes: their product
+/// exceeds twice Hadamard's bound `∏ ‖row‖₂`. Finding a divisor of the
+/// determinant can lower the actual number needed.
 pub fn primes_needed(size: usize, entries: &[Integer], run: &Run) -> Result<usize, Error> {
+    Ok(determinant_bound_bits(size, entries, run)?
+        .div_ceil(determinant_prime_bits(size, entries))
+        .max(1) as usize)
+}
+
+fn determinant_prime_bits(size: usize, entries: &[Integer]) -> u64 {
+    // A panel update saves modular reductions on large dense matrices.
+    // The cheaper single-column path is still useful for sparse or small ones.
+    if size >= 72
+        && entries
+            .iter()
+            .filter(|entry| !entry.is_zero())
+            .take(entries.len() * 3 / 4)
+            .count()
+            == entries.len() * 3 / 4
+    {
+        blocked::PRIME_BITS
+    } else {
+        PRIME_BITS
+    }
+}
+
+fn determinant_bound_bits(size: usize, entries: &[Integer], run: &Run) -> Result<u64, Error> {
     let mut bits: u64 = 0;
     for row in 0..size {
         bits += bound_bits(&entries[row * size..(row + 1) * size], run)?;
     }
-    // Product > 2 · bound needs 62 k ≥ bound_bits + 1.
-    Ok((bits + 1).div_ceil(PRIME_BITS).max(1) as usize)
+    // Product > 2 · bound needs one more bit than the Hadamard exponent.
+    Ok(bits + 1)
 }
 
 /// `b` with `‖row‖₂ < 2^b`: half the bit length of the sum of squares,
 /// rounded up.
 fn bound_bits(row: &[Integer], run: &Run) -> Result<u64, Error> {
-    let mut squares = Integer::ZERO;
+    bound_bits_with(row, Integer::ZERO, run)
+}
+
+fn bound_bits_with(row: &[Integer], mut squares: Integer, run: &Run) -> Result<u64, Error> {
     for entry in row {
         squares = squares.add(&entry.multiply(entry, run)?);
     }
@@ -112,8 +142,48 @@ pub fn determinant_with_threshold(
     run: &Run,
     minimum_multiplications: u64,
 ) -> Result<Integer, Error> {
-    let primes = select_primes(primes_needed(size, entries, run)?, |_| true, run)?;
-    let task = |_: usize, prime: &u64| determinant_modulo(size, entries, *prime, run);
+    let prime_bits = determinant_prime_bits(size, entries);
+    let use_panels = prime_bits == blocked::PRIME_BITS;
+    let mut bits = determinant_bound_bits(size, entries, run)?;
+    let divisor = if use_panels {
+        divisor::determinant_divisor(size, entries, bits - 1, run)?.unwrap_or(Integer::ONE)
+    } else {
+        Integer::ONE
+    };
+    // d >= 2^(bit_length(d) - 1), so |det/d| needs this many fewer bits.
+    bits -= divisor.bit_length() - 1;
+    let usable = |p| divisor == Integer::ONE || remainder_u64(&divisor, p) != 0;
+    let primes = if use_panels {
+        let count = bits.div_ceil(blocked::PRIME_BITS).max(1) as usize;
+        let mut primes = Vec::with_capacity(count);
+        for p in ((1 << blocked::PRIME_BITS)..=blocked::PRIME_MAXIMUM)
+            .rev()
+            .step_by(2)
+        {
+            run.check()?;
+            if is_prime_u64(p) && usable(p) {
+                primes.push(p);
+                if primes.len() == count {
+                    break;
+                }
+            }
+        }
+        assert_eq!(
+            primes.len(),
+            count,
+            "enough primes for the determinant bound"
+        );
+        primes
+    } else {
+        select_primes(bits.div_ceil(PRIME_BITS).max(1) as usize, usable, run)?
+    };
+    let task = |_: usize, prime: &u64| {
+        if use_panels {
+            blocked::determinant(size, entries, *prime, run)
+        } else {
+            determinant_modulo(size, entries, *prime, run)
+        }
+    };
     let work = (primes.len() as u64).saturating_mul((size as u64).pow(3) / 3);
     let residues = if run.threads() == 1 || work < minimum_multiplications {
         sequentially(&primes, task)?
@@ -121,7 +191,23 @@ pub fn determinant_with_threshold(
         map_in_order(run, &primes, task)?
     };
     let garner = Garner::new(&primes, run)?;
-    Ok(garner.reconstruct(|index| residues[index], run)?)
+    if divisor == Integer::ONE {
+        return Ok(garner.reconstruct(|index| residues[index], run)?);
+    }
+    let quotient_residues: Vec<_> = primes
+        .iter()
+        .zip(residues)
+        .map(|(&p, r)| {
+            let modulus = Modulus::new(p).expect("prime modulus");
+            let inverse = modulus
+                .inverse(remainder_u64(&divisor, p))
+                .expect("avoided primes dividing the divisor");
+            modulus.multiply(r, inverse)
+        })
+        .collect();
+    Ok(garner
+        .reconstruct(|index| quotient_residues[index], run)?
+        .multiply(&divisor, run)?)
 }
 
 fn sequentially(
@@ -148,66 +234,80 @@ fn determinant_modulo(
     let mut determinant = 1;
     for column in 0..size {
         run.check()?;
-        determinant = eliminate_column(&mut matrix, &modulus, column, determinant);
+        let trailing = &mut matrix.entries[column * size..];
+        let Some(offset) = trailing.chunks_exact(size).position(|row| row[column] != 0) else {
+            return Ok(0);
+        };
+        if offset != 0 {
+            let (above, below) = trailing.split_at_mut(offset * size);
+            above[column..size].swap_with_slice(&mut below[column..size]);
+            determinant = modulus.negate(determinant);
+        }
+        let (source, below) = trailing.split_at_mut(size);
+        let pivot = source[column];
+        determinant = modulus.multiply(determinant, pivot);
+        if below.is_empty() {
+            break;
+        }
+        let inverse = modulus
+            .inverse(pivot)
+            .expect("nonzero residue modulo a prime");
+        for row in below.chunks_exact_mut(size) {
+            let entry = row[column];
+            if entry != 0 {
+                let factor = modulus.multiply(entry, inverse);
+                subtract_scaled(&mut row[column + 1..], &source[column + 1..], factor, prime);
+            }
+        }
     }
     Ok(determinant)
 }
 
-/// Pivots on `column` and clears below it; the determinant so far, times
-/// the pivot (0 when there is none).
-fn eliminate_column(
-    matrix: &mut ModularMatrix,
-    modulus: &Modulus,
-    column: usize,
-    determinant: u64,
-) -> u64 {
-    if determinant == 0 {
-        return 0;
-    }
-    let size = matrix.rows;
-    let mut pivot_row = None;
-    for row in column..size {
-        if pivot_row.is_none() && matrix.entries[row * size + column] != 0 {
-            pivot_row = Some(row);
-        }
-    }
-    let Some(pivot_row) = pivot_row else {
-        return 0;
-    };
-    let mut determinant = determinant;
-    if pivot_row != column {
-        for index in 0..size {
-            matrix
-                .entries
-                .swap(pivot_row * size + index, column * size + index);
-        }
-        determinant = modulus.negate(determinant);
-    }
-    let pivot = matrix.entries[column * size + column];
-    determinant = modulus.multiply(determinant, pivot);
-    let inverse = modulus.inverse(pivot).unwrap_or(0);
-    for row in column + 1..size {
-        let entry = matrix.entries[row * size + column];
-        if entry != 0 {
-            let factor = modulus.multiply(entry, inverse);
-            subtract_row(matrix, modulus, row, column, factor);
-        }
-    }
-    determinant
+/// A fixed multiplier modulo a prime below 2^63. Precompute the scaled
+/// reciprocal so a whole row needs no double-width divisions.
+#[derive(Clone, Copy)]
+struct Multiplier {
+    factor: u64,
+    reciprocal: u64,
 }
 
-/// `row ← row − factor · source`, from column `source` on.
-fn subtract_row(
-    matrix: &mut ModularMatrix,
-    modulus: &Modulus,
-    row: usize,
-    source: usize,
-    factor: u64,
-) {
-    let size = matrix.columns;
-    for column in source..size {
-        let term = modulus.multiply(matrix.entries[source * size + column], factor);
-        let value = modulus.subtract(matrix.entries[row * size + column], term);
-        matrix.entries[row * size + column] = value;
+impl Multiplier {
+    fn new(factor: u64, prime: u64) -> Self {
+        let reciprocal = ((u128::from(factor) << 64) / u128::from(prime)) as u64;
+        Self { factor, reciprocal }
+    }
+
+    #[inline]
+    fn apply(self, value: u64, prime: u64) -> u64 {
+        // Shoup multiplication: q underestimates floor(value * factor / p)
+        // by at most one. The difference is < 2p < 2^64, so its low word
+        // is the whole difference even though both products can overflow.
+        let q = ((u128::from(value) * u128::from(self.reciprocal)) >> 64) as u64;
+        let residue = value
+            .wrapping_mul(self.factor)
+            .wrapping_sub(q.wrapping_mul(prime));
+        if residue >= prime {
+            residue - prime
+        } else {
+            residue
+        }
+    }
+}
+
+/// `row ← row − factor · source` for a fixed factor and prime < 2^63.
+fn subtract_scaled(row: &mut [u64], source: &[u64], factor: u64, prime: u64) {
+    let multiplier = Multiplier::new(factor, prime);
+    subtract_multiple(row, source, multiplier, prime);
+}
+
+fn subtract_multiple(row: &mut [u64], source: &[u64], multiplier: Multiplier, prime: u64) {
+    for (cell, &value) in row.iter_mut().zip(source) {
+        let term = multiplier.apply(value, prime);
+        let (difference, borrow) = cell.overflowing_sub(term);
+        *cell = if borrow {
+            difference.wrapping_add(prime)
+        } else {
+            difference
+        };
     }
 }

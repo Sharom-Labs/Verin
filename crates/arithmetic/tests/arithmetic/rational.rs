@@ -27,6 +27,34 @@ fn construction_reduces_to_lowest_terms() {
 }
 
 #[test]
+fn batches_reduce_each_fraction_independently() {
+    let run = run();
+    let wide_factor = Integer::ONE.shift_left(257).add(&Integer::ONE);
+    let denominator = wide_factor.multiply(&integer(35), &run).unwrap();
+    let numerators = [0, -1, 2, -3, 5, -7, 11, -35, 105].map(integer);
+    for denominator in [&denominator, &denominator.negate()] {
+        for inputs in [numerators.to_vec(), {
+            // A batch containing a multiple of the denominator must still
+            // produce its other fractions, not cancel their factors too.
+            let mut with_multiple = numerators.to_vec();
+            with_multiple.push(denominator.clone());
+            with_multiple
+        }] {
+            let expected = inputs
+                .iter()
+                .map(|n| Rational::new(n.clone(), denominator.clone(), &run).unwrap())
+                .collect::<Vec<_>>();
+            let reduced = Rational::with_common_denominator(inputs, denominator, &run).unwrap();
+            assert_eq!(reduced, expected);
+        }
+    }
+    assert_eq!(
+        Rational::with_common_denominator(numerators.to_vec(), &Integer::ZERO, &run),
+        Err(ArithmeticError::DivisionByZero)
+    );
+}
+
+#[test]
 fn zero_denominator_is_an_error() {
     let result = Rational::new(Integer::ONE, Integer::ZERO, &run());
     assert_eq!(result, Err(ArithmeticError::DivisionByZero));
