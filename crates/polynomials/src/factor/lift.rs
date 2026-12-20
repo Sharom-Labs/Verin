@@ -159,8 +159,8 @@ fn pair_linear(
 }
 
 // For small dense lifts, all intermediate coefficients fit in fixed-size
-// buffers. With precision <= 2^56 and length <= 128, even a full convolution
-// coefficient is below 2^119. Use nonnegative digits until final centering.
+// buffers. With precision <= 2^60 and length <= 128, even a full convolution
+// coefficient is below 2^127. Use nonnegative digits until final centering.
 fn pair_word(
     target: &IntegerPolynomial,
     left: &ModularPolynomial,
@@ -260,7 +260,7 @@ fn pair(
 ) -> Result<(IntegerPolynomial, IntegerPolynomial), PolynomialError> {
     if target.coefficients().len() <= 128
         && left.modulus().value() <= 61
-        && precision.bit_length() <= 56
+        && precision.bit_length() <= 60
         && let Some(precision) = precision.to_i64()
     {
         return pair_word(target, left, right, precision as u64, run);

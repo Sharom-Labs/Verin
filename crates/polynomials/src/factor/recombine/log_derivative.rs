@@ -31,7 +31,36 @@ fn signature_bound(f: &[Integer], width: usize, run: &Run) -> Result<Integer, Po
         binomial = binomial * (n - 1 - j) as u128 / (j + 1) as u128;
     }
     let norm = f.iter().fold(Integer::ZERO, |norm, c| norm.add(&c.abs()));
-    Ok(norm.multiply(&Integer::from_i128((bound * n as u128) as i128), run)?)
+    let mahler = norm.multiply(&Integer::from_i128((bound * n as u128) as i128), run)?;
+    if width > 8 {
+        return Ok(mahler);
+    }
+
+    // If |a_{n-i}/a_n| <= (R/2)^i for each i > 0, the leading
+    // term dominates the geometric sum of the others outside |x| <= R.
+    // Use a power of two for R, so evaluating the coefficient bounds below
+    // uses shifts. A zero coefficient imposes no constraint.
+    let lead = f[n].bit_length();
+    let mut radius_bits = 1;
+    for i in 1..=n {
+        run.check()?;
+        let bits = f[n - i].bit_length();
+        if bits != 0 {
+            radius_bits = radius_bits.max(1 + (bits + 1).saturating_sub(lead).div_ceil(i as u64));
+        }
+    }
+    // FG'/G = F times the sum of 1/(x-r) over roots r of G. The
+    // coefficient j below the top is a sum of a_{n-j+k} * sum r^k.
+    let mut total = Integer::ZERO;
+    for (j, &weight) in WEIGHTS[..width].iter().enumerate() {
+        let mut coefficient_bound = Integer::ZERO;
+        for k in 0..=j {
+            coefficient_bound =
+                coefficient_bound.add(&f[n - j + k].abs().shift_left(k as u64 * radius_bits));
+        }
+        total = total.add(&coefficient_bound.multiply(&Integer::from_u64(weight * n as u64), run)?);
+    }
+    Ok(mahler.min(total))
 }
 
 // An empty exhaustive filter proves irreducibility even at a precision
@@ -48,7 +77,7 @@ pub(super) fn excludes_every_split(
     if !(32..=4096).contains(&n) || count > 32 {
         return Ok(false);
     }
-    let width = if count < 14 { 4 } else { 8 };
+    let width = if count < 14 { 4 } else { 6 };
     let bound =
         signature_bound(f.coefficients(), width, run)?.shift_left((count as u64 + 5).max(18));
     let (modulus, leaves) = super::lift::lift_above(f, factors, &bound, run)?;
