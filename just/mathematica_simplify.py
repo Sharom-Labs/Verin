@@ -29,16 +29,16 @@ comparisonEqual[a_, b_] := TrueQ[a === b] ||
     TrueQ[Quiet[FullSimplify[a == b, TimeConstraint -> 1]]] ||
     (NumericQ[a] && NumericQ[b] && FreeQ[{a, b}, _Real] &&
       TrueQ[TimeConstrained[Quiet[RootReduce[a - b]] === 0, 1, False]]);
-comparisonFinite[v_] := FreeQ[v, Indeterminate | _DirectedInfinity | Undefined | $Aborted] &&
-    NumericQ[v];
+comparisonUndefined[v_] := !FreeQ[v, Indeterminate | _DirectedInfinity | Undefined];
+comparisonFinite[v_] := !comparisonUndefined[v] && FreeQ[v, $Aborted] && NumericQ[v];
 comparisonWitness[a_, b_] := Module[{diff = Quiet[N[a - b, 50]]},
     comparisonFinite[a] && comparisonFinite[b] && comparisonFinite[diff] &&
     TrueQ[Abs[diff] > 10^-25 Max[1, Abs[N[a, 50]], Abs[N[b, 50]]]]];
 """
 DEFAULT_PROBES = (
-    {"x": "2/3", "y": "3/5", "z": "1/7", "t": "5/11", "a": "4/13"},
-    {"x": "1/5+I/7", "y": "-2/3+I/11", "z": "3/8", "t": "1/9", "a": "4/7"},
-    {"x": "-2/7", "y": "3/2", "z": "-1/3", "t": "1/8", "a": "-2/3"},
+    {"x": "2/3", "y": "3/5", "z": "1/7", "t": "5/11", "a": "4/13", "b": "2/5"},
+    {"x": "1/5+I/7", "y": "-2/3+I/11", "z": "3/8", "t": "1/9", "a": "4/7", "b": "1/3+I/5"},
+    {"x": "-2/7", "y": "3/2", "z": "-1/3", "t": "1/8", "a": "-2/3", "b": "4/11"},
 )
 
 
@@ -70,7 +70,10 @@ def condition(text):
 def probes(case):
     # Each special point inherits regular values for variables not specified.
     points = [*DEFAULT_PROBES, *(DEFAULT_PROBES[0] | p for p in case.get("probes", []))]
-    return "{" + ", ".join("{" + ", ".join(f"{k} -> ({v})" for k, v in p.items()) + "}"
+    # Instantiate opaque function heads for numeric probes only. The exact
+    # reference comparison below still uses the uninterpreted functions.
+    functions = {f: f"Function[{i + 1} + Slot[1]]" for i, f in enumerate(case.get("functions", []))}
+    return "{" + ", ".join("{" + ", ".join(f"{k} -> ({v})" for k, v in (functions | p).items()) + "}"
                             for p in points) + "}"
 
 
@@ -125,8 +128,8 @@ def check(kernel_session, case, mathematica, rust):
             guards = Quiet[conditions /. point];
             {{comparisonWitness[a, c] && AllTrue[guards, TrueQ],
               comparisonFinite[a] && (!comparisonFinite[c] || MemberQ[guards, False]),
-              !comparisonFinite[a] && comparisonFinite[c] && AllTrue[guards, TrueQ],
-              !comparisonFinite[a] && comparisonFinite[b],
+              comparisonUndefined[a] && comparisonFinite[c] && AllTrue[guards, TrueQ],
+              comparisonUndefined[a] && comparisonFinite[b],
               comparisonWitness[a, b] || (comparisonFinite[a] && !comparisonFinite[b]),
               comparisonFinite[a] && !AllTrue[guards, MatchQ[#, True | False] &]}}
         ]], comparisonPoints];
