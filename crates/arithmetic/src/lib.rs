@@ -2,8 +2,9 @@
 //! basics.
 //!
 //! An Aeneas verification target: code here is plain monomorphic Rust with
-//! simple loops, no outside crates, and no `unsafe`. Expensive operations take
-//! a [`Run`](verin_execution::Run) so they can be cancelled.
+//! simple loops in the default build. Expensive operations take a
+//! [`Run`](verin_execution::Run) so they can be cancelled. The optional
+//! dynamically linked GMP backend is outside the extracted model.
 //!
 //! Number theory lives in `verin-number-theory`; each function's
 //! guaranteed-precision algorithms live in the crate that owns the function.

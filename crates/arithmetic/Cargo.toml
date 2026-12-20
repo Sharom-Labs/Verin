@@ -11,8 +11,17 @@ description = "Internal part of Verin: integers, rationals, ball arithmetic, and
 [lib]
 test = false
 
+[features]
+gmp = []
+
 [dependencies]
 verin-execution.workspace = true
 
-[lints]
-workspace = true
+# Unsafe is denied except at the two audited calls in `integer::gmp`.
+[lints.rust]
+unsafe_code = "deny"
+unsafe_op_in_unsafe_fn = "forbid"
+
+[lints.clippy]
+undocumented_unsafe_blocks = "deny"
+multiple_unsafe_ops_per_block = "deny"

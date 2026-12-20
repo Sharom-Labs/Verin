@@ -4,6 +4,9 @@ mod arithmetic;
 mod bits;
 mod decimal;
 mod gcd;
+#[cfg(verin_gmp)]
+#[allow(unsafe_code)]
+mod gmp;
 pub(crate) mod owned;
 mod power;
 
