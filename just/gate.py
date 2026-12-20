@@ -597,7 +597,7 @@ def gate_steps(
             # was unavailable (for example, offline Cargo metadata failed).
             command = [*command, "--gate-cache", str(common)]
         if name in EXTRACTIONS and held_elsewhere("extract"):
-            print(f"  {name}: another extraction holds the machine lock; waiting for it")
+            print(f"  {name}: Aeneas lock is held; Charon and the LLBC cache check can proceed", flush=True)
         if name == "lean-build":
             # Gates sharing DIR must not interleave. Hold its lock from checking out
             # the gated commit until this gate's Lean steps end, so another
