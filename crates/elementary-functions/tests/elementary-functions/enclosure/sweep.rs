@@ -555,6 +555,26 @@ fn high_precision_exp_encloses_a_complex_point() {
 }
 
 #[test]
+#[ignore = "slow: independent high-precision exponential series"]
+fn exponential_encloses_full_width_arguments_at_uneven_precisions() {
+    with_ctx(|ctx| {
+        for (n, bits) in [(17, 3_413), (-17, 3_447), (19, 8_891)] {
+            let grid = bits + 40;
+            let (mantissa, _) = Integer::from_i64(n)
+                .shift_left(grid)
+                .divide_floor(&Integer::from_i64(12), ctx.run())?;
+            let argument = Dyadic::from_parts(mantissa, -(grid as i64))?;
+            let point = Region::real(Ball::from_dyadic(argument));
+            let actual = super::boxes::single(ctx, "exp", &point, bits)?;
+            let reference = reference::exponential(&point.real, bits + 96, ctx.run())?;
+            assert!(contains(&actual, &Region::real(reference)));
+            assert!(actual.narrower_than(bits as i64 - 8));
+        }
+        Ok(())
+    });
+}
+
+#[test]
 #[ignore = "slow: independent high-precision logarithm from a linear atanh sum"]
 fn wide_logarithm_contains_independent_bounds() {
     with_ctx(|ctx| {

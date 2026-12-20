@@ -79,13 +79,16 @@ fn point(m: &Dyadic, precision: u64, run: &Run) -> Result<Ball> {
     if bits(&reduced) >= scale || bits(&delta) > scale {
         return Err(ArithmeticError::NotDetermined);
     }
-    let (value, series_error) = if precision >= super::dyadic_series::BURST_THRESHOLD {
-        let (value, error) = burst(&reduced, scale, run)?;
-        (value, Integer::from_u64(error))
-    } else {
-        let (value, relative) = evaluate_reduced(&reduced, scale, halvings, run)?;
-        (value, relative.shift_left(1))
-    };
+    // A small reduced argument is cheap to split even at intermediate
+    // precision; it skips the initial Taylor work when its prefix is zero.
+    let (value, series_error) =
+        if precision >= super::dyadic_series::BURST_THRESHOLD || bits(&reduced) + 4 <= scale {
+            let (value, error) = burst(&reduced, scale, run)?;
+            (value, Integer::from_u64(error))
+        } else {
+            let (value, relative) = evaluate_reduced(&reduced, scale, halvings, run)?;
+            (value, relative.shift_left(1))
+        };
     // The reduced exponential is below 2. The input perturbation adds
     // at most 4δ units, since |exp(d)-1| <= 2|d| for |d| <= 1.
     let error = series_error.add(&delta.shift_left(2));
@@ -108,7 +111,7 @@ pub(super) fn burst(t: &Integer, scale: u64, run: &Run) -> Result<(Integer, u64)
     let unit = power_of_two(work);
     let mut product = unit.clone();
     let mut error = 0u64;
-    for (p, d) in super::dyadic_series::Chunks::new(t, scale) {
+    for (p, d) in super::dyadic_series::Chunks::new(t, scale).aligned() {
         let terms = taylor_length(d - bits(&p), work + 1);
         let factor =
             super::dyadic_series::sum(terms, (&p, d), (&Integer::ONE, 0), |j| j + 1, work, run)?;
@@ -119,14 +122,22 @@ pub(super) fn burst(t: &Integer, scale: u64, run: &Run) -> Result<(Integer, u64)
             product = factor;
         } else {
             let delta = factor.subtract(&unit);
-            product = product.add(&shift_right(&product.multiply(&delta, run)?, work));
+            // Dropping this many low bits of the prefix product changes
+            // the unrounded correction by less than one working unit.
+            let drop = work.saturating_sub(delta.bit_length());
+            let change = shift_right(
+                &shift_right(&product, drop).multiply(&delta, run)?,
+                work - drop,
+            );
+            product = product.add(&change);
         }
         // The factor's tail and truncation together cost <= 2 units.
         // Exact prefix exponentials are < e, and the approximate ones
         // stay < 4: the bound below stays below 512 units in at most 18
         // chunks. Each later |chunk| < 2^-8, amplifying existing error
-        // by at most 1+1/128. The first chunk has no incoming error.
-        error += error.div_ceil(128) + 9;
+        // by at most 1+1/128. Truncating the correction after dropping
+        // low prefix bits adds less than two units.
+        error += error.div_ceil(128) + 10;
     }
     Ok((shift_right(&product, GUARD), error.div_ceil(1 << GUARD) + 1))
 }

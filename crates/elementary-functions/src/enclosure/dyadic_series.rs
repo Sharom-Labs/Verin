@@ -124,14 +124,14 @@ pub(super) fn sum(
 }
 
 /// Exact dyadic chunks of a fixed-point integer, in increasing precision.
-/// After the first eight bits each prefix doubles in length. A later
-/// chunk thus starts with as many zero fractional bits as it adds, and
-/// needs proportionately fewer Taylor terms than the first chunk.
+/// Each prefix roughly doubles after the first chunk. Later chunks need
+/// fewer Taylor terms because they start with many zero fractional bits.
 pub(super) struct Chunks<'a> {
     value: &'a Integer,
     scale: u64,
     width: u64,
     prefix: Integer,
+    aligned: bool,
 }
 
 impl<'a> Chunks<'a> {
@@ -141,7 +141,15 @@ impl<'a> Chunks<'a> {
             scale,
             width: 0,
             prefix: Integer::ZERO,
+            aligned: false,
         }
+    }
+
+    /// Work back from the final grid so the last step is a full lift.
+    /// The first prefix has 8–14 bits (unless the entire grid is shorter).
+    pub(super) fn aligned(mut self) -> Self {
+        self.aligned = true;
+        self
     }
 }
 
@@ -150,7 +158,15 @@ impl Iterator for Chunks<'_> {
 
     fn next(&mut self) -> Option<Self::Item> {
         while self.width < self.scale {
-            let width = (2 * self.width).max(8).min(self.scale);
+            let width = if self.aligned {
+                let mut candidate = self.scale;
+                while candidate.div_ceil(2) > self.width.max(7) {
+                    candidate = candidate.div_ceil(2);
+                }
+                candidate
+            } else {
+                (2 * self.width).max(8).min(self.scale)
+            };
             let prefix = shift_right(self.value, self.scale - width);
             let part = prefix.subtract(&self.prefix.shift_left(width - self.width));
             self.width = width;
