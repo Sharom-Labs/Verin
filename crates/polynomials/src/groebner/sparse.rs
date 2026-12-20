@@ -253,25 +253,10 @@ pub(crate) fn combine_into<R: Coefficients>(
     let capacity = p.len() + g.len();
     result.exponents.reserve(capacity * width);
     result.coefficients.reserve(capacity);
-    if s.is_none() {
-        result
-            .exponents
-            .extend_from_slice(&p.exponents[..start * width]);
-        result
-            .coefficients
-            .extend_from_slice(&p.coefficients[..start]);
-    } else {
-        for index in 0..start {
-            let coefficient = ring.scale(s, &p.coefficients[index])?;
-            result.push(p.row(index), coefficient);
-        }
-    }
+    append_left(ring, s, p, 0..start, result)?;
     let (mut i, mut j) = if cancels { (start + 1, 1) } else { (start, 0) };
     if j == g.len() {
-        for index in i..p.len() {
-            result.push(p.row(index), ring.scale(s, &p.coefficients[index])?);
-        }
-        return Ok(());
+        return append_left(ring, s, p, i..p.len(), result);
     }
     // Apply the minus sign to the multiplier once, not to each product.
     let negative = ring.negate(t);
@@ -279,9 +264,17 @@ pub(crate) fn combine_into<R: Coefficients>(
     while i < p.len() && j < g.len() {
         match compare(order, p.row(i), product) {
             Ordering::Greater => {
-                let coefficient = ring.scale(s, &p.coefficients[i])?;
-                result.push(p.row(i), coefficient);
-                i += 1;
+                // The left terms between two consecutive shifted right
+                // terms can be copied as a block. Probe a short distance
+                // first to keep an interleaved merge linear.
+                let mut end = i + 1;
+                if let Some(probe) = i.checked_add(8).filter(|&probe| probe < p.len())
+                    && compare(order, p.row(probe), product) == Ordering::Greater
+                {
+                    end = left_run_end(order, p, probe, product);
+                }
+                append_left(ring, s, p, i..end, result)?;
+                i = end;
             }
             Ordering::Less => {
                 let coefficient = ring.scale(Some(&negative), &g.coefficients[j])?;
@@ -305,9 +298,7 @@ pub(crate) fn combine_into<R: Coefficients>(
             }
         }
     }
-    for index in i..p.len() {
-        result.push(p.row(index), ring.scale(s, &p.coefficients[index])?);
-    }
+    append_left(ring, s, p, i..p.len(), result)?;
     if j < g.len() {
         result.push(product, ring.scale(Some(&negative), &g.coefficients[j])?);
         for index in (j + 1)..g.len() {
@@ -317,6 +308,56 @@ pub(crate) fn combine_into<R: Coefficients>(
                 ring.scale(Some(&negative), &g.coefficients[index])?,
             );
         }
+    }
+    Ok(())
+}
+
+fn left_run_end<V: Clone>(
+    order: MonomialOrder,
+    left: &Sparse<V>,
+    start: usize,
+    key: &[u32],
+) -> usize {
+    let mut low = start + 1;
+    let mut high = left.len();
+    let mut stride = 16;
+    while let Some(probe) = start.checked_add(stride).filter(|&probe| probe < high) {
+        if compare(order, left.row(probe), key) != Ordering::Greater {
+            high = probe;
+            break;
+        }
+        low = probe + 1;
+        stride = stride.saturating_mul(2);
+    }
+    while low < high {
+        let mid = low + (high - low) / 2;
+        if compare(order, left.row(mid), key) == Ordering::Greater {
+            low = mid + 1;
+        } else {
+            high = mid;
+        }
+    }
+    low
+}
+
+/// A contiguous run from the left input never needs per-term monomial work.
+fn append_left<R: Coefficients>(
+    ring: &R,
+    scale: Option<&R::Value>,
+    left: &Sparse<R::Value>,
+    indices: std::ops::Range<usize>,
+    output: &mut Sparse<R::Value>,
+) -> Result<(), PolynomialError> {
+    output
+        .exponents
+        .extend_from_slice(&left.exponents[indices.start * left.width..indices.end * left.width]);
+    let coefficients = &left.coefficients[indices];
+    if scale.is_some() {
+        for coefficient in coefficients {
+            output.coefficients.push(ring.scale(scale, coefficient)?);
+        }
+    } else {
+        output.coefficients.extend_from_slice(coefficients);
     }
     Ok(())
 }
