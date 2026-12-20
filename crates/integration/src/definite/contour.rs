@@ -375,7 +375,7 @@ pub(super) fn integrate(
     if untranslated.is_some() && !path.real(ctx)? {
         return Ok(None);
     }
-    let original = density(&b, &k, e, false)?;
+    let original = density(&b, k, e, false)?;
     // An unweighted density over Q can use the variable-endpoint
     // primitive directly. Otherwise try translating the integrand and
     // all its guards to a real coordinate centered on the endpoint.
@@ -402,7 +402,7 @@ pub(super) fn integrate(
                 variable: coordinate,
                 ..b
             };
-            let Some((weight, a, d)) = density(&b, &k, translated, true)? else {
+            let Some((weight, a, d)) = density(&b, k, translated, true)? else {
                 return Ok(None);
             };
             half = Some((Rational::ZERO, direction));
