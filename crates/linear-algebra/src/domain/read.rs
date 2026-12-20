@@ -61,9 +61,18 @@ impl Reader<'_, '_> {
                 arguments,
             } => {
                 if function == BuiltinFunction::Add.id() {
-                    self.read_sum(arguments)?
+                    match self.cartesian_sum(arguments)? {
+                        Some(number) => Some(number),
+                        None => self.read_sum(arguments)?,
+                    }
                 } else if function == BuiltinFunction::Multiply.id() {
-                    self.read_product(arguments)?
+                    match self.imaginary_product(arguments)? {
+                        Some((value, unit)) => {
+                            self.imaginary.get_or_insert(unit);
+                            Some(constant(Rational::ZERO, value))
+                        }
+                        None => self.read_product(arguments)?,
+                    }
                 } else if function == BuiltinFunction::Power.id() {
                     match arguments {
                         &[base, exponent] => self.read_power(e, base, exponent)?,
@@ -75,6 +84,61 @@ impl Reader<'_, '_> {
             }
             _ => None,
         })
+    }
+
+    /// Read a canonical two-term Cartesian number without making sparse
+    /// maps for the separate coefficients. Other forms use the ordinary
+    /// polynomial reader.
+    fn cartesian_sum(&mut self, arguments: &[Expr]) -> Result<Option<Terms>, Error> {
+        let &[a, b] = arguments else { return Ok(None) };
+        let (real, imaginary) = if let Some(value) = rational_leaf(self.ctx, a)? {
+            (value, b)
+        } else if let Some(value) = rational_leaf(self.ctx, b)? {
+            (value, a)
+        } else {
+            return Ok(None);
+        };
+        let pair = match self.ctx.view(imaginary)? {
+            NodeView::Call {
+                function,
+                arguments,
+            } if function == BuiltinFunction::Power.id() => match arguments {
+                &[base, exponent] if is_imaginary_unit(self.ctx, base, exponent)? => {
+                    Some((Rational::ONE, imaginary))
+                }
+                _ => None,
+            },
+            NodeView::Call {
+                function,
+                arguments,
+            } if function == BuiltinFunction::Multiply.id() => self.imaginary_product(arguments)?,
+            _ => None,
+        };
+        Ok(pair.map(|(im, unit)| {
+            self.imaginary.get_or_insert(unit);
+            constant(real, im)
+        }))
+    }
+
+    fn imaginary_product(&self, arguments: &[Expr]) -> Result<Option<(Rational, Expr)>, Error> {
+        let &[a, b] = arguments else { return Ok(None) };
+        let (coefficient, unit) = if let Some(value) = rational_leaf(self.ctx, a)? {
+            (value, b)
+        } else if let Some(value) = rational_leaf(self.ctx, b)? {
+            (value, a)
+        } else {
+            return Ok(None);
+        };
+        if let NodeView::Call {
+            function,
+            arguments: &[base, exponent],
+        } = self.ctx.view(unit)?
+            && function == BuiltinFunction::Power.id()
+            && is_imaginary_unit(self.ctx, base, exponent)?
+        {
+            return Ok(Some((coefficient, unit)));
+        }
+        Ok(None)
     }
 
     /// `e` as one variable: a symbol, or an opaque generator (a call of a
@@ -165,6 +229,14 @@ impl Reader<'_, '_> {
         }
         Ok(Some(total))
     }
+}
+
+fn rational_leaf(ctx: &Ctx<'_>, e: Expr) -> Result<Option<Rational>, Error> {
+    Ok(match ctx.view(e)? {
+        NodeView::Integer(value) => Some(Rational::from_integer(value.clone())),
+        NodeView::Rational(value) => Some(value.clone()),
+        _ => None,
+    })
 }
 
 /// `(-1)^(1/2)`.
