@@ -56,9 +56,10 @@ pub(crate) fn expand(ctx: &Ctx<'_>, e: Expr, memo: &mut IdMap<Expr, Expr>) -> Re
     with_guards(ctx, expanded(ctx, &generators, prepared)?, &guards)
 }
 
-/// Canonical sums of rational monomials in finite scalar symbols need no
-/// polynomial round trip. Other generators, held parts and powers are left
-/// to the general reader, which can combine them or expand their insides.
+/// Canonical sums of monomials in finite scalar symbols need no round trip
+/// when construction has already collected their coefficients. Restrict
+/// this check to machine-word integer coefficients: larger coefficients or
+/// fractions may have stayed apart under construction's arithmetic budget.
 fn already_expanded(ctx: &Ctx<'_>, e: Expr) -> Result<bool, Error> {
     if let NodeView::Call {
         function,
@@ -81,11 +82,21 @@ fn monomial(ctx: &Ctx<'_>, e: Expr) -> Result<bool, Error> {
     let view = ctx.view(e)?;
     if let NodeView::Call {
         function,
-        arguments,
+        arguments: [first, remaining @ ..],
     } = view
         && function == BuiltinFunction::Multiply.id()
     {
-        for &factor in arguments {
+        let first_view = ctx.view(*first)?;
+        let valid = match first_view {
+            NodeView::Integer(n) => n.to_i64().is_some(),
+            _ => monomial_factor(ctx, *first, first_view)?,
+        };
+        if !valid {
+            return Ok(false);
+        }
+        // Any number after the leading coefficient means construction did
+        // not fold them; it is not a single canonical monomial.
+        for &factor in remaining {
             ctx.check()?;
             if !monomial_factor(ctx, factor, ctx.view(factor)?)? {
                 return Ok(false);
@@ -93,12 +104,14 @@ fn monomial(ctx: &Ctx<'_>, e: Expr) -> Result<bool, Error> {
         }
         return Ok(true);
     }
-    monomial_factor(ctx, e, view)
+    Ok(match view {
+        NodeView::Integer(n) => n.to_i64().is_some(),
+        _ => monomial_factor(ctx, e, view)?,
+    })
 }
 
 fn monomial_factor(ctx: &Ctx<'_>, e: Expr, view: NodeView<'_>) -> Result<bool, Error> {
     Ok(match view {
-        NodeView::Integer(_) | NodeView::Rational(_) => true,
         NodeView::Symbol(_) => ctx.facts(e)?.is_finite_scalar(),
         NodeView::Call {
             function,
