@@ -134,7 +134,7 @@ fn proportional(
     let unit = *weight == Integer::ONE;
     let mut index = 0usize;
     loop {
-        if index % 128 == 0 {
+        if index.is_multiple_of(128) {
             run.check()?;
         }
         index += 1;
