@@ -62,6 +62,8 @@ from machine_lock import held_elsewhere, machine_lock
 
 ROOT = Path(__file__).resolve().parent.parent
 RECENT = 9  # gates the trend's median is over
+# Wall-clock start of this process: a test report older than this is from another run.
+PROCESS_STARTED = time.time()
 ROSE = 0.25  # a total this much above the recent median is flagged
 TAIL = 300  # lines of a failing step's output to print
 # Files a command writes: after a conflict in one, rerun the command. A merge
@@ -463,7 +465,6 @@ def restore(landing: dict) -> None:
 def run_gate(arguments: argparse.Namespace) -> int:
     history = load_history()
     started = time.perf_counter()
-    wall_started = time.time()
     recorded: list[dict] = []
     landing = pending_landing(after_merge=arguments.after_merge is not None)
     if arguments.after_merge is not None:
@@ -699,7 +700,7 @@ def gate_steps(
         print(step_table(gate, history))
         print()
         print(gate_table((history + [gate])[-arguments.last:]))
-    flagged = flagged_regressions(report, wall_started)
+    flagged = flagged_regressions(report, PROCESS_STARTED)
     if flagged and not failed:
         print("instruction regressions (flagged, not failing):")
         for line in flagged:
