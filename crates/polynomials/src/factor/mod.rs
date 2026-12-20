@@ -154,7 +154,26 @@ impl IntegerPolynomial {
         mut observe: Option<&mut dyn FnMut()>,
     ) -> Result<IntegerFactorization, PolynomialError> {
         run.check()?;
-        let (content, layers) = self.square_free_decomposition(run)?;
+        let mut first = None;
+        let early_layer = if self
+            .degree()
+            .is_some_and(|degree| (2..=64).contains(&degree))
+            && !self.coefficient(0).is_zero()
+        {
+            let mut content = self.content(run)?;
+            if self.leading_coefficient().is_negative() {
+                content = content.negate();
+            }
+            let primitive = self.divide_coefficients(&content, run)?;
+            first = prime::early_image(&primitive, run)?;
+            first.as_ref().map(|_| (content, vec![(primitive, 1)]))
+        } else {
+            None
+        };
+        let (content, layers) = match early_layer {
+            Some(layers) => layers,
+            None => self.square_free_decomposition(run)?,
+        };
         let mut progress = progress.map(|slot| slot.insert(FactorProgress::new(&content, &layers)));
         let mut result = IntegerFactorization {
             content,
@@ -206,7 +225,7 @@ impl IntegerPolynomial {
                     };
                     let callback =
                         progress_checkpoint.then_some(&mut callback as &mut Progress<'_>);
-                    let pieces = recombine::split(layer, run, callback)?;
+                    let pieces = recombine::split(layer, first.take(), run, callback)?;
                     if let Some(state) = state {
                         // Recombination already reported every factor except
                         // the final quotient (or an irreducible input).

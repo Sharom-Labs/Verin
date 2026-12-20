@@ -130,10 +130,11 @@ fn evidence(prime: u64, count: usize, primes: &[u64]) -> IrreducibilityEvidence 
 
 pub(super) fn split(
     input: IntegerPolynomial,
+    first: Option<ModularPolynomial>,
     run: &Run,
     progress: Option<&mut super::Progress<'_>>,
 ) -> Result<Vec<Piece>, PolynomialError> {
-    let reduction = prime::choose(&input, run)?;
+    let reduction = prime::choose(&input, first, run)?;
     let prime = reduction.factors[0].modulus().value();
     if reduction.factors.len() == 1 {
         return Ok(vec![(input, IrreducibilityEvidence::Modular { prime })]);
@@ -311,7 +312,7 @@ fn split_with_reduction(
     }
     let reduction;
     let (factors, possible, primes) = if child && input.coefficients().len() >= 49 {
-        reduction = prime::choose(&input, run)?;
+        reduction = prime::choose(&input, None, run)?;
         if reduction.factors.len() == 1 {
             let prime = reduction.factors[0].modulus().value();
             return Ok(vec![(input, evidence(prime, 1, &reduction.primes))]);

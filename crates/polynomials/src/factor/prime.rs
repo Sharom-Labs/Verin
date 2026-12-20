@@ -34,24 +34,61 @@ fn intersect_degrees(
     Ok(())
 }
 
-pub(super) fn choose(input: &IntegerPolynomial, run: &Run) -> Result<Reduction, PolynomialError> {
+/// A cheap square-free witness. Reuse it as the first good image rather
+/// than running the same modular gcd again during factorization.
+pub(super) fn early_image(
+    input: &IntegerPolynomial,
+    run: &Run,
+) -> Result<Option<ModularPolynomial>, PolynomialError> {
+    for prime in [2, 3, 5, 7, 11, 13] {
+        run.check()?;
+        if let Some(image) = good_image(input, prime, run)? {
+            return Ok(Some(image));
+        }
+    }
+    Ok(None)
+}
+
+fn good_image(
+    input: &IntegerPolynomial,
+    prime: u64,
+    run: &Run,
+) -> Result<Option<ModularPolynomial>, PolynomialError> {
+    let field = Modulus::new(prime).expect("positive prime");
+    let image = ModularPolynomial::from_integer_polynomial(input, field);
+    if image.degree() == input.degree()
+        && image.gcd_only(&image.derivative(), run)?.degree() == Some(0)
+    {
+        Ok(Some(image))
+    } else {
+        Ok(None)
+    }
+}
+
+pub(super) fn choose(
+    input: &IntegerPolynomial,
+    mut first: Option<ModularPolynomial>,
+    run: &Run,
+) -> Result<Reduction, PolynomialError> {
     let mut primes = Vec::new();
     let mut factors = Vec::new();
     let mut possible = vec![true; input.coefficients().len()];
     let mut candidate = 1_u64;
     while primes.len() < 3 {
         run.check()?;
-        candidate += 1;
-        if !is_prime_u64(candidate) {
-            continue;
-        }
-        let field = Modulus::new(candidate).expect("positive prime");
-        let image = ModularPolynomial::from_integer_polynomial(input, field);
-        if image.degree() != input.degree()
-            || image.gcd_only(&image.derivative(), run)?.degree() != Some(0)
-        {
-            continue;
-        }
+        let image = if let Some(image) = first.take() {
+            candidate = image.modulus().value();
+            image
+        } else {
+            candidate += 1;
+            if !is_prime_u64(candidate) {
+                continue;
+            }
+            let Some(image) = good_image(input, candidate, run)? else {
+                continue;
+            };
+            image
+        };
         let parts = berlekamp::split(image.make_monic()?, run)?;
         primes.push(candidate);
         intersect_degrees(&mut possible, &parts, run)?;
