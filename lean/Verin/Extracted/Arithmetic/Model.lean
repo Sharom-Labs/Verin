@@ -24,6 +24,17 @@ noncomputable section
 
 namespace verin_arithmetic
 
+/-- [core::convert::num::{impl core::convert::TryFrom<u128, core::num::error::TryFromIntError> for i128}::try_from]:
+    Source: '/rustc/library/core/src/convert/num.rs', lines 383:12-383:64; this code is generated from a macro invocation at: '/rustc/library/core/src/convert/num.rs', lines 493:0-493:61
+    Name pattern: [core::convert::num::{core::convert::TryFrom<i128, u128, core::num::error::TryFromIntError>}::try_from]
+    Visibility: public -/
+@[rust_fun
+  "core::convert::num::{core::convert::TryFrom<i128, u128, core::num::error::TryFromIntError>}::try_from"]
+axiom I128.Insts.CoreConvertTryFromU128TryFromIntError.try_from
+  :
+  Std.U128 → Result (core.result.Result Std.I128
+    core.num.error.TryFromIntError)
+
 /-- [core::fmt::{impl core::fmt::Display for &'_0 T}::fmt]:
     Source: '/rustc/library/core/src/fmt/mod.rs', lines 2873:12-2873:58; this code is generated from a macro invocation at: '/rustc/library/core/src/fmt/mod.rs', lines 2883:0-2883:83
     Name pattern: [core::fmt::{core::fmt::Display<&'0 @T>}::fmt]
@@ -125,6 +136,13 @@ axiom Bool.Insts.CoreHashHash.hash
 @[rust_type "core::mem::maybe_uninit::MaybeUninit"]
 axiom core.mem.maybe_uninit.MaybeUninit (T : Type _) : Type
 
+/-- [core::num::{i128}::unsigned_abs]:
+    Source: '/rustc/library/core/src/num/int_macros.rs', lines 2625:8-2625:53; this code is generated from a macro invocation at: '/rustc/library/core/src/num/mod.rs', lines 487:4-508:5
+    Name pattern: [core::num::{i128}::unsigned_abs]
+    Visibility: public -/
+@[rust_fun "core::num::{i128}::unsigned_abs"]
+axiom core.num.I128.unsigned_abs : Std.I128 → Result Std.U128
+
 /-- [core::time::Duration]
     Source: '/rustc/library/core/src/time.rs', lines 83:0-83:19
     Name pattern: [core::time::Duration]
@@ -217,31 +235,31 @@ inductive dyadic.rounding.Rounding where
 | TowardNegativeInfinity : dyadic.rounding.Rounding
 
 /-- [verin_arithmetic::integer::Representation]
-    Source: 'crates/arithmetic/src/integer/mod.rs', lines 30:0-37:1 -/
+    Source: 'crates/arithmetic/src/integer/mod.rs', lines 31:0-38:1 -/
 @[discriminant isize]
 inductive integer.Representation where
 | Small : Std.I64 → integer.Representation
 | Big : Bool → alloc.vec.Vec Std.U64 → integer.Representation
 
 /-- [verin_arithmetic::integer::Integer]
-    Source: 'crates/arithmetic/src/integer/mod.rs', lines 22:0-24:1
+    Source: 'crates/arithmetic/src/integer/mod.rs', lines 23:0-25:1
     Visibility: public -/
 structure integer.Integer where
   representation : integer.Representation
 
 /-- [verin_arithmetic::integer::{verin_arithmetic::integer::Integer}::small]:
-    Source: 'crates/arithmetic/src/integer/mod.rs', lines 74:4-78:5 -/
+    Source: 'crates/arithmetic/src/integer/mod.rs', lines 75:4-79:5 -/
 def integer.Integer.small (value : Std.I64) : Result integer.Integer := do
   ok { representation := (integer.Representation.Small value) }
 
 /-- [verin_arithmetic::integer::{verin_arithmetic::integer::Integer}::from_i64]:
-    Source: 'crates/arithmetic/src/integer/mod.rs', lines 46:4-48:5
+    Source: 'crates/arithmetic/src/integer/mod.rs', lines 47:4-49:5
     Visibility: public -/
 def integer.Integer.from_i64 (value : Std.I64) : Result integer.Integer := do
   integer.Integer.small value
 
 /-- [verin_arithmetic::integer::{verin_arithmetic::integer::Integer}::ONE]
-    Source: 'crates/arithmetic/src/integer/mod.rs', lines 44:4-44:47
+    Source: 'crates/arithmetic/src/integer/mod.rs', lines 45:4-45:47
     Visibility: public -/
 @[global_simps, irreducible]
 def integer.Integer.ONE : Result integer.Integer := integer.Integer.small 1#i64
@@ -316,7 +334,7 @@ def magnitude.magnitude_of_i64 (value : Std.I64) : Result Std.U64 := do
     ok (IScalar.hcast .U64 i1)
 
 /-- [verin_arithmetic::integer::{verin_arithmetic::integer::Integer}::bit_length]:
-    Source: 'crates/arithmetic/src/integer/mod.rs', lines 186:4-193:5
+    Source: 'crates/arithmetic/src/integer/mod.rs', lines 187:4-194:5
     Visibility: public -/
 def integer.Integer.bit_length (self : integer.Integer) : Result Std.U64 := do
   match self.representation with
@@ -330,7 +348,7 @@ def integer.Integer.bit_length (self : integer.Integer) : Result Std.U64 := do
     magnitude.bit_length s
 
 /-- [verin_arithmetic::integer::{verin_arithmetic::integer::Integer}::is_negative]:
-    Source: 'crates/arithmetic/src/integer/mod.rs', lines 67:4-72:5
+    Source: 'crates/arithmetic/src/integer/mod.rs', lines 68:4-73:5
     Visibility: public -/
 def integer.Integer.is_negative (self : integer.Integer) : Result Bool := do
   match self.representation with
@@ -355,7 +373,7 @@ def magnitude.bits.bit
     ok (i6 = 1#u64)
 
 /-- [verin_arithmetic::integer::{verin_arithmetic::integer::Integer}::words]:
-    Source: 'crates/arithmetic/src/integer/mod.rs', lines 222:4-231:5 -/
+    Source: 'crates/arithmetic/src/integer/mod.rs', lines 223:4-232:5 -/
 def integer.Integer.words
   (self : integer.Integer) (scratch : Array Std.U64 1#usize) :
   Result ((Slice Std.U64) × (Array Std.U64 1#usize))
@@ -615,19 +633,19 @@ def magnitude.shift_right
     magnitude.trim result1
 
 /-- [verin_arithmetic::integer::{verin_arithmetic::integer::Integer}::ZERO]
-    Source: 'crates/arithmetic/src/integer/mod.rs', lines 43:4-43:48
+    Source: 'crates/arithmetic/src/integer/mod.rs', lines 44:4-44:48
     Visibility: public -/
 @[global_simps, irreducible]
 def integer.Integer.ZERO : Result integer.Integer :=
   integer.Integer.small 0#i64
 
 /-- [verin_arithmetic::integer::MINIMUM_SMALL_MAGNITUDE]
-    Source: 'crates/arithmetic/src/integer/mod.rs', lines 40:0-40:45 -/
+    Source: 'crates/arithmetic/src/integer/mod.rs', lines 41:0-41:45 -/
 @[global_simps, irreducible]
 def integer.MINIMUM_SMALL_MAGNITUDE : Result Std.U64 := 1#u64 <<< 63#i32
 
 /-- [verin_arithmetic::integer::{verin_arithmetic::integer::Integer}::from_sign_magnitude]:
-    Source: 'crates/arithmetic/src/integer/mod.rs', lines 197:4-218:5 -/
+    Source: 'crates/arithmetic/src/integer/mod.rs', lines 198:4-219:5 -/
 def integer.Integer.from_sign_magnitude
   (negative : Bool) (limbs : alloc.vec.Vec Std.U64) :
   Result integer.Integer
@@ -738,7 +756,7 @@ def integer.Integer.from_sign_magnitude
     else ok { representation := (integer.Representation.Big negative limbs1) }
 
 /-- [verin_arithmetic::integer::{impl core::clone::Clone for verin_arithmetic::integer::Representation}::clone]:
-    Source: 'crates/arithmetic/src/integer/mod.rs', lines 29:9-29:14
+    Source: 'crates/arithmetic/src/integer/mod.rs', lines 30:9-30:14
     Visibility: public -/
 def integer.Representation.Insts.CoreCloneClone.clone
   (self : integer.Representation) : Result integer.Representation := do
@@ -752,7 +770,7 @@ def integer.Representation.Insts.CoreCloneClone.clone
     ok (integer.Representation.Big b v)
 
 /-- [verin_arithmetic::integer::{impl core::clone::Clone for verin_arithmetic::integer::Integer}::clone]:
-    Source: 'crates/arithmetic/src/integer/mod.rs', lines 21:9-21:14
+    Source: 'crates/arithmetic/src/integer/mod.rs', lines 22:9-22:14
     Visibility: public -/
 def integer.Integer.Insts.CoreCloneClone.clone
   (self : integer.Integer) : Result integer.Integer := do
@@ -774,7 +792,7 @@ def integer.bits.Integer.shift_right_toward_zero
     integer.Integer.from_sign_magnitude b v
 
 /-- [verin_arithmetic::integer::{verin_arithmetic::integer::Integer}::signum]:
-    Source: 'crates/arithmetic/src/integer/mod.rs', lines 136:4-155:5
+    Source: 'crates/arithmetic/src/integer/mod.rs', lines 137:4-156:5
     Visibility: public -/
 def integer.Integer.signum (self : integer.Integer) : Result Std.I32 := do
   match self.representation with
@@ -817,7 +835,7 @@ def magnitude.magnitude_of_i128 (value : Std.I128) : Result Std.U128 := do
     i2 + 1#u128
 
 /-- [verin_arithmetic::integer::{verin_arithmetic::integer::Integer}::from_i128]:
-    Source: 'crates/arithmetic/src/integer/mod.rs', lines 93:4-101:5
+    Source: 'crates/arithmetic/src/integer/mod.rs', lines 94:4-102:5
     Visibility: public -/
 def integer.Integer.from_i128 (value : Std.I128) : Result integer.Integer := do
   let i ← lift (IScalar.cast .I128 core.num.I64.MIN)
@@ -1101,7 +1119,7 @@ def integer.arithmetic.Integer.add
     integer.arithmetic.add_signed b s b1 s1
 
 /-- [verin_arithmetic::integer::{verin_arithmetic::integer::Integer}::is_zero]:
-    Source: 'crates/arithmetic/src/integer/mod.rs', lines 131:4-133:5
+    Source: 'crates/arithmetic/src/integer/mod.rs', lines 132:4-134:5
     Visibility: public -/
 def integer.Integer.is_zero (self : integer.Integer) : Result Bool := do
   match self.representation with
@@ -1769,7 +1787,7 @@ def ball.arithmetic.Ball.add
       ball.Ball (core.convert.FromSame error.ArithmeticError) residual
 
 /-- [verin_arithmetic::integer::{verin_arithmetic::integer::Integer}::negate]:
-    Source: 'crates/arithmetic/src/integer/mod.rs', lines 157:4-175:5
+    Source: 'crates/arithmetic/src/integer/mod.rs', lines 158:4-176:5
     Visibility: public -/
 def integer.Integer.negate
   (self : integer.Integer) : Result integer.Integer := do
@@ -2548,7 +2566,7 @@ def ball.bounds.multiply_upper
       dyadic.Dyadic (core.convert.FromSame error.ArithmeticError) residual
 
 /-- [verin_arithmetic::integer::{verin_arithmetic::integer::Integer}::abs]:
-    Source: 'crates/arithmetic/src/integer/mod.rs', lines 177:4-183:5
+    Source: 'crates/arithmetic/src/integer/mod.rs', lines 178:4-184:5
     Visibility: public -/
 def integer.Integer.abs (self : integer.Integer) : Result integer.Integer := do
   let b ← integer.Integer.is_negative self
@@ -3760,7 +3778,7 @@ def dyadic.Dyadic.Insts.CoreCmpPartialOrdDyadic.partial_cmp
   ok (some o)
 
 /-- [verin_arithmetic::integer::{impl core::cmp::PartialEq<verin_arithmetic::integer::Representation> for verin_arithmetic::integer::Representation}::eq]:
-    Source: 'crates/arithmetic/src/integer/mod.rs', lines 29:16-29:25
+    Source: 'crates/arithmetic/src/integer/mod.rs', lines 30:16-30:25
     Visibility: public -/
 def integer.Representation.Insts.CoreCmpPartialEqRepresentation.eq
   (self : integer.Representation) (other : integer.Representation) :
@@ -3789,7 +3807,7 @@ def integer.Representation.Insts.CoreCmpPartialEqRepresentation.eq
   else ok false
 
 /-- [verin_arithmetic::integer::{impl core::cmp::PartialEq<verin_arithmetic::integer::Integer> for verin_arithmetic::integer::Integer}::eq]:
-    Source: 'crates/arithmetic/src/integer/mod.rs', lines 21:16-21:25
+    Source: 'crates/arithmetic/src/integer/mod.rs', lines 22:16-22:25
     Visibility: public -/
 def integer.Integer.Insts.CoreCmpPartialEqInteger.eq
   (self : integer.Integer) (other : integer.Integer) : Result Bool := do
@@ -5689,7 +5707,7 @@ def ball.Ball.Insts.CoreCloneClone : core.clone.Clone ball.Ball := {
 }
 
 /-- [verin_arithmetic::integer::{impl core::fmt::Debug for verin_arithmetic::integer::Integer}::fmt]:
-    Source: 'crates/arithmetic/src/integer/mod.rs', lines 313:4-325:5
+    Source: 'crates/arithmetic/src/integer/mod.rs', lines 314:4-326:5
     Visibility: public -/
 def integer.Integer.Insts.CoreFmtDebug.fmt
   (self : integer.Integer) (f : core.fmt.Formatter) :
@@ -5736,7 +5754,7 @@ def integer.Integer.Insts.CoreFmtDebug.fmt
       core.fmt.Formatter.write_fmt f a2
 
 /-- Trait implementation: [verin_arithmetic::integer::{impl core::fmt::Debug for verin_arithmetic::integer::Integer}]
-    Source: 'crates/arithmetic/src/integer/mod.rs', lines 312:0-326:1 -/
+    Source: 'crates/arithmetic/src/integer/mod.rs', lines 313:0-327:1 -/
 @[reducible]
 def integer.Integer.Insts.CoreFmtDebug : core.fmt.Debug integer.Integer := {
   fmt := integer.Integer.Insts.CoreFmtDebug.fmt
@@ -5824,7 +5842,7 @@ def ball.Ball.Insts.CoreCmpEq : core.cmp.Eq ball.Ball := {
 }
 
 /-- [verin_arithmetic::integer::{impl core::hash::Hash for verin_arithmetic::integer::Representation}::hash]:
-    Source: 'crates/arithmetic/src/integer/mod.rs', lines 29:31-29:35
+    Source: 'crates/arithmetic/src/integer/mod.rs', lines 30:31-30:35
     Visibility: public -/
 def integer.Representation.Insts.CoreHashHash.hash
   {__H : Type _} (corehashHasherInst : core.hash.Hasher __H)
@@ -5843,7 +5861,7 @@ def integer.Representation.Insts.CoreHashHash.hash
       U64.Insts.CoreHashHash corehashHasherInst __self_1 state2
 
 /-- [verin_arithmetic::integer::{impl core::hash::Hash for verin_arithmetic::integer::Integer}::hash]:
-    Source: 'crates/arithmetic/src/integer/mod.rs', lines 21:31-21:35
+    Source: 'crates/arithmetic/src/integer/mod.rs', lines 22:31-22:35
     Visibility: public -/
 def integer.Integer.Insts.CoreHashHash.hash
   {__H : Type _} (corehashHasherInst : core.hash.Hasher __H)
@@ -5981,7 +5999,7 @@ structure rational.Rational where
   denominator : integer.Integer
 
 /-- [verin_arithmetic::rational::{verin_arithmetic::rational::Rational}::abs]:
-    Source: 'crates/arithmetic/src/rational.rs', lines 162:4-167:5
+    Source: 'crates/arithmetic/src/rational.rs', lines 192:4-197:5
     Visibility: public -/
 def rational.Rational.abs
   (self : rational.Rational) : Result rational.Rational := do
@@ -5990,7 +6008,7 @@ def rational.Rational.abs
   ok { numerator := i, denominator := i1 }
 
 /-- [verin_arithmetic::rational::{verin_arithmetic::rational::Rational}::negate]:
-    Source: 'crates/arithmetic/src/rational.rs', lines 155:4-160:5
+    Source: 'crates/arithmetic/src/rational.rs', lines 185:4-190:5
     Visibility: public -/
 def rational.Rational.negate
   (self : rational.Rational) : Result rational.Rational := do
@@ -5999,7 +6017,7 @@ def rational.Rational.negate
   ok { numerator := i, denominator := i1 }
 
 /-- [verin_arithmetic::rational::{verin_arithmetic::rational::Rational}::is_integer]:
-    Source: 'crates/arithmetic/src/rational.rs', lines 68:4-70:5
+    Source: 'crates/arithmetic/src/rational.rs', lines 98:4-100:5
     Visibility: public -/
 def rational.Rational.is_integer (self : rational.Rational) : Result Bool := do
   let i ← integer.Integer.ONE
@@ -6023,7 +6041,7 @@ def rational.Rational.ZERO : Result rational.Rational := do
   ok { numerator := i, denominator := i1 }
 
 /-- [verin_arithmetic::integer::{verin_arithmetic::integer::Integer}::magnitude]:
-    Source: 'crates/arithmetic/src/integer/mod.rs', lines 242:4-253:5
+    Source: 'crates/arithmetic/src/integer/mod.rs', lines 243:4-254:5
     Visibility: public -/
 def integer.Integer.magnitude
   (self : integer.Integer) : Result (alloc.vec.Vec Std.U64) := do
@@ -6117,7 +6135,7 @@ def magnitude.to_u128 (limbs : Slice Std.U64) : Result (Option Std.U128) := do
   | _ => ok none
 
 /-- [verin_arithmetic::integer::{verin_arithmetic::integer::Integer}::into_magnitude]:
-    Source: 'crates/arithmetic/src/integer/mod.rs', lines 234:4-239:5 -/
+    Source: 'crates/arithmetic/src/integer/mod.rs', lines 235:4-240:5 -/
 def integer.Integer.into_magnitude
   (self : integer.Integer) : Result (alloc.vec.Vec Std.U64) := do
   match self.representation with
@@ -6426,7 +6444,7 @@ def integer.arithmetic.Integer.divide_exact
         verin_execution.interrupt.Interrupt) residual
 
 /-- [verin_arithmetic::rational::{verin_arithmetic::rational::Rational}::add]:
-    Source: 'crates/arithmetic/src/rational.rs', lines 81:4-117:5
+    Source: 'crates/arithmetic/src/rational.rs', lines 111:4-147:5
     Visibility: public -/
 def rational.Rational.add
   (self : rational.Rational) (other : rational.Rational)
@@ -6702,7 +6720,7 @@ def rational.Rational.add
         verin_execution.interrupt.Interrupt) residual
 
 /-- [verin_arithmetic::rational::{verin_arithmetic::rational::Rational}::subtract]:
-    Source: 'crates/arithmetic/src/rational.rs', lines 119:4-121:5
+    Source: 'crates/arithmetic/src/rational.rs', lines 149:4-151:5
     Visibility: public -/
 def rational.Rational.subtract
   (self : rational.Rational) (other : rational.Rational)
@@ -6714,20 +6732,20 @@ def rational.Rational.subtract
   rational.Rational.add self r run
 
 /-- [verin_arithmetic::rational::{verin_arithmetic::rational::Rational}::signum]:
-    Source: 'crates/arithmetic/src/rational.rs', lines 77:4-79:5
+    Source: 'crates/arithmetic/src/rational.rs', lines 107:4-109:5
     Visibility: public -/
 def rational.Rational.signum (self : rational.Rational) : Result Std.I32 := do
   integer.Integer.signum self.numerator
 
 /-- [verin_arithmetic::rational::{verin_arithmetic::rational::Rational}::denominator]:
-    Source: 'crates/arithmetic/src/rational.rs', lines 64:4-66:5
+    Source: 'crates/arithmetic/src/rational.rs', lines 94:4-96:5
     Visibility: public -/
 def rational.Rational.impl.denominator
   (self : rational.Rational) : Result integer.Integer := do
   ok self.denominator
 
 /-- [verin_arithmetic::rational::{verin_arithmetic::rational::Rational}::numerator]:
-    Source: 'crates/arithmetic/src/rational.rs', lines 59:4-61:5
+    Source: 'crates/arithmetic/src/rational.rs', lines 89:4-91:5
     Visibility: public -/
 def rational.Rational.impl.numerator
   (self : rational.Rational) : Result integer.Integer := do
@@ -6769,7 +6787,7 @@ def dyadic.rounded.Dyadic.from_rational
           error.ArithmeticError) residual
 
 /-- [verin_arithmetic::rational::{verin_arithmetic::rational::Rational}::from_reduced_parts]:
-    Source: 'crates/arithmetic/src/rational.rs', lines 52:4-57:5 -/
+    Source: 'crates/arithmetic/src/rational.rs', lines 82:4-87:5 -/
 def rational.Rational.from_reduced_parts
   (numerator : integer.Integer) (denominator : integer.Integer) :
   Result rational.Rational
@@ -6888,7 +6906,7 @@ def ball.Ball.enclosure
   ok (r, r1)
 
 /-- [verin_arithmetic::integer::{impl core::cmp::Ord for verin_arithmetic::integer::Integer}::cmp]:
-    Source: 'crates/arithmetic/src/integer/mod.rs', lines 257:4-303:5
+    Source: 'crates/arithmetic/src/integer/mod.rs', lines 258:4-304:5
     Visibility: public -/
 def integer.Integer.Insts.CoreCmpOrd.cmp
   (self : integer.Integer) (other : integer.Integer) : Result Ordering := do
@@ -6925,7 +6943,7 @@ def integer.Integer.Insts.CoreCmpOrd.cmp
         else ok by_magnitude
 
 /-- [verin_arithmetic::rational::{impl core::cmp::Ord for verin_arithmetic::rational::Rational}::cmp]:
-    Source: 'crates/arithmetic/src/rational.rs', lines 229:4-247:5
+    Source: 'crates/arithmetic/src/rational.rs', lines 259:4-277:5
     Visibility: public -/
 def rational.Rational.Insts.CoreCmpOrd.cmp
   (self : rational.Rational) (other : rational.Rational) :
@@ -6957,7 +6975,7 @@ def rational.Rational.Insts.CoreCmpOrd.cmp
       | core.result.Result.Err _ => ok Ordering.eq
 
 /-- [verin_arithmetic::rational::{impl core::cmp::PartialOrd<verin_arithmetic::rational::Rational> for verin_arithmetic::rational::Rational}::partial_cmp]:
-    Source: 'crates/arithmetic/src/rational.rs', lines 251:4-253:5
+    Source: 'crates/arithmetic/src/rational.rs', lines 281:4-283:5
     Visibility: public -/
 def rational.Rational.Insts.CoreCmpPartialOrdRational.partial_cmp
   (self : rational.Rational) (other : rational.Rational) :
@@ -6989,7 +7007,7 @@ def rational.Rational.Insts.CoreCmpPartialEqRational : core.cmp.PartialEq
 }
 
 /-- Trait implementation: [verin_arithmetic::rational::{impl core::cmp::PartialOrd<verin_arithmetic::rational::Rational> for verin_arithmetic::rational::Rational}]
-    Source: 'crates/arithmetic/src/rational.rs', lines 250:0-254:1 -/
+    Source: 'crates/arithmetic/src/rational.rs', lines 280:0-284:1 -/
 @[reducible]
 impl_def rational.Rational.Insts.CoreCmpPartialOrdRational :
   core.cmp.PartialOrd rational.Rational rational.Rational := {
@@ -7279,7 +7297,7 @@ def dyadic.scaled.Scaled.Insts.CoreFmtDebug : core.fmt.Debug
 }
 
 /-- Trait implementation: [verin_arithmetic::integer::{impl core::clone::Clone for verin_arithmetic::integer::Integer}]
-    Source: 'crates/arithmetic/src/integer/mod.rs', lines 21:9-21:14 -/
+    Source: 'crates/arithmetic/src/integer/mod.rs', lines 22:9-22:14 -/
 @[reducible]
 def integer.Integer.Insts.CoreCloneClone : core.clone.Clone integer.Integer
   := {
@@ -7287,7 +7305,7 @@ def integer.Integer.Insts.CoreCloneClone : core.clone.Clone integer.Integer
 }
 
 /-- Trait implementation: [verin_arithmetic::integer::{impl core::cmp::PartialEq<verin_arithmetic::integer::Integer> for verin_arithmetic::integer::Integer}]
-    Source: 'crates/arithmetic/src/integer/mod.rs', lines 21:16-21:25 -/
+    Source: 'crates/arithmetic/src/integer/mod.rs', lines 22:16-22:25 -/
 @[reducible]
 def integer.Integer.Insts.CoreCmpPartialEqInteger : core.cmp.PartialEq
   integer.Integer integer.Integer := {
@@ -7295,21 +7313,21 @@ def integer.Integer.Insts.CoreCmpPartialEqInteger : core.cmp.PartialEq
 }
 
 /-- Trait implementation: [verin_arithmetic::integer::{impl core::marker::StructuralPartialEq for verin_arithmetic::integer::Integer}]
-    Source: 'crates/arithmetic/src/integer/mod.rs', lines 21:16-21:25 -/
+    Source: 'crates/arithmetic/src/integer/mod.rs', lines 22:16-22:25 -/
 @[reducible]
 def integer.Integer.Insts.CoreMarkerStructuralPartialEq :
   core.marker.StructuralPartialEq integer.Integer := {
 }
 
 /-- [verin_arithmetic::integer::{impl core::cmp::Eq for verin_arithmetic::integer::Integer}::assert_fields_are_eq]:
-    Source: 'crates/arithmetic/src/integer/mod.rs', lines 21:27-21:29
+    Source: 'crates/arithmetic/src/integer/mod.rs', lines 22:27-22:29
     Visibility: public -/
 def integer.Integer.Insts.CoreCmpEq.assert_fields_are_eq
   (self : integer.Integer) : Result Unit := do
   ok ()
 
 /-- Trait implementation: [verin_arithmetic::integer::{impl core::cmp::Eq for verin_arithmetic::integer::Integer}]
-    Source: 'crates/arithmetic/src/integer/mod.rs', lines 21:27-21:29 -/
+    Source: 'crates/arithmetic/src/integer/mod.rs', lines 22:27-22:29 -/
 @[reducible]
 def integer.Integer.Insts.CoreCmpEq : core.cmp.Eq integer.Integer := {
   partialEqInst := integer.Integer.Insts.CoreCmpPartialEqInteger
@@ -7317,7 +7335,7 @@ def integer.Integer.Insts.CoreCmpEq : core.cmp.Eq integer.Integer := {
 }
 
 /-- Trait implementation: [verin_arithmetic::integer::{impl core::hash::Hash for verin_arithmetic::integer::Integer}]
-    Source: 'crates/arithmetic/src/integer/mod.rs', lines 21:31-21:35 -/
+    Source: 'crates/arithmetic/src/integer/mod.rs', lines 22:31-22:35 -/
 @[reducible]
 def integer.Integer.Insts.CoreHashHash : core.hash.Hash integer.Integer := {
   hash := fun {H : Type} (corehashHasherInst : core.hash.Hasher H) =>
@@ -7325,7 +7343,7 @@ def integer.Integer.Insts.CoreHashHash : core.hash.Hash integer.Integer := {
 }
 
 /-- Trait implementation: [verin_arithmetic::integer::{impl core::clone::Clone for verin_arithmetic::integer::Representation}]
-    Source: 'crates/arithmetic/src/integer/mod.rs', lines 29:9-29:14 -/
+    Source: 'crates/arithmetic/src/integer/mod.rs', lines 30:9-30:14 -/
 @[reducible]
 def integer.Representation.Insts.CoreCloneClone : core.clone.Clone
   integer.Representation := {
@@ -7333,7 +7351,7 @@ def integer.Representation.Insts.CoreCloneClone : core.clone.Clone
 }
 
 /-- Trait implementation: [verin_arithmetic::integer::{impl core::cmp::PartialEq<verin_arithmetic::integer::Representation> for verin_arithmetic::integer::Representation}]
-    Source: 'crates/arithmetic/src/integer/mod.rs', lines 29:16-29:25 -/
+    Source: 'crates/arithmetic/src/integer/mod.rs', lines 30:16-30:25 -/
 @[reducible]
 def integer.Representation.Insts.CoreCmpPartialEqRepresentation :
   core.cmp.PartialEq integer.Representation integer.Representation := {
@@ -7341,21 +7359,21 @@ def integer.Representation.Insts.CoreCmpPartialEqRepresentation :
 }
 
 /-- Trait implementation: [verin_arithmetic::integer::{impl core::marker::StructuralPartialEq for verin_arithmetic::integer::Representation}]
-    Source: 'crates/arithmetic/src/integer/mod.rs', lines 29:16-29:25 -/
+    Source: 'crates/arithmetic/src/integer/mod.rs', lines 30:16-30:25 -/
 @[reducible]
 def integer.Representation.Insts.CoreMarkerStructuralPartialEq :
   core.marker.StructuralPartialEq integer.Representation := {
 }
 
 /-- [verin_arithmetic::integer::{impl core::cmp::Eq for verin_arithmetic::integer::Representation}::assert_fields_are_eq]:
-    Source: 'crates/arithmetic/src/integer/mod.rs', lines 29:27-29:29
+    Source: 'crates/arithmetic/src/integer/mod.rs', lines 30:27-30:29
     Visibility: public -/
 def integer.Representation.Insts.CoreCmpEq.assert_fields_are_eq
   (self : integer.Representation) : Result Unit := do
   ok ()
 
 /-- Trait implementation: [verin_arithmetic::integer::{impl core::cmp::Eq for verin_arithmetic::integer::Representation}]
-    Source: 'crates/arithmetic/src/integer/mod.rs', lines 29:27-29:29 -/
+    Source: 'crates/arithmetic/src/integer/mod.rs', lines 30:27-30:29 -/
 @[reducible]
 def integer.Representation.Insts.CoreCmpEq : core.cmp.Eq integer.Representation
   := {
@@ -7365,7 +7383,7 @@ def integer.Representation.Insts.CoreCmpEq : core.cmp.Eq integer.Representation
 }
 
 /-- Trait implementation: [verin_arithmetic::integer::{impl core::hash::Hash for verin_arithmetic::integer::Representation}]
-    Source: 'crates/arithmetic/src/integer/mod.rs', lines 29:31-29:35 -/
+    Source: 'crates/arithmetic/src/integer/mod.rs', lines 30:31-30:35 -/
 @[reducible]
 def integer.Representation.Insts.CoreHashHash : core.hash.Hash
   integer.Representation := {
@@ -7374,7 +7392,7 @@ def integer.Representation.Insts.CoreHashHash : core.hash.Hash
 }
 
 /-- [verin_arithmetic::integer::{verin_arithmetic::integer::Integer}::from_sign_and_limbs]:
-    Source: 'crates/arithmetic/src/integer/mod.rs', lines 53:4-55:5
+    Source: 'crates/arithmetic/src/integer/mod.rs', lines 54:4-56:5
     Visibility: public -/
 def integer.Integer.from_sign_and_limbs
   (negative : Bool) (limbs : alloc.vec.Vec Std.U64) :
@@ -7383,7 +7401,7 @@ def integer.Integer.from_sign_and_limbs
   integer.Integer.from_sign_magnitude negative limbs
 
 /-- [verin_arithmetic::integer::{verin_arithmetic::integer::Integer}::magnitude_limbs]:
-    Source: 'crates/arithmetic/src/integer/mod.rs', lines 59:4-64:5
+    Source: 'crates/arithmetic/src/integer/mod.rs', lines 60:4-65:5
     Visibility: public -/
 def integer.Integer.magnitude_limbs
   (self : integer.Integer) :
@@ -7398,7 +7416,7 @@ def integer.Integer.magnitude_limbs
     ok (alloc.borrow.Cow.Borrowed s)
 
 /-- [verin_arithmetic::integer::{verin_arithmetic::integer::Integer}::from_u64]:
-    Source: 'crates/arithmetic/src/integer/mod.rs', lines 80:4-91:5
+    Source: 'crates/arithmetic/src/integer/mod.rs', lines 81:4-92:5
     Visibility: public -/
 def integer.Integer.from_u64 (value : Std.U64) : Result integer.Integer := do
   let i ← lift (IScalar.hcast .U64 core.num.I64.MAX)
@@ -7413,7 +7431,7 @@ def integer.Integer.from_u64 (value : Std.U64) : Result integer.Integer := do
     ok { representation := (integer.Representation.Big false ret) }
 
 /-- [verin_arithmetic::integer::{verin_arithmetic::integer::Integer}::to_i64]:
-    Source: 'crates/arithmetic/src/integer/mod.rs', lines 103:4-108:5
+    Source: 'crates/arithmetic/src/integer/mod.rs', lines 104:4-109:5
     Visibility: public -/
 def integer.Integer.to_i64
   (self : integer.Integer) : Result (Option Std.I64) := do
@@ -7422,7 +7440,7 @@ def integer.Integer.to_i64
   | integer.Representation.Big _ _ => ok none
 
 /-- [verin_arithmetic::integer::{verin_arithmetic::integer::Integer}::to_i128]:
-    Source: 'crates/arithmetic/src/integer/mod.rs', lines 110:4-129:5
+    Source: 'crates/arithmetic/src/integer/mod.rs', lines 111:4-130:5
     Visibility: public -/
 def integer.Integer.to_i128
   (self : integer.Integer) : Result (Option Std.I128) := do
@@ -7500,7 +7518,7 @@ def integer.Integer.to_i128
             else ok none
 
 /-- [verin_arithmetic::integer::{impl core::cmp::PartialOrd<verin_arithmetic::integer::Integer> for verin_arithmetic::integer::Integer}::partial_cmp]:
-    Source: 'crates/arithmetic/src/integer/mod.rs', lines 307:4-309:5
+    Source: 'crates/arithmetic/src/integer/mod.rs', lines 308:4-310:5
     Visibility: public -/
 def integer.Integer.Insts.CoreCmpPartialOrdInteger.partial_cmp
   (self : integer.Integer) (other : integer.Integer) :
@@ -7510,7 +7528,7 @@ def integer.Integer.Insts.CoreCmpPartialOrdInteger.partial_cmp
   ok (some o)
 
 /-- Trait implementation: [verin_arithmetic::integer::{impl core::cmp::PartialOrd<verin_arithmetic::integer::Integer> for verin_arithmetic::integer::Integer}]
-    Source: 'crates/arithmetic/src/integer/mod.rs', lines 306:0-310:1 -/
+    Source: 'crates/arithmetic/src/integer/mod.rs', lines 307:0-311:1 -/
 @[reducible]
 impl_def integer.Integer.Insts.CoreCmpPartialOrdInteger : core.cmp.PartialOrd
   integer.Integer integer.Integer := {
@@ -7521,7 +7539,7 @@ impl_def integer.Integer.Insts.CoreCmpPartialOrdInteger : core.cmp.PartialOrd
 }
 
 /-- Trait implementation: [verin_arithmetic::integer::{impl core::cmp::Ord for verin_arithmetic::integer::Integer}]
-    Source: 'crates/arithmetic/src/integer/mod.rs', lines 256:0-304:1 -/
+    Source: 'crates/arithmetic/src/integer/mod.rs', lines 257:0-305:1 -/
 @[reducible]
 def integer.Integer.Insts.CoreCmpOrd : core.cmp.Ord integer.Integer := {
   eqInst := integer.Integer.Insts.CoreCmpEq
@@ -7928,7 +7946,7 @@ def rational.Rational.ONE : Result rational.Rational := do
   ok { numerator := i, denominator := i }
 
 /-- [verin_arithmetic::rational::reduce]:
-    Source: 'crates/arithmetic/src/rational.rs', lines 209:0-226:1 -/
+    Source: 'crates/arithmetic/src/rational.rs', lines 239:0-256:1 -/
 def rational.reduce
   (numerator : integer.Integer) (denominator : integer.Integer)
   (run : verin_execution.run.Run) :
@@ -7999,14 +8017,66 @@ def rational.Rational.new
         rational.Rational error.ArithmeticError.Insts.CoreConvertFromInterrupt
         residual
 
+/-- [verin_arithmetic::rational::{verin_arithmetic::rational::Rational}::from_i128_ratio::{closure}]
+    Source: 'crates/arithmetic/src/rational.rs', lines 67:22-73:9 -/
+@[reducible]
+def rational.Rational.from_i128_ratio.closure := Unit
+
+/-- [verin_arithmetic::rational::{verin_arithmetic::rational::Rational}::from_i128_ratio::{impl core::ops::function::Fn<(bool, u128), verin_arithmetic::integer::Integer> for verin_arithmetic::rational::{verin_arithmetic::rational::Rational}::from_i128_ratio::{closure}}::call]:
+    Source: 'crates/arithmetic/src/rational.rs', lines 67:22-73:9 -/
+def
+  rational.Rational.from_i128_ratio.closure.Insts.CoreOpsFunctionFnPairBoolU128Integer.call
+  (c : rational.Rational.from_i128_ratio.closure)
+  (tupled_args : (Bool × Std.U128)) :
+  Result integer.Integer
+  := do
+  let (negative, value) := tupled_args
+  let r ← I128.Insts.CoreConvertTryFromU128TryFromIntError.try_from value
+  match r with
+  | core.result.Result.Ok signed =>
+    let signed1 ← if negative
+                    then -. signed
+                    else ok signed
+    integer.Integer.from_i128 signed1
+  | core.result.Result.Err _ =>
+    let v ← magnitude.from_u128 value
+    integer.Integer.from_sign_magnitude negative v
+
+/-- [verin_arithmetic::rational::{verin_arithmetic::rational::Rational}::from_i128_ratio]:
+    Source: 'crates/arithmetic/src/rational.rs', lines 52:4-78:5
+    Visibility: public -/
+def rational.Rational.from_i128_ratio
+  (numerator : Std.I128) (denominator : Std.I128) :
+  Result (core.result.Result rational.Rational error.ArithmeticError)
+  := do
+  if denominator = 0#i128
+  then ok (core.result.Result.Err error.ArithmeticError.DivisionByZero)
+  else
+    if numerator = 0#i128
+    then let r ← rational.Rational.ZERO
+         ok (core.result.Result.Ok r)
+    else
+      let i ← core.num.I128.unsigned_abs numerator
+      let i1 ← core.num.I128.unsigned_abs denominator
+      let common ← integer.gcd.binary_gcd i i1
+      let top ← i / common
+      let bottom ← i1 / common
+      let i2 ←
+        rational.Rational.from_i128_ratio.closure.Insts.CoreOpsFunctionFnPairBoolU128Integer.call
+          () ((numerator < 0#i128) != (denominator < 0#i128), top)
+      let i3 ←
+        rational.Rational.from_i128_ratio.closure.Insts.CoreOpsFunctionFnPairBoolU128Integer.call
+          () (false, bottom)
+      ok (core.result.Result.Ok { numerator := i2, denominator := i3 })
+
 /-- [verin_arithmetic::rational::{verin_arithmetic::rational::Rational}::is_zero]:
-    Source: 'crates/arithmetic/src/rational.rs', lines 72:4-74:5
+    Source: 'crates/arithmetic/src/rational.rs', lines 102:4-104:5
     Visibility: public -/
 def rational.Rational.is_zero (self : rational.Rational) : Result Bool := do
   integer.Integer.is_zero self.numerator
 
 /-- [verin_arithmetic::rational::{verin_arithmetic::rational::Rational}::multiply]:
-    Source: 'crates/arithmetic/src/rational.rs', lines 123:4-148:5
+    Source: 'crates/arithmetic/src/rational.rs', lines 153:4-178:5
     Visibility: public -/
 def rational.Rational.multiply
   (self : rational.Rational) (other : rational.Rational)
@@ -8198,7 +8268,7 @@ def rational.Rational.multiply
             verin_execution.interrupt.Interrupt) residual
 
 /-- [verin_arithmetic::rational::{verin_arithmetic::rational::Rational}::reciprocal]:
-    Source: 'crates/arithmetic/src/rational.rs', lines 170:4-184:5
+    Source: 'crates/arithmetic/src/rational.rs', lines 200:4-214:5
     Visibility: public -/
 def rational.Rational.reciprocal
   (self : rational.Rational) :
@@ -8220,7 +8290,7 @@ def rational.Rational.reciprocal
       ok (core.result.Result.Ok { numerator := i, denominator := i1 })
 
 /-- [verin_arithmetic::rational::{verin_arithmetic::rational::Rational}::divide]:
-    Source: 'crates/arithmetic/src/rational.rs', lines 150:4-153:5
+    Source: 'crates/arithmetic/src/rational.rs', lines 180:4-183:5
     Visibility: public -/
 def rational.Rational.divide
   (self : rational.Rational) (other : rational.Rational)
@@ -8245,7 +8315,7 @@ def rational.Rational.divide
       rational.Rational (core.convert.FromSame error.ArithmeticError) residual
 
 /-- [verin_arithmetic::rational::{verin_arithmetic::rational::Rational}::power]:
-    Source: 'crates/arithmetic/src/rational.rs', lines 188:4-204:5
+    Source: 'crates/arithmetic/src/rational.rs', lines 218:4-234:5
     Visibility: public -/
 def rational.Rational.power
   (self : rational.Rational) (exponent : Std.I64)
@@ -8319,7 +8389,7 @@ def rational.Rational.power
         residual
 
 /-- Trait implementation: [verin_arithmetic::rational::{impl core::cmp::Ord for verin_arithmetic::rational::Rational}]
-    Source: 'crates/arithmetic/src/rational.rs', lines 228:0-248:1 -/
+    Source: 'crates/arithmetic/src/rational.rs', lines 258:0-278:1 -/
 @[reducible]
 def rational.Rational.Insts.CoreCmpOrd : core.cmp.Ord rational.Rational := {
   eqInst := rational.Rational.Insts.CoreCmpEq
