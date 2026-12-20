@@ -502,3 +502,51 @@ fn many_variable_determinants_commute_with_specialization() {
         Ok(())
     })
 }
+
+#[test]
+#[ignore = "slow: exact inverse product for a dense univariate matrix"]
+fn dense_polynomial_inverse_keeps_row_scales_and_singularity() {
+    with_plain_ctx(|ctx| {
+        let n = 10;
+        let d = parse(ctx, "x^2 - x");
+        let x = parse(ctx, "x");
+        // Entries share a factor that can vanish in a modular image.
+        let common = integer(ctx, 2_147_483_647);
+        let mut rows = Vec::new();
+        let mut identity = Vec::new();
+        for i in 0..n {
+            let mut row = Vec::new();
+            let mut diagonal = Vec::new();
+            for j in 0..n {
+                let mut e = ctx.multiply(integer(ctx, ((i + 1) * (j + 1)) as i64), x)?;
+                if i == j {
+                    e = ctx.add(e, d)?;
+                }
+                let scale = if i == 0 {
+                    ctx.multiply(common, parse(ctx, "1/7"))?
+                } else {
+                    common
+                };
+                row.push(expand(ctx, ctx.multiply(e, scale)?)?);
+                diagonal.push(integer(ctx, i64::from(i == j)));
+            }
+            rows.push(row);
+            identity.push(diagonal);
+        }
+        rows.swap(0, 1);
+        let matrix = ctx.matrix(&rows, MatrixOptions::default())?;
+        let output = inverse(ctx, matrix)?;
+        assert!(matches!(ctx.view(output)?, NodeView::Guarded { .. }));
+        // Independent Bareiss determinant at this size, including the
+        // zero specializations at x=0 and x=1 of the rank-one perturbation.
+        let det = determinant(ctx, matrix)?;
+        check_product(ctx, &rows, &entries(ctx, output)?, &identity, det)?;
+        rows[0] = rows[1].clone();
+        let singular = ctx.matrix(&rows, MatrixOptions::default())?;
+        assert_eq!(
+            inverse(ctx, singular).unwrap_err().kind,
+            ErrorKind::SingularMatrix
+        );
+        Ok(())
+    });
+}

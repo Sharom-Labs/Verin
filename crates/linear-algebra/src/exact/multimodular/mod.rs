@@ -17,9 +17,10 @@ use verin_number_theory::{Modulus, is_prime_u64};
 
 use super::modular::ModularMatrix;
 
-mod garner;
+pub(crate) mod garner;
 mod rank;
 mod solve;
+pub(crate) mod word;
 
 pub use rank::rank;
 pub use solve::solve;

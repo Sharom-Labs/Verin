@@ -427,6 +427,15 @@ fn shared_solve_minors(
 /// domain; a singular matrix raises `SingularMatrix`.
 pub(crate) fn inverse(ctx: &Ctx<'_>, dense: &Dense) -> Result<Option<Guarded>, Error> {
     let n = dense.rows;
+    if n >= 10
+        && let Some(result) = univariate_inverse(ctx, dense)?
+    {
+        return match result {
+            Square::Solved(solved) => Ok(Some(solved)),
+            Square::Singular => Err(singular()),
+            Square::Outside => Ok(None),
+        };
+    }
     let (zero, one) = (ctx.integer(Integer::ZERO)?, ctx.integer(Integer::ONE)?);
     let mut identity = vec![zero; n * n];
     for index in 0..n {
@@ -437,4 +446,54 @@ pub(crate) fn inverse(ctx: &Ctx<'_>, dense: &Dense) -> Result<Option<Guarded>, E
         Square::Singular => Err(singular()),
         Square::Solved(result) => Ok(Some(result)),
     }
+}
+
+/// Dense univariate inverse via an adjugate reconstructed over integer
+/// coefficients. If S clears row denominators, A⁻¹ = (SA)⁻¹S, so each
+/// column of the adjugate is multiplied by its corresponding row scale.
+fn univariate_inverse(ctx: &Ctx<'_>, dense: &Dense) -> Result<Option<Square>, Error> {
+    let n = dense.rows;
+    let Some(read) = super::read_entries(ctx, &dense.entries)? else {
+        return Ok(None);
+    };
+    if read.reader.variables.len() != 1
+        || read.reader.imaginary.is_some()
+        || read.terms.iter().filter(|terms| !terms.is_empty()).count() < dense.entries.len() / 2
+    {
+        return Ok(None);
+    }
+    let degree = super::minor_degree(&read.terms, n, n, 0);
+    if !(5..=super::interpolate_determinant::MAX_DEGREE as u64).contains(&degree) {
+        return Ok(None);
+    }
+    let Some(layout) = read.packed_layout(n, n, Reach::Minors) else {
+        return Ok(None);
+    };
+    let (mut domain, entries, multipliers) = read.pack(n, n, layout).by_rows(ctx)?;
+    let Some((adjugate, determinant)) =
+        super::interpolate_inverse::adjugate(n, degree as usize, &entries, ctx.run())?
+    else {
+        return Ok(None);
+    };
+    if determinant.is_zero() {
+        return Ok(Some(Square::Singular));
+    }
+    let value = domain.expression(ctx, &determinant, &product(ctx, &multipliers)?)?;
+    if is_zero(ctx, value)? {
+        return Ok(Some(Square::Outside));
+    }
+    let multipliers: Vec<_> = multipliers.iter().map(super::Wide::from_integer).collect();
+    let mut ring = None;
+    let mut inverse = Vec::with_capacity(adjugate.len());
+    for (index, mut entry) in adjugate.into_iter().enumerate() {
+        let multiplier = &multipliers[index % n];
+        if !multiplier.is_one() {
+            for (_, coefficient) in &mut entry.terms {
+                coefficient.re = coefficient.re.multiply(multiplier, ctx.run())?;
+            }
+        }
+        inverse.push(quotient(ctx, &mut domain, &entry, &determinant, &mut ring)?);
+    }
+    let guards = nonzero_condition(ctx, value)?.into_iter().collect();
+    Ok(Some(Square::Solved((inverse, guards))))
 }
