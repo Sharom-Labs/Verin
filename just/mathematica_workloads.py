@@ -149,7 +149,10 @@ def pydy(name: str) -> dict | None:
         for i in range(1, n + 1):
             k = shift + i
             rules += [f"l{i-1}->{i+2}", f"u{i}[t]->{k+1}",
-                      f"{sin(i)}->{2*k}/{1+k*k}", f"{cos(i)}->{1-k*k}/{1+k*k}"]
+                      f"{sin(i)}->{2*k}/{1+k*k}", f"{cos(i)}->{1-k*k}/{1+k*k}",
+                      f"Tan[q{i}[t]]->{2*k}/({1-k*k})", f"Cot[q{i}[t]]->({1-k*k})/{2*k}",
+                      f"Sec[q{i}[t]]->{1+k*k}/({1-k*k})", f"Csc[q{i}[t]]->{1+k*k}/{2*k}",
+                      f"q{i}[t]->2*ArcTan[{k}]"]
         points.append("{" + ",".join(rules) + "}")
     return item(f"m = {matrix(rows)}; b = {{{','.join(rhs)}}}; ps = {{{','.join(points)}}};",
                 "LinearSolve[m, b]", "sampled_linear_solve",

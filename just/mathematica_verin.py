@@ -20,7 +20,7 @@ NAMES = {
     "log": "Log", "exp": "Exp", "sin": "Sin", "cos": "Cos", "tan": "Tan",
     "arcsin": "ArcSin", "arccos": "ArcCos", "arctan": "ArcTan", "sinh": "Sinh", "sec": "Sec", "csc": "Csc", "cot": "Cot",
     "cosh": "Cosh", "tanh": "Tanh", "sqrt": "Sqrt", "abs": "Abs", "sign": "Sign",
-    "Rational": "Rational", "matrix": "List", "Tuple": "List", "FiniteSet": "List",
+    "Rational": "Rational", "Matrix": "Identity", "matrix": "List", "Tuple": "List", "FiniteSet": "List",
     "root_of": "verinRootOf", "Piecewise": "verinPiecewise", "Integer": "Identity",
 }
 CONSTANTS = {"pi": "Pi", "E": "E", "I": "I", "oo": "Infinity", "infinity": "Infinity", "nan": "Indeterminate"}
@@ -105,6 +105,8 @@ def to_wolfram(text: str) -> str:
                 position = _skip_group(text, position + len(method.group(1)))
             else:
                 raise ValueError(f"method call at {position}: {text[position:position + 30]!r}")
+        elif other in ("[", "]"):
+            output.append("{" if other == "[" else "}")
         elif other == "(":
             output.append("(")
             closers.append((")", len(output) - 1))

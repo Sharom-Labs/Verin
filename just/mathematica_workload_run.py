@@ -110,7 +110,7 @@ def check_code(kind: str, verin_result: str | None) -> str:
             return f'ok = False; detail = {_quote(str(error))};'
         load = f"c = ToExpression[{_quote(code)}]; "
         return load + ("ok = AllTrue[ps, Function[rules, With[{a = m /. rules, rhs = b /. rules, "
-                       "vc = Flatten[c /. rules], mc = Flatten[r /. rules]}, "
+                       "vc = Flatten[c /. rules], mc = TrigExpand[Flatten[r /. rules]]}, "
                        "Det[a] != 0 && Together[vc - mc] === ConstantArray[0, Length[b]] && "
                        "Together[a . vc - rhs] === ConstantArray[0, Length[b]]]]]; "
                        "detail = If[ok, \"agree and solve the equations at all three exact points\", \"sample mismatch\"];")

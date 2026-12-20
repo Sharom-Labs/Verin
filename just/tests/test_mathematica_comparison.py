@@ -25,3 +25,5 @@ class ComparisonTests(unittest.TestCase):
     def test_rational_matrix_answer_translates_as_nested_wolfram_lists(self):
         self.assertEqual(to_wolfram("matrix((Rational(1,2),), (0,))"),
                          "List[{Rational[1,2]},{0}]")
+        self.assertEqual(to_wolfram("Matrix([[Rational(1, 2)], [0]])"),
+                         "Identity[{{Rational[1,2]},{0}}]")
