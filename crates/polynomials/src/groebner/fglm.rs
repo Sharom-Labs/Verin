@@ -8,11 +8,12 @@ use std::collections::{BTreeSet, HashMap};
 use verin_arithmetic::{Integer, Rational};
 use verin_execution::Run;
 
-use crate::{Monomial, MonomialOrder, PolynomialError};
+use crate::{Monomial, PolynomialError};
 
-use super::reduction::Element;
+use super::coefficients::{Coefficients, Integers};
+use super::is_zero_dimensional;
+use super::reduction::{Element, remove_content};
 use super::sparse::Sparse;
-use super::{convert, is_zero_dimensional};
 
 // Bound the dense linear algebra and the temporary normal-form table, not the
 // size or shape of the input. Larger quotients use direct Buchberger.
@@ -31,7 +32,6 @@ pub(super) fn lex_basis(
     if source.len() == 1 && source[0].polynomial.is_constant() {
         return Ok(Some(vec![source[0].polynomial.clone()]));
     }
-    let variables = width - 1;
     let leaders: Vec<_> = source
         .iter()
         .map(|g| Monomial::from_slice(&g.polynomial.leading()[1..]))
@@ -39,7 +39,7 @@ pub(super) fn lex_basis(
     if !is_zero_dimensional(&leaders) {
         return Ok(None);
     }
-    let mut unit = vec![0; width];
+    let unit = vec![0; width];
     let mut staircase = vec![unit.clone()];
     let mut positions = HashMap::from([(unit.clone(), 0)]);
     let mut index = 0;
@@ -61,20 +61,20 @@ pub(super) fn lex_basis(
         }
         index += 1;
     }
-    let relations = source
-        .iter()
-        .map(|g| {
-            convert::monic(
-                &g.polynomial,
-                MonomialOrder::GradedReverseLexicographic,
-                run,
-            )
-        })
-        .collect::<Result<Vec<_>, _>>()?;
-    let rules = relations
-        .iter()
-        .map(convert::from_rational)
-        .collect::<Result<_, _>>()?;
+    let mut rules = Vec::with_capacity(source.len());
+    for g in source {
+        // Preserve the source order even when the variable permutation has
+        // already been undone on the exponents.
+        let g = &g.polynomial;
+        let mut rule = Sparse::with_capacity(width, g.len());
+        for i in 0..g.len() {
+            rule.push(
+                g.row(i),
+                Rational::new(g.coefficients[i].clone(), g.coefficients[0].clone(), run)?,
+            );
+        }
+        rules.push(rule);
+    }
     let dimension = positions.len();
     let mut forms = NormalForms {
         rules,
@@ -87,39 +87,51 @@ pub(super) fn lex_basis(
         return Ok(Some(result));
     }
 
-    // The queue keys omit total degree so their order is lexicographic.
-    let mut queue = BTreeSet::from([vec![0; variables]]);
+    // Lex compares only the exponents, without the total degree.
+    let key = |row: &[u32]| row[1..].to_vec();
+    let mut queue = BTreeSet::from([(key(&unit), unit)]);
     let mut standard = Vec::with_capacity(dimension);
     let mut pivots: Vec<Pivot> = Vec::with_capacity(dimension);
     let mut result: Basis = Vec::new();
-    while let Some(exponents) = queue.pop_first() {
+    let ring = Integers { run };
+    while let Some((_, unit)) = queue.pop_first() {
         run.check()?;
-        unit[1..].copy_from_slice(&exponents);
-        unit[0] = exponents
-            .iter()
-            .try_fold(0_u32, |a, &b| a.checked_add(b))
-            .ok_or(PolynomialError::ExponentOverflow)?;
         if result
             .iter()
             .any(|g| super::sparse::divides(g.leading(), &unit))
         {
             continue;
         }
-        let Some(mut row) = forms.of(&unit, 0)? else {
+        let Some(image) = forms.of(&unit, 0)? else {
             return Ok(None);
         };
-        let mut combination = vec![Rational::ZERO; standard.len() + 1];
-        combination[standard.len()] = Rational::ONE;
+        let (mut row, scale) = integral_row(&image, run)?;
+        let mut combination = vec![Integer::ZERO; standard.len() + 1];
+        combination[standard.len()] = scale;
         for pivot in &pivots {
-            let factor = row[pivot.column].clone();
-            subtract_multiple(&mut row, &pivot.row, &factor, run)?;
-            subtract_multiple(&mut combination, &pivot.combination, &factor, run)?;
+            if row[pivot.column].is_zero() {
+                continue;
+            }
+            let (s, t) = ring.elimination(&row[pivot.column], &pivot.row[pivot.column])?;
+            eliminate(&mut row, &pivot.row, s.as_ref(), &t, &ring)?;
+            eliminate(&mut combination, &pivot.combination, s.as_ref(), &t, &ring)?;
         }
         if let Some(column) = row.iter().position(|c| !c.is_zero()) {
-            let value = row[column].clone();
-            for c in row.iter_mut().chain(&mut combination) {
+            // Keep each pivot primitive across both its image and its lift.
+            let mut common = row[column].abs();
+            for c in row[column + 1..].iter().chain(&combination) {
+                if common == Integer::ONE {
+                    break;
+                }
                 if !c.is_zero() {
-                    *c = c.divide(&value, run)?;
+                    common = common.gcd(c, run)?;
+                }
+            }
+            if common != Integer::ONE {
+                for c in row[column..].iter_mut().chain(&mut combination) {
+                    if !c.is_zero() {
+                        *c = ring.divide_exact(c, &common)?;
+                    }
                 }
             }
             pivots.push(Pivot {
@@ -128,18 +140,19 @@ pub(super) fn lex_basis(
                 combination,
             });
             for next in children(&unit)? {
-                queue.insert(next[1..].to_vec());
+                queue.insert((key(&next), next));
             }
-            standard.push(unit.clone());
+            standard.push(unit);
         } else {
             let mut relation = Sparse::with_capacity(width, combination.len());
-            relation.push(&unit, Rational::ONE);
+            relation.push(&unit, combination.pop().expect("leading coefficient"));
             for (m, c) in standard.iter().zip(combination).rev() {
                 if !c.is_zero() {
                     relation.push(m, c);
                 }
             }
-            result.push(convert::cleared(&relation, run)?);
+            remove_content(&ring, &mut relation)?;
+            result.push(relation);
         }
     }
     result.reverse();
@@ -160,8 +173,52 @@ fn children(row: &[u32]) -> Result<impl Iterator<Item = Vec<u32>> + '_, Polynomi
 
 struct Pivot {
     column: usize,
-    row: Row,
-    combination: Row,
+    row: Vec<Integer>,
+    combination: Vec<Integer>,
+}
+
+pub(super) fn integral_row(
+    row: &Row,
+    run: &Run,
+) -> Result<(Vec<Integer>, Integer), PolynomialError> {
+    let ring = Integers { run };
+    let mut denominator = Integer::ONE;
+    for x in row {
+        let d = x.denominator();
+        if d != &Integer::ONE && d != &denominator {
+            let gcd = denominator.gcd(d, run)?;
+            denominator = ring.divide_exact(&denominator, &gcd)?.multiply(d, run)?;
+        }
+    }
+    let mut numerators = Vec::with_capacity(row.len());
+    for x in row {
+        numerators.push(if x.is_zero() {
+            Integer::ZERO
+        } else {
+            x.numerator()
+                .multiply(&ring.divide_exact(&denominator, x.denominator())?, run)?
+        });
+    }
+    Ok((numerators, denominator))
+}
+
+fn eliminate(
+    result: &mut [Integer],
+    row: &[Integer],
+    scale: Option<&Integer>,
+    factor: &Integer,
+    ring: &Integers<'_>,
+) -> Result<(), PolynomialError> {
+    for (i, out) in result.iter_mut().enumerate() {
+        if let Some(value) = row.get(i).filter(|c| !c.is_zero()) {
+            *out = ring.scaled_sum(scale, out, factor, &value.negate())?;
+        } else if !out.is_zero()
+            && let Some(scale) = scale
+        {
+            *out = out.multiply(scale, ring.run())?;
+        }
+    }
+    Ok(())
 }
 
 fn subtract_multiple(

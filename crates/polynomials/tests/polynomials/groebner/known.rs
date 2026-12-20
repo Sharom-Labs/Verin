@@ -324,3 +324,34 @@ fn lexicographic_basis_need_not_be_in_shape_position() {
         parse_all(LEX, 4, &["x^2 - 1", "y^2 - 2", "z^2 - 3", "w^2 - 5"]),
     );
 }
+
+#[test]
+fn mixed_bivariate_constraints_give_the_basis_in_the_requested_order() {
+    let _guard = start();
+    let inputs = ["x^4 - x - 1", "x^3*y - 1"];
+    assert_eq!(
+        basis(LEX, 2, &inputs),
+        parse_all(
+            LEX,
+            2,
+            &["x - y^3 - 2*y^2 + y - 1", "y^4 + y^3 - 3*y^2 + 3*y - 1"]
+        ),
+    );
+    for order in [GRADED, REVERSE] {
+        assert_eq!(
+            basis(order, 2, &inputs),
+            parse_all(
+                order,
+                2,
+                &[
+                    "y^3 + 2*y^2 - x - y + 1",
+                    "x^2 + y^2 - 2*x + 3*y - 1",
+                    "x*y - x + y"
+                ]
+            ),
+        );
+    }
+    // Removing the constants yields an entire line, not a finite quotient.
+    let inputs = ["x^4", "x^3*y"];
+    assert_eq!(basis(LEX, 2, &inputs), parse_all(LEX, 2, &inputs));
+}

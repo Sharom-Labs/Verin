@@ -20,23 +20,7 @@ struct Column {
 
 impl Column {
     fn from_rationals(row: &Row, run: &Run) -> Result<Self, PolynomialError> {
-        let mut denominator = Integer::ONE;
-        for x in row {
-            let d = x.denominator();
-            if d != &Integer::ONE && d != &denominator {
-                let gcd = denominator.gcd(d, run)?;
-                denominator = quotient(&denominator, &gcd, run)?.multiply(d, run)?;
-            }
-        }
-        let mut numerators = Vec::with_capacity(row.len());
-        for x in row {
-            numerators.push(if x.is_zero() {
-                Integer::ZERO
-            } else {
-                x.numerator()
-                    .multiply(&quotient(&denominator, x.denominator(), run)?, run)?
-            });
-        }
+        let (numerators, denominator) = super::fglm::integral_row(row, run)?;
         Ok(Self {
             numerators,
             denominator,
@@ -130,7 +114,11 @@ pub(super) fn basis(
         };
         powers.push(Column::from_rationals(&image, run)?);
     }
-    let Some((determinant, solutions)) = solve(&powers, n, run)? else {
+    let Some(Solution {
+        determinant,
+        numerators: solutions,
+    }) = solve(&powers, n, run)?
+    else {
         return Ok(None);
     };
     let mut result = Vec::with_capacity(width - 1);
@@ -166,13 +154,14 @@ pub(super) fn basis(
     Ok(Some(result))
 }
 
-/// Solve the first n columns against every remaining column. The solution
-/// numerators have common denominator equal to the (signed) last pivot.
-fn solve(
-    columns: &[Column],
-    n: usize,
-    run: &Run,
-) -> Result<Option<(Integer, Vec<Vec<Integer>>)>, PolynomialError> {
+struct Solution {
+    /// The common denominator of the solutions, equal to the signed last pivot.
+    determinant: Integer,
+    numerators: Vec<Vec<Integer>>,
+}
+
+/// Solve the first n columns against every remaining column.
+fn solve(columns: &[Column], n: usize, run: &Run) -> Result<Option<Solution>, PolynomialError> {
     let mut rows: Vec<Vec<_>> = (0..n)
         .map(|i| columns.iter().map(|c| c.numerators[i].clone()).collect())
         .collect();
@@ -213,7 +202,10 @@ fn solve(
         }
         solutions.push(solution);
     }
-    Ok(Some((last, solutions)))
+    Ok(Some(Solution {
+        determinant: last,
+        numerators: solutions,
+    }))
 }
 
 fn quotient(a: &Integer, b: &Integer, run: &Run) -> Result<Integer, PolynomialError> {
