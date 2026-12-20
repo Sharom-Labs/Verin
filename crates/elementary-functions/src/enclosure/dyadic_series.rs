@@ -31,8 +31,13 @@ impl<F> Series<'_, F> {
         if b - a == 1 {
             let (factor, weights) = (self.factors)(a);
             let q = Integer::from_u64(factor);
-            let sums =
-                weights.map(|w| Integer::from_u64(factor * w).shift_left(self.denominator_bits));
+            let sums = weights.map(|w| {
+                if w == 1 {
+                    q.shift_left(self.denominator_bits)
+                } else {
+                    Integer::from_u64(factor * w).shift_left(self.denominator_bits)
+                }
+            });
             return Ok(Split {
                 p: self.numerator.clone(),
                 q,
