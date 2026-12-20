@@ -355,6 +355,10 @@ def series(name: str) -> dict | None:
             p = n.split("/")[0]
             return item(f"f = {scale_puiseux(e)}; p = {p};", "Series[f, {t, 0, p}]", "puiseux_series_value",
                         "compare the same germ and order in the integer coordinate t = a^(1/15)")
+        if name == "tangent_of_sine":
+            return item(f"f = {_wolfram_calls(e)}; p = {n}; as = Cos[b+c+Sin[4]] != 0;",
+                        "Series[f, {a, 0, p}]", "guarded_series_value",
+                        "compare the polynomial and order away from the tangent poles at the center")
         return item(f"f = {_wolfram_calls(e)}; p = {n};", "Series[f, {a, 0, p}]", "series_value",
                     "compare the polynomial and the local series precision")
     return None

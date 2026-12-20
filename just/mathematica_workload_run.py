@@ -207,26 +207,35 @@ def check_code(kind: str, verin_result: str | None) -> str:
                 'detail = If[ok, "both checked against the shared derivative", "exact derivative check did not pass"];')
     if verin_result is None:
         return 'ok = Missing["no Verin result"]; detail = "";'
-    if kind in ("conditional_solutions", "cubic_fit_solutions", "series_value", "puiseux_series_value", "limit_values"):
+    if kind in ("conditional_solutions", "cubic_fit_solutions", "series_value", "puiseux_series_value", "guarded_series_value", "limit_values"):
         try:
             if kind in ("conditional_solutions", "cubic_fit_solutions"):
                 return _conditional_solutions(verin_result, cubic_fit=kind == "cubic_fit_solutions")
-            if kind in ("series_value", "puiseux_series_value"):
-                order = re.search(r"(?: \+ )?O\((.+)\)$", verin_result)
+            if kind in ("series_value", "puiseux_series_value", "guarded_series_value"):
+                series_text, _, guards = verin_result.partition("  (")
+                guarded = kind == "guarded_series_value"
+                if guarded != bool(guards) or (guards and not guards.endswith(")")):
+                    raise ValueError("unexpected or missing series guard")
+                order = re.search(r"(?: \+ )?O\((.+)\)$", series_text)
                 if not order:
                     raise ValueError("Verin did not report the series order")
-                polynomial = _pretty_wolfram(verin_result[:order.start()] or "0")
+                polynomial = _pretty_wolfram(series_text[:order.start()] or "0")
                 exponent = _pretty_wolfram(order[1]).replace("a^", "") if order[1] != "a" else "1"
                 if not re.fullmatch(r"[0-9/()]+", exponent):
                     raise ValueError("invalid Verin series order")
                 degree = exponent
                 domain = "True"
                 setup = f"cs = ToExpression[{_quote(polynomial)}]; "
+                extra = ""
+                if guarded:
+                    setup += f"cv = ToExpression[{_quote(_pretty_wolfram(guards[:-1]))}]; "
+                    extra = " && TrueQ[FullSimplify[Equivalent[cv, as]]]"
+                    domain = "as"
                 if kind == "puiseux_series_value":
                     setup += "cs = FullSimplify[cs /. a -> t^15, t > 0]; "
                     degree = f"15*({degree})"
                     domain = "t > 0"
-                return (setup + f"ok = Head[r] === SeriesData && TrueQ[r[[5]]/r[[6]] == {degree}] "
+                return (setup + f"ok = Head[r] === SeriesData && TrueQ[r[[5]]/r[[6]] == {degree}]{extra} "
                         f"&& TrueQ[FullSimplify[Expand[Normal[r] - cs], {domain}] === 0]; "
                         'detail = If[ok, "same terms and order", "series terms or order differ"];')
             limits = "{" + ", ".join(_pretty_wolfram(part) for part in result_parts(verin_result)) + "}"
