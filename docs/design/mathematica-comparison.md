@@ -82,7 +82,11 @@ differences are recorded per item: Verin attaches conditions (`det ≠ 0`,
 branch-cut guards on antiderivatives) where Mathematica answers the generic
 case. The `1/(a + b x²)` comparison explicitly asks `Integrate` for the two
 singular coefficient branches as well as the generic primitive and checks
-all three derivatives; it does not treat the generic answer as complete. Structural comparisons without a corresponding
+all three derivatives; it does not treat the generic answer as complete.
+The generic exact matrix inverse and linear-solve workloads check the
+determinant condition, compare the entries at their expected shape, and
+verify the original matrix equations.
+Structural comparisons without a corresponding
 built-in (such as common-subexpression lifting and the polynomial
 subresultant sequence) identify their Wolfram Language implementation in
 the workload notes. The two data-backed Jacobians require the same local
