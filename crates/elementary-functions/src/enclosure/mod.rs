@@ -6,6 +6,7 @@ mod balls;
 mod complex;
 mod constants;
 mod dyadic_series;
+mod error_functions;
 mod exponential;
 mod fast_atan;
 mod fast_constants;
@@ -42,6 +43,9 @@ use verin_arithmetic::{Ball, Dyadic, Integer};
 use verin_kernel::{Ctx, Error, ErrorKind, Value};
 
 use complex::Complex;
+pub(crate) use error_functions::{
+    complementary_error_function, error_function, imaginary_error_function,
+};
 pub(crate) use hooks::{
     arccos, arcosh, arcsin, arctan, arctan_xy, arsinh, artanh, cosh, sinh, tanh,
 };

@@ -23,6 +23,7 @@ pub enum Area {
     Algebra,
     AlgebraicNumbers,
     ElementaryFunctions,
+    SpecialFunctions,
     Conditions,
     LinearAlgebra,
     Calculus,
@@ -46,6 +47,7 @@ impl Area {
         Area::Algebra,
         Area::AlgebraicNumbers,
         Area::ElementaryFunctions,
+        Area::SpecialFunctions,
         Area::Conditions,
         Area::LinearAlgebra,
         Area::Calculus,
@@ -69,7 +71,7 @@ impl Area {
             Area::Numeric => "numeric",
             Area::Algebra => "algebra",
             Area::AlgebraicNumbers => "algebraic-numbers",
-            Area::ElementaryFunctions => "elementary-functions",
+            Area::ElementaryFunctions | Area::SpecialFunctions => "elementary-functions",
             Area::Conditions => "conditions",
             Area::LinearAlgebra => "linear-algebra",
             Area::Calculus => "calculus",
@@ -87,6 +89,10 @@ impl Area {
     /// The area as a snake-case identifier, used for generated file and
     /// module names: `elementary_functions`.
     pub fn module_name(self) -> String {
-        self.crate_suffix().replace('-', "_")
+        if self == Area::SpecialFunctions {
+            "special_functions".into()
+        } else {
+            self.crate_suffix().replace('-', "_")
+        }
     }
 }

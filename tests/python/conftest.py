@@ -21,6 +21,10 @@ def public_operation():
         if owner == "_RingElement":
             ring, x = v.PolynomialRing("reachability_x", coefficient_domain=v.Rationals)
             target = type(ring(x + 1))
+        elif owner.startswith("verin."):
+            from importlib import import_module
+
+            target = import_module(owner)
         elif owner == "OffsetScale":
             target = type(v.units.temperature.celsius)
         else:

@@ -385,6 +385,7 @@ verin_status verin_load_into(verin_context*, const char*, size_t, verin_value**)
 #include "verin/algebra.h"
 #include "verin/algebraic_numbers.h"
 #include "verin/elementary_functions.h"
+#include "verin/special_functions.h"
 #include "verin/conditions.h"
 #include "verin/linear_algebra.h"
 #include "verin/calculus.h"

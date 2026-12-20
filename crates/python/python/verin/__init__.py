@@ -141,6 +141,8 @@ _FREE_EXPORTS = [
 ]
 globals().update({name: getattr(_operations, name) for name in _FREE_EXPORTS})
 
+from verin import special as special  # noqa: E402
+
 
 def _rational(cls: type, numerator: int, denominator: int, *, budget=None) -> Expression:
     return _verin.rational(numerator, denominator, budget=budget)
@@ -247,6 +249,7 @@ class Decorations:
 
 
 __all__ = [
+    "special",
     "Attempt",
     "Approximation",
     "ComplexInterval",

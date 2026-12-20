@@ -82,6 +82,7 @@ impl Call<'_> {
             (CallStyle::Method, Some(r)) => format!("{r}.{member}({args})"),
             (CallStyle::Static { .. }, _) => format!("v.{}.{member}({args})", path.owner),
             (CallStyle::Constructor { .. }, _) => format!("v.{}({args})", path.owner),
+            _ if path.owner == "verin.special" => format!("v.special.{member}({args})"),
             _ => format!("v.{member}({args})"),
         };
         let call = if op.lazy == LazyForm::DeferredByDefault {
