@@ -70,14 +70,13 @@ pub(super) fn burst_pair(t: &Integer, scale: u64, run: &Run) -> Result<(Integer,
     let (mut sin, mut cos) = (Integer::ZERO, unit.clone());
     let mut error = 0u64;
     for (p, d) in super::dyadic_series::Chunks::new(&t.abs(), scale) {
-        let (s, c) = split_pair(&p, d, work, run)?;
         if error == 0 {
-            (sin, cos) = (s, c);
+            (sin, cos) = split_pair::<false>(&p, d, work, run)?;
         } else {
-            // Rotate by 1 + (c - 1) + i*s. Multiply only by the small
-            // components that differ from the identity. Translating by an
-            // exact grid point does not enlarge either truncation bound.
-            let delta = c.subtract(&unit);
+            // Rotate by 1 + (c - 1) + i*s. Split only the small
+            // components that differ from the identity. Translating by
+            // an exact grid point does not enlarge the truncation bound.
+            let (s, delta) = split_pair::<true>(&p, d, work, run)?;
             let a = cos.multiply(&delta, run)?;
             let b = sin.multiply(&s, run)?;
             let cross = cos.add(&sin).multiply(&delta.add(&s), run)?;
@@ -155,23 +154,31 @@ fn short_dyadic(
 ) -> Result<(Integer, Integer, u64)> {
     let guard = 3 * halves;
     let work = scale + guard;
-    let (s, c) = split_pair(p, d, work, run)?;
+    let (s, c) = split_pair::<false>(p, d, work, run)?;
     let (s, c) = square_pair(s, c, halves, work, run)?;
     // Tail plus division is <2 per component, hence <4 Euclidean;
     // the same 8-fold growth bound and final truncation as above apply.
     Ok((shift_right(&s, guard), shift_right(&c, guard), 5))
 }
 
-fn split_pair(p: &Integer, d: u64, work: u64, run: &Run) -> Result<(Integer, Integer)> {
+fn split_pair<const DELTA: bool>(
+    p: &Integer,
+    d: u64,
+    work: u64,
+    run: &Run,
+) -> Result<(Integer, Integer)> {
     let terms = taylor_length(d - bits(p), work + 1).div_ceil(2);
     let square = p.multiply(p, run)?.negate();
     // The base terms use (2j+1)!; weighting by 2j+1 yields the cosine
     // terms with denominator (2j)!. Evaluate both with one split tree.
     let [s, c] = super::dyadic_series::sums(
-        terms,
+        0..terms,
         (&square, 2 * d),
         [(p, d), (&Integer::ONE, 0)],
-        |j| ((2 * j + 2) * (2 * j + 3), [1, 2 * j + 1]),
+        |j| {
+            let cosine = if DELTA && j == 0 { 0 } else { 2 * j + 1 };
+            ((2 * j + 2) * (2 * j + 3), [1, cosine])
+        },
         work,
         run,
     )?;

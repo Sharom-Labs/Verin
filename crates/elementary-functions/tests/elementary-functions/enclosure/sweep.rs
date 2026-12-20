@@ -543,13 +543,23 @@ fn short_complex_tanh_encloses_an_independent_value() {
 #[ignore = "slow: independent high-precision trigonometric and exponential series"]
 fn high_precision_exp_encloses_a_complex_point() {
     with_ctx(|ctx| {
-        let bits = 2304;
-        let argument = Region::exact(ctx, &rational(ctx, 5, 4), &rational(ctx, 3, 8));
+        let short = Region::exact(ctx, &rational(ctx, 5, 4), &rational(ctx, 3, 8));
+        // Exercise exact nonzero chunks of both signs in the wide input.
+        let dyadic = Dyadic::power_of_two(-3)
+            .add(&Dyadic::power_of_two(-159))?
+            .subtract(&Dyadic::power_of_two(-4_101))?
+            .add(&Dyadic::power_of_two(-8_201))?;
+        let wide = Region {
+            real: Ball::from_dyadic(dyadic.negate()),
+            imaginary: Ball::from_dyadic(dyadic),
+        };
         let f = ctx.registry().function("exp").unwrap();
-        let actual = enclose(ctx, f, std::slice::from_ref(&argument), bits)?;
-        let reference = expected(Function::Exp, &argument, bits + 96).unwrap();
-        assert!(contains(&actual, &reference));
-        assert!(actual.narrower_than(bits as i64 - 8));
+        for (argument, bits) in [(short, 2_304), (wide, 8_448)] {
+            let actual = enclose(ctx, f, std::slice::from_ref(&argument), bits)?;
+            let reference = expected(Function::Exp, &argument, bits + 96).unwrap();
+            assert!(contains(&actual, &reference));
+            assert!(actual.narrower_than(bits as i64 - 8));
+        }
         Ok(())
     });
 }
