@@ -63,6 +63,30 @@ fn coprime_polynomials_have_gcd_one() {
 }
 
 #[test]
+fn sparse_maximum_exponent_needs_no_dense_allocation() {
+    let _test = verin_test_support::start();
+    for left in ["x^4294967295 + x + 1", "x^4294967295 + x*y + x + 1"] {
+        let left = sparse(2, left);
+        let right = sparse(2, "y + 1");
+        assert_eq!(
+            left.gcd(&right, &run()).unwrap(),
+            (sparse(2, "1"), left, right)
+        );
+    }
+}
+
+#[test]
+fn inexact_trial_can_exceed_the_sparse_exponent_range() {
+    let _test = verin_test_support::start();
+    let left = sparse(2, "x^2147483649 + y^2147483648 + y + 1");
+    let right = sparse(2, "x + y^2147483648 + y + 1");
+    assert_eq!(
+        left.gcd(&right, &run()).unwrap(),
+        (sparse(2, "1"), left, right)
+    );
+}
+
+#[test]
 fn graded_order_is_kept() {
     let _test = verin_test_support::start();
     let order = MonomialOrder::GradedReverseLexicographic;
