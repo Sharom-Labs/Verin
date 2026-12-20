@@ -116,6 +116,14 @@ when every member is proved different. Undecided equalities stay unknown.
   raise.
 - Indeterminates come only from rings:
   `R, x = PolynomialRing("x", coefficient_domain=Rationals)`, `x.ring` is `R`.
+- **Extension fields (approved 2026-12-19):** `F, a = FiniteField(9, generator="a")`
+  returns the field and its generator, like `PolynomialRing`. Elements are written
+  `2 + a`. The defining polynomial defaults to the Conway polynomial (the published
+  standard GAP, Magma, and Sage use), so saved elements keep their meaning; sizes
+  outside the tables require `modulus=`, given as a polynomial (`x**2 + 1` with `x`
+  from a ring over the prime field), never a coefficient tuple. Irreducibility and
+  degree are checked; fields with different moduli are never identified. A generator
+  need not generate the multiplicative group.
 - `Rationals`, `Integers`, `Reals`, and `Complexes` are both sets and their
   rings or fields, as in Lean. There are no `QQ` or `ZZ`. Finite fields are
   `FiniteField(q)`.
