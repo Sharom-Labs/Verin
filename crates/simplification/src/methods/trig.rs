@@ -4,11 +4,12 @@
 //! so none needs a condition (`tan` keeps its domain: `sin·cos⁻¹` is
 //! defined exactly where `tan` is).
 
-use verin_kernel::{BuiltinFunction, Error, Expr, FunctionId, NodeView};
+use verin_kernel::{BuiltinFunction, Error, Expr, FunctionId, IdMap, NodeView};
 
 use super::Tools;
 use crate::rewrite::{
-    Rewrite, arguments_of, call, factor_slice, factors, integer, product, small_integer, sum,
+    Rewrite, argument_of, arguments_of, call, factor_slice, factors, integer, power_parts, product,
+    relation, sign, small_integer, sum,
 };
 
 pub(crate) fn matching(
@@ -111,7 +112,7 @@ pub(super) fn squares(
             }
         }
     }
-    let mut candidates = Vec::new();
+    let mut candidates = tangent_squares(tools, list)?;
     for (hyperbolic, u) in arguments {
         let substitutions: &[(Kind, Substitution, &'static str)] = if hyperbolic {
             &[
@@ -156,6 +157,68 @@ pub(super) fn squares(
         }
     }
     tools.best(node, candidates)
+}
+
+/// Contract `c·tan(u)² + c` and `c·tan(u)² − c/cos(u)²`. The latter
+/// becomes `−c` only where the original cosine denominator is nonzero.
+fn tangent_squares(tools: &Tools<'_, '_>, list: &[Expr]) -> Result<Vec<Rewrite>, Error> {
+    use BuiltinFunction as B;
+
+    let ctx = tools.ctx;
+    let mut indices = None;
+    let mut candidates = Vec::new();
+    for (i, &term) in list.iter().enumerate() {
+        super::checkpoint(ctx, i)?;
+        let factors = factor_slice(ctx, &term)?;
+        for (j, &factor) in factors.iter().enumerate() {
+            super::checkpoint(ctx, j)?;
+            let (base, exponent) = power_parts(ctx, factor)?;
+            let Some(exponent) = exponent else { continue };
+            if small_integer(ctx, exponent)? != Some(2) {
+                continue;
+            }
+            let Some(u) = argument_of(ctx, base, B::Tan.id())? else {
+                continue;
+            };
+            if indices.is_none() {
+                let mut table = IdMap::default();
+                for (k, &term) in list.iter().enumerate() {
+                    super::checkpoint(ctx, k)?;
+                    table.insert(term, k);
+                }
+                indices = Some(table);
+            }
+            let table = indices.as_ref().unwrap();
+            let mut coefficient_parts = factors.to_vec();
+            coefficient_parts.remove(j);
+            let c = product(ctx, &coefficient_parts)?;
+            if !ctx.facts(c)?.is_finite_scalar() {
+                continue;
+            }
+            let cosine = ctx.construct_builtin(B::Cos, &[u])?;
+            let secant_square = ctx.power(cosine, integer(ctx, -2)?)?;
+            let minus_c = ctx.multiply(integer(ctx, -1)?, c)?;
+            let scaled_secant = ctx.multiply(c, secant_square)?;
+            let negative_secant = ctx.multiply(minus_c, secant_square)?;
+            for (partner, value, removes_pole) in
+                [(c, scaled_secant, false), (negative_secant, minus_c, true)]
+            {
+                let Some(&k) = table.get(&partner).filter(|&&k| k != i) else {
+                    continue;
+                };
+                let mut out = list.to_vec();
+                out[i] = value;
+                out.remove(k);
+                let mut output = sum(ctx, &out)?;
+                if removes_pole && !sign(ctx, cosine)?.nonzero {
+                    let condition = relation(ctx, B::NotEqual, cosine, integer(ctx, 0)?)?;
+                    output = ctx.guarded(output, &[condition])?;
+                }
+                candidates.push(Rewrite::new(output, &["Verin.Rules.simplifyTanSquare"]));
+            }
+        }
+    }
+    Ok(candidates)
 }
 
 #[derive(Clone, Copy, PartialEq, Eq)]

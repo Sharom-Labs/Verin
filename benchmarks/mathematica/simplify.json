@@ -276,7 +276,7 @@
     {
       "id": "rational-surd-square",
       "source": "sympy/simplify/tests/test_sqrtdenest.py::test_sqrtdenest_rec",
-      "expression": "sqrt((6*sqrt(2)+2*sqrt(22)+6*sqrt(11)+2)/11)",
+      "expression": "sqrt(6*sqrt(2)/11+2*sqrt(22)/11+6*sqrt(11)/11+2)",
       "reference": "sqrt(11)*(sqrt(2)+3+sqrt(11))/11"
     },
     {

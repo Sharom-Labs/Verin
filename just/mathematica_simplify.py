@@ -24,7 +24,9 @@ PAIRS = {"passes": "Simplify", "search": "FullSimplify"}
 CHECK = r"""
 Clear[comparisonEqual, comparisonFinite, comparisonWitness];
 comparisonEqual[a_, b_] := TrueQ[a === b] ||
-    TrueQ[Quiet[FullSimplify[a == b, TimeConstraint -> 1]]];
+    TrueQ[Quiet[FullSimplify[a == b, TimeConstraint -> 1]]] ||
+    (NumericQ[a] && NumericQ[b] && FreeQ[{a, b}, _Real] &&
+      TrueQ[TimeConstrained[Quiet[RootReduce[a - b]] === 0, 1, False]]);
 comparisonFinite[v_] := FreeQ[v, Indeterminate | _DirectedInfinity | Undefined | $Aborted] &&
     NumericQ[v];
 comparisonWitness[a_, b_] := Module[{diff = Quiet[N[a - b, 50]]},
@@ -38,8 +40,9 @@ DEFAULT_PROBES = (
 )
 
 
-def wl(text):
-    return f"ToExpression[{json.dumps(verin.to_wolfram(text), ensure_ascii=False)}]"
+def wl(text, *, held=False):
+    wrapper = ", InputForm, HoldComplete" if held else ""
+    return f"ToExpression[{json.dumps(verin.to_wolfram(text), ensure_ascii=False)}{wrapper}]"
 
 
 RELATIONS = {"equal_to": "Equal", "not_equal_to": "Unequal", "less_than": "Less",
@@ -87,7 +90,7 @@ def check(kernel_session, case, mathematica, rust):
     if not result.get("complete") or mathematica.get("result") == "$Aborted":
         return {"status": "incomplete", "detail": rust.get("error")}
     try:
-        candidate = wl(result["value"])
+        candidate = wl(result["value"], held=True)
         conditions = "{" + ", ".join(map(condition, result["conditions"])) + "}"
         # to_wolfram drops .assume; refuse to silently discard a nested guard.
         if any(".assume(" in text for text in [result["value"], *result["conditions"]]):
@@ -95,13 +98,16 @@ def check(kernel_session, case, mathematica, rust):
     except (KeyError, ValueError) as exc:
         return {"status": "untranslated", "detail": str(exc)}
     return kernel_session.run(f"""
-        source = {wl(case['expression'])}; expected = {wl(case['reference'])};
+        (* Substituting into an already evaluated expression can erase a
+           source pole, e.g. when Wolfram evaluates Cos[x] Tan[x] to Sin[x]. *)
+        sourceHeld = {wl(case['expression'], held=True)};
+        source = ReleaseHold[sourceHeld]; expected = {wl(case['reference'])};
         answer = ToExpression[{json.dumps(mathematica['result'], ensure_ascii=False)}];
-        candidate = {candidate}; conditions = {conditions};
+        candidateHeld = {candidate}; candidate = ReleaseHold[candidateHeld]; conditions = {conditions};
         comparisonPoints = {probes(case)};
         comparisonResults = Map[Function[point, Module[{{a, b, c, guards}},
-            a = Quiet[source /. point]; b = Quiet[answer /. point];
-            c = Quiet[candidate /. point];
+            a = Quiet[ReleaseHold[sourceHeld /. point]]; b = Quiet[answer /. point];
+            c = Quiet[ReleaseHold[candidateHeld /. point]];
             guards = Quiet[conditions /. point];
             {{comparisonWitness[a, c] && AllTrue[guards, TrueQ],
               comparisonFinite[a] && (!comparisonFinite[c] || MemberQ[guards, False]),

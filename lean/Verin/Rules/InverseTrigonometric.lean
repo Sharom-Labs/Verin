@@ -163,6 +163,14 @@ theorem arcsinNegative (x : ℝ) (hlow : -1 ≤ x) (hhigh : x < 0) :
 
 /- arccos. -/
 
+/-- The scaled defining logarithm of principal arccosine, including its
+    definedness condition in Verin's partial logarithm. -/
+theorem arccosFromLog (z c : ℂ) :
+    I * z + (1 - z ^ 2) ^ (1/2 : ℂ) ≠ 0 ∧
+    c * pi + (2 * c) * I * log (I * z + (1 - z ^ 2) ^ (1/2 : ℂ)) =
+      (2 * c) * arccos z := by
+  exact ⟨left_ne_zero_of_mul_eq_one (arcsinProduct z), by unfold arccos arcsin; ring⟩
+
 /-- The table values: `arccos (cos θ) = θ` on `[0, π]` (with the `cos`
     table theorems and `cosSupplement`). -/
 theorem arccosCos (θ : ℝ) (hlow : 0 ≤ θ) (hhigh : θ ≤ pi) : arccos (cos θ) = θ := by
