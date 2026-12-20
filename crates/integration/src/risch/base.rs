@@ -5,7 +5,10 @@ use crate::{field::RationalField, polynomial::Pair, rational::Factoring};
 use verin_kernel::Rational;
 use verin_polynomials::MultivariateIntegerPolynomial;
 
-fn dense(k: &RationalField<'_, '_>, p: &MultivariateIntegerPolynomial) -> Polynomial<Rational> {
+pub(super) fn dense(
+    k: &RationalField<'_, '_>,
+    p: &MultivariateIntegerPolynomial,
+) -> Polynomial<Rational> {
     let mut v = Vec::new();
     for (m, c) in p.terms() {
         let n = m.exponents()[0] as usize;

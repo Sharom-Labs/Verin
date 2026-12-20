@@ -231,6 +231,19 @@ fn power_with_polynomial_rate(session: &Session<'_, '_>) -> Result<String, Error
     )
 }
 
+fn algebraic_constant_exponential(session: &Session<'_, '_>) -> Result<String, Error> {
+    let x = declared(session.ctx(), "x", "Reals")?;
+    checked_primitive_with(
+        session,
+        x,
+        "(1+2*sqrt(2)*x^2+((1+sqrt(2))^2-3-2*sqrt(2))*x^7)*exp(sqrt(2)*x^2)",
+        IntegrateOptions {
+            method: IntegrateMethod::Risch,
+            ..Default::default()
+        },
+    )
+}
+
 fn parameter_absolute_logarithm(session: &Session<'_, '_>) -> Result<String, Error> {
     let x = declared(session.ctx(), "x", "Reals")?;
     declared(session.ctx(), "a", "Reals")?;
@@ -898,6 +911,7 @@ pub(crate) fn programs() -> Vec<(String, crate::session::Program)> {
         (
             "risch-power-with-polynomial-rate",
             power_with_polynomial_rate,
+            algebraic_constant_exponential,
         ),
         ("risch-high-order-normal-pole", high_order_risch_pole),
         (

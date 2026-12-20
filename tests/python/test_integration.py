@@ -285,6 +285,8 @@ def test_risch_descends_a_fractional_logarithmic_rate_through_exponentials():
     ("1/(1+log(x)^13)", "normal-pole residue"),
     ("x*exp(exp(x))", "Risch differential equation"),
     ("2^(x^2)", "Risch differential equation"),
+    ("exp(pi*x^2)", "Risch differential equation"),
+    ("exp(2^(1/3)*x^2)", "Risch differential equation"),
     ("(1+x^128*(129*(1+x^2)^2-2*x^2)/(1+x^2)^2)*exp(1/(1+x^2))", "Risch differential equation"),
     ("((2+exp(x^2))^14+(2+exp(x^2))-28*x*(x+1)*exp(x^2))/(2+exp(x^2))^15", "normal-pole residue"),
     ("exp(x+log(1+exp(exp(x)))/2+1/(1+log(1+exp(exp(x)))))/(1+log(1+exp(exp(x))))", "Risch differential equation"),
@@ -304,6 +306,25 @@ def test_risch_obstruction_is_reachable_from_the_incomplete_part(source, reason)
     assert attempt.method == "risch"
     assert attempt.outcome == "not elementary"
     assert reason in attempt.reason
+
+
+def test_risch_reduces_algebraic_constant_coefficients_before_bounding_degree():
+    source = Expression.parse(
+        "exp(sqrt(2)*x^2)*(1+2*sqrt(2)*x^2+((1+sqrt(2))^2-3-2*sqrt(2))*x^7)"
+    )
+    answer = source.integrate(x, method="risch")
+    assert answer.is_complete()
+    assert answer.derivative(x).expand() == source.expand()
+
+
+def test_risch_decides_a_polynomial_rate_over_a_selected_algebraic_root():
+    t = Symbol("t")
+    c = (t**3 - t - 1).root_of(t, 0)
+    value = Expression.parse("exp(t*x^2)").substitute({t: c})
+    (part,) = value.integrate(x, method="risch").incomplete_parts()
+    (attempt,) = part.attempts
+    assert attempt.outcome == "not elementary"
+    assert "Risch differential equation" in attempt.reason
 
 
 def test_risch_integrates_a_constant_base_raised_to_a_logarithm():
