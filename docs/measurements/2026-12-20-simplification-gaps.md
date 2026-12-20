@@ -244,3 +244,27 @@ The unrestricted factorial workloads are not rewritten as Gamma: that
 would change the exact-factorial domain. The two factored bilinear forms
 still tie under the engine's operation count; their one-leaf difference
 alone does not justify changing the global cost model.
+
+The release sweep at `38f1e339` reconfirmed 172 complete and stable
+answers. It reused the strict audit for identical values and conditions
+and checked the three changed answers against Mathematica 15.0.0:
+
+| Workload / strategy | Verin leaves: before → after | Mathematica leaves |
+|---|---:|---:|
+| Double-angle quotient / passes | 9 → 1 | 1 |
+| Oscillatory denominator / passes | 16 → 15 | 15 |
+| Oscillatory denominator / search | 16 → 15 | 15 |
+
+Positive size gaps fell from seven to four. No value or Verin domain
+failure was observed, and no eligible clock gap appeared against the saved
+Mathematica samples. The paired run below separately measured the three
+changed results in all six orders of baseline (`afc6b2a6`), candidate
+(`38f1e339`), and Mathematica, with three warmed samples per arm per order.
+These are medians; the new contractions trade a little more work for
+smaller values, not an across-the-board speedup.
+
+| Workload / strategy | Baseline ms | Candidate ms | Mathematica ms | Baseline M instr. | Candidate M instr. | Mathematica M instr. |
+|---|---:|---:|---:|---:|---:|---:|
+| Double-angle quotient / passes | 0.0177 | 0.0206 | 0.079 | 0.194 | 0.212 | 0.627 |
+| Oscillatory denominator / passes | 0.0431 | 0.0525 | 2.688 | 0.491 | 0.671 | 31.428 |
+| Oscillatory denominator / search | 0.0645 | 0.0783 | 11.227 | 0.731 | 0.939 | 130.198 |
