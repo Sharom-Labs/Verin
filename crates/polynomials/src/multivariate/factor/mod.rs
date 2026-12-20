@@ -7,6 +7,7 @@
 mod diophantine;
 mod hensel;
 mod leading;
+mod linear_projection;
 mod wang;
 
 use std::cmp::Ordering;
@@ -129,6 +130,27 @@ impl MultivariateIntegerPolynomial {
             return univariate_factorization(self, used[0], run, progress);
         }
         let lexicographic = self.with_order(MonomialOrder::Lexicographic);
+        if let Some(factored) = linear_projection::try_split(&lexicographic, order, run)? {
+            if let Some(slot) = progress {
+                *slot = Some(FactorProgress {
+                    content: factored.content.clone(),
+                    layers: factored
+                        .factors
+                        .iter()
+                        .map(|(factor, multiplicity)| FactorLayer {
+                            multiplicity: *multiplicity,
+                            factors: vec![factor.clone()],
+                            pending: Vec::new(),
+                        })
+                        .collect(),
+                });
+                if factored.factors.len() > 1 {
+                    notify();
+                    run.check()?;
+                }
+            }
+            return Ok(factored);
+        }
         let (content, layers) = lexicographic.square_free_decomposition(run)?;
         let mut progress = progress.map(|slot| slot.insert(FactorProgress::new(&content, &layers)));
         let mut entries: Vec<(
