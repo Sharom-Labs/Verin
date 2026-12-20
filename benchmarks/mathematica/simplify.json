@@ -348,7 +348,8 @@
       "id": "already-monomial",
       "source": "sympy/simplify/tests/test_simplify.py::test_simplify_expr",
       "expression": "A**2*s**4/(4*pi*k*m**3)",
-      "reference": "A**2*s**4/(4*pi*k*m**3)"
+      "reference": "A**2*s**4/(4*pi*k*m**3)",
+      "probe_defaults": {"A": "2/7", "k": "3/2", "m": "4/3", "s": "4/9"}
     },
     {
       "id": "zero-over-linear",
@@ -386,6 +387,7 @@
       "source": "sympy/simplify/tests/test_simplify.py::test_simplify_expr",
       "expression": "2*(1/n-cos(n*pi)/n)/pi",
       "reference": "2*(1-cos(pi*n))/(pi*n)",
+      "probe_defaults": {"n": "5/7"},
       "probes": [
         {
           "n": "3/4"

@@ -176,8 +176,10 @@ and mixed algebra/trigonometry budget tests.
 Both releases passed the stored-value comparisons and sampled domain checks
 on all 172 pairings. For numeric probes, the audit supplies values for both
 angles in the mixed tangent input and instantiates opaque functions without
-changing the separate symbolic comparison. An unresolved nonnumeric value
-is not evidence of an undefined source.
+changing the separate symbolic comparison. Each probe must bind every
+symbol in the held inputs, answers and conditions; missing bindings stop
+comparison with the workload and probe number, even if evaluation would
+cancel the symbol. The strict recheck of the saved answers changed no rankings.
 
 | Workload | Passes leaves: before → after | Search leaves: before → after | Simplify / FullSimplify leaves |
 |---|---:|---:|---:|
