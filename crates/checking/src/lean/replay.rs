@@ -132,7 +132,7 @@ pub fn lean_certify_with(
 /// Whether Lean's statement for `certificate`, with Verin's own `level`,
 /// covers its whole claim. For a gcd the statement is divisibility and a
 /// Bézout identity, not the normalization; for a factorization it is the
-/// identity, not the factors' irreducibility; a `cancel`'s gcd likewise.
+/// identity, not the factors' irreducibility.
 /// Those parts are exact computations Verin's checker makes, so Lean's
 /// verdict counts only when that checker proved the claim (R2 and R3 in
 /// docs/design/checker-extraction.md).

@@ -1,4 +1,4 @@
-//! Multifactor quadratic Hensel lifting. All nodes of the product tree
+//! Multifactor Hensel lifting. All nodes of the product tree
 //! are monic; only the root needs an inverse of the input's leading term.
 
 use crate::{IntegerPolynomial, ModularPolynomial, PolynomialError};
@@ -41,6 +41,12 @@ fn remainder(
     run: &Run,
 ) -> Result<IntegerPolynomial, PolynomialError> {
     let degree = divisor.degree().expect("monic divisor");
+    if let Some(m) = modulus.to_i64()
+        && m <= (1 << 26)
+        && degree <= 4096
+    {
+        return remainder_word(&product, divisor, m as u64, run);
+    }
     let mut coefficients = product.coefficients().to_vec();
     while coefficients.len() > degree {
         run.check()?;
@@ -58,6 +64,51 @@ fn remainder(
     reduce(&IntegerPolynomial::new(coefficients), modulus, run)
 }
 
+// Delay reduction until a coefficient is eliminated. Each slot receives
+// at most `degree` products, each below m²; the dispatch bounds ensure
+// that their sum, including the initial residue, fits in a word.
+fn remainder_word(
+    product: &IntegerPolynomial,
+    divisor: &IntegerPolynomial,
+    modulus: u64,
+    run: &Run,
+) -> Result<IntegerPolynomial, PolynomialError> {
+    let degree = divisor.coefficients().len() - 1;
+    let row: Vec<_> = divisor.coefficients()[..degree]
+        .iter()
+        .map(|c| remainder_u64(c, modulus))
+        .collect();
+    let mut output: Vec<_> = product
+        .coefficients()
+        .iter()
+        .map(|c| remainder_u64(c, modulus))
+        .collect();
+    while output.len() > degree {
+        run.check()?;
+        let top = output.pop().expect("leading term") % modulus;
+        if top != 0 {
+            let offset = output.len() - degree;
+            let factor = modulus - top;
+            for (x, &y) in output[offset..].iter_mut().zip(&row) {
+                *x += factor * y;
+            }
+        }
+    }
+    Ok(IntegerPolynomial::new(
+        output
+            .into_iter()
+            .map(|c| {
+                let c = c % modulus;
+                if c > modulus / 2 {
+                    Integer::from_u64(modulus - c).negate()
+                } else {
+                    Integer::from_u64(c)
+                }
+            })
+            .collect(),
+    ))
+}
+
 fn product(parts: &[ModularPolynomial], run: &Run) -> Result<ModularPolynomial, PolynomialError> {
     let mut result = parts[0].clone();
     for part in &parts[1..] {
@@ -65,6 +116,137 @@ fn product(parts: &[ModularPolynomial], run: &Run) -> Result<ModularPolynomial, 
         result = result.multiply(part, run)?;
     }
     Ok(result)
+}
+
+/// For modest precision, correct one base-p digit at a time. The two
+/// cofactors from extended Euclid over Fp never change. The corrections
+/// use only small residues even as the lifted factors grow.
+fn pair_linear(
+    target: &IntegerPolynomial,
+    left: &ModularPolynomial,
+    right: &ModularPolynomial,
+    precision: &Integer,
+    run: &Run,
+) -> Result<(IntegerPolynomial, IntegerPolynomial), PolynomialError> {
+    let p = left.modulus().value();
+    let prime = Integer::from_u64(p);
+    let mut modulus = prime.clone();
+    let g0 = left.to_symmetric_integer_polynomial();
+    let h0 = right.to_symmetric_integer_polynomial();
+    let (mut g, mut h) = (g0.clone(), h0.clone());
+    let (_, s, t) = left.extended_gcd(right, run)?;
+    let (s, t) = (
+        s.to_symmetric_integer_polynomial(),
+        t.to_symmetric_integer_polynomial(),
+    );
+    while modulus < *precision {
+        run.check()?;
+        let error = target.subtract(&g.multiply(&h, run)?);
+        let mut coefficients = Vec::with_capacity(error.coefficients().len());
+        for c in error.coefficients() {
+            run.check()?;
+            let digit = remainder_u64(&c.divide_floor(&modulus, run)?.0, p);
+            coefficients.push(Integer::from_u64(digit));
+        }
+        let error = IntegerPolynomial::new(coefficients);
+        let dg = remainder_word(&t.multiply(&error, run)?, &g0, p, run)?;
+        let dh = remainder_word(&s.multiply(&error, run)?, &h0, p, run)?;
+        g = g.add(&dg.scale(&modulus, run)?);
+        h = h.add(&dh.scale(&modulus, run)?);
+        modulus = modulus.multiply(&prime, run)?;
+    }
+    Ok((g, h))
+}
+
+// For small dense lifts, all intermediate coefficients fit in fixed-size
+// buffers. With precision <= 2^60 and length <= 128, even a full convolution
+// coefficient is below 2^127. Use nonnegative digits until final centering.
+fn pair_word(
+    target: &IntegerPolynomial,
+    left: &ModularPolynomial,
+    right: &ModularPolynomial,
+    precision: u64,
+    run: &Run,
+) -> Result<(IntegerPolynomial, IntegerPolynomial), PolynomialError> {
+    let p = left.modulus().value();
+    let (_, s, t) = left.extended_gcd(right, run)?;
+    let mut g = left.coefficients().to_vec();
+    let mut h = right.coefficients().to_vec();
+    let mut modulus = p;
+    let mut product = vec![0u128; g.len() + h.len() - 1];
+    let target: Vec<_> = target
+        .coefficients()
+        .iter()
+        .map(|c| remainder_u64(c, precision))
+        .collect();
+    let mut error = vec![0; product.len() - 1];
+    let mut work = Vec::new();
+    while modulus < precision {
+        run.check()?;
+        let next = modulus * p;
+        product.fill(0);
+        for (i, &a) in g.iter().enumerate() {
+            for (slot, &b) in product[i..].iter_mut().zip(&h) {
+                *slot += u128::from(a) * u128::from(b);
+            }
+        }
+        for (i, slot) in error.iter_mut().enumerate() {
+            let actual = (product[i] % u128::from(next)) as u64;
+            let expected = target.get(i).copied().unwrap_or(0) % next;
+            *slot = (expected + next - actual) / modulus % p;
+        }
+        add_digit(&error, &t, left, &mut g, modulus, &mut work, run)?;
+        add_digit(&error, &s, right, &mut h, modulus, &mut work, run)?;
+        modulus = next;
+    }
+    let center = |row: Vec<u64>| {
+        IntegerPolynomial::new(
+            row.into_iter()
+                .map(|value| {
+                    if value > precision / 2 {
+                        Integer::from_u64(precision - value).negate()
+                    } else {
+                        Integer::from_u64(value)
+                    }
+                })
+                .collect(),
+        )
+    };
+    Ok((center(g), center(h)))
+}
+
+fn add_digit(
+    error: &[u64],
+    cofactor: &ModularPolynomial,
+    divisor: &ModularPolynomial,
+    output: &mut [u64],
+    place: u64,
+    work: &mut Vec<u64>,
+    run: &Run,
+) -> Result<(), PolynomialError> {
+    let p = divisor.modulus().value();
+    let row = &divisor.coefficients()[..output.len() - 1];
+    work.clear();
+    work.resize(error.len() + cofactor.coefficients().len() - 1, 0);
+    for (i, &a) in cofactor.coefficients().iter().enumerate() {
+        for (slot, &b) in work[i..].iter_mut().zip(error) {
+            *slot += a * b;
+        }
+    }
+    while work.len() > row.len() {
+        run.check()?;
+        let top = work.pop().expect("nonempty correction") % p;
+        if top != 0 {
+            let offset = work.len() - row.len();
+            for (slot, &c) in work[offset..].iter_mut().zip(row) {
+                *slot += (p - top) * c;
+            }
+        }
+    }
+    for (slot, &digit) in output.iter_mut().zip(work.iter()) {
+        *slot += (digit % p) * place;
+    }
+    Ok(())
 }
 
 /// Maintain F = gh and sg + th = 1 modulo m, with deg s < deg h and
@@ -76,6 +258,19 @@ fn pair(
     precision: &Integer,
     run: &Run,
 ) -> Result<(IntegerPolynomial, IntegerPolynomial), PolynomialError> {
+    if target.coefficients().len() <= 128
+        && left.modulus().value() <= 61
+        && precision.bit_length() <= 60
+        && let Some(precision) = precision.to_i64()
+    {
+        return pair_word(target, left, right, precision as u64, run);
+    }
+    if target.coefficients().len() <= 4096
+        && left.modulus().value() <= 61
+        && precision.bit_length() <= 128
+    {
+        return pair_linear(target, left, right, precision, run);
+    }
     let mut modulus = Integer::from_u64(left.modulus().value());
     let mut g = left.to_symmetric_integer_polynomial();
     let mut h = right.to_symmetric_integer_polynomial();
@@ -84,7 +279,7 @@ fn pair(
     let mut t = second.to_symmetric_integer_polynomial();
     while modulus < *precision {
         run.check()?;
-        modulus = modulus.multiply(&modulus, run)?;
+        modulus = modulus.multiply(&modulus, run)?.min(precision.clone());
         // The error is a multiple of the old modulus, so its square
         // vanishes. Solve h*dg + g*dh = error separately modulo g and h.
         let residual = reduce(&target.subtract(&g.multiply(&h, run)?), &modulus, run)?;
@@ -135,6 +330,7 @@ fn tree(
 pub(super) fn lift(
     input: &IntegerPolynomial,
     parts: &[ModularPolynomial],
+    extra_bits: u64,
     run: &Run,
 ) -> Result<(Integer, Vec<IntegerPolynomial>), PolynomialError> {
     let mut norm = Integer::ZERO;
@@ -142,13 +338,20 @@ pub(super) fn lift(
         run.check()?;
         norm = norm.add(&value.abs());
     }
-    let leading = input.leading_coefficient();
-    let exponent =
-        u32::try_from(input.coefficients().len()).map_err(|_| PolynomialError::ExponentOverflow)?;
-    let two = Integer::from_i64(2);
     let bound = norm
-        .multiply(&leading, run)?
-        .multiply(&two.power(exponent, run)?, run)?;
+        .multiply(&input.leading_coefficient(), run)?
+        .shift_left(input.coefficients().len() as u64 + extra_bits);
+    lift_above(input, parts, &bound, run)
+}
+
+pub(super) fn lift_above(
+    input: &IntegerPolynomial,
+    parts: &[ModularPolynomial],
+    bound: &Integer,
+    run: &Run,
+) -> Result<(Integer, Vec<IntegerPolynomial>), PolynomialError> {
+    let leading = input.leading_coefficient();
+    let two = Integer::from_i64(2);
     let field = parts[0].modulus();
     let mut modulus = Integer::from_u64(field.value());
     let residue = remainder_u64(&leading, field.value());
@@ -157,9 +360,20 @@ pub(super) fn lift(
             .inverse(residue)
             .ok_or(PolynomialError::NotInvertible)?,
     );
-    while modulus <= bound {
+    let prime = modulus.clone();
+    while modulus <= *bound {
         run.check()?;
-        modulus = modulus.multiply(&modulus, run)?;
+        let square = modulus.multiply(&modulus, run)?;
+        if square > *bound {
+            let mut next = modulus.multiply(&prime, run)?;
+            while next <= *bound {
+                run.check()?;
+                next = next.multiply(&prime, run)?;
+            }
+            modulus = next;
+        } else {
+            modulus = square;
+        }
         if leading != Integer::ONE {
             let correction = two.subtract(&leading.multiply(&inverse, run)?);
             inverse = centered(&inverse.multiply(&correction, run)?, &modulus, run)?;

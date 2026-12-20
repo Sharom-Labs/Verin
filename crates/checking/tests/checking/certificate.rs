@@ -114,11 +114,13 @@ fn an_assume_certificate_cites_the_rules_the_rebuild_used() {
                 .cites
                 .contains(&theorem("Verin.Rules.nonnegativeTower"))
         );
-        // State the original comparison under the hypothesis, not the
-        // reflexive comparison obtained by rewriting its left-hand side.
-        let equation = relation(ctx, BuiltinFunction::Equal, root, x);
-        let implication = relation(ctx, BuiltinFunction::Implies, condition, equation);
-        assert_eq!(certificate.claim, ctx.guarded(implication, &[condition])?);
+        // The original expression stays on the left, restricted by the
+        // assumption. Compare its domain and value to the actual result.
+        let input = ctx.guarded(root, &[condition])?;
+        assert_eq!(
+            certificate.claim,
+            ctx.claim_call(BuiltinFunction::Equal, &[input, result])?
+        );
         assert_eq!(level, EvidenceLevel::NumericallyChecked);
         Ok(())
     });
@@ -193,6 +195,172 @@ fn a_replace_matching_claim_is_conditional_on_its_rules() {
         };
         assert_eq!(function, BuiltinFunction::Implies.id());
         assert_ne!(level, EvidenceLevel::VerinProved);
+        Ok(())
+    });
+}
+
+/// Trial answers must not become the premises of the theorem about them.
+#[test]
+fn recorded_assumptions_refute_wrong_values_and_domains() {
+    with_ctx(|ctx| {
+        let x = symbol(ctx, "x");
+        let zero = int(ctx, 0);
+        let one = int(ctx, 1);
+        let positive = relation(ctx, BuiltinFunction::Greater, x, zero);
+        let above_one = relation(ctx, BuiltinFunction::Greater, x, one);
+        let input = [Value::Expr(x), Value::Expr(positive), Value::Bool(false)];
+        for bad in [
+            ctx.guarded(ctx.add(x, one)?, &[positive])?,
+            x,
+            ctx.guarded(x, &[above_one])?,
+        ] {
+            let (_, recording) = record(ctx, |ctx| {
+                ctx.record(|| Step {
+                    operation: ctx.operation("assume").unwrap(),
+                    inputs: input.to_vec(),
+                    output: Value::Expr(bad),
+                    rule: None,
+                    certificate: None,
+                });
+            });
+            let error = recording.certify(ctx, bad).unwrap_err();
+            assert!(
+                matches!(error.kind, ErrorKind::ClaimRefuted { .. }),
+                "{error:?}"
+            );
+        }
+        Ok(())
+    });
+}
+
+#[test]
+fn simplify_identity_header_cannot_lower_a_result_guard_to_a_premise() {
+    with_ctx(|ctx| {
+        let x = symbol(ctx, "x");
+        let one = int(ctx, 1);
+        let positive = relation(ctx, BuiltinFunction::Greater, x, int(ctx, 0));
+        let above_one = relation(ctx, BuiltinFunction::Greater, x, one);
+        let input = ctx.guarded(x, &[positive])?;
+        let tuple = |items: &[Expr]| ctx.construct_builtin(BuiltinFunction::Tuple, items);
+        for (bare, guards) in [
+            (ctx.add(x, one)?, &[positive][..]),
+            (x, &[][..]),
+            (x, &[above_one][..]),
+        ] {
+            let result = ctx.guarded(bare, guards)?;
+            let claim = verin_checking::certificate::claim(
+                ctx,
+                "simplify",
+                &[Value::Expr(input)],
+                &Value::Expr(result),
+            )?;
+            let mut certificate = rewrite_chain(ctx, claim, &[])?;
+            certificate
+                .payload
+                .push(tuple(&[x, bare, tuple(&[positive])?, tuple(guards)?])?);
+            let bytes = verin_format::write_certificate(ctx, &certificate)?;
+            let decoded = verin_format::read_certificate(ctx, &bytes)?;
+            let error = verin_checking::check_certificate(ctx, &decoded).unwrap_err();
+            assert!(
+                matches!(error.kind, ErrorKind::ClaimRefuted { .. }),
+                "{error:?}"
+            );
+        }
+        Ok(())
+    });
+}
+
+#[test]
+fn a_rewrite_step_cannot_assume_its_output_guard() {
+    with_ctx(|ctx| {
+        let x = int(ctx, 2);
+        let guard = relation(ctx, BuiltinFunction::Less, x, int(ctx, 1));
+        let output = ctx.guarded(x, &[guard])?;
+        let step = step(
+            ctx,
+            vec![x, int(ctx, 1)],
+            output,
+            &["Verin.Rules.exponentOne"],
+        );
+        // Even a true overall equation must not lend evidence to a false step.
+        let claim = relation(ctx, BuiltinFunction::Equal, x, x);
+        let certificate = rewrite_chain(ctx, claim, &[step])?;
+        let error = verin_checking::check_certificate(ctx, &certificate).unwrap_err();
+        assert!(
+            matches!(error.kind, ErrorKind::ClaimRefuted { .. }),
+            "{error:?}"
+        );
+        Ok(())
+    });
+}
+
+#[test]
+fn a_legacy_outer_guard_cannot_certify_a_narrowed_result() {
+    with_ctx(|ctx| {
+        let x = symbol(ctx, "x");
+        let equality = ctx.claim_call(BuiltinFunction::Equal, &[x, x])?;
+        let guard = relation(ctx, BuiltinFunction::Greater, x, int(ctx, 1));
+        let legacy = rewrite_chain(ctx, ctx.guarded(equality, &[guard])?, &[])?;
+        let bytes = verin_format::write_certificate(ctx, &legacy)?;
+        let decoded = verin_format::read_certificate(ctx, &bytes)?;
+        assert!(verin_checking::check_certificate(ctx, &decoded).is_err());
+        assert!(verin_checking::lean::lean_claim(ctx, &decoded).is_err());
+        Ok(())
+    });
+}
+
+#[test]
+fn a_serialized_operation_step_only_certifies_its_own_answer() {
+    use verin_checking::{RecordedStep, check_operation_step};
+    use verin_format::{read_steps, write_steps};
+    with_ctx(|ctx| {
+        let x = symbol(ctx, "x");
+        let (one, two, negative_one) = (int(ctx, 1), int(ctx, 2), int(ctx, -1));
+        let a = ctx.add(ctx.power(x, two)?, negative_one)?;
+        let b = ctx.add(x, negative_one)?;
+        let expr = ctx.multiply(a, ctx.power(b, negative_one)?)?;
+        let inputs = vec![Value::Expr(expr)];
+        let (answer, log) = record(ctx, |ctx| ctx.call_named("cancel", &inputs));
+        let Value::Expr(answer) = answer? else {
+            panic!("cancel must return an expression");
+        };
+        let cert = log.certificate(ctx, answer)?;
+        let NodeView::Guarded { value, conditions } = ctx.view(answer)? else {
+            panic!("cancel must retain the pole");
+        };
+        let extra = relation(ctx, BuiltinFunction::NotEqual, x, int(ctx, 0));
+        for (index, output) in [
+            answer,
+            ctx.guarded(ctx.add(value, one)?, conditions)?,
+            value,
+            ctx.guarded(answer, &[extra])?,
+        ]
+        .into_iter()
+        .enumerate()
+        {
+            let encoded = write_steps(
+                ctx,
+                &[RecordedStep::Operation(Step {
+                    operation: ctx.operation("cancel").unwrap(),
+                    inputs: inputs.clone(),
+                    output: Value::Expr(output),
+                    rule: None,
+                    certificate: Some(cert.clone()),
+                })],
+            )?;
+            let decoded = read_steps(ctx, &encoded)?;
+            let [RecordedStep::Operation(step)] = decoded.as_slice() else {
+                panic!("expected one operation step");
+            };
+            assert_eq!(
+                check_operation_step(ctx, step)?,
+                if index == 0 {
+                    EvidenceLevel::VerinProved
+                } else {
+                    EvidenceLevel::Unsupported
+                }
+            );
+        }
         Ok(())
     });
 }

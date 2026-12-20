@@ -13,7 +13,7 @@
 //! with nothing in common are common (cancelling fractions whose numerator
 //! and denominator are already coprime).
 
-use std::sync::OnceLock;
+use std::{collections::BTreeMap, sync::OnceLock};
 
 use verin_execution::Run;
 use verin_number_theory::{Modulus, remainder_u64};
@@ -31,8 +31,17 @@ pub(crate) fn coprime(
     b: &MultivariateIntegerPolynomial,
     run: &Run,
 ) -> Result<bool, PolynomialError> {
+    run.check()?;
     let left_degrees = degrees(a);
     let right_degrees = degrees(b);
+    let shared: Vec<_> = left_degrees
+        .iter()
+        .zip(&right_degrees)
+        .map(|(&l, &r)| l.min(r))
+        .collect();
+    if shared.iter().all(|&degree| degree == 0) {
+        return Ok(true);
+    }
     // Finding the prime is a primality search: do it once.
     static PRIME: OnceLock<u64> = OnceLock::new();
     let prime = *PRIME.get_or_init(|| {
@@ -40,62 +49,180 @@ pub(crate) fn coprime(
         previous_prime(&mut candidate)
     });
     let modulus = Modulus::new(prime).expect("a prime is a modulus");
-    let points = points(modulus, a.variable_count());
-    let maximum = left_degrees
-        .iter()
-        .chain(&right_degrees)
-        .copied()
-        .max()
-        .unwrap_or(0) as usize;
-    let powers: Vec<Vec<u64>> = points
-        .iter()
-        .map(|&point| {
-            let mut row = Vec::with_capacity(maximum + 1);
-            let mut value = 1;
-            for _ in 0..=maximum {
-                row.push(value);
-                value = modulus.multiply(value, point);
-            }
-            row
-        })
-        .collect();
-    for variable in 0..a.variable_count() {
+    let evaluation = Evaluation::new(modulus, a.variable_count(), &shared, run)?;
+    for (variable, &degree) in shared.iter().enumerate() {
         run.check()?;
-        let degree = left_degrees[variable].min(right_degrees[variable]);
         if degree == 0 {
             continue;
         }
-        let left = image(a, variable, left_degrees[variable], &powers, modulus);
-        let right = image(b, variable, right_degrees[variable], &powers, modulus);
-        let kept = left.degree() == Some(left_degrees[variable] as usize)
-            || right.degree() == Some(right_degrees[variable] as usize);
-        if !kept || left.gcd_only(&right, run)?.degree() != Some(0) {
-            return Ok(false);
+        let (left_degree, right_degree) = (left_degrees[variable], right_degrees[variable]);
+        if left_degree.max(right_degree) <= 16_384 {
+            let left = evaluation.dense(a, variable, left_degree);
+            let right = evaluation.dense(b, variable, right_degree);
+            let kept = left.degree() == Some(left_degree as usize)
+                || right.degree() == Some(right_degree as usize);
+            if !kept || left.gcd_only(&right, run)?.degree() != Some(0) {
+                return Ok(false);
+            }
+        } else {
+            // A sparse input can have billions of degrees but only a few
+            // terms. Try cheap sparse proofs rather than densifying it.
+            let left = evaluation.sparse(a, variable, run)?;
+            let right = evaluation.sparse(b, variable, run)?;
+            let kept = left.last_key_value().map(|(&d, _)| d) == Some(left_degree)
+                || right.last_key_value().map(|(&d, _)| d) == Some(right_degree);
+            if !kept || !sparse_coprime(&left, &right, modulus, run)? {
+                return Ok(false);
+            }
         }
     }
     Ok(true)
 }
 
-/// `p` in `x_variable` alone, every other variable at its point.
-fn image(
-    p: &MultivariateIntegerPolynomial,
-    variable: usize,
-    degree: u32,
-    powers: &[Vec<u64>],
+struct Evaluation {
     modulus: Modulus,
-) -> ModularPolynomial {
-    let mut coefficients = vec![0; degree as usize + 1];
-    for (monomial, coefficient) in p.terms() {
-        let mut value = remainder_u64(coefficient, modulus.value());
-        for (index, &exponent) in monomial.exponents().iter().enumerate() {
-            if index != variable {
-                value = modulus.multiply(value, powers[index][exponent as usize]);
+    points: Vec<u64>,
+    powers: Vec<Vec<u64>>,
+}
+
+impl Evaluation {
+    fn new(
+        modulus: Modulus,
+        count: usize,
+        shared: &[u32],
+        run: &Run,
+    ) -> Result<Self, PolynomialError> {
+        let points = points(modulus, count);
+        let mut powers = Vec::with_capacity(count);
+        for (&point, &degree) in points.iter().zip(shared) {
+            run.check()?;
+            if degree == 0 {
+                powers.push(Vec::new());
+            } else {
+                let mut row = Vec::with_capacity(degree.min(256) as usize + 1);
+                let mut value = 1;
+                for _ in 0..=degree.min(256) {
+                    row.push(value);
+                    value = modulus.multiply(value, point);
+                }
+                powers.push(row);
             }
         }
-        let slot = &mut coefficients[monomial.exponents()[variable] as usize];
-        *slot = modulus.add(*slot, value);
+        Ok(Self {
+            modulus,
+            points,
+            powers,
+        })
     }
-    ModularPolynomial::new(modulus, coefficients)
+
+    fn term(
+        &self,
+        monomial: &crate::Monomial,
+        coefficient: &verin_arithmetic::Integer,
+        variable: usize,
+    ) -> u64 {
+        let mut value = remainder_u64(coefficient, self.modulus.value());
+        for (index, &exponent) in monomial.exponents().iter().enumerate() {
+            if index != variable && exponent != 0 {
+                let power = self.powers[index]
+                    .get(exponent as usize)
+                    .copied()
+                    .unwrap_or_else(|| self.modulus.power(self.points[index], u64::from(exponent)));
+                value = self.modulus.multiply(value, power);
+            }
+        }
+        value
+    }
+
+    fn dense(
+        &self,
+        p: &MultivariateIntegerPolynomial,
+        variable: usize,
+        degree: u32,
+    ) -> ModularPolynomial {
+        let mut coefficients = vec![0; degree as usize + 1];
+        for (monomial, coefficient) in p.terms() {
+            let slot = &mut coefficients[monomial.exponents()[variable] as usize];
+            *slot = self
+                .modulus
+                .add(*slot, self.term(monomial, coefficient, variable));
+        }
+        ModularPolynomial::new(self.modulus, coefficients)
+    }
+
+    fn sparse(
+        &self,
+        p: &MultivariateIntegerPolynomial,
+        variable: usize,
+        run: &Run,
+    ) -> Result<Image, PolynomialError> {
+        let mut coefficients = BTreeMap::new();
+        for (monomial, coefficient) in p.terms() {
+            run.check()?;
+            let exponent = monomial.exponents()[variable];
+            let slot = coefficients.entry(exponent).or_default();
+            *slot = self
+                .modulus
+                .add(*slot, self.term(monomial, coefficient, variable));
+        }
+        coefficients.retain(|_, value| *value != 0);
+        Ok(coefficients)
+    }
+}
+
+type Image = BTreeMap<u32, u64>;
+
+fn sparse_coprime(
+    left: &Image,
+    right: &Image,
+    field: Modulus,
+    run: &Run,
+) -> Result<bool, PolynomialError> {
+    let (Some((&ld, &lc)), Some((&rd, &rc))) = (left.last_key_value(), right.last_key_value())
+    else {
+        return Ok(false);
+    };
+    if ld == 0 || rd == 0 {
+        return Ok(true);
+    }
+    if ld == 1 || rd == 1 {
+        let (line, other) = if ld == 1 {
+            (left, right)
+        } else {
+            (right, left)
+        };
+        let root = field
+            .divide(field.negate(line.get(&0).copied().unwrap_or(0)), line[&1])
+            .expect("nonzero leading term in a prime field");
+        let mut value = 0;
+        for (&power, &coefficient) in other {
+            run.check()?;
+            value = field.add(
+                value,
+                field.multiply(coefficient, field.power(root, u64::from(power))),
+            );
+        }
+        return Ok(value != 0);
+    }
+    // Equal degrees: one fraction-free Euclidean step may already leave a
+    // nonzero constant. Compare the nonconstant streams without a new map.
+    if ld != rd
+        || field.multiply(rc, left.get(&0).copied().unwrap_or(0))
+            == field.multiply(lc, right.get(&0).copied().unwrap_or(0))
+    {
+        return Ok(false);
+    }
+    let mut a = left.range(1..);
+    let mut b = right.range(1..);
+    loop {
+        run.check()?;
+        match (a.next(), b.next()) {
+            (None, None) => return Ok(true),
+            (Some((p, &l)), Some((q, &r)))
+                if p == q && field.multiply(rc, l) == field.multiply(lc, r) => {}
+            _ => return Ok(false),
+        }
+    }
 }
 
 /// Fixed pseudo-random points: any point not making a leading coefficient

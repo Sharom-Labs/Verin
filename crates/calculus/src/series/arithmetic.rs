@@ -1,13 +1,13 @@
 //! Arithmetic on jets in the same expansion coordinate. Never treat a
 //! missing coefficient as zero at or above the input remainder.
 
-use verin_kernel::{Ctx, Error, ErrorKind, NodeView, Value};
+use verin_kernel::{Ctx, Error, ErrorKind, Expr, NodeView, Value};
 
 use super::coefficient::{Arithmetic, Coefficient};
 use super::expand::Expander;
 use super::operations::{MAX_ORDER, stored};
 use super::point::Place;
-use super::truncated::{Series, gcd};
+use super::truncated::{Bound, Series, gcd};
 use super::{build, infinite, series_of};
 
 pub(crate) fn add(ctx: &Ctx<'_>, args: &[Value]) -> Result<Value, Error> {
@@ -52,13 +52,18 @@ fn binary(ctx: &Ctx<'_>, args: &[Value], product: bool) -> Result<Value, Error> 
             let Value::Expr(source) = args[0] else {
                 return Err(crate::invalid("series", "expected a series source"));
             };
-            let (other, extra, _) = series_of(
-                ctx,
-                source,
-                place,
-                finite.series.order,
-                finite.series.denominator,
-            )?;
+            let (other, extra) = if product {
+                product_prefix(ctx, source, place, &finite.series)?
+            } else {
+                let (other, extra, _) = series_of(
+                    ctx,
+                    source,
+                    place,
+                    finite.series.order,
+                    finite.series.denominator,
+                )?;
+                (other, extra)
+            };
             ((place, finite.series, guards), other, extra)
         }
         (None, None) => {
@@ -70,22 +75,7 @@ fn binary(ctx: &Ctx<'_>, args: &[Value], product: bool) -> Result<Value, Error> 
         (Some(_), Some(_)) => unreachable!("handled two infinite series above"),
     };
     guards.extend(extra);
-    let q =
-        i128::from(a.denominator / gcd(a.denominator, b.denominator)) * i128::from(b.denominator);
-    if q > i128::from(MAX_ORDER)
-        || [&a, &b].into_iter().any(|s| {
-            let scale = q / i128::from(s.denominator);
-            [s.start, if s.is_exact() { s.start } else { s.order }]
-                .into_iter()
-                .any(|e| (i128::from(e) * scale).abs() > i128::from(MAX_ORDER))
-                || (s.coefficients.len() as i128) * scale > i128::from(MAX_ORDER)
-        })
-    {
-        return Err(Error::new(
-            ErrorKind::PrecisionNotReached,
-            "combined series grid exceeds the precision limit",
-        ));
-    }
+    check_grid(&a, &b)?;
     let arithmetic = Arithmetic::new(ctx);
     let result = if product {
         // Stored jets omit the logarithmic degree of their coefficients.
@@ -142,7 +132,8 @@ fn binary(ctx: &Ctx<'_>, args: &[Value], product: bool) -> Result<Value, Error> 
                                     "a coefficient contains the expansion variable outside log(t)",
                                 ));
                             }
-                            degree = degree.saturating_add(power);
+                            // Each monomial has at most one entry for the log atom.
+                            degree = power;
                         }
                     }
                     limit = limit.max(degree);
@@ -164,6 +155,65 @@ fn binary(ctx: &Ctx<'_>, args: &[Value], product: bool) -> Result<Value, Error> 
         result
     };
     build(ctx, &place, &result, &guards).map(Value::Expr)
+}
+
+fn check_grid(a: &Series, b: &Series) -> Result<(), Error> {
+    let q =
+        i128::from(a.denominator / gcd(a.denominator, b.denominator)) * i128::from(b.denominator);
+    if q > i128::from(MAX_ORDER)
+        || [a, b].into_iter().any(|s| {
+            let scale = q / i128::from(s.denominator);
+            [s.start, if s.is_exact() { s.start } else { s.order }]
+                .into_iter()
+                .any(|e| (i128::from(e) * scale).abs() > i128::from(MAX_ORDER))
+                || (s.coefficients.len() as i128) * scale > i128::from(MAX_ORDER)
+        })
+    {
+        return Err(Error::new(
+            ErrorKind::PrecisionNotReached,
+            "combined series grid exceeds the precision limit",
+        ));
+    }
+    Ok(())
+}
+
+/// A finite jet with valuation `v` and remainder `O(t^r)` knows `r-v`
+/// powers relative to its leading term. Match that relative precision in
+/// the unbounded germ, not its absolute cutoff, so only the finite input
+/// limits the product's order.
+fn product_prefix(
+    ctx: &Ctx<'_>,
+    source: Expr,
+    place: Place,
+    finite: &Series,
+) -> Result<(Series, Vec<Expr>), Error> {
+    let mut expander = Expander::new(ctx, place)?;
+    let mut other = expander.expand(source, Bound::new(0, 1))?;
+    if !other.is_zero_exactly() && other.valuation().is_none() {
+        // The first remainder is a lower bound on the unknown valuation.
+        // Jump to it rather than probing term by term from zero.
+        other = expander.with_valuation(source, Bound::new(other.order, other.denominator))?;
+    }
+    let mut guards = expander.guards;
+    if let (Some(v), Some(w)) = (finite.valuation(), other.valuation())
+        && !other.is_exact()
+    {
+        check_grid(finite, &other)?;
+        // Request through the boundary inclusively: a refinement may
+        // discover a finer grid than was visible in the leading term.
+        let bound = Bound::new(finite.order - v, finite.denominator).minus(-w, other.denominator);
+        if !other.meets(bound) {
+            let (refined, extra, _) =
+                series_of(ctx, source, place, bound.numerator, bound.denominator)?;
+            other = refined;
+            for guard in extra {
+                if !guards.contains(&guard) {
+                    guards.push(guard);
+                }
+            }
+        }
+    }
+    Ok((other, guards))
 }
 
 fn same_place(a: Place, b: Place) -> Result<(), Error> {

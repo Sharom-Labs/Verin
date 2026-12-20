@@ -53,7 +53,7 @@ pub(crate) fn assumption(methods: &str) -> verin_kernel::ReportEvidence {
 }
 
 /// Records the call's `rewrite_chain` certificate (kind and payload owned
-/// by `verin-checking`; payload format version 1: one
+/// by `verin-checking`; payload format version 2: one
 /// `tuple(function, tuple(arguments), output, tuple(conditions),
 /// tuple(theorem indices))` per step, after `tuple(input, result, input guards, result guards)`).
 pub(crate) fn record(
@@ -75,10 +75,9 @@ pub(crate) fn record(
         .collect();
     cites.sort();
     cites.dedup();
-    let tuple = |items: &[Expr]| ctx.construct_builtin(BuiltinFunction::Tuple, items);
+    let tuple = |items: &[Expr]| ctx.claim_call(BuiltinFunction::Tuple, items);
     let mut payload = Vec::with_capacity(steps.len() + 1);
-    // Equal floats both sides' guards out to its wrapper. The pair and separate guard lists
-    // let replay check the domain of each side, not just their intersection.
+    // Keep the versioned identity header's separate guard lists.
     let split = |expr| -> Result<_, Error> {
         match ctx.view(expr)? {
             NodeView::Guarded { value, conditions } => Ok((value, tuple(conditions)?)),
@@ -89,8 +88,15 @@ pub(crate) fn record(
     let (right, right_guards) = split(result)?;
     payload.push(tuple(&[left, right, left_guards, right_guards])?);
     for step in steps {
+        let mut conditions = step.conditions.clone();
         let subject = match ctx.view(step.subject)? {
-            NodeView::Guarded { value, .. } => value,
+            NodeView::Guarded {
+                value,
+                conditions: input,
+            } => {
+                conditions.extend_from_slice(input);
+                value
+            }
             _ => step.subject,
         };
         let NodeView::Call {
@@ -109,11 +115,11 @@ pub(crate) fn record(
             ctx.function_value(function)?,
             tuple(arguments)?,
             step.output,
-            tuple(&step.conditions)?,
+            tuple(&conditions)?,
             tuple(&indices)?,
         ])?);
     }
-    let claim = ctx.construct_builtin(BuiltinFunction::Equal, &[expression, result])?;
+    let claim = ctx.claim_call(BuiltinFunction::Equal, &[expression, result])?;
     ctx.record(|| Step {
         operation,
         inputs: inputs.to_vec(),

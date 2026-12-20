@@ -23,7 +23,9 @@ use verin_kernel::{Ctx, Error, Expr, IdHasher, IdMap, IdSet, Integer, Rational};
 
 pub(crate) use expression::{Builder, product, sum, to_expression};
 pub(crate) use fraction::{Fraction, to_fraction};
-pub(crate) use polynomial::{to_integer_polynomials, to_polynomial, to_polynomials};
+pub(crate) use polynomial::{
+    expanded_integer_sum, to_integer_polynomials, to_polynomial, to_polynomials,
+};
 
 /// `expressions` (guards stripped) each read as `c * P` with `c > 0`
 /// rational and `P` a primitive integer polynomial (see

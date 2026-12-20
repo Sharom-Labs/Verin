@@ -298,12 +298,116 @@ impl<'c, 'w> Terms<'c, 'w> {
             NodeView::Guarded { value, conditions } => (value, conditions),
             _ => (expr, &[][..]),
         };
+        if let NodeView::Call {
+            function,
+            arguments,
+        } = self.ctx.view(value)?
+            && function == BuiltinFunction::Piecewise.id()
+        {
+            let mut side = self.piecewise_side(arguments)?;
+            for &guard in guards {
+                super::statement::push(&mut side.defined, self.condition(guard)?);
+            }
+            return Ok(side);
+        }
         let guards = items(guards, &mut |e| self.condition_tree(e))?;
         let tree = self.tree(value)?;
         self.render_side(
             model::translate(&tree, &guards).ok_or_else(partial_guard)?,
             false,
         )
+    }
+
+    /// Both the value and its domain follow the first true branch. In
+    /// particular the test's own domain is required before choosing *either*
+    /// branch, and an unreachable arm contributes no domain restriction.
+    fn piecewise_side(&mut self, args: &[Expr]) -> Result<super::statement::Side, Error> {
+        use super::statement::{Side, conjunction};
+        if args.is_empty() || !args.len().is_multiple_of(2) {
+            return Err(unsupported("a malformed piecewise value"));
+        }
+        let mut rest = Side {
+            term: "(0 : ℂ)".into(), // arbitrary outside the domain
+            defined: vec!["False".into()],
+            uses_power_defined: false,
+        };
+        for &[value, condition] in args.as_chunks::<2>().0.iter().rev() {
+            let value = self.side(value)?;
+            let (test, mut defined, uses_power_defined) = self.branch_condition(condition)?;
+            rest = match test.as_str() {
+                "True" | "False" => {
+                    let selected = if test == "True" { value } else { rest };
+                    for condition in selected.defined {
+                        super::statement::push(&mut defined, condition);
+                    }
+                    Side {
+                        term: selected.term,
+                        defined,
+                        uses_power_defined: selected.uses_power_defined || uses_power_defined,
+                    }
+                }
+                _ => {
+                    defined.push(format!(
+                        "(if {test} then {} else {})",
+                        conjunction(&value.defined),
+                        conjunction(&rest.defined)
+                    ));
+                    Side {
+                        term: format!("(if {test} then {} else {})", value.term, rest.term),
+                        defined,
+                        uses_power_defined: value.uses_power_defined
+                            || rest.uses_power_defined
+                            || uses_power_defined,
+                    }
+                }
+            };
+        }
+        Ok(rest)
+    }
+
+    /// Ordinary guards must be total in the Lean translator. A piecewise
+    /// comparison may instead be partial: keep its operands' domains apart
+    /// from the proposition tested, so undefined never means false.
+    fn branch_condition(&mut self, condition: Expr) -> Result<(String, Vec<String>, bool), Error> {
+        match self.condition(condition) {
+            Ok(test) => return Ok((test, Vec::new(), false)),
+            Err(error) if matches!(error.kind, ErrorKind::InvalidArgument { .. }) => {}
+            Err(error) => return Err(error),
+        }
+        use BuiltinFunction as B;
+        let NodeView::Call {
+            function,
+            arguments: &[left, right],
+        } = self.ctx.view(condition)?
+        else {
+            return Err(partial_guard());
+        };
+        let relation = [
+            (B::Equal, "="),
+            (B::NotEqual, "≠"),
+            (B::Less, "<"),
+            (B::LessOrEqual, "≤"),
+            (B::Greater, ">"),
+            (B::GreaterOrEqual, "≥"),
+        ]
+        .into_iter()
+        .find_map(|(b, rel)| (function == b.id()).then_some(rel))
+        .ok_or_else(partial_guard)?;
+        let mut left = self.side(left)?;
+        let right = self.side(right)?;
+        for condition in right.defined {
+            super::statement::push(&mut left.defined, condition);
+        }
+        let test = match (left.term == right.term, relation) {
+            (true, "=") => "True".into(),
+            (true, "≠") => "False".into(),
+            _ => format!("({} {relation} {})", left.term, right.term),
+        };
+        Ok((
+            test,
+            left.defined,
+            left.uses_power_defined || right.uses_power_defined,
+        ))
     }
 
     pub(super) fn call_side(

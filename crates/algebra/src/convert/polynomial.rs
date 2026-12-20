@@ -52,6 +52,28 @@ pub(crate) fn to_integer_polynomials(
     read::<IntegerPolynomial>(ctx, generators, expressions)
 }
 
+/// A flat integer sum with no denominators or root-generator changes.
+/// The fraction caller can retain the exact integer coefficients without
+/// constructing a rational polynomial with unit denominator for each term.
+pub(crate) fn expanded_integer_sum(
+    ctx: &Ctx<'_>,
+    generators: &Generators,
+    e: Expr,
+) -> Result<Option<IntegerPolynomial>, Error> {
+    if !generators.integral || generators.root_generators().next().is_some() {
+        return Ok(None);
+    }
+    match ctx.view(e)? {
+        NodeView::Call {
+            function,
+            arguments,
+        } if function == BuiltinFunction::Add.id() => {
+            IntegerPolynomial::flat_sum(ctx, generators, arguments)
+        }
+        _ => Ok(None),
+    }
+}
+
 fn read<P: Readable>(
     ctx: &Ctx<'_>,
     generators: &Generators,
@@ -86,6 +108,9 @@ trait Readable: Clone + Sized {
     fn variable(ctx: &Ctx<'_>, count: usize, index: usize, power: u32) -> Result<Self, Error>;
     fn sum(&self, other: &Self, ctx: &Ctx<'_>) -> Result<Self, Error>;
     fn product(&self, other: &Self, ctx: &Ctx<'_>) -> Result<Self, Error>;
+    fn power(&self, n: u64, count: usize, ctx: &Ctx<'_>) -> Result<Self, Error> {
+        power_in(ctx, self, n, count)
+    }
     fn flat_sum(
         _ctx: &Ctx<'_>,
         _generators: &Generators,
@@ -202,6 +227,11 @@ impl Readable for IntegerPolynomial {
                             (Some(i), Exponent::Natural(n)) => {
                                 u32::try_from(n).ok().map(|n| (i, n))
                             }
+                            (_, Exponent::NegativeInteger(_) | Exponent::Root { .. })
+                                if generators.mode == Mode::Fraction =>
+                            {
+                                None
+                            }
                             _ => generators.index_of(factor).map(|i| (i, 1)),
                         }
                     }
@@ -239,6 +269,10 @@ impl Readable for IntegerPolynomial {
         ctx: &Ctx<'_>,
     ) -> Result<IntegerPolynomial, Error> {
         self.multiply(other, ctx.run()).map_err(from_polynomial)
+    }
+
+    fn power(&self, n: u64, _count: usize, ctx: &Ctx<'_>) -> Result<Self, Error> {
+        IntegerPolynomial::power(self, n, ctx.run()).map_err(from_polynomial)
     }
 }
 
@@ -336,7 +370,7 @@ impl<P: Readable> Reader<'_, '_, P> {
                 let Some(base) = self.read(base)? else {
                     return Ok(None);
                 };
-                Rc::new(power_in(self.ctx, &*base, n, self.generators.count())?)
+                Rc::new(base.power(n, self.generators.count(), self.ctx)?)
             }
             Exponent::NegativeInteger(n) => self.variable(base, true, n, 1)?,
             Exponent::Root {

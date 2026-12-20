@@ -1,21 +1,21 @@
 //! The claim each certified operation makes, as a condition.
 
-use verin_kernel::{BuiltinFunction, Ctx, Error, ErrorKind, Expr, NodeView, Value};
+use verin_kernel::{BuiltinFunction, Ctx, Error, ErrorKind, Expr, Value};
 
 /// The claim of `operation` called on `inputs` with result `output`:
 /// `simplify`, `expand`, `factor`, `cancel`, `together`:
 /// `equal(expression, result)`; `assume`:
-/// `implies(condition, equal(expression, result))`; `replace_matching`:
+/// `equal(guarded(expression, condition), result)`; `replace_matching`:
 /// `implies(and(rule equations...), equal(expression, result))`, the rules'
-/// equations from `as_equation` (a user rule need not be true). Guards
-/// float up, so the claim is asserted where they hold.
+/// equations from `as_equation` (a user rule need not be true). Each
+/// operand retains its own conditions; a result's guards are obligations.
 pub fn claim(
     ctx: &Ctx<'_>,
     operation: &str,
     inputs: &[Value],
     output: &Value,
 ) -> Result<Expr, Error> {
-    let equal = |left, right| statement(ctx, BuiltinFunction::Equal, left, right);
+    let equal = |left, right| ctx.claim_call(BuiltinFunction::Equal, &[left, right]);
     match (operation, inputs, output) {
         (
             "expand" | "factor" | "cancel" | "together",
@@ -34,10 +34,7 @@ pub fn claim(
                 Value::Bool(_),
             ],
             Value::Expr(result),
-        ) => {
-            let equation = equal(*expression, *result)?;
-            statement(ctx, BuiltinFunction::Implies, *condition, equation)
-        }
+        ) => equal(ctx.guarded(*expression, &[*condition])?, *result),
         ("replace_matching", [Value::Expr(expression), rules, rest @ ..], Value::Expr(result)) => {
             let mut rules: Vec<Expr> = match rules {
                 Value::List(items) => items
@@ -74,9 +71,9 @@ pub fn claim(
                     equations.push(equation);
                 }
             }
-            let hypothesis = ctx.construct_builtin(BuiltinFunction::And, &equations)?;
+            let hypothesis = ctx.claim_call(BuiltinFunction::And, &equations)?;
             let equation = equal(*expression, *result)?;
-            statement(ctx, BuiltinFunction::Implies, hypothesis, equation)
+            ctx.claim_call(BuiltinFunction::Implies, &[hypothesis, equation])
         }
         _ => Err(Error::new(
             ErrorKind::InvalidArgument {
@@ -87,21 +84,4 @@ pub fn claim(
             ),
         )),
     }
-}
-
-/// Lift definedness guards, but preserve the operands that the checker must
-/// compare. In particular, the result's guard must not rewrite the original
-/// expression and turn the claim into a reflexive equation.
-fn statement(ctx: &Ctx<'_>, head: BuiltinFunction, left: Expr, right: Expr) -> Result<Expr, Error> {
-    let mut guards = Vec::new();
-    let mut bare = |operand| match ctx.view(operand)? {
-        NodeView::Guarded { value, conditions } => {
-            guards.extend_from_slice(conditions);
-            Ok::<_, Error>(value)
-        }
-        _ => Ok(operand),
-    };
-    let operands = [bare(left)?, bare(right)?];
-    let claim = ctx.construct_builtin(head, &operands)?;
-    ctx.guarded(claim, &guards)
 }

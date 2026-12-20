@@ -45,7 +45,7 @@ fn check(
     let roots = [matrix, result];
     let claim = || -> Result<Expr, Error> {
         let exponent = ctx.integer(exponent.clone())?;
-        ctx.construct_builtin(BuiltinFunction::Tuple, &[matrix, exponent, result])
+        ctx.claim_call(BuiltinFunction::Tuple, &[matrix, exponent, result])
     };
     let outcome = check_at_points(ctx, &roots, |evaluator| {
         let run = evaluator.ctx.run();

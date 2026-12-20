@@ -68,6 +68,34 @@ fn series_of_a_product_with_a_branch_factor_is_the_product_of_series() {
 }
 
 #[test]
+fn product_with_unbounded_series_agrees_with_the_direct_expansion() {
+    with_ctx(|ctx| {
+        let side = SeriesExpansionSide::Right;
+        for (finite, cutoff, lazy, whole, shifted_cutoff) in [
+            ("x^2", "2", "x^4", "x^6", "6"),
+            ("x^2+x^3", "3", "x^128", "x^130+x^131", "131"),
+            ("1+x", "1", "(sin(x)-x)/x^5", "(1+x)*(sin(x)-x)/x^5", "-1"),
+            ("x", "2", "sqrt(x)*cos(x)", "x^(3/2)*cos(x)", "3"),
+        ] {
+            let a = series(ctx, finite, "0", cutoff, side)?;
+            let b = series(ctx, lazy, "0", "infinity", side)?;
+            let expected = series(ctx, whole, "0", shifted_cutoff, side)?;
+            for (left, right) in [(a, b), (b, a)] {
+                let product = ctx.series_multiply(left, right, Default::default())?;
+                let terms = |jet| ctx.without_big_o(jet, Default::default());
+                assert_eq!(terms(product)?, terms(expected)?, "{finite} times {lazy}");
+                assert_eq!(
+                    ctx.big_o(product, Default::default())?,
+                    ctx.big_o(expected, Default::default())?,
+                    "{finite} times {lazy}"
+                );
+            }
+        }
+        Ok(())
+    });
+}
+
+#[test]
 fn composition_matches_the_composed_series() {
     with_ctx(|ctx| {
         // exp(sin(x)) through x⁴ equals exp applied to sin's series.

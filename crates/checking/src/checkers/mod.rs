@@ -472,15 +472,20 @@ pub(crate) fn claim_bound(ctx: &Ctx<'_>, certificate: &Certificate) -> Result<bo
 /// inherit its level (B9 in docs/design/checker-extraction.md). The series
 /// and obstruction checkers compare the claim themselves.
 fn claim_is_bound(ctx: &Ctx<'_>, kind: &str, certificate: &Certificate) -> Result<bool, Error> {
-    if kind == derivatives::series::SERIES_EXPANSION || kind == derivatives::obstruction::KIND {
+    if [
+        derivatives::series::SERIES_EXPANSION,
+        derivatives::obstruction::KIND,
+        polynomial::groebner::IDEAL_MEMBERSHIP,
+        polynomial::groebner::ZERO_DIMENSIONAL,
+    ]
+    .contains(&kind)
+    {
         return Ok(true);
     }
     let p = certificate.payload.as_slice();
     if kind == derivatives::ANTIDERIVATIVE {
-        // Tuple construction lifts argument guards; compare the canonical
-        // claim, including those guards, rather than only its bare tuple.
         return Ok(matches!(p.len(), 3 | 4)
-            && ctx.construct_builtin(BuiltinFunction::Tuple, &p[..3])? == certificate.claim);
+            && ctx.claim_call(BuiltinFunction::Tuple, &p[..3])? == certificate.claim);
     }
     let NodeView::Call {
         function,
@@ -489,6 +494,9 @@ fn claim_is_bound(ctx: &Ctx<'_>, kind: &str, certificate: &Certificate) -> Resul
     else {
         return Ok(false);
     };
+    if kind == "cancellation" {
+        return Ok(function == BuiltinFunction::Equal.id() && claimed == p);
+    }
     if function == BuiltinFunction::Equal.id() {
         return Ok(matches!(kind, "expansion" | "factorization") && claimed == p);
     }
@@ -524,9 +532,6 @@ fn claim_is_bound(ctx: &Ctx<'_>, kind: &str, certificate: &Certificate) -> Resul
         }
         ("polynomial_reduction", [e, polynomials, variables, _, _, output, ..]) => {
             vec![*e, *polynomials, *variables, *output]
-        }
-        ("ideal_membership", [e, polynomials, variables, _, _, _, remainder, ..]) => {
-            vec![*e, *polynomials, *variables, *remainder]
         }
         _ => return Ok(false),
     };
@@ -576,35 +581,46 @@ pub fn check_certificate(ctx: &Ctx<'_>, certificate: &Certificate) -> Result<Evi
     for step in rewrite_chain_steps(ctx, certificate)? {
         exact_steps &= check_step(ctx, &step)? == EvidenceLevel::VerinProved;
     }
-    // An identity is exact when both sides represent the same rational
-    // function with the same domain. Prefer the original operands; building
-    // the equation may have moved guards out of either one.
-    let (identity, _) = crate::certificate::chain_payload(ctx, certificate)?;
-    if let Some([left, right]) = identity {
-        if polynomial::exact_identity(ctx, left, right)?
-            || (exact_steps && polynomial::euler::identity(ctx, left, right)?)
-        {
-            return Ok(EvidenceLevel::VerinProved);
-        }
-    } else {
-        let (statement, guards) = split_guards(ctx, certificate.claim)?;
-        if let NodeView::Call {
+    let (header, _) = crate::certificate::chain_payload(ctx, certificate)?;
+    let (given, equation) = match ctx.view(certificate.claim)? {
+        NodeView::Call {
             function,
-            arguments: &[left, right],
-        } = ctx.view(statement)?
-            && function == BuiltinFunction::Equal.id()
-        {
-            let right = if guards.is_empty() {
-                right
-            } else {
-                ctx.guarded(right, guards)?
-            };
-            if polynomial::exact_identity(ctx, left, right)?
-                || (exact_steps && polynomial::euler::identity(ctx, left, right)?)
-            {
-                return Ok(EvidenceLevel::VerinProved);
-            }
-        }
+            arguments: &[given, body],
+        } if function == BuiltinFunction::Implies.id() => (Some(given), body),
+        _ => (None, certificate.claim),
+    };
+    let NodeView::Call {
+        function,
+        arguments: &[left, right],
+    } = ctx.view(equation)?
+    else {
+        return Ok(EvidenceLevel::Unsupported);
+    };
+    if function != BuiltinFunction::Equal.id() {
+        return Ok(EvidenceLevel::Unsupported);
     }
-    check_claim(ctx, certificate.claim)
+    let [left, right] = header.unwrap_or([left, right]);
+    if left == right && defined_somewhere(ctx, left)? {
+        return Ok(EvidenceLevel::VerinProved);
+    }
+    if polynomial::exact_identity(ctx, left, right)?
+        || (exact_steps && polynomial::euler::identity(ctx, left, right)?)
+    {
+        return Ok(EvidenceLevel::VerinProved);
+    }
+    // Check both directions: a result must neither lose nor acquire domain.
+    // The same premises are used in each direction, never the result's guards.
+    let roots = [certificate.claim];
+    let mut level = EvidenceLevel::VerinProved;
+    for (a, b) in [(left, right), (right, left)] {
+        let outcome = check_property(ctx, &roots, Request::Equation(&[], given, a, b))?;
+        level = level.max(finish(
+            ctx,
+            outcome,
+            &roots,
+            || Ok(certificate.claim),
+            "a certificate's identity",
+        )?);
+    }
+    Ok(level)
 }

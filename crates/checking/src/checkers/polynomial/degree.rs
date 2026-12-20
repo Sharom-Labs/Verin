@@ -64,7 +64,7 @@ pub(crate) fn check_degree_payload(
         return Ok(EvidenceLevel::Failed);
     }
     check(ctx, expression, variables, claimed, || {
-        ctx.construct_builtin(BuiltinFunction::Tuple, payload)
+        ctx.claim_call(BuiltinFunction::Tuple, payload)
     })
 }
 

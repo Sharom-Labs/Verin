@@ -7,14 +7,12 @@
 //! a guard unless the result's denominator still excludes its zeros.
 //! `cancel((x**2 - 1)/(x - 1))` is `x + 1  (x ≠ 1)`.
 
-use verin_kernel::{BuiltinFunction, Ctx, Error, Expr, Integer, Rational, Value};
+use verin_kernel::{Ctx, Error, Expr, Integer, Rational, Value};
 
 use super::{one_expression, split_guards, with_guards};
 use crate::convert::{Fraction, Generators, Mode, product, to_expression, to_fraction};
 use crate::guards::removed_definedness;
-use crate::ring::{
-    IntegerPolynomial, bezout, divide_exact, gcd, only_variable, primitive_form, to_rational,
-};
+use crate::ring::{IntegerPolynomial, divide_exact, gcd, primitive_form, to_rational};
 
 pub(crate) fn cancel_operation(ctx: &Ctx<'_>, arguments: &[Value]) -> Result<Value, Error> {
     let input = one_expression("cancel", arguments)?;
@@ -38,55 +36,17 @@ pub(crate) fn cancel_operation(ctx: &Ctx<'_>, arguments: &[Value]) -> Result<Val
         &reduced.denominator,
     )?;
     let output = with_guards(ctx, value, &guards)?;
-    if ctx.recording() && !fraction.numerator.is_zero() {
-        let payload = cofactors_payload(ctx, &generators, &fraction)?;
-        // The payload proves the gcd of the numerator and denominator, so
-        // that is the claim (a certificate claim must be bound to its
-        // payload: B9 in docs/design/checker-extraction.md).
-        let claim = ctx.construct_builtin(BuiltinFunction::Tuple, &payload[..3])?;
-        crate::certificates::record_step(
+    if ctx.recording() {
+        crate::certificates::record(
             ctx,
             "cancel",
-            vec![Value::Expr(input)],
-            Value::Expr(output),
-            claim,
-            "gcd_cofactors",
-            payload,
+            &[input],
+            output,
+            "cancellation",
+            vec![input, output],
         )?;
     }
     Ok(Value::Expr(output))
-}
-
-/// `[p, q, g, p / g, q / g]` for the primitive numerator `p` and
-/// denominator `q`, with Bézout coefficients `[s, t]` in one variable.
-fn cofactors_payload(
-    ctx: &Ctx<'_>,
-    generators: &Generators,
-    fraction: &Fraction,
-) -> Result<Vec<Expr>, Error> {
-    let (_, numerator) = primitive_form(ctx, &fraction.numerator)?;
-    let (_, denominator) = primitive_form(ctx, &fraction.denominator)?;
-    let common = gcd(ctx, &numerator, &denominator)?;
-    let polynomials = [
-        numerator.clone(),
-        denominator.clone(),
-        common.clone(),
-        divide_exact(ctx, &numerator, &common)?,
-        divide_exact(ctx, &denominator, &common)?,
-    ];
-    let mut payload = Vec::with_capacity(7);
-    let mut rational = Vec::with_capacity(5);
-    for polynomial in &polynomials {
-        let value = to_rational(ctx, polynomial)?;
-        payload.push(to_expression(ctx, generators, &value)?);
-        rational.push(value);
-    }
-    if let Some(index) = only_variable(&[&numerator, &denominator]) {
-        let (s, t) = bezout(ctx, &rational[0], &rational[1], &rational[2], index)?;
-        payload.push(to_expression(ctx, generators, &s)?);
-        payload.push(to_expression(ctx, generators, &t)?);
-    }
-    Ok(payload)
 }
 
 /// A fraction in lowest terms: `scale * numerator / denominator`.

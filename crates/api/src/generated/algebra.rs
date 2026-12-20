@@ -505,7 +505,7 @@ pub trait AlgebraOperations {
     /// - `expression`: The rational function to reduce.
     ///
     /// Claim (`equivalence`): The result is `c * p / q` with `p` and `q` coprime expanded polynomials, equal to `expression` wherever `expression` is defined, and guarded so it is undefined wherever `expression` is.
-    /// Certificate: `gcd_cofactors`, checked by `polynomial_identity`.
+    /// Certificate: `cancellation`, checked by `polynomial_identity`.
     fn cancel(&self, expression: Expr, options: CancelOptions) -> Result<Expr, Error>;
 
     /// Returns this expression as one fraction over the least common denominator of its terms.
@@ -608,7 +608,7 @@ pub trait AlgebraOperations {
     /// - `variables`: Every symbol of the polynomials, the first the largest in lexicographic order.
     ///
     /// Claim (`zero_dimensional`): The result is whether the polynomials have finitely many common zeros, and at least one, over an algebraic closure of the coefficients.
-    /// Certificate: `groebner_basis`, checked by `buchberger_criterion`.
+    /// Certificate: `zero_dimensional`, checked by `buchberger_criterion`.
     fn is_zero_dimensional(&self, polynomials: &[Expr], variables: &[Expr], options: IsZeroDimensionalOptions) -> Result<bool, Error>;
 }
 
