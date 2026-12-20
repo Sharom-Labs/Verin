@@ -161,7 +161,10 @@ fn reciprocal_short_root(word: u64, exponent: i64, precision: u64, run: &Run) ->
     let m = Integer::from_u64(word);
     let mut width = 31;
     let mut r = Integer::from_u64(((1u128 << (2 * width + d)) / u128::from(word)).isqrt() as u64);
-    let goal = precision + 2;
+    // This normalization places the root in
+    // [1/2, 1). Reserve one more bit to
+    // put the radius on the same physical grid as the ordinary lift.
+    let goal = precision + 3;
     while width < goal {
         run.check()?;
         let mut next = goal;
