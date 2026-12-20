@@ -225,3 +225,16 @@ pub(crate) fn display_name(ctx: &Ctx<'_>, placeholder: &Placeholder) -> String {
         None => names::decode(ctx, placeholder.name).unwrap_or_else(|| "?".into()),
     }
 }
+
+/// The reconstructing spelling of a sequence placeholder, including bound slots.
+#[doc(hidden)]
+pub fn sequence_spelling(ctx: &Ctx<'_>, e: Expr) -> Option<(String, u8)> {
+    let placeholder = read(ctx, Functions::of(ctx).ok()?, e)?;
+    let minimum = placeholder.minimum?;
+    let name = if let Some(slot) = placeholder.slot(ctx) {
+        format!("a{slot}")
+    } else {
+        names::decode(ctx, placeholder.name)?
+    };
+    Some((name, minimum))
+}

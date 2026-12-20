@@ -124,9 +124,8 @@ awaiting approval (marked).
 - **Kind constraints:** `matches=Matrix` accepts expressions known to have a
   matrix shape, not just literal calls of the matrix constructor. Rust and
   C use the `matrix` function value as the kind marker.
-- **Not yet:** deferred operations on placeholders, `Function.from_table` and
-  `from_python`, sequence placeholders, and preserving the
-  original placeholder names when printing an alpha-normalized rule.
+- **Not yet:** deferred operations on placeholders, `from_python`, and
+  preserving the original placeholder names when printing an alpha-normalized rule.
 
 ## Structural operations (as built, 2026-12-17, `verin-rewriting`)
 
@@ -191,10 +190,13 @@ cost follows the number of distinct nodes, never the size written out.
 
 - `SequencePatternVariable("tail", minimum=0)` (a type) matches a run of arguments;
   `minimum=` says whether it may match none (0) or needs one or more (1). It splices
-  only in argument lists: `Rule(f(x, tail), becomes=g(tail))`. C gets an explicit
-  sequence-pattern handle.
+  only in argument lists: `Rule(f(x, tail), becomes=g(tail))`. Explicit runs use
+  stored argument order (canonical order for a commutative head). Multiple runs
+  backtrack from the shortest available prefix; a repeated name binds the same
+  run. C gets an explicit sequence-pattern handle.
 - `Function.from_table({(1, 2): 3})`: fixed tuple arity, exact keys; a missing key
-  stays unevaluated. Pure, so saved, cached, and translatable.
+  stays unevaluated and can resolve after substitution produces a key. Pure, so
+  saved, cached, and translatable.
 - `Function.from_python` callbacks are deferred until ownership, failure behavior,
   and re-registration are specified. A callback never acts as a pure rule.
 

@@ -232,6 +232,9 @@ impl<'w> Printer<'_, 'w> {
                 self.out.push(')');
             }
             NodeView::Lambda { .. } => {
+                if let Some(table) = verin_rewriting::table_parts(self.ctx, e)? {
+                    return self.table(table);
+                }
                 let mut math = String::new();
                 crate::one_line::write_with_scope(self.ctx, e, &mut math, &self.scope, &[], true)?;
                 self.out.push_str("Expression.parse(");
@@ -541,6 +544,22 @@ impl<'w> Printer<'_, 'w> {
                 {
                     return self.rule(*pattern, *becomes, *condition);
                 }
+                if descriptor.name == "sequence_pattern_variable"
+                    && let Some((name, minimum)) = verin_rewriting::sequence_spelling(self.ctx, e)
+                {
+                    self.out.push_str("SequencePatternVariable(");
+                    name::write_string(&name, self.out);
+                    if minimum == 1 {
+                        self.out.push_str(", minimum=1");
+                    }
+                    self.out.push(')');
+                    return Ok(());
+                }
+                if descriptor.name == "function_table_lookup"
+                    && let Some(table) = verin_rewriting::table_parts(self.ctx, e)?
+                {
+                    return self.table(table);
+                }
                 if descriptor.name == "pattern_variable"
                     && let [name, domain, matches, default] = arguments
                     && let NodeView::Slot(slot) = self.ctx.view(*name)?
@@ -600,6 +619,32 @@ impl<'w> Printer<'_, 'w> {
     }
 
     #[cold]
+    fn table(&mut self, table: verin_rewriting::TableParts<'w>) -> Result<(), Error> {
+        self.out.push_str("Function.from_table({");
+        for (index, &[key, value]) in table.rows.iter().enumerate() {
+            if index != 0 {
+                self.out.push_str(", ");
+            }
+            let NodeView::Call { arguments, .. } = self.ctx.view(key)? else {
+                unreachable!("table keys are tuples");
+            };
+            self.out.push('(');
+            self.joined(arguments, ", ", level::OR)?;
+            if arguments.len() == 1 {
+                self.out.push(',');
+            }
+            self.out.push_str("): ");
+            self.expression(value, level::OR)?;
+        }
+        self.out.push_str("})");
+        if let Some(arguments) = table.arguments {
+            self.out.push('(');
+            self.joined(arguments, ", ", level::OR)?;
+            self.out.push(')');
+        }
+        Ok(())
+    }
+
     fn rule(&mut self, pattern: Expr, becomes: Expr, condition: Expr) -> Result<(), Error> {
         self.out.push_str("Rule(");
         self.expression(pattern, level::OR)?;

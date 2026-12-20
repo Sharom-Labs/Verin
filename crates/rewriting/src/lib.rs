@@ -54,6 +54,9 @@ pub use structure::{
     COMPLETE_OUTCOME, LiftedExpression, UNEVALUATED_OPERATION, free_symbols, is_complete,
     lift_repeated, operation_count, substitute, substitute_exact,
 };
+pub use table::{TableParts, table_parts};
+#[doc(hidden)]
+pub use variable::sequence_spelling;
 pub use variable::{PatternVariableOptions, pattern_variable, pattern_variables};
 
 /// The operations this crate implements, for registries built in tests.

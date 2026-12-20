@@ -1,8 +1,9 @@
 //! Pure finite lookup functions. A lambda carries its exact, ordered table
 //! as held data, so it uses ordinary application, storage and translation.
 use verin_kernel::{
-    BuiltinFunction as F, Construction, Ctx, Decorations, Error, ErrorKind, FunctionDescriptor,
-    FunctionProperties, NodeView, RegistrationError, RegistryBuilder, RuleOutcome, Value,
+    BuiltinFunction as F, Construction, Ctx, Decorations, Error, ErrorKind, Expr,
+    FunctionDescriptor, FunctionProperties, NodeView, RegistrationError, RegistryBuilder,
+    RuleOutcome, Value,
 };
 
 const DATA: &str = "function_table";
@@ -89,7 +90,10 @@ fn from_values(ctx: &Ctx<'_>, args: &[Value]) -> Result<Value, Error> {
         .into_iter()
         .flat_map(|(key, value)| [key, value])
         .collect();
-    let mut arguments = vec![ctx.construct(table, &cells)?];
+    // The closed binder prevents slot substitution traversing immutable
+    // table data on each application.
+    let data = ctx.lambda(0, ctx.construct(table, &cells)?)?;
+    let mut arguments = vec![data];
     for i in 0..arity {
         arguments.push(ctx.slot(i)?);
     }
@@ -144,19 +148,7 @@ fn lookup(c: &mut Construction<'_, '_>) -> Result<RuleOutcome, Error> {
     let [data, arguments @ ..] = c.arguments() else {
         return Err(invalid("missing lookup table"));
     };
-    let NodeView::Call {
-        function,
-        arguments: cells,
-    } = ctx.view(*data)?
-    else {
-        return Err(invalid("expected lookup table data"));
-    };
-    if ctx.registry().function(DATA) != Some(function)
-        || cells.is_empty()
-        || !cells.len().is_multiple_of(2)
-    {
-        return Err(invalid("expected lookup table data"));
-    }
+    let rows = table_rows(ctx, *data)?.ok_or_else(|| invalid("expected lookup table data"))?;
     // The same body serves as both the function definition and as exact,
     // unevaluated syntax for a miss. No candidate is evaluated or sampled.
     if arguments
@@ -166,10 +158,61 @@ fn lookup(c: &mut Construction<'_, '_>) -> Result<RuleOutcome, Error> {
         return Ok(RuleOutcome::Keep);
     }
     let key = ctx.construct_builtin(F::Tuple, arguments)?;
-    let (rows, _) = cells.as_chunks::<2>();
     Ok(rows
         .binary_search_by(|row| ctx.compare(row[0], key))
         .map_or(RuleOutcome::Keep, |index| {
             RuleOutcome::Replace(rows[index][1])
         }))
+}
+
+fn table_rows<'w>(ctx: &Ctx<'w>, data: Expr) -> Result<Option<&'w [[Expr; 2]]>, Error> {
+    let NodeView::Lambda { arity: 0, body } = ctx.view(data)? else {
+        return Ok(None);
+    };
+    let NodeView::Call {
+        function,
+        arguments,
+    } = ctx.view(body)?
+    else {
+        return Ok(None);
+    };
+    let (rows, rest) = arguments.as_chunks::<2>();
+    Ok(
+        (ctx.registry().function(DATA) == Some(function) && !rows.is_empty() && rest.is_empty())
+            .then_some(rows),
+    )
+}
+
+/// Read the stored entries of a lookup definition or a call that missed.
+#[doc(hidden)]
+pub fn table_parts<'w>(ctx: &Ctx<'w>, e: Expr) -> Result<Option<TableParts<'w>>, Error> {
+    let (body, definition) = match ctx.view(e)? {
+        NodeView::Lambda { body, .. } => (body, true),
+        _ => (e, false),
+    };
+    let NodeView::Call {
+        function,
+        arguments: [data, arguments @ ..],
+    } = ctx.view(body)?
+    else {
+        return Ok(None);
+    };
+    if ctx.registry().function(LOOKUP) != Some(function) {
+        return Ok(None);
+    }
+    if definition && !arguments.iter().enumerate().all(|(index, &argument)| {
+        matches!(ctx.view(argument), Ok(NodeView::Slot(slot)) if slot as usize == index)
+    }) {
+        return Ok(None);
+    }
+    Ok(table_rows(ctx, *data)?.map(|rows| TableParts {
+        rows,
+        arguments: (!definition).then_some(arguments),
+    }))
+}
+
+#[doc(hidden)]
+pub struct TableParts<'w> {
+    pub rows: &'w [[Expr; 2]],
+    pub arguments: Option<&'w [Expr]>,
 }

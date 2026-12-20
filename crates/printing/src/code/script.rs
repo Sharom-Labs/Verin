@@ -114,7 +114,12 @@ impl Script<'_, '_> {
 
     fn can_name(&self, function: FunctionId) -> Result<bool, Error> {
         let def = descriptor(self.ctx, function)?;
-        Ok(def.decorations.is_empty() && is_python_name(&def.name))
+        Ok(def.decorations.is_empty()
+            && is_python_name(&def.name)
+            && !matches!(
+                def.name.as_str(),
+                "function_table_lookup" | "sequence_pattern_variable"
+            ))
     }
 
     fn all_writable(&mut self, expressions: &[Expr]) -> Result<bool, Error> {

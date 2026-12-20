@@ -69,6 +69,10 @@ def test_sequence_pattern_splices_an_ordered_run(minimum):
     assert f(9, 2, 1, 8).replace_matching([rule]) == g(2, 1)
     assert f(9, 8).replace_matching(rule) == (g() if minimum == 0 else f(9, 8))
     assert f(9, 5, 7).replace_matching(rule) == f(9, 5, 7)
+    names = {"Rule": Rule, "SequencePatternVariable": SequencePatternVariable,
+             "sequence_f": f, "sequence_g": g}
+    assert eval(repr(tail), names) == tail
+    assert eval(repr(rule), names) == rule
 
 
 def test_sequence_pattern_backtracks_and_reuses_the_same_run():
