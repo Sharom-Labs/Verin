@@ -14,23 +14,37 @@ pub(super) fn normalize(
 ) -> Result<Option<Rewrite>, Error> {
     let ctx = tools.ctx;
     let mut waves = Vec::new();
-    scan(ctx, input, &mut waves, &mut 512)?;
-    let tangent = waves.iter().any(|&(_, bits)| bits & 4 != 0);
-    let angles: Vec<_> = waves
-        .into_iter()
-        .filter_map(|(angle, bits)| (bits & 3 == 3 || bits & 4 != 0).then_some(angle))
-        .take(3)
-        .collect();
-    if angles.is_empty() || (!division && !tangent) {
+    let mut left = 512;
+    let coupled = if let Some(terms) = crate::rewrite::arguments_of(ctx, input, B::Add.id())? {
+        // If no wave occurs in a fraction, combining denominators only to
+        // rewrite a separate trigonometric summand duplicates local work.
+        let mut coupled = false;
+        for &term in terms {
+            if scan(ctx, term, false, &mut waves, &mut left)? && division && !coupled {
+                coupled = super::divides(ctx, term, &mut 0)?;
+            }
+        }
+        coupled
+    } else {
+        scan(ctx, input, false, &mut waves, &mut left)? && division
+    };
+    let tangent = waves.iter().any(|&(_, bits)| bits & TANGENT != 0);
+    if !tangent && !coupled {
         return Ok(None);
     }
-    // Give a small direct Pythagorean contraction the first opportunity;
-    // the denominator pass is useful when the local matcher cannot see
-    // through an arithmetic tree, not as a replacement for that matcher.
-    if matches!(ctx.view(input)?, NodeView::Call { function, .. } if function == B::Add.id())
-        && tools.size(input)? <= 32
-        && super::super::trig::matching(tools, input, true)?.is_some()
-    {
+    let mut angles = Vec::new();
+    for (angle, bits) in waves {
+        let square_pair = SINE | COSINE | REPEATED;
+        if (bits & square_pair == square_pair || bits & TANGENT != 0)
+            && ctx.facts(angle)?.is_finite_scalar()
+        {
+            angles.push(angle);
+            if angles.len() == 3 {
+                break;
+            }
+        }
+    }
+    if angles.is_empty() {
         return Ok(None);
     }
     let mut prepared = input;
@@ -157,16 +171,21 @@ fn normalize_radicands(
     Ok(out)
 }
 
-/// Only total scalar angles may disappear in a contraction. This walk
-/// does not enter opaque calls or symbolic exponents.
+const SINE: u8 = 1;
+const COSINE: u8 = 2;
+const TANGENT: u8 = 4;
+const REPEATED: u8 = 8;
+
+/// Find circular calls without entering opaque calls or symbolic exponents.
 fn scan(
     ctx: &Ctx<'_>,
     e: Expr,
+    repeated: bool,
     waves: &mut Vec<(Expr, u8)>,
     left: &mut usize,
-) -> Result<(), Error> {
+) -> Result<bool, Error> {
     if *left == 0 {
-        return Ok(());
+        return Ok(false);
     }
     *left -= 1;
     super::super::checkpoint(ctx, *left)?;
@@ -175,36 +194,44 @@ fn scan(
         arguments,
     } = ctx.view(e)?
     else {
-        return Ok(());
+        return Ok(false);
     };
     if let [arg] = arguments
         && ([B::Sin, B::Cos, B::Tan].iter().any(|b| function == b.id()))
         && matches!(ctx.view(*arg)?, NodeView::Symbol(_))
-        && ctx.facts(*arg)?.is_finite_scalar()
     {
         let bit = if function == B::Sin.id() {
-            1
+            SINE
         } else if function == B::Cos.id() {
-            2
+            COSINE
         } else {
-            4
+            TANGENT
         };
+        // A single sine and cosine to the first power cannot expose a square.
         if let Some((_, bits)) = waves.iter_mut().find(|(a, _)| a == arg) {
-            *bits |= bit;
+            let may_square = repeated || *bits & bit != 0;
+            *bits |= bit | if may_square { REPEATED } else { 0 };
         } else {
-            waves.push((*arg, bit));
+            waves.push((*arg, bit | if repeated { REPEATED } else { 0 }));
         }
-    } else if function == B::Add.id() || function == B::Multiply.id() || function == B::Power.id() {
-        let children = if function == B::Power.id() {
-            &arguments[..1]
-        } else {
-            arguments
-        };
-        for &child in children {
-            scan(ctx, child, waves, left)?;
+        return Ok(true);
+    }
+    if function == B::Power.id() {
+        return scan(
+            ctx,
+            arguments[0],
+            repeated || small_integer(ctx, arguments[1])?.is_some_and(|n| n.unsigned_abs() >= 2),
+            waves,
+            left,
+        );
+    }
+    let mut found = false;
+    if function == B::Add.id() || function == B::Multiply.id() {
+        for &child in arguments {
+            found |= scan(ctx, child, repeated, waves, left)?;
         }
     }
-    Ok(())
+    Ok(found)
 }
 
 const WIDTH: usize = 16_384;

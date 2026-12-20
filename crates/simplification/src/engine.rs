@@ -500,6 +500,9 @@ impl Engine<'_, '_, '_> {
                             && (size == 0
                                 || (size == 1
                                     && self.tools.measure.is_default()
+                                    // Proving the floor can cost more than
+                                    // finishing the remaining tiny matches.
+                                    && self.tools.size(value)? >= 6
                                     && stop::at_extraction_floor(
                                         ctx,
                                         value,
