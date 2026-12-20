@@ -82,9 +82,17 @@ impl Differentiator<'_, '_> {
             super::cuts::Cut::RealPath => "Verin.Rules.derivativePowerRealPath",
             _ => "Verin.Rules.derivativePowerSlitPlane",
         });
-        let reciprocal = ctx.power(base, self.integer(-1)?)?;
         let from_exponent = self.multiply(&[exponent_derivative, logarithm])?;
-        let from_base = self.multiply(&[exponent, base_derivative, reciprocal])?;
+        let from_base = if base == exponent {
+            // Cancel u/u before building the sum. Its domain belongs to
+            // the derivative, not to an intermediate term whose guard
+            // would cause every enclosing call to rebuild its siblings.
+            self.definedness.require_nonzero(ctx, base)?;
+            base_derivative
+        } else {
+            let reciprocal = ctx.power(base, self.integer(-1)?)?;
+            self.multiply(&[exponent, base_derivative, reciprocal])?
+        };
         let inner = self.add(&[from_exponent, from_base])?;
         self.multiply(&[e, inner])
     }
