@@ -149,6 +149,49 @@ def rankings(rows):
     )
 
 
+def report(metadata, rows):
+    groups = rankings(rows)
+    lines = ["# Simplification gaps", "",
+             f"Verin `{metadata['commit'][:12]}` and {metadata['version']}.",
+             f"Search budget: {metadata['full_simplify_budget_ms']} ms on each side.",
+             f"Compared {len(rows)} of {metadata['expected_rows']} requested pairings.", ""]
+    for title, group in (("Correctness", "correctness"), ("Answer size", "quality"), ("Clock", "clock")):
+        lines += [f"## {title}", "", "| Workload | Pairing | Status | Verin | Mathematica | Gap |",
+                  "|---|---|---|---:|---:|---:|"]
+        if not groups[group]:
+            lines += ["| — | — | No ranked rows | — | — | — |", ""]
+            continue
+        for row in groups[group]:
+            sizes = row["sizes"]
+            if group == "quality":
+                gap, left, right = f"+{row['size_gap']} leaves", sizes[2], sizes[1]
+            elif group == "clock":
+                gap = f"+{row['lost_ms']:.4f} ms"
+                left, right = f"{row['verin_ms']:.4f} ms", f"{row['mathematica_ms']:.4f} ms"
+            else:
+                gap = left = right = "—"
+            status = row["status"]
+            if row["mathematica_extended_domain"]:
+                status += "; Mathematica fills a sampled hole"
+            lines.append(f"| {row['id']} | {row['pairing']} | {status} | {left} | {right} | {gap} |")
+        lines.append("")
+    ranked_statuses = {s["status"] for s in groups["correctness"]} | {"value-equal"}
+    other = [row for row in map(summary, rows) if row["status"] not in ranked_statuses]
+    if other:
+        lines += ["## Unranked verification outcomes", ""]
+        lines.extend(f"- {row['id']} ({row['pairing']}): {row['status']}" for row in other)
+    return "\n".join(lines) + "\n"
+
+
+def save(path, metadata, rows):
+    # Keep completed rows if the runner is interrupted by a gate or timeout.
+    path.parent.mkdir(parents=True, exist_ok=True)
+    tmp = path.with_suffix(path.suffix + ".tmp")
+    tmp.write_text(json.dumps(dict(metadata, rows=rows, **rankings(rows)), indent=2) + "\n", encoding="utf-8")
+    tmp.replace(path)
+    path.with_suffix(".md").write_text(report(metadata, rows), encoding="utf-8")
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--output", type=Path, required=True)
@@ -159,6 +202,8 @@ def main():
     parser.add_argument("--repeats", type=int, default=9)
     parser.add_argument("--rounds", type=int, default=3)
     args = parser.parse_args()
+    if args.output.suffix != ".json":
+        parser.error("--output must name a .json file; a Markdown report is written alongside it")
     if bool(args.sweep) != bool(args.revision):
         parser.error("--sweep and --revision must be supplied together")
     executable = (args.sweep or verin.EXECUTABLE).resolve()
@@ -178,6 +223,10 @@ def main():
     with machine_lock("mathematica"), kernel.Session() as session:
         kernel.wait_until_quiet(args.load)
         info = session.run(CHECK + 'verinEmit[<|"version" -> $Version|>];', 30)[0]
+        metadata = dict(version=info["version"], machine=platform.machine(),
+                        repetitions=args.repeats, paired_rounds=args.rounds, load_limit=args.load,
+                        commit=revision, expected_rows=len(cases) * len(PAIRS),
+                        full_simplify_budget_ms=budget, sympy_revision=fixture["sympy_revision"])
         for i, case in enumerate(cases):
             for j, (strategy, function) in enumerate(PAIRS.items()):
                 request = dict(operation="simplify", expressions=[case["expression"]],
@@ -207,13 +256,7 @@ def main():
                            rounds=[dict(verin=v, mathematica=m) for v, m in zip(rust_runs, math_runs)])
                 rows.append(row)
                 print(summary(row), flush=True)
-    output = dict(version=info["version"], machine=platform.machine(),
-                  repetitions=args.repeats, paired_rounds=args.rounds, load_limit=args.load,
-                  commit=revision,
-                  full_simplify_budget_ms=budget, sympy_revision=fixture["sympy_revision"],
-                  rows=rows, **rankings(rows))
-    args.output.parent.mkdir(parents=True, exist_ok=True)
-    args.output.write_text(json.dumps(output, indent=2) + "\n", encoding="utf-8")
+                save(args.output, metadata, rows)
 
 
 if __name__ == "__main__":

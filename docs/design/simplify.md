@@ -367,7 +367,8 @@ latter two use the fixture's same wall budget, with an explicit
 `TimeConstraint` on `FullSimplify` and a separate outer watchdog. The
 runner alternates which side goes first, compares warmed uncached calls,
 and uses the shared Mathematica lock and load threshold. Raw per-round
-samples stay in `target/`.
+samples and a Markdown gap list stay in `target/`; both are updated as
+each pairing completes.
 
 Equivalence to the stored answer is checked outside the timed region.
 Regular complex inputs and selected poles are checked separately:
