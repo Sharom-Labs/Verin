@@ -257,3 +257,13 @@ inside `root((t ↦ t³ - t - 1), 0)`. The parser binds these names at their
 lexical depth and still reads the older slot notation. When a binder has
 no caller-supplied name, printers pick an unused one without creating a
 symbol in the workspace.
+
+## Unusual names in exact output (approved 2026-12-19)
+
+When a lexical value (`t ↦ …`) contains a free symbol whose name would be misread in math
+text (a registered head such as `cos`, a non-identifier such as `net mass`, or a name a
+binder would capture), `repr` falls back to Python constructors:
+`Lambda(1, Slot(1) + Symbol("cos") + Symbol("net mass"))`. The math grammar gets no escape
+syntax, and `str` stays readable. Tests cover head collisions, non-identifiers, and binder
+capture.
+

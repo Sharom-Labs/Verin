@@ -186,3 +186,15 @@ cost follows the number of distinct nodes, never the size written out.
   - **Fresh symbols** print `_0`, `_1`, ... and are numbered from one past
     the largest fresh symbol already in the input. They depend only on the
     expression, never on workspace names.
+
+## Sequences and table functions (approved 2026-12-19)
+
+- `SequencePatternVariable("tail", minimum=0)` (a type) matches a run of arguments;
+  `minimum=` says whether it may match none (0) or needs one or more (1). It splices
+  only in argument lists: `Rule(f(x, tail), becomes=g(tail))`. C gets an explicit
+  sequence-pattern handle.
+- `Function.from_table({(1, 2): 3})`: fixed tuple arity, exact keys; a missing key
+  stays unevaluated. Pure, so saved, cached, and translatable.
+- `Function.from_python` callbacks are deferred until ownership, failure behavior,
+  and re-registration are specified. A callback never acts as a pure rule.
+
