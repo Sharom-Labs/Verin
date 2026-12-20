@@ -65,7 +65,7 @@ pub(super) fn multiply(
     right_keys: &[u64],
     packing: &Packing,
     run: &Run,
-) -> Result<Option<Vec<(Monomial, Integer)>>, PolynomialError> {
+) -> Result<Option<Terms>, PolynomialError> {
     let products = left.len().saturating_mul(right.len());
     if products < MIN_PRODUCTS {
         return Ok(None);
@@ -82,24 +82,84 @@ pub(super) fn multiply(
     };
     // Each nonzero destination can contain at most one product for each
     // term of the smaller input, irrespective of the product signs.
-    if left.bits
-        + right.bits
-        + left
-            .terms
-            .len()
-            .min(right.terms.len())
-            .next_power_of_two()
-            .trailing_zeros()
-        > 127
-    {
-        return Ok(None);
+    let terms = left.terms.len().min(right.terms.len());
+    let bits = left.bits + right.bits + (usize::BITS - (terms - 1).leading_zeros());
+    if bits <= 127 {
+        accumulate::<i128>(&left, &right, packing, products, shift, run)
+    } else {
+        accumulate::<Wide>(&left, &right, packing, products, shift, run)
     }
+}
+
+trait Accumulator: Copy + Default + Send {
+    fn add_product(&mut self, a: i64, b: i64);
+    fn finish(self) -> Integer;
+}
+
+impl Accumulator for i128 {
+    #[inline]
+    fn add_product(&mut self, a: i64, b: i64) {
+        *self += i128::from(a) * i128::from(b);
+    }
+
+    #[inline]
+    fn finish(self) -> Integer {
+        Integer::from_i128(self)
+    }
+}
+
+// At most usize::MAX products, each bounded by 2^126 in magnitude, so
+// a signed 192-bit sum suffices even when all partial sums have one sign.
+#[derive(Clone, Copy, Default)]
+struct Wide([u64; 3]);
+
+impl Accumulator for Wide {
+    #[inline]
+    fn add_product(&mut self, a: i64, b: i64) {
+        let product = i128::from(a) * i128::from(b);
+        let bottom = (u128::from(self.0[1]) << 64) | u128::from(self.0[0]);
+        let (sum, carry) = bottom.overflowing_add(product as u128);
+        self.0[0] = sum as u64;
+        self.0[1] = (sum >> 64) as u64;
+        self.0[2] = self.0[2]
+            .wrapping_add(u64::from(carry))
+            .wrapping_sub(u64::from(product < 0));
+    }
+
+    fn finish(self) -> Integer {
+        let [lo, hi, upper] = self.0;
+        let lower = ((u128::from(hi) << 64) | u128::from(lo)) as i128;
+        if upper == (lower >> 127) as u64 {
+            return Integer::from_i128(lower);
+        }
+        let negative = (upper as i64) < 0;
+        let magnitude = if negative {
+            let (lo, carry) = (!lo).overflowing_add(1);
+            let (hi, carry) = (!hi).overflowing_add(u64::from(carry));
+            vec![lo, hi, (!upper).wrapping_add(u64::from(carry))]
+        } else {
+            vec![lo, hi, upper]
+        };
+        Integer::from_sign_and_limbs(negative, magnitude)
+    }
+}
+
+type Terms = Vec<(Monomial, Integer)>;
+
+fn accumulate<S: Accumulator>(
+    left: &Input,
+    right: &Input,
+    packing: &Packing,
+    products: usize,
+    shift: u32,
+    run: &Run,
+) -> Result<Option<Terms>, PolynomialError> {
     let group_pairs = left.groups.len().saturating_mul(right.groups.len());
     if group_pairs > MAX_GROUP_PAIRS || group_pairs > products / 32 {
         return Ok(None);
     }
     let slots = 1usize << shift;
-    let bytes_per_job = (slots * size_of::<i128>() + slots.div_ceil(64) * size_of::<u64>()) as u64;
+    let bytes_per_job = (slots * size_of::<S>() + slots.div_ceil(64) * size_of::<u64>()) as u64;
     let bytes = bytes_per_job.saturating_mul(run.threads() as u64);
     let limits = run.limits();
     if limits.memory_limit.is_some_and(|limit| bytes > limit / 4)
@@ -127,7 +187,7 @@ pub(super) fn multiply(
         run.engine_memory().allocate(bytes_per_job);
         let _account = super::accumulate::Account(run.engine_memory(), bytes_per_job);
         run.check()?;
-        let mut sums = vec![0i128; slots];
+        let mut sums = vec![S::default(); slots];
         let mut seen = vec![0u64; slots.div_ceil(64)];
         let mut part = Vec::new();
         for (prefix, pairs) in *bands {
@@ -140,7 +200,7 @@ pub(super) fn multiply(
                         run.check()?;
                         for &(b_slot, b) in r {
                             let slot = a_slot + b_slot;
-                            sums[slot] += i128::from(a) * i128::from(b);
+                            sums[slot].add_product(a, b);
                             seen[slot / 64] |= 1 << (slot % 64);
                         }
                     }
@@ -155,12 +215,9 @@ pub(super) fn multiply(
                     let bit = 63 - dirty.leading_zeros();
                     dirty ^= 1 << bit;
                     let slot = block * 64 + bit as usize;
-                    let sum = std::mem::take(&mut sums[slot]);
-                    if sum != 0 {
-                        part.push((
-                            packing.unpack((prefix << shift) | slot as u64),
-                            Integer::from_i128(sum),
-                        ));
+                    let sum = std::mem::take(&mut sums[slot]).finish();
+                    if !sum.is_zero() {
+                        part.push((packing.unpack((prefix << shift) | slot as u64), sum));
                     }
                 }
             }
