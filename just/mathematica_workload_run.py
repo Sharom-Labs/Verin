@@ -520,23 +520,23 @@ def run(options) -> dict:
     if not representatives:
         return {w["id"]: {"function": f, "untranslated": why_untranslated(f)}
                 for f, ws in by_function.items() for w in ws}
+    threshold = None if options.no_wait else options.load
     with kernel.Session() as session:
         for _ in range(options.rounds):
-            kernel.wait_until_quiet(None if options.no_wait else options.load)
-            verin_numbers = run_verin(list(representatives.values()), options.repeats)
-            verin_rounds.append(verin_numbers)
-            modules: dict[str, list] = {}
+            verin_numbers, numbers = {}, {}
             for function, representative in representatives.items():
-                result = verin_numbers.get(representative, {}).get("result")
-                modules.setdefault(function.split("::")[0], []).append((function, translated[function], result))
-            numbers = {}
-            for module, items in modules.items():
-                print(f"  mathematica: {module} ({len(items)} programs)", flush=True)
-                for row in session.run(wolfram_batch(items, options.repeats), timeout=3600):
-                    if "key" in row:
-                        numbers[row["key"]] = row
-                    else:
-                        print("   kernel:", str(row)[:300], flush=True)
+                print(f"  mathematica: {function}", flush=True)
+                with kernel.measurement(threshold):
+                    values = run_verin([representative], options.repeats)
+                    verin_numbers.update(values)
+                    result = values.get(representative, {}).get("result")
+                    script = wolfram_batch([(function, translated[function], result)], options.repeats)
+                    for row in session.run(script, timeout=3600):
+                        if "key" in row:
+                            numbers[row["key"]] = row
+                        else:
+                            print("   kernel:", str(row)[:300], flush=True)
+            verin_rounds.append(verin_numbers)
             wolfram_rounds.append(numbers)
     rows = {}
     for function, ws in by_function.items():
@@ -572,4 +572,6 @@ def _summary(samples: list[dict]) -> dict:
     counts = [s["instructions"] for s in samples if s.get("instructions")]
     middle = median("instructions")
     spread = (max(counts) - min(counts)) / middle if len(counts) > 1 and middle else None
-    return {"instructions": middle, "seconds": median("seconds"), "samples": len(samples), "spread": spread}
+    seconds = [s["seconds"] for s in samples if s.get("seconds") is not None]
+    return {"instructions": middle, "seconds": median("seconds"), "samples": len(samples), "spread": spread,
+            "wall_range": [min(seconds), max(seconds)] if len(seconds) > 1 else None}

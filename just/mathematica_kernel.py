@@ -20,6 +20,9 @@ import time
 import re
 import tempfile
 from pathlib import Path
+from contextlib import contextmanager
+
+from machine_lock import machine_lock
 
 DEFAULT_KERNELS = [
     "/Applications/Wolfram Engine.app/Contents/MacOS/WolframKernel",
@@ -115,6 +118,18 @@ def wait_until_quiet(threshold: float | None = None, poll: float = 15.0) -> None
     while (reason := busy_reason(threshold)) is not None:
         print(f"  waiting: {reason}", flush=True)
         time.sleep(poll)
+
+
+@contextmanager
+def measurement(threshold: float | None = None):
+    """Reserve the machine for one measurement, not for a run or load wait."""
+    while True:
+        wait_until_quiet(threshold)
+        with machine_lock("mathematica", queued=True):
+            # A gate or load spike may have arrived while we queued.
+            if busy_reason(threshold) is None:
+                yield
+                return
 
 
 def kernel_version() -> str:
