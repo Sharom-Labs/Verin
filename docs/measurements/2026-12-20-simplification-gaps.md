@@ -26,17 +26,38 @@ principal arccosine definitions (26 to 8 leaves for `closed-log-power`);
 same value sizes on all four. `Simplify` produced 26, 1, 4, and 29 leaves
 respectively.
 
+## Second batch: hyperbolic addition and logarithm differences
+
+A repeat with the same settings checked all 72 pairings equal in value.
+Both Verin strategies now match both Mathematica value sizes on four more
+workloads:
+
+| Workload | Before | After | Mathematica |
+|---|---:|---:|---:|
+| tanh-addition-residual | 18 | 9 | 9 |
+| log-positive-scaling | 9 | 2 | 2 |
+| cosh-angle-difference | 13 | 6 | 6 |
+| sinh-angle-sum | 11 | 6 | 6 |
+
+The existing `trig` method uses midpoint-and-offset coordinates for hyperbolic
+sums and differences, and collects tangent additions in two product terms.
+The Euler checker verifies the value and both domain inclusions by exact
+polynomial division. It tries low powers before the degree-based witness
+bound; this avoids huge intermediate polynomials without weakening the check.
+For `tanh-addition-residual`, Verin retains all three cosine-hyperbolic pole
+conditions, while Mathematica fills sampled constituent poles. The fixture
+states the source conditions explicitly: even held substitution can mask an
+undefined subexpression if Wolfram takes its reciprocal during evaluation.
+The existing `logs` method combines opposite coefficients across a known
+positive real divisor without assuming the other argument is real.
+
 ## Remaining value-size gaps
 
 | Workload | Pairing | Verin | Mathematica | Gap |
 |---|---|---:|---:|---:|
-| tanh-addition-residual | both | 18 | 9 | +9 |
 | gamma-recurrence | search | 9 | 1 | +8; fills a sampled hole |
-| log-positive-scaling | both | 9 | 2 | +7 |
-| cosh-angle-difference | both | 13 | 6 | +7 |
 | gamma-factorial | search | 9 | 3 | +6; fills a sampled hole |
 | positive-triquadratic | both | 27 | 21 | +6 |
-| sinh-angle-sum | both | 11 | 6 | +5 |
 | factorial-over-x | search | 6 | 2 | +4 |
 | exponential-sum | both | 11 | 9 | +2 |
 
@@ -44,11 +65,12 @@ respectively.
 
 Only stable, value-checked pairings with no sampled domain difference
 and no larger Verin value qualify. These are search/`FullSimplify` medians
-in milliseconds; the first two Verin searches hit the 1-second budget.
+in milliseconds from the second sweep. These are rankings, not a controlled
+before/after timing comparison.
 
 | Workload | Verin | Mathematica | Difference |
 |---|---:|---:|---:|
-| sine-angle-sum | 1000.05 | 4.34 | +995.72 |
-| sine-angle-difference | 1000.06 | 5.84 | +994.23 |
-| cosine-angle-sum | 240.56 | 4.14 | +236.43 |
-| log-pythagoras | 5.76 | 0.48 | +5.28 |
+| sine-angle-sum | 727.73 | 4.21 | +723.52 |
+| sine-angle-difference | 651.65 | 4.18 | +647.47 |
+| cosine-angle-sum | 173.23 | 4.12 | +169.11 |
+| log-pythagoras | 5.74 | 0.48 | +5.26 |

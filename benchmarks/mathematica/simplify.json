@@ -248,6 +248,11 @@
       "source": "sympy/simplify/tests/test_trigsimp.py::test_trigsimp1",
       "expression": "tanh(x+y)-tanh(x)/(1+tanh(x)*tanh(y))",
       "reference": "sinh(y)/(sinh(y)*tanh(x)+cosh(y))",
+      "source_conditions": [
+        "cosh(x).not_equal_to(0)",
+        "cosh(y).not_equal_to(0)",
+        "cosh(x+y).not_equal_to(0)"
+      ],
       "probes": [
         {"x": "I*Pi/2"},
         {"y": "I*Pi/2"},
