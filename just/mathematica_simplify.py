@@ -98,15 +98,19 @@ def check(kernel_session, case, mathematica, rust):
             {{comparisonWitness[a, c] && AllTrue[guards, TrueQ],
               comparisonFinite[a] && (!comparisonFinite[c] || MemberQ[guards, False]),
               !comparisonFinite[a] && comparisonFinite[c] && AllTrue[guards, TrueQ],
-              !comparisonFinite[a] && comparisonFinite[b]}}
+              !comparisonFinite[a] && comparisonFinite[b],
+              comparisonWitness[a, b] || (comparisonFinite[a] && !comparisonFinite[b]),
+              comparisonFinite[a] && !AllTrue[guards, MatchQ[#, True | False] &]}}
         ]], comparisonPoints];
         values = TimeConstrained[{{comparisonEqual[source, expected],
             comparisonEqual[answer, expected], comparisonEqual[candidate, expected]}}, 8,
             {{False, False, False}}];
         verinEmit[<|"status" -> Which[!(And @@ values[[1 ;; 2]]), "unverified-reference",
+           MemberQ[comparisonResults[[All, 5]], True], "mathematica-counterexample",
            MemberQ[comparisonResults[[All, 1]], True], "wrong-value",
            MemberQ[comparisonResults[[All, 2]], True], "lost-domain",
            MemberQ[comparisonResults[[All, 3]], True], "extended-domain",
+           MemberQ[comparisonResults[[All, 6]], True], "unverified-guard",
            !Last[values], "unverified-value", True, "value-equal"],
           "checks" -> values, "probes" -> comparisonResults,
           "sizes" -> (LeafCount /@ {{source, answer, candidate}}),
@@ -133,6 +137,16 @@ def summary(row):
                 size_gap=size_gap if equal_value else None,
                 lost_ms=(v_ms - m_ms if equal_value and not domain_difference
                          and v_ms is not None and m_ms is not None and size_gap <= 0 else None))
+
+
+def rankings(rows):
+    summaries = list(map(summary, rows))
+    return dict(
+        correctness=[s for s in summaries if s["status"] in
+                     ("verin-error", "lost-domain", "extended-domain", "wrong-value")],
+        quality=sorted((s for s in summaries if (s["size_gap"] or 0) > 0), key=lambda s: -s["size_gap"]),
+        clock=sorted((s for s in summaries if (s["lost_ms"] or 0) > 0), key=lambda s: -s["lost_ms"]),
+    )
 
 
 def main():
@@ -193,16 +207,11 @@ def main():
                            rounds=[dict(verin=v, mathematica=m) for v, m in zip(rust_runs, math_runs)])
                 rows.append(row)
                 print(summary(row), flush=True)
-    summaries = list(map(summary, rows))
-    qualities = sorted((s for s in summaries if (s["size_gap"] or 0) > 0),
-                       key=lambda s: -s["size_gap"])
-    clocks = sorted((s for s in summaries if (s["lost_ms"] or 0) > 0), key=lambda s: -s["lost_ms"])
     output = dict(version=info["version"], machine=platform.machine(),
                   repetitions=args.repeats, paired_rounds=args.rounds, load_limit=args.load,
                   commit=revision,
                   full_simplify_budget_ms=budget, sympy_revision=fixture["sympy_revision"],
-                  correctness=[s for s in summaries if s["status"] in ("verin-error", "lost-domain", "extended-domain", "wrong-value")],
-                  quality=qualities, clock=clocks, rows=rows)
+                  rows=rows, **rankings(rows))
     args.output.parent.mkdir(parents=True, exist_ok=True)
     args.output.write_text(json.dumps(output, indent=2) + "\n", encoding="utf-8")
 
