@@ -70,7 +70,7 @@ pub(super) fn quotient(
     // Each fixed coefficient is hit at most once per quotient term.
     let divisor_bits = divisor
         .iter()
-        .map(|(_, c)| i128::BITS - c.unsigned_abs().leading_zeros())
+        .map(|(_, c)| c.unsigned_abs().bit_width())
         .max()
         .unwrap_or(0);
     let original_bits = a
@@ -106,7 +106,7 @@ pub(super) fn quotient(
         let Some(coefficient) = value.checked_div(leading) else {
             return Ok(None);
         };
-        quotient_bits = quotient_bits.max(i128::BITS - coefficient.unsigned_abs().leading_zeros());
+        quotient_bits = quotient_bits.max(coefficient.unsigned_abs().bit_width());
         let summands = (result.len() + 1).min(divisor.len());
         let sum_bits = usize::BITS - summands.leading_zeros();
         if (divisor_bits + quotient_bits + sum_bits).max(original_bits) >= 127 {
