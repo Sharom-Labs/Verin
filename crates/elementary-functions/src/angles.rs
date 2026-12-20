@@ -69,6 +69,20 @@ fn multiple(ctx: &Ctx<'_>, term: Expr, imaginary: bool) -> Result<Option<Multipl
     }))
 }
 
+/// A literal rational multiple of πi, with no symbolic integer factors.
+pub(crate) fn exact_imaginary_multiple(
+    ctx: &Ctx<'_>,
+    term: Expr,
+) -> Result<Option<Rational>, Error> {
+    if !matches!(ctx.view(term)?, NodeView::Call { function, .. } if function == BuiltinFunction::Multiply.id())
+    {
+        return Ok(None);
+    }
+    Ok(multiple(ctx, term, true)?
+        .filter(|m| !m.symbolic)
+        .map(|m| m.coefficient))
+}
+
 /// Whether `value` is an integer multiple of `period` (a positive integer).
 fn divisible(ctx: &Ctx<'_>, value: &Rational, period: i64) -> Result<bool, Error> {
     if !value.is_integer() {

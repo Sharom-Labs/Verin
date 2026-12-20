@@ -172,3 +172,15 @@ def test_lambert_w_branch_validation_and_exact_values():
         lambert_w(w, branch=E)
     with pytest.raises(Undefined):
         lambert_w(0, branch=-1)
+
+
+@pytest.mark.parametrize("name", ["sinh", "cosh", "tanh"])
+def test_hyperbolic_imaginary_folding_does_not_expand_unknown_angles(name):
+    from verin import Integers
+
+    function = getattr(verin, name)
+    n = Symbol("imaginary_angle_integer", domain=Integers)
+    for angle in (I * pi / 7, I * x, I * pi * n):
+        call = function(angle)
+        assert call.function == Expression.parse(name)
+        assert call.arguments == (angle,)

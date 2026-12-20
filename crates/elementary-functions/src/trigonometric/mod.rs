@@ -163,6 +163,31 @@ fn periodic(
     Ok(Some(RuleOutcome::Replace(call(ctx, kind, argument)?)))
 }
 
+/// The existing circular table on a reduced signed angle. `None` does
+/// not construct a circular call, so another head can keep its own form.
+pub(crate) fn exact_reduced(
+    construction: &mut Construction<'_, '_>,
+    kind: Kind,
+    multiple: &Rational,
+) -> Result<Option<Expr>, Error> {
+    if multiple.signum() >= 0 {
+        return values::value(construction, kind, multiple);
+    }
+    let Some(value) = values::value(construction, kind, &multiple.negate())? else {
+        return Ok(None);
+    };
+    construction.cite(match kind {
+        Kind::Sine => "Verin.Rules.sinNegate",
+        Kind::Cosine => "Verin.Rules.cosNegate",
+        Kind::Tangent => "Verin.Rules.tanNegate",
+    });
+    if kind.odd() {
+        Ok(Some(negate(construction.ctx(), value)?))
+    } else {
+        Ok(Some(value))
+    }
+}
+
 /// `f(-x) = ±f(x)` when the argument is a negative number or a product
 /// with a negative coefficient.
 fn parity(

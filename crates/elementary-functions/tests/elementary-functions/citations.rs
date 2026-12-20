@@ -27,6 +27,9 @@ fn rules_cite_known_theorems() {
             call(ctx, BuiltinFunction::Cos, negate(ctx, x))?;
             let turn = ctx.multiply(pi_times(ctx, 1, 2), i)?;
             call(ctx, BuiltinFunction::Exp, turn)?;
+            for source in ["sinh(5*pi*I/2)", "cosh(4*pi*I/3)", "tanh(5*pi*I/4)"] {
+                verin_parsing::parse(ctx, source, false)?;
+            }
             Ok(())
         });
         result?;
@@ -56,6 +59,9 @@ fn rules_cite_known_theorems() {
             "Verin.Rules.tanPeriodic",
             "Verin.Rules.tanPiDivThree",
             "Verin.Rules.sinAntiperiodic",
+            "Verin.Rules.sinhImaginary",
+            "Verin.Rules.coshImaginary",
+            "Verin.Rules.tanhImaginary",
             "Verin.Rules.expMinusOnePower",
             "Verin.Rules.imaginaryUnit",
         ] {

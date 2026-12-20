@@ -43,3 +43,39 @@ fn at_logarithms_of_rationals() {
         Ok(())
     })
 }
+
+#[test]
+fn exact_imaginary_angles_use_the_circular_table() {
+    with_ctx(|ctx| {
+        for (input, expected) in [
+            ("sinh(pi*I/2)", "I"),
+            ("sinh(-7*pi*I/6)", "I/2"),
+            ("cosh(4*pi*I/3)", "-1/2"),
+            ("cosh(pi*I)", "-1"),
+            ("tanh(9*pi*I/4)", "I"),
+            ("tanh(-5*pi*I/4)", "-I"),
+        ] {
+            assert_eq!(parse(ctx, input), parse(ctx, expected), "{input}");
+        }
+        Ok(())
+    })
+}
+
+#[test]
+fn hyperbolic_tangent_rejects_its_imaginary_poles() {
+    with_ctx(|ctx| {
+        for input in ["tanh(pi*I/2)", "tanh(-3*pi*I/2)", "tanh(15*pi*I/2)"] {
+            assert!(
+                matches!(
+                    verin_parsing::parse(ctx, input, false),
+                    Err(Error {
+                        kind: ErrorKind::Undefined { .. },
+                        ..
+                    })
+                ),
+                "{input}"
+            );
+        }
+        Ok(())
+    })
+}
