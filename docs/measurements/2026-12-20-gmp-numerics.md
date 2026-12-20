@@ -1,5 +1,9 @@
 # Optional GMP on 30,000-digit numerics
 
+This is the earlier engine snapshot. For the two complex workloads after
+landing the pure-Rust numeric improvements, see the
+[new paired comparison](2026-12-20-gmp-complex-power-log.md).
+
 Both Verin builds use the same source (`28f1c383`), with result caching
 disabled, one worker, and release optimization. The native build loads
 GMP 6.3.0 dynamically; the control has no GMP dependency. Verin uses
