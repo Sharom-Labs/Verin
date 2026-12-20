@@ -686,3 +686,36 @@ def test_radical_angle_corpus_input_reduces_without_filling_poles(strategy):
         for form in (source, result):
             with pytest.raises(Undefined):
                 form.substitute(at | point).evaluate()
+
+
+@pytest.mark.parametrize(("source", "target", "point", "poles"), [
+    ("sin(2*x)/(sin(x)*cos(x))", "2", "pi/4", ["0", "pi/2"]),
+    ("sin(2*x)**2/(sin(x)**3*cos(x)**2)", "4/sin(x)", "pi/2 - pi/6", ["0", "pi/2"]),
+    ("sinh(2*x)/(sinh(x)*cosh(x))", "2", "1", ["0"]),
+])
+def test_passes_cancel_double_angles_without_filling_either_pole(source, target, point, poles):
+    from verin import Symbol, Undefined
+
+    parse = Expression.parse
+    x = Symbol("x")
+    original, target = parse(source), parse(target)
+    result = original.simplify()
+    assert result.operation_count() <= target.operation_count()
+    assert result.substitute({x: parse(point)}).evaluate() == target.substitute({x: parse(point)}).evaluate()
+    for pole in poles:
+        with pytest.raises(Undefined):
+            result.substitute({x: parse(pole)}).evaluate()
+
+
+@pytest.mark.parametrize("strategy", ["passes", "search"])
+def test_absorbing_a_scalar_into_a_binomial_reduces_a_fraction_without_filling_its_pole(strategy):
+    from verin import Symbol, Undefined
+
+    parse = Expression.parse
+    x = Symbol("x")
+    original = parse("2*(1-cos(pi*x))/(pi*x)")
+    result = original.simplify(strategy=strategy)
+    assert result.operation_count() < original.operation_count()
+    assert result.substitute({x: 1}).evaluate() == parse("4/pi").evaluate()
+    with pytest.raises(Undefined):
+        result.substitute({x: 0}).evaluate()

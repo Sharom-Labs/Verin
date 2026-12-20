@@ -463,3 +463,75 @@ pub(super) fn products(
     }
     tools.best(node, candidates)
 }
+
+/// In a fraction, expand a double angle only when the two factors it
+/// exposes can cancel immediately. A cancelled reciprocal still owns its
+/// original pole, independently of the other reciprocal.
+pub(super) fn cancel_double_angle(
+    tools: &Tools<'_, '_>,
+    factors: &[Expr],
+) -> Result<Option<Rewrite>, Error> {
+    // Local factor matching; leave wide products to the general normalizer.
+    if !(3..=16).contains(&factors.len()) {
+        return Ok(None);
+    }
+    let ctx = tools.ctx;
+    for (i, &factor) in factors.iter().enumerate() {
+        super::checkpoint(ctx, i)?;
+        let Some((kind, double, n)) = read_factor(tools, factor)? else {
+            continue;
+        };
+        let (partner, theorem) = match kind {
+            Kind::Sin if n > 0 => (Kind::Cos, "Verin.Rules.simplifySinCos"),
+            Kind::Sinh if n > 0 => (Kind::Cosh, "Verin.Rules.simplifySinhCosh"),
+            _ => continue,
+        };
+        let two = integer(ctx, 2)?;
+        for (j, &first) in factors.iter().enumerate() {
+            let Some((k, angle, a)) = read_factor(tools, first)? else {
+                continue;
+            };
+            if k != kind || a >= 0 || ctx.multiply(two, angle)? != double {
+                continue;
+            }
+            for (l, &second) in factors.iter().enumerate() {
+                let Some((k, other, b)) = read_factor(tools, second)? else {
+                    continue;
+                };
+                if k != partner || other != angle || b >= 0 {
+                    continue;
+                }
+                let m = n.min(a.saturating_neg()).min(b.saturating_neg());
+                let mut out = Vec::with_capacity(factors.len() + 1);
+                let mut guards = Vec::with_capacity(2);
+                for (index, &factor) in factors.iter().enumerate() {
+                    let exponent = if index == i {
+                        n - m
+                    } else if index == j {
+                        a + m
+                    } else if index == l {
+                        b + m
+                    } else {
+                        out.push(factor);
+                        continue;
+                    };
+                    let (base, _) = power_parts(ctx, factor)?;
+                    if exponent != 0 {
+                        out.push(ctx.power(base, integer(ctx, exponent)?)?);
+                    } else if index != i {
+                        guards.push(relation(
+                            ctx,
+                            BuiltinFunction::NotEqual,
+                            base,
+                            integer(ctx, 0)?,
+                        )?);
+                    }
+                }
+                out.push(ctx.power(two, integer(ctx, m)?)?);
+                let output = ctx.guarded(product(ctx, &out)?, &guards)?;
+                return Ok(Some(Rewrite::new(output, &[theorem])));
+            }
+        }
+    }
+    Ok(None)
+}

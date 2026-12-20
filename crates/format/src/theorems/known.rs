@@ -492,6 +492,7 @@ pub const KNOWN_THEOREMS: &[&str] = &[
     "Verin.Rules.simplifyRadicalFactorPairs",
     "Verin.Rules.simplifyRadicalInverse",
     "Verin.Rules.simplifyRadicalPositiveSquare",
+    "Verin.Rules.simplifyScalarDistribute",
     "Verin.Rules.simplifySinCos",
     "Verin.Rules.simplifySinSquare",
     "Verin.Rules.simplifySinSquareHalf",

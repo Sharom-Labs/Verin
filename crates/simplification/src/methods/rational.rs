@@ -8,7 +8,10 @@ mod trig_quotient;
 use verin_kernel::{BuiltinFunction as B, Ctx, Error, ErrorKind, Expr, NodeView, Value};
 
 use super::Tools;
-use crate::rewrite::{Rewrite, argument_of, integer, power_parts, product, small_integer};
+use crate::rewrite::{
+    Rewrite, argument_of, arguments_of, factor_slice, integer, is_number, power_parts, product,
+    small_integer,
+};
 
 pub(crate) fn rational(
     tools: &mut Tools<'_, '_>,
@@ -31,6 +34,15 @@ pub(crate) fn rational(
         return Ok(None);
     }
     let mut candidates = Vec::new();
+    if function == B::Multiply.id()
+        && !tools.exploring
+        && let Some(output) = absorb_scalar(tools, arguments)?
+    {
+        candidates.push(Rewrite::new(
+            output,
+            &["Verin.Rules.simplifyScalarDistribute"],
+        ));
+    }
     let division = divides(ctx, node, &mut 0)?;
     if (division || is_sum)
         && let Some(rewrite) = circular(tools, node, division)?
@@ -38,13 +50,19 @@ pub(crate) fn rational(
         return Ok(Some(rewrite));
     }
     if division {
-        if function == B::Multiply.id()
-            && let Some(output) = cancel_magnitudes(tools, arguments)?
-        {
-            candidates.push(Rewrite::new(
-                output,
-                &["Verin.Rules.absMultiply", "Verin.Rules.absRealPower"],
-            ));
+        if function == B::Multiply.id() {
+            if tools.matching_selected
+                && !tools.exploring
+                && let Some(rewrite) = super::trig::cancel_double_angle(tools, arguments)?
+            {
+                candidates.push(rewrite);
+            }
+            if let Some(output) = cancel_magnitudes(tools, arguments)? {
+                candidates.push(Rewrite::new(
+                    output,
+                    &["Verin.Rules.absMultiply", "Verin.Rules.absRealPower"],
+                ));
+            }
         }
         candidates.push(Rewrite::new(operation(tools, "cancel", node)?, &[]));
     } else if is_sum && !(tools.measure.is_default() && primitive_affine_sum(ctx, arguments)?) {
@@ -83,6 +101,32 @@ fn circular(
         }
         Err(error) => Err(error),
     }
+}
+
+/// Push an exact scalar into a binomial when both terms already have
+/// explicit coefficients. This removes a multiply without duplicating
+/// a symbolic factor or expanding the rest of the arithmetic tree.
+fn absorb_scalar(tools: &Tools<'_, '_>, factors: &[Expr]) -> Result<Option<Expr>, Error> {
+    let ctx = tools.ctx;
+    let Some((&scalar, factors)) = factors.split_first() else {
+        return Ok(None);
+    };
+    if !is_number(ctx, scalar)? {
+        return Ok(None);
+    }
+    for (i, &factor) in factors.iter().enumerate() {
+        super::checkpoint(ctx, i)?;
+        if let Some(&[a, b]) = arguments_of(ctx, factor, B::Add.id())?
+            && is_number(ctx, factor_slice(ctx, &a)?[0])?
+            && is_number(ctx, factor_slice(ctx, &b)?[0])?
+        {
+            let scaled = ctx.add(ctx.multiply(scalar, a)?, ctx.multiply(scalar, b)?)?;
+            let mut output = factors.to_vec();
+            output[i] = scaled;
+            return Ok(Some(product(ctx, &output)?));
+        }
+    }
+    Ok(None)
 }
 
 /// Rejoin a magnitude quotient for cancellation: Abs(u)/Abs(v) is
