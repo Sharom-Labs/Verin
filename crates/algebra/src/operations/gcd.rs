@@ -15,9 +15,10 @@ use verin_kernel::{BuiltinFunction, Ctx, Error, Expr, NodeView, Rational, Value}
 
 use super::{split_guards, with_guards};
 use crate::convert::{
-    Builder, Exponent, Generators, Mode, exponent, read_primitive, to_expression, to_polynomial,
+    Builder, Exponent, Generators, Mode, exponent, product, read_primitive, to_expression,
+    to_polynomial,
 };
-use crate::error::invalid_arguments;
+use crate::error::{from_polynomial, invalid_arguments};
 use crate::ring::{IntegerPolynomial, bezout, gcd, imaginary_unit, only_variable, to_rational};
 
 pub(crate) fn gcd_operation(ctx: &Ctx<'_>, arguments: &[Value]) -> Result<Value, Error> {
@@ -93,10 +94,9 @@ fn polynomial_gcd(
     Ok((result, Some(payload)))
 }
 
-/// In `d·a^m` and `d·b^n`, keep `d` without expanding either input
-/// when the other factors are known to be coprime over the rationals:
-/// distinct primitive affine bases, or bases that differ by a nonzero
-/// constant. Expand the common factor only as output.
+/// Cancel a visible common factor *before* expanding two products. Read all
+/// pieces in the original generator layout so root orders and strict input
+/// validation stay the same. Only the returned gcd needs to be expanded.
 // Keep factored-input handling out of the expanded-polynomial path.
 #[inline(never)]
 fn shared_factor(
@@ -107,35 +107,75 @@ fn shared_factor(
 ) -> Result<Option<Expr>, Error> {
     let NodeView::Call {
         function,
-        arguments: &[a, b],
+        arguments: left,
     } = ctx.view(left)?
     else {
         return Ok(None);
     };
-    if function != BuiltinFunction::Multiply.id() {
+    if function != BuiltinFunction::Multiply.id() || left.len() > 16 {
         return Ok(None);
     }
     let NodeView::Call {
         function,
-        arguments: &[c, d],
+        arguments: right,
     } = ctx.view(right)?
     else {
         return Ok(None);
     };
-    if function != BuiltinFunction::Multiply.id() {
+    if function != BuiltinFunction::Multiply.id() || right.len() > 16 {
         return Ok(None);
     }
-    let (common, left_factor, right_factor) = if a == c {
-        (a, b, d)
-    } else if a == d {
-        (a, b, c)
-    } else if b == c {
-        (b, a, d)
-    } else if b == d {
-        (b, a, c)
-    } else {
-        return Ok(None);
-    };
+    for (i, &common) in left.iter().enumerate() {
+        let Some(j) = right.iter().position(|&factor| factor == common) else {
+            continue;
+        };
+        if left.len() == 2
+            && right.len() == 2
+            && let Some(value) =
+                shared_factor_coprime(ctx, generators, common, left[1 - i], right[1 - j])?
+        {
+            return Ok(Some(value));
+        }
+        if !matches!(ctx.view(common)?, NodeView::Call { .. }) {
+            continue;
+        }
+        let remove = |factors: &[Expr], index| {
+            let mut rest = factors.to_vec();
+            rest.remove(index);
+            product(ctx, &rest)
+        };
+        let a = remove(left, i)?;
+        let b = remove(right, j)?;
+        let [(common_content, common), (a_content, a), (b_content, b)] =
+            read_primitive(ctx, generators, &[common, a, b])?
+                .try_into()
+                .map_err(|_| crate::error::internal("gcd read fewer than three polynomials"))?;
+        // Gauss's lemma makes the content multiplicative; gcd(P⋅A,P⋅B)
+        // is P⋅gcd(A,B) up to a sign. The ring gcd is positive leading.
+        let gcd = gcd(ctx, &a, &b)?;
+        let common = positive_leading(common);
+        let primitive = if gcd.total_degree() == Some(0) {
+            common
+        } else {
+            common.multiply(&gcd, ctx.run()).map_err(from_polynomial)?
+        };
+        let content =
+            common_content.multiply(&rational_gcd(ctx, &a_content, &b_content)?, ctx.run())?;
+        return Builder::new(ctx, generators)?
+            .integer(&content, &primitive)
+            .map(Some);
+    }
+    Ok(None)
+}
+
+/// Avoid even expanding the cofactors when their bases are provably coprime.
+fn shared_factor_coprime(
+    ctx: &Ctx<'_>,
+    generators: &Generators,
+    common: Expr,
+    left_factor: Expr,
+    right_factor: Expr,
+) -> Result<Option<Expr>, Error> {
     let (left_base, m, right_base, n, shifted) = match (
         positive_power(ctx, left_factor)?,
         positive_power(ctx, right_factor)?,

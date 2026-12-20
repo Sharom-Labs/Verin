@@ -69,8 +69,9 @@ def linear_algebra(operation: str, letter: str) -> dict:
     if operation in ("inverse", "solve"):
         m = f"m = {matrix(four(letter))};"
         if operation == "inverse":
-            return item(m, "Inverse[m]", notes="generic inverse; Verin adds det != 0 as a condition")
-        return item(m + " o4 = {1, 1, 1, 1};", "LinearSolve[m, o4]",
+            return item(m, "Inverse[m]", "matrix_inverse",
+                        "generic inverse; Verin adds det != 0 as a condition")
+        return item(m + " b = {1, 1, 1, 1};", "LinearSolve[m, b]", "matrix_linear_solve",
                     notes="generic solution; Verin adds det != 0 as a condition")
     m = f"m = {matrix(six(letter))};"
     if operation == "is_nilpotent" and letter == "d":
@@ -90,7 +91,10 @@ def linear_algebra(operation: str, letter: str) -> dict:
                          "no built-in: m^n == 0 tested"),
     }
     body, notes = bodies[operation]
-    check = {"null_space": "null_space"}.get(operation, "verin")
+    if operation in ("determinant", "characteristic_polynomial", "cofactor"):
+        check = "matrix_polynomial"
+    else:
+        check = {"null_space": "null_space"}.get(operation, "verin")
     return item(m, body, check, notes)
 
 
@@ -121,7 +125,7 @@ def matrix_solve(name: str) -> dict:
         return None
     symmetric = name == "solve_symmetric"
     rows = [[f"a{min(i, j)}{max(i, j)}" if symmetric else f"a{i}{j}" for j in range(3)] for i in range(3)]
-    return item(f"m = {matrix(rows)}; b = {{b00, b10, b20}};", "LinearSolve[m, b]",
+    return item(f"m = {matrix(rows)}; b = {{b00, b10, b20}};", "LinearSolve[m, b]", "matrix_linear_solve",
                 notes="generic solution; Verin adds det != 0 as a condition")
 
 

@@ -8,7 +8,8 @@ use verin_kernel::{BuiltinFunction, Error, Expr, NodeView};
 
 use super::Tools;
 use crate::rewrite::{
-    Rewrite, argument_of, factor_slice, integer, product, relation, sign, sum, terms,
+    Rewrite, argument_of, factor_slice, half, integer, power_parts, product, relation, sign, sum,
+    terms,
 };
 
 pub(crate) fn logs(
@@ -24,12 +25,113 @@ pub(crate) fn logs(
         return Ok(None);
     };
     if function == BuiltinFunction::Add.id() {
+        if let [a, b] = *arguments
+            && let Some(rewrite) = inverse_cosine(tools, node, a, b)?
+        {
+            return Ok(Some(rewrite));
+        }
         combine(tools, node, arguments)
     } else if function == BuiltinFunction::Exp.id() {
         exp_of_log(tools, node)
     } else {
         Ok(None)
     }
+}
+
+/// Contract a scaled principal arccosine definition, even when the
+/// radicand was expanded and the `i*z` term was split across the sum.
+/// The square root must be principal, and the inner logarithm is never
+/// applied to zero: `(t + sqrt(1+t²)) * (sqrt(1+t²) - t) = 1`.
+fn inverse_cosine(
+    tools: &mut Tools<'_, '_>,
+    node: Expr,
+    a: Expr,
+    b: Expr,
+) -> Result<Option<Rewrite>, Error> {
+    use BuiltinFunction as B;
+
+    let ctx = tools.ctx;
+    let Some(pi) = ctx.registry().function("pi") else {
+        return Ok(None);
+    };
+    let pi_coefficient = |term: Expr| -> Result<Option<Expr>, Error> {
+        let factors = factor_slice(ctx, &term)?;
+        for (i, &factor) in factors.iter().enumerate() {
+            if matches!(ctx.view(factor)?, NodeView::Call { function, arguments: [] } if function == pi)
+            {
+                return Ok(match factors {
+                    [_] => Some(integer(ctx, 1)?),
+                    [a, b] => {
+                        let c = if i == 0 { *b } else { *a };
+                        matches!(ctx.view(c)?, NodeView::Integer(_) | NodeView::Rational(_))
+                            .then_some(c)
+                    }
+                    _ => None,
+                });
+            }
+        }
+        Ok(None)
+    };
+    let (c, log) = if let Some(c) = pi_coefficient(a)? {
+        (c, b)
+    } else if let Some(c) = pi_coefficient(b)? {
+        (c, a)
+    } else {
+        return Ok(None);
+    };
+    let Some((coefficient, argument)) = log_term(tools, log)? else {
+        return Ok(None);
+    };
+    let (Some(arccos), true) = (
+        ctx.registry().function("arccos"),
+        ctx.facts(argument)?.is_finite_scalar(),
+    ) else {
+        return Ok(None);
+    };
+    let one = integer(ctx, 1)?;
+    let two = integer(ctx, 2)?;
+    let half = half(ctx)?;
+    let i = ctx.power(integer(ctx, -1)?, half)?;
+    let scale = ctx.multiply(two, c)?;
+    if coefficient != ctx.multiply(scale, i)? {
+        return Ok(None);
+    }
+    let Some(parts) = crate::rewrite::arguments_of(ctx, argument, B::Add.id())? else {
+        return Ok(None);
+    };
+    if parts.len() > 4 {
+        return Ok(None);
+    }
+    for (n, &part) in parts.iter().enumerate() {
+        let (radicand, exponent) = power_parts(ctx, part)?;
+        if exponent != Some(half) {
+            continue;
+        }
+        let rest: Vec<_> = parts
+            .iter()
+            .enumerate()
+            .filter_map(|(j, &e)| (j != n).then_some(e))
+            .collect();
+        let t = sum(ctx, &rest)?;
+        let expected = ctx.add(one, ctx.power(t, two)?)?;
+        if !verin_checking::exact_simplification(ctx, radicand, expected)? {
+            continue;
+        }
+        let minus_i = ctx.multiply(integer(ctx, -1)?, i)?;
+        let z = sum(
+            ctx,
+            &rest
+                .iter()
+                .map(|&e| ctx.multiply(minus_i, e))
+                .collect::<Result<Vec<_>, _>>()?,
+        )?;
+        let out = ctx.multiply(scale, ctx.construct(arccos, &[z])?)?;
+        return tools.best(
+            node,
+            vec![Rewrite::new(out, &["Verin.Rules.arccosFromLog"])],
+        );
+    }
+    Ok(None)
 }
 
 /// `(coefficient, argument)` when `term` is `c·log(a)` (`c` the product of

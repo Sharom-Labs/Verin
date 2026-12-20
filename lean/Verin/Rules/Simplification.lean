@@ -47,6 +47,12 @@ theorem simplifySinhCosh (u : ℂ) : 2 * cosh u * sinh u = sinh (2 * u) := by
 theorem simplifyTan (u : ℂ) : sin u * (cos u)⁻¹ = Complex.tan u := by
   rw [Complex.tan, div_eq_mul_inv]
 
+theorem simplifyTanSquare (u : ℂ) (h : cos u ≠ 0) :
+    Complex.tan u ^ 2 + 1 = (cos u ^ 2)⁻¹ := by
+  rw [Complex.tan]
+  field_simp
+  linear_combination Complex.sin_sq_add_cos_sq u
+
 /- powers.combine, powers.denest -/
 
 theorem simplifyExpAdd (a b : ℂ) : exp a * exp b = exp (a + b) := (Complex.exp_add a b).symm

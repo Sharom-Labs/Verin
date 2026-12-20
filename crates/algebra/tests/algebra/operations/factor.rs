@@ -31,6 +31,17 @@ fn multivariate_polynomials_factor_into_irreducibles() {
 }
 
 #[test]
+fn products_combine_multiplicities_and_preserve_signed_content() {
+    with_ctx(|ctx| {
+        let input = parse(ctx, "(2-2*x^2)*(x^2+2*x+1)*(x^2-y^2)");
+        let expected = parse(ctx, "-2*(x-1)*(x+1)^3*(x-y)*(x+y)");
+        assert_eq!(factor(ctx, input)?, expected);
+        assert_eq!(expand(ctx, expected)?, expand(ctx, input)?);
+        Ok(())
+    });
+}
+
+#[test]
 #[ignore = "slow: three bivariate factors"]
 fn several_multivariate_factors() {
     assert_eq!(
