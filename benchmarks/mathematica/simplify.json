@@ -90,6 +90,7 @@
       "source": "sympy/simplify/tests/test_simplify.py::test_simplify_other",
       "expression": "gamma(x+1)/gamma(x)",
       "reference": "x",
+      "source_conditions": ["~(-x).element_of(Naturals)"],
       "probes": [
         {
           "x": "0"
@@ -247,7 +248,17 @@
       "id": "tanh-addition-residual",
       "source": "sympy/simplify/tests/test_trigsimp.py::test_trigsimp1",
       "expression": "tanh(x+y)-tanh(x)/(1+tanh(x)*tanh(y))",
-      "reference": "sinh(y)/(sinh(y)*tanh(x)+cosh(y))"
+      "reference": "sinh(y)/(sinh(y)*tanh(x)+cosh(y))",
+      "source_conditions": [
+        "cosh(x).not_equal_to(0)",
+        "cosh(y).not_equal_to(0)",
+        "cosh(x+y).not_equal_to(0)"
+      ],
+      "probes": [
+        {"x": "I*Pi/2"},
+        {"y": "I*Pi/2"},
+        {"x": "I*Pi/2-3/5"}
+      ]
     },
     {
       "id": "nested-pythagoras",

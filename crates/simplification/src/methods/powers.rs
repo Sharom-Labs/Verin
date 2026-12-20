@@ -1,10 +1,10 @@
 //! `powers.combine` and `powers.denest`, each only where it is valid.
 
-use verin_kernel::{BuiltinFunction, Error, Expr};
+use verin_kernel::{BuiltinFunction, Error, Expr, NodeView, Rational};
 
 use super::Tools;
 use crate::rewrite::{
-    Rewrite, argument_of, arguments_of, power_parts, product, sign, small_integer, sum,
+    Rewrite, argument_of, arguments_of, power_parts, product, sign, small_integer, sum, terms,
 };
 
 /// In a product: `exp(a)^m·exp(b)^n` to `exp(m·a + n·b)` for integers
@@ -16,6 +16,9 @@ pub(crate) fn combine(
     _root: bool,
 ) -> Result<Option<Rewrite>, Error> {
     let ctx = tools.ctx;
+    if let Some(list) = arguments_of(ctx, node, BuiltinFunction::Add.id())? {
+        return factor_exponentials(tools, node, list);
+    }
     let Some(parts) = arguments_of(ctx, node, BuiltinFunction::Multiply.id())? else {
         return Ok(None);
     };
@@ -102,6 +105,61 @@ pub(crate) fn combine(
 }
 
 /// `(x^a)^b` to `x^(a·b)` for a positive real `x` and a real `a`, and
+/// Factor exponentials with the same nonconstant part and rational shifts.
+/// Use the smallest shift so the residual exponents are nonnegative and
+/// one becomes zero. The same cost rule applies as for any other proposal.
+fn factor_exponentials(
+    tools: &mut Tools<'_, '_>,
+    node: Expr,
+    list: &[Expr],
+) -> Result<Option<Rewrite>, Error> {
+    let ctx = tools.ctx;
+    let head = BuiltinFunction::Exp;
+    let exp = |x| ctx.construct_builtin(head, &[x]);
+    let mut common = None;
+    let mut offsets = Vec::new();
+    for (i, &term) in list.iter().enumerate() {
+        super::checkpoint(ctx, i)?;
+        let Some(argument) = argument_of(ctx, term, head.id())? else {
+            return Ok(None);
+        };
+        if !ctx.facts(argument)?.is_finite_scalar() {
+            return Ok(None);
+        }
+        let mut offset = Rational::ZERO;
+        let mut body = Vec::new();
+        for (j, part) in terms(ctx, argument)?.into_iter().enumerate() {
+            super::checkpoint(ctx, j)?;
+            match ctx.view(part)? {
+                NodeView::Integer(n) => {
+                    offset = offset.add(&Rational::from_integer(n.clone()), ctx.run())?;
+                }
+                NodeView::Rational(q) => offset = offset.add(q, ctx.run())?,
+                _ => body.push(part),
+            }
+        }
+        let body = sum(ctx, &body)?;
+        if common.replace(body).is_some_and(|prior| prior != body) {
+            return Ok(None);
+        }
+        offsets.push(offset);
+    }
+    let (Some(common), Some(pivot)) = (common, offsets.iter().min()) else {
+        return Ok(None);
+    };
+    let factor = exp(ctx.add(common, ctx.rational(pivot.clone())?)?)?;
+    let mut residuals = Vec::with_capacity(offsets.len());
+    for (i, offset) in offsets.iter().enumerate() {
+        super::checkpoint(ctx, i)?;
+        residuals.push(exp(ctx.rational(offset.subtract(pivot, ctx.run())?)?)?);
+    }
+    let output = ctx.multiply(factor, sum(ctx, &residuals)?)?;
+    tools.best(
+        node,
+        vec![Rewrite::new(output, &["Verin.Rules.simplifyExpFactorSum"])],
+    )
+}
+
 /// `(x²)^(1/2)` to `|x|` for a real `x`.
 pub(crate) fn denest(
     tools: &mut Tools<'_, '_>,

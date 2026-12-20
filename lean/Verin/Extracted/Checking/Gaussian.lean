@@ -3992,6 +3992,75 @@ def core.derivative.slope
       core.derivative.mul t2 t3
 partial_fixpoint
 
+/-- [verin_checking::core::euler::domain_inclusion]: loop body 0:
+    Source: 'crates/checking/src/core/euler.rs', lines 227:4-243:1 -/
+@[rust_loop_body]
+def core.euler.domain_inclusion_loop.body
+  (gp : core.identity.GaussianPolynomial) (run : verin_arithmetic.verin_execution.run.Run)
+  (bound : Std.U64) (source : Slice core.identity.Obstruction) (i : Std.U64) :
+  Result (ControlFlow Std.U64 ((core.result.Result Bool
+    verin_arithmetic.error.ArithmeticError) × Std.U64))
+  := do
+  let s ←
+    verin_polynomials.core.slice.raw.from_ref ({ polynomial := gp, exponent := i } :
+      core.identity.Obstruction)
+  let r ← core.identity.vanish_together s source run
+  let result ← core.claim.checked r
+  if i = bound
+  then ok (done (result, i))
+  else
+    match result with
+    | core.result.Result.Ok _ => ok (done (result, i))
+    | core.result.Result.Err ae =>
+      match ae with
+      | verin_arithmetic.error.ArithmeticError.DivisionByZero =>
+        ok (done (result, i))
+      | verin_arithmetic.error.ArithmeticError.SquareRootOfNegative =>
+        ok (done (result, i))
+      | verin_arithmetic.error.ArithmeticError.ZeroPrecision =>
+        ok (done (result, i))
+      | verin_arithmetic.error.ArithmeticError.ExponentOutOfRange =>
+        ok (done (result, i))
+      | verin_arithmetic.error.ArithmeticError.NegativeRadius =>
+        ok (done (result, i))
+      | verin_arithmetic.error.ArithmeticError.NotDetermined =>
+        if i < 4#u64
+        then
+          let i1 ← 2#u64 * i
+          let bound1 ← lift (core.cmp.impls.OrdU64.min i1 bound)
+          ok (cont bound1)
+        else ok (cont bound)
+      | verin_arithmetic.error.ArithmeticError.Interrupted _ =>
+        ok (done (result, i))
+
+/-- [verin_checking::core::euler::domain_inclusion]: loop 0:
+    Source: 'crates/checking/src/core/euler.rs', lines 227:4-243:1 -/
+@[rust_loop]
+def core.euler.domain_inclusion_loop
+  (gp : core.identity.GaussianPolynomial) (i : Std.U64)
+  (run : verin_arithmetic.verin_execution.run.Run) (bound : Std.U64)
+  (source : Slice core.identity.Obstruction) :
+  Result ((core.result.Result Bool verin_arithmetic.error.ArithmeticError) ×
+    Std.U64)
+  := do
+  loop
+    (fun i1 => core.euler.domain_inclusion_loop.body gp run bound source i1)
+    i
+
+/-- [verin_checking::core::euler::domain_inclusion]:
+    Source: 'crates/checking/src/core/euler.rs', lines 223:0-243:1 -/
+def core.euler.domain_inclusion
+  (target : core.identity.Obstruction) (source : core.identity.Obstruction)
+  (run : verin_arithmetic.verin_execution.run.Run) :
+  Result ((core.result.Result Bool verin_arithmetic.error.ArithmeticError) ×
+    core.identity.Obstruction)
+  := do
+  let source1 ← verin_polynomials.core.slice.raw.from_ref source
+  let (r, i) ←
+    core.euler.domain_inclusion_loop target.polynomial 1#u64 run
+      target.exponent source1
+  ok (r, { target with exponent := i })
+
 /-- [verin_checking::core::euler::Reading]
     Source: 'crates/checking/src/core/euler.rs', lines 51:0-54:1 -/
 structure core.euler.Reading where
@@ -4769,7 +4838,7 @@ def core.euler.inspect
 partial_fixpoint
 
 /-- [verin_checking::core::euler::proves]:
-    Source: 'crates/checking/src/core/euler.rs', lines 221:0-240:1 -/
+    Source: 'crates/checking/src/core/euler.rs', lines 247:0-264:1 -/
 def core.euler.proves
   (width : Std.Usize) (d : core.gaussian.Gaussian) (l : core.euler.Side)
   (r : core.euler.Side) (run : verin_arithmetic.verin_execution.run.Run) :
@@ -4810,17 +4879,14 @@ def core.euler.proves
                 match cf5 with
                 | core.ops.control_flow.ControlFlow.Continue val5 =>
                   let y ← core.claim.factor val5
-                  let left ← verin_polynomials.core.slice.raw.from_ref x
-                  let right ← verin_polynomials.core.slice.raw.from_ref y
-                  let r8 ← core.identity.vanish_together left right run
-                  let r9 ← core.claim.checked r8
-                  let cf6 ← core.result.Result.Insts.CoreOpsTry.branch r9
+                  let (r8, x1) ← core.euler.domain_inclusion x y run
+                  let cf6 ← core.result.Result.Insts.CoreOpsTry.branch r8
                   match cf6 with
                   | core.ops.control_flow.ControlFlow.Continue val6 =>
                     if val6
                     then
-                      let r10 ← core.identity.vanish_together right left run
-                      core.claim.checked r10
+                      let (r9, _) ← core.euler.domain_inclusion y x1 run
+                      ok r9
                     else ok (core.result.Result.Ok false)
                   | core.ops.control_flow.ControlFlow.Break residual =>
                     core.result.Result.Insts.CoreOpsTry_traitFromResidualResult.from_residual
@@ -4879,7 +4945,7 @@ def core.derivative.check
       verin_arithmetic.error.ArithmeticError) residual
 
 /-- [verin_checking::core::euler::agrees]:
-    Source: 'crates/checking/src/core/euler.rs', lines 244:0-252:1 -/
+    Source: 'crates/checking/src/core/euler.rs', lines 268:0-276:1 -/
 def core.euler.agrees
   (width : Std.Usize) (d : core.gaussian.Gaussian) (l : core.euler.Term)
   (r : core.euler.Side) (run : verin_arithmetic.verin_execution.run.Run) :
