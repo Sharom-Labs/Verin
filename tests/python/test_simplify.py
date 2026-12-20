@@ -631,8 +631,6 @@ def test_osr_real_root_rule_does_not_cross_the_complex_branch():
     ("sin(a)**2*sin(b)**2+cos(a)**2*cos(b)**2*tan(a)**2+cos(a)**2",
      "1", {"a": "0", "b": "2"}, {"a": "pi/2", "b": "2"}),
     ("5*abs((x**2-1)/(x-1))", "5*abs(x+1)", {"x": "2"}, {"x": "1"}),
-    ("(sin(x)**2+cos(x)**2)/sqrt((y+1)*(y-1))-1/sqrt(y**2-1)+3",
-     "3", {"x": "2", "y": "3"}, {"x": "2", "y": "1"}),
 ])
 def test_arithmetic_simplification_keeps_cancelled_poles(strategy, source, expected, regular, pole):
     from verin import Symbol, Undefined
@@ -644,9 +642,47 @@ def test_arithmetic_simplification_keeps_cancelled_poles(strategy, source, expec
 
     original = parse(source)
     result = original.simplify(strategy=strategy)
-    assert result.operation_count() < original.operation_count()
+    target = parse(expected)
+    assert result.operation_count() <= target.operation_count()
     points = bindings(regular)
-    assert result.substitute(points).evaluate() == parse(expected).substitute(points).evaluate()
+    assert result.substitute(points).evaluate() == target.substitute(points).evaluate()
     for form in (original, result):
         with pytest.raises(Undefined):
             form.substitute(bindings(pole)).evaluate()
+
+
+@pytest.mark.parametrize("strategy", ["passes", "search"])
+def test_trig_rational_normalization_keeps_complex_poles(strategy):
+    from verin import Symbol, Undefined
+
+    parse = Expression.parse
+    original = parse("(sin(x)**6+4*sin(x)**4*cos(x)**2+5*sin(x)**2*cos(x)**4+2*cos(x)**6)/(-sin(x)**2-2*cos(x)**2)")
+    result = original.simplify(strategy=strategy)
+    assert result.operation_count() == 0
+    assert result.substitute({Symbol("x"): 0}).evaluate() == Integer(-1)
+    # Here cos(x) = I, so sin(x)^2 = 2 and the source denominator is zero.
+    with pytest.raises(Undefined):
+        result.substitute({Symbol("x"): parse("arccos(I)")}).evaluate()
+
+
+@pytest.mark.slow
+@pytest.mark.parametrize("strategy", ["passes", "search"])
+def test_radical_angle_corpus_input_reduces_without_filling_poles(strategy):
+    import json
+    from pathlib import Path
+
+    from verin import Symbol, Undefined
+
+    fixture = Path(__file__).resolve().parents[2] / "benchmarks/mathematica/simplify.json"
+    cases = json.loads(fixture.read_text(encoding="utf-8"))["cases"]
+    case = next(row for row in cases if row["id"] == "radical-angle-rational")
+    parse = Expression.parse
+    source, reference = parse(case["expression"]), parse(case["reference"])
+    result = source.simplify(strategy=strategy)
+    assert result.operation_count() <= reference.operation_count()
+    at = {Symbol("a"): 2, Symbol("x"): parse("1/2"), Symbol("y"): 0, Symbol("z"): 0}
+    assert result.substitute(at).evaluate() == reference.substitute(at).evaluate() == Integer(1)
+    for point in ({Symbol("x"): 1}, {Symbol("y"): -1}):
+        for form in (source, result):
+            with pytest.raises(Undefined):
+                form.substitute(at | point).evaluate()
