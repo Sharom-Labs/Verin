@@ -260,11 +260,30 @@ fn serialized_root_claims_bind_the_expression_and_variable_to_the_polynomial() {
         let (x, y) = (symbol(ctx, "x"), symbol(ctx, "y"));
         let one = int(ctx, 1);
         let polynomial = ctx.power(ctx.add(x, int(ctx, -1))?, int(ctx, 2))?;
-        let c = operation(ctx, "root_isolation", |ctx| {
-            ctx.all_roots(polynomial, x, Default::default())
-        })?;
+        let (result, recording) =
+            record(ctx, |ctx| ctx.all_roots(polynomial, x, Default::default()));
+        result?;
+        let honest_step = recording
+            .steps()
+            .into_iter()
+            .find_map(|recorded| match recorded {
+                verin_checking::RecordedStep::Operation(step)
+                    if step.certificate.as_ref().is_some_and(|c| {
+                        Some(c.kind) == ctx.registry().certificate_kind("root_isolation")
+                    }) =>
+                {
+                    Some(step)
+                }
+                _ => None,
+            })
+            .expect("the returned roots have an isolation certificate");
+        assert_eq!(
+            verin_checking::check_operation_step(ctx, &honest_step)?,
+            EvidenceLevel::VerinProved
+        );
         let roundtrip = |c: &Certificate| read_certificate(ctx, &write_certificate(ctx, c)?);
-        assert_eq!(lean_claim(ctx, &roundtrip(&c)?)?.refusal(), None);
+        let c = roundtrip(honest_step.certificate.as_ref().unwrap())?;
+        assert_eq!(lean_claim(ctx, &c)?.refusal(), None);
         let inv = ctx.power(y, int(ctx, -1))?;
         let xyinv = ctx.multiply(x, inv)?;
         let erased_pole = ctx.add(
@@ -276,6 +295,14 @@ fn serialized_root_claims_bind_the_expression_and_variable_to_the_polynomial() {
             (polynomial, y),
             (ctx.add(polynomial, erased_pole)?, x),
         ] {
+            let mut resumed = honest_step.clone();
+            resumed.certificate = Some(c.clone());
+            resumed.inputs[0] = Value::Expr(bad_input);
+            resumed.inputs[1] = Value::Expr(bad_variable);
+            assert_eq!(
+                verin_checking::check_operation_step(ctx, &resumed)?,
+                EvidenceLevel::Unsupported
+            );
             let mut bad = c.clone();
             let n = bad.payload.len();
             bad.payload[n - 2..].copy_from_slice(&[bad_input, bad_variable]);

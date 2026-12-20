@@ -371,20 +371,29 @@ fn certification_keeps_the_producing_claim_after_unchanged_calls() {
         let x = symbol(ctx, "x");
         let y = symbol(ctx, "y");
         let input = ctx.power(ctx.add(x, y)?, int(ctx, 2))?;
-        let (result, recording) = record(ctx, |ctx| {
-            let output = ctx.force(ctx.expand(input, Default::default())?)?;
-            assert_eq!(ctx.force(ctx.expand(output, Default::default())?)?, output);
-            assert_eq!(ctx.force(ctx.cancel(output, Default::default())?)?, output);
-            assert!(ctx.all_roots(output, x, Default::default()).is_err());
-            Ok::<_, Error>(output)
-        });
-        let output = result?;
-        let (c, level) = recording.certify(ctx, output)?;
-        assert_eq!(
-            c.claim,
-            ctx.claim_call(BuiltinFunction::Equal, &[input, output])?
-        );
-        assert_eq!(level, EvidenceLevel::VerinProved);
+        for operation in ["expand", "cancel", "all_roots"] {
+            let (result, recording) = record(ctx, |ctx| {
+                let output = ctx.force(ctx.expand(input, Default::default())?)?;
+                match operation {
+                    "expand" => {
+                        assert_eq!(ctx.force(ctx.expand(output, Default::default())?)?, output)
+                    }
+                    "cancel" => {
+                        assert_eq!(ctx.force(ctx.cancel(output, Default::default())?)?, output)
+                    }
+                    _ => assert!(ctx.all_roots(output, x, Default::default()).is_err()),
+                }
+                Ok::<_, Error>(output)
+            });
+            let output = result?;
+            let (c, level) = recording.certify(ctx, output)?;
+            assert_eq!(
+                c.claim,
+                ctx.claim_call(BuiltinFunction::Equal, &[input, output])?,
+                "after {operation}"
+            );
+            assert_eq!(level, EvidenceLevel::VerinProved);
+        }
         Ok(())
     });
 }
