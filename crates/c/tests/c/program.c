@@ -40,6 +40,12 @@ static void printing_example(verin_context* ctx) {
     CHECK(text != NULL && strcmp(text, "x\n─\n2") == 0 && length == strlen(text));
     verin_text_free(text);
 
+    options.form = VERIN_TO_TEXT_FORM_PRETTY_ASCII;
+    text = NULL;
+    CHECK(verin_to_text(ctx, original, &options, &text, &length) == VERIN_OK);
+    CHECK(text != NULL && strcmp(text, "x\n-\n2") == 0 && length == strlen(text));
+    verin_text_free(text);
+
     options.form = VERIN_TO_TEXT_FORM_LATEX;
     text = NULL;
     CHECK(verin_to_text(ctx, original, &options, &text, &length) == VERIN_OK);

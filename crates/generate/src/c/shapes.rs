@@ -202,7 +202,7 @@ pub fn output(kind: Type) -> Output {
 }
 
 /// The type's spelling in the C API's description of operations:
-/// `list[expression]`, `optional[choice[pretty, latex, code]]`.
+/// `list[expression]`, `optional[choice[pretty, latex, code, pretty_ascii]]`.
 pub fn spelling(kind: Type) -> String {
     match kind {
         Type::Expression

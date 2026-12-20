@@ -27,7 +27,7 @@ def test_x_over_x_prints_one_where_x_is_nonzero(capsys):
     assert result is quotient
 
 
-@pytest.mark.parametrize(("form", "expected"), [("code", "x/2"), ("pretty", "x\n─\n2")])
+@pytest.mark.parametrize(("form", "expected"), [("code", "x/2"), ("pretty", "x\n─\n2"), ("pretty_ascii", "x\n-\n2")])
 def test_print_takes_a_form(form, expected, capsys):
     # See docs/design/printing-and-parsing.md, "Examples by binding".
     e = Expression.parse("x/2")
@@ -251,13 +251,31 @@ def test_pretty_matrix_aligns_columns_in_terminal_cells(label):
     assert columns(bar[: bar.index("5")]) == columns(last[: last.index("7")])
 
 
+@pytest.mark.parametrize(("form", "corner", "rule", "root"), [
+    ("pretty", "┌", "─", "√"), ("pretty_ascii", "+", "-", "\\"),
+])
 @pytest.mark.parametrize(("degree", "index"), [(2, ""), (3, "3"), (5, "5")])
-def test_pretty_radical_preserves_its_index_and_entire_radicand(degree, index):
+def test_pretty_radical_preserves_its_index_and_entire_radicand(degree, index, form, corner, rule, root):
     e = (x + 1) ** Rational(1, degree)
-    roof, base = e.to_text("pretty").splitlines()
-    assert roof == index + "┌" + "─" * len("x + 1")
-    assert base == " " * len(index) + "√x + 1"
+    roof, base = e.to_text(form).splitlines()
+    assert roof == index + corner + rule * len("x + 1")
+    assert base == " " * len(index) + root + "x + 1"
     assert Expression.parse(str(e)) == e
+
+
+def test_ascii_pretty_measures_translated_names_before_aligning():
+    from verin import Matrix
+
+    indexed = Symbol("alpha_1")
+    wide = Symbol("界")
+    value = Matrix([[indexed / 2, 5], [wide, 7]])
+    ascii_text = value.to_text("pretty_ascii")
+    assert ascii_text.isascii()
+    assert not value.to_text("pretty").isascii()
+    top, bar, bottom, last = ascii_text.splitlines()
+    assert "alpha_1" in top and "-------" in bar and "2" in bottom
+    assert r"\u{754c}" in last
+    assert bar.rindex("5") == last.rindex("7")
 
 
 def test_notebook_treats_newlines_and_angle_brackets_in_names_as_math_text():

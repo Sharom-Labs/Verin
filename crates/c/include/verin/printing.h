@@ -22,9 +22,10 @@ typedef int32_t verin_to_text_form;
 #define VERIN_TO_TEXT_FORM_PRETTY 1
 #define VERIN_TO_TEXT_FORM_LATEX 2
 #define VERIN_TO_TEXT_FORM_CODE 3
+#define VERIN_TO_TEXT_FORM_PRETTY_ASCII 4
 typedef struct verin_to_text_options {
     size_t size; /* sizeof(verin_to_text_options), set by verin_to_text_options_init */
-    verin_to_text_form form; /* The one-line form when absent, or a 2-D layout, LaTeX source, or code. Default: absent. */
+    verin_to_text_form form; /* The one-line form when absent; `pretty` and `pretty_ascii` select the Unicode and ASCII 2-D layouts. Default: absent. */
     const verin_call_budget* budget; /* NULL inherits the scope limits. */
 } verin_to_text_options;
 void verin_to_text_options_init(verin_to_text_options* options);

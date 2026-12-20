@@ -13,6 +13,11 @@ fn pretty_stacks_fractions() {
         };
         use verin_api::PrintingOperations;
         assert_eq!(ctx.to_text(e, options)?, "x\n─\n2");
+        let ascii = verin_api::ToTextOptions {
+            form: Some(verin_api::ToTextForm::PrettyAscii),
+            ..Default::default()
+        };
+        assert_eq!(ctx.to_text(e, ascii)?, "x\n-\n2");
         Ok(())
     });
 }

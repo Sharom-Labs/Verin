@@ -1,6 +1,7 @@
 //! Two-dimensional expression rendering. The layout never reparses text:
 //! signs, grouping, binders and entries come from the same tree as `str`.
 
+mod alphabet;
 mod layout;
 
 use verin_kernel::{BuiltinFunction as B, Ctx, Error, Expr, FunctionId, Integer, NodeView};
@@ -11,11 +12,17 @@ use crate::structure::{
     Scratch, is_negative_term, is_reciprocal, number_sign, order_terms, resolve, split_product,
 };
 
+use alphabet::Alphabet;
 use layout::Layout as L;
 
-pub(crate) fn write(ctx: &Ctx<'_>, e: Expr, out: &mut String) -> Result<(), Error> {
+pub(crate) fn write(ctx: &Ctx<'_>, e: Expr, out: &mut String, ascii: bool) -> Result<(), Error> {
     Printer {
         ctx,
+        alphabet: if ascii {
+            Alphabet::Ascii
+        } else {
+            Alphabet::Unicode
+        },
         scratch: Scratch::default(),
         scope: crate::bound::Scope::new(e),
         slots: Vec::new(),
@@ -28,6 +35,7 @@ pub(crate) fn write(ctx: &Ctx<'_>, e: Expr, out: &mut String) -> Result<(), Erro
 
 struct Printer<'c, 'w> {
     ctx: &'c Ctx<'w>,
+    alphabet: Alphabet,
     scratch: Scratch,
     scope: crate::bound::Scope<'w>,
     slots: Vec<String>,
@@ -38,10 +46,6 @@ fn integer(value: &Integer, absolute: bool) -> L {
     let mut s = String::new();
     write_integer(&mut s, value, absolute);
     L::text(s)
-}
-
-fn prefix(text: &str, value: L) -> L {
-    L::line([L::text(text), value])
 }
 
 impl<'w> Printer<'_, 'w> {
@@ -70,10 +74,13 @@ impl<'w> Printer<'_, 'w> {
         };
         let layout = match view {
             NodeView::Rational(q) => {
-                let fraction =
-                    L::fraction(integer(q.numerator(), true), integer(q.denominator(), true));
+                let fraction = L::fraction(
+                    self.alphabet,
+                    integer(q.numerator(), true),
+                    integer(q.denominator(), true),
+                );
                 if is_negative(q.numerator()) {
-                    prefix("-", fraction)
+                    self.alphabet.prefix("-", fraction)
                 } else {
                     fraction
                 }
@@ -114,20 +121,25 @@ impl<'w> Printer<'_, 'w> {
                             false,
                         )?;
                     }
-                    L::text(text)
+                    self.alphabet.text(text)
                 } else {
                     self.expression(head, level::ATOM)?
                 };
-                L::line([head, self.list(arguments, ", ", level::IMPLIES)?.parens()])
+                L::line([
+                    head,
+                    self.list(arguments, ", ", level::IMPLIES)?
+                        .parens(self.alphabet),
+                ])
             }
             NodeView::Guarded { value, conditions } => L::line([
                 self.expression(value, level::IMPLIES)?,
-                L::text("  "),
-                self.list(conditions, ", ", level::IMPLIES)?.parens(),
+                self.alphabet.text("  "),
+                self.list(conditions, ", ", level::IMPLIES)?
+                    .parens(self.alphabet),
             ]),
-            NodeView::Slot(index) if (index as usize) < self.slots.len() => {
-                L::text(self.slots[self.slots.len() - 1 - index as usize].clone())
-            }
+            NodeView::Slot(index) if (index as usize) < self.slots.len() => self
+                .alphabet
+                .text(self.slots[self.slots.len() - 1 - index as usize].clone()),
             NodeView::Lambda { arity, body } => {
                 let names = self.scope.fresh(self.ctx, arity, &self.slots)?;
                 let head = names.join(", ");
@@ -136,27 +148,28 @@ impl<'w> Printer<'_, 'w> {
                 let body = self.expression(body, level::IMPLIES)?;
                 self.slots.truncate(depth);
                 L::line([
-                    L::text(if arity == 1 {
+                    self.alphabet.text(if arity == 1 {
                         head
                     } else {
                         format!("({head})")
                     }),
-                    L::text(" ↦ "),
+                    self.alphabet.text(" ↦ "),
                     body,
                 ])
-                .parens()
+                .parens(self.alphabet)
             }
             NodeView::Operator {
                 name: None,
                 formula,
-            } => prefix(
+            } => self.alphabet.prefix(
                 "Operator",
-                self.expression(formula, level::IMPLIES)?.parens(),
+                self.expression(formula, level::IMPLIES)?
+                    .parens(self.alphabet),
             ),
             _ => self.one_line(e)?,
         };
         Ok(if binding < required {
-            layout.parens()
+            layout.parens(self.alphabet)
         } else {
             layout
         })
@@ -165,14 +178,14 @@ impl<'w> Printer<'_, 'w> {
     fn one_line(&self, e: Expr) -> Result<L, Error> {
         let mut text = String::new();
         crate::one_line::write_with_scope(self.ctx, e, &mut text, &self.scope, &self.slots, false)?;
-        Ok(L::text(text))
+        Ok(self.alphabet.text(text))
     }
 
     fn list(&mut self, args: &[Expr], separator: &str, required: u8) -> Result<L, Error> {
         let mut pieces = Vec::new();
         for (i, &arg) in args.iter().enumerate() {
             if i > 0 {
-                pieces.push(L::text(separator));
+                pieces.push(self.alphabet.text(separator));
             }
             pieces.push(self.expression(arg, required)?);
         }
@@ -197,13 +210,13 @@ impl<'w> Printer<'_, 'w> {
                 };
                 let bounds = L::line([
                     self.expression(indices, level::GUARD)?,
-                    L::text(" ∈ "),
+                    self.alphabet.text(" ∈ "),
                     self.expression(over, level::GUARD)?,
                 ]);
                 return Ok(L::line([
-                    L::stack(vec![L::text(operator), bounds], 0),
-                    L::text(" "),
-                    self.expression(body, level::GUARD)?.parens(),
+                    L::stack(vec![self.alphabet.text(operator), bounds], 0),
+                    self.alphabet.text(" "),
+                    self.expression(body, level::GUARD)?.parens(self.alphabet),
                 ]));
             }
             Some(crate::bound::View::Outcome { .. }) => return self.one_line(e),
@@ -233,16 +246,16 @@ impl<'w> Printer<'_, 'w> {
             };
             let names = self.scope.fresh(self.ctx, 1, &self.slots)?;
             let bounds = L::line([
-                L::text(format!("{} ∈ ", names[0])),
+                self.alphabet.text(format!("{} ∈ ", names[0])),
                 self.expression(*over, level::GUARD)?,
             ]);
             self.slots.extend(names);
             let body = self.expression(body, level::GUARD)?;
             self.slots.pop();
             return Ok(L::line([
-                L::stack(vec![L::text(name), bounds], 0),
-                L::text(" "),
-                body.parens(),
+                L::stack(vec![self.alphabet.text(name), bounds], 0),
+                self.alphabet.text(" "),
+                body.parens(self.alphabet),
             ]));
         }
         match (classify(function), args) {
@@ -250,7 +263,7 @@ impl<'w> Printer<'_, 'w> {
             (Operator::Multiply, _) => self.product(args, false),
             (Operator::Power, [base, exponent]) => {
                 if crate::one_line::is_imaginary_unit(self.ctx, args)? {
-                    Ok(L::text("ⅈ"))
+                    Ok(self.alphabet.text("ⅈ"))
                 } else if is_reciprocal(self.ctx, &self.ctx.view(e)?, true)? {
                     self.product(&[e], false)
                 } else {
@@ -272,22 +285,33 @@ impl<'w> Printer<'_, 'w> {
             ),
             (Operator::And, [_, _, ..]) => self.list(args, " ∧ ", level::NOT),
             (Operator::Or, [_, _, ..]) => self.list(args, " ∨ ", level::AND),
-            (Operator::Not, [arg]) => Ok(prefix("¬", self.expression(*arg, level::ATOM)?)),
+            (Operator::Not, [arg]) => Ok(self
+                .alphabet
+                .prefix("¬", self.expression(*arg, level::ATOM)?)),
             (Operator::Implies, [left, right]) => Ok(L::line([
                 self.expression(*left, level::OR)?,
-                L::text(" ⇒ "),
+                self.alphabet.text(" ⇒ "),
                 self.expression(*right, level::IMPLIES)?,
             ])),
-            (Operator::Tuple, [arg]) => {
-                Ok(L::line([self.expression(*arg, level::IMPLIES)?, L::text(",")]).parens())
+            (Operator::Tuple, [arg]) => Ok(L::line([
+                self.expression(*arg, level::IMPLIES)?,
+                self.alphabet.text(","),
+            ])
+            .parens(self.alphabet)),
+            (Operator::Tuple, _) => {
+                Ok(self.list(args, ", ", level::IMPLIES)?.parens(self.alphabet))
             }
-            (Operator::Tuple, _) => Ok(self.list(args, ", ", level::IMPLIES)?.parens()),
-            _ if function == B::Magnitude.id() && args.len() == 1 => Ok(self
-                .expression(args[0], level::GUARD)?
-                .fenced(["│"; 4], ["│"; 4])),
-            _ if function == B::Sqrt.id() && args.len() == 1 => {
-                Ok(L::radical(self.expression(args[0], level::GUARD)?, ""))
+            _ if function == B::Magnitude.id() && args.len() == 1 => {
+                Ok(self.expression(args[0], level::GUARD)?.fenced(
+                    self.alphabet.choose(["│"; 4], ["|"; 4]),
+                    self.alphabet.choose(["│"; 4], ["|"; 4]),
+                ))
             }
+            _ if function == B::Sqrt.id() && args.len() == 1 => Ok(L::radical(
+                self.alphabet,
+                self.expression(args[0], level::GUARD)?,
+                "",
+            )),
             _ if function == B::Piecewise.id() => self.piecewise(args),
             _ if args.is_empty() => self.one_line(e),
             _ => self.named(e, function, args),
@@ -300,20 +324,20 @@ impl<'w> Printer<'_, 'w> {
             match (descriptor.name.as_str(), args) {
                 ("arctan_xy", [x, y]) => {
                     return Ok(L::line([
-                        L::text("arctan"),
+                        self.alphabet.text("arctan"),
                         L::line([
-                            L::text("x="),
+                            self.alphabet.text("x="),
                             self.expression(*x, level::IMPLIES)?,
-                            L::text(", y="),
+                            self.alphabet.text(", y="),
                             self.expression(*y, level::IMPLIES)?,
                         ])
-                        .parens(),
+                        .parens(self.alphabet),
                     ]));
                 }
                 ("matrix_in_ring", [domain, body]) => {
                     return Ok(L::line([
                         self.expression(*body, level::ATOM)?,
-                        L::text(" over "),
+                        self.alphabet.text(" over "),
                         self.expression(*domain, level::ATOM)?,
                     ]));
                 }
@@ -327,18 +351,23 @@ impl<'w> Printer<'_, 'w> {
                                     .collect()
                             })
                             .collect::<Result<_, Error>>()?;
-                        return Ok(
-                            L::grid(cells).fenced(["[", "⎡", "⎢", "⎣"], ["]", "⎤", "⎥", "⎦"])
-                        );
+                        return Ok(L::grid(cells).fenced(
+                            self.alphabet
+                                .choose(["[", "⎡", "⎢", "⎣"], ["[", "[", "|", "["]),
+                            self.alphabet
+                                .choose(["]", "⎤", "⎥", "⎦"], ["]", "]", "|", "]"]),
+                        ));
                     }
                 }
                 (op @ ("matrix_add" | "matrix_multiply"), [_, _]) => {
                     let separator = if op == "matrix_add" { " + " } else { "·" };
-                    return Ok(self.list(args, separator, level::POWER)?.parens());
+                    return Ok(self
+                        .list(args, separator, level::POWER)?
+                        .parens(self.alphabet));
                 }
                 ("matrix_power", [base, exponent]) => {
                     return Ok(L::power(
-                        self.expression(*base, level::ATOM)?.parens(),
+                        self.expression(*base, level::ATOM)?.parens(self.alphabet),
                         self.expression(*exponent, level::GUARD)?,
                     ));
                 }
@@ -347,28 +376,28 @@ impl<'w> Printer<'_, 'w> {
                 }
                 ("integral", [integrand, variable]) => {
                     return Ok(L::line([
-                        L::text("∫ "),
+                        self.alphabet.text("∫ "),
                         self.expression(*integrand, level::PRODUCT)?,
-                        L::text(" d"),
+                        self.alphabet.text(" d"),
                         self.expression(*variable, level::ATOM)?,
                     ]));
                 }
                 ("limit", [body, variable, point] | [body, variable, point, _]) => {
                     let mut at = vec![
                         self.expression(*variable, level::ATOM)?,
-                        L::text(" → "),
+                        self.alphabet.text(" → "),
                         self.expression(*point, level::PRODUCT)?,
                     ];
                     if let Some(&side) = args.get(3) {
                         if let Some(marker) = crate::structure::approach_side(self.ctx, side)? {
-                            at.push(L::text(marker));
+                            at.push(self.alphabet.text(marker));
                         } else {
                             return self.generic(function, args);
                         }
                     }
                     return Ok(L::line([
-                        L::stack(vec![L::text("lim"), L::line(at)], 0),
-                        L::text(" "),
+                        L::stack(vec![self.alphabet.text("lim"), L::line(at)], 0),
+                        self.alphabet.text(" "),
                         self.expression(*body, level::PRODUCT)?,
                     ]));
                 }
@@ -386,8 +415,8 @@ impl<'w> Printer<'_, 'w> {
         let mut text = String::new();
         crate::one_line::name::write_function(self.ctx, function, &mut text)?;
         Ok(L::line([
-            L::text(text),
-            self.list(args, ", ", level::IMPLIES)?.parens(),
+            self.alphabet.text(text),
+            self.list(args, ", ", level::IMPLIES)?.parens(self.alphabet),
         ]))
     }
 
@@ -399,14 +428,15 @@ impl<'w> Printer<'_, 'w> {
             .map(|&[value, condition]| {
                 let value = self.expression(value, level::GUARD)?;
                 let label = if crate::piecewise::is_otherwise(self.ctx, condition)? {
-                    L::text("otherwise")
+                    self.alphabet.text("otherwise")
                 } else {
-                    prefix("if ", self.expression(condition, level::IMPLIES)?)
+                    self.alphabet
+                        .prefix("if ", self.expression(condition, level::IMPLIES)?)
                 };
                 Ok(vec![value, label])
             })
             .collect::<Result<Vec<_>, Error>>()?;
-        Ok(L::grid(cells).left_brace())
+        Ok(L::grid(cells).left_brace(self.alphabet))
     }
 
     fn sum(&mut self, terms: &[Expr]) -> Result<L, Error> {
@@ -417,18 +447,20 @@ impl<'w> Printer<'_, 'w> {
             if index == range.start {
                 pieces.push(self.expression(term, level::PRODUCT)?);
             } else if is_negative_term(self.ctx, term, true)? {
-                pieces.push(L::text(" - "));
+                pieces.push(self.alphabet.text(" - "));
                 pieces.push(match resolve(self.ctx, term, true)?.1 {
                     NodeView::Integer(n) => integer(n, true),
-                    NodeView::Rational(q) => {
-                        L::fraction(integer(q.numerator(), true), integer(q.denominator(), true))
-                    }
-                    NodeView::Call { arguments: [], .. } => L::text("∞"),
+                    NodeView::Rational(q) => L::fraction(
+                        self.alphabet,
+                        integer(q.numerator(), true),
+                        integer(q.denominator(), true),
+                    ),
+                    NodeView::Call { arguments: [], .. } => self.alphabet.text("∞"),
                     NodeView::Call { arguments, .. } => self.product(arguments, true)?,
                     _ => unreachable!("negative term"),
                 });
             } else {
-                pieces.push(L::text(" + "));
+                pieces.push(self.alphabet.text(" + "));
                 pieces.push(self.expression(term, level::PRODUCT)?);
             }
         }
@@ -445,12 +477,12 @@ impl<'w> Printer<'_, 'w> {
             .collect::<Vec<_>>();
         for index in p.numerator.clone() {
             if !numerator.is_empty() {
-                numerator.push(L::text("·"));
+                numerator.push(self.alphabet.text("·"));
             }
             numerator.push(self.expression(self.scratch.factors[index], level::POWER)?);
         }
         if numerator.is_empty() {
-            numerator.push(L::text("1"));
+            numerator.push(self.alphabet.text("1"));
         }
         let numerator = L::line(numerator);
         let result = if p.has_denominator() {
@@ -461,7 +493,7 @@ impl<'w> Printer<'_, 'w> {
                 .collect::<Vec<_>>();
             for index in p.denominator.clone() {
                 if !denominator.is_empty() {
-                    denominator.push(L::text("·"));
+                    denominator.push(self.alphabet.text("·"));
                 }
                 let NodeView::Call {
                     arguments: [base, exponent],
@@ -472,13 +504,13 @@ impl<'w> Printer<'_, 'w> {
                 };
                 denominator.push(self.power(*base, *exponent, true)?);
             }
-            L::fraction(numerator, L::line(denominator))
+            L::fraction(self.alphabet, numerator, L::line(denominator))
         } else {
             numerator
         };
         self.scratch.factors.truncate(p.numerator.start);
         Ok(if p.negative && !absolute {
-            prefix("-", result)
+            self.alphabet.prefix("-", result)
         } else {
             result
         })
@@ -500,11 +532,17 @@ impl<'w> Printer<'_, 'w> {
                 if small(q.denominator()) != Some(2) {
                     write_integer(&mut index, q.denominator(), true);
                 }
-                return Ok(L::radical(self.expression(base, level::GUARD)?, &index));
+                return Ok(L::radical(
+                    self.alphabet,
+                    self.expression(base, level::GUARD)?,
+                    &index,
+                ));
             }
-            NodeView::Rational(q) if absolute => {
-                L::fraction(integer(q.numerator(), true), integer(q.denominator(), true))
-            }
+            NodeView::Rational(q) if absolute => L::fraction(
+                self.alphabet,
+                integer(q.numerator(), true),
+                integer(q.denominator(), true),
+            ),
             _ => self.expression(exponent, level::GUARD)?,
         };
         Ok(L::power(self.expression(base, level::ATOM)?, exponent))

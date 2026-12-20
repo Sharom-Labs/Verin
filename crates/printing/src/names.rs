@@ -71,6 +71,13 @@ pub(crate) fn greek_letter(name: &str) -> Option<char> {
     greek(name).map(|entry| entry.1)
 }
 
+pub(crate) fn greek_name(letter: char) -> Option<&'static str> {
+    GREEK
+        .iter()
+        .find(|entry| entry.1 == letter)
+        .map(|entry| entry.0)
+}
+
 #[inline]
 pub(crate) fn greek_latex(name: &str) -> Option<&'static str> {
     greek(name).map(|entry| entry.2)
