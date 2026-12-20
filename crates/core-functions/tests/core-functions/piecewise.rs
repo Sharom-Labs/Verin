@@ -398,10 +398,10 @@ fn a_false_partial_test_only_restricts_the_tail_that_reaches_it() {
             integer(ctx, 7),
             integer(ctx, 9),
         );
-        let first = relation(ctx, BuiltinFunction::Equal, x, zero);
+        let first = relation(ctx, BuiltinFunction::Equal, x, one);
         let second = ctx.guarded(
             relation(ctx, BuiltinFunction::Equal, s, one),
-            &[relation(ctx, BuiltinFunction::NotEqual, s, zero)],
+            &[relation(ctx, BuiltinFunction::NotEqual, x, zero)],
         )?;
         let truth = constant(ctx, BuiltinFunction::True);
         let f = ctx.lambda(
@@ -409,13 +409,13 @@ fn a_false_partial_test_only_restricts_the_tail_that_reaches_it() {
             piecewise(ctx, &[seven, first, two, second, nine, truth])?,
         )?;
         let partial = ctx.lambda(1, ctx.apply(f, &[x, zero])?)?;
-        assert_eq!(ctx.apply(partial, &[zero])?, seven);
+        assert_eq!(ctx.apply(partial, &[one])?, seven);
+        assert_eq!(ctx.apply(partial, &[two])?, nine);
         // The false test is reached here, but its guard does not hold.
-        match ctx.apply(partial, &[two]) {
-            Err(error) => assert!(matches!(error.kind, ErrorKind::Undefined { .. })),
-            Ok(result) => assert!(matches!(ctx.view(result)?, NodeView::Guarded { .. })),
-        }
-        assert_eq!(ctx.apply(f, &[two, two])?, nine);
+        assert!(matches!(
+            ctx.apply(partial, &[zero]).unwrap_err().kind,
+            ErrorKind::Undefined { .. }
+        ));
         Ok(())
     });
 }
