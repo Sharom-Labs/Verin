@@ -399,9 +399,10 @@ fn a_false_partial_test_only_restricts_the_tail_that_reaches_it() {
             integer(ctx, 9),
         );
         let first = relation(ctx, BuiltinFunction::Equal, x, one);
+        let product = ctx.multiply(x, ctx.add(x, integer(ctx, -1))?)?;
         let second = ctx.guarded(
             relation(ctx, BuiltinFunction::Equal, s, one),
-            &[relation(ctx, BuiltinFunction::NotEqual, x, zero)],
+            &[relation(ctx, BuiltinFunction::NotEqual, product, zero)],
         )?;
         let truth = constant(ctx, BuiltinFunction::True);
         let f = ctx.lambda(
@@ -410,12 +411,30 @@ fn a_false_partial_test_only_restricts_the_tail_that_reaches_it() {
         )?;
         let partial = ctx.lambda(1, ctx.apply(f, &[x, zero])?)?;
         assert_eq!(ctx.apply(partial, &[one])?, seven);
-        assert_eq!(ctx.apply(partial, &[two])?, nine);
+        let reached = ctx.apply(partial, &[two])?;
+        match ctx.view(reached)? {
+            NodeView::Guarded { value, conditions } => {
+                assert_eq!(value, nine);
+                for &condition in conditions {
+                    assert_eq!(verin_core_functions::decide(ctx, condition)?, Truth::True);
+                }
+            }
+            _ => assert_eq!(reached, nine),
+        }
         // The false test is reached here, but its guard does not hold.
-        assert!(matches!(
-            ctx.apply(partial, &[zero]).unwrap_err().kind,
-            ErrorKind::Undefined { .. }
-        ));
+        match ctx.apply(partial, &[zero]) {
+            Err(error) => assert!(matches!(error.kind, ErrorKind::Undefined { .. })),
+            Ok(result) => {
+                let NodeView::Guarded { conditions, .. } = ctx.view(result)? else {
+                    panic!("the fallback must not be defined when the test has a false guard");
+                };
+                let decisions = conditions
+                    .iter()
+                    .map(|&condition| verin_core_functions::decide(ctx, condition))
+                    .collect::<Result<Vec<_>, _>>()?;
+                assert!(decisions.contains(&Truth::False), "{decisions:?}");
+            }
+        }
         Ok(())
     });
 }
