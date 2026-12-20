@@ -225,34 +225,40 @@ fn inverse_multimodular(
     let Some((numerators, det)) = super::multimodular::inverse(size, &integers, run)? else {
         return Ok(None);
     };
-    let normalize = |index: usize, numerator: Integer| -> Result<Rational, Error> {
+    const BATCH: usize = 32;
+    let apply_scale = |index: usize, numerator: Integer| -> Result<Integer, Error> {
         let scale = &scales[index % size];
-        let numerator = if scale == &Integer::ONE {
-            numerator
+        if *scale == Integer::ONE {
+            Ok(numerator)
         } else {
-            numerator.multiply(scale, run)?
-        };
-        Ok(Rational::new(numerator, det.clone(), run)?)
+            Ok(numerator.multiply(scale, run)?)
+        }
     };
     let work = (numerators.len() as u64).saturating_mul(det.bit_length());
     let entries = if run.threads() > 1 && work >= 1 << 18 {
-        let chunks: Vec<_> = numerators.chunks(32).collect();
-        map_in_order(run, &chunks, |i, chunk| {
-            chunk
+        let chunks: Vec<_> = numerators.chunks(BATCH).collect();
+        map_in_order(run, &chunks, |i, chunk| -> Result<Vec<Rational>, Error> {
+            let scaled = chunk
                 .iter()
                 .enumerate()
-                .map(|(j, value)| normalize(i * 32 + j, value.clone()))
-                .collect::<Result<Vec<_>, _>>()
+                .map(|(j, value)| apply_scale(i * BATCH + j, value.clone()))
+                .collect::<Result<Vec<_>, _>>()?;
+            Ok(Rational::with_common_denominator(scaled, &det, run)?)
         })?
         .into_iter()
         .flatten()
         .collect()
     } else {
-        numerators
+        let mut entries = Vec::with_capacity(numerators.len());
+        let mut scaled = numerators
             .into_iter()
             .enumerate()
-            .map(|(i, value)| normalize(i, value))
-            .collect::<Result<Vec<_>, _>>()?
+            .map(|(i, value)| apply_scale(i, value));
+        while scaled.len() != 0 {
+            let batch = scaled.by_ref().take(BATCH).collect::<Result<Vec<_>, _>>()?;
+            entries.extend(Rational::with_common_denominator(batch, &det, run)?);
+        }
+        entries
     };
     Ok(Some(RationalMatrix {
         rows: size,
