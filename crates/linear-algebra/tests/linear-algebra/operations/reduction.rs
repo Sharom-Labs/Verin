@@ -70,3 +70,52 @@ fn symbolic_null_spaces_are_guarded() {
         Ok(())
     });
 }
+
+#[test]
+#[ignore = "slow: exercises modular reduction and both unlucky-prime fallbacks above the dense crossover"]
+fn rational_reduction_preserves_the_kernel_and_earliest_pivots() {
+    with_ctx(|ctx| {
+        // Twenty independent equations (in reverse order), with a repeated
+        // equation and eight interspersed free variables. Multiplying an
+        // entire row by a fraction leaves both requested results unchanged.
+        for (first, second, first_coordinate) in [
+            ("2/7", "-3/7", "3/2"),
+            ("1099511627791", "1", "-1/1099511627791"),
+            ("2305843009213693951", "1", "-1/2305843009213693951"),
+            ("2305843009213693951", "0", "0"),
+        ] {
+            let mut rows = vec![vec!["0"; 28]; 21];
+            for (i, row) in rows.iter_mut().take(19).enumerate() {
+                row[27 - i] = "1";
+            }
+            rows[19][0] = first;
+            rows[19][1] = second;
+            rows[20] = rows[19].clone();
+            let refs: Vec<_> = rows.iter().map(Vec::as_slice).collect();
+            let a = matrix(ctx, &refs);
+            let pivots = ctx.pivot_columns(a, PivotColumnsOptions::default())?;
+            assert_eq!(
+                pivots,
+                [0].into_iter()
+                    .chain(9..28)
+                    .map(Integer::from_i64)
+                    .collect::<Vec<_>>()
+            );
+            assert_eq!(rank(ctx, a)?, 20);
+            let basis = null_space(ctx, a)?;
+            assert_eq!(basis.len(), 8);
+            let zero = integers(ctx, &[&[0][..]; 21]);
+            for (i, vector) in basis.into_iter().enumerate() {
+                assert_eq!(product(ctx, a, vector)?, zero);
+                let mut expected: Vec<&[&str]> = vec![&["0"]; 28];
+                let first_coord = [first_coordinate];
+                if i == 0 {
+                    expected[0] = &first_coord;
+                }
+                expected[i + 1] = &["1"];
+                assert_eq!(vector, matrix(ctx, &expected));
+            }
+        }
+        Ok(())
+    });
+}

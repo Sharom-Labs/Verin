@@ -25,7 +25,7 @@ pub(crate) fn is_nilpotent_operation(ctx: &Ctx<'_>, arguments: &[Value]) -> Resu
     }
     let n = dense.rows;
     let condition = if let Some(matrix) = rational_matrix(ctx, &dense)? {
-        let values = exact::berkowitz::characteristic_polynomial(&matrix, ctx.run())?;
+        let values = exact::rational::characteristic::coefficients(&matrix, ctx.run())?;
         let nilpotent = values.iter().skip(1).all(|value| value.is_zero());
         truth(ctx, nilpotent)?
     } else {
