@@ -25,6 +25,8 @@ fn input_guards_are_kept() {
     with_ctx(|ctx| {
         let e = parse(ctx, "(x/x)*(y+1)**2");
         assert_eq!(text(ctx, expand(ctx, e)?), "y² + 2·y + 1  (x ≠ 0)");
+        let expanded = parse(ctx, "(x/x)*(y^2 + 2*y + 1)");
+        assert_eq!(expand(ctx, expanded)?, expanded);
         Ok(())
     });
 }
@@ -53,4 +55,18 @@ fn rational_powers_combine_through_construction() {
 fn numbers_and_symbols_are_already_expanded() {
     assert_eq!(after("7", expand), "7");
     assert_eq!(after("x", expand), "x");
+}
+
+#[test]
+fn expand_collects_coefficients_beyond_the_construction_budget() {
+    use verin_kernel::Integer;
+
+    with_ctx(|ctx| {
+        let x = parse(ctx, "x");
+        let large = Integer::ONE.shift_left(10_001);
+        let p = ctx.multiply(ctx.integer(large.clone())?, x)?;
+        let q = ctx.multiply(ctx.integer(Integer::ONE.subtract(&large))?, x)?;
+        assert_eq!(expand(ctx, ctx.add(p, q)?)?, x);
+        Ok(())
+    });
 }

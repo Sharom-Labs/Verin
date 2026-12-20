@@ -74,6 +74,50 @@ struct Parser<'c, 'w, 's> {
     big_o: Option<big_o::BigO>,
 }
 
+/// Most precedence levels see one operand, and most real sums and products
+/// are short. Spill only long chains instead of allocating even for atoms.
+struct Operands {
+    inline: [Expr; 4],
+    len: usize,
+    overflow: Vec<Expr>,
+}
+
+impl Operands {
+    fn new(first: Expr) -> Self {
+        Self {
+            inline: [first; 4],
+            len: 1,
+            overflow: Vec::new(),
+        }
+    }
+
+    fn as_slice(&self) -> &[Expr] {
+        if self.len <= self.inline.len() {
+            &self.inline[..self.len]
+        } else {
+            &self.overflow
+        }
+    }
+
+    fn push(&mut self, item: Expr) {
+        if self.len < self.inline.len() {
+            self.inline[self.len] = item;
+        } else {
+            if self.len == self.inline.len() {
+                self.overflow.extend_from_slice(&self.inline);
+            }
+            self.overflow.push(item);
+        }
+        self.len += 1;
+    }
+
+    fn replace(&mut self, item: Expr) {
+        self.overflow.clear();
+        self.inline[0] = item;
+        self.len = 1;
+    }
+}
+
 fn relation(kind: &Kind) -> Option<BuiltinFunction> {
     Some(match kind {
         Kind::Equal => BuiltinFunction::Equal,
@@ -610,25 +654,28 @@ impl<'w> Parser<'_, 'w, '_> {
 
     fn sum(&mut self) -> Result<Expr, Error> {
         let mut remainder = None;
-        let mut terms = vec![self.term(&mut remainder, 0, false)?];
+        let mut terms = Operands::new(self.term(&mut remainder, 0, false)?);
         loop {
             match self.peek().kind {
                 Kind::Plus => {
                     self.advance();
-                    let index = terms.len();
+                    let index = terms.len;
                     terms.push(self.term(&mut remainder, index, false)?);
                 }
                 Kind::Minus => {
                     self.advance();
-                    let index = terms.len();
+                    let index = terms.len;
                     let term = self.term(&mut remainder, index, true)?;
                     if !self.hold
                         && remainder.is_none()
-                        && let Some(value) =
-                            self.rounded_infix("subtract", &terms, term, BuiltinFunction::Add)?
+                        && let Some(value) = self.rounded_infix(
+                            "subtract",
+                            terms.as_slice(),
+                            term,
+                            BuiltinFunction::Add,
+                        )?
                     {
-                        terms.clear();
-                        terms.push(value);
+                        terms.replace(value);
                     } else {
                         terms.push(self.negate(term)?);
                     }
@@ -637,11 +684,11 @@ impl<'w> Parser<'_, 'w, '_> {
             }
         }
         if let Some(index) = remainder {
-            return self.series(terms, index);
+            return self.series(terms.as_slice().to_vec(), index);
         }
         match terms.as_slice() {
             [only] => Ok(*only),
-            _ => self.finish_arithmetic(BuiltinFunction::Add, "add", &terms),
+            _ => self.finish_arithmetic(BuiltinFunction::Add, "add", terms.as_slice()),
         }
     }
 
@@ -666,7 +713,7 @@ impl<'w> Parser<'_, 'w, '_> {
     }
 
     fn product(&mut self) -> Result<Expr, Error> {
-        let mut factors = vec![self.unary()?];
+        let mut factors = Operands::new(self.unary()?);
         loop {
             let token = self.peek();
             match token.kind {
@@ -680,13 +727,12 @@ impl<'w> Parser<'_, 'w, '_> {
                     if !self.hold
                         && let Some(value) = self.rounded_infix(
                             "divide",
-                            &factors,
+                            factors.as_slice(),
                             divisor,
                             BuiltinFunction::Multiply,
                         )?
                     {
-                        factors.clear();
-                        factors.push(value);
+                        factors.replace(value);
                     } else {
                         let minus_one = self.ctx.integer(Integer::from_i64(-1))?;
                         factors
@@ -709,7 +755,7 @@ impl<'w> Parser<'_, 'w, '_> {
         }
         match factors.as_slice() {
             [only] => Ok(*only),
-            _ => self.finish_arithmetic(BuiltinFunction::Multiply, "multiply", &factors),
+            _ => self.finish_arithmetic(BuiltinFunction::Multiply, "multiply", factors.as_slice()),
         }
     }
 

@@ -173,7 +173,7 @@ fn baby_combined(session: &Session<'_, '_>) -> Result<String, Error> {
 /// Griewank and Walther's lighthouse example and its variables: the column
 /// `[nu tan(omega t) / (gamma - tan(omega t)),
 ///   nu gamma tan(omega t) / (gamma - tan(omega t))]`.
-fn lighthouse(ctx: &Ctx<'_>) -> Result<(Expr, [Expr; 4]), Error> {
+pub(super) fn lighthouse(ctx: &Ctx<'_>) -> Result<(Expr, [Expr; 4]), Error> {
     let [nu, gamma, omega, t] = ["nu", "gamma", "omega", "t"].map(|name| symbol(ctx, name));
     let (nu, gamma, omega, t) = (nu?, gamma?, omega?, t?);
     let tangent = || call(ctx, BuiltinFunction::Tan, ctx.multiply(omega, t)?);

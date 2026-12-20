@@ -18,6 +18,14 @@ fn quadratics_fold_to_radicals_in_root_order() {
 fn rational_roots_and_multiplicity() {
     with_ctx(|ctx| {
         assert_eq!(all_roots(ctx, "(x - 1)^2*(2*x + 1)"), ["-1/2", "1", "1"]);
+        assert_eq!(all_roots(ctx, "-x^2 + x/2 + 3/2"), ["-1", "3/2"]);
+        assert_eq!(all_roots(ctx, "9*x^2 - 12*x + 4"), ["2/3", "2/3"]);
+        let real = ctx.real_roots(
+            parse(ctx, "2*x^2 - x - 3"),
+            parse(ctx, "x"),
+            RealRootsOptions::default(),
+        )?;
+        assert_eq!(real, [parse(ctx, "-1"), parse(ctx, "3/2")]);
         Ok(())
     });
 }

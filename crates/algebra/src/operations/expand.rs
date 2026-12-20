@@ -37,6 +37,9 @@ pub(crate) fn expand(ctx: &Ctx<'_>, e: Expr, memo: &mut IdMap<Expr, Expr>) -> Re
     {
         return Ok(e);
     }
+    if already_expanded(ctx, e)? {
+        return Ok(e);
+    }
     // Expanding inside generators may add guards (construction floats them
     // up); they go back on the result.
     let (prepared, guards) = split_guards(ctx, expand_generators(ctx, e, memo)?)?;
@@ -51,6 +54,76 @@ pub(crate) fn expand(ctx: &Ctx<'_>, e: Expr, memo: &mut IdMap<Expr, Expr>) -> Re
         Err(error) => return Err(error),
     };
     with_guards(ctx, expanded(ctx, &generators, prepared)?, &guards)
+}
+
+/// Canonical sums of monomials in finite scalar symbols need no round trip
+/// when construction has already collected their coefficients. Restrict
+/// this check to machine-word integer coefficients: larger coefficients or
+/// fractions may have stayed apart under construction's arithmetic budget.
+fn already_expanded(ctx: &Ctx<'_>, e: Expr) -> Result<bool, Error> {
+    if let NodeView::Call {
+        function,
+        arguments,
+    } = ctx.view(e)?
+        && function == BuiltinFunction::Add.id()
+    {
+        for &term in arguments {
+            ctx.check()?;
+            if !monomial(ctx, term)? {
+                return Ok(false);
+            }
+        }
+        return Ok(true);
+    }
+    monomial(ctx, e)
+}
+
+fn monomial(ctx: &Ctx<'_>, e: Expr) -> Result<bool, Error> {
+    let view = ctx.view(e)?;
+    if let NodeView::Call {
+        function,
+        arguments: [first, remaining @ ..],
+    } = view
+        && function == BuiltinFunction::Multiply.id()
+    {
+        let first_view = ctx.view(*first)?;
+        let valid = match first_view {
+            NodeView::Integer(n) => n.to_i64().is_some(),
+            _ => monomial_factor(ctx, *first, first_view)?,
+        };
+        if !valid {
+            return Ok(false);
+        }
+        // Any number after the leading coefficient means construction did
+        // not fold them; it is not a single canonical monomial.
+        for &factor in remaining {
+            ctx.check()?;
+            if !monomial_factor(ctx, factor, ctx.view(factor)?)? {
+                return Ok(false);
+            }
+        }
+        return Ok(true);
+    }
+    Ok(match view {
+        NodeView::Integer(n) => n.to_i64().is_some(),
+        _ => monomial_factor(ctx, e, view)?,
+    })
+}
+
+fn monomial_factor(ctx: &Ctx<'_>, e: Expr, view: NodeView<'_>) -> Result<bool, Error> {
+    Ok(match view {
+        NodeView::Symbol(_) => ctx.facts(e)?.is_finite_scalar(),
+        NodeView::Call {
+            function,
+            arguments: [base, power],
+        } if function == BuiltinFunction::Power.id() => {
+            matches!(ctx.view(*base)?, NodeView::Symbol(_))
+                && ctx.facts(*base)?.is_finite_scalar()
+                && matches!(ctx.view(*power)?, NodeView::Integer(n)
+                    if n.to_i64().is_some_and(|n| u32::try_from(n).is_ok()))
+        }
+        _ => false,
+    })
 }
 
 /// `e` with the inside of every generator expanded.
