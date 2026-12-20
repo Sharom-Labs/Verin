@@ -123,6 +123,58 @@ pub(super) fn short_odd_ratio(
     )
 }
 
+/// Split sum of (-2^-d)^j/(2j+1) on [a,b), relative to the
+/// initial geometric power. The odd denominator is returned separately
+/// from the shift d*(b-a-1). Alternating sums here are positive.
+fn reciprocal_square_split(a: u64, b: u64, d: u64, run: &Run) -> Result<(Integer, Integer)> {
+    let j = 2 * a + 1;
+    match b - a {
+        1 => return Ok((Integer::ONE, Integer::from_u64(j))),
+        2 => {
+            // j < 2^21 and d <= 10 on this path.
+            let next = j + 2;
+            return Ok((
+                Integer::from_u64((next << d) - j),
+                Integer::from_u64(j * next),
+            ));
+        }
+        _ => {}
+    }
+    run.check()?;
+    let mid = a + (b - a) / 2;
+    let (left, ql) = reciprocal_square_split(a, mid, d, run)?;
+    let (right, qr) = reciprocal_square_split(mid, b, d, run)?;
+    let l = wide_product(&left, &qr, run)?.shift_left(d * (b - mid));
+    let r = wide_product(&right, &ql, run)?;
+    let sum = if (mid - a).is_multiple_of(2) {
+        l.add(&r)
+    } else {
+        l.subtract(&r)
+    };
+    Ok((sum, wide_product(&ql, &qr, run)?))
+}
+
+/// F(2^-d), with F(u) = atan(sqrt(u))/sqrt(u). The first omitted
+/// alternating term costs at most one unit. Limit the product and
+/// denominator sizes by splitting the series into blocks; later blocks
+/// also need fewer quotient bits.
+pub(super) fn reciprocal_square_atan(d: u64, scale: u64, run: &Run) -> Result<(Integer, u64)> {
+    let terms = scale.div_ceil(d);
+    let block = terms.div_ceil(12);
+    let mut result = Integer::ZERO;
+    for a in (0..terms).step_by(block as usize) {
+        let b = (a + block).min(terms);
+        let (sum, denominator) = reciprocal_square_split(a, b, d, run)?;
+        let part = super::fast_quotient::approximate(&sum, &denominator, scale - d * (b - 1), run)?;
+        result = if a.is_multiple_of(2) {
+            result.add(&part)
+        } else {
+            result.subtract(&part)
+        };
+    }
+    Ok((result, 2 * terms.div_ceil(block) + 1))
+}
+
 /// Machin's identity. At the finer scale the error is at most 40 units;
 /// dropping eight bits adds one more unit at the requested scale.
 pub(super) fn pi(scale: u64, run: &Run) -> Result<Integer> {

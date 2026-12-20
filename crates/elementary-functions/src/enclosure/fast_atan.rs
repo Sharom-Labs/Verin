@@ -59,6 +59,11 @@ fn reduced(x: &Integer, scale: u64, run: &Run) -> Result<(Integer, u64)> {
 }
 
 fn atan_series(x: &Integer, scale: u64, run: &Run) -> Result<(Integer, u64)> {
+    if scale >= 8_192
+        && let Some(value) = short_square(x, scale, run)?
+    {
+        return Ok(value);
+    }
     if scale < 16_384 || bits(x) + 24 < scale {
         return reduced_series(x, scale, run);
     }
@@ -91,6 +96,40 @@ fn atan_series(x: &Integer, scale: u64, run: &Run) -> Result<(Integer, u64)> {
         width = next;
     }
     Ok((angle, error))
+}
+
+/// For an argument whose square is close to a
+/// reciprocal power of two, avoid computing sine and cosine refinements.
+fn short_square(x: &Integer, scale: u64, run: &Run) -> Result<Option<(Integer, u64)>> {
+    // The short path only considers arguments with magnitudes in [1/32, 1/2).
+    if bits(x) + 4 < scale || bits(x) >= scale {
+        return Ok(None);
+    }
+    let square = shift_right(&x.multiply(x, run)?, scale);
+    let high = bits(&square);
+    let below = square.subtract(&power_of_two(high - 1));
+    let above = square.subtract(&power_of_two(high));
+    let (exp, offset) = if bits(&below) <= 64 {
+        (high - 1, below)
+    } else if bits(&above) <= 64 {
+        (high, above)
+    } else {
+        return Ok(None);
+    };
+    let d = scale - exp;
+    let (mut f, error) = super::fast_constants::reciprocal_square_atan(d, scale, run)?;
+    // atan(x) = x F(x²), F(u) = ∫_0^1 dt/(1+u t²).
+    // F'(q) = (1/(1+q) - F(q))/(2q), where q = 2^-d.
+    // 0 <= F''(u) <= 2/5 for u >= 0, so a linear correction with
+    // |offset| < 2^64 at scale >=8192 leaves less than one grid unit.
+    // The derivative's grid error is <= 2^d*(error+1), small enough
+    // that multiplying it by the offset adds less than one unit.
+    let inverse = super::fast_quotient::short(&power_of_two(scale + d), (1 << d) + 1);
+    let derivative = inverse.subtract(&f).shift_left(d - 1);
+    f = f.add(&shift_right(&offset.multiply(&derivative, run)?, scale));
+    // Truncating the square costs <1 unit since |F'| <= 1/3.
+    let value = shift_right(&x.multiply(&f, run)?, scale);
+    Ok(Some((value, error + 5)))
 }
 
 /// Halve angles whose Taylor series would otherwise have a long tail.
