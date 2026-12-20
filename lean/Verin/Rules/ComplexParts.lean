@@ -65,6 +65,17 @@ theorem absSignNonzero (z : ℂ) (hz : z ≠ 0) : absValue (signValue z) = 1 := 
   have h : ‖z‖ ≠ 0 := norm_ne_zero_iff.mpr hz
   simp [absValue, signValue, hz, h]
 
+theorem absTimesSign (z : ℂ) : absValue z * signValue z = z := by
+  by_cases hz : z = 0
+  · simp [hz, signValue]
+  · have hn : (‖z‖ : ℂ) ≠ 0 := by exact_mod_cast norm_ne_zero_iff.mpr hz
+    rw [absValue, signValue, ite_eq_right hz, mul_comm]
+    exact div_mul_cancel₀ z hn
+
+theorem absTimesSignSum (z w : ℂ) :
+    absValue z * (w + signValue z) = z + absValue z * w := by
+  rw [mul_add, absTimesSign, add_comm]
+
 theorem absNegate (z : ℂ) : absValue (-z) = absValue z := by
   simp [absValue]
 

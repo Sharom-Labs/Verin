@@ -16,6 +16,8 @@ pub const KNOWN_THEOREMS: &[&str] = &[
     "Verin.Rules.absNonzero",
     "Verin.Rules.absRealPower",
     "Verin.Rules.absSignNonzero",
+    "Verin.Rules.absTimesSign",
+    "Verin.Rules.absTimesSignSum",
     "Verin.Rules.addFlatten",
     "Verin.Rules.addSwap",
     "Verin.Rules.antiderivativeCertificate",

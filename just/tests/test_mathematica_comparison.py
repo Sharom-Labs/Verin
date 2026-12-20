@@ -35,6 +35,11 @@ class ComparisonTests(unittest.TestCase):
         self.assertEqual(to_wolfram("Matrix([[Rational(1, 2)], [0]])"),
                          "Identity[{{Rational[1,2]},{0}}]")
 
+    def test_sign_code_keeps_the_receiver_and_surrounding_arithmetic(self):
+        self.assertEqual(to_wolfram("abs(x) * x.sign()"), "Abs[x]*Sign[x]")
+        self.assertEqual(to_wolfram("2 + (x**3 + x).sign()"), "2+Sign[(x^3+x)]")
+        self.assertEqual(to_wolfram("1 + Function(\"f\", codomain=Complexes)(x).sign()"), "1+Sign[f[x]]")
+
     def test_exact_solution_tuples_translate_indexed_roots_and_keep_their_indices(self):
         source = ('FiniteSet(Tuple(Expression.parse("root((t ↦ t⁵ − 2·t − 1), 4)"), '
                   '1 + Expression.parse("root((t ↦ t⁵ − 2·t − 1), 0)")))')
