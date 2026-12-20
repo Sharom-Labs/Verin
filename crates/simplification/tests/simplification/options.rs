@@ -82,6 +82,21 @@ fn search_is_never_larger_than_the_passes() {
     assert_eq!(simplified_with(&[], "(x + 1)^2 - x^2", options), "2·x + 1");
 }
 
+#[test]
+#[ignore = "slow: searches with the full set of built-in rules"]
+fn search_finishes_a_compact_angle_contraction_within_its_time_budget() {
+    with_ctx(|ctx| {
+        let input = parse(ctx, "sin(x+y) + sin(x-y)");
+        let options = SimplifyOptions {
+            strategy: SimplifyStrategy::Search,
+            budget: Some(Budget::Time(std::time::Duration::from_millis(300))),
+            ..Default::default()
+        };
+        assert_eq!(ctx.simplify(input, options)?, parse(ctx, "2*sin(x)*cos(y)"));
+        Ok(())
+    });
+}
+
 use verin_simplification::Options;
 
 #[test]

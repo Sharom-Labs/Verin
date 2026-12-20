@@ -70,7 +70,8 @@ struct Graph<'w> {
     children: Vec<usize>,
     transported: IdSet<(usize, usize, usize)>,
     cycle_stack: Vec<usize>,
-    cycle_seen: IdSet<usize>,
+    cycle_seen: Vec<usize>,
+    cycle_generation: usize,
     witness: Option<Witness>,
 }
 
@@ -144,18 +145,22 @@ impl<'w> Graph<'w> {
         let target = self.class(parent);
         self.cycle_stack.clear();
         self.cycle_stack.push(replacement);
-        self.cycle_seen.clear();
+        self.cycle_seen.resize(self.nodes.len(), 0);
+        self.cycle_generation = self.cycle_generation.wrapping_add(1);
+        if self.cycle_generation == 0 {
+            self.cycle_seen.fill(0);
+            self.cycle_generation = 1;
+        }
         while let Some(id) = self.cycle_stack.pop() {
+            if self.cycle_seen[id] == self.cycle_generation {
+                continue;
+            }
+            self.cycle_seen[id] = self.cycle_generation;
             if self.class(id) == target {
                 return true;
             }
-            if self.cycle_seen.insert(id) {
-                self.cycle_stack.extend(
-                    self.children[self.nodes[id].children.clone()]
-                        .iter()
-                        .copied(),
-                );
-            }
+            self.cycle_stack
+                .extend_from_slice(&self.children[self.nodes[id].children.clone()]);
         }
         false
     }
@@ -184,6 +189,46 @@ impl<'w> Graph<'w> {
         self.nodes[a].members.push(b);
         self.nodes[a].members.extend(members);
         true
+    }
+}
+
+/// Fix the congruence frontier after this round's local proposals. Newly
+/// rebuilt parents enter this snapshot in the next round. Without a
+/// snapshot, traversing in topological order can materialize combinations
+/// across several levels before a progress test.
+#[derive(Default)]
+struct Congruence {
+    classes: Vec<usize>,
+    ranges: Vec<Range<usize>>,
+    members: Vec<usize>,
+}
+
+impl Congruence {
+    fn capture(
+        &mut self,
+        graph: &Graph<'_>,
+        mut visit: impl FnMut() -> Result<bool, Error>,
+    ) -> Result<bool, Error> {
+        self.classes.clear();
+        self.ranges.clear();
+        self.members.clear();
+        for (id, node) in graph.nodes.iter().enumerate() {
+            if !visit()? {
+                return Ok(false);
+            }
+            self.classes.push(graph.class(id));
+            let start = self.members.len();
+            if !node.members.is_empty() {
+                self.members.push(id);
+                self.members.extend_from_slice(&node.members);
+            }
+            self.ranges.push(start..self.members.len());
+        }
+        Ok(true)
+    }
+
+    fn alternatives(&self, child: usize) -> &[usize] {
+        &self.members[self.ranges[self.classes[child]].clone()]
     }
 }
 
@@ -293,10 +338,16 @@ impl<'w> Engine<'_, 'w, '_> {
         let mut external_trig_active =
             self.method_mask & ((1 << method_index("trig")) | (1 << method_index("trig.fu"))) == 0;
         let mut pending = Vec::new();
+        let mut congruence = Congruence::default();
+        let mut lifted = Vec::new();
         'round: loop {
             let previous = best;
             let mut changed = false;
-            if external_trig_active && !pending.is_empty() {
+            // Deferred rules may add nodes, but the local rule scan is
+            // over the representatives present at the start of the round.
+            let end = graph.nodes.len();
+            let fallback = external_trig_active && !pending.is_empty();
+            if fallback {
                 for (id, rules) in pending.drain(..) {
                     let Some(joined) = self.saturate_external(
                         &mut graph,
@@ -311,8 +362,10 @@ impl<'w> Engine<'_, 'w, '_> {
                     changed |= joined;
                 }
             }
-            let end = graph.nodes.len();
-            for id in cursor..end {
+            // The native frontier already spent its no-progress rounds.
+            // Leave its cursor in place in case a deferred proposal wins.
+            let from = if fallback { end } else { cursor };
+            for id in from..end {
                 if !limits.visit(self)? {
                     break 'round;
                 }
@@ -415,7 +468,7 @@ impl<'w> Engine<'_, 'w, '_> {
                             self.check_candidate(input, baseline)?;
                         }
                         best = self
-                            .compete("search", rule.name(), baseline, best, output)?
+                            .compete(Strategy::Search, rule.name(), baseline, best, output)?
                             .0;
                         if self.tools.size(best)? == 0 {
                             break 'round;
@@ -423,28 +476,32 @@ impl<'w> Engine<'_, 'w, '_> {
                     }
                 }
             }
-            cursor = end;
+            if !fallback {
+                cursor = end;
+            }
+            if !congruence.capture(&graph, || limits.visit(self))? {
+                break;
+            }
+            // Carry one rebuilt form along each concrete path this round.
+            // A local change under several wrappers can then reach the root
+            // without repeatedly interleaving their growing e-classes.
+            lifted.clear();
+            lifted.resize(end, None);
             for id in 0..end {
                 if !limits.visit(self)? {
                     break 'round;
                 }
                 for pos in graph.nodes[id].children.clone() {
                     let child = graph.children[pos];
-                    let class = graph.class(child);
-                    if graph.nodes[class].members.is_empty() {
-                        continue;
-                    }
-                    for member in 0..=graph.nodes[class].members.len() {
+                    for other in congruence
+                        .alternatives(child)
+                        .iter()
+                        .copied()
+                        .chain(lifted[child])
+                    {
                         if !limits.visit(self)? {
                             break 'round;
                         }
-                        // A canonical rebuild can collapse into the child
-                        // class. If a union moved that class, resume with
-                        // its new members in the next round.
-                        if graph.nodes[class].parent != class {
-                            break;
-                        }
-                        let other = graph.member(class, member);
                         if other == child
                             || !graph.transported.insert((id, pos, other))
                             || graph.would_unroll(id, other)
@@ -471,9 +528,18 @@ impl<'w> Engine<'_, 'w, '_> {
                                 break 'round;
                             };
                             changed |= graph.union(id, new, Reason::Congruence(child, other));
+                            if new != id && lifted[id].is_none() {
+                                lifted[id] = Some(new);
+                            }
                             if graph.class(id) == graph.class(root) && seen.insert(rebuilt) {
                                 best = self
-                                    .compete("search", "congruence", baseline, best, rebuilt)?
+                                    .compete(
+                                        Strategy::Search,
+                                        "congruence",
+                                        baseline,
+                                        best,
+                                        rebuilt,
+                                    )?
                                     .0;
                                 if self.tools.size(best)? == 0 {
                                     break 'round;
@@ -487,7 +553,9 @@ impl<'w> Engine<'_, 'w, '_> {
             for member in 0..=graph.nodes[class].members.len() {
                 let expr = graph.nodes[graph.member(class, member)].expr;
                 if expr != baseline && expr != input && seen.insert(expr) {
-                    best = self.compete("search", "e-graph", baseline, best, expr)?.0;
+                    best = self
+                        .compete(Strategy::Search, "e-graph", baseline, best, expr)?
+                        .0;
                     if self.tools.size(best)? == 0 {
                         break 'round;
                     }
@@ -502,7 +570,9 @@ impl<'w> Engine<'_, 'w, '_> {
                     break;
                 }
                 external_trig_active = true;
-                stalled = 0;
+                // Admit the deferred moves without granting a second full
+                // stall window on the graph already grown by the native rules.
+                stalled = STALLED_ROUNDS - 1;
             }
         }
         self.mark_winner(start, best);
@@ -568,7 +638,9 @@ impl<'w> Engine<'_, 'w, '_> {
             };
             changed |= graph.union(id, other, Reason::External(citation));
             if graph.class(id) == graph.class(root) && seen.insert(output) {
-                *best = self.compete("search", citation, baseline, *best, output)?.0;
+                *best = self
+                    .compete(Strategy::Search, citation, baseline, *best, output)?
+                    .0;
                 if self.tools.size(*best)? == 0 {
                     return Ok(None);
                 }
@@ -722,7 +794,7 @@ impl<'w> Engine<'_, 'w, '_> {
                         break 'parts;
                     }
                     let (winner, checked) =
-                        self.compete("portfolio", label, baseline, best, candidate)?;
+                        self.compete(Strategy::Portfolio, label, baseline, best, candidate)?;
                     best = winner;
                     let ceiling = self.tools.size(best)?;
                     if ceiling == 0 {
@@ -913,7 +985,7 @@ impl<'w> Engine<'_, 'w, '_> {
 
     fn compete(
         &mut self,
-        strategy: &'static str,
+        strategy: Strategy,
         rule: &str,
         baseline: Expr,
         best: Expr,
@@ -925,15 +997,26 @@ impl<'w> Engine<'_, 'w, '_> {
         let ctx = self.tools.ctx;
         let started = self.diagnostic.then(|| ctx.run().clock().elapsed());
         let cost = self.tools.size(candidate)?;
-        let checked = self.check_candidate(baseline, candidate)?;
-        let wins = checked && cost < self.tools.size(best)?;
+        let improves = cost < self.tools.size(best)?;
+        // Search already admitted this representative to the graph. It
+        // remains available for exploration, but checking it against the
+        // whole baseline is only needed before publishing a better result.
+        // Portfolio also needs the verdict to decide who enters its beam.
+        let checked = (improves || strategy == Strategy::Portfolio)
+            && self.check_candidate(baseline, candidate)?;
+        let wins = checked && improves;
         if wins {
             self.accepted = candidate;
         }
         if let Some(started) = started {
             let elapsed = ctx.run().clock().elapsed().saturating_sub(started);
             self.report.trace.push(ReportStep {
-                method: strategy.to_owned(),
+                method: match strategy {
+                    Strategy::Search => "search",
+                    Strategy::Portfolio => "portfolio",
+                    Strategy::Passes => unreachable!(),
+                }
+                .to_owned(),
                 rule: rule.to_owned(),
                 before: baseline,
                 after: Some(candidate),

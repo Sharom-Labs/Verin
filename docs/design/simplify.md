@@ -144,9 +144,15 @@ Completed passes store the current best expression without a work counter.
   `simplify(simplify(e)) = simplify(e)` (property test).
 - **Search**: after the passes, seed an e-graph with both the input
   and the passes' result. Apply local checked rules admitted by the selected
-  methods and rebuild equivalent parents through congruence. The graph
-  keeps growing alternatives but only a smaller, independently checked
-  representative may beat the passes. It never calls the heavy pass
+  methods and rebuild equivalent parents through congruence. Each round
+  takes a snapshot of the alternatives after the local proposals. One
+  rebuilt form per node can travel up enclosing calls immediately, so a
+  local change can reach the root through several wrappers. Other rebuilt
+  alternatives enter the next round's frontier, rather than generating
+  combinations in the round that created them. Search checks a whole
+  candidate against the passes' result
+  only when it is cheaper than the incumbent; that check is still required
+  before publishing it. It never calls the heavy pass
   algorithms: even distribution is one local rule, not `expand`. Built
   rules cover circular angle expansion, product/sum rules, the supported
   trig, power, log and component identities, and local ring distributivity. Stop at
@@ -399,9 +405,12 @@ An OSR move can grow a child: expanding `sin(2x)` inside
 `sin(2x)^2 + 4 sin(x)^4 − 4 sin(x)^2` exposes the constant `0`, even though
 `sin(2x)` alone keeps its smaller spelling under the default cost. Neither
 the fixed-point passes nor the portfolio use these external rules. The
-rule indexes are built at compile time; search tries overlapping external
-trig rules after the native angle frontier, and skips them if it already
-reached the extraction floor.
+rule indexes are built at compile time. Search defers overlapping
+external trig rules until the native angle search stalls, then tries them
+and transports their results through the existing graph without scanning
+another native layer. Only a smaller extraction, not switching rule packs,
+restarts the ordinary progress window. Reaching the extraction floor skips
+any outstanding proposals.
 The search report and `rewrite_chain` certificate cite the winning path's
 `OSR.Trigonometry.*` and `OSR.Algebra.*` theorems, including through
 congruence. The checker recognizes the pinned names as external provenance;

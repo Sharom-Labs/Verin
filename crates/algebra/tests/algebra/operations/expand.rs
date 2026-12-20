@@ -90,6 +90,21 @@ fn an_expanded_integer_polynomial_has_the_same_canonical_form_as_its_written_ter
 }
 
 #[test]
+#[ignore = "slow: builds both a wide expanded integer sum and its written terms"]
+fn a_wide_expansion_agrees_with_the_written_sum_of_signed_terms() {
+    with_ctx(|ctx| {
+        let y = (1..=512).map(|i| format!("y^{i}")).collect::<Vec<_>>();
+        let source = format!("(2*x^2 - x + 1)*(1+{})", y.join("+"));
+        let mut written = String::from("2*x^2 - x + 1");
+        for power in y {
+            written.push_str(&format!(" + 2*x^2*{power} - x*{power} + {power}"));
+        }
+        assert_eq!(expand(ctx, parse(ctx, &source))?, parse(ctx, &written));
+        Ok(())
+    });
+}
+
+#[test]
 fn a_power_of_a_base_that_expands_to_a_constant_has_no_monomial_degree_limit() {
     for (input, expected) in [
         ("((x+1)*(x-1)-x^2+2)^4294967296", "1"),

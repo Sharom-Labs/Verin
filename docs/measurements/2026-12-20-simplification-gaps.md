@@ -100,9 +100,40 @@ they are not a controlled before/after timing comparison.
 |---|---:|---:|---:|---:|
 | sine-angle-sum | 705.74 | 3.99 | +701.75 | 0.064 |
 | sine-angle-difference | 647.86 | 4.36 | +643.50 | 0.074 |
-| cosine-angle-sum | 166.69 | 4.13 | +162.56 | CO0.064 |
+| cosine-angle-sum | 166.69 | 4.13 | +162.56 | 0.058 |
 | log-pythagoras | 5.02 | 0.48 | +4.54 | 0.033 |
 
 On all four rows the passes and search answers have the same value size.
-The next performance target is search work after an already compact
-contraction, not the passes rewrite.
+
+## Fifth batch: search work after contraction
+
+On the largest loss, profiling put most of the search time in independent
+whole-expression checks of candidates too large to win. Search now checks
+whole-expression equality only for potential winners; checked local moves
+still supply alternatives, including ones that initially grow the expression.
+Each congruence round freezes its alternatives before rebuilding parents. One
+rebuilt form per node can still travel immediately through enclosing calls;
+other forms do not generate combinations until the next round. After native
+angle rules stall, the overlapping external pack gets a fallback round on the
+existing graph, not another native scan or a fresh progress window. No rewrite,
+checker, or cost weight changed.
+
+Paired release comparison: A is `7316345d` (the baseline binary built at
+`4126d715` has identical engine sources); B is `224b7221`. Mathematica 15.0.0
+ran `FullSimplify`. Each workload used all six orders of the three arms, with
+five samples per arm per order and a two-second search budget. The extra
+second keeps the slower baseline from hitting the limit. The table reports
+medians in milliseconds and millions of retired instructions.
+
+| Workload | A ms | B ms | Mathematica ms | A M instr. | B M instr. | Mathematica M instr. |
+|---|---:|---:|---:|---:|---:|---:|
+| sine-angle-sum | 709.616 | 0.390 | 4.097 | 10,470.06 | 5.39 | 47.89 |
+| sine-angle-difference | 635.630 | 0.523 | 4.247 | 9,474.88 | 7.29 | 48.60 |
+| cosine-angle-sum | 154.800 | 0.338 | 3.972 | 2,491.31 | 4.89 | 45.44 |
+| log-pythagoras | 4.916 | 0.279 | 0.494 | 65.63 | 3.66 | 5.08 |
+
+A and B produced the same complete results and conditions on all four
+workloads. The follow-up 72-pairing corpus sweep at the original one-second
+budget also checked every value against the stored references, with
+unchanged result sizes and domain probes. No eligible positive wall-time
+gap remained in that sweep.

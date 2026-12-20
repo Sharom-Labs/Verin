@@ -51,6 +51,18 @@ impl Packing {
         })
     }
 
+    /// The widest proper suffix made of whole fields that fits `limit`.
+    pub(crate) fn suffix_bits(&self, limit: u32) -> u32 {
+        let mut suffix = 0;
+        for &width in self.widths[..self.count].iter().skip(1).rev() {
+            if suffix + width > limit {
+                break;
+            }
+            suffix += width;
+        }
+        suffix
+    }
+
     /// The key of `monomial` (every exponent fits its width).
     pub(crate) fn pack(&self, monomial: &Monomial) -> u64 {
         let exponents = monomial.exponents();
