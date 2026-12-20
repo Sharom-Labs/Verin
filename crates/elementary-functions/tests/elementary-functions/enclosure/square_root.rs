@@ -52,6 +52,18 @@ fn short_real_square_root_bounds_the_exact_radicand() {
 }
 
 #[test]
+#[ignore = "slow: exact endpoint checks for wide reciprocal-root enclosures"]
+fn very_wide_short_real_roots_enclose_odd_and_even_exponent_grids() {
+    with_ctx(|ctx| {
+        for (word, exponent, bits) in [(5, -2, 32_768), (3, -3, 36_013), (7, 1, 36_127)] {
+            let x = Dyadic::from_parts(Integer::from_i64(word), exponent)?;
+            reference_real_root_at(ctx, x, Dyadic::ZERO, bits)?;
+        }
+        Ok(())
+    });
+}
+
+#[test]
 fn wide_square_root_of_a_short_dyadic_square_is_exact() {
     check_short_exact_square(3_340);
 }

@@ -144,25 +144,47 @@ const WIDE_POINT_BITS: u64 = 32_768;
 /// One Newton lift for the final enclosure. There is no next step that
 /// needs the remainder, so account for the possible excess of the Newton
 /// step in the radius, without squaring the correction.
-fn enclose_shifted(
-    word: u64,
-    shift: u64,
-    bits: u64,
-    wide: bool,
-    run: &Run,
-) -> Result<(Integer, u64)> {
+fn enclose_shifted(word: u64, shift: u64, bits: u64, run: &Run) -> Result<(Integer, u64)> {
     run.check()?;
     let k = lift_bits(bits);
     let (s, r) = shifted_root(word, shift - 2 * k, run)?;
-    let (q, radius) = if wide {
-        // The Newton lift from below overshoots by < 1 grid unit, and
-        // the approximate quotient differs by < 2 from the exact
-        // real quotient. No verification product is needed for a ball.
-        (super::fast_quotient::approximate(&r, &s, k - 1, run)?, 3)
-    } else {
-        (r.shift_left(k - 1).divide_floor(&s, run)?.0, 1)
-    };
-    Ok((append_correction(&s, &q, k), radius))
+    let (q, _) = r.shift_left(k - 1).divide_floor(&s, run)?;
+    Ok((append_correction(&s, &q, k), 1))
+}
+
+/// Square root of a nonsquare short dyadic through a reciprocal-root
+/// iteration. Products at a lift use only the old precision and its
+/// short residual; multiplication by the exact short input gives sqrt.
+fn reciprocal_short_root(word: u64, exponent: i64, precision: u64, run: &Run) -> Result<Ball> {
+    let length = u64::from(64 - word.leading_zeros());
+    let d = length + (((exponent as u64) ^ length) & 1);
+    let m = Integer::from_u64(word);
+    let mut width = 31;
+    let mut r = Integer::from_u64(((1u128 << (2 * width + d)) / u128::from(word)).isqrt() as u64);
+    let goal = precision + 2;
+    while width < goal {
+        run.check()?;
+        let mut next = goal;
+        while next > 2 * width - 8 {
+            next = next.div_ceil(2) + 4;
+        }
+        let square = r.multiply(&r, run)?.multiply(&m, run)?;
+        let residual = super::fixed::power_of_two(2 * width + d).subtract(&square);
+        let shift = 3 * width + d + 1 - next;
+        let correction = r.multiply(&residual, run)?.shift_right_toward_zero(shift);
+        r = r.shift_left(next - width).add(&correction);
+        width = next;
+    }
+    // a=m/2^d lies in [1/4,1), so the initial inverse-root error
+    // is <1 grid unit. The exact Newton map has error
+    // (a/2)·|r-r*|²·(r+2r*) < 4|r-r*|² at every step. Thus an
+    // old error of two units contracts to <1 new unit before the
+    // truncation, and the integer r stays within two units.
+    // Multiplication by a contracts the error; its rounding adds one.
+    let root = r.multiply(&m, run)?.shift_right_toward_zero(d);
+    let grid = (i128::from(exponent) + i128::from(d)) / 2 - i128::from(goal);
+    let grid = i64::try_from(grid).map_err(|_| ArithmeticError::ExponentOutOfRange)?;
+    super::fixed::to_ball(root, 3, grid)
 }
 
 /// The root grid and the shift of the radicand on its square grid.
@@ -199,11 +221,7 @@ fn point(x: &Dyadic, precision: u64, run: &Run) -> Result<Ball> {
     // Choose a grid with at least `precision` significant root bits.
     // Taking floor of the scaled radicand before taking floor sqrt does
     // not move the answer across an integer square.
-    // Two extra grid bits cover the wider radius of the approximate
-    // final lift at wide precision without making the ball less accurate.
-    let wide = precision >= WIDE_POINT_BITS && x.mantissa().bit_length() < 64;
-    let grid_bits = precision + if wide { 2 } else { 0 };
-    let (exponent, shift) = point_grid(x.exponent(), x.mantissa().bit_length(), grid_bits);
+    let (exponent, shift) = point_grid(x.exponent(), x.mantissa().bit_length(), precision);
     let exponent = i64::try_from(exponent).map_err(|_| ArithmeticError::ExponentOutOfRange)?;
     let (root, radius) = if shift >= 0
         && let Some(word) = x.mantissa().to_i64()
@@ -241,7 +259,10 @@ fn point(x: &Dyadic, precision: u64, run: &Run) -> Result<Ball> {
                 return Ok(Ball::from_dyadic(root));
             }
         }
-        enclose_shifted(word, shift as u64, width, wide, run)?
+        if precision >= WIDE_POINT_BITS {
+            return reciprocal_short_root(word, x.exponent(), precision, run);
+        }
+        enclose_shifted(word, shift as u64, width, run)?
     } else if shift >= 0 {
         let (root, exact) = floor_root(&x.mantissa().shift_left(shift as u64), run)?;
         (root, u64::from(!exact))
