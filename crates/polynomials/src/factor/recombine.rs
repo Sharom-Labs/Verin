@@ -4,7 +4,7 @@
 
 mod log_derivative;
 
-use super::{IrreducibilityEvidence, Piece, lift, prime};
+use super::{IrreducibilityEvidence, Piece, composition, lift, prime};
 use crate::{IntegerPolynomial, ModularPolynomial, PolynomialError};
 use verin_arithmetic::Integer;
 use verin_execution::Run;
@@ -115,6 +115,28 @@ impl Search<'_> {
             }
         }
     }
+}
+
+/// A bounded irreducibility attempt, without exhaustive recombination.
+pub(super) fn certify(
+    input: &IntegerPolynomial,
+    run: &Run,
+) -> Result<Option<IrreducibilityEvidence>, PolynomialError> {
+    let reduction = prime::choose(input, None, run)?;
+    let count = reduction.factors.len();
+    let prime = reduction.factors[0].modulus().value();
+    if count == 1 {
+        return Ok(Some(evidence(prime, count, &reduction.primes)));
+    }
+    if !reduction.possible[1..reduction.possible.len() - 1].contains(&true) {
+        return Ok(Some(IrreducibilityEvidence::DegreePatterns {
+            primes: reduction.primes,
+        }));
+    }
+    if log_derivative::excludes_every_split(input, &reduction.factors, &reduction.possible, run)? {
+        return Ok(Some(evidence(prime, count, &reduction.primes)));
+    }
+    Ok(None)
 }
 
 fn evidence(prime: u64, count: usize, primes: &[u64]) -> IrreducibilityEvidence {
@@ -292,6 +314,12 @@ fn split_with_reduction(
     }
     if let Some(pieces) = trial_linear_factors(&input, factors, possible, run, &mut progress)? {
         return Ok(pieces);
+    }
+    if factors.len() > 32
+        && input.coefficients().len() <= 257
+        && let Some(proof) = composition::certify(&input, run)?
+    {
+        return Ok(vec![(input, proof)]);
     }
     if let Some(TrialSplit {
         left,

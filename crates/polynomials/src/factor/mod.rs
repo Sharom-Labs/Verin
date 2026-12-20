@@ -1,6 +1,7 @@
 //! Univariate factorization over Z and Q. Search is deterministic but not
 //! trusted by the product checker. See `docs/design/polynomial-factoring.md`.
 mod berlekamp;
+mod composition;
 mod lift;
 mod prime;
 mod recombine;
@@ -20,6 +21,13 @@ pub enum IrreducibilityEvidence {
     /// No possible proper factor degree in common across these reductions.
     DegreePatterns {
         primes: Vec<u64>,
+    },
+    /// For an irreducible `g`, the polynomial `g(x²)` is irreducible
+    /// because `g` has a simple nonzero nonsquare root modulo `prime`.
+    QuadraticComposition {
+        prime: u64,
+        root: u64,
+        base: Box<IrreducibilityEvidence>,
     },
     /// No proper subset of these modular factors yields an integral divisor.
     Recombination {
