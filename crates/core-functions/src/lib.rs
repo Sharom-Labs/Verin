@@ -23,6 +23,8 @@ pub use rounded::function as rounded_function;
 pub use full_exact::evaluate_exact_call;
 #[doc(hidden)]
 pub use piecewise::decide;
+#[doc(hidden)]
+pub use piecewise::register_piecewise_distribution;
 
 use verin_kernel::{
     BuiltinFunction, Commutativity, Decorations, Error, Expr, FunctionDescriptor,

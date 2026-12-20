@@ -6,6 +6,18 @@ use crate::support::with_ctx;
 
 #[test]
 #[rustfmt::skip]
+fn distribute_piecewise_reaches_the_public_rust_api() {
+    with_ctx(|ctx| {
+        let _ = ctx.distribute_piecewise(
+            ctx.parse("1/2", Default::default())?,
+            Default::default(),
+        )?;
+        Ok(())
+    });
+}
+
+#[test]
+#[rustfmt::skip]
 fn equal_to_reaches_the_public_rust_api() {
     with_ctx(|ctx| {
         let _ = ctx.equal_to(

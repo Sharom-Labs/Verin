@@ -16,6 +16,7 @@ const REASON: &str = "unevaluated_operation";
 pub enum IncompleteLimit {
     Time,
     Memory,
+    Branches,
 }
 
 impl IncompleteLimit {
@@ -23,6 +24,7 @@ impl IncompleteLimit {
         match self {
             Self::Time => "time_limit",
             Self::Memory => "memory_limit",
+            Self::Branches => "branch_limit",
         }
     }
 
@@ -50,11 +52,25 @@ pub fn register_incomplete_best(
     operation: &str,
     hint: &str,
 ) -> Result<(), RegistrationError> {
-    let reason = builder.property_key(REASON);
-    let advice = builder.property_key(BEST_HINT);
     for limit in [IncompleteLimit::Time, IncompleteLimit::Memory] {
+        limit.register(builder, operation, hint)?;
+    }
+    Ok(())
+}
+
+impl IncompleteLimit {
+    /// Register this specific stop without adding unrelated presentation heads.
+    #[doc(hidden)]
+    pub fn register(
+        self,
+        builder: &mut RegistryBuilder,
+        operation: &str,
+        hint: &str,
+    ) -> Result<(), RegistrationError> {
+        let reason = builder.property_key(REASON);
+        let advice = builder.property_key(BEST_HINT);
         let head = builder.function(FunctionDescriptor {
-            name: limit.head(operation),
+            name: self.head(operation),
             decorations: Decorations::default(),
             arity: Some(1),
             properties: FunctionProperties {
@@ -73,10 +89,9 @@ pub fn register_incomplete_best(
                 facts
             }),
         })?;
-        builder.function_property(head, reason, PropertyValue::Text(limit.reason().into()))?;
-        builder.function_property(head, advice, PropertyValue::Text(hint.into()))?;
+        builder.function_property(head, reason, PropertyValue::Text(self.reason().into()))?;
+        builder.function_property(head, advice, PropertyValue::Text(hint.into()))
     }
-    Ok(())
 }
 
 impl<'w> Ctx<'w> {

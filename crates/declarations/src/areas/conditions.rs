@@ -6,6 +6,35 @@ const NOTHING_TO_CERTIFY: &str = "There is no claim to certify; rewrites applied
 
 pub const OPERATIONS: &[Operation] = &[
     Operation {
+        name: "distribute_piecewise",
+        area: Area::Conditions,
+        style: CallStyle::Method,
+        parameters: &[
+            Parameter::required(
+                "expression",
+                Type::Expression,
+                "The expression to distribute over its piecewise values.",
+            ),
+            Parameter::keyword(
+                "maximum_branches",
+                Type::Optional(&Type::Integer),
+                DefaultValue::Nothing,
+                "A nonnegative cap on emitted branches, including the fallback. At the cap an unfinished distribution keeps the original expression with reason branch limit.",
+            ),
+        ],
+        result: Type::Expression,
+        lazy: LazyForm::No,
+        cacheable: false,
+        claim: Claim::Kind {
+            kind: "equivalence",
+            statement: "The result has the same value and definedness as the input.",
+        },
+        certificate: Certification::None {
+            reason: "Distribution follows ordered branch selection; no certificate for this transformation is currently emitted.",
+        },
+        documentation: "Lift piecewise values in strict arguments into a single ordered piecewise result.",
+    },
+    Operation {
         name: "equal_to",
         area: Area::Conditions,
         style: CallStyle::Method,

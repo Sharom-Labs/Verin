@@ -23,6 +23,9 @@
 //! undefined where no condition holds; nothing is attached for it.
 
 mod decide;
+mod distribute;
+
+pub use distribute::register as register_piecewise_distribution;
 mod facts;
 mod logic;
 

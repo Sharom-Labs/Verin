@@ -35,6 +35,7 @@ pub(crate) fn simplify_operation(ctx: &Ctx<'_>, arguments: &[Value]) -> Result<V
             let reason = match limit {
                 IncompleteLimit::Time => Reason::Time,
                 IncompleteLimit::Memory => Reason::Memory,
+                IncompleteLimit::Branches => Reason::Branches,
             };
             verin_incomplete::simplify(ctx, reason, result, arguments)?
         }

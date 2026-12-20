@@ -20,6 +20,15 @@ class ConditionsMethods:
 
     __slots__ = ()
 
+    def distribute_piecewise(self, *, maximum_branches: int | None = None, budget: timedelta | dict[str, int | timedelta] | None = None) -> Expression:
+        """Lift piecewise values in strict arguments into a single ordered piecewise result.
+
+        Args:
+            maximum_branches: A nonnegative cap on emitted branches, including the fallback. At the cap an unfinished distribution keeps the original expression with reason branch limit.
+            budget: Time and/or process memory caps for this call.
+        """
+        return _verin.call("distribute_piecewise", self, maximum_branches, budget=budget)
+
     def equal_to(self, other: Expression, *, budget: timedelta | dict[str, int | timedelta] | None = None) -> Condition | Expression:
         """Returns the condition that this expression equals `other`.
 

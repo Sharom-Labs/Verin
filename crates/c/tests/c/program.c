@@ -209,6 +209,20 @@ int main(void) {
     check_text(ctx, sum, "x + 2");
     CHECK(sum == parse(ctx, "2 + x")); /* equal expressions, equal handles */
 
+    /* A distribution limit retains a valid value without claiming completion. */
+    verin_expression piecewise_product = parse(ctx, "Piecewise((2,x=0),otherwise=3)^Piecewise((3,x=1),otherwise=2)");
+    verin_distribute_piecewise_options distribution;
+    verin_distribute_piecewise_options_init(&distribution);
+    verin_value* branch_limit = verin_value_new_integer(1);
+    distribution.maximum_branches = branch_limit;
+    verin_expression distributed;
+    bool distribution_complete;
+    CHECK(verin_distribute_piecewise(ctx, piecewise_product, &distribution, &distributed) == VERIN_OK);
+    CHECK(verin_is_complete(ctx, distributed, NULL, &distribution_complete) == VERIN_OK && !distribution_complete);
+    verin_value_free(branch_limit);
+    CHECK(verin_distribute_piecewise(ctx, distributed, NULL, &distributed) == VERIN_OK);
+    CHECK(verin_is_complete(ctx, distributed, NULL, &distribution_complete) == VERIN_OK && distribution_complete);
+
     /* The C path shares the method and restriction contract. */
     verin_solve_options solve_options;
     verin_solve_options_init(&solve_options);

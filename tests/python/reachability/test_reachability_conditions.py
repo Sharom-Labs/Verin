@@ -5,6 +5,7 @@ import verin as v
 
 
 @pytest.mark.parametrize("owner, member, mode", [
+    ("Expression", "distribute_piecewise", "call"),
     ("Expression", "equal_to", "call"),
     ("Expression", "not_equal_to", "call"),
     ("Expression", "less_than", "call"),
@@ -20,6 +21,10 @@ import verin as v
 ])
 def test_public_operation(public_operation, owner, member, mode):
     public_operation(owner, member, mode)
+
+
+def test_call_distribute_piecewise():
+    v.Expression.parse("1/2").distribute_piecewise()
 
 
 def test_call_equal_to():

@@ -49,16 +49,18 @@ pub fn pending_inputs<'w>(ctx: &Ctx<'w>, pending: Expr) -> Result<Option<&'w [Ex
 pub enum Reason {
     Time,
     Memory,
+    Branches,
     Interrupted,
 }
 
 impl Reason {
-    const ALL: [Self; 3] = [Self::Time, Self::Memory, Self::Interrupted];
+    const ALL: [Self; 4] = [Self::Time, Self::Memory, Self::Branches, Self::Interrupted];
 
     pub const fn key(self) -> &'static str {
         match self {
             Self::Time => "time_limit",
             Self::Memory => "memory_limit",
+            Self::Branches => "branch_limit",
             Self::Interrupted => "interrupted",
         }
     }
@@ -67,6 +69,7 @@ impl Reason {
         match self {
             Self::Time => "time limit",
             Self::Memory => "memory limit",
+            Self::Branches => "branch limit",
             Self::Interrupted => "interrupted",
         }
     }
@@ -75,6 +78,7 @@ impl Reason {
         match self {
             Self::Time => "Try the call again with a larger time budget or scope time limit.",
             Self::Memory => "Try the call again with a larger memory budget or scope memory limit.",
+            Self::Branches => "Try again with a larger maximum_branches.",
             Self::Interrupted => "Try the call again when it can run to completion.",
         }
     }
@@ -205,6 +209,7 @@ pub fn build(ctx: &Ctx<'_>, reason: Reason, name: &str, inputs: &[Expr]) -> Resu
         let limit = match reason {
             Reason::Time => Some(IncompleteLimit::Time),
             Reason::Memory => Some(IncompleteLimit::Memory),
+            Reason::Branches => Some(IncompleteLimit::Branches),
             Reason::Interrupted => None,
         };
         if let Some(limit) = limit
