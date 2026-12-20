@@ -681,7 +681,7 @@ fn high_precision_angle_contains_independent_bounds() {
         let unary = ctx.registry().function("arctan").unwrap();
         let coordinate = ctx.registry().function("arctan_xy").unwrap();
         let point = |n, d| Region::exact(ctx, &rational(ctx, n, d), &Rational::ZERO);
-        for bits in [2_176, 8_256] {
+        for bits in [2_176, 8_256, 16_448] {
             for (n, d) in [(-5, 4), (7, 16), (-7, 16), (1, 1)] {
                 let point = point(n, d);
                 let actual = enclose(ctx, unary, std::slice::from_ref(&point), bits)?;
