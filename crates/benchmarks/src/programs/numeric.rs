@@ -81,4 +81,8 @@ workloads! {
     neighbor_power_real_50: "(5/4)^(3/8)", 50;
     neighbor_power_real_250: "(5/4)^(3/8)", 250;
     neighbor_power_real_1000: "(5/4)^(3/8)", 1_000;
+    neighbor_atan_algebraic_5000: "arctan(sqrt(2)/4)", 5_000;
+    neighbor_atan_algebraic_30000: "arctan(sqrt(2)/4)", 30_000;
+    neighbor_log_algebraic_5000: "log((sqrt(2)+1)/3)", 5_000;
+    neighbor_log_algebraic_30000: "log((sqrt(2)+1)/3)", 30_000;
 }

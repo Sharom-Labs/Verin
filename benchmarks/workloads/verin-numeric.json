@@ -885,6 +885,74 @@
       "expected": {
         "text": "1.087279638020491…"
       }
+    },
+    {
+      "id": "verin:numeric:neighbor_atan_algebraic_5000",
+      "title": "arctan(sqrt(2)/4) to 5,000 decimal digits",
+      "source": {
+        "kind": "verin",
+        "pointer": "docs/design/numbers.md",
+        "license": "MIT OR Apache-2.0 OR BSD-3-Clause",
+        "redistributable": true
+      },
+      "program": {
+        "language": "rust",
+        "function": "numeric::neighbor_atan_algebraic_5000"
+      },
+      "expected": {
+        "text": "0.3398369094541219…"
+      }
+    },
+    {
+      "id": "verin:numeric:neighbor_atan_algebraic_30000",
+      "title": "arctan(sqrt(2)/4) to 30,000 decimal digits",
+      "source": {
+        "kind": "verin",
+        "pointer": "docs/design/numbers.md",
+        "license": "MIT OR Apache-2.0 OR BSD-3-Clause",
+        "redistributable": true
+      },
+      "program": {
+        "language": "rust",
+        "function": "numeric::neighbor_atan_algebraic_30000"
+      },
+      "expected": {
+        "text": "0.3398369094541219…"
+      }
+    },
+    {
+      "id": "verin:numeric:neighbor_log_algebraic_5000",
+      "title": "log((sqrt(2)+1)/3) to 5,000 decimal digits",
+      "source": {
+        "kind": "verin",
+        "pointer": "docs/design/numbers.md",
+        "license": "MIT OR Apache-2.0 OR BSD-3-Clause",
+        "redistributable": true
+      },
+      "program": {
+        "language": "rust",
+        "function": "numeric::neighbor_log_algebraic_5000"
+      },
+      "expected": {
+        "text": "-0.21723870164856668…"
+      }
+    },
+    {
+      "id": "verin:numeric:neighbor_log_algebraic_30000",
+      "title": "log((sqrt(2)+1)/3) to 30,000 decimal digits",
+      "source": {
+        "kind": "verin",
+        "pointer": "docs/design/numbers.md",
+        "license": "MIT OR Apache-2.0 OR BSD-3-Clause",
+        "redistributable": true
+      },
+      "program": {
+        "language": "rust",
+        "function": "numeric::neighbor_log_algebraic_30000"
+      },
+      "expected": {
+        "text": "-0.21723870164856668…"
+      }
     }
   ]
 }
