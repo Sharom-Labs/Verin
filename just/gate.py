@@ -233,6 +233,24 @@ def trend(history: list[dict], gate: dict) -> str:
     return text
 
 
+
+def flagged_regressions(report: Path, since: float) -> list[str]:
+    """Instruction regressions the test runner flagged without failing the run.
+
+    A passing gate prints no test report, so these would otherwise go unseen."""
+    try:
+        if report.stat().st_mtime < since:
+            return []
+        tests = json.loads(report.read_text())["tests"]
+    except (OSError, ValueError, KeyError):
+        return []
+    return [
+        f"{test['id']}: {finding['description']}"
+        for test in tests
+        for finding in test.get("findings", [])
+        if finding.get("kind") == "instruction_regression" and not test.get("fails")
+    ]
+
 def summary(gate: dict, history: list[dict]) -> str:
     where = gate["commit"] + ("+changes" if gate["dirty"] else "")
     where += f" ({gate['branch']})" if gate["branch"] else ""
@@ -445,6 +463,7 @@ def restore(landing: dict) -> None:
 def run_gate(arguments: argparse.Namespace) -> int:
     history = load_history()
     started = time.perf_counter()
+    wall_started = time.time()
     recorded: list[dict] = []
     landing = pending_landing(after_merge=arguments.after_merge is not None)
     if arguments.after_merge is not None:
@@ -680,6 +699,11 @@ def gate_steps(
         print(step_table(gate, history))
         print()
         print(gate_table((history + [gate])[-arguments.last:]))
+    flagged = flagged_regressions(report, wall_started)
+    if flagged and not failed:
+        print("instruction regressions (flagged, not failing):")
+        for line in flagged:
+            print(f"  {line}")
     print(summary(gate, history))
     if landed:
         print(f"{landing['branch']} is now {gated[:10]}")
