@@ -4,6 +4,8 @@ mod engine;
 mod support;
 
 mod certificates;
+mod contours;
+
 mod domains;
 mod parameters;
 mod power_rule;

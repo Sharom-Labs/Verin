@@ -17,6 +17,7 @@
 //! - [`reading`]: the value back from its printed parts;
 //! - [`operations`]: the declared operations.
 
+pub(crate) mod arithmetic;
 mod branches;
 mod coefficient;
 mod expand;

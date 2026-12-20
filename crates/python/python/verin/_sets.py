@@ -5,7 +5,7 @@ one inside ``with Workspace():`` copies it in.
 """
 
 from verin import _verin
-from verin._verin import Condition, Expression, SetExpression
+from verin._verin import Condition, Expression, FiniteSet, Interval, SetExpression
 
 Naturals: SetExpression = _verin.construct("Naturals")
 """The natural numbers ℕ, including 0 (as in Lean)."""
@@ -32,27 +32,33 @@ def _power(self, exponent):
 SetExpression.__pow__ = _power
 
 
-def _flag(value: "bool | Condition", parameter: str) -> Condition:
-    if value is True:
-        return Condition.true
-    if value is False:
-        return Condition.false
-    if isinstance(value, Condition):
-        return value
+def _flag(value: "bool | Condition", parameter: str) -> bool:
+    if value is True or isinstance(value, Condition) and value == Condition.true:
+        return True
+    if value is False or isinstance(value, Condition) and value == Condition.false:
+        return False
     raise TypeError(f"{parameter} must be True or False, not {type(value).__name__}")
 
 
-def Interval(
+_interval_new = Interval.__new__
+
+
+def _interval(
+    cls: type,
     start: "Expression | int",
     end: "Expression | int",
     left_open: "bool | Condition" = False,
     right_open: "bool | Condition" = False,
-) -> SetExpression:
-    """The real interval from ``start`` to ``end``, closed unless an end is
-    open. Empty (not an error) when ``start > end``, as in Lean."""
-    return _verin.construct(
-        "Interval", start, end, _flag(left_open, "left_open"), _flag(right_open, "right_open")
+    *,
+    budget=None,
+) -> Interval:
+    """The real interval from ``start`` to ``end``, closed by default."""
+    return _interval_new(
+        cls, start, end, _flag(left_open, "left_open"), _flag(right_open, "right_open"), budget=budget
     )
+
+
+Interval.__new__ = staticmethod(_interval)
 
 
 def Functions(codomain: SetExpression = Complexes, arity: "int | None" = None) -> SetExpression:
@@ -65,6 +71,7 @@ def Functions(codomain: SetExpression = Complexes, arity: "int | None" = None) -
 __all__ = [
     "Complexes",
     "Functions",
+    "FiniteSet",
     "ExtendedComplexes",
     "ExtendedReals",
     "Integers",

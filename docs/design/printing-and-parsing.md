@@ -22,6 +22,8 @@ Approved 2026-12-16 unless noted.
 - `e.to_latex()`: LaTeX source.
 - `e.print(form)`: prints and returns `e` unchanged, so it fits anywhere in a
   chain. Forms: the one-line form (default), `"pretty"` (2-D layout),
+  `"pretty_ascii"` (the same layout in ASCII only, approved 2026-12-19; chosen
+  explicitly, never by automatic fallback; display only, no parser),
   `"latex"`, and `"code"`.
 - marimo shows typeset math.
 - Piecewise values print with `otherwise=`:
@@ -257,3 +259,13 @@ inside `root((t ↦ t³ - t - 1), 0)`. The parser binds these names at their
 lexical depth and still reads the older slot notation. When a binder has
 no caller-supplied name, printers pick an unused one without creating a
 symbol in the workspace.
+
+## Unusual names in exact output (approved 2026-12-19)
+
+When a lexical value (`t ↦ …`) contains a free symbol whose name would be misread in math
+text (a registered head such as `cos`, a non-identifier such as `net mass`, or a name a
+binder would capture), `repr` falls back to Python constructors:
+`Lambda(1, Slot(1) + Symbol("cos") + Symbol("net mass"))`. The math grammar gets no escape
+syntax, and `str` stays readable. Tests cover head collisions, non-identifiers, and binder
+capture.
+

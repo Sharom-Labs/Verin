@@ -211,7 +211,7 @@ fn invalid(parameter: &str, message: &str) -> Error {
     )
 }
 
-const NAMES: &str = "binder_names";
+pub(crate) const NAMES: &str = "binder_names";
 
 /// Register a presentation view, distinct from the canonical lexical value.
 pub fn register_names(

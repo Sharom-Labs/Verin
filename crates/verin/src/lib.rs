@@ -18,7 +18,7 @@
 
 use std::sync::{Arc, OnceLock};
 
-pub use verin_api::{Budget, *};
+pub use verin_api::{Budget, IncompletePart, *};
 #[doc(hidden)]
 pub use verin_elementary_functions::is_imaginary_unit;
 pub use verin_execution::{
@@ -102,6 +102,7 @@ pub fn build_registry() -> Result<Registry, RegistrationError> {
     operations.extend([
         verin_api::BUDGETED_PENDING_OPERATION,
         verin_integration::ENDPOINT_DERIVATIVE,
+        verin_integration::INTEGRAL_ATTEMPTS,
     ]);
     builder.finish(&operations)
 }

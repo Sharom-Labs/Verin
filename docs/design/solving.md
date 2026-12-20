@@ -23,13 +23,13 @@ solution(tuple(equations…), tuple(unknowns…), cases)
   parameters cover every value without overlap. The generic case comes first
   (`a ≠ 0: {1/a}`, then `a = 0: {}`), as in the approved example.
 
-The sets are (heads **proposed** except `FiniteSet`, which is in the approved type tree):
+The sets are (heads **proposed** except `FiniteSet` and `Interval`, approved types, and lowercase `union`, approved 2026-12-19 with the set methods in [expressions and types](expressions-and-types.md)):
 
 | Set | Meaning |
 |---|---|
 | `FiniteSet(v₁, …)` | Finitely many solutions, in a fixed order; `FiniteSet()` is the proved empty answer ("no solution" is not a failure). |
-| `ImageSet(element, s₁, …)` | `element` for every value of the symbols `sᵢ` in their declared domains: a family. A symbol that is an unknown is a free unknown (`x + y = 1` gives `ImageSet((-y + 1, y), y)`); any other is introduced by the solver (`sin(x) = 0` gives `ImageSet(_0·π, _0)` with `_0 ∈ ℤ`). |
-| `Union(set₁, …)` | Several parts: finite sets merge into one, empty sets drop. |
+| `ImageSet(element, s₁, …, where=)` | `element` for every value of the symbols `sᵢ` in their declared domains: a family. A symbol that is an unknown is a free unknown (`x + y = 1` gives `ImageSet((-y + 1, y), y)`); any other is introduced by the solver (`sin(x) = 0` gives `ImageSet(_0·π, _0)` with `_0 ∈ ℤ`). |
+| `union(set₁, …)` | Several parts: finite sets merge into one, empty sets drop. |
 | `solve(equations, unknowns)` | **Proposed:** the unevaluated `solve`, standing for the solutions no method found in that region. |
 
 Definedness conditions on the parameters alone (`y ≠ 0` for `(x + 1)/y = 0`) are guards
@@ -48,11 +48,50 @@ on the whole value, not cases: `FiniteSet(-1)  [y ≠ 0]`.
   (an implicit relation is not needed until ODEs; the unevaluated `solve(...)` covers the
   unsolved part).
 
+### Implicit relations (approved 2026-12-19)
+
+When a method proves a relation but cannot isolate the unknown, the solution set holds
+an `ImplicitRelation(relation, unknowns, …)` (a type) with its domain obligations: for
+`(f(x) + 1)·f′(x) = x`, the relation `(f + 1)² = x² + C`. `case.explicit()` returns a
+`Solution`, so isolation can split one case into several (here the ± branches, each with
+its validity condition), keeps already explicit branches, and keeps proved relations it
+cannot invert. A complete implicit characterization is distinct from an incomplete
+inversion. Constant and singular solutions (`f = -1` where it solves the equation) are
+kept as their own cases, never lost by dividing. C shares `verin_solution_explicit` on
+the single-case solution value.
+
+### Solution regions (approved 2026-12-19)
+
+The returned function keeps its domain guard, so an extracted formula never escapes its
+region. Each case also reports where it holds: `sol.cases[0].region[x]` (C
+`verin_solution_region` on a single-case solution). For `f′ = 1/x`, `f(1) = 0` the region
+is `x > 0`: data at `x = 1` does not fix the constant on `x < 0`. Disconnected components
+get independent constants. Boundary problems with several points stay unevaluated until
+their constraints are specified; invalid input raises.
+
+### Curves and image sets (approved 2026-12-19)
+
+A positive-dimensional solution with a proved parametrization is
+`ImageSet(element, t, where=condition)` (a type, subclass of `SetExpression`): `x·y = 1`
+gives `ImageSet((t, 1/t), t, where=t.not_equal_to(0))`. The parameter is an ordinary
+declared symbol with its domain; `where=` restricts it further. Coverage that is not
+proved stays an unevaluated `solve(...)`. C: options on `verin_image_set`. `ConditionSet`
+is deferred until a consumer needs a native locus and a rule separates an exact
+characterization from echoed input. `Family` was considered and not chosen.
+
+For a rational polynomial graph `p(t)·y + c = 0` with `c ≠ 0` constant,
+there are no points over a zero of `p`. At every other parameter value the
+unique point is `(t, -c/p(t))`. This justifies the restriction `p(t) ≠ 0`
+without enumerating roots of `p`. The implementation retains the given
+coordinate and its declared domain when it can prove that the formula lands
+in the other coordinate's domain. It does not infer coverage for a general
+polynomial curve from having found some points.
+
 ### Unsolved regions (approved 2026-12-17)
 
 A region no method handles holds the unevaluated `solve(...)` under its case's condition.
 Nothing raises: `x - cos(x)` gives `solve((x - cos(x) = 0,), (x,))`, `x·cos(x) - x²` gives
-`Union(FiniteSet(0), solve((x - cos(x) = 0,), (x,)))`, and `is_complete` is false. Invalid
+`union(FiniteSet(0), solve((x - cos(x) = 0,), (x,)))`, and `is_complete` is false. Invalid
 input still raises `InvalidArgument`: a disjunction, an
 unknown that is not a symbol, missing unknowns with several symbols, a misspelled method
 (with a suggestion).
@@ -151,6 +190,11 @@ continued-fraction budget remain unevaluated.
 - `for_all=x` matches polynomial coefficients in an independent real or complex symbol, including rational identities where defined with a nonzero rational-coefficient polynomial denominator. Vanishing on this infinite domain is equivalent to all coefficients vanishing.
 - `given={f(0): 1}` fixes the integration constant at one rational initial point with rational value. Without it the family ranges over the codomain. `over={x: Interval(0, 1)}` guards the returned function on the specified region; an initial point known to be outside raises. Other boundary problems stay unevaluated.
 - `modulus=m` seeks canonical integer residues `0 ≤ x < m` for positive integer `m`. Automatic solving handles linear systems with integer coefficients for prime or composite moduli. Bézout reduction computes the solution lattice, and enumeration of its distinct residue cosets gives the finite set without scanning the full residue space. Every returned tuple is substituted into the original congruences. Nonlinear or symbolic congruences and residue sets above the enumeration budget remain unevaluated with the residue range intact.
+- `method=` takes a name or a list (approved 2026-12-19), with the same meaning as in
+  `simplify`: a list is the set automatic selection may use; order and overlap never matter.
+  An empty list, an unknown name (with a suggestion), or an exclusion that leaves nothing
+  raises `InvalidArgument`; a valid pinned method that does not apply returns the unsolved
+  remainder. C takes a counted list of names. No ordered fallback.
 - `method_exclude=` removes names after selection (Python: a name or iterable of names). Removing every choice raises. An inapplicable remaining method does not change the problem.
 - The unqualified polynomial certificate does not certify a qualified problem.
 

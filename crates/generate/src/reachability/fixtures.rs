@@ -62,6 +62,10 @@ pub(super) fn argument(op: &Operation, p: &Parameter) -> Input {
         ("replace_matching", "expression") => X,
         ("substitute" | "substitute_exact", "expression") => E("x + 1"),
         ("substitute" | "substitute_exact", "replacements") => L(&[L(&[X, E("2")])]),
+        ("image_set", "element") => E("(x, 1/x)"),
+        ("image_set", "parameters") => L(&[X]),
+        ("finite_set", "members") => L(&[E("1"), E("2")]),
+        ("interval", "end") => E("2"),
         ("operator.from_formula", _) => E("(f ↦ f)"),
         ("operator.apply", "f") => E("sin"),
         ("solve", "expression") => COND,
@@ -83,6 +87,8 @@ pub(super) fn argument(op: &Operation, p: &Parameter) -> Input {
             Type::RingNames => T("reachability_ring_x"),
             Type::Expression | Type::FloatInput | Type::RingValues => E("1/2"),
             Type::Condition => COND,
+            Type::SetExpression => E("FiniteSet(1, 2)"),
+            Type::SeriesExpansion => SERIES,
             Type::Matrix | Type::MatrixInput => MATRIX,
             Type::Float => E("Float(1/8,bits=53)"),
             Type::Approximation => E("numeric(1/3,bits=53)"),
@@ -102,6 +108,7 @@ pub(super) fn argument(op: &Operation, p: &Parameter) -> Input {
 pub(super) fn option(op: &Operation) -> Option<(&'static str, Input)> {
     match op.name {
         "series_expansion" => Some(("up_to", E("3"))),
+        "image_set" => Some(("where", E("x != 0"))),
         "limit" => Some(("to", E("0"))),
         _ => None,
     }

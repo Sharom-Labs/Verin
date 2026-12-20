@@ -46,6 +46,8 @@ fn _verin(module: &Bound<'_, PyModule>) -> PyResult<()> {
     module.add_class::<classes::_LazyExpression>()?;
     module.add_class::<classes::_LazyMatrix>()?;
     module.add_class::<classes::_LazySolution>()?;
+    module.add_class::<classes::SeriesExpansion>()?;
+    module.add_class::<classes::_LazySeriesExpansion>()?;
     module.add_class::<computation::StepIterator>()?;
     module.add_class::<classes::Number>()?;
     module.add_class::<classes::NamedConstant>()?;
@@ -62,6 +64,9 @@ fn _verin(module: &Bound<'_, PyModule>) -> PyResult<()> {
     module.add_class::<classes::Operator>()?;
     module.add_class::<classes::Condition>()?;
     module.add_class::<classes::SetExpression>()?;
+    module.add_class::<classes::Interval>()?;
+    module.add_class::<classes::FiniteSet>()?;
+    module.add_class::<classes::ImageSet>()?;
     module.add_class::<classes::InfiniteValue>()?;
     module.add_class::<classes::Matrix>()?;
     module.add_class::<classes::PolynomialRing>()?;

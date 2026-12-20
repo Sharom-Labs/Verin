@@ -14,3 +14,4 @@ class LazyExpression(_verin.Expression, metaclass=ABCMeta):
 LazyExpression.register(_verin._LazyExpression)
 LazyExpression.register(_verin._LazyMatrix)
 LazyExpression.register(_verin._LazySolution)
+LazyExpression.register(_verin._LazySeriesExpansion)

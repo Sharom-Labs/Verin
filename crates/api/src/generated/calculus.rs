@@ -7,7 +7,7 @@ use verin_kernel::{Ctx, Error, Expr, Integer, Value};
 use crate::{CallBudget, Lazy, OperationCache, TypedCall, into_expression, into_list, lazy_call};
 
 /// The operations this area declares, for `RegistryBuilder::finish`.
-pub(crate) const OPERATION_NAMES: &[&str] = &["sum", "product", "no_limit.left", "no_limit.right", "no_limit.bounds", "derivative", "jacobian", "series_expansion", "without_big_o", "big_o", "up_to", "general_term", "coefficient_of", "limit"];
+pub(crate) const OPERATION_NAMES: &[&str] = &["sum", "product", "no_limit.left", "no_limit.right", "no_limit.bounds", "derivative", "jacobian", "series_expansion", "without_big_o", "big_o", "up_to", "general_term", "series_add", "series_multiply", "coefficient_of", "limit"];
 
 /// The operations whose calls may be answered from a result cache.
 pub(crate) const CACHEABLE_OPERATIONS: &[&str] = &["derivative", "jacobian", "series_expansion", "limit"];
@@ -21,11 +21,13 @@ pub(crate) const OPERATION_SIGNATURES: &[crate::OperationSignature] = &[
     crate::OperationSignature { name: "no_limit.bounds", parameters: &[crate::ParameterType::Expression], pending_class: crate::PendingClass::Expression, result: crate::CallResultKind::Other },
     crate::OperationSignature { name: "derivative", parameters: &[crate::ParameterType::Expression, crate::ParameterType::Expression, crate::ParameterType::Integer], pending_class: crate::PendingClass::Expression, result: crate::CallResultKind::Expression },
     crate::OperationSignature { name: "jacobian", parameters: &[crate::ParameterType::Expression, crate::ParameterType::List(&crate::ParameterType::Expression)], pending_class: crate::PendingClass::Matrix, result: crate::CallResultKind::Expression },
-    crate::OperationSignature { name: "series_expansion", parameters: &[crate::ParameterType::Expression, crate::ParameterType::Expression, crate::ParameterType::Optional(&crate::ParameterType::Expression), crate::ParameterType::Optional(&crate::ParameterType::Expression), crate::ParameterType::Choice(&["both", "left", "right"])], pending_class: crate::PendingClass::Expression, result: crate::CallResultKind::Expression },
+    crate::OperationSignature { name: "series_expansion", parameters: &[crate::ParameterType::Expression, crate::ParameterType::Expression, crate::ParameterType::Optional(&crate::ParameterType::Expression), crate::ParameterType::Optional(&crate::ParameterType::Expression), crate::ParameterType::Choice(&["both", "left", "right"])], pending_class: crate::PendingClass::SeriesExpansion, result: crate::CallResultKind::Expression },
     crate::OperationSignature { name: "without_big_o", parameters: &[crate::ParameterType::Expression], pending_class: crate::PendingClass::Expression, result: crate::CallResultKind::Expression },
-    crate::OperationSignature { name: "big_o", parameters: &[crate::ParameterType::Expression], pending_class: crate::PendingClass::Expression, result: crate::CallResultKind::Expression },
+    crate::OperationSignature { name: "big_o", parameters: &[crate::ParameterType::Expression], pending_class: crate::PendingClass::SeriesExpansion, result: crate::CallResultKind::Expression },
     crate::OperationSignature { name: "up_to", parameters: &[crate::ParameterType::Expression], pending_class: crate::PendingClass::Expression, result: crate::CallResultKind::Expression },
     crate::OperationSignature { name: "general_term", parameters: &[crate::ParameterType::Expression], pending_class: crate::PendingClass::Expression, result: crate::CallResultKind::Other },
+    crate::OperationSignature { name: "series_add", parameters: &[crate::ParameterType::Expression, crate::ParameterType::Expression], pending_class: crate::PendingClass::SeriesExpansion, result: crate::CallResultKind::Expression },
+    crate::OperationSignature { name: "series_multiply", parameters: &[crate::ParameterType::Expression, crate::ParameterType::Expression], pending_class: crate::PendingClass::SeriesExpansion, result: crate::CallResultKind::Expression },
     crate::OperationSignature { name: "coefficient_of", parameters: &[crate::ParameterType::Expression, crate::ParameterType::Expression], pending_class: crate::PendingClass::Expression, result: crate::CallResultKind::Expression },
     crate::OperationSignature { name: "limit", parameters: &[crate::ParameterType::Expression, crate::ParameterType::Expression, crate::ParameterType::Optional(&crate::ParameterType::Expression), crate::ParameterType::Choice(&["both", "left", "right"])], pending_class: crate::PendingClass::Expression, result: crate::CallResultKind::Expression },
 ];
@@ -53,6 +55,10 @@ static BIG_O: OperationCache = OperationCache::new("big_o");
 static UP_TO: OperationCache = OperationCache::new("up_to");
 
 static GENERAL_TERM: OperationCache = OperationCache::new("general_term");
+
+static SERIES_ADD: OperationCache = OperationCache::new("series_add");
+
+static SERIES_MULTIPLY: OperationCache = OperationCache::new("series_multiply");
 
 static COEFFICIENT_OF: OperationCache = OperationCache::new("coefficient_of");
 
@@ -279,6 +285,36 @@ impl Default for GeneralTermOptions {
     }
 }
 
+/// Options for `series_add`.
+#[derive(Clone, Debug, PartialEq)]
+pub struct SeriesAddOptions {
+    /// Time and memory caps for this call.
+    pub budget: CallBudget,
+}
+
+impl Default for SeriesAddOptions {
+    fn default() -> SeriesAddOptions {
+        SeriesAddOptions {
+            budget: CallBudget::default(),
+        }
+    }
+}
+
+/// Options for `series_multiply`.
+#[derive(Clone, Debug, PartialEq)]
+pub struct SeriesMultiplyOptions {
+    /// Time and memory caps for this call.
+    pub budget: CallBudget,
+}
+
+impl Default for SeriesMultiplyOptions {
+    fn default() -> SeriesMultiplyOptions {
+        SeriesMultiplyOptions {
+            budget: CallBudget::default(),
+        }
+    }
+}
+
 /// Options for `coefficient_of`.
 #[derive(Clone, Debug, PartialEq)]
 pub struct CoefficientOfOptions {
@@ -451,6 +487,24 @@ pub trait CalculusOperations {
     /// No certificate: The finite Taylor coefficient checker does not check a complete formula in the index.
     fn general_term(&self, series: Expr, options: GeneralTermOptions) -> Result<Option<Expr>, Error>;
 
+    /// Returns the sum of the expansions, keeping only coefficients determined by the input precision.
+    ///
+    /// - `series`: The first expansion.
+    /// - `other`: An expansion in the same coordinate.
+    ///
+    /// No claim: Combines stored coefficients and propagates the input remainder bounds.
+    /// No certificate: There is no separate arithmetic certificate for stored series.
+    fn series_add(&self, series: Expr, other: Expr, options: SeriesAddOptions) -> Result<Expr, Error>;
+
+    /// Returns the product of the expansions, keeping only coefficients determined by the input precision.
+    ///
+    /// - `series`: The first expansion.
+    /// - `other`: An expansion in the same coordinate.
+    ///
+    /// No claim: Combines stored coefficients and propagates the input remainder bounds.
+    /// No certificate: There is no separate arithmetic certificate for stored series.
+    fn series_multiply(&self, series: Expr, other: Expr, options: SeriesMultiplyOptions) -> Result<Expr, Error>;
+
     /// Returns the coefficient of `power` in this series expansion: zero for a power below the remainder that does not occur; raises for a power at or beyond the remainder, where the coefficient is not known.
     ///
     /// - `series`: A series expansion or polynomial.
@@ -561,6 +615,24 @@ macro_rules! methods { () => {
         let GeneralTermOptions { budget } = options;
         let result = self.typed_call(&GENERAL_TERM, &[Value::Expr(series)], budget, crate::CallResultKind::Other)?;
         match result { Value::Nothing => Ok(None), value => into_expression("general_term", value).map(Some) }
+    }
+
+    fn series_add(&self, series: Expr, other: Expr, options: SeriesAddOptions) -> Result<Expr, Error> {
+        let SeriesAddOptions { budget } = options;
+        let result = self.typed_call(&SERIES_ADD, &[
+            Value::Expr(series),
+            Value::Expr(other),
+        ], budget, crate::CallResultKind::Expression)?;
+        into_expression("series_add", result)
+    }
+
+    fn series_multiply(&self, series: Expr, other: Expr, options: SeriesMultiplyOptions) -> Result<Expr, Error> {
+        let SeriesMultiplyOptions { budget } = options;
+        let result = self.typed_call(&SERIES_MULTIPLY, &[
+            Value::Expr(series),
+            Value::Expr(other),
+        ], budget, crate::CallResultKind::Expression)?;
+        into_expression("series_multiply", result)
     }
 
     fn coefficient_of(&self, series: Expr, power: Expr, options: CoefficientOfOptions) -> Result<Expr, Error> {

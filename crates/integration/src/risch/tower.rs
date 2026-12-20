@@ -4,24 +4,77 @@
 use super::*;
 use crate::build::Expressible;
 
-struct Tower<'a, 'c, 'w> {
-    k: &'a K<'c, 'w>,
-    b: Builder<'c, 'w>,
-    h: F,
-    exp: bool,
+pub(super) enum Decision<T> {
+    Elementary(T),
+    NonElementary(Obstruction),
+    Unsupported,
+}
+
+pub(super) enum Obstruction {
+    NormalResidues,
+    ExponentialRde { power: i64, degree: usize },
+    LimitedLogarithm { power: usize },
+    LimitedNormalResidues,
+    RationalBaseResidues,
+}
+
+impl std::fmt::Display for Obstruction {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        match self {
+            Self::NormalResidues => f.write_str("A normal-pole residue after differential Hermite reduction varies under the tower derivation; Liouville residues must be constant."),
+            Self::ExponentialRde { power, degree } => write!(f, "The Risch differential equation for exponential power {power} has no rational solution: reduction against its polynomial image leaves a nonzero remainder of degree {degree}."),
+            Self::LimitedNormalResidues => f.write_str("The limited logarithmic equation requires proportional normal simple-pole parts over the constants; the reduced coefficient and Dlog(argument) are not so proportional."),
+            Self::RationalBaseResidues => f.write_str("The limited logarithmic equation leaves a lower rational coefficient with nonzero simple-pole residues, which no rational derivative can have."),
+            Self::LimitedLogarithm { power } => write!(f, "The reduced coefficient of logarithm power {power} has a simple-pole part that is not a constant multiple of the logarithmic derivative of the argument."),
+        }
+    }
+}
+
+pub(super) struct Tower<'a, 'c, 'w> {
+    pub k: &'a K<'c, 'w>,
+    pub b: Builder<'c, 'w>,
+    pub h: F,
+    pub exp: bool,
+    pub lower: Option<&'a super::nested::Lower<'c, 'w>>,
 }
 impl Tower<'_, '_, '_> {
     fn derive(&self, v: &P) -> Result<P, Error> {
         let k = self.k;
-        let mut d = p::map(k, k, v, |c| base::derive(k, c))?;
+        let mut d = p::map(k, k, v, |c| match self.lower {
+            Some(lower) => lower.derive(k, c),
+            None => base::derive(k, c),
+        })?;
         let dt = Polynomial::monomial(k, self.h.clone(), usize::from(self.exp));
         d = p::add(k, &d, &p::multiply(k, &dt, &p::derivative(k, v)?)?)?;
         Ok(d)
     }
 
+    /// Check all normal residues in the square-free quotient at once.
+    /// `Dt` is not the motion of a root of d. At a root the correction
+    /// to the ambient derivation is `-Dd / ∂t d` times `∂t`.
+    /// Clear ∂t d and (Dd)² from the derivative of a/Dd before reducing
+    /// modulo d. Both are units there (square-free, normal d).
+    fn moving_residues(&self, a: &P, d: &P, dd: &P) -> Result<bool, Error> {
+        let k = self.k;
+        let dt = p::derivative(k, d)?;
+        let corrected = |f| {
+            p::subtract(
+                k,
+                &p::multiply(k, &dt, &self.derive(f)?)?,
+                &p::multiply(k, dd, &p::derivative(k, f)?)?,
+            )
+        };
+        let numerator = p::subtract(
+            k,
+            &p::multiply(k, &corrected(a)?, dd)?,
+            &p::multiply(k, a, &corrected(dd)?)?,
+        )?;
+        Ok(!p::divide_with_remainder(k, &numerator, d)?.1.is_zero())
+    }
+
     /// For a monic gcd s, Dlog(s) has polynomial part deg(s) h in
     /// an exponential extension. Sum α deg(s) over roots via the trace.
-    fn normal(&self, a: &P, d: &P, out: &mut Vec<Expr>) -> Result<Option<F>, Error> {
+    fn normal(&self, a: &P, d: &P, out: &mut Vec<Expr>) -> Result<Decision<F>, Error> {
         let k = self.k;
         let r = rational::hermite::differential(k, a, d, |v| self.derive(v))?;
         let at = |p| build::polynomial(k, &self.b, p, self.b.variable);
@@ -30,13 +83,20 @@ impl Tower<'_, '_, '_> {
         }
         let (extra, proper) = p::divide_with_remainder(k, &r.remaining, &r.squarefree)?;
         if extra.degree_or_zero() > 0 {
-            return Ok(None);
+            return Ok(Decision::Unsupported);
         }
         let mut c = extra.coefficient(k, 0);
         if proper.is_zero() {
-            return Ok(Some(c));
+            return Ok(Decision::Elementary(c));
         }
         let dd = self.derive(&r.squarefree)?;
+        // For a large square-free denominator, first try the quotient
+        // obstruction: no resultant is needed unless all residues are constant.
+        if r.squarefree.degree_or_zero() > 12
+            && self.moving_residues(&proper, &r.squarefree, &dd)?
+        {
+            return Ok(Decision::NonElementary(Obstruction::NormalResidues));
+        }
         // Test the monic resultant *before* factoring. Its roots are
         // constant iff its coefficients are. Factor over Q, not Q(x).
         use rational::Factoring;
@@ -44,7 +104,11 @@ impl Tower<'_, '_, '_> {
         let resultant = rational::logarithm::resultant_in_t(k, &proper, &r.squarefree, &dd)
             .and_then(|v| p::monic(k, &v))?;
         let Some(cs) = k.rational_coefficients(&resultant) else {
-            return Ok(None);
+            k.check()?;
+            if resultant.coefficients().iter().any(|c| !k.is_constant(c)) {
+                return Ok(Decision::NonElementary(Obstruction::NormalResidues));
+            }
+            return Ok(Decision::Unsupported);
         };
         let mut factors = vec![];
         for factor in q.irreducible_factors(&Polynomial::new(q, cs))? {
@@ -61,44 +125,28 @@ impl Tower<'_, '_, '_> {
                     )?,
                 )?;
             }
-            let Some(log) = build::logarithms::term(k, &self.b, &term)? else {
-                return Ok(None);
+            let Some(log) = build::logarithms::term_in_tower(k, &self.b, &term)? else {
+                return Ok(Decision::Unsupported);
             };
             out.push(log);
         }
-        Ok(Some(c))
+        Ok(Decision::Elementary(c))
     }
 
-    fn solve(&self, b: &Builder<'_, '_>, a: &P, d: &P) -> Result<Option<Expr>, Error> {
+    pub(super) fn solve(&self, b: &Builder<'_, '_>, a: &P, d: &P) -> Result<Decision<Expr>, Error> {
         let k = self.k;
-        let (a, d) = rational::lowest_terms(k, a, d)?;
-        let (poly, rem) = p::divide_with_remainder(k, &a, &d)?;
-        let order = if self.exp {
-            d.coefficients().iter().take_while(|c| k.is_zero(c)).count()
-        } else {
-            0
-        };
-        let normal = P::new(k, d.coefficients()[order..].to_vec());
-        if normal.degree_or_zero() > 12 {
-            return Ok(None);
-        }
-        let special = P::monomial(k, k.one(), order);
-        let (principal, rest) = if order == 0 {
-            (P::zero(), rem)
-        } else {
-            let (inv, _) = p::half_extended_gcd(k, &normal, &special)?;
-            let principal = p::divide_with_remainder(k, &p::multiply(k, &rem, &inv)?, &special)?.1;
-            let rest = p::divide_with_remainder(
-                k,
-                &p::subtract(k, &rem, &p::multiply(k, &principal, &normal)?)?,
-                &special,
-            )?
-            .0;
-            (principal, rest)
-        };
+        let Partition {
+            poly,
+            order,
+            principal,
+            rest,
+            normal,
+        } = partition(k, a, d, self.exp)?;
         let mut out = vec![];
-        let Some(extra) = self.normal(&rest, &normal, &mut out)? else {
-            return Ok(None);
+        let extra = match self.normal(&rest, &normal, &mut out)? {
+            Decision::Elementary(extra) => extra,
+            Decision::NonElementary(reason) => return Ok(Decision::NonElementary(reason)),
+            Decision::Unsupported => return Ok(Decision::Unsupported),
         };
         let mut constant = k.add(&extra, &poly.coefficient(k, 0))?;
         let t = self.b.variable;
@@ -120,8 +168,19 @@ impl Tower<'_, '_, '_> {
                     continue;
                 }
                 let h = k.multiply(&self.h, &k.integer(j)?)?;
-                let Some(y) = base::exponential(k, &h, f)? else {
-                    return Ok(None);
+                let solution = match self.lower {
+                    Some(lower) => lower.exponential(k, &h, f)?,
+                    None => base::exponential(k, &h, f)?,
+                };
+                let y = match solution {
+                    Some(Ok(y)) => y,
+                    Some(Err(degree)) => {
+                        return Ok(Decision::NonElementary(Obstruction::ExponentialRde {
+                            power: j,
+                            degree,
+                        }));
+                    }
+                    None => return Ok(Decision::Unsupported),
                 };
                 out.push(
                     b.multiply(&[k.expression(&self.b, &y)?, b.ctx.power(t, b.integer(j)?)?])?,
@@ -135,8 +194,17 @@ impl Tower<'_, '_, '_> {
                     &poly.coefficient(k, j),
                     &k.multiply(&self.h, &k.multiply(&n, &y[j + 1])?)?,
                 )?;
-                let Some((v, c)) = base::limited(k, &self.h, &f)? else {
-                    return Ok(None);
+                let limited = match self.lower {
+                    Some(lower) => lower.limited(k, &self.h, &f)?,
+                    None => match base::limited(k, &self.h, &f)? {
+                        Some(value) => Decision::Elementary(value),
+                        None => Decision::NonElementary(Obstruction::LimitedLogarithm { power: j }),
+                    },
+                };
+                let (v, c) = match limited {
+                    Decision::Elementary(value) => value,
+                    Decision::NonElementary(reason) => return Ok(Decision::NonElementary(reason)),
+                    Decision::Unsupported => return Ok(Decision::Unsupported),
                 };
                 y[j] = v;
                 y[j + 1] = k.add(&y[j + 1], &k.divide(&c, &n)?)?;
@@ -144,12 +212,61 @@ impl Tower<'_, '_, '_> {
             constant = k.subtract(&constant, &k.multiply(&self.h, &y[1])?)?;
             out.push(build::polynomial(k, &self.b, &P::new(k, y), t)?);
         }
-        let Some(lower) = base::integrate(b, &constant)? else {
-            return Ok(None);
+        let lower = match self.lower {
+            Some(lower) => match lower.integrate(b, &constant)? {
+                Decision::Elementary(value) => value,
+                other => return Ok(other),
+            },
+            None => match base::integrate(b, &constant)? {
+                Some(value) => value,
+                None => return Ok(Decision::Unsupported),
+            },
         };
         out.push(lower);
-        b.add(&out).map(Some)
+        b.add(&out).map(Decision::Elementary)
     }
+}
+
+/// Polynomial, special principal part `principal/t^order`, and normal
+/// proper fraction `rest/normal`.
+pub(super) struct Partition {
+    pub poly: P,
+    pub order: usize,
+    pub principal: P,
+    pub rest: P,
+    pub normal: P,
+}
+
+pub(super) fn partition(k: &K<'_, '_>, a: &P, d: &P, exp: bool) -> Result<Partition, Error> {
+    let (a, d) = rational::lowest_terms(k, a, d)?;
+    let (poly, rem) = p::divide_with_remainder(k, &a, &d)?;
+    let order = if exp {
+        d.coefficients().iter().take_while(|c| k.is_zero(c)).count()
+    } else {
+        0
+    };
+    let normal = P::new(k, d.coefficients()[order..].to_vec());
+    let (principal, rest) = if order == 0 {
+        (P::zero(), rem)
+    } else {
+        let special = P::monomial(k, k.one(), order);
+        let (inv, _) = p::half_extended_gcd(k, &normal, &special)?;
+        let principal = p::divide_with_remainder(k, &p::multiply(k, &rem, &inv)?, &special)?.1;
+        let rest = p::divide_with_remainder(
+            k,
+            &p::subtract(k, &rem, &p::multiply(k, &principal, &normal)?)?,
+            &special,
+        )?
+        .0;
+        (principal, rest)
+    };
+    Ok(Partition {
+        poly,
+        order,
+        principal,
+        rest,
+        normal,
+    })
 }
 
 /// Shared structure test for positive construction and negative evidence.
@@ -204,11 +321,24 @@ pub(super) fn integrate(
     u: Expr,
     exp: bool,
 ) -> Result<Option<Expr>, Error> {
+    match decide(b, e, t, u, exp)? {
+        Decision::Elementary(answer) => Ok(Some(answer)),
+        Decision::NonElementary(_) | Decision::Unsupported => Ok(None),
+    }
+}
+
+pub(super) fn decide(
+    b: &Builder<'_, '_>,
+    e: Expr,
+    t: Expr,
+    u: Expr,
+    exp: bool,
+) -> Result<Decision<Expr>, Error> {
     let ctx = b.ctx;
     let x = b.variable;
     let k = &K::new(ctx, 1);
     let Some(Extension { u, du, fraction: f }) = read(k, x, e, t, u)? else {
-        return Ok(None);
+        return Ok(Decision::Unsupported);
     };
     let h = if exp { du } else { k.divide(&du, &u)? };
     let real = b.real
@@ -228,6 +358,43 @@ pub(super) fn integrate(
         },
         h,
         exp,
+        lower: None,
     };
     tower.solve(b, &f.numerator, &f.denominator)
+}
+
+/// Over the real open cells of a rational function, its absolute log
+/// has the same derivation and transcendence test as the principal
+/// log. Use the signed argument only to read the rate; keep `t` as the
+/// caller's original absolute logarithm in the constructed primitive.
+pub(super) fn decide_absolute(
+    b: &Builder<'_, '_>,
+    e: Expr,
+    t: Expr,
+    u: Expr,
+) -> Result<Decision<Expr>, Error> {
+    if !b
+        .ctx
+        .facts(b.variable)?
+        .domain
+        .standard
+        .contains(verin_kernel::StandardDomain::REALS)
+    {
+        return Ok(Decision::Unsupported);
+    }
+    let Some(signed) = build::logarithms::absolute_argument(b, u)? else {
+        return Ok(Decision::Unsupported);
+    };
+    if signed == u {
+        return Ok(Decision::Unsupported);
+    }
+    match decide(b, e, t, signed, false)? {
+        Decision::Elementary(value) => {
+            let nonzero = b
+                .ctx
+                .construct_builtin(B::NotEqual, &[signed, b.integer(0)?])?;
+            b.ctx.guarded(value, &[nonzero]).map(Decision::Elementary)
+        }
+        other => Ok(other),
+    }
 }

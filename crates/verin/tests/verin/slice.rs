@@ -184,7 +184,13 @@ fn resource_exhaustion_preserves_typed_incomplete_results() {
         let ErrorKind::Incomplete { expression, parts } = error.kind else {
             panic!("expected an incomplete call, got {error:?}");
         };
-        assert_eq!(ctx.incomplete_parts(expression, Default::default())?, parts);
+        assert_eq!(
+            ctx.incomplete_parts(expression, Default::default())?,
+            parts
+                .into_iter()
+                .map(IncompletePart::from)
+                .collect::<Vec<_>>()
+        );
 
         let condition = ctx.equal_to(x, x, Default::default())?;
         let truth = ctx.always(condition, AlwaysOptions { budget })?;

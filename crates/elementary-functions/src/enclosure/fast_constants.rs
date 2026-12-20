@@ -9,7 +9,8 @@ use verin_arithmetic::{Ball, Integer};
 use verin_execution::Run;
 
 use super::balls::GUARD;
-use super::fixed::{Result, quotient, shift_left, shift_right, taylor_length, to_ball};
+use super::fast_quotient::quotient;
+use super::fixed::{Result, shift_left, shift_right, taylor_length, to_ball};
 
 pub(super) const THRESHOLD: u64 = 1_024;
 
@@ -70,7 +71,7 @@ pub(super) fn short_odd_ratio(
     alternating: bool,
     run: &Run,
 ) -> Result<Integer> {
-    debug_assert!(0 < p && 2 * p <= q && q <= 255);
+    debug_assert!(0 < p && 2 * p <= q && q <= 65_535);
     // Bound p/q <= 2^(-decay/8), using an exact eighth power.
     let decay = (u128::from(q).pow(8) / u128::from(p).pow(8)).ilog2() as u64;
     let terms = (8 * (scale + 1)).div_ceil(2 * decay);

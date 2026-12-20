@@ -4,7 +4,7 @@
 //! the other equations, they are solved for the remaining unknowns, and
 //! `u` is computed back from each solution.
 
-use verin_kernel::{Ctx, Error, Expr, NodeView};
+use verin_kernel::{Ctx, Error, Expr};
 
 use crate::build;
 use crate::operation::Solver;
@@ -103,14 +103,16 @@ fn extend(
                 }
             }
             parts.push(value::finite_set(ctx, &extended)?);
-        } else if build::is_call(ctx, part, value::IMAGE_SET)? {
-            let NodeView::Call { arguments, .. } = ctx.view(part)? else {
-                return solver.unsolved_set(forms, unknowns);
-            };
+        } else if let Some((arguments, restriction)) = value::image_parts(ctx, part)? {
             let Some(element) = full(ctx, others, index, value, arguments[0])? else {
                 return solver.unsolved_set(forms, unknowns);
             };
-            parts.push(value::image_set(ctx, element, &arguments[1..])?);
+            parts.push(value::image_set_where(
+                ctx,
+                element,
+                &arguments[1..],
+                restriction,
+            )?);
         } else {
             parts.push(solver.unsolved_set(forms, unknowns)?);
         }

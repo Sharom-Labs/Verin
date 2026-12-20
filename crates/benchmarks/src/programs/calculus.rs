@@ -34,21 +34,7 @@ pub fn griewank_baby(session: &Session<'_, '_>) -> Result<String, Error> {
 /// `y.jacobian(Matrix([nu, gamma, omega, t]))` for the lighthouse example.
 pub fn griewank_lighthouse(session: &Session<'_, '_>) -> Result<String, Error> {
     let ctx = session.ctx();
-    let rows = [
-        vec![parse(
-            ctx,
-            "nu * tan(omega * t) / (gamma - tan(omega * t))",
-        )?],
-        vec![parse(
-            ctx,
-            "nu * gamma * tan(omega * t) / (gamma - tan(omega * t))",
-        )?],
-    ];
-    let y = ctx.matrix(&rows, MatrixOptions::default())?;
-    let mut variables = Vec::new();
-    for name in ["nu", "gamma", "omega", "t"] {
-        variables.push(parse(ctx, name)?);
-    }
+    let (y, variables) = super::repeated::lighthouse(ctx)?;
     let result = session.measure(|| ctx.jacobian(y, &variables, JacobianOptions::default()))?;
     text(ctx, result)
 }

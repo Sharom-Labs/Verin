@@ -55,6 +55,283 @@ def test_unevaluated_integral_keeps_the_integrand_and_differential_in_pretty():
     assert e.to_latex() == r"\int \left(x + 1\right)^{2}\,\mathrm{d}x"
 
 
+@pytest.mark.parametrize("arg, rate", [
+    ("x*exp(x)", "1+1/x"),
+    ("(x+1)*exp(x^2)", "2*x+1/(x+1)"),
+    ("(1+x^2)*exp(1/x)", "-1/x^2+2*x/(1+x^2)"),
+])
+def test_descended_logarithm_with_exact_rate_part_is_elementary(arg, rate):
+    source = Expression.parse(f"log({arg})*({rate})")
+    answer = source.integrate(x, method="risch")
+    assert answer.is_complete()
+    expected = Expression.parse(f"log({arg})^2/2")
+    assert answer.derivative(x) == expected.derivative(x)
+
+
+@pytest.mark.parametrize("source, derivative_at_two", [
+    ("log(p^2+2*p+1)*log(p+1)/(p+1)", "0.804632640541721316"),
+    ("log(p+1)^2/p+log(p)*log(p^2+2*p+1)/(p+1)", "1.111141154018830313"),
+])
+def test_dependent_positive_logarithms_use_exact_coordinates(source, derivative_at_two):
+    from verin import PositiveReals, exact
+
+    p = Symbol("p", domain=PositiveReals)
+    answer = Expression.parse(source).integrate(p, method="risch")
+    assert answer.is_complete()
+    # References are 2*log(3)^2/3 and log(3)^2/2 + 2*log(2)*log(3)/3.
+    enclosure = answer.derivative(p).substitute({p: 2}).numeric(bits=30).enclosure
+    assert exact(derivative_at_two).element_of(enclosure).always()
+
+
+def test_dependent_composed_exponentials_share_one_coordinate():
+    from verin import exact
+
+    source = Expression.parse(
+        "1/(1+exp(exp(x))+exp(2*exp(x)))"
+        "-x*exp(x)*(exp(exp(x))+2*exp(exp(x))^2)/(1+exp(exp(x))+exp(2*exp(x)))^2"
+    )
+    answer = source.integrate(x, method="risch")
+    assert answer.is_complete()
+    derivative_at_zero = answer.derivative(x).substitute({x: 0})
+    # Independent reference for 1/(1+e+e²).
+    assert exact("0.09003057317038045799802210150").element_of(derivative_at_zero.numeric(bits=30).enclosure).always()
+
+
+def test_risch_extracts_a_positive_logarithmic_factor_from_a_composed_exponential():
+    from verin import exact
+
+    t = "exp(exp(r))"
+    u = "exp(exp(r)+log(1+exp(r)))"
+    d = f"1+{t}+{u}"
+    source = Expression.parse(f"1/({d})-r*exp(r)*({t}+(1+1/(1+exp(r)))*{u})/({d})^2")
+    answer = source.integrate(r, method="risch")
+    assert answer.is_complete()
+    enclosure = answer.derivative(r).substitute({r: 0}).numeric(bits=28).enclosure
+    assert exact("0.10923177257303593").element_of(enclosure).always()
+
+
+def test_dependent_composed_logarithms_share_one_positive_coordinate():
+    from verin import exact
+
+    source = Expression.parse("log(1+2*exp(r)+exp(r)^2)*log(1+exp(r))*exp(r)/(1+exp(r))")
+    answer = source.integrate(r, method="risch")
+    assert answer.is_complete()
+    interval = answer.derivative(r).substitute({r: 0}).numeric(bits=30).enclosure
+    assert exact("0.4804530139182014246671").element_of(interval).always()
+
+
+@pytest.mark.parametrize("nested, reference", [
+    (True, "3.9262968137711723962"),
+    (False, "3.2559431713767022208"),
+])
+def test_risch_removes_a_rational_rate_at_primitive_infinity(nested, reference):
+    from verin import PositiveReals, exact
+
+    u = Symbol("risch_positive_coordinate", domain=PositiveReals)
+    v = "risch_positive_coordinate+1"
+    a = f"log({v})"
+    arg = f"2+{a}" if nested else "2+risch_positive_coordinate"
+    darg = f"1/({v})" if nested else "1"
+    t = f"log({arg})"
+    source = Expression.parse(
+        f"exp(({a}*{t}+1)/{t})*({a}*(1/({v})-({darg})/(({arg})*{t}^2))+1/({v}))"
+    )
+    answer = source.integrate(u, method="risch")
+    assert answer.is_complete()
+    interval = answer.derivative(u).substitute({u: 1}).numeric(bits=26).enclosure
+    assert exact(reference).element_of(interval).always()
+
+
+def test_risch_reduces_a_repeated_pole_in_a_lower_exponential():
+    from verin import exact
+
+    source = Expression.parse("exp(r)/((2+exp(r))*(1+exp(r))^13)-13*exp(r)*log(2+exp(r))/(1+exp(r))^14")
+    answer = source.integrate(r, method="risch")
+    assert answer.is_complete()
+    enclosure = answer.derivative(r).substitute({r: 0}).numeric(bits=30).enclosure
+    assert exact("-0.0008310115408946996656").element_of(enclosure).always()
+
+
+@pytest.mark.parametrize(("source", "reference"), [
+    ("exp(1/(1+log(r)))*(exp(r)*log(r)^2+(exp(r)+2)*log(r)*(2-log(r)/(1+log(r))^2)/r)",
+     "16.73564690829352354378249"),
+    ("exp(1/(1+log(r)))*(((1+2*r)*exp(r)*exp(r^2)+exp(r))*log(r)^2+(exp(r)*exp(r^2)+exp(r)+2)*log(r)*(2-log(r)/(1+log(r))^2)/r)", "2209.88198904460413112777"),
+    ("exp(1/(1+log(r*exp(exp(r)))))*(((1+exp(r))*exp(exp(r))*exp(r)+exp(r))*log(r*exp(exp(r)))^2+(exp(exp(r))*exp(r)+exp(r)+2)*log(r*exp(exp(r)))*(2-log(r*exp(exp(r)))/(1+log(r*exp(exp(r))))^2)*(1/r+exp(r)))", "8935506.90548655599520013973"),
+    ("exp(1/(1+log(r*exp(1/(1+exp(r))))))*(((1-exp(r)/(1+exp(r))^2)*exp(1/(1+exp(r)))*exp(r)+exp(r))*log(r*exp(1/(1+exp(r))))^2+(exp(1/(1+exp(r)))*exp(r)+exp(r)+2)*log(r*exp(1/(1+exp(r))))*(2-log(r*exp(1/(1+exp(r))))/(1+log(r*exp(1/(1+exp(r)))))^2)*(1/r-exp(r)/(1+exp(r))^2))", "34.3010834546791054198346833"),
+    ("exp(1/(1+log((r+2)*exp(1/(1+log(r+1))))))*(((exp(1/(1+log(r+1)))*(1-1/(1+log(r+1)))+1)/(r+1))*log((r+2)*exp(1/(1+log(r+1))))^2+(exp(1/(1+log(r+1)))*(1+log(r+1))+log(r+1)+2)*log((r+2)*exp(1/(1+log(r+1))))*(2-log((r+2)*exp(1/(1+log(r+1))))/(1+log((r+2)*exp(1/(1+log(r+1)))))^2)*(1/(r+2)-1/((r+1)*(1+log(r+1))^2)))", "8.31119568001941054245198840"),
+    ("exp(1/(1+log((r+2)*exp(r^2+1/(1+log(r+1))))))*((exp(r^2+1/(1+log(r+1)))*(2*r*(1+log(r+1))+(1-1/(1+log(r+1)))/(r+1))+1/(r+1))*log((r+2)*exp(r^2+1/(1+log(r+1))))^2+(exp(r^2+1/(1+log(r+1)))*(1+log(r+1))+log(r+1)+2)*log((r+2)*exp(r^2+1/(1+log(r+1))))*(2-log((r+2)*exp(r^2+1/(1+log(r+1))))/(1+log((r+2)*exp(r^2+1/(1+log(r+1)))))^2)*(1/(r+2)+2*r-1/((r+1)*(1+log(r+1))^2)))", "39936.0107848419836880558389"),
+    ("exp(1/(1+log((r+2)*exp(log(1+exp(r))/2+1/(1+log(1+exp(r)))))))*((exp(log(1+exp(r))/2+1/(1+log(1+exp(r))))*(1+log(1+exp(r)))*((1/2-1/(1+log(1+exp(r)))^2)*(exp(r)/(1+exp(r))))+(exp(log(1+exp(r))/2+1/(1+log(1+exp(r))))+1)*(exp(r)/(1+exp(r))))*log((r+2)*exp(log(1+exp(r))/2+1/(1+log(1+exp(r)))))^2+(exp(log(1+exp(r))/2+1/(1+log(1+exp(r))))*(1+log(1+exp(r)))+log(1+exp(r))+2)*log((r+2)*exp(log(1+exp(r))/2+1/(1+log(1+exp(r)))))*(2-log((r+2)*exp(log(1+exp(r))/2+1/(1+log(1+exp(r)))))/(1+log((r+2)*exp(log(1+exp(r))/2+1/(1+log(1+exp(r))))))^2)*(1/(r+2)+((1/2-1/(1+log(1+exp(r)))^2)*(exp(r)/(1+exp(r))))))", "152.566122985459816986909678"),
+])
+def test_affine_risch_modes_descend_to_lower_exponentials(source, reference):
+    from verin import exact
+
+    source = Expression.parse(source)
+    answer = source.integrate(r, method="risch")
+    assert answer.is_complete()
+    enclosure = answer.derivative(r).substitute({r: 2}).numeric(bits=26).enclosure
+    assert exact(reference).element_of(enclosure).always()
+
+
+@pytest.mark.slow
+def test_risch_keeps_an_exponential_resonance_near_the_input_degree():
+    from verin import exact
+
+    source = Expression.parse("-exp(-129*r+1/(1+exp(r)))*exp(r)^130/(1+exp(r))^2")
+    answer = source.integrate(r, method="risch")
+    assert answer.is_complete()
+    enclosure = answer.derivative(r).substitute({r: 0}).numeric(bits=30).enclosure
+    assert exact("-0.4121803176750320367121627").element_of(enclosure).always()
+
+
+def test_risch_keeps_high_degree_exponential_modes():
+    from verin import exact
+
+    source = Expression.parse("exp(r^2+1/(1+exp(r)))*((exp(r)^129+1)*(2*r-exp(r)/(1+exp(r))^2)+129*exp(r)^129)")
+    answer = source.integrate(r, method="risch")
+    assert answer.is_complete()
+    enclosure = answer.derivative(r).substitute({r: 0}).numeric(bits=30).enclosure
+    assert exact("211.86068328496648").element_of(enclosure).always()
+
+
+def test_risch_normalizes_mixed_exponential_arguments():
+    from verin import exact
+
+    t = "exp(r^2)"
+    u = f"exp(r+{t})"
+    v = f"exp(r)*exp({t})"
+    d = f"1+{u}+{v}"
+    source = Expression.parse(f"1/({d})-r*(1+2*r*{t})*({u}+{v})/({d})^2")
+    answer = source.integrate(r, method="risch")
+    assert answer.is_complete()
+    enclosure = answer.derivative(r).substitute({r: 0}).numeric(bits=25).enclosure
+    assert exact("0.15536240349696360679").element_of(enclosure).always()
+
+
+def test_risch_combines_fractional_logarithmic_gauges():
+    from verin import PositiveReals, exact
+
+    x = Symbol("risch_positive_coordinate", domain=PositiveReals)
+    u = "risch_positive_coordinate"
+    b = f"log({u}+1)"
+    t = f"log(({u}+1)*({u}+2)^2)"
+    rate = f"1/({u}+1)+1/({u}+2)-(1/({u}+1)+2/({u}+2))/{t}^2"
+    source = Expression.parse(f"exp(({b}*{t}+{t}^2+2)/(2*{t}))*(1/({u}+1)+{b}*({rate}))")
+    answer = source.integrate(x, method="risch")
+    assert answer.is_complete()
+    interval = answer.derivative(x).substitute({x: 1}).numeric(bits=26).enclosure
+    assert exact("8.317606184018909695").element_of(interval).always()
+
+
+@pytest.mark.parametrize("m, reference", [
+    (0, "-18.612416827913948"),
+    (1, "-0.02572090262105006"),
+    (2, "0.26655245377186169"),
+])
+def test_risch_descends_a_fractional_logarithmic_rate_through_a_primitive(m, reference):
+    from verin import PositiveReals, exact
+
+    x = Symbol("risch_positive_coordinate", domain=PositiveReals)
+    u = "risch_positive_coordinate"
+    s = f"log({u}+1)"
+    a = f"(1+{s}^2)"
+    t = f"log(({u}+2)^{m}*{a})"
+    dt = f"({m}/({u}+2)+2*{s}/(({u}+1)*{a}))"
+    b = m // 2
+    source = Expression.parse(
+        f"exp(1/{t}-{t}/2)*({u}+2)^{b}*(1/(({u}+1)*{a})+({b}-{m}/2)*{s}/({u}+2)-{s}*{dt}/{t}^2)"
+    )
+    answer = source.integrate(x, method="risch")
+    assert answer.is_complete()
+    enclosure = answer.derivative(x).substitute({x: 1}).numeric(bits=26).enclosure
+    assert exact(reference).element_of(enclosure).always()
+
+
+def test_risch_normalizes_mixed_rational_and_composed_logarithms():
+    from verin import exact
+
+    source = Expression.parse(
+        "(log((1+r^2)*(1+exp(r)))-log(1+r^2)+log(1+exp(r)))*exp(r)/(1+exp(r))"
+    )
+    answer = source.integrate(r, method="risch")
+    assert answer.is_complete()
+    value = answer.derivative(r).substitute({r: 0})
+    interval = (value - Expression.parse("log(2)")).numeric(bits=26).enclosure
+    assert exact("0").element_of(interval).always()
+
+
+def test_risch_pairs_algebraic_residues_with_variable_coefficients():
+    source = Expression.parse("(exp(r)+1)/(exp(r)^3+3*r*exp(r)^2+(3*r^2+1)*exp(r)+r^3+r+1)")
+    answer = source.integrate(r, method="risch")
+    assert answer.is_complete()
+    result = answer.derivative(r).substitute({r: 0}).numeric(bits=20).enclosure
+    assert Expression.parse("2/3").element_of(result).always()
+
+
+def test_risch_descends_a_fractional_logarithmic_rate_through_exponentials():
+    from verin import exact
+
+    t = "exp(exp(r))"
+    ell = f"log(1+{t})"
+    wave = f"exp(r+{ell}/2+1/(1+{ell}))"
+    source = Expression.parse(f"(1+r*(1+(1/2-1/(1+{ell})^2)*exp(r)*{t}/(1+{t})))*{wave}")
+    answer = source.integrate(r, method="risch")
+    assert answer.is_complete()
+    enclosure = answer.derivative(r).substitute({r: 0}).numeric(bits=28).enclosure
+    assert exact("2.971066232390092").element_of(enclosure).always()
+
+
+@pytest.mark.parametrize(("source", "reason"), [
+    ("log(x)**2/(x+1)", "simple-pole"),
+    ("1/(1+log(x)^13)", "normal-pole residue"),
+    ("x*exp(exp(x))", "Risch differential equation"),
+    ("2^(x^2)", "Risch differential equation"),
+    ("(1+x^128*(129*(1+x^2)^2-2*x^2)/(1+x^2)^2)*exp(1/(1+x^2))", "Risch differential equation"),
+    ("((2+exp(x^2))^14+(2+exp(x^2))-28*x*(x+1)*exp(x^2))/(2+exp(x^2))^15", "normal-pole residue"),
+    ("exp(x+log(1+exp(exp(x)))/2+1/(1+log(1+exp(exp(x)))))/(1+log(1+exp(exp(x))))", "Risch differential equation"),
+    ("log(1+exp(x))**2/(2+exp(x))", "limited logarithmic equation"),
+    ("exp(1/log(1+log(x+1)^4)-log(1+log(x+1)^4)/2)/((x+1)*(1+log(x+1)^4))",
+     "Risch differential equation"),
+    ("exp(1/log((x+2)*(1+log(x+1)^2))-log((x+2)*(1+log(x+1)^2))/2)/((x+1)*(1+log(x+1)^2))",
+     "Risch differential equation"),
+])
+def test_risch_obstruction_is_reachable_from_the_incomplete_part(source, reason):
+    from verin import Attempt
+
+    result = Expression.parse(source).integrate(x, method="risch")
+    (part,) = result.incomplete_parts()
+    (attempt,) = part.attempts
+    assert isinstance(attempt, Attempt)
+    assert attempt.method == "risch"
+    assert attempt.outcome == "not elementary"
+    assert reason in attempt.reason
+
+
+def test_risch_integrates_a_constant_base_raised_to_a_logarithm():
+    source = Expression.parse("2^log(r)/r")
+    answer = source.integrate(r, method="risch")
+    assert answer.is_complete()
+    assert answer.derivative(r).evaluate() == Expression.parse("exp(log(2)*log(r))/r")
+
+
+def test_risch_explains_a_non_elementary_positive_variable_power():
+    from verin import PositiveReals
+
+    t = Symbol("risch_positive_power", domain=PositiveReals)
+    result = (t**t).integrate(t, method="risch")
+    (part,) = result.incomplete_parts()
+    (attempt,) = part.attempts
+    assert (attempt.method, attempt.outcome) == ("risch", "not elementary")
+    assert "Risch differential equation" in attempt.reason
+
+
+def test_risch_explains_a_non_elementary_absolute_logarithm():
+    value = Expression.parse("log(abs(r^2-1))^2").integrate(r, method="risch")
+    (part,) = value.incomplete_parts()
+    (attempt,) = part.attempts
+    assert (attempt.method, attempt.outcome) == ("risch", "not elementary")
+    assert "simple-pole part" in attempt.reason
+
+
 def test_transcendental_method():
     e = Expression.parse("x * exp(x)")
     assert e.integrate(x, method="risch") == Expression.parse("(x - 1)*exp(x)")
@@ -123,6 +400,7 @@ def test_improper_integrals_use_independent_one_sided_limits(source, bounds, ans
     ("1/x", x, (1, "∞"), "∞"),
     ("1/r", r, (-1, 1), "0"),
     ("1/(r² - 1)", r, (-2, 2), "-1"),
+    ("exp(2*r-3)*r/(1+r^4)", r, ("-∞", "∞"), "∞"),
 ])
 def test_divergence_reports_a_singular_endpoint_and_never_a_principal_value(source, variable, bounds, endpoint):
     from verin import NoLimit
@@ -143,6 +421,26 @@ def test_an_undecided_improper_integral_keeps_its_path():
     answer = pending.evaluate()
     assert not answer.is_complete()
     assert answer == pending
+
+
+def test_half_line_contour_cancels_a_removable_sine_pole_but_not_a_cosine_pole():
+    from verin import NoLimit, infinity
+
+    sine = Expression.parse("sin(r)/r").integrate(r, over=(0, infinity)).evaluate()
+    assert sine == Expression.parse("pi/2")
+    mixed = Expression.parse("sin(r)*(1/r+(1-8*r^2-r^4)/(1+r^2)^3)").integrate(r, over=(0, infinity)).evaluate()
+    assert (mixed - Expression.parse("pi/2-1")).expand() == Expression.parse("0")
+    cosine = Expression.parse("cos(r)/r").integrate(r, over=(0, infinity)).evaluate()
+    assert isinstance(cosine, NoLimit) or not cosine.is_complete()
+
+
+def test_keyhole_allows_a_removable_logarithmic_pole():
+    from verin import NoLimit, infinity
+
+    result = Expression.parse("log(r)/(r^2-1)").integrate(r, over=(0, infinity)).evaluate()
+    assert result.is_complete()
+    divergent = Expression.parse("log(r)/(r^2-1)^2").integrate(r, over=(0, infinity)).evaluate()
+    assert isinstance(divergent, NoLimit) or not divergent.is_complete()
 
 
 def test_a_definite_integral_respects_the_coordinate_domain():
@@ -225,6 +523,304 @@ def test_numeric_improper_integral_uses_a_certified_tail():
     value = Expression.parse("exp(-r²)").integrate(r, over=(0, infinity)).numeric(bits=32)
     assert exact("0.88622692545275801364908374167057259").element_of(value.enclosure).always()
     assert (1 / r**2).integrate(r, over=(1, infinity)).numeric(bits=40).enclosure == Expression.parse("Interval(1, 1, false, false)")
+
+
+@pytest.mark.parametrize(
+    "source, endpoints, reference",
+    [
+        pytest.param("1/(1+r^4)", ("-∞", "∞"), "2.221441469079183123507940495", marks=pytest.mark.slow),
+        pytest.param("1/(1+(r-2)^4)", ("-∞", "2"), "1.110720734539591561753970248", marks=pytest.mark.slow),
+        ("1/(1+r)^2", ("∞", "0"), "-1"),
+    ],
+)
+def test_certified_quadrature_on_rational_improper_paths(source, endpoints, reference):
+    from verin import exact
+
+    over = tuple(Expression.parse(bound) for bound in endpoints)
+    integral = Expression.parse(source).integrate(r, over=over)
+    value = exact(reference)
+    assert value.element_of(integral.numeric(bits=32).enclosure).always()
+    assert value.element_of(integral.evaluate().numeric(bits=32).enclosure).always()
+
+
+@pytest.mark.slow
+@pytest.mark.parametrize(
+    "source, endpoints, reference",
+    [
+        ("cos(r)/(1+r^2)", ("0", "∞"), "0.57786367489546085895504659"),
+        ("cos(r+pi/3)/(1+r^2)", ("-∞", "∞"), "0.57786367489546085895504659"),
+        ("cos(2*r)/(1+r^2)", ("∞", "-∞"), "-0.42516833158763632843912236"),
+        ("sin(r)/(1+r)", ("0", "∞"), "0.62144962423581335763926573"),
+        ("sin(r)/r", ("0", "∞"), "1.57079632679489661923132169"),
+        ("cos(r-pi/2)/r", ("0", "∞"), "1.57079632679489661923132169"),
+        ("sin(r)*(1/r+(1-8*r^2-r^4)/(1+r^2)^3)", ("0", "∞"), "0.57079632679489661923132169"),
+        ("sin(r-1)/(r-1)", ("-∞", "∞"), "3.14159265358979323846264338"),
+        ("exp(-r)/(1+r)", ("0", "∞"), "0.59634736232319407434107850"),
+        ("exp(2*r)*(1-r)/(2-r)", ("-∞", "0"), "0.29365435009894416689795424"),
+    ],
+)
+def test_weighted_improper_quadrature_certifies_the_tail(source, endpoints, reference):
+    from verin import exact
+
+    # The first two references are pi/(2e) and -pi/e²; the third is
+    # cos(1)*(pi/2-Si(1)) + sin(1)*Ci(1). The removable sine cases
+    # use the Dirichlet integral, including one with a -1 endpoint
+    # contribution. The last two are e*E1(1)
+    # and 1/2-e^4*E1(4), using the convergent series at 1 and 4.
+    over = tuple(Expression.parse(bound) for bound in endpoints)
+    integral = Expression.parse(source).integrate(r, over=over)
+    enclosure = integral.numeric(bits=32).enclosure
+    assert exact(reference).element_of(enclosure).always()
+    assert not (exact(reference) + exact("0.00000001")).element_of(enclosure).sometimes()
+
+
+@pytest.mark.parametrize("argument, over_left, reference", [
+    ("(r^2-1)/(r^2+4)", "-∞", ("-4.7251985001428034", "4.9348022005446790")),
+    ("-(r^2-4)/(r^2+4)", "0", ("-0.9232931341672712", "1.4565919222914048")),
+    ("(r^2+4)/(r^2-1)^2", "-∞", ("2.5476124098392008", "0")),
+])
+def test_principal_rational_logarithm_uses_signed_branch_cuts(argument, over_left, reference):
+    from verin import exact, infinity
+
+    source = Expression.parse(f"log({argument})/(1+r^2)")
+    result = source.integrate(r, over=(Expression.parse(over_left), infinity))
+    assert result.is_complete()
+    enclosure = result.evaluate().numeric(bits=26).enclosure
+    intervals = (enclosure.real, enclosure.imaginary) if reference[1] != "0" else (enclosure,)
+    for expected, interval in zip(reference, intervals):
+        assert exact(expected).element_of(interval).always()
+
+
+@pytest.mark.parametrize("argument, density, over_whole_line, reference", [
+    ("abs((r-1)/(r+1))", "1/(1+r^2)", True, "7.751569170074955"),
+    ("abs((r-1)/(r+1))", "1/(1+r^2)", False, "3.8757845850374775"),
+    ("(2*(r-1)/(r+1))^2", "1/(1+r^2)", True, "37.0438273159818"),
+    ("abs((r-1)/(r+1))", "1", True, "19.739208802178717"),
+])
+def test_projective_keyhole_logarithmic_moments(argument, density, over_whole_line, reference):
+    from verin import exact, infinity
+
+    source = Expression.parse(f"({density})*log({argument})^2")
+    answer = source.integrate(r, over=(-infinity if over_whole_line else 0, infinity))
+    assert answer.is_complete()
+    assert exact(reference).element_of(answer.evaluate().numeric(bits=26).enclosure).always()
+
+
+@pytest.mark.parametrize("source, lower, upper, reference", [
+    ("log(r/(r+1))^2/(r^2+(r+1)^2)", "0", "∞", "pi^3/16"),
+    ("log(abs(r/(r+1)))^2/(r^2+(r+1)^2)", "-∞", "0", "3*pi^3/16"),
+    ("(2*r+1)*log(r/(r+1))/(r^2+(r+1)^2)^2", "0", "∞", "-pi/4"),
+])
+def test_projective_keyhole_ray_starting_at_a_branch_point(source, lower, upper, reference):
+    from verin import exact
+
+    over = tuple(Expression.parse(bound) for bound in (lower, upper))
+    answer = Expression.parse(source).integrate(r, over=over)
+    assert answer.is_complete()
+    error = answer.evaluate() - Expression.parse(reference)
+    assert exact("0").element_of(error.numeric(bits=26).enclosure).always()
+
+
+def test_keyhole_with_a_multiple_logarithmic_zero():
+    from verin import exact, infinity
+
+    result = Expression.parse("log(r^2)^2/(1+r^2)").integrate(r, over=(0, infinity))
+    assert result.is_complete()
+    assert exact("15.503138340149910").element_of(result.evaluate().numeric(bits=30).enclosure).always()
+
+
+@pytest.mark.slow
+@pytest.mark.parametrize("source, endpoints, reference", [
+    ("log(1+r^2)/(1+r^2)", ("-∞", "∞"), "4.3551721806072043"),
+    ("log(1+r^2)/(1+r^2)^2", ("-∞", "∞"), "0.6067897635087056"),
+    ("log((r^2+4)/(r^2+9))/(r^2+1)", ("-∞", "∞"), "-1.8075597707680032"),
+    ("log(1+(r-3)^2)/(1+(r-3)^2)", ("3", "-∞"), "-2.1775860903036021"),
+    ("log((r^2+4)*(r^2+1/4)/(1+r^2)^2)*(1/(1+r^2)+r*(r^2-1)/(1+r^2)^3)", ("0", "∞"), "0.37002631953559895"),
+    ("log((r^2+4)/(1+4*r^2))*(r^2+r-1)/(1+r^2)^2", ("0", "∞"), "-1.0471975511965976"),
+    ("r*log((r^2+r+1)/(r^2-r+1))/(1+r^2)", ("-∞", "∞"), "3.289868133696452873"),
+    ("r*log((r^2+r+1)/(r^2-r+1))/(1+r^2)", ("0", "∞"), "1.644934066848226436"),
+])
+def test_rational_logarithm_contour_agrees_with_original_integrand_quadrature(source, endpoints, reference):
+    from verin import exact
+
+    over = tuple(Expression.parse(endpoint) for endpoint in endpoints)
+    pending = Expression.parse(source).integrate(r, over=over)
+    assert pending.is_complete()
+    expected = exact(reference)
+    enclosure = pending.numeric(bits=26).enclosure
+    assert expected.element_of(enclosure).always()
+    assert not (expected + exact("0.000001")).element_of(enclosure).sometimes()
+
+
+@pytest.mark.parametrize("source, expected", [
+    pytest.param("cos(2*r-2*ray_start)/(1+(2*r-2*ray_start)^2)", "exp(-1)*pi/4", marks=pytest.mark.slow),
+    ("exp(ray_start-r)*(r-ray_start+2)/(r-ray_start+1)^2", "1"),
+    pytest.param("log(r-ray_start)^2/(1+(r-ray_start)^2)", "pi^3/8", marks=pytest.mark.slow),
+])
+def test_weighted_rays_can_be_centered_on_an_unknown_real_endpoint(source, expected):
+    from verin import infinity
+
+    start = Symbol("ray_start", domain=Reals)
+    result = Expression.parse(source).integrate(r, over=(start, infinity))
+    assert result.is_complete()
+    assert result.evaluate() == Expression.parse(expected)
+
+
+def test_half_line_fourier_with_positive_frequency():
+    from verin import PositiveReals, exact, infinity
+
+    a = Symbol("frequency", domain=PositiveReals)
+    source = Expression.parse("cos(frequency*r)/(1+r^2)")
+    result = source.integrate(r, over=(0, infinity))
+    assert result.is_complete()
+    interval = result.evaluate().substitute({a: 1}).numeric(bits=26).enclosure
+    assert exact("0.577863674895460858955").element_of(interval).always()
+
+
+@pytest.mark.parametrize("value, cosine, sine", [
+    (-1, "0.577863674895460859", "-0.288931837447730429"),
+    (0, "1.570796326794896619", "0"),
+    (1, "0.577863674895460859", "0.288931837447730429"),
+])
+def test_half_line_fourier_with_unknown_frequency_sign(value, cosine, sine):
+    from verin import exact, infinity
+
+    a = Symbol("fourier_rate", domain=Reals)
+    for source, expected in [
+        ("cos(fourier_rate*r)/(1+r^2)", cosine),
+        ("r*sin(fourier_rate*r)/(1+r^2)^2", sine),
+        ("r*sin(fourier_rate*r)/(1+r^2)", cosine if value > 0 else f"-{cosine}" if value < 0 else "0"),
+    ]:
+        result = Expression.parse(source).integrate(r, over=(0, infinity))
+        assert result.is_complete()
+        interval = result.evaluate().substitute({a: value}).numeric(bits=26).enclosure
+        assert exact(expected).element_of(interval).always()
+
+
+@pytest.mark.slow
+@pytest.mark.parametrize("source, reference", [
+    ("cos(r)*((1-r)/(1+r^2)-2*r*(r^2-3)/(1+r^2)^3)", "1.577863674895460859"),
+    ("sin(r)*((r-1)/(1+r^2)-(6*r^2-2)/(1+r^2)^3)", "-0.422136325104539141"),
+    ("exp(-2*r)*((1-2*r-r^2)/(1+r^2)^2-2*(1+r)/(1+r^2))", "-1"),
+])
+def test_half_line_wave_endpoints_agree_with_original_integrand_quadrature(source, reference):
+    from verin import exact, infinity
+
+    pending = Expression.parse(source).integrate(r, over=(0, infinity))
+    assert pending.is_complete()
+    expected = exact(reference)
+    assert expected.element_of(pending.evaluate().numeric(bits=24).enclosure).always()
+    assert expected.element_of(pending.numeric(bits=23).enclosure).always()
+
+
+def test_whole_line_cosine_contour_keeps_symbolic_frequency_and_phase():
+    from verin import exact, infinity
+
+    frequency = Symbol("fourier_rate", domain=Reals)
+    phase = Symbol("fourier_phase", domain=Reals)
+    source = Expression.parse("(1+r)*cos(fourier_rate*r+fourier_phase)/(1+r^2)^2")
+    result = source.integrate(r, over=(-infinity, infinity))
+    assert result.is_complete()
+    enclosure = result.evaluate().substitute({frequency: -2, phase: 1}).numeric(bits=26).enclosure
+    assert exact("0.7023459595985433").element_of(enclosure).always()
+
+
+def test_rational_keyhole_keeps_a_real_symbolic_endpoint():
+    from verin import exact, infinity
+
+    endpoint = Symbol("endpoint", domain=Reals)
+    pending = Expression.parse("1/(1+r^4)^2").integrate(r, over=(endpoint, infinity))
+    assert pending.is_complete()
+    value = pending.evaluate().substitute({endpoint: 0}).numeric(bits=24).enclosure
+    assert exact("0.8330405509046936").element_of(value).always()
+
+
+def test_keyhole_admits_a_removable_algebraic_logarithmic_pole():
+    from verin import exact, infinity
+
+    answer = Expression.parse("log(2*r^2)/(2*r^2-1)").integrate(r, over=(0, infinity))
+    assert answer.is_complete()
+    assert exact("3.489432099819439767").element_of(answer.evaluate().numeric(bits=22).enclosure).always()
+
+
+@pytest.mark.parametrize("whole_line, reference", [
+    (True, "4.934802200544679309"),  # pi²/2
+    (False, "2.467401100272339655"),  # pi²/4
+])
+def test_rational_log_contour_indents_removable_poles(whole_line, reference):
+    from verin import exact, infinity
+
+    source = Expression.parse("log((r^2+1)/2)/(r^2-1)")
+    endpoint = -infinity if whole_line else 0
+    answer = source.integrate(r, over=(endpoint, infinity))
+    assert answer.is_complete()
+    assert exact(reference).element_of(answer.evaluate().numeric(bits=24).enclosure).always()
+
+
+@pytest.mark.slow
+def test_logarithmic_ray_with_rational_boundary_agrees_with_quadrature():
+    from verin import exact, infinity
+
+    source = Expression.parse("(1-2*r-r^2)*log((r+2)/(r+3))/(1+r^2)^2")
+    pending = source.integrate(r, over=(0, infinity))
+    reference = exact("0.172398864370817974")  # 6*log(3/2)/5 - pi/10
+    assert pending.is_complete()
+    assert reference.element_of(pending.numeric(bits=23).enclosure).always()
+    assert reference.element_of(pending.evaluate().numeric(bits=23).enclosure).always()
+
+
+def test_squared_logarithm_reduces_to_a_rational_keyhole():
+    from verin import exact, infinity
+
+    source = Expression.parse("(2*r^4+20*r^3+30*r^2-20*r-12)*log((r+2)/(r+3))^2/(1+r^2)^3")
+    answer = source.integrate(r, over=(0, infinity))
+    assert answer.is_complete()
+    reference = exact("-0.5543073653477055")  # (8*log(2)-9*log(3))/5 + pi/10
+    assert reference.element_of(answer.evaluate().numeric(bits=26).enclosure).always()
+
+
+def test_whole_line_squared_logarithm_reduces_to_rational_residues():
+    from verin import infinity
+
+    source = Expression.parse("(-r^6-4*r^4-11*r^2+4)*log((r^2+r+2)/(r^2-r+2))^2/(1+r^2)^4")
+    answer = source.integrate(r, over=(-infinity, infinity))
+    assert answer.is_complete()
+    error = answer.evaluate() - Expression.parse("(9-7*sqrt(7)/2)*pi")
+    assert error.expand() == Expression.parse("0")
+
+
+def test_fourier_contour_accounts_for_both_removable_cosine_poles():
+    from verin import infinity
+
+    answer = Expression.parse("cos(pi*r)/(r^2-1/4)").integrate(r, over=(-infinity, infinity))
+    assert answer.is_complete()
+    assert answer.evaluate() == Expression.parse("-2*pi")
+
+
+@pytest.mark.slow
+@pytest.mark.parametrize("phase, references", [
+    (0, ("1.1557273497909217179", "0")),
+    (1, ("0.6244421520469090871", "0.9725110311979871808")),
+    ("pi/2", ("0", "1.1557273497909217179")),
+    ("pi/3", ("0.57786367489546085896", "1.000889244767402")),
+])
+def test_complex_fourier_quadrature_encloses_both_components(phase, references):
+    from verin import exact, infinity
+
+    source = Expression.parse(f"exp(I*(r+{phase}))/(1+r^2)")
+    rectangle = source.integrate(r, over=(-infinity, infinity)).numeric(bits=20).enclosure
+    for reference, interval in zip(references, (rectangle.real, rectangle.imaginary)):
+        assert exact(reference).element_of(interval).always()
+
+
+@pytest.mark.slow
+@pytest.mark.parametrize("source", ["exp(-r)/(r-1)^2", "exp(I*(r-1))/(r-1)"])
+def test_weighted_improper_quadrature_refuses_a_nonremovable_pole(source):
+    from verin import PrecisionNotReached, infinity
+
+    pending = Expression.parse(source).integrate(r, over=(0, infinity))
+    with pytest.raises(PrecisionNotReached):
+        pending.numeric(bits=16)
 
 
 @pytest.mark.parametrize("coordinate, dummy", [("x", "t"), ("t", "u")])

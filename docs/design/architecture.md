@@ -58,13 +58,11 @@ direction.
 - **Declarations are a build-time input only.** `generate` reads
   `declarations` and writes committed source, rewriting only files whose
   content changed.
-- **The foundation is frozen after the bones.** `execution`, `arithmetic`, and
-  `kernel` rebuild nearly everything when edited. The kernel's interface is
-  designed first, kept narrow and opaque, and each change to it lands alone.
-  The gate checks the three crate trees against `just/foundation-freeze.json`.
-  An intentional change needs a reviewed update to that crate’s Git tree ID
-  (`git rev-parse HEAD:crates/<crate>`), in a landing of its own. The check
-  rejects uncommitted foundation inputs and bundled repins.
+- **The kernel rarely needs touching.** `execution`, `arithmetic`, and
+  `kernel` rebuild nearly everything when edited, so their interfaces are kept
+  narrow and opaque, and features are designed to live in area crates that
+  register through them. Iteration speed is the reason; kernel changes land
+  with ordinary review (no freeze, approved 2026-12-19).
 - **Tests follow behavior, not compilation.** Through `ctx`, a change can alter
   another crate's results without rebuilding it, so the gate selects tests
   from compile-time dependents and `ctx` callers (found in the source).
@@ -448,7 +446,7 @@ work included, so the runner controls what else lands in a test's region:
   for instructions (a few percent of noise), and the median of all 9 for wall
   time. A longer instruction window retained outdated samples after
   measurements had settled at their new baseline.
-- **Guard regular tests where possible.** Frozen foundation tests that
+- **Guard regular tests where possible.** Foundation tests that
   predate measurement still use the wall budget on quiet runs. Their wall
   time is read from the harness's output and is too noisy for "slowed alone"
   findings. An overrun during measured worker or run contention is reported

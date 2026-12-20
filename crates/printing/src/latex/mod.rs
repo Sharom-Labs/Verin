@@ -55,7 +55,7 @@ fn write_frac(out: &mut String, numerator: &Integer, denominator: &Integer, abso
 impl<'w> Printer<'_, 'w> {
     fn expression(&mut self, e: Expr, required: u8) -> Result<(), Error> {
         let (e, view) = resolve(self.ctx, e, true)?;
-        if self.level(&view)? < required {
+        if required > level::GUARD && self.level(&view)? < required {
             self.out.push_str("\\left(");
             self.node(e, view, level::GUARD)?;
             self.out.push_str("\\right)");
@@ -222,6 +222,20 @@ impl<'w> Printer<'_, 'w> {
         arguments: &'w [Expr],
         required: u8,
     ) -> Result<(), Error> {
+        // Plain arithmetic cannot be a diagnostic or a named binder. Do
+        // not probe those presentation hooks on every term of a polynomial.
+        if !self.units {
+            match function {
+                f if f == BuiltinFunction::Add.id() => return self.sum(arguments),
+                f if f == BuiltinFunction::Multiply.id() => return self.product(arguments, false),
+                f if f == BuiltinFunction::Power.id() => {
+                    if let [base, exponent] = arguments {
+                        return self.power_call(e, *base, *exponent);
+                    }
+                }
+                _ => {}
+            }
+        }
         if let Some(invocation) = verin_incomplete::view(self.ctx, e, function, arguments)? {
             self.out
                 .push_str(r"\operatorname{incomplete}\left(\text{``");
@@ -325,14 +339,7 @@ impl<'w> Printer<'_, 'w> {
         match (classify(function), arguments) {
             (Operator::Add, _) => self.sum(arguments),
             (Operator::Multiply, _) => self.product(arguments, false),
-            (Operator::Power, [base, exponent]) => {
-                let (_, view) = resolve(self.ctx, e, true)?;
-                if is_reciprocal(self.ctx, &view, true)? {
-                    self.product(std::slice::from_ref(&e), false)
-                } else {
-                    self.power(*base, *exponent, false)
-                }
-            }
+            (Operator::Power, [base, exponent]) => self.power_call(e, *base, *exponent),
             (Operator::Relation(relation), [left, right]) => {
                 self.expression(*left, level::SUM)?;
                 self.out.push_str(match relation {
@@ -490,7 +497,7 @@ impl<'w> Printer<'_, 'w> {
                 }
                 ("ComplexInterval", &[real, imaginary]) => return self.rectangle(real, imaginary),
                 ("FiniteSet", _) => return self.finite_set(arguments),
-                ("Union", [_, _, ..]) => {
+                ("union", [_, _, ..]) => {
                     return self.grouped(required, |p| {
                         p.joined(arguments, r" \cup ", level::RELATION)
                     });
@@ -728,8 +735,27 @@ impl<'w> Printer<'_, 'w> {
         self.power(*base, *exponent, true)
     }
 
+    fn power_call(&mut self, e: Expr, base: Expr, exponent: Expr) -> Result<(), Error> {
+        let (exponent, view) = resolve(self.ctx, exponent, true)?;
+        if number_sign(&view) == Some(true) {
+            self.product(std::slice::from_ref(&e), false)
+        } else {
+            self.power_resolved(base, exponent, view, false)
+        }
+    }
+
     fn power(&mut self, base: Expr, exponent: Expr, negated: bool) -> Result<(), Error> {
         let (exponent, view) = resolve(self.ctx, exponent, true)?;
+        self.power_resolved(base, exponent, view, negated)
+    }
+
+    fn power_resolved(
+        &mut self,
+        base: Expr,
+        exponent: Expr,
+        view: NodeView<'w>,
+        negated: bool,
+    ) -> Result<(), Error> {
         if let NodeView::Rational(value) = view {
             let index = match (small(value.numerator()), small(value.denominator())) {
                 (Some(1), Some(q)) if !negated => Some(q),
@@ -760,7 +786,7 @@ impl<'w> Printer<'_, 'w> {
         self.expression(base, level::ATOM)?;
         self.out.push_str("^{");
         match view {
-            NodeView::Integer(value) if negated => write_integer(self.out, value, true),
+            NodeView::Integer(value) => write_integer(self.out, value, negated),
             NodeView::Rational(value) if negated => {
                 write_frac(self.out, value.numerator(), value.denominator(), true)
             }

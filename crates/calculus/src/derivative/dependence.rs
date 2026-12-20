@@ -58,38 +58,45 @@ impl Dependence {
         if let Some(&mask) = self.masks.get(&e) {
             return Ok(mask);
         }
-        let mut stack = vec![(e, false)];
-        while let Some((node, children_done)) = stack.pop() {
-            if !children_done && self.masks.contains_key(&node) {
-                continue;
-            }
-            let view = ctx.view(node)?;
-            let children = children(&view);
-            if !children_done {
-                if children.0.is_none() && children.1.is_empty() {
-                    let mask = self.leaf_mask(node, view);
-                    self.masks.insert(node, mask);
+        let mut stack: Vec<Frame<'_>> = Vec::new();
+        let mut next = e;
+        loop {
+            let mut mask = if let Some(&known) = self.masks.get(&next) {
+                known
+            } else {
+                let view = ctx.view(next)?;
+                let (head, arguments) = children(&view);
+                if head.is_some() || !arguments.is_empty() {
+                    ctx.check()?;
+                    let mut frame = Frame {
+                        node: next,
+                        arguments,
+                        mask: if self.calls { self.positions(next) } else { 0 },
+                    };
+                    next = head
+                        .or_else(|| frame.next_child())
+                        .expect("nonempty children");
+                    stack.push(frame);
                     continue;
                 }
-                ctx.check()?;
-                stack.push((node, true));
-                for child in children.0.iter().chain(children.1) {
-                    if !self.masks.contains_key(child) {
-                        stack.push((*child, false));
-                    }
+                let mask = self.leaf_mask(next, view);
+                self.masks.insert(next, mask);
+                mask
+            };
+            loop {
+                let Some(frame) = stack.last_mut() else {
+                    return Ok(mask);
+                };
+                frame.mask |= mask;
+                if let Some(child) = frame.next_child() {
+                    next = child;
+                    break;
                 }
-                continue;
+                mask = frame.mask;
+                self.masks.insert(frame.node, mask);
+                stack.pop();
             }
-            let mut mask = 0;
-            for child in children.0.iter().chain(children.1) {
-                mask |= self.masks[child];
-            }
-            if self.calls {
-                mask |= self.positions(node);
-            }
-            self.masks.insert(node, mask);
         }
-        Ok(self.masks[&e])
     }
 
     /// A symbol's mask: the positions it holds among the variables.
@@ -112,6 +119,22 @@ impl Dependence {
             }
         }
         mask
+    }
+}
+
+/// An unfinished node: accumulate child masks as they arrive rather than
+/// re-reading the node and looking them all up again in a second pass.
+struct Frame<'w> {
+    node: Expr,
+    arguments: &'w [Expr],
+    mask: u64,
+}
+
+impl Frame<'_> {
+    fn next_child(&mut self) -> Option<Expr> {
+        let (&next, rest) = self.arguments.split_first()?;
+        self.arguments = rest;
+        Some(next)
     }
 }
 

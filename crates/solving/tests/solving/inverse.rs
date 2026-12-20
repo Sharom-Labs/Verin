@@ -42,6 +42,6 @@ fn the_argument_is_solved_after_inverting() {
 fn cosine_of_a_general_value_has_two_families() {
     assert_eq!(
         solved("cos(x) - a", "x"),
-        "Union(ImageSet(2·_0·π + arccos(a), _0), ImageSet(2·_0·π - arccos(a), _0))"
+        "union(ImageSet(2·_0·π + arccos(a), _0), ImageSet(2·_0·π - arccos(a), _0))"
     );
 }

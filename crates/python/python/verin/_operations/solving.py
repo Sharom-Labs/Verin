@@ -96,7 +96,7 @@ class SolvingMethods:
         return _verin.call("solution_unknowns", self, budget=budget)
 
     def solution_set(self, *, budget: timedelta | dict[str, int | timedelta] | None = None) -> Expression:
-        """Returns the answer set: a set (`FiniteSet`, `ImageSet`, their `Union`, with the unevaluated `solve(...)` for what was not found), or a piecewise value of sets for cases.
+        """Returns the answer set: a set (`FiniteSet`, `ImageSet`, their `union`, with the unevaluated `solve(...)` for what was not found), or a piecewise value of sets for cases.
 
         Args:
             budget: Time and/or process memory caps for this call.

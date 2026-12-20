@@ -80,7 +80,8 @@ fn point(m: &Dyadic, precision: u64, run: &Run) -> Result<Ball> {
         return Err(ArithmeticError::NotDetermined);
     }
     let (value, series_error) = if precision >= super::dyadic_series::BURST_THRESHOLD {
-        burst(&reduced, scale, run)?
+        let (value, error) = burst(&reduced, scale, run)?;
+        (value, Integer::from_u64(error))
     } else {
         let (value, relative) = evaluate_reduced(&reduced, scale, halvings, run)?;
         (value, relative.shift_left(1))
@@ -101,7 +102,7 @@ fn point(m: &Dyadic, precision: u64, run: &Run) -> Result<Ball> {
 /// exponentials of its exact binary chunks. Long chunks have tiny magnitude:
 /// their exact intermediate products do not grow with both the full input
 /// precision and the number of terms of the unreduced series.
-fn burst(t: &Integer, scale: u64, run: &Run) -> Result<(Integer, Integer)> {
+pub(super) fn burst(t: &Integer, scale: u64, run: &Run) -> Result<(Integer, u64)> {
     const GUARD: u64 = 12;
     let work = scale + GUARD;
     let mut product = power_of_two(work);
@@ -118,10 +119,7 @@ fn burst(t: &Integer, scale: u64, run: &Run) -> Result<(Integer, Integer)> {
         // by at most 1+1/128. The first chunk has no incoming error.
         error += error.div_ceil(128) + 9;
     }
-    Ok((
-        shift_right(&product, GUARD),
-        Integer::from_u64(error.div_ceil(1 << GUARD) + 1),
-    ))
+    Ok((shift_right(&product, GUARD), error.div_ceil(1 << GUARD) + 1))
 }
 
 fn evaluate_reduced(

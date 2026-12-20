@@ -74,6 +74,50 @@ struct Parser<'c, 'w, 's> {
     big_o: Option<big_o::BigO>,
 }
 
+/// Most precedence levels see one operand, and most real sums and products
+/// are short. Spill only long chains instead of allocating even for atoms.
+struct Operands {
+    inline: [Expr; 4],
+    len: usize,
+    overflow: Vec<Expr>,
+}
+
+impl Operands {
+    fn new(first: Expr) -> Self {
+        Self {
+            inline: [first; 4],
+            len: 1,
+            overflow: Vec::new(),
+        }
+    }
+
+    fn as_slice(&self) -> &[Expr] {
+        if self.len <= self.inline.len() {
+            &self.inline[..self.len]
+        } else {
+            &self.overflow
+        }
+    }
+
+    fn push(&mut self, item: Expr) {
+        if self.len < self.inline.len() {
+            self.inline[self.len] = item;
+        } else {
+            if self.len == self.inline.len() {
+                self.overflow.extend_from_slice(&self.inline);
+            }
+            self.overflow.push(item);
+        }
+        self.len += 1;
+    }
+
+    fn replace(&mut self, item: Expr) {
+        self.overflow.clear();
+        self.inline[0] = item;
+        self.len = 1;
+    }
+}
+
 fn relation(kind: &Kind) -> Option<BuiltinFunction> {
     Some(match kind {
         Kind::Equal => BuiltinFunction::Equal,
@@ -246,6 +290,48 @@ impl<'w> Parser<'_, 'w, '_> {
         }
         self.advance();
         Ok(Some(self.ctx.lambda(arity, body)?))
+    }
+
+    /// Arguments of `ImageSet(element, symbols..., where=condition)`.
+    /// The optional restriction is written last, not as an equation.
+    fn image_arguments(&mut self) -> Result<Vec<Expr>, Error> {
+        let mut args = Vec::new();
+        while self.peek().kind != Kind::Close {
+            let keyword = matches!(&self.peek().kind, Kind::Name {name, decorations} if name == "where" && decorations.is_empty())
+                && self.tokens.get(self.position + 1).map(|token| &token.kind)
+                    == Some(&Kind::Equal);
+            if keyword {
+                let token = self.peek().clone();
+                if args.len() < 2 {
+                    return Err(self.source.error(
+                        token.start,
+                        token.end,
+                        "write the element and parameters before where=",
+                    ));
+                }
+                self.advance();
+                self.advance();
+            }
+            let item = self.item()?;
+            if keyword && matches!(self.ctx.view(item)?, NodeView::Symbol(_)) {
+                let last = &self.tokens[self.position - 1];
+                return Err(self.source.error(
+                    last.start,
+                    last.end,
+                    "where= takes a condition, such as t != 0",
+                ));
+            }
+            args.push(item);
+            if self.peek().kind == Kind::Comma {
+                self.advance();
+                if !keyword {
+                    continue;
+                }
+            }
+            break;
+        }
+        self.expect(Kind::Close)?;
+        Ok(args)
     }
 
     fn list(&mut self, close: Kind) -> Result<Vec<Expr>, Error> {
@@ -610,25 +696,28 @@ impl<'w> Parser<'_, 'w, '_> {
 
     fn sum(&mut self) -> Result<Expr, Error> {
         let mut remainder = None;
-        let mut terms = vec![self.term(&mut remainder, 0, false)?];
+        let mut terms = Operands::new(self.term(&mut remainder, 0, false)?);
         loop {
             match self.peek().kind {
                 Kind::Plus => {
                     self.advance();
-                    let index = terms.len();
+                    let index = terms.len;
                     terms.push(self.term(&mut remainder, index, false)?);
                 }
                 Kind::Minus => {
                     self.advance();
-                    let index = terms.len();
+                    let index = terms.len;
                     let term = self.term(&mut remainder, index, true)?;
                     if !self.hold
                         && remainder.is_none()
-                        && let Some(value) =
-                            self.rounded_infix("subtract", &terms, term, BuiltinFunction::Add)?
+                        && let Some(value) = self.rounded_infix(
+                            "subtract",
+                            terms.as_slice(),
+                            term,
+                            BuiltinFunction::Add,
+                        )?
                     {
-                        terms.clear();
-                        terms.push(value);
+                        terms.replace(value);
                     } else {
                         terms.push(self.negate(term)?);
                     }
@@ -637,11 +726,11 @@ impl<'w> Parser<'_, 'w, '_> {
             }
         }
         if let Some(index) = remainder {
-            return self.series(terms, index);
+            return self.series(terms.as_slice().to_vec(), index);
         }
         match terms.as_slice() {
             [only] => Ok(*only),
-            _ => self.finish_arithmetic(BuiltinFunction::Add, "add", &terms),
+            _ => self.finish_arithmetic(BuiltinFunction::Add, "add", terms.as_slice()),
         }
     }
 
@@ -666,7 +755,7 @@ impl<'w> Parser<'_, 'w, '_> {
     }
 
     fn product(&mut self) -> Result<Expr, Error> {
-        let mut factors = vec![self.unary()?];
+        let mut factors = Operands::new(self.unary()?);
         loop {
             let token = self.peek();
             match token.kind {
@@ -680,13 +769,12 @@ impl<'w> Parser<'_, 'w, '_> {
                     if !self.hold
                         && let Some(value) = self.rounded_infix(
                             "divide",
-                            &factors,
+                            factors.as_slice(),
                             divisor,
                             BuiltinFunction::Multiply,
                         )?
                     {
-                        factors.clear();
-                        factors.push(value);
+                        factors.replace(value);
                     } else {
                         let minus_one = self.ctx.integer(Integer::from_i64(-1))?;
                         factors
@@ -709,7 +797,7 @@ impl<'w> Parser<'_, 'w, '_> {
         }
         match factors.as_slice() {
             [only] => Ok(*only),
-            _ => self.finish_arithmetic(BuiltinFunction::Multiply, "multiply", &factors),
+            _ => self.finish_arithmetic(BuiltinFunction::Multiply, "multiply", factors.as_slice()),
         }
     }
 
@@ -1204,7 +1292,17 @@ impl<'w> Parser<'_, 'w, '_> {
                     if self.is_big_o(name, decorations) {
                         return self.big_o(name_position);
                     }
-                    let arguments = self.list(Kind::Close)?;
+                    let arguments = if name == "ImageSet"
+                        && decorations.is_empty()
+                        && self.ctx.registry().function("ImageSet").is_some()
+                    {
+                        self.nesting += 1;
+                        let result = self.image_arguments();
+                        self.nesting -= 1;
+                        result?
+                    } else {
+                        self.list(Kind::Close)?
+                    };
                     let end = self.tokens[self.position - 1].end;
                     return resolve::call(
                         self.ctx,

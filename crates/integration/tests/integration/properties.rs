@@ -116,6 +116,561 @@ fn elementary_tower_derivatives_are_recovered() {
 }
 
 #[test]
+#[ignore = "slow: generated two-generator differential towers"]
+fn elementary_nested_tower_derivatives_are_recovered() {
+    use crate::engine::*;
+    let mut g = Generator(1151);
+    for t in [
+        "exp(exp(x))",
+        "exp(log(x)^2)",
+        "log(1+exp(x))",
+        "log(x*exp(x))",
+        "log((x+1)*exp(x^2))",
+        "log((1+x^2)*exp(1/x))",
+        "log((1+exp(x))*exp(1/(1+exp(x))))",
+        "(log(x*exp(x))+log((1+x)*exp(x)))",
+    ] {
+        for _ in 0..4 {
+            let q = format!("({t}+x+({}))", g.small());
+            let p = g.polynomial(2);
+            let input = format!("({p})/{q}^2+({})*log({q})+({p})*{t}^2", g.small());
+            with_plain_ctx(|ctx| {
+                let x = parse(ctx, "x");
+                let primitive = parse(ctx, &input);
+                let derivative =
+                    ctx.force(ctx.derivative(primitive, x, DerivativeOptions::default())?)?;
+                let actual = integrate_with(ctx, derivative, "x", "risch")?;
+                assert!(
+                    ctx.is_complete(actual, Default::default())?,
+                    "{input}: {}",
+                    text(ctx, actual)
+                );
+                let check = ctx.registry().checkers(ctx.operation("integrate").unwrap())[0];
+                let level = check(
+                    ctx,
+                    &[Value::Expr(derivative), Value::Expr(x)],
+                    &Value::Expr(actual),
+                )?;
+                assert!(
+                    matches!(
+                        level,
+                        EvidenceLevel::VerinProved | EvidenceLevel::NumericallyChecked
+                    ),
+                    "{input}: {level:?}"
+                );
+                Ok(())
+            });
+        }
+    }
+}
+
+#[test]
+#[ignore = "slow: recursive coefficients in exponential and logarithmic towers"]
+fn deeper_tower_modes_differentiate_back() {
+    use crate::engine::*;
+    for t in [
+        "exp(exp(exp(x)))",
+        "log(1+log(1+exp(x)))",
+        "exp(exp(x)+1/(1+exp(x)))",
+        "exp(1/(1+exp(x)))",
+        "exp(1/(1+exp(exp(x))))",
+        "exp(x+1/(1+exp(exp(x))))",
+        "exp(exp(x)-x+1/(1+exp(exp(x))))",
+        "exp(x+exp(x)/(1+exp(x^2)))",
+        "exp(x+1/(1+exp(x)))",
+        "exp(x+1/(1+log(x)))",
+        "exp(x+log(x)/2+1/(1+log(x)))",
+        "exp(1/(1+log(x)))",
+        "exp(1/(1+log(1+exp(x))))",
+        "exp(x^2+1/(1+log(1+exp(x))))",
+        "exp(x+log(1+exp(x))/2+1/(1+log(1+exp(x))))",
+        "exp(-2*x+log((1+exp(x))*(2+exp(x)))/2+1/(1+log((1+exp(x))*(2+exp(x)))))",
+        "exp(x+log((1+exp(x))^2*(2+exp(x)))/2+1/(1+log((1+exp(x))^2*(2+exp(x)))))",
+        "exp(x+log(1+exp(exp(x)))/2+1/(1+log(1+exp(exp(x)))))",
+        "exp(x+log(1+(1+exp(x))*exp(exp(x)))/2+1/(1+log(1+(1+exp(x))*exp(exp(x)))))",
+        "exp(x+log(1+exp(exp(exp(x))))/2+1/(1+log(1+exp(exp(exp(x))))))",
+        "exp(x^2+log(1+exp(x))+1/(1+log(1+exp(x))))",
+    ] {
+        for j in [1, 2] {
+            with_plain_ctx(|ctx| {
+                let x = parse(ctx, "x");
+                let source = if t == "exp(x+1/(1+exp(x)))" {
+                    format!("(x^{j}+1/exp(x))*{t}")
+                } else if t == "exp(exp(x)-x+1/(1+exp(exp(x))))" {
+                    format!("(x^{j}+exp(x)/exp(exp(x)))*{t}")
+                } else {
+                    format!("x^{j}*{t}")
+                };
+                let primitive = parse(ctx, &source);
+                let differentiate =
+                    |v| ctx.force(ctx.derivative(v, x, DerivativeOptions::default())?);
+                let derivative = differentiate(primitive)?;
+                let actual = integrate_with(ctx, derivative, "x", "risch")?;
+                assert!(
+                    ctx.is_complete(actual, Default::default())?,
+                    "{source}: {}",
+                    text(ctx, actual)
+                );
+                if differentiate(actual)? != derivative {
+                    let check = ctx.registry().checkers(ctx.operation("integrate").unwrap())[0];
+                    let level = check(
+                        ctx,
+                        &[Value::Expr(derivative), Value::Expr(x)],
+                        &Value::Expr(actual),
+                    )?;
+                    assert!(
+                        matches!(
+                            level,
+                            EvidenceLevel::VerinProved | EvidenceLevel::NumericallyChecked
+                        ),
+                        "{source}: {level:?}"
+                    );
+                }
+                Ok(())
+            });
+        }
+    }
+}
+
+#[test]
+#[ignore = "slow: polynomial and normal reductions for independently adjoined generators"]
+fn independent_generators_differentiate_back() {
+    use crate::engine::*;
+    for source in [
+        "x*log(x)*log(1+x)",
+        "x*exp(x)*log(1+x)",
+        "x*log(x)*log(1+x)*log(2+x)",
+        "x*log(1+exp(x)+exp(x^2))",
+        "x*log(1+exp(x))*exp(exp(x))",
+        "log(1+x)*(log(1+exp(x))+1/(1+exp(x))^2)",
+        "log(1+exp(x))*log(1+x)*log(2+x)",
+        "log(1+exp(x))*(log(x+1)^2+log(x+2)*log(x+3))",
+        "exp(x^3)*(1+exp(x))/(2+exp(x^2))",
+        "x/(1+exp(x)+exp(x^2))",
+        "x/(1+exp(x)+exp(x^2)+exp(x+x^2))",
+        "x/(1+exp(x^2)+exp(x^2/2))",
+    ] {
+        with_plain_ctx(|ctx| {
+            let x = parse(ctx, "x");
+            let differentiate =
+                |v| ctx.force(ctx.derivative(v, x, DerivativeOptions::default())?);
+            let integrand = differentiate(parse(ctx, source))?;
+            let actual = integrate_with(ctx, integrand, "x", "risch")?;
+            assert!(
+                ctx.is_complete(actual, Default::default())?,
+                "{source}: {}",
+                text(ctx, actual)
+            );
+            if differentiate(actual)? != integrand {
+                let check = ctx.registry().checkers(ctx.operation("integrate").unwrap())[0];
+                let level = check(
+                    ctx,
+                    &[Value::Expr(integrand), Value::Expr(x)],
+                    &Value::Expr(actual),
+                )?;
+                assert!(
+                    matches!(
+                        level,
+                        EvidenceLevel::VerinProved | EvidenceLevel::NumericallyChecked
+                    ),
+                    "{source}: {level:?}"
+                );
+            }
+            Ok(())
+        });
+    }
+}
+
+#[test]
+#[ignore = "slow: derivative checks for composed exponential towers"]
+fn dependent_composed_exponentials_differentiate_back() {
+    use crate::engine::*;
+    with_plain_ctx(|ctx| {
+        let x = parse(ctx, "x");
+        for (m, n) in [(1, 2), (2, 3), (3, 2), (1, -2)] {
+            let den = format!("1+exp({m}*exp(x))+exp({n}*exp(x))");
+            let diff = format!("{m}*exp(exp(x))^({m})+{n}*exp(exp(x))^({n})");
+            let source = parse(ctx, &format!("1/({den})-x*exp(x)*({diff})/({den})^2"));
+            let result = integrate_with(ctx, source, "x", "risch")?;
+            assert!(
+                ctx.is_complete(result, Default::default())?,
+                "{}",
+                text(ctx, result)
+            );
+            let expected = parse(ctx, &format!("x/({den})"));
+            let check = ctx.registry().checkers(ctx.operation("integrate").unwrap())[0];
+            assert!(
+                check(
+                    ctx,
+                    &[Value::Expr(source), Value::Expr(x)],
+                    &Value::Expr(result)
+                )? <= EvidenceLevel::NumericallyChecked
+            );
+            assert!(
+                check(
+                    ctx,
+                    &[Value::Expr(source), Value::Expr(x)],
+                    &Value::Expr(expected)
+                )? <= EvidenceLevel::NumericallyChecked
+            );
+        }
+        Ok(())
+    });
+}
+
+#[test]
+#[ignore = "slow: derivative checks over exponentials with logarithmic factors"]
+fn exponential_coordinates_recover_positive_logarithmic_factors() {
+    use crate::engine::*;
+    with_plain_ctx(|ctx| {
+        declare(ctx, &[("x", "Reals")]);
+        let x = parse(ctx, "x");
+        for n in [1, -1, 2, -2] {
+            let t = "exp(exp(x))";
+            let u = format!("exp(exp(x)+({n})*log(1+exp(x)))");
+            let d = format!("1+{t}+{u}");
+            let f = parse(
+                ctx,
+                &format!("1/({d})-x*exp(x)*({t}+(1+({n})/(1+exp(x)))*{u})/({d})^2"),
+            );
+            let actual = integrate_with(ctx, f, "x", "risch")?;
+            assert!(
+                ctx.is_complete(actual, Default::default())?,
+                "{}",
+                text(ctx, actual)
+            );
+            let check = ctx.registry().checkers(ctx.operation("integrate").unwrap())[0];
+            assert!(
+                check(ctx, &[Value::Expr(f), Value::Expr(x)], &Value::Expr(actual))?
+                    <= EvidenceLevel::NumericallyChecked
+            );
+        }
+        Ok(())
+    });
+}
+
+#[test]
+#[ignore = "slow: evaluate differentiated algebraic logarithms"]
+fn signed_algebraic_residue_pairs_differentiate_back() {
+    use crate::engine::*;
+    use verin_checking::checkers::{ClosedEvaluation, RealComponent, evaluate_closed};
+    with_plain_ctx(|ctx| {
+        declare(ctx, &[("x", "Reals")]);
+        let x = parse(ctx, "x");
+        for c in 1..=3 {
+            let source = parse(
+                ctx,
+                &format!(
+                    "(exp(x)+{c})/(exp(x)^3+{m}*x*exp(x)^2+({n}*x^2+1)*exp(x)+{p}*x^3+{c}*x+1)",
+                    m = 3 * c,
+                    n = 3 * c * c,
+                    p = c * c * c
+                ),
+            );
+            let result = integrate_with(ctx, source, "x", "risch")?;
+            assert!(
+                ctx.is_complete(result, Default::default())?,
+                "{}",
+                text(ctx, source)
+            );
+            let derivative =
+                ctx.force(ctx.derivative(result, x, DerivativeOptions::default())?)?;
+            let at_zero =
+                ctx.substitute(derivative, &[(x, parse(ctx, "0"))], Default::default())?;
+            let expected =
+                Rational::new(Integer::from_i64(c + 1), Integer::from_i64(3), ctx.run())?;
+            let observed = evaluate_closed(ctx, at_zero, 35)?;
+            assert!(
+                match observed {
+                    ClosedEvaluation::Real(RealComponent::Exact(q)) => q == expected,
+                    ClosedEvaluation::Real(RealComponent::Enclosed(ball)) => {
+                        let (lo, hi) = ball.enclosure();
+                        lo <= expected && expected <= hi
+                    }
+                    _ => false,
+                },
+                "{}",
+                text(ctx, at_zero)
+            );
+        }
+        Ok(())
+    });
+}
+
+#[test]
+#[ignore = "slow: derivative checks for composed logarithmic towers"]
+fn dependent_composed_logarithms_differentiate_back() {
+    use crate::engine::*;
+    with_plain_ctx(|ctx| {
+        declare(ctx, &[("x", "Reals")]);
+        let x = parse(ctx, "x");
+        for u in ["(1+exp(x))^2", "1+2*exp(x)+exp(x)^2", "(1+exp(x))^3"] {
+            let source = parse(ctx, &format!("log({u})*log(1+exp(x))*exp(x)/(1+exp(x))"));
+            let result = integrate_with(ctx, source, "x", "risch")?;
+            assert!(
+                ctx.is_complete(result, Default::default())?,
+                "{}",
+                text(ctx, result)
+            );
+            let check = ctx.registry().checkers(ctx.operation("integrate").unwrap())[0];
+            assert!(
+                check(
+                    ctx,
+                    &[Value::Expr(source), Value::Expr(x)],
+                    &Value::Expr(result)
+                )? <= EvidenceLevel::NumericallyChecked
+            );
+        }
+        Ok(())
+    });
+}
+
+#[test]
+#[ignore = "slow: generated mixed tower derivatives at multiple points"]
+fn mixed_logarithmic_coordinates_differentiate_back() {
+    use crate::engine::*;
+    use verin_checking::checkers::{ClosedEvaluation, RealComponent, evaluate_closed};
+    with_plain_ctx(|ctx| {
+        declare(ctx, &[("x", "Reals")]);
+        let x = parse(ctx, "x");
+        for (m, n) in [(1, 1), (2, 1), (1, 2)] {
+            let source = parse(
+                ctx,
+                &format!(
+                    "(log((1+x^2)^{n}*(1+exp(x))^{m})-{n}*log(1+x^2)+log(1+exp(x)))*exp(x)/(1+exp(x))"
+                ),
+            );
+            let result = integrate_with(ctx, source, "x", "risch")?;
+            assert!(
+                ctx.is_complete(result, Default::default())?,
+                "{}",
+                text(ctx, result)
+            );
+            let back = ctx.force(ctx.derivative(result, x, DerivativeOptions::default())?)?;
+            for point in ["0", "1"] {
+                let at = |e| ctx.substitute(e, &[(x, parse(ctx, point))], Default::default());
+                let diff = ctx.add(at(back)?, ctx.multiply(parse(ctx, "-1"), at(source)?)?)?;
+                assert!(match evaluate_closed(ctx, diff, 38)? {
+                    ClosedEvaluation::Real(RealComponent::Exact(q)) => q.is_zero(),
+                    ClosedEvaluation::Real(RealComponent::Enclosed(b)) => b.contains_zero(),
+                    _ => false,
+                });
+            }
+        }
+        Ok(())
+    });
+}
+
+#[test]
+#[ignore = "slow: generated Risch gauges checked by certified differentiation at two points"]
+fn rational_gauge_at_primitive_infinity_differentiates_back() {
+    use crate::engine::*;
+    use verin_checking::checkers::{ClosedEvaluation, RealComponent, evaluate_closed};
+    with_plain_ctx(|ctx| {
+        declare(ctx, &[("x", "PositiveReals")]);
+        let x = parse(ctx, "x");
+        for (offset, u, du) in [(2, "x", "1"), (3, "x", "1"), (4, "log(x+1)", "1/(x+1)")] {
+            let a = "log(x+1)";
+            let t = format!("log({offset}+{u})");
+            let source = parse(
+                ctx,
+                &format!(
+                    "exp(({a}*{t}+1)/{t})*({a}*(1/(x+1)-({du})/(({offset}+{u})*{t}^2))+1/(x+1))"
+                ),
+            );
+            let result = integrate_with(ctx, source, "x", "risch")?;
+            assert!(
+                ctx.is_complete(result, Default::default())?,
+                "{}",
+                text(ctx, result)
+            );
+            let back = ctx.force(ctx.derivative(result, x, DerivativeOptions::default())?)?;
+            for point in ["1/2", "3"] {
+                let at = |e| ctx.substitute(e, &[(x, parse(ctx, point))], Default::default());
+                let diff = ctx.add(at(back)?, ctx.multiply(parse(ctx, "-1"), at(source)?)?)?;
+                assert!(match evaluate_closed(ctx, diff, 38)? {
+                    ClosedEvaluation::Real(RealComponent::Exact(q)) => q.is_zero(),
+                    ClosedEvaluation::Real(RealComponent::Enclosed(b)) => b.contains_zero(),
+                    _ => false,
+                });
+            }
+        }
+        Ok(())
+    });
+}
+
+#[test]
+#[ignore = "slow: generated towers with mixed exponential argument relations"]
+fn mixed_exponential_coordinates_differentiate_back() {
+    use crate::engine::*;
+    use verin_checking::checkers::{ClosedEvaluation, RealComponent, evaluate_closed};
+    with_plain_ctx(|ctx| {
+        declare(ctx, &[("x", "Reals")]);
+        let x = parse(ctx, "x");
+        for n in [1, 2, 3] {
+            let t = "exp(x^2)";
+            let u = format!("exp({n}*x+{t})");
+            let v = format!("exp({t})");
+            let w = format!("exp({n}*x)");
+            let d = format!("1+{u}+{w}*{v}");
+            let source = parse(
+                ctx,
+                &format!("1/({d})-x*({n}+2*x*{t})*({u}+{w}*{v})/({d})^2"),
+            );
+            let result = integrate_with(ctx, source, "x", "risch")?;
+            assert!(
+                ctx.is_complete(result, Default::default())?,
+                "{}",
+                text(ctx, result)
+            );
+            let back = ctx.force(ctx.derivative(result, x, DerivativeOptions::default())?)?;
+            for point in ["-1/2", "1"] {
+                let at =
+                    |value| ctx.substitute(value, &[(x, parse(ctx, point))], Default::default());
+                let diff = ctx.add(at(back)?, ctx.multiply(parse(ctx, "-1"), at(source)?)?)?;
+                assert!(match evaluate_closed(ctx, diff, 38)? {
+                    ClosedEvaluation::Real(RealComponent::Exact(q)) => q.is_zero(),
+                    ClosedEvaluation::Real(RealComponent::Enclosed(b)) => b.contains_zero(),
+                    _ => false,
+                });
+            }
+        }
+        Ok(())
+    });
+}
+
+#[test]
+#[ignore = "slow: joint fractional gauges checked by certified differentiation"]
+fn cancelling_fractional_gauges_differentiate_back() {
+    use crate::engine::*;
+    use verin_checking::checkers::{ClosedEvaluation, RealComponent, evaluate_closed};
+    with_plain_ctx(|ctx| {
+        declare(ctx, &[("x", "PositiveReals")]);
+        let x = parse(ctx, "x");
+        for offset in [2, 3, 4] {
+            let b = "log(x+1)";
+            let t = format!("log((x+1)*(x+{offset})^2)");
+            let dt = format!("1/(x+1)+2/(x+{offset})");
+            let source = parse(
+                ctx,
+                &format!(
+                    "exp(({b}*{t}+{t}^2+2)/(2*{t}))*(1/(x+1)+{b}*(1/(x+1)+1/(x+{offset})-({dt})/{t}^2))"
+                ),
+            );
+            let result = integrate_with(ctx, source, "x", "risch")?;
+            assert!(
+                ctx.is_complete(result, Default::default())?,
+                "{}",
+                text(ctx, result)
+            );
+            let back = ctx.force(ctx.derivative(result, x, DerivativeOptions::default())?)?;
+            for point in ["1/2", "3"] {
+                let at = |e| ctx.substitute(e, &[(x, parse(ctx, point))], Default::default());
+                let diff = ctx.add(at(back)?, ctx.multiply(parse(ctx, "-1"), at(source)?)?)?;
+                assert!(match evaluate_closed(ctx, diff, 38)? {
+                    ClosedEvaluation::Real(RealComponent::Exact(q)) => q.is_zero(),
+                    ClosedEvaluation::Real(RealComponent::Enclosed(b)) => b.contains_zero(),
+                    _ => false,
+                });
+            }
+        }
+        Ok(())
+    });
+}
+
+#[test]
+#[ignore = "slow: generated primitive infinity modes checked by differentiation"]
+fn fractional_shift_at_primitive_infinity_differentiates_back() {
+    use crate::engine::*;
+    use verin_checking::checkers::{ClosedEvaluation, RealComponent, evaluate_closed};
+    with_plain_ctx(|ctx| {
+        declare(ctx, &[("x", "PositiveReals")]);
+        let x = parse(ctx, "x");
+        let mut sources = vec![];
+        for (n, m, j) in [
+            (1, 0, 0),
+            (2, 0, 0),
+            (3, 0, 0),
+            (1, 1, 0),
+            (2, 2, 0),
+            (1, 2, 1),
+        ] {
+            let s = "log(x+1)";
+            let a = format!("(1+{s}^{})", 2 * n);
+            let t = format!("log((x+1)^{j}*(x+2)^{m}*{a})");
+            let ds = "1/(x+1)";
+            let dt = format!("{j}*{ds}+{m}/(x+2)+{}*{s}^{}*{ds}/{a}", 2 * n, 2 * n - 1);
+            let b = m / 2;
+            sources.push(format!(
+                "exp(1/{t}-{t}/2+{j}*{s}/2)*(x+2)^{b}*({n}*{s}^{}*{ds}/{a}+({b}-{m}/2)*{s}^{n}/(x+2)-{s}^{n}*({dt})/{t}^2)", n - 1,
+            ));
+        }
+        let u = "log(x+1)";
+        let s = format!("log(1+{u})");
+        let a = format!("(1+{s}^2)");
+        let t = format!("log(({u}+2)*{a})");
+        let du = "1/(x+1)";
+        let ds = format!("({du}/(1+{u}))");
+        let dt = format!("({du}/({u}+2)+2*{s}*{ds}/{a})");
+        sources.push(format!(
+            "exp(1/{t}-{t}/2+{s}/3)*({ds}/{a}+{s}*({ds}/3-{du}/(2*({u}+2))-{dt}/{t}^2))"
+        ));
+        for source in sources {
+            let source = parse(ctx, &source);
+            let result = integrate_with(ctx, source, "x", "risch")?;
+            assert!(
+                ctx.is_complete(result, Default::default())?,
+                "{}",
+                text(ctx, result)
+            );
+            let back = ctx.force(ctx.derivative(result, x, DerivativeOptions::default())?)?;
+            for point in ["1", "3"] {
+                let at = |e| ctx.substitute(e, &[(x, parse(ctx, point))], Default::default());
+                let diff = ctx.add(at(back)?, ctx.multiply(parse(ctx, "-1"), at(source)?)?)?;
+                assert!(match evaluate_closed(ctx, diff, 38)? {
+                    ClosedEvaluation::Real(RealComponent::Exact(q)) => q.is_zero(),
+                    ClosedEvaluation::Real(RealComponent::Enclosed(b)) => b.contains_zero(),
+                    _ => false,
+                });
+            }
+        }
+        Ok(())
+    });
+}
+
+#[test]
+#[ignore = "slow: generated dependencies between rational-argument positive logarithms"]
+fn positive_logarithmic_dependencies_differentiate_back() {
+    use crate::engine::*;
+    use verin_checking::checkers::{ClosedEvaluation, RealComponent, evaluate_closed};
+    with_plain_ctx(|ctx| {
+        declare(ctx, &[("x", "PositiveReals")]);
+        let x = parse(ctx, "x");
+        for (n, expanded) in [(2, "x^2+2*x+1"), (3, "x^3+3*x^2+3*x+1")] {
+            for power in 1..=3 {
+                let source = parse(ctx, &format!("log({expanded})*log(1+x)^{power}/(1+x)"));
+                let result = integrate_with(ctx, source, "x", "risch")?;
+                assert!(
+                    ctx.is_complete(result, Default::default())?,
+                    "{}",
+                    text(ctx, source)
+                );
+                let back = ctx.force(ctx.derivative(result, x, DerivativeOptions::default())?)?;
+                let known = parse(ctx, &format!("{n}*log(1+x)^{} / (1+x)", power + 1));
+                let at = |e| ctx.substitute(e, &[(x, parse(ctx, "2"))], Default::default());
+                let diff = ctx.add(at(back)?, ctx.multiply(parse(ctx, "-1"), at(known)?)?)?;
+                assert!(match evaluate_closed(ctx, diff, 40)? {
+                    ClosedEvaluation::Real(RealComponent::Exact(z)) => z.is_zero(),
+                    ClosedEvaluation::Real(RealComponent::Enclosed(ball)) => ball.contains_zero(),
+                    _ => false,
+                });
+            }
+        }
+        Ok(())
+    });
+}
+
+#[test]
 #[ignore = "slow: generated Möbius radical pullbacks"]
 fn rational_mobius_radical_primitives_are_recovered() {
     use crate::engine::*;
@@ -515,6 +1070,484 @@ fn inverse_hyperbolic_compositions_can_use_elementary_osr_rules() {
                 &Value::Expr(answer),
             )?;
             assert!(e <= EvidenceLevel::NumericallyChecked, "{f}: {e:?}");
+        }
+        Ok(())
+    });
+}
+
+#[test]
+#[ignore = "slow: differential Hermite reduction of high-order tower poles"]
+fn risch_reduces_high_multiplicities_before_limiting_residue_degree() {
+    use crate::engine::*;
+    use verin_checking::checkers::{ClosedEvaluation, RealComponent, evaluate_closed};
+
+    with_plain_ctx(|ctx| {
+        declare(ctx, &[("x", "PositiveReals")]);
+        let x = parse(ctx, "x");
+        for (t, dt) in [("exp(x^2)", "2*x*exp(x^2)"), ("log(x)", "1/x")] {
+            let d = format!("2+{t}");
+            for n in [12, 14] {
+                // D[(x+1)/(2+t)^n], written over one denominator so
+                // the exact derivative cannot be recognized by a pullback.
+                let source = parse(ctx, &format!("(({d})-{n}*(x+1)*({dt}))/({d})^{}", n + 1));
+                let result = integrate_with(ctx, source, "x", "risch")?;
+                assert!(
+                    ctx.is_complete(result, Default::default())?,
+                    "{}",
+                    text(ctx, result)
+                );
+                let back = ctx.force(ctx.derivative(result, x, DerivativeOptions::default())?)?;
+                for point in ["1/2", "3/2"] {
+                    let at =
+                        |expr| ctx.substitute(expr, &[(x, parse(ctx, point))], Default::default());
+                    let delta = ctx.add(at(back)?, ctx.multiply(parse(ctx, "-1"), at(source)?)?)?;
+                    assert!(match evaluate_closed(ctx, delta, 38)? {
+                        ClosedEvaluation::Real(RealComponent::Exact(q)) => q.is_zero(),
+                        ClosedEvaluation::Real(RealComponent::Enclosed(b)) => b.contains_zero(),
+                        _ => false,
+                    });
+                }
+            }
+        }
+        Ok(())
+    });
+}
+
+#[test]
+#[ignore = "slow: high-degree rational-exponent Risch equations and differentiation"]
+fn rational_risch_equation_handles_sparse_high_degree_inputs() {
+    use crate::engine::*;
+    use verin_checking::checkers::{ClosedEvaluation, RealComponent, evaluate_closed};
+    with_plain_ctx(|ctx| {
+        declare(ctx, &[("x", "Reals")]);
+        let x = parse(ctx, "x");
+        for n in [129, 145] {
+            let source = parse(
+                ctx,
+                &format!("x^{}*({n}*(1+x^2)^2-2*x^2)*exp(1/(1+x^2))/(1+x^2)^2", n - 1),
+            );
+            let primitive = integrate_with(ctx, source, "x", "risch")?;
+            assert!(
+                ctx.is_complete(primitive, Default::default())?,
+                "{}",
+                text(ctx, primitive)
+            );
+            let back = ctx.force(ctx.derivative(primitive, x, DerivativeOptions::default())?)?;
+            for point in ["-1", "1"] {
+                let at = |e| ctx.substitute(e, &[(x, parse(ctx, point))], Default::default());
+                let delta = ctx.add(at(back)?, ctx.multiply(parse(ctx, "-1"), at(source)?)?)?;
+                assert!(match evaluate_closed(ctx, delta, 38)? {
+                    ClosedEvaluation::Real(RealComponent::Exact(q)) => q.is_zero(),
+                    ClosedEvaluation::Real(RealComponent::Enclosed(b)) => b.contains_zero(),
+                    _ => false,
+                });
+            }
+        }
+        Ok(())
+    });
+}
+
+#[test]
+#[ignore = "slow: algebraic logarithmic residues and derivative checking"]
+fn large_constant_residue_polynomials_recover_elementary_primitives() {
+    use crate::engine::*;
+
+    for n in [13, 14] {
+        with_plain_ctx(|ctx| {
+            let x = parse(ctx, "x");
+            let f = parse(ctx, &format!("2*x*exp(x^2)/(1+exp(x^2)^{n})"));
+            let primitive = integrate_with(ctx, f, "x", "risch")?;
+            assert!(
+                ctx.is_complete(primitive, Default::default())?,
+                "{}",
+                text(ctx, primitive)
+            );
+            let checker = ctx.registry().checkers(ctx.operation("integrate").unwrap())[0];
+            let evidence = checker(
+                ctx,
+                &[Value::Expr(f), Value::Expr(x)],
+                &Value::Expr(primitive),
+            )?;
+            assert!(
+                matches!(
+                    evidence,
+                    EvidenceLevel::VerinProved | EvidenceLevel::NumericallyChecked
+                ),
+                "{evidence:?}"
+            );
+            Ok(())
+        });
+    }
+}
+
+#[test]
+#[ignore = "slow: derivative checks for high-degree Risch mode descent"]
+fn nested_risch_equations_keep_high_degree_supplied_by_the_input() {
+    use crate::engine::*;
+    use verin_checking::checkers::{ClosedEvaluation, RealComponent, evaluate_closed};
+    with_plain_ctx(|ctx| {
+        declare(ctx, &[("x", "PositiveReals")]);
+        let x = parse(ctx, "x");
+        for (t, dt) in [("exp(x)", "exp(x)"), ("log(x)", "1/x")] {
+            for n in [129, 133] {
+                let h = format!("2*x-({dt})/(1+{t})^2");
+                let wave = format!("exp(x^2+1/(1+{t}))");
+                let source = parse(
+                    ctx,
+                    &format!("{wave}*(({t}^{n}+1)*({h})+{n}*({dt})*{t}^{})", n - 1),
+                );
+                let answer = integrate_with(ctx, source, "x", "risch")?;
+                assert!(
+                    ctx.is_complete(answer, Default::default())?,
+                    "{}",
+                    text(ctx, answer)
+                );
+                let back = ctx.force(ctx.derivative(answer, x, DerivativeOptions::default())?)?;
+                let at = |e| ctx.substitute(e, &[(x, parse(ctx, "2"))], Default::default());
+                let delta = ctx.add(at(back)?, ctx.multiply(parse(ctx, "-1"), at(source)?)?)?;
+                assert!(match evaluate_closed(ctx, delta, 48)? {
+                    ClosedEvaluation::Real(RealComponent::Exact(q)) => q.is_zero(),
+                    ClosedEvaluation::Real(RealComponent::Enclosed(b)) => b.contains_zero(),
+                    _ => false,
+                });
+                let impossible = parse(
+                    ctx,
+                    &format!("{wave}*(1+({t}^{n}+1)*({h})+{n}*({dt})*{t}^{})", n - 1),
+                );
+                let held = integrate_with(ctx, impossible, "x", "risch")?;
+                let parts = ctx.incomplete_parts(held, Default::default())?;
+                let [part] = parts.as_slice() else {
+                    panic!("{}", text(ctx, held));
+                };
+                let [attempt] = part.attempts.as_slice() else {
+                    panic!("{parts:?}");
+                };
+                assert_eq!(attempt.outcome, "not elementary");
+                assert!(attempt.reason.contains("Risch differential equation"));
+            }
+        }
+        Ok(())
+    });
+}
+
+#[test]
+#[ignore = "slow: derivative replay at high exponential resonances"]
+fn nested_risch_equations_keep_large_resonant_modes_close_to_the_input_degree() {
+    use crate::engine::*;
+    use verin_checking::checkers::{ClosedEvaluation, RealComponent, evaluate_closed};
+    with_plain_ctx(|ctx| {
+        declare(ctx, &[("x", "Reals")]);
+        let x = parse(ctx, "x");
+        for (mode, power) in [(129, "exp(x)^130"), (-133, "1/exp(x)^132")] {
+            let wave = format!("exp(-({mode})*x+1/(1+exp(x)))");
+            let rhs = format!("-({power})/(1+exp(x))^2");
+            let source = parse(ctx, &format!("{wave}*({rhs})"));
+            let answer = integrate_with(ctx, source, "x", "risch")?;
+            assert!(
+                ctx.is_complete(answer, Default::default())?,
+                "{}",
+                text(ctx, answer)
+            );
+            let derivative =
+                ctx.force(ctx.derivative(answer, x, DerivativeOptions::default())?)?;
+            let at = |e| ctx.substitute(e, &[(x, parse(ctx, "0"))], Default::default());
+            let delta = ctx.add(
+                at(derivative)?,
+                ctx.multiply(parse(ctx, "-1"), at(source)?)?,
+            )?;
+            assert!(match evaluate_closed(ctx, delta, 44)? {
+                ClosedEvaluation::Real(RealComponent::Exact(q)) => q.is_zero(),
+                ClosedEvaluation::Real(RealComponent::Enclosed(b)) => b.contains_zero(),
+                _ => false,
+            });
+            let held = integrate_with(ctx, parse(ctx, &format!("{wave}*({rhs}+1)")), "x", "risch")?;
+            let parts = ctx.incomplete_parts(held, Default::default())?;
+            let [part] = parts.as_slice() else {
+                panic!("{}", text(ctx, held))
+            };
+            let [attempt] = part.attempts.as_slice() else {
+                panic!("{parts:?}")
+            };
+            assert_eq!(attempt.outcome, "not elementary");
+        }
+        Ok(())
+    });
+}
+
+#[test]
+#[ignore = "slow: nested limited integration and original derivative check"]
+fn limited_integration_handles_high_order_normal_poles_in_lower_fields() {
+    use crate::engine::*;
+    use verin_checking::checkers::{ClosedEvaluation, RealComponent, evaluate_closed};
+    with_plain_ctx(|ctx| {
+        declare(ctx, &[("x", "PositiveReals")]);
+        let x = parse(ctx, "x");
+        for (t, dt) in [("exp(x)", "exp(x)"), ("log(x)", "1/x")] {
+            for n in [13, 15] {
+                let log = format!("log(2+{t})");
+                let source = format!(
+                    "({dt})/((2+{t})*(1+{t})^{n})-{n}*({dt})*{log}/(1+{t})^{}",
+                    n + 1
+                );
+                let f = parse(ctx, &source);
+                let primitive = integrate_with(ctx, f, "x", "risch")?;
+                assert!(
+                    ctx.is_complete(primitive, Default::default())?,
+                    "{}",
+                    text(ctx, primitive)
+                );
+                let back =
+                    ctx.force(ctx.derivative(primitive, x, DerivativeOptions::default())?)?;
+                for point in ["2", "3"] {
+                    let at = |e| ctx.substitute(e, &[(x, parse(ctx, point))], Default::default());
+                    let delta = ctx.add(at(back)?, ctx.multiply(parse(ctx, "-1"), at(f)?)?)?;
+                    assert!(match evaluate_closed(ctx, delta, 44)? {
+                        ClosedEvaluation::Real(RealComponent::Exact(q)) => q.is_zero(),
+                        ClosedEvaluation::Real(RealComponent::Enclosed(b)) => b.contains_zero(),
+                        _ => false,
+                    });
+                }
+                let held = integrate_with(
+                    ctx,
+                    parse(ctx, &format!("{source}+{log}/(1+{t})")),
+                    "x",
+                    "risch",
+                )?;
+                let parts = ctx.incomplete_parts(held, Default::default())?;
+                let [part] = parts.as_slice() else {
+                    panic!("{}", text(ctx, held));
+                };
+                let [attempt] = part.attempts.as_slice() else {
+                    panic!("{parts:?}");
+                };
+                assert_eq!(attempt.outcome, "not elementary");
+                assert!(attempt.reason.contains("limited logarithmic equation"));
+            }
+        }
+        Ok(())
+    });
+}
+
+#[test]
+#[ignore = "slow: derivative replay for affine integration through a lower exponential"]
+fn affine_logarithmic_modes_preserve_constraints_below_an_exponential() {
+    use crate::engine::*;
+    use verin_checking::checkers::{ClosedEvaluation, RealComponent, evaluate_closed};
+    with_plain_ctx(|ctx| {
+        declare(ctx, &[("x", "PositiveReals")]);
+        let x = parse(ctx, "x");
+        for (n, e, de, l, dl) in [
+            (2, "exp(x)+2", "exp(x)", "log(x)", "1/x"),
+            (3, "exp(x)+1/exp(x)+2", "exp(x)-1/exp(x)", "log(x)", "1/x"),
+            (
+                2,
+                "exp(log(x+1)/2+1/(1+log(x+1)))*(1+log(x+1))+log(x+1)+2",
+                "exp(log(x+1)/2+1/(1+log(x+1)))*(1+log(x+1))*((1/2-1/(1+log(x+1))^2)*(1/(x+1)))+(exp(log(x+1)/2+1/(1+log(x+1)))+1)*(1/(x+1))",
+                "log((x+2)*exp(log(x+1)/2+1/(1+log(x+1))))",
+                "1/(x+2)+((1/2-1/(1+log(x+1))^2)*(1/(x+1)))",
+            ),
+            (
+                2,
+                "exp(log(1+exp(x))/2+1/(1+log(1+exp(x))))*(1+log(1+exp(x)))+log(1+exp(x))+2",
+                "exp(log(1+exp(x))/2+1/(1+log(1+exp(x))))*(1+log(1+exp(x)))*((1/2-1/(1+log(1+exp(x)))^2)*(exp(x)/(1+exp(x))))+(exp(log(1+exp(x))/2+1/(1+log(1+exp(x))))+1)*(exp(x)/(1+exp(x)))",
+                "log((x+2)*exp(log(1+exp(x))/2+1/(1+log(1+exp(x)))))",
+                "1/(x+2)+((1/2-1/(1+log(1+exp(x)))^2)*(exp(x)/(1+exp(x))))",
+            ),
+            (
+                2,
+                "exp(log(2+log(x+1))/2+1/(1+log(2+log(x+1))))*(1+log(2+log(x+1)))+log(2+log(x+1))+2",
+                "exp(log(2+log(x+1))/2+1/(1+log(2+log(x+1))))*(1+log(2+log(x+1)))*((1/2-1/(1+log(2+log(x+1)))^2)*(1/((2+log(x+1))*(x+1))))+(exp(log(2+log(x+1))/2+1/(1+log(2+log(x+1))))+1)*(1/((2+log(x+1))*(x+1)))",
+                "log((x+2)*exp(log(2+log(x+1))/2+1/(1+log(2+log(x+1)))))",
+                "1/(x+2)+((1/2-1/(1+log(2+log(x+1)))^2)*(1/((2+log(x+1))*(x+1))))",
+            ),
+            (
+                2,
+                "exp(x^2+1/(1+log(x+1)))*(1+log(x+1))+log(x+1)+2",
+                "exp(x^2+1/(1+log(x+1)))*(2*x*(1+log(x+1))+(1-1/(1+log(x+1)))/(x+1))+1/(x+1)",
+                "log((x+2)*exp(x^2+1/(1+log(x+1))))",
+                "(1/(x+2)+2*x-1/((x+1)*(1+log(x+1))^2))",
+            ),
+            (
+                2,
+                "exp(log(x+1)+1/(1+log(x+1)))*(1+log(x+1))+log(x+1)+2",
+                "(exp(log(x+1)+1/(1+log(x+1)))*(2+log(x+1)-1/(1+log(x+1)))+1)/(x+1)",
+                "log((x+2)*exp(log(x+1)+1/(1+log(x+1))))",
+                "(1/(x+2)+(1-1/(1+log(x+1))^2)/(x+1))",
+            ),
+            (
+                2,
+                "exp(1/(1+log(x+1)))*(1+log(x+1))+log(x+1)+2",
+                "(exp(1/(1+log(x+1)))*(1-1/(1+log(x+1)))+1)/(x+1)",
+                "log((x+2)*exp(1/(1+log(x+1))))",
+                "(1/(x+2)-1/((x+1)*(1+log(x+1))^2))",
+            ),
+            (
+                3,
+                "1/(exp(1/(1+log(x+1)))*(1+log(x+1)))+log(x+1)+2",
+                "(1-log(x+1)/(exp(1/(1+log(x+1)))*(1+log(x+1))^3))/(x+1)",
+                "log((x+2)*exp(1/(1+log(x+1))))",
+                "(1/(x+2)-1/((x+1)*(1+log(x+1))^2))",
+            ),
+            (
+                2,
+                "exp(1/(1+exp(x)))*exp(x)+exp(x)+2",
+                "(1-exp(x)/(1+exp(x))^2)*exp(1/(1+exp(x)))*exp(x)+exp(x)",
+                "log(x*exp(1/(1+exp(x))))",
+                "(1/x-exp(x)/(1+exp(x))^2)",
+            ),
+            (
+                3,
+                "1/(exp(1/(1+exp(x)))*(1+exp(x)))+2",
+                "-exp(x)^2/(exp(1/(1+exp(x)))*(1+exp(x))^3)",
+                "log(x*exp(1/(1+exp(x))))",
+                "(1/x-exp(x)/(1+exp(x))^2)",
+            ),
+            (
+                2,
+                "exp(exp(x))*exp(x)+exp(x)+2",
+                "(1+exp(x))*exp(exp(x))*exp(x)+exp(x)",
+                "log(x*exp(exp(x)))",
+                "(1/x+exp(x))",
+            ),
+            (
+                3,
+                "1/(exp(exp(x))*(1+exp(x)))+2",
+                "-exp(x)*(2+exp(x))/(exp(exp(x))*(1+exp(x))^2)",
+                "log(x*exp(exp(x)))",
+                "(1/x+exp(x))",
+            ),
+            (
+                2,
+                "exp(x)*exp(x^2)+exp(x)+2",
+                "(1+2*x)*exp(x)*exp(x^2)+exp(x)",
+                "log(x)",
+                "1/x",
+            ),
+            (
+                3,
+                "exp(x^2)*exp(x)/(1+exp(x))+exp(x)+2",
+                "exp(x^2)*exp(x)*(2*x+1/(1+exp(x)))/(1+exp(x))+exp(x)",
+                "log(x)",
+                "1/x",
+            ),
+        ] {
+            let wave = format!("exp(1/(1+{l}))");
+            let rhs = format!(
+                "({de})*({l})^{n}+({e})*({l})^{}*({n}-({l})/(1+{l})^2)*({dl})",
+                n - 1
+            );
+            let source = parse(ctx, &format!("{wave}*({rhs})"));
+            let answer = integrate_with(ctx, source, "x", "risch")?;
+            assert!(
+                ctx.is_complete(answer, Default::default())?,
+                "{}",
+                text(ctx, answer)
+            );
+            let derivative =
+                ctx.force(ctx.derivative(answer, x, DerivativeOptions::default())?)?;
+            let at = |e| ctx.substitute(e, &[(x, parse(ctx, "2"))], Default::default());
+            let delta = ctx.add(
+                at(derivative)?,
+                ctx.multiply(parse(ctx, "-1"), at(source)?)?,
+            )?;
+            assert!(match evaluate_closed(ctx, delta, 46)? {
+                ClosedEvaluation::Real(RealComponent::Exact(q)) => q.is_zero(),
+                ClosedEvaluation::Real(RealComponent::Enclosed(b)) => b.contains_zero(),
+                _ => false,
+            });
+            let held = integrate_with(ctx, parse(ctx, &format!("{wave}*({rhs}+1)")), "x", "risch")?;
+            let parts = ctx.incomplete_parts(held, Default::default())?;
+            let [part] = parts.as_slice() else {
+                panic!("{}", text(ctx, held));
+            };
+            let [attempt] = part.attempts.as_slice() else {
+                panic!("{parts:?}");
+            };
+            assert_eq!(attempt.outcome, "not elementary");
+            assert!(attempt.reason.contains("Risch differential equation"));
+        }
+        Ok(())
+    });
+}
+
+#[test]
+#[ignore = "slow: certified differentiation of generated positive power towers"]
+fn positive_variable_power_towers_differentiate_back() {
+    use crate::engine::*;
+    use verin_checking::checkers::{ClosedEvaluation, RealComponent, evaluate_closed};
+    with_plain_ctx(|ctx| {
+        declare(ctx, &[("x", "PositiveReals")]);
+        let x = parse(ctx, "x");
+        let mut sources = vec!["(1+log(x))*exp(x^x)*x^(2*x)".to_owned()];
+        for base in [2, 3, 5] {
+            for degree in [2, 3, 4] {
+                sources.push(format!("x^{}*{base}^(x^{degree})", degree - 1));
+            }
+            sources.push(format!("{base}^log(x+1)/(x+1)"));
+            sources.push(format!("(1+2*log({base})*x^2)*{base}^(x^2)"));
+            sources.push(format!(
+                "(2*x*log({base})*(1+x^2)-2*x)*{base}^(x^2)/(1+x^2)^2"
+            ));
+        }
+        for source in sources {
+            let f = parse(ctx, &source);
+            let primitive = integrate_with(ctx, f, "x", "risch")?;
+            assert!(ctx.is_complete(primitive, Default::default())?, "{source}");
+            let back = ctx.force(ctx.derivative(primitive, x, DerivativeOptions::default())?)?;
+            for point in ["1/2", "3/2"] {
+                let at = |e| ctx.substitute(e, &[(x, parse(ctx, point))], Default::default());
+                let diff = ctx.add(at(back)?, ctx.multiply(parse(ctx, "-1"), at(f)?)?)?;
+                assert!(
+                    match evaluate_closed(ctx, diff, 44)? {
+                        ClosedEvaluation::Real(RealComponent::Exact(q)) => q.is_zero(),
+                        ClosedEvaluation::Real(RealComponent::Enclosed(ball)) =>
+                            ball.contains_zero(),
+                        _ => false,
+                    },
+                    "{source} at {point}: {}",
+                    text(ctx, diff)
+                );
+            }
+        }
+        Ok(())
+    });
+}
+
+#[test]
+#[ignore = "slow: certified differentiation on both real logarithmic cells"]
+fn real_logarithmic_modes_keep_the_absolute_branch() {
+    use crate::engine::*;
+    use verin_checking::checkers::{ClosedEvaluation, RealComponent, evaluate_closed};
+    with_plain_ctx(|ctx| {
+        declare(ctx, &[("x", "Reals"), ("a", "Reals")]);
+        let x = parse(ctx, "x");
+        let a = parse(ctx, "a");
+        for (source, parameters) in [
+            ("log(abs(x^2-a^2))", &["0", "1", "2"][..]),
+            ("x^2*log(abs((x-a)/(x+a)))", &["0", "1", "2"][..]),
+            ("x*log(abs(x^2-1))^3", &["1"][..]),
+        ] {
+            let f = parse(ctx, source);
+            let primitive = integrate_with(ctx, f, "x", "risch")?;
+            assert!(ctx.is_complete(primitive, Default::default())?, "{source}");
+            let back = ctx.force(ctx.derivative(primitive, x, DerivativeOptions::default())?)?;
+            for parameter in parameters {
+                for point in ["-3", "1/2", "3"] {
+                    let positions = &[(x, parse(ctx, point)), (a, parse(ctx, parameter))];
+                    let at = |e| ctx.substitute(e, positions, Default::default());
+                    let diff = ctx.add(at(back)?, ctx.multiply(parse(ctx, "-1"), at(f)?)?)?;
+                    assert!(
+                        match evaluate_closed(ctx, diff, 44)? {
+                            ClosedEvaluation::Real(RealComponent::Exact(q)) => q.is_zero(),
+                            ClosedEvaluation::Real(RealComponent::Enclosed(ball)) =>
+                                ball.contains_zero(),
+                            _ => false,
+                        },
+                        "{source} at x={point}, a={parameter}: {}",
+                        text(ctx, diff)
+                    );
+                }
+            }
         }
         Ok(())
     });

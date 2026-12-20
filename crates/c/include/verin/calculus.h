@@ -200,6 +200,36 @@ void verin_general_term_options_init(verin_general_term_options* options);
 verin_status verin_general_term(verin_context* ctx, verin_expression series, const verin_general_term_options* options, verin_expression* result);
 
 /*
+ * series_add: Returns the sum of the expansions, keeping only coefficients determined by the input precision.
+ *   series (expression): The first expansion.
+ *   other (expression): An expansion in the same coordinate.
+ * Result (expression): an expression.
+ * No claim: Combines stored coefficients and propagates the input remainder bounds.
+ * No certificate: There is no separate arithmetic certificate for stored series.
+ */
+typedef struct verin_series_add_options {
+    size_t size; /* sizeof(verin_series_add_options), set by verin_series_add_options_init */
+    const verin_call_budget* budget; /* NULL inherits the scope limits. */
+} verin_series_add_options;
+void verin_series_add_options_init(verin_series_add_options* options);
+verin_status verin_series_add(verin_context* ctx, verin_expression series, verin_expression other, const verin_series_add_options* options, verin_expression* result);
+
+/*
+ * series_multiply: Returns the product of the expansions, keeping only coefficients determined by the input precision.
+ *   series (expression): The first expansion.
+ *   other (expression): An expansion in the same coordinate.
+ * Result (expression): an expression.
+ * No claim: Combines stored coefficients and propagates the input remainder bounds.
+ * No certificate: There is no separate arithmetic certificate for stored series.
+ */
+typedef struct verin_series_multiply_options {
+    size_t size; /* sizeof(verin_series_multiply_options), set by verin_series_multiply_options_init */
+    const verin_call_budget* budget; /* NULL inherits the scope limits. */
+} verin_series_multiply_options;
+void verin_series_multiply_options_init(verin_series_multiply_options* options);
+verin_status verin_series_multiply(verin_context* ctx, verin_expression series, verin_expression other, const verin_series_multiply_options* options, verin_expression* result);
+
+/*
  * coefficient_of: Returns the coefficient of `power` in this series expansion: zero for a power below the remainder that does not occur; raises for a power at or beyond the remainder, where the coefficient is not known.
  *   series (expression): A series expansion or polynomial.
  *   power (expression): A power of the expansion variable `t`, such as `x**3`, `x**Rational(1, 2)`, or `1` (with `t = x - a` at a point `a`).

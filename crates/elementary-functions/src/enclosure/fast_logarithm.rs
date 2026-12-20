@@ -1,6 +1,7 @@
 //! High-precision positive real logarithm. Near one, the reduced atanh
-//! series avoids cancellation; elsewhere the arithmetic-geometric mean
-//! replaces the long atanh series at high precision.
+//! series avoids cancellation. At wide precisions, refining a seed
+//! with small log1p corrections avoids both the long atanh series and
+//! the many full-width square roots of the arithmetic-geometric mean.
 
 use verin_arithmetic::{ArithmeticError, Ball, Dyadic, Integer, Rounding};
 use verin_execution::Run;
@@ -9,7 +10,7 @@ use super::balls::{exact, hull, one, scale as scale_ball, widen};
 use super::constants::{CONSTANT_ERROR, logarithm_of_two, pi_ball};
 use super::fast_root::positive_root;
 use super::fast_series;
-use super::fixed::{Result, from_dyadic, power_of_two, quotient, to_ball};
+use super::fixed::{Result, bits, from_dyadic, power_of_two, quotient, shift_right, to_ball};
 use super::logarithm::{normalize, working_scale};
 
 pub(super) const THRESHOLD: u64 = 2_048;
@@ -40,6 +41,8 @@ pub(super) fn positive(x: &Ball, precision: u64, run: &Run) -> Result<Ball> {
         || super::balls::relative_bits(&y.subtract(&Dyadic::ONE)?, precision) >= 24
     {
         reduced_series(&y, k, scale, run)?
+    } else if precision >= 16_384 {
+        refine(&y, k, scale, run)?
     } else {
         reduced_agm(y, k, scale, run)?
     };
@@ -89,15 +92,86 @@ fn short_logarithm(y: &Dyadic, k: i64, scale: u64, run: &Run) -> Result<Option<B
     ))
 }
 
+/// Keep the ratio of two short positive dyadics exact through reduction.
+pub(super) fn short_ratio(
+    a: &Dyadic,
+    b: &Dyadic,
+    precision: u64,
+    run: &Run,
+) -> Result<Option<Ball>> {
+    let (Some(n), Some(d)) = (a.mantissa().to_i64(), b.mantissa().to_i64()) else {
+        return Ok(None);
+    };
+    if !(1..65_536).contains(&n) || !(1..65_536).contains(&d) {
+        return Ok(None);
+    }
+    let (mut n, mut d) = (n as u64, d as u64);
+    let mut k = i128::from(a.exponent()) - i128::from(b.exponent());
+    while 2 * n >= 3 * d {
+        d *= 2;
+        k += 1;
+    }
+    while 4 * n < 3 * d {
+        n *= 2;
+        k -= 1;
+    }
+    let q = n + d;
+    if q > 65_535 {
+        return Ok(None);
+    }
+    let working = precision + 64;
+    let log_two = log_two_multiple(k, working, run)?;
+    if n == d {
+        return Ok(Some(log_two));
+    }
+    let value = super::fast_constants::short_odd_ratio(n.abs_diff(d), q, working, false, run)?;
+    let value = if n < d { value.negate() } else { value };
+    let centre = to_ball(value.shift_left(1), 8, -(working as i64))?;
+    Ok(Some(log_two.add(&centre, working)?))
+}
+
 fn reduced_series(y: &Dyadic, k: i64, scale: u64, run: &Run) -> Result<Ball> {
+    let (sum, error) = log_y(y, scale, run)?;
+    let centre = to_ball(sum, error, -(scale as i64))?;
+    log_two_multiple(k as i128, scale, run)?.add(&centre, scale)
+}
+
+fn log_y(y: &Dyadic, scale: u64, run: &Run) -> Result<(Integer, u64)> {
     let unit = power_of_two(scale);
     let y = from_dyadic(y, scale);
     let z = quotient(&y.subtract(&unit), &y.add(&unit), scale, run)?;
     let (sum, error) = fast_series::odd(&z, scale, false, run)?;
     // Truncating y perturbs log by <2 units; evaluating 2atanh at
     // the truncated z adds <3 units since |z| <= 1/4.
-    let log_y = to_ball(sum.shift_left(1), 2 * error + 5, -(scale as i64))?;
-    log_two_multiple(k as i128, scale, run)?.add(&log_y, scale)
+    Ok((sum.shift_left(1), 2 * error + 5))
+}
+
+/// Refine a lower-precision log l using log(y) = l + log(1+u),
+/// where u = y exp(-l) - 1. The quadratic correction triples the
+/// number of accurate bits, and exp uses the short blocks of l.
+fn refine(y: &Dyadic, k: i64, scale: u64, run: &Run) -> Result<Ball> {
+    let mut width = 2_048;
+    let (mut l, mut error) = log_y(y, width, run)?;
+    while width < scale {
+        // The old truncated argument differs by <1 old unit, and the
+        // log derivative is <2 here. Also |exp(h)-1| <= 2|h| for these
+        // small h, so the log1p tail (<= |u|^3) fits in one next unit.
+        let accurate = width - bits(&Integer::from_u64(2 * (error + 2)));
+        let next = super::fixed::refinement_width(accurate, scale);
+        l = l.shift_left(next - width);
+        let (inverse, e) = super::fast_exponential::burst(&l.negate(), next, run)?;
+        let arg = from_dyadic(y, next);
+        let u = shift_right(&arg.multiply(&inverse, run)?, next).subtract(&power_of_two(next));
+        let correction = u.subtract(&shift_right(&u.multiply(&u, run)?, next + 1));
+        l = l.add(&correction);
+        // Multiplication by y (< 3/2) and truncation cost <= 2e+1.
+        // The derivative of u - u²/2 is <2; also cover its truncation
+        // and Taylor tail, and <2 units for truncating the input.
+        error = 4 * e + 6;
+        width = next;
+    }
+    let centre = to_ball(l, error, -(scale as i64))?;
+    log_two_multiple(k as i128, scale, run)?.add(&centre, scale)
 }
 
 /// For b = 2^-m/y, DLMF 19.8.5 and 19.12.1/3 give

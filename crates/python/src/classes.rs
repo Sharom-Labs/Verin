@@ -43,6 +43,7 @@ pub(crate) enum Kind {
     RingElement,
     Indeterminate,
     LazySolution,
+    LazySeriesExpansion,
     Integer,
     Rational,
     Float,
@@ -58,6 +59,10 @@ pub(crate) enum Kind {
     FunctionCall,
     Condition,
     SetExpression,
+    Interval,
+    FiniteSet,
+    ImageSet,
+    SeriesExpansion,
     Matrix,
     Solution,
     OffsetScale,
@@ -109,6 +114,11 @@ macro_rules! lazy_class {
 lazy_class!(_LazyExpression, Expression);
 lazy_class!(_LazyMatrix, Matrix);
 lazy_class!(_LazySolution, Solution);
+lazy_class!(_LazySeriesExpansion, SeriesExpansion);
+
+/// A series value with known coefficients and a remainder (or deferred coefficients).
+#[pyclass(module = "verin", extends = Expression, subclass, frozen)]
+pub(crate) struct SeriesExpansion {}
 
 /// Every number.
 #[pyclass(module = "verin", name = "Number", extends = Expression, subclass, frozen)]
@@ -195,6 +205,16 @@ pub(crate) struct SetExpression {
 
 #[pymethods]
 impl SetExpression {
+    fn __sub__(&self, _other: &Bound<'_, PyAny>) -> PyResult<()> {
+        Err(pyo3::exceptions::PyTypeError::new_err(
+            "use A.difference(B) to subtract sets",
+        ))
+    }
+
+    fn __rsub__(&self, other: &Bound<'_, PyAny>) -> PyResult<()> {
+        self.__sub__(other)
+    }
+
     #[getter]
     fn _is_ring(&self) -> bool {
         matches!(self.kind, Kind::Ring | Kind::Field | Kind::PolynomialRing)
@@ -204,6 +224,18 @@ impl SetExpression {
         self.kind == Kind::Field
     }
 }
+
+/// A real interval, with optional open endpoints.
+#[pyclass(module = "verin", name = "Interval", extends = SetExpression, frozen)]
+pub(crate) struct Interval {}
+
+/// An explicitly listed set of elements.
+#[pyclass(module = "verin", name = "FiniteSet", extends = SetExpression, frozen)]
+pub(crate) struct FiniteSet {}
+
+/// The image of one or more parameters over their declared domains.
+#[pyclass(module = "verin", extends = SetExpression, frozen)]
+pub(crate) struct ImageSet {}
 
 /// An explicit matrix: `Matrix([[1, 2], [3, 4]])` (its constructor is set
 /// from Python). `*` is the matrix product.
@@ -289,6 +321,12 @@ pub(crate) fn wrap(
                 .add_subclass(Indeterminate {}),
         )),
         Kind::Expression => any(Py::new(py, base)),
+        Kind::SeriesExpansion => any(Py::new(py, base.add_subclass(SeriesExpansion {}))),
+        Kind::LazySeriesExpansion => any(Py::new(
+            py,
+            base.add_subclass(SeriesExpansion {})
+                .add_subclass(_LazySeriesExpansion {}),
+        )),
         Kind::LazyExpression => any(Py::new(py, base.add_subclass(_LazyExpression {}))),
         Kind::LazyMatrix => any(Py::new(
             py,
@@ -334,6 +372,21 @@ pub(crate) fn wrap(
         Kind::SetExpression | Kind::Ring | Kind::Field => {
             any(Py::new(py, base.add_subclass(SetExpression { kind })))
         }
+        Kind::Interval => any(Py::new(
+            py,
+            base.add_subclass(SetExpression { kind })
+                .add_subclass(Interval {}),
+        )),
+        Kind::FiniteSet => any(Py::new(
+            py,
+            base.add_subclass(SetExpression { kind })
+                .add_subclass(FiniteSet {}),
+        )),
+        Kind::ImageSet => any(Py::new(
+            py,
+            base.add_subclass(SetExpression { kind })
+                .add_subclass(ImageSet {}),
+        )),
         Kind::Matrix => any(Py::new(py, base.add_subclass(Matrix {}))),
         Kind::Solution => any(Py::new(py, base.add_subclass(Solution {}))),
         Kind::OffsetScale => any(Py::new(py, base.add_subclass(OffsetScale {}))),
@@ -384,6 +437,7 @@ fn class_of(ctx: &Ctx<'_>, e: Expr, node: NodeKind) -> Result<Kind, Error> {
                 "matrix_in_ring" | "matrix_add" | "matrix_multiply" | "matrix_exp" | "matrix_power"
                 | "inverse" | "transpose" | "linear_solve",
             ) => Kind::Matrix,
+            Some("truncated_series") => Kind::SeriesExpansion,
             Some("PolynomialRing") => Kind::PolynomialRing,
             Some("Indeterminate") => Kind::Indeterminate,
             Some("ring_element" | "ring_partial") => Kind::RingElement,
@@ -411,6 +465,7 @@ fn class_of(ctx: &Ctx<'_>, e: Expr, node: NodeKind) -> Result<Kind, Error> {
         {
             Some(verin::PendingClass::Matrix) => Kind::LazyMatrix,
             Some(verin::PendingClass::Solution) => Kind::LazySolution,
+            Some(verin::PendingClass::SeriesExpansion) => Kind::LazySeriesExpansion,
             _ => Kind::LazyExpression,
         },
     })
@@ -501,31 +556,33 @@ const CONDITIONS: [BuiltinFunction; 15] = [
 ];
 
 /// The functions whose calls are sets, by registered name.
-const SETS: &[&str] = &[
-    "Functions",
-    "Naturals",
-    "Integers",
-    "Rationals",
-    "Reals",
-    "Complexes",
-    "ExtendedReals",
-    "ExtendedComplexes",
-    "PositiveReals",
-    "NonnegativeReals",
-    "NegativeReals",
-    "NonpositiveReals",
-    "Interval",
-    "FiniteSet",
-    "Union",
-    "ImageSet",
+const SETS: &[(&str, Kind)] = &[
+    ("Functions", Kind::SetExpression),
+    ("Naturals", Kind::SetExpression),
+    ("Integers", Kind::SetExpression),
+    ("Rationals", Kind::SetExpression),
+    ("Reals", Kind::SetExpression),
+    ("Complexes", Kind::SetExpression),
+    ("ExtendedReals", Kind::SetExpression),
+    ("ExtendedComplexes", Kind::SetExpression),
+    ("PositiveReals", Kind::SetExpression),
+    ("NonnegativeReals", Kind::SetExpression),
+    ("NegativeReals", Kind::SetExpression),
+    ("NonpositiveReals", Kind::SetExpression),
+    ("Interval", Kind::Interval),
+    ("FiniteSet", Kind::FiniteSet),
+    ("union", Kind::SetExpression),
+    ("intersection", Kind::SetExpression),
+    ("difference", Kind::SetExpression),
+    ("ImageSet", Kind::ImageSet),
 ];
 
-fn set_functions() -> &'static [FunctionId] {
-    static IDS: OnceLock<Vec<FunctionId>> = OnceLock::new();
+fn set_functions() -> &'static [(FunctionId, Kind)] {
+    static IDS: OnceLock<Vec<(FunctionId, Kind)>> = OnceLock::new();
     IDS.get_or_init(|| {
         let registry = verin::registry();
         SETS.iter()
-            .filter_map(|name| registry.function(name))
+            .filter_map(|(name, class)| registry.function(name).map(|id| (id, *class)))
             .collect()
     })
 }
@@ -559,8 +616,8 @@ fn call_kind(function: FunctionId) -> Kind {
         Kind::InfiniteValue
     } else if CONDITIONS.iter().any(|f| f.id() == function) {
         Kind::Condition
-    } else if set_functions().contains(&function) {
-        Kind::SetExpression
+    } else if let Some((_, kind)) = set_functions().iter().find(|(id, _)| *id == function) {
+        *kind
     } else if Some(function) == complex_interval_function() {
         Kind::ComplexInterval
     } else if Some(function) == matrix_function() {

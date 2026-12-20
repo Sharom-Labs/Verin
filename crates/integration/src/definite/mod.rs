@@ -6,8 +6,10 @@ use verin_kernel::{
 };
 
 mod continuity;
+mod contour;
 mod path;
 mod symbolic;
+pub use contour::{numeric_log::NumericLogRay, numeric_wave::NumericWavePanel};
 
 use verin_rewriting::binder;
 
@@ -152,15 +154,28 @@ pub(super) fn integrate(
     let names = variables.iter().map(|&(name, _)| name).collect::<Vec<_>>();
     if let [(variable, domain)] = variables.as_slice()
         && let Some(path) = path::Path::read(ctx, over)?
-        && let Some(value) =
-            symbolic::integrate(ctx, body, *variable, *domain, path, problem, method)?
     {
-        return if matches!(ctx.view(value)?, NodeView::Call { function, .. } if ctx.registry().function("no_limit") == Some(function))
-        {
-            binder::with_names(ctx, value, &names)
+        let auto = method == "auto";
+        let contour_first = auto && contour::prefers_contour(ctx, body, path)?;
+        let mut value = if contour_first {
+            contour::integrate(ctx, body, *variable, *domain, path, problem)?
         } else {
-            Ok(value)
+            None
         };
+        if value.is_none() {
+            value = symbolic::integrate(ctx, body, *variable, *domain, path, problem, method)?;
+        }
+        if value.is_none() && auto && !contour_first {
+            value = contour::integrate(ctx, body, *variable, *domain, path, problem)?;
+        }
+        if let Some(value) = value {
+            return if matches!(ctx.view(value)?, NodeView::Call { function, .. } if ctx.registry().function("no_limit") == Some(function))
+            {
+                binder::with_names(ctx, value, &names)
+            } else {
+                Ok(value)
+            };
+        }
     }
     binder::with_names(ctx, problem, &names)
 }
@@ -279,6 +294,61 @@ pub struct NumericPath {
     pub lower: Option<verin_kernel::Rational>,
     pub upper: Option<verin_kernel::Rational>,
     pub reversed: bool,
+}
+
+impl NumericPath {
+    /// Bounded real panels and rigorously bounded tails for real linear
+    /// exponential, sine, and cosine weights on rational rays.
+    #[doc(hidden)]
+    pub fn weighted_panels(
+        &self,
+        ctx: &Ctx<'_>,
+        bits: u64,
+    ) -> Result<Option<Vec<NumericWavePanel>>, Error> {
+        contour::numeric_wave::panels(
+            ctx,
+            self.body,
+            self.lower.as_ref(),
+            self.upper.as_ref(),
+            bits,
+        )
+    }
+
+    /// Euler components of an imaginary affine exponential on an improper ray.
+    #[doc(hidden)]
+    pub fn complex_wave_parts(&self, ctx: &Ctx<'_>) -> Result<Option<[(Expr, bool); 2]>, Error> {
+        if self.lower.is_some() && self.upper.is_some() {
+            return Ok(None);
+        }
+        contour::numeric_wave::complex_parts(
+            ctx,
+            self.body,
+            self.lower.is_none() && self.upper.is_none(),
+        )
+    }
+
+    /// Rational logarithm rays with no branch point or pole on the ray.
+    #[doc(hidden)]
+    pub fn logarithmic_rays(
+        &self,
+        ctx: &Ctx<'_>,
+        bits: u64,
+    ) -> Result<Option<Vec<NumericLogRay>>, Error> {
+        contour::numeric_log::rays(
+            ctx,
+            self.body,
+            self.lower.as_ref(),
+            self.upper.as_ref(),
+            bits,
+        )
+    }
+
+    /// Rational improper integrals on compact unit panels for certified
+    /// quadrature, independent of the symbolic contour result.
+    #[doc(hidden)]
+    pub fn rational_unit_panels(&self, ctx: &Ctx<'_>) -> Result<Option<Vec<Expr>>, Error> {
+        contour::unit_panels(ctx, self.body, self.lower.as_ref(), self.upper.as_ref())
+    }
 }
 
 #[doc(hidden)]

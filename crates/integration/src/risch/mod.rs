@@ -2,11 +2,16 @@
 //! integrator; only admit an extension after a structure check. A failed
 //! recognition/reduction is *not* evidence of non-elementarity.
 mod base;
+pub(crate) use base::reduce as reduce_exponential;
 mod change;
+mod constants;
 mod exponentials;
+mod linear_log;
 mod negative;
 pub(crate) use negative::obstruction;
 mod modes;
+mod nested;
+mod powers;
 mod tower;
 mod trig;
 
@@ -90,7 +95,7 @@ fn collect(
     e: Expr,
     heads: &mut Vec<(Expr, Expr, bool)>,
 ) -> Result<(), Error> {
-    if !dep.mentions(ctx, e)? {
+    if e == dep.variable() || !dep.mentions(ctx, e)? {
         return Ok(());
     }
     if let NodeView::Call {
@@ -189,25 +194,132 @@ fn extension(b: &Builder<'_, '_>, e: Expr) -> Result<Option<Expr>, Error> {
         if let Some(v) = tower::integrate(b, e, t, u, exp)? {
             return Ok(Some(v));
         }
+        if !exp && let tower::Decision::Elementary(v) = tower::decide_absolute(b, e, t, u)? {
+            return Ok(Some(v));
+        }
     } else if let Some(v) = change::dependent(b, e, &heads)? {
+        return Ok(Some(v));
+    }
+    let split_sum = heads.len() > 1
+        && matches!(b.ctx.view(e)?,NodeView::Call{function,..} if function==B::Add.id());
+    // Dependent affine exponentials have a cheap common coordinate.
+    // Do not try to adjoin them independently before that reduction.
+    let tried_affine = heads.len() > 1 && !split_sum && heads.iter().all(|h| h.2);
+    if tried_affine && let Some(v) = exponentials::integrate(b, e, &heads)? {
+        return Ok(Some(v));
+    }
+    if let tower::Decision::Elementary(v) = nested::decide(b, e, &heads)? {
         return Ok(Some(v));
     }
     // A sum of distinct monomials falls through to linearity. Trying
     // every differential against the *whole* sum would be quadratic.
-    if heads.len() > 1
-        && matches!(b.ctx.view(e)?,NodeView::Call{function,..} if function==B::Add.id())
-    {
+    if split_sum {
         return Ok(None);
     }
     if let Some(v) = change::pullback(b, e)? {
         return Ok(Some(v));
     }
-    exponentials::integrate(b, e, &heads)
+    if tried_affine {
+        Ok(None)
+    } else {
+        exponentials::integrate(b, e, &heads)
+    }
 }
 pub(crate) fn integrate(i: &Integrator<'_, '_>, e: Expr) -> Result<Option<Expr>, Error> {
-    match solve(&i.builder(vec![])?, e) {
+    let b = i.builder(vec![])?;
+    let solve_power = || {
+        if let Some(v) = solve(&b, e)? {
+            return Ok(Some(v));
+        }
+        let normalized = powers::normalize(&b, e)?;
+        if let Some(normalized) = normalized {
+            if let Some(v) = solve(&b, normalized)? {
+                return Ok(Some(v));
+            }
+            if let Some(v) = change::exponential_differential(&b, normalized)? {
+                return Ok(Some(v));
+            }
+        }
+        match constants::polynomial_exponential(&b, normalized.unwrap_or(e))? {
+            tower::Decision::Elementary(v) => Ok(Some(v)),
+            tower::Decision::NonElementary(_) => Ok(None),
+            tower::Decision::Unsupported => linear_log::integrate(i, &b, e),
+        }
+    };
+    match solve_power() {
         Ok(Some(answer)) => i.with_derivative_guards(answer).map(Some),
         Err(error) if crate::field::is_not_a_field(&error) => Ok(None),
         other => other,
+    }
+}
+
+/// Replay the exact decision on a held integral, not an annotation supplied
+/// by the caller. This also works after loading the expression from a cache.
+pub(crate) fn attempts(ctx: &Ctx<'_>, arguments: &[Value]) -> Result<Value, Error> {
+    let empty = || Ok(Value::List(vec![]));
+    let [Value::Expr(part)] = arguments else {
+        return empty();
+    };
+    let NodeView::Call {
+        function,
+        arguments: [e, x],
+    } = ctx.view(*part)?
+    else {
+        return empty();
+    };
+    if Some(function) != ctx.registry().function(crate::INTEGRAL)
+        || !matches!(ctx.view(*x)?, NodeView::Symbol(_))
+    {
+        return empty();
+    }
+    let builder = Builder {
+        ctx,
+        variable: *x,
+        parameters: vec![],
+        real: false,
+    };
+    let decide = |e| {
+        let mut heads = Vec::new();
+        collect(ctx, &mut Dependence::new(*x), e, &mut heads)?;
+        match heads.as_slice() {
+            &[(t, u, exp)] => {
+                let direct = tower::decide(&builder, e, t, u, exp)?;
+                if !matches!(direct, tower::Decision::Unsupported) {
+                    return Ok(direct);
+                }
+                if !exp {
+                    let absolute = tower::decide_absolute(&builder, e, t, u)?;
+                    if !matches!(absolute, tower::Decision::Unsupported) {
+                        return Ok(absolute);
+                    }
+                }
+                nested::decide(&builder, e, &heads)
+            }
+            _ => nested::decide(&builder, e, &heads),
+        }
+    };
+    let decision = (|| {
+        let direct = decide(*e)?;
+        if !matches!(direct, tower::Decision::Unsupported) {
+            return Ok(direct);
+        }
+        let normalized = powers::normalize(&builder, *e)?;
+        if let Some(normalized) = normalized {
+            let normalized_decision = decide(normalized)?;
+            if !matches!(normalized_decision, tower::Decision::Unsupported) {
+                return Ok(normalized_decision);
+            }
+        }
+        constants::polynomial_exponential(&builder, normalized.unwrap_or(*e))
+    })();
+    match decision {
+        Ok(tower::Decision::NonElementary(reason)) => Ok(Value::List(vec![Value::List(vec![
+            Value::Text("risch".into()),
+            Value::Text("not elementary".into()),
+            Value::Text(reason.to_string()),
+        ])])),
+        Ok(_) => empty(),
+        Err(error) if crate::field::is_not_a_field(&error) => empty(),
+        Err(error) => Err(error),
     }
 }

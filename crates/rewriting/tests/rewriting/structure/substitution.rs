@@ -84,6 +84,11 @@ fn bound_symbols_are_not_replaced_and_never_captured() {
             result,
             ctx.construct_builtin(BuiltinFunction::ForAll, &[x, expected_body])?
         );
+        // The same body is shared with a position where x is free.
+        let combined = tuple(ctx, &[body, bound]);
+        let both = substitute(ctx, combined, &[(x, int(ctx, 1)), (y, int(ctx, 2))])?;
+        let free = relation(ctx, BuiltinFunction::Equal, int(ctx, 3), zero);
+        assert_eq!(both, tuple(ctx, &[free, result]));
         let captured = substitute(ctx, bound, &[(y, x)]).unwrap_err();
         assert!(matches!(captured.kind, ErrorKind::InvalidArgument { .. }));
         Ok(())

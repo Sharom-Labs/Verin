@@ -109,3 +109,17 @@ fn successive_irrational_fibres_keep_the_right_real_branches() {
         Ok(())
     });
 }
+
+#[test]
+fn a_nonzero_residual_excludes_the_vanishing_pivot_fibre() {
+    use crate::engine::*;
+    with_ctx(|ctx| {
+        let result = solve_with(ctx, "(t^2 - 1)*y = 3", "t, y", "auto")?;
+        assert!(ctx.is_complete(result, IsCompleteOptions::default())?);
+        let actual = ctx.solution_set(result, Default::default())?;
+        let expected = parse(ctx, "ImageSet((t, 3/(t^2 - 1)), t, where=t^2 - 1 != 0)");
+        assert_eq!(actual, expected, "{}", text(ctx, actual));
+        assert_eq!(parse(ctx, &text(ctx, actual)), actual);
+        Ok(())
+    });
+}

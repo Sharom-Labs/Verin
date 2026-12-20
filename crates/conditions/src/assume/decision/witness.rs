@@ -107,26 +107,44 @@ pub(super) fn find(
             }
         }
     }
-    let mut choices = Vec::new();
-    for &(s, domain) in &symbols {
-        let mut local = Vec::new();
-        if let Some(set) = domain {
-            interval_points(ctx, set, &mut local)?;
-            if let [lo, hi] = local.as_slice() {
-                let half = ctx.rational(Rational::new(
-                    Integer::ONE,
-                    Integer::from_i64(2),
-                    ctx.run(),
-                )?)?;
-                let midpoint = ctx.multiply(ctx.add(*lo, *hi)?, half)?;
-                local.insert(0, midpoint);
+    let test = PointTest {
+        ctx,
+        guards,
+        target,
+        condition,
+        wanted,
+    };
+    let mut values = IdMap::default();
+    if let [(symbol, domain)] = symbols.as_slice() {
+        // With one symbol the grid is just a list. Check domain membership
+        // and try points in order, rather than filtering the entire list
+        // before the first attempt. An early witness ends the search.
+        let local = local_points(ctx, *domain)?;
+        let mut seen = IdSet::default();
+        let mut tried = 0;
+        for &point in local.iter().chain(&points) {
+            ctx.check()?;
+            if !seen.insert(point) || !admits(ctx, *domain, point)? {
+                continue;
+            }
+            values.clear();
+            values.insert(*symbol, point);
+            if test.check(&mut values)? {
+                return Ok(true);
+            }
+            tried += 1;
+            if tried == 128 {
+                break;
             }
         }
+        return Ok(false);
+    }
+    let mut choices = Vec::new();
+    for &(s, domain) in &symbols {
+        let local = local_points(ctx, domain)?;
         let mut allowed = Vec::new();
         for &p in local.iter().chain(&points) {
-            if let Some(set) = domain
-                && !member(ctx, p, set)?
-            {
+            if !admits(ctx, domain, p)? {
                 continue;
             }
             if !allowed.contains(&(s, p)) {
@@ -149,42 +167,80 @@ pub(super) fn find(
     for trial in 0..(count.min(128 - diagonal) + diagonal) {
         ctx.check()?;
         let mut index = trial.saturating_sub(diagonal);
-        let mut values = IdMap::default();
+        values.clear();
         for candidates in &choices {
             let rank = if trial < diagonal { trial } else { index };
             let (s, p) = candidates[rank % candidates.len()];
             values.insert(s, p);
             index /= candidates.len();
         }
-        let mut eval = |e| evaluate(ctx, e, &mut values);
+        if test.check(&mut values)? {
+            return Ok(true);
+        }
+    }
+    Ok(false)
+}
+
+fn local_points(ctx: &Ctx<'_>, domain: Option<Expr>) -> Result<Vec<Expr>, Error> {
+    let mut local = Vec::new();
+    if let Some(set) = domain {
+        interval_points(ctx, set, &mut local)?;
+        if let [lo, hi] = local.as_slice() {
+            let half = ctx.rational(Rational::new(
+                Integer::ONE,
+                Integer::from_i64(2),
+                ctx.run(),
+            )?)?;
+            let midpoint = ctx.multiply(ctx.add(*lo, *hi)?, half)?;
+            local.insert(0, midpoint);
+        }
+    }
+    Ok(local)
+}
+
+fn admits(ctx: &Ctx<'_>, domain: Option<Expr>, point: Expr) -> Result<bool, Error> {
+    match domain {
+        Some(set) => member(ctx, point, set),
+        None => Ok(true),
+    }
+}
+
+struct PointTest<'c, 'w> {
+    ctx: &'c Ctx<'w>,
+    guards: &'c [Expr],
+    target: Option<Expr>,
+    condition: Expr,
+    wanted: Truth,
+}
+
+impl PointTest<'_, '_> {
+    fn check(&self, values: &mut IdMap<Expr, Expr>) -> Result<bool, Error> {
+        let mut eval = |e| evaluate(self.ctx, e, values);
         let mut check = || -> Result<bool, Error> {
-            for &g in guards {
+            for &g in self.guards {
                 let Some(g) = eval(g)? else { return Ok(false) };
-                if decide(ctx, g)? != Truth::True {
+                if decide(self.ctx, g)? != Truth::True {
                     return Ok(false);
                 }
             }
-            if let Some(t) = target
+            if let Some(t) = self.target
                 && eval(t)?.is_none()
             {
                 return Ok(false);
             }
-            let Some(test) = eval(condition)? else {
+            let Some(test) = eval(self.condition)? else {
                 return Ok(false);
             };
-            Ok(decide(ctx, test)? == wanted)
+            Ok(decide(self.ctx, test)? == self.wanted)
         };
         match check() {
-            Ok(true) => return Ok(true),
-            Ok(false)
-            | Err(Error {
+            Err(Error {
                 kind: ErrorKind::Undefined { .. },
                 ..
-            }) => {}
-            Err(e) => return Err(e),
+            }) => Ok(false),
+            result => result,
         }
     }
-    Ok(false)
 }
 
 fn interval_points(ctx: &Ctx<'_>, set: Expr, points: &mut Vec<Expr>) -> Result<(), Error> {
@@ -216,6 +272,52 @@ fn number(ctx: &Ctx<'_>, e: Expr) -> Result<bool, Error> {
         }
         _ => false,
     })
+}
+
+/// Sets supported by the exact witness path. The set and all its operands
+/// must be closed and defined at the candidate point.
+fn closed_set(ctx: &Ctx<'_>, set: Expr, remaining: u8) -> Result<bool, Error> {
+    if remaining == 0 {
+        return Ok(false);
+    }
+    let NodeView::Call {
+        function,
+        arguments,
+    } = ctx.view(set)?
+    else {
+        return Ok(false);
+    };
+    if arguments.is_empty() {
+        return Ok(true);
+    }
+    let Some(descriptor) = ctx.registry().function_descriptor(function) else {
+        return Ok(false);
+    };
+    if !descriptor.decorations.is_empty() {
+        return Ok(false);
+    }
+    match (descriptor.name.as_str(), arguments) {
+        ("Interval", &[lo, hi, _, _]) => Ok(number(ctx, lo)? && number(ctx, hi)?),
+        ("FiniteSet", members) => {
+            for &member in members {
+                ctx.check()?;
+                if !number(ctx, member)? {
+                    return Ok(false);
+                }
+            }
+            Ok(true)
+        }
+        ("union" | "intersection" | "difference", parts) => {
+            for &part in parts {
+                ctx.check()?;
+                if !closed_set(ctx, part, remaining - 1)? {
+                    return Ok(false);
+                }
+            }
+            Ok(true)
+        }
+        _ => Ok(false),
+    }
 }
 
 /// No opaque calls: even a known sign does not imply definedness. Only
@@ -267,26 +369,8 @@ fn evaluate(ctx: &Ctx<'_>, e: Expr, memo: &mut IdMap<Expr, Expr>) -> Result<Opti
             return Ok(None);
         }
         let set = arguments[1];
-        match ctx.view(set)? {
-            NodeView::Call { arguments: [], .. } => {}
-            NodeView::Call {
-                function,
-                arguments: [a, b, _, _],
-            } if Some(function) == ctx.registry().function("Interval")
-                && number(ctx, *a)?
-                && number(ctx, *b)? => {}
-            NodeView::Call {
-                function,
-                arguments,
-            } if Some(function) == ctx.registry().function("FiniteSet") => {
-                for &member in arguments {
-                    ctx.check()?;
-                    if !number(ctx, member)? {
-                        return Ok(None);
-                    }
-                }
-            }
-            _ => return Ok(None),
+        if !closed_set(ctx, set, 64)? {
+            return Ok(None);
         }
         return ctx.construct_builtin(F::Element, &[p, set]).map(Some);
     }

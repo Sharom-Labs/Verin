@@ -61,6 +61,15 @@ pub(super) fn order(ctx: &Ctx<'_>, series: Expr) -> Result<Option<Expr>, Error> 
     })
 }
 
+pub(super) fn source(ctx: &Ctx<'_>, e: Expr) -> Result<Option<(Place, Vec<Value>)>, Error> {
+    if !matches!(ctx.view(e)?, NodeView::Pending(_)) {
+        return Ok(None);
+    }
+    ctx.with_unbounded::<Memo, _>(e, operation(ctx)?, |ctx, spec, _| {
+        Ok((place(ctx, spec)?, spec.arguments.clone()))
+    })
+}
+
 fn place(ctx: &Ctx<'_>, spec: &PendingSpec) -> Result<Place, Error> {
     let [_, Value::Expr(variable), at, _, Value::Text(side)] = spec.arguments.as_slice() else {
         return Err(internal());

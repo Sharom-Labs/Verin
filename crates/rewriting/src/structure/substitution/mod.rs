@@ -76,8 +76,9 @@ pub fn substitute_exact(
     Rebuild {
         ctx,
         heads: Heads::of(ctx)?,
+        names_head: ctx.registry().function(crate::binder::NAMES),
+        memo: map.clone(),
         map,
-        memo: IdMap::default(),
     }
     .run(e)
 }
@@ -94,31 +95,34 @@ fn invalid(message: &str) -> Error {
 struct Rebuild<'c, 'w> {
     ctx: &'c Ctx<'w>,
     heads: Heads,
+    names_head: Option<verin_kernel::FunctionId>,
+    // Seed the memo with replacements. Keep the original map separately
+    // for binders, which start a new memo with only the visible keys.
     map: IdMap<Expr, Expr>,
     memo: IdMap<Expr, Expr>,
 }
 
 impl Rebuild<'_, '_> {
     fn run(&mut self, e: Expr) -> Result<Expr, Error> {
-        if let Some(&value) = self.map.get(&e) {
-            return Ok(value);
-        }
         if let Some(&done) = self.memo.get(&e) {
             return Ok(done);
         }
-        if self.memo.len().is_multiple_of(1024) {
+        if (self.memo.len() - self.map.len()).is_multiple_of(1024) {
             self.ctx.check()?;
         }
         let ctx = self.ctx;
-        if let Some((value, names)) = crate::binder::names(ctx, e)? {
-            let updated = self.run(value)?;
-            return if updated == value {
-                Ok(e)
-            } else {
-                crate::binder::with_names(ctx, updated, names)
-            };
-        }
         let result = match ctx.view(e)? {
+            NodeView::Call {
+                function,
+                arguments: [value, names @ ..],
+            } if Some(function) == self.names_head => {
+                let updated = self.run(*value)?;
+                if updated == *value {
+                    e
+                } else {
+                    crate::binder::with_names(ctx, updated, names)?
+                }
+            }
             NodeView::Call {
                 function,
                 arguments,
@@ -236,8 +240,9 @@ impl Rebuild<'_, '_> {
         let mut rebuild = Rebuild {
             ctx,
             heads: self.heads,
+            names_head: self.names_head,
+            memo: inner.clone(),
             map: inner,
-            memo: IdMap::default(),
         };
         let new_body = rebuild.run(body)?;
         if new_body == body {

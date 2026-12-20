@@ -41,6 +41,11 @@ pub fn argument(kind: Type) -> Argument {
         | Type::PatternMatch
         | Type::Matrix
         | Type::Solution
+        | Type::SetExpression
+        | Type::Interval
+        | Type::FiniteSet
+        | Type::ImageSet
+        | Type::SeriesExpansion
         | Type::Condition
         | Type::Operator
         | Type::Float
@@ -65,6 +70,11 @@ pub fn argument(kind: Type) -> Argument {
             | Type::PatternMatch
             | Type::Matrix
             | Type::Solution
+            | Type::SetExpression
+            | Type::Interval
+            | Type::FiniteSet
+            | Type::ImageSet
+            | Type::SeriesExpansion
             | Type::Condition
             | Type::Operator
             | Type::Float
@@ -123,6 +133,11 @@ pub fn output(kind: Type) -> Output {
         | Type::PatternMatch
         | Type::Matrix
         | Type::Solution
+        | Type::SetExpression
+        | Type::Interval
+        | Type::FiniteSet
+        | Type::ImageSet
+        | Type::SeriesExpansion
         | Type::Condition
         | Type::Operator
         | Type::Float
@@ -146,6 +161,11 @@ pub fn output(kind: Type) -> Output {
             | Type::PatternMatch
             | Type::Matrix
             | Type::Solution
+            | Type::SetExpression
+            | Type::Interval
+            | Type::FiniteSet
+            | Type::ImageSet
+            | Type::SeriesExpansion
             | Type::Condition
             | Type::Operator
             | Type::Float
@@ -181,6 +201,11 @@ pub fn spelling(kind: Type) -> String {
         | Type::PatternMatch
         | Type::Matrix
         | Type::Solution
+        | Type::SetExpression
+        | Type::Interval
+        | Type::FiniteSet
+        | Type::ImageSet
+        | Type::SeriesExpansion
         | Type::NamedConstant => "expression".to_owned(),
         Type::Condition => "condition".to_owned(),
         Type::Operator => "operator".to_owned(),

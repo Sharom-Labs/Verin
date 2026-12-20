@@ -512,13 +512,145 @@ int main(void) {
     CHECK(verin_derivative(ctx, primitive, x, NULL, &back) == VERIN_OK);
     CHECK(back == monomial);
 
+    /* A proof of non-elementarity is a search record on the held part. */
+    verin_integrate_options_init(&integration);
+    integration.method = VERIN_INTEGRATE_METHOD_RISCH;
+    const char* obstructions[] = {"x*exp(exp(x))", "1/(1+log(x)^13)", "2^(x^2)"};
+    for (size_t i = 0; i < sizeof(obstructions) / sizeof(obstructions[0]); ++i) {
+        CHECK(verin_integrate(ctx, parse(ctx, obstructions[i]), x, &integration, &primitive) == VERIN_OK);
+        verin_value* diagnostics = NULL;
+        CHECK(verin_incomplete_parts(ctx, primitive, NULL, &diagnostics) == VERIN_OK);
+        const verin_value* attempts = verin_value_list_item(verin_value_list_item(diagnostics, 0), 3);
+        CHECK(verin_value_list_length(attempts) == 1);
+        const verin_attempt* attempt = verin_value_list_item(attempts, 0);
+        char* outcome = NULL;
+        size_t outcome_length = 0;
+        CHECK(verin_value_text(verin_value_list_item(attempt, 1), &outcome, &outcome_length) == VERIN_OK);
+        CHECK(strcmp(outcome, "not elementary") == 0);
+        verin_text_free(outcome);
+        verin_value_free(diagnostics);
+    }
+
+    /* A constant-base variable power can supply an exponential differential. */
+    CHECK(verin_integrate(ctx, parse(ctx, "x*2^(x^2)"), x, &integration, &primitive) == VERIN_OK);
+    CHECK(verin_derivative(ctx, primitive, x, NULL, &back) == VERIN_OK);
+    CHECK(back == parse(ctx, "x*exp(log(2)*x^2)"));
+
+    /* Repeated normal poles are reduced before the residue search. */
+    CHECK(verin_integrate(ctx, parse(ctx, "((2+exp(x^2))-28*x*(x+1)*exp(x^2))/(2+exp(x^2))^15"), x,
+                          &integration, &primitive) == VERIN_OK);
+    bool complete = false;
+    CHECK(verin_is_complete(ctx, primitive, NULL, &complete) == VERIN_OK && complete);
+
+    CHECK(verin_integrate(ctx, parse(ctx, "exp(x)/((2+exp(x))*(1+exp(x))^13)-13*exp(x)*log(2+exp(x))/(1+exp(x))^14"), x,
+                          &integration, &primitive) == VERIN_OK);
+    CHECK(verin_is_complete(ctx, primitive, NULL, &complete) == VERIN_OK && complete);
+
+    /* The rational-exponent Risch equation needs only its degree pivots. */
+    CHECK(verin_integrate(ctx, parse(ctx, "x^128*(129*(1+x^2)^2-2*x^2)*exp(1/(1+x^2))/(1+x^2)^2"), x,
+                          &integration, &primitive) == VERIN_OK);
+    CHECK(verin_is_complete(ctx, primitive, NULL, &complete) == VERIN_OK && complete);
+
+    CHECK(verin_integrate(ctx, parse(ctx, "exp(x^2+1/(1+exp(x)))*((exp(x)^129+1)*(2*x-exp(x)/(1+exp(x))^2)+129*exp(x)^129)"), x,
+                          &integration, &primitive) == VERIN_OK);
+    CHECK(verin_is_complete(ctx, primitive, NULL, &complete) == VERIN_OK && complete);
+
+    CHECK(verin_integrate(ctx, parse(ctx, "exp(1/(1+log(x)))*(exp(x)*log(x)^2+(exp(x)+2)*log(x)*(2-log(x)/(1+log(x))^2)/x)"), x,
+                          &integration, &primitive) == VERIN_OK);
+    CHECK(verin_is_complete(ctx, primitive, NULL, &complete) == VERIN_OK && complete);
+
+    CHECK(verin_integrate(ctx, parse(ctx, "exp(1/(1+log(x)))*(((1+2*x)*exp(x)*exp(x^2)+exp(x))*log(x)^2+(exp(x)*exp(x^2)+exp(x)+2)*log(x)*(2-log(x)/(1+log(x))^2)/x)"), x,
+                          &integration, &primitive) == VERIN_OK);
+    CHECK(verin_is_complete(ctx, primitive, NULL, &complete) == VERIN_OK && complete);
+
+    CHECK(verin_integrate(ctx, parse(ctx, "exp(1/(1+log(x*exp(exp(x)))))*(((1+exp(x))*exp(exp(x))*exp(x)+exp(x))*log(x*exp(exp(x)))^2+(exp(exp(x))*exp(x)+exp(x)+2)*log(x*exp(exp(x)))*(2-log(x*exp(exp(x)))/(1+log(x*exp(exp(x))))^2)*(1/x+exp(x)))"), x,
+                          &integration, &primitive) == VERIN_OK);
+    CHECK(verin_is_complete(ctx, primitive, NULL, &complete) == VERIN_OK && complete);
+
+    CHECK(verin_integrate(ctx, parse(ctx, "exp(1/(1+log(x*exp(1/(1+exp(x))))))*(((1-exp(x)/(1+exp(x))^2)*exp(1/(1+exp(x)))*exp(x)+exp(x))*log(x*exp(1/(1+exp(x))))^2+(exp(1/(1+exp(x)))*exp(x)+exp(x)+2)*log(x*exp(1/(1+exp(x))))*(2-log(x*exp(1/(1+exp(x))))/(1+log(x*exp(1/(1+exp(x)))))^2)*(1/x-exp(x)/(1+exp(x))^2))"), x,
+                          &integration, &primitive) == VERIN_OK);
+    CHECK(verin_is_complete(ctx, primitive, NULL, &complete) == VERIN_OK && complete);
+
+    CHECK(verin_integrate(ctx, parse(ctx, "exp(1/(1+log((x+2)*exp(1/(1+log(x+1))))))*(((exp(1/(1+log(x+1)))*(1-1/(1+log(x+1)))+1)/(x+1))*log((x+2)*exp(1/(1+log(x+1))))^2+(exp(1/(1+log(x+1)))*(1+log(x+1))+log(x+1)+2)*log((x+2)*exp(1/(1+log(x+1))))*(2-log((x+2)*exp(1/(1+log(x+1))))/(1+log((x+2)*exp(1/(1+log(x+1)))))^2)*(1/(x+2)-1/((x+1)*(1+log(x+1))^2)))"), x,
+                          &integration, &primitive) == VERIN_OK);
+    CHECK(verin_is_complete(ctx, primitive, NULL, &complete) == VERIN_OK && complete);
+
+    CHECK(verin_integrate(ctx, parse(ctx, "exp(1/(1+log((x+2)*exp(x^2+1/(1+log(x+1))))))*((exp(x^2+1/(1+log(x+1)))*(2*x*(1+log(x+1))+(1-1/(1+log(x+1)))/(x+1))+1/(x+1))*log((x+2)*exp(x^2+1/(1+log(x+1))))^2+(exp(x^2+1/(1+log(x+1)))*(1+log(x+1))+log(x+1)+2)*log((x+2)*exp(x^2+1/(1+log(x+1))))*(2-log((x+2)*exp(x^2+1/(1+log(x+1))))/(1+log((x+2)*exp(x^2+1/(1+log(x+1)))))^2)*(1/(x+2)+2*x-1/((x+1)*(1+log(x+1))^2)))"), x,
+                          &integration, &primitive) == VERIN_OK);
+    CHECK(verin_is_complete(ctx, primitive, NULL, &complete) == VERIN_OK && complete);
+
+    CHECK(verin_integrate(ctx, parse(ctx, "exp(1/(1+log((x+2)*exp(log(1+exp(x))/2+1/(1+log(1+exp(x)))))))*((exp(log(1+exp(x))/2+1/(1+log(1+exp(x))))*(1+log(1+exp(x)))*((1/2-1/(1+log(1+exp(x)))^2)*(exp(x)/(1+exp(x))))+(exp(log(1+exp(x))/2+1/(1+log(1+exp(x))))+1)*(exp(x)/(1+exp(x))))*log((x+2)*exp(log(1+exp(x))/2+1/(1+log(1+exp(x)))))^2+(exp(log(1+exp(x))/2+1/(1+log(1+exp(x))))*(1+log(1+exp(x)))+log(1+exp(x))+2)*log((x+2)*exp(log(1+exp(x))/2+1/(1+log(1+exp(x)))))*(2-log((x+2)*exp(log(1+exp(x))/2+1/(1+log(1+exp(x)))))/(1+log((x+2)*exp(log(1+exp(x))/2+1/(1+log(1+exp(x))))))^2)*(1/(x+2)+((1/2-1/(1+log(1+exp(x)))^2)*(exp(x)/(1+exp(x))))))"), x,
+                          &integration, &primitive) == VERIN_OK);
+    CHECK(verin_is_complete(ctx, primitive, NULL, &complete) == VERIN_OK && complete);
+
+    CHECK(verin_integrate(ctx, parse(ctx, "-exp(-129*x+1/(1+exp(x)))*exp(x)^130/(1+exp(x))^2"), x,
+                          &integration, &primitive) == VERIN_OK);
+    CHECK(verin_is_complete(ctx, primitive, NULL, &complete) == VERIN_OK && complete);
+
+    /* A descended rate with an exact part is not an obstruction. */
+    CHECK(verin_integrate(ctx, parse(ctx, "(1+1/x)*log(x*exp(x))"), x,
+                          &integration, &primitive) == VERIN_OK);
+    CHECK(verin_is_complete(ctx, primitive, NULL, &complete) == VERIN_OK);
+    CHECK(complete);
+
+    CHECK(verin_integrate(ctx, parse(ctx, "exp((log(1+t^2)*log(2+log(1+t^2))+1)/log(2+log(1+t^2)))*2*t/(1+t^2)*(1+log(1+t^2)*(1-1/((2+log(1+t^2))*log(2+log(1+t^2))^2)))"), t,
+                          &integration, &primitive) == VERIN_OK);
+    CHECK(verin_is_complete(ctx, primitive, NULL, &complete) == VERIN_OK && complete);
+
+    CHECK(verin_integrate(ctx, parse(ctx, "exp((log(1+t^2)*log(2+t^2)+1)/log(2+t^2))*2*t*(log(1+t^2)*(1/(1+t^2)-1/((2+t^2)*log(2+t^2)^2))+1/(1+t^2))"), t,
+                          &integration, &primitive) == VERIN_OK);
+    CHECK(verin_is_complete(ctx, primitive, NULL, &complete) == VERIN_OK && complete);
+
+    CHECK(verin_integrate(ctx, parse(ctx, "exp((log(1+t^2)*log((1+t^2)*(2+t^2)^2)+log((1+t^2)*(2+t^2)^2)^2+2)/(2*log((1+t^2)*(2+t^2)^2)))*2*t*(1/(1+t^2)+log(1+t^2)*(1/(1+t^2)+1/(2+t^2)-(1/(1+t^2)+2/(2+t^2))/log((1+t^2)*(2+t^2)^2)^2))"), t,
+                          &integration, &primitive) == VERIN_OK);
+    CHECK(verin_is_complete(ctx, primitive, NULL, &complete) == VERIN_OK && complete);
+
+    CHECK(verin_integrate(ctx, parse(ctx, "1/(1+exp(t+exp(t^2))+exp(t)*exp(exp(t^2)))-t*(1+2*t*exp(t^2))*(exp(t+exp(t^2))+exp(t)*exp(exp(t^2)))/(1+exp(t+exp(t^2))+exp(t)*exp(exp(t^2)))^2"), t,
+                          &integration, &primitive) == VERIN_OK);
+    CHECK(verin_is_complete(ctx, primitive, NULL, &complete) == VERIN_OK && complete);
+
+    CHECK(verin_integrate(ctx, parse(ctx, "1/(1+exp(2*exp(x)))-2*x*exp(x)*exp(exp(x))^2/(1+exp(2*exp(x)))^2"), x,
+                          &integration, &primitive) == VERIN_OK);
+    CHECK(verin_is_complete(ctx, primitive, NULL, &complete) == VERIN_OK && complete);
+
+    CHECK(verin_integrate(ctx, parse(ctx, "log(1+2*exp(t)+exp(t)^2)*log(1+exp(t))*exp(t)/(1+exp(t))"), t,
+                          &integration, &primitive) == VERIN_OK);
+    CHECK(verin_is_complete(ctx, primitive, NULL, &complete) == VERIN_OK && complete);
+
+    CHECK(verin_integrate(ctx, parse(ctx, "(exp(t)+1)/(exp(t)^3+3*t*exp(t)^2+(3*t^2+1)*exp(t)+t^3+t+1)"), t,
+                          &integration, &primitive) == VERIN_OK);
+    CHECK(verin_is_complete(ctx, primitive, NULL, &complete) == VERIN_OK && complete);
+
+    CHECK(verin_integrate(ctx, parse(ctx, "(log((1+t^2)*(1+exp(t)))-log(1+t^2)+log(1+exp(t)))*exp(t)/(1+exp(t))"), t,
+                          &integration, &primitive) == VERIN_OK);
+    CHECK(verin_is_complete(ctx, primitive, NULL, &complete) == VERIN_OK && complete);
+
+    CHECK(verin_integrate(ctx, parse(ctx, "(1+t*(1+(1/2-1/(1+log(1+exp(exp(t))))^2)*exp(t)*exp(exp(t))/(1+exp(exp(t)))))*exp(t+log(1+exp(exp(t)))/2+1/(1+log(1+exp(exp(t)))))"), t,
+                          &integration, &primitive) == VERIN_OK);
+    CHECK(verin_is_complete(ctx, primitive, NULL, &complete) == VERIN_OK && complete);
+
+    CHECK(verin_integrate(ctx, parse(ctx, "1/(1+exp(exp(t))+exp(exp(t)+log(1+exp(t))))-t*exp(t)*(exp(exp(t))+(1+1/(1+exp(t)))*exp(exp(t)+log(1+exp(t))))/(1+exp(exp(t))+exp(exp(t)+log(1+exp(t))))^2"), t,
+                          &integration, &primitive) == VERIN_OK);
+    CHECK(verin_is_complete(ctx, primitive, NULL, &complete) == VERIN_OK && complete);
+
+    verin_symbol_options positive_coordinate;
+    verin_symbol_options_init(&positive_coordinate);
+    positive_coordinate.domain = parse(ctx, "PositiveReals");
+    verin_expression p;
+    CHECK(verin_symbol(ctx, "p", 1, &positive_coordinate, &p) == VERIN_OK);
+    CHECK(verin_integrate(ctx, parse(ctx, "exp(1/log((p+2)*(1+log(p+1)^2))-log((p+2)*(1+log(p+1)^2))/2)*(1/((p+1)*(1+log(p+1)^2))-log(p+1)/(2*(p+2))-log(p+1)*(1/(p+2)+2*log(p+1)/((p+1)*(1+log(p+1)^2)))/log((p+2)*(1+log(p+1)^2))^2)"), p,
+                          &integration, &primitive) == VERIN_OK);
+    CHECK(verin_is_complete(ctx, primitive, NULL, &complete) == VERIN_OK && complete);
+    CHECK(verin_integrate(ctx, parse(ctx, "log(p^2+2*p+1)*log(p+1)/(p+1)"), p,
+                          &integration, &primitive) == VERIN_OK);
+    CHECK(verin_is_complete(ctx, primitive, NULL, &complete) == VERIN_OK && complete);
+
     /* The same generated entry point finds a complete real radical primitive. */
     verin_expression coordinate = VERIN_NO_EXPRESSION;
     CHECK(verin_symbol(ctx, "radical_x", 9, &real, &coordinate) == VERIN_OK);
     verin_integrate_options_init(&integration);
     CHECK(verin_integrate(ctx, parse(ctx, "sqrt(radical_x + sqrt(radical_x))"),
                           coordinate, &integration, &primitive) == VERIN_OK);
-    bool complete = false;
     CHECK(verin_is_complete(ctx, primitive, NULL, &complete) == VERIN_OK);
     CHECK(complete);
     CHECK(verin_integrate(ctx, parse(ctx, "(2*radical_x^2 + 3)^(-5/2)"),
@@ -596,6 +728,172 @@ int main(void) {
     CHECK(verin_numeric(ctx, definite, NULL, &integral_ball) == VERIN_OK);
     CHECK(verin_evaluate(ctx, definite, &definite) == VERIN_OK);
     CHECK(definite == parse(ctx, "4"));
+    verin_value_free(over);
+
+    /* Certified quadrature encloses the original rational ray, not a primitive. */
+    over = verin_value_new_expression(parse(ctx, "(0, ∞)"));
+    integration.over = over;
+    CHECK(verin_integrate(ctx, parse(ctx, "1/(1+t)^2"), t, &integration, &definite) == VERIN_OK);
+    CHECK(verin_numeric(ctx, definite, NULL, &integral_ball) == VERIN_OK);
+    verin_expression ray_enclosure;
+    CHECK(verin_enclosure(ctx, integral_ball, NULL, &ray_enclosure) == VERIN_OK);
+    CHECK(ray_enclosure == parse(ctx, "Interval(1, 1, false, false)"));
+    verin_numeric_options low_precision;
+    verin_numeric_options_init(&low_precision);
+    verin_value* ray_bits = verin_value_new_expression(parse(ctx, "8"));
+    low_precision.bits = ray_bits;
+    CHECK(verin_integrate(ctx, parse(ctx, "exp(-t)/(1+t)"), t, &integration, &definite) == VERIN_OK);
+    CHECK(verin_numeric(ctx, definite, &low_precision, &integral_ball) == VERIN_OK);
+    CHECK(verin_enclosure(ctx, integral_ball, NULL, &ray_enclosure) == VERIN_OK);
+    CHECK(verin_element_of(ctx, parse(ctx, "596347/1000000"), ray_enclosure, NULL, &membership) == VERIN_OK);
+    CHECK(verin_always(ctx, membership, NULL, &member) == VERIN_OK && member == VERIN_TRUE);
+    verin_value_free(ray_bits);
+    verin_value_free(over);
+
+    over = verin_value_new_expression(parse(ctx, "(0, ∞)"));
+    integration.over = over;
+    CHECK(verin_integrate(ctx, parse(ctx, "exp(2*t-3)*t/(1+t^4)"), t, &integration, &definite) == VERIN_OK);
+    CHECK(verin_evaluate(ctx, definite, &definite) == VERIN_OK);
+    CHECK(verin_is_complete(ctx, definite, NULL, &complete) == VERIN_OK && complete);
+    verin_value_free(over);
+
+    /* A half-line contour may indent a removable sine pole. */
+    over = verin_value_new_expression(parse(ctx, "(0, ∞)"));
+    integration.over = over;
+    CHECK(verin_integrate(ctx, parse(ctx, "sin(t)/t"), t, &integration, &definite) == VERIN_OK);
+    CHECK(verin_evaluate(ctx, definite, &definite) == VERIN_OK);
+    CHECK(definite == parse(ctx, "pi/2"));
+    CHECK(verin_integrate(ctx, parse(ctx, "sin(t)*(1/t+(1-8*t^2-t^4)/(1+t^2)^3)"), t, &integration, &definite) == VERIN_OK);
+    CHECK(verin_evaluate(ctx, definite, &definite) == VERIN_OK);
+    CHECK(verin_is_complete(ctx, definite, NULL, &complete) == VERIN_OK && complete);
+    CHECK(verin_integrate(ctx, parse(ctx, "cos(t-pi/2)/t"), t, &integration, &definite) == VERIN_OK);
+    CHECK(verin_evaluate(ctx, definite, &definite) == VERIN_OK);
+    CHECK(definite == parse(ctx, "pi/2"));
+    CHECK(verin_integrate(ctx, parse(ctx, "log(t)/(t^2-1)"), t, &integration, &definite) == VERIN_OK);
+    CHECK(verin_evaluate(ctx, definite, &definite) == VERIN_OK);
+    CHECK(verin_is_complete(ctx, definite, NULL, &complete) == VERIN_OK);
+    CHECK(complete);
+    CHECK(verin_integrate(ctx, parse(ctx, "log(t^2)^2/(1+t^2)"), t, &integration, &definite) == VERIN_OK);
+    CHECK(verin_evaluate(ctx, definite, &definite) == VERIN_OK);
+    CHECK(verin_is_complete(ctx, definite, NULL, &complete) == VERIN_OK && complete);
+    verin_value_free(over);
+
+    /* A positive rational logarithm can have complex zeros and poles. */
+    over = verin_value_new_expression(parse(ctx, "(-∞, ∞)"));
+    integration.over = over;
+    CHECK(verin_integrate(ctx, parse(ctx, "log(1+t^2)/(1+t^2)^2"), t, &integration, &definite) == VERIN_OK);
+    ray_bits = verin_value_new_expression(parse(ctx, "8"));
+    low_precision.bits = ray_bits;
+    CHECK(verin_numeric(ctx, definite, &low_precision, &integral_ball) == VERIN_OK);
+    CHECK(verin_enclosure(ctx, integral_ball, NULL, &ray_enclosure) == VERIN_OK);
+    CHECK(verin_element_of(ctx, parse(ctx, "60678976/100000000"), ray_enclosure, NULL, &membership) == VERIN_OK);
+    CHECK(verin_always(ctx, membership, NULL, &member) == VERIN_OK && member == VERIN_TRUE);
+    CHECK(verin_evaluate(ctx, definite, &definite) == VERIN_OK);
+    CHECK(verin_is_complete(ctx, definite, NULL, &complete) == VERIN_OK && complete);
+    verin_value_free(ray_bits);
+    CHECK(verin_integrate(ctx, parse(ctx, "log((t^2-1)/(t^2+4))/(1+t^2)"), t, &integration, &definite) == VERIN_OK);
+    CHECK(verin_evaluate(ctx, definite, &definite) == VERIN_OK);
+    CHECK(verin_is_complete(ctx, definite, NULL, &complete) == VERIN_OK && complete);
+    CHECK(verin_integrate(ctx, parse(ctx, "cos(t+pi/3)/(1+t^2)"), t, &integration, &definite) == VERIN_OK);
+    CHECK(verin_evaluate(ctx, definite, &definite) == VERIN_OK);
+    CHECK(verin_is_complete(ctx, definite, NULL, &complete) == VERIN_OK && complete);
+    verin_value_free(over);
+
+    over = verin_value_new_expression(parse(ctx, "(-∞, ∞)"));
+    integration.over = over;
+    CHECK(verin_integrate(ctx, parse(ctx, "cos(pi*t)/(t^2-1/4)"), t, &integration, &definite) == VERIN_OK);
+    CHECK(verin_evaluate(ctx, definite, &definite) == VERIN_OK);
+    CHECK(definite == parse(ctx, "-2*pi"));
+    CHECK(verin_integrate(ctx, parse(ctx, "log(abs((t-1)/(t+1)))^2"), t, &integration, &definite) == VERIN_OK);
+    CHECK(verin_evaluate(ctx, definite, &definite) == VERIN_OK);
+    CHECK(verin_is_complete(ctx, definite, NULL, &complete) == VERIN_OK && complete);
+    CHECK(verin_integrate(ctx, parse(ctx, "log(abs((t-1)/(t+1)))^2/(1+t^2)"), t, &integration, &definite) == VERIN_OK);
+    CHECK(verin_evaluate(ctx, definite, &definite) == VERIN_OK);
+    CHECK(verin_is_complete(ctx, definite, NULL, &complete) == VERIN_OK && complete);
+    CHECK(verin_integrate(ctx, parse(ctx, "log((t^2+1)/2)/(t^2-1)"), t, &integration, &definite) == VERIN_OK);
+    CHECK(verin_evaluate(ctx, definite, &definite) == VERIN_OK);
+    CHECK(verin_is_complete(ctx, definite, NULL, &complete) == VERIN_OK && complete);
+    verin_value_free(over);
+
+    over = verin_value_new_expression(parse(ctx, "(0, ∞)"));
+    integration.over = over;
+    CHECK(verin_integrate(ctx, parse(ctx, "log(2*t^2)/(2*t^2-1)"), t, &integration, &definite) == VERIN_OK);
+    CHECK(verin_evaluate(ctx, definite, &definite) == VERIN_OK);
+    CHECK(verin_is_complete(ctx, definite, NULL, &complete) == VERIN_OK && complete);
+    verin_value_free(over);
+
+    over = verin_value_new_expression(parse(ctx, "(0, ∞)"));
+    integration.over = over;
+    CHECK(verin_integrate(ctx, parse(ctx, "log((t^2+4)/(1+4*t^2))*(t^2+t-1)/(1+t^2)^2"), t,
+                          &integration, &definite) == VERIN_OK);
+    CHECK(verin_evaluate(ctx, definite, &definite) == VERIN_OK);
+    CHECK(verin_is_complete(ctx, definite, NULL, &complete) == VERIN_OK && complete);
+    verin_value_free(over);
+
+    verin_expression fourier_rate;
+    CHECK(verin_symbol(ctx, "fourier_rate", 12, &real, &fourier_rate) == VERIN_OK);
+    over = verin_value_new_expression(parse(ctx, "(0, ∞)"));
+    integration.over = over;
+    CHECK(verin_integrate(ctx, parse(ctx, "cos(t)*((1-t)/(1+t^2)-2*t*(t^2-3)/(1+t^2)^3)"), t,
+                          &integration, &definite) == VERIN_OK);
+    CHECK(verin_evaluate(ctx, definite, &definite) == VERIN_OK);
+    CHECK(verin_is_complete(ctx, definite, NULL, &complete) == VERIN_OK && complete);
+    CHECK(verin_integrate(ctx, parse(ctx, "t*log((t^2+t+1)/(t^2-t+1))/(1+t^2)"), t,
+                          &integration, &definite) == VERIN_OK);
+    CHECK(verin_evaluate(ctx, definite, &definite) == VERIN_OK);
+    CHECK(verin_is_complete(ctx, definite, NULL, &complete) == VERIN_OK && complete);
+    CHECK(verin_integrate(ctx, parse(ctx, "(1-2*t-t^2)*log((t+2)/(t+3))/(1+t^2)^2"), t,
+                          &integration, &definite) == VERIN_OK);
+    CHECK(verin_is_complete(ctx, definite, NULL, &complete) == VERIN_OK && complete);
+    CHECK(verin_integrate(ctx, parse(ctx, "(2*t^4+20*t^3+30*t^2-20*t-12)*log((t+2)/(t+3))^2/(1+t^2)^3"), t,
+                          &integration, &definite) == VERIN_OK);
+    CHECK(verin_is_complete(ctx, definite, NULL, &complete) == VERIN_OK && complete);
+    CHECK(verin_integrate(ctx, parse(ctx, "log(t/(t+1))^2/(t^2+(t+1)^2)"), t,
+                          &integration, &definite) == VERIN_OK);
+    CHECK(verin_evaluate(ctx, definite, &definite) == VERIN_OK);
+    CHECK(verin_is_complete(ctx, definite, NULL, &complete) == VERIN_OK && complete);
+    CHECK(verin_integrate(ctx, parse(ctx, "cos(fourier_rate*t)/(1+t^2)"), t, &integration, &definite) == VERIN_OK);
+    CHECK(verin_evaluate(ctx, definite, &definite) == VERIN_OK);
+    CHECK(verin_is_complete(ctx, definite, NULL, &complete) == VERIN_OK && complete);
+    CHECK(verin_integrate(ctx, parse(ctx, "t*sin(fourier_rate*t)/(1+t^2)"), t, &integration, &definite) == VERIN_OK);
+    CHECK(verin_evaluate(ctx, definite, &definite) == VERIN_OK);
+    CHECK(verin_is_complete(ctx, definite, NULL, &complete) == VERIN_OK && complete);
+    verin_value_free(over);
+
+    over = verin_value_new_expression(parse(ctx, "(-∞, ∞)"));
+    integration.over = over;
+    CHECK(verin_integrate(ctx, parse(ctx, "(-t^6-4*t^4-11*t^2+4)*log((t^2+t+2)/(t^2-t+2))^2/(1+t^2)^4"), t,
+                          &integration, &definite) == VERIN_OK);
+    CHECK(verin_evaluate(ctx, definite, &definite) == VERIN_OK);
+    CHECK(verin_is_complete(ctx, definite, NULL, &complete) == VERIN_OK && complete);
+    CHECK(verin_integrate(ctx, parse(ctx, "(1+t)*exp(I*(fourier_rate*t+1))/(1+t^2)^2"), t,
+                          &integration, &definite) == VERIN_OK);
+    CHECK(verin_evaluate(ctx, definite, &definite) == VERIN_OK);
+    CHECK(verin_is_complete(ctx, definite, NULL, &complete) == VERIN_OK && complete);
+    verin_value_free(over);
+
+    verin_integrate_options_init(&integration);
+    integration.method = VERIN_INTEGRATE_METHOD_RISCH;
+    CHECK(verin_integrate(ctx, parse(ctx, "t*log(abs(t^2-1))^3"), t,
+                          &integration, &primitive) == VERIN_OK);
+    CHECK(verin_is_complete(ctx, primitive, NULL, &complete) == VERIN_OK && complete);
+    verin_integrate_options_init(&integration);
+
+    verin_expression ray_endpoint;
+    CHECK(verin_symbol(ctx, "ray_endpoint", 12, &real, &ray_endpoint) == VERIN_OK);
+    over = verin_value_new_expression(parse(ctx, "(ray_endpoint, ∞)"));
+    integration.over = over;
+    CHECK(verin_integrate(ctx, parse(ctx, "1/(1+t^4)^2"), t, &integration, &definite) == VERIN_OK);
+    CHECK(verin_evaluate(ctx, definite, &definite) == VERIN_OK);
+    CHECK(verin_is_complete(ctx, definite, NULL, &complete) == VERIN_OK && complete);
+    verin_value_free(over);
+
+    over = verin_value_new_expression(parse(ctx, "(ray_endpoint, ∞)"));
+    integration.over = over;
+    CHECK(verin_integrate(ctx, parse(ctx, "cos(2*t-2*ray_endpoint)/(1+(2*t-2*ray_endpoint)^2)"), t,
+                          &integration, &definite) == VERIN_OK);
+    CHECK(verin_evaluate(ctx, definite, &definite) == VERIN_OK);
+    CHECK(definite == parse(ctx, "exp(-1)*pi/4"));
     verin_value_free(over);
 
     /* The enclosure of ∫₀¹ sinh(t) dt contains cosh(1) − 1. */

@@ -16,6 +16,9 @@ Expression
 ├── FunctionCall               sin(x), f(x, y)
 ├── Condition                  relations, logic, quantifiers, Condition.true/false
 ├── SetExpression              any set: Reals, Interval, FiniteSet, ...
+│   ├── Interval               (approved 2026-12-19)
+│   ├── FiniteSet              (approved 2026-12-19)
+│   └── ImageSet               (approved 2026-12-19)
 ├── SequenceExpression         integer-indexed sequences
 ├── Matrix
 ├── Rule                       a pure rewrite rule
@@ -93,6 +96,15 @@ and `Condition.false` (printed lowercase). Equations are written
 return Python booleans or `Unknown`, as does `Expression.allows(condition)`.
 Neither a condition nor `Unknown` converts implicitly to a boolean.
 
+**Sets (approved 2026-12-19).** Names follow one rule: types are capitalized,
+operations are lowercase. `Interval` and `FiniteSet` are subclasses of
+`SetExpression`, so `isinstance(s, Interval)` works. Set algebra is dot methods,
+with the names Python's own sets use: `A.union(B)`, `A.intersection(B)`,
+`A.difference(B)`. An unevaluated result prints with a lowercase head,
+`union(A, B)`, like `sin(x)`; Python has no builtin of that name. No operators
+(`|`, `&`, `-`) on sets for now: `|` and `&` already mean "or" and "and" on
+conditions. `ImageSet(element, t, where=condition)` is in [solving](solving.md).
+
 Finite sets can be read as `Expression.parse("FiniteSet(1, 2)")`. Membership
 proves inclusion when any member equals the candidate, and exclusion only
 when every member is proved different. Undecided equalities stay unknown.
@@ -104,6 +116,14 @@ when every member is proved different. Undecided equalities stay unknown.
   raise.
 - Indeterminates come only from rings:
   `R, x = PolynomialRing("x", coefficient_domain=Rationals)`, `x.ring` is `R`.
+- **Extension fields (approved 2026-12-19):** `F, a = FiniteField(9, generator="a")`
+  returns the field and its generator, like `PolynomialRing`. Elements are written
+  `2 + a`. The defining polynomial defaults to the Conway polynomial (the published
+  standard GAP, Magma, and Sage use), so saved elements keep their meaning; sizes
+  outside the tables require `modulus=`, given as a polynomial (`x**2 + 1` with `x`
+  from a ring over the prime field), never a coefficient tuple. Irreducibility and
+  degree are checked; fields with different moduli are never identified. A generator
+  need not generate the multiplicative group.
 - `Rationals`, `Integers`, `Reals`, and `Complexes` are both sets and their
   rings or fields, as in Lean. There are no `QQ` or `ZZ`. Finite fields are
   `FiniteField(q)`.
@@ -166,6 +186,10 @@ algorithms over arbitrary fields by this constructor.
   individual operations. Over `Integers`, only matrices with determinant
   ±1 are invertible.
 - `*` is the matrix product. There is no `@`.
+  **Matrix exponential actions (approved 2026-12-19):** `exp(A) * v` stays exact;
+  when no exact computation terminates it stays symbolic. Approximation happens
+  only when asked, with `.numeric(digits=...)`, which computes the action directly
+  (without forming `exp(A)`) as a certified enclosure, or an honest incomplete one.
 - `inverse`, `determinant`, the matrix exponential, and matrix powers are
   deferred (see [evaluation and laziness](evaluation-and-laziness.md)).
 

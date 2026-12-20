@@ -22,6 +22,11 @@ pub const HEADER: &str =
 const RECEIVERS: &[&str] = &[
     "Expression",
     "Condition",
+    "SetExpression",
+    "Interval",
+    "FiniteSet",
+    "ImageSet",
+    "SeriesExpansion",
     "Operator",
     "OffsetScale",
     "Float",
@@ -291,6 +296,11 @@ fn class_name(kind: Type) -> &'static str {
         Type::Condition => "Condition",
         Type::Matrix => "Matrix",
         Type::Solution => "Solution",
+        Type::SetExpression => "SetExpression",
+        Type::Interval => "Interval",
+        Type::FiniteSet => "FiniteSet",
+        Type::ImageSet => "ImageSet",
+        Type::SeriesExpansion => "SeriesExpansion",
         Type::Operator => "Operator",
         Type::OffsetScale => "OffsetScale",
         Type::Float => "Float",
@@ -445,6 +455,11 @@ fn names(kind: Type, typing: &mut BTreeSet<&'static str>, classes: &mut BTreeSet
         | Type::NamedConstant
         | Type::Matrix
         | Type::Solution
+        | Type::SetExpression
+        | Type::Interval
+        | Type::FiniteSet
+        | Type::ImageSet
+        | Type::SeriesExpansion
         | Type::NoLimit
         | Type::Rule => {
             classes.insert(class_name(kind));
@@ -674,7 +689,7 @@ fn write_function(
     let conversion = if operation.name == "characters" {
         Some("_character_table(result)")
     } else if operation.result == Type::List(&Type::IncompletePart) {
-        Some("[_IncompletePart(*row) for row in result]")
+        Some("[_IncompletePart._from_row(*row) for row in result]")
     } else if operation.result == Type::Report {
         Some("Report(*result)")
     } else {
@@ -771,11 +786,16 @@ fn hint(kind: Type) -> String {
         Type::MatrixInput => "Expression | list[list[Expression]]".to_owned(),
         Type::ExpressionOrTuple => "Expression | tuple[Expression | int, ...]".to_owned(),
         Type::ComplexInterval => "ComplexInterval".to_owned(),
+        Type::SeriesExpansion => "SeriesExpansion".to_owned(),
         Type::Float
         | Type::Approximation
         | Type::NamedConstant
         | Type::Matrix
         | Type::Solution
+        | Type::SetExpression
+        | Type::Interval
+        | Type::FiniteSet
+        | Type::ImageSet
         | Type::NoLimit
         | Type::Rule => class_name(kind).to_owned(),
         Type::Operator => "Operator".to_owned(),

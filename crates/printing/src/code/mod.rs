@@ -511,10 +511,11 @@ impl<'w> Printer<'_, 'w> {
                     self.out.push(')');
                     return Ok(());
                 }
-                if descriptor.name == "FiniteSet" {
-                    // The math-text head is registered, but has no Python export.
-                    self.out.push_str("Expression.parse(\"FiniteSet\")");
-                    return self.arguments(arguments);
+                if descriptor.name == "ImageSet"
+                    && descriptor.decorations.is_empty()
+                    && let [element, parameters @ ..] = arguments
+                {
+                    return self.image_set(*element, parameters);
                 }
                 if let Some(value) = numeric_value::read(self.ctx, &descriptor.name, arguments)? {
                     return self.numeric(value);
@@ -628,6 +629,41 @@ impl<'w> Printer<'_, 'w> {
             } else {
                 self.arguments(pair)?;
             }
+        }
+        self.out.push(')');
+        Ok(())
+    }
+
+    fn image_set(&mut self, element: Expr, parameters: &[Expr]) -> Result<(), Error> {
+        self.out.push_str("ImageSet(");
+        if let NodeView::Call {
+            function,
+            arguments,
+        } = self.ctx.view(element)?
+            && function == BuiltinFunction::Tuple.id()
+        {
+            self.out.push('(');
+            self.joined(arguments, ", ", level::OR)?;
+            if arguments.len() == 1 {
+                self.out.push(',');
+            }
+            self.out.push(')');
+        } else {
+            self.expression(element, level::OR)?;
+        }
+        let (parameters, condition) = match parameters.split_last() {
+            Some((&last, rest)) if !matches!(self.ctx.view(last)?, NodeView::Symbol(_)) => {
+                (rest, Some(last))
+            }
+            _ => (parameters, None),
+        };
+        for &parameter in parameters {
+            self.out.push_str(", ");
+            self.expression(parameter, level::OR)?;
+        }
+        if let Some(condition) = condition {
+            self.out.push_str(", where=");
+            self.expression(condition, level::OR)?;
         }
         self.out.push(')');
         Ok(())

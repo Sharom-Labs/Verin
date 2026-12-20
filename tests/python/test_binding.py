@@ -95,10 +95,17 @@ def test_repr_distinguishes_workspace_symbols_from_public_names(case):
         assert eval(repr(expression), names) == expression
 
 
-@pytest.mark.parametrize("text", ["(t ↦ t^hold(2))", "(t ↦ hold(-2) + t)", "FiniteSet(x, 2)"])
+@pytest.mark.parametrize("text", ["(t ↦ t^hold(2))", "(t ↦ hold(-2) + t)"])
 def test_repr_rebuilds_values_that_need_math_text(text):
     expression = Expression.parse(text)
     assert eval(repr(expression), {"Expression": Expression, "x": x}) == expression
+
+
+def test_repr_rebuilds_finite_sets_with_their_constructor():
+    from verin import FiniteSet
+
+    expression = Expression.parse("FiniteSet(x, 2)")
+    assert eval(repr(expression), {"FiniteSet": FiniteSet, "x": x}) == expression
 
 
 def test_anonymous_operator_round_trips_through_math_text():

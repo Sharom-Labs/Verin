@@ -109,7 +109,7 @@ impl<'w> Printer<'_, 'w> {
             }
             return Ok(());
         }
-        if self.level(&view)? < required {
+        if required > level::GUARD && self.level(&view)? < required {
             self.out.push('(');
             self.node(e, view)?;
             self.out.push(')');
@@ -263,6 +263,20 @@ impl<'w> Printer<'_, 'w> {
     }
 
     fn call(&mut self, e: Expr, function: FunctionId, arguments: &'w [Expr]) -> Result<(), Error> {
+        // Plain arithmetic cannot be a diagnostic or a named binder. Do
+        // not probe those presentation hooks on every term of a polynomial.
+        if !self.units {
+            match function {
+                f if f == BuiltinFunction::Add.id() => return self.sum(arguments),
+                f if f == BuiltinFunction::Multiply.id() => return self.product(arguments, false),
+                f if f == BuiltinFunction::Power.id() => {
+                    if let [base, exponent] = arguments {
+                        return self.power_call(e, *base, *exponent);
+                    }
+                }
+                _ => {}
+            }
+        }
         if let Some(invocation) = verin_incomplete::view(self.ctx, e, function, arguments)? {
             use crate::code::name::write_string;
             self.out.push_str("incomplete(");
@@ -340,14 +354,7 @@ impl<'w> Printer<'_, 'w> {
             {
                 self.bracketed(&[e])
             }
-            (Operator::Power, [base, exponent]) => {
-                let (_, view) = resolve(self.ctx, e, !self.reconstruct)?;
-                if is_reciprocal(self.ctx, &view, !self.reconstruct)? {
-                    self.product(std::slice::from_ref(&e), false)
-                } else {
-                    self.power(*base, *exponent, false)
-                }
-            }
+            (Operator::Power, [base, exponent]) => self.power_call(e, *base, *exponent),
             (Operator::Relation(relation), [left, right]) => {
                 self.expression(*left, level::SUM)?;
                 self.out.push_str(match relation {
@@ -423,6 +430,22 @@ impl<'w> Printer<'_, 'w> {
                     } else {
                         self.expression(*y, level::OR)?;
                     }
+                    self.out.push(')');
+                    return Ok(());
+                }
+                if let [element, parameters @ .., condition] = arguments
+                    && !parameters.is_empty()
+                    && descriptor.is_some_and(|d| d.name == "ImageSet" && d.decorations.is_empty())
+                    && !matches!(self.ctx.view(*condition)?, NodeView::Symbol(_))
+                {
+                    self.out.push_str("ImageSet(");
+                    self.expression(*element, level::GUARD)?;
+                    for &parameter in parameters {
+                        self.out.push_str(", ");
+                        self.expression(parameter, level::GUARD)?;
+                    }
+                    self.out.push_str(", where=");
+                    self.expression(*condition, level::GUARD)?;
                     self.out.push(')');
                     return Ok(());
                 }
@@ -669,8 +692,27 @@ impl<'w> Printer<'_, 'w> {
     }
 
     /// `x²`, `√x`, `x^(1/3)`, `x^y`; `negated` prints the exponent's magnitude.
+    fn power_call(&mut self, e: Expr, base: Expr, exponent: Expr) -> Result<(), Error> {
+        let (exponent, view) = resolve(self.ctx, exponent, !self.reconstruct)?;
+        if number_sign(&view) == Some(true) {
+            self.product(std::slice::from_ref(&e), false)
+        } else {
+            self.power_resolved(base, exponent, view, false)
+        }
+    }
+
     fn power(&mut self, base: Expr, exponent: Expr, negated: bool) -> Result<(), Error> {
         let (exponent, view) = resolve(self.ctx, exponent, !self.reconstruct)?;
+        self.power_resolved(base, exponent, view, negated)
+    }
+
+    fn power_resolved(
+        &mut self,
+        base: Expr,
+        exponent: Expr,
+        view: NodeView<'w>,
+        negated: bool,
+    ) -> Result<(), Error> {
         match view {
             NodeView::Integer(value) => {
                 self.expression(base, level::ATOM)?;

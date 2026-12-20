@@ -197,3 +197,24 @@ facts, its guards, and its evidence level. This matches the approved
 current kind, known domain and facts, outer guards, and any incomplete parts.
 It labels the absence of attached evidence without judging a separate
 operation report or granting a proof claim.
+
+## Sibling rewrites (approved 2026-12-19)
+
+When construction lifts a guard from one argument, it applies the cheap construction-level
+rewrites the guard enables to sibling arguments that lack it, so
+`sqrt(t**2).assume(t >= 0) + sqrt(t**2)` and `(sqrt(t**2) + sqrt(t**2)).assume(t >= 0)`
+both give `2*t  (t ≥ 0)`. Sound because the guard already covers the result; it stops
+where guards stop (binders, piecewise branches). Only cheap rules: `refine=True` rewrites
+stay in `.simplify()`. Efficiency: guard detection is the existing per-argument check, so
+unguarded construction pays nothing; only siblings mentioning the constrained symbols are
+rebuilt; a guarded value is marked as already rewritten under its guards and a workspace
+cache maps (conditions, expression) to the result, so building a sum term by term stays
+linear. A per-node symbol fingerprint is added only if measurements show the mention walk
+matters. Lands only with a paired benchmark showing nothing slower.
+
+## Reasons and counterexamples (approved 2026-12-19)
+
+`always()`, `sometimes()`, and `.allows()` return only `True`, `False`, or `Unknown`.
+There is no per-query report API: reasons and counterexamples are available only through
+recording. Chosen to keep the surface small; an opt-in `.always.report()` was considered.
+

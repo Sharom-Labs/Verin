@@ -7,15 +7,17 @@ and from Verin's [evaluation and laziness](evaluation-and-laziness.md) and
 [derivatives](derivatives.md) pages; everything else here is **proposed**
 (see [open questions](open-questions.md#series-expansions-2026-12-17)).
 
+**Result type (approved 2026-12-19):** series results are `SeriesExpansion`, a subclass of `Expression`, so `.big_o` and `.up_to` become attributes and `s + t`, `s * t` are operators on the class. In C the series stays an ordinary expression handle; `verin_coefficient_of` takes the power.
+
 ## Operations
 
 | Python | Rust | Status |
 |---|---|---|
 | `e.series_expansion(x, at=0, up_to=5, side="both")` | `ctx.series_expansion(e, x, SeriesExpansionOptions { at, up_to, side })` | name, `at=`, inclusive `up_to=`, `side=` approved (symrs); keyword-only proposed |
 | `s.without_big_o()` | `ctx.without_big_o(s, ..)` | approved |
-| `s.big_o()` | `ctx.big_o(s, ..)` | approved as the attribute `.big_o`; a method until the Python class exists |
-| `s.up_to()` | `ctx.up_to(s, ..)` | approved as the attribute `.up_to`; a method for now |
-| `s.coefficient_of(x**3)` | `ctx.coefficient_of(s, power, ..)` | approved; raising beyond `up_to` was the working assumption, built so |
+| `s.big_o` | `ctx.big_o(s, ..)` | approved attribute |
+| `s.up_to` | `ctx.up_to(s, ..)` | approved attribute |
+| `s.coefficient_of(x**3)` | `ctx.coefficient_of(s, power, ..)` | approved; the monomial is positional or `power=` (approved 2026-12-19); raising beyond `up_to` was the working assumption, built so |
 
 - **An order is required.** Without `up_to=` the call raises `InvalidArgument`
   naming `up_to`: an expansion with no order is unbounded, and unbounded
@@ -56,7 +58,7 @@ c₀, c₁, …)` (head name proposed): dense coefficients of `t^start`,
 (`a - x` on the left), and `step = (order - start)/count`. Dense so the
 engine reads it back in one pass; canonical (no leading zeros, the least
 denominator), so equal expansions are the same node
-(`sin(x)·cos(x)` and `sin(2x)/2` give one node). `big_o()` is the same head
+(`sin(x)·cos(x)` and `sin(2x)/2` give one node). `.big_o` is the same head
 with no coefficients, printing `O(x⁶)`: a big-O term is a series with nothing
 known below its remainder, so no second head is needed.
 
@@ -84,6 +86,15 @@ construction expands the terms through the remainder's order: terms past
 the remainder are absorbed (`x + x⁵ + O(x³)` is `x + O(x³)`), so the result
 is the same canonical value an expansion gives (`x + O(x³)` parses to the
 expansion of `sin(x)` through `x²`). `→` is in the character table.
+
+### Arithmetic
+
+Add or multiply expansions in the same variable, at the same point and on
+the same side. Addition stops at the earlier remainder; multiplication
+shifts each remainder by the other factor’s leading power (keeping any
+logarithmic factors) and takes the earlier bound. Cancellation never erases
+a remainder. A product of two purely big-O terms retains their combined
+order. In Rust and C the operations are `series_add` and `series_multiply`.
 
 ## The engine
 

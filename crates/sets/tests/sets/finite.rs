@@ -31,12 +31,12 @@ fn a_union_merges_finite_sets_and_drops_empty_ones() {
         let empty = call(ctx, "FiniteSet", &[])?;
         let a = call(ctx, "FiniteSet", &[one, two])?;
         let b = call(ctx, "FiniteSet", &[two, three])?;
-        let inner = call(ctx, "Union", &[family, b])?;
-        let union = call(ctx, "Union", &[a, empty, inner])?;
+        let inner = call(ctx, "union", &[family, b])?;
+        let union = call(ctx, "union", &[a, empty, inner])?;
         let merged = call(ctx, "FiniteSet", &[one, two, three])?;
-        assert_eq!(union, call(ctx, "Union", &[merged, family])?);
-        assert_eq!(call(ctx, "Union", &[a, empty])?, a);
-        assert_eq!(call(ctx, "Union", &[])?, empty);
+        assert_eq!(union, call(ctx, "union", &[merged, family])?);
+        assert_eq!(call(ctx, "union", &[a, empty])?, a);
+        assert_eq!(call(ctx, "union", &[])?, empty);
         Ok(())
     });
 }

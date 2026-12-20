@@ -115,7 +115,7 @@ pub(crate) struct OperationEntry {
     pub(crate) cacheable: bool,
     pub(crate) cache_when: Option<CacheWhen>,
     pub(crate) pending_facts: Option<PendingFacts>,
-    pub(crate) observes_first: bool,
+    pub(crate) structural_prefix: u8,
 }
 
 /// The frozen registry, shared by every workspace in the process.

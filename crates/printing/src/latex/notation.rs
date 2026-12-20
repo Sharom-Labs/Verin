@@ -72,7 +72,7 @@ pub(super) fn head(name: &str) -> Option<&'static str> {
         "Interval" => r"\operatorname{Interval}",
         "ComplexInterval" => r"\operatorname{ComplexInterval}",
         "FiniteSet" => r"\operatorname{FiniteSet}",
-        "Union" => r"\bigcup",
+        "union" => r"\bigcup",
         "ImageSet" => r"\operatorname{ImageSet}",
         "Functions" => r"\operatorname{Functions}",
         "derivative_of" => r"\operatorname{D}",

@@ -78,7 +78,7 @@ fn latex_uses_the_open_and_closed_ends_and_both_rectangle_components() {
 fn latex_writes_union_operands_as_sets() {
     with_ctx(|ctx| {
         let e = ctx.parse(
-            "Union(FiniteSet(1,2),Interval(3,4,false,false))",
+            "union(FiniteSet(1,2),Interval(3,4,false,false))",
             ParseOptions::default(),
         )?;
         assert_eq!(

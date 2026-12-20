@@ -108,8 +108,9 @@ impl Call<'_> {
             .collect::<Vec<_>>();
         let options = if let Some((field, input)) = fixtures::option(op) {
             format!(
-                "{} {{ {field}: {}, ..Default::default() }}",
+                "{} {{ {}: {}, ..Default::default() }}",
                 names::options_struct(op),
+                names::rust_parameter(field),
                 rust_input(&input, Type::Optional(&Type::Expression), false)
             )
         } else {
