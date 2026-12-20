@@ -211,6 +211,65 @@ fn strip_factor(b: &Builder<'_, '_>, e: Expr, common: Expr) -> Result<Option<Exp
     Ok(None)
 }
 
+/// An absolute logarithm on an improper path can require several
+/// real cells in a primitive, even when one contour decides the value.
+pub(super) fn prefers_contour(ctx: &Ctx<'_>, e: Expr, path: Path) -> Result<bool, Error> {
+    fn has_magnitude(ctx: &Ctx<'_>, e: Expr) -> Result<bool, Error> {
+        let NodeView::Call {
+            function,
+            arguments,
+        } = ctx.view(e)?
+        else {
+            return Ok(false);
+        };
+        if function == B::Magnitude.id() {
+            return Ok(true);
+        }
+        if function == B::Multiply.id() || function == B::Power.id() {
+            for &argument in arguments {
+                if has_magnitude(ctx, argument)? {
+                    return Ok(true);
+                }
+            }
+        }
+        Ok(false)
+    }
+
+    if infinity(ctx, path.a)? == 0 && infinity(ctx, path.b)? == 0 {
+        return Ok(false);
+    }
+    let e = match ctx.view(e)? {
+        NodeView::Guarded { value, .. } => value,
+        _ => e,
+    };
+    let factors = match ctx.view(e)? {
+        NodeView::Call {
+            function,
+            arguments,
+        } if function == B::Multiply.id() => arguments,
+        _ => std::slice::from_ref(&e),
+    };
+    for &factor in factors {
+        let term = match ctx.view(factor)? {
+            NodeView::Call {
+                function,
+                arguments: &[base, _],
+            } if function == B::Power.id() => base,
+            _ => factor,
+        };
+        if let NodeView::Call {
+            function,
+            arguments: &[argument],
+        } = ctx.view(term)?
+            && function == B::Log.id()
+            && has_magnitude(ctx, argument)?
+        {
+            return Ok(true);
+        }
+    }
+    Ok(false)
+}
+
 fn expand_shift(ctx: &Ctx<'_>, e: Expr) -> Result<Expr, Error> {
     let Some(expand) = ctx.operation("expand") else {
         return Ok(e);

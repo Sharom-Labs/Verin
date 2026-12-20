@@ -130,7 +130,9 @@ puts them in a supported contour class. This does not relax any of
 that contour's pole, branch, or tail conditions.
 Denominators are reduced
 before checking their poles; the routine does not assume a parameter sign
-or return an unmarked principal value.
+or return an unmarked principal value. For an absolute logarithm on an
+improper path, the contour is tried before constructing a primitive
+that would need separate real cells.
 
 | Contour | Weight | Conditions checked before returning a value |
 | --- | --- | --- |
