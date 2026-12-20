@@ -108,6 +108,85 @@ fn agrees_with_bareiss() {
 }
 
 #[test]
+fn reconstructs_with_boundary_residues_and_a_singular_image() {
+    let _test = verin_test_support::start();
+    let run = run();
+    let prime = Integer::from_u64(primes(1)[0]);
+    for entries in [
+        // The first modular image has residues at both ends of the range.
+        [
+            prime.add(&Integer::ONE),
+            prime.subtract(&Integer::ONE),
+            prime.subtract(&Integer::from_i64(2)),
+            Integer::ONE,
+        ],
+        // The first image is singular but the integer determinant isn't.
+        [prime, Integer::ONE, Integer::ZERO, Integer::from_i64(3)],
+    ] {
+        let expected = integer::determinant(2, entries.to_vec(), &run).unwrap();
+        assert_eq!(determinant(2, &entries, &run).unwrap(), expected);
+    }
+}
+
+#[test]
+#[ignore = "slow: exercises row swaps across multiple dense panels"]
+fn dense_determinant_with_zero_pivots() {
+    let _test = verin_test_support::start();
+    // The leading principal minors of I + uvᵀ alternate between zero
+    // and one for the first 33 rows. The full determinant is 1 + vᵀu.
+    let n = 79;
+    let mut entries = Vec::new();
+    for i in 0..n {
+        let sign = if i <= 32 && i % 2 == 0 { -1 } else { 1 };
+        for j in 0..n {
+            entries.push(Integer::from_i64(i64::from(i == j) + sign));
+        }
+    }
+    assert_eq!(
+        determinant(n, &entries, &run()).unwrap(),
+        Integer::from_i64(46)
+    );
+}
+
+#[test]
+fn inverse_reconstructs_signed_numerators_across_many_primes() {
+    let _test = verin_test_support::start();
+    let run = run();
+    let n = 6;
+    let scale = 1_i64 << 34;
+    let denominators = [3, 5, 7, 11, 13, 17];
+    let mut matrix = RationalMatrix::zeros(n, n);
+    for (i, &denominator) in denominators.iter().enumerate() {
+        let sign = if i == 0 { -1 } else { 1 };
+        for j in 0..n {
+            let entry = Rational::new(
+                Integer::from_i64(scale * (i64::from(i == j) + sign)),
+                Integer::from_i64(denominator),
+                &run,
+            )
+            .unwrap();
+            matrix.set(i, j, entry);
+        }
+    }
+    let got = inverse(&matrix, &run).unwrap().unwrap();
+    // Undo the row scaling on the right of the inverse. Since
+    // vᵀu = 4, (I + uvᵀ)⁻¹ = I − uvᵀ/5.
+    for i in 0..n {
+        let sign = if i == 0 { -1 } else { 1 };
+        for (j, &denominator) in denominators.iter().enumerate() {
+            let numerator = (5 * i64::from(i == j) - sign) * denominator;
+            let expected = Rational::new(
+                Integer::from_i64(numerator),
+                Integer::from_i64(5 * scale),
+                &run,
+            )
+            .unwrap();
+            assert_eq!(*got.get(i, j), expected);
+        }
+    }
+}
+
+#[test]
 #[ignore = "slow: property test, spawns threads"]
 fn identical_on_one_two_and_four_threads() {
     let mut random = Random(0x5eed_0102);
@@ -271,5 +350,29 @@ fn solve_inverse_and_rank_observe_cancellation() {
                 "{threads} threads: {error}"
             );
         }
+    }
+}
+
+#[test]
+#[ignore = "slow: exact large dense determinants and a singular first modular image"]
+fn dense_determinants_preserve_the_quotient_and_lifting_fallback() {
+    let run = run();
+    let n = 128;
+    for (diagonal, common) in [(12345_i64, 1_i64), (89, 1_048_575)] {
+        // A = diagonal*I + common*J. Its eigenvalues are diagonal
+        // (multiplicity n−1) and diagonal + n*common. In the second case
+        // the latter equals the lifting prime, but det(A) is nonzero.
+        let mut entries = vec![Integer::from_i64(common); n * n];
+        for i in 0..n {
+            entries[i * n + i] = Integer::from_i64(diagonal + common);
+        }
+        let (first, rest) = entries.split_at_mut(n);
+        first.swap_with_slice(&mut rest[..n]);
+        let diagonal_factor = Integer::from_i64(diagonal);
+        let mut expected = Integer::from_i64(-(diagonal + n as i64 * common));
+        for _ in 1..n {
+            expected = expected.multiply(&diagonal_factor, &run).unwrap();
+        }
+        assert_eq!(determinant(n, &entries, &run).unwrap(), expected);
     }
 }
