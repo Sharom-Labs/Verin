@@ -22,6 +22,7 @@ measured calls. Each check is Wolfram code that reads the measured result
 import json
 import re
 
+from mathematica_matrix_sweeps import EXACT_MATRIX_CHECKS, exact_check
 from mathematica_verin import to_wolfram
 
 
@@ -94,6 +95,8 @@ def check_code(kind: str, item: dict, verin: dict) -> str:
     point = item.get("point") or {}
     rules = "{" + ", ".join(f"{k} -> {v}" for k, v in point.items()) + "}"
     try:
+        if kind in EXACT_MATRIX_CHECKS:
+            return exact_check(kind, verin)
         if kind in ("fingerprint", "fingerprint_unit"):
             fc = to_wolfram(verin["fingerprint"])
             same = "fm === fc || MemberQ[{-1}, Together[fm / fc]]" if kind == "fingerprint_unit" else "fm === fc"

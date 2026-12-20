@@ -5,7 +5,7 @@
 //! `cargo run --release -p verin-benchmarks --example sweep -- REQUEST.json`
 //!
 //! The request names an `operation` and its inputs as Verin text
-//! (`expressions`, `variables`, `matrix` rows, `order`, `at`, `up_to`,
+//! (`expressions`, `variables`, `matrix` and `right_side` rows, `order`, `at`, `up_to`,
 //! `to`; `expand_inputs` expands them in setup), how many measured `repeats` to run after one unmeasured warm-up,
 //! and optionally a `point` (symbol name to value text) at which every
 //! result is evaluated exactly, a fingerprint to compare with Mathematica's
@@ -70,11 +70,11 @@ fn code(ctx: &Ctx<'_>, e: Expr) -> Result<String, Error> {
     )
 }
 
-fn matrix(ctx: &Ctx<'_>, request: &Value) -> Result<Expr, Error> {
+fn matrix(ctx: &Ctx<'_>, request: &Value, key: &str) -> Result<Expr, Error> {
     let rows = request
-        .get("matrix")
+        .get(key)
         .and_then(Value::as_array)
-        .ok_or_else(|| invalid("the request needs matrix rows"))?;
+        .ok_or_else(|| invalid(format!("the request needs {key} rows")))?;
     let mut built = Vec::with_capacity(rows.len());
     for row in rows {
         let entries = row
@@ -197,11 +197,11 @@ fn run(session: &Session<'_, '_>, request: &Value) -> Result<Vec<Expr>, Error> {
             session.measure(|| ctx.groebner_basis(&expressions, &variables, options))
         }
         "determinant" => {
-            let m = matrix(ctx, request)?;
+            let m = matrix(ctx, request, "matrix")?;
             session.measure(|| one(ctx.determinant(m, DeterminantOptions::default())?))
         }
         "inverse" => {
-            let m = matrix(ctx, request)?;
+            let m = matrix(ctx, request, "matrix")?;
             session.measure(|| one(ctx.inverse(m, InverseOptions::default())?))
         }
         "simplify" => {
@@ -226,6 +226,38 @@ fn run(session: &Session<'_, '_>, request: &Value) -> Result<Vec<Expr>, Error> {
                 ..Default::default()
             };
             session.measure(|| one(ctx.simplify(e, options)?))
+        }
+        "linear_solve" => {
+            let m = matrix(ctx, request, "matrix")?;
+            let rhs = matrix(ctx, request, "right_side")?;
+            session.measure(|| one(ctx.linear_solve(m, rhs, LinearSolveOptions::default())?))
+        }
+        "matrix_rank" => {
+            let m = matrix(ctx, request, "matrix")?;
+            let rank = session.measure(|| ctx.rank(m, RankOptions::default()))?;
+            Ok(vec![ctx.integer(rank)?])
+        }
+        "null_space" => {
+            let m = matrix(ctx, request, "matrix")?;
+            session.measure(|| ctx.null_space(m, NullSpaceOptions::default()))
+        }
+        "characteristic_polynomial" | "matrix_spectrum" => {
+            let m = matrix(ctx, request, "matrix")?;
+            let x = variable()?;
+            let spectrum = operation == "matrix_spectrum";
+            session.measure(|| {
+                let p = ctx.characteristic_polynomial(
+                    m,
+                    x,
+                    CharacteristicPolynomialOptions::default(),
+                )?;
+                let p = ctx.force(p)?;
+                if spectrum {
+                    ctx.all_roots(p, x, AllRootsOptions::default())
+                } else {
+                    Ok(vec![p])
+                }
+            })
         }
         "integrate" => {
             let (e, x) = (first()?, variable()?);
