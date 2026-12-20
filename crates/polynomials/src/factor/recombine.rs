@@ -3,7 +3,7 @@
 //! After removing it, previously exhausted smaller sizes stay exhausted.
 
 use super::{IrreducibilityEvidence, Piece, lift, prime};
-use crate::{IntegerPolynomial, PolynomialError};
+use crate::{IntegerPolynomial, ModularPolynomial, PolynomialError};
 use verin_arithmetic::Integer;
 use verin_execution::Run;
 
@@ -129,7 +129,7 @@ fn evidence(prime: u64, count: usize, primes: &[u64]) -> IrreducibilityEvidence 
 pub(super) fn split(
     input: IntegerPolynomial,
     run: &Run,
-    mut progress: Option<&mut super::Progress<'_>>,
+    progress: Option<&mut super::Progress<'_>>,
 ) -> Result<Vec<Piece>, PolynomialError> {
     let reduction = prime::choose(&input, run)?;
     let prime = reduction.factors[0].modulus().value();
@@ -144,11 +144,123 @@ pub(super) fn split(
             },
         )]);
     }
-    let (modulus, leaves) = lift::lift(&input, &reduction.factors, run)?;
+    split_with_reduction(
+        input,
+        &reduction.factors,
+        &reduction.possible,
+        &reduction.primes,
+        run,
+        progress,
+    )
+}
+
+// Try a small lift before constructing a lift large enough to exclude every
+// subset. A successful division proves a split but not irreducibility: use
+// the corresponding subsets of the original reduction to finish each side.
+fn trial_split(
+    input: &IntegerPolynomial,
+    factors: &[ModularPolynomial],
+    possible: &[bool],
+    run: &Run,
+) -> Result<Option<TrialSplit>, PolynomialError> {
+    if input.coefficients().len() < 49 || factors.len() > 32 {
+        return Ok(None);
+    }
+    let bound = Integer::from_u64(1 << 20);
+    let (modulus, leaves) = lift::lift_above(input, factors, &bound, run)?;
     let mut search = Search {
         modulus,
         leaves,
-        possible: &reduction.possible,
+        possible,
+        remaining: input.clone(),
+    };
+    let mut attempts = 0;
+    for size in 1..=factors.len() / 2 {
+        let mut indices: Vec<_> = (0..size).collect();
+        loop {
+            run.check()?;
+            if size * 2 == factors.len() && indices[0] != 0 {
+                break;
+            }
+            if attempts == 512 {
+                return Ok(None);
+            }
+            attempts += 1;
+            if let Some(left) = search.extract(&indices, run)? {
+                let (mut lf, mut rf) = (Vec::new(), Vec::new());
+                for (index, factor) in factors.iter().enumerate() {
+                    if indices.binary_search(&index).is_ok() {
+                        lf.push(factor.clone());
+                    } else {
+                        rf.push(factor.clone());
+                    }
+                }
+                return Ok(Some(TrialSplit {
+                    left,
+                    right: search.remaining,
+                    lf,
+                    rf,
+                }));
+            }
+            if !advance(&mut indices, factors.len(), run)? {
+                break;
+            }
+        }
+    }
+    Ok(None)
+}
+
+struct TrialSplit {
+    left: IntegerPolynomial,
+    right: IntegerPolynomial,
+    lf: Vec<ModularPolynomial>,
+    rf: Vec<ModularPolynomial>,
+}
+
+fn split_with_reduction(
+    input: IntegerPolynomial,
+    factors: &[ModularPolynomial],
+    possible: &[bool],
+    primes: &[u64],
+    run: &Run,
+    mut progress: Option<&mut super::Progress<'_>>,
+) -> Result<Vec<Piece>, PolynomialError> {
+    let prime = factors[0].modulus().value();
+    if factors.len() == 1 {
+        return Ok(vec![(input, evidence(prime, 1, primes))]);
+    }
+    if let Some(TrialSplit {
+        left,
+        right,
+        lf,
+        rf,
+    }) = trial_split(&input, factors, possible, run)?
+    {
+        // Child progress reports a remainder local to that child. Keep the
+        // untouched right child in the reported remainder until its turn.
+        let report_progress = progress.is_some();
+        let mut report_left = |factor: &IntegerPolynomial, rest: &IntegerPolynomial| {
+            if let Some(report) = progress.as_deref_mut() {
+                let remaining = rest.multiply(&right, run)?;
+                report(factor, &remaining)?;
+            }
+            Ok(())
+        };
+        let callback = report_progress.then_some(&mut report_left as &mut super::Progress<'_>);
+        let mut pieces = split_with_reduction(left, &lf, possible, primes, run, callback)?;
+        if let Some(report) = progress.as_deref_mut() {
+            report(&pieces.last().expect("nonconstant split").0, &right)?;
+        }
+        pieces.extend(split_with_reduction(
+            right, &rf, possible, primes, run, progress,
+        )?);
+        return Ok(pieces);
+    }
+    let (modulus, leaves) = lift::lift(&input, factors, run)?;
+    let mut search = Search {
+        modulus,
+        leaves,
+        possible,
         remaining: input,
     };
     let mut pieces = Vec::new();
@@ -157,16 +269,16 @@ pub(super) fn split(
         run.check()?;
         if let Some(divisor) = search.find(size, run)? {
             if let Some(progress) = progress.as_deref_mut() {
-                progress(&divisor, &search.remaining);
+                progress(&divisor, &search.remaining)?;
             }
-            pieces.push((divisor, evidence(prime, size, &reduction.primes)));
+            pieces.push((divisor, evidence(prime, size, primes)));
         } else {
             size += 1;
         }
     }
     pieces.push((
         search.remaining,
-        evidence(prime, search.leaves.len(), &reduction.primes),
+        evidence(prime, search.leaves.len(), primes),
     ));
     Ok(pieces)
 }

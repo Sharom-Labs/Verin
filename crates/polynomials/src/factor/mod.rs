@@ -124,7 +124,8 @@ impl<P: Clone> FactorProgress<P> {
     }
 }
 
-type Progress<'a> = dyn FnMut(&IntegerPolynomial, &IntegerPolynomial) + 'a;
+type Progress<'a> =
+    dyn FnMut(&IntegerPolynomial, &IntegerPolynomial) -> Result<(), PolynomialError> + 'a;
 
 impl IntegerPolynomial {
     /// Factor in Z[x], listing each positive-degree irreducible once, by
@@ -199,8 +200,10 @@ impl IntegerPolynomial {
                     result.insert((layer, IrreducibilityEvidence::Linear), multiplicity, run)?
                 }
                 _ => {
-                    let mut callback =
-                        |factor: &Self, rest: &Self| update(&mut state, factor, rest);
+                    let mut callback = |factor: &Self, rest: &Self| {
+                        update(&mut state, factor, rest);
+                        Ok(())
+                    };
                     let callback =
                         progress_checkpoint.then_some(&mut callback as &mut Progress<'_>);
                     let pieces = recombine::split(layer, run, callback)?;

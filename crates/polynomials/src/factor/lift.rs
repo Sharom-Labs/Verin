@@ -142,13 +142,20 @@ pub(super) fn lift(
         run.check()?;
         norm = norm.add(&value.abs());
     }
-    let leading = input.leading_coefficient();
-    let exponent =
-        u32::try_from(input.coefficients().len()).map_err(|_| PolynomialError::ExponentOverflow)?;
-    let two = Integer::from_i64(2);
     let bound = norm
-        .multiply(&leading, run)?
-        .multiply(&two.power(exponent, run)?, run)?;
+        .multiply(&input.leading_coefficient(), run)?
+        .shift_left(input.coefficients().len() as u64);
+    lift_above(input, parts, &bound, run)
+}
+
+pub(super) fn lift_above(
+    input: &IntegerPolynomial,
+    parts: &[ModularPolynomial],
+    bound: &Integer,
+    run: &Run,
+) -> Result<(Integer, Vec<IntegerPolynomial>), PolynomialError> {
+    let leading = input.leading_coefficient();
+    let two = Integer::from_i64(2);
     let field = parts[0].modulus();
     let mut modulus = Integer::from_u64(field.value());
     let residue = remainder_u64(&leading, field.value());
@@ -157,7 +164,7 @@ pub(super) fn lift(
             .inverse(residue)
             .ok_or(PolynomialError::NotInvertible)?,
     );
-    while modulus <= bound {
+    while modulus <= *bound {
         run.check()?;
         modulus = modulus.multiply(&modulus, run)?;
         if leading != Integer::ONE {
