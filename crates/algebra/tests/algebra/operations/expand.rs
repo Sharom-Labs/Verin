@@ -11,8 +11,16 @@ fn powers_of_sums_multiply_out() {
 
 #[test]
 fn products_distribute() {
-    assert_eq!(after("(x+1)*(x-1)", expand), "x² - 1");
-    assert_eq!(after("2*(x+y)", expand), "2·x + 2·y");
+    with_ctx(|ctx| {
+        for (source, expected) in [
+            ("(x+1)*(x-1)", "x^2-1"),
+            ("2*(x+y)", "2*x+2*y"),
+            ("(x+y+2)*(x+z-3)", "x^2+x*y+x*z+y*z-x-3*y+2*z-6"),
+        ] {
+            assert_eq!(expand(ctx, parse(ctx, source))?, parse(ctx, expected));
+        }
+        Ok(())
+    });
 }
 
 #[test]
