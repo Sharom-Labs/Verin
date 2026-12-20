@@ -16,6 +16,8 @@ Expression
 ├── FunctionCall               sin(x), f(x, y)
 ├── Condition                  relations, logic, quantifiers, Condition.true/false
 ├── SetExpression              any set: Reals, Interval, FiniteSet, ...
+│   ├── Interval               (approved 2026-12-19)
+│   └── FiniteSet              (approved 2026-12-19)
 ├── SequenceExpression         integer-indexed sequences
 ├── Matrix
 ├── Rule                       a pure rewrite rule
@@ -92,6 +94,15 @@ and `Condition.false` (printed lowercase). Equations are written
 **Status (2026-12-18):** `Condition.always()` and `Condition.sometimes()`
 return Python booleans or `Unknown`, as does `Expression.allows(condition)`.
 Neither a condition nor `Unknown` converts implicitly to a boolean.
+
+**Sets (approved 2026-12-19).** Names follow one rule: types are capitalized,
+operations are lowercase. `Interval` and `FiniteSet` are subclasses of
+`SetExpression`, so `isinstance(s, Interval)` works. Set algebra is dot methods,
+with the names Python's own sets use: `A.union(B)`, `A.intersection(B)`,
+`A.difference(B)`. An unevaluated result prints with a lowercase head,
+`union(A, B)`, like `sin(x)`; Python has no builtin of that name. No operators
+(`|`, `&`, `-`) on sets for now: `|` and `&` already mean "or" and "and" on
+conditions. `ImageSet` (and its bound-variable syntax) is still open.
 
 Finite sets can be read as `Expression.parse("FiniteSet(1, 2)")`. Membership
 proves inclusion when any member equals the candidate, and exclusion only

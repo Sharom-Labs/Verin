@@ -23,13 +23,13 @@ solution(tuple(equations…), tuple(unknowns…), cases)
   parameters cover every value without overlap. The generic case comes first
   (`a ≠ 0: {1/a}`, then `a = 0: {}`), as in the approved example.
 
-The sets are (heads **proposed** except `FiniteSet`, which is in the approved type tree):
+The sets are (heads **proposed** except `FiniteSet` and `Interval`, approved types, and lowercase `union`, approved 2026-12-19 with the set methods in [expressions and types](expressions-and-types.md)):
 
 | Set | Meaning |
 |---|---|
 | `FiniteSet(v₁, …)` | Finitely many solutions, in a fixed order; `FiniteSet()` is the proved empty answer ("no solution" is not a failure). |
 | `ImageSet(element, s₁, …)` | `element` for every value of the symbols `sᵢ` in their declared domains: a family. A symbol that is an unknown is a free unknown (`x + y = 1` gives `ImageSet((-y + 1, y), y)`); any other is introduced by the solver (`sin(x) = 0` gives `ImageSet(_0·π, _0)` with `_0 ∈ ℤ`). |
-| `Union(set₁, …)` | Several parts: finite sets merge into one, empty sets drop. |
+| `union(set₁, …)` | Several parts: finite sets merge into one, empty sets drop. |
 | `solve(equations, unknowns)` | **Proposed:** the unevaluated `solve`, standing for the solutions no method found in that region. |
 
 Definedness conditions on the parameters alone (`y ≠ 0` for `(x + 1)/y = 0`) are guards
@@ -52,7 +52,7 @@ on the whole value, not cases: `FiniteSet(-1)  [y ≠ 0]`.
 
 A region no method handles holds the unevaluated `solve(...)` under its case's condition.
 Nothing raises: `x - cos(x)` gives `solve((x - cos(x) = 0,), (x,))`, `x·cos(x) - x²` gives
-`Union(FiniteSet(0), solve((x - cos(x) = 0,), (x,)))`, and `is_complete` is false. Invalid
+`union(FiniteSet(0), solve((x - cos(x) = 0,), (x,)))`, and `is_complete` is false. Invalid
 input still raises `InvalidArgument`: a disjunction, an
 unknown that is not a symbol, missing unknowns with several symbols, a misspelled method
 (with a suggestion).
