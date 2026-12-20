@@ -1,6 +1,6 @@
 //! Addition, subtraction, multiplication, and floor division.
 
-use verin_arithmetic::{ArithmeticError, Integer};
+use verin_arithmetic::{ArithmeticError, ExactDivisor, Integer};
 use verin_execution::InterruptKind;
 
 use crate::support::{
@@ -117,6 +117,44 @@ fn multiplying_in_place_keeps_the_exact_sign_and_carry() {
         let mut value = integer(left);
         value.multiply_assign(&integer(right), &run).unwrap();
         assert_eq!(value, integer(left * right));
+    }
+}
+
+#[test]
+fn prepared_division_checks_exactness_and_preserves_sign() {
+    let run = run();
+    assert!(ExactDivisor::new(&Integer::ZERO).is_none());
+    let mut generator = Generator::new(49);
+    for case in 0..CASES {
+        let mut d = generator.integer(4).abs().add(&integer(3));
+        d = d.shift_left((case % 71) as u64);
+        if case % 2 != 0 {
+            d = d.negate();
+        }
+        let q = generator.integer(5);
+        let product = q.multiply(&d, &run).unwrap();
+        let mut prepared = ExactDivisor::new(&d).unwrap();
+        assert_eq!(
+            prepared.quotient(&product.add(&Integer::ONE), &run),
+            Ok(None)
+        );
+        assert_eq!(prepared.quotient(&product, &run), Ok(Some(q)));
+        assert_eq!(
+            prepared.quotient(&Integer::ZERO, &run),
+            Ok(Some(Integer::ZERO))
+        );
+    }
+    for d in [integer(-1), integer(1 << 108), integer(-(1 << 108))] {
+        let q = integer(i128::MIN);
+        let product = q.multiply(&d, &run).unwrap();
+        let mut prepared = ExactDivisor::new(&d).unwrap();
+        assert_eq!(prepared.quotient(&product, &run), Ok(Some(q)));
+        if d != integer(-1) {
+            assert_eq!(
+                prepared.quotient(&product.add(&Integer::ONE), &run),
+                Ok(None)
+            );
+        }
     }
 }
 

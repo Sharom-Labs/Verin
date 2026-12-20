@@ -211,12 +211,7 @@ pub(crate) fn remove_content<R: Coefficients>(
     polynomial: &mut Sparse<R::Value>,
 ) -> Result<(), PolynomialError> {
     if let Some(divisor) = ring.divisor(&polynomial.coefficients)? {
-        let mut index = 0;
-        while index < polynomial.coefficients.len() {
-            polynomial.coefficients[index] =
-                ring.divide_exact(&polynomial.coefficients[index], &divisor)?;
-            index += 1;
-        }
+        ring.divide_contents(&mut polynomial.coefficients, &divisor)?;
     }
     Ok(())
 }

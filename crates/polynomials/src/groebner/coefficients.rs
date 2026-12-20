@@ -2,7 +2,7 @@
 //! (a field), integers modulo a prime (a field), and the integers used
 //! fraction-free for bases over the rationals.
 
-use verin_arithmetic::{Integer, Rational};
+use verin_arithmetic::{ExactDivisor, Integer, Rational};
 use verin_execution::Run;
 use verin_number_theory::Modulus;
 
@@ -83,6 +83,17 @@ pub(crate) trait Coefficients {
         x: &Self::Value,
         d: &Self::Value,
     ) -> Result<Self::Value, PolynomialError>;
+
+    fn divide_contents(
+        &self,
+        coefficients: &mut [Self::Value],
+        d: &Self::Value,
+    ) -> Result<(), PolynomialError> {
+        for coefficient in coefficients {
+            *coefficient = self.divide_exact(coefficient, d)?;
+        }
+        Ok(())
+    }
 }
 
 /// The rationals.
@@ -353,5 +364,25 @@ impl Coefficients for Integers<'_> {
         }
         let (quotient, _) = x.divide_floor(d, self.run)?;
         Ok(quotient)
+    }
+
+    fn divide_contents(
+        &self,
+        coefficients: &mut [Integer],
+        d: &Integer,
+    ) -> Result<(), PolynomialError> {
+        if d.bit_length() <= 64 {
+            for coefficient in coefficients {
+                *coefficient = self.divide_exact(coefficient, d)?;
+            }
+            return Ok(());
+        }
+        let mut divisor = ExactDivisor::new(d).ok_or(PolynomialError::NotDivisible)?;
+        for coefficient in coefficients {
+            *coefficient = divisor
+                .quotient(coefficient, self.run)?
+                .ok_or(PolynomialError::NotDivisible)?;
+        }
+        Ok(())
     }
 }
