@@ -373,3 +373,45 @@ fn mixed_bivariate_constraints_give_the_basis_in_the_requested_order() {
     let inputs = ["x^4", "x^3*y"];
     assert_eq!(basis(LEX, 2, &inputs), parse_all(LEX, 2, &inputs));
 }
+
+#[test]
+#[ignore = "slow: exact graded basis with substantial intermediate coefficient growth"]
+fn cyclic_six_finishes_and_agrees_with_the_prime_field_basis() {
+    use std::time::Duration;
+    use verin_polynomials::Monomial;
+
+    const N: usize = 6;
+    let inputs: Vec<_> = (1..=N)
+        .map(|degree| {
+            let terms = if degree == N {
+                vec![
+                    (Monomial::new(vec![1; N]), crate::support::integer(1)),
+                    (Monomial::new(vec![0; N]), crate::support::integer(-1)),
+                ]
+            } else {
+                (0..N)
+                    .map(|start| {
+                        let mut powers = vec![0; N];
+                        for j in 0..degree {
+                            powers[(start + j) % N] = 1;
+                        }
+                        (Monomial::new(powers), crate::support::integer(1))
+                    })
+                    .collect()
+            };
+            MultivariateIntegerPolynomial::new(N, REVERSE, terms).unwrap()
+        })
+        .collect();
+    let exact = MultivariateIntegerPolynomial::groebner_basis(
+        &inputs,
+        &run().within(Duration::from_secs(60)),
+    )
+    .unwrap();
+    assert_eq!(exact.len(), 45);
+    // Independent field reductions start from the original ideal and from
+    // the lifted result. At this good prime their reduced bases must agree.
+    let prime = modulus(2_147_483_647);
+    let image =
+        |polys| MultivariateIntegerPolynomial::groebner_basis_modulo(polys, prime, &run()).unwrap();
+    assert_eq!(image(&exact), image(&inputs));
+}

@@ -95,9 +95,14 @@ pub(crate) fn update<V: Clone>(
 /// priorities. In graded integer computations, use sugar before the lcm
 /// within a total degree: a small actual degree can hide substantial
 /// degree growth from prior cancellations. Lexicographic elimination
-/// keeps its normal selection strategy (lcm first).
-pub(crate) fn select(pairs: &mut Vec<Pair>, order: MonomialOrder, integer: bool) -> Option<Pair> {
-    let graded_sugar = integer && order != MonomialOrder::Lexicographic;
+/// keeps its normal selection strategy (lcm first). A fraction-free retry
+/// after excessive coefficient growth uses standard sugar-first selection.
+pub(crate) fn select(
+    pairs: &mut Vec<Pair>,
+    order: MonomialOrder,
+    degree_first: bool,
+    sugar_first: bool,
+) -> Option<Pair> {
     let mut best: Option<usize> = None;
     for (index, pair) in pairs.iter().enumerate() {
         let better = match best {
@@ -106,7 +111,9 @@ pub(crate) fn select(pairs: &mut Vec<Pair>, order: MonomialOrder, integer: bool)
                 let other = &pairs[current];
                 let lcm_order = || compare(order, &pair.lcm, &other.lcm);
                 let sugar_order = || pair.sugar.cmp(&other.sugar);
-                let priority = if graded_sugar {
+                let priority = if sugar_first {
+                    sugar_order().then_with(lcm_order)
+                } else if degree_first {
                     pair.lcm[0]
                         .cmp(&other.lcm[0])
                         .then_with(sugar_order)

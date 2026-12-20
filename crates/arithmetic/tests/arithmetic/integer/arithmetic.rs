@@ -1,6 +1,6 @@
 //! Addition, subtraction, multiplication, and floor division.
 
-use verin_arithmetic::{ArithmeticError, Integer};
+use verin_arithmetic::{ArithmeticError, ExactDivisor, Integer};
 use verin_execution::InterruptKind;
 
 use crate::support::{
@@ -24,6 +24,7 @@ fn check_against_i128(generator: &mut Generator) {
     let right = generator.i128_value();
     let (a, b) = (integer(left), integer(right));
     assert_eq!(a.add(&b).to_i128(), Some(left + right), "{left} + {right}");
+    assert_eq!(a.clone().add_owned(b.clone()).to_i128(), Some(left + right));
     assert_eq!(
         a.subtract(&b).to_i128(),
         Some(left - right),
@@ -100,6 +101,72 @@ fn big_results_shrink_back_to_small() {
     let (quotient, remainder) = big.divide_floor(&integer(1 << 69), &run).unwrap();
     assert_eq!(quotient, Integer::from_i64(2));
     assert_eq!(remainder, Integer::from_i64(0));
+}
+
+#[test]
+fn owned_addition_keeps_carries_borrows_and_cancellation() {
+    let power = Integer::ONE.shift_left(192);
+    let below = from_limbs(false, &[u64::MAX; 3]);
+    assert_eq!(below.clone().add_owned(Integer::ONE), power);
+    assert_eq!(Integer::from_i64(-1).add_owned(power.clone()), below);
+    assert_eq!(power.negate().add_owned(below), Integer::from_i64(-1));
+    assert_eq!(power.clone().add_owned(power.negate()), Integer::ZERO);
+}
+
+#[test]
+fn multiplying_in_place_keeps_the_exact_sign_and_carry() {
+    let run = run();
+    let wide = (1_i128 << 94) + u64::MAX as i128;
+    for (left, right) in [
+        (1_i128 << 63, -1),
+        (-wide, 0),
+        (wide, -(1 << 31) + 1),
+        (-wide, u32::MAX as i128),
+        (1 << 64, (1 << 63) - 1),
+        (3, (1 << 65) + 1),
+    ] {
+        let mut value = integer(left);
+        value.multiply_assign(&integer(right), &run).unwrap();
+        assert_eq!(value, integer(left * right));
+    }
+}
+
+#[test]
+fn prepared_division_checks_exactness_and_preserves_sign() {
+    let run = run();
+    assert!(ExactDivisor::new(&Integer::ZERO).is_none());
+    let mut generator = Generator::new(49);
+    for case in 0..CASES {
+        let mut d = generator.integer(4).abs().add(&integer(3));
+        d = d.shift_left((case % 71) as u64);
+        if case % 2 != 0 {
+            d = d.negate();
+        }
+        let q = generator.integer(5);
+        let product = q.multiply(&d, &run).unwrap();
+        let mut prepared = ExactDivisor::new(&d).unwrap();
+        assert_eq!(
+            prepared.quotient(&product.add(&Integer::ONE), &run),
+            Ok(None)
+        );
+        assert_eq!(prepared.quotient(&product, &run), Ok(Some(q)));
+        assert_eq!(
+            prepared.quotient(&Integer::ZERO, &run),
+            Ok(Some(Integer::ZERO))
+        );
+    }
+    for d in [integer(-1), integer(1 << 108), integer(-(1 << 108))] {
+        let q = integer(i128::MIN);
+        let product = q.multiply(&d, &run).unwrap();
+        let mut prepared = ExactDivisor::new(&d).unwrap();
+        assert_eq!(prepared.quotient(&product, &run), Ok(Some(q)));
+        if d != integer(-1) {
+            assert_eq!(
+                prepared.quotient(&product.add(&Integer::ONE), &run),
+                Ok(None)
+            );
+        }
+    }
 }
 
 fn check_ring_laws(generator: &mut Generator, max_limbs: usize) {
