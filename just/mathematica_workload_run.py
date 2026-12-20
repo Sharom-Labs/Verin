@@ -318,7 +318,7 @@ def check_code(kind: str, verin_result: str | None) -> str:
                 'names = Sort[DeleteDuplicates[Cases[f, _Symbol, {0,Infinity}]]]; '
                 'angles = Select[names, StringMatchQ[SymbolName[#], "q" ~~ ("a"|"b"|"c"|"d"|"e"|"f"|"g") ~~ ("i"|"p")] &]; '
                 'point[k_] := Join[{qayi -> If[k==2,-1009,1009]}, '
-                'MapIndexed[#1 -> Mod[First[#2]+k,7]*Pi/2 &, angles], '
+                'MapIndexed[#1 -> (Mod[First[#2]+k,7]*Pi/2 + If[k==3,Pi/6,0]) &, angles], '
                 'MapIndexed[#1 -> (1+Mod[First[#2]*k,17])/13 &, names]]; '
                 'entries[j_, k_] := Flatten[j /. point[k]]; '
                 'And @@ Table[left = entries[r,k]; right = entries[cv,k]; '
