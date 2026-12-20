@@ -455,49 +455,79 @@ fn many_variable_determinants_commute_with_specialization() {
     with_plain_ctx(|ctx| {
         let n = 7;
         let symbols: Vec<Vec<_>> = (0..n)
-            .map(|i| (0..n).map(|j| parse(ctx, &format!("d{i}_{j}"))).collect())
+            .map(|i| {
+                (0..n)
+                    .map(|j| parse(ctx, &format!("d{j}_{}", n - i)))
+                    .collect()
+            })
             .collect();
         let i = parse(ctx, "I");
         let half = parse(ctx, "1/2");
-        let mut rows = symbols.clone();
-        // Non-uniform denominators, an imaginary coefficient and a variable
-        // occurring in two rows and columns all enter the expanded answer.
-        rows[0][0] = ctx.multiply(rows[0][0], half)?;
-        rows[2][4] = ctx.multiply(rows[2][4], i)?;
-        rows[4][5] = ctx.add(rows[4][5], symbols[3][2])?;
-        let symbolic = determinant(ctx, ctx.matrix(&rows, MatrixOptions::default())?)?;
-        let mut swapped = rows.clone();
-        swapped.swap(1, 4);
-        let reversed = determinant(ctx, ctx.matrix(&swapped, MatrixOptions::default())?)?;
-        assert_eq!(
-            residual(ctx, reversed, ctx.multiply(integer(ctx, -1), symbolic)?)?,
-            "0"
-        );
-        swapped[4] = swapped[1].clone();
-        let with_duplicate = determinant(ctx, ctx.matrix(&swapped, MatrixOptions::default())?)?;
-        assert_eq!(with_duplicate, integer(ctx, 0));
-        let mut random = Random(0xcafe_f00d);
-        for _ in 0..3 {
-            let point: Vec<_> = symbols
-                .iter()
-                .flatten()
-                .map(|&symbol| (symbol, integer(ctx, random.small())))
-                .collect();
-            let specialize = |e| {
-                ctx.force(ctx.substitute_exact(e, &point, SubstituteExactOptions::default())?)
-            };
-            let concrete = rows
-                .iter()
-                .map(|row| {
-                    row.iter()
-                        .map(|&entry| specialize(entry))
-                        .collect::<Result<Vec<_>, _>>()
-                })
-                .collect::<Result<Vec<_>, _>>()?;
-            // The concrete matrix fits the small exact domain and uses
-            // fraction-free elimination, not the wide polynomial route.
-            let expected = determinant(ctx, ctx.matrix(&concrete, MatrixOptions::default())?)?;
-            assert_eq!(residual(ctx, specialize(symbolic)?, expected)?, "0");
+        for (private_variables, square_free_real, unit, row_factor) in [
+            (false, false, false, false),
+            (true, false, false, false),
+            (true, true, false, false),
+            (true, true, true, false),
+            (true, true, true, true),
+        ] {
+            let mut rows = symbols.clone();
+            // The real square-free case still emits both signs and exact
+            // rational coefficients. Also exercise powers and complex entries.
+            rows[0][0] = ctx.multiply(rows[0][0], if unit { integer(ctx, -1) } else { half })?;
+            if !square_free_real {
+                rows[2][4] = ctx.multiply(rows[2][4], i)?;
+            }
+            if private_variables {
+                // Sparse monomial entries: skipping forbidden matchings
+                // must not change the sign of any surviving product.
+                rows[2][2] = integer(ctx, 0);
+                if !square_free_real {
+                    rows[4][5] = ctx.power(rows[4][5], integer(ctx, 2))?;
+                }
+            } else {
+                rows[4][5] = ctx.add(rows[4][5], symbols[3][2])?;
+            }
+            if row_factor {
+                // An extra factor shared across a row is still square-free:
+                // each product takes just one entry from that row.
+                for entry in &mut rows[0] {
+                    *entry = ctx.multiply(*entry, symbols[2][2])?;
+                }
+            }
+            let symbolic = determinant(ctx, ctx.matrix(&rows, MatrixOptions::default())?)?;
+            let mut swapped = rows.clone();
+            swapped.swap(1, 4);
+            let reversed = determinant(ctx, ctx.matrix(&swapped, MatrixOptions::default())?)?;
+            assert_eq!(
+                residual(ctx, reversed, ctx.multiply(integer(ctx, -1), symbolic)?)?,
+                "0"
+            );
+            swapped[4] = swapped[1].clone();
+            let with_duplicate = determinant(ctx, ctx.matrix(&swapped, MatrixOptions::default())?)?;
+            assert_eq!(with_duplicate, integer(ctx, 0));
+            let mut random = Random(0xcafe_f00d);
+            for _ in 0..3 {
+                let point: Vec<_> = symbols
+                    .iter()
+                    .flatten()
+                    .map(|&symbol| (symbol, integer(ctx, random.small())))
+                    .collect();
+                let specialize = |e| {
+                    ctx.force(ctx.substitute_exact(e, &point, SubstituteExactOptions::default())?)
+                };
+                let concrete = rows
+                    .iter()
+                    .map(|row| {
+                        row.iter()
+                            .map(|&entry| specialize(entry))
+                            .collect::<Result<Vec<_>, _>>()
+                    })
+                    .collect::<Result<Vec<_>, _>>()?;
+                // The concrete matrix fits the small exact domain and uses
+                // fraction-free elimination, not the wide polynomial route.
+                let expected = determinant(ctx, ctx.matrix(&concrete, MatrixOptions::default())?)?;
+                assert_eq!(residual(ctx, specialize(symbolic)?, expected)?, "0");
+            }
         }
         Ok(())
     })
