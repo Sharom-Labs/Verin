@@ -98,6 +98,15 @@ pub(super) fn choose(
         if factors.len() == 1 || !possible[1..possible.len() - 1].contains(&true) {
             break;
         }
+        // Two equal leaves leave just one complementary pair. At small
+        // height its bounded lift is cheaper than further degree screens.
+        if factors.len() == 2
+            && factors[0].degree() == factors[1].degree()
+            && input.coefficients().len() <= 17
+            && input.coefficients().iter().all(|c| c.bit_length() <= 16)
+        {
+            break;
+        }
     }
     Ok(Reduction {
         factors,
