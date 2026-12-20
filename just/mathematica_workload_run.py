@@ -34,7 +34,7 @@ def definitions() -> list[dict]:
 
 
 def run_verin(ids: list[str], repeats: int) -> dict:
-    """Per id: instructions and seconds (medians, floor subtracted), result."""
+    """Per id: instruction samples (floor subtracted), wall times, result."""
     kernel.wait_until_quiet()
     completed = subprocess.run(
         kernel.low_priority([str(HARNESS), "child", str(repeats), *ids]),
@@ -47,16 +47,13 @@ def run_verin(ids: list[str], repeats: int) -> dict:
     floor_instructions = statistics.median(floor_counts) if floor_counts else None
     results = {}
     for line in lines[1:]:
-        samples = line.get("samples") or []
-        instructions = sorted(max(0, s["instructions"] - floor_instructions) for s in samples
-                              if s["instructions"] is not None and floor_instructions is not None)
-        walls = sorted(s["wall_nanoseconds"] / 1e9 for s in samples)
-        results[line["id"]] = {
-            "instructions": instructions[len(instructions) // 2] if instructions else None,
-            "seconds": walls[len(walls) // 2] if walls else None,
-            "result": line.get("result"),
-            "error": line.get("error"),
-        }
+        samples = [
+            {"instructions": max(0, sample["instructions"] - floor_instructions)
+             if sample["instructions"] is not None and floor_instructions is not None else None,
+             "seconds": sample["wall_nanoseconds"] / 1e9}
+            for sample in line.get("samples", [])
+        ]
+        results[line["id"]] = {"samples": samples, "result": line.get("result"), "error": line.get("error")}
     return results
 
 
@@ -216,13 +213,15 @@ def run(options) -> dict:
                 wolfram_values = [r.get(function, {}) for r in wolfram_rounds]
                 samples = [s for v in wolfram_values for s in v.get("samples", []) if not s["aborted"]]
                 row["notes"] = translated[function]["notes"]
-                row["verin"] = _summary([{"instructions": v.get("instructions"), "seconds": v.get("seconds")} for v in verin_values])
+                row["verin"] = _summary([s for v in verin_values for s in v.get("samples", [])])
                 row["mathematica"] = _summary(samples)
                 failures = [v for v in wolfram_values if v.get("ok") is not True
                             or any(s["aborted"] for s in v.get("samples", []))]
                 row["check"] = not failures
-                row["check_detail"] = (failures[0] if failures else wolfram_values[-1]).get("detail")
-                if not all(v.get("instructions") is not None and not v.get("error") for v in verin_values):
+                check_result = failures[0] if failures else wolfram_values[-1]
+                row["check_detail"] = check_result.get("detail") or str(check_result.get("ok", "kernel did not report"))
+                if not all(len(v.get("samples", [])) == options.repeats and not v.get("error")
+                           and all(s["instructions"] is not None for s in v["samples"]) for v in verin_values):
                     row["check"] = False
                     row["verin_error"] = next((v["error"] for v in verin_values if v.get("error")), "no counters")
             rows[w["id"]] = row

@@ -79,12 +79,15 @@ def workload_table(store: dict) -> str:
     out = ["| Workload | Verin instructions | Verin time | Mathematica instructions | Mathematica time | Verdict | Check | Notes |",
            "|---|---:|---:|---:|---:|---|---|---|"]
     heavy_c = heavy_m = 0
+    counted = set()
     for key, row in sorted(measured.items(), key=slowest):
         c, m = row["verin"], row["mathematica"]
         heavy = max(c.get("seconds") or 0, m.get("seconds") or 0) >= HEAVY_SECONDS
-        if heavy and row.get("check") is True:
-            heavy_c += c.get("instructions") or 0
-            heavy_m += m.get("instructions") or 0
+        program = row.get("function", key)
+        if heavy and row.get("check") is True and c.get("instructions") and m.get("instructions") and program not in counted:
+            counted.add(program)
+            heavy_c += c["instructions"]
+            heavy_m += m["instructions"]
         short = key.rsplit(":", 1)[-1] if "bench" in key else key.split("::")[-1]
         out.append(
             f"| {'**' if heavy else ''}{short}{'**' if heavy else ''} | {thousands(c.get('instructions'))} | "
@@ -96,7 +99,7 @@ def workload_table(store: dict) -> str:
     for key, row in rows.items():
         if "untranslated" in row:
             untranslated.setdefault(row["untranslated"], []).append(key)
-    summary = [f"Heavy items (either side ≥ {HEAVY_SECONDS:g} s, checked equal): Verin {thousands(heavy_c)} "
+    summary = [f"Distinct heavy programs (either side ≥ {HEAVY_SECONDS:g} s, checked equal): Verin {thousands(heavy_c)} "
                f"instructions, Mathematica {thousands(heavy_m)}: {verdict(heavy_c, heavy_m)}.", ""]
     summary.append("| Not translated | Workloads |")
     summary.append("|---|---:|")

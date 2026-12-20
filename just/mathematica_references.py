@@ -26,7 +26,7 @@ def store_references(rows: dict, key: str, run: dict) -> None:
         "floor": {"instructions": 0, "item": "subtracted in the kernel (counter reads around AbsoluteTiming[Null])"},
         "quiet": False,
         "description": (
-            "just bench-mathematica workloads: Wolfram Engine, one kernel per program module, each item "
+            "just bench-mathematica workloads: Wolfram Engine, one persistent kernel, each item "
             "set up, warmed up once, then measured after ClearSystemCache[]; retired instructions and "
             "cycles of the whole kernel process (all threads) read in the kernel with proc_pid_rusage "
             "through ForeignFunctionLoad around the call, floor subtracted; median over the samples of "

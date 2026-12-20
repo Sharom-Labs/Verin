@@ -50,7 +50,7 @@ SetAttributes[verinMeasure, HoldFirst];
 (* Runs body warm times unmeasured, then up to reps measured times; stops
    early after a run longer than stop seconds. Returns {samples, result}. *)
 verinMeasure[body_, reps_, warm_, limit_, stop_] := Module[{rows = {}, one, r = Null},
-  Do[verinOnce[body, limit], {warm}];
+  Do[If[verinOnce[body, limit][[3]] === $Aborted, Return[{{}, $Aborted}]], {warm}];
   Do[
     one = verinOnce[body, limit];
     r = one[[3]];
