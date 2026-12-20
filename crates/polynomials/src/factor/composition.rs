@@ -11,7 +11,9 @@ pub(super) fn certify(
     run: &Run,
 ) -> Result<Option<IrreducibilityEvidence>, PolynomialError> {
     let coefficients = input.coefficients();
-    if coefficients.len() % 2 == 0 || coefficients.iter().skip(1).step_by(2).any(|c| !c.is_zero()) {
+    if coefficients.len().is_multiple_of(2)
+        || coefficients.iter().skip(1).step_by(2).any(|c| !c.is_zero())
+    {
         return Ok(None);
     }
     let base = IntegerPolynomial::new(coefficients.iter().step_by(2).cloned().collect());

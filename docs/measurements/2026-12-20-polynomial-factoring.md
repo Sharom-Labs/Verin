@@ -141,11 +141,118 @@ retired instructions divided by Mathematica retired instructions.
 At size 6 the candidate returned the unchanged polynomial, checked
 coefficient by coefficient against the irreducible reference. Main did
 not finish within the measurement limit. The size-7 timeout was measured
-with the earlier factoring candidate; the current candidate still needs
-an exact result at that size.
+with the earlier factoring candidate; the complete recheck below records
+the resolved size-7 result.
 
 Of 63 additional workload pairs, three factoring cases were faster and
 58 showed no change beyond the noise threshold. The two apparent matrix
 slowdowns did not reproduce over 19 alternating pairs with 75 repetitions
 per side; the candidate medians were within 0.2% of main. All controls
 matched their exact stored answers.
+
+## Complete sweep recheck
+
+The quadratic composition shortcut certifies irreducibility of `g(x²)`
+when `g` is irreducible and has a simple nonzero nonsquare root modulo an
+odd prime. This avoids enumerating subsets when the modular image of
+`g(x²)` has many factors. It does not infer irreducibility from a failed
+lift or from consistent factor degrees alone.
+
+Baseline: `3786d534`. Candidate: `f162b597`. Measurements alternate the
+sides for five rounds, use release binaries with caching disabled, and
+exclude parsing, formatting, and the counter-read floor. Ratios use
+Mathematica 15 retired instructions as the denominator and reuse the
+saved measurements. All completed pairs returned the same answer exactly.
+
+For the two Swinnerton–Dyer timeouts, three pairs used a bounded baseline
+instead. The baseline counts are lower bounds from a 20-second in-flight
+window after setup; the candidate answers match the irreducible reference
+polynomials coefficient by coefficient. No baseline answer is claimed for
+those two rows. Small univariate GCD controls (sizes 50–400) use a recheck
+with 31 warmed repetitions per side to reduce setup and cache noise.
+
+### Univariate factorization
+
+| Size | Main Verin ms | Candidate Verin ms | Mathematica ms | Instruction ratio, main → candidate |
+|---:|---:|---:|---:|---:|
+| 10 | 3.495 | 0.420 | 0.392 | 5.36× → 0.8701× |
+| 20 | 5.553 | 1.699 | 1.575 | 4.545× → 0.5197× |
+| 40 | 23.157 | 1.216 | 3.312 | 8.939× → 0.3197× |
+| 80 | 141.189 | 7.656 | 15.594 | 12.01× → 0.5093× |
+| 120 | 383.112 | 12.764 | 25.656 | 21.57× → 0.6351× |
+| 160 | 764.203 | 23.896 | 40.037 | 25.19× → 0.7032× |
+| 240 | 2510.280 | 51.758 | 84.030 | 41.7× → 0.7919× |
+| 320 | 5382.228 | 97.427 | 177.164 | 43.13× → 0.7556× |
+
+### Multivariate factorization
+
+| Size | Main Verin ms | Candidate Verin ms | Mathematica ms | Instruction ratio, main → candidate |
+|---:|---:|---:|---:|---:|
+| 2 | 0.421 | 0.106 | 0.460 | 1.467× → 0.2249× |
+| 3 | 0.856 | 0.142 | 1.143 | 1.673× → 0.182× |
+| 4 | 1.203 | 0.172 | 1.314 | 1.649× → 0.1447× |
+| 5 | 2.385 | 0.245 | 2.168 | 1.783× → 0.1201× |
+| 6 | 4.426 | 0.326 | 2.916 | 2.383× → 0.1161× |
+| 8 | 13.945 | 0.544 | 7.169 | 4.241× → 0.1159× |
+| 10 | 34.622 | 1.030 | 10.086 | 5.073× → 0.1199× |
+| 12 | 83.100 | 1.574 | 14.460 | 7.418× → 0.1144× |
+| 14 | 165.406 | 2.459 | 18.216 | 10.19× → 0.1197× |
+
+### Swinnerton–Dyer
+
+| Size | Main Verin ms | Candidate Verin ms | Mathematica ms | Instruction ratio, main → candidate |
+|---:|---:|---:|---:|---:|
+| 2 | 0.115 | 0.062 | 0.048 | 2.231× → 0.9486× |
+| 3 | 0.262 | 0.145 | 0.122 | 2.091× → 0.9236× |
+| 4 | 0.788 | 0.394 | 0.522 | 2.072× → 0.9128× |
+| 5 | 71.945 | 0.758 | 2.462 | 46.1× → 0.2936× |
+| 6 | >20002.083 | 9.263 | 9.156 | >1874× → 0.7094× |
+| 7 | >20002.122 | 17.673 | 154.710 | >137× → 0.09301× |
+
+### Univariate GCD control
+
+| Size | Main Verin ms | Candidate Verin ms | Mathematica ms | Instruction ratio, main → candidate |
+|---:|---:|---:|---:|---:|
+| 50 | 0.059 | 0.058 | 0.403 | 0.2984× → 0.2978× |
+| 100 | 0.125 | 0.123 | 0.501 | 0.2838× → 0.2883× |
+| 200 | 0.282 | 0.275 | 0.775 | 0.2963× → 0.3019× |
+| 400 | 0.657 | 0.650 | 1.732 | 0.312× → 0.3116× |
+| 800 | 1.649 | 1.601 | 3.657 | 0.3698× → 0.3722× |
+| 1600 | 4.219 | 4.225 | 14.902 | 0.4669× → 0.4686× |
+| 3200 | 13.238 | 13.321 | 15.983 | 0.6413× → 0.649× |
+
+### Multivariate GCD control
+
+| Size | Main Verin ms | Candidate Verin ms | Mathematica ms | Instruction ratio, main → candidate |
+|---:|---:|---:|---:|---:|
+| 2 | 0.131 | 0.129 | 0.389 | 0.2411× → 0.2329× |
+| 4 | 0.549 | 0.531 | 1.708 | 0.2524× → 0.2469× |
+| 6 | 0.364 | 0.360 | 6.415 | 0.09958× → 0.1017× |
+| 8 | 0.782 | 0.768 | 6.446 | 0.1027× → 0.1025× |
+| 10 | 1.533 | 1.570 | 11.826 | 0.1063× → 0.1068× |
+| 12 | 2.608 | 2.647 | 19.333 | 0.1119× → 0.1132× |
+| 16 | 7.140 | 7.028 | 44.336 | 0.1288× → 0.1289× |
+| 20 | 16.904 | 16.748 | 109.987 | 0.1506× → 0.1495× |
+| 25 | 46.940 | 46.958 | 202.422 | 0.206× → 0.2055× |
+
+### Partial-fraction integration control
+
+| Size | Main Verin ms | Candidate Verin ms | Mathematica ms | Instruction ratio, main → candidate |
+|---:|---:|---:|---:|---:|
+| 2 | 0.194 | 0.183 | 1.911 | 0.06566× → 0.05612× |
+| 4 | 0.376 | 0.329 | 4.491 | 0.0648× → 0.05559× |
+| 8 | 0.569 | 0.491 | 12.989 | 0.03515× → 0.0304× |
+| 16 | 0.846 | 0.604 | 52.300 | 0.01302× → 0.009152× |
+| 24 | 1.925 | 1.084 | 238.189 | 0.007139× → 0.003568× |
+| 32 | 3.014 | 1.655 | 1408.745 | 0.002651× → 0.001334× |
+| 48 | 7.794 | 3.031 | 9551.965 | 0.0007905× → 0.000289× |
+| 64 | 12.677 | 5.373 | 43395.385 | 0.0002888× → 0.0001158× |
+
+Across 63 additional workload pairs, everything matched the exact stored
+answers and three factoring workloads were faster. Seven apparent matrix
+slowdowns from the short run did not reproduce in a 19-pair recheck with
+75 repetitions per side; their instruction medians then differed by at
+most 0.42%. The GCD and partial-fraction improvements were already on the
+baseline; see the [GCD](2026-12-19-polynomial-gcd.md) and
+[partial-fraction](2026-12-19-rational-integration-partial-fractions.md)
+reports for their original speedups.
