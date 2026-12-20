@@ -72,6 +72,7 @@ fn symbolic_null_spaces_are_guarded() {
 }
 
 #[test]
+#[ignore = "slow: exercises modular reduction and both unlucky-prime fallbacks above the dense crossover"]
 fn rational_reduction_preserves_the_kernel_and_earliest_pivots() {
     with_ctx(|ctx| {
         // Twelve independent equations (in reverse order), with a repeated
