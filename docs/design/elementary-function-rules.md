@@ -402,3 +402,16 @@ the core power. Code form keeps `E`, `pi`, and `(-1)**Rational(1, 2)`.
 - The property name `"enclosure"` and its eight-integer box convention.
   the two-coordinate `arctan` takes the precision and two boxes (`x`, then `y`).
 - `I` constructing `(-1)^(1/2)`; `exp(1)` constructing `E`.
+
+## Lambert W (approved 2026-12-19)
+
+`lambert_w(z, branch=0)` inverts `w·exp(w)`; C `verin_lambert_w(ctx, z, branch, …)`.
+`branch` is an integer or a symbol declared in `Integers`; anything else raises
+`InvalidArgument`. Branches follow Corless et al. (1996), as Mathematica, SymPy, mpmath,
+and Maple do: `0` is principal (real for `z ≥ -1/e`, cut `(-∞, -1/e]`), `-1` is the lower
+real branch (real on `[-1/e, 0)`, meeting branch 0 at `-1/e` where both are `-1`), every
+other `k` is non-real with cut `(-∞, 0]` and undefined at 0. The solver returns both real
+branches on `(-1/e, 0)` and merges them at `-1/e`; the full complex solution is
+`ImageSet(lambert_w(z, branch=k), k)` over the integers. Complex completeness is not
+claimed until the other branches are built; until then they stay unevaluated.
+
