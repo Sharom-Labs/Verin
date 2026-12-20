@@ -202,7 +202,7 @@ pub const OPERATIONS: &[Operation] = &[
         certificate: Certification::None {
             reason: "Nothing is computed: the solution's own parts are returned.",
         },
-        documentation: "Returns the answer set: a set (`FiniteSet`, `ImageSet`, their `Union`, with the unevaluated `solve(...)` for what was not found), or a piecewise value of sets for cases.",
+        documentation: "Returns the answer set: a set (`FiniteSet`, `ImageSet`, their `union`, with the unevaluated `solve(...)` for what was not found), or a piecewise value of sets for cases.",
     },
     Operation {
         name: "solution_is_finite",

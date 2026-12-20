@@ -79,6 +79,14 @@ proved stays an unevaluated `solve(...)`. C: options on `verin_image_set`. `Cond
 is deferred until a consumer needs a native locus and a rule separates an exact
 characterization from echoed input. `Family` was considered and not chosen.
 
+For a rational polynomial graph `p(t)·y + c = 0` with `c ≠ 0` constant,
+there are no points over a zero of `p`. At every other parameter value the
+unique point is `(t, -c/p(t))`. This justifies the restriction `p(t) ≠ 0`
+without enumerating roots of `p`. The implementation retains the given
+coordinate and its declared domain when it can prove that the formula lands
+in the other coordinate's domain. It does not infer coverage for a general
+polynomial curve from having found some points.
+
 ### Unsolved regions (approved 2026-12-17)
 
 A region no method handles holds the unevaluated `solve(...)` under its case's condition.

@@ -13,10 +13,12 @@ import verin as v
     ("Expression", "derivative", "lazy"),
     ("Expression", "jacobian", "lazy"),
     ("Expression", "series_expansion", "lazy"),
-    ("Expression", "without_big_o", "call"),
-    ("Expression", "big_o", "call"),
-    ("Expression", "up_to", "call"),
-    ("Expression", "general_term", "property"),
+    ("SeriesExpansion", "without_big_o", "call"),
+    ("SeriesExpansion", "big_o", "property"),
+    ("SeriesExpansion", "up_to", "property"),
+    ("SeriesExpansion", "general_term", "property"),
+    ("SeriesExpansion", "series_add", "call"),
+    ("SeriesExpansion", "series_multiply", "call"),
     ("Expression", "coefficient_of", "call"),
     ("Expression", "limit", "lazy"),
 ])
@@ -61,15 +63,23 @@ def test_call_without_big_o():
 
 
 def test_call_big_o():
-    v.Expression.parse("truncated_series(x, 0, 0, 0, 3, 0, 1, 1, 1/2)").big_o()
+    v.Expression.parse("truncated_series(x, 0, 0, 0, 3, 0, 1, 1, 1/2)").big_o
 
 
 def test_call_up_to():
-    v.Expression.parse("truncated_series(x, 0, 0, 0, 3, 0, 1, 1, 1/2)").up_to()
+    v.Expression.parse("truncated_series(x, 0, 0, 0, 3, 0, 1, 1, 1/2)").up_to
 
 
 def test_call_general_term():
     v.Expression.parse("truncated_series(x, 0, 0, 0, 3, 0, 1, 1, 1/2)").general_term
+
+
+def test_call_series_add():
+    v.Expression.parse("truncated_series(x, 0, 0, 0, 3, 0, 1, 1, 1/2)").series_add(v.Expression.parse("truncated_series(x, 0, 0, 0, 3, 0, 1, 1, 1/2)"))
+
+
+def test_call_series_multiply():
+    v.Expression.parse("truncated_series(x, 0, 0, 0, 3, 0, 1, 1, 1/2)").series_multiply(v.Expression.parse("truncated_series(x, 0, 0, 0, 3, 0, 1, 1, 1/2)"))
 
 
 def test_call_coefficient_of():

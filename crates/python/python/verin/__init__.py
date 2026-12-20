@@ -24,6 +24,9 @@ from verin._verin import (
     Function,
     FunctionCall,
     InfiniteValue,
+    Interval,
+    FiniteSet,
+    ImageSet,
     Integer,
     Matrix,
     PolynomialRing,
@@ -34,6 +37,7 @@ from verin._verin import (
     Operator,
     Rational,
     SetExpression,
+    SeriesExpansion,
     Settings,
     Solution,
     Symbol,
@@ -107,7 +111,18 @@ _mix_in(Float, FLOAT_METHODS)
 _mix_in(Approximation, APPROXIMATION_METHODS)
 _mix_in(ComplexInterval, COMPLEXINTERVAL_METHODS)
 _mix_in(NoLimit, NOLIMIT_METHODS)
+from verin._operations.calculus import SERIESEXPANSION_METHODS
+
+_mix_in(SeriesExpansion, SERIESEXPANSION_METHODS)
+SeriesExpansion.__add__ = SeriesExpansion.__radd__ = SeriesExpansion.series_add
+SeriesExpansion.__mul__ = SeriesExpansion.__rmul__ = SeriesExpansion.series_multiply
 _mix_in(Rule, RULE_METHODS)
+from verin._operations.sets import FINITESET_METHODS, IMAGESET_METHODS, INTERVAL_METHODS, SETEXPRESSION_METHODS
+
+_mix_in(SetExpression, SETEXPRESSION_METHODS)
+_mix_in(Interval, INTERVAL_METHODS)
+_mix_in(FiniteSet, FINITESET_METHODS)
+_mix_in(ImageSet, IMAGESET_METHODS)
 _mix_in(Operator, OPERATOR_METHODS)
 _mix_in(_OffsetScale, OFFSETSCALE_METHODS)
 
@@ -263,6 +278,8 @@ __all__ = [
     "Rational",
     "Report",
     "SetExpression",
+    "ImageSet",
+    "SeriesExpansion",
     "Settings",
     "Solution",
     "Step",

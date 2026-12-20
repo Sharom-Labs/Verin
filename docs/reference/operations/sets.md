@@ -4,6 +4,92 @@
 
 [All areas](index.md) · Implemented by `verin-sets`.
 
+## `interval`
+
+Constructs a real interval, closed by default.
+
+- Python: `Interval(…)`
+- Rust: `ctx.interval(…)`
+- C: `verin_interval(…)`
+- Result: `expression`
+
+| Parameter | Type | Default | Description |
+| --- | --- | --- | --- |
+| `start` | `expression` | Required | The lower endpoint. |
+| `end` | `expression` | Required | The upper endpoint. |
+| `left_open` | `bool` | `false` | Whether the lower endpoint is excluded. |
+| `right_open` | `bool` | `false` | Whether the upper endpoint is excluded. |
+
+## `finite_set`
+
+Constructs a finite set from its members.
+
+- Python: `FiniteSet(…)`
+- Rust: `ctx.finite_set(…)`
+- C: `verin_finite_set(…)`
+- Result: `expression`
+
+| Parameter | Type | Default | Description |
+| --- | --- | --- | --- |
+| `members` | `list[expression]` | Required | The elements of the set. |
+
+## `image_set`
+
+Constructs a set from the image of the parameters over their declared domains, restricted by `where`.
+
+- Python: `ImageSet(…)`
+- Rust: `ctx.image_set(…)`
+- C: `verin_image_set(…)`
+- Result: `expression`
+
+| Parameter | Type | Default | Description |
+| --- | --- | --- | --- |
+| `element` | `expression_or_tuple` | Required | The expression or tuple produced by each admissible choice. |
+| `parameters` | `list[expression]` | Required | Symbols ranging over their declared domains. |
+| `where` | `optional[condition]` | Absent | An additional condition the parameters must satisfy. |
+
+## `union`
+
+Returns elements in either set.
+
+- Python: `value.union(…)`
+- Rust: `ctx.union(…)`
+- C: `verin_union(…)`
+- Result: `expression`
+
+| Parameter | Type | Default | Description |
+| --- | --- | --- | --- |
+| `set` | `expression` | Required | The first set. |
+| `other` | `expression` | Required | The second set. |
+
+## `intersection`
+
+Returns elements in both sets.
+
+- Python: `value.intersection(…)`
+- Rust: `ctx.intersection(…)`
+- C: `verin_intersection(…)`
+- Result: `expression`
+
+| Parameter | Type | Default | Description |
+| --- | --- | --- | --- |
+| `set` | `expression` | Required | The first set. |
+| `other` | `expression` | Required | The second set. |
+
+## `difference`
+
+Returns elements in this set but not the other.
+
+- Python: `value.difference(…)`
+- Rust: `ctx.difference(…)`
+- C: `verin_difference(…)`
+- Result: `expression`
+
+| Parameter | Type | Default | Description |
+| --- | --- | --- | --- |
+| `set` | `expression` | Required | The first set. |
+| `other` | `expression` | Required | The second set. |
+
 ## `operator.from_formula`
 
 Constructs a named or anonymous operator from a formula.

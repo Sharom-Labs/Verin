@@ -114,7 +114,7 @@ void verin_solution_unknowns_options_init(verin_solution_unknowns_options* optio
 verin_status verin_solution_unknowns(verin_context* ctx, verin_expression expression, const verin_solution_unknowns_options* options, verin_value** result);
 
 /*
- * solution_set: Returns the answer set: a set (`FiniteSet`, `ImageSet`, their `Union`, with the unevaluated `solve(...)` for what was not found), or a piecewise value of sets for cases.
+ * solution_set: Returns the answer set: a set (`FiniteSet`, `ImageSet`, their `union`, with the unevaluated `solve(...)` for what was not found), or a piecewise value of sets for cases.
  *   expression (expression): A Solution.
  * Result (expression): an expression.
  * No claim: A structural reading of a solution.

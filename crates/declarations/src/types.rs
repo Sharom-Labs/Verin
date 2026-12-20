@@ -19,6 +19,12 @@ pub enum Type {
     Matrix,
     /// A solution set with coverage and cases, represented by `Value::Expr`.
     Solution,
+    /// Sets are expression handles, with more specific classes for their constructors.
+    SetExpression,
+    Interval,
+    FiniteSet,
+    ImageSet,
+    SeriesExpansion,
     Float,
     Approximation,
     NamedConstant,
@@ -119,6 +125,11 @@ impl Type {
             Type::Expression
                 | Type::Matrix
                 | Type::Solution
+                | Type::SetExpression
+                | Type::Interval
+                | Type::FiniteSet
+                | Type::ImageSet
+                | Type::SeriesExpansion
                 | Type::Float
                 | Type::Approximation
                 | Type::NamedConstant

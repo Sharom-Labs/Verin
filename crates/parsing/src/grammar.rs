@@ -292,6 +292,48 @@ impl<'w> Parser<'_, 'w, '_> {
         Ok(Some(self.ctx.lambda(arity, body)?))
     }
 
+    /// Arguments of `ImageSet(element, symbols..., where=condition)`.
+    /// The optional restriction is written last, not as an equation.
+    fn image_arguments(&mut self) -> Result<Vec<Expr>, Error> {
+        let mut args = Vec::new();
+        while self.peek().kind != Kind::Close {
+            let keyword = matches!(&self.peek().kind, Kind::Name {name, decorations} if name == "where" && decorations.is_empty())
+                && self.tokens.get(self.position + 1).map(|token| &token.kind)
+                    == Some(&Kind::Equal);
+            if keyword {
+                let token = self.peek().clone();
+                if args.len() < 2 {
+                    return Err(self.source.error(
+                        token.start,
+                        token.end,
+                        "write the element and parameters before where=",
+                    ));
+                }
+                self.advance();
+                self.advance();
+            }
+            let item = self.item()?;
+            if keyword && matches!(self.ctx.view(item)?, NodeView::Symbol(_)) {
+                let last = &self.tokens[self.position - 1];
+                return Err(self.source.error(
+                    last.start,
+                    last.end,
+                    "where= takes a condition, such as t != 0",
+                ));
+            }
+            args.push(item);
+            if self.peek().kind == Kind::Comma {
+                self.advance();
+                if !keyword {
+                    continue;
+                }
+            }
+            break;
+        }
+        self.expect(Kind::Close)?;
+        Ok(args)
+    }
+
     fn list(&mut self, close: Kind) -> Result<Vec<Expr>, Error> {
         self.nesting += 1;
         let items = self.list_items(close);
@@ -1250,7 +1292,17 @@ impl<'w> Parser<'_, 'w, '_> {
                     if self.is_big_o(name, decorations) {
                         return self.big_o(name_position);
                     }
-                    let arguments = self.list(Kind::Close)?;
+                    let arguments = if name == "ImageSet"
+                        && decorations.is_empty()
+                        && self.ctx.registry().function("ImageSet").is_some()
+                    {
+                        self.nesting += 1;
+                        let result = self.image_arguments();
+                        self.nesting -= 1;
+                        result?
+                    } else {
+                        self.list(Kind::Close)?
+                    };
                     let end = self.tokens[self.position - 1].end;
                     return resolve::call(
                         self.ctx,

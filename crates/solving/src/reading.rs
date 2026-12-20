@@ -2,7 +2,7 @@
 //! accessors (structural reads, no solving). Each takes a solution value,
 //! the result of `solve`, or one case of it from `solution_cases`.
 
-use verin_kernel::{BuiltinFunction, Ctx, Error, Expr, Truth, Value};
+use verin_kernel::{BuiltinFunction, Ctx, Error, Expr, NodeView, Truth, Value};
 
 use crate::build;
 use crate::value::{self, Case, Parts};
@@ -123,8 +123,13 @@ fn family(ctx: &Ctx<'_>, parts: &Parts) -> Result<Option<(Expr, Vec<Expr>)>, Err
             _ => None,
         });
     }
-    if let Some(arguments) = value::image_arguments(ctx, *set)? {
-        return Ok(Some((arguments[0], arguments[1..].to_vec())));
+    if let Some((arguments, restriction)) = value::image_parts(ctx, *set)? {
+        let element = if let Some(condition) = restriction {
+            ctx.guarded(arguments[0], &[condition])?
+        } else {
+            arguments[0]
+        };
+        return Ok(Some((element, arguments[1..].to_vec())));
     }
     Ok(None)
 }
@@ -138,7 +143,7 @@ fn symbols_operation(
     let mut symbols = Vec::new();
     for case in &parts.cases {
         for set in value::union_parts(ctx, case.set)? {
-            if let Some(arguments) = value::image_arguments(ctx, set)? {
+            if let Some((arguments, _)) = value::image_parts(ctx, set)? {
                 for &symbol in &arguments[1..] {
                     if parts.unknowns.contains(&symbol) == unknowns_wanted
                         && !symbols.contains(&symbol)
@@ -173,11 +178,15 @@ pub(crate) fn general_operation(ctx: &Ctx<'_>, arguments: &[Value]) -> Result<Va
             "the solution needs several families (or is not found in full); use .solution_set",
         ));
     };
+    let (element, conditions) = match ctx.view(element)? {
+        NodeView::Guarded { value, conditions } => (value, conditions),
+        _ => (element, &[][..]),
+    };
     let values = value::element_values(ctx, element, parts.unknowns.len())?;
     let mut items = Vec::with_capacity(values.len());
     for (&unknown, value) in parts.unknowns.iter().zip(values) {
         if !symbols.contains(&unknown) {
-            items.push(list([unknown, value]));
+            items.push(list([unknown, ctx.guarded(value, conditions)?]));
         }
     }
     Ok(Value::List(items))

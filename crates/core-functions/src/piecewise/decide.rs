@@ -150,6 +150,10 @@ fn order(ctx: &Ctx<'_>, left: Expr, right: Expr, or_equal: bool) -> Result<Truth
 /// crate describes the set. Exact numbers are decided either way; other
 /// values only when their facts prove membership.
 fn membership(ctx: &Ctx<'_>, element: Expr, set: Expr) -> Result<Truth, Error> {
+    membership_at(ctx, element, set, 64)
+}
+
+fn membership_at(ctx: &Ctx<'_>, element: Expr, set: Expr, remaining: u8) -> Result<Truth, Error> {
     if ctx.facts(element)?.domain.custom == Some(set) {
         return Ok(Truth::True);
     }
@@ -190,7 +194,7 @@ fn membership(ctx: &Ctx<'_>, element: Expr, set: Expr) -> Result<Truth, Error> {
     // sets. Only the standard sets are characterized by these bits.
     let NodeView::Call {
         function,
-        arguments: [],
+        arguments,
     } = ctx.view(set)?
     else {
         return Ok(Truth::Unknown);
@@ -198,6 +202,43 @@ fn membership(ctx: &Ctx<'_>, element: Expr, set: Expr) -> Result<Truth, Error> {
     let Some(descriptor) = ctx.registry().function_descriptor(function) else {
         return Ok(Truth::Unknown);
     };
+    if !arguments.is_empty() {
+        let next = |part| membership_at(ctx, element, part, remaining - 1);
+        if remaining == 0 || !descriptor.decorations.is_empty() {
+            return Ok(Truth::Unknown);
+        }
+        match (descriptor.name.as_str(), arguments) {
+            ("union", parts) => {
+                let mut result = Truth::False;
+                for &part in parts {
+                    ctx.check()?;
+                    match next(part)? {
+                        Truth::True => return Ok(Truth::True),
+                        Truth::False => (),
+                        _ => result = Truth::Unknown,
+                    }
+                }
+                return Ok(result);
+            }
+            ("intersection" | "difference", &[a, b]) => {
+                ctx.check()?;
+                let left = next(a)?;
+                if left == Truth::False {
+                    return Ok(Truth::False);
+                }
+                let mut right = next(b)?;
+                if descriptor.name == "difference" {
+                    right = negate(right);
+                }
+                return Ok(match (left, right) {
+                    (_, Truth::False) => Truth::False,
+                    (Truth::True, Truth::True) => Truth::True,
+                    _ => Truth::Unknown,
+                });
+            }
+            _ => return Ok(Truth::Unknown),
+        }
+    }
     if !descriptor.decorations.is_empty()
         || !matches!(
             descriptor.name.as_str(),

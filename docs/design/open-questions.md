@@ -894,8 +894,8 @@ Built on the `solve` branch; see [solving](solving.md). Every name below is a
 - **Node heads:** `solution` (the value: `solution(equations, unknowns, cases)`)
   and the unevaluated `solve` (same name as the operation, like the unevaluated
   integral; the alternative `solutions` reads as a plural value).
-- **Set heads:** `ImageSet` and `Union` (SymPy's names; `FiniteSet` is already
-  in the approved type tree). Alternatives: `Family` for `ImageSet`.
+- **Set heads (decided 2026-12-19):** `ImageSet` and `FiniteSet` are types;
+  `union` is an operation. See [solving](solving.md#curves-and-image-sets).
 - **Methods:** `"polynomial"` (one polynomial in one unknown) and `"inverse"`
   (inverting one function with every branch). The approved `"separable"` is
   separation of variables for ODEs, so it can't name these.

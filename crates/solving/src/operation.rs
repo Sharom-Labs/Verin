@@ -470,12 +470,17 @@ impl Solver<'_, '_> {
         if unknowns.len() == 1 && self.allows(Method::Polynomial) {
             return univariate::solve(self, forms, polynomials, unknowns[0], depth);
         }
-        if self.method == Method::Automatic
-            && self.allows(Method::Polynomial)
-            && let Some(cases) =
+        if self.method == Method::Automatic && self.allows(Method::Polynomial) {
+            if let Some(cases) =
                 crate::elimination::solve(self, forms, polynomials, unknowns, depth)?
-        {
-            return Ok(cases);
+            {
+                return Ok(cases);
+            }
+            if let ([p], &[x, y]) = (polynomials, unknowns)
+                && let Some(cases) = crate::curve::solve(self, p, [x, y])?
+            {
+                return Ok(cases);
+            }
         }
         if self.allows(Method::Groebner)
             && domain::all_standard(ctx, unknowns)?

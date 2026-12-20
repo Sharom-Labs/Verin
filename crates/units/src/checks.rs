@@ -217,7 +217,7 @@ fn call(
     if carries_none.into_iter().any(is)
         || matches!(
             name,
-            Some("FiniteSet" | "Union" | "ImageSet" | "sign" | "phase")
+            Some("FiniteSet" | "union" | "ImageSet" | "sign" | "phase")
         )
     {
         return Ok(None);

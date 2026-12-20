@@ -200,7 +200,7 @@ pub(crate) fn read(ctx: &Ctx<'_>, e: Expr) -> Result<Option<Stored>, Error> {
         coefficients: dense,
         order: order.min(EXACT - 1),
         logs: logs.clamp(0, u32::MAX as i64) as u32,
-        // Not stored: readers do no arithmetic on stored series yet.
+        // Not stored: arithmetic recovers this bound from the coefficients.
         coefficient_logs: logs.clamp(0, u32::MAX as i64) as u32,
     };
     let place = Place {

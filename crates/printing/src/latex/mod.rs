@@ -497,7 +497,7 @@ impl<'w> Printer<'_, 'w> {
                 }
                 ("ComplexInterval", &[real, imaginary]) => return self.rectangle(real, imaginary),
                 ("FiniteSet", _) => return self.finite_set(arguments),
-                ("Union", [_, _, ..]) => {
+                ("union", [_, _, ..]) => {
                     return self.grouped(required, |p| {
                         p.joined(arguments, r" \cup ", level::RELATION)
                     });

@@ -3,11 +3,12 @@
 //! So far: the standard number sets as nullary functions, real intervals,
 //! function spaces (the domains of declared undefined functions) and
 //! `derivative_of`, the head of their partial derivatives, the sets of
-//! solutions (`FiniteSet`, `Union`, `ImageSet`), the
+//! solutions (`FiniteSet`, `union`, `ImageSet`), the
 //! domain-facts hook that turns a symbol's declared domain into build-time
 //! facts, and the application-facts hook that gives `f(t)` the facts of
 //! `f`'s codomain.
 
+mod algebra;
 pub mod derivative_of;
 mod domain;
 pub mod finite;
@@ -34,5 +35,6 @@ pub fn register(builder: &mut RegistryBuilder) -> Result<(), RegistrationError> 
 
 /// Registers the operations declared for this area in the public API.
 pub fn register_operations(builder: &mut RegistryBuilder) -> Result<(), RegistrationError> {
-    operator_api::register(builder)
+    operator_api::register(builder)?;
+    algebra::register(builder)
 }
