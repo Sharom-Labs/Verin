@@ -926,3 +926,51 @@ fn positive_binary_fractional_powers_bracket_the_exact_rational_power() {
         Ok(())
     });
 }
+
+#[test]
+fn positive_odd_fractional_powers_bracket_the_exact_rational_power() {
+    with_ctx(|ctx| {
+        let bits = 768;
+        for (num, den, p, q) in [(5, 4, 1, 3), (2, 11, -2, 3), (3, 257, 2, 5), (129, 7, 3, 7)] {
+            let base = rational(ctx, num, den);
+            let value = ctx.power(
+                ctx.rational(base.clone())?,
+                ctx.rational(rational(ctx, p, q))?,
+            )?;
+            let ClosedEvaluation::Real(RealComponent::Enclosed(ball)) =
+                evaluate_closed(ctx, value, bits)?
+            else {
+                panic!("expected a real enclosure");
+            };
+            assert!(Region::real(ball.clone()).narrower_than(bits as i64 - 12));
+            let lo = ball.midpoint().subtract(ball.radius())?;
+            let hi = ball.midpoint().add(ball.radius())?;
+            let exact = base.power(p, ctx.run())?;
+            assert!(lo > Dyadic::ZERO);
+            assert!(lo.to_rational().power(q, ctx.run())? <= exact);
+            assert!(hi.to_rational().power(q, ctx.run())? >= exact);
+        }
+        Ok(())
+    });
+}
+
+#[test]
+fn wide_products_of_positive_radicals_enclose_the_exact_power() {
+    with_ctx(|ctx| {
+        let bits = 8_448;
+        for (text, degree, expected) in [("sqrt(5)*sqrt(7)", 2, 35), ("sqrt(5)*7^(1/4)", 4, 175)] {
+            let ClosedEvaluation::Real(RealComponent::Enclosed(ball)) =
+                evaluate_closed(ctx, parse(ctx, text), bits)?
+            else {
+                panic!("expected a real enclosure");
+            };
+            let (lo, hi) = ball.enclosure();
+            let exact = rational(ctx, expected, 1);
+            assert!(Region::real(ball).narrower_than(bits as i64 - 12));
+            assert!(lo.signum() > 0);
+            assert!(lo.power(degree, ctx.run())? <= exact);
+            assert!(hi.power(degree, ctx.run())? >= exact);
+        }
+        Ok(())
+    });
+}

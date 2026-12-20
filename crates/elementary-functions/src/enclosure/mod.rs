@@ -34,6 +34,7 @@ mod point_angle;
 mod seeded_constants;
 mod short_fixed;
 mod short_series;
+pub(crate) mod small_root;
 mod square_root;
 mod trigonometric;
 
