@@ -16,7 +16,7 @@ pub(super) fn multiply(a: &Integer, b: &Integer, run: &Run) -> Result<Integer> {
     let long = aw.max(bw);
     let short = aw.min(bw);
     let n = long.div_ceil(3);
-    if short < TOOM_LIMBS || short <= 2 * n {
+    if short < TOOM_LIMBS || short <= 2 * n || Integer::prefers_native_product(short, long, run) {
         return Ok(a.multiply(b, run)?);
     }
     run.check()?;

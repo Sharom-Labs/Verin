@@ -15,12 +15,11 @@ use verin_execution::{Interrupt, Run, map_in_order};
 use verin_kernel::{Error, Integer};
 use verin_number_theory::{Modulus, is_prime_u64, remainder_u64};
 
-use super::modular::ModularMatrix;
-
 mod blocked;
 mod crt;
 mod divisor;
 pub(crate) mod garner;
+pub(crate) mod gaussian;
 pub(crate) mod pencil;
 mod rank;
 mod solve;
@@ -230,11 +229,35 @@ fn determinant_modulo(
 ) -> Result<u64, Interrupt> {
     run.check()?;
     let modulus = Modulus::new(prime).expect("a prime is a modulus");
-    let mut matrix = ModularMatrix::reduce(size, size, entries, &modulus);
+    // Horner reduction in base 2^64. Reuse the reciprocal of the base
+    // over every magnitude limb and keep the sign out of the big integer.
+    let radix = Multiplier::new(((1u128 << 64) % u128::from(prime)) as u64, prime);
+    let mut matrix: Vec<_> = entries
+        .iter()
+        .map(|value| {
+            if let Some(small) = value.to_i64() {
+                let residue = small.unsigned_abs() % prime;
+                return if small < 0 {
+                    modulus.negate(residue)
+                } else {
+                    residue
+                };
+            }
+            let mut residue = 0;
+            for &limb in value.magnitude_limbs().iter().rev() {
+                residue = modulus.add(radix.apply(residue, prime), limb % prime);
+            }
+            if value.is_negative() {
+                modulus.negate(residue)
+            } else {
+                residue
+            }
+        })
+        .collect();
     let mut determinant = 1;
     for column in 0..size {
         run.check()?;
-        let trailing = &mut matrix.entries[column * size..];
+        let trailing = &mut matrix[column * size..];
         let Some(offset) = trailing.chunks_exact(size).position(|row| row[column] != 0) else {
             return Ok(0);
         };
@@ -252,10 +275,11 @@ fn determinant_modulo(
         let inverse = modulus
             .inverse(pivot)
             .expect("nonzero residue modulo a prime");
+        let inverse = Multiplier::new(inverse, prime);
         for row in below.chunks_exact_mut(size) {
             let entry = row[column];
             if entry != 0 {
-                let factor = modulus.multiply(entry, inverse);
+                let factor = inverse.apply(entry, prime);
                 subtract_scaled(&mut row[column + 1..], &source[column + 1..], factor, prime);
             }
         }

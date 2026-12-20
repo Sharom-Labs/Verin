@@ -22,6 +22,7 @@ measured calls. Each check is Wolfram code that reads the measured result
 import json
 import re
 
+from mathematica_matrix_sweeps import EXACT_MATRIX_CHECKS, exact_check
 from mathematica_verin import to_wolfram
 
 
@@ -94,6 +95,8 @@ def check_code(kind: str, item: dict, verin: dict) -> str:
     point = item.get("point") or {}
     rules = "{" + ", ".join(f"{k} -> {v}" for k, v in point.items()) + "}"
     try:
+        if kind in EXACT_MATRIX_CHECKS:
+            return exact_check(kind, verin)
         if kind in ("fingerprint", "fingerprint_unit"):
             fc = to_wolfram(verin["fingerprint"])
             same = "fm === fc || MemberQ[{-1}, Together[fm / fc]]" if kind == "fingerprint_unit" else "fm === fc"
@@ -110,6 +113,12 @@ def check_code(kind: str, item: dict, verin: dict) -> str:
                     "Sort[Map[RootReduce, cs, {2}]] === Sort[Map[RootReduce, ms, {2}]]; "
                     'detail = If[ok, "identical exact solution sets", "solution values or cardinality differ"];')
         c = to_wolfram(verin["result"])
+        if kind in ("exact_determinant", "exact_inverse"):
+            valid = "r === c"
+            if kind == "exact_inverse":
+                valid += " && Dimensions[c] === Dimensions[m]"
+            return (f"c = ToExpression[{_quote(c)}]; ok = TrueQ[{valid}]; "
+                    'detail = If[ok, "same exact result", "different exact results"];')
         if kind == "factors":
             return (f"c = ToExpression[{_quote(c)}]; "
                     "degT[b_] := Exponent[Expand[b /. Thread[Variables[b] -> tt*Variables[b]]], tt]; "
