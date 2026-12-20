@@ -243,7 +243,8 @@ fn inverses_are_cancelled_adjugates_and_invert() {
     let mut random = Random(0x5eed_d002);
     with_plain_ctx(|ctx| {
         for (symbols, imaginary) in KINDS {
-            for size in 1..4 {
+            let max_size = if symbols && imaginary { 4 } else { 3 };
+            for size in 1..=max_size {
                 let (m, rows) = build(ctx, &random.rows(size, size, symbols, imaginary))?;
                 let det = expand(ctx, cofactor_determinant(ctx, &rows)?)?;
                 let inverse = match inverse(ctx, m) {

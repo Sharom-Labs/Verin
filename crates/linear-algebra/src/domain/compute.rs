@@ -624,6 +624,17 @@ pub(crate) fn inverse(ctx: &Ctx<'_>, dense: &Dense) -> Result<Option<Guarded>, E
             univariate_inverse(ctx, &mut domain, n, degree as usize, &entries, &multipliers)?
     {
         result
+    } else if (3..=4).contains(&n) && domain.variables.len() >= 2 {
+        // Small multivariate inverses can reuse the adjugate's shared
+        // minors instead of performing fraction-free exact divisions.
+        let adjugate = super::adjugate::shared_minors(ctx, &mut domain, n, n, &entries)?;
+        let determinant = domain.arithmetic.signed_dot(
+            entries[..n]
+                .iter()
+                .enumerate()
+                .map(|(column, entry)| (entry, &adjugate[column * n], false)),
+        )?;
+        inverse_from_adjugate(ctx, &mut domain, n, adjugate, determinant, &multipliers)?
     } else {
         // The right-hand side is the identity, scaled by the same row
         // denominators as the left. Its constants do not enlarge the layout.
@@ -673,12 +684,23 @@ fn univariate_inverse(
     else {
         return Ok(None);
     };
+    inverse_from_adjugate(ctx, domain, n, adjugate, determinant, multipliers).map(Some)
+}
+
+fn inverse_from_adjugate(
+    ctx: &Ctx<'_>,
+    domain: &mut Domain<'_>,
+    n: usize,
+    adjugate: Vec<Polynomial>,
+    determinant: Polynomial,
+    multipliers: &[Integer],
+) -> Result<Square, Error> {
     if determinant.is_zero() {
-        return Ok(Some(Square::Singular));
+        return Ok(Square::Singular);
     }
     let value = domain.expression(ctx, &determinant, &product(ctx, multipliers)?)?;
     if is_zero(ctx, value)? {
-        return Ok(Some(Square::Outside));
+        return Ok(Square::Outside);
     }
     let multipliers: Vec<_> = multipliers.iter().map(super::Wide::from_integer).collect();
     let mut ring = None;
@@ -688,10 +710,13 @@ fn univariate_inverse(
         if !multiplier.is_one() {
             for (_, coefficient) in &mut entry.terms {
                 coefficient.re = coefficient.re.multiply(multiplier, ctx.run())?;
+                if !coefficient.im.is_zero() {
+                    coefficient.im = coefficient.im.multiply(multiplier, ctx.run())?;
+                }
             }
         }
         inverse.push(quotient(ctx, domain, &entry, &determinant, &mut ring)?);
     }
     let guards = nonzero_condition(ctx, value)?.into_iter().collect();
-    Ok(Some(Square::Solved((inverse, guards))))
+    Ok(Square::Solved((inverse, guards)))
 }

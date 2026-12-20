@@ -21,12 +21,18 @@ use super::{Domain, Wide};
 /// The generators in canonical order: each a domain variable or `ⅈ`.
 pub(crate) struct Ring {
     generators: Vec<(Expr, Option<usize>)>,
-    /// The last denominator tested for irreducibility, and the answer
-    /// (results of one elimination share their denominator).
-    irreducible: Option<(Polynomial, bool)>,
+    /// Results of one elimination usually share their denominator.
+    prepared: Option<PreparedDenominator>,
     /// The last denominator split into its monomial and the rest (domains
     /// without `ⅈ`).
     pub(crate) denominator: Option<Denominator>,
+}
+
+struct PreparedDenominator {
+    key: Polynomial,
+    content: Wide,
+    primitive: MultivariateIntegerPolynomial,
+    irreducible: bool,
 }
 
 pub(crate) fn from_polynomial(error: PolynomialError) -> Error {
@@ -53,7 +59,7 @@ impl Domain<'_> {
         generators.sort_by(|a, b| ctx.compare(a.0, b.0));
         Ok(Ring {
             generators,
-            irreducible: None,
+            prepared: None,
             denominator: None,
         })
     }
@@ -128,29 +134,39 @@ impl Domain<'_> {
         }
         let run = ctx.run();
         let top_content = self.arithmetic.content(numerator)?;
-        let bottom_content = self.arithmetic.content(denominator)?;
         let top = self.to_ring(ring, numerator, &top_content)?;
-        let bottom = self.to_ring(ring, denominator, &bottom_content)?;
-        let known = match &ring.irreducible {
-            Some((tested, answer)) if tested == denominator => *answer,
-            // In few variables the gcd is cheap, and the test costs more
+        if ring
+            .prepared
+            .as_ref()
+            .is_none_or(|prepared| &prepared.key != denominator)
+        {
+            let content = self.arithmetic.content(denominator)?;
+            let primitive = self.to_ring(ring, denominator, &content)?;
+            // In few variables the gcd is cheap and the test costs more
             // than it saves (a reducible denominator fails it slowly).
-            _ if occurring_variables(&bottom) < TESTED_VARIABLES => false,
-            _ => {
-                let answer = is_irreducible(&bottom, run)?;
-                ring.irreducible = Some((denominator.clone(), answer));
-                answer
-            }
-        };
+            let irreducible = occurring_variables(&primitive) >= TESTED_VARIABLES
+                && is_irreducible(&primitive, run)?;
+            ring.prepared = Some(PreparedDenominator {
+                key: denominator.clone(),
+                content,
+                primitive,
+                irreducible,
+            });
+        }
+        let prepared = ring.prepared.as_ref().expect("prepared above");
         // An irreducible denominator shares no factor with the numerator
         // unless it divides it.
-        let (top, bottom) = if known && !divides(&bottom, &top, run)? {
-            (top, bottom)
+        if prepared.irreducible && !divides(&prepared.primitive, &top, run)? {
+            write_quotient(
+                ctx,
+                ring,
+                (top, &top_content),
+                (prepared.primitive.clone(), &prepared.content),
+            )
         } else {
-            let (_, top, bottom) = top.gcd(&bottom, run).map_err(from_polynomial)?;
-            (top, bottom)
-        };
-        write_quotient(ctx, ring, (top, &top_content), (bottom, &bottom_content))
+            let (_, top, bottom) = top.gcd(&prepared.primitive, run).map_err(from_polynomial)?;
+            write_quotient(ctx, ring, (top, &top_content), (bottom, &prepared.content))
+        }
     }
 }
 
@@ -163,7 +179,6 @@ fn write_quotient(
     (mut top, top_content): (MultivariateIntegerPolynomial, &Wide),
     (mut bottom, bottom_content): (MultivariateIntegerPolynomial, &Wide),
 ) -> Result<Expr, Error> {
-    let run = ctx.run();
     if bottom
         .leading_term()
         .is_some_and(|(_, value)| value.is_negative())
@@ -171,7 +186,11 @@ fn write_quotient(
         top = top.negate();
         bottom = bottom.negate();
     }
-    let scale = Rational::new(top_content.to_integer(), bottom_content.to_integer(), run)?;
+    let scale = Rational::new(
+        top_content.to_integer(),
+        bottom_content.to_integer(),
+        ctx.run(),
+    )?;
     let mut factors = Vec::with_capacity(3);
     if scale != Rational::ONE {
         factors.push(ctx.rational(scale)?);

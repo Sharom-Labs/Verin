@@ -41,3 +41,20 @@ the same three-round protocol measured inverse C at 270,877 → 269,375
 instructions (Mathematica: 270,085) and 18.67 → 18.69 µs (Mathematica:
 25.00 µs). This is instruction parity within the run-to-run spread, not
 strong evidence of an instruction lead. All inverse answers remained exact.
+
+## Small multivariate inverse
+
+For matrices of size 3–4 with at least two symbolic generators, inverse
+reuses the adjugate's shared minors. Both methods clear row denominators;
+the inverse restores the row scale on the corresponding adjugate column.
+The quotient writer also reuses the converted primitive denominator and
+its content when successive quotients share it.
+
+Three alternating rounds, with 12 samples per side per round, compared
+this change to the row-slice implementation and to Mathematica 15.0.0.
+All four inverse answers matched in every round. Inverse D moved from
+3,161,084 to 2,963,679 retired instructions and from 229.0 to 214.4 µs.
+Mathematica used 2,262,474 instructions and 168.5 µs (candidate 1.310× by
+instructions). In the separate paired matrix workload controls, all 96
+stored answers checked on both builds: 26 workloads were faster and 70
+were within the run-to-run comparison threshold.

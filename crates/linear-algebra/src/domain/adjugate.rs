@@ -42,7 +42,21 @@ pub(crate) fn adjugate(ctx: &Ctx<'_>, dense: &Dense) -> Result<Option<Vec<Expr>>
     // The subset table grows exponentially with n. For small multivariate
     // matrices it avoids forming and dividing products of expanded minors.
     if (3..=6).contains(&n) && domain.variables.len() >= 2 {
-        return shared_minors(ctx, &mut domain, n, &entries, &multipliers).map(Some);
+        let minors = shared_minors(ctx, &mut domain, n, total, &entries)?;
+        let mut written = Vec::with_capacity(n * n);
+        let scales = (0..n)
+            .map(|deleted| {
+                multipliers
+                    .iter()
+                    .enumerate()
+                    .filter(|(row, _)| *row != deleted)
+                    .try_fold(Integer::ONE, |acc, (_, m)| acc.multiply(m, ctx.run()))
+            })
+            .collect::<Result<Vec<_>, _>>()?;
+        for (index, minor) in minors.iter().enumerate() {
+            written.push(domain.expression(ctx, minor, &scales[index % n])?);
+        }
+        return Ok(Some(written));
     }
     let elimination = eliminate(&mut domain.arithmetic, n, total, entries, n, true)?;
     let rank = elimination.pivots.len();
@@ -74,14 +88,13 @@ pub(crate) fn adjugate(ctx: &Ctx<'_>, dense: &Dense) -> Result<Option<Vec<Expr>>
 /// The cofactor with row `r` deleted uses the first `k` rows other than
 /// `r` at level `k`. Deletions beyond that prefix all share one row set.
 /// Column subsets are indexed by their bit mask; expand on the last row.
-fn shared_minors(
+pub(crate) fn shared_minors(
     ctx: &Ctx<'_>,
     domain: &mut Domain<'_>,
     n: usize,
+    stride: usize,
     entries: &[Polynomial],
-    multipliers: &[Integer],
-) -> Result<Vec<Expr>, Error> {
-    let stride = 2 * n;
+) -> Result<Vec<Polynomial>, Error> {
     let subsets = 1usize << n;
     let mut previous = vec![Polynomial::zero(); 2 * subsets];
     for column in 0..n {
@@ -117,26 +130,19 @@ fn shared_minors(
         }
         previous = next;
     }
-    let zero = ctx.integer(Integer::ZERO)?;
-    let mut written = vec![zero; n * n];
+    let mut adjugate = Vec::with_capacity(n * n);
     let all = subsets - 1;
-    for deleted in 0..n {
-        let mut scale = Integer::ONE;
-        for (row, multiplier) in multipliers.iter().enumerate() {
-            if row != deleted {
-                scale = scale.multiply(multiplier, ctx.run())?;
-            }
-        }
-        for column in 0..n {
+    for column in 0..n {
+        for deleted in 0..n {
             let mut minor =
                 std::mem::take(&mut previous[deleted * subsets + (all ^ (1 << column))]);
             if !(deleted + column).is_multiple_of(2) {
                 minor = minor.negate();
             }
-            written[column * n + deleted] = domain.expression(ctx, &minor, &scale)?;
+            adjugate.push(minor);
         }
     }
-    Ok(written)
+    Ok(adjugate)
 }
 
 fn cayley_hamilton(ctx: &Ctx<'_>, dense: &Dense) -> Result<Option<Vec<Expr>>, Error> {
