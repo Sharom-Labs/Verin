@@ -26,6 +26,23 @@ fn multivariate_gcds() {
 }
 
 #[test]
+fn factored_inputs_keep_rational_content_and_recover_hidden_common_factors() {
+    with_ctx(|ctx| {
+        let lhs = parse(ctx, "(1-x-y)*(z^2-1)/2");
+        let rhs = parse(ctx, "(1-x-y)*(z^2+2*z+1)/3");
+        let expanded = expand(ctx, parse(ctx, "(x*z+y*z+x+y-z-1)/6"))?;
+        assert_eq!(gcd(ctx, lhs, rhs)?, expanded);
+        assert_eq!(gcd(ctx, rhs, lhs)?, expanded);
+        let positive = expand(ctx, parse(ctx, "(x*z^2+y*z^2-x-y-z^2+1)/2"))?;
+        assert_eq!(gcd(ctx, lhs, lhs)?, positive);
+        let zero = parse(ctx, "(1-x-y)*(z^2-1-(z-1)*(z+1))");
+        assert_eq!(gcd(ctx, zero, lhs)?, positive);
+        assert_eq!(gcd(ctx, zero, zero)?, parse(ctx, "0"));
+        Ok(())
+    });
+}
+
+#[test]
 fn coprime_polynomials_have_gcd_one() {
     assert_eq!(gcd_of("x+1", "x+2"), "1");
     assert_eq!(gcd_of("x", "y"), "1");
@@ -41,6 +58,9 @@ fn zero_is_the_identity() {
 fn rational_functions_are_not_polynomials() {
     with_ctx(|ctx| {
         let (a, b) = (parse(ctx, "1/(x+1)"), parse(ctx, "x"));
+        assert!(is_not_polynomial(gcd(ctx, a, b)));
+        let a = parse(ctx, "(x+y)/(z+1)");
+        let b = parse(ctx, "(x+y)*(x-z)");
         assert!(is_not_polynomial(gcd(ctx, a, b)));
         Ok(())
     });
