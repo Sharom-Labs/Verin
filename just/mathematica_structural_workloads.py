@@ -111,4 +111,4 @@ def gait(name, item):
     # `vs` is a physical constant in the gait data, not the list of coordinates.
     return item(f"gaitCoordinates = {variables}; f = {source}; ",
                 "Table[D[row[[1]],v], {row,f},{v,gaitCoordinates}]",
-                "structural_values", "Gait2D with real coordinates and real absolute values")
+                "gait_fingerprint", "Gait2D with real coordinates; exact fingerprints on both contact sides")

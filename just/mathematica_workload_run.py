@@ -81,7 +81,7 @@ def to_code(parts: list[str]) -> list[str]:
 def _pretty_wolfram(text: str) -> str:
     """Restricted pretty forms emitted by the benchmark programs."""
     text = text.translate(str.maketrans({"·": "*", "−": "-", "ℯ": "E", "ⅈ": "I",
-                                        "ν": "nu", "γ": "gamma", "ω": "omega"}))
+                                        "ν": "nu", "γ": "gamma", "ω": "omega", "μ": "mu"}))
     text = text.replace("∞", "oo").replace("≠", "!=").replace("∧", "&").replace("∨", "|")
     text = re.sub(r"(?<![!<>=])=(?!=)", "==", text)
     text = text.translate(str.maketrans("₀₁₂₃₄₅₆₇₈₉", "0123456789"))
@@ -232,6 +232,30 @@ def check_code(kind: str, verin_result: str | None) -> str:
         return (f'cv = ToExpression[{_quote(converted)}]; cs = {read}; '
                 'ok = StringQ[r] && cs =!= $Failed && cv === f && cs === f; '
                 'detail = If[ok, "both print the input expression", "output did not round-trip"];')
+    if kind == "gait_fingerprint":
+        try:
+            # Here the bars are unnested real absolute values. Do not use
+            # this lowering for the general pretty grammar (where | is Or).
+            expression = re.sub(r"\|([^|]+)\|", r"abs(\1)", verin_result)
+            if "|" in expression:
+                raise ValueError("unbalanced absolute values in the Jacobian")
+            code = _pretty_wolfram(expression)
+        except ValueError as error:
+            return f'ok = False; detail = {_quote(str(error))};'
+        return (f'cv = ToExpression[{_quote(code)}]; '
+                'ok = Dimensions[r] === Dimensions[cv] && Dimensions[r] === {18,42} && '
+                'Module[{names, angles, point, entries, left, right}, '
+                'names = Sort[DeleteDuplicates[Cases[f, _Symbol, {0,Infinity}]]]; '
+                'angles = Select[names, StringMatchQ[SymbolName[#], "q" ~~ ("a"|"b"|"c"|"d"|"e"|"f"|"g") ~~ ("i"|"p")] &]; '
+                'point[k_] := Join[{qayi -> If[k==2,-1009,1009]}, '
+                'MapIndexed[#1 -> Mod[First[#2]+k,7]*Pi/2 &, angles], '
+                'MapIndexed[#1 -> (1+Mod[First[#2]*k,17])/13 &, names]]; '
+                'entries[j_, k_] := Flatten[j /. point[k]]; '
+                'And @@ Table[left = entries[r,k]; right = entries[cv,k]; '
+                'FreeQ[{left,right}, Indeterminate | ComplexInfinity | DirectedInfinity[_]] && '
+                'And @@ MapThread[Function[{a0,b0}, a0 === b0 || TrueQ[FullSimplify[a0-b0] === 0]], {left,right}], '
+                '{k,1,3}]]; '
+                'detail = If[ok, "all 756 entries agree at three exact real points", "Jacobian entries or domain disagree"];')
     if kind in ("structural_values", "lifted_values", "symbol_set"):
         parts = result_parts(verin_result)
         try:
