@@ -65,11 +65,21 @@ pub(crate) fn union(ctx: &Ctx<'_>, sets: &[Expr]) -> Result<Expr, Error> {
 
 /// `{element : symbols ∈ their domains}`; without symbols, `{element}`.
 pub(crate) fn image_set(ctx: &Ctx<'_>, element: Expr, symbols: &[Expr]) -> Result<Expr, Error> {
+    image_set_where(ctx, element, symbols, None)
+}
+
+pub(crate) fn image_set_where(
+    ctx: &Ctx<'_>,
+    element: Expr,
+    symbols: &[Expr],
+    restriction: Option<Expr>,
+) -> Result<Expr, Error> {
     if symbols.is_empty() {
         return finite_set(ctx, &[element]);
     }
     let mut arguments = vec![element];
     arguments.extend_from_slice(symbols);
+    arguments.extend(restriction);
     call(ctx, IMAGE_SET, &arguments)
 }
 
@@ -91,12 +101,22 @@ pub(crate) fn finite_members(ctx: &Ctx<'_>, set: Expr) -> Result<Option<Vec<Expr
     })
 }
 
-/// An image set's arguments: the element, then the symbols.
-pub(crate) fn image_arguments<'w>(ctx: &Ctx<'w>, set: Expr) -> Result<Option<&'w [Expr]>, Error> {
-    Ok(match ctx.view(set)? {
-        NodeView::Call { arguments, .. } if is_call(ctx, set, IMAGE_SET)? => Some(arguments),
-        _ => None,
-    })
+/// An image set's element and symbols, with its restriction separately.
+pub(crate) type ImageParts<'w> = (&'w [Expr], Option<Expr>);
+
+pub(crate) fn image_parts<'w>(ctx: &Ctx<'w>, set: Expr) -> Result<Option<ImageParts<'w>>, Error> {
+    let NodeView::Call { arguments, .. } = ctx.view(set)? else {
+        return Ok(None);
+    };
+    if !is_call(ctx, set, IMAGE_SET)? {
+        return Ok(None);
+    }
+    if let Some((&last, symbols)) = arguments.split_last()
+        && !matches!(ctx.view(last)?, NodeView::Symbol(_))
+    {
+        return Ok(Some((symbols, Some(last))));
+    }
+    Ok(Some((arguments, None)))
 }
 
 pub(crate) fn is_unsolved(ctx: &Ctx<'_>, set: Expr) -> Result<bool, Error> {

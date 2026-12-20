@@ -42,6 +42,22 @@ void verin_finite_set_options_init(verin_finite_set_options* options);
 verin_status verin_finite_set(verin_context* ctx, const verin_value* members, const verin_finite_set_options* options, verin_expression* result);
 
 /*
+ * image_set: Constructs a set from the image of the parameters over their declared domains, restricted by `where`.
+ *   element (expression_or_tuple): The expression or tuple produced by each admissible choice.
+ *   parameters (list[expression]): Symbols ranging over their declared domains.
+ * Result (expression): an expression.
+ * No claim: Constructs a set expression.
+ * No certificate: No set algebra checker is registered.
+ */
+typedef struct verin_image_set_options {
+    size_t size; /* sizeof(verin_image_set_options), set by verin_image_set_options_init */
+    verin_expression where; /* An additional condition the parameters must satisfy. Default: absent. VERIN_NO_EXPRESSION when absent. */
+    const verin_call_budget* budget; /* NULL inherits the scope limits. */
+} verin_image_set_options;
+void verin_image_set_options_init(verin_image_set_options* options);
+verin_status verin_image_set(verin_context* ctx, const verin_value* element, const verin_value* parameters, const verin_image_set_options* options, verin_expression* result);
+
+/*
  * union: Returns elements in either set.
  *   set (expression): The first set.
  *   other (expression): The second set.

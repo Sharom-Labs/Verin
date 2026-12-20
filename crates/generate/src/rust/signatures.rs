@@ -56,6 +56,7 @@ fn parameter_type(kind: Type) -> String {
         | Type::SetExpression
         | Type::Interval
         | Type::FiniteSet
+        | Type::ImageSet
         | Type::SeriesExpansion
         | Type::Operator
         | Type::Float

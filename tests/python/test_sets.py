@@ -7,6 +7,7 @@ from verin import (
     Condition,
     Expression,
     FiniteSet,
+    ImageSet,
     Integer,
     Interval,
     NameConflict,
@@ -121,3 +122,17 @@ def test_set_algebra_is_not_operator_overloaded():
     for op in (operator.or_, operator.and_, operator.sub):
         with pytest.raises(TypeError):
             op(FiniteSet(1), Interval(0, 1))
+
+
+def test_image_set_constructs_and_round_trips_a_restricted_tuple_image():
+    t = Symbol("image_parameter", domain=Reals)
+    image = ImageSet((t, 1 / t), t, where=t.not_equal_to(0))
+    assert isinstance(image, ImageSet) and issubclass(ImageSet, SetExpression)
+    assert "where=" in str(image)
+    assert Expression.parse(str(image)) == image
+    assert eval(repr(image), dict(vars(verin), image_parameter=t)) == image
+    assert ImageSet(t, t) != ImageSet(t, t, where=t.greater_than(0))
+    with pytest.raises(verin.InvalidArgument, match="parameters"):
+        ImageSet(t, 0, where=t.not_equal_to(0))
+    with pytest.raises(verin.InvalidArgument, match="condition"):
+        ImageSet(t, t, where=t)

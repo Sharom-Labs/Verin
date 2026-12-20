@@ -23,6 +23,7 @@ pub enum Type {
     SetExpression,
     Interval,
     FiniteSet,
+    ImageSet,
     SeriesExpansion,
     Float,
     Approximation,
@@ -127,6 +128,7 @@ impl Type {
                 | Type::SetExpression
                 | Type::Interval
                 | Type::FiniteSet
+                | Type::ImageSet
                 | Type::SeriesExpansion
                 | Type::Float
                 | Type::Approximation

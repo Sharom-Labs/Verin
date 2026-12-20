@@ -3,7 +3,7 @@ solving itself is tested in Rust (crates/solving)."""
 
 import pytest
 
-from verin import Case, Expression, FiniteSet, InvalidArgument, Integer, Solution, Symbol
+from verin import Case, Expression, FiniteSet, ImageSet, InvalidArgument, Integer, Reals, Solution, Symbol
 
 x, y, a, b = Symbol("x"), Symbol("y"), Symbol("a"), Symbol("b")
 I = Integer
@@ -238,3 +238,38 @@ def test_pell_families_use_an_introduced_integer_index():
 def test_linear_congruence_returns_canonical_residues_for_composite_modulus():
     assert set((4*x).equal_to(8).solve(x, modulus=12)) == {I(2), I(5), I(8), I(11)}
     assert list((4*x).equal_to(2).solve(x, modulus=12)) == []
+
+
+@pytest.mark.parametrize("a,b,c", [(1, 0, 1), (1, 2, -3), (-1, 3, 2)])
+@pytest.mark.parametrize("domain", [None, Reals])
+def test_rational_curve_covers_every_nonsingular_fibre(a, b, c, domain):
+    suffix = "real" if domain is Reals else "complex"
+    u = Symbol(f"graph_u_{suffix}", domain=domain)
+    v = Symbol(f"graph_v_{suffix}", domain=domain)
+    pivot = a * u + b
+    form = pivot*v - c
+    sol = form.solve(u, v)
+    assert sol.is_complete and sol.is_finite is False
+    image = sol.solution_set
+    assert isinstance(image, ImageSet)
+    assert image == ImageSet((u, c / pivot), u, where=pivot.not_equal_to(0))
+    ordinate = sol.general_solution[v]
+    for point in (-4, -2, 0, 2, 3, 5):
+        fibre = form.substitute({u: point}).solve(v)
+        if a * point + b == 0:
+            assert fibre.is_complete and list(fibre) == []
+        else:
+            assert ordinate.substitute({u: point}).equal_to(fibre.solution).always() is True
+
+
+def test_a_curve_without_proved_coverage_stays_unevaluated():
+    sol = (y**2 - x**3 + x).solve(x, y)
+    assert not sol.is_complete
+    assert str(sol.solution_set).startswith("solve(")
+
+
+def test_curve_restrictions_remain_local_to_the_parameter():
+    restriction = x.not_equal_to(0) & x.greater_than(2)
+    sol = ((x * y).equal_to(1) & x.greater_than(2)).solve(x, y)
+    assert sol.is_complete
+    assert sol.solution_set == ImageSet((x, 1 / x), x, where=restriction)

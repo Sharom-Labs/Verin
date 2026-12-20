@@ -33,6 +33,21 @@ Constructs a finite set from its members.
 | --- | --- | --- | --- |
 | `members` | `list[expression]` | Required | The elements of the set. |
 
+## `image_set`
+
+Constructs a set from the image of the parameters over their declared domains, restricted by `where`.
+
+- Python: `ImageSet(…)`
+- Rust: `ctx.image_set(…)`
+- C: `verin_image_set(…)`
+- Result: `expression`
+
+| Parameter | Type | Default | Description |
+| --- | --- | --- | --- |
+| `element` | `expression_or_tuple` | Required | The expression or tuple produced by each admissible choice. |
+| `parameters` | `list[expression]` | Required | Symbols ranging over their declared domains. |
+| `where` | `optional[condition]` | Absent | An additional condition the parameters must satisfy. |
+
 ## `union`
 
 Returns elements in either set.

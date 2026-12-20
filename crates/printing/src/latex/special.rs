@@ -87,6 +87,12 @@ impl<'w> Printer<'_, 'w> {
 
     #[cold]
     pub(super) fn image_set(&mut self, element: Expr, variables: &[Expr]) -> Result<(), Error> {
+        let (variables, restriction) = match variables.split_last() {
+            Some((&last, variables)) if !matches!(self.ctx.view(last)?, NodeView::Symbol(_)) => {
+                (variables, Some(last))
+            }
+            _ => (variables, None),
+        };
         if !variables
             .iter()
             .all(|&v| matches!(self.ctx.view(v), Ok(NodeView::Symbol(_))))
@@ -120,6 +126,10 @@ impl<'w> Printer<'_, 'w> {
                     self.out.push_str(r"\mathbb{C}");
                 }
             }
+        }
+        if let Some(condition) = restriction {
+            self.out.push_str(r",\quad ");
+            self.expression(condition, level::IMPLIES)?;
         }
         self.out.push_str(r"\right\}");
         Ok(())

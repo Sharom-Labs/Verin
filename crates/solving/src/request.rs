@@ -397,7 +397,8 @@ pub(crate) fn filter(
         let mut branches = vec![(case.condition, Vec::new())];
         let mut incomplete = false;
         for part in value::union_parts(ctx, case.set)? {
-            let family = value::image_arguments(ctx, part)?;
+            let image = value::image_parts(ctx, part)?;
+            let family = image.map(|(args, _)| args);
             let members = if let Some(items) = value::finite_members(ctx, part)? {
                 items
             } else if let Some([element, ..]) = family {
@@ -421,6 +422,15 @@ pub(crate) fn filter(
                 let Some(keep) = build::conjunction(ctx, &tests)? else {
                     continue;
                 };
+                if let Some(([_, free @ ..], Some(where_))) = image {
+                    if let Some(condition) = build::conjunction(ctx, &[where_, keep])? {
+                        let set = value::image_set_where(ctx, member, free, Some(condition))?;
+                        for (_, items) in &mut branches {
+                            items.push(set);
+                        }
+                    }
+                    continue;
+                }
                 if let Some([_, free @ ..]) = family
                     && build::mentions(ctx, keep, free)?
                 {

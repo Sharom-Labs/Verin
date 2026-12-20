@@ -31,6 +31,19 @@ fn finite_set_reaches_the_public_rust_api() {
 
 #[test]
 #[rustfmt::skip]
+fn image_set_reaches_the_public_rust_api() {
+    with_ctx(|ctx| {
+        let _ = ctx.image_set(
+            ctx.parse("(x, 1/x)", Default::default())?,
+            &[ctx.parse("x", Default::default())?],
+            ImageSetOptions { r#where: Some(ctx.parse("x != 0", Default::default())?), ..Default::default() },
+        )?;
+        Ok(())
+    });
+}
+
+#[test]
+#[rustfmt::skip]
 fn union_reaches_the_public_rust_api() {
     with_ctx(|ctx| {
         let _ = ctx.union(

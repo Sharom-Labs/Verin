@@ -71,6 +71,30 @@ pub const OPERATIONS: &[Operation] = &[
         "Constructs a finite set from its members.",
     ),
     set_operation(
+        "image_set",
+        CallStyle::Constructor { on: Type::ImageSet },
+        &[
+            Parameter::required(
+                "element",
+                Type::ExpressionOrTuple,
+                "The expression or tuple produced by each admissible choice.",
+            ),
+            Parameter::variadic(
+                "parameters",
+                &Type::Expression,
+                "Symbols ranging over their declared domains.",
+            ),
+            Parameter::keyword(
+                "where",
+                Type::Optional(&Type::Condition),
+                DefaultValue::Nothing,
+                "An additional condition the parameters must satisfy.",
+            ),
+        ],
+        Type::ImageSet,
+        "Constructs a set from the image of the parameters over their declared domains, restricted by `where`.",
+    ),
+    set_operation(
         "union",
         CallStyle::Method,
         OPERANDS,

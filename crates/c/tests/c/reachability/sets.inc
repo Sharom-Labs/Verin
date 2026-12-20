@@ -3,6 +3,8 @@ CHECK_C_SYMBOL(verin_interval);
 CHECK_C_SYMBOL(verin_interval_options_init);
 CHECK_C_SYMBOL(verin_finite_set);
 CHECK_C_SYMBOL(verin_finite_set_options_init);
+CHECK_C_SYMBOL(verin_image_set);
+CHECK_C_SYMBOL(verin_image_set_options_init);
 CHECK_C_SYMBOL(verin_union);
 CHECK_C_SYMBOL(verin_union_options_init);
 CHECK_C_SYMBOL(verin_intersection);
@@ -32,6 +34,23 @@ CHECK_C_SYMBOL(verin_operator_is_linear_options_init);
     verin_value_free(a0);
     verin_value_free(a0_1);
     verin_value_free(a0_0);
+}
+{
+    verin_value* a0 = verin_value_new_expression(parse(ctx, "(x, 1/x)"));
+    CHECK(a0 != NULL);
+    verin_value* a1_0 = verin_value_new_expression(parse(ctx, "x"));
+    CHECK(a1_0 != NULL);
+    const verin_value* a1_items[] = { a1_0 };
+    verin_value* a1 = NULL;
+    CHECK(verin_value_new_list(a1_items, 1, &a1) == VERIN_OK);
+    verin_image_set_options options;
+    verin_image_set_options_init(&options);
+    options.where = parse(ctx, "x != 0");
+    verin_expression result = VERIN_NO_EXPRESSION;
+    check_operation_status(ctx, verin_image_set(ctx, a0, a1, &options, &result), "verin_image_set");
+    verin_value_free(a1);
+    verin_value_free(a1_0);
+    verin_value_free(a0);
 }
 {
     verin_expression result = VERIN_NO_EXPRESSION;

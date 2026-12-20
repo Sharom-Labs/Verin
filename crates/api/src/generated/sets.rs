@@ -7,7 +7,7 @@ use verin_kernel::{Ctx, Error, Expr, Truth, Value};
 use crate::{CallBudget, OperationCache, TypedCall, into_expression, into_truth};
 
 /// The operations this area declares, for `RegistryBuilder::finish`.
-pub(crate) const OPERATION_NAMES: &[&str] = &["interval", "finite_set", "union", "intersection", "difference", "operator.from_formula", "operator.apply", "operator.is_linear"];
+pub(crate) const OPERATION_NAMES: &[&str] = &["interval", "finite_set", "image_set", "union", "intersection", "difference", "operator.from_formula", "operator.apply", "operator.is_linear"];
 
 /// The operations whose calls may be answered from a result cache.
 pub(crate) const CACHEABLE_OPERATIONS: &[&str] = &[];
@@ -16,6 +16,7 @@ pub(crate) const CACHEABLE_OPERATIONS: &[&str] = &[];
 pub(crate) const OPERATION_SIGNATURES: &[crate::OperationSignature] = &[
     crate::OperationSignature { name: "interval", parameters: &[crate::ParameterType::Expression, crate::ParameterType::Expression, crate::ParameterType::Bool, crate::ParameterType::Bool], pending_class: crate::PendingClass::Expression, result: crate::CallResultKind::Expression },
     crate::OperationSignature { name: "finite_set", parameters: &[crate::ParameterType::List(&crate::ParameterType::Expression)], pending_class: crate::PendingClass::Expression, result: crate::CallResultKind::Expression },
+    crate::OperationSignature { name: "image_set", parameters: &[crate::ParameterType::ExpressionOrTuple, crate::ParameterType::List(&crate::ParameterType::Expression), crate::ParameterType::Optional(&crate::ParameterType::Condition)], pending_class: crate::PendingClass::Expression, result: crate::CallResultKind::Expression },
     crate::OperationSignature { name: "union", parameters: &[crate::ParameterType::Expression, crate::ParameterType::Expression], pending_class: crate::PendingClass::Expression, result: crate::CallResultKind::Expression },
     crate::OperationSignature { name: "intersection", parameters: &[crate::ParameterType::Expression, crate::ParameterType::Expression], pending_class: crate::PendingClass::Expression, result: crate::CallResultKind::Expression },
     crate::OperationSignature { name: "difference", parameters: &[crate::ParameterType::Expression, crate::ParameterType::Expression], pending_class: crate::PendingClass::Expression, result: crate::CallResultKind::Expression },
@@ -27,6 +28,8 @@ pub(crate) const OPERATION_SIGNATURES: &[crate::OperationSignature] = &[
 static INTERVAL: OperationCache = OperationCache::new("interval");
 
 static FINITE_SET: OperationCache = OperationCache::new("finite_set");
+
+static IMAGE_SET: OperationCache = OperationCache::new("image_set");
 
 static UNION: OperationCache = OperationCache::new("union");
 
@@ -71,6 +74,24 @@ pub struct FiniteSetOptions {
 impl Default for FiniteSetOptions {
     fn default() -> FiniteSetOptions {
         FiniteSetOptions {
+            budget: CallBudget::default(),
+        }
+    }
+}
+
+/// Options for `image_set`.
+#[derive(Clone, Debug, PartialEq)]
+pub struct ImageSetOptions {
+    /// An additional condition the parameters must satisfy.
+    pub r#where: Option<Expr>,
+    /// Time and memory caps for this call.
+    pub budget: CallBudget,
+}
+
+impl Default for ImageSetOptions {
+    fn default() -> ImageSetOptions {
+        ImageSetOptions {
+            r#where: None,
             budget: CallBudget::default(),
         }
     }
@@ -188,6 +209,15 @@ pub trait SetsOperations {
     /// No certificate: No set algebra checker is registered.
     fn finite_set(&self, members: &[Expr], options: FiniteSetOptions) -> Result<Expr, Error>;
 
+    /// Constructs a set from the image of the parameters over their declared domains, restricted by `where`.
+    ///
+    /// - `element`: The expression or tuple produced by each admissible choice.
+    /// - `parameters`: Symbols ranging over their declared domains.
+    ///
+    /// No claim: Constructs a set expression.
+    /// No certificate: No set algebra checker is registered.
+    fn image_set(&self, element: impl crate::ExpressionOrTuple, parameters: &[Expr], options: ImageSetOptions) -> Result<Expr, Error>;
+
     /// Returns elements in either set.
     ///
     /// - `set`: The first set.
@@ -257,6 +287,16 @@ macro_rules! methods { () => {
         let FiniteSetOptions { budget } = options;
         let result = self.typed_call(&FINITE_SET, &[Value::List(members.iter().map(|item| Value::Expr(*item)).collect())], budget, crate::CallResultKind::Expression)?;
         into_expression("finite_set", result)
+    }
+
+    fn image_set(&self, element: impl crate::ExpressionOrTuple, parameters: &[Expr], options: ImageSetOptions) -> Result<Expr, Error> {
+        let ImageSetOptions { r#where, budget } = options;
+        let result = self.typed_call(&IMAGE_SET, &[
+            element.into_value(),
+            Value::List(parameters.iter().map(|item| Value::Expr(*item)).collect()),
+            match r#where { Some(value) => Value::Expr(value), None => Value::Nothing },
+        ], budget, crate::CallResultKind::Expression)?;
+        into_expression("image_set", result)
     }
 
     fn union(&self, set: Expr, other: Expr, options: UnionOptions) -> Result<Expr, Error> {

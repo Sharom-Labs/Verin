@@ -25,6 +25,7 @@ const RECEIVERS: &[&str] = &[
     "SetExpression",
     "Interval",
     "FiniteSet",
+    "ImageSet",
     "SeriesExpansion",
     "Operator",
     "OffsetScale",
@@ -298,6 +299,7 @@ fn class_name(kind: Type) -> &'static str {
         Type::SetExpression => "SetExpression",
         Type::Interval => "Interval",
         Type::FiniteSet => "FiniteSet",
+        Type::ImageSet => "ImageSet",
         Type::SeriesExpansion => "SeriesExpansion",
         Type::Operator => "Operator",
         Type::OffsetScale => "OffsetScale",
@@ -456,6 +458,7 @@ fn names(kind: Type, typing: &mut BTreeSet<&'static str>, classes: &mut BTreeSet
         | Type::SetExpression
         | Type::Interval
         | Type::FiniteSet
+        | Type::ImageSet
         | Type::SeriesExpansion
         | Type::NoLimit
         | Type::Rule => {
@@ -792,6 +795,7 @@ fn hint(kind: Type) -> String {
         | Type::SetExpression
         | Type::Interval
         | Type::FiniteSet
+        | Type::ImageSet
         | Type::NoLimit
         | Type::Rule => class_name(kind).to_owned(),
         Type::Operator => "Operator".to_owned(),

@@ -61,6 +61,7 @@ pub(crate) enum Kind {
     SetExpression,
     Interval,
     FiniteSet,
+    ImageSet,
     SeriesExpansion,
     Matrix,
     Solution,
@@ -232,6 +233,10 @@ pub(crate) struct Interval {}
 #[pyclass(module = "verin", name = "FiniteSet", extends = SetExpression, frozen)]
 pub(crate) struct FiniteSet {}
 
+/// The image of one or more parameters over their declared domains.
+#[pyclass(module = "verin", extends = SetExpression, frozen)]
+pub(crate) struct ImageSet {}
+
 /// An explicit matrix: `Matrix([[1, 2], [3, 4]])` (its constructor is set
 /// from Python). `*` is the matrix product.
 ///
@@ -376,6 +381,11 @@ pub(crate) fn wrap(
             py,
             base.add_subclass(SetExpression { kind })
                 .add_subclass(FiniteSet {}),
+        )),
+        Kind::ImageSet => any(Py::new(
+            py,
+            base.add_subclass(SetExpression { kind })
+                .add_subclass(ImageSet {}),
         )),
         Kind::Matrix => any(Py::new(py, base.add_subclass(Matrix {}))),
         Kind::Solution => any(Py::new(py, base.add_subclass(Solution {}))),
@@ -564,7 +574,7 @@ const SETS: &[(&str, Kind)] = &[
     ("union", Kind::SetExpression),
     ("intersection", Kind::SetExpression),
     ("difference", Kind::SetExpression),
-    ("ImageSet", Kind::SetExpression),
+    ("ImageSet", Kind::ImageSet),
 ];
 
 fn set_functions() -> &'static [(FunctionId, Kind)] {

@@ -35,6 +35,15 @@ pub(crate) const OPERATIONS: &[OperationInfo] = &[
         result: c"expression",
     },
     OperationInfo {
+        name: c"image_set",
+        parameters: &[
+            ParameterInfo { name: c"element", kind: c"expression_or_tuple", default: None },
+            ParameterInfo { name: c"parameters", kind: c"list[expression]", default: None },
+            ParameterInfo { name: c"where", kind: c"optional[condition]", default: Some(DefaultValue::Nothing) },
+        ],
+        result: c"expression",
+    },
+    OperationInfo {
         name: c"union",
         parameters: &[
             ParameterInfo { name: c"set", kind: c"expression", default: None },
@@ -215,6 +224,75 @@ pub unsafe extern "C" fn verin_finite_set(
             let members = required_from::<Vec<Expr>>(ctx, raw::object(members), "members")?;
             let options = finite_set_options(ctx, options)?;
             ctx.finite_set(&members, options)
+        })
+    }
+}
+
+/// Options for `image_set`. Start from `verin_image_set_options_init`.
+#[repr(C)]
+pub struct verin_image_set_options {
+    /// The struct's size, set by the init function.
+    pub size: usize,
+    /// An additional condition the parameters must satisfy.
+    pub r#where: u64,
+    pub budget: *const crate::CallBudget,
+}
+
+/// Fills `options` with the declared defaults.
+///
+/// # Safety
+///
+/// `options` is null or valid for one write of `verin_image_set_options`.
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn verin_image_set_options_init(options: *mut verin_image_set_options) {
+    let defaults = verin_image_set_options {
+        size: size_of::<verin_image_set_options>(),
+        r#where: 0,
+        budget: std::ptr::null(),
+    };
+    // SAFETY: `options` is null or writable, as the header's contract requires.
+    unsafe { raw::clear(options, defaults) }
+}
+
+/// `verin_image_set_options` (null for the defaults) as the typed API's options.
+///
+/// # Safety
+///
+/// `options` is null or an initialized `verin_image_set_options` of at least its `size` bytes.
+unsafe fn image_set_options(ctx: &Ctx<'_>, options: *const verin_image_set_options) -> Result<ImageSetOptions, Error> {
+    let mut chosen = ImageSetOptions::default();
+    let _ = ctx;
+    // SAFETY: fields are read only within the struct's `size`, as the header's contract requires.
+    unsafe {
+        let size = raw::options_size(options);
+        if let Some(bits) = raw::field::<_, u64>(options, size, offset_of!(verin_image_set_options, r#where)) { chosen.r#where = optional_expression(bits); }
+        if let Some(budget) = raw::field::<_, *const crate::CallBudget>(options, size, offset_of!(verin_image_set_options, budget)) {
+            chosen.budget = crate::CallBudget::read(budget)?;
+        }
+    }
+    Ok(chosen)
+}
+
+/// Constructs a set from the image of the parameters over their declared domains, restricted by `where`.
+///
+/// # Safety
+///
+/// The header's contract: `ctx` is null or a live context used by this thread only; pointer arguments are null or valid for their documented use.
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn verin_image_set(
+    ctx: *const Context,
+    element: *const Value,
+    parameters: *const Value,
+    options: *const verin_image_set_options,
+    result: *mut u64,
+) -> Status {
+    // SAFETY: every pointer is null or valid for its documented use, as the header's contract requires of the caller.
+    unsafe {
+        calls::expression(ctx, result, |ctx| {
+            let element = required_from::<Value>(ctx, raw::object(element), "element")?;
+            let parameters = required_from::<Vec<Expr>>(ctx, raw::object(parameters), "parameters")?;
+            let options = image_set_options(ctx, options)?;
+            ctx.image_set(element, &parameters, options)
         })
     }
 }

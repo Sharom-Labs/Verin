@@ -10,7 +10,7 @@ from datetime import timedelta
 from verin import _verin
 
 if TYPE_CHECKING:
-    from verin import Expression, FiniteSet, Interval, Operator, SetExpression, Truth
+    from verin import Condition, Expression, FiniteSet, ImageSet, Interval, Operator, SetExpression, Truth
 
 EXPRESSION_METHODS = ()
 
@@ -92,6 +92,26 @@ class SetsFiniteSetMethods:
 FINITESET_METHODS = (SetsFiniteSetMethods,)
 
 
+class SetsImageSetMethods:
+    """`ImageSet` methods owned by `verin-sets`."""
+
+    __slots__ = ()
+
+    def __new__(cls, element: Expression | tuple[Expression | int, ...], *parameters: Expression, where: Condition | None = None, budget: timedelta | dict[str, int | timedelta] | None = None) -> ImageSet | Expression:
+        """Constructs a set from the image of the parameters over their declared domains, restricted by `where`.
+
+        Args:
+            element: The expression or tuple produced by each admissible choice.
+            parameters: Symbols ranging over their declared domains.
+            where: An additional condition the parameters must satisfy.
+            budget: Time and/or process memory caps for this call.
+        """
+        return _verin.call("image_set", element, list(parameters), where, budget=budget)
+
+
+IMAGESET_METHODS = (SetsImageSetMethods,)
+
+
 class SetsOperatorMethods:
     """`Operator` methods owned by `verin-sets`."""
 
@@ -125,4 +145,4 @@ class SetsOperatorMethods:
 
 OPERATOR_METHODS = (SetsOperatorMethods,)
 
-__all__ = ["SetsSetExpressionMethods", "SetsIntervalMethods", "SetsFiniteSetMethods", "SetsOperatorMethods"]
+__all__ = ["SetsSetExpressionMethods", "SetsIntervalMethods", "SetsFiniteSetMethods", "SetsImageSetMethods", "SetsOperatorMethods"]

@@ -28,6 +28,7 @@ pub(crate) fn register(builder: &mut RegistryBuilder) -> Result<(), Registration
     }
     builder.operation("interval", interval_operation)?;
     builder.operation("finite_set", finite_operation)?;
+    builder.operation("image_set", image_operation)?;
     builder.operation("union", union_operation)?;
     builder.operation(INTERSECTION, intersection_operation)?;
     builder.operation(DIFFERENCE, difference_operation)
@@ -70,6 +71,60 @@ fn finite_operation(ctx: &Ctx<'_>, args: &[Value]) -> Result<Value, Error> {
         })
         .collect::<Result<Vec<_>, _>>()?;
     named(ctx, FINITE_SET, &members).map(Value::Expr)
+}
+
+fn image_operation(ctx: &Ctx<'_>, args: &[Value]) -> Result<Value, Error> {
+    let [element, Value::List(parameters), condition] = args else {
+        return Err(invalid(
+            "arguments",
+            "use ImageSet(element, t, where=condition)",
+        ));
+    };
+    fn expression(ctx: &Ctx<'_>, value: &Value) -> Result<Expr, Error> {
+        match value {
+            Value::Expr(e) => Ok(*e),
+            Value::List(items) => {
+                let elements = items
+                    .iter()
+                    .map(|v| expression(ctx, v))
+                    .collect::<Result<Vec<_>, _>>()?;
+                ctx.construct_builtin(F::Tuple, &elements)
+            }
+            _ => Err(invalid(
+                "element",
+                "use an expression or tuple of expressions",
+            )),
+        }
+    }
+    if parameters.is_empty() {
+        return Err(invalid(
+            "parameters",
+            "provide at least one parameter symbol",
+        ));
+    }
+    let mut values = vec![expression(ctx, element)?];
+    for parameter in parameters {
+        let Value::Expr(parameter) = parameter else {
+            return Err(invalid("parameters", "parameters must be symbols"));
+        };
+        if !matches!(ctx.view(*parameter)?, NodeView::Symbol(_)) {
+            return Err(invalid("parameters", "parameters must be symbols"));
+        }
+        values.push(*parameter);
+    }
+    match condition {
+        Value::Expr(condition) if crate::finite::is_condition(ctx, *condition)? => {
+            values.push(*condition)
+        }
+        Value::Nothing => (),
+        _ => {
+            return Err(invalid(
+                "where",
+                "use a condition, such as t.not_equal_to(0)",
+            ));
+        }
+    }
+    named(ctx, crate::finite::IMAGE_SET, &values).map(Value::Expr)
 }
 
 fn union_operation(ctx: &Ctx<'_>, args: &[Value]) -> Result<Value, Error> {

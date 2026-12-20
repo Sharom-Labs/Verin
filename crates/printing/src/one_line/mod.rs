@@ -433,6 +433,22 @@ impl<'w> Printer<'_, 'w> {
                     self.out.push(')');
                     return Ok(());
                 }
+                if let [element, parameters @ .., condition] = arguments
+                    && !parameters.is_empty()
+                    && descriptor.is_some_and(|d| d.name == "ImageSet" && d.decorations.is_empty())
+                    && !matches!(self.ctx.view(*condition)?, NodeView::Symbol(_))
+                {
+                    self.out.push_str("ImageSet(");
+                    self.expression(*element, level::GUARD)?;
+                    for &parameter in parameters {
+                        self.out.push_str(", ");
+                        self.expression(parameter, level::GUARD)?;
+                    }
+                    self.out.push_str(", where=");
+                    self.expression(*condition, level::GUARD)?;
+                    self.out.push(')');
+                    return Ok(());
+                }
                 if let Some(descriptor) = descriptor
                     && let Some(value) = numeric_value::read(self.ctx, &descriptor.name, arguments)?
                 {

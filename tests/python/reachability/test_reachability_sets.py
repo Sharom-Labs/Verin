@@ -7,6 +7,7 @@ import verin as v
 @pytest.mark.parametrize("owner, member, mode", [
     ("Interval", "__new__", "constructor"),
     ("FiniteSet", "__new__", "constructor"),
+    ("ImageSet", "__new__", "constructor"),
     ("SetExpression", "union", "call"),
     ("SetExpression", "intersection", "call"),
     ("SetExpression", "difference", "call"),
@@ -24,6 +25,10 @@ def test_call_interval():
 
 def test_call_finite_set():
     v.FiniteSet(*[v.Expression.parse("1"), v.Expression.parse("2")])
+
+
+def test_call_image_set():
+    v.ImageSet(v.Expression.parse("(x, 1/x)"), *[v.Expression.parse("x")], where=v.Expression.parse("x != 0"))
 
 
 def test_call_union():

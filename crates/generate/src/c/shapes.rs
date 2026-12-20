@@ -44,6 +44,7 @@ pub fn argument(kind: Type) -> Argument {
         | Type::SetExpression
         | Type::Interval
         | Type::FiniteSet
+        | Type::ImageSet
         | Type::SeriesExpansion
         | Type::Condition
         | Type::Operator
@@ -72,6 +73,7 @@ pub fn argument(kind: Type) -> Argument {
             | Type::SetExpression
             | Type::Interval
             | Type::FiniteSet
+            | Type::ImageSet
             | Type::SeriesExpansion
             | Type::Condition
             | Type::Operator
@@ -134,6 +136,7 @@ pub fn output(kind: Type) -> Output {
         | Type::SetExpression
         | Type::Interval
         | Type::FiniteSet
+        | Type::ImageSet
         | Type::SeriesExpansion
         | Type::Condition
         | Type::Operator
@@ -161,6 +164,7 @@ pub fn output(kind: Type) -> Output {
             | Type::SetExpression
             | Type::Interval
             | Type::FiniteSet
+            | Type::ImageSet
             | Type::SeriesExpansion
             | Type::Condition
             | Type::Operator
@@ -200,6 +204,7 @@ pub fn spelling(kind: Type) -> String {
         | Type::SetExpression
         | Type::Interval
         | Type::FiniteSet
+        | Type::ImageSet
         | Type::SeriesExpansion
         | Type::NamedConstant => "expression".to_owned(),
         Type::Condition => "condition".to_owned(),
