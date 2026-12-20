@@ -145,6 +145,11 @@ pub(crate) fn simplify_value(ctx: &Ctx<'_>, e: Expr) -> Result<Expr, Error> {
         Err(error) if matches!(error.kind, verin_kernel::ErrorKind::NotPolynomial) => {}
         Err(error) => return Err(error),
     }
+    compose_value(ctx, e)
+}
+
+/// Canonicalize an exact algebraic value that could not be expanded.
+pub(crate) fn compose_value(ctx: &Ctx<'_>, e: Expr) -> Result<Expr, Error> {
     match operation(ctx, "to_root", &[Value::Expr(e)]) {
         Ok(value) => Ok(value),
         Err(error) if matches!(error.kind, verin_kernel::ErrorKind::Interrupted { .. }) => {
