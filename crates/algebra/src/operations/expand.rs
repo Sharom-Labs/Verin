@@ -10,24 +10,50 @@
 
 use verin_kernel::{BuiltinFunction, Ctx, Error, ErrorKind, Expr, IdMap, NodeView, Value};
 
-use super::{guarded_operation, split_guards, with_guards};
+use super::{one_expression, split_guards, with_guards};
 use crate::convert::{Generators, Mode, expanded};
 
 pub(crate) fn expand_operation(ctx: &Ctx<'_>, arguments: &[Value]) -> Result<Value, Error> {
+    let input = ctx.force(one_expression("expand", arguments)?)?;
+    // The existing canonical form is already the answer. Test it before
+    // looking up a scoped ring owner or allocating a polynomial reader.
+    if !ctx.recording() && already_expanded(ctx, input)? {
+        return Ok(Value::Expr(input));
+    }
+    let (value, guards) = split_guards(ctx, input)?;
     // Coefficient vectors are already expanded. Do not issue a polynomial
     // identity certificate over the rationals for a different ring.
-    if let [Value::Expr(e)] = arguments
-        && crate::scoped::owner(ctx, split_guards(ctx, ctx.force(*e)?)?.0)?.is_some()
-    {
-        return Ok(Value::Expr(ctx.force(*e)?));
+    if crate::scoped::owner(ctx, value)?.is_some() {
+        return Ok(Value::Expr(input));
     }
-    guarded_operation(ctx, "expand", "expansion", arguments, |value, _| {
-        Ok((expand(ctx, value, &mut IdMap::default())?, Vec::new()))
-    })
+    let result = if input == value && !ctx.recording() {
+        expand_after_scan(ctx, value, &mut IdMap::default())?
+    } else {
+        expand(ctx, value, &mut IdMap::default())?
+    };
+    let output = with_guards(ctx, result, &guards)?;
+    if ctx.recording() {
+        crate::certificates::record(
+            ctx,
+            "expand",
+            &[input],
+            output,
+            "expansion",
+            vec![input, output],
+        )?;
+    }
+    Ok(Value::Expr(output))
 }
 
 /// The expansion of `e` (its guards stripped).
 pub(crate) fn expand(ctx: &Ctx<'_>, e: Expr, memo: &mut IdMap<Expr, Expr>) -> Result<Expr, Error> {
+    if already_expanded(ctx, e)? {
+        return Ok(e);
+    }
+    expand_after_scan(ctx, e, memo)
+}
+
+fn expand_after_scan(ctx: &Ctx<'_>, e: Expr, memo: &mut IdMap<Expr, Expr>) -> Result<Expr, Error> {
     // Distributing over an infinity changes where the value is defined
     // (`(x + 1)·∞` is not `x·∞ + ∞` for -1 < x < 0): leave it as built.
     if ctx
@@ -35,9 +61,6 @@ pub(crate) fn expand(ctx: &Ctx<'_>, e: Expr, memo: &mut IdMap<Expr, Expr>) -> Re
         .bits
         .contains(verin_kernel::FactBits::HAS_INFINITY)
     {
-        return Ok(e);
-    }
-    if already_expanded(ctx, e)? {
         return Ok(e);
     }
     // Expanding inside generators may add guards (construction floats them

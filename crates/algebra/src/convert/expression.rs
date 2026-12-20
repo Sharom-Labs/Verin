@@ -12,7 +12,10 @@
 
 use std::cmp::Ordering;
 
-use verin_kernel::{BuiltinFunction, Ctx, Error, Expr, Integer, NodeKind, Rational};
+use verin_kernel::{
+    BuiltinFunction, CanonicalPolynomialCalls, Ctx, Error, Expr, FactBits, Integer, NodeKind,
+    NodeView, Rational,
+};
 use verin_polynomials::{
     Monomial, MultivariateIntegerPolynomial as IntegerPolynomial,
     MultivariateRationalPolynomial as Polynomial,
@@ -42,9 +45,11 @@ pub(crate) struct Builder<'a, 'w> {
 
 /// A built term and its place class: numbers, lone factors before every
 /// product, products, lone factors after them.
-struct Term<'p> {
+struct Term<'p, 'w> {
     class: u8,
     coefficient: Option<Expr>,
+    integer_coefficient: Option<&'w Integer>,
+    factors_key: Option<u128>,
     monomial: &'p Monomial,
     expression: Expr,
 }
@@ -76,9 +81,9 @@ impl<'a, 'w> Builder<'a, 'w> {
             } else {
                 Some(self.ctx.rational(coefficient.clone())?)
             };
-            terms.push(self.term(monomial, coefficient)?);
+            terms.push(self.term(monomial, coefficient, None)?);
         }
-        self.sum(terms)
+        self.sum(terms, None)
     }
 
     /// `scale * polynomial` for a polynomial over the integers.
@@ -88,6 +93,19 @@ impl<'a, 'w> Builder<'a, 'w> {
         polynomial: &IntegerPolynomial,
     ) -> Result<Expr, Error> {
         let run = self.ctx.run();
+        let canonical = if self.symbols && polynomial.terms().len() >= 16 && *scale == Rational::ONE
+        {
+            let mut finite = true;
+            for &symbol in &self.generators.expressions {
+                let facts = self.ctx.facts(symbol)?;
+                finite &= facts.is_finite_scalar() && !facts.bits.contains(FactBits::ZERO);
+            }
+            finite
+                .then(|| self.ctx.canonical_polynomial_calls())
+                .flatten()
+        } else {
+            None
+        };
         let mut terms = Vec::with_capacity(polynomial.terms().len());
         for (monomial, coefficient) in polynomial.terms() {
             let coefficient = if *scale == Rational::ONE {
@@ -104,9 +122,9 @@ impl<'a, 'w> Builder<'a, 'w> {
                     Some(self.ctx.rational(value)?)
                 }
             };
-            terms.push(self.term(monomial, coefficient)?);
+            terms.push(self.term(monomial, coefficient, canonical.as_ref())?);
         }
-        self.sum(terms)
+        self.sum(terms, canonical.as_ref())
     }
 
     /// `coefficient * monomial`, its factors in predicted order.
@@ -114,31 +132,46 @@ impl<'a, 'w> Builder<'a, 'w> {
         &mut self,
         monomial: &'p Monomial,
         coefficient: Option<Expr>,
-    ) -> Result<Term<'p>, Error> {
+        canonical: Option<&CanonicalPolynomialCalls<'_, 'w>>,
+    ) -> Result<Term<'p, 'w>, Error> {
         self.ctx.check()?;
         let exponents = monomial.exponents();
-        let mut factors = Vec::with_capacity(exponents.len() + 1);
-        factors.extend(coefficient);
+        let mut local = [Expr::from_bits(0); 8];
+        let mut heap = Vec::new();
+        let factors = if exponents.len() < local.len() {
+            &mut local[..]
+        } else {
+            heap.resize(exponents.len() + 1, Expr::from_bits(0));
+            &mut heap[..]
+        };
+        let mut len = 0;
+        let mut push = |factor| {
+            factors[len] = factor;
+            len += 1;
+        };
+        if let Some(coefficient) = coefficient {
+            push(coefficient);
+        }
         if self.symbols {
             // Plain symbols, then powers.
             for (index, &exponent) in exponents.iter().enumerate() {
                 if exponent == 1 {
-                    factors.push(self.generators.expressions[index]);
+                    push(self.generators.expressions[index]);
                 }
             }
             for (index, &exponent) in exponents.iter().enumerate() {
                 if exponent > 1 {
-                    factors.push(self.power(index, exponent)?);
+                    push(self.power(index, exponent)?);
                 }
             }
         } else {
             for (index, &exponent) in exponents.iter().enumerate() {
                 if exponent > 0 {
-                    factors.push(self.power(index, exponent)?);
+                    push(self.power(index, exponent)?);
                 }
             }
         }
-        let class = match (coefficient, factors.len()) {
+        let class = match (coefficient, len) {
             (Some(_), 1) | (None, 0) => 0,
             (None, 1) => 1,
             _ => 2,
@@ -146,8 +179,20 @@ impl<'a, 'w> Builder<'a, 'w> {
         Ok(Term {
             class,
             coefficient,
+            integer_coefficient: match coefficient.map(|c| self.ctx.view(c)).transpose()? {
+                Some(NodeView::Integer(c)) => Some(c),
+                _ => None,
+            },
+            factors_key: if self.symbols {
+                pack_factor_order(monomial)
+            } else {
+                None
+            },
             monomial,
-            expression: product(self.ctx, &factors)?,
+            expression: match canonical {
+                Some(calls) if len > 1 => calls.call(BuiltinFunction::Multiply, &factors[..len])?,
+                _ => product(self.ctx, &factors[..len])?,
+            },
         })
     }
 
@@ -174,7 +219,11 @@ impl<'a, 'w> Builder<'a, 'w> {
     }
 
     /// The sum of `terms`, in predicted order.
-    fn sum(&mut self, mut terms: Vec<Term<'_>>) -> Result<Expr, Error> {
+    fn sum(
+        &mut self,
+        mut terms: Vec<Term<'_, '_>>,
+        canonical: Option<&CanonicalPolynomialCalls<'_, '_>>,
+    ) -> Result<Expr, Error> {
         let ctx = self.ctx;
         if self.symbols && terms.len() > 1 {
             // A lone factor's place among products: before or after all of
@@ -189,7 +238,7 @@ impl<'a, 'w> Builder<'a, 'w> {
                     }
                 }
             }
-            terms.sort_by(|left, right| {
+            terms.sort_unstable_by(|left, right| {
                 left.class.cmp(&right.class).then_with(|| match left.class {
                     0 => ctx.compare(left.expression, right.expression),
                     _ => compare_products(ctx, left, right),
@@ -200,17 +249,23 @@ impl<'a, 'w> Builder<'a, 'w> {
         for term in &terms {
             expressions.push(term.expression);
         }
-        sum(ctx, &expressions)
+        match canonical {
+            Some(calls) => calls.call(BuiltinFunction::Add, &expressions),
+            None => sum(ctx, &expressions),
+        }
     }
 }
 
 /// Two terms with factors in the kernel's order: a product's arguments
 /// lexicographically (a number before any factor, numbers by the kernel),
 /// a lone factor as itself.
-fn compare_products(ctx: &Ctx<'_>, left: &Term<'_>, right: &Term<'_>) -> Ordering {
+fn compare_products(ctx: &Ctx<'_>, left: &Term<'_, '_>, right: &Term<'_, '_>) -> Ordering {
     match (left.coefficient, right.coefficient) {
         (Some(a), Some(b)) => {
-            let order = ctx.compare(a, b);
+            let order = match (left.integer_coefficient, right.integer_coefficient) {
+                (Some(a), Some(b)) => a.cmp(b),
+                _ => ctx.compare(a, b),
+            };
             if order != Ordering::Equal {
                 return order;
             }
@@ -219,7 +274,29 @@ fn compare_products(ctx: &Ctx<'_>, left: &Term<'_>, right: &Term<'_>) -> Orderin
         (None, Some(_)) => return Ordering::Greater,
         (None, None) => {}
     }
-    factor_keys(left.monomial).cmp(factor_keys(right.monomial))
+    match (left.factors_key, right.factors_key) {
+        (Some(a), Some(b)) => a.cmp(&b),
+        _ => factor_keys(left.monomial).cmp(factor_keys(right.monomial)),
+    }
+}
+
+/// A fixed-width, zero-padded key for lexicographic order on short
+/// factor lists. Every token is positive, so a proper prefix sorts first.
+fn pack_factor_order(monomial: &Monomial) -> Option<u128> {
+    if monomial.exponents().len() > 7 {
+        return None;
+    }
+    let mut key = 0;
+    let mut shift = 112;
+    for (kind, index, power) in factor_keys(monomial) {
+        if power >= 1 << 12 {
+            return None;
+        }
+        let token = (u128::from(kind) << 15) | ((index as u128) << 12) | u128::from(power);
+        key |= token << shift;
+        shift -= 16;
+    }
+    Some(key)
 }
 
 /// A monomial's factors in canonical order, over symbol generators: each
