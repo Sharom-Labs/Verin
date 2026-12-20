@@ -23,13 +23,10 @@ pub(super) fn normalize(b: &Builder<'_, '_>, e: Expr) -> Result<Option<Expr>, Er
             return Ok(e);
         };
         let power = function == B::Power.id();
-        let result = if power
-            && dep.mentions(ctx, arguments[1])?
-            && {
-                let facts = ctx.facts(arguments[0])?;
-                facts.is_finite_scalar() && facts.bits.contains(FactBits::POSITIVE)
-            }
-        {
+        let result = if power && dep.mentions(ctx, arguments[1])? && {
+            let facts = ctx.facts(arguments[0])?;
+            facts.is_finite_scalar() && facts.bits.contains(FactBits::POSITIVE)
+        } {
             let base = walk(b, dep, seen, arguments[0])?;
             let exponent = walk(b, dep, seen, arguments[1])?;
             b.function("exp", b.multiply(&[exponent, b.logarithm(base, false)?])?)?

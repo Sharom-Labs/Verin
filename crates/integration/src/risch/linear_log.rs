@@ -61,6 +61,14 @@ pub(super) fn integrate(
     }
     let base = i.builder(parameters)?;
     let d = fraction.denominator.coefficient(k, 0);
+    // The polynomial coefficient is read before cancellation. A pole
+    // in a parameter must not disappear merely because the constructed
+    // coefficients can be reduced in the rational field.
+    let denominator_guard = if k.as_rational(&d).is_none() {
+        Some(ctx.construct_builtin(B::NotEqual, &[k.expression(&base, &d)?, b.integer(0)?])?)
+    } else {
+        None
+    };
     let mut primitive = vec![b.integer(0)?];
     for (degree, c) in fraction.numerator.coefficients().iter().enumerate() {
         let scale = k.multiply(&d, &k.integer(degree as i64 + 1)?)?;
@@ -97,5 +105,6 @@ pub(super) fn integrate(
     } else {
         value
     };
+    let value = ctx.guarded(value, denominator_guard.as_slice())?;
     ctx.guarded(value, guards).map(Some)
 }
