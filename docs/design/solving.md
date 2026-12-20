@@ -48,6 +48,18 @@ on the whole value, not cases: `FiniteSet(-1)  [y ≠ 0]`.
   (an implicit relation is not needed until ODEs; the unevaluated `solve(...)` covers the
   unsolved part).
 
+### Implicit relations (approved 2026-12-19)
+
+When a method proves a relation but cannot isolate the unknown, the solution set holds
+an `ImplicitRelation(relation, unknowns, …)` (a type) with its domain obligations: for
+`(f(x) + 1)·f′(x) = x`, the relation `(f + 1)² = x² + C`. `case.explicit()` returns a
+`Solution`, so isolation can split one case into several (here the ± branches, each with
+its validity condition), keeps already explicit branches, and keeps proved relations it
+cannot invert. A complete implicit characterization is distinct from an incomplete
+inversion. Constant and singular solutions (`f = -1` where it solves the equation) are
+kept as their own cases, never lost by dividing. C shares `verin_solution_explicit` on
+the single-case solution value.
+
 ### Unsolved regions (approved 2026-12-17)
 
 A region no method handles holds the unevaluated `solve(...)` under its case's condition.
