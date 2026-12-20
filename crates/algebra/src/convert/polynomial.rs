@@ -86,6 +86,31 @@ trait Readable: Clone + Sized {
     fn variable(ctx: &Ctx<'_>, count: usize, index: usize, power: u32) -> Result<Self, Error>;
     fn sum(&self, other: &Self, ctx: &Ctx<'_>) -> Result<Self, Error>;
     fn product(&self, other: &Self, ctx: &Ctx<'_>) -> Result<Self, Error>;
+    fn flat_sum(
+        _ctx: &Ctx<'_>,
+        _generators: &Generators,
+        _terms: &[Expr],
+    ) -> Result<Option<Self>, Error> {
+        Ok(None)
+    }
+    fn sum_many(mut terms: Vec<Rc<Self>>, ctx: &Ctx<'_>, count: usize) -> Result<Self, Error> {
+        while terms.len() > 1 {
+            let mut next = Vec::with_capacity(terms.len().div_ceil(2));
+            let mut iter = terms.into_iter();
+            while let Some(a) = iter.next() {
+                next.push(if let Some(b) = iter.next() {
+                    Rc::new(a.sum(&b, ctx)?)
+                } else {
+                    a
+                });
+            }
+            terms = next;
+        }
+        Ok(terms
+            .pop()
+            .map(Rc::unwrap_or_clone)
+            .unwrap_or_else(|| Self::constant(count, Integer::ZERO)))
+    }
 }
 
 impl Readable for Polynomial {
@@ -143,6 +168,71 @@ impl Readable for IntegerPolynomial {
         self.add(other).map_err(from_polynomial)
     }
 
+    fn flat_sum(
+        ctx: &Ctx<'_>,
+        generators: &Generators,
+        summands: &[Expr],
+    ) -> Result<Option<Self>, Error> {
+        let count = generators.count();
+        let mut terms = Vec::with_capacity(summands.len());
+        for &term in summands {
+            ctx.check()?;
+            let factors = match ctx.view(term)? {
+                NodeView::Call {
+                    function,
+                    arguments,
+                } if function == BuiltinFunction::Multiply.id() => arguments,
+                _ => std::slice::from_ref(&term),
+            };
+            let mut monomial = Monomial::one(count);
+            let mut coefficient = None;
+            for &factor in factors {
+                let power = match ctx.view(factor)? {
+                    NodeView::Integer(n) if coefficient.is_none() => {
+                        coefficient = Some(n.clone());
+                        continue;
+                    }
+                    NodeView::Call {
+                        function,
+                        arguments: &[base, power],
+                    } if function == BuiltinFunction::Power.id() => {
+                        // An opaque power can itself be a generator; only
+                        // decompose powers of an exact, already-known base.
+                        match (generators.index_of(base), exponent(ctx, power)?) {
+                            (Some(i), Exponent::Natural(n)) => {
+                                u32::try_from(n).ok().map(|n| (i, n))
+                            }
+                            _ => generators.index_of(factor).map(|i| (i, 1)),
+                        }
+                    }
+                    _ => generators.index_of(factor).map(|i| (i, 1)),
+                };
+                let Some((index, power)) = power else {
+                    return Ok(None);
+                };
+                let Some(n) = monomial.exponents()[index].checked_add(power) else {
+                    return Err(from_polynomial(
+                        verin_polynomials::PolynomialError::ExponentOverflow,
+                    ));
+                };
+                monomial = monomial.with_exponent(index, n);
+            }
+            terms.push((monomial, coefficient.unwrap_or(Integer::ONE)));
+        }
+        Self::new(count, MonomialOrder::Lexicographic, terms)
+            .map(Some)
+            .map_err(from_polynomial)
+    }
+
+    fn sum_many(polynomials: Vec<Rc<Self>>, ctx: &Ctx<'_>, count: usize) -> Result<Self, Error> {
+        let mut terms = Vec::with_capacity(polynomials.len());
+        for p in polynomials {
+            ctx.check()?;
+            terms.extend(p.terms().iter().cloned());
+        }
+        Self::new(count, MonomialOrder::Lexicographic, terms).map_err(from_polynomial)
+    }
+
     fn product(
         &self,
         other: &IntegerPolynomial,
@@ -173,6 +263,26 @@ impl<P: Readable> Reader<'_, '_, P> {
                 Some(constant) => Rc::new(constant),
                 None => return Ok(None),
             },
+            NodeView::Call {
+                function,
+                arguments,
+            } if function == BuiltinFunction::Add.id()
+                && self.generators.mode == Mode::Strict
+                && arguments.len() >= 64 =>
+            {
+                if let Some(sum) = P::flat_sum(self.ctx, self.generators, arguments)? {
+                    Rc::new(sum)
+                } else {
+                    let mut terms = Vec::with_capacity(arguments.len());
+                    for &argument in arguments {
+                        let Some(term) = self.read(argument)? else {
+                            return Ok(None);
+                        };
+                        terms.push(term);
+                    }
+                    Rc::new(P::sum_many(terms, self.ctx, count)?)
+                }
+            }
             NodeView::Call {
                 function,
                 arguments,

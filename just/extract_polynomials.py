@@ -11,7 +11,15 @@ from extract_model import extract
 # Sequential arithmetic only: no search, certificates, or packed products.
 ROOTS = ("integer", "rational", "modular::arithmetic")
 SPARSE_ROOTS = ("integer::core", "rational::core", "monomial::compare_lexicographic")
-EXCLUDED = ("integer::gcd", "integer::content", "integer::square_free", "rational::integer_form")
+EXCLUDED = (
+    "integer::gcd",
+    # Native reconstruction belongs to the excluded GCD search, not the
+    # sequential arithmetic model. It is accepted only after exact checks.
+    "integer::packed_gcd",
+    "integer::content",
+    "integer::square_free",
+    "rational::integer_form",
+)
 SHARED = ("core.time.Duration", "core.mem.maybe_uninit.MaybeUninit",
           "alloc.vec.Vec.Insts.CoreHashHash.hash", "alloc.borrow.Cow")
 # Interpret the few std operations that Aeneas does not yet supply using
