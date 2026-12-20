@@ -267,6 +267,9 @@ pub fn exact_simplification(ctx: &Ctx<'_>, expression: Expr, result: Expr) -> Re
             } if function == BuiltinFunction::Add.id() => {
                 radicals::identity(ctx, expression, arguments)?
             }
+            NodeView::Call { function, .. } if function == BuiltinFunction::Power.id() => {
+                radicals::factored_root(ctx, expression, result)?
+            }
             NodeView::Call { function, .. } if has_name(ctx, function, "kronecker_delta") => {
                 kronecker::idempotent(ctx, expression, result)?
             }
