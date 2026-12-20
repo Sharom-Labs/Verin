@@ -152,14 +152,6 @@ fn enclose_shifted(
     run: &Run,
 ) -> Result<(Integer, u64)> {
     run.check()?;
-    // Here `word` is odd: the radicand is a square only if `word`
-    // is a square and the shift is even. Keep exact roots exact.
-    if shift.is_multiple_of(2) {
-        let exact = word.isqrt();
-        if exact * exact == word {
-            return Ok((Integer::from_u64(exact).shift_left(shift / 2), 0));
-        }
-    }
     let k = lift_bits(bits);
     let (s, r) = shifted_root(word, shift - 2 * k, run)?;
     let (q, radius) = if wide {
@@ -237,6 +229,17 @@ fn point(x: &Dyadic, precision: u64, run: &Run) -> Result<Ball> {
             } else {
                 Ball::new(midpoint, &Dyadic::power_of_two(exponent))
             };
+        }
+        // A normalized dyadic has odd mantissa. If both parts admit an
+        // exact root, return it directly rather than allocating a mantissa
+        // padded to the requested precision only to strip those zeros.
+        if x.exponent() % 2 == 0 {
+            let exact = word.isqrt();
+            if exact * exact == word {
+                run.check()?;
+                let root = Dyadic::from_parts(Integer::from_u64(exact), x.exponent() / 2)?;
+                return Ok(Ball::from_dyadic(root));
+            }
         }
         enclose_shifted(word, shift as u64, width, wide, run)?
     } else if shift >= 0 {

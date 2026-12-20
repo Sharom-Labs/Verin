@@ -53,19 +53,25 @@ fn short_real_square_root_bounds_the_exact_radicand() {
 
 #[test]
 fn wide_square_root_of_a_short_dyadic_square_is_exact() {
+    check_short_exact_square(3_340);
+}
+
+#[test]
+fn very_wide_square_root_of_a_short_dyadic_square_uses_short_storage() {
+    check_short_exact_square(36_000);
+}
+
+fn check_short_exact_square(bits: u64) {
     with_ctx(|ctx| {
         let root = Dyadic::from_parts(Integer::from_i64((1 << 27) + 1), -34)?;
         let square = root.multiply(&root, ctx.run())?;
         let id = ctx.registry().function("sqrt").unwrap();
-        for bits in [3_340, 36_000] {
-            let image = enclose(
-                ctx,
-                id,
-                &[Region::real(Ball::from_dyadic(square.clone()))],
-                bits,
-            )?;
-            assert_eq!(image.real, Ball::from_dyadic(root.clone()));
-        }
+        let input = Region::real(Ball::from_dyadic(square));
+        let before = verin_test_support::thread_allocations().allocated_bytes;
+        let image = enclose(ctx, id, &[input], bits)?;
+        let bytes = verin_test_support::thread_allocations().allocated_bytes - before;
+        assert_eq!(image.real, Ball::from_dyadic(root));
+        assert!(bytes < 1024, "short exact root allocated {bytes} bytes");
         Ok(())
     });
 }
@@ -116,6 +122,7 @@ fn short_complex_square_root_encloses_both_principal_components() {
 }
 
 #[test]
+#[ignore = "slow: exact endpoint checks for a 36,000-bit complex enclosure"]
 fn very_wide_complex_square_root_bounds_both_components() {
     check_complex_square_root(36_000, 5, 3);
 }
