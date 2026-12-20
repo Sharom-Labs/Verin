@@ -4,11 +4,12 @@ use verin_kernel::{Ctx, Error, ErrorKind, Integer, Value};
 
 use crate::support::*;
 
-/// A list of parsed expressions from `"a, b, c"`.
+/// A list of parsed expressions from `"a, b, c"`, or the empty string.
 pub fn list(ctx: &Ctx<'_>, items: &str) -> Value {
     Value::List(
         items
             .split(", ")
+            .filter(|_| !items.is_empty())
             .map(|item| Value::Expr(parse(ctx, item)))
             .collect(),
     )
