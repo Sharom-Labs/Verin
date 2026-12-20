@@ -22,6 +22,7 @@ pub const KNOWN_THEOREMS: &[&str] = &[
     "Verin.Rules.antiderivativeLogAbs",
     "Verin.Rules.applicationDomain",
     "Verin.Rules.arccosCos",
+    "Verin.Rules.arccosFromLog",
     "Verin.Rules.arccosNegate",
     "Verin.Rules.arccosNonnegative",
     "Verin.Rules.arccosPositive",

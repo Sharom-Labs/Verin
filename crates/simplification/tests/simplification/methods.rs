@@ -52,6 +52,31 @@ fn exponentials_and_logarithms() {
 }
 
 #[test]
+fn logarithms_contract_a_principal_arccosine_definition() {
+    with_ctx(|ctx| {
+        let options = || SimplifyOptions {
+            method: methods(&["logs"]),
+            ..Default::default()
+        };
+        for (input, expected) in [
+            ("pi+2*I*log(-1+I+sqrt(1-2*I))", "2*arccos(1+I)"),
+            ("pi/2+I*log(I*x+sqrt(1-x^2))", "arccos(x)"),
+            (
+                "pi+2*I*log(-1+I+sqrt(1+2*I))",
+                "pi+2*I*log(-1+I+sqrt(1+2*I))",
+            ),
+        ] {
+            assert_eq!(
+                ctx.simplify(parse(ctx, input), options())?,
+                parse(ctx, expected),
+                "{input}"
+            );
+        }
+        Ok(())
+    });
+}
+
+#[test]
 #[ignore = "slow: searches the default method portfolio on a nested trigonometric term"]
 fn search_simplifies_the_log_of_a_scaled_pythagorean_sum() {
     with_ctx(|ctx| {
