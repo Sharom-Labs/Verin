@@ -41,6 +41,12 @@ fn remainder(
     run: &Run,
 ) -> Result<IntegerPolynomial, PolynomialError> {
     let degree = divisor.degree().expect("monic divisor");
+    if let Some(m) = modulus.to_i64()
+        && m <= (1 << 26)
+        && degree <= 4096
+    {
+        return remainder_word(&product, divisor, m as u64, run);
+    }
     let mut coefficients = product.coefficients().to_vec();
     while coefficients.len() > degree {
         run.check()?;
@@ -56,6 +62,51 @@ fn remainder(
         }
     }
     reduce(&IntegerPolynomial::new(coefficients), modulus, run)
+}
+
+// Delay reduction until a coefficient is eliminated. Each slot receives
+// at most `degree` products, each below m²; the dispatch bounds ensure
+// that their sum, including the initial residue, fits in a word.
+fn remainder_word(
+    product: &IntegerPolynomial,
+    divisor: &IntegerPolynomial,
+    modulus: u64,
+    run: &Run,
+) -> Result<IntegerPolynomial, PolynomialError> {
+    let degree = divisor.coefficients().len() - 1;
+    let row: Vec<_> = divisor.coefficients()[..degree]
+        .iter()
+        .map(|c| remainder_u64(c, modulus))
+        .collect();
+    let mut output: Vec<_> = product
+        .coefficients()
+        .iter()
+        .map(|c| remainder_u64(c, modulus))
+        .collect();
+    while output.len() > degree {
+        run.check()?;
+        let top = output.pop().expect("leading term") % modulus;
+        if top != 0 {
+            let offset = output.len() - degree;
+            let factor = modulus - top;
+            for (x, &y) in output[offset..].iter_mut().zip(&row) {
+                *x += factor * y;
+            }
+        }
+    }
+    Ok(IntegerPolynomial::new(
+        output
+            .into_iter()
+            .map(|c| {
+                let c = c % modulus;
+                if c > modulus / 2 {
+                    Integer::from_u64(modulus - c).negate()
+                } else {
+                    Integer::from_u64(c)
+                }
+            })
+            .collect(),
+    ))
 }
 
 fn product(parts: &[ModularPolynomial], run: &Run) -> Result<ModularPolynomial, PolynomialError> {
@@ -84,7 +135,7 @@ fn pair(
     let mut t = second.to_symmetric_integer_polynomial();
     while modulus < *precision {
         run.check()?;
-        modulus = modulus.multiply(&modulus, run)?;
+        modulus = modulus.multiply(&modulus, run)?.min(precision.clone());
         // The error is a multiple of the old modulus, so its square
         // vanishes. Solve h*dg + g*dh = error separately modulo g and h.
         let residual = reduce(&target.subtract(&g.multiply(&h, run)?), &modulus, run)?;
@@ -164,9 +215,20 @@ pub(super) fn lift_above(
             .inverse(residue)
             .ok_or(PolynomialError::NotInvertible)?,
     );
+    let prime = modulus.clone();
     while modulus <= *bound {
         run.check()?;
-        modulus = modulus.multiply(&modulus, run)?;
+        let square = modulus.multiply(&modulus, run)?;
+        if square > *bound {
+            let mut next = modulus.multiply(&prime, run)?;
+            while next <= *bound {
+                run.check()?;
+                next = next.multiply(&prime, run)?;
+            }
+            modulus = next;
+        } else {
+            modulus = square;
+        }
         if leading != Integer::ONE {
             let correction = two.subtract(&leading.multiply(&inverse, run)?);
             inverse = centered(&inverse.multiply(&correction, run)?, &modulus, run)?;
