@@ -268,6 +268,6 @@ def test_lifted_guards_stop_at_piecewise_branches():
     combined = Integer(3).assume(t >= 0) + value
     # Under the guard the value is right on both branches, but the guard
     # has not entered or rewritten the held branch body.
-    assert "sqrt" in repr(combined) or repr(root) in repr(combined)
-    assert combined.substitute({t: 2, x: 1}) == 5
-    assert combined.substitute({t: 2, x: -1}) == 3
+    assert repr(root) in repr(combined)
+    assert combined.substitute({t: 2, x: 1}).equal_to(5).always() is True
+    assert combined.substitute({t: 2, x: -1}).equal_to(3).always() is True
