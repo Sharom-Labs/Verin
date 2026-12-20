@@ -112,3 +112,19 @@ endpoints. Limits are checked against the same exact values.
 Failed checks and timeouts have no verdict. Very small measurements can be
 sensitive to the size and variability of the floor; they should not drive
 priorities. The report also gives totals over checked heavy workload rows.
+
+## Workload coverage
+
+The 219 workload IDs that originally had no translation cover 180 distinct
+programs. Each program now has a checked pair in the results store: one warm-up
+and three measured calls per engine, with medians and ranges relative to the
+median. Workload IDs that share a program share the measurements. All 527 IDs
+now have translations; 518 have checked pairs, and the nine previously unchecked
+rows retain their earlier status. The local fixture checkout is needed to rerun
+the data-backed workloads, not to read the results.
+
+Among the new pairs, the 30,000-digit real cube root is a clear performance gap:
+86.4 ms versus 2.13 ms, with 37.7 times Mathematica’s retired instructions.
+Complex power, logarithm and arcsine at the same precision also take more
+instructions in Verin. The very short arithmetic calls in the ranking should
+not be interpreted as comparable optimization priorities.

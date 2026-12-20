@@ -98,6 +98,125 @@
    "date": "2026-12-20",
    "machine": "Apple M2, 8 cores, Darwin arm64",
    "priority": "nice -n 10; load-governor exemption on the Wolfram kernel only"
+  },
+  "mathematica-coverage-calculus-2026-12-20T111221Z": {
+   "mathematica": "15.0.0 for Mac OS X ARM (64-bit) (May 26, 2026)",
+   "verin_commit": "50bbbdfb90bb9d05da84c1292cf6d04b48d5fbb3",
+   "date": "2026-12-20",
+   "machine": "Apple M2, 8 cores, Darwin arm64",
+   "priority": "nice -n 10; load-governor exemption on the Wolfram kernel only"
+  },
+  "mathematica-coverage-core_arithmetic-2026-12-20T110728Z": {
+   "mathematica": "15.0.0 for Mac OS X ARM (64-bit) (May 26, 2026)",
+   "verin_commit": "50bbbdfb90bb9d05da84c1292cf6d04b48d5fbb3",
+   "date": "2026-12-20",
+   "machine": "Apple M2, 8 cores, Darwin arm64",
+   "priority": "nice -n 10; load-governor exemption on the Wolfram kernel only"
+  },
+  "mathematica-coverage-gait-2026-12-20T111222Z": {
+   "mathematica": "15.0.0 for Mac OS X ARM (64-bit) (May 26, 2026)",
+   "verin_commit": "50bbbdfb90bb9d05da84c1292cf6d04b48d5fbb3",
+   "date": "2026-12-20",
+   "machine": "Apple M2, 8 cores, Darwin arm64",
+   "priority": "nice -n 10; load-governor exemption on the Wolfram kernel only"
+  },
+  "mathematica-coverage-integration-2026-12-20T111212Z": {
+   "mathematica": "15.0.0 for Mac OS X ARM (64-bit) (May 26, 2026)",
+   "verin_commit": "50bbbdfb90bb9d05da84c1292cf6d04b48d5fbb3",
+   "date": "2026-12-20",
+   "machine": "Apple M2, 8 cores, Darwin arm64",
+   "priority": "nice -n 10; load-governor exemption on the Wolfram kernel only"
+  },
+  "mathematica-coverage-large_expressions-2026-12-20T111220Z": {
+   "mathematica": "15.0.0 for Mac OS X ARM (64-bit) (May 26, 2026)",
+   "verin_commit": "50bbbdfb90bb9d05da84c1292cf6d04b48d5fbb3",
+   "date": "2026-12-20",
+   "machine": "Apple M2, 8 cores, Darwin arm64",
+   "priority": "nice -n 10; load-governor exemption on the Wolfram kernel only"
+  },
+  "mathematica-coverage-limits-2026-12-20T110737Z": {
+   "mathematica": "15.0.0 for Mac OS X ARM (64-bit) (May 26, 2026)",
+   "verin_commit": "50bbbdfb90bb9d05da84c1292cf6d04b48d5fbb3",
+   "date": "2026-12-20",
+   "machine": "Apple M2, 8 cores, Darwin arm64",
+   "priority": "nice -n 10; load-governor exemption on the Wolfram kernel only"
+  },
+  "mathematica-coverage-many_generators-2026-12-20T110731Z": {
+   "mathematica": "15.0.0 for Mac OS X ARM (64-bit) (May 26, 2026)",
+   "verin_commit": "50bbbdfb90bb9d05da84c1292cf6d04b48d5fbb3",
+   "date": "2026-12-20",
+   "machine": "Apple M2, 8 cores, Darwin arm64",
+   "priority": "nice -n 10; load-governor exemption on the Wolfram kernel only"
+  },
+  "mathematica-coverage-matrix_entries-2026-12-20T110730Z": {
+   "mathematica": "15.0.0 for Mac OS X ARM (64-bit) (May 26, 2026)",
+   "verin_commit": "50bbbdfb90bb9d05da84c1292cf6d04b48d5fbb3",
+   "date": "2026-12-20",
+   "machine": "Apple M2, 8 cores, Darwin arm64",
+   "priority": "nice -n 10; load-governor exemption on the Wolfram kernel only"
+  },
+  "mathematica-coverage-matrix_spaces-2026-12-20T110733Z": {
+   "mathematica": "15.0.0 for Mac OS X ARM (64-bit) (May 26, 2026)",
+   "verin_commit": "50bbbdfb90bb9d05da84c1292cf6d04b48d5fbb3",
+   "date": "2026-12-20",
+   "machine": "Apple M2, 8 cores, Darwin arm64",
+   "priority": "nice -n 10; load-governor exemption on the Wolfram kernel only"
+  },
+  "mathematica-coverage-modular_gcd-2026-12-20T110747Z": {
+   "mathematica": "15.0.0 for Mac OS X ARM (64-bit) (May 26, 2026)",
+   "verin_commit": "50bbbdfb90bb9d05da84c1292cf6d04b48d5fbb3",
+   "date": "2026-12-20",
+   "machine": "Apple M2, 8 cores, Darwin arm64",
+   "priority": "nice -n 10; load-governor exemption on the Wolfram kernel only"
+  },
+  "mathematica-coverage-numeric-2026-12-20T110812Z": {
+   "mathematica": "15.0.0 for Mac OS X ARM (64-bit) (May 26, 2026)",
+   "verin_commit": "50bbbdfb90bb9d05da84c1292cf6d04b48d5fbb3",
+   "date": "2026-12-20",
+   "machine": "Apple M2, 8 cores, Darwin arm64",
+   "priority": "nice -n 10; load-governor exemption on the Wolfram kernel only"
+  },
+  "mathematica-coverage-printing-2026-12-20T111144Z": {
+   "mathematica": "15.0.0 for Mac OS X ARM (64-bit) (May 26, 2026)",
+   "verin_commit": "50bbbdfb90bb9d05da84c1292cf6d04b48d5fbb3",
+   "date": "2026-12-20",
+   "machine": "Apple M2, 8 cores, Darwin arm64",
+   "priority": "nice -n 10; load-governor exemption on the Wolfram kernel only"
+  },
+  "mathematica-coverage-remainder_sequences-2026-12-20T110749Z": {
+   "mathematica": "15.0.0 for Mac OS X ARM (64-bit) (May 26, 2026)",
+   "verin_commit": "50bbbdfb90bb9d05da84c1292cf6d04b48d5fbb3",
+   "date": "2026-12-20",
+   "machine": "Apple M2, 8 cores, Darwin arm64",
+   "priority": "nice -n 10; load-governor exemption on the Wolfram kernel only"
+  },
+  "mathematica-coverage-repeated-2026-12-20T110746Z": {
+   "mathematica": "15.0.0 for Mac OS X ARM (64-bit) (May 26, 2026)",
+   "verin_commit": "50bbbdfb90bb9d05da84c1292cf6d04b48d5fbb3",
+   "date": "2026-12-20",
+   "machine": "Apple M2, 8 cores, Darwin arm64",
+   "priority": "nice -n 10; load-governor exemption on the Wolfram kernel only"
+  },
+  "mathematica-coverage-series-2026-12-20T111206Z": {
+   "mathematica": "15.0.0 for Mac OS X ARM (64-bit) (May 26, 2026)",
+   "verin_commit": "50bbbdfb90bb9d05da84c1292cf6d04b48d5fbb3",
+   "date": "2026-12-20",
+   "machine": "Apple M2, 8 cores, Darwin arm64",
+   "priority": "nice -n 10; load-governor exemption on the Wolfram kernel only"
+  },
+  "mathematica-coverage-simplification-2026-12-20T110744Z": {
+   "mathematica": "15.0.0 for Mac OS X ARM (64-bit) (May 26, 2026)",
+   "verin_commit": "50bbbdfb90bb9d05da84c1292cf6d04b48d5fbb3",
+   "date": "2026-12-20",
+   "machine": "Apple M2, 8 cores, Darwin arm64",
+   "priority": "nice -n 10; load-governor exemption on the Wolfram kernel only"
+  },
+  "mathematica-coverage-solving-2026-12-20T111218Z": {
+   "mathematica": "15.0.0 for Mac OS X ARM (64-bit) (May 26, 2026)",
+   "verin_commit": "50bbbdfb90bb9d05da84c1292cf6d04b48d5fbb3",
+   "date": "2026-12-20",
+   "machine": "Apple M2, 8 cores, Darwin arm64",
+   "priority": "nice -n 10; load-governor exemption on the Wolfram kernel only"
   }
  },
  "sweeps": {
@@ -5175,158 +5294,592 @@
   },
   "sympy-bench:benchmarks.core.diff:GriewankBabyExampleDerivatives.time_jacobian[0]": {
    "function": "calculus::griewank_baby",
-   "untranslated": "Griewank examples; not translated in this pass",
-   "run": "mathematica-workloads-2026-12-19"
+   "notes": "",
+   "verin": {
+    "instructions": 112992,
+    "seconds": 1.15e-05,
+    "samples": 3,
+    "spread": 0.14442615406400452
+   },
+   "mathematica": {
+    "instructions": 249294,
+    "seconds": 3e-05,
+    "samples": 3,
+    "spread": 0.05357930796569512
+   },
+   "check": true,
+   "check_detail": "compare every entry",
+   "run": "mathematica-coverage-calculus-2026-12-20T111221Z"
   },
   "sympy-bench:benchmarks.core.diff:GriewankLighthouseExampleDerivatives.time_jacobian[0]": {
    "function": "calculus::griewank_lighthouse",
-   "untranslated": "Griewank examples; not translated in this pass",
-   "run": "mathematica-workloads-2026-12-19"
+   "notes": "",
+   "verin": {
+    "instructions": 208602,
+    "seconds": 1.5958e-05,
+    "samples": 3,
+    "spread": 0.03298626091792025
+   },
+   "mathematica": {
+    "instructions": 595351,
+    "seconds": 5.6e-05,
+    "samples": 3,
+    "spread": 0.003293855221541578
+   },
+   "check": true,
+   "check_detail": "compare every entry",
+   "run": "mathematica-coverage-calculus-2026-12-20T111221Z"
   },
   "sympy-bench:benchmarks.large_exprs:TimeLargeExpressionOperations.time_jacobian_wrt_symbols[0]": {
    "function": "large_expressions::jacobian_with_respect_to_symbols",
-   "untranslated": "inputs from a non-redistributable data file",
-   "run": "mathematica-workloads-2026-12-19"
+   "notes": "",
+   "verin": {
+    "instructions": 1997712,
+    "seconds": 0.000138667,
+    "samples": 3,
+    "spread": 0.01234512282050666
+   },
+   "mathematica": {
+    "instructions": 14473758,
+    "seconds": 0.000958,
+    "samples": 3,
+    "spread": 0.007583863154268573
+   },
+   "check": true,
+   "check_detail": "compare every entry",
+   "run": "mathematica-coverage-large_expressions-2026-12-20T111220Z"
   },
   "sympy-bench:slow_benchmarks.core.diff:Gait2DDerivatives.time_jacobian[0]": {
    "function": "gait::gait_jacobian",
-   "untranslated": "inputs from a non-redistributable data file",
-   "run": "mathematica-workloads-2026-12-19"
+   "notes": "Gait2D with real coordinates; exact fingerprints on both contact sides",
+   "verin": {
+    "instructions": 30996013,
+    "seconds": 0.00234075,
+    "samples": 3,
+    "spread": 0.0015260672396801484
+   },
+   "mathematica": {
+    "instructions": 3715262035,
+    "seconds": 0.227209,
+    "samples": 3,
+    "spread": 0.00039891291274694705
+   },
+   "check": true,
+   "check_detail": "all 756 entries agree at three exact real points",
+   "run": "mathematica-coverage-gait-2026-12-20T111222Z"
   },
   "sympy-bench:benchmarks.large_exprs:TimeLargeExpressionOperations.time_jacobian_wrt_functions[0]": {
    "function": "large_expressions::jacobian_with_respect_to_functions",
-   "untranslated": "inputs from a non-redistributable data file",
-   "run": "mathematica-workloads-2026-12-19"
+   "notes": "the twelve dependent calls are differentiation coordinates",
+   "verin": {
+    "instructions": 1982165,
+    "seconds": 0.000130291,
+    "samples": 3,
+    "spread": 0.011000597831159364
+   },
+   "mathematica": {
+    "instructions": 18335978,
+    "seconds": 0.001165,
+    "samples": 3,
+    "spread": 0.007420493196490528
+   },
+   "check": true,
+   "check_detail": "compare every entry",
+   "run": "mathematica-coverage-large_expressions-2026-12-20T111220Z"
   },
   "sympy-bench:benchmarks.large_exprs:TimeLargeExpressionOperations.time_manual_jacobian_wrt_functions[0]": {
    "function": "large_expressions::manual_jacobian_with_respect_to_functions",
-   "untranslated": "inputs from a non-redistributable data file",
-   "run": "mathematica-workloads-2026-12-19"
+   "notes": "the twelve dependent calls are differentiation coordinates",
+   "verin": {
+    "instructions": 5168445,
+    "seconds": 0.000367,
+    "samples": 3,
+    "spread": 0.004721729649826979
+   },
+   "mathematica": {
+    "instructions": 18310714,
+    "seconds": 0.00117,
+    "samples": 3,
+    "spread": 0.006050992877721754
+   },
+   "check": true,
+   "check_detail": "compare every entry",
+   "run": "mathematica-coverage-large_expressions-2026-12-20T111220Z"
   },
   "sympy-bench:benchmarks.cse:GriewankBabyExampleCSE.time_function_cse[0]": {
    "function": "repeated::baby_example",
-   "untranslated": "common-subexpression lifting has no faithful built-in (Experimental`OptimizeExpression differs)",
-   "run": "mathematica-workloads-2026-12-19"
+   "notes": "Wolfram Language structural CSE; expand both sets of bindings to check the input",
+   "verin": {
+    "instructions": 85352,
+    "seconds": 9.125e-06,
+    "samples": 3,
+    "spread": 0.15322429468553753
+   },
+   "mathematica": {
+    "instructions": 1470556,
+    "seconds": 0.000124,
+    "samples": 3,
+    "spread": 0.03474196154379704
+   },
+   "check": true,
+   "check_detail": "check by inlining all temporaries",
+   "run": "mathematica-coverage-repeated-2026-12-20T110746Z"
   },
   "sympy-bench:benchmarks.cse:GriewankLighthouseExampleCSE.time_function_cse[0]": {
    "function": "repeated::lighthouse_example",
-   "untranslated": "common-subexpression lifting has no faithful built-in (Experimental`OptimizeExpression differs)",
-   "run": "mathematica-workloads-2026-12-19"
+   "notes": "Wolfram Language structural CSE; expand both sets of bindings to check the input",
+   "verin": {
+    "instructions": 86493,
+    "seconds": 7.916e-06,
+    "samples": 3,
+    "spread": 0.3065681615853306
+   },
+   "mathematica": {
+    "instructions": 2073794,
+    "seconds": 0.000166,
+    "samples": 3,
+    "spread": 0.029484606474895772
+   },
+   "check": true,
+   "check_detail": "check by inlining all temporaries",
+   "run": "mathematica-coverage-repeated-2026-12-20T110746Z"
   },
   "sympy-bench:benchmarks.cse:TimeCSE.time_cse[0]": {
    "function": "repeated::alternating_2_8",
-   "untranslated": "common-subexpression lifting has no faithful built-in (Experimental`OptimizeExpression differs)",
-   "run": "mathematica-workloads-2026-12-19"
+   "notes": "Wolfram Language structural CSE; expand both sets of bindings to check the input",
+   "verin": {
+    "instructions": 61359,
+    "seconds": 4.375e-06,
+    "samples": 3,
+    "spread": 0.13209146172525627
+   },
+   "mathematica": {
+    "instructions": 529680,
+    "seconds": 4.3e-05,
+    "samples": 3,
+    "spread": 0.0020974928258571213
+   },
+   "check": true,
+   "check_detail": "check by inlining all temporaries",
+   "run": "mathematica-coverage-repeated-2026-12-20T110746Z"
   },
   "sympy-bench:benchmarks.cse:TimeCSE.time_cse[1]": {
    "function": "repeated::alternating_3_8",
-   "untranslated": "common-subexpression lifting has no faithful built-in (Experimental`OptimizeExpression differs)",
-   "run": "mathematica-workloads-2026-12-19"
+   "notes": "Wolfram Language structural CSE; expand both sets of bindings to check the input",
+   "verin": {
+    "instructions": 76144,
+    "seconds": 5.792e-06,
+    "samples": 3,
+    "spread": 0.086152553057365
+   },
+   "mathematica": {
+    "instructions": 2690925,
+    "seconds": 0.000201,
+    "samples": 3,
+    "spread": 0.010474836719715339
+   },
+   "check": true,
+   "check_detail": "check by inlining all temporaries",
+   "run": "mathematica-coverage-repeated-2026-12-20T110746Z"
   },
   "sympy-bench:benchmarks.cse:TimeCSE.time_cse[2]": {
    "function": "repeated::alternating_4_8",
-   "untranslated": "common-subexpression lifting has no faithful built-in (Experimental`OptimizeExpression differs)",
-   "run": "mathematica-workloads-2026-12-19"
+   "notes": "Wolfram Language structural CSE; expand both sets of bindings to check the input",
+   "verin": {
+    "instructions": 73557,
+    "seconds": 8.708e-06,
+    "samples": 3,
+    "spread": 0.007817067036447925
+   },
+   "mathematica": {
+    "instructions": 5492399,
+    "seconds": 0.000389,
+    "samples": 3,
+    "spread": 0.011689063376495407
+   },
+   "check": true,
+   "check_detail": "check by inlining all temporaries",
+   "run": "mathematica-coverage-repeated-2026-12-20T110746Z"
   },
   "sympy-bench:benchmarks.cse:TimeCSE.time_cse[3]": {
    "function": "repeated::alternating_2_9",
-   "untranslated": "common-subexpression lifting has no faithful built-in (Experimental`OptimizeExpression differs)",
-   "run": "mathematica-workloads-2026-12-19"
+   "notes": "Wolfram Language structural CSE; expand both sets of bindings to check the input",
+   "verin": {
+    "instructions": 67812,
+    "seconds": 4.5e-06,
+    "samples": 3,
+    "spread": 0.007491299475019171
+   },
+   "mathematica": {
+    "instructions": 575893,
+    "seconds": 4.5e-05,
+    "samples": 3,
+    "spread": 0.011733082360785772
+   },
+   "check": true,
+   "check_detail": "check by inlining all temporaries",
+   "run": "mathematica-coverage-repeated-2026-12-20T110746Z"
   },
   "sympy-bench:benchmarks.cse:TimeCSE.time_cse[4]": {
    "function": "repeated::alternating_2_10",
-   "untranslated": "common-subexpression lifting has no faithful built-in (Experimental`OptimizeExpression differs)",
-   "run": "mathematica-workloads-2026-12-19"
+   "notes": "Wolfram Language structural CSE; expand both sets of bindings to check the input",
+   "verin": {
+    "instructions": 72962,
+    "seconds": 4.791e-06,
+    "samples": 3,
+    "spread": 0.006811765028370933
+   },
+   "mathematica": {
+    "instructions": 620193,
+    "seconds": 4.7e-05,
+    "samples": 3,
+    "spread": 0.009822748724993672
+   },
+   "check": true,
+   "check_detail": "check by inlining all temporaries",
+   "run": "mathematica-coverage-repeated-2026-12-20T110746Z"
   },
   "sympy-bench:benchmarks.cse:TimeCSE.time_cse[5]": {
    "function": "repeated::alternating_2_11",
-   "untranslated": "common-subexpression lifting has no faithful built-in (Experimental`OptimizeExpression differs)",
-   "run": "mathematica-workloads-2026-12-19"
+   "notes": "Wolfram Language structural CSE; expand both sets of bindings to check the input",
+   "verin": {
+    "instructions": 77501,
+    "seconds": 5e-06,
+    "samples": 3,
+    "spread": 0.20527477064812066
+   },
+   "mathematica": {
+    "instructions": 664065,
+    "seconds": 4.9e-05,
+    "samples": 3,
+    "spread": 0.011307628018341578
+   },
+   "check": true,
+   "check_detail": "check by inlining all temporaries",
+   "run": "mathematica-coverage-repeated-2026-12-20T110746Z"
   },
   "sympy-bench:benchmarks.cse:GriewankBabyExampleCSE.time_combined_cse[0]": {
    "function": "repeated::baby_combined",
-   "untranslated": "common-subexpression lifting has no faithful built-in (Experimental`OptimizeExpression differs)",
-   "run": "mathematica-workloads-2026-12-19"
+   "notes": "Wolfram Language structural CSE; expand both sets of bindings to check the input",
+   "verin": {
+    "instructions": 220819,
+    "seconds": 1.9125e-05,
+    "samples": 3,
+    "spread": 0.032361345717533366
+   },
+   "mathematica": {
+    "instructions": 9443809,
+    "seconds": 0.00068,
+    "samples": 3,
+    "spread": 0.028260736742981567
+   },
+   "check": true,
+   "check_detail": "check by inlining all temporaries",
+   "run": "mathematica-coverage-repeated-2026-12-20T110746Z"
   },
   "sympy-bench:benchmarks.cse:GriewankBabyExampleCSE.time_jacobian_cse[0]": {
    "function": "repeated::baby_jacobian",
-   "untranslated": "common-subexpression lifting has no faithful built-in (Experimental`OptimizeExpression differs)",
-   "run": "mathematica-workloads-2026-12-19"
+   "notes": "Wolfram Language structural CSE; expand both sets of bindings to check the input",
+   "verin": {
+    "instructions": 213049,
+    "seconds": 1.6125e-05,
+    "samples": 3,
+    "spread": 0.0017366896817164127
+   },
+   "mathematica": {
+    "instructions": 7861286,
+    "seconds": 0.000575,
+    "samples": 3,
+    "spread": 0.015323828696729772
+   },
+   "check": true,
+   "check_detail": "check by inlining all temporaries",
+   "run": "mathematica-coverage-repeated-2026-12-20T110746Z"
   },
   "sympy-bench:benchmarks.cse:GriewankLighthouseExampleCSE.time_combined_cse[0]": {
    "function": "repeated::lighthouse_combined",
-   "untranslated": "common-subexpression lifting has no faithful built-in (Experimental`OptimizeExpression differs)",
-   "run": "mathematica-workloads-2026-12-19"
+   "notes": "Wolfram Language structural CSE; expand both sets of bindings to check the input",
+   "verin": {
+    "instructions": 472636,
+    "seconds": 3.7e-05,
+    "samples": 3,
+    "spread": 0.0357695985917281
+   },
+   "mathematica": {
+    "instructions": 17059646,
+    "seconds": 0.001143,
+    "samples": 3,
+    "spread": 0.00569490128927646
+   },
+   "check": true,
+   "check_detail": "check by inlining all temporaries",
+   "run": "mathematica-coverage-repeated-2026-12-20T110746Z"
   },
   "sympy-bench:benchmarks.cse:GriewankLighthouseExampleCSE.time_jacobian_cse[0]": {
    "function": "repeated::lighthouse_jacobian",
-   "untranslated": "common-subexpression lifting has no faithful built-in (Experimental`OptimizeExpression differs)",
-   "run": "mathematica-workloads-2026-12-19"
+   "notes": "Wolfram Language structural CSE; expand both sets of bindings to check the input",
+   "verin": {
+    "instructions": 429768,
+    "seconds": 3.2667e-05,
+    "samples": 3,
+    "spread": 0.03398112469983805
+   },
+   "mathematica": {
+    "instructions": 14199161,
+    "seconds": 0.000989,
+    "samples": 3,
+    "spread": 0.02320327236236
+   },
+   "check": true,
+   "check_detail": "check by inlining all temporaries",
+   "run": "mathematica-coverage-repeated-2026-12-20T110746Z"
   },
   "sympy-bench:benchmarks.core.arit:Time_Arit.time_neg[0]": {
    "function": "core_arithmetic::negate",
-   "untranslated": "single constructions below the measurement floor of a kernel call",
-   "run": "mathematica-workloads-2026-12-19"
+   "notes": "single construction; no speed verdict without positive counts on both sides",
+   "verin": {
+    "instructions": 4130,
+    "seconds": 4.16e-07,
+    "samples": 3,
+    "spread": 0.04794188861985472
+   },
+   "mathematica": {
+    "instructions": 88,
+    "seconds": 3e-06,
+    "samples": 3,
+    "spread": 10.818181818181818
+   },
+   "check": true,
+   "check_detail": "equal",
+   "run": "mathematica-coverage-core_arithmetic-2026-12-20T110728Z"
   },
   "sympy-bench:benchmarks.core.arit:Time_Arit.time_Add_x1[0]": {
    "function": "core_arithmetic::add_symbol_one",
-   "untranslated": "single constructions below the measurement floor of a kernel call",
-   "run": "mathematica-workloads-2026-12-19"
+   "notes": "single construction; no speed verdict without positive counts on both sides",
+   "verin": {
+    "instructions": 4372,
+    "seconds": 3.75e-07,
+    "samples": 3,
+    "spread": 0.06038426349496798
+   },
+   "mathematica": {
+    "instructions": 2218,
+    "seconds": 3e-06,
+    "samples": 3,
+    "spread": 0.657799819657349
+   },
+   "check": true,
+   "check_detail": "equal",
+   "run": "mathematica-coverage-core_arithmetic-2026-12-20T110728Z"
   },
   "sympy-bench:benchmarks.core.arit:Time_Arit.time_Add_1x[0]": {
    "function": "core_arithmetic::add_one_symbol",
-   "untranslated": "single constructions below the measurement floor of a kernel call",
-   "run": "mathematica-workloads-2026-12-19"
+   "notes": "single construction; no speed verdict without positive counts on both sides",
+   "verin": {
+    "instructions": 4187,
+    "seconds": 4.17e-07,
+    "samples": 3,
+    "spread": 0.0429902077860043
+   },
+   "mathematica": {
+    "instructions": 598,
+    "seconds": 2e-06,
+    "samples": 3,
+    "spread": 2.249163879598662
+   },
+   "check": true,
+   "check_detail": "equal",
+   "run": "mathematica-coverage-core_arithmetic-2026-12-20T110728Z"
   },
   "sympy-bench:benchmarks.core.arit:Time_Arit.time_Add_xy[0]": {
    "function": "core_arithmetic::add_two_symbols",
-   "untranslated": "single constructions below the measurement floor of a kernel call",
-   "run": "mathematica-workloads-2026-12-19"
+   "notes": "single construction; no speed verdict without positive counts on both sides",
+   "verin": {
+    "instructions": 3181,
+    "seconds": 2.91e-07,
+    "samples": 3,
+    "spread": 0.0474693492612386
+   },
+   "mathematica": {
+    "instructions": 1429,
+    "seconds": 2e-06,
+    "samples": 3,
+    "spread": 8.95521343596921
+   },
+   "check": true,
+   "check_detail": "equal",
+   "run": "mathematica-coverage-core_arithmetic-2026-12-20T110728Z"
   },
   "sympy-bench:benchmarks.core.arit:Time_Arit.time_Add_xyz[0]": {
    "function": "core_arithmetic::add_three_symbols",
-   "untranslated": "single constructions below the measurement floor of a kernel call",
-   "run": "mathematica-workloads-2026-12-19"
+   "notes": "single construction; no speed verdict without positive counts on both sides",
+   "verin": {
+    "instructions": 3549,
+    "seconds": 2.91e-07,
+    "samples": 3,
+    "spread": 0.010425471963933503
+   },
+   "mathematica": {
+    "instructions": 515,
+    "seconds": 2e-06,
+    "samples": 3,
+    "spread": 1.4310679611650485
+   },
+   "check": true,
+   "check_detail": "equal",
+   "run": "mathematica-coverage-core_arithmetic-2026-12-20T110728Z"
   },
   "sympy-bench:benchmarks.core.arit:Time_Arit.time_Add_thousands[0]": {
    "function": "core_arithmetic::add_to_five_thousand_terms",
-   "untranslated": "single constructions below the measurement floor of a kernel call",
-   "run": "mathematica-workloads-2026-12-19"
+   "notes": "",
+   "verin": {
+    "instructions": 937399,
+    "seconds": 6.075e-05,
+    "samples": 3,
+    "spread": 9.174321713592611e-05
+   },
+   "mathematica": {
+    "instructions": 10579448,
+    "seconds": 0.000561,
+    "samples": 3,
+    "spread": 0.010274543624582303
+   },
+   "check": true,
+   "check_detail": "equal",
+   "run": "mathematica-coverage-core_arithmetic-2026-12-20T110728Z"
   },
   "sympy-bench:benchmarks.core.arit:Time_Arit.time_Mul_xy[0]": {
    "function": "core_arithmetic::multiply_two_symbols",
-   "untranslated": "single constructions below the measurement floor of a kernel call",
-   "run": "mathematica-workloads-2026-12-19"
+   "notes": "single construction; no speed verdict without positive counts on both sides",
+   "verin": {
+    "instructions": 2910,
+    "seconds": 2.5e-07,
+    "samples": 3,
+    "spread": 0.0
+   },
+   "mathematica": {
+    "instructions": 804,
+    "seconds": 4e-06,
+    "samples": 3,
+    "spread": 10.497512437810945
+   },
+   "check": true,
+   "check_detail": "equal",
+   "run": "mathematica-coverage-core_arithmetic-2026-12-20T110728Z"
   },
   "sympy-bench:benchmarks.core.arit:Time_Arit.time_Mul_xyz[0]": {
    "function": "core_arithmetic::multiply_three_symbols",
-   "untranslated": "single constructions below the measurement floor of a kernel call",
-   "run": "mathematica-workloads-2026-12-19"
+   "notes": "single construction; no speed verdict without positive counts on both sides",
+   "verin": {
+    "instructions": 3504,
+    "seconds": 3.34e-07,
+    "samples": 3,
+    "spread": 0.014554794520547944
+   },
+   "mathematica": {
+    "instructions": 1667,
+    "seconds": 3e-06,
+    "samples": 3,
+    "spread": 7.720455908818236
+   },
+   "check": true,
+   "check_detail": "equal",
+   "run": "mathematica-coverage-core_arithmetic-2026-12-20T110728Z"
   },
   "sympy-bench:benchmarks.core.arit:Time_Arit.time_Div_xy[0]": {
    "function": "core_arithmetic::divide_symbols",
-   "untranslated": "single constructions below the measurement floor of a kernel call",
-   "run": "mathematica-workloads-2026-12-19"
+   "notes": "single construction; no speed verdict without positive counts on both sides",
+   "verin": {
+    "instructions": 6524,
+    "seconds": 5.41e-07,
+    "samples": 3,
+    "spread": 0.0
+   },
+   "mathematica": {
+    "instructions": 1670,
+    "seconds": 4e-06,
+    "samples": 3,
+    "spread": 3.134131736526946
+   },
+   "check": true,
+   "check_detail": "equal",
+   "run": "mathematica-coverage-core_arithmetic-2026-12-20T110728Z"
   },
   "sympy-bench:benchmarks.core.arit:Time_Arit.time_Div_2y[0]": {
    "function": "core_arithmetic::divide_two_by_symbol",
-   "untranslated": "single constructions below the measurement floor of a kernel call",
-   "run": "mathematica-workloads-2026-12-19"
+   "notes": "single construction; no speed verdict without positive counts on both sides",
+   "verin": {
+    "instructions": 7503,
+    "seconds": 5.83e-07,
+    "samples": 3,
+    "spread": 0.0
+   },
+   "mathematica": {
+    "instructions": 799,
+    "seconds": 5e-06,
+    "samples": 3,
+    "spread": 10.6720901126408
+   },
+   "check": true,
+   "check_detail": "equal",
+   "run": "mathematica-coverage-core_arithmetic-2026-12-20T110728Z"
   },
   "sympy-bench:benchmarks.core.arit:Time_Arit.time_pow2[0]": {
    "function": "core_arithmetic::power_two",
-   "untranslated": "single constructions below the measurement floor of a kernel call",
-   "run": "mathematica-workloads-2026-12-19"
+   "notes": "single construction; no speed verdict without positive counts on both sides",
+   "verin": {
+    "instructions": 3813,
+    "seconds": 3.34e-07,
+    "samples": 3,
+    "spread": 0.0
+   },
+   "mathematica": {
+    "instructions": 3803,
+    "seconds": 6e-06,
+    "samples": 3,
+    "spread": 1.418090980804628
+   },
+   "check": true,
+   "check_detail": "equal",
+   "run": "mathematica-coverage-core_arithmetic-2026-12-20T110728Z"
   },
   "sympy-bench:benchmarks.core.arit:Time_Arit.time_pow100[0]": {
    "function": "core_arithmetic::power_hundred",
-   "untranslated": "single constructions below the measurement floor of a kernel call",
-   "run": "mathematica-workloads-2026-12-19"
+   "notes": "single construction; no speed verdict without positive counts on both sides",
+   "verin": {
+    "instructions": 3813,
+    "seconds": 2.91e-07,
+    "samples": 3,
+    "spread": 0.0
+   },
+   "mathematica": {
+    "instructions": 525,
+    "seconds": 3e-06,
+    "samples": 3,
+    "spread": 1.9828571428571429
+   },
+   "check": true,
+   "check_detail": "equal",
+   "run": "mathematica-coverage-core_arithmetic-2026-12-20T110728Z"
   },
   "sympy-bench:benchmarks.core.arit:Time_assumption.time_ncpow[0]": {
    "function": "core_arithmetic::power_products_compare",
-   "untranslated": "single constructions below the measurement floor of a kernel call",
-   "run": "mathematica-workloads-2026-12-19"
+   "notes": "structural equality, not symbolic equality",
+   "verin": {
+    "instructions": 37178,
+    "seconds": 2.917e-06,
+    "samples": 3,
+    "spread": 0.0
+   },
+   "mathematica": {
+    "instructions": 36896,
+    "seconds": 8e-06,
+    "samples": 3,
+    "spread": 0.5701702081526453
+   },
+   "check": true,
+   "check_detail": "{False, True}",
+   "run": "mathematica-coverage-core_arithmetic-2026-12-20T110728Z"
   },
   "sympy-bench:benchmarks.integrate:TimeIntegrationRisch02.time_doit[0]": {
    "function": "integration::risch_logarithm_of_one",
@@ -5482,8 +6035,22 @@
   },
   "sympy-bench:benchmarks.integrate:TimeIntegration01.time_doit[0]": {
    "function": "integration::exponential_convolution",
-   "untranslated": "not translated in this pass",
-   "run": "mathematica-workloads-2026-12-19"
+   "notes": "same exact specializations, including resonance",
+   "verin": {
+    "instructions": 543320,
+    "seconds": 5.0916e-05,
+    "samples": 3,
+    "spread": 0.10204299492012074
+   },
+   "mathematica": {
+    "instructions": 2699472350,
+    "seconds": 0.230919,
+    "samples": 3,
+    "spread": 0.003818226550829461
+   },
+   "check": true,
+   "check_detail": "same exact rate specializations",
+   "run": "mathematica-coverage-integration-2026-12-20T111212Z"
   },
   "sympy-bench:benchmarks.manualintegrate:TimeManualIntegrateNestedRadical.time_nested_sqrt[0]": {
    "function": "integration::nested_radical::<false>",
@@ -5620,23 +6187,79 @@
   },
   "sympy-bench:benchmarks.large_exprs:TimeLargeExpressionOperations.time_count_ops[0]": {
    "function": "large_expressions::operation_count_of_cube",
-   "untranslated": "inputs from a non-redistributable data file",
-   "run": "mathematica-workloads-2026-12-19"
+   "notes": "counts tree operations, not the number of leaves",
+   "verin": {
+    "instructions": 431279,
+    "seconds": 2.6541e-05,
+    "samples": 3,
+    "spread": 0.003151092448275942
+   },
+   "mathematica": {
+    "instructions": 85648559,
+    "seconds": 0.005377,
+    "samples": 3,
+    "spread": 0.011666360901646926
+   },
+   "check": true,
+   "check_detail": "equal",
+   "run": "mathematica-coverage-large_expressions-2026-12-20T111220Z"
   },
   "sympy-bench:benchmarks.large_exprs:TimeLargeExpressionOperations.time_cse[0]": {
    "function": "large_expressions::lift_long_sum",
-   "untranslated": "inputs from a non-redistributable data file",
-   "run": "mathematica-workloads-2026-12-19"
+   "notes": "Wolfram Language structural CSE, not a compiled function",
+   "verin": {
+    "instructions": 2727715,
+    "seconds": 0.000211917,
+    "samples": 3,
+    "spread": 0.013653919122782255
+   },
+   "mathematica": {
+    "instructions": 246789245,
+    "seconds": 0.01495,
+    "samples": 3,
+    "spread": 0.0027798496648425665
+   },
+   "check": true,
+   "check_detail": "check by inlining all temporaries",
+   "run": "mathematica-coverage-large_expressions-2026-12-20T111220Z"
   },
   "sympy-bench:benchmarks.large_exprs:TimeLargeExpressionOperations.time_free_symbols[0]": {
    "function": "large_expressions::free_symbols_of_cube",
-   "untranslated": "inputs from a non-redistributable data file",
-   "run": "mathematica-workloads-2026-12-19"
+   "notes": "",
+   "verin": {
+    "instructions": 509251,
+    "seconds": 3.2167e-05,
+    "samples": 3,
+    "spread": 0.0009484517457992227
+   },
+   "mathematica": {
+    "instructions": 8555860,
+    "seconds": 0.00051,
+    "samples": 3,
+    "spread": 0.0007606482574516179
+   },
+   "check": true,
+   "check_detail": "compare exact symbol sets",
+   "run": "mathematica-coverage-large_expressions-2026-12-20T111220Z"
   },
   "sympy-bench:benchmarks.large_exprs:TimeLargeExpressionOperations.time_subs[0]": {
    "function": "large_expressions::substitution",
-   "untranslated": "inputs from a non-redistributable data file",
-   "run": "mathematica-workloads-2026-12-19"
+   "notes": "",
+   "verin": {
+    "instructions": 819692,
+    "seconds": 5.1833e-05,
+    "samples": 3,
+    "spread": 0.0033146596526500197
+   },
+   "mathematica": {
+    "instructions": 6464422,
+    "seconds": 0.00039,
+    "samples": 3,
+    "spread": 0.01990788967675687
+   },
+   "check": true,
+   "check_detail": "compare every entry",
+   "run": "mathematica-coverage-large_expressions-2026-12-20T111220Z"
   },
   "sympy-bench:slow_benchmarks.matrices:TimeDetBerkowitz.time_A[0]": {
    "function": "linear_algebra::determinant_a",
@@ -7065,23 +7688,79 @@
   },
   "sympy-bench:benchmarks.matrices:TimeMatrixGetItem.time_MutableDenseMatrix_getitem[0]": {
    "function": "matrix_entries::entries",
-   "untranslated": "Python container access",
-   "run": "mathematica-workloads-2026-12-19"
+   "notes": "25 individual entry reads",
+   "verin": {
+    "instructions": 56002,
+    "seconds": 3.834e-06,
+    "samples": 3,
+    "spread": 0.0009106817613656655
+   },
+   "mathematica": {
+    "instructions": 133253,
+    "seconds": 1.1e-05,
+    "samples": 3,
+    "spread": 0.13968916272053913
+   },
+   "check": true,
+   "check_detail": "all 25 entries zero",
+   "run": "mathematica-coverage-matrix_entries-2026-12-20T110730Z"
   },
   "sympy-bench:benchmarks.matrices:TimeMatrixGetItem.time_ImmutableDenseMatrix_getitem[0]": {
    "function": "matrix_entries::entries",
-   "untranslated": "Python container access",
-   "run": "mathematica-workloads-2026-12-19"
+   "notes": "25 individual entry reads",
+   "verin": {
+    "instructions": 56002,
+    "seconds": 3.834e-06,
+    "samples": 3,
+    "spread": 0.0009106817613656655
+   },
+   "mathematica": {
+    "instructions": 133253,
+    "seconds": 1.1e-05,
+    "samples": 3,
+    "spread": 0.13968916272053913
+   },
+   "check": true,
+   "check_detail": "all 25 entries zero",
+   "run": "mathematica-coverage-matrix_entries-2026-12-20T110730Z"
   },
   "sympy-bench:benchmarks.matrices:TimeMatrixGetItem.time_MutableSparseMatrix_getitem[0]": {
    "function": "matrix_entries::entries",
-   "untranslated": "Python container access",
-   "run": "mathematica-workloads-2026-12-19"
+   "notes": "25 individual entry reads",
+   "verin": {
+    "instructions": 56002,
+    "seconds": 3.834e-06,
+    "samples": 3,
+    "spread": 0.0009106817613656655
+   },
+   "mathematica": {
+    "instructions": 133253,
+    "seconds": 1.1e-05,
+    "samples": 3,
+    "spread": 0.13968916272053913
+   },
+   "check": true,
+   "check_detail": "all 25 entries zero",
+   "run": "mathematica-coverage-matrix_entries-2026-12-20T110730Z"
   },
   "sympy-bench:benchmarks.matrices:TimeMatrixGetItem.time_ImmutableSparseMatrix_getitem[0]": {
    "function": "matrix_entries::entries",
-   "untranslated": "Python container access",
-   "run": "mathematica-workloads-2026-12-19"
+   "notes": "25 individual entry reads",
+   "verin": {
+    "instructions": 56002,
+    "seconds": 3.834e-06,
+    "samples": 3,
+    "spread": 0.0009106817613656655
+   },
+   "mathematica": {
+    "instructions": 133253,
+    "seconds": 1.1e-05,
+    "samples": 3,
+    "spread": 0.13968916272053913
+   },
+   "check": true,
+   "check_detail": "all 25 entries zero",
+   "run": "mathematica-coverage-matrix_entries-2026-12-20T110730Z"
   },
   "sympy-bench:benchmarks.solve:TimeMatrixOperations.time_rank[0]": {
    "function": "matrix_solve::rank_3_0",
@@ -8833,63 +9512,231 @@
   },
   "sympy-bench:slow_benchmarks.matrices:TimeEchelonForm.time_A[0]": {
    "function": "matrix_spaces::echelon_form_a",
-   "untranslated": "no built-in (non-reduced) echelon form",
-   "run": "mathematica-workloads-2026-12-19"
+   "notes": "Wolfram Language elimination to unreduced echelon form",
+   "verin": {
+    "instructions": 361195,
+    "seconds": 2.6917e-05,
+    "samples": 3,
+    "spread": 0.05082296266559615
+   },
+   "mathematica": {
+    "instructions": 10450811,
+    "seconds": 0.000765,
+    "samples": 3,
+    "spread": 0.007231687569510156
+   },
+   "check": true,
+   "check_detail": "same subspace",
+   "run": "mathematica-coverage-matrix_spaces-2026-12-20T110733Z"
   },
   "sympy-bench:slow_benchmarks.matrices:TimeEchelonForm.time_B[0]": {
    "function": "matrix_spaces::echelon_form_b",
-   "untranslated": "no built-in (non-reduced) echelon form",
-   "run": "mathematica-workloads-2026-12-19"
+   "notes": "Wolfram Language elimination to unreduced echelon form",
+   "verin": {
+    "instructions": 304322,
+    "seconds": 2.1458e-05,
+    "samples": 3,
+    "spread": 0.026130217335585335
+   },
+   "mathematica": {
+    "instructions": 15472785,
+    "seconds": 0.001125,
+    "samples": 3,
+    "spread": 0.006290528822057568
+   },
+   "check": true,
+   "check_detail": "same subspace",
+   "run": "mathematica-coverage-matrix_spaces-2026-12-20T110733Z"
   },
   "sympy-bench:slow_benchmarks.matrices:TimeEchelonForm.time_C[0]": {
    "function": "matrix_spaces::echelon_form_c",
-   "untranslated": "no built-in (non-reduced) echelon form",
-   "run": "mathematica-workloads-2026-12-19"
+   "notes": "Wolfram Language elimination to unreduced echelon form",
+   "verin": {
+    "instructions": 550207,
+    "seconds": 4.1417e-05,
+    "samples": 3,
+    "spread": 0.04655702308403928
+   },
+   "mathematica": {
+    "instructions": 6314217,
+    "seconds": 0.000427,
+    "samples": 3,
+    "spread": 0.002222286627146327
+   },
+   "check": true,
+   "check_detail": "same subspace",
+   "run": "mathematica-coverage-matrix_spaces-2026-12-20T110733Z"
   },
   "sympy-bench:slow_benchmarks.matrices:TimeEchelonForm.time_D[0]": {
    "function": "matrix_spaces::echelon_form_d",
-   "untranslated": "no built-in (non-reduced) echelon form",
-   "run": "mathematica-workloads-2026-12-19"
+   "notes": "Wolfram Language elimination to unreduced echelon form",
+   "verin": {
+    "instructions": 6357781,
+    "seconds": 0.000489416,
+    "samples": 3,
+    "spread": 0.001131841439646946
+   },
+   "mathematica": {
+    "instructions": 1245429531,
+    "seconds": 0.101893,
+    "samples": 3,
+    "spread": 0.0006763080359301356
+   },
+   "check": true,
+   "check_detail": "same subspace",
+   "run": "mathematica-coverage-matrix_spaces-2026-12-20T110733Z"
   },
   "sympy-bench:slow_benchmarks.matrices:TimeRowSpace.time_A[0]": {
    "function": "matrix_spaces::row_space_a",
-   "untranslated": "no built-in row-space basis; the basis depends on the algorithm",
-   "run": "mathematica-workloads-2026-12-19"
+   "notes": "basis vectors may differ; compare the row span",
+   "verin": {
+    "instructions": 353507,
+    "seconds": 2.4459e-05,
+    "samples": 3,
+    "spread": 0.0007807483303018045
+   },
+   "mathematica": {
+    "instructions": 1685643,
+    "seconds": 0.000127,
+    "samples": 3,
+    "spread": 0.015790413509859443
+   },
+   "check": true,
+   "check_detail": "same subspace",
+   "run": "mathematica-coverage-matrix_spaces-2026-12-20T110733Z"
   },
   "sympy-bench:slow_benchmarks.matrices:TimeRowSpace.time_B[0]": {
    "function": "matrix_spaces::row_space_b",
-   "untranslated": "no built-in row-space basis; the basis depends on the algorithm",
-   "run": "mathematica-workloads-2026-12-19"
+   "notes": "basis vectors may differ; compare the row span",
+   "verin": {
+    "instructions": 299451,
+    "seconds": 2.0166e-05,
+    "samples": 3,
+    "spread": 0.0016797405919499351
+   },
+   "mathematica": {
+    "instructions": 1656014,
+    "seconds": 0.000115,
+    "samples": 3,
+    "spread": 0.041984548439807874
+   },
+   "check": true,
+   "check_detail": "same subspace",
+   "run": "mathematica-coverage-matrix_spaces-2026-12-20T110733Z"
   },
   "sympy-bench:slow_benchmarks.matrices:TimeRowSpace.time_C[0]": {
    "function": "matrix_spaces::row_space_c",
-   "untranslated": "no built-in row-space basis; the basis depends on the algorithm",
-   "run": "mathematica-workloads-2026-12-19"
+   "notes": "basis vectors may differ; compare the row span",
+   "verin": {
+    "instructions": 544494,
+    "seconds": 3.9125e-05,
+    "samples": 3,
+    "spread": 0.020631999617993953
+   },
+   "mathematica": {
+    "instructions": 1546607,
+    "seconds": 0.000119,
+    "samples": 3,
+    "spread": 0.009021684241698117
+   },
+   "check": true,
+   "check_detail": "same subspace",
+   "run": "mathematica-coverage-matrix_spaces-2026-12-20T110733Z"
   },
   "sympy-bench:slow_benchmarks.matrices:TimeRowSpace.time_D[0]": {
    "function": "matrix_spaces::row_space_d",
-   "untranslated": "no built-in row-space basis; the basis depends on the algorithm",
-   "run": "mathematica-workloads-2026-12-19"
+   "notes": "basis vectors may differ; compare the row span",
+   "verin": {
+    "instructions": 6396838,
+    "seconds": 0.000480667,
+    "samples": 3,
+    "spread": 0.003939133678232902
+   },
+   "mathematica": {
+    "instructions": 2935929886,
+    "seconds": 0.219246,
+    "samples": 3,
+    "spread": 0.0003137918941433467
+   },
+   "check": true,
+   "check_detail": "same subspace",
+   "run": "mathematica-coverage-matrix_spaces-2026-12-20T110733Z"
   },
   "sympy-bench:slow_benchmarks.matrices:TimeColumnSpace.time_A[0]": {
    "function": "matrix_spaces::column_space_a",
-   "untranslated": "no built-in column-space basis",
-   "run": "mathematica-workloads-2026-12-19"
+   "notes": "basis vectors may differ; compare the column span",
+   "verin": {
+    "instructions": 360206,
+    "seconds": 2.4333e-05,
+    "samples": 3,
+    "spread": 0.0020599323720315596
+   },
+   "mathematica": {
+    "instructions": 1757114,
+    "seconds": 0.000133,
+    "samples": 3,
+    "spread": 0.008545831403084831
+   },
+   "check": true,
+   "check_detail": "same subspace",
+   "run": "mathematica-coverage-matrix_spaces-2026-12-20T110733Z"
   },
   "sympy-bench:slow_benchmarks.matrices:TimeColumnSpace.time_B[0]": {
    "function": "matrix_spaces::column_space_b",
-   "untranslated": "no built-in column-space basis",
-   "run": "mathematica-workloads-2026-12-19"
+   "notes": "basis vectors may differ; compare the column span",
+   "verin": {
+    "instructions": 318036,
+    "seconds": 2.175e-05,
+    "samples": 3,
+    "spread": 0.0004936548063741212
+   },
+   "mathematica": {
+    "instructions": 1730966,
+    "seconds": 0.000305,
+    "samples": 3,
+    "spread": 0.04905295655720563
+   },
+   "check": true,
+   "check_detail": "same subspace",
+   "run": "mathematica-coverage-matrix_spaces-2026-12-20T110733Z"
   },
   "sympy-bench:slow_benchmarks.matrices:TimeColumnSpace.time_C[0]": {
    "function": "matrix_spaces::column_space_c",
-   "untranslated": "no built-in column-space basis",
-   "run": "mathematica-workloads-2026-12-19"
+   "notes": "basis vectors may differ; compare the column span",
+   "verin": {
+    "instructions": 575141,
+    "seconds": 4.4292e-05,
+    "samples": 3,
+    "spread": 0.0060385192500621585
+   },
+   "mathematica": {
+    "instructions": 1318459,
+    "seconds": 0.0001,
+    "samples": 3,
+    "spread": 0.0046000671996626365
+   },
+   "check": true,
+   "check_detail": "same subspace",
+   "run": "mathematica-coverage-matrix_spaces-2026-12-20T110733Z"
   },
   "sympy-bench:slow_benchmarks.matrices:TimeColumnSpace.time_D[0]": {
    "function": "matrix_spaces::column_space_d",
-   "untranslated": "no built-in column-space basis",
-   "run": "mathematica-workloads-2026-12-19"
+   "notes": "basis vectors may differ; compare the column span",
+   "verin": {
+    "instructions": 6415796,
+    "seconds": 0.0004765,
+    "samples": 3,
+    "spread": 0.00445712426018533
+   },
+   "mathematica": {
+    "instructions": 1818911785,
+    "seconds": 0.149091,
+    "samples": 3,
+    "spread": 0.0006327800003780832
+   },
+   "check": true,
+   "check_detail": "same subspace",
+   "run": "mathematica-coverage-matrix_spaces-2026-12-20T110733Z"
   },
   "sympy-bench:slow_benchmarks.matrices:TimeCoFactor.time_A[0]": {
    "function": "matrix_spaces::cofactor_a",
@@ -9121,438 +9968,1656 @@
   },
   "sympy-bench:benchmarks.polys:TimePolyManyGens.time_create_poly[0]": {
    "function": "many_generators::degree_1",
-   "untranslated": "Poly-specific queries (degree, is_linear in many generators)",
-   "run": "mathematica-workloads-2026-12-19"
+   "notes": "total degree in all explicitly named generators",
+   "verin": {
+    "instructions": 15125,
+    "seconds": 3.167e-06,
+    "samples": 3,
+    "spread": 0.48879338842975206
+   },
+   "mathematica": {
+    "instructions": 683183,
+    "seconds": 7.5e-05,
+    "samples": 3,
+    "spread": 0.03449002683029291
+   },
+   "check": true,
+   "check_detail": "equal",
+   "run": "mathematica-coverage-many_generators-2026-12-20T110731Z"
   },
   "sympy-bench:benchmarks.polys:TimePolyManyGens.time_create_poly[1]": {
    "function": "many_generators::degree_10",
-   "untranslated": "Poly-specific queries (degree, is_linear in many generators)",
-   "run": "mathematica-workloads-2026-12-19"
+   "notes": "total degree in all explicitly named generators",
+   "verin": {
+    "instructions": 16148,
+    "seconds": 1.458e-06,
+    "samples": 3,
+    "spread": 0.010899182561307902
+   },
+   "mathematica": {
+    "instructions": 780282,
+    "seconds": 8.9e-05,
+    "samples": 3,
+    "spread": 0.016618350801376938
+   },
+   "check": true,
+   "check_detail": "equal",
+   "run": "mathematica-coverage-many_generators-2026-12-20T110731Z"
   },
   "sympy-bench:benchmarks.polys:TimePolyManyGens.time_create_poly[2]": {
    "function": "many_generators::degree_100",
-   "untranslated": "Poly-specific queries (degree, is_linear in many generators)",
-   "run": "mathematica-workloads-2026-12-19"
+   "notes": "total degree in all explicitly named generators",
+   "verin": {
+    "instructions": 34096,
+    "seconds": 2.958e-06,
+    "samples": 3,
+    "spread": 0.21896996715157202
+   },
+   "mathematica": {
+    "instructions": 1854544,
+    "seconds": 0.000138,
+    "samples": 3,
+    "spread": 0.0004960788204539768
+   },
+   "check": true,
+   "check_detail": "equal",
+   "run": "mathematica-coverage-many_generators-2026-12-20T110731Z"
   },
   "sympy-bench:benchmarks.polys:TimePolyManyGens.time_create_poly[3]": {
    "function": "many_generators::degree_500",
-   "untranslated": "Poly-specific queries (degree, is_linear in many generators)",
-   "run": "mathematica-workloads-2026-12-19"
+   "notes": "total degree in all explicitly named generators",
+   "verin": {
+    "instructions": 120407,
+    "seconds": 1.0583e-05,
+    "samples": 3,
+    "spread": 0.069771691014642
+   },
+   "mathematica": {
+    "instructions": 6587582,
+    "seconds": 0.000435,
+    "samples": 3,
+    "spread": 0.0017525398545323611
+   },
+   "check": true,
+   "check_detail": "equal",
+   "run": "mathematica-coverage-many_generators-2026-12-20T110731Z"
   },
   "sympy-bench:benchmarks.polys:TimePolyManyGens.time_is_linear[0]": {
    "function": "many_generators::is_linear_1",
-   "untranslated": "Poly-specific queries (degree, is_linear in many generators)",
-   "run": "mathematica-workloads-2026-12-19"
+   "notes": "total degree in all explicitly named generators",
+   "verin": {
+    "instructions": 12147,
+    "seconds": 8.33e-07,
+    "samples": 3,
+    "spread": 0.026590927801103153
+   },
+   "mathematica": {
+    "instructions": 685036,
+    "seconds": 6.3e-05,
+    "samples": 3,
+    "spread": 0.008190810409963856
+   },
+   "check": true,
+   "check_detail": "True",
+   "run": "mathematica-coverage-many_generators-2026-12-20T110731Z"
   },
   "sympy-bench:benchmarks.polys:TimePolyManyGens.time_is_linear[1]": {
    "function": "many_generators::is_linear_10",
-   "untranslated": "Poly-specific queries (degree, is_linear in many generators)",
-   "run": "mathematica-workloads-2026-12-19"
+   "notes": "total degree in all explicitly named generators",
+   "verin": {
+    "instructions": 21302,
+    "seconds": 2.333e-06,
+    "samples": 3,
+    "spread": 0.36738334428692143
+   },
+   "mathematica": {
+    "instructions": 765289,
+    "seconds": 7e-05,
+    "samples": 3,
+    "spread": 0.022196843284040407
+   },
+   "check": true,
+   "check_detail": "True",
+   "run": "mathematica-coverage-many_generators-2026-12-20T110731Z"
   },
   "sympy-bench:benchmarks.polys:TimePolyManyGens.time_is_linear[2]": {
    "function": "many_generators::is_linear_100",
-   "untranslated": "Poly-specific queries (degree, is_linear in many generators)",
-   "run": "mathematica-workloads-2026-12-19"
+   "notes": "total degree in all explicitly named generators",
+   "verin": {
+    "instructions": 32623,
+    "seconds": 2.667e-06,
+    "samples": 3,
+    "spread": 0.2203966526683628
+   },
+   "mathematica": {
+    "instructions": 1856621,
+    "seconds": 0.000137,
+    "samples": 3,
+    "spread": 0.0020838932663155268
+   },
+   "check": true,
+   "check_detail": "True",
+   "run": "mathematica-coverage-many_generators-2026-12-20T110731Z"
   },
   "sympy-bench:benchmarks.polys:TimePolyManyGens.time_is_linear[3]": {
    "function": "many_generators::is_linear_500",
-   "untranslated": "Poly-specific queries (degree, is_linear in many generators)",
-   "run": "mathematica-workloads-2026-12-19"
+   "notes": "total degree in all explicitly named generators",
+   "verin": {
+    "instructions": 111938,
+    "seconds": 9.459e-06,
+    "samples": 3,
+    "spread": 0.00027693901981454017
+   },
+   "mathematica": {
+    "instructions": 6590129,
+    "seconds": 0.000423,
+    "samples": 3,
+    "spread": 0.004086414696889849
+   },
+   "check": true,
+   "check_detail": "True",
+   "run": "mathematica-coverage-many_generators-2026-12-20T110731Z"
   },
   "sympy-bench:benchmarks.polys:TimePREM_LinearDenseQuadraticGCD.time_op[0]": {
    "function": "remainder_sequences::pseudo_remainder_linear_dense_1",
-   "untranslated": "Mathematica's Subresultants gives coefficients, not SymPy's subresultant sequence; no pseudo-remainder built-in",
-   "run": "mathematica-workloads-2026-12-19"
+   "notes": "scaled Wolfram Language PolynomialRemainder",
+   "verin": {
+    "instructions": 236281,
+    "seconds": 2.725e-05,
+    "samples": 3,
+    "spread": 0.17270114820912388
+   },
+   "mathematica": {
+    "instructions": 2541740,
+    "seconds": 0.000462,
+    "samples": 3,
+    "spread": 0.0021142996529936184
+   },
+   "check": true,
+   "check_detail": "all polynomials agree exactly",
+   "run": "mathematica-coverage-remainder_sequences-2026-12-20T110749Z"
   },
   "sympy-bench:benchmarks.polys:TimePREM_LinearDenseQuadraticGCD.time_op[1]": {
    "function": "remainder_sequences::pseudo_remainder_linear_dense_1",
-   "untranslated": "Mathematica's Subresultants gives coefficients, not SymPy's subresultant sequence; no pseudo-remainder built-in",
-   "run": "mathematica-workloads-2026-12-19"
+   "notes": "scaled Wolfram Language PolynomialRemainder",
+   "verin": {
+    "instructions": 236281,
+    "seconds": 2.725e-05,
+    "samples": 3,
+    "spread": 0.17270114820912388
+   },
+   "mathematica": {
+    "instructions": 2541740,
+    "seconds": 0.000462,
+    "samples": 3,
+    "spread": 0.0021142996529936184
+   },
+   "check": true,
+   "check_detail": "all polynomials agree exactly",
+   "run": "mathematica-coverage-remainder_sequences-2026-12-20T110749Z"
   },
   "sympy-bench:benchmarks.polys:TimePREM_LinearDenseQuadraticGCD.time_op[2]": {
    "function": "remainder_sequences::pseudo_remainder_linear_dense_1",
-   "untranslated": "Mathematica's Subresultants gives coefficients, not SymPy's subresultant sequence; no pseudo-remainder built-in",
-   "run": "mathematica-workloads-2026-12-19"
+   "notes": "scaled Wolfram Language PolynomialRemainder",
+   "verin": {
+    "instructions": 236281,
+    "seconds": 2.725e-05,
+    "samples": 3,
+    "spread": 0.17270114820912388
+   },
+   "mathematica": {
+    "instructions": 2541740,
+    "seconds": 0.000462,
+    "samples": 3,
+    "spread": 0.0021142996529936184
+   },
+   "check": true,
+   "check_detail": "all polynomials agree exactly",
+   "run": "mathematica-coverage-remainder_sequences-2026-12-20T110749Z"
   },
   "sympy-bench:benchmarks.polys:TimePREM_LinearDenseQuadraticGCD.time_op[3]": {
    "function": "remainder_sequences::pseudo_remainder_linear_dense_3",
-   "untranslated": "Mathematica's Subresultants gives coefficients, not SymPy's subresultant sequence; no pseudo-remainder built-in",
-   "run": "mathematica-workloads-2026-12-19"
+   "notes": "scaled Wolfram Language PolynomialRemainder",
+   "verin": {
+    "instructions": 480747,
+    "seconds": 3.6417e-05,
+    "samples": 3,
+    "spread": 0.053753845577819516
+   },
+   "mathematica": {
+    "instructions": 9958996,
+    "seconds": 0.000706,
+    "samples": 3,
+    "spread": 0.003491416202998776
+   },
+   "check": true,
+   "check_detail": "all polynomials agree exactly",
+   "run": "mathematica-coverage-remainder_sequences-2026-12-20T110749Z"
   },
   "sympy-bench:benchmarks.polys:TimePREM_LinearDenseQuadraticGCD.time_op[4]": {
    "function": "remainder_sequences::pseudo_remainder_linear_dense_3",
-   "untranslated": "Mathematica's Subresultants gives coefficients, not SymPy's subresultant sequence; no pseudo-remainder built-in",
-   "run": "mathematica-workloads-2026-12-19"
+   "notes": "scaled Wolfram Language PolynomialRemainder",
+   "verin": {
+    "instructions": 480747,
+    "seconds": 3.6417e-05,
+    "samples": 3,
+    "spread": 0.053753845577819516
+   },
+   "mathematica": {
+    "instructions": 9958996,
+    "seconds": 0.000706,
+    "samples": 3,
+    "spread": 0.003491416202998776
+   },
+   "check": true,
+   "check_detail": "all polynomials agree exactly",
+   "run": "mathematica-coverage-remainder_sequences-2026-12-20T110749Z"
   },
   "sympy-bench:benchmarks.polys:TimePREM_LinearDenseQuadraticGCD.time_op[5]": {
    "function": "remainder_sequences::pseudo_remainder_linear_dense_3",
-   "untranslated": "Mathematica's Subresultants gives coefficients, not SymPy's subresultant sequence; no pseudo-remainder built-in",
-   "run": "mathematica-workloads-2026-12-19"
+   "notes": "scaled Wolfram Language PolynomialRemainder",
+   "verin": {
+    "instructions": 480747,
+    "seconds": 3.6417e-05,
+    "samples": 3,
+    "spread": 0.053753845577819516
+   },
+   "mathematica": {
+    "instructions": 9958996,
+    "seconds": 0.000706,
+    "samples": 3,
+    "spread": 0.003491416202998776
+   },
+   "check": true,
+   "check_detail": "all polynomials agree exactly",
+   "run": "mathematica-coverage-remainder_sequences-2026-12-20T110749Z"
   },
   "sympy-bench:benchmarks.polys:TimePREM_LinearDenseQuadraticGCD.time_op[6]": {
    "function": "remainder_sequences::pseudo_remainder_linear_dense_5",
-   "untranslated": "Mathematica's Subresultants gives coefficients, not SymPy's subresultant sequence; no pseudo-remainder built-in",
-   "run": "mathematica-workloads-2026-12-19"
+   "notes": "scaled Wolfram Language PolynomialRemainder",
+   "verin": {
+    "instructions": 1164556,
+    "seconds": 8.175e-05,
+    "samples": 3,
+    "spread": 0.030444220801747617
+   },
+   "mathematica": {
+    "instructions": 41980819,
+    "seconds": 0.002921,
+    "samples": 3,
+    "spread": 0.0017807418192579806
+   },
+   "check": true,
+   "check_detail": "all polynomials agree exactly",
+   "run": "mathematica-coverage-remainder_sequences-2026-12-20T110749Z"
   },
   "sympy-bench:benchmarks.polys:TimePREM_LinearDenseQuadraticGCD.time_op[7]": {
    "function": "remainder_sequences::pseudo_remainder_linear_dense_5",
-   "untranslated": "Mathematica's Subresultants gives coefficients, not SymPy's subresultant sequence; no pseudo-remainder built-in",
-   "run": "mathematica-workloads-2026-12-19"
+   "notes": "scaled Wolfram Language PolynomialRemainder",
+   "verin": {
+    "instructions": 1164556,
+    "seconds": 8.175e-05,
+    "samples": 3,
+    "spread": 0.030444220801747617
+   },
+   "mathematica": {
+    "instructions": 41980819,
+    "seconds": 0.002921,
+    "samples": 3,
+    "spread": 0.0017807418192579806
+   },
+   "check": true,
+   "check_detail": "all polynomials agree exactly",
+   "run": "mathematica-coverage-remainder_sequences-2026-12-20T110749Z"
   },
   "sympy-bench:benchmarks.polys:TimePREM_LinearDenseQuadraticGCD.time_op[8]": {
    "function": "remainder_sequences::pseudo_remainder_linear_dense_5",
-   "untranslated": "Mathematica's Subresultants gives coefficients, not SymPy's subresultant sequence; no pseudo-remainder built-in",
-   "run": "mathematica-workloads-2026-12-19"
+   "notes": "scaled Wolfram Language PolynomialRemainder",
+   "verin": {
+    "instructions": 1164556,
+    "seconds": 8.175e-05,
+    "samples": 3,
+    "spread": 0.030444220801747617
+   },
+   "mathematica": {
+    "instructions": 41980819,
+    "seconds": 0.002921,
+    "samples": 3,
+    "spread": 0.0017807418192579806
+   },
+   "check": true,
+   "check_detail": "all polynomials agree exactly",
+   "run": "mathematica-coverage-remainder_sequences-2026-12-20T110749Z"
   },
   "sympy-bench:benchmarks.polys:TimePREM_QuadraticNonMonicGCD.time_op[0]": {
    "function": "remainder_sequences::pseudo_remainder_quadratic_non_monic_1",
-   "untranslated": "Mathematica's Subresultants gives coefficients, not SymPy's subresultant sequence; no pseudo-remainder built-in",
-   "run": "mathematica-workloads-2026-12-19"
+   "notes": "scaled Wolfram Language PolynomialRemainder",
+   "verin": {
+    "instructions": 156528,
+    "seconds": 1.1125e-05,
+    "samples": 3,
+    "spread": 0.0006324747010119595
+   },
+   "mathematica": {
+    "instructions": 2445642,
+    "seconds": 0.000473,
+    "samples": 3,
+    "spread": 0.032164969361828104
+   },
+   "check": true,
+   "check_detail": "all polynomials agree exactly",
+   "run": "mathematica-coverage-remainder_sequences-2026-12-20T110749Z"
   },
   "sympy-bench:benchmarks.polys:TimePREM_QuadraticNonMonicGCD.time_op[1]": {
    "function": "remainder_sequences::pseudo_remainder_quadratic_non_monic_1",
-   "untranslated": "Mathematica's Subresultants gives coefficients, not SymPy's subresultant sequence; no pseudo-remainder built-in",
-   "run": "mathematica-workloads-2026-12-19"
+   "notes": "scaled Wolfram Language PolynomialRemainder",
+   "verin": {
+    "instructions": 156528,
+    "seconds": 1.1125e-05,
+    "samples": 3,
+    "spread": 0.0006324747010119595
+   },
+   "mathematica": {
+    "instructions": 2445642,
+    "seconds": 0.000473,
+    "samples": 3,
+    "spread": 0.032164969361828104
+   },
+   "check": true,
+   "check_detail": "all polynomials agree exactly",
+   "run": "mathematica-coverage-remainder_sequences-2026-12-20T110749Z"
   },
   "sympy-bench:benchmarks.polys:TimePREM_QuadraticNonMonicGCD.time_op[2]": {
    "function": "remainder_sequences::pseudo_remainder_quadratic_non_monic_1",
-   "untranslated": "Mathematica's Subresultants gives coefficients, not SymPy's subresultant sequence; no pseudo-remainder built-in",
-   "run": "mathematica-workloads-2026-12-19"
+   "notes": "scaled Wolfram Language PolynomialRemainder",
+   "verin": {
+    "instructions": 156528,
+    "seconds": 1.1125e-05,
+    "samples": 3,
+    "spread": 0.0006324747010119595
+   },
+   "mathematica": {
+    "instructions": 2445642,
+    "seconds": 0.000473,
+    "samples": 3,
+    "spread": 0.032164969361828104
+   },
+   "check": true,
+   "check_detail": "all polynomials agree exactly",
+   "run": "mathematica-coverage-remainder_sequences-2026-12-20T110749Z"
   },
   "sympy-bench:benchmarks.polys:TimePREM_QuadraticNonMonicGCD.time_op[3]": {
    "function": "remainder_sequences::pseudo_remainder_quadratic_non_monic_3",
-   "untranslated": "Mathematica's Subresultants gives coefficients, not SymPy's subresultant sequence; no pseudo-remainder built-in",
-   "run": "mathematica-workloads-2026-12-19"
+   "notes": "scaled Wolfram Language PolynomialRemainder",
+   "verin": {
+    "instructions": 370154,
+    "seconds": 2.95e-05,
+    "samples": 3,
+    "spread": 0.03973211149953803
+   },
+   "mathematica": {
+    "instructions": 12665843,
+    "seconds": 0.001956,
+    "samples": 3,
+    "spread": 0.004613431573405734
+   },
+   "check": true,
+   "check_detail": "all polynomials agree exactly",
+   "run": "mathematica-coverage-remainder_sequences-2026-12-20T110749Z"
   },
   "sympy-bench:benchmarks.polys:TimePREM_QuadraticNonMonicGCD.time_op[4]": {
    "function": "remainder_sequences::pseudo_remainder_quadratic_non_monic_3",
-   "untranslated": "Mathematica's Subresultants gives coefficients, not SymPy's subresultant sequence; no pseudo-remainder built-in",
-   "run": "mathematica-workloads-2026-12-19"
+   "notes": "scaled Wolfram Language PolynomialRemainder",
+   "verin": {
+    "instructions": 370154,
+    "seconds": 2.95e-05,
+    "samples": 3,
+    "spread": 0.03973211149953803
+   },
+   "mathematica": {
+    "instructions": 12665843,
+    "seconds": 0.001956,
+    "samples": 3,
+    "spread": 0.004613431573405734
+   },
+   "check": true,
+   "check_detail": "all polynomials agree exactly",
+   "run": "mathematica-coverage-remainder_sequences-2026-12-20T110749Z"
   },
   "sympy-bench:benchmarks.polys:TimePREM_QuadraticNonMonicGCD.time_op[5]": {
    "function": "remainder_sequences::pseudo_remainder_quadratic_non_monic_3",
-   "untranslated": "Mathematica's Subresultants gives coefficients, not SymPy's subresultant sequence; no pseudo-remainder built-in",
-   "run": "mathematica-workloads-2026-12-19"
+   "notes": "scaled Wolfram Language PolynomialRemainder",
+   "verin": {
+    "instructions": 370154,
+    "seconds": 2.95e-05,
+    "samples": 3,
+    "spread": 0.03973211149953803
+   },
+   "mathematica": {
+    "instructions": 12665843,
+    "seconds": 0.001956,
+    "samples": 3,
+    "spread": 0.004613431573405734
+   },
+   "check": true,
+   "check_detail": "all polynomials agree exactly",
+   "run": "mathematica-coverage-remainder_sequences-2026-12-20T110749Z"
   },
   "sympy-bench:benchmarks.polys:TimePREM_QuadraticNonMonicGCD.time_op[6]": {
    "function": "remainder_sequences::pseudo_remainder_quadratic_non_monic_5",
-   "untranslated": "Mathematica's Subresultants gives coefficients, not SymPy's subresultant sequence; no pseudo-remainder built-in",
-   "run": "mathematica-workloads-2026-12-19"
+   "notes": "scaled Wolfram Language PolynomialRemainder",
+   "verin": {
+    "instructions": 851786,
+    "seconds": 7.0417e-05,
+    "samples": 3,
+    "spread": 0.02793307239142226
+   },
+   "mathematica": {
+    "instructions": 40389998,
+    "seconds": 0.005611,
+    "samples": 3,
+    "spread": 0.0026763309074687254
+   },
+   "check": true,
+   "check_detail": "all polynomials agree exactly",
+   "run": "mathematica-coverage-remainder_sequences-2026-12-20T110749Z"
   },
   "sympy-bench:benchmarks.polys:TimePREM_QuadraticNonMonicGCD.time_op[7]": {
    "function": "remainder_sequences::pseudo_remainder_quadratic_non_monic_5",
-   "untranslated": "Mathematica's Subresultants gives coefficients, not SymPy's subresultant sequence; no pseudo-remainder built-in",
-   "run": "mathematica-workloads-2026-12-19"
+   "notes": "scaled Wolfram Language PolynomialRemainder",
+   "verin": {
+    "instructions": 851786,
+    "seconds": 7.0417e-05,
+    "samples": 3,
+    "spread": 0.02793307239142226
+   },
+   "mathematica": {
+    "instructions": 40389998,
+    "seconds": 0.005611,
+    "samples": 3,
+    "spread": 0.0026763309074687254
+   },
+   "check": true,
+   "check_detail": "all polynomials agree exactly",
+   "run": "mathematica-coverage-remainder_sequences-2026-12-20T110749Z"
   },
   "sympy-bench:benchmarks.polys:TimePREM_QuadraticNonMonicGCD.time_op[8]": {
    "function": "remainder_sequences::pseudo_remainder_quadratic_non_monic_5",
-   "untranslated": "Mathematica's Subresultants gives coefficients, not SymPy's subresultant sequence; no pseudo-remainder built-in",
-   "run": "mathematica-workloads-2026-12-19"
+   "notes": "scaled Wolfram Language PolynomialRemainder",
+   "verin": {
+    "instructions": 851786,
+    "seconds": 7.0417e-05,
+    "samples": 3,
+    "spread": 0.02793307239142226
+   },
+   "mathematica": {
+    "instructions": 40389998,
+    "seconds": 0.005611,
+    "samples": 3,
+    "spread": 0.0026763309074687254
+   },
+   "check": true,
+   "check_detail": "all polynomials agree exactly",
+   "run": "mathematica-coverage-remainder_sequences-2026-12-20T110749Z"
   },
   "sympy-bench:benchmarks.polys:TimeSUBRESULTANTS_LinearDenseQuadraticGCD.time_op[0]": {
    "function": "remainder_sequences::subresultants_linear_dense_1",
-   "untranslated": "Mathematica's Subresultants gives coefficients, not SymPy's subresultant sequence; no pseudo-remainder built-in",
-   "run": "mathematica-workloads-2026-12-19"
+   "notes": "Wolfram Language subresultant PRS, not scalar Subresultants",
+   "verin": {
+    "instructions": 521035,
+    "seconds": 3.8917e-05,
+    "samples": 3,
+    "spread": 0.015202433617703225
+   },
+   "mathematica": {
+    "instructions": 104180460,
+    "seconds": 0.026489,
+    "samples": 3,
+    "spread": 0.002661919519264937
+   },
+   "check": true,
+   "check_detail": "all polynomials agree exactly",
+   "run": "mathematica-coverage-remainder_sequences-2026-12-20T110749Z"
   },
   "sympy-bench:benchmarks.polys:TimeSUBRESULTANTS_LinearDenseQuadraticGCD.time_op[1]": {
    "function": "remainder_sequences::subresultants_linear_dense_1",
-   "untranslated": "Mathematica's Subresultants gives coefficients, not SymPy's subresultant sequence; no pseudo-remainder built-in",
-   "run": "mathematica-workloads-2026-12-19"
+   "notes": "Wolfram Language subresultant PRS, not scalar Subresultants",
+   "verin": {
+    "instructions": 521035,
+    "seconds": 3.8917e-05,
+    "samples": 3,
+    "spread": 0.015202433617703225
+   },
+   "mathematica": {
+    "instructions": 104180460,
+    "seconds": 0.026489,
+    "samples": 3,
+    "spread": 0.002661919519264937
+   },
+   "check": true,
+   "check_detail": "all polynomials agree exactly",
+   "run": "mathematica-coverage-remainder_sequences-2026-12-20T110749Z"
   },
   "sympy-bench:benchmarks.polys:TimeSUBRESULTANTS_LinearDenseQuadraticGCD.time_op[2]": {
    "function": "remainder_sequences::subresultants_linear_dense_1",
-   "untranslated": "Mathematica's Subresultants gives coefficients, not SymPy's subresultant sequence; no pseudo-remainder built-in",
-   "run": "mathematica-workloads-2026-12-19"
+   "notes": "Wolfram Language subresultant PRS, not scalar Subresultants",
+   "verin": {
+    "instructions": 521035,
+    "seconds": 3.8917e-05,
+    "samples": 3,
+    "spread": 0.015202433617703225
+   },
+   "mathematica": {
+    "instructions": 104180460,
+    "seconds": 0.026489,
+    "samples": 3,
+    "spread": 0.002661919519264937
+   },
+   "check": true,
+   "check_detail": "all polynomials agree exactly",
+   "run": "mathematica-coverage-remainder_sequences-2026-12-20T110749Z"
   },
   "sympy-bench:benchmarks.polys:TimeSUBRESULTANTS_LinearDenseQuadraticGCD.time_op[3]": {
    "function": "remainder_sequences::subresultants_linear_dense_2",
-   "untranslated": "Mathematica's Subresultants gives coefficients, not SymPy's subresultant sequence; no pseudo-remainder built-in",
-   "run": "mathematica-workloads-2026-12-19"
+   "notes": "Wolfram Language subresultant PRS, not scalar Subresultants",
+   "verin": {
+    "instructions": 1020339,
+    "seconds": 7.8375e-05,
+    "samples": 3,
+    "spread": 0.006774219156574433
+   },
+   "mathematica": {
+    "instructions": 2442207590,
+    "seconds": 0.322971,
+    "samples": 3,
+    "spread": 0.18183565918735026
+   },
+   "check": true,
+   "check_detail": "all polynomials agree exactly",
+   "run": "mathematica-coverage-remainder_sequences-2026-12-20T110749Z"
   },
   "sympy-bench:benchmarks.polys:TimeSUBRESULTANTS_LinearDenseQuadraticGCD.time_op[4]": {
    "function": "remainder_sequences::subresultants_linear_dense_2",
-   "untranslated": "Mathematica's Subresultants gives coefficients, not SymPy's subresultant sequence; no pseudo-remainder built-in",
-   "run": "mathematica-workloads-2026-12-19"
+   "notes": "Wolfram Language subresultant PRS, not scalar Subresultants",
+   "verin": {
+    "instructions": 1020339,
+    "seconds": 7.8375e-05,
+    "samples": 3,
+    "spread": 0.006774219156574433
+   },
+   "mathematica": {
+    "instructions": 2442207590,
+    "seconds": 0.322971,
+    "samples": 3,
+    "spread": 0.18183565918735026
+   },
+   "check": true,
+   "check_detail": "all polynomials agree exactly",
+   "run": "mathematica-coverage-remainder_sequences-2026-12-20T110749Z"
   },
   "sympy-bench:benchmarks.polys:TimeSUBRESULTANTS_LinearDenseQuadraticGCD.time_op[5]": {
    "function": "remainder_sequences::subresultants_linear_dense_2",
-   "untranslated": "Mathematica's Subresultants gives coefficients, not SymPy's subresultant sequence; no pseudo-remainder built-in",
-   "run": "mathematica-workloads-2026-12-19"
+   "notes": "Wolfram Language subresultant PRS, not scalar Subresultants",
+   "verin": {
+    "instructions": 1020339,
+    "seconds": 7.8375e-05,
+    "samples": 3,
+    "spread": 0.006774219156574433
+   },
+   "mathematica": {
+    "instructions": 2442207590,
+    "seconds": 0.322971,
+    "samples": 3,
+    "spread": 0.18183565918735026
+   },
+   "check": true,
+   "check_detail": "all polynomials agree exactly",
+   "run": "mathematica-coverage-remainder_sequences-2026-12-20T110749Z"
   },
   "sympy-bench:benchmarks.polys:TimeSUBRESULTANTS_LinearDenseQuadraticGCD.time_op[6]": {
    "function": "remainder_sequences::subresultants_linear_dense_3",
-   "untranslated": "Mathematica's Subresultants gives coefficients, not SymPy's subresultant sequence; no pseudo-remainder built-in",
-   "run": "mathematica-workloads-2026-12-19"
+   "notes": "Wolfram Language subresultant PRS, not scalar Subresultants",
+   "verin": {
+    "instructions": 2339441,
+    "seconds": 0.000178458,
+    "samples": 3,
+    "spread": 0.003165713518742298
+   },
+   "mathematica": {
+    "instructions": 36306465718,
+    "seconds": 2.645361,
+    "samples": 3,
+    "spread": 0.001942988159407271
+   },
+   "check": true,
+   "check_detail": "all polynomials agree exactly",
+   "run": "mathematica-coverage-remainder_sequences-2026-12-20T110749Z"
   },
   "sympy-bench:benchmarks.polys:TimeSUBRESULTANTS_LinearDenseQuadraticGCD.time_op[7]": {
    "function": "remainder_sequences::subresultants_linear_dense_3",
-   "untranslated": "Mathematica's Subresultants gives coefficients, not SymPy's subresultant sequence; no pseudo-remainder built-in",
-   "run": "mathematica-workloads-2026-12-19"
+   "notes": "Wolfram Language subresultant PRS, not scalar Subresultants",
+   "verin": {
+    "instructions": 2339441,
+    "seconds": 0.000178458,
+    "samples": 3,
+    "spread": 0.003165713518742298
+   },
+   "mathematica": {
+    "instructions": 36306465718,
+    "seconds": 2.645361,
+    "samples": 3,
+    "spread": 0.001942988159407271
+   },
+   "check": true,
+   "check_detail": "all polynomials agree exactly",
+   "run": "mathematica-coverage-remainder_sequences-2026-12-20T110749Z"
   },
   "sympy-bench:benchmarks.polys:TimeSUBRESULTANTS_LinearDenseQuadraticGCD.time_op[8]": {
    "function": "remainder_sequences::subresultants_linear_dense_3",
-   "untranslated": "Mathematica's Subresultants gives coefficients, not SymPy's subresultant sequence; no pseudo-remainder built-in",
-   "run": "mathematica-workloads-2026-12-19"
+   "notes": "Wolfram Language subresultant PRS, not scalar Subresultants",
+   "verin": {
+    "instructions": 2339441,
+    "seconds": 0.000178458,
+    "samples": 3,
+    "spread": 0.003165713518742298
+   },
+   "mathematica": {
+    "instructions": 36306465718,
+    "seconds": 2.645361,
+    "samples": 3,
+    "spread": 0.001942988159407271
+   },
+   "check": true,
+   "check_detail": "all polynomials agree exactly",
+   "run": "mathematica-coverage-remainder_sequences-2026-12-20T110749Z"
   },
   "sympy-bench:benchmarks.polys:TimeSUBRESULTANTS_QuadraticNonMonicGCD.time_op[0]": {
    "function": "remainder_sequences::subresultants_quadratic_non_monic_1",
-   "untranslated": "Mathematica's Subresultants gives coefficients, not SymPy's subresultant sequence; no pseudo-remainder built-in",
-   "run": "mathematica-workloads-2026-12-19"
+   "notes": "Wolfram Language subresultant PRS, not scalar Subresultants",
+   "verin": {
+    "instructions": 392089,
+    "seconds": 2.8041e-05,
+    "samples": 3,
+    "spread": 0.0029585119704964944
+   },
+   "mathematica": {
+    "instructions": 38815242,
+    "seconds": 0.003228,
+    "samples": 3,
+    "spread": 0.002104199170006463
+   },
+   "check": true,
+   "check_detail": "all polynomials agree exactly",
+   "run": "mathematica-coverage-remainder_sequences-2026-12-20T110749Z"
   },
   "sympy-bench:benchmarks.polys:TimeSUBRESULTANTS_QuadraticNonMonicGCD.time_op[1]": {
    "function": "remainder_sequences::subresultants_quadratic_non_monic_1",
-   "untranslated": "Mathematica's Subresultants gives coefficients, not SymPy's subresultant sequence; no pseudo-remainder built-in",
-   "run": "mathematica-workloads-2026-12-19"
+   "notes": "Wolfram Language subresultant PRS, not scalar Subresultants",
+   "verin": {
+    "instructions": 392089,
+    "seconds": 2.8041e-05,
+    "samples": 3,
+    "spread": 0.0029585119704964944
+   },
+   "mathematica": {
+    "instructions": 38815242,
+    "seconds": 0.003228,
+    "samples": 3,
+    "spread": 0.002104199170006463
+   },
+   "check": true,
+   "check_detail": "all polynomials agree exactly",
+   "run": "mathematica-coverage-remainder_sequences-2026-12-20T110749Z"
   },
   "sympy-bench:benchmarks.polys:TimeSUBRESULTANTS_QuadraticNonMonicGCD.time_op[2]": {
    "function": "remainder_sequences::subresultants_quadratic_non_monic_1",
-   "untranslated": "Mathematica's Subresultants gives coefficients, not SymPy's subresultant sequence; no pseudo-remainder built-in",
-   "run": "mathematica-workloads-2026-12-19"
+   "notes": "Wolfram Language subresultant PRS, not scalar Subresultants",
+   "verin": {
+    "instructions": 392089,
+    "seconds": 2.8041e-05,
+    "samples": 3,
+    "spread": 0.0029585119704964944
+   },
+   "mathematica": {
+    "instructions": 38815242,
+    "seconds": 0.003228,
+    "samples": 3,
+    "spread": 0.002104199170006463
+   },
+   "check": true,
+   "check_detail": "all polynomials agree exactly",
+   "run": "mathematica-coverage-remainder_sequences-2026-12-20T110749Z"
   },
   "sympy-bench:benchmarks.polys:TimeSUBRESULTANTS_QuadraticNonMonicGCD.time_op[3]": {
    "function": "remainder_sequences::subresultants_quadratic_non_monic_2",
-   "untranslated": "Mathematica's Subresultants gives coefficients, not SymPy's subresultant sequence; no pseudo-remainder built-in",
-   "run": "mathematica-workloads-2026-12-19"
+   "notes": "Wolfram Language subresultant PRS, not scalar Subresultants",
+   "verin": {
+    "instructions": 1113546,
+    "seconds": 8.1e-05,
+    "samples": 3,
+    "spread": 0.00809486092177602
+   },
+   "mathematica": {
+    "instructions": 1505379267,
+    "seconds": 0.103671,
+    "samples": 3,
+    "spread": 0.00046005416387868986
+   },
+   "check": true,
+   "check_detail": "all polynomials agree exactly",
+   "run": "mathematica-coverage-remainder_sequences-2026-12-20T110749Z"
   },
   "sympy-bench:benchmarks.polys:TimeSUBRESULTANTS_QuadraticNonMonicGCD.time_op[4]": {
    "function": "remainder_sequences::subresultants_quadratic_non_monic_2",
-   "untranslated": "Mathematica's Subresultants gives coefficients, not SymPy's subresultant sequence; no pseudo-remainder built-in",
-   "run": "mathematica-workloads-2026-12-19"
+   "notes": "Wolfram Language subresultant PRS, not scalar Subresultants",
+   "verin": {
+    "instructions": 1113546,
+    "seconds": 8.1e-05,
+    "samples": 3,
+    "spread": 0.00809486092177602
+   },
+   "mathematica": {
+    "instructions": 1505379267,
+    "seconds": 0.103671,
+    "samples": 3,
+    "spread": 0.00046005416387868986
+   },
+   "check": true,
+   "check_detail": "all polynomials agree exactly",
+   "run": "mathematica-coverage-remainder_sequences-2026-12-20T110749Z"
   },
   "sympy-bench:benchmarks.polys:TimeSUBRESULTANTS_QuadraticNonMonicGCD.time_op[5]": {
    "function": "remainder_sequences::subresultants_quadratic_non_monic_2",
-   "untranslated": "Mathematica's Subresultants gives coefficients, not SymPy's subresultant sequence; no pseudo-remainder built-in",
-   "run": "mathematica-workloads-2026-12-19"
+   "notes": "Wolfram Language subresultant PRS, not scalar Subresultants",
+   "verin": {
+    "instructions": 1113546,
+    "seconds": 8.1e-05,
+    "samples": 3,
+    "spread": 0.00809486092177602
+   },
+   "mathematica": {
+    "instructions": 1505379267,
+    "seconds": 0.103671,
+    "samples": 3,
+    "spread": 0.00046005416387868986
+   },
+   "check": true,
+   "check_detail": "all polynomials agree exactly",
+   "run": "mathematica-coverage-remainder_sequences-2026-12-20T110749Z"
   },
   "sympy-bench:benchmarks.polys:TimeSUBRESULTANTS_QuadraticNonMonicGCD.time_op[6]": {
    "function": "remainder_sequences::subresultants_quadratic_non_monic_3",
-   "untranslated": "Mathematica's Subresultants gives coefficients, not SymPy's subresultant sequence; no pseudo-remainder built-in",
-   "run": "mathematica-workloads-2026-12-19"
+   "notes": "Wolfram Language subresultant PRS, not scalar Subresultants",
+   "verin": {
+    "instructions": 5625345,
+    "seconds": 0.000408375,
+    "samples": 3,
+    "spread": 0.0012329910432160162
+   },
+   "mathematica": {
+    "instructions": 31624512314,
+    "seconds": 2.157491,
+    "samples": 3,
+    "spread": 0.00017152245530751428
+   },
+   "check": true,
+   "check_detail": "all polynomials agree exactly",
+   "run": "mathematica-coverage-remainder_sequences-2026-12-20T110749Z"
   },
   "sympy-bench:benchmarks.polys:TimeSUBRESULTANTS_QuadraticNonMonicGCD.time_op[7]": {
    "function": "remainder_sequences::subresultants_quadratic_non_monic_3",
-   "untranslated": "Mathematica's Subresultants gives coefficients, not SymPy's subresultant sequence; no pseudo-remainder built-in",
-   "run": "mathematica-workloads-2026-12-19"
+   "notes": "Wolfram Language subresultant PRS, not scalar Subresultants",
+   "verin": {
+    "instructions": 5625345,
+    "seconds": 0.000408375,
+    "samples": 3,
+    "spread": 0.0012329910432160162
+   },
+   "mathematica": {
+    "instructions": 31624512314,
+    "seconds": 2.157491,
+    "samples": 3,
+    "spread": 0.00017152245530751428
+   },
+   "check": true,
+   "check_detail": "all polynomials agree exactly",
+   "run": "mathematica-coverage-remainder_sequences-2026-12-20T110749Z"
   },
   "sympy-bench:benchmarks.polys:TimeSUBRESULTANTS_QuadraticNonMonicGCD.time_op[8]": {
    "function": "remainder_sequences::subresultants_quadratic_non_monic_3",
-   "untranslated": "Mathematica's Subresultants gives coefficients, not SymPy's subresultant sequence; no pseudo-remainder built-in",
-   "run": "mathematica-workloads-2026-12-19"
+   "notes": "Wolfram Language subresultant PRS, not scalar Subresultants",
+   "verin": {
+    "instructions": 5625345,
+    "seconds": 0.000408375,
+    "samples": 3,
+    "spread": 0.0012329910432160162
+   },
+   "mathematica": {
+    "instructions": 31624512314,
+    "seconds": 2.157491,
+    "samples": 3,
+    "spread": 0.00017152245530751428
+   },
+   "check": true,
+   "check_detail": "all polynomials agree exactly",
+   "run": "mathematica-coverage-remainder_sequences-2026-12-20T110749Z"
   },
   "sympy-bench:benchmarks.polys:TimeSUBRESULTANTS_SparseGCDHighDegree.time_op[0]": {
    "function": "remainder_sequences::subresultants_sparse_high_degree_1",
-   "untranslated": "Mathematica's Subresultants gives coefficients, not SymPy's subresultant sequence; no pseudo-remainder built-in",
-   "run": "mathematica-workloads-2026-12-19"
+   "notes": "Wolfram Language subresultant PRS, not scalar Subresultants",
+   "verin": {
+    "instructions": 188041,
+    "seconds": 1.3208e-05,
+    "samples": 3,
+    "spread": 0.00216973957807074
+   },
+   "mathematica": {
+    "instructions": 2146877,
+    "seconds": 0.000183,
+    "samples": 3,
+    "spread": 0.015529534295630351
+   },
+   "check": true,
+   "check_detail": "all polynomials agree exactly",
+   "run": "mathematica-coverage-remainder_sequences-2026-12-20T110749Z"
   },
   "sympy-bench:benchmarks.polys:TimeSUBRESULTANTS_SparseGCDHighDegree.time_op[1]": {
    "function": "remainder_sequences::subresultants_sparse_high_degree_1",
-   "untranslated": "Mathematica's Subresultants gives coefficients, not SymPy's subresultant sequence; no pseudo-remainder built-in",
-   "run": "mathematica-workloads-2026-12-19"
+   "notes": "Wolfram Language subresultant PRS, not scalar Subresultants",
+   "verin": {
+    "instructions": 188041,
+    "seconds": 1.3208e-05,
+    "samples": 3,
+    "spread": 0.00216973957807074
+   },
+   "mathematica": {
+    "instructions": 2146877,
+    "seconds": 0.000183,
+    "samples": 3,
+    "spread": 0.015529534295630351
+   },
+   "check": true,
+   "check_detail": "all polynomials agree exactly",
+   "run": "mathematica-coverage-remainder_sequences-2026-12-20T110749Z"
   },
   "sympy-bench:benchmarks.polys:TimeSUBRESULTANTS_SparseGCDHighDegree.time_op[2]": {
    "function": "remainder_sequences::subresultants_sparse_high_degree_1",
-   "untranslated": "Mathematica's Subresultants gives coefficients, not SymPy's subresultant sequence; no pseudo-remainder built-in",
-   "run": "mathematica-workloads-2026-12-19"
+   "notes": "Wolfram Language subresultant PRS, not scalar Subresultants",
+   "verin": {
+    "instructions": 188041,
+    "seconds": 1.3208e-05,
+    "samples": 3,
+    "spread": 0.00216973957807074
+   },
+   "mathematica": {
+    "instructions": 2146877,
+    "seconds": 0.000183,
+    "samples": 3,
+    "spread": 0.015529534295630351
+   },
+   "check": true,
+   "check_detail": "all polynomials agree exactly",
+   "run": "mathematica-coverage-remainder_sequences-2026-12-20T110749Z"
   },
   "sympy-bench:benchmarks.polys:TimeSUBRESULTANTS_SparseGCDHighDegree.time_op[3]": {
    "function": "remainder_sequences::subresultants_sparse_high_degree_3",
-   "untranslated": "Mathematica's Subresultants gives coefficients, not SymPy's subresultant sequence; no pseudo-remainder built-in",
-   "run": "mathematica-workloads-2026-12-19"
+   "notes": "Wolfram Language subresultant PRS, not scalar Subresultants",
+   "verin": {
+    "instructions": 345912,
+    "seconds": 2.4083e-05,
+    "samples": 3,
+    "spread": 0.0011679271028469669
+   },
+   "mathematica": {
+    "instructions": 4400811,
+    "seconds": 0.000333,
+    "samples": 3,
+    "spread": 0.017740820953228847
+   },
+   "check": true,
+   "check_detail": "all polynomials agree exactly",
+   "run": "mathematica-coverage-remainder_sequences-2026-12-20T110749Z"
   },
   "sympy-bench:benchmarks.polys:TimeSUBRESULTANTS_SparseGCDHighDegree.time_op[4]": {
    "function": "remainder_sequences::subresultants_sparse_high_degree_3",
-   "untranslated": "Mathematica's Subresultants gives coefficients, not SymPy's subresultant sequence; no pseudo-remainder built-in",
-   "run": "mathematica-workloads-2026-12-19"
+   "notes": "Wolfram Language subresultant PRS, not scalar Subresultants",
+   "verin": {
+    "instructions": 345912,
+    "seconds": 2.4083e-05,
+    "samples": 3,
+    "spread": 0.0011679271028469669
+   },
+   "mathematica": {
+    "instructions": 4400811,
+    "seconds": 0.000333,
+    "samples": 3,
+    "spread": 0.017740820953228847
+   },
+   "check": true,
+   "check_detail": "all polynomials agree exactly",
+   "run": "mathematica-coverage-remainder_sequences-2026-12-20T110749Z"
   },
   "sympy-bench:benchmarks.polys:TimeSUBRESULTANTS_SparseGCDHighDegree.time_op[5]": {
    "function": "remainder_sequences::subresultants_sparse_high_degree_3",
-   "untranslated": "Mathematica's Subresultants gives coefficients, not SymPy's subresultant sequence; no pseudo-remainder built-in",
-   "run": "mathematica-workloads-2026-12-19"
+   "notes": "Wolfram Language subresultant PRS, not scalar Subresultants",
+   "verin": {
+    "instructions": 345912,
+    "seconds": 2.4083e-05,
+    "samples": 3,
+    "spread": 0.0011679271028469669
+   },
+   "mathematica": {
+    "instructions": 4400811,
+    "seconds": 0.000333,
+    "samples": 3,
+    "spread": 0.017740820953228847
+   },
+   "check": true,
+   "check_detail": "all polynomials agree exactly",
+   "run": "mathematica-coverage-remainder_sequences-2026-12-20T110749Z"
   },
   "sympy-bench:benchmarks.polys:TimeSUBRESULTANTS_SparseGCDHighDegree.time_op[6]": {
    "function": "remainder_sequences::subresultants_sparse_high_degree_5",
-   "untranslated": "Mathematica's Subresultants gives coefficients, not SymPy's subresultant sequence; no pseudo-remainder built-in",
-   "run": "mathematica-workloads-2026-12-19"
+   "notes": "Wolfram Language subresultant PRS, not scalar Subresultants",
+   "verin": {
+    "instructions": 480340,
+    "seconds": 3.4458e-05,
+    "samples": 3,
+    "spread": 0.018339093142357498
+   },
+   "mathematica": {
+    "instructions": 7601399,
+    "seconds": 0.000544,
+    "samples": 3,
+    "spread": 0.003105875642102197
+   },
+   "check": true,
+   "check_detail": "all polynomials agree exactly",
+   "run": "mathematica-coverage-remainder_sequences-2026-12-20T110749Z"
   },
   "sympy-bench:benchmarks.polys:TimeSUBRESULTANTS_SparseGCDHighDegree.time_op[7]": {
    "function": "remainder_sequences::subresultants_sparse_high_degree_5",
-   "untranslated": "Mathematica's Subresultants gives coefficients, not SymPy's subresultant sequence; no pseudo-remainder built-in",
-   "run": "mathematica-workloads-2026-12-19"
+   "notes": "Wolfram Language subresultant PRS, not scalar Subresultants",
+   "verin": {
+    "instructions": 480340,
+    "seconds": 3.4458e-05,
+    "samples": 3,
+    "spread": 0.018339093142357498
+   },
+   "mathematica": {
+    "instructions": 7601399,
+    "seconds": 0.000544,
+    "samples": 3,
+    "spread": 0.003105875642102197
+   },
+   "check": true,
+   "check_detail": "all polynomials agree exactly",
+   "run": "mathematica-coverage-remainder_sequences-2026-12-20T110749Z"
   },
   "sympy-bench:benchmarks.polys:TimeSUBRESULTANTS_SparseGCDHighDegree.time_op[8]": {
    "function": "remainder_sequences::subresultants_sparse_high_degree_5",
-   "untranslated": "Mathematica's Subresultants gives coefficients, not SymPy's subresultant sequence; no pseudo-remainder built-in",
-   "run": "mathematica-workloads-2026-12-19"
+   "notes": "Wolfram Language subresultant PRS, not scalar Subresultants",
+   "verin": {
+    "instructions": 480340,
+    "seconds": 3.4458e-05,
+    "samples": 3,
+    "spread": 0.018339093142357498
+   },
+   "mathematica": {
+    "instructions": 7601399,
+    "seconds": 0.000544,
+    "samples": 3,
+    "spread": 0.003105875642102197
+   },
+   "check": true,
+   "check_detail": "all polynomials agree exactly",
+   "run": "mathematica-coverage-remainder_sequences-2026-12-20T110749Z"
   },
   "sympy-bench:benchmarks.polys:TimeSUBRESULTANTS_SparseNonMonicQuadratic.time_op[0]": {
    "function": "remainder_sequences::subresultants_sparse_non_monic_1",
-   "untranslated": "Mathematica's Subresultants gives coefficients, not SymPy's subresultant sequence; no pseudo-remainder built-in",
-   "run": "mathematica-workloads-2026-12-19"
+   "notes": "Wolfram Language subresultant PRS, not scalar Subresultants",
+   "verin": {
+    "instructions": 144997,
+    "seconds": 1e-05,
+    "samples": 3,
+    "spread": 0.000993123995668876
+   },
+   "mathematica": {
+    "instructions": 1737432,
+    "seconds": 0.000146,
+    "samples": 3,
+    "spread": 0.020149277784684522
+   },
+   "check": true,
+   "check_detail": "all polynomials agree exactly",
+   "run": "mathematica-coverage-remainder_sequences-2026-12-20T110749Z"
   },
   "sympy-bench:benchmarks.polys:TimeSUBRESULTANTS_SparseNonMonicQuadratic.time_op[1]": {
    "function": "remainder_sequences::subresultants_sparse_non_monic_1",
-   "untranslated": "Mathematica's Subresultants gives coefficients, not SymPy's subresultant sequence; no pseudo-remainder built-in",
-   "run": "mathematica-workloads-2026-12-19"
+   "notes": "Wolfram Language subresultant PRS, not scalar Subresultants",
+   "verin": {
+    "instructions": 144997,
+    "seconds": 1e-05,
+    "samples": 3,
+    "spread": 0.000993123995668876
+   },
+   "mathematica": {
+    "instructions": 1737432,
+    "seconds": 0.000146,
+    "samples": 3,
+    "spread": 0.020149277784684522
+   },
+   "check": true,
+   "check_detail": "all polynomials agree exactly",
+   "run": "mathematica-coverage-remainder_sequences-2026-12-20T110749Z"
   },
   "sympy-bench:benchmarks.polys:TimeSUBRESULTANTS_SparseNonMonicQuadratic.time_op[2]": {
    "function": "remainder_sequences::subresultants_sparse_non_monic_1",
-   "untranslated": "Mathematica's Subresultants gives coefficients, not SymPy's subresultant sequence; no pseudo-remainder built-in",
-   "run": "mathematica-workloads-2026-12-19"
+   "notes": "Wolfram Language subresultant PRS, not scalar Subresultants",
+   "verin": {
+    "instructions": 144997,
+    "seconds": 1e-05,
+    "samples": 3,
+    "spread": 0.000993123995668876
+   },
+   "mathematica": {
+    "instructions": 1737432,
+    "seconds": 0.000146,
+    "samples": 3,
+    "spread": 0.020149277784684522
+   },
+   "check": true,
+   "check_detail": "all polynomials agree exactly",
+   "run": "mathematica-coverage-remainder_sequences-2026-12-20T110749Z"
   },
   "sympy-bench:benchmarks.polys:TimeSUBRESULTANTS_SparseNonMonicQuadratic.time_op[3]": {
    "function": "remainder_sequences::subresultants_sparse_non_monic_3",
-   "untranslated": "Mathematica's Subresultants gives coefficients, not SymPy's subresultant sequence; no pseudo-remainder built-in",
-   "run": "mathematica-workloads-2026-12-19"
+   "notes": "Wolfram Language subresultant PRS, not scalar Subresultants",
+   "verin": {
+    "instructions": 177307,
+    "seconds": 1.1875e-05,
+    "samples": 3,
+    "spread": 0.0012971851083149566
+   },
+   "mathematica": {
+    "instructions": 2690579,
+    "seconds": 0.000217,
+    "samples": 3,
+    "spread": 0.0038954440661285172
+   },
+   "check": true,
+   "check_detail": "all polynomials agree exactly",
+   "run": "mathematica-coverage-remainder_sequences-2026-12-20T110749Z"
   },
   "sympy-bench:benchmarks.polys:TimeSUBRESULTANTS_SparseNonMonicQuadratic.time_op[4]": {
    "function": "remainder_sequences::subresultants_sparse_non_monic_3",
-   "untranslated": "Mathematica's Subresultants gives coefficients, not SymPy's subresultant sequence; no pseudo-remainder built-in",
-   "run": "mathematica-workloads-2026-12-19"
+   "notes": "Wolfram Language subresultant PRS, not scalar Subresultants",
+   "verin": {
+    "instructions": 177307,
+    "seconds": 1.1875e-05,
+    "samples": 3,
+    "spread": 0.0012971851083149566
+   },
+   "mathematica": {
+    "instructions": 2690579,
+    "seconds": 0.000217,
+    "samples": 3,
+    "spread": 0.0038954440661285172
+   },
+   "check": true,
+   "check_detail": "all polynomials agree exactly",
+   "run": "mathematica-coverage-remainder_sequences-2026-12-20T110749Z"
   },
   "sympy-bench:benchmarks.polys:TimeSUBRESULTANTS_SparseNonMonicQuadratic.time_op[5]": {
    "function": "remainder_sequences::subresultants_sparse_non_monic_3",
-   "untranslated": "Mathematica's Subresultants gives coefficients, not SymPy's subresultant sequence; no pseudo-remainder built-in",
-   "run": "mathematica-workloads-2026-12-19"
+   "notes": "Wolfram Language subresultant PRS, not scalar Subresultants",
+   "verin": {
+    "instructions": 177307,
+    "seconds": 1.1875e-05,
+    "samples": 3,
+    "spread": 0.0012971851083149566
+   },
+   "mathematica": {
+    "instructions": 2690579,
+    "seconds": 0.000217,
+    "samples": 3,
+    "spread": 0.0038954440661285172
+   },
+   "check": true,
+   "check_detail": "all polynomials agree exactly",
+   "run": "mathematica-coverage-remainder_sequences-2026-12-20T110749Z"
   },
   "sympy-bench:benchmarks.polys:TimeSUBRESULTANTS_SparseNonMonicQuadratic.time_op[6]": {
    "function": "remainder_sequences::subresultants_sparse_non_monic_5",
-   "untranslated": "Mathematica's Subresultants gives coefficients, not SymPy's subresultant sequence; no pseudo-remainder built-in",
-   "run": "mathematica-workloads-2026-12-19"
+   "notes": "Wolfram Language subresultant PRS, not scalar Subresultants",
+   "verin": {
+    "instructions": 210749,
+    "seconds": 1.3959e-05,
+    "samples": 3,
+    "spread": 0.002083046657398137
+   },
+   "mathematica": {
+    "instructions": 3709428,
+    "seconds": 0.000282,
+    "samples": 3,
+    "spread": 0.007435647760247671
+   },
+   "check": true,
+   "check_detail": "all polynomials agree exactly",
+   "run": "mathematica-coverage-remainder_sequences-2026-12-20T110749Z"
   },
   "sympy-bench:benchmarks.polys:TimeSUBRESULTANTS_SparseNonMonicQuadratic.time_op[7]": {
    "function": "remainder_sequences::subresultants_sparse_non_monic_5",
-   "untranslated": "Mathematica's Subresultants gives coefficients, not SymPy's subresultant sequence; no pseudo-remainder built-in",
-   "run": "mathematica-workloads-2026-12-19"
+   "notes": "Wolfram Language subresultant PRS, not scalar Subresultants",
+   "verin": {
+    "instructions": 210749,
+    "seconds": 1.3959e-05,
+    "samples": 3,
+    "spread": 0.002083046657398137
+   },
+   "mathematica": {
+    "instructions": 3709428,
+    "seconds": 0.000282,
+    "samples": 3,
+    "spread": 0.007435647760247671
+   },
+   "check": true,
+   "check_detail": "all polynomials agree exactly",
+   "run": "mathematica-coverage-remainder_sequences-2026-12-20T110749Z"
   },
   "sympy-bench:benchmarks.polys:TimeSUBRESULTANTS_SparseNonMonicQuadratic.time_op[8]": {
    "function": "remainder_sequences::subresultants_sparse_non_monic_5",
-   "untranslated": "Mathematica's Subresultants gives coefficients, not SymPy's subresultant sequence; no pseudo-remainder built-in",
-   "run": "mathematica-workloads-2026-12-19"
+   "notes": "Wolfram Language subresultant PRS, not scalar Subresultants",
+   "verin": {
+    "instructions": 210749,
+    "seconds": 1.3959e-05,
+    "samples": 3,
+    "spread": 0.002083046657398137
+   },
+   "mathematica": {
+    "instructions": 3709428,
+    "seconds": 0.000282,
+    "samples": 3,
+    "spread": 0.007435647760247671
+   },
+   "check": true,
+   "check_detail": "all polynomials agree exactly",
+   "run": "mathematica-coverage-remainder_sequences-2026-12-20T110749Z"
   },
   "sympy-bench:benchmarks.printing:TimeNestedLogPrinting.time_str[0]": {
    "function": "printing::nested_logarithm_text_10",
-   "untranslated": "printing, not CAS work (one-line text and LaTeX differ in form)",
-   "run": "mathematica-workloads-2026-12-19"
+   "notes": "compare decoded expressions, not printer spelling or byte length",
+   "verin": {
+    "instructions": 24207,
+    "seconds": 2.125e-06,
+    "samples": 3,
+    "spread": 0.007725038212087413
+   },
+   "mathematica": {
+    "instructions": 76283,
+    "seconds": 9e-06,
+    "samples": 3,
+    "spread": 0.14172227101713356
+   },
+   "check": true,
+   "check_detail": "both print the input expression",
+   "run": "mathematica-coverage-printing-2026-12-20T111144Z"
   },
   "sympy-bench:benchmarks.printing:TimeNestedLogPrinting.time_str[1]": {
    "function": "printing::nested_logarithm_text_50",
-   "untranslated": "printing, not CAS work (one-line text and LaTeX differ in form)",
-   "run": "mathematica-workloads-2026-12-19"
+   "notes": "compare decoded expressions, not printer spelling or byte length",
+   "verin": {
+    "instructions": 112356,
+    "seconds": 8.959e-06,
+    "samples": 3,
+    "spread": 0.06626259389796718
+   },
+   "mathematica": {
+    "instructions": 201391,
+    "seconds": 1.7e-05,
+    "samples": 3,
+    "spread": 0.006122418578784553
+   },
+   "check": true,
+   "check_detail": "both print the input expression",
+   "run": "mathematica-coverage-printing-2026-12-20T111144Z"
   },
   "sympy-bench:benchmarks.printing:TimeNestedLogPrinting.time_str[2]": {
    "function": "printing::nested_logarithm_text_100",
-   "untranslated": "printing, not CAS work (one-line text and LaTeX differ in form)",
-   "run": "mathematica-workloads-2026-12-19"
+   "notes": "compare decoded expressions, not printer spelling or byte length",
+   "verin": {
+    "instructions": 204384,
+    "seconds": 1.5417e-05,
+    "samples": 3,
+    "spread": 0.036543956474087994
+   },
+   "mathematica": {
+    "instructions": 359700,
+    "seconds": 2.8e-05,
+    "samples": 3,
+    "spread": 0.004642757853767028
+   },
+   "check": true,
+   "check_detail": "both print the input expression",
+   "run": "mathematica-coverage-printing-2026-12-20T111144Z"
   },
   "sympy-bench:benchmarks.printing:TimePolyPrintin.time_str[0]": {
    "function": "printing::binomial_text_10",
-   "untranslated": "printing, not CAS work (one-line text and LaTeX differ in form)",
-   "run": "mathematica-workloads-2026-12-19"
+   "notes": "compare decoded expressions, not printer spelling or byte length",
+   "verin": {
+    "instructions": 53488,
+    "seconds": 3.625e-06,
+    "samples": 3,
+    "spread": 0.18923870774753215
+   },
+   "mathematica": {
+    "instructions": 137838,
+    "seconds": 1.2e-05,
+    "samples": 3,
+    "spread": 0.008517244881672688
+   },
+   "check": true,
+   "check_detail": "both print the input expression",
+   "run": "mathematica-coverage-printing-2026-12-20T111144Z"
   },
   "sympy-bench:benchmarks.printing:TimePolyPrintin.time_str[1]": {
    "function": "printing::binomial_text_50",
-   "untranslated": "printing, not CAS work (one-line text and LaTeX differ in form)",
-   "run": "mathematica-workloads-2026-12-19"
+   "notes": "compare decoded expressions, not printer spelling or byte length",
+   "verin": {
+    "instructions": 265536,
+    "seconds": 1.4625e-05,
+    "samples": 3,
+    "spread": 0.0010620028922631959
+   },
+   "mathematica": {
+    "instructions": 555235,
+    "seconds": 4.1e-05,
+    "samples": 3,
+    "spread": 0.003058164560951669
+   },
+   "check": true,
+   "check_detail": "both print the input expression",
+   "run": "mathematica-coverage-printing-2026-12-20T111144Z"
   },
   "sympy-bench:benchmarks.printing:TimePolyPrintin.time_str[2]": {
    "function": "printing::binomial_text_500",
-   "untranslated": "printing, not CAS work (one-line text and LaTeX differ in form)",
-   "run": "mathematica-workloads-2026-12-19"
+   "notes": "compare decoded expressions, not printer spelling or byte length",
+   "verin": {
+    "instructions": 3271412,
+    "seconds": 0.000190334,
+    "samples": 3,
+    "spread": 0.010637608469981769
+   },
+   "mathematica": {
+    "instructions": 10599211,
+    "seconds": 0.000743,
+    "samples": 3,
+    "spread": 0.0017406956046067958
+   },
+   "check": true,
+   "check_detail": "both print the input expression",
+   "run": "mathematica-coverage-printing-2026-12-20T111144Z"
   },
   "sympy-bench:benchmarks.printing:TimeNestedLogPrinting.time_latex[0]": {
    "function": "printing::nested_logarithm_latex_10",
-   "untranslated": "printing, not CAS work (one-line text and LaTeX differ in form)",
-   "run": "mathematica-workloads-2026-12-19"
+   "notes": "compare decoded mathematical meaning, not layout or byte length",
+   "verin": {
+    "instructions": 15785,
+    "seconds": 1.292e-06,
+    "samples": 3,
+    "spread": 0.0
+   },
+   "mathematica": {
+    "instructions": 8014774,
+    "seconds": 0.00063,
+    "samples": 3,
+    "spread": 0.013101929012595988
+   },
+   "check": true,
+   "check_detail": "both print the input expression",
+   "run": "mathematica-coverage-printing-2026-12-20T111144Z"
   },
   "sympy-bench:benchmarks.printing:TimeNestedLogPrinting.time_latex[1]": {
    "function": "printing::nested_logarithm_latex_50",
-   "untranslated": "printing, not CAS work (one-line text and LaTeX differ in form)",
-   "run": "mathematica-workloads-2026-12-19"
+   "notes": "compare decoded mathematical meaning, not layout or byte length",
+   "verin": {
+    "instructions": 55030,
+    "seconds": 3.75e-06,
+    "samples": 3,
+    "spread": 0.0
+   },
+   "mathematica": {
+    "instructions": 37363992,
+    "seconds": 0.002346,
+    "samples": 3,
+    "spread": 0.007457634612490015
+   },
+   "check": true,
+   "check_detail": "both print the input expression",
+   "run": "mathematica-coverage-printing-2026-12-20T111144Z"
   },
   "sympy-bench:benchmarks.printing:TimeNestedLogPrinting.time_latex[2]": {
    "function": "printing::nested_logarithm_latex_100",
-   "untranslated": "printing, not CAS work (one-line text and LaTeX differ in form)",
-   "run": "mathematica-workloads-2026-12-19"
+   "notes": "compare decoded mathematical meaning, not layout or byte length",
+   "verin": {
+    "instructions": 102776,
+    "seconds": 6.792e-06,
+    "samples": 3,
+    "spread": 9.729898030668638e-06
+   },
+   "mathematica": {
+    "instructions": 108968848,
+    "seconds": 0.00645,
+    "samples": 3,
+    "spread": 0.009899994537888479
+   },
+   "check": true,
+   "check_detail": "both print the input expression",
+   "run": "mathematica-coverage-printing-2026-12-20T111144Z"
   },
   "sympy-bench:benchmarks.printing:TimePolyPrintin.time_latex[0]": {
    "function": "printing::binomial_latex_10",
-   "untranslated": "printing, not CAS work (one-line text and LaTeX differ in form)",
-   "run": "mathematica-workloads-2026-12-19"
+   "notes": "compare decoded mathematical meaning, not layout or byte length",
+   "verin": {
+    "instructions": 48618,
+    "seconds": 3.042e-06,
+    "samples": 3,
+    "spread": 0.0
+   },
+   "mathematica": {
+    "instructions": 59834516,
+    "seconds": 0.004406,
+    "samples": 3,
+    "spread": 0.0015751276403739942
+   },
+   "check": true,
+   "check_detail": "both print the input expression",
+   "run": "mathematica-coverage-printing-2026-12-20T111144Z"
   },
   "sympy-bench:benchmarks.printing:TimePolyPrintin.time_latex[1]": {
    "function": "printing::binomial_latex_50",
-   "untranslated": "printing, not CAS work (one-line text and LaTeX differ in form)",
-   "run": "mathematica-workloads-2026-12-19"
+   "notes": "compare decoded mathematical meaning, not layout or byte length",
+   "verin": {
+    "instructions": 238756,
+    "seconds": 1.4417e-05,
+    "samples": 3,
+    "spread": 0.0
+   },
+   "mathematica": {
+    "instructions": 325071035,
+    "seconds": 0.0217,
+    "samples": 3,
+    "spread": 0.000962525006265169
+   },
+   "check": true,
+   "check_detail": "both print the input expression",
+   "run": "mathematica-coverage-printing-2026-12-20T111144Z"
   },
   "sympy-bench:benchmarks.printing:TimePolyPrintin.time_latex[2]": {
    "function": "printing::binomial_latex_500",
-   "untranslated": "printing, not CAS work (one-line text and LaTeX differ in form)",
-   "run": "mathematica-workloads-2026-12-19"
+   "notes": "compare decoded mathematical meaning, not layout or byte length",
+   "verin": {
+    "instructions": 2973473,
+    "seconds": 0.000180125,
+    "samples": 3,
+    "spread": 0.0003843989839490723
+   },
+   "mathematica": {
+    "instructions": 15575722540,
+    "seconds": 1.151054,
+    "samples": 3,
+    "spread": 0.02775216198734367
+   },
+   "check": true,
+   "check_detail": "both print the input expression",
+   "run": "mathematica-coverage-printing-2026-12-20T111144Z"
   },
   "sympy-bench:benchmarks.printing:TimeMatrixPrinting.time_str[0]": {
    "function": "printing::matrix_text_10",
-   "untranslated": "printing, not CAS work (one-line text and LaTeX differ in form)",
-   "run": "mathematica-workloads-2026-12-19"
+   "notes": "compare decoded expressions, not printer spelling or byte length",
+   "verin": {
+    "instructions": 147647,
+    "seconds": 7.583e-06,
+    "samples": 3,
+    "spread": 0.00022350606514185862
+   },
+   "mathematica": {
+    "instructions": 555487,
+    "seconds": 4.7e-05,
+    "samples": 3,
+    "spread": 0.056593583648222194
+   },
+   "check": true,
+   "check_detail": "both print the input expression",
+   "run": "mathematica-coverage-printing-2026-12-20T111144Z"
   },
   "sympy-bench:benchmarks.printing:TimeMatrixPrinting.time_latex[0]": {
    "function": "printing::matrix_latex_10",
-   "untranslated": "printing, not CAS work (one-line text and LaTeX differ in form)",
-   "run": "mathematica-workloads-2026-12-19"
+   "notes": "compare decoded mathematical meaning, not layout or byte length",
+   "verin": {
+    "instructions": 105621,
+    "seconds": 5.625e-06,
+    "samples": 3,
+    "spread": 0.062373959723918536
+   },
+   "mathematica": {
+    "instructions": 97698549,
+    "seconds": 0.00703,
+    "samples": 3,
+    "spread": 0.0008044950595939761
+   },
+   "check": true,
+   "check_detail": "both print the input expression",
+   "run": "mathematica-coverage-printing-2026-12-20T111144Z"
   },
   "sympy-bench:benchmarks.printing:TimeMatrixPrinting.time_str[1]": {
    "function": "printing::matrix_text_20",
-   "untranslated": "printing, not CAS work (one-line text and LaTeX differ in form)",
-   "run": "mathematica-workloads-2026-12-19"
+   "notes": "compare decoded expressions, not printer spelling or byte length",
+   "verin": {
+    "instructions": 560168,
+    "seconds": 2.6916e-05,
+    "samples": 3,
+    "spread": 0.0
+   },
+   "mathematica": {
+    "instructions": 2135312,
+    "seconds": 0.000128,
+    "samples": 3,
+    "spread": 0.05526780161400301
+   },
+   "check": true,
+   "check_detail": "both print the input expression",
+   "run": "mathematica-coverage-printing-2026-12-20T111144Z"
   },
   "sympy-bench:benchmarks.printing:TimeMatrixPrinting.time_latex[1]": {
    "function": "printing::matrix_latex_20",
-   "untranslated": "printing, not CAS work (one-line text and LaTeX differ in form)",
-   "run": "mathematica-workloads-2026-12-19"
+   "notes": "compare decoded mathematical meaning, not layout or byte length",
+   "verin": {
+    "instructions": 403939,
+    "seconds": 1.9709e-05,
+    "samples": 3,
+    "spread": 1.2378106595302755e-05
+   },
+   "mathematica": {
+    "instructions": 377677166,
+    "seconds": 0.027732,
+    "samples": 3,
+    "spread": 0.0005805805056268613
+   },
+   "check": true,
+   "check_detail": "both print the input expression",
+   "run": "mathematica-coverage-printing-2026-12-20T111144Z"
   },
   "sympy-bench:benchmarks.printing:TimeMatrixPrinting.time_str[2]": {
    "function": "printing::matrix_text_30",
-   "untranslated": "printing, not CAS work (one-line text and LaTeX differ in form)",
-   "run": "mathematica-workloads-2026-12-19"
+   "notes": "compare decoded expressions, not printer spelling or byte length",
+   "verin": {
+    "instructions": 1239904,
+    "seconds": 5.9917e-05,
+    "samples": 3,
+    "spread": 0.0027316630964977933
+   },
+   "mathematica": {
+    "instructions": 4741826,
+    "seconds": 0.000293,
+    "samples": 3,
+    "spread": 0.001578927611430702
+   },
+   "check": true,
+   "check_detail": "both print the input expression",
+   "run": "mathematica-coverage-printing-2026-12-20T111144Z"
   },
   "sympy-bench:benchmarks.printing:TimeMatrixPrinting.time_latex[2]": {
    "function": "printing::matrix_latex_30",
-   "untranslated": "printing, not CAS work (one-line text and LaTeX differ in form)",
-   "run": "mathematica-workloads-2026-12-19"
+   "notes": "compare decoded mathematical meaning, not layout or byte length",
+   "verin": {
+    "instructions": 901484,
+    "seconds": 4.5208e-05,
+    "samples": 3,
+    "spread": 0.0072569230291386205
+   },
+   "mathematica": {
+    "instructions": 842823625,
+    "seconds": 0.059531,
+    "samples": 3,
+    "spread": 0.0007785151964623678
+   },
+   "check": true,
+   "check_detail": "both print the input expression",
+   "run": "mathematica-coverage-printing-2026-12-20T111144Z"
   },
   "sympy-bench:benchmarks.printing:TimeNestedAtan2Printing.time_str[0]": {
    "function": "printing::nested_arctan2_text_2",
-   "untranslated": "printing, not CAS work (one-line text and LaTeX differ in form)",
-   "run": "mathematica-workloads-2026-12-19"
+   "notes": "compare decoded expressions, not printer spelling or byte length",
+   "verin": {
+    "instructions": 6854,
+    "seconds": 6.66e-07,
+    "samples": 3,
+    "spread": 0.007440910417274584
+   },
+   "mathematica": {
+    "instructions": 43683,
+    "seconds": 1e-05,
+    "samples": 3,
+    "spread": 0.34931208937115127
+   },
+   "check": true,
+   "check_detail": "both print the input expression",
+   "run": "mathematica-coverage-printing-2026-12-20T111144Z"
   },
   "sympy-bench:benchmarks.printing:TimeNestedAtan2Printing.time_str[1]": {
    "function": "printing::nested_arctan2_text_5",
-   "untranslated": "printing, not CAS work (one-line text and LaTeX differ in form)",
-   "run": "mathematica-workloads-2026-12-19"
+   "notes": "compare decoded expressions, not printer spelling or byte length",
+   "verin": {
+    "instructions": 13255,
+    "seconds": 8.75e-07,
+    "samples": 3,
+    "spread": 0.022255752546208978
+   },
+   "mathematica": {
+    "instructions": 171362,
+    "seconds": 2.1e-05,
+    "samples": 3,
+    "spread": 0.006244091455515225
+   },
+   "check": true,
+   "check_detail": "both print the input expression",
+   "run": "mathematica-coverage-printing-2026-12-20T111144Z"
   },
   "sympy-bench:benchmarks.printing:TimeNestedAtan2Printing.time_str[2]": {
    "function": "printing::nested_arctan2_text_10",
-   "untranslated": "printing, not CAS work (one-line text and LaTeX differ in form)",
-   "run": "mathematica-workloads-2026-12-19"
+   "notes": "compare decoded expressions, not printer spelling or byte length",
+   "verin": {
+    "instructions": 31155,
+    "seconds": 2.792e-06,
+    "samples": 3,
+    "spread": 0.6947520462205103
+   },
+   "mathematica": {
+    "instructions": 4431760,
+    "seconds": 0.000369,
+    "samples": 3,
+    "spread": 0.005537303464086503
+   },
+   "check": true,
+   "check_detail": "both print the input expression",
+   "run": "mathematica-coverage-printing-2026-12-20T111144Z"
   },
   "sympy-bench:benchmarks.printing:TimeNestedAtan2Printing.time_latex[0]": {
    "function": "printing::nested_arctan2_latex_2",
-   "untranslated": "printing, not CAS work (one-line text and LaTeX differ in form)",
-   "run": "mathematica-workloads-2026-12-19"
+   "notes": "compare decoded mathematical meaning, not layout or byte length",
+   "verin": {
+    "instructions": 6793,
+    "seconds": 4.58e-07,
+    "samples": 3,
+    "spread": 0.0020609450905343736
+   },
+   "mathematica": {
+    "instructions": 7747897,
+    "seconds": 0.000805,
+    "samples": 3,
+    "spread": 0.0071691711957451165
+   },
+   "check": true,
+   "check_detail": "both print the input expression",
+   "run": "mathematica-coverage-printing-2026-12-20T111144Z"
   },
   "sympy-bench:benchmarks.printing:TimeNestedAtan2Printing.time_latex[1]": {
    "function": "printing::nested_arctan2_latex_5",
-   "untranslated": "printing, not CAS work (one-line text and LaTeX differ in form)",
-   "run": "mathematica-workloads-2026-12-19"
+   "notes": "compare decoded mathematical meaning, not layout or byte length",
+   "verin": {
+    "instructions": 12697,
+    "seconds": 7.92e-07,
+    "samples": 3,
+    "spread": 0.0
+   },
+   "mathematica": {
+    "instructions": 37908967,
+    "seconds": 0.003349,
+    "samples": 3,
+    "spread": 0.002543883614660352
+   },
+   "check": true,
+   "check_detail": "both print the input expression",
+   "run": "mathematica-coverage-printing-2026-12-20T111144Z"
   },
   "sympy-bench:benchmarks.printing:TimeNestedAtan2Printing.time_latex[2]": {
    "function": "printing::nested_arctan2_latex_10",
-   "untranslated": "printing, not CAS work (one-line text and LaTeX differ in form)",
-   "run": "mathematica-workloads-2026-12-19"
+   "notes": "compare decoded mathematical meaning, not layout or byte length",
+   "verin": {
+    "instructions": 33100,
+    "seconds": 2.666e-06,
+    "samples": 3,
+    "spread": 0.39574018126888216
+   },
+   "mathematica": {
+    "instructions": 996138659,
+    "seconds": 0.170451,
+    "samples": 3,
+    "spread": 0.008754497098581133
+   },
+   "check": true,
+   "check_detail": "both print the input expression",
+   "run": "mathematica-coverage-printing-2026-12-20T111144Z"
   },
   "sympy-bench:benchmarks.solve:TimeSolve01.time_solve[0]": {
    "function": "solving::cubic_fit",
-   "untranslated": "real-symbol assumptions; not translated in this pass",
-   "run": "mathematica-workloads-2026-12-19"
+   "notes": "compares complete coefficient and data conditions at real abscissas from all order cells",
+   "verin": {
+    "instructions": 4080000,
+    "seconds": 0.0003105,
+    "samples": 3,
+    "spread": 0.020717156862745098
+   },
+   "mathematica": {
+    "instructions": 688614620,
+    "seconds": 0.058845,
+    "samples": 3,
+    "spread": 0.0005197783921578662
+   },
+   "check": true,
+   "check_detail": "same solution condition in all 13 sampled order cells",
+   "run": "mathematica-coverage-solving-2026-12-20T111218Z"
   },
   "sympy-bench:benchmarks.solve:TimeRationalSystem.time_solve[0]": {
    "function": "solving::rational_1",
@@ -9708,33 +11773,117 @@
   },
   "sympy-bench:benchmarks.solve:TimeRationalSystemSymbol.time_solve[0]": {
    "function": "solving::rational_symbol_1",
-   "untranslated": "Verin's complete case split (y = 0) has no Solve counterpart; Reduce differs in form",
-   "run": "mathematica-workloads-2026-12-19"
+   "notes": "Reduce, not generic Solve: includes the y = 0 case",
+   "verin": {
+    "instructions": 278071,
+    "seconds": 2.2125e-05,
+    "samples": 3,
+    "spread": 0.0014420777427347692
+   },
+   "mathematica": {
+    "instructions": 1130878,
+    "seconds": 0.000179,
+    "samples": 3,
+    "spread": 0.011185998843376562
+   },
+   "check": true,
+   "check_detail": "same solution condition, including exceptional parameters",
+   "run": "mathematica-coverage-solving-2026-12-20T111218Z"
   },
   "sympy-bench:benchmarks.solve:TimeRationalSystemSymbol.time_linsolve[0]": {
    "function": "solving::rational_symbol_gauss_1",
-   "untranslated": "Verin's complete case split (y = 0) has no Solve counterpart; Reduce differs in form",
-   "run": "mathematica-workloads-2026-12-19"
+   "notes": "Reduce, not generic Solve: includes the y = 0 case",
+   "verin": {
+    "instructions": 279095,
+    "seconds": 2.0042e-05,
+    "samples": 3,
+    "spread": 0.0008778372955445279
+   },
+   "mathematica": {
+    "instructions": 1134649,
+    "seconds": 0.000165,
+    "samples": 3,
+    "spread": 0.08421987768904746
+   },
+   "check": true,
+   "check_detail": "same solution condition, including exceptional parameters",
+   "run": "mathematica-coverage-solving-2026-12-20T111218Z"
   },
   "sympy-bench:benchmarks.solve:TimeRationalSystemSymbol.time_solve[1]": {
    "function": "solving::rational_symbol_3",
-   "untranslated": "Verin's complete case split (y = 0) has no Solve counterpart; Reduce differs in form",
-   "run": "mathematica-workloads-2026-12-19"
+   "notes": "Reduce, not generic Solve: includes the y = 0 case",
+   "verin": {
+    "instructions": 700123,
+    "seconds": 5.0583e-05,
+    "samples": 3,
+    "spread": 0.010415312737904626
+   },
+   "mathematica": {
+    "instructions": 2944521,
+    "seconds": 0.000321,
+    "samples": 3,
+    "spread": 0.05817550630476061
+   },
+   "check": true,
+   "check_detail": "same solution condition, including exceptional parameters",
+   "run": "mathematica-coverage-solving-2026-12-20T111218Z"
   },
   "sympy-bench:benchmarks.solve:TimeRationalSystemSymbol.time_linsolve[1]": {
    "function": "solving::rational_symbol_gauss_3",
-   "untranslated": "Verin's complete case split (y = 0) has no Solve counterpart; Reduce differs in form",
-   "run": "mathematica-workloads-2026-12-19"
+   "notes": "Reduce, not generic Solve: includes the y = 0 case",
+   "verin": {
+    "instructions": 700502,
+    "seconds": 5.1667e-05,
+    "samples": 3,
+    "spread": 0.011086335228164945
+   },
+   "mathematica": {
+    "instructions": 2982064,
+    "seconds": 0.000301,
+    "samples": 3,
+    "spread": 0.03595697476647047
+   },
+   "check": true,
+   "check_detail": "same solution condition, including exceptional parameters",
+   "run": "mathematica-coverage-solving-2026-12-20T111218Z"
   },
   "sympy-bench:benchmarks.solve:TimeRationalSystemSymbol.time_solve[2]": {
    "function": "solving::rational_symbol_5",
-   "untranslated": "Verin's complete case split (y = 0) has no Solve counterpart; Reduce differs in form",
-   "run": "mathematica-workloads-2026-12-19"
+   "notes": "Reduce, not generic Solve: includes the y = 0 case",
+   "verin": {
+    "instructions": 1458140,
+    "seconds": 0.00011,
+    "samples": 3,
+    "spread": 0.005994623287201503
+   },
+   "mathematica": {
+    "instructions": 6217771,
+    "seconds": 0.000563,
+    "samples": 3,
+    "spread": 0.008505298763817452
+   },
+   "check": true,
+   "check_detail": "same solution condition, including exceptional parameters",
+   "run": "mathematica-coverage-solving-2026-12-20T111218Z"
   },
   "sympy-bench:benchmarks.solve:TimeRationalSystemSymbol.time_linsolve[2]": {
    "function": "solving::rational_symbol_gauss_5",
-   "untranslated": "Verin's complete case split (y = 0) has no Solve counterpart; Reduce differs in form",
-   "run": "mathematica-workloads-2026-12-19"
+   "notes": "Reduce, not generic Solve: includes the y = 0 case",
+   "verin": {
+    "instructions": 1458189,
+    "seconds": 9.3917e-05,
+    "samples": 3,
+    "spread": 0.0011877746986158858
+   },
+   "mathematica": {
+    "instructions": 6189727,
+    "seconds": 0.000513,
+    "samples": 3,
+    "spread": 0.015680820818107163
+   },
+   "check": true,
+   "check_detail": "same solution condition, including exceptional parameters",
+   "run": "mathematica-coverage-solving-2026-12-20T111218Z"
   },
   "sympy-bench:benchmarks.solve:TimeSparseSystem.time_solve[0]": {
    "function": "solving::sparse_10",
@@ -10129,8 +12278,22 @@
   },
   "sympy-test:series/tests/test_gruntz.py::test_gruntz_evaluation": {
    "function": "limits::gruntz_evaluation",
-   "untranslated": "not translated in this pass",
-   "run": "mathematica-workloads-2026-12-19"
+   "notes": "",
+   "verin": {
+    "instructions": 39471681,
+    "seconds": 0.003262375,
+    "samples": 3,
+    "spread": 0.0042643230725339515
+   },
+   "mathematica": {
+    "instructions": 13406622616,
+    "seconds": 1.585068,
+    "samples": 3,
+    "spread": 0.004562543733199389
+   },
+   "check": true,
+   "check_detail": "all limits agree",
+   "run": "mathematica-coverage-limits-2026-12-20T110737Z"
   },
   "sympy-test:polys/numberfields/tests/test_minpoly.py::test_minpoly_issue_23677": {
    "function": "minimal::cubic_pair",
@@ -10172,53 +12335,193 @@
   },
   "sympy-test:polys/tests/test_ring_series.py::test_rs_series[sin(a)*cos(a)]": {
    "function": "series::sine_times_cosine",
-   "untranslated": "single series items besides ring_series_test: not translated in this pass",
-   "run": "mathematica-workloads-2026-12-19"
+   "notes": "compare the polynomial and the local series precision",
+   "verin": {
+    "instructions": 69179,
+    "seconds": 7.166e-06,
+    "samples": 3,
+    "spread": 0.03258214197950245
+   },
+   "mathematica": {
+    "instructions": 1707079,
+    "seconds": 0.000127,
+    "samples": 3,
+    "spread": 0.005938213755778145
+   },
+   "check": true,
+   "check_detail": "same terms and order",
+   "run": "mathematica-coverage-series-2026-12-20T111206Z"
   },
   "sympy-test:polys/tests/test_ring_series.py::test_rs_series[(sin(a) - a)*(cos(a**2) + a**4/2)]": {
    "function": "series::sine_minus_identity_times_cosine",
-   "untranslated": "single series items besides ring_series_test: not translated in this pass",
-   "run": "mathematica-workloads-2026-12-19"
+   "notes": "compare the polynomial and the local series precision",
+   "verin": {
+    "instructions": 173160,
+    "seconds": 1.7166e-05,
+    "samples": 3,
+    "spread": 0.09912797412797412
+   },
+   "mathematica": {
+    "instructions": 3046429,
+    "seconds": 0.000589,
+    "samples": 3,
+    "spread": 0.3981005301617074
+   },
+   "check": true,
+   "check_detail": "same terms and order",
+   "run": "mathematica-coverage-series-2026-12-20T111206Z"
   },
   "sympy-test:polys/tests/test_ring_series.py::test_rs_series[sin(a**2/2 + a/3) + cos(a/5)*sin(a/2)**3]": {
    "function": "series::sine_plus_cubed_sine",
-   "untranslated": "single series items besides ring_series_test: not translated in this pass",
-   "run": "mathematica-workloads-2026-12-19"
+   "notes": "compare the polynomial and the local series precision",
+   "verin": {
+    "instructions": 191097,
+    "seconds": 1.6583e-05,
+    "samples": 3,
+    "spread": 0.042397316546047295
+   },
+   "mathematica": {
+    "instructions": 3064485,
+    "seconds": 0.000508,
+    "samples": 3,
+    "spread": 0.039602739122560564
+   },
+   "check": true,
+   "check_detail": "same terms and order",
+   "run": "mathematica-coverage-series-2026-12-20T111206Z"
   },
   "sympy-test:polys/tests/test_ring_series.py::test_rs_series[sin(x**2 + a)*(cos(x**3 - 1) - a - a**2)]": {
    "function": "series::sine_with_parameter",
-   "untranslated": "single series items besides ring_series_test: not translated in this pass",
-   "run": "mathematica-workloads-2026-12-19"
+   "notes": "compare the polynomial and the local series precision",
+   "verin": {
+    "instructions": 240245,
+    "seconds": 2.5333e-05,
+    "samples": 3,
+    "spread": 0.040479510499698224
+   },
+   "mathematica": {
+    "instructions": 508217835,
+    "seconds": 0.225504,
+    "samples": 3,
+    "spread": 0.025179049452288504
+   },
+   "check": true,
+   "check_detail": "same terms and order",
+   "run": "mathematica-coverage-series-2026-12-20T111206Z"
   },
   "sympy-test:polys/tests/test_ring_series.py::test_rs_series[sin(a**2 - a/3 + 2)**5*exp(a**3 - a/2)]": {
    "function": "series::fifth_power_of_sine_times_exponential",
-   "untranslated": "single series items besides ring_series_test: not translated in this pass",
-   "run": "mathematica-workloads-2026-12-19"
+   "notes": "compare the polynomial and the local series precision",
+   "verin": {
+    "instructions": 4630190,
+    "seconds": 0.000399459,
+    "samples": 3,
+    "spread": 0.004313645876303132
+   },
+   "mathematica": {
+    "instructions": 161623876,
+    "seconds": 0.055708,
+    "samples": 3,
+    "spread": 0.13258994605475247
+   },
+   "check": true,
+   "check_detail": "same terms and order",
+   "run": "mathematica-coverage-series-2026-12-20T111206Z"
   },
   "sympy-test:polys/tests/test_ring_series.py::test_rs_series[sin(a + b + c)]": {
    "function": "series::sine_of_three_symbols",
-   "untranslated": "single series items besides ring_series_test: not translated in this pass",
-   "run": "mathematica-workloads-2026-12-19"
+   "notes": "compare the polynomial and the local series precision",
+   "verin": {
+    "instructions": 107009,
+    "seconds": 1.2708e-05,
+    "samples": 3,
+    "spread": 0.08924482987412274
+   },
+   "mathematica": {
+    "instructions": 98313971,
+    "seconds": 0.036026,
+    "samples": 3,
+    "spread": 0.05280687929897573
+   },
+   "check": true,
+   "check_detail": "same terms and order",
+   "run": "mathematica-coverage-series-2026-12-20T111206Z"
   },
   "sympy-test:polys/tests/test_ring_series.py::test_rs_series[tan(sin(a**2 + 4) + b + c)]": {
    "function": "series::tangent_of_sine",
-   "untranslated": "single series items besides ring_series_test: not translated in this pass",
-   "run": "mathematica-workloads-2026-12-19"
+   "notes": "compare the polynomial and order away from the tangent poles at the center",
+   "verin": {
+    "instructions": 817020,
+    "seconds": 6.6417e-05,
+    "samples": 3,
+    "spread": 0.002528701867763335
+   },
+   "mathematica": {
+    "instructions": 981508659,
+    "seconds": 0.164851,
+    "samples": 3,
+    "spread": 0.045822245771955025
+   },
+   "check": true,
+   "check_detail": "same terms and order",
+   "run": "mathematica-coverage-series-2026-12-20T111206Z"
   },
   "sympy-test:polys/tests/test_ring_series.py::test_rs_series[tan(a**(2/5) + a**(2/3) + a)]": {
    "function": "series::tangent_of_puiseux_sum",
-   "untranslated": "single series items besides ring_series_test: not translated in this pass",
-   "run": "mathematica-workloads-2026-12-19"
+   "notes": "compare the same germ and order in the integer coordinate t = a^(1/15)",
+   "verin": {
+    "instructions": 445076,
+    "seconds": 4.0875e-05,
+    "samples": 3,
+    "spread": 0.04398574625457225
+   },
+   "mathematica": {
+    "instructions": 4440139,
+    "seconds": 0.000475,
+    "samples": 3,
+    "spread": 0.04234462029229265
+   },
+   "check": true,
+   "check_detail": "same terms and order",
+   "run": "mathematica-coverage-series-2026-12-20T111206Z"
   },
   "sympy-test:polys/tests/test_ring_series.py::test_rs_series[cos(a**(2/5) + a**(2/3) + a)]": {
    "function": "series::cosine_of_puiseux_sum",
-   "untranslated": "single series items besides ring_series_test: not translated in this pass",
-   "run": "mathematica-workloads-2026-12-19"
+   "notes": "compare the same germ and order in the integer coordinate t = a^(1/15)",
+   "verin": {
+    "instructions": 259726,
+    "seconds": 2.0625e-05,
+    "samples": 3,
+    "spread": 0.00028876585324534316
+   },
+   "mathematica": {
+    "instructions": 2293959,
+    "seconds": 0.000407,
+    "samples": 3,
+    "spread": 0.010914318869692092
+   },
+   "check": true,
+   "check_detail": "same terms and order",
+   "run": "mathematica-coverage-series-2026-12-20T111206Z"
   },
   "sympy-test:simplify/tests/test_simplify.py::test_issue_17141_slow": {
    "function": "simplification::issue_17141_slow",
-   "untranslated": "not translated in this pass",
-   "run": "mathematica-workloads-2026-12-19"
+   "notes": "same principal-branch logarithmic form in setup",
+   "verin": {
+    "instructions": 55843,
+    "seconds": 5.625e-06,
+    "samples": 3,
+    "spread": 0.0019519008649248786
+   },
+   "mathematica": {
+    "instructions": 23076395,
+    "seconds": 0.002344,
+    "samples": 3,
+    "spread": 0.004768812459658452
+   },
+   "check": true,
+   "check_detail": "both preserve the exact constant",
+   "run": "mathematica-coverage-simplification-2026-12-20T110744Z"
   },
   "sympy-test:integrals/tests/test_manual.py::test_issue_9858": {
    "function": "transcendental::nested",
@@ -10887,318 +13190,1200 @@
   },
   "verin:integrate:finite-affine-parts": {
    "function": "integration::finite_affine_parts",
-   "untranslated": "not translated in this pass",
-   "run": "mathematica-workloads-2026-12-19"
+   "notes": "both rate branches; checked at zero and nonzero rate",
+   "verin": {
+    "instructions": 12699227,
+    "seconds": 0.000944542,
+    "samples": 3,
+    "spread": 0.005595379939267169
+   },
+   "mathematica": {
+    "instructions": 3965921195,
+    "seconds": 0.361765,
+    "samples": 3,
+    "spread": 0.0035093092665448183
+   },
+   "check": true,
+   "check_detail": "same exact rate specializations",
+   "run": "mathematica-coverage-integration-2026-12-20T111212Z"
   },
   "verin:integrate:chebyshev-binomial": {
    "function": "integration::elementary_coordinate::<0>",
-   "untranslated": "not translated in this pass",
-   "run": "mathematica-workloads-2026-12-19"
+   "notes": "compares a generic real branch; Verin checks completeness and derivative independently",
+   "verin": {
+    "instructions": 26942937,
+    "seconds": 0.002055458,
+    "samples": 3,
+    "spread": 0.013598443258060545
+   },
+   "mathematica": {
+    "instructions": 114703700,
+    "seconds": 0.010509,
+    "samples": 3,
+    "spread": 6.967517176865262e-05
+   },
+   "check": true,
+   "check_detail": "both checked against the shared derivative",
+   "run": "mathematica-coverage-integration-2026-12-20T111212Z"
   },
   "verin:integrate:euler-conic": {
    "function": "integration::elementary_coordinate::<1>",
-   "untranslated": "not translated in this pass",
-   "run": "mathematica-workloads-2026-12-19"
+   "notes": "compares a generic real branch; Verin checks completeness and derivative independently",
+   "verin": {
+    "instructions": 53549034,
+    "seconds": 0.004169459,
+    "samples": 3,
+    "spread": 0.019121894897301043
+   },
+   "mathematica": {
+    "instructions": 396882875,
+    "seconds": 0.034509,
+    "samples": 3,
+    "spread": 0.00030641029800038616
+   },
+   "check": true,
+   "check_detail": "both checked against the shared derivative",
+   "run": "mathematica-coverage-integration-2026-12-20T111212Z"
   },
   "verin:integrate:pole-aligned-trig": {
    "function": "integration::elementary_coordinate::<2>",
-   "untranslated": "not translated in this pass",
-   "run": "mathematica-workloads-2026-12-19"
+   "notes": "compares a generic real branch; Verin checks completeness and derivative independently",
+   "verin": {
+    "instructions": 1755964,
+    "seconds": 0.000139125,
+    "samples": 3,
+    "spread": 0.0006719955534395921
+   },
+   "mathematica": {
+    "instructions": 776388733,
+    "seconds": 0.090818,
+    "samples": 3,
+    "spread": 0.0015547649633395697
+   },
+   "check": true,
+   "check_detail": "both checked against the shared derivative",
+   "run": "mathematica-coverage-integration-2026-12-20T111212Z"
   },
   "verin:integrate:commensurate-exponentials": {
    "function": "integration::elementary_coordinate::<3>",
-   "untranslated": "not translated in this pass",
-   "run": "mathematica-workloads-2026-12-19"
+   "notes": "compares a generic real branch; Verin checks completeness and derivative independently",
+   "verin": {
+    "instructions": 1087524,
+    "seconds": 8.1666e-05,
+    "samples": 3,
+    "spread": 9.011295382906492e-05
+   },
+   "mathematica": {
+    "instructions": 97122950,
+    "seconds": 0.008023,
+    "samples": 3,
+    "spread": 0.00650809103306685
+   },
+   "check": true,
+   "check_detail": "both checked against the shared derivative",
+   "run": "mathematica-coverage-integration-2026-12-20T111212Z"
   },
   "verin:integrate:osr-inverse-wave": {
    "function": "integration::elementary_coordinate::<4>",
-   "untranslated": "not translated in this pass",
-   "run": "mathematica-workloads-2026-12-19"
+   "notes": "compares a generic real branch; Verin checks completeness and derivative independently",
+   "verin": {
+    "instructions": 6411357,
+    "seconds": 0.000472458,
+    "samples": 3,
+    "spread": 0.0015085729900861861
+   },
+   "mathematica": {
+    "instructions": 7973843,
+    "seconds": 0.001069,
+    "samples": 3,
+    "spread": 0.024895273207661602
+   },
+   "check": true,
+   "check_detail": "both checked against the shared derivative",
+   "run": "mathematica-coverage-integration-2026-12-20T111212Z"
   },
   "verin:integrate:osr-weighted-inverse-wave": {
    "function": "integration::elementary_coordinate::<5>",
-   "untranslated": "not translated in this pass",
-   "run": "mathematica-workloads-2026-12-19"
+   "notes": "compares a generic real branch; Verin checks completeness and derivative independently",
+   "verin": {
+    "instructions": 26751613,
+    "seconds": 0.002082583,
+    "samples": 3,
+    "spread": 0.00037952851665430415
+   },
+   "mathematica": {
+    "instructions": 14110077,
+    "seconds": 0.001472,
+    "samples": 3,
+    "spread": 0.007244255293574939
+   },
+   "check": true,
+   "check_detail": "both checked against the shared derivative",
+   "run": "mathematica-coverage-integration-2026-12-20T111212Z"
   },
   "verin:gcd:mathematica-trial": {
    "function": "modular_gcd::mathematica_trial",
-   "untranslated": "not translated in this pass",
-   "run": "mathematica-workloads-2026-12-19"
+   "notes": "same expanded inputs, exact gcd up to a unit",
+   "verin": {
+    "instructions": 5101323,
+    "seconds": 0.0004365,
+    "samples": 3,
+    "spread": 0.010698009124299716
+   },
+   "mathematica": {
+    "instructions": 22152674,
+    "seconds": 0.001486,
+    "samples": 3,
+    "spread": 0.0012858492839284323
+   },
+   "check": true,
+   "check_detail": "same exact gcd up to sign",
+   "run": "mathematica-coverage-modular_gcd-2026-12-20T110747Z"
   },
   "verin:gcd:height-small": {
    "function": "modular_gcd::height_small",
-   "untranslated": "not translated in this pass",
-   "run": "mathematica-workloads-2026-12-19"
+   "notes": "same expanded inputs, exact gcd up to a unit",
+   "verin": {
+    "instructions": 2366662,
+    "seconds": 0.000168542,
+    "samples": 3,
+    "spread": 0.00265352635906606
+   },
+   "mathematica": {
+    "instructions": 24797379,
+    "seconds": 0.001994,
+    "samples": 3,
+    "spread": 0.0004206089683913772
+   },
+   "check": true,
+   "check_detail": "same exact gcd up to sign",
+   "run": "mathematica-coverage-modular_gcd-2026-12-20T110747Z"
   },
   "verin:gcd:height-medium": {
    "function": "modular_gcd::height_medium",
-   "untranslated": "not translated in this pass",
-   "run": "mathematica-workloads-2026-12-19"
+   "notes": "same expanded inputs, exact gcd up to a unit",
+   "verin": {
+    "instructions": 6448511,
+    "seconds": 0.000444583,
+    "samples": 3,
+    "spread": 0.0019126896116018102
+   },
+   "mathematica": {
+    "instructions": 66647467,
+    "seconds": 0.005203,
+    "samples": 3,
+    "spread": 0.000631741938519584
+   },
+   "check": true,
+   "check_detail": "same exact gcd up to sign",
+   "run": "mathematica-coverage-modular_gcd-2026-12-20T110747Z"
   },
   "verin:gcd:height-large": {
    "function": "modular_gcd::height_large",
-   "untranslated": "not translated in this pass",
-   "run": "mathematica-workloads-2026-12-19"
+   "notes": "same expanded inputs, exact gcd up to a unit",
+   "verin": {
+    "instructions": 36868566,
+    "seconds": 0.002674917,
+    "samples": 3,
+    "spread": 0.01210936709607854
+   },
+   "mathematica": {
+    "instructions": 136183733,
+    "seconds": 0.011051,
+    "samples": 3,
+    "spread": 0.0007509193480545874
+   },
+   "check": true,
+   "check_detail": "same exact gcd up to sign",
+   "run": "mathematica-coverage-modular_gcd-2026-12-20T110747Z"
   },
   "verin:numeric:atan_real_1000": {
    "function": "numeric::atan_real_1000",
-   "untranslated": "not translated in this pass",
-   "run": "mathematica-workloads-2026-12-19"
+   "notes": "same decimal precision; Verin also guarantees an enclosure",
+   "verin": {
+    "instructions": 4296604,
+    "seconds": 0.00048,
+    "samples": 3,
+    "spread": 0.005888836858132609
+   },
+   "mathematica": {
+    "instructions": 6535451,
+    "seconds": 0.000525,
+    "samples": 3,
+    "spread": 0.0017426494361291974
+   },
+   "check": true,
+   "check_detail": "requested digits agree; independent value lies in the Verin enclosure",
+   "run": "mathematica-coverage-numeric-2026-12-20T110812Z"
   },
   "verin:numeric:atan_real_30000": {
    "function": "numeric::atan_real_30000",
-   "untranslated": "not translated in this pass",
-   "run": "mathematica-workloads-2026-12-19"
+   "notes": "same decimal precision; Verin also guarantees an enclosure",
+   "verin": {
+    "instructions": 410153970,
+    "seconds": 0.036777292,
+    "samples": 3,
+    "spread": 0.0013589067539685159
+   },
+   "mathematica": {
+    "instructions": 561257373,
+    "seconds": 0.039409,
+    "samples": 3,
+    "spread": 0.0003225311750158514
+   },
+   "check": true,
+   "check_detail": "requested digits agree; independent value lies in the Verin enclosure",
+   "run": "mathematica-coverage-numeric-2026-12-20T110812Z"
   },
   "verin:numeric:atan_coordinate_1000": {
    "function": "numeric::atan_coordinate_1000",
-   "untranslated": "not translated in this pass",
-   "run": "mathematica-workloads-2026-12-19"
+   "notes": "same decimal precision; Verin also guarantees an enclosure",
+   "verin": {
+    "instructions": 5411653,
+    "seconds": 0.000596792,
+    "samples": 3,
+    "spread": 0.00031081076336564816
+   },
+   "mathematica": {
+    "instructions": 4651007,
+    "seconds": 0.000394,
+    "samples": 3,
+    "spread": 0.0031296448274534955
+   },
+   "check": true,
+   "check_detail": "requested digits agree; independent value lies in the Verin enclosure",
+   "run": "mathematica-coverage-numeric-2026-12-20T110812Z"
   },
   "verin:numeric:atan_coordinate_30000": {
    "function": "numeric::atan_coordinate_30000",
-   "untranslated": "not translated in this pass",
-   "run": "mathematica-workloads-2026-12-19"
+   "notes": "same decimal precision; Verin also guarantees an enclosure",
+   "verin": {
+    "instructions": 1214727798,
+    "seconds": 0.090941625,
+    "samples": 3,
+    "spread": 0.0005181243082081835
+   },
+   "mathematica": {
+    "instructions": 648586911,
+    "seconds": 0.048951,
+    "samples": 3,
+    "spread": 0.00022684238226941338
+   },
+   "check": true,
+   "check_detail": "requested digits agree; independent value lies in the Verin enclosure",
+   "run": "mathematica-coverage-numeric-2026-12-20T110812Z"
   },
   "verin:numeric:atan_complex_30000": {
    "function": "numeric::atan_complex_30000",
-   "untranslated": "not translated in this pass",
-   "run": "mathematica-workloads-2026-12-19"
+   "notes": "same decimal precision; Verin also guarantees an enclosure",
+   "verin": {
+    "instructions": 1716741735,
+    "seconds": 0.124000958,
+    "samples": 3,
+    "spread": 0.0003961952960851156
+   },
+   "mathematica": {
+    "instructions": 725825685,
+    "seconds": 0.135511,
+    "samples": 3,
+    "spread": 0.001927961532526918
+   },
+   "check": true,
+   "check_detail": "requested digits agree; independent value lies in the Verin enclosure",
+   "run": "mathematica-coverage-numeric-2026-12-20T110812Z"
   },
   "verin:numeric:asin_complex_30000": {
    "function": "numeric::asin_complex_30000",
-   "untranslated": "not translated in this pass",
-   "run": "mathematica-workloads-2026-12-19"
+   "notes": "same decimal precision; Verin also guarantees an enclosure",
+   "verin": {
+    "instructions": 3400950015,
+    "seconds": 0.232190625,
+    "samples": 3,
+    "spread": 0.0007672735525341144
+   },
+   "mathematica": {
+    "instructions": 1073055718,
+    "seconds": 0.094957,
+    "samples": 3,
+    "spread": 0.000535312370424366
+   },
+   "check": true,
+   "check_detail": "requested digits agree; independent value lies in the Verin enclosure",
+   "run": "mathematica-coverage-numeric-2026-12-20T110812Z"
   },
   "verin:numeric:log_complex_30000": {
    "function": "numeric::log_complex_30000",
-   "untranslated": "not translated in this pass",
-   "run": "mathematica-workloads-2026-12-19"
+   "notes": "same decimal precision; Verin also guarantees an enclosure",
+   "verin": {
+    "instructions": 1764187163,
+    "seconds": 0.277717375,
+    "samples": 3,
+    "spread": 0.0009777902459434233
+   },
+   "mathematica": {
+    "instructions": 649195206,
+    "seconds": 0.044893,
+    "samples": 3,
+    "spread": 0.00010074011544687839
+   },
+   "check": true,
+   "check_detail": "requested digits agree; independent value lies in the Verin enclosure",
+   "run": "mathematica-coverage-numeric-2026-12-20T110812Z"
   },
   "verin:numeric:power_real_30000": {
    "function": "numeric::power_real_30000",
-   "untranslated": "not translated in this pass",
-   "run": "mathematica-workloads-2026-12-19"
+   "notes": "same decimal precision; Verin also guarantees an enclosure",
+   "verin": {
+    "instructions": 184293357,
+    "seconds": 0.012815125,
+    "samples": 3,
+    "spread": 0.00024001407712161867
+   },
+   "mathematica": {
+    "instructions": 47145999,
+    "seconds": 0.003136,
+    "samples": 3,
+    "spread": 0.0003269418471756214
+   },
+   "check": true,
+   "check_detail": "requested digits agree; independent value lies in the Verin enclosure",
+   "run": "mathematica-coverage-numeric-2026-12-20T110812Z"
   },
   "verin:numeric:power_complex_30000": {
    "function": "numeric::power_complex_30000",
-   "untranslated": "not translated in this pass",
-   "run": "mathematica-workloads-2026-12-19"
+   "notes": "same decimal precision; Verin also guarantees an enclosure",
+   "verin": {
+    "instructions": 4338355418,
+    "seconds": 0.314328583,
+    "samples": 3,
+    "spread": 7.187585385610285e-05
+   },
+   "mathematica": {
+    "instructions": 1250699453,
+    "seconds": 0.094089,
+    "samples": 3,
+    "spread": 0.0002019661873155069
+   },
+   "check": true,
+   "check_detail": "requested digits agree; independent value lies in the Verin enclosure",
+   "run": "mathematica-coverage-numeric-2026-12-20T110812Z"
   },
   "verin:numeric:neighbor_exp_real_50": {
    "function": "numeric::neighbor_exp_real_50",
-   "untranslated": "not translated in this pass",
-   "run": "mathematica-workloads-2026-12-19"
+   "notes": "same decimal precision; Verin also guarantees an enclosure",
+   "verin": {
+    "instructions": 51622,
+    "seconds": 4.375e-06,
+    "samples": 3,
+    "spread": 0.005443415598000852
+   },
+   "mathematica": {
+    "instructions": 746389,
+    "seconds": 0.000134,
+    "samples": 3,
+    "spread": 0.028702191484601194
+   },
+   "check": true,
+   "check_detail": "requested digits agree; independent value lies in the Verin enclosure",
+   "run": "mathematica-coverage-numeric-2026-12-20T110812Z"
   },
   "verin:numeric:neighbor_exp_real_250": {
    "function": "numeric::neighbor_exp_real_250",
-   "untranslated": "not translated in this pass",
-   "run": "mathematica-workloads-2026-12-19"
+   "notes": "same decimal precision; Verin also guarantees an enclosure",
+   "verin": {
+    "instructions": 228479,
+    "seconds": 1.5125e-05,
+    "samples": 3,
+    "spread": 0.00011379601626407679
+   },
+   "mathematica": {
+    "instructions": 1050078,
+    "seconds": 7.8e-05,
+    "samples": 3,
+    "spread": 0.006794733343618284
+   },
+   "check": true,
+   "check_detail": "requested digits agree; independent value lies in the Verin enclosure",
+   "run": "mathematica-coverage-numeric-2026-12-20T110812Z"
   },
   "verin:numeric:neighbor_exp_real_1000": {
    "function": "numeric::neighbor_exp_real_1000",
-   "untranslated": "not translated in this pass",
-   "run": "mathematica-workloads-2026-12-19"
+   "notes": "same decimal precision; Verin also guarantees an enclosure",
+   "verin": {
+    "instructions": 1036532,
+    "seconds": 5.8292e-05,
+    "samples": 3,
+    "spread": 0.0008296897732052652
+   },
+   "mathematica": {
+    "instructions": 2514140,
+    "seconds": 0.000195,
+    "samples": 3,
+    "spread": 0.0058151097393144375
+   },
+   "check": true,
+   "check_detail": "requested digits agree; independent value lies in the Verin enclosure",
+   "run": "mathematica-coverage-numeric-2026-12-20T110812Z"
   },
   "verin:numeric:neighbor_exp_real_30000": {
    "function": "numeric::neighbor_exp_real_30000",
-   "untranslated": "not translated in this pass",
-   "run": "mathematica-workloads-2026-12-19"
+   "notes": "same decimal precision; Verin also guarantees an enclosure",
+   "verin": {
+    "instructions": 133596585,
+    "seconds": 0.008397291,
+    "samples": 3,
+    "spread": 1.920707778570837e-05
+   },
+   "mathematica": {
+    "instructions": 239450872,
+    "seconds": 0.018743,
+    "samples": 3,
+    "spread": 0.0005804530960321581
+   },
+   "check": true,
+   "check_detail": "requested digits agree; independent value lies in the Verin enclosure",
+   "run": "mathematica-coverage-numeric-2026-12-20T110812Z"
   },
   "verin:numeric:neighbor_exp_complex_50": {
    "function": "numeric::neighbor_exp_complex_50",
-   "untranslated": "not translated in this pass",
-   "run": "mathematica-workloads-2026-12-19"
+   "notes": "same decimal precision; Verin also guarantees an enclosure",
+   "verin": {
+    "instructions": 132191,
+    "seconds": 9.708e-06,
+    "samples": 3,
+    "spread": 0.006414960171267333
+   },
+   "mathematica": {
+    "instructions": 871450,
+    "seconds": 7.3e-05,
+    "samples": 3,
+    "spread": 0.004121865855757645
+   },
+   "check": true,
+   "check_detail": "requested digits agree; independent value lies in the Verin enclosure",
+   "run": "mathematica-coverage-numeric-2026-12-20T110812Z"
   },
   "verin:numeric:neighbor_exp_complex_250": {
    "function": "numeric::neighbor_exp_complex_250",
-   "untranslated": "not translated in this pass",
-   "run": "mathematica-workloads-2026-12-19"
+   "notes": "same decimal precision; Verin also guarantees an enclosure",
+   "verin": {
+    "instructions": 719913,
+    "seconds": 5.0125e-05,
+    "samples": 3,
+    "spread": 5.834038279625455e-05
+   },
+   "mathematica": {
+    "instructions": 1228549,
+    "seconds": 9e-05,
+    "samples": 3,
+    "spread": 0.004035655069516967
+   },
+   "check": true,
+   "check_detail": "requested digits agree; independent value lies in the Verin enclosure",
+   "run": "mathematica-coverage-numeric-2026-12-20T110812Z"
   },
   "verin:numeric:neighbor_exp_complex_1000": {
    "function": "numeric::neighbor_exp_complex_1000",
-   "untranslated": "not translated in this pass",
-   "run": "mathematica-workloads-2026-12-19"
+   "notes": "same decimal precision; Verin also guarantees an enclosure",
+   "verin": {
+    "instructions": 2274719,
+    "seconds": 0.000131125,
+    "samples": 3,
+    "spread": 3.780686757353326e-05
+   },
+   "mathematica": {
+    "instructions": 3119685,
+    "seconds": 0.000225,
+    "samples": 3,
+    "spread": 0.0005997400378563862
+   },
+   "check": true,
+   "check_detail": "requested digits agree; independent value lies in the Verin enclosure",
+   "run": "mathematica-coverage-numeric-2026-12-20T110812Z"
   },
   "verin:numeric:neighbor_exp_complex_30000": {
    "function": "numeric::neighbor_exp_complex_30000",
-   "untranslated": "not translated in this pass",
-   "run": "mathematica-workloads-2026-12-19"
+   "notes": "same decimal precision; Verin also guarantees an enclosure",
+   "verin": {
+    "instructions": 331198021,
+    "seconds": 0.020603375,
+    "samples": 3,
+    "spread": 1.780807742205682e-05
+   },
+   "mathematica": {
+    "instructions": 384622209,
+    "seconds": 0.030462,
+    "samples": 3,
+    "spread": 0.00046598713180392553
+   },
+   "check": true,
+   "check_detail": "requested digits agree; independent value lies in the Verin enclosure",
+   "run": "mathematica-coverage-numeric-2026-12-20T110812Z"
   },
   "verin:numeric:neighbor_exp_algebraic_50": {
    "function": "numeric::neighbor_exp_algebraic_50",
-   "untranslated": "not translated in this pass",
-   "run": "mathematica-workloads-2026-12-19"
+   "notes": "same decimal precision; Verin also guarantees an enclosure",
+   "verin": {
+    "instructions": 68124,
+    "seconds": 5.417e-06,
+    "samples": 3,
+    "spread": 0.006356056602665727
+   },
+   "mathematica": {
+    "instructions": 740106,
+    "seconds": 6.1e-05,
+    "samples": 3,
+    "spread": 0.006477450527356892
+   },
+   "check": true,
+   "check_detail": "requested digits agree; independent value lies in the Verin enclosure",
+   "run": "mathematica-coverage-numeric-2026-12-20T110812Z"
   },
   "verin:numeric:neighbor_exp_algebraic_250": {
    "function": "numeric::neighbor_exp_algebraic_250",
-   "untranslated": "not translated in this pass",
-   "run": "mathematica-workloads-2026-12-19"
+   "notes": "same decimal precision; Verin also guarantees an enclosure",
+   "verin": {
+    "instructions": 261519,
+    "seconds": 1.7167e-05,
+    "samples": 3,
+    "spread": 0.001407163533051136
+   },
+   "mathematica": {
+    "instructions": 1035495,
+    "seconds": 7.5e-05,
+    "samples": 3,
+    "spread": 0.003484323922375289
+   },
+   "check": true,
+   "check_detail": "requested digits agree; independent value lies in the Verin enclosure",
+   "run": "mathematica-coverage-numeric-2026-12-20T110812Z"
   },
   "verin:numeric:neighbor_exp_algebraic_1000": {
    "function": "numeric::neighbor_exp_algebraic_1000",
-   "untranslated": "not translated in this pass",
-   "run": "mathematica-workloads-2026-12-19"
+   "notes": "same decimal precision; Verin also guarantees an enclosure",
+   "verin": {
+    "instructions": 4231656,
+    "seconds": 0.000267,
+    "samples": 3,
+    "spread": 0.00065671689759281
+   },
+   "mathematica": {
+    "instructions": 2375942,
+    "seconds": 0.000164,
+    "samples": 3,
+    "spread": 0.0045413566492784755
+   },
+   "check": true,
+   "check_detail": "requested digits agree; independent value lies in the Verin enclosure",
+   "run": "mathematica-coverage-numeric-2026-12-20T110812Z"
   },
   "verin:numeric:neighbor_exp_algebraic_30000": {
    "function": "numeric::neighbor_exp_algebraic_30000",
-   "untranslated": "not translated in this pass",
-   "run": "mathematica-workloads-2026-12-19"
+   "notes": "same decimal precision; Verin also guarantees an enclosure",
+   "verin": {
+    "instructions": 834671517,
+    "seconds": 0.05680725,
+    "samples": 3,
+    "spread": 0.00041674837695461936
+   },
+   "mathematica": {
+    "instructions": 236498097,
+    "seconds": 0.016445,
+    "samples": 3,
+    "spread": 2.737019909297621e-05
+   },
+   "check": true,
+   "check_detail": "requested digits agree; independent value lies in the Verin enclosure",
+   "run": "mathematica-coverage-numeric-2026-12-20T110812Z"
   },
   "verin:numeric:neighbor_sin_real_50": {
    "function": "numeric::neighbor_sin_real_50",
-   "untranslated": "not translated in this pass",
-   "run": "mathematica-workloads-2026-12-19"
+   "notes": "same decimal precision; Verin also guarantees an enclosure",
+   "verin": {
+    "instructions": 25962,
+    "seconds": 2.25e-06,
+    "samples": 3,
+    "spread": 0.003428087204375626
+   },
+   "mathematica": {
+    "instructions": 259759,
+    "seconds": 3.1e-05,
+    "samples": 3,
+    "spread": 0.04016415215642191
+   },
+   "check": true,
+   "check_detail": "requested digits agree; independent value lies in the Verin enclosure",
+   "run": "mathematica-coverage-numeric-2026-12-20T110812Z"
   },
   "verin:numeric:neighbor_sin_real_250": {
    "function": "numeric::neighbor_sin_real_250",
-   "untranslated": "not translated in this pass",
-   "run": "mathematica-workloads-2026-12-19"
+   "notes": "same decimal precision; Verin also guarantees an enclosure",
+   "verin": {
+    "instructions": 29137,
+    "seconds": 2.334e-06,
+    "samples": 3,
+    "spread": 0.0006520918419878505
+   },
+   "mathematica": {
+    "instructions": 399811,
+    "seconds": 3.7e-05,
+    "samples": 3,
+    "spread": 0.0031139713514635667
+   },
+   "check": true,
+   "check_detail": "requested digits agree; independent value lies in the Verin enclosure",
+   "run": "mathematica-coverage-numeric-2026-12-20T110812Z"
   },
   "verin:numeric:neighbor_sin_real_1000": {
    "function": "numeric::neighbor_sin_real_1000",
-   "untranslated": "not translated in this pass",
-   "run": "mathematica-workloads-2026-12-19"
+   "notes": "same decimal precision; Verin also guarantees an enclosure",
+   "verin": {
+    "instructions": 36327,
+    "seconds": 3.042e-06,
+    "samples": 3,
+    "spread": 0.00016516640515319185
+   },
+   "mathematica": {
+    "instructions": 1183138,
+    "seconds": 9.8e-05,
+    "samples": 3,
+    "spread": 0.006739704075095213
+   },
+   "check": true,
+   "check_detail": "requested digits agree; independent value lies in the Verin enclosure",
+   "run": "mathematica-coverage-numeric-2026-12-20T110812Z"
   },
   "verin:numeric:neighbor_sin_real_30000": {
    "function": "numeric::neighbor_sin_real_30000",
-   "untranslated": "not translated in this pass",
-   "run": "mathematica-workloads-2026-12-19"
+   "notes": "same decimal precision; Verin also guarantees an enclosure",
+   "verin": {
+    "instructions": 4514487,
+    "seconds": 0.000335416,
+    "samples": 3,
+    "spread": 0.00011009002794780448
+   },
+   "mathematica": {
+    "instructions": 214554798,
+    "seconds": 0.015207,
+    "samples": 3,
+    "spread": 3.2868060121405444e-05
+   },
+   "check": true,
+   "check_detail": "requested digits agree; independent value lies in the Verin enclosure",
+   "run": "mathematica-coverage-numeric-2026-12-20T110812Z"
   },
   "verin:numeric:neighbor_cos_complex_50": {
    "function": "numeric::neighbor_cos_complex_50",
-   "untranslated": "not translated in this pass",
-   "run": "mathematica-workloads-2026-12-19"
+   "notes": "same decimal precision; Verin also guarantees an enclosure",
+   "verin": {
+    "instructions": 56619,
+    "seconds": 4.375e-06,
+    "samples": 3,
+    "spread": 0.007735919037778837
+   },
+   "mathematica": {
+    "instructions": 1073625,
+    "seconds": 8.1e-05,
+    "samples": 3,
+    "spread": 0.006080335312609151
+   },
+   "check": true,
+   "check_detail": "requested digits agree; independent value lies in the Verin enclosure",
+   "run": "mathematica-coverage-numeric-2026-12-20T110812Z"
   },
   "verin:numeric:neighbor_cos_complex_250": {
    "function": "numeric::neighbor_cos_complex_250",
-   "untranslated": "not translated in this pass",
-   "run": "mathematica-workloads-2026-12-19"
+   "notes": "same decimal precision; Verin also guarantees an enclosure",
+   "verin": {
+    "instructions": 69503,
+    "seconds": 5.166e-06,
+    "samples": 3,
+    "spread": 0.004747996489360171
+   },
+   "mathematica": {
+    "instructions": 1627852,
+    "seconds": 0.000112,
+    "samples": 3,
+    "spread": 0.003172278560950258
+   },
+   "check": true,
+   "check_detail": "requested digits agree; independent value lies in the Verin enclosure",
+   "run": "mathematica-coverage-numeric-2026-12-20T110812Z"
   },
   "verin:numeric:neighbor_cos_complex_1000": {
    "function": "numeric::neighbor_cos_complex_1000",
-   "untranslated": "not translated in this pass",
-   "run": "mathematica-workloads-2026-12-19"
+   "notes": "same decimal precision; Verin also guarantees an enclosure",
+   "verin": {
+    "instructions": 70317,
+    "seconds": 5.541e-06,
+    "samples": 3,
+    "spread": 0.0014221312058250494
+   },
+   "mathematica": {
+    "instructions": 4595280,
+    "seconds": 0.00032,
+    "samples": 3,
+    "spread": 0.001340288295816577
+   },
+   "check": true,
+   "check_detail": "requested digits agree; independent value lies in the Verin enclosure",
+   "run": "mathematica-coverage-numeric-2026-12-20T110812Z"
   },
   "verin:numeric:neighbor_cos_complex_30000": {
    "function": "numeric::neighbor_cos_complex_30000",
-   "untranslated": "not translated in this pass",
-   "run": "mathematica-workloads-2026-12-19"
+   "notes": "same decimal precision; Verin also guarantees an enclosure",
+   "verin": {
+    "instructions": 4772320,
+    "seconds": 0.0003535,
+    "samples": 3,
+    "spread": 0.0010210966573909546
+   },
+   "mathematica": {
+    "instructions": 750622815,
+    "seconds": 0.053088,
+    "samples": 3,
+    "spread": 5.6033468686933e-05
+   },
+   "check": true,
+   "check_detail": "requested digits agree; independent value lies in the Verin enclosure",
+   "run": "mathematica-coverage-numeric-2026-12-20T110812Z"
   },
   "verin:numeric:neighbor_sin_algebraic_50": {
    "function": "numeric::neighbor_sin_algebraic_50",
-   "untranslated": "not translated in this pass",
-   "run": "mathematica-workloads-2026-12-19"
+   "notes": "same decimal precision; Verin also guarantees an enclosure",
+   "verin": {
+    "instructions": 47043,
+    "seconds": 4.125e-06,
+    "samples": 3,
+    "spread": 0.006249601428480326
+   },
+   "mathematica": {
+    "instructions": 276043,
+    "seconds": 3.4e-05,
+    "samples": 3,
+    "spread": 0.03354912097028361
+   },
+   "check": true,
+   "check_detail": "requested digits agree; independent value lies in the Verin enclosure",
+   "run": "mathematica-coverage-numeric-2026-12-20T110812Z"
   },
   "verin:numeric:neighbor_sin_algebraic_250": {
    "function": "numeric::neighbor_sin_algebraic_250",
-   "untranslated": "not translated in this pass",
-   "run": "mathematica-workloads-2026-12-19"
+   "notes": "same decimal precision; Verin also guarantees an enclosure",
+   "verin": {
+    "instructions": 77174,
+    "seconds": 5.75e-06,
+    "samples": 3,
+    "spread": 0.0034856298753466195
+   },
+   "mathematica": {
+    "instructions": 408770,
+    "seconds": 4.6e-05,
+    "samples": 3,
+    "spread": 0.004114783374513785
+   },
+   "check": true,
+   "check_detail": "requested digits agree; independent value lies in the Verin enclosure",
+   "run": "mathematica-coverage-numeric-2026-12-20T110812Z"
   },
   "verin:numeric:neighbor_sin_algebraic_1000": {
    "function": "numeric::neighbor_sin_algebraic_1000",
-   "untranslated": "not translated in this pass",
-   "run": "mathematica-workloads-2026-12-19"
+   "notes": "same decimal precision; Verin also guarantees an enclosure",
+   "verin": {
+    "instructions": 176196,
+    "seconds": 1.2542e-05,
+    "samples": 3,
+    "spread": 0.0030534177847397217
+   },
+   "mathematica": {
+    "instructions": 1177119,
+    "seconds": 9.7e-05,
+    "samples": 3,
+    "spread": 0.006765671100373029
+   },
+   "check": true,
+   "check_detail": "requested digits agree; independent value lies in the Verin enclosure",
+   "run": "mathematica-coverage-numeric-2026-12-20T110812Z"
   },
   "verin:numeric:neighbor_sin_algebraic_30000": {
    "function": "numeric::neighbor_sin_algebraic_30000",
-   "untranslated": "not translated in this pass",
-   "run": "mathematica-workloads-2026-12-19"
+   "notes": "same decimal precision; Verin also guarantees an enclosure",
+   "verin": {
+    "instructions": 37380978,
+    "seconds": 0.002456459,
+    "samples": 3,
+    "spread": 0.00014033875732197268
+   },
+   "mathematica": {
+    "instructions": 216139330,
+    "seconds": 0.015829,
+    "samples": 3,
+    "spread": 0.00021091950271151484
+   },
+   "check": true,
+   "check_detail": "requested digits agree; independent value lies in the Verin enclosure",
+   "run": "mathematica-coverage-numeric-2026-12-20T110812Z"
   },
   "verin:numeric:neighbor_sqrt_real_50": {
    "function": "numeric::neighbor_sqrt_real_50",
-   "untranslated": "not translated in this pass",
-   "run": "mathematica-workloads-2026-12-19"
+   "notes": "same decimal precision; Verin also guarantees an enclosure",
+   "verin": {
+    "instructions": 35450,
+    "seconds": 7.625e-06,
+    "samples": 3,
+    "spread": 0.0009308885754583921
+   },
+   "mathematica": {
+    "instructions": 52330,
+    "seconds": 9e-06,
+    "samples": 3,
+    "spread": 0.024307280718517104
+   },
+   "check": true,
+   "check_detail": "requested digits agree; independent value lies in the Verin enclosure",
+   "run": "mathematica-coverage-numeric-2026-12-20T110812Z"
   },
   "verin:numeric:neighbor_sqrt_real_250": {
    "function": "numeric::neighbor_sqrt_real_250",
-   "untranslated": "not translated in this pass",
-   "run": "mathematica-workloads-2026-12-19"
+   "notes": "same decimal precision; Verin also guarantees an enclosure",
+   "verin": {
+    "instructions": 59264,
+    "seconds": 1.0834e-05,
+    "samples": 3,
+    "spread": 8.43682505399568e-05
+   },
+   "mathematica": {
+    "instructions": 59020,
+    "seconds": 7e-06,
+    "samples": 3,
+    "spread": 0.027245001694340902
+   },
+   "check": true,
+   "check_detail": "requested digits agree; independent value lies in the Verin enclosure",
+   "run": "mathematica-coverage-numeric-2026-12-20T110812Z"
   },
   "verin:numeric:neighbor_sqrt_real_1000": {
    "function": "numeric::neighbor_sqrt_real_1000",
-   "untranslated": "not translated in this pass",
-   "run": "mathematica-workloads-2026-12-19"
+   "notes": "same decimal precision; Verin also guarantees an enclosure",
+   "verin": {
+    "instructions": 110926,
+    "seconds": 2.475e-05,
+    "samples": 3,
+    "spread": 0.16528135874366695
+   },
+   "mathematica": {
+    "instructions": 96093,
+    "seconds": 1.1e-05,
+    "samples": 3,
+    "spread": 0.01303945136482366
+   },
+   "check": true,
+   "check_detail": "requested digits agree; independent value lies in the Verin enclosure",
+   "run": "mathematica-coverage-numeric-2026-12-20T110812Z"
   },
   "verin:numeric:neighbor_sqrt_real_30000": {
    "function": "numeric::neighbor_sqrt_real_30000",
-   "untranslated": "not translated in this pass",
-   "run": "mathematica-workloads-2026-12-19"
+   "notes": "same decimal precision; Verin also guarantees an enclosure",
+   "verin": {
+    "instructions": 25119424,
+    "seconds": 0.001622042,
+    "samples": 3,
+    "spread": 5.0359434993413865e-05
+   },
+   "mathematica": {
+    "instructions": 5645256,
+    "seconds": 0.000379,
+    "samples": 3,
+    "spread": 0.0003087548199762774
+   },
+   "check": true,
+   "check_detail": "requested digits agree; independent value lies in the Verin enclosure",
+   "run": "mathematica-coverage-numeric-2026-12-20T110812Z"
   },
   "verin:numeric:neighbor_sqrt_complex_50": {
    "function": "numeric::neighbor_sqrt_complex_50",
-   "untranslated": "not translated in this pass",
-   "run": "mathematica-workloads-2026-12-19"
+   "notes": "same decimal precision; Verin also guarantees an enclosure",
+   "verin": {
+    "instructions": 112633,
+    "seconds": 8.459e-06,
+    "samples": 3,
+    "spread": 0.003134072607495139
+   },
+   "mathematica": {
+    "instructions": 118066,
+    "seconds": 1.3e-05,
+    "samples": 3,
+    "spread": 0.018947029627496486
+   },
+   "check": true,
+   "check_detail": "requested digits agree; independent value lies in the Verin enclosure",
+   "run": "mathematica-coverage-numeric-2026-12-20T110812Z"
   },
   "verin:numeric:neighbor_sqrt_complex_250": {
    "function": "numeric::neighbor_sqrt_complex_250",
-   "untranslated": "not translated in this pass",
-   "run": "mathematica-workloads-2026-12-19"
+   "notes": "same decimal precision; Verin also guarantees an enclosure",
+   "verin": {
+    "instructions": 179751,
+    "seconds": 1.3167e-05,
+    "samples": 3,
+    "spread": 3.8942759706482856e-05
+   },
+   "mathematica": {
+    "instructions": 134499,
+    "seconds": 1.3e-05,
+    "samples": 3,
+    "spread": 0.01733098387348605
+   },
+   "check": true,
+   "check_detail": "requested digits agree; independent value lies in the Verin enclosure",
+   "run": "mathematica-coverage-numeric-2026-12-20T110812Z"
   },
   "verin:numeric:neighbor_sqrt_complex_1000": {
    "function": "numeric::neighbor_sqrt_complex_1000",
-   "untranslated": "not translated in this pass",
-   "run": "mathematica-workloads-2026-12-19"
+   "notes": "same decimal precision; Verin also guarantees an enclosure",
+   "verin": {
+    "instructions": 414660,
+    "seconds": 2.9208e-05,
+    "samples": 3,
+    "spread": 0.0008778276178073603
+   },
+   "mathematica": {
+    "instructions": 189592,
+    "seconds": 2e-05,
+    "samples": 3,
+    "spread": 0.03226401957888519
+   },
+   "check": true,
+   "check_detail": "requested digits agree; independent value lies in the Verin enclosure",
+   "run": "mathematica-coverage-numeric-2026-12-20T110812Z"
   },
   "verin:numeric:neighbor_sqrt_complex_30000": {
    "function": "numeric::neighbor_sqrt_complex_30000",
-   "untranslated": "not translated in this pass",
-   "run": "mathematica-workloads-2026-12-19"
+   "notes": "same decimal precision; Verin also guarantees an enclosure",
+   "verin": {
+    "instructions": 111861995,
+    "seconds": 0.007055833,
+    "samples": 3,
+    "spread": 1.922011135238559e-06
+   },
+   "mathematica": {
+    "instructions": 19059052,
+    "seconds": 0.001244,
+    "samples": 3,
+    "spread": 0.000510203760396897
+   },
+   "check": true,
+   "check_detail": "requested digits agree; independent value lies in the Verin enclosure",
+   "run": "mathematica-coverage-numeric-2026-12-20T110812Z"
   },
   "verin:numeric:neighbor_cube_root_50": {
    "function": "numeric::neighbor_cube_root_50",
-   "untranslated": "not translated in this pass",
-   "run": "mathematica-workloads-2026-12-19"
+   "notes": "same decimal precision; Verin also guarantees an enclosure",
+   "verin": {
+    "instructions": 125495,
+    "seconds": 9.625e-06,
+    "samples": 3,
+    "spread": 0.00019124267899119486
+   },
+   "mathematica": {
+    "instructions": 215902,
+    "seconds": 2.9e-05,
+    "samples": 3,
+    "spread": 0.03528915897027355
+   },
+   "check": true,
+   "check_detail": "requested digits agree; independent value lies in the Verin enclosure",
+   "run": "mathematica-coverage-numeric-2026-12-20T110812Z"
   },
   "verin:numeric:neighbor_cube_root_250": {
    "function": "numeric::neighbor_cube_root_250",
-   "untranslated": "not translated in this pass",
-   "run": "mathematica-workloads-2026-12-19"
+   "notes": "same decimal precision; Verin also guarantees an enclosure",
+   "verin": {
+    "instructions": 765246,
+    "seconds": 5.5291e-05,
+    "samples": 3,
+    "spread": 0.00031231786902512394
+   },
+   "mathematica": {
+    "instructions": 318355,
+    "seconds": 3.6e-05,
+    "samples": 3,
+    "spread": 0.005707464936941464
+   },
+   "check": true,
+   "check_detail": "requested digits agree; independent value lies in the Verin enclosure",
+   "run": "mathematica-coverage-numeric-2026-12-20T110812Z"
   },
   "verin:numeric:neighbor_cube_root_1000": {
    "function": "numeric::neighbor_cube_root_1000",
-   "untranslated": "not translated in this pass",
-   "run": "mathematica-workloads-2026-12-19"
+   "notes": "same decimal precision; Verin also guarantees an enclosure",
+   "verin": {
+    "instructions": 8839631,
+    "seconds": 0.000758416,
+    "samples": 3,
+    "spread": 0.0002746720988692854
+   },
+   "mathematica": {
+    "instructions": 533956,
+    "seconds": 4.9e-05,
+    "samples": 3,
+    "spread": 0.005084688626029111
+   },
+   "check": true,
+   "check_detail": "requested digits agree; independent value lies in the Verin enclosure",
+   "run": "mathematica-coverage-numeric-2026-12-20T110812Z"
   },
   "verin:numeric:neighbor_cube_root_30000": {
    "function": "numeric::neighbor_cube_root_30000",
-   "untranslated": "not translated in this pass",
-   "run": "mathematica-workloads-2026-12-19"
+   "notes": "same decimal precision; Verin also guarantees an enclosure",
+   "verin": {
+    "instructions": 1244792522,
+    "seconds": 0.086388042,
+    "samples": 3,
+    "spread": 6.517230668260714e-05
+   },
+   "mathematica": {
+    "instructions": 32979374,
+    "seconds": 0.002126,
+    "samples": 3,
+    "spread": 0.00010864366315746321
+   },
+   "check": true,
+   "check_detail": "requested digits agree; independent value lies in the Verin enclosure",
+   "run": "mathematica-coverage-numeric-2026-12-20T110812Z"
   },
   "verin:numeric:neighbor_gamma_half_50": {
    "function": "numeric::neighbor_gamma_half_50",
-   "untranslated": "not translated in this pass",
-   "run": "mathematica-workloads-2026-12-19"
+   "notes": "same decimal precision; Verin also guarantees an enclosure",
+   "verin": {
+    "instructions": 89034,
+    "seconds": 7.084e-06,
+    "samples": 3,
+    "spread": 0.00332457263517308
+   },
+   "mathematica": {
+    "instructions": 188074,
+    "seconds": 2.8e-05,
+    "samples": 3,
+    "spread": 0.04481214840966853
+   },
+   "check": true,
+   "check_detail": "requested digits agree; independent value lies in the Verin enclosure",
+   "run": "mathematica-coverage-numeric-2026-12-20T110812Z"
   },
   "verin:numeric:neighbor_gamma_half_250": {
    "function": "numeric::neighbor_gamma_half_250",
-   "untranslated": "not translated in this pass",
-   "run": "mathematica-workloads-2026-12-19"
+   "notes": "same decimal precision; Verin also guarantees an enclosure",
+   "verin": {
+    "instructions": 181965,
+    "seconds": 1.3666e-05,
+    "samples": 3,
+    "spread": 0.0032643640260489656
+   },
+   "mathematica": {
+    "instructions": 256545,
+    "seconds": 2.7e-05,
+    "samples": 3,
+    "spread": 0.004919214952542439
+   },
+   "check": true,
+   "check_detail": "requested digits agree; independent value lies in the Verin enclosure",
+   "run": "mathematica-coverage-numeric-2026-12-20T110812Z"
   },
   "verin:numeric:neighbor_gamma_half_1000": {
    "function": "numeric::neighbor_gamma_half_1000",
-   "untranslated": "not translated in this pass",
-   "run": "mathematica-workloads-2026-12-19"
+   "notes": "same decimal precision; Verin also guarantees an enclosure",
+   "verin": {
+    "instructions": 226698,
+    "seconds": 1.6375e-05,
+    "samples": 3,
+    "spread": 0.0022232220840060343
+   },
+   "mathematica": {
+    "instructions": 590673,
+    "seconds": 5.3e-05,
+    "samples": 3,
+    "spread": 0.0020976073055650082
+   },
+   "check": true,
+   "check_detail": "requested digits agree; independent value lies in the Verin enclosure",
+   "run": "mathematica-coverage-numeric-2026-12-20T110812Z"
   },
   "verin:numeric:neighbor_gamma_half_30000": {
    "function": "numeric::neighbor_gamma_half_30000",
-   "untranslated": "not translated in this pass",
-   "run": "mathematica-workloads-2026-12-19"
+   "notes": "same decimal precision; Verin also guarantees an enclosure",
+   "verin": {
+    "instructions": 37028208,
+    "seconds": 0.002516667,
+    "samples": 3,
+    "spread": 0.0002317152372051059
+   },
+   "mathematica": {
+    "instructions": 57068037,
+    "seconds": 0.003755,
+    "samples": 3,
+    "spread": 0.00024617983618395705
+   },
+   "check": true,
+   "check_detail": "requested digits agree; independent value lies in the Verin enclosure",
+   "run": "mathematica-coverage-numeric-2026-12-20T110812Z"
   },
   "verin:numeric:neighbor_power_real_50": {
    "function": "numeric::neighbor_power_real_50",
-   "untranslated": "not translated in this pass",
-   "run": "mathematica-workloads-2026-12-19"
+   "notes": "same decimal precision; Verin also guarantees an enclosure",
+   "verin": {
+    "instructions": 171847,
+    "seconds": 1.3292e-05,
+    "samples": 3,
+    "spread": 0.003555488312277782
+   },
+   "mathematica": {
+    "instructions": 233836,
+    "seconds": 2.8e-05,
+    "samples": 3,
+    "spread": 0.020531483603893327
+   },
+   "check": true,
+   "check_detail": "requested digits agree; independent value lies in the Verin enclosure",
+   "run": "mathematica-coverage-numeric-2026-12-20T110812Z"
   },
   "verin:numeric:neighbor_power_real_250": {
    "function": "numeric::neighbor_power_real_250",
-   "untranslated": "not translated in this pass",
-   "run": "mathematica-workloads-2026-12-19"
+   "notes": "same decimal precision; Verin also guarantees an enclosure",
+   "verin": {
+    "instructions": 585115,
+    "seconds": 4.1625e-05,
+    "samples": 3,
+    "spread": 7.690795826461465e-05
+   },
+   "mathematica": {
+    "instructions": 343124,
+    "seconds": 3.5e-05,
+    "samples": 3,
+    "spread": 0.011258320607127453
+   },
+   "check": true,
+   "check_detail": "requested digits agree; independent value lies in the Verin enclosure",
+   "run": "mathematica-coverage-numeric-2026-12-20T110812Z"
   },
   "verin:numeric:neighbor_power_real_1000": {
    "function": "numeric::neighbor_power_real_1000",
-   "untranslated": "not translated in this pass",
-   "run": "mathematica-workloads-2026-12-19"
+   "notes": "same decimal precision; Verin also guarantees an enclosure",
+   "verin": {
+    "instructions": 928680,
+    "seconds": 6.0958e-05,
+    "samples": 3,
+    "spread": 7.968299091183185e-05
+   },
+   "mathematica": {
+    "instructions": 642053,
+    "seconds": 5.7e-05,
+    "samples": 3,
+    "spread": 0.0033564207316218444
+   },
+   "check": true,
+   "check_detail": "requested digits agree; independent value lies in the Verin enclosure",
+   "run": "mathematica-coverage-numeric-2026-12-20T110812Z"
   }
  }
 }
