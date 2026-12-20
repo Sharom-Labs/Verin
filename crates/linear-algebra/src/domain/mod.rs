@@ -23,6 +23,7 @@ pub(crate) mod adjugate;
 pub(crate) mod berkowitz;
 pub(crate) mod compute;
 mod denominator;
+mod determinant;
 pub(crate) mod echelon;
 pub(crate) mod elimination;
 mod gaussian;
@@ -83,6 +84,23 @@ pub(crate) fn read_matrix<'r>(
     entries: &[Expr],
     reach: Reach,
 ) -> Result<Option<ReadMatrix<'r>>, Error> {
+    let Some(read) = read_entries(ctx, entries)? else {
+        return Ok(None);
+    };
+    Ok(read
+        .packed_layout(rows, columns, reach)
+        .map(|layout| read.pack(rows, columns, layout)))
+}
+
+struct ReadEntries<'c, 'r> {
+    reader: Reader<'c, 'r>,
+    terms: Vec<Terms>,
+}
+
+fn read_entries<'c, 'r>(
+    ctx: &'c Ctx<'r>,
+    entries: &[Expr],
+) -> Result<Option<ReadEntries<'c, 'r>>, Error> {
     let mut reader = Reader {
         ctx,
         variables: Vec::new(),
@@ -95,27 +113,31 @@ pub(crate) fn read_matrix<'r>(
             None => return Ok(None),
         }
     }
-    let count = reader.variables.len();
-    let mut radices = Vec::with_capacity(count);
-    for variable in 0..count {
-        let Some(radix) = radix(&terms, rows, columns, variable, reach) else {
-            return Ok(None);
-        };
-        radices.push(radix);
+    Ok(Some(ReadEntries { reader, terms }))
+}
+
+impl<'r> ReadEntries<'_, 'r> {
+    fn packed_layout(&self, rows: usize, columns: usize, reach: Reach) -> Option<Layout> {
+        let count = self.reader.variables.len();
+        let mut radices = Vec::with_capacity(count);
+        for variable in 0..count {
+            radices.push(radix(&self.terms, rows, columns, variable, reach)?);
+        }
+        Layout::new(radices)
     }
-    let Some(layout) = Layout::new(radices) else {
-        return Ok(None);
-    };
-    Ok(Some(ReadMatrix {
-        domain: Domain {
-            variables: reader.variables,
-            imaginary: reader.imaginary,
-            arithmetic: Arithmetic::new(layout, ctx.run()),
-        },
-        rows,
-        columns,
-        terms,
-    }))
+
+    fn pack(self, rows: usize, columns: usize, layout: Layout) -> ReadMatrix<'r> {
+        ReadMatrix {
+            domain: Domain {
+                variables: self.reader.variables,
+                imaginary: self.reader.imaginary,
+                arithmetic: Arithmetic::new(layout, self.reader.ctx.run()),
+            },
+            rows,
+            columns,
+            terms: self.terms,
+        }
+    }
 }
 
 /// The degree of `variable` in an entry.
@@ -139,22 +161,8 @@ fn radix(
     variable: usize,
     reach: Reach,
 ) -> Option<u64> {
-    let at = |row: usize, column: usize| degree(&terms[row * columns + column], variable);
     let bound = match reach {
-        Reach::Minors => {
-            let by_rows: u64 = (0..rows)
-                .map(|row| {
-                    (0..columns)
-                        .map(|column| at(row, column))
-                        .max()
-                        .unwrap_or(0)
-                })
-                .sum();
-            let by_columns: u64 = (0..columns)
-                .map(|column| (0..rows).map(|row| at(row, column)).max().unwrap_or(0))
-                .sum();
-            by_rows.min(by_columns).checked_mul(2)?
-        }
+        Reach::Minors => minor_degree(terms, rows, columns, variable).checked_mul(2)?,
         Reach::Products => {
             let largest = terms
                 .iter()
@@ -173,6 +181,23 @@ fn radix(
         }
     };
     bound.checked_add(1)
+}
+
+/// An upper bound on the degree in any minor before multiplying by another minor.
+fn minor_degree(terms: &[Terms], rows: usize, columns: usize, variable: usize) -> u64 {
+    let at = |row: usize, column: usize| degree(&terms[row * columns + column], variable);
+    let by_rows: u64 = (0..rows)
+        .map(|row| {
+            (0..columns)
+                .map(|column| at(row, column))
+                .max()
+                .unwrap_or(0)
+        })
+        .sum();
+    let by_columns: u64 = (0..columns)
+        .map(|column| (0..rows).map(|row| at(row, column)).max().unwrap_or(0))
+        .sum();
+    by_rows.min(by_columns)
 }
 
 impl<'r> ReadMatrix<'r> {

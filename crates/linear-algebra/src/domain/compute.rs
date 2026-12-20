@@ -27,18 +27,14 @@ fn product(ctx: &Ctx<'_>, values: &[Integer]) -> Result<Integer, Error> {
 
 /// The determinant of a square matrix, expanded.
 pub(crate) fn determinant(ctx: &Ctx<'_>, dense: &Dense) -> Result<Option<Expr>, Error> {
-    let Some(read) = read_matrix(
-        ctx,
-        dense.rows,
-        dense.columns,
-        &dense.entries,
-        Reach::Minors,
-    )?
-    else {
+    let n = dense.rows;
+    let Some(read) = super::read_entries(ctx, &dense.entries)? else {
         return Ok(None);
     };
-    let (mut domain, entries, multipliers) = read.by_rows(ctx)?;
-    let n = dense.rows;
+    let Some(layout) = read.packed_layout(n, n, Reach::Minors) else {
+        return super::determinant::wide(ctx, read, n);
+    };
+    let (mut domain, entries, multipliers) = read.pack(n, n, layout).by_rows(ctx)?;
     let elimination = eliminate(&mut domain.arithmetic, n, n, entries, n, false)?;
     Ok(Some(determinant_expression(
         ctx,
