@@ -12,6 +12,7 @@ mod components;
 mod fu;
 mod fu_chains;
 mod gamma;
+mod hyperbolic;
 mod kronecker;
 mod logs;
 pub(crate) mod osr;
@@ -130,9 +131,9 @@ pub static METHODS: &[Method] = &[
     Method {
         name: "powers.combine",
         family: "powers",
-        description: "exp(a)·exp(b) to exp(a + b); x^a·y^a to (x·y)^a for nonnegative real x and y.",
+        description: "Combine exponential products and factor shifted exponential sums; combine like powers of nonnegative real bases.",
         run: powers::combine,
-        heads: &[B::Multiply],
+        heads: &[B::Multiply, B::Add],
         named: false,
         base_head: None,
         applies: None,
@@ -220,12 +221,12 @@ pub static METHODS: &[Method] = &[
     Method {
         name: "gamma.recurrence",
         family: "gamma",
-        description: "Contract a quotient of consecutive positive-real Gamma arguments.",
+        description: "Contract consecutive Gamma arguments and exact factorial ratios, preserving the poles.",
         run: gamma::recurrence,
         heads: &[B::Multiply],
         named: false,
         base_head: None,
-        applies: Some(gamma::applies),
+        applies: Some(gamma::recurrence_applies),
     },
     Method {
         name: "gamma.reflection",
@@ -422,6 +423,7 @@ pub(crate) fn applicable(
 pub(crate) struct SpecialHeads {
     pub(crate) bessel: Option<FunctionId>,
     pub(crate) gamma: Option<FunctionId>,
+    pub(crate) factorial: Option<FunctionId>,
     pub(crate) kronecker: Option<FunctionId>,
     seen: u64,
 }
@@ -444,6 +446,7 @@ impl SpecialHeads {
     pub(crate) fn observe(&mut self, ctx: &Ctx<'_>, head: FunctionId, name: &str) {
         let (id, mask) = match name {
             "gamma" => (&mut self.gamma, Self::GAMMA),
+            "factorial" => (&mut self.factorial, 1 << method_index("gamma.recurrence")),
             "bessel_j" => (&mut self.bessel, Self::BESSEL),
             "kronecker_delta" => (&mut self.kronecker, Self::KRONECKER),
             "conjugate" => {
@@ -470,6 +473,7 @@ pub(crate) struct Tools<'c, 'w> {
     pub(crate) measure: Measure,
     pub(crate) sinh: Option<FunctionId>,
     pub(crate) cosh: Option<FunctionId>,
+    pub(crate) tanh: Option<FunctionId>,
     pub(crate) special: SpecialHeads,
     pub(crate) matching_selected: bool,
     pub(crate) exploring: bool,
@@ -490,6 +494,11 @@ impl<'c, 'w> Tools<'c, 'w> {
             measure: Measure::new(ctx),
             sinh,
             cosh,
+            tanh: if methods & CHECKED_TRIG != 0 {
+                ctx.registry().function("tanh")
+            } else {
+                None
+            },
             special: SpecialHeads::default(),
             matching_selected: methods & MATCHING != 0,
             exploring: false,
@@ -502,6 +511,7 @@ impl<'c, 'w> Tools<'c, 'w> {
             measure: Measure::new(ctx),
             sinh: self.sinh,
             cosh: self.cosh,
+            tanh: self.tanh,
             special: self.special,
             matching_selected: self.matching_selected,
             exploring: self.exploring,
