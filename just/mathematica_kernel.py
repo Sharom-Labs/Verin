@@ -187,10 +187,10 @@ class Session:
     def run(self, code: str, timeout: float) -> list[dict]:
         import queue
 
+        wait_until_quiet()
         if self.process is None or self.process.poll() is not None:
             self.close()
             self._start()
-        wait_until_quiet()
         line = " ".join(code.split("\n"))
         self.process.stdin.write(f"({line}); WriteString[\"stdout\", \"\\n@@DONE\\n\"];\n")
         self.process.stdin.flush()

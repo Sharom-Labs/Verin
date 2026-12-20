@@ -70,12 +70,13 @@ def side_summary(samples: list[dict], key_seconds: str) -> dict:
 def run_size(name: str, n, sizes: list, plan: dict, options, session) -> dict:
     build, _, _ = SWEEPS[name]
     item = build(n)
-    warm = build(sizes[0]) if n == sizes[0] else None
+    warm = build(sizes[0]) if sizes and n == sizes[0] else None
     verin_samples, wolfram_samples, checks, row = [], [], [], {"n": n}
     for _ in range(plan["rounds"]):
         kernel.wait_until_quiet(None if options.no_wait else options.load)
         request = dict(item["verin"], repeats=plan["reps"], warm_up=plan["warm"])
-        result = verin.run(request, timeout=options.limit * (plan["reps"] + 1) + 30)
+        timeout = options.verin_timeout or options.limit * (plan["reps"] + 1) + 30
+        result = verin.run(request, timeout=timeout)
         if result.get("error"):
             row["verin_error"] = str(result["error"])[:300]
         else:
@@ -154,12 +155,43 @@ def run_record(version: str) -> dict:
     }
 
 
+def sweep_point(text: str) -> tuple[str, int]:
+    name, _, number = text.partition(":")
+    try:
+        n = int(number)
+        if n in SWEEPS[name][1]:
+            return name, n
+    except (ValueError, KeyError):
+        pass
+    raise argparse.ArgumentTypeError(f"unknown sweep point {text!r}; use NAME:SIZE")
+
+
+def retry_points(options, store, run_key):
+    """Retry selected outliers without running or replacing their neighbors."""
+    with kernel.Session() as session:
+        for name, n in dict.fromkeys(options.point):
+            _, _, title = SWEEPS[name]
+            print(f"{name}[{n}]: {title}", flush=True)
+            row = run_size(name, n, [], {"rounds": 1, "reps": 1, "warm": False}, options, session)
+            row["run"] = run_key
+            stored = store["sweeps"].setdefault(name, {"title": title, "rows": []})
+            stored["rows"] = sorted(
+                [old for old in stored["rows"] if old["n"] != n] + [row], key=lambda entry: entry["n"],
+            )
+            save_store(store)
+            print("  ", json.dumps(row), flush=True)
+
+
 def sweeps(options) -> None:
     verin.build()
     version = kernel.kernel_version()
     store = load_store()
-    run_key = f"{datetime.date.today().isoformat()}"
+    run_key = (datetime.datetime.now(datetime.timezone.utc).strftime("retry-%Y-%m-%dT%H%M%SZ")
+               if options.point else datetime.date.today().isoformat())
     store["runs"][run_key] = run_record(version)
+    if options.point:
+        retry_points(options, store, run_key)
+        return
     names = [n for n in SWEEPS if not options.only or any(o in n for o in options.only)]
     for name in names:
         _, sizes, title = SWEEPS[name]
@@ -206,6 +238,9 @@ def main() -> None:
     sweep.add_argument("--load", type=float, default=8.0, help="wait while the 1-minute load is above this")
     sweep.add_argument("--stop", type=float, default=30.0, help="stop a sweep after a size slower than this (s)")
     sweep.add_argument("--limit", type=float, default=120.0, help="time limit of one call (s)")
+    sweep.add_argument("--point", action="append", type=sweep_point, default=[],
+                       help="retry a single NAME:SIZE, preserving other stored sizes (repeatable)")
+    sweep.add_argument("--verin-timeout", type=float, help="override the Verin process timeout in seconds")
     sweep.add_argument("--sizes", type=int, default=None, help="only the first N sizes of each sweep")
     sweep.add_argument("--store", type=Path, default=None, help="write here instead (trial runs)")
     sweep.add_argument("--no-wait", action="store_true", help="ignore load (still wait for gates)")
@@ -223,6 +258,11 @@ def main() -> None:
     for command in (validate, report_parser):
         command.add_argument("--store", type=Path, help="use this results file instead of the default")
     options = parser.parse_args()
+    if options.command == "sweeps":
+        if options.point and (options.only or options.sizes is not None):
+            parser.error("--point cannot be combined with --only or --sizes")
+        if options.verin_timeout is not None and not 0 < options.verin_timeout < float("inf"):
+            parser.error("--verin-timeout must be a positive finite number of seconds")
     STORE = getattr(options, "store", None) or STORE
     if options.command == "report":
         from mathematica_report import report
