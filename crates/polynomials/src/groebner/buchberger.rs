@@ -8,7 +8,7 @@ use crate::{MonomialOrder, PolynomialError};
 use super::coefficients::Coefficients;
 use super::pairs::{Pair, select, update};
 use super::reduction::{Divisor, Divisors, Element, normalize, reduce, reduce_inner};
-use super::sparse::{Sparse, combine, compare, quotient_into};
+use super::sparse::{Sparse, combine, compare, divides, mask, quotient_into};
 
 /// The reduced Gröbner basis of the ideal the `inputs` generate, sorted by
 /// decreasing leading monomial, each element normalized (monic over a
@@ -46,6 +46,7 @@ fn attempt<R: Coefficients, const CHECK_GROWTH: bool>(
     sugar_first: bool,
 ) -> Result<Option<Vec<Element<R::Value>>>, PolynomialError> {
     let mut computation = Computation {
+        refresh_tails: sugar_first,
         ring,
         order,
         elements: Vec::new(),
@@ -103,6 +104,7 @@ fn top_degree<V: Clone>(polynomial: &Sparse<V>) -> u64 {
 
 struct Computation<'r, R: Coefficients> {
     ring: &'r R,
+    refresh_tails: bool,
     order: MonomialOrder,
     elements: Vec<Element<R::Value>>,
     basis: Vec<Divisor>,
@@ -141,7 +143,40 @@ impl<R: Coefficients> Computation<'_, R> {
         self.elements.push(element);
         let h = self.elements.len() - 1;
         update(&self.elements, &mut self.basis, &mut self.pairs, h)?;
+        if self.refresh_tails {
+            self.refresh_tails(h)?;
+        }
         Ok(Insertion::AddedOrZero)
+    }
+
+    /// Rewrite older active tails using the new divisor so the retry does
+    /// not repeatedly introduce terms that can already be eliminated.
+    /// A rewrite replaces g by c*g - q*h with lm(q*h) < lm(g). This keeps
+    /// the generated ideal and all leading monomials, and a standard
+    /// representation using the old g can use the new g and h instead.
+    fn refresh_tails(&mut self, h: usize) -> Result<(), PolynomialError> {
+        let lead = self.elements[h].polynomial.leading().to_vec();
+        let newest = Divisor {
+            element: h,
+            mask: mask(&lead),
+        };
+        for old in &self.basis {
+            if old.element == h {
+                continue;
+            }
+            let element = &self.elements[old.element];
+            if !(1..element.polynomial.len()).any(|i| divides(&lead, element.polynomial.row(i))) {
+                continue;
+            }
+            let divisors = Divisors {
+                elements: &self.elements,
+                list: std::slice::from_ref(&newest),
+            };
+            let mut reduced = reduce(self.ring, self.order, element.clone(), 1, &divisors, None)?;
+            normalize(self.ring, &mut reduced)?;
+            self.elements[old.element] = reduced;
+        }
+        Ok(())
     }
 
     /// The S-polynomial of a pair, `s m_f f - t m_g g` with the leading
