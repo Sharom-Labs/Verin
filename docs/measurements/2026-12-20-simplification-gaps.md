@@ -1,8 +1,8 @@
 # Simplification gaps against Mathematica 15.0.0
 
-The 36 workloads in `benchmarks/mathematica/simplify.json` use stored
-SymPy 1.14.0 references; the measurement does not run SymPy. The release
-sweep at `b9fe0abc` completed all 72 pairings: passes versus `Simplify`,
+The initial 36 workloads in `benchmarks/mathematica/simplify.json` use
+stored SymPy 1.14.0 references; the measurement does not run SymPy.
+The release sweep at `b9fe0abc` completed all 72 pairings: passes versus `Simplify`,
 and search versus `FullSimplify` (1 second on each search side). Each
 pairing alternated sides over three rounds of nine timed samples. Values
 were checked against the stored reference, with source-domain probes
@@ -166,6 +166,10 @@ and cancellation inside magnitude quotients close other quality gaps. The
 cubic harmonic rule collects double-angle products before the checker-heavy
 alternatives, and the passes skip unneeded alternatives once they attain a
 known cost floor (while diagnostics retain the competing proposals).
+Without tangent, the fraction normalizer now only examines circular waves
+in quotients where a square can be exposed. This keeps all 172 answers and
+guards unchanged and avoids extra work on the simple certified tangent ratio
+and mixed algebra/trigonometry budget tests.
 
 ### Answer quality
 
@@ -190,27 +194,30 @@ quotient in search (four extra leaves); the other four gaps are one leaf each.
 
 ### Clock
 
-The corpus sweep alternated arm order over three rounds, with five warmed
-samples per round and one second for each search call. No positive eligible
-clock gap remained. Clock ranking considers only checked answers at least as
-small as Mathematica's, with no sampled domain extension by Mathematica.
+The baseline sweep used three warmed samples per arm. The follow-up at
+`71525c39` alternated arm order over three rounds with five warmed samples
+per round; both sweeps used one second for each search call. No positive
+eligible clock gap remained. Remeasuring all Verin calls after tightening
+eligibility gave the same ranking against those stored Mathematica samples.
+Clock ranking considers only checked answers at least as small as
+Mathematica's, with no sampled domain extension by Mathematica.
 
 The two baseline clock flags and the largest quality change were also
 measured with all six orders of baseline, candidate, and Mathematica 15.0.0,
 with three warmed samples for each arm per order. A is `738c52d4`; B is
-`71525c39`. The table reports medians in milliseconds and millions of
+`afc6b2a6`. The table reports medians in milliseconds and millions of
 retired instructions. The baseline search on the radical-and-angle quotient
 reaches the budget; the timings there compare different-size answers, not
 an equal-quality speedup.
 
 | Workload / strategy | A ms | B ms | Mathematica ms | A M instr. | B M instr. | Mathematica M instr. |
 |---|---:|---:|---:|---:|---:|---:|
-| Double-angle quartic / search | 0.524 | 0.128 | 0.430 | 7.154 | 1.610 | 5.237 |
-| Factored cubic / passes | 0.096 | 0.014 | 0.195 | 1.056 | 0.131 | 1.792 |
-| Radical-and-angle quotient / passes | 172.250 | 0.903 | 16.139 | 1,907.657 | 10.923 | 213.274 |
-| Radical-and-angle quotient / search | 1,000.229 | 0.904 | 19.569 | 11,895.006 | 11.698 | 261.496 |
+| Double-angle quartic / search | 0.561 | 0.129 | 0.453 | 7.155 | 1.603 | 5.232 |
+| Factored cubic / passes | 0.101 | 0.012 | 0.166 | 1.071 | 0.126 | 1.765 |
+| Radical-and-angle quotient / passes | 162.464 | 0.897 | 15.595 | 1,907.134 | 10.953 | 213.341 |
+| Radical-and-angle quotient / search | 1,000.212 | 0.903 | 19.230 | 17,290.235 | 11.719 | 261.676 |
 
 The factored cubic baseline wall-time loss did not reproduce in the
-three-arm measurement, but the candidate still used 8.1× fewer instructions
+three-arm measurement, but the candidate still used 8.5× fewer instructions
 than the baseline. The quartic clock loss did reproduce and closed, with
-4.4× fewer instructions than the baseline.
+4.5× fewer instructions than the baseline.
