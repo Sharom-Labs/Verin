@@ -29,6 +29,12 @@ test-changed base="main" *options:
 bench *options:
     cargo run --release --quiet --package verin-benchmarks -- {{options}}
 
+# Cedar against Mathematica (needs a Wolfram kernel): `sweeps` (heavy kernels
+# at growing sizes), `workloads` (the translated workloads), `report`. Runs at
+# background priority and waits for a quiet machine; never part of tests.
+bench-mathematica *options:
+    uv run just/bench_mathematica.py {{options}}
+
 fmt:
     cargo fmt --all
 

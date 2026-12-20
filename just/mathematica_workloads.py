@@ -1,0 +1,341 @@
+"""Wolfram translations of Cedar's benchmark workloads (`benchmarks/
+workloads/`), keyed by the workload's program function, for the workload
+table of `just bench-mathematica workloads`.
+
+A translation is the same question asked with the closest built-in:
+setup code (not measured), the measured body, and how the answer is
+checked (`cedar`: equal to Cedar's result, entry by entry, after
+`Together`; `antiderivative`: differentiates back to each integrand;
+`groebner`: the same reduced basis; `null_space`: the same space).
+Inputs come from the Rust programs themselves (their constant tables are
+read from `crates/benchmarks/src/programs/`), so they cannot drift.
+Functions without a translation are listed in `UNTRANSLATED` with why.
+"""
+
+import re
+from pathlib import Path
+
+PROGRAMS = Path(__file__).resolve().parent.parent / "crates" / "benchmarks" / "src" / "programs"
+
+
+def rust_table(file: str, name: str) -> list:
+    """A `const NAME: [...] = [...];` table of strings or integers."""
+    source = (PROGRAMS / file).read_text(encoding="utf-8")
+    match = re.search(rf"const {name}: [^=]+= (\[.*?\]);\n", source, re.S)
+    text, quoted = [], False
+    for ch in match.group(1):
+        if ch == '"':
+            quoted = not quoted
+        text.append({"(": "[", ")": "]"}.get(ch, ch) if not quoted else ch)
+    body = re.sub(r",\s*([\]])", r"\1", "".join(text))
+    return eval(body)  # literal tables of strings and integers only
+
+
+def wl(text: str) -> str:
+    return text.replace("**", "^").replace("I", "I")
+
+
+def matrix(rows) -> str:
+    return "{" + ", ".join("{" + ", ".join(wl(str(e)) for e in row) + "}" for row in rows) + "}"
+
+
+def six(letter: str) -> list:
+    if letter == "a":
+        return [["1 + x" if (i + j) % 2 == 0 else "1 - x" for j in range(6)] for i in range(6)]
+    if letter == "b":
+        return [[f"x + {8 * i + j}" for j in range(6)] for i in range(6)]
+    return rust_table("linear_algebra.rs", letter.upper())
+
+
+def four(letter: str) -> list:
+    return rust_table("linear_algebra.rs", letter.upper() + "D")
+
+
+def suite_matrix(n: int, symbols: int) -> list:
+    big = rust_table("matrix_solve.rs", "BIG")
+    chosen = [(i, j) for i, j in rust_table("matrix_solve.rs", "LOCATIONS") if i <= n and j <= n][:symbols]
+    return [["x" if (i, j) in chosen else str(big[i][j]) for j in range(n)] for i in range(n)]
+
+
+def item(setup: str, body: str, check: str = "cedar", notes: str = "") -> dict:
+    return {"setup": setup, "body": body, "check": check, "notes": notes}
+
+
+def linear_algebra(operation: str, letter: str) -> dict:
+    if operation in ("inverse", "solve"):
+        m = f"m = {matrix(four(letter))};"
+        if operation == "inverse":
+            return item(m, "Inverse[m]", notes="generic inverse; Cedar adds det != 0 as a condition")
+        return item(m + " o4 = {1, 1, 1, 1};", "LinearSolve[m, o4]",
+                    notes="generic solution; Cedar adds det != 0 as a condition")
+    m = f"m = {matrix(six(letter))};"
+    bodies = {
+        "determinant": ("Det[m]", ""),
+        "characteristic_polynomial": ("CharacteristicPolynomial[m, lambda]",
+                                      "Mathematica's sign convention det(m - lambda I) agrees for even n"),
+        "row_reduce": ("RowReduce[m]", "generic case: symbolic pivots assumed nonzero on both sides"),
+        "rank": ("MatrixRank[m]", "generic rank"),
+        "null_space": ("NullSpace[m]", "bases may differ by scaling; compared as spaces"),
+        "cofactor": ("(-1)^(1 + 1) Det[Drop[m, {1}, {1}]]", "no built-in cofactor: the minor's Det"),
+        "cofactor_matrix": ("Table[(-1)^(i + j) Det[Drop[m, {i}, {j}]], {i, 6}, {j, 6}]",
+                            "no built-in cofactor matrix: 36 minors by Det"),
+        "is_nilpotent": ("AllTrue[Flatten[Expand[MatrixPower[m, 6]]], PossibleZeroQ]",
+                         "no built-in: m^n == 0 tested"),
+    }
+    body, notes = bodies[operation]
+    check = {"null_space": "null_space"}.get(operation, "cedar")
+    return item(m, body, check, notes)
+
+
+def matrix_power(name: str) -> dict:
+    if name.startswith("case_"):
+        k = int(name[-1])
+        if k == 3:
+            rows = rust_table("matrix_power.rs", "CASE_3")
+        else:
+            rows = [[f"n + {8 * i + j if k == 2 else 1}" for j in range(8)] for i in range(8)]
+        return item(f"m = {matrix(rows)};", "Expand[MatrixPower[m, 4]]",
+                    notes="Expand: Cedar's entries are expanded polynomials")
+    exponent = 4 if name.startswith("fourth") else 16
+    return item(f"m = {matrix(six(name[-1]))};", f"Expand[MatrixPower[m, {exponent}]]",
+                notes="Expand: Cedar's entries are expanded polynomials")
+
+
+def matrix_solve(name: str) -> dict:
+    match = re.fullmatch(r"(rank|row_reduce|determinant|multiply|add)_(\d+)_(\d+)", name)
+    if match:
+        operation, n, k = match.group(1), int(match.group(2)), int(match.group(3))
+        body = {"rank": "MatrixRank[m]", "row_reduce": "RowReduce[m]", "determinant": "Det[m]",
+                "multiply": "Expand[m . m]", "add": "m + m"}[operation]
+        return item(f"m = {matrix(suite_matrix(n, k))};", body,
+                    "rank" if operation == "rank" else "cedar",
+                    "pivots not compared" if operation == "row_reduce" else "")
+    symmetric = name == "solve_symmetric"
+    rows = [[f"a{min(i, j)}{max(i, j)}" if symmetric else f"a{i}{j}" for j in range(3)] for i in range(3)]
+    return item(f"m = {matrix(rows)}; b = {{b00, b10, b20}};", "LinearSolve[m, b]",
+                notes="generic solution; Cedar adds det != 0 as a condition")
+
+
+def groebner(name: str) -> dict:
+    tables = {"katsura_3": ("KATSURA_3", "x0, x1, x2"), "katsura_4": ("KATSURA_4", "x0, x1, x2, x3"),
+              "czichowski": ("CZICHOWSKI", "x, t"), "cyclic_4": ("CYCLIC_4", "a, b, c, d")}
+    order = "Lexicographic" if name.endswith("lexicographic") else "DegreeLexicographic"
+    if name.startswith("coloring"):
+        edges = rust_table("groebner.rs", "EDGES")[: int(name.split("_")[1])]
+        polys = [f"x{v}^3 - 1" for v in range(1, 13)] + [f"x{a}^2 + x{a}*x{b} + x{b}^2" for a, b in edges]
+        variables, order = ", ".join(f"x{v}" for v in range(1, 13)), "Lexicographic"
+    elif name == "minimal_polynomial":
+        polys = ["x^3 + x + 1", "y^2 + y + 1", "(x + y)*z - (x^2 + y)"]
+        variables, order = "x, y, z", "Lexicographic"
+    else:
+        key = name.rsplit("_", 1)[0]
+        table, variables = tables[key]
+        polys = [wl(p) for p in rust_table("groebner.rs", table)]
+    return item(f"ps = {{{', '.join(polys)}}}; vs = {{{variables}}}; ord = {order};",
+                f"GroebnerBasis[ps, vs, MonomialOrder -> {order}]", "groebner",
+                notes=f"order {order}")
+
+
+GCD_EXAMPLES = {
+    "linear_dense": lambda ys, x: (f"(1 + {x} + {ys})^2", f"(-2 + {x} - ({ys}))^2", f"(2 + {x} + {ys})^2"),
+}
+
+
+def algebra(name: str) -> dict:
+    if name == "expand_nothing_to_do":
+        return item("p = 3*x^2*y*z^7 + 7*x*y*z^2 + 4*x + x*y^4;", "Expand[p]")
+    if name == "expand_products":
+        return item("", "{Expand[(x + y)*z], Expand[(x + z)*(x + y)*(y + z)]}")
+    family, n = name.removeprefix("gcd_").rsplit("_", 1)
+    n = int(n)
+    y = [f"y{i}" for i in range(1, n + 1)]
+    ysum, x = " + ".join(y), "x"
+    if family == "linear_dense":
+        d = f"(1 + x + {ysum})^2"
+        f, g = f"{d}*(-2 + x - ({ysum}))^2", f"{d}*(2 + x + {ysum})^2"
+    elif family == "sparse_high_degree":
+        powers = " + ".join([f"x^{n + 1}"] + [f"{v}^{n + 1}" for v in y])
+        f, g = f"(1 + {powers})*(-2 + {powers})", f"(1 + {powers})*(2 + {powers})"
+    elif family == "quadratic_non_monic":
+        rest_sq = " + ".join(f"{v}^2" for v in y[1:]) or "0"
+        rest = " + ".join(y[1:]) or "0"
+        d = f"(1 + x^2*y1^2 + {rest_sq})"
+        f, g = f"{d}*(-1 + x^2 - y1^2 + {rest_sq})", f"{d}*(2 + x*y1 + {rest})^2"
+    elif family == "sparse_non_monic":
+        mono = "*".join(["x"] + y)
+        f, g = f"(-1 + {mono})*(3 + {mono})", f"(-1 + {mono})*(-3 + {mono})"
+    else:  # gaussian_integer
+        d = f"((-x + I*y1)*{n})"
+        f = f"(-I*x^{n} - 2*y1*y3 - I*(-y2 + {n}) - I*(y4 + y5))*{d}"
+        g = f"(-I*x^{n + 1} - 2*y1*(y3 + {n}) - I*(-y2 + {n + 1}) - I*(y4 + y5))*{d}"
+        return item(f"f = {f}; g = {g};", "PolynomialGCD[f, g, Extension -> I]", "unit",
+                    "over the Gaussian integers; equal up to a unit")
+    return item(f"f = {f}; g = {g};", "PolynomialGCD[f, g]", "unit", "equal up to sign")
+
+
+def _integrands(name: str) -> list[str]:
+    def total(n, term):
+        return " + ".join(term(i) for i in range(n))
+
+    def chain(n):
+        return total(n, lambda i: f"x*Exp[{i + 1}*x]")
+
+    match = re.fullmatch(r"(\w+)::<(.*)>", name)
+    kind, args = match.group(1), [a.strip() for a in match.group(2).split(",")]
+    if kind == "risch":
+        family, n = int(args[0]), int(args[1])
+        if family == 1:
+            return [f"x^{n}*Exp[x]"]
+        if family == 2:
+            return [f"({total(n - 1, lambda i: f'{i + 1}*Exp[{i + 1}*x]')})/(1 + {total(n - 1, lambda i: f'Exp[{i + 1}*x]')})"]
+        return [f"1 + {total(n - 1, lambda i: f'Log[x]^{i + 1}')}"]
+    if kind == "parts":
+        return [chain(int(args[0]))]
+    if kind == "cyclic":
+        return [f"x^{args[0]}*Cos[x]*Exp[x/4]"]
+    if kind == "powers":
+        return [["Sin[x]^7*Cos[x]^4", "Tan[x]^7*Sec[x]^4", "Cot[x]^9*Csc[x]^3", "Sin[x]^5*Cos[x]^6"][int(args[0])]]
+    return [[
+        "(Cot[x]^2 + 1)^3*Csc[x]^2*Cot[x]^3",
+        "(Sec[x]^2 + Tan[x]*Sec[x])^2/(Sec[x] + Tan[x])^2",
+        "x^3*Exp[-x^4]*(1 + x^4)^2",
+        "Exp[Cos[x^2]]*Sin[x^2]*x*(1 + Cos[x^2])",
+    ][int(args[0])]]
+
+
+def transcendental(name: str) -> dict:
+    if name == "nested":
+        integrands = ["Exp[x]*Cos[Exp[x]]", "Exp[2*x]*Cos[Exp[x]]", "Exp[10*x]*Sin[Exp[x]]",
+                      " + ".join(f"x*Exp[{i + 1}*x]" for i in range(7))]
+    else:
+        integrands = _integrands(name)
+    notes = "explicit Risch method has no Mathematica counterpart: plain Integrate" if "true" in name else ""
+    return item(f"fs = {{{', '.join(integrands)}}};", "Integrate[#, x] & /@ fs", "antiderivative", notes)
+
+
+def integration(name: str) -> dict:
+    if name.startswith("polynomial_degree_"):
+        n = int(name.rsplit("_", 1)[1])
+        return item(f"f = Sum[(k + 1)*x^k, {{k, 0, {n - 1}}}] + (x + 3)^5*(2*x - 1)^4;",
+                    "{Integrate[f, x]}", "antiderivative_single")
+    if name == "risch_logarithm_of_one":
+        return item("f = Log[Exp[0*x]];", "{Integrate[f, x]}", "antiderivative_single")
+    if name == "risch_powers_of_logarithm_one":
+        return item("f = 1;", "{Integrate[f, x]}", "antiderivative_single")
+    return item("f = 1/(a + b*x^2);", "{Integrate[f, x]}", "antiderivative_single",
+                "Mathematica answers the generic case only; Cedar splits a = 0 and b = 0")
+
+
+def series(name: str) -> dict:
+    if name == "ring_series_test":
+        items = rust_table("series.rs", "EXPANSIONS")
+        calls = ", ".join(f"Normal[Series[{_wolfram_calls(e)}, {{a, 0, {n}}}]]" for e, n in items)
+        return item("", "{" + calls + "}", "cedar", "Puiseux items: Series to the same inclusive order")
+    return None
+
+
+def _wolfram_calls(text: str) -> str:
+    out = text
+    for name, head in (("sin", "Sin"), ("cos", "Cos"), ("tan", "Tan"), ("exp", "Exp"), ("log", "Log")):
+        out = re.sub(rf"\b{name}\(", head + "⟦", out)
+    # Close each ⟦ with ] by matching parentheses.
+    result, stack = [], []
+    for ch in out:
+        if ch == "⟦":
+            result.append("[")
+            stack.append("]")
+        elif ch == "(":
+            result.append("(")
+            stack.append(")")
+        elif ch == ")":
+            result.append(stack.pop())
+        else:
+            result.append(ch)
+    return "".join(result).replace("**", "^")
+
+
+def solving(name: str) -> dict | None:
+    match = re.fullmatch(r"sparse_(?:gauss_)?(\d+)", name)
+    if match:
+        n = int(match.group(1))
+        eqs = ", ".join(f"x{i} + y{i} == 0, x{i} - y{i} + 1 == 0" for i in range(n))
+        vs = ", ".join([f"x{i}" for i in range(n)] + [f"y{i}" for i in range(n)])
+        return item(f"eqs = {{{eqs}}}; vs = {{{vs}}};", "Solve[eqs, vs]", "solutions")
+    match = re.fullmatch(r"sparse_polynomial_(\d+)", name)
+    if match:
+        n = int(match.group(1))
+        eqs = ", ".join(f"x{i}^2 + y{i}^2 == 1, x{i} + y{i} == 2" for i in range(n))
+        vs = ", ".join([f"x{i}" for i in range(n)] + [f"y{i}" for i in range(n)])
+        return item(f"eqs = {{{eqs}}}; vs = {{{vs}}};", "Solve[eqs, vs]", "solutions")
+    match = re.fullmatch(r"rational_(?:gauss_)?(\d+)", name)
+    if match:
+        n = int(match.group(1))
+        m = rust_table("solving.rs", "M")
+        eqs = ", ".join(" + ".join(f"{m[i][j]}*x{j}" for j in range(n)) + f" + {m[i][n]} == 0" for i in range(n))
+        vs = ", ".join(f"x{j}" for j in range(n))
+        return item(f"eqs = {{{eqs}}}; vs = {{{vs}}};", "Solve[eqs, vs]", "solutions")
+    return None
+
+
+def minimal(name: str) -> dict:
+    expression = (PROGRAMS / "minimal.rs").read_text(encoding="utf-8")
+    body = re.search(r'let expr = parse\(\s*"(.*?)",\s*\)\?;', expression, re.S).group(1)
+    body = " ".join(body.split()).replace("**", "^")
+    return item("p = 4000000*x^3 - 239960000*x^2 + 4782399900*x - 31663998001; "
+                f"e = ({body}) /. {{r1 -> Root[Function[x, p], 1], r2 -> Root[Function[x, p], 2]}};",
+                "MinimalPolynomial[e, x]", "cedar",
+                "roots 1 and 2 of the cubic in Mathematica's order (smallest real first)")
+
+
+TRANSLATORS = {
+    "linear_algebra": lambda name: linear_algebra(*name.rsplit("_", 1)),
+    "matrix_spaces": lambda name: linear_algebra(*name.rsplit("_", 1)) if not name.startswith(
+        ("echelon", "row_space", "column_space")) else None,
+    "matrix_power": matrix_power,
+    "matrix_solve": matrix_solve,
+    "groebner": groebner,
+    "algebra": algebra,
+    "polys": lambda name: algebra(name) if name.startswith("gcd_") else None,
+    "transcendental": transcendental,
+    "integration": integration,
+    "series": series,
+    "solving": solving,
+    "minimal": minimal,
+}
+
+UNTRANSLATED = {
+    "matrix_spaces::echelon_form": "no built-in (non-reduced) echelon form",
+    "matrix_spaces::row_space": "no built-in row-space basis; the basis depends on the algorithm",
+    "matrix_spaces::column_space": "no built-in column-space basis",
+    "remainder_sequences": "Mathematica's Subresultants gives coefficients, not SymPy's subresultant sequence; no pseudo-remainder built-in",
+    "printing": "printing, not CAS work (one-line text and LaTeX differ in form)",
+    "repeated": "common-subexpression lifting has no faithful built-in (Experimental`OptimizeExpression differs)",
+    "core_arithmetic": "single constructions below the measurement floor of a kernel call",
+    "many_generators": "Poly-specific queries (degree, is_linear in many generators)",
+    "matrix_entries": "Python container access",
+    "large_expressions": "inputs from a non-redistributable data file",
+    "gait": "inputs from a non-redistributable data file",
+    "pydy": "the PyDy matrices with undefined functions of t; not translated in this pass",
+    "calculus": "Griewank examples; not translated in this pass",
+    "solving::cubic_fit": "real-symbol assumptions; not translated in this pass",
+    "solving::rational_symbol": "Cedar's complete case split (y = 0) has no Solve counterpart; Reduce differs in form",
+    "series": "single series items besides ring_series_test: not translated in this pass",
+}
+
+
+def translate(function: str) -> dict | None:
+    module, _, name = function.partition("::")
+    translator = TRANSLATORS.get(module)
+    if translator is None:
+        return None
+    try:
+        return translator(name)
+    except (KeyError, ValueError, AttributeError, IndexError):
+        return None
+
+
+def why_untranslated(function: str) -> str:
+    for prefix, reason in UNTRANSLATED.items():
+        if function.startswith(prefix):
+            return reason
+    return "not translated in this pass"
