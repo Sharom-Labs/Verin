@@ -5,13 +5,85 @@ use crate::store::{QUIET, SETTLED, UNSETTLED};
 use crate::{
     BuiltinFunction, Commutativity, Construction, ConstructionRecord, Ctx, Error, ErrorKind, Expr,
     FactBits, Facts, FunctionDescriptor, FunctionId, FunctionProperties, GuardRewriteHead,
-    Identity, NodeKind, NodeView, RuleOutcome,
+    Identity, NodeKind, NodeView, PropertyValue, RuleOutcome,
 };
 
 /// A rule that keeps asking to rebuild is a bug: stop after this many.
 const REBUILD_LIMIT: u32 = 64;
 
+/// Capability for the standard scalar Add and Multiply rules. Its caller
+/// already established their normal form by reading a polynomial with
+/// unique monomials, distinct factors and one nonzero exact coefficient.
+#[doc(hidden)]
+pub struct CanonicalPolynomialCalls<'a, 'w>(&'a Ctx<'w>);
+
+impl CanonicalPolynomialCalls<'_, '_> {
+    /// Intern a polynomial sum or product whose arguments are already in
+    /// normal form, including canonical order, with no guards or identities.
+    /// Two-term sums are excluded: a registered slotted-sum hook can have
+    /// additional rules for them.
+    pub fn call(&self, builtin: BuiltinFunction, arguments: &[Expr]) -> Result<Expr, Error> {
+        let ctx = self.0;
+        let function = builtin.id();
+        if !matches!(builtin, BuiltinFunction::Add | BuiltinFunction::Multiply)
+            || arguments.len()
+                < if builtin == BuiltinFunction::Add {
+                    3
+                } else {
+                    2
+                }
+        {
+            return ctx.construct(function, arguments);
+        }
+        #[cfg(debug_assertions)]
+        {
+            let ordinary = ctx.construct(function, arguments)?;
+            debug_assert!(
+                matches!(ctx.view(ordinary)?, NodeView::Call {
+                function: f, arguments: a,
+            } if f == function && a == arguments),
+                "polynomial arguments were not canonical"
+            );
+        }
+        let entry = ctx.registered_entry(function)?;
+        let input = Input {
+            arguments,
+            prefix: entry.call_prefix,
+            lookup: None,
+        };
+        let mut canonical = Handles::with_capacity(arguments.len());
+        canonical.extend_from_slice(arguments);
+        ctx.intern_call(function, &entry.descriptor, canonical, &input, QUIET)
+    }
+}
+
 impl<'w> Ctx<'w> {
+    /// The standard polynomial builder can use the normal form it has
+    /// already established instead of re-running its construction rules.
+    /// Custom registries and assumed or recorded calls keep the usual path.
+    #[doc(hidden)]
+    pub fn canonical_polynomial_calls(&self) -> Option<CanonicalPolynomialCalls<'_, 'w>> {
+        if self.assumed.is_some() || self.recording() {
+            return None;
+        }
+        let key = self
+            .registry()
+            .property_key("canonical_polynomial_arithmetic")?;
+        [
+            BuiltinFunction::Add,
+            BuiltinFunction::Multiply,
+            BuiltinFunction::Power,
+        ]
+        .into_iter()
+        .all(|function| {
+            matches!(
+                self.property(function.id(), key),
+                Some(PropertyValue::Flag(true))
+            )
+        })
+        .then_some(CanonicalPolynomialCalls(self))
+    }
+
     /// Builds `function(arguments)`: generic canonical form, then the
     /// function's registered rule, then facts and fact slots, then interning,
     /// then guards floated up from the arguments.

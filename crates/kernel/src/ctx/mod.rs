@@ -1,5 +1,6 @@
 mod assumed;
 mod construct;
+pub use construct::CanonicalPolynomialCalls;
 mod dispatch;
 mod facts;
 mod guards;

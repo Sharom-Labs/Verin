@@ -30,6 +30,9 @@ pub(crate) fn terms<K: Factoring>(
         return Ok(Vec::new());
     }
     let d_derivative = polynomial::derivative(k, d)?;
+    if let Some(terms) = k.linear_pole_terms(a, d, &d_derivative)? {
+        return Ok(terms);
+    }
     let r = k.without_conditions(|| resultant_in_t(k, a, d, &d_derivative))?;
     differential(k, a, d, &d_derivative, k.irreducible_factors(&r)?)
 }
