@@ -18,6 +18,68 @@ pub(super) fn applicable(degree: usize, count: usize) -> bool {
 // can vanish identically (for example, for even factors).
 const WEIGHTS: [u64; 11] = [2, 5, 7, 3, 6, 1, 5, 3, 7, 6, 2];
 
+fn signature_bound(f: &[Integer], width: usize, run: &Run) -> Result<Integer, PolynomialError> {
+    let n = f.len() - 1;
+    // Each coefficient of FG'/G is the sum of deg(G) products
+    // formed by removing one root from F. The coefficient j places
+    // below the top is bounded by deg(G) * binom(n-1, j) * M(F).
+    // Use deg(G) <= n and M(F) <= ||F||_1 throughout.
+    let mut binomial = 1u128;
+    let mut bound = 0u128;
+    for (j, &weight) in WEIGHTS[..width].iter().enumerate() {
+        bound += u128::from(weight) * binomial;
+        binomial = binomial * (n - 1 - j) as u128 / (j + 1) as u128;
+    }
+    let norm = f.iter().fold(Integer::ZERO, |norm, c| norm.add(&c.abs()));
+    Ok(norm.multiply(&Integer::from_i128((bound * n as u128) as i128), run)?)
+}
+
+// An empty exhaustive filter proves irreducibility even at a precision
+// insufficient for coefficient reconstruction. Large but short modular
+// factorizations in particular need far fewer digits to reach this point.
+pub(super) fn excludes_every_split(
+    f: &IntegerPolynomial,
+    factors: &[crate::ModularPolynomial],
+    possible: &[bool],
+    run: &Run,
+) -> Result<bool, PolynomialError> {
+    let n = f.coefficients().len() - 1;
+    let count = factors.len();
+    if !applicable(n, count) && !(96..=4096).contains(&n) || count > 32 {
+        return Ok(false);
+    }
+    let width = 8;
+    let bound =
+        signature_bound(f.coefficients(), width, run)?.shift_left((count as u64 + 5).max(18));
+    let (modulus, leaves) = super::lift::lift_above(f, factors, &bound, run)?;
+    let search = Search {
+        modulus,
+        leaves,
+        possible,
+        remaining: f.clone(),
+    };
+    let Some(filter) = Filter::with_bound(&search, width, run)? else {
+        return Ok(false);
+    };
+    let Some(candidates) = filter.subsets(run)? else {
+        return Ok(false);
+    };
+    let degree = f.degree().expect("nonconstant input");
+    for mask in candidates {
+        run.check()?;
+        let size = factors
+            .iter()
+            .enumerate()
+            .filter(|(i, _)| mask & (1 << i) != 0)
+            .map(|(_, factor)| factor.degree().expect("nonconstant factor"))
+            .sum::<usize>();
+        if possible[size] && possible[degree - size] {
+            return Ok(false);
+        }
+    }
+    Ok(true)
+}
+
 pub(super) struct Filter {
     signature: Vec<u64>,
     radius: u64,
@@ -31,19 +93,18 @@ impl Filter {
         if !applicable(n, count) {
             return Ok(None);
         }
-        let width = WEIGHTS.len().min(n);
-        // Each coefficient of FG'/G is the sum of deg(G) products
-        // formed by removing one root from F. The coefficient j places
-        // below the top is bounded by deg(G) * binom(n-1, j) * M(F).
-        // Use deg(G) <= n and M(F) <= ||F||_1 throughout.
-        let mut binomial = 1u128;
-        let mut bound = 0u128;
-        for (j, &weight) in WEIGHTS[..width].iter().enumerate() {
-            bound += u128::from(weight) * binomial;
-            binomial = binomial * (n - 1 - j) as u128 / (j + 1) as u128;
-        }
-        let norm = f.iter().fold(Integer::ZERO, |norm, c| norm.add(&c.abs()));
-        let bound = norm.multiply(&Integer::from_i128((bound * n as u128) as i128), run)?;
+        Self::with_bound(search, WEIGHTS.len().min(n), run)
+    }
+
+    fn with_bound(
+        search: &Search<'_>,
+        width: usize,
+        run: &Run,
+    ) -> Result<Option<Self>, PolynomialError> {
+        let f = search.remaining.coefficients();
+        let n = f.len() - 1;
+        let count = search.leaves.len();
+        let bound = signature_bound(f, width, run)?;
         let radius = bound.shift_left(64).divide_floor(&search.modulus, run)?.0;
         // Rounding each normalized residue down perturbs any sum by less
         // than the number of summands. Include that error on both sides.

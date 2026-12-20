@@ -260,6 +260,9 @@ fn split_with_reduction(
         )?);
         return Ok(pieces);
     }
+    if log_derivative::excludes_every_split(&input, factors, possible, run)? {
+        return Ok(vec![(input, evidence(prime, factors.len(), primes))]);
+    }
     let reduction;
     let (factors, possible, primes) = if child && input.coefficients().len() >= 49 {
         reduction = prime::choose(&input, run)?;
