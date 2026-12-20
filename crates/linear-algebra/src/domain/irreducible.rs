@@ -121,11 +121,50 @@ pub(crate) fn divides(
             }
         }
     }
+    // Evaluation at one can erase all distinctions between monomials of
+    // the same degree. Try an additional bounded integer point when the
+    // exact division could touch many pairs of terms.
+    if divisor.terms().len().saturating_mul(dividend.terms().len()) >= 256 {
+        run.check()?;
+        for seed in 0..2 {
+            if let Some(bottom) = at_small_point(divisor, seed)
+                && bottom != 1
+                && bottom != -1
+                && let Some(top) = at_small_point(dividend, seed)
+                && if bottom == 0 {
+                    top != 0
+                } else {
+                    top % bottom != 0
+                }
+            {
+                return Ok(false);
+            }
+        }
+    }
     match dividend.divide_exact(divisor, run) {
         Ok(_) => Ok(true),
         Err(PolynomialError::NotDivisible) => Ok(false),
         Err(error) => Err(super::lowest_terms::from_polynomial(error)),
     }
+}
+
+/// Substitute different small powers of two for the variables. Overflow
+/// is inconclusive, never evidence that a division would fail.
+fn at_small_point(p: &MultivariateIntegerPolynomial, seed: usize) -> Option<i128> {
+    p.terms()
+        .iter()
+        .try_fold(0i128, |sum, (monomial, coefficient)| {
+            let shift: u64 = monomial
+                .exponents()
+                .iter()
+                .enumerate()
+                .map(|(i, &power)| u64::from(power) * (1 + ((i + seed) % 3) as u64))
+                .sum();
+            if shift >= 127 {
+                return None;
+            }
+            sum.checked_add(coefficient.to_i128()?.checked_mul(1i128 << shift)?)
+        })
 }
 
 fn degree(p: &MultivariateIntegerPolynomial, variable: usize) -> u32 {
