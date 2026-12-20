@@ -11,8 +11,12 @@ use verin_execution::Run;
 use super::balls::GUARD;
 use super::fast_quotient::quotient;
 use super::fixed::{Result, shift_left, shift_right, taylor_length, to_ball};
+use super::series_multiply::multiply as wide_product;
 
 pub(super) const THRESHOLD: u64 = 1_024;
+
+// Specialize the small split so it does not test limb widths at every node.
+const WIDE_SERIES_BITS: u64 = 8_192;
 
 /// On [a,b), `p/q` is the product of the ratios t_(j+1)/t_j,
 /// and `sum/q` is the sum of t_j/t_a (j=a,...,b-1).
@@ -22,7 +26,15 @@ struct Split {
     sum: Integer,
 }
 
-fn split<const PRODUCT: bool>(
+fn product<const WIDE: bool>(a: &Integer, b: &Integer, run: &Run) -> Result<Integer> {
+    if WIDE {
+        wide_product(a, b, run)
+    } else {
+        Ok(a.multiply(b, run)?)
+    }
+}
+
+fn split<const PRODUCT: bool, const WIDE: bool>(
     a: u64,
     b: u64,
     ratio: &impl Fn(u64) -> (i64, u64),
@@ -45,30 +57,36 @@ fn split<const PRODUCT: bool>(
     let middle = a + (b - a) / 2;
     // Only the left product extends the sum. If the caller needs
     // just the sum, omit the unused product down the right spine.
-    let left = split::<true>(a, middle, ratio, run)?;
-    let right = split::<PRODUCT>(middle, b, ratio, run)?;
-    let sum = left
-        .sum
-        .multiply(&right.q, run)?
-        .add(&left.p.multiply(&right.sum, run)?);
+    let left = split::<true, WIDE>(a, middle, ratio, run)?;
+    let right = split::<PRODUCT, WIDE>(middle, b, ratio, run)?;
+    let sum =
+        product::<WIDE>(&left.sum, &right.q, run)?.add(&product::<WIDE>(&left.p, &right.sum, run)?);
     Ok(Split {
         p: if PRODUCT {
-            left.p.multiply(&right.p, run)?
+            product::<WIDE>(&left.p, &right.p, run)?
         } else {
             Integer::ZERO
         },
-        q: left.q.multiply(&right.q, run)?,
+        q: product::<WIDE>(&left.q, &right.q, run)?,
         sum,
     })
+}
+
+fn series(terms: u64, scale: u64, ratio: impl Fn(u64) -> (i64, u64), run: &Run) -> Result<Split> {
+    if scale >= WIDE_SERIES_BITS {
+        split::<false, true>(0, terms, &ratio, run)
+    } else {
+        split::<false, false>(0, terms, &ratio, run)
+    }
 }
 
 fn atan_reciprocal(k: u64, quarter_bits: u64, scale: u64, run: &Run) -> Result<Integer> {
     // k^4 >= 2^quarter_bits, so the first omitted term is at most 2^-scale.
     let terms = (4 * scale).div_ceil(2 * quarter_bits);
-    let s = split::<false>(
-        0,
+    let s = series(
         terms,
-        &|j| (-((2 * j + 1) as i64), (2 * j + 3) * k * k),
+        scale,
+        |j| (-((2 * j + 1) as i64), (2 * j + 3) * k * k),
         run,
     )?;
     let denominator = s.q.multiply(&Integer::from_u64(k), run)?;
@@ -91,10 +109,10 @@ pub(super) fn short_odd_ratio(
     let decay = (u128::from(q).pow(8) / u128::from(p).pow(8)).ilog2() as u64;
     let terms = (8 * (scale + 1)).div_ceil(2 * decay);
     let signed_square = (p * p) as i64 * if alternating { -1 } else { 1 };
-    let s = split::<false>(
-        0,
+    let s = series(
         terms,
-        &|j| (signed_square * (2 * j + 1) as i64, (2 * j + 3) * q * q),
+        scale,
+        |j| (signed_square * (2 * j + 1) as i64, (2 * j + 3) * q * q),
         run,
     )?;
     quotient(
@@ -121,7 +139,7 @@ pub(super) fn pi(scale: u64, run: &Run) -> Result<Integer> {
 /// `2/(2n+1) · 3^-(2n+1)/(1-1/9) < 2^-3n`.
 pub(super) fn logarithm_of_two(scale: u64, run: &Run) -> Result<Integer> {
     let terms = scale.div_ceil(3);
-    let s = split::<false>(0, terms, &|j| ((2 * j + 1) as i64, 9 * (2 * j + 3)), run)?;
+    let s = series(terms, scale, |j| ((2 * j + 1) as i64, 9 * (2 * j + 3)), run)?;
     let denominator = s.q.multiply(&Integer::from_u64(3), run)?;
     quotient(&s.sum, &denominator, scale + 1, run)
 }
@@ -131,6 +149,6 @@ pub(super) fn logarithm_of_two(scale: u64, run: &Run) -> Result<Integer> {
 pub(super) fn euler(precision: u64, run: &Run) -> Result<Ball> {
     let scale = precision + GUARD;
     let terms = taylor_length(0, scale + 1);
-    let s = split::<false>(0, terms, &|j| (1, j + 1), run)?;
+    let s = series(terms, scale, |j| (1, j + 1), run)?;
     to_ball(quotient(&s.sum, &s.q, scale, run)?, 2, -(scale as i64))
 }

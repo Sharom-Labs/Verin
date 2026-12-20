@@ -32,6 +32,7 @@ mod near_zero;
 pub(crate) mod parts;
 mod point_angle;
 mod seeded_constants;
+mod series_multiply;
 mod short_fixed;
 mod short_series;
 pub(crate) mod small_root;
