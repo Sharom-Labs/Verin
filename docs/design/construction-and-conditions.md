@@ -197,3 +197,10 @@ facts, its guards, and its evidence level. This matches the approved
 current kind, known domain and facts, outer guards, and any incomplete parts.
 It labels the absence of attached evidence without judging a separate
 operation report or granting a proof claim.
+
+## Reasons and counterexamples (approved 2026-12-19)
+
+`always()`, `sometimes()`, and `.allows()` return only `True`, `False`, or `Unknown`.
+There is no per-query report API: reasons and counterexamples are available only through
+recording. Chosen to keep the surface small; an opt-in `.always.report()` was considered.
+
