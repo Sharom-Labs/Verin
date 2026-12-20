@@ -7296,6 +7296,15 @@ def dyadic.scaled.Scaled.Insts.CoreFmtDebug : core.fmt.Debug
   fmt := dyadic.scaled.Scaled.Insts.CoreFmtDebug.fmt
 }
 
+/-- [verin_arithmetic::integer::arithmetic::{verin_arithmetic::integer::Integer}::prefers_native_product]:
+    Source: 'crates/arithmetic/src/integer/arithmetic.rs', lines 162:4-172:5
+    Visibility: public -/
+def integer.arithmetic.Integer.prefers_native_product
+  (short : Std.Usize) (long : Std.Usize) (run : verin_execution.run.Run) :
+  Result Bool
+  := do
+  ok false
+
 /-- Trait implementation: [verin_arithmetic::integer::{impl core::clone::Clone for verin_arithmetic::integer::Integer}]
     Source: 'crates/arithmetic/src/integer/mod.rs', lines 26:9-26:14 -/
 @[reducible]
