@@ -1,7 +1,7 @@
 //! Second pass, fraction reading: an expression as a ratio of polynomials.
 
 use verin_kernel::{BuiltinFunction, Ctx, Error, ErrorKind, Expr, IdMap, NodeView, Rational};
-use verin_polynomials::MultivariateRationalPolynomial as Polynomial;
+use verin_polynomials::{MonomialOrder, MultivariateRationalPolynomial as Polynomial};
 
 use super::polynomial::{constant, monomial, power_of};
 use super::{Exponent, Generators, Mode, exponent};
@@ -67,14 +67,7 @@ impl Reader<'_, '_> {
             NodeView::Call {
                 function,
                 arguments,
-            } if function == BuiltinFunction::Add.id() => {
-                let mut sum = self.whole(constant(count, Rational::ZERO));
-                for &argument in arguments {
-                    let term = self.read(argument)?;
-                    sum = add(self.ctx, &sum, &term)?;
-                }
-                sum
-            }
+            } if function == BuiltinFunction::Add.id() => self.read_sum(arguments)?,
             NodeView::Call {
                 function,
                 arguments,
@@ -104,6 +97,54 @@ impl Reader<'_, '_> {
         };
         self.memo.insert(e, result.clone());
         Ok(result)
+    }
+
+    fn read_sum(&mut self, arguments: &[Expr]) -> Result<Fraction, Error> {
+        let count = self.generators.count();
+        if arguments.len() >= 32 {
+            // Batch the polynomial prefix rather than repeatedly copying a
+            // growing sparse numerator. Keep all guards from that prefix.
+            let one = constant(count, Rational::ONE);
+            let mut terms = Vec::with_capacity(arguments.len());
+            let mut nonzero = Vec::new();
+            for (i, &argument) in arguments.iter().enumerate() {
+                let term = self.read(argument)?;
+                if term.denominator != one {
+                    let numerator =
+                        Polynomial::new(count, MonomialOrder::Lexicographic, terms, self.ctx.run())
+                            .map_err(from_polynomial)?;
+                    let mut sum = add(
+                        self.ctx,
+                        &Fraction {
+                            numerator,
+                            denominator: one,
+                            nonzero,
+                        },
+                        &term,
+                    )?;
+                    for &argument in &arguments[i + 1..] {
+                        sum = add(self.ctx, &sum, &self.read(argument)?)?;
+                    }
+                    return Ok(sum);
+                }
+                terms.extend_from_slice(term.numerator.terms());
+                nonzero = union(nonzero, &term.nonzero);
+            }
+            let numerator =
+                Polynomial::new(count, MonomialOrder::Lexicographic, terms, self.ctx.run())
+                    .map_err(from_polynomial)?;
+            return Ok(Fraction {
+                numerator,
+                denominator: one,
+                nonzero,
+            });
+        }
+        let mut sum = self.whole(constant(count, Rational::ZERO));
+        for &argument in arguments {
+            let term = self.read(argument)?;
+            sum = add(self.ctx, &sum, &term)?;
+        }
+        Ok(sum)
     }
 
     fn read_power(&mut self, whole: Expr, base: Expr, power: Expr) -> Result<Fraction, Error> {
