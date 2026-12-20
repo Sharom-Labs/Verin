@@ -133,13 +133,17 @@ def environment(jobs: int) -> dict[str, str]:
 
 def steps(
     jobs: int, lean_build: Path | None, report: Path, onto: str | None = None,
-    restart: bool = False,
+    restart: bool = False, accept_regression: str | None = None,
 ) -> list[tuple[str, list[str], Path]]:
     """Cheap checks first, so a stale file fails in seconds, not after the build.
     `onto` is the branch a landing moves: the test runner updates baselines as
     on that branch, though HEAD is detached while the gate runs."""
     uv = ["uv", "run", "--quiet"]
     baselines = ["--baselines", "restart" if restart else "rolling"] if onto == "main" else []
+    # Nothing may get slower on main: a flagged regression fails a landing
+    # unless the gate names why it is accepted (--accept-regression).
+    if onto == "main" and not accept_regression:
+        baselines.append("--fail-on-regression")
     listed = [
         ("fmt", ["cargo", "fmt", "--all", "--check"], ROOT),
         ("lean-theorems", [*uv, "just/lean_theorems.py", "--check"], ROOT),
@@ -234,6 +238,21 @@ def trend(history: list[dict], gate: dict) -> str:
         text += f"  ROSE from a recent median of {seconds(typical)}; most: {name} +{seconds(rise)}"
     return text
 
+
+
+def failing_regressions(report: Path, since: float) -> bool:
+    """Whether a regression finding failed the test run (landings on main)."""
+    try:
+        if report.stat().st_mtime < since:
+            return False
+        tests = json.loads(report.read_text())["tests"]
+    except (OSError, ValueError, KeyError):
+        return False
+    regression = {"instruction_regression", "lone_slowdown", "memory_regression"}
+    return any(
+        test.get("fails") and any(f.get("kind") in regression for f in test.get("findings", []))
+        for test in tests
+    )
 
 
 def flagged_regressions(report: Path, since: float) -> list[str]:
@@ -603,6 +622,7 @@ def gate_steps(
     lean_lock = contextlib.ExitStack()
     for name, command, directory in [] if failed else steps(
         arguments.jobs, arguments.lean_build, report, onto, arguments.restart_baselines,
+        getattr(arguments, "accept_regression", None),
     ):
         fingerprint = None
         begun = time.perf_counter()
@@ -674,6 +694,8 @@ def gate_steps(
         "seconds": round(time.perf_counter() - started, 2),
         "steps": recorded,
     }
+    if getattr(arguments, "accept_regression", None):
+        gate["accepted_regression"] = arguments.accept_regression
     if any(step["name"] == "test" and step["ok"] for step in recorded) and report.exists():
         data = json.loads(report.read_text(encoding="utf-8"))
         gate["test"] = {
@@ -700,6 +722,9 @@ def gate_steps(
         print(step_table(gate, history))
         print()
         print(gate_table((history + [gate])[-arguments.last:]))
+    if failed == "test" and failing_regressions(report, PROCESS_STARTED):
+        print("a flagged regression failed this landing: fix it, or re-run with "
+              "--accept-regression REASON if it is a justified trade-off")
     flagged = flagged_regressions(report, PROCESS_STARTED)
     if flagged and not failed:
         print("instruction regressions (flagged, not failing):")
@@ -730,6 +755,10 @@ def main() -> int:
     parser.add_argument("--jobs", type=int, default=2, help="build jobs and test workers")
     parser.add_argument(
         "--no-skip", action="store_true", help="run extraction checks even when their inputs are unchanged"
+    )
+    parser.add_argument(
+        "--accept-regression", metavar="REASON",
+        help="land on main despite flagged regressions, recording REASON (a justified trade-off)",
     )
     parser.add_argument(
         "--restart-baselines", action="store_true",
