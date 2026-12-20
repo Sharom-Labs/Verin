@@ -79,6 +79,32 @@ pub trait Recorder: Send + Sync {
     /// scope with this recorder ends there, so a recorder that buffers
     /// steps per thread can hand them over. The default does nothing.
     fn flush(&self) {}
+
+    /// Stages operations and constructions until their enclosing call succeeds.
+    /// A diagnostic recorder that explicitly wants failed work may opt out.
+    fn stage_operation(&self) -> Option<OperationRecording> {
+        None
+    }
+}
+
+/// A private recording scope that can publish its steps into its parent.
+/// Dropping it without committing discards that call's steps.
+pub struct OperationRecording {
+    pub recorder: std::sync::Arc<dyn Recorder>,
+    commit: Box<dyn FnOnce()>,
+}
+
+impl OperationRecording {
+    pub fn new(recorder: std::sync::Arc<dyn Recorder>, commit: impl FnOnce() + 'static) -> Self {
+        Self {
+            recorder,
+            commit: Box::new(commit),
+        }
+    }
+
+    pub(crate) fn commit(self) {
+        (self.commit)();
+    }
 }
 
 #[derive(Clone, Debug, PartialEq, Eq)]

@@ -4,7 +4,7 @@
 use verin_arithmetic::{Ball, Integer, Rational};
 use verin_execution::Run;
 use verin_kernel::{BuiltinFunction, Ctx, Error, Expr, NodeView};
-use verin_polynomials::IntegerPolynomial;
+use verin_polynomials::{IntegerPolynomial, RationalPolynomial};
 
 fn dyadic(mantissa: &Integer, exponent: i64, run: &Run) -> Result<Rational, Error> {
     run.check()?;
@@ -38,6 +38,18 @@ pub(super) fn read_polynomial(
     polynomial: Expr,
     variable: Expr,
 ) -> Result<Option<IntegerPolynomial>, Error> {
+    let Some(p) = read_rational_polynomial(ctx, polynomial, variable)? else {
+        return Ok(None);
+    };
+    use crate::checkers::solutions::witness;
+    Ok(witness::proposal(p.content_and_primitive_part(ctx.run()))?.map(|(_, p)| p))
+}
+
+pub(crate) fn read_rational_polynomial(
+    ctx: &Ctx<'_>,
+    polynomial: Expr,
+    variable: Expr,
+) -> Result<Option<RationalPolynomial>, Error> {
     use crate::checkers::{
         closed::solution_trees,
         solutions::{attempt, witness},
@@ -76,7 +88,7 @@ pub(super) fn read_polynomial(
     {
         return Ok(None);
     }
-    Ok(witness::proposal(p.content_and_primitive_part(ctx.run()))?.map(|(_, p)| p))
+    Ok(Some(p))
 }
 
 /// The polynomial of `#1 ↦ p(#1)`, its body already expanded.

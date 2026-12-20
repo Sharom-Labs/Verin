@@ -3,9 +3,8 @@
 //! in lowest terms, guarded by `determinant ≠ 0` unless the determinant is
 //! a nonzero constant. An exactly singular matrix raises `SingularMatrix`.
 //!
-//! Each entry's own `cancel` guards are dropped: an entry `p/q` in lowest
-//! terms has `q` dividing the determinant, so it is defined wherever the
-//! determinant guard holds.
+//! Inversion also preserves input-entry domains and the conditions found
+//! when cancelling each entry. Nonsingularity does not exclude input poles.
 
 use verin_kernel::{Ctx, Error, ErrorKind, Expr, Value};
 
@@ -35,7 +34,8 @@ pub(crate) fn inverse_operation(ctx: &Ctx<'_>, arguments: &[Value]) -> Result<Va
     }
     let (inverse, added) = inverse_of(ctx, &dense)?;
     guards.extend(added);
-    let output = Value::Expr(with_guards(ctx, inverse, &guards)?);
+    let inverse = with_guards(ctx, inverse, &guards)?;
+    let output = Value::Expr(inverse);
     let matrix = super::expression("inverse", arguments, 0)?;
     crate::certificates::record(ctx, "inverse", arguments, &output, "inverse", || {
         Ok(vec![matrix, inverse])
@@ -73,7 +73,7 @@ pub(crate) fn inverse_of(ctx: &Ctx<'_>, dense: &Dense) -> Result<(Expr, Vec<Expr
     }
     let n = dense.rows;
     if let Some((entries, guards)) = crate::domain::compute::inverse(ctx, dense)? {
-        return Ok((build(ctx, n, n, &entries)?, guards));
+        return guarded_entries(ctx, dense, &entries, guards);
     }
     let coefficients = characteristic_coefficients(ctx, n, &dense.entries)?;
     let determinant = determinant_from(ctx, n, &coefficients)?;
@@ -84,10 +84,25 @@ pub(crate) fn inverse_of(ctx: &Ctx<'_>, dense: &Dense) -> Result<(Expr, Vec<Expr
     let cofactor = cayley_hamilton_cofactor(ctx, n, &dense.entries, &coefficients)?;
     let scale = negate(ctx, coefficients[n])?;
     let mut entries = Vec::with_capacity(n * n);
+    let mut guards: Vec<_> = nonzero_condition(ctx, determinant)?.into_iter().collect();
     for &entry in &cofactor {
-        let (value, _) = cancel(ctx, divide(ctx, entry, scale)?)?;
+        let (value, conditions) = cancel(ctx, divide(ctx, entry, scale)?)?;
+        guards.extend(conditions);
         entries.push(value);
     }
-    let guards: Vec<Expr> = nonzero_condition(ctx, determinant)?.into_iter().collect();
-    Ok((build(ctx, n, n, &entries)?, guards))
+    guarded_entries(ctx, dense, &entries, guards)
+}
+
+fn guarded_entries(
+    ctx: &Ctx<'_>,
+    dense: &Dense,
+    entries: &[Expr],
+    mut guards: Vec<Expr>,
+) -> Result<(Expr, Vec<Expr>), Error> {
+    guards.extend(verin_core_functions::generator_guards(
+        ctx,
+        &dense.entries,
+        entries,
+    )?);
+    Ok((build(ctx, dense.rows, dense.columns, entries)?, guards))
 }

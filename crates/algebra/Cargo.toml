@@ -12,6 +12,7 @@ description = "Internal part of Verin: rings, fields, and the bridge between exp
 test = false
 
 [dependencies]
+verin-core-functions.workspace = true
 verin-incomplete.workspace = true
 verin-kernel.workspace = true
 verin-polynomials.workspace = true
@@ -24,7 +25,6 @@ workspace = true
 verin-api = { path = "../api" }
 verin-checking = { path = "../checking" }
 verin-conditions = { path = "../conditions" }
-verin-core-functions = { path = "../core-functions" }
 verin-elementary-functions = { path = "../elementary-functions" }
 verin-execution = { path = "../execution" }
 verin-format = { path = "../format" }

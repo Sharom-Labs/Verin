@@ -68,7 +68,11 @@ pub(crate) fn register(builder: &mut RegistryBuilder) -> Result<(), Registration
     for name in crate::checkers::certificate_kinds() {
         builder.certificate_kind(CertificateKindDescriptor {
             name: name.into(),
-            format_version: 1,
+            format_version: if name == crate::checkers::roots::ROOT_ISOLATION {
+                2
+            } else {
+                1
+            },
         })?;
     }
     Ok(())

@@ -6,6 +6,8 @@ mod factorial;
 mod facts;
 mod full_exact;
 mod guards;
+#[doc(hidden)]
+pub use guards::generator_guards;
 pub mod infinite;
 mod kronecker;
 mod multiply;

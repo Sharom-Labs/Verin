@@ -1,6 +1,6 @@
 //! Certificates, recorded as steps while recording is on. Kind
-//! `root_isolation` (format version 1), payload
-//! `[p, selection, tuple(values...), order, factor...]`:
+//! `root_isolation` (format version 2), payload
+//! `[p, selection, tuple(values...), order, factor..., input, variable]`:
 //!
 //! - `p`: the polynomial as `#1 ↦ p(#1)` (primitive, positive leading
 //!   coefficient);
@@ -14,7 +14,8 @@
 //!   interval as `tuple(lower, upper)`, a complex box as `tuple(real lower,
 //!   real upper, imaginary lower, imaginary upper)`.
 //!
-//! The checker (in `verin-checking`) confirms all of it exactly: the
+//! `input` and `variable` are the original polynomial expression and symbol.
+//! The checker independently reads them and confirms the polynomial, the
 //! product, square-free and coprime factors, one root per box by Sturm and
 //! winding counts, the order from separated boxes, and each value as the
 //! root it stands for.
@@ -54,7 +55,11 @@ pub(crate) fn record(
     ) else {
         return Ok(());
     };
-    let (payload, cites) = payload(ctx, output, polynomial, selection)?;
+    let [Value::Expr(input), Value::Expr(variable), ..] = inputs else {
+        return Ok(());
+    };
+    let (mut payload, cites) = payload(ctx, output, polynomial, selection)?;
+    payload.extend([*input, *variable]);
     let claim = ctx.claim_call(BuiltinFunction::Tuple, &payload)?;
     ctx.record(|| Step {
         operation,

@@ -65,9 +65,24 @@ fn powers_and_quotients() {
 
 #[test]
 fn laurent_series() {
+    use super::assert_terms_with_residual;
     with_ctx(|ctx| {
-        assert_terms(ctx, "1/sin(x)", "3", "1/x + x/6 + 7*x^3/360");
-        assert_terms(ctx, "1/x^2 + 1/x + exp(x)", "1", "x^-2 + x^-1 + 1 + x");
+        // The terms agree on the punctured domain, not through the pole.
+        let punctured_zero = "0  (x ≠ 0)";
+        assert_terms_with_residual(
+            ctx,
+            "1/sin(x)",
+            "3",
+            "1/x + x/6 + 7*x^3/360",
+            punctured_zero,
+        );
+        assert_terms_with_residual(
+            ctx,
+            "1/x^2 + 1/x + exp(x)",
+            "1",
+            "x^-2 + x^-1 + 1 + x",
+            punctured_zero,
+        );
         assert_terms(ctx, "(sin(x) - x)/x^3", "2", "-1/6 + x^2/120");
         Ok(())
     });

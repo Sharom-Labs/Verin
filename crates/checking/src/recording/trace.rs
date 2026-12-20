@@ -59,6 +59,7 @@ fn certificate_binds_result(
     ctx: &Ctx<'_>,
     operation: &str,
     certificate: &Certificate,
+    inputs: &[Value],
     output: &Value,
 ) -> Result<bool, Error> {
     let Some(kind) = ctx.registry().certificate_kind_descriptor(certificate.kind) else {
@@ -73,6 +74,28 @@ fn certificate_binds_result(
     };
     if function != BuiltinFunction::Tuple.id() {
         return Ok(false);
+    }
+    if kind.name == "root_isolation" {
+        let &[_, selection, _, _, .., input, variable] = arguments else {
+            return Ok(false);
+        };
+        let [
+            Value::Expr(actual_input),
+            Value::Expr(actual_variable),
+            rest @ ..,
+        ] = inputs
+        else {
+            return Ok(false);
+        };
+        let selected = match (operation, rest, ctx.view(selection)?) {
+            ("root_of", [Value::Integer(index), ..], NodeView::Integer(n)) => n == index,
+            ("real_roots", _, NodeView::Integer(n)) => n.to_i64() == Some(-2),
+            ("all_roots", _, NodeView::Integer(n)) => n.to_i64() == Some(-1),
+            _ => false,
+        };
+        if input != *actual_input || variable != *actual_variable || !selected {
+            return Ok(false);
+        }
     }
     let index = match (operation, kind.name.as_str()) {
         ("gcd", "gcd_cofactors")
@@ -170,7 +193,7 @@ pub fn check_operation_step(ctx: &Ctx<'_>, step: &Step) -> Result<EvidenceLevel,
     let name = ctx.registry().operation_name(step.operation);
     let bound = match claim(ctx, name, &step.inputs, &step.output) {
         Ok(expected) => expected == certificate.claim,
-        Err(_) => certificate_binds_result(ctx, name, certificate, &step.output)?,
+        Err(_) => certificate_binds_result(ctx, name, certificate, &step.inputs, &step.output)?,
     };
     if !bound {
         return Ok(EvidenceLevel::Unsupported);
@@ -189,7 +212,7 @@ impl Recording {
         trace_before(ctx, &steps, steps.len(), result)
     }
 
-    /// The certificate for the last recorded operation call that returned
+    /// The certificate for the last non-reflexive operation call that returned
     /// `result`: the call's own certificate when it states its result (an
     /// expansion, a factorization, gcd cofactors), otherwise a
     /// `rewrite_chain` certificate of its claim and the construction steps
@@ -205,7 +228,22 @@ impl Recording {
                 .enumerate()
                 .rev()
                 .find_map(|(index, step)| match step {
-                    RecordedStep::Operation(call) if call.output == output => Some((index, call)),
+                    RecordedStep::Operation(call) if call.output == output => {
+                        let name = ctx.registry().operation_name(call.operation);
+                        // An unchanged rewrite proves nothing about the operation
+                        // that originally produced this value.
+                        let no_op = call.inputs.first() == Some(&output)
+                            && matches!(
+                                name,
+                                "expand"
+                                    | "cancel"
+                                    | "together"
+                                    | "factor"
+                                    | "simplify"
+                                    | "replace_matching"
+                            );
+                        (!no_op).then_some((index, call))
+                    }
                     _ => None,
                 })
         else {
@@ -213,7 +251,7 @@ impl Recording {
                 ErrorKind::InvalidArgument {
                     parameter: "result".into(),
                 },
-                "no recorded operation call returned this value; was recording on?",
+                "no recorded operation call produced this value; was recording on?",
             ));
         };
         // The operation records its own certificate as a step of the same
@@ -235,7 +273,8 @@ impl Recording {
                 if certificate.claim == expected {
                     return Ok(certificate.clone());
                 }
-            } else if certificate_binds_result(ctx, operation, certificate, &output)? {
+            } else if certificate_binds_result(ctx, operation, certificate, &call.inputs, &output)?
+            {
                 return Ok(certificate.clone());
             }
         }

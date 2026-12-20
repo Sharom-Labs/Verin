@@ -179,6 +179,96 @@ impl Script<'_, '_> {
         }
         Ok(())
     }
+    fn ordered_trace(&mut self, mut p: Terms, result: &Terms) -> Result<(), Error> {
+        let mut steps = Vec::new();
+        while let Some((d, a)) = p.leading() {
+            self.ctx.check()?;
+            if steps.len() >= 128 {
+                return Err(unsupported("a long ordered division trace"));
+            }
+            if let Some((i, g)) = self
+                .basis
+                .iter()
+                .enumerate()
+                .find(|(_, g)| divides(&g.list[0].0, d))
+            {
+                let (e, b) = &g.list[0];
+                let s = d.iter().zip(e).map(|(x, y)| x - y).collect::<Vec<_>>();
+                let factor = a.divide(b, self.ctx.run())?.negate();
+                let next = p.add_multiple(&factor, &s, g, self.order, self.ctx)?;
+                steps.push((p, Some((i, s))));
+                p = next;
+            } else {
+                let next = Terms {
+                    list: p.list[1..].to_vec(),
+                };
+                steps.push((p, None));
+                p = next;
+            }
+        }
+        let mut r = Terms { list: Vec::new() };
+        let first = "Verin.Replay.OrderedRemainder";
+        writeln!(
+            self.proof,
+            "  have ordered{} : {first} m ds 0 0 := .done",
+            steps.len()
+        )
+        .unwrap();
+        for (j, (p, step)) in steps.iter().enumerate().rev() {
+            let (d, a) = &p.list[0];
+            let (before, exp, coeff) = (poly(p), exponent(d), rat(&a.real));
+            let next = j + 1;
+            let no = |i: usize| -> Result<String, Error> {
+                let w = self.basis[i].list[0]
+                    .0
+                    .iter()
+                    .zip(d)
+                    .position(|(x, y)| x > y)
+                    .ok_or_else(|| unsupported("not the first divisor"))?;
+                Ok(format!(
+                    "(by rw [hg{i}.deg, Finsupp.le_def]; intro h; have hw := h ({w} : Fin {}); {NUM} at hw)",
+                    d.len()
+                ))
+            };
+            let tactic = if let Some((i, s)) = step {
+                let mut pick = format!(
+                    "(Verin.Replay.FirstDivisor.here (by simpa only [hg{i}.deg] using (show {} ≤ {exp} from Finsupp.le_def.mpr (by intro k; fin_cases k <;> {NUM}))))",
+                    exponent(&self.basis[*i].list[0].0)
+                );
+                for prev in (0..*i).rev() {
+                    pick = format!("(Verin.Replay.FirstDivisor.skip {} {pick})", no(prev)?);
+                }
+                format!(
+                    "    exact Verin.Replay.OrderedRemainder.cancel hp hg{i} (by exact {pick})
+      (show {exp} - {} = {} by apply Finsupp.ext; intro k; fin_cases k <;> {NUM})
+      (by dsimp only [g{i}]; {RING}) ordered{next}",
+                    exponent(&self.basis[*i].list[0].0),
+                    exponent(s)
+                )
+            } else {
+                let failures = nested((0..self.basis.len()).map(no).collect::<Result<_, _>>()?);
+                r.list.insert(0, (d.clone(), a.clone()));
+                format!("    exact Verin.Replay.OrderedRemainder.move hp
+      (by simp only [ds, List.forall_mem_cons, List.not_mem_nil, IsEmpty.forall_iff, forall_const]; exact {failures})
+      (by {RING}) (by {RING}) ordered{next}")
+            };
+            writeln!(
+                self.proof,
+                "  have ordered{j} : {first} m ds {before} {} := by
+    have hp : Verin.Replay.Head m {before} {exp} {coeff} := {}
+{tactic}",
+                poly(&r),
+                head(self.order, p)
+            )
+            .unwrap();
+        }
+        if &r != result {
+            return Err(unsupported(
+                "the ordered division did not yield this remainder",
+            ));
+        }
+        Ok(())
+    }
     fn basis(&mut self, inputs: &[Terms], rows: &[Vec<Terms>]) -> Result<(), Error> {
         for (i, f) in inputs.iter().enumerate() {
             self.trace(&format!("input{i}_"), f.clone())?;
@@ -476,12 +566,18 @@ pub(super) fn claim(ctx: &Ctx<'_>, c: &Certificate) -> Result<LeanClaim, Error> 
                 sc.proof.push_str("  exact ⟨iff_mem,iff_mem.mpr rfl⟩\n");
             }
         } else {
+            let list = (0..sc.basis.len())
+                .map(|i| format!("g{i}"))
+                .collect::<Vec<_>>()
+                .join(", ");
+            defs.push(("ds".into(), format!("List ({ty})"), format!("[{list}]")));
+            sc.ordered_trace(p, &r)?;
             write!(
                 statement,
-                "    (∃ q : {ty} → {ty}, p = r + ∑ g ∈ G, q g * g) ∧ ({normal})"
+                "    Verin.Replay.OrderedRemainder m ds p r ∧ (∃ q : {ty} → {ty}, p = r + ∑ g ∈ G, q g * g) ∧ ({normal})"
             )
             .unwrap();
-            sc.proof.push_str("  exact ⟨⟨q,back⟩,normal⟩\n");
+            sc.proof.push_str("  exact ⟨ordered0,⟨q,back⟩,normal⟩\n");
         }
     } else {
         statement.push_str(

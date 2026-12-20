@@ -6,7 +6,7 @@
 //! construction, so the cost is one visit per distinct node plus one
 //! construction per changed node.
 
-use verin_kernel::{BuiltinFunction, Ctx, Error, ErrorKind, Expr, IdMap, IdSet, NodeView};
+use verin_kernel::{BuiltinFunction, Ctx, Error, ErrorKind, Expr, IdMap, IdSet, NodeView, Truth};
 
 use super::Heads;
 use super::free_symbols::collect;
@@ -148,11 +148,38 @@ impl Rebuild<'_, '_> {
                 }
             }
             NodeView::Guarded { value, conditions } => {
+                // An instantiated guard can prove that the value does not
+                // exist here. Decide only changed predicates; retain all
+                // unknowns and do not enter a value behind a false guard.
+                let rebuilt = self.all(conditions)?;
+                let mut kept = Vec::new();
+                if let Some(rebuilt) = &rebuilt {
+                    for (&condition, &previous) in rebuilt.iter().zip(conditions) {
+                        if condition == previous {
+                            kept.push(condition);
+                            continue;
+                        }
+                        match verin_core_functions::decide(ctx, condition)? {
+                            Truth::True => {}
+                            Truth::False => {
+                                return Err(Error::new(
+                                    ErrorKind::Undefined {
+                                        condition: Some(condition),
+                                    },
+                                    "the substituted value's condition is false",
+                                ));
+                            }
+                            Truth::Unknown | Truth::UnknownWith(_) => kept.push(condition),
+                        }
+                    }
+                }
                 let new_value = self.run(value)?;
-                match (self.all(conditions)?, new_value == value) {
-                    (None, true) => e,
-                    (Some(new), _) => ctx.guarded(new_value, &new)?,
-                    (None, false) => ctx.guarded(new_value, conditions)?,
+                if rebuilt.is_some() {
+                    ctx.guarded(new_value, &kept)?
+                } else if new_value == value {
+                    e
+                } else {
+                    ctx.guarded(new_value, conditions)?
                 }
             }
             NodeView::Lambda { arity, body } => {

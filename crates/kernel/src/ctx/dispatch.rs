@@ -11,6 +11,14 @@ impl<'w> Ctx<'w> {
         operation: OperationId,
         arguments: Vec<Value>,
     ) -> Result<Value, Error> {
+        self.record_success(|ctx| ctx.observe_and_call(operation, arguments))
+    }
+
+    fn observe_and_call(
+        &self,
+        operation: OperationId,
+        arguments: Vec<Value>,
+    ) -> Result<Value, Error> {
         let entry = self
             .registry()
             .operation_entry(operation)
@@ -22,7 +30,7 @@ impl<'w> Ctx<'w> {
         {
             self.observe_argument(argument)?;
         }
-        self.call(operation, &arguments)
+        self.call_impl(operation, &arguments)
     }
 
     fn observe_argument(&self, argument: &mut Value) -> Result<(), Error> {
@@ -47,6 +55,31 @@ impl<'w> Ctx<'w> {
     /// registered as cacheable go through the workspace's result cache, if
     /// one is attached.
     pub fn call(&self, operation: OperationId, arguments: &[Value]) -> Result<Value, Error> {
+        self.record_success(|ctx| ctx.call_impl(operation, arguments))
+    }
+
+    fn record_success(
+        &self,
+        body: impl FnOnce(&Self) -> Result<Value, Error>,
+    ) -> Result<Value, Error> {
+        let Some(staged) = self
+            .active_recorder()
+            .and_then(|recorder| recorder.stage_operation())
+        else {
+            return body(self);
+        };
+        let mut scope = self.nested(
+            self.settings.clone(),
+            Some(staged.recorder.clone()),
+            self.invocation,
+        );
+        scope.checkpoints.clone_from(&self.checkpoints);
+        let value = body(&scope)?;
+        staged.commit();
+        Ok(value)
+    }
+
+    fn call_impl(&self, operation: OperationId, arguments: &[Value]) -> Result<Value, Error> {
         self.check()?;
         let entry = self
             .registry()
