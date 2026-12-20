@@ -43,7 +43,11 @@ def encode(source: str, *, coordinates: bool = False) -> str:
                             return "x" + str(int(match[2]) + (6 if match[1] == "u" else 0))
         raise ValueError("unsupported srepr data node: " + ast.dump(node)[:120])
 
-    return walk(ast.parse(source.strip(), mode="eval").body)
+    try:
+        root = ast.parse(source.strip(), mode="eval").body
+    except SyntaxError as error:
+        raise ValueError("invalid srepr data") from error
+    return walk(root)
 
 
 def load(relative: str, *, coordinates: bool = False) -> str:

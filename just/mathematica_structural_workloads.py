@@ -108,5 +108,7 @@ def gait(name, item):
         return None
     source = load("slow_benchmarks/core/artifacts/dis_eom.txt")
     variables = load("slow_benchmarks/core/artifacts/partials.txt")
-    return item(f"f = {source}; vs = {variables}; ", "Table[D[row[[1]],v], {row,f},{v,vs}]",
+    # `vs` is a physical constant in the gait data, not the list of coordinates.
+    return item(f"gaitCoordinates = {variables}; f = {source}; ",
+                "Table[D[row[[1]],v], {row,f},{v,gaitCoordinates}]",
                 "structural_values", "Gait2D with real coordinates and real absolute values")

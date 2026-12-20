@@ -351,7 +351,7 @@ def wolfram_batch(items: list[tuple[str, dict, str | None]], repeats: int) -> st
     lines = []
     for key, translation, verin_result in items:
         lines.append(
-            f"Block[{{fs, f, g, m, o4, b, ps, as, vs, ord, eqs, p, e, r, ok, detail, samples, deg, lc, prem, echelon, lift, same, qq, uu, ls, ms, rules}}, "
+            f"Block[{{fs, f, g, m, o4, b, ps, as, vs, ord, eqs, p, e, r, ok, detail, samples, deg, lc, prem, echelon, lift, same, qq, uu, ls, ms, rules, gaitCoordinates}}, "
             f"{translation['setup']} "
             f"{{samples, r}} = verinMeasure[{translation['body']}, {repeats}, 1, 60, 30]; "
             f"If[r === $Aborted, ok = Missing[\"timeout\"]; detail = \"\", "
