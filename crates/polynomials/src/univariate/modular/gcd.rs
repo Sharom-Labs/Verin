@@ -103,6 +103,9 @@ impl ModularPolynomial {
             if inverse == 0 {
                 return Err(PolynomialError::NotInvertible);
             }
+            if b.len() == 1 {
+                return Ok(ModularPolynomial::constant(modulus, 1));
+            }
             let row = &b[..b.len() - 1];
             while a.len() >= b.len() {
                 run.check()?;
