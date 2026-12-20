@@ -48,12 +48,13 @@ impl Layout {
     fn monomial_content(&self, polynomial: &Polynomial) -> u64 {
         let mut key = 0;
         for variable in 0..self.variables() {
-            let smallest = polynomial
-                .terms
-                .iter()
-                .map(|(term, _)| self.exponent(*term, variable))
-                .min()
-                .unwrap_or(0);
+            let mut smallest = self.exponent(polynomial.terms[0].0, variable);
+            for (term, _) in &polynomial.terms[1..] {
+                if smallest == 0 {
+                    break;
+                }
+                smallest = smallest.min(self.exponent(*term, variable));
+            }
             key += self.power_key(variable, smallest);
         }
         key
