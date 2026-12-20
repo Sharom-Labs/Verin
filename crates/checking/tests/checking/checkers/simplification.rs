@@ -101,6 +101,28 @@ fn hyperbolic_tangent_matches_its_ratio_with_the_same_poles() {
 }
 
 #[test]
+#[ignore = "slow: rejecting two false identities also runs the numerical fallback"]
+fn tangent_addition_checker_rejects_either_missing_constituent_pole() {
+    with_ctx(|ctx| {
+        let input = parse(ctx, "tanh(x+y)-tanh(x)/(1+tanh(x)*tanh(y))", false)?;
+        let value = parse(ctx, "cosh(x)*sinh(y)/cosh(x+y)", false)?;
+        let x_pole = parse(ctx, "cosh(x) != 0", false)?;
+        let y_pole = parse(ctx, "cosh(y) != 0", false)?;
+        let guarded = ctx.guarded(value, &[x_pole, y_pole])?;
+        let operation = ctx.operation("simplify").unwrap();
+        let [checker] = ctx.registry().checkers(operation) else {
+            panic!("expected a simplify checker");
+        };
+        let check = |e| checker(ctx, &[Value::Expr(input)], &Value::Expr(e));
+        assert_eq!(check(guarded)?, EvidenceLevel::VerinProved);
+        for guard in [x_pole, y_pole] {
+            assert_not_exact(check(ctx.guarded(value, &[guard])?));
+        }
+        Ok(())
+    });
+}
+
+#[test]
 fn nonvanishing_exponentials_are_units() {
     with_ctx(|ctx| {
         let u = parse(ctx, "x/2", false)?;

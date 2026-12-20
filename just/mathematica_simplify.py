@@ -51,9 +51,17 @@ RELATIONS = {"equal_to": "Equal", "not_equal_to": "Unequal", "less_than": "Less"
 
 
 def condition(text):
+    if text.startswith("~"):
+        return f"Not[{condition(text[1:])}]"
     match = re.fullmatch(r"(.+)\.([a-z_]+)\((.+)\)", text)
     if match and match[2] in RELATIONS:
         return f"{RELATIONS[match[2]]}[{wl(match[1])}, {wl(match[3])}]"
+    if match and match[2] == "element_of" and match[3] in ("Integers", "Naturals"):
+        value = wl(match[1])
+        integers = f"Element[{value}, Integers]"
+        if match[3] == "Naturals":
+            return f"And[{integers}, GreaterEqual[{value}, 0]]"
+        return integers
     return wl(text)
 
 
@@ -92,6 +100,7 @@ def check(kernel_session, case, mathematica, rust):
     try:
         candidate = wl(result["value"], held=True)
         conditions = "{" + ", ".join(map(condition, result["conditions"])) + "}"
+        source_conditions = "{" + ", ".join(map(condition, case.get("source_conditions", []))) + "}"
         # to_wolfram drops .assume; refuse to silently discard a nested guard.
         if any(".assume(" in text for text in [result["value"], *result["conditions"]]):
             raise ValueError("nested guard in result")
@@ -104,9 +113,12 @@ def check(kernel_session, case, mathematica, rust):
         source = ReleaseHold[sourceHeld]; expected = {wl(case['reference'])};
         answer = ToExpression[{json.dumps(mathematica['result'], ensure_ascii=False)}];
         candidateHeld = {candidate}; candidate = ReleaseHold[candidateHeld]; conditions = {conditions};
-        comparisonPoints = {probes(case)};
+        sourceConditions = {source_conditions}; comparisonPoints = {probes(case)};
         comparisonResults = Map[Function[point, Module[{{a, b, c, guards}},
-            a = Quiet[ReleaseHold[sourceHeld /. point]]; b = Quiet[answer /. point];
+            (* Even with held substitution, evaluation can mask an undefined
+               subexpression, e.g. by taking the reciprocal of ComplexInfinity. *)
+            a = If[MemberQ[Quiet[sourceConditions /. point], False], Undefined,
+                   Quiet[ReleaseHold[sourceHeld /. point]]]; b = Quiet[answer /. point];
             c = Quiet[ReleaseHold[candidateHeld /. point]];
             guards = Quiet[conditions /. point];
             {{comparisonWitness[a, c] && AllTrue[guards, TrueQ],

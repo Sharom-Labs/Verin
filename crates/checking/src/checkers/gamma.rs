@@ -1,5 +1,5 @@
 //! Exact instances of recurrence, reflection and duplication for Gamma.
-//! Match the supplied relation under positive-real facts, independently
+//! Match the supplied relation and domain independently
 //! of the generator's orientation and profitability tests.
 
 use verin_kernel::{
@@ -20,6 +20,40 @@ pub(super) fn identity(ctx: &Ctx<'_>, parts: &[Expr], output: Expr) -> Result<bo
             break;
         }
     }
+    if let &[a, b] = parts {
+        for (numerator, denominator) in [(a, b), (b, a)] {
+            if let NodeView::Call {
+                function,
+                arguments: [n],
+            } = ctx.view(numerator)?
+                && super::has_name(ctx, function, "factorial")
+                && let Some(gamma) = ctx.registry().function("gamma")
+                && let Some(&[base, exponent]) = args(ctx, denominator, B::Power.id())?
+                && matches!(ctx.view(exponent)?, NodeView::Integer(k) if k.to_i64() == Some(-1))
+            {
+                let facts = ctx.facts(*n)?;
+                if !facts.is_finite_scalar()
+                    || !facts.domain.standard.contains(StandardDomain::NATURALS)
+                {
+                    continue;
+                }
+                if base == *n && arg(ctx, output, gamma)? == Some(*n) {
+                    return Ok(true);
+                }
+                if arg(ctx, base, gamma)? == Some(*n) {
+                    let condition =
+                        ctx.construct_builtin(B::NotEqual, &[*n, ctx.integer(Integer::ZERO)?])?;
+                    return Ok(
+                        if facts.bits.contains(FactBits::NONZERO | FactBits::POSITIVE) {
+                            output == *n
+                        } else {
+                            output == ctx.guarded(*n, &[condition])?
+                        },
+                    );
+                }
+            }
+        }
+    }
     let Some(gamma) = gamma else { return Ok(false) };
     let one = || ctx.integer(Integer::ONE);
     let minus_one = || ctx.integer(Integer::from_i64(-1));
@@ -32,16 +66,27 @@ pub(super) fn identity(ctx: &Ctx<'_>, parts: &[Expr], output: Expr) -> Result<bo
         )?)
     };
     if let &[a, b] = parts {
-        // The denominator is determined by the claimed result, not the numerator.
-        if positive_real(ctx, output)? {
+        let (value, conditions) = super::split_guards(ctx, output)?;
+        if ctx.facts(value)?.is_finite_scalar() {
             for (n, d) in [(a, b), (b, a)] {
                 if let Some(x) = at(n)?
                     && let Some(&[base, exponent]) = args(ctx, d, B::Power.id())?
                     && matches!(ctx.view(exponent)?, NodeView::Integer(n) if n.to_i64() == Some(-1))
-                    && at(base)? == Some(output)
-                    && x == ctx.add(output, one()?)?
+                    && at(base)? == Some(value)
+                    && x == ctx.add(value, one()?)?
                 {
-                    return Ok(true);
+                    if conditions.is_empty() && positive_real(ctx, value)? {
+                        return Ok(true);
+                    }
+                    if let Some(naturals) = ctx.registry().function("Naturals") {
+                        let negative = ctx.multiply(minus_one()?, value)?;
+                        let member = ctx.construct_builtin(
+                            B::Element,
+                            &[negative, ctx.construct(naturals, &[])?],
+                        )?;
+                        let domain = ctx.construct_builtin(B::Not, &[member])?;
+                        return Ok(ctx.guarded(value, &[domain])? == output);
+                    }
                 }
             }
         }
