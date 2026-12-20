@@ -1,83 +1,73 @@
 # Remaining Mathematica gaps by wall time
 
-This run starts from Verin `1f660359` (`main` at measurement start) and
-uses Wolfram Engine 15.0.0. Both engines ran the same workload and sweep
-inputs, with Verin in release mode and the result cache disabled. Setup,
-startup, printing, and answer checking are outside the timed region. The
-workload runner uses one Verin worker. See the [comparison design](../design/mathematica-comparison.md)
-for the timing and counter boundaries.
+Verin `47bcdbb4` (`main` at measurement start), release build with the
+result cache disabled, versus Wolfram Engine 15.0.0. Both engines ran the
+same inputs. Setup, startup, printing and answer checking were outside the
+timed region. The workload runner uses one Verin worker. See the
+[comparison design](../design/mathematica-comparison.md) for the timing
+and hardware-counter boundaries.
 
-Re-measured all 527 workload IDs and attempted all 198 configured sizes in
-28 sweeps, including sizes past the normal early-stop point. Used up to three
-paired rounds per case. Ordinary workloads use five samples per round;
-workloads with an earlier median of at least one second use one. Sweep
-sizes use one or three samples per round, according to the earlier cost.
-For the largest dense expansion, the larger Fateman expansions, and the
-sparse expansion, the untimed exact specialization uses integer coordinates.
-The sweep limits were 120 s per Mathematica call and 150 s per Verin
-process; Mathematica workload calls and answer checks have separate 60 s
-limits. A timeout or failed answer check is listed separately, not treated
-as an elapsed-time sample or a finite speed ratio.
+All 527 workload IDs and all 198 configured sizes in 28 sweeps were
+attempted anew, including those after the ordinary sweep's early-stop point.
+Ordinary workloads use three paired rounds of five samples. Workloads with
+an earlier median of at least one second use one sample per round. Sweep
+sizes use up to three paired rounds, of one or three samples according to
+earlier cost. The largest dense and Fateman expansions and the sparse
+expansion use integer coordinates in the untimed exact specialization
+check; this does not change the timed input.
 
-The loss column subtracts the Mathematica median from the Verin median.
-The separation column subtracts the slowest Mathematica sample from the
-fastest Verin sample; it is the conservative lower bound across the samples,
-not a statistical confidence interval. Identical workload aliases still get
-separate rows. The instruction ratio is shown separately and is never a
-condition for ranking. A dash denotes an instruction count at the counter
-floor. The Markdown table is produced by `just bench-mathematica wall-report --store RESULTS`.
+Sweep limits were 120 s per Mathematica call and 150 s per Verin process
+(180 s and 200 s for grevlex Katsura size 9). Due to the large expanded
+answers, the untimed Mathematica check for sparse expansion at sizes 14
+and 16 could run for up to 420 s. Mathematica workload calls and their
+answer checks had separate 60 s limits. Timeouts and failed answer checks
+are listed separately and do not get a finite speed ratio.
 
-`main` advanced during the run. This is a single engine snapshot, not a mix
-of measurements from different revisions. The later
-[sweep reconciliation](2026-12-20-sweep-timeout-reconciliation.md) records
-changes to the Gröbner and polynomial-solving cases on the newer engine.
+The loss is the Verin median minus the Mathematica median. The smallest
+separation is the fastest Verin sample minus the slowest Mathematica
+sample: a conservative observed bound, not a statistical confidence
+interval. The instruction ratio is descriptive and never a condition for
+ranking. A dash indicates a count at the counter floor. Identical workload
+aliases keep separate rows. The table is produced by
+`just bench-mathematica wall-report --store RESULTS`.
 
-`expand_sparse[14]` is not a confirmed gap. The first run measured
-21,554 ms versus 14,663 ms but did not pass every answer check. The
-checked repeat measured 29,459 ms versus 83,757 ms, despite similar
-instruction counts. That swing in wall time is too large to infer a
-reliable ordering for that size.
+The rank table uses checks from this paired run. The separate
+[matrix parity follow-up](2026-12-20-matrix-workload-parity.md) rechecked
+exact determinants and matrix solutions that the original checker did not
+accept. Those programs were all faster in Verin in this run, so the
+follow-up does not add any ranked gaps.
 
-Screened **527 workloads** and **198 sweep sizes**. 34 above-noise gaps; 636 not slower; 14 positive gaps within noise; 41 unrankable.
+This is a single engine snapshot. Changes to `main` during the run are not
+mixed into its timings. In this snapshot the largest reproducible gap is
+sparse expansion at size 14: 13.12 s of wall time although Verin retired
+about 70% as many instructions as Mathematica. Size 12 had a positive
+median difference, but the sample ranges overlapped. Size 16 had no
+completed Verin process within the budget and cannot be ranked.
+
+Screened **527 workloads** and **198 sweep sizes**. 18 above-noise gaps; 660 not slower; 10 positive gaps within noise; 37 unrankable.
 
 A gap ranks only if the fastest Verin sample is slower than the slowest Mathematica sample by more than 2 µs and 2% of the Mathematica median. Rows are sorted by the median difference.
 
 | Rank | Case | Verin ms | Mathematica ms | Lost ms | Instructions V/M | Smallest separation ms |
 |---:|---|---:|---:|---:|---:|---:|
-| 1 | `groebner_katsura_lex[6]` | 4,677.5489 | 951.9380 | 3,725.6109 | 4.472× | 3,410.8358 |
-| 2 | `expand_sparse[12]` | 6,290.6605 | 4,750.5540 | 1,540.1065 | 0.5582× | 1,242.2693 |
-| 3 | `expand_sparse[10]` | 1,742.8265 | 1,319.6010 | 423.2255 | 0.5737× | 367.9607 |
-| 4 | `verin:numeric:power_complex_30000` | 288.5648 | 91.7160 | 196.8488 | 3.163× | 158.9016 |
-| 5 | `verin:numeric:asin_complex_30000` | 217.2299 | 73.7020 | 143.5279 | 2.896× | 126.2858 |
-| 6 | `expand_sparse[8]` | 370.2890 | 292.5390 | 77.7500 | 0.6086× | 44.4920 |
-| 7 | `verin:numeric:log_complex_30000` | 113.8503 | 44.0820 | 69.7683 | 2.436× | 41.4030 |
-| 8 | `verin:numeric:atan_complex_30000` | 109.7838 | 49.3480 | 60.4358 | 2.115× | 57.8124 |
-| 9 | `verin:numeric:neighbor_exp_algebraic_30000` | 50.9436 | 16.9260 | 34.0176 | 3.151× | 30.4624 |
-| 10 | `verin:numeric:atan_coordinate_30000` | 78.3308 | 45.2120 | 33.1188 | 1.672× | 21.2140 |
-| 11 | `verin:numeric:neighbor_sqrt_complex_30000` | 6.0281 | 1.4240 | 4.6041 | 4.458× | 4.3199 |
-| 12 | `verin:numeric:power_real_30000` | 6.0590 | 3.4030 | 2.6560 | 1.907× | 2.1567 |
-| 13 | `verin:numeric:neighbor_cube_root_30000` | 4.9859 | 2.4570 | 2.5289 | 2.109× | 2.4208 |
-| 14 | `verin:numeric:neighbor_sqrt_real_30000` | 1.7903 | 0.4270 | 1.3633 | 4.415× | 1.3097 |
-| 15 | `verin:integrate:osr-weighted-inverse-wave` | 2.1058 | 1.4180 | 0.6877 | 1.833× | 0.3668 |
-| 16 | `overhead_expand[1000]` | 4.1929 | 3.6340 | 0.5589 | 1.043× | 0.1406 |
-| 17 | `expand_sparse[4]` | 4.2397 | 3.9300 | 0.3097 | 0.7382× | 0.1643 |
-| 18 | `verin:numeric:atan_coordinate_1000` | 0.5833 | 0.3410 | 0.2423 | 1.152× | 0.1081 |
-| 19 | `verin:numeric:neighbor_exp_algebraic_1000` | 0.2787 | 0.1630 | 0.1157 | 1.8× | 0.0850 |
-| 20 | `sympy-bench:benchmarks.polys:TimeGCD_GaussInt.time_op[0]` | 0.1762 | 0.1090 | 0.0672 | 1.755× | 0.0316 |
-| 21 | `sympy-bench:benchmarks.polys:TimeGCD_GaussInt.time_op[1]` | 0.1762 | 0.1090 | 0.0672 | 1.755× | 0.0316 |
-| 22 | `sympy-bench:benchmarks.polys:TimeGCD_GaussInt.time_op[2]` | 0.1762 | 0.1090 | 0.0672 | 1.755× | 0.0316 |
-| 23 | `sympy-bench:benchmarks.polys:TimeGCD_GaussInt.time_op[6]` | 0.1763 | 0.1110 | 0.0653 | 1.756× | 0.0208 |
-| 24 | `sympy-bench:benchmarks.polys:TimeGCD_GaussInt.time_op[7]` | 0.1763 | 0.1110 | 0.0653 | 1.756× | 0.0208 |
-| 25 | `sympy-bench:benchmarks.polys:TimeGCD_GaussInt.time_op[8]` | 0.1763 | 0.1110 | 0.0653 | 1.756× | 0.0208 |
-| 26 | `sympy-bench:benchmarks.polys:TimeGCD_LinearDenseQuadraticGCD.time_op[6]` | 0.1260 | 0.0630 | 0.0630 | 1.913× | 0.0199 |
-| 27 | `sympy-bench:benchmarks.polys:TimeGCD_LinearDenseQuadraticGCD.time_op[7]` | 0.1260 | 0.0630 | 0.0630 | 1.913× | 0.0199 |
-| 28 | `sympy-bench:benchmarks.polys:TimeGCD_LinearDenseQuadraticGCD.time_op[8]` | 0.1260 | 0.0630 | 0.0630 | 1.913× | 0.0199 |
-| 29 | `factor_multivariate_lifting` | 0.1124 | 0.0510 | 0.0614 | 2.602× | 0.0370 |
-| 30 | `sympy-bench:slow_benchmarks.matrices:TimeInvADJ.time_D[0]` | 0.2318 | 0.1810 | 0.0508 | 1.306× | 0.0221 |
-| 31 | `sympy-bench:slow_benchmarks.matrices:TimeInvCH.time_D[0]` | 0.2318 | 0.1810 | 0.0508 | 1.306× | 0.0221 |
-| 32 | `sympy-bench:slow_benchmarks.matrices:TimeInvGE.time_D[0]` | 0.2318 | 0.1810 | 0.0508 | 1.306× | 0.0221 |
-| 33 | `sympy-bench:slow_benchmarks.matrices:TimeInvLDL.time_D[0]` | 0.2318 | 0.1810 | 0.0508 | 1.306× | 0.0221 |
-| 34 | `sympy-bench:slow_benchmarks.matrices:TimeInvLU.time_D[0]` | 0.2318 | 0.1810 | 0.0508 | 1.306× | 0.0221 |
+| 1 | `expand_sparse[14]` | 33,538.9307 | 20,414.8640 | 13,124.0667 | 0.7011× | 2,917.8490 |
+| 2 | `expand_sparse[10]` | 2,346.2670 | 1,436.8280 | 909.4390 | 0.5673× | 312.0928 |
+| 3 | `verin:numeric:power_complex_30000` | 301.0289 | 84.0720 | 216.9569 | 3.249× | 166.0408 |
+| 4 | `groebner_katsura_lex[6]` | 1,221.9214 | 1,098.0910 | 123.8304 | 0.9608× | 84.3220 |
+| 5 | `expand_sparse[8]` | 430.6664 | 317.2180 | 113.4484 | 0.6075× | 70.1350 |
+| 6 | `overhead_expand[100000]` | 488.8051 | 393.7560 | 95.0491 | 0.9325× | 63.2585 |
+| 7 | `verin:numeric:log_complex_30000` | 109.3292 | 43.3660 | 65.9632 | 2.5× | 52.0915 |
+| 8 | `verin:numeric:neighbor_exp_algebraic_30000` | 54.1807 | 16.7060 | 37.4747 | 3.234× | 25.9074 |
+| 9 | `verin:numeric:atan_coordinate_30000` | 75.2909 | 42.7380 | 32.5529 | 1.717× | 20.0136 |
+| 10 | `expand_sparse[6]` | 67.0190 | 46.3450 | 20.6740 | 0.635× | 17.1807 |
+| 11 | `verin:numeric:neighbor_sqrt_complex_30000` | 5.6307 | 1.2330 | 4.3978 | 4.594× | 4.0875 |
+| 12 | `verin:numeric:neighbor_cube_root_30000` | 4.7164 | 2.1060 | 2.6104 | 2.166× | 2.3400 |
+| 13 | `verin:numeric:power_real_30000` | 5.7249 | 3.1200 | 2.6049 | 1.973× | 2.3097 |
+| 14 | `verin:numeric:neighbor_sqrt_real_30000` | 1.7117 | 0.3950 | 1.3167 | 4.548× | 1.1687 |
+| 15 | `verin:numeric:neighbor_exp_algebraic_1000` | 0.3001 | 0.1570 | 0.1431 | 1.793× | 0.0721 |
+| 16 | `factor_multivariate_lifting` | 0.1042 | 0.0500 | 0.0542 | 2.624× | 0.0129 |
+| 17 | `verin:numeric:neighbor_power_real_250` | 0.0404 | 0.0300 | 0.0104 | 1.686× | 0.0031 |
+| 18 | `verin:numeric:neighbor_sqrt_complex_1000` | 0.0280 | 0.0230 | 0.0050 | 2.127× | 0.0026 |
 
 ### Unrankable cases
 
@@ -87,11 +77,7 @@ A gap ranks only if the fastest Verin sample is slower than the slowest Mathemat
 | `expand_fateman[35]` | verin error: timeout after 150 s; mathematica timeout: 120.0 |
 | `expand_fateman[40]` | verin error: timeout after 150 s; mathematica timeout: 120.0 |
 | `expand_sparse[16]` | verin error: timeout after 150 s |
-| `groebner_cyclic[6]` | verin error: timeout after 150 s |
 | `groebner_cyclic[7]` | verin error: timeout after 150 s; mathematica timeout: 120.0 |
-| `groebner_katsura[9]` | verin error: timeout after 150 s; mathematica timeout: 120.0 |
-| `solve_katsura[3]` | verin error: timeout after 150 s |
-| `solve_katsura[4]` | not all answer checks passed; recorded detail: method call at 30: 'parse("root((t \u21a6 -555916787712' |
 | `sympy-bench:benchmarks.manualintegrate:TimeManualIntegrateSymbolicQuadratic.time_rational_quadratic[0]` | not all answer checks passed; recorded detail: expected the two exceptional branches and both log guards |
 | `sympy-bench:benchmarks.solve:TimeMatrixSolve.time_solve[0]` | not all answer checks passed; recorded detail: {(a12*a21*b00 - a11*a22*b00 - a02*a21*b10 + a01*a22*b10 + a02*a11*b20 - a01*a12*b20)/(a02*a11*a20 - a01*a12*a20 - |
 | `sympy-bench:benchmarks.solve:TimeMatrixSolve.time_solve[1]` | not all answer checks passed; recorded detail: {(a12*a21*b00 - a11*a22*b00 - a02*a21*b10 + a01*a22*b10 + a02*a11*b20 - a01*a12*b20)/(a02*a11*a20 - a01*a12*a20 - |
