@@ -260,7 +260,14 @@ fn solve<C: Field>(
             .collect::<Result<Vec<_>, _>>()?;
         b.polynomial_at(&coefficients, b.variable)
     };
-    let (y, d) = rational::lowest_terms(k, &y, &d)?;
+    // The general rational-rate image uses the full denominator of
+    // the right side. Reduce that answer before returning it; keep the
+    // polynomial-rate path free of the extra gcd.
+    let (y, d) = if den.degree() == Some(0) {
+        (y, d)
+    } else {
+        rational::lowest_terms(k, &y, &d)?
+    };
     b.divide(b.multiply(&[t, at(&y)?])?, at(&d)?)
         .map(Decision::Elementary)
 }
