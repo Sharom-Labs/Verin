@@ -81,3 +81,32 @@ just bench-mathematica sweeps --only suite_ --only corpus_ \
   --store target/real-exact-matrix-sweeps.json
 just bench-mathematica wall-report --store target/real-exact-matrix-sweeps.json
 ```
+
+## Fixing the largest gap: exact null space
+
+A modular elimination proposes independent rows and pivot columns. Their
+minor is nonsingular over the rationals because it is nonsingular modulo
+the prime. An exact multimodular solve expresses the free columns in terms
+of the pivot columns on those rows. The remaining rows are checked with
+integer arithmetic and a common denominator. A separate echelon check
+makes sure the prime did not hide an earlier pivot. Failed checks fall back
+to rational elimination; requests for an explicit row transform keep the
+existing path.
+
+The final three-way rerun rotated baseline, new implementation and
+Mathematica in three blocks. Times and instruction ratios below use the
+medians of the six calls per side. Both Verin revisions produced the same
+basis; the independently computed Mathematica bases spanned the same
+exact kernels.
+
+| Null space | Baseline (ms) | New (ms) | Mathematica (ms) | New / baseline instructions |
+| --- | ---: | ---: | ---: | ---: |
+| Suite, 80×100 | 898.086 | 11.316 | 23.409 | 0.0155× |
+| Corpus, 72×72 | 142.197 | 6.426 | 3.764 | 0.0467× |
+| Earlier synthetic sweep, 96×96 | 2423.919 | 16.582 | 21.060 | 0.0079× |
+
+The largest suite-derived and synthetic null-space gaps are closed; the
+72×72 corpus case still trails by about 2.7 ms. The largest remaining
+confirmed corpus-derived baseline loss is the 100×100 solve (7.3 ms),
+which uses a separate path. The 36×36 rational symmetric characteristic
+polynomial remains the largest gap in the earlier synthetic screen.

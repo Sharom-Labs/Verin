@@ -8,6 +8,8 @@
 use verin_execution::{Run, map_in_order};
 use verin_kernel::{Error, Integer, Rational};
 
+pub(crate) mod modular_reduction;
+
 /// A dense matrix of rationals, row-major.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct RationalMatrix {

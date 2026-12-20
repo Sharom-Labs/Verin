@@ -37,6 +37,29 @@ impl ModularMatrix {
             entries,
         }
     }
+
+    /// The original row permutation and the independent columns found
+    /// by elimination modulo a prime. The first `pivots.len()` rows
+    /// together with those columns form a nonsingular minor.
+    pub(super) fn pivot_profile(
+        mut self,
+        modulus: &Modulus,
+        run: &Run,
+    ) -> Result<(Vec<usize>, Vec<usize>), Interrupt> {
+        let mut rows: Vec<_> = (0..self.rows).collect();
+        let mut pivots = Vec::new();
+        for column in 0..self.columns {
+            run.check()?;
+            let rank = pivots.len();
+            if let Some(row) = find_pivot(&self, rank, column) {
+                swap_rows(&mut self, rank, row);
+                rows.swap(rank, row);
+                clear_below(&mut self, modulus, rank, column);
+                pivots.push(column);
+            }
+        }
+        Ok((rows, pivots))
+    }
 }
 
 /// What elimination modulo `p` found.
