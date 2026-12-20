@@ -4,12 +4,11 @@ use verin_kernel::{Ctx, Error, ErrorKind, Integer, Value};
 
 use crate::support::*;
 
-/// A list of parsed expressions from `"a, b, c"`, or the empty string.
+/// A list of parsed expressions from `"a, b, c"`.
 pub fn list(ctx: &Ctx<'_>, items: &str) -> Value {
     Value::List(
         items
             .split(", ")
-            .filter(|_| !items.is_empty())
             .map(|item| Value::Expr(parse(ctx, item)))
             .collect(),
     )
@@ -185,6 +184,70 @@ fn ideal_membership_and_dimension() {
             Value::Bool(false)
         ));
         assert!(matches!(dimension("x, x - 1", "x")?, Value::Bool(false)));
+        Ok(())
+    });
+}
+
+#[test]
+fn modular_coefficients_are_mapped_into_the_field_before_division() {
+    with_ctx(|ctx| {
+        let p = |input| Value::Expr(parse(ctx, input));
+        let reduce = |input, divisors| {
+            call(
+                ctx,
+                "reduce",
+                vec![
+                    p(input),
+                    list(ctx, divisors),
+                    list(ctx, "x"),
+                    Value::Text("lexicographic".into()),
+                    modulus(Some(5)),
+                ],
+            )
+        };
+        let Value::Expr(answer) = reduce("x + 1/2", "x")? else {
+            panic!("expected a remainder")
+        };
+        assert_eq!(answer, parse(ctx, "-2")); // 1/2 is 3 modulo 5.
+        assert!(matches!(
+            reduce("x", "x/5 + 1").unwrap_err().kind,
+            ErrorKind::InvalidArgument { .. }
+        ));
+        assert!(matches!(
+            basis(ctx, "x/5 + 1", "x", "lexicographic", Some(5))
+                .unwrap_err()
+                .kind,
+            ErrorKind::InvalidArgument { .. }
+        ));
+        for (op, args) in [
+            (
+                "is_in_ideal",
+                vec![
+                    p("x/5 + 1"),
+                    list(ctx, "x"),
+                    list(ctx, "x"),
+                    modulus(Some(5)),
+                ],
+            ),
+            (
+                "is_in_ideal",
+                vec![
+                    p("x"),
+                    list(ctx, "x/5 + 1"),
+                    list(ctx, "x"),
+                    modulus(Some(5)),
+                ],
+            ),
+            (
+                "is_zero_dimensional",
+                vec![list(ctx, "x/5 + 1"), list(ctx, "x"), modulus(Some(5))],
+            ),
+        ] {
+            assert!(matches!(
+                call(ctx, op, args).unwrap_err().kind,
+                ErrorKind::InvalidArgument { .. }
+            ));
+        }
         Ok(())
     });
 }

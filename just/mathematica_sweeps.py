@@ -41,11 +41,14 @@ def expand_fateman(n):
 def expand_sparse(n):
     f = f"(1 + x + y + 2*z**2 + 3*t**3 + 5*u**5)**{n}"
     g = f"(1 + u + t + 2*z**2 + 3*y**3 + 5*x**5)**{n}"
+    # Integer coordinates avoid building a large intermediate rational sum
+    # during the untimed fingerprint check. The measured expansion is unchanged.
+    at = dict(zip(("x", "y", "z", "t", "u"), ("11", "17", "23", "31", "43")))
     return dict(
         verin={"operation": "multiply_expand", "expressions": [f, g],
-               "expand_inputs": True, "print": False, "point": XYZ},
+               "expand_inputs": True, "print": False, "point": at},
         setup=_set("f", f) + _set("g", g) + " f = Expand[f]; g = Expand[g];",
-        body="Expand[f*g]", check="fingerprint", point=XYZ,
+        body="Expand[f*g]", check="fingerprint", point=at,
     )
 
 
@@ -177,7 +180,7 @@ def integrate_polynomial_exponential(n):
 
 
 def integrate_logarithm_power(n):
-    return _integrate(f"log(x)**{n}")
+    return dict(_integrate(f"log(x)**{n}"), check="antiderivative_log_power")
 
 
 def solve_circles(n):

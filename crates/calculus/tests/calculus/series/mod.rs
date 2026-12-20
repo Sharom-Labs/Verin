@@ -39,6 +39,16 @@ pub fn terms(ctx: &Ctx<'_>, text: &str, up_to: &str) -> Expr {
 /// Whether the expansion's known terms equal `expected` (both parsed, so
 /// the comparison is between canonical forms).
 pub fn assert_terms(ctx: &Ctx<'_>, text: &str, up_to: &str, expected: &str) {
+    assert_terms_with_residual(ctx, text, up_to, expected, "0");
+}
+
+fn assert_terms_with_residual(
+    ctx: &Ctx<'_>,
+    text: &str,
+    up_to: &str,
+    expected: &str,
+    residual: &str,
+) {
     let got = terms(ctx, text, up_to);
     let want = parse(ctx, expected);
     let difference = ctx
@@ -52,7 +62,7 @@ pub fn assert_terms(ctx: &Ctx<'_>, text: &str, up_to: &str, expected: &str) {
     let difference = ctx.force(difference).unwrap();
     assert_eq!(
         crate::support::text(ctx, difference),
-        "0",
+        residual,
         "series of {text}: got {}, expected {expected}",
         crate::support::text(ctx, got)
     );

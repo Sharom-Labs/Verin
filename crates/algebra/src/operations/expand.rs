@@ -65,7 +65,7 @@ fn expand_after_scan(ctx: &Ctx<'_>, e: Expr, memo: &mut IdMap<Expr, Expr>) -> Re
     }
     // Expanding inside generators may add guards (construction floats them
     // up); they go back on the result.
-    let (prepared, guards) = split_guards(ctx, expand_generators(ctx, e, memo)?)?;
+    let (prepared, mut guards) = split_guards(ctx, expand_generators(ctx, e, memo)?)?;
     let generators = match Generators::of(ctx, &[prepared], Mode::Polynomial) {
         Ok(generators) => generators,
         // A part that may be infinite (a symbol in `ExtendedReals`) is not
@@ -76,7 +76,13 @@ fn expand_after_scan(ctx: &Ctx<'_>, e: Expr, memo: &mut IdMap<Expr, Expr>) -> Re
         }
         Err(error) => return Err(error),
     };
-    with_guards(ctx, expanded(ctx, &generators, prepared)?, &guards)
+    let value = expanded(ctx, &generators, prepared)?;
+    guards.extend(verin_core_functions::generator_guards(
+        ctx,
+        &generators.expressions,
+        &[value],
+    )?);
+    with_guards(ctx, value, &guards)
 }
 
 /// Canonical sums of monomials in finite scalar symbols need no round trip

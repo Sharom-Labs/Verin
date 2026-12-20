@@ -35,6 +35,11 @@ pub(crate) fn cancel_operation(ctx: &Ctx<'_>, arguments: &[Value]) -> Result<Val
         &reduced.numerator,
         &reduced.denominator,
     )?;
+    guards.extend(verin_core_functions::generator_guards(
+        ctx,
+        &generators.expressions,
+        &[value],
+    )?);
     let output = with_guards(ctx, value, &guards)?;
     if ctx.recording() {
         crate::certificates::record(

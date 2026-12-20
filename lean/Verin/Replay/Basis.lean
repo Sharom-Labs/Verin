@@ -98,4 +98,26 @@ theorem greatest (h : IsRelPrime p g) (t : MvPolynomial (Fin n) ℚ) :
   · simp [z]
   rw [mul_assoc,mul_dvd_mul_iff_left z] at b
   exact mul_dvd_mul_left u ((h.of_dvd_left dv).dvd_of_dvd_mul_right b)
+
+/-- The first list entry whose leading monomial divides the term. Unlike a
+    `Finset` reduction this remembers the order of the user's divisors. -/
+inductive FirstDivisor (m : MonomialOrder (Fin n)) (d : Fin n →₀ ℕ) :
+    List (MvPolynomial (Fin n) ℚ) → MvPolynomial (Fin n) ℚ → Prop
+  | here {g gs} : m.degree g ≤ d → FirstDivisor m d (g :: gs) g
+  | skip {h g gs} : ¬ m.degree h ≤ d → FirstDivisor m d gs g → FirstDivisor m d (h :: gs) g
+
+/-- Ordered division over the rational field, tracking the returned remainder
+    only. The leading term must either cancel using the first divisor or be
+    copied to the remainder when no divisor can cancel it. -/
+inductive OrderedRemainder (m : MonomialOrder (Fin n)) (gs : List (MvPolynomial (Fin n) ℚ)) :
+    MvPolynomial (Fin n) ℚ → MvPolynomial (Fin n) ℚ → Prop
+  | done : OrderedRemainder m gs 0 0
+  | cancel {p g next r d e s a b} : Head m p d a → Head m g e b →
+      FirstDivisor m d gs g → d - e = s →
+      p - monomial s (a / b) * g = next →
+      OrderedRemainder m gs next r → OrderedRemainder m gs p r
+  | move {p next r out d a} : Head m p d a →
+      (∀ g ∈ gs, ¬ m.degree g ≤ d) → p - monomial d a = next →
+      r + monomial d a = out →
+      OrderedRemainder m gs next r → OrderedRemainder m gs p out
 end Verin.Replay
