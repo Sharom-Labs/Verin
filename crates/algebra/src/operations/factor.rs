@@ -34,8 +34,10 @@ pub(crate) fn factor_operation(ctx: &Ctx<'_>, arguments: &[Value]) -> Result<Val
 
 fn factor(ctx: &Ctx<'_>, e: Expr, input_guards: &[Expr]) -> Result<(Expr, Vec<Expr>), Error> {
     let generators = Generators::of(ctx, &[e], Mode::Fraction)?;
+    let expanded = expanded_integer_sum(ctx, &generators, e)?;
+    let flat = expanded.is_some();
     let ((numerator_content, numerator), (denominator_content, denominator), nonzero) =
-        if let Some(polynomial) = expanded_integer_sum(ctx, &generators, e)? {
+        if let Some(polynomial) = expanded {
             (
                 integer_primitive_form(ctx, polynomial)?,
                 (
@@ -99,6 +101,13 @@ fn factor(ctx: &Ctx<'_>, e: Expr, input_guards: &[Expr]) -> Result<(Expr, Vec<Ex
             &denominator_content.multiply(&Rational::from_integer(denominator_unit), run)?,
             run,
         )?;
+    if flat
+        && scale == Rational::ONE
+        && let [(factor, 1)] = numerator_factors.as_slice()
+        && *factor == numerator
+    {
+        return Ok((e, Vec::new()));
+    }
     let mut parts = Vec::with_capacity(numerator_factors.len() + denominator_factors.len() + 1);
     if scale != Rational::ONE {
         parts.push(ctx.rational(scale)?);
