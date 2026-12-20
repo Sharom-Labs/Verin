@@ -19,6 +19,35 @@ fn a_system_in_shape_position_gives_root_values() {
 }
 
 #[test]
+fn high_degree_shape_coordinates_share_the_projection_root() {
+    use crate::engine::*;
+    with_ctx(|ctx| {
+        let result = solve_with(ctx, "x = y^2 ∧ y^5 - y - 1 = 0", "x, y", "groebner")?;
+        assert!(ctx.is_complete(result, IsCompleteOptions::default())?);
+        let set = ctx.force(ctx.solution_set(result, SolutionSetOptions::default())?)?;
+        let NodeView::Call {
+            function,
+            arguments,
+        } = ctx.view(set)?
+        else {
+            panic!("expected a finite set, got {}", text(ctx, set));
+        };
+        assert_eq!(Some(function), ctx.registry().function("FiniteSet"));
+        assert_eq!(arguments.len(), 5);
+        for &element in arguments {
+            let NodeView::Call {
+                arguments: &[x, y], ..
+            } = ctx.view(element)?
+            else {
+                panic!("expected a coordinate pair, got {}", text(ctx, element));
+            };
+            assert_eq!(x, ctx.power(y, ctx.integer(Integer::from_i64(2))?)?);
+        }
+        Ok(())
+    });
+}
+
+#[test]
 fn an_inconsistent_system_has_no_solution() {
     assert_eq!(solved("x*y - 1 = 0 ∧ x = 0", "x, y"), "FiniteSet()");
 }
