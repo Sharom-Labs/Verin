@@ -14,14 +14,60 @@ measured calls. Each check is Wolfram code that reads the measured result
 - antiderivative_log_power: exact derivative residual on x > 0; high-degree
   logarithm polynomials suffer catastrophic cancellation at fixed precision.
 - series: the same polynomial part.
-- solutions: the same number of solutions, each of Mathematica's
-  numerically equal to one of Verin's.
+- solutions: identical finite sets of exact solution tuples, after
+  decoding Verin's indexed algebraic roots in Verin order.
 - equal: the same value (limits).
 """
 
 import json
+import re
 
 from mathematica_verin import to_wolfram
+
+
+_SUPERSCRIPTS = "⁰¹²³⁴⁵⁶⁷⁸⁹"
+_INDEXED_ROOT = re.compile(
+    rf'Expression\.parse\("root\(\(t ↦ ([0-9t·+ −{_SUPERSCRIPTS}-]+)\), (\d+)\)"\)'
+)
+
+# Mathematica uses a different Root index order. Order exact algebraic
+# keys, not approximations: nearly equal real parts need not be ties.
+_VERIN_ROOT_ORDER = """
+Clear[verinIndexedRoot, verinRootList, verinRootKey, verinKeyLess];
+verinKeyLess[a_, b_] := Module[{i = 1},
+  While[i <= Length[a] && a[[i]] === b[[i]], i++];
+  If[i > Length[a], False,
+    Which[TrueQ[a[[i]] < b[[i]]], True, TrueQ[b[[i]] < a[[i]]], False,
+      True, Throw[$Failed, verinRootOrderFailure]]]
+];
+verinRootKey[z_] := Module[{x = RootReduce[Re[z]], y = RootReduce[Im[z]]},
+  {If[y === 0, 0, 1], x, RootReduce[Abs[y]], y}
+];
+verinRootList[p_] := verinRootList[p] = Module[{d, roots, keys},
+  d = Exponent[p, verinRootVariable];
+  If[!IntegerQ[d] || d < 1, Throw[$Failed, verinRootOrderFailure]];
+  roots = Table[Root[Evaluate[Function[Evaluate[p /. verinRootVariable -> Slot[1]]]], j], {j, d}];
+  keys = {verinRootKey[#], #} & /@ roots;
+  Sort[keys, verinKeyLess[#1[[1]], #2[[1]]] &][[All, 2]]
+];
+verinIndexedRoot[p_, i_Integer] := Module[{roots = verinRootList[p]},
+  If[0 <= i < Length[roots], roots[[i + 1]], Throw[$Failed, verinRootOrderFailure]]
+];
+"""
+
+
+def _solution_code(result: str) -> str:
+    def replace(match):
+        poly = re.sub(f"[{_SUPERSCRIPTS}]+",
+                      lambda m: "**" + m[0].translate(str.maketrans(_SUPERSCRIPTS, "0123456789")),
+                      match[1])
+        poly = poly.replace("·", "*").replace("−", "-").replace("t", "verinRootVariable")
+        return f"verinIndexedRoot({poly}, {match[2]})"
+
+    source = _INDEXED_ROOT.sub(replace, _finite_set(result))
+    if "Expression.parse" in source:
+        raise ValueError("unsupported parsed expression in the finite solution set")
+    return to_wolfram(source)
 
 
 def _quote(text: str) -> str:
@@ -55,11 +101,14 @@ def check_code(kind: str, item: dict, verin: dict) -> str:
                     f"ok = TrueQ[{same}]; "
                     f"detail = If[ok, \"equal at the point\", \"differs at the point\"];")
         if kind == "solutions":
-            listed = to_wolfram(_finite_set(verin["result"]))
-            return (f"cs = N[ToExpression[{_quote(listed)}], 30]; ms = N[vs /. r, 30]; "
-                    "ok = Length[cs] == Length[ms] && AllTrue[ms, Function[s, "
-                    "AnyTrue[cs, Norm[s - #] < 10^-20 &]]]; "
-                    "detail = ToString[{Length[ms], Length[cs]}];")
+            listed = _solution_code(verin["result"])
+            root_order = _VERIN_ROOT_ORDER if "verinIndexedRoot[" in listed else ""
+            return (root_order + f"cs = Catch[ToExpression[{_quote(listed)}], verinRootOrderFailure]; "
+                    "ms = vs /. r; "
+                    "ok = ListQ[cs] && ListQ[ms] && Dimensions[cs] === Dimensions[ms] && "
+                    "AllTrue[Join[cs, ms], VectorQ[#, NumericQ] && Length[#] === Length[vs] &] && "
+                    "Sort[Map[RootReduce, cs, {2}]] === Sort[Map[RootReduce, ms, {2}]]; "
+                    'detail = If[ok, "identical exact solution sets", "solution values or cardinality differ"];')
         c = to_wolfram(verin["result"])
         if kind == "factors":
             return (f"c = ToExpression[{_quote(c)}]; "
