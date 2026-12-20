@@ -29,7 +29,11 @@ pub(crate) struct PythonPath {
 }
 
 pub(crate) fn python_path(operation: &Operation) -> PythonPath {
-    let owner = python::on(operation).unwrap_or("verin");
+    let owner = python::on(operation).unwrap_or(if operation.area == Area::SpecialFunctions {
+        "verin.special"
+    } else {
+        "verin"
+    });
     let member = python::member(operation);
     let (owner, member, display) = match operation.name {
         "polynomial_ring" => ("verin", "PolynomialRing".into(), "PolynomialRing(…)".into()),
@@ -67,7 +71,11 @@ pub(crate) fn python_path(operation: &Operation) -> PythonPath {
                 (owner, member, display)
             }
             _ => {
-                let display = format!("{member}(…)");
+                let display = if operation.area == Area::SpecialFunctions {
+                    format!("special.{member}(…)")
+                } else {
+                    format!("{member}(…)")
+                };
                 (owner, member, display)
             }
         },

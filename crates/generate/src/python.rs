@@ -43,13 +43,16 @@ const RECEIVERS: &[&str] = &[
 pub fn outputs(areas: &[(Area, Vec<&Operation>)]) -> Vec<OutputFile> {
     let mut files = Vec::new();
     for (area, operations) in areas {
-        let module = area.module_name();
+        let path = match area {
+            Area::SpecialFunctions => "crates/python/python/verin/special/__init__".to_owned(),
+            _ => format!("{DIRECTORY}/{}", area.module_name()),
+        };
         files.push(OutputFile {
-            path: format!("{DIRECTORY}/{module}.py"),
+            path: format!("{path}.py"),
             contents: module_file(*area, operations, false),
         });
         files.push(OutputFile {
-            path: format!("{DIRECTORY}/{module}.pyi"),
+            path: format!("{path}.pyi"),
             contents: module_file(*area, operations, true),
         });
     }
@@ -93,15 +96,22 @@ fn package_file(areas: &[(Area, Vec<&Operation>)]) -> String {
         "re-exported. Each method calls the native entry point `_verin.call`.\n\"\"\"\n\n",
     );
     for (area, _) in areas {
-        writeln!(out, "from . import {}", area.module_name()).unwrap();
+        if *area != Area::SpecialFunctions {
+            writeln!(out, "from . import {}", area.module_name()).unwrap();
+        }
     }
     for (area, _) in areas {
-        writeln!(out, "from .{} import *  # noqa: F403", area.module_name()).unwrap();
+        if *area != Area::SpecialFunctions {
+            writeln!(out, "from .{} import *  # noqa: F403", area.module_name()).unwrap();
+        }
     }
     for receiver in RECEIVERS {
         let constant = format!("{}_METHODS", receiver.to_ascii_uppercase());
         writeln!(out, "\n{constant} = (").unwrap();
         for (area, operations) in areas {
+            if *area == Area::SpecialFunctions {
+                continue;
+            }
             if matches!(*receiver, "Expression" | "Condition")
                 || operations
                     .iter()
@@ -141,6 +151,9 @@ fn module_file(area: Area, operations: &[&Operation], stub: bool) -> String {
             .collect();
         let constant = format!("{}_METHODS", receiver.to_ascii_uppercase());
         if members.is_empty() {
+            if area == Area::SpecialFunctions {
+                continue;
+            }
             if !matches!(*receiver, "Expression" | "Condition") {
                 continue;
             }

@@ -73,6 +73,9 @@ cases! {
     real_arccos: "arccos(t)", "t" => ["ArccosRealPath"];
     real_artanh: "artanh(t)", "t" => ["ArtanhRealPath"];
     real_arcosh: "arcosh(t)", "t" => ["ArcoshRealPath"];
+    error_function: "error_function(x)", "x" => ["ErrorFunction"];
+    complementary_error_function: "complementary_error_function(x)", "x" => ["ComplementaryErrorFunction"];
+    imaginary_error_function: "imaginary_error_function(x)", "x" => ["ImaginaryErrorFunction"];
     real_phase: "phase(t)", "t" => ["PhaseRealPath"];
     piecewise: "Piecewise((log(x), y > 0), otherwise=x**2)", "x" => ["Piecewise", "LogSlitPlane", "NaturalPower"];
 }

@@ -18,9 +18,12 @@ pub(crate) enum Named {
     Arsinh,
     Arcosh,
     Artanh,
+    ErrorFunction,
+    ComplementaryErrorFunction,
+    ImaginaryErrorFunction,
 }
 
-const NAMES: [(&str, Named); 10] = [
+const NAMES: [(&str, Named); 13] = [
     ("arcsin", Named::Arcsin),
     ("arccos", Named::Arccos),
     ("arctan", Named::Arctan),
@@ -31,6 +34,12 @@ const NAMES: [(&str, Named); 10] = [
     ("arsinh", Named::Arsinh),
     ("arcosh", Named::Arcosh),
     ("artanh", Named::Artanh),
+    ("error_function", Named::ErrorFunction),
+    (
+        "complementary_error_function",
+        Named::ComplementaryErrorFunction,
+    ),
+    ("imaginary_error_function", Named::ImaginaryErrorFunction),
 ];
 
 impl Named {

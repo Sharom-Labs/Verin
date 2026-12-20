@@ -8,6 +8,7 @@
 #include "algebra.inc"
 #include "algebraic_numbers.inc"
 #include "elementary_functions.inc"
+#include "special_functions.inc"
 #include "conditions.inc"
 #include "linear_algebra.inc"
 #include "calculus.inc"

@@ -14,6 +14,7 @@ These reference skeletons describe the implemented interfaces. See the
 - [`algebra`](algebra.md)
 - [`algebraic_numbers`](algebraic_numbers.md)
 - [`elementary_functions`](elementary_functions.md)
+- [`special_functions`](special_functions.md)
 - [`conditions`](conditions.md)
 - [`linear_algebra`](linear_algebra.md)
 - [`calculus`](calculus.md)

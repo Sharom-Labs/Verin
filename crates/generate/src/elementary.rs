@@ -8,7 +8,12 @@ use crate::OutputFile;
 pub fn output(operations: &[&Operation]) -> OutputFile {
     let members: Vec<_> = operations
         .iter()
-        .filter(|operation| operation.area == Area::ElementaryFunctions)
+        .filter(|operation| {
+            matches!(
+                operation.area,
+                Area::ElementaryFunctions | Area::SpecialFunctions
+            )
+        })
         .collect();
     let names: Vec<_> = members.iter().map(|op| format!("{:?}", op.name)).collect();
     let mut contents = format!(

@@ -321,6 +321,22 @@ impl Series {
         } else {
             (order - start).max(0) as usize
         };
+        if let Some(coefficients) = super::rational_product::multiply(
+            arithmetic.ctx,
+            &a.coefficients,
+            &b.coefficients,
+            length,
+        )? {
+            return Ok(Series {
+                denominator: q,
+                start,
+                coefficients,
+                order,
+                logs,
+                coefficient_logs,
+            }
+            .normalized());
+        }
         let mut coefficients = Vec::with_capacity(length);
         for k in 0..length {
             let mut terms = Vec::new();

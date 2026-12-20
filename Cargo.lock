@@ -331,6 +331,7 @@ dependencies = [
  "verin-kernel",
  "verin-linear-algebra",
  "verin-parsing",
+ "verin-polynomials",
  "verin-printing",
  "verin-rewriting",
  "verin-sets",

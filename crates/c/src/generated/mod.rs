@@ -11,6 +11,7 @@ mod numeric;
 mod algebra;
 mod algebraic_numbers;
 mod elementary_functions;
+mod special_functions;
 mod conditions;
 mod linear_algebra;
 mod calculus;
@@ -27,6 +28,7 @@ pub use numeric::*;
 pub use algebra::*;
 pub use algebraic_numbers::*;
 pub use elementary_functions::*;
+pub use special_functions::*;
 pub use conditions::*;
 pub use linear_algebra::*;
 pub use calculus::*;
@@ -45,6 +47,7 @@ pub(crate) const OPERATIONS: &[&[crate::operations::OperationInfo]] = &[
     algebra::OPERATIONS,
     algebraic_numbers::OPERATIONS,
     elementary_functions::OPERATIONS,
+    special_functions::OPERATIONS,
     conditions::OPERATIONS,
     linear_algebra::OPERATIONS,
     calculus::OPERATIONS,

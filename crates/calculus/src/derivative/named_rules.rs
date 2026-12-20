@@ -18,7 +18,7 @@
 //! `-1/√3`). Each inverse function and `arctan_xy` holds off its cut only, a
 //! guard (see [`super::cuts`]).
 
-use verin_kernel::{Error, Expr, Integer, Rational};
+use verin_kernel::{BuiltinFunction as B, Error, ErrorKind, Expr, Integer, Rational};
 
 use super::Differentiator;
 use super::named::{Named, one_plus_square};
@@ -63,6 +63,32 @@ impl Differentiator<'_, '_> {
                 self.reciprocal_root(ctx.add(u, minus_one)?)?,
             ],
             Named::Artanh => vec![self.reciprocal(one_plus_square(ctx, u, -1)?)?],
+            Named::ErrorFunction
+            | Named::ComplementaryErrorFunction
+            | Named::ImaginaryErrorFunction => {
+                let pi = ctx
+                    .registry()
+                    .function("pi")
+                    .ok_or_else(|| Error::new(ErrorKind::Internal, "pi is not registered"))?;
+                let pi = ctx.construct(pi, &[])?;
+                let two = ctx.integer(Integer::from_i64(2))?;
+                let square = ctx.power(u, two)?;
+                let exponent = if function == Named::ImaginaryErrorFunction {
+                    square
+                } else {
+                    ctx.multiply(minus_one, square)?
+                };
+                let scale = if function == Named::ComplementaryErrorFunction {
+                    ctx.multiply(minus_one, two)?
+                } else {
+                    two
+                };
+                vec![
+                    scale,
+                    self.reciprocal_root(pi)?,
+                    ctx.construct_builtin(B::Exp, &[exponent])?,
+                ]
+            }
         };
         let inner = self.node(u)?;
         if inner == self.zero {
@@ -94,6 +120,9 @@ impl Differentiator<'_, '_> {
             Named::Sinh => "Verin.Rules.derivativeSinh",
             Named::Cosh => "Verin.Rules.derivativeCosh",
             Named::Tanh => "Verin.Rules.derivativeTanh",
+            Named::ErrorFunction => "Verin.Rules.derivativeErrorFunction",
+            Named::ComplementaryErrorFunction => "Verin.Rules.derivativeComplementaryErrorFunction",
+            Named::ImaginaryErrorFunction => "Verin.Rules.derivativeImaginaryErrorFunction",
             Named::ArctanXY => unreachable!(),
         });
         let mut factors = outer;
