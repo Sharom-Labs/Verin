@@ -67,7 +67,7 @@
         "function": "everyday::solve_quadratic"
       },
       "expected": {
-        "text": "{(-1,), (3/2,)}"
+        "text": "solution((2·x² - x - 3 = 0,), (x,), FiniteSet(-1, 3/2))"
       }
     }
   ]
