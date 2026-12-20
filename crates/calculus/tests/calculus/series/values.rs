@@ -144,3 +144,13 @@ fn a_warm_lazy_prefix_still_has_a_finite_certificate_when_recorded() {
         Ok(())
     });
 }
+
+#[test]
+fn multiplication_rejects_an_unrepresentable_logarithmic_remainder() {
+    with_ctx(|ctx| {
+        let s = parse(ctx, "truncated_series(x, 0, 1, 1, 1, 2147483648)");
+        let error = ctx.series_multiply(s, s, Default::default()).unwrap_err();
+        assert!(matches!(error.kind, ErrorKind::PrecisionNotReached));
+        Ok(())
+    });
+}

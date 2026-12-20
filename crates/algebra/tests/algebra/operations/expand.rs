@@ -88,3 +88,17 @@ fn an_expanded_integer_polynomial_has_the_same_canonical_form_as_its_written_ter
         Ok(())
     });
 }
+
+#[test]
+fn a_power_of_a_base_that_expands_to_a_constant_has_no_monomial_degree_limit() {
+    for (input, expected) in [
+        ("((x+1)*(x-1)-x^2+2)^4294967296", "1"),
+        ("((x+1)*(x-1)-x^2)^4294967297", "-1"),
+    ] {
+        with_ctx(|ctx| {
+            let value = expand(ctx, parse(ctx, input))?;
+            assert_eq!(value, parse(ctx, expected));
+            Ok(())
+        });
+    }
+}
