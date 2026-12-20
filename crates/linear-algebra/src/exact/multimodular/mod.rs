@@ -17,12 +17,15 @@ use verin_number_theory::{Modulus, is_prime_u64};
 
 use super::modular::ModularMatrix;
 
+mod blocked;
+mod crt;
 pub(crate) mod garner;
 mod rank;
 mod solve;
 pub(crate) mod word;
 
 pub use rank::rank;
+pub(super) use solve::inverse;
 pub use solve::solve;
 
 use garner::Garner;
@@ -45,18 +48,44 @@ pub const PARALLEL_MINIMUM_MULTIPLICATIONS: u64 = 1 << 15;
 /// exceeds twice Hadamard's bound `∏ ‖row‖₂`, so the symmetric residue is
 /// the determinant.
 pub fn primes_needed(size: usize, entries: &[Integer], run: &Run) -> Result<usize, Error> {
+    Ok(determinant_bound_bits(size, entries, run)?
+        .div_ceil(determinant_prime_bits(size, entries))
+        .max(1) as usize)
+}
+
+fn determinant_prime_bits(size: usize, entries: &[Integer]) -> u64 {
+    // A panel update saves modular reductions on large dense matrices.
+    // The cheaper single-column path is still useful for sparse or small ones.
+    if size >= 72
+        && entries
+            .iter()
+            .filter(|entry| !entry.is_zero())
+            .take(entries.len() * 3 / 4)
+            .count()
+            == entries.len() * 3 / 4
+    {
+        blocked::PRIME_BITS
+    } else {
+        PRIME_BITS
+    }
+}
+
+fn determinant_bound_bits(size: usize, entries: &[Integer], run: &Run) -> Result<u64, Error> {
     let mut bits: u64 = 0;
     for row in 0..size {
         bits += bound_bits(&entries[row * size..(row + 1) * size], run)?;
     }
-    // Product > 2 · bound needs 62 k ≥ bound_bits + 1.
-    Ok((bits + 1).div_ceil(PRIME_BITS).max(1) as usize)
+    // Product > 2 · bound needs one more bit than the Hadamard exponent.
+    Ok(bits + 1)
 }
 
 /// `b` with `‖row‖₂ < 2^b`: half the bit length of the sum of squares,
 /// rounded up.
 fn bound_bits(row: &[Integer], run: &Run) -> Result<u64, Error> {
-    let mut squares = Integer::ZERO;
+    bound_bits_with(row, Integer::ZERO, run)
+}
+
+fn bound_bits_with(row: &[Integer], mut squares: Integer, run: &Run) -> Result<u64, Error> {
     for entry in row {
         squares = squares.add(&entry.multiply(entry, run)?);
     }
@@ -111,8 +140,40 @@ pub fn determinant_with_threshold(
     run: &Run,
     minimum_multiplications: u64,
 ) -> Result<Integer, Error> {
-    let primes = select_primes(primes_needed(size, entries, run)?, |_| true, run)?;
-    let task = |_: usize, prime: &u64| determinant_modulo(size, entries, *prime, run);
+    let prime_bits = determinant_prime_bits(size, entries);
+    let use_panels = prime_bits == blocked::PRIME_BITS;
+    let bits = determinant_bound_bits(size, entries, run)?;
+    let primes = if use_panels {
+        let count = bits.div_ceil(blocked::PRIME_BITS).max(1) as usize;
+        let mut primes = Vec::with_capacity(count);
+        for p in ((1 << blocked::PRIME_BITS)..=blocked::PRIME_MAXIMUM)
+            .rev()
+            .step_by(2)
+        {
+            run.check()?;
+            if is_prime_u64(p) {
+                primes.push(p);
+                if primes.len() == count {
+                    break;
+                }
+            }
+        }
+        assert_eq!(
+            primes.len(),
+            count,
+            "enough primes for the determinant bound"
+        );
+        primes
+    } else {
+        select_primes(bits.div_ceil(PRIME_BITS).max(1) as usize, |_| true, run)?
+    };
+    let task = |_: usize, prime: &u64| {
+        if use_panels {
+            blocked::determinant(size, entries, *prime, run)
+        } else {
+            determinant_modulo(size, entries, *prime, run)
+        }
+    };
     let work = (primes.len() as u64).saturating_mul((size as u64).pow(3) / 3);
     let residues = if run.threads() == 1 || work < minimum_multiplications {
         sequentially(&primes, task)?
@@ -210,6 +271,10 @@ impl Multiplier {
 /// `row ← row − factor · source` for a fixed factor and prime < 2^63.
 fn subtract_scaled(row: &mut [u64], source: &[u64], factor: u64, prime: u64) {
     let multiplier = Multiplier::new(factor, prime);
+    subtract_multiple(row, source, multiplier, prime);
+}
+
+fn subtract_multiple(row: &mut [u64], source: &[u64], multiplier: Multiplier, prime: u64) {
     for (cell, &value) in row.iter_mut().zip(source) {
         let term = multiplier.apply(value, prime);
         let (difference, borrow) = cell.overflowing_sub(term);

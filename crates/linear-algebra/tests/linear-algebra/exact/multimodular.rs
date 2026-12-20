@@ -123,6 +123,63 @@ fn agrees_with_bareiss() {
 }
 
 #[test]
+fn dense_determinant_with_zero_pivots() {
+    let _test = verin_test_support::start();
+    // The leading principal minors of I + uvᵀ alternate between zero
+    // and one for the first 33 rows. The full determinant is 1 + vᵀu.
+    let n = 79;
+    let mut entries = Vec::new();
+    for i in 0..n {
+        let sign = if i <= 32 && i % 2 == 0 { -1 } else { 1 };
+        for j in 0..n {
+            entries.push(Integer::from_i64(i64::from(i == j) + sign));
+        }
+    }
+    assert_eq!(
+        determinant(n, &entries, &run()).unwrap(),
+        Integer::from_i64(46)
+    );
+}
+
+#[test]
+fn inverse_reconstructs_signed_numerators_across_many_primes() {
+    let _test = verin_test_support::start();
+    let run = run();
+    let n = 6;
+    let scale = 1_i64 << 34;
+    let denominators = [3, 5, 7, 11, 13, 17];
+    let mut matrix = RationalMatrix::zeros(n, n);
+    for (i, &denominator) in denominators.iter().enumerate() {
+        let sign = if i == 0 { -1 } else { 1 };
+        for j in 0..n {
+            let entry = Rational::new(
+                Integer::from_i64(scale * (i64::from(i == j) + sign)),
+                Integer::from_i64(denominator),
+                &run,
+            )
+            .unwrap();
+            matrix.set(i, j, entry);
+        }
+    }
+    let got = inverse(&matrix, &run).unwrap().unwrap();
+    // Undo the row scaling on the right of the inverse. Since
+    // vᵀu = 4, (I + uvᵀ)⁻¹ = I − uvᵀ/5.
+    for i in 0..n {
+        let sign = if i == 0 { -1 } else { 1 };
+        for (j, &denominator) in denominators.iter().enumerate() {
+            let numerator = (5 * i64::from(i == j) - sign) * denominator;
+            let expected = Rational::new(
+                Integer::from_i64(numerator),
+                Integer::from_i64(5 * scale),
+                &run,
+            )
+            .unwrap();
+            assert_eq!(*got.get(i, j), expected);
+        }
+    }
+}
+
+#[test]
 #[ignore = "slow: property test, spawns threads"]
 fn identical_on_one_two_and_four_threads() {
     let mut random = Random(0x5eed_0102);

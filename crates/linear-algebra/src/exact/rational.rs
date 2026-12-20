@@ -198,13 +198,67 @@ pub const MULTIMODULAR_RANK_MINIMUM_SIZE: usize = 6;
 /// The inverse of a square matrix, or `None` if it is singular.
 pub fn inverse(matrix: &RationalMatrix, run: &Run) -> Result<Option<RationalMatrix>, Error> {
     if matrix.rows == matrix.columns && matrix.rows >= MULTIMODULAR_INVERSE_MINIMUM_SIZE {
-        return solve_multimodular(matrix, &RationalMatrix::identity(matrix.rows), run);
+        return inverse_multimodular(matrix, run);
     }
     let reduction = row_reduce(matrix, true, run)?;
     if reduction.pivots.len() < matrix.rows {
         return Ok(None);
     }
     Ok(reduction.transform)
+}
+
+/// After row clearing A becomes S·A. The inverse of A is the inverse
+/// of S·A with column j multiplied by the j-th diagonal entry of S.
+fn inverse_multimodular(
+    matrix: &RationalMatrix,
+    run: &Run,
+) -> Result<Option<RationalMatrix>, Error> {
+    let size = matrix.rows;
+    let mut integers = Vec::with_capacity(matrix.entries.len());
+    let mut scales = Vec::with_capacity(size);
+    for row in 0..size {
+        run.check()?;
+        let scale = row_denominator(matrix, row, run)?;
+        scale_integer_row(matrix, row, &scale, &mut integers, run)?;
+        scales.push(scale);
+    }
+    let Some((numerators, det)) = super::multimodular::inverse(size, &integers, run)? else {
+        return Ok(None);
+    };
+    let normalize = |index: usize, numerator: Integer| -> Result<Rational, Error> {
+        let scale = &scales[index % size];
+        let numerator = if scale == &Integer::ONE {
+            numerator
+        } else {
+            numerator.multiply(scale, run)?
+        };
+        Ok(Rational::new(numerator, det.clone(), run)?)
+    };
+    let work = (numerators.len() as u64).saturating_mul(det.bit_length());
+    let entries = if run.threads() > 1 && work >= 1 << 18 {
+        let chunks: Vec<_> = numerators.chunks(32).collect();
+        map_in_order(run, &chunks, |i, chunk| {
+            chunk
+                .iter()
+                .enumerate()
+                .map(|(j, value)| normalize(i * 32 + j, value.clone()))
+                .collect::<Result<Vec<_>, _>>()
+        })?
+        .into_iter()
+        .flatten()
+        .collect()
+    } else {
+        numerators
+            .into_iter()
+            .enumerate()
+            .map(|(i, value)| normalize(i, value))
+            .collect::<Result<Vec<_>, _>>()?
+    };
+    Ok(Some(RationalMatrix {
+        rows: size,
+        columns: size,
+        entries,
+    }))
 }
 
 /// Solve a square, numbers-only system `A X = B` via modular images.
