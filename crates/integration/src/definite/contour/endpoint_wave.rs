@@ -35,6 +35,75 @@ pub(super) fn damped(
     b.multiply(&[b.rational(&boundary)?, exp]).map(Some)
 }
 
+/// A mixed rate with strict exponential decay allows polynomial as well
+/// as proper rational densities. Solve the two coupled real coefficient
+/// equations together in Q[i]. Only a vanishing RDE remainder permits an
+/// endpoint evaluation; the oscillatory factor does not remove path poles.
+pub(super) fn damped_oscillatory(
+    contour: &residues::Contour<'_, '_, '_>,
+    rational: [&Q; 2],
+    (origin, direction): &(Rational, i32),
+    [(decay, offset), (omega, phase)]: [(Rational, Rational); 2],
+    mode: B,
+) -> Result<Option<Expr>, Error> {
+    let k = contour.k;
+    let b = contour.b;
+    if decay.signum() * *direction >= 0 || rational[0].degree_or_zero() > 64 {
+        return Ok(None);
+    }
+    let (a, d) = chart(k, rational, origin, *direction)?;
+    if !regular(k, &d, false)? {
+        return Ok(None);
+    }
+    let offset = k.add(&offset, &k.multiply(&decay, origin)?)?;
+    let phase = k.add(&phase, &k.multiply(&omega, origin)?)?;
+    let [decay, omega] = if *direction < 0 {
+        [decay.negate(), omega.negate()]
+    } else {
+        [decay, omega]
+    };
+    let field =
+        &crate::field::ExtensionField::new(k, &Q::new(k, vec![k.one(), k.zero(), k.one()]))?;
+    let h = Polynomial::constant(field, Q::new(k, vec![decay, omega]));
+    let lift = |v| p::map(k, field, v, |c| Ok(field.embed(c)));
+    let (y, rem) = crate::risch::reduce_exponential(field, &h, &lift(&a)?, &lift(&d)?)?;
+    if !rem.is_zero() {
+        return Ok(None);
+    }
+    let boundary = p::scale(
+        k,
+        &y.coefficient(field, 0),
+        &k.divide(&k.integer(-1)?, &d.coefficient(k, 0))?,
+    )?;
+    let re = b.rational(&boundary.coefficient(k, 0))?;
+    let im = b.rational(&boundary.coefficient(k, 1))?;
+    let offset = b.rational(&offset)?;
+    let phase = b.rational(&phase)?;
+    let ctx = b.ctx;
+    let value = match mode {
+        B::Exp => {
+            let arg = b.add(&[offset, b.multiply(&[contour.i, phase])?])?;
+            return b
+                .multiply(&[
+                    ctx.construct_builtin(B::Exp, &[arg])?,
+                    b.add(&[re, b.multiply(&[contour.i, im])?])?,
+                ])
+                .map(Some);
+        }
+        B::Sin => b.add(&[
+            b.multiply(&[re, ctx.construct_builtin(B::Sin, &[phase])?])?,
+            b.multiply(&[im, ctx.construct_builtin(B::Cos, &[phase])?])?,
+        ])?,
+        B::Cos => b.add(&[
+            b.multiply(&[re, ctx.construct_builtin(B::Cos, &[phase])?])?,
+            b.multiply(&[b.integer(-1)?, im, ctx.construct_builtin(B::Sin, &[phase])?])?,
+        ])?,
+        _ => return Ok(None),
+    };
+    b.multiply(&[ctx.construct_builtin(B::Exp, &[offset])?, value])
+        .map(Some)
+}
+
 /// For a real rational R, write the coefficient of an elementary
 /// primitive of R exp(i omega t) as -V'/omega + i V. Then
 /// V''+omega² V=-omega R. Use a real coefficient equation rather than

@@ -747,6 +747,14 @@ def test_half_line_wave_endpoints_agree_with_original_integrand_quadrature(sourc
     assert expected.element_of(pending.numeric(bits=23).enclosure).always()
 
 
+def test_damped_complex_exponential_integrates_a_polynomial_on_a_ray():
+    from verin import infinity
+
+    result = Expression.parse("(r^3+1)*exp((-2+3*I)*r)").integrate(r, over=(0, infinity))
+    assert result.is_complete()
+    assert result.evaluate() == Expression.parse("(3680+5871*I)/28561")
+
+
 def test_whole_line_cosine_contour_keeps_symbolic_frequency_and_phase():
     from verin import exact, infinity
 

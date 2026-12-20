@@ -327,9 +327,17 @@ combining the moments. Their two detours then contribute one clockwise
 residue, with no principal-value convention for the original integrand. The
 residues use truncated expansions in the exact algebraic field at each
 pole (including repeated poles), with the pole location certified by
-root isolation. Unsupported half-line transforms, for example a
-decaying real exponential times a rational function with a pole off the
-integration ray, are not assigned a semicircle formula. Tests compare
+root isolation.
+
+A strictly damped oscillatory rational density on a half-line can also use
+a boundary evaluation. For a rational real and imaginary rate, solve
+the rational coefficient equation over $\mathbb{Q}(i)$ after translating
+and orienting the ray. Then the remote endpoint is zero, even when the
+rational coefficient grows polynomially. Require no path poles and a zero
+Risch remainder; use the real or imaginary part for a cosine or sine
+multiplied by the decaying exponential. Unsupported half-line transforms,
+for example a decaying real exponential times a rational function with a
+pole off the integration ray, are not assigned a semicircle formula. Tests compare
 contour answers with independent interval quadrature and bound the omitted
 endpoint tails; no evidence is inferred from the indefinite checker.
 

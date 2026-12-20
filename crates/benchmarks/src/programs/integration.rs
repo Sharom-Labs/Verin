@@ -584,6 +584,11 @@ fn contour<const I: usize>(session: &Session<'_, '_>) -> Result<String, Error> {
         ("sin(x)*(1/x+(1-8*x^2-x^4)/(1+x^2)^3)", "(0,∞)", "pi/2-1"),
         ("log(abs((x-1)/(x+1)))^2", "(-∞,∞)", "2*pi^2"),
         ("cos(2*x-2*a)/(1+(2*x-2*a)^2)", "(a,∞)", "pi*exp(-1)/4"),
+        (
+            "exp(-2*x)*cos(3*x)*(13/(1+x^2)+8*x/(1+x^2)^2+(6*x^2-2)/(1+x^2)^3)",
+            "(0,∞)",
+            "2",
+        ),
     ][I];
     let f = parse(ctx, input)?;
     let over = Some(Value::Expr(parse(ctx, bounds)?));
@@ -980,6 +985,7 @@ pub(crate) fn programs() -> Vec<(String, crate::session::Program)> {
         ("half-line-conditional-sine", contour::<14>),
         ("rational-keyhole-variable-origin", contour::<15>),
         ("fourier-ray-variable-origin", contour::<28>),
+        ("damped-fourier-ray", contour::<29>),
         ("fourier-symbolic-frequency-and-phase", contour::<16>),
         ("rational-logarithm-removable-poles", contour::<17>),
         ("reciprocal-logarithmic-ray", contour::<18>),

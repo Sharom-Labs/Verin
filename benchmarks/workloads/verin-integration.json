@@ -993,6 +993,24 @@
     }
    },
    {
+    "id": "verin:integrate:damped-fourier-ray",
+    "title": "Damped oscillatory rational integral on a half-line",
+    "source": {
+     "kind": "verin",
+     "pointer": "crates/benchmarks/src/programs/integration.rs",
+     "license": "MIT OR Apache-2.0 OR BSD-3-Clause",
+     "redistributable": true
+    },
+    "program": {
+     "language": "rust",
+     "function": "integration::contour::<29>"
+    },
+    "translation": "Evaluate the convergent boundary through the Gaussian rational coefficient equation and compare the real projection with its reference.",
+    "expected": {
+     "text": "complete, enclosed reference"
+    }
+   },
+   {
     "id": "verin:integrate:fourier-ray-variable-origin",
     "title": "Fourier residue on a half-line with a moving origin",
     "source": {

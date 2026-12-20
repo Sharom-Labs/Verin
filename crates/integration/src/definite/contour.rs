@@ -36,6 +36,11 @@ enum Weight {
         mode: B,
         argument: Expr,
     },
+    DampedWave {
+        mode: B,
+        decay: Expr,
+        angle: Expr,
+    },
 }
 
 fn read(k: &RationalField<'_, '_>, x: Expr, e: Expr) -> Result<Option<Pair<Rational>>, Error> {
@@ -124,6 +129,39 @@ fn peel(b: &Builder<'_, '_>, e: Expr) -> Result<(Weight, Expr), Error> {
         };
         let mut factors = terms.to_vec();
         factors.remove(i);
+        let mut weight = weight;
+        if let Weight::Fourier { mode, argument } = weight {
+            for (j, &other) in factors.iter().enumerate() {
+                let NodeView::Call {
+                    function,
+                    arguments: &[u],
+                } = ctx.view(other)?
+                else {
+                    continue;
+                };
+                if mode != B::Exp && function == B::Exp.id() {
+                    weight = Weight::DampedWave {
+                        mode,
+                        decay: u,
+                        angle: argument,
+                    };
+                } else if mode == B::Exp && (function == B::Sin.id() || function == B::Cos.id()) {
+                    weight = Weight::DampedWave {
+                        mode: if function == B::Sin.id() {
+                            B::Sin
+                        } else {
+                            B::Cos
+                        },
+                        decay: argument,
+                        angle: u,
+                    };
+                } else {
+                    continue;
+                }
+                factors.remove(j);
+                break;
+            }
+        }
         if sign < 0 {
             factors.push(b.integer(-1)?);
         }
@@ -333,6 +371,10 @@ fn density(
         match &mut weight {
             Weight::Log { argument, .. } | Weight::Fourier { argument, .. } => {
                 *argument = expand_shift(ctx, *argument)?;
+            }
+            Weight::DampedWave { decay, angle, .. } => {
+                *decay = expand_shift(ctx, *decay)?;
+                *angle = expand_shift(ctx, *angle)?;
             }
             Weight::Unit => {}
         }
@@ -578,11 +620,36 @@ pub(super) fn integrate(
             absolute,
             power,
         )?,
+        Weight::DampedWave { mode, decay, angle } => {
+            let Some(half) = &half else {
+                return Ok(None);
+            };
+            let Some(decay) = affine(k, x, decay)? else {
+                return Ok(None);
+            };
+            let Some(angle) = affine(k, x, angle)? else {
+                return Ok(None);
+            };
+            endpoint_wave::damped_oscillatory(&contour, [&a, &d], half, [decay, angle], mode)?
+        }
         Weight::Fourier { mode, argument } => {
             let (argument, turn) = if mode == B::Exp {
                 let Some(real) = strip_factor(&b, argument, i)? else {
                     let Some((mut omega, phase)) = affine(k, x, argument)? else {
-                        return Ok(None);
+                        let Some(half) = &half else {
+                            return Ok(None);
+                        };
+                        let Some(parts) = complex_affine(&b, argument, i)? else {
+                            return Ok(None);
+                        };
+                        let value = endpoint_wave::damped_oscillatory(
+                            &contour,
+                            [&a, &d],
+                            half,
+                            parts,
+                            mode,
+                        )?;
+                        return orient(&b, value, reverse);
                     };
                     let direction = omega.signum();
                     if (direction > 0 && hi > 0) || (direction < 0 && lo < 0) {
@@ -807,7 +874,7 @@ fn even_projection(k: &RationalField<'_, '_>, a: &Q, d: &Q, mode: B) -> Result<b
 
 /// Parse affine arguments with exact real coefficients without guessing
 /// a symbolic sign or treating an x-dependent quantity as a constant.
-fn real_affine(b: &Builder<'_, '_>, argument: Expr) -> Result<Option<(Expr, Expr)>, Error> {
+fn affine_terms(b: &Builder<'_, '_>, argument: Expr) -> Result<Option<(Expr, Expr)>, Error> {
     let ctx = b.ctx;
     let terms = match ctx.view(argument)? {
         NodeView::Call {
@@ -833,7 +900,14 @@ fn real_affine(b: &Builder<'_, '_>, argument: Expr) -> Result<Option<(Expr, Expr
     if linear.is_empty() {
         return Ok(None);
     }
-    let (slope, offset) = (b.add(&linear)?, b.add(&constant)?);
+    Ok(Some((b.add(&linear)?, b.add(&constant)?)))
+}
+
+fn real_affine(b: &Builder<'_, '_>, argument: Expr) -> Result<Option<(Expr, Expr)>, Error> {
+    let Some((slope, offset)) = affine_terms(b, argument)? else {
+        return Ok(None);
+    };
+    let ctx = b.ctx;
     for value in [slope, offset] {
         if !ctx
             .facts(value)?
@@ -1061,6 +1135,44 @@ fn affine(
         k.divide(&u.coefficient(k, 1), &denominator)?,
         k.divide(&u.coefficient(k, 0), &denominator)?,
     )))
+}
+
+// No distributive expansion is needed: read the affine slope and
+// offset first, then split each constant into its Gaussian parts.
+fn complex_affine(
+    b: &Builder<'_, '_>,
+    argument: Expr,
+    i: Expr,
+) -> Result<Option<[(Rational, Rational); 2]>, Error> {
+    let Some((slope, offset)) = affine_terms(b, argument)? else {
+        return Ok(None);
+    };
+    let ctx = b.ctx;
+    let split = |e| -> Result<Option<(Rational, Rational)>, Error> {
+        let terms = match ctx.view(e)? {
+            NodeView::Call {
+                function,
+                arguments,
+            } if function == B::Add.id() => arguments,
+            _ => std::slice::from_ref(&e),
+        };
+        let mut real = vec![];
+        let mut imaginary = vec![];
+        for &term in terms {
+            if let Some(v) = strip_factor(b, term, i)? {
+                imaginary.push(v);
+            } else {
+                real.push(term);
+            }
+        }
+        let re = endpoint(ctx, b.add(&real)?)?;
+        let im = endpoint(ctx, b.add(&imaginary)?)?;
+        Ok(re.zip(im))
+    };
+    let (Some((decay, omega)), Some((offset, phase))) = (split(slope)?, split(offset)?) else {
+        return Ok(None);
+    };
+    Ok(Some([(decay, offset), (omega, phase)]))
 }
 
 // Write the normalized positive ray as x=origin+direction*t. The
