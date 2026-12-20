@@ -17,10 +17,13 @@
 mod buchberger;
 mod coefficients;
 mod convert;
+mod fglm;
 mod pairs;
 mod reduction;
+mod shape;
 mod sparse;
 
+use verin_arithmetic::Integer;
 use verin_execution::Run;
 use verin_number_theory::Modulus;
 
@@ -58,12 +61,10 @@ impl MultivariateRationalPolynomial {
         for polynomial in polynomials {
             inputs.push(convert::cleared(&convert::from_rational(polynomial)?, run)?);
         }
-        let elements = reduced_basis(&Integers { run }, order, count + 1, &inputs, false)?;
-        let mut basis = Vec::with_capacity(elements.len());
-        for element in &elements {
-            basis.push(convert::monic(&element.polynomial, order, run)?);
-        }
-        Ok(basis)
+        integral_basis(&inputs, count, order, run)?
+            .iter()
+            .map(|element| convert::monic(element, order, run))
+            .collect()
     }
 
     /// [`groebner_basis`](Self::groebner_basis) with cofactors expressing
@@ -153,10 +154,9 @@ impl MultivariateIntegerPolynomial {
         for polynomial in polynomials {
             inputs.push(convert::from_integer(polynomial)?);
         }
-        let elements = reduced_basis(&Integers { run }, order, count + 1, &inputs, false)?;
-        Ok(elements
+        Ok(integral_basis(&inputs, count, order, run)?
             .iter()
-            .map(|element| convert::to_integer(&element.polynomial, order))
+            .map(|element| convert::to_integer(element, order))
             .collect())
     }
 
@@ -222,6 +222,53 @@ impl MultivariateIntegerPolynomial {
             convert::residues_to_integer(&remainder, order),
         ))
     }
+}
+
+fn integral_basis(
+    inputs: &[Sparse<Integer>],
+    count: usize,
+    order: MonomialOrder,
+    run: &Run,
+) -> Result<Vec<Sparse<Integer>>, PolynomialError> {
+    if order == MonomialOrder::Lexicographic
+        && (4..=7).contains(&count)
+        && inputs.len() >= count
+        && has_pure_powers(inputs, count)
+    {
+        let graded = MonomialOrder::GradedReverseLexicographic;
+        let reordered: Vec<_> = inputs.iter().map(|p| p.reordered(graded)).collect();
+        let source = reduced_basis(&Integers { run }, graded, count + 1, &reordered, false)?;
+        if let Some(result) = fglm::lex_basis(&source, count + 1, run)? {
+            return Ok(result);
+        }
+    }
+    Ok(
+        reduced_basis(&Integers { run }, order, count + 1, inputs, false)?
+            .into_iter()
+            .map(|element| element.polynomial)
+            .collect(),
+    )
+}
+
+/// Scheduling only: multiple nonlinear directions make direct lex more
+/// likely to grow, and may give a small finite quotient in graded order.
+/// FGLM checks the leading ideal independently before using it.
+fn has_pure_powers(inputs: &[Sparse<Integer>], count: usize) -> bool {
+    let mut seen = 0u8;
+    for p in inputs {
+        for i in 0..p.len() {
+            let row = p.row(i);
+            if row[0] >= 2
+                && let Some(j) = row[1..].iter().position(|&e| e == row[0])
+            {
+                seen |= 1 << j;
+                if seen.count_ones() as usize == count {
+                    return true;
+                }
+            }
+        }
+    }
+    false
 }
 
 /// Whether the ideal with this Gröbner basis (given by its leading

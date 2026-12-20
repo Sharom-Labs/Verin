@@ -309,3 +309,18 @@ fn czichowski_both_orders() {
         assert!(graded.contains(&positive(element)), "missing {element:?}");
     }
 }
+
+#[test]
+fn lexicographic_basis_need_not_be_in_shape_position() {
+    let _guard = start();
+    let inputs = [
+        "x^2 + y^2 - 3",
+        "x^2 + 2*y^2 - 5",
+        "z^2 + w^2 - 8",
+        "z^2 + 2*w^2 - 13",
+    ];
+    assert_eq!(
+        basis(LEX, 4, &inputs),
+        parse_all(LEX, 4, &["x^2 - 1", "y^2 - 2", "z^2 - 3", "w^2 - 5"]),
+    );
+}
