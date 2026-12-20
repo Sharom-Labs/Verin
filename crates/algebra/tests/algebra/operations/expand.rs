@@ -25,6 +25,8 @@ fn input_guards_are_kept() {
     with_ctx(|ctx| {
         let e = parse(ctx, "(x/x)*(y+1)**2");
         assert_eq!(text(ctx, expand(ctx, e)?), "y² + 2·y + 1  (x ≠ 0)");
+        let expanded = parse(ctx, "(x/x)*(y^2 + 2*y + 1)");
+        assert_eq!(expand(ctx, expanded)?, expanded);
         Ok(())
     });
 }

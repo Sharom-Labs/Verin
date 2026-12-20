@@ -66,6 +66,14 @@ fn precedence_and_associativity() {
         let root = power(ctx, add(ctx, &[x, integer(ctx, 1)]), fraction(ctx, 1, 2));
         assert_eq!(parse(ctx, "√(x + 1)"), root);
         assert_eq!(parse(ctx, "∛x"), power(ctx, x, fraction(ctx, 1, 3)));
+        // Long chains still respect term signs, reciprocal factors and precedence.
+        assert_eq!(
+            parse(ctx, "x*2*3*5*7/6 + x + x - y + z - z"),
+            add(
+                ctx,
+                &[multiply(ctx, &[integer(ctx, 37), x]), negate(ctx, y)]
+            ),
+        );
         Ok(())
     });
 }

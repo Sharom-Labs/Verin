@@ -1,6 +1,6 @@
 //! `root_of`, `all_roots`, and `real_roots` (names proposed).
 
-use verin_kernel::{Ctx, Error, Expr, Integer, Value};
+use verin_kernel::{Ctx, Error, Expr, Integer, Rational, Value};
 
 use crate::certificates::Selection;
 use crate::function::root_function;
@@ -55,6 +55,13 @@ fn roots(
     let polynomial = expression(arguments, 0, "polynomial")?;
     let variable = expression(arguments, 1, "variable")?;
     let read = polynomial_argument(ctx, polynomial, variable)?;
+    // The fast answers below need no isolation; recorded calls still use
+    // the full path so their evidence includes the existing isolation boxes.
+    if !ctx.recording()
+        && let Some(roots) = small_rational_roots(ctx, read.coefficients())?
+    {
+        return Ok(Value::List(roots));
+    }
     let factorization = read.factor(ctx.run()).map_err(polynomial_error)?;
     let ordered = ordered_roots(ctx, &factorization.factors)?;
     let function = root_function(ctx)?;
@@ -79,4 +86,48 @@ fn roots(
     let output = Value::List(values);
     certificates::record(ctx, name, arguments, &output, &read, selection)?;
     Ok(output)
+}
+
+/// Linear roots and rational roots of small quadratics are exact from the
+/// coefficients alone. The primitive polynomial has positive leading
+/// coefficient, so the minus root is first, even for scaled input.
+fn small_rational_roots(
+    ctx: &Ctx<'_>,
+    coefficients: &[Integer],
+) -> Result<Option<Vec<Value>>, Error> {
+    let root = |num: Integer, den: Integer| {
+        ctx.rational(Rational::new(num, den, ctx.run())?)
+            .map(Value::Expr)
+    };
+    match coefficients {
+        [c, a] => Ok(Some(vec![root(c.negate(), a.clone())?])),
+        [c, b, a] => {
+            let (Some(a0), Some(b0), Some(c0)) = (a.to_i64(), b.to_i64(), c.to_i64()) else {
+                return Ok(None);
+            };
+            let (a0, b0, c0) = (i128::from(a0), i128::from(b0), i128::from(c0));
+            let Some(discriminant) = (a0 * c0)
+                .checked_mul(4)
+                .and_then(|four_ac| (b0 * b0).checked_sub(four_ac))
+                .and_then(|d| u64::try_from(d).ok())
+            else {
+                return Ok(None);
+            };
+            let square_root = discriminant.isqrt();
+            if square_root * square_root != discriminant {
+                return Ok(None);
+            }
+            let square_root = Integer::from_u64(square_root);
+            let denominator = a.shift_left(1);
+            let numerator = b.negate();
+            let low = root(numerator.subtract(&square_root), denominator.clone())?;
+            let high = if square_root.is_zero() {
+                low.clone()
+            } else {
+                root(numerator.add(&square_root), denominator)?
+            };
+            Ok(Some(vec![low, high]))
+        }
+        _ => Ok(None),
+    }
 }
