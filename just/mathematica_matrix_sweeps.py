@@ -1,0 +1,128 @@
+"""Exact matrix size sweeps with independently checked answers."""
+from fractions import Fraction
+from json import dumps
+from random import Random
+
+from mathematica_inputs import wolfram_matrix
+from mathematica_verin import to_wolfram
+
+
+def dense(n, seed):
+    rng = Random(seed)
+    return [[(12*n if i == j else rng.randint(-8, 8)) for j in range(n)] for i in range(n)]
+
+
+def exact_solve(n):
+    rng = Random(3011 + n)
+    a = dense(n, 1277 + n)
+    b = [[rng.randrange(-23, 24) for _ in range(3)] for _ in range(n)]
+    return a, b
+
+
+def deficient(n):
+    # Independent leading rows and dependent trailing rows without zero rows.
+    rank = n*3//4
+    rng = Random(211 + n)
+    a = [row + [rng.randint(-8, 8) for _ in range(n-rank)] for row in dense(rank, 1279+n)]
+    return a + [[x + 2*y for x,y in zip(a[i], a[i+1])] for i in range(n-rank)], rank
+
+
+def spectrum(n):
+    # A = H D H, H = I - 2 u u^T/(u^Tu). The distinct integer eigenvalues
+    # provide an independent witness but never appear in the timed request.
+    rng = Random(1559 + n)
+    u = [rng.randrange(1, 24) for _ in range(n)]
+    d = list(range(-n//2, -n//2+n))
+    norm = sum(x*x for x in u)
+    alpha = Fraction(2, norm)
+    weighted = sum(x*x*y for x,y in zip(u,d))
+    a = [[Fraction(d[i] if i == j else 0) + alpha*u[i]*u[j]*(alpha*weighted-d[i]-d[j])
+          for j in range(n)] for i in range(n)]
+    return a, d
+
+
+def matrix_text(a):
+    return [[str(x) for x in row] for row in a]
+
+
+def matrix_setup(a):
+    m = matrix_text(a)
+    return m, f'm = {wolfram_matrix(m)}; '
+
+
+def solve_case(n):
+    a, b = exact_solve(n)
+    m, setup = matrix_setup(a)
+    rhs = matrix_text(b)
+    return dict(verin=dict(operation='linear_solve', matrix=m, right_side=rhs),
+                setup=setup+f'b = {wolfram_matrix(rhs)};', body='LinearSolve[m,b]', check='matrix_solve_exact')
+
+
+def rank_case(n):
+    a, rank = deficient(n)
+    m, setup = matrix_setup(a)
+    return dict(verin=dict(operation='matrix_rank', matrix=m), setup=setup+f'expected = {rank};',
+                body='MatrixRank[m]', check='matrix_rank_exact')
+
+
+def nullspace_case(n):
+    a, rank = deficient(n)
+    m, setup = matrix_setup(a)
+    return dict(verin=dict(operation='null_space', matrix=m), setup=setup+f'nullity = {n-rank};',
+                body='NullSpace[m]', check='matrix_null_space_exact')
+
+
+def spectra_case(n, *, with_roots):
+    a, roots = spectrum(n)
+    m, setup = matrix_setup(a)
+    setup += 'expected = {' + ','.join(map(str, roots)) + '};'
+    return dict(verin=dict(operation='matrix_spectrum' if with_roots else 'characteristic_polynomial',
+                           matrix=m, variables=['x']), setup=setup,
+                body='Eigenvalues[m]' if with_roots else 'CharacteristicPolynomial[m,x]',
+                check='matrix_spectrum_exact' if with_roots else 'matrix_charpoly_exact')
+
+
+def eigenvalues_case(n):
+    return spectra_case(n, with_roots=True)
+
+
+def charpoly_case(n):
+    return spectra_case(n, with_roots=False)
+
+
+MATRIX_SWEEPS = {
+    'matrix_solve_exact': (solve_case, [16, 32, 64, 96], 'exact dense solve with three right-hand sides'),
+    'matrix_rank_exact': (rank_case, [16, 32, 64, 96], 'exact dense rank with one quarter of rows dependent'),
+    'matrix_null_space_exact': (nullspace_case, [16, 32, 64, 96], 'exact null space of a dense deficient matrix'),
+    'matrix_spectrum_exact': (eigenvalues_case, [8, 12, 16, 24], 'exact eigenvalue multiset of a dense rational symmetric matrix'),
+    'matrix_charpoly_exact': (charpoly_case, [12, 20, 28, 36], 'characteristic polynomial of a dense rational symmetric matrix'),
+}
+
+
+EXACT_MATRIX_CHECKS = {
+    'matrix_solve_exact': (
+        'Dimensions[c] === Dimensions[b] && Dimensions[r] === Dimensions[b] && '
+        'c === r && m . c === b'),
+    'matrix_rank_exact': 'r === expected && c === expected',
+    'matrix_null_space_exact': (
+        'Length[c] === nullity && Length[r] === nullity && '
+        'AllTrue[c, Dimensions[#] === {Length[First[m]],1} &] && '
+        'With[{v = Flatten /@ c}, MatrixRank[v] === nullity && MatrixRank[r] === nullity && '
+        'm . Transpose[v] === ConstantArray[0,{Length[m],nullity}] && '
+        'm . Transpose[r] === ConstantArray[0,{Length[m],nullity}]]'),
+    'matrix_spectrum_exact': 'Sort[c] === expected && Sort[r] === expected',
+    'matrix_charpoly_exact': (
+        'With[{p = Times @@ ((x - #) & /@ expected)}, '
+        'Together[Expand[c-p]] === 0 && Together[Expand[r-p]] === 0]'),
+}
+
+
+def exact_check(kind, result):
+    """Check the full results; different exact null-space bases are allowed."""
+    text = result['result']
+    if kind in ('matrix_null_space_exact', 'matrix_spectrum_exact'):
+        value = '{' + ','.join(to_wolfram(part) for part in text.split('; ') if part) + '}'
+    else:
+        value = to_wolfram(text)
+    return (f'c = ToExpression[{dumps(value)}]; ok = TrueQ[{EXACT_MATRIX_CHECKS[kind]}]; '
+            'detail = If[ok, "exact matrix result agrees", "matrix result differs"];')

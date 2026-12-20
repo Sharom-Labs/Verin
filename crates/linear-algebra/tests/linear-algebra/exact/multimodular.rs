@@ -112,6 +112,7 @@ fn reconstructs_with_boundary_residues_and_a_singular_image() {
     let _test = verin_test_support::start();
     let run = run();
     let prime = Integer::from_u64(primes(1)[0]);
+    let radix = Integer::ONE.shift_left(64);
     for entries in [
         // The first modular image has residues at both ends of the range.
         [
@@ -121,7 +122,19 @@ fn reconstructs_with_boundary_residues_and_a_singular_image() {
             Integer::ONE,
         ],
         // The first image is singular but the integer determinant isn't.
-        [prime, Integer::ONE, Integer::ZERO, Integer::from_i64(3)],
+        [
+            prime.clone(),
+            Integer::ONE,
+            Integer::ZERO,
+            Integer::from_i64(3),
+        ],
+        // Signed multi-limb entries and the boundary of the inline range.
+        [
+            radix.shift_left(64).add(&prime).negate(),
+            radix.add(&Integer::ONE),
+            Integer::from_i64(i64::MIN),
+            Integer::from_i64(i64::MAX),
+        ],
     ] {
         let expected = integer::determinant(2, entries.to_vec(), &run).unwrap();
         assert_eq!(determinant(2, &entries, &run).unwrap(), expected);
