@@ -92,16 +92,19 @@ fn an_expanded_integer_polynomial_has_the_same_canonical_form_as_its_written_ter
 #[test]
 #[ignore = "slow: builds both a wide expanded integer sum and its written terms"]
 fn a_wide_expansion_agrees_with_the_written_sum_of_signed_terms() {
-    with_ctx(|ctx| {
-        let y = (1..=512).map(|i| format!("y^{i}")).collect::<Vec<_>>();
-        let source = format!("(2*x^2 - x + 1)*(1+{})", y.join("+"));
-        let mut written = String::from("2*x^2 - x + 1");
-        for power in y {
-            written.push_str(&format!(" + 2*x^2*{power} - x*{power} + {power}"));
-        }
-        assert_eq!(expand(ctx, parse(ctx, &source))?, parse(ctx, &written));
-        Ok(())
-    });
+    for third in ["1", "a*b^2*c*d^3*e"] {
+        with_ctx(|ctx| {
+            let powers = (1..=512).map(|i| format!("y^{i}")).collect::<Vec<_>>();
+            let prefix = format!("2*x^2 - x + {third}");
+            let source = format!("({prefix})*(1+{})", powers.join("+"));
+            let mut written = prefix;
+            for power in powers {
+                written.push_str(&format!(" + 2*x^2*{power} - x*{power} + {third}*{power}"));
+            }
+            assert_eq!(expand(ctx, parse(ctx, &source))?, parse(ctx, &written));
+            Ok(())
+        });
+    }
 }
 
 #[test]

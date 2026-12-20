@@ -145,33 +145,95 @@ impl<'a, 'w> Builder<'a, 'w> {
         if self.generators.count() > 7 {
             return Ok(None);
         }
+        let mut highest_power = 1u32;
         for chunk in polynomial.terms().chunks(4096) {
             self.ctx.check()?;
-            if chunk.iter().any(|(monomial, coefficient)| {
-                coefficient.to_i128().is_none()
-                    || monomial.exponents().iter().any(|&power| power >= 1 << 12)
-            }) {
+            for (monomial, coefficient) in chunk {
+                if coefficient.to_i128().is_none() {
+                    return Ok(None);
+                }
+                for &power in monomial.exponents() {
+                    highest_power = highest_power.max(power);
+                }
+            }
+            if highest_power >= 1 << 12 {
                 return Ok(None);
             }
         }
+        let variables = self.generators.count();
+        let power_bits = u32::BITS - highest_power.leading_zeros();
+        let index_bits = usize::BITS - variables.saturating_sub(1).leading_zeros();
+        let token_bits = power_bits + index_bits + 1;
+        if token_bits * variables as u32 <= u64::BITS {
+            self.sorted_integer(polynomial, calls, power_bits, token_bits, |key| key as u64)
+        } else {
+            self.sorted_integer(polynomial, calls, power_bits, token_bits, |key| key)
+        }
+        .map(Some)
+    }
+
+    fn sorted_integer<K: Copy + Ord>(
+        &mut self,
+        polynomial: &IntegerPolynomial,
+        calls: &CanonicalPolynomialCalls<'_, 'w>,
+        power_bits: u32,
+        token_bits: u32,
+        store_key: impl Fn(u128) -> K,
+    ) -> Result<Expr, Error> {
+        let width = token_bits * self.generators.count() as u32;
         let mut constant = None;
         let mut lone = Vec::new();
         let mut weighted = Vec::new();
         let mut unweighted = Vec::new();
+        // Build frequently reused coefficients just once, like powers.
+        // Keep the cache bounded even when every coefficient is distinct.
+        let slots = (polynomial.terms().len() / 8).min(4096).next_power_of_two();
+        let mut coefficients = vec![(0i128, None); slots];
+        let index_shift = u64::BITS - slots.ilog2();
         for (monomial, coefficient) in polynomial.terms() {
             let number = coefficient.to_i128().expect("checked coefficient width");
-            let key = pack_factor_order(monomial).expect("checked exponent widths");
-            let coefficient = if number == 1 {
-                None
-            } else {
-                Some(self.ctx.integer(coefficient.clone())?)
-            };
-            let (class, expression) = self.term_expression(monomial, coefficient, Some(calls))?;
-            match class {
-                0 => constant = Some(expression),
-                1 => lone.push((key, expression)),
-                _ if coefficient.is_some() => weighted.push((number, key, expression)),
-                _ => unweighted.push((key, expression)),
+            self.ctx.check()?;
+            let mut factors = [Expr::from_bits(0); 8];
+            let weighted_term = number != 1;
+            let mut len = usize::from(weighted_term);
+            if weighted_term {
+                let word = number as u64 ^ (number >> 64) as u64;
+                let mixed = (word ^ (word >> 32)).wrapping_mul(0x9e3779b97f4a7c15);
+                let slot = &mut coefficients[(mixed >> index_shift) as usize];
+                factors[0] = match *slot {
+                    (previous, Some(handle)) if previous == number => handle,
+                    _ => {
+                        let handle = self.ctx.integer(coefficient.clone())?;
+                        *slot = (number, Some(handle));
+                        handle
+                    }
+                };
+            }
+            // The same factor traversal both constructs the arguments and
+            // encodes their order in the final sum. Tokens start at one;
+            // padding with zeroes makes a proper prefix sort first.
+            let mut shift = width;
+            let mut key = 0u128;
+            for (kind, index, power) in factor_keys(monomial) {
+                shift -= token_bits;
+                let token = (u128::from(kind) << (token_bits - 1))
+                    | ((index as u128) << power_bits)
+                    | u128::from(power);
+                key |= token << shift;
+                factors[len] = self.power(index, power)?;
+                len += 1;
+            }
+            let key = store_key(key);
+            match (&factors[..len], weighted_term) {
+                ([], _) => constant = Some(self.ctx.integer(Integer::ONE)?),
+                ([number], true) => constant = Some(*number),
+                ([factor], false) => lone.push((key, *factor)),
+                (factors, true) => {
+                    weighted.push((number, key, calls.call(BuiltinFunction::Multiply, factors)?))
+                }
+                (factors, false) => {
+                    unweighted.push((key, calls.call(BuiltinFunction::Multiply, factors)?));
+                }
             }
         }
         // All products follow numbers and plain symbols. A lone power's
@@ -192,7 +254,7 @@ impl<'a, 'w> Builder<'a, 'w> {
         expressions.extend(weighted.into_iter().map(|t| t.2));
         expressions.extend(unweighted.into_iter().map(|t| t.1));
         expressions.extend(lone[middle..].iter().map(|t| t.1));
-        calls.call(BuiltinFunction::Add, &expressions).map(Some)
+        calls.call(BuiltinFunction::Add, &expressions)
     }
 
     /// `coefficient * monomial`, its factors in predicted order.
