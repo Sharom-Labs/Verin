@@ -91,13 +91,15 @@ pub fn lift_repeated(ctx: &Ctx<'_>, e: Expr) -> Result<LiftedExpression, Error> 
     let heads = Heads::of(ctx)?;
     let (mut graph, root) = Graph::of(ctx, heads, e)?;
     groups::regroup(ctx, &mut graph)?;
-    if plan::walk(&graph, root).is_none() {
+    let mut plan = plan::walk(&graph, root);
+    if plan.is_none() {
         // Regrouping made a cycle: a bug, recovered from by lifting
         // without groups.
         (graph, _) = Graph::of(ctx, heads, e)?;
+        plan = plan::walk(&graph, root);
     }
     loop {
-        let (order, uses) = plan::walk(&graph, root).ok_or_else(|| {
+        let (order, uses) = plan.ok_or_else(|| {
             Error::new(
                 verin_kernel::ErrorKind::Internal,
                 "an expression's graph has a cycle; please report this bug",
@@ -114,6 +116,7 @@ pub fn lift_repeated(ctx: &Ctx<'_>, e: Expr) -> Result<LiftedExpression, Error> 
                     node.shape = graph::Shape::Leaf;
                     node.regrouped = false;
                 }
+                plan = plan::walk(&graph, root);
             }
         }
     }

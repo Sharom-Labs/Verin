@@ -84,38 +84,39 @@ impl<'c, 'w> Search<'c, 'w> {
     fn run(mut self, graph: &mut Graph) -> Result<(), Error> {
         let mut counts = vec![0u32; self.funcs.len()];
         let mut touched = Vec::new();
+        let mut candidates = Vec::new();
+        let mut common = Vec::new();
+        let mut parts = Vec::new();
         for i in 0..self.funcs.len() {
             if i % 64 == 0 {
                 self.ctx.check()?;
             }
             touched.clear();
             for &argument in &self.arguments[i] {
-                for &j in &self.holders[argument as usize] {
-                    if (j as usize) <= i {
-                        continue;
-                    }
+                let holders = &self.holders[argument as usize];
+                let next = holders.partition_point(|&j| j as usize <= i);
+                for &j in &holders[next..] {
                     if counts[j as usize] == 0 {
                         touched.push(j);
                     }
                     counts[j as usize] += 1;
                 }
             }
-            let mut candidates: Vec<(u32, u32)> = touched
-                .iter()
-                .filter(|&&j| counts[j as usize] >= 2)
-                .map(|&j| (counts[j as usize], j))
-                .collect();
+            candidates.clear();
             for &j in &touched {
-                counts[j as usize] = 0;
+                let count = std::mem::take(&mut counts[j as usize]);
+                if count >= 2 {
+                    candidates.push((count, j));
+                }
             }
             candidates.sort_unstable();
             for position in 0..candidates.len() {
                 let j = candidates[position].1 as usize;
-                let common = intersection(&self.arguments[i], &self.arguments[j]);
+                intersection(&self.arguments[i], &self.arguments[j], &mut common);
                 if common.len() < 2 {
                     continue;
                 }
-                let Some(group) = self.group(graph, &common)? else {
+                let Some(group) = self.group(graph, &common, &mut parts)? else {
                     continue;
                 };
                 self.replace(i, &common, group);
@@ -132,12 +133,15 @@ impl<'c, 'w> Search<'c, 'w> {
 
     /// The node for the group of `common`, added to the graph if new;
     /// `None` if construction does not give a new sum or product.
-    fn group(&mut self, graph: &mut Graph, common: &[u32]) -> Result<Option<u32>, Error> {
-        let parts: Vec<Expr> = common
-            .iter()
-            .map(|&id| graph.nodes[id as usize].expr)
-            .collect();
-        let expr = self.ctx.construct(self.function, &parts)?;
+    fn group(
+        &mut self,
+        graph: &mut Graph,
+        common: &[u32],
+        parts: &mut Vec<Expr>,
+    ) -> Result<Option<u32>, Error> {
+        parts.clear();
+        parts.extend(common.iter().map(|&id| graph.nodes[id as usize].expr));
+        let expr = self.ctx.construct(self.function, parts)?;
         if parts.contains(&expr) {
             return Ok(None);
         }
@@ -183,7 +187,10 @@ impl<'c, 'w> Search<'c, 'w> {
             next.insert(position, group);
         }
         for &argument in common {
-            self.holders[argument as usize].retain(|&holder| holder as usize != index);
+            let holders = &mut self.holders[argument as usize];
+            if let Ok(position) = holders.binary_search(&(index as u32)) {
+                holders.remove(position);
+            }
         }
         let holders = &mut self.holders[group as usize];
         if let Err(position) = holders.binary_search(&(index as u32)) {
@@ -217,9 +224,9 @@ impl<'c, 'w> Search<'c, 'w> {
 }
 
 /// The ids in both sorted lists.
-fn intersection(a: &[u32], b: &[u32]) -> Vec<u32> {
+fn intersection(a: &[u32], b: &[u32], common: &mut Vec<u32>) {
     let (mut i, mut j) = (0, 0);
-    let mut common = Vec::new();
+    common.clear();
     while i < a.len() && j < b.len() {
         match a[i].cmp(&b[j]) {
             std::cmp::Ordering::Less => i += 1,
@@ -231,7 +238,6 @@ fn intersection(a: &[u32], b: &[u32]) -> Vec<u32> {
             }
         }
     }
-    common
 }
 
 /// Whether sorted `all` contains every id of sorted `part`.
