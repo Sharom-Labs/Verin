@@ -524,7 +524,7 @@ int main(void) {
     /* A proof of non-elementarity is a search record on the held part. */
     verin_integrate_options_init(&integration);
     integration.method = VERIN_INTEGRATE_METHOD_RISCH;
-    const char* obstructions[] = {"x*exp(exp(x))", "1/(1+log(x)^13)"};
+    const char* obstructions[] = {"x*exp(exp(x))", "1/(1+log(x)^13)", "2^(x^2)"};
     for (size_t i = 0; i < sizeof(obstructions) / sizeof(obstructions[0]); ++i) {
         CHECK(verin_integrate(ctx, parse(ctx, obstructions[i]), x, &integration, &primitive) == VERIN_OK);
         verin_value* diagnostics = NULL;
@@ -539,6 +539,11 @@ int main(void) {
         verin_text_free(outcome);
         verin_value_free(diagnostics);
     }
+
+    /* A constant-base variable power can supply an exponential differential. */
+    CHECK(verin_integrate(ctx, parse(ctx, "x*2^(x^2)"), x, &integration, &primitive) == VERIN_OK);
+    CHECK(verin_derivative(ctx, primitive, x, NULL, &back) == VERIN_OK);
+    CHECK(back == parse(ctx, "x*exp(log(2)*x^2)"));
 
     /* Repeated normal poles are reduced before the residue search. */
     CHECK(verin_integrate(ctx, parse(ctx, "((2+exp(x^2))-28*x*(x+1)*exp(x^2))/(2+exp(x^2))^15"), x,
@@ -876,6 +881,13 @@ int main(void) {
     CHECK(verin_is_complete(ctx, definite, NULL, &complete) == VERIN_OK && complete);
     verin_value_free(over);
 
+    verin_integrate_options_init(&integration);
+    integration.method = VERIN_INTEGRATE_METHOD_RISCH;
+    CHECK(verin_integrate(ctx, parse(ctx, "t*log(abs(t^2-1))^3"), t,
+                          &integration, &primitive) == VERIN_OK);
+    CHECK(verin_is_complete(ctx, primitive, NULL, &complete) == VERIN_OK && complete);
+    verin_integrate_options_init(&integration);
+
     verin_expression ray_endpoint;
     CHECK(verin_symbol(ctx, "ray_endpoint", 12, &real, &ray_endpoint) == VERIN_OK);
     over = verin_value_new_expression(parse(ctx, "(ray_endpoint, ∞)"));
@@ -883,6 +895,14 @@ int main(void) {
     CHECK(verin_integrate(ctx, parse(ctx, "1/(1+t^4)^2"), t, &integration, &definite) == VERIN_OK);
     CHECK(verin_evaluate(ctx, definite, &definite) == VERIN_OK);
     CHECK(verin_is_complete(ctx, definite, NULL, &complete) == VERIN_OK && complete);
+    verin_value_free(over);
+
+    over = verin_value_new_expression(parse(ctx, "(ray_endpoint, ∞)"));
+    integration.over = over;
+    CHECK(verin_integrate(ctx, parse(ctx, "cos(2*t-2*ray_endpoint)/(1+(2*t-2*ray_endpoint)^2)"), t,
+                          &integration, &definite) == VERIN_OK);
+    CHECK(verin_evaluate(ctx, definite, &definite) == VERIN_OK);
+    CHECK(definite == parse(ctx, "exp(-1)*pi/4"));
     verin_value_free(over);
 
     /* The enclosure of ∫₀¹ sinh(t) dt contains cosh(1) − 1. */

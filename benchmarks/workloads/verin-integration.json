@@ -399,6 +399,60 @@
     }
    },
    {
+    "id": "verin:integrate:risch-power-in-logarithmic-coordinate",
+    "title": "A rational base raised to a logarithmic coordinate",
+    "source": {
+     "kind": "verin",
+     "pointer": "crates/benchmarks/src/programs/integration.rs",
+     "license": "MIT OR Apache-2.0 OR BSD-3-Clause",
+     "redistributable": true
+    },
+    "program": {
+     "language": "rust",
+     "function": "integration::power_in_logarithmic_coordinate"
+    },
+    "translation": "Substitute the logarithmic coordinate, then check the primitive by differentiating it.",
+    "expected": {
+     "text": "complete, checked derivative"
+    }
+   },
+   {
+    "id": "verin:integrate:risch-power-with-polynomial-rate",
+    "title": "A rational exponential mode over a constant logarithm",
+    "source": {
+     "kind": "verin",
+     "pointer": "crates/benchmarks/src/programs/integration.rs",
+     "license": "MIT OR Apache-2.0 OR BSD-3-Clause",
+     "redistributable": true
+    },
+    "program": {
+     "language": "rust",
+     "function": "integration::power_with_polynomial_rate"
+    },
+    "translation": "Clear the coefficient denominator and differentiate the recovered primitive.",
+    "expected": {
+     "text": "complete, checked derivative"
+    }
+   },
+   {
+    "id": "verin:integrate:risch-parameter-absolute-logarithm",
+    "title": "Integrate a real absolute logarithm with parameter-dependent zeros",
+    "source": {
+     "kind": "verin",
+     "pointer": "crates/benchmarks/src/programs/integration.rs",
+     "license": "MIT OR Apache-2.0 OR BSD-3-Clause",
+     "redistributable": true
+    },
+    "program": {
+     "language": "rust",
+     "function": "integration::parameter_absolute_logarithm"
+    },
+    "translation": "Reduce the logarithmic mode to a rational correction, and check the recovered primitive by differentiation.",
+    "expected": {
+     "text": "complete, checked derivative"
+    }
+   },
+   {
     "id": "verin:integrate:risch-sparse-rational-equation",
     "title": "Sparse high-degree Risch differential equation for a rational exponent",
     "source": {
@@ -898,6 +952,24 @@
      "function": "integration::contour::<14>"
     },
     "translation": "Check the contour result against the enclosed independent reference value.",
+    "expected": {
+     "text": "complete, enclosed reference"
+    }
+   },
+   {
+    "id": "verin:integrate:fourier-ray-variable-origin",
+    "title": "Fourier residue on a half-line with a moving origin",
+    "source": {
+     "kind": "verin",
+     "pointer": "crates/benchmarks/src/programs/integration.rs",
+     "license": "MIT OR Apache-2.0 OR BSD-3-Clause",
+     "redistributable": true
+    },
+    "program": {
+     "language": "rust",
+     "function": "integration::contour::<28>"
+    },
+    "translation": "Translate both the phase and rational density to a real symbolic endpoint before reflection.",
     "expected": {
      "text": "complete, enclosed reference"
     }

@@ -155,8 +155,17 @@ pub(super) fn integrate(
     if let [(variable, domain)] = variables.as_slice()
         && let Some(path) = path::Path::read(ctx, over)?
     {
-        let mut value = symbolic::integrate(ctx, body, *variable, *domain, path, problem, method)?;
-        if value.is_none() && method == "auto" {
+        let auto = method == "auto";
+        let contour_first = auto && contour::prefers_contour(ctx, body, path)?;
+        let mut value = if contour_first {
+            contour::integrate(ctx, body, *variable, *domain, path, problem)?
+        } else {
+            None
+        };
+        if value.is_none() {
+            value = symbolic::integrate(ctx, body, *variable, *domain, path, problem, method)?;
+        }
+        if value.is_none() && auto && !contour_first {
             value = contour::integrate(ctx, body, *variable, *domain, path, problem)?;
         }
         if let Some(value) = value {

@@ -172,6 +172,7 @@ def test_affine_risch_modes_descend_to_lower_exponentials(source, reference):
     assert exact(reference).element_of(enclosure).always()
 
 
+@pytest.mark.slow
 def test_risch_keeps_an_exponential_resonance_near_the_input_degree():
     from verin import exact
 
@@ -283,6 +284,7 @@ def test_risch_descends_a_fractional_logarithmic_rate_through_exponentials():
     ("log(x)**2/(x+1)", "simple-pole"),
     ("1/(1+log(x)^13)", "normal-pole residue"),
     ("x*exp(exp(x))", "Risch differential equation"),
+    ("2^(x^2)", "Risch differential equation"),
     ("(1+x^128*(129*(1+x^2)^2-2*x^2)/(1+x^2)^2)*exp(1/(1+x^2))", "Risch differential equation"),
     ("((2+exp(x^2))^14+(2+exp(x^2))-28*x*(x+1)*exp(x^2))/(2+exp(x^2))^15", "normal-pole residue"),
     ("exp(x+log(1+exp(exp(x)))/2+1/(1+log(1+exp(exp(x)))))/(1+log(1+exp(exp(x))))", "Risch differential equation"),
@@ -302,6 +304,32 @@ def test_risch_obstruction_is_reachable_from_the_incomplete_part(source, reason)
     assert attempt.method == "risch"
     assert attempt.outcome == "not elementary"
     assert reason in attempt.reason
+
+
+def test_risch_integrates_a_constant_base_raised_to_a_logarithm():
+    source = Expression.parse("2^log(r)/r")
+    answer = source.integrate(r, method="risch")
+    assert answer.is_complete()
+    assert answer.derivative(r).evaluate() == Expression.parse("exp(log(2)*log(r))/r")
+
+
+def test_risch_explains_a_non_elementary_positive_variable_power():
+    from verin import PositiveReals
+
+    t = Symbol("risch_positive_power", domain=PositiveReals)
+    result = (t**t).integrate(t, method="risch")
+    (part,) = result.incomplete_parts()
+    (attempt,) = part.attempts
+    assert (attempt.method, attempt.outcome) == ("risch", "not elementary")
+    assert "Risch differential equation" in attempt.reason
+
+
+def test_risch_explains_a_non_elementary_absolute_logarithm():
+    value = Expression.parse("log(abs(r^2-1))^2").integrate(r, method="risch")
+    (part,) = value.incomplete_parts()
+    (attempt,) = part.attempts
+    assert (attempt.method, attempt.outcome) == ("risch", "not elementary")
+    assert "simple-pole part" in attempt.reason
 
 
 def test_transcendental_method():
@@ -500,8 +528,8 @@ def test_numeric_improper_integral_uses_a_certified_tail():
 @pytest.mark.parametrize(
     "source, endpoints, reference",
     [
-        ("1/(1+r^4)", ("-∞", "∞"), "2.221441469079183123507940495"),
-        ("1/(1+(r-2)^4)", ("-∞", "2"), "1.110720734539591561753970248"),
+        pytest.param("1/(1+r^4)", ("-∞", "∞"), "2.221441469079183123507940495", marks=pytest.mark.slow),
+        pytest.param("1/(1+(r-2)^4)", ("-∞", "2"), "1.110720734539591561753970248", marks=pytest.mark.slow),
         ("1/(1+r)^2", ("∞", "0"), "-1"),
     ],
 )
@@ -624,6 +652,20 @@ def test_rational_logarithm_contour_agrees_with_original_integrand_quadrature(so
     assert not (expected + exact("0.000001")).element_of(enclosure).sometimes()
 
 
+@pytest.mark.parametrize("source, expected", [
+    pytest.param("cos(2*r-2*ray_start)/(1+(2*r-2*ray_start)^2)", "exp(-1)*pi/4", marks=pytest.mark.slow),
+    ("exp(ray_start-r)*(r-ray_start+2)/(r-ray_start+1)^2", "1"),
+    pytest.param("log(r-ray_start)^2/(1+(r-ray_start)^2)", "pi^3/8", marks=pytest.mark.slow),
+])
+def test_weighted_rays_can_be_centered_on_an_unknown_real_endpoint(source, expected):
+    from verin import infinity
+
+    start = Symbol("ray_start", domain=Reals)
+    result = Expression.parse(source).integrate(r, over=(start, infinity))
+    assert result.is_complete()
+    assert result.evaluate() == Expression.parse(expected)
+
+
 def test_half_line_fourier_with_positive_frequency():
     from verin import PositiveReals, exact, infinity
 
@@ -715,6 +757,7 @@ def test_rational_log_contour_indents_removable_poles(whole_line, reference):
     assert exact(reference).element_of(answer.evaluate().numeric(bits=24).enclosure).always()
 
 
+@pytest.mark.slow
 def test_logarithmic_ray_with_rational_boundary_agrees_with_quadrature():
     from verin import exact, infinity
 

@@ -362,3 +362,39 @@ pub(super) fn decide(
     };
     tower.solve(b, &f.numerator, &f.denominator)
 }
+
+/// Over the real open cells of a rational function, its absolute log
+/// has the same derivation and transcendence test as the principal
+/// log. Use the signed argument only to read the rate; keep `t` as the
+/// caller's original absolute logarithm in the constructed primitive.
+pub(super) fn decide_absolute(
+    b: &Builder<'_, '_>,
+    e: Expr,
+    t: Expr,
+    u: Expr,
+) -> Result<Decision<Expr>, Error> {
+    if !b
+        .ctx
+        .facts(b.variable)?
+        .domain
+        .standard
+        .contains(verin_kernel::StandardDomain::REALS)
+    {
+        return Ok(Decision::Unsupported);
+    }
+    let Some(signed) = build::logarithms::absolute_argument(b, u)? else {
+        return Ok(Decision::Unsupported);
+    };
+    if signed == u {
+        return Ok(Decision::Unsupported);
+    }
+    match decide(b, e, t, signed, false)? {
+        Decision::Elementary(value) => {
+            let nonzero = b
+                .ctx
+                .construct_builtin(B::NotEqual, &[signed, b.integer(0)?])?;
+            b.ctx.guarded(value, &[nonzero]).map(Decision::Elementary)
+        }
+        other => Ok(other),
+    }
+}

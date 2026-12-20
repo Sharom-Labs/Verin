@@ -716,7 +716,7 @@ impl Integrator<'_, '_> {
     }
 
     /// A rational function of the variable.
-    fn rational(
+    pub(crate) fn rational(
         &self,
         e: Expr,
         dependence: &Dependence,

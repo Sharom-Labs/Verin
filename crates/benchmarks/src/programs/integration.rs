@@ -205,6 +205,46 @@ fn nested_tower<const I: usize>(session: &Session<'_, '_>) -> Result<String, Err
     )
 }
 
+fn power_in_logarithmic_coordinate(session: &Session<'_, '_>) -> Result<String, Error> {
+    let x = declared(session.ctx(), "x", "PositiveReals")?;
+    checked_primitive_with(
+        session,
+        x,
+        "2^log(x)/x",
+        IntegrateOptions {
+            method: IntegrateMethod::Risch,
+            ..Default::default()
+        },
+    )
+}
+
+fn power_with_polynomial_rate(session: &Session<'_, '_>) -> Result<String, Error> {
+    let x = declared(session.ctx(), "x", "Reals")?;
+    checked_primitive_with(
+        session,
+        x,
+        "(2*x*log(2)*(1+x^2)-2*x)*2^(x^2)/(1+x^2)^2",
+        IntegrateOptions {
+            method: IntegrateMethod::Risch,
+            ..Default::default()
+        },
+    )
+}
+
+fn parameter_absolute_logarithm(session: &Session<'_, '_>) -> Result<String, Error> {
+    let x = declared(session.ctx(), "x", "Reals")?;
+    declared(session.ctx(), "a", "Reals")?;
+    checked_primitive_with(
+        session,
+        x,
+        "log(abs(x^2-a^2))",
+        IntegrateOptions {
+            method: IntegrateMethod::Risch,
+            ..Default::default()
+        },
+    )
+}
+
 fn sparse_rational_risch_equation(session: &Session<'_, '_>) -> Result<String, Error> {
     let x = declared(session.ctx(), "x", "Reals")?;
     checked_primitive_with(
@@ -462,7 +502,7 @@ fn contour<const I: usize>(session: &Session<'_, '_>) -> Result<String, Error> {
     } else {
         None
     };
-    let origin = if I == 15 {
+    let origin = if matches!(I, 15 | 28) {
         Some(declared(ctx, "a", "Reals")?)
     } else {
         None
@@ -524,6 +564,7 @@ fn contour<const I: usize>(session: &Session<'_, '_>) -> Result<String, Error> {
         ),
         ("sin(x)*(1/x+(1-8*x^2-x^4)/(1+x^2)^3)", "(0,∞)", "pi/2-1"),
         ("log(abs((x-1)/(x+1)))^2", "(-∞,∞)", "2*pi^2"),
+        ("cos(2*x-2*a)/(1+(2*x-2*a)^2)", "(a,∞)", "pi*exp(-1)/4"),
     ][I];
     let f = parse(ctx, input)?;
     let over = Some(Value::Expr(parse(ctx, bounds)?));
@@ -846,6 +887,18 @@ pub(crate) fn programs() -> Vec<(String, crate::session::Program)> {
         ("risch-mixed-exponential-coordinates", nested_tower::<18>),
         ("risch-fractional-primitive-mode", nested_tower::<19>),
         ("risch-primitive-shift-product", primitive_shift_product),
+        (
+            "risch-parameter-absolute-logarithm",
+            parameter_absolute_logarithm,
+        ),
+        (
+            "risch-power-in-logarithmic-coordinate",
+            power_in_logarithmic_coordinate,
+        ),
+        (
+            "risch-power-with-polynomial-rate",
+            power_with_polynomial_rate,
+        ),
         ("risch-high-order-normal-pole", high_order_risch_pole),
         (
             "risch-high-order-limited-pole",
@@ -899,6 +952,7 @@ pub(crate) fn programs() -> Vec<(String, crate::session::Program)> {
         ("keyhole-removable-algebraic-pole", contour::<13>),
         ("half-line-conditional-sine", contour::<14>),
         ("rational-keyhole-variable-origin", contour::<15>),
+        ("fourier-ray-variable-origin", contour::<28>),
         ("fourier-symbolic-frequency-and-phase", contour::<16>),
         ("rational-logarithm-removable-poles", contour::<17>),
         ("reciprocal-logarithmic-ray", contour::<18>),

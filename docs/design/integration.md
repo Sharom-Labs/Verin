@@ -124,10 +124,15 @@ including its bounds, so the call can be retried.
 
 If the fundamental theorem route cannot decide an automatic integral,
 a residue fallback handles rational functions over `ℚ` on the whole
-real line and on either half-line with a rational finite endpoint.
+real line and on either half-line. A proved real symbolic endpoint can
+be used if translating the density and its weight to that endpoint
+puts them in a supported contour class. This does not relax any of
+that contour's pole, branch, or tail conditions.
 Denominators are reduced
 before checking their poles; the routine does not assume a parameter sign
-or return an unmarked principal value.
+or return an unmarked principal value. For an absolute logarithm on an
+improper path, the contour is tried before constructing a primitive
+that would need separate real cells.
 
 | Contour | Weight | Conditions checked before returning a value |
 | --- | --- | --- |
@@ -959,10 +964,31 @@ integer multiples, use `C²=1+j²S²`, and retry in Euler coordinates. No sample
 promoted to exact evidence. The new workloads require both a complete result and an exact
 check after timing, since a held integral also differentiates back.
 
+A power with a variable exponent and a proved positive base also admits
+`b^w = exp(w log(b))` as a tower coordinate. This is a fallback: it does
+not change ordinary rational powers or assume an unknown base is positive.
+A pulled-back exponential differential may have a constant multiplier
+outside the rational coefficient field, as in `2^log(x)/x` with multiplier
+`1/log(2)` and the usual domain of `log(x)`.
+For a mode with a polynomial exponent, the coefficient field may also
+contain a single `log(q)` with positive rational `q ≠ 1`: it is
+transcendental by Hermite–Lindemann. This makes the Risch image and any
+remainder exact without assuming algebraic independence of several
+constant logarithms. The leading degree and finite-pole arguments are
+unchanged after extending the constants.
+
+On the real domain, a single absolute logarithm of a nonconstant rational
+function `u` can be admitted as a primitive generator with derivative
+`u′/u`. The construction retains the original logarithm and excludes the
+zeros of `u`. For a polynomial times a single logarithm with rational
+argument over parameters, integration by parts instead passes its rational
+remainder to the parameter-aware rational integrator. An incomplete
+parameter split is not a proof that the logarithmic mode is non-elementary.
+
 ### Non-elementarity
 
-An unevaluated result says nothing by itself. On the supported one-generator
-extension, a nonconstant residue polynomial, a failed limited integral, or a
+An unevaluated result says nothing by itself. On supported tower extensions,
+a nonconstant residue polynomial, a failed limited integral, or a
 nonzero remainder in the bounded Risch differential equation provides an exact
 obstruction. In Python inspect `result.incomplete_parts()[0].attempts` for an
 `Attempt` with `method == "risch"`, `outcome == "not elementary"`, and the

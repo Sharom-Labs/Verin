@@ -47,12 +47,12 @@ pub(super) fn partial(k: &K<'_, '_>, f: &F, index: usize) -> Result<F, Error> {
 /// clears all poles of y. For y=b/d, solve d b' + (hd-d') b = a d.
 /// Every nonzero image has degree deg(hd)+deg(b); the nonzero remainder
 /// below deg(hd) is therefore an obstruction over *any* constant extension.
-pub(crate) fn reduce(
-    q: &RationalField<'_, '_>,
-    h: &Polynomial<Rational>,
-    a: &Polynomial<Rational>,
-    g: &Polynomial<Rational>,
-) -> Result<Pair<Rational>, Error> {
+pub(crate) fn reduce<C: Field>(
+    q: &C,
+    h: &Polynomial<C::Element>,
+    a: &Polynomial<C::Element>,
+    g: &Polynomial<C::Element>,
+) -> Result<Pair<C::Element>, Error> {
     let mut rhs = p::multiply(q, a, g)?;
     let m = p::subtract(q, &p::multiply(q, h, g)?, &p::derivative(q, g)?)?;
     let mut b = Polynomial::zero();

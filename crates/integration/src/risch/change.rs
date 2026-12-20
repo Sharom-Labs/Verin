@@ -220,6 +220,62 @@ fn branch(
         .map(Some)
 }
 
+/// Integrate `c * u' * exp(u)` for an exact constant `c` that need not
+/// belong to the rational coefficient field (for example `1/log(2)`).
+/// Remove `exp(u)` as a factor, rather than creating a zero power of a
+/// composed exponential in the temporary quotient.
+pub(super) fn exponential_differential(
+    b: &Builder<'_, '_>,
+    e: Expr,
+) -> Result<Option<Expr>, Error> {
+    let ctx = b.ctx;
+    let factors = args(ctx, e, B::Multiply)?;
+    let mut dep = Dependence::new(b.variable);
+    for (i, &t) in factors.iter().enumerate() {
+        let NodeView::Call {
+            function,
+            arguments: &[u],
+        } = ctx.view(t)?
+        else {
+            continue;
+        };
+        if function != B::Exp.id() || !dep.mentions(ctx, u)? {
+            continue;
+        }
+        let Some(du) = derivative(b, u)? else {
+            continue;
+        };
+        if du == b.integer(0)? {
+            continue;
+        }
+        let mut rest = factors.clone();
+        rest.remove(i);
+        let rest = b.multiply(&rest)?;
+        let divided = b.divide(rest, du)?;
+        let (c, conditions) = match ctx.view(divided)? {
+            NodeView::Guarded { value, conditions } => (value, conditions),
+            _ => (divided, &[][..]),
+        };
+        if dep.mentions(ctx, c)? || !ctx.facts(c)?.is_finite_scalar() {
+            continue;
+        }
+        // Check the product identity away from the zeros of u'. Those
+        // zeros do not prevent c*exp(u) from being a primitive. Keep any
+        // independent guards, which can rule out a parameter specialization.
+        if quotient(b, b.multiply(&[c, du])?, rest)? != b.integer(1)? {
+            continue;
+        }
+        let mut guards = Vec::new();
+        for &condition in conditions {
+            if !dep.mentions(ctx, condition)? {
+                guards.push(condition);
+            }
+        }
+        return ctx.guarded(b.multiply(&[c, t])?, &guards).map(Some);
+    }
+    Ok(None)
+}
+
 pub(super) fn pullback(b: &Builder<'_, '_>, e: Expr) -> Result<Option<Expr>, Error> {
     let ctx = b.ctx;
     let mut dep = Dependence::new(b.variable);

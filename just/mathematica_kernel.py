@@ -1,0 +1,224 @@
+"""Running the Wolfram kernel for `just bench-mathematica`.
+
+Every measurement happens inside the kernel: the kernel reads its own
+process-wide retired-instruction and cycle counters (macOS
+`proc_pid_rusage`, all threads) through `ForeignFunctionLoad` around each
+measured call, so kernel startup and package loading are never counted.
+Each measured call runs after `ClearSystemCache[]`, after one unmeasured
+warm-up call of the same operation, under `TimeConstrained`. The floor (two
+counter reads around `AbsoluteTiming[Null]`) is subtracted.
+
+The kernel prints one `@@`-prefixed JSON line per measured item.
+"""
+
+import json
+import os
+import shutil
+import subprocess
+import sys
+import time
+import re
+import tempfile
+from pathlib import Path
+
+DEFAULT_KERNELS = [
+    "/Applications/Wolfram Engine.app/Contents/MacOS/WolframKernel",
+    "/Applications/Mathematica.app/Contents/MacOS/WolframKernel",
+    "/Applications/Wolfram.app/Contents/MacOS/WolframKernel",
+]
+
+# Counters: proc_pid_rusage(pid, RUSAGE_INFO_V4) fills rusage_info_v4, whose
+# ri_instructions and ri_cycles are the 32nd and 33rd 64-bit words.
+PRELUDE = r"""
+$verinRusage = Quiet @ ForeignFunctionLoad["/usr/lib/system/libsystem_kernel.dylib",
+  "proc_pid_rusage", {"CInt", "CInt", "RawPointer"::["UnsignedInteger64"]} -> "CInt"];
+$verinBuffer = Quiet @ RawMemoryAllocate["UnsignedInteger64", 64];
+verinCounters[] := If[Head[$verinRusage] === ForeignFunction,
+  $verinRusage[$ProcessID, 4, $verinBuffer];
+  {RawMemoryRead[$verinBuffer, 31], RawMemoryRead[$verinBuffer, 32]}, {0, 0}];
+verinEmit[assoc_] := (WriteString["stdout", "\n@@" <> ExportString[assoc, "RawJSON", "Compact" -> True] <> "\n"]);
+SetAttributes[verinOnce, HoldFirst];
+verinOnce[body_, limit_] := Module[{a, b, t, r},
+  ClearSystemCache[];
+  a = verinCounters[];
+  {t, r} = AbsoluteTiming[TimeConstrained[body, limit, $Aborted]];
+  b = verinCounters[];
+  {b - a, t, r}];
+$verinFloor = Module[{rows = Table[verinOnce[Null, 10], {9}]},
+  Median /@ Transpose[rows[[All, 1]]]];
+SetAttributes[verinMeasure, HoldFirst];
+(* Runs body warm times unmeasured, then up to reps measured times; stops
+   early after a run longer than stop seconds. Returns {samples, result}. *)
+verinMeasure[body_, reps_, warm_, limit_, stop_] := Module[{rows = {}, one, r = Null},
+  Do[If[verinOnce[body, limit][[3]] === $Aborted, Return[{{}, $Aborted}]], {warm}];
+  Do[
+    one = verinOnce[body, limit];
+    r = one[[3]];
+    AppendTo[rows, <|"instructions" -> Max[0, one[[1, 1]] - $verinFloor[[1]]],
+      "cycles" -> Max[0, one[[1, 2]] - $verinFloor[[2]]], "seconds" -> one[[2]],
+      "aborted" -> (r === $Aborted)|>];
+    If[r === $Aborted || one[[2]] > stop, Break[]],
+    {reps}];
+  {rows, r}];
+verinNumericZero[e_] := Module[{v = Quiet[N[e, 40]]},
+  If[NumericQ[v], Abs[v] < 10^-25, If[ListQ[v] && VectorQ[Flatten[v], NumericQ],
+    Max[Abs[Flatten[v]]] < 10^-25, False]]];
+"""
+
+
+def kernel_path() -> str:
+    """The kernel to run: `WOLFRAM_KERNEL`, a default install, or PATH."""
+    configured = os.environ.get("WOLFRAM_KERNEL")
+    if configured:
+        return configured
+    for candidate in DEFAULT_KERNELS:
+        if Path(candidate).exists():
+            return candidate
+    for name in ("WolframKernel", "wolfram", "math"):
+        found = shutil.which(name)
+        if found:
+            return found
+    sys.exit("no Wolfram kernel found; set WOLFRAM_KERNEL")
+
+
+PRIORITY = "nice -n 10; load-governor exemption on the Wolfram kernel only"
+
+
+def low_priority(command: list[str]) -> list[str]:
+    return ["nice", "-n", "10", *command] if os.name == "posix" else command
+
+
+def kernel_command(*args: str) -> list[str]:
+    return low_priority(["env", "GOVERNOR_EXEMPT=1", kernel_path(), *args])
+
+
+def bench_environment() -> dict[str, str]:
+    """Do not export the kernel's exemption to either Verin or Cargo."""
+    return {key: value for key, value in os.environ.items() if key != "GOVERNOR_EXEMPT"}
+
+
+def busy_reason(threshold: float | None) -> str | None:
+    """A gate always takes precedence; load matters only for wall timing."""
+    listing = subprocess.check_output(["ps", "-axo", "args="], text=True)
+    for line in listing.splitlines():
+        if re.search(r"(?:^|[ /])gate\.py(?: |$)", line) and not line.startswith(("bash ", "/bin/bash ")):
+            return "a gate is running"
+    if threshold is not None and hasattr(os, "getloadavg"):
+        load = os.getloadavg()[0]
+        if load > threshold:
+            return f"load {load:.1f} > {threshold:g}"
+    return None
+
+
+def wait_until_quiet(threshold: float | None = None, poll: float = 15.0) -> None:
+    """Waits while the machine is busy (see `busy_reason`)."""
+    while (reason := busy_reason(threshold)) is not None:
+        print(f"  waiting: {reason}", flush=True)
+        time.sleep(poll)
+
+
+def kernel_version() -> str:
+    output = run_script('verinEmit[<|"version" -> $Version, "processors" -> $ProcessorCount|>]', 900)
+    if len(output) != 1 or not output[0].get("version"):
+        raise RuntimeError(f"Wolfram kernel did not report its version: {output}")
+    return output[0]["version"]
+
+
+def run_script(body: str, timeout: float) -> list[dict]:
+    """Runs PRELUDE + body in a fresh kernel; returns the emitted objects."""
+    script = PRELUDE + "\n" + body + "\nExit[0];\n"
+    wait_until_quiet()
+    with tempfile.NamedTemporaryFile("w", suffix=".wl", delete=False, encoding="utf-8") as handle:
+        handle.write(script)
+        path = Path(handle.name)
+    try:
+        completed = subprocess.run(
+            kernel_command("-noprompt", "-script", str(path)),
+            env=bench_environment(),
+            capture_output=True,
+            text=True,
+            timeout=timeout,
+            check=False,
+        )
+        output = completed.stdout
+    except subprocess.TimeoutExpired as expired:
+        output = expired.stdout.decode() if isinstance(expired.stdout, bytes) else (expired.stdout or "")
+        output += '\n@@{"error": "kernel timeout"}'
+    finally:
+        path.unlink(missing_ok=True)
+    rows = []
+    for line in output.splitlines():
+        if line.startswith("@@"):
+            rows.append(json.loads(line[2:]))
+    if not rows:
+        rows.append({"error": "no output", "stdout": output[-2000:]})
+    return rows
+
+
+class Session:
+    """One kernel kept running across many measurements (one per sweep), so
+    paired rounds can alternate Verin processes and kernel calls without a
+    kernel start each time. Each `run` sends one line of code and reads the
+    emitted objects up to a sentinel; a hung call kills and restarts it."""
+
+    def __init__(self):
+        self.process = None
+        self.lines = None
+
+    def _start(self):
+        import queue
+        import threading
+
+        self.process = subprocess.Popen(
+            kernel_command("-noprompt"),
+            env=bench_environment(),
+            stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=subprocess.DEVNULL, text=True,
+        )
+        self.lines = queue.Queue()
+
+        def pump(stream, lines):
+            for text in stream:
+                lines.put(text)
+            lines.put(None)
+
+        threading.Thread(target=pump, args=(self.process.stdout, self.lines), daemon=True).start()
+        self.run(" ".join(line.strip() for line in PRELUDE.splitlines() if line.strip()), 900)
+
+    def run(self, code: str, timeout: float) -> list[dict]:
+        import queue
+
+        if self.process is None or self.process.poll() is not None:
+            self.close()
+            self._start()
+        wait_until_quiet()
+        line = " ".join(code.split("\n"))
+        self.process.stdin.write(f"({line}); WriteString[\"stdout\", \"\\n@@DONE\\n\"];\n")
+        self.process.stdin.flush()
+        rows, deadline = [], time.monotonic() + timeout
+        while True:
+            try:
+                text = self.lines.get(timeout=max(0.0, deadline - time.monotonic()))
+            except queue.Empty:
+                self.close()
+                rows.append({"error": "kernel timeout"})
+                return rows
+            if text is None:
+                self.close()
+                rows.append({"error": "kernel exited"})
+                return rows
+            if text.startswith("@@DONE"):
+                return rows
+            if text.startswith("@@"):
+                rows.append(json.loads(text[2:]))
+
+    def __enter__(self):
+        return self
+
+    def __exit__(self, *args):
+        self.close()
+
+    def close(self):
+        if self.process is not None:
+            self.process.kill()
+            self.process.wait()
+            self.process = None
