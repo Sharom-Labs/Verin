@@ -1,5 +1,5 @@
-//! `characteristic_polynomial`: `det(variable·I − matrix)` by Berkowitz,
-//! division-free (exact core for numbers-only matrices).
+//! `characteristic_polynomial`: `det(variable·I − matrix)` over the entry
+//! domain, with modular reconstruction for dense rational matrices.
 
 use verin_kernel::{Ctx, Error, Expr, Value};
 
@@ -19,11 +19,11 @@ pub(crate) fn characteristic_polynomial_operation(
         return Err(not_square("characteristic_polynomial", &dense));
     }
     let n = dense.rows;
-    let domain = match rational_matrix(ctx, &dense)? {
-        Some(_) => None,
-        None => crate::domain::compute::characteristic_polynomial(ctx, &dense, variable)?,
-    };
-    if let Some(polynomial) = domain {
+    let rational = rational_matrix(ctx, &dense)?;
+    if rational.is_none()
+        && let Some(polynomial) =
+            crate::domain::compute::characteristic_polynomial(ctx, &dense, variable)?
+    {
         guards.extend(verin_core_functions::generator_guards(
             ctx,
             &dense.entries,
@@ -31,9 +31,9 @@ pub(crate) fn characteristic_polynomial_operation(
         )?);
         return finish(ctx, arguments, variable, polynomial, guards);
     }
-    let (coefficients, numeric) = match rational_matrix(ctx, &dense)? {
+    let (coefficients, numeric) = match rational {
         Some(matrix) => {
-            let values = exact::berkowitz::characteristic_polynomial(&matrix, ctx.run())?;
+            let values = exact::rational::characteristic::coefficients(&matrix, ctx.run())?;
             let mut coefficients = Vec::with_capacity(values.len());
             for value in &values {
                 coefficients.push(rational_expression(ctx, value)?);

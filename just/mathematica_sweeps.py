@@ -17,6 +17,7 @@ from mathematica_inputs import (
 )
 
 from mathematica_matrix_sweeps import MATRIX_SWEEPS
+from mathematica_real_matrix_sweeps import REAL_MATRIX_SWEEPS
 
 XYZ = point(["x", "y", "z", "t", "u"])
 
@@ -253,6 +254,7 @@ def series_log_quotient(n):
 
 SWEEPS = {
     **MATRIX_SWEEPS,
+    **REAL_MATRIX_SWEEPS,
     "determinant_gaussian_dense": (partial(dense_exact_square, gaussian=True, operation="determinant"),
                                    [24, 32, 48], "dense Gaussian-rational determinant"),
     "inverse_gaussian_dense": (partial(dense_exact_square, gaussian=True, operation="inverse"),
