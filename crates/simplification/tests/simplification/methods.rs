@@ -36,6 +36,35 @@ fn double_angles_and_tangent() {
 }
 
 #[test]
+fn tangent_square_contractions_keep_the_cosine_poles() {
+    with_ctx(|ctx| {
+        let cosine = parse(ctx, "cos(x)");
+        let zero = parse(ctx, "0");
+        let nonzero = ctx.construct_builtin(verin::BuiltinFunction::NotEqual, &[cosine, zero])?;
+        for (input, value, guarded) in [
+            ("1/cos(x)^2 - tan(x)^2", "1", true),
+            ("a/cos(x)^2 - a*tan(x)^2 + b", "a+b", true),
+            ("a + a*tan(x)^2 + b", "a/cos(x)^2 + b", false),
+            ("1/cos(y)^2 - tan(x)^2", "1/cos(y)^2 - tan(x)^2", false),
+        ] {
+            let expected = parse(ctx, value);
+            let expected = if guarded {
+                ctx.guarded(expected, &[nonzero])?
+            } else {
+                expected
+            };
+            let options = SimplifyOptions {
+                method: methods(&["trig.matching"]),
+                ..Default::default()
+            };
+            let result = ctx.simplify(parse(ctx, input), options)?;
+            assert_eq!(result, expected, "{input}: {}", text(ctx, result));
+        }
+        Ok(())
+    });
+}
+
+#[test]
 fn exponentials_and_logarithms() {
     assert_eq!(simplified(&[], "exp(x)*exp(y)"), "exp(x + y)");
     assert_eq!(

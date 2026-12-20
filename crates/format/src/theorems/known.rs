@@ -491,6 +491,7 @@ pub const KNOWN_THEOREMS: &[&str] = &[
     "Verin.Rules.simplifySinhSquare",
     "Verin.Rules.simplifySquareRootSquare",
     "Verin.Rules.simplifyTan",
+    "Verin.Rules.simplifyTanSquare",
     "Verin.Rules.sinAntiperiodic",
     "Verin.Rules.sinArcsin",
     "Verin.Rules.sinNegate",
