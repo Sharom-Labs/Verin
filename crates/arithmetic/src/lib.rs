@@ -15,6 +15,7 @@ mod float;
 mod integer;
 mod magnitude;
 mod rational;
+mod rational_batch;
 
 pub use ball::Ball;
 pub use dyadic::{Dyadic, Rounding};

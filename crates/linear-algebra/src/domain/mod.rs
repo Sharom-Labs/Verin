@@ -27,6 +27,8 @@ mod determinant;
 pub(crate) mod echelon;
 pub(crate) mod elimination;
 mod gaussian;
+mod interpolate_determinant;
+mod interpolate_inverse;
 mod irreducible;
 mod key_hash;
 pub(crate) mod lowest_terms;

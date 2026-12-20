@@ -502,3 +502,79 @@ fn many_variable_determinants_commute_with_specialization() {
         Ok(())
     })
 }
+
+#[test]
+#[ignore = "slow: exact inverse product for a dense univariate matrix"]
+fn dense_polynomial_inverse_keeps_row_scales_and_singularity() {
+    with_plain_ctx(|ctx| {
+        let n = 10;
+        let d = parse(ctx, "x^2 - x");
+        let x = parse(ctx, "x");
+        // Entries share a factor that can vanish in a modular image.
+        let common = integer(ctx, 2_147_483_647);
+        let mut rows = Vec::new();
+        let mut identity = Vec::new();
+        for i in 0..n {
+            let mut row = Vec::new();
+            let mut diagonal = Vec::new();
+            for j in 0..n {
+                let mut e = ctx.multiply(integer(ctx, ((i + 1) * (j + 1)) as i64), x)?;
+                if i == j {
+                    e = ctx.add(e, d)?;
+                }
+                let scale = if i == 0 {
+                    ctx.multiply(common, parse(ctx, "1/7"))?
+                } else {
+                    common
+                };
+                row.push(expand(ctx, ctx.multiply(e, scale)?)?);
+                diagonal.push(integer(ctx, i64::from(i == j)));
+            }
+            rows.push(row);
+            identity.push(diagonal);
+        }
+        rows.swap(0, 1);
+        let matrix = ctx.matrix(&rows, MatrixOptions::default())?;
+        let output = inverse(ctx, matrix)?;
+        assert!(matches!(ctx.view(output)?, NodeView::Guarded { .. }));
+        // Independent Bareiss determinant at this size, including the
+        // zero specializations at x=0 and x=1 of the rank-one perturbation.
+        let det = determinant(ctx, matrix)?;
+        check_product(ctx, &rows, &entries(ctx, output)?, &identity, det)?;
+        rows[0] = rows[1].clone();
+        let singular = ctx.matrix(&rows, MatrixOptions::default())?;
+        assert_eq!(
+            inverse(ctx, singular).unwrap_err().kind,
+            ErrorKind::SingularMatrix
+        );
+        Ok(())
+    });
+}
+
+#[test]
+#[ignore = "slow: compare dense polynomial determinants coefficient by coefficient"]
+fn affine_determinants_keep_row_scales_when_the_leading_matrix_is_singular_modulo_a_prime() {
+    with_plain_ctx(|ctx| {
+        let n = 10;
+        let d = parse(ctx, "x + 3");
+        // For dI + rJ, the all-ones vector has eigenvalue d + nr,
+        // and the sum-zero subspace has eigenvalue d. Use both an
+        // invertible leading coefficient and one whose first image is singular.
+        for r in [parse(ctx, "2 - 3*x"), parse(ctx, "2 + 2147483646*x/10")] {
+            let mut rows = vec![vec![r; n]; n];
+            for (i, row) in rows.iter_mut().enumerate() {
+                row[i] = ctx.add(d, r)?;
+            }
+            let seventh = parse(ctx, "1/7");
+            for e in &mut rows[0] {
+                *e = expand(ctx, ctx.multiply(*e, seventh)?)?;
+            }
+            rows.swap(0, 1);
+            let got = determinant(ctx, ctx.matrix(&rows, MatrixOptions::default())?)?;
+            let eigenvalue = ctx.add(d, ctx.multiply(integer(ctx, n as i64), r)?)?;
+            let expected = expand(ctx, ctx.multiply(parse(ctx, "-(x + 3)^9/7"), eigenvalue)?)?;
+            assert_eq!(residual(ctx, got, expected)?, "0");
+        }
+        Ok(())
+    });
+}
