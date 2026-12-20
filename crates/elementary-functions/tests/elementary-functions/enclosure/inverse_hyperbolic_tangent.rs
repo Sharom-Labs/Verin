@@ -175,6 +175,18 @@ fn arctan_quadrants() {
 }
 
 #[test]
+#[ignore = "slow: principal values at 17,000 bits"]
+fn wide_complex_arctan_and_artanh_keep_the_principal_branches() {
+    with_ctx(|ctx| {
+        // Both half-planes, and a point whose combined angle has a
+        // negative real coordinate (the correction must not wrap it).
+        check_some(ctx, ARCTAN, &[4, 5, 6, 7, 8], 17_000);
+        check_some(ctx, ARTANH, &[4, 6], 17_000);
+        Ok(())
+    })
+}
+
+#[test]
 fn poles_are_undefined() {
     with_ctx(|ctx| {
         for (function, real, imaginary) in [

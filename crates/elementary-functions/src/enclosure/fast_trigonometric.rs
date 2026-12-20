@@ -63,7 +63,7 @@ pub(super) fn evaluate(x: &Ball, precision: u64, run: &Run) -> Result<(Ball, Bal
 /// Multiply unit rotations for exact dyadic chunks of the argument. The
 /// chunk with the widest mantissa also has the smallest magnitude, so
 /// the full-width input does not force full-width products at every term.
-fn burst_pair(t: &Integer, scale: u64, run: &Run) -> Result<(Integer, Integer, u64)> {
+pub(super) fn burst_pair(t: &Integer, scale: u64, run: &Run) -> Result<(Integer, Integer, u64)> {
     const EXTRA: u64 = 12;
     let work = scale + EXTRA;
     let (mut sin, mut cos) = (Integer::ZERO, power_of_two(work));
@@ -156,21 +156,17 @@ fn short_dyadic(
 fn split_pair(p: &Integer, d: u64, work: u64, run: &Run) -> Result<(Integer, Integer)> {
     let terms = taylor_length(d - bits(p), work + 1).div_ceil(2);
     let square = p.multiply(p, run)?.negate();
-    let sum =
-        |lead, factor| super::dyadic_series::sum(terms, (&square, 2 * d), lead, factor, work, run);
-    // Leading terms are 1 for cosine and p/2^d for sine. Both sums are
-    // positive for 0 < p/2^d < 1, and alternating with decreasing terms.
-    let one = Integer::ONE;
-    let c = sum((&one, 0), even_ratio as fn(u64) -> u64)?;
-    let s = sum((p, d), odd_ratio as fn(u64) -> u64)?;
+    // The base terms use (2j+1)!; weighting by 2j+1 yields the cosine
+    // terms with denominator (2j)!. Evaluate both with one split tree.
+    let [s, c] = super::dyadic_series::sums(
+        terms,
+        (&square, 2 * d),
+        [(p, d), (&Integer::ONE, 0)],
+        |j| ((2 * j + 2) * (2 * j + 3), [1, 2 * j + 1]),
+        work,
+        run,
+    )?;
     Ok((s, c))
-}
-
-fn even_ratio(j: u64) -> u64 {
-    (2 * j + 1) * (2 * j + 2)
-}
-fn odd_ratio(j: u64) -> u64 {
-    (2 * j + 2) * (2 * j + 3)
 }
 
 fn square_pair(

@@ -5,8 +5,9 @@ use verin_execution::Run;
 
 use super::balls::{GUARD, relative_bits, scale, widen};
 use super::constants::{CONSTANT_ERROR, pi, pi_ball};
+use super::fast_quotient::quotient;
 use super::fast_series;
-use super::fixed::{Result, from_dyadic, power_of_two, quotient, to_ball};
+use super::fixed::{Result, bits, from_dyadic, power_of_two, shift_right, to_ball};
 use super::point_angle::{Axis, choose};
 
 pub(super) const THRESHOLD: u64 = 2_048;
@@ -49,12 +50,47 @@ pub(super) fn atan(t: &Ball, precision: u64, run: &Run) -> Result<Ball> {
 /// For x in [1/2, 1], atan(x) = π/4 + atan((x-1)/(1+x)).
 fn reduced(x: &Integer, scale: u64, run: &Run) -> Result<(Integer, u64)> {
     if x < &power_of_two(scale - 1) {
-        return reduced_series(x, scale, run);
+        return atan_series(x, scale, run);
     }
     let unit = power_of_two(scale);
     let v = quotient(&x.subtract(&unit), &x.add(&unit), scale, run)?;
-    let (sum, error) = reduced_series(&v, scale, run)?;
+    let (sum, error) = atan_series(&v, scale, run)?;
     Ok((pi(scale - 2, run)?.add(&sum), error + CONSTANT_ERROR + 1))
+}
+
+fn atan_series(x: &Integer, scale: u64, run: &Run) -> Result<(Integer, u64)> {
+    if scale < 16_384 || bits(x) + 24 < scale {
+        return reduced_series(x, scale, run);
+    }
+    let mut width = 2_048;
+    let (mut angle, mut error) = reduced_series(&shift_right(x, scale - width), width, run)?;
+    while width < scale {
+        // The previous input was truncated by <1 old unit. For the
+        // small angle difference h, |tan(h)| <= 2|h|, and
+        // |atan(tan(h)) - tan(h)| <= |tan(h)|^3/3.
+        let accurate = width - bits(&Integer::from_u64(2 * (error + 1)));
+        let next = super::fixed::refinement_width(accurate, scale);
+        angle = angle.shift_left(next - width);
+        let arg = shift_right(x, scale - next);
+        let (s, c, e) = super::fast_trigonometric::burst_pair(&angle, next, run)?;
+        let n = arg.multiply(&c, run)?.subtract(&s.shift_left(next));
+        let d = c.shift_left(next).add(&arg.multiply(&s, run)?);
+        // tan(atan(x) - angle) = (x cos(angle) - sin(angle)) /
+        // (cos(angle) + x sin(angle)). Here |x|, |angle| <= 1/2,
+        // so the exact denominator is >= 5/8 and the computed one
+        // is >= 1/2. Each of n and d (on their common grid) has
+        // error <= 3e/2 in output units. The small tangent is < 1,
+        // so their quotient is within 6e units, plus its rounding.
+        let delta = quotient(&n.abs(), &d, next, run)?;
+        angle = if n.is_negative() {
+            angle.subtract(&delta)
+        } else {
+            angle.add(&delta)
+        };
+        error = 6 * e + 2;
+        width = next;
+    }
+    Ok((angle, error))
 }
 
 /// Halve angles whose Taylor series would otherwise have a long tail.

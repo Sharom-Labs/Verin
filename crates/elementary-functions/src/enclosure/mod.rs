@@ -13,6 +13,7 @@ mod fast_exponential;
 mod fast_hyperbolic;
 mod fast_inverse;
 mod fast_logarithm;
+mod fast_quotient;
 mod fast_root;
 mod fast_series;
 mod fast_trigonometric;

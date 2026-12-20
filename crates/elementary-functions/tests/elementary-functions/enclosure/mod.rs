@@ -12,6 +12,7 @@ mod inverse_trigonometric;
 mod point_angle;
 mod reference;
 mod square_root;
+mod wide_inverse;
 
 mod sweep;
 

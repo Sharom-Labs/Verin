@@ -32,9 +32,9 @@ pub(super) fn odd(x: &Integer, scale: u64, alternating: bool, run: &Run) -> Resu
         let mut accum = Integer::ZERO;
         for j in 0..block.min(terms - start) {
             let degree = start + j;
-            let term = powers[j as usize]
-                .divide_floor(&Integer::from_u64(2 * degree + 1), run)?
-                .0;
+            // The working precision is capped at 2^20, so every
+            // denominator here is a short positive integer.
+            let term = super::fast_quotient::short(&powers[j as usize], (2 * degree + 1) as u32);
             accum = if alternating && degree % 2 == 1 {
                 accum.subtract(&term)
             } else {
