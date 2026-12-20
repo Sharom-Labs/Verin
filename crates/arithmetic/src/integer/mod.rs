@@ -4,6 +4,7 @@ mod arithmetic;
 mod bits;
 mod decimal;
 mod gcd;
+mod owned;
 mod power;
 
 pub use decimal::ParseIntegerError;
