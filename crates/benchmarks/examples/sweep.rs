@@ -361,6 +361,7 @@ fn main() {
         .get("warm_up")
         .and_then(Value::as_bool)
         .unwrap_or(true);
+    let simplify = request.get("operation").and_then(Value::as_str) == Some("simplify");
     REQUEST.with(|cell| *cell.borrow_mut() = request);
     let floor: Vec<Option<u64>> = (0..3)
         .map(|_| {
@@ -373,6 +374,8 @@ fn main() {
     let mut wall = Vec::new();
     let mut result = None;
     let mut error = None;
+    let mut simplify_result = Value::Null;
+    let mut simplify_stable = true;
     for repeat in usize::from(!warm_up)..=repeats {
         match session::execute(program) {
             Ok(execution) => {
@@ -380,7 +383,17 @@ fn main() {
                     instructions.push(execution.sample.instructions);
                     wall.push(execution.sample.wall_nanoseconds);
                 }
-                result.get_or_insert(execution.result);
+                if !simplify {
+                    result.get_or_insert(execution.result);
+                } else if repeat > 0 {
+                    let current = SIMPLIFY_RESULT.with(|cell| cell.borrow().clone());
+                    if let Some(first) = &result {
+                        simplify_stable &= first == &execution.result && simplify_result == current;
+                    } else {
+                        result = Some(execution.result);
+                        simplify_result = current;
+                    }
+                }
             }
             Err(message) => {
                 error = Some(message);
@@ -397,7 +410,8 @@ fn main() {
             "wall_nanoseconds": wall,
             "result": result,
             "fingerprint": fingerprint,
-            "simplify": SIMPLIFY_RESULT.with(|cell| cell.borrow().clone()),
+            "simplify": simplify_result,
+            "simplify_stable": simplify.then_some(simplify_stable),
             "error": error,
         })
     );

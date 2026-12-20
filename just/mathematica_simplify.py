@@ -69,8 +69,16 @@ def measure(kernel_session, case, strategy, budget_ms, repeats):
     limit = max(10, 2 * budget_ms / 1000)
     return kernel_session.run(f"""
         source = {wl(case['expression'])};
-        {{samples, answer}} = verinMeasure[{body}, {repeats}, 1, {limit}, {limit}];
-        verinEmit[<|"samples" -> samples, "result" -> ToString[answer, InputForm]|>];
+        warm = verinOnce[{body}, {limit}][[3]];
+        samples = {{}}; answers = {{}};
+        If[warm === $Aborted, AppendTo[answers, "$Aborted"],
+            Do[
+                {{sample, answer}} = verinMeasure[{body}, 1, 0, {limit}, {limit}];
+                samples = Join[samples, sample];
+                AppendTo[answers, ToString[answer, InputForm]];
+                If[answer === $Aborted, Break[]], {{ {repeats} }}]];
+        verinEmit[<|"samples" -> samples, "result" -> First[answers],
+            "stable" -> (SameQ @@ answers)|>];
     """, (repeats + 1) * limit + 15)[0]
 
 
@@ -246,7 +254,8 @@ def main():
                     audit = {"status": "mathematica-error"}
                 elif any(v.get("error") for v in rust_runs):
                     audit = {"status": "verin-error"}
-                elif len(results) != 1:
+                elif (len(results) != 1 or any(not m["stable"] for m in math_runs)
+                      or any(not v.get("simplify_stable", True) for v in rust_runs)):
                     audit = {"status": "unstable"}
                 else:
                     audit = check(session, case, math_runs[0], rust_runs[0])
