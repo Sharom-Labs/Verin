@@ -57,6 +57,13 @@ theorem simplifyTanSquare (u : ℂ) (h : cos u ≠ 0) :
 
 theorem simplifyExpAdd (a b : ℂ) : exp a * exp b = exp (a + b) := (Complex.exp_add a b).symm
 
+theorem simplifyExpFactorSum (a p : ℂ) (xs : List ℂ) :
+    (xs.map fun x => exp (a + x)).sum =
+      exp (a + p) * (xs.map fun x => exp (x - p)).sum := by
+  induction xs with
+  | nil => simp
+  | cons x xs ih => simp only [List.map_cons, List.sum_cons, ih, mul_add, ← Complex.exp_add]; ring_nf
+
 theorem simplifyMultiplyPower (x y : ℝ) (hx : 0 ≤ x) (hy : 0 ≤ y) (a : ℂ) :
     (x : ℂ) ^ a * (y : ℂ) ^ a = ((x * y : ℝ) : ℂ) ^ a := by
   rw [Complex.ofReal_mul, Complex.mul_cpow_ofReal_nonneg hx hy]
@@ -81,6 +88,13 @@ theorem simplifyLogAddPositive (x : ℝ) (hx : 0 < x) (y : ℂ) (hy : y ≠ 0) :
     log x + log y = log ((x : ℂ) * y) := by
   rw [Complex.log_ofReal_mul hx hy, Complex.ofReal_log hx.le]
 
+theorem simplifyLogSubPositive (p : ℝ) (hp : 0 < p) (z : ℂ) (hz : z ≠ 0) :
+    log z - log p = log (z / (p : ℂ)) := by
+  have hp' : (p : ℂ) ≠ 0 := Complex.ofReal_ne_zero.mpr hp.ne'
+  have h := simplifyLogAddPositive p hp (z / (p : ℂ)) (div_ne_zero hz hp')
+  rw [show (p : ℂ) * (z / (p : ℂ)) = z by field_simp] at h
+  linear_combination -h
+
 theorem simplifyExpLog (x c : ℂ) (hx : x ≠ 0) : exp (c * log x) = x ^ c := by
   rw [Complex.cpow_def_of_ne_zero hx, mul_comm]
 
@@ -97,6 +111,17 @@ theorem simplifyConjugateNorm (z : ℂ) :
 theorem simplifyRadicalPositiveSquare (z : ℝ) (hz : 0 ≤ z) :
     ((z : ℂ) ^ 2) ^ (1 / 2 : ℂ) = z := by
   rw [simplifySquareRootSquare, abs_of_nonneg hz]
+
+theorem simplifyRadicalFactorPairs (r d : ℝ) (hd : d ≠ 0) (xs : List ℝ) :
+    ((↑((xs.map fun x => x + r * x).sum)) : ℂ) ^ (1 / 2 : ℂ) =
+      ((↑((d + d * r) * (xs.map fun x => x / d).sum)) : ℂ) ^ (1 / 2 : ℂ) := by
+  suffices h : (xs.map fun x => x + r * x).sum = (d + d * r) * (xs.map fun x => x / d).sum by rw [h]
+  induction xs with
+  | nil => simp
+  | cons x xs ih =>
+    simp only [List.map_cons, List.sum_cons]
+    rw [ih, mul_add]
+    field_simp
 
 theorem simplifyRadicalInverse (x y : ℂ) (h : x * y = 1) : x⁻¹ = y := by
   have hx : x ≠ 0 := by intro hx; simp [hx] at h
@@ -139,6 +164,27 @@ theorem simplifyGammaRatio (z : ℝ) (hz : 0 < z) :
     Complex.Gamma ((z : ℂ) + 1) / Complex.Gamma z = z := by
   rw [Complex.Gamma_add_one _ (by exact_mod_cast hz.ne'), mul_div_cancel_right₀ _
     (Complex.Gamma_ne_zero_of_re_pos (by simpa using hz))]
+
+/-- The denominator being off its poles also excludes every numerator pole. -/
+theorem simplifyGammaRatioOffPoles (z : ℂ) (hz : ∀ n : ℕ, z ≠ -(n : ℂ)) :
+    (∀ n : ℕ, z + 1 ≠ -(n : ℂ)) ∧ Complex.Gamma (z + 1) / Complex.Gamma z = z := by
+  constructor
+  · intro n h
+    apply hz (n + 1)
+    push_cast
+    linear_combination h
+  · rw [Complex.Gamma_add_one _ (by simpa using hz 0), mul_div_cancel_right₀ _
+      (Complex.Gamma_ne_zero hz)]
+
+theorem simplifyFactorialOverArgument (n : ℕ) (hn : n ≠ 0) :
+    (n.factorial : ℂ) / (n : ℂ) = Complex.Gamma n := by
+  rw [← gammaNatural, Complex.Gamma_add_one _ (Nat.cast_ne_zero.mpr hn)]
+  field_simp
+
+theorem simplifyFactorialOverGamma (n : ℕ) (hn : n ≠ 0) :
+    (n.factorial : ℂ) / Complex.Gamma n = (n : ℂ) := by
+  rw [← gammaNatural, Complex.Gamma_add_one _ (Nat.cast_ne_zero.mpr hn),
+    mul_div_cancel_right₀ _ (Complex.Gamma_ne_zero_of_re_pos (by simpa using Nat.pos_of_ne_zero hn))]
 
 theorem simplifyGammaReflection (z : ℝ) (_h0 : 0 < z) (_h1 : z < 1) :
     Complex.Gamma z * Complex.Gamma (1 - (z : ℂ)) = (Real.pi : ℂ) / sin ((Real.pi : ℂ) * z) :=

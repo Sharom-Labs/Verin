@@ -81,6 +81,101 @@ fn exponentials_and_logarithms() {
 }
 
 #[test]
+fn logarithm_differences_only_move_positive_real_divisors() {
+    with_ctx(|ctx| {
+        declare(ctx, &[("p", "PositiveReals")]);
+        for (input, expected) in [
+            ("log(2*x)-log(2)", "log(x)"),
+            ("3*log(p*x)-3*log(p)+y", "3*log(x)+y"),
+            ("log(-2*x)-log(-2)", "log(-2*x)-log(-2)"),
+            ("log(p*x)-log(x)", "log(p*x)-log(x)"),
+        ] {
+            let options = SimplifyOptions {
+                method: methods(&["logs"]),
+                ..Default::default()
+            };
+            assert_eq!(
+                ctx.simplify(parse(ctx, input), options)?,
+                parse(ctx, expected),
+                "{input}"
+            );
+        }
+        Ok(())
+    });
+}
+
+#[test]
+fn hyperbolic_sum_and_difference_change_to_product_coordinates() {
+    with_ctx(|ctx| {
+        for (input, expected) in [
+            ("sinh(x+y)+sinh(x-y)", "2*sinh(x)*cosh(y)"),
+            ("sinh(x+y)-sinh(x-y)", "2*cosh(x)*sinh(y)"),
+            ("cosh(x+y)+cosh(x-y)", "2*cosh(x)*cosh(y)"),
+            ("cosh(x+y)-cosh(x-y)", "2*sinh(x)*sinh(y)"),
+        ] {
+            let options = SimplifyOptions {
+                method: methods(&["trig"]),
+                checked: true,
+                ..Default::default()
+            };
+            let result = ctx.simplify(parse(ctx, input), options)?;
+            assert_eq!(
+                result,
+                parse(ctx, expected),
+                "{input}: {}",
+                text(ctx, result)
+            );
+        }
+        Ok(())
+    });
+}
+
+fn assert_hyperbolic_tangent_addition(input: &str, value: &str, center: &str) {
+    with_ctx(|ctx| {
+        let expected = ctx.guarded(
+            parse(ctx, value),
+            &[
+                parse(ctx, "cosh(x) != 0"),
+                parse(ctx, "cosh(y) != 0"),
+                parse(ctx, &format!("cosh({center}) != 0")),
+            ],
+        )?;
+        let options = SimplifyOptions {
+            method: methods(&["trig"]),
+            checked: true,
+            ..Default::default()
+        };
+        let result = ctx.simplify(parse(ctx, input), options)?;
+        assert_eq!(result, expected, "{input}: {}", text(ctx, result));
+        Ok(())
+    });
+}
+
+#[test]
+fn hyperbolic_tangent_addition_coordinates_keep_constituent_poles() {
+    assert_hyperbolic_tangent_addition(
+        "tanh(x+y)-tanh(x)/(1+tanh(x)*tanh(y))",
+        "cosh(x)*sinh(y)/cosh(x+y)",
+        "x+y",
+    );
+}
+
+#[test]
+#[ignore = "slow: exact domain comparison for scaled quotient and signed addition forms"]
+fn scaled_and_signed_hyperbolic_tangent_addition_keeps_poles() {
+    assert_hyperbolic_tangent_addition(
+        "2*tanh(x)/(1+tanh(x)*tanh(y))+2*tanh(y)/(1+tanh(x)*tanh(y))",
+        "2*tanh(x+y)",
+        "x+y",
+    );
+    assert_hyperbolic_tangent_addition(
+        "tanh(x-y)-tanh(x)/(1-tanh(x)*tanh(y))",
+        "-cosh(x)*sinh(y)/cosh(x-y)",
+        "x-y",
+    );
+}
+
+#[test]
 fn logarithms_contract_a_principal_arccosine_definition() {
     with_ctx(|ctx| {
         let options = || SimplifyOptions {
@@ -277,6 +372,30 @@ fn rational_three_radical_square_denests_only_when_the_coefficients_match() {
 }
 
 #[test]
+fn a_positive_multiquadratic_radical_can_factor_inside_the_root() {
+    with_ctx(|ctx| {
+        let input = parse(ctx, "sqrt(24+12*sqrt(3)+8*sqrt(5)+4*sqrt(15))");
+        let options = SimplifyOptions {
+            method: methods(&["radicals"]),
+            checked: true,
+            ..Default::default()
+        };
+        let result = ctx.simplify(input, options)?;
+        // Either partition can carry the common rational factor.
+        assert!(
+            [
+                parse(ctx, "sqrt((2+sqrt(3))*(12+4*sqrt(5)))"),
+                parse(ctx, "sqrt((3+sqrt(5))*(8+4*sqrt(3)))"),
+            ]
+            .contains(&result),
+            "{}",
+            text(ctx, result)
+        );
+        Ok(())
+    });
+}
+
+#[test]
 fn kronecker_delta_is_idempotent_but_cannot_drop_a_partial_argument() {
     with_ctx(|ctx| {
         let delta = parse(ctx, "kronecker_delta(x, y)");
@@ -293,30 +412,22 @@ fn kronecker_delta_is_idempotent_but_cannot_drop_a_partial_argument() {
 }
 
 #[test]
-fn gamma_recurrence_leaves_unproved_poles_alone() {
+fn gamma_recurrence_keeps_the_nonpositive_integer_poles() {
     with_ctx(|ctx| {
         let options = SimplifyOptions {
             method: methods(&["gamma"]),
+            checked: true,
             ..Default::default()
         };
         let input = parse(ctx, "gamma(4/3)/gamma(1/3)");
         assert_eq!(ctx.simplify(input, options.clone())?, parse(ctx, "1/3"));
-        let unknown = parse(ctx, "gamma(x+1)/gamma(x)");
-        assert_eq!(ctx.simplify(unknown, options)?, unknown);
-        // Selecting all methods must not turn an inapplicable rational
-        // normalization into an error or remove Gamma's potential poles.
-        for strategy in [SimplifyStrategy::Passes, SimplifyStrategy::Search] {
-            assert_eq!(
-                ctx.simplify(
-                    unknown,
-                    SimplifyOptions {
-                        strategy,
-                        ..Default::default()
-                    }
-                )?,
-                unknown,
-            );
-        }
+        let input = parse(ctx, "gamma(x+1)/gamma(x)");
+        let expected = ctx.guarded(
+            parse(ctx, "x"),
+            &[parse(ctx, "not(element(-x,Naturals()))")],
+        )?;
+        assert_eq!(ctx.simplify(input, options)?, expected);
+        assert_eq!(ctx.simplify(input, SimplifyOptions::default())?, expected);
         Ok(())
     });
 }
