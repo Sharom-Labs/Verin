@@ -288,6 +288,35 @@ SWEEPS = {
     "series_log_quotient": (series_log_quotient, [10, 20, 40, 80, 160, 320, 640], "series of log(1+x)/(1-x-x^2) at 0 to x^n"),
 }
 
+# Bounds prevent unbounded input/setup growth when no timed call reaches
+# the target. Keep the existing small increases on exponential families.
+for family, ceiling in {
+    "matrix_solve_exact": 864,
+    "matrix_rank_exact": 864,
+    "matrix_null_space_exact": 324,
+    "matrix_spectrum_exact": 122,
+    "matrix_charpoly_exact": 182,
+    "determinant_gaussian_dense": 548,
+    "inverse_gaussian_dense": 243,
+    "determinant_rational_mixed": 729,
+    "inverse_rational_mixed": 324,
+    "determinant_rational": 1215,
+    "inverse_rational": 608,
+    "determinant_polynomial": 405,
+    "gcd_univariate": 24_300,
+    "factor_univariate": 1620,
+    "integrate_polynomial_exponential": 1620,
+    "integrate_logarithm_power": 1620,
+    "series_exp_sin": 3240,
+    "series_tan": 3240,
+    "series_log_quotient": 3240,
+}.items():
+    run, sizes, title = SWEEPS[family]
+    sizes = list(sizes)
+    while sizes[-1] < ceiling:
+        sizes.append(min(ceiling, (3 * sizes[-1] + 1) // 2))
+    SWEEPS[family] = (run, sizes, title)
+
 # Gruntz's thesis evaluation examples Verin decides (crates/calculus/tests/
 # calculus/limit/gruntz.rs), limits at +infinity, by item number.
 GRUNTZ = [
