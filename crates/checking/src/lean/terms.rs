@@ -334,17 +334,32 @@ impl<'c, 'w> Terms<'c, 'w> {
         for pair in args.chunks_exact(2).rev() {
             let value = self.side(pair[0])?;
             let (test, mut defined, uses_power_defined) = self.branch_condition(pair[1])?;
-            defined.push(format!(
-                "(if {test} then {} else {})",
-                conjunction(&value.defined),
-                conjunction(&rest.defined)
-            ));
-            rest = Side {
-                term: format!("(if {test} then {} else {})", value.term, rest.term),
-                defined,
-                uses_power_defined: value.uses_power_defined
-                    || rest.uses_power_defined
-                    || uses_power_defined,
+            rest = match test.as_str() {
+                "True" | "False" => {
+                    let selected = if test == "True" { value } else { rest };
+                    for condition in selected.defined {
+                        super::statement::push(&mut defined, condition);
+                    }
+                    Side {
+                        term: selected.term,
+                        defined,
+                        uses_power_defined: selected.uses_power_defined || uses_power_defined,
+                    }
+                }
+                _ => {
+                    defined.push(format!(
+                        "(if {test} then {} else {})",
+                        conjunction(&value.defined),
+                        conjunction(&rest.defined)
+                    ));
+                    Side {
+                        term: format!("(if {test} then {} else {})", value.term, rest.term),
+                        defined,
+                        uses_power_defined: value.uses_power_defined
+                            || rest.uses_power_defined
+                            || uses_power_defined,
+                    }
+                }
             };
         }
         Ok(rest)
@@ -383,8 +398,13 @@ impl<'c, 'w> Terms<'c, 'w> {
         for condition in right.defined {
             super::statement::push(&mut left.defined, condition);
         }
+        let test = match (left.term == right.term, relation) {
+            (true, "=") => "True".into(),
+            (true, "≠") => "False".into(),
+            _ => format!("({} {relation} {})", left.term, right.term),
+        };
         Ok((
-            format!("({} {relation} {})", left.term, right.term),
+            test,
             left.defined,
             left.uses_power_defined || right.uses_power_defined,
         ))

@@ -239,11 +239,13 @@ fn serialized_certificates_distinguish_values_and_both_directions_of_definedness
             .collect::<Result<Vec<_>, _>>()
     });
     let checked = verin_lean::check(&lean_project(), &claims, None).unwrap();
-    for (((name, i, _), verdict), claim) in encoded.iter().zip(&checked.verdicts).zip(&claims) {
-        assert_eq!(
-            *i == 0,
-            matches!(verdict, Verdict::Accepted),
-            "{name} {i}: {verdict:?}: {claim:?}"
-        );
-    }
+    assert_eq!(checked.verdicts.len(), encoded.len());
+    let failures: Vec<_> = encoded
+        .iter()
+        .zip(&checked.verdicts)
+        .zip(&claims)
+        .filter(|(((_, i, _), verdict), _)| (*i == 0) != matches!(verdict, Verdict::Accepted))
+        .map(|(((name, i, _), verdict), claim)| format!("{name} {i}: {verdict:?}: {claim:?}"))
+        .collect();
+    assert!(failures.is_empty(), "{}", failures.join("\n"));
 }
