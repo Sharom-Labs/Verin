@@ -15,7 +15,7 @@ const REBUILD_LIMIT: u32 = 64;
 /// already established their normal form by reading a polynomial with
 /// unique monomials, distinct factors and one nonzero exact coefficient.
 #[doc(hidden)]
-pub struct CanonicalPolynomialCalls<'a, 'w>(&'a Ctx<'w>);
+pub struct CanonicalPolynomialCalls<'a, 'w>(pub(super) &'a Ctx<'w>);
 
 impl CanonicalPolynomialCalls<'_, '_> {
     /// Intern a polynomial sum or product whose arguments are already in

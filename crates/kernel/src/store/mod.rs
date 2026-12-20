@@ -288,6 +288,40 @@ impl Store {
         Ok(index)
     }
 
+    /// Interns a quiet call with facts already computed, allocating its
+    /// argument storage only on a miss. No rule can run under the shard lock.
+    pub(crate) fn intern_quiet_call(
+        &self,
+        function: crate::FunctionId,
+        arguments: &[Expr],
+        hash: u128,
+        facts: &Facts,
+    ) -> Result<u32, Error> {
+        self.intern.find_or_insert(
+            hash as u64,
+            |index| {
+                self.nodes.get(index).is_some_and(|r| {
+                    matches!(&r.node, Node::Call { function: f, arguments: a }
+                        if *f == function && **a == *arguments)
+                })
+            },
+            || {
+                let node = Node::Call {
+                    function,
+                    arguments: arguments.into(),
+                };
+                let record = NodeRecord::new(node, facts.clone(), hash, true);
+                record.settled.store(QUIET, Ordering::Relaxed);
+                let (index, chunk_bytes) =
+                    self.nodes.push(record).map_err(|ArenaFull| full("nodes"))?;
+                self.account(
+                    chunk_bytes + TABLE_ENTRY_BYTES + std::mem::size_of_val(arguments) as u64,
+                );
+                Ok(index)
+            },
+        )
+    }
+
     // Symbols.
 
     pub(crate) fn symbol(&self, id: SymbolId) -> Option<&SymbolRecord> {

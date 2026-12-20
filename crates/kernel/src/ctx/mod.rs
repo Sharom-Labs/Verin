@@ -9,6 +9,8 @@ mod leaves;
 mod operators;
 mod order;
 mod pending;
+mod unit_products;
+pub use unit_products::UnitProducts;
 
 use std::cmp::Ordering;
 use std::sync::Arc;
