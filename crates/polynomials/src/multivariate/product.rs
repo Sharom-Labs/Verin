@@ -20,6 +20,8 @@
 //! partial products cost memory: up to one copy of the product per chunk's
 //! share of its monomials, against one heap entry per row.
 
+mod accumulate;
+
 use std::collections::BinaryHeap;
 
 use verin_arithmetic::Integer;
@@ -68,6 +70,9 @@ pub(crate) fn multiply_packed(
     fill_keys(left_keys, left, packing);
     fill_keys(right_keys, right, packing);
     let (left_keys, right_keys) = (&*left_keys, &*right_keys);
+    if let Some(terms) = accumulate::multiply(left, right, left_keys, right_keys, packing, run)? {
+        return Ok(terms);
+    }
     let products = left.len().saturating_mul(right.len());
     let unpack = |key| packing.unpack(key);
     if products >= PARALLEL_MINIMUM_PRODUCTS && left.len() > 1 {
