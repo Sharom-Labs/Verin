@@ -51,9 +51,17 @@ RELATIONS = {"equal_to": "Equal", "not_equal_to": "Unequal", "less_than": "Less"
 
 
 def condition(text):
+    if text.startswith("~"):
+        return f"Not[{condition(text[1:])}]"
     match = re.fullmatch(r"(.+)\.([a-z_]+)\((.+)\)", text)
     if match and match[2] in RELATIONS:
         return f"{RELATIONS[match[2]]}[{wl(match[1])}, {wl(match[3])}]"
+    if match and match[2] == "element_of" and match[3] in ("Integers", "Naturals"):
+        value = wl(match[1])
+        integers = f"Element[{value}, Integers]"
+        if match[3] == "Naturals":
+            return f"And[{integers}, GreaterEqual[{value}, 0]]"
+        return integers
     return wl(text)
 
 

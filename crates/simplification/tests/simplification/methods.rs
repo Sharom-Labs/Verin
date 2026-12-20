@@ -372,6 +372,30 @@ fn rational_three_radical_square_denests_only_when_the_coefficients_match() {
 }
 
 #[test]
+fn a_positive_multiquadratic_radical_can_factor_inside_the_root() {
+    with_ctx(|ctx| {
+        let input = parse(ctx, "sqrt(24+12*sqrt(3)+8*sqrt(5)+4*sqrt(15))");
+        let options = SimplifyOptions {
+            method: methods(&["radicals"]),
+            checked: true,
+            ..Default::default()
+        };
+        let result = ctx.simplify(input, options)?;
+        // Either partition can carry the common rational factor.
+        assert!(
+            [
+                parse(ctx, "sqrt((2+sqrt(3))*(12+4*sqrt(5)))"),
+                parse(ctx, "sqrt((3+sqrt(5))*(8+4*sqrt(3)))"),
+            ]
+            .contains(&result),
+            "{}",
+            text(ctx, result)
+        );
+        Ok(())
+    });
+}
+
+#[test]
 fn kronecker_delta_is_idempotent_but_cannot_drop_a_partial_argument() {
     with_ctx(|ctx| {
         let delta = parse(ctx, "kronecker_delta(x, y)");
@@ -388,30 +412,22 @@ fn kronecker_delta_is_idempotent_but_cannot_drop_a_partial_argument() {
 }
 
 #[test]
-fn gamma_recurrence_leaves_unproved_poles_alone() {
+fn gamma_recurrence_keeps_the_nonpositive_integer_poles() {
     with_ctx(|ctx| {
         let options = SimplifyOptions {
             method: methods(&["gamma"]),
+            checked: true,
             ..Default::default()
         };
         let input = parse(ctx, "gamma(4/3)/gamma(1/3)");
         assert_eq!(ctx.simplify(input, options.clone())?, parse(ctx, "1/3"));
-        let unknown = parse(ctx, "gamma(x+1)/gamma(x)");
-        assert_eq!(ctx.simplify(unknown, options)?, unknown);
-        // Selecting all methods must not turn an inapplicable rational
-        // normalization into an error or remove Gamma's potential poles.
-        for strategy in [SimplifyStrategy::Passes, SimplifyStrategy::Search] {
-            assert_eq!(
-                ctx.simplify(
-                    unknown,
-                    SimplifyOptions {
-                        strategy,
-                        ..Default::default()
-                    }
-                )?,
-                unknown,
-            );
-        }
+        let input = parse(ctx, "gamma(x+1)/gamma(x)");
+        let expected = ctx.guarded(
+            parse(ctx, "x"),
+            &[parse(ctx, "not(element(-x,Naturals()))")],
+        )?;
+        assert_eq!(ctx.simplify(input, options)?, expected);
+        assert_eq!(ctx.simplify(input, SimplifyOptions::default())?, expected);
         Ok(())
     });
 }

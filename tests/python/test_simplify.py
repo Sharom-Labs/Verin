@@ -419,10 +419,54 @@ def test_gamma_contractions_preserve_proved_positive_real_domains():
         assert sum(step.size_before - step.size_after for step in report.steps if step.accepted) > 0
         for n in Random(101).sample(range(1, 20), 6):
             assert original.substitute({x: n}) == report.result.substitute({x: n})
-    unknown = parse("gamma(x+1)/gamma(x)")
-    assert unknown.simplify(method="gamma") == unknown
     with pytest.raises(Undefined):
         parse("gamma(0)")
+
+
+@pytest.mark.parametrize("strategy", ["passes", "search"])
+def test_gamma_recurrence_preserves_complex_poles(strategy):
+    from verin import Symbol, Undefined
+
+    x = Symbol("x")
+    original = Expression.parse("gamma(x+1)/gamma(x)")
+    result = original.simplify.report(
+        method="gamma.recurrence", strategy=strategy, minimum_evidence="proved",
+    ).result
+    for valid in ("-3/2", "7"):
+        point = Expression.parse(valid)
+        assert result.substitute({x: point}).evaluate() == point
+    for pole in (0, -1, -7):
+        for form in (original, result):
+            with pytest.raises(Undefined):
+                form.substitute({x: pole}).evaluate()
+
+
+@pytest.mark.parametrize(("denominator", "expected"), [
+    ("factorial_test_n", "gamma(factorial_test_n)"),
+    ("gamma(factorial_test_n)", "factorial_test_n"),
+])
+def test_factorial_ratio_uses_gamma_only_on_a_known_natural_domain(denominator, expected):
+    from verin import Symbol, Undefined
+
+    parse = Expression.parse
+    n = Symbol("factorial_test_n", domain=parse("Naturals"))
+    source = parse(f"factorial(factorial_test_n)/{denominator}")
+    result = source.simplify.report(method="gamma", minimum_evidence="proved").result
+    assert result != source
+    for value in (1, 4, 7):
+        assert result.substitute({n: value}) == parse(expected).substitute({n: value})
+    with pytest.raises(Undefined):
+        result.substitute({n: 0}).evaluate()
+    unknown = parse(f"factorial(x)/{denominator.replace('factorial_test_n', 'x')}")
+    assert unknown.simplify(method="gamma") == unknown
+
+
+def test_exponential_factoring_respects_the_operation_count_and_cost_override():
+    parse = Expression.parse
+    assert parse("exp(x+2)+exp(x+3)").simplify(method="powers") == parse("exp(x+2)*(1+E)")
+    source = parse("exp(-1/2)+exp(-3/2)")
+    assert source.simplify(method="powers") == source  # The two forms tie unweighted.
+    assert source.simplify(method="powers", cost={parse("exp"): 2}) == parse("exp(-3/2)*(1+E)")
 
 
 def test_gamma_reflection_uses_the_proved_open_interval():

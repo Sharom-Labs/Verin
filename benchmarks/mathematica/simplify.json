@@ -90,6 +90,7 @@
       "source": "sympy/simplify/tests/test_simplify.py::test_simplify_other",
       "expression": "gamma(x+1)/gamma(x)",
       "reference": "x",
+      "source_conditions": ["~(-x).element_of(Naturals)"],
       "probes": [
         {
           "x": "0"
