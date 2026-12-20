@@ -1,7 +1,7 @@
 //! Explicit evaluation may continue a stopped computation. Merely printing
 //! or inspecting the same expression never dispatches its invocation.
 
-use verin_kernel::{Ctx, Error, Expr, IncompletePart, NodeView, Value};
+use verin_kernel::{Ctx, Error, Expr, NodeView, Value};
 
 use crate::{
     CallOutcome, CallResultKind, RewritingOperations, operation_signature, run_intrinsic,
@@ -150,7 +150,7 @@ pub fn retry_incomplete(ctx: &Ctx<'_>, value: Expr) -> Result<Expr, Error> {
     };
     let mut replacements = Vec::new();
     for part in crate::into_list("incomplete_parts", parts)? {
-        let entry = IncompletePart::from_value("incomplete_parts", part)?;
+        let entry = crate::IncompletePart::from_value("incomplete_parts", part)?;
         let Some(result) = retry_call(ctx, entry.part, false)? else {
             continue;
         };

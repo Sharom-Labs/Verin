@@ -139,6 +139,17 @@ pub(crate) fn describe(ctx: &Ctx<'_>, e: Expr) -> Result<String, Error> {
             entry.reason, entry.hint
         )
         .expect("write to String");
+        for attempt in entry.attempts(ctx)? {
+            if let Value::List(fields) = attempt
+                && let [
+                    Value::Text(method),
+                    Value::Text(outcome),
+                    Value::Text(reason),
+                ] = fields.as_slice()
+            {
+                write!(text, "\n- {method}: {outcome} — {reason}").expect("write to String");
+            }
+        }
     }
     Ok(text)
 }

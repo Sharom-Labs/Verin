@@ -86,6 +86,104 @@ fn obstruction_is_not_a_search_failure() {
     }
 }
 #[test]
+fn incomplete_risch_results_explain_which_obstruction_was_proved() {
+    check_risch_attempts(&[
+        ("exp(-x^2)", Some("exponential power")),
+        ("exp(sin(x^2))", None),
+    ]);
+}
+
+#[test]
+#[ignore = "slow: exact square-free residue and nested RDE obstruction replay"]
+fn risch_tower_obstruction_families() {
+    check_risch_attempts(&[
+        ("exp(1/x)^2/x", Some("exponential power")),
+        (
+            "(1+x^128*(129*(1+x^2)^2-2*x^2)/(1+x^2)^2)*exp(1/(1+x^2))",
+            Some("exponential power"),
+        ),
+        ("log(x)^2/(x+1)", Some("logarithm power")),
+        ("1/(1+log(x)^2)", Some("normal-pole residue")),
+        ("1/(1+log(x)^13)", Some("normal-pole residue")),
+        ("1/(1+exp(x^2)^14)", Some("normal-pole residue")),
+        ("1/(1+log(1+exp(x))^13)", Some("normal-pole residue")),
+        (
+            "((2+exp(x^2))^14+(2+exp(x^2))-28*x*(x+1)*exp(x^2))/(2+exp(x^2))^15",
+            Some("normal-pole residue"),
+        ),
+        ("exp(x)*log(x)", Some("exponential power")),
+        ("1/(1+log(x)+exp(log(x)+x)+exp(x))", None),
+        (
+            "exp(x^3)*(1+exp(x))*(2+exp(x^2))",
+            Some("exponential power"),
+        ),
+        (
+            "1/(exp(x^2)+exp(x)+exp(x+x^2))",
+            Some("normal-pole residue"),
+        ),
+        ("log(x)*log(x+1)/x", Some("simple-pole")),
+        ("exp(x+1/(1+log(x)))", Some("exponential power")),
+        ("exp(1/(1+log(x)))", Some("exponential power")),
+        (
+            "exp(x+log(1+exp(x))/2+1/(1+log(1+exp(x))))",
+            Some("exponential power"),
+        ),
+        (
+            "exp(x^2+log(1+exp(x))+1/(1+log(1+exp(x))))",
+            Some("exponential power"),
+        ),
+        (
+            "exp(x+log(1+exp(exp(x)))/2+1/(1+log(1+exp(exp(x)))))/(1+log(1+exp(exp(x))))",
+            Some("exponential power"),
+        ),
+        ("x*exp(exp(x))", Some("exponential power")),
+        ("x*exp(exp(exp(x)))", Some("exponential power")),
+        ("exp(1/(1+exp(x)))", Some("exponential power")),
+        ("x*exp(1/(1+exp(exp(x))))", Some("exponential power")),
+        ("x*exp(x+1/(1+exp(exp(x))))", Some("exponential power")),
+        ("exp(x+1/(1+exp(x)))/exp(x)", Some("exponential power")),
+        ("1/(1+log(1+log(1+exp(x))))", Some("normal-pole residue")),
+        ("x*exp(exp(x)+1/(1+exp(x)))", Some("exponential power")),
+        (
+            "exp((log(x+1)*log(x+2)+1)/log(x+2))/(x+5)",
+            Some("exponential power"),
+        ),
+        ("exp(log(x)^2)", Some("exponential power")),
+        ("1/(1+log(1+exp(x)+exp(x^2)))", Some("normal-pole residue")),
+        ("1/(1+log(1+exp(x)))", Some("normal-pole residue")),
+        ("log(1+exp(x))^2/(2+exp(x))", Some("limited logarithmic")),
+    ]);
+}
+
+fn check_risch_attempts(examples: &[(&str, Option<&str>)]) {
+    for &(input, obstruction) in examples {
+        with_plain_ctx(|ctx| {
+            let f = integrate_with(ctx, parse(ctx, input), "x", "risch")?;
+            let parts = ctx.incomplete_parts(f, Default::default())?;
+            assert_eq!(parts.len(), 1, "{input}");
+            let attempts = &parts[0].attempts;
+            if let Some(obstruction) = obstruction {
+                assert_eq!(
+                    attempts.len(),
+                    1,
+                    "{input}: {} {f:?} {parts:?}",
+                    text(ctx, f)
+                );
+                assert_eq!(attempts[0].method, "risch");
+                assert_eq!(attempts[0].outcome, "not elementary");
+                assert!(
+                    attempts[0].reason.contains(obstruction),
+                    "{input}: {attempts:?}"
+                );
+            } else {
+                assert!(attempts.is_empty(), "{attempts:?}");
+            }
+            Ok(())
+        });
+    }
+}
+
+#[test]
 #[ignore = "slow: polynomial and cyclic Risch equations"]
 fn modes() {
     certified(

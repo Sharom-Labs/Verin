@@ -122,8 +122,235 @@ and finite continuous partial answers retain
 the unsolved part. Resource stops use `incomplete(...)` with the request,
 including its bounds, so the call can be retried.
 
+If the fundamental theorem route cannot decide an automatic integral,
+a residue fallback handles rational functions over `ℚ` on the whole
+real line and on either half-line with a rational finite endpoint.
+Denominators are reduced
+before checking their poles; the routine does not assume a parameter sign
+or return an unmarked principal value.
+
+| Contour | Weight | Conditions checked before returning a value |
+| --- | --- | --- |
+| Upper semicircle | `1` | No real poles. The denominator degree exceeds the numerator degree by at least two. |
+| Upper semicircle | `sin`, `cos`, or `exp(i⋅)` of a real affine phase with a proved nonzero frequency | Degree gap at least one, to make the arc vanish and ensure one-sided convergence. A real pole must be absent or a simple pole canceled by a zero of the requested sine; the indentation accounts for it in the auxiliary complex contour. |
+| Upper semicircle and reflection | Sine or cosine on a half-line | The same pole and degree checks, and an even extension about the finite endpoint (odd rational factor for sine, even for cosine, with zero phase in the translated coordinate). |
+| Keyhole about the positive ray | `1` or a nonnegative integer power of the logarithm of a rational affine function (optionally in absolute value) | Translate the logarithmic branch point to the endpoint; split the whole line there. The rational function must be regular at the small circle, and the degree gap must be at least two. A pole in the open ray is allowed only at an exact zero of the requested logarithm, with order at most the logarithmic power. |
+
+A nonzero rational factor times a real exponential of nonzero rational
+slope cannot converge at its growing end. Beyond the last real zero and
+pole the rational factor has a fixed sign and is asymptotic to a nonzero
+power-law term; exponential growth dominates that term. For an interval
+containing that end, report divergence there, with the sign of the
+one-sided primitive limit. Opposite infinities cannot cancel on the full
+line. The test does not imply convergence at the decaying end or at a
+finite pole on the path.
+
+For a projective logarithm of a power of a ratio of real linear factors,
+the argument can tend to a unit value at the original infinities. A log
+power then cancels the projective Jacobian pole: if the rational density
+has signed degree gap $g$, require the log power to be at least $2-g$.
+The limiting argument must be $+1$ for the principal logarithm or have
+absolute value $1$ for the absolute-value argument. The branch points and
+all remaining poles still require independent convergence checks.
+
+A rational ray may have a symbolic real endpoint $c$. Keep the poles in
+original coordinates and use the branch weight $\operatorname{Log}(-s(z-c))$
+for direction $s=1$ or $-1$. Every real pole of the reduced rational factor
+must be proved strictly outside the closed ray. This preserves the degree-gap
+condition without adjoining $c$ to the coefficient field.
+
+The keyhole also accepts `log(c (x-r)^n)^m` for a nonzero integer `n`
+(including a pole of the argument at `r`). After proving this monomial
+identity by rational translation, reduce each ray to `n^m (log(t)+b)^m`
+where `b` includes the principal imaginary shift on a negative argument.
+The same endpoint and degree-gap checks apply. A real pole of the
+rational factor is removable only at a proved zero of the requested
+logarithm and within the same order bound as for the affine case. The
+positive root of $|c| t^n = 1$ may be algebraic: exact divisibility by the
+pole's minimal polynomial proves cancellation. If the requested branch
+adds $i\pi$ instead of taking the absolute value, the pole is not removable.
+
+For higher powers of a logarithm on the whole line, its argument can
+also be a constant times a power of a rational Möbius coordinate
+$t=(x-a)/(x-b)$ with $a\ne b$. Change coordinates with the absolute
+Jacobian $|a-b|/(t-1)^2$. The degree gap in the original rational factor
+makes the density regular at $t=1$, which represents the two original
+infinite endpoints. The new gap test at infinity checks the original
+logarithmic pole at $b$; the small circle checks the zero at $a$.
+Each ray checks surviving rational poles separately. Finite exclusions
+from rational nonzero guards do not change a convergent integral. A negative
+principal branch contributes its own $+i\pi$ before taking powers.
+The corresponding half-line can use reflection about $(a+b)/2$ if
+the rational factor is even there, the logarithm has unit absolute
+scale and an even moment power, and the logarithm is real on both
+rays (absolute form or a positive principal argument).
+
+A half-line starting at $a$ or $b$ maps to one of $(0,1)$ and
+$(1,∞)$, plus the entire negative ray if it crosses the other branch
+point. At unit absolute scale with a real logarithm on the positive
+ray, inversion negates the logarithm. If the transformed rational
+density under inversion changes by the same sign as the logarithmic
+power, either positive interval gives half the positive keyhole.
+The negative ray, if present, is checked separately and added with
+its own branch. Inversion does not waive the convergence tests at
+zero, infinity, or any real pole on the extended positive ray.
+
+Exact multiples of `π/2` are stripped before the affine phase check.
+For sine and cosine this rotates the projection, so the parity test and
+removable-pole test run in the translated phase. For a complex exponential
+the turn contributes an exact power of `i` to the whole-line result.
+The affine coefficients may be nonrational real constants when the sign
+of the frequency is proved. Reflection still requires zero translated
+phase and even parity. For a simple real pole, exact reduction of the complementary projection
+to ±1 also establishes a removable sine or cosine zero. The indentation
+uses that signed exponential boundary value; a surviving pole, or a pole
+of order at least two, is not accepted. Independent oscillatory quadrature
+also accepts exact real offsets at rational nonzero frequency.
+With zero translated phase and degree gap at least two, the arc also
+vanishes at frequency zero. The symbolic cosine transform can then use
+the absolute frequency without a sign assumption. For the sine transform,
+use the absolute frequency and multiply by the sign at nonzero frequency;
+at zero the integrand itself vanishes. This also covers the conditionally
+convergent degree-gap-one sine transform. The parity and real-pole checks
+are unchanged.
+For a whole-line rational factor with degree gap at least two and no real
+poles, arbitrary real phases also work without a frequency sign assumption.
+First compute the zero-phase complex transform at the absolute frequency;
+its real component is even and its imaginary component is odd in frequency.
+Restore the sign, rotate by the phase, and take the requested projection.
+Absolute convergence permits the zero-frequency value as well.
+
+For a rational-frequency half-line wave, a complementary method removes
+an elementary endpoint term when one exists. For $R(t)e^{i\omega t}$,
+solve $V''+\omega^2V=-\omega R$ in rational functions, so that
+$e^{i\omega t}(-V'/\omega+iV)$ is a primitive. The rational factor
+must have no poles on the closed ray and degree gap at least one;
+this also forces its primitive coefficient to decay. Include the phase
+in the finite endpoint term. At zero translated phase, when the rational
+factor has no real poles, split it by parity: the matching component uses
+the reflected semicircle and the complementary component can use the
+endpoint equation. A zero-phase sine also permits an isolated simple
+pole of the rational factor at the ray origin. First exclude all other
+real poles. The sine zero cancels the pole on both sides, and splitting
+by parity confines it to the odd factor. Use the indentation only in
+that factor's reflected semicircle; the even factor stays regular.
+The reflected component can converge conditionally.
+For a real exponential $e^{\omega t}$ use $Y'+\omega Y=R$ instead. A
+negative rate on the translated positive ray forces the primitive to
+vanish at infinity even if $Y$ grows polynomially, and regularity at the
+finite endpoint and throughout the ray is still required. These reductions
+leave the integral unresolved when neither the rational endpoint equation
+nor the residue contour can supply the required terms.
+
+On the whole line, `log(abs(a(x)/d(x)))` also splits into affine
+logarithms when the reduced argument has only rational real zeros and
+poles. Each separated integral must independently converge.
+
+
+For a single rational logarithm on the whole line, choose each nonreal
+zero or pole from the lower half-plane of its conjugate pair. On the
+real boundary the pair contributes twice the real part of `Log(z-r)`.
+A real root contributes its own upper boundary logarithm. Their linear
+combination is analytic in the open upper half-plane, so the real part
+of the semicircle residue sum gives the `log(abs(·))` moment. This
+requires a degree gap of at least two. For a real pole of order $m$
+of the rational factor, the irreducible pole factor to the power $m$
+must divide the reduced log argument’s numerator minus its denominator.
+For an absolute logarithm, the sum is also allowed. This proves that
+the requested logarithm vanishes through the full pole order. The
+auxiliary analytic weights may still have an imaginary or real principal
+part, respectively, which the projection removes. A clockwise indentation
+then leaves half the usual residue contribution at the boundary pole.
+At real zeros and poles of the log argument, the boundary growth
+is logarithmic and the small arcs vanish. For the principal `log`, a
+second analytic weight represents the imaginary part: start with `iπ`
+if the argument is negative at positive infinity, and add signed
+upper-boundary `Log(z-r)` terms at its odd-order real zeros and poles.
+Each such term adds or removes `π` from the imaginary part to the left
+of `r`. Take the imaginary part of this second residue sum. Even-order
+real zeros and poles do not change the sign.
+On a half-line, reflection around its finite endpoint also works when the
+rational factor and the logarithmic weight are even in that coordinate.
+
+A single rational logarithm can itself supply one degree of decay.
+When its numerator and denominator have equal degree and the requested
+logarithm tends to zero (leading ratio `+1`, or `±1` in absolute form),
+the auxiliary analytic weights are $O(1/z)$ and a rational factor of
+degree gap one suffices. Finite pole and branch checks are unchanged.
+On a half-line an odd rational factor can also reflect against an odd
+real logarithm: require inversion of the argument under reflection,
+and positivity throughout the line for the principal branch. Independent
+quadrature inverts the tail and bounds the Taylor remainder of the
+product before dividing by the tail coordinate; its constant term
+vanishes, so that division is regular.
+
+If the rational factor is not even, first try the substitution $t=1/s$
+about the translated ray's endpoint. When the logarithm is invariant or
+changes sign under inversion, average the original rational factor with
+$\pm R(1/t)/t^2$ before testing reflection. Exact rational identities
+establish inversion of the log argument. The sign-changing principal
+log requires a positive argument throughout the ray; its absolute-value
+form does not. This fold requires the original rational factor to have
+no poles on the closed ray and degree gap at least two, so cancellations
+introduced by the fold cannot hide divergence. Zeros and poles of the
+log argument are locally integrable under those checks.
+
+A line or half-line weighted by an integer power of a rational logarithm also
+admits a boundary reduction when Hermite reduction finds the density to
+be the derivative of a proper rational function $G$. It must have no
+pole on the path, and at any zero or pole of the log argument $A$,
+$G$ must vanish. We prove the latter by testing that the reduced
+$G A'/A$ has no pole on the path, because $A'/A$ has a simple pole
+with nonzero residue at every branch point. This makes the boundary
+terms from either side of those points zero. At infinity $G$ decays at
+least as $1/t$ and the logarithm is $O(\log t)$, while $G A'/A$ is
+$O(t^{-2})$ or smaller. Thus each reduction is absolutely convergent.
+Repeat with the new density and one lower logarithmic power. At both
+ends of the whole line the boundary vanishes, and a rational semicircle
+closes the remaining integral. On the half-line a rational keyhole
+evaluates the last term. A regular finite endpoint retains the
+original logarithm, including $+i\pi$ on the negative principal bank.
+No principal-value interpretation is needed.
+
+Translations and reflection use rational coordinates. On the reflected
+part where the affine argument is negative, the principal logarithm
+without absolute value adds `+iπ` to the real logarithm. The keyhole
+uses the jump of `Log(-z)` between the two banks. Its higher
+powers give a triangular system for the real logarithmic moments. At a
+removable pole the two bank germs have the same principal part after
+combining the moments. Their two detours then contribute one clockwise
+residue, with no principal-value convention for the original integrand. The
+residues use truncated expansions in the exact algebraic field at each
+pole (including repeated poles), with the pole location certified by
+root isolation. Unsupported half-line transforms, for example a
+decaying real exponential times a rational function with a pole off the
+integration ray, are not assigned a semicircle formula. Tests compare
+contour answers with independent interval quadrature and bound the omitted
+endpoint tails; no evidence is inferred from the indefinite checker.
+
 `.numeric()` takes the scoped integrand directly, even if the symbolic
-integrator has no antiderivative. On supported finite real intervals it
+integrator has no antiderivative. An absolutely convergent rational ray can
+also be compactified via
+`x=a±u/(1-u)`: cancel the powers of `1-u` against the Jacobian before
+certifying the transformed integrand on `[0,1]`. The same test splits
+whole-line paths into two rays. A pole on a compact panel still prevents
+certification. For a real sine or cosine with nonzero rational frequency
+and a rational factor decaying at least as `1/x`, integrate the tail by
+parts repeatedly. Cauchy's estimate on disks of radius `x/2` bounds the
+remaining derivative once the leading denominator term dominates. At an
+exactly canceled simple sine pole, a Taylor polynomial for the local
+quotient and a real remainder bound cover the removable singularity. For a
+real affine exponential decaying on the ray, bound the rational factor
+by a power of `x` and the tail by a slower exponential. Both estimates
+leave certified finite panels and do not depend on the exact contour
+method. For an imaginary affine exponential, quadrature encloses the
+real and imaginary components separately. An odd component is exactly
+zero only after both rays have been checked. For a rational logarithm
+without a pole or branch point on the ray, reciprocal coordinates split
+the distant tail into an ordinary smooth Taylor panel and a rational
+factor times a logarithmic endpoint. Integrate that factor's Taylor
+coefficients against the exact logarithmic moments and bound the rest
+using leading-term dominance and Cauchy's estimate. On supported finite real intervals it
 integrates a Taylor polynomial on each panel and encloses the remainder
 with an interval bound on the next derivative. The finite panel engine
 supports direct hyperbolic terms (`sinh`, `cosh`, `tanh`) using their
@@ -500,8 +727,8 @@ on the generic answer do not restrict the zero-frequency branch.
 
 ### Field and reductions
 
-`crates/integration/src/risch/` uses the rational base `K=ℚ(x)` and one transcendental
-monomial at a time. For nonconstant rational `u`:
+`crates/integration/src/risch/` uses a rational base `K=ℚ(x)` and extends it by
+transcendental monomials. At the first level, for nonconstant rational `u`:
 
 - `t=exp(u)`, `Dt=h t`, `h=Du`. No nonzero integer multiple of `h` is a rational
   logarithmic derivative: it has a multiple finite pole or a nonzero polynomial part.
@@ -515,14 +742,21 @@ pullbacks can lower another level (e.g. `exp(exp(x)) exp(x)` and `log(log(x))/(x
 Products of exponentials add exponents. Integer frequencies use powers of one generator;
 we never split a principal logarithm. Constant factors and affine rates may be algebraic or
 symbolic. Unknown zero rates use complete case splits. This is not factorization over a
-general algebraic number field or an arbitrary-height Risch solver.
+general algebraic number field.
 
 1. Cancel over `K`, divide out the polynomial part, and separate the principal part at
    the special exponential prime `t` by Bézout. All other factors are normal. Hermite
    reduction uses the formal derivative in `t` for multiplicities but **D**, including
-   derivatives of coefficients, for eliminating repeated poles.
-2. For the proper square-free remainder `a/d`, compute the monic normalization of
-   `res_t(d, a−z Dd)`. Its coefficients must be constant. Factor over ℚ, then take gcds
+   derivatives of coefficients, for eliminating repeated poles. The lower-field
+   rational-primitive and limited logarithmic equations also reduce repeated
+   poles first: only the square-free normal part supplies residue constraints.
+2. For a high-degree square-free remainder `a/d`, first test whether any
+   residue moves. On the roots of `d`, the derivation is `D − (Dd/∂ₜd)∂ₜ`.
+   Apply it to `a/Dd`, clear the denominators (units modulo `d`), and
+   reduce modulo `d`. A nonzero remainder proves that some residue is
+   nonconstant without constructing a resultant. Otherwise, or at low
+   degree, compute the monic normalization of `res_t(d, a−z Dd)`.
+   Its coefficients must be constant. Factor over ℚ, then take gcds
    over the residue extensions as in the rational algorithm. For monic gcd `s`, the
    polynomial part of `Dlog s` is `deg(s) h` in the exponential case. Subtract the
    resulting trace contribution before integrating in the lower field.
@@ -530,10 +764,182 @@ general algebraic number field or an arbitrary-height Risch solver.
    A pole of `y` has strictly higher order on the left, so the denominator of `fⱼ`
    clears `y`. For a polynomial exponent, eliminate leading terms downwards. Otherwise
    the degree at infinity bounds a finite polynomial image problem (including resonance).
+   Over the rational base, the cleared operator $vD+m$ has successive degree
+   pivots except for at most one column: the leading coefficient on $x^j$
+   is affine in $j$. Reduce that exceptional column once, then eliminate only
+   nonzero terms of each right-hand side. The remainder is also a linear
+   projection for equations with a free constant. High input degree does not
+   require building all the intervening columns.
 4. Logarithmic polynomial: in descending positive degrees `j`, solve
    `fⱼ−(j+1)h yⱼ₊₁ = Dv + c h`. Hermite reduction leaves a proper square-free part which
    must be a **constant** multiple of `h`. Put `yⱼ=v`, adding `c/(j+1)` to `yⱼ₊₁`.
    The final coefficient is integrated by the rational algorithm.
+
+For a lower monomial `t`, an outer exponential passes the structure test
+if the derivative of its exponent grows at `t=∞`, has an incompatible
+finite pole, or lies outside the rational span of the preceding rates.
+A logarithmic derivative has only simple normal poles and is regular at
+the exponential special prime. A rational derivative that is also a
+logarithmic derivative can therefore have no normal poles. At an
+exponential level, subtract the rate of the corresponding Laurent
+monomial. At a logarithmic level, subtract the rate of the linear term
+of the primitive and clear its scalar denominator. This reduces the
+adjunction test and the candidate resonances to an exact linear
+system over `ℚ`.
+
+When the RDE coefficient grows at infinity, clear finite denominators
+and eliminate leading terms in `t`: multiplication by the coefficient
+raises degree, unlike differentiation. At `t=0`, include the candidate
+pole order from the parametrized logarithmic derivative equation in the
+denominator bound. For a bounded coefficient, solve the leading equations
+in the lower field. When only one mode can be homogeneous, visit the
+occupied degrees in the remaining polynomial plus that homogeneous
+pivot. The degree of the input itself is not a cutoff; the separate
+limits on speculative resonance or pole order still apply. The at-most-one exponential resonance gives a
+homogeneous coefficient that is a rational product of powers of earlier
+exponentials or logarithm arguments; test fractional powers by exact
+multiplicities. Keep the resonance constant until subsequent equations
+determine it. At primitive infinity, a rational power of the logarithm
+argument can remove a logarithmic-derivative term before descending.
+If the leading exact rate lies in the span of earlier rates, reconstruct
+the corresponding rational product of earlier generators or logarithm
+arguments. When it exists, use it as a gauge to remove the entire
+leading rate before solving the remaining polynomial equation. A span
+match alone does not imply a rational gauge.
+When the primitive argument's power is not rational on its own, test
+it in the same product as the earlier factors. For example, the half
+powers of `(x+1)(x+2)^2` and `x+1` combine to the rational gauge
+`(x+1)(x+2)`. The test uses the exact factor multiplicities of the
+combined product, not separate integer-exponent checks.
+When the joint product is not rational, retain the shifted logarithmic
+derivative. A normal pole can permit an extra denominator power only if
+its scaled multiplicity is a positive integer. At an exponential special
+prime or infinity, account for the logarithmic derivative of the
+corresponding coefficient separately from the exact derivative.
+At a primitive infinity, specialize the incoming argument to its leading
+coefficient `b`. The exact part can also contribute a multiple of the
+new primitive's defining logarithmic derivative. Collect both log rates
+by clearing the scales' denominators: for example, `Dlog(a)/3−Dlog(b)/2`
+becomes `Dlog(a²/b³)/6`. If the joint rate is a rational logarithmic
+derivative, its homogeneous factor gauges away the entire degree-zero
+term. Otherwise the leading coefficient equation is injective and the
+combined shift descends to the coefficient field.
+When the rate at primitive infinity vanishes, the `1/s` coefficient
+adds `c degₛ(a) Ds` to an exact derivative, where `c Dlog(a)` is the
+shift. The coefficient just below a candidate leading term can then
+vanish if `deg(y) = −c degₛ(a)`. Include the corresponding nonnegative
+integer numerator degree after clearing the denominator.
+With a vanishing leading coefficient, intersect the affine space of
+integration constants with the exact normal-residue equations of each
+mode before descending further. If individual columns are obstructed
+below the current level, descend with the whole affine family rather
+than rejecting the columns separately. For a primitive lower monomial,
+normal Hermite reduction leaves polynomial modes; solve their
+coefficient equations recursively and substitute the surviving affine
+constraints back into the original RDE. For an exponential over `ℚ(x)`,
+after removing normal poles, the Laurent modes are independent. Reduce all
+columns of each nonzero mode against the same rational RDE image, and
+reduce the zero mode by rational Hermite reduction. A single set of
+constants must annihilate the residuals in every mode. For independent
+rational-argument exponential rates, recurse through lower fields: clear a
+common denominator for the whole family, solve each descending coefficient
+family, and compose its surviving constraints before studying the next
+coefficient. Independence rules out hidden homogeneous modes both at
+infinity and at the special prime. An exact rate that grows in the next
+lower monomial also gives an injective polynomial equation at infinity:
+its multiplication term has greater degree than the derivative term.
+Include possible special-prime poles in the common denominator, then
+project the columns and impose their residual constraints over the constants.
+If the rate is instead bounded at exponential infinity, descending a
+mode gives another affine RDE in the lower field. At the unique possible
+resonance, divide by the leading homogeneous factor and solve an affine
+primitive equation. Carry its extra integration constant through every
+lower mode and impose the remaining constraints before returning a value.
+If an exact rate tends to zero at primitive infinity, the same family can
+use the descending primitive equations: a numerator degree beyond the
+inhomogeneous bound would force a rational primitive of a nonzero multiple
+of the monomial's derivative in the lower field. Include the possible
+constant mode of the solution before clearing denominators. At a nonzero
+bounded rate, limited integration separates the coefficient of the current
+logarithmic derivative from the exact lower rate. If a rational factor
+absorbs that coefficient, change variables in every column together. For
+a remaining injective exact lower rate, every numerator mode solves the
+same lower differential operator with its own affine right-hand side.
+A fractional logarithmic derivative that has no rational factor descends
+with the affine family. Use the log argument to bound every extra normal
+or special-prime pole, test resonances with the shifted rate, and carry
+the shift of its leading coefficient into the lower equations. At
+primitive infinity with a vanishing rate, the shift also contributes a
+possible extra numerator degree.
+The zero Laurent mode uses the affine rational primitive equations, first
+imposing any normal-pole constraints.
+Over `ℚ(x)`, a simple pole of the RDE
+coefficient can permit an extra denominator factor: its residue must be
+a positive integer, found by the residue resultant. A `1/x` term at
+infinity can also allow one extra leading mode. Both bounds include the
+candidates before the cleared polynomial equation is solved. In a nested
+exponential, the resonance search admits large degrees and pole orders
+already supported by the cleared input, including one neighboring mode
+that can be hidden by leading-term cancellation. Speculative modes far
+beyond that range are still capped.
+
+An outer logarithm can be adjoined if its argument has a zero or pole on a lower
+normal prime, or if a recursive primitive test proves its logarithmic derivative
+is not exact in the lower field. In limited integration, normal simple-pole
+parts after Hermite reduction impose linear constraints on the scalar multiples
+of the logarithmic derivatives. If a logarithmic derivative has no normal pole
+at this level, keep its undetermined scalar when descending the constant mode.
+At a primitive level the free coefficient of the linear monomial adds one
+more logarithmic derivative to that system. The constant mode of
+`Dlog(a·exp(u))` can descend as `Dlog(a)+Du`. Reduce the exact derivative
+parts of both the target and the rate columns before comparing residues,
+then subtract the corresponding multiples of their primitives. Reduce
+these constraints jointly before testing for a **rational** primitive
+over `ℚ(x)`.
+Rational-argument generators can be adjoined in
+order if their rates within each family are linearly independent over
+`ℚ`. Composed arguments can then refer to multiple earlier generators.
+For an RDE whose rate is a rational derivative independent of the earlier
+exponential rates, the degree-by-degree equation descends recursively
+without resonance. Rational linear dependencies among rational
+exponential arguments can be eliminated by choosing a basis and replacing
+each exponential by integer powers of scaled basis exponentials. The same
+reduction applies to outer exponential arguments that are rational
+expressions in lower generators. A formal rational identity suffices for
+this substitution; the resulting field must still pass the differential
+adjunction tests before returning a decision. For
+rational arguments with a proved positive real branch, use dependencies
+between logarithmic derivatives to propose a multiplicative relation.
+Verify that relation exactly, including its constant factor, before
+substituting rational linear combinations of the basis logarithms. If the
+branch is unknown or an additive logarithmic constant would be required,
+this normalization declines. The same test works over lower generators:
+apply all formal logarithmic partial derivatives to propose a relation,
+then verify the multiplicative identity of the rational arguments and
+prove positivity in the original expressions. A single relation can mix
+composed and rational-argument logarithms: the formal lower field includes
+the base variable as well as the lower generators.
+
+Exponential argument relations likewise mix rational and composed heads.
+For example, compare `x+exp(x²)`, `exp(x²)`, and `x` as formal rational
+functions over the common lower field to identify the exact product
+identity. Prefer rational-argument heads in the basis so their replacements
+do not introduce taller towers. A head used inside another argument is
+not rewritten by this pass; readmission still checks the new field.
+
+For an exponential generator with an integer linear term $n\log(a)$
+in its exponent, proved positivity of $a$ allows extracting the lower-field
+factor $a^n$ before readmission. This can identify generators whose
+arguments are not linearly dependent but whose exponentials have a
+rational ratio. No fractional powers or unproved logarithm branches are
+used by this normalization.
+
+For constant algebraic residues of higher degree, the fields below the
+top generator can occur in the logarithm arguments. If a global real
+arctangent conversion is not available, a conjugate pair is represented
+by twice the real part of its principal-log term, explicitly guarded off
+the logarithm's cut. This is a local primitive, not permission to evaluate
+a definite integral across a branch crossing.
 
 ### Trigonometric and hyperbolic functions
 
@@ -555,8 +961,19 @@ check after timing, since a held integral also differentiates back.
 
 ### Non-elementarity
 
-An unevaluated result says nothing by itself. When recording, a recognized obstruction
-adds a `not_elementary` certificate **before** the ordinary `antiderivative` step. It claims
+An unevaluated result says nothing by itself. On the supported one-generator
+extension, a nonconstant residue polynomial, a failed limited integral, or a
+nonzero remainder in the bounded Risch differential equation provides an exact
+obstruction. In Python inspect `result.incomplete_parts()[0].attempts` for an
+`Attempt` with `method == "risch"`, `outcome == "not elementary"`, and the
+obstruction in `reason`. This is search information, not a derivation `Step`.
+An unsupported extension or cutoff does not produce a negative attempt. Inspecting
+an indefinite held integral replays the obstruction test, independent of the
+original integration method and without trusting a diagnostic embedded in
+saved data. The query obeys its own call budget.
+
+When recording, certain recognized obstructions additionally put the legacy
+`not_elementary` certificate **before** the ordinary `antiderivative` step. It claims
 that `f` has no elementary primitive as a differential-field element, not that no special
 function or local analytic primitive exists. The claim is `(f,x)`; the v1 payload starts
 `[f,x,t,U,V,A,D]`, polynomials encoded as tuples of rational coefficients in ascending
@@ -577,10 +994,10 @@ the obstruction checker is not extracted and returns `inconclusive` on success.
   residue `(A/D)/(Dt|ₜ₌ᵣ−Dr)`. A nonzero denominator and nonconstant quotient contradict
   Liouville. Examples: `1/log(x)` and `1/(x+exp(x))`.
 
-This is `VerinProved`, not `LeanCertified`. Formalizing the negative implication would
+The search deductions above use exact field arithmetic; the legacy checker does not
+certify the negative implication. Formalizing it would
 require Liouville's theorem for elementary extensions with algebraically closed constants,
 trace/norm descent, the monomial structure tests, and the pole and degree arguments above.
 The existing Lean citations are for the **positive derivative claim only**. Unrecognized
-shapes, unsupported extensions, and resource cutoffs (including normal denominators above
-degree 12 in the tower) can leave a held integral without negative evidence. For example,
+shapes, unsupported extensions, and resource cutoffs can leave a held integral without negative evidence. For example,
 `exp(sin(x))` receives no such claim. There is no general decision of non-elementarity.

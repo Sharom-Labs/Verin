@@ -45,14 +45,8 @@ fn incomplete_parts_operation(ctx: &Ctx<'_>, arguments: &[Value]) -> Result<Valu
     Ok(Value::List(
         incomplete_parts(ctx, expression(e, "expression")?)?
             .into_iter()
-            .map(|entry| {
-                Value::List(vec![
-                    Value::Expr(entry.part),
-                    Value::Text(entry.reason),
-                    Value::Text(entry.hint),
-                ])
-            })
-            .collect(),
+            .map(|part| part.into_value(ctx))
+            .collect::<Result<_, _>>()?,
     ))
 }
 

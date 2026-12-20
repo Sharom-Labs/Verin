@@ -68,7 +68,7 @@ class RewritingMethods:
             budget: Time and/or process memory caps for this call.
         """
         result = _verin.call("incomplete_parts", self, budget=budget)
-        return result if isinstance(result, _verin.Expression) else [_IncompletePart(*row) for row in result]
+        return result if isinstance(result, _verin.Expression) else [_IncompletePart._from_row(*row) for row in result]
 
     def describe(self, *, budget: timedelta | dict[str, int | timedelta] | None = None) -> str | Expression:
         """Describes this value as it is now: its kind, known domain and facts, guards, and any incomplete parts. This does not replay its history or certify it.

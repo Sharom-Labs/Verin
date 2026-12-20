@@ -3,7 +3,7 @@
 
 use std::ops::ControlFlow;
 
-use verin_kernel::{Ctx, Error, ErrorKind, Expr, IdSet, IncompletePart, NodeView, PropertyValue};
+use verin_kernel::{Ctx, Error, ErrorKind, Expr, IdSet, NodeView, PropertyValue, Value};
 
 /// The registry property that marks a function whose calls are an
 /// operation's unevaluated result.
@@ -22,11 +22,46 @@ pub(crate) const NO_METHOD: &str = "no_method";
 pub(crate) const NO_METHOD_HINT: &str =
     "Try supplying assumptions or reformulating the unevaluated part.";
 
-/// Each distinct incomplete part, in expression order, with its reason and hint.
-pub(crate) fn incomplete_parts(ctx: &Ctx<'_>, e: Expr) -> Result<Vec<IncompletePart>, Error> {
+/// Each distinct incomplete part, in expression order, with its diagnostics.
+pub(crate) struct Part {
+    pub part: Expr,
+    pub reason: String,
+    pub hint: String,
+}
+
+impl Part {
+    pub(crate) fn attempts(&self, ctx: &Ctx<'_>) -> Result<Vec<Value>, Error> {
+        // Areas may expose exact search diagnostics without attaching
+        // mutable state to expression handles or to the frozen kernel.
+        if self.reason == NO_METHOD
+            && let NodeView::Call {
+                function,
+                arguments: [_, _],
+            } = ctx.view(self.part)?
+            && Some(function) == ctx.registry().function("integral")
+            && let Some(op) = ctx.operation("_integral_attempts")
+            && let Value::List(attempts) = ctx.call(op, &[Value::Expr(self.part)])?
+        {
+            return Ok(attempts);
+        }
+        Ok(Vec::new())
+    }
+
+    pub(crate) fn into_value(self, ctx: &Ctx<'_>) -> Result<Value, Error> {
+        let attempts = self.attempts(ctx)?;
+        Ok(Value::List(vec![
+            Value::Expr(self.part),
+            Value::Text(self.reason),
+            Value::Text(self.hint),
+            Value::List(attempts),
+        ]))
+    }
+}
+
+pub(crate) fn incomplete_parts(ctx: &Ctx<'_>, e: Expr) -> Result<Vec<Part>, Error> {
     let mut parts = Vec::new();
     let _ = visit(ctx, e, |part, reason, hint| {
-        parts.push(IncompletePart {
+        parts.push(Part {
             part,
             reason: reason.into(),
             hint: hint.into(),

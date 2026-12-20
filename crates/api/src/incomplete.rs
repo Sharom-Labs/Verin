@@ -202,7 +202,7 @@ fn input(ctx: &Ctx<'_>, value: &Value) -> Result<Expr, Error> {
 /// an undecided answer into a Boolean.
 pub trait TruthCompleteness {
     fn is_complete(&self) -> bool;
-    fn incomplete_parts(&self, ctx: &Ctx<'_>) -> Result<Vec<verin_kernel::IncompletePart>, Error>;
+    fn incomplete_parts(&self, ctx: &Ctx<'_>) -> Result<Vec<crate::IncompletePart>, Error>;
     fn describe(&self, ctx: &Ctx<'_>) -> Result<String, Error>;
 }
 
@@ -211,7 +211,7 @@ impl TruthCompleteness for Truth {
         !matches!(self, Self::UnknownWith(_))
     }
 
-    fn incomplete_parts(&self, ctx: &Ctx<'_>) -> Result<Vec<verin_kernel::IncompletePart>, Error> {
+    fn incomplete_parts(&self, ctx: &Ctx<'_>) -> Result<Vec<crate::IncompletePart>, Error> {
         match self {
             Self::UnknownWith(part) => {
                 crate::RewritingOperations::incomplete_parts(ctx, *part, Default::default())

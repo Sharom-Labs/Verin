@@ -31,6 +31,14 @@ def test_real_arguments():
     assert str((r**2 + 1).sign()) == "1"
 
 
+def test_sign_of_a_sum_with_vanishing_algebraic_terms():
+    value = Expression.parse(
+        "sign(0*(-62/9)*root((t ↦ -3*t+31*t^3-1),0)^2"
+        "+0*(31/9)*root((t ↦ -3*t+31*t^3-1),0)+1)"
+    )
+    assert value.numeric(bits=20).enclosure == Expression.parse("Interval(1, 1, false, false)")
+
+
 def test_kept_forms_print_by_name():
     assert str(z.conjugate()) == "conjugate(z)"
     assert str(z.real_part()) == "real_part(z)"
