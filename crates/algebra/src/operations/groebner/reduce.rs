@@ -64,7 +64,7 @@ pub(crate) fn reduce_operation(ctx: &Ctx<'_>, arguments: &[Value]) -> Result<Val
     };
     let output = with_guards(ctx, remainder, &ideal.guards)?;
     if ctx.recording() {
-        let tuple = |items: &[Expr]| ctx.construct_builtin(BuiltinFunction::Tuple, items);
+        let tuple = |items: &[Expr]| ctx.claim_call(BuiltinFunction::Tuple, items);
         let code = ctx.integer(Integer::from_i64(order_code(order)))?;
         let modulus = ctx.integer(Integer::from_u64(modulus.map_or(0, |m| m.value())))?;
         let polynomials = tuple(&polynomials)?;

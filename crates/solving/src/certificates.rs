@@ -22,7 +22,7 @@ pub(crate) fn record(ctx: &Ctx<'_>, inputs: &[Value], result: Expr) -> Result<()
             items.push(*e);
         }
     }
-    let unknowns = ctx.construct_builtin(BuiltinFunction::Tuple, &items)?;
+    let unknowns = ctx.claim_call(BuiltinFunction::Tuple, &items)?;
     let payload = vec![*equations, unknowns, result];
     let claim = ctx.claim_call(BuiltinFunction::Tuple, &payload)?;
     ctx.record(|| Step {

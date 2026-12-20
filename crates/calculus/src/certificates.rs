@@ -50,7 +50,7 @@ pub(crate) fn record_jacobian(
     result: Expr,
     cites: Vec<RuleTheorem>,
 ) -> Result<(), Error> {
-    let variables = ctx.construct_builtin(BuiltinFunction::Tuple, variables)?;
+    let variables = ctx.claim_call(BuiltinFunction::Tuple, variables)?;
     record(
         ctx,
         "jacobian",

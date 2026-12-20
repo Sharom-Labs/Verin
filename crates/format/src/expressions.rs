@@ -130,12 +130,10 @@ impl<'c, 'w> ExpressionWriter<'c, 'w> {
                 function,
                 arguments,
             } => {
-                // A proof container with guarded children must round-trip
-                // without running the normal constructor on read.
-                let literal = proof_head(function).is_some()
-                    && arguments
-                        .iter()
-                        .any(|&e| matches!(self.ctx.view(e), Ok(NodeView::Guarded { .. })));
+                // The same heads also appear in ordinary expressions. An
+                // already-built call always has a literal reading; do not
+                // guess which nodes are proof containers from their children.
+                let literal = proof_head(function).is_some();
                 let arguments = self.numbers_of(arguments)?;
                 node.byte(if literal { 11 } else { 6 });
                 self.function(&mut node, function)?;
@@ -411,6 +409,8 @@ fn proof_head(function: FunctionId) -> Option<BuiltinFunction> {
         BuiltinFunction::Implies,
         BuiltinFunction::And,
         BuiltinFunction::Tuple,
+        BuiltinFunction::True,
+        BuiltinFunction::False,
     ]
     .into_iter()
     .find(|head| head.id() == function)

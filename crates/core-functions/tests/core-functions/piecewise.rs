@@ -385,3 +385,37 @@ fn a_reflexive_condition_does_not_erase_a_pole() {
         Ok(())
     });
 }
+
+#[test]
+fn a_false_partial_test_only_restricts_the_tail_that_reaches_it() {
+    let _test = verin_test_support::start();
+    with_context(|ctx| {
+        let (x, s) = (ctx.slot(0)?, ctx.slot(1)?);
+        let (zero, one, two, seven, nine) = (
+            integer(ctx, 0),
+            integer(ctx, 1),
+            integer(ctx, 2),
+            integer(ctx, 7),
+            integer(ctx, 9),
+        );
+        let first = relation(ctx, BuiltinFunction::Equal, x, zero);
+        let second = ctx.guarded(
+            relation(ctx, BuiltinFunction::Equal, s, one),
+            &[relation(ctx, BuiltinFunction::NotEqual, s, zero)],
+        )?;
+        let truth = constant(ctx, BuiltinFunction::True);
+        let f = ctx.lambda(
+            2,
+            piecewise(ctx, &[seven, first, two, second, nine, truth])?,
+        )?;
+        let partial = ctx.lambda(1, ctx.apply(f, &[x, zero])?)?;
+        assert_eq!(ctx.apply(partial, &[zero])?, seven);
+        // The false test is reached here, but its guard does not hold.
+        match ctx.apply(partial, &[two]) {
+            Err(error) => assert!(matches!(error.kind, ErrorKind::Undefined { .. })),
+            Ok(result) => assert!(matches!(ctx.view(result)?, NodeView::Guarded { .. })),
+        }
+        assert_eq!(ctx.apply(f, &[two, two])?, nine);
+        Ok(())
+    });
+}

@@ -35,11 +35,16 @@ impl Ctx<'_> {
             } else {
                 probe(self)?
             };
-            let decision = match self.view(decision)? {
-                NodeView::Guarded { value, .. } => value,
-                _ => decision,
+            let (decision, required) = match self.view(decision)? {
+                NodeView::Guarded { value, conditions } => (value, conditions),
+                _ => (decision, &[][..]),
             };
             if decision == one {
+                // A condition can be false wherever defined without being
+                // total. Only the tail reached through it needs its guards.
+                if !required.is_empty() {
+                    excluded.push(self.guarded(truth, required)?);
+                }
                 continue;
             }
             match rebuild(value) {

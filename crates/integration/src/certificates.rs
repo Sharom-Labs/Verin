@@ -25,7 +25,7 @@ pub(crate) fn record(
     ) else {
         return Ok(());
     };
-    let tuple = |items: &[Expr]| ctx.construct_builtin(BuiltinFunction::Tuple, items);
+    let tuple = |items: &[Expr]| ctx.claim_call(BuiltinFunction::Tuple, items);
     let mut payload = vec![integrand, variable, result];
     let claim = ctx.claim_call(BuiltinFunction::Tuple, &payload)?;
     // Tuples lift guards. Encode each step value with its own conditions so

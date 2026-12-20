@@ -82,7 +82,10 @@ by their expression table.
 
 The `rewrite_chain` payload (version 2) is one tuple per step, after an
 optional identity header. Statement and payload calls with guarded operands
-use a literal-call node tag so reading does not turn operands into premises.
+use a literal-call node tag so reading never runs their constructors.
+An older rewrite-chain statement with guards around the equation is
+rejected: the format cannot recover which operand each outer guard belonged
+to. Regenerate its certificate from the operation.
 See `crates/checking/src/certificate/mod.rs`.
 
 ## Alternatives rejected

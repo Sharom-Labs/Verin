@@ -92,7 +92,7 @@ pub(crate) fn degree_operation(ctx: &Ctx<'_>, arguments: &[Value]) -> Result<Val
     }
     let degree = Integer::from_u64(degree);
     if ctx.recording() {
-        let listed = ctx.construct_builtin(BuiltinFunction::Tuple, &variable_expressions)?;
+        let listed = ctx.claim_call(BuiltinFunction::Tuple, &variable_expressions)?;
         let value = ctx.integer(degree.clone())?;
         let claim = ctx.claim_call(BuiltinFunction::Tuple, &[*expression, listed, value])?;
         crate::certificates::record_step(

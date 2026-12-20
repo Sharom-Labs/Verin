@@ -116,7 +116,7 @@ fn record(
     cofactors: Option<Vec<Vec<Expr>>>,
     items: &[Value],
 ) -> Result<(), Error> {
-    let tuple = |items: &[Expr]| ctx.construct_builtin(BuiltinFunction::Tuple, items);
+    let tuple = |items: &[Expr]| ctx.claim_call(BuiltinFunction::Tuple, items);
     let polynomials = tuple(polynomials)?;
     let variables = tuple(variables)?;
     let basis = tuple(basis)?;

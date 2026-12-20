@@ -17,6 +17,8 @@ use verin_lean::{Checked, LeanProject, Verdict, VerdictCache};
 
 use crate::support::*;
 
+mod guarded_results;
+
 /// `assume(x^y, y = 0)`: the rebuild cites `exponentZero`.
 fn zero_exponent_script(ctx: &Ctx<'_>) -> Result<String, Error> {
     let (x, y) = (symbol(ctx, "x"), symbol(ctx, "y"));
@@ -433,4 +435,19 @@ fn lean_does_not_assume_away_a_wrong_rewrite_domain() {
         "{:?}",
         checked.verdicts
     );
+}
+
+#[test]
+fn an_unrelated_certificate_kind_cannot_replay_a_reflexive_equation() {
+    with_ctx(|ctx| {
+        let one = int(ctx, 1);
+        let certificate = Certificate {
+            kind: ctx.registry().certificate_kind("derivative").unwrap(),
+            claim: ctx.claim_call(BuiltinFunction::Equal, &[one, one])?,
+            payload: Vec::new(),
+            cites: Vec::new(),
+        };
+        assert!(lean_claim(ctx, &certificate).is_err());
+        Ok(())
+    });
 }

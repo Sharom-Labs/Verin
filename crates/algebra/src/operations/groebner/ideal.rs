@@ -143,7 +143,7 @@ pub(crate) fn is_zero_dimensional_operation(
     };
     let answer = is_zero_dimensional(&leading);
     if let Some(rows) = &basis.cofactors {
-        let tuple = |items: &[Expr]| ctx.construct_builtin(BuiltinFunction::Tuple, items);
+        let tuple = |items: &[Expr]| ctx.claim_call(BuiltinFunction::Tuple, items);
         let mut builder = Builder::new(ctx, &ideal.generators)?;
         let (elements, cofactors) = built_basis(ctx, &ideal, &mut builder, &basis.rational, rows)?;
         let code = ctx.integer(Integer::from_i64(order_code(ORDER)))?;
@@ -156,7 +156,7 @@ pub(crate) fn is_zero_dimensional_operation(
             tuple(&elements)?,
             cofactors,
         ];
-        let result = ctx.construct_builtin(
+        let result = ctx.claim_call(
             if answer {
                 BuiltinFunction::True
             } else {
@@ -194,12 +194,9 @@ fn built_basis(
         for cofactor in row {
             built.push(ideal.rational_expression(builder, cofactor)?);
         }
-        tuples.push(ctx.construct_builtin(BuiltinFunction::Tuple, &built)?);
+        tuples.push(ctx.claim_call(BuiltinFunction::Tuple, &built)?);
     }
-    Ok((
-        elements,
-        ctx.construct_builtin(BuiltinFunction::Tuple, &tuples)?,
-    ))
+    Ok((elements, ctx.claim_call(BuiltinFunction::Tuple, &tuples)?))
 }
 
 /// Records `is_in_ideal` with an `ideal_membership` certificate: payload
@@ -222,7 +219,7 @@ fn record_membership(
     remainder: &MultivariateRationalPolynomial,
 ) -> Result<(), Error> {
     let member = remainder.is_zero();
-    let tuple = |items: &[Expr]| ctx.construct_builtin(BuiltinFunction::Tuple, items);
+    let tuple = |items: &[Expr]| ctx.claim_call(BuiltinFunction::Tuple, items);
     let mut builder = Builder::new(ctx, &ideal.generators)?;
     let (elements, cofactors) = built_basis(ctx, ideal, &mut builder, basis, rows)?;
     let mut built = Vec::with_capacity(quotients.len());
@@ -243,7 +240,7 @@ fn record_membership(
         remainder,
         tuple(&built)?,
     ];
-    let result = ctx.construct_builtin(
+    let result = ctx.claim_call(
         if member {
             BuiltinFunction::True
         } else {

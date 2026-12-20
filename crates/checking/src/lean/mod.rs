@@ -73,7 +73,7 @@ pub fn to_lean(ctx: &Ctx<'_>, certificate: &Certificate, name: &str) -> Result<S
         out.push_str(&format!("import {module}\n"));
     }
     out.push_str("import Mathlib.Analysis.Complex.Order\n");
-    out.push_str("\nopen scoped ComplexOrder\n\nnamespace VerinCertificate\n\n");
+    out.push_str("\nopen scoped ComplexOrder Classical\n\nnamespace VerinCertificate\n\n");
     out.push_str(&format!(
         "theorem {name} {} := by\n{}",
         claim.statement, claim.proof
@@ -178,29 +178,19 @@ pub(crate) fn theorem(
         };
         return whole(identity_claim(ctx, input, result)?);
     }
-    let steps = if kind(REWRITE_CHAIN) {
-        if let Some(theorem) = certificate.cites.iter().find(|t| !is_known_theorem(&t.0)) {
-            return Err(unsupported(format!(
-                "it cites '{}', which is not in the Lean library",
-                theorem.0
-            )));
-        }
-        Some(rewrite_chain_steps(ctx, certificate)?)
-    } else {
-        None
-    };
+    if !kind(REWRITE_CHAIN) {
+        return Err(unsupported("this certificate kind has no Lean replay"));
+    }
+    if let Some(theorem) = certificate.cites.iter().find(|t| !is_known_theorem(&t.0)) {
+        return Err(unsupported(format!(
+            "it cites '{}', which is not in the Lean library",
+            theorem.0
+        )));
+    }
+    let steps = rewrite_chain_steps(ctx, certificate)?;
     // `chain_payload` requires the identity to be the claim.
-    let identity = if steps.is_some() {
-        chain_payload(ctx, certificate)?.0
-    } else {
-        None
-    };
-    whole(equation_claim(
-        ctx,
-        certificate.claim,
-        identity,
-        steps.as_deref(),
-    )?)
+    let (identity, _) = chain_payload(ctx, certificate)?;
+    whole(equation_claim(ctx, certificate.claim, identity, &steps)?)
 }
 
 /// The binders for the variables met, and their domains' hypotheses.
@@ -284,7 +274,7 @@ fn equation_claim(
     ctx: &Ctx<'_>,
     claim: Expr,
     identity: Option<[Expr; 2]>,
-    steps: Option<&[verin_kernel::ConstructionStep]>,
+    steps: &[verin_kernel::ConstructionStep],
 ) -> Result<LeanClaim, Error> {
     let mut terms = Terms::new(ctx);
     let (left, right, hypotheses) = if let Some([left, right]) = identity {
@@ -294,15 +284,10 @@ fn equation_claim(
     };
     let left = terms.side(left)?;
     let right = terms.side(right)?;
-    let same_domain = steps.is_some() || identity.is_some();
-    let mut hypotheses = hypotheses;
-    if !same_domain {
-        hypotheses.extend(left.defined.iter().cloned());
-    }
     let equation = format!("{} = {}", left.term, right.term);
 
     let mut lemmas = Vec::new();
-    for (index, step) in steps.unwrap_or_default().iter().enumerate() {
+    for (index, step) in steps.iter().enumerate() {
         let input = terms.call_side(step.function, &step.arguments)?;
         let output = terms.side(step.output)?;
         let mut conditions = step
@@ -325,7 +310,7 @@ fn equation_claim(
     }
 
     let mut proof = String::new();
-    let proposition = if same_domain && !(left.defined.is_empty() && right.defined.is_empty()) {
+    let proposition = if !(left.defined.is_empty() && right.defined.is_empty()) {
         let (l, r) = (conjunction(&left.defined), conjunction(&right.defined));
         proof.push_str(&format!("  have verin_domain : {l} ↔ {r} := by\n"));
         proof.push_str("    constructor <;> intro verin_defined\n");
@@ -337,21 +322,8 @@ fn equation_claim(
         }
         let premises: String = left.defined.iter().map(|c| format!("{c} → ")).collect();
         format!("({l} ↔ {r}) ∧ ({premises}{equation})")
-    } else if right.defined.is_empty() {
-        equation
     } else {
-        let r = conjunction(&right.defined);
-        proof.push_str(&format!("  have verin_right : {r} := by\n"));
-        proof.push_str(&format!("    {}\n", conditions_tactic()));
-        proof.push_str("  refine ⟨verin_right, ?_⟩\n");
-        let derived = names("right", right.defined.len());
-        if derived.len() > 1 {
-            proof.push_str(&format!(
-                "  obtain {} := verin_right\n",
-                anonymous(&derived)
-            ));
-        }
-        format!("{r} ∧ {equation}")
+        equation
     };
     for lemma in &lemmas {
         proof.push_str(lemma);
@@ -375,6 +347,7 @@ fn equation_claim(
         ));
     }
     proof.push_str(&format!("    | (simp only [{POWERS}] at *; done)\n"));
+    proof.push_str("    | (simp_all; done)\n");
     proof.push_str(&format!(
         "    | ((try simp only [{POWERS}] at *); {})\n",
         identity_tactic()
@@ -388,29 +361,25 @@ fn equation_claim(
     Ok(LeanClaim {
         imports: imports(
             left.uses_power_defined || right.uses_power_defined,
-            steps.is_some_and(|s| !s.is_empty()),
+            !steps.is_empty(),
         ),
         statement,
         proof,
     })
 }
 
-/// Legacy equations carry hypotheses, not a pair of partial values.
+/// Only an explicit implication introduces a premise.
 fn equation_parts(
     ctx: &Ctx<'_>,
     terms: &mut Terms<'_, '_>,
     claim: Expr,
 ) -> Result<(Expr, Expr, Vec<String>), Error> {
-    let (statement, guards) = match ctx.view(claim)? {
-        NodeView::Guarded { value, conditions } => (value, conditions),
-        _ => (claim, &[][..]),
-    };
-    let (premise, equation) = match ctx.view(statement)? {
+    let (premise, equation) = match ctx.view(claim)? {
         NodeView::Call {
             function,
             arguments: &[premise, body],
         } if function == BuiltinFunction::Implies.id() => (Some(premise), body),
-        _ => (None, statement),
+        _ => (None, claim),
     };
     let NodeView::Call {
         function,
@@ -422,18 +391,15 @@ fn equation_parts(
     if function != BuiltinFunction::Equal.id() {
         return Err(unsupported("its claim is not an equation"));
     }
-    let hypotheses = guards
-        .iter()
-        .copied()
-        .chain(premise)
+    let hypotheses = premise
+        .into_iter()
         .map(|guard| terms.condition(guard))
         .collect::<Result<_, _>>()?;
     Ok((left, right, hypotheses))
 }
 
-/// `have verin_step<i> : c₁ → … → input = output`, proved from the cited
-/// theorems or by algebra. For simplify identities every step must be
-/// proved; other rewrite-chain claims may be proved without a step.
+/// First prove the output is defined, then prove its value. Both are
+/// mandatory for every recorded step, even if the final equality is trivial.
 fn step_lemma(
     index: usize,
     conditions: &[String],
@@ -447,23 +413,22 @@ fn step_lemma(
         statement.push_str(&format!("{condition} → "));
     }
     let equation = format!("{input} = {}", output.term);
-    if output.defined.is_empty() || !strict {
+    if output.defined.is_empty() {
         statement.push_str(&equation);
     } else {
         statement.push_str(&format!("{} ∧ ({equation})", conjunction(&output.defined)));
     }
-    let start = if strict { "have" } else { "try have" };
-    let name = if strict && !output.defined.is_empty() {
+    let name = if !output.defined.is_empty() {
         format!("verin_checked{index}")
     } else {
         format!("verin_step{index}")
     };
-    let mut lemma = format!("  {start} {name} : {statement} := by\n");
+    let mut lemma = format!("  have {name} : {statement} := by\n");
     if !conditions.is_empty() {
         let names = names("condition", conditions.len());
         lemma.push_str(&format!("        intro {}\n", names.join(" ")));
     }
-    if strict && !output.defined.is_empty() {
+    if !output.defined.is_empty() {
         lemma.push_str(&format!(
             "        have verin_defined : {} := by\n            {}\n",
             conjunction(&output.defined),
@@ -509,7 +474,7 @@ fn step_lemma(
     for alternative in alternatives {
         lemma.push_str(&format!("          | {alternative}\n"));
     }
-    if strict && !output.defined.is_empty() {
+    if !output.defined.is_empty() {
         let premises = conditions
             .iter()
             .map(|c| format!("{c} → "))

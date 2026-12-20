@@ -144,6 +144,14 @@ pub(crate) fn chain_payload<'a>(
     ctx: &Ctx<'_>,
     certificate: &'a Certificate,
 ) -> Result<(Option<[Expr; 2]>, &'a [Expr]), Error> {
+    // Legacy construction could move either operand's guards here. The
+    // outer guard list no longer records which operand it came from, so
+    // there is no sound migration to an equation of partial values.
+    if matches!(ctx.view(certificate.claim)?, NodeView::Guarded { .. }) {
+        return Err(malformed(
+            "outer guards do not identify which operand they restrict",
+        ));
+    }
     let payload = certificate.payload.as_slice();
     if let Some((&header, steps)) = payload.split_first()
         && let Ok(&[left, right, left_guards, right_guards]) = tuple_items(ctx, header)

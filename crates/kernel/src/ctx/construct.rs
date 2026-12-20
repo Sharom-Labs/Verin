@@ -559,6 +559,7 @@ impl<'w> Ctx<'w> {
             (head, arguments.len()),
             (BuiltinFunction::Equal | BuiltinFunction::Implies, 2)
                 | (BuiltinFunction::And | BuiltinFunction::Tuple, _)
+                | (BuiltinFunction::True | BuiltinFunction::False, 0)
         ) {
             return Err(Error::new(
                 ErrorKind::Internal,

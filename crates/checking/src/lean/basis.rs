@@ -427,7 +427,7 @@ pub(super) fn claim(ctx: &Ctx<'_>, c: &Certificate) -> Result<LeanClaim, Error> 
             } else {
                 BuiltinFunction::False
             };
-            let answer = ctx.construct_builtin(head, &[])?;
+            let answer = ctx.claim_call(head, &[])?;
             binds(ctx, c, &[p, f, v, r, answer])?;
         }
         let (p, r, q) = (read(p)?, remainder, many(q)?);

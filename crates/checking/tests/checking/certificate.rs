@@ -293,3 +293,18 @@ fn a_rewrite_step_cannot_assume_its_output_guard() {
         Ok(())
     });
 }
+
+#[test]
+fn a_legacy_outer_guard_cannot_certify_a_narrowed_result() {
+    with_ctx(|ctx| {
+        let x = symbol(ctx, "x");
+        let equality = ctx.claim_call(BuiltinFunction::Equal, &[x, x])?;
+        let guard = relation(ctx, BuiltinFunction::Greater, x, int(ctx, 1));
+        let legacy = rewrite_chain(ctx, ctx.guarded(equality, &[guard])?, &[])?;
+        let bytes = verin_format::write_certificate(ctx, &legacy)?;
+        let decoded = verin_format::read_certificate(ctx, &bytes)?;
+        assert!(verin_checking::check_certificate(ctx, &decoded).is_err());
+        assert!(verin_checking::lean::lean_claim(ctx, &decoded).is_err());
+        Ok(())
+    });
+}

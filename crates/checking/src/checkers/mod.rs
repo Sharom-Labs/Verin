@@ -582,13 +582,12 @@ pub fn check_certificate(ctx: &Ctx<'_>, certificate: &Certificate) -> Result<Evi
         exact_steps &= check_step(ctx, &step)? == EvidenceLevel::VerinProved;
     }
     let (header, _) = crate::certificate::chain_payload(ctx, certificate)?;
-    let (statement, guards) = split_guards(ctx, certificate.claim)?;
-    let (given, equation) = match ctx.view(statement)? {
+    let (given, equation) = match ctx.view(certificate.claim)? {
         NodeView::Call {
             function,
             arguments: &[given, body],
         } if function == BuiltinFunction::Implies.id() => (Some(given), body),
-        _ => (None, statement),
+        _ => (None, certificate.claim),
     };
     let NodeView::Call {
         function,
@@ -614,7 +613,7 @@ pub fn check_certificate(ctx: &Ctx<'_>, certificate: &Certificate) -> Result<Evi
     let roots = [certificate.claim];
     let mut level = EvidenceLevel::VerinProved;
     for (a, b) in [(left, right), (right, left)] {
-        let outcome = check_property(ctx, &roots, Request::Equation(guards, given, a, b))?;
+        let outcome = check_property(ctx, &roots, Request::Equation(&[], given, a, b))?;
         level = level.max(finish(
             ctx,
             outcome,
