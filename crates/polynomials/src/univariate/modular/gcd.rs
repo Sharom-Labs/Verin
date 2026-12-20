@@ -32,6 +32,12 @@ impl ModularPolynomial {
         other: &ModularPolynomial,
         run: &Run,
     ) -> Result<ModularPolynomial, PolynomialError> {
+        self.check_modulus(other)?;
+        if self.modulus.value() <= (1 << 26)
+            && self.coefficients().len().max(other.coefficients().len()) <= 4096
+        {
+            return self.gcd_delayed(other, run);
+        }
         let mut larger = self.clone();
         let mut smaller = other.clone();
         if larger.degree() < smaller.degree() {
@@ -44,6 +50,47 @@ impl ModularPolynomial {
             smaller = remainder;
         }
         larger.make_monic()
+    }
+
+    // Each slot accumulates at most 4096 products below modulus²,
+    // starting with one residue, so nothing reaches 2^64. Pop the leading
+    // slot as it is reduced: Euclid doesn't need the quotient.
+    fn gcd_delayed(
+        &self,
+        other: &ModularPolynomial,
+        run: &Run,
+    ) -> Result<ModularPolynomial, PolynomialError> {
+        let modulus = self.modulus;
+        let m = modulus.value();
+        let mut a = self.coefficients().to_vec();
+        let mut b = other.coefficients().to_vec();
+        if a.len() < b.len() {
+            std::mem::swap(&mut a, &mut b);
+        }
+        while let Some(&leading) = b.last() {
+            run.check()?;
+            let inverse = modulus
+                .inverse(leading)
+                .ok_or(PolynomialError::NotInvertible)?;
+            let row = &b[..b.len() - 1];
+            while a.len() >= b.len() {
+                run.check()?;
+                let top = a.pop().expect("nonempty dividend") % m;
+                if top != 0 {
+                    let offset = a.len() - row.len();
+                    let factor = m - (top * inverse) % m;
+                    for (slot, &c) in a[offset..].iter_mut().zip(row) {
+                        *slot += factor * c;
+                    }
+                }
+            }
+            for slot in &mut a {
+                *slot %= m;
+            }
+            a.truncate(super::normalized_length(&a));
+            std::mem::swap(&mut a, &mut b);
+        }
+        ModularPolynomial::from_normalized(modulus, a).make_monic()
     }
 
     /// `(g, s, t)` with `g` the monic gcd and `s * self + t * other = g`
