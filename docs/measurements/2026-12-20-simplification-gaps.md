@@ -63,24 +63,33 @@ both Mathematica strategies. Its radicand has a binomial factor: the rule
 pairs positive rational surds in a common ratio, and the checker independently
 distributes the proposed factors. It leaves the principal square root intact.
 
-### Remaining value-size differences
+The existing `powers.combine` method can factor shifted exponential sums.
+The two forms of the closed benchmark were tied when exponentials counted
+as one operation each.
+
+## Fourth batch: fewer exponential evaluations
+
+The default cost now charges two units for an exponential. This lets
+simplification replace an exponential evaluation with arithmetic when the
+unweighted count ties, without changing the strict-decrease rule. The
+existing checked rule reduces `exponential-sum` from 11 to 9 leaves in
+both strategies, matching both Mathematica results. Setting the `exp`
+weight back to one retains the original form.
+
+The release sweep at `4126d715` checked all 72 pairings equal in value.
+These are the only remaining larger answers:
 
 | Workload | Pairing | Verin | Mathematica | Difference |
 |---|---|---:|---:|---|
-| gamma-factorial | search | 9 | 3 | +6 leaves; fills a sampled hole |
+| gamma-factorial | search | 9 | 3 | +6 leaves; Mathematica fills a sampled hole |
 | factorial-over-x | search | 6 | 2 | +4 leaves; unrestricted factorial argument |
-| exponential-sum | both | 11 | 9 | +2 leaves; tied Verin operation count |
 
 The exact factorial contractions require a proved natural argument. The two
 stored factorial workloads have unrestricted symbols; treating them as
 Gamma extensions would change Verin's exact-factorial contract. On declared
-naturals the contractions work and retain the pole at zero. The exponential
-factorization is available through the existing `powers.combine` method.
-Both forms of the closed benchmark cost three operations under the default
-measure, so it stays unchanged. With an `exp` weight of 2 the method chooses
-`exp(-3/2)*(1+E)`. The default strict-decrease policy is unchanged.
+naturals the contractions work and retain the pole at zero.
 
-## Remaining wall-time gaps
+### Remaining wall-time gaps
 
 Only stable, value-checked pairings with no sampled domain difference and no
 larger Verin value qualify. These are medians of three alternating rounds of
@@ -89,12 +98,11 @@ they are not a controlled before/after timing comparison.
 
 | Workload | Search | FullSimplify | Difference | Verin passes |
 |---|---:|---:|---:|---:|
-| sine-angle-sum | 795.99 | 4.76 | +791.22 | 0.066 |
-| sine-angle-difference | 664.61 | 4.19 | +660.42 | 0.087 |
-| cosine-angle-sum | 167.83 | 4.12 | +163.71 | 0.059 |
-| log-pythagoras | 5.11 | 0.48 | +4.63 | 0.031 |
+| sine-angle-sum | 705.74 | 3.99 | +701.75 | 0.064 |
+| sine-angle-difference | 647.86 | 4.36 | +643.50 | 0.074 |
+| cosine-angle-sum | 166.69 | 4.13 | +162.56 | CO0.064 |
+| log-pythagoras | 5.02 | 0.48 | +4.54 | 0.033 |
 
 On all four rows the passes and search answers have the same value size.
-The first three long searches retire about 10.5, 9.5 and 2.5 billion
-instructions per call, respectively. The next performance target is search
-work after an already compact circular contraction, not the passes rewrite.
+The next performance target is search work after an already compact
+contraction, not the passes rewrite.
