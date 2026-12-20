@@ -20,6 +20,7 @@ use super::modular::ModularMatrix;
 mod blocked;
 mod crt;
 pub(crate) mod garner;
+pub(crate) mod pencil;
 mod rank;
 mod solve;
 pub(crate) mod word;

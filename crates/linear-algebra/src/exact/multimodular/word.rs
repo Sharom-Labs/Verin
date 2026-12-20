@@ -105,11 +105,29 @@ pub(crate) fn adjugate(
     for row in 0..n {
         right[row * n + row] = 1;
     }
+    let Some(determinant) = solve(left, right, n, p, run)? else {
+        return Ok(false);
+    };
+    let scale = Multiplier::new(determinant, p);
+    for value in right {
+        *value = scale.apply(*value, p);
+    }
+    Ok(true)
+}
+
+/// Replace the right block by `left⁻¹ · right` and return `det(left)`.
+pub(super) fn solve(
+    left: &mut [u32],
+    right: &mut [u32],
+    n: usize,
+    p: u32,
+    run: &Run,
+) -> Result<Option<u32>, Interrupt> {
     let mut determinant = 1;
     for col in 0..n {
         run.check()?;
         let Some(pivot_row) = (col..n).find(|&row| left[row * n + col] != 0) else {
-            return Ok(false);
+            return Ok(None);
         };
         let at = col * n;
         let from = pivot_row * n;
@@ -154,9 +172,5 @@ pub(crate) fn adjugate(
             }
         }
     }
-    let scale = Multiplier::new(determinant, p);
-    for value in right {
-        *value = scale.apply(*value, p);
-    }
-    Ok(true)
+    Ok(Some(determinant))
 }

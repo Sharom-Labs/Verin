@@ -34,7 +34,25 @@ pub(crate) fn determinant(ctx: &Ctx<'_>, dense: &Dense) -> Result<Option<Expr>, 
     let Some(layout) = read.packed_layout(n, n, Reach::Minors) else {
         return super::determinant::wide(ctx, read, n);
     };
+    let degree = (n >= 10
+        && read.reader.variables.len() == 1
+        && read.reader.imaginary.is_none()
+        && read.terms.iter().filter(|terms| !terms.is_empty()).count() >= dense.entries.len() / 2)
+        .then(|| super::minor_degree(&read.terms, n, n, 0))
+        .and_then(|degree| usize::try_from(degree).ok())
+        .filter(|degree| (8..=super::interpolate_determinant::MAX_DEGREE).contains(degree));
     let (mut domain, entries, multipliers) = read.pack(n, n, layout).by_rows(ctx)?;
+    if let Some(degree) = degree
+        && let Some(polynomial) =
+            super::interpolate_determinant::Evaluation::new(n, &entries, ctx.run())?
+                .determinant(degree, ctx.run())?
+    {
+        return Ok(Some(domain.expression(
+            ctx,
+            &polynomial,
+            &product(ctx, &multipliers)?,
+        )?));
+    }
     let elimination = eliminate(&mut domain.arithmetic, n, n, entries, n, false)?;
     Ok(Some(determinant_expression(
         ctx,

@@ -7,7 +7,7 @@ use verin_kernel::{Error, Integer};
 use verin_number_theory::{is_prime_u64, remainder_u64};
 
 use super::{Gaussian, Wide, polynomial::Polynomial};
-use crate::exact::multimodular::{garner::Garner, word};
+use crate::exact::multimodular::{garner::Garner, pencil, word};
 
 /// Avoid a quadratic interpolation on very high-degree sparse inputs.
 pub(super) const MAX_DEGREE: usize = 512;
@@ -116,6 +116,26 @@ impl Evaluation {
     fn determinant_image(&self, degree: usize, p: u32, run: &Run) -> Result<Vec<u32>, Interrupt> {
         let mut field = self.reduce(p);
         let mut matrix = vec![0; self.n * self.n];
+        if self.max_power == 1 && degree == self.n {
+            let mut linear = vec![0; matrix.len()];
+            for ((constant, linear), span) in matrix
+                .iter_mut()
+                .zip(&mut linear)
+                .zip(self.offsets.windows(2))
+            {
+                for &(power, coefficient) in &field.terms[span[0]..span[1]] {
+                    if power == 0 {
+                        *constant = coefficient;
+                    } else {
+                        *linear = coefficient;
+                    }
+                }
+            }
+            if let Some(polynomial) = pencil::determinant(&mut matrix, &mut linear, self.n, p, run)?
+            {
+                return Ok(polynomial);
+            }
+        }
         let mut values = Vec::with_capacity(degree + 1);
         for point in 0..=degree as u32 {
             field.at(point, &mut matrix);
