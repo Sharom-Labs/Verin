@@ -9,7 +9,7 @@ use super::{
 };
 use crate::exact::modular::{ModularMatrix, reduce as modular_reduce};
 use crate::exact::rational::{
-    RationalMatrix, Reduction, clear_denominators, null_space, row_reduce,
+    RationalMatrix, Reduction, clear_denominators, modular_reduction, null_space, row_reduce,
 };
 use crate::matrix::{Dense, build, with_guards};
 use crate::symbolic::berkowitz::{characteristic_coefficients, determinant_from};
@@ -97,6 +97,12 @@ pub(crate) fn reduce(ctx: &Ctx<'_>, dense: &Dense, with_transform: bool) -> Resu
                     pivots: (0..matrix.rows).collect(),
                     transform: None,
                 }));
+            }
+            if !with_transform
+                && matrix.rows.min(matrix.columns) >= modular_reduction::MINIMUM_SIZE
+                && let Some(reduction) = modular_reduction::try_reduce(&matrix, ctx.run())?
+            {
+                return Ok(Reduced::Exact(reduction));
             }
             Reduced::Exact(row_reduce(&matrix, with_transform, ctx.run())?)
         }
