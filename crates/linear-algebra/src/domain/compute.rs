@@ -458,7 +458,14 @@ fn shared_solve_minors(
 /// domain; a singular matrix raises `SingularMatrix`.
 pub(crate) fn inverse(ctx: &Ctx<'_>, dense: &Dense) -> Result<Option<Guarded>, Error> {
     let n = dense.rows;
-    let Some(read) = super::read_entries(ctx, &dense.entries)? else {
+    let read = if (3..=4).contains(&n) {
+        super::read_entries_with(ctx, &dense.entries, |reader, entry| {
+            reader.read_inverse_entry(entry)
+        })?
+    } else {
+        super::read_entries(ctx, &dense.entries)?
+    };
+    let Some(read) = read else {
         return Ok(None);
     };
     let degree = if n >= 8
@@ -479,6 +486,8 @@ pub(crate) fn inverse(ctx: &Ctx<'_>, dense: &Dense) -> Result<Option<Guarded>, E
             univariate_inverse(ctx, &mut domain, n, degree as usize, &entries, &multipliers)?
     {
         result
+    } else if (3..=4).contains(&n) && entries.iter().filter(|p| p.is_zero()).count() >= n {
+        sparse_inverse(ctx, &mut domain, n, &entries, &multipliers)?
     } else {
         // The right-hand side is the identity, scaled by the same row
         // denominators as the left. Its constants do not enlarge the layout.
@@ -503,6 +512,81 @@ pub(crate) fn inverse(ctx: &Ctx<'_>, dense: &Dense) -> Result<Option<Guarded>, E
         Square::Singular => Err(singular()),
         Square::Solved(result) => Ok(Some(result)),
     }
+}
+
+/// Share the cofactors of a small sparse matrix. Unlike Gauss–Jordan,
+/// no intermediate polynomial products have to be divided back out.
+fn sparse_inverse(
+    ctx: &Ctx<'_>,
+    domain: &mut Domain<'_>,
+    n: usize,
+    entries: &[Polynomial],
+    multipliers: &[Integer],
+) -> Result<Square, Error> {
+    let (subsets, minors) = super::adjugate::cofactor_minors(domain, n, entries, n)?;
+    let all = subsets - 1;
+    let denominator = domain
+        .arithmetic
+        .signed_dot((0..n).map(|j| (&entries[j], &minors[all ^ (1 << j)], j % 2 != 0)))?;
+    if denominator.is_zero() {
+        return Ok(Square::Singular);
+    }
+    let guards = if domain.variables.is_empty() {
+        Vec::new()
+    } else {
+        let determinant = domain.expression(ctx, &denominator, &product(ctx, multipliers)?)?;
+        if is_zero(ctx, determinant)? {
+            return Ok(Square::Outside);
+        }
+        nonzero_condition(ctx, determinant)?.into_iter().collect()
+    };
+    let numeric = denominator
+        .constant_value()
+        .filter(|_| domain.variables.is_empty());
+    let conjugate = numeric.as_ref().map(Gaussian::conjugate);
+    let norm = numeric.as_ref().map(|d| d.norm(ctx.run())).transpose()?;
+    let mut ring = domain.inverse_ring(ctx, entries, &denominator, n)?;
+    let multipliers: Vec<_> = multipliers.iter().map(super::Wide::from_integer).collect();
+    let mut solution = Vec::with_capacity(n * n);
+    for row in 0..n {
+        for (col, scale) in multipliers.iter().enumerate() {
+            let mut entry = minors[col * subsets + (all ^ (1 << row))].clone();
+            if !scale.is_one() {
+                for (_, coefficient) in &mut entry.terms {
+                    *coefficient = coefficient.scale(scale, ctx.run())?;
+                }
+            }
+            if (row + col) % 2 != 0 {
+                entry = entry.negate();
+            }
+            if let (Some(conjugate), Some(norm)) = (&conjugate, &norm) {
+                if let Some(value) = entry.constant_value() {
+                    let value = value.multiply(conjugate, ctx.run())?;
+                    solution.push(domain.number(
+                        ctx,
+                        ratio(ctx, &value.re, norm)?,
+                        ratio(ctx, &value.im, norm)?,
+                    )?);
+                } else {
+                    solution.push(ctx.integer(Integer::ZERO)?);
+                }
+            } else {
+                solution.push(quotient(ctx, domain, &entry, &denominator, &mut ring)?);
+            }
+        }
+    }
+    Ok(Square::Solved((solution, guards)))
+}
+
+fn ratio(ctx: &Ctx<'_>, part: &super::Wide, norm: &super::Wide) -> Result<Rational, Error> {
+    if let (super::Wide::Small(top), super::Wide::Small(bottom)) = (part, norm) {
+        return Ok(Rational::from_i128_ratio(*top, *bottom)?);
+    }
+    Ok(Rational::new(
+        part.to_integer(),
+        norm.to_integer(),
+        ctx.run(),
+    )?)
 }
 
 /// Dense univariate inverse via an adjugate reconstructed over integer

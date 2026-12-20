@@ -7,6 +7,7 @@ mod gcd;
 mod power;
 
 pub use decimal::ParseIntegerError;
+pub(crate) use gcd::binary_gcd;
 
 use std::borrow::Cow;
 use std::cmp::Ordering;

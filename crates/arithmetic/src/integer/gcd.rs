@@ -119,7 +119,7 @@ fn combine(left: &[u64], left_factor: i128, right: &[u64], right_factor: i128) -
 }
 
 /// Binary (Stein's) gcd on double-width values.
-fn binary_gcd(left: u128, right: u128) -> u128 {
+pub(crate) fn binary_gcd(left: u128, right: u128) -> u128 {
     if left == 0 {
         return right;
     }
