@@ -109,7 +109,16 @@ fn an_assume_certificate_cites_the_rules_the_rebuild_used() {
         let result = result?;
         let (certificate, level) = recording.certify(ctx, result)?;
         assert!(!certificate.payload.is_empty(), "{:?}", recording.steps());
-        assert!(!certificate.cites.is_empty());
+        assert!(
+            certificate
+                .cites
+                .contains(&theorem("Verin.Rules.nonnegativeTower"))
+        );
+        // State the original comparison under the hypothesis, not the
+        // reflexive comparison obtained by rewriting its left-hand side.
+        let equation = relation(ctx, BuiltinFunction::Equal, root, x);
+        let implication = relation(ctx, BuiltinFunction::Implies, condition, equation);
+        assert_eq!(certificate.claim, ctx.guarded(implication, &[condition])?);
         assert_eq!(level, EvidenceLevel::NumericallyChecked);
         Ok(())
     });

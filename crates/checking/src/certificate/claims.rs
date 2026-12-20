@@ -1,6 +1,6 @@
 //! The claim each certified operation makes, as a condition.
 
-use verin_kernel::{BuiltinFunction, Ctx, Error, ErrorKind, Expr, Value};
+use verin_kernel::{BuiltinFunction, Ctx, Error, ErrorKind, Expr, NodeView, Value};
 
 /// The claim of `operation` called on `inputs` with result `output`:
 /// `simplify`, `expand`, `factor`, `cancel`, `together`:
@@ -15,8 +15,7 @@ pub fn claim(
     inputs: &[Value],
     output: &Value,
 ) -> Result<Expr, Error> {
-    let equal =
-        |left: Expr, right: Expr| ctx.construct_builtin(BuiltinFunction::Equal, &[left, right]);
+    let equal = |left, right| statement(ctx, BuiltinFunction::Equal, left, right);
     match (operation, inputs, output) {
         (
             "expand" | "factor" | "cancel" | "together",
@@ -37,7 +36,7 @@ pub fn claim(
             Value::Expr(result),
         ) => {
             let equation = equal(*expression, *result)?;
-            ctx.construct_builtin(BuiltinFunction::Implies, &[*condition, equation])
+            statement(ctx, BuiltinFunction::Implies, *condition, equation)
         }
         ("replace_matching", [Value::Expr(expression), rules, rest @ ..], Value::Expr(result)) => {
             let mut rules: Vec<Expr> = match rules {
@@ -77,7 +76,7 @@ pub fn claim(
             }
             let hypothesis = ctx.construct_builtin(BuiltinFunction::And, &equations)?;
             let equation = equal(*expression, *result)?;
-            ctx.construct_builtin(BuiltinFunction::Implies, &[hypothesis, equation])
+            statement(ctx, BuiltinFunction::Implies, hypothesis, equation)
         }
         _ => Err(Error::new(
             ErrorKind::InvalidArgument {
@@ -88,4 +87,21 @@ pub fn claim(
             ),
         )),
     }
+}
+
+/// Lift definedness guards, but preserve the operands that the checker must
+/// compare. In particular, the result's guard must not rewrite the original
+/// expression and turn the claim into a reflexive equation.
+fn statement(ctx: &Ctx<'_>, head: BuiltinFunction, left: Expr, right: Expr) -> Result<Expr, Error> {
+    let mut guards = Vec::new();
+    let mut bare = |operand| match ctx.view(operand)? {
+        NodeView::Guarded { value, conditions } => {
+            guards.extend_from_slice(conditions);
+            Ok::<_, Error>(value)
+        }
+        _ => Ok(operand),
+    };
+    let operands = [bare(left)?, bare(right)?];
+    let claim = ctx.construct_builtin(head, &operands)?;
+    ctx.guarded(claim, &guards)
 }
