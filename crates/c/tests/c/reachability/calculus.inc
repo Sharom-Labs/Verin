@@ -28,6 +28,10 @@ CHECK_C_SYMBOL(verin_up_to);
 CHECK_C_SYMBOL(verin_up_to_options_init);
 CHECK_C_SYMBOL(verin_general_term);
 CHECK_C_SYMBOL(verin_general_term_options_init);
+CHECK_C_SYMBOL(verin_series_add);
+CHECK_C_SYMBOL(verin_series_add_options_init);
+CHECK_C_SYMBOL(verin_series_multiply);
+CHECK_C_SYMBOL(verin_series_multiply_options_init);
 CHECK_C_SYMBOL(verin_coefficient_of);
 CHECK_C_SYMBOL(verin_coefficient_of_options_init);
 CHECK_C_SYMBOL(verin_limit);
@@ -112,6 +116,14 @@ CHECK_C_SYMBOL(verin_limit_lazy);
 {
     verin_expression result = VERIN_NO_EXPRESSION;
     check_operation_status(ctx, verin_general_term(ctx, parse(ctx, "truncated_series(x, 0, 0, 0, 3, 0, 1, 1, 1/2)"), NULL, &result), "verin_general_term");
+}
+{
+    verin_expression result = VERIN_NO_EXPRESSION;
+    check_operation_status(ctx, verin_series_add(ctx, parse(ctx, "truncated_series(x, 0, 0, 0, 3, 0, 1, 1, 1/2)"), parse(ctx, "truncated_series(x, 0, 0, 0, 3, 0, 1, 1, 1/2)"), NULL, &result), "verin_series_add");
+}
+{
+    verin_expression result = VERIN_NO_EXPRESSION;
+    check_operation_status(ctx, verin_series_multiply(ctx, parse(ctx, "truncated_series(x, 0, 0, 0, 3, 0, 1, 1, 1/2)"), parse(ctx, "truncated_series(x, 0, 0, 0, 3, 0, 1, 1, 1/2)"), NULL, &result), "verin_series_multiply");
 }
 {
     verin_expression result = VERIN_NO_EXPRESSION;

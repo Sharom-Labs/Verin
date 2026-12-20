@@ -43,6 +43,7 @@ pub(crate) enum Kind {
     RingElement,
     Indeterminate,
     LazySolution,
+    LazySeriesExpansion,
     Integer,
     Rational,
     Float,
@@ -60,6 +61,7 @@ pub(crate) enum Kind {
     SetExpression,
     Interval,
     FiniteSet,
+    SeriesExpansion,
     Matrix,
     Solution,
     OffsetScale,
@@ -111,6 +113,11 @@ macro_rules! lazy_class {
 lazy_class!(_LazyExpression, Expression);
 lazy_class!(_LazyMatrix, Matrix);
 lazy_class!(_LazySolution, Solution);
+lazy_class!(_LazySeriesExpansion, SeriesExpansion);
+
+/// A series value with known coefficients and a remainder (or deferred coefficients).
+#[pyclass(module = "verin", extends = Expression, subclass, frozen)]
+pub(crate) struct SeriesExpansion {}
 
 /// Every number.
 #[pyclass(module = "verin", name = "Number", extends = Expression, subclass, frozen)]
@@ -309,6 +316,12 @@ pub(crate) fn wrap(
                 .add_subclass(Indeterminate {}),
         )),
         Kind::Expression => any(Py::new(py, base)),
+        Kind::SeriesExpansion => any(Py::new(py, base.add_subclass(SeriesExpansion {}))),
+        Kind::LazySeriesExpansion => any(Py::new(
+            py,
+            base.add_subclass(SeriesExpansion {})
+                .add_subclass(_LazySeriesExpansion {}),
+        )),
         Kind::LazyExpression => any(Py::new(py, base.add_subclass(_LazyExpression {}))),
         Kind::LazyMatrix => any(Py::new(
             py,
@@ -414,6 +427,7 @@ fn class_of(ctx: &Ctx<'_>, e: Expr, node: NodeKind) -> Result<Kind, Error> {
                 "matrix_in_ring" | "matrix_add" | "matrix_multiply" | "matrix_exp" | "matrix_power"
                 | "inverse" | "transpose" | "linear_solve",
             ) => Kind::Matrix,
+            Some("truncated_series") => Kind::SeriesExpansion,
             Some("PolynomialRing") => Kind::PolynomialRing,
             Some("Indeterminate") => Kind::Indeterminate,
             Some("ring_element" | "ring_partial") => Kind::RingElement,
@@ -441,6 +455,7 @@ fn class_of(ctx: &Ctx<'_>, e: Expr, node: NodeKind) -> Result<Kind, Error> {
         {
             Some(verin::PendingClass::Matrix) => Kind::LazyMatrix,
             Some(verin::PendingClass::Solution) => Kind::LazySolution,
+            Some(verin::PendingClass::SeriesExpansion) => Kind::LazySeriesExpansion,
             _ => Kind::LazyExpression,
         },
     })

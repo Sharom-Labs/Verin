@@ -26,6 +26,7 @@ pub(super) fn table(operations: &[&Operation]) -> String {
             match operation.result {
                 Type::Matrix => "crate::PendingClass::Matrix",
                 Type::Solution => "crate::PendingClass::Solution",
+                    Type::SeriesExpansion => "crate::PendingClass::SeriesExpansion",
                 _ => "crate::PendingClass::Expression",
             },
             result_kind(operation.result),
@@ -55,6 +56,7 @@ fn parameter_type(kind: Type) -> String {
         | Type::SetExpression
         | Type::Interval
         | Type::FiniteSet
+        | Type::SeriesExpansion
         | Type::Operator
         | Type::Float
         | Type::Approximation

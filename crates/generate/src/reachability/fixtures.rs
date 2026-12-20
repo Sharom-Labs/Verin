@@ -86,6 +86,7 @@ pub(super) fn argument(op: &Operation, p: &Parameter) -> Input {
             Type::Expression | Type::FloatInput | Type::RingValues => E("1/2"),
             Type::Condition => COND,
             Type::SetExpression => E("FiniteSet(1, 2)"),
+            Type::SeriesExpansion => SERIES,
             Type::Matrix | Type::MatrixInput => MATRIX,
             Type::Float => E("Float(1/8,bits=53)"),
             Type::Approximation => E("numeric(1/3,bits=53)"),

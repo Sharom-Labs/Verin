@@ -18,7 +18,7 @@ impl<'w> Ctx<'w> {
         let mut arguments = arguments;
         for argument in arguments
             .iter_mut()
-            .skip(usize::from(!entry.observes_first))
+            .skip(usize::from(entry.structural_prefix))
         {
             self.observe_argument(argument)?;
         }

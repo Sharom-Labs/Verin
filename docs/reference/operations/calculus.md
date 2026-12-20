@@ -147,7 +147,7 @@ Returns the known terms of this series expansion as an expression, dropping its 
 
 Returns the big-O remainder of this series expansion, such as O(x⁶): the asymptotic order of the terms not kept, not an error bound at a point.
 
-- Python: `value.big_o(…)`
+- Python: `value.big_o`
 - Rust: `ctx.big_o(…)`
 - C: `verin_big_o(…)`
 - Result: `expression`
@@ -160,7 +160,7 @@ Returns the big-O remainder of this series expansion, such as O(x⁶): the asymp
 
 Returns the inclusive cutoff of this series expansion: the highest power whose coefficient is known.
 
-- Python: `value.up_to(…)`
+- Python: `value.up_to`
 - Rust: `ctx.up_to(…)`
 - C: `verin_up_to(…)`
 - Result: `expression`
@@ -173,7 +173,7 @@ Returns the inclusive cutoff of this series expansion: the highest power whose c
 
 The general term of an infinite series, when known.
 
-- Python: `expression.general_term`
+- Python: `value.general_term`
 - Rust: `ctx.general_term(…)`
 - C: `verin_general_term(…)`
 - Result: `optional[expression]`
@@ -183,6 +183,34 @@ The general term of an infinite series, when known.
 | `series` | `expression` | Required | The infinite series expansion. |
 
 **Claim:** When present, the expression gives the term in a fresh natural-number summation index.
+
+## `series_add`
+
+Returns the sum of the expansions, keeping only coefficients determined by the input precision.
+
+- Python: `value.series_add(…)`
+- Rust: `ctx.series_add(…)`
+- C: `verin_series_add(…)`
+- Result: `expression`
+
+| Parameter | Type | Default | Description |
+| --- | --- | --- | --- |
+| `series` | `expression` | Required | The first expansion. |
+| `other` | `expression` | Required | An expansion in the same coordinate. |
+
+## `series_multiply`
+
+Returns the product of the expansions, keeping only coefficients determined by the input precision.
+
+- Python: `value.series_multiply(…)`
+- Rust: `ctx.series_multiply(…)`
+- C: `verin_series_multiply(…)`
+- Result: `expression`
+
+| Parameter | Type | Default | Description |
+| --- | --- | --- | --- |
+| `series` | `expression` | Required | The first expansion. |
+| `other` | `expression` | Required | An expansion in the same coordinate. |
 
 ## `coefficient_of`
 

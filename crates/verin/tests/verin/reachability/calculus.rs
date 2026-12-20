@@ -159,6 +159,32 @@ fn general_term_reaches_the_public_rust_api() {
 
 #[test]
 #[rustfmt::skip]
+fn series_add_reaches_the_public_rust_api() {
+    with_ctx(|ctx| {
+        let _ = ctx.series_add(
+            ctx.parse("truncated_series(x, 0, 0, 0, 3, 0, 1, 1, 1/2)", Default::default())?,
+            ctx.parse("truncated_series(x, 0, 0, 0, 3, 0, 1, 1, 1/2)", Default::default())?,
+            Default::default(),
+        )?;
+        Ok(())
+    });
+}
+
+#[test]
+#[rustfmt::skip]
+fn series_multiply_reaches_the_public_rust_api() {
+    with_ctx(|ctx| {
+        let _ = ctx.series_multiply(
+            ctx.parse("truncated_series(x, 0, 0, 0, 3, 0, 1, 1, 1/2)", Default::default())?,
+            ctx.parse("truncated_series(x, 0, 0, 0, 3, 0, 1, 1, 1/2)", Default::default())?,
+            Default::default(),
+        )?;
+        Ok(())
+    });
+}
+
+#[test]
+#[rustfmt::skip]
 fn coefficient_of_reaches_the_public_rust_api() {
     with_ctx(|ctx| {
         let _ = ctx.coefficient_of(

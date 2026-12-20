@@ -27,6 +27,8 @@ pub const OPERATIONS: &[&str] = &[
     "product",
     "jacobian",
     "series_expansion",
+    "series_add",
+    "series_multiply",
     "without_big_o",
     "big_o",
     "up_to",
@@ -60,6 +62,8 @@ pub fn register(builder: &mut RegistryBuilder) -> Result<(), RegistrationError> 
         series::operations::series_expansion_operation,
         series::operations::finite_call,
     )?;
+    builder.operation_with_structural_prefix("series_add", series::arithmetic::add, 2)?;
+    builder.operation_with_structural_prefix("series_multiply", series::arithmetic::multiply, 2)?;
     builder.operation("without_big_o", series::operations::without_big_o_operation)?;
     builder.operation("big_o", series::operations::big_o_operation)?;
     builder.operation_with_structural_query("up_to", series::operations::up_to_operation)?;

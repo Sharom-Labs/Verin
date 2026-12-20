@@ -36,6 +36,7 @@ from verin._verin import (
     Operator,
     Rational,
     SetExpression,
+    SeriesExpansion,
     Settings,
     Solution,
     Symbol,
@@ -109,6 +110,11 @@ _mix_in(Float, FLOAT_METHODS)
 _mix_in(Approximation, APPROXIMATION_METHODS)
 _mix_in(ComplexInterval, COMPLEXINTERVAL_METHODS)
 _mix_in(NoLimit, NOLIMIT_METHODS)
+from verin._operations.calculus import SERIESEXPANSION_METHODS
+
+_mix_in(SeriesExpansion, SERIESEXPANSION_METHODS)
+SeriesExpansion.__add__ = SeriesExpansion.__radd__ = SeriesExpansion.series_add
+SeriesExpansion.__mul__ = SeriesExpansion.__rmul__ = SeriesExpansion.series_multiply
 _mix_in(Rule, RULE_METHODS)
 from verin._operations.sets import FINITESET_METHODS, INTERVAL_METHODS, SETEXPRESSION_METHODS
 
@@ -270,6 +276,7 @@ __all__ = [
     "Rational",
     "Report",
     "SetExpression",
+    "SeriesExpansion",
     "Settings",
     "Solution",
     "Step",

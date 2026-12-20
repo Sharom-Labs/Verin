@@ -11,7 +11,7 @@ from verin import _verin
 from verin._predicates import _WithLazy
 
 if TYPE_CHECKING:
-    from verin import Expression, LazyExpression, Matrix, NoLimit
+    from verin import Expression, LazyExpression, Matrix, NoLimit, SeriesExpansion
 
 
 class CalculusMethods:
@@ -111,7 +111,7 @@ class CalculusMethods:
         return _verin._defer("jacobian", self, variables, budget=budget)
 
     @_WithLazy
-    def series_expansion(self, variable: Expression, *, at: Expression | None = None, up_to: Expression | None = None, side: Literal["both", "left", "right"] = "both", budget: timedelta | dict[str, int | timedelta] | None = None) -> Expression:
+    def series_expansion(self, variable: Expression, *, at: Expression | None = None, up_to: Expression | None = None, side: Literal["both", "left", "right"] = "both", budget: timedelta | dict[str, int | timedelta] | None = None) -> SeriesExpansion | Expression:
         """Returns the series expansion of this expression in `variable` around `at`, with its big-O remainder: Taylor, Laurent, and Puiseux terms through the power `up_to`.
 
         Args:
@@ -124,7 +124,7 @@ class CalculusMethods:
         return _verin.call("series_expansion", self, variable, at, up_to, side, budget=budget)
 
     @series_expansion._deferred
-    def series_expansion(self, variable: Expression, *, at: Expression | None = None, up_to: Expression | None = None, side: Literal["both", "left", "right"] = "both", budget: timedelta | dict[str, int | timedelta] | None = None) -> LazyExpression[Expression]:
+    def series_expansion(self, variable: Expression, *, at: Expression | None = None, up_to: Expression | None = None, side: Literal["both", "left", "right"] = "both", budget: timedelta | dict[str, int | timedelta] | None = None) -> LazyExpression[SeriesExpansion | Expression]:
         """[deferred] Deferred: computed when observed.
         Returns the series expansion of this expression in `variable` around `at`, with its big-O remainder: Taylor, Laurent, and Puiseux terms through the power `up_to`.
 
@@ -136,35 +136,6 @@ class CalculusMethods:
             budget: Time and/or process memory caps for this call.
         """
         return _verin._defer("series_expansion", self, variable, at, up_to, side, budget=budget)
-
-    def without_big_o(self, *, budget: timedelta | dict[str, int | timedelta] | None = None) -> Expression:
-        """Returns the known terms of this series expansion as an expression, dropping its big-O remainder on purpose.
-
-        Args:
-            budget: Time and/or process memory caps for this call.
-        """
-        return _verin.call("without_big_o", self, budget=budget)
-
-    def big_o(self, *, budget: timedelta | dict[str, int | timedelta] | None = None) -> Expression:
-        """Returns the big-O remainder of this series expansion, such as O(x⁶): the asymptotic order of the terms not kept, not an error bound at a point.
-
-        Args:
-            budget: Time and/or process memory caps for this call.
-        """
-        return _verin.call("big_o", self, budget=budget)
-
-    def up_to(self, *, budget: timedelta | dict[str, int | timedelta] | None = None) -> Expression:
-        """Returns the inclusive cutoff of this series expansion: the highest power whose coefficient is known.
-
-        Args:
-            budget: Time and/or process memory caps for this call.
-        """
-        return _verin.call("up_to", self, budget=budget)
-
-    @property
-    def general_term(self) -> Expression | None | Expression:
-        """The general term of an infinite series, when known."""
-        return _verin.call("general_term", self)
 
     def coefficient_of(self, power: Expression, *, budget: timedelta | dict[str, int | timedelta] | None = None) -> Expression:
         """Returns the coefficient of `power` in this series expansion: zero for a power below the remainder that does not occur; raises for a power at or beyond the remainder, where the coefficient is not known.
@@ -206,6 +177,56 @@ EXPRESSION_METHODS = (CalculusMethods,)
 CONDITION_METHODS = ()
 
 
+class CalculusSeriesExpansionMethods:
+    """`SeriesExpansion` methods owned by `verin-calculus`."""
+
+    __slots__ = ()
+
+    def without_big_o(self, *, budget: timedelta | dict[str, int | timedelta] | None = None) -> Expression:
+        """Returns the known terms of this series expansion as an expression, dropping its big-O remainder on purpose.
+
+        Args:
+            budget: Time and/or process memory caps for this call.
+        """
+        return _verin.call("without_big_o", self, budget=budget)
+
+    @property
+    def big_o(self) -> SeriesExpansion | Expression:
+        """Returns the big-O remainder of this series expansion, such as O(x⁶): the asymptotic order of the terms not kept, not an error bound at a point."""
+        return _verin.call("big_o", self)
+
+    @property
+    def up_to(self) -> Expression:
+        """Returns the inclusive cutoff of this series expansion: the highest power whose coefficient is known."""
+        return _verin.call("up_to", self)
+
+    @property
+    def general_term(self) -> Expression | None | Expression:
+        """The general term of an infinite series, when known."""
+        return _verin.call("general_term", self)
+
+    def series_add(self, other: SeriesExpansion, *, budget: timedelta | dict[str, int | timedelta] | None = None) -> SeriesExpansion | Expression:
+        """Returns the sum of the expansions, keeping only coefficients determined by the input precision.
+
+        Args:
+            other: An expansion in the same coordinate.
+            budget: Time and/or process memory caps for this call.
+        """
+        return _verin.call("series_add", self, other, budget=budget)
+
+    def series_multiply(self, other: SeriesExpansion, *, budget: timedelta | dict[str, int | timedelta] | None = None) -> SeriesExpansion | Expression:
+        """Returns the product of the expansions, keeping only coefficients determined by the input precision.
+
+        Args:
+            other: An expansion in the same coordinate.
+            budget: Time and/or process memory caps for this call.
+        """
+        return _verin.call("series_multiply", self, other, budget=budget)
+
+
+SERIESEXPANSION_METHODS = (CalculusSeriesExpansionMethods,)
+
+
 class CalculusNoLimitMethods:
     """`NoLimit` methods owned by `verin-calculus`."""
 
@@ -229,4 +250,4 @@ class CalculusNoLimitMethods:
 
 NOLIMIT_METHODS = (CalculusNoLimitMethods,)
 
-__all__ = ["CalculusMethods", "CalculusNoLimitMethods"]
+__all__ = ["CalculusMethods", "CalculusSeriesExpansionMethods", "CalculusNoLimitMethods"]

@@ -107,6 +107,12 @@ class Condition(Expression):
 
 from verin._operations.sets import SetsFiniteSetMethods, SetsSetExpressionMethods
 
+from verin._operations.calculus import CalculusSeriesExpansionMethods
+
+class SeriesExpansion(Expression, CalculusSeriesExpansionMethods):
+    def __add__(self, other: SeriesExpansion) -> SeriesExpansion: ...
+    def __mul__(self, other: SeriesExpansion) -> SeriesExpansion: ...
+
 class SetExpression(Expression, SetsSetExpressionMethods): ...
 
 class Interval(SetExpression):

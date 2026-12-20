@@ -3,7 +3,7 @@ from typing import Literal, Protocol
 
 from datetime import timedelta
 
-from verin import Expression, LazyExpression, Matrix, NoLimit
+from verin import Expression, LazyExpression, Matrix, NoLimit, SeriesExpansion
 
 
 class _SumCall(Protocol):
@@ -27,8 +27,8 @@ class _JacobianCall(Protocol):
 
 
 class _SeriesExpansionCall(Protocol):
-    def __call__(self, variable: Expression, *, at: Expression | None = None, up_to: Expression | None = None, side: Literal["both", "left", "right"] = "both", budget: timedelta | dict[str, int | timedelta] | None = None) -> Expression: ...
-    def lazy(self, variable: Expression, *, at: Expression | None = None, up_to: Expression | None = None, side: Literal["both", "left", "right"] = "both", budget: timedelta | dict[str, int | timedelta] | None = None) -> LazyExpression[Expression]: ...
+    def __call__(self, variable: Expression, *, at: Expression | None = None, up_to: Expression | None = None, side: Literal["both", "left", "right"] = "both", budget: timedelta | dict[str, int | timedelta] | None = None) -> SeriesExpansion | Expression: ...
+    def lazy(self, variable: Expression, *, at: Expression | None = None, up_to: Expression | None = None, side: Literal["both", "left", "right"] = "both", budget: timedelta | dict[str, int | timedelta] | None = None) -> LazyExpression[SeriesExpansion | Expression]: ...
 
 
 class _LimitCall(Protocol):
@@ -42,11 +42,6 @@ class CalculusMethods:
     derivative: _DerivativeCall
     jacobian: _JacobianCall
     series_expansion: _SeriesExpansionCall
-    def without_big_o(self, *, budget: timedelta | dict[str, int | timedelta] | None = None) -> Expression: ...
-    def big_o(self, *, budget: timedelta | dict[str, int | timedelta] | None = None) -> Expression: ...
-    def up_to(self, *, budget: timedelta | dict[str, int | timedelta] | None = None) -> Expression: ...
-    @property
-    def general_term(self) -> Expression | None | Expression: ...
     def coefficient_of(self, power: Expression, *, budget: timedelta | dict[str, int | timedelta] | None = None) -> Expression: ...
     limit: _LimitCall
 
@@ -54,6 +49,21 @@ class CalculusMethods:
 EXPRESSION_METHODS: tuple[type, ...] = (CalculusMethods,)
 
 CONDITION_METHODS: tuple[type, ...] = ()
+
+
+class CalculusSeriesExpansionMethods:
+    def without_big_o(self, *, budget: timedelta | dict[str, int | timedelta] | None = None) -> Expression: ...
+    @property
+    def big_o(self) -> SeriesExpansion | Expression: ...
+    @property
+    def up_to(self) -> Expression: ...
+    @property
+    def general_term(self) -> Expression | None | Expression: ...
+    def series_add(self, other: SeriesExpansion, *, budget: timedelta | dict[str, int | timedelta] | None = None) -> SeriesExpansion | Expression: ...
+    def series_multiply(self, other: SeriesExpansion, *, budget: timedelta | dict[str, int | timedelta] | None = None) -> SeriesExpansion | Expression: ...
+
+
+SERIESEXPANSION_METHODS: tuple[type, ...] = (CalculusSeriesExpansionMethods,)
 
 
 class CalculusNoLimitMethods:

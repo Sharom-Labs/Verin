@@ -51,7 +51,7 @@ struct OperationRecord {
     cacheable: bool,
     cache_when: Option<super::CacheWhen>,
     pending_facts: Option<super::PendingFacts>,
-    observes_first: bool,
+    structural_prefix: u8,
 }
 
 struct CheckerMention {
@@ -98,7 +98,7 @@ impl RegistryBuilder {
         name: &str,
         implementation: Implementation,
     ) -> Result<(), RegistrationError> {
-        self.register_operation(name, implementation, None, None, true)
+        self.register_operation(name, implementation, None, None, 0)
     }
 
     /// As [`Self::operation`], but bypass any declared result cache for
@@ -109,7 +109,7 @@ impl RegistryBuilder {
         implementation: Implementation,
         cache_when: super::CacheWhen,
     ) -> Result<(), RegistrationError> {
-        self.register_operation(name, implementation, Some(cache_when), None, true)
+        self.register_operation(name, implementation, Some(cache_when), None, 0)
     }
 
     /// Registers an operation that can check and describe its pending result.
@@ -119,7 +119,7 @@ impl RegistryBuilder {
         implementation: Implementation,
         facts: super::PendingFacts,
     ) -> Result<(), RegistrationError> {
-        self.register_operation(name, implementation, None, Some(facts), true)
+        self.register_operation(name, implementation, None, Some(facts), 0)
     }
 
     /// The implementation can answer queries on a pending first argument
@@ -129,7 +129,17 @@ impl RegistryBuilder {
         name: &str,
         implementation: Implementation,
     ) -> Result<(), RegistrationError> {
-        self.register_operation(name, implementation, None, None, false)
+        self.operation_with_structural_prefix(name, implementation, 1)
+    }
+
+    /// Leaves the first `prefix` operands for the implementation to observe.
+    pub fn operation_with_structural_prefix(
+        &mut self,
+        name: &str,
+        implementation: Implementation,
+        prefix: u8,
+    ) -> Result<(), RegistrationError> {
+        self.register_operation(name, implementation, None, None, prefix)
     }
 
     /// A deferred operation whose implementation can also use the first
@@ -141,7 +151,7 @@ impl RegistryBuilder {
         implementation: Implementation,
         facts: super::PendingFacts,
     ) -> Result<(), RegistrationError> {
-        self.register_operation(name, implementation, None, Some(facts), false)
+        self.register_operation(name, implementation, None, Some(facts), 1)
     }
 
     fn register_operation(
@@ -150,7 +160,7 @@ impl RegistryBuilder {
         implementation: Implementation,
         cache_when: Option<super::CacheWhen>,
         pending_facts: Option<super::PendingFacts>,
-        observes_first: bool,
+        structural_prefix: u8,
     ) -> Result<(), RegistrationError> {
         let (_, added) = self.operation_names.insert(name);
         if !added {
@@ -164,7 +174,7 @@ impl RegistryBuilder {
             cacheable: false,
             cache_when,
             pending_facts,
-            observes_first,
+            structural_prefix,
         });
         Ok(())
     }

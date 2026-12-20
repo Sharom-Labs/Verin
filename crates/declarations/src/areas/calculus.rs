@@ -178,7 +178,7 @@ pub const OPERATIONS: &[Operation] = &[
                 "Which side of `at` the expansion holds on: \"both\" (a neighborhood; along the reals for a real variable), \"right\" (values above `at`, in powers of `x - at`), or \"left\" (values below `at`, in powers of `at - x`).",
             ),
         ],
-        result: Type::Expression,
+        result: Type::SeriesExpansion,
         lazy: LazyForm::Yes,
         cacheable: true,
         claim: Claim::Kind {
@@ -197,7 +197,7 @@ pub const OPERATIONS: &[Operation] = &[
         style: CallStyle::Method,
         parameters: &[Parameter::required(
             "series",
-            Type::Expression,
+            Type::SeriesExpansion,
             "A series expansion.",
         )],
         result: Type::Expression,
@@ -214,13 +214,13 @@ pub const OPERATIONS: &[Operation] = &[
     Operation {
         name: "big_o",
         area: Area::Calculus,
-        style: CallStyle::Method,
+        style: CallStyle::Property,
         parameters: &[Parameter::required(
             "series",
-            Type::Expression,
+            Type::SeriesExpansion,
             "A series expansion.",
         )],
-        result: Type::Expression,
+        result: Type::SeriesExpansion,
         lazy: LazyForm::No,
         cacheable: false,
         claim: Claim::None {
@@ -234,10 +234,10 @@ pub const OPERATIONS: &[Operation] = &[
     Operation {
         name: "up_to",
         area: Area::Calculus,
-        style: CallStyle::Method,
+        style: CallStyle::Property,
         parameters: &[Parameter::required(
             "series",
-            Type::Expression,
+            Type::SeriesExpansion,
             "A series expansion.",
         )],
         result: Type::Expression,
@@ -257,7 +257,7 @@ pub const OPERATIONS: &[Operation] = &[
         style: CallStyle::Property,
         parameters: &[Parameter::required(
             "series",
-            Type::Expression,
+            Type::SeriesExpansion,
             "The infinite series expansion.",
         )],
         result: Type::Optional(&Type::Expression),
@@ -271,6 +271,52 @@ pub const OPERATIONS: &[Operation] = &[
             reason: "The finite Taylor coefficient checker does not check a complete formula in the index.",
         },
         documentation: "The general term of an infinite series, when known.",
+    },
+    Operation {
+        name: "series_add",
+        area: Area::Calculus,
+        style: CallStyle::Method,
+        parameters: &[
+            Parameter::required("series", Type::SeriesExpansion, "The first expansion."),
+            Parameter::required(
+                "other",
+                Type::SeriesExpansion,
+                "An expansion in the same coordinate.",
+            ),
+        ],
+        result: Type::SeriesExpansion,
+        lazy: LazyForm::No,
+        cacheable: false,
+        claim: Claim::None {
+            reason: "Combines stored coefficients and propagates the input remainder bounds.",
+        },
+        certificate: Certification::None {
+            reason: "There is no separate arithmetic certificate for stored series.",
+        },
+        documentation: "Returns the sum of the expansions, keeping only coefficients determined by the input precision.",
+    },
+    Operation {
+        name: "series_multiply",
+        area: Area::Calculus,
+        style: CallStyle::Method,
+        parameters: &[
+            Parameter::required("series", Type::SeriesExpansion, "The first expansion."),
+            Parameter::required(
+                "other",
+                Type::SeriesExpansion,
+                "An expansion in the same coordinate.",
+            ),
+        ],
+        result: Type::SeriesExpansion,
+        lazy: LazyForm::No,
+        cacheable: false,
+        claim: Claim::None {
+            reason: "Combines stored coefficients and propagates the input remainder bounds.",
+        },
+        certificate: Certification::None {
+            reason: "There is no separate arithmetic certificate for stored series.",
+        },
+        documentation: "Returns the product of the expansions, keeping only coefficients determined by the input precision.",
     },
     Operation {
         name: "coefficient_of",

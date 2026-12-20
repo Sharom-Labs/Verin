@@ -55,7 +55,7 @@ impl RegistryBuilder {
                     cacheable,
                     cache_when,
                     pending_facts,
-                    observes_first,
+                    structural_prefix,
                 } = operations[*number as usize];
                 OperationEntry {
                     implementation,
@@ -63,7 +63,7 @@ impl RegistryBuilder {
                     cacheable,
                     cache_when,
                     pending_facts,
-                    observes_first,
+                    structural_prefix,
                 }
             })
             .collect();
