@@ -79,3 +79,14 @@ fn gcd_of_high_powers_does_not_require_expanding_coprime_bases() {
         Ok(())
     });
 }
+
+#[test]
+fn shifted_nonlinear_cofactors_share_only_their_rational_content() {
+    with_ctx(|ctx| {
+        let left = parse(ctx, "(x^2-1)*(2*x*y+6)");
+        let right = parse(ctx, "(x^2-1)*(2*x*y-12)");
+        let expected = parse(ctx, "2*x^2-2");
+        assert_eq!(text(ctx, gcd(ctx, left, right)?), text(ctx, expected));
+        Ok(())
+    });
+}

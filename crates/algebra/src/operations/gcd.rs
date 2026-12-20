@@ -93,10 +93,11 @@ fn polynomial_gcd(
     Ok((result, Some(payload)))
 }
 
-/// For `d·a^m` and `d·b^n` with nonassociate affine bases, no factor of
-/// either primitive base can divide the other. Read the bases before
-/// expanding their powers, and expand the shared product only as output.
-// Keep the uncommon factored-input path out of the expanded-polynomial path.
+/// In `d·a^m` and `d·b^n`, keep `d` without expanding either input
+/// when the other factors are known to be coprime over the rationals:
+/// distinct primitive affine bases, or bases that differ by a nonzero
+/// constant. Expand the common factor only as output.
+// Keep factored-input handling out of the expanded-polynomial path.
 #[inline(never)]
 fn shared_factor(
     ctx: &Ctx<'_>,
@@ -135,22 +136,28 @@ fn shared_factor(
     } else {
         return Ok(None);
     };
-    // Skip this path unless it avoids expanding a power on both sides.
-    let Some((left_base, m)) = positive_power(ctx, left_factor)? else {
-        return Ok(None);
-    };
-    let Some((right_base, n)) = positive_power(ctx, right_factor)? else {
-        return Ok(None);
+    let (left_base, m, right_base, n, shifted) = match (
+        positive_power(ctx, left_factor)?,
+        positive_power(ctx, right_factor)?,
+    ) {
+        (Some((a, m)), Some((b, n))) => (a, m, b, n, false),
+        (None, None) if differ_by_constant(ctx, left_factor, right_factor)? => {
+            (left_factor, 1, right_factor, 1, true)
+        }
+        _ => return Ok(None),
     };
     let mut parts = read_primitive(ctx, generators, &[left_base, right_base])?.into_iter();
     let ((a_content, a_primitive), (b_content, b_primitive)) = (
         parts.next().expect("left base"),
         parts.next().expect("right base"),
     );
-    if a_primitive.total_degree() != Some(1) || b_primitive.total_degree() != Some(1) {
-        return Ok(None);
-    }
-    if positive_leading(a_primitive) == positive_leading(b_primitive) {
+    // A degree-one primitive polynomial is irreducible. Two of them
+    // share a factor only if they are associates.
+    if !shifted
+        && (a_primitive.total_degree() != Some(1)
+            || b_primitive.total_degree() != Some(1)
+            || positive_leading(a_primitive) == positive_leading(b_primitive))
+    {
         return Ok(None);
     }
     let (common_content, common_primitive) = read_primitive(ctx, generators, &[common])?.remove(0);
@@ -160,6 +167,42 @@ fn shared_factor(
     Ok(Some(
         Builder::new(ctx, generators)?.integer(&content, &positive_leading(common_primitive))?,
     ))
+}
+
+/// Two sums with the same nonconstant part and different constant terms.
+/// Any common polynomial divisor also divides their nonzero difference.
+fn differ_by_constant(ctx: &Ctx<'_>, left: Expr, right: Expr) -> Result<bool, Error> {
+    let NodeView::Call {
+        function: f,
+        arguments: a,
+    } = ctx.view(left)?
+    else {
+        return Ok(false);
+    };
+    if f != BuiltinFunction::Add.id() {
+        return Ok(false);
+    }
+    let NodeView::Call {
+        function: g,
+        arguments: b,
+    } = ctx.view(right)?
+    else {
+        return Ok(false);
+    };
+    let (Some((&a0, a_tail)), Some((&b0, b_tail))) = (a.split_first(), b.split_first()) else {
+        return Ok(false);
+    };
+    if g != f || a0 == b0 || a_tail != b_tail {
+        return Ok(false);
+    }
+    let literal = |e| -> Result<Option<Rational>, Error> {
+        Ok(match ctx.view(e)? {
+            NodeView::Integer(n) => Some(Rational::from_integer(n.clone())),
+            NodeView::Rational(q) => Some(q.clone()),
+            _ => None,
+        })
+    };
+    Ok(matches!((literal(a0)?, literal(b0)?), (Some(a), Some(b)) if a != b))
 }
 
 fn positive_power(ctx: &Ctx<'_>, e: Expr) -> Result<Option<(Expr, i64)>, Error> {
