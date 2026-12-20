@@ -115,7 +115,8 @@ def _solution_set(text: str) -> str:
             separators.append(i)
     if level or len(separators) != 2:
         raise ValueError("expected equations, variables and set")
-    return _pretty_wolfram(text[separators[1]+1:-1].replace("ImageSet(", "verinImageSet("))
+    printed = text[separators[1]+1:-1].replace("ImageSet(", "verinImageSet(").replace("√(", "sqrt(")
+    return _pretty_wolfram(re.sub(r"√(\d+)", r"sqrt(\1)", printed))
 
 
 def _conditional_solutions(verin_result: str, *, cubic_fit: bool = False) -> str:
@@ -287,6 +288,20 @@ def check_code(kind: str, verin_result: str | None) -> str:
         return (f'cv = ToExpression[{_quote(converted)}]; cs = {read}; '
                 'ok = StringQ[r] && cs =!= $Failed && cv === f && cs === f; '
                 'detail = If[ok, "both print the input expression", "output did not round-trip"];')
+    if kind in ("nilpotent_conditions", "exact_finite_solutions"):
+        try:
+            if kind == "exact_finite_solutions":
+                code = _solution_set(verin_result)
+                return (f"cs = ToExpression[{_quote(code)}]; cs = Flatten[{{#}}] & /@ cs; ms = vs /. r; "
+                        "ok = MatrixQ[cs] && MatrixQ[ms] && Dimensions[cs] === Dimensions[ms] && "
+                        "Sort[RootReduce[cs]] === Sort[RootReduce[ms]]; "
+                        'detail = If[ok, "identical exact solution sets", "solution values or cardinality differ"];')
+            code = _pretty_wolfram(verin_result)
+        except ValueError as error:
+            return f'ok = False; detail = {_quote(str(error))};'
+        return (f"cs = ToExpression[{_quote(code)}]; "
+                "ok = TrueQ[Reduce[Xor[And @@ Thread[r == ConstantArray[0, Length[r]]], cs], {x,y,z}, Complexes] === False]; "
+                'detail = If[ok, "equivalent conditions over the complexes", "nilpotence conditions differ"];')
     if kind == "gait_fingerprint":
         try:
             # Here the bars are unnested real absolute values. Do not use

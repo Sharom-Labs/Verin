@@ -73,6 +73,9 @@ def linear_algebra(operation: str, letter: str) -> dict:
         return item(m + " o4 = {1, 1, 1, 1};", "LinearSolve[m, o4]",
                     notes="generic solution; Verin adds det != 0 as a condition")
     m = f"m = {matrix(six(letter))};"
+    if operation == "is_nilpotent" and letter == "d":
+        return item(m, "Most[CoefficientList[CharacteristicPolynomial[m, lambda], lambda]]",
+                    "nilpotent_conditions", "all non-leading characteristic coefficients must vanish")
     bodies = {
         "determinant": ("Det[m]", ""),
         "characteristic_polynomial": ("CharacteristicPolynomial[m, lambda]",
@@ -345,7 +348,7 @@ def series(name: str) -> dict | None:
         calls = ", ".join(f"(Normal[Series[{scale_puiseux(e)}, {{t, 0, {n.split('/')[0]}}}]] /. t -> a^(1/15))"
                           if isinstance(n, str) and n.endswith("/15") else
                           f"Normal[Series[{_wolfram_calls(e)}, {{a, 0, {n}}}]]" for e, n in items)
-        return item("", "{" + calls + "}", "verin", "Puiseux items: Series to the same inclusive order")
+        return item("", "{" + calls + "}", "structural_values", "Puiseux items: Series to the same inclusive order")
     if name in SERIES_ITEMS:
         e, n = items[SERIES_ITEMS[name]]
         if isinstance(n, str) and n.endswith("/15"):
@@ -435,7 +438,7 @@ def solving(name: str) -> dict | None:
         n = int(match.group(1))
         eqs = ", ".join(f"x{i}^2 + y{i}^2 == 1, x{i} + y{i} == 2" for i in range(n))
         vs = ", ".join([f"x{i}" for i in range(n)] + [f"y{i}" for i in range(n)])
-        return item(f"eqs = {{{eqs}}}; vs = {{{vs}}};", "Solve[eqs, vs]", "solutions")
+        return item(f"eqs = {{{eqs}}}; vs = {{{vs}}};", "Solve[eqs, vs]", "exact_finite_solutions")
     match = re.fullmatch(r"rational_(?:gauss_)?(\d+)", name)
     if match:
         n = int(match.group(1))
@@ -451,7 +454,8 @@ def minimal(name: str) -> dict:
     body = re.search(r'let expr = parse\(\s*"(.*?)",\s*\)\?;', expression, re.S).group(1)
     body = " ".join(body.split()).replace("**", "^")
     return item("p = 4000000*x^3 - 239960000*x^2 + 4782399900*x - 31663998001; "
-                f"e = ({body}) /. {{r1 -> Root[Function[x, p], 1], r2 -> Root[Function[x, p], 2]}};",
+                f"With[{{polynomial = p /. x -> Slot[1]}}, "
+                f"e = ({body}) /. {{r1 -> Root[Function[polynomial], 1], r2 -> Root[Function[polynomial], 2]}}];",
                 "MinimalPolynomial[e, x]", "verin",
                 "roots 1 and 2 of the cubic in Mathematica's order (smallest real first)")
 
