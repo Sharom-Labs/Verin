@@ -90,12 +90,6 @@ pub trait IntegrationOperations {
 macro_rules! methods { () => {
     fn integrate(&self, expression: Expr, variable: Expr, options: IntegrateOptions) -> Result<Expr, Error> {
         let IntegrateOptions { method, over, budget } = options;
-        if over.is_some() { return lazy_call(self, &INTEGRATE, vec![
-            Value::Expr(expression),
-            Value::Expr(variable),
-            Value::Text(method.name().to_owned()),
-            over.unwrap_or(Value::Nothing),
-        ], budget); }
         let result = self.typed_call(&INTEGRATE, &[
             Value::Expr(expression),
             Value::Expr(variable),

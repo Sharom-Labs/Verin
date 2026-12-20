@@ -77,6 +77,62 @@ impl Reader<'_, '_> {
         })
     }
 
+    /// Small inverses often contain literal complex entries. Read them
+    /// without building and combining a separate polynomial for each part.
+    pub(crate) fn read_inverse_entry(&mut self, e: Expr) -> Result<Option<Terms>, Error> {
+        if let NodeView::Call {
+            function,
+            arguments: &[first, second],
+        } = self.ctx.view(e)?
+            && let Some(coefficient) = literal(self.ctx, first)?
+        {
+            if function == BuiltinFunction::Add.id()
+                && let Some(im) = self.imaginary_part(second)?
+            {
+                return Ok(Some(constant(coefficient, im)));
+            }
+            if function == BuiltinFunction::Multiply.id() && self.unit(second)? {
+                return Ok(Some(constant(Rational::ZERO, coefficient)));
+            }
+        }
+        self.read(e)
+    }
+
+    /// A literal imaginary coefficient, not a general product to expand.
+    fn imaginary_part(&mut self, e: Expr) -> Result<Option<Rational>, Error> {
+        if self.unit(e)? {
+            return Ok(Some(Rational::ONE));
+        }
+        if let NodeView::Call {
+            function,
+            arguments: &[coefficient, unit],
+        } = self.ctx.view(e)?
+            && function == BuiltinFunction::Multiply.id()
+            && let Some(coefficient) = literal(self.ctx, coefficient)?
+            && self.unit(unit)?
+        {
+            return Ok(Some(coefficient));
+        }
+        Ok(None)
+    }
+
+    fn unit(&mut self, e: Expr) -> Result<bool, Error> {
+        if self.imaginary == Some(e) {
+            return Ok(true);
+        }
+        if let NodeView::Call {
+            function,
+            arguments: &[base, exponent],
+        } = self.ctx.view(e)?
+            && function == BuiltinFunction::Power.id()
+            && is_imaginary_unit(self.ctx, base, exponent)?
+        {
+            self.imaginary = Some(e);
+            return Ok(true);
+        }
+        Ok(false)
+    }
+
     /// `e` as one variable: a symbol, or an opaque generator (a call of a
     /// function other than `+`, `·`, and powers, or an application such
     /// as `q(t)` or `f′(t)`). Generators are independent indeterminates:
@@ -167,6 +223,14 @@ impl Reader<'_, '_> {
     }
 }
 
+fn literal(ctx: &Ctx<'_>, e: Expr) -> Result<Option<Rational>, Error> {
+    Ok(match ctx.view(e)? {
+        NodeView::Integer(value) => Some(Rational::from_integer(value.clone())),
+        NodeView::Rational(value) => Some(value.clone()),
+        _ => None,
+    })
+}
+
 /// `(-1)^(1/2)`.
 fn is_imaginary_unit(ctx: &Ctx<'_>, base: Expr, exponent: Expr) -> Result<bool, Error> {
     let half = matches!(ctx.view(exponent)?, NodeView::Rational(q)
@@ -237,7 +301,10 @@ pub(crate) fn include_denominators(
 ) -> Result<(), Error> {
     for (re, im) in terms.values() {
         for part in [re, im] {
-            *lcm = lcm_of(lcm, part.denominator(), ctx)?;
+            let denominator = part.denominator();
+            if denominator != &Integer::ONE {
+                *lcm = lcm_of(lcm, denominator, ctx)?;
+            }
         }
     }
     Ok(())
@@ -245,9 +312,6 @@ pub(crate) fn include_denominators(
 
 fn lcm_of(a: &Integer, b: &Integer, ctx: &Ctx<'_>) -> Result<Integer, Error> {
     let run = ctx.run();
-    if b == &Integer::ONE {
-        return Ok(a.clone());
-    }
     if a == &Integer::ONE {
         return Ok(b.clone());
     }

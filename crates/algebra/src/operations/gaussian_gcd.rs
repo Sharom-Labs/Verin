@@ -5,7 +5,7 @@
 //! times the gcd of the primitive parts, its leading coefficient with a
 //! positive real part and a nonnegative imaginary part.
 
-use verin_kernel::{Ctx, Error, Expr, Integer};
+use verin_kernel::{BuiltinFunction, Ctx, Error, Expr, Integer, NodeView};
 use verin_polynomials::{
     MonomialOrder, MultivariateGaussianPolynomial as GaussianPolynomial,
     MultivariateIntegerPolynomial,
@@ -22,6 +22,11 @@ pub(crate) fn gaussian_gcd(
     left: Expr,
     right: Expr,
 ) -> Result<(Expr, Option<Vec<Expr>>), Error> {
+    if !ctx.recording()
+        && let Some(result) = shared_factor(ctx, generators, index, left, right)?
+    {
+        return Ok((result, None));
+    }
     let run = ctx.run();
     let a = to_polynomial(ctx, generators, left)?;
     let b = to_polynomial(ctx, generators, right)?;
@@ -57,4 +62,115 @@ pub(crate) fn gaussian_gcd(
         payload.push(to_expression(ctx, generators, &polynomial)?);
     }
     Ok((result, Some(payload)))
+}
+
+/// Keep a shared factor without expanding the inputs if the two remaining
+/// factors are coprime. A common leading integer, flattened by multiplication,
+/// also belongs to the result.
+#[inline(never)]
+fn shared_factor(
+    ctx: &Ctx<'_>,
+    generators: &Generators,
+    index: usize,
+    left: Expr,
+    right: Expr,
+) -> Result<Option<Expr>, Error> {
+    let (Some(a), Some(b)) = (product(ctx, left)?, product(ctx, right)?) else {
+        return Ok(None);
+    };
+    let (a, b, scale) = match (a, b) {
+        ([a, b], [c, d]) => ([*a, *b], [*c, *d], None),
+        ([n, a, b], [m, c, d]) if n == m && matches!(ctx.view(*n)?, NodeView::Integer(_)) => {
+            ([*a, *b], [*c, *d], Some(*n))
+        }
+        _ => return Ok(None),
+    };
+    let (common, left, right) = match (a, b) {
+        ([a, b], [c, d]) if a == c => (a, b, d),
+        ([a, b], [c, d]) if a == d => (a, b, c),
+        ([a, b], [c, d]) if b == c => (b, a, d),
+        ([a, b], [c, d]) if b == d => (b, a, c),
+        _ => return Ok(None),
+    };
+    if left == right {
+        return Ok(None);
+    }
+    let read = |e| to_gaussian(ctx, &to_polynomial(ctx, generators, e)?, index);
+    let (left_denominator, left) = read(left)?;
+    let (right_denominator, right) = read(right)?;
+    if left_denominator != Integer::ONE
+        || right_denominator != Integer::ONE
+        || !coprime_cofactors(&left, &right)
+    {
+        return Ok(None);
+    }
+    let common = if let Some(scale) = scale {
+        ctx.multiply(scale, common)?
+    } else {
+        common
+    };
+    let (denominator, common) = read(common)?;
+    let result = from_gaussian(ctx, &common.normalized(), index, &denominator)?;
+    Ok(Some(to_expression(ctx, generators, &result)?))
+}
+
+fn product<'a>(ctx: &Ctx<'a>, e: Expr) -> Result<Option<&'a [Expr]>, Error> {
+    Ok(match ctx.view(e)? {
+        NodeView::Call {
+            function,
+            arguments,
+        } if function == BuiltinFunction::Multiply.id() => Some(arguments),
+        _ => None,
+    })
+}
+
+/// If both cofactors have the form `u*t + r` with the same Gaussian unit
+/// `u` and different `t`-free parts `r`, their difference is nonzero and
+/// independent of `t`. A common divisor must then be independent of `t`
+/// and must divide its coefficient `u`, so it is a unit.
+fn coprime_cofactors(left: &GaussianPolynomial, right: &GaussianPolynomial) -> bool {
+    if left == right {
+        return false;
+    }
+    let parts = [
+        left.real(),
+        left.imaginary(),
+        right.real(),
+        right.imaginary(),
+    ];
+    for (left_part, right_part) in [(0, 2), (1, 3)] {
+        for (monomial, coefficient) in parts[left_part].terms() {
+            if !matches!(coefficient.to_i64(), Some(-1 | 1)) {
+                continue;
+            }
+            let mut support = monomial
+                .exponents()
+                .iter()
+                .enumerate()
+                .filter(|&(_, e)| *e != 0);
+            let Some((variable, &1)) = support.next() else {
+                continue;
+            };
+            if support.next().is_some() {
+                continue;
+            }
+            if parts.iter().enumerate().all(|(part, polynomial)| {
+                let mut dependent = polynomial
+                    .terms()
+                    .iter()
+                    .filter(|(m, _)| m.exponents()[variable] != 0);
+                if (part == left_part || part == right_part)
+                    && !dependent
+                        .next()
+                        .is_some_and(|(m, c)| m == monomial && c == coefficient)
+                {
+                    return false;
+                }
+                dependent.next().is_none()
+            }) {
+                return true;
+            }
+        }
+    }
+    false
 }

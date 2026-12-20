@@ -1,7 +1,7 @@
 //! FGLM's shape-position case. The last variable is a cyclic vector
 //! generator when its powers span the quotient. Work with Krylov columns
-//! scaled to integer vectors and solve the dependencies together by exact
-//! fraction-free elimination. A singular Krylov matrix is not a failure of
+//! scaled to integer vectors and solve the dependencies together over
+//! the integers, normalizing augmented rows on wider systems. A singular Krylov matrix is not a failure of
 //! FGLM: the general change of order can still proceed.
 
 use verin_arithmetic::{Integer, Rational};
@@ -115,7 +115,7 @@ pub(super) fn basis(
         powers.push(Column::from_rationals(&image, run)?);
     }
     let Some(Solution {
-        determinant,
+        denominator,
         numerators: solutions,
     }) = solve(&powers, n, run)?
     else {
@@ -128,7 +128,7 @@ pub(super) fn basis(
         .skip(1)
         .chain(solutions.iter().enumerate().take(1))
     {
-        let divisor = determinant.multiply(&powers[n + j].denominator, run)?;
+        let divisor = denominator.multiply(&powers[n + j].denominator, run)?;
         let mut row = vec![0; width];
         let mut poly = Sparse::with_capacity(width, n + 1);
         let (variable, degree) = if j == 0 {
@@ -155,13 +155,18 @@ pub(super) fn basis(
 }
 
 struct Solution {
-    /// The common denominator of the solutions, equal to the signed last pivot.
-    determinant: Integer,
+    /// A nonzero common denominator for all solution columns.
+    denominator: Integer,
     numerators: Vec<Vec<Integer>>,
 }
 
 /// Solve the first n columns against every remaining column.
 fn solve(columns: &[Column], n: usize, run: &Run) -> Result<Option<Solution>, PolynomialError> {
+    // On wider Krylov systems, removing row content costs less than
+    // multiplying and dividing the much larger unnormalized minors.
+    if n >= 32 {
+        return primitive_solve(columns, n, run);
+    }
     let mut rows: Vec<Vec<_>> = (0..n)
         .map(|i| columns.iter().map(|c| c.numerators[i].clone()).collect())
         .collect();
@@ -203,8 +208,95 @@ fn solve(columns: &[Column], n: usize, run: &Run) -> Result<Option<Solution>, Po
         solutions.push(solution);
     }
     Ok(Some(Solution {
-        determinant: last,
+        denominator: last,
         numerators: solutions,
+    }))
+}
+
+/// Fraction-free elimination with the content of each augmented row
+/// removed. Scaling an equation by a nonzero rational preserves its
+/// solutions and can bound intermediate coefficients independently of
+/// the unreduced minors of the Krylov matrix.
+fn primitive_solve(
+    columns: &[Column],
+    n: usize,
+    run: &Run,
+) -> Result<Option<Solution>, PolynomialError> {
+    use super::coefficients::{Coefficients, Integers};
+
+    let ring = Integers { run };
+    let mut rows: Vec<Vec<_>> = (0..n)
+        .map(|i| columns.iter().map(|c| c.numerators[i].clone()).collect())
+        .collect();
+    for k in 0..n {
+        run.check()?;
+        let Some(pivot) = (k..n)
+            .filter(|&i| !rows[i][k].is_zero())
+            .min_by_key(|&i| rows[i][k].bit_length())
+        else {
+            return Ok(None);
+        };
+        rows.swap(k, pivot);
+        let (above, below) = rows.split_at_mut(k + 1);
+        let pivot = &above[k];
+        for row in below {
+            let coefficient = std::mem::replace(&mut row[k], Integer::ZERO);
+            if coefficient.is_zero() {
+                continue;
+            }
+            let (scale, multiplier) = ring.elimination(&coefficient, &pivot[k])?;
+            let mut content = Integer::ZERO;
+            for j in k + 1..columns.len() {
+                row[j] = ring
+                    .scale(scale.as_ref(), &row[j])?
+                    .subtract(&pivot[j].multiply(&multiplier, run)?);
+                if content != Integer::ONE && !row[j].is_zero() {
+                    content = content.gcd(&row[j], run)?;
+                }
+            }
+            if content > Integer::ONE {
+                for value in &mut row[k + 1..] {
+                    *value = quotient(value, &content, run)?;
+                }
+            }
+        }
+    }
+    let width = columns.len() - n;
+    let mut solution = vec![Integer::ZERO; n * width];
+    let mut denominator = Integer::ONE;
+    for i in (0..n).rev() {
+        run.check()?;
+        let mut current = Vec::with_capacity(width);
+        for rhs in 0..width {
+            let mut value = rows[i][n + rhs].multiply(&denominator, run)?;
+            for j in i + 1..n {
+                value = value.subtract(&rows[i][j].multiply(&solution[j * width + rhs], run)?);
+            }
+            current.push(value);
+        }
+        // Do not multiply the common denominator by factors of the
+        // pivot that already divide every new numerator.
+        let mut factor = rows[i][i].abs();
+        for value in &current {
+            if factor == Integer::ONE {
+                break;
+            }
+            factor = factor.gcd(value, run)?;
+        }
+        let pivot = quotient(&rows[i][i], &factor, run)?;
+        denominator = denominator.multiply(&pivot, run)?;
+        for value in &mut solution[(i + 1) * width..] {
+            *value = value.multiply(&pivot, run)?;
+        }
+        for (out, value) in solution[i * width..(i + 1) * width].iter_mut().zip(current) {
+            *out = quotient(&value, &factor, run)?;
+        }
+    }
+    Ok(Some(Solution {
+        denominator,
+        numerators: (0..width)
+            .map(|j| (0..n).map(|i| solution[i * width + j].clone()).collect())
+            .collect(),
     }))
 }
 

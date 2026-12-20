@@ -1,4 +1,4 @@
-"""Run a model extraction under the shared lock, with separately timed stages."""
+"""Run worktree-local Charon, then serialize Aeneas and model checking."""
 
 import argparse
 import os
@@ -29,7 +29,8 @@ def extract(step, flags, transform, description):
     cwd = ROOT / "crates" / package.removeprefix("verin-")
     (ROOT / "target").mkdir(exist_ok=True)
     environment = artifact_cache(dict(os.environ))
-    with machine_lock("extract"), TemporaryDirectory(dir=ROOT / "target") as directory:
+    # Charon and its LLBC use this worktree's build output and temporary files.
+    with TemporaryDirectory(dir=ROOT / "target") as directory:
         work = Path(directory)
         llbc = work / "model.llbc"
         charon = time.perf_counter()
@@ -45,19 +46,20 @@ def extract(step, flags, transform, description):
             if passed_before(args.gate_cache, entry, key):
                 print(f"Charon {charon_seconds:.3f}s; Aeneas skipped: LLBC unchanged since a passing check")
                 return
-        aeneas = time.perf_counter()
-        subprocess.run(["aeneas", "-backend", "lean", llbc, "-dest", work],
-                       env=environment, check=True)
-        compare = time.perf_counter()
-        model = transform((work / "Model.lean").read_text(encoding="utf-8"))
-        if args.check:
-            if not output.exists() or output.read_text(encoding="utf-8") != model:
-                raise SystemExit(f"Stale {output}; run just {step}")
-        else:
-            output.parent.mkdir(parents=True, exist_ok=True)
-            output.write_text(model, encoding="utf-8", newline="\n")
-        compare_seconds = time.perf_counter() - compare
-        if key is not None and key == llbc_fingerprint(step, llbc):
-            record_pass(args.gate_cache, entry, key)
-        print(f"Charon {charon_seconds:.3f}s; Aeneas {compare - aeneas:.3f}s; "
-              f"link and compare {compare_seconds:.3f}s")
+        with machine_lock("extract"):
+            aeneas = time.perf_counter()
+            subprocess.run(["aeneas", "-backend", "lean", llbc, "-dest", work],
+                           env=environment, check=True)
+            compare = time.perf_counter()
+            model = transform((work / "Model.lean").read_text(encoding="utf-8"))
+            if args.check:
+                if not output.exists() or output.read_text(encoding="utf-8") != model:
+                    raise SystemExit(f"Stale {output}; run just {step}")
+            else:
+                output.parent.mkdir(parents=True, exist_ok=True)
+                output.write_text(model, encoding="utf-8", newline="\n")
+            compare_seconds = time.perf_counter() - compare
+            if key is not None and key == llbc_fingerprint(step, llbc):
+                record_pass(args.gate_cache, entry, key)
+            print(f"Charon {charon_seconds:.3f}s; Aeneas {compare - aeneas:.3f}s; "
+                  f"link and compare {compare_seconds:.3f}s")
