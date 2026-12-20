@@ -28,7 +28,7 @@ pub use piecewise::register_piecewise_distribution;
 
 use verin_kernel::{
     BuiltinFunction, Commutativity, Decorations, Error, Expr, FunctionDescriptor,
-    FunctionProperties, Identity, RegistrationError, RegistryBuilder, RuleOutcome,
+    FunctionProperties, Identity, PropertyValue, RegistrationError, RegistryBuilder, RuleOutcome,
 };
 
 /// The per-function property (`PropertyValue::Flag(true)`) of a total
@@ -107,6 +107,10 @@ pub fn register(builder: &mut RegistryBuilder) -> Result<(), RegistrationError> 
             _ => {}
         }
         builder.builtin_function(function, descriptor)?;
+        if matches!(function, Add | Multiply | Power) {
+            let key = builder.property_key("canonical_polynomial_arithmetic");
+            builder.function_property(function.id(), key, PropertyValue::Flag(true))?;
+        }
     }
     factorial::register(builder)?;
     piecewise::register(builder)?;

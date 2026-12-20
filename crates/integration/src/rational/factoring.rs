@@ -17,6 +17,16 @@ pub(crate) trait Factoring: Field {
         p: &Polynomial<Self::Element>,
     ) -> Result<Vec<Polynomial<Self::Element>>, Error>;
 
+    /// Direct residues when the denominator splits into linear poles.
+    fn linear_pole_terms(
+        &self,
+        _a: &Polynomial<Self::Element>,
+        _d: &Polynomial<Self::Element>,
+        _derivative: &Polynomial<Self::Element>,
+    ) -> Result<Option<Vec<super::LogarithmTerm<Self::Element>>>, Error> {
+        Ok(None)
+    }
+
     /// Runs `body` without collecting conditions on the parameters (for
     /// intermediate values that never reach the answer).
     fn without_conditions<R>(&self, body: impl FnOnce() -> R) -> R {
@@ -25,6 +35,15 @@ pub(crate) trait Factoring: Field {
 }
 
 impl Factoring for RationalField<'_, '_> {
+    fn linear_pole_terms(
+        &self,
+        a: &Polynomial<Rational>,
+        d: &Polynomial<Rational>,
+        derivative: &Polynomial<Rational>,
+    ) -> Result<Option<Vec<super::LogarithmTerm<Rational>>>, Error> {
+        super::linear_poles::terms(self, a, d, derivative)
+    }
+
     fn irreducible_factors(
         &self,
         p: &Polynomial<Rational>,

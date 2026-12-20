@@ -70,3 +70,21 @@ fn expand_collects_coefficients_beyond_the_construction_budget() {
         Ok(())
     });
 }
+
+#[test]
+fn an_expanded_integer_polynomial_has_the_same_canonical_form_as_its_written_terms() {
+    with_ctx(|ctx| {
+        // Mixed plain symbols, powers, unit coefficients, and negative
+        // coefficients give distinct structural orders within the sum.
+        let factored = parse(ctx, "(x+y-1)^5");
+        let written = parse(
+            ctx,
+            "x^5+5*x^4*y+10*x^3*y^2+10*x^2*y^3+5*x*y^4+y^5 \
+            -5*x^4-20*x^3*y-30*x^2*y^2-20*x*y^3-5*y^4 \
+            +10*x^3+30*x^2*y+30*x*y^2+10*y^3-10*x^2-20*x*y-10*y^2+5*x+5*y-1",
+        );
+        assert_eq!(expand(ctx, factored)?, written);
+        assert_eq!(expand(ctx, written)?, written);
+        Ok(())
+    });
+}
