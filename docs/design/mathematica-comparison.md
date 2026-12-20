@@ -39,7 +39,7 @@ package loading, or printing.
   run, the result cache off, one unmeasured warm-up run, then the measured
   region read with the process's hardware counters (`proc_pid_rusage`), the
   empty-region floor subtracted. Inputs are parsed or built before the region.
-  Verin is single-threaded today.
+  The real-workload comparison requests one Verin worker.
 - **Mathematica (Wolfram Engine 15.0, `$ProcessorCount` 8):** the kernel reads
   its own process-wide counters (all threads) through `ForeignFunctionLoad` of
   `proc_pid_rusage` around each call, so kernel startup (about 13 billion
@@ -52,7 +52,8 @@ package loading, or printing.
   second above about 4 GHz show that Mathematica used more than one core.
 - **Pairing:** each size runs as a Verin process, then the same calls in one
   persistent kernel (one kernel per sweep), and again for a second round when
-  the size is cheap; medians over all samples.
+  the size is cheap. The workload comparison pairs passes through the same
+  corpus, with one persistent Wolfram kernel. Counts are medians.
 - **Validation** (`just bench-mathematica validate`): the floor, linearity
   (two and four back-to-back calls in one region cost two and four times one),
   the whole-process count (`/usr/bin/time -l` on a kernel running the call four
@@ -66,8 +67,8 @@ package loading, or printing.
 
 **Same question, faithful translation.** Inputs are generated once as text and
 read by both systems (`just/mathematica_inputs.py`), or, for workloads, built
-in Wolfram Language from the Rust programs' own constant tables
-(`just/mathematica_workloads.py`), so they cannot drift. Each operation maps
+in Wolfram Language using the Rust programs' constant tables where available
+(`just/mathematica_workloads.py`). Each operation maps
 to the closest built-in: `expand` → `Expand`, `factor` → `Factor`, `gcd` →
 `PolynomialGCD`, `groebner_basis` → `GroebnerBasis` with the same
 `MonomialOrder` and variable order, `determinant` → `Det`, `inverse` →
@@ -88,6 +89,7 @@ at two points; they may differ by a constant), series have the same terms,
 solution sets the same size with every Mathematica solution numerically equal
 to one of Verin's, and limits are equal.
 
-**Verdicts** are "Verin N× faster" or "N× slower" by instructions. Items
-where both sides take well under a second are correctness rows, not speed
-rows; totals are over heavy items only.
+**Verdicts** are "Verin N× faster" or "N× slower" by instructions.
+Failed checks and timeouts have no verdict. Very small measurements can be
+sensitive to the size and variability of the floor; they should not drive
+priorities. The report also gives totals over checked heavy workload rows.

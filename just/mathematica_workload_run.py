@@ -98,6 +98,25 @@ def check_code(kind: str, verin_result: str | None) -> str:
                 "detail = If[ok, \"both checked against the shared derivative\", \"derivative check did not pass\"];")
     if verin_result is None:
         return 'ok = Missing["no Verin result"]; detail = "";'
+    if kind == "sampled_linear_solve":
+        # One-line printing preserves undefined functions such as q1(t),
+        # but the generic text parser does not declare them on re-entry.
+        parts = result_parts(verin_result)
+        if len(parts) != 1:
+            return 'ok = False; detail = "expected one solution matrix";'
+        text = parts[0].replace("·", "*").replace("−", "-")
+        powers = str.maketrans("⁰¹²³⁴⁵⁶⁷⁸⁹⁻", "0123456789-")
+        text = re.sub(r"[⁻⁰¹²³⁴⁵⁶⁷⁸⁹]+", lambda m: "^(" + m[0].translate(powers) + ")", text)
+        try:
+            code = verin.to_wolfram(text)
+        except ValueError as error:
+            return f'ok = False; detail = {_quote(str(error))};'
+        load = f"c = ToExpression[{_quote(code)}]; "
+        return load + ("ok = AllTrue[ps, Function[rules, With[{a = m /. rules, rhs = b /. rules, "
+                       "vc = Flatten[c /. rules], mc = Flatten[r /. rules]}, "
+                       "Det[a] != 0 && Together[vc - mc] === ConstantArray[0, Length[b]] && "
+                       "Together[a . vc - rhs] === ConstantArray[0, Length[b]]]]]; "
+                       "detail = If[ok, \"agree and solve the equations at all three exact points\", \"sample mismatch\"];")
     try:
         parts = [verin.to_wolfram(p) for p in to_code(result_parts(verin_result))]
         if kind == "solutions":
@@ -118,12 +137,6 @@ def check_code(kind: str, verin_result: str | None) -> str:
     if kind == "antiderivative_single":
         return load + valid + ("ok = valid[f, First[r]] && valid[f, c]; "
                                "detail = ToString[{First[r], c}, InputForm];")
-    if kind == "sampled_linear_solve":
-        return load + ("ok = AllTrue[ps, Function[rules, With[{a = m /. rules, rhs = b /. rules, "
-                       "vc = Flatten[c /. rules], mc = Flatten[r /. rules]}, "
-                       "Det[a] != 0 && Together[vc - mc] === ConstantArray[0, Length[b]] && "
-                       "Together[a . vc - rhs] === ConstantArray[0, Length[b]]]]]; "
-                       "detail = If[ok, \"agree and solve the equations at all three exact points\", \"sample mismatch\"];")
     if kind == "unit":
         return load + ("q = Together[r / c]; ok = r === c || MemberQ[{1, -1, I, -I}, q]; "
                        "detail = ToString[q, InputForm];")
@@ -141,7 +154,7 @@ def check_code(kind: str, verin_result: str | None) -> str:
                        "detail = ToString[{Length[r], Length[cv]}];")
     if kind == "rank":
         return load + "ok = r === c; detail = ToString[{r, c}];"
-    return load + ("ok = Quiet@Check[AllTrue[Flatten[{Together[ExpandAll[r - c]]}], PossibleZeroQ], False]; "
+    return load + ("ok = r === c || Quiet@Check[AllTrue[Flatten[{Together[ExpandAll[r - c]]}], PossibleZeroQ], False]; "
                    "detail = If[ok, \"equal\", StringTake[ToString[r, InputForm], UpTo[200]]];")
 
 
@@ -156,7 +169,7 @@ def wolfram_batch(items: list[tuple[str, dict, str | None]], repeats: int) -> st
             f"TimeConstrained[Block[{{c, q, cs, ms, cv}}, {check_code(translation['check'], verin_result)}], "
             "60, (ok = False; detail = \"check timeout\")]]; "
             f"verinEmit[<|\"key\" -> {_quote(key)}, \"samples\" -> samples, "
-            f"\"ok\" -> If[MissingQ[ok], ToString[ok], ok], \"detail\" -> StringTake[ToString[detail], UpTo[300]]|>]];"
+            f"\"ok\" -> If[MissingQ[ok], ToString[ok], TrueQ[ok]], \"detail\" -> StringTake[ToString[detail], UpTo[300]]|>]];"
         )
     return "\n".join(lines)
 

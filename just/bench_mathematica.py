@@ -50,7 +50,7 @@ def wolfram_script(item: dict, warm: dict | None, verin_result: dict, reps: int,
     lines.append(f"{{samples, r}} = verinMeasure[{item['body']}, {reps}, 0, {limit}, {stop}];")
     lines.append(f"If[r === $Aborted, ok = Missing[\"timeout\"]; detail = \"\", "
                  f"{check_code(item['check'], item, verin_result)}];")
-    lines.append('verinEmit[<|"samples" -> samples, "ok" -> If[MissingQ[ok], ToString[ok], ok], '
+    lines.append('verinEmit[<|"samples" -> samples, "ok" -> If[MissingQ[ok], ToString[ok], TrueQ[ok]], '
                  '"detail" -> StringTake[ToString[detail], UpTo[400]], "leaf_count" -> LeafCount[r]|>];')
     return "\n".join(lines)
 
@@ -214,7 +214,7 @@ def main() -> None:
     table.add_argument("--rounds", type=int, default=2, help="paired rounds (Verin, then Mathematica)")
     table.add_argument("--repeats", type=int, default=5, help="measured runs per item and round")
     table.add_argument("--load", type=float, default=8.0, help="wait while the 1-minute load is above this")
-    table.add_argument("--no-wait", action="store_true", help="do not wait for a quiet machine (trial runs only)")
+    table.add_argument("--no-wait", action="store_true", help="ignore load (still wait for gates)")
     table.add_argument("--store", type=Path, default=None, help="write here instead of the default store")
     table.add_argument("--store-references", action="store_true",
                        help="also write mathematica references into benchmarks/workloads/")
