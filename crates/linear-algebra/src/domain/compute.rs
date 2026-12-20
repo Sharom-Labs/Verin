@@ -477,6 +477,8 @@ fn solve_numbers(
             }
         }
         let pivot = entries[k * columns + k].clone();
+        let divide = !previous.is_one();
+        let unit_pivot = pivot.is_one();
         let mut division = Division::new(&previous);
         for row in 0..n {
             if row == k {
@@ -491,14 +493,21 @@ fn solve_numbers(
                 if !subtract && (entry.is_zero() || pivot == previous) {
                     continue;
                 }
-                let top = pivot.multiply(entry, run)?;
+                let top = if unit_pivot {
+                    entry.clone()
+                } else {
+                    pivot.multiply(entry, run)?
+                };
                 let top = if subtract {
                     top.subtract(&left.multiply(above, run)?)
                 } else {
                     top
                 };
-                entries[row * columns + c] =
-                    division.divide_exact(&top, run)?.ok_or_else(not_exact)?;
+                entries[row * columns + c] = if divide {
+                    division.divide_exact(&top, run)?.ok_or_else(not_exact)?
+                } else {
+                    top
+                };
             }
         }
         previous = pivot;

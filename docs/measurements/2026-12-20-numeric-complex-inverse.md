@@ -22,3 +22,15 @@ medians. All answers matched Mathematica on every round.
 C retired 24.9% fewer instructions; it still retires 1.122× Mathematica's
 instructions but takes 0.751× its wall time. A, B and D are symbolic
 controls and their instruction counts changed by less than 0.2%.
+
+## Cartesian entries and unit pivots
+
+Recognizing a rational Cartesian scalar before expanding its sum or product
+avoids intermediate sparse maps. The numeric elimination also skips
+multiplication and exact division by a unit pivot. Three alternating
+comparison rounds with 12 samples per side per round matched Mathematica
+exactly on inverse A–D. Relative to `d93477d5`, inverse C went from
+302,902 to 270,820 instructions, and from 21.29 to 18.63 µs. Mathematica
+used 269,976 instructions and 28.00 µs. The remaining instruction
+difference is +0.31%; the A, B and D instruction controls changed by less
+than 0.5%.
