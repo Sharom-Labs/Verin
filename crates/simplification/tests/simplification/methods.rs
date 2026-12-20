@@ -52,6 +52,20 @@ fn exponentials_and_logarithms() {
 }
 
 #[test]
+#[ignore = "slow: searches the default method portfolio on a nested trigonometric term"]
+fn search_simplifies_the_log_of_a_scaled_pythagorean_sum() {
+    with_ctx(|ctx| {
+        let input = parse(ctx, "log(2*sin(x)^2 + 2*cos(x)^2)");
+        let options = SimplifyOptions {
+            strategy: SimplifyStrategy::Search,
+            ..Default::default()
+        };
+        assert_eq!(ctx.simplify(input, options)?, parse(ctx, "log(2)"));
+        Ok(())
+    });
+}
+
+#[test]
 fn powers_only_where_valid() {
     assert_eq!(
         simplified(
@@ -211,6 +225,20 @@ fn gamma_recurrence_leaves_unproved_poles_alone() {
         assert_eq!(ctx.simplify(input, options.clone())?, parse(ctx, "1/3"));
         let unknown = parse(ctx, "gamma(x+1)/gamma(x)");
         assert_eq!(ctx.simplify(unknown, options)?, unknown);
+        // Selecting all methods must not turn an inapplicable rational
+        // normalization into an error or remove Gamma's potential poles.
+        for strategy in [SimplifyStrategy::Passes, SimplifyStrategy::Search] {
+            assert_eq!(
+                ctx.simplify(
+                    unknown,
+                    SimplifyOptions {
+                        strategy,
+                        ..Default::default()
+                    }
+                )?,
+                unknown,
+            );
+        }
         Ok(())
     });
 }
