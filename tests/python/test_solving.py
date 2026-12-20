@@ -269,7 +269,10 @@ def test_a_curve_without_proved_coverage_stays_unevaluated():
 
 
 def test_curve_restrictions_remain_local_to_the_parameter():
-    restriction = x.not_equal_to(0) & x.greater_than(2)
-    sol = ((x * y).equal_to(1) & x.greater_than(2)).solve(x, y)
+    u = Symbol("restricted_curve_u", domain=Reals)
+    v = Symbol("restricted_curve_v", domain=Reals)
+    positive = u.greater_than(2)
+    restriction = u.not_equal_to(0) & positive
+    sol = ((u * v).equal_to(1) & positive).solve(u, v)
     assert sol.is_complete
-    assert sol.solution_set == ImageSet((x, 1 / x), x, where=restriction)
+    assert sol.solution_set == ImageSet((u, 1 / u), u, where=restriction)
