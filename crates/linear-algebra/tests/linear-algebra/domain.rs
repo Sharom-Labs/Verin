@@ -455,21 +455,29 @@ fn many_variable_determinants_commute_with_specialization() {
     with_plain_ctx(|ctx| {
         let n = 7;
         let symbols: Vec<Vec<_>> = (0..n)
-            .map(|i| (0..n).map(|j| parse(ctx, &format!("d{i}_{j}"))).collect())
+            .map(|i| {
+                (0..n)
+                    .map(|j| parse(ctx, &format!("d{j}_{}", n - i)))
+                    .collect()
+            })
             .collect();
         let i = parse(ctx, "I");
         let half = parse(ctx, "1/2");
-        for private_variables in [false, true] {
+        for (private_variables, square_free_real) in [(false, false), (true, false), (true, true)] {
             let mut rows = symbols.clone();
-            // Non-uniform denominators, an imaginary coefficient and a variable
-            // occurring in two rows and columns all enter the expanded answer.
+            // The real square-free case still emits both signs and exact
+            // rational coefficients. Also exercise powers and complex entries.
             rows[0][0] = ctx.multiply(rows[0][0], half)?;
-            rows[2][4] = ctx.multiply(rows[2][4], i)?;
+            if !square_free_real {
+                rows[2][4] = ctx.multiply(rows[2][4], i)?;
+            }
             if private_variables {
                 // Sparse monomial entries: skipping forbidden matchings
                 // must not change the sign of any surviving product.
                 rows[2][2] = integer(ctx, 0);
-                rows[4][5] = ctx.power(rows[4][5], integer(ctx, 2))?;
+                if !square_free_real {
+                    rows[4][5] = ctx.power(rows[4][5], integer(ctx, 2))?;
+                }
             } else {
                 rows[4][5] = ctx.add(rows[4][5], symbols[3][2])?;
             }

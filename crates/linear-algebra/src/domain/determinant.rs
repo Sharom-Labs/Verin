@@ -5,7 +5,10 @@
 
 use std::collections::{HashMap, hash_map::Entry};
 
-use verin_kernel::{BuiltinFunction, Ctx, Error, ErrorKind, Expr, Integer, Rational};
+use verin_kernel::{
+    BuiltinFunction, CanonicalPolynomialCalls, Ctx, Error, ErrorKind, Expr, FactBits, Integer,
+    NodeKind, Rational,
+};
 
 use super::read::include_denominators;
 use super::read::{Reader, Terms};
@@ -32,11 +35,23 @@ pub(super) fn wide(
         reader,
         terms: entries,
     } = read;
-    let Some(layout) = Layout::new(&entries, n, reader.variables.len()) else {
+    let Some(mut layout) = Layout::new(&entries, n, reader.variables.len()) else {
         return Ok(None);
     };
     let Some(work) = product_bounds(&entries, n) else {
         return Ok(None);
+    };
+    let all = work.len() - 1;
+    let canonical = if work[all] >= 1024
+        && reader.imaginary.is_none()
+        && layout.widths.iter().all(|&width| width == 1)
+        && let Some(calls) = ctx.canonical_polynomial_calls()
+        && finite_symbols(ctx, &reader.variables)?
+    {
+        layout.order_symbols(ctx, &reader.variables);
+        Some(calls)
+    } else {
+        None
     };
     let mut scale = Integer::ONE;
     let mut polynomials = Vec::with_capacity(entries.len());
@@ -66,8 +81,7 @@ pub(super) fn wide(
             polynomials.push(encoded);
         }
     }
-    let all = work.len() - 1;
-    let mut writer = Writer::new(ctx, reader, layout, &scale);
+    let mut writer = Writer::new(ctx, reader, layout, &scale, canonical);
     if work[all] >= 1024 && disjoint_products(&polynomials, &writer.layout) {
         writer.terms.reserve(work[all]);
         let choices = suffix_choices(n, &polynomials, work.len());
@@ -90,6 +104,23 @@ pub(super) fn wide(
         }
     }
     Ok(Some(writer.finish()?))
+}
+
+/// The raw construction capability is only valid for the standard rules
+/// on ordinary finite scalars, with no power or other call as a factor.
+fn finite_symbols(ctx: &Ctx<'_>, variables: &[Expr]) -> Result<bool, Error> {
+    for &symbol in variables {
+        let facts = ctx.facts(symbol)?;
+        if ctx.node_kind(symbol)? != NodeKind::Symbol
+            || !facts.is_finite_scalar()
+            || facts
+                .bits
+                .contains(FactBits::ZERO | FactBits::HAS_PATTERN_VARIABLE)
+        {
+            return Ok(false);
+        }
+    }
+    Ok(true)
 }
 
 /// If each nonzero entry is a single monomial with a private variable,
@@ -285,6 +316,16 @@ impl Layout {
         Some(layout)
     }
 
+    /// For single-bit fields, the trailing-zero scan directly gives
+    /// the order of distinct factors in the canonical product.
+    fn order_symbols(&mut self, ctx: &Ctx<'_>, variables: &[Expr]) {
+        let ordered = &mut self.variable_at_bit[..variables.len()];
+        ordered.sort_unstable_by(|&a, &b| ctx.compare(variables[a], variables[b]));
+        for (rank, &variable) in ordered.iter().enumerate() {
+            self.positions[variable] = rank as u32;
+        }
+    }
+
     fn factors(&self, mut key: u128) -> impl Iterator<Item = (usize, u64)> + '_ {
         std::iter::from_fn(move || {
             if key == 0 {
@@ -305,6 +346,7 @@ struct Writer<'c, 'r, 'd> {
     reader: Reader<'c, 'r>,
     layout: Layout,
     scale: CoefficientScale<'d>,
+    canonical: Option<CanonicalPolynomialCalls<'c, 'r>>,
     factors: Vec<Expr>,
     terms: Vec<Expr>,
 }
@@ -315,12 +357,14 @@ impl<'c, 'r, 'd> Writer<'c, 'r, 'd> {
         reader: Reader<'c, 'r>,
         layout: Layout,
         denominator: &'d Integer,
+        canonical: Option<CanonicalPolynomialCalls<'c, 'r>>,
     ) -> Self {
         Self {
             ctx,
             reader,
             layout,
             scale: CoefficientScale::new(denominator),
+            canonical,
             factors: Vec::new(),
             terms: Vec::new(),
         }
@@ -347,13 +391,28 @@ impl<'c, 'r, 'd> Writer<'c, 'r, 'd> {
                     )
                 })?);
             }
-            for (variable, exponent) in self.layout.factors(key) {
-                let base = self.reader.variables[variable];
-                self.factors.push(if exponent == 1 {
-                    base
-                } else {
-                    ctx.power(base, ctx.integer(Integer::from_u64(exponent))?)?
-                });
+            if let Some(calls) = &self.canonical {
+                debug_assert!(!imaginary);
+                let mut remaining = key;
+                while remaining != 0 {
+                    let variable = self.layout.variable_at_bit[remaining.trailing_zeros() as usize];
+                    self.factors.push(self.reader.variables[variable]);
+                    remaining &= remaining - 1;
+                }
+                if self.factors.len() >= 2 {
+                    self.terms
+                        .push(calls.call(BuiltinFunction::Multiply, &self.factors)?);
+                    continue;
+                }
+            } else {
+                for (variable, exponent) in self.layout.factors(key) {
+                    let base = self.reader.variables[variable];
+                    self.factors.push(if exponent == 1 {
+                        base
+                    } else {
+                        ctx.power(base, ctx.integer(Integer::from_u64(exponent))?)?
+                    });
+                }
             }
             self.terms
                 .push(combine(ctx, BuiltinFunction::Multiply, &self.factors, 1)?);
