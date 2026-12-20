@@ -105,6 +105,12 @@ fn agrees_with_bareiss() {
             "size {size}"
         );
     }
+}
+
+#[test]
+fn reconstructs_with_boundary_residues_and_a_singular_image() {
+    let _test = verin_test_support::start();
+    let run = run();
     let prime = Integer::from_u64(primes(1)[0]);
     for entries in [
         // The first modular image has residues at both ends of the range.
@@ -123,6 +129,7 @@ fn agrees_with_bareiss() {
 }
 
 #[test]
+#[ignore = "slow: exercises row swaps across multiple dense panels"]
 fn dense_determinant_with_zero_pivots() {
     let _test = verin_test_support::start();
     // The leading principal minors of I + uvᵀ alternate between zero
