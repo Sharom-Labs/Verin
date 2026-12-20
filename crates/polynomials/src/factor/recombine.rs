@@ -151,6 +151,7 @@ pub(super) fn split(
         &reduction.primes,
         run,
         progress,
+        false,
     )
 }
 
@@ -224,6 +225,7 @@ fn split_with_reduction(
     primes: &[u64],
     run: &Run,
     mut progress: Option<&mut super::Progress<'_>>,
+    child: bool,
 ) -> Result<Vec<Piece>, PolynomialError> {
     let prime = factors[0].modulus().value();
     if factors.len() == 1 {
@@ -247,15 +249,43 @@ fn split_with_reduction(
             Ok(())
         };
         let callback = report_progress.then_some(&mut report_left as &mut super::Progress<'_>);
-        let mut pieces = split_with_reduction(left, &lf, possible, primes, run, callback)?;
+        let mut pieces = split_with_reduction(left, &lf, possible, primes, run, callback, true)?;
         if let Some(report) = progress.as_deref_mut() {
             report(&pieces.last().expect("nonconstant split").0, &right)?;
         }
         pieces.extend(split_with_reduction(
-            right, &rf, possible, primes, run, progress,
+            right, &rf, possible, primes, run, progress, true,
         )?);
         return Ok(pieces);
     }
+    let reduction;
+    let (factors, possible, primes) = if child && input.coefficients().len() >= 49 {
+        reduction = prime::choose(&input, run)?;
+        if reduction.factors.len() == 1 {
+            let prime = reduction.factors[0].modulus().value();
+            return Ok(vec![(input, evidence(prime, 1, &reduction.primes))]);
+        }
+        if !reduction.possible[1..reduction.possible.len() - 1].contains(&true) {
+            return Ok(vec![(
+                input,
+                IrreducibilityEvidence::DegreePatterns {
+                    primes: reduction.primes,
+                },
+            )]);
+        }
+        if reduction.factors.len() <= factors.len() {
+            (
+                reduction.factors.as_slice(),
+                reduction.possible.as_slice(),
+                reduction.primes.as_slice(),
+            )
+        } else {
+            (factors, possible, primes)
+        }
+    } else {
+        (factors, possible, primes)
+    };
+    let prime = factors[0].modulus().value();
     let (modulus, leaves) = lift::lift(&input, factors, run)?;
     let mut search = Search {
         modulus,
