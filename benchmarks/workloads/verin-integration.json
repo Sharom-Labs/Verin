@@ -399,6 +399,24 @@
     }
    },
    {
+    "id": "verin:integrate:risch-power-in-logarithmic-coordinate",
+    "title": "A rational base raised to a logarithmic coordinate",
+    "source": {
+     "kind": "verin",
+     "pointer": "crates/benchmarks/src/programs/integration.rs",
+     "license": "MIT OR Apache-2.0 OR BSD-3-Clause",
+     "redistributable": true
+    },
+    "program": {
+     "language": "rust",
+     "function": "integration::power_in_logarithmic_coordinate"
+    },
+    "translation": "Substitute the logarithmic coordinate, then check the primitive by differentiating it.",
+    "expected": {
+     "text": "complete, checked derivative"
+    }
+   },
+   {
     "id": "verin:integrate:risch-sparse-rational-equation",
     "title": "Sparse high-degree Risch differential equation for a rational exponent",
     "source": {
