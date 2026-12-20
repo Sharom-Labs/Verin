@@ -266,7 +266,7 @@ values on the cuts were not checked here.
 (`arcsinNegate`, ...): the single-quotient forms some systems use are not.
 *Why the two-coordinate `arctan` is undefined for complex arguments:* the angle of a point is a
 real notion and Mathlib has no complex extension; SymPy's and Mathematica's
-extensions through `log` are a separate function if ever wanted.
+extensions through `log` are a separate function if ever wanted (confirmed 2026-12-19: real coordinates only; no complex extension until a use case needs one).
 **Reciprocal spellings.** `sec`, `csc`, `cot`, `sech`, `csch`, `coth` are
 spellings like `sqrt`: `sec(z)` constructs `cos(z)^-1`, `cot(z)` constructs
 `cos(z)·sin(z)^-1` (so `cot(π/2) = 0`, not undefined as `1/tan` would be),
@@ -299,9 +299,7 @@ every rule). They cite nothing: the spelling is the definition.
 
 Values that fold are exactly those whose result is a rational multiple of
 `π` (times `i` for `arcosh`) or a rational: forms that are already unique.
-Not folded (kept as calls): other inverse values (`arcsin(1/3)`), `sinh` of
-imaginary multiples of `π` (`sinh(πi/2) = i` would need the `sin` table
-through `i`; later), periodicity of the hyperbolic functions in `2πi`, and
+Not folded (kept as calls): other inverse values (`arcsin(1/3)`), and
 `arsinh(sinh z)`-style compositions, which hold only on a strip:
 `lean/Verin/MustFail/InverseFunctions.lean` refutes `arcsin(sin z) = z`
 (`arcsinSinUnrestricted`, at `π`), `arccos(cos z) = z` (at `2π`),
@@ -414,4 +412,13 @@ other `k` is non-real with cut `(-∞, 0]` and undefined at 0. The solver return
 branches on `(-1/e, 0)` and merges them at `-1/e`; the full complex solution is
 `ImageSet(lambert_w(z, branch=k), k)` over the integers. Complex completeness is not
 claimed until the other branches are built; until then they stay unevaluated.
+
+## Hyperbolic functions at rational multiples of πi (approved 2026-12-19)
+
+Scoped exactly like the `sin`, `cos`, and `exp` rules: only when the argument is literally
+an exact rational `q` times `πi`, after reducing by the period `2πi` (`tanh`: `πi`),
+`sinh(qπi) → i·sin(qπ)`, `cosh(qπi) → cos(qπ)`, `tanh(qπi) → i·tan(qπ)`, and only when the
+`sin`/`cos`/`tan` table gives an exact value (`sinh(πi/2) = i`; `sinh(πi/7)` stays). Symbolic
+`sinh(i·x)` is never expanded. `tanh` at a pole (`tanh(πi/2)`) is an exact division by zero
+and raises. Each rule ships with its Lean proof and a must-fail case.
 
