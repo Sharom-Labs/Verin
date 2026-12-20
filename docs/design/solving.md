@@ -28,7 +28,7 @@ The sets are (heads **proposed** except `FiniteSet` and `Interval`, approved typ
 | Set | Meaning |
 |---|---|
 | `FiniteSet(v₁, …)` | Finitely many solutions, in a fixed order; `FiniteSet()` is the proved empty answer ("no solution" is not a failure). |
-| `ImageSet(element, s₁, …)` | `element` for every value of the symbols `sᵢ` in their declared domains: a family. A symbol that is an unknown is a free unknown (`x + y = 1` gives `ImageSet((-y + 1, y), y)`); any other is introduced by the solver (`sin(x) = 0` gives `ImageSet(_0·π, _0)` with `_0 ∈ ℤ`). |
+| `ImageSet(element, s₁, …, where=)` | `element` for every value of the symbols `sᵢ` in their declared domains: a family. A symbol that is an unknown is a free unknown (`x + y = 1` gives `ImageSet((-y + 1, y), y)`); any other is introduced by the solver (`sin(x) = 0` gives `ImageSet(_0·π, _0)` with `_0 ∈ ℤ`). |
 | `union(set₁, …)` | Several parts: finite sets merge into one, empty sets drop. |
 | `solve(equations, unknowns)` | **Proposed:** the unevaluated `solve`, standing for the solutions no method found in that region. |
 
@@ -68,6 +68,16 @@ region. Each case also reports where it holds: `sol.cases[0].region[x]` (C
 is `x > 0`: data at `x = 1` does not fix the constant on `x < 0`. Disconnected components
 get independent constants. Boundary problems with several points stay unevaluated until
 their constraints are specified; invalid input raises.
+
+### Curves and image sets (approved 2026-12-19)
+
+A positive-dimensional solution with a proved parametrization is
+`ImageSet(element, t, where=condition)` (a type, subclass of `SetExpression`): `x·y = 1`
+gives `ImageSet((t, 1/t), t, where=t.not_equal_to(0))`. The parameter is an ordinary
+declared symbol with its domain; `where=` restricts it further. Coverage that is not
+proved stays an unevaluated `solve(...)`. C: options on `verin_image_set`. `ConditionSet`
+is deferred until a consumer needs a native locus and a rule separates an exact
+characterization from echoed input. `Family` was considered and not chosen.
 
 ### Unsolved regions (approved 2026-12-17)
 
