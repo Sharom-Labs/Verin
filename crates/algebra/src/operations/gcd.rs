@@ -15,7 +15,8 @@ use verin_kernel::{BuiltinFunction, Ctx, Error, Expr, NodeView, Rational, Value}
 
 use super::{split_guards, with_guards};
 use crate::convert::{
-    Builder, Generators, Mode, product, read_primitive, to_expression, to_polynomial,
+    Builder, Exponent, Generators, Mode, exponent, product, read_primitive, to_expression,
+    to_polynomial,
 };
 use crate::error::{from_polynomial, invalid_arguments};
 use crate::ring::{IntegerPolynomial, bezout, gcd, imaginary_unit, only_variable, to_rational};
@@ -46,7 +47,7 @@ fn polynomial_gcd(
         return super::gaussian_gcd::gaussian_gcd(ctx, &generators, index, left, right);
     }
     if !ctx.recording()
-        && let Some(result) = gcd_factored_product(ctx, &generators, left, right)?
+        && let Some(result) = shared_factor(ctx, &generators, left, right)?
     {
         return Ok((result, None));
     }
@@ -96,7 +97,9 @@ fn polynomial_gcd(
 /// Cancel a visible common factor *before* expanding two products. Read all
 /// pieces in the original generator layout so root orders and strict input
 /// validation stay the same. Only the returned gcd needs to be expanded.
-fn gcd_factored_product(
+// Keep factored-input handling out of the expanded-polynomial path.
+#[inline(never)]
+fn shared_factor(
     ctx: &Ctx<'_>,
     generators: &Generators,
     left: Expr,
@@ -126,6 +129,13 @@ fn gcd_factored_product(
         let Some(j) = right.iter().position(|&factor| factor == common) else {
             continue;
         };
+        if left.len() == 2
+            && right.len() == 2
+            && let Some(value) =
+                shared_factor_coprime(ctx, generators, common, left[1 - i], right[1 - j])?
+        {
+            return Ok(Some(value));
+        }
         if !matches!(ctx.view(common)?, NodeView::Call { .. }) {
             continue;
         }
@@ -136,23 +146,19 @@ fn gcd_factored_product(
         };
         let a = remove(left, i)?;
         let b = remove(right, j)?;
-        let [(common_content, mut common), (a_content, a), (b_content, b)] =
+        let [(common_content, common), (a_content, a), (b_content, b)] =
             read_primitive(ctx, generators, &[common, a, b])?
                 .try_into()
                 .map_err(|_| crate::error::internal("gcd read fewer than three polynomials"))?;
         // Gauss's lemma makes the content multiplicative; gcd(P⋅A,P⋅B)
         // is P⋅gcd(A,B) up to a sign. The ring gcd is positive leading.
-        let mut primitive = gcd(ctx, &a, &b)?;
-        if common.leading_term().is_some_and(|(_, c)| c.is_negative()) {
-            common = common.negate();
-        }
-        if primitive.total_degree() == Some(0) {
-            primitive = common;
+        let gcd = gcd(ctx, &a, &b)?;
+        let common = positive_leading(common);
+        let primitive = if gcd.total_degree() == Some(0) {
+            common
         } else {
-            primitive = common
-                .multiply(&primitive, ctx.run())
-                .map_err(from_polynomial)?;
-        }
+            common.multiply(&gcd, ctx.run()).map_err(from_polynomial)?
+        };
         let content =
             common_content.multiply(&rational_gcd(ctx, &a_content, &b_content)?, ctx.run())?;
         return Builder::new(ctx, generators)?
@@ -160,6 +166,106 @@ fn gcd_factored_product(
             .map(Some);
     }
     Ok(None)
+}
+
+/// Avoid even expanding the cofactors when their bases are provably coprime.
+fn shared_factor_coprime(
+    ctx: &Ctx<'_>,
+    generators: &Generators,
+    common: Expr,
+    left_factor: Expr,
+    right_factor: Expr,
+) -> Result<Option<Expr>, Error> {
+    let (left_base, m, right_base, n, shifted) = match (
+        positive_power(ctx, left_factor)?,
+        positive_power(ctx, right_factor)?,
+    ) {
+        (Some((a, m)), Some((b, n))) => (a, m, b, n, false),
+        (None, None) if differ_by_constant(ctx, left_factor, right_factor)? => {
+            (left_factor, 1, right_factor, 1, true)
+        }
+        _ => return Ok(None),
+    };
+    let mut parts = read_primitive(ctx, generators, &[left_base, right_base])?.into_iter();
+    let ((a_content, a_primitive), (b_content, b_primitive)) = (
+        parts.next().expect("left base"),
+        parts.next().expect("right base"),
+    );
+    // A degree-one primitive polynomial is irreducible. Two of them
+    // share a factor only if they are associates.
+    if !shifted
+        && (a_primitive.total_degree() != Some(1)
+            || b_primitive.total_degree() != Some(1)
+            || positive_leading(a_primitive) == positive_leading(b_primitive))
+    {
+        return Ok(None);
+    }
+    let (common_content, common_primitive) = read_primitive(ctx, generators, &[common])?.remove(0);
+    let run = ctx.run();
+    let scale = rational_gcd(ctx, &a_content.power(m, run)?, &b_content.power(n, run)?)?;
+    let content = common_content.multiply(&scale, run)?;
+    Ok(Some(
+        Builder::new(ctx, generators)?.integer(&content, &positive_leading(common_primitive))?,
+    ))
+}
+
+/// Two sums with the same nonconstant part and different constant terms.
+/// Any common polynomial divisor also divides their nonzero difference.
+fn differ_by_constant(ctx: &Ctx<'_>, left: Expr, right: Expr) -> Result<bool, Error> {
+    let NodeView::Call {
+        function: f,
+        arguments: a,
+    } = ctx.view(left)?
+    else {
+        return Ok(false);
+    };
+    if f != BuiltinFunction::Add.id() {
+        return Ok(false);
+    }
+    let NodeView::Call {
+        function: g,
+        arguments: b,
+    } = ctx.view(right)?
+    else {
+        return Ok(false);
+    };
+    let (Some((&a0, a_tail)), Some((&b0, b_tail))) = (a.split_first(), b.split_first()) else {
+        return Ok(false);
+    };
+    if g != f || a0 == b0 || a_tail != b_tail {
+        return Ok(false);
+    }
+    let literal = |e| -> Result<Option<Rational>, Error> {
+        Ok(match ctx.view(e)? {
+            NodeView::Integer(n) => Some(Rational::from_integer(n.clone())),
+            NodeView::Rational(q) => Some(q.clone()),
+            _ => None,
+        })
+    };
+    Ok(matches!((literal(a0)?, literal(b0)?), (Some(a), Some(b)) if a != b))
+}
+
+fn positive_power(ctx: &Ctx<'_>, e: Expr) -> Result<Option<(Expr, i64)>, Error> {
+    if let NodeView::Call {
+        function,
+        arguments: &[base, power],
+    } = ctx.view(e)?
+        && function == BuiltinFunction::Power.id()
+        && let Exponent::Natural(n) = exponent(ctx, power)?
+        && let Ok(n) = u32::try_from(n)
+        && n > 1
+    {
+        return Ok(Some((base, i64::from(n))));
+    }
+    Ok(None)
+}
+
+fn positive_leading(p: IntegerPolynomial) -> IntegerPolynomial {
+    if p.leading_term().is_some_and(|(_, c)| c.is_negative()) {
+        p.negate()
+    } else {
+        p
+    }
 }
 
 /// `gcd(p/q, r/s) = gcd(p, r) / lcm(q, s)` for nonnegative rationals;

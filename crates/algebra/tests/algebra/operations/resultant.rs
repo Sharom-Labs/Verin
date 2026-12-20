@@ -265,6 +265,24 @@ fn multivariate_gcd_over_the_gaussian_rationals() {
 }
 
 #[test]
+fn factored_gaussian_gcd_preserves_content_and_normalizes_the_unit() {
+    assert_gcd(
+        "3*(-x + I*y)*(I*z + x^2)",
+        "3*(-x + I*y)*(I*z + x^3 + y)",
+        "3*x - 3*I*y",
+    );
+}
+
+#[test]
+fn factored_gaussian_gcd_keeps_common_cofactor_content() {
+    assert_gcd(
+        "(x + I*y)*((1 + I)*z + 1 + I)",
+        "(x + I*y)*((1 + I)*z + 2 + 2*I)",
+        "(1 + I)*x + (-1 + I)*y",
+    );
+}
+
+#[test]
 fn gaussian_contents() {
     // gcd(2, 1 + I) = 1 + I.
     assert_gcd("2*x + 2", "(1 + I)*(x + 1)", "(1 + I)*(x + 1)");
