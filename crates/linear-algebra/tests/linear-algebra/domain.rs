@@ -283,6 +283,29 @@ fn inverses_are_cancelled_adjugates_and_invert() {
 }
 
 #[test]
+fn numeric_complex_inverse_pivots_and_keeps_rational_row_scales() {
+    with_ctx(|ctx| {
+        let a = matrix(ctx, &[&["0", "1/3+I/2"], &["1/7-I/5", "1/11"]]);
+        let values = entries(ctx, inverse(ctx, a)?)?;
+        let expected = [
+            ["(-6510+210*I)/(11*962)", "175/74+245*I/74"],
+            ["12/13-18*I/13", "0"],
+        ];
+        for (row, expected) in values.iter().zip(expected) {
+            for (&value, reference) in row.iter().zip(expected) {
+                assert_eq!(residual(ctx, value, parse(ctx, reference))?, "0");
+            }
+        }
+        let singular = matrix(ctx, &[&["0", "1/3+I/2"], &["0", "1/11"]]);
+        assert_eq!(
+            inverse(ctx, singular).unwrap_err().kind,
+            ErrorKind::SingularMatrix
+        );
+        Ok(())
+    });
+}
+
+#[test]
 #[ignore = "slow: property test over seeded symbolic and complex matrices"]
 fn solutions_satisfy_their_systems() {
     let mut random = Random(0x5eed_d003);
@@ -627,6 +650,34 @@ fn determinant_and_inverse_preserve_input_entry_domains() {
         }
         assert_eq!(at(determinant, 2)?, integer(ctx, 1));
         assert_eq!(at(inverse, 2)?, matrix(ctx, &[&["2"]]));
+        Ok(())
+    });
+}
+
+#[test]
+#[ignore = "slow: sparse symbolic inverse and independent cofactor check"]
+fn sparse_inverse_cancels_factors_but_keeps_the_full_determinant_guard() {
+    with_plain_ctx(|ctx| {
+        for expressions in [
+            [["1/2", "I", "0"], ["x", "2", "0"], ["0", "1", "(z+1)/3"]],
+            [["x+1", "I", "0"], ["0", "x+1", "0"], ["y", "1", "z+1"]],
+        ] {
+            let expressions = expressions.map(|row| row.map(str::to_owned).to_vec());
+            let (matrix, rows) = build(ctx, &expressions)?;
+            let result = inverse(ctx, matrix)?;
+            let det = expand(ctx, cofactor_determinant(ctx, &rows)?)?;
+            let NodeView::Guarded { conditions, .. } = ctx.view(result)? else {
+                panic!("symbolic inverse has no determinant guard");
+            };
+            assert_eq!(
+                conditions,
+                &[ctx.construct_builtin(BuiltinFunction::NotEqual, &[det, integer(ctx, 0)])?]
+            );
+            let identity: Vec<Vec<Expr>> = (0..3)
+                .map(|i| (0..3).map(|j| integer(ctx, i64::from(i == j))).collect())
+                .collect();
+            check_product(ctx, &rows, &entries(ctx, result)?, &identity, det)?;
+        }
         Ok(())
     });
 }

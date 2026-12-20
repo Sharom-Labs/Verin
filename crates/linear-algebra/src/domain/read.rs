@@ -77,6 +77,83 @@ impl Reader<'_, '_> {
         })
     }
 
+    /// Read Cartesian coefficients directly for inverse; all other entries
+    /// fall back to the polynomial reader.
+    pub(crate) fn read_inverse_entry(&mut self, e: Expr) -> Result<Option<Terms>, Error> {
+        if let NodeView::Call {
+            function,
+            arguments,
+        } = self.ctx.view(e)?
+        {
+            if function == BuiltinFunction::Add.id() {
+                if let Some(number) = self.cartesian_sum(arguments)? {
+                    return Ok(Some(number));
+                }
+            } else if function == BuiltinFunction::Multiply.id()
+                && let Some((value, unit)) = self.imaginary_product(arguments)?
+            {
+                self.imaginary.get_or_insert(unit);
+                return Ok(Some(constant(Rational::ZERO, value)));
+            }
+        }
+        self.read(e)
+    }
+
+    /// Read a canonical two-term Cartesian number without making sparse
+    /// maps for the separate coefficients. Other forms use the ordinary
+    /// polynomial reader.
+    fn cartesian_sum(&mut self, arguments: &[Expr]) -> Result<Option<Terms>, Error> {
+        let &[a, b] = arguments else { return Ok(None) };
+        let (real, imaginary) = if let Some(value) = rational_leaf(self.ctx, a)? {
+            (value, b)
+        } else if let Some(value) = rational_leaf(self.ctx, b)? {
+            (value, a)
+        } else {
+            return Ok(None);
+        };
+        let pair = match self.ctx.view(imaginary)? {
+            NodeView::Call {
+                function,
+                arguments,
+            } if function == BuiltinFunction::Power.id() => match arguments {
+                &[base, exponent] if is_imaginary_unit(self.ctx, base, exponent)? => {
+                    Some((Rational::ONE, imaginary))
+                }
+                _ => None,
+            },
+            NodeView::Call {
+                function,
+                arguments,
+            } if function == BuiltinFunction::Multiply.id() => self.imaginary_product(arguments)?,
+            _ => None,
+        };
+        Ok(pair.map(|(im, unit)| {
+            self.imaginary.get_or_insert(unit);
+            constant(real, im)
+        }))
+    }
+
+    fn imaginary_product(&self, arguments: &[Expr]) -> Result<Option<(Rational, Expr)>, Error> {
+        let &[a, b] = arguments else { return Ok(None) };
+        let (coefficient, unit) = if let Some(value) = rational_leaf(self.ctx, a)? {
+            (value, b)
+        } else if let Some(value) = rational_leaf(self.ctx, b)? {
+            (value, a)
+        } else {
+            return Ok(None);
+        };
+        if let NodeView::Call {
+            function,
+            arguments: &[base, exponent],
+        } = self.ctx.view(unit)?
+            && function == BuiltinFunction::Power.id()
+            && is_imaginary_unit(self.ctx, base, exponent)?
+        {
+            return Ok(Some((coefficient, unit)));
+        }
+        Ok(None)
+    }
+
     /// `e` as one variable: a symbol, or an opaque generator (a call of a
     /// function other than `+`, `·`, and powers, or an application such
     /// as `q(t)` or `f′(t)`). Generators are independent indeterminates:
@@ -167,6 +244,14 @@ impl Reader<'_, '_> {
     }
 }
 
+fn rational_leaf(ctx: &Ctx<'_>, e: Expr) -> Result<Option<Rational>, Error> {
+    Ok(match ctx.view(e)? {
+        NodeView::Integer(value) => Some(Rational::from_integer(value.clone())),
+        NodeView::Rational(value) => Some(value.clone()),
+        _ => None,
+    })
+}
+
 /// `(-1)^(1/2)`.
 fn is_imaginary_unit(ctx: &Ctx<'_>, base: Expr, exponent: Expr) -> Result<bool, Error> {
     let half = matches!(ctx.view(exponent)?, NodeView::Rational(q)
@@ -237,7 +322,10 @@ pub(crate) fn include_denominators(
 ) -> Result<(), Error> {
     for (re, im) in terms.values() {
         for part in [re, im] {
-            *lcm = lcm_of(lcm, part.denominator(), ctx)?;
+            let denominator = part.denominator();
+            if denominator != &Integer::ONE {
+                *lcm = lcm_of(lcm, denominator, ctx)?;
+            }
         }
     }
     Ok(())
@@ -245,9 +333,6 @@ pub(crate) fn include_denominators(
 
 fn lcm_of(a: &Integer, b: &Integer, ctx: &Ctx<'_>) -> Result<Integer, Error> {
     let run = ctx.run();
-    if b == &Integer::ONE {
-        return Ok(a.clone());
-    }
     if a == &Integer::ONE {
         return Ok(b.clone());
     }

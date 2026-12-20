@@ -45,3 +45,48 @@ fn rational_functions_are_not_polynomials() {
         Ok(())
     });
 }
+
+#[test]
+fn factored_gcd_keeps_content_and_distinguishes_affine_associates() {
+    with_ctx(|ctx| {
+        let cases = [
+            ("(x-y)^2*(x/2+y/2)^3", "(x-y)^2*(x/3-y/3+1)^2", "(x-y)^2/72"),
+            (
+                "(x+y)^4*(2*x-2*y)^3/9",
+                "(x+y)^4*(3*x+3*y+3)^2/4",
+                "(x+y)^4/36",
+            ),
+            ("(x-y)^2*(x+y)^4", "(x-y)^2*(-x-y)^3", "(x-y)^2*(x+y)^3"),
+        ];
+        for (left, right, expected) in cases {
+            let actual = gcd(ctx, parse(ctx, left), parse(ctx, right))?;
+            let expected = parse(ctx, expected);
+            assert_eq!(text(ctx, actual), text(ctx, expand(ctx, expected)?));
+        }
+        Ok(())
+    });
+}
+
+#[test]
+fn gcd_of_high_powers_does_not_require_expanding_coprime_bases() {
+    with_ctx(|ctx| {
+        let left = parse(ctx, "(x-y)*(x+y+1)^137");
+        let right = parse(ctx, "(x-y)*(x+y+2)^149");
+        assert_eq!(
+            text(ctx, gcd(ctx, left, right)?),
+            text(ctx, parse(ctx, "x-y"))
+        );
+        Ok(())
+    });
+}
+
+#[test]
+fn shifted_nonlinear_cofactors_share_only_their_rational_content() {
+    with_ctx(|ctx| {
+        let left = parse(ctx, "(x^2-1)*(2*x*y+6)");
+        let right = parse(ctx, "(x^2-1)*(2*x*y-12)");
+        let expected = parse(ctx, "2*x^2-2");
+        assert_eq!(text(ctx, gcd(ctx, left, right)?), text(ctx, expected));
+        Ok(())
+    });
+}

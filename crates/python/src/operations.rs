@@ -83,7 +83,7 @@ fn invoke(
                 budget,
             )?),
             (Some(operation), _) => {
-                match verin::run_observing_operation(ctx, operation, values.as_slice(), budget)? {
+                match verin::run_declared_operation(ctx, operation, values.as_slice(), budget)? {
                     verin::CallOutcome::Value(value) => value,
                     verin::CallOutcome::Incomplete(part)
                         if signature.is_some_and(|signature| {

@@ -81,7 +81,36 @@ fn shared_minors(
     entries: &[Polynomial],
     multipliers: &[Integer],
 ) -> Result<Vec<Expr>, Error> {
-    let stride = 2 * n;
+    let (subsets, mut previous) = cofactor_minors(domain, n, entries, 2 * n)?;
+    let zero = ctx.integer(Integer::ZERO)?;
+    let mut written = vec![zero; n * n];
+    let all = subsets - 1;
+    for deleted in 0..n {
+        let mut scale = Integer::ONE;
+        for (row, multiplier) in multipliers.iter().enumerate() {
+            if row != deleted {
+                scale = scale.multiply(multiplier, ctx.run())?;
+            }
+        }
+        for column in 0..n {
+            let mut minor =
+                std::mem::take(&mut previous[deleted * subsets + (all ^ (1 << column))]);
+            if !(deleted + column).is_multiple_of(2) {
+                minor = minor.negate();
+            }
+            written[column * n + deleted] = domain.expression(ctx, &minor, &scale)?;
+        }
+    }
+    Ok(written)
+}
+
+/// The unsigned cofactors as a subset table, shared with small inverses.
+pub(crate) fn cofactor_minors(
+    domain: &mut Domain<'_>,
+    n: usize,
+    entries: &[Polynomial],
+    stride: usize,
+) -> Result<(usize, Vec<Polynomial>), Error> {
     let subsets = 1usize << n;
     let mut previous = vec![Polynomial::zero(); 2 * subsets];
     for column in 0..n {
@@ -89,7 +118,7 @@ fn shared_minors(
         previous[subsets + (1 << column)] = entries[column].clone();
     }
     for count in 2..n {
-        ctx.run().check()?;
+        domain.arithmetic.run.check()?;
         let mut next = vec![Polynomial::zero(); (count + 1) * subsets];
         for subset in 1..subsets {
             if subset.count_ones() as usize != count {
@@ -117,26 +146,7 @@ fn shared_minors(
         }
         previous = next;
     }
-    let zero = ctx.integer(Integer::ZERO)?;
-    let mut written = vec![zero; n * n];
-    let all = subsets - 1;
-    for deleted in 0..n {
-        let mut scale = Integer::ONE;
-        for (row, multiplier) in multipliers.iter().enumerate() {
-            if row != deleted {
-                scale = scale.multiply(multiplier, ctx.run())?;
-            }
-        }
-        for column in 0..n {
-            let mut minor =
-                std::mem::take(&mut previous[deleted * subsets + (all ^ (1 << column))]);
-            if !(deleted + column).is_multiple_of(2) {
-                minor = minor.negate();
-            }
-            written[column * n + deleted] = domain.expression(ctx, &minor, &scale)?;
-        }
-    }
-    Ok(written)
+    Ok((subsets, previous))
 }
 
 fn cayley_hamilton(ctx: &Ctx<'_>, dense: &Dense) -> Result<Option<Vec<Expr>>, Error> {

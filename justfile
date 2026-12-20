@@ -54,6 +54,10 @@ generate *arguments:
 test-python *options:
     uv run just/python.py test {{options}}
 
+# Run one contract against the Rust, C, and Python public interfaces.
+test-surfaces *options:
+    uv run just/python.py surfaces {{options}}
+
 # Count instructions per call on each Python call path (release build; macOS)
 measure-python:
     uv run just/python.py measure
