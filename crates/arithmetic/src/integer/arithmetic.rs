@@ -153,3 +153,21 @@ pub(super) fn add_signed(
         }
     }
 }
+
+impl Integer {
+    /// Whether the optional native backend can multiply operands with
+    /// these limb lengths under the run's limits. A caller with its own
+    /// portable product can use this to avoid splitting a native product.
+    #[inline]
+    pub fn prefers_native_product(short: usize, long: usize, run: &Run) -> bool {
+        #[cfg(verin_gmp)]
+        {
+            large::accepts_product(short, long, Some(run))
+        }
+        #[cfg(not(verin_gmp))]
+        {
+            let _ = (short, long, run);
+            false
+        }
+    }
+}
