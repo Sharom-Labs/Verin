@@ -92,19 +92,20 @@ fn extend(
     set: Expr,
 ) -> Result<Expr, Error> {
     let ctx = solver.ctx;
+    let finite_coordinate = Some(unknowns[index]);
     let mut parts = Vec::new();
     for part in value::union_parts(ctx, set)? {
         if let Some(members) = value::finite_members(ctx, part)? {
             let mut extended = Vec::with_capacity(members.len());
             for member in members {
-                match full(ctx, others, index, value, member)? {
+                match full(ctx, others, index, value, member, finite_coordinate)? {
                     Some(element) => extended.push(element),
                     None => return solver.unsolved_set(forms, unknowns),
                 }
             }
             parts.push(value::finite_set(ctx, &extended)?);
         } else if let Some((arguments, restriction)) = value::image_parts(ctx, part)? {
-            let Some(element) = full(ctx, others, index, value, arguments[0])? else {
+            let Some(element) = full(ctx, others, index, value, arguments[0], None)? else {
                 return solver.unsolved_set(forms, unknowns);
             };
             parts.push(value::image_set_where(
@@ -126,6 +127,7 @@ fn full(
     index: usize,
     value: Expr,
     element: Expr,
+    finite_coordinate: Option<Expr>,
 ) -> Result<Option<Expr>, Error> {
     let values = value::element_values(ctx, element, others.len())?;
     let replacements: Vec<(Expr, Expr)> = others
@@ -137,7 +139,22 @@ fn full(
     let Some(eliminated) = build::substitute(ctx, value, &replacements)? else {
         return Ok(None);
     };
-    let eliminated = build::simplify_value(ctx, eliminated)?;
+    // A complex coordinate needs no membership test. Substitution already
+    // gives its exact value, without building and isolating a new minimal
+    // polynomial for a combination of independently represented roots.
+    let eliminated = match build::expand(ctx, eliminated) {
+        Ok(expanded) => expanded,
+        Err(error) if matches!(error.kind, verin_kernel::ErrorKind::NotPolynomial) => {
+            if let Some(unknown) = finite_coordinate
+                && crate::domain::of(ctx, unknown)? == crate::domain::Domain::Complexes
+            {
+                eliminated
+            } else {
+                build::compose_value(ctx, eliminated)?
+            }
+        }
+        Err(error) => return Err(error),
+    };
     let mut all = values;
     all.insert(index, eliminated);
     Ok(Some(value::element(ctx, &all)?))

@@ -123,3 +123,58 @@ fn a_nonzero_residual_excludes_the_vanishing_pivot_fibre() {
         Ok(())
     });
 }
+
+#[test]
+fn linear_lifting_does_not_require_a_new_minimal_polynomial() {
+    use crate::engine::*;
+    use std::{sync::Arc, time::Duration};
+
+    // The three lower coordinates have degree-six root representations.
+    // Composing them as independent generators used to take over half an
+    // hour, even though the eliminated coordinate is just their linear sum.
+    let workspace = Workspace::new(registry());
+    let run = Run::unlimited().within(Duration::from_secs(5));
+    workspace
+        .run(
+            Arc::new(Settings::default()),
+            &run,
+            |ctx| -> Result<(), Error> {
+                let result = solve_with(
+                    ctx,
+                    "a + 2*b + 2*c + 2*d = 1 ∧ 2*(b^2 + c^2 + d^2) + a^2 = a \
+                 ∧ 2*(c*d + b*c + a*b) = b ∧ 2*(b*d + a*c) + b^2 = c",
+                    "a, b, c, d",
+                    "auto",
+                )?;
+                assert!(ctx.is_complete(result, IsCompleteOptions::default())?);
+                let set = ctx.force(ctx.solution_set(result, SolutionSetOptions::default())?)?;
+                let NodeView::Call {
+                    function,
+                    arguments,
+                } = ctx.view(set)?
+                else {
+                    panic!("expected the finite solution set, got {}", text(ctx, set));
+                };
+                assert_eq!(Some(function), ctx.registry().function("FiniteSet"));
+                assert_eq!(arguments.len(), 8);
+                for &tuple in arguments {
+                    let NodeView::Call {
+                        arguments: [a, b, c, d],
+                        ..
+                    } = ctx.view(tuple)?
+                    else {
+                        panic!("expected four coordinates, got {}", text(ctx, tuple));
+                    };
+                    let form = parse(ctx, "1 - 2*b - 2*c - 2*d");
+                    let at = [("b", b), ("c", c), ("d", d)]
+                        .map(|(name, &value)| (parse(ctx, name), value));
+                    assert_eq!(
+                        ctx.force(ctx.substitute(form, &at, SubstituteOptions::default())?)?,
+                        *a
+                    );
+                }
+                Ok(())
+            },
+        )
+        .unwrap();
+}
