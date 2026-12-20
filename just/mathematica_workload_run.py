@@ -227,6 +227,15 @@ def check_code(kind: str, verin_result: str | None) -> str:
             else:
                 converted = _printed_tex(verin_result)
                 read = 'Quiet[Check[ToExpression[r, TeXForm], $Failed]]'
+                # The general TeX importer stops at modest nesting depth.
+                # This corpus only emits these two applications and x.
+                if converted.startswith(("Log[", "ArcTan[")):
+                    read = r'''Module[{input},
+                        input = StringReplace[StringReplace[r, {"\\left" -> "", "\\right" -> ""}],
+                          {"\\log (" -> "Log[", "\\tan ^{-1}(" -> "ArcTan[", ")" -> "]"}];
+                        If[StringMatchQ[StringReplace[input, {"Log[" -> "[", "ArcTan[" -> "["}],
+                          (WhitespaceCharacter | "[" | "]" | "," | "x")..],
+                          Quiet[Check[ToExpression[input, InputForm], $Failed]], $Failed]]'''
                 if converted.startswith("{{"):
                     # The kernel imports TeX arrays as document cells rather
                     # than lists. Read the exact entries and retain row shape.
