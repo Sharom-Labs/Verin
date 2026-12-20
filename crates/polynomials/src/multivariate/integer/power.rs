@@ -15,20 +15,25 @@ impl MultivariateIntegerPolynomial {
         run.check()?;
         let terms = &self.terms;
         if let [(monomial, coefficient)] = terms.as_slice() {
-            let exponent =
-                u32::try_from(exponent).map_err(|_| PolynomialError::ExponentOverflow)?;
-            let exponents = monomial
-                .exponents()
-                .iter()
-                .map(|&e| {
-                    e.checked_mul(exponent)
-                        .ok_or(PolynomialError::ExponentOverflow)
-                })
-                .collect::<Result<Vec<_>, _>>()?;
-            return Ok(self.with_terms(vec![(
-                Monomial::new(exponents),
-                coefficient.power(exponent, run)?,
-            )]));
+            if let Ok(exponent) = u32::try_from(exponent) {
+                let exponents = monomial
+                    .exponents()
+                    .iter()
+                    .map(|&e| {
+                        e.checked_mul(exponent)
+                            .ok_or(PolynomialError::ExponentOverflow)
+                    })
+                    .collect::<Result<Vec<_>, _>>()?;
+                return Ok(self.with_terms(vec![(
+                    Monomial::new(exponents),
+                    coefficient.power(exponent, run)?,
+                )]));
+            }
+            if monomial.total_degree() != 0 {
+                return Err(PolynomialError::ExponentOverflow);
+            }
+            // The exponent limit is on variable degrees, not on raising
+            // a constant to a power. Use the full-width binary fallback.
         }
         // Small powers won't repay the rank and coefficient-table setup.
         // Bound the rank preflight and the depth of the enumeration stack.
