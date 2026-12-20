@@ -15,10 +15,12 @@ use verin_kernel::{Ctx, Error, Expr, Integer, Rational, Value};
 use verin_polynomials::FactorProgress;
 
 use super::guarded_operation;
-use crate::convert::{Generators, Mode, product, to_expression, to_fraction};
+use crate::convert::{Generators, Mode, expanded_integer_sum, product, to_expression, to_fraction};
 use crate::error::from_polynomial;
 use crate::guards::removed_definedness;
-use crate::ring::{IntegerPolynomial, primitive_form, to_rational};
+use crate::ring::{
+    IntegerPolynomial, integer_constant, integer_primitive_form, primitive_form, to_rational,
+};
 
 pub(crate) fn factor_operation(ctx: &Ctx<'_>, arguments: &[Value]) -> Result<Value, Error> {
     guarded_operation(
@@ -32,30 +34,39 @@ pub(crate) fn factor_operation(ctx: &Ctx<'_>, arguments: &[Value]) -> Result<Val
 
 fn factor(ctx: &Ctx<'_>, e: Expr, input_guards: &[Expr]) -> Result<(Expr, Vec<Expr>), Error> {
     let generators = Generators::of(ctx, &[e], Mode::Fraction)?;
-    let fraction = to_fraction(ctx, &generators, e)?;
-    let (numerator_content, numerator) = primitive_form(ctx, &fraction.numerator)?;
+    let ((numerator_content, numerator), (denominator_content, denominator), nonzero) =
+        if let Some(polynomial) = expanded_integer_sum(ctx, &generators, e)? {
+            (
+                integer_primitive_form(ctx, polynomial)?,
+                (
+                    Rational::ONE,
+                    integer_constant(generators.count(), Integer::ONE),
+                ),
+                Vec::new(),
+            )
+        } else {
+            let fraction = to_fraction(ctx, &generators, e)?;
+            (
+                primitive_form(ctx, &fraction.numerator)?,
+                primitive_form(ctx, &fraction.denominator)?,
+                fraction.nonzero,
+            )
+        };
     if numerator.is_zero() {
         // Zero wherever the input is defined.
-        let (_, denominator) = primitive_form(ctx, &fraction.denominator)?;
         let mut removed = vec![denominator.clone()];
-        for polynomial in &fraction.nonzero {
+        for polynomial in &nonzero {
             removed.push(primitive_form(ctx, polynomial)?.1);
         }
-        let one = crate::ring::integer_constant(generators.count(), Integer::ONE);
+        let one = integer_constant(generators.count(), Integer::ONE);
         let guards = removed_definedness(ctx, &generators, &removed, &one)?;
         return Ok((ctx.integer(Integer::ZERO)?, guards));
     }
-    let (denominator_content, denominator) = primitive_form(ctx, &fraction.denominator)?;
     let bounded = ctx.run().limits().time_limit.is_some();
     // The bounded path computes domain guards before starting the search, so
     // a published checkpoint cannot forget one on the interrupted path.
     let early_guards = if bounded {
-        Some(fraction_guards(
-            ctx,
-            &generators,
-            &fraction.nonzero,
-            &denominator,
-        )?)
+        Some(fraction_guards(ctx, &generators, &nonzero, &denominator)?)
     } else {
         None
     };
@@ -110,7 +121,7 @@ fn factor(ctx: &Ctx<'_>, e: Expr, input_guards: &[Expr]) -> Result<(Expr, Vec<Ex
     }
     let guards = match early_guards {
         Some(guards) => guards,
-        None => fraction_guards(ctx, &generators, &fraction.nonzero, &denominator)?,
+        None => fraction_guards(ctx, &generators, &nonzero, &denominator)?,
     };
     Ok((product(ctx, &parts)?, guards))
 }
