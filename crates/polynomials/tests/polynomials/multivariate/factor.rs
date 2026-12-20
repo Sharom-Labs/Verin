@@ -248,6 +248,35 @@ fn property_sweep() {
     }
 }
 
+#[test]
+fn large_coefficients_reconstruct_before_retrying_the_lift() {
+    use std::time::Duration;
+    use verin_execution::{CancelToken, Clock, EngineMemory, Limits, Run};
+
+    let _test = verin_test_support::start();
+    let input = sparse(
+        2,
+        "x^2 - y^2 + 1125899906842625*x - 1125899906842623*y + 1125899906842624",
+    );
+    let a = sparse(2, "x + y + 1125899906842624");
+    let b = sparse(2, "x - y + 1");
+    let bounded = Run::new(
+        Limits {
+            time_limit: Some(Duration::from_secs(1)),
+            ..Limits::default()
+        },
+        Clock::system(),
+        CancelToken::new(),
+        EngineMemory::new(),
+        1,
+    );
+    let result = input.factor(&bounded).unwrap();
+    assert_eq!(result.content, integer(1));
+    assert_eq!(result.factors.len(), 2);
+    assert!(result.factors.contains(&(a, 1)));
+    assert!(result.factors.contains(&(b, 1)));
+}
+
 /// Every main variable has a leading coefficient with several factors, so
 /// they are distributed to the image factors (Wang).
 #[test]
