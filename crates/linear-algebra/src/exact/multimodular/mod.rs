@@ -21,6 +21,7 @@ mod blocked;
 mod crt;
 mod divisor;
 pub(crate) mod garner;
+pub(crate) mod gaussian;
 pub(crate) mod pencil;
 mod rank;
 mod solve;
