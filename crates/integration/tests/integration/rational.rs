@@ -11,7 +11,7 @@ fn rational_residues_give_logarithms() {
     assert_eq!(integral("1/x"), "log(x)  (¬(x ∈ NonpositiveReals))");
     assert_eq!(
         integral("1/(x**2 - 1)"),
-        "-log(x + 1)/2 + log(x - 1)/2  (¬(x - 1 ∈ NonpositiveReals), ¬(x + 1 ∈ NonpositiveReals))"
+        "-log(x + 1)/2 + log(x - 1)/2  (¬(x - 1 ∈ NonpositiveReals), ¬(x + 1 ∈ NonpositiveReals), x² - 1 ≠ 0)"
     );
     assert_eq!(
         integral("(x + 1)/(x**2 + 2*x + 5)"),
@@ -23,11 +23,11 @@ fn rational_residues_give_logarithms() {
 fn quadratic_residues_give_radicals() {
     assert_eq!(
         integral("1/(x**2 - 2)"),
-        "-log(x + √2)·√2/4 + log(x - √2)·√2/4  (¬(x - √2 ∈ NonpositiveReals), ¬(x + √2 ∈ NonpositiveReals))"
+        "-log(x + √2)·√2/4 + log(x - √2)·√2/4  (¬(x - √2 ∈ NonpositiveReals), ¬(x + √2 ∈ NonpositiveReals), x² - 2 ≠ 0)"
     );
     assert_eq!(
         integral("1/(x**2 + 1)"),
-        "-log(x - ⅈ)·ⅈ/2 + log(x + ⅈ)·ⅈ/2  (¬(x - ⅈ ∈ NonpositiveReals), ¬(x + ⅈ ∈ NonpositiveReals))"
+        "-log(x - ⅈ)·ⅈ/2 + log(x + ⅈ)·ⅈ/2  (¬(x - ⅈ ∈ NonpositiveReals), ¬(x + ⅈ ∈ NonpositiveReals), x² + 1 ≠ 0)"
     );
 }
 
