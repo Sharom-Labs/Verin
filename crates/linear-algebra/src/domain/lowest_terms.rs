@@ -14,7 +14,7 @@ use verin_kernel::{BuiltinFunction, Ctx, Error, ErrorKind, Expr, Integer, Ration
 use verin_polynomials::{Monomial, MonomialOrder, MultivariateIntegerPolynomial, PolynomialError};
 
 use super::denominator::Denominator;
-use super::irreducible::{divides, is_irreducible};
+use super::irreducible::{divides, is_irreducible, small_factor_is_irreducible};
 use super::polynomial::Polynomial;
 use super::{Domain, Wide};
 
@@ -27,6 +27,7 @@ pub(crate) struct Ring {
     /// The last denominator split into its monomial and the rest (domains
     /// without `ⅈ`).
     pub(crate) denominator: Option<Denominator>,
+    shared: Option<SharedDenominator>,
 }
 
 pub(crate) fn from_polynomial(error: PolynomialError) -> Error {
@@ -55,6 +56,7 @@ impl Domain<'_> {
             generators,
             irreducible: None,
             denominator: None,
+            shared: None,
         })
     }
 
@@ -126,6 +128,30 @@ impl Domain<'_> {
                 (bottom_ring, &bottom_content),
             );
         }
+        if self.imaginary.is_some() && denominator.terms.len() <= 32 {
+            if ring
+                .shared
+                .as_ref()
+                .is_none_or(|known| &known.source != denominator)
+            {
+                let content = self.arithmetic.content(denominator)?;
+                let bottom = self.to_ring(ring, denominator, &content)?;
+                ring.shared = Some(SharedDenominator {
+                    source: denominator.clone(),
+                    content,
+                    factors: vec![SharedFactor {
+                        irreducible: bottom.total_degree() == Some(1),
+                        polynomial: bottom,
+                    }],
+                });
+            }
+            let top_content = self.arithmetic.content(numerator)?;
+            let top = self.to_ring(ring, numerator, &top_content)?;
+            let shared = ring.shared.as_mut().expect("set above");
+            let (top, bottom) = shared.reduce(top, ctx.run())?;
+            let content = shared.content.clone();
+            return write_quotient(ctx, ring, (top, &top_content), (bottom, &content));
+        }
         let run = ctx.run();
         let top_content = self.arithmetic.content(numerator)?;
         let bottom_content = self.arithmetic.content(denominator)?;
@@ -151,6 +177,87 @@ impl Domain<'_> {
             (top, bottom)
         };
         write_quotient(ctx, ring, (top, &top_content), (bottom, &bottom_content))
+    }
+}
+
+/// Exact factor splits learned while reducing previous numerators. Each
+/// factor is primitive; the product still equals the original primitive
+/// denominator, including its sign. We need not factor it completely.
+struct SharedDenominator {
+    source: Polynomial,
+    content: Wide,
+    factors: Vec<SharedFactor>,
+}
+
+struct SharedFactor {
+    polynomial: MultivariateIntegerPolynomial,
+    irreducible: bool,
+}
+
+impl SharedFactor {
+    fn learned(
+        polynomial: MultivariateIntegerPolynomial,
+        run: &verin_execution::Run,
+    ) -> Result<Self, Error> {
+        let irreducible = small_factor_is_irreducible(&polynomial, run)?;
+        Ok(Self {
+            polynomial,
+            irreducible,
+        })
+    }
+}
+
+impl SharedDenominator {
+    fn reduce(
+        &mut self,
+        mut top: MultivariateIntegerPolynomial,
+        run: &verin_execution::Run,
+    ) -> Result<(MultivariateIntegerPolynomial, MultivariateIntegerPolynomial), Error> {
+        let mut remaining = None::<MultivariateIntegerPolynomial>;
+        let mut learned = Vec::new();
+        let count = top.variable_count();
+        let order = top.order();
+        for factor in &mut self.factors {
+            let remainder = match factor.polynomial.total_degree() {
+                Some(0) => factor.polynomial.clone(),
+                _ if top.total_degree() == Some(0) => factor.polynomial.clone(),
+                _ if factor.irreducible => match top.divide_exact(&factor.polynomial, run) {
+                    Ok(next) => {
+                        top = next;
+                        MultivariateIntegerPolynomial::constant(count, order, Integer::ONE)
+                    }
+                    Err(PolynomialError::NotDivisible) => factor.polynomial.clone(),
+                    Err(error) => return Err(from_polynomial(error)),
+                },
+                _ => {
+                    let (divisor, next, remainder) =
+                        top.gcd(&factor.polynomial, run).map_err(from_polynomial)?;
+                    if divisor.total_degree() != Some(0) && remainder.total_degree() != Some(0) {
+                        *factor = SharedFactor::learned(remainder.clone(), run)?;
+                        learned.push(SharedFactor::learned(divisor, run)?);
+                    }
+                    top = next;
+                    remainder
+                }
+            };
+            if !remainder
+                .terms()
+                .first()
+                .is_some_and(|(_, c)| remainder.total_degree() == Some(0) && *c == Integer::ONE)
+            {
+                remaining = Some(match remaining {
+                    None => remainder,
+                    Some(product) => product.multiply(&remainder, run).map_err(from_polynomial)?,
+                });
+            }
+        }
+        self.factors.extend(learned);
+        Ok((
+            top,
+            remaining.unwrap_or_else(|| {
+                MultivariateIntegerPolynomial::constant(count, order, Integer::ONE)
+            }),
+        ))
     }
 }
 

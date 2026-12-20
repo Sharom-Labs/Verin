@@ -283,6 +283,34 @@ fn inverses_are_cancelled_adjugates_and_invert() {
 }
 
 #[test]
+fn complex_inverse_cancels_repeated_denominator_factors_per_entry() {
+    with_ctx(|ctx| {
+        let a = matrix(
+            ctx,
+            &[&["x-1", "I", "0"], &["0", "x-1", "1"], &["0", "0", "y+I"]],
+        );
+        let det = determinant(ctx, a)?;
+        let actual = scaled(ctx, &entries(ctx, inverse(ctx, a)?)?, det)?;
+        let expected = [
+            ["1/(x-1)", "-I/(x-1)^2", "I/((x-1)^2*(y+I))"],
+            ["0", "1/(x-1)", "-1/((x-1)*(y+I))"],
+            ["0", "0", "1/(y+I)"],
+        ];
+        let expected: Vec<_> = expected
+            .iter()
+            .map(|row| row.iter().map(|entry| parse(ctx, entry)).collect())
+            .collect();
+        let expected = scaled(ctx, &expected, det)?;
+        for (row, reference) in actual.iter().zip(expected) {
+            for (&actual, expected) in row.iter().zip(reference) {
+                assert_eq!(residual(ctx, actual, expected)?, "0");
+            }
+        }
+        Ok(())
+    });
+}
+
+#[test]
 #[ignore = "slow: property test over seeded symbolic and complex matrices"]
 fn solutions_satisfy_their_systems() {
     let mut random = Random(0x5eed_d003);

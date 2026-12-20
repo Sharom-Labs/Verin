@@ -27,6 +27,36 @@ pub(crate) fn is_irreducible(p: &MultivariateIntegerPolynomial, run: &Run) -> Re
     irreducible(p, run, DEPTH)
 }
 
+/// For a primitive polynomial in two variables, linearity in either
+/// variable reduces the irreducibility question to a univariate gcd.
+/// A higher-degree polynomial in its sole variable is left undecided.
+pub(crate) fn small_factor_is_irreducible(
+    p: &MultivariateIntegerPolynomial,
+    run: &Run,
+) -> Result<bool, Error> {
+    if p.total_degree() == Some(1) {
+        return Ok(true);
+    }
+    let mut variables = (0..p.variable_count()).filter_map(|v| {
+        let d = degree(p, v);
+        (d != 0).then_some((v, d))
+    });
+    let (Some(first), Some(second), None) = (variables.next(), variables.next(), variables.next())
+    else {
+        return Ok(false);
+    };
+    for (v, d) in [first, second] {
+        if d == 1 {
+            let (a, b) = split(p, v)?;
+            let (gcd, _, _) = a
+                .gcd(&b, run)
+                .map_err(super::lowest_terms::from_polynomial)?;
+            return Ok(gcd.total_degree() == Some(0));
+        }
+    }
+    Ok(false)
+}
+
 fn irreducible(p: &MultivariateIntegerPolynomial, run: &Run, depth: usize) -> Result<bool, Error> {
     if depth == 0 || p.total_degree().unwrap_or(0) == 0 {
         return Ok(false);
