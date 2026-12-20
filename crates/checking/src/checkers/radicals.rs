@@ -23,6 +23,9 @@ pub(super) fn identity(ctx: &Ctx<'_>, input: Expr, output: &[Expr]) -> Result<bo
     {
         return Ok(false);
     }
+    if nested_positive_square(ctx, *radicand, *a, *b, *exponent)? {
+        return Ok(true);
+    }
     let two = ctx.integer(Integer::from_i64(2))?;
     let square_and_sign = |value| -> Result<Option<_>, Error> {
         if !closed_surd_term(ctx, value)? {
@@ -58,6 +61,147 @@ pub(super) fn identity(ctx: &Ctx<'_>, input: Expr, output: &[Expr]) -> Result<bo
     }
     let cross = ctx.construct_builtin(B::Multiply, &[two, *a, *b])?;
     Ok(ctx.construct_builtin(B::Add, &[aa, bb, cross])? == *radicand)
+}
+
+/// For a positive binomial `a + sqrt(b)`, square both sides after
+/// isolating its cross term: `R - a² - b = 2a sqrt(b)`. The two sides
+/// must be nonnegative, so this test proves equality, not just equality
+/// up to sign. Read only closed real surds and a small expression.
+fn nested_positive_square(
+    ctx: &Ctx<'_>,
+    radicand: Expr,
+    a: Expr,
+    b: Expr,
+    half: Expr,
+) -> Result<bool, Error> {
+    let root_of_sum = |e| -> Result<Option<(Expr, &[Expr])>, Error> {
+        let NodeView::Call {
+            function,
+            arguments: [inner, exp],
+        } = ctx.view(e)?
+        else {
+            return Ok(None);
+        };
+        if function != B::Power.id() || *exp != half {
+            return Ok(None);
+        }
+        Ok(match ctx.view(*inner)? {
+            NodeView::Call {
+                function,
+                arguments: parts @ [_, _],
+            } if function == B::Add.id() => Some((*inner, parts)),
+            _ => None,
+        })
+    };
+    let (a, inner, terms) = if let Some((inner, parts)) = root_of_sum(b)? {
+        (a, inner, parts)
+    } else if let Some((inner, parts)) = root_of_sum(a)? {
+        (b, inner, parts)
+    } else {
+        return Ok(false);
+    };
+    if !closed_surd_term(ctx, a)? || !positive(ctx, a)? || !positive(ctx, inner)? {
+        return Ok(false);
+    }
+    for &term in terms {
+        if !closed_surd_term(ctx, term)? {
+            return Ok(false);
+        }
+    }
+    let NodeView::Call {
+        function,
+        arguments: outer @ [_, _, _, _],
+    } = ctx.view(radicand)?
+    else {
+        return Ok(false);
+    };
+    if function != B::Add.id() {
+        return Ok(false);
+    }
+    for &term in outer {
+        if !closed_surd_term(ctx, term)? {
+            return Ok(false);
+        }
+    }
+    let integer = |n| ctx.integer(Integer::from_i64(n));
+    let two = integer(2)?;
+    let minus = integer(-1)?;
+    let aa = ctx.power(a, two)?;
+    if !matches!(ctx.view(aa)?, NodeView::Integer(_) | NodeView::Rational(_)) {
+        return Ok(false);
+    }
+    let cross = ctx.construct_builtin(
+        B::Add,
+        &[
+            radicand,
+            ctx.multiply(minus, aa)?,
+            ctx.multiply(minus, terms[0])?,
+            ctx.multiply(minus, terms[1])?,
+        ],
+    )?;
+    let NodeView::Call {
+        function,
+        arguments: [left, right],
+    } = ctx.view(cross)?
+    else {
+        return Ok(false);
+    };
+    if function != B::Add.id() || !positive(ctx, *left)? || !positive(ctx, *right)? {
+        return Ok(false);
+    }
+    let Some((p, x)) = simple_root(ctx, *left, half)? else {
+        return Ok(false);
+    };
+    let Some((q, y)) = simple_root(ctx, *right, half)? else {
+        return Ok(false);
+    };
+    let pp = ctx.multiply(ctx.power(p, two)?, x)?;
+    let qq = ctx.multiply(ctx.power(q, two)?, y)?;
+    let pq = ctx.construct_builtin(
+        B::Multiply,
+        &[two, p, q, ctx.power(ctx.multiply(x, y)?, half)?],
+    )?;
+    let cross_squared = ctx.construct_builtin(B::Add, &[pp, qq, pq])?;
+    let factor = ctx.multiply(integer(4)?, aa)?;
+    Ok(cross_squared
+        == ctx.add(
+            ctx.multiply(factor, terms[0])?,
+            ctx.multiply(factor, terms[1])?,
+        )?)
+}
+
+fn positive(ctx: &Ctx<'_>, e: Expr) -> Result<bool, Error> {
+    Ok(ctx.facts(e)?.bits.contains(FactBits::POSITIVE))
+}
+
+/// Coefficient and positive rational radicand; integers are not radicals.
+fn simple_root(ctx: &Ctx<'_>, term: Expr, half: Expr) -> Result<Option<(Expr, Expr)>, Error> {
+    let rational = |e| -> Result<bool, Error> {
+        Ok(matches!(
+            ctx.view(e)?,
+            NodeView::Integer(_) | NodeView::Rational(_)
+        ))
+    };
+    let (c, root) = match ctx.view(term)? {
+        NodeView::Call {
+            function,
+            arguments: [c, root],
+        } if function == B::Multiply.id() && rational(*c)? => (*c, *root),
+        NodeView::Call {
+            function,
+            arguments: [root, c],
+        } if function == B::Multiply.id() && rational(*c)? => (*c, *root),
+        _ => (ctx.integer(Integer::from_i64(1))?, term),
+    };
+    Ok(match ctx.view(root)? {
+        NodeView::Call {
+            function,
+            arguments: [x, power],
+        } if function == B::Power.id() && *power == half && rational(*x)? && positive(ctx, *x)? => {
+            Some((c, *x))
+        }
+        _ => None,
+    })
 }
 
 /// Confirm that the result is a multiplicative inverse, without reading

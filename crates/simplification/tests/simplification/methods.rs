@@ -36,6 +36,35 @@ fn double_angles_and_tangent() {
 }
 
 #[test]
+fn tangent_square_contractions_keep_the_cosine_poles() {
+    with_ctx(|ctx| {
+        let cosine = parse(ctx, "cos(x)");
+        let zero = parse(ctx, "0");
+        let nonzero = ctx.construct_builtin(verin::BuiltinFunction::NotEqual, &[cosine, zero])?;
+        for (input, value, guarded) in [
+            ("1/cos(x)^2 - tan(x)^2", "1", true),
+            ("a/cos(x)^2 - a*tan(x)^2 + b", "a+b", true),
+            ("a + a*tan(x)^2 + b", "a/cos(x)^2 + b", false),
+            ("1/cos(y)^2 - tan(x)^2", "1/cos(y)^2 - tan(x)^2", false),
+        ] {
+            let expected = parse(ctx, value);
+            let expected = if guarded {
+                ctx.guarded(expected, &[nonzero])?
+            } else {
+                expected
+            };
+            let options = SimplifyOptions {
+                method: methods(&["trig.matching"]),
+                ..Default::default()
+            };
+            let result = ctx.simplify(parse(ctx, input), options)?;
+            assert_eq!(result, expected, "{input}: {}", text(ctx, result));
+        }
+        Ok(())
+    });
+}
+
+#[test]
 fn exponentials_and_logarithms() {
     assert_eq!(simplified(&[], "exp(x)*exp(y)"), "exp(x + y)");
     assert_eq!(
@@ -49,6 +78,31 @@ fn exponentials_and_logarithms() {
         simplified(&[("p", "PositiveReals")], "exp(a*log(p))"),
         "p^a"
     );
+}
+
+#[test]
+fn logarithms_contract_a_principal_arccosine_definition() {
+    with_ctx(|ctx| {
+        let options = || SimplifyOptions {
+            method: methods(&["logs"]),
+            ..Default::default()
+        };
+        for (input, expected) in [
+            ("pi+2*I*log(-1+I+sqrt(1-2*I))", "2*arccos(1+I)"),
+            ("pi/2+I*log(I*x+sqrt(1-x^2))", "arccos(x)"),
+            (
+                "pi+2*I*log(-1+I+sqrt(1+2*I))",
+                "pi+2*I*log(-1+I+sqrt(1+2*I))",
+            ),
+        ] {
+            assert_eq!(
+                ctx.simplify(parse(ctx, input), options())?,
+                parse(ctx, expected),
+                "{input}"
+            );
+        }
+        Ok(())
+    });
 }
 
 #[test]
@@ -196,6 +250,30 @@ fn closed_quadratic_radicals_preserve_the_principal_branch_and_decline_unknown_s
         "-√2 - 1"
     );
     assert_eq!(simplified_with(&[], "1/(1+sqrt(x))", options), "1/(√x + 1)");
+}
+
+#[test]
+fn rational_three_radical_square_denests_only_when_the_coefficients_match() {
+    with_ctx(|ctx| {
+        let options = SimplifyOptions {
+            method: methods(&["radicals"]),
+            checked: true,
+            ..Default::default()
+        };
+        let input = parse(
+            ctx,
+            "sqrt(2 + 6*sqrt(2)/11 + 6*sqrt(11)/11 + 2*sqrt(22)/11)",
+        );
+        let expected = parse(ctx, "1 + sqrt(1 + 6*sqrt(2)/11)");
+        let got = ctx.simplify(input, options.clone())?;
+        assert_eq!(got, expected, "{}", text(ctx, got));
+        let near_miss = parse(
+            ctx,
+            "sqrt(3 + 6*sqrt(2)/11 + 6*sqrt(11)/11 + 2*sqrt(22)/11)",
+        );
+        assert_eq!(ctx.simplify(near_miss, options)?, near_miss);
+        Ok(())
+    });
 }
 
 #[test]
