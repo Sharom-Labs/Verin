@@ -130,6 +130,7 @@ fn check_complex_square_root(bits: u64, a: i64, b: i64) {
 #[test]
 fn high_precision_complex_square_root_encloses_both_principal_components() {
     check_complex_square_root(BITS, -5, -3);
+    check_complex_square_root(3_347, 5, 3);
 }
 
 #[test]

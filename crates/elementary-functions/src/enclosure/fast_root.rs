@@ -42,17 +42,33 @@ fn root_remainder(n: &Integer, run: &Run) -> Result<(Integer, Integer)> {
             Integer::from_i128((value - root * root) as i128),
         ));
     }
+    let (s, q, rem, k) = dense_lift(n, run)?;
+    let residual = rem.shift_left(k + 1).add(&low_bits(n, k + 1));
+    finish_lift(&s, q, residual, k, run)
+}
+
+fn dense_lift(n: &Integer, run: &Run) -> Result<(Integer, Integer, Integer, u64)> {
     run.check()?;
-    let k = lift_bits(length);
+    let k = lift_bits(n.bit_length());
     let (s, r) = root_remainder(&n.shift_right_toward_zero(2 * k), run)?;
     // For B=2^k, n=(s²+r)B²+low. Reuse r instead of rebuilding s².
-    // For the Newton lift from sB, the quotient divides rB²+low by
-    // 2sB. Strip the power of two; discarded bits belong to the remainder.
+    // Strip the factor 2B from the Newton division by 2sB.
     let low = low_bits(n, 2 * k);
     let dividend = r.shift_left(k - 1).add(&low.shift_right_toward_zero(k + 1));
     let (q, rem) = dividend.divide_floor(&s, run)?;
-    let residual = rem.shift_left(k + 1).add(&low_bits(n, k + 1));
-    finish_lift(&s, q, residual, k, run)
+    Ok((s, q, rem, k))
+}
+
+fn dense_midpoint(n: &Integer, exact: bool, run: &Run) -> Result<(Integer, u64)> {
+    if exact || n.bit_length() <= 128 {
+        let (s, exact) = floor_root(n, run)?;
+        return Ok((s, u64::from(!exact)));
+    }
+    let (s, q, _, k) = dense_lift(n, run)?;
+    // As with the sparse lift, Newton overshoots by <1 because
+    // 0 <= sqrt(n)−sB < B and 2sB >= B². Flooring this iterate
+    // already yields an enclosure centre within one unit of sqrt(n).
+    Ok((append_correction(&s, &q, k), 1))
 }
 
 /// One stack lift beyond the native square root. Splitting a radicand
@@ -199,6 +215,10 @@ pub(super) fn point_cell(word: i64, exponent: i64, precision: u64) -> Option<i64
 }
 
 fn point(x: &Dyadic, precision: u64, run: &Run) -> Result<Ball> {
+    point_on_grid(x, precision, true, run)
+}
+
+fn point_on_grid(x: &Dyadic, precision: u64, exact: bool, run: &Run) -> Result<Ball> {
     if x.is_zero() {
         return Ok(zero());
     }
@@ -252,11 +272,14 @@ fn point(x: &Dyadic, precision: u64, run: &Run) -> Result<Ball> {
         }
         enclose_shifted(word, shift as u64, width, wide, run)?
     } else if shift >= 0 {
-        let (root, exact) = floor_root(&x.mantissa().shift_left(shift as u64), run)?;
-        (root, u64::from(!exact))
+        dense_midpoint(&x.mantissa().shift_left(shift as u64), exact, run)?
     } else {
         // A normalized dyadic has an odd mantissa, so this drops a bit.
-        let (root, _) = floor_root(&x.mantissa().shift_right_toward_zero((-shift) as u64), run)?;
+        let (root, _) = dense_midpoint(
+            &x.mantissa().shift_right_toward_zero((-shift) as u64),
+            exact,
+            run,
+        )?;
         (root, 1)
     };
     super::fixed::to_ball(root, radius, exponent)
@@ -281,7 +304,7 @@ fn positive_point_or_ball(x: &Ball, precision: u64, run: &Run) -> Result<Ball> {
     if low.is_zero() {
         return hull(&zero(), &point(&upper(x)?, precision, run)?);
     }
-    let centre = point(x.midpoint(), precision, run)?;
+    let centre = point_on_grid(x.midpoint(), precision, false, run)?;
     // |sqrt(x)-sqrt(m)| <= r / (2 sqrt(low)). Use a short, downward
     // rounded radicand here so the derivative bound stays inexpensive.
     let short = low.round(32, Rounding::TowardNegativeInfinity)?.0;
