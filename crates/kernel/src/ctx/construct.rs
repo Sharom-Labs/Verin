@@ -629,8 +629,18 @@ impl<'w> Ctx<'w> {
     pub fn claim_call(&self, head: BuiltinFunction, arguments: &[Expr]) -> Result<Expr, Error> {
         if !matches!(
             (head, arguments.len()),
-            (BuiltinFunction::Equal | BuiltinFunction::Implies, 2)
-                | (BuiltinFunction::And | BuiltinFunction::Tuple, _)
+            (
+                BuiltinFunction::Equal
+                    | BuiltinFunction::NotEqual
+                    | BuiltinFunction::Less
+                    | BuiltinFunction::LessOrEqual
+                    | BuiltinFunction::Greater
+                    | BuiltinFunction::GreaterOrEqual
+                    | BuiltinFunction::Element
+                    | BuiltinFunction::Implies,
+                2,
+            ) | (BuiltinFunction::And | BuiltinFunction::Tuple, _)
+                | (BuiltinFunction::ForAll, 2..)
                 | (BuiltinFunction::True | BuiltinFunction::False, 0)
         ) {
             return Err(Error::new(

@@ -406,7 +406,14 @@ impl ExpressionReader {
 fn proof_head(function: FunctionId) -> Option<BuiltinFunction> {
     [
         BuiltinFunction::Equal,
+        BuiltinFunction::NotEqual,
+        BuiltinFunction::Less,
+        BuiltinFunction::LessOrEqual,
+        BuiltinFunction::Greater,
+        BuiltinFunction::GreaterOrEqual,
+        BuiltinFunction::Element,
         BuiltinFunction::Implies,
+        BuiltinFunction::ForAll,
         BuiltinFunction::And,
         BuiltinFunction::Tuple,
         BuiltinFunction::True,
