@@ -48,8 +48,9 @@ def wolfram_script(item: dict, warm: dict | None, verin_result: dict, reps: int,
         lines.append(f"Block[{{}}, {warm['setup']} TimeConstrained[{warm['body']}, {limit}]];")
     lines.append(item["setup"])
     lines.append(f"{{samples, r}} = verinMeasure[{item['body']}, {reps}, 0, {limit}, {stop}];")
-    lines.append(f"If[r === $Aborted, ok = Missing[\"timeout\"]; detail = \"\", "
-                 f"{check_code(item['check'], item, verin_result)}];")
+    lines.append(f'If[r === $Aborted, ok = Missing["timeout"]; detail = "", '
+                 f'TimeConstrained[({check_code(item["check"], item, verin_result)}), {limit}, '
+                 '(ok = False; detail = "check timeout")]];')
     lines.append('verinEmit[<|"samples" -> samples, "ok" -> If[MissingQ[ok], ToString[ok], TrueQ[ok]], '
                  '"detail" -> StringTake[ToString[detail], UpTo[400]], "leaf_count" -> LeafCount[r]|>];')
     return "\n".join(lines)
@@ -221,9 +222,10 @@ def workloads(options) -> None:
     version = kernel.kernel_version()
     rows = run(options)
     store = load_store()
-    key = f"mathematica-workloads-{datetime.date.today().isoformat()}"
+    stamp = datetime.datetime.now(datetime.timezone.utc).strftime("%Y-%m-%dT%H%M%SZ")
+    key = f"mathematica-workloads-{stamp}"
     store["runs"][key] = run_record(version)
-    store.setdefault("workloads", {}).update(rows)
+    store.setdefault("workloads", {}).update({label: {**row, "run": key} for label, row in rows.items()})
     save_store(store)
     if options.store_references:
         store_references(rows, key, store["runs"][key])

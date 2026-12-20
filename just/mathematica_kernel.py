@@ -185,13 +185,25 @@ class Session:
         self.run(" ".join(line.strip() for line in PRELUDE.splitlines() if line.strip()), 900)
 
     def run(self, code: str, timeout: float) -> list[dict]:
-        import queue
-
         wait_until_quiet()
         if self.process is None or self.process.poll() is not None:
             self.close()
             self._start()
-        line = " ".join(code.split("\n"))
+        # The interactive line reader is not intended for size-sweep results
+        # or local fixture translations of hundreds of kilobytes.
+        if len(code) >= 65536:
+            with tempfile.NamedTemporaryFile("w", suffix=".wl", delete=False, encoding="utf-8") as handle:
+                handle.write(code + "\n")
+                path = Path(handle.name)
+            try:
+                return self._exchange(f"Get[{json.dumps(path.as_posix(), ensure_ascii=False)}];", timeout)
+            finally:
+                path.unlink(missing_ok=True)
+        return self._exchange(" ".join(code.split("\n")), timeout)
+
+    def _exchange(self, line: str, timeout: float) -> list[dict]:
+        import queue
+
         self.process.stdin.write(f"({line}); WriteString[\"stdout\", \"\\n@@DONE\\n\"];\n")
         self.process.stdin.flush()
         rows, deadline = [], time.monotonic() + timeout

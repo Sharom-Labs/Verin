@@ -8,10 +8,11 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 import bench_mathematica as bench
+from mathematica_local_data import encode
 from mathematica_report import ranked_gaps, report
 from mathematica_verin import to_wolfram
 from mathematica_workloads import translate
-from mathematica_workload_run import check_code
+from mathematica_workload_run import _printed_tex, check_code
 
 
 class ComparisonTests(unittest.TestCase):
@@ -69,3 +70,16 @@ class ComparisonTests(unittest.TestCase):
         self.assertIn("a^(2/5)-2*a^(3)/3", code)
         self.assertIn("r[[5]]/r[[6]] == (4)", code)
         self.assertIn("did not report the series order", check_code("series_value", "a"))
+
+
+    def test_local_data_preserves_dependent_coordinates_and_exact_literals(self):
+        source = "MutableDenseMatrix([[Add(Rational(-2, 3), Function('u5')(Symbol('t')))]])"
+        self.assertEqual(encode(source, coordinates=True), "Identity[{{Plus[Rational[-2,3],x11]}}]")
+        with self.assertRaises(ValueError):
+            encode(source)
+
+    def test_tex_printer_check_decodes_matrix_shape_and_exponents(self):
+        self.assertEqual(_printed_tex(r"\begin{pmatrix} 1 & x \\ x & x^{2} \end{pmatrix}"),
+                         "{{1,x},{x,x^(2)}}")
+        with self.assertRaises(ValueError):
+            _printed_tex(r"x^{y}")

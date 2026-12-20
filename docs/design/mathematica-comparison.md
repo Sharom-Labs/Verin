@@ -25,7 +25,11 @@ checked speed comparisons. Synthetic size sweeps show scaling, not usage
 frequency. For a smoke run, select one sweep with `--only` and `--sizes 1`,
 or use `workloads --only TimeLUsolve --rounds 1 --repeats 1`. `--no-wait`
 bypasses the one-minute load threshold, but still waits for active gates;
-prefer instructions to wall time in such runs.
+prefer instructions to wall time in such runs. To retry one failed size
+without changing the neighbors, use `sweeps --point NAME:SIZE`. Set
+`--verin-timeout SECONDS` to extend the Verin process deadline independently
+of Mathematica’s per-call `--limit SECONDS`. `report --ranked` lists checked,
+counted slowdowns by retired instructions with both wall times in milliseconds.
 
 ## How it is measured
 
@@ -77,7 +81,12 @@ to the closest built-in: `expand` → `Expand`, `factor` → `Factor`, `gcd` →
 differences are recorded per item: Verin attaches conditions (`det ≠ 0`,
 branch-cut guards on antiderivatives) where Mathematica answers the generic
 case; Verin's `integrate` of `1/(a + b x²)` splits `a = 0` and `b = 0`, which
-`Integrate` does not.
+`Integrate` does not. Structural comparisons without a corresponding
+built-in (such as common-subexpression lifting and the polynomial
+subresultant sequence) identify their Wolfram Language implementation in
+the workload notes. The two data-backed Jacobians require the same local
+`VERIN_SYMPY_BENCHMARKS` checkout on both sides; no inputs are copied into
+the repository.
 
 **Checked answers.** No answer is timed as a win unless it agrees
 (`just/mathematica_checks.py`): polynomials and matrices are evaluated exactly
@@ -85,7 +94,8 @@ at the same random rational point on both sides (Verin in its own process),
 gcds agree up to a unit, factorizations have the same multiset of (degree,
 multiplicity) and the same product, Gröbner bases are equal once made monic,
 antiderivatives differentiate back to the integrand on both sides (40 digits
-at two points; they may differ by a constant), series have the same terms,
+at two points for the original sweeps, or exactly on the stated domain for
+the logarithm-power sweep and the workload primitive checks), series have the same terms,
 solution sets the same size with every Mathematica solution numerically equal
 to one of Verin's, and limits are equal.
 

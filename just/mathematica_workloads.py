@@ -14,7 +14,10 @@ Functions without a translation are listed in `UNTRANSLATED` with why.
 
 from ast import literal_eval
 import re
+from functools import partial
 from pathlib import Path
+
+import mathematica_structural_workloads as structural
 
 PROGRAMS = Path(__file__).resolve().parent.parent / "crates" / "benchmarks" / "src" / "programs"
 
@@ -348,6 +351,21 @@ def limits(name: str) -> dict | None:
     return None
 
 
+def numeric(name: str) -> dict | None:
+    source = (PROGRAMS / "numeric.rs").read_text(encoding="utf-8")
+    match = re.search(rf'^    {re.escape(name)}: "([^"\n]+)", ([0-9_]+);$', source, re.M)
+    if not match:
+        return None
+    expression, digits = match.groups()
+    coordinate = re.fullmatch(r"arctan\(x=([^,]+), y=([^,]+)\)", expression)
+    if coordinate:
+        body = f"ArcTan[{coordinate[1]}, {coordinate[2]}]"
+    else:
+        body = _wolfram_calls(expression)
+    return item(f"f = {body}; p = {int(digits.replace('_', ''))};", "N[f, p]", "enclosure",
+                "same decimal precision; Verin also guarantees an enclosure")
+
+
 def simplification(name: str) -> dict | None:
     if name == "issue_17141_slow":
         return item("f = 2^((Pi + 2*I*Log[-1 + Sqrt[1 - 2*I] + I])^2/4);", "Simplify[f]", "constant_identity",
@@ -357,7 +375,8 @@ def simplification(name: str) -> dict | None:
 
 def _wolfram_calls(text: str) -> str:
     out = text
-    for name, head in (("sin", "Sin"), ("cos", "Cos"), ("tan", "Tan"), ("exp", "Exp"), ("log", "Log")):
+    for name, head in (("sin", "Sin"), ("cos", "Cos"), ("tan", "Tan"), ("exp", "Exp"), ("log", "Log"),
+                       ("arctan", "ArcTan"), ("arcsin", "ArcSin"), ("sqrt", "Sqrt"), ("gamma", "Gamma")):
         out = re.sub(rf"\b{name}\(", head + "⟦", out)
     # Close each ⟦ with ] by matching parentheses.
     result, stack = [], []
@@ -424,10 +443,140 @@ def minimal(name: str) -> dict:
                 "roots 1 and 2 of the cubic in Mathematica's order (smallest real first)")
 
 
+def matrix_spaces(name: str) -> dict:
+    operation, letter = name.rsplit("_", 1)
+    if operation not in ("echelon_form", "row_space", "column_space"):
+        return linear_algebra(operation, letter)
+    setup = f"m = {matrix(six(letter))}; "
+    echelon = ("Module[{a0 = m, pivot = 1, pos}, Do["
+               "pos = SelectFirst[Range[pivot, Length[a0]], !PossibleZeroQ[a0[[#, col]]] &, Missing[]]; "
+               "If[MissingQ[pos], Continue[]]; a0[[{pivot, pos}]] = a0[[{pos, pivot}]]; "
+               "Do[a0[[j]] = Together[a0[[j]] - a0[[j,col]]/a0[[pivot,col]]*a0[[pivot]]], "
+               "{j, pivot+1, Length[a0]}]; If[++pivot > Length[a0], Break[]], "
+               "{col, Length[First[a0]]}]; a0]")
+    if operation == "echelon_form":
+        return item(setup, echelon, "echelon_space", "Wolfram Language elimination to unreduced echelon form")
+    if operation == "row_space":
+        return item(setup, "Select[RowReduce[m], !AllTrue[#, PossibleZeroQ] &]", "row_space",
+                    "basis vectors may differ; compare the row span")
+    return item(setup, "Select[RowReduce[Transpose[m]], !AllTrue[#, PossibleZeroQ] &]", "column_space",
+                "basis vectors may differ; compare the column span")
+
+
+def matrix_entries(name: str) -> dict | None:
+    if name == "entries":
+        return item("m = ConstantArray[0, {5,5}];", "Flatten[Table[m[[i,j]], {i,5}, {j,5}]]",
+                    "zero_entries", "25 individual entry reads")
+    return None
+
+
+def many_generators(name: str) -> dict | None:
+    match = re.fullmatch(r"(degree|is_linear)_(\d+)", name)
+    if not match:
+        return None
+    n = int(match[2])
+    query = "Max[Total /@ First /@ CoefficientRules[f,vs]]"
+    return item(f'vs = Array[Symbol["x" <> ToString[#-1]] &, {n}]; f = vs[[{n//2+1}]];',
+                query + (" <= 1" if match[1] == "is_linear" else ""), "verin",
+                "total degree in all explicitly named generators")
+
+
+def modular_gcd(name: str) -> dict | None:
+    if name == "mathematica_trial":
+        common, cofactor = "(1+x+y+z)^4+1", "(1+x+y+z)^4+2"
+    else:
+        degree = {"height_small": 2, "height_medium": 4, "height_large": 7}.get(name)
+        if degree is None:
+            return None
+        common, cofactor = f"(1+x+y+z)^{degree}+2^6400", "x+y+1"
+    return item(f"e = Expand[{common}]; f = Expand[e*({cofactor})]; g = Expand[e*({cofactor}+1)];",
+                "PolynomialGCD[f,g]", "known_gcd", "same expanded inputs, exact gcd up to a unit")
+
+
+def remainder_sequences(name: str) -> dict | None:
+    match = re.fullmatch(r"(pseudo_remainder|subresultants)_(.+)_(\d+)", name)
+    if not match:
+        return None
+    operation, family, count = match.groups()
+    y = [f"y{i}" for i in range(1, int(count) + 1)]
+    if family == "linear_dense":
+        total = "+".join(y)
+        common, left, right = f"(1+x+{total})^2", f"(-2+x-({total}))^2", f"(2+x+{total})^2"
+    elif family == "quadratic_non_monic":
+        total = "+".join(y[1:]) or "0"
+        sq = "+".join(f"{v}^2" for v in y[1:]) or "0"
+        common, left, right = f"1+x^2*y1^2+{sq}", f"-1+x^2-y1^2+{sq}", f"(2+x*y1+{total})^2"
+    elif family == "sparse_high_degree":
+        total = "+".join(f"{v}^{len(y)+1}" for v in ["x", *y])
+        common, left, right = f"1+{total}", f"-2+{total}", f"2+{total}"
+    elif family == "sparse_non_monic":
+        total = "*".join(["x", *y])
+        common, left, right = f"-1+{total}", f"3+{total}", f"-3+{total}"
+    else:
+        return None
+    # PolynomialRemainder uses the coefficient field. Scale first to ask
+    # for the same pseudo-remainder over the coefficient polynomial ring.
+    setup = (f"f = ({common})*({left}); g = ({common})*({right}); "
+             "deg[z_] := Exponent[z,x]; lc[z_] := Coefficient[z,x,deg[z]]; "
+             "prem[u_,v_] := With[{a0 = Expand[u], b0 = Expand[v]}, "
+             "If[deg[a0]<deg[b0], a0, Expand[Cancel[PolynomialRemainder[lc[b0]^(deg[a0]-deg[b0]+1)*a0,b0,x]]]]];")
+    if operation == "pseudo_remainder":
+        return item(setup, "prem[f,g]", "polynomial_values", "scaled Wolfram Language PolynomialRemainder")
+    # Standard subresultant PRS; Mathematica's Subresultants returns the
+    # scalar principal coefficients, not the polynomials in this workload.
+    body = ("Module[{a0 = Expand[f], b0 = Expand[g], seq, d, m0, h, b, l, c}, "
+            "If[deg[a0]<deg[b0], {a0,b0}={b0,a0}]; seq={a0,b0}; m0=deg[b0]; d=deg[a0]-m0; "
+            "h=(-1)^(d+1)*prem[a0,b0]; l=lc[b0]; c=-l^d; "
+            "While[h=!=0, AppendTo[seq,h]; {a0,b0,d,m0}={b0,h,m0-deg[h],deg[h]}; b=-l*c^d; "
+            "h=Expand[Cancel[prem[a0,b0]/b]]; l=lc[b0]; c=If[d>1,Cancel[(-l)^d/c^(d-1)],-l]]; seq]")
+    return item(setup, body, "polynomial_values", "Wolfram Language subresultant PRS, not scalar Subresultants")
+
+
+def printing(name: str) -> dict | None:
+    match = re.fullmatch(r"(nested_logarithm|nested_arctan2|binomial|matrix)_(text|latex)_(\d+)", name)
+    if not match:
+        return None
+    kind, form, n = match.groups()
+    source = {
+        "nested_logarithm": f"Nest[Log,x,{n}]",
+        "nested_arctan2": f"Nest[ArcTan[#,#] &,x,{n}]",
+        "binomial": f"Expand[(x+y)^{n}]",
+        "matrix": f"Table[x^(i+j), {{i,0,{int(n)-1}}}, {{j,0,{int(n)-1}}}]",
+    }[kind]
+    if form == "text":
+        return item(f"f = {source};", "ToString[f, InputForm, PageWidth -> Infinity]", "printed_input",
+                    "compare decoded expressions, not printer spelling or byte length")
+    return item(f"f = {source};", "ToString[f, TeXForm, PageWidth -> Infinity]", "printed_tex",
+                "compare decoded mathematical meaning, not layout or byte length")
+
+
+CORE_ARITHMETIC = {
+    "negate": "-x", "add_symbol_one": "x+1", "add_one_symbol": "1+x", "add_two_symbols": "x+y",
+    "add_three_symbols": "x+y+z", "multiply_two_symbols": "x*y", "multiply_three_symbols": "x*y*z",
+    "divide_symbols": "x/y", "divide_two_by_symbol": "2/y", "power_two": "x^2", "power_hundred": "x^100",
+}
+
+
+def core_arithmetic(name: str) -> dict | None:
+    note = "single construction; no speed verdict without positive counts on both sides"
+    if name in CORE_ARITHMETIC:
+        return item("", CORE_ARITHMETIC[name], "verin", note)
+    if name == "add_to_five_thousand_terms":
+        return item('vs = Array[Symbol["a"<>ToString[#-1]]&,5000]; f = Total[vs];', "f+First[vs]", "verin")
+    if name == "power_products_compare":
+        return item("", "{UnsameQ[x^2*y^2,y^2*x^2], SameQ[2^x*2^(2*x),2^(3*x)]}",
+                    "boolean_vector", "structural equality, not symbolic equality")
+    return None
+
+
 TRANSLATORS = {
     "linear_algebra": lambda name: linear_algebra(*name.rsplit("_", 1)),
-    "matrix_spaces": lambda name: linear_algebra(*name.rsplit("_", 1)) if not name.startswith(
-        ("echelon", "row_space", "column_space")) else None,
+    "matrix_spaces": matrix_spaces,
+    "matrix_entries": matrix_entries,
+    "many_generators": many_generators,
+    "modular_gcd": modular_gcd,
+    "remainder_sequences": remainder_sequences,
+    "core_arithmetic": core_arithmetic,
     "matrix_power": matrix_power,
     "matrix_solve": matrix_solve,
     "pydy": pydy,
@@ -441,24 +590,17 @@ TRANSLATORS = {
     "series": series,
     "solving": solving,
     "minimal": minimal,
+    "numeric": numeric,
+    "printing": printing,
+    "calculus": partial(structural.calculus, item=item),
+    "gait": partial(structural.gait, item=item),
+    "repeated": partial(structural.repeated, item=item),
+    "large_expressions": partial(structural.large_expressions, item=item),
 }
 
 UNTRANSLATED = {
-    "matrix_spaces::echelon_form": "no built-in (non-reduced) echelon form",
-    "matrix_spaces::row_space": "no built-in row-space basis; the basis depends on the algorithm",
-    "matrix_spaces::column_space": "no built-in column-space basis",
-    "remainder_sequences": "Mathematica's Subresultants gives coefficients, not SymPy's subresultant sequence; no pseudo-remainder built-in",
-    "printing": "printing, not CAS work (one-line text and LaTeX differ in form)",
-    "repeated": "common-subexpression lifting has no faithful built-in (Experimental`OptimizeExpression differs)",
-    "core_arithmetic": "single constructions below the measurement floor of a kernel call",
-    "many_generators": "Poly-specific queries (degree, is_linear in many generators)",
-    "matrix_entries": "Python container access",
-    "large_expressions": "inputs from a non-redistributable data file",
-    "gait": "inputs from a non-redistributable data file",
-    "calculus": "Griewank examples; not translated in this pass",
-    "solving::cubic_fit": "real-symbol assumptions; not translated in this pass",
-    "solving::rational_symbol": "Verin's complete case split (y = 0) has no Solve counterpart; Reduce differs in form",
-    "series": "single series items besides ring_series_test: not translated in this pass",
+    "large_expressions::jacobian_with_respect_to_symbols": "requires local benchmarks/eom.txt (VERIN_SYMPY_BENCHMARKS)",
+    "gait::gait_jacobian": "requires local Gait2D fixtures (VERIN_SYMPY_BENCHMARKS)",
 }
 
 
